@@ -739,15 +739,31 @@ export default function RallyCoDriver() {
             return out
         }
 
-        const fogAlpha = (d, vis) => {
+        // Seam fade (#10906 gap 2): the ground plane and the deco are culled
+        // at the horizon seam, but the top-down road ribbon has no true ground
+        // plane — its far samples projected up into the sky band, so the
+        // ribbon crossed the seam while the pines stopped at it. The seam is
+        // where the fog is cut, so world pixels dissolve into the horizon haze
+        // over the few px below it instead of crossing: at or above the seam
+        // nothing exists, the same honesty as the fog cut. The band spans ~2
+        // road samples so the dissolve reads as a fade, not a step.
+        const SEAM_FADE = 12
+        const seamFade = (sy) => {
+            const hor = H * 0.44 // the same seam drawWorld paints its horizon band on
+            return sy >= hor + SEAM_FADE ? 1 : sy <= hor ? 0 : (sy - hor) / SEAM_FADE
+        }
+        const fogAlpha = (d, vis, sy) => {
             // solid near the car, gone at the fog cut — the road literally
             // stops existing where the hill or the fog eats it. Behind the car
             // the ribbon dissolves into the ground over the tail stretch
-            // instead of ending on a hard cut edge (#6713 critique 1)
-            if (d < 0) return d > -TAIL_FADE_NEAR ? 1 : Math.max(0, (d + TAIL_FADE_FAR) / (TAIL_FADE_FAR - TAIL_FADE_NEAR))
-            if (d >= vis) return 0
-            if (d < vis * 0.65) return 1
-            return (vis - d) / (vis * 0.35)
+            // instead of ending on a hard cut edge (#6713 critique 1).
+            // With sy, the seam fade rides on top of the fog curve.
+            let a
+            if (d < 0) a = d > -TAIL_FADE_NEAR ? 1 : Math.max(0, (d + TAIL_FADE_FAR) / (TAIL_FADE_FAR - TAIL_FADE_NEAR))
+            else if (d >= vis) a = 0
+            else if (d < vis * 0.65) a = 1
+            else a = (vis - d) / (vis * 0.35)
+            return sy == null ? a : a * seamFade(sy)
         }
 
         // one road segment between two adjacent samples: a quad between the
@@ -767,7 +783,9 @@ export default function RallyCoDriver() {
             ctx.lineTo(x2, y2)
             ctx.lineTo(x3, y3)
             ctx.closePath()
-            ctx.globalAlpha = a
+            // seam fade on the topmost edge (#10906 gap 2): a quad reaching
+            // into the sky band dissolves into the haze instead of crossing
+            ctx.globalAlpha = a * seamFade(Math.min(y0, y1, y2, y3))
             ctx.fillStyle = fill
             ctx.fill()
         }
@@ -1060,7 +1078,7 @@ export default function RallyCoDriver() {
                     const off = ROAD_HALF + SHOULDER + 3 + h * 26
                     const [sx, sy] = worldToScreen(ctx, cam.x, cam.y,
                         pts[i].cx + pts[i].ux * side * off, pts[i].cy + pts[i].uy * side * off)
-                    ctx.globalAlpha = a * (0.10 + h2 * 0.12)
+                    ctx.globalAlpha = a * (0.10 + h2 * 0.12) * seamFade(sy)
                     ctx.fillStyle = h2 > 0.62 ? 'rgba(74,62,44,1)' : 'rgba(88,102,64,1)'
                     ctx.fillRect(sx, sy, h2 > 0.62 ? 2 : 1, 1)
                 }
@@ -1104,20 +1122,23 @@ export default function RallyCoDriver() {
                         pts[i].cxL + (pts[i].cxR - pts[i].cxL) * t, pts[i].cyL + (pts[i].cyR - pts[i].cyL) * t)
                     const [x2, y2] = worldToScreen(ctx, cam.x, cam.y,
                         q.cxL + (q.cxR - q.cxL) * t, q.cyL + (q.cyR - q.cyL) * t)
-                    ctx.globalAlpha = a
+                    ctx.globalAlpha = a * seamFade(Math.min(y1, y2))
                     ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke()
                 }
                 // edge lines: faint white binding asphalt to gravel — a
                 // continuous seam along each boundary curve, not radial ticks
                 ctx.lineWidth = 1
                 ctx.strokeStyle = 'rgba(220,216,204,0.5)'
-                ctx.globalAlpha = a * 0.5
                 ctx.beginPath()
+                let eMinY = Infinity
                 for (const [ka, kb] of [['cxL', 'cyL'], ['cxR', 'cyR']]) {
                     const [x1, y1] = worldToScreen(ctx, cam.x, cam.y, pts[i][ka], pts[i][kb])
                     const [x2, y2] = worldToScreen(ctx, cam.x, cam.y, q[ka], q[kb])
+                    if (y1 < eMinY) eMinY = y1
+                    if (y2 < eMinY) eMinY = y2
                     ctx.moveTo(x1, y1); ctx.lineTo(x2, y2)
                 }
+                ctx.globalAlpha = a * 0.5 * seamFade(eMinY)
                 ctx.stroke()
                 // speckle: two grain dots on the asphalt, one per gravel shoulder
                 for (let k = 0; k < 4; k++) {
@@ -1142,7 +1163,7 @@ export default function RallyCoDriver() {
                         col = 'rgba(126,110,84,0.50)'
                     }
                     const [sx, sy] = worldToScreen(ctx, cam.x, cam.y, wx, wy)
-                    ctx.globalAlpha = a
+                    ctx.globalAlpha = a * seamFade(sy)
                     ctx.fillStyle = col
                     ctx.fillRect(sx, sy, 1, 1)
                 }
@@ -1151,27 +1172,27 @@ export default function RallyCoDriver() {
             // center dashes
             ctx.lineWidth = 1
             for (let i = 0; i < visIdx - 1; i++) {
-                const a = fogAlpha(pts[i].d)
+                const a = fogAlpha(pts[i].d, vis)
                 if (a <= 0.02) continue
                 if (Math.floor((car.s + pts[i].d) / 26) % 2 === 0) continue
-                ctx.globalAlpha = a * 0.5
                 const [x1, y1] = worldToScreen(ctx, cam.x, cam.y, pts[i].cx, pts[i].cy)
                 const [x2, y2] = worldToScreen(ctx, cam.x, cam.y, pts[i + 1].cx, pts[i + 1].cy)
+                ctx.globalAlpha = a * 0.5 * seamFade(Math.min(y1, y2))
                 ctx.strokeStyle = '#a7adb8'
                 ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke()
             }
             // reflector studs, alternating white/red every 50 units
             for (let i = 0; i < visIdx; i++) {
                 const s = car.s + pts[i].d
-                const a = fogAlpha(pts[i].d)
+                const a = fogAlpha(pts[i].d, vis)
                 if (a <= 0.02) continue
                 const band = Math.floor(s / 50) % 2
-                ctx.globalAlpha = a
                 ctx.fillStyle = band ? '#c23b31' : '#dcd8cc'
                 for (const side of [-1, 1]) {
                     const p = stageAt(g.stage, s)
                     const nx = -Math.sin(p.heading), ny = Math.cos(p.heading)
                     const [sx, sy] = worldToScreen(ctx, cam.x, cam.y, p.x + nx * side * (ROAD_HALF + 4), p.y + ny * side * (ROAD_HALF + 4))
+                    ctx.globalAlpha = a * seamFade(sy)
                     ctx.fillRect(sx - 1, sy - 1, 2, 2)
                 }
             }
@@ -1180,7 +1201,7 @@ export default function RallyCoDriver() {
             for (const c of g.stage.corners) {
                 const d = distAhead(g.stage, car.s, c.s)
                 if (d > vis || d < -20) continue
-                const a = fogAlpha(Math.max(0, d))
+                const a = fogAlpha(Math.max(0, d), vis)
                 if (a <= 0.03) continue
                 const pop = 0.6 + 0.5 * Math.min(1, Math.max(0, (vis + 10 - d) / 36))
                 for (let k = 0; k < 3; k++) {
@@ -1192,7 +1213,7 @@ export default function RallyCoDriver() {
                     const ox = p.x + nx * -c.dir * (ROAD_HALF + 8)
                     const oy = p.y + ny * -c.dir * (ROAD_HALF + 8)
                     const [sx, sy] = worldToScreen(ctx, cam.x, cam.y, ox, oy)
-                    ctx.globalAlpha = fogAlpha(cd)
+                    ctx.globalAlpha = fogAlpha(cd, vis) * seamFade(sy)
                     ctx.fillStyle = k % 2 ? '#dcd8cc' : '#c23b31'
                     const dirx = -Math.sin(p.heading + Math.PI / 2 * c.dir)
                     const diry = Math.cos(p.heading + Math.PI / 2 * c.dir)
@@ -1205,7 +1226,7 @@ export default function RallyCoDriver() {
                     ctx.fill()
                     const hlc = headLit(cd)
                     if (hlc > 0.08) { // reflective tips burn when the lights reach them
-                        ctx.globalAlpha = fogAlpha(cd) * hlc
+                        ctx.globalAlpha = fogAlpha(cd, vis) * hlc * seamFade(sy)
                         ctx.fillStyle = SPEC_CHEVRON
                         ctx.fillRect(Math.round(sx + dirx * 2.4 * q), Math.round(sy + diry * 2.4 * q), 1, 1)
                     }
@@ -1218,22 +1239,23 @@ export default function RallyCoDriver() {
             for (const p of g._posts) {
                 const pd = distAhead(g.stage, car.s, p.s)
                 if (pd > vis || pd < -20) continue
-                const a = fogAlpha(Math.max(0, pd))
+                const a = fogAlpha(Math.max(0, pd), vis)
                 if (a <= 0.03) continue
                 const p2 = stageAt(g.stage, p.s)
                 const nx = -Math.sin(p2.heading), ny = Math.cos(p2.heading)
-                ctx.globalAlpha = a
                 const col = p.kind === 'amber' ? '#ffb03a' : p.kind === 'exit' ? '#dcd8cc' : '#8f9aab'
                 ctx.fillStyle = col
                 const hlp = headLit(pd)
                 for (const sd of (p.side === 0 ? [-1, 1] : [p.side])) {
                     const [sx, sy] = worldToScreen(ctx, cam.x, cam.y, p2.x + nx * sd * (ROAD_HALF + 4), p2.y + ny * sd * (ROAD_HALF + 4))
+                    const sa = a * seamFade(sy)
+                    ctx.globalAlpha = sa
                     ctx.fillRect(sx - 1, sy - 1, 2, 2)
                     if (hlp > 0.08) { // the reflector burns a hot core up close
-                        ctx.globalAlpha = a * hlp
+                        ctx.globalAlpha = sa * hlp
                         ctx.fillStyle = POST_CORE
                         ctx.fillRect(Math.round(sx) - 1, Math.round(sy) - 1, 1, 1)
-                        ctx.globalAlpha = a
+                        ctx.globalAlpha = sa
                         ctx.fillStyle = col
                     }
                 }
@@ -1258,7 +1280,7 @@ export default function RallyCoDriver() {
                     const nx = -Math.sin(p.heading), ny = Math.cos(p.heading)
                     const [sx, sy] = worldToScreen(ctx, cam.x, cam.y, p.x + nx * it.side * it.off, p.y + ny * it.side * it.off)
                     if (sx < -10 || sx > W + 10 || sy < HOR || sy > H + 10) return
-                    ctx.globalAlpha = a
+                    ctx.globalAlpha = a * seamFade(sy) // same seam band as the ribbon (#10906)
                     const k = it.size
                     // which way the car (and its headlights) sit from this prop
                     const lit = Math.sign(worldToScreen(ctx, cam.x, cam.y, p.x, p.y)[0] - sx) || 1
@@ -1335,7 +1357,7 @@ export default function RallyCoDriver() {
                             const nx = -Math.sin(p.heading), ny = Math.cos(p.heading)
                             const off = ROAD_HALF + SHOULDER + 5 + ri * 2.4
                             const [sx, sy] = worldToScreen(ctx, cam.x, cam.y, p.x + nx * off, p.y + ny * off)
-                            ctx.globalAlpha = a
+                            ctx.globalAlpha = a * seamFade(sy)
                             ctx.fillStyle = (ri + ci) % 4 === 0 ? '#ffd27e' : '#39415a'
                             ctx.fillRect(sx - 1, sy - 1, 2, 2)
                         }
@@ -1348,6 +1370,7 @@ export default function RallyCoDriver() {
                         ctx.fillStyle = '#dcd8cc'
                         for (let off = -ROAD_HALF; off <= ROAD_HALF; off += 9) {
                             const [sx, sy] = worldToScreen(ctx, cam.x, cam.y, p.x + nx * off, p.y + ny * off)
+                            ctx.globalAlpha = pa * seamFade(sy)
                             ctx.fillRect(sx - 0.5, sy - 0.5, 1.5, 1.5)
                         }
                     }
