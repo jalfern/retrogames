@@ -102,3 +102,39 @@ puff is render-only FX, live only.
   and `stateHash` stay byte-identical regardless of charge.
   **DISCLAIMER** — a decided design, not a gap: render-only FX is the law
   that keeps the stream honest (the hop follows the same law, #7087).
+- ~~The results card mutates under the player~~ **CLOSED by #11153** (scout
+  round 1) — the attract demo's loop reset also fired on the end screen, so
+  four seconds after the flag "YOU WIN! / 1ST PLACE" became a fresh race's
+  standings ("5TH PLACE", a TIME counting up) with a new countdown racing
+  behind the card, and the keyboard needed 21 presses to leave the TAP OR
+  ANY KEY the card itself promised (the phone tap leaves in one). The reset
+  is attract-only now; one fresh keypress leaves; `kartplay` pins both legs.
+- **The item roster is a third of the original's** (scout round 1, #11153):
+  the 1992 cart hands out the RED SHELL (a homing missile — the signature
+  pursuit weapon), the STARMAN (invincibility; contact spins rivals; running
+  off-course cancels it), LIGHTNING (shrinks and slows the whole field), the
+  FEATHER (jump over shells and rivals), triple green shells and fake item
+  boxes. Ours cycles banana / green shell / mushroom through the standing-
+  weighted table — the back of the grid never sees a star or a lightning.
+- **No engine classes** (scout round 1): the original opens at 50cc / 100cc /
+  150cc and the class scales the pace and the rivals; ours is one fixed pace
+  — no difficulty knob, no 150cc rush.
+- **One circuit against twenty** (scout round 1): the original is four cups
+  of five courses (Mario Circuit, Donut Plains, Ghost Valley, Bowser Castle,
+  Choco Island, Koopa Beach, Vanilla Lake, Rainbow Road). Ours is MARIO
+  CIRCUIT alone — no cup ladder, no course select, no Rainbow Road.
+- **Five racers and no driver choice** (scout round 1): the original fields
+  eight characters with weight-class stats behind a select screen; ours is a
+  fixed five-kart grid (player + Daisy / Yoshi / Peach / Bowser).
+- **GP only** (scout round 1): no TIME TRIAL with per-course records (the
+  original shows the top five), no two-player MATCH RACE / split screen (Jon's
+  ruling: a desktop keyboard option), no BATTLE mode (balloons).
+- **The circuit is inert asphalt** (scout round 1): the original's courses
+  carry hazards — oil slicks that spin you out, gophers that ride your kart
+  until you shake them off with L/R. Ours has item boxes and dash panels and
+  nothing else.
+- **The results card shows only you** (scout round 1): the original's flag
+  falls on a standings table of the whole field; ours names your place and
+  nobody else's (the COMET DRIFT #10157 family).
+- **No course music** (scout round 1): the SNES cart loops a per-course tune
+  under the race; ours carries the engine note and the event SFX in silence.
