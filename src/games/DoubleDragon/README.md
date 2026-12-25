@@ -87,13 +87,19 @@ are all shipped). A run now opens the way the arcade did: the kidnapping movie (
   transitions carry the score, never the streak. `chain`/`chainT` ride
   `stateHash` (pure arithmetic, zero `gs.r`); the ×N HUD tag rides the flash.
 - **Stick**: armed Amon drops it on KO; reach + damage double; it dies with you.
-- **Stage loop**: four waves → banner → the next place (street → building site →
-  factory floor #7526 → hideout); the loop home re-runs Walnuts Street, score carries.
-- **The champion** (#7354): wave four walks in ALONE — the arcade's stage-end
-  shape on the street. Announced (the banner rides, he holds his pose at the frame
-  edge — the duel's own machinery), stick in hand, twelve points, mass 1.3. The
-  depth law, the crowd law and the weight ladder rule him like any man; his fall
-  clears the street to the STAGE CLEAR banner.
+- **Stage loop**: the street runs five waves → banner → the next place (street →
+  building site → factory floor #7526 → hideout); the loop home re-runs Walnuts
+  Street, score carries.
+- **The closer** (#7354, #11122): the LAST wave walks in ALONE — BOLO, the
+  cabinet's Mission-1 boss, the strongest strongman on the shelf (hp 16, mass
+  1.85, score 1800, fist only — no stick). Announced (the banner rides, he holds
+  his pose at the frame edge — the duel's own machinery). The depth law, the
+  crowd law and the weight ladder rule him like any man; his fall clears the
+  street to the STAGE CLEAR banner.
+- **The closer's flank** (#11139 item 3): a pair of goons (left + right) walks
+  just short of the announced duel as its OWN wave body — the arcade's Bolo
+  walks in "with his flank of goons", and the flank arrives ADDITIVELY, never
+  as a body around the closer: #7354's solo-closer law is settled.
 
 S2 (the weapons wall, #2807):
 
@@ -872,6 +878,25 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 33 (2026-12-25, QA lane gpu3090, built from #11139 item 3) — Bolo's
+  flank walks as an additional wave. Found: 0 (a ladder item, not a scout find).
+  Built: 1.** The arcade's Bolo walks in "with his flank of goons"; the port
+  closes solo per #7354's settled law, and #11139's own text rules the flank
+  must arrive as an ADDITIONAL wave body around the announced duel, never as a
+  replacement of the solo-closer law. **Built:** a new wave at `triggerX: 665`
+  — two Williams, left and right — walks just short of the 720 duel trigger;
+  Bolo's line stays verbatim, still the street's last word (solo, announced,
+  the table's final wave). The continuation law (#8399) treats the flank as an
+  ordinary wave (lap ≥ 1, waveIdx ≥ 2 → +1 Williams, the crowd law caps the
+  swing); stage-clear and the bird gap are length/index-driven and adapt by
+  themselves; the `closer-light` mutant now reads the table's LAST wave as the
+  closer, so its harm probe stays semantically correct at five waves. The DEV
+  `opts.bolo` hook and the debug overlay follow the table (`wavesFor`), never a
+  hardcoded position. The laws section's closer bullet still carried Kane's
+  pre-#11122 stats ("stick in hand, twelve points, mass 1.3") — it now names
+  Bolo's own weight class. ddragoncheck pins extended in place: a new flank
+  check (a pair, left + right, firing before the closer's trigger), the Bolo
+  walk/announce/fall checks ride index 4, the clear banner reads waveIdx 5.
 - **Round 31 (2026-12-25, QA lane gpu3090, built from #11139 item 2) — the
   arcade's 2P ending shipped: the two human seats now read the squabble staged,
   not just announced. Found: 0 (a ladder item, not a scout find). Built: 1.**

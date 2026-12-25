@@ -516,6 +516,12 @@ export const WAVES = [
     // #2944: the later waves carry steel that BITES — Walnuts' third wave
     // answers with the arcade's whip man beside the giant.
     { triggerX: 560, spawns: [{ kind: 'abobo', side: 'right' }, { kind: 'williams', side: 'left' }, { kind: 'williams', side: 'right', whip: true }] },
+    // #11139 item 3: the arcade's Bolo walks in "with his flank of goons" —
+    // the flank arrives as its OWN wave body just short of the announced
+    // duel, the way the cabinet walked the mob up the street ahead of the
+    // boss. It is ADDITIVE by law: #7354's solo-closer law is settled and
+    // the wave below stays the street's last word — BOLO, alone, announced.
+    { triggerX: 665, spawns: [{ kind: 'williams', side: 'left' }, { kind: 'williams', side: 'right' }] },
     // #7354: the arcade's stage-end shape — the crowd falls away and ONE named
     // man walks in alone. #11122: the man is BOLO, the cabinet's Mission-1
     // boss — the street closes on the strongman the arcade closes on (a
