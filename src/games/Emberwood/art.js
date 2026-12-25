@@ -1129,17 +1129,22 @@ export function makeTextures() {
         // green", sun light 0xffc987), not ice blue. Cool white over cool
         // blue water read as a grey smudge at chase distance; warm gold
         // over the same water reads as sunlight on water.
+        // #11080 polish pass: the dash sat at 255,236,186 with a #fff6dd core —
+        // near-white at the hot end, so ACES + exposure 1.35 clipped the peak
+        // to cream at play scale and the shimmer read as pale specks, not sun.
+        // Deepen the whole dash one step toward amber (the look page's
+        // dusk-amber sun): the core keeps hue through the tone curve.
         const alphas = [0.12, 0.45, 0.9, 1, 0.9, 0.45, 0.12, 0]
         for (let x = 0; x < 8; x++) {
-            g.fillStyle = `rgba(255,236,186,${alphas[x]})`
+            g.fillStyle = `rgba(255,222,150,${alphas[x]})`
             g.fillRect(x, 1, 1, 1)
             if (alphas[x] > 0.4) {
-                g.fillStyle = `rgba(255,236,186,${(alphas[x] * 0.5).toFixed(2)})`
+                g.fillStyle = `rgba(255,222,150,${(alphas[x] * 0.5).toFixed(2)})`
                 g.fillRect(x, 0, 1, 1)
                 g.fillRect(x, 2, 1, 1)
             }
         }
-        g.fillStyle = '#fff6dd'
+        g.fillStyle = '#ffedb8'
         g.fillRect(3, 1, 2, 1)
         return c
     })()
@@ -1160,11 +1165,18 @@ export function makeTextures() {
         // the blend result IS the texture colour; the sheen now mirrors that:
         // a wide hot plateau (alpha >=0.95 to half radius), then a fast
         // amber decay — a pool of sun light, not a smudge.
+        // #11080 polish pass: the plateau core was 255,246,208 — cream at
+        // alpha 1, which ACES + exposure clips to white at play scale, so the
+        // "pool of sun light" landed as a pale smudge (the QA leg's before
+        // shot, desktop AND phone). Deepen every stop one step toward amber so
+        // the hot plateau keeps the sun's hue through the tone curve: gold over
+        // the teal, not cream over it. Same geometry, same alphas, same rnd()-
+        // free math — the seeded water/glint/sheen sequences never shift.
         const grad = g.createRadialGradient(0, 0, 2, 0, 0, 30)
-        grad.addColorStop(0, 'rgba(255,246,208,1)')
-        grad.addColorStop(0.5, 'rgba(255,228,152,0.95)')
-        grad.addColorStop(0.78, 'rgba(255,208,124,0.5)')
-        grad.addColorStop(1, 'rgba(255,208,124,0)')
+        grad.addColorStop(0, 'rgba(255,231,158,1)')
+        grad.addColorStop(0.5, 'rgba(255,213,122,0.95)')
+        grad.addColorStop(0.78, 'rgba(248,186,96,0.5)')
+        grad.addColorStop(1, 'rgba(248,186,96,0)')
         g.fillStyle = grad
         g.fillRect(-32, -96, 64, 192)
         return c
