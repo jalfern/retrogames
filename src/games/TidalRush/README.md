@@ -5265,3 +5265,53 @@ is opacity-0 chrome outside play — invisible, ruled out, not a gap.
   rounds 12–17 ruled-out lists stand, re-walked where this round touched
   them (the picker key law consumed ◀▶▲▼CR exactly; tap-to-start seated on
   both phone orientations; the finish card's back keys open the bay door).
+
+## Honest gaps — scout round 19, slot b (#10985, 2026-12-24)
+
+Played as a player on the surface the round before did not walk: four legs
+of a plain race off the designed line on real keys at desktop 1280×720 —
+drifting wide of the first gate, spiralling out past reading distance,
+clipping a headland that bled the hull's speed (15.9 → 4.8), then a full
+speed wrong-way run with the throttle pinned. Zero pageerrors on every leg;
+the probe read honest throughout (score climbing off-line, rank dropping
+far-off, speed crashing at the headland, no penalty for the wrong way). The
+round found one gap, and built it the same session.
+
+1. **OFF THE LINE, THE CABINET WENT SILENT ABOUT THE WAY BACK.** On the
+   designed line the buoys are the guide — the next gate stands in frame and
+   the hull reads its own way. Step off that line and the bay went quiet:
+   for seconds no gate was in frame, and nothing told the player which way
+   the race went. The hint chip named the gate's colour and course side
+   (`▶ RED RIGHT`), never its direction from the hull; the banner never
+   pointed. A player adrift had to guess, turn, and guess again — the one
+   moment the cabinet should speak, it said nothing. WR64's law is that the
+   machine guides a player home; adrift, it stayed mute. **BUILT THIS
+   SESSION** — the way-home marker: the next gate projected through the eye
+   (`_v3j.set(...).project(camera)`, #6790's NDC law). While the buoy itself
+   is on screen and near, the marker sleeps — the buoy IS the guide and a
+   second chevron would be noise. Off the designed line, behind a headland,
+   or beyond reading distance, the chevron wakes at the frame's edge, points
+   through the water at the gate and carries the distance in metres
+   (`25m`). Wrong way reads honestly: behind the eye the projection flips
+   through the lens, the marker un-flips it, and the chevron sits behind the
+   hull pointing the way to TURN — the hull turns around, the chevron sleeps.
+   The colour is the gate's own (#10104's chip vocabulary — `#ff8d80` red,
+   `#ffe08a` yellow), so the marker and the hint chip speak one language.
+   Reading distance follows the squall at Kai's hull like the gates' own dim
+   (#3191): a storm hides a buoy near 85 m, so the marker wakes earlier than
+   the sunny 130 m — the guide never outlives the gate it points at.
+   Render-only, to the letter: the sim, the laws and the hash never see a
+   chevron (#10755's law held — tidalcheck 730/730, the state read untouched).
+   The play HUD's fade carries it, so attract and pause sleep it for free.
+   Proof: attract asleep (opacity 0); on-line asleep while the red buoy was
+   the guide; off-course awake at the edge, 12 m, pointing at the red gate
+   just off the right edge; wrong-way awake behind the hull, 72 m,
+   rotate(250°). tidaldrive DRIVE GREEN, build green, lint gates 0 errors.
+
+- Notes, not gaps: couch 2P and netplay keep the marker on the single HUD
+  (the same one-HUD limitation as `hud.score` — a second eye's marker would
+  need a second overlay, a surface round 19 did not claim); STUNT with no
+  gates sleeps the marker (`giG < 0` → hidden, by design); the storm's
+  marker-visibility rule stays uniform — #3191 hides the markers on purpose,
+  and the chevron is direction guidance, not marker visibility. The rounds
+  12–18 ruled-out lists stand, untouched where this round did not reach them.
