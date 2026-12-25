@@ -1744,6 +1744,21 @@ const MystGame = () => {
           })
           return out
         },
+        // #11021 — the beach wreck's census: which named parts the hull
+        // carries. The caption promises a rotted boat and the cliff path's
+        // label "the wrecked boat on the beach", so the world must answer
+        // with a hull's named parts — keel, stem, sternpost, frames,
+        // fittings — not a featureless lump (mystviewcheck reads this).
+        wreckParts: () => {
+          const out = {}
+          const gi = NODE_IDS.indexOf('beach')
+          if (gi >= 0 && root.children[gi]) {
+            root.children[gi].traverse((o) => {
+              if (o.userData.wreck) out[o.userData.wreck] = (out[o.userData.wreck] || 0) + 1
+            })
+          }
+          return out
+        },
         // #10159 — pick by client coords: the exact math pick() runs (letterbox
         // → NDC → pickNdc with rescue on), returned as the spot id or null.
         pickAt: (cx, cy) => {

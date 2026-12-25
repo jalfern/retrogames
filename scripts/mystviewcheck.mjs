@@ -54,6 +54,18 @@ const lan = await page.evaluate(() => window.__mystTest.isleLanterns())
 for (const id of ['dock', 'cliffPath', 'landing', 'stairTop']) {
   r.check(`${id}: the island's warm light stands`, (lan || {})[id] >= 1, `${(lan || {})[id] ?? '-'} lanterns`)
 }
+// #11021 — the beach's caption law: the caption promises "a rotted boat"
+// and the cliff path's edge label "the wrecked boat on the beach", and the
+// beach's expect law holds the boat landmark in frame — so the world must
+// answer with a hull's named parts: keel line, stem, sternpost, frames
+// standing through the rot, fittings for the decay to grip. The census
+// below is the gate that keeps a promised wreck from shipping as a lump
+// again (the #10777 prose-vs-world law, on the shore).
+const wr = await page.evaluate(() => window.__mystTest.wreckParts())
+const WRECK_NEED = { keel: 1, stem: 4, sternpost: 1, transom: 1, rib: 4, gunwale: 3, thole: 4, mast: 2, spar: 1, knee: 1 }
+for (const [k, n] of Object.entries(WRECK_NEED)) {
+  r.check(`beach: the wreck carries its ${k} (#11021)`, (wr || {})[k] >= n, `${(wr || {})[k] ?? 0} of ${n}`)
+}
 // #8478 — the cave's clue law: the dome's four true stars ARE the star code's
 // only in-world clue, so all four must land inside the arrival frame (they used
 // to ride at 61-65 deg elevation, above every pose the node could produce), and

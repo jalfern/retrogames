@@ -19,6 +19,10 @@ and turn with the arrow keys. No inventory UI, no hints — take notes, as in 19
 - **Water-first joinery:** the dock reads as built, not cast — shadowed plank
   seams, water-stained pilings, crag crowns breaking the stacks' box skyline
   (#10326 item 3).
+- **The beach's wreck answers its caption:** the rotted boat is a hull, not a
+  lump — keel line seated in the sand, a raked stem broken short, sternpost
+  and transom, frames standing through the rotted planking, tholes for the
+  oars and a snapped mast with its spar fallen on the sand (#11021).
 - **The cave is a room, not a dome over sea:** a solid rock floor seats every
   spire, boulder and door; the water lives only as the circular pool under the
   fall; a rock skirt closes the shell's hanging rim so the room sits on a base
@@ -307,6 +311,20 @@ and turn with the arrow keys. No inventory UI, no hints — take notes, as in 19
   `soundplan.js`); `solveScript` opens with the shore-walk beat, so
   WATCH/attract/harness ride it, and `markerDial` is a watchResume KEYS entry.
 - One driver: the RAF loop owns the clock (`FIXED_DT 1000/60`, catch-up cap).
+- The beach wreck (#11021) — `scene.js`'s `beachedWreck(g, x, z)` builds the
+  caption's rotted boat as one group heeled in the sand: an open-trough hull
+  (extruded bilge floor + two far strakes + near planking broken away
+  midships), the keel line seated on the sand under the bilge curve, a three
+  -segment raked stem broken short at the bow, sternpost + transom at the
+  stern, five torus-arc frames standing through the rotted gap, tholes and a
+  knee for the rot to grip, a gunwale broken in three, a snapped mast stump
+  and the fallen spar + yard in the foreground debris. The hull body wears
+  `landmark = 'boat'` (the beach expect law holds it in frame); every part is
+  tagged `userData.wreck` and counted by the DEV-only `wreckParts()` census
+  (`index.jsx`), which `mystviewcheck` turns into ten law legs — a promised
+  wreck cannot ship as a lump again. Untagged as a ship (no `userData.ship`),
+  so `dressSea`'s float pass leaves it beached and the wash law's beach
+  exception keeps holding.
 
 ## Verify
 ```bash
@@ -441,6 +459,23 @@ defect.
    round 29's gap 1) says the dressing belongs to the world, not only to the
    message. Recorded for the ladder, not shipped (one game change per
    session).
+   **SHIPPED (#11021, POLISH stage, slot d, 2026-12-25)**: `beachedWreck()`
+   replaces the lump with the world's answer — a small fishing hull heeled in
+   the sand with its keel line seated on the sand under the bilge curve, a
+   three-segment raked stem broken short at the bow, sternpost + transom at
+   the stern, five frames standing through the rotted-away near planking,
+   tholes and a knee for the rot to grip, a gunwale broken in three, and a
+   snapped mast with its spar and yard fallen in the foreground debris field.
+   The hull body keeps the `boat` landmark (the expect law still holds it in
+   frame); every named part is tagged `userData.wreck` and counted by a new
+   DEV-only `wreckParts()` census, which `mystviewcheck` turns into ten law
+   legs (keel, stem, sternpost, transom, rib ≥4, gunwale ≥3, thole ≥4, mast,
+   spar, knee). Gates: `mystviewcheck` 127/127 (the ten legs over the old
+   117), `mystcheck` 1246/0 (state and terrain laws untouched),
+   `mysttapcheck` 42/42; prove-red — muting the rib census tag reddens the
+   rib leg (126/127) and restoring returns green. The beach stays the
+   lantern law's one exception by design: the frame carries the sea's bounce
+   and now also answers its caption.
 
 Scout notes (SCOUT MYST rotation #29, #10777, slot c, 2026-12-24): found: 2
 
