@@ -120,6 +120,17 @@ to clear, it is unclassic and lodecheck's winnability gate fails it.
 
 ## Honest gaps
 
+- **No slow-motion fall (#11255 gap 1).** The original's signature beat — drop
+  from a great height and time slows so the player can steer the landing — was
+  missing: `sim.js` had no slow-fall state and every fall was instant at any
+  depth. — **SHIPPED (#11255 gap 1)**: a fall of `CFG.slowFallFrom` (3) cells
+  or more enters the slow regime — `vy` pins to `CFG.slowFallV` (1, half the
+  fast-fall cap of 2, a true 2× slow-motion) and the stick comes back for
+  left/right only: each nudge sets a persistent `vx` drift of one cell per
+  tick until landing clears it. Shallow drops stay fast and inputless; guards
+  keep the 1983 fall from the same height (`!e.isGuard`); `fallFrom` stays out
+  of `stateHash`, so solver routes, replays and receipts are untouched
+  (lodecheck 152/152, receipts identical).
 - **The pay scales now (#1959).** A depth-2 grave pays 1000, depth-3 pays
   1500, and one closing brick catching two guards pays the original's double
   (trap ladder 500/1000/3000...). **CLOSED by #1991:** THE ROPE now hunts
