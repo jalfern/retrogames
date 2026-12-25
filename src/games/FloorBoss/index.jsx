@@ -868,19 +868,24 @@ const FloorBossGame = () => {
             ctx.drawImage(floorTex, GX, GY, COLS * TILE, ROWS * TILE)
         }
 
+        // #11078 art pass: the perimeter stamp is shared with paintFooter so the
+        // strap can re-stamp full-intensity hazard over its 88% wash and close the
+        // room's frame — the wash used to swallow the bottom band's lower half and
+        // both side columns, leaving two of the four sides of the hazard frame dead
+        // at the floor line. Same stamp, same palette, no geometry moved.
+        const drawStripe = (x, y, w, h) => {
+            const dash = 10
+            ctx.save()
+            ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip()
+            ctx.fillStyle = '#171310'; ctx.fillRect(x, y, w, h)
+            ctx.strokeStyle = '#c9971f'; ctx.lineWidth = 3.2
+            for (let i = -h; i < w + h; i += dash) {
+                ctx.beginPath(); ctx.moveTo(x + i, y + h); ctx.lineTo(x + i + h, y); ctx.stroke()
+            }
+            ctx.restore()
+        }
         const paintWalls = () => {
             // hazard stripes around the perimeter
-            const dash = 10
-            const drawStripe = (x, y, w, h) => {
-                ctx.save()
-                ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip()
-                ctx.fillStyle = '#171310'; ctx.fillRect(x, y, w, h)
-                ctx.strokeStyle = '#c9971f'; ctx.lineWidth = 3.2
-                for (let i = -h; i < w + h; i += dash) {
-                    ctx.beginPath(); ctx.moveTo(x + i, y + h); ctx.lineTo(x + i + h, y); ctx.stroke()
-                }
-                ctx.restore()
-            }
             drawStripe(0, 0, W - 104, GY - 34)
             drawStripe(GX, GY + ROWS * TILE, W - 104, H - (GY + ROWS * TILE) - 2)
             drawStripe(GX - 8, 10, 8, H - 12)
@@ -1728,6 +1733,16 @@ const FloorBossGame = () => {
         const paintFooter = () => {
             const y = 446
             ctx.fillStyle = 'rgba(8,12,18,0.88)'; ctx.fillRect(0, y, W - 104, H - y)
+            // #11078: close the room's hazard frame over the strap. The wash above
+            // swallowed the bottom band's lower half and the left column, so two of
+            // the four sides of the #c9971f perimeter died at the floor line. Re-stamp
+            // at full intensity — the strap's top edge as the apron's edge rule (same
+            // span as the band above), and the left/right column segments so the side
+            // perimeter runs edge-to-edge. Paint only: no chip, text or world geometry
+            // moves, and the wash still carries the help copy below the rule.
+            drawStripe(GX, y, W - 104, 6)
+            drawStripe(GX - 8, y, 8, H - y - 2)
+            drawStripe(GX + COLS * TILE, y, 8, H - y - 2)
             gs.robots.forEach((b, i) => {
                 const x = 12 + i * 140
                 ctx.fillStyle = '#a8c8dc'; ctx.font = 'bold 9px monospace'
