@@ -337,7 +337,7 @@ function sectionA() {
   // catch it: camera is not sim-bound.
   const evCam = { evidenceIdentical: true, qualityKey: 'camera' }
   ok(runPairVerdict([fx0, fx1], evCam).side === 'same', '#10593: byte-identical pair evidence + a directional name on a sheet-bound quality -> reads same (the 6a936b5 REJECT shape)')
-  ok(/byte-identical/.test(runPairVerdict([fx0, fx1], evCam).note || ''), '#10593: the evidence downgrade carries a note')
+  ok(/pair evidence identical/.test(runPairVerdict([fx0, fx1], evCam).note || ''), '#10593: the evidence downgrade carries a note')
   ok(runPairVerdict([fx0, fx1], { evidenceIdentical: false, qualityKey: 'camera' }).side === 'before', '#10593 fail-able: differing evidence keeps the directional verdict — the correction can fail')
   ok(runPairVerdict([fx0, fx1], { qualityKey: 'camera' }).side === 'before', '#10593: no evidence flag -> the old path, unchanged (fail-open by construction)')
   ok(runPairVerdict([mB0, mB1, mB1, mA], { evidenceIdentical: true }).side === 'same', '#10593: the override is quality-blind — no qualityKey or simIdentical needed')
