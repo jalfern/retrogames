@@ -128,19 +128,45 @@ function strataTex() {
     // steps between beds. The old near-black seam on every boundary plus the
     // full-height vertical ribs read as plank gaps at the 7u tile pitch — the
     // wall looked like a log stack, not a canyon.
-    const bands = ['#c99a6e', '#d8ac80', '#bf8a5e', '#e2bc90', '#b07c50', '#d0a276', '#e8c69c', '#a87248']
+    // #11094 finding #3: the pale half of that family washed to one tone under
+    // the dusk wash, so the step spread widens into the rust members (ochre
+    // high, oxide low) and the bed contacts get edge noise — banding that
+    // reads at race speed without ever returning a near-black seam.
+    const bands = ['#d8ac80', '#c08858', '#e2bc90', '#a87248', '#cf9a68', '#8f5a36', '#e8c69c', '#b07c50']
+    // wrap-safe wavy offset: integer cycles per 256px so x=0 and x=256 agree
+    const W1 = (Math.PI * 2) / 256, W2 = (Math.PI * 2) * 3 / 256
+    const wave = (px0, ph, amp) => Math.sin(px0 * W1 + ph) * amp + Math.sin(px0 * W2 + ph * 2.7) * amp * 0.45
+    const wavyStrip = (yy, ph, amp, th) => {
+        x.beginPath()
+        for (let px0 = 0; px0 <= 256; px0 += 8) x.lineTo(px0, yy + wave(px0, ph, amp))
+        for (let px0 = 256; px0 >= 0; px0 -= 8) x.lineTo(px0, yy + th + wave(px0, ph, amp))
+        x.closePath(); x.fill()
+    }
     let y0 = 0; let k = 0
     while (y0 < 256) {
         const hgt = 16 + jit(k * 7.1) * 34
         x.fillStyle = bands[k % bands.length]
         x.fillRect(0, y0, 256, Math.min(hgt, 256 - y0))
         // bedding contact: a 1px cool shadow and a 2px wind-polish highlight,
-        // faint enough that the bed line reads as rock, not board seam
+        // faint enough that the bed line reads as rock, not board seam — and
+        // jittered ±1px so the edge is noise, not a ruled line
         x.fillStyle = 'rgba(90,50,30,0.14)'
-        x.fillRect(0, y0, 256, 1)
+        wavyStrip(y0, k * 1.9, 1.1, 1)
         x.fillStyle = 'rgba(255,230,190,0.10)'
-        x.fillRect(0, y0 + 1, 256, 2)
+        wavyStrip(y0 + 1, k * 1.9, 1.1, 2)
         y0 += hgt; k++
+    }
+    // oxide streaks (#11094 finding #3): dark rust runs that cross the beds at
+    // their own slight tilt — the look page's "rust" — plus three wind-bleached
+    // ridges. Wavy and wrap-safe, alpha low enough to stay a streak, not a seam.
+    const streaks = [
+        [34, 5, 3.5, 'rgba(122,58,32,0.16)'], [78, 4, 2.5, 'rgba(96,44,24,0.14)'],
+        [118, 6, 4, 'rgba(122,58,32,0.13)'], [156, 3, 2, 'rgba(96,44,24,0.16)'],
+        [196, 5, 3, 'rgba(122,58,32,0.14)'], [232, 4, 2.5, 'rgba(96,44,24,0.13)'],
+    ]
+    for (const [sy, amp, th, col] of streaks) { x.fillStyle = col; wavyStrip(sy, sy * 0.7, amp, th) }
+    for (const [sy, amp, th] of [[52, 3, 2], [140, 4, 2], [214, 3, 2]]) {
+        x.fillStyle = 'rgba(255,232,190,0.10)'; wavyStrip(sy, sy * 1.3, amp, th)
     }
     // low-frequency wind-polish mottling: soft patches break the tile repeat
     for (let m = 0; m < 14; m++) {
