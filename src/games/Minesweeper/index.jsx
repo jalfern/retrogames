@@ -20,7 +20,7 @@ import { MESSAGES, PRESS } from './attract.js'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
-import { DIFFS, FIXED_DT, newGame, dig, flag, chord, step, solve, nextDigs, cloneGame, stateHash, idx, neighbors, mineCounter, recordWin, readBest } from './minefield.js'
+import { DIFFS, FIXED_DT, newGame, newCustomGame, customMaxMines, CUSTOM_BOUNDS, dig, flag, chord, step, solve, nextDigs, cloneGame, stateHash, idx, neighbors, mineCounter, recordWin, readBest } from './minefield.js'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
@@ -188,6 +188,40 @@ const MinesweeperGame = () => {
     const flagModeRef = useRef(false)
     const pausedRef = useRef(false)
     const diffRef = useRef(0)
+    // #10954: the custom-density surface. The setup steppers live in a ref
+    // (the key handler mutates outside render) with a tick that re-renders
+    // the overlay; customSpecRef carries the live spec while a CUSTOM board
+    // runs, so "run it back" (R, the over screen, the DEV hook) replays the
+    // same field. startCustomRef/toAttractRef bridge the effect's closures
+    // to the overlay's tap targets.
+    const customSetupRef = useRef({ w: 16, h: 12, mines: 24, row: 0 })
+    const [, setSetupTick] = useState(0)
+    const [customErr, setCustomErr] = useState('')
+    const customSpecRef = useRef(null)
+    const startCustomRef = useRef(null)
+    const toAttractRef = useRef(null)
+    const bumpSetup = useCallback(() => setSetupTick((t) => t + 1), [])
+    const setupStep = useCallback((dir, big) => {
+        const cu = customSetupRef.current
+        const step = big ? 5 : 1
+        if (cu.row === 0) cu.w = Math.max(CUSTOM_BOUNDS.w[0], Math.min(CUSTOM_BOUNDS.w[1], cu.w + dir * step))
+        else if (cu.row === 1) cu.h = Math.max(CUSTOM_BOUNDS.h[0], Math.min(CUSTOM_BOUNDS.h[1], cu.h + dir * step))
+        cu.mines = Math.max(1, Math.min(customMaxMines(cu.w, cu.h), cu.mines))
+        audioController.playTone(dir > 0 ? 520 : 480, 0.03, 'square', 0.02)
+        setCustomErr('')
+        bumpSetup()
+    }, [bumpSetup])
+    const setupMove = useCallback((d) => {
+        const cu = customSetupRef.current
+        cu.row = (cu.row + d + 3) % 3
+        audioController.playTone(600, 0.03, 'square', 0.02)
+        bumpSetup()
+    }, [bumpSetup])
+    const setupConfirm = () => {
+        const cu = customSetupRef.current
+        startCustomRef.current?.({ w: cu.w, h: cu.h, mines: cu.mines })
+    }
+    const setupExit = () => { setCustomErr(''); toAttractRef.current?.() }
     const overAtRef = useRef(0)
     const hudRef = useRef({})
     const setHud = (k) => (el) => { hudRef.current[k] = el }
@@ -295,6 +329,7 @@ const MinesweeperGame = () => {
         }
 
         const toAttract = () => { clearPresentation(); setSc('attract') }
+        toAttractRef.current = toAttract // #10954: the setup surface's ESC rides the same door
 
         const buildCanvas = (d) => {
             if (canvas) canvas.remove()
@@ -321,14 +356,21 @@ const MinesweeperGame = () => {
             resize()
         }
 
-        const newBoard = (di, sd) => {
-            const d = DIFFS[((di % DIFFS.length) + DIFFS.length) % DIFFS.length]
+        const newBoard = (di, sd, spec) => {
             seed = sd >>> 0
-            gs = newGame(di, seed)
-            buildCanvas(d)
+            // #10954: a custom spec paints its own board; the presets keep
+            // the DIFFS path untouched.
+            if (spec) {
+                gs = newCustomGame(spec, seed)
+                buildCanvas(gs)
+            } else {
+                const d = DIFFS[((di % DIFFS.length) + DIFFS.length) % DIFFS.length]
+                gs = newGame(di, seed)
+                buildCanvas(d)
+            }
             plantMs = 0
             watchPlan = []; watchWait = 0
-            marks = new Uint8Array(d.w * d.h)
+            marks = new Uint8Array(gs.w * gs.h)
             cascade = []; cascTotal = 0; cascWait = 0; cascDone = false
             stagger.clear(); need.clear()
             press = null // #3032: a new board holds nothing down
@@ -429,12 +471,15 @@ const MinesweeperGame = () => {
             for (let i = 0; i < s.w * s.h; i++) if (s.flag[i] && !s.mines[i]) wrong++
             // #3026 — the verdict of this win against the stored best times.
             let best = null, record = false
-            if (s.end === 'win' && !wasSeated) {
+            // #10954: custom runs keep their own honest time — the shared
+            // book is keyed by difficulty name, and one "CUSTOM" name would
+            // mix a 4x4 warm-up with a 30x16 monster under one entry.
+            if (s.end === 'win' && !wasSeated && s.diff !== 'CUSTOM') {
                 const rec = recordWin(LS.get, LS.set, s.diff, s.sec)
                 best = rec.best
                 record = rec.record
                 if (record) pendingRecord = true
-            } else if (s.end === 'win') {
+            } else if (s.end === 'win' && s.diff !== 'CUSTOM') {
                 best = readBest(LS.get, s.diff) // the seat swept it — show the book, don't write it
             }
             lastRec = s.end === 'win' ? { diff: s.diff, sec: s.sec, best, record, seated: wasSeated } : null
@@ -488,7 +533,16 @@ const MinesweeperGame = () => {
                 plantPending = null
                 if (!p || screenRef.current !== 'play' || gs.planted) return
                 const t0 = performance.now()
-                dig(gs, p.x, p.y)
+                try {
+                    dig(gs, p.x, p.y)
+                } catch {
+                    // #10954: a custom density the slack solver cannot prove
+                    // is an honest refusal, not a crash — the player goes
+                    // back to the steppers with the reason on the surface.
+                    setCustomErr('NO FAIR BOARD AT THIS DENSITY — LOWER THE MINES')
+                    setSc('custom')
+                    return
+                }
                 plantMs = Math.round(performance.now() - t0)
                 handleEvents(gs)
                 finish(gs)
@@ -879,7 +933,32 @@ const MinesweeperGame = () => {
             syncHud()
         }
 
+        // #10954: the custom board's entry — same plumbing as startPlay,
+        // with the spec carrying the field instead of a DIFFS index.
+        const startCustom = (spec, sd) => {
+            setDiff(3)
+            customSpecRef.current = spec
+            setCustomErr('')
+            flagModeRef.current = false // #10944: a fresh field always starts in dig mode
+            if (sd !== undefined) seed = sd >>> 0
+            else {
+                // #1473: honor ?seed=N so a filed report replays this exact board
+                const pin = seedFromQuery()
+                if (pin != null) seed = pin >>> 0
+            }
+            newBoard(3, seed, spec)
+            setEndInfo(null)
+            overDelay = 0
+            setSc('play')
+            audioController.playSweep(220, 660, 0.25, 'square', 0.07)
+        }
+        startCustomRef.current = startCustom
+
         const startPlay = (di, sd) => {
+            // #10954: door 3 is the custom surface's board — every "run the
+            // current difficulty back" call site (the over screen, R, the
+            // DEV hook) lands here, so the delegation lives inside it.
+            if (di === 3) return startCustom(customSpecRef.current || { w: 16, h: 12, mines: 24 }, sd)
             setDiff(di)
             flagModeRef.current = false // #10944: a fresh field always starts in dig mode
             if (sd !== undefined) seed = sd >>> 0
@@ -915,12 +994,27 @@ const MinesweeperGame = () => {
                 if (e.code === 'Digit1') return startPlay(0)
                 if (e.code === 'Digit2') return startPlay(1)
                 if (e.code === 'Digit3') return startPlay(2)
+                // #10954: door 4 — the custom-density setup surface.
+                if (e.code === 'Digit4' || e.code === 'KeyC') { setSc('custom'); return }
                 startPlay(diffRef.current); return
             }
             if (sc === 'over') {
                 if (performance.now() - overAtRef.current < 800) return
                 if (e.code === 'Enter' || e.code === 'KeyR') { seed = nextSeed(seed); return startPlay(diffRef.current) }
                 toAttract(); return
+            }
+            // #10954: the setup surface — a stepper, not a form. Left/right
+            // steps the selected row (shift = 5), up/down walks the rows,
+            // Space/Enter digs in, Escape returns to the marquee. The pad's
+            // arrows + A are the same instrument (VirtualControls rides it).
+            if (sc === 'custom') {
+                if (e.code === 'ArrowLeft' || e.code === 'KeyA') return setupStep(-1, e.shiftKey)
+                if (e.code === 'ArrowRight' || e.code === 'KeyD') return setupStep(1, e.shiftKey)
+                if (e.code === 'ArrowUp' || e.code === 'KeyW') return setupMove(-1)
+                if (e.code === 'ArrowDown' || e.code === 'KeyS') return setupMove(1)
+                if (e.code === 'Space' || e.code === 'Enter') return setupConfirm()
+                if (e.code === 'Escape' || e.code === 'Backspace') return setupExit()
+                return
             }
             if (pausedRef.current || sc !== 'play') return
             // #10944: F2 arms flag mode — the dig verb claims instead of
@@ -1110,6 +1204,9 @@ const MinesweeperGame = () => {
                     toast: hudRef.current.toast ? hudRef.current.toast.textContent : '',
                 }) : { screen: screenRef.current, seed },
                 start: (di = 0, sd) => startPlay(di, sd === undefined ? seed : (seed = sd >>> 0, sd)),
+                // #10954: the custom surface, one call away for the browser leg.
+                custom: (w, h, mines, sd) => startCustom({ w, h, mines }, sd),
+                setup: () => ({ ...customSetupRef.current }),
                 move: (dx, dy) => moveCursor(dx, dy),
                 dig: (x, y) => actDig(x === undefined ? gs.cursor.x : x, y === undefined ? gs.cursor.y : y),
                 flagAt: (x, y) => actFlag(x, y),
@@ -1223,7 +1320,7 @@ const MinesweeperGame = () => {
             cancelAnimationFrame(raf)
             if (canvas) canvas.remove()
         }
-    }, [])
+    }, [setupStep, setupMove])
 
     const handleResume = useCallback(() => { setPaused(false); pausedRef.current = false }, [])
 
@@ -1253,7 +1350,7 @@ const MinesweeperGame = () => {
                         className="opacity-90" style={{ imageRendering: 'pixelated' }} />
                     <canvas ref={setHud('face')} data-sweep-face="1" data-adaptive="1" width="28" height="28"
                         className="opacity-90 cursor-pointer" style={{ imageRendering: 'pixelated' }} />
-                    <span ref={setHud('diff')} className="border border-amber-300/60 text-amber-200 px-2 py-0.5 rounded bg-black/40">{DIFFS[diffIdx].name}</span>
+                    <span ref={setHud('diff')} className="border border-amber-300/60 text-amber-200 px-2 py-0.5 rounded bg-black/40">{diffIdx === 3 ? (customSpecRef.current ? `CUSTOM ${customSpecRef.current.w}×${customSpecRef.current.h}·${customSpecRef.current.mines}` : 'CUSTOM') : DIFFS[diffIdx].name}</span>
                     <canvas ref={setHud('tctx')} data-sweep-count="time" data-adaptive="1" width="64" height="20"
                         className="opacity-90" style={{ imageRendering: 'pixelated' }} />
                 </div>
@@ -1305,6 +1402,30 @@ const MinesweeperGame = () => {
                 </div>
             )}
 
+            {/* #10954: the custom-density setup surface — a stepper, not a
+                form. The selected row wears the cursor's amber; the value
+                is the same LED family as the HUD counters; the frozen demo
+                field stays behind it exactly as the over screen leaves it. */}
+            {screen === 'custom' && (
+                <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-amber-50 font-mono px-6">
+                    <h2 className="text-3xl font-black mb-4" style={{ color: '#ffd23e', textShadow: '2px 0 0 #b06a3f, -2px 0 0 #4ad7ff, 0 8px 20px #000' }}>CUSTOM FIELD</h2>
+                    {[['WIDTH', customSetupRef.current.w, 0], ['HEIGHT', customSetupRef.current.h, 1], ['MINES', customSetupRef.current.mines, 2]].map(([label, val, row]) => (
+                        <div key={label} className={`flex items-center gap-2 mb-2 px-3 py-1.5 rounded border ${customSetupRef.current.row === row ? 'border-amber-300/80 bg-amber-300/10' : 'border-slate-500/30 bg-black/30'}`}>
+                            <button className="text-amber-200/70 px-2" onClick={() => { customSetupRef.current.row = row; setupStep(-1, false) }} aria-label={`decrease ${label.toLowerCase()}`}>◀</button>
+                            <span className="w-20 text-center text-amber-100/90">{label}</span>
+                            <span className={`w-12 text-center text-xl font-black ${customSetupRef.current.row === row ? 'text-amber-300' : 'text-amber-100/60'}`}>{val}</span>
+                            <button className="text-amber-200/70 px-2" onClick={() => { customSetupRef.current.row = row; setupStep(1, false) }} aria-label={`increase ${label.toLowerCase()}`}>▶</button>
+                        </div>
+                    ))}
+                    <p className="text-sm text-cyan-200/80 mt-2">
+                        {customSetupRef.current.w}×{customSetupRef.current.h} · {customSetupRef.current.mines} mines · {Math.round((customSetupRef.current.mines / (customSetupRef.current.w * customSetupRef.current.h)) * 100)}% density
+                    </p>
+                    {customErr && <p className="text-sm text-red-400 mt-2 animate-pulse">{customErr}</p>}
+                    <p className="text-xs text-amber-100/70 mt-4">◀▶ step · ▲▼ row · SHIFT ×5 · SPACE dig in · ESC marquee</p>
+                    <p className="text-xs text-amber-100/50 mt-1">guess-free by construction — the solver proves every board it ships</p>
+                </div>
+            )}
+
             {paused && <PauseOverlay game={GAMES.find((g) => g.label === 'MINESWEEPER')} onResume={handleResume} />}
             {/* #1637 WATCH — the referee sweeps its own field. */}
             {screen === 'play' && watching && <WatchToast className="absolute z-50" />}
@@ -1315,7 +1436,7 @@ const MinesweeperGame = () => {
                 </div>
             )}
             <VirtualControls
-                visible={play && !paused}
+                visible={(play || screen === 'custom') && !paused}
             />
         </div>
     )

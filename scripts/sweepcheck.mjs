@@ -531,8 +531,13 @@ section('HALL OF FAME — best times per field size and the panel\'s 999 ceiling
     {
         // Source pins: the two shell promises Node can't replay but can read.
         const swp = readFileSync(join(HERE, '../src/games/Minesweeper/index.jsx'), 'utf8')
-        ok(/const wasSeated = watchingRef\.current/.test(swp) && /if \(s\.end === 'win' && !wasSeated\)/.test(swp),
+        ok(/const wasSeated = watchingRef\.current/.test(swp) && /if \(s\.end === 'win' && !wasSeated && s\.diff !== 'CUSTOM'\)/.test(swp),
             'index.jsx lost the #3026 seat-honesty gate — a WATCH sweep must never write the hall')
+        // #10954: custom runs stay out of the shared book — one "CUSTOM"
+        // name would mix a 4x4 warm-up with a 30x16 monster under one entry,
+        // so BOTH hall gates (the write and the shown read) carry the exclusion.
+        ok((swp.match(/s\.diff !== 'CUSTOM'/g) || []).length >= 2,
+            '#10954: the custom runs left the hall-of-fame gate — the shared book must not mix board sizes')
         ok((swp.match(/setSc\('over'\)/g) || []).length === 1,
             'play→over grew a second path outside toOver — the record jingle can be bypassed')
     }

@@ -121,6 +121,51 @@ export function newGame(diffIdx = 0, seed = 20261012) {
     }
 }
 
+// ------------------------------------------------- custom density (#10954) ----
+// The original's menu carries Custom: arbitrary width, height and mine count.
+// The DIFFS presets stay the spec for the three cabinet difficulties; a
+// custom spec carries the same shape with cell/par derived from the area,
+// and plantAt remains the honest gate — a density the slack solver cannot
+// prove throws, and the shell returns the player to the setup surface with
+// the reason. The bounds and the density cap are measured against the
+// generator (the probe in #10954's checkpoint comment), never guessed:
+// a board the game cannot prove guess-free is a board it must not offer.
+export const CUSTOM_BOUNDS = { w: [4, 30], h: [4, 20], densityCap: 0.15 }
+
+export function customMaxMines(w, h) {
+    return Math.max(1, Math.floor((w * h - 9) * CUSTOM_BOUNDS.densityCap))
+}
+
+export function customSpec(w, h, mines) {
+    const cw = Math.max(CUSTOM_BOUNDS.w[0], Math.min(CUSTOM_BOUNDS.w[1], Math.round(w) || CUSTOM_BOUNDS.w[0]))
+    const ch = Math.max(CUSTOM_BOUNDS.h[0], Math.min(CUSTOM_BOUNDS.h[1], Math.round(h) || CUSTOM_BOUNDS.h[0]))
+    const cm = Math.max(1, Math.min(customMaxMines(cw, ch), Math.round(mines) || 1))
+    // Pixel sizes in the DIFFS family: the field paints chunky on small
+    // boards and fine on big ones, with a floor the clue digits stay
+    // legible at (GENERAL's 11 is the proven floor; 10 keeps the worst
+    // case one step under it).
+    const cell = Math.max(10, Math.min(24, Math.floor(220 / cw), Math.floor(200 / ch)))
+    const par = Math.round(cw * ch * 0.8)
+    return { name: 'CUSTOM', w: cw, h: ch, mines: cm, cell, par }
+}
+
+export function newCustomGame(spec, seed = 20261012) {
+    const d = customSpec(spec.w, spec.h, spec.mines)
+    const n = d.w * d.h
+    return {
+        diff: d.name, diffIdx: 3, spec: { w: d.w, h: d.h, mines: d.mines },
+        w: d.w, h: d.h, cell: d.cell, par: d.par,
+        totalMines: d.mines, seed: seed >>> 0, rngState: seed >>> 0,
+        mines: new Uint8Array(n), clue: new Uint8Array(n),
+        open: new Uint8Array(n), flag: new Uint8Array(n),
+        opened: 0, flags: 0, planted: false, plantTries: 0, plantMoves: 0,
+        cursor: { x: d.w >> 1, y: d.h >> 1 },
+        screen: 'idle', end: null, why: '',
+        tick: 0, sec: 0, score: 0,
+        events: [],
+    }
+}
+
 function computeClues(s) {
     s.clue.fill(0)
     for (let y = 0; y < s.h; y++) {
