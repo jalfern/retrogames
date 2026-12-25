@@ -10,7 +10,7 @@
 // #8161 — the GATE: EAST_BOUND + DISTRICT_SEAT open the east branch's cards
 // onto the district's own ground and bound (the plaza's clamp and seat never
 // move — plaza runs stay byte-identical).
-import { groundHeightAt, groundGradAt, RAILS, LETTERS, lettersAt, GAP, BOUND, EAST_BOUND, DISTRICT_SEAT, PARK2, PARK3, PARK4, PARK5, PARK6, PARK7, QUARRY_SEAT, QUARRY_BOUND, COMMONS_SEAT, COMMONS_BOUND, LOT_SEAT, LOT_BOUND, TERMINAL_SEAT, TERMINAL_BOUND, YARDS_SEAT, YARDS_BOUND, PARK8, CREST_SEAT, CREST_BOUND, PARK9, PARK9_SEAT, PARK9_BOUND, PARK10, PARK10_SEAT, PARK10_BOUND, GEMS, GEM_PTS, SECRET, railClosest, railAt, railLen, overVoid, wallFieldHeight } from './park.js'
+import { groundHeightAt, groundGradAt, RAILS, LETTERS, lettersAt, GAP, BOUND, EAST_BOUND, DISTRICT_SEAT, PARK2, PARK3, PARK4, PARK5, PARK6, PARK7, QUARRY_SEAT, QUARRY_BOUND, COMMONS_SEAT, COMMONS_BOUND, LOT_SEAT, LOT_BOUND, TERMINAL_SEAT, TERMINAL_BOUND, YARDS_SEAT, YARDS_BOUND, PARK8, CREST_SEAT, CREST_BOUND, PARK9, PARK9_SEAT, PARK9_BOUND, PARK10, PARK10_SEAT, PARK10_BOUND, PARK11, PARK11_SEAT, PARK11_BOUND, GEMS, GEM_PTS, SECRET, railClosest, railAt, railLen, overVoid, wallFieldHeight } from './park.js'
 import { STAGES, OBJ_TARGETS, STAGE_BONUS, clampStage } from './levels.js'
 
 // #8161 — THE GATE LAW: the east branch's cards ride the merged world east to
@@ -21,7 +21,7 @@ import { STAGES, OBJ_TARGETS, STAGE_BONUS, clampStage } from './levels.js'
 // #7770 — the law grows a third park: the quarry's cards ride east to the
 // quarry's own edge (PARK3.x1), past the tram corridor and into the pit.
 // One map, one lookup — the data lives with the field it gates (park.js).
-const X_HI_OF = { [PARK2.key]: EAST_BOUND, [PARK3.key]: QUARRY_BOUND, [PARK4.key]: COMMONS_BOUND, [PARK5.key]: LOT_BOUND, [PARK6.key]: TERMINAL_BOUND, [PARK7.key]: YARDS_BOUND, [PARK8.key]: CREST_BOUND, [PARK9.key]: PARK9_BOUND, [PARK10.key]: PARK10_BOUND }
+const X_HI_OF = { [PARK2.key]: EAST_BOUND, [PARK3.key]: QUARRY_BOUND, [PARK4.key]: COMMONS_BOUND, [PARK5.key]: LOT_BOUND, [PARK6.key]: TERMINAL_BOUND, [PARK7.key]: YARDS_BOUND, [PARK8.key]: CREST_BOUND, [PARK9.key]: PARK9_BOUND, [PARK10.key]: PARK10_BOUND, [PARK11.key]: PARK11_BOUND }
 const xHiOf = (stage) => X_HI_OF[STAGES[clampStage(stage)].park] ?? BOUND
 // #10936 — the park box the RIDER clamps to, exported as the lens' own clamp:
 // the camera law (#4316, "never leaves the park") ends at the ring when the
@@ -963,7 +963,7 @@ export function makeGame(seed = 1, mode = 'run', stageIdx = 0) {
     // the fields they seat (park.js), the plaza's literal stays the fallback.
     // (The map's name stays off the seat vocabulary the slice-69 law walls
     // off in this file — physics pays nothing for seats.)
-    const DROPIN_OF = { [PARK2.key]: DISTRICT_SEAT, [PARK3.key]: QUARRY_SEAT, [PARK4.key]: COMMONS_SEAT, [PARK5.key]: LOT_SEAT, [PARK6.key]: TERMINAL_SEAT, [PARK7.key]: YARDS_SEAT, [PARK8.key]: CREST_SEAT, [PARK9.key]: PARK9_SEAT, [PARK10.key]: PARK10_SEAT }
+    const DROPIN_OF = { [PARK2.key]: DISTRICT_SEAT, [PARK3.key]: QUARRY_SEAT, [PARK4.key]: COMMONS_SEAT, [PARK5.key]: LOT_SEAT, [PARK6.key]: TERMINAL_SEAT, [PARK7.key]: YARDS_SEAT, [PARK8.key]: CREST_SEAT, [PARK9.key]: PARK9_SEAT, [PARK10.key]: PARK10_SEAT, [PARK11.key]: PARK11_SEAT }
     const seat = DROPIN_OF[st.park] ?? { x: 6, z: -31.5 }
     const s = {
         seed, mode, tick: 0, score: 0, done: false, won: false,

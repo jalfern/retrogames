@@ -1785,6 +1785,61 @@ export const STAGE_RAILS = [
 
 export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS, ...LINE_LINKS, ...CREST_RAILS, ...SPEEDWAY_RAILS, ...STAGE_RAILS]
 
+// #10977 — THE VIADUCT: the eleventh park, east of the amphitheatre. The
+// amphitheatre's edge (480) is the seam; the park's first term (the ramp's
+// foot) starts at the seam column with the smoothstep's zero grade, so the
+// parks are continuous by construction — the same law every prior park rode.
+// The viaduct is the city's last street crossed in brick: a soot-dark deck
+// band riding 5.4 over the towpath — the game's FIRST TRUE SECOND LEVEL, a
+// flat high line the rider climbs to on the west ramp and pours off the east
+// end of. The piers are a row of crisp boxes under the deck (the stage's own
+// box law), their caps flush with the deck's top and projecting 2 m past its
+// edges — every pier cap a ledge the line can hang on. One span is missing
+// (SPAN11): the gap through the line, a drop the combo counter climbs over.
+// Nothing is a prop the physics cannot read: the deck is a raised band, the
+// piers crisp boxes, the towpath the flat ground threading their feet.
+export const PARK11 = {
+    key: 'the-viaduct',
+    name: 'THE VIADUCT',
+    x0: 480, x1: 528, z0: -48, z1: 48,
+}
+
+// THE CLIMB: RAMP7's smoothstep law facing +x off the towpath's flat — 5.4
+// over a 10 m run (the dump's own proportion, gentler than the gantry's 0.7:
+// a grade and not a wall). The foot's zero grade is the roll-on at the seam
+// column (480 — flat 0, continuous with the amphitheatre's apron by
+// construction); the crest's zero grade hands the rider to the deck.
+export const RAMP11 = { x0: 480, x1: 490, z0: -5, z1: 5, h: 5.4 }
+
+// THE DECK: the raised band — the first true second level, 5.4 over the
+// towpath (above the yards' 5.2 stacks: the deck line riding high above).
+// Two crisp bands (the stage's own read — the 0.6 fade IS the crisp edge)
+// around the missing span: the towpath reads through the break.
+export const DECK11 = { z0: -5, z1: 5, h: 5.4 }
+export const DECK11_BANDS = [
+    { x0: 490, x1: 500 },   // the west band — the climb's crest hands to it
+    { x0: 512, x1: 524 },   // the east band — the landing side, the pour-off
+]
+
+// THE MISSING SPAN: the deck's absence between the standing caps at 500 and
+// 512 — twelve metres of broken line, 5.4 over the towpath. The gap through
+// the line the reference set asks for: fly it (the combo climbs over) or
+// drop to the towpath and roll out past the caps' feet (the pocket is open
+// at z ±7.6 — never a trap).
+export const SPAN11 = { x0: 500, x1: 512 }
+
+// THE PIERS: the row of crisp boxes under the deck, the arch rhythm's own
+// beat (every 6 m: 494, 500, 512, 518, 524 — the missing span takes the bay
+// between 500 and 512, pier and deck both). Each cap is 2.4 × 14, flush with
+// the deck's top (max() — the deck wins each junction under it) and
+// projecting 2 m past the deck's edges: at every beat the riding surface
+// widens into a shelf whose crisp outer edge is the stall — every pier cap a
+// ledge the line can hang on. The caps at 500 and 512 stand at the missing
+// span's shoulders: the launch and the landing.
+export const PIERS11 = [494, 500, 512, 518, 524].map((c) => ({
+    x0: c - 1.2, x1: c + 1.2, z0: -7, z1: 7, h: 5.4,
+}))
+
 /** The terminal's surface height at (x, z). The same helper laws (ss/band),
  *  a different park: the mezzanine's climb and slab, the bearing wall and
  *  its broken window, the hall-side kicker, the shaft's leaning crown and
@@ -2087,6 +2142,69 @@ export function park10ShadeAt(x, z) {
         s += park10Height(x + Math.cos(a) * R, z + Math.sin(a) * R)
     }
     const conc = (s - 8 * park10Height(x, z)) / 8
+    return 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
+}
+
+/** The viaduct's surface height at (x, z). The same helper laws (band/ss),
+ *  a different park: the climb's smoothstep, the deck's two crisp bands
+ *  around the missing span, the piers' cap boxes — everything else the flat
+ *  towpath. Pure and deterministic like all eleven fields; flat 0 at the seam
+ *  column (480), west of the ramp's own foot. */
+export function park11Height(x, z) {
+    let h = 0
+    // The climb — RAMP7's smoothstep law facing +x off the towpath's flat:
+    // the foot's zero grade is the roll-on at the seam column, the crest's
+    // zero grade hands the rider to the deck at 5.4.
+    if (x > RAMP11.x0 - 1 && x < RAMP11.x1 + 1 && z > RAMP11.z0 - 1 && z < RAMP11.z1 + 1) {
+        h = Math.max(h, RAMP11.h * ss(RAMP11.x0, RAMP11.x1, x) *
+            band(z, RAMP11.z0 - 1, RAMP11.z0, RAMP11.z1, RAMP11.z1 + 1))
+    }
+    // The deck — the raised band, the first true second level: two crisp
+    // bands around the missing span, the stage's own box law (the 0.6 fade
+    // IS the crisp edge). The towpath reads through the break.
+    for (const d of DECK11_BANDS) {
+        if (x > d.x0 - 0.6 && x < d.x1 + 0.6 && z > DECK11.z0 - 0.6 && z < DECK11.z1 + 0.6) {
+            h = Math.max(h, DECK11.h * band(x, d.x0 - 0.6, d.x0, d.x1, d.x1 + 0.6) *
+                band(z, DECK11.z0 - 0.6, DECK11.z0, DECK11.z1, DECK11.z1 + 0.6))
+        }
+    }
+    // The piers — the row of crisp boxes under the deck (the stage's own box
+    // law): caps flush with the deck's top under it (max() — the deck wins
+    // each junction), projecting 2 m past its edges everywhere — every pier
+    // cap a ledge the line can hang on (the shelf's crisp outer edge the
+    // stall). At the missing span the caps at 500 and 512 stand at the
+    // shoulders: the launch and the landing.
+    for (const p of PIERS11) {
+        if (x > p.x0 - 0.6 && x < p.x1 + 0.6 && z > p.z0 - 0.6 && z < p.z1 + 0.6) {
+            h = Math.max(h, p.h * band(x, p.x0 - 0.6, p.x0, p.x1, p.x1 + 0.6) *
+                band(z, p.z0 - 0.6, p.z0, p.z1, p.z1 + 0.6))
+        }
+    }
+    return h
+}
+
+/** The viaduct's gradient — park10GradAt's central-difference law on
+ *  park11Height. */
+export function park11GradAt(x, z) {
+    const e = 0.22
+    return {
+        gx: (park11Height(x + e, z) - park11Height(x - e, z)) / (2 * e),
+        gz: (park11Height(x, z + e) - park11Height(x, z - e)) / (2 * e),
+    }
+}
+
+/** The viaduct's baked shading — park10ShadeAt's curvature law on
+ *  park11Height (VISUAL ONLY, the sim never sees it): the caps' shelves age
+ *  by their own curvature, the deck's crisp edges reading where the overcast
+ *  lid pools no colour at all. */
+export function park11ShadeAt(x, z) {
+    const R = 1.7
+    let s = 0
+    for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4
+        s += park11Height(x + Math.cos(a) * R, z + Math.sin(a) * R)
+    }
+    const conc = (s - 8 * park11Height(x, z)) / 8
     return 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
 }
 
@@ -3231,7 +3349,13 @@ export const MESH_STEP = 0.8
 // columns are added only at the far east, and the seam column at PARK9.x1
 // still reads park9Height (the speedway's pour ends by 430.2, flat 0 — the
 // same height the amphitheatre's apron pours).
-export const MESH_EAST = PARK10.x1
+// #10977 — THE VIADUCT extends the same law once more: MESH_EAST is the
+// WORLD's east edge (PARK11.x1), and the seam law gains its eleventh field
+// east of PARK10.x1. Every column west keeps its node heights byte-identical:
+// columns are added only at the far east, and the seam column at PARK10.x1
+// still reads park10Height (the amphitheatre's tiers end by 473.2, flat 0 —
+// the same height the viaduct's ramp foot pours).
+export const MESH_EAST = PARK11.x1
 /** The ground the sim rides and the mesh draws — ONE law, one source (the
  *  slice-69 standing): the plaza's field west of the seam, the district's
  *  east of it, the quarry's east of the district's edge, the commons' east
@@ -3240,14 +3364,14 @@ export const MESH_EAST = PARK10.x1
  *  yards', the speedway's east of the crest's, the amphitheatre's east of
  *  the speedway's. Pure and deterministic like all ten fields. */
 export function groundHeightAt(x, z) {
-    return x > PARK9.x1 ? park10Height(x, z) : x > PARK8.x1 ? park9Height(x, z) : x > PARK7.x1 ? park8Height(x, z) : x > PARK6.x1 ? park7Height(x, z) : x > PARK5.x1 ? park6Height(x, z) : x > PARK4.x1 ? park5Height(x, z) : x > PARK3.x1 ? park4Height(x, z) : x > PARK2.x1 ? park3Height(x, z) : x > MESH_RANGE ? park2Height(x, z) : parkHeight(x, z)
+    return x > PARK10.x1 ? park11Height(x, z) : x > PARK9.x1 ? park10Height(x, z) : x > PARK8.x1 ? park9Height(x, z) : x > PARK7.x1 ? park8Height(x, z) : x > PARK6.x1 ? park7Height(x, z) : x > PARK5.x1 ? park6Height(x, z) : x > PARK4.x1 ? park5Height(x, z) : x > PARK3.x1 ? park4Height(x, z) : x > PARK2.x1 ? park3Height(x, z) : x > MESH_RANGE ? park2Height(x, z) : parkHeight(x, z)
 }
 /** The gradient half of the same seam law — gradAt west, park2GradAt
  *  second, park3GradAt third, park4GradAt fourth, park5GradAt fifth,
  *  park6GradAt sixth, park7GradAt east, park8GradAt the crest's,
  *  park9GradAt the speedway's, park10GradAt the amphitheatre's. */
 export function groundGradAt(x, z) {
-    return x > PARK9.x1 ? park10GradAt(x, z) : x > PARK8.x1 ? park9GradAt(x, z) : x > PARK7.x1 ? park8GradAt(x, z) : x > PARK6.x1 ? park7GradAt(x, z) : x > PARK5.x1 ? park6GradAt(x, z) : x > PARK4.x1 ? park5GradAt(x, z) : x > PARK3.x1 ? park4GradAt(x, z) : x > PARK2.x1 ? park3GradAt(x, z) : x > MESH_RANGE ? park2GradAt(x, z) : gradAt(x, z)
+    return x > PARK10.x1 ? park11GradAt(x, z) : x > PARK9.x1 ? park10GradAt(x, z) : x > PARK8.x1 ? park9GradAt(x, z) : x > PARK7.x1 ? park8GradAt(x, z) : x > PARK6.x1 ? park7GradAt(x, z) : x > PARK5.x1 ? park6GradAt(x, z) : x > PARK4.x1 ? park5GradAt(x, z) : x > PARK3.x1 ? park4GradAt(x, z) : x > PARK2.x1 ? park3GradAt(x, z) : x > MESH_RANGE ? park2GradAt(x, z) : gradAt(x, z)
 }
 /** The baked-shading half of the same seam law (VISUAL ONLY, like shadeAt):
  *  shadeAt west, park2ShadeAt second, park3ShadeAt third, park4ShadeAt
@@ -3255,7 +3379,7 @@ export function groundGradAt(x, z) {
  *  park8ShadeAt the crest's, park9ShadeAt the speedway's, park10ShadeAt the
  *  amphitheatre's — the bowl ages by its own curvature. */
 export function groundShadeAt(x, z) {
-    return x > PARK9.x1 ? park10ShadeAt(x, z) : x > PARK8.x1 ? park9ShadeAt(x, z) : x > PARK7.x1 ? park8ShadeAt(x, z) : x > PARK6.x1 ? park7ShadeAt(x, z) : x > PARK5.x1 ? park6ShadeAt(x, z) : x > PARK4.x1 ? park5ShadeAt(x, z) : x > PARK3.x1 ? park4ShadeAt(x, z) : x > PARK2.x1 ? park3ShadeAt(x, z) : x > MESH_RANGE ? park2ShadeAt(x, z) : shadeAt(x, z)
+    return x > PARK10.x1 ? park11ShadeAt(x, z) : x > PARK9.x1 ? park10ShadeAt(x, z) : x > PARK8.x1 ? park9ShadeAt(x, z) : x > PARK7.x1 ? park8ShadeAt(x, z) : x > PARK6.x1 ? park7ShadeAt(x, z) : x > PARK5.x1 ? park6ShadeAt(x, z) : x > PARK4.x1 ? park5ShadeAt(x, z) : x > PARK3.x1 ? park4ShadeAt(x, z) : x > PARK2.x1 ? park3ShadeAt(x, z) : x > MESH_RANGE ? park2ShadeAt(x, z) : shadeAt(x, z)
 }
 // #8161 — THE GATE opens: the district's own east edge is the east branch's
 // bound. The plaza's clamp (±BOUND = 48) sits inside the seam (52) — the
@@ -3337,6 +3461,17 @@ export const PARK9_SEAT = { x: 404, z: -14 }
 // construction.
 export const PARK10_BOUND = PARK10.x1
 export const PARK10_SEAT = { x: 444, z: 0 }
+// #10977 — THE VIADUCT's gate: its own east edge is its bound, and its seat
+// is the deck's own flat (497, 0 — the raised band between the first two pier
+// beats: x 497 stands east of the climb's crest and west of the cap at 500,
+// so no pier term or ramp term reaches it, and the deck's top is the ground
+// under it), facing +x the climb heading — the FIRST park whose drop-in
+// starts on a SECOND LEVEL: the rider drops on the deck's high line and rolls
+// east past the cap shelves, over the missing span and off the deck's east
+// end onto the towpath. The amphitheatre's seat never moves: byte-identical
+// by construction.
+export const PARK11_BOUND = PARK11.x1
+export const PARK11_SEAT = { x: 497, z: 0 }
 export function meshHeightAt(x, z) {
     // #8161 — the district grid: the same MESH_STEP lattice running east from
     // the seam column to MESH_EAST. Node heights come from groundHeightAt —

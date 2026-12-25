@@ -81,6 +81,11 @@ export const PARKS = [
     // ground in the game. Its card joins LADDER's AMPHITHEATRE branch as it
     // lands (one entry each).
     { id: 'AMPHITHEATRE', name: 'THE AMPHITHEATRE' },
+    // THE VIADUCT — the eleventh park (#10977, lane mini): the city's last
+    // street crossed in brick, east of the amphitheatre — the first true
+    // SECOND LEVEL in the game (the deck band rides 5.4 over the towpath).
+    // Its card joins LADDER's VIADUCT branch as it lands (one entry each).
+    { id: 'VIADUCT', name: 'THE VIADUCT' },
 ]
 
 // The ladder's shape, as data: each branch names its park, the STAGES indices
@@ -144,6 +149,12 @@ export const LADDER = [
     // the park's own bowl (the tiers carry the line around the stage); the
     // branch deepens as the amphitheatre's ground does.
     { park: 'AMPHITHEATRE', branch: 9, cards: [16], capstone: 16 },
+    // THE VIADUCT (#10977): the descent's eleventh park — the city's last
+    // street crossed in brick. One card hangs here — with one card, that
+    // card crowns the branch (the first-card law every prior branch rode).
+    // Its capstone is the park's own deck (the high line carries the line
+    // over the missing span); the branch deepens as the viaduct's ground does.
+    { park: 'VIADUCT', branch: 10, cards: [17], capstone: 17 },
 ]
 
 export const STAGES = [
@@ -534,6 +545,38 @@ export const STAGES = [
             { id: 'railGrab', name: 'HOLD THE STAGE RAIL · RAIL GRAB', short: 'STAGE GRAB', pts: 3000 },
             { id: 'rev3',     name: 'THREE FACES · 3 REVERTS',        short: 'FACE ×3',    pts: 3600 },
             { id: 'mega2',    name: 'TWO RIM LAUNCHES · 2 MEGA AIRS', short: 'RIM MEGA ×2', pts: 4400 },
+        ],
+    },
+    {
+        // #10977 (lane mini — the breadth axis, levels first on Jon's order):
+        // the viaduct's first card, and the ladder's descent past the theatre
+        // — the eleventh park and the first that is a SECOND LEVEL: the deck
+        // band rides 5.4 over the towpath, the game's first true elevated
+        // line. The line is the deck itself: the hot drop-in lands on the
+        // deck's own flat (PARK11_SEAT — the first drop-in that starts above
+        // the ground), the rider rolls east past the pier-cap shelves (every
+        // cap a ledge the line can hang on), flies the missing span (the gap
+        // through the line — a drop the combo counter climbs over), lands the
+        // standing cap and pours off the deck's east end onto the towpath.
+        // The objectives REUSE established ids (the OBJ_TARGETS table stays
+        // pinned — no new gate ships with a new park): the viaduct adds no
+        // steel of its own, so the grab rides the commute law every terrain
+        // park proved (the quarry's own proof, #7770 — west across the whole
+        // world to the plaza's steel), rev3 is the deck's own pours (the
+        // established geography-free counter), and mega2 is the park's own
+        // drops — the missing span's launch and the deck-end pour feed the
+        // geography-free counter. The clock keeps descending (22 — the ladder
+        // runs 65/60/55/50/45/40/35/30/28/26/24/22).
+        park: 'the-viaduct',
+        capstone: true,
+        name: 'THE VIADUCT LINE',
+        short: 'VIADUCT',
+        time: 22,
+        blurb: 'THE SECOND LEVEL OPENS — ride the deck, fly the missing span, pour off the end',
+        objs: [
+            { id: 'railGrab', name: 'THE LONG RIDE WEST · RAIL GRAB', short: 'WEST GRAB', pts: 3200 },
+            { id: 'rev3',     name: 'THREE POURS · 3 REVERTS',        short: 'POUR ×3',   pts: 3800 },
+            { id: 'mega2',    name: 'TWO DROPS DOWN · 2 MEGA AIRS',   short: 'DROP MEGA ×2', pts: 4600 },
         ],
     },
 ]
