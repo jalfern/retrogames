@@ -248,10 +248,27 @@ export function drawFire(ctx, g, t) {
         if (!c) continue
         if (c.gone) {
             const px = (i % W) * T; const py = ((i / W) | 0) * T
-            ctx.fillStyle = '#05040a'
+            // #11067: a collapsed hole is a scorched opening, not a missing-tile
+            // sticker — the flat void read as a render glitch against the plank
+            // floor for the whole run (holes outlive the flames by minutes).
+            // Depth (shaft darkens downward), a charred plank rim, broken joists
+            // crossing the void with gaps where the burn took them, char speckle
+            // and static cooling coals in the debris. fillRect/strokeRect only.
+            ctx.fillStyle = '#060409'
             ctx.fillRect(px + 1, py + 1, T - 2, T - 2)
-            ctx.fillStyle = '#1c1208'
+            ctx.fillStyle = '#020104'
+            ctx.fillRect(px + 1, py + 8, T - 2, T - 9) // the shaft deepens
+            ctx.strokeStyle = '#241408' // charred plank rim
+            ctx.strokeRect(px + 0.5, py + 0.5, T - 1, T - 1)
+            ctx.fillStyle = '#181008' // broken joists, gaps where the burn took them
+            for (let k = 0; k < 2; k++) {
+                const jy = py + 5 + k * 6
+                for (let s = 0; s < 4; s++) if (hash(px + s, py + k) < 0.7) ctx.fillRect(px + 1 + s * 3, jy, 3, 2)
+            }
+            ctx.fillStyle = '#241608' // char speckle in the debris
             for (let k = 0; k < 4; k++) if (hash(px, py + k) < 0.6) ctx.fillRect(px + (hash(px + k, py) * 12) | 0, py + (hash(px, py - k) * 12) | 0, 3, 2)
+            ctx.fillStyle = '#57280a' // cooling coals, static per cell — the hole is dead
+            for (let k = 0; k < 3; k++) if (hash(px + k, py + 9) < 0.5) ctx.fillRect(px + 2 + (hash(px + 2 * k, py) * 10) | 0, py + 10 + (hash(px, py + 3 * k) * 4) | 0, 2, 1)
             continue
         }
         if (!c.burning && c.heat < 20) continue
