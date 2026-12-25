@@ -306,6 +306,25 @@ function paintWell(ctx, s, fx, side, x0) {
     ctx.strokeStyle = ko ? '#4a3a52' : '#4a4478'
     ctx.lineWidth = 2
     ctx.strokeRect(x0 - 2, BOARD_Y - 2, BOARD_W + 4, BOARD_H + 4)
+    // the vat's glass body (#11240 gap 1): the interior is a vessel of dim
+    // jelly-light — walls in shadow, centre lit, a rim light on the top inner
+    // edge and a shadow under the bottom — so the well reads as a container,
+    // not a wireframe. Draw-only; the sim never sees it.
+    const iv = ctx.createLinearGradient(x0, 0, x0 + BOARD_W, 0)
+    iv.addColorStop(0, '#0a0816'); iv.addColorStop(0.14, '#181234')
+    iv.addColorStop(0.5, '#1d163c'); iv.addColorStop(0.86, '#181234'); iv.addColorStop(1, '#0a0816')
+    ctx.fillStyle = iv
+    ctx.fillRect(x0, BOARD_Y, BOARD_W, BOARD_H)
+    const rim = ctx.createLinearGradient(0, BOARD_Y, 0, BOARD_Y + 30)
+    rim.addColorStop(0, 'rgba(200,205,255,0.10)'); rim.addColorStop(1, 'rgba(200,205,255,0)')
+    ctx.fillStyle = rim
+    ctx.fillRect(x0, BOARD_Y, BOARD_W, 30)
+    // beveled rim: light catches the top and left inner edges, shadow the bottom
+    ctx.lineWidth = 1
+    ctx.strokeStyle = ko ? 'rgba(120,95,115,0.45)' : 'rgba(205,210,255,0.26)'
+    ctx.beginPath(); ctx.moveTo(x0 + 0.5, BOARD_Y + BOARD_H - 0.5); ctx.lineTo(x0 + 0.5, BOARD_Y + 0.5); ctx.lineTo(x0 + BOARD_W - 0.5, BOARD_Y + 0.5); ctx.stroke()
+    ctx.strokeStyle = 'rgba(0,0,0,0.45)'
+    ctx.beginPath(); ctx.moveTo(x0 + BOARD_W - 0.5, BOARD_Y + 0.5); ctx.lineTo(x0 + BOARD_W - 0.5, BOARD_Y + BOARD_H - 0.5); ctx.lineTo(x0 + 0.5, BOARD_Y + BOARD_H - 0.5); ctx.stroke()
     // the vat's body (#8997): coil-spring feet under the floor plate — the rise
     // law's fiction made physical — glass highlights on the walls, a lit top rim
     // and a rivet at every corner. Draw-only; the sim never sees it.
@@ -326,15 +345,28 @@ function paintWell(ctx, s, fx, side, x0) {
     ctx.beginPath(); ctx.moveTo(x0 - 2, BOARD_Y - 2); ctx.lineTo(x0 + BOARD_W + 2, BOARD_Y - 2); ctx.stroke()
     ctx.fillStyle = ko ? '#4a3a52' : '#6f6a99'
     for (const [rx, ry] of [[x0 - 2, BOARD_Y - 2], [x0 + BOARD_W + 2, BOARD_Y - 2], [x0 - 2, BOARD_Y + BOARD_H + 2], [x0 + BOARD_W + 2, BOARD_Y + BOARD_H + 2]]) ctx.fillRect(rx - 1, ry - 1, 3, 3)
-    // the grid — faint lines, a faint well glow at the bottom
-    ctx.strokeStyle = 'rgba(160,160,220,0.11)'
+    // the grid — etched glass: a dark groove with a faint light catch below it
     ctx.lineWidth = 1
-    for (let c = 1; c < COLS; c++) { ctx.beginPath(); ctx.moveTo(x0 + c * CELL, BOARD_Y); ctx.lineTo(x0 + c * CELL, BOARD_Y + BOARD_H); ctx.stroke() }
-    for (let r = 1; r < ROWS; r++) { ctx.beginPath(); ctx.moveTo(x0, BOARD_Y + r * CELL); ctx.lineTo(x0 + BOARD_W, BOARD_Y + r * CELL); ctx.stroke() }
-    const glow = ctx.createLinearGradient(0, BOARD_Y + BOARD_H - 26, 0, BOARD_Y + BOARD_H)
-    glow.addColorStop(0, 'rgba(120,110,220,0)'); glow.addColorStop(1, 'rgba(120,110,220,0.14)')
+    for (let c = 1; c < COLS; c++) {
+        ctx.strokeStyle = 'rgba(8,6,18,0.5)'
+        ctx.beginPath(); ctx.moveTo(x0 + c * CELL + 0.5, BOARD_Y); ctx.lineTo(x0 + c * CELL + 0.5, BOARD_Y + BOARD_H); ctx.stroke()
+        ctx.strokeStyle = 'rgba(175,175,235,0.10)'
+        ctx.beginPath(); ctx.moveTo(x0 + c * CELL + 1.5, BOARD_Y); ctx.lineTo(x0 + c * CELL + 1.5, BOARD_Y + BOARD_H); ctx.stroke()
+    }
+    for (let r = 1; r < ROWS; r++) {
+        ctx.strokeStyle = 'rgba(8,6,18,0.5)'
+        ctx.beginPath(); ctx.moveTo(x0, BOARD_Y + r * CELL + 0.5); ctx.lineTo(x0 + BOARD_W, BOARD_Y + r * CELL + 0.5); ctx.stroke()
+        ctx.strokeStyle = 'rgba(175,175,235,0.10)'
+        ctx.beginPath(); ctx.moveTo(x0, BOARD_Y + r * CELL + 1.5); ctx.lineTo(x0 + BOARD_W, BOARD_Y + r * CELL + 1.5); ctx.stroke()
+    }
+    // the jelly bed — the vat glows from the floor up, and the floor line itself
+    // catches the light so the settled column reads as sitting IN the vessel
+    const glow = ctx.createLinearGradient(0, BOARD_Y + BOARD_H - 34, 0, BOARD_Y + BOARD_H)
+    glow.addColorStop(0, 'rgba(130,115,235,0)'); glow.addColorStop(1, 'rgba(150,130,255,0.26)')
     ctx.fillStyle = glow
-    ctx.fillRect(x0, BOARD_Y + BOARD_H - 26, BOARD_W, 26)
+    ctx.fillRect(x0, BOARD_Y + BOARD_H - 34, BOARD_W, 34)
+    ctx.fillStyle = ko ? 'rgba(120,90,110,0.45)' : 'rgba(165,145,255,0.4)'
+    ctx.fillRect(x0, BOARD_Y + BOARD_H - 2, BOARD_W, 2)
 
     // settled blobs (+ the gravity slide, + the stone rising through the floor)
     const falls = fx.falls[side]
