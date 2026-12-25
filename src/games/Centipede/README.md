@@ -15,10 +15,13 @@ flea answers anyone foolish enough to fire into empty sky.
 - **Palette and light:** no moon — the garden lights itself. Cap colors carry
   the laws (violet full, then teal → amber → pink as the cap is chewed down,
   red scorpion venom, green the chain's body), cream stems, an earth-and-grass
-  strip under the pad — a readable ground plane, not a whisper: seeded soil
-  clods and furrows, two-tone tufts catching the soil light, a doubled lit rim
-  at the horizon (#10121); spore dither and stalk silhouettes give the mid-field
-  depth. Every cap hangs its own lamp-glow halo in its hue (#10089 art pass) —
+  strip under the pad — a readable ground plane, not a whisper: the earth wears
+  three strata, topsoil catching the light over mid soil over a darkest foot,
+  the seams dithered in 1px checks and worked furrows cutting the mid band
+  (#11147), seeded clods keep the grain, and the turf is a wall of 2px blades
+  at quantised 2–5px heights with lit crests, clustered into tufts with soil
+  showing between (#11147); a doubled lit rim marks the horizon (#10121);
+  spore dither and stalk silhouettes give the mid-field depth. Every cap hangs its own lamp-glow halo in its hue (#10089 art pass) —
   the garden lights itself from within, caps included. The halo wears stepped
   bands with checker-dithered seams (#11123): lamp-light in the frame's pixel
   language, a tight ring so clover neighbours stay separate lamps, not bokeh.
