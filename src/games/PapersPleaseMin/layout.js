@@ -211,6 +211,13 @@ export const DRAG = {
 // witness line plus three evidence clauses. Never a lock: a fresh ruling
 // (act) cuts the pin short at any time, and the drop landing ends it.
 export const QUOTE = { hold: 132 }
+// #11285 THE FRISK — the guards' hands sweep the head. The beat runs while
+// the shift clock runs, so the original's time pressure is intrinsic (no extra
+// accounting — the clock IS the cost); the reveal pin then speaks the witness
+// for QUOTE.hold, like every booth statement. 120 ticks = 2 s, inside the
+// SEAT_TICKS cadence margin paperscheck already pins (the frisk-every-head
+// shift still clears).
+export const FRISK = { ticks: 120 }
 // #1966 THE PAY ECONOMY — the end-of-day deduction slip, pinned under the
 // ID card: below the stamp's witness line (y=296 baseline), above the strip,
 // clear of the right margin. paperscheck's WALL section re-pins all three.

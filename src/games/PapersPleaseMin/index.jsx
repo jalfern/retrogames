@@ -19,7 +19,7 @@ import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../..
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import { decide, RULES, dfmt, dshow, isAdult, stampLines, wrapQuote } from './rules.js'
-import { CW, CHS, STRIP_H, WALL, SCALE, PORTRAIT, PAPERS, ID, STAMP, PHOTO, PHOTO_TINT, PHOTO_ZOOM, CLOCK, SLIP, RENT, PAYFX, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, NOTICE, SEIZE, DETAIN, CHAR, DRAG, fitScale, wallRows, bulletinRows, noticeRect } from './layout.js'
+import { CW, CHS, STRIP_H, WALL, SCALE, PORTRAIT, PAPERS, ID, STAMP, PHOTO, PHOTO_TINT, PHOTO_ZOOM, CLOCK, SLIP, RENT, PAYFX, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, FRISK, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, NOTICE, SEIZE, DETAIN, CHAR, DRAG, fitScale, wallRows, bulletinRows, noticeRect } from './layout.js'
 
 const SIM_MS = 1000 / 60
 
@@ -146,6 +146,13 @@ const PapersPleaseMinGame = () => {
         // {ok, witness, evidence, ticks} rides after the stamp fades and ends
         // when the next applicant's papers land on the counter (settle → 0).
         let insp = null
+        // #11285 THE FRISK — the guards' hands: `search` is the frisk beat
+        // ({ticks, found}, the sweep over the head); `searchPin` is the reveal
+        // ({ok, witness, evidence, ticks, item}) — on its OWN clock, because
+        // unlike a ruling a frisk never takes the head: the papers stay on the
+        // counter and the pin retires into them, not into a drop.
+        let search = null
+        let searchPin = null
         let banner = null           // {text, sub, month, ticks}
         let settle = 0            // #1891 PAPER WEIGHT — drop/settle counter for new papers
         // #11217 THE DIAL HOLDS ITS READ — one source for what the scale shows:
@@ -244,6 +251,13 @@ const PapersPleaseMinGame = () => {
 
         const act = (action) => {
             if (screenRef.current !== 'play' || pausedRef.current || gs.end) return
+            // #11285 THE FRISK — the one action that is NOT a ruling: the
+            // guards' hands sweep the head and bring back what the body
+            // carries. The head stays at the counter; the witness lives until
+            // the next papers. A ruling cuts any frisk beat/pin short, exactly
+            // like #2021's pin — the booth never shows yesterday's reason.
+            if (action === 'search') { doSearch(); return }
+            search = null; searchPin = null
             const judgedNow = current(gs)                  // the head whose papers the stamp lands on
             const stamped = judgedNow.applicant.person     // stamp the papers YOU just judged
             const before = gs.strikes
@@ -324,6 +338,24 @@ const PapersPleaseMinGame = () => {
             drainEvents()
         }
 
+        // #11285 THE FRISK — order the guards to frisk the head. The sim owns
+        // the witness (gs.searched); this owns the beat: a low sweep over the
+        // torso for FRISK.ticks, then the reveal pin speaks the witness on its
+        // own clock. A second press on the same head is a no-op — the guards'
+        // hands rest (the result cannot change; the clock is the only cost).
+        const doSearch = () => {
+            if (screenRef.current !== 'play' || pausedRef.current || gs.end) return
+            if (gs.searched && gs.searched.idx === gs.idx) return
+            search = null; searchPin = null
+            step(gs, { action: 'search' })
+            const now = gs.searched
+            if (!now || now.idx !== gs.idx) return
+            search = { ticks: FRISK.ticks, found: now.found }
+            // the frisk — a busy low sweep, the booth's hands at the glass
+            audioController.playSweep(160, 105, 0.45, 'sawtooth', 0.05)
+            drainEvents()
+        }
+
         const finish = (res) => {
             watchingRef.current = false; setWatching(false); watchScript = null // #1637 the week ends in your hands
             const money = isMoneyDeath(gs.endWhy) // #1968 badge death vs purse death
@@ -350,7 +382,7 @@ const PapersPleaseMinGame = () => {
             simTick = 0
             demoSeed = seed
             evLog.length = 0
-            stamp = null; banner = null; insp = null; payFx = 0
+            stamp = null; banner = null; insp = null; payFx = 0; search = null; searchPin = null // #11285 a fresh week frisks nothing
             settle = SETTLE.ticks // #1891 the first papers of the week drop onto the counter
             clearDesk() // #2120 a new week opens with an empty desk
             watchingRef.current = false; setWatching(false); watchScript = null // #1637 a new week starts in your hands
@@ -411,11 +443,34 @@ const PapersPleaseMinGame = () => {
                 insp.ticks--
                 if (insp.ticks === 0) { settle = SETTLE.ticks; clearDesk() } // #2120 the drop lays fresh papers home
             }
+            // #11285 THE FRISK — the beat and the reveal ride their OWN clock:
+            // a frisk never takes the head, so the reveal pin retires INTO the
+            // papers on the counter, never into a drop. A ruling cuts both.
+            if (search && search.ticks > 0) {
+                search.ticks--
+                if (search.ticks === 0) {
+                    searchPin = {
+                        ok: !!search.found,
+                        witness: search.found ? 'CONTRABAND' : 'FRISKED — CLEAN',
+                        evidence: wrapQuote(search.found ? `GUARDS' HANDS: ${search.found}` : 'NO CONTRABAND ON THE HEAD', EVID.wrap),
+                        ticks: QUOTE.hold, item: search.found,
+                    }
+                    search = null
+                    // the reveal: found — the thud under the brow tick (the ear
+                    // learns what the eye saw, #1976's doctrine); clean — a low
+                    // shrug, never a penalty tone (the frisk was not wrong).
+                    if (searchPin.ok) { audioController.playTone(160, 0.08, 'square', 0.07); audioController.playTone(990, 0.03, 'square', 0.05) }
+                    else audioController.playSweep(220, 150, 0.2, 'sine', 0.04)
+                }
+            } else if (searchPin && searchPin.ticks > 0) {
+                searchPin.ticks--
+                if (searchPin.ticks === 0) searchPin = null
+            }
             if (settle > 0) {
                 settle--
                 // #2021 the next papers landing ends the hearing — the wall
                 // never shows yesterday's reason while today's face is judged.
-                if (settle === 0) insp = null
+                if (settle === 0) { insp = null; searchPin = null } // #11285 the frisk's reveal retires with it
             }
             if (banner && banner.ticks > 0) banner.ticks--
             if (payFx > 0) payFx-- // #1968 the wage flicker rides the booth clock
@@ -1403,6 +1458,73 @@ const PapersPleaseMinGame = () => {
             } else {
                 drawFace(ctx, shown ? shown.face : view.person.face, PORTRAIT.x + faceDx, PORTRAIT.y + dy, 1)
             }
+            // #11285 THE FRISK — the guards' hands at the glass: during the
+            // beat a gloved hand sweeps the bust (shoulders to counter line,
+            // three passes, two motion ghosts). Decor only — the sim owns the
+            // witness, the paint only shows the hands working; the attract
+            // script never searches, so replay frames stay byte-identical.
+            if (search && search.ticks > 0) {
+                const p = 1 - search.ticks / FRISK.ticks
+                const tri = (x) => { const f = x % 2; return f < 1 ? f : 2 - f }
+                const hand = (hp, alpha) => {
+                    const hx = PORTRAIT.x + 40 + 13 * Math.sin(hp * 10)
+                    const hy = PORTRAIT.y + dy + 46 + 60 * tri(hp * 3.5)
+                    ctx.save()
+                    ctx.globalAlpha = alpha
+                    ctx.fillStyle = '#343a46'
+                    ctx.fillRect(hx, hy, 17, 22)                 // the glove
+                    ctx.fillStyle = '#596070'
+                    ctx.fillRect(hx, hy, 17, 5)                  // the cuff
+                    ctx.strokeStyle = '#20242e'
+                    ctx.lineWidth = 1
+                    ctx.strokeRect(hx + 0.5, hy + 0.5, 16, 21)
+                    ctx.beginPath()
+                    ctx.moveTo(hx + 4.5, hy + 8); ctx.lineTo(hx + 4.5, hy + 20)
+                    ctx.moveTo(hx + 9.5, hy + 8); ctx.lineTo(hx + 9.5, hy + 20)
+                    ctx.moveTo(hx + 13.5, hy + 8); ctx.lineTo(hx + 13.5, hy + 20)
+                    ctx.stroke()                                  // the fingers
+                    ctx.restore()
+                }
+                hand(Math.max(0, p - 0.12), 0.12)
+                hand(Math.max(0, p - 0.06), 0.25)
+                hand(p, 1)
+            }
+            // #11285 THE REVEAL — what the hands brought back, set down on the
+            // counter in front of the head: the item glyph rides the pin's
+            // life. Pure decor — the witness string is the booth's testimony.
+            if (searchPin && searchPin.item) {
+                const gx = PORTRAIT.x + 34, gy = PORTRAIT.y + dy + 130
+                ctx.save()
+                ctx.fillStyle = 'rgba(0,0,0,0.35)'
+                ctx.fillRect(gx + 2, gy + 20, 36, 4)             // the shadow on the counter
+                if (searchPin.item === 'GUN') {
+                    ctx.fillStyle = '#23262e'
+                    ctx.fillRect(gx, gy + 4, 30, 7)              // the barrel
+                    ctx.fillRect(gx + 22, gy + 9, 9, 15)          // the grip
+                    ctx.strokeStyle = '#4a505c'
+                    ctx.lineWidth = 1
+                    ctx.strokeRect(gx + 0.5, gy + 4.5, 29, 6)
+                } else if (searchPin.item === 'DRUGS') {
+                    ctx.fillStyle = '#8a7a5a'
+                    ctx.fillRect(gx + 4, gy + 6, 26, 16)          // the wrapped packet
+                    ctx.fillStyle = '#c2b48e'
+                    ctx.fillRect(gx + 4, gy + 12, 26, 4)          // the band
+                    ctx.strokeStyle = '#5a4e38'
+                    ctx.lineWidth = 1
+                    ctx.strokeRect(gx + 4.5, gy + 6.5, 25, 15)
+                } else {
+                    ctx.fillStyle = '#6a4a32'
+                    ctx.fillRect(gx + 2, gy + 5, 30, 17)          // the crate
+                    ctx.strokeStyle = '#3e2a1c'
+                    ctx.lineWidth = 1
+                    ctx.strokeRect(gx + 2.5, gy + 5.5, 29, 16)
+                    ctx.beginPath()
+                    ctx.moveTo(gx + 2, gy + 13); ctx.lineTo(gx + 32, gy + 13)
+                    ctx.moveTo(gx + 17, gy + 5); ctx.lineTo(gx + 17, gy + 22)
+                    ctx.stroke()                                  // the planks
+                }
+                ctx.restore()
+            }
             // #9733 ENTRANT LEGIBILITY — the torso carries four passes of
             // structure (#2087, #6782, #6024, #7750) but every seam is
             // SHIRT_DARK on SHIRTS, a few hex values apart: at a glance the
@@ -1657,7 +1779,7 @@ const PapersPleaseMinGame = () => {
             }
             // controls strip + last call feedback
             box(0, CHS - STRIP_H, CW, STRIP_H, '#10141f', '#000')
-            text('A: ADMIT    D: DENY    S: DETAIN', 12, CHS - 16, 13, COL.gold)
+            text('A: ADMIT    D: DENY    S: DETAIN    F: SEARCH', 12, CHS - 16, 13, COL.gold)
             if (gs.last) text(gs.last.ok ? 'CORRECT' : 'MISTAKE', CW - 12, CHS - 16, 13, gs.last.ok ? COL.green : COL.red, 'right')
             // the stamp: its COLOR is your call (green admit, red deny),
             // never your correctness — a wrong call gets the red/green of
@@ -1697,6 +1819,14 @@ const PapersPleaseMinGame = () => {
                 // #1988 the seized neighbor's argue line, under the DENIED stamp
                 // (SEIZE carries its own offsets — see layout for the measured box).
                 if (insp.argue) text(insp.argue, SEIZE.x, SEIZE.y, SEIZE.size, COL.red, 'center')
+            }
+            // #11285 THE FRISK SPEAKS — the reveal pin from the booth's own
+            // voice: the witness where the citation rides, the evidence in the
+            // same quote. Gold for a catch (the bounty family), plain text for
+            // a clean head — the frisk was never a mistake, so never red.
+            if (searchPin) {
+                text(searchPin.witness, STAMP.x, 296, 12, searchPin.ok ? COL.gold : COL.text, 'center')
+                searchPin.evidence.forEach((ln, i) => text(ln, EVID.cx, EVID.y + i * EVID.line, EVID.size, searchPin.ok ? COL.gold : COL.text, 'center'))
             }
             // #1966 THE DEDUCTION SLIP — the printed paper the original
             // slides under the door at end of day: pay earned, rent (on the
@@ -1788,6 +1918,11 @@ const PapersPleaseMinGame = () => {
             else if (e.code === 'KeyD') act('deny')
             // DETAIN — S or the pad's up-arrow calls the guards (never a stamp).
             else if (e.code === 'KeyS' || e.code === 'ArrowUp') act('detain')
+            // #11285 THE FRISK — F or the pad's free left leg orders the
+            // guards' hands (the dpad is 4-way: left dispatches ArrowLeft
+            // alone). The verb the original's inspector reaches for on entrant
+            // one: a frisk is not a ruling — the head stays at the counter.
+            else if (e.code === 'KeyF' || e.code === 'ArrowLeft') act('search')
         }
         const onPointer = (e) => {
             // #11195 SCOUT ROUND 1 — the counter is the CANVAS, not the window:
@@ -2450,6 +2585,16 @@ const PapersPleaseMinGame = () => {
                     const { view } = current(gs)
                     return { shown: dialHoldScale() ? stamp.scale : view.scale, live: view.scale, holding: dialHoldScale(), idx: gs.idx }
                 },
+                // #11285 THE FRISK: the live witness state — what the sim holds
+                // (gs.searched), what the beat is doing, and what the reveal
+                // pin speaks. papersplay drives the real F key on a staged
+                // carrier and pins the reveal against genWeek's truth.
+                frisk: () => ({
+                    searched: gs.searched ? { ...gs.searched } : null,
+                    beat: search ? search.ticks : 0,
+                    pin: searchPin ? { ok: searchPin.ok, witness: searchPin.witness, item: searchPin.item, ticks: searchPin.ticks } : null,
+                    item: current(gs).applicant.contraband || null,
+                }),
                 // #1891 PAPER WEIGHT: the live settle offset (negative while
                 // new papers drop, 0 at rest) + the law's start value, so the
                 // gate can prove a drop actually ran.
