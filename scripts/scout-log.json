@@ -102,9 +102,9 @@
     "note": "scout (SCOUT TIDAL RUSH round 21, #11156, slot b): played as a player - STUNT and TIME TRIAL as full sessions on desktop 1280x720 real keys (120s points run to the horn; TT clock attack steered to the probe's release), couch 2P split with both pads live, pause card walk (CONTINUE / QUIT TO BAY), the books and cards (POINTS BOOK took the run 300 onto SUNNY same session; BAY BOOK; TT two-tap RESET BOOK), phone 390x844 STUNT + TT on CDP touch and 844x390 landscape race with the gate off the right edge; zero pageerrors. Found 0 new open gaps: every surface round 20 left unplayed held. Round 20 open chevron bullet reproduced on a fresh 844x390 leg (chevron + 39m metre on the SPEED and P2/3 chips, both unread) and BUILT same session: safe margin keeps the way-home marker off the chip columns at landscape aspect. Ruled out by play: beached hull (brake/reverse documented, WR64 ships no rescue), POINTS BOOK no erase (erase is the TT ghost law; stunt races no ghost), TT clock past DNF (clock attack + QUIT TO BAY), portrait chip short form (narrowUI law), tap-hops not paying tricks (hold-A law)."
   },
   "DoubleDragon": {
-    "last": "2026-12-25T12:23:18Z",
-    "found": 1,
-    "note": "scout round 29 (#11122, slot c): played as a player - desktop 1280x720 on real keys (attract over the live demo, Enter to seat, movie skipped on KeyZ, 150s of held-right mashing down stage 1: wave 4 at ~145s, STAGE CLEAR at score 4900 with one life lost, the CPU partner fighting alongside), phone 390x844 on trusted CDP touch (tap-to-start seated, chips actuated, PUNCH measured z 49.9), landscape 844x390 seated, zero pageerrors on every leg. Found 1 and built the same session: Walnuts Street closed on KANE, a light stick duelist (hp 12, mass 1.3), where the arcade closes Mission 1 on BOLO - \"moves much like Abobo but is slightly stronger\" (Wikipedia Double Dragon article + arcadequartermaster dd1 boss guide, both named in #11122). Built: new kind bolo - the giant laws at a heavier weight (hp 16 > abobo 14, mass 1.85 > 1.7, score 1800), wave 4 spawns him ALONE per #7354 settled law, announced BOLO/THE STRONGMAN, boss-HUD bar, grip + knife-keep + rad laws, own oxblood-dark palette. 629/629 ddragoncheck + named mutant closer-light. Ranked below, not built: the arcade Abobo rag-doll toss (the port giant family holds-and-knees per #7775 settled laws), the arcade 2P both-brothers-over-Marian ending (2P-only, late, not a first-two-minutes surface), the Mission-1 closer flank of goons (#7354 solo-closer law settled, not re-litigated). Ruled-in items from rounds 20-28 not re-litigated.",
+    "last": "2026-12-25T16:10:00Z",
+    "found": 0,
+    "note": "scout round 32 (#11171, slot d): played as a player - desktop 1280x720 real keys (attract over the live demo, Enter to seat, movie watched to MARIAN TAKEN, ~170s held-right mashing street->site->factory, score 10700 lives 3, warp heads for every closer and the named roster, ropes cut on KeyZ, ending card to its LOOP 2 turn, WASD drop-in takes seat 2 from the CPU, pause card) AND phone 390x844 + 844x390 trusted CDP touch (tap seats, d-pad hold-walks x 24->126, JUMP lifts, chips actuate); zero pageerrors on six legs. Found 0: the ending card's skip hint carries the desktop footer mark at the settled #2899/#10784 chrome-band opacity and stays fully legible (wrapper class already ruled on the pause card's watermark); punch/kick chips idle->idle is the jab finishing inside the sample window; the rest read against the settled laws (#8994 clock, #7775 weapons, #11162 toss).",
     "issues": [
       "#10631",
       "#10275",
@@ -132,13 +132,14 @@
       "#10763",
       "#10959",
       "#11012",
-      "#11122"
+      "#11122",
+      "#11171"
     ]
   },
   "Emberwood": {
-    "last": "2026-12-25T09:25:45Z",
-    "found": 2,
-    "note": "scout (SCOUT EMBERWOOD round 32, #11066, slot c): played as a player - desktop (real keys) + phone (real CDP touch): attract over the live demo, START -> town, shop card + HELD-B close (an instant press is shorter than one frame - driver lesson), elder grant + lore, town sign read from its seat, grass cut (30%/tile ember drop real, probe did not collect), FERN HOLLOW six-swing combat on real keys (sword/hit/die/heart fx fired, wisp down, hero hurt once), THE MAW open/close cycle watched at distance (1,1,0,0,0,0,0,1), act-two staging ASHFELL/SPIRE/HAWKROOST/CLIFFTOP with clean hero, phone tap-to-start + stick drag +88.4px + ACT chip hold-release arc; zero pageerrors on every leg. Found 2: (1) BUILT same session - the town-centre signpost was silent and the keeper 24px any-direction catch read BEFORE the facing tile, so at (6,1) down the press opened the trade card instead of reading the sign in front (measured: shop true, say bubble unchanged) and the shop message sat on the invisible floor tile (7,2) beside the post; message moved onto the I tile (6,2) and interactTarget now reads the facing tile first (npc/sign/chest/door) with the hug as the fallback - sign reads from all three seats, facing keeper still trades, hug still trades with nothing in front (#10576 law untouched); emberwoodcheck pins five seats, proved red once by planting the old order (gate 1 read npc:shop); (2) LOGGED not built - messages at (13,3)/(1,8) answer from empty floor tiles (render draws posts only on I tiles; posts on walkable floor would change town topology). Ruled out by play so round 33 does not re-hunt: water bright rim is the intended shore foam (#7754/#7862), KeyC drink + KeyY watch mapped, grass drops real, colporter blade gate real, instant-press miss is driver-side.",
+    "last": "2026-12-25T16:34:53Z",
+    "found": 1,
+    "note": "scout (SCOUT EMBERWOOD round 33, #11182, slot d): played as a player - desktop (real keys) + both phone viewports (real CDP touch), zero pageerrors on every leg: cold attract (7 teach lines, no CONTINUE, WATCH pill), town walk, elder gift + POTION x1, shop open at a one-tile seat + 500-ember BUY (potions 0->1) + held-B close, town sign from its seat, grass walk (30% table, no drop this round), death->ASH FALLS card->A rise at the mouth, save->reload->CONTINUE, WATCH seat + 139.2px move + takeover, pause card RESUME GAME, six-screen ART tour; phone tap-to-start + stick 81.2px + ACT 900ms hold arc + BOMB refusal + POTION chip. found: 1 - the SHIELD covered the wrong hemisphere: the block test clanked an orb hitting the hero BACK and let a frontal orb wound (node repro: frontal hp 3->2 clank 0 vs behind clank 1 hp intact; live page d2-f1 frontal orb chunk 0 hp 3->2 with every foe >=43px away); fixed by flipping the hemisphere test (p.vx*dx + p.vy*dy < 0 blocks a velocity against the facing) + four-seat emberwoodcheck gate proved red on the old sign (front clanks 0/hp 2, behind clanks 1/hp 3); golden traces byte-equal (neither run holds a shield); emberwoodcheck 550/0. Ruled out: shop one-tile seating law, grass 30% table, driver facing seats, pause DOM wording, chip data-vc selectors, pre-existing joust trace debt (goldentracecheck in no workflow).",
     "issues": [
       "#9799",
       "#10059",
@@ -156,7 +157,8 @@
       "#10667",
       "#10784",
       "#10918",
-      "#11066"
+      "#11066",
+      "#11182"
     ]
   },
   "GrindCity": {

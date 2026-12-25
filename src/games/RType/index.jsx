@@ -12,7 +12,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, seedFromQuery, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { W, H, STAGE_END, STAGE_END2, STAGE_END3, HEAT_AT, POD, OPT, DUEL, makeGame, step, demoPad, stateHash, shieldOn, shieldOnAt, enableCoop, escalate, continueRun, spawnCrawler, FINALE, openPortal, snakeParts, cystParts } from './sim.js'
-import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawMsl, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawCyst, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue, drawGond, drawCrawler, drawPortal, drawBlast, drawCrystalBolt } from './art.js'
+import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawMsl, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawCyst, drawWarship, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue, drawGond, drawCrawler, drawPortal, drawBlast, drawCrystalBolt } from './art.js'
 
 const SIM_MS = 1000 / 60
 const HS_KEY = 'r-type:hiscore'
@@ -248,6 +248,22 @@ export default function RType() {
             cysthurt: () => audioController.playTone(98, 0.05, 'sawtooth', 0.1),
             cystdie: () => { audioController.playSweep(110, 22, 1.2, 'sawtooth', 0.18); shake = Math.max(shake, 8) },
             cysttimeout: () => { audioController.playTone(784, 0.12, 'square', 0.09); audioController.playTone(1046, 0.18, 'square', 0.09, 0.12) },
+            // #11116 the Warship — the machine's dialect where the cave spoke in
+            // stone: the arrival a deep mechanical settle, the heating an amber
+            // rising tick, the open a latch under a grind, the droplet a falling
+            // blip, the jet a noise burst under a low roar, the gun a dry crack.
+            // The hurt is steel's flinch; the die the longest fall; the timeout
+            // a bright latch under the 1up's arpeggio — the machine pays what
+            // it owes.
+            warshiparrive: () => { audioController.playSweep(46, 28, 1.4, 'sawtooth', 0.16); audioController.playTone(58, 1.2, 'square', 0.07); shake = Math.max(shake, 3) },
+            warshipspout: () => { audioController.playSweep(140, 280, 0.22, 'square', 0.06) },
+            warshipopen: () => { audioController.playSweep(60, 130, 0.3, 'sawtooth', 0.1); audioController.playNoise(0.08, 0.05) },
+            warshipdrop: () => audioController.playSweep(520, 180, 0.12, 'sine', 0.05),
+            warshipengine: () => { audioController.playNoise(0.16, 0.07); audioController.playTone(88, 0.22, 'sawtooth', 0.06) },
+            warshipgun: () => { audioController.playTone(190, 0.04, 'square', 0.08); audioController.playNoise(0.03, 0.05) },
+            warshiphurt: () => audioController.playTone(120, 0.05, 'square', 0.09),
+            warshipdie: () => { audioController.playSweep(120, 20, 1.3, 'sawtooth', 0.18); shake = Math.max(shake, 8) },
+            warshiptimeout: () => { audioController.playTone(659, 0.12, 'square', 0.09); audioController.playTone(988, 0.18, 'square', 0.09, 0.12) },
             // #9199 the wound beyond the gate: its rise is slower and deeper
             // than the walker's arrival — a mass waking, not a machine walking
             // in. Its rage is a fast dissonant pulse over the enrage's shape.
@@ -488,6 +504,7 @@ export default function RType() {
             if (gs.p2) drawP2(ctx, gs.p2, gs.camX, gs.tick)
             if (gs.dobk) drawDobk(ctx, gs.dobk, gs.camX, gs.tick, gs.route) // #2911, #8508: the road's gate wears the wound's carapace
             if (gs.cyst) drawCyst(ctx, gs.cyst, gs.camX, gs.tick) // #11116: the cave wall — the taken road's leg-2 gate
+            if (gs.warship) drawWarship(ctx, gs.warship, gs.camX, gs.tick, gs.fireMul) // #11116: the loop's gate — the fortress on both roads
             for (const e of gs.enemies) {
                 if (e.kind === 'hullseg') drawSeg(ctx, e, gs.camX)
             }
@@ -823,6 +840,10 @@ export default function RType() {
                     cLid: gs.cyst ? gs.cyst.lid : '-', cSortie: gs.cyst ? gs.cyst.sortie : -1, cDying: gs.cyst ? gs.cyst.dyingT : -9,
                     cSnake: gs.cyst ? gs.cyst.snake.state : '-',
                     cSnakeX: (() => { if (!gs.cyst) return -1; const p = cystParts(gs.cyst); return p.length ? Math.round(p[0].x - gs.camX) : -1 })(),
+                    // #11116 stage 2: the warship's own truth — QA legs and shots catch the spout mid-cycle
+                    wx: gs.warship ? Math.round(gs.warship.x - gs.camX) : -1, wHp: gs.warship ? gs.warship.hp : -1,
+                    wT: gs.warship ? gs.warship.t : -1, wSpout: gs.warship ? gs.warship.spout : '-',
+                    wSpoutT: gs.warship ? gs.warship.spoutT : -1, wDying: gs.warship ? gs.warship.dyingT : -9,
                     bombs: gs.bombs, blasts: gs.blasts.length, // #8854 the purse and the live bursts
                     missiles: gs.missiles.length, shots: gs.shots.length,
                     msls: gs.shots.filter((q) => q.kind === 'm').length, // #8957 the pair in flight

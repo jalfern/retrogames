@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { STAGE_END, STAGE_END2, STAGE_END3, STAGE_END4, CORE_Y, W, POD, OPT, DUEL, STING, GOND, CRAWL, WAVES, WAVES2, WAVES3, WAVES_SECOND, HEAT_AT, DOBK, DOBK_ALT, DOBK_BEYOND, DOBK_SNAKE, CYST, CYST_SNAKE, cystParts, cystRockEdge, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, PORTAL, scheduleFor, escalate, fireGap, makeGame, step, autopilot, demoPad, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, spawnCrawler, gondOrbList, COLONY, colCeilY, colFloorY, openPortal, startLeg2Alt, startLeg3Alt, snakeParts } from '../src/games/RType/sim.js'
+import { STAGE_END, STAGE_END2, STAGE_END3, STAGE_END4, CORE_Y, W, POD, OPT, DUEL, STING, GOND, CRAWL, WAVES, WAVES2, WAVES3, WAVES_SECOND, HEAT_AT, DOBK, DOBK_ALT, DOBK_BEYOND, DOBK_SNAKE, CYST, CYST_SNAKE, WARSHIP, cystParts, cystRockEdge, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, PORTAL, scheduleFor, escalate, fireGap, makeGame, step, autopilot, demoPad, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, spawnCrawler, gondOrbList, COLONY, colCeilY, colFloorY, openPortal, startLeg2Alt, startLeg3Alt, startWarship, snakeParts } from '../src/games/RType/sim.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -5289,6 +5289,10 @@ if (MUTANT) {
     // stands or not — mix(0) still turns the mixer). The stream probe says the
     // autopilot's flight is byte-identical to main's at every pin tick: the
     // marks moved with the hash, the road did not move with the fork.
+    // #11116 stage 2 re-recorded: the Warship joined the hash the same way
+    // (one presence mix, loop 0 or not). The stream probe says the autopilot's
+    // flight is byte-identical to base 0e1c875 at every pin tick — the only
+    // shape difference is the warship:null key; the marks moved with the hash.
     const gs = makeGame(1)
     const marks = {}
     while (gs.tick < 1500 && gs.mode === 'play') {
@@ -5297,8 +5301,8 @@ if (MUTANT) {
         if ([300, 600, 900, 1200, 1500].includes(gs.tick)) marks[gs.tick] = stateHash(gs)
     }
     r.check('#8493 the straight road is byte-identical — the fork leaks nothing into the pinned stream',
-        marks[300] === 3130285129 && marks[600] === 1840020228 && marks[900] === 2837738587 &&
-        marks[1200] === 2203844926 && marks[1500] === 549528117,
+        marks[300] === 9258731 && marks[600] === 2860885836 && marks[900] === 2674076481 &&
+        marks[1200] === 131462298 && marks[1500] === 3305691503,
         JSON.stringify(marks))
 }
 
@@ -5590,8 +5594,8 @@ if (MUTANT) {
     {
         const src = readFileSync(SIM, 'utf8')
         const artSrc = readFileSync(ART, 'utf8')
-        r.check('#11116: the splice is the road’s own — route 1 answers at the cave wall, route 0 at the fortress',
-            /else if \(gs\.leg === 2\) \{ if \(gs\.route === 1\) startCyst\(gs\); else startPhase2\(gs\) \}/.test(src),
+        r.check('#11116: the splice is the road’s own — the loop’s leg 2 is the Warship on both roads, loop 0 keeps route 1 at the cave wall and route 0 at the fortress',
+            /else if \(gs\.leg === 2\) \{ if \(gs\.loop >= 1\) startWarship\(gs\); else if \(gs\.route === 1\) startCyst\(gs\); else startPhase2\(gs\) \}/.test(src),
             'leg-2 splice')
         r.check('#11116: what is drawn is what bites — the rock boundary is one helper both laws read',
             /export function cystRockEdge/.test(src) && /cystRockEdge\(cyst\)/.test(artSrc),
@@ -5615,6 +5619,324 @@ if (MUTANT) {
     }
     r.check('#11116: the eye dies to the honest stream — the autopilot kills it on every seed inside the window',
         killed === 6, `killed ${killed}/6`)
+}
+
+// ------------------------------------------ #11116 the Warship ------------
+{ // THE WARSHIP — the loop's own gate on both roads: a steel fortress against
+  // the loop's sky, the machine's dialect where the Cyst spoke in stone. The
+  // spout runs a cycle (the heating is the telegraph, the open IS the only
+  // door), the engines answer with shielded flame, the face guns keep authored
+  // cadences. Zero rng in the whole fight: every law below is tick arithmetic
+  // on the ship's own clocks — the same grammar the DOBK rig pins, in steel.
+    const hullRig = (route = 1, seed = 5) => { // the plant the gate itself makes: loop >= 1, leg 2, at the lock
+        const gs = makeGame(seed)
+        gs.loop = 1
+        gs.leg = 2; gs.route = route; gs.camX = STAGE_END2; gs.legAt = gs.tick
+        step(gs, {}); gs.events.length = 0
+        gs.ship.inv = 999999 // the rig's hull is pinned; a death pause would freeze the clocks
+        return gs
+    }
+    // the gate: loop >= 1 answers at the Warship on BOTH roads — the cave wall
+    // and the fortress each yield their leg-2 slot to the loop's own gate
+    {
+        const g1 = hullRig(1)
+        r.check('#11116: the loop’s leg 2 is the Warship on the taken road — the cave wall yields its gate',
+            !!g1.warship && !g1.cyst && g1.camLock === true && g1.route === 1,
+            `warship=${!!g1.warship} cyst=${!!g1.cyst} camLock=${g1.camLock}`)
+        const g0 = hullRig(0)
+        r.check('#11116: the loop’s leg 2 is the Warship on the straight road too — one gate, both roads',
+            !!g0.warship && !g0.p2 && g0.camLock === true && g0.route === 0,
+            `warship=${!!g0.warship} p2=${!!g0.p2} camLock=${g0.camLock}`)
+        const ga = makeGame(5)
+        ga.leg = 2; ga.route = 1; ga.loop = 1; ga.camX = STAGE_END2; ga.legAt = ga.tick
+        step(ga, {})
+        r.check('#11116: the Warship announces itself — the arrival shakes the field',
+            ga.events.includes('warshiparrive'), `events=${ga.events.join(',')}`)
+    }
+    // the plant: the mass stands at the face plane where the lock ended, the
+    // clock counts from arrival, the spout starts shut — the plant step runs
+    // the block once, so t and spoutT land one tick early (the Cyst's own idiom)
+    {
+        const g = hullRig()
+        r.check('#11116: the Warship plants at the face plane, where the lock ended',
+            g.warship.x === STAGE_END2 + WARSHIP.face && g.warship.hp === Math.round(WARSHIP.hp * g.hpMul) &&
+            g.warship.max === g.warship.hp && g.warship.t === WARSHIP.timeout - 1 &&
+            g.warship.spout === 'shut' && g.warship.spoutT === WARSHIP.spout.shut - 1,
+            `x-cam=${g.warship.x - g.camX} hp=${g.warship.hp}/${g.warship.max} t=${g.warship.t} spout=${g.warship.spout} spoutT=${g.warship.spoutT}`)
+        r.check('#11116: the field clears for the gate — the Warship arrives alone',
+            g.bullets.length === 0 && g.missiles.length === 0, `b=${g.bullets.length} m=${g.missiles.length}`)
+    }
+    // the spout's cycle on the cabinet's clocks — the heating is the telegraph,
+    // the open IS the only door (the plant step runs the block once, so the
+    // marks land one tick early, the Cyst's own arithmetic)
+    {
+        const gl = hullRig()
+        const marks = []
+        let prev = gl.warship.spout
+        for (let i = 0; i < 320; i++) {
+            step(gl, {}); gl.events.length = 0
+            if (gl.warship && gl.warship.spout !== prev) { marks.push(`${prev}->${gl.warship.spout}@${i + 1}`); prev = gl.warship.spout }
+        }
+        r.check('#11116: the spout reads before it speaks — the cycle on the cabinet’s clocks',
+            marks.join(',') === 'shut->heating@149,heating->open@179,open->shut@299',
+            marks.join(','))
+    }
+    // the droplets: while the spout runs the bulb coughs a blue bead every
+    // dropGap ticks, and the bead falls — gravity rides the bullet's own b.g
+    // field, applied after the move
+    {
+        const gd = hullRig()
+        gd.warship.spout = 'open'; gd.warship.spoutT = 120
+        let bead = null
+        for (let i = 0; i < 60 && !bead; i++) {
+            step(gd, {}); gd.events.length = 0
+            bead = gd.bullets.find((b) => b.g === WARSHIP.dropG) || null
+        }
+        const id = bead && bead.id
+        const v0 = bead && bead.vy
+        const y0 = bead && bead.y // the bead object mutates in place — snapshot before the next step
+        if (bead) step(gd, {})
+        const after = bead && gd.bullets.find((b) => b.id === id)
+        // the bead is found on its spawn step — it has already flown one tick:
+        // up off the mouth (y above the eye's row), gravity folding into vy
+        r.check('#11116: the open spout coughs — the droplet arcs with its own gravity',
+            !!bead && bead.vx < 0 && y0 < WARSHIP.eyeY && y0 > WARSHIP.eyeY - 1 && after &&
+            Math.abs(after.vy - v0 - WARSHIP.dropG) < 1e-9,
+            `bead=${!!bead} y=${y0} vy ${v0} -> ${after ? after.vy : '-'}`)
+    }
+    // the face guns: four authored mounts, fixed cadences — the law counts the
+    // shots against the same arithmetic the sim runs (cd scaled by fireMul)
+    {
+        const gt = hullRig()
+        gt.warship.turrets = [0, 0, 0, 0] // the plant step's own tick, uncounted
+        let guns = 0
+        for (let i = 0; i < 300; i++) { step(gt, {}); guns += gt.events.filter((e) => e === 'warshipgun').length; gt.events.length = 0 }
+        let want = 0
+        for (let mi = 0; mi < 4; mi++) {
+            const cd = Math.max(1, Math.round((WARSHIP.turret.gap + mi * WARSHIP.turret.bump) / gt.fireMul))
+            for (let n = 1; n <= 300; n++) if ((n + mi * WARSHIP.turret.phase) % cd === 0) want++
+        }
+        r.check('#11116: the face guns keep authored cadences — every shot lands on the clock’s arithmetic',
+            guns === want && guns > 0, `guns=${guns} want=${want}`)
+        const rows = gt.bullets.filter((b) => b.vx === -1.3 && b.vy === 0 && !b.g)
+        r.check('#11116: the guns fly flat — straight-left rounds on the mounts’ own rows',
+            rows.every((b) => WARSHIP.turret.rows.includes(b.y)), `rows=${rows.map((b) => b.y).join(',')}`)
+    }
+    // #11105 the loop's fire rides the multiplier: at the cap's fireMul the
+    // same cadences shrink by the sim's own fireGap — the escalation is the
+    // law's arithmetic, not a new table
+    {
+        const gc = hullRig()
+        gc.fireMul = 1.24
+        gc.warship.turrets = [0, 0, 0, 0]
+        let guns = 0
+        for (let i = 0; i < 300; i++) { step(gc, {}); guns += gc.events.filter((e) => e === 'warshipgun').length; gc.events.length = 0 }
+        let want = 0
+        for (let mi = 0; mi < 4; mi++) {
+            const cd = Math.max(1, Math.round((WARSHIP.turret.gap + mi * WARSHIP.turret.bump) / gc.fireMul))
+            for (let n = 1; n <= 300; n++) if ((n + mi * WARSHIP.turret.phase) % cd === 0) want++
+        }
+        r.check('#11105: the loop’s fire shrinks the guns’ cadence — fireGap scales the Warship’s clocks',
+            guns === want && guns > 0, `guns=${guns} want=${want}`)
+    }
+    // the engines answer with shielded flame: a shot entering a burning band
+    // dies in the fire before it ever reaches the plating — no clank, the
+    // curtain takes it whole. The eye's own row rides behind its mount's
+    // curtain: what shields is what burns.
+    {
+        const gs2 = hullRig()
+        gs2.warship.engines = [10, 100] // mount 0 burns ((10+0)%96=10<46); mount 1 quiet ((100+43)%96=47>=46)
+        gs2.warship.spout = 'open'; gs2.warship.spoutT = 120 // the bulb's row, behind its own curtain
+        const hp0 = gs2.warship.hp
+        gs2.shots.push({ id: gs2.nextId++, kind: 'f', size: 1, pierce: false, hit: [], x: gs2.warship.x - WARSHIP.engine.jet - 4, y: WARSHIP.engine.rows[0], vx: 6, vy: 0 })
+        const sid = gs2.shots[gs2.shots.length - 1].id
+        let eaten = -1, clank = false
+        for (let i = 0; i < 12 && eaten < 0; i++) {
+            step(gs2, {})
+            if (gs2.events.includes('clank')) clank = true
+            if (!gs2.shots.some((q) => q.id === sid)) eaten = i + 1
+            gs2.events.length = 0
+        }
+        r.check('#11116: the fire takes the shot whole — a burning band erases it before the plating',
+            eaten > 0 && !clank && gs2.warship.hp === hp0, `@${eaten} clank=${clank} hp=${gs2.warship.hp}`)
+    }
+    // the tiers are the strategy book's: the red Helix breaks it in three, the
+    // charged beam in two, stream and lance wear it down; the wave clanks —
+    // and only while the spout RUNS (the shut shutter turns everything aside)
+    {
+        const dealt = []
+        let tiersOk = true
+        for (const [shot, want] of [
+            [{ kind: 'f', crystal: 'r', size: 2 }, 3],
+            [{ kind: 'f', charged: true, size: 2 }, 2],
+            [{ kind: 'f', size: 1 }, 1],
+            [{ kind: 'l', size: 1 }, 1],
+            [{ kind: 'w' }, 0],
+        ]) {
+            const gt = hullRig()
+            gt.warship.spout = 'open'; gt.warship.spoutT = 100
+            gt.warship.engines = [60, 100] // both mounts quiet — the tier, not the curtain, is under test
+            const hp0 = gt.warship.hp
+            gt.shots.push({ id: gt.nextId++, ...shot, x: gt.warship.x + WARSHIP.eyeOut - WARSHIP.eyeR - 2, y: WARSHIP.eyeY, vx: 6, vy: 0 })
+            step(gt, {})
+            const d = gt.warship ? hp0 - gt.warship.hp : hp0 // a kill zeroes the pool
+            dealt.push(`${d}`)
+            if (d !== want) tiersOk = false
+        }
+        r.check('#11116: the tiers are the strategy book’s — red pod 3, charged 2, stream/lance 1, wave clanks',
+            tiersOk, `dealt ${dealt.join('/')}`)
+    }
+    // the shut shutter is a wall: the stream rings and dies, the hp untouched —
+    // the bulb hides while the spout is shut, and only the open door bleeds
+    {
+        const ge = hullRig()
+        ge.warship.spout = 'shut'; ge.warship.spoutT = 50
+        ge.warship.engines = [60, 100]
+        ge.shots.push({ id: ge.nextId++, kind: 'f', x: ge.warship.x - 30, y: WARSHIP.eyeY, vx: 6, vy: 0, size: 1 })
+        const sid = ge.shots[ge.shots.length - 1].id
+        let eaten = -1, clank = false
+        for (let i = 0; i < 12 && eaten < 0; i++) {
+            step(ge, {})
+            if (ge.events.includes('clank')) clank = true
+            if (!ge.shots.some((q) => q.id === sid)) eaten = i + 1
+            ge.events.length = 0
+        }
+        r.check('#11116: the shut shutter eats the stream whole — it rings and dies, the hp untouched',
+            eaten > 0 && clank && ge.warship.hp === ge.warship.max, `@${eaten} clank=${clank}`)
+    }
+    // the hull is a barrier, not a grinder: the hull is clamped short of the
+    // face — the pilot cannot board the mass
+    {
+        const gc = hullRig()
+        gc.ship.x = gc.warship.x + 50 // deep inside the hull
+        step(gc, {})
+        r.check('#11116: the hull is a barrier — the pilot cannot board the mass',
+            gc.ship.x === gc.warship.x - 24, `x-ws=${gc.ship.x - gc.warship.x}`)
+    }
+    // the timeout law: the cabinet's clock pays 10000 and a life, and hands the
+    // run to leg 3 exactly like a kill — each road to its own leg 3
+    {
+        const gt = hullRig(1)
+        const score0 = gt.score, lives0 = gt.lives
+        gt.warship.t = 3
+        for (let i = 0; i < 3; i++) step(gt, {})
+        r.check('#11116: the cabinet’s clock pays — the timeout buys 10000 and a life',
+            gt.score === score0 + WARSHIP.timeoutScore && gt.lives === lives0 + 1 &&
+            gt.events.includes('warshiptimeout') && gt.events.includes('1up'),
+            `d=${gt.score - score0} lives+${gt.lives - lives0}`)
+        r.check('#11116: the timeout hands the run to leg 3 like a kill — the taken road to its own',
+            gt.leg === 3 && gt.warship === null && gt.events.includes('leg3alt'),
+            `leg=${gt.leg} warship=${!!gt.warship}`)
+        const g0 = hullRig(0)
+        g0.warship.t = 3
+        for (let i = 0; i < 3; i++) step(g0, {})
+        r.check('#11116: the straight road’s timeout hands over too — leg 3, its own',
+            g0.leg === 3 && g0.warship === null && g0.events.includes('leg3'),
+            `leg=${g0.leg} warship=${!!g0.warship}`)
+    }
+    // the kill: a stream into the open bulb starts the death train, and the
+    // train hands the run over
+    {
+        const gkd = hullRig()
+        gkd.warship.hp = 1
+        gkd.warship.spout = 'open'; gkd.warship.spoutT = 100
+        gkd.warship.engines = [60, 100]
+        gkd.shots.push({ id: gkd.nextId++, kind: 'f', x: gkd.warship.x + WARSHIP.eyeOut - WARSHIP.eyeR - 2, y: WARSHIP.eyeY, vx: 6, vy: 0, size: 1 })
+        step(gkd, {})
+        r.check('#11116: the stream into the open bulb kills — the Warship pays 2500 and begins to fall',
+            gkd.warship.dyingT === 240 && gkd.score === WARSHIP.score &&
+            gkd.events.includes('warshipdie') && gkd.events.includes('bigboom'),
+            `dyingT=${gkd.warship.dyingT} s=${gkd.score}`)
+        for (let i = 0; i < 250; i++) { step(gkd, {}); gkd.events.length = 0 }
+        r.check('#11116: the death train hands the run to leg 3',
+            gkd.leg === 3 && gkd.warship === null, `leg=${gkd.leg}`)
+    }
+    // the Warship spends no rng, and it is sim truth: two identical runs hash
+    // equal step for step, and the mass rides the hash
+    {
+        const run = () => {
+            const g = hullRig(1, 7)
+            const hashes = []
+            for (let i = 0; i < 400; i++) { step(g, {}); hashes.push(stateHash(g)) }
+            return hashes
+        }
+        const hA = run(), hB = run()
+        r.check('#11116: the Warship spends no rng — two identical runs hash equal, step for step',
+            hA.length === 400 && hA.every((h, i) => h === hB[i]), `n=${hA.length}`)
+        const hC = hullRig(1, 7)
+        hC.warship.hp -= 1
+        r.check('#11116: the Warship is sim truth — stateHash covers the mass',
+            stateHash(hC) !== stateHash(hullRig(1, 7)), `${stateHash(hC)} vs ${stateHash(hullRig(1, 7))}`)
+        const hN = hullRig(1, 7)
+        hN.warship = null
+        r.check('#11116: the gate’s absence is in the hash too — presence is sim truth',
+            stateHash(hN) !== stateHash(hullRig(1, 7)), `${stateHash(hN)}`)
+    }
+    // the death pause is mercy: the Warship's clock waits while the hull burns
+    {
+        const gz = hullRig()
+        gz.ship.dead = true; gz.dyingT = 30
+        const t0 = gz.warship.t
+        for (let i = 0; i < 10; i++) step(gz, {})
+        r.check('#11116: the death pause is mercy — the Warship’s clock waits',
+            gz.warship.t === t0, `t=${gz.warship.t} vs ${t0}`)
+    }
+    // the wiring (static): what is drawn is what bites — the draw layer reads
+    // the sim's own clocks through the same arithmetic (the muzzle bead rides
+    // the gun's cd, the flame burns exactly while its band shields)
+    {
+        const src = readFileSync(SIM, 'utf8')
+        const artSrc = readFileSync(ART, 'utf8')
+        const shellSrc = readFileSync(SHELL, 'utf8')
+        r.check('#11116: what is drawn is what bites — the Warship’s guns read fireMul through the sim’s own fireGap',
+            /export function drawWarship/.test(artSrc) &&
+            /drawWarship\(ctx, gs\.warship, gs\.camX, gs\.tick, gs\.fireMul\)/.test(shellSrc) &&
+            /Math\.max\(1, Math\.round\(\(WARSHIP\.turret\.gap \+ i \* WARSHIP\.turret\.bump\) \/ fireMul\)\)/.test(artSrc),
+            'warship draw reads the sim’s clocks')
+        r.check('#11116: the flame burns exactly while its band shields — one window, two laws',
+            /% WARSHIP\.engine\.gap >= WARSHIP\.engine\.fire\) continue/.test(artSrc) &&
+            /% WARSHIP\.engine\.gap < WARSHIP\.engine\.fire &&/.test(src),
+            'engine window shared')
+    }
+}
+
+{ // the water: the honest autopilot flies the loop's gate and the eye dies to
+  // the stream — aimed always, landing only when the spout runs. The fight
+  // spends no rng, so every seed lands the same kill: one measurement, not a
+  // lottery. Both roads answer at the same gate, so both roads are measured.
+    let killed = 0
+    for (const route of [0, 1]) {
+        for (let seed = 1; seed <= 6; seed++) {
+            const g = makeGame(seed)
+            g.loop = 1
+            g.leg = 2; g.route = route; g.camX = STAGE_END2; g.legAt = g.tick
+            step(g, {}); g.events.length = 0
+            g.ship.inv = 999999
+            let t = 0
+            while (t < 900 && g.leg === 2) { step(g, autopilot(g)); g.events.length = 0; t++ }
+            if (g.leg === 3 && g.warship === null && g.score === WARSHIP.score) killed++
+        }
+    }
+    r.check('#11116: the eye dies to the honest stream — the autopilot kills the Warship on every seed of both roads inside the window',
+        killed === 12, `killed ${killed}/12`)
+}
+
+{ // the water at the cap: the loop's hardest honest measure — hpMul thickens
+  // the eye, fireMul quickens the guns, and the autopilot's banked charge is
+  // the only door wide enough. If the honest stream cannot kill here, the
+  // gate is not winnable at the cap and the loop is a wall, not a ladder.
+    const g = makeGame(9)
+    g.loop = RAMP.cap; g.leg = 2
+    escalate(g)
+    g.route = 1; g.camX = STAGE_END2; g.legAt = g.tick
+    step(g, {}); g.events.length = 0
+    g.ship.inv = 999999
+    const eyeHp = g.warship.max
+    let t = 0
+    while (t < 1500 && g.leg === 2) { step(g, autopilot(g)); g.events.length = 0; t++ }
+    r.check('#11116: the cap’s Warship is winnable — the thickened eye still dies to the honest stream',
+        eyeHp === Math.round(WARSHIP.hp * g.hpMul) && g.leg === 3 && g.warship === null && g.score === WARSHIP.score,
+        `eyeHp=${eyeHp} leg=${g.leg} t=${t} score=${g.score}`)
 }
 
 {

@@ -425,6 +425,52 @@ function arcScript(seed) {
     for (let i = 0; i < 140; i++) { s.hero.inv = Math.min(s.hero.inv, 1); stepSim(s, inp({})); if (s.hero.hp < 3 || s.death) { hurt = true; break } }
     ok(hurt, 'spitter orbs can wound the hero')
 }
+// #11182 scout round 33: the shield covers the hemisphere the hero FACES.
+// An orb moving against the facing — coming at the face — clanks off the
+// shield; an orb from behind or across lands. The pre-fix law was inverted
+// (`p.vx * -dx + p.vy * -dy < 0` blocks a velocity aligned WITH the facing,
+// i.e. an orb hitting the hero's back): the front took the hit and the back
+// clanked, so a paid item lied about its own rule at play distance. Seats are
+// east of the spitter on its row (orb flies east at 1.35 px/tick): facing
+// LEFT is the frontal seat, facing RIGHT is the back seat, facing UP is the
+// across seat (orb velocity perpendicular to the facing never blocks).
+{
+    const orbSeat = (facing) => {
+        const s = createSim(7)
+        spawnRoom(s, 'd1-e2', [7, 8])
+        const e = s.enemies.find(x => x.type === 'spitter')
+        e.t = 100 // near fire beat
+        s.hero.x = e.x + 48; s.hero.y = e.y // one clear tile east of the spitter
+        s.hero.dir = facing
+        s.hero.inv = 0
+        s.items.shield = true
+        const fx0 = s.fx.filter(f => f.k === 'clank').length
+        for (let i = 0; i < 220; i++) {
+            s.hero.inv = Math.min(s.hero.inv, 1)
+            stepSim(s, inp({}))
+            const cl = s.fx.filter(f => f.k === 'clank').length - fx0
+            if (s.hero.hp < 3 || cl > 0) break
+        }
+        return { hp: s.hero.hp, clanks: s.fx.filter(f => f.k === 'clank').length - fx0 }
+    }
+    const front = orbSeat('left')
+    ok(front.clanks >= 1 && front.hp === 3, `the shield clanks an orb coming at the face (clanks ${front.clanks}, hp ${front.hp})`)
+    const back = orbSeat('right')
+    ok(back.hp < 3 && back.clanks === 0, `the shield does not cover a hit from behind (hp ${back.hp}, clanks ${back.clanks})`)
+    const across = orbSeat('up')
+    ok(across.hp < 3 && across.clanks === 0, `an orb across the facing lands (hp ${across.hp}, clanks ${across.clanks})`)
+    {
+        const s = createSim(7)
+        spawnRoom(s, 'd1-e2', [7, 8])
+        const e = s.enemies.find(x => x.type === 'spitter')
+        e.t = 100
+        s.hero.x = e.x + 48; s.hero.y = e.y
+        s.hero.dir = 'left'
+        s.hero.inv = 0
+        for (let i = 0; i < 220; i++) { s.hero.inv = Math.min(s.hero.inv, 1); stepSim(s, inp({})); if (s.hero.hp < 3) break }
+        ok(s.hero.hp < 3, 'the control: with no shield the frontal orb wounds (the hazard stays real)')
+    }
+}
 // push-block onto a plate opens its door
 {
     const s = createSim(7)

@@ -38,7 +38,7 @@ a human seat on the keyboard (Jon's multiplayer rule, no second touchpad).
 ## Verified
 ```bash
 npm run dev -- --port 5178 &      # or any free port + RTYPE_URL / DEV_PORT
-node scripts/rtypecheck.mjs       # sim + browser: 561 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends, #7717 the continue window, #7981 the Stage-1 ring, #7982 the teach curve, #8117 the Force turns around, #8148 the wing's shell turns around, #8024 the colony interior, #8493 the road forks, #8508 the road's bridgehead, #8854 the cabinet's second button, #9087 the charge has a price, #9199 the wound beyond the gate, #10963 the deployed shell wears the rung, #11105 the loop's other half, #11116 the cave wall, #scout29 the gear row never fuses)
+node scripts/rtypecheck.mjs       # sim + browser: 588 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends, #7717 the continue window, #7981 the Stage-1 ring, #7982 the teach curve, #8117 the Force turns around, #8148 the wing's shell turns around, #8024 the colony interior, #8493 the road forks, #8508 the road's bridgehead, #8854 the cabinet's second button, #9087 the charge has a price, #9199 the wound beyond the gate, #10963 the deployed shell wears the rung, #11105 the loop's other half, #11116 the cave wall + the warship, #scout29 the gear row never fuses)
 node scripts/rtypecheck.mjs --mutant   # red as `armour-blind` + `pod-blind` + `shield-blind` + `pool-blind` + `cargo-blind` + `salvo-blind` + `vent-blind` + `panic-deaf` + `tempo-deaf` + `hot-leaks` + `cold-guns` + `spasm-deaf` + `ember-mute` + `dobk-blind` + `twin-collapse` + `speed-deaf` + `mirror-deaf` + `opts-leak` + `launch-deaf` + `rearm-deaf` + `pursuit-deaf` + `commit-deaf` + `duel-ghost` + `coast-through` + `dart-plain` + `flash-deaf` + `pre-dodge-deaf` + `cross-blind` + `graze-blind` + `cover-deaf` + `shell-deaf` + `dark-deaf` + `fare-blind` + `larva-flat` + `pod-flat` + `band-open` + `hud-drop` + `loop-deaf` + `cont-poor` + `cont-leak` + `core-soft` + `ring-still` + `answer-deaf` + `cycle-deaf` + `half-blind` + `wear-deaf` + `route-deaf` + `bridge-deaf`
 ```
 `rtypecheck` covers the S1 laws — camera right-only + the grinding left edge,
@@ -527,6 +527,55 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   reached). Measured: 561/561 — the Cyst's laws, the re-recorded pins, the
   repaired mutant run (49 mutants, each RED with a named harm) and the
   six-seed water.
+
+- **The warship (#11116 stage 2) is the loop's leg-2 gate on BOTH roads.**
+  The roster's second design: at `gs.loop >= 1` the leg-2 gate stops being
+  the fortress (route 0) / Cyst (route 1) and becomes the Bydo flagship —
+  `startWarship` pins the hull's face plane at `camX + WARSHIP.face`, a grey
+  gunmetal barge (`#3a4150`/`#4a5264`) filling the right of the field from
+  FIELD_TOP to belly 176 with a safe pocket below, and the fight IS the
+  ship. Loop 0 is byte-identical: the gate only re-fires at `loop >= 1`, and
+  `continueRun` needs no warship branch (the gate re-fires on its own). The
+  weak point is the violet eye (`#2a0f4a`/`#8040e0`/`#d0a0ff`) in a spout on
+  the face at row 104, and it hides behind its own cycle: **shut** (150
+  ticks — the iris plates clank the shot away, `q.kind === 'f' &&
+  q.crystal === 'r' ? 3 : charged ? 2 : vulcan/laser 1` all bounce off
+  sealed rock) → **heating** (30 ticks — the collar blinks amber `#ff9030`,
+  the tell) → **open** (120 ticks — the bulb shows and ONLY then does the
+  eye take damage; it spits blue droplets, `vx −1.1 − ord·0.05`, `vy −0.6`,
+  gravity 0.045 applied after bullet move, every 30 ticks — `bulletLaneY`
+  folds `0.5·g·t·(t−1)` so the arc is aimable). The twin engines fire
+  staggered flame curtains leftward (`engine.gap 96`, `fire 46`, phase 43,
+  rows 104/150): a burning mount ERASES any player shot inside its band
+  (`% gap < fire` — no clank, the curtain eats it; the flame never bites the
+  pilot), and row 104 is the eye's own row, so the bulb hides behind its own
+  curtain — the shield window is drawn last, over the face. Four brow
+  turrets (rows 70/92/114/136) fire on `fireGap(gs, gap + i·23)`, phase
+  `i·37` — zero rng, three spellings of the same cadence law. The bomb is
+  the trade: `bl.ws` one-shot, a blast bites the eye whatever the spout
+  says (`bombChip` 5, `warshiphurt`, flash 4) against the bullet-tier
+  grammar; a bomb kill sets `dyingT = 240` + score + clears bullets/missiles.
+  Death is the 240-tick boom-train mirroring the cyst's, then the handoff —
+  `gs.warship = null`, `startLeg3Alt` on the hidden road ('leg3alt') or
+  `startLeg3` ('leg3'), both releasing camLock. The 3600-tick timeout is the
+  Cyst's deal again: +10,000 and a 1-UP (`warshiptimeout`/`1up`) for the
+  pilot who ground instead of killed. Eye hp `round(6 · hpMul)` — 6 at
+  loop 1, 8 at the cap — kill pays 2500. Zero rng in the boss's own step
+  block: every mark is tick arithmetic; the hash mixes presence, hp, the
+  spout phase, both engine/turret clocks and `dyingT`. The autopilot needed
+  no new equipment: it stations at `warship.x − 80`, tracks row 104, and
+  kills on the charged vulcan — measured on both roads, all six seeds, at
+  the cap. Recorded gap: the arcade's route-around-the-ship framing survives
+  only as the face-plane geometry — this is a standing duel at the hull's
+  clamp (`x − 24`), not a corridor ride, and the eye keeps one form (no
+  second phase, no exposed-core sequence; the death train stands in for the
+  original's multi-part destruction). Harness: 27 new laws (gate both roads
+  + arrival event, plant
+  marks, the spout cycle's three transitions, droplet gravity, turret
+  cadence at fireMul 1 and 1.24, engine-shield erase, tier grammar, shut
+  clank, hull clamp, timeout both roads, kill + death-train handoff,
+  determinism two-run hashes + stateHash coverage, death pause, static
+  wiring, the 12-run water, the cap water) and the loop-0 pins unchanged.
 
 ## Honest gaps (S5+)
 

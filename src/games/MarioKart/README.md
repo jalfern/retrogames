@@ -157,9 +157,13 @@ the autopilot never rolls the star slot, so the pinned hash stands.
   not: LIGHTNING (shrinks and slows the whole field), the FEATHER (jump over
   shells and rivals), triple green shells and fake item boxes — the back of
   the grid still never sees a lightning.
-- **No engine classes** (scout round 1): the original opens at 50cc / 100cc /
-  150cc and the class scales the pace and the rivals; ours is one fixed pace
-  — no difficulty knob, no 150cc rush.
+- ~~**No engine classes**~~ **CLOSED by #11165 item 2** (scout round 1):
+  50cc / 100cc / 150cc ship — the attract screen picks the class (←/→ or
+  1/2/3; the phone keeps the default 100cc, no touch selector), the class
+  scales the player's top speed and acceleration, the CPU rivals and the
+  phantom autopilot pace with it, and each class keeps its OWN best-lap /
+  top-3 board (the pre-class boards migrate into the 100cc column). 100cc
+  is the shipped default, so the pinned `kartcheck` stream is unchanged.
 - **One circuit against twenty** (scout round 1): the original is four cups
   of five courses (Mario Circuit, Donut Plains, Ghost Valley, Bowser Castle,
   Choco Island, Koopa Beach, Vanilla Lake, Rainbow Road). Ours is MARIO
@@ -174,8 +178,11 @@ the autopilot never rolls the star slot, so the pinned hash stands.
   carry hazards — oil slicks that spin you out, gophers that ride your kart
   until you shake them off with L/R. Ours has item boxes and dash panels and
   nothing else.
-- **The results card shows only you** (scout round 1): the original's flag
-  falls on a standings table of the whole field; ours names your place and
-  nobody else's (the COMET DRIFT #10157 family).
+- ~~**The results card shows only you**~~ **CLOSED by #11165 item 7**: the
+  flag now falls on a standings table of the whole field — every kart's place
+  at the moment you crossed (finished karts show their time, the rest ride on
+  progress), gold for the leader, your row in white (the COMET DRIFT #10157
+  family). Draw-only; the sim still freezes at `g.end`, pinned streams
+  byte-identical.
 - **No course music** (scout round 1): the SNES cart loops a per-course tune
   under the race; ours carries the engine note and the event SFX in silence.

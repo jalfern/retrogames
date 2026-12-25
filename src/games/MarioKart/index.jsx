@@ -4,7 +4,7 @@ import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { mountDbg } from '../../utils/DebugKit'
-import { makeGame, step, fmtTime, CFG, stateHash } from './sim'
+import { makeGame, step, fmtTime, CFG, stateHash, CCS } from './sim'
 import { decide } from './planner'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -171,21 +171,38 @@ export default function MarioKart() {
 
         // best-lap persistence: the renderer's memory, never the sim's
         // (determinism in Node stays hash-for-hash; this only decorates)
-        const BEST_KEY = 'arcade.kart.bestLap'
-        const TOP_KEY = 'arcade.kart.topLaps'
+        // Engine classes keep their OWN boards (#11165 item 2): a 50cc lap
+        // is not a 150cc lap. One key holds { best: {cc: ticks}, top: {cc:
+        // [ticks]} }; the pre-class keys (bestLap / topLaps) migrate into
+        // the 100cc column on first read — the cabinet remembers what it
+        // remembered.
+        const TIMES_KEY = 'arcade.kart.classTimes'
         const GHOST_KEY = 'arcade.kart.ghost'
-        const readBest = () => {
-            try { return Number(localStorage.getItem(BEST_KEY)) || 0 } catch { return 0 }
-        }
-        st.best = readBest()
-        // top-3 lap table: the cabinet's memory, kept sorted and trimmed
-        const readTop = () => {
+        const readTimes = () => {
             try {
-                const t = JSON.parse(localStorage.getItem(TOP_KEY) || '[]')
-                return Array.isArray(t) ? t.filter((x) => Number.isFinite(x) && x > 0).sort((a, b) => a - b).slice(0, 3) : []
-            } catch { return [] }
+                const t = JSON.parse(localStorage.getItem(TIMES_KEY) || 'null')
+                if (t && typeof t === 'object') return { best: t.best || {}, top: t.top || {} }
+            } catch { /* corrupt: fall through to the migration */ }
+            let best = {}, top = {}
+            try {
+                const b = Number(localStorage.getItem('arcade.kart.bestLap')) || 0
+                if (b > 0) best = { 1: b }
+                const t = JSON.parse(localStorage.getItem('arcade.kart.topLaps') || '[]')
+                if (Array.isArray(t)) {
+                    const v = t.filter((x) => Number.isFinite(x) && x > 0).sort((a, b2) => a - b2).slice(0, 3)
+                    if (v.length) top = { 1: v }
+                }
+            } catch { /* private mode: session-only */ }
+            return { best, top }
         }
-        st.top = readTop()
+        const times = readTimes()
+        const saveTimes = () => { try { localStorage.setItem(TIMES_KEY, JSON.stringify(times)) } catch { /* private mode: session-only */ } }
+        st.cc = 1 // the shipped class — also what a phone with no selector races
+        const loadBoard = () => {
+            st.best = times.best[st.cc] || 0
+            st.top = Array.isArray(times.top[st.cc]) ? [...times.top[st.cc]] : []
+        }
+        loadBoard()
         // the ghost: the certified GP line as a phantom — a second, pure
         // instance of the SAME machine stepped in lockstep, rendered
         // semi-transparent. It lives in its own world, so it can never
@@ -770,8 +787,28 @@ export default function MarioKart() {
             ctx.fillText('KART', W / 2 + 1, 84 + 2)
             ctx.fillStyle = '#f8d800'
             ctx.fillText('KART', W / 2, 84)
+            // the engine-class selector (#11165 item 2): ←/→ or 1/2/3 pick the
+            // class that races when the next key drops the flag. The phone
+            // keeps the shipped 100cc — the pad never covered this screen.
+            ctx.font = 'bold 8px monospace'
+            const engSegs = [['ENGINE  ', '#88a8d8']].concat(
+                CCS.map((c, i) => [`${i === st.cc ? '[' : ''}${c.name}${i === st.cc ? ']' : ''}  `, i === st.cc ? '#f8d800' : '#88a8d8']))
+            let engW = 0
+            for (const [s] of engSegs) engW += ctx.measureText(s).width
+            ctx.fillStyle = 'rgba(6, 6, 18, 0.85)'
+            ctx.fillRect(W / 2 - engW / 2 - 5, 88, engW + 10, 11)
+            ctx.textAlign = 'left'
+            let ex = W / 2 - engW / 2
+            for (const [s, col] of engSegs) {
+                ctx.fillStyle = '#141428'
+                ctx.fillText(s, ex + 1, 96 + 1)
+                ctx.fillStyle = col
+                ctx.fillText(s, ex, 96)
+                ex += ctx.measureText(s).width
+            }
+            ctx.textAlign = 'center'
             // one message at a time, cycling (ART.md rule 6)
-            const msgs = ['MARIO CIRCUIT - 5 LAPS', 'X GAS  S BRAKE  ←→ STEER', 'Z ITEM  R DRIFT  HOLD X AT 3-2-1 = ROCKET', 'HOLD THE DRIFT - BLUE SPARKS = MINI-TURBO']
+            const msgs = ['MARIO CIRCUIT - 5 LAPS', 'X GAS  S BRAKE  ←→ STEER', '←→ OR 1/2/3 PICK ENGINE CLASS', 'Z ITEM  R DRIFT  HOLD X AT 3-2-1 = ROCKET', 'HOLD THE DRIFT - BLUE SPARKS = MINI-TURBO']
             if (st.ghost) msgs.push('GHOST ON - the certified line')
             msgs.push('autopilot demo (its own proven win)')
             // fit-to-band (#10167): the long hints overflowed 256px at 11px and
@@ -825,23 +862,40 @@ export default function MarioKart() {
 
         const drawEnd = () => {
             const P = g.karts[0]
-            ctx.fillStyle = 'rgba(0,0,20,0.7)'; ctx.fillRect(0, 30, W, 116)
+            ctx.fillStyle = 'rgba(0,0,20,0.7)'; ctx.fillRect(0, 26, W, 140)
             ctx.textAlign = 'center'
             ctx.font = 'bold 24px monospace'
             ctx.fillStyle = g.end === 'win' ? '#f8d800' : '#f85800'
-            ctx.fillText(g.end === 'win' ? 'YOU WIN!' : `${P.place}TH PLACE`, W / 2, 66)
+            ctx.fillText(g.end === 'win' ? 'YOU WIN!' : `${P.place}TH PLACE`, W / 2, 56)
             ctx.font = 'bold 12px monospace'
             ctx.fillStyle = '#f8f8f8'
-            ctx.fillText(`TIME ${fmtTime(P.finishT || g.tick)}  BEST ${st.best ? fmtTime(st.best) : '--'}`, W / 2, 88)
+            ctx.fillText(`TIME ${fmtTime(P.finishT || g.tick)}  BEST ${st.best ? fmtTime(st.best) : '--'}  ${CCS[g.cc].name}`, W / 2, 74)
             if (P.lapTimes.length) {
                 ctx.font = 'bold 8px monospace'
                 ctx.fillStyle = '#a8c8f8'
-                ctx.fillText('SPLITS ' + P.lapTimes.map((t) => (t / 60).toFixed(1)).join(' '), W / 2, 102)
+                ctx.fillText('SPLITS ' + P.lapTimes.map((t) => (t / 60).toFixed(1)).join(' '), W / 2, 84)
+            }
+            // #11165 item 7 — the flag falls on the whole field (the COMET
+            // DRIFT #10157 family): standings at the moment you crossed. The
+            // sim freezes at g.end and rank() already ran that tick, so
+            // `place` is final for this card — finished karts show their
+            // time, the rest ride on progress (a live leaderboard, not a
+            // guess). Draw-only; no sim change, pinned streams untouched.
+            ctx.font = 'bold 8px monospace'
+            const field = [...g.karts].sort((a, b) => a.place - b.place)
+            for (let i = 0; i < field.length; i++) {
+                const k = field[i]
+                const y = 98 + i * 9
+                const row = `${i + 1}  ${k.name}${k.finished ? `  ${fmtTime(k.finishT)}` : ''}`
+                ctx.fillStyle = '#141428'
+                ctx.fillText(row, W / 2 + 1, y + 1)
+                ctx.fillStyle = i === 0 ? '#f8d800' : k.isPlayer ? '#f8f8f8' : '#8898b8'
+                ctx.fillText(row, W / 2, y)
             }
             ctx.font = 'bold 10px monospace'
             ctx.fillStyle = st.ghost ? '#f8d800' : '#8898b8'
-            ctx.fillText(`GHOST [G]: ${st.ghost ? 'ON' : 'OFF'}`, W / 2, 118)
-            if ((g.tick >> 5) % 2) { ctx.fillStyle = '#f8f8f8'; ctx.font = 'bold 12px monospace'; ctx.fillText('TAP OR ANY KEY', W / 2, 136) }
+            ctx.fillText(`GHOST [G]: ${st.ghost ? 'ON' : 'OFF'}`, W / 2, 148)
+            if ((g.tick >> 5) % 2) { ctx.fillStyle = '#f8f8f8'; ctx.font = 'bold 12px monospace'; ctx.fillText('TAP OR ANY KEY', W / 2, 160) }
             ctx.textAlign = 'left'
         }
 
@@ -891,10 +945,11 @@ export default function MarioKart() {
                     if (ev.e === 'lap' && ev.who === 'PLAYER' && ev.t > 60) {
                         if (!st.best || ev.t < st.best) {
                             st.best = ev.t
-                            try { localStorage.setItem(BEST_KEY, String(ev.t)) } catch { /* private mode: session-only */ }
+                            times.best[st.cc] = ev.t
                         }
                         st.top.push(ev.t); st.top.sort((a, b) => a - b); st.top = st.top.slice(0, 3)
-                        try { localStorage.setItem(TOP_KEY, JSON.stringify(st.top)) } catch { /* private mode */ }
+                        times.top[st.cc] = st.top
+                        saveTimes()
                     }
                 }
             }
@@ -939,7 +994,9 @@ export default function MarioKart() {
         }
 
         const resetTo = (screen) => {
-            Object.assign(g, makeGame())
+            // the race runs the chosen engine class; the attract demo keeps
+            // the shipped 100cc so its proven win stays the demo it is
+            Object.assign(g, makeGame(screen === 'race' ? st.cc : 1))
             clearFx()
             st.screen = screen; screenRef.current = screen
             st.endT = 0
@@ -948,7 +1005,7 @@ export default function MarioKart() {
             camA = g.karts[0].a
             // the pad would only cover the canvas on attract/end — withdraw
             // it there (the tap lands on the canvas itself, see tapRef)
-            gGhost = screen === 'race' && st.ghost ? makeGame() : null
+            gGhost = screen === 'race' && st.ghost ? makeGame(st.cc) : null
             setPadOn(screen === 'race')
         }
 
@@ -965,6 +1022,19 @@ export default function MarioKart() {
             if (e.code === 'Question') { pausedRef.current = !pausedRef.current; setPaused(pausedRef.current); return }
             if (pausedRef.current) return
             if (st.screen === 'attract') {
+                // the class selector is the one exception to "any key starts":
+                // ←/→ (or 1/2/3) pick the engine, every other key drops the
+                // flag. A held arrow doesn't blur through the classes (#repeat).
+                if (['ArrowLeft', 'ArrowRight', 'Digit1', 'Digit2', 'Digit3'].includes(e.code)) {
+                    if (e.repeat) return
+                    st.cc = e.code === 'ArrowLeft' ? (st.cc + 2) % 3
+                        : e.code === 'ArrowRight' ? (st.cc + 1) % 3
+                        : Number(e.code.slice(-1)) - 1
+                    loadBoard()
+                    audioController.init()
+                    audioController.playTone(660 + st.cc * 220, 0.06, 'square', 0.09)
+                    return
+                }
                 audioController.init()
                 resetTo('race')
                 return
@@ -1023,6 +1093,8 @@ export default function MarioKart() {
             game: () => g,
             ghostGame: () => gGhost,
             ghost: () => st.ghost,
+            cc: () => st.cc, // #11165 item 2: the engine class the race runs
+            setCc: (v) => { st.cc = Math.max(0, Math.min(CCS.length - 1, v | 0)); loadBoard() },
             top: () => [...st.top],
             camAt: () => camA,
             keys,

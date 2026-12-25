@@ -86,9 +86,21 @@ function mkKart(def, row) {
 
 const T = TRACK
 
-export function makeGame() {
+// Engine classes (#11165 item 2): the original's 50/100/150cc scale
+// EVERY kart's road top speed and acceleration — same track, same items,
+// same rules, different pace. Index 1 (100cc) holds the values this game
+// shipped with, and makeGame() defaults to it, so the pinned kartcheck
+// streams stay byte-identical. Grass/kerb caps stay absolute: they are
+// the road's fault, not the engine's.
+export const CCS = [
+    { name: '50cc', top: 7.8, acc: 0.063 },
+    { name: '100cc', top: 9.2, acc: 0.075 },
+    { name: '150cc', top: 10.4, acc: 0.086 },
+]
+
+export function makeGame(cc = 1) {
     return {
-        tick: 0, phase: 'count', count: CFG.count,
+        tick: 0, phase: 'count', count: CFG.count, cc,
         // the player starts LAST (row 4); the whole race is the overtake
         karts: KART_DEFS.map((d, i) => mkKart(d, d.isPlayer ? 4 : i - 1)),
         shells: [], bananas: [],
@@ -200,14 +212,15 @@ function drive(g, k, inp) {
             k.starT = 0
             g.events.push({ e: 'staroff', who: k.name })
         }
-        const top = surf.surf === 'grass' ? CFG.grassTop : surf.surf === 'kerb' ? CFG.kerbTop : CFG.top
+        const C = CCS[g.cc] || CCS[1]
+        const top = surf.surf === 'grass' ? CFG.grassTop : surf.surf === 'kerb' ? CFG.kerbTop : C.top
         const cap = top + CFG.boostOver
         const boost = k.boostT > 0
         if (boost) { k.boostT--; if (k.v < cap) k.v += CFG.boostAcc }
         const steer = typeof inp.steer === 'number' ? inp.steer : ((inp.l ? -1 : 0) + (inp.r ? 1 : 0))
         const thr = typeof inp.thr === 'number' ? inp.thr : (inp.u ? 1 : 0)
         const brk = typeof inp.brk === 'number' ? inp.brk : (inp.d ? 1 : 0)
-        if (thr > 0 && k.v < (boost ? cap : top)) k.v += CFG.acc * thr
+        if (thr > 0 && k.v < (boost ? cap : top)) k.v += C.acc * thr
         else if (thr <= 0 && k.v > top && !boost) k.v -= CFG.coast * 6
         if (brk > 0) k.v -= CFG.brake * brk
         if (thr <= 0 && brk <= 0 && k.v <= top && !boost) k.v -= CFG.coast
@@ -346,7 +359,7 @@ function cpuInput(g, k) {
     // player's line whatever the skill scalar said. Now skill decides who
     // attacks the apex and who coasts, and top speed is the difference.
     const fear = k.skill * 0.0492
-    const vmax = Math.min(CFG.top * k.skill, fear / Math.max(kmax, 9e-4))
+    const vmax = Math.min((CCS[g.cc] || CCS[1]).top * k.skill, fear / Math.max(kmax, 9e-4))
     if (k.v > vmax + 0.4) { inp.d = true; inp.u = false }
     if (Math.abs(k.steerVis) > 0 && Math.abs(da) > 0.2 && k.v > 5) inp.drift = true
     if (k.item) {

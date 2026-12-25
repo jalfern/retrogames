@@ -897,6 +897,31 @@ of nightly 44762398189).
   Bolo's own weight class. ddragoncheck pins extended in place: a new flank
   check (a pair, left + right, firing before the closer's trigger), the Bolo
   walk/announce/fall checks ride index 4, the clear banner reads waveIdx 5.
+- **Round 32 (2026-12-25, scout #11171, slot d, played as a player) — the
+  cabinet played clean end to end; no new delta. Found: 0.** Desktop
+  1280×720 on real keys: attract over the live demo (the score self-climbs
+  0→700 before a hand touches it), Enter to seat, the #2891 movie watched to
+  its MARIAN TAKEN beat, ~170 s of held-right mashing down Walnuts Street
+  into the site and the factory floor — score 10700, three lives kept, Bolo
+  and Abobo on the street, Linda and the foreman on the site, Roper on the
+  factory — then warp-sampled heads for every closer and the named board
+  (site, foreman, factory, vance, hideout, willy, abobo, bolo, the six-hand
+  hideout roster), the yard's ropes cut on KeyZ, the ending card watched to
+  its LOOP 2 turn back on Walnuts Street, the WASD drop-in taking seat 2 out
+  of the CPU's hands, the pause card. Phone 390×844 and 844×390 on trusted
+  CDP touch: tap-to-start seats, the d-pad hold-walks (x 24→126), JUMP lifts
+  (z 42.9), every chip actuates. Zero page errors on all six legs. Ruled out
+  this round, not gaps: the ending card's ANY KEY OR TAP SKIPS line carries
+  the desktop JALFERN.COM mark across it at the settled #2899 / #10784
+  chrome-band opacity — the hint stays fully legible and the mark is wrapper
+  chrome, the same class a prior round ruled on the pause card's watermark
+  ghost ("the #2899 alpha-0.9 backdrop doing its job", recorded above);
+  PUNCH and KICK chips sampling idle→idle is the jab finishing inside the
+  350 ms sample window (rounds 20/21 actuated them clean); zack:down on the
+  hideout board is the twins' pincer entrance mid-state; the silent attract
+  is the #8324 autoplay law. The cabinet's own laws all read live on the run:
+  the stage clock (#8994), the weapon table (#7775), the rescue bonus and the
+  LOOP 2 turn, and the toss the morning shipped (#11162).
 - **Round 31 (2026-12-25, QA lane gpu3090, built from #11139 item 2) — the
   arcade's 2P ending shipped: the two human seats now read the squabble staged,
   not just announced. Found: 0 (a ladder item, not a scout find). Built: 1.**
@@ -916,6 +941,7 @@ of nightly 44762398189).
   pins extended in place: the two-human page order reads `twist,duel,closing`,
   the scene holds its longer beat and yields on the last tick, the browser
   leg reads the same order on the cabinet).
+
 - **Round 30 (2026-12-25, QA lane gpu3090, built from #11139 item 1) — the
   giant family's rag-doll toss shipped: the one player-visible delta Round 29's
   scout ranked first on the ladder. Found: 0 (a ladder item, not a scout find).

@@ -30,6 +30,15 @@ const CentipedeGame = () => {
     useEffect(() => {
         const canvas = canvasRef.current
         const ctx = canvas.getContext('2d')
+        // art(#11147): the frame's pixel language survives phone dpr. The cap
+        // halos are pre-rendered 26x26 canvases; under a dpr 2/3 transform a
+        // smoothing drawImage bilinearly upscales them — #11123's stepped
+        // bands and checker-dithered seams blur into bokeh and clover
+        // neighbours fuse into one mass at phone scale. Nearest-neighbor keeps
+        // every dpr drawing the same chunky lattice the fillRect sprites
+        // carry. The backdrop cache is built at dpr resolution and blitted
+        // 1:1 in device px, so it never resamples and sees no change.
+        ctx.imageSmoothingEnabled = false
         let animationFrameId
 
         // Game Constants

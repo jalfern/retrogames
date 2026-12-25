@@ -8,7 +8,7 @@
 // mushroom the instant it lands.
 
 import { TRACK } from './track.js'
-import { progress } from './sim.js'
+import { progress, CCS } from './sim.js'
 
 const T = TRACK
 const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a }
@@ -54,7 +54,9 @@ export function decide(g) {
     if (da < -0.015) inp.l = true
     if (da > 0.015) inp.r = true
 
-    const vmax = Math.min(9.2, 0.0465 / Math.max(kmax, 8e-4))
+    // the engine class sets the ceiling too — the phantom thumb lifts at
+    // the class's own top speed, not the 100cc default it was tuned at
+    const vmax = Math.min((CCS[g.cc] || CCS[1]).top, 0.0465 / Math.max(kmax, 8e-4))
     // a +/-25% bang-bang with 0.24 brake depth dives way under the target
     // speed — the old autopilot lost seconds to its own foot. Brake only a
     // little past the target, lift when over it: the short band stays on

@@ -178,6 +178,34 @@ export const CYST_SNAKE = {
     fireGap: 46,             // ticks between aimed segments (fireMul scales it)
 }
 
+// #11116 the Warship — the loop's leg-2 gate on BOTH roads. The arcade's
+// air-route fortress (shmups.wiki R-Type/Strategy, Stage 2): a huge hull
+// pressing low over the low road, engines breathing intermittent blue fire,
+// face guns on fixed cadences, and a purple eye in a spout that spouts blue
+// droplets. The eye is vulnerable ONLY while the spout runs — the
+// vulnerability rides the emission, never a free-running clock (the Cyst's
+// lid had one; the Warship does not). The whole fight is tick arithmetic on
+// the Warship's own clocks: zero rng in the step block, fire gaps scaled by
+// fireMul like every other gun on the board. Offsets are screen px from the
+// face plane (warship.x = camX + WARSHIP.face at the lock); the engine and
+// turret mounts ride the spawn as plain counters.
+export const WARSHIP = {
+    face: 224,               // screen x of the hull face at the lock (hull mass 224..320)
+    belly: 176,              // the hull's belly — the low road (the pocket) rides beneath it
+    eyeY: 104,               // the spout's row — and the eye's row
+    eyeOut: -14,             // the bulb's centre when open (screen 210 — fourteen px proud of the face)
+    eyeR: 9,                 // the bulb's hitbox radius
+    hp: 6,                   // the eye's hearts (hpMul scales them — the loop rides it)
+    timeout: 3600,           // the cabinet's clock, in world ticks — the pause is mercy, it never runs while frozen
+    score: 2500,             // the kill's purse (the gate's own number — the Cyst's precedent)
+    timeoutScore: 10000,     // the timeout's bonus — the strategy book's law, the Cyst's precedent
+    spout: { shut: 150, heating: 30, open: 120 }, // the spout's cycle: the heating is the telegraph, the open IS the only door
+    dropGap: 30,             // ticks between droplets while the spout runs
+    dropG: 0.045,            // the droplets' gravity — they arc up off the spout, stall, and fall into the low road
+    engine: { gap: 96, fire: 46, jet: 92, band: 9, phase: 43, rows: [104, 150] }, // the flame jets: while one runs, its row is shielded — shots die in the fire. Rows: the eye's (the bulb hides behind its own curtain) and the pocket's neighbour
+    turret: { gap: 70, bump: 23, phase: 37, rows: [70, 92, 114, 136] },  // the face guns: cd fireGap(gap + i*bump), phase i*phase — fixed cadences, no rng; the rows bracket the spout
+}
+
 // The tenant's geometry — ONE source of truth (Round 18's law, mirrored): the
 // collision law and the draw layer both read this, so what kills is what is
 // drawn. World coords, head first, root last. Empty while sealed, while the
@@ -888,6 +916,7 @@ export function makeGame(seed = 1) {
         p2: null,                      // S3 Phase-2 fortress: {x,cores:[{hp,mouth,mouthT,enraged}],dyingT,at}
         dobk: null,                    // #2911 Dobkeratops: {x,hp,mouth,mouthT,walkT,dyingT,at,flashT}
         cyst: null,                    // #11116 the Cyst: {x,hp,t,lid,lidT,sortie,snake,dyingT,at,flashT}
+        warship: null,                 // #11116 the Warship: {x,hp,t,spout,spoutT,engines,turrets,dyingT,flashT}
         finale: null,                  // #7372 item 4: {t,done} — the curtain's clock; null until the final heart stops
         wing: null,                    // S4 seat two: null until enableCoop — full pilot object when live
         wingAt: 0,                     // tick the wing joined (banner timing)
@@ -1173,7 +1202,12 @@ const foldY = (y) => {
     if (r < 0) r += 2 * span
     return r <= span ? lo + r : hi - (r - span)
 }
-const bulletLaneY = (b, t) => (b.bounce ? foldY(b.y + b.vy * t) : b.y + b.vy * t)
+// #11116: the Warship's droplets ride gravity (b.g) — a brain that reads
+// incoming lanes must fold the fall through the same arithmetic, or it will
+// call a falling lane safe while riding it. The sim applies gravity AFTER the
+// move, so the fold is the discrete sum g * t(t-1)/2, never the continuous
+// g * t^2 / 2 the eye would guess.
+const bulletLaneY = (b, t) => (b.bounce ? foldY(b.y + b.vy * t) : b.g ? b.y + b.vy * t + 0.5 * b.g * t * (t - 1) : b.y + b.vy * t)
 
 // px/py are written once per tick so drawing and collision never disagree.
 // flash (#2831) is a juice countdown the draw layer reads — never hashed, so
@@ -1674,6 +1708,31 @@ export function startCyst(gs) {
     gs.events.push('cystarrive')
 }
 
+// #11116 the loop's own gate, both roads: the air-route fortress. Same grammar
+// as the Cyst — the field clears, the camera locks, the mass stands at the
+// face plane — but the door is the spout, not a lid: the eye is a bulb proud
+// of the face that only opens while the spout RUNS (heating is the
+// telegraph), the engines answer with shielded flame, and the face guns keep
+// fixed phase-offset cadences. Zero rng in the whole fight: every clock is
+// tick arithmetic on the spawn's own counters, gaps scaled by fireMul.
+export function startWarship(gs) {
+    gs.camLock = true
+    gs.enemies = gs.enemies.filter((e) => e.kind !== 'hullseg' && typeof e.on !== 'number' && !e.wall)
+    gs.bullets.length = 0
+    gs.missiles.length = 0
+    gs.warship = {
+        x: gs.camX + WARSHIP.face, // the face plane, pinned where the lock ended
+        hp: Math.round(WARSHIP.hp * gs.hpMul),
+        max: Math.round(WARSHIP.hp * gs.hpMul),
+        t: WARSHIP.timeout,        // the cabinet's clock — decremented per tick, never tick-based
+        spout: 'shut', spoutT: WARSHIP.spout.shut,
+        engines: [0, 0],           // per-mount clock: fires when % gap === i * engine.phase (mounts alternate, uneven gaps)
+        turrets: [0, 0, 0, 0],     // per-mount clock: same grammar, wider phase, per-mount cd bump
+        dyingT: 0, flashT: 0,
+    }
+    gs.events.push('warshiparrive')
+}
+
 // #9199 the wound beyond the road's gate: the gate's fall does not end the
 // taken road — the mass behind it wakes. Pinned deeper than the gate's
 // station, it seals the field from sky to floor and breathes on a heart-beat
@@ -1940,6 +1999,7 @@ function loopStage(gs) {
     gs.p2 = null
     gs.dobk = null
     gs.cyst = null
+    gs.warship = null // #11116 the loop's own gate resets with the loop
     // #11105 the cabinet's loop law, the armament half (shmups.wiki
     // R-Type/Strategy, Basic Strategy): "Complete it the first time and you
     // restart the game at a higher difficulty level, losing your force if you
@@ -2008,6 +2068,7 @@ function finale(gs) {
     gs.pending.length = 0
     gs.dobk = null
     gs.cyst = null
+    gs.warship = null // #11116 the gate resets with every run-scene reset
     gs.camLock = false
     if (gs.ship.dead) { gs.ship.dead = false; gs.ship.inv = 999 }
     if (gs.pod) { gs.pod.state = 'attached'; gs.pod.x = podHomeX(gs.ship, gs.pod); gs.pod.y = gs.ship.y } // #8117: it comes home to the worn end
@@ -2050,6 +2111,7 @@ export function continueRun(gs) {
     gs.p2 = null
     gs.dobk = null
     gs.cyst = null
+    gs.warship = null // #11116 the gate resets with the continue
     // both seats return whole: the full bank, fresh mercy, stripped gear
     gs.lives = CFG.lives
     gs.bombs = CFG.bombs // #8854 the second chance pays: the purse refills (death never did)
@@ -2238,6 +2300,21 @@ function runWorld(gs, pad, frozen, pad2) {
                 gs.missiles.length = 0
             }
         }
+        const wsv = gs.warship
+        if (wsv && wsv.dyingT === 0 && !bl.ws) { // #11116: same law — the blast bites the bulb whatever the spout says
+            bl.ws = true
+            wsv.hp -= CFG.bombChip
+            wsv.flashT = 4
+            gs.events.push('warshiphurt')
+            if (wsv.hp <= 0) {
+                wsv.hp = 0
+                wsv.dyingT = 240
+                addScore(gs, WARSHIP.score)
+                gs.events.push('warshipdie', 'bigboom')
+                gs.bullets.length = 0
+                gs.missiles.length = 0
+            }
+        }
     }
     // #2841 (S4 polish): a bare seat CALLS for the shell — pressing POD with no
     // pod of your own asks the wing to fly its spare over. Per-hull gear is still
@@ -2259,7 +2336,7 @@ function runWorld(gs, pad, frozen, pad2) {
             gs.camX = end
             if (gs.leg === 4) stageClear(gs) // #9596 the second road's own clear
             else if (gs.leg === 3) startDobk(gs)
-            else if (gs.leg === 2) { if (gs.route === 1) startCyst(gs); else startPhase2(gs) } // #11116: the taken road's leg 2 ends at the cave wall
+            else if (gs.leg === 2) { if (gs.loop >= 1) startWarship(gs); else if (gs.route === 1) startCyst(gs); else startPhase2(gs) } // #11116: the loop's leg 2 is the Warship on both roads; loop 0 keeps each road's own gate
             else startPhase1(gs)
         }
     }
@@ -2272,6 +2349,7 @@ function runWorld(gs, pad, frozen, pad2) {
     // holds through the wall's own fall — the rock is drawn until the road
     // hands over, so the rock is solid until the road hands over.
     if (gs.cyst && s.x > gs.cyst.x - 24) s.x = gs.cyst.x - 24
+    if (gs.warship && s.x > gs.warship.x - 24) s.x = gs.warship.x - 24 // #11116: the hull stops the pilot as it stops the wing
     if (!frozen && sAlive && s.x - CFG.crushX <= gs.camX && killShip(gs, s, gs, 'crush')) return
     spawnColony(gs) // #8024 the colony breathes — leg 1's walls ride ahead of the camera
 
@@ -2750,6 +2828,89 @@ function runWorld(gs, pad, frozen, pad2) {
                     if (sn.pathT >= CYST_SNAKE.circle) { sn.state = 'return'; sn.pathT = 0 }
                 } else if (sn.state === 'return') {
                     if (sn.pathT >= CYST_SNAKE.ret) { sn.state = 'hide'; sn.pathT = 0; cyst.sortie += 1 }
+                }
+            }
+        }
+    }
+
+    // #11116 the Warship itself — the loop's gate on both roads. Four clocks,
+    // all tick arithmetic on the spawn's own counters, zero rng: the spout
+    // (shut → heating → open → shut, the open IS the only door and the
+    // heating is the tell), the engine flame jets (two face mounts; while one
+    // burns, its band ERASES player shots — the eye's approach is shielded by
+    // the ship's own fire), the face turrets (fixed phase-offset cadences,
+    // fireMul scales them), and the cabinet's timeout. Kill the bulb or run
+    // the clock out — both progress the run, exactly as every other gate does.
+    // The clocks only run while the world runs: the death pause is mercy, the
+    // hull waits.
+    const ws = gs.warship
+    if (ws && !frozen) {
+        if (ws.dyingT > 0) {
+            ws.dyingT -= 1
+            if (ws.dyingT > 120) {
+                if (ws.dyingT % 12 === 0) {
+                    gs.lastHitX = ws.x + 8 + ((ws.dyingT * 37) % 80)
+                    gs.lastHitY = FIELD_TOP + 10 + ((ws.dyingT * 23) % 120)
+                    gs.events.push('boom')
+                }
+            } else if (ws.dyingT % 4 === 0) {
+                gs.lastHitX = ws.x - 20 + ((ws.dyingT * 41) % 70)
+                gs.lastHitY = 86 + ((ws.dyingT * 53) % 52)
+                gs.events.push('boom')
+            }
+            if (ws.dyingT <= 0) {
+                gs.warship = null
+                if (gs.route === 1) startLeg3Alt(gs)
+                else startLeg3(gs) // the kill hands over like the gate's did — both roads keep their own leg 3
+            }
+        } else {
+            ws.t -= 1 // the cabinet's clock: per-tick, never tick-based — step() runs on through the pause
+            if (ws.t <= 0) {
+                // the timeout law: the clock runs out, the ship pays — score and
+                // a life, and the run proceeds exactly as a kill would
+                addScore(gs, WARSHIP.timeoutScore)
+                gs.lives += 1
+                gs.events.push('warshiptimeout', '1up')
+                gs.warship = null
+                if (gs.route === 1) startLeg3Alt(gs)
+                else startLeg3(gs)
+            } else {
+                // the spout's cycle — the heating is the telegraph, the open is
+                // the only door, and the spout state IS the phase itself
+                ws.spoutT -= 1
+                if (ws.spoutT <= 0) {
+                    if (ws.spout === 'shut') { ws.spout = 'heating'; ws.spoutT = WARSHIP.spout.heating; gs.events.push('warshipspout') }
+                    else if (ws.spout === 'heating') { ws.spout = 'open'; ws.spoutT = WARSHIP.spout.open; gs.events.push('warshipopen') }
+                    else { ws.spout = 'shut'; ws.spoutT = WARSHIP.spout.shut }
+                }
+                // the droplets: while the spout runs, every dropGap ticks the
+                // bulb coughs a blue bead — it arcs up off the mouth, stalls,
+                // and falls into the low road. The gravity rides the bullet's
+                // own b.g field, so the lane reader folds it honestly.
+                if (ws.spout === 'open' && ws.t % WARSHIP.dropGap === 0) {
+                    const ord = Math.floor((WARSHIP.timeout - ws.t) / WARSHIP.dropGap) % 4
+                    gs.bullets.push({ id: gs.nextId++, x: ws.x + WARSHIP.eyeOut - 8, y: WARSHIP.eyeY, vx: -1.1 - ord * 0.05, vy: -0.6, g: WARSHIP.dropG })
+                    gs.events.push('warshipdrop')
+                }
+                // the engine flame jets: each mount burns a window of its own
+                // cycle — (counter + i*phase) % gap < fire — staggered so the
+                // curtains alternate with a brief overlap at the handoff. The
+                // shot-eating lives in the shot loop (one law, one place);
+                // here the mount only speaks.
+                for (let i = 0; i < 2; i++) {
+                    ws.engines[i] += 1
+                    if ((ws.engines[i] + i * WARSHIP.engine.phase) % WARSHIP.engine.gap === 0) gs.events.push('warshipengine')
+                }
+                // the face guns: four authored mounts, straight-left rounds,
+                // fixed cadences — the shared turret law burns rng, so the
+                // Warship keeps its own (zero rng, determinism law)
+                for (let i = 0; i < 4; i++) {
+                    ws.turrets[i] += 1
+                    const cd = fireGap(gs, WARSHIP.turret.gap + i * WARSHIP.turret.bump)
+                    if ((ws.turrets[i] + i * WARSHIP.turret.phase) % cd === 0) {
+                        gs.bullets.push({ id: gs.nextId++, x: ws.x - 2, y: WARSHIP.turret.rows[i], vx: -1.3, vy: 0 })
+                        gs.events.push('warshipgun')
+                    }
                 }
             }
         }
@@ -3427,6 +3588,52 @@ function runWorld(gs, pad, frozen, pad2) {
                 dead = true
             }
         }
+        // vs Warship (#11116): the hull eats everything whole; the spout's open
+        // bulb is the only door — and the engines' own flame is the shield in
+        // front of it. A shot that enters a burning band dies in the fire
+        // before it ever reaches the plating (no clank: the curtain takes it);
+        // a shot that arrives at a shut spout turns off the shutter; only the
+        // open bulb bleeds. Fresh reads: the update block above may have ended
+        // the fight this very tick, and the stale hull must eat nothing.
+        if (!dead && gs.warship && gs.warship.dyingT === 0) {
+            const ws2 = gs.warship
+            let shielded = false
+            for (let i = 0; i < 2; i++) {
+                if ((ws2.engines[i] + i * WARSHIP.engine.phase) % WARSHIP.engine.gap < WARSHIP.engine.fire &&
+                    Math.abs(q.y - WARSHIP.engine.rows[i]) <= WARSHIP.engine.band &&
+                    q.x >= ws2.x - WARSHIP.engine.jet && q.x <= ws2.x) { shielded = true; break }
+            }
+            if (shielded) {
+                dead = true // the shot burns in the curtain — the fire takes it whole
+            } else {
+                const lead = q.x + lance(q)
+                const ex = ws2.x + WARSHIP.eyeOut
+                if (ws2.spout === 'open' && Math.abs(q.y - WARSHIP.eyeY) < WARSHIP.eyeR + 2 && lead >= ex - WARSHIP.eyeR) {
+                    const dmg = q.kind === 'f' && q.crystal === 'r' ? 3 : q.charged ? 2 : q.kind === 'f' || q.kind === 'l' ? 1 : 0
+                    if (dmg > 0) {
+                        ws2.hp -= dmg
+                        gs.lastHitX = ex
+                        gs.lastHitY = q.y
+                        ws2.flashT = 4
+                        gs.events.push('warshiphurt')
+                        if (ws2.hp <= 0) {
+                            ws2.hp = 0
+                            ws2.dyingT = 240
+                            addScore(gs, WARSHIP.score)
+                            gs.events.push('warshipdie', 'bigboom')
+                            gs.bullets.length = 0
+                            gs.missiles.length = 0
+                        }
+                    } else {
+                        gs.events.push('clank') // the shutter turns the stream aside — the bulb hides while the spout is shut
+                    }
+                    dead = true
+                } else if (lead >= ws2.x) {
+                    gs.events.push('clank') // the hull eats the shot whole — the fortress's plating law, in steel
+                    dead = true
+                }
+            }
+        }
         if (dead) gs.shots.splice(i, 1)
     }
 
@@ -3434,6 +3641,7 @@ function runWorld(gs, pad, frozen, pad2) {
     for (let i = gs.bullets.length - 1; i >= 0; i--) {
         const b = gs.bullets[i]
         b.x += b.vx; b.y += b.vy
+        if (b.g) b.vy += b.g // #11116: the Warship's droplets fall — gravity after the move, the lane fold mirrors it
         // #2911: the Dobkeratops' fireballs ricochet off the ceiling and floor
         // (clamped so they can never slip past the removal band the old way).
         if (b.bounce) {
@@ -3728,6 +3936,7 @@ function runWing(gs, pad2, frozen) {
     if (w.x < gs.camX + 2) w.x = gs.camX + 2
     if (w.x > gs.camX + W - 10) w.x = gs.camX + W - 10
     if (gs.cyst && w.x > gs.cyst.x - 24) w.x = gs.cyst.x - 24 // #11116: the cave wall stops seat two as it stops seat one
+    if (gs.warship && w.x > gs.warship.x - 24) w.x = gs.warship.x - 24 // #11116: the hull stops seat two as it stops seat one
     if (!frozen && w.x - CFG.crushX <= gs.camX && killWing(gs, w, 'crush')) return
 
     const pad = w.human && pad2 ? pad2 : wingBrain(gs)
@@ -4265,6 +4474,7 @@ export function autopilot(gs) {
     const p2 = gs.p2
     const dk = gs.dobk // #2911: the walking gate
     const cyst = gs.cyst // #11116: the cave wall's eye
+    const warship = gs.warship // #11116: the loop's gate — the bulb in the spout
 
     const lanes = []
     for (const off of [-30, 0, 30]) {
@@ -4404,6 +4614,7 @@ export function autopilot(gs) {
         }
         else if (dk && dk.dyingT === 0) targetY = 120 // #2911: the tank has no vent — put the stream into the slab
         else if (cyst && cyst.dyingT === 0) targetY = CYST.shaftY // #11116: the eye's line — the stream rides into the socket
+        else if (warship && warship.dyingT === 0) targetY = WARSHIP.eyeY // #11116: the bulb's line — aimed always; the shutter turns it aside while shut, the fire burns it while burning, it lands when the spout runs
         else if (launcher) targetY = launcher.y
         else if (incMis) targetY = incMis.y
         else {
@@ -4509,6 +4720,7 @@ export function autopilot(gs) {
     if (p1 && p1.dyingT === 0 && p1.x - px < 80) pad.right = false
     if (p2 && p2.dyingT === 0 && p2.x - px < 80) pad.right = false
     if (dk && dk.dyingT === 0 && dk.x - px < 80) pad.right = false // #2911
+    if (warship && warship.dyingT === 0 && warship.x - px < 80) pad.right = false // #11116: never board the hull — the clamp is the law, the brain just never asks to break it
 
     // trigger discipline: #9087 the vulcan hold drinks in silence, so the brain
     // pays the trade-off the way the cabinet's pilot does — a closing threat
@@ -4620,6 +4832,15 @@ export function stateHash(gs) {
         mix(['hide', 'emerge', 'circle', 'return'].indexOf(cy.snake.state))
         mix(cy.snake.pathT); mix(cy.snake.shotT)
         mix(cy.sortie); mix(cy.dyingT)
+    }
+    mix(gs.warship ? 1 : 0) // #11116: the loop's gate is sim truth
+    if (gs.warship) {
+        const wsv = gs.warship
+        mix(wsv.hp); mix(wsv.t); mix(wsv.spoutT)
+        mix(['shut', 'heating', 'open'].indexOf(wsv.spout)) // the phase itself rides the hash — lengths collide
+        for (let i = 0; i < 2; i++) mix(wsv.engines[i]) // the flame curtains ride the hash — their windows are the shield's truth
+        for (let i = 0; i < 4; i++) mix(wsv.turrets[i])
+        mix(wsv.dyingT)
     }
     const wg = gs.wing // S4 seat two (null => solo: one mix, old-era shape)
     mix(wg ? 1 : 0)
