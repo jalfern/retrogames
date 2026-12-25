@@ -174,9 +174,9 @@
     ]
   },
   "Myst": {
-    "last": "2026-12-25T05:11:47Z",
-    "found": 2,
-    "note": "Played the canonical 156-step route of seed 27 on desktop (1280x720, real keys + mouse) and phone (390x844, real touch), both to the atrus ending with 0 pageerrors, plus a 26-spot poke audit across five nodes (dock, library, selSound, chanChannels, cave) - every spot answered with its own prose. Two gaps: (1) SHIPPED - cliffPath's arrival frame was a black corridor, the only mandatory-path island view without the look page's one warm light; a lantern now stands at the cut's shoulder under the #8687 wash law, with a DEV-only isleLanterns() census hook and a mystviewcheck lantern law (dock/cliffPath/landing/stairTop each carry >= 1). (2) RECORDED - the beach's rotted boat reads as a seven-sided cylinder + mast stick, no stem/stern/ribs/keel under a caption that promises a boat. Driver-side laws recorded for the next rotation: clip a wide backfill plane to the viewport before gridding it (beach backPath 2277x1374 at turn 0, in-window strip at the box's left edge); an empty turn cone at the beach is not a spot failure; the switch panel must be opened with a real click before its toggles exist; Enter closes panels at group boundaries only; consecutive same-state examines share one message string so a landing click shows no diff.",
+    "last": "2026-12-25T12:21:28Z",
+    "found": 0,
+    "note": "Round 31 as a player, desktop 1280x720 and phone 390x844, five Chrome legs with 0 pageerrors: all 27 nodes swept and read as the look page, all nine panel kinds (fore/markers setter, safe, red+blue book, star, sphere, soundbook, spectator, wheel, gears, switches) open and render at both sizes, both trap books fly their own colour (sirrus red, achenar cobalt) and land their endings, the rocket ride climbs to surface/landed, pause and the phone carry-chip row read clean. No new player-visible gap; the cliffPath teal floor is the sea below the cut by design (#838).",
     "issues": [
       "#10011",
       "#10012",
@@ -191,7 +191,8 @@
       "#10658",
       "#10702",
       "#10777",
-      "#10987"
+      "#10987",
+      "#11117"
     ]
   },
   "BigLoop": {
