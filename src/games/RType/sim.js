@@ -5073,6 +5073,20 @@ export function autopilot(gs) {
         else { pad.up = true; pad.down = false }
     }
 
+    // #11116 the Compiler's row: compilerY is the brain's one line — the open
+    // door's weak point first, else the belly's gun row, else the core's row.
+    // While the stack stands the hull walks onto that row and holds it: a door's
+    // weak point is exposed only while the door runs and the bite lands only
+    // from the weak point's own row, so the lane's dodge yields to the kill.
+    // Belly down and no door open returns the neutral row — the hull holds
+    // mid-field, charged for the next window, and the lanes own the stick.
+    if (compiler && compiler.dyingT === 0) {
+        const rowY = compilerY(compiler)
+        const rd = rowY - py
+        if (Math.abs(rd) > 2) { pad.up = rd < 0; pad.down = rd > 0 }
+        else { pad.up = false; pad.down = false }
+    }
+
     // station: hold mid-lead, never drift into the grinder, never board the hull
     let want = gs.camX + ((p1 && p1.dyingT === 0) || (dk && dk.dyingT === 0) ? 52 : 62)
     // #11116 the belly's close-range law: the plating only bleeds close in —
@@ -5108,6 +5122,23 @@ export function autopilot(gs) {
             : lane.risk > 18 ? s.charge < CFG.vulcanMin : s.cd <= 0 && !gs.aHeld
     }
     else pad.a = true // the twin has no charge to price — the hold streams
+
+    // #11116 the doors' bite: the lid and the vent expose their weak points only
+    // while the door runs, and the charged bite lands only from the weak point's
+    // own row. The brain holds the drink and looses the bite from the row while
+    // the door is open — a bite loosed at a shut door or off the row spends
+    // itself on the plating (the clank the shot-law pins). The hold is silent —
+    // the trade-off the cabinet prices. Wave and double have no charge to price.
+    if (compiler && compiler.dyingT === 0 && !compiler.coreAt && (s.weapon === 'vulcan' || s.weapon === 'laser')) {
+        const rowY = compiler.top.hp > 0 && compiler.top.lid === 'open' ? COMPILER.top.coreY
+            : compiler.mid.hp > 0 && compiler.mid.vent === 'open' ? COMPILER.mid.coreY
+            : null
+        if (rowY !== null) {
+            const onRow = Math.abs(py - rowY) <= 8
+            const armed = s.weapon === 'laser' ? s.charge >= POD.laserMin : s.charge >= CFG.vulcanMin
+            pad.a = !(armed && onRow)
+        }
+    }
 
     // #11116 the core's duel: charged or nothing — the last weak point answers
     // to the charged shot alone, so the brain holds the drink and releases the
