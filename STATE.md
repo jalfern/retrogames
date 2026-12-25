@@ -1,62 +1,67 @@
-# forge lane a — 2026-12-24 session (23:28Z start, 3h box; slot a / M3 Studio 1)
+# forge lane d — 2026-12-25 session (00:31Z start, 3h box; slot d)
 
 ## What shipped
 
-**JOUST: the cabinet's egg score chain + mid-air catch bonus (#10816 scout
-round 3, PR #10920, 176e93b).**
+**EMBERWOOD: scout round 31 — played as a player, found: 0 (#10918, PR #10922).**
 
-- **Scout first.** Joust had never had a scout round. Audited vs documented
-  sources (Atari Age *Mastering Joust*, Coin Slot #V8N4 via the AtariAge
-  manual, GameFAQs war doc, TV Tropes, StrategyWiki): the joust rule, egg
-  chain, hatch timer and terrain credit are all present. The egg score was
-  the gap — a flat **+100** that appears in no cabinet source, carried in
-  the README deviation ledger as if it were a cabinet value.
-- **The build** (`src/games/Joust/sim.js`): `gs.eggChain` — the wave's
-  chain climbs **250→500→750→1000** and caps, resets in `startWave` and
-  `hurtPlayer`; an egg caught before it touches ground pays **+500** on
-  top. `eggget` events now carry `pts` (what the score actually gained —
-  the #4206 rule), `bonus` and `midair`. `index.jsx` draws the catch bonus
-  as a green popup above the regular score.
-- **The proof** (`scripts/joustcheck.mjs` — 104 checks): new block pins
-  progression, the cap and the death reset; the falling-egg receipt pins
-  the mid-air catch (750 = 250+500); the wave ledger sums `e.pts` so the
-  event-by-event audit stays honest. Golden traces re-recorded (scores
-  changed → per-tick hashes changed); `goldentracecheck` replays them
-  byte-equal, 89/89.
-- **Six big finds staged** and logged in the README's Honest gaps:
-  #10912 hatchling/riderless-buzzard beat, #10910 special waves +
-  pterodactyl enemy, #10911 the run ends at wave 5 (same shape as the open
-  #10871), #10914 seat 2 never mounts + players can never joust each
-  other, #10915 eggs stop dead on landing, #10913 dying pays nothing. The
-  plain-line report is posted on #10816 for Jon to pick from; scout-log
-  carries the round-3 entry (7 found, 1 built, 6 queued).
-- **Gates:** lint ×3 — 0 errors; `npm run build` green; real play-through
-  on the dev server (attract dismissed on a key, joust, flap/lean, lava
-  pit, troll-hand column; zero pageerrors).
+- **The warden kicked slot d for scouting**, not the director replan (the warden's
+  own tick read the grind-city trigger "replan not-due"). Scout rules held: play
+  as a player, judge the shots, record or stop — no invented work.
+- **Desktop leg (1280x720, real keys, 0 pageerrors on every leg):** attract bot
+  alive (tick +90/1.5 s); START -> town; shop card open + "NOT ENOUGH EMBERS"
+  refusal + B-close; elder potion grant then a lore line on the second press (no
+  repeat grant); FERN HOLLOW's five foes and its grass tiles; THE MAW's
+  open/close cycle watched at distance (OPEN -> closed -> closed -> closed, hp 8
+  intact); ASHFELL / SPIRE / HAWKROOST / the CINDERHAWK roost / CLIFFTOP staged
+  with a clean hero between phases; WATCH on the proven route (banner + TAKE
+  chip + kit HUD, any input takes over); '?' pause; death -> "ASH FALLS / TAP,
+  OR PRESS A, TO RISE AGAIN" -> rise at hp 3 back in town.
+- **Phone leg (390x844 with real CDP touch, then 844x390):** tap-to-start; a
+  stick drag on the base centre walked the hero +98.6 px; a held-and-released
+  ACT chip fired the sword arc (sword fx 0->1); the landscape frame keeps the
+  #9183 letterbox with a clean stick/chip band. Shots judged vs docs/ART.md —
+  diorama style intact everywhere.
+- **found: 0** — recorded in `scripts/scout-log.json` and as the round-31 scout
+  section in `src/games/Emberwood/README.md`, with the ruled-out list so round
+  32 does not re-hunt: the town palette murk (a mean-luminance probe of a fixed
+  grass box reads start == mid-run within noise — a misread, not a fade or a
+  lighting bug); a "missing" phone pad (the stick base is a 140x140 `touch-none`
+  div bottom-left and the chips are verb-labelled DIVs POTION/BOMB/ACT — present
+  by default; button-text probes and off-base touches miss them); the sprig that
+  stands on a grass tile (enemy-guarded resource; the contact box is law); the
+  elder's lore-on-second-press and `startWatch` refusing a dead hero (by design).
+- **Every failure this session was driver-side** and the laws are now in the
+  README for round 32: naive walkTo walks into walls (use an in-page BFS over
+  world.js static tiles, followed closed-loop); check the legend before `goto`
+  (`goto('ow-01', 7, 8)` lands the hero in the lake); door beats need exact tile
+  seating (one tile short and "up" faces the wall, not the door); phone touches
+  need the stick-base centre and a ~90 ms hold-then-release on the ACT chip;
+  reset() between staging phases (a Maw contact death poisons every later read);
+  judge brightness with numbers, not eyes.
+- **Gates:** docs-only change — `scope` green, Vercel skipped the build (cost
+  rule), `static` is the merge gate and passed; no game code changed, so no
+  per-game check applies.
 
 ## Next queued
 
-- The six Joust finds (#10910–#10915) are the staged ladder for the next
-  rounds. Biggest first looks like #10912 (the hatch beat) or #10910
-  (special waves); #10911 waits on Jon's call on the #10871 shape.
-- #10816's done-when wants most rounds outside the seven over two days,
-  the log tagging big/small, and ≥5 big ones queued — this round added 6
-  queued + 1 built; keep rotating to never-scouted titles.
-- Lane b's wrap landed while this one was in flight: the GRIND CITY
-  contract trio ships (#10829, PR #10924), and b re-tested the
-  native-port shelves — **KARATEKA green (#4467), lint gate green**, so
-  the Joust native-port blocker is cleared too.
-- Open PRs never to touch: #10922, #10917, #10909, #10795, #9730, #9640,
-  #8429, #8272, #7790.
+- **The director trigger is open.** The grind-city squad shows DUE (trigger
+  slice-left:1 @ 00:31:10Z) but the warden's tick read "replan not-due" and
+  kicked slot d for scouting instead — the next squad lane should take the
+  director pass so nothing is lost.
+- Ladder: game-queue 0 open; #1712 parked + declined by all five slots; #10829
+  is lane b's (building); #9065 waiting-jon (lane:qa). No halt / red-main /
+  steer issues at the walk.
+- Round 32's scout, if EMBERWOOD comes up again: the driver lessons above are
+  the procedure — they turned every false alarm this round into a recorded law.
 
 ## What's playable now
 
-- https://jalfern.com/retrogames/joust — eggs pay the cabinet chain: 250
-  then 500/750/1000 capped per wave, reset on a death or a new wave; catch
-  one before it lands for the green +500.
+- https://jalfern.com/retrogames/emberwood — unchanged this session (no game
+  code merged); the vale plays exactly as the look page promises, town to
+  Cinderhawk roost, on desktop and phone.
 
 ## Open questions
 
-- None filed this session — slot a has no `waiting-jon` issues open.
+- None filed this session — slot d has no `waiting-jon` issues open.
 
-DEPTH: lane=a work=#10816 peak=80982 compactions=4
+DEPTH: lane=d work=#10918 peak=215546 compactions=1
