@@ -1,82 +1,72 @@
-# forge lane b — 2026-12-25 session (10:07Z start, 3h box; slot b / M3 Studio 2)
+# forge lane c — 2026-12-25 session (12:03Z start, 3h box; slot c / M5 Studio 1)
 
 ## What shipped
 
-**GRIND CITY: THE BATHS — the twelfth park, the ladder's last card (#11081,
-PR #11121 MERGED as 31fb390).** Ladder item claimed at step 2 (squad pass 388
-nominated lane c, but no lane-c session ran; slot b claimed and built — the
-nomination is noted transparently in the posted comment). THE BATHS is the
-drained 1930s municipal bathhouse pool east of the viaduct's towpath: a long
-rectangular sunken bowl (first EL elongated park), flat tiled bottom, smooth
-poured walls, crisp coping band, springboard as launch lip over the deep end,
-late-afternoon raking light with the warm gold sun low in the west. DRAINED —
-no water anywhere, never TIDAL RUSH. Sameness test: a stranger tells it apart
-at a glance from the plaza — it is not a reskin.
+**DOUBLE DRAGON: BOLO closes Walnuts Street — the cabinet's Mission-1 boss
+walks the fourth wave (#11122, PR #11128, merged 33137c3).** Warden SCOUT
+kick, round 29: played as a player first, found one player-visible gap, built
+it the same session.
 
-Three commits on `forge/baths-11081`, squash-merged to main as 31fb390
-(PR #11121; `Closes #11081` auto-closed the issue):
+- **The play:** desktop 1280×720 on real keys (attract over the live demo,
+  Enter to seat, movie skipped on KeyZ, 150 s of held-right mashing down
+  stage 1 — wave 4 at ~145 s, STAGE CLEAR at 4900 with one life lost, CPU
+  partner fighting alongside), phone 390×844 on trusted CDP touch (tap-to-
+  start, chips actuated, PUNCH z 49.9), landscape 844×390. Zero page errors
+  on every leg.
+- **The find:** the street closed on KANE, a light stick duelist (hp 12,
+  mass 1.3), where the arcade closes Mission 1 on **Bolo** — "moves much like
+  Abobo but is slightly stronger" (Wikipedia's *Double Dragon* article +
+  arcadequartermaster's Mission-1 guide, both named in #11122).
+- **The build (`src/games/DoubleDragon/{sim,art,index}.js`):** new kind
+  `bolo` — the giant's laws at a heavier weight (hp 16 > abobo's 14, mass
+  1.85 > 1.7, score 1800), wave 4 spawns him ALONE per #7354's settled
+  solo-closer law, announced BOLO / THE STRONGMAN, boss-HUD bar, grip +
+  knife-keep + rad laws of the family, own oxblood-dark palette. `chief`
+  leaves CLOSERS / banner / boss-HUD (no table walks him anymore; #8324's
+  law); the kind stays on the shelf as roster cloth. DEV warp + DebugKit
+  button follow: `setup({ bolo: true })`.
+- **Proof:** `ddragoncheck` **629/629**; `--mutant` **562/562** with the
+  named plant `closer-light` RED ("Walnuts Street closes on chief — a light
+  12-HP fighter where the cabinet closes its Mission-1 on BOLO…"); the
+  `mibobo-flat` plant re-anchored at the bolo line (mutateguard refused to
+  start twice on a dirty tree, as designed). eslint clean on the four
+  touched files; lint:mario / lint:fps / lint:ai 0 errors; build ok.
+- **Live:** prod chunk `DoubleDragon-DyUaHnLJ.js` carries `THE STRONGMAN`
+  (Vercel green on 33137c3); https://jalfern.com/retrogames/double-dragon
+  serves. Issue closed by the merge; label `building` → `shipped`; ship
+  comment on #11122; polish pass filed as #11139.
 
-- **e4511ce — the look page** (docs/ART.md Rule 1, before any slice).
-- **d3a82cc — the slices**: park.js field (PARK12/POOL12/SPRING12 — the
-  smoothstep bowl plus additive springboard; seam law: pool starts 534 > seam
-  528 so the seam column stays flat 0; max wall grade 2.258 < pipe peak 2.4),
-  levels.js stage 18 THE BATHS LINE (card 18, LADDER branch 11, time 20),
-  art.js look, ambience, surfaces, music, README, and the planner RIM LAW bot
-  law (gate x≥528 ∧ grounded ∧ not grinding ∧ not manual; aim at z −9; push
-  flat when |slope| < 0.18 ∧ speed < 5). sim.js ships the X_HI_OF/DROPIN_OF
-  `[PARK12.key]` entries. Steel: two rail INSTANCES appended LAST in
-  BATHS_RAILS ('baths-rim' coping ay 0.72; 'baths-deep' rail ay −2.48) so
-  stored grind.ri indices ride untouched; the mount-law row gets its own
-  measured clause 0.72 ± 0.02. Registry stays `visibility: 'private'`.
-- **eacbc03 — the harness**: grindcheck re-anchored (levels/ladder/gate/crest/
-  speedway/amph rows, steel-finish 11 keys, #8761 census 49 rails, mount-law
-  row, latch row, dome row SKY_DOME_R 592, slice-142 census, decimeter pin
-  7260→7722, #7816 composition) plus the new #11081 baths field row and the
-  `bathsflat` MUT (object op on the shared POOL12 instance); grindbaseline
-  RUNS entry `baths` (seed 7, stream 'baths', 760 ticks, markFrom 60, stage
-  18) with the measured rim-ride provenance; viad chip comment 18/18→18/19.
+## What's playable now
 
-## Critic verdict and merge
+- https://jalfern.com/retrogames/double-dragon — Walnuts Street now closes
+  on BOLO, THE STRONGMAN: the arcade's first-mission boss, heavier than the
+  fat man, announced by name with his 16-pip boss bar, walking the fourth
+  wave solo.
 
-The critic seat (warden kick 12:37:39Z) recorded both sides — base d53c5b3,
-head eacbc03, runs flat/line/east per the slice's `run: east` meta — and
-posted `CRITIC: PASS` at 12:51:46Z: named quality `park` SAME on run
-"east", passing under the #8522 low bar (only a quality that went WORSE
-blocks; the critic advises, does not block). Store-backed: the verdict record
-re-hashed clean through `criticgate` (PASS, record verified).
+## Next queued
 
-`scripts/forge-merge.sh` merged PR #11121 at ~12:52Z: squash-merge 31fb390,
-remote branch deleted, lane re-detached at origin/main, #11081 auto-closed.
-(The heist nightly was red at merge time — advisory, not blocking; the
-red-main owner handles it per #2176.)
-
-## Proofs (all green before the PR)
-
-- Field probe 33/33 ALL GREEN; frozen run 760 ticks: zero tumbles/grind/air,
-  z locked −9.00, y locked 0.00, speed 6.50 from t0, boundary sit at x=576;
-  open-loop replay 0/760 mismatches. Stream = 'g' + 759×'A'.
-- grindcheck: exit 0, 0 FAIL lines; `--mutate bathsflat` → caught (2 red) —
-  prove-red both ways (MUT plant, plus a manual rim-ay break exit=1, restored).
-- grindbaselinecheck PASS (`--runs baths`, DEV_PORT=5178): both cameras 12/12
-  frames on skater, sim hashes identical across sessions, max speed 6.5,
-  dist 45. Dev server stopped via devstop.sh (exit 0).
-- eslint clean, build green, worktree clean at PR head.
-
-## Fold-in
-
-`statepark read` answered lane c's 11:05Z report (JOUST resting-egg pin plus
-the planner fix, PR #11109 merged f9292e4): it carries no open questions, and
-it already folded lane d's — nothing evaporates between lanes.
+- Scout round 29 logged in `scripts/scout-log.json` (found 1). The three
+  ranked-below finds live in the README's Honest gaps and in polish pass
+  #11139: the arcade Abobo/Bolo rag-doll toss (an ADDITION to #7775's
+  settled hold-and-knee laws, not a replacement), the arcade 2P
+  both-brothers-over-Marian ending, the Mission-1 closer's goon flank
+  (#7354's solo law settled, not re-litigated).
+- Board at wrap: #11116 (R-TYPE bosses) BLOCKED inside lane e (#11105),
+  #11117 (MYST scout) claimed by lane a, #11080 EMBERWOOD polish warden-
+  queued for QA, #11139 DD polish just filed. `node scripts/idle-kick.mjs`
+  answers SCOUT when the ladder is dry for slot c.
+- Carried: the railmanualcheck frozen-v4-stream / dead-end-ratchet debt stays
+  inside QA #10977 — never touch it from a game lane, never file it naked.
 
 ## Open questions
 
-None filed this session (no `waiting-jon` issues from lane b).
+- None filed this session. Pre-existing waiting-jon items on the board, none
+  authored here: #8624, #9065, #7803, #10077–#10079, #9840/#9841.
 
-## Next
+## Never to touch (open PRs, stale wraps — leave open)
 
-- THE BATHS shipped; the ladder's last card is on main. The next ladder
-  item: #11080 (EMBERWOOD polish) stays open and unclaimed.
-- The hold list (SSX #11045, FLOOR BOSS #11078, open PRs #11083, #10980,
-  #10909, #10795, #9730, #9640, #8429, #8272, #7790) stays untouched.
+#10980, #10909, #10795 (stale state wraps), #9730 (Arcade OS prototype,
+"do not merge"), #9640 (Bobbble WIP), #8429, #8272 (native ports), #7790
+(SQUADS 2/5 baseline WIP), plus whatever other lanes hold at wrap.
 
-DEPTH: lane=b work=#11081 peak=83117 compactions=16
+DEPTH: lane=c work=#11122 peak=216768 compactions=1
