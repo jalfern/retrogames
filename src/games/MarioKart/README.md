@@ -174,8 +174,11 @@ the autopilot never rolls the star slot, so the pinned hash stands.
   carry hazards — oil slicks that spin you out, gophers that ride your kart
   until you shake them off with L/R. Ours has item boxes and dash panels and
   nothing else.
-- **The results card shows only you** (scout round 1): the original's flag
-  falls on a standings table of the whole field; ours names your place and
-  nobody else's (the COMET DRIFT #10157 family).
+- ~~**The results card shows only you**~~ **CLOSED by #11165 item 7**: the
+  flag now falls on a standings table of the whole field — every kart's place
+  at the moment you crossed (finished karts show their time, the rest ride on
+  progress), gold for the leader, your row in white (the COMET DRIFT #10157
+  family). Draw-only; the sim still freezes at `g.end`, pinned streams
+  byte-identical.
 - **No course music** (scout round 1): the SNES cart loops a per-course tune
   under the race; ours carries the engine note and the event SFX in silence.
