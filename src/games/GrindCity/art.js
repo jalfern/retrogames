@@ -4,10 +4,10 @@
 
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js' // #9256 — the stacks' ribs merge per stack (the RaccoonHeist idiom): one mesh per hue family, not 374 draw calls
-import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D, STACKS7, CAPS8, STOOPS8, RING9, ARC10, POOL12, SPRING12 } from './park.js'
+import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D, STACKS7, CAPS8, STOOPS8, RING9, ARC10, POOL12, SPRING12, HALL13, DORM13, GATE13 } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
 import { LINE_AHEAD_MAX } from './sim.js' // #10530 item 4 — the chain law's own cap; its own line so the slice-149 pin's braces stand (the #6045 shape)
-import { SKYLINE, CITY_R0, SUN_POS, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, VERGE_BED, VERGE_PLANT, ROAD_LAMPS, ROADSIDE_KIT, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, PLAZA_MIDBAND_LEDGES, PLAZA_MIDBAND_KIT, MIDBAND_TRAM_HUE, midbandTramPose, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, CREST_LOOK, SPEEDWAY_LOOK, SPEEDWAY_KIT, AMPH_LOOK, AMPH_KIT, VIAD_LOOK, BATHS_LOOK, BATHS_KIT, HAZE_BANK, ackInRange, ackAmp, ackBearing, ackNear } from './ambience.js'
+import { SKYLINE, CITY_R0, SUN_POS, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, VERGE_BED, VERGE_PLANT, ROAD_LAMPS, ROADSIDE_KIT, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, PLAZA_MIDBAND_LEDGES, PLAZA_MIDBAND_KIT, MIDBAND_TRAM_HUE, midbandTramPose, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, CREST_LOOK, SPEEDWAY_LOOK, SPEEDWAY_KIT, AMPH_LOOK, AMPH_KIT, VIAD_LOOK, BATHS_LOOK, BATHS_KIT, CAMPUS_LOOK, CAMPUS_KIT, HAZE_BANK, ackInRange, ackAmp, ackBearing, ackNear } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -355,6 +355,34 @@ function concreteColor(x, z, y, out, worn) {
         if (x > SPRING12.x0 - 0.6 && x < SPRING12.x1 + 0.6 && z > SPRING12.z0 - 0.6 && z < SPRING12.z1 + 0.6) {
             const d = Math.min(1, Math.min(x - (SPRING12.x0 - 0.6), (SPRING12.x1 + 0.6) - x, z - (SPRING12.z0 - 0.6), (SPRING12.z1 + 0.6) - z) / 0.35)
             r = r + (0.80 - r) * 0.72 * d; gr = gr + (0.75 - gr) * 0.72 * d; b = b + (0.62 - b) * 0.72 * d
+        }
+    }
+    // #11141 — THE CAMPUS pours the quad's own ground: autumn lawn gold keyed
+    // off CAMPUS_LOOK.footprint (mirrors PARK13) east of the baths — the seam
+    // vertex at x = 576 takes the campus' pour (the baths' own branch stops
+    // strictly below it). The blocks read over the lawn: inside the hall's and
+    // the dorm's rectangles the gold turns to oxide brick (the courses' own
+    // red, a shade deeper where the blocks hold their shade), and the gate's
+    // rectangle to cool grey stone (the cap's own). The mottle is the crisp
+    // autumn air's weathering: warm where the low west-southwest sun strikes,
+    // cool where the blocks hold their shade — the same n2 the other pours use.
+    // Sets the BASE only: the depth/slope/mottle laws still ride on top, so the
+    // blocks' faces darken cool through the y law like every pour.
+    if (x >= CAMPUS_LOOK.footprint.x0 && x < CAMPUS_LOOK.footprint.x1 && z > CAMPUS_LOOK.footprint.z0 && z < CAMPUS_LOOK.footprint.z1) {
+        r = CAMPUS_LOOK.concrete.r; gr = CAMPUS_LOOK.concrete.g; b = CAMPUS_LOOK.concrete.b
+        const cn = n2(Math.round(x * 0.8) + 293, Math.round(z * 0.8) - 83)
+        r *= 0.95 + cn * 0.10; gr *= 0.95 + cn * 0.10; b *= 0.94 + cn * 0.11
+        if (cn > 0.78) { const k = 1 - (cn - 0.78) * 0.4; r *= k; gr *= k; b *= k * 0.97 }   // the block's shade
+        if (cn < 0.2) { r *= 1.05; gr *= 1.04; b *= 1.0 }                            // the sun's strike
+        // the hall's and the dorm's oxide brick — the blocks' own red over the
+        // lawn, the courses' bands riding the y law below (the depth law
+        // darkens the blocks' faces cool where they hold the shade)
+        const inBrick = (x > HALL13.x0 - 0.6 && x < HALL13.x1 + 0.6 && z > HALL13.z0 - 0.6 && z < HALL13.z1 + 0.6)
+            || (x > DORM13.x0 - 1 && x < DORM13.x1 + DORM13.pour + 1 && z > DORM13.z0 - 1 && z < DORM13.z1 + 1)
+        if (inBrick) { r = r + (0.56 - r) * 0.8; gr = gr + (0.30 - gr) * 0.8; b = b + (0.22 - b) * 0.8 }
+        // the gate's cool grey stone — the cap's own, the threshold's pale band
+        if (x > GATE13.x0 - 0.6 && x < GATE13.x1 + 0.6 && z > GATE13.z0 && z < GATE13.z1) {
+            r = r + (0.62 - r) * 0.7; gr = gr + (0.63 - gr) * 0.7; b = b + (0.62 - b) * 0.7
         }
     }
     // #8840 — THE SKATE SURFACES: the district's own ground language rides
@@ -2042,12 +2070,17 @@ export const SKY_ENV_INTENSITY = 0.5              // tuned by eye against the do
 // THE TERMINAL stood OUTSIDE the sky, so the hall's open side wore the clear
 // colour as a black slab (the band between the beam line and the floor, named
 // by rayAt at the repro camera: VOID — no geometry within 300 m, while every
-// other district's open face wore pale sky because it sits inside 260). R must
-// stand east of the shelf's farthest ride point plus the chase rig's margin
-// (MESH_EAST 576 + 8 = 584 — #11081 grew the shelf east to the baths):
-// every park's open faces then meet the dome — a ray from inside a sphere
-// always does — and the sky the hall wears is the house's own gradient, not
-// the void.
+// other district's open face wore pale sky because it sits inside 260).
+// #11141 grew the shelf east to the campus (MESH_EAST 624) and this constant
+// was raised 592 → 640 "to cover it" — that raise is reverted here: the dome
+// rides a rig that translates with the chase cam every frame (#8858), so a ray
+// from inside the sphere meets the dome at ANY R, and the wider dome bought
+// nothing while unmasking a far-background mass that had always sat beyond the
+// old radius: on the east run's frames it wore as a black angular slab over
+// the skyline (the #11149 critic's REJECT, bisected by re-recording the run at
+// both radii — 640 carries the slab, 592 is pixel-identical to the pre-#11141
+// recording). 592 stays until that mass is named; the coverage argument above
+// never needed a bigger sphere.
 export const SKY_DOME_R = 592
 // #7817 slice 4 — the grade layer's handles: buildSky holds its parts so
 // applyLookGrade can repaint the dome in place, and the scene's shipped
@@ -2237,6 +2270,9 @@ export function lookKeyForStage(stage) {
     // #11081 — the baths' stage declares 'the-baths' and grades as the baths:
     // one lookup per park, the plaza stays the floor.
     if (stage.park === BATHS_LOOK.parkKey) return BATHS_LOOK.key
+    // #11141 — the campus' stage declares 'the-campus' and grades as the campus:
+    // one lookup per park, the plaza stays the floor.
+    if (stage.park === CAMPUS_LOOK.parkKey) return CAMPUS_LOOK.key
     return 'plaza'
 }
 
@@ -2269,7 +2305,7 @@ export function applyLookGrade(scene, renderer, key, lights = {}) {
     // #8727 — the grade registry grows a fourth key: east keeps its harbour
     // haze, quarry the pit's golden hour, commons the green's early morning,
     // anything else is the plaza's baseline by definition.
-    const look = key === 'east' ? EAST_LOOK : key === 'quarry' ? QUARRY_LOOK : key === 'commons' ? COMMONS_LOOK : key === 'lot' ? LOT_LOOK : key === 'terminal' ? TERMINAL_LOOK : key === 'yards' ? YARDS_LOOK : key === 'crest' ? CREST_LOOK : key === 'speedway' ? SPEEDWAY_LOOK : key === 'amphitheatre' ? AMPH_LOOK : key === 'viaduct' ? VIAD_LOOK : key === 'baths' ? BATHS_LOOK : null
+    const look = key === 'east' ? EAST_LOOK : key === 'quarry' ? QUARRY_LOOK : key === 'commons' ? COMMONS_LOOK : key === 'lot' ? LOT_LOOK : key === 'terminal' ? TERMINAL_LOOK : key === 'yards' ? YARDS_LOOK : key === 'crest' ? CREST_LOOK : key === 'speedway' ? SPEEDWAY_LOOK : key === 'amphitheatre' ? AMPH_LOOK : key === 'viaduct' ? VIAD_LOOK : key === 'baths' ? BATHS_LOOK : key === 'campus' ? CAMPUS_LOOK : null
     // sky stops — mutate IN PLACE so the two pinned loops read the new ladder
     const stops = look ? look.sky : LOOK_BASELINE.stops
     SKY_GRAD.length = 0
@@ -7126,6 +7162,78 @@ export function buildCity(scene) {
             } else {
                 // the entry banner — post + the bathhouse's own boards: chalk
                 // over worn turquoise, the tank's palette on the apron
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.2, 0.1), lampMat)
+                post.position.y = 1.1
+                const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.5, 1.7), c.hue ? bannerMat2 : bannerMat)
+                b1.position.set(0, 1.75, 0.55)
+                const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.32, 1.1), bannerMat)
+                b2.position.set(0, 1.32, 0.38)
+                grp.add(post, b1, b2)
+            }
+            grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+            g.add(grp)
+        }
+    }
+    // ── #11141 — THE CAMPUS'S FURNITURE IN THE LAST LIGHT: the quad's own
+    // kit — the clock tower at the quad's northwest (the campus's landmark:
+    // brick shaft, pale stone face and cap, structure in the late light, never
+    // LIT — the hour is late afternoon, not the theatre's dusk), the evergreens
+    // dark against the autumn sky at the quad's north and south bands, lamp
+    // standards holding the bands' edges dark, and the entry banners flanking
+    // the gate's gap (the threshold). Anchors ambience.js seats on the quad's
+    // flats (park13Height 0 at every anchor) clear of every ridden surface.
+    // Presentation only: the sim never sees any of it (ambience.js is data, not
+    // law).
+    {
+        const brickMat = new THREE.MeshStandardMaterial({ color: 0x9a5a44, roughness: 0.85, metalness: 0.05 })
+        const stoneMat = new THREE.MeshStandardMaterial({ color: 0xd8d2c0, roughness: 0.70, metalness: 0.08 })
+        const everMat = new THREE.MeshStandardMaterial({ color: 0x2d4a32, roughness: 0.90, metalness: 0.0 })
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 0.90, metalness: 0.0 })
+        const lampMat = new THREE.MeshStandardMaterial({ color: 0x3f4448, roughness: 0.55, metalness: 0.45 })
+        const darkHeadMat = new THREE.MeshStandardMaterial({ color: 0x2a2e33, roughness: 0.5, metalness: 0.3 })
+        const bannerMat = new THREE.MeshStandardMaterial({ color: 0x2d4a32, roughness: 0.85, metalness: 0.05 })   // deep academy green
+        const bannerMat2 = new THREE.MeshStandardMaterial({ color: 0xc8a84a, roughness: 0.85, metalness: 0.05 })  // the gold
+        for (const c of CAMPUS_KIT) {
+            const grp = new THREE.Group()
+            grp.position.set(c.x, groundHeightAt(c.x, c.z), c.z)
+            grp.rotation.y = c.ry
+            grp.scale.setScalar(c.s)
+            if (c.kind === 'clock') {
+                // the clock tower — a brick shaft, a pale stone face near the
+                // top and a low pyramid cap: the campus's landmark in the late
+                // light, never emissive
+                const shaft = new THREE.Mesh(new THREE.BoxGeometry(2.2, 9, 2.2), brickMat)
+                shaft.position.y = 4.5
+                const face = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.12, 16), stoneMat)
+                face.rotation.x = Math.PI / 2
+                face.position.set(0, 7.6, 1.16)
+                const cap = new THREE.Mesh(new THREE.ConeGeometry(1.7, 1.6, 4), stoneMat)
+                cap.position.y = 9.8
+                cap.rotation.y = Math.PI / 4
+                grp.add(shaft, face, cap)
+            } else if (c.kind === 'tree') {
+                // the evergreen — a trunk and two dark cones, held against the
+                // autumn sky
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.4, 6), trunkMat)
+                trunk.position.y = 0.7
+                const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.5, 3.2, 8), everMat)
+                c1.position.y = 2.6
+                const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.4, 8), everMat)
+                c2.position.y = 4.4
+                grp.add(trunk, c1, c2)
+            } else if (c.kind === 'lamp') {
+                // the lamp standard — base, pole, head; DARK at this hour (the
+                // low sun is the park's lamp: no emissive head)
+                const base = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.14, 8), lampMat)
+                base.position.y = 0.07
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 4.6, 6), lampMat)
+                pole.position.y = 2.4
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.24, 0.34), darkHeadMat)
+                head.position.set(0, 4.75, 0.1)
+                grp.add(base, pole, head)
+            } else {
+                // the entry banner — post + the academy's own boards: deep green
+                // over gold, the campus's palette at the gate's threshold
                 const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.2, 0.1), lampMat)
                 post.position.y = 1.1
                 const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.5, 1.7), c.hue ? bannerMat2 : bannerMat)

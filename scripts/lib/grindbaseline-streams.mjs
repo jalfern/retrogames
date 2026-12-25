@@ -323,4 +323,31 @@ export const STREAMS = {
   //       measured feature span: the rim ride across the pool's north edge
   //       (60-390, x 536..571).
   baths: 'gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // len 760
+  // campus = #11141 THE CAMPUS's own run (the breadth law's thirteenth park):
+  //       makeBot(0) at seed 7 on the campus stage (19), frozen headless
+  //       against the shipped sim wearing the CAMPUS LAW (planner.js #11141:
+  //       east of the seam — x ≥ 576, on the ground, not grinding, not manual —
+  //       the bot aims at the line's axis (z −8) twelve metres ahead, pushes the
+  //       flat and PUMPS the hill-grade climb; in the air and mid-grind the law
+  //       is silent). The frozen v5 pads do NOT hold this park's line: their
+  //       plaza steering wanders the rider off the axis (measured: z from −8 to
+  //       +19.1) and stalls on the quad (x 584.9, 40 m short of the bound), never
+  //       riding the roof line through the gate — the campus law is the bot
+  //       learning the climb. Measured route, zero tumbles: the seat (578, −8)
+  //       rolls east, climbs the hall's west ramp (0.257 max grade, the HILL
+  //       band — the pump's hill tier carries it, speed 6.50 → 7.8), rides the
+  //       roof's flat (y 2.4, z locked to −8 — max deviation 0.000, one straight
+  //       shot), pours off the roof's east end (the run's only air — a 38-tick
+  //       flight, x 612→618), lands on the apron and rolls through the gate's gap
+  //       (z −12..−4, centred on the line's own axis) to the east bound (624 =
+  //       MESH_EAST = PARK13.x1) by t≈354, then the bound sit through the last
+  //       tick. The open-loop replay reproduces the recorded drive tick-for-tick
+  //       (0 mismatches over 760). What the run proves is the breadth law — the
+  //       park's ground, the climb, the roof coping line, the gate and the east
+  //       bound ride in front of the critic, and the crown-worn STAGE chip + the
+  //       card's tour (ROOF GRAB / POUR ×3 / ROOF ×2) ride the HUD. The mark
+  //       window (markFrom 60) seats the frames ON the measured feature span: the
+  //       climb and the roof ride (60-330, x 582..612) and the gate's gap
+  //       (330-390).
+  campus: 'gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // len 760
 }

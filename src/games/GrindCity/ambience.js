@@ -1926,6 +1926,84 @@ export const BATHS_KIT = BATHS_ANCHORS.map((a, i) => ({
     s: 0.9 + fr(i, 291) * 0.25,
     hue: Math.floor(fr(i, 292) * 3) % 3,
 }))
+
+// #11141 — THE CAMPUS's look: the hour of the last lecture. Early-autumn
+// late-afternoon light on the city's university — a DEEP CLEAN BLUE sky
+// overhead fading pale at the horizon, the sun low and warm in the
+// WEST-SOUTHWEST through crisp air: the brick at its most saturated
+// oxide-red, the quad's lawn autumn-gold, the evergreens' dark held against
+// the sky, the limestone coping and trim pale, the gate's cap cool grey
+// stone. It never wears the baths' chalk tile and worn turquoise under a
+// pale tin sky (the campus is brick and lawn under autumn's deep blue), the
+// commons' open green as ground (the campus's green is a quad hemmed by
+// blocks, not a field), the crest's cool morning stucco cream (the campus's
+// afternoon brick reads warm, not stucco), the viaduct's overcast white or
+// the speedway's bleached noon (the sameness test, ART.md Rule 3) — nor the
+// plaza's sunset amber: this hour is a step earlier and the sky is blue, not
+// gold.
+export const CAMPUS_LOOK = {
+    key: 'campus',
+    parkKey: 'the-campus',           // the stage field #11141 sets to bind
+    sky: [
+        [0, '#4a76a8'],                 // autumn zenith — a deep clean blue
+        [0.5, '#7ea3c4'],               // the middle sky, easing pale
+        [0.8, '#c4d2d0'],               // the band above the horizon, thinning
+        [1, '#e6ddc4'],                 // horizon — the low sun's pale warm band
+    ],
+    sunSkyCol: '#ffe4a0',               // the disc — low and warm through crisp air
+    glowTint: 0xffe8b8,
+    fog: { color: 0xd4dcd8, near: 60, far: 235 },   // crisp autumn air — the long quad stays readable end to end
+    envIntensity: 1.0,                 // the low warm sun strikes; the blocks hold their own shade
+    // the campus footprint (x 576–624, z −48..48 — east of the baths, the
+    // world's new east edge; mirrors PARK13)
+    footprint: { x0: 576, x1: 624, z0: -48, z1: 48 },
+    // the quad's autumn lawn: the open ground between the blocks, the gold the
+    // low sun combs. The hall's and dorm's oxide-brick pours and the gate's
+    // cool stone read over it (concreteColor's own footprint law). Draw-only —
+    // zero sim bytes.
+    concrete: { r: 0.62, g: 0.55, b: 0.31 },
+    // the low warm sun: west-southwest, crisp air, the brick's own saturation —
+    // the campus's signature.
+    sunTint: 0xffdca0, sunIntensity: 2.6,
+    hemiSky: 0x9ab8d0, hemiGround: 0x8a7648, hemiIntensity: 1.15,
+}
+
+// #11141 — THE CAMPUS KIT: the quad's furniture in the last light. The clock
+// tower stands at the quad's northwest (the campus's own landmark — brick
+// shaft, pale stone face and cap, structure in the late light, never LIT: the
+// hour is late afternoon, not the theatre's dusk), the evergreens stand dark
+// against the sky at the quad's north and south bands, lamp standards hold the
+// bands' edges dark, and the entry banners flank the gate's gap (the
+// threshold). Same laws as BATHS_KIT: anchors sit on flat quad (park13Height 0
+// at every anchor — the hall's rectangle ends at z −14, the dorm's at z 12,
+// the gate at x 618, the line rides z −8) clear of every ridden surface — the
+// hall, its ramp, the roof rail, the dorm, its deck rail, the gate's gap and
+// the seat; one hash, zero randomness; the sim never imports it, so nothing
+// here can touch a rule.
+const CAMPUS_ANCHORS = [
+    // the clock tower — the quad's northwest landmark, north of the hall
+    { kind: 'clock', x: 588, z: -20 },
+    // the evergreens — the quad's north and south bands, dark against the sky
+    { kind: 'tree', x: 596, z: -22 },
+    { kind: 'tree', x: 604, z: -19 },
+    { kind: 'tree', x: 592, z: 18 },
+    { kind: 'tree', x: 600, z: 20 },
+    { kind: 'tree', x: 608, z: 17 },
+    // the lamp standards — the bands' edges, dark at this hour
+    { kind: 'lamp', x: 582, z: -17 },
+    { kind: 'lamp', x: 612, z: -17 },
+    { kind: 'lamp', x: 582, z: 15 },
+    { kind: 'lamp', x: 612, z: 15 },
+    // the entry banners — flanking the gate's gap, the line's threshold
+    { kind: 'sign', x: 616, z: -13 },
+    { kind: 'sign', x: 616, z: -3 },
+]
+export const CAMPUS_KIT = CAMPUS_ANCHORS.map((a, i) => ({
+    ...a,
+    ry: fr(i, 300) * Math.PI * 2,
+    s: 0.9 + fr(i, 301) * 0.25,
+    hue: Math.floor(fr(i, 302) * 3) % 3,
+}))
 // flat. Four light masts ring the bowl (two at the stage's wings, two
 // north and south of the rim — LIT at dusk, the heads warm against the
 // cooling sky), two entry banners flank the stage's corners, and four

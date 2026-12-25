@@ -1800,7 +1800,23 @@ export const BATHS_RAILS = [
     { id: 'baths-deep', ax: 562, ay: -2.48, az: -5, bx: 562, by: -2.48, bz: 5, kind: 'rail' },
 ]
 
-export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS, ...LINE_LINKS, ...CREST_RAILS, ...SPEEDWAY_RAILS, ...STAGE_RAILS, ...BATHS_RAILS]
+// #11141 — THE CAMPUS's steel: the hall roof's own coping line and the dorm
+// deck's own coping — two rail INSTANCES under the existing laws (no new steel
+// CATEGORY; the stage rail's own precedent, #10939, appended LAST so every
+// stored grind.ri index rides untouched). Coordinates are literals over the
+// campus's geometry: the hall rail rides the roof's north lip (z −13.5, half a
+// metre inside the block's north edge z −14) 0.72 over the roof's flat (2.4),
+// the plaza's latch height, the house law, kind 'coping' so the stall locks
+// tail-in over the lip; and the dorm rail crosses the deck's north edge (z 6.5,
+// half a metre inside the deck's z 6) 0.72 over the deck's flat (2.4) — the
+// same latch geometry every floor rail proved. The gate's gap is the line's
+// threshold, not steel: the wall is a barrier, never a grind.
+export const CAMPUS_RAILS = [
+    { id: 'campus-hall', ax: 594, ay: 3.12, az: -13.5, bx: 612, by: 3.12, bz: -13.5, kind: 'coping' },
+    { id: 'campus-dorm', ax: 598, ay: 3.12, az: 6.5, bx: 614, by: 3.12, bz: 6.5, kind: 'coping' },
+]
+
+export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS, ...LINE_LINKS, ...CREST_RAILS, ...SPEEDWAY_RAILS, ...STAGE_RAILS, ...BATHS_RAILS, ...CAMPUS_RAILS]
 
 // #10977 — THE VIADUCT: the eleventh park, east of the amphitheatre. The
 // amphitheatre's edge (480) is the seam; the park's first term (the ramp's
@@ -2315,6 +2331,143 @@ export function park12ShadeAt(x, z) {
         s += park12Height(x + Math.cos(a) * R, z + Math.sin(a) * R)
     }
     const conc = (s - 8 * park12Height(x, z)) / 8
+    return 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
+}
+
+// #11141 — THE CAMPUS: the thirteenth park, east of the baths. The baths'
+// edge (576) is the seam; the park's first term (the hall's ramp) starts 6 m
+// east of the seam column with the smoothstep's zero grade, so the parks are
+// continuous by construction — the same law every prior park rode. The campus
+// is the city's university at its east edge: the first BUILT park — discrete
+// blocks the ground pours up into. A lecture hall of oxide-red brick (a banded
+// plate) with a smoothstep ramp climbing its west face to the roof the line
+// grinds; a dorm row low and long across the quad (a pour-deck — west pour
+// up, flat deck, east pour down); and the campus's east wall with its gate
+// standing open — a banded wall the ground raises across the east approach
+// with a gate's gap left flat through it, the line's threshold and the
+// reference set's continuous-line bar (a gap through a window) answered in the
+// campus's own architecture. The quad's flat between them is the park's open
+// ground; a low fountain plinth stands in it. Nothing is a prop the physics
+// cannot read: every block, ramp, deck and wall is the field's own law.
+export const PARK13 = {
+    key: 'the-campus',
+    name: 'THE CAMPUS',
+    x0: 576, x1: 624, z0: -48, z1: 48,
+}
+
+// THE HALL: the lecture hall's block — the stacks' banded plate (crisp edges,
+// the footing law), x 594..612 (18 m, the park's long axis), z −14..−2 (12 m),
+// 2.4 m tall. The roof IS the line: the coping rail rides its north lip and the
+// pour off its east end drops the rider to the apron. The height rides the
+// ramp's climb law — a 2.4 m roof over a 14 m ramp is a 0.257 max grade, the
+// HILL band (gm ≤ PUMP_HILL_SLOPE 0.30): the pump's hill tier (3.2) out-climbs
+// the relieved slope gravity (#8520), so a slow rider walks the climb holding B
+// and a cruise rider crests it coasting (measured: 6.5 m/s crests with ~2.7 to
+// spare) — a transition grade (the old 4.5/12 = 0.56) would be a trap neither
+// could climb (the viaduct's own 0.81 ramp is why its seat sits ON the deck).
+export const HALL13 = { x0: 594, x1: 612, z0: -14, z1: -2, h: 2.4 }
+
+// THE HALL'S RAMP: the west face's smoothstep climb — RAMP6/7's law, 14 m
+// (x 580..594) rising 0→2.4 to the roof (max grade 0.257, the HILL band — the
+// pump's hill tier climbs it, the cruise crests it). The foot's zero grade (4 m
+// east of the seam) is the roll-on; the crest hands the rider to the roof at
+// hall height.
+export const RAMP13 = { x0: 580, x1: 594, z0: -14, z1: -2, h: 2.4 }
+
+// THE DORM: the dorm row's pour-deck — x 594..614 (the deck's flat 598..614),
+// z 6..12, 2.4 m tall. One expression carries the whole profile: the west pour
+// (ss up over 4 m), the flat deck, the east pour (ss down over 4 m — the dump
+// law inverted). The rider rolls east up the west pour, the deck's north coping
+// carries a grind, the east pour drops them to the flat.
+export const DORM13 = { x0: 594, x1: 614, z0: 6, z1: 12, h: 2.4, pour: 4 }
+
+// THE GATE: the campus's east wall — a banded wall x 618..620 (2 m thick),
+// 4.0 m tall, z −30..30, with the gate's gap left flat through it (z −12..−4,
+// 8 m wide, centred on the line's own axis z −8 — the seat, the ramp, the roof
+// and the gap all ride the same z, so the line is one straight shot east: the
+// rider rolls through the gap and out the far side without a single steer). The
+// wall is the campus's bound and the line's threshold. The jambs stand crisp at
+// the gap's edges (the wall's own face — a barrier, never a climb); the wall's
+// steep 0.6 m fades are the terminal's bearing-wall law (a wall, not a ramp).
+export const GATE13 = { x0: 618, x1: 620, h: 4.0, z0: -30, z1: 30, gateZ0: -12, gateZ1: -4 }
+
+// THE FOUNTAIN: the quad's low plinth — the mound law (MOUND6's elliptical
+// dome), (602, 2), 2.5 m radius, 0.7 m tall. The quad's own furniture: the
+// rider ollies it or rides around it; drained like the baths (no water —
+// TIDAL RUSH owns the water), its stone ring the quad's compass.
+export const FOUNT13 = { x: 602, z: 2, rx: 2.5, rz: 2.5, h: 0.7 }
+
+/** The campus' surface height at (x, z). The same helper laws (ss/band), a
+ *  different park: the hall's banded plate and its smoothstep west ramp, the
+ *  dorm's pour-deck (one expression — west pour, flat deck, east pour), the
+ *  gate wall's gap left flat through it, the fountain's elliptical dome —
+ *  everything else the flat quad. Pure and deterministic like all thirteen
+ *  fields; flat 0 at the seam column (576) — the hall's ramp starts 4 m east
+ *  of it — and flat 0 at the park's east edge (the gate ends at 620). */
+export function park13Height(x, z) {
+    let h = 0
+    // The hall — the lecture hall's block: the stacks' banded plate (crisp
+    // edges, the footing law), the roof the line grinds. max() against the
+    // field — the block is the ground's presence.
+    if (x > HALL13.x0 - 0.6 && x < HALL13.x1 + 0.6 && z > HALL13.z0 - 0.6 && z < HALL13.z1 + 0.6) {
+        h = Math.max(h, HALL13.h * band(x, HALL13.x0 - 0.6, HALL13.x0, HALL13.x1, HALL13.x1 + 0.6) *
+            band(z, HALL13.z0 - 0.6, HALL13.z0, HALL13.z1, HALL13.z1 + 0.6))
+    }
+    // The hall's ramp — the west face's smoothstep climb (RAMP6/7's law): the
+    // foot's zero grade is the roll-on, the crest hands the rider to the roof
+    // at hall height. max() against the plate — the two meet at the crest
+    // column (594) and never stack (the deck's own law).
+    if (x > RAMP13.x0 - 1 && x < RAMP13.x1 + 1 && z > RAMP13.z0 - 1 && z < RAMP13.z1 + 1) {
+        h = Math.max(h, RAMP13.h * ss(RAMP13.x0, RAMP13.x1, x) *
+            band(z, RAMP13.z0 - 1, RAMP13.z0, RAMP13.z1, RAMP13.z1 + 1))
+    }
+    // The dorm — the pour-deck: ONE expression carries the whole profile. The
+    // west pour (ss up over the 4 m band), the flat deck, the east pour (ss
+    // down over the 4 m band — the dump law inverted); the z band is the deck's
+    // own width with the roll-on's ease. max() against the field.
+    if (x > DORM13.x0 - 1 && x < DORM13.x1 + DORM13.pour + 1 && z > DORM13.z0 - 1 && z < DORM13.z1 + 1) {
+        const zb = band(z, DORM13.z0 - 1, DORM13.z0, DORM13.z1, DORM13.z1 + 1)
+        const profile = DORM13.h * ss(DORM13.x0, DORM13.x0 + DORM13.pour, x) *
+            (1 - ss(DORM13.x1, DORM13.x1 + DORM13.pour, x))
+        h = Math.max(h, profile * zb)
+    }
+    // The gate — the campus's east wall: the banded plate's own height where
+    // the wall stands, flat 0 in the gate's gap (the threshold the line rides
+    // through). The gap is the ground's absence — the wall's own face reads
+    // crisp at the jambs (a barrier, never a climb; the terminal's law).
+    if (x > GATE13.x0 - 0.6 && x < GATE13.x1 + 0.6 && z > GATE13.z0 && z < GATE13.z1) {
+        const inGate = z > GATE13.gateZ0 && z < GATE13.gateZ1
+        if (!inGate) h = Math.max(h, GATE13.h * band(x, GATE13.x0 - 0.6, GATE13.x0, GATE13.x1, GATE13.x1 + 0.6))
+    }
+    // The fountain — the quad's plinth: the mound law's elliptical dome,
+    // additive over the flat (the quad's own furniture, clear of every block).
+    const m2 = ((x - FOUNT13.x) / FOUNT13.rx) ** 2 + ((z - FOUNT13.z) / FOUNT13.rz) ** 2
+    if (m2 < 1) h += FOUNT13.h * Math.pow(1 - m2, 0.7)
+    return h
+}
+
+/** The campus' gradient — park12GradAt's central-difference law on
+ *  park13Height. */
+export function park13GradAt(x, z) {
+    const e = 0.22
+    return {
+        gx: (park13Height(x + e, z) - park13Height(x - e, z)) / (2 * e),
+        gz: (park13Height(x, z + e) - park13Height(x, z - e)) / (2 * e),
+    }
+}
+
+/** The campus' baked shading — park12ShadeAt's curvature law on park13Height
+ *  (VISUAL ONLY, the sim never sees it): the campus ages by its own curvature,
+ *  the blocks' crisp edges and the gate's jambs reading where the raking light
+ *  pools no colour at all. */
+export function park13ShadeAt(x, z) {
+    const R = 1.7
+    let s = 0
+    for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4
+        s += park13Height(x + Math.cos(a) * R, z + Math.sin(a) * R)
+    }
+    const conc = (s - 8 * park13Height(x, z)) / 8
     return 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
 }
 
@@ -3472,7 +3625,14 @@ export const MESH_STEP = 0.8
 // still reads park11Height (the viaduct's deck and piers end by 525.8, flat
 // 0 — the same height the baths' concourse pours; the pool's west wall
 // starts at 534, six metres east of the seam).
-export const MESH_EAST = PARK12.x1
+// #11141 — THE CAMPUS extends the same law once more: MESH_EAST is the
+// WORLD's east edge (PARK13.x1), and the seam law gains its thirteenth field
+// east of PARK12.x1. Every column west keeps its node heights byte-identical:
+// columns are added only at the far east, and the seam column at PARK12.x1
+// still reads park12Height (the baths' tank ends at 570, flat 0 — the same
+// height the campus' quad pours; the hall's ramp starts at 580, four metres
+// east of the seam).
+export const MESH_EAST = PARK13.x1
 /** The ground the sim rides and the mesh draws — ONE law, one source (the
  *  slice-69 standing): the plaza's field west of the seam, the district's
  *  east of it, the quarry's east of the district's edge, the commons' east
@@ -3480,26 +3640,28 @@ export const MESH_EAST = PARK12.x1
  *  the lot's, the yards' east of the terminal's, the crest's east of the
  *  yards', the speedway's east of the crest's, the amphitheatre's east of
  *  the speedway's, the viaduct's east of the amphitheatre's, the baths' east
- *  of the viaduct's. Pure and deterministic like all twelve fields. */
+ *  of the viaduct's, the campus' east of the baths'. Pure and deterministic
+ *  like all thirteen fields. */
 export function groundHeightAt(x, z) {
-    return x > PARK11.x1 ? park12Height(x, z) : x > PARK10.x1 ? park11Height(x, z) : x > PARK9.x1 ? park10Height(x, z) : x > PARK8.x1 ? park9Height(x, z) : x > PARK7.x1 ? park8Height(x, z) : x > PARK6.x1 ? park7Height(x, z) : x > PARK5.x1 ? park6Height(x, z) : x > PARK4.x1 ? park5Height(x, z) : x > PARK3.x1 ? park4Height(x, z) : x > PARK2.x1 ? park3Height(x, z) : x > MESH_RANGE ? park2Height(x, z) : parkHeight(x, z)
+    return x > PARK12.x1 ? park13Height(x, z) : x > PARK11.x1 ? park12Height(x, z) : x > PARK10.x1 ? park11Height(x, z) : x > PARK9.x1 ? park10Height(x, z) : x > PARK8.x1 ? park9Height(x, z) : x > PARK7.x1 ? park8Height(x, z) : x > PARK6.x1 ? park7Height(x, z) : x > PARK5.x1 ? park6Height(x, z) : x > PARK4.x1 ? park5Height(x, z) : x > PARK3.x1 ? park4Height(x, z) : x > PARK2.x1 ? park3Height(x, z) : x > MESH_RANGE ? park2Height(x, z) : parkHeight(x, z)
 }
 /** The gradient half of the same seam law — gradAt west, park2GradAt
  *  second, park3GradAt third, park4GradAt fourth, park5GradAt fifth,
  *  park6GradAt sixth, park7GradAt east, park8GradAt the crest's,
  *  park9GradAt the speedway's, park10GradAt the amphitheatre's,
- *  park11GradAt the viaduct's, park12GradAt the baths'. */
+ *  park11GradAt the viaduct's, park12GradAt the baths', park13GradAt the
+ *  campus'. */
 export function groundGradAt(x, z) {
-    return x > PARK11.x1 ? park12GradAt(x, z) : x > PARK10.x1 ? park11GradAt(x, z) : x > PARK9.x1 ? park10GradAt(x, z) : x > PARK8.x1 ? park9GradAt(x, z) : x > PARK7.x1 ? park8GradAt(x, z) : x > PARK6.x1 ? park7GradAt(x, z) : x > PARK5.x1 ? park6GradAt(x, z) : x > PARK4.x1 ? park5GradAt(x, z) : x > PARK3.x1 ? park4GradAt(x, z) : x > PARK2.x1 ? park3GradAt(x, z) : x > MESH_RANGE ? park2GradAt(x, z) : gradAt(x, z)
+    return x > PARK12.x1 ? park13GradAt(x, z) : x > PARK11.x1 ? park12GradAt(x, z) : x > PARK10.x1 ? park11GradAt(x, z) : x > PARK9.x1 ? park10GradAt(x, z) : x > PARK8.x1 ? park9GradAt(x, z) : x > PARK7.x1 ? park8GradAt(x, z) : x > PARK6.x1 ? park7GradAt(x, z) : x > PARK5.x1 ? park6GradAt(x, z) : x > PARK4.x1 ? park5GradAt(x, z) : x > PARK3.x1 ? park4GradAt(x, z) : x > PARK2.x1 ? park3GradAt(x, z) : x > MESH_RANGE ? park2GradAt(x, z) : gradAt(x, z)
 }
 /** The baked-shading half of the same seam law (VISUAL ONLY, like shadeAt):
  *  shadeAt west, park2ShadeAt second, park3ShadeAt third, park4ShadeAt
  *  fourth, park5ShadeAt fifth, park6ShadeAt sixth, park7ShadeAt east,
  *  park8ShadeAt the crest's, park9ShadeAt the speedway's, park10ShadeAt the
- *  amphitheatre's, park11ShadeAt the viaduct's, park12ShadeAt the baths' —
- *  the bowl ages by its own curvature. */
+ *  amphitheatre's, park11ShadeAt the viaduct's, park12ShadeAt the baths',
+ *  park13ShadeAt the campus' — the blocks age by their own curvature. */
 export function groundShadeAt(x, z) {
-    return x > PARK11.x1 ? park12ShadeAt(x, z) : x > PARK10.x1 ? park11ShadeAt(x, z) : x > PARK9.x1 ? park10ShadeAt(x, z) : x > PARK8.x1 ? park9ShadeAt(x, z) : x > PARK7.x1 ? park8ShadeAt(x, z) : x > PARK6.x1 ? park7ShadeAt(x, z) : x > PARK5.x1 ? park6ShadeAt(x, z) : x > PARK4.x1 ? park5ShadeAt(x, z) : x > PARK3.x1 ? park4ShadeAt(x, z) : x > PARK2.x1 ? park3ShadeAt(x, z) : x > MESH_RANGE ? park2ShadeAt(x, z) : shadeAt(x, z)
+    return x > PARK12.x1 ? park13ShadeAt(x, z) : x > PARK11.x1 ? park12ShadeAt(x, z) : x > PARK10.x1 ? park11ShadeAt(x, z) : x > PARK9.x1 ? park10ShadeAt(x, z) : x > PARK8.x1 ? park9ShadeAt(x, z) : x > PARK7.x1 ? park8ShadeAt(x, z) : x > PARK6.x1 ? park7ShadeAt(x, z) : x > PARK5.x1 ? park6ShadeAt(x, z) : x > PARK4.x1 ? park5ShadeAt(x, z) : x > PARK3.x1 ? park4ShadeAt(x, z) : x > PARK2.x1 ? park3ShadeAt(x, z) : x > MESH_RANGE ? park2ShadeAt(x, z) : shadeAt(x, z)
 }
 // #8161 — THE GATE opens: the district's own east edge is the east branch's
 // bound. The plaza's clamp (±BOUND = 48) sits inside the seam (52) — the
@@ -3603,6 +3765,18 @@ export const PARK11_SEAT = { x: 497, z: 0 }
 // concourse). The viaduct's seat never moves: byte-identical by construction.
 export const PARK12_BOUND = PARK12.x1
 export const PARK12_SEAT = { x: 530, z: -9 }
+// #11141 — THE CAMPUS's gate: its own east edge is its bound, and its seat is
+// the quad's own flat on the hall's west apron (578, −8 — 2 m east of the seam
+// column, 2 m west of the hall ramp's foot: the ramp starts at 580, so no ramp
+// term reaches it, and the quad's flat 0 is the ground under it), facing +x the
+// ride heading — the rider rolls east off the apron and onto the ramp's roll-on:
+// the park's hot drop-in is the ramp's climb to the hall roof (a 0.257 max
+// grade, the HILL band — the pump climbs it, the cruise crests it), the 18 m
+// coping grind along the roof's north lip, and the pour off the roof's east end
+// drops the rider to the apron and on through the gate's gap to the east bound.
+// The baths' seat never moves: byte-identical by construction.
+export const PARK13_BOUND = PARK13.x1
+export const PARK13_SEAT = { x: 578, z: -8 }
 export function meshHeightAt(x, z) {
     // #8161 — the district grid: the same MESH_STEP lattice running east from
     // the seam column to MESH_EAST. Node heights come from groundHeightAt —

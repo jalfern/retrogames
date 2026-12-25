@@ -138,6 +138,19 @@ export const PARK_BEDS = {
         bassD: 0.2, bassG: 0.045, bassType: 'sine',
         riffD: 0.24, riffG: 0.018, riffType: 'sine',
     },
+    // The campus at the last lecture: G minor, a stately march pulse (every
+    // fourth step — the quad's own walking rhythm) under even hats, the riff
+    // sparse and high — the clock tower's bell over the lawn, each note
+    // ringing into the next (the crisp autumn air carries the decay). No
+    // wash: the hour is dry and clear, not the viaduct's wet white or the
+    // tank's dry gold — the bass is dry, the bell rings long.
+    'the-campus': {
+        bass: { 0: 98.00, 4: 98.00, 8: 116.54, 12: 87.31 },
+        riff: { 2: 587.33, 6: 466.16, 10: 392.00, 14: 349.23 },
+        hats: 'even', hatD: 0.021, hatG: 0.008,
+        bassD: 0.22, bassG: 0.044, bassType: 'sine',
+        riffD: 0.28, riffG: 0.016, riffType: 'triangle',
+    },
 }
 
 // Voices for eighth-note index i (any integer — wraps into the bar), in the

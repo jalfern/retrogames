@@ -94,6 +94,12 @@ export const PARKS = [
     // world's east–west. Its card joins LADDER's BATHS branch as it lands
     // (one entry each).
     { id: 'BATHS', name: 'THE BATHS' },
+    // THE CAMPUS (#11141, lane c): the thirteenth park — the city's university
+    // at its east edge, east of the baths. The first BUILT park: a lecture hall
+    // of oxide-red brick with a ramp to its roof, a dorm row across the quad,
+    // and the campus's east wall with its gate standing open. Its card joins
+    // LADDER's CAMPUS branch as it lands (one entry each).
+    { id: 'CAMPUS', name: 'THE CAMPUS' },
 ]
 
 // The ladder's shape, as data: each branch names its park, the STAGES indices
@@ -170,6 +176,14 @@ export const LADDER = [
     // lip carries the line, and the pour off its end drops into the tank);
     // the branch deepens as the baths' ground does.
     { park: 'BATHS', branch: 11, cards: [18], capstone: 18 },
+    // THE CAMPUS (#11141): the descent's thirteenth park — the city's
+    // university at its east edge. One card hangs here — with one card, that
+    // card crowns the branch (the first-card law every prior branch rode). Its
+    // capstone is the park's own roof line (the 18 m coping grind along the
+    // hall's north lip carries the line, and the pour off its east end drops
+    // the rider to the apron and on through the gate's gap); the branch
+    // deepens as the campus's ground does.
+    { park: 'CAMPUS', branch: 12, cards: [19], capstone: 19 },
 ]
 
 export const STAGES = [
@@ -621,6 +635,38 @@ export const STAGES = [
             { id: 'railGrab', name: 'HOLD THE RIM · RAIL GRAB',       short: 'RIM GRAB',   pts: 3400 },
             { id: 'rev3',     name: 'THREE LIP POURS · 3 REVERTS',    short: 'LIP ×3',     pts: 4000 },
             { id: 'mega2',    name: 'SPRINGBOARD LAUNCHES · 2 MEGA AIRS', short: 'SPRING ×2', pts: 4800 },
+        ],
+    },
+    {
+        // #11141 — THE CAMPUS LINE: the ladder's thirteenth park and its
+        // capstone card — the city's university at its east edge, east of the
+        // baths. The park's own ground is the drop-in: the seat rides the
+        // quad's flat on the hall's west apron, the roll east climbs the hall's
+        // west ramp to the roof, and the 18 m coping grind along the roof's
+        // north lip IS the line — the pour off the roof's east end drops the
+        // rider to the apron, the dorm deck's own pour feeds the revert
+        // counter, and the gate's gap (the reference set's continuous-line bar —
+        // a gap through a window, answered in the campus's own architecture)
+        // carries the rider out the far side to the east bound. The objectives
+        // REUSE established ids (the OBJ_TARGETS table stays pinned — no new
+        // gate ships with a new park): the grab rides the park's own roof steel
+        // (the stage rail's own precedent, #10939 — the campus DOES add steel
+        // of its own, two rails under the existing coping laws), rev3 is the
+        // deck and roof's own pours (the established geography-free counter),
+        // and mega2 is the park's own launches — the roof-end drop and the
+        // dorm's east pour feed the geography-free counter. The clock keeps
+        // descending (18 — the ladder runs 65/60/55/50/45/40/35/30/28/26/24/
+        // 22/20/18).
+        park: 'the-campus',
+        capstone: true,
+        name: 'THE CAMPUS LINE',
+        short: 'CAMPUS',
+        time: 18,
+        blurb: 'THE GATED QUAD — climb the hall, grind the roof, ride through the gate',
+        objs: [
+            { id: 'railGrab', name: 'HOLD THE ROOF · RAIL GRAB',       short: 'ROOF GRAB',   pts: 3400 },
+            { id: 'rev3',     name: 'DECK AND ROOF POURS · 3 REVERTS', short: 'POUR ×3',     pts: 4000 },
+            { id: 'mega2',    name: 'ROOF-END DROPS · 2 MEGA AIRS',    short: 'ROOF ×2',     pts: 4800 },
         ],
     },
 ]

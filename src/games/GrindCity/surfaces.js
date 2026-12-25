@@ -25,11 +25,11 @@
 // so a district's palette tints the texture's own speckle and joints with
 // it: brick reads brick, not red concrete.
 
-import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, LOT_LOOK, TERMINAL_LOOK, YARDS_LOOK, CREST_LOOK, SPEEDWAY_LOOK, AMPH_LOOK, BATHS_LOOK, COMMONS_WALKERS } from './ambience.js'
+import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, LOT_LOOK, TERMINAL_LOOK, YARDS_LOOK, CREST_LOOK, SPEEDWAY_LOOK, AMPH_LOOK, BATHS_LOOK, CAMPUS_LOOK, COMMONS_WALKERS } from './ambience.js'
 import {
     RAILS, railClosest,
     SPOT, LEDGE_Y, LEDGE4, SHELF3, DECK5, CURB5, BANK2, BERM4, MOUND5, RAMP5,
-    WESTBANK1, DROPIN1, QUARTER1, APRON1, POOL12, SPRING12,
+    WESTBANK1, DROPIN1, QUARTER1, APRON1, POOL12, SPRING12, HALL13, DORM13, GATE13,
 } from './park.js'
 
 // The ground hash — art.js's n2, single-sourced here so the law module and
@@ -66,6 +66,7 @@ const ss = (a, b, x) => {
 // edge is the plaza's own ground — the default language, byte-identical to
 // what it was before.
 export function districtAt(x, z) {
+    if (x >= CAMPUS_LOOK.footprint.x0 && x < CAMPUS_LOOK.footprint.x1 && z > CAMPUS_LOOK.footprint.z0 && z < CAMPUS_LOOK.footprint.z1) return 'campus'
     if (x >= BATHS_LOOK.footprint.x0 && x < BATHS_LOOK.footprint.x1 && z > BATHS_LOOK.footprint.z0 && z < BATHS_LOOK.footprint.z1) return 'baths'
     if (x >= AMPH_LOOK.footprint.x0 && x < AMPH_LOOK.footprint.x1 && z > AMPH_LOOK.footprint.z0 && z < AMPH_LOOK.footprint.z1) return 'amphitheatre'
     if (x >= SPEEDWAY_LOOK.footprint.x0 && x < SPEEDWAY_LOOK.footprint.x1 && z > SPEEDWAY_LOOK.footprint.z0 && z < SPEEDWAY_LOOK.footprint.z1) return 'speedway'
@@ -361,6 +362,41 @@ function bathsLaw(x, z, rgb) {
     }
 }
 
+// #11141 — the campus' surface language: brick reads brick, the quad reads
+// tended, the gate reads laid stone. The brick's mortar joints ride the
+// hall's and the dorm's footprints (the tile grout's own law — one darkened
+// vertex row per course line, cool and slightly darker, #8840's seam: brick
+// reads brick, not red concrete); the quad's autumn gold wears the mower's own
+// pass (one subtle darker band per 4 m across the z, worn unevenly by the
+// ground hash — a tended quad against a wild field); and the gate's cool stone
+// wears its flag's joints at the threshold. The base pours (concreteColor's
+// lawn gold, brick oxide and gate stone) set the colour; this ages it.
+function campusLaw(x, z, rgb) {
+    // the brick's mortar joints — the hall's and the dorm's course grid (the
+    // modulo normalized positive: the campus straddles z −30..30 and JS keeps
+    // the dividend's sign, so a raw % would mirror the grid south of zero)
+    const inBrick = (x > HALL13.x0 - 0.6 && x < HALL13.x1 + 0.6 && z > HALL13.z0 - 0.6 && z < HALL13.z1 + 0.6)
+        || (x > DORM13.x0 - 1 && x < DORM13.x1 + DORM13.pour + 1 && z > DORM13.z0 - 1 && z < DORM13.z1 + 1)
+    if (inBrick) {
+        const jx = Math.abs((((x % 1.2) + 1.2) % 1.2) - 0.6)
+        const jz = Math.abs((((z % 1.2) + 1.2) % 1.2) - 0.6)
+        if (jx < 0.13 || jz < 0.13) { rgb.r *= 0.87; rgb.g *= 0.85; rgb.b *= 0.84 }
+    }
+    // the quad's mown lawn — the mower's pass, worn unevenly by the hash
+    // (z + 48 keeps the phase positive across the footprint's z bounds)
+    const lanePhase = Math.abs(((z + 48) % 4) - 2)
+    if (lanePhase < 1.0) {
+        const wear = 0.3 + h2(Math.round(x * 1.1) + 307, Math.round(z * 4) + 41) * 0.4
+        const t = (1 - lanePhase) * wear * 0.10
+        rgb.r *= 1 - t; rgb.g *= 1 - t * 0.9; rgb.b *= 1 - t * 0.7
+    }
+    // the gate's paving — the threshold's laid stone, its flag's joints
+    if (x > GATE13.x0 - 0.6 && x < GATE13.x1 + 0.6 && z > GATE13.z0 && z < GATE13.z1) {
+        const jz = Math.abs((((z % 2) + 2) % 2) - 1)
+        if (jz < 0.1) { rgb.r *= 0.90; rgb.g *= 0.90; rgb.b *= 0.92 }
+    }
+}
+
 // ── the transition stain (#8840 item 2) — every district, terminal never ─
 // The arc under a coping's crest is the one every landing walks: the
 // transition face (sloped ground within reach of a coping, below its
@@ -523,6 +559,7 @@ export function surfaceLaw(x, z, y, slope, rgb) {
     else if (key === 'speedway') speedLaw(x, z, rgb)
     else if (key === 'amphitheatre') amphLaw(x, z, rgb)
     else if (key === 'baths') bathsLaw(x, z, rgb)
+    else if (key === 'campus') campusLaw(x, z, rgb)
     featureLaw(x, z, y, slope, rgb)
     transitionStain(x, z, y, slope, rgb)
     return rgb
@@ -558,6 +595,11 @@ export const STEEL_FINISH = {
     // coping stone (the tank's own weathering — the rim rail's kind 'coping'
     // reads as pale stone gone rust at the joints), the cap the low gold sun
     baths:      { bar: { color: 0x8a9490, roughness: 0.45, metalness: 0.55 }, coping: { color: 0xb0a184, roughness: 0.62, metalness: 0.20 }, cap: 0xe6c473 },
+    // #11141 — the campus' steel: dark evergreen-bronze bar over pale
+    // limestone coping (the quad's own palette — the roof's coping line reads
+    // as the block's own trim, the deck rail as the dorm's iron), the cap the
+    // academy's gold (the banner's own)
+    campus:     { bar: { color: 0x4a5a48, roughness: 0.52, metalness: 0.48 }, coping: { color: 0xd0cab8, roughness: 0.66, metalness: 0.12 }, cap: 0xc8a84a },
 }
 
 // steelFor — the finish table's entry for a rail: its district's bar/coping

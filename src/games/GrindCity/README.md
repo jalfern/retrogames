@@ -241,6 +241,53 @@ the park and every trick name are ours.
   used to be. The genre named in the brief (the reference set's second-level
   bar) is the bar for feel and breadth, never a model sheet.
 
+## THE CAMPUS — the look (#11141, the thirteenth park's look page)
+
+- **What the player should remember seeing:** the city's university in crisp
+  early-autumn late-afternoon light — a lecture hall of oxide-red brick with a
+  ramp climbing its west face to a roof the line grinds, a dorm row low and
+  long across the quad, and the campus's east wall standing with its gate
+  open: the rider rolls through the gap in the wall and out the far side, the
+  quad's autumn lawn gold between the blocks, every shadow pointing east.
+- **Technique:** full 3D at screen resolution (GRIND CITY's own technique).
+  One analytic height field like every park: the first BUILT park — discrete
+  blocks the ground pours up into (the hall's banded plate and its smoothstep
+  west ramp, the dorm's pour-deck), a wall the ground raises across the east
+  approach with a gate's gap left flat through it, and the quad's flat between
+  them. The hall roof's coping IS the park's steel: the existing coping law
+  carries the grind on a rim rail instance of the park's own (no new steel
+  CATEGORY ships — the stage rail's precedent, #10939), plus the dorm deck's
+  own coping; nothing is a prop the physics cannot read.
+- **Palette and light:** the hour of the last lecture — a deep clean blue
+  autumn sky overhead fading pale at the horizon, the sun low and warm in the
+  west-southwest through crisp air: the brick at its most saturated oxide-red,
+  the quad's lawn autumn-gold, the evergreens' dark held against the sky,
+  limestone coping and trim pale, the gate's cap cool grey stone. It never
+  wears the baths' chalk tile and worn turquoise under a pale tin sky (the
+  campus is brick and lawn under autumn's deep blue), the commons' open green
+  (the campus's green is a quad hemmed by blocks, not a field), the crest's
+  cool morning stucco cream (the campus's afternoon brick reads warm, not
+  stucco), the viaduct's overcast white or the speedway's bleached noon (the
+  sameness test, ART.md Rule 3).
+- **The one thing that gets real care:** the gate — the wall's gap the line
+  rides through, the campus's own threshold: the cool grey cap catching the
+  low sun, the jambs worn pale by a generation of boards passing through, the
+  quad's gold opening on the far side. The reference set's continuous-line bar
+  (a gap through a window) answered in the campus's own architecture.
+- **What it must not look like:** SSX (snow fields and wide fast lines — the
+  campus is a built civic ground of tight blocks) and TIDAL RUSH (water and
+  sunset gloss — the campus is dry brick and lawn, no water anywhere). Within
+  GRIND CITY it never wears the terminal's terrazzo gold transit hall (the
+  campus is brick academic blocks around a green quad, not a gold concourse),
+  the commons' open lawn as ground (the campus's lawn is the quad between
+  blocks, hemmed by brick), nor the crest's terraced hillside (the campus is
+  flat ground with discrete blocks, not a climb).
+- **Ours:** the campus, its hall, its gate and its quad are our own — the
+  city's university at its east edge, where the bricks were laid and the quad
+  was planted. The genre named in the brief (the reference set's second-level
+  bar and its continuous-line clip) is the bar for feel and breadth, never a
+  model sheet.
+
 ## THE ROAD WEARS ITS OWN (#10512 — the look axis: the ring road's band furniture rides the shelf, lane b)
 
 The ring road's band wore nothing but paint between its two travel lanes: no
