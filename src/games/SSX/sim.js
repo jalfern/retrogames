@@ -177,6 +177,28 @@ export const ROSTER = [
 ]
 export const RIDER_COLORS = [0x3ec8ff, 0xff4fa3, 0xffc23e, 0x7bff5e, 0xb381ff, 0xff7a3e, 0xff4646, 0x3effd8]
 
+// Scout round 26 (#11045): the board rack. The original strapped a board on
+// before the drop and the board's type moved the ride — Prima's guide splits
+// them three ways: Freestyle for routes with sudden turns and trick
+// opportunities, Alpine for the quick downhill, BX between the two. The mod
+// rides the SAME three axes the roster classes use (top/spin/tuck),
+// MULTIPLIED onto the picked seat's class stats, so rider identity and board
+// choice stack instead of replacing each other. `gate` is an index into
+// progress.js RANKS (the original's rank ladder opened boards; two ride from
+// the first boot, the third is earned) — the component tests the gate, the
+// sim applies whatever id it is handed, the venue law's shape (#9023).
+export const BOARDS = [
+    { id: 'FREESTYLE', label: 'FREESTYLE', mod: { top: 0.96, spin: 1.08, tuck: 1.0 }, blurb: 'TURNS + TRICK LINES', gate: 0 },
+    { id: 'BX', label: 'BX', mod: { top: 1.01, spin: 1.02, tuck: 1.0 }, blurb: 'A BALANCE OF BOTH', gate: 0 },
+    { id: 'ALPINE', label: 'ALPINE', mod: { top: 1.06, spin: 0.94, tuck: 1.03 }, blurb: 'THE QUICK DOWNHILL', gate: 1 },
+]
+export function boardById(id) { return BOARDS.find((b) => b.id === id) || null }
+export function boardStats(stats, id) {
+    const b = boardById(id)
+    if (!b || !stats) return stats
+    return { top: stats.top * b.mod.top, spin: stats.spin * b.mod.spin, tuck: stats.tuck * b.mod.tuck }
+}
+
 // #7580: the argument is SECONDS (the HUD passes g.heatT / 60), not ticks —
 // the old body read it as ticks, so the race clock swept integer seconds
 // through the hundredths field and never rolled a minute.
@@ -229,6 +251,12 @@ export function makeGame(mode = 'race', seed = 0, riderId = 0, opts = {}) {
     // are single-rider, so a 2P session practices via freeride instead.
     const twoP = !!opts.twoP && mode !== 'warmup'
     const p2pick = ROSTER[(riderId + 1) % ROSTER.length] || ROSTER[0]
+    // #11045: the picked board's mod stacks onto the human seats' class stats
+    // once, here — loadHeat carries r.stats across heats (its newRider call
+    // re-reads r.stats), so the rack is chosen on the select screen and rides
+    // the whole session's book. Unknown/absent id: byte-identical to before.
+    const board = boardById(opts.board)
+    const seatStats = (pick) => boardStats(pick.stats, board ? board.id : null)
     // #8002 item 5: the warmup rides the opening of the course you are about
     // to race, cut short at a practice line — solo, no clock against you,
     // nothing banked. The component chains the first race of the session off
@@ -251,6 +279,7 @@ export function makeGame(mode = 'race', seed = 0, riderId = 0, opts = {}) {
         // session hears the stick/chip verbs, not the keyboard's Z/C/X/SHIFT.
         touch: !!opts.touch,
         venue: venueOk ? venue.id : null,
+        board: board ? board.id : null, // #11045: which rack the human seats strapped on
         heat: 0, course: mode === 'warmup' ? buildWarmupCourse(courseIdx) : buildCourse(courseIdx),
         phase: 'count', count: 180, runT: 0, heatT: 0,
         // #7990: freeride is the practice ride — one rider, the whole mountain,
@@ -261,11 +290,11 @@ export function makeGame(mode = 'race', seed = 0, riderId = 0, opts = {}) {
         // first to the line ends the session and books BOTH seats' totals.
         riders: mode === 'freeride'
             ? (twoP
-                ? [newRider(0, true, 2, pick.stats), newRider(1, true, 2, p2pick.stats)]
-                : [newRider(0, true, 2, pick.stats)])
+                ? [newRider(0, true, 2, seatStats(pick)), newRider(1, true, 2, seatStats(p2pick))]
+                : [newRider(0, true, 2, seatStats(pick))])
             : mode === 'warmup'
-                ? [newRider(0, true, 2, pick.stats)]
-                : Array.from({ length: 6 }, (_, i) => newRider(i, twoP ? i < 2 : i === 0, twoP && i < 2 ? 2 : (mode === 'showoff' ? i * 2 : (i === 0 ? 2 : i - 1)), i === 0 ? pick.stats : twoP && i === 1 ? p2pick.stats : null)),
+                ? [newRider(0, true, 2, seatStats(pick))]
+                : Array.from({ length: 6 }, (_, i) => newRider(i, twoP ? i < 2 : i === 0, twoP && i < 2 ? 2 : (mode === 'showoff' ? i * 2 : (i === 0 ? 2 : i - 1)), i === 0 ? seatStats(pick) : twoP && i === 1 ? seatStats(p2pick) : null)),
         heatResults: [], standings: [0, 0, 0, 0, 0, 0],
         // #7989: tournament totals — loadHeat rebuilds the riders per heat
         // (tricksLanded/crashes reset to 0), so the end summary reads these

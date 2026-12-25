@@ -163,13 +163,14 @@
     ]
   },
   "SSX": {
-    "last": "2026-12-25T04:39:15Z",
-    "found": 0,
-    "note": "scout (SCOUT SSX round 25, #10983, slot c): played as a player - desktop 1280x720 FULL quality (attract cycle, six distinct messages; the 8-card select with earn-locks; the warmup slope with the instructor; a ridden HEAT 1 with ollies, grabs, flips and boost; both standings interludes; the champion sheet with its earned-rider row; SHOWOFF against the house; FREERIDE to its sheet) AND phone 390x844 with real CDP touch (tap-to-start, card tap, the FULL PAD stick and JUMP/GRAB chips, a ridden race) plus an 844x390 landscape taste leg - zero page errors on every leg. Found 0: the field is on screen when the ride is clean (36-sample screenList probe: mean 1.9 rivals visible, 3.4 within 60 m - the empty-field frame was a post-crash artifact), the phone GRAB chip latches through the round-21 pulse law on the full pad (2 of 3 air attempts banked INDY AIR), every mode and progression flow is reachable, and the visual candidates died on inspection (the dark finish peak is peakRock in hemi shadow under the #6916 facet law; the champion headline repeat is wording; the landscape footer is shell law logged in round 24). The written list stays spent; the picker rotates.",
+    "last": "2026-12-25T08:29:33Z",
+    "found": 1,
+    "note": "scout (SCOUT SSX round 26, #11045, slot a): played as a player - desktop 1280x720 (attract; the 8-card select with earn-locks; the warmup slope; a ridden HEAT 1 with ollies, grabs, spins, flips, tuck, boost and punch; a wall test; the standings and champion sheets) AND phone 390x844 with real CDP touch (tap-to-start, the rack's tap path, card tap, a ridden SHOWOFF run) plus board-rack verification legs - zero page errors on every leg. Found 1, built 1: SHIPPED - the board rack. The original strapped a board on before the drop and its type moved the ride (IGN: two starter boards, nine unlockable per character up the rank ladder; Prima: Freestyle for sudden turns and trick lines, Alpine for the quick downhill, BX between). Our rider classes carried stats but nothing else moved the ride. Built: BOARDS in sim.js (FREESTYLE/BX/ALPINE mods multiplied onto the picked seat's class stats - rider identity and board stack), a rank-gated rack on the select screen (two boards open, ALPINE opens at ROOKIE; B cycles, a tap picks, a locked tile refuses with the blip), the pick persisted per device (ssx.board.v1, guarded), the picked card's stat bars reading the board-stacked stats, and the board riding warmup/heats/showoff/freeride through makeGame opts (online excluded - one sim per room). Verified: 651/651 ssxcheck, clean build, live legs - cycle FREESTYLE->BX, locked ALPINE refuses, probe board=BX on the ride, pick survives reload, phone tap path picks and rides. Dropped candidates: wall-ride (unverified for SSX 2000 - the searches answered with Tony Hawk's wall-ride, another game's law, and our wall crash is deliberate sim law); adaptive music (a Tricky feature, uncertain in SSX1).",
     "issues": [
       "#10689",
       "#10774",
-      "#10983"
+      "#10983",
+      "#11045"
     ]
   },
   "Myst": {

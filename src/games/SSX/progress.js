@@ -14,7 +14,7 @@
 // guarded); a missing or corrupted book falls back to the starters — the
 // ladder never takes a rider back and never bricks the select.
 
-import { ROSTER, CFG, PLACE_PTS } from './sim.js'
+import { ROSTER, CFG, PLACE_PTS, BOARDS } from './sim.js'
 import { venueById } from './course.js'
 
 export const UNLOCK_KEY = 'ssx.riders.v1'
@@ -113,6 +113,31 @@ export function saveVenues(ids) {
             localStorage.setItem(VENUE_KEY, JSON.stringify([...new Set(ids)]))
         }
     } catch { /* the session keeps them; the disk does not */ }
+}
+
+// #11045 scout round 26: the board rack's memory. The original's rack hung on
+// the rider and opened with rank; ours is one pick per device in the same
+// guarded-localStorage shape as the rest of the books: a missing or corrupted
+// entry is simply no pick yet — the rack's first board, never a brick.
+export const BOARD_KEY = 'ssx.board.v1'
+
+export function loadBoard() {
+    try {
+        if (typeof localStorage !== 'undefined') {
+            const raw = localStorage.getItem(BOARD_KEY)
+            if (raw) {
+                const id = JSON.parse(raw)
+                if (typeof id === 'string' && BOARDS.some((b) => b.id === id)) return id
+            }
+        }
+    } catch { /* private mode, a stale book — the first board rides */ }
+    return BOARDS[0].id
+}
+
+export function saveBoard(id) {
+    try {
+        if (typeof localStorage !== 'undefined') localStorage.setItem(BOARD_KEY, JSON.stringify(id))
+    } catch { /* the session keeps it; the disk does not */ }
 }
 
 // #7294 scout: the freeride memory book. The practice ride's whole purpose is
