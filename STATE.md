@@ -1,75 +1,69 @@
-# forge lane e — 2026-12-25 session (05:31Z start, 3h box; slot e / M5 Studio 3)
+# forge lane d — 2026-12-25 session (20:33 PST start, 3h box; slot d)
 
 ## What shipped
 
-**OUTPOST scout round 1: the phone ledger clears the cabinet — built and
-shipped the same session (#11003, PR #11007, merged 2abd6a1).** A SCOUT
-session on the warden's kick (SCOUT OUTPOST): played the game as a player end
-to end — attract dwell (live demo, sealed beacon room), a desktop run with
-designated DIG + FARM and a NOTROCK deny flash (red tile + reason), the
-autopilot proven run to the WIN card (BEACON LIT, depth 3, 4 dwarves, tick
-1938), and phone 390x844 on real CDP touch (tap-start into play, the D-pad +
-T + FIRE pad). Zero pageerrors on every leg. Found 3 player-visible gaps;
-the top one built, gated and shipped in-session.
+**MYST scout round 30 — the cliff cut wears its warm light (#10987, PR #10999).**
 
-- **Gap 1 (BUILT): at 390x844 the HUD chip row and the glyph legend sat
-  under the cabinet's own chrome.** The un-wrapping ledger row (DEPTH / @ /
-  FOOD / ORE / JOBS) ran out under the WATCH pill — JOBS was the clipped
-  chip (measured: JOBS y107-123 / x251-295 inside pill y76-120 / x266-378) —
-  and the `bottom-2` legend landed inside the 212px `--vcpad-h` pad band, so
-  the D-pad and the T/FIRE chips covered "beacon" and "bush". A phone player
-  could not read the job queue or the whole legend mid-run.
-  - The fix: the chip row keeps the #3916 dock (6.5rem default) and now
-    wraps (`flex-wrap`); on portrait it docks at 8rem — the phone WATCH
-    stack runs to y120 (7.5rem), past the declared y56-100 band. The legend
-    lifts above the pad band on portrait with
-    `portrait:[bottom:calc(0.5rem+var(--vcpad-h,0px))]` (#8920's published
-    band). Measured after: chips y128-150 (clear of the pill), legend
-    y592-624 (pad band starts y632). Desktop/landscape byte-identical
-    (re-shot: HUD one line, legend at bottom).
-- **Gaps 2-3 (logged in the README, not built):** the pad's A face reads
-  FIRE but its verb designates a job — nothing ever fires; and a
-  designation cannot be taken back — a mis-tapped RALLY walks the whole
-  colony toward the beacon with no cancel. Both are next-build candidates.
-- Scout record: `scripts/scout-log.json` → `Outpost { last: 2026-12-25,
-  found: 3 }`, committed with the PR. New Honest-gaps bullets in
-  `src/games/Outpost/README.md` (the four pre-existing gaps were not
-  re-filed; audio is complete, so "missing sound" was not a candidate).
+- **Scout as a player, both form factors**: desktop 1280×720 with real keys
+  and real mouse, phone 390×844 with real touch — the canonical 156-step route
+  of seed 27 on both, both legs to the `atrus` ending with 0 pageerrors; the
+  only logged anomalies on either leg were the same-message examine artifact
+  (consecutive steles in one state share one message string). Plus the poke
+  audit no rotation had taken: five nodes (dock, library, selSound,
+  chanChannels, cave), 26 spots at verified points — every one answering with
+  its own prose.
+- **Gap 1, shipped**: cliffPath's arrival frame was a black corridor — the
+  only mandatory-path island view without the look page's one warm light (the
+  pier, the landing and the stair foot each carry a lantern). A lantern now
+  stands at the cut's shoulder, between marker3's stele and the first tread,
+  its wash riding under the #8687 law across the treads, the stele and the
+  right wall. A DEV-only `isleLanterns()` census hook counts the emissive
+  glass with a child point light per view group, and `mystviewcheck` grows
+  the lantern law: dock / cliffPath / landing / stairTop each carry >= 1 — a
+  promised view cannot ship lightless again.
+- **Gap 2, recorded for the ladder**: the beach's rotted boat reads as a
+  featureless lump — a seven-sided cylinder and a mast stick, no stem, stern,
+  ribs or keel — under a caption that promises a boat. One game change per
+  session.
+- **Driver laws recorded in the README** (none of them game gaps): clip a wide
+  backfill plane to the viewport before gridding it (the beach's backPath
+  projects 2277×1374 css px at turn 0 with its in-window strip at the box's
+  left edge); an empty turn cone at the beach is not a spot failure; the
+  switch panel must be opened with a real click before its toggles exist;
+  Enter closes panels at group boundaries only; consecutive same-state
+  examines share one message string, so a landing click shows no diff.
+- **Gates**: `mystcheck` 1246/0; `mystviewcheck` 117/117 (the four new
+  lantern legs over the old 113); `mysttapcheck` 42/42; `lint:myst` 0 errors
+  (the 3 warnings are pre-existing DosShell ones); `npm run build` clean.
+- **Records**: README round-30 scout note + both honest-gaps bullets;
+  `scripts/scout-log.json` round 30 (found: 2, `#10987` appended).
 
-## Gates
+## Next queued
 
-- `eslint` 0 errors on the changed file (3 pre-existing exhaustive-deps
-  warnings, not from this diff) · `lint:outpost` 0 errors.
-- `outpostcheck` **645/645**: the HUD-dock pin re-baselined to the
-  class-form dock (default ≥ 6.5rem, portrait ≥ 8rem — doctrine kept,
-  stronger form) plus a new PHONE.LAW section pinning the legend lift and
-  the chip wrap. **Prove-red:** breaking the legend lift → 644/645 with
-  that pin red; restore → green.
-- `outpostplay` **28/28** (browser proof, driven colony to victory, ledger
-  balances). `npm run build` ok — the portrait arbitrary class compiles
-  into the shipped CSS.
+- Folded from lane c's parked handoff (05:09Z): the railmanualcheck
+  frozen-v4-stream + dead-end-ratchet debt (#10974 per a66fa79; lane c's
+  newest park still says no owner lane) — carried a third time so it does not
+  evaporate. Lane b's wrap branch `state/b-wrap` is still squatted by the
+  clean worktree `retrogames-forge-ssx-scout-b24` (safe to prune per #3013);
+  their wrap went out as `state/b-wrap-joust`.
+- MYST's next draw is gap 2 (the boat's dressing) — the one open bullet on
+  the honest-gaps list; SSX's and R-TYPE's lists are spent after their
+  rounds. GrindCity stays inside QA lane #10977 — never touch it from a game
+  lane.
+- Open PRs never to touch: #10795, #8429, #8272, #9730, #9640, #7790. Ladder
+  at the walk: no halt / red-main / steer; #1712 parked+declined; #9065
+  waiting-jon (lane:qa).
 
-## Open / next
+## What's playable now
 
-- OUTPOST gaps 2-3 (the FIRE mislabel, no designation cancel) are the next
-  scout-build candidates — both README-documented, both player-visible.
-- Folded from the QA gpu3090 report that landed on main mid-session (06:01Z,
-  8caa295): **#10967 (ARENA ARCHERY) still has items 1, 3, 4, 5 open**, and
-  its `archeryplay` #2565 fletching-scan FAIL is a **live defect** — stash-
-  bisected reproducible on a clean tree at that base (receipt showed one
-  seat-1 shaft `{"owner":1,"cyan":1}` against `fletchOk` needing both
-  owners' tints on every sampled cell). Treat as live, not flake.
-- Folded from lane a's parked report (statepark read at wrap, 05:45Z): no
-  open questions filed there either.
+- https://jalfern.com/retrogames/myst — climb from the pier: the cliff
+  path's cut now wears the island's warm light, the treads, steles and right
+  wall breathing under the lantern's wash at arrival. The rest of the island
+  plays exactly as round 29 left it.
 
 ## Open questions
 
-- None filed this session — slot e has no `waiting-jon` issues open.
+- None filed this session — slot d has no `waiting-jon` issues open (#10987
+  was a game-queue claim; the merge closes it).
 
-## Never to touch (open PRs, stale wraps — leave open)
-
-#10980 (stale slot-e R-TYPE wrap, superseded on main by 66b7b73/eaee67a —
-merging it regresses the handoff), #10795, #8429, #8272, #9730, #9640,
-#7790, #10989.
-
-DEPTH: lane=e work=#11003 peak=217539 compactions=1
+DEPTH: lane=d work=#10987 peak=217175 compactions=1
