@@ -2417,15 +2417,17 @@ if (!SKIP_BROWSER) {
                 await new Promise(r => setTimeout(r, 200))
                 const posts = T.signPosts()
                 // walk north until deep in tile (13,4) so the facing tile is the
-                // (13,3) sign, then press A for real: the bubble must carry the
-                // shrine text — and the post list must name the tile it read from
+                // (13,3) sign, then tap A for real (#3148's tap-vs-hold split: the
+                // press arms the grip, the RELEASE pays — press, release, read):
+                // the bubble must carry the shrine text, and the post list must
+                // name the tile it read from
                 for (let i = 0; i < 200; i++) {
                     T.step(1, { up: true })
                     const h = T.heroPos()
                     if (h.y <= 77 && Math.floor(h.x / 16) === 13) break
                 }
-                T.step(1, {})
                 T.step(1, { a: true })
+                T.step(1, {})
                 const m = T.msg()
                 return { posts, msg: m && m.text, hero: T.heroPos() }
             })
