@@ -53,6 +53,44 @@ const TORCH_PTS = [
     [PXW - CW + 1, 3 * CW + 12], [PXW - CW + 1, 9 * CW + 12],
 ]
 
+// #10923: stepped pixel lights. The flames are pixel columns, so the light
+// around them must be pixels too — a radial falloff quantized into alpha
+// tiers, checker-dithered on the tier seams, pre-rendered once per
+// (colour, radius, alpha) and blitted 1:1. The smooth gaussian smudges they
+// replace were the last non-pixel mark-making in the scene, against a look
+// page whose technique line is "pixel sprites and hashed masonry … no 3D,
+// no vector lines".
+const poolCache = new Map()
+const poolSprite = (rgb, radius, alphaMax, tiers = 5, block = 2) => {
+    const key = rgb + '|' + radius + '|' + alphaMax + '|' + tiers
+    let cv = poolCache.get(key)
+    if (cv) return cv
+    const n = Math.ceil((radius * 2) / block)
+    cv = document.createElement('canvas')
+    cv.width = cv.height = n * block
+    const c = cv.getContext('2d')
+    const ctr = (n * block) / 2
+    for (let by = 0; by < n; by++) {
+        for (let bx = 0; bx < n; bx++) {
+            const dx = (bx + 0.5) * block - ctr, dy = (by + 0.5) * block - ctr
+            const d = Math.hypot(dx, dy)
+            if (d > radius) continue
+            // band 0 = the centre disc at full alpha; each outward band steps
+            // down one tier. Checker cells on a band's outer half drop to the
+            // next tier, so every seam is a dithered check, never a hard ring.
+            const t = (d / radius) * tiers
+            const band = Math.floor(t)
+            const drop = ((bx + by) & 1) === 0 && t - band < 0.5 ? 1 : 0
+            const a = alphaMax * (1 - (band + drop) / tiers)
+            if (a < 0.004) continue
+            c.fillStyle = 'rgba(' + rgb + ',' + a.toFixed(3) + ')'
+            c.fillRect(bx * block, by * block, block, block)
+        }
+    }
+    poolCache.set(key, cv)
+    return cv
+}
+
 const P1_KEYS = { l: 'ArrowLeft', r: 'ArrowRight', u: 'ArrowUp', d: 'ArrowDown', f: 'Space' }
 const P2_KEYS = { l: 'KeyA', r: 'KeyD', u: 'KeyW', d: 'KeyS', f: 'KeyF' }
 const KEY_SET = new Set([...Object.values(P1_KEYS), ...Object.values(P2_KEYS)])
@@ -106,6 +144,7 @@ const ArenaArcheryGame = () => {
         const bg = document.createElement('canvas')
         bg.width = PXW; bg.height = PXH
         const bgx = bg.getContext('2d')
+        bgx.imageSmoothingEnabled = false
         let bgDirty = true
 
         let arenaIdx = 0
@@ -294,11 +333,9 @@ const ArenaArcheryGame = () => {
             // dark eclipse (the cut was the sky's own colour). Now the dark
             // side is a warm-shadow navy so the lit sliver reads as moonlight.
             const mx = PXW * 0.8, my = PXH * 0.2
-            const halo = bgx.createRadialGradient(mx, my, 2, mx, my, 34)
-            halo.addColorStop(0, 'rgba(255, 236, 200, 0.55)')
-            halo.addColorStop(1, 'rgba(255, 236, 200, 0)')
-            bgx.fillStyle = halo
-            bgx.fillRect(mx - 34, my - 34, 68, 68)
+            // #10923: stepped halo — 4 alpha tiers with a checker-dithered seam,
+            // pre-rendered; the smooth radial was airbrush on a pixel sky.
+            bgx.drawImage(poolSprite('255,236,200', 34, 0.55, 4), (mx - 34) | 0, (my - 34) | 0)
             bgx.fillStyle = '#f5e7c8'
             bgx.beginPath(); bgx.arc(mx, my, 9, 0, Math.PI * 2); bgx.fill()
             bgx.fillStyle = '#161c33'
@@ -474,11 +511,9 @@ const ArenaArcheryGame = () => {
             banner(6 * CW + 5, CW, '#7e3540', '#5a2730')
             banner(13 * CW + 5, CW, '#2f6b7a', '#22505c')
             const sconce = (sx, sy) => {
-                const pg = bgx.createRadialGradient(sx, sy, 2, sx, sy, 34)
-                pg.addColorStop(0, 'rgba(255, 170, 80, 0.16)')
-                pg.addColorStop(1, 'rgba(255, 170, 80, 0)')
-                bgx.fillStyle = pg
-                bgx.fillRect(sx - 34, sy - 34, 68, 68)
+                // #10923: stepped warm pool (5 tiers, checker-dithered seams) —
+                // the light sits ON the masonry as pixels, not pasted over it.
+                bgx.drawImage(poolSprite('255,170,80', 34, 0.16), sx - 34, sy - 34)
                 bgx.fillStyle = '#23283c'
                 bgx.fillRect(sx - 2, sy + 2, 5, 6)
                 bgx.fillStyle = '#3a3f58'
@@ -703,11 +738,11 @@ const ArenaArcheryGame = () => {
                 const [tx, ty] = TORCH_PTS[i]
                 const fl = hash2(i * 31 + 5, g.tick >> 2)
                 const fl2 = hash2(i * 57 + 11, (g.tick >> 2) + 1)
-                const gg = ctx.createRadialGradient(tx, ty - 2, 2, tx, ty - 2, 30)
-                gg.addColorStop(0, 'rgba(255, 170, 80, ' + (0.10 + fl * 0.05).toFixed(3) + ')')
-                gg.addColorStop(1, 'rgba(255, 170, 80, 0)')
-                ctx.fillStyle = gg
-                ctx.fillRect(tx - 30, ty - 32, 60, 60)
+                // #10923: the breathing glow is one of three pre-rendered
+                // stepped-brightness tiers blitted 1:1 — same hash, same
+                // freeze-on-pause, one drawImage instead of a live gradient.
+                const tier = fl < 0.34 ? 0 : fl < 0.67 ? 1 : 2
+                ctx.drawImage(poolSprite('255,170,80', 30, 0.10 + tier * 0.025), tx - 30, ty - 32)
                 const h = 4 + Math.floor(fl * 3)
                 const wx = Math.floor(fl2 * 3) - 1
                 ctx.fillStyle = '#ff5d2e'
