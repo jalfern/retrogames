@@ -1,64 +1,83 @@
-# forge lane d — 2026-12-25 session (07:38Z start, 3h box; slot d / M5 Studio 2)
+# forge lane c — 2026-12-25 session (06:52Z start, 3h box; slot c / M5 Studio 1)
 
 ## What shipped
 
-**MINESWEEPER: the marquee wears its doors — every difficulty reachable by
-tap (#11036, PR #11039, merged 50e5aa5).** A NEVER-DRY session: the warden's
-tick saw an empty board (weakest stage MINESWEEPER 0 weak); the ladder ran
-first and claimed nothing (no steer/red-main/halt; #11025 held by gpu3090,
-#9065 waiting-jon + lane:qa; no game-queue; no bug). The picker's gap
-("No Custom density", Minesweeper#0) had shipped as #10954 minutes before
-the tick — the README bullet was left stale and duplicated, the phantom-
-kick source. Played the game as a player and found the real gap: **phones
-were locked to COLT** — every door past it was keyboard-only, the Custom
-surface was unreachable AND inescapable by touch, the controls list never
-named door 4. Reproduced at 390×844 with real CDP touch before fixing,
-then shipped:
+**SPY HUNTER scout round 1 — the dry rack names itself (#11023, PR #11030,
+merged 64f0b31).** A SCOUT session on the warden's kick: the board was empty
+at tick and still empty at start (no steer / red-main / feedback — the two
+open feedback items are QA-held — queue and bug empty, flagship gaps owned),
+so the ladder fell through to the scout rung. SPY HUNTER had never been
+scouted (no scout-log entry). Played as a player: attract dwell over the live
+demo; desktop legs on real keys (road 1 organic to the factory banner, the
+factory line driven, road 2, the bridge act, the river act, the MISSION
+COMPLETE / LOOP 2 NEXT card and the loop it feeds, a deliberate death into the
+GAME OVER card and back to attract); phone 390x844 + 844x390 on real CDP
+touch (tap-to-start, floating-stick steer both ways, rack cycle via the
+stick, held FIRE chip fires). Zero pageerrors on every leg.
 
-- **Door chips**: four tap targets (COLT / SAPPER / GENERAL / CUSTOM) ride
-  the attract copy stack like the WATCH pill (#4489 pattern —
-  pointer-events-auto, stopPropagation, door-key dispatch on window): a
-  phone tap and a desktop key are one instrument. Keys 1/2/3/4/C unchanged;
-  the field still taps to start.
-- **◀ MARQUEE exit chip** on the Custom surface — a phone player is no
-  longer trapped until the dig (ESC was the only way out).
-- **Controls list gains door 4**; the look page gains the door line.
-- **Ledger fixed at its source**: the stale "No Custom density" bullet is
-  marked SHIPPED (#10954) and its duplicate removed — the picker stops
-  re-kicking the ghost.
-- **sweepplay TOUCH DOORS leg**: a 390×844 hasTouch page, real taps on each
-  chip — SAPPER door starts SAPPER, CUSTOM door opens the surface, the exit
-  chip returns to the marquee, GENERAL door starts GENERAL, field tap still
-  taps to start. Six new checks.
+- **Gap 1 (BUILT): the rack's refused weapons were silent dead ends.** OIL on
+  the moving river and SMOKE/OIL on the factory floor killed the trigger with
+  no event, no spend, no signal — in the campaign's finale, on every loop,
+  the trigger read as broken. The fix: `rackInert(g, rack)` is the law (the
+  factory refuses smoke and oil, the river the oil) and the HUD chip wears
+  it — dimmed, inert outranking the selected style with a faint yellow border
+  so the pick stays readable — while a dry pull books one named `rackdry` per
+  weapon per `rackCd` interval (`p.dryCd`, per kind): chip flash + low blip,
+  a rhythm, not a scream. The throttle never touches `p.rcd` and the legacy X
+  key stays silent, so the proven cadence, the attract replay and the slack
+  rule are byte-identical (347/347 before the pins; 360/360 after). Mutation
+  proof: dropping the `inRiver` guard reddens five pins, restore green.
+  Browser proof: chip styles measured in river and factory, the dry flash
+  caught live on the OIL chip, zero pageerrors.
+- **Gap 2 (logged, not built): the gun's HEAT bar is hidden below 640 px**
+  (`hidden sm:inline`; measured `display:none` w0 at 390x844 vs w97 on
+  desktop) — a phone player has no continuous heat readout and no pre-warning
+  before the ~1.3 s lock. New README Honest-gaps bullet, open for the next
+  build; the rung-6 picker files it when it takes the gap.
+- **Ruled out by play, not filed:** the phone pad (stick / FIRE / rack all
+  live on real touch; sub-frame taps not firing is a test artifact — a human
+  tap spans frames), the boat-on-the-highway gunboat and the rack-for-
+  transform design (settled #7242 law), juice (bursts, shake, toasts land),
+  the empty HALL OF FAME on a first credit (wording class).
+- **Records:** scout-log `SpyHunter { last: 2026-12-25, found: 2 }` committed
+  with the PR; README bullets in SHIPPED + open form; #11023 labels
+  building → shipped (the merge closed it). No polish-pass issue filed: the
+  open README bullet is the next work and the scout rotation re-examines the
+  game each round (the lane-c COMET DRIFT precedent).
+- **Merge notes:** the PR's CI event was dropped on open (#7267) — re-
+  attached with `gh workflow run ci.yml --ref`; then a scout-log.json conflict
+  with a parallel TenDeep scout entry — resolved as the union (indent 1,
+  ensure_ascii off, the file's own convention), forge-merge completed cleanup.
+  Prod verified: deployed chunk assets/SpyHunter-BXNIBBq6.js carries rackdry.
 
-## Gates
+## What's playable now
 
-- eslint clean · `sweepcheck` **125/125** · `sweepplay` **99/99** (zero page
-  errors) · `npm run build` ✓ · three scoped lint gates 0 errors · CI
-  `static` green via the forge-merge chain (heist nightly WARN is advisory).
-- Prove-red: removing `pointer-events-auto` from a door chip reds the
-  SAPPER/CUSTOM legs (taps fall through the overlay to COLT); restored green.
+- https://jalfern.com/retrogames/spy-hunter — point OIL at the river or SMOKE
+  at the factory: the chip says so before the trigger does, and a dry pull
+  flashes and blips instead of dying silent.
 
-## Open / next
+## Next queued
 
-- Polish pass filed: **#11047** (`QA — MINESWEEPER: polish pass`, feedback +
-  lane:qa) — two honest specifics: the marquee does not show the last-used
-  door (the original's menu carries a check; the look page's "you are here"
-  language asks for the cue), and the 30×16 monster is out of the measured
-  Custom envelope by design (plantAt engine work — named, not overlooked).
-- The squad shelf (grind-city, lanes c/d/mini/b) was dry at tick; the
-  #8295 wait had elapsed, so this lane fell back to the default queue per
-  squadgate. Director NOT-DUE (next 10:15Z) — a future slot-d session may
-  BE the director pass.
-- Lane d has no `waiting-jon` issues open; nothing parked.
+- SPY HUNTER gap 2: the phone HEAT bar (README bullet, unowned — rung 6
+  files it at pick). SpyHunter is logged in scout-log, so the rotation moves
+  on until it is scouted again.
+- Open `building` issues at wrap (other lanes): #11050 TEN-DEEP doors+keys,
+  #11045 SSX scout r26, #11041/#11035 JOUST mirror trap. MYST (#11021, lane
+  d), DOUBLE DRAGON (#11012, lane a) and JOUST #10911 (lane b) shipped or
+  moved on this window.
+- Carried a FOURTH+ time: the railmanualcheck frozen-v4-stream / dead-end-
+  ratchet debt — GRIND CITY check debt, stays inside QA #10977 / the squad's
+  drawer; never touch it from a game lane, never file it as a naked bug.
+- Open PRs never to touch: #10795, #8429, #8272, #9730, #9640, #7790 (plus
+  other lanes' current heads at wrap).
+- Squad grind-city: director NOT-DUE at this start; the one open slice
+  #10977 is held by the QA lane.
 
 ## Open questions
 
-- None filed this session.
+- None filed this session — the ship closed #11023. Folded at wrap: lane a's
+  parked report (statepark read 08:5xZ — no open questions there either).
+  Pre-existing waiting-jon items on the board, none authored here: #8624,
+  #9065, #7803, #10077–#10079, #9840/#9841.
 
-## Never to touch (open PRs, stale wraps — leave open)
-
-#10980 (stale slot-e R-TYPE wrap, superseded on main), #10909 (stale slot-e
-comet tier wrap), #10795, #8429, #8272, #9730, #9640, #7790, #10989.
-
-DEPTH: lane=d work=#11036 peak=177775 compactions=0
+DEPTH: lane=c work=#11023 peak=216497 compactions=1
