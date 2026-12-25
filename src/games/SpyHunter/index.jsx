@@ -17,7 +17,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop } from '../../utils/gameContract'
-import { W, H, PY, ROAD_L, ROAD_R, RIVER_X, CFG, RACKS, makeGame, step, stateHash, isRiver, inBridge, inRiver, scriptFor } from './sim.js'
+import { W, H, PY, ROAD_L, ROAD_R, RIVER_X, CFG, RACKS, makeGame, step, stateHash, isRiver, inBridge, inRiver, scriptFor, rackInert } from './sim.js'
 import { STAGES } from './script.js'
 import { plan, decide } from './planner.js'
 import { PRESS, MESSAGES } from './attract.js'
@@ -136,6 +136,7 @@ const SpyHunterGame = () => {
         let gs = makeGame(0)
         let raf = 0, last = 0, acc = 0
         let demoAt = 0, demoSeg = 0, toast = 0, toastMsg = '', shake = 0
+        let dryAt = null           // #11023: the rack's last dry refusal, on the world clock
         let watchMem = {}           // #7387: the WATCH autopilot's lane commitment
         let shipAt = -999          // the chute's last ship, on the world clock
         let launchAt = -999        // the car became a boat, on the world clock (#7242 stage 3)
@@ -207,6 +208,7 @@ const SpyHunterGame = () => {
                 if (e.type === 'kill') { audioController.playNoise(0.08, 0.06); burst(e.x ?? 112, e.y ?? 100, 10, e.kind === 'bonus' ? '#5df75d' : '#ffb347'); shake = 4 }
                 else if (e.type === 'fire') audioController.playTone(720, 0.03, 'square', 0.025)
                 else if (e.type === 'missile') audioController.playSweep(240, 900, 0.4, 'sawtooth', 0.06)
+                else if (e.type === 'rackdry') { dryAt = { kind: e.kind, tick: gs.tick }; audioController.playTone(150, 0.08, 'square', 0.05) }
                 else if (e.type === 'spin') { say('OIL! SPINNING!'); audioController.playSweep(500, 120, 0.6, 'sawtooth', 0.08); shake = 5 }
                 else if (e.type === 'push') { shake = 3 }
                 else if (e.type === 'cratedrop') say('CRATE AWAY — CATCH IT!')
@@ -1489,9 +1491,17 @@ const SpyHunterGame = () => {
                 if (!el) continue
                 el.textContent = rackTxt[i]
                 const on = gs.rack === i
-                el.style.borderColor = on ? '#fde047' : 'rgba(255,255,255,0.3)'
-                el.style.color = on ? '#fde047' : 'rgba(255,255,255,0.8)'
-                el.style.backgroundColor = on ? 'rgba(0,0,0,0.7)' : 'rgba(0,0,0,0.4)'
+                // #11023: a weapon the scene refuses wears its refusal on the
+                // chip, and a dry pull flashes the chip red for a few ticks so
+                // the trigger never dies in silence
+                const inert = rackInert(gs, i)
+                const dry = dryAt != null && dryAt.kind === RACKS[i] && gs.tick - dryAt.tick < 14
+                // inert outranks the selection: a chosen weapon the scene
+                // refuses still wears its refusal (a faint yellow border keeps
+                // the pick readable), and a dry pull flashes it red
+                el.style.borderColor = dry ? '#f87171' : inert ? (on ? 'rgba(253,224,71,0.5)' : 'rgba(255,255,255,0.12)') : on ? '#fde047' : 'rgba(255,255,255,0.3)'
+                el.style.color = dry ? '#fecaca' : inert ? 'rgba(255,255,255,0.35)' : on ? '#fde047' : 'rgba(255,255,255,0.8)'
+                el.style.backgroundColor = on ? 'rgba(0,0,0,0.7)' : inert ? 'rgba(0,0,0,0.25)' : 'rgba(0,0,0,0.4)'
             }
             if (h.toast) { h.toast.textContent = toastMsg; h.toast.style.opacity = toast > 0 ? '1' : '0' }
             if (toast > 0 && !pausedRef.current) toast--

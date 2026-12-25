@@ -13,7 +13,7 @@
 //   npm run huntercheck -- --mutate   # re-break the load-bearing rules;
 //                                     # a surviving mutant means a check
 //                                     # stopped touching the code
-import { makeGame, step, CFG, PY, ROAD_L, ROAD_R, stateHash, FAC_TYPES } from '../src/games/SpyHunter/sim.js'
+import { makeGame, step, CFG, PY, ROAD_L, ROAD_R, stateHash, FAC_TYPES, rackInert } from '../src/games/SpyHunter/sim.js'
 import { STAGES, L1, L2, L3, stageEvents } from '../src/games/SpyHunter/script.js'
 import { plan, decide } from '../src/games/SpyHunter/planner.js'
 import fs from 'node:fs'
@@ -417,6 +417,66 @@ section('INTERMISSION TWO — THE BRIDGE & THE RIVER (stage 3 of #7242)')
         step(g2, { f: true })
         ok(g2.oils.length === 1 && g2.oilAmmo === CFG.oilStart - 1, 'oil refused on the bridge — the bridge is the road, and road weapons are road weapons')
     }
+
+    // #11023 scout round 1: a weapon the scene refuses must SAY so. The chip
+// wears the inert state (rackInert), and a dry pull books one named rackdry
+// per interval — a rhythm, never a silent trigger and never a magazine of
+// screams. The throttle is p.dryCd and never p.rcd: the firing cadence the
+// proven campaign and the slack rule are proved against must not move.
+section('THE DRY RACK (#11023: a refused weapon names itself, on the chip and on the trigger)')
+{
+    const facIdx = STAGES.findIndex((s) => s.kind === 'factory')
+    const rivIdx2 = STAGES.findIndex((s) => s.kind === 'river')
+    const riv2 = STAGES[rivIdx2]
+    // the law table: which scenes refuse which rack weapon
+    ok(!rackInert(makeGame(0), 2) && !rackInert(makeGame(0), 3), 'rackInert refuses a road weapon on the road')
+    const facG = makeGame(facIdx)
+    ok(rackInert(facG, 2) && rackInert(facG, 3) && !rackInert(facG, 0) && !rackInert(facG, 1), 'the factory refuses smoke and oil; gun and missiles stay live')
+    const rivG = makeGame(rivIdx2)
+    rivG.stageT = riv2.bridgeTicks + 1
+    ok(rackInert(rivG, 3) && !rackInert(rivG, 2) && !rackInert(rivG, 1), 'the river refuses oil and keeps smoke live')
+    ok(!rackInert(makeGame(rivIdx2), 3), 'the bridge deck is road: oil is live on it')
+    // river: the dry pull books one rackdry per interval, spends nothing,
+    // and never touches the firing cadence
+    const g = makeGame(rivIdx2)
+    g.stageT = riv2.bridgeTicks + 1
+    g.spawnIdx = riv2.events.length
+    g.rack = 3
+    let dries = 0
+    for (let t = 0; t < 60; t++) { step(g, { f: true }); dries += g.events.filter((e) => e.type === 'rackdry' && e.kind === 'oil').length; g.events.length = 0 }
+    ok(dries >= 1 && dries <= 2, `a held dry trigger pulsed ${dries}x in 60 ticks — a rhythm, not a scream`)
+    ok(g.oilAmmo === CFG.oilStart && !g.oils.some((o) => o.mine), 'the dry river oil spent ammo or dropped a slick')
+    ok(g.player.rcd === 0, 'the dry refusal touched p.rcd — the firing cadence moved')
+    // factory: smoke and oil both refuse with a named dry
+    const gf = makeGame(facIdx)
+    gf.rack = 2
+    gf.events.length = 0
+    step(gf, { f: true })
+    ok(gf.events.some((e) => e.type === 'rackdry' && e.kind === 'smoke') && gf.smoke === CFG.smokeStart, 'the factory smoke refusal did not name itself or spent')
+    gf.rack = 3
+    gf.events.length = 0
+    step(gf, { f: true })
+    ok(gf.events.some((e) => e.type === 'rackdry' && e.kind === 'oil') && gf.oilAmmo === CFG.oilStart, 'the factory oil refusal did not name itself or spent')
+    ok(gf.player.dryCd.smoke > 0 && gf.player.dryCd.oil > 0, 'the dry throttle is not per-weapon — one weapon\'s refusal muted the next weapon\'s')
+    // empty warheads: the rack names the empty too; the LEGACY missile key
+    // stays silent — the proven campaign's path is byte-identical
+    const gm = makeGame(0)
+    gm.rack = 1; gm.missiles = 0
+    gm.events.length = 0
+    step(gm, { f: true })
+    ok(gm.events.some((e) => e.type === 'rackdry' && e.kind === 'missile') && gm.missiles === 0, 'the empty missile rack did not name itself')
+    const gl = makeGame(0)
+    gl.missiles = 0
+    gl.events.length = 0
+    step(gl, { m: true })
+    ok(!gl.events.some((e) => e.type === 'rackdry'), 'the legacy missile key booked a rackdry — the proven path moved')
+    // a live road pull books its slick and NO dry
+    const gr = makeGame(0)
+    gr.rack = 3
+    gr.events.length = 0
+    step(gr, { f: true })
+    ok(gr.events.some((e) => e.type === 'oilpop') && !gr.events.some((e) => e.type === 'rackdry'), 'a live road oil pull booked a dry — the refusal fired when there was none')
+}
 
     // the run has teeth: a passive driver (cold wheel, cold trigger) dies.
     // Deterministic — the sim never rolls a die, so this pin is a number.
