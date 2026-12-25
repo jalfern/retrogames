@@ -98,9 +98,9 @@
   "note": "scout (SCOUT TIDAL RUSH round 19, #10985, slot b): fresh ground - four legs of a plain race off the designed line on real keys at desktop 1280x720 (drifting wide of the first gate, spiralling out past reading distance, clipping a headland that bled the hull's speed 15.9->4.8, a full-throttle wrong-way run); zero pageerrors, probe read honest throughout. Found 1, built the same session: off the line the cabinet went silent about the way back - no gate in frame for seconds and the hint chip named the gate's colour and course side, never its direction from the hull - BUILT as the way-home marker (next gate projected through the eye, a chevron wakes at the frame's edge pointing the way with the distance in metres, sleeps while the buoy itself is the guide, read-distance follows the squall like the gates' own dim, wrong-way points behind the hull, render-only so the sim and the hash never see it; tidalcheck 730/730)."
  },
  "DoubleDragon": {
-  "last": "2026-12-25T03:10:12Z",
+  "last": "2026-12-25T06:32:00Z",
   "found": 0,
-  "note": "scout round 27 (#10959, slot d): played as a player - desktop 1280x720 on real keys (attract over the live demo, a Walnuts Street fight: walked the first wave in, the jab landed with the +200 popup and a staggered thug, first-timer strip clean), then site 2-1 / hideout 4-1 / Willy sampled at each head (the BOSS bar over the yard, the magazine in hand); phone 390x844 AND 844x390 on the touch path (landscape re-lays into the sanctioned side letterbox, HUD + pad-wording tip strip readable; portrait shows the #8732 ROTATE card over a keyboard-started run above the sanctioned #9218/#10073 letterbox); zero pageerrors on every leg. Found 0: ruled out the arms-up pink figure on site and yard as Marian tied at her post (#2807), the portrait ROTATE card as the #8732 driver artifact (a real tap-to-start clears it), the pad chips not painting under a keyboard start on a touch viewport as the same driver path (rounds 20-22 measured them on trusted CDP touch), and both letterboxes as the sanctioned fits (#9218, #10073, #10367); the roster, weapon wall and stage shape read true to Technos 1987 at every surface. Not re-litigated.",
+  "note": "scout round 28 (#11012, slot a): played as a player - desktop 1280x720 on real keys (attract over the live demo with its score climbing on its own, seated on ArrowRight, the #2891 movie through the MARIAN TAKEN beat to its scripted tail, 240s of blind mashing down the campaign - stage 2 at 83s on 6200, stage 3 at 162s on 11000, no death - the pause card on a real Shift+Slash and on the chrome PAUSE button with the bed stepping back, then site 2-1 / KANE / factory 3-1 / VANCE / yard 4-1 / WILLY with the magazine / ABObO / a knife walked up and thrown mid-flight / the roster rising), phone 390x844 AND 844x390 on trusted CDP touch (tap-to-start seated both orientations, movie cleared, d-pad hold-walk moved Billy x 24->90 on both, PUNCH/KICK/JUMP chips all actuated, a jump measured z 24.3 portrait / 30.77 landscape), zero pageerrors on every leg. Found 0: ruled out the ? that does not open the card under page.keyboard.press('?') as the driver delivering Slash with shiftKey false (a real Shift+/ and the chrome button both open it), the faint red OO on the yard wall as the graffiti tag DD pinned to the arena across all three hideout frames, the roster warp's shoulder-to-shoulder blob as the #10252 spawn-stack law on a DEV warp, the 1UP LIVES x2 strip as the #2874 lives flash after a hit, and both letterboxes as the sanctioned fits (#9218, #10073, #10367); stage 4 and the ending card were not re-run (the mash timed out mid-stage-3) and the ropes/ending plus #2807/#5342/#8732/#4837/#2897 stay ruled in from earlier rounds. Not re-litigated.",
   "issues": [
    "#10631",
    "#10275",
@@ -126,7 +126,8 @@
    "#10673",
    "#10697",
    "#10763",
-   "#10959"
+   "#10959",
+   "#11012"
   ]
  },
  "Emberwood": {
