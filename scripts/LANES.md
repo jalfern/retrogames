@@ -579,8 +579,12 @@ Then the rungs, in order:
                             # proves the merge is this session's). Refusal touches nothing.
                             # #3269: GitHub sometimes drops the `pull_request` event for a
                             # lane ref — after two silent polls the wait reads `static` from
-                            # the check-runs API at the CURRENT head sha. Re-attach CI with
-                            # `gh workflow run ci.yml --ref <branch>`.
+                            # the check-runs API at the CURRENT head sha. #11226: only the
+                            # PR's OWN suite's static can satisfy the gate — a dispatch run's
+                            # static is advisory (the merge gate never sees it). Re-attach CI
+                            # with `gh workflow run ci.yml --ref <branch>` for verdict
+                            # visibility; to unblock the merge, re-push or `gh run rerun <id>`
+                            # the PR's own run.
    ```
    Comment the proof on the issue: what was broken, the check that now catches
    it, and the PR number.
