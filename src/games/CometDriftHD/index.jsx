@@ -1268,6 +1268,9 @@ export default function CometDriftHD() {
                 // bumps and spins); the law's words ride the panel below.
                 if (ev.e === 'zigHint' && ev.who === 'COMET') { audioController.playTone(560, 0.09, 'square', 0.1); audioController.playTone(420, 0.12, 'square', 0.09, 0.1) }
                 if (ev.e === 'stuckHint' && ev.who === 'COMET') { audioController.playTone(300, 0.1, 'sawtooth', 0.08); audioController.playTone(220, 0.14, 'sawtooth', 0.07, 0.08) }
+                // #11164: the rescue's own voice — a rising two-note, the
+                // forcelost fall's mirror: the track hands the kart back.
+                if (ev.e === 'sandRescue' && ev.who === 'COMET') { audioController.playSweep(330, 660, 0.35, 'square', 0.12) }
                 if (ev.e === 'end') { if (ev.place === 1) audioController.playFanfare(); else audioController.playDeath() }
             }
             // #8572: nearest two rival voices only (the twin's stacking cap,
@@ -2306,7 +2309,7 @@ export default function CometDriftHD() {
             // stays up, solid, with the door wording. Desktop keeps the lesson
             // exactly as shipped — `?` is its door.
             const P0 = g.karts[0]
-            const stallNow = TOUCH && st.screen === 'race' && P0.offroad && P0.v < CFG.stuckV && P0.spinT === 0
+            const stallNow = TOUCH && st.screen === 'race' && P0.offroad && P0.v < CFG.stuckVIn && P0.spinT === 0
             const stuckOn = st.screen !== 'attract' && (g.stuckHintT > 0 || stallNow)
             const stuckBlink = stuckOn && (g.stuckHintT <= 0 ? stallNow : (g.stuckHintT > 60 || (g.tick >> 3) % 2 === 0))
             stuckDrawn = stuckBlink
