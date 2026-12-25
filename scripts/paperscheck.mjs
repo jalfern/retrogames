@@ -25,8 +25,8 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
-import { RULES, DAY_RULES, decide, judge, dnum, dadd, dfmt, dshow, MON, FEATURES, stampLines, portraitDiffs } from '../src/games/PapersPleaseMin/rules.js'
-import { genWeek, genDay, viewOf, CITY2C, COUNTRIES, TRAPS, GREY, REGULARS, arcForWeek, firstVisitDay, memoryKind, accFor, mutterFor, MUTTERS, VISIT_WINDOW, WALL_POOL, wallNameAt, weekWallNames, weekDecoyCount, crowdedDay, repChapter, turnLineFor, againLineFor, TURN_CANONICAL, trapSchedule, day7Demote, neighbourTrapWeek } from '../src/games/PapersPleaseMin/gen.js'
+import { RULES, DAY_RULES, decide, judge, dnum, dadd, dfmt, dshow, MON, FEATURES, stampLines, portraitDiffs, isAdult } from '../src/games/PapersPleaseMin/rules.js'
+import { genWeek, genDay, viewOf, CITY2C, COUNTRIES, TRAPS, GREY, REGULARS, arcForWeek, firstVisitDay, memoryKind, accFor, mutterFor, MUTTERS, VISIT_WINDOW, WALL_POOL, wallNameAt, weekWallNames, weekDecoyCount, crowdedDay, repChapter, turnLineFor, againLineFor, TURN_CANONICAL, trapSchedule, day7Demote, neighbourTrapWeek, CONTRABAND, contrabandFor } from '../src/games/PapersPleaseMin/gen.js'
 import { CFG, newRun, step, tick, stateHash, current, autopilot, dayTicks, gameClock, settle, rentDue, weekCharges, monthTurn, isMoneyDeath } from '../src/games/PapersPleaseMin/sim.js'
 import { CW, CHS, STRIP_H, WALL, CHAR, SCALE, PORTRAIT, PAPERS, CLOCK, SLIP, RENT, PAYFX, ID, PHOTO, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, NOTICE, SEIZE, DRAG, RAIL_W, RAIL_MQ_W, fitScale, wallFit, ruleLines, bulletinRows, noticeRect } from '../src/games/PapersPleaseMin/layout.js'
 
@@ -1804,6 +1804,127 @@ section('THE WALL THAT LIVES (#1908) — the bulletin reads lived-in, never stam
     console.log(`  ..    planted-vs-line coincidences ${plantCoin}/${SEEDS.length} weeks (~${(plantCoin / SEEDS.length).toFixed(1)} a week) — today's sheet is today's law; recorded, not an accident`)
 }
 
+// ---------------------------------------------------------------- #11285 ----
+section("THE FRISK (#11285) — the guards' hands are the third witness, never a verdict")
+{
+    // The original's search verb, pinned in booth terms. Three families:
+    // STAGING (pure, day-gated, adults only), THE HANDS (reveal the truth,
+    // never move the line, never pay alone), THE BOUNTY (an earned witness
+    // pays; an unearned truth pays nothing). The verdict path stays re-pinned
+    // by the fairness prover above — a frisk must leave decide()/judge()
+    // byte-identical, so the careless eye still clears every day.
+
+    // 1) STAGING IS PURE — contraband is a function of (serial, name, day):
+    //    two genWeek draws of one seed agree applicant for applicant, and the
+    //    staged field IS the pure function's output. Zero rnd() draws: the
+    //    seed stream keeps its sequence (#1989 identity law) — names, weights
+    //    and faces replay exactly as before the verb existed.
+    for (const seed of SEEDS) {
+        const w = genWeek(seed)
+        const strip = (wk) => JSON.stringify(wk.days.map((d) => d.queue.map((a) => a.contraband)))
+        ok(strip(w) === strip(genWeek(seed)), `seed ${seed}: two genWeek draws stage different contraband — the hash is not pure`)
+        for (const day of w.days) for (const a of day.queue) {
+            ok(a.contraband === contrabandFor(a.person, day.date, day.n),
+                `seed ${seed} day ${day.n}: the staged field is not contrabandFor(person, date, day) — staging drifted from the pure function`)
+        }
+    }
+
+    // 2) THE FIELD IS WELL-FORMED · DAY 1 TEACHES PAPER · MINORS STAY
+    //    INNOCENT · THE NO-PAPERS HEAD CARRIES NOTHING · THE RATE IS A HUNT.
+    let carriers = 0, heads = 0
+    for (const seed of SEEDS) {
+        const w = genWeek(seed)
+        ok(w.days[0].queue.every((a) => a.contraband === null), `seed ${seed}: day 1 stages contraband — the first day must teach paper`)
+        for (const day of w.days) for (const a of day.queue) {
+            heads++
+            const c = a.contraband
+            ok(c === null || CONTRABAND.includes(c), `seed ${seed}: contraband ${JSON.stringify(c)} is not an item kind`)
+            if (!c) continue
+            carriers++
+            ok(!!a.person.passport && isAdult(a.person.passport.dob, day.date),
+                `seed ${seed}: a child or a NO-PAPERS head carries cargo — the neighborhood's kids stay innocent`)
+        }
+    }
+    ok(carriers > 0 && carriers / heads < 0.45,
+        `carrier rate ${(carriers / heads).toFixed(2)} (${carriers}/${heads}) — the frisk must be a hunt, not a tax`)
+
+    // 3-7) THE HANDS, THE BOUNTY, THE NIGHT, THE NAIVE EYE — walked live per
+    // seed: stage a carrier, frisk it, rule it, and pin what the booth owes.
+    const walkToCarrier = (gs) => {
+        let guard = 0
+        while (guard++ < 300) {
+            const day = gs.week.days[gs.day - 1]
+            const a = day.queue[gs.idx]
+            if (!a) return null
+            // a carrier that is NOT the day's last head: detaining it cannot
+            // trigger the night's deductions, so the bounty law stays exact
+            // (seed 3's first carrier IS the last head — the deduction would
+            // mask the bounty either way)
+            if (a.contraband && gs.idx < day.queue.length - 1) return a
+            step(gs, { action: decide(viewOf(day, a)).verdict })
+            if (gs.day >= 7 || gs.end) return null
+        }
+        return null
+    }
+    for (const seed of SEEDS) {
+        const gs = newRun(seed)
+        const carrier = walkToCarrier(gs)
+        if (!carrier) { ok(false, `seed ${seed}: the week stages no carrier — the frisk has nothing to hunt`); continue }
+        const day = gs.week.days[gs.day - 1]
+        const idx = gs.idx
+        const vBefore = JSON.stringify(decide(viewOf(day, carrier)))
+        const isWanted = decide(viewOf(day, carrier)).violations.some((x) => x.rule === 'WANTED')
+        const credits = gs.credits, strikes = gs.strikes, caught = gs.caught
+        step(gs, { action: 'search' })
+        ok(gs.searched && gs.searched.idx === idx && gs.searched.found === carrier.contraband,
+            `seed ${seed}: the frisk does not reveal exactly the truth`)
+        const ev = gs.events[gs.events.length - 1]
+        ok(ev && ev.type === 'search' && ev.found === carrier.contraband,
+            `seed ${seed}: the search event does not speak the witness`)
+        ok(gs.idx === idx && gs.strikes === strikes && gs.credits === credits,
+            `seed ${seed}: the frisk moved the line, struck the badge or paid — a frisk is not a ruling`)
+        ok(JSON.stringify(decide(viewOf(day, carrier))) === vBefore,
+            `seed ${seed}: the frisk changed the verdict — the paper path must stay untouched`)
+        const evCount = gs.events.length
+        step(gs, { action: 'search' })
+        ok(gs.events.length === evCount && gs.searched.found === carrier.contraband,
+            `seed ${seed}: a second frisk speaks — the guards' hands rest`)
+        gs.events.length = 0
+        step(gs, { action: 'detain' })
+        ok(gs.credits === credits + CFG.BOUNTY && gs.caught === caught + 1,
+            `seed ${seed}: detain + revealed contraband does not pay the bounty`)
+        // the sheet OR the hands command the bounty; where BOTH speak, the
+        // sheet takes precedence in `why` (one bounty per criminal either way)
+        ok(gs.last.why === (isWanted ? 'WANTED' : 'CONTRABAND'),
+            `seed ${seed}: the witness does not ride the last call (${gs.last ? `${gs.last.why}` : 'no call'})`)
+        ok(/CONTRABAND: (GUN|DRUGS|GOODS)/.test(gs.last.evidence),
+            `seed ${seed}: the evidence does not quote the contraband (${gs.last ? gs.last.evidence : 'no call'})`)
+        ok(gs.searched === null, `seed ${seed}: the witness outlives the head`)
+
+        // the unearned truth pays NOTHING: the witness must be earned
+        const gs2 = newRun(seed)
+        const carrier2 = walkToCarrier(gs2)
+        if (carrier2) {
+            const c2 = gs2.credits
+            step(gs2, { action: 'detain' })
+            ok(gs2.credits === c2, `seed ${seed}: detain WITHOUT a frisk paid — the hands are the earned witness`)
+        }
+
+        // the witness does not cross the night
+        const gs3 = newRun(seed)
+        const day1 = gs3.week.days[0]
+        step(gs3, { action: 'search' })
+        ok(gs3.searched && gs3.searched.idx === 0, `seed ${seed}: a day-1 frisk sets no witness`)
+        let guard = 0
+        while (gs3.day === 1 && !gs3.end && guard++ < 60) step(gs3, { action: decide(viewOf(day1, day1.queue[gs3.idx])).verdict })
+        ok(gs3.day === 2 && gs3.searched === null, `seed ${seed}: the witness crossed the night (day ${gs3.day})`)
+
+        // the naive eye still clears: the autopilot never searches
+        const ap = autopilot(newRun(seed))
+        ok(ap.ok && ap.day === 7, `seed ${seed}: the frisk-era autopilot fails (${ap.end} ${ap.why}) — clearing the week must never require the verb`)
+    }
+}
+
 if (MUT) {
     section('MUTATIONS — each MUST turn an honest check red')
     const dir = '/var/folders/41/gz22zd5d55g08jn448xnd90m0000gn/T/opencode/pp-mutant'
@@ -2954,6 +3075,45 @@ if (MUT) {
         (m) => {
             const a = m.sim.autopilot(m.sim.newRun(0), 50)
             return a.script.length > 0 && a.script.every((x) => x.action === 'approve' || x.action === 'deny')
+        })
+
+    // #11285 THE FRISK mutants: the two load-bearing lines of the verb.
+    // m70 drops the day gate — day 1 stages carriers and the first day stops
+    // teaching paper. m71 pays the bounty off the staged truth instead of the
+    // EARNED witness — the frisk becomes a formality and the unfrisked detain
+    // pays like a catch. Each must turn the FRISK section red.
+    await tryMut('day 1 stages contraband (the first day stops teaching paper)',
+        mutMod('gen.js', 'if (n < 2) return null', 'if (n < 1) return null', 'm70'),
+        (m) => {
+            for (const seed of SEEDS) {
+                for (const a of m.gen.genWeek(seed).days[0].queue) if (a.contraband) return false
+            }
+            return true
+        })
+
+    await tryMut('the bounty pays the unfrisked truth (the witness need not be earned)',
+        mutMod('sim.js', "const friskHit = action === 'detain' && gs.searched && gs.searched.idx === gs.idx ? gs.searched.found : null",
+            "const friskHit = action === 'detain' ? (a.contraband || null) : null", 'm71'),
+        (m) => {
+            for (const seed of SEEDS) {
+                const gs = m.sim.newRun(seed)
+                let guard = 0, found = false
+                while (guard++ < 300) {
+                    const day = gs.week.days[gs.day - 1]
+                    const a = day.queue[gs.idx]
+                    if (!a) break
+                    // skip last-head carriers: the night's deductions would
+                    // change credits for reasons the mutant did not cause
+                    if (a.contraband && gs.idx < day.queue.length - 1) { found = true; break }
+                    m.sim.step(gs, { action: m.rules.decide(m.gen.viewOf(day, a)).verdict })
+                    if (gs.day >= 7 || gs.end) break
+                }
+                if (!found) continue
+                const c = gs.credits
+                m.sim.step(gs, { action: 'detain' })
+                if (gs.credits !== c) return false // paid without an earned witness — the audit catches it
+            }
+            return true
         })
 }
 
