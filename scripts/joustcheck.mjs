@@ -245,8 +245,12 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     const lose = simCourse(mkSeat(130, 100), 0, 220, 100)
     r.check('the look-ahead fears a clash LOST over the rival seat (#11035)', lose <= -1000, `score=${lose}`)
     // end to end, the joust-2p shape: both seats on the planner for the
-    // recorded window. A seat must win the clash and bank the unseat; the
-    // dead-even wipeout is bounded (the pre-fix run: 0 unseats, 4 wipeout
+    // recorded window. BOTH seats must win a clash — the fixed planner's
+    // two seats each climb above and bank the 2000 (unseats=2 in the
+    // deterministic window); a pilot blind to the rival seat lets only ONE
+    // seat stumble into a won clash through the look-ahead (measured:
+    // unseats=1, first at t=608 vs t=474), so the count is the mutant's
+    // grave. The dead-even wipeout is bounded (the pre-fix run: 4 wipeout
     // deaths — two dead-even meetings). The residual ceiling mirror-trap
     // meeting is logged in the README, not excused: one is the bound.
     const gs = makeGame({ players: 2 })
@@ -260,7 +264,7 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
         }
         gs.events.length = 0
     }
-    r.check('two CPU seats joust: a seat climbs above, wins the clash, banks the unseat (#11035)', unseats >= 1, `unseats=${unseats} wipeoutDeaths=${wipeouts} in 1100 ticks`)
+    r.check('two CPU seats joust: EACH seat climbs above, wins the clash, banks the unseat (#11035)', unseats >= 2, `unseats=${unseats} wipeoutDeaths=${wipeouts} in 1100 ticks`)
     r.check('the dead-even wipeout is bounded, not the shape of the run (#11035)', wipeouts <= 2, `wipeoutDeaths=${wipeouts}`)
 }
 
