@@ -754,7 +754,7 @@ say('P — #7487: gh never gets --delete-branch; a worktree holding the merged b
     fs.rmSync(s2.root, { recursive: true, force: true });
 }
 
-say('Q — superseded CANCELLED rollup (#7642): the check-runs API\'s newest run decides, merge fires on its SUCCESS');
+say('Q — superseded CANCELLED rollup (#7642): the newest PR-SUITE static decides (#11226), merge fires on its SUCCESS');
 {
     // The #7642 wedge, replayed under #11226's law: the rollup answers
     // CANCELLED (an older PR-suite static was superseded), while the PR's own
