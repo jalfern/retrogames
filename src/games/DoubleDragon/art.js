@@ -2144,7 +2144,10 @@ export function strutDrift(b, sx) {
 // classic squash-and-stretch. Down still pins; the sim never moves (render
 // law: the squash is paint).
 export function koSquash(state, stateT) {
-    if (state !== 'down' || stateT > 7) return null
+    // #11260: stateT < 0 is the fall stagger — the body has not hit the
+    // ground yet (the art draws him reeling), so there is no landing to
+    // squash; the flatten starts when stateT reaches 0.
+    if (state !== 'down' || stateT < 0 || stateT > 7) return null
     const k = 1 - stateT / 8                    // 1 at impact, 0 at the settle
     return { w: 1 + 0.18 * k, h: 1 - 0.3 * k }
 }
@@ -2461,6 +2464,9 @@ export function drawEnemy(ctx, e, camX) {
     else if (e.state === 'burst') pose = 'attack'
     else if (e.state === 'attack') pose = 'attack'
     else if (e.state === 'stagger') pose = 'hurt'
+    // #11260: the fall stagger — a body ranked behind the first in a swept
+    // row hangs reeling (negative stateT) until its tick comes, then lands.
+    else if (e.state === 'down' && e.stateT < 0) pose = 'hurt'
     else if (e.state === 'down') pose = 'down'
     else if (e.state === 'dying') pose = 'dying'
     else if (e.state === 'getup') pose = 'getup'
