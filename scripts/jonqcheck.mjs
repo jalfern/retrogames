@@ -433,7 +433,13 @@ ok(parseGaps('## Honest gaps\n- a gap that merely disclaims a shortcut in review
     ok(!gapsOf('Dogfight').some((s) => /Circus can be won at hp 1/i.test(s)),
         '#2488: Dogfight hp-1 Circus is documented intent with a Jon-gated knob — it must not score')
 }
-ok(!REAL_GAPS.Emberwood.some((s) => /portrait/i.test(s)),
+// The #961 pin narrowed (#991 law): the broad /portrait/i fired on any
+// legitimate open gap that names "portrait" as context — the 2026-12-25
+// sweep's landscape pad-band bullet (#11214, honest open work) reddened
+// every PR it rode. The intent survives on the shipped note's own title
+// phrase: re-growing #959/#960's "Portrait full-bleed" as an open gap is
+// still declined; a new gap merely mentioning the orientation is not.
+ok(!REAL_GAPS.Emberwood.some((s) => /portrait full-bleed/i.test(s)),
     '#961: Emberwood honest-gaps re-grew the shipped #959/#960 portrait-full-bleed note')
 const firstGapOwned = (game) => QA(900, game, FIX_GAPS[game][0])
 ok(ownsGap([firstGapOwned('SSX')], 'SSX', FIX_GAPS.SSX[0]), 'ownsGap: an issue quoting the gap owns it')
