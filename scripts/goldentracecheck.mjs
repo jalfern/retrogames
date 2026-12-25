@@ -36,7 +36,7 @@ const CHILD = process.env.GOLDENCHECK_CHILD === '1'
 
 const EXPECT = [
     { rec: 'joust-1p.json', trace: 'joust-1p.trace.json', shape: 'autopilot wave-1 clear + wave-2 banner' },
-    { rec: 'joust-2p.json', trace: 'joust-2p.trace.json', shape: 'two seats jousting dead-even + wave-2 banner' },
+    { rec: 'joust-2p.json', trace: 'joust-2p.trace.json', shape: 'a seat winning the seat joust (#11035) + wave-2 banner' },
     { rec: 'joust-death.json', trace: 'joust-death.trace.json', shape: 'lava death, respawn, planner resume' },
     { rec: 'emberwood-roam.json', trace: 'emberwood-roam.trace.json', shape: 'four screens incl. a dungeon entry' },
     { rec: 'emberwood-death.json', trace: 'emberwood-death.trace.json', shape: 'HP-zero death + A-press revive' },

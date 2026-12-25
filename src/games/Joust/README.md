@@ -209,15 +209,37 @@ gates (#5200).
   wipeout, and unseating another PLAYER pays the manual's 2000 — 3000 in a
   Gladiator wave (AtariAge manual, label 253; the G waves are display waves
   4 and 9). The 19 new `joustcheck` legs pin win/lose/mutual, both prices,
-  the seam wrap, the invuln refusal and the no-egg rule. **Remainder**: the
-  CPU autopilot's threat model only knows `gs.riders`, so two CPU seats
-  still fly blind at each other (#11035).
-- **The CPU autopilot flies blind at the rival seat** (#11035): `planRider`'s
+  the seam wrap, the invuln refusal and the no-egg rule. **Remainder**:
+  ~~the CPU autopilot's threat model only knows `gs.riders`, so two CPU
+  seats still fly blind at each other~~ — closed by #11035: the planner
+  reads the rival mount now (see the gap below).
+- ~~**The CPU autopilot flies blind at the rival seat** (#11035): `planRider`'s
   threat model reads `gs.riders` only, and player riders live in `p.rider` —
-  so with both seats on the autopilot (attract, `joust-2p`) each seat treats
-  the other as scenery: the re-recorded joust-2p trace shows two dead-even
-  wipeouts (t≈247, t≈593) instead of one seat winning the clash. Teach the
-  look-ahead the rival seat as a joust threat when `gs.players.length === 2`.
+  so with both seats on the autopilot (the `joust-2p` golden trace, WATCH
+  mode on a 2P game) each seat treats the other as scenery: the recorded
+  joust-2p run met dead-even twice (t≈247, t≈593) instead of one seat
+  winning the clash.~~ **CLOSED by #11035**: `nearestFoe` (the threat and
+  joust-from-above rules), `bestCourse`'s near-gate and `simCourse`'s scorer
+  now read the rival seat's alive mount when `gs.players.length === 2` — the
+  same shape the pair pass reads, so the pilot dodges a level rival, climbs
+  above to win the clash, and prices the won unseat (+150, the joustwin
+  credit) instead of scoring it 0. The recorded 1100-tick window now jousts
+  for real: seat 1 climbs above and banks the 2000 at t≈474, seat 0 returns
+  the favour at t≈736 — the trace's shape assertion demands `unseats ≥ 1`,
+  and four new `joustcheck` legs plus two mutants pin the won/lost pricing
+  and the end-to-end run. **Remainder**: one dead-even meeting still occurs
+  in the window — the ceiling mirror trap, logged below.
+- **Two CPU seats can still meet dead-even at the ceiling** (#11035
+  remainder): the residual wipeout (t=255 of the recorded window) is a
+  symmetric mirror trap — both seats run the same rule 5 ("aim 32 px above
+  the rival"), both pin to the ceiling and converge head-on at ~4.6 px/tick
+  closing, and the 44 px threat window wakes only ~4 ticks before contact —
+  too late to arrest the momentum. The look-ahead's clone also flies the
+  rival seat passively (no inner pilot — running `planRider` there would
+  recurse), so a hold-altitude course that a real rival would answer scores
+  safe. A proper fix needs asymmetric altitude negotiation (or an honest
+  inner-rival reflex); `joustcheck` bounds the residual at ≤ 2 wipeout
+  deaths per window.
 - **Eggs stop dead on landing** (#10915): Mastering Joust — "an egg bounces
   when it hits a ledge"; the port sets `rest` on first contact.
 - **Dying pays nothing** (#10913): the cabinet awarded the dying rider 50
@@ -249,8 +271,13 @@ then `bestCourse` re-thinks it: every candidate course is flown for 60 ticks
 in a `structuredClone`d world driven by the REAL `step()` (so bounder
 sit-hop timing, seekers, hands, lava and crumble all answer honestly — no
 second physics model to drift). Deaths cost 1000+ (earlier worse), a won
-joust 150, an egg 60; a small deviation weight keeps the pilot from
-wandering when nothing threatens. Candidates include absolute altitudes
+joust 150, a won seat clash 150 (#11035 — the pair pass's `unseat` event,
+priced like a joustwin), an egg 60; a small deviation weight keeps the
+pilot from wandering when nothing threatens. Since #11035 the threat model
+and the near-gate also read the rival seat's alive mount (`players[]` never
+enters `gs.riders`): in a two-player world the pilot dodges a level rival,
+climbs above to win the clash, and banks the manual's 2000. Candidates
+include absolute altitudes
 (ceiling/floor lines), not just baseline offsets — the wave-3 lesson was
 that the surviving line can be the ceiling itself and a relative-only list
 loses it when the baseline moves. Hand and lava bails are *hard* reflexes:
@@ -273,10 +300,11 @@ tick and field.
 - `joust-1p` — planner autopilot, 1300 ticks: wave-1 clear, the wave-2
   banner and spawn (the level-change shape), kills + the egg chain.
 - `joust-2p` — both seats on the planner, 1100 ticks: the two-seat pad
-  contract (`l/r/f` + `l2/r2/f2`), the seats colliding dead-even twice
-  (wipeouts — the planner can't see the rival seat, the gap below) and the
-  wave-2 banner. Re-recorded after #10914 landed the seat-vs-seat joust
-  rule.
+  contract (`l/r/f` + `l2/r2/f2`), the seats jousted each other — a seat
+  climbs above, wins the clash and banks the 2000 (#11035; the shape
+  assertion demands `unseats ≥ 1`) — and the wave-2 banner. Re-recorded
+  after #11035 taught the planner the rival seat (the pre-fix run met
+  dead-even twice; the ceiling mirror-trap remainder is an open gap above).
 - `joust-death` — real keyboard inputs: scripted lean-right-no-flap slide
   off the ledge into lava (~t245), death, respawn, planner resume.
 
