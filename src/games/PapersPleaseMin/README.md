@@ -694,7 +694,12 @@ paints in its brighter wallRed ink, no name repeats across the seven walls, and
 no row names anyone standing in the line; since #1943 also: the zoom-crop head
 is scanned across the whole head block and runs 62px, the compared brow ink
 survives inside the photo (dark-family 34 thin vs 74 thick px on bare faces),
-and the 10px sheet rows paint 441/734 px of wallRed on the 3-/5-row days).
+and the 10px sheet rows paint 441/734 px of wallRed on the 3-/5-row days);
+since #11217 also: the dial holds its read — mid-read (the ink window or the
+citation pin) the scale draws the JUDGED head's generated weight, pinned
+against genWeek's truth through `__ppTest.dial`, and once the papers drop it
+flips to the next head's weight — the booth's truth instrument never disagrees
+with the passport in your hands);
 NOTE:
 headless Chrome on a shared box logs a device-level "AudioContext
 encountered an error" line — an OS audio-renderer complaint, not page
@@ -1084,12 +1089,20 @@ paints the month-name comparison on the strip verbatim, serial-free (134/134).
   counter — the pad and the wrapper chrome own their own verbs — and
   `papersplay`'s new real-touch leg gates one-tap-one-ruling at 390×844
   (proved red on the unguarded build: idx +2 and a strike per tap).
-- **SCOUT ROUND 1 — the scale dial switches heads mid-read:** while the ruled
-  entrant's stamped passport is still pinned on the desk, the dial already
-  shows the NEXT head's weight (measured seed 0 day 1: ANJA PALIN's passport
-  reads WEIGHT 81KG, the dial 75KG through the stamp hold) — the game's truth
-  instrument disagrees with the papers in your hands at the exact moment a
-  player double-checks the call.
+- **CLOSED by #11217 (2026-12-25):** while the ruled entrant's stamped
+  passport was still pinned on the desk, the dial already showed the NEXT
+  head's weight (measured seed 0 day 1: ANJA PALIN's passport reads WEIGHT
+  81KG, the dial 75KG through the stamp hold — the next head, MARTA NOVAK) —
+  the game's truth instrument disagreed with the papers in your hands at the
+  exact moment a player double-checks the call. The stamp now carries the
+  weighed head: `act()` snapshots the judged entrant's scale at the ruling,
+  and ONE source — `dialHoldScale()` — tells paint() and the `__ppTest.dial`
+  probe alike that through the ink window AND the #2021 citation pin the
+  scale shows THAT head's generated weight; it flips to the next entrant
+  only when the next papers land. The gen law stands untouched — the scale
+  still reads the TRUTH weight per entrant (gen.js:799); the hold just keeps
+  the read on the head whose papers are on the desk. `papersplay` pins the
+  drawn value against genWeek's truth mid-read and the flip after the drop.
 - **SCOUT ROUND 1 — the original's search verb has no port:** Papers, Please
   (Lucas Pope, 2013) lets the inspector order a body search and the guards
   frisk the head for contraband (a gun, drugs, forbidden goods); here every
