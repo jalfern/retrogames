@@ -1814,6 +1814,49 @@ export const AMPH_LOOK = {
     hemiSky: 0x8f7a9e, hemiGround: 0x7a6650, hemiIntensity: 0.9,
 }
 
+// #10977 — THE VIADUCT's look: the hour the city wears no colour. Overcast
+// morning on the last street — a flat white lid with no coloured sun (the
+// dome reads as one diffuse source; the light has no direction to speak of),
+// wet brick and tarmac carrying the sheen the puddle law already knows, the
+// viaduct's soot-darkened brick reading near-black against the white lid.
+// The palette is the viaduct's own: soot-dark brick, wet towpath tarmac, the
+// deck's crisp edge line. It never wears the speedway's bleached CLEAR noon
+// (the speedway's sun sits OVERHEAD in clear air; the viaduct's sky has no
+// sun at all), the crest's cool morning stone or the amphitheatre's dusk
+// (the sameness test, ART.md Rule 3).
+export const VIAD_LOOK = {
+    key: 'viaduct',
+    parkKey: 'the-viaduct',           // the stage field #10977 sets to bind
+    sky: [
+        [0, '#b8bec2'],                 // the lid's zenith, flat pale grey
+        [0.5, '#c8cdd0'],               // the middle sky, one step lighter
+        [0.8, '#dcdfe0'],               // the band under the lid, near white
+        [1, '#e8eaea'],                 // horizon, washed out
+    ],
+    sunSkyCol: '#dfe2e2',               // the disc — a pale spot in the cloud, never coloured
+    glowTint: 0xd8dcdc,
+    fog: { color: 0xd4d8d8, near: 42, far: 160 },   // the wet morning air — the view
+                                                   // closes a step (the speedway's
+                                                   // noon ran farthest at 175) but the
+                                                   // arch rhythm still recedes pier
+                                                   // after pier
+    envIntensity: 0.9,                 // overcast: the bright dome, diffuse — no coloured strike
+    // the viaduct footprint (x 480–528, z −48..48 — east of the amphitheatre,
+    // the world's new east edge; mirrors PARK11)
+    footprint: { x0: 480, x1: 528, z0: -48, z1: 48 },
+    // wet tarmac: the towpath's ground — dark and cool, the wet sheen the
+    // puddle law reads. The deck band, the climb and the pier row wear the
+    // soot-dark brick over it (concreteColor's own structure law). The
+    // depth/slope/mottle laws still ride on top, so the towpath darkens cool
+    // through the y law like every pour. Draw-only — zero sim bytes.
+    concrete: { r: 0.25, g: 0.25, b: 0.27 },
+    // the overcast's light: a cool white sun with no colour (never the
+    // plaza's gold, the speedway's white noon, the amphitheatre's amber),
+    // the white lid above, wet-street grey below — the viaduct's signature.
+    sunTint: 0xe2e6e8, sunIntensity: 2.2,
+    hemiSky: 0xcfd4d6, hemiGround: 0x8e9193, hemiIntensity: 1.3,
+}
+
 // #10939 — THE AMPHITHEATRE KIT: the theatre's furniture on the apron's
 // flat. Four light masts ring the bowl (two at the stage's wings, two
 // north and south of the rim — LIT at dusk, the heads warm against the

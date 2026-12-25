@@ -221,6 +221,13 @@ const RUNS = [
     // STAGE 16 chip and the card's own tour ride the HUD. ?stage=16 seats the
     // rung on the harness reset (index.jsx).
     { id: 'amphitheatre', feature: 'THE AMPHITHEATRE — the ladder\'s tenth park, the stepped bowl', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 16 },
+    // #10977 — the breadth law rides the eleventh park: THE VIADUCT gets its
+    // own run (one run in every level — the amphitheatre's own law, #8294).
+    // The pads are open-loop, so the route is v5's flat cruise on the
+    // viaduct's ground; what the run shows is the card itself — the
+    // STAGE 18/18 · VIADUCT chip and the card's own tour (WEST GRAB /
+    // POUR ×3 / DROP MEGA ×2) ride the HUD.
+    { id: 'viaduct', feature: 'THE VIADUCT — the ladder\'s eleventh park, the second level', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 17 },
     // #8921 — THE COPING STREAM: the lip verb paid on the wire. v13 is
     // makeBot(13) at seed 7, frozen (scripts/lib/grindbaseline-streams.mjs):
     // the DARE hunt's own approach and deck-gate press (@11, a + right one

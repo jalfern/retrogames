@@ -114,6 +114,17 @@ export const PARK_BEDS = {
         bassD: 0.2, bassG: 0.048, bassType: 'sine',
         riffD: 0.12, riffG: 0.022, riffType: 'triangle',
     },
+    // The viaduct under the white lid: D minor, the bass a long wet sine
+    // under the arches, the riff spaced every fourth step — the pier
+    // rhythm's own beat, each note ringing into the next (the wet morning
+    // carries the decay). No drive: the overcast hour has none.
+    'the-viaduct': {
+        bass: { 0: 73.42, 6: 65.41, 8: 73.42, 14: 55.0 },
+        riff: { 2: 293.66, 6: 349.23, 10: 440.0, 14: 329.63 },
+        hats: 'even', hatD: 0.02, hatG: 0.009,
+        bassD: 0.3, bassG: 0.046, bassType: 'sine',
+        riffD: 0.18, riffG: 0.021, riffType: 'triangle',
+    },
 }
 
 // Voices for eighth-note index i (any integer — wraps into the bar), in the
