@@ -1,68 +1,82 @@
-# forge lane a — 2026-12-25 session (05:00Z start, 3h box; slot a / M3 Studio 1)
+# forge lane c — 2026-12-25 session (13:12Z start, 3h box; slot c / M5 Studio 1)
 
 ## What shipped
 
-**R-TYPE #11116 stage 1 merged: the Cyst gates the hidden road (PR #11155,
-merged 53fd50e).** The eight-boss roster's first design — the arcade's cave
-wall, now the taken road's leg-2 gate. At the fork (`route 1`) the camera
-locks at the wall: four shafts breathe snakes one at a time (hide → emerge →
-circle → return; the orbiting head fires aimed bullets every `fireGap`), the
-blue eye behind a cycling lid is the only weak point (red pod 3 / charged 2 /
-plain 1 — everything else clanks off sealed rock; bombs chip through the lid
-regardless), and the clock is the arcade's generous door: 3600 ticks and the
-wall opens to leg 3 anyway, paying 10,000 + a life; the kill pays 2500.
-Zero rng, tick arithmetic throughout; the autopilot kills it on all six
-seeds at tick 379 with score exactly `CYST.score` — winnable at the loop cap
-by construction. The rock is ONE exported boundary (`cystRockEdge`) read by
-both the bite check and the draw — the wall you see is the wall that bites —
-and it is a barrier, not a grinder: ship and wing clamp 24 px short of the
-face, no rock-kill rule (recorded honest gap; the arcade's cave crushes,
-this port refuses). Art is the road's own bruised violet strata, the blue
-eye the only cool light in the frame.
+**THE CAMPUS — GRIND CITY's thirteenth park (#11141, PR #11149).** The squad
+slice's park: the city's university at its east edge, east of the baths — the
+first BUILT park. Lecture hall of oxide brick with a smoothstep west ramp to
+its roof (max grade 0.257, the HILL band — pump-climbable, cruise-crestable),
+dorm pour-deck across the quad, east wall with its gate standing open on the
+line's axis (z −12..−4 around z −8), quad, fountain plinth.
 
-The harness came with it: ~22 new laws in `rtypecheck` (lock/entry, lid
-cycle, sortie rotation, first-shot timing, damage tiers, barrier clamp,
-orbit bite, timeout law, kill cascade, determinism, death-pause mercy,
-static wiring, six-seed water), the straight-road pins re-recorded with a
-stream-identity proof (the cave wall joined `stateHash` and `mix(0)` still
-turns the mixer — the marks moved, the road did not), and mutant
-`timeout-deaf`. Full suite with the browser legs: **561/561**, exit 0.
+- **Field/law/sim:** PARK13 + HALL13/RAMP13/DORM13/GATE13/FOUNT13, CAMPUS_RAILS
+  49/50 (51 rails, 8064 rings), PARK13_SEAT (578, −8) / PARK13_BOUND 624 =
+  MESH_EAST; campus law placed BEFORE the viaduct DECK LAW in planner.js;
+  frozen campus stream (seed 7, stage 19, 760 ticks, markFrom 60) — 0 replay
+  mismatches, 0 tumbles; levels rung 20 (18 s); music: G-minor march, the
+  clock tower's bell over the lawn.
+- **Look:** CAMPUS_LOOK/CAMPUS_KIT — clock tower (brick shaft, pale stone face
+  and cap, never LIT at this hour), evergreens, lamp standards, entry banners
+  at the gate's threshold; the quad's pour (autumn lawn gold, oxide brick
+  inside the blocks, cool grey at the gate) and campusLaw's mortar/mower/flag
+  joints. Draw-only: sim.js hears zero bytes.
+- **Proof:** grindcheck ALL GREEN (1689 rows); prove-red `campusflat` caught
+  (2 red); lint:mario/fps/ai 0 errors; `npm run build` green;
+  grindbaselinecheck PASS quick and `--runs campus` (12/12 frames both
+  cameras, hashes identical across sessions).
 
-**The `--mutant` suite was repaired end-to-end** — it had not completed
-since #8854. Four rotted plant anchors each crashed the run at plant()
-before the plants below were reached (a prefix-of-"here too" match, #9087's
-vulcan guard, #8854's purse refill, #9805's shadow block), so no mutant
-after the first casualty had ever been validated — including mine. An
-anchor-scan (test every anchor string against sim/art without planting)
-found them all; all four re-anchored, scan now 0 missing (40 sim + 4 art).
-The repaired run: exit 0, 49 mutants each RED with a named harm.
+**The critic's REJECT, bisected — half real, half noise (b673ead).** The black
+angular slab over the skyline in the head frames was a genuine regression from
+this PR: `SKY_DOME_R 592 → 640` ("cover the grown shelf") stood the dome east
+of the far-background silhouette band's shell and unmasks it. Bisected by
+re-recording the east run locally at both radii: 640 carries the slab on every
+frame (1.01% beyond tol 12), 592 is pixel-identical to the pre-#11141 base
+recording (0.00%). Reverted to 592; the #9105 coverage wire restated on the
+same commit — the dome rides a rig that translates with the lens (#8858), so
+the origin-coverage floor was a dead proxy; the dome stays inside the
+silhouette shell (R < 600); domeoff prove-red unchanged. grindcheck ALL GREEN.
+Campus static-view coverage (attract/orbit cams past a 592 dome) filed as
+#11160 — the fix shape there is the rig, never raising R.
 
-This wrap also carries the README's Cyst engine note (the game PR shipped
-without it — noted here rather than stacked): the design-decisions bullet,
-the palette clause, and the law-list count 539 → 561.
+**Harness: #11159 merged (472b6d8).** #10593's evidence-identity override had
+a byte leg that is dead on every fresh recording (captures are never byte-
+identical across sessions — grindbaselinecheck's own capture residual). It now
+also reads a pixel leg via `sheetDiffPctMulti` — the ledger's own materiality
+convention (tol 12/channel; dimension mismatch 100; unmeasurable null) — and
+stays honest-skip: missing sheet, null or any difference → no override, the
+judge's verdict stands. Scripts-only; criticgate SKIPs; static gated it.
 
 ## What's playable now
 
-- R-Type's hidden road: leg 2 is the Cyst fight — snake sorties from four
-  shafts, the lid-cycling blue eye, the timeout door — and beating (or
-  outlasting) it opens leg 3. The straight road is byte-unchanged (proven by
-  probe at every pin tick).
-- The R-Type `--mutant` suite runs to completion again; every planted law
-  in the cabinet is validated, from loop-deaf through timeout-deaf.
+- https://jalfern.com/retrogames/grindcity — THE CAMPUS rides the ladder's
+  rung 20 the moment #11149's merge lands (it passed the critic at head
+  b673ead — CRITIC: PASS; merge in flight behind `static`): the quad's own
+  seat, the hall's roof ramp, the gate's open gap and the clock tower's
+  silhouette in the last light. The seat's re-fire read the re-recorded
+  evidence as pixel-identical (#11159's pixel leg) and paired every leg
+  `same` (camera `cant` — non-directional); the judge's own pair text this
+  fire: "no differences between the two images".
 
-## Numbers
+## Next queued
 
-- rtypecheck full suite (dev server): **561/561**, exit 0
-- mutant run: exit 0, **49/49** named harms, 456/456 checks
-- water: **6/6** seeds kill the Cyst @ tick 379 (deterministic, zero rng)
-- static tier local: ciscope, run-checks, rostersync, ciyamlcheck,
-  shimcheck, muteguardcheck, `npm run build` — all green
-- CI on PR #11155: static pass (58 s), smoke pass; merged via
-  forge-merge.sh after main-ok (nightly green)
+- #11160: campus static-view dome coverage — extend `updateSkyRig` to every
+  camera mode; prove with a frozen campus repro pose + band rays, prove-red
+  mutant. Never raise SKY_DOME_R past 600 (#11149 bisect).
+- The east run shows no campus pixels (its route is plaza-only): the next
+  campus lane should seat the critic's judged run on a stream that actually
+  crosses the quad, or the park's look rides unjudged.
+- Carried: railmanualcheck frozen-v4-stream / dead-end-ratchet debt stays
+  inside QA #10977 — never touch it from a game lane, never file it naked.
 
-## Next
+## Open questions
 
-- **#11116 stage 2 — the Warship** — is queued: `game-queue` re-added at
-  wrap, `building` removed. The roster's remaining designs (Compiler,
-  Bellmite, Dops Rush, Bronco) follow one per session.
-- No open questions for Jon this session (rule 7: nothing filed).
+- None filed this session. Pre-existing waiting-jon items on the board, none
+  authored here: #8624, #9065, #7803, #10077–#10079, #9840/#9841.
+
+## Never to touch (open PRs, stale wraps — leave open)
+
+#10980, #10909, #10795 (stale state wraps), #9730 (Arcade OS prototype,
+"do not merge"), #9640 (Bobbble WIP), #8429, #8272 (native ports), #7790
+(SQUADS 2/5 baseline WIP), plus whatever other lanes hold at wrap.
+
+DEPTH: lane=c work=#11141 peak=217556 compactions=4
