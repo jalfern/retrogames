@@ -1980,13 +1980,18 @@ console.log('the off-road stall lesson (#8751, Node half):')
     const pinV = (v) => { P.x = p.x + Math.cos(p.a + Math.PI / 2) * lat; P.y = p.y + Math.sin(p.a + Math.PI / 2) * lat; P.a = p.a; P.idx = 40; P.hint = 40; P.v = v }
     let fired = -1, rescued = -1
     for (let i = 0; i < 400 && rescued < 0; i++) {
-        pinV(0.8 + (i % 7) * 0.2) // 0.8..2.0: inside the hysteresis band, over the old line most ticks
+        // 1.2..2.8: crosses the OLD walking-speed line (1.5) every few ticks —
+        // the hard reset never reached 90 consecutive — and crosses stuckVIn
+        // (2.5) but never stuckVOut (3.5): only the hysteresis band holds.
+        // Accumulation runs on 7 of 9 ticks (v < 2.5), so the 90th accumulating
+        // tick is i=113 and the 240th is i=307 — exact, or the proof is loose.
+        pinV(1.2 + (i % 9) * 0.2)
         step(g, { u: true }); evs.push(...g.events.splice(0))
         if (fired < 0 && g.stuckHint === 1) fired = i
         if (evs.some((e) => e.e === 'sandRescue')) rescued = i
     }
-    ok(fired >= 85 && fired <= 100, `#11164: the crawl now reaches the lesson (tick ${fired} — the old hard reset never did)`)
-    ok(rescued >= 235 && rescued <= 245, `#11164: the held crawl re-seats at the rescue law's tick (tick ${rescued}, law ${240})`)
+    ok(fired === 113, `#11164: the crawl now reaches the lesson (tick ${fired} — the old hard reset never did)`)
+    ok(rescued === 307, `#11164: the held crawl re-seats at the rescue law's tick (tick ${rescued}, law 240 accumulating)`)
     const d = Math.hypot(P.x - TRACK.pts[P.idx].x, P.y - TRACK.pts[P.idx].y)
     ok(d < 1, `#11164: the kart is back on the centerline (dist ${d.toFixed(2)})`)
     ok(Math.abs(wrapA(P.a - TRACK.pts[P.idx].a)) < 0.01, '#11164: facing the course tangent')
