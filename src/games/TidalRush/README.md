@@ -5348,9 +5348,17 @@ every leg. Player-visible only.
    marker projects the next gate to the frame's edge; on an 844×390 phone
    with the gate off the right, the projected point landed inside the right
    HUD column and the chevron plus its distance metre sat on top of the
-   SPEED readout — both unread at once (round-20 shot 52). Open: the
-   chevron needs a safe margin that keeps it off the chip columns at
-   landscape aspect, or a fade where the two meet.
+   SPEED readout — both unread at once (round-20 shot 52). CLOSED by the
+   safe-margin build (round-21 leg, #11156): while the marker is awake the
+   chip columns' rects are read (the same per-frame layout read the guide
+   already pays for), and a marker that would land on a column slides left
+   of it with the house 8px margin — the chevron keeps its #6790 edge-
+   direction angle, it is only seated clear of the chips. Four pins in
+   `tidalphonecheck` (wakes off the line at 844×390 and 568×320; awake
+   marker intersects no chip column; 8px margin kept; rotation kept and on
+   screen) — proved red on the pre-fix build (27/46 samples on the column
+   at 844×390) before the fix turned them green (0/42, 0/58; marker right
+   736 vs column x 747).
 3. Notes, not gaps: reverse courses, engine classes (50/100/150cc) and the
    training arena stay unmapped WR64 furniture over the documented partial
    mapping (bay = course, three cosmetic riders — the look page's own law);

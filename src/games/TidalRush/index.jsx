@@ -2667,8 +2667,36 @@ const TidalRushGame = () => {
                         const cy = Math.max(-m, Math.min(m, sy))
                         const w = wrap.clientWidth
                         const h = wrap.clientHeight
-                        hud.guide.style.left = `${(((cx + 1) / 2) * w).toFixed(1)}px`
-                        hud.guide.style.top = `${(((1 - cy) / 2) * h).toFixed(1)}px`
+                        let gx = ((cx + 1) / 2) * w
+                        const gy = ((1 - cy) / 2) * h
+                        // #11156 round-20 bullet 2: the chip columns own the
+                        // right edge, and the marker keeps a safe margin off
+                        // them. Round-20 shot 52 (reproduced round 21, shot
+                        // 24-land-sweep3): with the gate off the right, the
+                        // clamped chevron plus its metre landed on the SPEED
+                        // readout and the rank chip — both unread at once.
+                        // The columns' rects are read while the marker is
+                        // awake (the same per-frame layout read clientWidth
+                        // already pays for — no extra flush), and the marker
+                        // slides left of whichever column it would land on.
+                        // The chevron keeps its edge-direction angle: #6790's
+                        // NDC law is untouched, it still points through the
+                        // water at the gate, seated clear of the chips. The
+                        // box is the 30px glyph plus the metre under it, with
+                        // a few px of slack; 8px is the house margin (#10755's
+                        // idiom). Render-only — the sim, the laws and the
+                        // hash never see a chevron (#10755's law held).
+                        const wr = wrap.getBoundingClientRect()
+                        for (const col of [hud.col1, hud.p2wrap]) {
+                            if (!col) continue
+                            const cr = col.getBoundingClientRect()
+                            const colL = cr.left - wr.left
+                            if (gx + 18 > colL - 8 && gy + 24 > cr.top - wr.top && gy - 24 < cr.bottom - wr.top) {
+                                gx = Math.max(18, colL - 8 - 18)
+                            }
+                        }
+                        hud.guide.style.left = `${gx.toFixed(1)}px`
+                        hud.guide.style.top = `${gy.toFixed(1)}px`
                         hud.guide.style.color = g0.color === 'red' ? '#ff8d80' : '#ffe08a'
                         hud.guide.style.opacity = '0.92'
                         // screen-y runs down: the outward angle is atan2(-cy·h, cx·w),
