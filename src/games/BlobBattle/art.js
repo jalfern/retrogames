@@ -513,3 +513,35 @@ export function centerPanel(ctx, x, y, w, h) {
     ctx.drawImage(panelInteriorCanvas(w, h), x, y)
     chromeSlab(ctx, x, y, w, h)
 }
+
+// #11154 — the ownership plate. Each well's label+score used to ride the bare
+// stage dither under the well rail in the dimmest chrome on the frame, half a
+// line from the shell footer: the stakes were the least legible text in play.
+// This slab lifts them onto their own lit surface in the cabinet's enamel
+// language — dark outline, cool lit lip, a 1px seat-hue accent in the orb
+// palette family, dark foot bevel, corner studs off the chromeSlab rivets —
+// seated flush under the well's bottom chrome, clear of the centred footer.
+// (x, y, w, h) is the plate INTERIOR; the outline grows 1px outward.
+export function seatPlate(ctx, x, y, w, h, hue) {
+    ctx.fillStyle = '#161c38' // outline
+    ctx.fillRect(x - 1, y - 1, w + 2, h + 2)
+    const grd = ctx.createLinearGradient(0, y, 0, y + h)
+    grd.addColorStop(0, '#121633')
+    grd.addColorStop(1, '#04050f')
+    ctx.fillStyle = grd
+    ctx.fillRect(x, y, w, h)
+    ctx.fillStyle = 'rgba(205,220,255,0.16)' // cool lit lip, the panel's own
+    ctx.fillRect(x, y, w, 1)
+    ctx.fillStyle = hue // seat accent: the orb family the well plays in
+    ctx.fillRect(x, y + 1, w, 1)
+    ctx.fillStyle = '#20263f' // dark foot bevel
+    ctx.fillRect(x, y + h - 1, w, 1)
+    const stud = (rx) => {
+        ctx.fillStyle = '#2c3346'
+        ctx.fillRect(rx, y + 2, 2, 2)
+        ctx.fillStyle = PALETTE.wall
+        ctx.fillRect(rx, y + 2, 1, 1)
+    }
+    stud(x + 1)
+    stud(x + w - 3)
+}
