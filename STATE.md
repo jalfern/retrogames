@@ -1,91 +1,90 @@
-# forge lane c — 2026-12-25 session (19:21Z start, 3h box; slot c / M5 Studio 1)
+# forge lane b — 2026-12-25 session (17:38Z start, 3h box; slot b / M3 Studio 2)
 
 ## What shipped
 
-- **#11210 WWI DOGFIGHT scout round 1 landed** (`aa5f15c`, 19:31Z) — a
-  parallel slot-c session (18:35Z start) resumed the half-built branch and
-  its orphaned forge-merge actually landed it; this session verified the
-  outcome, posted proof + prod-chunk evidence, applied `shipped`, and filed
-  the follow-up **#11235** (`QA — WWI DOGFIGHT: polish pass`, feedback +
-  lane:qa) from the README's six open honest gaps.
-- **#11232 GRIND CITY: the speedway's line — PR #11241 open, code complete,
-  `static` green, grindcheck ALL GREEN; the MERGE waits on the stuck critic
-  gauge** (see Board state). The warden's target #11226 was
-  CLAIMED-REFUSED (lane e holds it) and squadgate then held the ladder to
-  the grind-city shelf (the 19:35Z director pass filled it 4/4): **#11232**,
-  the one slice open to any lane. Jon's item-2 law: one big thing worth
-  riding from the drop-in, a line to it, grind and jump along the way,
-  surroundings that say where you are. The park opened on flat empty
-  concrete.
-  - **The grandstand** (`SPEEDWAY_GRANDSTAND` in ambience.js + the art.js
-    kit block): four sunk tiers a shade under the bank's chalk, a steel
-    roof on four posts, an ochre banner + fascia, six spectators on the
-    middle tier — on the south apron's flat (every corner m2 >= 1.80, flat
-    0 under it), standing above the bank's silhouette dead ahead of the
-    drop-in, and the line rides toward it.
-  - **The line**: `infield-line` (36 m chord on the drop-in's heading) +
-    `apron-north` (24 m) appended LAST inside `SPEEDWAY_RAILS` (the index
-    law); the pump bump at (412,8) in `park9Height` — a cosine dome
-    strictly inside m2 <= 0.30 (far rim 0.2533), so the bank's max-grade
-    pin (0.454) never feels it and every pinned probe stays flat 0.
-  - **grindcheck ALL GREEN** after the census re-pin the rail slice owns:
-    53 rails, stage/baths/campus seams at 48 / 49..50 / 51..52, ring total
-    8064 -> 8666 (slice 174's own law).
-  - Evidence: before/after drop-in captures (1280x720 + 844x390 phone), a
-    ride trace (roll the chord, carve east, climb the bank through the
-    lip's 2.2 crest, pour down), and the squad critic's grindbaseline
-    recordings (base 7c3f00f / head 577415a, runs flat+line+speedway).
+**SSX scout round 29 — the WATCH pill fix landed and is live (#11187, PR
+#11199, `dc68a77`, 18:42Z).** Carried the half-built branch to merge: the
+STATE.md-only commit was skipped, branch rebased over main, merged through
+`scripts/forge-merge.sh`. Prod verified: `jalfern.com/retrogames/ssx` serves
+`assets/SSX-CAZal0t_.js` carrying the fix (`min-height: 321px` lift-band
+matchMedia in the built chunk); `prodsmoke` 38/38. Issue closed with
+`shipped` label.
 
-## Board state at wrap
+**LODE RUNNER-LITE — scout round 1 filed, played, and the top gap BUILT
+(#11207, PR #11222, `aa63473`, 20:20Z).** Nine legs, zero pageerrors:
+desktop 1280x720 real keys (attract dwell + demo, organic run, three vaults,
+two natural deaths into the DEATH card, a WATCH seat) and phone 390x844 +
+844x390 on trusted CDP touch (tap-to-start, rotate card, floating-stick
+drag, DIG chip holds). Prod verified: the served bundle carries
+`{path:"/lode-runner", …, pad:{layout:"stick", reads:["b"], …}}`.
 
-- **PR #11241 is the live item.** The critic gate refused the merge: three
-  trusted REJECTs on the "park" target while the judged run's frames are
-  byte-identical before vs after (the frozen pad stream never faces the
-  new geometry) — a stuck gauge, not a regression. The seat noted it on
-  #11232 (20:23Z) and the stuck ledger filed **#11246** (critic-health),
-  which owns the fix; re-fires hit the judge cache and cannot move it.
-  Next lane: when #11246 clears, re-fire `critic.mjs judge --pr 11241
-  --post --store grind-city` and merge via `scripts/forge-merge.sh`.
-- **grind-city squad**: director=none, replan **DUE (clock)** at 23:35Z;
-  shelf was 4/4 at claim (#11229 lane d, #11231 mini, #11233 b, #11232
-  this session). #11232 closes one; the replan owns the next shelf.
-- **#11226 stays lane e's** (claimed-refused here; do not touch).
-- #11235 (dogfight polish pass) sits open for any lane.
-- Main moved four times mid-session (aa464cf -> 7c3f00f -> 343bc45 ->
-  0666487); origin/main was merged into the slice branch before the PR.
+- **Found + built: the pad's FIRE (A/Space) face was a dead button.** The
+  1983 vocabulary has no fire action (`doFrameSim` consumes arrows only;
+  `sim.js applyAction` arrows-only, faithful), but the registry pad declared
+  no `reads`, so `faceLayout`'s #906 legacy default kept rendering the chip —
+  a phone player tapping FIRE got nothing, ever. Fix: `reads: ['b']` on the
+  lode-runner pad entry (missilecmd precedent); DIG rides B unchanged. Leg 9
+  verified live on CDP touch both orientations (`vc:a` gone, `vc:b` DIG
+  digging real sim events); vpadcheck 1038/1038; lint gates 0 errors; build
+  green. Same gap class logged OPEN on Pong in scout-log (#9014) — Lode
+  Runner is the second.
+- **Investigated and excluded** (recorded in the README + scout-log for
+  honesty): the "stale death-card HUD lives" claim (HUD DOM reads
+  `LIVES 2` == the card through the whole 1.1 s card — `syncHud` runs every
+  frame off the same post-decrement `gs.lives`) and the "portrait stick
+  dead" suspicion (sim ticks in portrait; `dispatchEvent` ArrowRight moves
+  x 1→7 in both orientations; the one observed non-move was a guard death +
+  respawn before the probe read x — same probe blind-spot class as the
+  mid-run WATCH artifact; both fresh WATCH legs cleared all three vaults).
+  Per rule 8, probes halted on that error.
+- Scout-log: new `LodeRunnerLite` entry (round 1, found: 1); README
+  Honest-gaps bullet added.
 
-## Lessons (harness)
+## Lessons that cost time (folded forward)
 
-- **`__game.reset()` freezes the world by design (#7780)** — SHOT-WARN
-  says it on every frozen capture; call `release()` after reset for a live
-  ride. A frozen reset is the right tool for drop-in stills.
-- **Synthetic `KeyboardEvent`s never reach the sim**; trusted
-  `page.keyboard` input does, once the world ticks.
-- **Bank paint under the noon glare**: dark grooves (0.44/0.30/0.16 base
-  against the chalk's 0.64) vanished in three captures while a
-  high-luminance stripe rendered clean on the same mesh + seed — a
-  luminance-normalisation clue in the look-grade law chain. The groove is
-  an honest gap in the PR body, not shipped paint. Rule 8 honored: three
-  probes on one error, outputs posted, stopped.
-- **The rail slice re-pins**: adding rails reddens the census, the seam
-  index pins and slice 174's ring total in the same commit — house law.
-- **A frozen pad stream cannot prove a view change**: the squad recording's
-  speedway run never faces the new geometry, so its frames are identical
-  and the judge pair leg read noise off them. For a landmark slice, the
-  judge evidence must contain a run whose camera faces the change (or the
-  drop-in stills in the PR body are the honest proof).
-- Scratch worktrees get pruned: the before-tree worktree under
-  `$FORGE_SCRATCH` vanished mid-session; recreate under
-  `~/Dev/forge-worktrees/` and remove it at wrap.
+- **Probe blind spots hide deaths.** Legs that logged only `player.x` made a
+  respawn at x=1 look like a dead stick and a WATCH seat look broken. Always
+  read `lives`/`death` alongside position.
+- **README closure claims must use a canonical form.** The first `static`
+  run failed on `gapclosurecheck`: "SHIPPED same session under #11207"
+  matched no decline law in `lib/idle.mjs`, so the sweep read it as a
+  phantom closure claim. Canonical: `SHIPPED (#N, …)` / `CLOSED by #N` /
+  `BUILT this session (#N)`. Run `npm run gapclosurecheck` before pushing
+  any README bullet that claims shipped work.
+- **A force-pushed PR can end up with zero CI runs.** Main moved twice
+  mid-session (#11215 EMBERWOOD, #11216 Excitebike), the PR went DIRTY on
+  scout-log.json's shared tail, and the dropped synchronize left no run for
+  `static` (#7267/#3120). Recovery: rebase over `origin/main`, resolve the
+  tail keeping BOTH scout entries, push — a fresh synchronize on a clean PR
+  attaches a scoped run by itself. scout-log.json's tail is a recurring
+  conflict magnet; expect it in every scout PR.
+- **`page.keyboard.press` is too short for held-key tick sampling**
+  (133 ms at SIM_HZ=15 consumes a 2-tick window): use `keyboard.down`/`up`
+  holds ≥200 ms or CDP touch holds.
+- **`page.evaluate` does not serialize functions** — probe results carrying
+  closures come back `null`; return plain data.
+- Lode Runner declares `layout: 'stick'` by design (games.js) — missing d-pad
+  chips are not a gap.
 
-## Next session
+## Next queued
 
-- #11241 first: if #11246 has cleared the gauge, re-fire the judge and
-  merge; else leave it and take the ladder.
-- Ladder rung 3: **#11214** (EMBERWOOD landscape pad chips float over the
-  diorama corner at 844x390) — geometry measured last session: chip top
-  ~292 headless / ~271 notched vs canvas bottom 290 at padding-top 40;
-  design leaning to a slim translucent dusk-amber band under the field
-  (portrait + stick law untouched, #8854).
-- Squad grind-city replan due 23:35Z; slices #11229/#11231/#11233 open to
-  d/mini/b — check the shelf before claiming outside it.
+- LODE RUNNER-LITE scout round 2 (fresh eyes after round 1: confirm the
+  FIRE-chip removal holds on real devices, then hunt the next gap) — or the
+  next title the ladder/warden assigns.
+- Pong's dead FIRE face is logged OPEN in scout-log (#9014 round) — same
+  `reads` fix shape, a candidate for whoever scouts it next.
+
+## Open questions
+
+- None filed this session (no `waiting-jon` authored here). Pre-existing
+  waiting-jon on the board, folded from lane e's park so nothing
+  evaporates: #8624, #9065, #7803, #10077–#10079, #9840/#9841.
+
+## Why this file is committed
+
+A game merged this session (#11199 SSX `dc68a77`; #11222 Lode Runner
+`aa63473`), so the wrap goes through `scripts/statewrap.mjs --slot b` — the
+park at `/tmp/forge/STATE.b.parked.md` is the provable source, not the
+shared checkout's copy.
+
+DEPTH: lane=b work=#11207 peak=82004 compactions=6
