@@ -937,6 +937,20 @@ const DogfightGame = () => {
                     })()))
                     if (e.victim === 'bandit') { audioController.playSweep(300, 700, 0.4, 'square', 0.08); say('BANDIT DOWN') } else audioController.playSweep(300, 40, 0.8, 'sawtooth', 0.1)
                 } else if (e.type === 'stall') audioController.playSweep(340, 120, 0.35, 'sawtooth', 0.07)
+                else if (e.type === 'fuelow') {
+                    // the fuel calls once at each threshold — amber at T-30,
+                    // red and urgent at T-10 (#11230); a pilot in a merge
+                    // isn't watching the corner, the sky says it for them
+                    if (e.left <= 10) {
+                        audioController.playTone(660, 0.09, 'square', 0.06)
+                        audioController.playTone(660, 0.09, 'square', 0.06)
+                        say('FUEL CRITICAL — FINISH IT NOW')
+                    } else {
+                        audioController.playTone(440, 0.08, 'square', 0.05)
+                        audioController.playTone(330, 0.1, 'square', 0.05)
+                        say('30 SECONDS OF FUEL — HOME OR DOWN HIM')
+                    }
+                }
                 else if (e.type === 'crash') { audioController.playNoise(0.3, 0.12); shake = 0.8 }
             }
         }
@@ -1137,7 +1151,13 @@ const DogfightGame = () => {
             }
             if (h.jam) h.jam.style.opacity = p.alive && p.jamT > 0 ? (Math.floor(now / 160) % 2 ? '1' : '0.15') : '0'
             if (h.thr) h.thr.style.height = `${Math.round(throttle * 100)}%`
-            if (h.clock) h.clock.textContent = `${Math.max(0, Math.ceil(gs.clock - gs.tick / 30))}`
+            if (h.clock) {
+                // the clock tells the fuel story before it runs dry: amber in
+                // the last 30 seconds, red-blinking in the last 10 (#11230)
+                const fuelS = gs.clock - gs.tick / 30
+                h.clock.textContent = `${Math.max(0, Math.ceil(fuelS))}`
+                h.clock.style.color = fuelS <= 10 ? (Math.floor(now / 220) % 2 ? '#ef4444' : '#fca5a5') : fuelS <= 30 ? '#fbbf24' : ''
+            }
             if (h.stall) h.stall.style.opacity = p.alive && p.stalled ? (Math.floor(now / 160) % 2 ? '1' : '0.2') : '0'
             if (h.bank) h.bank.style.transform = `rotate(${-p.roll * 57.3}deg)`
             if (h.hp) h.hp.textContent = '✚'.repeat(Math.max(0, p.hp)) + '·'.repeat(Math.max(0, 4 - p.hp))

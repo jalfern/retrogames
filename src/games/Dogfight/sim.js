@@ -109,6 +109,8 @@ export function newGame(missionIdx = 0) {
         foes: m.enemies.map((e, i) => plane(e, 1, i + 1, `ALBATROS ${String.fromCharCode(65 + i)}`)),
         bullets: [], bulletSeq: 0,
         tick: 0, end: null, why: '', events: [], cmds: [],
+        // the last-thirty-seconds call fires once per threshold (#11230)
+        fuel30: false, fuel10: false,
     }
     return g
 }
@@ -511,6 +513,12 @@ export function step(g, input = null) {
         }
     }
     g.tick++
+    // the fuel announces itself: a pilot locked in a turning merge is not
+    // watching the corner — T-30 amber + a call, T-10 red + an urgent one,
+    // each exactly once (#11230). fuelS is SECONDS: (clock*30 - tick)/30.
+    const fuelS = g.clock - g.tick / 30
+    if (fuelS <= 30 && !g.fuel30) { g.fuel30 = true; g.events.push({ type: 'fuelow', left: 30 }) }
+    if (fuelS <= 10 && !g.fuel10) { g.fuel10 = true; g.events.push({ type: 'fuelow', left: 10 }) }
     if (g.p.alive && !g.foes.some((f) => f.alive)) { g.end = 'win'; g.why = 'patrol cleared' }
     else if (!g.p.alive) { g.end = 'lose'; g.why = g.p.hp <= 0 ? 'shot down' : 'into the deck' }
     else if (g.tick >= g.clock * 30) {
