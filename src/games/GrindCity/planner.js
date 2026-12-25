@@ -794,6 +794,37 @@ function botInner(st, bot) {
     // Slice 128: the MEGA loop rides the SAME table, so it shares the advance.
     if ((bot.v === 8 || bot.v === 9) && bot.i === 7 && st.x < -30 && Math.cos(st.heading) > 0.2) bot.i = 8
 
+    // #11141 — THE CAMPUS LAW: the campus is the first park whose line CLIMBS a
+    // hill to a raised roof — the seat sits on the quad's flat (578, −8) facing
+    // east, the hall ramp's roll-on climbs east from 580 on the same z, the
+    // roof's coping line runs its north lip, and the campus's east wall stands
+    // with its gate open — and the gap rides the SAME axis (z −12..−4, centred
+    // on z −8), so the whole line is ONE STRAIGHT SHOT east at z −8: seat,
+    // ramp, roof, pour, gap, bound, never a steer but the drift correction. The
+    // plaza waypoints mean nothing here (the nearest sits ~570 m west) and the
+    // generic steer below would turn the rider toward them: a U-turn off the
+    // apron and west onto the baths — the run would leave the park within
+    // seconds. The law: while the rider is on the campus' ground — x ≥ 576 (the
+    // seam column; the campus is the world's east edge, so no other park ever
+    // reads this) — the bot holds the line: it aims at the axis (z −8) twelve
+    // metres ahead, pushes the flat, and PUMPS the climb (the ramp is a HILL
+    // grade — 0.257 max — the pump's hill tier 3.2 out-climbs the relieved
+    // gravity, #8520, so a slow rider walks the climb holding B). In the air the
+    // law is silent — the roof-end pour's arc carries the flight over the apron.
+    // Purely additive: every other choreography and every pinned line reads zero
+    // bytes of this.
+    if (st.x >= 576 && !st.air && !st.grinding && !st.manual) {
+        const zt = -8
+        const err = wrap(Math.atan2(zt - st.z, 12) - st.heading)
+        const s = Math.max(-1, Math.min(1, err * 2.6))
+        if (s > 0.12) pad.right = true
+        if (s < -0.12) pad.left = true
+        if (Math.abs(st.slope) < 0.18 && st.speed < 5) pad.b = true   // push the flat
+        if (st.slope > 0.18 && st.speed < 10) pad.b = true             // pump the hill climb
+        bot.wasAir = st.air
+        return pad
+    }
+
     // #10977 — THE DECK LAW: the viaduct is the first park whose line rides a
     // raised band — the deck 5.4 over the towpath, ten metres wide. The plaza
     // waypoints mean nothing here (the nearest sits ~500 m west) and the

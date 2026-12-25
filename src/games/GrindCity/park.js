@@ -1805,14 +1805,14 @@ export const BATHS_RAILS = [
 // CATEGORY; the stage rail's own precedent, #10939, appended LAST so every
 // stored grind.ri index rides untouched). Coordinates are literals over the
 // campus's geometry: the hall rail rides the roof's north lip (z −13.5, half a
-// metre inside the block's north edge z −14) 0.72 over the roof's flat (4.5),
+// metre inside the block's north edge z −14) 0.72 over the roof's flat (2.4),
 // the plaza's latch height, the house law, kind 'coping' so the stall locks
 // tail-in over the lip; and the dorm rail crosses the deck's north edge (z 6.5,
 // half a metre inside the deck's z 6) 0.72 over the deck's flat (2.4) — the
 // same latch geometry every floor rail proved. The gate's gap is the line's
 // threshold, not steel: the wall is a barrier, never a grind.
 export const CAMPUS_RAILS = [
-    { id: 'campus-hall', ax: 594, ay: 5.22, az: -13.5, bx: 612, by: 5.22, bz: -13.5, kind: 'coping' },
+    { id: 'campus-hall', ax: 594, ay: 3.12, az: -13.5, bx: 612, by: 3.12, bz: -13.5, kind: 'coping' },
     { id: 'campus-dorm', ax: 598, ay: 3.12, az: 6.5, bx: 614, by: 3.12, bz: 6.5, kind: 'coping' },
 ]
 
@@ -2357,15 +2357,22 @@ export const PARK13 = {
 
 // THE HALL: the lecture hall's block — the stacks' banded plate (crisp edges,
 // the footing law), x 594..612 (18 m, the park's long axis), z −14..−2 (12 m),
-// 4.5 m tall. The roof IS the line: the coping rail rides its north lip and the
-// pour off its east end drops the rider to the apron.
-export const HALL13 = { x0: 594, x1: 612, z0: -14, z1: -2, h: 4.5 }
+// 2.4 m tall. The roof IS the line: the coping rail rides its north lip and the
+// pour off its east end drops the rider to the apron. The height rides the
+// ramp's climb law — a 2.4 m roof over a 14 m ramp is a 0.257 max grade, the
+// HILL band (gm ≤ PUMP_HILL_SLOPE 0.30): the pump's hill tier (3.2) out-climbs
+// the relieved slope gravity (#8520), so a slow rider walks the climb holding B
+// and a cruise rider crests it coasting (measured: 6.5 m/s crests with ~2.7 to
+// spare) — a transition grade (the old 4.5/12 = 0.56) would be a trap neither
+// could climb (the viaduct's own 0.81 ramp is why its seat sits ON the deck).
+export const HALL13 = { x0: 594, x1: 612, z0: -14, z1: -2, h: 2.4 }
 
-// THE HALL'S RAMP: the west face's smoothstep climb — RAMP6/7's law, 12 m
-// (x 582..594) rising 0→4.5 to the roof (max grade ≈ 0.56, a transition the
-// board rides, never a trap). The foot's zero grade (6 m east of the seam) is
-// the roll-on; the crest hands the rider to the roof at hall height.
-export const RAMP13 = { x0: 582, x1: 594, z0: -14, z1: -2, h: 4.5 }
+// THE HALL'S RAMP: the west face's smoothstep climb — RAMP6/7's law, 14 m
+// (x 580..594) rising 0→2.4 to the roof (max grade 0.257, the HILL band — the
+// pump's hill tier climbs it, the cruise crests it). The foot's zero grade (4 m
+// east of the seam) is the roll-on; the crest hands the rider to the roof at
+// hall height.
+export const RAMP13 = { x0: 580, x1: 594, z0: -14, z1: -2, h: 2.4 }
 
 // THE DORM: the dorm row's pour-deck — x 594..614 (the deck's flat 598..614),
 // z 6..12, 2.4 m tall. One expression carries the whole profile: the west pour
@@ -2375,12 +2382,14 @@ export const RAMP13 = { x0: 582, x1: 594, z0: -14, z1: -2, h: 4.5 }
 export const DORM13 = { x0: 594, x1: 614, z0: 6, z1: 12, h: 2.4, pour: 4 }
 
 // THE GATE: the campus's east wall — a banded wall x 618..620 (2 m thick),
-// 4.0 m tall, z −30..30, with the gate's gap left flat through it (z −4..4,
-// 8 m wide). The wall is the campus's bound and the line's threshold: the
-// rider rolls through the gap and out the far side. The jambs stand crisp at
+// 4.0 m tall, z −30..30, with the gate's gap left flat through it (z −12..−4,
+// 8 m wide, centred on the line's own axis z −8 — the seat, the ramp, the roof
+// and the gap all ride the same z, so the line is one straight shot east: the
+// rider rolls through the gap and out the far side without a single steer). The
+// wall is the campus's bound and the line's threshold. The jambs stand crisp at
 // the gap's edges (the wall's own face — a barrier, never a climb); the wall's
 // steep 0.6 m fades are the terminal's bearing-wall law (a wall, not a ramp).
-export const GATE13 = { x0: 618, x1: 620, h: 4.0, z0: -30, z1: 30, gateZ0: -4, gateZ1: 4 }
+export const GATE13 = { x0: 618, x1: 620, h: 4.0, z0: -30, z1: 30, gateZ0: -12, gateZ1: -4 }
 
 // THE FOUNTAIN: the quad's low plinth — the mound law (MOUND6's elliptical
 // dome), (602, 2), 2.5 m radius, 0.7 m tall. The quad's own furniture: the
@@ -2393,7 +2402,7 @@ export const FOUNT13 = { x: 602, z: 2, rx: 2.5, rz: 2.5, h: 0.7 }
  *  dorm's pour-deck (one expression — west pour, flat deck, east pour), the
  *  gate wall's gap left flat through it, the fountain's elliptical dome —
  *  everything else the flat quad. Pure and deterministic like all thirteen
- *  fields; flat 0 at the seam column (576) — the hall's ramp starts 6 m east
+ *  fields; flat 0 at the seam column (576) — the hall's ramp starts 4 m east
  *  of it — and flat 0 at the park's east edge (the gate ends at 620). */
 export function park13Height(x, z) {
     let h = 0
@@ -3621,7 +3630,7 @@ export const MESH_STEP = 0.8
 // east of PARK12.x1. Every column west keeps its node heights byte-identical:
 // columns are added only at the far east, and the seam column at PARK12.x1
 // still reads park12Height (the baths' tank ends at 570, flat 0 — the same
-// height the campus' quad pours; the hall's ramp starts at 582, six metres
+// height the campus' quad pours; the hall's ramp starts at 580, four metres
 // east of the seam).
 export const MESH_EAST = PARK13.x1
 /** The ground the sim rides and the mesh draws — ONE law, one source (the
@@ -3758,13 +3767,14 @@ export const PARK12_BOUND = PARK12.x1
 export const PARK12_SEAT = { x: 530, z: -9 }
 // #11141 — THE CAMPUS's gate: its own east edge is its bound, and its seat is
 // the quad's own flat on the hall's west apron (578, −8 — 2 m east of the seam
-// column, 4 m west of the hall ramp's foot: the ramp starts at 582, so no ramp
+// column, 2 m west of the hall ramp's foot: the ramp starts at 580, so no ramp
 // term reaches it, and the quad's flat 0 is the ground under it), facing +x the
 // ride heading — the rider rolls east off the apron and onto the ramp's roll-on:
-// the park's hot drop-in is the ramp's climb to the hall roof, the 18 m coping
-// grind along the roof's north lip, and the pour off the roof's east end drops
-// the rider to the apron and on through the gate's gap to the east bound. The
-// baths' seat never moves: byte-identical by construction.
+// the park's hot drop-in is the ramp's climb to the hall roof (a 0.257 max
+// grade, the HILL band — the pump climbs it, the cruise crests it), the 18 m
+// coping grind along the roof's north lip, and the pour off the roof's east end
+// drops the rider to the apron and on through the gate's gap to the east bound.
+// The baths' seat never moves: byte-identical by construction.
 export const PARK13_BOUND = PARK13.x1
 export const PARK13_SEAT = { x: 578, z: -8 }
 export function meshHeightAt(x, z) {

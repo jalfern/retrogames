@@ -258,6 +258,27 @@ const RUNS = [
     // (markFrom 60) seats the 12 frames ON the measured feature span (the
     // east run's own law — measured, not claimed).
     { id: 'baths', feature: 'THE BATHS — the ladder\'s twelfth park, the drained tank', seed: 7, stream: 'baths', ticks: 760, markFrom: 60, stage: 18 },
+    // #11141 — THE CAMPUS gets its own run (the breadth law's thirteenth park:
+    // one run in every level; the recorder carried no CAMPUS entry until this
+    // slice, the ladder's newest card never ridden in front of the critic). The
+    // campus' own frozen stream (campus — makeBot(0) wearing the campus law,
+    // #11141): the frozen v5 pads could NOT hold this park's line (their plaza
+    // steering wandered the rider off the axis — measured: z from −8 to +19.1 —
+    // and stalled on the quad at x 584.9, 40 m short of the bound, never riding
+    // the roof line through the gate), so the run rides the campus law's measured
+    // line instead: the seat (578, −8) rolls east, climbs the hall's west ramp
+    // (0.257 max grade, the HILL band — the pump's hill tier carries it, speed
+    // 6.50 → 7.8), rides the roof's flat (y 2.4, z locked to −8, max deviation
+    // 0.000 — one straight shot), pours off the roof's east end (the run's only
+    // air — a 38-tick flight), lands on the apron and rolls through the gate's
+    // gap (z −12..−4, centred on the line's own axis) to the east bound (624 =
+    // MESH_EAST = PARK13.x1) by t≈354, then the bound sit through the last tick.
+    // Zero tumbles, the whole run on the campus' own ground. What the run shows
+    // is the card itself — the crown-worn STAGE 20/20 · CAMPUS chip and the
+    // card's own tour (ROOF GRAB / POUR ×3 / ROOF ×2) ride the HUD; the mark
+    // window (markFrom 60) seats the 12 frames ON the measured feature span (the
+    // east run's own law — measured, not claimed).
+    { id: 'campus', feature: 'THE CAMPUS — the ladder\'s thirteenth park, the gated quad', seed: 7, stream: 'campus', ticks: 760, markFrom: 60, stage: 19 },
     // #8921 — THE COPING STREAM: the lip verb paid on the wire. v13 is
     // makeBot(13) at seed 7, frozen (scripts/lib/grindbaseline-streams.mjs):
     // the DARE hunt's own approach and deck-gate press (@11, a + right one
