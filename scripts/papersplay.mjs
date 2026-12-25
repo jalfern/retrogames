@@ -1741,6 +1741,92 @@ r.check(`photo brows survive at photo scale (${art.pbMin}..${art.pbMax} ink px o
     await lite.close()
 }
 
+// 2c — THE FRISK (#11285): the search verb is a real key, the hands are a real
+// witness, and the bounty pays on an EARNED catch. A fresh seed-0 run isolates
+// the leg from every earlier leg's state: day 1 frisks CLEAN (the first day
+// teaches paper), then the walk rules to the first staged carrier — skipping
+// last-head carriers, whose detain would end the night and mask the bounty
+// under the deductions — and proves the whole verb live: F orders the sweep,
+// the reveal speaks the item, the head never moves, and the detain pays what
+// the unfrisked truth never would.
+{
+    await page.evaluate(() => window.__ppTest.start(0))
+    await wait(250)
+    // the beat is 120 world ticks (~2 s); poll for the reveal with margin
+    const waitPin = async (ms = 10000) => {
+        const t0 = Date.now()
+        while (Date.now() - t0 < ms) {
+            const f = await page.evaluate(() => window.__ppTest.frisk())
+            if (f.pin) return f
+            await wait(100)
+        }
+        return null
+    }
+    // the clean frisk: day 1, the hands come back empty — the only cost is the
+    // beat itself (the shift clock runs while the guards work)
+    const pre0 = await probe()
+    r.check(`the frisk leg starts fresh on day 1 (day ${pre0.day}, idx ${pre0.idx}, screen ${pre0.screen})`,
+        pre0.day === 1 && pre0.idx === 0 && pre0.screen === 'play')
+    await page.keyboard.press('f')
+    await wait(120)
+    const beat0 = await page.evaluate(() => window.__ppTest.frisk())
+    const mid0 = await probe()
+    r.check(`the F key orders the sweep (beat ${beat0.beat} ticks left, witness on idx ${beat0.searched && beat0.searched.idx})`,
+        beat0.beat > 0 && !!beat0.searched && beat0.searched.idx === pre0.idx)
+    r.check(`a frisk is not a ruling (idx ${pre0.idx}->${mid0.idx}, strikes ${pre0.strikes}->${mid0.strikes}, credits ${pre0.credits}->${mid0.credits})`,
+        mid0.idx === pre0.idx && mid0.strikes === pre0.strikes && mid0.credits === pre0.credits)
+    const cleanPin = await waitPin()
+    r.check(`a day-1 frisk comes back CLEAN (${cleanPin && cleanPin.pin.witness}, item ${cleanPin && cleanPin.pin.item})`,
+        !!cleanPin && cleanPin.pin.witness === 'FRISKED — CLEAN' && cleanPin.pin.item === null && cleanPin.pin.ok === false)
+    // the witness retires with the head: one correct ruling and it is gone
+    const vR = await page.evaluate(() => window.__ppTest.verdict())
+    await page.keyboard.press(vR === 'approve' ? 'a' : 'd')
+    await wait(150)
+    const gone = await page.evaluate(() => window.__ppTest.frisk())
+    r.check(`the clean witness retires with the head (searched ${gone.searched === null ? 'null' : 'STILL SET'})`, gone.searched === null)
+
+    // walk to the first staged carrier with real keys — the correct verdict
+    // per head, exactly like the perfect inspector paperscheck proves
+    let heads = 0, carrier = null
+    while (heads++ < 40) {
+        const p = await probe()
+        if (p.end || p.screen !== 'play') break
+        const f = await page.evaluate(() => window.__ppTest.frisk())
+        if (f.item && f.idx < f.qLen - 1) { carrier = f.item; break }
+        const v = await page.evaluate(() => window.__ppTest.verdict())
+        await page.keyboard.press(v === 'approve' ? 'a' : 'd')
+        await wait(140)
+    }
+    const atC = await probe()
+    r.check(`the walk reached a staged carrier (day ${atC.day} idx ${atC.idx}: ${carrier}, after ${heads} heads)`,
+        !!carrier && !atC.end)
+    if (carrier) {
+        const pre = await probe()
+        await page.keyboard.press('f')
+        await wait(120)
+        const beat = await page.evaluate(() => window.__ppTest.frisk())
+        r.check(`the F key frisks the carrier (witness found ${beat.searched && beat.searched.found}, beat ${beat.beat})`,
+            !!beat.searched && beat.searched.found === carrier && beat.beat > 0)
+        const got = await waitPin()
+        r.check(`the reveal speaks the item (${got && got.pin.witness} / ${got && got.pin.item})`,
+            !!got && got.pin.witness === 'CONTRABAND' && got.pin.item === carrier && got.pin.ok === true)
+        const mid = await probe()
+        r.check(`the head stayed at the counter through the reveal (idx ${pre.idx}->${mid.idx}, credits ${pre.credits}->${mid.credits})`,
+            mid.idx === pre.idx && mid.credits === pre.credits)
+        await page.keyboard.press('s')
+        await wait(150)
+        const post = await probe()
+        const fr = await page.evaluate(() => window.__ppTest.frisk())
+        // CFG.BOUNTY = 10, pinned 2×PAY by paperscheck; the carrier is not the
+        // day's last head, so the night's deductions cannot mask the bounty
+        r.check(`the detain on an earned witness pays the bounty (credits ${pre.credits}->${post.credits}, +${post.credits - pre.credits})`,
+            post.credits === pre.credits + 10 && post.last.action === 'detain')
+        r.check(`the catch counts and the witness rides the call (caught ${pre.caught}->${post.caught}, why ${post.last.why}, evidence "${post.last.evidence}")`,
+            post.caught === pre.caught + 1 && post.last.why === 'CONTRABAND' && (post.last.evidence || '').includes(`CONTRABAND: ${carrier}`))
+        r.check(`the ruling cuts the reveal short (pin ${fr.pin === null ? 'cut' : 'STILL UP'})`, fr.pin === null)
+    }
+}
+
 await wait(400)
 const clean = errors.filter((e) => !/favicon|Download the React DevTools/i.test(e) &&
     // headless Chrome on a shared box logs this when the OS audio renderer

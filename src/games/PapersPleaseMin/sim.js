@@ -96,6 +96,7 @@ export function newRun(seed = 0) {
         end: null,
         endWhy: '',
         last: null,
+        searched: null,   // #11285 the frisk's witness: {idx, found} until the next papers land
         events: [],
     }
 }
@@ -110,15 +111,40 @@ export function current(gs) {
     return { day, applicant: a, view: viewOf(day, a) }
 }
 
-// input: {action:'approve'|'deny'|'detain'} — anything else is a no-op (the
-// booth waits while you read). Events: stamp / detain / endday / lose / win.
+// input: {action:'approve'|'deny'|'detain'|'search'} — anything else is a
+// no-op (the booth waits while you read). Events: stamp / detain / search /
+// endday / lose / win. #11285: 'search' is the one action that is NOT a
+// ruling — the guards' frisk (see step()).
 export function step(gs, inp) {
     if (gs.end) return
     const action = inp && inp.action
-    if (action !== 'approve' && action !== 'deny' && action !== 'detain') return
+    if (action !== 'approve' && action !== 'deny' && action !== 'detain' && action !== 'search') return
     const day = gs.week.days[gs.day - 1]
     if (gs.idx >= day.queue.length) return
     const a = day.queue[gs.idx]
+    // #11285 THE FRISK — the original's search verb: order the guards to frisk
+    // the head and they bring back what the body carries. Three laws, each the
+    // original's and each the booth's:
+    // 1. THE HANDS ARE A WITNESS, NOT A VERDICT. The frisk reveals the truth
+    //    (a.contraband, staged pure by gen.js) exactly the way the scale reads
+    //    the weight — the booth reads only what a witness brings back. The
+    //    verdict path (decide/judge) never sees contraband: a paper-legal head
+    //    stays paper-legal, so the fairness prover's law stands un-re-pinned
+    //    and the careless eye still clears every day.
+    // 2. THE HEAD STAYS AT THE COUNTER. A frisk never strikes, never pays,
+    //    never advances the line — the only cost is the shift clock (the beat
+    //    runs while the clock runs, exactly the original's time pressure).
+    //    Searching the same head twice is a no-op: the guards' hands rest.
+    // 3. THE WITNESS LIVES UNTIL THE NEXT PAPERS (#11217 hold law) — and the
+    //    sheet OR the hands command the bounty: a detain with a revealed item
+    //    pays BOUNTY like a wanted hit, one bounty per detained criminal.
+    if (action === 'search') {
+        if (gs.searched && gs.searched.idx === gs.idx) return
+        const found = a.contraband || null
+        gs.searched = { idx: gs.idx, found }
+        gs.events.push({ type: 'search', found, name: a.person.passport ? a.person.passport.name : 'NO PAPERS' })
+        return
+    }
     const d = decide(viewOf(day, a))
     const correct = action === d.verdict
     // DETAIN — the original booth's third verb: the guard button. Press it and
@@ -137,7 +163,12 @@ export function step(gs, inp) {
     //    the quota moves, the clock forgives — exactly like a stamp. The
     //    finale can be bailed out by guards, but guards never pay rent: an
     //    all-detain shift starves the purse. paperscheck pins all three.
-    const hit = action === 'detain' ? d.violations.find((x) => x.rule === 'WANTED') : null
+    // #11285: the sheet OR the guard's hands command the bounty — one bounty
+    // per detained criminal, whichever witness got there first. The hands'
+    // witness is the earned one (a completed frisk on THIS head).
+    const wantedHit = action === 'detain' ? d.violations.find((x) => x.rule === 'WANTED') : null
+    const friskHit = action === 'detain' && gs.searched && gs.searched.idx === gs.idx ? gs.searched.found : null
+    const hit = wantedHit || (friskHit ? { rule: 'CONTRABAND', evidence: `CONTRABAND: ${friskHit}` } : null)
     const why = correct
         ? (d.verdict === 'deny' ? d.violations[0].rule : null)
         : (d.verdict === 'deny' ? d.violations[0].rule : 'INNOCENT')
@@ -150,12 +181,17 @@ export function step(gs, inp) {
     if (action === 'detain' && hit) gs.bountyToday += CFG.BOUNTY
     const okCall = action === 'detain' ? !!hit : correct
     gs.last = {
-        ok: okCall, action, verdict: d.verdict, why: hit ? 'WANTED' : why,
+        ok: okCall, action, verdict: d.verdict, why: wantedHit ? 'WANTED' : friskHit ? 'CONTRABAND' : why,
         name: a.person.passport ? a.person.passport.name : 'NO PAPERS',
-        evidence: d.violations.length ? d.violations.map((x) => x.evidence).join('; ') : 'ALL PAPERS IN ORDER',
+        // #11285: the booth testifies to every witness it has earned — the
+        // paper violations AND the guard's hands, verbatim, in one quote.
+        evidence: [...(d.violations.length ? d.violations.map((x) => x.evidence) : []),
+            ...(friskHit ? [`CONTRABAND: ${friskHit}`] : [])].join('; ') || 'ALL PAPERS IN ORDER',
     }
     gs.events.push({ type: action === 'detain' ? 'detain' : 'stamp', ...gs.last })
     gs.idx++
+    // #11217 hold law: the frisk's witness rides until the next papers land.
+    if (gs.searched && gs.searched.idx < gs.idx) gs.searched = null
     if (gs.strikes >= CFG.STRIKE_MAX) {
         gs.end = 'lose'
         gs.endWhy = `DAY ${gs.day}: THREE MISTAKES`
@@ -233,6 +269,7 @@ function advance(gs) {
     gs.strikes = 0
     gs.paidToday = 0
     gs.bountyToday = 0 // #5358 the bounty row is a single night's line, like wages
+    gs.searched = null // #11285 the witness does not cross the night
     gs.clock = dayTicks(gs.week.days[gs.day - 1])
 }
 
