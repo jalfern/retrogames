@@ -137,6 +137,104 @@ function snakeBites(dk, x, y) {
     }
     return false
 }
+
+// #11116 stage 1 of the eight-boss roster: THE CYST — the cave-wall fight,
+// the hidden road's leg-2 gate. Four shafts in a rock face; a snake sorties
+// from them in rotation; a blue eye waits between shafts two and three; the
+// cabinet's clock pays a bonus if you run it out. Zero rng anywhere: the
+// sortie order, the lid cycle, the orbit and the fire gaps are all tick
+// arithmetic on the cyst's own clocks. Offsets are screen px from the face
+// plane (cyst.x = camX + CYST.face at the lock); world coords come from
+// cystParts — the one source of truth the collision law and the draw layer
+// both read, Round 18's discipline.
+export const CYST = {
+    face: 224,               // screen x of the wall face at the lock (rock mass 224..320)
+    shafts: [16, 40, 64, 88], // the four shaft openings, offsets from the face (screen 240/264/288/312)
+    shaftY: 112,             // the shafts' row — and the eye's row
+    shaftR: 8,               // the openings' radius
+    eyeOff: 52,              // the eye socket's offset (screen 276 — between shafts two and three)
+    eyeOut: -10,             // the bulb's centre when open (screen 214 — ten px proud of the face)
+    eyeR: 9,                 // the bulb's hitbox radius
+    hp: 6,                   // the eye's hearts (hpMul scales them — the loop rides it)
+    timeout: 3600,           // the cabinet's clock, in world ticks — the pause is mercy, it never runs while frozen
+    score: 2500,             // the kill's purse (the gate's own number)
+    timeoutScore: 10000,     // the timeout's bonus — the strategy book's law
+    lid: { closed: 90, opening: 30, open: 150, closing: 30 }, // the lid's cycle: 300 ticks, the opening the telegraph
+}
+export const CYST_SNAKE = {
+    segs: 8,                 // body plates behind the head
+    headR: 5,                // contact radii — the same tiny core every body law uses
+    segR: 4,
+    hide: 60,                // ticks sealed in the shaft between sorties
+    emerge: 36,              // the slide out — the telegraph itself
+    circle: 260,             // one full orbit of the sky's ellipse
+    ret: 36,                 // the slide home
+    cx: -74,                 // the orbit's centre, offset from the face (screen 150 — open sky)
+    rx: 60,                  // the orbit's radii
+    ry: 55,
+    gap: 0.13,               // rad between body plates along the orbit
+    trail: 7,                // px between plates on the straight slides
+    segSpeed: 1.5,           // the red segments' speed
+    fireGap: 46,             // ticks between aimed segments (fireMul scales it)
+}
+
+// The tenant's geometry — ONE source of truth (Round 18's law, mirrored): the
+// collision law and the draw layer both read this, so what kills is what is
+// drawn. World coords, head first, root last. Empty while sealed, while the
+// wreck falls, and between sorties. The sortie's shaft is sortie % 4 — the
+// rotation is the counter, never a roll.
+export function cystParts(cyst) {
+    const sn = cyst.snake
+    if (!sn || cyst.dyingT > 0 || sn.state === 'hide') return []
+    const fx = cyst.x
+    const shaftX = fx + CYST.shafts[cyst.sortie % 4]
+    const cx = fx + CYST_SNAKE.cx, cy = CYST.shaftY
+    const edge = cx + CYST_SNAKE.rx // the orbit's right edge — the mouth of the slides
+    const parts = []
+    const add = (x, y, i) => parts.push({ x, y, r: i === 0 ? CYST_SNAKE.headR : CYST_SNAKE.segR })
+    if (sn.state === 'emerge') {
+        const t = sn.pathT / CYST_SNAKE.emerge
+        const hx = shaftX + (edge - shaftX) * t
+        for (let i = 0; i <= CYST_SNAKE.segs; i++) add(hx + i * CYST_SNAKE.trail, CYST.shaftY, i) // the trail hides in the shaft
+    } else if (sn.state === 'circle') {
+        const a = (sn.pathT / CYST_SNAKE.circle) * Math.PI * 2
+        for (let i = 0; i <= CYST_SNAKE.segs; i++) {
+            const ai = a - i * CYST_SNAKE.gap // the body rides the angle trail behind the head
+            add(cx + Math.cos(ai) * CYST_SNAKE.rx, cy + Math.sin(ai) * CYST_SNAKE.ry, i)
+        }
+    } else { // return — the trail converges as the shaft swallows it home
+        const t = sn.pathT / CYST_SNAKE.ret
+        const hx = edge + (shaftX - edge) * t
+        const tr = CYST_SNAKE.trail * (1 - t * 0.85)
+        for (let i = 0; i <= CYST_SNAKE.segs; i++) add(hx - i * tr, CYST.shaftY, i)
+    }
+    return parts
+}
+
+// Does the tenant bite this point? The pilot hitbox is the same tiny core
+// every body law in this file uses (±4/±3 around the centre). Plates deeper
+// than the sortie shaft's mouth stay in the rock — they bite nothing.
+// The rock boundary — ONE source of truth (the draw layer reads it too, so
+// what is drawn is what bites): a plate deeper than the boundary is stone,
+// hidden and harmless. The boundary only exists on the slides; on the orbit
+// every plate is in open sky and Infinity skips nothing. (The -1e9 sentinel
+// that stood here skipped EVERYTHING on the orbit: the snake could neither
+// bite nor be seen — #11116 smoke.)
+export function cystRockEdge(cyst) {
+    const sn = cyst.snake
+    return sn.state === 'emerge' || sn.state === 'return'
+        ? cyst.x + CYST.shafts[cyst.sortie % 4] + CYST.shaftR
+        : Infinity
+}
+
+function cystBites(cyst, x, y) {
+    const inRock = cystRockEdge(cyst)
+    for (const p of cystParts(cyst)) {
+        if (p.x > inRock) continue
+        if (Math.abs(p.x - x) < p.r + 4 && Math.abs(p.y - y) < p.r + 3) return true
+    }
+    return false
+}
 // #8508 the road's own gate: the hidden road's bridgehead ends at its own
 // walker — the same grammar (#2911: enters, plants, stomps, the telegraphed
 // maw), its own flesh. The fan is the difference: five straight rounds at 1.5
@@ -789,6 +887,7 @@ export function makeGame(seed = 1) {
         loopAt: 0,                     // #7360 juice (never hashed): the tick LOOP n opened, for the clear banner
         p2: null,                      // S3 Phase-2 fortress: {x,cores:[{hp,mouth,mouthT,enraged}],dyingT,at}
         dobk: null,                    // #2911 Dobkeratops: {x,hp,mouth,mouthT,walkT,dyingT,at,flashT}
+        cyst: null,                    // #11116 the Cyst: {x,hp,t,lid,lidT,sortie,snake,dyingT,at,flashT}
         finale: null,                  // #7372 item 4: {t,done} — the curtain's clock; null until the final heart stops
         wing: null,                    // S4 seat two: null until enableCoop — full pilot object when live
         wingAt: 0,                     // tick the wing joined (banner timing)
@@ -1552,6 +1651,29 @@ function startDobk(gs) {
     gs.events.push('dobkarrive')
 }
 
+// #11116 stage 1: THE CYST plants on the hidden road's leg-2 gate — the same
+// camera lock the fortress answers on the straight road, the road's own fight
+// instead. The wall seals the field from face to sky-floor; the clock counts
+// from arrival; the eye runs its lid. Zero rng: the whole fight is tick
+// arithmetic on the cyst's clocks, and the volleys aim at live positions.
+export function startCyst(gs) {
+    gs.camLock = true
+    gs.enemies = gs.enemies.filter((e) => e.kind !== 'hullseg' && typeof e.on !== 'number' && !e.wall)
+    gs.bullets.length = 0
+    gs.missiles.length = 0
+    gs.cyst = {
+        x: gs.camX + CYST.face, // the face plane, pinned where the lock ended
+        hp: Math.round(CYST.hp * gs.hpMul),
+        max: Math.round(CYST.hp * gs.hpMul),
+        t: CYST.timeout,        // the cabinet's clock — decremented per tick, never tick-based
+        lid: 'closed', lidT: CYST.lid.closed,
+        sortie: 0,              // the shaft rotation: the sortie's shaft is sortie % 4
+        snake: { state: 'hide', pathT: 0, shotT: 0 },
+        dyingT: 0, at: gs.tick, flashT: 0,
+    }
+    gs.events.push('cystarrive')
+}
+
 // #9199 the wound beyond the road's gate: the gate's fall does not end the
 // taken road — the mass behind it wakes. Pinned deeper than the gate's
 // station, it seals the field from sky to floor and breathes on a heart-beat
@@ -1817,6 +1939,7 @@ function loopStage(gs) {
     gs.p1 = null
     gs.p2 = null
     gs.dobk = null
+    gs.cyst = null
     // #11105 the cabinet's loop law, the armament half (shmups.wiki
     // R-Type/Strategy, Basic Strategy): "Complete it the first time and you
     // restart the game at a higher difficulty level, losing your force if you
@@ -1884,6 +2007,7 @@ function finale(gs) {
     gs.caps.length = 0
     gs.pending.length = 0
     gs.dobk = null
+    gs.cyst = null
     gs.camLock = false
     if (gs.ship.dead) { gs.ship.dead = false; gs.ship.inv = 999 }
     if (gs.pod) { gs.pod.state = 'attached'; gs.pod.x = podHomeX(gs.ship, gs.pod); gs.pod.y = gs.ship.y } // #8117: it comes home to the worn end
@@ -1925,6 +2049,7 @@ export function continueRun(gs) {
     gs.p1 = null
     gs.p2 = null
     gs.dobk = null
+    gs.cyst = null
     // both seats return whole: the full bank, fresh mercy, stripped gear
     gs.lives = CFG.lives
     gs.bombs = CFG.bombs // #8854 the second chance pays: the purse refills (death never did)
@@ -2098,6 +2223,21 @@ function runWorld(gs, pad, frozen, pad2) {
                 gs.missiles.length = 0
             }
         }
+        const cy = gs.cyst
+        if (cy && cy.dyingT === 0 && !bl.cy) { // #11116: the blast is a different verb — it bites the eye whatever the lid says
+            bl.cy = true
+            cy.hp -= CFG.bombChip
+            cy.flashT = 4
+            gs.events.push('cysthurt')
+            if (cy.hp <= 0) {
+                cy.hp = 0
+                cy.dyingT = 240
+                addScore(gs, CYST.score)
+                gs.events.push('cystdie', 'bigboom')
+                gs.bullets.length = 0
+                gs.missiles.length = 0
+            }
+        }
     }
     // #2841 (S4 polish): a bare seat CALLS for the shell — pressing POD with no
     // pod of your own asks the wing to fly its spare over. Per-hull gear is still
@@ -2119,12 +2259,19 @@ function runWorld(gs, pad, frozen, pad2) {
             gs.camX = end
             if (gs.leg === 4) stageClear(gs) // #9596 the second road's own clear
             else if (gs.leg === 3) startDobk(gs)
-            else if (gs.leg === 2) startPhase2(gs)
+            else if (gs.leg === 2) { if (gs.route === 1) startCyst(gs); else startPhase2(gs) } // #11116: the taken road's leg 2 ends at the cave wall
             else startPhase1(gs)
         }
     }
     if (s.x < gs.camX + 2) s.x = gs.camX + 2
     if (s.x > gs.camX + W - 10) s.x = gs.camX + W - 10
+    // #11116: the cave wall is a barrier, not a grinder — the hull cannot
+    // reach the rock. Clamped a hand's width short of the face: the open
+    // bulb (screen 205..223) stays clear of the hull, and the orbit's head
+    // (reaching screen 210) keeps the wall from being a safe hole. The clamp
+    // holds through the wall's own fall — the rock is drawn until the road
+    // hands over, so the rock is solid until the road hands over.
+    if (gs.cyst && s.x > gs.cyst.x - 24) s.x = gs.cyst.x - 24
     if (!frozen && sAlive && s.x - CFG.crushX <= gs.camX && killShip(gs, s, gs, 'crush')) return
     spawnColony(gs) // #8024 the colony breathes — leg 1's walls ride ahead of the camera
 
@@ -2533,6 +2680,78 @@ function runWorld(gs, pad, frozen, pad2) {
             if (gs.route === 1 && !dk.beyond) startBeyond(gs)
             else if (gs.route === 1) startSecondRoad(gs)
             else stageClear(gs)
+        }
+    }
+
+    // --- the Cyst (#11116): the cave wall. It plants, the camera halts, and
+    // the fight runs on three clocks: the lid (shut → opening → open →
+    // closing), the snake's sortie (hide → emerge → circle → return, the
+    // shaft rotating with the counter), and the cabinet's own timeout. Kill
+    // the eye or run the clock out — both progress the run, exactly as every
+    // other leg-2 ending on the taken road does. The clocks only run while
+    // the world runs: the death pause is mercy, the wall waits.
+    const cyst = gs.cyst
+    if (cyst && !frozen) {
+        if (cyst.dyingT > 0) {
+            cyst.dyingT -= 1
+            if (cyst.dyingT > 120) {
+                if (cyst.dyingT % 12 === 0) {
+                    gs.lastHitX = cyst.x + 8 + ((cyst.dyingT * 37) % 80)
+                    gs.lastHitY = 60 + ((cyst.dyingT * 23) % 110)
+                    gs.events.push('boom')
+                }
+            } else if (cyst.dyingT % 4 === 0) {
+                gs.lastHitX = cyst.x - 20 + ((cyst.dyingT * 41) % 70)
+                gs.lastHitY = 86 + ((cyst.dyingT * 53) % 52)
+                gs.events.push('boom')
+            }
+            if (cyst.dyingT <= 0) {
+                gs.cyst = null
+                startLeg3Alt(gs) // the road's own leg 3 — the kill hands over like the gate's did
+            }
+        } else {
+            cyst.t -= 1 // the cabinet's clock: per-tick, never tick-based — step() runs on through the pause
+            if (cyst.t <= 0) {
+                // the timeout law: the clock runs out, the cave pays — score and
+                // a life, and the run proceeds exactly as a kill would
+                addScore(gs, CYST.timeoutScore)
+                gs.lives += 1
+                gs.events.push('cysttimeout', '1up')
+                gs.cyst = null
+                startLeg3Alt(gs)
+            } else {
+                // the lid's cycle — the opening is the telegraph, the open is
+                // the only door, and the eyeOpen state is the phase itself
+                cyst.lidT -= 1
+                if (cyst.lidT <= 0) {
+                    if (cyst.lid === 'closed') { cyst.lid = 'opening'; cyst.lidT = CYST.lid.opening; gs.events.push('cystlid') }
+                    else if (cyst.lid === 'opening') { cyst.lid = 'open'; cyst.lidT = CYST.lid.open; gs.events.push('cystopen') }
+                    else if (cyst.lid === 'open') { cyst.lid = 'closing'; cyst.lidT = CYST.lid.closing }
+                    else { cyst.lid = 'closed'; cyst.lidT = CYST.lid.closed }
+                }
+                // the sortie: one snake at a time, the shaft rotating with the
+                // counter — deterministic by construction, zero rolls
+                const sn = cyst.snake
+                sn.pathT += 1
+                if (sn.state === 'hide') {
+                    if (sn.pathT >= CYST_SNAKE.hide) { sn.state = 'emerge'; sn.pathT = 0; gs.events.push('cystsnake') }
+                } else if (sn.state === 'emerge') {
+                    if (sn.pathT >= CYST_SNAKE.emerge) { sn.state = 'circle'; sn.pathT = 0; sn.shotT = Math.round(CYST_SNAKE.fireGap / 2) }
+                } else if (sn.state === 'circle') {
+                    sn.shotT -= 1
+                    if (sn.shotT <= 0) {
+                        sn.shotT = fireGap(gs, CYST_SNAKE.fireGap)
+                        const hp = cystParts(cyst)[0] // the head, from the one source of truth
+                        const dx = s.x - hp.x, dy = s.y - hp.y
+                        const d = Math.hypot(dx, dy) || 1
+                        gs.bullets.push({ id: gs.nextId++, x: hp.x, y: hp.y, vx: (dx / d) * CYST_SNAKE.segSpeed, vy: (dy / d) * CYST_SNAKE.segSpeed, seg: 1 })
+                        gs.events.push('cystsnakefire')
+                    }
+                    if (sn.pathT >= CYST_SNAKE.circle) { sn.state = 'return'; sn.pathT = 0 }
+                } else if (sn.state === 'return') {
+                    if (sn.pathT >= CYST_SNAKE.ret) { sn.state = 'hide'; sn.pathT = 0; cyst.sortie += 1 }
+                }
+            }
         }
     }
 
@@ -3173,6 +3392,41 @@ function runWorld(gs, pad, frozen, pad2) {
                 dead = true // the blast spends itself on the flank
             }
         }
+        // vs Cyst (#11116): the rock eats everything whole; the open eye is
+        // the only door. The tiers are the strategy book's — the red Helix
+        // breaks it in three, the charged beam in two, pod and laser wear it
+        // down; the stream and the wave spend themselves on the shell. Fresh
+        // reads: the update block above may have ended the fight this very
+        // tick (the timeout or the last boom), and the stale wall must eat
+        // nothing — a shot that arrives after the cave is gone flies on.
+        if (!dead && gs.cyst && gs.cyst.dyingT === 0) {
+            const lead = q.x + lance(q)
+            const ex = gs.cyst.x + CYST.eyeOut
+            if (gs.cyst.lid === 'open' && Math.abs(q.y - CYST.shaftY) < CYST.eyeR + 2 && lead >= ex - CYST.eyeR) {
+                const dmg = q.kind === 'f' && q.crystal === 'r' ? 3 : q.charged ? 2 : q.kind === 'f' || q.kind === 'l' ? 1 : 0
+                if (dmg > 0) {
+                    gs.cyst.hp -= dmg
+                    gs.lastHitX = ex
+                    gs.lastHitY = q.y
+                    gs.cyst.flashT = 4
+                    gs.events.push('cysthurt')
+                    if (gs.cyst.hp <= 0) {
+                        gs.cyst.hp = 0
+                        gs.cyst.dyingT = 240
+                        addScore(gs, CYST.score)
+                        gs.events.push('cystdie', 'bigboom')
+                        gs.bullets.length = 0
+                        gs.missiles.length = 0
+                    }
+                } else {
+                    gs.events.push('clank') // the shell turns the stream and the wave aside
+                }
+                dead = true
+            } else if (lead >= gs.cyst.x) {
+                gs.events.push('clank') // the rock eats the shot whole — the fortress's plating law, in stone
+                dead = true
+            }
+        }
         if (dead) gs.shots.splice(i, 1)
     }
 
@@ -3319,6 +3573,13 @@ function runWorld(gs, pad, frozen, pad2) {
         if (dk && dk.dyingT === 0 && snakeBites(dk, s.x, s.y)) {
             if (killShip(gs, s, gs, 'snake')) return
         }
+        // #11116: the cave wall's tenant is a body — what stands in the
+        // orbit's path is ground, seat one's law. The wall itself is a
+        // barrier (the clamp above); the rock grinds nothing — the honest
+        // gap the README names.
+        if (gs.cyst && gs.cyst.dyingT === 0 && cystBites(gs.cyst, s.x, s.y)) {
+            if (killShip(gs, s, gs, 'snake')) return
+        }
     }
     // ...and the same walls hold for seat two (S4) — its death hangs its own
     // wreck, never the run
@@ -3349,6 +3610,7 @@ function runWorld(gs, pad, frozen, pad2) {
         else if (dk && dk.dyingT === 0 && dk.x < gs.camX + W - 4 && wgBody.x + 5 > dk.x + 4 &&
             wgBody.y + 4 > DOBK.bodyTop && wgBody.y - 4 < DOBK.bodyBot) killWing(gs, wgBody, 'dobk') // #2911
         else if (dk && dk.dyingT === 0 && snakeBites(dk, wgBody.x, wgBody.y)) killWing(gs, wgBody, 'snake') // Round 18: seat two meets the same tenant
+        else if (gs.cyst && gs.cyst.dyingT === 0 && cystBites(gs.cyst, wgBody.x, wgBody.y)) killWing(gs, wgBody, 'snake') // #11116: the cave tenant — the same body law, seat two's chain
     }
 }
 
@@ -3465,6 +3727,7 @@ function runWing(gs, pad2, frozen) {
     refreshOptsOn(gs, w, frozen) // #2919 orbs home onto seat two's mounts
     if (w.x < gs.camX + 2) w.x = gs.camX + 2
     if (w.x > gs.camX + W - 10) w.x = gs.camX + W - 10
+    if (gs.cyst && w.x > gs.cyst.x - 24) w.x = gs.cyst.x - 24 // #11116: the cave wall stops seat two as it stops seat one
     if (!frozen && w.x - CFG.crushX <= gs.camX && killWing(gs, w, 'crush')) return
 
     const pad = w.human && pad2 ? pad2 : wingBrain(gs)
@@ -4001,6 +4264,7 @@ export function autopilot(gs) {
     const p1 = gs.p1
     const p2 = gs.p2
     const dk = gs.dobk // #2911: the walking gate
+    const cyst = gs.cyst // #11116: the cave wall's eye
 
     const lanes = []
     for (const off of [-30, 0, 30]) {
@@ -4139,6 +4403,7 @@ export function autopilot(gs) {
             targetY = oi >= 0 ? CORE_Y[oi] + (p2.swayOff || 0) : 120
         }
         else if (dk && dk.dyingT === 0) targetY = 120 // #2911: the tank has no vent — put the stream into the slab
+        else if (cyst && cyst.dyingT === 0) targetY = CYST.shaftY // #11116: the eye's line — the stream rides into the socket
         else if (launcher) targetY = launcher.y
         else if (incMis) targetY = incMis.y
         else {
@@ -4347,6 +4612,15 @@ export function stateHash(gs) {
     }
     mix(gs.dobk ? 1 : 0) // #2911: the gate is sim truth
     if (gs.dobk) { mix(gs.dobk.x); mix(gs.dobk.hp); mix(gs.dobk.mouth.length); mix(gs.dobk.walkT); if (gs.dobk.beyond) mix(gs.dobk.beats); mix(gs.dobk.whip ? gs.dobk.whip.length : 0); mix(gs.dobk.whipT ?? 0) } // #9199: the rotation's turn rides the hash; #10195: so does the tail's clock (the mass beyond has no tail — ?? 0 keeps its hash whole)
+    mix(gs.cyst ? 1 : 0) // #11116: the cave wall is sim truth
+    if (gs.cyst) {
+        const cy = gs.cyst
+        mix(cy.hp); mix(cy.t); mix(cy.lidT)
+        mix(['closed', 'opening', 'open', 'closing'].indexOf(cy.lid)) // the phase itself rides the hash — lengths collide
+        mix(['hide', 'emerge', 'circle', 'return'].indexOf(cy.snake.state))
+        mix(cy.snake.pathT); mix(cy.snake.shotT)
+        mix(cy.sortie); mix(cy.dyingT)
+    }
     const wg = gs.wing // S4 seat two (null => solo: one mix, old-era shape)
     mix(wg ? 1 : 0)
     if (wg) {
