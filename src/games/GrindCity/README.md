@@ -288,6 +288,61 @@ the park and every trick name are ours.
   bar and its continuous-line clip) is the bar for feel and breadth, never a
   model sheet.
 
+## THE ORCHARD — the look (#11167, the fourteenth park's look page)
+
+- **What the player should remember seeing:** harvest at the city's far east
+  edge — a silvered-wood barn standing in dry summer grass with its loading
+  deck in the low sun, two pale concrete silos holding the fall-line east of
+  it, and the orchard proper beyond: seven rows of blue-green tree domes with
+  warm fruit specks, tilled umber bands running between them, every shadow
+  pointing east-north-east through wind-blown haze.
+- **Technique:** full 3D at screen resolution (GRIND CITY's own technique).
+  One analytic height field like every park: the barn is the house pour-deck
+  law (west pour up, flat deck, east pour down) with one coping rail instance
+  on its north lip — the deck's own rim, no new steel CATEGORY (the stage
+  rail's precedent, #10939); the silos are the field's FIRST cylinder plates
+  (a circular plate with the terminal's bearing-wall 0.6 m smooth fade, dome
+  caps on the mound law); the rows are the fountain's elliptical dome law laid
+  out as a grid — 35 domes in seven rows, ollie-or-weave ground texture; the
+  crop bands are low banded plates between the rows. Nothing is a prop the
+  physics cannot read: every deck, cylinder, dome and band is the field's own
+  law.
+- **Palette and light:** the hour of the harvest haze — late summer, sun low
+  in the west-north-west through wind-blown haze: the sky pale jade overhead
+  warming to dust-rose at the horizon, the light heavy and warm without the
+  amphitheatre's violet, the barn's weathered wood silvered grey-warm (no
+  park wears wood), the silos' pale concrete bleached by the haze, the grass
+  dry sage-gold (summer-dried — not the campus's autumn-gold lawn, not the
+  commons' open green), the tilled bands' umber the darkest note, the tree
+  domes blue-green against it with the fruit specks warm. It never wears the
+  campus's deep-blue autumn sky over brick (the orchard is haze and wood, not
+  brick academic ground), the yards' coal-grey ballast under sodium lamps
+  (the orchard's warmth is daylight-haze, not industry), the baths' chalk
+  tile and worn turquoise under a pale tin sky (the orchard's pale is jade
+  and rose, not tin), the viaduct's overcast white or the speedway's bleached
+  noon (the sameness test, ART.md Rule 3).
+- **The one thing that gets real care:** the barn's deck and its north-lip
+  coping — the 16 m grind the whole line is built around: the silvered plank
+  face catching the low haze-light, the coping's latch edge worn pale, the
+  silos standing guard in the east fall-line so the pour off the deck's end
+  lands the rider in the weave. The reference set's continuous-line bar (a
+  gap through a window) answered in the orchard's own ground: the line runs
+  seat → pour → deck → pour → silo weave → rows without a break.
+- **What it must not look like:** SSX (snow fields and wide fast lines — the
+  orchard is a tight harvest ground of rows and one deck) and TIDAL RUSH
+  (water and sunset gloss — the orchard is dry grass, wood and concrete, no
+  water anywhere; the drained-fountain law stands, TIDAL RUSH owns the water).
+  Within GRIND CITY it never wears the yards' freight geometry (the orchard
+  grows food — no containers, no gantry, no ballast), the campus's brick
+  blocks around a green quad (the orchard is wood and rows, not masonry), nor
+  the commons' open lawn as ground (the orchard's green is cropped rows
+  between tilled bands, not an open field).
+- **Ours:** the barn, its silos, its rows and its bands are our own — the
+  city's harvest ground at its far east edge, where the campus's gate looks
+  out over the orchard and the rows were planted. The genre named in the
+  brief (the reference set's second-level bar) is the bar for feel and
+  breadth, never a model sheet.
+
 ## THE ROAD WEARS ITS OWN (#10512 — the look axis: the ring road's band furniture rides the shelf, lane b)
 
 The ring road's band wore nothing but paint between its two travel lanes: no

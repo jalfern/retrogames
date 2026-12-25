@@ -1816,7 +1816,19 @@ export const CAMPUS_RAILS = [
     { id: 'campus-dorm', ax: 598, ay: 3.12, az: 6.5, bx: 614, by: 3.12, bz: 6.5, kind: 'coping' },
 ]
 
-export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS, ...LINE_LINKS, ...CREST_RAILS, ...SPEEDWAY_RAILS, ...STAGE_RAILS, ...BATHS_RAILS, ...CAMPUS_RAILS]
+// #11167 — THE ORCHARD's steel: the barn deck's own coping line — one rail
+// INSTANCE under the existing laws (no new steel CATEGORY; the stage rail's
+// own precedent, #10939, appended LAST so every stored grind.ri index rides
+// untouched). Coordinates are literals over the orchard's geometry: the rail
+// rides the deck's north lip (z −25.5, half a metre inside the deck's north
+// edge z −26) 0.72 over the deck's flat (1.8), the plaza's latch height, the
+// house law, kind 'coping' so the stall locks tail-in over the lip. The
+// silos are a barrier, never a grind (the terminal's bearing-wall law).
+export const ORCHARD_RAILS = [
+    { id: 'orchard-barn', ax: 642, ay: 2.52, az: -25.5, bx: 658, by: 2.52, bz: -25.5, kind: 'coping' },
+]
+
+export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS, ...LINE_LINKS, ...CREST_RAILS, ...SPEEDWAY_RAILS, ...STAGE_RAILS, ...BATHS_RAILS, ...CAMPUS_RAILS, ...ORCHARD_RAILS]
 
 // #10977 — THE VIADUCT: the eleventh park, east of the amphitheatre. The
 // amphitheatre's edge (480) is the seam; the park's first term (the ramp's
@@ -2468,6 +2480,136 @@ export function park13ShadeAt(x, z) {
         s += park13Height(x + Math.cos(a) * R, z + Math.sin(a) * R)
     }
     const conc = (s - 8 * park13Height(x, z)) / 8
+    return 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
+}
+
+// #11167 — THE ORCHARD: the fourteenth park, east of the campus — the city's
+// harvest ground at its far east edge, where the campus's gate looks out over
+// the rows. Continuous by construction — the same law every prior park rode:
+// flat 0 at the seam column (624, the campus' east edge), the barn's west
+// pour starting 8 m east with the smoothstep's zero grade, and flat 0 at the
+// park's east edge (every term ends by 670.4). The orchard is the first GROWN
+// park: the barn (the house pour-deck law — west pour up, flat deck, east
+// pour down) with its north-lip coping as the park's steel; the SILOS — the
+// field's first cylinder plates (the terminal's bearing-wall 0.6 m smooth
+// fade, dome caps on the mound law) standing either side of the deck's east
+// fall-line, their gap centred on the line's own axis; the ROWS — the
+// fountain's elliptical dome law laid out as a grid, 35 domes in seven rows;
+// and the CROP BANDS — low banded plates tilled between the rows. Nothing is
+// a prop the physics cannot read: every deck, cylinder, dome and band is the
+// field's own law.
+export const PARK14 = {
+    key: 'the-orchard',
+    name: 'THE ORCHARD',
+    x0: 624, x1: 672, z0: -48, z1: 48,
+}
+
+// THE BARN: the pour-deck — x 632..658 (the deck's flat 642..658), z −26..−18,
+// 1.8 m tall. One expression carries the whole profile (DORM13's own law):
+// the west pour (ss up over 10 m — max grade 0.27, the HILL band: the campus
+// hall's own 0.257 precedent, NOT the dorm's 0.9 drop-grade, because this
+// pour is the line's CLIMB), the 16 m flat deck, the east pour (ss down over
+// 10 m). The rider rolls east up the west pour, the deck's north coping
+// carries the 16 m grind, the east pour drops them into the silos' gap.
+export const BARN14 = { x0: 632, x1: 658, z0: -26, z1: -18, h: 1.8, pour: 10 }
+
+// THE SILOS: the field's first cylinders — (662, −32) and (662, −12), r 2.6,
+// 4.8 m tall with 0.8 m dome caps. The walls are the terminal's bearing-wall
+// law (a 0.6 m smooth fade — a barrier, never a climb); the caps are the
+// mound law's dome. Their gap (z −28.8..−15.2) is centred on the line's own
+// axis z −22: the pour off the deck's east end lands the rider straight
+// between them.
+export const SILO14 = [
+    { x: 662, z: -32, r: 2.6, h: 4.8, cap: 0.8 },
+    { x: 662, z: -12, r: 2.6, h: 4.8, cap: 0.8 },
+]
+
+// THE ROWS: the orchard proper — the fountain's elliptical dome law (r 1.7,
+// h 1.0) as a grid: seven z-rows × five x-columns. Every dome is clear of
+// the barn (z −27..−17), the silos (within 3.2 of (662, −32)/(662, −12)),
+// the seat apron and the bands (z 0..41.6) by construction — the rows sit at
+// z −44 and −4..44, the columns at x 630..666 (the nearest dome edge 628.3,
+// 4.3 m east of the seam).
+export const ROWS14_X = [630, 639, 648, 657, 666]
+export const ROWS14_Z = [-44, -4, 6, 16, 26, 36, 44]
+export const ROW14 = { r: 1.7, h: 1.0 }
+
+// THE CROP BANDS: five tilled strips (banded plates, 0.35 m, 0.4 m fades)
+// running east-west between the rows — x 628..670, z 0..1.2, 10..11.2,
+// 20..21.2, 30..31.2, 40..41.2. The ground's own texture: ollie them or
+// ride the gaps.
+export const BANDS14_Z = [0, 10, 20, 30, 40]
+export const BAND14 = { h: 0.35, x0: 628, x1: 670, w: 1.2, fade: 0.4 }
+
+/** The orchard' surface height at (x, z). The same helper laws (ss/band), a
+ *  different park: the barn's pour-deck (DORM13's one expression), the
+ *  silos' cylinder plates with their dome caps, the rows' dome grid, the
+ *  bands' tilled strips — everything else the flat apron. Pure and
+ *  deterministic like all fourteen fields; flat 0 at the seam column (624)
+ *  and flat 0 at the park's east edge (every term ends by 670.4). */
+export function park14Height(x, z) {
+    let h = 0
+    // The barn — the pour-deck: ONE expression (DORM13's law). max() against
+    // the field — the deck is the ground's presence.
+    if (x > BARN14.x0 - 1 && x < BARN14.x1 + BARN14.pour + 1 && z > BARN14.z0 - 1 && z < BARN14.z1 + 1) {
+        const zb = band(z, BARN14.z0 - 1, BARN14.z0, BARN14.z1, BARN14.z1 + 1)
+        const profile = BARN14.h * ss(BARN14.x0, BARN14.x0 + BARN14.pour, x) *
+            (1 - ss(BARN14.x1, BARN14.x1 + BARN14.pour, x))
+        h = Math.max(h, profile * zb)
+    }
+    // The silos — the field's first cylinders: the bearing-wall fade (a
+    // barrier, never a climb) with the mound law's dome cap on top.
+    for (let k = 0; k < SILO14.length; k++) {
+        const s = SILO14[k]
+        const d = Math.hypot(x - s.x, z - s.z)
+        if (d < s.r + 0.6) {
+            h = Math.max(h, s.h * (1 - ss(s.r, s.r + 0.6, d)))
+            if (d < s.r) h += s.cap * Math.pow(1 - (d / s.r) ** 2, 0.7)
+        }
+    }
+    // The rows — the orchard proper: the fountain's dome law as a grid
+    // (additive over the flat, like the campus' fountain — the domes never
+    // stack: the grid's spacing is wider than twice the radius).
+    for (let ri = 0; ri < ROWS14_Z.length; ri++) {
+        for (let ci = 0; ci < ROWS14_X.length; ci++) {
+            const m2 = ((x - ROWS14_X[ci]) / ROW14.r) ** 2 + ((z - ROWS14_Z[ri]) / ROW14.r) ** 2
+            if (m2 < 1) h += ROW14.h * Math.pow(1 - m2, 0.7)
+        }
+    }
+    // The crop bands — the tilled strips: banded plates, max() against the
+    // field (they run between the rows and never stack them).
+    for (let k = 0; k < BANDS14_Z.length; k++) {
+        const bz = BANDS14_Z[k]
+        if (x > BAND14.x0 - BAND14.fade && x < BAND14.x1 + BAND14.fade && z > bz - BAND14.fade && z < bz + BAND14.w + BAND14.fade) {
+            h = Math.max(h, BAND14.h * band(x, BAND14.x0 - BAND14.fade, BAND14.x0, BAND14.x1, BAND14.x1 + BAND14.fade) *
+                band(z, bz - BAND14.fade, bz, bz + BAND14.w, bz + BAND14.w + BAND14.fade))
+        }
+    }
+    return h
+}
+
+/** The orchard' gradient — park13GradAt's central-difference law on
+ *  park14Height. */
+export function park14GradAt(x, z) {
+    const e = 0.22
+    return {
+        gx: (park14Height(x + e, z) - park14Height(x - e, z)) / (2 * e),
+        gz: (park14Height(x, z + e) - park14Height(x, z - e)) / (2 * e),
+    }
+}
+
+/** The orchard' baked shading — park13ShadeAt's curvature law on park14Height
+ *  (VISUAL ONLY, the sim never sees it): the orchard ages by its own
+ *  curvature, the silos' walls and the deck's lip reading where the raking
+ *  haze-light pools no colour at all. */
+export function park14ShadeAt(x, z) {
+    const R = 1.7
+    let s = 0
+    for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4
+        s += park14Height(x + Math.cos(a) * R, z + Math.sin(a) * R)
+    }
+    const conc = (s - 8 * park14Height(x, z)) / 8
     return 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
 }
 
@@ -3632,7 +3774,7 @@ export const MESH_STEP = 0.8
 // still reads park12Height (the baths' tank ends at 570, flat 0 — the same
 // height the campus' quad pours; the hall's ramp starts at 580, four metres
 // east of the seam).
-export const MESH_EAST = PARK13.x1
+export const MESH_EAST = PARK14.x1
 /** The ground the sim rides and the mesh draws — ONE law, one source (the
  *  slice-69 standing): the plaza's field west of the seam, the district's
  *  east of it, the quarry's east of the district's edge, the commons' east
@@ -3640,10 +3782,10 @@ export const MESH_EAST = PARK13.x1
  *  the lot's, the yards' east of the terminal's, the crest's east of the
  *  yards', the speedway's east of the crest's, the amphitheatre's east of
  *  the speedway's, the viaduct's east of the amphitheatre's, the baths' east
- *  of the viaduct's, the campus' east of the baths'. Pure and deterministic
- *  like all thirteen fields. */
+ *  of the viaduct's, the campus' east of the baths', the orchard' east of the
+ *  campus'. Pure and deterministic like all fourteen fields. */
 export function groundHeightAt(x, z) {
-    return x > PARK12.x1 ? park13Height(x, z) : x > PARK11.x1 ? park12Height(x, z) : x > PARK10.x1 ? park11Height(x, z) : x > PARK9.x1 ? park10Height(x, z) : x > PARK8.x1 ? park9Height(x, z) : x > PARK7.x1 ? park8Height(x, z) : x > PARK6.x1 ? park7Height(x, z) : x > PARK5.x1 ? park6Height(x, z) : x > PARK4.x1 ? park5Height(x, z) : x > PARK3.x1 ? park4Height(x, z) : x > PARK2.x1 ? park3Height(x, z) : x > MESH_RANGE ? park2Height(x, z) : parkHeight(x, z)
+    return x > PARK13.x1 ? park14Height(x, z) : x > PARK12.x1 ? park13Height(x, z) : x > PARK11.x1 ? park12Height(x, z) : x > PARK10.x1 ? park11Height(x, z) : x > PARK9.x1 ? park10Height(x, z) : x > PARK8.x1 ? park9Height(x, z) : x > PARK7.x1 ? park8Height(x, z) : x > PARK6.x1 ? park7Height(x, z) : x > PARK5.x1 ? park6Height(x, z) : x > PARK4.x1 ? park5Height(x, z) : x > PARK3.x1 ? park4Height(x, z) : x > PARK2.x1 ? park3Height(x, z) : x > MESH_RANGE ? park2Height(x, z) : parkHeight(x, z)
 }
 /** The gradient half of the same seam law — gradAt west, park2GradAt
  *  second, park3GradAt third, park4GradAt fourth, park5GradAt fifth,
@@ -3652,7 +3794,7 @@ export function groundHeightAt(x, z) {
  *  park11GradAt the viaduct's, park12GradAt the baths', park13GradAt the
  *  campus'. */
 export function groundGradAt(x, z) {
-    return x > PARK12.x1 ? park13GradAt(x, z) : x > PARK11.x1 ? park12GradAt(x, z) : x > PARK10.x1 ? park11GradAt(x, z) : x > PARK9.x1 ? park10GradAt(x, z) : x > PARK8.x1 ? park9GradAt(x, z) : x > PARK7.x1 ? park8GradAt(x, z) : x > PARK6.x1 ? park7GradAt(x, z) : x > PARK5.x1 ? park6GradAt(x, z) : x > PARK4.x1 ? park5GradAt(x, z) : x > PARK3.x1 ? park4GradAt(x, z) : x > PARK2.x1 ? park3GradAt(x, z) : x > MESH_RANGE ? park2GradAt(x, z) : gradAt(x, z)
+    return x > PARK13.x1 ? park14GradAt(x, z) : x > PARK12.x1 ? park13GradAt(x, z) : x > PARK11.x1 ? park12GradAt(x, z) : x > PARK10.x1 ? park11GradAt(x, z) : x > PARK9.x1 ? park10GradAt(x, z) : x > PARK8.x1 ? park9GradAt(x, z) : x > PARK7.x1 ? park8GradAt(x, z) : x > PARK6.x1 ? park7GradAt(x, z) : x > PARK5.x1 ? park6GradAt(x, z) : x > PARK4.x1 ? park5GradAt(x, z) : x > PARK3.x1 ? park4GradAt(x, z) : x > PARK2.x1 ? park3GradAt(x, z) : x > MESH_RANGE ? park2GradAt(x, z) : gradAt(x, z)
 }
 /** The baked-shading half of the same seam law (VISUAL ONLY, like shadeAt):
  *  shadeAt west, park2ShadeAt second, park3ShadeAt third, park4ShadeAt
@@ -3661,7 +3803,7 @@ export function groundGradAt(x, z) {
  *  amphitheatre's, park11ShadeAt the viaduct's, park12ShadeAt the baths',
  *  park13ShadeAt the campus' — the blocks age by their own curvature. */
 export function groundShadeAt(x, z) {
-    return x > PARK12.x1 ? park13ShadeAt(x, z) : x > PARK11.x1 ? park12ShadeAt(x, z) : x > PARK10.x1 ? park11ShadeAt(x, z) : x > PARK9.x1 ? park10ShadeAt(x, z) : x > PARK8.x1 ? park9ShadeAt(x, z) : x > PARK7.x1 ? park8ShadeAt(x, z) : x > PARK6.x1 ? park7ShadeAt(x, z) : x > PARK5.x1 ? park6ShadeAt(x, z) : x > PARK4.x1 ? park5ShadeAt(x, z) : x > PARK3.x1 ? park4ShadeAt(x, z) : x > PARK2.x1 ? park3ShadeAt(x, z) : x > MESH_RANGE ? park2ShadeAt(x, z) : shadeAt(x, z)
+    return x > PARK13.x1 ? park14ShadeAt(x, z) : x > PARK12.x1 ? park13ShadeAt(x, z) : x > PARK11.x1 ? park12ShadeAt(x, z) : x > PARK10.x1 ? park11ShadeAt(x, z) : x > PARK9.x1 ? park10ShadeAt(x, z) : x > PARK8.x1 ? park9ShadeAt(x, z) : x > PARK7.x1 ? park8ShadeAt(x, z) : x > PARK6.x1 ? park7ShadeAt(x, z) : x > PARK5.x1 ? park6ShadeAt(x, z) : x > PARK4.x1 ? park5ShadeAt(x, z) : x > PARK3.x1 ? park4ShadeAt(x, z) : x > PARK2.x1 ? park3ShadeAt(x, z) : x > MESH_RANGE ? park2ShadeAt(x, z) : shadeAt(x, z)
 }
 // #8161 — THE GATE opens: the district's own east edge is the east branch's
 // bound. The plaza's clamp (±BOUND = 48) sits inside the seam (52) — the
@@ -3777,6 +3919,15 @@ export const PARK12_SEAT = { x: 530, z: -9 }
 // The baths' seat never moves: byte-identical by construction.
 export const PARK13_BOUND = PARK13.x1
 export const PARK13_SEAT = { x: 578, z: -8 }
+
+// #11167 — THE ORCHARD: the fourteenth park's bound and seat. The seat rides
+// the west apron flat on the line's own axis (z −22 — the barn deck's centre
+// and the silos' gap centre), two metres east of the seam: roll-on, climb the
+// barn's west pour (max grade 0.27, the HILL band), grind the deck's 16 m
+// north-lip coping, pour off the east end straight through the silos' gap,
+// and run the rows to the east bound.
+export const PARK14_BOUND = PARK14.x1
+export const PARK14_SEAT = { x: 626, z: -22 }
 export function meshHeightAt(x, z) {
     // #8161 — the district grid: the same MESH_STEP lattice running east from
     // the seam column to MESH_EAST. Node heights come from groundHeightAt —

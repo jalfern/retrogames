@@ -100,6 +100,12 @@ export const PARKS = [
     // and the campus's east wall with its gate standing open. Its card joins
     // LADDER's CAMPUS branch as it lands (one entry each).
     { id: 'CAMPUS', name: 'THE CAMPUS' },
+    // THE ORCHARD (#11167, lane mini): the fourteenth park — the city's harvest
+    // ground at its far east edge, east of the campus: a silvered-wood barn
+    // with its loading deck, two concrete silos standing either side of the
+    // fall-line, and seven rows of tree domes with tilled bands between them.
+    // Its card joins LADDER's ORCHARD branch as it lands (one entry each).
+    { id: 'ORCHARD', name: 'THE ORCHARD' },
 ]
 
 // The ladder's shape, as data: each branch names its park, the STAGES indices
@@ -184,6 +190,14 @@ export const LADDER = [
     // the rider to the apron and on through the gate's gap); the branch
     // deepens as the campus's ground does.
     { park: 'CAMPUS', branch: 12, cards: [19], capstone: 19 },
+    // THE ORCHARD (#11167): the descent's fourteenth park — the city's harvest
+    // ground at its far east edge. One card hangs here — with one card, that
+    // card crowns the branch (the first-card law every prior branch rode). Its
+    // capstone is the park's own deck line (the 16 m coping grind along the
+    // barn's north lip carries the line, and the pour off its east end drops
+    // the rider through the silos' gap and on to the rows); the branch
+    // deepens as the orchard's ground does.
+    { park: 'ORCHARD', branch: 13, cards: [20], capstone: 20 },
 ]
 
 export const STAGES = [
@@ -667,6 +681,34 @@ export const STAGES = [
             { id: 'railGrab', name: 'HOLD THE ROOF · RAIL GRAB',       short: 'ROOF GRAB',   pts: 3400 },
             { id: 'rev3',     name: 'DECK AND ROOF POURS · 3 REVERTS', short: 'POUR ×3',     pts: 4000 },
             { id: 'mega2',    name: 'ROOF-END DROPS · 2 MEGA AIRS',    short: 'ROOF ×2',     pts: 4800 },
+        ],
+    },
+    {
+        // #11167 — THE ORCHARD LINE: the ladder's fourteenth park and its
+        // capstone card — the city's harvest ground at its far east edge, east
+        // of the campus. The park's own ground is the drop-in: the seat rides
+        // the west apron flat on the line's axis, the roll east climbs the
+        // barn's west pour to the deck, and the 16 m coping grind along the
+        // deck's north lip IS the line — the pour off the deck's east end
+        // lands the rider in the silos' gap (the gap's own centre on the
+        // axis), and the rows' domes and the crop bands east of them feed the
+        // revert counter. The objectives REUSE established ids (the
+        // OBJ_TARGETS table stays pinned — no new gate ships with a new
+        // park): the grab rides the deck's own coping (the stage rail's
+        // precedent, #10939 — one rail instance under the existing law), rev3
+        // is the pours' and rows' own geography-free counter, and mega2 is the
+        // deck-end drop and the silo-gap run's launches. The clock keeps
+        // descending (16 — the ladder runs …22/20/18/16).
+        park: 'the-orchard',
+        capstone: true,
+        name: 'THE ORCHARD LINE',
+        short: 'ORCHARD',
+        time: 16,
+        blurb: 'THE HARVEST GROUND — climb the barn, grind the deck, run the rows',
+        objs: [
+            { id: 'railGrab', name: 'HOLD THE DECK · RAIL GRAB',       short: 'DECK GRAB',   pts: 3400 },
+            { id: 'rev3',     name: 'POUR AND ROWS · 3 REVERTS',       short: 'POUR ×3',     pts: 4000 },
+            { id: 'mega2',    name: 'DECK-END DROPS · 2 MEGA AIRS',    short: 'DECK ×2',     pts: 4800 },
         ],
     },
 ]
