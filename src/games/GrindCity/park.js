@@ -1783,6 +1783,36 @@ export const STAGE_RAILS = [
     { id: 'stage-rail', ax: 442, ay: 0.7, az: -14, bx: 442, by: 0.7, bz: 14, kind: 'rail' },
 ]
 
+// #11231 — THE PODIUM LINE and THE GREAT GATE: the amphitheatre's south
+// apron opened on flat, empty concrete out to the horizon (Jon, 2026-12-25,
+// #7803 item 2 — "nothing to grind, jump or ride toward is in view"): the
+// tenth park's bowl and stage sat behind the rider, and the sector the
+// drop-in faces was the one place in the park with nothing in it. The
+// slice's answer is a line of its own across that empty sector, on the
+// apron's own flat and clear of everything the park already owns: straddling
+// the frozen run's own straight corridor (x = 444, the v5 cruise's measured
+// line), south of the stage's own box (z > 10.6) and past the stage rail's
+// south end (z > 14), its east fade meeting the tiers' roll-on at x = 446. THE PODIUM — three crisp 0.45
+// slabs running south from the stage rail's end (z 16) to the gate's head
+// (z 39), each a box of the stage's own law (the 0.6 fade, the footings'
+// read) — with two missing slabs between them (z 24..26.5 and 33..35.5):
+// the gaps the line ollies. THE GREAT GATE at the line's end — the
+// theatre's own vomitorium portal: two 5.5 piers flanking the podium's
+// mouth, crisp as the stage's box, the silhouette the drop-in rides toward.
+// The curb rails ride the podium's west edge segment for segment (the house
+// law, 0.72 over the slab's own 0.45 top) and the gate's threshold bar
+// crosses the walkway's mouth at the gate's head — the steel every line
+// ends over. Appended LAST into AMPHI_RAILS so every stored grind.ri index
+// rides untouched (the stage rail's own precedent, #10939).
+export const PODIUM10 = { x0: 441.5, x1: 446, h: 0.45, segs: [[16, 24], [26.5, 33], [35.5, 39]] }
+export const GATE10 = { x0w: 439, x1w: 441.5, x0e: 446, x1e: 448.3, z0: 39, z1: 42, h: 5.5 }
+export const AMPHI_RAILS = [
+    { id: 'amphi-podium-w1', ax: 441.5, ay: 1.17, az: 16.6, bx: 441.5, by: 1.17, bz: 23.4, kind: 'rail' },
+    { id: 'amphi-podium-w2', ax: 441.5, ay: 1.17, az: 27.1, bx: 441.5, by: 1.17, bz: 32.4, kind: 'rail' },
+    { id: 'amphi-podium-w3', ax: 441.5, ay: 1.17, az: 36.1, bx: 441.5, by: 1.17, bz: 38.9, kind: 'rail' },
+    { id: 'amphi-gate-bar', ax: 441.7, ay: 0.72, az: 40.5, bx: 445.8, by: 0.72, bz: 40.5, kind: 'rail' },
+]
+
 // #11081 — THE BATHS's steel: the tank's own coping line and the deep end's
 // own bar — two rail INSTANCES under the existing laws (no new steel CATEGORY;
 // the stage rail's own precedent, #10939, appended LAST so every stored
@@ -1816,7 +1846,7 @@ export const CAMPUS_RAILS = [
     { id: 'campus-dorm', ax: 598, ay: 3.12, az: 6.5, bx: 614, by: 3.12, bz: 6.5, kind: 'coping' },
 ]
 
-export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS, ...LINE_LINKS, ...CREST_RAILS, ...SPEEDWAY_RAILS, ...STAGE_RAILS, ...BATHS_RAILS, ...CAMPUS_RAILS]
+export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS, ...LINE_LINKS, ...CREST_RAILS, ...SPEEDWAY_RAILS, ...STAGE_RAILS, ...BATHS_RAILS, ...CAMPUS_RAILS, ...AMPHI_RAILS]
 
 // #10977 — THE VIADUCT: the eleventh park, east of the amphitheatre. The
 // amphitheatre's edge (480) is the seam; the park's first term (the ramp's
@@ -2164,6 +2194,23 @@ export function park10Height(x, z) {
     if (x > STAGE10.x0 - 0.6 && x < STAGE10.x1 + 0.6 && z > STAGE10.z0 - 0.6 && z < STAGE10.z1 + 0.6) {
         h = Math.max(h, STAGE10.h * band(x, STAGE10.x0 - 0.6, STAGE10.x0, STAGE10.x1, STAGE10.x1 + 0.6) *
             band(z, STAGE10.z0 - 0.6, STAGE10.z0, STAGE10.z1, STAGE10.z1 + 0.6))
+    }
+    // #11231 — the podium's slabs and the gate's piers: boxes of the stage's
+    // own law on the south apron's flat — the line the drop-in faces and the
+    // silhouette at its end, clear of the tiers' reach and the stage's box.
+    if (x > PODIUM10.x0 - 0.6 && x < PODIUM10.x1 + 0.6 && z > PODIUM10.segs[0][0] - 0.6 && z < PODIUM10.segs[2][1] + 0.6) {
+        for (const [z0, z1] of PODIUM10.segs) {
+            if (z > z0 - 0.6 && z < z1 + 0.6) {
+                h = Math.max(h, PODIUM10.h * band(x, PODIUM10.x0 - 0.6, PODIUM10.x0, PODIUM10.x1, PODIUM10.x1 + 0.6) *
+                    band(z, z0 - 0.6, z0, z1, z1 + 0.6))
+            }
+        }
+    }
+    if (x > GATE10.x0w - 0.6 && x < GATE10.x1e + 0.6 && z > GATE10.z0 - 0.6 && z < GATE10.z1 + 0.6) {
+        const pier = Math.max(
+            band(x, GATE10.x0w - 0.6, GATE10.x0w, GATE10.x1w, GATE10.x1w + 0.6),
+            band(x, GATE10.x0e - 0.6, GATE10.x0e, GATE10.x1e, GATE10.x1e + 0.6))
+        h = Math.max(h, GATE10.h * pier * band(z, GATE10.z0 - 0.6, GATE10.z0, GATE10.z1, GATE10.z1 + 0.6))
     }
     // The tiers — the crescents: each a radial band around the orchestra
     // point on the bowl's eastern half (x ≥ ARC10.x), the crest's own 0.6 m
