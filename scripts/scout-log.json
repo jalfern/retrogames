@@ -160,12 +160,13 @@
   ]
  },
  "SSX": {
-  "last": "2026-12-24T14:54:00Z",
-  "found": 2,
-  "note": "scout (SCOUT SSX round 24, #10774, slot b): played as a player - desktop 1280x720 FULL quality (attract, select, the 2P toggle, warmup verbs on real keys, a ridden HEAT 1 with tricks and bails, standings interlude, champion sheet) AND both phone legs (390x844 portrait, 844x390 landscape) driven by tapping the FULL PAD registry chips, zero pageerrors on every leg. Found 2, built 1. BUILT: couch seat 2 had no swing - round 23 shipped the punch for seat 1's hand and logged seat 2 as an honest follow-up; R on the left half now rides the same tap-count law (#9829) with a per-seat counter, and inp2.punchTap resolves through the same punchPass on the same tick seat 1's does, so reach/commitment/crash/spray/meter-dump/recovery are all existing law and the jolt is two-way; the P2 key-law strip and the select P2 teach line both quote R PUNCH, and the registry control line does too; solo has no inp2 channel, the cold planner stays cold on both seats (two blind 2P tournaments, zero punch events); five ssxcheck gates proven red-then-green. LOGGED not built: landscape phone (844x390) keeps the App shell footer's JALFERN.COM/SSX mark bottom-center over the playfield - the pad-band gate (max-width 480px + coarse pointer, #885) does not fire in landscape, so the mark sits between the d-pad and chip diamond behind the WATCH pill; shell-wide law (App.jsx/GameChrome), not SSX game code, outside a game lane's session. Driver lessons re-confirmed not filed: the portrait ride rode rough on this driver's drag-burst steering (round 23's note); run 4's resumeVisible:false was a selector miss - the PAUSE button dispatches synthetic '?' (proven round 23 p-06-pause). Mystery resolved by source read: the pink dashed stripe is the night-theme rail glow (buildRails 0xff40c0), intentional.",
+  "last": "2026-12-25T04:39:15Z",
+  "found": 0,
+  "note": "scout (SCOUT SSX round 25, #10983, slot c): played as a player - desktop 1280x720 FULL quality (attract cycle, six distinct messages; the 8-card select with earn-locks; the warmup slope with the instructor; a ridden HEAT 1 with ollies, grabs, flips and boost; both standings interludes; the champion sheet with its earned-rider row; SHOWOFF against the house; FREERIDE to its sheet) AND phone 390x844 with real CDP touch (tap-to-start, card tap, the FULL PAD stick and JUMP/GRAB chips, a ridden race) plus an 844x390 landscape taste leg - zero page errors on every leg. Found 0: the field is on screen when the ride is clean (36-sample screenList probe: mean 1.9 rivals visible, 3.4 within 60 m - the empty-field frame was a post-crash artifact), the phone GRAB chip latches through the round-21 pulse law on the full pad (2 of 3 air attempts banked INDY AIR), every mode and progression flow is reachable, and the visual candidates died on inspection (the dark finish peak is peakRock in hemi shadow under the #6916 facet law; the champion headline repeat is wording; the landscape footer is shell law logged in round 24). The written list stays spent; the picker rotates.",
   "issues": [
    "#10689",
-   "#10774"
+   "#10774",
+   "#10983"
   ]
  },
  "Myst": {

@@ -804,6 +804,42 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #10983 round 25 (forge slot c, 2026-12-25) — played: the desktop
+### cabinet at FULL quality (1280×720: the attract cycle — six distinct
+### messages, one at a time; the 8-card select with its earn-locks; the
+### warmup slope with the instructor; a ridden HEAT 1 with ollies, grabs,
+### flips and boost; both standings interludes; the champion sheet with its
+### earned-rider row; SHOWOFF against the house; FREERIDE to its sheet) AND
+### the phone at 390×844 with real CDP touch (tap-to-start, card tap, the
+### FULL PAD stick and JUMP/GRAB chips, a ridden race), plus an 844×390
+### landscape taste leg — found: 0. Zero page errors on every leg.
+
+The round hunted fresh ground per #7294 (mechanics, feel, readability against
+the 2000 original) and measured rather than guessed where a frame raised a
+question. Three candidates were raised and all three died. **The race looked
+rider-less**: one frame of HEAT 1 showed P6/6 with an empty slope ahead, so
+the field was measured, not eyeballed — a 30 s screenList probe over a clean
+ridden heat reads a mean of 1.9 rivals on screen and 3.4 within 60 m; the
+pack is there and visible, and the empty frame was a post-crash artifact of
+a driver that bailed ten times, the same way the original reads when you wash
+out and the field rides away. **The phone GRAB chip looked dead**: a first
+probe tapped the actzone's centre (the gap between chips) and banked nothing;
+re-probed on the exact `[data-vc="fx"][data-key="KeyX"]` chip the round-21
+tapcheck uses, the latch holds on the full pad — 2 of 3 air attempts latched
+INDY and banked (score 368 → 790 → 1387, zero crashes); the #10597 pulse law
+survives the #3108 pad swap. **A black pyramid sat in the day sky at the
+finish**: read against the art law, not eyeballed — the peak is a `peakRock`
+body in hemi shadow under the #6916 facet rule (the lit minority catches the
+sun), and the day palette's shadowed rock is dark slate by authorship; a
+mountain in shadow, not a hole in the horizon.
+
+What stayed is law, not gap: the champion sheet's repeated headline is
+wording (round 22 logged it, the scout bar excludes wording); the landscape
+footer over the playfield is shell law (round 24 logged it, App.jsx's to
+carry); the sparse mid-slope furniture is the course's own density, placed by
+fraction and pinned by the terrain checks. The written gap list stays spent
+and the picker rotates.
+
 ### Scout #10774 round 24 (forge slot b, 2026-12-24) — played: the desktop
 ### cabinet at FULL quality (1280×720: attract, select, the 2P toggle, the
 ### warmup verbs on real keys, a ridden HEAT 1 with tricks and bails, the
