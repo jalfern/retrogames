@@ -1010,6 +1010,8 @@ export default function RType() {
                     }
                     // #2911: jump the leg-3 gate — clear the stage's dreads, roll to the lock, let the tank walk in
                     if (opts.toDobk) { gs.p1 = null; gs.p2 = null; gs.enemies = gs.enemies.filter((e) => e.on !== 'p1' && e.on !== 'p2'); gs.bullets.length = 0; gs.missiles.length = 0; gs.camLock = false; gs.leg = 3; gs.camX = STAGE_END3; gs.legAt = gs.tick; step(gs, { left: false, right: false, up: false, down: false, a: false, b: false }) }
+                    if (opts.compilerCore && gs.compiler) { gs.compiler.top.hp = 0; gs.compiler.mid.hp = 0; step(gs, { left: false, right: false, up: false, down: false, a: false, b: false }) } // #11116: the last weak point exposed — the cascade's final door (top+mid down, belly standing), for QA legs and shots
+                    if (opts.compilerLid && gs.compiler) { gs.compiler.top.lid = 'open'; gs.compiler.top.lidT = 140 } // #11116: the lid hangs open — the open IS the only door, for QA legs and shots
                     if (opts.openDobk && gs.dobk) { gs.dobk.mouth = 'open'; gs.dobk.mouthT = 10000 }
                     if (opts.noWing && gs.wing) gs.wing = null // #10195: the photo rig — the CPU wing's cover-fire shreds any planted subject; solo semantics are null-safe throughout the sim
                     if (opts.plantDobk && gs.dobk) { gs.dobk.x = gs.dobk.targetX } // #10195: the gate stands at its station at once — QA legs and shots photograph the planted fight, not the walk
@@ -1095,6 +1097,7 @@ export default function RType() {
                     { label: 'TO PHASE-2', run: () => { window.__rTest.setup({ toPhase2: true }); return 'the twin-core fortress looms' } },
                     { label: 'TO DOBK', run: () => { window.__rTest.setup({ toDobk: true }); return 'the bridgehead — something enormous walks in' } },
                     { label: 'ROAD GATE', run: () => { if (screen !== 'play') window.__rTest.start(); window.__rTest.setup({ route: 1, toDobk: true }); return "the taken road's bridgehead — the road's own gate walks in on its own flesh" } }, // #8508
+                    { label: 'TO COMPILER', run: () => { if (screen !== 'play') window.__rTest.start(); window.__rTest.setup({ loop: 1, route: 1, toDobk: true, inv: 999999 }); return 'the hidden road’s escalator — the stack takes the gate past loop 0' } }, // #11116: the loop’s leg-3 gate on the taken road is the Compiler, not the walker
                     { label: 'TO FINALE', run: () => { window.__rTest.setup({ loop: 3, toDobk: true, dobkDie: true, inv: 999999 }); return 'the final heart stops — the curtain rises' } }, // #7372 item 4
                     { label: 'DOBK MAW', run: () => { if (!gs.dobk) return 'no tank on screen — TO DOBK first'; window.__rTest.setup({ openDobk: true }); return 'the maw hangs open' } },
                     { label: 'DOBK WHIP', run: () => { if (!gs.dobk) return 'no tank on screen — TO DOBK first'; window.__rTest.setup({ plantDobk: true, whipDobk: true }); return 'the tail cocks high — hover forward of the impact column and it cannot reach you' } }, // #10195

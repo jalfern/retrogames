@@ -577,6 +577,62 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   determinism two-run hashes + stateHash coverage, death pause, static
   wiring, the 12-run water, the cap water) and the loop-0 pins unchanged.
 
+- **The Compiler (#11116 stage 3) is the hidden road's escalator — the
+  taken road's leg-3 gate past loop 0.** The roster's third design: where
+  the loop's leg 2 wears the Warship on BOTH roads, the loop's leg 3 on
+  route 1 wears the stack — `startCompiler` pins the face plane at
+  `camX + COMPILER.face` (224), a graphite-green column of three segments
+  (top rows 34–92, mid 98–154, belly 160–210, hearts 5/5/6 · hpMul). The
+  curtain law holds: route 0's leg 3 is still Dobkeratops at EVERY loop and
+  loop 0 keeps each road's own fight — the Compiler is the taken road's
+  escalator, nothing more, and the handover still wakes the wound beyond
+  (#9199). Two doors drift on their own cabinet clocks — the top's lid
+  (closed 100 → opening 26 → open 140 → closing 26) and the mid's vent
+  (130/26/120/26), phase-offset by the cycle lengths so the two never sync
+  and never hand a free window; the opening is the telegraph, the open IS
+  the only door (shut plating rings the shot away and eats it whole). While
+  the lid runs, the open disc coughs an aimed round every `fireGap(52)`
+  ticks at speed 1.3 — straight at where the hull IS. The belly is a
+  close-range law, the strategy book's "get close and unload everything":
+  the plating only bleeds within 130 px of the face — and #8117's tail-worn
+  shell widens the window to 180 (the flip-pod made geometry; 200 is out
+  even worn). Four side cannons (mid rows 108/144, belly rows 172/198) keep
+  the Warship's turret grammar — authored cadences, fixed phase offsets,
+  zero rng. The tiers are the strategy book's on the open doors: red Helix
+  3, charged beam 2, stream/lance 1, the wave clanks. The final core —
+  exposed the tick top AND mid fall, the belly order-free — answers to
+  charged bites alone ("destroyed by a charged shot from the front"): the
+  stream and the wave spend themselves, charged 2, red 3, the lance 2 by
+  construction. Kill pays 2500 into the 240-tick cascade, then
+  `startBeyond` hands the run to the wound (`dobk.beyond = 1`); the
+  3600-tick timeout pays +10,000 and a 1-UP and hands over exactly as a
+  kill does. The bomb is a different verb again: it bites the stack's FIRST
+  STANDING segment whatever the door or the range says (`bombChip` 5, top →
+  mid → bottom), and the core is EXEMPT — a bomb is not a charged shot.
+  Each segment pays 1500 as it falls and the fight goes on. Zero rng in the
+  whole fight: every mark is tick arithmetic on the spawn's own counters;
+  the hash mixes the stack's presence, its parts' hp, both doors' phase
+  indices and the death train — the pins moved with the hash (the presence
+  mix turns whether it stands or not), the flight did not move with the
+  fork (byte-identical at every pin tick, stream-probed). `compilerY` is
+  exported so the law rig reads the same line the autopilot flies: the open
+  door's row first, else the belly's gun row, else the core's row, else
+  neutral mid-field. The stack is a barrier, not a grinder: the hull clamps
+  short of the face (`x − 24`), and the death pause is mercy — the
+  cabinet's clock waits while the hull burns. The autopilot needed no new
+  equipment: it kills the stack on all six seeds at tick 726, purse exactly
+  7000, and podless at the cap (tick 759) — winnable without the pod by
+  construction. Harness: 39 new laws (slot both roads × loops, arrival,
+  plant state, lid + vent cycles, turret cadence + rows, the disc's aimed
+  answer, door tiers + shut clank, the vent door, the close-range law +
+  #8117 widening, the core cascade + charged-or-nothing, kill + handover,
+  the segment purse, the bomb's first-standing bite + the core exemption,
+  timeout, death-pause mercy, the barrier clamp, determinism + hash
+  coverage, the compilerY lanes, static wiring, the six-seed water and the
+  cap water) plus the MUTANT #8493 pins re-recorded with the compiler's
+  presence mix, and a `TO COMPILER` DebugKit fixture (loop 1, route 1 — the
+  stack takes the gate at one press). Measured: 627/627.
+
 ## Honest gaps (S5+)
 
 Scout notes (SCOUT R-TYPE rotation #32, #11105, slot e, 2026-12-25): played
