@@ -804,6 +804,48 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### QA #11090 round 27 (node mini, 2026-12-25) — the polish pass's two
+### verification legs: wall-ride STRUCK with proof, adaptive music VERIFIED
+### and BUILT. Zero-invention rule held on both legs.
+
+**Wall-ride — struck, with proof.** Round 26 killed it unverified; this pass
+verified the opposite. Wall-ride is the SEQUEL's feature: Official U.S.
+PlayStation Magazine Issue 47 (August 2001) lists SSX: Tricky's "over 1,300
+tricks, including the new Wall Ride" — *new* in the sequel, and the same
+page notes "its SSX sequel will now go by the name of SSX: Tricky" — so it
+was not in SSX1 (EA Sports BIG, 2000). Every wall-ride mention the searches
+returned belongs to another game or to Tricky (a Tricky walkthrough's
+"sorta wall-ride" off a wall is a Tricky trick; round 26's Tony Hawk answer
+was another game's law). SSX1's documented move set — the IGN guide and the
+Wikipedia article — is lean-forward/back for speed, rails, jumps, terrain
+features, tricks and the boost meter; no wall-ride anywhere. Our wall crash
+stays deliberate sim law. Nothing built, candidate struck.
+
+**Adaptive music — verified present, built.** Wikipedia's SSX (2000) article:
+the game's "dynamic soundtrack … adjusts the intensity of the background
+music based on the player's current performance." GameZero's review of the
+time: the game "subtly altered not only the volume of the music, but the
+layers of instruments/vocals in the songs." GameSpot: "when you leap from a
+mountain to catch big air, the music" changes with it. Our bed already had
+the TEMPO dimension (#780: the grid lifts with speed via `setMusicStep`) but
+was static on INTENSITY — round 26's "static by authorship" was half right.
+Built, the #3336 `mid` pattern (opt-in: a track without the voice schedules
+byte-identically): a `lift` array on all three SSX beds — SIGNAL HILL's
+octave sparkle on the downbeats, NEON ASCENT's high shine, LONG SHADOW's low
+warm fifth (lead's downbeats an octave down), all original to this build —
+and a `setMusicLift(level)` seam on the bus. SSX raises the lift on a
+landing (scaled by the trick chain), to full on a big air, and decays it over
+~3 s in the bed block; the layer rides the bed's own grid pulse (#9829 pulse
+law: a cue fires ON the grid, never off it). LITE-safe by construction:
+audio-only, no render cost, and the per-frame call is a plain assignment on
+the music object — no scheduled ramps, no node spam. Verified: 651/651
+`ssxcheck`, clean eslint on both files, green build; the three scoped lint
+gates warning-only as before.
+
+**Fresh-eyes leg — NOT done in the 60-minute box.** Leg 3 of #11090 (the
+full-quality desktop + phone compare against `docs/ART.md`, refilling this
+list) is left for the next session; this ship is the two verification legs.
+
 ### Scout #11045 round 26 (forge slot a, 2026-12-25) — played: the desktop
 ### cabinet at FULL quality (1280×720: attract; the 8-card select with its
 ### earn-locks; the warmup slope; a ridden HEAT 1 with ollies, grabs, spins,
