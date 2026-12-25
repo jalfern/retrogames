@@ -267,6 +267,74 @@ export function compilerY(cp) {
     return 120
 }
 
+// #11116 stage 4: BELLMITE — the heart's guard on the finale approach (the
+// issue's stage-4 boss, shmups.wiki R-Type/Strategy): "the erratic core with
+// fast bouncing orbs, the #1 run killer." At the cap loop the leg-3 approach
+// spawns Bellmite instead of the road's gate; its fall opens the road's chain
+// (route 0: the heart plants — #7372 item 4 intact; route 1: the escalator
+// runs). The core is a BODY that roams the locked field — no face plane, no
+// door: the erratic roam IS the difficulty and the hide bleeds anywhere it is
+// struck (DOBK's flesh law). Zero rng: the roam is composed sines plus a
+// modular stair on the spawn's own clock, the phases are tick arithmetic, the
+// gaps ride fireMul. The orbs ride the ricochet grammar (bounce: true — DOBK's
+// fan precedent): the lane field folds them, bombs erase them, the Force plugs
+// them, the bits turn them — only faster (the "fast" law).
+export const BELLMITE = {
+    homeX: 200,               // the roam's anchor, screen px from the lock — the mass owns the right two thirds
+    homeY: 120,               // the roam's centre row — mid-field
+    rx: 88,                   // the roam's x radii (the mass stays clear of the grinder and the sky's edge)
+    ry: 58,                   // the roam's y radii
+    r: 13,                    // the core's hitbox radius — a generous target for a moving mass
+    hp: 8,                    // the core's hearts (hpMul scales them — the cap rides it); the run's last word
+    timeout: 3600,            // the cabinet's clock, in world ticks — the pause is mercy, it never runs while frozen
+    score: 2500,              // the kill's purse (the gate's own number — the Cyst/Warship precedent)
+    timeoutScore: 10000,      // the timeout's bonus — the strategy book's law
+    drift: 220,               // ticks the drift phase runs (the roam + the sparse aimed rounds)
+    driftGap: 64,             // ticks between the drift's aimed rounds (fireMul scales it)
+    driftSpeed: 1.3,          // the drift rounds' speed — plain lines, the dodgeable half
+    coil: 46,                 // the telegraph: the mass freezes and compresses, the nucleus flares — the tell AND the punish window (the roam's clock holds)
+    burst: 90,                // the burst's length — the orb fan looses on its own cadence
+    burstGap: 18,             // ticks between the burst's fans (fireMul scales it)
+    orbSpeed: 1.75,           // the orbs' speed — faster than the tank's fan (1.35): the "fast" law
+    orbN: 5,                  // the burst's fan width
+    orbSpread: 0.16,          // rad between the fan's rounds
+    rageAt: 0.5,              // past half the pool the core races (the BEYOND precedent) — the #1 run killer's law
+    rageCoil: 30,             // the raced coil
+    rageBurstGap: 12,         // the raced orb cadence
+    rageDriftGap: 44,         // the raced drift cadence
+    rageFreq: 1.35,           // the raced path's frequencies — jerkier, same authored shape
+}
+
+// #11116 the core's roam — ONE source of truth (Round 18's discipline): the
+// collision law, the autopilot's lane and the draw layer all read this, so what
+// kills is what is drawn. World coords. The path is composed sines plus a
+// modular stair — erratic, never repeated in the fight's length, zero rng. The
+// coil holds the clock: the mass freezes mid-roam while it compresses (the
+// tell), so bm.roam only advances while the mass drifts or bursts.
+export function bellmitePos(bm) {
+    const t = bm.roam
+    const k = bm.raged ? BELLMITE.rageFreq : 1
+    const x = bm.x + Math.sin(t * 0.031 * k) * BELLMITE.rx * 0.62 + Math.sin(t * 0.011 * k + 1.7) * BELLMITE.rx * 0.38 + (((t * 7) % 13) - 6)
+    let y = BELLMITE.homeY + Math.sin(t * 0.023 * k + 0.9) * BELLMITE.ry + Math.sin(t * 0.047 * k) * BELLMITE.ry * 0.42 + (((t * 11) % 9) - 4)
+    y = clamp(y, FIELD_TOP + 14, FIELD_BOT - 10)
+    return { x, y }
+}
+
+// #11116 does the mass bite this point? The pilot hitbox is the same tiny core
+// every body law in this file uses (±4/±3 around the centre).
+function bellmiteBites(bm, x, y) {
+    const p = bellmitePos(bm)
+    return Math.abs(p.x - x) < BELLMITE.r + 4 && Math.abs(p.y - y) < BELLMITE.r + 3
+}
+
+// #11116 the brain's one line of boss grammar: the core's current row — the
+// hide bleeds anywhere, so the stream rides into the mass whenever its row
+// crosses the lane. Exported so the law rig reads the same line the autopilot
+// flies.
+export function bellmiteY(bm) {
+    return bellmitePos(bm).y
+}
+
 // The tenant's geometry — ONE source of truth (Round 18's law, mirrored): the
 // collision law and the draw layer both read this, so what kills is what is
 // drawn. World coords, head first, root last. Empty while sealed, while the
@@ -979,6 +1047,7 @@ export function makeGame(seed = 1) {
         cyst: null,                    // #11116 the Cyst: {x,hp,t,lid,lidT,sortie,snake,dyingT,at,flashT}
         warship: null,                 // #11116 the Warship: {x,hp,t,spout,spoutT,engines,turrets,dyingT,flashT}
         compiler: null,                // #11116 the Compiler: {x,t,top,mid,bottom,coreAt,coreHp,dyingT,flashT}
+        bellmite: null,                // #11116 stage 4 Bellmite: {x,t,roam,phase,phaseT,hp,max,raged,dyingT,flashT,at} — the heart's guard on the finale approach
         finale: null,                  // #7372 item 4: {t,done} — the curtain's clock; null until the final heart stops
         wing: null,                    // S4 seat two: null until enableCoop — full pilot object when live
         wingAt: 0,                     // tick the wing joined (banner timing)
@@ -1827,6 +1896,33 @@ export function startCompiler(gs) {
     gs.events.push('compilerarrive')
 }
 
+// #11116 stage 4: THE BELLMITE guards the heart on the finale approach — the
+// cap loop's leg-3 gate. Same grammar as the Cyst and the Warship — the field
+// clears, the camera locks — but the mass does not stand at a face plane: the
+// core roams the locked field on its own erratic clock (bellmitePos — the one
+// source of truth), the hide bleeds anywhere it is struck (DOBK's flesh law),
+// and past half its pool the core races (the BEYOND precedent — the #1 run
+// killer's law). Zero rng: the roam, the phases and the fire gaps are all tick
+// arithmetic on the spawn's own counters. Kill the core or run the clock out —
+// both open the road's chain, exactly as the gate's fall always has.
+export function startBellmite(gs) {
+    gs.camLock = true
+    gs.enemies = gs.enemies.filter((e) => e.kind !== 'hullseg' && typeof e.on !== 'number' && !e.wall)
+    gs.bullets.length = 0
+    gs.missiles.length = 0
+    gs.bellmite = {
+        x: gs.camX + BELLMITE.homeX, // the roam's anchor, pinned where the lock ended
+        t: BELLMITE.timeout,       // the cabinet's clock — decremented per tick, never tick-based
+        roam: 0,                   // the roam's clock — holds while the mass coils
+        phase: 'drift', phaseT: BELLMITE.drift,
+        hp: Math.round(BELLMITE.hp * gs.hpMul),
+        max: Math.round(BELLMITE.hp * gs.hpMul),
+        raged: 0,
+        dyingT: 0, flashT: 0, at: gs.tick,
+    }
+    gs.events.push('bellmitearrive')
+}
+
 // #9199 the wound beyond the road's gate: the gate's fall does not end the
 // taken road — the mass behind it wakes. Pinned deeper than the gate's
 // station, it seals the field from sky to floor and breathes on a heart-beat
@@ -2095,6 +2191,7 @@ function loopStage(gs) {
     gs.cyst = null
     gs.warship = null // #11116 the loop's own gate resets with the loop
     gs.compiler = null // #11116 the road's escalator resets with the loop
+    gs.bellmite = null // #11116 stage 4: the heart's guard resets with the loop
     // #11105 the cabinet's loop law, the armament half (shmups.wiki
     // R-Type/Strategy, Basic Strategy): "Complete it the first time and you
     // restart the game at a higher difficulty level, losing your force if you
@@ -2165,6 +2262,7 @@ function finale(gs) {
     gs.cyst = null
     gs.warship = null // #11116 the gate resets with every run-scene reset
     gs.compiler = null // #11116 the road's escalator resets with every run-scene reset
+    gs.bellmite = null // #11116 stage 4: the guard resets with every run-scene reset
     gs.camLock = false
     if (gs.ship.dead) { gs.ship.dead = false; gs.ship.inv = 999 }
     if (gs.pod) { gs.pod.state = 'attached'; gs.pod.x = podHomeX(gs.ship, gs.pod); gs.pod.y = gs.ship.y } // #8117: it comes home to the worn end
@@ -2209,6 +2307,7 @@ export function continueRun(gs) {
     gs.cyst = null
     gs.warship = null // #11116 the gate resets with the continue
     gs.compiler = null // #11116 the road's escalator resets with the continue
+    gs.bellmite = null // #11116 stage 4: the guard resets with the continue
     // both seats return whole: the full bank, fresh mercy, stripped gear
     gs.lives = CFG.lives
     gs.bombs = CFG.bombs // #8854 the second chance pays: the purse refills (death never did)
@@ -2452,7 +2551,7 @@ function runWorld(gs, pad, frozen, pad2) {
         if (gs.camX >= end) {
             gs.camX = end
             if (gs.leg === 4) stageClear(gs) // #9596 the second road's own clear
-            else if (gs.leg === 3) { if (gs.route === 1 && gs.loop >= 1) startCompiler(gs); else startDobk(gs) } // #11116: the road's leg-3 gate escalates with the loop — the Compiler takes the hidden road past loop 0; the curtain law pins Dobkeratops as route 0's gate at every loop, and loop 0 keeps each road's own fight
+            else if (gs.leg === 3) { if (gs.loop >= RAMP.cap) startBellmite(gs); else if (gs.route === 1 && gs.loop >= 1) startCompiler(gs); else startDobk(gs) } // #11116: the cap's leg-3 approach is GUARDED — Bellmite, the heart's guard, falls first and opens the road's chain; below the cap the curtain law and the road's escalator stand byte for byte
             else if (gs.leg === 2) { if (gs.loop >= 1) startWarship(gs); else if (gs.route === 1) startCyst(gs); else startPhase2(gs) } // #11116: the loop's leg 2 is the Warship on both roads; loop 0 keeps each road's own gate
             else startPhase1(gs)
         }
@@ -3144,6 +3243,95 @@ function runWorld(gs, pad, frozen, pad2) {
                     gs.bullets.push({ id: gs.nextId++, x: cp.x + COMPILER.core.out - 4, y: COMPILER.core.y, vx: (dx / d) * COMPILER.core.speed, vy: (dy / d) * COMPILER.core.speed })
                     gs.events.push('compilercorefire')
                 }
+            }
+        }
+    }
+
+    // #11116 stage 4: THE BELLMITE itself — the heart's guard on the finale
+    // approach. Three phases on the spawn's own clock, zero rng: the DRIFT (the
+    // roam runs, sparse aimed rounds keep the lane honest), the COIL (the
+    // telegraph — the mass freezes and compresses, the nucleus flares; the
+    // roam's clock holds, so the coil is both the tell and the punish window),
+    // and the BURST (the authored fan of fast bouncing orbs — the ricochet
+    // grammar, the run-killer's answer). Past half its pool the core RAGES
+    // (the BEYOND precedent): shorter coil, hotter cadences, jerkier path. Kill
+    // the core or run the clock out — both open the road's chain. The clocks
+    // only run while the world runs: the death pause is mercy, the mass waits.
+    const bm = gs.bellmite
+    if (bm && !frozen) {
+        if (bm.dyingT > 0) {
+            bm.dyingT -= 1
+            const bp = bellmitePos(bm)
+            if (bm.dyingT > 120) {
+                if (bm.dyingT % 12 === 0) {
+                    gs.lastHitX = bp.x + ((bm.dyingT * 37) % 24) - 12
+                    gs.lastHitY = bp.y + ((bm.dyingT * 23) % 20) - 10
+                    gs.events.push('boom')
+                }
+            } else if (bm.dyingT % 4 === 0) {
+                gs.lastHitX = bp.x + ((bm.dyingT * 41) % 22) - 11
+                gs.lastHitY = bp.y + ((bm.dyingT * 53) % 18) - 9
+                gs.events.push('boom')
+            }
+            if (bm.dyingT <= 0) {
+                gs.bellmite = null
+                // the guard's fall opens the road's chain — the cap's leg-3
+                // grammar one rung down: route 0's heart plants, route 1's
+                // escalator runs (the loop is >= cap, so >= 1 always holds)
+                if (gs.route === 1 && gs.loop >= 1) startCompiler(gs)
+                else startDobk(gs)
+            }
+        } else {
+            // the enrage: past half the pool the core races — once, on the tick
+            // the half falls (the BEYOND precedent's shape)
+            if (!bm.raged && bm.hp <= bm.max * BELLMITE.rageAt) { bm.raged = 1; gs.events.push('bellmiterage') }
+            bm.t -= 1 // the cabinet's clock: per-tick, never tick-based — step() runs on through the pause
+            if (bm.t <= 0) {
+                // the timeout law: the clock runs out, the guard pays — score and
+                // a life, and the run proceeds exactly as a kill would
+                addScore(gs, BELLMITE.timeoutScore)
+                gs.lives += 1
+                gs.events.push('bellmitetimeout', '1up')
+                gs.bellmite = null
+                if (gs.route === 1 && gs.loop >= 1) startCompiler(gs)
+                else startDobk(gs)
+            } else {
+                bm.roam += bm.phase === 'coil' ? 0 : 1 // the roam's clock holds while the mass coils
+                bm.phaseT -= 1
+                if (bm.phase === 'drift') {
+                    // the sparse aimed rounds — plain lines, the dodgeable half
+                    if (bm.phaseT % fireGap(gs, bm.raged ? BELLMITE.rageDriftGap : BELLMITE.driftGap) === 0) {
+                        const p = bellmitePos(bm)
+                        const tp = nearestPilot(gs, p.x, p.y)
+                        const dx = tp.x - p.x, dy = tp.y - p.y
+                        const d = Math.hypot(dx, dy) || 1
+                        gs.bullets.push({ id: gs.nextId++, x: p.x, y: p.y, vx: (dx / d) * BELLMITE.driftSpeed, vy: (dy / d) * BELLMITE.driftSpeed })
+                        gs.events.push('bellmitefire')
+                    }
+                    if (bm.phaseT <= 0) { bm.phase = 'coil'; bm.phaseT = bm.raged ? BELLMITE.rageCoil : BELLMITE.coil; gs.events.push('bellmitecoil') }
+                } else if (bm.phase === 'coil') {
+                    if (bm.phaseT <= 0) { bm.phase = 'burst'; bm.phaseT = BELLMITE.burst; gs.events.push('bellmiteburst') }
+                } else {
+                    // the burst: the authored fan of fast bouncing orbs — every
+                    // burstGap ticks the mass looses a fan aimed at the nearer
+                    // hull (the ricochet grammar: bounce: true, the lane field
+                    // folds it, bombs erase it, the Force plugs it, the bits
+                    // turn it — only faster than the tank's fan)
+                    if (bm.phaseT % fireGap(gs, bm.raged ? BELLMITE.rageBurstGap : BELLMITE.burstGap) === 0) {
+                        const p = bellmitePos(bm)
+                        const tp = nearestPilot(gs, p.x, p.y)
+                        const base = Math.atan2(tp.y - p.y, tp.x - p.x)
+                        const half = (BELLMITE.orbN - 1) / 2
+                        for (let i = 0; i < BELLMITE.orbN; i++) {
+                            const off = (i - half) * BELLMITE.orbSpread
+                            gs.bullets.push({ id: gs.nextId++, x: p.x, y: p.y, vx: Math.cos(base + off) * BELLMITE.orbSpeed, vy: Math.sin(base + off) * BELLMITE.orbSpeed, bounce: true })
+                        }
+                        bm.flashT = 7
+                        gs.events.push('bellmitefire')
+                    }
+                    if (bm.phaseT <= 0) { bm.phase = 'drift'; bm.phaseT = BELLMITE.drift }
+                }
+                if (bm.flashT > 0) bm.flashT -= 1
             }
         }
     }
@@ -3992,6 +4180,38 @@ function runWorld(gs, pad, frozen, pad2) {
                 dead = true
             }
         }
+        // vs Bellmite (#11116 stage 4): the core is a body — the hide bleeds
+        // anywhere it is struck (DOBK's flesh law, the gate's tiers): red Helix
+        // 3, charged 2, pod/laser/stream 1; the wave spends itself on the hide.
+        // The mass roams, so the strike reads its CURRENT position — the lead
+        // rides into wherever the core is this tick. Fresh reads: the update
+        // block above may have ended the fight this very tick, and the stale
+        // mass must eat nothing.
+        if (!dead && gs.bellmite && gs.bellmite.dyingT === 0) {
+            const bm2 = gs.bellmite
+            const p = bellmitePos(bm2)
+            if (Math.abs(q.y - p.y) < BELLMITE.r + 2 && q.x + lance(q) >= p.x - BELLMITE.r) {
+                const dmg = q.kind === 'f' && q.crystal === 'r' ? 3 : q.charged ? 2 : q.kind === 'f' || q.kind === 'l' ? 1 : 0
+                if (dmg > 0) {
+                    bm2.hp -= dmg
+                    gs.lastHitX = p.x
+                    gs.lastHitY = q.y
+                    bm2.flashT = 4
+                    gs.events.push('bellmitehurt')
+                    if (bm2.hp <= 0) {
+                        bm2.hp = 0
+                        bm2.dyingT = 240
+                        addScore(gs, BELLMITE.score)
+                        gs.events.push('bellmitedie', 'bigboom')
+                        gs.bullets.length = 0
+                        gs.missiles.length = 0
+                    }
+                } else {
+                    gs.events.push('clank') // the hide turns the wave aside
+                }
+                dead = true
+            }
+        }
         if (dead) gs.shots.splice(i, 1)
     }
 
@@ -4146,6 +4366,12 @@ function runWorld(gs, pad, frozen, pad2) {
         if (gs.cyst && gs.cyst.dyingT === 0 && cystBites(gs.cyst, s.x, s.y)) {
             if (killShip(gs, s, gs, 'snake')) return
         }
+        // #11116 stage 4: the heart's guard is a body — the erratic mass kills
+        // what stands in its roam, seat one's law (the same grammar the slab
+        // and the cave tenant obey)
+        if (gs.bellmite && gs.bellmite.dyingT === 0 && bellmiteBites(gs.bellmite, s.x, s.y)) {
+            if (killShip(gs, s, gs, 'bellmite')) return
+        }
     }
     // ...and the same walls hold for seat two (S4) — its death hangs its own
     // wreck, never the run
@@ -4177,6 +4403,7 @@ function runWorld(gs, pad, frozen, pad2) {
             wgBody.y + 4 > DOBK.bodyTop && wgBody.y - 4 < DOBK.bodyBot) killWing(gs, wgBody, 'dobk') // #2911
         else if (dk && dk.dyingT === 0 && snakeBites(dk, wgBody.x, wgBody.y)) killWing(gs, wgBody, 'snake') // Round 18: seat two meets the same tenant
         else if (gs.cyst && gs.cyst.dyingT === 0 && cystBites(gs.cyst, wgBody.x, wgBody.y)) killWing(gs, wgBody, 'snake') // #11116: the cave tenant — the same body law, seat two's chain
+        else if (gs.bellmite && gs.bellmite.dyingT === 0 && bellmiteBites(gs.bellmite, wgBody.x, wgBody.y)) killWing(gs, wgBody, 'bellmite') // #11116 stage 4: seat two meets the same mass — the body law carries to the wing
     }
 }
 
@@ -4835,6 +5062,7 @@ export function autopilot(gs) {
     const cyst = gs.cyst // #11116: the cave wall's eye
     const warship = gs.warship // #11116: the loop's gate — the bulb in the spout
     const compiler = gs.compiler // #11116: the road's escalator — the stack at the face plane
+    const bellmite = gs.bellmite // #11116 stage 4: the heart's guard — the erratic mass on the finale approach
 
     const lanes = []
     for (const off of [-30, 0, 30]) {
@@ -4976,6 +5204,7 @@ export function autopilot(gs) {
         else if (cyst && cyst.dyingT === 0) targetY = CYST.shaftY // #11116: the eye's line — the stream rides into the socket
         else if (warship && warship.dyingT === 0) targetY = WARSHIP.eyeY // #11116: the bulb's line — aimed always; the shutter turns it aside while shut, the fire burns it while burning, it lands when the spout runs
         else if (compiler && compiler.dyingT === 0) targetY = compilerY(compiler) // #11116: the stack's own lane — the open door's row first (the stream rides into the exposed disc), else the belly's gun row (the close-range part), else the core's row; the exported line the law rig reads
+        else if (bellmite && bellmite.dyingT === 0) targetY = bellmiteY(bellmite) // #11116 stage 4: the core's row — the hide bleeds anywhere, the lanes pick the safe row nearest it
         else if (launcher) targetY = launcher.y
         else if (incMis) targetY = incMis.y
         else {
@@ -5082,6 +5311,20 @@ export function autopilot(gs) {
     // mid-field, charged for the next window, and the lanes own the stick.
     if (compiler && compiler.dyingT === 0) {
         const rowY = compilerY(compiler)
+        const rd = rowY - py
+        if (Math.abs(rd) > 2) { pad.up = rd < 0; pad.down = rd > 0 }
+        else { pad.up = false; pad.down = false }
+    }
+
+    // #11116 stage 4 the core's row: the mass roams and the hide bleeds
+    // anywhere — when the lane field calls the hold safe, the brain walks onto
+    // the core's CURRENT row and holds it: the stream lands whenever the mass
+    // crosses the lane, and the coil's freeze is the punish window the brain
+    // already lives in. Danger close, the lane field's own dodge stands — the
+    // aimed fans are slipped, not eaten (#2951's law carries to the guard),
+    // and the kill is never worth a hull at the cap.
+    if (bellmite && bellmite.dyingT === 0 && lane.risk <= 18) {
+        const rowY = bellmiteY(bellmite)
         const rd = rowY - py
         if (Math.abs(rd) > 2) { pad.up = rd < 0; pad.down = rd > 0 }
         else { pad.up = false; pad.down = false }
@@ -5273,6 +5516,14 @@ export function stateHash(gs) {
         for (let i = 0; i < 2; i++) mix(cp.bottom.turrets[i])
         mix(cp.coreAt); mix(cp.coreHp) // the last weak point's own clock rides the hash
         mix(cp.dyingT)
+    }
+    mix(gs.bellmite ? 1 : 0) // #11116 stage 4: the heart's guard is sim truth
+    if (gs.bellmite) {
+        const bmv = gs.bellmite
+        mix(bmv.t); mix(bmv.roam) // the roam's clock IS the position's truth (bellmitePos derives from it)
+        mix(bmv.hp); mix(bmv.phaseT)
+        mix(['drift', 'coil', 'burst'].indexOf(bmv.phase)) // the phase itself rides the hash — lengths collide
+        mix(bmv.raged); mix(bmv.dyingT)
     }
     const wg = gs.wing // S4 seat two (null => solo: one mix, old-era shape)
     mix(wg ? 1 : 0)
