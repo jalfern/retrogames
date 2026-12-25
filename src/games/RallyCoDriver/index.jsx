@@ -55,7 +55,16 @@ const LIT_TREE = '#33425e' // moon/headlight rim on the road-facing flank (#9937
 // Moonlit-slate night key (#9937 art pass): the old blue-blacks sat within a
 // few luminance levels of the olive ground plane, so the look page's shoulder
 // pines never read — a silhouette only separates if it differs in HUE too.
-const PINE_TONES = ['#1b2536', '#202c40', '#182130', '#233046']
+const PINE_TONES = ['#223047', '#283650', '#1e2a3e', '#2b3952']
+// Moon-rim (#10902): the tones above still sat inside a few luminance levels
+// of the olive ground once the headlights fell short (HEADLIGHT_RANGE=110), so
+// the look page's "night of pines hugging the road edges" read only as two
+// lit triangles in an empty field. The moon is ambient and static — the only
+// light that MOVES stays the headlights — so a fixed cool sliver on each
+// canopy tier's moon-side edge lets the forest silhouette itself without
+// brightening the night key: rim stays under LIT_TREE, the road still owns
+// the frame's light.
+const MOON_RIM = 'rgba(148,170,208,0.38)'
 const LIT_ROCK = '#202938'
 const SPEC_CHEVRON = 'rgba(255,244,214,0.85)' // reflective tip on the corner boards
 const POST_CORE = 'rgba(255,255,255,0.85)' // hot core in a lit reflector post
@@ -1279,6 +1288,12 @@ export default function RallyCoDriver() {
                             ctx.beginPath()
                             ctx.moveTo(sx, yt); ctx.lineTo(sx - w, y0); ctx.lineTo(sx + w, y0)
                             ctx.closePath(); ctx.fill()
+                            if (ch / tiers >= 2.5) { // moon-side edge sliver (#10902): the canopy silhouettes itself past headlight reach; inherits the fog alpha
+                                ctx.fillStyle = MOON_RIM
+                                ctx.beginPath()
+                                ctx.moveTo(sx, yt); ctx.lineTo(sx - w, y0); ctx.lineTo(sx - w * 0.62, y0)
+                                ctx.closePath(); ctx.fill()
+                            }
                             if (hl > 0.05) { // road-facing flank catches the lights
                                 ctx.globalAlpha = a * hl
                                 ctx.fillStyle = LIT_TREE
