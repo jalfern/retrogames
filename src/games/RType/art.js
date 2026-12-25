@@ -2742,6 +2742,83 @@ export function drawBellmite(ctx, bm, camX, tick) {
     ctx.restore()
 }
 
+// #11116 stage 5 — DOPS RUSH: the hulking cubes of the loop's leg-1 gate.
+// The era's language for a machine body: a rust-umber plate box (leg 1's
+// marrow umber), lit on the leading edges, seamed with Bydo green that
+// breathes on the tick, riveted at the corners, a dark core recess at the
+// knot. The beat is the strategy book's: the DROP rides in with its motion
+// seam, the DANCE breathes, the TURN is the white flare + compression (DOBK's
+// law — the tell AND the last kill window), and the HUNT burns the seams
+// hot. Nearest-neighbour pixels, the frame's one language.
+export function drawDops(ctx, dops, camX, tick) {
+    const P = {
+        body: '#6e4a2c', bodyLit: '#96683c', bodyDark: '#4a3018', seam: '#241408',
+        bydo: '#3f7a34', bydoLit: '#68b048', bydoHot: '#a8e878',
+        core: '#1a2a10', hot: '#fff3dc',
+        flash: 'rgba(255,235,200,0.22)', drop: 'rgba(150,104,60,0.30)',
+    }
+    for (const c of dops.cubes) {
+        if (c.hp <= 0 || c.phase === 'wait') continue // dead, or above the canvas — not yet entered
+        const x = Math.round(c.x - camX), y = Math.round(c.y)
+        const turn = c.phase === 'turn'
+        const hunt = c.phase === 'hunt'
+        const squeeze = turn ? 2 : 0 // the telegraph compresses the cube — the tell made flesh
+        const s = 14 - squeeze        // the half-size; the hitbox is r 14, the visual owns the strike
+        // the drop's motion seam — the entrance IS the drop
+        if (c.phase === 'drop') {
+            ctx.fillStyle = P.drop
+            ctx.fillRect(x - 2, y - s - 12, 4, 9)
+        }
+        // the body: the rust-umber plate, lit top-left, shadowed bottom-right
+        ctx.fillStyle = P.body
+        ctx.fillRect(x - s, y - s, s * 2, s * 2)
+        ctx.fillStyle = P.bodyLit
+        ctx.fillRect(x - s, y - s, s * 2, 2)
+        ctx.fillRect(x - s, y - s, 2, s * 2)
+        ctx.fillStyle = P.bodyDark
+        ctx.fillRect(x - s, y + s - 2, s * 2, 2)
+        ctx.fillRect(x + s - 2, y - s, 2, s * 2)
+        // the Bydo seams: the green flesh between the plates — it breathes on
+        // the tick, and the hunt burns it hot
+        ctx.fillStyle = hunt ? P.bydoHot : P.bydo
+        ctx.fillRect(x - 1, y - s + 4, 2, s * 2 - 8)
+        ctx.fillRect(x - s + 4, y - 1, s * 2 - 8, 2)
+        const beat = 0.5 + 0.5 * Math.sin(tick * 0.09 + c.i * 1.3)
+        if (!hunt && beat > 0.72) {
+            ctx.fillStyle = P.bydoLit
+            ctx.fillRect(x - 1, y - s + 4, 2, s * 2 - 8)
+            ctx.fillRect(x - s + 4, y - 1, s * 2 - 8, 2)
+        }
+        // the core recess: the dark eye at the seam's knot, the glint in it
+        ctx.fillStyle = P.core
+        ctx.fillRect(x - 3, y - 3, 6, 6)
+        ctx.fillStyle = hunt ? P.bydoHot : P.bydoLit
+        ctx.fillRect(x - 1, y - 1, 2, 2)
+        // the corner rivets — the plate's own hardware
+        ctx.fillStyle = P.seam
+        ctx.fillRect(x - s + 2, y - s + 2, 2, 2)
+        ctx.fillRect(x + s - 4, y - s + 2, 2, 2)
+        ctx.fillRect(x - s + 2, y + s - 4, 2, 2)
+        ctx.fillRect(x + s - 4, y + s - 4, 2, 2)
+        // the turn flare: the white tell — the rim lights and the crosshair
+        // seam burns (DOBK's coil grammar, the cube's own)
+        if (turn) {
+            ctx.fillStyle = P.hot
+            ctx.fillRect(x - s - 1, y - s - 1, s * 2 + 2, 1)
+            ctx.fillRect(x - s - 1, y + s, s * 2 + 2, 1)
+            ctx.fillRect(x - s - 1, y - s - 1, 1, s * 2 + 2)
+            ctx.fillRect(x + s, y - s - 1, 1, s * 2 + 2)
+            ctx.fillRect(x - 4, y, 8, 1)
+            ctx.fillRect(x, y - 4, 1, 8)
+        }
+        // the hit flash — the plate answers the strike
+        if (c.flashT > 0) {
+            ctx.fillStyle = P.flash
+            ctx.fillRect(x - s, y - s, s * 2, s * 2)
+        }
+    }
+}
+
 // ---------------------------------------------------------------- HUD ----
 // #8854 the cabinet's second button: the burst. Two hard rims (the portal's
 // own idiom) over a collapsing white core, gold teeth turning on the rim —

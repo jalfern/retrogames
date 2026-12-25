@@ -12,7 +12,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, seedFromQuery, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { W, H, STAGE_END, STAGE_END2, STAGE_END3, HEAT_AT, POD, OPT, DUEL, makeGame, step, demoPad, stateHash, shieldOn, shieldOnAt, enableCoop, escalate, continueRun, spawnCrawler, FINALE, openPortal, snakeParts, cystParts } from './sim.js'
-import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawMsl, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawCyst, drawWarship, drawCompiler, drawBellmite, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue, drawGond, drawCrawler, drawPortal, drawBlast, drawCrystalBolt } from './art.js'
+import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawMsl, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawCyst, drawWarship, drawCompiler, drawBellmite, drawDops, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue, drawGond, drawCrawler, drawPortal, drawBlast, drawCrystalBolt } from './art.js'
 
 const SIM_MS = 1000 / 60
 const HS_KEY = 'r-type:hiscore'
@@ -302,6 +302,23 @@ export default function RType() {
             bellmitehurt: () => audioController.playTone(130, 0.06, 'square', 0.09),
             bellmitedie: () => { audioController.playSweep(150, 14, 1.6, 'sawtooth', 0.2); audioController.playNoise(0.7, 0.13); shake = Math.max(shake, 11) },
             bellmitetimeout: () => { audioController.playTone(932, 0.12, 'square', 0.09); audioController.playTone(1244, 0.18, 'square', 0.09, 0.12) },
+            // #11116 stage 5 — the cubes: the arrival is a deep iron settling
+            // (the wave's mass, not one mass waking). Each drop a low thunk as
+            // the cube rides in; the dance a soft mechanical hum under it. The
+            // turn is the rising grind (the coil's tell, the cube's own); the
+            // hunt an angry latch. The hurt the plate's flinch; the die a boom
+            // per cube; the clear the longest fall of the gate's verbs; the
+            // timeout the bright latch under the 1up's arpeggio — the wave pays
+            // what it owes.
+            dopsarrive: () => { audioController.playSweep(24, 58, 1.5, 'sawtooth', 0.17); audioController.playTone(40, 1.2, 'triangle', 0.09); audioController.playNoise(0.45, 0.05); shake = Math.max(shake, 3) },
+            dopsdrop: () => { audioController.playTone(96, 0.07, 'square', 0.07); audioController.playNoise(0.05, 0.03) },
+            dopsdance: () => audioController.playTone(150, 0.09, 'triangle', 0.04),
+            dopsturn: () => { audioController.playSweep(60, 170, 0.36, 'sawtooth', 0.09); audioController.playNoise(0.07, 0.04) },
+            dopshint: () => { audioController.playTone(196, 0.09, 'square', 0.08); audioController.playTone(147, 0.09, 'square', 0.06, 0.08) },
+            dopshot: () => audioController.playTone(120, 0.06, 'square', 0.09),
+            dopsdie: () => { audioController.playSweep(180, 30, 0.5, 'sawtooth', 0.12); audioController.playNoise(0.25, 0.07); shake = Math.max(shake, 4) },
+            dopsclear: () => { audioController.playSweep(150, 14, 1.4, 'sawtooth', 0.2); audioController.playNoise(0.6, 0.12); shake = Math.max(shake, 10) },
+            dopstimeout: () => { audioController.playTone(932, 0.12, 'square', 0.09); audioController.playTone(1244, 0.18, 'square', 0.09, 0.12) },
             // #9199 the wound beyond the gate: its rise is slower and deeper
             // than the walker's arrival — a mass waking, not a machine walking
             // in. Its rage is a fast dissonant pulse over the enrage's shape.
@@ -545,6 +562,7 @@ export default function RType() {
             if (gs.warship) drawWarship(ctx, gs.warship, gs.camX, gs.tick, gs.fireMul) // #11116: the loop's gate — the fortress on both roads
             if (gs.compiler) drawCompiler(ctx, gs.compiler, gs.camX, gs.tick, gs.fireMul) // #11116: the hidden road's escalator — the stack on leg 3 past loop 0
             if (gs.bellmite) drawBellmite(ctx, gs.bellmite, gs.camX, gs.tick) // #11116 stage 4: the heart's guard — the erratic mass on the finale approach
+            if (gs.dops) drawDops(ctx, gs.dops, gs.camX, gs.tick) // #11116 stage 5: the loop's leg-1 gate — the hulking cubes on their authored columns
             for (const e of gs.enemies) {
                 if (e.kind === 'hullseg') drawSeg(ctx, e, gs.camX)
             }
@@ -950,6 +968,12 @@ export default function RType() {
                     p4x: gs.bellmite ? Math.round(gs.bellmite.x - gs.camX) : -1,
                     p4phase: gs.bellmite ? gs.bellmite.phase : '', p4rage: gs.bellmite ? gs.bellmite.raged : 0,
                     p4dying: gs.bellmite ? gs.bellmite.dyingT : 0, p4t: gs.bellmite ? gs.bellmite.t : -1,
+                    // #11116 stage 5 — the loop's leg-1 gate: is the wave on the
+                    // field, how many stand, which beat the oldest holds
+                    p5: gs.dops ? 'live' : 0, p5killed: gs.dops ? gs.dops.killed : -1,
+                    p5stand: gs.dops ? gs.dops.cubes.filter((c) => c.hp > 0).length : -1,
+                    p5phase: gs.dops && gs.dops.cubes.find((c) => c.hp > 0) ? gs.dops.cubes.find((c) => c.hp > 0).phase : '',
+                    p5dying: gs.dops ? gs.dops.dyingT : 0, p5t: gs.dops ? gs.dops.t : -1,
                     // #9199 — the mass beyond the gate: is it awake, which verb
                     // it holds, what the rotation has turned to
                     p3beyond: gs.dobk && gs.dobk.beyond ? 1 : 0,
@@ -1039,6 +1063,13 @@ export default function RType() {
                     // instead of the walker (set `loop` BEFORE this rolls). The
                     // hp knob winds the pool for the enrage/kill laws.
                     if (opts.toBellmite) { gs.p1 = null; gs.p2 = null; gs.enemies = gs.enemies.filter((e) => e.on !== 'p1' && e.on !== 'p2'); gs.bullets.length = 0; gs.missiles.length = 0; gs.camLock = false; gs.leg = 3; gs.camX = STAGE_END3; gs.legAt = gs.tick; step(gs, { left: false, right: false, up: false, down: false, a: false, b: false }) }
+                    // #11116 stage 5 — the cubes' fixture: rolls leg 1's lock; at
+                    // the loop (set `loop` >= 1 BEFORE this rolls) the scroll end
+                    // answers with the Dops Rush instead of the maw — loop 0 keeps
+                    // Phase-1 byte for byte. The hp knob winds every cube's hearts
+                    // for the tiers/kill laws.
+                    if (opts.toDops) { gs.p1 = null; gs.p2 = null; gs.enemies = gs.enemies.filter((e) => e.on !== 'p1' && e.on !== 'p2'); gs.bullets.length = 0; gs.missiles.length = 0; gs.camLock = false; gs.leg = 1; gs.camX = STAGE_END; gs.legAt = gs.tick; step(gs, { left: false, right: false, up: false, down: false, a: false, b: false }) }
+                    if (typeof opts.dopsHp === 'number' && gs.dops) for (const c of gs.dops.cubes) c.hp = opts.dopsHp
                     if (typeof opts.bellmiteHp === 'number' && gs.bellmite) gs.bellmite.hp = opts.bellmiteHp
                     if (opts.compilerCore && gs.compiler) { gs.compiler.top.hp = 0; gs.compiler.mid.hp = 0; step(gs, { left: false, right: false, up: false, down: false, a: false, b: false }) } // #11116: the last weak point exposed — the cascade's final door (top+mid down, belly standing), for QA legs and shots
                     if (opts.compilerLid && gs.compiler) { gs.compiler.top.lid = 'open'; gs.compiler.top.lidT = 140 } // #11116: the lid hangs open — the open IS the only door, for QA legs and shots
@@ -1141,6 +1172,7 @@ export default function RType() {
                     { label: 'ROAD GATE', run: () => { if (screen !== 'play') window.__rTest.start(); window.__rTest.setup({ route: 1, toDobk: true }); return "the taken road's bridgehead — the road's own gate walks in on its own flesh" } }, // #8508
                     { label: 'TO COMPILER', run: () => { if (screen !== 'play') window.__rTest.start(); window.__rTest.setup({ loop: 1, route: 1, toDobk: true, inv: 999999 }); return 'the hidden road’s escalator — the stack takes the gate past loop 0' } }, // #11116: the loop’s leg-3 gate on the taken road is the Compiler, not the walker
                     { label: 'TO BELLMITE', run: () => { if (screen !== 'play') window.__rTest.start(); window.__rTest.setup({ loop: 3, toBellmite: true, inv: 999999 }); return "the finale approach — the heart's guard roams the locked field" } }, // #11116 stage 4: at the cap loop the leg-3 approach is guarded, not walked
+                    { label: 'TO DOPS', run: () => { if (screen !== 'play') window.__rTest.start(); window.__rTest.setup({ loop: 1, toDops: true, inv: 999999 }); return 'the loop’s leg-1 gate — the hulking cubes drop their authored columns' } }, // #11116 stage 5: at the loop the opening stage’s gate is the Dops Rush, not the maw
                     { label: 'TO FINALE', run: () => { window.__rTest.setup({ loop: 3, toDobk: true, dobkDie: true, inv: 999999 }); return 'the final heart stops — the curtain rises' } }, // #7372 item 4
                     { label: 'DOBK MAW', run: () => { if (!gs.dobk) return 'no tank on screen — TO DOBK first'; window.__rTest.setup({ openDobk: true }); return 'the maw hangs open' } },
                     { label: 'DOBK WHIP', run: () => { if (!gs.dobk) return 'no tank on screen — TO DOBK first'; window.__rTest.setup({ plantDobk: true, whipDobk: true }); return 'the tail cocks high — hover forward of the impact column and it cannot reach you' } }, // #10195
