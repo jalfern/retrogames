@@ -17,7 +17,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
-import { W, H, CELL, COLS, AIR_TOP, DIRT_TOP, DIRT_BOT, FLOOR_ROW, FIELD_Y0, LAYERS, layerOf, ROUNDS } from './levels.js'
+import { W, H, CELL, COLS, AIR_TOP, DIRT_TOP, DIRT_BOT, FLOOR_ROW, FIELD_Y0, LAYERS, layerOf, roundAt, roundName } from './levels.js'
 import { makeGame, step, stateHash, CFG } from './sim.js'
 import { plan, decide } from './planner.js'
 
@@ -61,7 +61,7 @@ const DigDugGame = () => {
         const parts = []
         const pops = []
 
-        const say = (m) => { if (screenRef.current === 'attract') return; toastMsg = m; toast = 110 }
+        const say = (m, ticks = 110) => { if (screenRef.current === 'attract') return; toastMsg = m; toast = ticks }
         const pop = (px, py, msg) => { if (screenRef.current === 'attract') return; pops.push({ x: px, y: py, t: 0, msg }) }
         const burst = (px, py, n, col, s = 2) => {
             for (let i = 0; i < n; i++) {
@@ -93,17 +93,33 @@ const DigDugGame = () => {
                 else if (e.type === 'flee') { say('LAST ONE RUNS!'); tintT = 60 }
                 else if (e.type === 'escaped') say('IT ESCAPED!')
                 else if (e.type === 'death') { say('LOST!'); audioController.playDeath(); shake = 8 }
-                else if (e.type === 'roundClear') { say(`${ROUNDS[e.round].name} CLEAR +${e.pts}`); audioController.playTone(523, 0.12, 'square', 0.08); audioController.playTone(659, 0.12, 'square', 0.08, 0.12); audioController.playTone(784, 0.22, 'square', 0.08, 0.24) }
+                else if (e.type === 'roundClear') { say(`${roundName(e.round)} CLEAR +${e.pts}`); audioController.playTone(523, 0.12, 'square', 0.08); audioController.playTone(659, 0.12, 'square', 0.08, 0.12); audioController.playTone(784, 0.22, 'square', 0.08, 0.24) }
                 // the beat that drops the READY board and starts the dig
-                else if (e.type === 'round') { say(ROUNDS[gs.round].name); audioController.playTone(660, 0.07, 'square', 0.07); audioController.playTone(880, 0.1, 'square', 0.07, 0.07) }
+                else if (e.type === 'round') { say(roundName(gs.round)); audioController.playTone(660, 0.07, 'square', 0.07); audioController.playTone(880, 0.1, 'square', 0.07, 0.07) }
                 else if (e.type === '1up') { say('1UP!'); audioController.playSweep(440, 1760, 0.5, 'square', 0.08) }
-                else if (e.type === 'win') { say('THE DIG IS DONE!'); audioController.playSweep(220, 1760, 0.9, 'square', 0.1); shake = 10 }
+                // the milestone, not the end (#10871): round 3 cleared is the
+                // arcade's "THE DIG IS DONE" moment — celebrate, then the dig goes
+                // endless. Toast outlasts the pause, fanfare climbs, confetti pops.
+                else if (e.type === 'win') {
+                    say('THE DIG IS DONE!', 260)
+                    audioController.playSweep(220, 1760, 0.9, 'square', 0.1)
+                    audioController.playTone(523, 0.14, 'square', 0.08, 0.15); audioController.playTone(659, 0.14, 'square', 0.08, 0.29)
+                    audioController.playTone(784, 0.14, 'square', 0.08, 0.43); audioController.playTone(1046, 0.3, 'square', 0.09, 0.57)
+                    shake = 10
+                    const p = gs.player
+                    for (let i = 0; i < 18; i++) {
+                        const a = (Math.PI * 2 * i) / 18 + Math.random() * 0.3
+                        const sp = 1 + Math.random() * 1.6
+                        parts.push({ x: p.x, y: p.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.6, t: 0, col: ['#5dff8f', '#ffd23f', '#e9f7ff'][i % 3], s: 2 })
+                    }
+                }
             }
         }
 
-        const finish = (win) => {
-            const sc = gs.score
-            if (win) localStorage.setItem('digdug.board', JSON.stringify([...board(), { score: sc, date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
+        // every finished run makes the board — endless digs are scored by depth,
+        // so a run that ended on round 40 belongs next to one that ended on 3
+        const finish = () => {
+            localStorage.setItem('digdug.board', JSON.stringify([...board(), { score: gs.score, round: gs.round + 1, date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
             overAtRef.current = performance.now()
             setMode('over')
         }
@@ -132,7 +148,7 @@ const DigDugGame = () => {
             step(gs, inp)
             sprayDig()
             handleEvents(gs.events.splice(0))
-            if (gs.end) finish(gs.end === 'win')
+            if (gs.end) finish()
         }
 
         const tickDemo = () => {
@@ -570,12 +586,12 @@ const DigDugGame = () => {
             if (sc !== 'attract') {
                 text(`1UP ${String(gs.score).padStart(6, '0')}`, 44, 11, 9, '#ff5d5d', 3)
                 text(`HI ${String(Math.max(gs.score, board()[0]?.score || 0)).padStart(6, '0')}`, W - 44, 11, 9, '#ffd23f', 3)
-                text(ROUNDS[gs.round].name, W / 2, 11, 8, '#8fa3d8', 0)
+                text(roundName(gs.round), W / 2, 11, 8, '#8fa3d8', 0)
                 for (let i = 0; i < gs.lives; i++) {
                     ctx.fillStyle = '#e9f7ff'
                     ctx.beginPath(); ctx.arc(8 + i * 10, H - 7, 3, 0, Math.PI * 2); ctx.fill()
                 }
-                text(`${gs.kills}/${ROUNDS[gs.round].goal}`, W - 16, H - 4, 8, '#5dff8f', 3)
+                text(`${gs.kills}/${roundAt(gs.seed, gs.round).goal}`, W - 16, H - 4, 8, '#5dff8f', 3)
             }
             if (toast > 0) { text(toastMsg, W / 2, H / 2 - 26, 10, '#e9f7ff', 6); toast-- }
             // score popups: float up from the kill/pickup point and fade.
@@ -622,9 +638,11 @@ const DigDugGame = () => {
             if (sc === 'over') {
                 ctx.fillStyle = 'rgba(3,3,12,0.72)'
                 ctx.fillRect(0, 0, W, H)
-                text(gs.end === 'win' ? 'THE DIG IS DONE' : 'GAME OVER', W / 2, 88, 16, gs.end === 'win' ? '#5dff8f' : '#ff5d5d', 10)
-                text(`SCORE ${String(gs.score).padStart(6, '0')}`, W / 2, 112, 10, '#ffd23f', 4)
-                if (Math.floor(gs.tick / 24) % 2 === 0) text('PRESS ANY KEY', W / 2, 140, 9, '#e9f7ff', 4)
+                text('GAME OVER', W / 2, 80, 16, '#ff5d5d', 10)
+                text(`SCORE ${String(gs.score).padStart(6, '0')}`, W / 2, 106, 10, '#ffd23f', 4)
+                // the dig is endless (#10871) — the run is judged by how deep it got
+                text(`DEPTH: ROUND ${gs.round + 1}`, W / 2, 124, 8, '#5dff8f', 0)
+                if (Math.floor(gs.tick / 24) % 2 === 0) text('PRESS ANY KEY', W / 2, 148, 9, '#e9f7ff', 4)
             }
         }
 
@@ -655,7 +673,7 @@ const DigDugGame = () => {
             watchingRef.current = false // #1637 a new run starts with the stick in your hand
             setWatching(false)
             setMode('play')
-            say(ROUNDS[0].name)
+            say(roundName(0))
             audioController.playSweep(330, 660, 0.2, 'square', 0.07)
         }
         const onKeyDown = (ev) => {
@@ -715,7 +733,7 @@ const DigDugGame = () => {
             mountDbg({
                 title: 'DIG DUG',
                 getState: () => [
-                    `round ${gs.round + 1} kills ${gs.kills}/${ROUNDS[gs.round].goal} score ${gs.score} lives ${gs.lives}`,
+                    `round ${gs.round + 1} kills ${gs.kills}/${roundAt(gs.seed, gs.round).goal} score ${gs.score} lives ${gs.lives}`,
                     `player ${gs.player.x.toFixed(0)},${gs.player.y.toFixed(0)} dir ${gs.player.dir} deadT ${gs.player.deadT}`,
                     `harpoon ${gs.harpoon ? gs.harpoon.state + '->' + gs.harpoon.attached : 'idle'}  rocksDropped ${gs.rocksDropped}`,
                     gs.enemies.map((e) => `${e.kind}@${e.x.toFixed(0)},${e.y.toFixed(0)} s${e.stage}${e.ghost ? ' GHOST' : ''}${e.flee ? ' FLEE' : ''}`).join('\n') || 'no enemies',

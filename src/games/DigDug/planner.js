@@ -254,7 +254,11 @@ function colClear(gs, c, r1, r2) {
     return openCell(gs, r1, c) && openCell(gs, r2, c)
 }
 
-export function plan(seed = 0, { maxTicks = 200000, livesOverride = null, forceDeathAt = -1 } = {}) {
+// plan a full run: the sim is endless (#10871), so the pilot stops once it has
+// cleared `goalRounds` rounds (default 3 = the classic's authored run). The
+// break lands on the round transition, after the clear pause — no enemy is in
+// play then, so a "deathless" grading never sees a false death.
+export function plan(seed = 0, { goalRounds = 3, maxTicks = 200000, livesOverride = null, forceDeathAt = -1 } = {}) {
     const gs = makeGame(seed)
     if (livesOverride !== null) gs.lives = livesOverride
     const script = []
@@ -262,6 +266,7 @@ export function plan(seed = 0, { maxTicks = 200000, livesOverride = null, forceD
     const deathsAt = []
     let lastLives = gs.lives
     while (!gs.end && script.length < maxTicks) {
+        if (gs.round >= goalRounds) break
         const inp = decide(gs)
         if (forceDeathAt >= 0 && script.length === forceDeathAt && deathsAt.length === 0) {
             gs.player.x = gs.enemies[0]?.x ?? gs.player.x
@@ -271,7 +276,7 @@ export function plan(seed = 0, { maxTicks = 200000, livesOverride = null, forceD
         step(gs, inp)
         if (gs.lives < lastLives) { deaths++; deathsAt.push(gs.tick); lastLives = gs.lives }
     }
-    return { script, gs, deaths, ticks: script.length, won: gs.end === 'win', roundsCleared: gs.round + (gs.end === 'win' ? 1 : 0), hash: hashOf(gs) }
+    return { script, gs, deaths, ticks: script.length, won: gs.round >= goalRounds, roundsCleared: gs.round, hash: hashOf(gs) }
 }
 
 function hashOf(gs) {

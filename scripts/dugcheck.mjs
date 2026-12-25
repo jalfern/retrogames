@@ -11,6 +11,10 @@
 //              zero deaths — the dodge is a forward rollout of the real sim,
 //              so the check demands it on all of them; round 1 survives the
 //              lives-1 slack (1 life) on all 8 seeds
+//   endless  : the dig never ends (#10871) — generated rounds hold the geometry
+//              invariants, the late-round escalations land on cue (cap at 13,
+//              pace at 37), and three seeds push a fourth, generated round
+//              deathless; "THE DIG IS DONE" fires once, as a milestone
 //   spawns   : no two live enemies sit within 6px of each other for 10+
 //              ticks (a sustained overlap reads as a single blob — the
 //              round-2 double Fygar), across all 9 graded runs
@@ -27,7 +31,7 @@ const ok = (cond, name, detail = '') => {
     else { fails++; console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`) }
 }
 
-const { ROUNDS, COLS, DIRT_TOP, DIRT_BOT, AIR_TOP, layerOf, FIELD_Y0, VEG_TABLE, VEG_WINDOW } = await import('../src/games/DigDug/levels.js')
+const { ROUNDS, roundAt, COLS, DIRT_TOP, DIRT_BOT, AIR_TOP, layerOf, FIELD_Y0, VEG_TABLE, VEG_WINDOW } = await import('../src/games/DigDug/levels.js')
 
 async function fresh() {
     const sim = await import(`../src/games/DigDug/sim.js?c=${Date.now()}`)
@@ -62,6 +66,63 @@ for (const [ri, R] of ROUNDS.entries()) {
     }
     const unreachableVeg = R.vegSpots.filter((v) => !seen.has(`${v.row},${v.col}`))
     ok(unreachableVeg.length === 0, `R${ri + 1} every veggie spot reachable`, JSON.stringify(unreachableVeg))
+}
+
+// generated rounds (#10871 — endless): the same invariants hold forever, so
+// audit the generator itself across seeds and deep into the escalation
+// (rounds 4..40 straddle the cap step at 13 and the pace step at 37)
+{
+    let badGoal = 0, badLayout = 0, badReach = 0
+    for (let seed = 0; seed < 6; seed++) {
+        for (let round = 3; round <= 40; round++) {
+            const R = roundAt(seed, round)
+            if (R.goal !== R.comp.length) badGoal++
+            const cols = new Set()
+            const rockSet = new Set()
+            for (const k of R.rocks) {
+                if (k.row - DIRT_TOP < 1 || k.row > DIRT_BOT - 1) badLayout++
+                if (cols.has(k.col)) badLayout++
+                cols.add(k.col)
+                rockSet.add(`${k.col},${k.row}`)
+            }
+            for (const v of R.vegSpots) {
+                if (v.row < DIRT_TOP || v.row > DIRT_BOT) badLayout++
+                if (rockSet.has(`${v.col},${v.row}`)) badLayout++
+            }
+            // reachability: dirt is diggable, rocks are solid — BFS from the air row
+            const seen = new Set()
+            const q = []
+            for (let c = 0; c < COLS; c++) q.push([AIR_TOP, c])
+            while (q.length) {
+                const [r, c] = q.pop()
+                const key = `${r},${c}`
+                if (seen.has(key) || r < AIR_TOP || r > DIRT_BOT || c < 0 || c >= COLS) continue
+                if (rockSet.has(`${c},${r}`)) continue
+                seen.add(key)
+                q.push([r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1])
+            }
+            if (R.vegSpots.some((v) => !seen.has(`${v.row},${v.col}`))) badReach++
+        }
+    }
+    ok(badGoal === 0, 'generated rounds: goal equals roster', `bad=${badGoal}`)
+    ok(badLayout === 0, 'generated rounds: rocks hang in rows 4-9, one per column; veggie spots in dirt, off the rocks', `bad=${badLayout}`)
+    ok(badReach === 0, 'generated rounds: every veggie spot reachable by digging', `bad=${badReach}`)
+}
+
+// the accessor: authored rounds pass through untouched, the late-round steps land
+{
+    const r0 = roundAt(7, 0)
+    ok(r0.rocks === ROUNDS[0].rocks && r0.vegSpots === ROUNDS[0].vegSpots && r0.comp === ROUNDS[0].comp
+        && r0.goal === ROUNDS[0].goal && r0.ghostSpeed === ROUNDS[0].ghostSpeed && r0.cap === ROUNDS[0].cap,
+    'authored rounds pass through roundAt byte-for-byte')
+    ok(roundAt(0, 11).cap === 3, 'round 12 still holds three enemies')
+    ok(roundAt(0, 12).cap === 4, 'round 13 escalates the field to four')
+    ok(roundAt(0, 35).ghostSpeed === ROUNDS[2].ghostSpeed && roundAt(0, 35).walkSpeed === ROUNDS[2].walkSpeed,
+        'round 36 runs at the deep-dig baseline pace')
+    const fast = roundAt(0, 36)
+    ok(Math.abs(fast.ghostSpeed - ROUNDS[2].ghostSpeed * 1.08) < 1e-9 && Math.abs(fast.walkSpeed - ROUNDS[2].walkSpeed * 1.08) < 1e-9,
+        'round 37 steps the pace up 8%')
+    ok(roundAt(0, 4).name === 'ROUND 5', 'generated rounds are named by number')
 }
 
 // ------------------------------------------------------------------ rules ----
@@ -245,7 +306,18 @@ for (let seed = 0; seed < 9; seed++) {
 }
 for (let seed = 0; seed < 8; seed++) {
     const r = S.plan(seed, { livesOverride: 1 })
-    ok(r.gs.round >= 1 || r.gs.end === 'win', `round 1 survives the lives-1 slack (seed ${seed})`, `deaths=${r.deaths}`)
+    ok(r.gs.round >= 1, `round 1 survives the lives-1 slack (seed ${seed})`, `deaths=${r.deaths}`)
+}
+// endless (#10871): the dig never ends — three seeds push one GENERATED round
+// past the authored three, deathless, and the milestone fires exactly once
+for (const seed of [0, 4, 8]) {
+    const r = S.plan(seed, { goalRounds: 4 })
+    ok(r.won && r.deaths === 0, `pilot digs into round 5 deathless (seed ${seed})`, `won=${r.won} deaths=${r.deaths} round=${r.gs.round}`)
+}
+{
+    const r = S.plan(0)
+    const wins = r.gs.events.filter((ev) => ev.type === 'win')
+    ok(wins.length === 1 && wins[0].round === 2, 'THE DIG IS DONE fires once, at the end of round 3', JSON.stringify(wins))
 }
 
 // --------------------------------------------------------------- spawns ----
