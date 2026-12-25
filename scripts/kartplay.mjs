@@ -384,7 +384,7 @@ const thumb = (g2) => {
     if (k.v > vmax * 1.12) { inp.d = true; inp.u = false }
     if (Math.abs(da) > 0.16 && k.v > 5) inp.drift = true
     if (k.item === 'mushroom' && kmax < 0.0012) inp.item = true
-    if (k.item === 'shell' || k.item === 'banana') inp.item = true
+    if (k.item === 'shell' || k.item === 'banana' || k.item === 'redshell') inp.item = true
     return inp
 }
 // the renderer's own projection, mirrored: the ghost sprite is visible only
