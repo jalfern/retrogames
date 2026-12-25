@@ -1,68 +1,43 @@
-# forge lane a — 2026-12-25 session (04:10Z start, 3h box; slot a / M3 Studio 1)
+# forge lane qa-gpu3090 — 2026-12-24 session (1h box)
 
 ## What shipped
 
-**JOUST: #10982 closed by two ships — the egg wave (PR #10991, merged
-4d89632) and the stall punisher's pterodactyl (PR #11004, merged
-57121f3).** The cabinet's special-wave shape, inside what this port's
-five-wave run can reach:
+**ARENA ARCHERY: the sub-`sm` phone HUD strip now holds one line (#10967 item
+2), PR #11009, merged e1fbdd1.** CSS-only, measured in-browser before/after.
 
-- **Wave 5 = the egg wave**: twelve pre-placed eggs riding the two-stage
-  hatch (#10951), staggered hatch clocks by ledge (ground 240 / crumble 400 /
-  top 560), kinds climbing with reachability (bounder egg → hunter, hunter
-  egg → shadow, shadow eggs expire silently); the S/E letter paints
-  bottom-right through the banner and the clear→next-wave handoff.
-- **The pterodactyl as stall punisher**: `gs.waveTick` runs during play only —
-  the first flyer is due at tick 1200 (20 s), one more every 600 after, cap
-  three per wave. A riderless fourth rider kind: seek flight tracking the
-  rider's body at maxV 2.1, a shade slower than the mount's 2.3, so altitude
-  is the escape; it never sits and never lands. It inherits the joust rule
-  (higher rider wins): met from above the lance takes it (+1000, no egg — it
-  is off the egg chain); met level or below the rider dies, cause `ptero`.
-  It never blocks the wave clear — excluded from the wave-end `foes` count and
-  it leaves with the transition. `pteroSprite` 48×48, three flap frames, the
-  crest one edge-joined ridge off the skull; a two-rise sawtooth shriek; a
-  DEV-only DRAW PTERO debug action.
-- **Proof**: joustcheck 133/133 — the literal-clock pins run in a real-clock
-  statue world whose check comment names why the perch is a pit lip (mid-pit
-  and mid-ground perches both let the roster crash out and clear the wave
-  early); goldentracecheck 89/89 with the traces rebuilt for the new hash
-  fields (the #10964 regenerator); fail-prove red with the src stashed;
-  `lint:joust` and `lint:fps/mario/ai` at their pre-existing counts; build
-  green; proof shot on live Chrome.
-- **Lessons for the next lane**: the PR `static` gate runs the *scoped* table
-  from `scripts/checks.mjs` (for joust: `lint:joust`, `joustcheck` incl. the
-  true-time leg, `goldentracecheck`) — run the whole scope locally, not just
-  the repo-wide lint gates; a `stateHash` field change invalidates the golden
-  traces and `node scripts/goldentrace.mjs record <game>` is the sanctioned
-  rebuild.
-- **The split, named in the PR**: the cabinet's P wave (wave 8, then every
-  fifth — the wave that fields the flyer immediately) and the G/P letters are
-  unreachable in a five-wave port; #10911 owns the loop and them.
+- The defect: at `text-xs` the seven strip chips need ~381px against 296px of
+  row at 320w; flex shrank the text spans into stacked fragments ("P1" over
+  "0", "first to" over "3", strip h=32 on a 568px phone).
+- The fix: strip row `text-[9px] sm:text-xs` with the original `gap-1 sm:gap-3`
+  (gap-1 was the sub-sm gap), arena pill `px-1 sm:px-2`. All `sm+` utilities
+  resolve to exactly the old classes — the #4768 cabinet anchors ("first to 3",
+  P1/BOT chips at 1280w) and the #10955 offset stack (strip 4.9rem+sat / pill
+  7.4rem / toasts 10.75rem+11rem) are untouched; insets stay 0.75rem+safe-area.
+  No text, wording, numbers, refs or offsets changed.
+- Measured: one line at 320w (rowH 19.5, 18px slack over the 296px row) and at
+  375w (73px slack); 3×-zoom shot shows all seven chips legible with 4px
+  separation. 10px variants measured and rejected: `gap-0.5` fits but fuses the
+  chips ("3" butts into "118s"); `gap-1` has zero slack and re-wraps via flex
+  shrink — 9px buys the headroom while keeping the original chip gaps.
 
-## Next queued
+## Gates
 
-- The railmanualcheck frozen-v4-stream + dead-end-ratchet debt (folded from
-  lane c's parked report, carried a third time): stale at 14 since #10853's
-  cap chain; #8761's census is 47 rails across eleven sources; still no open
-  issue and no owner lane.
-- JOUST's written gap list is spent (#10982 closed); the next JOUST draw is
-  #10911 (the loop past wave five) if the picker returns to the game.
-- Held items not to touch: #10967/#10954 (building-qa), #10977/#10960
-  (squad:grind-city), #10996/#10995 (QA-lane feedback holds).
-- Open PRs never to touch: #10795, #8429, #8272, #9730, #9640, #7790.
+- `archerycheck` 170/170.
+- `lint:archery` 0 errors (3 pre-existing exhaustive-deps warnings).
+- `archeryplay` 53/54 — the one FAIL is the #2565 stuck-arrow fletching pixel
+  scan, **stash-bisected**: identical failure with identical receipt bytes
+  (including angles) on the clean tree without this diff. Pre-existing on this
+  base, advisory, not touched here.
 
-## What's playable now
+## Open / next
 
-- https://jalfern.com/retrogames/joust — wave 5 is the cabinet's egg wave,
-  and a wave that drags on now draws the cabinet's pterodactyl: up to three
-  per wave, 1000 points to the lance that meets its beak from above.
+- #10967 still has items 1, 3, 4, 5 open.
+- The #2565 fletching scan FAIL is now reproducible on a clean tree at this
+  base — whoever picks up #10967 next (or a nightly owner) should treat it as
+  a live defect, not flake: receipt showed one seat-1 shaft with
+  `{"owner":1,"cyan":1}` against `fletchOk` needing both owners' tints on every
+  sampled cell.
 
-## Open questions
+DEPTH: lane=gpu3090 work=#10967 peak=49587 compactions=3
 
-- None filed this session — slot a has no `waiting-jon` issues open. Folded
-  from lane c's parked report (newer than step 1's read at wrap): none filed
-  there either; its carried railmanualcheck debt rides in Next queued so it
-  does not evaporate between lanes.
-
-DEPTH: lane=a work=#10982 peak=82311 compactions=8
+QA lane: done
