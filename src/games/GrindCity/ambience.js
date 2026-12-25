@@ -1773,6 +1773,86 @@ export const SPEEDWAY_KIT = SPEEDWAY_ANCHORS.map((a, i) => ({
     look: STANDER_LOOKS[Math.min(STANDER_LOOKS.length - 1, Math.floor(fr(i, 279) * STANDER_LOOKS.length))],
 }))
 
+// #10939 — THE AMPHITHEATRE's look: the hour the city performs. Dusk on the
+// open-air theatre — a low warm sun in the west (long raking light down the
+// tier faces, the tops catching the last of it), the sky's violet zenith
+// over an amber horizon band, warm haze closing the view, the light masts
+// already lit against the cooling sky. The palette is the theatre's own:
+// warm sandstone tiers, the stage's dark boards, the apron's packed dust.
+// It never wears the speedway's bleached noon (the speedway's sun sits
+// OVERHEAD in clear air; the amphitheatre's sits LOW in warm haze), the
+// crest's cool morning stone or the plaza's gold (the sameness test,
+// ART.md Rule 3).
+export const AMPH_LOOK = {
+    key: 'amphitheatre',
+    parkKey: 'the-amphitheatre',       // the stage field #10939 sets to bind
+    sky: [
+        [0, '#3c4260'],                 // dusk zenith, deep blue-violet
+        [0.5, '#7c6280'],               // the middle sky, mauve
+        [0.8, '#d9905e'],               // the amber band, the sun's own hour
+        [1, '#f0c890'],                 // horizon, warm gold
+    ],
+    sunSkyCol: '#ffb45e',               // the disc, low and warm
+    glowTint: 0xd98e5f,
+    fog: { color: 0x9a8074, near: 50, far: 155 },   // the dusk haze — the view
+                                                    // closes warm (the
+                                                    // speedway's noon ran
+                                                    // farthest at 175)
+    envIntensity: 0.75,                 // dusk: the dome cools, the lamps warm
+    // the amphitheatre footprint (x 432–480, z −48..48 — east of the
+    // speedway, the world's new east edge; mirrors PARK10)
+    footprint: { x0: 432, x1: 480, z0: -48, z1: 48 },
+    // sandstone: the theatre's poured ground — warm brown, a step warmer and
+    // browner than the crest's morning cream and the speedway's bleached
+    // chalk. The depth/slope/mottle laws still ride on top, so the tiers
+    // darken cool through the y law like every pour. Draw-only — zero sim bytes.
+    concrete: { r: 0.56, g: 0.48, b: 0.40 },
+    // the dusk's light: warm amber sun LOW in the west (never the plaza's
+    // overhead gold, the speedway's white noon), the dome's violet above,
+    // sandstone-street below — the amphitheatre's own signature.
+    sunTint: 0xffb066, sunIntensity: 2.4,
+    hemiSky: 0x8f7a9e, hemiGround: 0x7a6650, hemiIntensity: 0.9,
+}
+
+// #10939 — THE AMPHITHEATRE KIT: the theatre's furniture on the apron's
+// flat. Four light masts ring the bowl (two at the stage's wings, two
+// north and south of the rim — LIT at dusk, the heads warm against the
+// cooling sky), two entry banners flank the stage's corners, and four
+// spectators keep the stage wings dressed — the crowd at the show. Same
+// laws as SPEEDWAY_KIT: anchors sit on flat apron (park10Height 0 at every
+// anchor — the stage's z fades end by ±10.6, the tiers' window opens at
+// x 446, the rim's reach ends by d 26.6) clear of every ridden surface —
+// the tiers, the stage, the stage rail and its run-out, and the seat; one
+// hash, zero randomness; the sim never imports it, so nothing here can
+// touch a rule.
+const AMPH_ANCHORS = [
+    // the light masts — the stage's wings and the rim's north/south
+    { kind: 'lamp', x: 435, z: -14 },
+    { kind: 'lamp', x: 435, z: 14 },
+    { kind: 'lamp', x: 456, z: -32 },
+    { kind: 'lamp', x: 456, z: 32 },
+    // the entry banners — flanking the stage's corners at the seam
+    { kind: 'sign', x: 433.2, z: -13 },
+    { kind: 'sign', x: 433.2, z: 13 },
+    // the spectators — the crowd at the stage wings, past the rail's ends
+    { kind: 'stand', x: 438, z: -16 },
+    { kind: 'stand', x: 438, z: 16 },
+    { kind: 'stand', x: 441.5, z: -20 },
+    { kind: 'stand', x: 441.5, z: 20 },
+]
+export const AMPH_KIT = AMPH_ANCHORS.map((a, i) => ({
+    ...a,
+    ry: fr(i, 280) * Math.PI * 2,
+    s: 0.9 + fr(i, 281) * 0.25,
+    hue: Math.floor(fr(i, 282) * 3) % 3,
+    items: Array.from({ length: 3 }, (_, j) => ({
+        dx: (fr(i * 7 + j, 283) - 0.5) * 1.6,
+        dz: (fr(i * 7 + j, 284) - 0.5) * 1.6,
+        r: fr(i * 7 + j, 285) * Math.PI,
+    })),
+    look: STANDER_LOOKS[Math.min(STANDER_LOOKS.length - 1, Math.floor(fr(i, 286) * STANDER_LOOKS.length))],
+}))
+
 // #8858 — THE YARDS KIT: the freight yard's furniture on the flat ballast.
 // The yards is a working freight side — the kit is yard light and staged
 // freight, not park furniture: lamp standards hold the maze's south exit and

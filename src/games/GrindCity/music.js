@@ -103,6 +103,17 @@ export const PARK_BEDS = {
         bassD: 0.17, bassG: 0.05, bassType: 'square',
         riffD: 0.1, riffG: 0.026, riffType: 'triangle',
     },
+    // The amphitheatre at dusk: D minor, the bass a slow rising cycle — the
+    // tiers' own climb (D2–F2–A2–D3, the C3 pass answering) under even hats,
+    // sine and warm: the bowl's steps answer with motion, the lamp-light with
+    // a riff that keeps its own time over the crowd.
+    'the-amphitheatre': {
+        bass: { 0: 73.42, 2: 87.31, 4: 110.0, 6: 146.83, 8: 73.42, 10: 87.31, 12: 110.0, 14: 130.81 },
+        riff: { 1: 293.66, 5: 349.23, 9: 440.0, 13: 523.25 },
+        hats: 'even', hatD: 0.028, hatG: 0.011,
+        bassD: 0.2, bassG: 0.048, bassType: 'sine',
+        riffD: 0.12, riffG: 0.022, riffType: 'triangle',
+    },
 }
 
 // Voices for eighth-note index i (any integer — wraps into the bar), in the
