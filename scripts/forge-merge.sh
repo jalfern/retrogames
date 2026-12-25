@@ -139,12 +139,13 @@ while :; do
             # one: a same-ref workflow_dispatch (or a re-push) cancels the
             # pull_request `static` run, and dispatch check-runs never appear in
             # the rollup (#3269's shape, inverted), so `gh pr checks` can answer
-            # CANCELLED forever while the dispatch run at the same head sha is
-            # still in_progress or already passed. Refusing here wedged the merge
+            # CANCELLED forever while another run at the same head sha is still
+            # in_progress or already passed. Refusing here wedged the merge
             # permanently (PR #7630, mini). Consult the check-runs API at the
-            # head SHA: the NEWEST static run decides — success merges, live
-            # restarts the clock and re-queries next poll, dead or absent
-            # refuses exactly as #3120 always did.
+            # head SHA: the NEWEST PR-SUITE static run decides (#11226 — a
+            # dispatch-run static is advisory and can never answer here) —
+            # success merges, live restarts the clock and re-queries next poll,
+            # dead or absent refuses exactly as #3120 always did.
             head=$(gh pr view --json headRefOid --jq '.headRefOid' 2>/dev/null) || head=""
             api=""
             if [[ -n "$head" ]]; then
