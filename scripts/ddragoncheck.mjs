@@ -52,7 +52,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, DEEP_BOT, CFG, ENEMY_DEF, WAVES, WAVES_S2, WAVES_S3, WAVES_FACTORY, enterStage2, enterStage3, enterStage4, rescueReady, dragonBrain, INTRO, ENDING, endingPages, skipEnding, TIP, TIP_TOUCH, continueRun, makeTable, WEAPON_HASH, bedFor, CLOSERS, loopSpeedMul } from '../src/games/DoubleDragon/sim.js'
+import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, DEEP_BOT, CFG, ENEMY_DEF, WAVES, WAVES_S2, WAVES_S3, WAVES_FACTORY, enterStage2, enterStage3, enterStage4, rescueReady, dragonBrain, INTRO, ENDING, endingPages, skipEnding, TIP, TIP_TOUCH, continueRun, makeTable, WEAPON_HASH, bedFor, CLOSERS, loopSpeedMul, spawnEnemy } from '../src/games/DoubleDragon/sim.js'
 import { lampSwayAt, lampNAt, castAt, castPx, setLampLight, SWARF_SPOTS, DRIP_T, dripPhase, PROPS_YARD, drawHud, drawJoinFx, JOIN_T, glintMarks, flourishDrift, strutDrift, koSquash, reliefBlink, handbackMarks, throwBeat, GREY_INK, GREY_OUT, CPU_T, stageTag, FONT, drawBilly, drawEnemy, drawGrabPrompt, WEAPON_LABEL, WEAPON_INK, FOOD_LABEL, FOOD_INK, ENDING_INK } from '../src/games/DoubleDragon/art.js'
 import { p2Merge, p2Seat, isReSeat } from '../src/games/DoubleDragon/p2pad.js'
 import { pressSlot, releaseSlot, slotPad, slotActive, clearAllSlots } from '../src/utils/onePad.js'
@@ -567,6 +567,25 @@ const paintFighter = (state, stateT = 3) => ({
         if (gs.mode !== 'play') break
     }
     r.check('crowd law: the goons take turns — never three mid-swing at once', maxAttackers <= 2, `max concurrent attackers=${maxAttackers}`)
+}
+
+{ // #11256: the crowd queue forms a ROW, not a pile — the back row hangs a slot behind
+    const gs = makeGame(9)
+    for (let i = 0; i < 5; i++) {
+        const e = spawnEnemy(gs, 'williams', 'right')
+        // a spread column on the dragon's own lane — the accumulated-crowd case
+        // the queue law exists for (waves pile up as the dragon walks on)
+        e.x = 60 + i * 30; e.y = gs.billy.y; e.state = 'walk'; e.stateT = 0
+    }
+    for (let i = 0; i < 240; i++) { step(gs, {}); gs.events.length = 0 }
+    const xs = gs.enemies.filter((e) => e.state !== 'dying').map((e) => e.x).sort((a, b) => a - b)
+    let minGap = Infinity
+    for (let i = 1; i < xs.length; i++) minGap = Math.min(minGap, xs[i] - xs[i - 1])
+    // the old 26px-ring law read slot 0 for every thug beyond the ring and
+    // collapsed the column to a single sprite (min gap ~0); the queue law
+    // spaces a five-man column ~14px a slot (measured 13.2). A pile is the red.
+    r.check('#11256: the back row queues a slot at a time — no blob of overlapping thugs',
+        xs.length < 2 || minGap >= 8, `living=${xs.length} min pairwise x-gap=${minGap === Infinity ? 'n/a' : minGap.toFixed(1)}`)
 }
 
 { // waves, the locked camera, and the stage clear loop
