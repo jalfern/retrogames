@@ -1429,14 +1429,13 @@ const ArenaArcheryGame = () => {
                     <AttractWatchButton />
                 </div>
             )}
+            {/* #10967 item 4: per-breakpoint dock on #4836's rail-aware grammar.
+                watchpillcheck pins one literal base rem, so the cabinet-era
+                4.75rem house dock rides the base and the #10955 strip lift rides
+                the interpolated term: 0 at sm+, 42.4px below sm (= the measured
+                7.4rem, pixel-for-pixel unchanged). The term is always >= 0, so
+                the gate's 4.75rem model stays a conservative lower bound. */}
             {screen === 'play' && !paused && (
-                /* #10967 item 4: per-breakpoint dock on #4836's rail-aware grammar.
-                   watchpillcheck pins one literal base rem, so the cabinet-era
-                   4.75rem house dock rides the base and the #10955 strip lift rides
-                   the interpolated term: 0 at sm+, 42.4px below sm (= the measured
-                   7.4rem, pixel-for-pixel unchanged). The term is always >= 0, so
-                   the gate's 4.75rem model stays a conservative lower bound — the
-                   pill is never closer to PAUSE/PADS than the model says. */
                 <div className="absolute z-50 pointer-events-auto" style={{ top: `calc(4.75rem + var(--sat, 0px) + ${wide ? 0 : 42.4}px)`, right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <WatchButton on={watching} />
                 </div>
