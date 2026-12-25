@@ -276,6 +276,12 @@ function concreteColor(x, z, y, out, worn) {
         } else if (m9 > 1) {                                    // the outer apron dust
             r *= 0.955; gr *= 0.95; b *= 0.945
         }
+        // #11232 — the racing line is NOT poured here: buildSpeedwayLine
+        // below seats it as a decal ribbon. The 0.8 m ground grid rasterises
+        // any thin diagonal vertex stripe as a stair-stepped crack and any
+        // wide shell as a rust stain (two captured withdrawals); the pour
+        // keeps its noon mottle untouched. Draw-only: the sim never sees a
+        // byte.
         // the noon mottle — pale strike / cool shade, the ring's own grain
         const sn = n2(Math.round(x * 0.8) + 149, Math.round(z * 0.8) - 83)
         r *= 0.95 + sn * 0.11; gr *= 0.95 + sn * 0.10; b *= 0.94 + sn * 0.09
@@ -1704,6 +1710,67 @@ function paintRailSteel(bar, len, r) {
         cols[i * 3] = v * cr; cols[i * 3 + 1] = v * cg; cols[i * 3 + 2] = v * cb
     }
     geo.setAttribute('color', new THREE.BufferAttribute(cols, 3))
+}
+
+// #11232 — the speedway's racing line as a DECAL RIBBON. Two vertex-band
+// captures withdrew it (a 0.08-shell stripe rasterises as a stair-stepped
+// crack on the 0.8 m ground grid, a 0.24-shell smears as a rust stain), so
+// the line gets its own geometry instead: a constant-width stripe offset
+// along the ellipse's normal, seated DY over the bank by the mesh's own
+// height law (groundHeightAt — the same call buildPark seats every vertex
+// with), shaded by the bank's own gradient so the noon sun lands on it like
+// the concrete under it. Saturated clay-red for the reason the pour's
+// markings carry: under the glare (sun 3.4) both value ends clamp into the
+// bank's near-white and vanish — lane c's dark groove and this lane's pale
+// stripe each proved it — only a hue survives. Draw-only: the sim never
+// sees a byte, and the ribbon rides OUTSIDE the ground mesh, so the
+// grindcheck census never counts it.
+//
+// Placed at m2≈0.35 — the BOTTOM of the transition, not mid-slope: that is
+// where a line is actually ridden (the seed-7 trace crosses the west bank
+// at m2 0.32–0.46), and a line on the flat-ish transition floor reads as
+// PART OF THE PARK rather than a stripe pasted on a hillside.
+export function buildSpeedwayLine(scene) {
+    const SEGS = 192
+    const W = 1.1                    // stripe width in metres, constant round the oval
+    const DY = 0.05                  // seat height over the bank (the mesh is pure groundHeightAt)
+    const a = RING9.rx * Math.sqrt(0.35), b = RING9.rz * Math.sqrt(0.35)  // centreline: transition bottom
+    const pos = [], nor = [], col = [], idx = []
+    for (let i = 0; i <= SEGS; i++) {
+        const t = (i / SEGS) * Math.PI * 2
+        const px = RING9.x + a * Math.cos(t), pz = RING9.z + b * Math.sin(t)
+        const tx = -a * Math.sin(t), tz = b * Math.cos(t)   // the plan tangent
+        const L = Math.hypot(tx, tz) || 1
+        const nx = tz / L, nz = -tx / L                     // the plan normal
+        const wear = 0.86 + 0.28 * h2(i, 17)                // paint worn station to station
+        for (const s of [-1, 1]) {
+            const x = px + nx * (W / 2) * s, z = pz + nz * (W / 2) * s
+            // the mesh's own analytic normal law (#8161 shape), tight e
+            const e = 0.12
+            const gx = (groundHeightAt(x + e, z) - groundHeightAt(x - e, z)) / (2 * e)
+            const gz = (groundHeightAt(x, z + e) - groundHeightAt(x, z - e)) / (2 * e)
+            const nl = Math.hypot(gx, 1, gz)
+            pos.push(x, groundHeightAt(x, z) + DY, z)
+            nor.push(-gx / nl, 1 / nl, -gz / nl)
+            col.push(0.95 * wear, 0.08 * wear, 0.05 * wear)
+        }
+        if (i < SEGS) {
+            const k = i * 2
+            // wound UP (#8519's law on this ribbon): the visible top face is
+            // front-facing and shades with the up normals — wound down, the
+            // top is the back face, the normal flips under the floor and the
+            // stripe shades ambient-only (a captured brick, not a red).
+            idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3)
+        }
+    }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+    geo.setIndex(idx)
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))
+    scene.add(mesh)
+    return mesh
 }
 
 export function buildPark(scene) {
