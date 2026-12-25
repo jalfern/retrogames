@@ -136,7 +136,7 @@ const SCENARIOS = {
     },
     'joust-2p': {
         seed: 1, players: 2, ticks: 1100, kinds: ['cpu', 'cpu'],
-        why: 'both seats on the planner — the two-seat pad contract; a seat climbs above, wins the seat joust and banks the unseat (#11035), and the run crosses the wave-2 banner',
+        why: 'both seats on the planner — the two-seat pad contract; the seats climb above and win the seat joust (#11035) with the ceiling mirror trap broken (#11041 — no dead-even wipeout), and the run crosses the wave-2 banner',
         pad: (ctx) => joustPads(ctx.gs),
     },
     'joust-death': {

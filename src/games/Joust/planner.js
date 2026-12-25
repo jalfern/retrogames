@@ -262,25 +262,63 @@ export function planRider(gs, rd, id = 0, idlePad = false) {
             const fdx0 = wrapDelta(foe0.x - rd.x)
             const fdy0 = foe0.y - rd.y
             const relV = foe0.vy - rd.vy
-            const threat = Math.abs(fdx0) < 44 && (
-                (fdy0 < -6 && fdy0 > -140 && relV > 0.25) ||
-                Math.abs(fdy0) <= 8
-            )
-            if (threat) {
-                // latch one escape side: flipping tx every tick (an earlier
-                // build's bug) pins the mount in the column it must leave.
-                const side = Math.abs(fdx0) >= 12
-                    ? (fdx0 > 0 ? -1 : 1)
-                    : Math.abs(rd.vx) > 0.25
-                        ? Math.sign(rd.vx)
-                        : Math.abs(foe0.vx) > 0.25
-                            ? -Math.sign(foe0.vx)
-                            : (foe0.x > W / 2 ? -1 : 1)
-                tx = foe0.x + side * 80
-                ty = fdy0 < 0
-                    ? ((((gs.tick >> 4) & 1) ? rd.y - 14 : rd.y + 8))
-                    : foe0.y - 40
+            // #11041: the ceiling mirror trap. Two identical planners both
+            // climb for the ceiling, arrive level, and converge head-on. The
+            // old 44 px threat window wakes only a handful of ticks before
+            // contact — too late for a yielder to sink out of the dead-even
+            // band — and the pair pass meets them level (|dy| ≤ joustTol),
+            // wiping out BOTH seats. The cabinet's two players do not run
+            // identical scripts: when BOTH mounts are climbing (the trap's
+            // signature — the symmetric climb that pins them level at the
+            // ceiling), level and CLOSING, negotiate the lane from far enough
+            // out that the yielder sinks below the band before the columns
+            // meet, so the meeting prices as a WON joust for the claimer
+            // instead of a mutual kill. The higher seat claims the lane; a
+            // dead heat (inside the pair pass's own joustTol) breaks on seat
+            // parity. The yielder holds the column and sinks — the claimer
+            // banks the 2000. This is a deliberate lane decision, so it is a
+            // hard reflex: the look-ahead's clone flies the rival passively,
+            // and two passive mounts sink together into a phantom dead-even
+            // death that would reject the very drop that wins the clash.
+            //
+            // Gated on the trap's own signature — both mounts rising
+            // (vy < -0.5). That fires with ~40 ticks of margin, enough for
+            // the yielder to sink; once either mount commits the dive the
+            // lanes have separated and the ordinary rules take over. The
+            // alternatives both fail: gating on altitude (foe.y < 44, where
+            // the claim aim goes unreachable) wakes only ~7 ticks out — too
+            // late — and gating on nothing (every level-and-closing pass)
+            // overrides the hunt mid-air, so the seats spend the window
+            // trading lanes instead of clearing wave 0.
+            const rival = gs.players.length === 2 && gs.players[1 - id] ? gs.players[1 - id].rider : null
+            if (rival === foe0 && rd.vy < -0.5 && foe0.vy < -0.5 && Math.abs(fdy0) <= 8 &&
+                fdx0 * (foe0.vx - rd.vx) < 0.5 && Math.abs(fdx0) < 96) {
+                const iClaim = fdy0 > CFG.joustTol || (Math.abs(fdy0) <= CFG.joustTol && id === 0)
+                tx = foe0.x
+                ty = iClaim ? foe0.y - 32 : rd.y + 34
                 dodging = true
+                hard = true
+            } else {
+                const threat = Math.abs(fdx0) < 44 && (
+                    (fdy0 < -6 && fdy0 > -140 && relV > 0.25) ||
+                    Math.abs(fdy0) <= 8
+                )
+                if (threat) {
+                    // latch one escape side: flipping tx every tick (an earlier
+                    // build's bug) pins the mount in the column it must leave.
+                    const side = Math.abs(fdx0) >= 12
+                        ? (fdx0 > 0 ? -1 : 1)
+                        : Math.abs(rd.vx) > 0.25
+                            ? Math.sign(rd.vx)
+                            : Math.abs(foe0.vx) > 0.25
+                                ? -Math.sign(foe0.vx)
+                                : (foe0.x > W / 2 ? -1 : 1)
+                    tx = foe0.x + side * 80
+                    ty = fdy0 < 0
+                        ? ((((gs.tick >> 4) & 1) ? rd.y - 14 : rd.y + 8))
+                        : foe0.y - 40
+                    dodging = true
+                }
             }
         }
     }

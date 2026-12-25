@@ -227,19 +227,24 @@ gates (#5200).
   for real: seat 1 climbs above and banks the 2000 at t≈474, seat 0 returns
   the favour at t≈736 — the trace's shape assertion demands `unseats ≥ 1`,
   and four new `joustcheck` legs plus two mutants pin the won/lost pricing
-  and the end-to-end run. **Remainder**: one dead-even meeting still occurs
-  in the window — the ceiling mirror trap, logged below.
-- **Two CPU seats can still meet dead-even at the ceiling** (#11035
-  remainder): the residual wipeout (t=255 of the recorded window) is a
-  symmetric mirror trap — both seats run the same rule 5 ("aim 32 px above
-  the rival"), both pin to the ceiling and converge head-on at ~4.6 px/tick
-  closing, and the 44 px threat window wakes only ~4 ticks before contact —
-  too late to arrest the momentum. The look-ahead's clone also flies the
-  rival seat passively (no inner pilot — running `planRider` there would
-  recurse), so a hold-altitude course that a real rival would answer scores
-  safe. A proper fix needs asymmetric altitude negotiation (or an honest
-  inner-rival reflex); `joustcheck` bounds the residual at ≤ 2 wipeout
-  deaths per window.
+  and the end-to-end run. **Remainder**: ~~one dead-even meeting still
+  occurs in the window — the ceiling mirror trap~~ closed by #11041, next.
+- ~~**Two CPU seats can still meet dead-even at the ceiling** (#11035
+  remainder): a symmetric mirror trap — both seats run the same rule 5
+  ("aim 32 px above the rival"), both pin to the ceiling and converge
+  head-on, and the 44 px threat window wakes only ~4 ticks before contact,
+  too late to arrest the momentum.~~ **CLOSED by #11041**: rule 3 now
+  negotiates the lane on the trap's own signature — both mounts rising
+  (`vy < -0.5`), level and closing within 96 px. The higher seat claims it
+  (holds column, aims `foe.y - 32`); a dead heat breaks on seat parity. The
+  other yields, holds the column and sinks below the pair-pass band, so the
+  meeting prices as a WON joust (+2000). It is a hard reflex so the
+  look-ahead — whose clone flies the rival passively and would sink both
+  mounts into a phantom dead-even death — stays out. The climb gate fires
+  ~40 ticks out (enough for the yielder to sink) and only on the symmetric
+  ceiling climb; an altitude gate wakes ~7 ticks out (too late) and no gate
+  overrides the mid-air hunt, stalling wave-0 clear. `joustcheck` tightens
+  the bound to `wipeouts === 0` and adds a mutant that re-arms the trap.
 - **Eggs stop dead on landing** (#10915): Mastering Joust — "an egg bounces
   when it hits a ledge"; the port sets `rest` on first contact.
 - **Dying pays nothing** (#10913): the cabinet awarded the dying rider 50
@@ -300,11 +305,11 @@ tick and field.
 - `joust-1p` — planner autopilot, 1300 ticks: wave-1 clear, the wave-2
   banner and spawn (the level-change shape), kills + the egg chain.
 - `joust-2p` — both seats on the planner, 1100 ticks: the two-seat pad
-  contract (`l/r/f` + `l2/r2/f2`), the seats jousted each other — a seat
+  contract (`l/r/f` + `l2/r2/f2`), the seats jousted each other — each
   climbs above, wins the clash and banks the 2000 (#11035; the shape
-  assertion demands `unseats ≥ 1`) — and the wave-2 banner. Re-recorded
-  after #11035 taught the planner the rival seat (the pre-fix run met
-  dead-even twice; the ceiling mirror-trap remainder is an open gap above).
+  assertion demands `unseats ≥ 1`) — and the wave-2 banner, with the ceiling
+  mirror trap broken (#11041 — no dead-even wipeout in the window).
+  Re-recorded after #11041 (pre-#11035 the run met dead-even twice).
 - `joust-death` — real keyboard inputs: scripted lean-right-no-flap slide
   off the ledge into lava (~t245), death, respawn, planner resume.
 
