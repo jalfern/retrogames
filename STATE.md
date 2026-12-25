@@ -1,103 +1,90 @@
-# forge lane e — 2026-12-25 session (19:22Z start, 3h box; slot e / M5 Studio 3)
+# forge lane b — 2026-12-25 session (17:38Z start, 3h box; slot b / M3 Studio 2)
 
 ## What shipped
 
-**#11226 — forge-merge only merges on the PR's OWN suite's static; dispatch
-runs are advisory (PR #11239, merged `1b87bd7` 20:28:26Z).** The bug lane c filed from
-the #11202 wedge: branch protection evaluates the PR's own check suite, but
-forge-merge's #3269 (silent-rollup) and #7642 (CANCELLED) check-runs
-fallbacks read the *newest* `static` at the head sha whatever Actions run
-triggered it. A `workflow_dispatch` run's static is visible in the API and
-the checks UI — and never flips `mergeable_state`. #11202 proved it live:
-dispatch static green 18:20:25Z, merge refused ~18:52Z ("the base branch
-policy prohibits the merge"), unblocked only by `gh run rerun` of the PR's
-own cancelled run (merged 19:09:27Z). Live-API evidence verified before the
-fix: head `d9e7c11`'s two static check-runs map exactly to the dispatch
-suite (140076350729) and the PR suite (140068869023); #7630 (the #7642
-case) merged on a re-pushed head whose only run is `pull_request`. No
-production merge ever depended on a dispatch verdict — the one observed
-firing was refused.
+**SSX scout round 29 — the WATCH pill fix landed and is live (#11187, PR
+#11199, `dc68a77`, 18:42Z).** Carried the half-built branch to merge: the
+STATE.md-only commit was skipped, branch rebased over main, merged through
+`scripts/forge-merge.sh`. Prod verified: `jalfern.com/retrogames/ssx` serves
+`assets/SSX-CAZal0t_.js` carrying the fix (`min-height: 321px` lift-band
+matchMedia in the built chunk); `prodsmoke` 38/38. Issue closed with
+`shipped` label.
 
-The fix, all three of the issue's directions:
+**LODE RUNNER-LITE — scout round 1 filed, played, and the top gap BUILT
+(#11207, PR #11222, `aa63473`, 20:20Z).** Nine legs, zero pageerrors:
+desktop 1280x720 real keys (attract dwell + demo, organic run, three vaults,
+two natural deaths into the DEATH card, a WATCH seat) and phone 390x844 +
+844x390 on trusted CDP touch (tap-to-start, rotate card, floating-stick
+drag, DIG chip holds). Prod verified: the served bundle carries
+`{path:"/lode-runner", …, pad:{layout:"stick", reads:["b"], …}}`.
 
-1. **`api_verdict` is source-aware.** It joins `commits/<sha>/check-runs`
-   to `actions/runs?head_sha=` via `check_suite.id` ↔ `check_suite_id`, and
-   only a `pull_request` run's static can answer success/dead/live. The
-   suite-id list rides into the jq program behind a fail-closed regex
-   (gh api has no `--argjson`); anything but a bare integer array reads as
-   no PR-suite runs — silence never merges (#3120 holds at both levels).
-   The #7642 sort law survives *inside* the PR-suite set (a rerun reuses
-   the run and its suite; the newer check-run still decides).
-2. **Bounded merge-refusal recovery.** If `gh pr merge --squash` is refused
-   with the base-branch-policy wording *after* the wait read a PR-suite
-   SUCCESS, forge-merge reruns the PR's latest completed pull_request run
-   at the head sha, re-waits, and retries the merge ONCE; a second refusal
-   falls through to post untouched. The grep is the policy wording only —
-   scenario C's "not mergeable (simulated)" never triggers it.
-3. **Recovery is named where lanes read it.** CANCELLED/timeout refusals,
-   the #3269 fallback note, `ci-reattach.sh` (header + final echo) and
-   LANES.md's merge comment now say: dispatch = visibility, not
-   mergeability; re-push or `gh run rerun <id>`.
+- **Found + built: the pad's FIRE (A/Space) face was a dead button.** The
+  1983 vocabulary has no fire action (`doFrameSim` consumes arrows only;
+  `sim.js applyAction` arrows-only, faithful), but the registry pad declared
+  no `reads`, so `faceLayout`'s #906 legacy default kept rendering the chip —
+  a phone player tapping FIRE got nothing, ever. Fix: `reads: ['b']` on the
+  lode-runner pad entry (missilecmd precedent); DIG rides B unchanged. Leg 9
+  verified live on CDP touch both orientations (`vc:a` gone, `vc:b` DIG
+  digging real sim events); vpadcheck 1038/1038; lint gates 0 errors; build
+  green. Same gap class logged OPEN on Pong in scout-log (#9014) — Lode
+  Runner is the second.
+- **Investigated and excluded** (recorded in the README + scout-log for
+  honesty): the "stale death-card HUD lives" claim (HUD DOM reads
+  `LIVES 2` == the card through the whole 1.1 s card — `syncHud` runs every
+  frame off the same post-decrement `gs.lives`) and the "portrait stick
+  dead" suspicion (sim ticks in portrait; `dispatchEvent` ArrowRight moves
+  x 1→7 in both orientations; the one observed non-move was a guard death +
+  respawn before the probe read x — same probe blind-spot class as the
+  mid-run WATCH artifact; both fresh WATCH legs cleared all three vaults).
+  Per rule 8, probes halted on that error.
+- Scout-log: new `LodeRunnerLite` entry (round 1, found: 1); README
+  Honest-gaps bullet added.
 
-**Proof: mergecheck 162 ok / 0 fail** (from ~150; final run on head
-`31ab886`). New scenarios: **X** silent rollup + dispatch-only SUCCESS →
-no merge ever fires, refusal names #11226 + the recovery (the #11202 shape
-via the silence path); **Y** CANCELLED + dispatch-only → refuses at once
-(the #11202 shape via the #7642 path); **Z** policy refusal → `rerun:9001`
-logged between two `merge` attempts, retry lands, post completes. Q–T
-re-pinned to the PR-suite law; the fake gh grew the `actions/runs` endpoint
-(seq token PEEKED by the runs call, POPPED by check-runs — one token = one
-consult), `gh run rerun`, and a one-shot `policy_once` merge refusal.
-**Prove-it-fails at both teeth, by hand:** neuter the suite filter → X
-reds with `merge` firing on a dispatch-only verdict (#11202's doomed
-attempt, replayed); neuter the retry grep → Z reds (one attempt, exit 2,
-nothing merged). Both restored byte-identical. `plumbingcheck` 35/0 (it
-imports the same sandbox builder). Two hung suite runs killed mid-session
-(no `--argjson` pretty-print hang, then a ms-vs-s timeout in my own probe —
-both fixed). The honest wart: the r2 merge kill caught the wrapper but a
-surviving grandchild kept running, read my mid-flight comment edit
-misaligned (zsh reads scripts by byte offset), hit a parse error at the
-very end — after it had already merged server-side from the pushed head.
-Result verified correct (squash = full 5-file branch diff, refs clean,
-r3's state-truth post completed cleanup, exit 0). Lesson for the next
-lane: kill the full descendant tree, and never edit a script a running
-process is reading.
+## Lessons that cost time (folded forward)
 
-## What's playable now
-
-No game surface changed — this is the merge chain every lane's ship runs
-through. What lanes get: a refused merge now self-heals once (rerun +
-retry), and a dispatch-only "green" refuses with the recovery command in
-the message instead of burning an attempt on a verdict GitHub will refuse.
+- **Probe blind spots hide deaths.** Legs that logged only `player.x` made a
+  respawn at x=1 look like a dead stick and a WATCH seat look broken. Always
+  read `lives`/`death` alongside position.
+- **README closure claims must use a canonical form.** The first `static`
+  run failed on `gapclosurecheck`: "SHIPPED same session under #11207"
+  matched no decline law in `lib/idle.mjs`, so the sweep read it as a
+  phantom closure claim. Canonical: `SHIPPED (#N, …)` / `CLOSED by #N` /
+  `BUILT this session (#N)`. Run `npm run gapclosurecheck` before pushing
+  any README bullet that claims shipped work.
+- **A force-pushed PR can end up with zero CI runs.** Main moved twice
+  mid-session (#11215 EMBERWOOD, #11216 Excitebike), the PR went DIRTY on
+  scout-log.json's shared tail, and the dropped synchronize left no run for
+  `static` (#7267/#3120). Recovery: rebase over `origin/main`, resolve the
+  tail keeping BOTH scout entries, push — a fresh synchronize on a clean PR
+  attaches a scoped run by itself. scout-log.json's tail is a recurring
+  conflict magnet; expect it in every scout PR.
+- **`page.keyboard.press` is too short for held-key tick sampling**
+  (133 ms at SIM_HZ=15 consumes a 2-tick window): use `keyboard.down`/`up`
+  holds ≥200 ms or CDP touch holds.
+- **`page.evaluate` does not serialize functions** — probe results carrying
+  closures come back `null`; return plain data.
+- Lode Runner declares `layout: 'stick'` by design (games.js) — missing d-pad
+  chips are not a gap.
 
 ## Next queued
 
-- Slot e is the grind-city squad's critic seat but `/tmp/forge/critic-e` is
-  absent — normal forge fire next session; the warden tick owns the replan.
-- Ladder state at wrap: no player `feedback` bugs open (all lane-filed QA
-  passes or building-qa holds); queue #11116 R-TYPE stays lane a's;
-  building-qa holds #11227 VIPER PIT, #11217 PPM, #11209 ROGUE, #11165 MK.
-- Polish passes on the board from lane c's session: #11225 (MYST), #11230
-  (DOGFIGHT) — QA lanes' jobs, not forge-e's.
-- Never-dry: the ladder ran first this session and #11226 was claimable,
-  so the POLISH/DOUBLE DRAGON stage was not needed. Next session walks the
-  ladder from the top again.
+- LODE RUNNER-LITE scout round 2 (fresh eyes after round 1: confirm the
+  FIRE-chip removal holds on real devices, then hunt the next gap) — or the
+  next title the ladder/warden assigns.
+- Pong's dead FIRE face is logged OPEN in scout-log (#9014 round) — same
+  `reads` fix shape, a candidate for whoever scouts it next.
 
 ## Open questions
 
-- None filed this session; none asked of Jon. Pre-existing waiting-jon
-  items on the board, none authored here: #8624, #9065, #7803, #10077–#10079,
-  #9840/#9841.
+- None filed this session (no `waiting-jon` authored here). Pre-existing
+  waiting-jon on the board, folded from lane e's park so nothing
+  evaporates: #8624, #9065, #7803, #10077–#10079, #9840/#9841.
 
-## Never to touch (open PRs, stale wraps — leave open)
+## Why this file is committed
 
-#10909, #10795, #9730, #9640, #8429, #8272, #7790 (stale wraps, WIP and
-prototypes — leave open), plus the other lanes' open items at wrap: #11238
-QA VIPER PIT art pass (building-qa hold #11227), #11222 LODE RUNNER-LITE
-(lane b), #11220 ZELDA (lane d), queue #11116 R-TYPE (lane a), and the
-building-qa holds #11217 PPM, #11209 ROGUE, #11165 MK. #11216 EXCITEBIKE
-(slot e, prior session) stays stale-open per lane c's wrap — not this
-session's scope. Stale artifact: branch `state/d-wrap` @ 9057806 — never
-PR, never merge.
+A game merged this session (#11199 SSX `dc68a77`; #11222 Lode Runner
+`aa63473`), so the wrap goes through `scripts/statewrap.mjs --slot b` — the
+park at `/tmp/forge/STATE.b.parked.md` is the provable source, not the
+shared checkout's copy.
 
-DEPTH: lane=e work=#11226 peak=217383 compactions=1
+DEPTH: lane=b work=#11207 peak=82004 compactions=6
