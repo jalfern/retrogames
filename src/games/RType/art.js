@@ -5,7 +5,7 @@
 // S.E.E.D. force pod: a rotating cyan energy ball with a blue capsule seed.
 // Everything generated in code; nothing borrowed. 320x224, no smoothing.
 
-import { W, H, FIELD_TOP, FIELD_BOT, POD, CORE_Y, DOBK, snakeParts, CYST, CYST_SNAKE, WARSHIP, COMPILER, cystParts, cystRockEdge, DUEL, FINALE, GOND, PORTAL, CFG } from './sim.js'
+import { W, H, FIELD_TOP, FIELD_BOT, POD, CORE_Y, DOBK, snakeParts, CYST, CYST_SNAKE, WARSHIP, COMPILER, BELLMITE, bellmitePos, cystParts, cystRockEdge, DUEL, FINALE, GOND, PORTAL, CFG } from './sim.js'
 
 // #7730 — seat two is keyboard-only by design (Jon's rule: no second
 // on-screen pad), and a phone has no WASD to teach. The mid-run drop-in
@@ -2598,6 +2598,146 @@ export function drawCompiler(ctx, cp, camX, tick, fireMul = 1) {
     if (dying) { // the fire within: seams glow as the stack comes apart
         ctx.fillStyle = P.deathSeam
         ctx.fillRect(x, top, W - x, bot - top)
+    }
+    ctx.restore()
+}
+
+// #11116 stage 4: BELLMITE — the heart's guard on the finale approach. A
+// roaming Bydo flesh mass: no face plane, no door — the mass IS the boss, and
+// it roams the locked field on its own erratic clock (bellmitePos — the one
+// source of truth the collision law, the autopilot and this layer all read, so
+// what kills is what is drawn). Crimson meat under chitin ribs with a pale
+// nucleus pulsing at its centre: the nucleus IS the tell — when the mass coils
+// it flares white and the sockets charge (the punish window made visible), and
+// past half the pool the meat runs hotter and the pulse quickens (the rage).
+// The clock meter above the mass is the timeout law — the same meter the
+// Warship and the Compiler wear, but it rides with the roaming mass. The orbs
+// need no art here: they ride the ricochet grammar's own trail (drawBullet).
+export function drawBellmite(ctx, bm, camX, tick) {
+    const rage = bm.raged ? 1 : 0
+    const P = rage ? {
+        flesh: '#5c1c28', plate: '#722838', rib: '#461420', seam: '#200810',
+        lip: '#944054', chitin: '#84384c', chitinLit: '#b05870',
+        coreDim: '#c05068', core: '#ff8098', coreHot: '#ffffff',
+        socket: '#180608', socketLit: '#ff6080',
+        clock: '#ff5070', clockTrack: '#200810',
+        scar: '#180608', scarEmber: '#e05060',
+        flash: 'rgba(255,210,220,0.18)', deathSeam: 'rgba(255,170,190,0.10)',
+    } : {
+        flesh: '#46181f', plate: '#582230', rib: '#341018', seam: '#180608',
+        lip: '#743444', chitin: '#643040', chitinLit: '#8c4858',
+        coreDim: '#904050', core: '#e06878', coreHot: '#ffe8ec',
+        socket: '#120406', socketLit: '#ff5070',
+        clock: '#ff4060', clockTrack: '#180608',
+        scar: '#120406', scarEmber: '#c04050',
+        flash: 'rgba(255,220,230,0.16)', deathSeam: 'rgba(255,180,200,0.10)',
+    }
+    // a pixel disc — the frame's one language for circles (drawCyst's idiom)
+    const disc = (cx, cy, r, col) => {
+        ctx.fillStyle = col
+        for (let dy = -r; dy <= r; dy++) {
+            const w = Math.round(Math.sqrt(r * r - dy * dy))
+            ctx.fillRect(cx - w, cy + dy, w * 2 + 1, 1)
+        }
+    }
+    const p = bellmitePos(bm)
+    const x = Math.round(p.x - camX), y = Math.round(p.y)
+    const dying = bm.dyingT > 0
+    const k = dying ? 240 - bm.dyingT : 0
+    const coil = bm.phase === 'coil' && !dying
+    // the pulse: the nucleus breathes — slower calm, quicker rage
+    const beat = 0.5 + 0.5 * Math.sin(tick * (rage ? 0.24 : 0.13))
+    ctx.save()
+    if (dying) {
+        ctx.translate(x, y)
+        ctx.rotate(k * 0.0009) // the mass lists into its own fire — the Compiler's shade
+        ctx.translate(-x + (((tick * 13) % 3) - 1), -y + (((tick * 7) % 3) - 1))
+    }
+    // --- the mass: a bell of meat — dome above, flared skirt below. The hitbox
+    //     is r 13; the visual shell runs ~17 so the drawn mass owns the strike
+    const squeeze = coil ? 2 : 0 // the coil compresses the mass — the tell made flesh
+    disc(x, y, 17 - squeeze, P.flesh)
+    // the skirt: the bell's mouth, flared and seamed
+    ctx.fillStyle = P.flesh
+    ctx.fillRect(x - 15, y + 8, 30, 7)
+    ctx.fillStyle = P.lip
+    ctx.fillRect(x - 15, y + 8, 30, 1) // the skirt's lit hem
+    ctx.fillStyle = P.seam
+    ctx.fillRect(x - 15, y + 14, 30, 2)
+    // --- chitin ribs: five plates across the dome, lit on the leading edge
+    for (let i = 0; i < 5; i++) {
+        const rx = x - 12 + i * 6
+        ctx.fillStyle = P.chitin
+        ctx.fillRect(rx, y - 14 + squeeze, 3, 22 - squeeze * 2)
+        ctx.fillStyle = P.chitinLit
+        ctx.fillRect(rx, y - 14 + squeeze, 1, 22 - squeeze * 2)
+    }
+    // the dome's crown seam
+    ctx.fillStyle = P.seam
+    ctx.fillRect(x - 10, y - 15 + squeeze, 20, 2)
+    // --- the nucleus: the pulse at the centre. Calm is a slow red breath; the
+    //     coil is the white flare (the tell AND the punish window); the burst's
+    //     answer rides the sockets' own flash below.
+    disc(x, y, 6, P.coreDim)
+    const nr = coil ? 5 : 3 + Math.round(beat * 2)
+    disc(x, y, nr, coil ? P.coreHot : P.core)
+    if (coil) {
+        disc(x, y, 7, 'rgba(255,240,245,0.35)') // the flare's halo
+        ctx.fillStyle = P.coreHot
+        ctx.fillRect(x - 8, y - 1, 16, 1) // the flare's crosshair
+        ctx.fillRect(x - 1, y - 8, 1, 16)
+    } else {
+        ctx.fillStyle = P.coreHot
+        ctx.fillRect(x - 1, y - 2, 2, 2) // the glint — the mass looks back
+    }
+    // --- the orb sockets: five recesses on the left rim (the firing side),
+    //     charging with the coil, answering with the burst
+    for (let i = 0; i < 5; i++) {
+        const a = Math.PI + (i - 2) * 0.42
+        const sxp = Math.round(x + Math.cos(a) * 14)
+        const syp = Math.round(y + Math.sin(a) * 14)
+        ctx.fillStyle = P.socket
+        ctx.fillRect(sxp - 1, syp - 1, 3, 3)
+        if (bm.phase === 'burst' && bm.flashT > 0) {
+            ctx.fillStyle = P.socketLit
+            ctx.fillRect(sxp - 1, syp - 1, 2, 2)
+        } else if (coil) {
+            ctx.fillStyle = P.socketLit
+            ctx.fillRect(sxp, syp, 1, 1)
+        }
+    }
+    // --- accumulated fire: every spent heart leaves a blackened scar with an
+    //     ember still breathing (the Warship's law, on roaming flesh)
+    const spent = bm.max - bm.hp
+    for (let ki = 0; ki < spent; ki++) {
+        const sxp = x - 10 + ((ki * 53) % 22)
+        const syp = y - 10 + ((ki * 37) % 22)
+        ctx.fillStyle = P.scar
+        ctx.fillRect(sxp, syp, 3, 2)
+        ctx.fillStyle = P.scarEmber
+        ctx.fillRect(sxp + 1, syp + 1, 1, 1)
+    }
+    // --- the cabinet's clock: a thin meter above the mass, riding with it —
+    //     the timeout is a law of the guard, and the guard shows its face
+    const clk = Math.max(0, Math.min(1, bm.t / BELLMITE.timeout))
+    const my = Math.max(FIELD_TOP + 2, Math.min(FIELD_BOT - 4, y - 24))
+    ctx.fillStyle = P.clockTrack
+    ctx.fillRect(x - 14, my, 28, 2)
+    ctx.fillStyle = P.clock
+    ctx.fillRect(x - 14, my, Math.round(28 * clk), 2)
+    if (bm.flashT > 0 && !dying && bm.phase !== 'burst') { // fresh hit: the mass blinks
+        ctx.fillStyle = P.flash
+        ctx.fillRect(x - 17, y - 17, 34, 34)
+    }
+    if (dying) { // the fire within: seams glow as the mass comes apart
+        if ((tick >> 1) % 3 !== 0) {
+            ctx.fillStyle = P.deathSeam
+            ctx.fillRect(x - 17, y - 17, 34, 34)
+        }
+        ctx.fillStyle = 'rgba(255,120,140,0.30)'
+        ctx.fillRect(x - 6 + ((k * 11) % 12), y - 8 + ((k * 17) % 16), 5, 5)
+        ctx.fillStyle = '#ffd0d8'
+        ctx.fillRect(x - 2 + ((k * 23) % 8), y - 4 + ((k * 13) % 10), 3, 3)
     }
     ctx.restore()
 }
