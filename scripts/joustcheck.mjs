@@ -10,7 +10,7 @@
 // and every run must be hash-for-hash deterministic.
 
 import {
-    makeGame, step, stateHash, WAVES,
+    makeGame, step, stateHash, WAVES, CFG,
 } from '../src/games/Joust/sim.js'
 import { plan, simCourse, bestCourse } from '../src/games/Joust/planner.js'
 import { SFX, SFX_IDS } from '../src/games/Joust/sounds.js'
@@ -1036,7 +1036,7 @@ function ambushWorld() {
 // (two events merged to one timbre, a growl deleted, the tinkle flattened) is
 // red, not a shrug.
 {
-    const need = ['joust', 'smite', 'death', 'egg-get', 'egg-drop', 'hatch', 'hatchling', 'mount', 'hatchkill', 'crumble', 'clear', 'oneup', 'over', 'ptero']
+    const need = ['joust', 'smite', 'death', 'egg-get', 'egg-drop', 'hatch', 'hatchling', 'mount', 'hatchkill', 'crumble', 'flap', 'clear', 'oneup', 'over', 'ptero']
     const PRIMS = ['tone', 'sweep', 'noise', 'fanfare', 'death']
     r.check('the sound table covers every event class that makes a sound', need.every((id) => Array.isArray(SFX[id]) && SFX[id].length >= 1), SFX_IDS.join(','))
     r.check('every recipe voice names a known AudioController primitive', Object.values(SFX).every((rec) => rec.every((v) => PRIMS.includes(v.k))))
@@ -1067,6 +1067,36 @@ function ambushWorld() {
     r.check('the hatchling chirp is two high square notes (>1000 Hz)', SFX.hatchling.length === 2 && SFX.hatchling.every((v) => v.k === 'tone' && v.w === 'square' && v.f > 1000), JSON.stringify(SFX.hatchling))
     r.check('the riderless buzzard wingfall carries noise under a descending sweep', SFX.mount.some((v) => v.k === 'noise') && SFX.mount.some((v) => v.k === 'sweep' && v.f0 > v.f1), JSON.stringify(SFX.mount))
     r.check('the hatchling pop is a dry snap (noise) under a high blip', SFX.hatchkill.some((v) => v.k === 'noise') && SFX.hatchkill.some((v) => v.k === 'tone' && v.f > 1000), JSON.stringify(SFX.hatchkill))
+}
+
+// --------------------------------------------- wing-beat rate limit (#11056) ----
+// The flap sound rides the PRESS edge of the flap input, but the look-ahead
+// pilot toggles f every ~2 ticks while hovering (measured median gap 2) —
+// without a cooldown the whoosh is a 20 Hz buzz in watch mode. CFG.flapCd
+// rate-limits the event: it is set on fire and decremented once per tick in
+// flyPlayer, so the earliest re-fire is exactly CFG.flapCd ticks later.
+// Adversarial input (press every other tick) is the fastest legal pattern;
+// every gap it produces must be >= CFG.flapCd. Prove-it-can-fail: delete the
+// `!(rd.flapCd > 0)` gate and the gaps collapse to 2.
+{
+    const gs = makeGame({ players: 1 })
+    for (let t = 0; t < 200 && gs.phase !== 'play'; t++) step(gs, {})
+    let f = false
+    let last = null
+    let minGap = Infinity
+    let n = 0
+    for (let t = 1; t <= 600 && !gs.end; t++) {
+        f = !f
+        step(gs, { f })
+        for (const e of gs.events) {
+            if (e.t !== 'flap') continue
+            n++
+            if (last !== null) minGap = Math.min(minGap, t - last)
+            last = t
+        }
+        gs.events.length = 0
+    }
+    r.check('flap events fire at most once per CFG.flapCd ticks (no watch-mode buzz)', n >= 5 && minGap >= CFG.flapCd, `events=${n} minGap=${minGap} flapCd=${CFG.flapCd}`)
 }
 
 // ------------------------------------------------ attract (rule 6, #365) ----
