@@ -1775,7 +1775,7 @@ export const TIERS10 = [
 export const STAGE10 = { x0: 434, x1: 440, z0: -10, z1: 10, h: 0.9 }
 
 // THE STAGE RAIL: the apron's steel — 28 m on the strictly flat apron (x =
-// 442 stands west of the tiers' window and east of the stage's fade: the
+// 442 stands west of the tiers' reach and east of the stage's fade: the
 // ground under every sample is flat 0), 0.7 over (the house law, the paling's
 // own read). Appended LAST: every stored grind.ri index rides untouched (the
 // paling and cap-chain precedents, #10921/#10853).
@@ -2035,7 +2035,7 @@ export function park9ShadeAt(x, z) {
  *  ss), a different park: the stage's crisp box at the west end, the tiers'
  *  radial step bands on the bowl's eastern half — everything else flat
  *  apron. Pure and deterministic like all ten fields; flat 0 at the seam
- *  column (432), west of the stage's own fade and the tiers' window. */
+ *  column (432), west of the stage's own fade and the tiers' reach. */
 export function park10Height(x, z) {
     let h = 0
     // The stage — the theatre's own box: the crisp 0.9 over the apron's flat
