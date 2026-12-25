@@ -1271,8 +1271,19 @@ const ArenaArcheryGame = () => {
                     under the left board and CROSSGLOVE lost its C. The duel's own
                     numbers are the most-glanced-at pixels on the board: they ride
                     centred, clear of the rails at every width (the strip is
-                    ~412px; phones keep their 416px of track). */}
-                <div className="absolute top-2 left-3 right-3 flex items-center justify-center gap-3 text-white font-mono text-xs">
+                    ~412px; phones keep their 416px of track).
+                    #10955: the centred row only clears the ARCADE/PAUSE corners
+                    at ≥580px (measured: content edge 80.4 vs ARCADE 82.1 at
+                    576w) — below sm the strip offsets into the chrome-free band
+                    (4.9rem + --sat, riding --sal/--sar, the SimCityMin #3882
+                    pattern); sm+ keeps this exact top-2 layout. The gap drops to
+                    gap-1 below sm (the BoulderDash pattern) because the strip's
+                    minimum width is ~350px at gap-3 vs a 296px track on a 320w
+                    phone — centring pushed P1's score fully off-screen; at
+                    gap-1 the minimum is ~302px and every span reads. The WATCH
+                    pill drops to 7.4rem and the toast to 10.75rem (SimCity's
+                    stack) so strip, pill and toast never share a row. */}
+                <div className="absolute top-[calc(4.9rem+var(--sat,0px))] left-[calc(0.75rem+var(--sal,0px))] right-[calc(0.75rem+var(--sar,0px))] sm:top-2 sm:left-3 sm:right-3 flex items-center justify-center gap-1 sm:gap-3 text-white font-mono text-xs">
                     <span ref={setHud('p1')} className="text-red-300 font-bold">P1 0</span>
                     <span ref={setHud('q1')} className="text-red-200/70">▮▮▮▮▮▮</span>
                     <span ref={setHud('arena')} className="border border-amber-300/60 text-amber-200 px-2 py-0.5 rounded bg-black/40">CROSSGLOVE</span>
@@ -1281,7 +1292,12 @@ const ArenaArcheryGame = () => {
                     <span ref={setHud('q2')} className="text-sky-200/70">▮▮▮▮▮▮</span>
                     <span ref={setHud('p2')} className="text-sky-300 font-bold">BOT 0</span>
                 </div>
-                <div ref={setHud('toast')} className="absolute inset-x-0 top-1/4 text-center text-amber-100 font-mono font-bold text-xl transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 12px #f60' }} />
+                {/* #10955: the announcement toast rides 11rem below sm — the
+                    pill dock now ends at 162.4px, and top-1/4 lands at 142px
+                    on a 568px-tall phone, putting the duel announcement under
+                    the pill. 11rem clears the dock by 13.6px; sm+ keeps the
+                    quarter-height float. */}
+                <div ref={setHud('toast')} className="absolute inset-x-0 top-[11rem] sm:top-1/4 text-center text-amber-100 font-mono font-bold text-xl transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 12px #f60' }} />
             </div>
 
             {screen === 'attract' && (
@@ -1323,8 +1339,12 @@ const ArenaArcheryGame = () => {
                 </div>
             )}
 
-            {/* #1637 WATCH — the prover duels seat 1; any seat-1 input takes over. */}
-            {screen === 'play' && watching && <WatchToast className="absolute z-50" />}
+            {/* #1637 WATCH — the prover duels seat 1; any seat-1 input takes over.
+                #10955: toast rides 10.75rem (SimCity's stack) — the default 8rem
+                band (128–187px) would overlap the re-docked pill at 118–162. */}
+            {screen === 'play' && watching && (
+                <WatchToast className="absolute z-50" style={{ top: 'calc(10.75rem + var(--sat, 0px))' }} />
+            )}
             {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
             {screen === 'attract' && (
                 <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}>
@@ -1332,7 +1352,7 @@ const ArenaArcheryGame = () => {
                 </div>
             )}
             {screen === 'play' && !paused && (
-                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(7.4rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <WatchButton on={watching} />
                 </div>
             )}

@@ -280,15 +280,34 @@ danger. Probe `fx: { ash, homes, warnNotes, dryFx, warnStep }` receipts.
   is proven not to happen (the match receipts), but a very defensive duel
   could get boring near the wall — the wander keeps it honest, not fast.~~
   **CLOSED by #2377** (the heat rule; see Heat above).
-- **The phone-portrait HUD strip collides with the shell chrome** (scout
+- ~~**The phone-portrait HUD strip collides with the shell chrome** (scout
   round #10928, measured at 390×844): the duel's top strip (P1 score, quiver
   pips, arena chip, clock, BOT score — rect t:8–40, full width) shares pixels
   with the app-chrome ARCADE and PAUSE buttons (t:12–41), and the playfield is
-  squeezed to a 253 px band — 30 % of the viewport height. The #4768 pass
-  fixed the cabinet-scale side rails; the phone's top chrome row was never
-  measured against the strip. The chrome row is app-level, so other titles
-  may share this; the fix is layout (offset the strip below the chrome row at
-  phone widths), not the duel's own numbers, which read clean.
+  squeezed to a 253 px band — 30 % of the viewport height.~~
+  **CLOSED by #10955** (layout only — the duel's numbers, rules and controls
+  untouched): below `sm` the strip offsets to 4.9rem + --sat riding
+  --sal/--sar — the SimCityMin #3882 stack — while the WATCH pill drops to
+  7.4rem, the WatchToast to 10.75rem and the duel's own announcement toast to
+  11rem (its `top-1/4` float lands at 142px on a 568px-tall phone, under the
+  re-docked pill), so strip, pill and toast never share a row; `sm+` keeps
+  the #4768 centred top-2 strip layout and the quarter-height announcement
+  float pixel-for-pixel. The pill's 7.4rem is unconditional on purpose:
+  watchpillcheck parses the wrapper's inline `calc(Xrem + var(--sat, 0px))`,
+  and a breakpoint class there breaks its grammar — the side effect is the
+  desktop pill sitting 42px lower, cosmetic, clear of every chrome column.
+  Measured zero chrome overlap at 320–1280w. The strip's gap also drops to gap-1
+  below `sm` (the BoulderDash pattern): at gap-3 the strip's ~350 px minimum
+  vs a 296 px track on a 320w phone pushed P1's score fully off-screen — a
+  pre-existing overflow the scout note did not see; at gap-1 every span
+  reads. The 253 px band was never reclaimable by layout — it is a
+  width-constrained letterbox (aspect-locked; 253 px at 390w whatever the
+  overlay rows do) — so the honest deliverable is the readable HUD, not a
+  taller playfield. Scout-note check: Hexwardens carries the same strip
+  pattern but sheds its wide segments below `sm`/`lg` (measured clear at
+  320/390: two spans, 91–264 px); LodeRunnerLite (top-20) and Lemmings
+  (top-24) already offset below the chrome band — ArenaArchery was the only
+  title sharing the collision.
 
 ## ARENA ROTATION (#10928 scout round)
 
