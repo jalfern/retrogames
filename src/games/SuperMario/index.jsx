@@ -204,16 +204,21 @@ const C = {
     flag: '#00a800',
 }
 
-// ---- Ground-tile grain (#6102 art pass) --------------------------------
-// Four speckle patterns of packed soil, [dx, dy, light?]: three dark grains
-// and three light grains each, so no tile ever reads as a bare stamp. The
-// pattern index comes from the tile's own column/row, so adjacent tiles
-// differ and the field shimmers instead of tiling one motif.
+// ---- Ground-tile grain (#6102 art pass; #10942 density lift) -------------
+// Four speckle patterns of packed soil, [dx, dy, light?], so no tile ever
+// reads as a bare stamp. The pattern index comes from the tile's own
+// column/row, so adjacent tiles differ and the field shimmers instead of
+// tiling one motif. #10942 gap 1: six specks per 16 px tile read as scattered
+// noise dots at 1x/2x play distance — the frogger #10717 idiom, one notch up:
+// twelve packed specks per tile (six light, six dark), every one inside the
+// tile interior (dx 1-13, dy 3-13 — clear of the 2 px lip, the dark foot and
+// the right seam) and still the single 1 px stroke language the rest of the
+// frame speaks.
 const GRAIN = [
-    [[3, 6, 1], [9, 11, 1], [7, 13, 1], [12, 5, 0], [10, 8, 0], [5, 12, 0]],
-    [[5, 8, 1], [11, 12, 1], [6, 13, 1], [3, 10, 0], [8, 5, 0], [13, 9, 0]],
-    [[4, 5, 1], [10, 9, 1], [8, 13, 1], [6, 11, 0], [12, 12, 0], [2, 8, 0]],
-    [[7, 6, 1], [3, 12, 1], [13, 12, 1], [9, 8, 0], [5, 9, 0], [11, 5, 0]],
+    [[3, 6, 1], [9, 11, 1], [7, 13, 1], [1, 4, 1], [13, 9, 1], [2, 10, 1], [12, 5, 0], [10, 8, 0], [5, 12, 0], [6, 3, 0], [8, 6, 0], [12, 13, 0]],
+    [[5, 8, 1], [11, 12, 1], [6, 13, 1], [1, 6, 1], [2, 13, 1], [9, 10, 1], [3, 10, 0], [8, 5, 0], [13, 9, 0], [10, 4, 0], [13, 5, 0], [5, 4, 0]],
+    [[4, 5, 1], [10, 9, 1], [8, 13, 1], [1, 3, 1], [7, 7, 1], [11, 4, 1], [6, 11, 0], [12, 12, 0], [2, 8, 0], [13, 6, 0], [3, 12, 0], [5, 9, 0]],
+    [[7, 6, 1], [3, 12, 1], [13, 12, 1], [2, 4, 1], [12, 8, 1], [1, 11, 1], [9, 8, 0], [5, 9, 0], [11, 5, 0], [9, 4, 0], [4, 7, 0], [10, 12, 0]],
 ]
 
 // ---- Brick grain (#6495 art pass) ------------------------------------------
