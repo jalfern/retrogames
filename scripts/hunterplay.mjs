@@ -109,7 +109,10 @@ await wait(400)
         const g = document.querySelector('canvas[data-spy-stage]').getContext('2d')
         const d = g.getImageData(100, 40, 56, 100).data
         let grey = 0
-        for (let i = 0; i < d.length; i += 4) if (d[i] > 90 && d[i] < 130 && Math.abs(d[i] - d[i + 1]) < 12) grey++
+        // the asphalt family is #44444d and its two-step tints (#10586); the
+        // original 90-130 window predated that art pass and read the road as
+        // absent — grey means r==g==b-ish in the poured-asphalt band
+        for (let i = 0; i < d.length; i += 4) if (d[i] > 55 && d[i] < 90 && Math.abs(d[i] - d[i + 1]) < 12) grey++
         return grey
     })
     r.check('the road is drawn under the car (grey asphalt pixels)', road > 3000, `${road} px`)
@@ -327,6 +330,79 @@ await wait(400)
     await page.keyboard.press('Shift+Slash')
     await wait(250)
     r.check('a real ? closes it again', (await page.locator('text=RESUME GAME').count()) === 0)
+}
+
+// ---- #11059: the phone's own heat readout — the GUN chip wears the heat ----
+{
+    await page.setViewportSize({ width: 390, height: 844 })
+    await wait(400)
+    let s = await probe()
+    if (s.screen !== 'play') { await page.keyboard.press('KeyZ'); await wait(400); s = await probe() }
+    // the strip and the chip around it, measured with the sim PAUSED: heat is
+    // frozen at the set value, syncHud still runs, so the fraction is exact
+    const strip = () => page.evaluate(() => {
+        const el = document.querySelector('[data-heat-strip]')
+        if (!el) return null
+        const chip = el.parentElement
+        const cw = chip.getBoundingClientRect().width
+        return {
+            display: getComputedStyle(el).display,
+            frac: cw ? el.getBoundingClientRect().width / cw : 0,
+            bg: getComputedStyle(el).backgroundColor,
+        }
+    })
+    await page.keyboard.press('Shift+Slash')
+    await wait(250)
+    await page.evaluate(() => window.__spyTest.setup({ player: { heat: 0, lock: 0 } }))
+    await wait(150)
+    let st = await strip()
+    r.check('the phone gets its own heat indicator (the gap: display:none)', !!st && st.display !== 'none', st ? `display=${st.display}` : 'no [data-heat-strip] element')
+    r.check('the strip starts empty at heat 0', !!st && st.frac < 0.05, st ? `frac=${st.frac.toFixed(2)}` : 'no strip')
+    await page.evaluate(() => window.__spyTest.setup({ player: { heat: 12, lock: 0 } }))
+    await wait(150)
+    st = await strip()
+    r.check('the strip fills with the gun heat (half at 12/24)', !!st && st.frac > 0.42 && st.frac < 0.58, st ? `frac=${st.frac.toFixed(2)}` : 'no strip')
+    r.check('mid-heat the strip is orange', !!st && st.bg === 'rgb(251, 146, 60)', st ? `bg=${st.bg}` : 'no strip')
+    await page.evaluate(() => window.__spyTest.setup({ player: { heat: 24, lock: 80 } }))
+    await wait(150)
+    st = await strip()
+    r.check('the strip reddens before the cold lock (the phone pre-warning)', !!st && st.frac > 0.9 && st.bg === 'rgb(248, 113, 113)', st ? `frac=${st.frac.toFixed(2)} bg=${st.bg}` : 'no strip')
+    await wait(500)   // the lock text fades in on a CSS transition — let it land
+    const lockVis = await page.evaluate(() => {
+        const el = [...document.querySelectorAll('span')].find((e) => e.textContent === 'OVERHEAT!')
+        return el ? getComputedStyle(el).opacity : 'missing'
+    })
+    r.check('the OVERHEAT! lock text lands at phone width', lockVis === '1', `opacity=${lockVis}`)
+    await page.evaluate(() => window.__spyTest.setup({ player: { heat: 0, lock: 0 } }))
+    await page.keyboard.press('Shift+Slash')
+    await wait(250)
+    // desktop: the labeled bar stays, the phone strip hides
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await wait(400)
+    const desk = await page.evaluate(() => {
+        const el = document.querySelector('[data-heat-strip]')
+        const bar = [...document.querySelectorAll('span')].find((e) => (e.textContent || '').startsWith('HEAT'))
+        return {
+            stripDisplay: el ? getComputedStyle(el).display : 'missing',
+            barDisplay: bar ? getComputedStyle(bar).display : 'missing',
+        }
+    })
+    r.check('desktop keeps the labeled HEAT bar and hides the phone strip', desk.stripDisplay === 'none' && desk.barDisplay !== 'none', JSON.stringify(desk))
+    await page.keyboard.press('Shift+Slash')
+    await wait(250)
+    await page.evaluate(() => window.__spyTest.setup({ player: { heat: 23, lock: 0 } }))
+    await wait(150)
+    const deskFill = await page.evaluate(() => {
+        const bar = [...document.querySelectorAll('span')].find((e) => (e.textContent || '').startsWith('HEAT'))
+        if (!bar) return -1
+        const outer = bar.lastElementChild
+        return outer.getBoundingClientRect().width ? outer.lastElementChild.getBoundingClientRect().width / outer.getBoundingClientRect().width : -1
+    })
+    r.check('the desktop bar still tracks the heat', deskFill > 0.85 && deskFill < 1.0, `frac=${deskFill.toFixed(2)}`)
+    await page.keyboard.press('Shift+Slash')
+    await wait(200)
+    await page.setViewportSize({ width: 620, height: 760 })
+    await wait(300)
 }
 
 r.check('zero page errors across the whole playthrough', errors.length === 0, errors.slice(0, 4).join(' | '))

@@ -291,13 +291,21 @@ counts spawn ids booked over each stage clock, not table lengths).
   stays silent. 13 new huntercheck pins; mutation proof: dropping the
   `inRiver` guard reddens five of them.
 
-- **The gun's HEAT bar is hidden below 640 px.** The HUD's HEAT label + bar
+- ~~**The gun's HEAT bar is hidden below 640 px.** The HUD's HEAT label + bar
   is `hidden sm:inline`, so at phone width (measured 390x844: the span is
   `display:none`, w0 — desktop w97) a phone player has no continuous heat
   readout and no pre-warning before the gun locks cold for ~1.3 s; the
   overheat toast and the red OVERHEAT! lock text still land, but the bar that
   fills as the heat climbs — the desktop player's warning — never appears.
-  A phone needs a compact heat indicator of its own, not the desktop's.
+  A phone needs a compact heat indicator of its own, not the desktop's.~~
+  CLOSED (#11059): the phone has its own readout — below the breakpoint the
+  GUN rack chip WEARS the heat: a 2 px strip along the chip's bottom edge that
+  fills with `heat/heatMax` and reddens in the last quarter (the pre-lock
+  warning), in the chip-wears-its-state language #11023 opened; desktop keeps
+  the labeled HEAT bar untouched. The top HUD row at phone width was too
+  crowded for a second inline bar (LOOP + OVERHEAT! together overflow it), so
+  the strip costs zero layout. `hunterplay` grades the strip at 390x844
+  (exists, fills, reddens) and guards the bar at 1280x720.
 
 ## Slack rule
 
