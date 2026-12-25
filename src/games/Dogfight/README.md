@@ -171,14 +171,16 @@ way from where the deflection already aims.
   says the sky is yours and promises nothing behind it. `dogfightplay` flies
   both patrols through synchronous `drive()` chunks and pins the card, the
   button and the N key — red-proved by hand on the unguarded build.
-- **The phone has no throttle-DOWN.** The pad declares one throttle verb
-  (TH = KeyE); Q lives on the keyboard only, and the marquee even teaches
-  "Q/E THROTTLE". A phone pilot is therefore locked at ≥ 0.85 throttle for
-  the whole sortie — the energy-lean half of "throttle is a weapon" (pay km/h
-  to buy degrees in a hard turn) is unreachable on the platform the pad
-  exists for. Measured on the real pad at 390×844: holding TH walks the lever
-  0.85 → 1.0 and nothing walks it back; no padtype's default face carries a
-  KeyQ chip.
+- **CLOSED (#11235 gap 1, QA lane gpu3090, 2026-12-25): the phone pad
+  carries throttle-DOWN.** The pad declared one throttle verb (TH = KeyE)
+  and Q lived on the keyboard only, so a phone pilot was locked at ≥ 0.85
+  for the whole sortie — the energy-lean half of "throttle is a weapon"
+  was unreachable on the platform the pad exists for. The fix is the
+  house shape R-Type set: a `thirdAction={{ label: 'LO', code: 'KeyQ' }}`
+  chip beside the fire zone dispatches the same `KeyboardEvent` a real Q
+  key would, so the lever walks 0.85 → 0 the same way TH walks it up.
+  KeyQ is free in Dogfight (only the lever reads it) and `isTakeoverKey`
+  accepts it, so the chip honestly takes the yoke back from WATCH.
 - **At phone portrait the HUD's right column clips.** At 390×844 the dials,
   the belt panel and the mission/TGT chip row overflow the width: the mission
   chip (which patrol you are on) and the TGT/hp chip land under the WATCH
