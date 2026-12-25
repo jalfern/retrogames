@@ -312,10 +312,14 @@ danger. Probe `fx: { ash, homes, warnNotes, dryFx, warnStep }` receipts.
   11rem (its `top-1/4` float lands at 142px on a 568px-tall phone, under the
   re-docked pill), so strip, pill and toast never share a row; `sm+` keeps
   the #4768 centred top-2 strip layout and the quarter-height announcement
-  float pixel-for-pixel. The pill's 7.4rem is unconditional on purpose:
+  float pixel-for-pixel. The pill's dock is per-breakpoint (#10967 item 4):
   watchpillcheck parses the wrapper's inline `calc(Xrem + var(--sat, 0px))`,
-  and a breakpoint class there breaks its grammar — the side effect is the
-  desktop pill sitting 42px lower, cosmetic, clear of every chrome column.
+  and a breakpoint class there breaks its grammar — but #4836's rail-aware
+  grammar (`calc(base + var(--sat, 0px) + ${term}px)`) does not, so the
+  cabinet-era 4.75rem house dock rides the base and the strip lift rides the
+  interpolated term (0 at sm+, 42.4px below sm — the measured 7.4rem, pixel
+  for pixel). The term is always ≥ 0, so the gate's 4.75rem model stays a
+  conservative lower bound at every collision edge.
   Measured zero chrome overlap at 320–1280w. The strip's gap also drops to gap-1
   below `sm` (the BoulderDash pattern): at gap-3 the strip's ~350 px minimum
   vs a 296 px track on a 320w phone pushed P1's score fully off-screen — a

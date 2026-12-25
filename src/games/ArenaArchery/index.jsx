@@ -119,6 +119,9 @@ const ArenaArcheryGame = () => {
     const [paused, setPaused] = useState(false)
     const [end, setEnd] = useState(null)
     const [watching, setWatching] = useState(false) // #1637 WATCH: the arena-winning autopilot takes seat 1
+    // #10967 item 4: the WATCH pill re-docks per breakpoint (LinkPads' pattern) —
+    // sm+ is the cabinet-era 4.75rem house dock, below sm the #10955 strip lift.
+    const [wide, setWide] = useState(() => typeof matchMedia === 'function' && matchMedia('(min-width: 640px)').matches)
     const watchingRef = useRef(false)
     const screenRef = useRef('attract')
     const pausedRef = useRef(false)
@@ -131,6 +134,16 @@ const ArenaArcheryGame = () => {
     // call into the effect's startPlay closure — arenaIdx lives in there —
     // so the effect re-seats these thunks on every mount.
     const overRef = useRef({})
+
+    // #10967 item 4: track the sm boundary so the pill dock can move per
+    // breakpoint (the gate pins one literal base rem — see the wrapper below).
+    useEffect(() => {
+        if (typeof matchMedia !== 'function') return undefined
+        const mq = matchMedia('(min-width: 640px)')
+        const on = (e) => setWide(e.matches)
+        mq.addEventListener('change', on)
+        return () => mq.removeEventListener('change', on)
+    }, [])
 
     useEffect(() => {
         const wrap = stageRef.current
@@ -1417,7 +1430,14 @@ const ArenaArcheryGame = () => {
                 </div>
             )}
             {screen === 'play' && !paused && (
-                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(7.4rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                /* #10967 item 4: per-breakpoint dock on #4836's rail-aware grammar.
+                   watchpillcheck pins one literal base rem, so the cabinet-era
+                   4.75rem house dock rides the base and the #10955 strip lift rides
+                   the interpolated term: 0 at sm+, 42.4px below sm (= the measured
+                   7.4rem, pixel-for-pixel unchanged). The term is always >= 0, so
+                   the gate's 4.75rem model stays a conservative lower bound — the
+                   pill is never closer to PAUSE/PADS than the model says. */
+                <div className="absolute z-50 pointer-events-auto" style={{ top: `calc(4.75rem + var(--sat, 0px) + ${wide ? 0 : 42.4}px)`, right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <WatchButton on={watching} />
                 </div>
             )}
