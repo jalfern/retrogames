@@ -3552,7 +3552,12 @@ const SSXGame = () => {
                 finger — tap-to-toggle GRAB stays lit while the trick is held.
                 trickHeld is the custom trick row's own light source; the VC
                 chips now read the same set, one law across both rows. */}
-            <VirtualControls visible={play && !paused && TOUCH_PAD} hideActions={padTypeUI === 'stick'} secondAction={{ label: 'BST', code: 'ShiftLeft' }} latchedHeld={trickHeld} />
+            <VirtualControls visible={play && !paused && TOUCH_PAD} hideActions={padTypeUI === 'stick'} secondAction={{ label: 'BST', code: 'ShiftLeft' }} latchedHeld={trickHeld}
+                // scout r28 (#11129): SSX's snow is the brightest surface on the
+                // shelf by its own look law — the floating stick's white well
+                // ghosts to nothing on it. The dark well floor (#894's own
+                // language) keeps the steer anchor findable at rest on phones.
+                stickWell />
         </div>
 
         {screen === 'over' && result && (

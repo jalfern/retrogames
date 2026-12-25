@@ -660,6 +660,33 @@ const actzoneGone = await page3.evaluate(() => !document.querySelector('[data-vc
 r.check('stick chips are TAPPABLE — every chip wins its own hit-test, actzone retired on the arm (#10101; count derived #11135)',
     chipHits.length === padCodes.length && chipHits.every((h) => h.endsWith(':chip')) && actzoneGone, chipHits.join(' '))
 
+// scout r28 (#11129) — the phone FULL pad's steer anchor on the brightest
+// surface on the shelf: SSX's snow is the brightest by its own look law, and
+// the floating stick's white well ghosts to nothing on it — #7444's "a dim
+// disc a thumb can find" fails in intent, not in letter. SSX passes
+// stickWell, flooring the zone with #894's own dark radial so the ring and
+// knob keep the family glass. The leg reads the cure off the live DOM on the
+// phone portrait page (the FULL pad is the phone default): the well exists
+// inside the fixed-stick zone and is painted. Pre-fix this leg is red (no
+// well node at all).
+const page5 = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true })
+page5.on('pageerror', () => { pageErrors++ })
+await page5.goto(`${URL}&touchpad=1`, { waitUntil: 'load' })
+await page5.waitForFunction(() => !!window.__ssxTest, null, { timeout: 15000 })
+await page5.waitForTimeout(800)
+await page5.touchscreen.tap(195, 422) // attract: any tap starts
+for (let i = 0; i < 40; i++) { if ((await page5.evaluate(() => window.__ssxTest.probe().screen)) !== 'attract') break; await page5.waitForTimeout(150) }
+const card5 = await page5.evaluate(() => { const b = document.querySelector('[data-rider]:not([data-locked])'); if (!b) return null; const rc = b.getBoundingClientRect(); return { x: rc.x + rc.width / 2, y: rc.y + rc.height / 2 } })
+if (card5) await page5.touchscreen.tap(card5.x, card5.y)
+await page5.waitForFunction(() => { const p = window.__ssxTest.probe(); return p.screen === 'play' && p.phase === 'run' }, null, { timeout: 15000 }).catch(() => {})
+await page5.waitForTimeout(600)
+const well = await page5.evaluate(() => {
+    const w = document.querySelector('[data-vc="fixedstick"] [data-stick-well="1"]')
+    if (!w) return null
+    return { bg: getComputedStyle(w).backgroundImage.slice(0, 30), vis: getComputedStyle(w).visibility }
+})
+r.check("phone FULL-pad stick wears SSX's dark well on the snow (#11129)", !!well && well.bg.includes('radial-gradient') && well.vis !== 'hidden', JSON.stringify(well))
+
 // #10135 — the landscape select column: the outer scrolls, the inner centers.
 // justify-center on an overflow-visible box clipped the header off-screen on a
 // landscape phone (rect probe: header at −60, 2P chip + hint below the fold,

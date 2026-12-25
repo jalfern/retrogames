@@ -167,14 +167,15 @@
     ]
   },
   "SSX": {
-    "last": "2026-12-25T08:29:33Z",
-    "found": 1,
-    "note": "scout (SCOUT SSX round 26, #11045, slot a): played as a player - desktop 1280x720 (attract; the 8-card select with earn-locks; the warmup slope; a ridden HEAT 1 with ollies, grabs, spins, flips, tuck, boost and punch; a wall test; the standings and champion sheets) AND phone 390x844 with real CDP touch (tap-to-start, the rack's tap path, card tap, a ridden SHOWOFF run) plus board-rack verification legs - zero page errors on every leg. Found 1, built 1: SHIPPED - the board rack. The original strapped a board on before the drop and its type moved the ride (IGN: two starter boards, nine unlockable per character up the rank ladder; Prima: Freestyle for sudden turns and trick lines, Alpine for the quick downhill, BX between). Our rider classes carried stats but nothing else moved the ride. Built: BOARDS in sim.js (FREESTYLE/BX/ALPINE mods multiplied onto the picked seat's class stats - rider identity and board stack), a rank-gated rack on the select screen (two boards open, ALPINE opens at ROOKIE; B cycles, a tap picks, a locked tile refuses with the blip), the pick persisted per device (ssx.board.v1, guarded), the picked card's stat bars reading the board-stacked stats, and the board riding warmup/heats/showoff/freeride through makeGame opts (online excluded - one sim per room). Verified: 651/651 ssxcheck, clean build, live legs - cycle FREESTYLE->BX, locked ALPINE refuses, probe board=BX on the ride, pick survives reload, phone tap path picks and rides. Dropped candidates: wall-ride (unverified for SSX 2000 - the searches answered with Tony Hawk's wall-ride, another game's law, and our wall crash is deliberate sim law); adaptive music (a Tricky feature, uncertain in SSX1).",
+    "last": "2026-12-25T12:46:42Z",
+    "found": 2,
+    "note": "scout (SCOUT SSX round 28, #11129, slot d): full-quality desktop legs (attract; select + board rack; warmup with instructor; ridden warmup->heat chain; standings interlude; champion sheet; SHOWOFF bank; FREERIDE sheet) AND phone 390x844 + 844x390 on trusted CDP touch (tap-to-start, card tap, fixedstick drag press=0.47, landscape compact HUD) - zero pageerrors on every leg; found 2, built 1: the phone FULL-pad floating stick's white well ghosts to nothing on SSX's brightest surface (#7444's 'dim disc a thumb can find' fails in intent on snow) -> opt-in VirtualControls stickWell floors the stick zone with #894's own dark radial, SSX passes it, default off so every other game is byte-identical, proven by a new ssxmodelcheck phone leg + the hand mutation; logged not built: the compact-landscape WATCH pill paints over the shell footer line. Struck by play/source, nothing built: the ghost-pop-at-ride-start hypothesis (it is the live mid-air naming #1497 of an unbanked trick, and startPlay already clears the strip per ride #9288), scenery primitives (shelf() reports models=428 attached, ph=0 - authored model art), a slalom mode (EA history line unattributed to SSX1), and the phone bank leg (driver-limited tap; round 26's tapcheck already proves it).",
     "issues": [
       "#10689",
       "#10774",
       "#10983",
-      "#11045"
+      "#11045",
+      "#11129"
     ]
   },
   "Myst": {
