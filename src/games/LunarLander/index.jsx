@@ -424,8 +424,11 @@ const LunarLanderGame = () => {
                 const tokens = [
                     [`FUEL ${String(Math.round(gs.fuel)).padStart(3, '0')}`, gs.fuel < 25 ? ((gs.tick >> 3) % 2 ? '#ff5d5d' : '#ffd76b') : '#ffd76b'],
                     [`ALT ${String(alt).padStart(3, '0')}`, '#e9f7ff'],
-                    [`VERT ${vt > 0 ? '+' : ''}${vt}`, Math.abs(vt) > CFG.softVert ? '#ff5d5d' : '#8fff9f'],
-                    [`HORIZ ${hz > 0 ? 'R' : hz < 0 ? 'L' : '-'} ${Math.abs(hz)}`, Math.abs(hz) > CFG.softHoriz ? '#ff5d5d' : '#8fff9f'],
+                    // #10970 — the row is beam glyphs that redden on a failed gate
+                    // (look page): the OK state sits in the same beam white as ALT,
+                    // not a mint green the cabinet's palette never declares.
+                    [`VERT ${vt > 0 ? '+' : ''}${vt}`, Math.abs(vt) > CFG.softVert ? '#ff5d5d' : '#e9f7ff'],
+                    [`HORIZ ${hz > 0 ? 'R' : hz < 0 ? 'L' : '-'} ${Math.abs(hz)}`, Math.abs(hz) > CFG.softHoriz ? '#ff5d5d' : '#e9f7ff'],
                 ]
                 const gap = 14
                 // #10030 — the WATCH pill owns the top-right band at play viewports:
