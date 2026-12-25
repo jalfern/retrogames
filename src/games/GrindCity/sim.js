@@ -969,7 +969,12 @@ export function makeGame(seed = 1, mode = 'run', stageIdx = 0) {
         seed, mode, tick: 0, score: 0, done: false, won: false,
         phase: 'menu',            // menu | play | tumble | over
         x: seat.x, z: seat.z, y: groundHeightAt(seat.x, seat.z),
-        heading: Math.PI / 2,    // +z (down the drop-in)
+        // #10977 — the viaduct is the first park whose line does NOT run down
+        // the drop-in: the deck rides east (+x), so its drop-in faces east too
+        // (heading 0 = (cos 0, sin 0) = +x). A +z seat would roll the rider off
+        // the deck's side edge onto the towpath before the line's first tick —
+        // the seat law seats WHERE, the heading law faces the line.
+        heading: st.park === PARK11.key ? 0 : Math.PI / 2,
         speed: 3.0, vy: 0, air: false,
         lastSlope: 0,
         grind: null,             // {ri,t,vt,bal,drift,name,grab,grabT,trickle}
