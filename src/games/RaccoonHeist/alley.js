@@ -184,6 +184,35 @@ export function makeAlley(o = {}) {
     winLight.position.set(1.2, 4.5, -2.2)
     group.add(winLight); flicker.push(winLight)
 
+    // #10975 gap 1: the left half of the frame was a near-black void. The back and
+    // left stucco masses face away from every warm light, and the moon's grazing
+    // incidence on them is what ACES' toe eats first — so the dark half gets its own
+    // night-light model, the way art.js models a night: a cool moon wash from the
+    // front-left that rakes the shopfront's south face so stucco grain, window
+    // frames and the drainpipe keep silhouette in the dark half, and a low amber
+    // bounce at the left lamp's pool so the facade base lifts off the asphalt
+    // instead of merging with it. Attract-only (the alley group is hidden under a
+    // job). The moon wash's 17-unit cutoff is measured, not guessed: it stops just
+    // short of the brick mass mid-frame, so the warm sodium anchor keeps winning
+    // the right half while the dark half only stops being a hole.
+    const rimL = new THREE.PointLight(0x9cc4f0, 2200, 17, 2)
+    rimL.position.set(-9.5, 4.9, 5.2)
+    rimL.castShadow = false
+    group.add(rimL)
+    const bounceL = new THREE.PointLight(0x8a6a4e, 18, 6.5, 2)
+    bounceL.position.set(-6.4, 0.6, 2.2)
+    bounceL.castShadow = false
+    group.add(bounceL)
+    // Facade grain for the dark half: a drainpipe and one ledge stand proud of the
+    // back shopfront, so the rim wash gives them edges and the mass has silhouette
+    // even where the wash is thinnest. No new texture — the stucco's own grain.
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 7.6, 6), propMat('metal'))
+    pipe.position.set(-2.6, 3.8, -5.95)
+    group.add(pipe)
+    const ledge = new THREE.Mesh(tileBox(new THREE.BoxGeometry(4.6, 0.16, 0.5), [4.6, 0.16, 0.5], [1, 1]), propMat('stucco'))
+    ledge.position.set(-4.2, 4.4, -5.85)
+    group.add(ledge)
+
     // ---- sky / rain / motes -------------------------------------------------
     const sky = makeSky(seed)
     group.add(sky)
@@ -235,10 +264,19 @@ export function makeAlley(o = {}) {
     // Scaled up ~15% from real raccoon size. Realism loses the read on a 5" screen;
     // cartoon chunk does not, and the tail silhouette is the whole character.
     const sneaker = makeRaccoon({ bandana: PAL.bandanaRed, seed: 1 })
-    sneaker.position.set(1.9, 0, 0.2)
+    // #10975 gap 2: mid-sneak, the raccoon read as a dark lump against the dark
+    // shopfront. Stealth ink (#9850) forbids brighter fur, so it earns the read two
+    // honest ways: a half-body shift into the right lamp's existing pool (the warm
+    // side lands on the coat the way it lands on any crew under a street lamp), and
+    // a small cool rim from behind that picks the back and ear edge out of the void.
+    sneaker.position.set(2.5, 0, 1.5)
     sneaker.rotation.y = -1.25
     sneaker.scale.setScalar(1.45)
     group.add(sneaker)
+    const sneakerRim = new THREE.PointLight(0xa8d4ff, 8, 4.5, 2)
+    sneakerRim.position.set(1.5, 2.1, -0.9)
+    sneakerRim.castShadow = false
+    group.add(sneakerRim)
 
     // Standing INSIDE the carton, so only head and paws clear the rim — the frame the
     // concept art is built around. The box is modelled open-topped for exactly this.
