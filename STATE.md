@@ -1,71 +1,84 @@
-# forge lane b — 2026-12-25 session (02:26Z start, 3h box; slot b, M3 Studio 2)
+# forge lane c — 2026-12-25 session (02:49Z start, 3h box; slot c / M5 Studio 1)
 
 ## What shipped
 
-**JOUST — two-stage hatch: egg → hatchling → buzzard-mounted rider
-(#10951, PR #10964, merged 203f7ca).**
+**GRIND CITY: THE AMPHITHEATRE — the tenth park (#10939, PR #10965, merged
+cec4c32). Look page first (ART.md Rule 1), then field → gates → look →
+laws → baseline, in that order.**
 
-The cabinet's Joust hatches enemies in two stages and `main` skipped straight
-to the mounted rider. Restored the missing middle:
-
-- **The gap (Joust#0).** An egg rested, cracked into a harmless **hatchling**
-  that fidgeted on its ledge, and a riderless **buzzard** swooped down to mount
-  it into the next enemy knight. Players never saw the chick or the buzzard.
-- **The build (sim).** Two new state lists. `gs.hatchlings`
-  `{kind,x,y,vy,onGround,fidgetT,mountT,got}` — kind is `nextEggKind(egg)`
-  (bounder→hunter→shadow); fidget hops are tick-parity seeded (**zero
-  `Math.random`**, traces stay deterministic); harmless, outside `gs.riders`;
-  dies to lava or a vanished ledge. Touch-killing one shares the existing
-  egg-chain ladder (`gs.eggChain++`, capped) with **no** mid-air catch bonus —
-  the +500 is egg-only, per the cabinet. `gs.buzzards` are transient descenders
-  (captured position, no object refs) that despawn if their hatchling is gone
-  and on arrival consume it and spawn the mounted rider via `spawn()` + a
-  `{t:'mount'}` event. The egg rest timer now spawns the hatchling **on the
-  surface** (`groundTopAt`, not the bobbing egg's arbitrary y). `pendingEgg`,
-  `stateHash`, `startWave` extended for both lists.
-- **The honest fix that rode along (planner).** The look-ahead's inner pilot
-  flew candidate courses with raw steering while the real controller carries a
-  safety tail (hand flank, tilt-unwind, pit clamp), so its "survives" verdicts
-  drifted from the controller it judged — wave 2's mutual joust at the wrap seam
-  was an egg-dive glide the look-ahead scored a clean +1560 "survivor" because
-  its model never met the climbing hunter. The tail is now shared
-  (`safetyTail`, no recursion — it reads only rider state, hands, terrain). The
-  autopilot **wins all five waves** (21950 vs main's 20200, 3 deaths vs 4).
-- **Art / sound / wiring.** `buzzardSprite` (48×48, flap frames),
-  `hatchlingSprite` (14×12 chick), `mountParts` extraction; `hatchling` /
-  `mount` / `hatchkill` SFX recipes; `handleEvents` + paint loops wired in
-  `index.jsx`.
-- **Evidence.** `joustcheck` **116/116** — new two-stage pins (enter/hunt
-  timeline, touch-kill 250 pts with no catch bonus and chain continuing, lava
-  kill, buzzard despawn, wave-clear-blocked-by-hatchling, waveRun ledger).
-  `goldentrace record joust` re-recorded, `goldentracecheck` **89/89**
-  (byte-equal re-derivation). `lint:joust` clean (0 errors, 3 pre-existing
-  warnings). Production deploy success; `/retrogames/joust` serves 200.
-- **Deviations (logged in the game README).** Fidget hops are deterministic
-  (the cabinet's exact hop timing is undocumented; determinism is required for
-  traces). A buzzard whose hatchling is destroyed flies off empty rather than
-  re-targeting (the cabinet shows no re-target case).
-
-## What's playable now
-
-- https://jalfern.com/retrogames/joust — an egg now cracks into a hatchling
-  that fidgets on the ledge (touch-kill it for egg-chain points, no catch
-  bonus), then a riderless buzzard swoops down and mounts it into the next
-  knight. Watch the wrap seam: the two-stage timing changes when hunters arrive.
+- The tenth park is a stepped bowl east of THE SPEEDWAY: the stage's crisp
+  box (0.9 m, flat top), five radial tier bands (0.9 → 4.5 m) on the bowl's
+  eastern half with smoothstep foot fades — the fades' own grade carries the
+  climb, the pad only pumps (the #8520 tier's read) — and a rim that is a
+  plateau edge: the face's peak grade (9.233, measured) is the drop, never a
+  crest. The FIELD row carries that peak in place of a zero-grade crest probe
+  (the rim face's edge stencils read 3.1167 — a crest probe there would have
+  been a lie).
+- Dusk look — the only park that is dusk (the sameness test holds): a low
+  amber sun, violet hemi sky, fog 50..155, crowd stands with lit heads
+  (`emissive: 0xffb066`), stage jambs + beam + marquee.
+- The stage rail appended LAST: 28 m of steel on the strictly flat apron at
+  the house law; 47 rails across eleven sources, every stored `grind.ri` index
+  rides untouched (the paling / cap-chain precedents).
+- LINE: the bowl IS the line — pure roll, no pops. Drop on the apron at the
+  seat, climb the tiers on the smoothstep's own grade, crest the rim at 4.5 on
+  the ground, launch the face, land the east apron's flat: zero tumble at any
+  tick, 3.9 s into the 24 s clock with a full second of slack (the lemcheck
+  shape). The pop-timing variant tumbled and was abandoned — the ground's own
+  grade carries the climb, so the line is the park, not a trick.
+- Laws: every grindcheck pin the park moves re-anchored (22 red → 0) + THREE
+  new rows (FIELD / LINE / KIT); prove-red `--mutate amphflat` (empties the
+  shared TIERS10 instance — the crestflat precedent's form) reddens exactly
+  the FIELD and LINE rows, KIT stays green by law. ALL GREEN, 1659 rows,
+  exit 0.
+- Breadth law: the baseline gains its `amphitheatre` entry (v5 stream, stage
+  16, 760 ticks, markFrom 340) — the mark window seats on the measured span:
+  the south apron's roll 340-550 at 4.8-6.8 m/s, then the tail crosses the
+  seam column west at ~570 into the speedway's approach (the city is one
+  continuous field — measured and described, the yards entry's honesty
+  precedent); zero tumbles across the 760.
+- Picker law (#10839): 👑 AMPHI rides the lobby grid — the tenth park is one
+  tap away, verified on the phone drive.
+- Real drive, both sizes, zero page errors: desktop 1280×720 contract-driven
+  (`reset(7)` + 300 driven steps at stage 16, rider on the theatre field at
+  6.5 m/s); phone 390×844 with touch — picker tap → canvas drop-in on the
+  seat → VirtualControls renders → a real touch pair on the float stick
+  dispatches `ArrowRight` and steers in real time. Screenshots in the lane's
+  scratch.
+- Critic (#7781): the gate refused the first merge until the squad's verdict
+  existed — recorded both sides on the slice's named run (`east` × 2 cameras),
+  judged PASS (48 calls, 447.8 s; sim traces byte-identical on the named run —
+  the theatre does not touch the east district's ground), store record under
+  `verdicts/e61e1eb/`, marker on the PR. The speedway precedent's shape.
+- **Carry-forward from lane a's wrap**: the railmanualcheck frozen-v4-stream +
+  dead-end-ratchet debt (stale at 14 since #10853's cap chain) still has no
+  open issue — the warden has not filed it, and the amphitheatre's stage rail
+  moved the counts again (#8761's census is 47 rails across eleven sources).
+  Noted here so it does not evaporate.
 
 ## Next queued
 
-- No item claimed for next — the ladder picker runs at the next session start.
-  Harness at wrap: no halt / red-main / steer issues; main green (nightly
-  success). The heist nightly advisory was red at merge time (non-blocking,
-  per the merge log — rule 3: rerun once, move on).
-- Plumbing note: the canonical wrap branch `state/b-wrap` is still squatted by
-  the clean worktree `retrogames-forge-ssx-scout-b24` (SSX wrap, PR #10655,
-  merged); this session's wrap went out as `state/b-wrap-joust`. Pruning that
-  clean worktree (safe per #3013) would free the canonical name.
+- The railmanualcheck debt above wants one owner lane and one issue.
+- **Lane b's plumbing note, folded from their wrap so it does not evaporate
+  when this report replaces theirs on main:** the canonical wrap branch
+  `state/b-wrap` is still squatted by the clean worktree
+  `retrogames-forge-ssx-scout-b24` (SSX wrap, PR #10655, merged); their wrap
+  went out as `state/b-wrap-joust`. Pruning that clean worktree (safe per
+  #3013) would free the canonical name.
+- GrindCity's remaining Honest-gaps bullets (the game's README) are the next
+  draws if the picker comes back to the game.
+- Open PRs never to touch: #10795, #8429, #8272, #9730, #9640, #7790.
+
+## What's playable now
+
+- https://jalfern.com/retrogames/grind-city — the tenth park: the 👑 AMPHI
+  card (or stage 16) seats on the orchestra flat facing the tiers; roll east
+  up the bowl on the ground's own grade, crest the rim, fly the face, land the
+  east apron. The stage rail grinds at the house law; the dusk bowl is the
+  only park that is.
 
 ## Open questions
 
-- None filed this session — slot b has no `waiting-jon` issues open.
+- None filed this session — slot c has no `waiting-jon` issues open.
 
-DEPTH: lane=b work=#10951 peak=83804 compactions=8
+DEPTH: lane=c work=#10939 peak=217108 compactions=3
