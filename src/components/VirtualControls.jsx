@@ -330,12 +330,17 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     // compat mouse lands within milliseconds of the touchend that spawned it,
     // on the same clock): a mouse-down within a second of that chip's touchend
     // is the touch's echo, not a click. A real mouse (stamp never set) passes
-    // untouched; the movement surfaces need no stamp — a doubled direction is
-    // absorbed, a doubled verb is not.
+    // untouched. The D-pad carries the same stamp (#11075): "a doubled
+    // direction is absorbed" held for held movement, but a step-per-pulse grid
+    // game counts every direction pulse as one step — TEN-DEEP measured one
+    // phone tap walking TWO tiles (touchstart armed the step, the compat
+    // mousedown after touchend armed it again). The stick surfaces stay
+    // unstamped: no game has measured a doubled step on them yet.
     const aAt = useRef(-1e9)
     const cAt = useRef(-1e9)
     const fAt = useRef(-1e9)
     const eAt = useRef(-1e9)
+    const dAt = useRef(-1e9)
     const dirCodes = useRef([])
     const actCode = useRef(null)
     const dPtr = useRef(null)
@@ -824,9 +829,10 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         for (const t of e.changedTouches) dMove(t.clientX, t.clientY, t.identifier)
     }
     const dTE = (e) => {
+        dAt.current = e.timeStamp // #11075 the echo stamp: the compat mouse follows the release
         for (const t of e.changedTouches) dEnd(t.identifier)
     }
-    const dMD = (e) => { e.preventDefault(); if (dPtr.current === null) dStart(e.clientX, e.clientY, 'm') }
+    const dMD = (e) => { e.preventDefault(); if (e.timeStamp - dAt.current < 1000) return; if (dPtr.current === null) dStart(e.clientX, e.clientY, 'm') }
     const dMM = (e) => { dMove(e.clientX, e.clientY, 'm') }
     const dMU = () => { dEnd('m') }
 

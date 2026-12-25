@@ -322,12 +322,22 @@ npm run dev && npm run tendeepplay   # headless Chrome, real key events,
   whole (refusal, pocket, one-shot turn, no refund, no re-lock, clone,
   hash, ink) with nine red mutants; the campaign witness turns 0 locks and
   pockets 0 keys. **Gold piles remain** — next build: gold piles.
-- **On a phone one tap of the D-pad can walk one tile or two.** The pad's
-  touch handler and its compat-mouse handler both arm `dStart` (VirtualControls'
-  `dMD` carries no touch guard), so a tap that lands both touchstart and the
-  browser's compat mousedown steps twice — measured one tap = two tiles, two
-  taps = one tile, a race the player feels as a stuttering walk. Root cause
-  is the shared pad, not this game; every pad title inherits it.
+- ~~On a phone one tap of the D-pad can walk one tile or two~~ **CLOSED by
+  #11075**: the shared pad's compat-mouse double-arm. VirtualControls carried
+  the #8854 echo stamp on every face chip but not on the D-pad — `dMD` guarded
+  only on `dPtr === null`, which touchend had already cleared, so the
+  browser's compat mousedown (unavoidable: React registers touchstart PASSIVE,
+  #9337) armed `dStart` a second time, and a step-per-pulse game counted one
+  tap as TWO tiles — the measured stutter-walk (one tap = two tiles, two taps
+  = one tile, a race). The D-pad now rides the chips' law: `dTE` stamps
+  `e.timeStamp`, `dMD` ignores a mouse-down within a second of that stamp —
+  the touch's echo, not a click. A real mouse (stamp never set) passes
+  untouched; the stick surfaces stay unstamped (no measured doubled step on
+  them yet). Every pad title inherits the fix. Proof: `tendeepplay` section 9
+  at 390x844 with a real touchscreen — one tap walks exactly one tile, no late
+  echo step, a real mouse click still walks one, the next tap one more
+  (107/107); break-proof: the `dMD` guard removed by hand, the tap leg reads
+  x 0 -> 2 and four legs go red, restored.
 - **The pad's A face reads FIRE where nothing fires.** Outside battle the A
   chip is labelled FIRE (measured on the phone in town and in the corridor)
   while its verb is ENTER at a door and USE at the stairs, spring and throne
