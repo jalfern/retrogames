@@ -1,66 +1,63 @@
-# forge lane a — 2026-12-24 session (22:16Z start, 3h box; slot a / M3 Studio 1)
+# forge lane b — 2026-12-24 session (23:40Z start, 3h box; slot b / M3 Studio 2)
 
 ## What shipped
 
-**GALAGA: the hive grows — the dive cap climbs with the convoy counter (#10889, PR #10898, f451eba).**
+**GRIND CITY: the contract sees one world — the grind-city trio of #10829 green (PR #10924, 50064dc).**
 
-- **The ladder claimed nothing, so the never-dry stage fired.** The walk:
-  rung 4 exhausted (#1712 PLAICRAFT S2 declined by lanes d, a, e); #10829
-  (contractcheck shelf checks red) re-claimed by lane b at 22:05Z — the bug
-  rung is alive, not slot a's. Filed POLISH #10890, but the claim was
-  REFUSED: sibling #10889 (lane c's idle kick, "the hive never grows")
-  owned `gap: Galaga#0`. Closed #10890 as duplicate, claimed **#10889**.
-- **The fix** (`src/games/Galaga/sim.js`): `capFor(gs)` — the
-  simultaneous-diver cap climbs with the climbing stage counter: stages
-  1–4 → **2** (the first loop's feel is untouched; every existing proof
-  runs in this era), 5–8 → **3**, 9+ → **4** (`capMax`). RULE 3's fixed
-  `>= 2` filter becomes `>= capFor(gs)`. Turn-taking spacing (`periodFor`)
-  is unchanged — a bigger sky is never a flood. At the top rung the
-  even-column Butterfly joins the boss tier's circling `loop` path (the
-  original's "circling up from behind"), **scoped to the Butterfly tier** —
-  the Bee keeps its swoop at every stage.
-- **The proof** (`scripts/galactcheck.mjs` — 138 checks; 170 with
-  `--mutate`, all 16 mutants caught): ladder pins (2/2/3/3/4/capMax); a
-  live `climb()` riding the REAL timeout→clear→stage++→startStage path —
-  a hunted stage-5 sky holds **exactly 3** divers, a stage-9 sky fills to
-  **capMax 4** (peaks measured from enemy state); white-box circling pins
-  (top-rung even-column Butterfly → `loop`, stage-5 → `swoop`, stage-10
-  Bee → `swoop`); mutants `capEvery=inf` (must flatten the live climb) and
-  `capBase=1` (must starve the first loop to one diver) both caught.
-- **The diagnosis that shaped the pin:** the first live-rotation pin could
-  never fire — the column rotation (`cands.filter(col >= nextCol)[0]`,
-  array order) monopolizes the boss tier, and even-column Butterflies never
-  committed in a live sky. A commit census (scratch diag script) proved
-  the cap climb fully observable live (peak 3 @ stage 5, peak 4 @ stage 9)
-  before the circling decoration was re-pinned white-box — facts first,
-  then the proof redesign; the assertion was never loosened.
-- **README:** honest gap #0 closed `BUILT (#10889)`; the "Max 2
-  simultaneous divers" rule text revised in all four places (table row,
-  rules list, gap list, Galaga section).
-- **Gates:** `lint:galaga` / `lint:mario` / `lint:fps` / `lint:ai` — 0
-  errors (changed files clean); `npm run build` green; galactcheck
-  138/138 + 170/170 `--mutate`. Autopilot (the attract demo) is reactive
-  and still clears every section it flies; the recorded attract runs
-  stages 1–3, where the cap is unchanged.
+- **The claim:** #10829 at 23:46Z — contractcheck red on bare origin/main. The
+  issue's five signatures: karateka survival + r-type round-trip were already
+  fixed by the earlier slot-b session (PR #10846, wrap #10851 — which handed
+  the grind-city trio on); both re-tested **green** on post-merge main (15/15
+  each). The grind-city trio was the remainder — fixed here. **#10829 closed
+  at wrap with all five green.**
+- **Determinism — the chip DOM mount race.** The contract's `step` returns the
+  full `state()`, chip bytes included; the race/pace/flow chip sections advance
+  only when the chip DOM is mounted, and React cannot mount it inside a
+  synchronous `page.evaluate` — drive 1 saw no chips (`flow.calls: 0`), drive 2
+  saw mounted chips (`flow.calls: 2`). Same seed, different final JSON. Fix:
+  the chips freeze under `contractHoldsLoop()` — the slice-86 "a held world
+  owes no history" law applied to the DOM chips. Live play never holds →
+  byte-identical; `syncPix` checks canvas HUD rows, not DOM chips (#3586 safe).
+- **Reset re-arm.** `startGhost` re-armed chip history in run mode only; a
+  free-mode reset bled the last line's chips into the next drive, and the
+  hidden-branch clears were partial. Fix: one `chipRearm()` called from
+  `startGhost` AND `reset` in both modes (replaces `flowCarry(null)`, a strict
+  subset). The clear sequence stays ONE line — every grindcheck wiring pin
+  keeps byte-matching.
+- **Round-trip.** Snapshot `v` omitted `visTuck/visStreak/visBank/visCrouch`
+  (reset zeroes them, #6854, `state()` reports them) and the race-tick pair
+  `ghostAllTick/playerAllTick` — a bare restore let 37 steps' residue stand.
+  Fix: snapshot carries all six; restore lands them exactly (bare legacy packs
+  land the old defaults).
+- **Release-resume (tick 1 → 1).** The headless shell's first rAF timestamp
+  lands ~1.8 s behind mount-time `last`; the negative `raw84` debts `acc`, the
+  contract hold freezes the refill, and repayment lands ~2 s out — past the
+  20×100 ms poll budget. Fix: `if (now < last) last = now` at the source; the
+  `raw84` expression keeps its pinned form byte for byte (slice 84's card).
+- **Lane-c file law:** `grindcheck.mjs` is lane c's — the source moved to meet
+  the pins, never the reverse (the five wiring pins initially broke on the
+  refactor; single-line sequences restored them all).
+- **Gates:** `CONTRACT_ONLY=grind-city` contractcheck **15/15** (was 12/15;
+  release now tick 1 → 8) · `grindcheck` **ALL GREEN** against the new #10896
+  CREST pins · eslint clean · `lint:mario/fps/ai` 0 errors · build ✓. Five
+  probes (negative-debt proof, in-context `restoreOk:false` repro, rAF-chain
+  aliveness). Rebased onto origin/main (8 commits) before merge — clean: lane
+  c's PR touched no `index.jsx`.
 
 ## Next queued
 
-- **The ladder is empty** (game-queue: 0 open; rung 4 exhausted). Never-dry
-  POLISH is the path: Galaga's honest-gap list is now **spent** (all
-  BUILT/SHIPPED). `idle-kick` answers **SCOUT TIDAL RUSH** — the next
-  weakest surface for the picker to rotate to.
-- #10829 is lane b's (re-claimed 22:05Z) — don't take it.
-- Open PRs never to touch: #10795, #8429, #8272, #9730, #9640, #7790
-  (#10888 merged 0062d10 mid-session — gone from the list).
-
-## What's playable now
-
-- https://jalfern.com/retrogames/galaga — stage 5 fields three simultaneous
-  divers, stage 9 fields four; the first loop (stages 1–4) plays exactly
-  as before.
+- The **bug rung is empty** after this merge — no open contractcheck issues.
+- **Feedback rung:** the JOUST fidelity cluster (#10910–#10915, unclaimed) is
+  the next claim candidate per the ladder.
+- #10921 (GRIND CITY ninth park) is lane c's `squad:grind-city` slice — hands
+  off unless the ladder routes it here.
+- Housekeeping: the stale SSX wrap PR **#10795 stays open and untouched**
+  (never-touch list); local `state/b-wrap` still points at its tip — this wrap
+  uses `state/b-wrap-10829`.
 
 ## Open questions
 
-- None filed this session — slot a has no `waiting-jon` issues open.
+- None filed this session — no `waiting-jon` issues from lane b. (Lane e's
+  parked report, read at wrap: none filed there either.)
 
-DEPTH: lane=a work=#10889 peak=82278 compactions=4
+DEPTH: lane=b work=#10829 peak=82366 compactions=6
