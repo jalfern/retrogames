@@ -54,7 +54,7 @@ export const CFG = {
     eggVal: 250,
     eggValMax: 1000,
     eggCatch: 500,
-    score: { bounder: 200, hunter: 400, shadow: 800, terrain: 50 },
+    score: { bounder: 200, hunter: 400, shadow: 800, terrain: 50, death: 50 },
     perfectBonus: 1000,
     waveBonus: 500,
     oneUpEvery: 10000,
@@ -650,7 +650,14 @@ function hurtPlayer(gs, p, cause) {
     p.lives--
     gs.deaths++
     gs.eggChain = 0 // the cabinet resets the wave's egg chain on a death
-    gs.events.push({ t: 'death', cause, x: rd.x, y: rd.y, by: p.id })
+    // #10913: the cabinet pays 50 for the player's own death — the mercy
+    // points (GameFAQs / TV Tropes). The death event carries the credited
+    // amount so the popup and the wave ledger stay honest (#4206 rule).
+    const pts = CFG.score.death
+    p.score += pts
+    recalcTotal(gs)
+    bumpLife(gs, p) // a death that crosses a 1UP threshold still earns it
+    gs.events.push({ t: 'death', cause, x: rd.x, y: rd.y, by: p.id, pts })
     if (p.lives <= 0) checkAllOut(gs)
 }
 
