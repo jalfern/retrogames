@@ -189,6 +189,7 @@ const IceGame = () => {
         const evLog = []
         const parts = []
         const lastX = [null, null] // rule 2 (#4660): x last frame, to detect a stride
+        const scarfSet = [0, 0] // #11044 rule 2: scarf settle — damped sway once motion ends
         // #4664 bore walls wear their history. A punched cell is EMPTY now but
         // was ICE in the mountain as authored — buildLevel is deterministic, so
         // the renderer can tell a wall the climbers chewed from a face that was
@@ -943,6 +944,30 @@ const IceGame = () => {
                 ctx.fillStyle = P.lit; ctx.fillRect(-6, -14 + bob, 12, 2)     // shoulder light
                 ctx.fillStyle = P.shade; ctx.fillRect(3, -14 + bob, 3, 14)    // shadow side
                 ctx.fillStyle = P.shade; ctx.fillRect(-6, -2 + bob, 12, 2)    // hem
+                // #11044 rule 2 (the house bar): the scarf — the partner's
+                // colour, "one rope of trust" made literal. It streams opposite
+                // the direction of travel, waves on the pose phase, and settles
+                // with a damped sway once the climber stops; at ease it hangs as
+                // a neckerchief. Draw-only: poses, footprint and sim untouched,
+                // deterministic off gs.tick so goldens can still pin it.
+                const lpv = lastX[c.id]
+                const mv = lpv != null ? c.x - lpv : 0
+                const moving = Math.abs(mv) > 0.0005 || !c.grounded
+                scarfSet[c.id] = moving ? Math.min(1, scarfSet[c.id] + 0.25) : scarfSet[c.id] * 0.9
+                const settle = scarfSet[c.id]
+                const dir = mv > 0.0005 ? -1 : mv < -0.0005 ? 1 : 0
+                ctx.fillStyle = COL[1 - c.id]
+                ctx.fillRect(dir >= 0 ? -1 : -2, -15 + bob, 3, 3)            // knot at the neck
+                for (let i = 0; i < 3; i++) {
+                    const wob = Math.round(Math.sin(gs.tick / 5 + i * 1.4) * (0.5 + 1.5 * settle))
+                    if (dir !== 0) {
+                        // the streaming tail: opposite the travel, trailing down on a rise
+                        ctx.fillRect(dir * (1 + i * 3), -14 + bob + wob + (rising ? i : 0), 3, 2)
+                    } else {
+                        // at ease: a neckerchief on the chest, swaying as it settles
+                        ctx.fillRect(i === 1 ? 2 : -1, -12 + bob + i * 2 + wob, 3, 2)
+                    }
+                }
                 ctx.fillStyle = COL[c.id === 0 ? 1 : 0]
                 ctx.fillRect(-7, -4 + bob, 3, 4); ctx.fillRect(4, -4 + bob, 3, 4)      // mittens
                 ctx.fillStyle = BOOTS
