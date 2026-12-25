@@ -35,7 +35,9 @@ const CUR = {
 const MOVE_KEYS = new Set([...CUR.l, ...CUR.r, ...CUR.u, ...CUR.d])
 const DIG_KEYS = new Set(['Space', 'Enter', 'NumpadEnter', 'KeyE'])
 const FLAG_KEYS = new Set(['KeyB', 'ShiftLeft', 'ShiftRight'])
-const KEY_SET = new Set([...MOVE_KEYS, ...DIG_KEYS, ...FLAG_KEYS])
+// #10944: F2 arms flag mode (the dig verb flags instead of digs). In KEY_SET
+// so the browser never gets a chance to eat it for chrome of its own.
+const KEY_SET = new Set([...MOVE_KEYS, ...DIG_KEYS, ...FLAG_KEYS, 'F2'])
 
 const NUM_COLORS = ['', '#4aa3ff', '#3fbf5f', '#ff5d6c', '#c07fff', '#ffb04a', '#3fd7d7', '#e8e8e8', '#ff8fb0']
 
@@ -182,6 +184,8 @@ const MinesweeperGame = () => {
     const [endInfo, setEndInfo] = useState(null)
     const [diffIdx, setDiffIdx] = useState(0)
     const screenRef = useRef('attract')
+    // #10944: shell-side UI state, like screenRef — the engine never sees it.
+    const flagModeRef = useRef(false)
     const pausedRef = useRef(false)
     const diffRef = useRef(0)
     const overAtRef = useRef(0)
@@ -738,7 +742,9 @@ const MinesweeperGame = () => {
             for (let y = 0; y < gs.h; y++) for (let x = 0; x < gs.w; x++) cellPaint(gs, x, y)
             if (screenRef.current === 'play' && !gs.end) {
                 const t = Math.floor(gs.tick / 8) % 2
-                ctx.strokeStyle = t ? '#ffd23e' : '#fff'
+                // #10944: the cursor names the verb you are about to commit —
+                // amber/white digs, flag-red/white claims (docs/ART.md Rule 1).
+                ctx.strokeStyle = flagModeRef.current ? (t ? '#ff5d6c' : '#fff') : (t ? '#ffd23e' : '#fff')
                 ctx.lineWidth = 2
                 ctx.strokeRect(gs.cursor.x * c + 1, gs.cursor.y * c + 1, c - 2, c - 2)
                 ctx.lineWidth = 1
@@ -875,6 +881,7 @@ const MinesweeperGame = () => {
 
         const startPlay = (di, sd) => {
             setDiff(di)
+            flagModeRef.current = false // #10944: a fresh field always starts in dig mode
             if (sd !== undefined) seed = sd >>> 0
             else {
                 // #1473: honor ?seed=N so a filed report replays this exact board
@@ -916,6 +923,18 @@ const MinesweeperGame = () => {
                 toAttract(); return
             }
             if (pausedRef.current || sc !== 'play') return
+            // #10944: F2 arms flag mode — the dig verb claims instead of
+            // digs, so one hand can drive a flags-only pass; F2 again hands
+            // the field back to digging. Dead boards ignore it (the march
+            // owns every key until the over screen lands).
+            if (e.code === 'F2') {
+                if (gs && !gs.end) {
+                    flagModeRef.current = !flagModeRef.current
+                    audioController.playTone(flagModeRef.current ? 620 : 380, 0.05, 'square', 0.03)
+                    paint() // the cursor cue flips on the very next frame
+                }
+                return
+            }
             // #10934: the keyboard face — R runs the field back mid-play,
             // the same verb the over screen already offers.
             if (e.code === 'KeyR') { seed = nextSeed(seed); return startPlay(diffRef.current) }
@@ -925,7 +944,11 @@ const MinesweeperGame = () => {
                 if (CUR.u.includes(e.code)) moveCursor(0, -1)
                 if (CUR.d.includes(e.code)) moveCursor(0, 1)
             } else if (DIG_KEYS.has(e.code)) {
-                actDig(gs.cursor.x, gs.cursor.y)
+                // #10944: in flag mode the dig verb IS the flag verb. Mouse
+                // verbs never change — right-click flags whether or not the
+                // mode is armed; only the keyboard dig is rerouted.
+                if (flagModeRef.current) actFlag(gs.cursor.x, gs.cursor.y)
+                else actDig(gs.cursor.x, gs.cursor.y)
             } else if (FLAG_KEYS.has(e.code)) {
                 actFlag(gs.cursor.x, gs.cursor.y)
             }
@@ -1081,6 +1104,9 @@ const MinesweeperGame = () => {
                     // on this cell would open (0 for a plain covered tile).
                     press: press ? { x: press.x, y: press.y, inside: press.inside, preview: press.preview.size } : null,
                     cascade: cascade.length, marksQ: marks ? marks.reduce((a, v) => a + (v === 2 ? 1 : 0), 0) : 0,
+                    // #10944: the shell's flag-mode state, one probe away —
+                    // the browser leg must not re-derive the toggle.
+                    flagMode: flagModeRef.current,
                     toast: hudRef.current.toast ? hudRef.current.toast.textContent : '',
                 }) : { screen: screenRef.current, seed },
                 start: (di = 0, sd) => startPlay(di, sd === undefined ? seed : (seed = sd >>> 0, sd)),

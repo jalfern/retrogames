@@ -8,6 +8,28 @@ guesses — and re-proves it with the shortcut (chording) **forbidden**, the
 slack gate. Cursor-play (arrows/WASD + Space to dig/auto-chord, `B` to flag),
 tap-to-dig on the canvas, attract autopilot, `?` pause, mobile pad.
 
+## Look (docs/ART.md Rule 1)
+
+- **What the player should remember seeing.** A slate tile board under a
+  blinking cursor — every dig either a flood of open soil or a red flag claim,
+  on a field that never lies (guess-free by construction).
+- **Technique:** flat 2D shapes on a 2D canvas at device resolution — bevels,
+  seams and grain painted per tile; no sprites, no assets. Clue digits are
+  7-segment glyphs drawn as ink bars, the same LED family as the HUD counters.
+- **Palette and light:** night desk — ground `#0c101f`, slate tiles in the
+  `#333f5f` family, soil voids `#0b0e1d`. The three carriers: the cursor's
+  amber `#ffd23e`, the flag's red `#ff5d6c`, the clue's per-digit colours.
+  One cool overhead light — bevels shadow top-left, catch-light bottom-right.
+- **The one thing that gets real care:** the cursor. It blinks on the sim beat
+  and flips hue with the mode — amber/white when it digs, flag-red/white in
+  flag mode (#10944) — so the verb you are about to commit is legible at a
+  glance, and the mode you are in never has to be remembered.
+- **What it must not look like:** not Galaga's neon space (no glow or scanlines
+  over the field), not IronKeep's torchlit stone (no warmth on the board) —
+  Minesweeper is a cold, exact instrument panel.
+- **Ours:** the 1990 office classic is the feel bar; the tiles, grain and LED
+  face are this shell's own painting.
+
 ## The contract that keeps it honest
 
 The solver is the gate, so **the solver must not be its own referee.** That
@@ -276,6 +298,19 @@ proven by `sweepplay`'s own touch section). Held against Windows Minesweeper
   (COLT/SAPPER/GENERAL), so a player who wants a 30×16 monster or a 4×4
   warm-up cannot ask. Not built in the scout session — the face was the top
   gap; Custom wants a menu surface of its own.
-- **No flag-mode toggle.** The original's F2 flips the cursor into flag mode
-  for one-button flagging; here a flag is only a held verb (right-click /
-  long-press / B). Minor convenience, recorded so the list is honest.
+- **SHIPPED (#10944, QA gpu3090) — there was no flag-mode toggle.** The
+  original's F2 flips the cursor into flag mode for one-button flagging; here
+  a flag was only a held verb (right-click / long-press / B). Now a real F2
+  arms the mode on the play screen: the dig verb (Space/Enter/E) claims at the
+  cursor — riding the same flag/?/empty cycle — the cursor blinks flag red
+  instead of amber so the verb is legible at a glance, F2 again (or a fresh
+  field) hands it back to digging. Mouse verbs never change. On the marquee F2
+  is just another start key — it arms nothing; a dead board ignores it until the
+  over screen. `sweepplay`'s
+  FLAG MODE section proves the arm/disarm, the rerouted verb, the cycle and
+  the cursor hue on real pixels.
+- **No Custom density.** The original's menu carries Custom — arbitrary
+  width, height and mine count. This game ships three fixed densities only
+  (COLT/SAPPER/GENERAL), so a player who wants a 30×16 monster or a 4×4
+  warm-up cannot ask. Not built in the scout session — the face was the top
+  gap; Custom wants a menu surface of its own.
