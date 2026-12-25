@@ -5,6 +5,7 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import VirtualControls from '../../components/VirtualControls'
+import { vpadSize } from '../../components/vpadSize'
 import PauseOverlay from '../../components/PauseOverlay'
 import { GAMES } from '../../config/games'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
@@ -53,6 +54,10 @@ const clearSave = () => { try { localStorage.removeItem(SAVE_KEY) } catch { /* p
 // #829: full quality renders at device resolution and the canvas is shown 1:1
 // (no CSS upscale); lite keeps the pixelated 480-wide CI buffer.
 const IS_LITE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('lite')
+
+// #11214 — the pad-ground fit is a phone law: a desktop's keyboard hides the pad
+// on its first key (#290), so a desktop canvas never gives the thumbs their band.
+const IS_TOUCH = typeof window !== 'undefined' && (navigator.maxTouchPoints || 0) > 0
 
 // #959: portrait is full-bleed — the canvas fills the viewport and render.js
 // widens viewH so the ortho window keeps 280 units of world width (the east/west
@@ -139,8 +144,12 @@ export default function Emberwood() {
     const [attractLine, setAttractLine] = useState(0)
     const [hasSave, setHasSave] = useState(() => !!readSave())
     const [orient, setOrient] = useState(readOrient)
+    // #11214 — the live viewport the pad-ground fit measures from (the pad's own
+    // law is pure in it, #735).
+    const [vp, setVp] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }))
+    const rendRef = useRef(null)
     useEffect(() => {
-        const onR = () => setOrient(readOrient())
+        const onR = () => { setOrient(readOrient()); setVp({ w: window.innerWidth, h: window.innerHeight }) }
         window.addEventListener('resize', onR)
         window.addEventListener('orientationchange', onR)
         return () => {
@@ -155,6 +164,7 @@ export default function Emberwood() {
         const lite = IS_LITE
         const sim = createSim(11)
         const rend = createRenderer(canvas, { lite, width: W, height: H })
+        rendRef.current = rend
         rend.resize()
         const onWinResize = () => rend.resize()
         window.addEventListener('resize', onWinResize)
@@ -586,8 +596,36 @@ export default function Emberwood() {
         ...(hud.items.potions ? [['POTION', hud.items.potions]] : []),
     ]
 
+    // #11214 — the landscape phone floated its pad over the vale: the face row's
+    // top edge pokes above the shell's 140px bottom reserve, so the POTION chip
+    // clipped the diorama's bottom-right margin skirt and the chips sat on the
+    // world instead of on chrome of their own. Ground them the way portrait
+    // does — with an offset: on a touch landscape page with the pad drawn, fit
+    // the canvas between the top chrome band and the chip row's top edge, from
+    // the same pure vpadSize law (#735) the pad itself draws from, and lift the
+    // flex centre clear of the band. The fitted width derives from the fitted
+    // height at the buffer's own aspect, so render.js never sees a new box
+    // shape; portrait is untouched, and the stick law (#8854) is not read here —
+    // the stick's zone lives in the side margins at every landscape size.
+    const padGround = IS_TOUCH && orient === 'land' && inGame && !paused && !hud.death
+    const sz = vpadSize(vp.w, vp.h)
+    // the bar sits 0.5rem off the bottom; the row is one button diameter tall
+    // plus a breath of air, and the top chrome band (ARCADE / PAUSE / the pad
+    // chip) ends at ~44px.
+    const chipTop = vp.h - sz.btn - 12
+    const avail = chipTop - 4 - 48
+    const fitH = Math.min(Math.min(vp.h - 140, (vp.w * H) / W), avail)
+    const fitW = Math.min(vp.w, (fitH * W) / H)
+    const liftPx = Math.max(0, Math.round(vp.h - 2 * chipTop + fitH))
+    // #829 matches the drawing buffer to the canvas's CSS box — the fit flips the
+    // box without a window resize, so re-measure on the flip or the scene smears.
+    useEffect(() => { rendRef.current?.resize() }, [padGround, fitW])
+
     return (
-        <div className="relative w-full h-full bg-black flex items-center justify-center overflow-hidden">
+        <div
+            className="relative w-full h-full bg-black flex items-center justify-center overflow-hidden"
+            style={padGround ? { paddingBottom: `${liftPx}px` } : undefined}
+        >
             <canvas
                 ref={canvasRef}
                 width={W}
@@ -595,7 +633,7 @@ export default function Emberwood() {
                 className="max-w-full max-h-full"
                 style={orient === 'port'
                     ? { imageRendering: IS_LITE ? 'pixelated' : 'auto', width: '100%', height: '100%' }
-                    : { imageRendering: IS_LITE ? 'pixelated' : 'auto', width: `min(100vw, calc((var(--shell-h) - 140px) * ${(W / H).toFixed(3)}))` }}
+                    : { imageRendering: IS_LITE ? 'pixelated' : 'auto', width: padGround ? `${Math.round(fitW)}px` : `min(100vw, calc((var(--shell-h) - 140px) * ${(W / H).toFixed(3)}))` }}
             />
             {/* HUD — clears the #437 chrome cluster TWICE: ARCADE/PAUSE+mute sit
                 at top 0.75rem and FEEDBACK/PADS at 2.75rem, both ~1.6rem tall —
