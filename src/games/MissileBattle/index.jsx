@@ -602,9 +602,13 @@ const MissileBattleGame = () => {
             // facets (crest falling to the right) carry a shade lighter than
             // the base silhouette and fade with depth, and the 1px rim light
             // brightens toward peaks so the crest edge is the brightest line
-            // in the bottom band. Flattens with the `ridgeOn` mutant: relief
-            // goes to zero, no facets, one dim rim.
-            ctx.fillStyle = '#101c2e'
+            // in the bottom band. #10984 — value separation for the sameness
+            // test: the body sits a step darker than before and the crest rim
+            // runs brighter, so the seated band reads as ONE mass carrying the
+            // cities against the sky at contact-sheet cell size, not as faint
+            // bumps in the same void as the other night titles. Flattens with
+            // the `ridgeOn` mutant: relief goes to zero, no facets, one dim rim.
+            ctx.fillStyle = '#0a1322'
             ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(0, ridgeY(0))
             for (let x = 0; x <= W; x += 2) ctx.lineTo(x, ridgeY(x))
             ctx.lineTo(W, ridgeY(W)); ctx.lineTo(W, H); ctx.closePath(); ctx.fill()
@@ -617,7 +621,7 @@ const MissileBattleGame = () => {
             for (let x = 0; x < W; x += 2) {
                 const y = ridgeY(x) | 0
                 const rel = Math.min(1, (CFG.groundY - y) / 26)
-                ctx.strokeStyle = `rgba(126,166,224,${(0.22 + 0.4 * rel).toFixed(2)})`
+                ctx.strokeStyle = `rgba(143,183,235,${(0.4 + 0.45 * rel).toFixed(2)})`
                 ctx.beginPath(); ctx.moveTo(x, y + 0.5); ctx.lineTo(x + 2, (ridgeY(x + 2) | 0) + 0.5); ctx.stroke()
             }
             ctx.drawImage(groundGrain(), 0, CFG.groundY)
