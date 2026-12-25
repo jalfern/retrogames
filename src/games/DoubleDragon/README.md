@@ -878,6 +878,17 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 34 (2026-12-25, scout slot c, partial player walk) — the street,
+  the depth band and the whip played clean on real keys; the warp-head sweep
+  was invalid (seating resets the warp) and the clock ran out; no confirmed
+  player-visible delta. Found: 0.** The walk's only find was the picker's
+  own: this section's Round 33 build receipt phantom-answered
+  `KICK DOUBLE DRAGON 0` to two lanes in one evening tick (#11252 — the
+  built-from-hash receipt idiom, the seventeenth shape of the lineage; the
+  picker law now declines it and neverbudrycheck pins the real bullet). A
+  suspected far-band render bug was cleared by double capture: the missing
+  fighter at `DEEP_TOP` was the `b.inv` mercy flicker by design, visible
+  again 2.5 s later at the same y.
 - **Round 33 (2026-12-25, QA lane gpu3090, built from #11139 item 3) — Bolo's
   flank walks as an additional wave. Found: 0 (a ladder item, not a scout find).
   Built: 1.** The arcade's Bolo walks in "with his flank of goons"; the port

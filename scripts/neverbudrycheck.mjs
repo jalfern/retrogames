@@ -690,6 +690,36 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     ok(!parseGaps(read('src/games/DoubleDragon/README.md')).some((g) => /slot d's parallel play/i.test(g)),
         '#10666: DoubleDragon\'s slot-d corroborate-receipt (found:0 heading form) declines on the real README — the phantom `KICK DOUBLE DRAGON 0` can never re-enter')
 }
+// ---- #11252: the build-receipt idiom — the seventeenth shape -----------------
+// DoubleDragon's Round 33 build receipt (2026-12-25, QA lane gpu3090, built
+// from #11139 item 3) heads its bullet `… Found: 0 (a ladder item, not a
+// scout find). Built: 1.**` — the found-0 law (#10666) demands `found: 0` at
+// the bold-close and this heading terminates on a build count instead, and the
+// BUILT laws (#10767/#10800) demand the `(#\d+` paren the idiom never writes
+// ("built from #11139 item 3" names its anchor bare). The shipped receipt
+// parsed as gap 0 and idle-kick answered `KICK DOUBLE DRAGON 0` — two lanes
+// kicked on it in one tick (2026-12-25 evening; the #961/…/#10876 lineage,
+// seventeenth shape). The law is the measured idiom: `built from` + an
+// optional article + an ADJACENT `#\d+` in the head window.
+{
+    ok(parseGaps('## Honest gaps\n- **Round 33 (2026-12-25, QA lane gpu3090, built from #11139 item 3) — Bolo\'s flank walks as an additional wave. Found: 0 (a ladder item, not a scout find). Built: 1.** The arcade\'s Bolo walks in "with his flank of goons"; the port closes solo per #7354\'s settled law.\n').length === 0,
+        '#11252: the build-receipt idiom (`built from #N`, no paren) declines — the shipped Round 33 receipt must not phantom-kick `KICK DOUBLE DRAGON 0`')
+    ok(parseGaps('## Honest gaps\n- **Round 34 (2026-12-25, slot c) — built from the #11139 queue: the flank wave shipped with the continuation law.** The duel trigger keeps its announced line.\n').length === 0,
+        '#11252: the article form (`built from the #N`) declines too — the bounded article filler is the #10147 precedent, one word wide')
+    ok(parseGaps('## Honest gaps\n- **The flank wave was scoped, then built from a ladder item nobody numbered.** The wave still owes its trigger pin.\n').length === 1,
+        '#11252 boundary (#961 anchor law): `built from` with NO adjacent hash names nothing — it stays an open gap; the receipt idiom must not eat honest work')
+    ok(parseGaps('## Honest gaps\n- **The fix was built from scratch after the audit closed the ticket.** The gap it names is still open.\n').length === 1,
+        '#11252 boundary: `built from scratch` is prose, not a receipt — the bullet survives')
+    ok(parseGaps('## Honest gaps\n- The depth band\'s far edge still owes a readable-fighter proof on real keys.\n').length === 1,
+        '#11252 boundary: a real open gap survives — the new clause removes phantoms and nothing else')
+}
+{
+    // The phantom on the real README. The pin asserts the phantom's ABSENCE,
+    // not a gap count — the honest list moves as rounds ship, but a declined
+    // phantom must never re-enter.
+    ok(!parseGaps(read('src/games/DoubleDragon/README.md')).some((g) => /built from #11139 item 3/i.test(g)),
+        '#11252: DoubleDragon\'s Round 33 build-receipt bullet declines on the real README — the phantom `KICK DOUBLE DRAGON 0` can never re-enter')
+}
 // ---- #10767: the BUILT paren form — the thirteenth shape ---------------------
 // Galaga's honest-gaps list (scout round 1, #10716, 2026-12-24) records two
 // shipped bullets as `**The run ended at stage three — BUILT (#10716).**` and
