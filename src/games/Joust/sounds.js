@@ -81,12 +81,6 @@ export const SFX = {
     over: [
         { k: 'death' },
     ],
-    // victory: the fanfare held under one extra high note — the win outdoes
-    // the wave-clear (they must not be the same sound)
-    win: [
-        { k: 'fanfare' },
-        { k: 'tone', f: 1760, d: 0.25, w: 'square', v: 0.09 },
-    ],
 }
 
 export const SFX_IDS = Object.keys(SFX)

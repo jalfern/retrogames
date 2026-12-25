@@ -66,6 +66,12 @@ export const CFG = {
     pteroStall: 1200,
     pteroMore: 600,
     pteroMax: 3,
+    // the wave's OWN pterodactyls (#10911, the cabinet's P wave): the first
+    // slides in 8 s into the wave, each further one 15 s after the last —
+    // they share the field cap with the stall punisher and never block the
+    // clear (AtariAge: you do not have to kill the ptero to finish the wave)
+    pteroWaveFirst: 480,
+    pteroWaveEvery: 900,
     perfectBonus: 1000,
     waveBonus: 500,
     oneUpEvery: 10000,
@@ -94,7 +100,10 @@ export function makeGame(opts = {}) {
 }
 
 function startWave(gs, w) {
-    const def = WAVES[w]
+    // #10911: the cabinet never ends — w is the ever-increasing wave counter
+    // and the schedule cycles (its WAVTBL runs 80 unique waves, then loops
+    // 81–90 for ever; this port cycles its ten wave types the same way).
+    const def = WAVES[w % WAVES.length]
     gs.wave = w
     gs.segs = def.segs.map((s) => ({ ...s, rideT: 0, gone: false }))
     gs.hands = def.hands.map((h) => ({ ...h, y: LAVA_TOP + 6, out: false }))
@@ -109,6 +118,11 @@ function startWave(gs, w) {
     gs.killsThisWave = 0
     gs.waveTick = 0
     gs.pteroN = 0
+    // #10911: the wave's own pterodactyls (the cabinet's P wave) — counted
+    // down in the play block below; the stall punisher's pteroN stays the
+    // field cap's currency.
+    gs.pteroLeft = def.ptero || 0
+    gs.pteroDue = CFG.pteroWaveFirst
     def.roster.forEach((r) => {
         gs.riders.push(spawn(gs, r.kind, r.x, -14, 0.55, false, r.delay))
     })
@@ -130,7 +144,7 @@ function startWave(gs, w) {
     })
     gs.phase = 'banner'
     gs.phaseT = CFG.banner
-    gs.events.push({ t: 'wave', wave: w, name: def.name, letter: def.letter || 'S' })
+    gs.events.push({ t: 'wave', wave: w, name: 'WAVE ' + (w + 1), letter: def.letter || 'S' })
 }
 
 function makeRider(gs, x, y, isPlayer) {
@@ -277,9 +291,10 @@ export function step(gs, input = {}) {
         const { reason } = gs.pending
         gs.pending = null
         if (reason === 'dead') { gs.end = 'dead'; gs.events.push({ t: 'over' }); return harvest(gs) }
-        if (reason === 'win') { gs.end = 'win'; gs.events.push({ t: 'win' }); return harvest(gs) }
         if (reason === 'wave') {
-            if (gs.wave + 1 >= WAVES.length) { gs.pending = { reason: 'win', t: 1 }; return harvest(gs) }
+            // #10911: no victory state — the cabinet's run ends only when the
+            // player's lives do, so the schedule simply rolls into the next
+            // wave (and past wave 10, back around).
             startWave(gs, gs.wave + 1)
             return harvest(gs)
         }
@@ -301,6 +316,16 @@ export function step(gs, input = {}) {
             const due = gs.pteroN === 0 ? CFG.pteroStall : CFG.pteroStall + (gs.pteroN) * CFG.pteroMore
             const live = gs.riders.some((e) => e.kind === 'ptero' && e.state !== 'dead')
             if (gs.waveTick >= due && !live) spawnPtero(gs)
+        }
+        // ---- the wave's own pterodactyls (#10911) ----
+        // the cabinet's P wave fields them up front: first one 8 s in, each
+        // further one 15 s after the last. They share the field cap with the
+        // stall punisher and never block the clear — kill them for the 1000
+        // points or dodge them and finish the wave anyway.
+        if (gs.pteroLeft > 0 && gs.waveTick >= gs.pteroDue && gs.pteroN < CFG.pteroMax) {
+            spawnPtero(gs)
+            gs.pteroLeft--
+            gs.pteroDue += CFG.pteroWaveEvery
         }
     }
 

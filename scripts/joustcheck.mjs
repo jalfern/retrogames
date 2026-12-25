@@ -493,9 +493,10 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
 }
 
 // ------------------------------------------------ waves as data + ledger ----
-r.check('the issue asks five waves', WAVES.length === 5)
-r.check('every wave has ground and spawns; waves 1-4 field a roster of 3+', WAVES.every((w) => w.segs.some((s) => s.y === 204) && w.spawns.length >= 1) && WAVES.slice(0, 4).every((w) => w.roster.length >= 3))
+r.check('the schedule is the cabinet\'s first ten wave types, cycled for ever (#10911)', WAVES.length === 10)
+r.check('every wave has ground and spawns; every wave fields 3+ riders or eggs', WAVES.every((w) => w.segs.some((s) => s.y === 204) && w.spawns.length >= 1) && WAVES.every((w) => w.roster.length + (w.eggs ? w.eggs.length : 0) >= 3))
 r.check('later waves bring the crumble, the third hand and the Shadow Lord (wave 5 fields it through hunter eggs)', WAVES[2].segs.some((s) => s.crumble) && WAVES[2].hands.length === 3 && WAVES[4].eggs.some((e) => e.kind === 'hunter'))
+r.check('the P wave is the one wave that fields its own pterodactyl (#10911)', WAVES.filter((w) => w.ptero).length === 1 && WAVES[7].letter === 'P' && WAVES[7].ptero === 1)
 { // pit audit: every wave's pits sit inside the screen and lava is below all ground
     let ok = true
     const SCREEN_W = 256
@@ -543,12 +544,15 @@ function waveRun(maxTick = 60 * 60 * 15) {
 }
 
 const A = waveRun()
-r.check('the autopilot wins the game outright — all five waves (#4182: the reactive pilot died in wave 3 to a bounder ambush)', A.gs.end === 'win', `reached wave ${A.maxWave + 1} in ${Math.round(A.t / 60)}s of world time, end=${A.gs.end}`)
+r.check('the autopilot outlives the old five-wave finish — the schedule loops (#10911)', A.maxWave >= 5 && A.gs.end !== 'win', `reached wave ${A.maxWave + 1} in ${Math.round(A.t / 60)}s of world time, end=${A.gs.end}`)
 r.check('the autopilot banks the joust score, not just survival', A.gs.players[0].score >= 1000, `score=${A.gs.players[0].score}`)
 r.check('the wave ledger adds up event-by-event against the final score', A.gs.total === A.ledger, `total=${A.gs.total} ledger=${A.ledger}`)
-r.check('the pilot collects eggs (the chain is part of the win)', A.collected >= 3, `collected=${A.collected}, hatched=${A.hatched}`)
+r.check('the pilot collects eggs (the chain is part of the run)', A.collected >= 3, `collected=${A.collected}, hatched=${A.hatched}`)
 
-const B = waveRun(A.t + 1)
+// same cap for both runs: with an endless schedule the pilot may now survive
+// to the tick cap, and a cap-hit run must be compared at the SAME tick or the
+// hashes differ by one tick of drift, not by nondeterminism
+const B = waveRun()
 r.check('the autopilot run is hash-for-hash deterministic', B.hash === A.hash, `${A.hash} vs ${B.hash}`)
 
 { // stress: take the top speed away — a pilot that only wins with physics cheats is not a pilot
@@ -568,6 +572,56 @@ r.check('the autopilot run is hash-for-hash deterministic', B.hash === A.hash, `
         gs.events.length = 0
     }
     r.check('the pilot still clears wave 1 with vx clipped to 1.8', maxWave >= 1, `reached wave ${maxWave + 1}`)
+}
+
+{ // deterministic loop proof (#10911): force-clear the whole schedule by hand —
+    // riders killed directly (no killRider, so no eggs drop and the egg chain,
+    // which has its own audit below, stays out), eggs zeroed, and the pilot
+    // wrapped in the sim's own invuln shield (joust, hands, lava and ptero all
+    // skip an invulnerable rider). The ONLY way this run can end is the
+    // schedule ending — and it must not: wave 11 must arrive, replaying
+    // wave-1 content, with the bonus climbing 500 per display wave for ever.
+    const gs = makeGame({ players: 1 })
+    const letters = []
+    const bonuses = []
+    let pteroAliveAt500 = null
+    let shape10 = null
+    const shape = (g) => JSON.stringify([g.riders.length, g.hands.length, g.segs.length,
+        g.riders.map((rd) => rd.kind).join(','), g.segs.map((s) => s.y).join(',')])
+    const grab = () => {
+        for (const e of gs.events) {
+            if (e.t === 'wave') letters.push(e.letter)
+            if (e.t === 'clear') bonuses.push(e.bonus)
+        }
+        gs.events.length = 0
+    }
+    grab() // wave 1's letter fires inside makeGame
+    const shape0 = shape(gs)
+    let guard = 60 * 60 * 5
+    while (gs.wave < 10 && !gs.end && guard-- > 0) {
+        const rd0 = gs.players[0].rider
+        if (rd0) rd0.invuln = 1e9 // re-set every tick: flyPlayer decays it
+        gs.eggs.length = 0
+        // wave 8 (display): hold the kill until the wave's own pterodactyl has
+        // flown in (+8 s), to prove the creature never blocks the clear
+        const hold = gs.wave === 7 && gs.waveTick < 520
+        if (!hold) for (const rd of gs.riders) if (rd.state !== 'dead' && rd.kind !== 'ptero') rd.state = 'dead'
+        step(gs, {})
+        if (gs.wave === 7 && gs.waveTick === 500) pteroAliveAt500 = gs.riders.some((rd) => rd.kind === 'ptero' && rd.state !== 'dead')
+        if (gs.wave === 10) shape10 = shape(gs)
+        grab()
+    }
+    r.check('the forced-clear pilot loops the whole schedule — wave 11 arrives (#10911)',
+        gs.wave === 10 && !gs.end, `wave=${gs.wave} end=${gs.end}`)
+    r.check('the letters cycle S,S,S,G,E,S,S,P,G,E and wave 11 replays wave 1 (#10911)',
+        letters.join('') === 'SSSGESSPGES', `letters=${letters.join(',')}`)
+    r.check('every clear pays exactly 500 x display wave — the bonus climbs for ever',
+        bonuses.join(',') === '500,1000,1500,2000,2500,3000,3500,4000,4500,5000',
+        `bonuses=${bonuses.join(',')}`)
+    r.check('wave 8 fields its own pterodactyl at +8 s and clears with it still alive (#10911)',
+        pteroAliveAt500 === true && bonuses[7] === 4000, `pteroAliveAt500=${pteroAliveAt500}`)
+    r.check('wave 11 fields the wave-1 content — the loop is content, not just numbering',
+        shape0 === shape10, `${shape0} vs ${shape10}`)
 }
 
 // -------------------------------------------------------- egg-hatch proof ----
@@ -598,8 +652,8 @@ r.check('the autopilot run is hash-for-hash deterministic', B.hash === A.hash, `
     // collection radius, so nothing is collected) and watches the wave run
     // itself against the literal clock: banner 100 + the wave-5 stagger
     // (ground 240 / crumble 400 / top 560).
-    r.check('every wave carries its cabinet letter — S for the four standard waves, E for the egg wave',
-        WAVES.every((w, i) => w.letter === (i === 4 ? 'E' : 'S')))
+    r.check('every wave carries its cabinet letter — S, G, E and P ride the loop (#10911)',
+        WAVES.map((w) => w.letter).join('') === 'SSSGESSPGE')
     r.check('wave 5 fields twelve eggs and no roster — six bounder, four hunter, two shadow',
         WAVES[4].roster.length === 0 && WAVES[4].eggs.length === 12 &&
         WAVES[4].eggs.filter((e) => e.kind === 'bounder').length === 6 &&
@@ -617,8 +671,8 @@ r.check('the autopilot run is hash-for-hash deterministic', B.hash === A.hash, `
         gs.events.length = 0
         t++
     }
-    r.check('the wave event announces the letter — S four times, then E',
-        letters.length === 5 && letters.slice(0, 4).every((l) => l === 'S') && letters[4] === 'E',
+    r.check('the wave event announces the letter — S,S,S,G,E through the first cycle',
+        letters.length === 5 && letters.join('') === 'SSSGE',
         `letters=${letters.join(',')}`)
     r.check('wave 5 starts with twelve resting eggs on the ledge and no riders',
         gs.wave === 4 && gs.eggs.length === 12 && gs.eggs.every((e) => e.rest) && gs.riders.length === 0,
@@ -831,7 +885,7 @@ function ambushWorld() {
 // (two events merged to one timbre, a growl deleted, the tinkle flattened) is
 // red, not a shrug.
 {
-    const need = ['joust', 'smite', 'death', 'egg-get', 'egg-drop', 'hatch', 'hatchling', 'mount', 'hatchkill', 'crumble', 'clear', 'oneup', 'over', 'win', 'ptero']
+    const need = ['joust', 'smite', 'death', 'egg-get', 'egg-drop', 'hatch', 'hatchling', 'mount', 'hatchkill', 'crumble', 'clear', 'oneup', 'over', 'ptero']
     const PRIMS = ['tone', 'sweep', 'noise', 'fanfare', 'death']
     r.check('the sound table covers every event class that makes a sound', need.every((id) => Array.isArray(SFX[id]) && SFX[id].length >= 1), SFX_IDS.join(','))
     r.check('every recipe voice names a known AudioController primitive', Object.values(SFX).every((rec) => rec.every((v) => PRIMS.includes(v.k))))
@@ -856,8 +910,6 @@ function ambushWorld() {
     const tinkle = SFX['egg-get']
     r.check('the egg-tinkle is two high-register notes (>700 Hz each)', tinkle.length === 2 && tinkle.every((v) => v.f > 700), JSON.stringify(tinkle))
     r.check('the tinkle is brighter than the drop (egg-get peaks above egg-drop)', peak(SFX['egg-get']) > peak(SFX['egg-drop']), `get=${peak(SFX['egg-get'])} drop=${peak(SFX['egg-drop'])}`)
-    // the victory outdoes the wave-clear
-    r.check('the victory outdoes the wave-clear (win recipe is longer than clear)', SFX.win.length > SFX.clear.length, `win=${SFX.win.length} clear=${SFX.clear.length}`)
     // the hatchling trio (#10951): the chirp is two small high square notes,
     // the wingfall carries noise under a descending sweep, the pop is a dry
     // snap under a high blip — each distinct from the eggs' voices above
