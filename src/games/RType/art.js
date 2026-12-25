@@ -5,7 +5,7 @@
 // S.E.E.D. force pod: a rotating cyan energy ball with a blue capsule seed.
 // Everything generated in code; nothing borrowed. 320x224, no smoothing.
 
-import { W, H, FIELD_TOP, FIELD_BOT, POD, CORE_Y, DOBK, snakeParts, DUEL, FINALE, GOND, PORTAL, CFG } from './sim.js'
+import { W, H, FIELD_TOP, FIELD_BOT, POD, CORE_Y, DOBK, snakeParts, CYST, CYST_SNAKE, cystParts, cystRockEdge, DUEL, FINALE, GOND, PORTAL, CFG } from './sim.js'
 
 // #7730 — seat two is keyboard-only by design (Jon's rule: no second
 // on-screen pad), and a phone has no WASD to teach. The mid-run drop-in
@@ -2023,6 +2023,181 @@ export function drawDobk(ctx, dk, camX, tick, alt = 0) {
     for (let wy = FIELD_TOP + 6; wy < FIELD_BOT - 4; wy += 18) ctx.fillRect(W - 5, wy, 4, 2) // seam ticks
     ctx.fillStyle = P.ridge
     for (let wy = FIELD_TOP + 14; wy < FIELD_BOT - 8; wy += 36) ctx.fillRect(W - 9, wy, 3, 6) // grip ridges
+}
+
+// #11116 stage 1 of the eight-boss roster: THE CYST — the cave wall on the
+// hidden road's leg 2. A rock mass face-to-edge in the taken road's violet,
+// four shafts in a row at the eye's height, the blue eye between shafts two
+// and three (the strategy book's place), and the tenant that sorties from the
+// shafts in rotation. The sim's geometry (cystParts) is the one source of
+// truth: what kills is what is drawn. The lid's cycle is the telegraph — the
+// socket seam heats, the bulb slides out of the face, and the open eye is the
+// only door the rock answers to.
+export function drawCyst(ctx, cyst, camX, tick) {
+    // the hidden road's own rock: violet stone against the taken sky, the
+    // tenant in the road's flesh (drawDobk's alt palette, the cave's dialect)
+    const P = {
+        rock: '#241430', rockIn: '#331e3c', ridge: '#40264a', band: '#553260',
+        seam: '#160b1c', speck: '#6d4378', face: '#3f2648', faceSeam: '#8a5aa0',
+        shaft: '#0c0510', shaftRim: '#553260',
+        socket: '#12081c', socketRim: '#7a40a0', lidGlow: '#9050c0',
+        eyeRing: '#2a1050', eyeIris: '#3050e0', eyeHot: '#80c0ff', eyePupil: '#0a0820',
+        scar: '#160b1c', flash: 'rgba(240,220,255,0.18)', deathSeam: 'rgba(220,190,255,0.10)',
+        snake: '#4a1a4e', snakeRidge: '#9050a0', snakeEye: '#f0a0ff',
+        clock: '#9050c0', clockTrack: '#160b1c',
+    }
+    // a pixel disc — the cave's circles are rows, the frame's one language
+    const disc = (cx, cy, r, col) => {
+        ctx.fillStyle = col
+        for (let dy = -r; dy <= r; dy++) {
+            const w = Math.round(Math.sqrt(r * r - dy * dy))
+            ctx.fillRect(cx - w, cy + dy, w * 2 + 1, 1)
+        }
+    }
+    const x = Math.round(cyst.x - camX) // the face plane on screen (rock mass x..W)
+    const top = FIELD_TOP, bot = FIELD_BOT
+    const sy = CYST.shaftY // the shafts' row — and the eye's
+    const dying = cyst.dyingT > 0
+    const k = dying ? 240 - cyst.dyingT : 0
+    ctx.save()
+    if (dying) {
+        const cx = x + 48, cy = 120
+        ctx.translate(cx, cy)
+        ctx.rotate(k * 0.0008) // the mass lists into its own fire
+        ctx.translate(-cx + (((tick * 13) % 3) - 1), -cy + (((tick * 7) % 3) - 1))
+    }
+    // --- the rock mass: face to the cabinet's right edge, sky-floor to ceiling
+    ctx.fillStyle = P.rock
+    ctx.fillRect(x, top, W - x, bot - top)
+    ctx.fillStyle = P.rockIn
+    for (let by = top + 10; by < bot - 6; by += 22) ctx.fillRect(x + 4, by, W - x - 8, 8) // strata
+    ctx.fillStyle = P.band
+    for (let by = top + 18; by < bot - 6; by += 22) ctx.fillRect(x + 4, by, W - x - 8, 2)
+    ctx.fillStyle = P.speck
+    for (let px = 6; px < W - x - 6; px += 9) { // mineral specks — seeded by position, never a roll
+        for (let py = top + 6; py < bot - 8; py += 14) {
+            const n = (px * 7 + py * 13) % 11
+            if (n < 4) ctx.fillRect(x + px + n, py + ((px * 3) % 5), 2, 2)
+        }
+    }
+    // the face plate: the plane the shots meet — a lighter strip, seamed both sides
+    ctx.fillStyle = P.face
+    ctx.fillRect(x, top, 8, bot - top)
+    ctx.fillStyle = P.faceSeam
+    ctx.fillRect(x, top, 1, bot - top)
+    ctx.fillStyle = P.seam
+    ctx.fillRect(x + 7, top, 1, bot - top)
+    // the cabinet's clock: a thin meter along the mass's crown — the timeout
+    // is a law of the cave, and the cave shows its face
+    const clk = Math.max(0, Math.min(1, cyst.t / CYST.timeout))
+    ctx.fillStyle = P.clockTrack
+    ctx.fillRect(x + 12, top + 4, W - x - 24, 2)
+    ctx.fillStyle = P.clock
+    ctx.fillRect(x + 12, top + 4, Math.round((W - x - 24) * clk), 2)
+    // --- the four shafts: dark holes in a row, rims catching the light
+    for (let si = 0; si < 4; si++) {
+        const sx = x + CYST.shafts[si]
+        disc(sx, sy, CYST.shaftR, P.shaft)
+        ctx.fillStyle = P.shaftRim
+        ctx.fillRect(sx - CYST.shaftR, sy - CYST.shaftR - 1, CYST.shaftR * 2 + 1, 1) // lit upper lip
+        ctx.fillRect(sx - CYST.shaftR - 1, sy - 3, 1, 6) // left rim
+    }
+    // --- the eye socket: between shafts two and three, the strategy book's place
+    const ex = x + CYST.eyeOff
+    ctx.fillStyle = P.socket
+    ctx.fillRect(ex - 7, sy - 7, 14, 14)
+    ctx.fillStyle = P.socketRim
+    ctx.fillRect(ex - 7, sy - 8, 14, 1)
+    ctx.fillRect(ex - 7, sy + 7, 14, 1)
+    ctx.fillRect(ex - 8, sy - 7, 1, 14)
+    ctx.fillRect(ex + 7, sy - 7, 1, 14)
+    // the lid's cycle: ext 0 = sealed, 1 = fully drawn out. The seam heats
+    // through the opening (the telegraph), the bulb slides out of the face,
+    // and the open eye is the only door.
+    let ext = 0
+    if (cyst.lid === 'opening') ext = 1 - cyst.lidT / CYST.lid.opening
+    else if (cyst.lid === 'open') ext = 1
+    else if (cyst.lid === 'closing') ext = cyst.lidT / CYST.lid.closing
+    if (ext <= 0) {
+        ctx.fillStyle = P.seam
+        ctx.fillRect(ex - 6, sy - 1, 12, 2) // the sealed seam
+        if (cyst.lid === 'opening') { // the seam heats violet before the bulb answers
+            ctx.fillStyle = (tick >> 2) % 2 ? P.lidGlow : P.socketRim
+            ctx.fillRect(ex - 6, sy - 1, 12, 1)
+        }
+    } else {
+        // the socket seam gives way to the glow — the eye's home stays lit
+        ctx.fillStyle = (tick >> 2) % 2 ? P.lidGlow : P.socketRim
+        ctx.fillRect(ex - 6, sy - 1, 12, 2)
+        // the bulb: centre offset eyeOut * ext — flush with the face at 0, ten
+        // px proud at 1. Clipped at the face plane, so the part still inside
+        // the rock stays hidden: it slides out from behind the wall.
+        const bx = Math.round(x + CYST.eyeOut * ext)
+        ctx.save()
+        ctx.beginPath()
+        ctx.rect(0, top, x + 2, bot - top)
+        ctx.clip()
+        disc(bx, sy, 9, P.eyeRing)
+        disc(bx, sy, 6, P.eyeIris)
+        disc(bx, sy, 3, P.eyePupil)
+        ctx.fillStyle = P.eyeHot
+        ctx.fillRect(bx - 4, sy - 4, 2, 2) // the glint — the eye looks back
+        ctx.restore()
+    }
+    // --- the tenant: drawn over the rock and the eye, root last, head first.
+    // The sim's own geometry is the one source of truth; plates deeper than
+    // the sortie shaft's mouth stay in the rock and are not drawn — the rock
+    // swallows them, exactly as the bite law counts them.
+    {
+        const inRock = cystRockEdge(cyst)
+        const parts = cystParts(cyst)
+        for (let i = parts.length - 1; i >= 0; i--) {
+            const p = parts[i]
+            if (p.x > inRock) continue
+            const sx = Math.round(p.x - camX), spy = Math.round(p.y)
+            const w = i === 0 ? 12 : 9 - Math.min(2, Math.floor(i / 5)) // the head a notch wider; plates taper to the pin
+            const h = i === 0 ? 9 : 7 - Math.min(1, Math.floor(i / 6))
+            ctx.fillStyle = '#0c0508'
+            ctx.fillRect(sx - w / 2 - 1, spy - h / 2 - 1, w + 2, h + 2) // seam halo
+            ctx.fillStyle = P.snake
+            ctx.fillRect(sx - w / 2, spy - h / 2, w, h) // meat plate
+            ctx.fillStyle = P.snakeRidge
+            ctx.fillRect(sx - w / 2, spy - h / 2, w, 2) // lit crest on the back
+            if (i === 0) { // the head: eye hot toward what it hunts, fang below
+                ctx.fillStyle = P.snakeEye
+                ctx.fillRect(sx - 3, spy - 2, 2, 2)
+                ctx.fillStyle = '#e8d8c8'
+                ctx.fillRect(sx - w / 2 - 2, spy + 1, 2, 2)
+            }
+        }
+    }
+    // accumulated fire: every spent notch of the pool leaves a blackened scar
+    const spent = cyst.max - cyst.hp
+    for (let ki = 0; ki < spent; ki++) {
+        const sxp = x + 14 + ((ki * 53) % 80)
+        const syp = top + 12 + ((ki * 37) % (bot - top - 24))
+        ctx.fillStyle = P.scar
+        ctx.fillRect(sxp, syp, 4, 3)
+        ctx.fillStyle = '#3a2050'
+        ctx.fillRect(sxp + 1, syp + 1, 2, 1)
+    }
+    if (cyst.flashT > 0 && !dying) { // fresh hit: the whole mass blinks
+        ctx.fillStyle = P.flash
+        ctx.fillRect(x, top, W - x, bot - top)
+    }
+    if (dying) {
+        // the slackening: hot seams walk the rock as the booms do
+        if ((tick >> 1) % 3 !== 0) {
+            ctx.fillStyle = P.deathSeam
+            ctx.fillRect(x, top, W - x, bot - top)
+        }
+        const sxp = x + 10 + Math.floor(k * 0.3)
+        ctx.fillStyle = 'rgba(200,120,255,0.30)'
+        ctx.fillRect(sxp - 4, top + 14 + ((k * 11) % 90), 9, 26)
+        ctx.fillStyle = '#e0a0ff'
+        ctx.fillRect(sxp, top + 20 + ((k * 17) % 80), 3, 3)
+    }
+    ctx.restore()
 }
 
 // ---------------------------------------------------------------- HUD ----

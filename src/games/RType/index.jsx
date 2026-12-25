@@ -11,8 +11,8 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, seedFromQuery, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
-import { W, H, STAGE_END, STAGE_END2, STAGE_END3, HEAT_AT, POD, OPT, DUEL, makeGame, step, demoPad, stateHash, shieldOn, shieldOnAt, enableCoop, escalate, continueRun, spawnCrawler, FINALE, openPortal, snakeParts } from './sim.js'
-import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawMsl, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue, drawGond, drawCrawler, drawPortal, drawBlast, drawCrystalBolt } from './art.js'
+import { W, H, STAGE_END, STAGE_END2, STAGE_END3, HEAT_AT, POD, OPT, DUEL, makeGame, step, demoPad, stateHash, shieldOn, shieldOnAt, enableCoop, escalate, continueRun, spawnCrawler, FINALE, openPortal, snakeParts, cystParts } from './sim.js'
+import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawMsl, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawCyst, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue, drawGond, drawCrawler, drawPortal, drawBlast, drawCrystalBolt } from './art.js'
 
 const SIM_MS = 1000 / 60
 const HS_KEY = 'r-type:hiscore'
@@ -234,6 +234,20 @@ export default function RType() {
             dobkcrack: () => { audioController.playSweep(420, 90, 0.2, 'square', 0.1); audioController.playNoise(0.06, 0.06) },
             dobkimpact: () => { audioController.playTone(70, 0.09, 'square', 0.14); audioController.playNoise(0.1, 0.1); shake = Math.max(shake, 3) },
             dobkdie: () => { audioController.playSweep(120, 24, 1.1, 'sawtooth', 0.18); shake = Math.max(shake, 8) },
+            // #11116 the cave wall's own voice: the arrival is stone settling
+            // (a deep sweep under a low tone), the lid a splitting seam, the
+            // open eye a rising grind, the sortie a wet hiss under a fall —
+            // the tenant's grammar in the cave's dialect. The hurt is the
+            // rock's flinch; the die the longest fall; the timeout a bright
+            // latch under the 1up's arpeggio — the cave pays what it owes.
+            cystarrive: () => { audioController.playSweep(40, 84, 1.2, 'sawtooth', 0.16); audioController.playTone(52, 1.0, 'triangle', 0.08); shake = Math.max(shake, 2) },
+            cystlid: () => { audioController.playSweep(90, 140, 0.18, 'square', 0.06); audioController.playNoise(0.05, 0.04) },
+            cystopen: () => { audioController.playSweep(70, 160, 0.5, 'sawtooth', 0.1); audioController.playTone(132, 0.3, 'triangle', 0.05, 0.1) },
+            cystsnake: () => { audioController.playNoise(0.12, 0.06); audioController.playSweep(200, 80, 0.22, 'sawtooth', 0.05) },
+            cystsnakefire: () => { audioController.playTone(150, 0.05, 'square', 0.09); audioController.playTone(120, 0.05, 'square', 0.09, 0.06) },
+            cysthurt: () => audioController.playTone(98, 0.05, 'sawtooth', 0.1),
+            cystdie: () => { audioController.playSweep(110, 22, 1.2, 'sawtooth', 0.18); shake = Math.max(shake, 8) },
+            cysttimeout: () => { audioController.playTone(784, 0.12, 'square', 0.09); audioController.playTone(1046, 0.18, 'square', 0.09, 0.12) },
             // #9199 the wound beyond the gate: its rise is slower and deeper
             // than the walker's arrival — a mass waking, not a machine walking
             // in. Its rage is a fast dissonant pulse over the enrage's shape.
@@ -336,7 +350,7 @@ export default function RType() {
                 else if (ev === 'coredown') bursts(24, (gs.lastHitX ?? 60) - sx, gs.lastHitY ?? 120, 0)
                 else if (ev === 'bit') bursts(8, gs.ship.x - sx, gs.ship.y, 1)
                 else if (ev === 'shield') bursts(14, gs.ship.x - sx, gs.ship.y, 1)
-                else if (ev === 'bigboom') bursts(40, gs.p1 ? gs.p1.x + 30 - sx : gs.dobk ? gs.dobk.x + 60 - sx : 60, 120, 0) // #2911: the tank falls where it stands
+                else if (ev === 'bigboom') bursts(40, gs.p1 ? gs.p1.x + 30 - sx : gs.dobk ? gs.dobk.x + 60 - sx : gs.cyst ? gs.cyst.x + 40 - sx : 60, 120, 0) // #2911: the tank falls where it stands; #11116: the wall dies on its own face
                 else if (ev === 'die') bursts(22, gs.ship.x - sx, gs.ship.y, 2)
                 else if (ev === 'plug') { bursts(6, (gs.lastHitX ?? gs.ship.x + 14) - sx, gs.lastHitY ?? gs.ship.y, 3); bursts(2, (gs.lastHitX ?? gs.ship.x + 14) - sx, gs.lastHitY ?? gs.ship.y, 2) } // #2823: a plugged hunter POPS — cyan ring, white core
                 else if (ev === 'ram') bursts(8, (gs.lastHitX ?? gs.ship.x + 14) - sx, gs.lastHitY ?? gs.ship.y, 0)
@@ -473,6 +487,7 @@ export default function RType() {
             if (gs.p1) drawP1(ctx, gs.p1, gs.camX, gs.tick)
             if (gs.p2) drawP2(ctx, gs.p2, gs.camX, gs.tick)
             if (gs.dobk) drawDobk(ctx, gs.dobk, gs.camX, gs.tick, gs.route) // #2911, #8508: the road's gate wears the wound's carapace
+            if (gs.cyst) drawCyst(ctx, gs.cyst, gs.camX, gs.tick) // #11116: the cave wall — the taken road's leg-2 gate
             for (const e of gs.enemies) {
                 if (e.kind === 'hullseg') drawSeg(ctx, e, gs.camX)
             }
@@ -803,6 +818,11 @@ export default function RType() {
                     snakeExt: gs.dobk ? Math.round((gs.dobk.snakeExt || 0) * 100) / 100 : -1,
                     snakeHeadX: (() => { if (!gs.dobk) return -1; const p = snakeParts(gs.dobk); return p.length ? Math.round(p[0].x - gs.camX) : -1 })(),
                     dkx: gs.dobk ? Math.round(gs.dobk.x - gs.camX) : -1, dkHp: gs.dobk ? gs.dobk.hp : -1, dkDying: gs.dobk ? gs.dobk.dyingT : -9, dkBeyond: gs.dobk && gs.dobk.beyond ? 1 : 0, // #10195 the tank's own truth
+                    // #11116 the cave wall's own truth — QA legs and shots catch the phase mid-cycle
+                    cx: gs.cyst ? Math.round(gs.cyst.x - gs.camX) : -1, cHp: gs.cyst ? gs.cyst.hp : -1, cT: gs.cyst ? gs.cyst.t : -1,
+                    cLid: gs.cyst ? gs.cyst.lid : '-', cSortie: gs.cyst ? gs.cyst.sortie : -1, cDying: gs.cyst ? gs.cyst.dyingT : -9,
+                    cSnake: gs.cyst ? gs.cyst.snake.state : '-',
+                    cSnakeX: (() => { if (!gs.cyst) return -1; const p = cystParts(gs.cyst); return p.length ? Math.round(p[0].x - gs.camX) : -1 })(),
                     bombs: gs.bombs, blasts: gs.blasts.length, // #8854 the purse and the live bursts
                     missiles: gs.missiles.length, shots: gs.shots.length,
                     msls: gs.shots.filter((q) => q.kind === 'm').length, // #8957 the pair in flight
