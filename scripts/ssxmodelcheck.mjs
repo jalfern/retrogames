@@ -721,6 +721,64 @@ r.check('the landscape select column scrolls instead of clipping its header (#10
     !!sel && sel.overflowY !== 'visible' && sel.headerTop >= 0 && sel.scrollable && sel.chipInView === true && sel.hintInView === true,
     sel ? JSON.stringify(sel) : 'no select screen')
 
+// #11187 — compact landscape: the WATCH pill must clear the shell footer band.
+// Round 29's scout (844×390, trusted touch): the corridor pill (#3960's compact
+// placement, bottom 2rem — the footer's own anchor) painted over the
+// JALFERN.COM / SSX footer line: chrome over chrome, both harder to read at a
+// glance than either needs to be. The lift docks the pill in the one clear
+// strip — above the footer text, below the TILT trick row (8.25rem). Two arms
+// read the live DOM mid-run: FULL (footer + VC-bar clearance) and TILT (the
+// centred trick row joins the measurement, and must actually be there). Both
+// arms are red pre-fix on the exact overlap.
+{
+    const pillArm = async (qs, armName) => {
+        const p6 = await browser.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true })
+        p6.on('pageerror', () => { pageErrors++ })
+        await p6.goto(`${URL}&${qs}`, { waitUntil: 'load' })
+        await p6.waitForFunction(() => !!window.__ssxTest, null, { timeout: 15000 })
+        await p6.waitForTimeout(800)
+        await p6.touchscreen.tap(422, 195) // attract: any tap starts
+        for (let i = 0; i < 40; i++) { if ((await p6.evaluate(() => window.__ssxTest.probe().screen)) !== 'attract') break; await p6.waitForTimeout(150) }
+        const card6 = await p6.evaluate(() => { const b = document.querySelector('[data-rider]:not([data-locked])'); if (!b) return null; const rc = b.getBoundingClientRect(); return { x: rc.x + rc.width / 2, y: rc.y + rc.height / 2 } })
+        if (card6) await p6.touchscreen.tap(card6.x, card6.y)
+        await p6.waitForFunction(() => { const q = window.__ssxTest.probe(); return q.screen === 'play' && q.phase === 'run' }, null, { timeout: 20000 }).catch(() => {})
+        await p6.waitForTimeout(900)
+        const g6 = await p6.evaluate(() => {
+            const rc = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } }
+            const ov = (a, b) => (a && b)
+                ? Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y))
+                : 0
+            const footer = document.querySelector('[data-footer="1"]')
+            const parts = [footer?.querySelector('h1'), footer?.querySelector('p')].filter(Boolean).map(rc)
+            const text = parts.length ? { x: Math.min(...parts.map((q) => q.x)), y: Math.min(...parts.map((q) => q.y)), w: Math.max(...parts.map((q) => q.x + q.w)) - Math.min(...parts.map((q) => q.x)), h: Math.max(...parts.map((q) => q.y + q.h)) - Math.min(...parts.map((q) => q.y)) } : null
+            const btns = Array.from(document.querySelectorAll('button'))
+            const pill = rc(btns.find((b) => /WATCH/i.test(b.textContent || '')))
+            const chips = Array.from(document.querySelectorAll('[data-ssx-trick]')).map(rc)
+            // pad leaves, padfitcheck's own skip set: the containers ('1',
+            // actzone, stick, facediamond) would flag everything inside them —
+            // only the leaf targets can cover the pill.
+            const skipVc = new Set(['1', 'actzone', 'stick', 'facediamond'])
+            const leaves = Array.from(document.querySelectorAll('[data-vc]'))
+                .filter((el) => !skipVc.has(el.getAttribute('data-vc')))
+                .map(rc)
+            return {
+                pill,
+                onScreen: !!pill && pill.x >= -1 && pill.y >= -1 && pill.x + pill.w <= innerWidth + 1 && pill.y + pill.h <= innerHeight + 1,
+                footerOverlap: text ? ov(pill, text) : null,
+                chipOverlap: chips.reduce((m, c) => Math.max(m, ov(pill, c)), 0),
+                leafOverlap: leaves.reduce((m, c) => Math.max(m, ov(pill, c)), 0),
+                chipCount: chips.length,
+            }
+        })
+        r.check(`${armName} 844×390: the WATCH pill clears the footer text, the trick row and the pad (#11187)`,
+            !!g6 && g6.onScreen && g6.footerOverlap === 0 && g6.chipOverlap === 0 && g6.leafOverlap === 0 && (armName !== 'TILT' || g6.chipCount > 0),
+            g6 ? JSON.stringify({ onScreen: g6.onScreen, footerOverlap: Math.round(g6.footerOverlap ?? -1), chipOverlap: Math.round(g6.chipOverlap), leafOverlap: Math.round(g6.leafOverlap), chips: g6.chipCount }) : 'no measurement')
+        await p6.close()
+    }
+    await pillArm('touchpad=1', 'FULL')
+    await pillArm('touchpad=1&padtype=tilt', 'TILT')
+}
+
 r.check('zero page errors', pageErrors === 0, String(pageErrors))
 await page.close()
 await page2.close()

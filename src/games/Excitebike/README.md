@@ -115,6 +115,44 @@ faster heat.
 
 ## Honest gaps
 
+- **CLOSED by #11216 (2026-12-25):** SCOUT ROUND 1 (slot e)'s top gap —
+  **SELECTION A — the solo run**. The original's first-listed mode (Excitebike,
+  Nintendo, 1984) rides the course ALONE: two solo laps against the clock with
+  the first- and third-place target times displayed on screen, third or better
+  to move on. This port's splash went straight from the roster to a five-rival
+  race; there was no way to ride a course against its targets. Landed: a
+  splash fork (`M`, and a MODE pad button on phones) between SELECTION A —
+  SOLO RUN and SELECTION B — RACE; `makeGame(track, {solo})` fields no pack
+  (`rivals: []`, rank 1); a ridden clock (`rt`, held at zero by the countdown
+  gate) with the course's targets measured off the autopilot's own proven pace
+  (`SOLO_TARGETS`: gold = the perfect line, third = the port's ledger at
+  gold + 15%); a HUD pod (SOLO chip + `1st …s · 3rd …s` + the live `T`); and
+  an over-screen verdict (THIRD OR BETTER / MISSED THE THIRD TARGET / no
+  target on a custom). The league seat is untouched (five rivals, byte-identical
+  finish law — the verdict is an extra field, not a fork). Proven by
+  excitecheck's SELECTION A block (+17: target pairs monotone per course, the
+  pack gate, the countdown-held clock, the pure judge law, the soloed proven
+  run finishing inside the target, the league finish carrying no verdict, three
+  source pins) and driven live: desktop M + seat + pod + verdict, phone MODE
+  tap flipping the selection, 0 pageerrors.
+- **SCOUT ROUND 1 — the phone ride is untaught.** The rendered phone pad is
+  the floating STICK: an invisible left-half well plus GEAR/FIRE — a static
+  thumb-hold on it produces zero throttle (measured: 2.5 s hold, v=0); the gas
+  is touch-and-drag-up, the lines stick-left/right, the brake stick-down.
+  Nothing on the splash or in the race teaches that, and this README's own
+  control line describes "up/down arrows" the rendered pad does not have. A
+  first-time phone player opens to an empty left half and two buttons.
+- **SCOUT ROUND 1 — the design bay is a sixth of the original's vocabulary.**
+  Design mode placed nineteen course elements (A–S); the bay stamps six kinds
+  (RAMP STEP WHOOPS MUD WATER BOOST). What a designer can build is a fraction
+  of what the original let builders place — the missing kinds are the walls,
+  fires and slicks the nineteen included.
+- **SCOUT ROUND 1 — the phone splash header stacks the game name three times.**
+  At 390×844 the app footer line, the red wordmark and the grey subtitle land
+  in one ~60 px band and read as duplicated text ("EXCITEBIKE" twice in a
+  row); desktop keeps the name once. A readability problem at phone size, not
+  a mechanics one.
+
 - **CLOSED by #2457:** the lane axis landed — ←/→ steer a continuous lateral
   line, every contact law is same-line gated (crossing a body on another
   line is a clean draft, and flyby only pays when you cross THEIR body),

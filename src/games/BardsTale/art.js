@@ -21,6 +21,16 @@ function shade(hex, k) {
     return `rgb(${r},${g},${b})`
 }
 
+// Blend two hex colours — the torch pool tints near faces toward amber without
+// disturbing the floor's own palette (#11196).
+function mix(a, b, k) {
+    const na = parseInt(a.slice(1), 16), nb = parseInt(b.slice(1), 16)
+    const r = Math.round(((na >> 16) & 255) * (1 - k) + ((nb >> 16) & 255) * k)
+    const g = Math.round(((na >> 8) & 255) * (1 - k) + ((nb >> 8) & 255) * k)
+    const bl = Math.round((na & 255) * (1 - k) + (nb & 255) * k)
+    return `#${((r << 16) | (g << 8) | bl).toString(16).padStart(6, '0')}`
+}
+
 // Stable per-column grain/jitter — never shimmers, never Math.random. Used as a
 // deterministic texture on the raycast walls so corridors read as stone, not paint.
 function grainHash(x, y, z) {
@@ -35,6 +45,12 @@ export function drawDungeon(ctx, st, t) {
     const pal = st.map.palette
     const horizon = Math.round(VH * 0.44)
     const bob = Math.sin(t / 260) * 2
+    // #11196 torch language: the corridor wears a light source. A flickering
+    // warm pool wraps the near faces (amber mix + lifted value) and falls off
+    // with range; the masonry joints take the contrast to read at play scale.
+    // Before this the signature view was one flat brown plane at every range.
+    const flick = 0.9 + 0.1 * (Math.sin(t / 95) * 0.6 + Math.sin(t / 41 + 1.7) * 0.4)
+    const TORCH = '#ffb066'
 
     // ceiling + floor
     const cg = ctx.createLinearGradient(0, 0, 0, horizon)
@@ -131,8 +147,10 @@ export function drawDungeon(ctx, st, t) {
         // square faces keep the full amplitude.
         const grainAmp = facing > 0.5 ? 0.28 : 0.10
         const grain = 1 - grainAmp / 2 + grainHash(mapX, mapY, side) * grainAmp
-        const lit = Math.max(0.35, 1 - dist / range) * grain
+        const lit = Math.max(0.3, 1 - dist / range) * grain * flick
         const base = side === 1 ? pal.wall : pal.wallLit
+        // the torch pool: nearest faces catch amber, deep faces stay cool
+        const face = dist < 4 ? mix(base, TORCH, (1 - dist / 4) * 0.3 * flick) : base
         const x = Math.floor(s * colW)
         const w = Math.ceil(colW) + 1
         const hI = Math.max(1, Math.round(lineH))
@@ -168,7 +186,7 @@ export function drawDungeon(ctx, st, t) {
             // not a gradient — quantised flats with per-brick tint jitter read as
             // brickwork at a glance, where the old single gradient read as one
             // smooth plane.
-            ctx.fillStyle = shade(base, lit * 0.5)
+            ctx.fillStyle = shade(face, lit * 0.42)
             ctx.fillRect(x, top, w, hI)
             // #5263: on grazing faces the per-block bias and per-brick jitter
             // stripe-read between neighbouring blocks; wear them down there too
@@ -196,9 +214,9 @@ export function drawDungeon(ctx, st, t) {
                 // #8013: the torch rise across courses steps too on a sloped
                 // face; scale it with the same wear as the jitter so grazing
                 // walls shade smoothly instead of banding.
-                const tint = lit * (0.88 + (c / (courses + 1)) * 0.22 * wear + blockBias
+                const tint = lit * (0.88 + (c / (courses + 1)) * 0.3 * wear + blockBias
                     + (grainHash(mapX * 2 + bi, mapY + 7 * c, side + 13) - 0.5) * 0.16 * wear)
-                ctx.fillStyle = shade(base, tint)
+                ctx.fillStyle = shade(face, tint)
                 ctx.fillRect(x, y0, w, bh)
                 // #5513: vertical mortar joint on the one column where the brick
                 // index changes (#5263: gated by brickWear so far/grazing faces,
@@ -207,7 +225,7 @@ export function drawDungeon(ctx, st, t) {
                 const pb = prevWB[c]
                 prevWB[c] = bi
                 if (brickWear && pb >= 0 && pb !== bi) {
-                    ctx.fillStyle = shade(base, lit * 0.5)
+                    ctx.fillStyle = shade(face, lit * 0.42)
                     ctx.fillRect(x, y0, 1, bh)
                 }
             }
@@ -217,18 +235,18 @@ export function drawDungeon(ctx, st, t) {
             colTop[s] = top
             colStep[s] = courseStep
             colCourses[s] = courses
-            colMort[s] = shade(base, lit * 0.5)
+            colMort[s] = shade(face, lit * 0.42)
         } else {
             // far face: flat colour at the block's own grain, like the original
-            ctx.fillStyle = shade(base, lit)
+            ctx.fillStyle = shade(face, lit)
             ctx.fillRect(x, top, w, hI)
         }
         // lighter cap at the top edge of the wall — soft, so faces read as slabs,
         // not as a row of lit pipes
-        ctx.fillStyle = shade(base, lit * 1.28)
+        ctx.fillStyle = shade(face, lit * 1.28)
         ctx.fillRect(x, top, w, capH)
         // dark baseboard at the bottom edge
-        ctx.fillStyle = shade(base, lit * 0.55)
+        ctx.fillStyle = shade(face, lit * 0.55)
         ctx.fillRect(x, top + hI - 3, w, 3)
         // block-corner seam: only where two different blocks meet AND the face
         // nearly squares the view (see facing test above). #6400: drawn on the

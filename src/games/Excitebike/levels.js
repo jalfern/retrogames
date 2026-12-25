@@ -311,6 +311,21 @@ export const nextSel = (i, dir, n = TRACK_COUNT) => ((i + dir) % n + n) % n
 // cap is #2573's measured ceiling (+0.06 — the value that survives every
 // SLACK tax), not a guess. Pure and deterministic: same stamps, same grade.
 export const PACE = { CAP: 0.06, K: 0.10 }   // K = grade lost per px/tick of terrain loss
+
+// #11216 SELECTION A — the solo run's targets, measured off the autopilot's
+// own proven pace (plan().game.tick / 60, solved 2026-12-25): gold is the
+// perfect line, third the port's ledger at gold + 15% — the pace a competent
+// human packs third at. The original showed the first- and third-place times
+// on screen and asked for third or better to move on. Customs carry no
+// targets — the league's book is the league's.
+export const SOLO_TARGETS = [
+    { gold: 42.7, third: 49.1 },   // MOTOCROSS    (2561t)
+    { gold: 43.3, third: 49.8 },   // SUPERCROSS   (2600t)
+    { gold: 43.1, third: 49.6 },   // SAND CROSS   (2587t)
+    { gold: 43.0, third: 49.4 },   // SLALOM CROSS (2581t)
+    { gold: 42.1, third: 48.4 },   // BIG AIR      (2524t)
+    { gold: 44.6, third: 51.3 },   // K.O. CROSS   (2676t)
+]
 export function paceOfBuilt(t) {
     let loss = 0, n = 0
     for (let x = 0; x < LAP; x += 8) { loss += Math.max(0, 5 - rivalSpeed(t, x, 5)); n++ }

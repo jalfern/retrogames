@@ -15,8 +15,8 @@
 //   npm run excitecheck -- --mutate   # re-break the load-bearing rules; a
 //                                     # surviving mutant means a check died
 import { readFileSync } from 'node:fs'
-import { makeGame, step, stateHash, CFG } from '../src/games/Excitebike/sim.js'
-import { track, groundY, featureAt, LAP, MUD, WATER, BOOST, TRACK_COUNT, nextSel, trackName, buildTrack, registerCustom, customCount, TRANSIENT, setTestTrack, clearTestTrack, hasTestTrack, ownTerrain, PACE } from '../src/games/Excitebike/levels.js'
+import { makeGame, step, stateHash, CFG, soloJudge } from '../src/games/Excitebike/sim.js'
+import { track, groundY, featureAt, LAP, MUD, WATER, BOOST, TRACK_COUNT, nextSel, trackName, buildTrack, registerCustom, customCount, TRANSIENT, setTestTrack, clearTestTrack, hasTestTrack, ownTerrain, PACE, SOLO_TARGETS } from '../src/games/Excitebike/levels.js'
 import { plan, decide } from '../src/games/Excitebike/planner.js'
 import { compileCustom, auditCustomData, encodeCustom, decodeCustom, fitsAt, stampAt, SPAN, EDGE, STAMP_KINDS, CUSTOM_KEY, CUSTOM_MAX, LAPS_DEFAULT, LAPS_MIN, LAPS_MAX, lapsOf, TOOLS, NAME_MAX, NAME_WHEEL, pushName, popName, designName, lapLabel, overBookLabel, lapCycle, badgeCompact, lapTipFor, LAP_TIP, BOB_TICKS, bikeBob, KIND_COLOR, toolLabelColor } from '../src/games/Excitebike/custom.js'
 import { demoSeats, demoSeatTrack, demoSeatLabel, demoSeatName, COPY_BELOW } from '../src/games/Excitebike/attract.js'
@@ -110,6 +110,41 @@ section('SPLASH (the roster of six — the NES menu law, #2563)')
 }
 
 // --------------------------------------------------- the campaign + the ledger ----
+section('SELECTION A — THE SOLO RUN (the original\'s first mode, #11216)')
+{
+    // The targets: one pair per shipped course, third slower than gold.
+    ok(SOLO_TARGETS.length === TRACK_COUNT, 'a target pair for every shipped course')
+    for (let i = 0; i < TRACK_COUNT; i++) ok(SOLO_TARGETS[i].third > SOLO_TARGETS[i].gold, `course ${i + 1}: the third target must sit behind the gold`)
+    // The seat law: a solo seat fields no pack; the league seat keeps its five.
+    const s = makeGame(0, { solo: true })
+    ok(s.solo === true && s.rivals.length === 0 && s.rank === 1, 'a solo seat fields no pack and ranks first')
+    ok(makeGame(0, {}).rivals.length === 5 && makeGame(0, {}).solo === false, 'the league seat is untouched (five rivals, no solo flag)')
+    // The solo clock starts at GO: the countdown gate holds it.
+    const s2 = makeGame(1, { solo: true })
+    for (let k = 0; k < CFG.count; k++) step(s2, {})
+    ok(s2.rt === 0, 'the countdown gate holds the solo clock at zero')
+    for (let k = 0; k < 5; k++) step(s2, { g: true })
+    ok(s2.rt === 5, 'rt counts only the ticks the bike rides (5 past GO)')
+    // The judge law, pure: inside third / outside / no targets.
+    ok(soloJudge(43 * 60, { gold: 42.7, third: 49.1 }) === 'third', 'a run inside the third target takes the verdict')
+    ok(soloJudge(50 * 60, { gold: 42.7, third: 49.1 }) === 'miss', 'a run past the third target misses it')
+    ok(soloJudge(10 * 60, undefined) === null, 'a course without targets gets no verdict')
+    // The proven run, soloed end to end: it finishes and takes the third.
+    const r = plan({ track: 0 })
+    const s3 = makeGame(0, { solo: true })
+    for (const inp of r.script) step(s3, inp)
+    ok(s3.end === 'win' && s3.soloVerdict === 'third', `the soloed proven run finishes inside the target (${s3.end}/${s3.soloVerdict}, rt ${s3.rt})`)
+    // The league's finish law is shared, not forked: same run, pack fields.
+    const s4 = makeGame(0, {})
+    for (const inp of r.script) step(s4, inp)
+    ok(s4.end === 'win' && s4.soloVerdict === null && s4.solo === false, 'the league finish carries no solo verdict')
+    // Source pins: the wiring excitecheck cannot drive.
+    const simSrc = readFileSync(new URL('../src/games/Excitebike/sim.js', import.meta.url), 'utf8')
+    ok(simSrc.includes('rivals: opts.solo ? [] : RIVALS.map'), 'the pack gate rides opts.solo in the source')
+    ok(simSrc.includes('g.soloVerdict = soloJudge(g.rt, SOLO_TARGETS[g.track])'), 'the line judges the run against the course targets')
+    ok(simSrc.includes('g.rt++'), 'rt ticks with the ridden clock')
+}
+
 section('THE CAMPAIGN (the autopilot = the attract demo) + LEDGER')
 const t0 = Date.now()
 const runs = []

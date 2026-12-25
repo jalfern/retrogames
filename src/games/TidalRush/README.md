@@ -1379,7 +1379,15 @@ Storm bay, gas held, real sim segments bucketed by airtime:
 
 Honest gaps: the census boundary (6 ticks) is chosen from this measurement,
 not from a law — if the sea's chop scale ever changes, the boundary is one
-constant. The AIR chip still reads my seat only (a CPU send over the bow is
+constant. **#11174 re-measured (2026-12-25, `npm run censusticksprobe` —
+probe-tidal-censusticks.mjs):** a second seed set — 8 seeds never used to
+draw the line, both bays, 3,475 touchdown readings — re-reads the same
+histogram: storm chatter 53.3% (median 1 tick) vs send 46.7% (median 38
+ticks), the 4–9-tick boundary band 1.8% of landings (sunny 4.3%); the pin
+set reproduces the original read (storm band 2.8%, send median 38). The
+6-tick line sits in the valley on unseen seeds — "one measurement set" is
+now two; re-anchor SEND_TICKS only if the sea's chop scale ever moves.
+The AIR chip still reads my seat only (a CPU send over the bow is
 silent by design). Arming (#6570) untouched.
 
 ## Rung 28 — hop visibility: the wake carries the cost (#6168)

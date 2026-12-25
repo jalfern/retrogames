@@ -19,7 +19,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { W, H, makeGame, step, stateHash, CFG } from './sim.js'
-import { track, groundY, LAP, MUD, WATER, BOOST, nextSel, TRACK_COUNT, trackName, trackBite, buildTrack, registerCustom, customCount, TRANSIENT, setTestTrack, clearTestTrack, ownTerrain } from './levels.js'
+import { track, groundY, LAP, MUD, WATER, BOOST, nextSel, TRACK_COUNT, trackName, trackBite, buildTrack, registerCustom, customCount, TRANSIENT, setTestTrack, clearTestTrack, ownTerrain, SOLO_TARGETS } from './levels.js'
 import { TOOLS, SPAN, CUR_STEP, CUSTOM_KEY, CUSTOM_MAX, LAPS_DEFAULT, LAPS_MIN, LAPS_MAX, lapsOf, compileCustom, auditCustomData, fitsAt, stampAt, stampShape, encodeCustom, decodeCustom, NAME_MAX, NAME_WHEEL, pushName, popName, designName, lapCycle, overBookLabel, lapTipFor, LAP_TIP, LAP_TIP_KEY, badgeCompact, bikeBob, KIND_COLOR, toolLabelColor } from './custom.js'
 import { plan, decide } from './planner.js'
 import { PRESS, MESSAGES, COPY_BELOW, demoSeats, demoSeatTrack, demoSeatName } from './attract.js'
@@ -98,6 +98,11 @@ const ExcitebikeGame = () => {
     }, [])
     const [paused, setPaused] = useState(false)
     const [end, setEnd] = useState(null)
+    // #11216 SELECTION A/B — the original's menu fork: A rides the course
+    // alone against its targets, B fields the pack. State for the splash's
+    // painted line, ref for the seat closure.
+    const [selMode, setSelMode] = useState('B')
+    const selModeRef = useRef('B')
     const [gear, setGear] = useState('high')
     const [sel, setSel] = useState(0) // #2563: the splash cursor — which of the six you're riding
     const [customs, setCustoms] = useState(0) // #2576: saved EDIT TRACK slots loaded (splash grows)
@@ -293,7 +298,7 @@ const ExcitebikeGame = () => {
             // runs said their distance; a custom off the house book says
             // `CUSTOM 1 · 5 LAPS`. A default-book run stays the plain line.
             const book = ownRef.current ? overBookLabel(gs.track - TRACK_COUNT + 1, gs.laps) : ''
-            setEnd({ win, score: sc, rank: gs.rank, book })
+            setEnd({ win, score: sc, rank: gs.rank, book, solo: gs.solo ? { verdict: gs.soloVerdict, rt: gs.rt, targets: SOLO_TARGETS[gs.track] || null } : null })
             if (win) localStorage.setItem('excitebike.board', JSON.stringify([...board(), { score: sc, date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
             overAtRef.current = performance.now()
             setMode('over')
@@ -1102,7 +1107,12 @@ const ExcitebikeGame = () => {
             lastHud = now
             const h = hudRef.current
             const rank = gs.rank + (['st', 'nd', 'rd'][gs.rank - 1] || 'th')
-            if (h.pos) h.pos.textContent = rank
+            if (h.pos) h.pos.textContent = gs.solo ? 'SOLO' : rank
+            // #11216 the solo pod: the course's targets + the ridden clock.
+            const stg = SOLO_TARGETS[gs.track]
+            if (h.solopod) h.solopod.style.display = gs.solo ? 'block' : 'none'
+            if (h.solotarget) h.solotarget.textContent = stg ? `1st ${stg.gold}s · 3rd ${stg.third}s` : 'NO TARGET — YOUR LINE'
+            if (h.solot) h.solot.textContent = (gs.rt / 60).toFixed(1)
             if (h.lap) h.lap.textContent = `${gs.lap}/${gs.laps}`
             if (h.time) { const s = Math.max(0, gs.clock / 60); h.time.textContent = s.toFixed(1) }
             if (h.gear) h.gear.textContent = gs.gear.toUpperCase()
@@ -1141,7 +1151,7 @@ const ExcitebikeGame = () => {
             // laps proved the pipe). The league (tracks 0-5) has no `laps` key,
             // gets no option, and rides the two-lap book byte-identically.
             const t0 = track(trackIdx)
-            gs = makeGame(trackIdx, { gear: gearRef.current, ...(ownTerrain(trackIdx) && t0 && t0.laps ? { laps: lapsOf(t0.laps) } : {}) })
+            gs = makeGame(trackIdx, { gear: gearRef.current, solo: selModeRef.current === 'A', ...(ownTerrain(trackIdx) && t0 && t0.laps ? { laps: lapsOf(t0.laps) } : {}) })
             watchingRef.current = false; setWatching(false) // #1637 a new race starts in your hands
             bikeMem = { pump: 0 }
             noteAt = gs.tick
@@ -1150,6 +1160,8 @@ const ExcitebikeGame = () => {
             clearJuice()
             keys.g = keys.b = keys.j = keys.l = keys.r = false
             setMode('play')
+            // #11216 the seat says which selection it rode, out loud.
+            if (gs.solo) say('SELECTION A — SOLO RUN · THIRD OR BETTER')
             // #2603 your own design gives you an exit: the pad grows EXIT and Esc
             // walks out mid-race. Tracks 1-6 (the league) keep the full commitment.
             seatOwn(ownTerrain(trackIdx))
@@ -1375,6 +1387,8 @@ const ExcitebikeGame = () => {
                 else if (e.code === 'Digit0') openEdit() // 0 opens the design bay from anywhere on the splash
                 else if (/^Digit[1-6]$/.test(e.code)) { const d = +e.code.slice(5) - 1; if (d < TRACK_COUNT) { selRef.current = d; setSel(d); startPlay(d) } }
                 else if (e.code === 'KeyG') { gearRef.current = gearRef.current === 'high' ? 'low' : 'high'; setGear(gearRef.current); say('GEAR: ' + gearRef.current.toUpperCase()) }
+                // #11216 SELECTION A/B — the original's menu fork, one key.
+                else if (e.code === 'KeyM') { selModeRef.current = selModeRef.current === 'A' ? 'B' : 'A'; setSelMode(selModeRef.current); say(selModeRef.current === 'A' ? 'SELECTION A — SOLO RUN' : 'SELECTION B — RACE'); audioController.playTone(selModeRef.current === 'A' ? 660 : 440, 0.07, 'square', 0.06) }
                 else if (e.code === 'Escape') setMode('attract')
                 return
             }
@@ -1468,6 +1482,8 @@ const ExcitebikeGame = () => {
                 probe: () => ({
                     screen: screenRef.current, tick: gs.tick, track: gs.track, end: gs.end,
                     test: testRide.active, // #2587 riding a draft, not the league
+                    solo: gs.solo, rt: gs.rt, verdict: gs.soloVerdict, // #11216 SELECTION A
+                    selMode: selModeRef.current, // #11216 the splash's painted selection
                     own: ownRef.current, // #2603 own terrain — the pad shows EXIT
                     sel: selRef.current, tracks: TRACK_COUNT, // #2563 splash cursor + roster size
                     customs: customsRef.current, rows: TRACK_COUNT + customsRef.current + 1, // #2576 saved designs + EDIT row
@@ -1619,6 +1635,12 @@ const ExcitebikeGame = () => {
                         TIME <span ref={setHud('time')} className="text-green-300 font-bold">0.0</span>
                     </div>
                     <div className="text-white/80 mt-0.5" style={{ textShadow: '1px 1px #000' }}>SCORE <span ref={setHud('score')}>000000</span></div>
+                    {/* #11216 SELECTION A — the course's targets and the ridden
+                        clock on screen, like the original's first/third times. */}
+                    <div ref={setHud('solopod')} className="text-yellow-200 mt-0.5" style={{ textShadow: '1px 1px #000', display: 'none' }}>
+                        <span ref={setHud('solotarget')}>1st 42.7s · 3rd 49.1s</span>
+                        <br />T <span ref={setHud('solot')}>0.0</span>
+                    </div>
                 </div>
                 {/* speed dial + heat pod (right) */}
                 <div className="absolute flex flex-col items-center gap-1" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: `calc(0.75rem + var(--sar, 0px) + ${rail}px)` }}>
@@ -1690,6 +1712,10 @@ const ExcitebikeGame = () => {
                             viewport so it always sits clear BETWEEN the corner buttons. */}
                         <h1 data-wordmark className="font-black tracking-tight" style={{ color: '#e40000', fontSize: 'clamp(1rem, 3.5vw, 1.5rem)', textShadow: '2px 2px 0 #ffe23f, 3px 3px 0 #000' }}>EXCITEBIKE</h1>
                         <div className="mt-1 text-white/70 font-mono text-[10px] tracking-[0.4em]">TRACKS</div>
+                        {/* #11216 SELECTION A/B — the original's menu fork, painted. */}
+                        <div data-sel-mode className={`mt-1 font-mono text-[10px] tracking-[0.25em] ${selMode === 'A' ? 'text-yellow-300' : 'text-white/55'}`}>
+                            {selMode === 'A' ? 'SELECTION A — SOLO RUN · TARGETS ON THE HUD' : 'SELECTION B — RACE · FIVE RIVALS'} · M SWITCHES
+                        </div>
                     </div>
                     <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 flex flex-col items-center gap-1 pointer-events-none font-mono">
                         {[...Array(TRACK_COUNT + customs)].map((_, i) => {
@@ -1732,7 +1758,7 @@ const ExcitebikeGame = () => {
                             <span className="w-32 text-left font-bold">DESIGN TRACK</span>
                             <span className="text-[11px] leading-none text-cyan-300" aria-label="design your own course">✎ 0</span>
                         </div>
-                        <div className="mt-3 text-[10px] text-cyan-200/90 tracking-widest animate-pulse">ENTER RIDES · 1-6 FAST · 0 EDIT · G GEAR ({gear.toUpperCase()})</div>
+                        <div className="mt-3 text-[10px] text-cyan-200/90 tracking-widest animate-pulse">ENTER RIDES · 1-6 FAST · 0 EDIT · G GEAR ({gear.toUpperCase()}) · M SELECTION</div>
                         <div className="text-[10px] text-white/45 tracking-widest">↑↓ PICK COURSE · ESC BACK</div>
                     </div>
                 </>
@@ -1747,8 +1773,18 @@ const ExcitebikeGame = () => {
 
             {screen === 'over' && end && (
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-yellow-50 font-mono px-6">
-                    <h2 className={`text-4xl font-black mb-1 ${end.win ? 'text-green-300' : 'text-red-400'}`}>{end.win ? 'FIRST PLACE!' : 'GAME OVER'}</h2>
+                    <h2 className={`text-4xl font-black mb-1 ${end.win ? 'text-green-300' : 'text-red-400'}`}>{end.win ? (end.solo ? 'RUN COMPLETE!' : 'FIRST PLACE!') : 'GAME OVER'}</h2>
                     <p className="text-lg mb-3">{end.score} pts {end.win ? `· finished ${end.rank}${['st', 'nd', 'rd'][end.rank - 1] || 'th'}` : '· the clock ran out'}</p>
+                    {/* #11216 SELECTION A — the verdict against the targets. */}
+                    {end.solo && (
+                        <p data-solo-verdict className="text-sm mb-2 text-yellow-200 font-mono">
+                            {end.solo.verdict === 'third'
+                                ? `SOLO · THIRD OR BETTER — ${(end.solo.rt / 60).toFixed(1)}s inside the ${end.solo.targets ? end.solo.targets.third : '?'}s target`
+                                : end.solo.verdict === 'miss'
+                                    ? `SOLO · MISSED THE THIRD TARGET — ${(end.solo.rt / 60).toFixed(1)}s`
+                                    : `SOLO · ${(end.solo.rt / 60).toFixed(1)}s — NO TARGET FOR THIS COURSE`}
+                        </p>
+                    )}
                     {/* #2632 item 1: the NES edit runs announced their distance —
                         a custom off the house book names its seat and length. */}
                     {end.book && <p className="-mt-2 mb-3 text-xs font-bold tracking-[0.25em] text-orange-300" data-over-book={end.book}>{end.book}</p>}
@@ -1767,7 +1803,7 @@ const ExcitebikeGame = () => {
                 esc-to-the-bay laws already honor. The TEST badge calls it ABANDON
                 (#2573), a splash-seated design calls it EXIT (#2603 ownTerrain);
                 the league's pad stays byte-unchanged — tracks 1-6 commit. */}
-            <VirtualControls visible={(play || screen === 'tracks' || screen === 'edit') && !paused} secondAction={screen === 'edit' ? { label: 'DEL', code: 'Backspace' } : null} thirdAction={play && ownRide ? { label: testing ? 'ABANDON' : 'EXIT', code: 'Escape' } : null} />
+            <VirtualControls visible={(play || screen === 'tracks' || screen === 'edit') && !paused} secondAction={screen === 'edit' ? { label: 'DEL', code: 'Backspace' } : null} thirdAction={screen === 'tracks' ? { label: 'MODE', code: 'KeyM' } : play && ownRide ? { label: testing ? 'ABANDON' : 'EXIT', code: 'Escape' } : null} />
         </div>
     )
 }

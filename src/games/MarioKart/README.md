@@ -203,5 +203,10 @@ banks nothing.
   progress), gold for the leader, your row in white (the COMET DRIFT #10157
   family). Draw-only; the sim still freezes at `g.end`, pinned streams
   byte-identical.
-- **No course music** (scout round 1): the SNES cart loops a per-course tune
-  under the race; ours carries the engine note and the event SFX in silence.
+- ~~**No course music**~~ **CLOSED by #11165 item 8**: the race now carries an
+  original F-major course bed (`MUSIC.mkcourse` — the header law keeps the
+  SNES cart's own tunes out; I–V–vi–IV pump over a root/fifth bass with a dry
+  kick-snare drive). It drops at GO (the CometDriftHD seam), glides with kart
+  speed via the `setMusicStep` race seam (grass drags it, a mushroom screams
+  it), and the checkered flag stops it — win, loss, or unmount (#2336: the bed
+  belongs to the run). Per-course tunes wait on the cup ladder (item 3).

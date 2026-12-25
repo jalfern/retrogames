@@ -75,6 +75,7 @@
     "hoptellprobe": "node scripts/probe-tidal-hoptell.mjs",
     "hopprobe": "node scripts/probe-tidal-hop.mjs",
     "slamreadprobe": "node scripts/probe-tidal-slamread.mjs",
+    "censusticksprobe": "node scripts/probe-tidal-censusticks.mjs",
     "contactcensus": "node scripts/probe-tidal-contact-census.mjs",
     "volcanocheck": "node scripts/volcanocheck.mjs",
     "creditscheck": "node scripts/creditscheck.mjs",
