@@ -100,11 +100,11 @@ export const FLOORS = [
 const idx = (x, y) => y * SIZE + x
 
 // The solver's own legal walk, stone by stone (solver.js `toward`: BFS seeded
-// AT THE GOALS, direction order DX/DY = E,S,W,N — mirrored here because sim.js
-// owns those vectors and dungeon.js may not import in a circle). The campaign
-// proof and every slack re-proof walk exactly this line; a trap under it would
-// tax a proof that shipped as proof. tendsppcheck re-walks it independently
-// and pins the overlap at zero (#11034).
+// AT THE GOALS, direction order d=0..3 = E,S,W,N — mirrored here because
+// sim.js owns those vectors and dungeon.js may not import in a circle). The
+// campaign proof and every slack re-proof walk exactly this line; a trap under
+// it would tax a proof that shipped as proof. tendsppcheck re-walks it
+// independently and pins the overlap at zero (#11034).
 function solverPath(grid, gx, gy) {
     const prev = new Int32Array(SIZE * SIZE).fill(-2)   // -2 = unvisited, -1 = root
     const s = idx(gx, gy)
@@ -112,7 +112,7 @@ function solverPath(grid, gx, gy) {
     const q = [[gx, gy]]
     for (let qi = 0; qi < q.length; qi++) {
         const [cx, cy] = q[qi]
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
             const nx = cx + dx, ny = cy + dy
             const t = idx(nx, ny)
             if (nx < 0 || ny < 0 || nx >= SIZE || ny >= SIZE || grid[t] === 1 || prev[t] !== -2) continue

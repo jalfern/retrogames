@@ -18,7 +18,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { CFG, makeRun, step, stateHash, SIZE, xpNext, purse, canBuy, servicePrice, createPriceFor, isVacant, padB, BUILDINGS, SERVICES, SPELLS, CLASSES, ALIGN_ORDER, canCast, DX as DXC, DY as DYC, automapRing, automapShade, RIM_STREET, rimBlocked, rimDoorAt, makeRimFolk, rimFolkAt, rimFolkShares, RIM_FOLK_NAMES, RIM_FLAMES, RIM_WELL_FLAME, rimFlame, RIM_WIND, rimWind, rimWellNear, RIM_CUT, rimCut, rimTrail, patrolPacks } from '../src/games/TenDeep/sim.js'
+import { CFG, makeRun, step, stateHash, cloneState, SIZE, xpNext, purse, canBuy, servicePrice, createPriceFor, isVacant, padB, BUILDINGS, SERVICES, SPELLS, CLASSES, ALIGN_ORDER, canCast, DX as DXC, DY as DYC, automapRing, automapShade, RIM_STREET, rimBlocked, rimDoorAt, makeRimFolk, rimFolkAt, rimFolkShares, RIM_FOLK_NAMES, RIM_FLAMES, RIM_WELL_FLAME, rimFlame, RIM_WIND, rimWind, rimWellNear, RIM_CUT, rimCut, rimTrail, patrolPacks } from '../src/games/TenDeep/sim.js'
 import { RACES, ALIGNMENTS, compose, classOk, rollCandidates } from '../src/games/TenDeep/people.js'
 import { genFloor, FLOORS, MOBS } from '../src/games/TenDeep/dungeon.js'
 import { solveRun, nextAction } from '../src/games/TenDeep/solver.js'
@@ -412,9 +412,38 @@ for (let fi = 0; fi < FLOORS.length; fi++) {
         ok(Array.isArray(a.group) && a.group.length >= 1 && a.group.every((k) => MOBS[k]), `floor ${fi}: ambush ${a.id} does not name real monsters`)
         ok(!(d.throne && a.x === d.throne.x && a.y === d.throne.y), `floor ${fi}: ambush stacked on the throne`)
     }
+    // #11034 — THE PLATES: an independent goal-seeded BFS (the solver's true
+    // expansion order, E,S,W,N — the mirror law dungeon.js states it must not
+    // import in a circle) re-walks the proven line, and every plate must sit
+    // OFF it: a proof that steps on a plate is a proof that ships taxed.
+    const goalPrev = new Map([[goal.y * SIZE + goal.x, null]])
+    const gq = [[goal.x, goal.y]]
+    for (let qi = 0; qi < gq.length; qi++) {
+        const [cx, cy] = gq[qi]
+        for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+            const nx = cx + dx, ny = cy + dy
+            const t = ny * SIZE + nx
+            if (nx >= 0 && ny >= 0 && nx < SIZE && ny < SIZE && d.grid[t] === 0 && !goalPrev.has(t)) { goalPrev.set(t, [cx, cy]); gq.push([nx, ny]) }
+        }
+    }
+    const onPath = new Set()
+    ok(goalPrev.has(d.entrance.y * SIZE + d.entrance.x), `floor ${fi}: the goal-seeded audit BFS cannot see the entrance — the off-path law is unphrased`)
+    let pk = d.entrance.y * SIZE + d.entrance.x
+    onPath.add(pk)
+    while (goalPrev.has(pk) && goalPrev.get(pk) != null) { pk = goalPrev.get(pk); onPath.add(pk) }
+    for (const t of d.trapCells) {
+        ok(!d.wall(t.x, t.y), `floor ${fi}: trap at (${t.x},${t.y}) planted inside a wall`)
+        ok(seen.has(t.y * SIZE + t.x), `floor ${fi}: trap at (${t.x},${t.y}) is unreachable`)
+        ok(!used.has(t.y * SIZE + t.x), `floor ${fi}: trap stacked on another special tile`)
+        used.add(t.y * SIZE + t.x)
+        ok(Number.isInteger(t.dmg) && t.dmg >= 4 && t.dmg <= 12, `floor ${fi}: trap damage ${t.dmg} outside the 4..12 band`)
+        ok(!onPath.has(t.y * SIZE + t.x), `floor ${fi}: trap at (${t.x},${t.y}) sits on the solver's proven path — a proof would step on it`)
+    }
+    ok(d.trapCells.length === (FLOORS[fi].traps || 0), `floor ${fi}: trap count drifted (${d.trapCells.length} placed, ${FLOORS[fi].traps} authored)`)
     const again = genFloor(fi)
     ok(Buffer.compare(Buffer.from(d.grid), Buffer.from(again.grid)) === 0, `floor ${fi}: the seed does not regenerate identically`)
-    console.log(`  ..    floor ${fi}: ${openN} open cells, reach ${seen.size}, goal at (${goal.x},${goal.y}), ${d.pots.length} potions, ${d.springs.length} springs, ${d.ambushes.length} ambushes`)
+    ok(JSON.stringify(d.trapCells) === JSON.stringify(again.trapCells), `floor ${fi}: the plates do not regenerate identically`)
+    console.log(`  ..    floor ${fi}: ${openN} open cells, reach ${seen.size}, goal at (${goal.x},${goal.y}), ${d.pots.length} potions, ${d.springs.length} springs, ${d.ambushes.length} ambushes, ${d.trapCells.length} plates`)
 }
 
 // ------------------------------------------------------------------ engine pins ----
@@ -634,6 +663,89 @@ section('ENGINE PINS')
         run(g, 'cast heal')
         ok(g.party.reduce((n, p) => n + p.mp, 0) === mpTot - SPELLS.heal.cost, `heal did not spend exactly ${SPELLS.heal.cost} MP in total`)
         ok(g.party.some((p, i) => p.hp > before[i]), 'heal did not mend anyone — the mob merely bit while nobody healed')
+    }
+    // 11. #11034 — THE PLATES: a real step onto an armed plate fires it once,
+    //     under the REAR of the column, at the tile's own seeded bite, booked
+    //     to the ledger, and disarmed. The step is taken with the real movement
+    //     law — the pins never teleport onto a plate and call it a trigger.
+    {
+        // stand on an open neighbour of the plate, facing it
+        const standOn = (g, plate) => {
+            for (let d = 0; d < 4; d++) {
+                const nx = plate.x - DXC[d], ny = plate.y - DYC[d]
+                if (!g.map.wall(nx, ny)) { g.x = nx; g.y = ny; g.dir = d; return true }
+            }
+            return false
+        }
+        // a. trigger + booking + the rear law + disarm — one real step
+        const g = makeRun()
+        step(g, 'down')
+        const plate = g.map.trapCells[0]
+        const pk = plate.y * SIZE + plate.x
+        ok(g.traps.has(pk), `enterFloor did not arm the floor's plates (${g.traps.size} armed on DEEP 1)`)
+        ok(standOn(g, plate), `plate (${plate.x},${plate.y}) has no open neighbour — an unreachable plate is a placement failure`)
+        const rear = g.party[g.party.length - 1]
+        const hpB = rear.hp
+        const ev = run(g, 'fwd')
+        const te = ev.find((e) => e.type === 'trap')
+        ok(g.x === plate.x && g.y === plate.y, `the step landed at (${g.x},${g.y}), not on the plate (${plate.x},${plate.y})`)
+        ok(!!te && te.dmg === plate.dmg && te.who === rear.name, `trap event wrong: ${JSON.stringify(te)} — want dmg=${plate.dmg} who=${rear.name}`)
+        ok(rear.hp === hpB - Math.min(plate.dmg, hpB), `the rear hero took ${hpB - rear.hp} — want ${Math.min(plate.dmg, hpB)} (the tile's own bite, capped at what it had)`)
+        ok(g.ledger.trapHits === 1 && g.ledger.taken === Math.min(plate.dmg, hpB), `ledger booked trapHits=${g.ledger.trapHits} taken=${g.ledger.taken} — want 1 / ${Math.min(plate.dmg, hpB)}`)
+        ok(!g.traps.has(pk), 'the plate did not disarm on trigger')
+        // b. the disarmed plate is quiet when stepped on again
+        standOn(g, plate)
+        const takenB = g.ledger.taken
+        const ev2 = run(g, 'fwd')
+        ok(!ev2.some((e) => e.type === 'trap'), 'the disarmed plate fired again — a plate is one-shot')
+        ok(g.ledger.taken === takenB && g.ledger.trapHits === 1, 'the quiet re-step still booked the ledger')
+        // c. the rear law under attrition: with the front of the column dead,
+        //    the plate still bites the LAST living hero
+        const g2 = makeRun()
+        step(g2, 'down')
+        const p2 = g2.map.trapCells[0]
+        ok(standOn(g2, p2), 'the attrition plate has no open neighbour')
+        g2.party[0].alive = false; g2.party[0].hp = 0
+        g2.party[1].alive = false; g2.party[1].hp = 0
+        const rear2 = g2.party[g2.party.length - 1]
+        const te3 = run(g2, 'fwd').find((e) => e.type === 'trap')
+        ok(!!te3 && te3.who === rear2.name, `the plate bit ${te3 && te3.who} — want the rear of the column (${rear2.name}); damage spreads forward as the party shrinks`)
+        // d. the overkill cap + the last-hero law, strict: a 3-hp rear hero
+        //    bitten for more books exactly 3, falls, and the run ends
+        const g3 = makeRun()
+        step(g3, 'down')
+        const p3 = g3.map.trapCells.find((t) => t.dmg > 3)
+        ok(!!p3, 'DEEP 1 has no plate that bites harder than 3 — the overkill cap is unphrasable')
+        ok(standOn(g3, p3), 'the cap plate has no open neighbour')
+        g3.party.forEach((h, i) => { if (i < g3.party.length - 1) { h.alive = false; h.hp = 0 } })
+        const last3 = g3.party[g3.party.length - 1]
+        last3.hp = 3
+        g3.strict = true
+        const ev4 = run(g3, 'fwd')
+        const te4 = ev4.find((e) => e.type === 'trap')
+        ok(!!te4 && te4.dmg === 3, `overkill booked ${te4 && te4.dmg} on a 3-hp hero — want exactly 3`)
+        ok(last3.hp === 0 && !last3.alive, 'the 3-hp hero did not fall to the plate')
+        ok(ev4.some((e) => e.type === 'fall' && e.who === last3.name), 'no fall event for the hero the plate killed')
+        ok(g3.mode === 'over' && g3.end === 'dead', `the strict run did not end on the last hero's fall: mode=${g3.mode} end=${g3.end}`)
+        // e. the same fall on a non-strict run: the bodies return to THE RIM
+        const g4 = makeRun()
+        step(g4, 'down')
+        const p4 = g4.map.trapCells.find((t) => t.dmg > 3)
+        ok(standOn(g4, p4), 'the wipe plate has no open neighbour')
+        g4.party.forEach((h, i) => { if (i < g4.party.length - 1) { h.alive = false; h.hp = 0 } })
+        g4.party[g4.party.length - 1].hp = 3
+        const ev5 = run(g4, 'fwd')
+        const wiped = g4.mode === 'town' && g4.wipe
+        const broke = g4.mode === 'over' && g4.end === 'dead' && purse(g4) < CFG.hireCost
+        ok(wiped || broke, `the non-strict fall did not return the bodies to the RIM: mode=${g4.mode} end=${g4.end} wipe=${g4.wipe}`)
+        ok(ev5.some((e) => e.type === 'wipe' || e.type === 'fall'), 'the last-hero fall booked nothing at all')
+        // f. cloneState carries the armed set — and does not share it
+        const g5 = makeRun()
+        step(g5, 'down')
+        const c5 = cloneState(g5)
+        ok(c5.traps.size === g5.traps.size && [...c5.traps].every((t) => g5.traps.has(t)), 'cloneState lost the armed plates')
+        c5.traps.delete([...c5.traps][0])
+        ok(g5.traps.size !== c5.traps.size, 'cloneState shares the plate set with the original')
     }
 }
 
@@ -1494,6 +1606,30 @@ section('DETERMINISM')
     let t = 0
     while (!g4.end && t < a.script.length) step(g4, a.script[t++])
     ok(g4.end === 'win', `the recorded command stream replayed to ${g4.end}, not win`)
+    // #11034 — the campaign proof never meets a plate: the off-path placement
+    // law, witnessed by the proof itself rather than by the mirror that states it
+    ok(proven.ledger.trapHits === 0, `the campaign proof stepped on ${proven.ledger.trapHits} plate(s) — the off-path law failed in practice`)
+    // plates ride the hash: armed vs disarmed must not hash alike, and two
+    // identical plate-stepping runs must replay to the same hash
+    {
+        const h1 = makeRun(); step(h1, 'down')
+        const h2 = makeRun(); step(h2, 'down')
+        h2.traps.delete([...h2.traps][0])
+        ok(stateHash(h1) !== stateHash(h2), 'stateHash ignores the armed plates')
+        const walkOnto = (gg) => {
+            const plate = gg.map.trapCells[0]
+            for (let d = 0; d < 4; d++) {
+                const nx = plate.x - DXC[d], ny = plate.y - DYC[d]
+                if (!gg.map.wall(nx, ny)) { gg.x = nx; gg.y = ny; gg.dir = d; step(gg, 'fwd'); return true }
+            }
+            return false
+        }
+        const h3 = makeRun(); step(h3, 'down')
+        const h4 = makeRun(); step(h4, 'down')
+        ok(walkOnto(h3) && walkOnto(h4), 'the plate replay had no open neighbour to step from')
+        ok(stateHash(h3) === stateHash(h4), 'two identical plate steps diverged')
+        ok(h3.ledger.trapHits === 1 && h4.ledger.trapHits === 1, 'the replayed plate step did not fire')
+    }
 }
 
 // ------------------------------------------------------------------ mutations ----
@@ -1647,6 +1783,44 @@ if (MUT) {
             pull(simFile)
             console.log(`  mut ${name}: ${res.status !== 0 ? 'caught by a probe' : 'SURVIVED (BAD)'}`)
             ok(res.status !== 0, `${name} SURVIVED — the automap gates stopped touching this rule`)
+        }
+    }
+
+    // 9d. #11034 — the plate laws are load-bearing: the off-path placement
+    //     law, the trigger, the one-shot disarm, and the rear-of-the-column
+    //     victim law. Each mutant must turn a gate red.
+    {
+        const dungeonFile = join(HERE, '..', 'src', 'games', 'TenDeep', 'dungeon.js')
+        const dunOrig = readFileSync(dungeonFile, 'utf8')
+        const dunMutants = [
+            ['the off-path law is dead (plates may sit on the proven walk)',
+                '!onPath.has(idx(x, y))', 'true'],
+        ]
+        for (const [name, from, to] of dunMutants) {
+            ok(dunOrig.includes(from), `dungeon mutant anchor missing: ${name}`)
+            plant(dungeonFile, dunOrig.replace(from, to))
+            const res = spawnSync(process.execPath, [join(HERE, 'tendeepcheck.mjs')], { encoding: 'utf8' })
+            pull(dungeonFile)
+            console.log(`  mut ${name}: ${res.status !== 0 ? 'caught by a probe' : 'SURVIVED (BAD)'}`)
+            ok(res.status !== 0, `${name} SURVIVED — the FLOOR AUDIT off-path gate stopped touching this rule`)
+        }
+        const simFileT = join(HERE, '..', 'src', 'games', 'TenDeep', 'sim.js')
+        const simOrigT = readFileSync(simFileT, 'utf8')
+        const simMutantsT = [
+            ['the trigger is dead (plates are floor decals)',
+                'if (st.traps.has(t)) {', 'if (false) {'],
+            ['the disarm is dead (a plate fires forever)',
+                'st.traps.delete(t)', 'void 0'],
+            ['the rear law is dead (the FRONT of the column eats the bite)',
+                'const rear = [...st.party].reverse().find(h => h.alive)', 'const rear = st.party.find(h => h.alive)'],
+        ]
+        for (const [name, from, to] of simMutantsT) {
+            ok(simOrigT.includes(from), `sim mutant anchor missing: ${name}`)
+            plant(simFileT, simOrigT.replace(from, to))
+            const res = spawnSync(process.execPath, [join(HERE, 'tendeepcheck.mjs')], { encoding: 'utf8' })
+            pull(simFileT)
+            console.log(`  mut ${name}: ${res.status !== 0 ? 'caught by a probe' : 'SURVIVED (BAD)'}`)
+            ok(res.status !== 0, `${name} SURVIVED — the ENGINE PINS stopped touching this rule`)
         }
     }
 
