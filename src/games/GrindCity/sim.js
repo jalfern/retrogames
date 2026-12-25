@@ -1522,11 +1522,20 @@ function land(s) {
     s.dareSizzle = 0   // one dare, one purse: the simmer is consumed on the tick it cashes (or dies unpaid) with the peak (#3941 slice 151)
     s.dareRailDwell = 0; s.dareStallDwell = 0   // #3941 slice 153 — one dare, one purse, one naming: the kitchens' counters die with it
     s.balOut = 0   // #3941 slice 218 — one purse discipline: the hold dies with the dare's consumption (it paid at the detach by construction — this is the belt)
-    // gap resolution: cleared the trench without touching it
+    // gap resolution: cleared the trench without touching it (#10960 — the
+    // trench counts only when the player THEMSELVES put the board over it:
+    // a drop-in coast is the terrain's drop-away launch (airTrick.launch —
+    // "terrain, not a player", the slice-28 law), and a coast pays nothing,
+    // never a performed-line bank that clears RUN 01's 1200 goal on its own;
+    // a jump the player threw — an ollie, a plant, a named trick (Indy + Gap,
+    // as today) — still pays. The gate reads the launch mark on the very
+    // airTrick this landing cashed above, so the terrain can never bank the
+    // line the player did not throw).
     let gapThis = false
     if (s.gapArmed) {
         s.gapArmed = false
-        if (s.overHole && s.z >= GAP.z1 - 1.2) {
+        const gapThrown = !!(at && !at.launch)
+        if (s.overHole && s.z >= GAP.z1 - 1.2 && gapThrown) {
             s.gapDone = true
             const paid = addTrick(s, 'Gap', TRICK_PTS.Gap)
             say(s, `GAP! +${paid}`)
