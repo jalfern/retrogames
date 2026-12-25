@@ -35,6 +35,8 @@ const MUTATE_LANDMARK = args.includes('--mutate-landmark')
 const MUTATE_TRACKCULL = args.includes('--mutate-trackcull')
 const MUTATE_SIGHT = args.includes('--mutate-sight')
 const MUTATE_SEG = args.includes('--mutate-seg')
+const MUTATE_STALLHARD = args.includes('--mutate-stallhard')
+const MUTATE_RESCUE = args.includes('--mutate-rescue')
 const MUTATE_EYE = args.includes('--mutate-eye')
 const MUTATE_LINKREAD = args.includes('--mutate-linkread')
 const MUTATE_CWALL = args.includes('--mutate-cwall')
@@ -1895,6 +1897,40 @@ console.log('the off-road drift lesson (#7927 — #517 law, Node half):')
 // walking speed with the throttle held — the dead end a first-timer actually
 // reaches — got silence. Once per race, CFG.stuckTicks of that state fires
 // stuckHint + the 240-tick band clock; the certified line fires zero.
+// #11164 (scout round 19): the sand's crawl oscillates v around the old
+// walking-speed line, so the hard reset made the lesson — and the touch door
+// behind it — unreachable in the state a missed corner actually leaves; the
+// counter now hystereses (stuckVIn/stuckVOut) and rescueTicks of the held
+// stall re-seats the kart on the road.
+let stallhardmut = false, rescuemut = false
+if (MUTATE_STALLHARD) {
+    let vsrc = readFileSync(SIM, 'utf8')
+    const L = 'const stallOut = !k.offroad || thr <= 0 || k.spinT > 0 || k.v > CFG.stuckVOut'
+    if (!vsrc.includes(L)) { console.error(`MUTATE_STALLHARD: gate not found — probing stale code: ${L}`); process.exit(2) }
+    plant(SIM, vsrc.replace(L, 'const stallOut = !k.offroad || thr <= 0 || k.spinT > 0 || k.v > CFG.stuckVIn /* stallhardmut */'))
+    stallhardmut = true
+    console.log('  ..    mutated: the stall counter resets at the crawl\'s own line — the #11164 crawl gates MUST report FAIL')
+    process.on('exit', () => {
+        if (stallhardmut) {
+            pull(SIM)
+            console.log('  ..    stall-hysteresis mutation restored')
+        }
+    })
+}
+if (MUTATE_RESCUE) {
+    let vsrc = readFileSync(SIM, 'utf8')
+    const L = 'if (k.rescueT >= CFG.rescueTicks && g.rescueCd <= 0) {'
+    if (!vsrc.includes(L)) { console.error(`MUTATE_RESCUE: gate not found — probing stale code: ${L}`); process.exit(2) }
+    plant(SIM, vsrc.replace(L, 'if (false && k.rescueT >= CFG.rescueTicks) { /* rescuemut */'))
+    rescuemut = true
+    console.log('  ..    mutated: the rescue never re-seats — the #11164 rescue gates MUST report FAIL')
+    process.on('exit', () => {
+        if (rescuemut) {
+            pull(SIM)
+            console.log('  ..    rescue mutation restored')
+        }
+    })
+}
 console.log('the off-road stall lesson (#8751, Node half):')
 {
     const g = makeGame(5)
@@ -1923,16 +1959,66 @@ console.log('the off-road stall lesson (#8751, Node half):')
     c.phase = 'race'; c.count = 0
     for (let i = 0; i < 60 * 30; i++) step(c, decide(c))
     ok(c.stuckHint === 0, `#8751: the certified line fires zero stalls (stuckHint ${c.stuckHint})`)
+    ok(c.rescueCd === 0, `#11164: the certified line never needs the rescue (rescueCd ${c.rescueCd})`)
+}
+{
+    // #11164: the crawl the old law could not see, and the rescue that ends it.
+    // The sand's own oscillation (measured 0.7-2.0 over 24 s of held throttle,
+    // scout round 19): v crosses the old walking-speed line every few ticks, so
+    // a hard reset never reached 90 consecutive — the lesson and the touch
+    // door behind it stayed dark while the run died in the sand.
+    // The mutants plant on disk; this block must run against the PLANTED sim,
+    // so it takes a fresh cache-busted import (the #8572 block's pattern) —
+    // the static import at the top of the file predates the plant.
+    const S = await import('file://' + SIM + '?t=' + (Date.now() + 11164))
+    const wrapA = (x) => { while (x > Math.PI) x -= 2 * Math.PI; while (x < -Math.PI) x += 2 * Math.PI; return x }
+    const g = S.makeGame(7)
+    g.phase = 'race'; g.count = 0
+    // isolate the law: rivals finished, parked on the grid — a passing rival
+    // would kartBump the re-seated kart off the centerline and muddy the proof
+    for (let i = 1; i < g.karts.length; i++) g.karts[i].finished = true
+    const P = g.karts[0]
+    const p = TRACK.pts[40]
+    const lat = TRACK.ROAD_R + (wallLatAt(40, 1) - TRACK.ROAD_R) * 0.6 // inside the sand band
+    const evs = []
+    const pinV = (v) => { P.x = p.x + Math.cos(p.a + Math.PI / 2) * lat; P.y = p.y + Math.sin(p.a + Math.PI / 2) * lat; P.a = p.a; P.idx = 40; P.hint = 40; P.v = v }
+    let fired = -1, rescued = -1
+    for (let i = 0; i < 400 && rescued < 0; i++) {
+        // 1.2..2.8: crosses the OLD walking-speed line (1.5) every few ticks —
+        // the hard reset never reached 90 consecutive — and crosses stuckVIn
+        // (2.5) but never stuckVOut (3.5): only the hysteresis band holds.
+        // Accumulation runs on 7 of 9 ticks (v < 2.5), so the 90th accumulating
+        // tick is i=113 and the 240th is i=307 — exact, or the proof is loose.
+        pinV(1.2 + (i % 9) * 0.2)
+        S.step(g, { u: true }); evs.push(...g.events.splice(0))
+        if (fired < 0 && g.stuckHint === 1) fired = i
+        if (evs.some((e) => e.e === 'sandRescue')) rescued = i
+    }
+    ok(fired === 113, `#11164: the crawl now reaches the lesson (tick ${fired} — the old hard reset never did)`)
+    ok(rescued === 307, `#11164: the held crawl re-seats at the rescue law's tick (tick ${rescued}, law 240 accumulating)`)
+    const d = Math.hypot(P.x - TRACK.pts[P.idx].x, P.y - TRACK.pts[P.idx].y)
+    ok(d < 1, `#11164: the kart is back on the centerline (dist ${d.toFixed(2)})`)
+    ok(Math.abs(wrapA(P.a - TRACK.pts[P.idx].a)) < 0.01, '#11164: facing the course tangent')
+    ok(P.v === 0, '#11164: stopped under the rescue — the player re-accelerates')
+    ok(P.stuckT === 0 && P.rescueT === 0, '#11164: both counters clear with the re-seat')
+    ok(evs.filter((e) => e.e === 'sandRescue' && e.who === 'COMET').length === 1, '#11164: exactly one rescue event, named COMET (#7894 law)')
+    ok(g.stuckHintT === 0, '#11164: the lesson band clears with the rescue (its job is done)')
+    ok(g.rescueCd > 0, `#11164: the cooldown arms (${g.rescueCd} > 0) — a second stall cannot chain-rescue`)
 }
 {
     // source pins: the law, the countdown, and HD's band draw + blip + probe
     const vsrc = readFileSync(SIM, 'utf8')
-    ok(vsrc.includes('const stalled = k.isPlayer && !g.stuckHint && k.offroad && k.v < CFG.stuckV &&'), '#8751: the stall law reads the sim state (offroad, speed, throttle)')
+    ok(vsrc.includes('const stallIn = k.isPlayer && k.offroad && thr > 0 && k.spinT === 0 && k.v < CFG.stuckVIn'), '#8751/#11164: the stall law reads the sim state (offroad, speed, throttle) with the crawl hysteresis')
+    ok(vsrc.includes('const stallOut = !k.offroad || thr <= 0 || k.spinT > 0 || k.v > CFG.stuckVOut'), '#11164: the hysteresis clears above the crawl band, not inside it')
+    ok(vsrc.includes("g.events.push({ e: 'sandRescue', who: k.name })"), '#11164: the rescue names the kart it hands back (#7894 law)')
+    ok(vsrc.includes('if (g.rescueCd > 0) g.rescueCd--'), '#11164: the rescue cooldown decays on the same beat as the band clock')
     ok(vsrc.includes('if (g.stuckHintT > 0) g.stuckHintT--'), '#8751: the band clock decays on the same beat as the zig clock')
     const jsx2 = readFileSync(SHARD, 'utf8')
     ok(jsx2.includes("const STUCK_TEXT = 'STALLED — S / STICK-DOWN BACKS OFF'"), '#8751: HD draws the stall lesson (band text)')
     ok(jsx2.includes('stuckLesson: () => ({ t: g.stuckHintT, drawn: stuckDrawn, rect: hudRects.stuck })'), '#8751: HD publishes the stall contract (probe)')
     ok(jsx2.includes("if (ev.e === 'stuckHint' && ev.who === 'COMET')"), '#8751: HD voices the stall blip player-only (#7894 law)')
+    ok(jsx2.includes("ev.e === 'sandRescue' && ev.who === 'COMET'"), '#11164: HD voices the rescue player-only (#7894 law)')
+    ok(jsx2.includes('P0.offroad && P0.v < CFG.stuckVIn && P0.spinT === 0'), '#11164: the touch stall door reads the crawl band, not the dead walking-speed line')
     ok(jsx2.includes('hctx.fillText(TOUCH ? STUCK_TAP_TEXT : STUCK_TEXT,'), '#10747: the stall band names a door the device has — touch reads TAP FOR MENU for the whole hint window, desktop keeps the S lesson (#10560 law conformed)')
 }
 {

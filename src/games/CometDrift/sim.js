@@ -61,7 +61,16 @@ export const CFG = {
     // #8751: the stall law — off-road, under walking speed, throttle held for
     // stuckTicks fires the once-per-race stuckHint lesson (the zigHint law's
     // moment-of-need twin for the pin-to-the-wall dead end).
-    stuckV: 1.5, stuckTicks: 90,
+    // #11164 (scout round 19): the sand's crawl oscillates v around the old
+    // walking-speed line (measured 0.7-2.0 over 24 s of held throttle), so a
+    // hard `v < stuckV` reset made the lesson — and the touch door behind it —
+    // unreachable in exactly the state a missed corner leaves. The counter now
+    // hystereses: it accumulates under stuckVIn and only clears above
+    // stuckVOut, so the crawl qualifies; and rescueTicks of the same held
+    // stall after the lesson's moment re-seats the kart on the road — the
+    // cabinet's law: a racer puts a stranded kart back, it does not let the
+    // run die in the sand with the clock running.
+    stuckVIn: 2.5, stuckVOut: 3.5, stuckTicks: 90, rescueTicks: 240, rescueCd: 900,
     // #10102: the wrong-way law — heading against the course tangent while
     // really moving. wrongOn sustained backwards ticks light the band;
     // forward ticks decay wrongT and the band clears under wrongOff, so a
@@ -450,6 +459,7 @@ export function makeGame(seed = 0) {
         events: [], end: null,
         zigHint: 0, zigHintT: 0,
         stuckHint: 0, stuckHintT: 0,
+        rescueCd: 0,
         // #1696 sand deformation: baked-texel steps (-1 lip … 3 crater core)
         // + the cells that changed this tick. Presentation-derived state only:
         // no physics number reads it, and stateHash never mixes it.
@@ -702,17 +712,38 @@ function drive(g, k, inp) {
         // the throttle held gets silence and a frozen speedo. Once per race,
         // stuckTicks of that state fires the lesson: event + countdown; the
         // renderers draw the sky band with the zig band's blink law.
-        const stalled = k.isPlayer && !g.stuckHint && k.offroad && k.v < CFG.stuckV &&
-            thr > 0 && k.spinT === 0
-        if (stalled) {
+        // #11164: the hysteresis band + the rescue (see CFG above).
+        const stallIn = k.isPlayer && k.offroad && thr > 0 && k.spinT === 0 && k.v < CFG.stuckVIn
+        const stallOut = !k.offroad || thr <= 0 || k.spinT > 0 || k.v > CFG.stuckVOut
+        if (stallIn && !stallOut) {
             k.stuckT = (k.stuckT || 0) + 1
-            if (k.stuckT >= CFG.stuckTicks) {
+            if (k.stuckT >= CFG.stuckTicks && !g.stuckHint) {
                 g.stuckHint = 1
                 g.stuckHintT = 240
                 g.events.push({ e: 'stuckHint', who: k.name })
             }
-        } else if (k.stuckT > 0) {
+            // #11164: the rescue — after the lesson's own moment, the same held
+            // stall puts the kart back on the road. Once per cooldown; the band
+            // clock clears with it (the lesson's job is done).
+            k.rescueT = (k.rescueT || 0) + 1
+            if (k.rescueT >= CFG.rescueTicks && g.rescueCd <= 0) {
+                let bi = 0, bd = Infinity
+                for (let i = 0; i < T.N; i++) {
+                    const p = T.pts[i]
+                    const d = (p.x - k.x) * (p.x - k.x) + (p.y - k.y) * (p.y - k.y)
+                    if (d < bd) { bd = d; bi = i }
+                }
+                const rp = T.pts[bi]
+                k.x = rp.x; k.y = rp.y; k.a = rp.a; k.v = 0
+                k.idx = bi; k.hint = bi; k.sUnwrap = rp.s; k.odo = rp.s
+                k.stuckT = 0; k.rescueT = 0
+                g.stuckHintT = 0
+                g.rescueCd = CFG.rescueCd
+                g.events.push({ e: 'sandRescue', who: k.name })
+            }
+        } else if (stallOut) {
             k.stuckT = 0
+            k.rescueT = 0
         }
     }
     if (k.bumpCd > 0) k.bumpCd--
@@ -954,6 +985,7 @@ export function step(g, inp) {
     if (g.rubberDelta) g.rubberDelta.length = 0 // #5776: drains on the same beat; a JSON-poor restore (#391) may lack it
     if (g.zigHintT > 0) g.zigHintT--
     if (g.stuckHintT > 0) g.stuckHintT--
+    if (g.rescueCd > 0) g.rescueCd--
     if (g.end) return
     if (g.tick % SAND.sweep === 0) healSweep(g) // #1702: the sand flows during the race
     const P = g.karts[0]

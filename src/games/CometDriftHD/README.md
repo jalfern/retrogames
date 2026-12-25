@@ -306,6 +306,33 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **CLOSED (#11164, forge slot e 2026-12-25 — scout round 19's own build):
+  a missed corner could kill the run in the sand, and the game never said
+  so.** Scout play as a player — a blind organic run, a guided attempt, and
+  a 24 s stall probe with the throttle held — measured the trap: the sand's
+  crawl oscillates v around 0.7-2.0, so the #8751 stall law's hard
+  `v < CFG.stuckV` (1.5) reset never reached 90 consecutive ticks (stuckT
+  peaked at 22): the lesson — and the #10560 touch door behind it — stayed
+  dark while the clock ticked. There is no reverse gear and steering has no
+  authority at crawl speed, so the only exit was the pause chrome; one
+  measured run sat offroad for 130 s with lap 1 only landing at t+113 s.
+  The sim's stall counter now hystereses (accumulates under `stuckVIn` 2.5,
+  clears only above `stuckVOut` 3.5 — the crawl qualifies), and
+  `rescueTicks` (240) of the same held stall re-seats the kart on the
+  centerline facing the tangent at v=0, once per `rescueCd` (900) — the
+  cabinet's law: a racer puts a stranded kart back, it does not let the run
+  die in the sand. HD's touch stall door reads the crawl band, and the
+  rescue gets its own rising two-note voice, player-only (#7894 law).
+  Proof: cometdrifthdcheck's Node half plants the sand's measured
+  oscillation (1.2..2.8 — crosses the old line AND `stuckVIn`, never
+  `stuckVOut`) against the PLANTED sim via cache-busted import (the #8572
+  pattern): lesson at exact tick 113, re-seat at exact tick 307, centerline
+  dist 0.00, tangent, v=0, counters clear, one COMET event, cooldown arms;
+  the certified line fires neither. `--mutate-stallhard` reddens 8 gates,
+  `--mutate-rescue` reddens 6. Browser: the scout's own trap live — blind
+  run into the first corner, throttle held: lesson fires at t+1.8 s
+  (drawn), rescue arms at t+4.3 s, kart back on the road, 0 pageerrors.
+
 - **CLOSED (#11002, forge slot c 2026-12-25 — scout round 18's own build):
   the end table's headline TIME spoke the grid-release clock while every
   other clock a player reads spoke the race clock.** Scout play as a player
