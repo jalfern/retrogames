@@ -245,14 +245,15 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     const lose = simCourse(mkSeat(130, 100), 0, 220, 100)
     r.check('the look-ahead fears a clash LOST over the rival seat (#11035)', lose <= -1000, `score=${lose}`)
     // end to end, the joust-2p shape: both seats on the planner for the
-    // recorded window. BOTH seats must win a clash — the fixed planner's
-    // two seats each climb above and bank the 2000 (unseats=2 in the
-    // deterministic window); a pilot blind to the rival seat lets only ONE
-    // seat stumble into a won clash through the look-ahead (measured:
-    // unseats=1, first at t=608 vs t=474), so the count is the mutant's
-    // grave. The dead-even wipeout is bounded (the pre-fix run: 4 wipeout
-    // deaths — two dead-even meetings). The residual ceiling mirror-trap
-    // meeting is logged in the README, not excused: one is the bound.
+    // recorded window. BOTH seats win a clash — the fixed planner's seats
+    // climb above and bank the 2000 (unseats=2 in the deterministic window);
+    // a pilot blind to the rival seat lets only ONE seat stumble into a won
+    // clash through the look-ahead (measured: unseats=1), so the count is the
+    // #11035 mutant's grave. And the #11041 negotiation breaks the ceiling
+    // mirror trap: the dead-even wipeout is GONE (wipeouts=0) — every meeting
+    // in the window prices as a won joust. Before #11041 the residual was one
+    // dead-even ceiling meeting (2 wipeout deaths); the lane negotiation turns
+    // it into a win, so the bound tightens from ≤2 to exactly 0.
     const gs = makeGame({ players: 2 })
     let unseats = 0
     let wipeouts = 0
@@ -265,7 +266,7 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
         gs.events.length = 0
     }
     r.check('two CPU seats joust: EACH seat climbs above, wins the clash, banks the unseat (#11035)', unseats >= 2, `unseats=${unseats} wipeoutDeaths=${wipeouts} in 1100 ticks`)
-    r.check('the dead-even wipeout is bounded, not the shape of the run (#11035)', wipeouts <= 2, `wipeoutDeaths=${wipeouts}`)
+    r.check('the ceiling mirror trap is broken — no dead-even meeting in the window (#11041)', wipeouts === 0, `wipeoutDeaths=${wipeouts}`)
 }
 
 // ---------------------------------------------------------- the egg chain ----
@@ -1228,6 +1229,7 @@ if (process.argv.includes('--mutate')) {
         ['#10914 the seat-vs-seat unseat pays 1999 instead of 2000', 'src/games/Joust/sim.js', 'unseat: 2000', 'unseat: 1999'],
         ['#11035 the pilot flies blind at the rival seat again', 'src/games/Joust/planner.js', 'if (id !== null && gs.players.length === 2) {', 'if (false) {'],
         ['#11035 the look-ahead cannot price the won seat clash', 'src/games/Joust/planner.js', 'else if (e.t === \'unseat\' && e.by === id) score += 150', ''],
+        ['#11041 the ceiling mirror trap re-arms — no lane negotiation', 'src/games/Joust/planner.js', 'rival === foe0 && rd.vy < -0.5 && foe0.vy < -0.5 &&', 'false &&'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
