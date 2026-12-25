@@ -530,5 +530,13 @@
     "issues": [
       "#11205"
     ]
+  },
+  "Zelda": {
+    "last": "2026-12-25T18:45:00Z",
+    "found": 9,
+    "note": "scout (SCOUT ZELDA round 1, #11212, slot d): played as a player - attract (frozen START frame + shimmer, pixel-diff motion verified), desktop 1280x720 on real keys (sword cave talk + sword, octorok killed with the sword + drop walked over, the facing-block deflection measured live 0->1 with no swing and no damage, rupee grind, pause overlay Shift+Slash), phone 390x844 + 844x390 (tap-to-start, floating stick drag px 112->193 portrait and 112->174 landscape, trusted CDP touch holds on both face chips: B bombs 4->3 + blast after the fuse, A the empty-hand jab - sub-frame synthetic taps fall between ticks, the house driver law); zero pageerrors on every leg. Found 9, built the top: death wiped the whole quest (GAME OVER -> attract -> makeGame reset sword, rupees, bombs, the crack, purchases, containers - measured: restart-after-death hearts 6 rupees 0 bombs 0 swordTaken false) while the original wakes Link at the first house with the quest intact - BUILT same session as wakeAtHome (death animation, then START with hearts refilled and everything kept; zeldacheck section 7 re-pinned to the wake contract). Remaining 8 logged in the README Honest gaps: rocks deflect by facing alone with no swing (the original's rocks hit you), a WEST FOREST rupee authored inside a tree tile (2,2) '#', Aquamentus optional (pedestal F(4,2) in the boss room, win check reads the tile only - never flags.bossDead), SHOP YARD north exit skips WEST FOREST (0,2 up->0,0 breaks the 0,1 down->0,2 mirror), no items beyond sword+bombs (no bow/candle/raft/recorder, no sword tiers, no keys - 'L' in the legend but no screen uses it), no music (SFX only), attract frozen frame, SOUTH SHORE's dog is not an original enemy. Ruled out by play, not filed: phone face chips (both fire on trusted touch), sword-cave talk flow, combat kills + drops, pause, tap-to-start, stick portrait + landscape. First Zelda round.",
+    "issues": [
+      "#11212"
+    ]
   }
 }

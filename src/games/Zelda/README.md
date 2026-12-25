@@ -124,11 +124,62 @@ files, each doing one job:
 
 ## Known gaps / next steps
 
-- **Mobile cannot bomb.** The registry entry declares no `pad`, so
-  VirtualControls shows only A (`showB = !!padButton(pad)` → null); the
-  bomb's `KeyX`/`KeyB` is unreachable by touch, which means the crack-wall
-  route cannot be completed on a phone. Fix is a `pad` declaration in
-  `src/config/games.js` (`reads: ['a','b']`, B → `KeyX`) — parked, noted on
-  #6981.
+- **Mobile bombing** — RESOLVED by scout round 1 (#11212): the registry
+  declares the `pad`, and trusted CDP touch with a human-length hold
+  fires both face chips (B: bombs 4→3 + blast; A: the empty-hand jab);
+  sub-frame synthetic taps fall between ticks (the house driver law).
+  The crack-wall route is completable on a phone. (#6981's pad fix is
+  done; the old "declares no pad" claim here went stale.)
 - **The 20-rupee retune** (see The economy) — whole-economy rebuild, parked
   on Jon.
+
+## Honest gaps (scout round 1 — #11212, 2026-12-25)
+
+Played as a player: a desktop run on real keys (sword cave, combat, the
+rupee grind, the shop, the crack wall, Level 1 rooms 0–2, the boss, the
+pedestal) and phone legs at 390×844 and 844×390 (tap-to-start, floating
+stick, face chips). Zero page errors anywhere. These are the
+player-visible gaps; the top one was **built the same session**.
+
+- **BUILT — death used to wipe the whole quest.** Dying showed GAME OVER,
+  then attract, and a restart reset everything: sword, rupees, bombs, the
+  cracked wall, purchases, heart containers. The original wakes Link at
+  the first house with the quest intact. Death now runs the death
+  animation and wakes at START with hearts refilled and everything kept
+  (`wakeAtHome`); the GAME OVER screen is no longer reachable.
+- **Rocks deflect by facing alone.** Standing still and facing an incoming
+  octorok rock makes it vanish with a *ding* — no swing required (the
+  `facing` branch of the shot loop). The original has no face-block: the
+  rock hits you. It turns combat into "face the shooter and wait".
+- **A rupee buried in a tree.** WEST FOREST authors a rupee at tile (2,2),
+  which is `#` (tree) — unreachable on foot. The authored 8-rupee route
+  still clears (15+ rupees are reachable), but one authored rupee is
+  decoration inside a tree.
+- **Aquamentus is optional.** The Triforce pedestal (F at (4,2)) sits in
+  the boss room and the win check reads the tile only — never
+  `flags.bossDead`. You can walk in, sidestep the dragon, and win without
+  a swing.
+- **SHOP YARD's north exit skips WEST FOREST.** `0,1` down → `0,2`, but
+  `0,2` up → `0,0` (LAKE SHORE): the mirror pair is broken, so walking
+  north out of the shop yard lands on the lake shore instead of the forest
+  you came from.
+- **No items beyond sword and bombs.** No bow/arrows, candle, raft,
+  recorder, ladder or boomerang; no sword upgrades (wooden → white →
+  magical); no keys — `L` (locked door) exists in the tile legend but no
+  screen uses it, so dungeons are gated only by the push-block switch.
+- **No music.** Synthesized SFX only (swing, hurt, rupee, boom, *ding*);
+  the original's overworld and dungeon themes are absent.
+- **The attract is a frozen frame.** A dimmed still of the START screen
+  with a shimmer and the blinking PRESS ANY KEY — no title art, no
+  gameplay demo.
+- **SOUTH SHORE's dog is not an original enemy.** A charging `dog`
+  patrols the south shore; The Legend of Zelda (NES, 1986) has no such
+  enemy.
+
+Ruled out by play, not filed: phone face chips — trusted CDP touch with a
+human-length hold fires both (B: bombs 4→3 and the blast after the fuse;
+A: the empty-hand jab); sub-frame synthetic taps fall between ticks (the
+house driver law, same as MarioKart #11153), so the crack-wall route IS
+completable on a phone. Also ruled out: the sword-cave talk flow, combat
+kills + drops, the pause overlay, tap-to-start, the floating stick
+(portrait and landscape).
