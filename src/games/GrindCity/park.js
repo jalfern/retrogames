@@ -1859,7 +1859,20 @@ export const CAMPUS_RAILS = [
     { id: 'campus-dorm', ax: 598, ay: 3.12, az: 6.5, bx: 614, by: 3.12, bz: 6.5, kind: 'coping' },
 ]
 
-export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS, ...LINE_LINKS, ...CREST_RAILS, ...SPEEDWAY_RAILS, ...STAGE_RAILS, ...BATHS_RAILS, ...CAMPUS_RAILS, ...AMPHI_RAILS]
+// #11273 — THE CAMPUS's second steel: the gatehouse's threshold bar across
+// the gap's mouth (the amphitheatre gate bar's own law, #11231 — the steel
+// every line ends over: 0.72 over the gap's own flat, the towers' 0.6 fades
+// clear at both ends so the mount law measures the flat along every sample)
+// and the stair's lip coping along the top band's south edge (0.72 over the
+// top band's own 2.4 flat — the lip the stair ends over, kind coping so the
+// stall locks tail-in). Appended LAST into RAILS after AMPHI_RAILS so every
+// stored grind.ri index rides untouched (the stage rail's own precedent).
+export const CAMPUS2_RAILS = [
+    { id: 'campus-gate-bar', ax: 616, ay: 0.72, az: -11, bx: 616, by: 0.72, bz: -5, kind: 'rail' },
+    { id: 'campus-steps-lip', ax: 606, ay: 3.12, az: -1.5, bx: 613, by: 3.12, bz: -1.5, kind: 'coping' },
+]
+
+export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS, ...LINE_LINKS, ...CREST_RAILS, ...SPEEDWAY_RAILS, ...STAGE_RAILS, ...BATHS_RAILS, ...CAMPUS_RAILS, ...AMPHI_RAILS, ...CAMPUS2_RAILS]
 
 // #10977 — THE VIADUCT: the eleventh park, east of the amphitheatre. The
 // amphitheatre's edge (480) is the seam; the park's first term (the ramp's
@@ -2471,6 +2484,24 @@ export const GATE13 = { x0: 618, x1: 620, h: 4.0, z0: -30, z1: 30, gateZ0: -12, 
 // TIDAL RUSH owns the water), its stone ring the quad's compass.
 export const FOUNT13 = { x: 602, z: 2, rx: 2.5, rz: 2.5, h: 0.7 }
 
+// #11273 — THE GATEHOUSE and THE LIBRARY STEPS: Jon's 2026-12-25 look,
+// verbatim: "The Campus opens on a bare slab between two blank walls"
+// (#7803 item 2 — the drop-in's first five seconds held nothing worth riding
+// toward). The slice's answer is the campus's own architecture at both ends
+// of the line's axis. THE GATEHOUSE — two crisp 7.5 m towers flanking the
+// gate's gap on the wall's west face (x 614..618, the gap's own jambs widened
+// into towers): the portal the drop-in rides toward, the line's threshold made
+// a room, the silhouette at the end of the axis. THE LIBRARY STEPS — the
+// quad's grand stair (x 606..616, z 4 climbing north to the hall's south lip
+// in six crisp 0.4 m bands): the jump line up the stair, the lip the top
+// landing grinds, the hall's own architecture made ground. Both are boxes of
+// the house law (the 0.6 fade, the footing's read) on the quad's own flat,
+// clear of the fountain's dome and the frozen line's axis (z −8): the
+// gatehouse flanks the gap the line rides through, the steps stand south of
+// the roof the line grinds. Nothing is a prop the physics cannot read.
+export const GATEHOUSE13 = { x0: 614, x1: 618, h: 7.5, zN0: -16, zN1: -12, zS0: -4, zS1: 0 }
+export const STEPS13 = { x0: 606, x1: 616, zTop: -2, zBot: 4, h: 2.4, bands: 6 }
+
 /** The campus' surface height at (x, z). The same helper laws (ss/band), a
  *  different park: the hall's banded plate and its smoothstep west ramp, the
  *  dorm's pour-deck (one expression — west pour, flat deck, east pour), the
@@ -2512,6 +2543,34 @@ export function park13Height(x, z) {
     if (x > GATE13.x0 - 0.6 && x < GATE13.x1 + 0.6 && z > GATE13.z0 && z < GATE13.z1) {
         const inGate = z > GATE13.gateZ0 && z < GATE13.gateZ1
         if (!inGate) h = Math.max(h, GATE13.h * band(x, GATE13.x0 - 0.6, GATE13.x0, GATE13.x1, GATE13.x1 + 0.6))
+    }
+    // #11273 — the gatehouse towers: the gap's jambs widened into towers,
+    // crisp as the wall's own law (the 0.6 fades — a portal, never a climb).
+    // max() against the field and the wall — the towers stand west of the
+    // wall's own band and compose through it at the seam column.
+    if (x > GATEHOUSE13.x0 - 0.6 && x < GATEHOUSE13.x1 + 0.6) {
+        for (const [z0, z1] of [[GATEHOUSE13.zN0, GATEHOUSE13.zN1], [GATEHOUSE13.zS0, GATEHOUSE13.zS1]]) {
+            if (z > z0 - 0.6 && z < z1 + 0.6) {
+                h = Math.max(h, GATEHOUSE13.h * band(x, GATEHOUSE13.x0 - 0.6, GATEHOUSE13.x0, GATEHOUSE13.x1, GATEHOUSE13.x1 + 0.6) *
+                    band(z, z0 - 0.6, z0, z1, z1 + 0.6))
+            }
+        }
+    }
+    // #11273 — the library steps: six crisp bands climbing the quad's south
+    // apron to the hall's south lip (the stair the jump line climbs). Band k
+    // tops at h·(k+1)/bands over its own 1 m tread; the top band's flat meets
+    // the hall's south face at z −2 and never stacks (the deck's own law).
+    if (x > STEPS13.x0 - 0.6 && x < STEPS13.x1 + 0.6 && z > STEPS13.zTop - 0.6 && z < STEPS13.zBot + 0.6) {
+        const tread = (STEPS13.zBot - STEPS13.zTop) / STEPS13.bands
+        for (let k = 0; k < STEPS13.bands; k++) {
+            const z0 = STEPS13.zBot - (k + 1) * tread
+            const z1 = z0 + tread
+            if (z > z0 - 0.6 && z < z1 + 0.6) {
+                const hk = STEPS13.h * (k + 1) / STEPS13.bands
+                h = Math.max(h, hk * band(x, STEPS13.x0 - 0.6, STEPS13.x0, STEPS13.x1, STEPS13.x1 + 0.6) *
+                    band(z, z0 - 0.6, z0, z1, z1 + 0.6))
+            }
+        }
     }
     // The fountain — the quad's plinth: the mound law's elliptical dome,
     // additive over the flat (the quad's own furniture, clear of every block).
