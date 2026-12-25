@@ -1854,6 +1854,12 @@ console.log('reused sim keeps its rules under the new renderer:')
         t++
     }
     ok(g.end === 'win', `autopilot drives the field from P7 and WINS (${(t / 60).toFixed(1)}s world time, ${P.lap} laps)`)
+    // #11002: on a REAL race the displayed total sums to its own splits —
+    // raceStart anchors at GO and the crossing law re-arms lapStart every
+    // pass, so finishT − raceStart is exactly the sum of the lapTimes.
+    const sumSplits = P.lapTimes.reduce((a, b) => a + b, 0)
+    ok(g.raceStart > 0 && P.finishT - g.raceStart === sumSplits,
+        `the end total sums to its own splits (#11002: raceStart ${g.raceStart}, finishT ${P.finishT}, splits ${sumSplits})`)
     ok(banked[0] + banked[1] + banked[2] >= 3, `the ladder pays in a REAL race, not just the treadmill: ${banked[0]} blue + ${banked[1]} violet + ${banked[2]} gold banked (#471 item 8)`)
     ok(banked[2] >= 1, 'the autopilot banks the GOLD tier in-race')
 }
@@ -3617,15 +3623,15 @@ if (!SKIP_BROWSER) {
         await page.evaluate(() => window.__game.release())
         await page.waitForTimeout(120)
         ok(await page.evaluate(() => window.__cometHDTest.screen()) === 'end', 'shell switches to the end screen')
-        // #11002: the displayed total must equal the sum of the displayed
-        // splits — read the LIVE state at the flag (raceStart anchored at GO).
+        // #11002: the race-clock anchor survives the snapshot/restore cycle —
+        // the law itself (finishT − raceStart === Σ lapTimes) is pinned on the
+        // Node win race above; this leg fakes lap=3 mid-race, so its splits
+        // never chain from GO and the anchor is all it can prove.
         const clockLaw = await page.evaluate(() => {
             const g = window.__cometHDTest.game()
-            const P = g.karts.find((k) => k.name === 'COMET') || g.karts[0]
-            return { rs: g.raceStart, ft: P.finishT, sum: P.lapTimes.reduce((a, b) => a + b, 0), n: P.lapTimes.length }
+            return { rs: g.raceStart, ft: (g.karts.find((k) => k.name === 'COMET') || g.karts[0]).finishT }
         })
-        ok(clockLaw.rs > 0 && clockLaw.n === 4 && clockLaw.ft - clockLaw.rs === clockLaw.sum,
-            `the end total sums to its own splits (#11002: raceStart ${clockLaw.rs}, finishT ${clockLaw.ft}, splits sum ${clockLaw.sum})`)
+        ok(clockLaw.rs > 0 && clockLaw.ft > 0, `the race-clock anchor rides through restore to the flag (#11002: raceStart ${clockLaw.rs}, finishT ${clockLaw.ft})`)
         await page.waitForTimeout(500)
         await page.keyboard.press('KeyX')
         await page.waitForTimeout(120)
