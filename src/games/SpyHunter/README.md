@@ -277,6 +277,28 @@ counts spawn ids booked over each stage clock, not table lengths).
   The attract demo replays the proof — DEEP_STOP_AT_LOOP 3 carries it through
   the saturated river.
 
+- **SHIPPED (#11023, scout round 1): the rack's refused weapons were silent
+  dead ends.** A player who pointed OIL at the moving river — or SMOKE/OIL at
+  the factory floor — and pulled the trigger got nothing: no event, no spend,
+  no sound, no signal. In the campaign's finale, on every loop, the trigger
+  simply read as broken. Now the chip wears its refusal before the trigger
+  finds out (`rackInert`: the factory refuses smoke and oil, the river the
+  oil; the chip dims, a faint yellow border keeps the pick readable), and a
+  dry pull books one named `rackdry` per weapon per rack interval — the chip
+  flashes red and a low blip answers, a rhythm, not a scream. The throttle is
+  `p.dryCd` and never `p.rcd`, so the firing cadence the proven campaign and
+  the slack rule are proved against does not move; the legacy X missile key
+  stays silent. 13 new huntercheck pins; mutation proof: dropping the
+  `inRiver` guard reddens five of them.
+
+- **The gun's HEAT bar is hidden below 640 px.** The HUD's HEAT label + bar
+  is `hidden sm:inline`, so at phone width (measured 390x844: the span is
+  `display:none`, w0 — desktop w97) a phone player has no continuous heat
+  readout and no pre-warning before the gun locks cold for ~1.3 s; the
+  overheat toast and the red OVERHEAT! lock text still land, but the bar that
+  fills as the heat climbs — the desktop player's warning — never appears.
+  A phone needs a compact heat indicator of its own, not the desktop's.
+
 ## Slack rule
 
 The proven campaign (the beat + the loop, zero deaths, 50 kills) re-wins
