@@ -546,7 +546,7 @@ The fix is variety as construction, not hope — this generator's own doctrine:
   row day — 10px rows since #1943), no name repeats across the seven walls,
   and no row names anyone in the line.
 
-## Mutants (65, all die under `npm run paperscheck -- --mutate`)
+## Mutants (77, all die under `npm run paperscheck -- --mutate`)
 
 
 
@@ -699,7 +699,12 @@ since #11217 also: the dial holds its read — mid-read (the ink window or the
 citation pin) the scale draws the JUDGED head's generated weight, pinned
 against genWeek's truth through `__ppTest.dial`, and once the papers drop it
 flips to the next head's weight — the booth's truth instrument never disagrees
-with the passport in your hands);
+with the passport in your hands;
+since #11285 also: the frisk is a real verb — a fresh seed-0 leg frisks day 1
+CLEAN with the real `f` key (beat, witness, no ruling), retires it with the
+head, walks to day 2's first staged carrier skipping last heads, and pins the
+CONTRABAND reveal, the unmoved counter, and the +BOUNTY detain on the earned
+witness;
 NOTE:
 headless Chrome on a shared box logs a device-level "AudioContext
 encountered an error" line — an OS audio-renderer complaint, not page
@@ -1103,11 +1108,28 @@ paints the month-name comparison on the strip verbatim, serial-free (134/134).
   still reads the TRUTH weight per entrant (gen.js:799); the hold just keeps
   the read on the head whose papers are on the desk. `papersplay` pins the
   drawn value against genWeek's truth mid-read and the flip after the drop.
-- **SCOUT ROUND 1 — the original's search verb has no port:** Papers, Please
-  (Lucas Pope, 2013) lets the inspector order a body search and the guards
-  frisk the head for contraband (a gun, drugs, forbidden goods); here every
-  trap is paper — no contraband, no search, no guards' hands. A player of the
-  original reaches for a search button on entrant one.
+- **CLOSED by #11285 (2026-12-25):** SCOUT ROUND 1's search verb — the
+  original lets the inspector order a body search and the guards frisk the
+  head for contraband (a gun, drugs, forbidden goods), and a detain on a
+  revealed item pays; here every trap was paper, no contraband existed, and
+  a player of the original reached for a search button on entrant one. THE
+  FRISK ships the verb: contraband is staged as a PURE hash of (serial,
+  name, day) — zero `rnd()` draws, the seed stream keeps its sequence (#1989
+  law) — from day 2 on (the first day teaches paper), roughly one head in
+  five, minors and NO-PAPERS heads exempt. `F` / the pad's free left leg
+  orders the sweep: a gloved hand beats over the bust (120 ticks — the shift
+  clock IS the cost), the reveal pin speaks the witness (`CONTRABAND` gold +
+  the item glyph on the counter / `FRISKED — CLEAN` plain, never red), and a
+  ruling cuts it short. The hands are the booth's THIRD WITNESS — the scale
+  reads the weight, the sheet reads the name, the frisk reads the body — and
+  never a verdict: decide/judge stay paper-only (the fairness prover stands
+  un-re-pinned), the head never moves, a frisk never strikes or pays, and
+  the detain pays the bounty only on the EARNED witness (the unfrisked truth
+  pays nothing). The witness retires with the head and never crosses the
+  night. `paperscheck` +1985 checks on all 12 seeds (staging purity, verdict
+  invariance, the bounty ledger, the night reset, the naive-eye autopilot
+  win) + mutants m70/m71 — both caught; `papersplay` +12 live checks.
+  See "THE FRISK (#11285)."
 - **SCOUT ROUND 1 — no interrogation:** the original lets you question a head
   about a discrepancy and watch the answer, the hesitation, the lie; here
   entrants mutter on their own schedule and a wrong paper gets no second
@@ -1340,3 +1362,66 @@ calls the guards. This port shipped only the stamps; this pass ships the button.
   is unmeasured (#2080 family — measurement, not a code change); and the
   guards are still never SEEN as figures — the slide-out is the head's exit,
   not an escort walk.
+
+## THE FRISK (#11285) — the guards' hands are the third witness
+
+The original's booth has a search: order the guards to frisk the head and
+they bring back what the body carries — a gun, drugs, forbidden goods — and
+a detain on a revealed item pays the state's bounty. This port's every trap
+was paper; this pass ships the hands.
+
+- **Gen (`gen.js`)** — `contrabandFor(person, date, n)`: contraband is a PURE
+  hash of the passport serial, the name and the day — zero `rnd()` draws, so
+  the seed stream keeps its sequence (#1989/#2087 identity law: names,
+  weights and faces replay exactly as before the verb existed) and the same
+  number on the same day keeps its cargo forever. Staged from day 2 (the
+  first day teaches paper; a day-1 frisk comes back clean and teaches the
+  beat), roughly one head in five, three items (GUN/DRUGS/GOODS), minors and
+  NO-PAPERS heads exempt — the neighborhood's children stay innocent.
+  `genDay` spreads it onto the queue beside the scale witness: the truth
+  rides the applicant exactly the way `a.scale = a.truth.trueWeight` does.
+- **Sim (`sim.js`)** — `step(gs, {action:'search'})` is the one action that
+  is NOT a ruling. Three laws, each the original's:
+  1. **The hands are a witness, not a verdict.** The frisk reveals
+     `a.contraband` exactly; `decide`/`judge` never read it — a paper-legal
+     head stays paper-legal, the fairness prover is un-re-pinned, and the
+     careless eye still clears every day.
+  2. **The head stays at the counter.** A frisk never strikes, never pays,
+     never advances the line — the only cost is the shift clock (the beat
+     runs while the clock runs; the original's time pressure is intrinsic).
+     A second frisk on the same head is a no-op: the guards' hands rest.
+  3. **The sheet OR the hands command the bounty.** Detain with a revealed
+     item pays `CFG.BOUNTY` like a wanted hit (WANTED takes precedence in
+     `why`; one bounty per criminal either way), and the evidence quotes the
+     item. Detain WITHOUT the frisk pays nothing: the truth exists but the
+     witness was not earned. The witness (`gs.searched`) lives until the
+     next papers (#11217 hold law) and never crosses the night; it is
+     deliberately NOT in `stateHash` (autopilot never searches, so every
+     pinned hash stays byte-stable).
+- **Shell** — `F` / the pad's free left leg (`ArrowLeft`; the dpad is 4-way
+  and left was free) orders the sweep; no new canvas tap surface (the #11195
+  double-tap class stays closed). A gloved hand beats over the bust for
+  `FRISK.ticks` (120 — two seconds of world time, motion ghosts behind it),
+  then the reveal pin speaks on its OWN clock: `CONTRABAND` in gold with the
+  item glyph set down on the counter (barrel+grip / wrapped packet / planked
+  crate), or `FRISKED — CLEAN` in plain text — the frisk was never a mistake,
+  so never red. A ruling cuts both short, exactly like #2021's pin. The
+  controls strip reads `A: ADMIT  D: DENY  S: DETAIN  F: SEARCH`. The
+  attract script never searches: replay frames stay byte-identical.
+- **Harness** — `npm run paperscheck` +1985 checks: staging purity (two
+  genWeek draws agree; the staged field IS `contrabandFor`), day-1 clean,
+  adults-only, item kinds, the hunt rate a minority, witness parity, the
+  frisk-not-a-ruling ledger, verdict invariance across the frisk, the exact
+  bounty on the earned witness and zero on the unearned, the night reset,
+  and the naive-eye autopilot winning all 12 seeds without ever pressing
+  the verb. `--mutate`: m70 drops the day gate (day 1 stages carriers),
+  m71 pays the unfrisked truth — both caught. `npm run papersplay` +12
+  live checks on a fresh seed-0 leg: real `f` key, CLEAN pin on day 1,
+  witness retirement, the walk to day 2's first staged carrier (skipping
+  last heads — the night's deductions would mask the bounty), the
+  CONTRABAND reveal, the unmoved counter, and the +10 detain.
+- **Honest gaps left:** the guards are still never SEEN as figures — the
+  sweep is a hand at the glass, not an escort walk (the DETAIN section's
+  complaint, unchanged); and the frisk reveals but never INTERROGATES — the
+  original lets a caught head explain itself, here the reveal is a witness
+  line (the interrogation gap stays open).
