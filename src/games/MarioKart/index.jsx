@@ -219,7 +219,13 @@ export default function MarioKart() {
             if (!live) return
             for (const ev of evs) {
                 if (ev.e === 'count') audioController.playTone(660, 0.12, 'square', 0.12)
-                if (ev.e === 'go') audioController.playSweep(440, 880, 0.4, 'square', 0.14)
+                if (ev.e === 'go') {
+                    // #11165 item 8 — the course bed drops at GO (the
+                    // CometDriftHD seam): the race is live, the tune is live.
+                    audioController.playSweep(440, 880, 0.4, 'square', 0.14)
+                    audioController.startMusic('mkcourse')
+                    audioController.setMusicLevel(1)
+                }
                 if (ev.e === 'pickup') {
                     // #7046 gap 4 — the item pickup is a small arpeggio, not a
                     // lone tone: the banana (triangle) and the two arcade items
@@ -940,6 +946,16 @@ export default function MarioKart() {
             if (live && g.tick % 5 === 0 && g.karts[0].v > 0.6) {
                 audioController.playTone(46 + g.karts[0].v * 7.5, 0.09, 'sawtooth', 0.03)
             }
+            // #11165 item 8 — the race seam (the SSX/tidal setMusicStep law):
+            // the bed's tempo rides the kart. CFG.top 9.2 is the resting
+            // 0.105 s; grass (3.6) drags it toward ~0.125 s, a mushroom
+            // (13.4) screams it toward ~0.090 s. Throttled to 10 ticks — a
+            // glide, not a per-frame event; live-only, so the attract demo
+            // never stages a step into the next startMusic (the #2336
+            // pendingStep law Arkanoid pins).
+            if (live && g.tick % 10 === 0) {
+                audioController.setMusicStep(Math.max(0.088, Math.min(0.128, 0.105 + (9.2 - g.karts[0].v) * 0.0035)))
+            }
             if (live) {
                 for (const ev of evs) {
                     if (ev.e === 'lap' && ev.who === 'PLAYER' && ev.t > 60) {
@@ -962,7 +978,10 @@ export default function MarioKart() {
             // #11153). Attract only: the end card stands still until it is
             // left.
             if (!live && g.end && st.screen === 'attract') { st.endT++; if (st.endT > 240) { Object.assign(g, makeGame()); clearFx(); st.endT = 0 } }
-            if (live && g.end) { st.screen = 'end'; screenRef.current = 'end'; st.endT = 0; setPadOn(false) }
+            // #11165 item 8 — the bed belongs to the run: the checkered flag
+            // stops it. The win path already stopped it inside playFanfare;
+            // this is the loss path, and the one seam that covers both.
+            if (live && g.end) { audioController.stopMusic(); st.screen = 'end'; screenRef.current = 'end'; st.endT = 0; setPadOn(false) }
         }
 
         const loop = (now) => {
@@ -1138,6 +1157,7 @@ export default function MarioKart() {
 
         return () => {
             cancelAnimationFrame(raf)
+            audioController.stopMusic() // #2336 — the bed belongs to this mount, not the tab
             if (ro) ro.disconnect()
             window.matchMedia?.(RAIL_MQ)?.removeEventListener?.('change', onMq)
             window.removeEventListener('resize', onWinResize)

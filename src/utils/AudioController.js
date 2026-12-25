@@ -1039,6 +1039,34 @@ export const MUSIC = {
             1, 0, 2, 0, 1, 0, 2, 2,
         ],
     },
+    // MARIO KART (#11165 item 8) — the course bed: an original bright F-major
+    // race loop (the header law keeps the SNES cart's own tunes out of here —
+    // same drive, same register, same effect, not a transcription). I–V–vi–IV
+    // in 32 eighth-note steps over a root/fifth bass pump with a dry
+    // kick-snare drive; step 0.105 is the race tempo at CFG.top, and the
+    // title's seam (setMusicStep) glides it with kart speed — grass drags it
+    // toward 0.125 s, a mushroom screams it toward 0.090 s.
+    mkcourse: {
+        step: 0.105,
+        lead: [
+            77, 81, 84, 89, 84, 81, 77, 81,
+            76, 79, 84, 88, 84, 79, 76, 79,
+            74, 77, 81, 86, 81, 77, 74, 77,
+            70, 74, 77, 82, 77, 74, 72, 74,
+        ],
+        bass: [
+            41, 0, 48, 0, 41, 0, 48, 0,
+            48, 0, 55, 0, 48, 0, 55, 0,
+            50, 0, 57, 0, 50, 0, 57, 0,
+            46, 0, 53, 0, 46, 0, 43, 0,
+        ],
+        perc: [
+            1, 0, 2, 0, 1, 0, 2, 0,
+            1, 0, 2, 0, 1, 0, 2, 0,
+            1, 0, 2, 0, 1, 0, 2, 0,
+            1, 0, 2, 0, 1, 0, 2, 2,
+        ],
+    },
     // DOUBLE DRAGON (#8324) — three ORIGINAL beds for the cabinet's music law
     // (the theme rides under the fight, shifts when a named closer walks in,
     // lifts for the ending run), composed for this build: the header law keeps
