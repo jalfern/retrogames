@@ -203,6 +203,20 @@ const CRT_CSS = `
   font-weight: 700;
   text-shadow: 0 0 5px currentColor, 0 0 9px currentColor, 0 1px 0 rgba(0,0,0,.5), 0 -1px 0 rgba(255,255,255,.08);
   background: rgba(60,226,115,.05);
+  position: relative;
+}
+/* #11209 gap 2 — a horizontal wall is a course of stone, not a row of dashes.
+   The dash glyph is a short mark centered in its cell, so a wall run drew as
+   detached floating dashes while the vertical walls read continuous. The
+   ::after lays a full-cell-width phosphor bar at the dash's height, fusing
+   the run into one solid wall line — draw-side only: the glyph, its color
+   and the cell contract are untouched. (No backticks in this comment: the
+   block lives inside a JS template literal.) */
+.rogue-crt .m-wall-h::after {
+  content: ''; position: absolute; left: 0; right: 0;
+  top: calc(50% - 0.15em); height: 2px; transform: translateY(-50%);
+  background: currentColor; opacity: .9;
+  box-shadow: 0 0 5px currentColor;
 }
 .rogue-crt .m-wall-v {
   font-weight: 700;
