@@ -6,6 +6,18 @@ pairs of enamel orbs in four colors; 4+ connected same-color pops, the stack
 collapses and re-pops (a CHAIN); chains rain grey rows on the rival; clearing
 while incoming rows are queued COUNTERS them. First to 2 rounds wins.
 
+## Look & bar
+
+**RETRO** — ART.md "Two bars": a game is RETRO unless its issue says MODERN,
+and none of BLOB BATTLE's issues did. The cabinet's identity, generated at
+runtime in `art.js`: banded enamel orbs on a 1991-cabinet shade ladder (hard
+bands, Bayer-dithered edges, chunky specular — no airbrush), a midnight-indigo
+stage with a dithered glow, riveted chrome well walls and centre spine (#9223),
+a chunky 3x5 house pixel font, and — since #11154 — lit enamel ownership
+plates seated under each well rail, carrying the seat label in its orb hue
+(gold seat 0, green seat 1 — the chain's own language) and the score in ink.
+Nothing is borrowed from another title's art.
+
 ## Layout
 
 - `sim.js` — pure rules. Zero Math.random, zero DOM: `(state, [pad1, pad2])`.
