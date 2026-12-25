@@ -11,7 +11,7 @@
  * API is deliberately primitive so three different games can drive it:
  *
  *   const R = DungeonRenderer.create(canvas)   // null if no WebGL2
- *   R.setMaze(maze)        // { w, h, cells:Uint8Array, doorOpen:Float32Array }
+ *   R.setMaze(maze)        // { w, h, cells:Uint8Array, doorOpen:Float32Array, scarred?:Uint8Array }
  *                          // cell: 0 open stone floor · 1 wall · 2 wood floor
  *                          //       3 water · 4 stairs up · 5 stairs down · 6 door
  *   R.setSprites(list)     // [{ x, y, z, w, h, mat, anim, tint }]
@@ -49,7 +49,7 @@ globalThis.DungeonRenderer = (function () {
   const RANGE = 8;
   const FOV_V = 72 * Math.PI / 180;
   const TILE = 128, ATLAS = 512, TC = ATLAS / TILE;
-  const MAT = { BRICK: 0, FLAG: 1, TIMBER: 2, WATER: 3, GRAVEL: 4, STAIR_UP: 5, STAIR_DN: 6, DOOR: 7, RAT: 8, SKEL: 9, GOB: 10, SNAKE: 11, WYRM: 12, WRAITH: 13, KING: 14, TROLL: 15, MINOTAUR: 16, SCONCE: 17 };
+  const MAT = { BRICK: 0, FLAG: 1, TIMBER: 2, WATER: 3, GRAVEL: 4, STAIR_UP: 5, STAIR_DN: 6, DOOR: 7, RAT: 8, SKEL: 9, GOB: 10, SNAKE: 11, WYRM: 12, WRAITH: 13, KING: 14, TROLL: 15, MINOTAUR: 16, SCONCE: 17, SCAR: 18 };
   const DOOR_W = 0.86, DOOR_H = 0.94;
 
   function mulberry32(seed) {
@@ -69,7 +69,11 @@ globalThis.DungeonRenderer = (function () {
 
   function buildAtlas() {
     const cv = document.createElement('canvas');
-    cv.width = cv.height = ATLAS;
+    // #11051 — one row more than the 4x4 grid: material 18 (SCAR, the mark
+    // of a sprung pressure plate) lives alone in row 4. ATLAS/TC keep
+    // meaning the WIDTH; the maze shader's divisor grows to match, and the
+    // sprite pass samples the atlas directly so it never sees the new row.
+    cv.width = ATLAS; cv.height = ATLAS + TILE;
     const g = cv.getContext('2d');
     const rnd = mulberry32(0xD00F1E);
     const T = (i) => ({ ox: (i % TC) * TILE, oy: Math.floor(i / TC) * TILE });
@@ -570,6 +574,56 @@ globalThis.DungeonRenderer = (function () {
         g.restore();
       }
     }
+    // 18 SCAR — #11051 the corridor's memory of a sprung pressure plate:
+    // flagstones blackened by the strike, seams cracked wider than FLAG's,
+    // and an ember hairline still breathing in the cracks (the automap's
+    // #e0532f ink, brought down to the floor). LAST block in the atlas on
+    // purpose: the shared rnd() stream feeds every tile above it, so
+    // appending here keeps all shipped art byte-identical (#6721's law,
+    // honoured by order instead of a local seed).
+    {
+      const { ox, oy } = T(MAT.SCAR);
+      g.fillStyle = '#171009'; g.fillRect(ox, oy, TILE, TILE);
+      const bx = ox + TILE / 2, by = oy + TILE / 2;
+      // soot bloom around the strike point
+      for (let k = 0; k < 5; k++) {
+        g.fillStyle = `rgba(6,4,3,${(0.18 + rnd() * 0.2).toFixed(3)})`;
+        g.beginPath(); g.arc(bx + (rnd() - 0.5) * 26, by + (rnd() - 0.5) * 26, 16 + rnd() * 20, 0, 7); g.fill();
+      }
+      // the struck seams: wider than FLAG's clean cross, and off-axis
+      g.strokeStyle = 'rgba(4,3,2,0.95)'; g.lineWidth = 5;
+      g.beginPath(); g.moveTo(ox, oy + TILE / 2 + (rnd() - 0.5) * 6); g.lineTo(ox + TILE, oy + TILE / 2 + (rnd() - 0.5) * 6); g.stroke();
+      g.beginPath(); g.moveTo(ox + TILE / 2 + (rnd() - 0.5) * 6, oy); g.lineTo(ox + TILE / 2 + (rnd() - 0.5) * 6, oy + TILE); g.stroke();
+      // chip haze scattered along the seams
+      g.fillStyle = 'rgba(60,54,48,0.25)';
+      for (let k = 0; k < 40; k++) {
+        const hx = rnd() > 0.5 ? ox + rnd() * TILE : bx + (rnd() - 0.5) * 12;
+        const hy = rnd() > 0.5 ? by + (rnd() - 0.5) * 12 : oy + rnd() * TILE;
+        g.fillRect(hx, hy, 1 + rnd() * 2, 1 + rnd() * 2);
+      }
+      // ember hairlines — three cracks still glowing from the centre
+      g.lineCap = 'round';
+      for (let k = 0; k < 3; k++) {
+        let a = rnd() * Math.PI * 2, ex = bx, ey = by;
+        g.strokeStyle = k === 1 ? '#f5a028' : '#e0532f';
+        g.lineWidth = 1.6;
+        g.beginPath(); g.moveTo(ex, ey);
+        for (let s = 0; s < 3; s++) {
+          a += (rnd() - 0.5) * 0.9;
+          ex += Math.cos(a) * (9 + rnd() * 13);
+          ey += Math.sin(a) * (9 + rnd() * 13);
+          g.lineTo(ex, ey);
+        }
+        g.stroke();
+      }
+      // spent sparks around the bloom
+      for (let k = 0; k < 12; k++) {
+        const a = rnd() * Math.PI * 2, rr = 10 + rnd() * 34;
+        g.fillStyle = rnd() > 0.5 ? 'rgba(224,83,47,0.7)' : 'rgba(122,42,22,0.8)';
+        g.fillRect(bx + Math.cos(a) * rr, by + Math.sin(a) * rr, 1.6, 1.6);
+      }
+      g.lineCap = 'butt';
+    }
     return cv;
   }
 
@@ -654,7 +708,8 @@ uniform vec3 uCamPos;
 out vec4 o;
 void main(){
   vec2 base = vec2(mod(vMat, 4.0), floor(vMat / 4.0));
-  vec2 suv = (base + clamp(vUv, 0.004, 0.996)) / 4.0;
+  // #11051 — the atlas grew one row (SCAR, mat 18): the y divisor follows.
+  vec2 suv = (base + clamp(vUv, 0.004, 0.996)) / vec2(4.0, 5.0);
   vec3 alb = texture(uAtlas, suv).rgb;
   vec3 c = alb * vLight;
   // cool shadow fill: unlit stone reads blue-grey instead of crushing to
@@ -1000,6 +1055,15 @@ void main(){
             const z = c === 3 ? zf - 0.07 : zf;
             quad(cx + 1, cy, z, cx + 1, cy + 1, z, cx, cy + 1, z, cx, cy, z, 0, 0, 1, cx, cy, cx + 1, cy + 1, mat);
           }
+          // #11051 — the scar of a sprung plate: a charred patch lying ON the
+          // flagstone, with LOCAL uvs so the full tile reads (the floor quads
+          // ride world uvs the shader clamps to a corner). Fail-open: a maze
+          // without `scarred` never reaches here; plates only ever sit on
+          // flat floor cells (dungeon.js places them on open, unclaimed tiles).
+          if (m.scarred && m.scarred[i] && (c === 0 || c === 2)) {
+            const z = zf + 0.012;
+            quad(cx + 0.16, cy + 0.16, z, cx + 0.84, cy + 0.16, z, cx + 0.84, cy + 0.84, z, cx + 0.16, cy + 0.84, z, 0, 0, 1, 0, 0, 1, 1, MAT.SCAR);
+          }
           quad(cx, cy, zf + CEIL_H, cx + 1, cy, zf + CEIL_H, cx + 1, cy + 1, zf + CEIL_H, cx, cy + 1, zf + CEIL_H, 0, 0, -1, cx * 0.5, cy * 0.5, (cx + 1) * 0.5, (cy + 1) * 0.5, MAT.BRICK);
           for (const [dx, dy] of FACES) {
             const nb = at(cx + dx, cy + dy);
@@ -1036,11 +1100,16 @@ void main(){
     // 13 wraith in tile 11's lower half (goblin art bleeds over the upper),
     // 14 king / 15 troll / 16 minotaur in row 3, and 11 snake + 12 wyrm
     // sharing tile 15's halves ("serpent shelf"). Frames step 0.125 across.
+    // #11051 — the atlas grew a fifth row (18 SCAR), so v and tileH are
+    // normalised against the FULL canvas height (640, not 512): every v is
+    // 0.8x its pre-#11051 value, which samples the SAME pixels (v*640 ==
+    // v_old*512). u, the 0.125 frame step and all art placement are
+    // untouched — the width never changed.
     const SPR_UV = {
-      8: [0, 0.5], 9: [0.25, 0.5], 10: [0.5, 0.5],
-      11: [0.75, 0.75, 0.125], 12: [0.75, 0.875, 0.125], 13: [0.75, 0.625, 0.125],
-      14: [0, 0.75], 15: [0.25, 0.75], 16: [0.5, 0.75],
-      17: [0.75, 0.5, 0.125],  // sconce: tile 11 upper band, two frames
+      8: [0, 0.4], 9: [0.25, 0.4], 10: [0.5, 0.4],
+      11: [0.75, 0.6, 0.1], 12: [0.75, 0.7, 0.1], 13: [0.75, 0.5, 0.1],
+      14: [0, 0.6], 15: [0.25, 0.6], 16: [0.5, 0.6],
+      17: [0.75, 0.4, 0.1],  // sconce: tile 11 upper band, two frames
     };
     function buildSprites() {
       sn = 0;
@@ -1053,8 +1122,8 @@ void main(){
         const cf = Math.cos(view.yaw), sf = Math.sin(view.yaw)
         if (sdx * -sf + sdy * cf < -0.25) continue;
         const frame = (Math.floor((s.anim || 0) / 300) & 1);
-        const uvE = SPR_UV[s.mat] || [0, 0.5, 0.25];
-        const uvH = uvE[2] != null ? uvE[2] : 0.25;
+        const uvE = SPR_UV[s.mat] || [0, 0.4, 0.2];
+        const uvH = uvE[2] != null ? uvE[2] : 0.2;
         const inset = 0.008;
         s._u = {
           base: [s.x, s.y, s.fz != null ? s.fz : zf],

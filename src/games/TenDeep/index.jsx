@@ -696,6 +696,7 @@ const TenDeepGame = () => {
         let R = null
         let glSync = null          // last pose pushed to R { x, y, dir, floor }
         let glDoors = ''           // #11050 — last lock-set signature pushed to R
+        let glPlates = ''          // #11051 — last sprung-plate signature pushed to R
         let disposed = false
         loadDungeonRenderer().then((DR) => {
             if (disposed || !DR) return
@@ -723,7 +724,18 @@ const TenDeepGame = () => {
                 cells[t] = 6
                 doorOpen[t] = gs.doorsLocked.has(t) ? 0 : 1
             }
-            return { w: SIZE, h: SIZE, cells, doorOpen }
+            // #11051 — the corridor's memory: tiles the column has SPRUNG ride
+            // as a scarred flag (dungeon.core.js MAT.SCAR). View-only: the sim's
+            // armed set is untouched, a sprung plate is quiet floor. The keys
+            // are "floor,x,y" (sprungPlates, declared below in this effect —
+            // glMaze only runs from the frame loop), so only this floor's
+            // plates ink and a descend starts clean.
+            const scarred = new Uint8Array(SIZE * SIZE)
+            for (const k of sprungPlates) {
+                const [f, x, y] = k.split(',').map(Number)
+                if (f === gs.floor) scarred[y * SIZE + x] = 1
+            }
+            return { w: SIZE, h: SIZE, cells, doorOpen, scarred }
         }
         // #2321 MODERN combat: GL keeps drawing THROUGH the fight — the ambush
         // happens in the corridor you were already walking, not on a separate screen.
@@ -738,15 +750,20 @@ const TenDeepGame = () => {
             if (on && !glWasOn) R.resize()
             glWasOn = on
             R.drawing = on
-            if (!on) { glSync = null; glDoors = ''; return }
+            if (!on) { glSync = null; glDoors = ''; glPlates = ''; return }
             // #11050 — door state is pose-independent: turning a lock never
             // moves the column, so a pose-only check would never re-push the
             // maze and the panels would stay bolted on screen. Compare the
             // lock set too; a door change alone never snaps — the eye stays,
             // the panels slide on the renderer's next frame.
             const doorsSig = [...gs.doorsLocked].sort((a, b) => a - b).join(',')
+            // #11051 — same law as doors: a plate springs where the column
+            // stands, so the pose CAN move in the same beat, but a plate that
+            // springs under the rear hero (or is cleared by a reset) must
+            // still re-push even when nothing else did. Signature, not pose.
+            const platesSig = [...sprungPlates].sort().join(';')
             const poseSame = glSync && glSync.floor === gs.floor && glSync.x === gs.x && glSync.y === gs.y && glSync.dir === gs.dir
-            if (poseSame && glDoors === doorsSig) return
+            if (poseSame && glDoors === doorsSig && glPlates === platesSig) return
             // pose mismatch with no act() animation registered (run start,
             // descend, wipe, dev setup): snap — the renderer never guesses.
             R.setMaze(glMaze(gs.map))
@@ -755,6 +772,7 @@ const TenDeepGame = () => {
                 glSync = { x: gs.x, y: gs.y, dir: gs.dir, floor: gs.floor }
             }
             glDoors = doorsSig
+            glPlates = platesSig
         }
         const glideGl = () => {
             // act() moved/turned the party; the eye glides to the truth. A
@@ -1113,6 +1131,28 @@ const TenDeepGame = () => {
                     const [fx, fy] = inRing(0.28)
                     ctx.fillStyle = '#c98f4e'
                     ctx.fillRect(fx - 3 * (2 / i), fy - 4 / i, 6 * (2 / i), 4 / i + 1)
+                }
+                // #11051 — the corridor remembers: a SPRUNG plate leaves a
+                // charred mark on the flagstone, ember ink from the automap
+                // (#e0532f) brought down to the floor. View-only ink; the
+                // armed set is untouched and the tile is quiet to walk.
+                if (sprungPlates.has(`${gs.floor},${cell.x},${cell.y}`)) {
+                    const [fx, fy] = inRing(0.22)
+                    ctx.fillStyle = '#0d0a06'
+                    ctx.fillRect(fx - 11 / i, fy - 4 / i, 22 / i, 6 / i + 1)
+                    ctx.strokeStyle = '#040302'
+                    ctx.lineWidth = Math.max(1, 1.6 / i)
+                    ctx.beginPath()
+                    ctx.moveTo(fx - 11 / i, fy - 1 / i)
+                    ctx.lineTo(fx + 11 / i, fy - 2 / i)
+                    ctx.moveTo(fx - 3 / i, fy - 4 / i)
+                    ctx.lineTo(fx + 2 / i, fy + 2 / i)
+                    ctx.stroke()
+                    ctx.fillStyle = '#e0532f'
+                    ctx.fillRect(fx - 1 / i, fy - 2.5 / i, 2 / i, 2 / i)
+                    ctx.fillStyle = 'rgba(224,83,47,0.55)'
+                    ctx.fillRect(fx - 6 / i, fy + 0.5 / i, 1.5 / i, 1.5 / i)
+                    ctx.fillRect(fx + 4 / i, fy - 3 / i, 1.5 / i, 1.5 / i)
                 }
                 // #11050 — the key lies ON the floor: a brass ring with a
                 // stem, glinting with the same bob as the spring water.
