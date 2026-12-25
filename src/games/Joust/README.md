@@ -9,7 +9,7 @@ loses**. No enemy bullets, no power-ups: a joust, a troll hand, or the lava.
 | File | What it is |
 |------|-----------|
 | `sim.js` | The whole game as pure `step(gs, input)` at 60 Hz. Zero `Math.random`, zero DOM, zero `Date` — the same tick sequence in Node and in the tab. This is what `scripts/joustcheck.mjs` imports. |
-| `waves.js` | The five waves as DATA: ledge segments, hand columns, spawn rosters, rider start lines. Terrain is geometry, not tiles, so the harness can audit pit widths offline. |
+| `waves.js` | The endless wave schedule as DATA (ten wave types, cycled for ever): ledge segments, hand columns, spawn rosters, rider start lines. Terrain is geometry, not tiles, so the harness can audit pit widths offline. |
 | `planner.js` | The deterministic autopilot. It scripts the attract demo and *is* the winnability proof the harness runs. Threat-first: dodge the hand, escape the lava, leave the column of a rider that could arrive above you, then bank the egg, then joust — in that strict order. |
 | `sounds.js` | The SFX table, as pure data. Each event class maps to a recipe of `AudioController` voices — the cabinet's growl, wing-flap crash and egg-tinkle grain — so `joustcheck` can pin the timbres in Node (a recipe is a list of `tone`/`sweep`/`noise`/`fanfare`/`death` voices; no two event classes may share one). `index.jsx` plays it, it owns no inline audio params. |
 | `art.js` | Every sprite drawn at runtime: pterodactyl riders (3 wing frames per palette), speckled eggs with late cracks, the three-fingered troll hand, brickledges, lava with flicker crust, gradient sky with deterministic stars and two mountain ridges, 3x5 font. |
@@ -63,8 +63,15 @@ loses**. No enemy bullets, no power-ups: a joust, a troll hand, or the lava.
 - **Named archetypes.** The issue names them Bounder / Hunter / Shadow Lord —
   those names ship (they map to the cabinet's lander/helter+stalker/shuttle
   family; "Shadow Lord" is the Joust 2 name the issue chose).
-- **Waves end at five** with a victory screen; the cabinet looped forever.
-  Score keeps its 1UP-every-10k anyway.
+- ~~**Waves end at five** with a victory screen; the cabinet looped
+  forever.~~ **CLOSED by #10911**: the schedule loops for ever and the run
+  ends only when the lives do (spec: the ROM disassembly `JOUSTRV4.ASM` —
+  waves 1–80 unique, 81–90 loop; the port cycles its ten wave types). Two
+  standing deviations ride along: the cabinet fields **80 unique waves**, the
+  port cycles 10; and the cabinet's wave 7 fields a **team of identical
+  riders** — no team wave is built here, so wave 7 fields as standard `S`
+  (letter kept faithful, roster shape a known gap). Score keeps its
+  1UP-every-10k anyway.
 - **Scores** (200/400/800, terrain 50, death mercy 50, wave bonus 500·n,
   PERFECT 1000) are the cabinet's value family, not a ROM-verified table.
   Eggs are the exception — they now follow the documented chain (250→500→750→
@@ -86,11 +93,16 @@ loses**. No enemy bullets, no power-ups: a joust, a troll hand, or the lava.
 ## Verifying
 
 ```bash
-npm run joustcheck    # Node, no browser: 104 checks — physics literals, joust
+npm run joustcheck    # Node, no browser: 138 checks — physics literals, joust
                       # rule, egg chain + egg score chain, wrap, hands (tip kill, sinking feet-grab,
                       # feet-clear + rising crossings, terrain credit #4206), lava,
                       # crumble, wave ledger recomputed event-by-event, the
-                      # autopilot wins all five waves, the frozen wave-3 ambush
+                      # endless-schedule loop audit (#10911 — a forced-clear
+                      # pilot cycles the whole schedule by hand: letters
+                      # S,S,S,G,E,S,S,P,G,E then replay, bonus 500×display wave
+                      # for ever, wave 8 fields and survives with its own
+                      # pterodactyl, wave 11 fields wave 1's literal content),
+                      # the frozen wave-3 ambush
                       # world (#4182), hash-for-hash determinism, egg-blind pilot
                       # proof that the hatch chain is live, the SFX table
                       # (every event class present, no two share a recipe, the
@@ -174,14 +186,20 @@ gates (#5200).
   clear: the field wipes to it alone and the wave still ends, the creature
   leaving with the transition — the cabinet's "flies offscreen when the wave
   is cleared", approximated by the wave transition wiping `gs.riders`.
-  **Remainder**: the G/P letters and the P wave they mark belong to the
-  cabinet loop this port does not run — #10911 owns them.
-- **The run ends at wave five** (#10911): the cabinet's schedule looped
-  forever — the same shape as the open #10871 (DIG DUG). The G/P letters and
-  the P wave they mark (wave 8, then every fifth — the wave the cabinet
-  fields pterodactyls on immediately) belong here; the stall-punisher
-  pterodactyl (#10982) is the cabinet's between-wave pressure, not that
-  wave.
+  **Remainder**: ~~the G/P letters and the P wave they mark belong to the
+  cabinet loop this port does not run — #10911 owns them.~~ **CLOSED by
+  #10911** — the G letter rides wave 4 (the ROM's GLADIATOR arena), the P
+  letter wave 8, which fields its own pterodactyl at +8 s, staggered,
+  sharing the stall punisher's 3-ptero cap; destroying it is optional (the
+  clear check's `foes` filter has always excluded pteros — the cabinet, per
+  the AtariAge tip above).
+- ~~**The run ends at wave five** (#10911): the cabinet's schedule looped
+  forever~~ **CLOSED by #10911** (spec: the ROM disassembly `JOUSTRV4.ASM`):
+  the ten-wave schedule loops for ever — the display wave and the 500×n
+  clear bonus climb without end, the G/P letters and the P wave they mark
+  now ride the loop (wave 4 = G per the ROM, wave 8 = P fielding its own
+  pterodactyl), and there is no victory state anywhere: the run finishes
+  only when the lives do. The same shape as the open #10871 (DIG DUG).
 - **Seat 2 never mounts, and players can never joust each other** (#10914):
   the sim has a two-seat contract but the tab ships seat 1 only, and the
   joust rule never tests player-vs-player (the manual prices an unseat at
@@ -195,14 +213,15 @@ gates (#5200).
 
 **JOUST** (`/joust`) is the 1982 Williams lance duel, rebuilt on a pure
 deterministic sim (`sim.js`): flap-vs-glide momentum physics where the
-**lower lance always loses** (dead-even kills both), a five-wave roster
-(Bounder/Hunter/Shadow Lord), and the egg chain — kills drop eggs, touch
-banks them, left resting they hatch into the next-stronger rider. Terrain
-(ledges, lava pits, troll-hand columns) is data (`waves.js`), which is what
-lets `npm run joustcheck` pin the joust rule, the hatch timer, crumble
-timing and the wave score ledger before a browser exists; the attract demo
-is `planner.js`'s own proven run (since #4182 it wins all five waves — see
-Honest gaps; the pilot ceiling-pin
+**lower lance always loses** (dead-even kills both), an endless wave
+schedule (ten wave types cycled for ever — Bounder/Hunter/Shadow Lord,
+egg and pterodactyl waves included), and the egg chain — kills drop eggs,
+touch banks them, left resting they hatch into the next-stronger rider.
+Terrain (ledges, lava pits, troll-hand columns) is data (`waves.js`), which
+is what lets `npm run joustcheck` pin the joust rule, the hatch timer,
+crumble timing and the wave score ledger before a browser exists; the
+attract demo is `planner.js`'s own proven run (since #4182 it outlives the
+old five-wave finish — see Honest gaps; the pilot ceiling-pin
 bug and its fix are documented in the game README). Verify with
 `npm run joustcheck` (`static` gate) and `npm run joustdive` (Chrome, real
 keys; advisory tier).
