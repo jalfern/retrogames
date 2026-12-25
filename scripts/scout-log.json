@@ -1,4 +1,12 @@
 {
+  "ArenaArchery": {
+    "last": "2026-12-25T01:42:00Z",
+    "found": 2,
+    "note": "scout (SCOUT ARENA ARCHERY round 1, #10928, slot b): played as a player - attract over the live demo (tick advances, two shots differ), a full desktop match on real keys (walk/jump/45-lobe/draw/release; lost 2-3 in 27.8s of world time to a competitive bot - blood, stuck-arrow terrain, score beats and the over card all landed live), WATCH seat + takeover, result-screen flow (R rematch, any-key marquee, marquee start arena), and phone 390x844 with CDP touch: tap-to-start, stick drag walks, A-button hold drew and fired a hit (the probe's 6/6 quiver after was the KO +2 refill, not a dead button). Zero pageerrors everywhere. Found 2: (1) arenas 1-2 (KNOCKBACK, THE NEST) were unreachable by any player entry - every startPlay call passed arena 0 and R ran the same board back; they existed only to the attract demo's rotation - BUILT same session: N on the result screen + an N - NEXT ARENA touch button (the pad is hidden there) rotates the ground with a NEXT GROUND toast, R keeps the played board, the marquee still starts 0, and archeryplay pins rotation + toast + arena-kept then hands itself an arena-0 duel; (2) phone-portrait HUD strip collides with the app-chrome ARCADE/PAUSE buttons (measured rects t:8-40 vs t:12-41 at 390x844) and the playfield is a 253px band - logged in the README Honest gaps, not built (one ship per session; the chrome row is app-level). Ruled out by play, not filed: the quiver economy (KO refill is the #1739 supply rule), attract motion (demo tick advances), watch takeover (clean), phone stick + A button (both work). First ArenaArchery round.",
+    "issues": [
+      "#10928"
+    ]
+  },
   "SuperMario": {
     "last": "2026-12-22T06:00:00Z",
     "found": 9,

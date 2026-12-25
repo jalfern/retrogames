@@ -280,6 +280,33 @@ danger. Probe `fx: { ash, homes, warnNotes, dryFx, warnStep }` receipts.
   is proven not to happen (the match receipts), but a very defensive duel
   could get boring near the wall — the wander keeps it honest, not fast.~~
   **CLOSED by #2377** (the heat rule; see Heat above).
+- **The phone-portrait HUD strip collides with the shell chrome** (scout
+  round #10928, measured at 390×844): the duel's top strip (P1 score, quiver
+  pips, arena chip, clock, BOT score — rect t:8–40, full width) shares pixels
+  with the app-chrome ARCADE and PAUSE buttons (t:12–41), and the playfield is
+  squeezed to a 253 px band — 30 % of the viewport height. The #4768 pass
+  fixed the cabinet-scale side rails; the phone's top chrome row was never
+  measured against the strip. The chrome row is app-level, so other titles
+  may share this; the fix is layout (offset the strip below the chrome row at
+  phone widths), not the duel's own numbers, which read clean.
+
+## ARENA ROTATION (#10928 scout round)
+
+Three grounds are carved (`levels.js`: CROSSGLOVE, KNOCKBACK, THE NEST) and
+the attract demo cycles all three — but until the #10928 scout round the
+player could only ever reach arena 0: every entry point started it and the
+result screen's R ran the same board back. Now:
+
+- **N on the result screen** (keyboard) or the **N — NEXT ARENA** button
+  (touch — the pad is hidden there) rotates to the next ground; the marquee
+  still starts CROSSGLOVE and R still runs the played board back. The
+  rotated duel announces `NEXT GROUND: <name> — FIRST TO 3` and the HUD's
+  arena chip follows on the next sync.
+- Both continuations honour the result screen's 900 ms accidental-tap guard;
+  the buttons stop their pointerdown from reaching the window-level
+  tap-to-marquee handler.
+- `archeryplay` pins it: R keeps the arena, N rotates to the next, the toast
+  announces, and the suite is handed back an arena-0 duel.
 
 ## WATCH (#1637 batch 5)
 
