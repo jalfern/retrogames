@@ -211,7 +211,11 @@ export function pteroSprite(frame) {
                 const tipX = frame === 0 ? -18 : -17
                 for (let i = 0; i <= 6; i++) {
                     const t = i / 6
-                    px(g, cx + Math.round(s < 0 ? -3 - t * 15 : 3 + t * 14), cy + Math.round(-2 + t * (tipY + 2)), 1, 2, dark)
+                    // the arm bone runs from the shoulder (-3) out to the wing
+                    // tip the bands declare, so tipX/tipY are the line's end
+                    // and not unused notes — and the two wings mirror exactly
+                    const dx = -3 + t * (tipX + 3)
+                    px(g, cx + (s < 0 ? Math.round(dx) : Math.round(-dx)), cy + Math.round(-2 + t * (tipY + 2)), 1, 2, dark)
                 }
             }
         }
