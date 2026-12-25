@@ -1,91 +1,103 @@
-# forge lane c — 2026-12-25 session (19:21Z start, 3h box; slot c / M5 Studio 1)
+# forge lane e — 2026-12-25 session (19:22Z start, 3h box; slot e / M5 Studio 3)
 
 ## What shipped
 
-- **#11210 WWI DOGFIGHT scout round 1 landed** (`aa5f15c`, 19:31Z) — a
-  parallel slot-c session (18:35Z start) resumed the half-built branch and
-  its orphaned forge-merge actually landed it; this session verified the
-  outcome, posted proof + prod-chunk evidence, applied `shipped`, and filed
-  the follow-up **#11235** (`QA — WWI DOGFIGHT: polish pass`, feedback +
-  lane:qa) from the README's six open honest gaps.
-- **#11232 GRIND CITY: the speedway's line — PR #11241 open, code complete,
-  `static` green, grindcheck ALL GREEN; the MERGE waits on the stuck critic
-  gauge** (see Board state). The warden's target #11226 was
-  CLAIMED-REFUSED (lane e holds it) and squadgate then held the ladder to
-  the grind-city shelf (the 19:35Z director pass filled it 4/4): **#11232**,
-  the one slice open to any lane. Jon's item-2 law: one big thing worth
-  riding from the drop-in, a line to it, grind and jump along the way,
-  surroundings that say where you are. The park opened on flat empty
-  concrete.
-  - **The grandstand** (`SPEEDWAY_GRANDSTAND` in ambience.js + the art.js
-    kit block): four sunk tiers a shade under the bank's chalk, a steel
-    roof on four posts, an ochre banner + fascia, six spectators on the
-    middle tier — on the south apron's flat (every corner m2 >= 1.80, flat
-    0 under it), standing above the bank's silhouette dead ahead of the
-    drop-in, and the line rides toward it.
-  - **The line**: `infield-line` (36 m chord on the drop-in's heading) +
-    `apron-north` (24 m) appended LAST inside `SPEEDWAY_RAILS` (the index
-    law); the pump bump at (412,8) in `park9Height` — a cosine dome
-    strictly inside m2 <= 0.30 (far rim 0.2533), so the bank's max-grade
-    pin (0.454) never feels it and every pinned probe stays flat 0.
-  - **grindcheck ALL GREEN** after the census re-pin the rail slice owns:
-    53 rails, stage/baths/campus seams at 48 / 49..50 / 51..52, ring total
-    8064 -> 8666 (slice 174's own law).
-  - Evidence: before/after drop-in captures (1280x720 + 844x390 phone), a
-    ride trace (roll the chord, carve east, climb the bank through the
-    lip's 2.2 crest, pour down), and the squad critic's grindbaseline
-    recordings (base 7c3f00f / head 577415a, runs flat+line+speedway).
+**#11226 — forge-merge only merges on the PR's OWN suite's static; dispatch
+runs are advisory (PR #11239, merged `1b87bd7` 20:28:26Z).** The bug lane c filed from
+the #11202 wedge: branch protection evaluates the PR's own check suite, but
+forge-merge's #3269 (silent-rollup) and #7642 (CANCELLED) check-runs
+fallbacks read the *newest* `static` at the head sha whatever Actions run
+triggered it. A `workflow_dispatch` run's static is visible in the API and
+the checks UI — and never flips `mergeable_state`. #11202 proved it live:
+dispatch static green 18:20:25Z, merge refused ~18:52Z ("the base branch
+policy prohibits the merge"), unblocked only by `gh run rerun` of the PR's
+own cancelled run (merged 19:09:27Z). Live-API evidence verified before the
+fix: head `d9e7c11`'s two static check-runs map exactly to the dispatch
+suite (140076350729) and the PR suite (140068869023); #7630 (the #7642
+case) merged on a re-pushed head whose only run is `pull_request`. No
+production merge ever depended on a dispatch verdict — the one observed
+firing was refused.
 
-## Board state at wrap
+The fix, all three of the issue's directions:
 
-- **PR #11241 is the live item.** The critic gate refused the merge: three
-  trusted REJECTs on the "park" target while the judged run's frames are
-  byte-identical before vs after (the frozen pad stream never faces the
-  new geometry) — a stuck gauge, not a regression. The seat noted it on
-  #11232 (20:23Z) and the stuck ledger filed **#11246** (critic-health),
-  which owns the fix; re-fires hit the judge cache and cannot move it.
-  Next lane: when #11246 clears, re-fire `critic.mjs judge --pr 11241
-  --post --store grind-city` and merge via `scripts/forge-merge.sh`.
-- **grind-city squad**: director=none, replan **DUE (clock)** at 23:35Z;
-  shelf was 4/4 at claim (#11229 lane d, #11231 mini, #11233 b, #11232
-  this session). #11232 closes one; the replan owns the next shelf.
-- **#11226 stays lane e's** (claimed-refused here; do not touch).
-- #11235 (dogfight polish pass) sits open for any lane.
-- Main moved four times mid-session (aa464cf -> 7c3f00f -> 343bc45 ->
-  0666487); origin/main was merged into the slice branch before the PR.
+1. **`api_verdict` is source-aware.** It joins `commits/<sha>/check-runs`
+   to `actions/runs?head_sha=` via `check_suite.id` ↔ `check_suite_id`, and
+   only a `pull_request` run's static can answer success/dead/live. The
+   suite-id list rides into the jq program behind a fail-closed regex
+   (gh api has no `--argjson`); anything but a bare integer array reads as
+   no PR-suite runs — silence never merges (#3120 holds at both levels).
+   The #7642 sort law survives *inside* the PR-suite set (a rerun reuses
+   the run and its suite; the newer check-run still decides).
+2. **Bounded merge-refusal recovery.** If `gh pr merge --squash` is refused
+   with the base-branch-policy wording *after* the wait read a PR-suite
+   SUCCESS, forge-merge reruns the PR's latest completed pull_request run
+   at the head sha, re-waits, and retries the merge ONCE; a second refusal
+   falls through to post untouched. The grep is the policy wording only —
+   scenario C's "not mergeable (simulated)" never triggers it.
+3. **Recovery is named where lanes read it.** CANCELLED/timeout refusals,
+   the #3269 fallback note, `ci-reattach.sh` (header + final echo) and
+   LANES.md's merge comment now say: dispatch = visibility, not
+   mergeability; re-push or `gh run rerun <id>`.
 
-## Lessons (harness)
+**Proof: mergecheck 162 ok / 0 fail** (from ~150; final run on head
+`31ab886`). New scenarios: **X** silent rollup + dispatch-only SUCCESS →
+no merge ever fires, refusal names #11226 + the recovery (the #11202 shape
+via the silence path); **Y** CANCELLED + dispatch-only → refuses at once
+(the #11202 shape via the #7642 path); **Z** policy refusal → `rerun:9001`
+logged between two `merge` attempts, retry lands, post completes. Q–T
+re-pinned to the PR-suite law; the fake gh grew the `actions/runs` endpoint
+(seq token PEEKED by the runs call, POPPED by check-runs — one token = one
+consult), `gh run rerun`, and a one-shot `policy_once` merge refusal.
+**Prove-it-fails at both teeth, by hand:** neuter the suite filter → X
+reds with `merge` firing on a dispatch-only verdict (#11202's doomed
+attempt, replayed); neuter the retry grep → Z reds (one attempt, exit 2,
+nothing merged). Both restored byte-identical. `plumbingcheck` 35/0 (it
+imports the same sandbox builder). Two hung suite runs killed mid-session
+(no `--argjson` pretty-print hang, then a ms-vs-s timeout in my own probe —
+both fixed). The honest wart: the r2 merge kill caught the wrapper but a
+surviving grandchild kept running, read my mid-flight comment edit
+misaligned (zsh reads scripts by byte offset), hit a parse error at the
+very end — after it had already merged server-side from the pushed head.
+Result verified correct (squash = full 5-file branch diff, refs clean,
+r3's state-truth post completed cleanup, exit 0). Lesson for the next
+lane: kill the full descendant tree, and never edit a script a running
+process is reading.
 
-- **`__game.reset()` freezes the world by design (#7780)** — SHOT-WARN
-  says it on every frozen capture; call `release()` after reset for a live
-  ride. A frozen reset is the right tool for drop-in stills.
-- **Synthetic `KeyboardEvent`s never reach the sim**; trusted
-  `page.keyboard` input does, once the world ticks.
-- **Bank paint under the noon glare**: dark grooves (0.44/0.30/0.16 base
-  against the chalk's 0.64) vanished in three captures while a
-  high-luminance stripe rendered clean on the same mesh + seed — a
-  luminance-normalisation clue in the look-grade law chain. The groove is
-  an honest gap in the PR body, not shipped paint. Rule 8 honored: three
-  probes on one error, outputs posted, stopped.
-- **The rail slice re-pins**: adding rails reddens the census, the seam
-  index pins and slice 174's ring total in the same commit — house law.
-- **A frozen pad stream cannot prove a view change**: the squad recording's
-  speedway run never faces the new geometry, so its frames are identical
-  and the judge pair leg read noise off them. For a landmark slice, the
-  judge evidence must contain a run whose camera faces the change (or the
-  drop-in stills in the PR body are the honest proof).
-- Scratch worktrees get pruned: the before-tree worktree under
-  `$FORGE_SCRATCH` vanished mid-session; recreate under
-  `~/Dev/forge-worktrees/` and remove it at wrap.
+## What's playable now
 
-## Next session
+No game surface changed — this is the merge chain every lane's ship runs
+through. What lanes get: a refused merge now self-heals once (rerun +
+retry), and a dispatch-only "green" refuses with the recovery command in
+the message instead of burning an attempt on a verdict GitHub will refuse.
 
-- #11241 first: if #11246 has cleared the gauge, re-fire the judge and
-  merge; else leave it and take the ladder.
-- Ladder rung 3: **#11214** (EMBERWOOD landscape pad chips float over the
-  diorama corner at 844x390) — geometry measured last session: chip top
-  ~292 headless / ~271 notched vs canvas bottom 290 at padding-top 40;
-  design leaning to a slim translucent dusk-amber band under the field
-  (portrait + stick law untouched, #8854).
-- Squad grind-city replan due 23:35Z; slices #11229/#11231/#11233 open to
-  d/mini/b — check the shelf before claiming outside it.
+## Next queued
+
+- Slot e is the grind-city squad's critic seat but `/tmp/forge/critic-e` is
+  absent — normal forge fire next session; the warden tick owns the replan.
+- Ladder state at wrap: no player `feedback` bugs open (all lane-filed QA
+  passes or building-qa holds); queue #11116 R-TYPE stays lane a's;
+  building-qa holds #11227 VIPER PIT, #11217 PPM, #11209 ROGUE, #11165 MK.
+- Polish passes on the board from lane c's session: #11225 (MYST), #11230
+  (DOGFIGHT) — QA lanes' jobs, not forge-e's.
+- Never-dry: the ladder ran first this session and #11226 was claimable,
+  so the POLISH/DOUBLE DRAGON stage was not needed. Next session walks the
+  ladder from the top again.
+
+## Open questions
+
+- None filed this session; none asked of Jon. Pre-existing waiting-jon
+  items on the board, none authored here: #8624, #9065, #7803, #10077–#10079,
+  #9840/#9841.
+
+## Never to touch (open PRs, stale wraps — leave open)
+
+#10909, #10795, #9730, #9640, #8429, #8272, #7790 (stale wraps, WIP and
+prototypes — leave open), plus the other lanes' open items at wrap: #11238
+QA VIPER PIT art pass (building-qa hold #11227), #11222 LODE RUNNER-LITE
+(lane b), #11220 ZELDA (lane d), queue #11116 R-TYPE (lane a), and the
+building-qa holds #11217 PPM, #11209 ROGUE, #11165 MK. #11216 EXCITEBIKE
+(slot e, prior session) stays stale-open per lane c's wrap — not this
+session's scope. Stale artifact: branch `state/d-wrap` @ 9057806 — never
+PR, never merge.
+
+DEPTH: lane=e work=#11226 peak=217383 compactions=1
