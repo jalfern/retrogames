@@ -787,12 +787,29 @@ const SuperMarioGame = () => {
             }
             if (mario.x < 0) { mario.x = 0; mario.vx = 0 }
         }
+        // #11061 (ART.md Rule 2): the hero's settle. Nothing trailed, swayed or
+        // settled after the motion ended — distinct poses shipped in #9741 but
+        // the motion still started and stopped dead. Dust now kicks off the heels
+        // while running and puffs out on hard landings, riding the brick-debris
+        // particle list: 2px cloud-white squares that slide, drop and fade over
+        // ~12 ticks. Visual only — the particle list never touches physics.
+        const dust = (x, y, vx, vy, life = 12) =>
+            particles.push({ x, y, vx, vy, life, color: C.cloud, sz: 2 })
+        const landingDust = () => {
+            dust(mario.x - 1, mario.y + mario.h - 2, -1.1, -0.9)
+            dust(mario.x + mario.w - 1, mario.y + mario.h - 2, 1.1, -0.9)
+            dust(mario.x + mario.w / 2, mario.y + mario.h - 1, 0, -1.2)
+        }
         const collideY = () => {
             const left = Math.floor(mario.x / TILE)
             const right = Math.floor((mario.x + mario.w - 1) / TILE)
             if (mario.vy > 0) {
                 const r = Math.floor((mario.y + mario.h) / TILE)
-                for (let c = left; c <= right; c++) if (solidAt(c, r)) { mario.y = r * TILE - mario.h; mario.vy = 0; mario.onGround = true; mario.stompChain = 0; break }
+                for (let c = left; c <= right; c++) if (solidAt(c, r)) {
+                    // #11061: a hard fall settles with a dust puff at the feet
+                    if (mario.vy > 2.2 && !mario.onGround) landingDust()
+                    mario.y = r * TILE - mario.h; mario.vy = 0; mario.onGround = true; mario.stompChain = 0; break
+                }
             } else if (mario.vy < 0) {
                 const r = Math.floor(mario.y / TILE)
                 for (let c = left; c <= right; c++) if (solidAt(c, r)) {
@@ -982,6 +999,11 @@ const SuperMarioGame = () => {
             if (mario.x < 0) mario.x = 0
 
             if (Math.abs(mario.vx) > 0.3 && mario.onGround) mario.anim += Math.abs(mario.vx)
+            // #11061: heel dust while running — the trail that settles after the
+            // motion ends; one puff every 9 ticks, behind the trailing heel
+            if (mario.onGround && Math.abs(mario.vx) > 0.4 && tick % 9 === 0) {
+                dust(mario.x + mario.w / 2 - mario.facing * 5, mario.y + mario.h - 2, -mario.facing * 0.5, -0.4, 10)
+            }
 
             if (mario.invuln > 0) mario.invuln--
 
@@ -1933,7 +1955,15 @@ const SuperMarioGame = () => {
                 else if (e.type === 'plant') drawPlant(e, sx)
                 else drawKoopa({ ...e, x: sx })
             }
-            for (const p of particles) { ctx.fillStyle = p.color; ctx.fillRect(px(p.x - cam), px(p.y), 4, 4) }
+            for (const p of particles) {
+                // #11061: dust rides as 2px squares that fade with their life;
+                // brick debris keeps its 4px solid square
+                const sz = p.sz || 4
+                ctx.fillStyle = p.color
+                ctx.globalAlpha = p.sz ? Math.min(1, p.life / 8) : 1
+                ctx.fillRect(px(p.x - cam), px(p.y), sz, sz)
+                ctx.globalAlpha = 1
+            }
 
             if (state !== 'gameover') {
                 // #10405: the pipe-lip clip — while Mario sinks, only the
