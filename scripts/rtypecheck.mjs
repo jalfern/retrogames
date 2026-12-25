@@ -5033,7 +5033,9 @@ if (MUTANT) {
         },
         {
             name: 'cover-deaf', // #2952: seat two goes quiet on its partner's duel
-            anchor: "if (cover) pad.a = true // #2952 cover-fire: the wing answers a commitment at its partner, lane or no lane",
+            // #11116: re-anchored — #9087 put the vulcan guard on this line and
+            // the anchor never followed; --mutant died here on main ever since.
+            anchor: "if (cover && w.weapon !== 'vulcan') pad.a = true // #2952 cover-fire: the wing answers a commitment at its partner, lane or no lane",
             plant: "/* MUTANT(cover-deaf): the wing ignores the commitment at its partner */",
             harm: async (mod) => {
                 const g = mod.makeGame(4)
@@ -5094,8 +5096,10 @@ if (MUTANT) {
         },
         {
             name: 'cont-poor', // #7717: the window returns a single life, not the full bank
-            anchor: "    gs.lives = CFG.lives\n    gs.ship = makeShip()",
-            plant: "    gs.lives = 1 /* MUTANT(cont-poor): the bank comes back one life */\n    gs.ship = makeShip()",
+            // #11116: re-anchored — #8854 put the purse refill between these
+            // two lines and the anchor never followed; --mutant died here.
+            anchor: "    gs.lives = CFG.lives\n    gs.bombs = CFG.bombs // #8854 the second chance pays: the purse refills (death never did)\n    gs.ship = makeShip()",
+            plant: "    gs.lives = 1 /* MUTANT(cont-poor): the bank comes back one life */\n    gs.bombs = CFG.bombs // #8854 the second chance pays: the purse refills (death never did)\n    gs.ship = makeShip()",
             harm: async (mod) => {
                 const gs = mod.makeGame(1)
                 gs.lives = 0; gs.ship.out = true; gs.ship.dead = true; gs.ship.dyingT = 0
@@ -5107,7 +5111,8 @@ if (MUTANT) {
         },
         {
             name: 'cont-leak', // #7717: the fallen hearts ride back onto the reopened field
-            anchor: "    gs.p1 = null\n    gs.p2 = null\n    gs.dobk = null\n    // both seats return whole",
+            // #11116: the cave wall joined the null list — the anchor rides it
+            anchor: "    gs.p1 = null\n    gs.p2 = null\n    gs.dobk = null\n    gs.cyst = null\n    // both seats return whole",
             plant: "    // MUTANT(cont-leak): the fallen hearts stay on the field\n    // both seats return whole",
             harm: async (mod) => {
                 const gs = mod.makeGame(1)
@@ -5215,7 +5220,9 @@ if (MUTANT) {
     const artPlants = [
         {
             name: 'larva-flat', // the QA call comes back: green box, two slits
-            anchor: "        g.fillStyle = '#4a6a18'\n        g.fillRect(1, 2, 12, 7)\n        g.fillStyle = '#6f9a26'\n        g.fillRect(1, 2, 12, 5)\n        g.fillStyle = '#9ac93c'\n        g.fillRect(0, 3, 6, 4)\n        g.fillRect(2, 1, 8, 2)\n        g.fillStyle = '#c2e86a'\n        g.fillRect(3, 1, 6, 1) // spine highlight walking the back",
+            // #11116: re-anchored — #9805 put the under-shadow and rim-light
+            // in this block and the anchor never followed; --mutant died here.
+            anchor: "        g.fillStyle = '#4a6a18'\n        g.fillRect(1, 2, 12, 7)\n        g.fillStyle = '#6f9a26'\n        g.fillRect(1, 2, 12, 5)\n        // #9805 the era's stroke language (the R-7C carries it): a 1px\n        // under-shadow along the belly and a rim-light walking the top\n        // contour — the same light the ships wear, same silhouette\n        g.fillStyle = '#37501c'\n        g.fillRect(1, 8, 12, 1) // under-shadow; the stub legs draw over it\n        g.fillStyle = '#9ac93c'\n        g.fillRect(0, 3, 6, 4)\n        g.fillRect(2, 1, 8, 2)\n        g.fillStyle = '#c2e86a'\n        g.fillRect(2, 1, 8, 1) // spine highlight walking the back\n        g.fillRect(10, 2, 3, 1) // rim-light off the head onto the rear plates",
             plant: "        g.fillStyle = '#6f9a26' /* MUTANT(larva-flat): back to one fill */\n        g.fillRect(1, 2, 12, 6)",
             harm: async () => larvaTones(readFileSync(ART, 'utf8')) < 6
                 ? 'HARM NAMED: the flagship enemy walks the field as a flat green box again — docs/ART.md asks for texture, and every larva on screen answers with one fill'
