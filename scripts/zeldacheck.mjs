@@ -269,5 +269,27 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
         `all ${emitted.size} sim events are a decision: ${handled.size} wired, ${Object.keys(SILENT).length} silent by reason${unaccounted.length ? ` — UNACCOUNTED: ${unaccounted.join(', ')}` : ''}${stale.length ? ` — stale silent entries: ${stale.join(', ')}` : ''}`)
 }
 
+// ---- 10. no face-block: a faced rock hits Link (#11266) --------------------
+{
+    // The 1986 cabinet has no face-block for a shieldless Link — the port
+    // carries no shield item — so an octorok rock on his rail damages him
+    // even while he faces it. The old `facing` branch deleted any non-magic
+    // shot Link merely faced (a ding, no swing); these laws pin its absence
+    // so "face the shooter and wait" can never come back.
+    const s = makeGame()
+    s.flags.sword = true
+    s.enemies = [] // only the staged rock — no octorok interference
+    s.inv = 0
+    s.dir = 'left' // facing the incoming rock (vx > 0 on Link's rail)
+    const hearts0 = s.hearts
+    s.shots = [{ kind: 'rock', x: s.px + 8 - 20, y: s.py + 10, vx: 1.2, vy: 0, big: false }]
+    let evs = []
+    for (let i = 0; i < 40 && s.shots.length; i++) evs = evs.concat(step(s, {}))
+    ok(s.shots.length === 0, 'the faced rock reaches Link (it was not deleted mid-rail)')
+    ok(s.hearts === hearts0 - 1 && s.ledger.dmgTaken === 1, 'the rock hits: one small-damage hurt, no face-block')
+    ok(evs.some((e) => e.e === 'hurt') && !evs.some((e) => e.e === 'ding'), 'the hit is heard; the ding is gone with the facing branch')
+    ok(s.ledger.blocked === 0, 'the blocked ledger stays empty — nothing face-blocks anymore')
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

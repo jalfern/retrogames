@@ -438,8 +438,12 @@ export function step(s, inp) {
         q.x += q.vx; q.y += q.vy
         if (solid(s, q.x, q.y) || q.x < -8 || q.x > W + 8 || q.y < -8 || q.y > PLAY_H + 8) { s.shots.splice(i, 1); continue }
         if (Math.abs(q.x - (s.px + 8)) < 10 && Math.abs(q.y - (s.py + 10)) < 12) {
-            const facing = (q.vx < 0 && s.dir === 'right') || (q.vx > 0 && s.dir === 'left') || (q.vy < 0 && s.dir === 'down') || (q.vy > 0 && s.dir === 'up')
-            if (facing && q.kind !== 'magic') { s.ledger.blocked++; s.events.push({ e: 'ding', x: q.x, y: q.y }); s.shots.splice(i, 1); continue }
+            // #11266: no face-block. The 1986 cabinet has none for a
+            // shieldless Link — the port carries no shield item — so a rock
+            // or spear on his rail hits him; the sidestep and the sword are
+            // the answers. The old facing branch deleted any non-magic shot
+            // Link merely faced (a ding, no swing), turning combat into
+            // "face the shooter and wait".
             hurt(s, q.big ? CFG.dmgBig : CFG.dmgSmall, q.x)
             s.shots.splice(i, 1)
         }
