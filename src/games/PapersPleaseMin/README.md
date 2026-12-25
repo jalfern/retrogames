@@ -1071,15 +1071,19 @@ paints the month-name comparison on the strip verbatim, serial-free (134/134).
    static marks, trap never familiar, phone scale unmeasured — is fully
    answered; the crowd-polish tail of #2087 remains open QA work.
 
-- **SCOUT ROUND 1 (2026-12-25, slot e) — the phone pad rules the booth TWICE
-  per tap:** a tap on a control-pad chip fires the pad's synthetic key and,
+- **CLOSED by #11195 (2026-12-25):** SCOUT ROUND 1 (slot e)'s top gap — the
+  phone pad ruled the booth TWICE per tap: a tap on a control-pad chip fired the pad's synthetic key and,
   through the window-level pointer listener, the booth's own left/right stamp
   zones as well: one touch rules the head at the counter and a second, often
   conflicting call on the head behind — measured at 390×844 with real touch,
   every chip tap advanced two entrants and struck legal papers (an ADMIT tap
   also stamped DENY). The wrapper chrome rides the same leak: a PAUSE tap
   stamped the booth. The desktop legs never touch the path — real keys rule
-  once, and the harness phone leg calls runDay() with zero touch events.
+  once, and the harness phone leg calls runDay() with zero touch events. The
+  guard: a pointerdown whose target is not the canvas is not a tap on the
+  counter — the pad and the wrapper chrome own their own verbs — and
+  `papersplay`'s new real-touch leg gates one-tap-one-ruling at 390×844
+  (proved red on the unguarded build: idx +2 and a strike per tap).
 - **SCOUT ROUND 1 — the scale dial switches heads mid-read:** while the ruled
   entrant's stamped passport is still pinned on the desk, the dial already
   shows the NEXT head's weight (measured seed 0 day 1: ANJA PALIN's passport

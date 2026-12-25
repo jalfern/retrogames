@@ -1626,6 +1626,37 @@ r.check(`photo brows survive at photo scale (${art.pbMin}..${art.pbMax} ink px o
         pMole && !!pp2 && pp2.mole >= 3, JSON.stringify(pp2 && { k: pp2.k, mole: pp2.mole }))
     await phone.close()
 
+    // #11195 SCOUT ROUND 1 — the phone leg with REAL TOUCH: one tap on a pad
+    // chip must rule exactly one head. Every earlier leg kept off this path
+    // (real keys on desktop, runDay() on phone), so the double-rule lived here
+    // untested: the pad's synthetic key AND the window pointer listener's
+    // stamp zones both fire on one touch, ruling the head behind as well.
+    const touch = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })
+    touch.setDefaultTimeout(120000)
+    touch.on('pageerror', (e) => errors.push(`[pageerror/touch] ${e.message}`))
+    await touch.goto(URL, { waitUntil: 'domcontentloaded' })
+    for (let i = 0; i < 150; i++) { if (await touch.evaluate(() => !!window.__ppTest)) break; await touch.waitForTimeout(200) }
+    await touch.evaluate(() => window.__ppTest.start(0))
+    await touch.waitForTimeout(600)
+    for (let n = 0; n < 3; n++) {
+        const before = await touch.evaluate(() => { const p = window.__ppTest.probe(); return { idx: p.idx, st: p.strikes, day: p.day } })
+        const v = await touch.evaluate(() => window.__ppTest.verdict())
+        const chip = await touch.evaluate((k) => {
+            const el = document.querySelector(`[data-vc="${k}"]`)
+            if (!el) return null
+            const r = el.getBoundingClientRect()
+            return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+        }, v === 'approve' ? 'a' : 'b')
+        if (!chip) { r.check(`#11195 the pad is on screen at phone size`, false, 'no chip rect'); break }
+        await touch.touchscreen.tap(chip.x, chip.y)
+        await touch.waitForTimeout(900)
+        const after = await touch.evaluate(() => { const p = window.__ppTest.probe(); return { idx: p.idx, st: p.strikes, day: p.day, a: p.last && p.last.action, ok: p.last && p.last.ok } })
+        r.check(`#11195 one pad tap rules one head (${v} chip: idx ${before.idx}->${after.idx}, strikes ${before.st}->${after.st}, ${after.a}${after.ok ? '' : ' BAD'})`,
+            after.idx === before.idx + 1 && after.st === before.st && after.ok === true && after.a === v,
+            JSON.stringify({ before, after, v }))
+    }
+    await touch.close()
+
     // the CI leg: 640×426 ?lite=1 — software Chrome in CI renders the lite
     // stage at k≈0.94; the same signatures must read there too.
     const lite = await browser.newPage({ viewport: { width: 640, height: 426 }, deviceScaleFactor: 1 })
