@@ -147,10 +147,13 @@ player-visible gaps; the top one was **built the same session**.
   the first house with the quest intact. Death now runs the death
   animation and wakes at START with hearts refilled and everything kept
   (`wakeAtHome`); the GAME OVER screen is no longer reachable.
-- **Rocks deflect by facing alone.** Standing still and facing an incoming
-  octorok rock makes it vanish with a *ding* — no swing required (the
-  `facing` branch of the shot loop). The original has no face-block: the
-  rock hits you. It turns combat into "face the shooter and wait".
+- **BUILT — rocks used to deflect by facing alone.** Standing still and
+  facing an incoming octorok rock made it vanish with a *ding* — no swing
+  required (the `facing` branch of the shot loop). The original has no
+  face-block for a shieldless Link (the port carries no shield item at
+  all): the rock hits you. The branch is gone (#11266) — a rock or spear
+  on Link's rail damages him; the sidestep and the sword are the answers,
+  as in the 1986 cabinet. Combat is no longer "face the shooter and wait".
 - **A rupee buried in a tree.** WEST FOREST authors a rupee at tile (2,2),
   which is `#` (tree) — unreachable on foot. The authored 8-rupee route
   still clears (15+ rupees are reachable), but one authored rupee is
@@ -167,7 +170,8 @@ player-visible gaps; the top one was **built the same session**.
   recorder, ladder or boomerang; no sword upgrades (wooden → white →
   magical); no keys — `L` (locked door) exists in the tile legend but no
   screen uses it, so dungeons are gated only by the push-block switch.
-- **No music.** Synthesized SFX only (swing, hurt, rupee, boom, *ding*);
+- **No music.** Synthesized SFX only (swing, hurt, rupee, boom — the
+  face-block's *ding* retired with #11266);
   the original's overworld and dungeon themes are absent.
 - **The attract is a frozen frame.** A dimmed still of the START screen
   with a shimmer and the blinking PRESS ANY KEY — no title art, no
