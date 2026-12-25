@@ -164,6 +164,97 @@ export function buzzardSprite(kind, frame) {
     })
 }
 
+// The stall punisher's pterodactyl (#10982): riderless, and NOT a buzzard —
+// a prehistoric flyer with a long straight beak, a crest swept straight back
+// off the skull, and membranous wings stretched over finger struts (the
+// buzzard's feathered wing is a different creature). Same 48x48 convention as
+// riderSprite (origin at cx, cy = h/2 + 8) and the same three flap beats
+// (0 raised, 1 glide, 2 lowered) so index.jsx's frame picker drives it
+// unchanged. Faces right; index.jsx mirrors on travel. Mossy green against
+// the dusk sky — no rider palette comes close to it.
+export function pteroSprite(frame) {
+    return sprite(`ptero-${frame}`, 48, 48, (g, w, h) => {
+        const cx = w / 2
+        const cy = h / 2 + 8
+        const body = '#6c9c50'
+        const hi = '#a0cc78'
+        const dark = '#385828'
+        const membrane = '#548044'
+        const horn = '#e8e0c0'
+
+        // wing rows as [dy, x0, x1] on the left side, mirrored right — the
+        // membrane is a solid stepped fan, and the LEADING edge carries the
+        // dark finger strut (the bone the membrane stretches over), so the
+        // wing reads as a pterodactyl wing and not a feathered slab.
+        const rows = frame === 0
+            ? [[-4, -7, -3], [-6, -9, -4], [-8, -11, -5], [-10, -13, -6], [-12, -15, -7], [-14, -17, -8], [-16, -18, -9]]
+            : frame === 2
+                ? [[2, -7, -3], [4, -9, -4], [6, -11, -5], [8, -13, -6], [10, -15, -7], [12, -17, -8]]
+                : [[-2, -12, -4], [-1, -18, -4], [0, -23, -5]]
+        const wing = (s) => {
+            for (const [dy, x0, x1] of rows) {
+                let a = x0
+                while (a <= x1) {
+                    const b = Math.min(x1, a + 4)
+                    const sa = s < 0 ? a : -b
+                    const sb = s < 0 ? b : -a
+                    px(g, cx + sa, cy + dy, sb - sa + 1, 2, membrane)
+                    a = b + 1
+                }
+                // strut: dark pixel at the outer tip of each band, plus the
+                // leading-edge line for the raised/lowered arcs
+                px(g, cx + (s < 0 ? x0 : -x1), cy + dy, 1, 2, dark)
+            }
+            // the arm bone: one dark line from the shoulder out to the tip
+            if (frame !== 1) {
+                const tipY = frame === 0 ? -16 : 12
+                const tipX = frame === 0 ? -18 : -17
+                for (let i = 0; i <= 6; i++) {
+                    const t = i / 6
+                    px(g, cx + Math.round(s < 0 ? -3 - t * 15 : 3 + t * 14), cy + Math.round(-2 + t * (tipY + 2)), 1, 2, dark)
+                }
+            }
+        }
+        wing(-1)
+        wing(1)
+
+        // body: a horizontal barrel, lit on the back, ink belly line
+        px(g, cx - 8, cy - 3, 16, 7, body)
+        px(g, cx - 8, cy - 3, 16, 1, hi)
+        px(g, cx - 8, cy + 3, 16, 1, dark)
+
+        // tail: a short taper with an ink tip
+        px(g, cx - 12, cy - 1, 4, 2, body)
+        px(g, cx - 14, cy, 2, 1, dark)
+
+        // head + the long straight beak + the crest swept STRAIGHT back off
+        // the skull (the pterodactyl's tell — the buzzard's crest curves)
+        px(g, cx + 6, cy - 6, 5, 5, body)
+        px(g, cx + 6, cy - 6, 5, 1, hi)
+        // the crest: three bands sweeping straight back off the skull, each
+        // edge-joined to the one before (overlapping x AND row) so it reads as
+        // one ridge on the skull — corner-touching squares read as a floating
+        // staircase at 1x, which is how the first cut looked on the shelf.
+        px(g, cx + 6, cy - 8, 3, 2, horn)
+        px(g, cx + 4, cy - 9, 3, 2, horn)
+        px(g, cx + 2, cy - 10, 3, 2, horn)
+        px(g, cx + 2, cy - 9, 1, 1, dark) // ink on the ridge's trailing edge
+        // beak: upper mandible long and pointed, dark mouth slit, short lower
+        px(g, cx + 11, cy - 4, 6, 2, horn)
+        px(g, cx + 17, cy - 3, 3, 1, horn)
+        px(g, cx + 11, cy - 2, 4, 1, '#b0a880')
+        px(g, cx + 11, cy - 2, 3, 1, '#101018')
+        // eye
+        px(g, cx + 8, cy - 5, 1, 1, '#101018')
+
+        // legs tucked under, small clawed feet trailing back
+        px(g, cx - 3, cy + 4, 2, 2, dark)
+        px(g, cx - 4, cy + 6, 3, 1, dark)
+        px(g, cx + 2, cy + 4, 2, 2, dark)
+        px(g, cx + 1, cy + 6, 3, 1, dark)
+    })
+}
+
 // The hatchling (#10951): the small thing the shell cracked open — a chick
 // buzzard, all eyes and down, no rider and no lance. 14x12, palette from the
 // rider it will become. Feet at the sprite's bottom row (the sim's hatchling

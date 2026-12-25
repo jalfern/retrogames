@@ -18,10 +18,10 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop } from '../../utils/gameContract'
 import { fitFill } from '../../utils/fitCanvas'
-import { makeGame, step, stateHash, WAVES, LAVA_TOP, GROUND_Y, FIXED_DT } from './sim.js'
+import { makeGame, step, stateHash, WAVES, LAVA_TOP, GROUND_Y, FIXED_DT, spawnPtero } from './sim.js'
 import { plan } from './planner.js'
 import { SFX } from './sounds.js'
-import { riderSprite, buzzardSprite, hatchlingSprite, eggSprite, handSprite, stoneTile, slabUnderside, text5, textWidth, paintSky, paintLava, paintBedrock, lifeGlyph, paintHandAnchor, paintHandShaft } from './art.js'
+import { riderSprite, pteroSprite, buzzardSprite, hatchlingSprite, eggSprite, handSprite, stoneTile, slabUnderside, text5, textWidth, paintSky, paintLava, paintBedrock, lifeGlyph, paintHandAnchor, paintHandShaft } from './art.js'
 import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 
 const SIM_MS = FIXED_DT
@@ -97,7 +97,7 @@ const JoustGame = () => {
                 const e = s.events.shift()
                 if (e.t === 'kill' || e.t === 'joustwin' || e.t === 'hatch' || e.t === 'eggdrop' || e.t === 'eggget' || e.t === 'crumble' || e.t === 'death' || e.t === 'hatchkill' || e.t === 'mount') {
                     if (e.t === 'death') { burst(e.x, e.y, '#f8f8f8', 16); shake = 14; flash = 8; rumble(400, 1) }
-                    if (e.t === 'kill' || e.t === 'joustwin') burst(e.x, e.y, e.kind === 'shadow' ? '#7058b8' : '#f8a800')
+                    if (e.t === 'kill' || e.t === 'joustwin') burst(e.x, e.y, e.kind === 'shadow' ? '#7058b8' : e.kind === 'ptero' ? '#a0cc78' : '#f8a800')
                     if (e.t === 'hatch') burst(e.x, e.y, '#f8f800', 8)
                     if (e.t === 'hatchkill') burst(e.x, e.y, '#f8f800', 8) // the hatchling pops (#10951)
                     if (e.t === 'mount') burst(e.x, e.y, '#f8d800', 8) // the buzzard settles onto its prize
@@ -115,6 +115,7 @@ const JoustGame = () => {
                 const sfx = e.t === 'joustwin' ? 'joust'
                     : e.t === 'kill' && e.cause === 'terrain' ? 'smite'
                     : e.t === 'death' ? 'death'
+                    : e.t === 'ptero' ? 'ptero'
                     : e.t === 'eggget' ? 'egg-get'
                     : e.t === 'eggdrop' ? 'egg-drop'
                     : e.t === 'hatch' ? 'hatch'
@@ -159,11 +160,15 @@ const JoustGame = () => {
         const buildDemo = () => { demo = makeGame({ players: 1 }) }
 
         // ------------------------------------------------------------ paint ----
-        const drawRider = (rd, kind, isP2) => {
+        const drawRider = (rd, kind, isP2, t = 0) => {
             if (!rd || rd.state === 'dead') return
             if (rd.invuln > 0 && Math.floor(rd.invuln / 4) % 2 === 0 && screenRef.current === 'play') return
-            const frame = rd.onGround ? 1 : (rd.flapT > 0 ? (Math.floor(rd.flapT / 3) % 2 === 0 ? 0 : 2) : 1)
-            const sp = riderSprite(kind, frame)
+            // the pterodactyl (#10982) has no flapT of its own — its wings beat
+            // on the world clock, two beats, no glide: it is always flapping
+            const frame = kind === 'ptero'
+                ? (Math.floor(t / 4) % 2 === 0 ? 0 : 2)
+                : rd.onGround ? 1 : (rd.flapT > 0 ? (Math.floor(rd.flapT / 3) % 2 === 0 ? 0 : 2) : 1)
+            const sp = kind === 'ptero' ? pteroSprite(frame) : riderSprite(kind, frame)
             ctx.save()
             ctx.translate(Math.round(rd.x), Math.round(rd.y))
             ctx.rotate(rd.a)
@@ -243,7 +248,7 @@ const JoustGame = () => {
                 ctx.restore()
             }
             // enemy riders
-            for (const e of s.riders) drawRider(e, e.kind, false)
+            for (const e of s.riders) drawRider(e, e.kind, false, t)
             // players
             for (const p of s.players) drawRider(p.rider, p.id === 0 ? 'p1' : 'p2', p.id === 1)
         }
@@ -477,6 +482,12 @@ const JoustGame = () => {
                         let n = 0
                         for (const e of gs.riders) if (e.state !== 'dead') { e.state = 'dead'; gs.killsThisWave++; n++ }
                         return `smote ${n} (no eggs — the ledger pauses)`
+                    } },
+                    { label: 'DRAW PTERO', run: () => {
+                        if (!gs || gs.end || screenRef.current !== 'play') return 'no live wave'
+                        if (gs.pteroN >= 3) return 'the field cap is three'
+                        const r = spawnPtero(gs)
+                        return `ptero #${gs.pteroN} drawn @${Math.round(r.x)},${Math.round(r.y)}`
                     } },
                     { label: 'NEXT WAVE', run: () => {
                         if (!gs || gs.end || gs.pending) return 'busy'

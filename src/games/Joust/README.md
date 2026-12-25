@@ -149,7 +149,8 @@ gates (#5200).
   a live hatchling blocks the wave clear.
 - ~~**No special waves** (#10910): the cabinet pre-places eggs on every fifth
   wave, shows S/G/E/P letters between rounds, and fields a pterodactyl as a
-  1000-point enemy~~ **PARTIALLY CLOSED by #10982**: wave 5 is now the
+  1000-point enemy~~ **CLOSED by #10982** (the G/P letters and the P wave
+  they mark moved to #10911 — wave types this port does not run): wave 5 is now the
   cabinet's egg wave — twelve pre-placed eggs and no roster, sitting at rest
   on their ledges and riding the same two-stage hatch a dropped egg does
   (#10951). The kinds climb with reachability: the easy ground holds bounder
@@ -160,12 +161,27 @@ gates (#5200).
   the wave builds in stages the way the roster waves do. Every wave now
   carries its between-rounds letter (S×4, then E) on the wave event, and the
   letter paints bottom-right during the banner and the clear→next-wave
-  handoff. **Remainder**: the cabinet's pterodactyl — a killable 1000-point
-  flyer — and the G/P letters, which belong to wave types this port has not
-  built; #10982 stays open for them (the #5200 split-bullet precedent is the
-  shape a remainder PR takes).
+  handoff. The cabinet's pterodactyl shipped with the same issue as the
+  **stall punisher** (#10982 — this repo's reading of the cabinet's
+  schedule, per TV Tropes / the arcade FAQ: the flyer appears after a
+  predetermined time WITHIN any wave, up to three per wave, deadly on
+  contact, 1000 to the lance that meets its beak): a wave that drags on
+  draws one — the first after 20 s of play, 10 s between each after. It is
+  riderless, tracks the rider's body a shade slower than the mount flies
+  (maxV 2.1 vs 2.3), so altitude is the escape: meet it from above and the
+  lance wins (+1000, and no egg — it is not on the egg chain); meet it level
+  or below and the rider dies (cause `ptero`). It never blocks the wave
+  clear: the field wipes to it alone and the wave still ends, the creature
+  leaving with the transition — the cabinet's "flies offscreen when the wave
+  is cleared", approximated by the wave transition wiping `gs.riders`.
+  **Remainder**: the G/P letters and the P wave they mark belong to the
+  cabinet loop this port does not run — #10911 owns them.
 - **The run ends at wave five** (#10911): the cabinet's schedule looped
-  forever — the same shape as the open #10871 (DIG DUG).
+  forever — the same shape as the open #10871 (DIG DUG). The G/P letters and
+  the P wave they mark (wave 8, then every fifth — the wave the cabinet
+  fields pterodactyls on immediately) belong here; the stall-punisher
+  pterodactyl (#10982) is the cabinet's between-wave pressure, not that
+  wave.
 - **Seat 2 never mounts, and players can never joust each other** (#10914):
   the sim has a two-seat contract but the tab ships seat 1 only, and the
   joust rule never tests player-vs-player (the manual prices an unseat at
