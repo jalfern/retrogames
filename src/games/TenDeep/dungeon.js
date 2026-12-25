@@ -46,52 +46,52 @@ export const MOBS = {
 // spring/potion economy carry a party from 36-hp novices to king-slayers.
 export const FLOORS = [
     {
-        name: 'DEEP 1 — RAT CELLAR', seed: 1337, traps: 2,
+        name: 'DEEP 1 — RAT CELLAR', seed: 1337, traps: 2, doors: 1,
         groups: [['RAT', 'RAT', 'RAT', 'RAT'], ['SNAKE', 'SNAKE', 'SNAKE'], ['GOBLIN', 'GOBLIN', 'RAT', 'RAT'], ['SNAKE', 'SNAKE', 'RAT'], ['GOBLIN', 'SNAKE', 'SNAKE', 'RAT'], ['GOBLIN', 'GOBLIN', 'GOBLIN']],
         ambushes: 7, pots: 3, springs: 1,
     },
     {
-        name: 'DEEP 2 — GOBLIN RENTS', seed: 4711, traps: 2,
+        name: 'DEEP 2 — GOBLIN RENTS', seed: 4711, traps: 2, doors: 1,
         groups: [['SKELET', 'SKELET', 'SKELET'], ['GOBLIN', 'GOBLIN', 'SKELET', 'SNAKE'], ['SNAKE', 'SNAKE', 'SNAKE', 'SNAKE'], ['SKELET', 'WRAITH'], ['GOBLIN', 'SKELET', 'SKELET', 'RAT', 'RAT'], ['WRAITH', 'SNAKE', 'SNAKE'], ['SKELET', 'SKELET', 'SKELET', 'SKELET']],
         ambushes: 8, pots: 3, springs: 2,
     },
     {
-        name: 'DEEP 3 — HALL OF SENTRIES', seed: 90210, traps: 3,
+        name: 'DEEP 3 — HALL OF SENTRIES', seed: 90210, traps: 3, doors: 1,
         groups: [['WRAITH', 'WRAITH'], ['SKELET', 'SKELET', 'WRAITH'], ['WRAITH', 'SNAKE', 'SNAKE', 'SNAKE'], ['SKELET', 'WRAITH', 'GOBLIN', 'GOBLIN'], ['WRAITH', 'WRAITH', 'SNAKE'], ['GHOUL', 'SKELET', 'SKELET']],
         ambushes: 8, pots: 3, springs: 2,
     },
     {
-        name: 'DEEP 4 — THE GNAWING PIT', seed: 20270, traps: 3,
+        name: 'DEEP 4 — THE GNAWING PIT', seed: 20270, traps: 3, doors: 1,
         groups: [['GHOUL', 'GHOUL'], ['GHOUL', 'SKELET', 'SKELET', 'RAT'], ['WRAITH', 'GHOUL'], ['SKELET', 'SKELET', 'SKELET', 'SKELET'], ['GHOUL', 'WRAITH', 'SNAKE', 'SNAKE']],
         ambushes: 9, pots: 3, springs: 2,
     },
     {
-        name: 'DEEP 5 — BOG OF TROLLS', seed: 55513, traps: 3,
+        name: 'DEEP 5 — BOG OF TROLLS', seed: 55513, traps: 3, doors: 1,
         groups: [['TROLL', 'GHOUL'], ['TROLL', 'SKELET', 'SKELET'], ['WRAITH', 'WRAITH', 'GHOUL'], ['GHOUL', 'GHOUL', 'GHOUL'], ['TROLL', 'RAT', 'RAT', 'RAT', 'RAT'], ['WRAITH', 'GHOUL', 'SKELET']],
         ambushes: 9, pots: 3, springs: 2,
     },
     {
-        name: 'DEEP 6 — THE GRINDING GALLERY', seed: 61742, traps: 4,
+        name: 'DEEP 6 — THE GRINDING GALLERY', seed: 61742, traps: 4, doors: 1,
         groups: [['TROLL', 'TROLL'], ['MINOTAUR', 'GHOUL', 'GHOUL'], ['TROLL', 'WRAITH', 'SKELET', 'SKELET'], ['MINOTAUR', 'SKELET', 'SKELET'], ['GHOUL', 'GHOUL', 'WRAITH', 'WRAITH']],
         ambushes: 9, pots: 3, springs: 2,
     },
     {
-        name: 'DEEP 7 — LABYRINTH OF HORNS', seed: 77301, traps: 4,
+        name: 'DEEP 7 — LABYRINTH OF HORNS', seed: 77301, traps: 4, doors: 1,
         groups: [['MINOTAUR', 'TROLL'], ['MINOTAUR', 'WRAITH', 'WRAITH'], ['TROLL', 'TROLL', 'GHOUL', 'GHOUL'], ['MINOTAUR', 'MINOTAUR'], ['WRAITH', 'WRAITH', 'WRAITH', 'SKELET']],
         ambushes: 9, pots: 2, springs: 2,
     },
     {
-        name: 'DEEP 8 — THE MOLT HALL', seed: 80817, traps: 4,
+        name: 'DEEP 8 — THE MOLT HALL', seed: 80817, traps: 4, doors: 1,
         groups: [['WYRM', 'MINOTAUR'], ['WYRM', 'GHOUL', 'GHOUL', 'GHOUL'], ['TROLL', 'TROLL', 'TROLL', 'WRAITH'], ['MINOTAUR', 'WRAITH', 'SKELET', 'SKELET', 'SKELET']],
         ambushes: 10, pots: 2, springs: 2,
     },
     {
-        name: 'DEEP 9 — GATE OF WYRMS', seed: 91919, traps: 5,
+        name: 'DEEP 9 — GATE OF WYRMS', seed: 91919, traps: 5, doors: 1,
         groups: [['WYRM', 'WYRM'], ['WYRM', 'WRAITH', 'WRAITH'], ['MINOTAUR', 'MINOTAUR', 'GHOUL', 'GHOUL'], ['WYRM', 'TROLL', 'SKELET', 'SKELET'], ['WRAITH', 'WRAITH', 'WRAITH', 'WRAITH']],
         ambushes: 10, pots: 2, springs: 3,
     },
     {
-        name: 'DEEP 10 — THRONE OF THE HOLLOW KING', seed: 10010, traps: 5,
+        name: 'DEEP 10 — THRONE OF THE HOLLOW KING', seed: 10010, traps: 5, doors: 1,
         groups: [['WYRM', 'WRAITH', 'WRAITH'], ['MINOTAUR', 'MINOTAUR', 'MINOTAUR'], ['WYRM', 'GHOUL', 'GHOUL', 'GHOUL'], ['WRAITH', 'WRAITH', 'WYRM'], ['TROLL', 'TROLL', 'TROLL', 'TROLL']],
         ambushes: 8, pots: 2, springs: 3,
     },
@@ -253,12 +253,62 @@ export function genFloor(fi) {
         trapCells.push({ x: c[0], y: c[1], dmg: trapDmg(def.seed, c[0], c[1]) })
     }
 
+    // #11050 — THE DOOR AND ITS KEY. Dice are consumed after the plates: the
+    // shipped layouts (maze, supplies, ambushes, traps) are untouched. A
+    // locked door is a WALL cell flanked by open cells on OPPOSITE sides — a
+    // true passage between two corridors, never a false door into rock, and
+    // by construction never on the solver's proven path (that walk visits
+    // open cells only, the same off-path law the plates ride). Three paces
+    // minimum from the entrance, measured by the door's open flanks. The
+    // matching key sits on an open cell nothing else claimed, OFF the proven
+    // path like the plates (the witness never pockets it, so every shipped
+    // ledger total rides), and is reachable with every door closed: a door
+    // only ever ADDS connectivity, so no seed can soft-lock (tendsdeepcheck
+    // re-proves both with its own BFS — the generator may never referee).
+    // One-shot and booked to the ledger (sim.js): walking into a locked door
+    // with a key turns the lock; the opened door is floor from then on.
+    const doorCells = []
+    const keyCells = []
+    for (let i = 0; i < (def.doors || 0); i++) {
+        const dcand = []
+        for (let y = 1; y < SIZE - 1; y++) {
+            for (let x = 1; x < SIZE - 1; x++) {
+                if (grid[idx(x, y)] !== 1) continue
+                const ew = grid[idx(x - 1, y)] === 0 && grid[idx(x + 1, y)] === 0
+                const ns = grid[idx(x, y - 1)] === 0 && grid[idx(x, y + 1)] === 0
+                if (!ew && !ns) continue
+                const flank = ew ? Math.min(dist[idx(x - 1, y)], dist[idx(x + 1, y)])
+                    : Math.min(dist[idx(x, y - 1)], dist[idx(x, y + 1)])
+                if (flank < 3 || flank < 0) continue
+                dcand.push({ x, y })
+            }
+        }
+        if (!dcand.length) break
+        const dc = dcand[Math.floor(rnd() * dcand.length)]
+        dcand.splice(dcand.indexOf(dc), 1)
+        doorCells.push(dc)
+    }
+    if (doorCells.length) {
+        const kcand = []
+        for (const [x, y] of cells) {
+            const t = idx(x, y)
+            if (used.has(t) || onPath.has(t) || dist[t] < 3) continue
+            kcand.push({ x, y })
+        }
+        if (kcand.length) {
+            const kc = kcand[Math.floor(rnd() * kcand.length)]
+            kcand.splice(kcand.indexOf(kc), 1)
+            used.add(idx(kc.x, kc.y))
+            keyCells.push(kc)
+        }
+    }
+
     return {
         fi, name: def.name, grid, dist, maxD,
         entrance: { x: 1, y: 1, dir: 0 },
         stairs: throne ? null : { x: end[0], y: end[1] },
         throne: throne ? { x: end[0], y: end[1] } : null,
-        pots, springs, ambushes, trapCells,
+        pots, springs, ambushes, trapCells, doorCells, keyCells,
         wall: (x, y) => x < 0 || y < 0 || x >= SIZE || y >= SIZE || grid[idx(x, y)] === 1,
     }
 }

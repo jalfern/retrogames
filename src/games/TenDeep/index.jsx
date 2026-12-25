@@ -695,6 +695,7 @@ const TenDeepGame = () => {
         // and the wireframe paintMap below paints exactly as before.
         let R = null
         let glSync = null          // last pose pushed to R { x, y, dir, floor }
+        let glDoors = ''           // #11050 — last lock-set signature pushed to R
         let disposed = false
         loadDungeonRenderer().then((DR) => {
             if (disposed || !DR) return
@@ -711,7 +712,18 @@ const TenDeepGame = () => {
                 const t = sp.y * SIZE + sp.x
                 if (cells[t] === 0) cells[t] = 3
             }
-            return { w: SIZE, h: SIZE, cells }
+            // #11050 — locked doors ride as renderer cell 6 with a live
+            // doorOpen array (0 = bolted, 1 = turned): dungeon.core.js draws
+            // the frame and the sliding oak panels, and its blocked() reads
+            // the same array. The sim's grid is never mutated — the wrap in
+            // sim.js (bindDoors) is the single source of door truth.
+            const doorOpen = new Float32Array(SIZE * SIZE)
+            for (const d of map.doorCells) {
+                const t = d.y * SIZE + d.x
+                cells[t] = 6
+                doorOpen[t] = gs.doorsLocked.has(t) ? 0 : 1
+            }
+            return { w: SIZE, h: SIZE, cells, doorOpen }
         }
         // #2321 MODERN combat: GL keeps drawing THROUGH the fight — the ambush
         // happens in the corridor you were already walking, not on a separate screen.
@@ -726,13 +738,23 @@ const TenDeepGame = () => {
             if (on && !glWasOn) R.resize()
             glWasOn = on
             R.drawing = on
-            if (!on) { glSync = null; return }
-            if (glSync && glSync.floor === gs.floor && glSync.x === gs.x && glSync.y === gs.y && glSync.dir === gs.dir) return
+            if (!on) { glSync = null; glDoors = ''; return }
+            // #11050 — door state is pose-independent: turning a lock never
+            // moves the column, so a pose-only check would never re-push the
+            // maze and the panels would stay bolted on screen. Compare the
+            // lock set too; a door change alone never snaps — the eye stays,
+            // the panels slide on the renderer's next frame.
+            const doorsSig = [...gs.doorsLocked].sort((a, b) => a - b).join(',')
+            const poseSame = glSync && glSync.floor === gs.floor && glSync.x === gs.x && glSync.y === gs.y && glSync.dir === gs.dir
+            if (poseSame && glDoors === doorsSig) return
             // pose mismatch with no act() animation registered (run start,
             // descend, wipe, dev setup): snap — the renderer never guesses.
             R.setMaze(glMaze(gs.map))
-            R.snapTo(gs.x + 0.5, gs.y + 0.5, 0, YAW(gs.dir))
-            glSync = { x: gs.x, y: gs.y, dir: gs.dir, floor: gs.floor }
+            if (!poseSame) {
+                R.snapTo(gs.x + 0.5, gs.y + 0.5, 0, YAW(gs.dir))
+                glSync = { x: gs.x, y: gs.y, dir: gs.dir, floor: gs.floor }
+            }
+            glDoors = doorsSig
         }
         const glideGl = () => {
             // act() moved/turned the party; the eye glides to the truth. A
@@ -765,6 +787,15 @@ const TenDeepGame = () => {
                 const sx = t % SIZE, sy = (t - sx) / SIZE
                 const d = Math.hypot(sx + 0.5 - gs.x, sy + 0.5 - gs.y)
                 if (d < 6) { R.light(sx + 0.5, sy + 0.5, 0, 0.22, 0.62, 0.72, 3.5, 90); bc++ }
+            }
+            // #11050 — the key gets a faint brass glint: a small warm light on
+            // the tile where it lies, findable from the next hall over (the
+            // spring pattern, but dimmer — one key, one door). Pocketed, the
+            // glint is gone: gs.keys, the FLOOR set, owns the list.
+            for (const t of gs.keys) {
+                const kx = t % SIZE, ky = (t - kx) / SIZE
+                const d = Math.hypot(kx + 0.5 - gs.x, ky + 0.5 - gs.y)
+                if (d < 6) { R.light(kx + 0.5, ky + 0.5, 0, 0.62, 0.46, 0.12, 2.0, 90); bc++ }
             }
             lastBeacons = bc
             // roaming monsters: every ambush the party can honestly see (LOS +
@@ -929,6 +960,11 @@ const TenDeepGame = () => {
                 // snap, a shake, and the tile is inked on the automap from here
                 // on (hidden until sprung — the ink is earned, never given).
                 else if (e.type === 'trap') { audioController.playNoise(0.16, 0.08); shake = 6; say(`PLATE — ${e.who} TAKES ${e.dmg}`); sprungPlates.add(`${gs.floor},${e.x},${e.y}`) }
+                // #11050 — the key rings out of the dark; the lock turns with a
+                // clunk of falling bolts; a locked door answers with a knock.
+                else if (e.type === 'key') { audioController.playSweep(660, 1320, 0.25, 'triangle', 0.06); say('A KEY — BRASS, COLD, AND YOURS') }
+                else if (e.type === 'doorOpen') { audioController.playNoise(0.09, 0.06); audioController.playSweep(160, 90, 0.3, 'square', 0.07); say('THE LOCK TURNS — THE DOOR STANDS OPEN') }
+                else if (e.type === 'doorLocked') { audioController.playTone(80, 0.09, 'square', 0.06); shake = 3; say('LOCKED — THE KEY IS SOMEWHERE IN THESE DEEPES') }
                 else if (e.type === 'descend') { audioController.playSweep(600, 120, 0.6, 'triangle', 0.08); sprungPlates.clear() }
                 else if (e.type === 'bump') { audioController.playTone(90, 0.05, 'square', 0.05); shake = 3; bumpFade = 12 }
                 else if (e.type === 'fled') audioController.playSweep(500, 150, 0.3, 'square', 0.06)
@@ -1043,6 +1079,26 @@ const TenDeepGame = () => {
                 // front face
                 if (solid) {
                     quad(n.l, n.t, n.r, n.t, n.r, n.b, n.l, n.b, dim(lit))
+                    // #11050 — a locked door reads as oak, not rock: panels and
+                    // a brass keyhole on the face. An opened door never gets
+                    // here — bindDoors makes it floor, and the ring walks past.
+                    if (gs.doorsLocked.has(cell.y * SIZE + cell.x)) {
+                        const dw = (n.r - n.l) * 0.62
+                        const dx0 = (n.l + n.r) / 2 - dw / 2
+                        const dy0 = n.t + (n.b - n.t) * 0.08
+                        ctx.fillStyle = lerpShade('#0a0703', '#6b4a26', lit)
+                        ctx.fillRect(dx0, dy0, dw, n.b - dy0)
+                        ctx.strokeStyle = lerpShade('#040302', '#2e1f0e', lit)
+                        ctx.strokeRect(dx0, dy0, dw, n.b - dy0)
+                        ctx.beginPath()
+                        ctx.moveTo((n.l + n.r) / 2, dy0)
+                        ctx.lineTo((n.l + n.r) / 2, n.b)
+                        ctx.stroke()
+                        ctx.fillStyle = '#c9a227'
+                        ctx.beginPath()
+                        ctx.arc((n.l + n.r) / 2 + dw * 0.28, (n.t + n.b) / 2, Math.max(1.1, (n.r - n.l) * 0.04), 0, Math.PI * 2)
+                        ctx.fill()
+                    }
                     ctx.strokeStyle = lerpShade('#04050c', '#7c88e8', lit)
                     ctx.strokeRect(n.l, n.t, n.r - n.l, n.b - n.t)
                     return
@@ -1057,6 +1113,24 @@ const TenDeepGame = () => {
                     const [fx, fy] = inRing(0.28)
                     ctx.fillStyle = '#c98f4e'
                     ctx.fillRect(fx - 3 * (2 / i), fy - 4 / i, 6 * (2 / i), 4 / i + 1)
+                }
+                // #11050 — the key lies ON the floor: a brass ring with a
+                // stem, glinting with the same bob as the spring water.
+                if (gs.keys.has(t)) {
+                    const [fx, fy] = inRing(0.24)
+                    const glint = Math.sin(bob / 9 + i) * 1.2 / i
+                    ctx.fillStyle = '#c9a227'
+                    ctx.beginPath()
+                    ctx.arc(fx - 4 / i + glint, fy - 2 / i, 2.6 / i * 2, 0, Math.PI * 2)
+                    ctx.fill()
+                    ctx.fillStyle = '#05060d'
+                    ctx.beginPath()
+                    ctx.arc(fx - 4 / i + glint, fy - 2 / i, 1.1 / i * 2, 0, Math.PI * 2)
+                    ctx.fill()
+                    ctx.fillStyle = '#c9a227'
+                    ctx.fillRect(fx - 2 / i + glint, fy - 2.6 / i, 7 / i, 1.4 / i)
+                    ctx.fillRect(fx + 3.4 / i + glint, fy - 1.2 / i, 1.4 / i, 2.2 / i)
+                    ctx.fillRect(fx + 1.6 / i + glint, fy - 1.2 / i, 1.2 / i, 1.6 / i)
                 }
                 if (gs.springs.has(t)) {
                     const [fx, fy] = inRing(0.16)
@@ -1369,6 +1443,20 @@ const TenDeepGame = () => {
                 g.fillStyle = automapShade(automapRing(x, y, gs.x, gs.y))
                 g.fillRect(x * C, y * C, C, C)
             }
+            // #11050 — doors: brass while the lock stands (the torch met them —
+            // seenDoors is the record, walls never enter explored), floor ink
+            // once turned. A door the column never met stays in the fog.
+            for (const t of gs.seenDoors) {
+                if (!gs.doorsLocked.has(t)) continue
+                g.fillStyle = '#c9a227'
+                g.fillRect((t % SIZE) * C, Math.floor(t / SIZE) * C, C, C)
+            }
+            for (const d of gs.map.doorCells) {
+                const t = d.y * SIZE + d.x
+                if (gs.doorsLocked.has(t) || !gs.seenDoors.has(t)) continue
+                g.fillStyle = automapShade(automapRing(d.x, d.y, gs.x, gs.y))
+                g.fillRect(d.x * C, d.y * C, C, C)
+            }
             // floor ruler gutter: stairs/throne remembered on EVERY floor visited
             g.fillStyle = '#000'
             g.fillRect(SIZE * C, 0, cv.width - SIZE * C, cv.height)
@@ -1415,6 +1503,7 @@ const TenDeepGame = () => {
             if (h.floor) h.floor.textContent = gs.mode === 'map' || gs.mode === 'combat' ? gs.map.name : TOWN
             if (h.potions) h.potions.textContent = String(gs.potions)
             if (h.gold) h.gold.textContent = String(purse(gs))
+            if (h.keys) h.keys.textContent = String(gs.holdsKey ? 1 : 0)   // #11050
             if (h.toast) { h.toast.textContent = toastMsg; h.toast.style.opacity = toast > 0 ? '1' : '0' }
             if (h.cmd) h.cmd.textContent = gs.mode === 'town'
                 ? (gs.town.b ? (gs.town.b === 'T' && gs.town.cand ? '↑↓ paper · ←→ way · R reroll · SPACE accept · L leave' : '↑↓ hero · ←→ service · SPACE buys · L leave') : '')   // #5368: the cue lives on the street strip, not twice
@@ -1703,6 +1792,14 @@ const TenDeepGame = () => {
                     // own live set): the harness walks to one and steps on it
                     // with a real key, the way a person would.
                     armedTrapCells: [...gs.traps].map((t) => [t % SIZE, (t - (t % SIZE)) / SIZE]),
+                    // #11050 — the floor's doors, locks, satchel and torch
+                    // record: the harness walks a real key to a real lock.
+                    doorCells: gs.map ? gs.map.doorCells.map((d) => [d.x, d.y]) : [],
+                    keyCells: gs.map ? gs.map.keyCells.map((k) => [k.x, k.y]) : [],
+                    lockedDoors: [...gs.doorsLocked].map((t) => [t % SIZE, (t - (t % SIZE)) / SIZE]),
+                    keysOnFloor: [...gs.keys].map((t) => [t % SIZE, (t - (t % SIZE)) / SIZE]),
+                    holdsKey: !!gs.holdsKey,
+                    seenDoors: [...gs.seenDoors].map((t) => [t % SIZE, (t - (t % SIZE)) / SIZE]),
                     throneNear: !!(gs.map && gs.map.throne && Math.hypot(gs.map.throne.x + 0.5 - gs.x, gs.map.throne.y + 0.5 - gs.y) < 7),
                     padB: padB(gs, gs.mode === 'combat' ? pickSpell('dmg') : null),
                     automapCursor: [gs.x * 6, gs.y * 6],
@@ -1846,6 +1943,9 @@ const TenDeepGame = () => {
                     </div>
                     <span className="text-amber-200">POTIONS <b ref={setHud('potions')}>1</b></span>
                     <span className="text-yellow-100">PURSE <b ref={setHud('gold')}>120</b></span>
+                    {/* #11050 — the satchel's key count: a locked door is a
+                        promise the HUD can keep honest at a glance. */}
+                    <span className="text-yellow-500">KEY <b ref={setHud('keys')}>0</b></span>
                     <span className="text-cyan-200">FACING <b ref={setHud('dir')}>EAST</b></span>
                 </div>
                 {/* #7889 / ART rule 6: the marquee gets a dimmed band — a
