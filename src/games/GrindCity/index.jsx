@@ -28,7 +28,7 @@ import { FLOW_ECHO_T } from './flow.js'   // #6045 item 3 (slice 201): the resum
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA, chipText, padVerbsFor } from './coach.js'
 import { drawStageFace, FACE_W, FACE_H } from './faces.js'
-import { applySkyEnvironment, SKY_ENV_INTENSITY, applyLookGrade, lookKeyForStage, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildTrace, pushTrace, clearTrace, stepTrace, buildCity, buildEdge, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, rippleSwell, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, CARRY_DUST, CONCRETE_MIST, TUCK_V0, TUCK_V1, TUCK_CARVE, resetParticleSeed, updateSkyRig, SUN_BASE_INT, buildExitMarker } from './art.js'
+import { applySkyEnvironment, SKY_ENV_INTENSITY, applyLookGrade, lookKeyForStage, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildTrace, pushTrace, clearTrace, stepTrace, buildCity, buildEdge, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, rippleSwell, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, CARRY_DUST, CONCRETE_MIST, TUCK_V0, TUCK_V1, TUCK_CARVE, resetParticleSeed, updateSkyRig, SUN_BASE_INT, buildExitMarker, RAIL_R } from './art.js'
 import { buildChainMarkers } from './art.js'   // #10530 item 4: the chain markers — its own line so the art import's pinned braces stand (the #6045 shape)
 import { SLOTS, SHOP_KEY, SHOP_KEY_V2, SHOP_KEY_V1, SOCKS_PRICE, WALLET_CAP, freshShop, loadShop, packShop, bankGems, capLoss, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { RIDERS, RIDER_KEY, isRider, loadRider, packRider, applyRider, defaultRider } from './riders.js'   // #7970 — the rider-select half: a stance on the rig, never a new body
@@ -3727,8 +3727,19 @@ const GrindCityGame = () => {
                 // amber, deck cold steel-blue); the ledge's grit runs cold too.
                 const steelK = sim.grind && RAILS[sim.grind.ri] ? steelOf(RAILS[sim.grind.ri]) : 'rail'
                 const sparkT = steelSpark(steelK)
-                emit(fx.sparks, vst.x - fx0 * 0.3, vst.y + 0.05, vst.z - fz0 * 0.3, -fx0, -fz0, pw, sparkT)
-                if (jr > 0.55) emit(fx.sparks, vst.x - fx0 * 0.3, vst.y + 0.05, vst.z - fz0 * 0.3, -fx0, -fz0, pw, sparkT)   // a fast grind doubles the spray
+                // #10887 — THE SPRAY IS BORN AT THE BITE: the trucks sit ON the
+                // steel, so the shower throws from where the board MEETS the rail —
+                // the truck line at the steel's crown — not from a point floating
+                // 30 cm behind the deck. The sim rides the deck 2 cm above the rail's
+                // axis (its own latch offset), and RAIL_R is the steel's single-sourced
+                // radius (art.js), so the crown sits at vst.y + (RAIL_R - 0.02). Slice
+                // 137's speed law is untouched — pw still scales the throw and the fast
+                // doubling still fires past jr 0.55 — only the spray's BIRTH moves:
+                // the contact. The bar's "board's contact visible" reads in the frame:
+                // sparks leave the steel where the board bites it.
+                const biteY = vst.y + (RAIL_R - 0.02)
+                emit(fx.sparks, vst.x, biteY, vst.z, -fx0, -fz0, pw, sparkT)
+                if (jr > 0.55) emit(fx.sparks, vst.x - fx0 * 0.22, biteY, vst.z - fz0 * 0.22, -fx0, -fz0, pw, sparkT)   // a fast grind doubles the spray — the trail truck's own bite
                 if (steelK === 'coping') emit(fx.sparks, vst.x - fx0 * 0.3, vst.y + 0.05, vst.z - fz0 * 0.3, -fx0, -fz0, pw * 0.8, sparkT)   // waxed pipe: an extra fine fan, even crawling
                 if (steelK === 'deck') emit(fx.dust, vst.x - fx0 * 0.3, vst.y + 0.03, vst.z - fz0 * 0.3, -fx0, -fz0, 0.8 + pw * 0.35, STEEL_DUST.deck)   // stone lip: cold grit under the sparks
                 // #3941 slice 149 — THE FAN FLARES: once the live tell crosses the
