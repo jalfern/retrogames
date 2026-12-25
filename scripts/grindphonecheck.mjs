@@ -140,6 +140,27 @@ const rest = await faceDump()
 r.check('the pad faces are in the DOM at phone size on a real touchstart (the judged surface is reachable by touch at all)',
     !!(rest.a && rest.b), `a=${rest.a} b=${rest.b}`)
 
+// scout r12 (#11144) — the FLOAT steer zone's resting anchor on the brightest
+// surface on the shelf. GrindCity's phone pad steers with the floating stick:
+// the zone is the left half of the screen and paints nothing at rest, while
+// this game's own look law makes the ridden concrete the brightest surface in
+// the park — #7444's "a dim disc a thumb can find" fails in intent, not in
+// letter (the #11129 shape, on GrindCity's pad). The game passes stickWell, so
+// the zone floors itself with #894's dark radial at the thumb's rest anchor.
+// This leg reads the cure off the live DOM at phone size: the well exists
+// inside the stick zone and is painted. Pre-fix this leg is red (no well node
+// at all — the zone paints background: none).
+const well = await page.evaluate(() => {
+    const z = document.querySelector('[data-vc="stick"]')
+    if (!z) return null
+    const w = z.querySelector('[data-stick-well="1"]')
+    if (!w) return null
+    const cs = getComputedStyle(w)
+    return { bg: cs.backgroundImage.slice(0, 30), vis: cs.visibility }
+})
+r.check('the phone float steer zone wears the dark well at rest on the bright concrete (#11144)',
+    !!well && well.bg.includes('radial-gradient') && well.vis !== 'hidden', JSON.stringify(well))
+
 // ── THE BIG AIR (one honest hold leg carries both asks) ──
 await grounded()
 await page.evaluate((p) => window.__grindTest.teleport(p), LIP)
