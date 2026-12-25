@@ -1773,6 +1773,13 @@ export const SPEEDWAY_KIT = SPEEDWAY_ANCHORS.map((a, i) => ({
     look: STANDER_LOOKS[Math.min(STANDER_LOOKS.length - 1, Math.floor(fr(i, 279) * STANDER_LOOKS.length))],
 }))
 
+// #11232 — THE SPEEDWAY's grandstand: the drop-in's one big thing. Seated on
+// the south apron's flat, facing the track down the chord the line rides:
+// every corner of its footprint stands at m2 >= 1.80 (399..417 x 43.2..48.4,
+// past the pour's own reach of 1.7), so the ground under it is flat 0 and the
+// seam column never feels it. Presentation only, like the kit around it.
+export const SPEEDWAY_GRANDSTAND = { x: 408, z: 45.6, ry: 0 }
+
 // #10939 — THE AMPHITHEATRE's look: the hour the city performs. Dusk on the
 // open-air theatre — a low warm sun in the west (long raking light down the
 // tier faces, the tops catching the last of it), the sky's violet zenith

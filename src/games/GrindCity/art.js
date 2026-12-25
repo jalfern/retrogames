@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D, STACKS7, CAPS8, STOOPS8, RING9, ARC10, POOL12, SPRING12, HALL13, DORM13, GATE13 } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
 import { LINE_AHEAD_MAX } from './sim.js' // #10530 item 4 — the chain law's own cap; its own line so the slice-149 pin's braces stand (the #6045 shape)
-import { SKYLINE, CITY_R0, SUN_POS, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, VERGE_BED, VERGE_PLANT, ROAD_LAMPS, ROADSIDE_KIT, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, PLAZA_MIDBAND_LEDGES, PLAZA_MIDBAND_KIT, MIDBAND_TRAM_HUE, midbandTramPose, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, CREST_LOOK, SPEEDWAY_LOOK, SPEEDWAY_KIT, AMPH_LOOK, AMPH_KIT, VIAD_LOOK, BATHS_LOOK, BATHS_KIT, CAMPUS_LOOK, CAMPUS_KIT, HAZE_BANK, ackInRange, ackAmp, ackBearing, ackNear } from './ambience.js'
+import { SKYLINE, CITY_R0, SUN_POS, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, VERGE_BED, VERGE_PLANT, ROAD_LAMPS, ROADSIDE_KIT, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, PLAZA_MIDBAND_LEDGES, PLAZA_MIDBAND_KIT, MIDBAND_TRAM_HUE, midbandTramPose, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, CREST_LOOK, SPEEDWAY_LOOK, SPEEDWAY_KIT, SPEEDWAY_GRANDSTAND, AMPH_LOOK, AMPH_KIT, VIAD_LOOK, BATHS_LOOK, BATHS_KIT, CAMPUS_LOOK, CAMPUS_KIT, HAZE_BANK, ackInRange, ackAmp, ackBearing, ackNear } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -276,6 +276,12 @@ function concreteColor(x, z, y, out, worn) {
         } else if (m9 > 1) {                                    // the outer apron dust
             r *= 0.955; gr *= 0.95; b *= 0.945
         }
+        // #11232 — the racing line is NOT poured here: buildSpeedwayLine
+        // below seats it as a decal ribbon. The 0.8 m ground grid rasterises
+        // any thin diagonal vertex stripe as a stair-stepped crack and any
+        // wide shell as a rust stain (two captured withdrawals); the pour
+        // keeps its noon mottle untouched. Draw-only: the sim never sees a
+        // byte.
         // the noon mottle — pale strike / cool shade, the ring's own grain
         const sn = n2(Math.round(x * 0.8) + 149, Math.round(z * 0.8) - 83)
         r *= 0.95 + sn * 0.11; gr *= 0.95 + sn * 0.10; b *= 0.94 + sn * 0.09
@@ -1704,6 +1710,67 @@ function paintRailSteel(bar, len, r) {
         cols[i * 3] = v * cr; cols[i * 3 + 1] = v * cg; cols[i * 3 + 2] = v * cb
     }
     geo.setAttribute('color', new THREE.BufferAttribute(cols, 3))
+}
+
+// #11232 — the speedway's racing line as a DECAL RIBBON. Two vertex-band
+// captures withdrew it (a 0.08-shell stripe rasterises as a stair-stepped
+// crack on the 0.8 m ground grid, a 0.24-shell smears as a rust stain), so
+// the line gets its own geometry instead: a constant-width stripe offset
+// along the ellipse's normal, seated DY over the bank by the mesh's own
+// height law (groundHeightAt — the same call buildPark seats every vertex
+// with), shaded by the bank's own gradient so the noon sun lands on it like
+// the concrete under it. Saturated clay-red for the reason the pour's
+// markings carry: under the glare (sun 3.4) both value ends clamp into the
+// bank's near-white and vanish — lane c's dark groove and this lane's pale
+// stripe each proved it — only a hue survives. Draw-only: the sim never
+// sees a byte, and the ribbon rides OUTSIDE the ground mesh, so the
+// grindcheck census never counts it.
+//
+// Placed at m2≈0.35 — the BOTTOM of the transition, not mid-slope: that is
+// where a line is actually ridden (the seed-7 trace crosses the west bank
+// at m2 0.32–0.46), and a line on the flat-ish transition floor reads as
+// PART OF THE PARK rather than a stripe pasted on a hillside.
+export function buildSpeedwayLine(scene) {
+    const SEGS = 192
+    const W = 1.1                    // stripe width in metres, constant round the oval
+    const DY = 0.05                  // seat height over the bank (the mesh is pure groundHeightAt)
+    const a = RING9.rx * Math.sqrt(0.35), b = RING9.rz * Math.sqrt(0.35)  // centreline: transition bottom
+    const pos = [], nor = [], col = [], idx = []
+    for (let i = 0; i <= SEGS; i++) {
+        const t = (i / SEGS) * Math.PI * 2
+        const px = RING9.x + a * Math.cos(t), pz = RING9.z + b * Math.sin(t)
+        const tx = -a * Math.sin(t), tz = b * Math.cos(t)   // the plan tangent
+        const L = Math.hypot(tx, tz) || 1
+        const nx = tz / L, nz = -tx / L                     // the plan normal
+        const wear = 0.86 + 0.28 * h2(i, 17)                // paint worn station to station
+        for (const s of [-1, 1]) {
+            const x = px + nx * (W / 2) * s, z = pz + nz * (W / 2) * s
+            // the mesh's own analytic normal law (#8161 shape), tight e
+            const e = 0.12
+            const gx = (groundHeightAt(x + e, z) - groundHeightAt(x - e, z)) / (2 * e)
+            const gz = (groundHeightAt(x, z + e) - groundHeightAt(x, z - e)) / (2 * e)
+            const nl = Math.hypot(gx, 1, gz)
+            pos.push(x, groundHeightAt(x, z) + DY, z)
+            nor.push(-gx / nl, 1 / nl, -gz / nl)
+            col.push(0.95 * wear, 0.08 * wear, 0.05 * wear)
+        }
+        if (i < SEGS) {
+            const k = i * 2
+            // wound UP (#8519's law on this ribbon): the visible top face is
+            // front-facing and shades with the up normals — wound down, the
+            // top is the back face, the normal flips under the floor and the
+            // stripe shades ambient-only (a captured brick, not a red).
+            idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3)
+        }
+    }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+    geo.setIndex(idx)
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))
+    scene.add(mesh)
+    return mesh
 }
 
 export function buildPark(scene) {
@@ -6999,6 +7066,66 @@ export function buildCity(scene) {
             grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
             g.add(grp)
         }
+    }
+    // ── #11232 — THE SPEEDWAY's grandstand: the oval's own house, and the
+    // drop-in's one big thing. Sixty metres down the chord the drop-in faces,
+    // it stands above the bank's silhouette (top ~4.9 m against the lip's
+    // ~0.8° elevation): chalk tiers facing the track, a steel roof on four
+    // posts, an ochre banner across the front tier, and the ground's own
+    // crowd on the middle tier. The line rides toward it — chord grind, bump
+    // pop, south bank. Presentation only, like the kit around it: the sim
+    // never sees a byte (the block's own law, #10921's comment).
+    {
+        const gs = SPEEDWAY_GRANDSTAND
+        const grp = new THREE.Group()
+        grp.position.set(gs.x, groundHeightAt(gs.x, gs.z), gs.z)
+        grp.rotation.y = gs.ry
+        const stepMat = new THREE.MeshStandardMaterial({ color: 0xa9a294, roughness: 0.8, metalness: 0.05 })
+        const roofMat = new THREE.MeshStandardMaterial({ color: 0x4a4e54, roughness: 0.65, metalness: 0.4 })
+        const bandMat = new THREE.MeshStandardMaterial({ color: 0xc7a071, roughness: 0.85, metalness: 0.05 })
+        // four tiers a shade under the bank's chalk — the house reads as its
+        // own mass against the pale pour, and climbs away from the track, so
+        // the drop-in reads its step line against the bank
+        for (let i = 0; i < 4; i++) {
+            // the tier boxes sink a metre: the front face stands where the
+            // pour still shades (m2 ~1.52 at x 408), and the sink keeps the
+            // slope from cutting the step line
+            const step = new THREE.Mesh(new THREE.BoxGeometry(18, 0.85 * (i + 1) + 1, 1.2), stepMat)
+            step.position.set(0, 0.425 * (i + 1) - 0.5, -1.8 + i * 1.2)
+            grp.add(step)
+        }
+        // the ochre banner across the front face and the roof's fascia — the
+        // track's own colour, the racing line's band worn by the house itself
+        const band = new THREE.Mesh(new THREE.BoxGeometry(18, 0.9, 0.12), bandMat)
+        band.position.set(0, 0.5, -2.46)
+        grp.add(band)
+        const fascia = new THREE.Mesh(new THREE.BoxGeometry(19, 0.4, 0.12), bandMat)
+        fascia.position.set(0, 4.5, -2.5)
+        grp.add(fascia)
+        // four steel posts and the roof slab: the silhouette against the sky
+        for (const px of [-8.6, 8.6]) {
+            for (const pz of [-2.0, 2.4]) {
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 4.7, 0.22), roofMat)
+                post.position.set(px, 2.35, pz)
+                grp.add(post)
+            }
+        }
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(19, 0.24, 5.4), roofMat)
+        roof.position.set(0, 4.72, 0.2)
+        grp.add(roof)
+        // the crowd on the middle tier — the jointed rig's waiting stance,
+        // the same idiom as the gate's spectators
+        for (let i = 0; i < 6; i++) {
+            const fig = buildFigure(STANDER_LOOKS[i % STANDER_LOOKS.length])
+            fig.thighL.rotation.x = -0.08
+            fig.kneeL.rotation.x = 0.14
+            fig.torso.rotation.z = 0.04
+            fig.head.rotation.y = i % 2 ? 0.3 : -0.2
+            fig.g.position.set(-7 + i * 2.8, 2.55, 0.6)
+            grp.add(fig.g)
+        }
+        grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+        g.add(grp)
     }
     // ── #10939 — THE AMPHITHEATRE'S FURNITURE AT DUSK: the light masts ring
     // the bowl (LIT — the heads warm against the cooling sky, the one kit in

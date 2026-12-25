@@ -1725,6 +1725,14 @@ export const RING9 = { x: 408, z: 0, rx: 17, rz: 35, h: 2.2, in: 0.30, out: 1.7 
 // deck-bar and cap-chain precedents, #8096/#10853).
 export const SPEEDWAY_RAILS = [
     { id: 'paling', ax: 385, ay: 0.7, az: -16, bx: 385, by: 0.7, bz: 16, kind: 'rail' },
+    // #11232 — the speedway's own line, appended LAST (the index law): the
+    // infield chord rides the clay's long axis straight ahead of the drop-in
+    // (seat 404,-14 faces east down it), and the north apron rail closes the
+    // line past the pour on the flat the masts already stand on. Both chords
+    // stand on flat 0 ground end to end (infield m2 <= 0.30 at every sample,
+    // apron m2 >= 1.9), 0.7 over — the house law the paling reads by.
+    { id: 'infield-line', ax: 408, ay: 0.7, az: -18, bx: 408, by: 0.7, bz: 18, kind: 'rail' },
+    { id: 'apron-north', ax: 386, ay: 0.7, az: 20, bx: 386, by: 0.7, bz: 44, kind: 'rail' },
 ]
 
 // #10939 — THE AMPHITHEATRE: the tenth park, east of the speedway. The
@@ -2157,7 +2165,21 @@ export function park8ShadeAt(x, z) {
  *  column (384), where m2 reads 1.99, past the pour's own reach (1.7). */
 export function park9Height(x, z) {
     const m2 = ((x - RING9.x) / RING9.rx) ** 2 + ((z - RING9.z) / RING9.rz) ** 2
-    if (m2 <= RING9.in) return 0                        // the infield clay — flat
+    if (m2 <= RING9.in) {
+        // #11232 — the infield pump bump: one cosine dome on the clay at the
+        // chord's far end (seat 404,-14 rides the chord SOUTH down it), the
+        // line's first pop — pump the chord, pop the bump, land toward the
+        // south bank the grandstand silhouettes. Cosine to zero at the rim
+        // (d = 3.5), and the whole dome sits strictly inside the infield's
+        // m2 <= 0.30 (its far rim reads 0.215, past the bank branch's own
+        // grade law — the bank's max-grade pin never feels it): every pinned
+        // probe (408,0 / 400,0 / 404,-14 / 416,8 / 408,18) stands past the
+        // rim, the chord rail clears it by 4 m, and the seam column never
+        // feels it.
+        const d = Math.hypot(x - 412, z - 8)
+        if (d < 3.5) return 0.55 * 0.5 * (1 + Math.cos(Math.PI * d / 3.5))
+        return 0                                       // the infield clay — flat
+    }
     if (m2 <= 1) return RING9.h * ss(RING9.in, 1, m2)   // the bank — up to the lip
     return RING9.h * (1 - ss(1, RING9.out, m2))         // the pour — down to flat
 }
