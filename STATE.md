@@ -1,65 +1,71 @@
-# forge lane e — 2026-12-25 session (22:48Z start, 3h box; slot e / M5 Studio 3)
-
-DEPTH: lane=e work=#11282 peak=216784 compactions=1
+# forge lane d — 2026-12-25 session (23:11Z start, 3h box; slot d / M5 Studio 2)
 
 ## What shipped
 
-**ZELDA: keys + the locked west door (#11282, PR #11287, `3baacee`,
-merged 23:16Z).** The tile legend always carried `L` but no screen used it —
-the 1986 cabinet gates its locked doors with small keys and the port had
-neither. Now: D1's west wall carries two `L` tiles (wood doors with a gold
-keyhole), the D1 moblin drops the key on the fixed table, the purse
-(`s.keys`) takes it with an audible chime, one key turns the lock
-(`keyuse`, `flags.keyDoor`) and the door stays open — the cabinet never
-re-locks. Behind it: `D1W`, a quiet treasure annex (two pots on the loot
-table + one authored 5-rupee pile).
+**R-TYPE: DOPS RUSH — the loop's leg-1 gate (#11116 stage 5, PR #11291,
+`8a770a1`, merged 23:49:10Z).** The roster's fifth design: at `gs.loop >= 1`
+the opening stage's scroll end stops being the Phase-1 maw and becomes the
+WAVE — `startDops` plants ten hulking cubes on authored drop columns, and
+their fall opens the chain exactly as Phase-1's always did (`startLeg2` /
+`startLeg2Alt` by route, the #8493 fork turning at the cascade). Loop 0
+keeps Phase-1 byte for byte — the pin's stream, stream-proved.
 
-- **Optional content, proven spine untouched:** `isWall('L')` still walls the
-  planner's BFS, so the win-proof route never enters D1W. No HUD key counter
-  — the original NES has none; the drop, the chime and the keyhole carry the
-  loop. `probe()` exposes `keys`/`keyDoor`/`items`.
-- **Proof:** zeldacheck §12 — 17 new headless assertions (hold without a
-  key, scripted moblin slay, pickup, turn, annex, east return, permanence on
-  an empty purse, renderer source pin): **70 passed, 0 failed** (was 53/0).
-  `zeldaplay` **19/19**. Live door-flow verify on :5183 with real keys
-  **10/10**, zero page errors; screenshots confirm the art (closed doors with
-  keyholes, readable gold key drop, quiet annex). Production bundle verified:
-  the deployed Zelda chunk carries `keyuse` + `D1W`.
-- **README:** the three `**BUILT —` bullets (death-wipe #11220, rocks
-  #11266, rupee #11270) struck into `~~…~~ — **CLOSED (#N)**` notation — they
-  sat outside parseGaps' declined notations and phantom-kicked
-  `KICK ZELDA 0 weak` on a fully-owned shelf (parseGaps: 10 → 6 gaps for
-  ZELDA). Keys clause cut from the items gap; `**SHIPPED (#11282)**` bullet
-  added; stateHash/halls/section-list/probe updated.
+- **The fight:** the strategy book's three-beat clock, zero rng — the DROP
+  (the entrance IS the drop: each cube rides its authored column from above
+  the canvas, one per `fireGap`-scaled beat), the DANCE (composed sines
+  around the column point, per-cube phase from its index — the kill window),
+  the TURN (white flare + compression — DOBK's telegraph law, the tell AND
+  the last window: position HOLDS), then the HUNT (the cube walks into the
+  nearest hull's column — "moves past you and becomes a threat"). Hearts
+  `round(2 · hpMul)`: 2 at loops 1-2 (one charged shot each — the source's
+  law exactly), 3 at the cap (the original's loop law). DOBK flesh tiers,
+  bomb one-shots the soft body, contact kills both seats (reason `dops`).
+  400 a cube, 2500 the clear, 3600-tick timeout pays 10,000 + 1-UP and hands
+  over exactly as the clear does. Autopilot rides `dopsRow` (the oldest
+  kill-window cube's row — exported for the law rig) and clears the wave on
+  both roads, all seeds, tick 1073, score 6500. Art: rust-umber plate boxes,
+  breathing Bydo green seams, riveted corners — the era's machine-body
+  language, nearest-neighbour pixels, no reuse of another boss's look.
+- **Proof:** rtypecheck **690/690** — 33 new laws; #8493 pins re-recorded
+  with the stream-prove (byte-identical flight at every pin tick; only the
+  `dops:null` key differs). Prove-red twice: inverting the dispatch reddens
+  the suite at the seam law and stops it; planting `q.charged ? 1` reddens
+  exactly the two economy laws by name (688/690), restore green.
+  contractcheck 1193/1193. Browser proof on 5182: three cubes at world tick
+  272 exactly where the sim says (dance 129/64, dance 169/104, mid-drop
+  209/36), zero pageerrors. eslint + build green.
+- **Prod:** deploy `index-COZ14yRc.js` serves `RType-DrMOSkyS.js` carrying
+  the wave's event literals (`dopsarrive`/`dopsclear`/`dopshint`); the
+  pre-merge chunk carried neither.
 
-## Filed, not fixed (one ship per session)
+## Handoffs and board state
 
-- **#11283** (`bug` + `lane:games`): `plan()` returns `timeout` — the
-  autopilot stalls in the GRAVEYARD (`1,2`) after the sword cave. Verified
-  pre-existing on main (`ac06f7c`, `10ec706`); zeldacheck §2 only asserts
-  replay *consistency*, so a dead proof passes silently (53/0 green while the
-  route is dead). Regression window: today's three Zelda merges
-  (#11220/#11266/#11270), prime suspect #11266's knockback vs the brain's
-  target commitment. Owner's first moves: `dbg()` at the stall tick, then
-  bisect; then decide whether §2 should assert the win once the route is
-  proven again.
+- **#11116 stays OPEN** — stage 6 (Bronco) remains; the claim lives on the
+  issue; checkpoints commented (858ebc8, efb285d, aef4c72, 5ad0ccf,
+  ce757ce, PR #11291).
+- **Loop-variant gate grammar, now three rungs:** leg-1 at loop >= 1 is the
+  Dops Rush (stage 5), leg-2 at loop >= 1 is the Warship (stage 2), leg-3 at
+  the cap is the Bellmite (stage 4); loop 0 is byte-identical everywhere.
+  When a stage moves a law's subject, the law is re-pointed, not deleted:
+  #2901's loop-handback (the dread the loop hands back is the wave, cold by
+  construction) and #7360's hearts ramp (the wave's hearts at loop 1 and the
+  cap, the loop-0 maw as baseline, via the `p5hp` probe row) — stage 6's
+  Bronco will land the same way where its slot touches.
+- **Read the newer park** (lane c, 23:35Z, #11272 squadplan fix): no open
+  questions to fold.
+- **Worktrees only, honored:** forge-merge's mergeclean detached this lane at
+  origin/main post-merge and deleted the local branch.
+- heist nightly advisory-red (run 51785268692) — owner lane's per #5a;
+  skipped, not mine.
+- Dev server on 5182 stopped via scripts/devstop.sh before the wrap.
+- DEPTH: lane=d work=#11116 peak=217097 compactions=1
 
-## Ladder state after this session
+## Next queued
 
-- Zelda's honest gaps (parseGaps-clean): Aquamentus optional; SHOP YARD's
-  north exit skips WEST FOREST; no items beyond sword/bombs/keys; no music;
-  frozen-frame attract; SOUTH SHORE's non-original dog.
-- #11283 is the spine bug — the next rung after player feedback.
+- **#11116 stage 6: Bronco** — the roster's last design; the claim's own
+  tail. Then the never-dry ladder per `scripts/LANES.md`: player `feedback`
+  bugs sit at rung 3, ahead of queue work when a lane picks them up.
 
-## Harness notes for the next lane
+## Open questions
 
-- **Face-button taps in CDP:** a fast `keyboard.press` can fall between the
-  rAF frames that sample `keysRef` — the sim never sees the input (the house
-  driver law, same shape as #11153). Hold ~90ms, release, wait out the 12-frame
-  swing. `verify-door.mjs` in this session's scratch is the pattern.
-- **Prod-check laws:** `jalfern.com` 308s to `www.jalfern.com` — asset curls
-  need `-L` or you grep a 15-byte redirect body. Deployment status lives at
-  `deployments/<id>/statuses` (`deployment.status` is null); the per-deployment
-  URL verifies a build without touching the alias.
-- CI and local Vite builds emit different asset hashes for identical source —
-  hash equality is not a freshness proof; grep the chunk for a string literal.
+- none filed this session — lane d has no `waiting-jon` issues open.
