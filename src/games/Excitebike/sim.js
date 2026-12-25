@@ -14,7 +14,7 @@
 // autopilot rolls the REAL sim to decide its lean, exactly the lesson the
 // Spy Hunter planner learned the hard way.
 
-import { LAP, groundY, slopeAt, featureAt, rivalSpeed, track, RIVALS, PACK_TIER } from './levels.js'
+import { LAP, groundY, slopeAt, featureAt, rivalSpeed, track, RIVALS, PACK_TIER, SOLO_TARGETS } from './levels.js'
 
 export const W = 256
 export const H = 240
@@ -189,8 +189,13 @@ export function makeGame(trackIdx = 0, opts = {}) {
         clock: Math.round(clockSec * 60),
         boostAt: -999,
         inBand: null,
-        rank: RIVALS.length + 1,
-        rivals: RIVALS.map((r, idx) => {
+        rank: opts.solo ? 1 : RIVALS.length + 1,
+        // #11216 SELECTION A — the solo run fields no pack: the clock, the
+        // course's targets and your own line are the whole race.
+        solo: !!opts.solo,
+        rt: 0,                      // race ticks since GO (the solo clock)
+        soloVerdict: null,          // 'third' | 'miss' | null — set at the line
+        rivals: opts.solo ? [] : RIVALS.map((r, idx) => {
             const b = +(r.base + pk * PACK_TIER[idx]).toFixed(4)
             return {
             ...r, base: b, d: -idx * 14, v: b, alt: groundY(tr.ground, 0),
@@ -364,6 +369,11 @@ export function rankOf(g) {
     for (const r of g.rivals) if (r.d > g.total + 0.01) ahead++
     return ahead + 1
 }
+
+// #11216 SELECTION A — the solo run's judge: the original's rule was place
+// third or better to move on. rt is the ridden clock (seconds x60), t the
+// course's {gold, third} pair; a course without targets (a custom) gets null.
+export const soloJudge = (rt, t) => (t ? (rt / 60 <= t.third ? 'third' : 'miss') : null)
 
 // CONTACT (#2391): the league turns solid. The law per rival, once per
 // `contactCool` per pair (the rivalCool lesson — one drama, not a derby):
@@ -568,6 +578,11 @@ export function step(g, inp) {
         if (g.count === 0) emit(g, { type: 'go' })
         return
     }
+
+    // #11216 the solo clock starts at GO — the countdown gate above holds it;
+    // the league's countdown-clock law is untouched and rt only counts ticks
+    // the bike actually rides.
+    g.rt++
 
     // ---- clock ----------------------------------------------------------
     g._clockFrac += 1
@@ -782,8 +797,11 @@ export function step(g, inp) {
         if (g.lap >= g.laps) {
             const rank = rankOf(g)
             g.score += 1000 + Math.max(0, (6 - rank) * 1000) + 2500
+            // #11216 SELECTION A: the run is judged against the course's
+            // targets at the line — the league's finish law above is shared.
+            if (g.solo) g.soloVerdict = soloJudge(g.rt, SOLO_TARGETS[g.track])
             g.end = 'win'
-            emit(g, { type: 'finish', rank, pts: 1000 + Math.max(0, (6 - rank) * 1000) + 2500 })
+            emit(g, { type: 'finish', rank, pts: 1000 + Math.max(0, (6 - rank) * 1000) + 2500, verdict: g.soloVerdict })
         } else {
             g.lap++
             const bonus = Math.max(8, CFG.lapBonus - g.bonusTax)
