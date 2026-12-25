@@ -605,13 +605,34 @@ if (MUT) {
 section('CHROME.LAW — the play HUD docks below the top band (#4393)')
 {
     const raw = readFileSync(join(SRC, 'index.jsx'), 'utf8')
-    const row = raw.match(/className="absolute left-3 right-3 flex items-center gap-3[^"]*"\s+style=\{\{ top: 'calc\((\d+(?:\.\d+)?)rem/)
-    ok(!!row, 'the play HUD row carries a calc(Nrem) dock below the chrome stack')
-    ok(row && parseFloat(row[1]) >= 6.5,
-        `HUD dock is ${row ? `${row[1]}rem` : 'missing'} — chrome owns the band (ARCADE y12-38, FEEDBACK y44-70, WATCH y56-100), so the DEPTH row starts at ≥6.5rem (#3916 doctrine)`)
+    // #11003: the dock moved from an inline style={{ top }} to a class-form
+    // top-[calc(Nrem+var(--sat,0px))] so a portrait: override can dock below
+    // the phone's TALLER WATCH stack (it runs to y120 = 7.5rem, past the
+    // declared y56-100 band). Doctrine unchanged: default >= 6.5rem (#3916),
+    // portrait >= the default and >= 8rem so JOBS never sits under WATCH.
+    const dock = raw.match(/top-\[calc\((\d+(?:\.\d+)?)rem\+var\(--sat,0px\)\)\]\s+portrait:top-\[calc\((\d+(?:\.\d+)?)rem/)
+    ok(!!dock, 'the play HUD row carries a calc(Nrem) dock below the chrome stack (class-form)')
+    ok(dock && parseFloat(dock[1]) >= 6.5,
+        `HUD default dock is ${dock ? `${dock[1]}rem` : 'missing'} — chrome owns the band (ARCADE y12-38, FEEDBACK y44-70, WATCH y56-100), so the DEPTH row starts at ≥6.5rem (#3916 doctrine)`)
+    ok(dock && parseFloat(dock[2]) >= 8 && parseFloat(dock[2]) >= parseFloat(dock[1]),
+        `the portrait dock is ${dock ? `${dock[2]}rem` : 'missing'} — the phone WATCH stack runs to y120 (7.5rem), so portrait docks below it and the JOBS chip stays readable (#11003)`)
     ok(!/absolute top-2 left-3 right-3/.test(raw), 'nothing returns to top-2 left-3 — ARCADE lives there; the DEPTH plate superimposed it (#4393)')
     ok(/left: 'calc\(0\.75rem \+ var\(--rail-w, 0px\)\)'/.test(raw),
         'the HUD row insets past the cabinet rails (#5160) — at left-3 the rail painted over the DEPTH plate and the depth counter never showed in play (#5347)')
+}
+
+// -------------------------------------------------------------- phone law ----
+// #11003 scout round 1: at 390x844 the un-wrapping chip row ran out under the
+// WATCH pill (JOBS clipped) and the bottom-2 legend sat inside the 212px
+// --vcpad-h pad band (D-pad + T/FIRE covered beacon+bush). Both are game-side
+// readability fixes; these pins keep them from regressing.
+section('PHONE.LAW — the phone ledger clears the cabinet (#11003)')
+{
+    const raw = readFileSync(join(SRC, 'index.jsx'), 'utf8')
+    ok(/data-op-legend="1"[^>]*portrait:\[bottom:calc\(0\.5rem\+var\(--vcpad-h,0px\)\)\]/.test(raw),
+        'the glyph legend lifts above the --vcpad-h pad band on portrait (#8920) — bottom-2 put it inside the pad band and the D-pad/FIRE covered beacon+bush')
+    ok(/flex flex-wrap items-center gap-x-3/.test(raw),
+        'the HUD chip row wraps instead of clipping under the WATCH pill on narrow screens')
 }
 
 console.log(`\noutpostcheck: ${pass}/${pass + fails.length} checks passed${fails.length ? `  — ${fails.length} FAILED` : '  — OK'}`)
