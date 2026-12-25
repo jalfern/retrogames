@@ -295,12 +295,29 @@ function paintWallShadow(g) {
 function archWindow(g, wx, wy, ww, wh, moon) {
     g.fillStyle = STONE_D
     g.fillRect(wx - 3, wy - 3, ww + 6, wh + 6)
-    g.fillStyle = NIGHT
+    // night glass: a vertical gradient — deep indigo at the arch crown,
+    // lifting to a horizon glow at the sill — so the pane reads as sky seen
+    // through glass, not a hole cut in the wall (#10904 art pass)
+    const glass = g.createLinearGradient(0, wy - ww / 2, 0, wy + wh)
+    glass.addColorStop(0, '#060913')
+    glass.addColorStop(0.55, NIGHT)
+    glass.addColorStop(1, '#1a2440')
+    g.fillStyle = glass
     g.fillRect(wx, wy, ww, wh)
     g.beginPath()
     g.arc(wx + ww / 2, wy, ww / 2, Math.PI, 0)
-    g.fillStyle = NIGHT
     g.fill()
+    // moon-sheen: two faint 45° streaks on the upper panes — the reflection
+    // that tells the eye the void is glass (#10904)
+    g.fillStyle = 'rgba(150,170,215,0.13)'
+    for (const [sx, sy, len] of [[wx + 4, wy + 3, 12], [wx + 9, wy + 1, 9]]) {
+        for (let d = 0; d < len; d++) g.fillRect(sx + d, sy + d, 1, 2)
+    }
+    // mullion shadow: the stone bars cast a 1px shadow down-right on the
+    // glass, seating them in front of the pane (#10904)
+    g.fillStyle = 'rgba(4,6,14,0.5)'
+    g.fillRect(wx + ww / 2 + 1, wy - ww / 2 + 4, 1, wh + ww / 2 - 4)
+    g.fillRect(wx + 1, wy + wh / 2 + 1, ww - 2, 1)
     g.fillStyle = STONE_D
     g.fillRect(wx + ww / 2 - 1, wy - ww / 2, 2, wh + ww / 2)   // mullion
     g.fillRect(wx, wy + wh / 2 - 1, ww, 2)
