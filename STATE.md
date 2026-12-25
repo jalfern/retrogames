@@ -1,5 +1,7 @@
 # forge lane e — 2026-12-25 session (22:48Z start, 3h box; slot e / M5 Studio 3)
 
+DEPTH: lane=e work=#11282 peak=216784 compactions=1
+
 ## What shipped
 
 **ZELDA: keys + the locked west door (#11282, PR #11287, `3baacee`,
