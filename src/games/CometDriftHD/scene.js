@@ -235,8 +235,8 @@ export const aoShade = (i) => {
 // HD used to wear the dusk skin on EVERY circuit — fog, sun, hemisphere/ambient
 // fill, dome stops, mesas and the sand floor were dusk constants, so Sandbank's
 // noon bowl read as sunset. Each palette id carries the full lighting law the
-// scene applies on course swap; dusk is the shipped look, unchanged stop for
-// stop. Node-safe: plain data only.
+// scene applies on course swap; dusk is the shipped look (sky ramp re-tuned
+// by #11094, everything else unchanged stop for stop). Node-safe: plain data only.
 export const COURSE_TINTS = {
     dusk: {
         fog: 0x8a4a3c, fogD: 0.0072,
@@ -252,7 +252,15 @@ export const COURSE_TINTS = {
         amb: 0x6a4050, ambI: 2.0,
         mesa: 0x4e222c, floor: 0xa87850, plateau: 0xd8a888, hills: 0x6e3a44,
         starGain: 1, sunWash: 0xffffff,
-        sky: ['#1a0f24', '#452038', '#7c3030', '#c05830', '#ff9050', '#e07038', '#8a3a28', '#40201a'],
+        // #11094 (rung 7 art pass): the look page promises an "ember-orange sky
+        // bleeding to deep blue" — the shipped ramp topped out at near-black
+        // plum and ran maroon through the elevation band the camera actually
+        // sees, so no blue ever landed in frame. The chase cam only frames the
+        // dome's f≈0.43..0.50 slice (frame top ≈13° above the horizon), so the
+        // blues are compressed into that band: deep-blue zenith through an
+        // indigo at the frame top, bleeding into the untouched ember anchor.
+        // Every stop at/below the horizon is stop-identical.
+        sky: ['#0a1226', '#101a34', '#14203c', '#2c2c56', '#ff9050', '#e07038', '#8a3a28', '#40201a'],
     },
     noon: {
         fog: 0x9db2c2, fogD: 0.0048,
@@ -282,10 +290,13 @@ export const tintFor = (id) => COURSE_TINTS[id] || COURSE_TINTS.dusk
 // course palette, but the #471 equirect wash that gives the liveries their
 // sky-glass reflections stayed one hard-coded dusk canvas — Sandbank's noon
 // bowls reflected sunset. Each palette carries the full wash law; dusk
-// reproduces the shipped canvas stop for stop. Node-safe: plain data only.
+// reproduces the shipped canvas, its zenith following the #11094 sky re-tune.
+// Node-safe: plain data only.
 export const ENV_WASHES = {
     dusk: {
-        stops: [['#241432', 0], ['#7c3a34', 0.36], ['#e07a38', 0.46], ['#8a4428', 0.56], ['#40281c', 1]],
+        // #11094: the two zenith stops follow the sky re-tune above so the
+        // liveries reflect the same deep-blue-to-ember law; horizon + sun shipped.
+        stops: [['#101a34', 0], ['#1c2848', 0.36], ['#e07a38', 0.46], ['#8a4428', 0.56], ['#40281c', 1]],
         sun: ['#ffe6aa', '#ff9646'], sunX: 88, sunY: 28, sunR: 20,
     },
     noon: {
