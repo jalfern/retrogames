@@ -170,6 +170,39 @@ the park and every trick name are ours.
   genre named in the brief (the frozen set's second-level bar) is the bar
   for feel and breadth, never a model sheet.
 
+## THE VIADUCT — the look (#10977, the eleventh park's look page)
+
+- **What the player should remember seeing:** a washed morning under a flat
+  white sky — a soot-dark brick viaduct running east over the city's last
+  street, its arch rhythm receding pier after pier, the wet towpath gleaming
+  beneath it and the deck line riding high above.
+- **Technique:** full 3D at screen resolution (GRIND CITY's own technique).
+  One analytic height field like every park: the deck is a raised band — the
+  first true second level in the game, a flat high line the player rides up
+  ramps to and drops off the end of — the piers are a row of crisp boxes
+  under it (the stage's own box law), the towpath is flat ground threading
+  the piers, and one span is missing: the gap through the line the reference
+  set asks for. Nothing is a prop the physics cannot read.
+- **Palette and light:** the hour the city wears no colour — overcast: a flat
+  white sky with no coloured sun, the light diffuse, wet brick and tarmac
+  carrying the sheen the puddle law already knows, the viaduct's soot-darkened
+  brick reading near-black against the white lid. It never wears the speedway's
+  bleached CLEAR noon (its sun sits overhead in clear air; the viaduct's sky
+  has no sun at all), the crest's cool morning stone or the amphitheatre's
+  dusk (the sameness test, ART.md Rule 3).
+- **The one thing that gets real care:** the arch rhythm — the pier spacing
+  and the deck's edge line, the beat the camera rides east; every pier cap
+  is a ledge the line can hang on.
+- **What it must not look like:** SSX (snow fields and wide fast lines — the
+  viaduct is a wet brick corridor under a white lid) and TIDAL RUSH (water
+  and sunset gloss — the viaduct's sheen is wet brick and tarmac, no water).
+  Within GRIND CITY it never wears the yards' flat ground-level track — the
+  viaduct is elevated, arched and brick, a second level above the street,
+  not a yard beside it.
+- **Ours:** the viaduct, its piers and the missing span are our own. The
+  genre named in the brief (the frozen set's second-level bar) is the bar
+  for feel and breadth, never a model sheet.
+
 ## THE ROAD WEARS ITS OWN (#10512 — the look axis: the ring road's band furniture rides the shelf, lane b)
 
 The ring road's band wore nothing but paint between its two travel lanes: no
