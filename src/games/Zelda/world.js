@@ -165,7 +165,9 @@ export const SCREENS = {
             { type: 'zol', x: 8, y: 4, i: 0 },
             { type: 'zol', x: 10, y: 7, i: 1 },
             { type: 'octorok', x: 6, y: 9, i: 2 },
-            { type: 'rupee', x: 2, y: 2, worth: 1 },
+            // (3,3) is the open tile beside the tree at (2,2) — the rupee used
+            // to be authored under that tree, unreachable on foot (#11270).
+            { type: 'rupee', x: 3, y: 3, worth: 1 },
         ],
     },
     '2,1': {

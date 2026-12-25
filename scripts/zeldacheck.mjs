@@ -291,5 +291,36 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
     ok(s.ledger.blocked === 0, 'the blocked ledger stays empty — nothing face-blocks anymore')
 }
 
+// ---- 11. no rupee is buried in a tree (#11270) -------------------------------
+{
+    // WEST FOREST used to author its rupee at tile (2,2) — a '#' (tree):
+    // unreachable on foot, the orphan the honest-gap list called "a rupee
+    // buried in a tree". It now lives at (3,3), the open tile beside the
+    // tree. These laws pin the new home, the impossibility of the old one
+    // (so the orphan cannot come back silently), and that the new home is
+    // walkable from the screen's own exits — reachable on foot.
+    const scr = SCREENS['0,1']
+    const rupees = scr.enemies.filter((e) => e.type === 'rupee')
+    ok(rupees.length === 1 && rupees[0].x === 3 && rupees[0].y === 3,
+        'WEST FOREST authors exactly one rupee, at the open tile (3,3)')
+    ok(isWall(scr.rows[2][2], scr.kind), 'the old home (2,2) is still a tree — the orphan cannot come back')
+    ok(!isWall(scr.rows[3][3], scr.kind), 'the new home (3,3) is floor')
+    // reachable on foot: flood from the rupee's tile to any of the screen's exits
+    const seen = new Set(['3,3'])
+    const q = [[3, 3]]
+    while (q.length) {
+        const [c, r] = q.shift()
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nc = c + dx, nr = r + dy
+            if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS || seen.has(nc + ',' + nr) || isWall(scr.rows[nr][nc], scr.kind)) continue
+            seen.add(nc + ',' + nr); q.push([nc, nr])
+        }
+    }
+    // the screen's own edges: up cols [7,13] (row 0), down col [6,6] (row 10),
+    // right rows [3,7] (col 15) — reaching any exit proves the tile is walkable
+    const exits = ['0,7', '0,13', '10,6', '15,3', '15,7']
+    ok(exits.some((e) => seen.has(e)), 'the rupee tile is walkable from the screen exits — reachable on foot')
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)
