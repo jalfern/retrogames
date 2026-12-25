@@ -1230,18 +1230,25 @@ const MissileCommandGame = () => {
                 ctx.fillText(`P2 · ${String(gs.score2).padStart(6, '0')}`, SCREEN_WIDTH - 16, 62)
                 ctx.font = `${Math.round(24 * hudScale)}px monospace`
                 ctx.textAlign = 'center'
-                // #5810: cyan WAVE row — #0000ff on the navy starfield failed contrast
-                ctx.fillStyle = '#00ffff'
+                // #5810: WAVE row lightened for contrast on the navy starfield;
+                // #11042: instrument white — cyan is the construction hue (the
+                // rebuild ring), the HUD never wears a threat/construction hue.
+                ctx.fillStyle = '#ffffff'
                 // #9540 item 8: on a boosted board the corner band owns the top
                 // of the sky, so the WAVE row drops below it and the two never touch.
                 ctx.fillText(`WAVE: ${gs.wave}`, SCREEN_WIDTH / 2, hudScale > 1 ? 132 : 30)
             } else {
                 // #9540 item 8: boosted rows carry their own baselines so the
                 // ascent never clips the top edge of a letterboxed board.
-                ctx.fillStyle = '#ff0000'
+                // #11042 palette law: reds carry the threat (the warhead rain),
+                // so the score wears the city-light yellow instead — red "SCORE"
+                // sat inside the red trails on every raid frame.
+                ctx.fillStyle = '#ffd23d'
                 ctx.fillText(`SCORE: ${gs.score}`, SCREEN_WIDTH / 2, hudScale > 1 ? 44 : 30)
-                // #5810: cyan WAVE row — #0000ff on the navy starfield failed contrast
-                ctx.fillStyle = '#00ffff'
+                // #5810: WAVE row lightened for contrast on the navy starfield;
+                // #11042: instrument white — cyan is the construction hue (the
+                // rebuild ring), the HUD never wears a threat/construction hue.
+                ctx.fillStyle = '#ffffff'
                 ctx.fillText(`WAVE: ${gs.wave}`, SCREEN_WIDTH / 2, hudScale > 1 ? 96 : 60)
                 // #9540 item 6 — the personal best rides under the WAVE row,
                 // dim so it never competes with the live score; absent until
