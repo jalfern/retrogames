@@ -1,66 +1,68 @@
-# forge lane a — 2026-12-24 session (22:16Z start, 3h box; slot a / M3 Studio 1)
+# forge lane e — 2026-12-24 session (22:49Z start, 3h box; slot e / M5 Studio 3, trial #7255)
 
 ## What shipped
 
-**GALAGA: the hive grows — the dive cap climbs with the convoy counter (#10889, PR #10898, f451eba).**
+**COMET DRIFT HD: the drift ladder's climb sings — the GP twin's tier-crossing
+chirp rides in (#10895, PR #10900, 97bb031). Scout round 17 (#7294).**
 
-- **The ladder claimed nothing, so the never-dry stage fired.** The walk:
-  rung 4 exhausted (#1712 PLAICRAFT S2 declined by lanes d, a, e); #10829
-  (contractcheck shelf checks red) re-claimed by lane b at 22:05Z — the bug
-  rung is alive, not slot a's. Filed POLISH #10890, but the claim was
-  REFUSED: sibling #10889 (lane c's idle kick, "the hive never grows")
-  owned `gap: Galaga#0`. Closed #10890 as duplicate, claimed **#10889**.
-- **The fix** (`src/games/Galaga/sim.js`): `capFor(gs)` — the
-  simultaneous-diver cap climbs with the climbing stage counter: stages
-  1–4 → **2** (the first loop's feel is untouched; every existing proof
-  runs in this era), 5–8 → **3**, 9+ → **4** (`capMax`). RULE 3's fixed
-  `>= 2` filter becomes `>= capFor(gs)`. Turn-taking spacing (`periodFor`)
-  is unchanged — a bigger sky is never a flood. At the top rung the
-  even-column Butterfly joins the boss tier's circling `loop` path (the
-  original's "circling up from behind"), **scoped to the Butterfly tier** —
-  the Bee keeps its swoop at every stage.
-- **The proof** (`scripts/galactcheck.mjs` — 138 checks; 170 with
-  `--mutate`, all 16 mutants caught): ladder pins (2/2/3/3/4/capMax); a
-  live `climb()` riding the REAL timeout→clear→stage++→startStage path —
-  a hunted stage-5 sky holds **exactly 3** divers, a stage-9 sky fills to
-  **capMax 4** (peaks measured from enemy state); white-box circling pins
-  (top-rung even-column Butterfly → `loop`, stage-5 → `swoop`, stage-10
-  Bee → `swoop`); mutants `capEvery=inf` (must flatten the live climb) and
-  `capBase=1` (must starve the first loop to one diver) both caught.
-- **The diagnosis that shaped the pin:** the first live-rotation pin could
-  never fire — the column rotation (`cands.filter(col >= nextCol)[0]`,
-  array order) monopolizes the boss tier, and even-column Butterflies never
-  committed in a live sky. A commit census (scratch diag script) proved
-  the cap climb fully observable live (peak 3 @ stage 5, peak 4 @ stage 9)
-  before the circling decoration was re-pinned white-box — facts first,
-  then the proof redesign; the assertion was never loosened.
-- **README:** honest gap #0 closed `BUILT (#10889)`; the "Max 2
-  simultaneous divers" rule text revised in all four places (table row,
-  rules list, gap list, Galaga section).
-- **Gates:** `lint:galaga` / `lint:mario` / `lint:fps` / `lint:ai` — 0
-  errors (changed files clean); `npm run build` green; galactcheck
-  138/138 + 170/170 `--mutate`. Autopilot (the attract demo) is reactive
-  and still clears every section it flies; the recorded attract runs
-  stages 1–3, where the cap is unchanged.
-
-## Next queued
-
-- **The ladder is empty** (game-queue: 0 open; rung 4 exhausted). Never-dry
-  POLISH is the path: Galaga's honest-gap list is now **spent** (all
-  BUILT/SHIPPED). `idle-kick` answers **SCOUT TIDAL RUSH** — the next
-  weakest surface for the picker to rotate to.
-- #10829 is lane b's (re-claimed 22:05Z) — don't take it.
-- Open PRs never to touch: #10795, #8429, #8272, #9730, #9640, #7790
-  (#10888 merged 0062d10 mid-session — gone from the list).
+- The ladder ran clean: no halt, no red-main, no steer; feedback rung empty of
+  meat; no open game-queue; #10829 (bug rung) held by lane b (valid claim);
+  the squad slices (#10853/#10865) held; COMET DRIFT HD's only OPEN honest
+  gap is #8624's (waiting-jon — its mechanical work is disproven, not undone)
+  — so the picker answered `SCOUT COMET DRIFT HD` and this was a real scout
+  round, not a phantom kick.
+- **The scout played as a player**: attract on real keys, an organic desktop
+  run (the OFF-ROAD / WRONG WAY / stall bands all fired clean, no overprint),
+  a full seated 4-lap race to the end table (COMET won; field rows + banked
+  plate read), and both phone orientations on trusted touch (tap-to-start,
+  stick gas, DRIFT chip, PAUSE chrome). Zero page errors.
+- **The gap (found: 1, built same session)**: the sim's `tier` event (sim.js:617
+  — a held drift's charge crossing blue/violet/gold) is consumed zero times by
+  HD's sfx drain, while the GP twin voices every crossing
+  (`CometDrift/index.jsx:350`). One seated race carried 46 player tier
+  crossings in the event log — all silent. docs/ART.md Rule 4: a sound on
+  every action.
+- **The fix**: the twin's law rides into HD's drain, constants and all
+  (COMET-only exactly like the twin; rival crossings stay silent in both),
+  plus a `tierVoices` census (the #8535 linkCensus idiom) so a gate can count
+  the handler's fires against the live race's own tier-event log.
+- **Proof**: cometdrifthdcheck source pins (handler + GP-parity sweep constants
+  + census wiring) · the browser census gate green (`log +1, voices 1`) ·
+  `--mutate-tier` proven red on a clean tree (2 FAILs, restored; mutateguard
+  refused the dirty-tree run first — the guard is load-bearing).
+- Gates: lint:hd 0 errors · build ✓ · cometdrifthdcheck Node half **672/0**.
+  The full browser run shows 7–8 render-lineage FAILs (bloom glow-sum, lamp
+  material, GO! callout frames, seated-prover velocity) that **reproduce
+  identically on origin/main** in an A/B run of main's own check script —
+  same gates, byte-identical values — under a degraded browser environment
+  (`chromeboot: chrome cannot boot here — using shell`, #1622). Audio-only
+  diff, no path to rendering; advisory suite, documented, not merged on.
+  `smoke` on the PR failed (advisory, rule 3); `static` passed.
+- Scout record: `scripts/scout-log.json` round 17 (found: 1) committed with the
+  PR; the README bullet ships CLOSED-with-receipt. **No polish-pass filing**:
+  the honest-gaps list is spent and its only OPEN bullet is #8624's — a fresh
+  polish issue would have nothing specific to list and would re-create the
+  phantom-gap family (#9966); round 16 set the same precedent.
+- Wrap PR: `state/e-wrap` (STATE.md only) — left open for the warden's sweep,
+  the #10795 precedent.
 
 ## What's playable now
 
-- https://jalfern.com/retrogames/galaga — stage 5 fields three simultaneous
-  divers, stage 9 fields four; the first loop (stages 1–4) plays exactly
-  as before.
+- https://jalfern.com/retrogames/comet-drift-hd — a held drift now chirps up
+  the ladder tier by tier, the way the twin it is modelled on does.
+
+## Next
+
+- Ladder state at wrap: #10829 (oldest open bug — grind-city contractcheck
+  remainder) with lane b; #10853/#10865 squad:grind-city held — the level
+  slice is in flight as PR #10896 (THE CREST), so GrindCity is busy again.
+  Next dry fire: run the ladder; bug rung #10829 opens the moment lane b's
+  claim dies; otherwise weakestStage / scout rotation (CometDriftHD scouted
+  2026-12-24).
+- Open PRs never to touch: #10795, #8429, #8272.
 
 ## Open questions
 
-- None filed this session — slot a has no `waiting-jon` issues open.
+- None filed this session — no `waiting-jon` issues from lane e.
 
-DEPTH: lane=a work=#10889 peak=82278 compactions=4
+DEPTH: lane=e work=#10895 peak=217562 compactions=1
