@@ -391,6 +391,60 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #32, #11193, slot c, 2026-12-25): found: 1
+
+Played as a player on desktop (1280×720, real keys and real mouse) and phone
+(390×844 and 844×390, real touch): cold attract on four keys and four
+spectator lenses, then a discovery-only journey — the cursor sweep (the 1993
+cursor's job: pointer over a hot spot), click-everything from the arrival pose
+across all four turnings, no solves. Island: all eleven nodes, every
+discoverable cluster clicked at its certified pixel, every voice read; the
+four Ages' seventeen nodes after a fresh save, 150 clicks; the safe's dials
+clicked as the panel's own DOM buttons; the phone's press→label-cue→release
+law probed press-by-press (cancel commits nothing, slide-off commits nothing,
+release commits) and the safe panel read at 390×844 under the pad. Six Chrome
+pages watched for pageerrors — zero on every one.
+
+Ruled out on this leg, not gaps: the "dead" clicks of a first sweep — every
+one re-rayed at its certified pixel answered with its own prose (the centroid
+of a hot-pixel cluster can fall in a gap; the detector lied, not the game);
+the desktop's silence under the cursor (the label cue is touch-only by the
+#7896 law — the cursor keeps the 1993 cursor's job); the rocket's four silent
+clicks in space (the ride is a 630-tick cinematic, the driver had not waited
+it out); and a phone leg whose node mixings never reproduced under a
+twelve-press trace (driver state, not the game — outputs posted on #11193).
+
+1. **The cabin shelf's voice promised eight glowing link markers; the world
+   wore four plain cubes and nothing glowed, ever.** Clicking the shelf read
+   "Eight stone markers, each etched with a link-symbol. Four glow faintly —
+   the Ages you have found." — and the shelf answered one olive cube and a
+   blue sliver: no etching, no light, no count, and no state in it at all. A
+   player who took the promise seriously looked for eight stones and four
+   lights and found neither, at every point of the game. The #10777 gallery
+   law (prose vs world) is the same class round 30 shipped on the beach's
+   boat: the promise is the spec.
+   **SHIPPED (#11193, scout round 32, slot c)**: the shelf now wears four Age
+   stones, each etched with its Age's link-symbol (the gallery's own sigil
+   shapes, #838 item 9, at stone scale), and `updateLinkStones()` lights the
+   stones whose Age stands found — the #7937 stele law's two steps (lit vs
+   rest) read as emissive on stone and brass, stamp-gated off the found count
+   in the view loop so a frame never pays for a traverse it does not need.
+   The voice speaks the same set: `gears.js` grows `AGE_KEYS`/`agesFound`/
+   `ageLabel` (pure, so mystcheck imports it unchanged), and the shelf's
+   click now answers "None glow yet — the Ages you have found are not written
+   here." / "1 of four glow faintly — SELENITIC." / "All four glow faintly —
+   the Ages you have found." Prose, world and save read one count and cannot
+   drift. A new DEV-only `linkStones()` census hook reports the save's found
+   set beside the scene's lit set; `mystviewcheck` grows the law leg (fresh
+   save: stones rest; the safe gate lights the stoneship stone and the voice
+   names the same Age) and `mystcheck` grows the three voice counts.
+   Verified: `mystcheck` 1249/0, `mystviewcheck` 131/131, `lint:myst` 0
+   errors, `npm run build` clean; prove-red by hand at both teeth — the
+   scene's lit level (viewcheck red, 130/131) and the voice's all-four count
+   (mystcheck red, 1248/1). The zoomed rest-vs-gated frames show the lit
+   stone's column brightening from dull brass to a pale glow at the cabin's
+   own pose.
+
 Scout notes (SCOUT MYST rotation #30, #10987, slot d, 2026-12-24): found: 2
 
 Played as a player on desktop (1280×720, real keys and real mouse) and phone

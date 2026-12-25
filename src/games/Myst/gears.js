@@ -29,6 +29,15 @@ export const gearFlag = (key) => 'gear' + key[0].toUpperCase() + key.slice(1)
 export function gearHeld(s, key) { return !!s.flags[gearFlag(key)] }
 export function heldCount(s) { return GEAR_KEYS.filter((k) => gearHeld(s, k)).length }
 
+// The four Ages, in the gallery's own order minus the island's own gear. The
+// cabin shelf's link stones (round-32 scout) and the shelf's own voice both
+// count these — an Age stands "found" once its gate has opened (the link_
+// flags the state already ships). Pure, so mystcheck imports this unchanged.
+export const AGE_KEYS = GEAR_KEYS.filter((k) => k !== 'myst')
+export const ageFound = (s, key) => !!s.flags['link_' + key]
+export function agesFound(s) { return AGE_KEYS.filter((k) => ageFound(s, k)) }
+export const ageLabel = (key) => (GEARS.find((g) => g.key === key) || {}).age || key.toUpperCase()
+
 // A slot is filled if the gear sits in it — or if the island's own gear never
 // left. `gearsSeated` is the player's doing; the fixed row is the wall's.
 export function gearSeated(s, key) {

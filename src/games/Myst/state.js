@@ -5,7 +5,7 @@
 import { NODES, AGE_LIST } from './nodes.js'
 import { deriveCodes, freshSeed, safeWords, NUMBER_WORDS } from './codes.js'
 import { linkingBook, LINK_TICKS, TRAP_LINK } from './link.js'
-import { GEARS, gearFlag, gearHeld, gearSeated, seatedCount, galleryOpen } from './gears.js'
+import { GEARS, gearFlag, gearHeld, gearSeated, seatedCount, galleryOpen, AGE_KEYS, agesFound, ageLabel } from './gears.js'
 
 export const SAFE_LEN = 3
 export const SWITCH_LINKS = [
@@ -177,6 +177,21 @@ export function dispatch(st, a) {
       const n = NODES[st.node]
       const spot = n.spots.find((x) => x.id === a.id)
       if (!spot) return { state: st, events: [] }
+      // round-32 scout — the shelf's voice used to promise "eight stone
+      // markers ... four glow faintly" while the world wore four plain cubes
+      // and nothing glowed, ever. The shelf now speaks the save: four Age
+      // stones, each etched with its Age's link-symbol, and the glow line
+      // counts the Ages that stand found (the same set updateLinkStones
+      // lights in the scene, so prose and world cannot drift apart).
+      if (spot.id === 'cabinShelf') {
+        const found = agesFound(s)
+        s.message = 'Shelves of tools and link stones — four stone markers, each etched with an Age’s link-symbol. ' +
+          (found.length === 0 ? 'None glow yet — the Ages you have found are not written here.'
+            : found.length === AGE_KEYS.length ? 'All four glow faintly — the Ages you have found.'
+              : `${found.length} of four glow faintly — ${found.map(ageLabel).join(', ')}.`)
+        ev.push('look')
+        break
+      }
       if (spot.msg) { s.message = spot.msg; ev.push('look'); if (spot.reveal && !has(s, spot.reveal)) { s.flags[spot.reveal] = true; ev.push('reveal') } break }
       if (spot.reveal && !has(s, spot.reveal)) { s.flags[spot.reveal] = true; s.message = spot.revealMsg || 'Behind the flickering image your fingers find cold iron — a lever, set into the rock.'; ev.push('reveal'); break }
       if (spot.need && !has(s, spot.need)) { s.message = spot.needMsg || 'It will not move.'; ev.push('blocked'); break }

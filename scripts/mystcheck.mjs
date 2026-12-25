@@ -3435,6 +3435,17 @@ console.log('MYST — the marker switches (#7937)')
   ok(!again.events.includes('atrusFirst') && again.events.includes('look'), '#7937 the count is kept once — re-throwing only looks')
   ok(dispatch(solved.state, { t: 'click', id: 'forePanel' }).state.panelOpen === null, '#7937 the finished panel no longer opens')
 
+  // round-32 scout (#11193) — the cabin shelf speaks the save: four Age
+  // stones, each etched with its Age's link-symbol, and the glow line counts
+  // the Ages that stand found. updateLinkStones() lights the same set in the
+  // scene, so prose and world cannot drift apart.
+  let sh = { ...freshState(7), node: 'cabin' }
+  ok(/None glow yet/.test(dispatch(sh, { t: 'click', id: 'cabinShelf' }).state.message), '#11193 the shelf with no Ages found says none glow')
+  sh = { ...sh, flags: { ...sh.flags, link_selenitic: true } }
+  ok(/1 of four glow faintly — SELENITIC\./.test(dispatch(sh, { t: 'click', id: 'cabinShelf' }).state.message), '#11193 the shelf names the Age that stands found')
+  sh = { ...sh, flags: { ...sh.flags, link_channelwood: true, link_stoneship: true, link_mechanical: true } }
+  ok(/All four glow faintly/.test(dispatch(sh, { t: 'click', id: 'cabinShelf' }).state.message), '#11193 the shelf counts all four when every Age stands found')
+
   // the soundplan motif for the message
   const motif = plan('atrusFirst')
   ok(Array.isArray(motif) && motif.length >= 5 && motif.some((c) => c.type === 'tone' && c.f === 330) && motif.some((c) => c.type === 'fnoise'), '#7937 atrusFirst plans a rising four-tone call over sea-noise')

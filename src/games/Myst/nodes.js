@@ -172,7 +172,7 @@ export const NODES = {
     spots: [
       { id: 'outCabin', label: 'step back outside', yaw: 0, w: 80, h: 40, to: 'stairTop' },
       { id: 'safe', label: 'a black iron safe', yaw: -148, w: 30, h: 26, act: 'safe' },
-      { id: 'cabinShelf', label: 'shelves of tools and link stones', yaw: -93, w: 30, h: 26, msg: 'Eight stone markers, each etched with a link-symbol. Four glow faintly — the Ages you have found.' },
+      { id: 'cabinShelf', label: 'shelves of tools and link stones', yaw: -93, w: 30, h: 26, msg: 'Shelves of tools and link stones — four stone markers, each etched with an Age’s link-symbol.' },
     ],
   },
 

@@ -298,5 +298,34 @@ r.check('mouse: no spot is tagged on a geometry-less mesh', geoless.length === 0
     hud.carry ? `right edge at ${hud.carry.x + hud.carry.w} of 390` : 'row missing')
   await ppage.close()
 }
+// #11193 round-32 scout — the cabin shelf's link stones answer the save the
+// way the shore's steles answer the seed: a stone whose Age stands found wears
+// its etched sigil lit (updateLinkStones, the #7937 stele law read as emissive
+// on stone), and the shelf's own voice counts the same set. Fresh save: the
+// stones rest and nothing glows. The safe gate (cabin's own keys, no solver
+// and no ending): its stone lights and the voice names the same Age.
+{
+  await page.evaluate(() => window.__mystTest.fresh())
+  await page.waitForTimeout(500)
+  const fresh = await page.evaluate(() => window.__mystTest.linkStones())
+  r.check('cabin: the shelf stones rest on a fresh save', fresh.found === 0 && fresh.lit.length === 0,
+    `found ${fresh.found}, lit ${fresh.lit.join(',') || 'none'}`)
+  const foundNow = await page.evaluate(() => {
+    const t = window.__mystTest
+    t.goto('cabin')
+    t.click('safe')
+    const code = t.codes().safe.split('')
+    code.forEach((v, i) => t.action({ t: 'dial', pad: 'safe', i, v: Number(v) }))
+    t.click('cabinShelf')
+    return t.linkStones().found
+  })
+  await page.waitForTimeout(350) // the frame's stamp-gated sync lights the stone
+  const lit = await page.evaluate(() => window.__mystTest.linkStones())
+  const one = { found: foundNow, lit: lit.lit, message: lit.message }
+  r.check('cabin: the safe gate lights the stoneship stone', one.found === 1 && one.lit.join() === 'stoneship',
+    `found ${one.found}, lit ${one.lit.join(',') || 'none'}`)
+  r.check('cabin: the shelf voice names the same Age', /1 of four glow faintly — STONESHIP\./.test(one.message || ''),
+    (one.message || '').slice(0, 90))
+}
 r.info('worst single-surface share', `${Math.round(worst * 100)}% — gate is 80%`)
 r.exit(browser)

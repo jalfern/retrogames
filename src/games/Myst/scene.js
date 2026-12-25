@@ -14,6 +14,7 @@ import { FORGE, FORGE_SEATS, forgeBreath, forgeSparks, ventPuff } from './forge.
 import { CLOUD, CLOUD_SEATS, CLOUD_VIEWS, BOUNCE_TINT, cloudBounce, deckLight } from './cloudlight.js'
 import { STONE_VIEWS, GULLS, gullsAt, hullWash } from './stone.js'
 import { ISLE_VIEWS, ISLE_GULLS, isleGulls, pierWash, PIER_SEATS, dialBreath, DIAL } from './isle.js'
+import { AGE_KEYS } from './gears.js'
 
 const GULL_N = GULLS.n
 const ISLE_GULL_N = ISLE_GULLS.n
@@ -142,6 +143,23 @@ export function updateMarkers(root, markers) {
     o.traverse((c) => {
       if (c.userData && c.userData.markerGlyph != null && c.material) c.material.opacity = on ? 0.85 : 0.07
     })
+  })
+}
+
+// round-32 scout — the cabin shelf's link stones answer the save the way the
+// shore's steles answer the seed: a stone whose Age stands found wears its
+// etched sigil lit, the rest stay at the rest light. The #7937 stele law's
+// two steps (lit vs rest), read as emissive on stone and brass; the caller
+// stamps it off the found count so a frame never pays for a traverse it does
+// not need. Pure traversal — it reads no state of its own.
+export function updateLinkStones(root, found) {
+  if (!root) return
+  const on = new Set(found || [])
+  root.traverse((o) => {
+    const ud = o.userData
+    if (!ud || !o.material) return
+    if (ud.linkSigil != null) o.material.emissiveIntensity = on.has(ud.linkSigil) ? 0.9 : 0.06
+    else if (ud.linkBody != null) o.material.emissiveIntensity = on.has(ud.linkBody) ? 0.22 : 0
   })
 }
 
@@ -1711,11 +1729,54 @@ const BUILDERS = {
     const shelf = mesh(new THREE.BoxGeometry(2.4, 0.12, 0.7), mat(TX.wood), -1.6, 1.5, 1.6, g)
     shelf.userData.spot = 'cabinShelf'
     shelf.userData.landmark = 'cabinShelf'
-    for (const s of ['red', 'blue', 'green', 'amber']) {
-      const st = mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), new THREE.MeshStandardMaterial({ color: s === 'red' ? 0x9a2a20 : s === 'blue' ? 0x2a4a9a : s === 'green' ? 0x2a7a3a : 0x9a7a20 }), -2.4 + ['red', 'blue', 'green', 'amber'].indexOf(s) * 0.5, 1.65, 1.6, g)
-      st.userData.spot = 'cabinShelf'
-      st.userData.landmark = 'cabinShelf'
-    }
+    // round-32 scout — the shelf's own voice promises stone markers "each
+    // etched with a link-symbol" whose glow counts the Ages found, and the
+    // world used to answer four plain cubes with no etching and no light.
+    // Four Age stones now, each wearing its Age's sigil etched on the face the
+    // shelf lamp lights (the sigil shapes are the gallery's own, #838 item 9),
+    // and updateLinkStones() lights the stones whose Age stands found — the
+    // #7937 stele law (lit vs rest, two opacities) read here as emissive.
+    const STONE_KEYS = AGE_KEYS
+    const STONE_COL = { mechanical: 0x9a7a20, selenitic: 0x2a7a3a, channelwood: 0x2a4a9a, stoneship: 0x9a2a20 }
+    STONE_KEYS.forEach((key, i) => {
+      const sx = -2.4 + i * 0.5
+      const body = mesh(new THREE.BoxGeometry(0.16, 0.2, 0.16), new THREE.MeshStandardMaterial({ color: STONE_COL[key] }), sx, 1.66, 1.6, g)
+      body.userData.spot = 'cabinShelf'
+      body.userData.landmark = 'cabinShelf'
+      body.userData.linkBody = key
+      body.material.emissive.setHex(0xffe6a8)
+      body.material.emissiveIntensity = 0
+      const sig = new THREE.Group()
+      sig.position.set(sx, 1.68, 1.685)
+      g.add(sig)
+      sig.userData.linkStone = key
+      const sigMat = mat(TX.brass, { metalness: 0.15, roughness: 0.4 })
+      sigMat.emissive.setHex(0xffe6a8)
+      sigMat.emissiveIntensity = 0.06 // the rest light: etched, not lit
+      const S = 0.38 // the gallery sigils at stone scale
+      if (key === 'selenitic') {
+        const sun = mesh(new THREE.CircleGeometry(0.16, 12), sigMat, -0.12, 0.1, 0, sig)
+        const moon = mesh(new THREE.TorusGeometry(0.14, 0.035, 6, 14), sigMat, 0.14, -0.1, 0, sig)
+        sun.userData.noPick = true; moon.userData.noPick = true
+        sun.userData.linkSigil = key; moon.userData.linkSigil = key
+        sun.scale.setScalar(S); moon.scale.setScalar(S)
+      } else if (key === 'channelwood') {
+        const star = mesh(starGeometry(5), sigMat, 0, 0, 0, sig)
+        star.scale.setScalar(0.5 * S); star.userData.noPick = true; star.userData.linkSigil = key
+      } else if (key === 'stoneship') {
+        const wheel = mesh(new THREE.TorusGeometry(0.15, 0.035, 6, 14), sigMat, 0, 0.12, 0, sig)
+        const wave = mesh(new THREE.BoxGeometry(0.4, 0.05, 0.03), sigMat, 0, -0.14, 0, sig)
+        wheel.userData.noPick = true; wave.userData.noPick = true
+        wheel.userData.linkSigil = key; wave.userData.linkSigil = key
+        wheel.scale.setScalar(S); wave.scale.setScalar(S)
+      } else {
+        for (const [cx, cy] of [[-0.13, 0.08], [0.13, 0.08], [0, -0.12]]) {
+          const cog = mesh(new THREE.TorusGeometry(0.1, 0.03, 6, 10), sigMat, cx, cy, 0, sig)
+          cog.userData.noPick = true; cog.userData.linkSigil = key
+          cog.scale.setScalar(S)
+        }
+      }
+    })
     crate(g, 1.9, 0.3, 1.2, 0.9, 0.5); barrel(g, -2.2, 0.4, -1.2, 0.6)
     mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.3), mat(TX.wood, { color: 0xe8dcc0 }), 1.2, 1.95, -2.1, g).userData.noPick = true
     // #10243 — the flame's flicker flag was real but its material was opaque:

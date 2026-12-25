@@ -18,7 +18,7 @@ import { audioController } from '../../utils/AudioController'
 import { containMap } from '../../utils/fitCanvas'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { NODES, AGE_LIST, viewSpots } from './nodes.js'
-import { gearRows } from './gears.js'
+import { gearRows, AGE_KEYS, agesFound } from './gears.js'
 import { freshState, dispatch, runSolver, solveScript, watchResume, RIDE, WHEEL_POINTS, WHEEL_RINGS, WHEEL_NOTCH, spectatorViews, portraitViews, carriedItems } from './state.js'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, NO_GUIDE, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
@@ -26,7 +26,7 @@ import { notebookSeed, storeSeed, loadSeed } from './codes.js'
 import { loadExpedition, storeExpedition } from './save.js'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { MESSAGES, PRESS } from './attract.js'
-import { buildWorld, atmosphere, updateTrueStars, updateWheel, updateMarkers } from './scene.js'
+import { buildWorld, atmosphere, updateTrueStars, updateWheel, updateMarkers, updateLinkStones } from './scene.js'
 import { drawVision, drawPortrait } from './visions.js'
 import { shipFloat, SHIP_ROCK } from './sea.js'
 import { drawLink, linkEnvelope, LINK_TICKS, LINK_PALETTE } from './link.js'
@@ -156,6 +156,16 @@ const MystGame = () => {
     let seedStamp = -1
     const syncStars = () => { if (gs.seed !== seedStamp) { seedStamp = gs.seed; updateTrueStars(root, gs.codes.star); updateWheel(root, gs.codes.wheel); updateMarkers(root, gs.codes.markers) } }
     syncStars()
+    // round-32 scout — the cabin shelf's link stones ride the save the way the
+    // steles ride the seed: stamp-gated on the found-Age count, so a frame
+    // never pays for a traverse it does not need and a gate opening lights its
+    // stone on the next frame even while the player stands at the shelf.
+    let linkStamp = -1
+    const syncLinkStones = () => {
+      const found = agesFound(gs)
+      if (found.length !== linkStamp) { linkStamp = found.length; updateLinkStones(root, found) }
+    }
+    syncLinkStones()
     const toneBulbs = []
     root.traverse((o) => { if (o.userData && o.userData.tone != null && o.material) toneBulbs.push(o) })
     let sing = null
@@ -842,6 +852,7 @@ const MystGame = () => {
       raf = requestAnimationFrame(frame)
       const dt = Math.min(100, now - last)
       last = now
+      syncLinkStones() // round-32 scout — stamp-gated shelf glow rides the save
       if (pausedRef.current) return
       acc += dt
       while (acc >= SIM_MS) {
@@ -1094,6 +1105,17 @@ const MystGame = () => {
         wheel: () => ({ dial: [...gs.wheelDial], target: [...gs.codes.wheel], open: !!gs.flags.wheelOpen, panel: gs.panelOpen }),
         // #7937 — the island's opening mechanism: the shore's standing set,
         // the dial's count, and whether the panel has kept it.
+        // round-32 scout — the cabin shelf's link-stone census: which Ages
+        // stand found in the save, and which stones wear their sigil lit in
+        // the scene. Prose, world and save must answer the same count.
+        linkStones: () => {
+          const lit = new Set()
+          root.traverse((o) => {
+            if (o.userData && o.userData.linkSigil != null && o.material && o.material.emissiveIntensity > 0.5) lit.add(o.userData.linkSigil)
+          })
+          const found = agesFound(gs)
+          return { found: found.length, keys: AGE_KEYS.slice(), lit: AGE_KEYS.slice().filter((k) => lit.has(k)), message: gs.message || null }
+        },
         markers: () => ({ dial: gs.markerDial, standing: [...gs.codes.markers], solved: !!gs.flags.markerSolved, panel: gs.panelOpen }),
         // #7943 — the stele read probe (the handoff's runtime probe): where
         // each marker stele stands in the world, whether it is in frame, and
