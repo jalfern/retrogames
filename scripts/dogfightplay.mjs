@@ -298,6 +298,42 @@ async function main() {
     r.check('a bandit is painted where the sim puts him', sighted >= 2, `sighted ${sighted}/${tried} projections`)
     await page.screenshot({ path: 'scripts/.shots/dog-sighted.png' })
 
+    // ---- #11205 scout — the win card offers the next patrol ----------------
+    // Before this leg, clearing DAWN PATROL said "R flies it back" and THE
+    // CIRCUS had one door: the marquee's cycling PRESS 2 hint. The pilot
+    // (the same closed-loop brain dogfightcheck graduates on) flies each
+    // patrol synchronously through drive(), so the check proves the card,
+    // the button and the N key without a real-time flight.
+    {
+        await page.evaluate(() => window.__dogTest.start(0))
+        await sleep(300)
+        for (let k = 0; k < 60 && !(await page.evaluate(() => window.__dogTest.drive(60))); k++) { /* fly it */ }
+        await sleep(1000) // the 900 ms accidental-tap guard
+        const wc = await page.evaluate(() => document.body.textContent || '')
+        r.check('a cleared patrol announces the next sky (#11205)',
+            /PATROL CLEARED/.test(wc) && wc.includes('NEXT PATROL'), wc.replace(/\s+/g, ' ').slice(0, 90))
+        const btn = await page.evaluate(() =>
+            !![...document.querySelectorAll('button')].find((b) => (b.textContent || '').includes('NEXT PATROL')))
+        r.check('the win card carries a touch button for the phone players (#11205)', btn)
+        await page.keyboard.press('KeyN')
+        await sleep(500)
+        const nxt = await probe()
+        r.check('N from the win card takes the next patrol (#11205)',
+            nxt.screen === 'play' && nxt.mission === 1, `screen=${nxt.screen} mission=${nxt.mission}`)
+        for (let k = 0; k < 90 && !(await page.evaluate(() => window.__dogTest.drive(60))); k++) { /* fly it */ }
+        await sleep(1000)
+        const wc2 = await page.evaluate(() => document.body.textContent || '')
+        r.check('the last patrol promises no next (#11205)',
+            /PATROL CLEARED/.test(wc2) && !wc2.includes('NEXT PATROL') && /sky is yours/i.test(wc2),
+            wc2.replace(/\s+/g, ' ').slice(0, 90))
+        await page.keyboard.press('KeyN')
+        await sleep(500)
+        const endN = await probe()
+        r.check('N past the last patrol returns to the marquee (#11205)', endN.screen === 'attract', `screen=${endN.screen}`)
+        await page.evaluate(() => window.__dogTest.start(0))
+        await sleep(300)
+    }
+
     await page.screenshot({ path: 'scripts/.shots/dog-final.png' })
     r.info('receipts', `fired ${roundsAway}, belt ${fired.p.belt}, demo tick ${a2.demoTick}`)
     r.exit(browser)

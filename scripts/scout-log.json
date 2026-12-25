@@ -530,5 +530,13 @@
     "issues": [
       "#11207"
     ]
+  },
+  "Dogfight": {
+    "last": "2026-12-25T18:05:00Z",
+    "found": 6,
+    "note": "scout (SCOUT WWI DOGFIGHT round 1, #11205, slot c): played as a player - attract over the live demo (tick advances), a full desktop sortie on real keys (climb, bank, Q/E throttle 0.85->1->0.46, death -> clean R restart; a WATCH-seated pilot clears DAWN PATROL in 96 s, and the win card said only \"R flies it back\" - THE CIRCUS had one door, the marquee cycling PRESS 2 hint), a full phone-size sortie at 390x844 with trusted CDP touch (tap-to-start, stick-zone drag answers with real roll/pitch, TH hold walks the lever 0.85->1.0, A chip fires 10 rounds in 1.3 s, heat cycle live and cools to zero). Found 6, built the top: the win card offers the next sky (N key + touch button; both patrols pinned through synchronous drive() chunks; red-proved by hand on the unguarded build). Found but not built: no phone throttle-DOWN (the pad declares one throttle verb, Q is keyboard-only - phone pilots locked at >=0.85 throttle, the energy-lean half of the game unreachable), phone-portrait HUD right column clips under the WATCH pill (mission + TGT chips lost), the phone stick half is invisible at rest (SSX stickWell precedent #894), FUEL countdown has no low-fuel cue, the player airframe never trails damage smoke while bandits do, no bandits-remaining tally. Ruled out by play, not filed: instrument-vs-sim truth (ASI/ALT/belt/GUNS all read the sim), attract motion, R restart, WATCH takeover, THE CIRCUS reachable via the marquee.",
+    "issues": [
+      "#11205"
+    ]
   }
 }

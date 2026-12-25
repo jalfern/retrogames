@@ -31,7 +31,7 @@ import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexp
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import { CFG, FIXED_DT, newGame, step, pilotInput, recordMission, replay, stateHash, cloneGame } from './sim.js'
-import { MISSION_COUNT } from './levels.js'
+import { MISSION_COUNT, buildMission } from './levels.js'
 
 const GOLD = 2.399963229728653 // golden angle — deterministic puff offsets
 
@@ -724,6 +724,9 @@ const DogfightGame = () => {
     const screenRef = useRef('attract')
     const pausedRef = useRef(false)
     const overAtRef = useRef(0)
+    // #11205 scout: the win card's NEXT PATROL button calls through here —
+    // the effect closure owns startPlay, the JSX owns the button.
+    const advanceRef = useRef(null)
     const setMode = useCallback((m) => { screenRef.current = m; setScreen(m) }, [])
     const hudRef = useRef({})
     const setHud = (k) => (el) => { hudRef.current[k] = el }
@@ -890,6 +893,7 @@ const DogfightGame = () => {
         let raf = 0, last = 0, acc = 0
         let gs = newGame(0)
         let mission = 0
+        let lastEnd = null // #11205: how the last sortie ended, for the win card's next-patrol door
         let contractSeed = 0
         let throttle = 0.85
         const keys = new Set()
@@ -939,6 +943,7 @@ const DogfightGame = () => {
 
         const finishRun = () => {
             watchingRef.current = false; setWatching(false) // #1637 the sortie ends in your hands
+            lastEnd = gs.end
             setEnd({ end: gs.end, why: gs.why, ticks: gs.tick, mission, belt: [gs.p.belt, gs.p.total], hp: gs.p.hp })
             overAtRef.current = performance.now()
             audioController[gs.end === 'win' ? 'playSweep' : 'playDeath'](...(gs.end === 'win' ? [330, 990, 0.9, 'square', 0.09] : []))
@@ -947,6 +952,7 @@ const DogfightGame = () => {
 
         const startPlay = (m = 0) => {
             watchingRef.current = false; setWatching(false) // #1637 a new sortie starts in your hands
+            lastEnd = null
             mission = ((m % MISSION_COUNT) + MISSION_COUNT) % MISSION_COUNT
             gs = newGame(mission)
             gs.cmds = []
@@ -1174,6 +1180,11 @@ const DogfightGame = () => {
             if (sc === 'over') {
                 if (performance.now() - overAtRef.current < 900) return
                 if (e.code === 'KeyR' || e.code === 'Enter') { startPlay(mission); return }
+                // #11205 scout: a cleared patrol offers the next sky. Before
+                // this, THE CIRCUS had exactly one door — the marquee's
+                // cycling "PRESS 2" hint — and the win card sent a cleared
+                // pilot back into the same fight ("R flies it back").
+                if (e.code === 'KeyN' && lastEnd === 'win' && mission + 1 < MISSION_COUNT) { startPlay(mission + 1); return }
                 setMode('attract'); return
             }
             if (pausedRef.current) return
@@ -1203,6 +1214,12 @@ const DogfightGame = () => {
         window.addEventListener('blur', onBlur)
         window.addEventListener('pointerdown', onPointer)
         canvas.addEventListener('pointerdown', onStagePointer)
+        // #11205: the win card's touch button — the same 900 ms guard the
+        // keys honour, and the same door N takes.
+        advanceRef.current = () => {
+            if (performance.now() - overAtRef.current < 900) return
+            if (lastEnd === 'win' && mission + 1 < MISSION_COUNT) startPlay(mission + 1)
+        }
 
         const resize = () => {
             const r = wrap.getBoundingClientRect()
@@ -1241,6 +1258,21 @@ const DogfightGame = () => {
                     return { x: (v.x * 0.5 + 0.5) * wrap.clientWidth, y: (-v.y * 0.5 + 0.5) * wrap.clientHeight, alive: q.alive }
                 },
                 start: startPlay,
+                // #11205: synchronous sim chunks for the play check (the
+                // #10928 idiom) — the real pilot on the real step(), no rAF
+                // pacing, and the sortie still ends through finishRun, the
+                // same door a real win takes. Commands are recorded so
+                // replayCheck stays honest.
+                drive: (n) => {
+                    for (let k = 0; k < n && !gs.end; k++) {
+                        const ai = pilotInput(gs)
+                        gs.cmds.push({ tick: gs.tick, in: ai })
+                        step(gs, ai)
+                        handleEvents(gs.events.splice(0))
+                    }
+                    if (gs.end && screenRef.current === 'play') finishRun()
+                    return gs.end
+                },
                 hash: () => stateHash(gs),
                 // #1637 watchcheck pilot drives these.
                 watching: () => watchingRef.current,
@@ -1313,6 +1345,7 @@ const DogfightGame = () => {
 
         return () => {
             unexposeFeedbackState()
+            advanceRef.current = null
             if (import.meta.env.DEV) { if (window.__dogTest) delete window.__dogTest; unmountDbg(); unexposeGame() }
             window.removeEventListener('keydown', onDown)
             window.removeEventListener('keyup', onUp)
@@ -1400,7 +1433,26 @@ const DogfightGame = () => {
                     <p className="text-sm text-amber-200/80 mb-4">
                         {(end.ticks / 30).toFixed(0)} s over {end.belt[1]} rounds in the belt &middot; {(end.belt[1] - end.belt[0])} fired &middot; {end.hp} wounds carried home
                     </p>
-                    <p className="text-sm text-amber-100/80 mb-4">R flies it back &middot; any other key returns to the marquee</p>
+                    <p className="text-sm text-amber-100/80 mb-4">
+                        {end.end === 'win' && end.mission + 1 < MISSION_COUNT ? (
+                            <>
+                                R flies it back &middot;{' '}
+                                <button
+                                    type="button"
+                                    onPointerDown={(e) => e.stopPropagation()}
+                                    onClick={() => advanceRef.current?.()}
+                                    className="pointer-events-auto rounded border border-amber-200/40 bg-amber-200/10 px-2 py-0.5 font-bold text-amber-100"
+                                >
+                                    N &mdash; NEXT PATROL: {buildMission(end.mission + 1).name}
+                                </button>{' '}
+                                &middot; any other key returns to the marquee
+                            </>
+                        ) : end.end === 'win' ? (
+                            <>The sky is yours &middot; R flies it back &middot; any other key returns to the marquee</>
+                        ) : (
+                            <>R flies it back &middot; any other key returns to the marquee</>
+                        )}
+                    </p>
                     <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
                 </div>
             )}

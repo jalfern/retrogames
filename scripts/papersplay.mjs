@@ -140,6 +140,19 @@ else r.check(`DENIED paints RED on the papers ${JSON.stringify(px)}`, px.red > 4
 r.check('the stamped document is the one just judged (the name in last is on screen)',
     (await probe()).last.name === (s.view.person.passport ? s.view.person.passport.name : 'NO PAPERS'),
     `${(await probe()).last && (await probe()).last.name}`)
+// #11217 THE DIAL HOLDS ITS READ — the passport pinned on the desk is the
+// judged head's, so the scale must weigh THAT head, not the next one. Pin the
+// drawn value against genWeek's generated truth for the judged entrant while
+// the sim has already moved on (the bug: dial and papers disagree mid-read).
+// The flip-after-the-drop leg rides below THE STAMP SPEAKS: waitQuiet() would
+// otherwise drain the very pin that check reads.
+{
+    const judgedIdx = after.idx - 1
+    const truth = genWeek(s.seed).days[0].queue[judgedIdx].scale
+    const d0 = await page.evaluate(() => window.__ppTest.dial())
+    r.check(`mid-read the dial holds the JUDGED head's weight (${d0.shown}KG = the generated truth ${truth}KG, not the next head's)`,
+        d0.holding && d0.shown === truth, JSON.stringify(d0))
+}
 // #1891 THE STAMP SPEAKS — a deny stamps with its case attached: the witness
 // line headlines the rule and the strip quotes the evidence VERBATIM.
 {
@@ -152,6 +165,15 @@ r.check('the stamped document is the one just judged (the name in last is on scr
     } else {
         r.check('a clean admit stays silent at the stamp', ep.witness === null && ep.evidence.length === 0, JSON.stringify(ep))
     }
+    // #11217 THE DIAL FLIPS AFTER THE DROP — once the ink window AND the #2021
+    // citation pin are over and the next head's papers are on the desk, the
+    // scale returns to the live entrant's generated weight.
+    await waitQuiet()
+    const d1 = await page.evaluate(() => window.__ppTest.dial())
+    const q = genWeek(s.seed).days[0].queue
+    const nextTruth = q[Math.min(after.idx, q.length - 1)].scale
+    r.check(`once the papers drop the dial flips to the next head (${d1.shown}KG = ${nextTruth}KG)`,
+        !d1.holding && d1.shown === d1.live && d1.shown === nextTruth, JSON.stringify(d1))
 }
 
 // 2b — DETAIN: the guard button is a real verb, reachable by keyboard AND tap.
