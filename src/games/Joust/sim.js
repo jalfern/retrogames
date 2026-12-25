@@ -59,7 +59,10 @@ export const CFG = {
     eggVal: 250,
     eggValMax: 1000,
     eggCatch: 500,
-    score: { bounder: 200, hunter: 400, shadow: 800, ptero: 1000, terrain: 50, death: 50 },
+    // the seat-vs-seat unseat prices (#10914): the manual rates unseating
+    // another PLAYER at 2000, and 3000 in a Gladiator wave (AtariAge manual,
+    // label 253 — the G waves are WAVES[3] and WAVES[8])
+    score: { bounder: 200, hunter: 400, shadow: 800, ptero: 1000, terrain: 50, death: 50, unseat: 2000, unseatGladiator: 3000 },
     // the stall punisher (#10982): the cabinet fields its pterodactyl after a
     // predetermined time on any wave — 20 s of play, then one more every 10 s,
     // at most three in one wave (TV Tropes / the arcade FAQs agree on the cap)
@@ -582,6 +585,45 @@ export function step(gs, input = {}) {
             } else {
                 killRider(gs, e, 'mutual', p)
                 hurtPlayer(gs, p, 'mutual')
+            }
+        }
+    }
+
+    // ---- seat vs seat: the two players joust each other (#10914) ----
+    // The cabinet treats a player's mount exactly like a foe's: the lower
+    // lance loses, dead-even is a wipeout, and unseating another PLAYER is
+    // worth 2000 — 3000 in a Gladiator wave (AtariAge manual, label 253).
+    // Player riders live in p.rider and never enter gs.riders, so the rule
+    // above is blind to them; this pair pass is what makes seat 2 a rival.
+    if (gs.players.length === 2) {
+        const [pa, pb] = gs.players
+        const ra = pa.rider
+        const rb = pb.rider
+        if (ra && rb && ra.state === 'alive' && rb.state === 'alive'
+            && ra.invuln <= 0 && rb.invuln <= 0
+            && Math.abs(wrapDelta(ra.x - rb.x)) <= CFG.rx + CFG.rx
+            && Math.abs(ra.y - rb.y) <= CFG.ry + CFG.ry) {
+            const diff = ra.y - rb.y
+            const pts = WAVES[gs.wave % WAVES.length].letter === 'G' ? CFG.score.unseatGladiator : CFG.score.unseat
+            if (diff < -CFG.joustTol) {
+                hurtPlayer(gs, pb, 'joust')
+                ra.vy = Math.min(ra.vy, -0.9)
+                ra.onGround = false
+                pa.score += pts
+                bumpLife(gs, pa)
+                gs.events.push({ t: 'unseat', x: rb.x, y: rb.y, by: pa.id, pts })
+            } else if (diff > CFG.joustTol) {
+                hurtPlayer(gs, pa, 'joust')
+                rb.vy = Math.min(rb.vy, -0.9)
+                rb.onGround = false
+                pb.score += pts
+                bumpLife(gs, pb)
+                gs.events.push({ t: 'unseat', x: ra.x, y: ra.y, by: pb.id, pts })
+            } else {
+                // dead-even inside the tolerance: both lances break, nobody
+                // scores the unseat — the wipeout pays only the two mercies
+                hurtPlayer(gs, pa, 'mutual')
+                hurtPlayer(gs, pb, 'mutual')
             }
         }
     }

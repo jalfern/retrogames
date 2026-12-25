@@ -95,9 +95,10 @@ const JoustGame = () => {
         const handleEvents = (s, audible) => {
             while (s.events.length) {
                 const e = s.events.shift()
-                if (e.t === 'kill' || e.t === 'joustwin' || e.t === 'hatch' || e.t === 'eggdrop' || e.t === 'eggget' || e.t === 'crumble' || e.t === 'death' || e.t === 'hatchkill' || e.t === 'mount') {
+                if (e.t === 'kill' || e.t === 'joustwin' || e.t === 'unseat' || e.t === 'hatch' || e.t === 'eggdrop' || e.t === 'eggget' || e.t === 'crumble' || e.t === 'death' || e.t === 'hatchkill' || e.t === 'mount') {
                     if (e.t === 'death') { burst(e.x, e.y, '#f8f8f8', 16); shake = 14; flash = 8; rumble(400, 1) }
                     if (e.t === 'kill' || e.t === 'joustwin') burst(e.x, e.y, e.kind === 'shadow' ? '#7058b8' : e.kind === 'ptero' ? '#a0cc78' : '#f8a800')
+                    if (e.t === 'unseat') burst(e.x, e.y, e.by === 1 ? '#58f878' : '#38b8f8', 14) // the winner's colours mark the clash (#10914)
                     if (e.t === 'hatch') burst(e.x, e.y, '#f8f800', 8)
                     if (e.t === 'hatchkill') burst(e.x, e.y, '#f8f800', 8) // the hatchling pops (#10951)
                     if (e.t === 'mount') burst(e.x, e.y, '#f8d800', 8) // the buzzard settles onto its prize
@@ -113,6 +114,7 @@ const JoustGame = () => {
                 }
                 if (!audible) continue
                 const sfx = e.t === 'joustwin' ? 'joust'
+                    : e.t === 'unseat' ? 'joust'
                     : e.t === 'kill' && e.cause === 'terrain' ? 'smite'
                     : e.t === 'death' ? 'death'
                     : e.t === 'ptero' ? 'ptero'
