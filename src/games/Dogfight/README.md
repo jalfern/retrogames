@@ -162,6 +162,45 @@ way from where the deflection already aims.
   stay DOM numbers for the harness, and dogfightplay grades the needle angles
   against the sim. The GUNS/belt/throttle bars stay bars — cockpit panel look.)
   No observer/tail-gunner third party; one wing colour per side.
+- **CLOSED (#11205, slot-c scout round 1, 2026-12-25 — built the same
+  session): the win card offers the next sky.** Clearing DAWN PATROL used to
+  say only "R flies it back" — THE CIRCUS had exactly one door, the marquee's
+  cycling "PRESS 2" hint, and a cleared pilot was sent straight back into the
+  same fight. The win card now names the next patrol twice: an `N` key and a
+  touch button (the phone players have no keyboard); the last patrol's card
+  says the sky is yours and promises nothing behind it. `dogfightplay` flies
+  both patrols through synchronous `drive()` chunks and pins the card, the
+  button and the N key — red-proved by hand on the unguarded build.
+- **The phone has no throttle-DOWN.** The pad declares one throttle verb
+  (TH = KeyE); Q lives on the keyboard only, and the marquee even teaches
+  "Q/E THROTTLE". A phone pilot is therefore locked at ≥ 0.85 throttle for
+  the whole sortie — the energy-lean half of "throttle is a weapon" (pay km/h
+  to buy degrees in a hard turn) is unreachable on the platform the pad
+  exists for. Measured on the real pad at 390×844: holding TH walks the lever
+  0.85 → 1.0 and nothing walks it back; no padtype's default face carries a
+  KeyQ chip.
+- **At phone portrait the HUD's right column clips.** At 390×844 the dials,
+  the belt panel and the mission/TGT chip row overflow the width: the mission
+  chip (which patrol you are on) and the TGT/hp chip land under the WATCH
+  pill or past the right edge — fragments, not readings. The left dials read
+  fine; it is the right half of the cockpit the phone loses.
+- **The phone's steering half is invisible at rest.** The floating stick owns
+  the left half of the screen and paints nothing until a thumb lands — no
+  well, no ring on the dawn sky (the drag itself is honest: roll −1.1 left,
+  pitch +1.09 up, +35 m, and the wings level on release). SSX's stickWell
+  opt-in (#894) is the house answer for a palette that hides the pad;
+  DOGFIGHT's bright dawn hides it too.
+- **FUEL is a number with no alarm.** The countdown ticks in the corner and
+  the only warning is the number shrinking; "OUT OF FUEL — the patrol went
+  home without you" arrives with no amber, blink or call in the last thirty
+  seconds. A player locked in a turning merge is not watching the corner.
+- **The scout's own airframe never shows its wounds.** A bandit at one wound
+  trails smoke; the player's story is four HUD crosses, a hit flash and a
+  toast. A pilot flying a burning wing sees a pristine plane — the world
+  answers for the enemy and not for you.
+- **Nothing counts the sky you have left.** The HUD gives the range to the
+  nearest bandit; after downing one of three there is no "TWO LEFT", no
+  tally, no arc of the patrol closing — the win arrives as a sudden card.
 
 ## WATCH (#1637 batch 5)
 
