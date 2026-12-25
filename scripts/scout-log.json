@@ -137,9 +137,9 @@
     ]
   },
   "Emberwood": {
-    "last": "2026-12-25T09:25:45Z",
-    "found": 2,
-    "note": "scout (SCOUT EMBERWOOD round 32, #11066, slot c): played as a player - desktop (real keys) + phone (real CDP touch): attract over the live demo, START -> town, shop card + HELD-B close (an instant press is shorter than one frame - driver lesson), elder grant + lore, town sign read from its seat, grass cut (30%/tile ember drop real, probe did not collect), FERN HOLLOW six-swing combat on real keys (sword/hit/die/heart fx fired, wisp down, hero hurt once), THE MAW open/close cycle watched at distance (1,1,0,0,0,0,0,1), act-two staging ASHFELL/SPIRE/HAWKROOST/CLIFFTOP with clean hero, phone tap-to-start + stick drag +88.4px + ACT chip hold-release arc; zero pageerrors on every leg. Found 2: (1) BUILT same session - the town-centre signpost was silent and the keeper 24px any-direction catch read BEFORE the facing tile, so at (6,1) down the press opened the trade card instead of reading the sign in front (measured: shop true, say bubble unchanged) and the shop message sat on the invisible floor tile (7,2) beside the post; message moved onto the I tile (6,2) and interactTarget now reads the facing tile first (npc/sign/chest/door) with the hug as the fallback - sign reads from all three seats, facing keeper still trades, hug still trades with nothing in front (#10576 law untouched); emberwoodcheck pins five seats, proved red once by planting the old order (gate 1 read npc:shop); (2) LOGGED not built - messages at (13,3)/(1,8) answer from empty floor tiles (render draws posts only on I tiles; posts on walkable floor would change town topology). Ruled out by play so round 33 does not re-hunt: water bright rim is the intended shore foam (#7754/#7862), KeyC drink + KeyY watch mapped, grass drops real, colporter blade gate real, instant-press miss is driver-side.",
+    "last": "2026-12-25T16:34:53Z",
+    "found": 1,
+    "note": "scout (SCOUT EMBERWOOD round 33, #11182, slot d): played as a player - desktop (real keys) + both phone viewports (real CDP touch), zero pageerrors on every leg: cold attract (7 teach lines, no CONTINUE, WATCH pill), town walk, elder gift + POTION x1, shop open at a one-tile seat + 500-ember BUY (potions 0->1) + held-B close, town sign from its seat, grass walk (30% table, no drop this round), death->ASH FALLS card->A rise at the mouth, save->reload->CONTINUE, WATCH seat + 139.2px move + takeover, pause card RESUME GAME, six-screen ART tour; phone tap-to-start + stick 81.2px + ACT 900ms hold arc + BOMB refusal + POTION chip. found: 1 - the SHIELD covered the wrong hemisphere: the block test clanked an orb hitting the hero BACK and let a frontal orb wound (node repro: frontal hp 3->2 clank 0 vs behind clank 1 hp intact; live page d2-f1 frontal orb chunk 0 hp 3->2 with every foe >=43px away); fixed by flipping the hemisphere test (p.vx*dx + p.vy*dy < 0 blocks a velocity against the facing) + four-seat emberwoodcheck gate proved red on the old sign (front clanks 0/hp 2, behind clanks 1/hp 3); golden traces byte-equal (neither run holds a shield); emberwoodcheck 550/0. Ruled out: shop one-tile seating law, grass 30% table, driver facing seats, pause DOM wording, chip data-vc selectors, pre-existing joust trace debt (goldentracecheck in no workflow).",
     "issues": [
       "#9799",
       "#10059",
@@ -157,7 +157,8 @@
       "#10667",
       "#10784",
       "#10918",
-      "#11066"
+      "#11066",
+      "#11182"
     ]
   },
   "GrindCity": {
