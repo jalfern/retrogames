@@ -25,9 +25,17 @@ loses**. No enemy bullets, no power-ups: a joust, a troll hand, or the lava.
    hunter a hunter-egg; touch banks it — the wave's egg chain climbs
    250→500→750→1000 and caps, a death or a new wave resets it, and an egg
    caught before it touches ground pays a +500 catch bonus on top (the
-   cabinet's table — Mastering Joust / Coin Slot #V8N4). Left resting 4 s it
-   hatches into the next-stronger rider (bounder→hunter, hunter→shadow
-   lord). Shadow lords drop nothing — the chain ends there.
+   cabinet's table — Mastering Joust / Coin Slot #V8N4). A left egg does NOT
+   become a rider directly: after resting 4 s it cracks into a **harmless
+   hatchling** (#10951 — the cabinet: "this hatchling is harmless and may also
+   be destroyed by touch before the knight mounts a new buzzard"). Two seconds
+   later a riderless buzzard descends and carries it off as the next-stronger
+   rider (bounder→hunter, hunter→shadow lord) — or the player touch-kills the
+   hatchling first, which pays through the same chain ladder with **no catch
+   bonus** (TV Tropes: "the award for destroying eggs and hatchlings
+   progresses with each one collected"; the +500 is egg-only). Lava and
+   crumbling ledges claim hatchlings too, with no score. Shadow lords drop
+   nothing — the chain ends there.
 3. **Flap vs glide.** Thrust (net −0.067 px/t²) beats gravity; sideways
    travel is a lean-and-glide (a tilted mount slides down its own tilt even
    unpowered). Flapping to steer is the anti-pattern this build learned the
@@ -65,6 +73,12 @@ loses**. No enemy bullets, no power-ups: a joust, a troll hand, or the lava.
   the cabinet's hands track the player more cleverly.
 - Music is an original D-minor march — deliberately **not** the Rachmaninoff
   quote the cabinet used.
+- **Hatchling behaviour** (#10951): the cabinet's hatchlings hop about
+  aimlessly; ours fidget in place with deterministic hops (the sim's law:
+  zero `Math.random` anywhere — the period seeds from tick parity). And a
+  riderless buzzard whose hatchling was destroyed en route flies off empty
+  instead of waiting forever — the cabinet's docs are silent on it, and the
+  choice keeps the wave clearable.
 
 ## Verifying
 
@@ -122,9 +136,14 @@ gates (#5200).
   chisel facet, so no two neighbours stamp alike and no machined straight
   line survives. The warm ground row wears the same carve in its own palette.
   Gaps 2 and 3 of #5200 (troll hand, TOP line) live on as #5255 and #5256.
-- **Eggs hatch straight to a mounted rider** (#10912): the cabinet's resting
+- ~~**Eggs hatch straight to a mounted rider** (#10912): the cabinet's resting
   egg hatches into a harmless hatchling that a riderless buzzard later mounts;
-  the port skips the whole beat.
+  the port skips the whole beat.~~ **CLOSED by #10951**: the two-stage hatch
+  is in — the egg cracks into a fidgeting, harmless hatchling; a riderless
+  buzzard descends to mount it into the next rider, or the player
+  touch-kills it first for chain points. Lava and crumbled ledges claim
+  hatchlings (no score), a buzzard whose target is gone flies off empty, and
+  a live hatchling blocks the wave clear.
 - **No special waves** (#10910): the cabinet pre-places eggs on every fifth
   wave, shows S/G/E/P letters between rounds, and fields a pterodactyl as a
   1000-point enemy; the port has five plain rider waves.

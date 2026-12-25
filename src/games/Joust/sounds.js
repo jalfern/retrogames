@@ -35,9 +35,27 @@ export const SFX = {
     'egg-drop': [
         { k: 'sweep', f0: 300, f1: 180, d: 0.06, w: 'triangle', v: 0.06 },
     ],
-    // an egg hatches into something worse: the low growl
+    // the shell splits: the low growl of the thing already inside (#10951 —
+    // what cracks out is a hatchling, not a rider)
     hatch: [
         { k: 'sweep', f0: 150, f1: 70, d: 0.22, w: 'sawtooth', v: 0.09 },
+    ],
+    // the hatchling's chirp: two tiny high square notes — small, not worse
+    // (distinct from the 1-up's ding: shorter, higher, quieter)
+    hatchling: [
+        { k: 'tone', f: 1568, d: 0.04, w: 'square', v: 0.05 },
+        { k: 'tone', f: 2093, d: 0.05, w: 'square', v: 0.04 },
+    ],
+    // the riderless buzzard's wingfall: a rushing noise under a falling sweep
+    // (the death crash is longer and lands lower — this one is a descent)
+    mount: [
+        { k: 'noise', d: 0.12, v: 0.08 },
+        { k: 'sweep', f0: 900, f1: 420, d: 0.14, w: 'triangle', v: 0.06 },
+    ],
+    // the hatchling pop: a dry snap under a high blip
+    hatchkill: [
+        { k: 'noise', d: 0.04, v: 0.09 },
+        { k: 'tone', f: 1975, d: 0.05, w: 'square', v: 0.06 },
     ],
     // a ledge crumbles under a rider: a short granular rumble
     crumble: [
