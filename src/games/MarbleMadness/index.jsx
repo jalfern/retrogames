@@ -445,28 +445,39 @@ const MarbleMadnessGame = () => {
             // transform is reset every frame; the world pass then scales by k
             // and the chrome pass by cs (both see design-fitted coordinates).
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+            // #11005 art pass — "island over the abyss". The old bottom vignette
+            // started at 0.55H and landed as a hard horizontal seam across the
+            // stars; the field read as flat navy + frozen specks (the seven-games
+            // -have-it void, ART.md Rule 1). Now one smooth full-height depth
+            // rating (no band edge), an electric-blue glow pooling under the
+            // island so the course has a reason to hover and the bright tiles pop
+            // off a darker rated void, and a slow parallax drift on the deep star
+            // tier so the void moves. Painter-only; the sim never sees any of it.
             const sky = ctx.createLinearGradient(0, 0, 0, cssH)
             sky.addColorStop(0, SKY_TOP)
-            sky.addColorStop(1, SKY_BOT)
+            sky.addColorStop(0.62, SKY_BOT)
+            sky.addColorStop(1, '#03040c')
             ctx.fillStyle = sky
             ctx.fillRect(0, 0, cssW, cssH)
-            // #4884: bottom depth vignette FIRST (it darkens the void, not the
-            // stars), then the field on top: deep tier + drifting void dust.
-            // #9520 gap 2: the sky tiers live in CSS space now (normalized
-            // seeds stretched to the frame) — the tall cabinet's void keeps the
-            // texture at any shape.
-            const vg = ctx.createLinearGradient(0, cssH * 0.55, 0, cssH)
-            vg.addColorStop(0, 'rgba(4,2,14,0)')
-            vg.addColorStop(1, 'rgba(4,2,14,0.45)')
-            ctx.fillStyle = vg
-            ctx.fillRect(0, (cssH * 0.55) | 0, cssW, cssH - ((cssH * 0.55) | 0))
+            // depth glow: the cliff's own blue, centred low where the island mass
+            // sits — reads as light pooling in the abyss beneath it, so the bright
+            // tiles pop off the rated void.
+            const glow = ctx.createRadialGradient(cssW * 0.5, cssH * 0.66, 10, cssW * 0.5, cssH * 0.66, cssW * 0.6)
+            glow.addColorStop(0, 'rgba(15,140,224,0.24)')
+            glow.addColorStop(0.5, 'rgba(10,86,168,0.10)')
+            glow.addColorStop(1, 'rgba(10,86,168,0)')
+            ctx.fillStyle = glow
+            ctx.fillRect(0, 0, cssW, cssH)
+            // the twinkle tier keeps its pinned normalized positions (the marblecheck
+            // source-pin); motion comes from the deep tier drifting slower than the
+            // dust motes — a two-speed parallax over the void.
             ctx.fillStyle = 'rgba(255,255,255,0.7)'
             for (const [su, sv, tw] of stars) {
                 if ((gs.tick >> 4) % 3 === tw % 3) continue
                 ctx.fillRect(su * cssW, sv * cssH, 1, 1)
             }
             ctx.fillStyle = 'rgba(190,205,255,0.30)'
-            for (const [su, sv] of deep) ctx.fillRect(su * cssW, sv * cssH, 1, 1)
+            for (const [su, sv] of deep) ctx.fillRect((su * cssW + gs.tick * 0.03) % cssW, sv * cssH, 1, 1)
             for (const [su, sv, al, sp] of dust) {
                 ctx.fillStyle = `rgba(200,214,255,${al})`
                 ctx.fillRect((su * cssW + gs.tick * sp) % cssW, sv * cssH, 1, 1)
