@@ -643,10 +643,10 @@ const PacmanGame = () => {
             ctx.save()
             ctx.strokeStyle = base
             traceContours()
-            ctx.globalAlpha = 0.13
+            ctx.globalAlpha = 0.17
             ctx.lineWidth = 9
             ctx.stroke()
-            ctx.globalAlpha = 0.2
+            ctx.globalAlpha = 0.26
             ctx.lineWidth = 5
             ctx.stroke()
             ctx.restore()
@@ -979,8 +979,12 @@ const PacmanGame = () => {
                 fieldGlow = ctx.createRadialGradient(
                     mapWidth / 2, mapHeight / 2, mapHeight * 0.08,
                     mapWidth / 2, mapHeight / 2, mapWidth * 0.6)
-                fieldGlow.addColorStop(0, 'rgba(40, 40, 140, 0.18)')
-                fieldGlow.addColorStop(0.55, 'rgba(26, 26, 96, 0.09)')
+                // #10995 rung-7 pass: the pool was declared but below perception
+                // on a black tube (0.18/0.09 read as nothing). Stronger core and
+                // mid stop in the same phosphor family, corners still pure black:
+                // the cabinet's tube light now seats the maze at a glance.
+                fieldGlow.addColorStop(0, 'rgba(46, 46, 152, 0.32)')
+                fieldGlow.addColorStop(0.55, 'rgba(28, 28, 106, 0.17)')
                 fieldGlow.addColorStop(1, 'rgba(0, 0, 0, 0)')
             }
             ctx.fillStyle = fieldGlow
