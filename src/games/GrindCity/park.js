@@ -1802,15 +1802,20 @@ export const STAGE_RAILS = [
 // The curb rails ride the podium's west edge segment for segment (the house
 // law, 0.72 over the slab's own 0.45 top) and the gate's threshold bar
 // crosses the walkway's mouth at the gate's head — the steel every line
-// ends over. Appended LAST into AMPHI_RAILS so every stored grind.ri index
-// rides untouched (the stage rail's own precedent, #10939).
+// ends over. The west curb's last run stops short of the gate's z fade
+// (the piers rise from 38.4 — a rail sample inside the pier's slope would
+// read the pier, not the slab, and the mount law measures every sample). The bar rides the mouth's OWN FLAT (442.2..445.3, the piers'
+// 0.6 fades clear at both ends) so the mount law measures its 0.72 along
+// every sample — an end buried in a pier's fade would read the pier's
+// height, not the apron's. Appended LAST into AMPHI_RAILS so every stored
+// grind.ri index rides untouched (the stage rail's own precedent, #10939).
 export const PODIUM10 = { x0: 441.5, x1: 446, h: 0.45, segs: [[16, 24], [26.5, 33], [35.5, 39]] }
 export const GATE10 = { x0w: 439, x1w: 441.5, x0e: 446, x1e: 448.3, z0: 39, z1: 42, h: 5.5 }
 export const AMPHI_RAILS = [
     { id: 'amphi-podium-w1', ax: 441.5, ay: 1.17, az: 16.6, bx: 441.5, by: 1.17, bz: 23.4, kind: 'rail' },
     { id: 'amphi-podium-w2', ax: 441.5, ay: 1.17, az: 27.1, bx: 441.5, by: 1.17, bz: 32.4, kind: 'rail' },
-    { id: 'amphi-podium-w3', ax: 441.5, ay: 1.17, az: 36.1, bx: 441.5, by: 1.17, bz: 38.9, kind: 'rail' },
-    { id: 'amphi-gate-bar', ax: 441.7, ay: 0.72, az: 40.5, bx: 445.8, by: 0.72, bz: 40.5, kind: 'rail' },
+    { id: 'amphi-podium-w3', ax: 441.5, ay: 1.17, az: 36.1, bx: 441.5, by: 1.17, bz: 38.3, kind: 'rail' },
+    { id: 'amphi-gate-bar', ax: 442.2, ay: 0.72, az: 40.5, bx: 445.3, by: 0.72, bz: 40.5, kind: 'rail' },
 ]
 
 // #11081 — THE BATHS's steel: the tank's own coping line and the deep end's
