@@ -28,6 +28,7 @@ const MUTATE_CHIME = args.includes('--mutate-chime')
 const MUTATE_BLOOM = args.includes('--mutate-bloom')
 const MUTATE_MUSIC = args.includes('--mutate-music')
 const MUTATE_WHO = args.includes('--mutate-who')
+const MUTATE_TIER = args.includes('--mutate-tier')
 const MUTATE_ZIG = args.includes('--mutate-zig')
 const MUTATE_CULL = args.includes('--mutate-cull')
 const MUTATE_LANDMARK = args.includes('--mutate-landmark')
@@ -105,6 +106,28 @@ if (MUTATE_WHO) {
         if (whomutat) {
             pull(SHARD)
             console.log('  ..    who mutation restored')
+        }
+    })
+}
+
+// #10895: kill the tier-climb voice — the drift ladder's climb is silent
+// again, exactly the pre-fix build. The parity pins and the browser census
+// gate MUST report FAILs on this run.
+const TIER_HANDLER = `                if (ev.e === 'tier' && ev.who === 'COMET') {
+                    tierCens++
+                    audioController.playSweep(560 + ev.tier * 210, 960 + ev.tier * 280, 0.08, 'square', 0.07)
+                }`
+let tiermutat = false
+if (MUTATE_TIER) {
+    let tsrc = readFileSync(SHARD, 'utf8')
+    if (!tsrc.includes(TIER_HANDLER)) { console.error('MUTATE_TIER: gate not found — probing stale code.'); process.exit(2) }
+    plant(SHARD, tsrc.replace(TIER_HANDLER, '                /* tiermute: the climb is silent again */'))
+    tiermutat = true
+    console.log('  ..    mutated: the tier climb is silent — the #10895 gates MUST report FAILs')
+    process.on('exit', () => {
+        if (tiermutat) {
+            pull(SHARD)
+            console.log('  ..    tier mutation restored')
         }
     })
 }
@@ -2236,6 +2259,24 @@ console.log('course-driven sound laws (#10747 — GP scrape/whoosh/ambience ride
     ok(jsx.includes('audioController.playFilteredNoise(ws.dur, ws.vol, ws.freq) } } else whooshAcc = 0'), 'the whoosh fires as filtered noise and its phase clears on tarmac')
 }
 
+// ------------------------------------------------- tier-climb voice (parity)
+// Scout round 17 (#10895): the GP twin chirps every drift-tier CROSSING inside
+// a held drift (sim.js's `tier` event); HD consumed the release but never the
+// climb, so a 4-lap race stepped the ladder 46 times in silence while the
+// sparks and chevrons lit. The twin's law now rides in HD's drain, constants
+// and all — same machine, same sound, COMET-only exactly like the twin.
+console.log('tier-climb voice (#10895 — GP parity):')
+{
+    const TIERLINE = "if (ev.e === 'tier' && ev.who === 'COMET') {"
+    const SWEEP = "audioController.playSweep(560 + ev.tier * 210, 960 + ev.tier * 280, 0.08, 'square', 0.07)"
+    const gp = readFileSync(resolve(HERE, '../src/games/CometDrift/index.jsx'), 'utf8')
+    const hd = readFileSync(SHARD, 'utf8')
+    ok(hd.includes(TIERLINE) && hd.includes(SWEEP), 'HD voices the tier crossing (handler + the twin\'s sweep constants)')
+    ok(gp.includes(SWEEP), 'the sweep constants are the twin\'s own — parity, not a new law')
+    ok(hd.includes('tierCens++'), 'the handler feeds the tierVoices census (the #8535 idiom)')
+    ok(/tierVoices: \(\) => tierCens/.test(hd), 'the census is published on __cometHDTest for the browser gate')
+}
+
 // ---------------------------------------------------------------- race music
 // #1001: the desert gets an ORIGINAL synthesized bed under the wheel — a driving
 // G-major racer loop registered in the shared MUSIC table and dispatched by
@@ -4126,6 +4167,31 @@ if (!SKIP_BROWSER) {
         ok(bested, `the autopilot's first lap banks into the best-lap ledger (best=${best} ticks; pre-#7894 this stayed 0 — the gate listened for 'PLAYER')`)
     } finally {
         await b7.close()
+    }
+
+    // #10895: the tier-climb voice fires on the live race's own tier events —
+    // the census counts the handler's fires, the log counts the sim's climbs;
+    // in a real seated race they must agree. Pre-#10895 the handler did not
+    // exist, so the census stayed 0 while the log climbed (the mutant run).
+    await new Promise((r) => setTimeout(r, 1500))
+    const bTier = await launch()
+    try {
+        const pageTier = await openGame(bTier, { url: URL, viewport: { width: 840, height: 420 }, hook: '__cometHDTest', wait: 500 })
+        await pageTier.waitForFunction(() => window.__cometHDTest.ready(), null, { timeout: 20000 })
+        await pageTier.keyboard.press('KeyX')
+        await pageTier.waitForFunction(() => window.__cometHDTest.screen() === 'race', null, { timeout: 8000 })
+        await pageTier.evaluate(() => { window.__cometHDTest.game().count = 1 })
+        await pageTier.evaluate(() => window.__cometHDTest.setPlan(true))
+        const pre = await pageTier.evaluate(() => (window.__cometHDLog || []).filter((e) => e.e === 'tier' && e.who === 'COMET').length)
+        const voiced = await pageTier.waitForFunction(() => window.__cometHDTest.tierVoices() > 0, null, { timeout: 60000 }).then(() => true).catch(() => false)
+        const rep = await pageTier.evaluate(() => ({
+            voices: window.__cometHDTest.tierVoices(),
+            tiers: (window.__cometHDLog || []).filter((e) => e.e === 'tier' && e.who === 'COMET').length,
+        }))
+        ok(voiced && rep.tiers > pre && rep.voices === rep.tiers - pre,
+            `every tier crossing of the seated race rings the twin's voice (log +${rep.tiers - pre}, voices ${rep.voices}; pre-#10895 voices stayed 0)`)
+    } finally {
+        await bTier.close()
     }
 
     // #7894: the bump thud must really shake the screen. The kart is placed

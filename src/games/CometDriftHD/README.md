@@ -1114,6 +1114,30 @@ brain gate). See the GP README for the full seat design and mutant history.
   The real-device pass above is the only remaining path to settle this
   bullet; while #8624 waits on Jon for it, do not re-file or re-claim this
   gap — the mechanical work is disproven, not undone.
+- **CLOSED (#10895, forge slot e 2026-12-24 — scout round 17's own build):
+  the drift ladder's climb was silent — GP chirps every tier crossing, HD
+  never voiced it.** (scout slot e 2026-12-24, #7294 rotation round 17) The
+  shared sim emits a `tier` event every time a held drift's charge crosses a
+  tier boundary (sim.js:617), and the GP twin voices each crossing with a
+  rising square chirp (`CometDrift/index.jsx:350`). HD's sfx drain consumed
+  `boost`, `link`, `lap`, `bump`, `spin` and both lessons — and consumed
+  `tier` zero times. Scout play as a player (attract, an organic desktop run
+  on real keys, a full seated 4-lap race to the end table, both phone
+  orientations on trusted touch): one 4-lap race carried **46 player tier
+  crossings** (465 rival ones) in the event log — in HD every climb lit the
+  sparks and the chevron ladder and made no sound, where the twin the game
+  is modelled on chirps up the ladder tier by tier (docs/ART.md Rule 4: a
+  sound on every action). The fix carries the twin's law into HD's drain,
+  constants and all — same machine, same sound, COMET-only exactly like the
+  twin; rival crossings stay silent in both. Proof: `cometdrifthdcheck` pins
+  the handler and the GP-parity sweep constants, a `tierVoices` census (the
+  #8535 linkCensus idiom) counted against the seated race's own `tier` event
+  log, and `--mutate-tier` deletes the handler and must redden the gate.
+  Ruled out by play, not filed: the phone stick crawl (the probe never
+  steered into the first sweeper — #10560's device-aware stall door fired
+  exactly as laws), the end table (field rows + banked plate read clean),
+  the pause sheet, the countdown, the lesson bands (OFF-ROAD / WRONG WAY /
+  BLAZE LINK stack without overprint), the attract selector + WATCH pill.
 - **SHIPPED — the phone title taught keyboard keys; the stick and the DRIFT
   button had no words on any surface a phone player reads** (#10523; scout
   slot c 2026-12-23, #7294 rotation, round 12): the attract cycle was ONE

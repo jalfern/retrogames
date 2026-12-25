@@ -183,11 +183,12 @@
     "note": "scout (#7723): square-viewport + phone shots against the cabinet; the RING ONE announcer band verified clean (dismissed), but the shell PADS pill clipped the HUD's life glyphs on short/square viewports — the top player-visible gap; fixed render-only same session (lives moved to the pill-clear center column, Zelda #4524 precedent)."
   },
   "CometDriftHD": {
-    "last": "2026-12-24T13:10:00Z",
-    "found": 2,
-    "note": "scout (SCOUT COMET DRIFT HD round 16, #10747, slot a): played as a player - full desktop run on real keys (4-lap Gulch + end table, then the armed cup: three legs, two breaks, COMET won) and a phone pass in portrait + landscape (tap-to-start, stick gas, DRIFT chip, pause/resume, pad re-layout), zero page errors. Two gaps, both shipped the same session: (1) HD's engine carried none of GP's three course-driven beds - held drifts silent (no tyre scrape), off-road runs silent (no sand whoosh), all four courses the same air (no ambience pad); the laws now ride in from GP engineSfx.js with the phase-accumulator dispatch and the ambience follows the live course binding. (2) the stall band named a keyboard door on touch for the whole 240-tick hint window (#10560's tap-for-menu law arrived late); the door now follows the device. cometdrifthdcheck pins laws + wiring.",
+    "last": "2026-12-24T23:06:03Z",
+    "found": 1,
+    "note": "scout (SCOUT COMET DRIFT HD round 17, #10895, slot e): played as a player - attract on real keys, an organic desktop run (off-road + wrong-way + stall bands all fired clean, no overprint), a full seated 4-lap race to the end table (COMET won; field rows + banked plate read clean), and both phone orientations on trusted touch (tap-to-start, stick gas, DRIFT chip, PAUSE chrome); zero page errors. Found 1, BUILT same session: the drift ladder's CLIMB was silent - GP voices every tier crossing (CometDrift/index.jsx:350 sweep), HD consumed the `tier` event zero times, and one seated race carried 46 player tier crossings in the event log; the twin's chirp now rides in HD's drain (same constants, COMET-only), proven by source pins + a tierVoices census gate + --mutate-tier. Ruled out by play, not filed: the phone stick crawl (probe never steered into the first sweeper - #10560's device-aware stall door fired as laws), end table, pause sheet, countdown, lesson-band stack, attract selector + WATCH pill.",
     "issues": [
-      "#10747"
+      "#10747",
+      "#10895"
     ]
   },
   "ArmorOptional": {

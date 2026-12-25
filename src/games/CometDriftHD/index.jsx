@@ -991,6 +991,7 @@ export default function CometDriftHD() {
         let linkAt = -99; let linkN = 0; let linkWho = null
         let rLinkAt = -99; let rLinkN = 0; let rLinkWho = ''
         let linkCensP = 0; let linkCensR = 0
+        let tierCens = 0
         // #7914 item 1: best-lap delta read state. paceBase re-bases whenever
         // the odometer crosses a new lap (P.lapStart changes at GO and at every
         // banked lap) or runs backwards (a fresh race swapped in under us, e.g.
@@ -1190,6 +1191,16 @@ export default function CometDriftHD() {
                 if (ev.e === 'boost' && ev.who !== 'COMET') {
                     const K = rivalOf(ev)
                     if (K) distant.push({ kind: 'boost', fx: rivalBoostFx(Math.hypot(K.x - P0.x, K.y - P0.y), ev.tier) })
+                }
+                // Scout round 17 (#10895): the twin voices every drift-tier
+                // CROSSING inside a held drift (sim.js's `tier` event) — HD
+                // consumed the release but never the climb, so a 4-lap race
+                // stepped the ladder 46 times in silence while the sparks and
+                // chevrons lit. Same machine, same law: the climb is audible,
+                // tier by tier, COMET-only exactly like the twin.
+                if (ev.e === 'tier' && ev.who === 'COMET') {
+                    tierCens++
+                    audioController.playSweep(560 + ev.tier * 210, 960 + ev.tier * 280, 0.08, 'square', 0.07)
                 }
                 // #1690: chain chirp climbs with the link count; x3 adds a high
                 // bell on top of the sweep — the same law the GP renderer rings
@@ -3550,6 +3561,10 @@ export default function CometDriftHD() {
             // pops and this answers from the same skyBase), and a test seat
             // that injects a pay exactly like the drain does.
             linkCensus: () => ({ player: linkCensP, rivals: linkCensR, lastWho: linkWho, lastN: linkN }),
+            // #10895: the tier-climb voice's census — the #8535 idiom applied
+            // to the `tier` event, so the gate can count the handler's own
+            // fires against the live race's tier-event log.
+            tierVoices: () => tierCens,
             readout: () => ({
                 playerLive: st.screen !== 'attract' && linkN > 0 && g.tick - linkAt < 55,
                 playerLabel: `LINK x${linkN}!`,
