@@ -757,11 +757,15 @@ const DogfightGame = () => {
         // Dawn patrol: a 15° amber key from the left horizon (the look page's
         // light), against a cool sky-ambient so shadows stay blue, not mud.
         const sun = new THREE.DirectionalLight(0xffb46a, 2.9)
-        // -x keeps the low amber sun off the LEFT horizon in the signature
-        // attract view (the look page's light); the camera faces -z, so -x is
-        // screen-left. It read invisible before because the halo was faint,
-        // not misplaced — the halo tex/scale is the fix.
-        sun.position.set(-240, 70, 100)
+        // The look page's "amber sun low off the left wing" has to be IN the
+        // frame: the scout spawns yaw 0 (fwd = +z) and the chase cam looks
+        // down its tail, so screen-left is +x and the visible horizon band is
+        // ~±52° of azimuth (72° vfov at 16:9). Front-left at 34° azimuth /
+        // 15° elevation keeps the halo on screen in both views and rakes the
+        // cam-facing left side of the airframe. The old (-240, 70, +100) sat
+        // 67° to screen-right — outside the fov — so the promised sun never
+        // appeared and the aircraft read flat against its own dawn sky.
+        sun.position.set(220, 104, 320)
         scene.add(sun, new THREE.HemisphereLight(0x9db4d4, 0x514634, 0.5))
 
         const disposables = []
