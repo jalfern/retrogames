@@ -18,7 +18,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop } from '../../utils/gameContract'
-import { W, H, CFG, makeGame, step, stateHash, SEAT_OF_CITY, SEAT_OF_BASE, ridgeY, cratersFor, skyStops } from './sim.js'
+import { W, H, CFG, makeGame, step, stateHash, SEAT_OF_CITY, SEAT_OF_BASE, RIDGE, ridgeY, cratersFor, skyStops } from './sim.js'
 import { plan, decide } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -114,6 +114,55 @@ const groundGrain = () => {
     gc.fillStyle = 'rgba(126,158,216,0.12)'
     for (let i = 0; i < 40; i++) gc.fillRect((rnd() * W) | 0, (rnd() * gh) | 0, 2, 1)
     return groundLayer
+}
+
+// #10996 — the mountain faces are ROCK, not flat paint: strata contours and
+// scree grain baked once into a static layer, the same idiom as the ground's
+// own grain (#5895, #10262). The contours run parallel to the surface (+5 and
+// +11 below the crest, dashed so they read as sediment lines, not rims); the
+// scree is dark talus biased toward the foot of each slope where it collects.
+// Every pixel is constrained to sit BELOW the local surface (2px of crest
+// margin, never past the ground line), so the `ridgeOn` mutant — flat groundY
+// everywhere — bakes an empty layer: the art collapses with the relief. An
+// xorshift32 keeps it identical every session; zero sim state, zero per-frame
+// cost beyond one drawImage.
+const RIDGE_TH = RIDGE.reduce((m, p) => Math.max(m, p[1]), 0) // peak band height
+let ridgeTexLayer = null
+const ridgeTexture = () => {
+    if (ridgeTexLayer) return ridgeTexLayer
+    ridgeTexLayer = document.createElement('canvas')
+    ridgeTexLayer.width = W; ridgeTexLayer.height = RIDGE_TH
+    const rc = ridgeTexLayer.getContext('2d')
+    let seed = 0x10996
+    const rnd = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296 }
+    const top = (x) => ridgeY(x) - (CFG.groundY - RIDGE_TH) // surface y in layer coords
+    // strata: two dashed contours parallel to the surface
+    for (const [dy, a, ph] of [[5, 0.14, 0], [11, 0.1, 3]]) {
+        rc.fillStyle = `rgba(96,138,208,${a})`
+        for (let x = 0; x < W; x++) {
+            const y = top(x) + dy
+            if (y < RIDGE_TH && (x + ph) % 6 < 3) rc.fillRect(x, y | 0, 1, 1)
+        }
+    }
+    // rock grain: sparse bright specks over the whole face
+    rc.fillStyle = 'rgba(126,158,216,0.12)'
+    for (let i = 0; i < 130; i++) {
+        const x = (rnd() * W) | 0
+        const t = top(x)
+        const span = RIDGE_TH - 3 - t
+        if (span <= 0) continue
+        rc.fillRect(x, (t + 2 + rnd() * span) | 0, 1, 1)
+    }
+    // scree: dark talus, biased toward the foot of each slope
+    rc.fillStyle = 'rgba(4,7,15,0.3)'
+    for (let i = 0; i < 170; i++) {
+        const x = (rnd() * W) | 0
+        const t = top(x)
+        const span = RIDGE_TH - 3 - t
+        if (span <= 0) continue
+        rc.fillRect(x, (t + 2 + span * (0.55 + 0.45 * rnd())) | 0, 1, 1)
+    }
+    return ridgeTexLayer
 }
 
 // #2379 — blasts are MATERIAL, not one warm memory: the interceptor's
@@ -609,8 +658,12 @@ const MissileBattleGame = () => {
             // test: the body sits a step darker than before and the crest rim
             // runs brighter, so the seated band reads as ONE mass carrying the
             // cities against the sky at contact-sheet cell size, not as faint
-            // bumps in the same void as the other night titles. Flattens with
-            // the `ridgeOn` mutant: relief goes to zero, no facets, one dim rim.
+            // bumps in the same void as the other night titles. #10996 — the
+            // faces finish the read: right-facing slopes (crest rising to the
+            // right) carry a step-dark shadow facet opposite the house's left
+            // light, and a baked strata/scree layer gives the rock grain.
+            // Flattens with the `ridgeOn` mutant: relief goes to zero, no
+            // facets, no texture, one dim rim.
             ctx.fillStyle = '#0a1322'
             ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(0, ridgeY(0))
             for (let x = 0; x <= W; x += 2) ctx.lineTo(x, ridgeY(x))
@@ -620,6 +673,15 @@ const MissileBattleGame = () => {
                 const y = ridgeY(x)
                 if (ridgeY(x + 6) > y) ctx.fillRect(x, y, 2, Math.min(CFG.groundY - y, 24))
             }
+            // #10996 — the shadow side: right-facing slopes sit a step darker
+            // than the body, so each peak reads as two faces instead of one
+            // flat silhouette.
+            ctx.fillStyle = '#050b17'
+            for (let x = 0; x < W; x += 2) {
+                const y = ridgeY(x)
+                if (ridgeY(x + 6) < y) ctx.fillRect(x, y, 2, Math.min(CFG.groundY - y, 20))
+            }
+            ctx.drawImage(ridgeTexture(), 0, CFG.groundY - RIDGE_TH)
             ctx.lineWidth = 1
             for (let x = 0; x < W; x += 2) {
                 const y = ridgeY(x) | 0
