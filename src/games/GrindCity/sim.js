@@ -23,6 +23,11 @@ import { STAGES, OBJ_TARGETS, STAGE_BONUS, clampStage } from './levels.js'
 // One map, one lookup — the data lives with the field it gates (park.js).
 const X_HI_OF = { [PARK2.key]: EAST_BOUND, [PARK3.key]: QUARRY_BOUND, [PARK4.key]: COMMONS_BOUND, [PARK5.key]: LOT_BOUND, [PARK6.key]: TERMINAL_BOUND, [PARK7.key]: YARDS_BOUND, [PARK8.key]: CREST_BOUND, [PARK9.key]: PARK9_BOUND }
 const xHiOf = (stage) => X_HI_OF[STAGES[clampStage(stage)].park] ?? BOUND
+// #10936 — the park box the RIDER clamps to, exported as the lens' own clamp:
+// the camera law (#4316, "never leaves the park") ends at the ring when the
+// chase offset trails OUT at a clamp corner and the frame dies in the curb.
+// The box is the one place the sim and the cabinet read the same bounds.
+export const parkBoxOf = (stage) => ({ xLo: -BOUND, xHi: xHiOf(stage), zLo: -BOUND, zHi: BOUND })
 
 export const G = 9.8 * 1.35     // game gravity (snappier than real) — #4316: exported so the
                                 // camera's landing projection is the SAME parabola land() rides
@@ -2621,6 +2626,13 @@ export function step(s, input, dt = 1 / 60) {
         s.z += fz * s.speed * dt
         s.x = Math.max(-BOUND, Math.min(xHiOf(s.stage), s.x))
         s.z = Math.max(-BOUND, Math.min(BOUND, s.z))
+        // #10936 — the clamp holds byte-identical on purpose: the frozen
+        // witness HOLDS the edge (the #8161 gate leg rides to its own edge and
+        // the clamp is how), and a grazing bite was already a silent hold —
+        // any sim-side response at the clamp moves every pinned route
+        // (measured: 30 grindcheck pins red with a deflect, ALL GREEN without).
+        // The edge's honesty is cabinet-side instead (index.jsx): the park box
+        // on the lens + the pin tell chip. The sim hears no byte of it.
         const h = groundHeightAt(s.x, s.z)
         // drop-away launches: ground falls away faster than gravity can follow
         const drop = h - s.y

@@ -17,6 +17,7 @@ import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
 import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, SPOT_LINE_PTS, PUSH_CAP, CROUCH_MIN, MANUAL_SPIN_MAX, ladderCap, RUNG_FLOW_CAP, DARE_KICK_CAP, RAIL_FAST, railJuice, STEEL_RING, steelOf, TELL_WARN } from './sim.js'
 import { exitAimOf } from './sim.js'   // #10530 visual leg: the aim law — its own line so the slice-142/149 import pins keep their exact braces (the #6045 shape)
+import { parkBoxOf } from './sim.js'   // #10936 the park box — the lens' own clamp reads the sim's own bounds from one place
 import { lineAheadOf } from './sim.js'   // #10530 item 4: the chain law — its own line, same shape (the #6045 shape)
 import { STAGES, LADDER, PARKS, clampStage, numWord } from './levels.js'
 import { botPad, makeBot } from './planner.js'
@@ -539,6 +540,8 @@ const GrindCityGame = () => {
         gem: { current: null }, cut: { current: null }, callout: { current: null },
         // #10865 — the trick-name corner stack: the unbanked line's names
         trickStack: { current: null },
+        // #10936 — the edge tell's chip + the pin detector's own memory
+        edgeTell: { current: null }, edgePin: { x: 0, z: 0, t: 0 },
         manual: { current: null }, switchT: { current: null }, rigChip: { current: null },
         // #3941 slice 4 — the special meter's ONE tell + the world tint it paints
         special: { current: null }, tint: { current: null },
@@ -2423,6 +2426,10 @@ const GrindCityGame = () => {
         const skTmp = new THREE.Vector3()
         const tP72 = new THREE.Vector3(), tL72 = new THREE.Vector3()   // slice 72 tour targets
         const CAM_SOLID = !import.meta.env.DEV || new URLSearchParams(window.location.search).get('camrig') !== '0'
+        // #10936 — the park box margin: how far INSIDE the bounds the lens is
+        // held when the chase offset trails out at a clamp corner. 2 m leaves
+        // the ring one curb-behind the frame instead of filling it.
+        const CAM_BOX_MARGIN = 2
 
         const finishOver = () => {
             // A flight in progress owns the screen — redundant finishOver
@@ -4826,6 +4833,16 @@ const GrindCityGame = () => {
             // outranks it — the catch is felt, never at the cost of the lens law.
             if (!orbit && latchBeat > 0) camera.position.y -= latchBeat * 0.045
             if (CAM_SOLID) camRig.clamp(camera.position)   // the keep-off floor outranks the shake (0.15 m of it survives)
+            // #10936 — THE PARK BOX: #4316's law ends at the ring when the rider
+            // pins at a clamp corner and the chase offset trails OUT into the
+            // curb/building mesh — the frame died to a grey blur mid-run (scout
+            // round 11). The lens takes the sim's own box, one-sided and inward:
+            // push IN, never out, the same grammar as every clamp here.
+            if (CAM_SOLID) {
+                const box = parkBoxOf(sim.stage)
+                camera.position.x = Math.max(box.xLo + CAM_BOX_MARGIN, Math.min(box.xHi - CAM_BOX_MARGIN, camera.position.x))
+                camera.position.z = Math.max(box.zLo + CAM_BOX_MARGIN, Math.min(box.zHi - CAM_BOX_MARGIN, camera.position.z))
+            }
             // #10454 L11 — THE FOREGROUND FADES: anything the lens→rider corridor
             // meets fades out. The solid-body laws move the camera where they can
             // (#9354 scoped the mid-line cap to the band-kit class on the seat's
@@ -4924,6 +4941,19 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
             }
 
             // HUD (imperative — no React state churn at 60 Hz)
+            // #10936 — THE EDGE TELL: the clamp holds the board at the boundary
+            // byte-identical (the #8161 witness HOLDS the edge, and a sim-side
+            // response at the clamp moves 30 pinned routes — measured red,
+            // ALL GREEN without) while CRUISE_MIN (#8520) keeps the meter at
+            // cruise, so the read the scout's 55 s pin lacked lived nowhere.
+            // A grounded board frozen in place for 0.8 s of world time IS at
+            // the edge: the chip speaks it. Cabinet-side — the sim hears no
+            // byte of it (#10865's law).
+            const pinned = st.mode === 'run' && !st.air && st.speed > 2 && Math.hypot(st.x - hud.edgePin.x, st.z - hud.edgePin.z) < 0.03
+            hud.edgePin.t = pinned ? hud.edgePin.t + worldDt84 : 0
+            hud.edgePin.x = st.x
+            hud.edgePin.z = st.z
+            if (hud.edgeTell.current) hud.edgeTell.current.style.opacity = hud.edgePin.t > 0.8 ? '1' : '0'
             if (hud.score.current) hud.score.current.textContent = st.score
             if (hud.time.current) hud.time.current.textContent = st.mode === 'run' ? fmt(st.timeLeft) : '∞'
             // #3941 slice 145 — RISK on the PTS line: while a grind pays above base,
@@ -6571,6 +6601,11 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                     The loop owns its entries, pops and opacity; a screen that
                     isn't narrating clears it. */}
                 <div data-q="trickstack" ref={hud.trickStack} className="absolute left-2 top-[calc(0.5rem+var(--sat,0px))] flex flex-col items-start gap-px sm:left-3" style={{ opacity: 0 }} />
+                {/* #10936 — the edge tell: the pin's missing read (scout round 11).
+                    The clamp and the cruise floor are settled laws; the chip is
+                    the one thing that was missing when the board lived at the
+                    edge and the view used to die in the ring. */}
+                <div ref={hud.edgeTell} data-q="edge-tell" className="pointer-events-none absolute left-1/2 top-[20%] -translate-x-1/2 whitespace-nowrap text-xl font-black italic tracking-wider text-[#ffd35e] drop-shadow-[0_3px_0_rgba(0,0,0,.85)] transition-opacity duration-150 [@media(max-height:500px)]:text-base" style={{ opacity: 0 }}>THE EDGE — STEER OFF</div>
                 {screen === 'play' && (
                     <>
                         {/* #3941 slice 167 — the speed field: SSX's velocity

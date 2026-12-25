@@ -551,6 +551,7 @@
     "gcstall": "node scripts/gcstall.mjs",
     "gcsaddle": "node scripts/gcsaddle.mjs",
     "grindcheck": "node scripts/grindcheck.mjs",
+    "edgecheck": "node scripts/edgecheck.mjs",
     "railmanualcheck": "node scripts/railmanualcheck.mjs",
     "grindmistcheck": "node scripts/grindmistcheck.mjs",
     "grindcoldcheck": "node scripts/grindcoldcheck.mjs",
