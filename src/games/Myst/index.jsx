@@ -1730,6 +1730,20 @@ const MystGame = () => {
           })
           return bad
         },
+        // #10987 scout round 30 — the island's warm-light census: which view
+        // groups carry a lantern (the emissive glass with its wash light as a
+        // child, the #8687 law). The look page gives every frame one warm
+        // light; the island's outdoor views each promised theirs, and the cut
+        // at cliffPath was the one frame that never got it.
+        isleLanterns: () => {
+          const out = {}
+          root.children.slice(0, NODE_IDS.length).forEach((g, idx) => {
+            let n = 0
+            g.traverse((o) => { if (o.userData.flicker && o.children.some((c) => c.isPointLight)) n++ })
+            out[NODE_IDS[idx]] = n
+          })
+          return out
+        },
         // #10159 — pick by client coords: the exact math pick() runs (letterbox
         // → NDC → pickNdc with rescue on), returned as the spot id or null.
         pickAt: (cx, cy) => {

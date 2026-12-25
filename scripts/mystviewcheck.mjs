@@ -43,6 +43,17 @@ for (const id of ROOMS) {
   const l = (lum || {})[id]
   r.check(`${id}: the shell reads (interior shell law)`, !!l && l.p50 >= 12, `p50 ${l ? l.p50 : '-'} — gate 12`)
 }
+// #10987 scout round 30 — the island's warm-light law: the look page gives
+// every frame one warm light, and the island's outdoor views each wear one
+// (the pier lantern, the stair foot's, the ship's). The cut at cliffPath
+// arrived as a black corridor under a caption that promises a path — the
+// census below is the gate that keeps a promised view lightless from
+// shipping again. The beach is the law's one exception by design: its frame
+// carries the sea's bounce and its promise is the boat, not a path.
+const lan = await page.evaluate(() => window.__mystTest.isleLanterns())
+for (const id of ['dock', 'cliffPath', 'landing', 'stairTop']) {
+  r.check(`${id}: the island's warm light stands`, (lan || {})[id] >= 1, `${(lan || {})[id] ?? '-'} lanterns`)
+}
 // #8478 — the cave's clue law: the dome's four true stars ARE the star code's
 // only in-world clue, so all four must land inside the arrival frame (they used
 // to ride at 61-65 deg elevation, above every pose the node could produce), and

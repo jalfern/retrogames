@@ -367,6 +367,81 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #30, #10987, slot d, 2026-12-24): found: 2
+
+Played as a player on desktop (1280×720, real keys and real mouse) and phone
+(390×844, real touch): the canonical 156-step route of seed 27 (`?seed=27`)
+on both form factors — desktop to the atrus ending, 156 steps, 0 pageerrors —
+plus a hotspot poke audit the rotations had not taken: five nodes (dock,
+library, selSound, chanChannels, cave), 26 spots poked at verified points,
+every one answering with its own prose. Driven with real input only: keys for
+start / turn / Enter-close, mouse clicks at tapBoxes coordinates verified with
+`pickAt`, real touchscreen taps at phone scale, DOM panel-button clicks for the
+dials, levers and seats — no `action()` hook shortcuts. Phone leg to the same
+`atrus` ending, 156 steps, 0 pageerrors, 86 turns.
+
+Ruled out on this leg, not gaps: the island's hotspot layer (26 poked spots
+across five nodes all answered — the torn-page whispers of the library books,
+the cave's cold rocket door, the selSound stones' climbing pitches); the
+phone frame's readability at the dock (the pier lantern's wash, the marker
+stars and the caption all read at 390×844 under the pad); the beach's steles
+answering from the shore pose; and the cave's four true stars still landing in
+the arrival frame.
+
+Four driver-side laws from this leg, recorded so the next rotation does not
+re-chase them, none of them game gaps: the clip law, confirmed live — the
+beach's `backPath` invisible backfill plane projects 2277×1374 css px at turn
+0 with its in-window strip at the box's LEFT edge (fx 0–0.25), so a
+0.25-start sample grid never touches it and the route cascades; clip the
+projection to the viewport first, then grid inside the clip, and a swallowed
+click re-taps the SAME verified point instead of re-scanning. Two turn poses
+at the beach answer ZERO boxes (the open bay behind) — an empty cone is not a
+failure of the spot. The switch panel's toggles do not exist until a real
+click opens the panel — the dispatch route's blind `toggle` steps stall with
+the panel shut — and Enter closes panels at group boundaries only (an Enter
+after every dial shuts the panel mid-group). And consecutive same-state
+examines share one message string: a click that lands shows no observable
+diff, so "swallowed (same message)" is a detector artifact, not a game
+defect.
+
+1. **The cliff path's arrival frame was a black corridor — the island's only
+   mandatory-path view without its warm light.** The caption promises "a path
+   cut into the cliffs above the sea" and the pier's own edge label says
+   "climb the path", but the frame the player arrives into showed a shadowed
+   gap: the cut's treads, the two steles and the right wall all sunk in
+   dusk-flat black — the first thing the island shows after the pier. Every
+   other outdoor island view wears the look page's one warm light ("the
+   decoration and the pier lantern keeps the island's one warm light"): the
+   pier's lantern, the landing's, the stair foot's two. The cut never got
+   one, so the #8687 wash law (the lantern's glass carries its PointLight as
+   a child, breathing the stone under it) had nothing to breathe on here.
+   **SHIPPED (#10987, scout round 30, slot d)**: the lantern stands at the
+   cut's shoulder, between marker3's stele and the first tread, its wash
+   riding under the #8687 law across the treads, the stele and the right wall
+   the arrival frame already carries. A new DEV-only `isleLanterns()` census
+   hook counts the emissive glass with a child point light per view group,
+   and `mystviewcheck` grows the law leg: `dock`, `cliffPath`, `landing`,
+   `stairTop` each carry >= 1 lantern — a promised view cannot ship lightless
+   again. (The beach is the law's one exception by design: its frame carries
+   the sea's bounce and its promise is the boat, not a path.) Verified:
+   `mystviewcheck` 117/117 (the four new lantern legs over the old 113),
+   `mystcheck` 1246/0 (state untouched), `mysttapcheck` 42/42, and the beat
+   legs — the desktop and phone full runs on real input both ending `atrus`,
+   the cut's arrival frame now wearing its light.
+
+2. **The rotted boat the beach's caption promises reads as a featureless
+   lump — a seven-sided cylinder and a stick, no stem, stern, ribs or keel.**
+   The beach's caption is "The beach below the cliffs — a rotted boat", the
+   cliff path's edge label says "the wrecked boat on the beach", and the
+   beach's expect law holds the boat landmark in frame — but the world's
+   answer is one rotated seven-sided cylinder with a 2.6-unit mast stick: no
+   hull ribs, no stem, no stern post, no keel line, no fittings for the rot
+   to grip. Under the dusk light it reads as a sand-colored boulder with a
+   shadow. The #10777 gallery precedent (prose vs world — the same class as
+   round 29's gap 1) says the dressing belongs to the world, not only to the
+   message. Recorded for the ladder, not shipped (one game change per
+   session).
+
 Scout notes (SCOUT MYST rotation #29, #10777, slot c, 2026-12-24): found: 2
 
 Played as a player on desktop (1280×720, real keys and real mouse) and phone
