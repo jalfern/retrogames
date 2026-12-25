@@ -184,9 +184,22 @@ for (const g of games) {
         continue
     }
     if (CORRIDOR(src)) {
-        rep.check(`${g}: corridor pill centres the pad gap and rides --sab (#3960)`,
-            /transform: 'translateX\(-50%\)'/.test(src)
-            && /bottom: 'calc\(2rem \+ var\(--sab, 0px\)\)'/.test(src))
+        // #11187 (scout r29): the corridor's base was the footer's own 2rem
+        // anchor — measured 844×390, the pill painted 38×44px over the
+        // JALFERN.COM / SSX footer line. With lift room it docks at 5.25rem,
+        // the clear strip between the footer text (top 4.875rem) and the
+        // compact meter / TILT trick row; below 321px of height the strip does
+        // not exist and the base anchor stays. Horizontally the corridor
+        // follows the pad-type chip's home (corridorLeft): centred while the
+        // chip top-docks, 9rem right of centre while it bottom-docks into the
+        // corridor (the TILT arm, measured x361..482 y269..291 at 844×390).
+        // The pin reads the corridor object itself (marker -> ? { ... }) plus
+        // the two anchor consts, so the stick branch's 2rem literal can never
+        // pass for the corridor and a silent revert goes red.
+        rep.check(`${g}: corridor pill centres the pad gap, rides --sab and clears the footer band (#3960, #11187)`,
+            /watch-wrapper-corridor \*\/\s*\? \{ left: corridorLeft, transform: 'translateX\(-50%\)', bottom: corridorBottom \}/.test(src)
+            && /const corridorLeft = `calc\(50% \+ \$\{!chipDocked && liftRoom \? 9 : 4\.5\}rem\)`/.test(src)
+            && /const corridorBottom = `calc\(\$\{liftRoom \? 5\.25 : 2\}rem \+ var\(--sab, 0px\)\)`/.test(src))
         continue
     }
     if (HUDDOCKED.includes(g)) {
