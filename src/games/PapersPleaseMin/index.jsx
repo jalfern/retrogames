@@ -148,6 +148,13 @@ const PapersPleaseMinGame = () => {
         let insp = null
         let banner = null           // {text, sub, month, ticks}
         let settle = 0            // #1891 PAPER WEIGHT — drop/settle counter for new papers
+        // #11217 THE DIAL HOLDS ITS READ — one source for what the scale shows:
+        // while the judged head's stamped passport rides the counter (the ink
+        // window AND the #2021 citation pin), the dial keeps THAT head's weight;
+        // it flips to the next entrant only when the next papers land. paint()
+        // and the __ppTest.dial probe both read this, so the proof can't drift
+        // from the paint.
+        const dialHoldScale = () => !!(stamp && (stamp.ticks > 0 || (insp && insp.ticks > 0)))
         // #2072 HOLD TO INSPECT — decor only (like settle/banner): the sim
         // never sees it, so determinism and replay pins stand untouched.
         // A press that lands on the passport's photo does NOT stamp — it is
@@ -237,7 +244,8 @@ const PapersPleaseMinGame = () => {
 
         const act = (action) => {
             if (screenRef.current !== 'play' || pausedRef.current || gs.end) return
-            const stamped = current(gs).applicant.person   // stamp the papers YOU just judged
+            const judgedNow = current(gs)                  // the head whose papers the stamp lands on
+            const stamped = judgedNow.applicant.person     // stamp the papers YOU just judged
             const before = gs.strikes
             const paidBefore = gs.paidToday
             settle = 0 // #1891 a fresh stamp interrupts any settling — the frame and the document must sit exactly still while the stamp holds
@@ -249,7 +257,7 @@ const PapersPleaseMinGame = () => {
                 // a stamp was never pressed. The gold/red ok-color of the
                 // witness says whether the sheet had his name; the mark is the
                 // booth's record that the guards took him.
-                stamp = { ok: gs.last?.ok, why: gs.last?.why, verdict: action, action, person: stamped, ticks: 30 }
+                stamp = { ok: gs.last?.ok, why: gs.last?.why, verdict: action, action, person: stamped, scale: judgedNow.applicant.scale, ticks: 30 }
                 // #2021 snapshot the case the moment it stamps — the citation
                 // paints through the ink AND the pin, and a ruling without a
                 // witness (the clean admit) replaces the pin with silence.
@@ -1252,7 +1260,10 @@ const PapersPleaseMinGame = () => {
             }
             box(SCALE.x, SCALE.y, SCALE.w, SCALE.h, '#0f1420', '#4a5578')
             text('SCALE', SCALE.x + 48, SCALE.y + 12, 9, COL.text, 'center')
-            text(`${view.scale}KG`, SCALE.x + 48, SCALE.y + 26, 12, COL.gold, 'center')
+            // #11217 THE DIAL HOLDS ITS READ — the scale weighs the head whose
+            // papers are on the desk (see dialHoldScale): mid-read, the booth's
+            // truth instrument and the passport in your hands are the same person.
+            text(`${dialHoldScale() ? stamp.scale : view.scale}KG`, SCALE.x + 48, SCALE.y + 26, 12, COL.gold, 'center')
             // #1968 RENT AHEAD — on a rent night the booth prints tonight's
             // bill on the wall while you can still earn it away, in the
             // corridor under the SCALE box (paperscheck pins the corridor and
@@ -2431,6 +2442,14 @@ const PapersPleaseMinGame = () => {
                 // ink, and pins the LIFETIME: ink → pin → cleared when the
                 // next papers land.
                 evidencePaint: () => ({ ...(insp ? { witness: insp.witness, evidence: insp.evidence } : { witness: null, evidence: [] }), ok: !!gs.last?.ok, why: gs.last?.why || null, inked: !!(stamp && stamp.ticks > 0), pinned: !!insp && !(stamp && stamp.ticks > 0), pinTicks: insp ? insp.ticks : -1 }),
+                // #11217 THE DIAL: what paint() draws on the scale right now,
+                // plus the live sim weight it would flip to. Through a stamp or
+                // citation pin `shown` must be the judged head's generated
+                // weight — papersplay pins it against genWeek's truth.
+                dial: () => {
+                    const { view } = current(gs)
+                    return { shown: dialHoldScale() ? stamp.scale : view.scale, live: view.scale, holding: dialHoldScale(), idx: gs.idx }
+                },
                 // #1891 PAPER WEIGHT: the live settle offset (negative while
                 // new papers drop, 0 at rest) + the law's start value, so the
                 // gate can prove a drop actually ran.

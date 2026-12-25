@@ -148,7 +148,11 @@ const CORRIDOR = (src) => /watch-wrapper-corridor/.test(src)
 // left:'50%' AND the translateX(-50%) must ALL be present, and the centred
 // rect is still fit-checked + PAUSE-checked per viewport below — so dropping
 // any single part lands in the failed branch, never a silent hole.
-const CENTERED = ['TalkMeDown', 'PrinceOfPersiaEx']
+// #11227: ViperPit's canvas HUD owns BOTH top corners (the fighter nameplate
+// row), so the fleet's top-right dock painted the P2 name + tagline out at
+// every viewport taller than ~484px; the centred zone under the round timer
+// is the only corner-free anchor its HUD leaves.
+const CENTERED = ['TalkMeDown', 'PrinceOfPersiaEx', 'ViperPit']
 let worstChromeGap = Infinity, worstChromeGame = ''
 let worstPadsGap = Infinity, worstPadsGame = ''
 for (const g of games) {

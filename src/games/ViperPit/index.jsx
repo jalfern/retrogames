@@ -1562,7 +1562,12 @@ const ViperPitGame = () => {
             {/* #1637 b30 WATCH — seat 1 fights on its fighter's own ladder tier. */}
             {screen === 'play' && watching && <WatchToast className="absolute z-50" />}
             {screen === 'play' && !paused && !desync && (
-                <div className="absolute pointer-events-auto z-50" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                // #11227 — top-centre, not top-right: the canvas HUD owns both
+                // top corners (the fighter nameplate row), and the fleet's dock
+                // sat exactly on P2's name + tagline. The #3982 centred
+                // placement keeps the pill clear of PAUSE/PADS and the 8rem
+                // toast, under the round timer — the one zone no corner takes.
+                <div className="absolute pointer-events-auto z-50" style={{ top: 'calc(4.75rem + var(--sat, 0px))', left: '50%', transform: 'translateX(-50%)' }}>
                     <WatchButton on={watching} />
                 </div>
             )}
