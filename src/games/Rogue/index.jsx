@@ -1068,7 +1068,12 @@ export default function RogueGame() {
       <div style={{
         padding: '1px calc(6px + var(--rail-w, 0px))', flexShrink: 0, // #5272: clear the left rail
         paddingRight: 'calc(124px + var(--sar, 0px) + var(--rail-w, 0px))', // clear the fixed WATCH pill (112px min + 0.75rem inset) + right rail
-        color: PHOS_BRIGHT, fontSize: isMobile ? 11 : 13, lineHeight: '18px',
+        // #11209: the message line is a terminal line, not app chrome — it
+        // grows with the tube's character cell (charH) and never shrinks
+        // below the old desktop floor, so the voice stays the same size as
+        // the glyphs it narrates at every viewport.
+        color: PHOS_BRIGHT, fontSize: isMobile ? 11 : Math.max(13, Math.round(13 * mapScale)),
+        lineHeight: isMobile ? '18px' : `${Math.max(18, Math.round(charH))}px`,
         overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis',
       }}>
         {lastMsg || '\u00A0'}
@@ -1120,7 +1125,12 @@ export default function RogueGame() {
       {/* Status bar */}
       <div style={{
         padding: '1px calc(6px + var(--rail-w, 0px))', flexShrink: 0, // #5272: clear both rails
-        color: PHOS_STRUCT, fontSize: isMobile ? 10 : 12, lineHeight: '18px',
+        // #11209: the status bar was the dimmest, smallest text in the frame
+        // while carrying the lifeline (Hp, Dlvl, hunger) — the original kept
+        // it a full-width terminal line as bright as the dungeon. Same
+        // character-cell scaling as the message line, bright phosphor.
+        color: PHOS_BRIGHT, fontSize: isMobile ? 10 : Math.max(12, Math.round(12 * mapScale)),
+        lineHeight: isMobile ? '18px' : `${Math.max(18, Math.round(charH))}px`,
         borderTop: '1px solid #222', overflow: 'hidden', whiteSpace: 'nowrap',
       }}>
         {statusStr}
