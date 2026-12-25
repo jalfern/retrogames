@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { STAGE_END, STAGE_END2, STAGE_END3, STAGE_END4, CORE_Y, W, POD, OPT, DUEL, STING, GOND, CRAWL, WAVES, WAVES2, WAVES3, WAVES_SECOND, HEAT_AT, DOBK, DOBK_ALT, DOBK_BEYOND, DOBK_SNAKE, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, PORTAL, scheduleFor, escalate, fireGap, makeGame, step, autopilot, demoPad, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, spawnCrawler, gondOrbList, COLONY, colCeilY, colFloorY, openPortal, startLeg2Alt, startLeg3Alt, snakeParts } from '../src/games/RType/sim.js'
+import { STAGE_END, STAGE_END2, STAGE_END3, STAGE_END4, CORE_Y, W, POD, OPT, DUEL, STING, GOND, CRAWL, WAVES, WAVES2, WAVES3, WAVES_SECOND, HEAT_AT, DOBK, DOBK_ALT, DOBK_BEYOND, DOBK_SNAKE, CYST, CYST_SNAKE, cystParts, cystRockEdge, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, PORTAL, scheduleFor, escalate, fireGap, makeGame, step, autopilot, demoPad, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, spawnCrawler, gondOrbList, COLONY, colCeilY, colFloorY, openPortal, startLeg2Alt, startLeg3Alt, snakeParts } from '../src/games/RType/sim.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -5178,6 +5178,21 @@ if (MUTANT) {
                     : null
             },
         },
+        {
+            name: 'timeout-deaf', // #11116: the cave wall's clock stops — the timeout floor is gone
+            anchor: "cyst.t -= 1",
+            plant: "cyst.t -= 0 /* MUTANT(timeout-deaf): the cabinet's clock never counts */",
+            harm: async (mod) => {
+                const gs = mod.makeGame(5)
+                gs.leg = 2; gs.route = 1; gs.camX = mod.STAGE_END2; gs.legAt = gs.tick
+                mod.step(gs, {}); gs.events.length = 0
+                gs.ship.inv = 999999 // the hull lives; nobody shoots — only the clock can end this
+                for (let i = 0; i < 3700 && gs.leg === 2; i++) { mod.step(gs, {}); gs.events.length = 0 }
+                return gs.cyst !== null && gs.leg === 2
+                    ? "HARM NAMED: the cabinet's clock never counts — a pilot who cannot kill the eye is stuck in the cave forever; the timeout floor that pays 10000 and a life and hands the run to leg 3 is gone, and the winnable measure collapses to a knife-edge"
+                    : null
+            },
+        },
     ]
     for (const p of plants) {
         if (!src.includes(p.anchor)) { console.error(`MUTANT anchor (${p.name}) missing — sim moved; the plant must be re-anchored`); process.exit(2) }
@@ -5259,6 +5274,10 @@ if (MUTANT) {
     // #9855 moved again: the pod's leg-1 entry rode 940 -> 850 (the 940 entry
     // sat past the Phase-1 lock and never fired — a ghost); 850 lands at tick
     // ~1888, still past the pin window — the marks are unchanged.
+    // #11116 re-recorded: the cave wall joined the hash (one mix whether it
+    // stands or not — mix(0) still turns the mixer). The stream probe says the
+    // autopilot's flight is byte-identical to main's at every pin tick: the
+    // marks moved with the hash, the road did not move with the fork.
     const gs = makeGame(1)
     const marks = {}
     while (gs.tick < 1500 && gs.mode === 'play') {
@@ -5267,8 +5286,8 @@ if (MUTANT) {
         if ([300, 600, 900, 1200, 1500].includes(gs.tick)) marks[gs.tick] = stateHash(gs)
     }
     r.check('#8493 the straight road is byte-identical — the fork leaks nothing into the pinned stream',
-        marks[300] === 3117630515 && marks[600] === 42699628 && marks[900] === 3597573913 &&
-        marks[1200] === 2429630602 && marks[1500] === 4082223639,
+        marks[300] === 3130285129 && marks[600] === 1840020228 && marks[900] === 2837738587 &&
+        marks[1200] === 2203844926 && marks[1500] === 549528117,
         JSON.stringify(marks))
 }
 
@@ -5302,27 +5321,32 @@ if (MUTANT) {
 
 {
     // The hidden road's own field, measured by flying it: slab bands with
-    // mounted guns ride the lane, the mob hunts from behind, and the fortress
-    // arrives mid-gape — its vents already cycling when it locks.
+    // mounted guns ride the lane, the mob hunts from behind, and the cave wall
+    // arrives mid-gape — #11116 gave the taken road's leg 2 its own gate: the
+    // fortress duel was the straight road's; the road's leg ends at the Cyst,
+    // its lid already cycling when it locks. The gape grammar is the proof the
+    // clock runs: the eye cannot be shot before it opens, so a fight that
+    // reached the wall always shows closed -> opening -> open.
     const gs = makeGame(5)
     gs.route = 1
     startLeg2Alt(gs)
     r.check('#8493 the hidden road runs its own table — slab bands, the rear hunt and the standing duel are authored',
         gs.routeSky === 1 && gs.schedule.some((w) => w.seg) && gs.schedule.some((w) => w.rear) && gs.schedule.some((w) => w.dlc),
         `sky=${gs.routeSky} segs=${gs.schedule.filter((w) => w.seg).length} rears=${gs.schedule.filter((w) => w.rear).length} dlcs=${gs.schedule.filter((w) => w.dlc).length}`)
-    let sawSlab = 0, sawGun = 0, sawCrawler = 0, mouths = ''
+    let sawSlab = 0, sawGun = 0, sawCrawler = 0, sawCyst = false
+    const lids = new Set()
     for (let i = 0; i < 3000 && gs.mode === 'play' && gs.leg === 2; i++) {
         step(gs, autopilot(gs))
         gs.events.length = 0
         sawSlab = Math.max(sawSlab, gs.enemies.filter((e) => e.kind === 'hullseg' && !e.wall && e.hp === Infinity).length)
         sawGun = Math.max(sawGun, gs.enemies.filter((e) => e.kind === 'turret' && typeof e.on === 'number').length)
         sawCrawler = Math.max(sawCrawler, gs.enemies.filter((e) => e.kind === 'crawler').length)
-        if (gs.p2 && !mouths) mouths = gs.p2.cores.map((c) => c.mouth).join(',')
+        if (gs.cyst) { sawCyst = true; lids.add(gs.cyst.lid) }
         if (gs.leg === 3) break
     }
-    r.check('#8493 the hidden road carries its own field — slabs with guns ride the lane, the mob hunts from behind, the fortress arrives mid-gape',
-        sawSlab > 0 && sawGun > 0 && sawCrawler > 0 && mouths === 'open,opening',
-        `slab=${sawSlab} guns=${sawGun} crawlers=${sawCrawler} mouths=${mouths}`)
+    r.check('#8493/#11116 the hidden road carries its own field — slabs with guns ride the lane, the mob hunts from behind, the cave wall arrives mid-gape with its lid cycling',
+        sawSlab > 0 && sawGun > 0 && sawCrawler > 0 && sawCyst && lids.has('opening') && lids.has('open'),
+        `slab=${sawSlab} guns=${sawGun} crawlers=${sawCrawler} cyst=${sawCyst} lids=${[...lids].join(',')}`)
 }
 
 {
@@ -5339,6 +5363,247 @@ if (MUTANT) {
     }
     r.check('#8493 the hidden road is winnable on its own measure — the gamble pays for at least one seed',
         cleared >= 1, `cleared ${cleared}/6`)
+}
+
+// ------------------------------------------- #11116 the cave wall ----------
+{ // THE CYST — the hidden road's leg-2 gate, the roster's first boss: the wall
+  // seals the field face-to-sky, the cabinet's clock counts from arrival, the
+  // eye runs its lid (the open bulb is the only door), and one snake at a time
+  // sorts from the shafts to orbit the ellipse. Zero rng: every law below is
+  // tick arithmetic on the cyst's own clocks — the same grammar the DOBK rig
+  // pins for the walking gate, in stone.
+    const wall = (seed = 5) => { // the DOBK rig's pattern, local: plant the wall first
+        const gs = makeGame(seed)
+        gs.leg = 2; gs.route = 1; gs.camX = STAGE_END2; gs.legAt = gs.tick
+        step(gs, {}); gs.events.length = 0
+        gs.ship.inv = 999999 // the rig's hull is pinned; a death pause would freeze the clocks
+        return gs
+    }
+    const gs = wall()
+    r.check('#11116: the taken road’s leg 2 locks onto the cave wall',
+        !!gs.cyst && gs.camLock === true && gs.route === 1,
+        `cyst=${!!gs.cyst} camLock=${gs.camLock} route=${gs.route}`)
+    r.check('#11116: the wall plants at the face plane, where the lock ended',
+        gs.cyst.x === STAGE_END2 + CYST.face && gs.cyst.hp === Math.round(CYST.hp * gs.hpMul) && gs.cyst.t === CYST.timeout - 1,
+        `x-cam=${gs.cyst.x - gs.camX} hp=${gs.cyst.hp}/${gs.cyst.max} t=${gs.cyst.t}`)
+    // the straight road's leg 2 is untouched: route 0 still answers at the fortress
+    const g0 = makeGame(5)
+    g0.leg = 2; g0.camX = STAGE_END2; g0.legAt = g0.tick
+    step(g0, {})
+    r.check('#11116: the straight road’s leg 2 still ends at the fortress — the fork leaks nothing into it',
+        !!g0.p2 && !g0.cyst && g0.camLock === true, `p2=${!!g0.p2} cyst=${!!g0.cyst}`)
+    // the gape is telegraphed: closed 90, opening 30, open 150, closing 30 —
+    // the plant step runs the block once, so the marks land one tick early
+    {
+        const gl = wall()
+        const lids = []
+        let prev = gl.cyst.lid
+        for (let i = 0; i < 320; i++) {
+            step(gl, {}); gl.events.length = 0
+            if (gl.cyst && gl.cyst.lid !== prev) { lids.push(`${prev}->${gl.cyst.lid}@${i + 1}`); prev = gl.cyst.lid }
+        }
+        r.check('#11116: the gape reads before it speaks — the lid cycle on the cabinet’s clocks',
+            lids.join(',') === 'closed->opening@89,opening->open@119,open->closing@269,closing->closed@299',
+            lids.join(','))
+    }
+    // the sortie rotation: one snake at a time, hide 60, emerge 36, circle 260,
+    // return 36 — and the shaft turns with the sortie
+    {
+        const gso = wall()
+        const seen = []
+        let prev = gso.cyst.snake.state
+        for (let i = 0; i < 420; i++) {
+            step(gso, {}); gso.events.length = 0
+            if (gso.cyst && gso.cyst.snake.state !== prev) { seen.push(`${prev}->${gso.cyst.snake.state}@${i + 1}`); prev = gso.cyst.snake.state }
+        }
+        r.check('#11116: the sortie rotation — hide, emerge, circle, return, on the cabinet’s clocks',
+            seen.join(',') === 'hide->emerge@59,emerge->circle@95,circle->return@355,return->hide@391',
+            seen.join(','))
+        r.check('#11116: the rotation turns — the next sortie sorts from the next shaft',
+            gso.cyst.sortie === 1 && gso.cyst.sortie % 4 === 1, `sortie=${gso.cyst.sortie}`)
+    }
+    // the orbit: the head rides the ellipse about the shaft mouth, and the
+    // first volley lands 23 ticks into the circle (shotT = round(fireGap/2))
+    {
+        const go = wall()
+        let firstShot = -1
+        for (let i = 0; i < 140; i++) {
+            step(go, {})
+            if (firstShot < 0 && go.events.includes('cystsnakefire')) firstShot = i + 1
+            go.events.length = 0
+        }
+        const head = cystParts(go.cyst)[0]
+        const cx = go.cyst.x + CYST_SNAKE.cx
+        const onEllipse = Math.abs(Math.hypot((head.x - cx) / CYST_SNAKE.rx, (head.y - CYST.shaftY) / CYST_SNAKE.ry) - 1)
+        const segs = go.bullets.filter((b) => b.seg === 1)
+        r.check('#11116: the snake orbits the ellipse and fires aimed segments at the hull',
+            onEllipse < 0.05 && firstShot === 118 && segs.length > 0 && segs.every((b) => b.vx < 0),
+            `ellipse=${onEllipse.toFixed(3)} shot@${firstShot} segs=${segs.length}`)
+    }
+    // the tiers are the strategy book's: the red Helix breaks it in three, the
+    // charged beam in two, pod and laser wear it down; the wave clanks
+    {
+        const dealt = []
+        let tiersOk = true
+        for (const [shot, want] of [
+            [{ kind: 'f', crystal: 'r', size: 2 }, 3],
+            [{ kind: 'f', charged: true, size: 2 }, 2],
+            [{ kind: 'f', size: 1 }, 1],
+            [{ kind: 'l', size: 1 }, 1],
+            [{ kind: 'w' }, 0],
+        ]) {
+            const gt = wall()
+            gt.cyst.lid = 'open'; gt.cyst.lidT = 100
+            const hp0 = gt.cyst.hp
+            gt.shots.push({ id: gt.nextId++, ...shot, x: gt.cyst.x + CYST.eyeOut - CYST.eyeR - 2, y: CYST.shaftY, vx: 6, vy: 0 })
+            step(gt, {})
+            const d = gt.cyst ? hp0 - gt.cyst.hp : hp0 // a kill zeroes the pool
+            dealt.push(`${d}`)
+            if (d !== want) tiersOk = false
+        }
+        r.check('#11116: the tiers are the strategy book’s — red pod 3, charged 2, stream/lance 1, wave clanks',
+            tiersOk, `dealt ${dealt.join('/')}`)
+    }
+    // the wall is a barrier, not a grinder: the hull is clamped short of the
+    // face, and the sealed rock eats the stream whole (it rings and dies)
+    {
+        const gc = wall()
+        gc.ship.x = gc.cyst.x + 50 // deep inside the rock
+        step(gc, {})
+        r.check('#11116: the wall is a barrier — the hull cannot reach the face',
+            gc.ship.x === gc.cyst.x - 24, `x-cyst=${gc.ship.x - gc.cyst.x}`)
+    }
+    {
+        const ge = wall()
+        ge.cyst.lid = 'closed'; ge.cyst.lidT = 50
+        ge.shots.push({ id: ge.nextId++, kind: 'f', x: ge.cyst.x - 30, y: CYST.shaftY, vx: 6, vy: 0, size: 1 })
+        const sid = ge.shots[ge.shots.length - 1].id
+        let eaten = -1, clank = false
+        for (let i = 0; i < 12 && eaten < 0; i++) {
+            step(ge, {})
+            if (ge.events.includes('clank')) clank = true
+            if (!ge.shots.some((q) => q.id === sid)) eaten = i + 1
+            ge.events.length = 0
+        }
+        r.check('#11116: the sealed rock eats the stream whole — it rings and dies, the hp untouched',
+            eaten > 0 && clank && ge.cyst.hp === ge.cyst.max, `@${eaten} clank=${clank}`)
+    }
+    // the orbit bites: a hull standing at the ellipse's left vertex — where the
+    // head dwells — is ground, and the reason names the snake
+    {
+        const gb = wall()
+        for (let i = 0; i < 200; i++) { step(gb, {}); gb.events.length = 0 } // deep into the orbit
+        gb.ship.inv = 0
+        gb.ship.x = gb.cyst.x + CYST_SNAKE.cx - CYST_SNAKE.rx
+        gb.ship.y = CYST.shaftY
+        for (let i = 0; i < 40 && !gb.ship.dead; i++) {
+            step(gb, {})
+            gb.bullets.length = 0 // the orbit's fire must not steal the kill: contact only
+            gb.events.length = 0
+        }
+        r.check('#11116: the orbit bites — a hull in the snake’s path is ground, and the reason names it',
+            gb.ship.dead && gb.lastDeath === 'snake', `dead=${gb.ship.dead} why=${gb.lastDeath}`)
+    }
+    // the rock boundary is ONE helper both laws read — what is drawn is what
+    // bites: the slides clip at the shaft's mouth, the orbit clips nothing
+    {
+        const gk = wall()
+        for (let i = 0; i < 70; i++) { step(gk, {}); gk.events.length = 0 } // into emerge
+        const mouth = gk.cyst.x + CYST.shafts[gk.cyst.sortie % 4] + CYST.shaftR
+        for (let i = 0; i < 30; i++) { step(gk, {}); gk.events.length = 0 } // into circle
+        const vis = cystParts(gk.cyst).filter((p) => p.x <= cystRockEdge(gk.cyst)).length
+        r.check('#11116: the rock boundary is one law — the slide clips at the mouth, the orbit is open sky',
+            cystRockEdge({ ...gk.cyst, snake: { ...gk.cyst.snake, state: 'emerge' } }) === mouth &&
+            gk.cyst.snake.state === 'circle' && cystRockEdge(gk.cyst) === Infinity && vis === CYST_SNAKE.segs + 1,
+            `mouth=${mouth} st=${gk.cyst.snake.state} vis=${vis}`)
+    }
+    // the timeout law: the cabinet's clock pays 10000 and a life, and hands the
+    // run to the bridgehead exactly like a kill
+    {
+        const gt = wall()
+        const score0 = gt.score, lives0 = gt.lives
+        gt.cyst.t = 3
+        for (let i = 0; i < 3; i++) step(gt, {})
+        r.check('#11116: the cabinet’s clock pays — the timeout buys 10000 and a life',
+            gt.score === score0 + CYST.timeoutScore && gt.lives === lives0 + 1 &&
+            gt.events.includes('cysttimeout') && gt.events.includes('1up'),
+            `d=${gt.score - score0} lives+${gt.lives - lives0}`)
+        r.check('#11116: the timeout hands the run to the bridgehead like a kill',
+            gt.leg === 3 && gt.cyst === null && gt.events.includes('leg3alt'),
+            `leg=${gt.leg} cyst=${!!gt.cyst}`)
+    }
+    // the kill: a stream into the open socket starts the cascade, and the
+    // cascade hands the run over
+    {
+        const gkd = wall()
+        gkd.cyst.hp = 1
+        gkd.cyst.lid = 'open'; gkd.cyst.lidT = 100
+        gkd.shots.push({ id: gkd.nextId++, kind: 'f', x: gkd.cyst.x + CYST.eyeOut - CYST.eyeR - 2, y: CYST.shaftY, vx: 6, vy: 0, size: 1 })
+        step(gkd, {})
+        r.check('#11116: the stream into the open socket kills — the eye pays 2500 and begins to fall',
+            gkd.cyst.dyingT === 240 && gkd.score === CYST.score &&
+            gkd.events.includes('cystdie') && gkd.events.includes('bigboom'),
+            `dyingT=${gkd.cyst.dyingT} s=${gkd.score}`)
+        for (let i = 0; i < 250; i++) { step(gkd, {}); gkd.events.length = 0 }
+        r.check('#11116: the cascade hands the run to the bridgehead',
+            gkd.leg === 3 && gkd.cyst === null, `leg=${gkd.leg}`)
+    }
+    // the wall spends no rng, and it is sim truth: two identical runs hash
+    // equal step for step, and the pool rides the hash
+    {
+        const run = () => {
+            const g = wall(7)
+            const hashes = []
+            for (let i = 0; i < 400; i++) { step(g, {}); hashes.push(stateHash(g)) }
+            return hashes
+        }
+        const hA = run(), hB = run()
+        r.check('#11116: the wall spends no rng — two identical runs hash equal, step for step',
+            hA.length === 400 && hA.every((h, i) => h === hB[i]), `n=${hA.length}`)
+        const hC = wall(7)
+        hC.cyst.hp -= 1
+        r.check('#11116: the wall is sim truth — stateHash covers the cyst',
+            stateHash(hC) !== stateHash(wall(7)), `${stateHash(hC)} vs ${stateHash(wall(7))}`)
+    }
+    // the death pause is mercy: the wall's clock waits while the hull burns
+    {
+        const gz = wall()
+        gz.ship.dead = true; gz.dyingT = 30
+        const t0 = gz.cyst.t
+        for (let i = 0; i < 10; i++) step(gz, {})
+        r.check('#11116: the death pause is mercy — the wall’s clock waits',
+            gz.cyst.t === t0, `t=${gz.cyst.t} vs ${t0}`)
+    }
+    // the wiring (static): the splice is the road's own, and the rock boundary
+    // is one helper the bite law and the draw layer both read
+    {
+        const src = readFileSync(SIM, 'utf8')
+        const artSrc = readFileSync(ART, 'utf8')
+        r.check('#11116: the splice is the road’s own — route 1 answers at the cave wall, route 0 at the fortress',
+            /else if \(gs\.leg === 2\) \{ if \(gs\.route === 1\) startCyst\(gs\); else startPhase2\(gs\) \}/.test(src),
+            'leg-2 splice')
+        r.check('#11116: what is drawn is what bites — the rock boundary is one helper both laws read',
+            /export function cystRockEdge/.test(src) && /cystRockEdge\(cyst\)/.test(artSrc),
+            'cystRockEdge: sim export + art read')
+    }
+}
+
+{ // the water: the honest autopilot flies the fight and the eye dies to the
+  // stream — the gape window is the door and the brain aims at the socket's
+  // line. The fight spends no rng, so every seed lands the same kill: one
+  // measurement, not a lottery.
+    let killed = 0
+    for (let seed = 1; seed <= 6; seed++) {
+        const g = makeGame(seed)
+        g.leg = 2; g.route = 1; g.camX = STAGE_END2; g.legAt = g.tick
+        step(g, {}); g.events.length = 0
+        g.ship.inv = 999999
+        let t = 0
+        while (t < 600 && g.leg === 2) { step(g, autopilot(g)); g.events.length = 0; t++ }
+        if (g.leg === 3 && g.cyst === null && g.score === CYST.score) killed++
+    }
+    r.check('#11116: the eye dies to the honest stream — the autopilot kills it on every seed inside the window',
+        killed === 6, `killed ${killed}/6`)
 }
 
 {
