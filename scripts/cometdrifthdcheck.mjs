@@ -1967,8 +1967,12 @@ console.log('the off-road stall lesson (#8751, Node half):')
     // scout round 19): v crosses the old walking-speed line every few ticks, so
     // a hard reset never reached 90 consecutive — the lesson and the touch
     // door behind it stayed dark while the run died in the sand.
+    // The mutants plant on disk; this block must run against the PLANTED sim,
+    // so it takes a fresh cache-busted import (the #8572 block's pattern) —
+    // the static import at the top of the file predates the plant.
+    const S = await import('file://' + SIM + '?t=' + (Date.now() + 11164))
     const wrapA = (x) => { while (x > Math.PI) x -= 2 * Math.PI; while (x < -Math.PI) x += 2 * Math.PI; return x }
-    const g = makeGame(7)
+    const g = S.makeGame(7)
     g.phase = 'race'; g.count = 0
     // isolate the law: rivals finished, parked on the grid — a passing rival
     // would kartBump the re-seated kart off the centerline and muddy the proof
@@ -1986,7 +1990,7 @@ console.log('the off-road stall lesson (#8751, Node half):')
         // Accumulation runs on 7 of 9 ticks (v < 2.5), so the 90th accumulating
         // tick is i=113 and the 240th is i=307 — exact, or the proof is loose.
         pinV(1.2 + (i % 9) * 0.2)
-        step(g, { u: true }); evs.push(...g.events.splice(0))
+        S.step(g, { u: true }); evs.push(...g.events.splice(0))
         if (fired < 0 && g.stuckHint === 1) fired = i
         if (evs.some((e) => e.e === 'sandRescue')) rescued = i
     }
