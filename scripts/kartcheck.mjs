@@ -839,6 +839,33 @@ console.log('— mini-turbo hop (#7087) —')
     check('crossing the line off-checkpoints banks nothing', k.lap === lapBefore || k.cp === 7,
         `lap ${k.lap} cp ${k.cp.toString(2)}`)
 }
+{
+    // #11184: the first-lap place chip. Fresh grid, the CPUs race themselves:
+    // the first kart to cross the start line must rank FIRST while the rest
+    // are still on the straight behind it — and the crossing must still be
+    // UN-BANKED (lap 0): the chip is ordering, the bank gate stays pinned
+    // above. This is the inversion a player saw at the start of every race.
+    const g5 = makeGame()
+    g5.phase = 'race'
+    let cross = null
+    for (let i = 0; i < 60 * 20 && !cross; i++) {
+        step(g5, {})
+        for (const k of g5.karts) {
+            if (k.lap === 0 && !k.finished && T.pts[k.idx].s < 600) { cross = k; break }
+        }
+    }
+    check('first-lap chip: the crosser ranks ahead of the start straight (#11184)',
+        !!cross && cross.place === 1 && cross.lap === 0,
+        cross ? `${cross.name} pl${cross.place} lap ${cross.lap} s ${T.pts[cross.idx].s.toFixed(0)}` : 'nobody crossed in 20 s')
+    if (cross) {
+        // the window holds: 15 ticks later the crosser is still first and
+        // still un-banked — the chip is not a one-tick artifact
+        for (let i = 0; i < 15; i++) step(g5, {})
+        check('the crosser keeps place 1 through the un-banked window (#11184)',
+            cross.place === 1 && cross.lap === 0 && cross.crossed === true,
+            `pl${cross.place} lap ${cross.lap} crossed ${cross.crossed}`)
+    }
+}
 
 console.log('— art (#226: the SNES redraw) —')
 // the road is the whole point of #226: it must be GREY asphalt, not the old
