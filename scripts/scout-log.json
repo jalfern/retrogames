@@ -512,5 +512,13 @@
     "issues": [
       "#11195"
     ]
+  },
+  "Excitebike": {
+    "last": "2026-12-25T20:05:00Z",
+    "found": 4,
+    "note": "scout round 1 (slot e, #11216): played as a player — attract + full desktop run on real keys (exciteplay 165/165, 0 pageerrors) + phone 390x844 real touch, held against the 1984 original and docs/ART.md. Top gap built same session: SELECTION A — the solo run (splash M/MODE fork, no pack, measured targets on the HUD, over-screen verdict; excitecheck +17). Three open: the phone ride is untaught (floating stick, static hold = zero throttle, README's arrows don't exist), the design bay stamps six kinds against the original's nineteen elements, the phone splash header stacks the game name three times.",
+    "issues": [
+      "#11216"
+    ]
   }
 }
