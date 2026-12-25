@@ -181,9 +181,9 @@
     ]
   },
   "Myst": {
-    "last": "2026-12-25T12:21:28Z",
-    "found": 0,
-    "note": "Round 31 as a player, desktop 1280x720 and phone 390x844, five Chrome legs with 0 pageerrors: all 27 nodes swept and read as the look page, all nine panel kinds (fore/markers setter, safe, red+blue book, star, sphere, soundbook, spectator, wheel, gears, switches) open and render at both sizes, both trap books fly their own colour (sirrus red, achenar cobalt) and land their endings, the rocket ride climbs to surface/landed, pause and the phone carry-chip row read clean. No new player-visible gap; the cliffPath teal floor is the sea below the cut by design (#838).",
+    "last": "2026-12-25T18:20:00Z",
+    "found": 1,
+    "note": "Round 32 as a player, desktop 1280x720 and phone 390x844/844x390, six Chrome pages watched for pageerrors — zero: discovery-only journey (cursor sweep + click-everything from the arrival pose, no solves) over all 28 nodes, the safe dials as the panel's own DOM buttons, the phone press-cue law probed press-by-press. Found: the cabin shelf's voice promised eight glowing link markers while the world wore four plain cubes and nothing glowed, ever — shipped four etched Age stones whose sigils light per the save (updateLinkStones, the #7937 stele law on stone) with the voice counting the same set; mystcheck 1249/0, mystviewcheck 131/131, prove-red at both teeth. Ruled out: centroid dead-clicks (ray retest answered every pixel), desktop cursor silence (#7896 law), the ride's silent clicks (630-tick cinematic), a phone node mixing that never reproduced under a twelve-press trace.",
     "issues": [
       "#10011",
       "#10012",
@@ -199,7 +199,8 @@
       "#10702",
       "#10777",
       "#10987",
-      "#11117"
+      "#11117",
+      "#11193"
     ]
   },
   "BigLoop": {
