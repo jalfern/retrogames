@@ -2617,6 +2617,57 @@ const TidalRushGame = () => {
                 if (hud.gateThen) hud.gateThen.textContent = g1 && !narrowUI ? `  ·  ${fmtGate(g1)}` : ''
                 hud.gate.style.color = g0.color === 'red' ? '#ff8d80' : '#ffe08a'
             }
+            // #10985 scout r19: the way-home marker — the next gate projected
+            // through the eye. While the gate is ON SCREEN and near, the buoy
+            // itself is the guide and the marker sleeps; off the designed line,
+            // behind a headland, or beyond reading distance the chevron wakes at
+            // the frame's edge, points through the water at the gate and carries
+            // the distance in metres. Wrong way reads honestly: the chevron sits
+            // behind you and the hull turns around. The colour is the gate's own
+            // (#10104's chip vocabulary). Render-only — the sim, the laws and
+            // the hash never see a chevron (#10755's law).
+            if (hud.guide) {
+                const giG = p.judged.findIndex((j) => j === 0)
+                let gShow = false
+                if (giG >= 0 && screenRef.current === 'play') {
+                    const g0 = gs.course.gates[giG]
+                    const bm = buoys[giG]
+                    // project the buoy's live water position, lifted to gantry
+                    // height — the marker points at what the player must read
+                    _v3j.set(bm ? bm.position.x : g0.x, (bm ? bm.position.y : 0) + 2.4, bm ? bm.position.z : g0.z).project(camera)
+                    const behind = _v3j.z > 1
+                    const onScreen = !behind && _v3j.z >= -1 && Math.abs(_v3j.x) <= 1 && Math.abs(_v3j.y) <= 1
+                    const dist = Math.hypot(g0.x - p.x, g0.z - p.z)
+                    // reading distance follows the squall at Kai's hull like the
+                    // gates' own dim (#3191): a storm hides a buoy near 85 m, so
+                    // the marker wakes earlier than the sunny 130 m
+                    const readD = 130 - 45 * rainVis
+                    gShow = !onScreen || dist > readD
+                    if (gShow) {
+                        // behind the eye the projection flips through the lens —
+                        // un-flip it so the chevron points the way to TURN, not
+                        // the way the ghost appears (#6790's NDC law, edge-clamped)
+                        let sx = _v3j.x
+                        let sy = _v3j.y
+                        if (behind) { sx = -sx; sy = -sy }
+                        const m = 0.84
+                        const cx = Math.max(-m, Math.min(m, sx))
+                        const cy = Math.max(-m, Math.min(m, sy))
+                        const w = wrap.clientWidth
+                        const h = wrap.clientHeight
+                        hud.guide.style.left = `${(((cx + 1) / 2) * w).toFixed(1)}px`
+                        hud.guide.style.top = `${(((1 - cy) / 2) * h).toFixed(1)}px`
+                        hud.guide.style.color = g0.color === 'red' ? '#ff8d80' : '#ffe08a'
+                        hud.guide.style.opacity = '0.92'
+                        // screen-y runs down: the outward angle is atan2(-cy·h, cx·w),
+                        // and the glyph points north at rest — +90° seats it
+                        const deg = (Math.atan2(-cy * h, cx * w) * 180) / Math.PI + 90
+                        if (hud.guideArrow) hud.guideArrow.style.transform = `rotate(${deg.toFixed(1)}deg)`
+                        if (hud.guideD) hud.guideD.textContent = `${Math.round(dist)}m`
+                    }
+                }
+                if (!gShow) hud.guide.style.opacity = '0'
+            }
         }
 
         // #8016 item 1: the bay theme bed (AudioController.MUSIC.tidal). The
@@ -3716,6 +3767,20 @@ const TidalRushGame = () => {
                 {couchUI && !netUi && (
                     <div className="absolute top-0 bottom-0 pointer-events-none" style={{ left: '50%', width: 2, background: 'rgba(0,0,0,0.55)' }} />
                 )}
+                {/* #10985 scout r19: the way-home marker — off the designed line
+                    the bay went silent about the way back: no gate in frame for
+                    seconds, and the hint chip names the gate's colour and course
+                    side, never its direction from the hull. A chevron at the
+                    frame's edge points at the next gate through the water and
+                    carries the distance; it sleeps whenever the buoy itself is
+                    on screen and near. Render-only: the sim never sees a
+                    chevron (#10755's law), and the play HUD's fade carries it. */}
+                <div ref={setHud('guide')} data-hud="guide" className="absolute pointer-events-none" style={{ opacity: 0, left: 0, top: 0, transform: 'translate(-50%, -50%)', transition: 'opacity 200ms', willChange: 'left, top' }}>
+                    <svg ref={setHud('guideArrow')} width="30" height="30" viewBox="0 0 30 30" style={{ display: 'block' }}>
+                        <path d="M15 3 L27 25 L15 19 L3 25 Z" fill="currentColor" stroke="rgba(0,0,0,0.85)" strokeWidth="1.5" strokeLinejoin="round" />
+                    </svg>
+                    <div ref={setHud('guideD')} className="text-[10px] font-bold tracking-widest text-center" style={{ marginTop: -2, textShadow: '1px 1px 0 #000, 0 0 6px rgba(0,0,0,0.8)' }} />
+                </div>
                 {/* #3389: HUD rides the shared chrome down with the safe-area insets —
                     every pill positions with calc(x + var(--sat/sal/sar)); raw offsets let
                     ARCADE/FEEDBACK/PAUSE sit on the score column on notched phones. And at
