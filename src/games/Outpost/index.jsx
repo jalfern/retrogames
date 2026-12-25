@@ -665,7 +665,7 @@ const OutpostGame = () => {
                     the rail paints over the overlay, so the depth counter never showed
                     in play. Inset past the rails with the published --rail-w (#5160)
                     and wear the legend's shadow so the ledger reads on the rock. */}
-                <div className="absolute left-3 right-3 flex items-center gap-3 text-white font-mono text-xs" style={{ top: 'calc(6.5rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--rail-w, 0px))', right: 'calc(0.75rem + var(--rail-w, 0px))', textShadow: '0 1px 0 #000, 0 0 6px #000' }}>
+                <div className="absolute left-3 right-3 top-[calc(6.5rem+var(--sat,0px))] portrait:top-[calc(8rem+var(--sat,0px))] flex flex-wrap items-center gap-x-3 gap-y-1 text-white font-mono text-xs" style={{ left: 'calc(0.75rem + var(--rail-w, 0px))', right: 'calc(0.75rem + var(--rail-w, 0px))', textShadow: '0 1px 0 #000, 0 0 6px #000' }}>
                     <span ref={setHud('depth')} className="border border-yellow-300/60 text-yellow-200 px-2 py-0.5 rounded bg-black/40">DEPTH 1/3</span>
                     <span ref={setHud('dwarves')} className="text-blue-200">@4/4</span>
                     <span ref={setHud('food')} className="text-green-300">FOOD 6</span>
@@ -678,7 +678,7 @@ const OutpostGame = () => {
                     a dwarf at rest, gold @ is hauling, red @ is hungry (the sim's
                     own priority order). The cyan pile-digit stays the depot's ink
                     — outpostplay pins it (README: "a cyan count-digit"). */}
-                <div data-op-legend="1" className="absolute inset-x-0 bottom-2 text-center font-mono text-[11px] leading-4 text-white/70" style={{ textShadow: '0 1px 0 #000, 0 0 6px #000' }}>
+                <div data-op-legend="1" className="absolute inset-x-0 bottom-2 portrait:[bottom:calc(0.5rem+var(--vcpad-h,0px))] text-center font-mono text-[11px] leading-4 text-white/70" style={{ textShadow: '0 1px 0 #000, 0 0 6px #000' }}>
                     <span style={{ color: '#f2f5ff' }}>@</span> dwarf · <span style={{ color: '#ffd23e' }}>@</span> haul · <span style={{ color: '#ff5d5d' }}>@</span> hungry · <span style={{ color: '#7ddc5d' }}>o</span> crop · <span style={{ color: '#ffd23e' }}>&gt;</span> beacon · <span style={{ color: '#2f9e44' }}>*</span> bush · <span style={{ color: '#d8b23e' }}>%</span> ore · <span style={{ color: '#4ad7ff' }}>&amp;</span> depot · <span style={{ color: '#ff7d5d' }}>x</span> dig
                 </div>
             </div>

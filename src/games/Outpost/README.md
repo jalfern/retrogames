@@ -97,3 +97,21 @@ npm run outpostplay               # Chrome, real keys, pixels vs state
   the muscles; a tech tree is its own issue).
 - The autopilot's tunnel is shortest-first, not prettiest-first; you will
   see it drill straight through a seam instead of around a room.
+- **Phone portrait: the ledger row and the glyph legend sit under the
+  cabinet's own chrome.** At 390x844 the HUD chip row (DEPTH / @ / FOOD /
+  ORE / JOBS) is one un-wrapping line that runs out under the WATCH pill —
+  JOBS is the chip that gets clipped — and the bottom legend (`bottom-2`)
+  lands inside the 212px pad band, so the D-pad and the T / FIRE chips cover
+  "beacon" and "bush". A phone player cannot read the job queue or the whole
+  legend mid-run. **Built in this PR:** the row wraps instead of clipping and
+  the legend lifts above `--vcpad-h` (#8920's published pad band) on portrait;
+  desktop is byte-identical.
+- **The phone's only action verb is mislabelled.** The pad's A face reads
+  FIRE, but its verb is "post the selected job on the cursor" — nothing ever
+  fires. A phone player presses FIRE expecting a shot and designates instead;
+  the T (tool-cycle) face is the only correctly-worded button on the pad.
+- **A designation cannot be taken back.** dig / farm / pick / rally are
+  permanent once posted: a mis-tapped RALLY walks the whole colony toward the
+  beacon with no cancel, and a mis-dug tile stays claimed on the queue until
+  it resolves. The colony sims this one is modelled on let the foreman remove
+  a designation; here the first tap is the last word.
