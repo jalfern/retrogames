@@ -1674,6 +1674,18 @@ const GrindCityGame = () => {
         }
         hud.resumeFn.current = resumePending   // tap path from the attract chip JSX
 
+        // #10829 — THE CHIP RE-ARM: the race/pace/flow chips report through
+        // state() to EVERY drive whatever the cabinet's mode, so every reset
+        // re-arms all of them from one place. startGhost alone re-armed only
+        // in run mode; a free-mode reset let the last line's chip history
+        // bleed into the next drive's contract JSON (flow.calls, paceReads,
+        // raceOvertakeN, the race-tick pair).
+        const chipRearm = () => {
+            ghostAllTick = null; playerAllTick = null
+            prevGhostProx = false; ghostPingCd = 0
+            prevRaceLead = null; raceOvertakeN = 0; paceSamples.length = 0; wordSamples.length = 0; paceFlipTracker = null; paceFlip = null; paceFlipN = 0; flowCallTracker = null; flowLastCall = null; flowCallN = 0; flowPeakTier = 0; flowHolds = null; flowEcho = null   // slices 182/183/184/185/186/187/188/193/201 — one re-arm every reset shares: the race read + overtake counter, BOTH pace windows, the flip tone, the flow call, the flow gift's peak, the flow keep's held ticks, the resume echo and the race-tick pair
+        }
+
         // Arm the rival for a run-mode line. Source priority: the stored
         // all-time record, else this visit's best line, else the witness-bot
         // recital (memoised — same fixed seed, so every cold plaza is haunted
@@ -1694,9 +1706,7 @@ const GrindCityGame = () => {
             // recital) arms barefoot — slice 6's shape, byte-identical.
             ghostSim = armRival(rv.seed, rv.stage, rv.rig)
             ghostLog = rv.log; ghostIdx = 0; ghostSrc = rv.src
-            ghostAllTick = null; playerAllTick = null
-            prevGhostProx = false; ghostPingCd = 0
-            prevRaceLead = null; raceOvertakeN = 0; paceSamples.length = 0; wordSamples.length = 0; paceFlipTracker = null; paceFlip = null; paceFlipN = 0; flowCallTracker = null; flowLastCall = null; flowCallN = 0; flowPeakTier = 0; flowHolds = null; flowEcho = null   // slices 182/183/184/185/186/187/188 — a new run re-arms the race read, the pace voice, BOTH pace windows, the flip tone, the flow call, the flow gift's peak and the flow keep's held ticks; slice 201 — the resume echo dies with the run it echoed
+            chipRearm()   // #10829 — slices 182/183/184/185/186/187/188/201: a new run re-arms the race read, the pace voice, BOTH pace windows, the flip tone, the flow call, the flow gift's peak, the flow keep's held ticks and the race-tick pair; the resume echo dies with the run it echoed — now ONE re-arm every reset shares, not only run mode's
             for (let i = 0; i < skip && ghostIdx < ghostLog.length && ghostSim.phase === 'play'; i++) {
                 step(ghostSim, unpackIn(ghostLog[ghostIdx++])); ghostSim.events.length = 0
                 if (ghostAllTick === null && Object.keys(ghostSim.letters).length === 5) ghostAllTick = ghostSim.tick
@@ -3296,6 +3306,15 @@ const GrindCityGame = () => {
                 qMiss = gap84 > 32 ? qMiss + 1 : 0
                 if (qArmed && qStep < Q_MAX && (qMiss >= 40 || qLost >= Q_LOST_STEP_MS)) { qualityStepDown(); qMiss = 0 }
             }
+            // #10829 — a NEGATIVE gap carries no world time: the headless
+            // shell's first rAF timestamp can land behind the mount-time
+            // `last`, and a negative raw84 drops acc into a time debt the
+            // world repays only ~FIXED_DT/frame — and a contract hold freezes
+            // the refill, so the debt survives every drive and the first tick
+            // after release() lands ~2 s out, past the contract's poll budget
+            // (tick 1 → 1). Kill it at the source — `last` steps back to
+            // `now` — and the raw84 expression below keeps its pinned form.
+            if (now < last) last = now
             const raw84 = Math.min(now - last, PRES_CLAMP_MS)
             // #7950 — THE WORLD-RATE LAW: nothing in the game shapes world
             // time. slow84 is the constant 1. The SPECIAL spell (#3941 slice 4)
@@ -5243,7 +5262,15 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
             // out), so it can't over-promise. Pink, under the special meter in
             // the phone-safe right column; pulses + pings when the rival is on
             // your tail (< 7 m).
-            if (hud.rival.current) {
+            // #10829 — THE FROZEN CHIP: during a contract hold the race chip
+            // stands still at whatever the reset armed it to. A drive's sync
+            // draws run inside one page.evaluate, where React cannot mount the
+            // play screen's chips — the FIRST drive saw no chip DOM and
+            // advanced nothing, later drives saw mounted chips and advanced
+            // them, and the contract's final JSON split on the mount race.
+            // hold84's own law (#3941 slice 86: a held world owes no history)
+            // applied to the chips: live play never holds — byte-identical.
+            if (hud.rival.current && !contractHoldsLoop()) {
                 const el = hud.rival.current
                 if (!ghostSim || attractMode || replayMode || screenRef.current !== 'play') {
                     el.style.opacity = '0'; prevGhostProx = false; prevRaceLead = null; paceSamples.length = 0; wordSamples.length = 0; paceFlipTracker = null; paceFlip = null; paceFlipN = 0
@@ -5331,7 +5358,11 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
             // tracker); REDLINE breathes. The chip can never claim a flow the
             // sim isn't carrying — the law's phase gate hides it the frame the
             // board goes down.
-            if (hud.flow.current) {
+            // #10829 — the flow chip freezes on the contract hold too (same
+            // law as the race chip above, same slice-86 lineage): a held
+            // world owes no call history, and the echo's own world-time decay
+            // was already built to stand still under a frozen clock.
+            if (hud.flow.current && !contractHoldsLoop()) {
                 const el = hud.flow.current
                 // slice 201: the echo dies with the chip — a hidden board re-states nothing
                 if (attractMode || replayMode || screenRef.current !== 'play') {
@@ -6417,7 +6448,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                     attractMode = false
                     screenRef.current = 'play'
                     setScreen('play')
-                    flowCarry(null)   // #3941 slice 193 — a harness reset drops in on a zero contract (free mode never calls startGhost, so the re-arm lives here for both modes)
+                    chipRearm()   // #10829 — a harness reset drops in on a zero chip AND a zero contract in BOTH modes (#3941 slice 193's flowCarry(null) is one of its clears): startGhost below re-arms the ghost only in run mode, and state() reports the race/pace/flow chips to every drive whatever the mode
                     if (modeRef.current === 'run') startGhost(0)   // #3941 slice 6
                     return stateOf(sim)
                 },
@@ -6450,7 +6481,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                     v: {
                         coachFlags: { ...coachFlags }, coachId, coachT, coachBurn: { ...coachBurn },
                         demoSeen: { ...demoSeen }, demoLit: { ...demoLit }, demoId, demoT, demoDoneV,
-                        lastRace: lastRace ? { ...lastRace } : null, visSquash, visCarve, carveH: carveBuf.carv ? carveBuf.carv.h : null, visWreck, wreckFull: !!wreckBuf.full, spinSign: wreckBuf.spinSign || 0, ret: wreckBuf.ret || 0, visNose, attractV,
+                        lastRace: lastRace ? { ...lastRace } : null, visSquash, visCarve, carveH: carveBuf.carv ? carveBuf.carv.h : null, visWreck, wreckFull: !!wreckBuf.full, spinSign: wreckBuf.spinSign || 0, ret: wreckBuf.ret || 0, visNose, attractV, visTuck, visStreak, visBank, visCrouch, gAllTick: ghostAllTick, pAllTick: playerAllTick,   // #10829 — the camera siblings (#6854 zeroes them, state() reports them) and the race-tick pair ride the rewind too
                     },
                 }),
                 restore: (p) => {
@@ -6468,6 +6499,9 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                         wreckBuf.spinSign = p.v.spinSign || 0   // #4989 — the rewind carries the slam's mirror sign too (a bare legacy pack restores the fixed tumble)
                         wreckBuf.ret = p.v.ret || 0             // #4989 — and the dash-back countdown (a bare legacy pack lands welded)
                         visNose = p.v.visNose || 0   // #5037 — a rewind lands mid-flick with the nose still loaded (a bare legacy pack lands flat)
+                        visTuck = p.v.visTuck || 0; visStreak = p.v.visStreak || 0   // #10829 — the camera siblings land back exactly: reset zeroes them (#6854), state() reports them, so a bare restore let the 37 steps' residue stand instead of the snapshot's tick
+                        visBank = p.v.visBank || 0; visCrouch = p.v.visCrouch || 0
+                        ghostAllTick = p.v.gAllTick ?? null; playerAllTick = p.v.pAllTick ?? null   // #10829 — startGhost re-arms the ghost at the pack's tick, but the snapshot's race-tick pair lands back exactly as it was (a bare legacy pack lands null)
                         carveBuf.carv = p.v.carveH === null || p.v.carveH === undefined ? null : { h: p.v.carveH, t: 0, v: p.v.visCarve || 0 }
                         if (carveBuf.carv === null) delete carveBuf.carv
                         attractV = p.v.attractV
