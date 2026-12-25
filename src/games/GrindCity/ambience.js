@@ -1718,8 +1718,8 @@ export const SPEEDWAY_LOOK = {
     sunSkyCol: '#ffffff',               // the disc, overhead and pure white
     glowTint: 0xf2f4f2,
     fog: { color: 0xe4e8e6, near: 55, far: 175 },   // noon clarity — thin dust,
-                                                     // the second-longest view in
-                                                     // the game (the crest's 165)
+                                                     // the longest view in the
+                                                     // game (the crest's 165)
     envIntensity: 0.95,                 // noon: the bright dome, open air
     // the speedway footprint (x 384–432, z −48..48 — east of the crest, the
     // world's new east edge; mirrors PARK9)

@@ -202,6 +202,12 @@ const RUNS = [
     // ?stage=13 seats the rung on the harness reset (index.jsx); the run's own
     // counters: stage 13, dist 83.0, max speed 8.62.
     { id: 'yards', feature: 'THE YARDS — the descent\'s seventh park, the freight side of the transit hall', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 13 },
+    // #10921 — THE SPEEDWAY: the ladder's ninth park's own run (the breadth
+    // law — one run in every level; the capstone card's ground). The pads are
+    // open-loop v5's flat cruise on the oval's approach and infield; what the
+    // run shows is the park itself — the STAGE 15 chip and the card's own tour
+    // ride the HUD. ?stage=15 seats the rung on the harness reset (index.jsx).
+    { id: 'speedway', feature: 'THE SPEEDWAY — the ladder\'s ninth park, the banked oval', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 15 },
     // #8921 — THE COPING STREAM: the lip verb paid on the wire. v13 is
     // makeBot(13) at seed 7, frozen (scripts/lib/grindbaseline-streams.mjs):
     // the DARE hunt's own approach and deck-gate press (@11, a + right one
