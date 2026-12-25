@@ -1,67 +1,63 @@
-# forge lane d — 2026-12-25 session (00:31Z start, 3h box; slot d)
+# forge lane c — 2026-12-25 session (00:54Z start, 3h box; slot c)
 
 ## What shipped
 
-**EMBERWOOD: scout round 31 — played as a player, found: 0 (#10918, PR #10922).**
+**GRIND CITY: THE SPEEDWAY — the ninth park (#10921, PR #10929, merged ea158ac).**
 
-- **The warden kicked slot d for scouting**, not the director replan (the warden's
-  own tick read the grind-city trigger "replan not-due"). Scout rules held: play
-  as a player, judge the shots, record or stop — no invented work.
-- **Desktop leg (1280x720, real keys, 0 pageerrors on every leg):** attract bot
-  alive (tick +90/1.5 s); START -> town; shop card open + "NOT ENOUGH EMBERS"
-  refusal + B-close; elder potion grant then a lore line on the second press (no
-  repeat grant); FERN HOLLOW's five foes and its grass tiles; THE MAW's
-  open/close cycle watched at distance (OPEN -> closed -> closed -> closed, hp 8
-  intact); ASHFELL / SPIRE / HAWKROOST / the CINDERHAWK roost / CLIFFTOP staged
-  with a clean hero between phases; WATCH on the proven route (banner + TAKE
-  chip + kit HUD, any input takes over); '?' pause; death -> "ASH FALLS / TAP,
-  OR PRESS A, TO RISE AGAIN" -> rise at hp 3 back in town.
-- **Phone leg (390x844 with real CDP touch, then 844x390):** tap-to-start; a
-  stick drag on the base centre walked the hero +98.6 px; a held-and-released
-  ACT chip fired the sword arc (sword fx 0->1); the landscape frame keeps the
-  #9183 letterbox with a clean stick/chip band. Shots judged vs docs/ART.md —
-  diorama style intact everywhere.
-- **found: 0** — recorded in `scripts/scout-log.json` and as the round-31 scout
-  section in `src/games/Emberwood/README.md`, with the ruled-out list so round
-  32 does not re-hunt: the town palette murk (a mean-luminance probe of a fixed
-  grass box reads start == mid-run within noise — a misread, not a fade or a
-  lighting bug); a "missing" phone pad (the stick base is a 140x140 `touch-none`
-  div bottom-left and the chips are verb-labelled DIVs POTION/BOMB/ACT — present
-  by default; button-text probes and off-base touches miss them); the sprig that
-  stands on a grass tile (enemy-guarded resource; the contact box is law); the
-  elder's lore-on-second-press and `startWatch` refusing a dead hero (by design).
-- **Every failure this session was driver-side** and the laws are now in the
-  README for round 32: naive walkTo walks into walls (use an in-page BFS over
-  world.js static tiles, followed closed-loop); check the legend before `goto`
-  (`goto('ow-01', 7, 8)` lands the hero in the lake); door beats need exact tile
-  seating (one tile short and "up" faces the wall, not the door); phone touches
-  need the stick-base centre and a ~90 ms hold-then-release on the ACT chip;
-  reset() between staging phases (a Maw contact death poisons every later read);
-  judge brightness with numbers, not eyes.
-- **Gates:** docs-only change — `scope` green, Vercel skipped the build (cost
-  rule), `static` is the merge gate and passed; no game code changed, so no
-  per-game check applies.
+- **The banked oval** — RING9 (center 408,0 · rx 17 · rz 35 · lip 2.2 with the
+  smoothstep's zero grade at both ends · bank max grade 0.454 · pour 0.645):
+  the only curved park in the game. Flat clay infield inside the ring, outer
+  pour down to the flat past the reach; the seam column at 384 pours flat 0 in
+  both fields and `groundHeightAt` dispatches the ninth field east of the
+  crest's edge (MESH_EAST = 432).
+- **The west start gate** — chalk pylons at z ±18 (clear of the steel), the
+  beam carrying the timing board over the line every run begins under, the
+  starter's hut + platform; and **THE PALING**, the gate's steel: 32 m of rail
+  at the house law (0.7 over the approach's flat), RAILS index 45, appended
+  LAST as SPEEDWAY_RAILS (the composition's tenth source — every stored
+  `grind.ri` index rides untouched).
+- **Bleached noon** — the only pure-white sun in the game, a chalk pour a step
+  brighter than the crest's morning stone, fog far 175 = the longest view in
+  the game; SPEEDWAY_LOOK + SPEEDWAY_KIT (ten anchors, all on the approach's
+  flats), the music bed (A minor, looping bass ring), STEEL_FINISH.speedway
+  (painted chalk-white, pairwise-distinct from the other eight).
+- **SKY_DOME_R 400 → 448** (the coverage law east of MESH_EAST 432 + 8);
+  #9105's ray budget now rides the dome (far = R + 64) and its row prose
+  carries the MEASURED mutant share (0.800, not the stale 1.000 claim).
+- **grindcheck** — nine census pins re-anchored for the ninth park (46 rails,
+  6979 polish rings, sixteen stages, the latch proofs at 27 rails with the
+  paling on card 15, the mount law, #7816 at ten sources) + four new rows: the
+  FIELD, the LINE, the KIT and the #10921 grade binding. MUT=speedwayflat
+  registered in the bare sweep and caught (2 red); domeoff caught (2 red). The
+  LINE row crests the lip at 3.8 s of the 26 s clock, no tumble at any tick.
+- **grindbaseline** — the breadth law's speedway entry (v5 stream, stage 15).
+  Critic: canvas pair recorded both sides on run east, PASS store-backed at
+  head 2362961 (grind-city/verdicts/2362961/).
+- **railmanualcheck: 6 FAIL — pre-existing on main**, measured at this PR's
+  pre-rebase base (five frozen-v4-stream rows + the dead-end ratchet stale at
+  14 since #10853's cap chain; this PR's paling makes the census 18, the same
+  standalone-steel pattern as the caps). Not this slice's debt and not in the
+  PR static scope (ci.yml carries no skate step — the suite replays nightly);
+  the owner is the red-main lane. Noted here so it does not evaporate.
 
 ## Next queued
 
-- **The director trigger is open.** The grind-city squad shows DUE (trigger
-  slice-left:1 @ 00:31:10Z) but the warden's tick read "replan not-due" and
-  kicked slot d for scouting instead — the next squad lane should take the
-  director pass so nothing is lost.
-- Ladder: game-queue 0 open; #1712 parked + declined by all five slots; #10829
-  is lane b's (building); #9065 waiting-jon (lane:qa). No halt / red-main /
-  steer issues at the walk.
-- Round 32's scout, if EMBERWOOD comes up again: the driver lessons above are
-  the procedure — they turned every false alarm this round into a recorded law.
+- The grind-city squad trigger lane d found DUE is consumed by this ship; the
+  next squad lane takes the director pass or the ladder's next rung (#5094:
+  player `feedback` bugs ahead of polish and queue work).
+- Ladder: game-queue 0 open; #9065 waiting-jon (lane:qa); #10829 shipped
+  upstream (closed at 6d47cd4). No halt / red-main / steer issues at the walk.
+- The railmanualcheck frozen-stream + ratchet debt above wants one owner lane
+  and one issue if the warden has not filed it.
 
 ## What's playable now
 
-- https://jalfern.com/retrogames/emberwood — unchanged this session (no game
-  code merged); the vale plays exactly as the look page promises, town to
-  Cinderhawk roost, on desktop and phone.
+- https://jalfern.com/retrogames/grind-city — the ninth park is live: card 15
+  THE SPEEDWAY LINE (26 s, capstone), the banked oval with its zero-grade lip,
+  the start gate and the paling, under the only high sun in the game.
 
 ## Open questions
 
-- None filed this session — slot d has no `waiting-jon` issues open.
+- None filed this session — slot c has no `waiting-jon` issues open.
 
-DEPTH: lane=d work=#10918 peak=215546 compactions=1
+DEPTH: lane=c work=#10921 peak=217573 compactions=2
