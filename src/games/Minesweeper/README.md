@@ -1,12 +1,15 @@
 # Minesweeper
 
 `/minesweeper` — the arcade's logic-only title. Three difficulties
-(COLT 9×9/10, SAPPER 16×12/18, GENERAL 22×13/26, ~12% density), every board
+(COLT 9×9/10, SAPPER 16×12/18, GENERAL 22×13/26, ~12% density) plus a Custom
+field (#10954 — WIDTH/HEIGHT/MINES steppers), every board
 **guess-free by construction**: the generator only ships a board after a solver
 playing *only the rules the player learns* proves it closes with zero forced
 guesses — and re-proves it with the shortcut (chording) **forbidden**, the
 slack gate. Cursor-play (arrows/WASD + Space to dig/auto-chord, `B` to flag),
-tap-to-dig on the canvas, attract autopilot, `?` pause, mobile pad.
+tap-to-dig on the canvas, attract autopilot, `?` pause, mobile pad. The
+marquee wears its doors (#11036): four tap targets — COLT / SAPPER / GENERAL /
+CUSTOM — ride the copy stack, so a phone reaches every field the keys open.
 
 ## Look (docs/ART.md Rule 1)
 
@@ -45,6 +48,11 @@ behind the surface stays the frozen demo field, exactly as the over screen
 leaves it. The surface must not look like a form: no text inputs, no
 browser chrome — it is the cabinet's own panel, and it blinks on the sim
 beat like everything else that means "you are here".
+
+The marquee wears its doors (#11036): four chips — COLT / SAPPER / GENERAL /
+CUSTOM — ride the copy stack in the same slate-and-amber family as the
+steppers, and the surface answers a tap on its way out (◀ MARQUEE). A phone
+tap and a desktop key drive the same door, from the first tap to the last.
 
 ## The contract that keeps it honest
 
@@ -309,11 +317,18 @@ proven by `sweepplay`'s own touch section). Held against Windows Minesweeper
   screen already offered — and the marquee's `1` means COLT like the controls
   list always promised (only 2/3 were wired). `sweepplay`'s FACE BUTTON and
   MARQUEE 1 sections prove it (65/65 at ship time).
-- **No Custom density.** The original's menu carries Custom — arbitrary
-  width, height and mine count. This game ships three fixed densities only
-  (COLT/SAPPER/GENERAL), so a player who wants a 30×16 monster or a 4×4
-  warm-up cannot ask. Not built in the scout session — the face was the top
-  gap; Custom wants a menu surface of its own.
+- **SHIPPED (#10954, QA gpu3090) — there was no Custom density.** The
+  original's menu carries Custom — arbitrary width, height and mine count.
+  This game shipped three fixed densities only (COLT/SAPPER/GENERAL), so a
+  player who wanted a 30×16 monster or a 4×4 warm-up could not ask. Now the
+  fourth marquee door — `4` / `C`, or the CUSTOM tap chip (#11036) — opens a
+  setup surface: three stepper rows (WIDTH / HEIGHT / MINES) in the cabinet's
+  own instrument language, a live density readout, and an envelope MEASURED
+  against the generator (≤ 24×13 at a 10% mine cap — every board plants 8/8
+  seeds inside the solver's budget; a true 30×16 monster needs a faster
+  plantAt, engine work of its own). `sweepplay`'s CUSTOM section proves the
+  steppers, the clamps and the planted spec on real keys; its TOUCH DOORS
+  section proves the doors by tap (#11036).
 - **SHIPPED (#10944, QA gpu3090) — there was no flag-mode toggle.** The
   original's F2 flips the cursor into flag mode for one-button flagging; here
   a flag was only a held verb (right-click / long-press / B). Now a real F2
@@ -325,8 +340,3 @@ proven by `sweepplay`'s own touch section). Held against Windows Minesweeper
   over screen. `sweepplay`'s
   FLAG MODE section proves the arm/disarm, the rerouted verb, the cycle and
   the cursor hue on real pixels.
-- **No Custom density.** The original's menu carries Custom — arbitrary
-  width, height and mine count. This game ships three fixed densities only
-  (COLT/SAPPER/GENERAL), so a player who wants a 30×16 monster or a 4×4
-  warm-up cannot ask. Not built in the scout session — the face was the top
-  gap; Custom wants a menu surface of its own.

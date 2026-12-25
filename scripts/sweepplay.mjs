@@ -1138,6 +1138,73 @@ await page.waitForFunction(() => !!window.__sweepTest, null, { timeout: 15000 })
         `screen=${rerun.screen} planted=${rerun.planted} ${rerun.w}x${rerun.h}/${rerun.totalMines}`)
 }
 
+console.log('\nTOUCH DOORS — #11036: a phone page, real CDP taps — every door reachable by touch; the surface answers a tap on its way out')
+{
+    const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })
+    phone.setDefaultTimeout(120000)
+    phone.on('pageerror', (e) => errors.push(`[phone pageerror] ${e.message}`))
+    await phone.goto(URL, { waitUntil: 'load' })
+    await phone.waitForFunction(() => !!window.__sweepTest, null, { timeout: 15000 })
+    const pwait = (ms) => phone.waitForTimeout(ms)
+    const pprobe = () => phone.evaluate(() => window.__sweepTest.probe())
+    // A real tap on the chip's own box — the phone player's only verb.
+    const tapSel = async (sel) => {
+        const box = await phone.locator(sel).boundingBox()
+        if (!box) return false
+        await phone.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+        await pwait(350)
+        return true
+    }
+    const openFresh = async () => {
+        await phone.goto(URL, { waitUntil: 'load' })
+        await phone.waitForFunction(() => !!window.__sweepTest, null, { timeout: 15000 })
+    }
+
+    let pst = await pprobe()
+    const doorCount = await phone.locator('[data-door]').count()
+    r.check('the phone marquee wears all four doors',
+        pst.screen === 'attract' && doorCount === 4, `screen=${pst.screen} doors=${doorCount}`)
+
+    // The lock-in this issue names: the old build answered every tap with
+    // COLT — SAPPER, GENERAL and the Custom field had no touch path at all.
+    const sapOk = await tapSel('[data-door="Digit2"]')
+    pst = await pprobe()
+    r.check('tapping the SAPPER door starts SAPPER on a phone',
+        sapOk && pst.screen === 'play' && pst.diff === 'SAPPER' && pst.w === 16 && pst.h === 12,
+        `tapped=${sapOk} screen=${pst.screen} diff=${pst.diff} ${pst.w}x${pst.h}`)
+
+    await openFresh()
+    const cuOk = await tapSel('[data-door="Digit4"]')
+    pst = await pprobe()
+    r.check('tapping the CUSTOM door opens the setup surface on a phone',
+        cuOk && pst.screen === 'custom', `tapped=${cuOk} screen=${pst.screen}`)
+
+    // The surface used to trap a phone player until the dig (ESC was the
+    // only way out); the MARQUEE chip is the tap answer.
+    const exOk = await tapSel('[data-door-exit="1"]')
+    pst = await pprobe()
+    r.check('the MARQUEE chip returns a phone to the marquee',
+        exOk && pst.screen === 'attract', `tapped=${exOk} screen=${pst.screen}`)
+
+    const genOk = await tapSel('[data-door="Digit3"]')
+    pst = await pprobe()
+    r.check('tapping the GENERAL door starts GENERAL on a phone',
+        genOk && pst.screen === 'play' && pst.diff === 'GENERAL' && pst.w === 22 && pst.h === 13,
+        `tapped=${genOk} screen=${pst.screen} diff=${pst.diff} ${pst.w}x${pst.h}`)
+
+    // The doors did not eat the overlay: a tap on the field itself still
+    // starts the run (COLT — the tap-to-start contract the phone lived by).
+    await openFresh()
+    const stage = await phone.locator('canvas[data-sweep-stage]').boundingBox()
+    await phone.touchscreen.tap(stage.x + stage.width / 2, stage.y + stage.height / 2)
+    await pwait(400)
+    pst = await pprobe()
+    r.check('a tap on the field still taps to start — the doors ride beside it',
+        pst.screen === 'play' && pst.diff === 'COLT', `screen=${pst.screen} diff=${pst.diff}`)
+
+    await phone.close()
+}
+
 if (errors.length) r.check('no page errors during play', false, errors.slice(0, 4).join(' | '))
 else r.check('no page errors during play', true)
 

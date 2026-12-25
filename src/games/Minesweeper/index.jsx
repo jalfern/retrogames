@@ -39,6 +39,24 @@ const FLAG_KEYS = new Set(['KeyB', 'ShiftLeft', 'ShiftRight'])
 // so the browser never gets a chance to eat it for chrome of its own.
 const KEY_SET = new Set([...MOVE_KEYS, ...DIG_KEYS, ...FLAG_KEYS, 'F2'])
 
+// #11036: the marquee wears its doors. The original (Windows Minesweeper,
+// 1990) carries every difficulty in the menu at start; here the doors were
+// keys only, so a phone — which has no keys — could reach COLT and nothing
+// else. Each chip dispatches its door key on window (the single input path:
+// the same handler a real key rides, the #4489 WATCH-pill pattern), and
+// stopPropagation keeps the overlay's tap-to-start from firing a second
+// start underneath. Desktop keys 1/2/3/4/C are unchanged.
+const DOORS = [
+    { code: 'Digit1', label: DIFFS[0].name },
+    { code: 'Digit2', label: DIFFS[1].name },
+    { code: 'Digit3', label: DIFFS[2].name },
+    { code: 'Digit4', label: 'CUSTOM' },
+]
+const fireDoor = (code) => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }))
+    window.dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true }))
+}
+
 const NUM_COLORS = ['', '#4aa3ff', '#3fbf5f', '#ff5d6c', '#c07fff', '#ffb04a', '#3fd7d7', '#e8e8e8', '#ff8fb0']
 
 // #1883(5): LED-flavoured 7-segment digits — the clue numbers and the HUD
@@ -1375,6 +1393,21 @@ const MinesweeperGame = () => {
                     <h1 className="text-4xl font-black mb-3" style={{ color: '#ffd23e', textShadow: '3px 0 0 #b06a3f, -3px 0 0 #4ad7ff, 0 10px 24px #000' }}>MINESWEEPER</h1>
                     <AttractMessage className="mb-2 text-amber-100/80" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-white">{PRESS}</p>
+                    {/* #11036: the doors ride the copy stack like the WATCH pill
+                        (#4489) — flow siblings, never floats. The slate family and
+                        the amber label are the cabinet's own instrument language
+                        (the Custom surface's steppers wear it too), so the row
+                        reads as part of the panel, not a form. */}
+                    <div className="flex flex-wrap items-center justify-center gap-2 mt-3">
+                        {DOORS.map((d) => (
+                            <button key={d.code} data-door={d.code}
+                                className="pointer-events-auto select-none rounded border-2 border-slate-500/40 bg-black/40 px-3 py-1.5 font-mono text-xs font-black tracking-widest text-amber-200/90 transition-colors hover:border-amber-300/70 hover:text-amber-300 active:bg-amber-300/10"
+                                onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); fireDoor(d.code) }}
+                                aria-label={`start ${d.label}`}>
+                                {d.label}
+                            </button>
+                        ))}
+                    </div>
                     {/* #4489 watch-in-flow — the pill rides the copy stack (a flow
                         sibling can never cross it at any viewport), with the
                         overlay's own pb-24 lift as the clearance from the bottom
@@ -1430,6 +1463,14 @@ const MinesweeperGame = () => {
                     {customErr && <p className="text-sm text-red-400 mt-2 animate-pulse">{customErr}</p>}
                     <p className="text-xs text-amber-100/70 mt-4">◀▶ step · ▲▼ row · SHIFT ×5 · SPACE dig in · ESC marquee</p>
                     <p className="text-xs text-amber-100/50 mt-1">guess-free by construction — the solver proves every board it ships</p>
+                    {/* #11036: the surface answers a tap on its way out — a
+                        phone player who cannot press ESC must not be trapped
+                        until the dig. Same instrument family as the steppers. */}
+                    <button data-door-exit="1"
+                        className="pointer-events-auto mt-3 select-none rounded border-2 border-slate-500/40 bg-black/40 px-3 py-1.5 font-mono text-xs font-black tracking-widest text-amber-200/90 transition-colors hover:border-amber-300/70 hover:text-amber-300 active:bg-amber-300/10"
+                        onClick={setupExit} aria-label="back to the marquee">
+                        ◀ MARQUEE
+                    </button>
                 </div>
             )}
 
