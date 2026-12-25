@@ -22,9 +22,12 @@ loses**. No enemy bullets, no power-ups: a joust, a troll hand, or the lava.
    no other way to kill a rider except lava/hands *for hazards* — eggs come
    from joust kills only.
 2. **The egg chain.** Every joust-killed bounder drops a bounder-egg, every
-   hunter a hunter-egg; touch banks it (+100). Left resting 4 s it hatches
-   into the next-stronger rider (bounder→hunter, hunter→shadow lord). Shadow
-   lords drop nothing — the chain ends there.
+   hunter a hunter-egg; touch banks it — the wave's egg chain climbs
+   250→500→750→1000 and caps, a death or a new wave resets it, and an egg
+   caught before it touches ground pays a +500 catch bonus on top (the
+   cabinet's table — Mastering Joust / Coin Slot #V8N4). Left resting 4 s it
+   hatches into the next-stronger rider (bounder→hunter, hunter→shadow
+   lord). Shadow lords drop nothing — the chain ends there.
 3. **Flap vs glide.** Thrust (net −0.067 px/t²) beats gravity; sideways
    travel is a lean-and-glide (a tilted mount slides down its own tilt even
    unpowered). Flapping to steer is the anti-pattern this build learned the
@@ -51,8 +54,11 @@ loses**. No enemy bullets, no power-ups: a joust, a troll hand, or the lava.
   family; "Shadow Lord" is the Joust 2 name the issue chose).
 - **Waves end at five** with a victory screen; the cabinet looped forever.
   Score keeps its 1UP-every-10k anyway.
-- **Scores** (200/400/800, egg 100, terrain 50, wave bonus 500·n, PERFECT
-  1000) are the cabinet's value family, not a ROM-verified table.
+- **Scores** (200/400/800, terrain 50, wave bonus 500·n, PERFECT 1000) are
+  the cabinet's value family, not a ROM-verified table. Eggs are the
+  exception — they now follow the documented chain (250→500→750→1000 per
+  wave, reset on a death or a new wave, +500 caught mid-air); the old flat
+  +100 was never a cabinet value (#10816 round 3).
 - **Crumbling ledges** are the issue's request (the cabinet's are static);
   the ride tolerance is 100 ticks, then the ledge is gone for the wave.
 - **Hands** rise from fixed columns with per-wave periods (360→210 ticks);
@@ -63,8 +69,8 @@ loses**. No enemy bullets, no power-ups: a joust, a troll hand, or the lava.
 ## Verifying
 
 ```bash
-npm run joustcheck    # Node, no browser: 81 checks — physics literals, joust
-                      # rule, egg chain, wrap, hands (tip kill, sinking feet-grab,
+npm run joustcheck    # Node, no browser: 104 checks — physics literals, joust
+                      # rule, egg chain + egg score chain, wrap, hands (tip kill, sinking feet-grab,
                       # feet-clear + rising crossings, terrain credit #4206), lava,
                       # crumble, wave ledger recomputed event-by-event, the
                       # autopilot wins all five waves, the frozen wave-3 ambush
@@ -116,6 +122,22 @@ gates (#5200).
   chisel facet, so no two neighbours stamp alike and no machined straight
   line survives. The warm ground row wears the same carve in its own palette.
   Gaps 2 and 3 of #5200 (troll hand, TOP line) live on as #5255 and #5256.
+- **Eggs hatch straight to a mounted rider** (#10912): the cabinet's resting
+  egg hatches into a harmless hatchling that a riderless buzzard later mounts;
+  the port skips the whole beat.
+- **No special waves** (#10910): the cabinet pre-places eggs on every fifth
+  wave, shows S/G/E/P letters between rounds, and fields a pterodactyl as a
+  1000-point enemy; the port has five plain rider waves.
+- **The run ends at wave five** (#10911): the cabinet's schedule looped
+  forever — the same shape as the open #10871 (DIG DUG).
+- **Seat 2 never mounts, and players can never joust each other** (#10914):
+  the sim has a two-seat contract but the tab ships seat 1 only, and the
+  joust rule never tests player-vs-player (the manual prices an unseat at
+  2000/3000).
+- **Eggs stop dead on landing** (#10915): Mastering Joust — "an egg bounces
+  when it hits a ledge"; the port sets `rest` on first contact.
+- **Dying pays nothing** (#10913): the cabinet awarded the dying rider 50
+  points (GameFAQs war doc, TV Tropes); the port's `hurtPlayer` credits none.
 
 ## Joust
 

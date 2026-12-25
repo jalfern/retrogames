@@ -195,7 +195,8 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     const egg2 = gs2.eggs[0]
     Object.assign(gs2.players[0].rider, { x: egg2.x, y: egg2.y - 6, vy: 0, vx: 0, invuln: 0 })
     play(gs2)
-    r.check('touching the egg banks +100', gs2.players[0].score === 100 && gs2.eggs.length === 0, `score=${gs2.players[0].score}`)
+    const ev2 = gs2.events.find((e) => e.t === 'eggget')
+    r.check('touching a falling egg banks 250 plus the 500 mid-air catch bonus', gs2.players[0].score === 750 && gs2.eggs.length === 0 && !!ev2 && ev2.midair === true && ev2.bonus === 500, `score=${gs2.players[0].score} ev=${ev2 ? `${ev2.midair}/${ev2.bonus}` : 'none'}`)
     // shadow riders drop nothing
     const gs3 = makeGame({ players: 1 })
     toPlay(gs3)
@@ -205,6 +206,54 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     Object.assign(sh, { state: 'hunt', x: 30, y: 80, vx: 0, vy: 0 })
     play(gs3)
     r.check('a shadow lord drops NO egg (the chain ends)', sh.state === 'dead' && gs3.eggs.length === 0 && gs3.players[0].score === 800, `score=${gs3.players[0].score}`)
+}
+
+// ------------------------------------------------ the egg score chain ----
+{
+    // The cabinet's egg table (Mastering Joust / Coin Slot #V8N4): the wave's
+    // chain climbs 250→500→750→1000 and caps; a death or a new wave resets
+    // it. These are resting eggs collected a tick after the drop — no
+    // mid-air bonus (that case is pinned by the falling-egg receipt above).
+    const gs = makeGame({ players: 1 })
+    toPlay(gs)
+    const bank = () => {
+        gs.eggs.push({ kind: 'bounder', x: 30, y: 100, fall: 0, rest: true, timer: 100000, got: false })
+        Object.assign(gs.players[0].rider, { x: 30, y: 100, vx: 0, vy: 0, a: 0, invuln: 0 })
+        play(gs)
+    }
+    bank()
+    r.check("the wave's first egg pays 250", gs.players[0].score === 250, `score=${gs.players[0].score}`)
+    bank()
+    r.check('the chain climbs — the second egg pays 500', gs.players[0].score === 750, `score=${gs.players[0].score}`)
+    bank()
+    bank()
+    r.check('the chain reaches its 1000 cap (250+500+750+1000)', gs.players[0].score === 2500, `score=${gs.players[0].score}`)
+    bank()
+    r.check('the cap holds — the fifth egg still pays 1000', gs.players[0].score === 3500, `score=${gs.players[0].score}`)
+}
+{
+    // A death resets the chain: the next egg pays 250 again. The hand test's
+    // own pattern kills the rider (tick 30 pins hand0 mid-rise), then the
+    // respawn loop runs neutral until the mount is back.
+    const gs = makeGame({ players: 1 })
+    toPlay(gs)
+    gs.tick = 30
+    const h = gs.hands[0]
+    play(gs)
+    gs.eggs.push({ kind: 'bounder', x: 30, y: 100, fall: 0, rest: true, timer: 100000, got: false })
+    Object.assign(gs.players[0].rider, { x: 30, y: 100, vx: 0, vy: 0, a: 0, invuln: 0 })
+    play(gs)
+    r.check('one egg banks 250 before the death', gs.players[0].score === 250, `score=${gs.players[0].score}`)
+    Object.assign(gs.players[0].rider, { x: h.x, y: h.y + 4, vx: 0, vy: 0, a: 0, invuln: 0 })
+    play(gs)
+    r.check('the hand takes the rider (the reset test needs a real death)', gs.players[0].rider.state === 'dead', `state=${gs.players[0].rider.state}`)
+    let guard = 0
+    while (gs.players[0].rider.state !== 'alive' && guard++ < 400 && !gs.end) play(gs)
+    r.check('the rider respawns', gs.players[0].rider.state === 'alive', `guard=${guard}`)
+    gs.eggs.push({ kind: 'bounder', x: 30, y: 100, fall: 0, rest: true, timer: 100000, got: false })
+    Object.assign(gs.players[0].rider, { x: 30, y: 100, vx: 0, vy: 0, a: 0, invuln: 0 })
+    play(gs)
+    r.check('a death resets the egg chain — the next egg pays 250 again', gs.players[0].score === 500, `score=${gs.players[0].score}`)
 }
 
 // ------------------------------------------------- hand, lava, terrain ----
@@ -372,7 +421,7 @@ function waveRun(maxTick = 60 * 60 * 15) {
             // honest amount actually credited (#4206: a bounder walking into
             // lava during a respawn pays nobody, popup included).
             if (e.t === 'kill') ledger += e.cause === 'terrain' ? e.pts : ({ bounder: 200, hunter: 400, shadow: 800 }[e.kind] || 0)
-            if (e.t === 'eggget') { ledger += 100; collected++ }
+            if (e.t === 'eggget') { ledger += e.pts; collected++ }
             if (e.t === 'clear') ledger += e.bonus
             if (e.t === 'hatch') hatched++
         }

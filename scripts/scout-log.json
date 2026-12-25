@@ -421,5 +421,19 @@
       "#10870",
       "#10871"
     ]
+  },
+  "Joust": {
+    "last": "2026-12-25T00:40:00Z",
+    "found": 7,
+    "note": "scout (SCOUTING round 3, #10816, slot a — first round for this title): played as a player - desktop real keys (attract dismissed on a key, joust, flap/lean steering, lava pit, troll-hand column; zero pageerrors), screenshots read against the look page. Audited vs the 1982 Williams cabinet from documented sources (Mastering Joust, Coin Slot #V8N4 via the AtariAge manual, GameFAQs war doc, TV Tropes, StrategyWiki): the joust rule, egg chain, hatch timer and terrain credit are all present. Found 7, one BUILT same session: eggs paid a flat +100 that was never a cabinet value -> the cabinet's table now ships (wave chain 250→500→750→1000, capped, resets on a death or a new wave, +500 caught mid-air with a green popup; joustcheck +8 checks, golden traces re-recorded). Six remaining logged in the README Honest gaps and filed: the hatchling/riderless-buzzard beat, special waves + the pterodactyl enemy, the run ending at wave 5, seat 2 never mounting + players never jousting each other, eggs stopping dead on landing, dying paying nothing.",
+    "issues": [
+      "#10816",
+      "#10910",
+      "#10911",
+      "#10912",
+      "#10913",
+      "#10914",
+      "#10915"
+    ]
   }
 }
