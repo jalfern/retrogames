@@ -442,7 +442,7 @@ function mkKart(def, row) {
 
 export function makeGame(seed = 0) {
     const g = {
-        tick: 0, phase: 'count', count: CFG.count, seed: seed >>> 0,
+        tick: 0, phase: 'count', count: CFG.count, seed: seed >>> 0, raceStart: 0,
         course: COURSE.id,
         rngState: (seed >>> 0) | 1,
         // the player starts LAST (row 6): the whole race is the overtake
@@ -965,6 +965,10 @@ export function step(g, inp) {
         if (g.count <= 0) {
             g.phase = 'race'
             g.events.push({ e: 'go' })
+            // #11002: the race clock's anchor — the tick GO fired on, the same
+            // tick every kart's lapStart re-arms to. A displayed total built
+            // from raw g.tick counted the countdown the laps exclude.
+            g.raceStart = g.tick
             for (const k of g.karts) k.lapStart = g.tick
         }
     }
@@ -1000,6 +1004,14 @@ export function stateHash(g) {
     mix(courseIndex(g.course) + 1)
     return (h >>> 0).toString(16)
 }
+
+// #11002: the race clock, in ticks — any displayed total goes through here.
+// The LAP plate, SPLITS and BEST are all lapStart-relative, and lap 1's
+// lapStart re-arms at GO, so the countdown belongs to none of them; a total
+// read from raw g.tick (the old end-table TIME) counted it and could never
+// sum to the splits printed under it. finishT stays raw for ranking — the
+// gaps are differences, and the countdown cancels in every pair.
+export const raceClock = (g, t) => Math.max(0, (t || 0) - (g.raceStart || 0))
 
 export function fmtTime(ticks) {
     const s = ticks / 60

@@ -8,7 +8,7 @@ import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { mountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
-import { makeGame, step, decide, stateHash, fmtTime, CFG, LAPS, TIERS, RUBBER, rivalBoostFx, rivalVoiceFx, spin, gapsOf } from '../CometDrift/sim.js'
+import { makeGame, step, decide, stateHash, fmtTime, raceClock, CFG, LAPS, TIERS, RUBBER, rivalBoostFx, rivalVoiceFx, spin, gapsOf } from '../CometDrift/sim.js'
 import { bankVoices, engineRegister, crowdSwellGain, nearestStandPx, CROWD_GAIN, CROWD_PERIOD, CROWD_BURST, CROWD_FREQ } from './audio.js'
 import { driftScrape, sandWhoosh, ambienceFor } from '../CometDrift/engineSfx.js'
 import { TRACK, surfaceAt, wallLatAt, SCENERY, COURSE, COURSES, selectCourse, crestDust, TEX, TX, TY, rutTexel } from '../CometDrift/track.js'
@@ -2544,7 +2544,7 @@ export default function CometDriftHD() {
                 lead: i === 0,
                 txt: !k.finished
                     ? `LAP ${Math.min(k.lap + 1, LAPS)}/${LAPS}`
-                    : i === 0 ? fmtTime(k.finishT) : `+${((k.finishT - win.finishT) / 60).toFixed(1)}`,
+                    : i === 0 ? fmtTime(raceClock(g, k.finishT)) : `+${((k.finishT - win.finishT) / 60).toFixed(1)}`,
             }))
         }
 
@@ -2584,7 +2584,7 @@ export default function CometDriftHD() {
             hctx.shadowBlur = 0
             hctx.font = fu(11)
             hctx.fillStyle = '#e8f0fa'
-            hctx.fillText(`TIME ${fmtTime(P.finishT || g.tick)}  BEST ${st.best ? fmtTime(st.best) : '--'}`, W / 2, EG.time)
+            hctx.fillText(`TIME ${fmtTime(raceClock(g, P.finishT || g.tick))}  BEST ${st.best ? fmtTime(st.best) : '--'}`, W / 2, EG.time)
             if (P.lapTimes.length) {
                 hctx.font = fu(8)
                 hctx.fillStyle = '#9fc8e8'

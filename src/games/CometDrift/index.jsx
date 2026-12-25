@@ -6,7 +6,7 @@ import { GAMES } from '../../config/games'
 import { mountDbg } from '../../utils/DebugKit'
 import { containMap } from '../../utils/fitCanvas'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
-import { makeGame, step, decide, stateHash, fmtTime, CFG, LAPS, TIERS, LINK, rivalBoostFx, SAND, RUBBER } from './sim'
+import { makeGame, step, decide, stateHash, fmtTime, raceClock, CFG, LAPS, TIERS, LINK, rivalBoostFx, SAND, RUBBER } from './sim'
 import { TRACK, SCENERY, TEX, TEX_S, COURSE, COURSES, selectCourse, surfaceAt, spriteFootShift, ELEV_SCREEN, sandSpray, rutTexel, bankAt } from './track.js'
 import { selectorGeom, selectorHit, previewBox, cupBadgeGeom, cupBadgeHit } from './selector.js'
 import { CUP, CUP_RACES, makeCup, tally, standings, leaderName, cupDone } from './cup.js'
@@ -1270,7 +1270,7 @@ export default function CometDrift() {
             strataBar(Math.round(H * 0.2), W)
             ctx.textAlign = 'center'
             drawText(ctx, g.end === 'win' ? `${COURSE.short} CHAMPION!` : `${P.place}TH PLACE`, W / 2, Math.round(H * 0.36), g.end === 'win' ? '#ffd840' : '#f85820', dsz(22), 'center')
-            drawText(ctx, `TIME ${fmtTime(P.finishT || g.tick)}  BEST ${st.best ? fmtTime(st.best) : '--'}`, W / 2, Math.round(H * 0.45), '#f2e6d2', dsz(11), 'center')
+            drawText(ctx, `TIME ${fmtTime(raceClock(g, P.finishT || g.tick))}  BEST ${st.best ? fmtTime(st.best) : '--'}`, W / 2, Math.round(H * 0.45), '#f2e6d2', dsz(11), 'center')
             if (P.lapTimes.length) {
                 drawText(ctx, 'SPLITS ' + P.lapTimes.map((t) => (t / 60).toFixed(1)).join(' '), W / 2, Math.round(H * 0.52), '#f0b878', dsz(8), 'center')
             }

@@ -197,12 +197,13 @@
   "note": "scout (#7723): square-viewport + phone shots against the cabinet; the RING ONE announcer band verified clean (dismissed), but the shell PADS pill clipped the HUD's life glyphs on short/square viewports — the top player-visible gap; fixed render-only same session (lives moved to the pill-clear center column, Zelda #4524 precedent)."
  },
  "CometDriftHD": {
-  "last": "2026-12-24T23:06:03Z",
+  "last": "2026-12-25T05:59:32Z",
   "found": 1,
-  "note": "scout (SCOUT COMET DRIFT HD round 17, #10895, slot e): played as a player - attract on real keys, an organic desktop run (off-road + wrong-way + stall bands all fired clean, no overprint), a full seated 4-lap race to the end table (COMET won; field rows + banked plate read clean), and both phone orientations on trusted touch (tap-to-start, stick gas, DRIFT chip, PAUSE chrome); zero page errors. Found 1, BUILT same session: the drift ladder's CLIMB was silent - GP voices every tier crossing (CometDrift/index.jsx:350 sweep), HD consumed the `tier` event zero times, and one seated race carried 46 player tier crossings in the event log; the twin's chirp now rides in HD's drain (same constants, COMET-only), proven by source pins + a tierVoices census gate + --mutate-tier. Ruled out by play, not filed: the phone stick crawl (probe never steered into the first sweeper - #10560's device-aware stall door fired as laws), end table, pause sheet, countdown, lesson-band stack, attract selector + WATCH pill.",
+  "note": "scout (SCOUT COMET DRIFT HD round 18, #11002, slot c): played as a player - desktop attract (live autopilot demo, selector on real keys), an organic run (stall band, link callouts, off-course runoff), a watch full race to the end table, the armed cup leg 1 and its standings break, phone portrait + landscape on real CDP touch (tap-to-start, stick gas, the DRIFT chip), and tilt mode (steered and throttled); zero pageerrors everywhere. Found 1, BUILT same session: the end table's headline TIME spoke the grid-release clock while the LAP plate, SPLITS and BEST are all GO-relative, so the three-second countdown hid inside the total (seated race: splits sum 5637 ticks vs finishT 5688; in play TIME 1:54.57 over splits summing 1:51.5) - the sim now anchors g.raceStart at GO and every displayed total rides raceClock(), HD's TIME + winner board row and the GP twin's TIME with it. Ruled out by play, not filed: items (excluded by the #419 founding brief), the cup-break HUD residue (consistent end/idiom), plateau scenery oddities (unidentified art detail, not a rule), the phone DRIFT chip (present - the probe's selector was wrong), tilt (works).",
   "issues": [
    "#10747",
-   "#10895"
+   "#10895",
+   "#11002"
   ]
  },
  "ArmorOptional": {

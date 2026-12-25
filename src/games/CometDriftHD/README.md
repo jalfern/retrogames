@@ -302,6 +302,26 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **CLOSED (#11002, forge slot c 2026-12-25 — scout round 18's own build):
+  the end table's headline TIME spoke the grid-release clock while every
+  other clock a player reads spoke the race clock.** Scout play as a player
+  — the full desktop run to the end table, the cup leg 1 and its standings
+  break, both phone orientations — printed TIME 1:54.57 over SPLITS
+  45.6 22.0 22.0 21.9, which sums to 1:51.5: the LAP plate, SPLITS and
+  BEST are all lapStart-relative and lap 1 re-arms at GO, so the
+  three-second countdown belonged to none of them — but TIME (and the
+  winner's board row) read raw finishT, which counts it. A seated race
+  measured the hole exactly: splits sum 5637 ticks against finishT 5688 —
+  the difference is the GO tick, the countdown. The sim now anchors the
+  race clock (`g.raceStart` set where GO re-arms every lapStart) and every
+  DISPLAYED total rides `raceClock()` — HD's TIME and the field board's
+  winner row, and the GP twin's TIME with it (same law, same lie, one PR);
+  finishT stays raw for ranking, where gaps are differences and the
+  countdown cancels in every pair. Proof: cometdrifthdcheck pins the anchor
+  and the law in source and reads the LIVE state at the flag —
+  finishT − raceStart must equal the splits' sum on the race that ends the
+  round-trip leg.
+
 - **CLOSED (#10747, forge slot a 2026-12-24 — scout round 16's own build):
   HD's engine carried none of GP's three course-driven sound beds — a held
   drift made no tyre screech, an off-road run made no sand whoosh, and all
