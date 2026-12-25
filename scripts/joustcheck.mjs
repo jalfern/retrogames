@@ -324,6 +324,71 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     r.check('a shadow lord drops NO egg (the chain ends)', sh.state === 'dead' && gs3.eggs.length === 0 && gs3.players[0].score === 800, `score=${gs3.players[0].score}`)
 }
 
+// --------------------------------------------- the egg's bounce (#10915) ----
+// Mastering Joust: "an egg bounces when it hits a ledge". The port set `rest`
+// on first contact, and the landing check only ran at terminal velocity — a
+// short drop tunneled through the surface and popped back. Now: contact is
+// checked every tick of the fall, the first touch sets `touched` (the +500
+// catch bonus is a before-it-touches-ground law), and a touch fast enough
+// returns upward with damped restitution — the dropped egg rises ~9 px, falls
+// back, and settles on the ledge after two hops.
+{
+    // 1. a dropped egg bounces before it rests
+    const gs = makeGame({ players: 1 })
+    toPlay(gs)
+    Object.assign(gs.players[0].rider, { x: 30, y: 60, vx: 0, vy: 0, a: 0, invuln: 0 })
+    Object.assign(gs.riders[0], { state: 'hunt', x: 30, y: 80, vx: 0, vy: 0 })
+    play(gs) // joust win — the egg drops at (30, 86); ground top is 204, rest pose 198
+    Object.assign(gs.players[0].rider, { x: 220, y: 100, invuln: 1e9 })
+    const egg = gs.eggs[0]
+    let t = 0
+    let apex = Infinity
+    while (!egg.rest && t++ < 400 && gs.eggs.length) {
+        play(gs)
+        Object.assign(gs.players[0].rider, { x: 220, y: 100, invuln: 1e9 })
+        if (egg.touched) apex = Math.min(apex, egg.y)
+    }
+    r.check('the egg bounces off the ledge before it rests (#10915)',
+        egg.rest && egg.bounces >= 1 && 198 - apex >= 4,
+        `bounces=${egg.bounces} apex=${(198 - apex).toFixed(1)}px above the rest pose`)
+    r.check('the bounce damps out — the egg settles on the ledge, it does not hop for ever',
+        t < 200 && Math.abs(egg.y - 198) < 0.001, `settled at t=${t}`)
+
+    // 2. a soft landing settles without a bounce — the threshold is honest
+    const gs2 = makeGame({ players: 1 })
+    toPlay(gs2)
+    Object.assign(gs2.players[0].rider, { x: 220, y: 100, invuln: 1e9 })
+    gs2.eggs.push({ kind: 'bounder', x: 30, y: 196, fall: 0.6, rest: false, touched: false, bounces: 0, timer: 1e9, got: false })
+    let t2 = 0
+    while (!gs2.eggs[0].rest && t2++ < 100) { play(gs2); Object.assign(gs2.players[0].rider, { x: 220, y: 100, invuln: 1e9 }) }
+    r.check('a point-blank drop settles without a bounce (the threshold is honest)',
+        gs2.eggs[0].rest && gs2.eggs[0].bounces === 0 && Math.abs(gs2.eggs[0].y - 198) < 0.001,
+        `bounces=${gs2.eggs[0].bounces} y=${gs2.eggs[0].y}`)
+
+    // 3. an egg caught AFTER its touch pays no mid-air bonus — the +500 is a
+    //    before-it-touches-ground law (#10915): a bounced egg has touched.
+    const gs3 = makeGame({ players: 1 })
+    toPlay(gs3)
+    Object.assign(gs3.players[0].rider, { x: 30, y: 60, vx: 0, vy: 0, a: 0, invuln: 0 })
+    Object.assign(gs3.riders[0], { state: 'hunt', x: 30, y: 80, vx: 0, vy: 0 })
+    play(gs3)
+    gs3.players[0].score = 0
+    Object.assign(gs3.players[0].rider, { x: 220, y: 100, invuln: 1e9 })
+    const egg3 = gs3.eggs[0]
+    let t3 = 0
+    while ((!egg3.touched || egg3.rest) && t3++ < 400 && gs3.eggs.length) {
+        play(gs3)
+        Object.assign(gs3.players[0].rider, { x: 220, y: 100, invuln: 1e9 })
+    }
+    // the egg is mid-bounce now (touched, not resting): catch it there
+    Object.assign(gs3.players[0].rider, { x: egg3.x, y: egg3.y - 6, vx: 0, vy: 0, invuln: 1e9 })
+    play(gs3)
+    const ev3 = gs3.events.find((e) => e.t === 'eggget')
+    r.check('an egg caught after its touch pays no mid-air bonus (#10915)',
+        gs3.eggs.length === 0 && !!ev3 && ev3.midair === false && ev3.bonus === 0 && gs3.players[0].score === 250,
+        `score=${gs3.players[0].score} ev=${ev3 ? `${ev3.midair}/${ev3.bonus}` : 'none'}`)
+}
+
 // --------------------------------------------- the two-stage hatch (#10951) ----
 // The cabinet: "This hatchling is harmless and may also be destroyed by touch
 // before the knight mounts a new buzzard." A left egg cracks into a hatchling;
@@ -383,7 +448,7 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     const ev = gs.events.find((e) => e.t === 'hatchkill')
     r.check('touching a hatchling kills it — 250, no catch bonus, no harm to the player', gs.players[0].score === 250 && gs.hatchlings.length === 0 && !!ev && ev.pts === 250 && gs.players[0].lives === lives0, `score=${gs.players[0].score} ev=${ev ? ev.pts : 'none'}`)
     // the chain continues: the next egg collect pays 500 (the shared ladder)
-    gs.eggs.push({ kind: 'bounder', x: 60, y: 100, fall: 0, rest: true, timer: 100000, got: false })
+    gs.eggs.push({ kind: 'bounder', x: 60, y: 100, fall: 0, rest: true, touched: true, bounces: 0, timer: 100000, got: false })
     Object.assign(gs.players[0].rider, { x: 60, y: 100, vx: 0, vy: 0, a: 0, invuln: 0 })
     play(gs)
     r.check('the hatchling kill shares the chain — the next egg pays 500', gs.players[0].score === 750, `score=${gs.players[0].score}`)
@@ -433,7 +498,7 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     const gs = makeGame({ players: 1 })
     toPlay(gs)
     const bank = () => {
-        gs.eggs.push({ kind: 'bounder', x: 30, y: 100, fall: 0, rest: true, timer: 100000, got: false })
+        gs.eggs.push({ kind: 'bounder', x: 30, y: 100, fall: 0, rest: true, touched: true, bounces: 0, timer: 100000, got: false })
         Object.assign(gs.players[0].rider, { x: 30, y: 100, vx: 0, vy: 0, a: 0, invuln: 0 })
         play(gs)
     }
@@ -456,7 +521,7 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     gs.tick = 30
     const h = gs.hands[0]
     play(gs)
-    gs.eggs.push({ kind: 'bounder', x: 30, y: 100, fall: 0, rest: true, timer: 100000, got: false })
+    gs.eggs.push({ kind: 'bounder', x: 30, y: 100, fall: 0, rest: true, touched: true, bounces: 0, timer: 100000, got: false })
     Object.assign(gs.players[0].rider, { x: 30, y: 100, vx: 0, vy: 0, a: 0, invuln: 0 })
     play(gs)
     r.check('one egg banks 250 before the death', gs.players[0].score === 250, `score=${gs.players[0].score}`)
@@ -467,7 +532,7 @@ const toPlay = (gs) => { gs.phase = 'play'; gs.phaseT = 0 }
     let guard = 0
     while (gs.players[0].rider.state !== 'alive' && guard++ < 400 && !gs.end) play(gs)
     r.check('the rider respawns', gs.players[0].rider.state === 'alive', `guard=${guard}`)
-    gs.eggs.push({ kind: 'bounder', x: 30, y: 100, fall: 0, rest: true, timer: 100000, got: false })
+    gs.eggs.push({ kind: 'bounder', x: 30, y: 100, fall: 0, rest: true, touched: true, bounces: 0, timer: 100000, got: false })
     Object.assign(gs.players[0].rider, { x: 30, y: 100, vx: 0, vy: 0, a: 0, invuln: 0 })
     play(gs)
     r.check('a death resets the egg chain — the next egg pays 250 again', gs.players[0].score === 550, `score=${gs.players[0].score}`) // 250 egg + 50 death mercy + 250 egg (#10913)
