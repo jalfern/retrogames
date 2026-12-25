@@ -30,7 +30,7 @@ function RandomHome() {
     const g = GAMES[Math.floor(Math.random() * GAMES.length)]
     setGameComponent(() => g.component)
     setRandomGame(g)
-        setGameInfo(g.label, g.theme, g.footer, g.topHud)
+        setGameInfo(g.label, g.theme, g.footer, g.topHud, g.railPalette)
   }, [setGameInfo])
 
   useTapStart(randomGame)
@@ -91,8 +91,8 @@ function GameRoute({ game }) {
   const Component = game.component
   const pad = game.pad || null
   useEffect(() => {
-    setGameInfo(game.label, game.theme, game.footer, game.topHud)
-  }, [game.label, game.theme, game.footer, game.topHud, setGameInfo])
+    setGameInfo(game.label, game.theme, game.footer, game.topHud, game.railPalette)
+  }, [game.label, game.theme, game.footer, game.topHud, game.railPalette, setGameInfo])
 
   // #3108: the route owns the controller-type store — one id per game, and
   // VirtualControls / PauseOverlay read + switch through it.
@@ -124,13 +124,13 @@ function GameRoute({ game }) {
 }
 
 function Layout({ children }) {
-  const [info, setInfo] = useState({ label: '', theme: 'light', footer: undefined, topHud: undefined })
+  const [info, setInfo] = useState({ label: '', theme: 'light', footer: undefined, topHud: undefined, railPalette: undefined })
 
   // Stabilize the setter to check for changes and prevent unnecessary updates
-  const setGameInfo = useCallback((l, t, f, h) => {
+  const setGameInfo = useCallback((l, t, f, h, rp) => {
     setInfo(prev => {
-      if (prev.label === l && prev.theme === t && prev.footer === f && prev.topHud === h) return prev
-      return { label: l, theme: t, footer: f, topHud: h }
+      if (prev.label === l && prev.theme === t && prev.footer === f && prev.topHud === h && prev.railPalette === rp) return prev
+      return { label: l, theme: t, footer: f, topHud: h, railPalette: rp }
     })
   }, [])
 
@@ -195,7 +195,7 @@ function Layout({ children }) {
 
         {/* In-game corner buttons (#437): ARCADE back to the showcase, PAUSE
             for thumbs with no '?' key — gated to game routes inside. */}
-        <GameChrome theme={info.theme} topHud={info.topHud} />
+        <GameChrome theme={info.theme} railPalette={info.railPalette} topHud={info.topHud} />
       </div>
     </GameLabelContext.Provider>
   )

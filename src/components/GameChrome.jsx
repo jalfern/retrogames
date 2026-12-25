@@ -77,7 +77,66 @@ const RAIL_W = 124
 // game siblings', and the canvas would bake the full viewport width).
 export { RAIL_MQ, RAIL_W }
 
-const SideRails = ({ theme = 'dark' }) => {
+// #11094 — the cabinet recipes live as data so a title can paint the cheek
+// boards to match its own world (COMET DRIFT HD's dusk rails frame a sunset
+// canyon; coal wood read as an alien border). dark/light are the #4688/#10295
+// recipes verbatim; the geometry laws (#5160 publish, RAIL_W/RAIL_MQ) are
+// palette-independent and untouched.
+const RAIL_PALETTES = {
+    dark: {
+        border: '#4c3a22',
+        grainA: '0.14',
+        grainB: '0.09',
+        sheen: 'rgba(214,171,113,0.05)',
+        seam: 'rgba(0,0,0,0.55)',
+        seamLip: 'rgba(238,220,186,0.10)',
+        edgeA: 'rgba(0,0,0,0.35)',
+        edgeB: 'rgba(0,0,0,0.55)',
+        glowA: 'rgba(214,171,113,0)',
+        glowB: 'rgba(214,171,113,0.06)',
+        glowC: 'rgba(238,220,186,0.11)',
+        base: '#080503 0%, #171008 50%, #241a0e 86%, #2e2010 100%',
+        box: 'inset 0 1px 0 rgba(238,220,186,0.08), inset 0 -1px 0 rgba(0,0,0,0.85)',
+        screw: 'radial-gradient(circle at 38% 32%, #585a52 0%, #2b2d28 42%, #0d0e0c 100%)',
+    },
+    light: {
+        border: '#c9b48d',
+        grainA: '0.08',
+        grainB: '0.06',
+        sheen: 'rgba(122,90,50,0.07)',
+        seam: 'rgba(120,90,50,0.35)',
+        seamLip: 'rgba(255,255,255,0.55)',
+        edgeA: 'rgba(120,90,50,0.22)',
+        edgeB: 'rgba(120,90,50,0.32)',
+        glowA: 'rgba(255,252,240,0)',
+        glowB: 'rgba(255,252,240,0.08)',
+        glowC: 'rgba(255,252,240,0.16)',
+        base: '#e2d5ba 0%, #e9dec7 55%, #efe6d2 100%',
+        box: 'inset 0 1px 0 rgba(255,255,255,0.6), inset 0 -1px 0 rgba(120,90,50,0.18)',
+        screw: 'radial-gradient(circle at 38% 32%, #d9c9a4 0%, #a8916a 45%, #6b5a3e 100%)',
+    },
+    // Dusk wood for titles whose world is a low sun: the board keeps the plank
+    // recipe but every warm step leans amber-ember instead of coal — deep
+    // russet base brightening toward the screen, ember seam lips, bronze screws.
+    dusk: {
+        border: '#5c3317',
+        grainA: '0.16',
+        grainB: '0.10',
+        sheen: 'rgba(255,150,80,0.06)',
+        seam: 'rgba(12,5,0,0.6)',
+        seamLip: 'rgba(255,160,100,0.12)',
+        edgeA: 'rgba(12,5,0,0.4)',
+        edgeB: 'rgba(12,5,0,0.6)',
+        glowA: 'rgba(255,140,70,0)',
+        glowB: 'rgba(255,140,70,0.07)',
+        glowC: 'rgba(255,170,110,0.12)',
+        base: '#150a05 0%, #251108 50%, #341a0c 86%, #3e200e 100%',
+        box: 'inset 0 1px 0 rgba(255,160,100,0.10), inset 0 -1px 0 rgba(0,0,0,0.85)',
+        screw: 'radial-gradient(circle at 38% 32%, #8a5a34 0%, #4a2c16 42%, #1a0e06 100%)',
+    },
+}
+
+const SideRails = ({ palette = 'light' }) => {
     const [wide, setWide] = useState(() =>
         typeof window !== 'undefined' && !!window.matchMedia?.(RAIL_MQ)?.matches)
     useEffect(() => {
@@ -97,7 +156,7 @@ const SideRails = ({ theme = 'dark' }) => {
         return () => root.style.removeProperty('--rail-w')
     }, [wide])
     if (!wide) return null
-    const dark = theme === 'dark'
+    const pal = RAIL_PALETTES[palette] || RAIL_PALETTES.light
     const rails = [false, true].map((right) => (
         <div
             key={right ? 'r' : 'l'}
@@ -109,34 +168,32 @@ const SideRails = ({ theme = 'dark' }) => {
                 bottom: 0,
                 width: RAIL_W,
                 ...(right ? { right: 0 } : { left: 0 }),
-                [right ? 'borderLeft' : 'borderRight']: `1px solid ${dark ? '#4c3a22' : '#c9b48d'}`,
+                [right ? 'borderLeft' : 'borderRight']: `1px solid ${pal.border}`,
                 background: [
                     // #10295 grain figure: two hairline passes at mismatched angles
                     // (91/89deg) and periods (6px fine + 27px soft bands) interfere
                     // into long uneven streaks — the old single 2px/7px screen-door
                     // read as a painted border, not wood.
-                    `repeating-linear-gradient(91deg, rgba(0,0,0,${dark ? '0.14' : '0.08'}) 0px, rgba(0,0,0,${dark ? '0.14' : '0.08'}) 1px, transparent 1px, transparent 6px)`,
-                    `repeating-linear-gradient(89deg, rgba(0,0,0,${dark ? '0.09' : '0.06'}) 0px, rgba(0,0,0,${dark ? '0.09' : '0.06'}) 3px, transparent 3px, transparent 27px)`,
+                    `repeating-linear-gradient(91deg, rgba(0,0,0,${pal.grainA}) 0px, rgba(0,0,0,${pal.grainA}) 1px, transparent 1px, transparent 6px)`,
+                    `repeating-linear-gradient(89deg, rgba(0,0,0,${pal.grainB}) 0px, rgba(0,0,0,${pal.grainB}) 3px, transparent 3px, transparent 27px)`,
                     // copper sheen (#4688 recipe, kept as-is)
-                    `repeating-linear-gradient(${right ? 92 : 88}deg, ${dark ? 'rgba(214,171,113,0.05)' : 'rgba(122,90,50,0.07)'} 0px, ${dark ? 'rgba(214,171,113,0.05)' : 'rgba(122,90,50,0.07)'} 1px, transparent 1px, transparent 9px)`,
+                    `repeating-linear-gradient(${right ? 92 : 88}deg, ${pal.sheen} 0px, ${pal.sheen} 1px, transparent 1px, transparent 9px)`,
                     // #10295 plank joints: two seams with a value break — a dark
                     // reveal line plus a one-step light lip under it — so the board
                     // reads as three planks, not one slab (the #4688 screws pin the
                     // outer two; positions stay as the recipe set them).
-                    `linear-gradient(180deg, transparent 0%, transparent 33.8%, ${dark ? 'rgba(0,0,0,0.55)' : 'rgba(120,90,50,0.35)'} 33.8%, ${dark ? 'rgba(0,0,0,0.55)' : 'rgba(120,90,50,0.35)'} 34.4%, ${dark ? 'rgba(238,220,186,0.10)' : 'rgba(255,255,255,0.55)'} 34.4%, ${dark ? 'rgba(238,220,186,0.10)' : 'rgba(255,255,255,0.55)'} 35%, transparent 35%, transparent 67.2%, ${dark ? 'rgba(0,0,0,0.55)' : 'rgba(120,90,50,0.35)'} 67.2%, ${dark ? 'rgba(0,0,0,0.55)' : 'rgba(120,90,50,0.35)'} 67.8%, ${dark ? 'rgba(238,220,186,0.10)' : 'rgba(255,255,255,0.55)'} 67.8%, ${dark ? 'rgba(238,220,186,0.10)' : 'rgba(255,255,255,0.55)'} 68.4%, transparent 68.4%, transparent 100%)`,
+                    `linear-gradient(180deg, transparent 0%, transparent 33.8%, ${pal.seam} 33.8%, ${pal.seam} 34.4%, ${pal.seamLip} 34.4%, ${pal.seamLip} 35%, transparent 35%, transparent 67.2%, ${pal.seam} 67.2%, ${pal.seam} 67.8%, ${pal.seamLip} 67.8%, ${pal.seamLip} 68.4%, transparent 68.4%, transparent 100%)`,
                     // #10295 contact shade: a dark reveal at the inner edge where
                     // the cheek meets the play field, so the boundary reads as a
                     // joint and not a cut.
-                    `linear-gradient(${right ? '270deg' : '90deg'}, transparent 0%, transparent 92%, ${dark ? 'rgba(0,0,0,0.35)' : 'rgba(120,90,50,0.22)'} 96%, ${dark ? 'rgba(0,0,0,0.55)' : 'rgba(120,90,50,0.32)'} 100%)`,
+                    `linear-gradient(${right ? '270deg' : '90deg'}, transparent 0%, transparent 92%, ${pal.edgeA} 96%, ${pal.edgeB} 100%)`,
                     // #10295 screen-glow falloff: the cheek face pools light toward
                     // the play area — the falloff the flat board was missing.
-                    `linear-gradient(${right ? '270deg' : '90deg'}, ${dark ? 'rgba(214,171,113,0)' : 'rgba(255,252,240,0)'} 45%, ${dark ? 'rgba(214,171,113,0.06)' : 'rgba(255,252,240,0.08)'} 78%, ${dark ? 'rgba(238,220,186,0.11)' : 'rgba(255,252,240,0.16)'} 100%)`,
-                    // dark: coal board brightening toward the screen; light: blond wood.
-                    `linear-gradient(${right ? '270deg' : '90deg'}, ${dark ? '#080503 0%, #171008 50%, #241a0e 86%, #2e2010 100%' : '#e2d5ba 0%, #e9dec7 55%, #efe6d2 100%'})`,
+                    `linear-gradient(${right ? '270deg' : '90deg'}, ${pal.glowA} 45%, ${pal.glowB} 78%, ${pal.glowC} 100%)`,
+                    // the base board brightening toward the screen (recipe direction).
+                    `linear-gradient(${right ? '270deg' : '90deg'}, ${pal.base})`,
                 ].join(', '),
-                boxShadow: dark
-                    ? 'inset 0 1px 0 rgba(238,220,186,0.08), inset 0 -1px 0 rgba(0,0,0,0.85)'
-                    : 'inset 0 1px 0 rgba(255,255,255,0.6), inset 0 -1px 0 rgba(120,90,50,0.18)',
+                boxShadow: pal.box,
             }}
         >
             {[{ top: '6.5rem' }, { bottom: '1.25rem' }].map((pos, i) => (
@@ -147,9 +204,7 @@ const SideRails = ({ theme = 'dark' }) => {
                     width: 9,
                     height: 9,
                     borderRadius: '50%',
-                    background: dark
-                        ? 'radial-gradient(circle at 38% 32%, #585a52 0%, #2b2d28 42%, #0d0e0c 100%)'
-                        : 'radial-gradient(circle at 38% 32%, #d9c9a4 0%, #a8916a 45%, #6b5a3e 100%)',
+                    background: pal.screw,
                     boxShadow: 'inset 0 1px 1px rgba(238,220,186,0.22), 0 1px 2px rgba(0,0,0,0.55), 0 0 0 2px rgba(0,0,0,0.28)',
                     ...pos,
                 }} data-chrome="rail-screw" />
@@ -470,14 +525,16 @@ const FeedbackButton = ({ theme, recede = false }) => {
     )
 }
 
-const GameChrome = ({ theme = 'light', topHud = false }) => {
+const GameChrome = ({ theme = 'light', topHud = false, railPalette }) => {
     const location = useLocation()
     const navigate = useNavigate()
     if (!isGameRoute(location.pathname)) return null
 
     return (
         <>
-            <SideRails theme={theme} />
+            {/* #11094: railPalette lets a title paint the cheek boards to its own
+                world (registry field); without it the rails follow the theme. */}
+            <SideRails palette={railPalette || theme} />
             <button
                 data-nav="arcade"
                 data-recede={topHud ? '1' : undefined}
