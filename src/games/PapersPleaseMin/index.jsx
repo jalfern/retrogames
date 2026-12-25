@@ -1779,6 +1779,14 @@ const PapersPleaseMinGame = () => {
             else if (e.code === 'KeyS' || e.code === 'ArrowUp') act('detain')
         }
         const onPointer = (e) => {
+            // #11195 SCOUT ROUND 1 — the counter is the CANVAS, not the window:
+            // a touch on a pad chip or on wrapper chrome rides both paths — the
+            // pad's synthetic key AND this listener's stamp zones — so one tap
+            // ruled two heads (measured: an ADMIT tap also stamped DENY on the
+            // head behind, and a PAUSE tap stamped the booth). A pointer whose
+            // target is not the canvas is not a tap on the counter: the pad and
+            // the chrome own their own verbs.
+            if (e.target !== canvas) return
             const sc = screenRef.current
             if (sc === 'attract') { startPlay(0); return }
             if (sc === 'over') { if (performance.now() - overAtRef.current > 900) setMode('attract'); return }
