@@ -121,6 +121,25 @@ expiry, two stars rub, both spend gates); the `kartBump` law off by hand
 turns the contact leg red (prove-red). The certified stream is untouched:
 the autopilot never rolls the star slot, so the pinned hash stands.
 
+## The first-lap chip (#11184)
+
+The place chip used to invert for the ENTIRE first lap: a lap banks only on
+a crossing with the full checkpoint mask (the anti-shortcut law), so the
+first kart over the line kept `lap: 0` with a small `s` — progress near
+zero — while karts still on the start straight carried `s ≈ T.len - x` and
+ranked ABOVE it. The chip (and the attract standings) contradicted the eye
+at the start of every race. The fix is in the RANKING read, not the bank:
+`checkpoints` sets a `crossed` flag on any forward crossing that does not
+bank (and clears it on a bank or a back-up across the line), and
+`progress()` ranks a crossed-but-unbanked kart as a `lap + 1` fraction —
+ordering only. The anti-shortcut law is untouched: an unmasked crossing
+still never banks a lap, so a shortcut still cannot win. The fix is
+continuous at the bank (the lap+1 fraction becomes the real lap), which
+keeps `aheadKart`'s red-shell lock and the CPU's pursuit logic reading the
+same order the chip shows. `kartcheck` pins both halves: the crosser ranks
+first through the un-banked window, and the infield-cut probe above still
+banks nothing.
+
 ## Gates
 
 - `npm run kartcheck` (~4 s, Node): circuit audit, the proven autopilot win

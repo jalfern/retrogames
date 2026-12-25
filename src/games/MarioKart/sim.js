@@ -78,7 +78,7 @@ function mkKart(def, row) {
         y: p.y + Math.sin(p.a + Math.PI / 2) * lat,
         a: p.a, v: 0, idx: i, hint: i,
         item: null, boxes: 0, boostT: 0, spinT: 0, driftT: 0, hopT: 0, starT: 0, steerVis: 0,
-        cp: 0, lap: 0, lapStart: 0, lapTimes: [], place: row + 1,
+        cp: 0, lap: 0, crossed: false, lapStart: 0, lapTimes: [], place: row + 1,
         finished: false, finishT: 0, bananas: 0,
         offroad: false, bumpCd: 0, anim: 0,
     }
@@ -99,7 +99,13 @@ export function makeGame() {
 }
 
 export function progress(k) {
-    return k.lap * T.len + (k.finished ? T.len : T.pts[k.idx].s)
+    // #11184: a kart that has crossed the start line but not yet banked a lap
+    // (every race's first crossing, and any infield cut) ranks as a lap+1
+    // fraction — ORDERING ONLY. The bank gate in checkpoints() still decides
+    // laps and the finish; this keeps the place chip monotonic with race
+    // order instead of inverting it for the whole first lap.
+    const lap = k.crossed ? k.lap + 1 : k.lap
+    return lap * T.len + (k.finished ? T.len : T.pts[k.idx].s)
 }
 
 function rank(g) {
@@ -299,12 +305,20 @@ function checkpoints(g, k, prevS) {
         k.lapTimes.push(g.tick - k.lapStart)
         k.lapStart = g.tick
         k.cp = 0
+        k.crossed = false
         g.events.push({ e: 'lap', who: k.name, lap: k.lap, t: k.lapTimes[k.lapTimes.length - 1] })
         if (k.lap >= LAPS) {
             k.finished = true
             k.finishT = g.tick
             g.events.push({ e: 'finish', who: k.name, place: k.place, t: k.finishT })
         }
+    } else if (crossed) {
+        // #11184: crossed without the checkpoint mask — never a lap (the
+        // anti-shortcut law above is untouched); the flag only feeds the
+        // ordering-only lap+1 fraction in progress().
+        k.crossed = true
+    } else if (prevS < 600 && s > T.len - 600) {
+        k.crossed = false // backed up across the line: the crossing is undone
     }
 }
 
