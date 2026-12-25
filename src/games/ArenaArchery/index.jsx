@@ -1337,10 +1337,21 @@ const ArenaArcheryGame = () => {
                     gap-1 the minimum is ~302px and every span reads. The WATCH
                     pill drops to 7.4rem and the toast to 10.75rem (SimCity's
                     stack) so strip, pill and toast never share a row. */}
-                <div className="absolute top-[calc(4.9rem+var(--sat,0px))] left-[calc(0.75rem+var(--sal,0px))] right-[calc(0.75rem+var(--sar,0px))] sm:top-2 sm:left-3 sm:right-3 flex items-center justify-center gap-1 sm:gap-3 text-white font-mono text-xs">
+                {/* #10967 item 2: at text-xs the seven chips need ~381px and the
+                    320w row carries 296 — flex shrank the text spans and wrapped
+                    them into stacked fragments ("P1" over "0", "first to" over
+                    "3", h=32). Below sm the strip rides 9px type with the
+                    original gap-1 and the pill keeps px-1: measured one line at
+                    320w (rowH 19.5, 18px slack at 296px, 73px at 375w). The
+                    10px variants were measured too: gap-0.5 fits but fuses the
+                    chips ("3" butts into "118s"), gap-1 has zero slack and
+                    wraps again. The duel's numbers keep their size and wording
+                    everywhere — the #4768 gate anchors on "first to 3" and the
+                    P1/BOT chips at cabinet scale, untouched here. */}
+                <div className="absolute top-[calc(4.9rem+var(--sat,0px))] left-[calc(0.75rem+var(--sal,0px))] right-[calc(0.75rem+var(--sar,0px))] sm:top-2 sm:left-3 sm:right-3 flex items-center justify-center gap-1 sm:gap-3 text-white font-mono text-[9px] sm:text-xs">
                     <span ref={setHud('p1')} className="text-red-300 font-bold">P1 0</span>
                     <span ref={setHud('q1')} className="text-red-200/70">▮▮▮▮▮▮</span>
-                    <span ref={setHud('arena')} className="border border-amber-300/60 text-amber-200 px-2 py-0.5 rounded bg-black/40">CROSSGLOVE</span>
+                    <span ref={setHud('arena')} className="border border-amber-300/60 text-amber-200 px-1 sm:px-2 py-0.5 rounded bg-black/40">CROSSGLOVE</span>
                     <span className="text-white/60">first to 3</span>
                     <span ref={setHud('time')} className="text-cyan-200">120s</span>
                     <span ref={setHud('q2')} className="text-sky-200/70">▮▮▮▮▮▮</span>
