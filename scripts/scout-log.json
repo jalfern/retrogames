@@ -466,5 +466,13 @@
   "issues": [
    "#11003"
   ]
+ },
+ "TenDeep": {
+  "last": "2026-12-25T08:20:00Z",
+  "found": 4,
+  "note": "scout (SCOUT TEN-DEEP round 1, #11017, slot e): played as a player - attract over the live solver demo (tick advances, GL torch-lit corridor), a desktop run on real keys (RIM lane-hop to all four facades and their services, the CREATE bench with an open slot: six papers, shift/reroll/accept books 60g into the vacant slot, F descends, a sighted pack then an ambush fought to a ledger-clean kill, a 100-cell automap BFS walk on DEEP 10 that ended in a wipe and the bodies back to the RIM with the purse tax, pause overlay), and phone 390x844 on real CDP touch (tap-to-start, D-pad quadrant taps walk, mode-aware A/F chips, a corridor ambush fought with the A chip); zero pageerrors on every leg. Found 4, top BUILT same session: the interior top band garbled - the DOM street strip (THE RIM chip, FACING EAST) sat over the room's own canvas title + sign on every building screen (measured settled: THE TAVERN under the chip, the clerk's sign under FACING EAST, cut=null) - the strip is pure redundancy indoors (cue line empty per #5368, POTIONS/PURSE repeat the footer, FACING is a street cue), so syncHud hides it (data-deep-hud=row) whenever mode=town and town.b; tendeepplay pins hidden-inside and back-on-street. Logged not built: the deeps carry none of Wizardry's dungeon vocabulary (no traps, no locked/secret doors or keys, no floor treasure - corridors read empty beside the original; traps first for the next build); the phone D-pad tap multiplicity races one-vs-two tiles (compat mousedown re-arms dStart after touchend - shared VirtualControls root, every pad title inherits it); the pad A face reads FIRE outside battle where its verb is ENTER/USE. Ruled out by play, not filed: the bench (works with an open slot), lane-hop doors (by design), wipe-to-RIM tax (works), pause overlay (clean), street/map/combat HUD (readable), phone tap-to-start and chips (work). First TenDeep round.",
+  "issues": [
+   "#11017"
+  ]
  }
 }
