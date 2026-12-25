@@ -5943,6 +5943,470 @@ if (MUTANT) {
         `eyeHp=${eyeHp} leg=${g.leg} t=${t} score=${g.score}`)
 }
 
+// ------------------------------------------ #11116 the Compiler ------------
+{ // THE COMPILER — the hidden road's escalator: where the loop's leg 2 wears
+  // the Warship on both roads, the loop's leg 3 on the TAKEN road wears the
+  // stack. Three parts at the face plane — the top's lid and the mid's vent
+  // are doors on their own drifting cycles (the opening is the telegraph, the
+  // open IS the only door), the belly is a close-range law (the strategy
+  // book's "get close to the bottom section and unload everything", and
+  // #8117's flip-pod made geometry: tail-worn widens the window), and the
+  // final core — exposed once top AND mid fall — answers to charged shots
+  // alone. Zero rng in the whole fight: every law below is tick arithmetic on
+  // the spawn's own counters — the Cyst's and Warship's grammar, in graphite.
+  // Kill the core or run the clock out — both hand the run to the wound beyond
+  // (#9199's law stands).
+    const gate = (route = 1, loop = 1, seed = 5) => { // the plant the gate itself makes: leg 3, at the lock
+        const gs = makeGame(seed)
+        gs.loop = loop
+        gs.leg = 3; gs.route = route; gs.camX = STAGE_END3; gs.legAt = gs.tick
+        step(gs, {}); gs.events.length = 0
+        gs.ship.inv = 999999 // the rig's hull is pinned; a death pause would freeze the clocks
+        return gs
+    }
+    // the slot: the road's leg-3 gate escalates with the loop. The curtain law
+    // pins Dobkeratops as route 0's gate at every loop (#7372 item 4), and
+    // loop 0 keeps each road's own fight — the Compiler is the taken road's
+    // escalator, nothing more
+    {
+        const g1 = gate(1, 1)
+        r.check('#11116: the hidden road’s leg 3 escalates with the loop — the stack takes the gate past loop 0',
+            !!g1.compiler && !g1.dobk && g1.camLock === true && g1.route === 1,
+            `compiler=${!!g1.compiler} dobk=${!!g1.dobk} camLock=${g1.camLock}`)
+        const g0 = gate(0, 1)
+        r.check('#11116: the curtain law holds — route 0’s leg 3 is still Dobkeratops at every loop',
+            !!g0.dobk && !g0.compiler, `dobk=${!!g0.dobk} compiler=${!!g0.compiler}`)
+        const gl = gate(1, 0)
+        r.check('#11116: loop 0 keeps the road’s own fight — the taken road’s leg 3 is still the walker',
+            !!gl.dobk && !gl.compiler, `dobk=${!!gl.dobk} compiler=${!!gl.compiler}`)
+        const ga = makeGame(5)
+        ga.loop = 1; ga.leg = 3; ga.route = 1; ga.camX = STAGE_END3; ga.legAt = ga.tick
+        step(ga, {})
+        r.check('#11116: the stack announces itself — the arrival shakes the field',
+            ga.events.includes('compilerarrive'), `events=${ga.events.join(',')}`)
+    }
+    // the plant: the stack stands at the face plane where the lock ended, the
+    // cabinet's clock counts from arrival, both doors start shut — the plant
+    // step runs the block once, so the clocks land one tick early (the Cyst's
+    // and Warship's own idiom), and the turret counters tick with it
+    {
+        const g = gate()
+        const cp = g.compiler
+        r.check('#11116: the stack plants at the face plane, where the lock ended',
+            cp.x === STAGE_END3 + COMPILER.face &&
+            cp.top.hp === Math.round(COMPILER.top.hp * g.hpMul) && cp.top.max === cp.top.hp &&
+            cp.mid.hp === Math.round(COMPILER.mid.hp * g.hpMul) && cp.mid.max === cp.mid.hp &&
+            cp.bottom.hp === Math.round(COMPILER.bottom.hp * g.hpMul) && cp.bottom.max === cp.bottom.hp &&
+            cp.t === COMPILER.timeout - 1 && cp.coreAt === 0,
+            `x-cam=${cp.x - g.camX} t=${cp.t} top=${cp.top.hp} mid=${cp.mid.hp} bottom=${cp.bottom.hp}`)
+        r.check('#11116: both doors start shut — the lid and the vent on their own clocks',
+            cp.top.lid === 'closed' && cp.top.lidT === COMPILER.top.lid.closed - 1 &&
+            cp.mid.vent === 'closed' && cp.mid.ventT === COMPILER.mid.vent.closed - 1,
+            `lid=${cp.top.lid}/${cp.top.lidT} vent=${cp.mid.vent}/${cp.mid.ventT}`)
+        r.check('#11116: the field clears for the gate — the stack arrives alone',
+            g.bullets.length === 0 && g.missiles.length === 0, `b=${g.bullets.length} m=${g.missiles.length}`)
+    }
+    // the lid's cycle on the cabinet's clocks — closed 100, opening 26 (the
+    // telegraph), open 140 (the only door), closing 26; the plant step runs
+    // the block once, so the marks land one tick early
+    {
+        const gl = gate()
+        const marks = []
+        let prev = gl.compiler.top.lid
+        for (let i = 0; i < 320; i++) {
+            step(gl, {}); gl.events.length = 0
+            if (gl.compiler.top.lid !== prev) { marks.push(`${prev}->${gl.compiler.top.lid}@${i + 1}`); prev = gl.compiler.top.lid }
+        }
+        r.check('#11116: the lid reads before it speaks — the cycle on the cabinet’s clocks',
+            marks.join(',') === 'closed->opening@99,opening->open@125,open->closing@265,closing->closed@291',
+            marks.join(','))
+    }
+    // the vent's cycle — its own lengths (130/26/120/26), phase-offset from
+    // the lid by the cycle lengths (292 vs 302): the doors drift, never sync,
+    // and never hand the pilot a free window
+    {
+        const gv = gate()
+        const marks = []
+        let prev = gv.compiler.mid.vent
+        for (let i = 0; i < 340; i++) {
+            step(gv, {}); gv.events.length = 0
+            if (gv.compiler.mid.vent !== prev) { marks.push(`${prev}->${gv.compiler.mid.vent}@${i + 1}`); prev = gv.compiler.mid.vent }
+        }
+        r.check('#11116: the vent runs its own cycle — the two doors drift, never sync',
+            marks.join(',') === 'closed->opening@129,opening->open@155,open->closing@275,closing->closed@301',
+            marks.join(','))
+    }
+    // the guns: the side cannons and the belly's guns keep authored
+    // phase-offset cadences — the Warship's turret grammar, zero rng, so the
+    // counts are tick arithmetic the rig can pin beside the behavior
+    {
+        const g = gate()
+        g.compiler.mid.turrets = [0, 0]; g.compiler.bottom.turrets = [0, 0] // the plant step's own tick, uncounted
+        let guns = 0
+        for (let i = 0; i < 300; i++) { step(g, {}); guns += g.events.filter((e) => e === 'compilergun').length; g.events.length = 0 }
+        let want = 0
+        for (const base of [COMPILER.mid.turret, COMPILER.bottom.turret]) {
+            for (let i = 0; i < 2; i++) {
+                const cd = Math.max(1, Math.round((base.gap + i * base.bump) / g.fireMul))
+                for (let n = 1; n <= 300; n++) if ((n + i * base.phase) % cd === 0) want++
+            }
+        }
+        r.check('#11116: the guns keep authored cadences — four mounts, fixed phase offsets, zero rng',
+            guns === want && guns > 0, `guns=${guns} want=${want}`)
+    }
+    // the rounds fly straight left from the rows that bracket each door
+    {
+        const g = gate()
+        for (let i = 0; i < 80; i++) { step(g, {}); g.events.length = 0 } // before the lid opens (@125): turret rounds only
+        const rounds = g.bullets.filter((b) => b.vy === 0 && b.vx === -1.3)
+        const rows = [...new Set(rounds.map((b) => b.y))].sort((a, b) => a - b)
+        r.check('#11116: the guns answer from the rows that bracket — straight-left rounds, the doors’ rows',
+            rounds.length === 4 && rows.join(',') === '108,144,172,198',
+            `rounds=${rounds.length} rows=${rows.join(',')}`)
+    }
+    // the disc's aimed answer: while the lid runs, the open disc coughs a round
+    // straight at where the hull IS, every fireGap(52) ticks — the plant's own
+    // clock decides the first volley (t lands at 3599, the first multiple of
+    // 52 is 11 ticks in, the next 52 after)
+    {
+        const g = gate()
+        g.compiler.top.lid = 'open'; g.compiler.top.lidT = 140
+        g.ship.x = g.compiler.x - 200; g.ship.y = 200
+        let first = -1, second = -1
+        for (let i = 0; i < 70; i++) {
+            step(g, {})
+            if (g.events.includes('compilerdisc')) { if (first < 0) first = i + 1; else if (second < 0) second = i + 1 }
+            g.events.length = 0
+        }
+        const ex = g.compiler.x + COMPILER.top.coreOut // the aim reads the face; the bead spawns 4px wide of it
+        const dx = g.ship.x - ex, dy = g.ship.y - COMPILER.top.coreY
+        const d = Math.hypot(dx, dy) || 1
+        const disc = g.bullets.find((b) => Math.abs(Math.hypot(b.vx, b.vy) - COMPILER.discSpeed) < 1e-6 && b.vy > 0)
+        r.check('#11116: the open disc aims — a round every fireGap(52) ticks, straight at the hull',
+            first === 11 && second === 63 && !!disc &&
+            Math.abs(disc.vx - (dx / d) * COMPILER.discSpeed) < 1e-6 && Math.abs(disc.vy - (dy / d) * COMPILER.discSpeed) < 1e-6,
+            `first=${first} second=${second} disc=${disc ? disc.vx.toFixed(2) + ',' + disc.vy.toFixed(2) : 'none'}`)
+    }
+    // the tiers are the strategy book's on the open door: the red Helix breaks
+    // it in three, the charged beam in two, pod and laser wear it down; the
+    // wave clanks. The shut lid turns everything aside — it rings and dies.
+    {
+        const dealt = []
+        let tiersOk = true
+        for (const [shot, want] of [
+            [{ kind: 'f', crystal: 'r', size: 2 }, 3],
+            [{ kind: 'f', charged: true, size: 2 }, 2],
+            [{ kind: 'f', size: 1 }, 1],
+            [{ kind: 'l', size: 1 }, 1],
+            [{ kind: 'w' }, 0],
+        ]) {
+            const gt = gate()
+            gt.compiler.top.lid = 'open'; gt.compiler.top.lidT = 140
+            const hp0 = gt.compiler.top.hp
+            gt.shots.push({ id: gt.nextId++, ...shot, x: gt.compiler.x + COMPILER.top.coreOut - COMPILER.top.coreR - 2, y: COMPILER.top.coreY, vx: 6, vy: 0 })
+            step(gt, {})
+            const d = gt.compiler ? hp0 - gt.compiler.top.hp : hp0
+            dealt.push(`${d}`)
+            if (d !== want) tiersOk = false
+        }
+        r.check('#11116: the tiers are the strategy book’s — red pod 3, charged 2, stream/lance 1, wave clanks',
+            tiersOk, `dealt ${dealt.join('/')}`)
+        const gs2 = gate()
+        gs2.compiler.top.lid = 'closed'; gs2.compiler.top.lidT = 50
+        gs2.shots.push({ id: gs2.nextId++, kind: 'f', size: 1, x: gs2.compiler.x + COMPILER.top.coreOut - COMPILER.top.coreR - 2, y: COMPILER.top.coreY, vx: 6, vy: 0 })
+        const sid = gs2.shots[gs2.shots.length - 1].id
+        let eaten = -1, clank = false
+        for (let i = 0; i < 12 && eaten < 0; i++) {
+            step(gs2, {})
+            if (gs2.events.includes('clank')) clank = true
+            if (!gs2.shots.some((q) => q.id === sid)) eaten = i + 1
+            gs2.events.length = 0
+        }
+        r.check('#11116: the shut lid turns the stream aside — it rings and dies, the disc hidden',
+            eaten > 0 && clank && gs2.compiler.top.hp === gs2.compiler.top.max, `@${eaten} clank=${clank}`)
+    }
+    // the vent is a door too — the open vent's weak point takes the bite, the
+    // shut vent turns it aside (the same grammar, one organ down)
+    {
+        const g = gate()
+        g.compiler.mid.vent = 'open'; g.compiler.mid.ventT = 120
+        const hp0 = g.compiler.mid.hp
+        g.shots.push({ id: g.nextId++, kind: 'f', charged: true, size: 2, x: g.compiler.x + COMPILER.mid.coreOut - COMPILER.mid.coreR - 2, y: COMPILER.mid.coreY, vx: 6, vy: 0 })
+        step(g, {})
+        r.check('#11116: the vent is a door too — the open vent’s weak point takes the charged bite',
+            g.compiler.mid.hp === hp0 - 2 && g.events.includes('compilerhurt'),
+            `mid ${hp0} -> ${g.compiler.mid.hp}`)
+        const g2 = gate()
+        g2.compiler.mid.vent = 'closed'; g2.compiler.mid.ventT = 50
+        g2.shots.push({ id: g2.nextId++, kind: 'f', size: 1, x: g2.compiler.x + COMPILER.mid.coreOut - COMPILER.mid.coreR - 2, y: COMPILER.mid.coreY, vx: 6, vy: 0 })
+        const sid = g2.shots[g2.shots.length - 1].id
+        let eaten = -1, clank = false
+        for (let i = 0; i < 12 && eaten < 0; i++) {
+            step(g2, {})
+            if (g2.events.includes('clank')) clank = true
+            if (!g2.shots.some((q) => q.id === sid)) eaten = i + 1
+            g2.events.length = 0
+        }
+        r.check('#11116: the shut vent turns the stream aside — the plating eats it whole',
+            eaten > 0 && clank && g2.compiler.mid.hp === g2.compiler.mid.max, `@${eaten} clank=${clank}`)
+    }
+    // the close-range law: the belly's plating only bleeds close in — the
+    // strategy book's "get close and unload everything". #8117's tail-worn
+    // shell widens the window (the flip-pod law, made geometry); the range
+    // reads the nearest live hull, and shots carry no owner
+    {
+        const bite = (dist, worn) => {
+            const g = gate()
+            g.ship.x = g.compiler.x - dist
+            if (worn) g.pod = { id: g.nextId++, state: 'attached', mount: 'tail', x: g.ship.x, y: g.ship.y }
+            const hp0 = g.compiler.bottom.hp
+            g.shots.push({ id: g.nextId++, kind: 'f', size: 1, x: g.compiler.x - 60, y: COMPILER.bottom.gunY, vx: 6, vy: 0 })
+            let clank = false
+            for (let i = 0; i < 20; i++) { step(g, {}); if (g.events.includes('clank')) clank = true; g.events.length = 0 }
+            return { dmg: g.compiler ? hp0 - g.compiler.bottom.hp : hp0, clank }
+        }
+        const far = bite(150, false)   // outside the base window: the hull turns it away
+        const near = bite(100, false)  // inside: the plating bleeds
+        const worn = bite(150, true)   // #8117: tail-worn the window widens to 180
+        const beyond = bite(200, true) // even worn, 200 is out — the law is a window, not a grant
+        r.check('#11116: the belly only answers at close range — the plating turns the stream away from mid-field',
+            far.dmg === 0 && far.clank && near.dmg === 1,
+            `far=${far.dmg}/${far.clank} near=${near.dmg}`)
+        r.check('#11116: #8117 the flip-pod made geometry — tail-worn the window widens, the belly’s blind spot covered',
+            worn.dmg === 1 && beyond.dmg === 0 && beyond.clank,
+            `worn=${worn.dmg} beyond=${beyond.dmg}/${beyond.clank}`)
+    }
+    // the final core: exposed the tick top AND mid fall — the belly is
+    // order-free, it may still stand when the core opens. Charged shots alone:
+    // the stream and the wave spend themselves on it ("destroyed by a charged
+    // shot from the front" — our shots fly right into a left-facing core, so
+    // "from the front" is the geometry). A fresh stack per tier — a dead core
+    // eats nothing
+    {
+        const g = gate()
+        g.compiler.top.hp = 0; g.compiler.mid.hp = 0
+        step(g, {})
+        r.check('#11116: the last weak point opens the tick top AND mid fall — the belly order-free',
+            g.compiler.coreAt > 0 && g.compiler.coreHp === Math.round(COMPILER.core.hp * g.hpMul) &&
+            g.compiler.coreMax === g.compiler.coreHp && g.compiler.bottom.hp > 0,
+            `coreAt=${g.compiler.coreAt} coreHp=${g.compiler.coreHp}/${g.compiler.coreMax} bottom=${g.compiler.bottom.hp}`)
+        const dealt = []
+        let coreOk = true
+        for (const [shot, want] of [
+            [{ kind: 'f', size: 1 }, 0],              // the stream spends itself
+            [{ kind: 'w' }, 0],                        // the wave spends itself
+            [{ kind: 'v', charged: true, size: 2 }, 2], // the charged release bites
+            [{ kind: 'f', crystal: 'r', size: 2 }, 3],  // the red Helix bites deepest
+            [{ kind: 'l', size: 1 }, 2],               // the lance is a charged bite by construction
+        ]) {
+            const gc = gate()
+            gc.compiler.top.hp = 0; gc.compiler.mid.hp = 0
+            step(gc, {})
+            const hp0 = gc.compiler.coreHp
+            gc.shots.push({ id: gc.nextId++, ...shot, x: gc.compiler.x + COMPILER.core.out - COMPILER.core.r - 2, y: COMPILER.core.y, vx: 6, vy: 0 })
+            step(gc, {})
+            const d = gc.compiler ? hp0 - gc.compiler.coreHp : hp0
+            dealt.push(`${d}`)
+            if (d !== want) coreOk = false
+        }
+        r.check('#11116: charged or nothing — the core answers to the charged bite alone, the stream and wave clank',
+            coreOk, `dealt ${dealt.join('/')}`)
+    }
+    // the kill: the charged bite into the open core starts the cascade, and
+    // the cascade hands the run to the wound beyond
+    {
+        const gkd = gate()
+        gkd.compiler.top.hp = 0; gkd.compiler.mid.hp = 0
+        step(gkd, {})
+        gkd.compiler.coreHp = 1
+        gkd.shots.push({ id: gkd.nextId++, kind: 'v', charged: true, size: 2, x: gkd.compiler.x + COMPILER.core.out - COMPILER.core.r - 2, y: COMPILER.core.y, vx: 6, vy: 0 })
+        step(gkd, {})
+        r.check('#11116: the charged bite into the open core kills — the core pays 2500 and begins to fall',
+            gkd.compiler.dyingT === 240 && gkd.score === COMPILER.coreScore &&
+            gkd.events.includes('compilerdie') && gkd.events.includes('bigboom') &&
+            gkd.bullets.length === 0 && gkd.missiles.length === 0,
+            `dyingT=${gkd.compiler.dyingT} s=${gkd.score}`)
+        for (let i = 0; i < 250; i++) { step(gkd, {}); gkd.events.length = 0 }
+        r.check('#11116: the cascade hands the run to the wound beyond',
+            gkd.compiler === null && gkd.dobk && gkd.dobk.beyond === 1 && gkd.leg === 3,
+            `compiler=${!!gkd.compiler} beyond=${gkd.dobk && gkd.dobk.beyond} leg=${gkd.leg}`)
+    }
+    // the segment purse: each part pays 1500 as it falls, and the fight goes
+    // on — the belly and the core still stand
+    {
+        const g = gate()
+        g.compiler.top.lid = 'open'; g.compiler.top.lidT = 140
+        g.compiler.top.hp = 1
+        const s0 = g.score
+        g.shots.push({ id: g.nextId++, kind: 'f', charged: true, size: 2, x: g.compiler.x + COMPILER.top.coreOut - COMPILER.top.coreR - 2, y: COMPILER.top.coreY, vx: 6, vy: 0 })
+        step(g, {})
+        r.check('#11116: the segment falls and the fight goes on — the purse pays 1500, the core stays sealed',
+            g.compiler.top.hp === 0 && g.score === s0 + COMPILER.segScore &&
+            g.events.includes('compilerseg') && g.events.includes('boom') && g.compiler.coreAt === 0,
+            `top=${g.compiler.top.hp} d=${g.score - s0} coreAt=${g.compiler.coreAt}`)
+        g.compiler.mid.vent = 'open'; g.compiler.mid.ventT = 120
+        g.compiler.mid.hp = 1
+        g.shots.push({ id: g.nextId++, kind: 'f', charged: true, size: 2, x: g.compiler.x + COMPILER.mid.coreOut - COMPILER.mid.coreR - 2, y: COMPILER.mid.coreY, vx: 6, vy: 0 })
+        step(g, {})
+        step(g, {}) // the update block opens the core the tick after the mid falls
+        r.check('#11116: top AND mid down — the last weak point opens on the cascade',
+            g.compiler.mid.hp === 0 && g.compiler.coreAt > 0 && g.compiler.bottom.hp > 0,
+            `coreAt=${g.compiler.coreAt} bottom=${g.compiler.bottom.hp}`)
+    }
+    // the blast is a different verb again: it bites the stack's first standing
+    // segment whatever the door or the range says (the Cyst's precedent,
+    // extended to three parts). The core is EXEMPT: a bomb is not a charged
+    // shot, and the last weak point's law is absolute
+    {
+        const g = gate()
+        g.compiler.top.hp = 9; g.compiler.top.max = 9 // a fat segment: the chip bites, it does not bury
+        const hp0 = g.compiler.top.hp
+        step(g, { bomb: true })
+        r.check('#11116: the blast bites the stack’s first standing segment — whatever the door or the range says',
+            g.compiler.top.hp === hp0 - CFG.bombChip && g.events.includes('compilerhurt') && !g.events.includes('compilerseg'),
+            `top ${hp0} -> ${g.compiler.top.hp}`)
+        const g2 = gate()
+        g2.compiler.top.hp = 0; g2.compiler.mid.hp = 0
+        step(g2, {})
+        const chp = g2.compiler.coreHp
+        step(g2, { bomb: true })
+        r.check('#11116: the core is exempt — a bomb is not a charged shot',
+            g2.compiler.coreHp === chp, `coreHp ${chp}`)
+        const g3 = gate()
+        g3.compiler.top.hp = 0
+        const mh0 = g3.compiler.mid.hp
+        step(g3, { bomb: true })
+        r.check('#11116: the bite walks the stack — top down, the mid is first standing',
+            g3.compiler.mid.hp === mh0 - CFG.bombChip && g3.compiler.top.hp === 0,
+            `mid ${mh0} -> ${g3.compiler.mid.hp}`)
+    }
+    // the timeout law: the cabinet's clock pays 10000 and a life, and hands the
+    // run to the wound exactly as a kill does — every gate's timeout law
+    {
+        const gt = gate()
+        const score0 = gt.score, lives0 = gt.lives
+        gt.compiler.t = 3
+        for (let i = 0; i < 3; i++) step(gt, {})
+        r.check('#11116: the cabinet’s clock pays — the timeout buys 10000 and a life',
+            gt.score === score0 + COMPILER.timeoutScore && gt.lives === lives0 + 1 &&
+            gt.events.includes('compilertimeout') && gt.events.includes('1up'),
+            `d=${gt.score - score0} lives+${gt.lives - lives0}`)
+        r.check('#11116: the timeout hands the run to the wound like a kill',
+            gt.compiler === null && gt.dobk && gt.dobk.beyond === 1,
+            `compiler=${!!gt.compiler} beyond=${gt.dobk && gt.dobk.beyond}`)
+    }
+    // the death pause is mercy: the stack's clock waits while the hull burns
+    {
+        const gz = gate()
+        gz.ship.dead = true; gz.dyingT = 30
+        const t0 = gz.compiler.t
+        for (let i = 0; i < 10; i++) step(gz, {})
+        r.check('#11116: the death pause is mercy — the stack’s clock waits',
+            gz.compiler && gz.compiler.t === t0, `t=${gz.compiler && gz.compiler.t} vs ${t0}`)
+    }
+    // the stack is a barrier, not a grinder: the hull is clamped short of the
+    // face — and the belly's close-range law is the autopilot's prize inside
+    // the clamp
+    {
+        const g = gate()
+        g.ship.x = g.compiler.x + 50 // deep inside the stack
+        step(g, {})
+        r.check('#11116: the stack is a barrier — the hull cannot reach the face',
+            g.ship.x === g.compiler.x - 24, `x-cp=${g.ship.x - g.compiler.x}`)
+    }
+    // the stack spends no rng, and it is sim truth: two identical runs hash
+    // equal step for step, the parts ride the hash, and the phase itself rides
+    // it beside the clocks
+    {
+        const run = () => {
+            const g = gate(1, 1, 7)
+            const hashes = []
+            for (let i = 0; i < 400; i++) { step(g, {}); hashes.push(stateHash(g)) }
+            return hashes
+        }
+        const hA = run(), hB = run()
+        r.check('#11116: the stack spends no rng — two identical runs hash equal, step for step',
+            hA.length === 400 && hA.every((h, i) => h === hB[i]), `n=${hA.length}`)
+        const hC = gate(1, 1, 7)
+        hC.compiler.top.hp -= 1
+        r.check('#11116: the stack is sim truth — stateHash covers the compiler',
+            stateHash(hC) !== stateHash(gate(1, 1, 7)), `${stateHash(hC)} vs ${stateHash(gate(1, 1, 7))}`)
+        const hD = gate(1, 1, 7)
+        hD.compiler.top.lid = 'open'; hD.compiler.top.lidT = 140
+        r.check('#11116: the phase itself rides the hash — lengths collide, the index does not',
+            stateHash(hD) !== stateHash(gate(1, 1, 7)), `${stateHash(hD)}`)
+    }
+    // the brain's one line: compilerY is exported so the law rig reads the
+    // same line the autopilot flies — the open door's row first, else the
+    // belly's gun row, else the core's row, else the neutral mid-field
+    {
+        const g = gate()
+        const cp = g.compiler
+        const rows = [compilerY(cp)]
+        cp.top.lid = 'open'; rows.push(compilerY(cp))
+        cp.top.lid = 'closed'; cp.mid.vent = 'open'; rows.push(compilerY(cp))
+        cp.mid.vent = 'closed'; cp.top.hp = 0; cp.mid.hp = 0; rows.push(compilerY(cp))
+        cp.bottom.hp = 0; rows.push(compilerY(cp))
+        r.check('#11116: the brain’s one line — compilerY: the open door’s row, else the belly’s, else neutral',
+            rows.join(',') === '185,63,126,185,120', rows.join(','))
+    }
+    // the wiring (static): the splice is the road's own, and the stack's guns
+    // read the sim's own clocks through fireMul — what is drawn is what bites
+    {
+        const src = readFileSync(SIM, 'utf8')
+        const artSrc = readFileSync(ART, 'utf8')
+        const shellSrc = readFileSync(SHELL, 'utf8')
+        r.check('#11116: the splice is the road’s own — the loop’s leg 3 on the taken road is the stack, route 0 and loop 0 keep the walker',
+            /else if \(gs\.leg === 3\) \{ if \(gs\.route === 1 && gs\.loop >= 1\) startCompiler\(gs\); else startDobk\(gs\) \}/.test(src),
+            'leg-3 splice')
+        r.check('#11116: what is drawn is what bites — the stack’s guns read fireMul through the sim’s own fireGap',
+            /export function drawCompiler/.test(artSrc) &&
+            /drawCompiler\(ctx, gs\.compiler, gs\.camX, gs\.tick, gs\.fireMul\)/.test(shellSrc) &&
+            /Math\.max\(1, Math\.round\(\(tg\.gap \+ i \* tg\.bump\) \/ fireMul\)\)/.test(artSrc),
+            'compiler draw reads the sim’s clocks')
+    }
+}
+
+{ // the water: the honest autopilot flies the stack and it dies to the stream
+  // — the doors' rows are the brain's lane, the close station is the belly's
+  // prize, and the banked charge is the core's only door. The fight spends no
+  // rng, so every seed lands the same kill: one measurement, not a lottery.
+    let killed = 0
+    for (let seed = 1; seed <= 6; seed++) {
+        const g = makeGame(seed)
+        g.loop = 1
+        g.leg = 3; g.route = 1; g.camX = STAGE_END3; g.legAt = g.tick
+        step(g, {}); g.events.length = 0
+        g.ship.inv = 999999
+        let t = 0
+        while (t < 3700 && g.compiler) { step(g, autopilot(g)); g.events.length = 0; t++ }
+        if (g.compiler === null && g.dobk && g.dobk.beyond === 1 &&
+            g.score === COMPILER.segScore * 3 + COMPILER.coreScore) killed++
+    }
+    r.check('#11116: the stack dies to the honest stream — the autopilot kills it on every seed inside the cabinet’s clock',
+        killed === 6, `killed ${killed}/6`)
+}
+
+{ // the water at the cap: hpMul thickens every part and fireMul quickens the
+  // guns — and the ship flies podless (the rig never picks one up). If the
+  // honest stream cannot kill here, the belly's close-range law is a gate,
+  // and the loop is a wall, not a ladder.
+    const g = makeGame(9)
+    g.loop = RAMP.cap
+    escalate(g)
+    g.leg = 3; g.route = 1; g.camX = STAGE_END3; g.legAt = g.tick
+    step(g, {}); g.events.length = 0
+    g.ship.inv = 999999
+    const topHp = g.compiler.top.max
+    let t = 0
+    while (t < 3700 && g.compiler) { step(g, autopilot(g)); g.events.length = 0; t++ }
+    r.check('#11116: the cap’s stack is winnable podless — the thickened parts still die to the honest stream',
+        topHp === Math.round(COMPILER.top.hp * g.hpMul) && g.pod === null &&
+        g.compiler === null && g.dobk && g.dobk.beyond === 1 &&
+        g.score === COMPILER.segScore * 3 + COMPILER.coreScore,
+        `topHp=${topHp} t=${t} score=${g.score}`)
+}
+
 {
     // #9810 scout round 10: the attract demo dives through the gate. The disc
     // only turns while the stricken hull burns, at the locked camera's gate —
