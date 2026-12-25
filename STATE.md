@@ -1,66 +1,71 @@
-# forge lane a — 2026-12-24 session (18:38 local start, 3h box; slot a)
+# forge lane b — 2026-12-25 session (02:26Z start, 3h box; slot b, M3 Studio 2)
 
 ## What shipped
 
-**ARENA ARCHERY: the phone-portrait HUD strip clears the app chrome (#10955, PR #10966, merged 7117092).**
+**JOUST — two-stage hatch: egg → hatchling → buzzard-mounted rider
+(#10951, PR #10964, merged 203f7ca).**
 
-- **The collision (measured, not assumed):** scout round #10928 saw the centred
-  duel strip sharing pixels with the ARCADE/PAUSE chrome at 390×844. Re-measured
-  at 11 widths before touching anything: the collision zone is w < 580, so the
-  fix changes behaviour only below `sm` — ≥640w keeps the old layout
-  pixel-for-pixel. A second pre-existing bug surfaced while measuring: at gap-3
-  the strip's ~350px minimum vs a 296px track at 320w pushed the `P1 0` span
-  **fully off-screen** (l:-15.1 pre-fix).
-- **Five layout edits, the duel's numbers/rules/controls untouched:** strip
-  `top-[calc(4.9rem+var(--sat,0px))]` riding --sal/--sar (SimCityMin #3882
-  stack); `gap-1 sm:gap-3` (BoulderDash pattern — 320w P1 now reads 8.9–23.4,
-  and 412w improves 2-line → 1-line); WatchToast per-game 10.75rem override
-  (shared WatchButton defaults untouched); pill wrapper 4.75rem → 7.4rem
-  **unconditional on purpose** — watchpillcheck's parser needs the literal
-  `calc(Xrem + var(--sat, 0px))` in the wrapper inline style (disclosed side
-  effect: desktop pill sits 42px lower, cosmetic, clear of all chrome);
-  announcement toast `top-[11rem] sm:top-1/4` (the quarter-float lands at 142px
-  on a 568px-tall phone, under the re-docked pill).
-- **Measured stack** (sat=0, live Chrome): chrome ≤73 → strip 78.4–110.4 →
-  pill 118.4–162.4 → toasts 172+/176+; every adjacent gap ≥8px, zero overlaps,
-  zero chrome collisions at all 11 widths 320–1280. Screenshots at 390×844 and
-  320×568 confirm the strip, pill and announcement all read.
-- **Honest gap kept open:** the 253px playfield band is a width-constrained
-  letterbox — no overlay offset reclaims its height. The deliverable is the
-  readable HUD, not a taller playfield (README honest-gaps entry rewritten
-  CLOSED-by-#10955 with the letterbox caveat kept).
-- **Gates:** watchpillcheck 262/262 · archerycheck 170/170 · lint:archery 0
-  errors (3 pre-existing warnings) · build clean. archeryplay 53/54 — the one
-  failure (`stuck shafts … fletching #2565`) reproduces **byte-identical on
-  unmodified main** (stash control run): pre-existing timing-sensitive live-duel
-  polling, reported not fixed.
-- **Survey (noted, not fixed):** Hexwardens carries the same centred-strip
-  pattern but sheds its wide segments below sm/lg by design — measured clear at
-  320/390. ArenaArchery was the only title sharing the collision.
+The cabinet's Joust hatches enemies in two stages and `main` skipped straight
+to the mounted rider. Restored the missing middle:
 
-## Next queued
-
-- **Folded from lane d's parked handoff (2026-12-25T03:34Z, #10959):** DOUBLE
-  DRAGON is scouted round 27 and its Honest-gaps list is spent — the next draw
-  is a fresh scout or fresh-eyes pass, not a re-walk of rounds 18–27. Ladder at
-  that wrap: game-queue 0 claimable (#1712 parked+declined), #9065 waiting-jon
-  (lane:qa); the railmanualcheck frozen-stream + ratchet debt still wants one
-  owner lane and one issue. Open PRs never to touch: #10795, #8429, #8272,
-  #9730, #9640, #7790.
-- Filed this session: **#10967** `QA — ARENA ARCHERY: polish pass` (label
-  `feedback`) — ambient audio bed, sub-412w strip typography, the two-toast
-  channel overlap, the desktop pill dock, the TowerFall depth bar.
-- archeryplay's fletching check is a pre-existing harness-timing failure — it
-  wants a harness owner, not a game fix; do not chase it from a game lane.
+- **The gap (Joust#0).** An egg rested, cracked into a harmless **hatchling**
+  that fidgeted on its ledge, and a riderless **buzzard** swooped down to mount
+  it into the next enemy knight. Players never saw the chick or the buzzard.
+- **The build (sim).** Two new state lists. `gs.hatchlings`
+  `{kind,x,y,vy,onGround,fidgetT,mountT,got}` — kind is `nextEggKind(egg)`
+  (bounder→hunter→shadow); fidget hops are tick-parity seeded (**zero
+  `Math.random`**, traces stay deterministic); harmless, outside `gs.riders`;
+  dies to lava or a vanished ledge. Touch-killing one shares the existing
+  egg-chain ladder (`gs.eggChain++`, capped) with **no** mid-air catch bonus —
+  the +500 is egg-only, per the cabinet. `gs.buzzards` are transient descenders
+  (captured position, no object refs) that despawn if their hatchling is gone
+  and on arrival consume it and spawn the mounted rider via `spawn()` + a
+  `{t:'mount'}` event. The egg rest timer now spawns the hatchling **on the
+  surface** (`groundTopAt`, not the bobbing egg's arbitrary y). `pendingEgg`,
+  `stateHash`, `startWave` extended for both lists.
+- **The honest fix that rode along (planner).** The look-ahead's inner pilot
+  flew candidate courses with raw steering while the real controller carries a
+  safety tail (hand flank, tilt-unwind, pit clamp), so its "survives" verdicts
+  drifted from the controller it judged — wave 2's mutual joust at the wrap seam
+  was an egg-dive glide the look-ahead scored a clean +1560 "survivor" because
+  its model never met the climbing hunter. The tail is now shared
+  (`safetyTail`, no recursion — it reads only rider state, hands, terrain). The
+  autopilot **wins all five waves** (21950 vs main's 20200, 3 deaths vs 4).
+- **Art / sound / wiring.** `buzzardSprite` (48×48, flap frames),
+  `hatchlingSprite` (14×12 chick), `mountParts` extraction; `hatchling` /
+  `mount` / `hatchkill` SFX recipes; `handleEvents` + paint loops wired in
+  `index.jsx`.
+- **Evidence.** `joustcheck` **116/116** — new two-stage pins (enter/hunt
+  timeline, touch-kill 250 pts with no catch bonus and chain continuing, lava
+  kill, buzzard despawn, wave-clear-blocked-by-hatchling, waveRun ledger).
+  `goldentrace record joust` re-recorded, `goldentracecheck` **89/89**
+  (byte-equal re-derivation). `lint:joust` clean (0 errors, 3 pre-existing
+  warnings). Production deploy success; `/retrogames/joust` serves 200.
+- **Deviations (logged in the game README).** Fidget hops are deterministic
+  (the cabinet's exact hop timing is undocumented; determinism is required for
+  traces). A buzzard whose hatchling is destroyed flies off empty rather than
+  re-targeting (the cabinet shows no re-target case).
 
 ## What's playable now
 
-- https://jalfern.com/retrogames/arena-archery — on a phone the score strip,
-  quiver pips, clock and WATCH pill stack in a measured chrome-free band; every
-  span reads at 320w where P1's score used to sit off-screen.
+- https://jalfern.com/retrogames/joust — an egg now cracks into a hatchling
+  that fidgets on the ledge (touch-kill it for egg-chain points, no catch
+  bonus), then a riderless buzzard swoops down and mounts it into the next
+  knight. Watch the wrap seam: the two-stage timing changes when hunters arrive.
+
+## Next queued
+
+- No item claimed for next — the ladder picker runs at the next session start.
+  Harness at wrap: no halt / red-main / steer issues; main green (nightly
+  success). The heist nightly advisory was red at merge time (non-blocking,
+  per the merge log — rule 3: rerun once, move on).
+- Plumbing note: the canonical wrap branch `state/b-wrap` is still squatted by
+  the clean worktree `retrogames-forge-ssx-scout-b24` (SSX wrap, PR #10655,
+  merged); this session's wrap went out as `state/b-wrap-joust`. Pruning that
+  clean worktree (safe per #3013) would free the canonical name.
 
 ## Open questions
 
-- None filed this session — slot a has no `waiting-jon` issues open.
+- None filed this session — slot b has no `waiting-jon` issues open.
 
-DEPTH: lane=a work=#10955 peak=82012 compactions=6
+DEPTH: lane=b work=#10951 peak=83804 compactions=8
