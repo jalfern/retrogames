@@ -305,6 +305,39 @@ export const BELLMITE = {
     rageFreq: 1.35,           // the raced path's frequencies — jerkier, same authored shape
 }
 
+// #11116 stage 5: DOPS RUSH — the loop's leg-1 gate (shmups.wiki
+// R-Type/Strategy, "Boss: Dops Rush": the hulking cubes dropping down the
+// play area, "ten or so dead dops" ending the fight, each dop destroyed with
+// one charged shot). The gate is not one mass but a WAVE: ten cubes on
+// authored drop columns, each on the strategy book's three-beat clock — the
+// DROP (the entrance IS the drop), the DANCE (the cubes "dance around the
+// play area" — the kill window), and the TURN (a dop left alive "moves past
+// you and becomes a threat": the telegraphed flare, then the hunt). Zero rng
+// by construction: the columns, the rows and every clock are tick arithmetic
+// on the spawn's own counters — a hand-laid rhythm the player learns (the
+// source's own basic strategy: "learn the patterns").
+export const DOPS = {
+    homeX: 185,               // the drop columns' anchor, screen px from the lock — the cubes own the right two thirds (Bellmite's grammar)
+    wave: 10,                 // the wave's size — "ten or so dead dops later, and this boss fight is over"
+    hp: 2,                    // a cube's hearts at loop 1 — one charged shot (hpMul scales them: 3 at the cap, the original's own loop law — "enemies take more hits")
+    timeout: 3600,            // the cabinet's clock, in world ticks — the roster's clock
+    score: 400,               // a cube's purse — a step above the pod's money; the gate's bodies
+    clearScore: 2500,         // the wave-clear purse (the gate's own number — the Cyst/Warship precedent)
+    timeoutScore: 10000,      // the timeout's bonus — the strategy book's law
+    first: 60,                // ticks from the lock to the first cube's drop
+    gap: 96,                  // ticks between drops (fireMul scales it — the #11105 grammar)
+    dropSpeed: 1.6,           // the drop's rate — the hulking half of the cube's speed
+    dance: 300,               // ticks the dance window runs — the kill window after the drop
+    huntSpeed: 0.85,          // the hunter's drift — slow, but it walks into the hull's column
+    huntFlare: 26,            // the telegraph: the flare before the turn (DOBK's law — the tell AND the last kill window)
+    r: 14,                    // the cube's hitbox half-size — a hulking target
+    // the authored columns and dance rows — a hand-laid rhythm, one entry per
+    // cube index, never a roll. Columns span the right two thirds of the
+    // locked field; rows spread the dance band mid-field.
+    cols: [-56, -16, 24, 64, 8, -32, 48, -8, 32, 80],
+    rows: [64, 104, 144, 84, 124, 64, 104, 144, 84, 124],
+}
+
 // #11116 the core's roam — ONE source of truth (Round 18's discipline): the
 // collision law, the autopilot's lane and the draw layer all read this, so what
 // kills is what is drawn. World coords. The path is composed sines plus a
@@ -333,6 +366,31 @@ function bellmiteBites(bm, x, y) {
 // flies.
 export function bellmiteY(bm) {
     return bellmitePos(bm).y
+}
+
+// #11116 stage 5 the cubes' rows — the brain's one line of boss grammar
+// (Bellmite's discipline): the oldest standing cube in the KILL WINDOW (drop
+// or dance) rides first — the stream lands in its column; a hunter's row only
+// when no kill-window cube stands, and then head-on (the hunter walks into
+// the ship's own column, so the stream cuts it down as it comes). Exported so
+// the law rig reads the same line the autopilot flies.
+export function dopsRow(dops) {
+    for (const c of dops.cubes) {
+        if (c.hp > 0 && c.phase !== 'hunt') return c.y
+    }
+    for (const c of dops.cubes) {
+        if (c.hp > 0) return c.y
+    }
+    return 120
+}
+
+// #11116 does a cube bite this point? The pilot hitbox is the same tiny core
+// every body law in this file uses (±4/±3 around the centre).
+function dopsBites(dops, x, y) {
+    for (const c of dops.cubes) {
+        if (c.hp > 0 && Math.abs(c.x - x) < DOPS.r + 4 && Math.abs(c.y - y) < DOPS.r + 3) return true
+    }
+    return false
 }
 
 // The tenant's geometry — ONE source of truth (Round 18's law, mirrored): the
@@ -1048,6 +1106,7 @@ export function makeGame(seed = 1) {
         warship: null,                 // #11116 the Warship: {x,hp,t,spout,spoutT,engines,turrets,dyingT,flashT}
         compiler: null,                // #11116 the Compiler: {x,t,top,mid,bottom,coreAt,coreHp,dyingT,flashT}
         bellmite: null,                // #11116 stage 4 Bellmite: {x,t,roam,phase,phaseT,hp,max,raged,dyingT,flashT,at} — the heart's guard on the finale approach
+        dops: null,                    // #11116 stage 5 Dops Rush: {x,t,cubes:[{i,colX,x,y,row,phase,phaseT,hp,max,dance,flashT}],killed,dyingT,flashT,at} — the loop's leg-1 gate
         finale: null,                  // #7372 item 4: {t,done} — the curtain's clock; null until the final heart stops
         wing: null,                    // S4 seat two: null until enableCoop — full pilot object when live
         wingAt: 0,                     // tick the wing joined (banner timing)
@@ -1923,6 +1982,42 @@ export function startBellmite(gs) {
     gs.events.push('bellmitearrive')
 }
 
+// #11116 stage 5: DOPS RUSH — the loop's leg-1 gate. Same grammar as the
+// Warship and the Bellmite — the field clears, the camera locks — but the gate
+// is a WAVE, not a mass: ten hulking cubes drop their authored columns from
+// above the sky's edge, dance the drop's row (the kill window — "each dop is
+// destroyed with one charged shot"), then TURN on the hull (the telegraphed
+// flare, then the hunt — "every dop is destroyed before it moves past you and
+// becomes a threat"). Zero rng: the columns, the rows and every clock are tick
+// arithmetic on the spawn's own counters, the drop gaps scaled by fireMul (the
+// #11105 grammar). Clear the wave or run the clock out — both hand the run to
+// leg 2 exactly as Phase-1's fall always did, and the fork follows the gate
+// (#8493: the disc turns with the cascade, the road stays un-taken).
+export function startDops(gs) {
+    gs.camLock = true
+    gs.enemies = gs.enemies.filter((e) => e.kind !== 'hullseg' && typeof e.on !== 'number' && !e.wall)
+    gs.bullets.length = 0
+    gs.missiles.length = 0
+    gs.dops = {
+        x: gs.camX + DOPS.homeX, // the columns' anchor, pinned where the lock ended
+        t: DOPS.timeout,         // the cabinet's clock — decremented per tick, never tick-based
+        cubes: DOPS.cols.map((off, i) => ({
+            i,
+            colX: gs.camX + DOPS.homeX + off, // the authored column, world px
+            x: gs.camX + DOPS.homeX + off,
+            y: -20,                         // the entrance — above the canvas; the drop rides in
+            row: DOPS.rows[i],                // the authored dance row
+            phase: 'wait',                    // wait -> drop -> dance -> turn -> hunt
+            phaseT: DOPS.first + i * fireGap(gs, DOPS.gap), // the drop's own clock
+            hp: Math.round(DOPS.hp * gs.hpMul),
+            max: Math.round(DOPS.hp * gs.hpMul),
+            dance: 0, flashT: 0,
+        })),
+        killed: 0, dyingT: 0, flashT: 0, at: gs.tick,
+    }
+    gs.events.push('dopsarrive')
+}
+
 // #9199 the wound beyond the road's gate: the gate's fall does not end the
 // taken road — the mass behind it wakes. Pinned deeper than the gate's
 // station, it seals the field from sky to floor and breathes on a heart-beat
@@ -2192,6 +2287,7 @@ function loopStage(gs) {
     gs.warship = null // #11116 the loop's own gate resets with the loop
     gs.compiler = null // #11116 the road's escalator resets with the loop
     gs.bellmite = null // #11116 stage 4: the heart's guard resets with the loop
+    gs.dops = null // #11116 stage 5: the loop's leg-1 gate resets with the loop
     // #11105 the cabinet's loop law, the armament half (shmups.wiki
     // R-Type/Strategy, Basic Strategy): "Complete it the first time and you
     // restart the game at a higher difficulty level, losing your force if you
@@ -2263,6 +2359,7 @@ function finale(gs) {
     gs.warship = null // #11116 the gate resets with every run-scene reset
     gs.compiler = null // #11116 the road's escalator resets with every run-scene reset
     gs.bellmite = null // #11116 stage 4: the guard resets with every run-scene reset
+    gs.dops = null // #11116 stage 5: the cubes reset with every run-scene reset
     gs.camLock = false
     if (gs.ship.dead) { gs.ship.dead = false; gs.ship.inv = 999 }
     if (gs.pod) { gs.pod.state = 'attached'; gs.pod.x = podHomeX(gs.ship, gs.pod); gs.pod.y = gs.ship.y } // #8117: it comes home to the worn end
@@ -2308,6 +2405,7 @@ export function continueRun(gs) {
     gs.warship = null // #11116 the gate resets with the continue
     gs.compiler = null // #11116 the road's escalator resets with the continue
     gs.bellmite = null // #11116 stage 4: the guard resets with the continue
+    gs.dops = null // #11116 stage 5: the cubes reset with the continue
     // both seats return whole: the full bank, fresh mercy, stripped gear
     gs.lives = CFG.lives
     gs.bombs = CFG.bombs // #8854 the second chance pays: the purse refills (death never did)
@@ -2531,6 +2629,26 @@ function runWorld(gs, pad, frozen, pad2) {
                 if (cpv.bottom.hp <= 0) { cpv.bottom.hp = 0; addScore(gs, COMPILER.segScore); gs.events.push('compilerseg', 'boom') }
             }
         }
+        // vs the cubes (#11116 stage 5): the ring bites the soft bodies — a
+        // cube's 2 hearts fall to the bombChip 5 outright (the soft-body law),
+        // every body hit at most once per burst (the grammar's own law)
+        const dpv = gs.dops
+        if (dpv && dpv.dyingT === 0 && !bl.dp) {
+            bl.dp = true
+            for (const c of dpv.cubes) {
+                if (c.hp > 0 && near(c.x, c.y)) {
+                    c.hp -= CFG.bombChip
+                    c.flashT = 4
+                    gs.events.push('dopshot')
+                    if (c.hp <= 0) {
+                        c.hp = 0
+                        dpv.killed += 1
+                        addScore(gs, DOPS.score)
+                        gs.events.push('dopsdie', 'boom')
+                    }
+                }
+            }
+        }
     }
     // #2841 (S4 polish): a bare seat CALLS for the shell — pressing POD with no
     // pod of your own asks the wing to fly its spare over. Per-hull gear is still
@@ -2553,7 +2671,7 @@ function runWorld(gs, pad, frozen, pad2) {
             if (gs.leg === 4) stageClear(gs) // #9596 the second road's own clear
             else if (gs.leg === 3) { if (gs.loop >= RAMP.cap) startBellmite(gs); else if (gs.route === 1 && gs.loop >= 1) startCompiler(gs); else startDobk(gs) } // #11116: the cap's leg-3 approach is GUARDED — Bellmite, the heart's guard, falls first and opens the road's chain; below the cap the curtain law and the road's escalator stand byte for byte
             else if (gs.leg === 2) { if (gs.loop >= 1) startWarship(gs); else if (gs.route === 1) startCyst(gs); else startPhase2(gs) } // #11116: the loop's leg 2 is the Warship on both roads; loop 0 keeps each road's own gate
-            else startPhase1(gs)
+            else { if (gs.loop >= 1) startDops(gs); else startPhase1(gs) } // #11116 stage 5: the loop's leg 1 is the Dops Rush on both roads; loop 0 keeps the Phase-1 maw byte for byte
         }
     }
     if (s.x < gs.camX + 2) s.x = gs.camX + 2
@@ -3242,6 +3360,99 @@ function runWorld(gs, pad, frozen, pad2) {
                     const d = Math.hypot(dx, dy) || 1
                     gs.bullets.push({ id: gs.nextId++, x: cp.x + COMPILER.core.out - 4, y: COMPILER.core.y, vx: (dx / d) * COMPILER.core.speed, vy: (dy / d) * COMPILER.core.speed })
                     gs.events.push('compilercorefire')
+                }
+            }
+        }
+    }
+
+    // #11116 stage 5: THE DOPS RUSH itself — the loop's leg-1 gate. A wave of
+    // ten hulking cubes, each on the strategy book's three-beat clock, zero
+    // rng: the DROP (the authored column, from above the sky's edge — the
+    // entrance IS the drop), the DANCE (composed sines around the column
+    // point, per-cube phase from its index — the Bellmite roam's grammar; the
+    // kill window), and the TURN (the telegraphed flare + compression, then
+    // the HUNT: the cube walks into the nearest hull's column — the threat the
+    // strategy book names). Clear the wave or run the clock out — both hand
+    // the run to leg 2 exactly as Phase-1's fall always did, and the fork
+    // turns with the cascade (#8493). The clocks only run while the world
+    // runs: the death pause is mercy, the cubes wait.
+    const dp = gs.dops
+    if (dp && !frozen) {
+        if (dp.dyingT > 0) {
+            dp.dyingT -= 1
+            // the death train: the booms rake across the field where the cubes
+            // stood (tick arithmetic — the Phase-1 cascade's own grammar)
+            if (dp.dyingT % 6 === 0) {
+                gs.lastHitX = dp.x + ((dp.dyingT * 37) % 96) - 48
+                gs.lastHitY = FIELD_TOP + 20 + ((dp.dyingT * 53) % 150)
+                gs.events.push('boom')
+            }
+            if (dp.dyingT <= 0) {
+                gs.dops = null
+                // the gate's fall hands over exactly as Phase-1's did — the
+                // road's own leg 2 (the fork already turned with the cascade)
+                if (gs.route === 1) startLeg2Alt(gs)
+                else startLeg2(gs)
+            }
+        } else {
+            dp.t -= 1 // the cabinet's clock: per-tick, never tick-based — step() runs on through the pause
+            if (dp.t <= 0) {
+                // the timeout law: the clock runs out, the wave pays — score and
+                // a life, and the run proceeds exactly as the clear would (the
+                // Cyst/Warship/Bellmite precedent)
+                addScore(gs, DOPS.timeoutScore)
+                gs.lives += 1
+                gs.events.push('dopstimeout', '1up')
+                openPortal(gs) // the fork follows the gate — the road stays un-taken
+                dp.dyingT = 170
+            } else {
+                let standing = 0
+                for (const c of dp.cubes) {
+                    if (c.hp <= 0) continue
+                    standing += 1
+                    c.flashT = Math.max(0, c.flashT - 1)
+                    if (c.phase === 'wait') {
+                        c.phaseT -= 1
+                        if (c.phaseT <= 0) { c.phase = 'drop'; gs.events.push('dopsdrop') }
+                    } else if (c.phase === 'drop') {
+                        c.y += DOPS.dropSpeed
+                        if (c.y >= c.row) { c.y = c.row; c.phase = 'dance'; c.dance = 0; gs.events.push('dopsdance') }
+                    } else if (c.phase === 'dance') {
+                        c.dance += 1
+                        // the composed sines around the column point — per-cube
+                        // phase from its index, the Bellmite roam's grammar, zero
+                        // rng; the cube "dances around the play area"
+                        const t = c.dance
+                        c.x = c.colX + Math.sin(t * 0.021 + c.i * 0.9) * 18 + Math.sin(t * 0.043 + c.i * 1.7) * 8
+                        c.y = c.row + Math.sin(t * 0.017 + c.i * 0.5) * 14 + Math.sin(t * 0.037 + c.i * 2.3) * 6
+                        if (c.dance >= DOPS.dance) { c.phase = 'turn'; c.phaseT = DOPS.huntFlare; gs.events.push('dopsturn') }
+                    } else if (c.phase === 'turn') {
+                        c.phaseT -= 1
+                        // the telegraph: the cube compresses and flares white —
+                        // the tell AND the last kill window (DOBK's law)
+                        if (c.phaseT <= 0) { c.phase = 'hunt'; gs.events.push('dopshint') }
+                    } else {
+                        // the hunt: the cube walks into the nearest hull's column
+                        // — slow, but it comes (the threat the strategy book
+                        // names; contact is the penalty for a missed window)
+                        const tp = nearestPilot(gs, c.x, c.y)
+                        const dx = tp.x - c.x, dy = tp.y - c.y
+                        const d = Math.hypot(dx, dy) || 1
+                        c.x += (dx / d) * DOPS.huntSpeed
+                        c.y += (dy / d) * DOPS.huntSpeed
+                        c.y = clamp(c.y, FIELD_TOP + 10, FIELD_BOT - 10)
+                    }
+                }
+                if (standing === 0) {
+                    // the wave is cleared — the gate's purse, the fork turns with
+                    // the cascade, and the death train hands the run to leg 2
+                    addScore(gs, DOPS.clearScore)
+                    openPortal(gs) // #8493 the fork opens with the death cascade
+                    dp.dyingT = 170
+                    dp.flashT = 6
+                    gs.events.push('dopsclear', 'bigboom')
+                    gs.bullets.length = 0
+                    gs.missiles.length = 0
                 }
             }
         }
@@ -4212,6 +4423,37 @@ function runWorld(gs, pad, frozen, pad2) {
                 dead = true
             }
         }
+        // vs the cubes (#11116 stage 5): the body bleeds anywhere it is struck
+        // (DOBK's flesh law, the gate's tiers): red Helix 3, charged 2,
+        // pod/laser/stream 1; the wave spends itself on the hide. One charged
+        // shot is a cube's whole heart at loops 1-2 — the strategy book's law
+        // ("each dop is destroyed with one charged shot"). The cubes stand in
+        // the right two thirds, so the stream rides the rows into them.
+        if (!dead && gs.dops && gs.dops.dyingT === 0) {
+            for (const c of gs.dops.cubes) {
+                if (c.hp <= 0) continue
+                if (Math.abs(q.y - c.y) < DOPS.r + 2 && q.x + lance(q) >= c.x - DOPS.r) {
+                    const dmg = q.kind === 'f' && q.crystal === 'r' ? 3 : q.charged ? 2 : q.kind === 'f' || q.kind === 'l' ? 1 : 0
+                    if (dmg > 0) {
+                        c.hp -= dmg
+                        c.flashT = 4
+                        gs.lastHitX = c.x
+                        gs.lastHitY = c.y
+                        gs.events.push('dopshot')
+                        if (c.hp <= 0) {
+                            c.hp = 0
+                            gs.dops.killed += 1
+                            addScore(gs, DOPS.score)
+                            gs.events.push('dopsdie', 'boom')
+                        }
+                    } else {
+                        gs.events.push('clank') // the hide turns the wave aside
+                    }
+                    dead = true
+                    break
+                }
+            }
+        }
         if (dead) gs.shots.splice(i, 1)
     }
 
@@ -4372,6 +4614,12 @@ function runWorld(gs, pad, frozen, pad2) {
         if (gs.bellmite && gs.bellmite.dyingT === 0 && bellmiteBites(gs.bellmite, s.x, s.y)) {
             if (killShip(gs, s, gs, 'bellmite')) return
         }
+        // #11116 stage 5: the cubes are bodies — contact kills the hull (DOBK's
+        // own law): a hunter that walked into the column pays the penalty for
+        // the missed window
+        if (gs.dops && gs.dops.dyingT === 0 && dopsBites(gs.dops, s.x, s.y)) {
+            if (killShip(gs, s, gs, 'dops')) return
+        }
     }
     // ...and the same walls hold for seat two (S4) — its death hangs its own
     // wreck, never the run
@@ -4404,6 +4652,7 @@ function runWorld(gs, pad, frozen, pad2) {
         else if (dk && dk.dyingT === 0 && snakeBites(dk, wgBody.x, wgBody.y)) killWing(gs, wgBody, 'snake') // Round 18: seat two meets the same tenant
         else if (gs.cyst && gs.cyst.dyingT === 0 && cystBites(gs.cyst, wgBody.x, wgBody.y)) killWing(gs, wgBody, 'snake') // #11116: the cave tenant — the same body law, seat two's chain
         else if (gs.bellmite && gs.bellmite.dyingT === 0 && bellmiteBites(gs.bellmite, wgBody.x, wgBody.y)) killWing(gs, wgBody, 'bellmite') // #11116 stage 4: seat two meets the same mass — the body law carries to the wing
+        else if (gs.dops && gs.dops.dyingT === 0 && dopsBites(gs.dops, wgBody.x, wgBody.y)) killWing(gs, wgBody, 'dops') // #11116 stage 5: seat two meets the same cubes — the body law carries to the wing
     }
 }
 
@@ -5063,6 +5312,7 @@ export function autopilot(gs) {
     const warship = gs.warship // #11116: the loop's gate — the bulb in the spout
     const compiler = gs.compiler // #11116: the road's escalator — the stack at the face plane
     const bellmite = gs.bellmite // #11116 stage 4: the heart's guard — the erratic mass on the finale approach
+    const dops = gs.dops // #11116 stage 5: the loop's leg-1 gate — the wave of hulking cubes
 
     const lanes = []
     for (const off of [-30, 0, 30]) {
@@ -5205,6 +5455,7 @@ export function autopilot(gs) {
         else if (warship && warship.dyingT === 0) targetY = WARSHIP.eyeY // #11116: the bulb's line — aimed always; the shutter turns it aside while shut, the fire burns it while burning, it lands when the spout runs
         else if (compiler && compiler.dyingT === 0) targetY = compilerY(compiler) // #11116: the stack's own lane — the open door's row first (the stream rides into the exposed disc), else the belly's gun row (the close-range part), else the core's row; the exported line the law rig reads
         else if (bellmite && bellmite.dyingT === 0) targetY = bellmiteY(bellmite) // #11116 stage 4: the core's row — the hide bleeds anywhere, the lanes pick the safe row nearest it
+        else if (dops && dops.dyingT === 0) targetY = dopsRow(dops) // #11116 stage 5: the oldest kill-window cube's row — the stream rides into its column; a hunter's row only when no kill-window cube stands
         else if (launcher) targetY = launcher.y
         else if (incMis) targetY = incMis.y
         else {
@@ -5325,6 +5576,20 @@ export function autopilot(gs) {
     // and the kill is never worth a hull at the cap.
     if (bellmite && bellmite.dyingT === 0 && lane.risk <= 18) {
         const rowY = bellmiteY(bellmite)
+        const rd = rowY - py
+        if (Math.abs(rd) > 2) { pad.up = rd < 0; pad.down = rd > 0 }
+        else { pad.up = false; pad.down = false }
+    }
+
+    // #11116 stage 5 the cubes' rows: the wave drops its authored columns and
+    // the hide bleeds anywhere — when the lane field calls the hold safe, the
+    // brain walks onto the oldest kill-window cube's row and holds it: the
+    // stream lands in the column, and the hunter that turns is cut down
+    // head-on as it walks into the ship's own column. Danger close, the lane
+    // field's own dodge stands — the kill is never worth a hull (#2951's law
+    // carries to the wave).
+    if (dops && dops.dyingT === 0 && lane.risk <= 18) {
+        const rowY = dopsRow(dops)
         const rd = rowY - py
         if (Math.abs(rd) > 2) { pad.up = rd < 0; pad.down = rd > 0 }
         else { pad.up = false; pad.down = false }
@@ -5524,6 +5789,18 @@ export function stateHash(gs) {
         mix(bmv.hp); mix(bmv.phaseT)
         mix(['drift', 'coil', 'burst'].indexOf(bmv.phase)) // the phase itself rides the hash — lengths collide
         mix(bmv.raged); mix(bmv.dyingT)
+    }
+    mix(gs.dops ? 1 : 0) // #11116 stage 5: the loop's leg-1 gate is sim truth
+    if (gs.dops) {
+        const dpv = gs.dops
+        mix(dpv.t); mix(dpv.killed) // the cabinet's clock and the purse's count
+        for (const c of dpv.cubes) {
+            mix(c.x); mix(c.y) // the hunt integrates position — it rides the hash whole
+            mix(c.hp)
+            mix(['wait', 'drop', 'dance', 'turn', 'hunt'].indexOf(c.phase)) // the beat itself rides the hash
+            mix(c.dance); mix(c.phaseT)
+        }
+        mix(dpv.dyingT)
     }
     const wg = gs.wing // S4 seat two (null => solo: one mix, old-era shape)
     mix(wg ? 1 : 0)
