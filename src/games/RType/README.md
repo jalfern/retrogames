@@ -21,11 +21,12 @@ a human seat on the keyboard (Jon's multiplayer rule, no second touchpad).
 - **Palette and light:** leg 1 marrow umber under green Bydo flesh and rust
   hull plates; leg 2 cold steel and nebula blue; leg 3 ember wash and a seeded
   jagged crust; the hidden road (#8493) paints leg 2 bruised violet — the
-  road's own atmosphere once the disc is taken — and the taken road's
-  bridgehead (#8508) keeps it: the same violet sky through leg 3, the crust
-  turned wound-dark with a violet rim, and the road's gate drawn in the
-  wound's carapace (violet plates, a violet-rimmed eye; the maw's ember stays
-  hot — fire is fire on every road).
+  road's own atmosphere once the disc is taken — and its cave-wall gate
+  (#11116) is strata and shafts of the same family, the blue eye the only
+  cool light in the frame; the taken road's bridgehead (#8508) keeps it: the
+  same violet sky through leg 3, the crust turned wound-dark with a violet
+  rim, and the road's gate drawn in the wound's carapace (violet plates, a
+  violet-rimmed eye; the maw's ember stays hot — fire is fire on every road).
 - **The one thing that gets real care:** readability at play distance — the
   maw's glow, the vent cycle, the disc's turn: every threat telegraphs in the
   frame's own light before it bites.
@@ -37,7 +38,7 @@ a human seat on the keyboard (Jon's multiplayer rule, no second touchpad).
 ## Verified
 ```bash
 npm run dev -- --port 5178 &      # or any free port + RTYPE_URL / DEV_PORT
-node scripts/rtypecheck.mjs       # sim + browser: 539 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends, #7717 the continue window, #7981 the Stage-1 ring, #7982 the teach curve, #8117 the Force turns around, #8148 the wing's shell turns around, #8024 the colony interior, #8493 the road forks, #8508 the road's bridgehead, #8854 the cabinet's second button, #9087 the charge has a price, #9199 the wound beyond the gate, #10963 the deployed shell wears the rung, #11105 the loop's other half, #scout29 the gear row never fuses)
+node scripts/rtypecheck.mjs       # sim + browser: 561 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends, #7717 the continue window, #7981 the Stage-1 ring, #7982 the teach curve, #8117 the Force turns around, #8148 the wing's shell turns around, #8024 the colony interior, #8493 the road forks, #8508 the road's bridgehead, #8854 the cabinet's second button, #9087 the charge has a price, #9199 the wound beyond the gate, #10963 the deployed shell wears the rung, #11105 the loop's other half, #11116 the cave wall, #scout29 the gear row never fuses)
 node scripts/rtypecheck.mjs --mutant   # red as `armour-blind` + `pod-blind` + `shield-blind` + `pool-blind` + `cargo-blind` + `salvo-blind` + `vent-blind` + `panic-deaf` + `tempo-deaf` + `hot-leaks` + `cold-guns` + `spasm-deaf` + `ember-mute` + `dobk-blind` + `twin-collapse` + `speed-deaf` + `mirror-deaf` + `opts-leak` + `launch-deaf` + `rearm-deaf` + `pursuit-deaf` + `commit-deaf` + `duel-ghost` + `coast-through` + `dart-plain` + `flash-deaf` + `pre-dodge-deaf` + `cross-blind` + `graze-blind` + `cover-deaf` + `shell-deaf` + `dark-deaf` + `fare-blind` + `larva-flat` + `pod-flat` + `band-open` + `hud-drop` + `loop-deaf` + `cont-poor` + `cont-leak` + `core-soft` + `ring-still` + `answer-deaf` + `cycle-deaf` + `half-blind` + `wear-deaf` + `route-deaf` + `bridge-deaf`
 ```
 `rtypecheck` covers the S1 laws — camera right-only + the grinding left edge,
@@ -483,6 +484,49 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   root, the gape door, the authored `ring, wave, lance` rotation, determinism,
   rage-once, the death voice, the clear, the no-alley wall, route-0 untouched,
   the hash mix and the sealed hide (fire clanks whole, bombs chip through).
+
+- **The cave wall (#11116 stage 1) is the hidden road's leg-2 gate — the Cyst.**
+  The eight-boss roster's first design (#10816 dir 3's find: six of the eight
+  were absent from the compressed arc; the staged plan is one boss per
+  session). At the fork the taken road's leg 2 no longer runs the fortress
+  mouths: `gs.route === 1` locks the camera at the wall (`startCyst`, the
+  face plane pinned at `camX + 224`, rock mass 224..320) and the fight IS the
+  geology. Four shafts (offsets 16/40/64/88 from the face — screen
+  240/264/288/312, row y 112) breathe snakes one at a time — shaft =
+  `sortie % 4`, the FSM hide(60) → emerge(36) → circle(260) → ret(36) — and
+  in the circle the head orbits an ellipse (cx −74, rx 60, ry 55) loosing
+  aimed bullets at speed 1.5 every `fireGap` ticks, the first at
+  circle-start + 23. The snake is invulnerable and its bite is the only
+  contact kill (`reason: 'snake'`). The weak point is the blue eye behind the
+  lid: the lid cycles closed(90) → opening(30) → open(150) → closing(30) on
+  the wall's own clock and `lid === 'open'` is the only hitbox door — the
+  damage tiers vs the eye (red pod 3, charged 2, plain or loaded 1) all
+  clank off sealed rock, and the bomb chips bite through whatever the lid
+  does. The timeout is the arcade's generous door: 3600 ticks (60 s) and the
+  wall opens to leg 3 anyway, paying 10,000 + an extra life
+  (`cysttimeout`/`1up`); the kill pays 2500 and the dying cascade. Zero rng —
+  every mark is tick arithmetic. The hash mixes the cyst's presence
+  (`mix(0)` still turns the mixer), so the straight-road pins moved with the
+  hash while the stream was proven byte-identical at every pin tick by
+  probe: the road did not change, the hash did. The rock is ONE exported
+  boundary (`cystRockEdge`) read by both the bite check and the draw — the
+  wall you see is the wall that bites — and it is a barrier, not a grinder:
+  ship and wing clamp to `cyst.x − 24`, no rock-kill rule (recorded gap: the
+  arcade's cave crushes against its walls; this port refuses). The eye's
+  bulbs carry 6 hearts scaled by `hpMul`, so the loop rides the fight. The
+  autopilot needed no new tricks: it kills the Cyst on all six seeds at tick
+  379, score exactly `CYST.score` — winnable at the cap by construction.
+  Harness: ~22 new laws (lock/entry, straight-road regression, lid cycle,
+  sortie rotation, first-shot timing, damage tiers, barrier clamp, clank,
+  orbit bite, one-boundary, timeout, kill cascade, determinism, death-pause
+  mercy, static wiring, the water) and mutant `timeout-deaf` (the clock
+  stops, the floor dies, leg 2 forever) — plus four rotted plant anchors
+  re-anchored: the `--mutant` suite had not completed since #8854 (a
+  prefix-of-"here too" match, #9087's vulcan guard, #8854's purse refill and
+  #9805's shadow block each crashed the run before the plants below were
+  reached). Measured: 561/561 — the Cyst's laws, the re-recorded pins, the
+  repaired mutant run (49 mutants, each RED with a named harm) and the
+  six-seed water.
 
 ## Honest gaps (S5+)
 
