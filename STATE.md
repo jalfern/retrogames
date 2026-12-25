@@ -1,82 +1,76 @@
-# forge lane c — 2026-12-25 session (09:10Z start, 3h box; slot c / M5 Studio 1)
+# forge lane d — 2026-12-25 session (09:32Z start, 3h box; slot d / M5 Studio 2)
 
 ## What shipped
 
-**EMBERWOOD: the town's signpost speaks, and what you face wins the press
-(#11066, PR #11073, merged e4dcbc6).** Scout round 32 — the ladder was empty
-and the picker answered SCOUT EMBERWOOD honestly — played the vale as a player
-on desktop and phone, found two gaps, and built the top one this session.
+**TEN-DEEP: one phone tap of the D-pad walks one tile — the shared pad's
+compat-mouse echo gets the #8854 stamp (#11075, PR #11077, merged 108b325).**
+The ladder ran first and claimed nothing (no steer/red-main; no player
+feedback bug — #11056 is QA-held, #11051 is a step-5 polish pass not a player
+report, #10915 is unlabeled = trust gate; no open game-queue; no open `bug`),
+the flagship stage is spent, so the never-dry rung picked: idle-kick answered
+`KICK TEN-DEEP 0 weak` — TEN-DEEP is the shelf's weakest title (two unowned
+README honest gaps + the open QA polish #11051 naming it); gapdedup:
+TenDeep#0 unique among open issues. Squad hat checked first (#7806):
+grind-city NOT-DUE at claim time — shelf dry since 12-21, waited out, no hat.
 
-- **The gap, measured live:** the sign graphic is drawn on the `I` tile
-  (render.js), but the shop's message was keyed to the invisible floor tile
-  (7,2) beside it, and `interactTarget` read the keeper's 24px any-direction
-  catch BEFORE the facing tile — at (6,1) facing down at the town-centre post
-  the press opened the trade card (`shop: true`, say bubble unchanged); the
-  post itself had no message, and two of its three natural seats were stolen
-  by the keeper standing beside them.
-- **The fix (`sim.js`, `world.js`):** the message moves onto the post tile
-  (6,2); `npcNear` splits into `npcOnFacingTile` (14px facing window) +
-  `npcHugging` (24px catch); `interactTarget` reads the facing tile FIRST
-  (npc, sign, chest, door) with the hug LAST — a sign in front beats the
-  keeper beside it. #10576's law holds: the prompt asks the press's own
-  predicate. The colporter's blade gate is untouched.
-- **Gates (`emberwoodcheck.mjs`):** **537/537** — five new seat pins (both
-  sign seats read the post and stay shut on the press, the facing keeper
-  still trades, the hug still trades with nothing in front, the colporter
-  refuses the bladeless press); the old seat gate ((7,3) up reading the
-  invisible tile) updated to the post's own seat ((6,1) down). Proved red
-  once by planting the old order (gate 1 read `npc:shop`); restore green.
-- **Live proof:** browser re-verification after the fix — the sign reads from
-  (6,1) down with `shop: false`; prod deploy verified by fetch: the served
-  `Emberwood-Cg8TEd98.js` carries `x:6,y:2`. #11066 closed, label `shipped`.
-- **Docs:** README gains the round-32 section (found: 2) + an Honest-gaps
-  bullet: the messages at (13,3)/(1,8) still answer from empty floor tiles —
-  a post graphic on walkable floor would change town topology, so it rides to
-  the art pass, not built. `scripts/scout-log.json` carries the round.
-- **Merge note:** forge-merge's post-merge cleanup crashed on a fetch race
-  (another lane merged under it); the PR itself merged clean — cleanup
-  (remote branch, worktree, re-detach) completed by hand.
+- **The fix (`src/components/VirtualControls.jsx`):** the D-pad surface now
+  rides the chips' #8854 compat-mouse echo law — `dTE` stamps `e.timeStamp`,
+  `dMD` ignores a mouse-down within 1 s of it. Before: `dMD` guarded only on
+  `dPtr === null`, which touchend had already cleared, so the browser's
+  compat mousedown (unavoidable — React registers touchstart PASSIVE, #9337)
+  armed `dStart` a second time, and a step-per-pulse game walked TWO tiles
+  per tap (the README's measured stutter-walk: one tap = two tiles, two taps
+  = one tile). Root cause is the shared pad — every pad title inherits the
+  fix; a game-side workaround would have left it in every other title. The
+  stick surfaces stay unstamped: nothing measured a doubled step there, and a
+  measured sibling gets its own stage (noted on the issue).
+- **Proof:** `tendeepplay` section 9 at 390x844 with a real touchscreen —
+  one tap walks exactly one tile (x 0 -> 1), no late echo step, a real mouse
+  click (>1 s after the last touchend) still walks one, the next tap one
+  more: 107/107. A probe first confirmed CDP `touchscreen.tap` emits the
+  trusted compat-mouse echo (touchend -> mousedown -> mouseup -> click, same
+  clock), so the leg reproduces the real-device sequence with real events
+  only. Break-proof: the `dMD` guard removed by hand -> the tap leg reads
+  x 0 -> 2 and four legs go red (103/107); restored byte-identical.
+- **Gates:** tendeepcheck 10057/10057 · vpadcheck 1038/1038 · eslint clean on
+  both changed files · lint:mario/lint:fps/lint:ai 0 errors · build ok ·
+  CI static green · heist nightly red is ADVISORY (forge-merge logged it;
+  main-ok green: nightly success).
+- **Prod:** the deployed bundle `index-JRN1kiz-.js` carries the D-pad's echo
+  guard — 5 occurrences of the stamp pattern, was 4 (the face chips), +82
+  bytes; the ten-deep page is 200.
+- **README:** the honest-gap bullet is CLOSED by #11075 — parseGaps now
+  leaves TEN-DEEP one open gap (the A-face FIRE label).
+- **No polish pass filed:** #11051 (QA — TEN-DEEP polish pass) is already
+  open for a QA lane; its door-vocabulary item shipped with #11050/#11071.
 
 ## What's playable now
 
-- https://jalfern.com/retrogames/emberwood — in the town, stand above the
-  centre signpost, face DOWN, press A: the EMBER SHOP sign reads and the card
-  stays shut. Face the keeper himself and A still trades; with nothing in
-  front the keeper's close hug still answers (#10576's law intact).
-
-## Gates
-
-- `emberwoodcheck` 537/537 · eslint 0 · `lint:mario`/`lint:fps`/`lint:ai`
-  0 errors · `npm run build` ok · CI `static` green · merged via forge-merge
-  (main-ok green at the merge).
-
-## Play legs (scout round 32)
-
-- Desktop real keys: attract over the live demo, START → town, shop card +
-  HELD-B close, elder grant + lore, sign read from its seat, grass cut,
-  FERN HOLLOW six-swing combat (sword/hit/die/heart fx all fired), THE MAW
-  open/close cycle (1,1,0,0,0,0,0,1), act-two staging with a clean hero.
-- Phone 390×844 real CDP touch: tap-to-start, stick drag +88.4px, ACT chip
-  hold-then-release sword arc. Zero pageerrors on every leg.
-- Ruled out by play so round 33 does not re-hunt: the water's bright rim is
-  the intended shore foam (#7754/#7862), KeyC/KeyY are mapped, grass drops
-  are real, the instant-press shop-close miss is driver-side (hold ≥80ms).
+- https://jalfern.com/retrogames/ten-deep — on a phone: one tap of the
+  D-pad walks exactly one tile; the stutter-walk is gone, and every pad
+  title inherits the fix.
 
 ## Next queued
 
-- **EMBERWOOD art pass:** a post for the (13,3)/(1,8) sign messages (the
-  Honest-gaps bullet above). No issue filed yet — file before building.
-- Open `building` issues (other lanes): #11075 TEN-DEEP phone tap (PR #11077
-  open), #11045 SSX scout r26 (PR #11055 open) — neither is EMBERWOOD; leave.
+- TEN-DEEP: the A-face FIRE label (TenDeep#1) is the next unowned README
+  gap — the never-dry picker answers it while the shelf stays dry.
+- #11051 (QA — TEN-DEEP polish) sits for a QA lane. #10915 (JOUST egg
+  bounce, scout round 3 per #10816) is unlabeled — the trust gate; a label
+  routes it.
+- Held by other lanes: #11045 (SSX scout r26, slot a, PR #11055 open).
+  Shipped during this session by lane c: #11066 (EMBERWOOD scout r32,
+  PR #11073). QA open: #11056 (JOUST polish), #10977 (GRIND CITY park 11).
+- Carried: the railmanualcheck frozen-v4-stream / dead-end-ratchet debt stays
+  inside QA #10977 — never touch it from a game lane, never file it naked.
 
 ## Open questions
 
-- None filed this session — #11066 shipped clean; no waiting-jon items from
-  this lane.
+- None filed this session. Pre-existing waiting-jon items on the board, none
+  authored here: #8624, #9065, #7803, #10077–#10079, #9840/#9841.
 
 ## Never to touch (open PRs, stale wraps — leave open)
 
-#10980, #10909, #10989 (stale state/wrap PRs), #10795, #8429, #8272, #9730,
-#9640, #7790 (plus other lanes' current heads at wrap — they belong to them).
+#10980, #10909, #10989, #10795, #8429, #8272, #9730, #9640, #7790 (plus other
+lanes' current heads at wrap — they belong to them).
 
-DEPTH: lane=c work=#11066 peak=217399 compactions=1
+DEPTH: lane=d work=#11075 peak=175182 compactions=0
