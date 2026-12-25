@@ -269,6 +269,7 @@ if (MUT) {
         // #6168 slice 2: the cut hull lines up again — the back half is full
         // field and THE CUT is a paint-only gesture.
         cutout: { file: 'src/games/TidalRush/sim.js', from: 'if (out.includes(i + 1)) continue', to: 'if (false && out.includes(i + 1)) continue', note: 'THE CUT ignored at the grid — the struck hull races again' },
+        tieroff: { file: 'src/games/TidalRush/sim.js', from: 'const tierDef = SERIES_TIERS[tier] || SERIES_TIERS[0]', to: 'const tierDef = SERIES_TIERS[0]', note: 'the tier ignored at the grid — every season fields the normal class (#11108)' },
         // #6249: the cut sheet goes text-only again — the stinger never fires.
         cutmute: { file: 'src/games/TidalRush/index.jsx', from: 'if (eliminated) sfx.cutHero(); else sfx.cut()', to: '', note: 'THE CUT fires in silence — no stinger at the strike' },
         // #6249: the struck row stops reading as struck — no strike-through.
@@ -519,7 +520,7 @@ const { makeGame, step, autoPad, attractPad, stateOf, stateHash, fieldRows, rank
     STAGE_R0, STAGE_R1, STAGE_UP, STAGE_X,
     DRIFT_W, DRIFT_R, DRIFT_K, DRIFT_B, CONV_R0, CONV_R1, CONV_K, CONV_B, JUMP_TH, JUMP_T, TT_COURSES,
     V_MAX, V_BOOST, V_THRUST,
-    HOP_VY, HOP_CD, readTrough, HOP_SEE, HOP_SEE_V, HOP_FAR, HOP_DIP, HOP_RISE } = await import('../src/games/TidalRush/sim.js')
+    HOP_VY, HOP_CD, readTrough, HOP_SEE, HOP_SEE_V, HOP_FAR, HOP_DIP, HOP_RISE, SERIES_TIERS } = await import('../src/games/TidalRush/sim.js')
 const { GP_RACES, GP_POINTS, SETTLE_CAP_S, CUT_RACE, seriesSeeds, seriesBays, createSeries, settleOrder, awardRace, recordRows, standingsTable, theCut, champion, seriesDone } = await import('../src/games/TidalRush/series.js')
 
 const run = (gs, maxS = 240, padFn = null) => {
@@ -588,6 +589,40 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     ok('course: every GP season lays four distinct races',
         Array.from({ length: 64 }, (_, base) => base).every((base) =>
             new Set(seriesSeeds(base).map(layout)).size === GP_RACES))
+}
+
+// 1b-bis. #11108 scout r20 — THE CHAMPIONSHIP FIELDS THREE CLASSES. WR64 ran
+// its championship in tiers; this cabinet fielded one field forever. A tier is
+// a setup law: it scales the rivals' skill and hull cap at makeGame. The hero's
+// hull never moves, the default call stays the pre-tier field byte-equal, and
+// the hash/wire never see the tier (determinism legs ride below).
+{
+    const d = makeGame(7)
+    const n = makeGame(7, 'sunny', [], 0)
+    const h = makeGame(7, 'sunny', [], 1)
+    const e = makeGame(7, 'sunny', [], 2)
+    const seat = (g) => g.crafts.map((c) => `${c.skill.toFixed(4)}:${c.top.toFixed(3)}`).join('|')
+    ok('tiers: the default call IS the normal field, byte-equal',
+        seat(d) === seat(n) && seat(d) === '1.0000:1.000|0.9850:1.000|0.9400:1.000')
+    ok('tiers: hard and expert climb the cap and the read — the hero never moves',
+        h.crafts[0].top === 1 && e.crafts[0].top === 1 &&
+        h.crafts[1].top > n.crafts[1].top && e.crafts[1].top > h.crafts[1].top &&
+        h.crafts[1].skill === 1 && e.crafts[1].skill === 1 && e.crafts[2].skill > h.crafts[2].skill)
+    // pace: the same seed, the same parked hero — the expert field outruns the
+    // normal field over 30 s of world time (the cap is the law that differs)
+    const parked = { throttle: 0, steer: 0, brake: false, a: false, b: false }
+    const dn = makeGame(7)
+    const de = makeGame(7, 'sunny', [], 2)
+    for (let i = 0; i < 60 * 30; i++) { step(dn, parked); step(de, parked) }
+    ok('tiers: the expert field outruns the normal field on the same seed',
+        de.crafts[1].progress - dn.crafts[1].progress > 5 && de.crafts[2].progress - dn.crafts[2].progress > 5,
+        `MAKO +${(de.crafts[1].progress - dn.crafts[1].progress).toFixed(1)} m, TUNDRA +${(de.crafts[2].progress - dn.crafts[2].progress).toFixed(1)} m`)
+    // and the tier rides setup, not the law: two normal fields driven the same
+    // parked pads stay byte-identical (the hash never sees the tier field)
+    const d1 = makeGame(7); const d2 = makeGame(7)
+    for (let i = 0; i < 600; i++) { step(d1, parked); step(d2, parked) }
+    ok('tiers: determinism survives the tier field — same seed, same pads, same hash',
+        stateHash(d1) === stateHash(d2))
 }
 
 // 1c. #6850 item 2 — the NEXT RACE sheet previews the upcoming course:
@@ -3189,7 +3224,7 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     const jsxS2 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'games', 'TidalRush', 'index.jsx'), 'utf8')
     ok('#6168 the shell applies THE CUT at the settle and rides it into the grid',
         jsxS2.includes('theCut(sr)') && jsxS2.includes('startRaceWith(next.seed, next.bay, false, null, sr.out)')
-            && jsxS2.includes('makeGame(seed >>> 0, bayName, outArg)') && jsxS2.includes('sr.eliminated')
+            && jsxS2.includes('makeGame(seed >>> 0, bayName, outArg, seriesRef.current ? tierRef.current : 0)') && jsxS2.includes('sr.eliminated')
             && jsxS2.includes('ELIMINATED — QUALIFY OR IT'),
         'cut wiring missing in index.jsx')
 

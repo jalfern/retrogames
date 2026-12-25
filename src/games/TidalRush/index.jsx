@@ -19,7 +19,7 @@ import { held } from '../../utils/onePad'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { createLockStep, retryDelay } from '../../utils/lockstep.js'
-import { makeGame, step, autoPad, attractPad, rivalPad, stateOf, stateHash, rankAt, fieldRows, LAPS, SIM_MS, DT, rainAt, RAIN_VIS, airPose, EXIT_MIN, EXIT_MAX, JUMP_TH, TT_COURSES, coursePreview, CONV_B, buildStuntRings, N_GATES, RING_PAY } from './sim.js'
+import { makeGame, step, autoPad, attractPad, rivalPad, stateOf, stateHash, rankAt, fieldRows, LAPS, SIM_MS, DT, rainAt, RAIN_VIS, airPose, EXIT_MIN, EXIT_MAX, JUMP_TH, TT_COURSES, coursePreview, CONV_B, buildStuntRings, N_GATES, RING_PAY, SERIES_TIERS } from './sim.js'
 import { mixWater, mixHeight, frontW, wakeFoamMod } from './water.js'
 import { shapeAirSteer } from './capture.js'
 import { contractHoldsLoop } from '../../utils/gameContract'
@@ -346,6 +346,18 @@ const TidalRushGame = () => {
         const seat = couchRef.current && i === 1 ? 0 : i
         if (rideRef.current === seat) return
         rideRef.current = seat; setRideUI(seat)
+    }, [])
+    // #11108 scout r20 — THE CHAMPIONSHIP'S CLASS. WR64 ran its championship
+    // in tiers (Normal, Hard, Expert), each its own field; this cabinet had
+    // one field forever. The FIELD row on the series picker seats the season's
+    // class: a setup law read at the line, never a play law — the sea, the
+    // wire and the hash never see it. T on the keyboard cycles the same row.
+    const [tier, setTierUI] = useState(0)
+    const tierRef = useRef(0)
+    const pickTier = useCallback((i) => {
+        const n = ((i % SERIES_TIERS.length) + SERIES_TIERS.length) % SERIES_TIERS.length
+        if (tierRef.current === n) return
+        tierRef.current = n; setTierUI(n)
     }, [])
     // #6861 items 3+5+8: the RECORD BOOK surface rides the picker. RESET
     // is two taps — first arms (red ink), second erases every course; the
@@ -2432,7 +2444,7 @@ const TidalRushGame = () => {
                 // #6168: the season chip rides the score column — empty outside
                 // a BAY SERIES race, so RACE mode's HUD is byte-identical.
                 const sr = seriesRef.current
-                hud.series.textContent = sr ? `SERIES ${Math.min(sr.race + 1, GP_RACES)}/${GP_RACES}` : ''
+                hud.series.textContent = sr ? `SERIES ${Math.min(sr.race + 1, GP_RACES)}/${GP_RACES} · ${SERIES_TIERS[tierRef.current].label}` : ''
             }
             if (hud.rank) {
                 // #6846: in TIME TRIALS the rank chip becomes the record chip —
@@ -2781,7 +2793,7 @@ const TidalRushGame = () => {
             // #6168 slice 2: outArg carries THE CUT's struck seats — a hull
             // out of the championship never lines up. The series is solo-only,
             // so rooms and the attract preview always ride the default [].
-            gs = makeGame(seed >>> 0, bayName, outArg)
+            gs = makeGame(seed >>> 0, bayName, outArg, seriesRef.current ? tierRef.current : 0)
             // #10115: the fleet wears the picker's seat AT THE LINE — the ski
             // meshes outlive the sim reset, so the swapped ink is painted here
             // (render layer: the sim, the hash and the wire never read colour
@@ -3325,6 +3337,13 @@ const TidalRushGame = () => {
                     pickMode(order[(i + (e.code === 'ArrowDown' ? order.length - 1 : 1)) % order.length])
                     return
                 }
+                // #11108 scout r20: T cycles the championship's class while
+                // BAY SERIES is the picked mode — a menu verb, so it eats
+                // itself the way R and C do.
+                if (e.code === 'KeyT' && screenRef.current === 'attract' && modeRef.current === 'series' && !net.active) {
+                    pickTier(tierRef.current + 1)
+                    return
+                }
                 if (net.active) {
                     // #3220/#3244: on a live room the host's key starts the ROOM —
                     // from the podium that same key is the REMATCH (fresh seed,
@@ -3696,7 +3715,7 @@ const TidalRushGame = () => {
             rain.mat.dispose()
             canvas.remove()
         }
-    }, [setMode, setPause, pickMode])
+    }, [setMode, setPause, pickMode, pickCourse, pickRide, pickTier])
 
     const play = screen === 'play'
     const entry = GAMES.find((g) => g.label === 'TIDAL RUSH')
@@ -3987,6 +4006,20 @@ const TidalRushGame = () => {
                             <button type="button" onClick={() => toggleCouch()} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${couchUI ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>{couchUI ? '2P · ON' : '2P · OFF'}</button>
                         )}
                     </div>
+                    {/* #11108 scout r20 — WR64's championship ran in classes:
+                        Normal, Hard, Expert, each its own field, and the pace
+                        climbed with the rung. The FIELD row is the series
+                        mode's seat picker: tap a chip or press T; the season's
+                        four races are built at the picked tier. */}
+                    {mode === 'series' && !netUi && (
+                        <div className="flex items-center gap-2 mb-2" data-tier-picker>
+                            <span className="text-[9px] tracking-[0.3em] text-cyan-200/45 font-bold">FIELD</span>
+                            {SERIES_TIERS.map((t, i) => (
+                                <button key={t.key} type="button" onClick={() => pickTier(i)} onPointerDown={(e) => e.stopPropagation()} data-tier-chip={t.key}
+                                    className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${tier === i ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>{t.label}</button>
+                            ))}
+                        </div>
+                    )}
                     {/* #10115 — the WR64 menu moment: the picker seats the
                         player on a rider. Cosmetic — the riders fly the same
                         hull; the picked ink wears seat 0 on the water and the
@@ -4142,7 +4175,7 @@ const TidalRushGame = () => {
                         the player squinted to read what a mode is for. One
                         legibility law for the water rows: a dark shadow under the
                         glyphs and one step more ink. The scene keeps its veil. */}
-                    <p className="text-[10px] tracking-[0.35em] text-cyan-200/80 [text-shadow:0_1px_5px_rgba(0,0,0,0.9)] text-balance mb-4">{mode === 'series' ? `${GP_RACES} RACES · BAYS ALTERNATE · POINTS CARRY · ▲▼ TO PICK` : mode === 'time' ? `CLOCK ATTACK · FIXED COURSE · BEST TIME ON THIS MACHINE · ▲▼ MODE · ◀▶ COURSE` : mode === 'stunt' ? `POINTS RUN · ${STUNT_CLOCK}s ON THE CLOCK · FIXED COURSE · ▲▼ MODE · ◀▶ COURSE` : `${bay === 'storm' ? 'THE SWELL RE-ROLLS EVERY LAP' : 'SLALOM UNDER SUN'} · 3 LAPS · ◀ ▶ TO PICK`}</p>
+                    <p className="text-[10px] tracking-[0.35em] text-cyan-200/80 [text-shadow:0_1px_5px_rgba(0,0,0,0.9)] text-balance mb-4">{mode === 'series' ? `${GP_RACES} RACES · BAYS ALTERNATE · POINTS CARRY · ▲▼ TO PICK · T FIELD` : mode === 'time' ? `CLOCK ATTACK · FIXED COURSE · BEST TIME ON THIS MACHINE · ▲▼ MODE · ◀▶ COURSE` : mode === 'stunt' ? `POINTS RUN · ${STUNT_CLOCK}s ON THE CLOCK · FIXED COURSE · ▲▼ MODE · ◀▶ COURSE` : `${bay === 'storm' ? 'THE SWELL RE-ROLLS EVERY LAP' : 'SLALOM UNDER SUN'} · 3 LAPS · ◀ ▶ TO PICK`}</p>
                     <AttractMessage className="mb-4 text-cyan-50/85" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-yellow-300">{PRESS}</p>
                 </div>
@@ -4175,7 +4208,7 @@ const TidalRushGame = () => {
                     <h2 className="text-3xl font-black mb-1 text-yellow-300">
                         {seriesView.eliminated ? 'SEASON OVER' : seriesView.done ? 'GP COMPLETE' : `RACE ${seriesView.race}/${GP_RACES} — RESULTS`}
                     </h2>
-                    <p className="text-[10px] tracking-[0.3em] text-cyan-200/60 mb-3">BAY SERIES · WR64-STYLE · POINTS CARRY</p>
+                    <p className="text-[10px] tracking-[0.3em] text-cyan-200/60 mb-3">{`BAY SERIES · WR64-STYLE · POINTS CARRY · FIELD ${SERIES_TIERS[tier].label}`}</p>
                     <div className="flex flex-col gap-1 w-80 max-w-full mb-3">
                         {seriesView.rows.map((r, i) => (
                             <div key={r.id} className={`flex items-center gap-2 rounded border px-3 py-1 text-sm font-bold ${i === 0 ? 'border-yellow-300/60 bg-yellow-300/10 text-yellow-200' : 'border-cyan-300/25 bg-cyan-300/5 text-cyan-100'} ${r.finished && seriesView.records && seriesView.records.includes(r.id) ? 'rec-row' : ''}`}>
