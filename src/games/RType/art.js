@@ -5,7 +5,7 @@
 // S.E.E.D. force pod: a rotating cyan energy ball with a blue capsule seed.
 // Everything generated in code; nothing borrowed. 320x224, no smoothing.
 
-import { W, H, FIELD_TOP, FIELD_BOT, POD, CORE_Y, DOBK, snakeParts, CYST, CYST_SNAKE, cystParts, cystRockEdge, DUEL, FINALE, GOND, PORTAL, CFG } from './sim.js'
+import { W, H, FIELD_TOP, FIELD_BOT, POD, CORE_Y, DOBK, snakeParts, CYST, CYST_SNAKE, WARSHIP, cystParts, cystRockEdge, DUEL, FINALE, GOND, PORTAL, CFG } from './sim.js'
 
 // #7730 — seat two is keyboard-only by design (Jon's rule: no second
 // on-screen pad), and a phone has no WASD to teach. The mid-run drop-in
@@ -2195,6 +2195,191 @@ export function drawCyst(ctx, cyst, camX, tick) {
         ctx.fillStyle = 'rgba(200,120,255,0.30)'
         ctx.fillRect(sxp - 4, top + 14 + ((k * 11) % 90), 9, 26)
         ctx.fillStyle = '#e0a0ff'
+        ctx.fillRect(sxp, top + 20 + ((k * 17) % 80), 3, 3)
+    }
+    ctx.restore()
+}
+
+// #11116 the Warship — the loop's gate on both roads: a steel fortress against
+// the loop's sky, the machine's dialect (hard seams, lit lips, amber tells)
+// where the Cyst spoke in stone. Gunmetal plates, a violet bulb in the spout,
+// blue flame curtains. Every timing here is the sim's own clock read through
+// the same arithmetic — the muzzle bead lights on the tick the round leaves,
+// the flame burns exactly while its band shields — what fires is what is drawn.
+export function drawWarship(ctx, ws, camX, tick, fireMul = 1) {
+    const P = {
+        hull: '#3a4150', plate: '#4a5264', rib: '#2e3442', seam: '#161a24',
+        rivet: '#5d6678', lip: '#6b7488',
+        face: '#525c70', faceSeam: '#8a94a8',
+        gun: '#2a303c', gunLit: '#788298', charge: '#ffb040',
+        nozzle: '#232834',
+        collar: '#59627a', collarLit: '#98a2b8', mouth: '#0c0e16', shut: '#333c4e',
+        heat: '#ff9030', heatHot: '#ffd070',
+        eyeRing: '#2a0f4a', eyeIris: '#8040e0', eyePupil: '#0a0820', eyeHot: '#d0a0ff',
+        flameCore: '#cfeaff', flameMid: '#58a8ff', flameEdge: 'rgba(32,80,192,0.45)',
+        scar: '#14161e', scarEmber: '#c06820',
+        flash: 'rgba(220,235,255,0.16)', deathSeam: 'rgba(255,210,140,0.10)',
+        clock: '#ffb040', clockTrack: '#161a24',
+    }
+    // a pixel disc — the frame's one language for circles (drawCyst's idiom)
+    const disc = (cx, cy, r, col) => {
+        ctx.fillStyle = col
+        for (let dy = -r; dy <= r; dy++) {
+            const w = Math.round(Math.sqrt(r * r - dy * dy))
+            ctx.fillRect(cx - w, cy + dy, w * 2 + 1, 1)
+        }
+    }
+    const x = Math.round(ws.x - camX) // the face plane on screen (hull mass x..W)
+    const top = FIELD_TOP, bot = WARSHIP.belly
+    const dying = ws.dyingT > 0
+    const k = dying ? 240 - ws.dyingT : 0
+    ctx.save()
+    if (dying) {
+        const cx = x + 48, cy = (top + bot) / 2
+        ctx.translate(cx, cy)
+        ctx.rotate(k * 0.0007) // the mass lists into its own fire — a shade slower than the rock's
+        ctx.translate(-cx + (((tick * 13) % 3) - 1), -cy + (((tick * 7) % 3) - 1))
+    }
+    // --- the hull mass: face to the cabinet's right edge, crown to belly
+    ctx.fillStyle = P.hull
+    ctx.fillRect(x, top, W - x, bot - top)
+    ctx.fillStyle = P.plate
+    for (let by = top + 10; by < bot - 10; by += 22) ctx.fillRect(x + 4, by, W - x - 8, 8) // plates
+    ctx.fillStyle = P.seam
+    for (let by = top + 18; by < bot - 8; by += 22) ctx.fillRect(x + 4, by, W - x - 8, 2) // seams under the plates
+    ctx.fillStyle = P.rib
+    for (let px = x + 14; px < W - 6; px += 26) ctx.fillRect(px, top + 4, 2, bot - top - 8) // vertical ribs
+    ctx.fillStyle = P.rivet
+    for (let px = 8; px < W - x - 8; px += 13) { // rivets — seeded by position, never a roll
+        for (let py = top + 8; py < bot - 8; py += 26) {
+            const n = (px * 7 + py * 13) % 11
+            if (n < 4) ctx.fillRect(x + px + n, py + ((px * 3) % 5), 2, 2)
+        }
+    }
+    ctx.fillStyle = P.seam
+    ctx.fillRect(x, top, W - x, 3) // crown shadow
+    ctx.fillStyle = P.lip
+    ctx.fillRect(x, bot - 2, W - x, 2) // belly lip — the pocket's lit ceiling
+    ctx.fillStyle = P.seam
+    ctx.fillRect(x, bot, W - x, 2) // the shadow under it — the low road opens beneath
+    // the face plate: the plane the shots meet — a lighter strip, seamed both sides
+    ctx.fillStyle = P.face
+    ctx.fillRect(x, top, 8, bot - top)
+    ctx.fillStyle = P.faceSeam
+    ctx.fillRect(x, top, 1, bot - top)
+    ctx.fillStyle = P.seam
+    ctx.fillRect(x + 7, top, 1, bot - top)
+    // the cabinet's clock: a thin meter along the mass's crown — the timeout
+    // is a law of the machine, and the machine shows its face
+    const clk = Math.max(0, Math.min(1, ws.t / WARSHIP.timeout))
+    ctx.fillStyle = P.clockTrack
+    ctx.fillRect(x + 12, top + 5, W - x - 24, 2)
+    ctx.fillStyle = P.clock
+    ctx.fillRect(x + 12, top + 5, Math.round((W - x - 24) * clk), 2)
+    // --- the face guns: four mounts bracketing the spout, muzzles left. The
+    // bead is honest: it rides the same clock the round does (cd scaled by
+    // fireMul, the sim's own law), so it lights as the muzzle speaks.
+    for (let i = 0; i < 4; i++) {
+        const ry = WARSHIP.turret.rows[i]
+        ctx.fillStyle = P.gun
+        ctx.fillRect(x - 5, ry - 4, 8, 9)
+        ctx.fillStyle = P.gunLit
+        ctx.fillRect(x - 5, ry - 4, 8, 1) // lit upper lip
+        ctx.fillStyle = P.seam
+        ctx.fillRect(x - 6, ry - 1, 3, 3) // the muzzle
+        const cd = Math.max(1, Math.round((WARSHIP.turret.gap + i * WARSHIP.turret.bump) / fireMul))
+        if ((ws.turrets[i] + i * WARSHIP.turret.phase) % cd < 5) { // the flash — the five ticks after the round leaves
+            ctx.fillStyle = (tick >> 1) % 2 ? P.charge : P.heatHot
+            ctx.fillRect(x - 6, ry - 1, 2, 2)
+        }
+    }
+    // --- the engine nozzles: two face mounts, rows from the sim's own law
+    for (let i = 0; i < 2; i++) {
+        const ry = WARSHIP.engine.rows[i]
+        ctx.fillStyle = P.nozzle
+        ctx.fillRect(x - 4, ry - 11, 6, 22)
+        ctx.fillStyle = P.seam
+        for (let v = 0; v < 3; v++) ctx.fillRect(x - 4, ry - 8 + v * 7, 6, 2) // vent slats
+        ctx.fillStyle = P.gunLit
+        ctx.fillRect(x - 4, ry - 11, 6, 1) // lit upper lip
+    }
+    // --- the spout: a collar on the face, the bulb's home. Shut is a sealed
+    // iris; heating is the amber tell; open slides the bulb proud of the face
+    // (clipped at the plane — the part still inside the hull stays hidden).
+    const ey = WARSHIP.eyeY
+    ctx.fillStyle = P.collar
+    ctx.fillRect(x - 6, ey - 14, 10, 28)
+    ctx.fillStyle = P.collarLit
+    ctx.fillRect(x - 6, ey - 14, 10, 1) // lit upper lip
+    ctx.fillRect(x - 7, ey - 14, 1, 28) // left rim
+    ctx.fillStyle = P.mouth
+    ctx.fillRect(x - 4, ey - 10, 8, 20)
+    if (ws.spout === 'shut') {
+        ctx.fillStyle = P.shut
+        ctx.fillRect(x - 4, ey - 10, 8, 9) // the shutter's two plates
+        ctx.fillRect(x - 4, ey + 1, 8, 9)
+        ctx.fillStyle = P.seam
+        ctx.fillRect(x - 4, ey - 1, 8, 2) // the sealed seam between them
+    } else if (ws.spout === 'heating') {
+        ctx.fillStyle = (tick >> 2) % 2 ? P.heat : P.collarLit // the seam heats amber before the bulb answers
+        ctx.fillRect(x - 4, ey - 1, 8, 2)
+        ctx.fillStyle = P.heatHot
+        ctx.fillRect(x - 4, ey - 10, 8, 1) // the mouth's rims catch the heat
+        ctx.fillRect(x - 4, ey + 9, 8, 1)
+    } else {
+        // open: the throat glows behind the bulb, and the bulb rides proud
+        ctx.fillStyle = (tick >> 2) % 2 ? P.eyeIris : P.heat
+        ctx.fillRect(x - 4, ey - 1, 8, 2)
+        const bx = Math.round(x + WARSHIP.eyeOut)
+        ctx.save()
+        ctx.beginPath()
+        ctx.rect(0, top, x + 2, bot - top)
+        ctx.clip()
+        disc(bx, ey, WARSHIP.eyeR, P.eyeRing)
+        disc(bx, ey, 6, P.eyeIris)
+        disc(bx, ey, 3, P.eyePupil)
+        ctx.fillStyle = P.eyeHot
+        ctx.fillRect(bx - 4, ey - 4, 2, 2) // the glint — the bulb looks back
+        ctx.restore()
+    }
+    // --- the flame curtains: drawn last over the face — the shield IS the
+    // fire, and the fire covers what it shields (the eye's own row hides the
+    // bulb while its mount burns). The band is the sim's band, twice tall.
+    for (let i = 0; i < 2; i++) {
+        if ((ws.engines[i] + i * WARSHIP.engine.phase) % WARSHIP.engine.gap >= WARSHIP.engine.fire) continue
+        const ry = WARSHIP.engine.rows[i]
+        const len = WARSHIP.engine.jet + (((tick * 11 + i * 29) % 5) - 2) // a flicker of the jet's reach
+        ctx.fillStyle = P.flameEdge
+        ctx.fillRect(x - 4 - len, ry - WARSHIP.engine.band, len, WARSHIP.engine.band * 2)
+        ctx.fillStyle = P.flameMid
+        ctx.fillRect(x - 4 - Math.round(len * 0.7), ry - 5, Math.round(len * 0.7), 10)
+        ctx.fillStyle = P.flameCore
+        ctx.fillRect(x - 4 - Math.round(len * 0.38), ry - 2, Math.round(len * 0.38), 4)
+    }
+    // accumulated fire: every spent heart leaves a blackened scar with an ember
+    const spent = ws.max - ws.hp
+    for (let ki = 0; ki < spent; ki++) {
+        const sxp = x + 14 + ((ki * 53) % 80)
+        const syp = top + 12 + ((ki * 37) % (bot - top - 24))
+        ctx.fillStyle = P.scar
+        ctx.fillRect(sxp, syp, 4, 3)
+        ctx.fillStyle = P.scarEmber
+        ctx.fillRect(sxp + 1, syp + 1, 2, 1)
+    }
+    if (ws.flashT > 0 && !dying) { // fresh hit: the whole mass blinks
+        ctx.fillStyle = P.flash
+        ctx.fillRect(x, top, W - x, bot - top)
+    }
+    if (dying) {
+        // the slackening: hot seams walk the hull as the booms do
+        if ((tick >> 1) % 3 !== 0) {
+            ctx.fillStyle = P.deathSeam
+            ctx.fillRect(x, top, W - x, bot - top)
+        }
+        const sxp = x + 10 + Math.floor(k * 0.3)
+        ctx.fillStyle = 'rgba(255,170,60,0.30)'
+        ctx.fillRect(sxp - 4, top + 14 + ((k * 11) % 90), 9, 26)
+        ctx.fillStyle = '#ffd070'
         ctx.fillRect(sxp, top + 20 + ((k * 17) % 80), 3, 3)
     }
     ctx.restore()
