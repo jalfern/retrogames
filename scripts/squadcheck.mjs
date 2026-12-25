@@ -237,14 +237,29 @@ writeFileSync(stub, `#!/bin/bash
 # The rows ride the SAME shape the real gh emits (number, labels, title per
 # line) so the gate parses the parsed code — #8257: the old stub echoed a raw
 # count and never faced the shelf filter at all.
+# #10894: three paginated queries now — the squad shelf plus the two occupancy
+# ones (gh's labels= is AND-comma, so building and building-qa fetch
+# separately). Dispatch on the labels= parameter; unset rows default to empty,
+# so every pre-#10894 case keeps its verdict.
 if [[ "\${GH_STUB_FAIL:-0}" == 1 ]]; then exit 1; fi
-if [[ "$*" == *--paginate* ]]; then printf '%s' "\${GH_STUB_SHELF_ROWS:-}"; exit 0; fi
+if [[ "$*" == *--paginate* ]]; then
+  case "$*" in
+    *labels=building-qa\\&*) printf '%s' "\${GH_STUB_BUILD_QA_ROWS:-}" ;;
+    *labels=building\\&*) printf '%s' "\${GH_STUB_BUILD_ROWS:-}" ;;
+    *) printf '%s' "\${GH_STUB_SHELF_ROWS:-}" ;;
+  esac
+  exit 0
+fi
 ISSUE="\${GH_STUB_ISSUE:-}"
 if [[ -z "\$ISSUE" ]]; then ISSUE='{"title":"x","labels":[]}'; fi
 printf '%s' "\$ISSUE"
 `);
 chmodSync(stub, 0o755);
-const gate = (lane, issueObj, { shelfRows = null, fail = false, squads = squadsDir, store = null,
+// TSV rows exactly as the real gh emits them (#8257): the gate parses these,
+// so the fixture faces the real filter. Shared by the shelf and the two
+// occupancy queries (#10894).
+const tsv = (rows) => rows.map((row) => [row.number, (row.labels || []).join('|'), row.title].join('\t')).join('\n');
+const gate = (lane, issueObj, { shelfRows = null, buildRows = [], buildQaRows = [], fail = false, squads = squadsDir, store = null,
     scout = false, createdAt = new Date().toISOString(), omitCreated = false, windowMs = null } = {}) => {
     const r = spawnSync(process.execPath,
         [join(ROOT, 'scripts', 'squadgate.mjs'), String(issueObj.number), lane, '--squads', squads],
@@ -263,8 +278,11 @@ const gate = (lane, issueObj, { shelfRows = null, fail = false, squads = squadsD
                     : { title: issueObj.title, labels: issueObj.labels.map((l) => l.name), createdAt }),
                 // TSV rows exactly as the real gh emits them (#8257): the
                 // gate parses these, so the fixture faces the real filter.
-                GH_STUB_SHELF_ROWS: shelfRows === null ? ''
-                    : shelfRows.map((row) => [row.number, (row.labels || []).join('|'), row.title].join('\t')).join('\n'),
+                GH_STUB_SHELF_ROWS: shelfRows === null ? '' : tsv(shelfRows),
+                // #10894: the occupancy queries — same TSV shape, empty by
+                // default so every pre-#10894 case keeps its verdict.
+                GH_STUB_BUILD_ROWS: tsv(buildRows),
+                GH_STUB_BUILD_QA_ROWS: tsv(buildQaRows),
                 GH_STUB_FAIL: fail ? '1' : '0',
                 // #8464: pin BOTH scout vars — an exported FORGE_SCOUT on the
                 // host would otherwise flip the wet-shelf REFUSE cases above.
@@ -292,6 +310,23 @@ ok(gate('c', plainFb, { shelfRows: [...WET, { number: 8221, title: 'parked too',
 ok(gate('c', squadQ, { squads: join(dir, 'gone') }) === 'ALLOW', 'gate: a stale squad label with no config is plain work (unfocus restores)');
 ok(gate('c', squadQ, { squads: badDir }) === 'ALLOW', 'gate fails open on a malformed config dir');
 ok(gate('c', squadQ, { fail: true }) === 'ALLOW', 'gate fails open when gh is down');
+
+// #10894: workability — a wet slice under a game directory a live building
+// lane holds is unworkable (LANES.md's parallel-lane law: no other lane may
+// touch src/games/<game>/), so it must not fence the squad lane off the
+// default queue forever. Occupancy is mechanical: an open `building` /
+// `building-qa` issue mapping to the squad's game — label carrier or title
+// carrier. The holder is NOT excluded (all lanes share jalfern): even the
+// claiming lane's own hold counts; a false DRY fails open, never strands.
+const HELD = { number: 10853, title: 'GRIND CITY: rails pass 2', labels: ['building', 'lane:c'] };
+ok(gate('c', plainFb, { shelfRows: WET, buildRows: [HELD] }) === 'ALLOW',
+    '#10894: a building hold on the squad game makes the wet shelf unworkable — the lane falls back');
+ok(gate('c', plainFb, { shelfRows: WET, buildQaRows: [{ number: 10892, title: 'squad:grind-city — QA hold', labels: ['building-qa'] }] }) === 'ALLOW',
+    '#10894: a building-qa hold counts the same as building');
+ok(gate('c', plainFb, { shelfRows: WET, buildRows: [{ number: 906, title: 'GRIND CITY: title-carried hold', labels: ['building'] }] }) === 'ALLOW',
+    '#10894: the title carrier maps a building issue to its squad game');
+ok(gate('c', plainFb, { shelfRows: WET, buildRows: [{ number: 907, title: 'WHIP & CANDLE: another game entirely', labels: ['building', 'squad:whip-candle'] }] }).startsWith('REFUSE'),
+    '#10894: a building hold on a DIFFERENT game does not open the shelf');
 
 // #8295: the fallback wait — a laneless squad lane whose shelf just ran low
 // WAITS one warden pass before falling back to the default queue. The wait is
@@ -359,6 +394,11 @@ writeWaitSquad({ shelfDryAt: new Date().toISOString(), directing: { lane: 'd', a
 ok(gate('c', plainFb, { shelfRows: DRY, store: waitStore }).startsWith('REFUSE')
     && /wait for the replan/.test(gate('c', plainFb, { shelfRows: DRY, store: waitStore })),
     '#9709: a FRESH stamp + fresh hat still fences — the wait is real until one warden pass elapses');
+// #10894: an occupied wet shelf falls into the SAME #8295 wait as a dry one —
+// the fall-through is the wait block, not a bare fallback.
+ok(gate('c', plainFb, { shelfRows: WET, buildRows: [HELD], store: waitStore }).startsWith('REFUSE')
+    && /wait for the replan/.test(gate('c', plainFb, { shelfRows: WET, buildRows: [HELD], store: waitStore })),
+    '#10894: an occupied wet shelf waits for the replan like a dry one');
 // no store at all (the hermetic default) → fail-open, immediate fallback
 ok(gate('c', plainFb, { shelfRows: DRY }) === 'ALLOW',
     '#8295: with no squad store the gate fails open — the wait never strands a lane');

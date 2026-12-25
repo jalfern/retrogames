@@ -16,7 +16,9 @@
 //      lane falls back to the default queue — but first it WAITS for the
 //      replan the dry shelf triggered (#8295): while a director pass is
 //      running (fresh hat), or one warden pass past the shelf stamping dry.
-//      The warden pulse says so.
+//      The warden pulse says so. And a wet slice fences only while it is
+//      workable: a game directory held by a live building lane counts the
+//      shelf dry (#10894).
 //
 // Output: one line — `ALLOW`, or `REFUSE <reason>`. Always exit 0: the
 // verdict is the first word, the caller's job. FAIL-OPEN by law (same as
@@ -41,7 +43,7 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { parseSquadsDir, squadSlug, titleSquadSlug } from './lib/squads.mjs'
-import { shelfOpen } from './lib/lanes.mjs'
+import { shelfOpen, gameHeldByBuilding } from './lib/lanes.mjs'
 import { directorOf, norm, readSquadJson, storeRoot } from './lib/squadplan.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -153,7 +155,26 @@ try {
         if (!shelfOpen({ title: titleParts.join('\t'), labels })) continue
         shelf += 1
     }
-    if (shelf > 0) {
+    // #10894: workability — a wet slice fences a lane only while a squad lane
+    // can WORK it. An open `building`/`building-qa` issue on this squad's game
+    // means a live lane holds the game's directory (LANES.md's parallel-lane
+    // law: no other lane may touch src/games/<game>/), so the shelf's slices
+    // are unworkable: count the shelf dry and fall through to the #8295 wait
+    // instead of stranding the lane behind a slice it can never claim (#10887).
+    // Two queries — gh's labels= is AND-comma, so `building` and `building-qa`
+    // need separate fetches — same TSV shape (title last), same fail-open
+    // try/catch. The predicate is SHARED (lib/lanes.mjs gameHeldByBuilding),
+    // never copied. Only runs while shelf > 0: a dry shelf never queries.
+    const heldRows = (label) => gh(['api', '--paginate',
+        `repos/${flag('repo', 'jalfern/retrogames')}/issues?state=open&labels=${label}&per_page=100`,
+        '--jq', '.[] | select(.pull_request == null) | [(.number | tostring), ([.labels[].name] | join("|")), .title] | join("\t")'])
+        .split('\n')
+        .filter((row) => row.trim())
+        .map((row) => {
+            const [, labelField, ...titleParts] = row.split('\t')
+            return { title: titleParts.join('\t'), labels: labelField ? labelField.split('|') : [] }
+        })
+    if (shelf > 0 && !gameHeldByBuilding([...heldRows('building'), ...heldRows('building-qa')], sq.game, squads)) {
         refuse(`lane ${lane} is on squad "${sq.game}" — take its squad:${sq.game} issues (the shelf is not dry)`)
     }
     // #8295: a laneless squad lane WAITS for the replan the dry shelf
