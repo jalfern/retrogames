@@ -25,6 +25,10 @@
 //   same area, and no lane may hold two open slices — the filing engine
 //   (scripts/director.mjs) refuses both at creation time, and
 //   scripts/directorcheck.mjs proves the refusal and re-proves it live.
+//   #11272: a slice carrying the `parked` label is Jon's parking, not the
+//   lane's work — it leaves the LANE hold (the shelf already does at claim
+//   time, #8257); its AREA stays taken, so the park can come back without
+//   colliding.
 //
 // EVERY filesystem write in the director lives in this module's store
 // helpers, rooted at the squad store directory — the engine in
@@ -33,6 +37,11 @@
 // behavioral half is directorcheck's sandbox proof).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+// #11272: the label-shape law lives in lanes.mjs (`has` reads both the string
+// and the REST OBJECT label shapes — #8360: one predicate, two readers, they
+// never disagree). The parked exemption in checkSliceInvariants reads through
+// it, so the filing collector and the shelf/claim predicates agree on shape.
+import { has } from './lanes.mjs';
 
 export const DEFAULT_STORE_ROOT = join(process.env.HOME || '~', 'Dev', 'forge-squads');
 
@@ -132,7 +141,14 @@ export function sliceMetaErrors(meta) {
 }
 
 // ---------- invariants over a set of slices ----------
-// slices: [{number, lane, area}] — the two open-slice laws, as violations.
+// slices: [{number, lane, area, labels?}] — the two open-slice laws, as
+// violations. #11272: a slice carrying the `parked` label is Jon's parking,
+// not the lane's work — it leaves the shelf at claim time (#8257, shelfOpen)
+// and must leave the LANE hold here too, or one park locks its lane out of
+// squad work indefinitely (#11167 locked lane c for a whole episode). The
+// AREA collector is untouched: the park's area stays taken, so Jon's park can
+// come back without colliding. `labels` is optional — callers that predate
+// #11272 pass plain {number, lane, area} and read as unparked.
 export function checkSliceInvariants(slices) {
     const violations = [];
     const byLane = new Map();
@@ -140,8 +156,10 @@ export function checkSliceInvariants(slices) {
     for (const s of slices) {
         const lane = norm(s.lane);
         const area = normArea(s.area);
-        if (byLane.has(lane)) violations.push(`lane "${lane}" holds two open slices: #${byLane.get(lane)} and #${s.number}`);
-        else byLane.set(lane, s.number);
+        if (!has(s, 'parked')) {
+            if (byLane.has(lane)) violations.push(`lane "${lane}" holds two open slices: #${byLane.get(lane)} and #${s.number}`);
+            else byLane.set(lane, s.number);
+        }
         if (byArea.has(area)) violations.push(`area "${area}" named by two open slices: #${byArea.get(area)} and #${s.number}`);
         else byArea.set(area, s.number);
     }

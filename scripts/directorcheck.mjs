@@ -59,6 +59,12 @@
 //      live leg compares the CLI reader's OPEN SLICES against the raw REST
 //      count. A string-only `.includes(label)` filter reads the live shelf
 //      empty and every filing sails through unchallenged.
+//   14. #11272: a parked slice leaves the lane hold — the byLane collector
+//      exempts the `parked` label (Jon's parking is not the lane's work;
+//      #11167 locked lane c for a whole episode), the AREA collector is
+//      untouched (the park's area stays taken), two open UNPARKED slices for
+//      one lane still refuse, and the live leg carries labels so a parked
+//      slice beside its lane's new slice does not fail the re-proof.
 //
 // The fixture proofs run everywhere (CI-safe: no gh, no store needed). The
 // live proofs skip themselves when no store exists. Proven able to fail:
@@ -170,6 +176,38 @@ function treeHash(dir) {
     ok(inv2.length === 1 && /area/.test(inv2[0]), 'the area invariant must fire on a normalized duplicate area');
     ok(checkSliceInvariants([{ number: 1, lane: 'e', area: 'rails' }, { number: 2, lane: 'f', area: 'camera' }]).length === 0,
         'distinct lanes+areas must pass clean');
+    // #11272: a parked slice is Jon's parking, not the lane's work — it
+    // leaves the lane hold at filing time the way #8257 leaves it at claim
+    // time (shelfOpen). The AREA collector is untouched: the park's area
+    // stays taken, so Jon's park can come back without colliding.
+    const inv3 = checkSliceInvariants([
+        { number: 1, lane: 'e', area: 'rails', labels: ['parked'] },
+        { number: 2, lane: 'e', area: 'camera' },
+    ]);
+    ok(inv3.length === 0, `a parked slice must not fire the lane invariant (#11272), got: ${inv3.join('; ')}`);
+    const inv4 = checkSliceInvariants([
+        { number: 1, lane: 'e', area: 'rails', labels: ['parked'] },
+        { number: 2, lane: 'f', area: 'RAILS ' },
+    ]);
+    ok(inv4.length === 1 && /area/.test(inv4[0]),
+        `a parked slice's area must stay taken (#11272 — the park can come back without colliding), got: ${inv4.join('; ')}`);
+    const inv5 = checkSliceInvariants([
+        { number: 1, lane: 'e', area: 'rails', labels: [{ id: 7, name: 'squad:test' }, { id: 8, name: 'parked' }] },
+        { number: 2, lane: 'e', area: 'camera' },
+    ]);
+    ok(inv5.length === 0, `the REST OBJECT label shape must read as parked too (#8360 shape law, #11272), got: ${inv5.join('; ')}`);
+    const inv6 = checkSliceInvariants([
+        { number: 1, lane: 'e', area: 'rails', labels: ['parked'] },
+        { number: 2, lane: 'e', area: 'camera', labels: ['parked'] },
+    ]);
+    ok(inv6.length === 0, `two parked slices for one lane fire nothing (#11272), got: ${inv6.join('; ')}`);
+    const inv7 = checkSliceInvariants([
+        { number: 1, lane: 'e', area: 'rails', labels: ['parked'] },
+        { number: 2, lane: 'e', area: 'camera' },
+        { number: 3, lane: 'e', area: 'skaters' },
+    ]);
+    ok(inv7.length === 1 && /two open slices/.test(inv7[0]) && /#2 and #3/.test(inv7[0]),
+        `the lane invariant's prove-red stays red — two UNPARKED open slices still refuse even beside a park (#11272), got: ${inv7.join('; ')}`);
 }
 
 // ---------- 1/2/3. the engine, against a fixture store ----------
@@ -624,6 +662,51 @@ try {
         `the hosted URL must be the forge-telemetry raw CDN`);
 }
 
+// ---------- 14. #11272: a parked slice leaves the lane hold ----------
+// Jon parked #11167 (the fourteenth park, 2026-12-25: "Stop here… keep the
+// branch") — it left the shelf but kept lane c locked: the byLane collector
+// counted the parked slice against the lane's one-slice hold, so every new
+// filing for lane c refused (`lane "c" holds two open slices: #11167 and
+// #NEW`, passes 392-393). A park is Jon's parking, not the lane's work: the
+// lane must be free to take the next slice. The AREA collector is untouched —
+// the park's area stays taken, so Jon's park can come back without colliding.
+// Proof it can fail: drop the parked exemption from checkSliceInvariants —
+// the parked filing below refuses again (the unparked pair's prove-red is
+// section 1's, and stays red either way).
+{
+    const parkStore = mkdtempSync(join(tmpdir(), 'directorcheck-parked-'));
+    try {
+        const initR = run(['init', '--game', 'park-city', '--replan-hours', '4', '--lanes', 'c,d', '--formed', '--store', parkStore]);
+        ok(initR.status === 0, `init must succeed: ${initR.stderr}`);
+        const parkGame = join(parkStore, 'park-city');
+        // lane c's slice — the shape #11167 has: open, real, then parked
+        const s1 = run(['slice', '--game', 'park-city', '--lane', 'c', '--quality', 'tricks and combos', '--area', 'rails-and-grinding', '--run', 'rail', '--title', 'SLICE PARK CITY: the slice Jon parks', '--store', parkStore, '--issues']);
+        ok(s1.status === 0 && /SLICE #\d+ filed/.test(s1.stdout), `first slice must file: ${s1.stdout}${s1.stderr}`);
+        const parkedN = (/SLICE #(\d+)/.exec(s1.stdout || '') || [])[1];
+        const fx = readFixtureIssues(parkGame);
+        fx.issues = fx.issues.map((i) => (i.number === Number(parkedN) ? { ...i, labels: [...(i.labels || []), 'parked'] } : i));
+        writeFixtureIssues(parkGame, fx);
+        // THE FIX'S PROOF: lane c's second slice is ACCEPTED while the park
+        // is open — a parked slice no longer refuses its lane's second slice
+        const s2 = run(['slice', '--game', 'park-city', '--lane', 'c', '--quality', 'camera', '--area', 'camera-rig', '--run', 'rail', '--title', 'SLICE PARK CITY: lane c takes the next slice', '--store', parkStore, '--issues']);
+        ok(s2.status === 0 && /SLICE #\d+ filed/.test(s2.stdout),
+            `a parked slice must NOT hold its lane's slot — lane c's second slice must be ACCEPTED (#11272), got ${s2.status}: ${s2.stdout}${s2.stderr}`);
+        // the area law did not move: the park's area stays taken, so Jon's
+        // park can come back without colliding
+        const s3 = run(['slice', '--game', 'park-city', '--lane', 'd', '--quality', 'park', '--area', 'RAILS and grinding', '--run', 'flat', '--title', 'SLICE PARK CITY: the parked slice\'s area again', '--store', parkStore, '--issues']);
+        ok(s3.status !== 0 && /refused/.test(s3.stderr) && /area/.test(s3.stderr),
+            `the parked slice's area must stay taken (#11272 — area collector untouched), got ${s3.status}: ${s3.stdout}${s3.stderr}`);
+        // the lane invariant's prove-red stays red: an UNPARKED second slice
+        // for lane c (beside the park) still refuses — s2 is now lane c's
+        // open unparked slice, so a third must hit the lane law
+        const s4 = run(['slice', '--game', 'park-city', '--lane', 'c', '--quality', 'look', '--area', 'look-pass', '--run', 'line', '--title', 'SLICE PARK CITY: third for lane c', '--store', parkStore, '--issues']);
+        ok(s4.status !== 0 && /refused/.test(s4.stderr) && /lane/.test(s4.stderr),
+            `two open UNPARKED slices for one lane must still refuse (#11272 — prove-red stays red), got ${s4.status}: ${s4.stdout}${s4.stderr}`);
+    } finally {
+        rmSync(parkStore, { recursive: true, force: true });
+    }
+}
+
 // ---------- 6/7. live proofs where a store exists ----------
 const liveFlag = process.argv.includes('--live');
 const storeRoot = process.env.FORGE_SQUADS || join(process.env.HOME || '~', 'Dev', 'forge-squads');
@@ -647,7 +730,10 @@ if (liveGames.length) {
         // the engine's own predicate (listSlices filters them there).
         const slices = JSON.parse(out || '[]').filter(isOpenIssue).map((i) => {
             const m = parseSliceMeta(i.body) || {};
-            return { number: i.number, lane: m.lane || '?', area: m.area || '?' };
+            // #11272: labels ride along so the lane-hold exemption sees the
+            // same shapes the REST serves — a parked slice (e.g. #11167) must
+            // not fail this leg once its lane takes a new slice.
+            return { number: i.number, lane: m.lane || '?', area: m.area || '?', labels: i.labels || [] };
         });
         const violations = checkSliceInvariants(slices);
         ok(violations.length === 0, `LIVE ${game}: ${violations.join('; ')}`);
@@ -737,4 +823,4 @@ if (fails.length) {
     for (const f of fails) console.error(`  ✗ ${f}`);
     process.exit(1);
 }
-console.log('directorcheck: OK — #7558 done-whens proven (one slice per lane, one area per slice, no game-code change) + #7806 (one hat at a time, pulse reports both states) + #8295 (shelf rule, wait stamp, daily sheet) + #8353 (PR-shaped items are not slices) + #8360 (OBJECT-shaped labels list) + #8868 (the sheet picture-host chain: gist → forge-telemetry → text-only)');
+console.log('directorcheck: OK — #7558 done-whens proven (one slice per lane, one area per slice, no game-code change) + #7806 (one hat at a time, pulse reports both states) + #8295 (shelf rule, wait stamp, daily sheet) + #8353 (PR-shaped items are not slices) + #8360 (OBJECT-shaped labels list) + #8868 (the sheet picture-host chain: gist → forge-telemetry → text-only) + #11272 (a parked slice leaves the lane hold; its area stays taken)');
