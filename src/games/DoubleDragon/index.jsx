@@ -1036,13 +1036,14 @@ export default function DoubleDragon() {
                         gs.waveIdx = 2; gs.waveActive = true; gs.camLock = true
                         gs.enemies.push({ id: gs.nextId++, kind: 'abobo', x: 640, y: 170, face: -1, hp: 14, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, attackCooldown: 40, inv: 0, spinHit: false })
                     }
-                    // #7354: the street's closer, on demand — the champion walks
-                    // in announced, stick in hand, the fourth wave's own man.
-                    if (opts.chief) {
+                    // #7354/#11122: the street's closer, on demand — BOLO walks
+                    // in announced, the fourth wave's own man: the cabinet's
+                    // Mission-1 boss, the strongest strongman on the shelf.
+                    if (opts.bolo) {
                         gs.billy.x = gs.camX + 180
                         gs.waveIdx = 3; gs.waveActive = true; gs.camLock = true
                         gs.duelIntro = 90
-                        gs.enemies.push({ id: gs.nextId++, kind: 'chief', x: gs.camX + 280, y: gs.billy.y, face: -1, hp: 12, state: 'walk', stateT: 0, anim: 0, hasStick: true, stickDropped: false, hasKnife: false, castCooldown: 0, attackCooldown: 40, inv: 0, spinHit: false })
+                        gs.enemies.push({ id: gs.nextId++, kind: 'bolo', x: gs.camX + 280, y: gs.billy.y, face: -1, hp: 16, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, castCooldown: 0, attackCooldown: 40, inv: 0, spinHit: false })
                     }
                     // #7365: the site warp — stage 2 on demand, steel and all.
                     if (opts.warp === 'site' && gs.stage !== 2) {
@@ -1188,7 +1189,7 @@ export default function DoubleDragon() {
                     { label: 'GIVE CARTON', run: () => { gs.billy.weapon = 'carton'; return 'the floor\u2019s carton in hand — PUNCH bounces it' } },
                     { label: 'SPAWN BARREL', run: () => { gs.barrels.push({ id: 90 + gs.barrels.length, x: gs.billy.x + 24, y: gs.billy.y, hp: 3, shake: 0 }); return 'a barrel rolls in' } },
                     { label: 'TO ABOBO', run: () => { window.__ddTest.setup({ warp: 'abobo' }); return 'before the giant' } },
-                    { label: 'TO THE CHAMPION', run: () => { window.__ddTest.setup({ chief: true }); return 'the street closer steps into the light' } },
+                    { label: 'TO THE STRONGMAN', run: () => { window.__ddTest.setup({ bolo: true }); return 'the street closer steps into the light' } },
                     { label: 'TO THE SITE', run: () => { window.__ddTest.setup({ warp: 'site' }); return 'stage 2 — the pour goes on' } },
                     { label: 'TO THE FACTORY', run: () => { window.__ddTest.setup({ warp: 'factory' }); return 'stage 3 — the night shift answers' } },
                     { label: 'TO HIDEOUT', run: () => { window.__ddTest.setup({ warp: 'hideout' }); return 'stage 4 — the yard opens' } },

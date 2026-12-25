@@ -859,6 +859,33 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 29 (2026-12-25, scout #11122, slot c, played as a player) — one
+  player-visible gap found and built the same session: the street closed on a
+  light stickman where the cabinet closes Mission 1 on BOLO. Found: 1.**
+  Desktop 1280×720 on real keys: attract over the live demo, Enter to seat,
+  the movie skipped on KeyZ, then 150 s of held-right mashing (Z/X/Space
+  cadence) down stage 1 — wave 4 at ~145 s, STAGE CLEAR at score 4900 with one
+  life lost, the CPU partner fighting alongside the whole way. Phone 390×844 on
+  trusted CDP touch: tap-to-start seated, the chips actuated (PUNCH measured
+  z 49.9), landscape 844×390 seated and started. Zero page errors on every leg.
+  **The find:** the port's Walnuts Street closed on KANE, a light stick
+  duelist (hp 12, mass 1.3); the arcade's Mission 1 closes on **Bolo** —
+  "moves much like Abobo but is slightly stronger", the main boss with a mob
+  of goons (sources: Wikipedia's *Double Dragon* article, arcadequartermaster's
+  Mission-1 guide — both named below in #11122). A player comparing the
+  finale to the cabinet felt it in the first run: the street's last man was
+  the wrong weight class. **Built:** new kind `bolo` — the giant's laws at a
+  heavier weight (hp 16 > abobo's 14, mass 1.85 > 1.7, score 1800), wave 4 now
+  spawns him ALONE per #7354's settled law, announced (BOLO / THE STRONGMAN
+  banner), boss-HUD bar, grip + knife-keep + rad laws of the giant family,
+  own palette (the giant's body worn oxblood-dark — this file's family-
+  resemblance law). 629/629 ddragoncheck + named mutant `closer-light`.
+  **Seen and ranked below (not built, small or settled):** the arcade's Abobo
+  "tossing you like a rag doll" — the port's giant family holds-and-knees
+  per #7775's settled laws, a throw would re-litigate them; the arcade 2P
+  ending (both brothers over Marian) — 2P-only and late, not a first-two-
+  minutes surface; the Mission-1 closer's "flank of goons" — #7354's solo
+  closer law is settled and was not re-litigated.
 - **Round 28 (2026-12-25, scout #11012, slot a, played as a player) — every
   surface a player touches played again; no new player-visible delta. Found: 0.**
   Desktop 1280×720 on real keys: the attract cycle over the live demo (its

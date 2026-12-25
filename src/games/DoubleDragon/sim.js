@@ -74,6 +74,9 @@ export const CFG = {
             // #7775 the twins: giant-family weight between the green giant and
             // the fat man — the pair barely rocks
             zack: 1.55, jack: 1.55,
+            // #11122: BOLO — the cabinet's Mission-1 boss, the strongest
+            // strongman on the shelf: heavier than the fat man, not lighter
+            bolo: 1.85,
             // #7775 the rival: a fighter's weight — he rocks like the champion
             jeff: 1.2 },
     },
@@ -425,6 +428,14 @@ export const ENEMY_DEF = {
     williams: { hp: 4, speed: 0.85, score: 200, reach: 16, tall: 32, color: 'williams' },
     amon: { hp: 6, speed: 0.95, score: 300, reach: 17, tall: 36, color: 'amon' },
     abobo: { hp: 14, speed: 0.7, score: 1000, reach: 20, tall: 44, color: 'abobo' },
+    // #11122: BOLO — the arcade's Mission-1 main boss ("moves much like
+    // Abobo but is slightly stronger", arcadequartermaster's stage guide;
+    // Wikipedia's Mission-1 record names him the first stage's end-boss).
+    // The strongest strongman on the shelf: the giant's laws at a heavier
+    // weight. He closes Walnuts Street the way the cabinet closes its first
+    // mission — alone and announced (#7354's shape), one named man where the
+    // crowd falls away.
+    bolo: { hp: 16, speed: 0.72, score: 1800, reach: 20, tall: 44, color: 'bolo' },
     // --- #7775 gap 2: the Black Warriors roster, the scout's six (#7294,
     // recorded in #7755). The crowd stops being one pair of hands: the whip
     // woman, the heavy-thrower and the fast green giant walk the later waves.
@@ -490,9 +501,10 @@ export const WAVES = [
     // answers with the arcade's whip man beside the giant.
     { triggerX: 560, spawns: [{ kind: 'abobo', side: 'right' }, { kind: 'williams', side: 'left' }, { kind: 'williams', side: 'right', whip: true }] },
     // #7354: the arcade's stage-end shape — the crowd falls away and ONE named
-    // man walks in alone. The champion closes Walnuts Street the way the
-    // lieutenant closes the yard: solo, announced, held pose, then the duel.
-    { triggerX: 720, spawns: [{ kind: 'chief', side: 'right', stick: true }] },
+    // man walks in alone. #11122: the man is BOLO, the cabinet's Mission-1
+    // boss — the street closes on the strongman the arcade closes on (a
+    // stronger Abobo-type), solo, announced, held pose, then the duel.
+    { triggerX: 720, spawns: [{ kind: 'bolo', side: 'right' }] },
 ]
 
 // #7365 item 1 — S2, the building site: the night shift closes its own pour.
@@ -2090,7 +2102,7 @@ function updateEnemy(gs, e) {
     // (seeds 7/8/10/19/21/23 all froze this way). Center-line + k-slip keeps
     // the street flowing; a few px of sprite overlap at the rim is the honest
     // arcade abstraction.
-    const rad = e.kind === 'abobo' ? 8 : e.kind === 'mibobo' || e.kind === 'zack' || e.kind === 'jack' ? 7 : e.kind === 'roper' ? 6
+    const rad = e.kind === 'abobo' || e.kind === 'bolo' ? 8 : e.kind === 'mibobo' || e.kind === 'zack' || e.kind === 'jack' ? 7 : e.kind === 'roper' ? 6
         : e.kind === 'amon' || e.kind === 'duel' || e.kind === 'chief' || e.kind === 'foreman' ? 5 : 4
     if (e.inv > 0) e.inv -= 1
     e.anim += 1
@@ -2105,7 +2117,7 @@ function updateEnemy(gs, e) {
     // #2825 item 4: the duel intro — the lieutenant holds his pose at the
     // frame edge while the banner says his name. He marches IN (the arcade
     // entrance), but nothing else until the announce is done.
-    if ((e.kind === 'duel' || e.kind === 'chief' || e.kind === 'foreman' || e.kind === 'willy') && gs.duelIntro > 0 && e.state !== 'enter' && e.state !== 'dying') {
+    if ((e.kind === 'duel' || e.kind === 'chief' || e.kind === 'foreman' || e.kind === 'willy' || e.kind === 'bolo') && gs.duelIntro > 0 && e.state !== 'enter' && e.state !== 'dying') {
         e.face = Math.sign(b.x - e.x) || e.face
         return
     }
@@ -2188,7 +2200,7 @@ function updateEnemy(gs, e) {
         // speed is the only difference the law makes. The twins ride it too —
         // and the volley: a twin holds his run-up while his partner's charge
         // is live (the pair takes turns; never two shoulders at once).
-        if ((e.kind === 'abobo' || e.kind === 'mibobo' || isTwin(e.kind)) && adx >= 40 && adx <= 150 && Math.abs(dy) <= 14
+        if ((e.kind === 'abobo' || e.kind === 'bolo' || e.kind === 'mibobo' || isTwin(e.kind)) && adx >= 40 && adx <= 150 && Math.abs(dy) <= 14
             && e.attackCooldown <= 0 && attackerCount(gs) < attackerCap(gs) && !twinVolleys(gs, e)) {
             e.state = 'chargewind'; e.stateT = 0
             gs.events.push('chargewind')
@@ -2299,7 +2311,7 @@ function updateEnemy(gs, e) {
         // reload still up closes to brawl; cornered ones always swing — the
         // retreat only holds while the yard leaves them room.
         if (e.hasKnife && (e.kind === 'duel' || e.castCooldown <= 0)
-            && adx < CFG.goonKnife.keep && !(e.kind === 'amon' || e.kind === 'abobo')) {
+            && adx < CFG.goonKnife.keep && !(e.kind === 'amon' || e.kind === 'abobo' || e.kind === 'bolo')) {
             const retreat = -Math.sign(dx || 1)
             const nx = e.x + retreat * espd * 0.9
             if (nx >= gs.camX + 16 && nx <= gs.camX + W - 16 && !blocked(gs, nx, e.y, rad)) {
@@ -2341,7 +2353,7 @@ function updateEnemy(gs, e) {
         // father's hands, and the twins' hands are the family's hands too.
         // #7775: the rival is NOT in the family — Jeff fights
         // clean; the grab law is the thugs' tool and never his.
-        const grabOk = (e.kind === 'amon' || e.kind === 'abobo' || e.kind === 'mibobo' || isTwin(e.kind))
+        const grabOk = (e.kind === 'amon' || e.kind === 'abobo' || e.kind === 'bolo' || e.kind === 'mibobo' || isTwin(e.kind))
         // #8288: a dragon working the grip is not free stock — the thug's
         // hands find an empty seat, never one already busy with a man of his
         // own (the grip's drop law would only untangle it a tick later).
@@ -2757,7 +2769,7 @@ export function rescueReady(gs) {
 // fall is still the boss's moment — `dying` keeps the boss bed until the
 // field is truly clean, so no street-bed gap opens under a corpse. The
 // ending run is rescueReady (the ropes) plus the cheer it pays (freed).
-export const CLOSERS = ['duel', 'chief', 'foreman', 'vance', 'willy']
+export const CLOSERS = ['duel', 'foreman', 'vance', 'willy', 'bolo']
 
 export function bedFor(gs) {
     if (!gs || gs.mode !== 'play') return null
@@ -2874,7 +2886,7 @@ export function step(gs, pad = {}, pad2 = {}) {
             // #2825 item 4: the boss wave announces itself — WILLIAMS rides the
             // banner while he holds his pose at the frame edge, then the duel.
             // #7354: the champion announces himself the same way on the street.
-            if (s.kind === 'duel' || s.kind === 'chief' || s.kind === 'foreman' || s.kind === 'vance' || s.kind === 'willy') { gs.duelIntro = 90; gs.events.push('duel') }
+            if (s.kind === 'duel' || s.kind === 'chief' || s.kind === 'foreman' || s.kind === 'vance' || s.kind === 'willy' || s.kind === 'bolo') { gs.duelIntro = 90; gs.events.push('duel') }
         })
         // #8399 scout: the continuation law — from the second lap on the later
         // waves walk a body fuller (the cabinet's loop meant); the boss wave
