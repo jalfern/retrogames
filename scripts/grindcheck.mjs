@@ -5530,22 +5530,20 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
 // Six rungs on ONE plaza (slice 168 crowned three → six): stage 0 is the
 // pre-slice-7 game byte-for-byte
 // (clock 120, slice-5's tour table, both autopilot pins untouched); stages 1-5
-// tighten the clock and re-aim the tour at the OTHER verbs the slices built —
+// re-aim the tour at the OTHER verbs the slices built —
 // the later rungs ask the same counters for more commits (×2, then ×3), and
 // the capstone (THE FINAL CARD) asks the grammar itself: flow, steel, and
 // slice 21's sentence (spotDone — the one gate that reads a flag, not a tally).
+// #11233 — THE CLOCK IS NOT THE DIAL: every rung carries the Plaza's full
+// 2:00 and the later lines get harder through what the cards ask, never
+// through the clock (Jon's #7803 item 1).
 // Objectives close sequentially on live counters — progress banked before an
 // objective is active is never lost (no traps) — bonuses stay RAW outside
 // pay(), and crowning a tour stamps `stage:<n>:clear` so the cabinet can
 // unlock the next rung and persist the ladder across the page.
 {
-    ok('#3941 levels law: twenty stages — the campus opens past the baths (#11141) — descending clocks, every objective has a target',
-        STAGES.length === 20 && STAGES[0].time === 120 && STAGES[1].time === 110 && STAGES[2].time === 100 &&
-        STAGES[3].time === 90 && STAGES[4].time === 80 && STAGES[5].time === 70 && STAGES[6].time === 65 &&
-        STAGES[7].time === 60 && STAGES[8].time === 55 && STAGES[9].time === 50 && STAGES[10].time === 45 &&
-        STAGES[11].time === 40 && STAGES[12].time === 35 && STAGES[13].time === 30 && STAGES[14].time === 28 &&
-        STAGES[15].time === 26 && STAGES[16].time === 24 && STAGES[17].time === 22 && STAGES[18].time === 20 &&
-        STAGES[19].time === 18 &&
+    ok('#3941 levels law: twenty stages — the campus opens past the baths (#11141) — ONE clock on every rung (#11233: the Plaza\'s full 2:00, the card is the difficulty), every objective has a target',
+        STAGES.length === 20 && STAGES.every(g => g.time === 120) &&
         STAGES.every(g => g.name && g.short && g.blurb && g.objs.length === 3 &&
             g.objs.every(o => o.name && o.short && o.pts > 0 && Number.isInteger(OBJ_TARGETS[o.id]) && OBJ_TARGETS[o.id] >= 1)))
     // #7814 slice 2 — the EAST branch's first card: the district's gate is the
@@ -5617,7 +5615,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // counter (the terminal's own proof, #8820); the third reads the mega
     // counter — fed by the seat-stack pop and the beam-to-dump pour, the
     // climb's own drops (geography-free, so nothing can ship a goal nothing
-    // can close). The clock keeps descending (30 — past the terminal's 35).
+    // can close). The clock stays at the Plaza's 2:00 (#11233).
     ok('#8858 YARDS branch law: the yards card binds the freight grade, reuses the grammar\'s ids, and crowns its one-card branch',
         STAGES[13].park === 'the-yards' && STAGES[13].capstone === true &&
         STAGES[13].objs.map(o => o.id).join(',') === 'railGrab,switch3,roofMega' &&
@@ -5631,56 +5629,20 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             { name: 'MEGA FROM THE ROOF', short: 'ROOF MEGA', pts: 1200 },
         ]))
 
-    ok('#3941 stage stamp: clocks follow the rung, free skate keeps its 5:00, junk clamps to rung 0',
+    ok('#3941 stage stamp: ONE clock on the ladder (#11233 — every rung stamps the Plaza\'s full 2:00), free skate keeps its 5:00, junk clamps to rung 0',
         makeGame(3, 'run').stage === 0 && Math.abs(makeGame(3, 'run').timeLeft - 120) < 0.01 &&
-        makeGame(3, 'run', 1).stage === 1 && Math.abs(makeGame(3, 'run', 1).timeLeft - 110) < 0.01 &&
-        makeGame(3, 'run', 2).stage === 2 && Math.abs(makeGame(3, 'run', 2).timeLeft - 100) < 0.01 &&
-        makeGame(3, 'run', 3).stage === 3 && Math.abs(makeGame(3, 'run', 3).timeLeft - 90) < 0.01 &&
-        makeGame(3, 'run', 4).stage === 4 && Math.abs(makeGame(3, 'run', 4).timeLeft - 80) < 0.01 &&
-        makeGame(3, 'run', 5).stage === 5 && Math.abs(makeGame(3, 'run', 5).timeLeft - 70) < 0.01 &&
-        // #7814 slice 2 — the EAST card stamps like any card: the descent
-        // opened past the crown, so rung 7 is a rung (65s). #8095 deepened
-        // the branch: rung 8 is a rung too (60s). #8219 deepened it again:
-        // rung 9 was a rung (55s). #7770 opened the quarry: rung 10 was the
-        // pit's own (50s). #8727 opened the commons: rung 11 was the green's
-        // own (45s). #8780 opened the lot: rung 12 was the grid's own (40s —
-        // the ladder keeps descending). #8820 opened the terminal: rung 13 is
-        // the roof's own (35s — the ladder keeps descending), and the junk
-        // list starts PAST it (12 is no longer junk — it is the terminal's
-        // card).
-        makeGame(3, 'run', 6).stage === 6 && Math.abs(makeGame(3, 'run', 6).timeLeft - 65) < 0.01 &&
-        makeGame(3, 'run', 7).stage === 7 && Math.abs(makeGame(3, 'run', 7).timeLeft - 60) < 0.01 &&
-        makeGame(3, 'run', 8).stage === 8 && Math.abs(makeGame(3, 'run', 8).timeLeft - 55) < 0.01 &&
-        makeGame(3, 'run', 9).stage === 9 && Math.abs(makeGame(3, 'run', 9).timeLeft - 50) < 0.01 &&
-        makeGame(3, 'run', 10).stage === 10 && Math.abs(makeGame(3, 'run', 10).timeLeft - 45) < 0.01 &&
-        makeGame(3, 'run', 11).stage === 11 && Math.abs(makeGame(3, 'run', 11).timeLeft - 40) < 0.01 &&
-        makeGame(3, 'run', 12).stage === 12 && Math.abs(makeGame(3, 'run', 12).timeLeft - 35) < 0.01 &&
-        // #8858 opened the yards: rung 14 is the freight's own (30s — the
-        // ladder keeps descending), and the junk list starts PAST it (13 is
-        // no longer junk — it is the yards' card). #10853 opened the crest:
-        // rung 15 is the hillside's own (28s — the ladder keeps descending),
-        // and the junk list starts PAST it (14 is no longer junk — it is the
-        // crest's card). #10921 opened the speedway: rung 16 is the oval's own
-        // (26s — the ladder keeps descending), and the junk list starts PAST it
-        // (15 is no longer junk — it is the speedway's card). #10939 opened
-        // the amphitheatre: rung 17 is the theatre's own (24s — the ladder
-        // keeps descending), and the junk list starts PAST it (16 is no longer
-        // junk — it is the amphitheatre's card). #10977 opened the viaduct:
-        // rung 18 is the deck's own (22s — the ladder keeps descending), and
-        // the junk list starts PAST it (17 is no longer junk — it is the
-        // viaduct's card). #11081 opened the baths: rung 19 is the bowl's own
-        // (20s — the ladder keeps descending), and the junk list starts PAST
-        // it (18 is no longer junk — it is the baths' card). #11141 opened
-        // the campus: rung 20 is the quad's own (18s — the ladder keeps
-        // descending), and the junk list starts PAST it (19 is no longer junk
-        // — it is the campus' card).
-        makeGame(3, 'run', 13).stage === 13 && Math.abs(makeGame(3, 'run', 13).timeLeft - 30) < 0.01 &&
-        makeGame(3, 'run', 14).stage === 14 && Math.abs(makeGame(3, 'run', 14).timeLeft - 28) < 0.01 &&
-        makeGame(3, 'run', 15).stage === 15 && Math.abs(makeGame(3, 'run', 15).timeLeft - 26) < 0.01 &&
-        makeGame(3, 'run', 16).stage === 16 && Math.abs(makeGame(3, 'run', 16).timeLeft - 24) < 0.01 &&
-        makeGame(3, 'run', 17).stage === 17 && Math.abs(makeGame(3, 'run', 17).timeLeft - 22) < 0.01 &&
-        makeGame(3, 'run', 18).stage === 18 && Math.abs(makeGame(3, 'run', 18).timeLeft - 20) < 0.01 &&
-        makeGame(3, 'run', 19).stage === 19 && Math.abs(makeGame(3, 'run', 19).timeLeft - 18) < 0.01 &&
+        // #7814 slice 2 — the EAST card stamps like any card: the rung opened
+        // past the crown, so rung 7 is a rung. #8095 and #8219 deepened the
+        // branch, #7770 opened the quarry, #8727 the commons, #8780 the lot,
+        // #8820 the terminal, #8858 the yards, #10853 the crest, #10921 the
+        // speedway, #10939 the amphitheatre, #10977 the viaduct, #11081 the
+        // baths, #11141 the campus — every one of them a rung of its own, the
+        // junk list starting PAST the newest, every index kept. What #11233
+        // took from them is the clock: the ladder used to descend second by
+        // second and now every rung carries the Plaza's full 2:00 — the card,
+        // not the clock, is the difficulty (Jon's #7803 item 1).
+        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19].every(n =>
+            makeGame(3, 'run', n).stage === n && Math.abs(makeGame(3, 'run', n).timeLeft - 120) < 0.01) &&
         [20, -3, 'x', NaN, null, 1.5].every(j => makeGame(3, 'run', j).stage === 0) &&
         makeGame(3, 'free', 2).stage === 2 && Math.abs(makeGame(3, 'free', 2).timeLeft - 300) < 0.01)
 
@@ -8835,8 +8797,9 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // over the ground's spine. The mega from the roof closes the opening gate
     // on its own landing; the bank's coping stalls close on the second
     // committed pop; the canal flight — the district's own gap — closes the
-    // tour and stamps stage:7:clear. Sequential all the way, clock at 60s:
-    // the branch deepens and the descent keeps descending. The east leg's
+    // tour and stamps stage:7:clear. Sequential all the way, clock at 60s then
+    // (#11233 lifted every rung to the Plaza's 2:00 — the clock stopped being
+    // the dial). The east leg's
     // baseline run (east2) is the critic's window onto this card (#7995).
     {
         const t = SK(7)

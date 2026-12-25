@@ -1,8 +1,10 @@
 // GRIND CITY — career stages (#3941 slice 7): the shelf gets a ladder.
 //
 // The genre's backbone is a pro-mode run through numbered levels — each level
-// re-times the clock and re-aims the objective set, so the same park asks for a
-// different line every visit. Six stages ship here (slice 166 grew the ladder
+// re-aims the objective set, so the same park asks for a different line every
+// visit. The clock is NOT the dial (#11233, Jon's #7803 item 1): every park
+// gets the Plaza's full 2:00, and the later lines get harder through what they
+// ask for, never through the clock. Six stages ship here (slice 166 grew the ladder
 // from three to five; slice 168 crowned it with the capstone), all riding the SAME
 // physical plaza (park.js stays one height field — the geometry pins stay
 // byte-identical): the stage layer is rules, not terrain.
@@ -203,7 +205,7 @@ export const STAGES = [
         park: 'PLAZA',
         name: 'SUNSET BASIN',
         short: 'BASIN',
-        time: 110,
+        time: 120,
         blurb: 'THE SECRETS — find them before the light dies',
         objs: [
             { id: 'secret',   name: 'OFF THE MAP · SECRET SPOT',  short: 'SECRET SPOT', pts: 500 },
@@ -215,7 +217,7 @@ export const STAGES = [
         park: 'PLAZA',
         name: 'MIDNIGHT MEGA',
         short: 'MEGA',
-        time: 100,
+        time: 120,
         blurb: 'THE HARD LINE — fakie, stalls, double air',
         objs: [
             { id: 'switch2', name: 'FAKIE PAYDAY · 2 SWITCH TRICKS', short: 'SWITCH ×2', pts: 600 },
@@ -227,7 +229,7 @@ export const STAGES = [
         park: 'PLAZA',
         name: 'RUSH HOUR',
         short: 'RUSH',
-        time: 90,
+        time: 120,
         blurb: 'THE TRAFFIC LINE — the basin verbs, doubled',
         objs: [
             { id: 'spell2', name: 'CAST TWICE · 2 SPECIALS',    short: 'SPELL ×2',  pts: 800 },
@@ -239,7 +241,7 @@ export const STAGES = [
         park: 'PLAZA',
         name: 'OVERTIME',
         short: 'OVERTIME',
-        time: 80,
+        time: 120,
         blurb: 'THE FULL LINE — the mega verbs, tripled',
         objs: [
             { id: 'switch3', name: 'FAKIE TRIPLE · 3 SWITCH TRICKS', short: 'SWITCH ×3', pts: 1000 },
@@ -252,16 +254,16 @@ export const STAGES = [
         // by softening but by crowning: the hardest card in the park asks the
         // three things the grammar itself teaches — flow, steel, and the
         // sentence (slice 21's SPOT LINE, the genre's own combo). The clock
-        // keeps descending (70s) — the card, not the clock, is the difficulty;
-        // whether the 70s is kind is a feel call, Jon's gate (the question is
-        // filed, the default is what ships).
+        // stays at the Plaza's 2:00 (#11233 — Jon answered the feel call:
+        // every park gets a full run; the card, not the clock, is the
+        // difficulty).
         park: 'PLAZA',
         // The capstone of the first branch (#7814): the crown stays the crown —
         // the EAST branch hangs off the hub, never past this card.
         capstone: true,
         name: 'THE FINAL CARD',
         short: 'CARD',
-        time: 70,
+        time: 120,
         blurb: 'THE SENTENCE CLOSES IT — flow, steel, the line itself',
         objs: [
             { id: 'cardRev',  name: 'DOUBLE FLOW · 2 REVERTS',     short: 'FLOW ×2',   pts: 1200 },
@@ -280,7 +282,7 @@ export const STAGES = [
         // (park: 'east-district' IS the bind, art.js). The objectives REUSE
         // established ids: the OBJ_TARGETS table is grindcheck-pinned, so no
         // new gate ships here — the district asks the grammar's own verbs
-        // (steel, the secret, the special), and the clock keeps descending (65).
+        // (steel, the secret, the special), and the clock stays at 2:00 (#11233).
         park: 'east-district',
         // The crown moved to the branch's second card (#8095): a branch's
         // capstone comes with its LAST card — THE DOCKS LINE opened the
@@ -288,7 +290,7 @@ export const STAGES = [
         // tour and stamps (no renumbering, no migration — the slice-19 law).
         name: 'THE DOCKS LINE',
         short: 'DOCKS',
-        time: 65,
+        time: 120,
         blurb: 'THE DISTRICT ASKS — steel, the canal, sodium night',
         objs: [
             { id: 'railGrab', name: 'DOCKSIDE STEEL · RAIL GRAB', short: 'DOCK GRAB', pts: 900 },
@@ -313,12 +315,12 @@ export const STAGES = [
         // REUSE established ids — the OBJ_TARGETS table stays pinned, no new
         // gate ships with the card — and they ask the verbs the first card
         // never rode: the mega, the coping stall, the big air. The clock
-        // keeps descending (60). The crown moved on with the branch's last
+        // stays at 2:00 (#11233). The crown moved on with the branch's last
         // card (#8219): a branch's capstone comes with its last card.
         park: 'east-district',
         name: 'THE ROOF LINE',
         short: 'ROOFS',
-        time: 60,
+        time: 120,
         blurb: 'THE DISTRICT CLIMBS — roof, bank, bowl, the canal flight',
         objs: [
             { id: 'roofMega', name: 'THE ROOF ANSWERS · MEGA AIR',      short: 'ROOF MEGA',    pts: 1000 },
@@ -337,13 +339,13 @@ export const STAGES = [
         // No new geometry and no new steel: the card schema carries it the way
         // the plaza's six cards share one park, and the objectives REUSE
         // established ids (the OBJ_TARGETS table stays pinned — no new gate
-        // ships with the card). The clock keeps descending (55), and the crown
+        // ships with the card). The clock stays at 2:00 (#11233), and the crown
         // moves here: a branch's capstone comes with its last card.
         park: 'east-district',
         capstone: true,
         name: 'THE BOWL LINE',
         short: 'BOWL',
-        time: 55,
+        time: 120,
         blurb: 'THE DISTRICT TURNS — fakie the bank, flow the bowl, steel twice',
         objs: [
             { id: 'switch2', name: 'FAKIE THE BANK · 2 SWITCH TRICKS', short: 'SWITCH ×2',   pts: 1000 },
@@ -365,13 +367,12 @@ export const STAGES = [
         // quarry is the first card whose first two gates the park's own
         // ground closes — a different place to ride, not a re-skin.
         // Objectives REUSE established ids (the OBJ_TARGETS table stays
-        // pinned — no new gate ships with the card), and the clock keeps
-        // descending (50 — the ladder runs 65/60/55).
+        // pinned — no new gate ships with the card), and the clock stays at 2:00 (#11233).
         park: 'the-quarry',
         capstone: true,
         name: 'THE QUARRY LINE',
         short: 'QUARRY',
-        time: 50,
+        time: 120,
         blurb: 'THE PIT OPENS — flow the bowl, burn the spell, crown on old steel',
         objs: [
             { id: 'rev3',   name: 'TRIPLE FLOW · 3 REVERTS',      short: 'REVERT ×3', pts: 1200 },
@@ -391,13 +392,12 @@ export const STAGES = [
         // commute in the ladder: west across every district to the plaza's
         // steel, two rail grabs to close the tour. The objectives REUSE
         // established ids (the OBJ_TARGETS table stays pinned — no new gate
-        // ships with a new park), and the clock keeps descending (45 — the
-        // ladder runs 65/60/55/50).
+        // ships with a new park), and the clock stays at 2:00 (#11233).
         park: 'the-commons',
         capstone: true,
         name: 'THE COMMONS LINE',
         short: 'COMMONS',
-        time: 45,
+        time: 120,
         blurb: 'THE GREEN OPENS — flow the garden, triple the fakie, crown on old steel',
         objs: [
             { id: 'rev3',    name: 'TRIPLE FLOW · 3 REVERTS',        short: 'REVERT ×3', pts: 1400 },
@@ -421,13 +421,12 @@ export const STAGES = [
         // across every district to the plaza's steel, two rail grabs to
         // close the tour. The objectives REUSE established ids (the
         // OBJ_TARGETS table stays pinned — no new gate ships with a new
-        // park), and the clock keeps descending (40 — the ladder runs
-        // 65/60/55/50/45).
+        // park), and the clock stays at 2:00 (#11233).
         park: 'the-lot',
         capstone: true,
         name: 'THE LOT LINE',
         short: 'LOT',
-        time: 40,
+        time: 120,
         blurb: 'THE GRID OPENS — ramp the deck, weave the footings, crown on old steel',
         objs: [
             { id: 'rev3',    name: 'TRIPLE FLOW · 3 REVERTS',        short: 'REVERT ×3', pts: 1500 },
@@ -453,12 +452,12 @@ export const STAGES = [
         // counter (the lot's own proof, #8780), and the shaft crown is the
         // terminal's own launch for the mega (the plaza's roof-deck crest
         // stays the proven one — the counter is geography-free). The clock
-        // keeps descending (35 — the ladder runs 65/60/55/50/45/40).
+        // stays at 2:00 (#11233).
         park: 'the-terminal',
         capstone: true,
         name: 'THE TERMINAL LINE',
         short: 'TERMINAL',
-        time: 35,
+        time: 120,
         blurb: 'THE ROOF OPENS — mezzanine steel, fakie the hall, shaft air under the skylight',
         objs: [
             { id: 'railGrab', name: 'THE MEZZANINE LINE · RAIL GRAB', short: 'MEZZ GRAB', pts: 2000 },
@@ -484,13 +483,12 @@ export const STAGES = [
         // park's own steel, switch3 is the established geography-free counter
         // (the terminal's own proof, #8820), and the mega is the park's own
         // drop — the seat-stack pop and the beam-to-dump pour feed the
-        // geography-free counter. The clock keeps descending (30 — the ladder
-        // runs 65/60/55/50/45/40/35).
+        // geography-free counter. The clock stays at 2:00 (#11233).
         park: 'the-yards',
         capstone: true,
         name: 'THE YARDS LINE',
         short: 'YARDS',
-        time: 30,
+        time: 120,
         blurb: 'THE FREIGHT OPENS — weave the maze, climb the gantry, beam the yard, run the track',
         objs: [
             { id: 'railGrab', name: 'THE CROSSBEAM · RAIL GRAB', short: 'BEAM GRAB', pts: 2400 },
@@ -508,13 +506,12 @@ export const STAGES = [
         // rail north-south (0.7 over, the house law), roll onto the next
         // terrace and pop the next cap — ledge-to-ledge up the hill. The
         // objectives REUSE established ids (the OBJ_TARGETS table stays
-        // pinned — no new gate ships with a new park), and the clock keeps
-        // descending (28).
+        // pinned — no new gate ships with a new park), and the clock stays at 2:00 (#11233).
         park: 'the-crest',
         capstone: true,
         name: 'THE CREST LINE',
         short: 'CREST',
-        time: 28,
+        time: 120,
         blurb: 'THE CLIMB OPENS — pop the caps, grind the chain, close the tour under the arch',
         objs: [
             { id: 'railGrab', name: 'HOLD THE CAP LINE · RAIL GRAB', short: 'CAP GRAB', pts: 2600 },
@@ -535,13 +532,12 @@ export const STAGES = [
         // ships with a new park): the paling closes the grab in the park's
         // own steel (the west gate's rail), rev3 is the bank's own carving
         // (the established geography-free counter), mega2 is the lip's own
-        // launch. The clock keeps descending (26 — the ladder runs
-        // 65/60/55/50/45/40/35/30/28).
+        // launch. The clock stays at 2:00 (#11233).
         park: 'the-speedway',
         capstone: true,
         name: 'THE SPEEDWAY LINE',
         short: 'SPEEDWAY',
-        time: 26,
+        time: 120,
         blurb: 'THE OVAL OPENS — ride the bank, carve the ring, pop the lip, close on the gate rail',
         objs: [
             { id: 'railGrab', name: 'HOLD THE PALING · RAIL GRAB', short: 'PALING GRAB', pts: 2800 },
@@ -562,13 +558,12 @@ export const STAGES = [
         // ships with a new park): the stage rail closes the grab in the
         // park's own steel, rev3 is the tiers' own faces (the quarry's
         // rounded-transition law), mega2 is the rim's own launch. The clock
-        // keeps descending (24 — the ladder runs
-        // 65/60/55/50/45/40/35/30/28/26/24).
+        // stays at 2:00 (#11233).
         park: 'the-amphitheatre',
         capstone: true,
         name: 'THE AMPHITHEATRE LINE',
         short: 'AMPHI',
-        time: 24,
+        time: 120,
         blurb: 'THE BOWL OPENS — pop the tiers, chain the faces, launch the rim, close on the stage rail',
         objs: [
             { id: 'railGrab', name: 'HOLD THE STAGE RAIL · RAIL GRAB', short: 'STAGE GRAB', pts: 3000 },
@@ -594,13 +589,12 @@ export const STAGES = [
         // world to the plaza's steel), rev3 is the deck's own pours (the
         // established geography-free counter), and mega2 is the park's own
         // drops — the missing span's launch and the deck-end pour feed the
-        // geography-free counter. The clock keeps descending (22 — the ladder
-        // runs 65/60/55/50/45/40/35/30/28/26/24/22).
+        // geography-free counter. The clock stays at 2:00 (#11233).
         park: 'the-viaduct',
         capstone: true,
         name: 'THE VIADUCT LINE',
         short: 'VIADUCT',
-        time: 22,
+        time: 120,
         blurb: 'THE SECOND LEVEL OPENS — ride the deck, fly the missing span, pour off the end',
         objs: [
             { id: 'railGrab', name: 'THE LONG RIDE WEST · RAIL GRAB', short: 'WEST GRAB', pts: 3200 },
@@ -623,13 +617,12 @@ export const STAGES = [
         // rails under the existing coping/rail laws), rev3 is the tank's own
         // lip pours (the established geography-free counter), and mega2 is
         // the park's own launches — the rim-end pour and the springboard's
-        // lip feed the geography-free counter. The clock keeps descending
-        // (20 — the ladder runs 65/60/55/50/45/40/35/30/28/26/24/22/20).
+        // lip feed the geography-free counter. The clock stays at 2:00 (#11233).
         park: 'the-baths',
         capstone: true,
         name: 'THE BATHS LINE',
         short: 'BATHS',
-        time: 20,
+        time: 120,
         blurb: 'THE DRAINED TANK — ride the rim, drop in, pop the springboard',
         objs: [
             { id: 'railGrab', name: 'HOLD THE RIM · RAIL GRAB',       short: 'RIM GRAB',   pts: 3400 },
@@ -654,14 +647,12 @@ export const STAGES = [
         // of its own, two rails under the existing coping laws), rev3 is the
         // deck and roof's own pours (the established geography-free counter),
         // and mega2 is the park's own launches — the roof-end drop and the
-        // dorm's east pour feed the geography-free counter. The clock keeps
-        // descending (18 — the ladder runs 65/60/55/50/45/40/35/30/28/26/24/
-        // 22/20/18).
+        // dorm's east pour feed the geography-free counter. The clock stays at 2:00 (#11233).
         park: 'the-campus',
         capstone: true,
         name: 'THE CAMPUS LINE',
         short: 'CAMPUS',
-        time: 18,
+        time: 120,
         blurb: 'THE GATED QUAD — climb the hall, grind the roof, ride through the gate',
         objs: [
             { id: 'railGrab', name: 'HOLD THE ROOF · RAIL GRAB',       short: 'ROOF GRAB',   pts: 3400 },
