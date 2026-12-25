@@ -40,6 +40,17 @@ const SIM_MS = 1000 / 30
 const CEREMONY_MS = 900
 const CER_PING2_MS = 300   // seat-2 ping after seat-1
 const CER_DRAW_MS = 600    // the DRAW! beat
+// #10967 item 5 — ground staging. TowerFall never teleports you between
+// rounds: it shows the next board and HOLDS the world while the card reads.
+// Rotating in from the result screen arms this hold — the new arena is
+// already built and painted beneath the card, and the release beat lets it
+// run. Same world-hold law as the ceremony (#2565): the accumulator spends
+// the frame on the freeze, beats fire off the frame clock, pause freezes
+// everything, and the sim never knows the card existed.
+const STAGE_MS = 1800      // the world-hold the ground card reads over
+const STG_SUB_MS = 500     // the "FIRST TO 3" subline lands
+const STG_REL_MS = 1400    // the release sweep — the board is about to let go
+const STG_FADE_MS = 300    // the card fades into the board it announces
 const HOME_LIFE = 18 // #2385 sim ticks a rotted shaft takes to fly home to its quiver
 const CW = CFG.cell
 const A0 = buildArena(0)
@@ -214,6 +225,11 @@ const ArenaArcheryGame = () => {
         let shake = 0            // paint frames of flinch remaining
         let hitstop = 0          // sim-ms the accumulator holds
         let ceremony = 0         // #2565 item 3: ms of duel ceremony left (world holds)
+        let stageMs = 0          // #10967 item 5: ms of ground-card hold left (world holds)
+        // #10967 item 5 ground-card receipts: the announce sweep rung, the
+        // subline landed, the release beat fired. The browser harness grades
+        // these the way it grades the ceremony's.
+        let stageName = 0, stageSub = 0, stageBeat = 0
         let killFx = 0           // receipts: kills that made the board flinch
         const seatLoose = [0, 0] // #2565 receipts: looses counted per seat (the pitch split is readable by ear)
         // #2565 item 3 duel ceremony receipts: pings rung (P1 then P2) and the
@@ -238,6 +254,7 @@ const ArenaArcheryGame = () => {
             warnLatch = 0
             killFx = 0; shake = 0; hitstop = 0
             ceremony = 0; seatPing[0] = 0; seatPing[1] = 0; drawBeat = 0
+            stageMs = 0; stageName = 0; stageSub = 0; stageBeat = 0 // #10967 item 5: a stale card never rides into the next round
             fbToast = 0 // #10967 item 3: a stale heat/cool flash never rides into the next round
         }
 
@@ -929,6 +946,42 @@ const ArenaArcheryGame = () => {
                 }
                 ctx.textAlign = 'left'
             }
+            // #10967 item 5 — the ground card: the next board is already built
+            // and painted UNDERNEATH, held by the world while the announcement
+            // reads. TowerFall's between-rounds beat — name the ground, name
+            // the stakes, then the release beat hands the board back. The veil
+            // dims the stone so the card reads without hiding the board it
+            // announces; the last STG_FADE_MS fade the card into it.
+            if (play && stageMs > 0) {
+                const el = STAGE_MS - stageMs
+                const fade = el > STAGE_MS - STG_FADE_MS ? (STAGE_MS - el) / STG_FADE_MS : 1
+                ctx.globalAlpha = fade
+                ctx.fillStyle = 'rgba(10,6,18,0.5)'
+                ctx.fillRect(0, 0, PXW, PXH)
+                ctx.textAlign = 'center'
+                ctx.font = 'bold 10px monospace'
+                ctx.fillStyle = '#a5f3fc'
+                ctx.fillText('NEXT GROUND', PXW / 2, PXH / 2 - 34)
+                ctx.font = 'bold 24px monospace'
+                ctx.fillStyle = '#1a1226'
+                ctx.fillText(g.name, PXW / 2 + 2, PXH / 2 - 8)
+                ctx.fillStyle = '#ffd23e'
+                ctx.fillText(g.name, PXW / 2, PXH / 2 - 10)
+                if (stageSub) {
+                    ctx.font = 'bold 10px monospace'
+                    ctx.fillStyle = '#c9d2e8'
+                    ctx.fillText('FIRST TO 3', PXW / 2, PXH / 2 + 12)
+                }
+                // 2p keeps the ceremony's seat chips — the duel is announced
+                // even when the ground card carries the rotation.
+                if (mode === '2p') {
+                    ctx.font = 'bold 11px monospace'
+                    ctx.fillStyle = '#ff5d6c'; ctx.fillText('P1', g.p[0].x, g.p[0].y - 24)
+                    ctx.fillStyle = '#4ad7ff'; ctx.fillText('P2', g.p[1].x, g.p[1].y - 24)
+                }
+                ctx.textAlign = 'left'
+                ctx.globalAlpha = 1
+            }
             if (hot) {
                 // the arena itself sweats: a breathing ember frame top and
                 // bottom says "re-engage" before any text has to
@@ -1017,7 +1070,14 @@ const ArenaArcheryGame = () => {
             say(nextGround
                 ? `NEXT GROUND: ${ARENA_NAMES[arenaIdx] || 'CROSSGLOVE'} — FIRST TO 3`
                 : m === '2p' ? 'DUEL — FIRST TO 3' : 'YOU vs THE BOT — FIRST TO 3')
-            if (m === '2p') {
+            if (nextGround) {
+                // #10967 item 5: the rotation is STAGED, not teleported — the
+                // new board sits built and painted under the ground card while
+                // the world holds, and the release beat lets it run. The
+                // ceremony stays the duel-START announcement (2p); the stage
+                // is the between-ground one, so the two never ring together.
+                stageMs = STAGE_MS
+            } else if (m === '2p') {
                 // #2565 item 3: the duel is ANNOUNCED, not just started — seat
                 // pings in the seats' own pitches (the #2565 loose split,
                 // 320/390), then DRAW!, then the board releases. The generic
@@ -1148,10 +1208,21 @@ const ArenaArcheryGame = () => {
                     if (el >= CER_DRAW_MS && drawBeat === 0) { drawBeat = 1; audioController.playSweep(520, 940, 0.16, 'square', 0.07) }
                     ceremony -= ft
                 }
+                // #10967 item 5: the ground card rings off the frame clock too
+                // — announce sweep on the first held frame, subline at STG_SUB_MS,
+                // release sweep at STG_REL_MS — and freezes on pause with the
+                // stone, the ceremony's own law.
+                if (stageMs > 0) {
+                    const el = STAGE_MS - stageMs
+                    if (stageName === 0) { stageName = 1; audioController.playSweep(160, 420, 0.22, 'triangle', 0.055) }
+                    if (el >= STG_SUB_MS && stageSub === 0) { stageSub = 1; audioController.playTone(390, 0.08, 'triangle', 0.05) }
+                    if (el >= STG_REL_MS && stageBeat === 0) { stageBeat = 1; audioController.playSweep(440, 880, 0.14, 'square', 0.07) }
+                    stageMs -= ft
+                }
                 // #2565 hit-stop: the accumulator holds (ft is spent on the
                 // freeze, not queued) — the world pauses, nothing is skipped.
                 if (hitstop > 0) hitstop -= ft
-                else if (ceremony > 0) { /* the board holds until DRAW releases it */ }
+                else if (ceremony > 0 || stageMs > 0) { /* the board holds until the beat releases it */ }
                 else { acc += ft; while (acc >= SIM_MS) { doFrameSim(); acc -= SIM_MS } }
                 if (shake > 0) shake--
             }
@@ -1252,6 +1323,9 @@ const ArenaArcheryGame = () => {
                     // #2565 item 3 ceremony receipts: ms of board-hold left,
                     // seat pings rung (P1 first, then P2), DRAW beat landed.
                     ceremony: { ms: Math.max(0, ceremony), pings: [...seatPing], draw: drawBeat },
+                    // #10967 item 5 ground-card receipts: ms of board-hold left,
+                    // announce sweep rung, subline landed, release beat fired.
+                    stage: { ms: Math.max(0, stageMs), name: stageName, sub: stageSub, beat: stageBeat },
                 }),
                 start: startPlay,
                 hash: () => stateHash(gs),

@@ -59,13 +59,22 @@ export const CFG = {
     eggVal: 250,
     eggValMax: 1000,
     eggCatch: 500,
-    score: { bounder: 200, hunter: 400, shadow: 800, ptero: 1000, terrain: 50, death: 50 },
+    // the seat-vs-seat unseat prices (#10914): the manual rates unseating
+    // another PLAYER at 2000, and 3000 in a Gladiator wave (AtariAge manual,
+    // label 253 — the G waves are WAVES[3] and WAVES[8])
+    score: { bounder: 200, hunter: 400, shadow: 800, ptero: 1000, terrain: 50, death: 50, unseat: 2000, unseatGladiator: 3000 },
     // the stall punisher (#10982): the cabinet fields its pterodactyl after a
     // predetermined time on any wave — 20 s of play, then one more every 10 s,
     // at most three in one wave (TV Tropes / the arcade FAQs agree on the cap)
     pteroStall: 1200,
     pteroMore: 600,
     pteroMax: 3,
+    // the wave's OWN pterodactyls (#10911, the cabinet's P wave): the first
+    // slides in 8 s into the wave, each further one 15 s after the last —
+    // they share the field cap with the stall punisher and never block the
+    // clear (AtariAge: you do not have to kill the ptero to finish the wave)
+    pteroWaveFirst: 480,
+    pteroWaveEvery: 900,
     perfectBonus: 1000,
     waveBonus: 500,
     oneUpEvery: 10000,
@@ -94,7 +103,10 @@ export function makeGame(opts = {}) {
 }
 
 function startWave(gs, w) {
-    const def = WAVES[w]
+    // #10911: the cabinet never ends — w is the ever-increasing wave counter
+    // and the schedule cycles (its WAVTBL runs 80 unique waves, then loops
+    // 81–90 for ever; this port cycles its ten wave types the same way).
+    const def = WAVES[w % WAVES.length]
     gs.wave = w
     gs.segs = def.segs.map((s) => ({ ...s, rideT: 0, gone: false }))
     gs.hands = def.hands.map((h) => ({ ...h, y: LAVA_TOP + 6, out: false }))
@@ -109,6 +121,11 @@ function startWave(gs, w) {
     gs.killsThisWave = 0
     gs.waveTick = 0
     gs.pteroN = 0
+    // #10911: the wave's own pterodactyls (the cabinet's P wave) — counted
+    // down in the play block below; the stall punisher's pteroN stays the
+    // field cap's currency.
+    gs.pteroLeft = def.ptero || 0
+    gs.pteroDue = CFG.pteroWaveFirst
     def.roster.forEach((r) => {
         gs.riders.push(spawn(gs, r.kind, r.x, -14, 0.55, false, r.delay))
     })
@@ -130,7 +147,7 @@ function startWave(gs, w) {
     })
     gs.phase = 'banner'
     gs.phaseT = CFG.banner
-    gs.events.push({ t: 'wave', wave: w, name: def.name, letter: def.letter || 'S' })
+    gs.events.push({ t: 'wave', wave: w, name: 'WAVE ' + (w + 1), letter: def.letter || 'S' })
 }
 
 function makeRider(gs, x, y, isPlayer) {
@@ -277,9 +294,10 @@ export function step(gs, input = {}) {
         const { reason } = gs.pending
         gs.pending = null
         if (reason === 'dead') { gs.end = 'dead'; gs.events.push({ t: 'over' }); return harvest(gs) }
-        if (reason === 'win') { gs.end = 'win'; gs.events.push({ t: 'win' }); return harvest(gs) }
         if (reason === 'wave') {
-            if (gs.wave + 1 >= WAVES.length) { gs.pending = { reason: 'win', t: 1 }; return harvest(gs) }
+            // #10911: no victory state — the cabinet's run ends only when the
+            // player's lives do, so the schedule simply rolls into the next
+            // wave (and past wave 10, back around).
             startWave(gs, gs.wave + 1)
             return harvest(gs)
         }
@@ -301,6 +319,16 @@ export function step(gs, input = {}) {
             const due = gs.pteroN === 0 ? CFG.pteroStall : CFG.pteroStall + (gs.pteroN) * CFG.pteroMore
             const live = gs.riders.some((e) => e.kind === 'ptero' && e.state !== 'dead')
             if (gs.waveTick >= due && !live) spawnPtero(gs)
+        }
+        // ---- the wave's own pterodactyls (#10911) ----
+        // the cabinet's P wave fields them up front: first one 8 s in, each
+        // further one 15 s after the last. They share the field cap with the
+        // stall punisher and never block the clear — kill them for the 1000
+        // points or dodge them and finish the wave anyway.
+        if (gs.pteroLeft > 0 && gs.waveTick >= gs.pteroDue && gs.pteroN < CFG.pteroMax) {
+            spawnPtero(gs)
+            gs.pteroLeft--
+            gs.pteroDue += CFG.pteroWaveEvery
         }
     }
 
@@ -557,6 +585,45 @@ export function step(gs, input = {}) {
             } else {
                 killRider(gs, e, 'mutual', p)
                 hurtPlayer(gs, p, 'mutual')
+            }
+        }
+    }
+
+    // ---- seat vs seat: the two players joust each other (#10914) ----
+    // The cabinet treats a player's mount exactly like a foe's: the lower
+    // lance loses, dead-even is a wipeout, and unseating another PLAYER is
+    // worth 2000 — 3000 in a Gladiator wave (AtariAge manual, label 253).
+    // Player riders live in p.rider and never enter gs.riders, so the rule
+    // above is blind to them; this pair pass is what makes seat 2 a rival.
+    if (gs.players.length === 2) {
+        const [pa, pb] = gs.players
+        const ra = pa.rider
+        const rb = pb.rider
+        if (ra && rb && ra.state === 'alive' && rb.state === 'alive'
+            && ra.invuln <= 0 && rb.invuln <= 0
+            && Math.abs(wrapDelta(ra.x - rb.x)) <= CFG.rx + CFG.rx
+            && Math.abs(ra.y - rb.y) <= CFG.ry + CFG.ry) {
+            const diff = ra.y - rb.y
+            const pts = WAVES[gs.wave % WAVES.length].letter === 'G' ? CFG.score.unseatGladiator : CFG.score.unseat
+            if (diff < -CFG.joustTol) {
+                hurtPlayer(gs, pb, 'joust')
+                ra.vy = Math.min(ra.vy, -0.9)
+                ra.onGround = false
+                pa.score += pts
+                bumpLife(gs, pa)
+                gs.events.push({ t: 'unseat', x: rb.x, y: rb.y, by: pa.id, pts })
+            } else if (diff > CFG.joustTol) {
+                hurtPlayer(gs, pa, 'joust')
+                rb.vy = Math.min(rb.vy, -0.9)
+                rb.onGround = false
+                pb.score += pts
+                bumpLife(gs, pb)
+                gs.events.push({ t: 'unseat', x: ra.x, y: ra.y, by: pb.id, pts })
+            } else {
+                // dead-even inside the tolerance: both lances break, nobody
+                // scores the unseat — the wipeout pays only the two mercies
+                hurtPlayer(gs, pa, 'mutual')
+                hurtPlayer(gs, pb, 'mutual')
             }
         }
     }

@@ -1,9 +1,9 @@
 // THE AUTOPILOT — a deterministic rider: same world state in, same inputs
-// out, tick for tick. It scripts the attract demo AND proves the game can be
-// won (scripts/joustcheck.mjs drives five waves with nothing but these
-// inputs). Rules, in strict order: dodge the hand, escape the lava, grab the
-// egg, joust the rider — and the joust only ever from above, because the
-// lower lance loses.
+// out, tick for tick. It scripts the attract demo AND proves the schedule
+// loops for ever (scripts/joustcheck.mjs drives wave after wave with nothing
+// but these inputs). Rules, in strict order: dodge the hand, escape the lava,
+// grab the egg, joust the rider — and the joust only ever from above, because
+// the lower lance loses.
 //
 // #4182 adds the last rule: a collision LOOK-AHEAD. The reactive window saw
 // a foe only once the meeting was already level — a bounder hopping up into
@@ -253,7 +253,7 @@ export function planRider(gs, rd, id = 0, idlePad = false) {
 
     // 4. eggs, then 5. the joust from above. Eggs come FIRST: a resting
     // egg is a next-wave monster on a timer, and collecting every one is
-    // the difference between five waves and a hatchery.
+    // the difference between a cleared wave and a hatchery.
     if (!dodging) {
         const foe = nearestFoe(gs, rd)
         const egg = nearestEgg(gs, rd)

@@ -1744,6 +1744,34 @@ const MystGame = () => {
           })
           return out
         },
+        // #11021 — the beach wreck's census: which named parts the hull
+        // carries. The caption promises a rotted boat and the cliff path's
+        // label "the wrecked boat on the beach", so the world must answer
+        // with a hull's named parts — keel, stem, sternpost, frames,
+        // fittings — not a featureless lump (mystviewcheck reads this).
+        wreckParts: () => {
+          const out = {}
+          const gi = NODE_IDS.indexOf('beach')
+          if (gi >= 0 && root.children[gi]) {
+            root.children[gi].traverse((o) => {
+              if (o.userData.wreck) out[o.userData.wreck] = (out[o.userData.wreck] || 0) + 1
+            })
+          }
+          return out
+        },
+        // #11025 — the wreck's breath: how many of its named parts ride the
+        // wind's phase law (#8681). The hull stays still and dry by the wash
+        // law's beach exception, so the breath rides the dressing — fittings,
+        // loose boards, the stem's perch gull. A wreck with no creaking part
+        // reads as frozen scenery while the shore breathes (mystviewcheck).
+        wreckBreath: () => {
+          let n = 0
+          const gi = NODE_IDS.indexOf('beach')
+          if (gi >= 0 && root.children[gi]) {
+            root.children[gi].traverse((o) => { if (o.userData.wreck && o.userData.sway) n++ })
+          }
+          return n
+        },
         // #10159 — pick by client coords: the exact math pick() runs (letterbox
         // → NDC → pickNdc with rescue on), returned as the spot id or null.
         pickAt: (cx, cy) => {

@@ -30,6 +30,22 @@ tap-to-dig on the canvas, attract autopilot, `?` pause, mobile pad.
 - **Ours:** the 1990 office classic is the feel bar; the tiles, grain and LED
   face are this shell's own painting.
 
+### The Custom surface (#10954)
+
+The fourth marquee door — `4` / `C` — opens a setup
+surface, not a fourth difficulty. Three stepper rows (WIDTH / HEIGHT /
+MINES) in the shell's own instrument language: the selected row wears the
+cursor's amber, its value is an LED-bar glyph pair like the HUD counters,
+and the unselected rows sit in the slate family one step down. Left/right
+steps the row (shift = 5), up/down walks the rows, Space digs in, Escape
+returns to the marquee — the pad's arrows and A carry the whole surface, so
+phone and desktop drive one instrument. A live density readout (mines /
+cells, percent) sits under the rows in the same amber-on-night; the board
+behind the surface stays the frozen demo field, exactly as the over screen
+leaves it. The surface must not look like a form: no text inputs, no
+browser chrome — it is the cabinet's own panel, and it blinks on the sim
+beat like everything else that means "you are here".
+
 ## The contract that keeps it honest
 
 The solver is the gate, so **the solver must not be its own referee.** That
