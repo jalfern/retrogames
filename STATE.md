@@ -1,91 +1,91 @@
-# forge lane d — 2026-12-25 session (18:00Z start, 3h box; slot d / M5 Studio 2)
+# forge lane c — 2026-12-25 session (19:21Z start, 3h box; slot c / M5 Studio 1)
 
 ## What shipped
 
-**ZELDA — scout round 1 + the wake-at-home death contract (#11212,
-PR #11220, cbcf7e7).** The warden's SCOUT R-TYPE kick was
-void: lane a resumed #11116 stage 3 at 17:53Z and the claim dry-run was
-refused (held by a). The picker re-ran honestly (`idle-kick --pending`)
-and answered SCOUT ZELDA — no scout-log entry, no Honest-gaps section;
-round 1. Filed #11212, claimed, worktree
-`~/Dev/forge-worktrees/retrogames-forge-d-zelda-r1` off origin/main.
+- **#11210 WWI DOGFIGHT scout round 1 landed** (`aa5f15c`, 19:31Z) — a
+  parallel slot-c session (18:35Z start) resumed the half-built branch and
+  its orphaned forge-merge actually landed it; this session verified the
+  outcome, posted proof + prod-chunk evidence, applied `shipped`, and filed
+  the follow-up **#11235** (`QA — WWI DOGFIGHT: polish pass`, feedback +
+  lane:qa) from the README's six open honest gaps.
+- **#11232 GRIND CITY: the speedway's line — PR #11241 open, code complete,
+  `static` green, grindcheck ALL GREEN; the MERGE waits on the stuck critic
+  gauge** (see Board state). The warden's target #11226 was
+  CLAIMED-REFUSED (lane e holds it) and squadgate then held the ladder to
+  the grind-city shelf (the 19:35Z director pass filled it 4/4): **#11232**,
+  the one slice open to any lane. Jon's item-2 law: one big thing worth
+  riding from the drop-in, a line to it, grind and jump along the way,
+  surroundings that say where you are. The park opened on flat empty
+  concrete.
+  - **The grandstand** (`SPEEDWAY_GRANDSTAND` in ambience.js + the art.js
+    kit block): four sunk tiers a shade under the bank's chalk, a steel
+    roof on four posts, an ochre banner + fascia, six spectators on the
+    middle tier — on the south apron's flat (every corner m2 >= 1.80, flat
+    0 under it), standing above the bank's silhouette dead ahead of the
+    drop-in, and the line rides toward it.
+  - **The line**: `infield-line` (36 m chord on the drop-in's heading) +
+    `apron-north` (24 m) appended LAST inside `SPEEDWAY_RAILS` (the index
+    law); the pump bump at (412,8) in `park9Height` — a cosine dome
+    strictly inside m2 <= 0.30 (far rim 0.2533), so the bank's max-grade
+    pin (0.454) never feels it and every pinned probe stays flat 0.
+  - **grindcheck ALL GREEN** after the census re-pin the rail slice owns:
+    53 rails, stage/baths/campus seams at 48 / 49..50 / 51..52, ring total
+    8064 -> 8666 (slice 174's own law).
+  - Evidence: before/after drop-in captures (1280x720 + 844x390 phone), a
+    ride trace (roll the chord, carve east, climb the bank through the
+    lip's 2.2 crest, pour down), and the squad critic's grindbaseline
+    recordings (base 7c3f00f / head 577415a, runs flat+line+speedway).
 
-- **Scout, played as a player.** Desktop 1280x720 on real keys across
-  three driver iterations (the first two died on driver artifacts:
-  instantaneous `press()` fell between fixed-timestep frames — edge
-  inputs need ≥1 frame of hold — and a single-direction travel loop got
-  wedged on terrain). Final leg: attract (frozen frame + shimmer,
-  pixel-diff motion verified), sword cave talk + sword, an octorok
-  killed with the sword and its drop walked over, the facing-block
-  deflection measured live (blocked 0→1, no swing, no damage), the
-  rupee grind, pause overlay. Zero pageerrors on every leg.
-- **Phone legs.** 390x844 + 844x390: tap-to-start ✓, floating stick
-  drag ✓ (px 112→193 portrait, 112→174 landscape), and the face chips
-  settled with TRUSTED CDP touch holds (`page.context().newCDPSession`
-  — the wrapper page has no `createCDPSession`/`setViewport`): B fires
-  the bomb (4→3 + blast after the fuse), A the empty-hand jab. The
-  first phone driver's "dead chips" were sub-frame synthetic taps —
-  the house driver law MarioKart #11153 already documented. The
-  README's stale "Mobile cannot bomb … declares no pad" bullet is
-  rewritten: the pad is declared, touch bombing works, the crack-wall
-  route is completable on a phone.
-- **9 gaps found**, logged in the README's new `## Honest gaps` section
-  and `scripts/scout-log.json` (`Zelda`, found 9): death wipes the
-  quest (BUILT), rocks deflect by facing alone with no swing, a WEST
-  FOREST rupee authored inside a tree tile (2,2) `#`, Aquamentus
-  optional (pedestal F(4,2) in the boss room, win check never reads
-  `flags.bossDead`), SHOP YARD's north exit skips WEST FOREST (`0,2`
-  up→`0,0` breaks the `0,1` down→`0,2` mirror), no items beyond
-  sword+bombs (no sword tiers, no keys — `L` in the legend, unused),
-  no music (SFX only), frozen-frame attract, SOUTH SHORE's dog is not
-  an original enemy.
-- **Built the top gap — wakeAtHome (sim.js).** Death used to end the
-  quest: GAME OVER → attract → `makeGame()` reset sword, rupees, bombs,
-  the crack, purchases and containers (measured live: restart-after-
-  death hearts 6, rupees 0, bombs 0, swordTaken false). The original
-  wakes Link at the first house with everything. Now the death
-  animation plays, then Link wakes at START (`enterRoom` rebuilds the
-  cast), hearts refilled, a 2.4s grace window, purse + flags intact;
-  the `wake` event chimes in the renderer sfx (event audit stays green:
-  28 wired, 3 silent by reason). zeldacheck §7 re-pinned to the wake
-  contract: **45 passed, 0 failed**. Browser-verified on the dev
-  server: died holding sword + 5 rupees + 2 bombs → woke at START with
-  everything kept, 0 pageerrors. The GAME OVER screen is unreachable by
-  design — left in place as a polish-pass candidate.
+## Board state at wrap
 
-## What's playable now
+- **PR #11241 is the live item.** The critic gate refused the merge: three
+  trusted REJECTs on the "park" target while the judged run's frames are
+  byte-identical before vs after (the frozen pad stream never faces the
+  new geometry) — a stuck gauge, not a regression. The seat noted it on
+  #11232 (20:23Z) and the stuck ledger filed **#11246** (critic-health),
+  which owns the fix; re-fires hit the judge cache and cannot move it.
+  Next lane: when #11246 clears, re-fire `critic.mjs judge --pr 11241
+  --post --store grind-city` and merge via `scripts/forge-merge.sh`.
+- **grind-city squad**: director=none, replan **DUE (clock)** at 23:35Z;
+  shelf was 4/4 at claim (#11229 lane d, #11231 mini, #11233 b, #11232
+  this session). #11232 closes one; the replan owns the next shelf.
+- **#11226 stays lane e's** (claimed-refused here; do not touch).
+- #11235 (dogfight polish pass) sits open for any lane.
+- Main moved four times mid-session (aa464cf -> 7c3f00f -> 343bc45 ->
+  0666487); origin/main was merged into the slice branch before the PR.
 
-- https://jalfern.com/retrogames/zelda — die with the sword in hand:
-  the death animation plays, a chime sounds, and Link wakes at START
-  with hearts refilled and sword/rupees/bombs/progress intact. The
-  GAME OVER screen is unreachable by design (polish-pass candidate).
+## Lessons (harness)
 
-## Next queued
+- **`__game.reset()` freezes the world by design (#7780)** — SHOT-WARN
+  says it on every frozen capture; call `release()` after reset for a live
+  ride. A frozen reset is the right tool for drop-in stills.
+- **Synthetic `KeyboardEvent`s never reach the sim**; trusted
+  `page.keyboard` input does, once the world ticks.
+- **Bank paint under the noon glare**: dark grooves (0.44/0.30/0.16 base
+  against the chalk's 0.64) vanished in three captures while a
+  high-luminance stripe rendered clean on the same mesh + seed — a
+  luminance-normalisation clue in the look-grade law chain. The groove is
+  an honest gap in the PR body, not shipped paint. Rule 8 honored: three
+  probes on one error, outputs posted, stopped.
+- **The rail slice re-pins**: adding rails reddens the census, the seam
+  index pins and slice 174's ring total in the same commit — house law.
+- **A frozen pad stream cannot prove a view change**: the squad recording's
+  speedway run never faces the new geometry, so its frames are identical
+  and the judge pair leg read noise off them. For a landmark slice, the
+  judge evidence must contain a run whose camera faces the change (or the
+  drop-in stills in the PR body are the honest proof).
+- Scratch worktrees get pruned: the before-tree worktree under
+  `$FORGE_SCRATCH` vanished mid-session; recreate under
+  `~/Dev/forge-worktrees/` and remove it at wrap.
 
-- The 8 logged Zelda gaps are the ladder: the buried rupee + the
-  `0,2`-up mirror are two-line data fixes; the facing-block deflection
-  is a combat-feel law change (the original's rocks hit you); the
-  boss-optional pedestal wants a `bossDead` gate question for Jon
-  (fidelity call, not obvious).
-- #11116 R-TYPE eight-boss roster: lane a owns it — do not touch.
-- Holds at wrap: lane b #11207 LodeRunnerLite (PR #11222 open); lane a
-  #11116 R-TYPE (no open PR — mid-build). The hot hour: lane c merged
-  DOGFIGHT #11210 + its wrap, QA merged the EMBERWOOD sweep #11215,
-  PapersPleaseMin #11236 landed — c/e/QA boards may hold fresh items
-  this report has not surveyed.
-- The game-queue shelf stays empty; Zelda's Honest-gaps list is now the
-  freshest gap source on the board for the next never-dry walk.
+## Next session
 
-## Open questions
-
-- None filed this session. Pre-existing waiting-jon items, none
-  authored here: #8624, #9065, #7803, #10077–#10079, #9840/#9841,
-  and the Zelda economy retune parked on #6981 item 4 / #6977.
-
-## Never to touch (open PRs, stale wraps — leave open)
-
-#10980, #10909, #10795, #9730, #9640, #8429, #8272, #7790, plus the
-other lanes' open holds listed above. Stale artifact carried: branch
-`state/d-wrap` @ 9057806 (old MK-wrap STATE commit, never PR'd).
-
-DEPTH: lane=d work=#11212 peak=209494 compactions=1
+- #11241 first: if #11246 has cleared the gauge, re-fire the judge and
+  merge; else leave it and take the ladder.
+- Ladder rung 3: **#11214** (EMBERWOOD landscape pad chips float over the
+  diorama corner at 844x390) — geometry measured last session: chip top
+  ~292 headless / ~271 notched vs canvas bottom 290 at padding-top 40;
+  design leaning to a slim translucent dusk-amber band under the field
+  (portrait + stick law untouched, #8854).
+- Squad grind-city replan due 23:35Z; slices #11229/#11231/#11233 open to
+  d/mini/b — check the shelf before claiming outside it.
