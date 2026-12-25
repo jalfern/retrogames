@@ -104,6 +104,37 @@ the park and every trick name are ours.
   The genre named in the brief (the frozen set's San Francisco streets clip)
   is the bar for feel and breadth, never a model sheet.
 
+## THE SPEEDWAY — the look (#10921, the ninth park's look page)
+
+- **What the player should remember seeing:** noon on the banked oval — a
+  pale concrete ring under the brightest sky in the game, the bank curving
+  smooth all the way around, the start gate over the west approach, dust
+  hanging in the glare.
+- **Technique:** full 3D at screen resolution (GRIND CITY's own technique).
+  The speedway is one analytic height field like every park: the ring is an
+  elliptical annulus — flat infield clay, a smoothstep bank rising to the
+  lip's crest, the outer pour down to flat — nothing is a prop the physics
+  cannot read. It is the only curved ground in the game.
+- **Palette and light:** the hour the others hide from — bleached noon: a
+  high white sun straight overhead (short pooled shadows, no long raking
+  light), the palest cyan-white sky, chalk glare off the pour, thin dust in
+  the air. Infield clay (dusty warm), bank chalk (pale pour), outer apron
+  dust — three tones of one dry ground. It never wears the lot's grey murk
+  (the lot's sun sits LOW under haze; the speedway's sits OVERHEAD in clear
+  air), the plaza's gold or the yards' orange (the sameness test, ART.md
+  Rule 3).
+- **The one thing that gets real care:** the start gate over the west
+  approach — the hut, the starter's platform and the timing board the whole
+  ground turns around; every line begins under it.
+- **What it must not look like:** SSX (snow fields and wide fast lines — the
+  speedway is a tight oval ring under a white sky) and TIDAL RUSH (water and
+  sunset gloss — the speedway's noon is dry chalk and dust, no water glare).
+  Within GRIND CITY it never wears the crest's morning stone as its bank —
+  the speedway's chalk is brighter, and the ring is a curve, not a staircase.
+- **Ours:** the oval, the gate and the paling are our own speedway. The
+  genre named in the brief (the frozen set's second-level bar) is the bar
+  for feel and breadth, never a model sheet.
+
 ## THE ROAD WEARS ITS OWN (#10512 — the look axis: the ring road's band furniture rides the shelf, lane b)
 
 The ring road's band wore nothing but paint between its two travel lanes: no
