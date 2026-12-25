@@ -18,7 +18,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { CFG, makeRun, step, stateHash, cloneState, SIZE, xpNext, purse, canBuy, servicePrice, createPriceFor, isVacant, padB, BUILDINGS, SERVICES, SPELLS, CLASSES, ALIGN_ORDER, canCast, DX as DXC, DY as DYC, automapRing, automapShade, RIM_STREET, rimBlocked, rimDoorAt, makeRimFolk, rimFolkAt, rimFolkShares, RIM_FOLK_NAMES, RIM_FLAMES, RIM_WELL_FLAME, rimFlame, RIM_WIND, rimWind, rimWellNear, RIM_CUT, rimCut, rimTrail, patrolPacks } from '../src/games/TenDeep/sim.js'
+import { CFG, makeRun, step, stateHash, cloneState, SIZE, xpNext, purse, canBuy, servicePrice, createPriceFor, isVacant, padB, padA, BUILDINGS, SERVICES, SPELLS, CLASSES, ALIGN_ORDER, canCast, DX as DXC, DY as DYC, automapRing, automapShade, RIM_STREET, rimBlocked, rimDoorAt, makeRimFolk, rimFolkAt, rimFolkShares, RIM_FOLK_NAMES, RIM_FLAMES, RIM_WELL_FLAME, rimFlame, RIM_WIND, rimWind, rimWellNear, RIM_CUT, rimCut, rimTrail, patrolPacks } from '../src/games/TenDeep/sim.js'
 import { RACES, ALIGNMENTS, compose, classOk, rollCandidates } from '../src/games/TenDeep/people.js'
 import { genFloor, FLOORS, MOBS } from '../src/games/TenDeep/dungeon.js'
 import { solveRun, nextAction } from '../src/games/TenDeep/solver.js'
@@ -2229,6 +2229,73 @@ if (MUT) {
     g.mode = 'combat'   // padB reads only mode/town/dmgId — last section, no rewind needed
     ok(padB(g, 'firebolt').label === SPELLS.firebolt.name && padB(g, 'firebolt').code === 'KeyF', `battle B with fire must carry the spell, got ${JSON.stringify(padB(g, 'firebolt'))}`)
     ok(padB(g, null).label === 'GUARD' && padB(g, null).code === 'KeyG', `battle B without a letter must carry GUARD/KeyG, got ${JSON.stringify(padB(g, null))}`)
+}
+
+// #11092 — the A face's mode verb: the A-side of the #1275 pin. The chip must
+// carry what SPACE actually performs in each mode, never the arcade FIRE
+// default (nothing in TEN-DEEP fires). Same law as padB: sim truth in, label
+// out, every case enumerated without a browser; the DOM render is graded in
+// tendeepplay. The registry half (aLabel) and the shell's publish leg are
+// pinned below the sim cases — a pure padA nobody calls is the same mislabel
+// with extra steps.
+{
+    const g = makeRun()
+    ok(g.mode === 'town' && !g.town.b, 'padA anchor: a run opens on the RIM street')
+    ok(padA(g) === 'USE', `street off a door A must carry the resting USE, got ${padA(g)}`)
+    walkToTile(g, RIM_STREET.doors.T)
+    ok(g.town.tx === RIM_STREET.doors.T && g.town.ty === 1, 'padA anchor: the party stands at the tavern door')
+    ok(padA(g) === 'ENTER', `at a door A must carry ENTER (SPACE crosses the threshold), got ${padA(g)}`)
+    step(g, 'enter-T')
+    ok(g.town.b === 'T', 'padA anchor: the tavern door opened')
+    const tl = SERVICES.T
+    ok(tl.some((s) => s.id === 'create') && tl.some((s) => s.id !== 'create'), 'padA anchor: the tavern has both a bench and a bought service')
+    g.town.svc = tl.findIndex((s) => s.id !== 'create')
+    ok(padA(g) === 'BUY', `inside a building on a bought service A must carry BUY, got ${padA(g)}`)
+    g.town.svc = tl.findIndex((s) => s.id === 'create')
+    g.party[2].alive = false; g.party[2].hp = 0   // the bench opens only for an open slot (§10's preamble)
+    g.town.hero = 2
+    step(g, 'open')
+    ok(!!g.town.cand && g.town.cand.length === 6, 'padA anchor: the bench rolled its papers')
+    ok(padA(g) === 'ACCEPT', `on an open bench A must carry ACCEPT (SPACE accepts the paper), got ${padA(g)}`)
+    step(g, 'leave')
+    walkEnter(g, 'V')
+    ok(g.town.b === 'V', 'padA anchor: the temple door opened')
+    ok(SERVICES.V.every((s) => s.id !== 'create'), 'padA anchor: the temple has no creation bench')
+    ok(padA(g) === 'BUY', `inside a non-bench building A must carry BUY, got ${padA(g)}`)
+    step(g, 'leave')
+    step(g, 'down')
+    ok(g.mode === 'map', 'padA anchor: the well takes the party down')
+    ok(padA(g) === 'USE', `corridor A must carry USE (stairs, spring, throne), got ${padA(g)}`)
+    g.mode = 'combat'   // padA reads only mode/town — last section, no rewind needed
+    ok(padA(g) === 'ATTACK', `battle A must carry ATTACK (SPACE swings), got ${padA(g)}`)
+}
+
+// #11092 — the registry and shell legs: the static A label must not be the
+// arcade FIRE default (faceLayout falls back to FIRE when a game declares no
+// aLabel), and the shell must actually publish the live verb and clear it on
+// the way out.
+{
+    const gamesSrc = readFileSync(join(HERE, '..', 'src', 'config', 'games.js'), 'utf8')
+    const tdStart = gamesSrc.indexOf("path: '/ten-deep'")
+    ok(tdStart > 0, 'registry anchor: the ten-deep entry is gone')
+    const tdEnd = gamesSrc.indexOf('path:', tdStart + 1)
+    const tdBlock = gamesSrc.slice(tdStart, tdEnd > 0 ? tdEnd : tdStart + 800)
+    ok(/pad: \{[\s\S]*?aLabel: 'USE'/.test(tdBlock), "ten-deep's pad must declare aLabel: 'USE' — without it faceLayout paints the arcade FIRE default on a chip that fires nothing")
+    const idxSrc = readFileSync(join(HERE, '..', 'src', 'games', 'TenDeep', 'index.jsx'), 'utf8')
+    ok(/setPadVerbs\(\{ a: na \}\)/.test(idxSrc), 'the shell stopped publishing the A verb — the chip would ride the registry label in every mode')
+    ok(/useEffect\(\(\) => \(\) => clearPadVerbs\(\), \[\]\)/.test(idxSrc), 'the shell stopped clearing the A verb on unmount — a stale verb would follow the player to the next title')
+    ok(/padA: padA\(gs\)/.test(idxSrc), 'the DEV probe stopped carrying padA — tendeepplay cannot grade the chip from the sim side')
+}
+
+if (MUT) {
+    const gamesFile = join(HERE, '..', 'src', 'config', 'games.js')
+    const gamesOrig = readFileSync(gamesFile, 'utf8')
+    ok(gamesOrig.includes("aLabel: 'USE'"), 'aLabel mutant anchor missing')
+    plant(gamesFile, gamesOrig.replace("aLabel: 'USE'", "aLabel: 'FIRE'"))
+    const res = spawnSync(process.execPath, [join(HERE, 'tendeepcheck.mjs')], { encoding: 'utf8' })
+    pull(gamesFile)
+    console.log(`  mut aLabel back to FIRE: ${res.status !== 0 ? 'caught' : 'SURVIVED (BAD)'}`)
+    ok(res.status !== 0, 'aLabel FIRE SURVIVED — the chip mislabel could come back unnoticed')
 }
 
 // #2324 (salvage of #2318) — the tint wiring must be load-bearing: pull the

@@ -1092,6 +1092,43 @@ else {
     }
 }
 
+// ---- 7c. #11092: the mode-aware A ----
+// The A chip must carry the verb SPACE actually performs — never the arcade
+// FIRE default (nothing in TEN-DEEP fires). The sim half (padA's seven cases,
+// the registry aLabel, the publish/clear wiring) is pinned in tendeepcheck;
+// this grades the live chip through the padVerbs store: BUY inside a
+// building, ENTER at a door, USE off one and in the corridor. (ATTACK rides
+// the same store — battle poses are ambush-dependent, the sim pin covers it.)
+// The chip's data-key stays Space throughout: labels only, input untouched.
+{
+    const aDom = () => page.evaluate(() => {
+        const el = document.querySelector('[data-vc="a"]')
+        return el ? { key: el.dataset.key, label: el.textContent.trim() } : null
+    })
+    // keyboard play hides the pad; a synthetic touch brings it back (7b's law)
+    await page.evaluate(() => window.dispatchEvent(new Event('touchstart')))
+    await wait(150)
+    await setup({ townB: 'T' })
+    await wait(250)
+    const ap = await aDom()
+    r.check('the pad shows BUY on A inside a building (svc 0 is a bought service)', !!ap && ap.key === 'Space' && /BUY/.test(ap.label), JSON.stringify(ap))
+    await page.evaluate(() => window.__deepTest.cmd('leave'))
+    await wait(250)
+    const ae = await aDom()
+    r.check('the pad shows ENTER on A at a door (leave lands on the threshold)', !!ae && ae.key === 'Space' && /ENTER/.test(ae.label), JSON.stringify(ae))
+    await page.evaluate(() => window.__deepTest.cmd('walk-left'))
+    await wait(250)
+    const aw = await aDom()
+    r.check('the pad shows USE on A off the door tile', !!aw && aw.key === 'Space' && /USE/.test(aw.label), JSON.stringify(aw))
+    if (await ensureSetup({ floor: 1 })) {
+        await wait(250)
+        const ac = await aDom()
+        r.check('the pad shows USE on A in the corridor (stairs, spring, throne)', !!ac && ac.key === 'Space' && /USE/.test(ac.label), JSON.stringify(ac))
+    } else {
+        r.check('corridor A pose unreachable', false, 'ensureSetup({floor:1}) failed')
+    }
+}
+
 // ---- 8. ? pauses and hands the keyboard back ----
 {
     await page.keyboard.press('Shift+Slash')

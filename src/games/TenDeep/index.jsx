@@ -17,12 +17,13 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react'
 import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
+import { setPadVerbs, clearPadVerbs } from '../../components/padVerbs'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { loadDungeonRenderer } from '../../utils/dungeonRenderer'
-import { makeRun, step, stateHash, cloneState, SIZE, W, H, DX, DY, purse, canBuy, servicePrice, createPriceFor, isVacant, padB, BUILDINGS, SERVICES, TOWN, SPELLS, CLASSES, canCast, automapRing, automapShade, RIM_STREET, rimDoorAt, freshTown, makeRimFolk, rimFolkAt, rimFolkShares, RIM_FLAMES, RIM_WELL_FLAME, rimFlame, rimWind, rimWellNear, RIM_CUT, rimCut, rimTrail } from './sim.js'
+import { makeRun, step, stateHash, cloneState, SIZE, W, H, DX, DY, purse, canBuy, servicePrice, createPriceFor, isVacant, padB, padA, BUILDINGS, SERVICES, TOWN, SPELLS, CLASSES, canCast, automapRing, automapShade, RIM_STREET, rimDoorAt, freshTown, makeRimFolk, rimFolkAt, rimFolkShares, RIM_FLAMES, RIM_WELL_FLAME, rimFlame, rimWind, rimWellNear, RIM_CUT, rimCut, rimTrail } from './sim.js'
 import { RACES, ALIGNMENTS, ALIGN_ORDER, compose } from './people.js'
 import { mulberry32 } from './dungeon.js'
 import { nextAction, playOut } from './solver.js'
@@ -652,6 +653,12 @@ const TenDeepGame = () => {
     // re-renders React when the verb actually changes.
     const [bAct, setBAct] = useState(null)
     const bActRef = useRef(null)
+    // #11092 — the A face's live verb (padA in sim.js is the law). The store
+    // dedupes shallow-equal writes, so only a real mode change fires an event.
+    const aVerbRef = useRef(null)
+    // Leaving the game hands the A chip back to the registry label (GrindCity
+    // precedent): a stale verb must not follow the player to the next title.
+    useEffect(() => () => clearPadVerbs(), [])
     const screenRef = useRef('attract')
     const [watching, setWatching] = useState(false) // #1637 WATCH: the solver runs the ten deeps
     const watchingRef = useRef(false)
@@ -1559,6 +1566,12 @@ const TenDeepGame = () => {
             const nb = padB(gs, gs.mode === 'combat' ? pickSpell('dmg') : null)
             const ob = bActRef.current
             if (!ob || ob.label !== nb.label || ob.code !== nb.code) { bActRef.current = nb; setBAct(nb) }
+            // #11092 — the A face's verb follows the mode, the A-side of the
+            // #1275 law: ATTACK in battle, ACCEPT on an open bench, OPEN/BUY
+            // inside a building, ENTER at a door, USE at the stairs, spring and
+            // throne. Never the arcade FIRE default — nothing here fires.
+            const na = padA(gs)
+            if (aVerbRef.current !== na) { aVerbRef.current = na; setPadVerbs({ a: na }) }
         }
 
         const frame = (ts) => {
@@ -1842,6 +1855,7 @@ const TenDeepGame = () => {
                     seenDoors: [...gs.seenDoors].map((t) => [t % SIZE, (t - (t % SIZE)) / SIZE]),
                     throneNear: !!(gs.map && gs.map.throne && Math.hypot(gs.map.throne.x + 0.5 - gs.x, gs.map.throne.y + 0.5 - gs.y) < 7),
                     padB: padB(gs, gs.mode === 'combat' ? pickSpell('dmg') : null),
+                    padA: padA(gs),
                     automapCursor: [gs.x * 6, gs.y * 6],
                     evLog: evLog.slice(-140),
                 }),
