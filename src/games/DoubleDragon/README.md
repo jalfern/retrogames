@@ -859,6 +859,25 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 27 (2026-12-25, scout #10959, slot d, played as a player) — every
+  surface a player touches played; no new player-visible delta. Found: 0.**
+  Desktop 1280×720 on real keys: the attract cycle over the live demo, a Walnuts
+  Street fight (walked the first wave in, the jab landed — the +200 popup and a
+  staggered thug — the first-timer strip reading clean), then the site (2-1),
+  the hideout (4-1) and Willy sampled at each head: the BOSS bar over the yard
+  with the magazine in hand. Phone 390×844 AND 844×390 on the touch path:
+  landscape re-lays into the sanctioned side letterbox with the HUD and the
+  pad-wording tip strip readable; portrait shows the #8732 ROTATE card over a
+  keyboard-started run (a real phone's tap-to-start clears it) above the
+  sanctioned #9218/#10073 letterbox. Zero page errors on every leg. **Ruled
+  out, not gaps:** the arms-up figure in pink on the site and the yard is
+  Marian tied at her post (#2807), not a stray fixture; the portrait ROTATE
+  card is the #8732 driver artifact; the pad chips not painting under a
+  keyboard-start on a touch viewport is the same driver path (rounds 20-22
+  measured them on trusted CDP touch); the portrait and landscape letterboxes
+  are the sanctioned fits (#9218, #10073, #10367). The roster, the weapon wall
+  and the stage shape all read true to Technōs 1987 at every surface.
+  Nothing player-visible is missing; no bullet shipped this round.
 - **Round 26 (2026-12-24, scout #10763, slot e, played as a player) — the movie's
   tail is staging, not a swapped spawn; the head-height "…" is the far curb's
   grate. Found: 0.**
