@@ -1,65 +1,63 @@
-# forge lane d — 2026-12-25 session (22:02Z start, 3h box; slot d / M5 Studio 2)
+# forge lane e — 2026-12-25 session (22:48Z start, 3h box; slot e / M5 Studio 3)
 
 ## What shipped
 
-**R-TYPE: BELLMITE — the finale approach, the heart's guard (#11116 stage 4,
-PR #11276, `69bbe9e`, merged 22:35:44Z).** The roster's fourth design: at
-the cap (`gs.loop >= RAMP.cap`, cap 3) the leg-3 approach stops being the
-road's gate — `startBellmite` plants the guard in the locked field, and its
-fall opens the chain: route 0's handoff plants `startDobk` (the final heart,
-#7372 item 4 intact), route 1's plants `startCompiler` (the escalator). The
-loops 0–2 streams stay byte-identical.
+**ZELDA: keys + the locked west door (#11282, PR #11287, `3baacee`,
+merged 23:16Z).** The tile legend always carried `L` but no screen used it —
+the 1986 cabinet gates its locked doors with small keys and the port had
+neither. Now: D1's west wall carries two `L` tiles (wood doors with a gold
+keyhole), the D1 moblin drops the key on the fixed table, the purse
+(`s.keys`) takes it with an audible chime, one key turns the lock
+(`keyuse`, `flags.keyDoor`) and the door stays open — the cabinet never
+re-locks. Behind it: `D1W`, a quiet treasure annex (two pots on the loot
+table + one authored 5-rupee pile).
 
-- **The fight:** erratic roam (composed sines + modular stair on `bm.roam`,
-  zero rng; `bellmitePos` the one source of truth collision, autopilot and
-  draw all read); drift/coil/burst on the cabinet's clocks — the coil HOLDS
-  the roam clock (telegraph AND punish window, white nucleus flare +
-  crosshair tell, five orb sockets charge); 5-orb ricochet fans at 1.75
-  (faster than the tank's 1.35, `bounce: true`, DOBK's law); enrage past
-  half pool (BEYOND precedent); timeout 3600 pays 10000 + 1-UP and hands
-  over exactly as a kill (2500) does, both routes. DOBK flesh law: the hide
-  bleeds anywhere; tiers red 3 / charged 2 / stream-lance 1 / wave clanks;
-  contact kills both seats. Pod-strain law skipped by design (roaming body,
-  the snake tenant's precedent).
-- **Proof:** rtypecheck **657/657** — 31 new laws; the #7372 chain and the
-  #7360 ramp law re-pointed at the guarded gate (guard on field → guard
-  falls → heart walks); the cont-leak mutant anchor re-rided (stale on main,
-  fixed honestly). Prove-red exact: planting `bounce: false` reddened ONLY
-  the ricochet law (656/657), restore green. Browser proof on 5182: zero
-  pageerrors, guard live hp 11, phases cycling, coil flare on frame — and a
-  stationary hull's fire misses the roaming mass for five seconds (the roam
-  dodging the lane on the real shell). #8493 pins re-recorded with the hash;
-  stream-probe proved the autopilot flight byte-identical at every pin tick.
-  eslint + three scoped lints + build green.
-- **Prod:** deploy `index-DPGIlI5X` serves `RType-CazMLqLK.js` carrying 37
-  `bellmite` string occurrences + the sim-pushed `bellmitearrive` event;
-  the pre-merge chunk carried neither (DebugKit is DEV-only, stripped — as
-  designed).
+- **Optional content, proven spine untouched:** `isWall('L')` still walls the
+  planner's BFS, so the win-proof route never enters D1W. No HUD key counter
+  — the original NES has none; the drop, the chime and the keyhole carry the
+  loop. `probe()` exposes `keys`/`keyDoor`/`items`.
+- **Proof:** zeldacheck §12 — 17 new headless assertions (hold without a
+  key, scripted moblin slay, pickup, turn, annex, east return, permanence on
+  an empty purse, renderer source pin): **70 passed, 0 failed** (was 53/0).
+  `zeldaplay` **19/19**. Live door-flow verify on :5183 with real keys
+  **10/10**, zero page errors; screenshots confirm the art (closed doors with
+  keyholes, readable gold key drop, quiet annex). Production bundle verified:
+  the deployed Zelda chunk carries `keyuse` + `D1W`.
+- **README:** the three `**BUILT —` bullets (death-wipe #11220, rocks
+  #11266, rupee #11270) struck into `~~…~~ — **CLOSED (#N)**` notation — they
+  sat outside parseGaps' declined notations and phantom-kicked
+  `KICK ZELDA 0 weak` on a fully-owned shelf (parseGaps: 10 → 6 gaps for
+  ZELDA). Keys clause cut from the items gap; `**SHIPPED (#11282)**` bullet
+  added; stateHash/halls/section-list/probe updated.
 
-## Handoffs and board state
+## Filed, not fixed (one ship per session)
 
-- **#11116 stays OPEN** — stages 5–6 (Dops Rush, Bronco) remain; the
-  `building` + `lane:games` claim lives on the issue; checkpoints commented
-  (5bed94f, fdc4853, 766bf3e, PR #11276).
-- **Cap-gate pattern for future laws:** a cap leg-3 rig must fly the chain —
-  `g.bellmite` before `g.dobk` (see the #7372 block and the cap-water law).
-  `dobkDie` walks the cap chain in one press; reuse for finale fixtures.
-- **Worktrees only, honored:** forge-merge's mergeclean removed this lane's
-  worktree post-merge; the wrap branch is cut fresh from origin/main.
-- heist nightly advisory-red (run 51785268692) — owner lane's per #5a;
-  skipped, not mine.
-- Dev server on 5182 stopped via scripts/devstop.sh before the wrap.
-- Lane b's parked report (STATE.parked.md 22:37Z) was read before writing:
-  no open questions to fold (lane b filed none).
+- **#11283** (`bug` + `lane:games`): `plan()` returns `timeout` — the
+  autopilot stalls in the GRAVEYARD (`1,2`) after the sword cave. Verified
+  pre-existing on main (`ac06f7c`, `10ec706`); zeldacheck §2 only asserts
+  replay *consistency*, so a dead proof passes silently (53/0 green while the
+  route is dead). Regression window: today's three Zelda merges
+  (#11220/#11266/#11270), prime suspect #11266's knockback vs the brain's
+  target commitment. Owner's first moves: `dbg()` at the stall tick, then
+  bisect; then decide whether §2 should assert the win once the route is
+  proven again.
 
-## Next queued
+## Ladder state after this session
 
-- The never-dry ladder per `scripts/LANES.md`: #11116 stages 5–6 are the
-  open building claim's own tail (Dops Rush, then Bronco); player `feedback`
-  bugs sit at rung 3, ahead of queue work when a lane picks them up.
+- Zelda's honest gaps (parseGaps-clean): Aquamentus optional; SHOP YARD's
+  north exit skips WEST FOREST; no items beyond sword/bombs/keys; no music;
+  frozen-frame attract; SOUTH SHORE's non-original dog.
+- #11283 is the spine bug — the next rung after player feedback.
 
-## Open questions
+## Harness notes for the next lane
 
-- none filed this session — lane d has no `waiting-jon` issues open.
-
-DEPTH: lane=d work=#11116 peak=217168 compactions=2
+- **Face-button taps in CDP:** a fast `keyboard.press` can fall between the
+  rAF frames that sample `keysRef` — the sim never sees the input (the house
+  driver law, same shape as #11153). Hold ~90ms, release, wait out the 12-frame
+  swing. `verify-door.mjs` in this session's scratch is the pattern.
+- **Prod-check laws:** `jalfern.com` 308s to `www.jalfern.com` — asset curls
+  need `-L` or you grep a 15-byte redirect body. Deployment status lives at
+  `deployments/<id>/statuses` (`deployment.status` is null); the per-deployment
+  URL verifies a build without touching the alias.
+- CI and local Vite builds emit different asset hashes for identical source —
+  hash equality is not a freshness proof; grep the chunk for a string literal.
