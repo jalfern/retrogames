@@ -248,6 +248,29 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 
 ## Honest gaps (QA polish pass will own these)
 
+- **(scout 2026-12-25, #11182 round 33) The SHIELD covered the wrong
+  hemisphere — SHIPPED (#11182).** The vale's paid defence (shop 80 embers,
+  the Fern Hollow chest) carried the law "shield blocks from the front" in
+  its own comment, but the test read the opposite hemisphere:
+  `p.vx * -dx + p.vy * -dy < 0` clanks an orb whose velocity aligns WITH
+  the hero's facing — an orb striking the hero's BACK — while an orb coming
+  at the face passed through untouched. Measured on the real sim and on the
+  live page pre-fix: a shielded hero facing east takes the frontal spitter
+  orb (hp 3→2, clank 0 — identical to the no-shield control) while an orb
+  from behind clanks (hp intact); the live leg seats the hero one tile east
+  of CINDERKEEP II's spitter and watches the frontal orb land on the first
+  chunk with every foe ≥43px away (no contamination). A player who bought
+  the shield saw the HUD row say SHIELD and still lost hearts to the face,
+  and heard clanks from the side the shield never covered. — **CLOSED by
+  this PR**: the test now blocks a velocity AGAINST the facing
+  (`p.vx * dx + p.vy * dy < 0`) — the face hemisphere clanks, behind and
+  across land. `emberwoodcheck` gates all four seats (front clanks at hp
+  intact, behind lands, across lands, the no-shield control still wounds),
+  proved red by planting the old sign (front: clanks 0 / hp 2; behind:
+  clanks 1 / hp 3). The orb path consumes no rng: the golden traces (neither
+  run ever holds a shield) re-derive byte-equal, and no other projectile
+  rule moves.
+
 - **(scout 2026-12-25, #11066 round 32) Two town signs read from empty floor
   tiles — no post in front — SHIPPED (#11080).** render.js draws the sign
   graphic only on `I` tiles, so the messages keyed at (13,3) and (1,8) answer
@@ -1648,3 +1671,52 @@ AWAY from him or the trade answers instead; (3) simState carries no pickups
 array — collect a drop by walking onto its tile, don't probe for it;
 (4) walkTo's BFS must exclude '~' water and 'I' posts: the town-centre post's
 south seat is lake.
+
+### Scout round 33 (2026-12-25, #11182, slot d): found: 1
+
+Played as a player on desktop (1280x720, real keys) and both phone viewports
+(390x844 portrait + 844x390 landscape, real CDP touch), zero pageerrors on
+every leg: cold attract with no save (seven teach lines cycling, no CONTINUE,
+the WATCH pill), START into town on a real key, the walk (44.9px east under
+a held arrow), the elder's smouldering gift on a real approach plus A
+(POTION x1 in the HUD row), the shop panel opened at the keeper's live tile
+from a ONE-tile seat (dist 11px, the press an interact not a slash), a
+500-ember purse BUYING the potion row (0→1) and a held B closing the card,
+the town-centre sign read from its own seat, a grass walk over the town's
+tall-grass tiles (no ember drop fell this round — the 30% table, not a gap),
+desktop slashes in Fern Hollow (sword fx x4), the death law (d1-e0 kitless:
+hp 0 → the ASH FALLS card → A rises at the mouth at 3 hearts), save → reload
+→ CONTINUE resuming the saved screen, WATCH seating the proof-route bot
+(139.2px of real movement) and any key taking the wheel back, the pause
+card's RESUME GAME page, and the shield leg below. Phone: tap-to-start on a
+real tap, the fixed stick dragging the hero 81.2px, the ACT chip's 900ms
+hold releasing a sword arc, the BOMB chip's empty-satchel refusal line, the
+POTION chip on-screen. Six tour frames (the wood, the shrine, ASHFELL's cold
+snowline, the spire, the roost, the clifftop) judged against docs/ART.md read
+per the look page.
+
+found: 1 — the shield's inverted hemisphere (top gap, bullet above; built +
+shipped the same session). Ruled out by play so round 34 does not re-hunt
+them: the shop economy (open/buy/close all live on real keys at a one-tile
+seat — a two-tile seat sits 29px out, outside the 24px hail, and the press
+becomes a slash: driver seating, not a lie); the grass table (drops are
+30%/tile and this round's tiles simply did not fall one); the combat seats
+(four slashes landed no hits because the driver never set a facing — round
+30's arc law stands); the pause card (its DOM gate is RESUME GAME, not the
+word PAUSED); the phone chips (they are `[data-vc="a"|"b"|"c"]` divs with a
+span label — a text-matched selector finds nothing); and the joust golden-
+trace debt on main (4 fails at tick 1 `players.0.rider.flapCd` — present on
+a clean origin/main, and goldentracecheck is in no workflow; the emberwood
+traces re-derive byte-equal under this fix).
+
+Driver lessons for round 34: (1) a frozen-clock leg must set facing BEFORE
+`hold(true)` — dir is applied inside stepSim, so a key held after the freeze
+never turns the hero; (2) `fxStats` only moves when the shell loop drains
+`sim.fx` between frames — step in chunks with a frame wait between, never in
+one synchronous evaluate; (3) a live orb leg needs contamination control:
+read hp at the freeze and abort if it is already worn, and check foe distance
+at resolution (a tuskroot telegraph or a bat dive reads as the gap); (4) seat
+NPCs at `floor(tile/16)+1`, not `round((y+16)/16)` — the round form lands two
+tiles off and the press slashes; (5) chip boxes are `[data-vc="a"|"b"|"c"]`,
+not text-matched divs; (6) an instant key press is shorter than one frame —
+hold every action key ≥80ms (round 32's law, re-confirmed).

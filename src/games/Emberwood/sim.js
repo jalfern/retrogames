@@ -839,12 +839,17 @@ function stepProjectiles(sim) {
             }
             if (gone) { sim.projectiles.splice(i, 1); continue }
         } else {
-            // enemy orb — shield blocks from the front
+            // enemy orb — the shield covers the hemisphere the hero FACES
+            // (#11182 scout r33): an orb moving AGAINST the facing — coming at
+            // the face — clanks off; an orb from behind or across lands. The
+            // pre-fix test (`p.vx * -dx + p.vy * -dy < 0`) blocked a velocity
+            // aligned WITH the facing, i.e. an orb hitting the hero's back, so
+            // the front took the hit and the back clanked.
             const h = sim.hero
             if (Math.hypot(h.x - p.x, h.y - p.y) < 9) {
                 if (sim.items.shield) {
                     const [dx, dy] = DIRV[h.dir]
-                    if (p.vx * -dx + p.vy * -dy < 0) { emit(sim, 'clank', p.x, p.y); sim.projectiles.splice(i, 1); continue }
+                    if (p.vx * dx + p.vy * dy < 0) { emit(sim, 'clank', p.x, p.y); sim.projectiles.splice(i, 1); continue }
                 }
                 hurtHero(sim, 1)
                 sim.projectiles.splice(i, 1); continue
