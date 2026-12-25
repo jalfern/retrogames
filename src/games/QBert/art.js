@@ -557,6 +557,10 @@ export function bonusStage(ctx, w, h) {
 export const BASE_CX = [98, 128, 158] // the bottom row's three cube centres
 export const BASE_X0 = 83, BASE_X1 = 173 // that row's outer side vertices
 export const BASE_VALLEY = 185, BASE_VERTEX = 177, BASE_SILL = 196
+// #11131 (art pass): the plinth's value ladder, crown to foot — the tunnel
+// frame's own saturation in five descending steps. qbertcheck pins the same
+// >= 8 luminance delta law as TUNNEL_RAMP, so a flat slab goes red.
+export const BASE_RAMP = ['#a898d4', '#8878c0', '#7a68b4', '#5e4c92', '#3a2e66']
 // The cube-bottom silhouette at column x: 8px rise over 15 columns from the
 // valley to the side vertex. Pure like tunnelArch, so qbertcheck pins it.
 export function baseSeatY(x) {
@@ -567,20 +571,41 @@ export function baseSeatY(x) {
     return -1
 }
 export function pyramidBase(ctx, _w, _h) {
-    const stone = '#54487a', dither = '#463c66', crown = '#a898d4', sill = '#262040'
-    // plinth body, seated into the zigzag
-    for (let x = BASE_X0; x <= BASE_X1; x++) px(ctx, x, baseSeatY(x), 1, BASE_SILL - baseSeatY(x), stone)
-    // two-step checker dither, like the cube band seams and the tunnel frame
-    for (let y = BASE_VERTEX; y < BASE_SILL; y++)
-        for (let x = BASE_X0 + (y & 1); x <= BASE_X1; x += 2) px(ctx, x, y, 1, 1, dither)
-    // lit crown along the zigzag, then the cube-column seam grooves + sill
-    for (let x = BASE_X0; x <= BASE_X1; x++) px(ctx, x, baseSeatY(x), 1, 1, crown)
-    for (const gx of [113, 143]) px(ctx, gx, baseSeatY(gx) + 1, 1, BASE_SILL - baseSeatY(gx) - 1, sill)
+    // #11131 (art pass): at play scale the plinth read as one flat grey-lavender
+    // slab — a desaturated fill, a dither within a few values of it, a 1px crown
+    // gone at 2.9x, and a cool contact haze laid over the cabinet's only warm
+    // surface. The stone now carries the tunnel frame's saturation in descending
+    // steps (BASE_RAMP, delta-pinned in qbertcheck), the crown is two rows so it
+    // survives the upscale, and the pool is told in the horizon glow's own
+    // light: a warm-dark kiss at the sill, then a warm rebound dissolving into
+    // the glow. Paint-only: the sim owns ROWS/cubeXY, the play field never moves.
+    const [crown, crown2, hi, stone, lo] = BASE_RAMP
+    const sill = '#262040'
+    // plinth body, seated into the zigzag: lit face under the crown, saturated
+    // body, shaded foot; dithered seams where the bands meet, cube-column
+    // grooves and sill as before
+    for (let x = BASE_X0; x <= BASE_X1; x++) {
+        const y0 = baseSeatY(x)
+        px(ctx, x, y0, 1, 1, crown)
+        px(ctx, x, y0 + 1, 1, 1, crown2)
+        px(ctx, x, y0 + 2, 1, 3, hi)
+        px(ctx, x, y0 + 5, 1, BASE_SILL - 7 - y0, stone)
+        px(ctx, x, BASE_SILL - 2, 1, 2, lo)
+    }
+    for (let x = BASE_X0; x <= BASE_X1; x += 2) {
+        px(ctx, x, baseSeatY(x) + 5, 1, 1, hi)      // lit face bites into the body
+        px(ctx, x, BASE_SILL - 2, 1, 1, stone)      // body bites into the foot
+    }
+    for (const gx of [113, 143]) px(ctx, gx, baseSeatY(gx) + 2, 1, BASE_SILL - baseSeatY(gx) - 2, sill)
     px(ctx, BASE_X0, BASE_SILL, BASE_X1 - BASE_X0 + 1, 1, sill)
-    // contact shadow: three dithered bands tapering into the floor glow
-    for (const [y0, y1, x0, x1, a] of [[197, 202, 75, 181, 0.3], [203, 209, 79, 177, 0.18], [210, 214, 87, 169, 0.1]])
+    // contact pool in the floor light: a tight warm-dark kiss where the stone
+    // meets the floor (the occlusion), then warm rebounds of the glow fading
+    // outward — the shadow reads as light on the floor, not grey haze over it
+    for (let y = 197; y <= 199; y++)
+        for (let x = 75 + (y & 1); x <= 181; x += 2) px(ctx, x, y, 1, 1, 'rgba(30,12,10,0.32)')
+    for (const [y0, y1, a] of [[200, 205, 0.18], [206, 211, 0.1], [212, 215, 0.05]])
         for (let y = y0; y <= y1; y++)
-            for (let x = x0 + (y & 1); x <= x1; x += 2) px(ctx, x, y, 1, 1, `rgba(16,10,32,${a})`)
+            for (let x = 79 + (y & 1); x <= 177; x += 2) px(ctx, x, y, 1, 1, `rgba(248,128,0,${a})`)
 }
 
 // The tunnel mouths (#220 item 2): the cabinet's bottom-corner portals — a

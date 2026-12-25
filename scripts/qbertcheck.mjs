@@ -18,7 +18,7 @@ import {
 import { plan } from '../src/games/QBert/planner.js'
 import { sfxFor, VOICED, SILENT } from '../src/games/QBert/sound.js'
 import { MUSIC } from '../src/utils/AudioController.js'
-import { COILS, coilX, coilY, discHalfW, discRy, DISC_FRAMES, DISC_RY, ballScale, BALL_FRAMES, BALL_R, bertFrame, BERT_GEO, BERT_LAND_TICKS, bertTuft, CUBE_SIDE, sideMargin, tunnelArch, TUNNEL_RAMP, BONUS_PLINTH, bonusGroundY, baseSeatY } from '../src/games/QBert/art.js'
+import { COILS, coilX, coilY, discHalfW, discRy, DISC_FRAMES, DISC_RY, ballScale, BALL_FRAMES, BALL_R, bertFrame, BERT_GEO, BERT_LAND_TICKS, bertTuft, CUBE_SIDE, sideMargin, tunnelArch, TUNNEL_RAMP, BONUS_PLINTH, bonusGroundY, baseSeatY, BASE_RAMP } from '../src/games/QBert/art.js'
 import { PAINTERS, VAULT_FLOOR_Y } from '../src/games/QBert/reimagined.js'
 import { Report } from './lib/harness.mjs'
 import { MESSAGES, PRESS } from '../src/games/QBert/attract.js'
@@ -980,6 +980,18 @@ for (const seed of [1, 7, 42, 101, 777, 0xbeef, 2026, 1982]) {
             baseSeatY(83) === 177 && baseSeatY(113) === 177 && baseSeatY(173) === 177 &&
             baseSeatY(82) === -1 && baseSeatY(174) === -1,
             `seat@83,98,113,173=${[83, 98, 113, 173].map(baseSeatY).join(',')}`)
+        // #11131: the plinth's value ladder must keep play-scale separation —
+        // five steps, strictly descending, each >= 8 luminance points clear of
+        // the one above (a slab collapsed back toward one flat fill goes red),
+        // the same law the tunnel ramp lives by
+        const blum = (hex) => {
+            const n = parseInt(hex.slice(1), 16)
+            return 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)
+        }
+        const bl = BASE_RAMP.map(blum)
+        r.check('the plinth ramp is five strictly-descending steps >= 8 lum apart (a flat slab goes red)',
+            BASE_RAMP.length === 5 && bl.every((v, i) => i === 0 || bl[i - 1] - v >= 8),
+            bl.map((v) => v.toFixed(1)).join(','))
     }
 
     // the cadence: rounds 1 and 2 clear into a fresh pyramid; round 3 opens the field
