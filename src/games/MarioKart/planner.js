@@ -95,6 +95,11 @@ export function decide(g) {
             // lands, in the traffic it was rolled in (#11179, the same
             // rude-neighbour law as the mushroom: no aim, no wait)
             inp.item = true
+        } else if (k.item === 'lightning') {
+            // the equalizer needs no aim either — it shrinks the whole pack
+            // regardless of where anyone is (#11165 item 1). Spend it the
+            // instant it lands: the autopilot is rude to the field by law.
+            inp.item = true
         } else if (k.item === 'banana' && kmax > 0.0022) inp.item = true
     }
     return inp

@@ -285,13 +285,13 @@ console.log('— rules (proven by state, not prose) —')
     // #11179: the starman adds a fifth, the highest of all — invincibility
     // announces itself from above the pack.
     const jsx2 = readFileSync(new URL('../src/games/MarioKart/index.jsx', import.meta.url), 'utf8')
-    const g2Found = /const seq = \{ mushroom: \[784, 988, 1318\], shell: \[660, 880, 1174\], redshell: \[988, 1244, 1480\], star: \[1046, 1318, 1568, 2093\], banana: \[620, 830, 1040\] \}/.test(jsx2) &&
+    const g2Found = /const seq = \{ mushroom: \[784, 988, 1318\], shell: \[660, 880, 1174\], redshell: \[988, 1244, 1480\], star: \[1046, 1318, 1568, 2093\], lightning: \[1568, 1046, 1864, 1244\], banana: \[620, 830, 1040\] \}/.test(jsx2) &&
         /seq\.forEach\(\(f, i\) => audioController\.playTone\(f, 0\.11, type, 0\.12, i \* 0\.055\)\)/.test(jsx2) &&
         /if \(ev\.e === 'pickup' && ev\.who === 'PLAYER'\) \{ fx\.itemSpinT = 16 \}/.test(jsx2) &&
         /const prog = 1 - fx\.itemSpinT \/ 16/.test(jsx2)
-    check('the item pickup is an arpeggio + slot spring, live-gated (#7046, #11170, #11179)',
+    check('the item pickup is an arpeggio + slot spring, live-gated (#7046, #11170, #11179, #11165)',
         g2Found,
-        g2Found ? 'recipe: 5-note seq (banana triangle, redshell above shell, star highest), 0.11/0.055 spacing, slot spin 16 frames' : 'pickup arpeggio or slot spring not found in index.jsx')
+        g2Found ? 'recipe: 5-note seq (banana triangle, redshell above shell, star highest, lightning zigzag below it), 0.11/0.055 spacing, slot spin 16 frames' : 'pickup arpeggio or slot spring not found in index.jsx')
 }
 {
     // #7046 gap 5 — the finish sting. Win-only: the stock playFanfare stays
@@ -406,12 +406,13 @@ console.log('— the red shell (#11170) —')
 }
 {
     // the back-of-the-grid law: last place's box cycle carries the pursuit
-    // weapon and the invincibility gift. The player is placed on the start
-    // straight rolling at 2.5; the four rivals are parked 3 000 px ahead
-    // (unfinished, so they outrank the player and ITEM_TABLES[5] is the
-    // table that rolls). One box, re-armed and re-placed 60 px ahead of the
-    // player each roll — the full five-item cycle must come out mushroom,
-    // redshell, star, mushroom, shell (#11179 extended the cycle from four).
+    // weapon, the invincibility gift and the pack's verdict. The player is
+    // placed on the start straight rolling at 2.5; the four rivals are parked
+    // 3 000 px ahead (unfinished, so they outrank the player and ITEM_TABLES[5]
+    // is the table that rolls). One box, re-armed and re-placed 60 px ahead of
+    // the player each roll — the full six-item cycle must come out mushroom,
+    // redshell, star, mushroom, shell, lightning (#11179 extended the cycle
+    // from four; #11165 appended the equalizer as the sixth).
     const g2 = makeGame()
     g2.phase = 'race'
     for (const b of g2.boxes) b.taken = 1e9
@@ -427,15 +428,15 @@ console.log('— the red shell (#11170) —')
     check('the player is last — the table that carries the red shell', k.place === 5, `place ${k.place}`)
     const seen = []
     const b = g2.boxes[0]
-    for (let roll = 0; roll < 5; roll++) {
+    for (let roll = 0; roll < 6; roll++) {
         b.taken = 0
         b.x = k.x + Math.cos(k.a) * 60
         b.y = k.y + Math.sin(k.a) * 60
         for (let i = 0; i < 90 && !k.item; i++) step(g2, { u: true })
         if (k.item) { seen.push(k.item); step(g2, { u: true, item: true }) }
     }
-    check('last place rolls the full comeback cycle: mushroom, redshell, star, mushroom, shell',
-        seen.join(',') === 'mushroom,redshell,star,mushroom,shell', `cycle ${seen.join(',')}`)
+    check('last place rolls the full comeback cycle: mushroom, redshell, star, mushroom, shell, lightning',
+        seen.join(',') === 'mushroom,redshell,star,mushroom,shell,lightning', `cycle ${seen.join(',')}`)
 }
 console.log('— the starman (#11179) —')
 {
@@ -552,6 +553,112 @@ console.log('— the starman (#11179) —')
         check('a CPU spends it through the same gate',
             gC.karts[1].item === null && gC.karts[1].starT > 0,
             `item ${gC.karts[1].item} starT ${gC.karts[1].starT}`)
+    }
+}
+console.log('— the lightning (#11165 item 1) —')
+{
+    // The great equalizer, proven with staged geometry — the starman's
+    // pattern: the real spendItem in the race phase, irrelevant karts parked
+    // off-canvas, every box disarmed. The laws: (1) spending shrinks every
+    //     other unfinished kart and announces it, the shooter untouched;
+    // (2) the shrunk kart crawls — measured against an unshrunk control on
+    //     the same straight, under its lowered road cap; (3) a finished kart
+    //     is spared; (4) the bolt pierces the star aura — the star guards
+    //     what TOUCHES its holder, lightning is the sky's own verdict;
+    // (5) the window expires on its own; (6) the autopilot and the CPU spend
+    //     it through the same gate as every item.
+    // Prove-red: spendItem's `o === k` skip off by hand → the shooter check
+    // fails, restore → green.
+    const stage = () => {
+        const g2 = makeGame()
+        g2.phase = 'race'
+        for (const b of g2.boxes) b.taken = 1e9
+        const k = g2.karts[0]
+        const p0 = T.pts[4]
+        k.x = p0.x; k.y = p0.y; k.a = p0.a; k.idx = 4; k.hint = 4; k.v = 5
+        for (const o of g2.karts.slice(1)) { o.x = -5000; o.y = -5000 }
+        k.item = 'lightning'
+        step(g2, { item: true })                  // the real spendItem strikes the field
+        return g2
+    }
+    {
+        const g2 = stage()
+        const k = g2.karts[0]
+        // the window counts down in drive() on the SAME tick it opens, so a
+        // fresh rival reads lightT - 1 — one tick spent, exactly once.
+        check('spending the lightning shrinks the field and announces it',
+            g2.karts.slice(1).every((o) => o.smallT === CFG.lightT - 1) && k.smallT === 0 &&
+            g2.events.some((e) => e.e === 'lightning' && e.who === 'PLAYER'),
+            `rivals ${g2.karts.slice(1).map((o) => o.smallT).join('/')} shooter ${k.smallT}`)
+    }
+    {
+        // the shrunk crawl, measured: the same kart on the same pinned start
+        // straight, once struck and once not — the shrink is the only
+        // difference, and the control pattern is the boost section's own.
+        const run = (struck) => {
+            const g2 = makeGame(); g2.phase = 'race'
+            for (const b of g2.boxes) b.taken = 1e9
+            for (const o of g2.karts.slice(1)) { o.x = -5000; o.y = -5000 }
+            const k = g2.karts[0]
+            const p0 = T.pts[4]
+            k.x = p0.x; k.y = p0.y; k.a = p0.a; k.idx = 4; k.hint = 4; k.v = 0
+            if (struck) k.smallT = CFG.lightT
+            const px = k.x, py = k.y, pa = k.a
+            for (let i = 0; i < 240; i++) { k.x = px; k.y = py; k.a = pa; step(g2, { u: true }) }
+            return k.v
+        }
+        const plain = run(false); const struck = run(true)
+        const cap = (CCS[1].top) * CFG.lightSlow
+        check('the shrunk kart crawls: clearly behind the control, under its lowered cap',
+            struck < plain * 0.75 && struck <= cap + 1,
+            `plain ${plain.toFixed(2)} struck ${struck.toFixed(2)} cap ${cap.toFixed(2)}`)
+    }
+    {
+        const g2 = makeGame(); g2.phase = 'race'
+        for (const b of g2.boxes) b.taken = 1e9
+        for (const o of g2.karts.slice(1)) { o.x = -5000; o.y = -5000 }
+        const k = g2.karts[0]
+        g2.karts[1].finished = true               // the verdict spares the finished
+        k.item = 'lightning'
+        step(g2, { item: true })
+        check('a finished kart is spared the verdict',
+            g2.karts[1].smallT === 0 && g2.karts.slice(2).every((o) => o.smallT === CFG.lightT - 1),
+            `finished ${g2.karts[1].smallT}`)
+    }
+    {
+        const g2 = makeGame(); g2.phase = 'race'
+        for (const b of g2.boxes) b.taken = 1e9
+        for (const o of g2.karts.slice(1)) { o.x = -5000; o.y = -5000 }
+        const k = g2.karts[0]
+        g2.karts[1].starT = CFG.starT             // a rival under the star
+        k.item = 'lightning'
+        step(g2, { item: true })
+        check('the bolt pierces the star aura: the holder shrinks anyway',
+            g2.karts[1].smallT === CFG.lightT - 1 && g2.karts[1].starT > 0,
+            `smallT ${g2.karts[1].smallT} starT ${g2.karts[1].starT}`)
+    }
+    {
+        const keep = CFG.lightT
+        CFG.lightT = 20
+        const g2 = stage()
+        CFG.lightT = keep
+        const r = g2.karts[1]
+        const p0 = T.pts[4]
+        r.x = p0.x; r.y = p0.y; r.a = p0.a; r.idx = 4; r.hint = 4; r.v = 0
+        const px = r.x, py = r.y, pa = r.a
+        for (let i = 0; i < 25; i++) { r.x = px; r.y = py; r.a = pa; step(g2, {}) }
+        check('the shrunk window expires on its own', r.smallT === 0, `smallT ${r.smallT}`)
+    }
+    {
+        const gP = makeGame(); gP.phase = 'race'
+        gP.karts[0].item = 'lightning'
+        check('the autopilot spends the lightning the instant it lands', decide(gP).item === true)
+        const gC = makeGame(); gC.phase = 'race'
+        gC.karts[1].item = 'lightning'
+        step(gC, {})
+        check('a CPU spends it through the same gate',
+            gC.karts[1].item === null && gC.karts.slice(2).every((o) => o.smallT === CFG.lightT - 1),
+            `item ${gC.karts[1].item} rivals ${gC.karts.slice(2).map((o) => o.smallT).join('/')}`)
     }
 }
 {

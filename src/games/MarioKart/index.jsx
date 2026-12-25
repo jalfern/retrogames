@@ -234,8 +234,11 @@ export default function MarioKart() {
                     // higher and sharper than the green shell's — the pursuit
                     // weapon announces itself. The starman (#11179) adds a
                     // fifth, the highest voice of all — invincibility
-                    // announces itself from above the pack.
-                    const seq = { mushroom: [784, 988, 1318], shell: [660, 880, 1174], redshell: [988, 1244, 1480], star: [1046, 1318, 1568, 2093], banana: [620, 830, 1040] }[ev.item] || [740]
+                    // announces itself from above the pack. The lightning
+                    // (#11165 item 1) zigzags: a jagged up-down arpeggio in
+                    // the same square family, topping out below the star's
+                    // 2093 so the star keeps the highest voice of all.
+                    const seq = { mushroom: [784, 988, 1318], shell: [660, 880, 1174], redshell: [988, 1244, 1480], star: [1046, 1318, 1568, 2093], lightning: [1568, 1046, 1864, 1244], banana: [620, 830, 1040] }[ev.item] || [740]
                     const type = ev.item === 'banana' ? 'triangle' : 'square'
                     seq.forEach((f, i) => audioController.playTone(f, 0.11, type, 0.12, i * 0.055))
                 }
@@ -245,6 +248,10 @@ export default function MarioKart() {
                 // held high note over it; the grass cancel is the fall away.
                 if (ev.e === 'star') { audioController.playSweep(700, 2600, 0.4, 'square', 0.13); audioController.playTone(2093, 0.3, 'square', 0.1, 0.34) }
                 if (ev.e === 'staroff') audioController.playSweep(1400, 260, 0.22, 'sawtooth', 0.1)
+                // the lightning (#11165 item 1): the launch is a sky-crack —
+                // a falling sawtooth under a noise burst. The star rose; the
+                // lightning falls on the pack.
+                if (ev.e === 'lightning') { audioController.playSweep(2200, 180, 0.5, 'sawtooth', 0.14); audioController.playNoise(0.3, 0.16) }
                 if (ev.e === 'banana') audioController.playNoise(0.08, 0.1)
                 if (ev.e === 'boost') audioController.playSweep(300, 1100, 0.4, 'square', 0.12)
                 if (ev.e === 'rocket') audioController.playSweep(200, 1200, 0.5, 'sawtooth', 0.14)
@@ -375,7 +382,10 @@ export default function MarioKart() {
             ctx.save()
             ctx.beginPath(); ctx.rect(0, 0, W, PLAY_H); ctx.clip()
             const items = []
-            for (const k of g.karts.slice(1)) { const sf = k.steerVis < 0 ? 0 : k.steerVis > 0 ? 2 : 1; items.push({ x: k.x, y: k.y, a: k.a, img: S[k.color][sf][(k.anim >> 2) & 1], w: KART.w, h: KART.h, o: k }) }
+            // the lightning's shrink (#11165 item 1): a struck kart's sprite
+            // box takes lightShrink — the bottom stays on its ground
+            // projection (sy), so the kart reads as smaller, not as floating.
+            for (const k of g.karts.slice(1)) { const sf = k.steerVis < 0 ? 0 : k.steerVis > 0 ? 2 : 1; const shrunk = k.smallT > 0 ? CFG.lightShrink : 1; items.push({ x: k.x, y: k.y, a: k.a, img: S[k.color][sf][(k.anim >> 2) & 1], w: KART.w * shrunk, h: KART.h * shrunk, o: k }) }
             // the ghost races in its own world and vanishes at its own
             // finish line — a finished phantom would freeze mid-track
             if (gGhost && !gGhost.end) {
@@ -453,6 +463,11 @@ export default function MarioKart() {
             ctx.save()
             ctx.translate(W / 2, PLAY_H - 30 + bounce)
             ctx.rotate(tilt)
+            // the lightning's shrink on the player too (#11165 item 1): scaled
+            // around the ground line PBOT — the sprite shrinks, the shadow
+            // shrinks with it, and nobody floats. Pure function of smallT, so
+            // a replayed demo shrinks identically.
+            if (P.smallT > 0) { ctx.translate(0, PBOT); ctx.scale(CFG.lightShrink, CFG.lightShrink); ctx.translate(0, -PBOT) }
             ctx.fillStyle = `rgba(0,0,0,${(0.3 * (1 - air * 0.55)).toFixed(3)})`
             ctx.fillRect(-PW * 0.42 * (1 - air * 0.35), PBOT - 4, PW * 0.84 * (1 - air * 0.35), 7)
             ctx.translate(0, -lift)
@@ -507,7 +522,7 @@ export default function MarioKart() {
         // memory (like the camera and shake), never the sim — kartcheck
         // stays hash-for-hash. Jitter is a pure function of the tick, so a
         // replayed attract demo jitters identically (no Math.random). ----
-        const fx = { sparks: [], dust: [], sparkTotal: 0, flames: [], confetti: [], skids: [], burstT: 0, flashT: 0, itemSpinT: 0 }
+        const fx = { sparks: [], dust: [], sparkTotal: 0, flames: [], confetti: [], skids: [], burstT: 0, flashT: 0, boltT: 0, itemSpinT: 0 }
         const jit = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v) }
         // #7046 gap 5 — confetti is frozen at spawn (seeds derived from the
         // tick), then aged purely by frame: no Math.random in the pool.
@@ -534,6 +549,10 @@ export default function MarioKart() {
                 // the starman (#11179): a gold flash and a small kick at the
                 // launch, live-only like the rest of the presentation layer
                 if (ev.e === 'star' && ev.who === 'PLAYER') { fx.flashT = 12; shake = 8 }
+                // the lightning (#11165 item 1): a white crack and a kick —
+                // but only when the PLAYER feels it, as shooter or as victim:
+                // the flash belongs to the one under the sky's verdict.
+                if (ev.e === 'lightning' && (ev.who === 'PLAYER' || g.karts[0].smallT > 0)) { fx.boltT = 14; shake = 12 }
                 // #7046 gap 4 — the pickup layer: the slot springs once per pickup
                 if (ev.e === 'pickup' && ev.who === 'PLAYER') { fx.itemSpinT = 16 }
                 // #7046 gap 5 — the finish sting: confetti + kick, win only
@@ -548,7 +567,7 @@ export default function MarioKart() {
                 }
             }
         }
-        const clearFx = () => { fx.flames = []; fx.confetti = []; fx.burstT = 0; fx.flashT = 0; fx.itemSpinT = 0 }
+        const clearFx = () => { fx.flames = []; fx.confetti = []; fx.burstT = 0; fx.flashT = 0; fx.boltT = 0; fx.itemSpinT = 0 }
         const stepFx = (P) => {
             if (P.driftT > 0 && P.v > 1) {
                 // the charge tell (#7045): pale sparks until the mini-turbo
@@ -611,6 +630,7 @@ export default function MarioKart() {
                 }
             }
             if (fx.flashT > 0) fx.flashT--
+            if (fx.boltT > 0) fx.boltT--
             if (fx.itemSpinT > 0) fx.itemSpinT--
             for (const f of fx.flames) { f.x += f.vx; f.y += f.vy; f.life-- }
             fx.flames = fx.flames.filter((f) => f.life > 0 && f.y < PLAY_H + 6)
@@ -634,6 +654,14 @@ export default function MarioKart() {
             if (fx.flashT > 0) {
                 ctx.globalAlpha = (fx.flashT / 16) * 0.38
                 ctx.fillStyle = '#fff2a0'
+                ctx.fillRect(0, 0, W, PLAY_H)
+            }
+            // the lightning's crack (#11165 item 1): a hard WHITE wash over
+            // the gold one — the bolt's own named white, not the burst's
+            // gold. Sharper and shorter: 14 frames at 0.5, an electric snap.
+            if (fx.boltT > 0) {
+                ctx.globalAlpha = (fx.boltT / 14) * 0.5
+                ctx.fillStyle = SNES.startA
                 ctx.fillRect(0, 0, W, PLAY_H)
             }
             for (const f of fx.flames) {
@@ -710,7 +738,7 @@ export default function MarioKart() {
             ctx.strokeStyle = '#f8d800'; ctx.lineWidth = 2
             ctx.strokeRect(8, PLAY_H + 6, 34, 16)
             if (P.item) {
-                const im = { banana: S.banana, shell: S.shell, redshell: S.redshell, star: S.star, mushroom: S.mushroom }[P.item]
+                const im = { banana: S.banana, shell: S.shell, redshell: S.redshell, star: S.star, mushroom: S.mushroom, lightning: S.lightning }[P.item]
                 if (fx.itemSpinT > 0) {
                     // #7046 gap 4 — the slot springs: gold flash behind the icon
                     // and a squash-stretch spin (never Math.random; prog derives
@@ -1091,7 +1119,7 @@ export default function MarioKart() {
                 return [
                     `screen ${st.screen}  phase ${g.phase}  end ${g.end}`,
                     `pos ${P.place}  lap ${P.lap}/5  item ${P.item || '-'}  v ${P.v.toFixed(2)}`,
-                    `surf ${T.nearest(P.x, P.y, P.hint).surf}  spin ${P.spinT}  boost ${P.boostT}  star ${P.starT}`,
+                    `surf ${T.nearest(P.x, P.y, P.hint).surf}  spin ${P.spinT}  boost ${P.boostT}  star ${P.starT}  small ${P.smallT}`,
                     `bananas ${g.bananas.length}  shells ${g.shells.length}  tick ${g.tick}`,
                 ]
             },
@@ -1100,6 +1128,7 @@ export default function MarioKart() {
                 { label: 'give shell', run: () => { g.karts[0].item = 'shell'; return 'shell' } },
                 { label: 'give redshell', run: () => { g.karts[0].item = 'redshell'; return 'redshell' } },
                 { label: 'give star', run: () => { g.karts[0].item = 'star'; return 'star' } },
+                { label: 'give lightning', run: () => { g.karts[0].item = 'lightning'; return 'lightning' } },
                 { label: 'give banana', run: () => { g.karts[0].item = 'banana'; return 'banana' } },
                 { label: 'boost', run: () => { g.karts[0].boostT = 90; return 'boost' } },
                 { label: 'instant lap', run: () => { const P = g.karts[0]; P.lap = Math.min(5, P.lap + 1); return `lap ${P.lap}` } },
@@ -1130,7 +1159,7 @@ export default function MarioKart() {
             fx: () => {
                 const P = g.karts[0]
                 return { sparks: fx.sparks.length, dust: fx.dust.length, sparkTotal: fx.sparkTotal,
-                    flames: fx.flames.length, confetti: fx.confetti.length, burstT: fx.burstT, flashT: fx.flashT, itemSpinT: fx.itemSpinT,
+                    flames: fx.flames.length, confetti: fx.confetti.length, burstT: fx.burstT, flashT: fx.flashT, boltT: fx.boltT, itemSpinT: fx.itemSpinT,
                     frame: P.v > 0.4 ? ((P.anim >> 2) & 1) : 0, driftT: P.driftT, spinT: P.spinT, hopT: P.hopT, v: P.v }
             },
             forceSpin: () => { g.karts[0].spinT = 90; return g.karts[0].spinT },
