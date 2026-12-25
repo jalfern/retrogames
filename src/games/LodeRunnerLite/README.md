@@ -182,6 +182,26 @@ to clear, it is unclassic and lodecheck's winnability gate fails it.
   tap-outside-still-vault-1, and each pad's real centre opening its own
   vault with real pointer events (mutant: drop the button guard → pads 2/3
   open vault 1 and the section goes red).
+- **The FIRE face was a dead button (#11207 scout round 1).** — **SHIPPED
+  (#11207, same session)**: the pad's A/FIRE(Space) chip rendered in every
+  layout, but the 1983 vocabulary has no fire action — `doFrameSim` consumes
+  arrows only and `sim.js applyAction` is arrows-only (faithful to the
+  original), so Space sat pushed on `held` and was never read; a phone player
+  tapping FIRE got nothing, ever. The registry pad declared no `reads`, so
+  `faceLayout`'s #906 legacy default kept A alive. Fix: `reads: ['b']` on the
+  lode-runner pad entry (missilecmd precedent) — the FIRE chip is gone in
+  both orientations (leg 9: `vc:a` empty, `vc:b` DIG present and digging on
+  real CDP touch), DIG rides B unchanged, vpadcheck 1038/1038. Same gap class
+  logged OPEN on Pong in scout-log (#9014) — Lode Runner is the second.
+  Investigated and EXCLUDED the same round, for the record: the "stale
+  death-card HUD lives" claim (HUD DOM read `LIVES 2` == the card's
+  `LIVES LEFT 2` through the whole 1.1 s card — `syncHud` runs every frame off
+  the same post-decrement `gs.lives` the card reads) and the "portrait stick
+  dead" suspicion (the sim ticks in portrait, `dispatchEvent` ArrowRight moves
+  x 1→7, and a stick drag did move the player — the one observed non-move was
+  a guard death + respawn before the probe read x, the same probe blind-spot
+  class that made the mid-run WATCH seat look broken; both fresh WATCH legs
+  cleared all three vaults).
 
 ## The death card, the flash and the phone (#2067 polish)
 

@@ -602,7 +602,10 @@ export const GAMES = [
         // painted semi-transparent over it in both attract and play, so the
         // entry opts the footer out (Frogger #3436 precedent).
         footer: 'none',
-        pad: { layout: 'stick', buttons: [{ label: 'DIG', code: 'ArrowDown' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
+        // #11207 scout: the game hears arrows only — the 1983 vocabulary has no
+        // fire action — so reads: ['b'] hides the legacy FIRE face (#906 law: the
+        // pad shows only the verbs the game hears). DIG rides B, unchanged.
+        pad: { layout: 'stick', reads: ['b'], buttons: [{ label: 'DIG', code: 'ArrowDown' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         genre: 'platform',
         added: '2026-10-11',
