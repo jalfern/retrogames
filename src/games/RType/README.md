@@ -633,6 +633,49 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   presence mix, and a `TO COMPILER` DebugKit fixture (loop 1, route 1 — the
   stack takes the gate at one press). Measured: 627/627.
 
+- **Bellmite (#11116 stage 4) is the finale approach — the heart's guard.**
+  The roster's fourth design: at the cap (`gs.loop >= RAMP.cap`, cap 3) the
+  leg-3 approach stops being the road's gate — `startBellmite` plants the
+  guard in the locked field, and its fall opens the chain: route 0's
+  handoff plants `startDobk` (the final heart, #7372 item 4 intact), route
+  1's plants `startCompiler` (the escalator). The loops 0–2 streams stay
+  byte-identical. The mass is no face-plane: it roams the field erratically
+  — composed sines plus a modular stair on the spawn clock `bm.roam`
+  (anchor 200/120, radii 88×58), never repeated in the fight's length, zero
+  rng — and `bellmitePos` is the one source of truth the collision law, the
+  autopilot's lane and the draw layer all read. The drift (220 ticks)
+  looses a sparse aimed round every `driftGap` 64 at speed 1.3 (fireMul
+  scales), then the coil (46): the roam clock HOLDS — the mass freezes
+  mid-roam, the nucleus flares white with a crosshair tell and the five orb
+  sockets charge. The freeze is both the telegraph and the punish window.
+  The burst (90) looses an authored 5-round fan (0.16 rad spread) every
+  `burstGap` 18 at speed 1.75 — faster than the tank's 1.35 fan, the "fast"
+  law — and the orbs ride the ricochet grammar (`bounce: true`, DOBK's own
+  law: the rails fold them and the autopilot folds its predictions through
+  the same bounce). Past half the pool the core races (the BEYOND
+  precedent): coil 30, cadences 12/44, path frequencies ×1.35 — jerkier,
+  same authored shape. The timeout (3600 ticks) pays 10,000 and a 1-UP and
+  hands over exactly as a kill does; the kill pays 2500 into the cascade.
+  Flesh law is DOBK's: the hide bleeds anywhere on the body, no range gate,
+  and the tiers are the strategy book's — red Helix 3, charged 2,
+  pod/laser/stream 1, the wave clanks. Contact kills the hull in both seats
+  (`killShip` reason `bellmite`, the wing its own). The autopilot needs no
+  new equipment: it rides `bellmiteY` (the core's row — exported so the law
+  rig flies the same line) and commits to the safe row nearest it only at
+  `lane.risk <= 18`. The hash mixes the guard's presence, its hp, its phase
+  and the death train — the pins moved with the hash (the presence mix turns
+  whether it stands or not), the flight did not (byte-identical at every pin
+  tick, stream-probed; only the `bellmite:null` key differs). Harness: 31
+  new laws (the guard on both roads + loop 0 and the below-cap curtain, the
+  arrival, the plant's anchor, the phase cycle + the coil's held clock, the
+  roam's bound, the orb fan + ricochet, the enrage on the half tick, the
+  tiers, the contact bite, the timeout + death train on both routes, the
+  purse, determinism + hash coverage + the absence key, the death pause,
+  the cap water on both roads, the static wiring, the autopilot's row) plus
+  the #7372 chain re-pointed at the guarded gate (guard on field → guard
+  falls → heart walks) and a `TO BELLMITE` DebugKit fixture (loop 3 — the
+  guard takes the approach at one press). Measured: 657/657.
+
 ## Honest gaps (S5+)
 
 Scout notes (SCOUT R-TYPE rotation #32, #11105, slot e, 2026-12-25): played
