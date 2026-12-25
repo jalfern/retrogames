@@ -232,11 +232,32 @@ const RUNS = [
     // east band and POURS OFF THE DECK'S EAST END (air 287-343) onto the
     // towpath, then rides west past the piers' feet through the last tick —
     // zero tumbles, the whole run on the viaduct's own ground. What the run
-    // shows is the card itself — the STAGE 18/18 · VIADUCT chip and the
+    // shows is the card itself — the STAGE 18/19 · VIADUCT chip and the
     // card's own tour (WEST GRAB / POUR ×3 / DROP MEGA ×2) ride the HUD; the
     // mark window (60) seats the 12 frames ON the measured feature span (the
     // east run's own law — measured, not claimed).
     { id: 'viaduct', feature: 'THE VIADUCT — the ladder\'s eleventh park, the second level', seed: 7, stream: 'viad', ticks: 760, markFrom: 60, stage: 17 },
+    // #11081 — the breadth law rides the twelfth park: THE BATHS gets its
+    // own run (one run in every level; the recorder carried no BATHS entry
+    // until this slice, the ladder's last card never ridden in front of the
+    // critic). The baths' own frozen stream (baths — makeBot(0) wearing the
+    // rim law, #11081): the frozen v5 pads could NOT hold this park's line
+    // (their plaza steering dropped the rider off the rim into the drained
+    // tank — measured: y to −3.79, z crossing the rim line −9 to +9.2, the
+    // ride ending mid-tank at x 540 — no tumble, but no rim ride either), so
+    // the run rides the rim law's measured line instead: the seat (530, −9)
+    // rolls east at the cruise floor (6.50 m/s), z locked to the pool's north
+    // rim coping line and y locked flat (0.00, the concourse's own tile), the
+    // whole run along the pool's north edge — the west shelf, the tiled
+    // bottom, the deep end and the springboard's lip all pass under the rim
+    // line — to the east bound (576 = MESH_EAST = PARK12.x1) by t≈415, then
+    // the bound sit through the last tick. Zero tumbles / grind / air, the
+    // whole run on the baths' own ground. What the run shows is the card
+    // itself — the crown-worn STAGE 19/19 · BATHS chip and the card's own
+    // tour (RIM GRAB / LIP ×3 / SPRING ×2) ride the HUD; the mark window
+    // (markFrom 60) seats the 12 frames ON the measured feature span (the
+    // east run's own law — measured, not claimed).
+    { id: 'baths', feature: 'THE BATHS — the ladder\'s twelfth park, the drained tank', seed: 7, stream: 'baths', ticks: 760, markFrom: 60, stage: 18 },
     // #8921 — THE COPING STREAM: the lip verb paid on the wire. v13 is
     // makeBot(13) at seed 7, frozen (scripts/lib/grindbaseline-streams.mjs):
     // the DARE hunt's own approach and deck-gate press (@11, a + right one
