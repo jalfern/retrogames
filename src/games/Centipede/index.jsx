@@ -1316,8 +1316,8 @@ const CentipedeGame = () => {
             const segShimmer = Math.floor(tickN / 6) % 2 === 0
             // #5527 — the chain reads as one creature: bodies span the full
             // 16px cell so linked segments touch (a 1px dark seam keeps the
-            // segmentation visible), and the legs are stubby pairs under the
-            // body, phase-shifted per segment, so the crawl wave travels along
+            // segmentation visible), and the legs are gait pairs under the
+            // body, phase-shifted per segment, so the stride wave travels along
             // the chain instead of hiding under the neighbour's body. Render
             // only: cells, hitboxes and pace untouched — everything stays
             // inside the 16px cell the collision code tests.
@@ -1333,12 +1333,23 @@ const CentipedeGame = () => {
                 const lite = c.fast ? '#ffd0c2' : '#b6ffb0'
                 const capX = c.x
                 const capY = c.y + 2
-                // Legs: stubs hanging under the body, the pair alternating on
-                // the segment's parity — a wave that runs down the chain.
-                const wig = (ci + legStep) % 2
+                // #11138 — the legs read as a gait, not stubs: each segment's
+                // pair swaps planted/lifted on the gait clock, phase-offset per
+                // segment, so the stride wave travels down the chain. The
+                // planted leg reaches the cell floor with a flared foot; the
+                // lifted one tucks short and inboard under the shadow.
+                const phase = (ci + legStep) % 2
+                const wig = phase
                 ctx.fillStyle = segColor
-                ctx.fillRect(c.x + 2, c.y + 12 + wig, 2, 3)
-                ctx.fillRect(c.x + 12, c.y + 13 - wig, 2, 3)
+                if (phase === 0) {
+                    ctx.fillRect(c.x + 3, c.y + 11, 2, 5)
+                    ctx.fillRect(c.x + 2, c.y + 15, 4, 1)
+                    ctx.fillRect(c.x + 11, c.y + 11, 2, 3)
+                } else {
+                    ctx.fillRect(c.x + 4, c.y + 11, 2, 3)
+                    ctx.fillRect(c.x + 11, c.y + 11, 2, 5)
+                    ctx.fillRect(c.x + 10, c.y + 15, 4, 1)
+                }
                 // Capsule body — full-cell stepped dome, like the caps
                 ctx.fillStyle = dark
                 ctx.fillRect(capX, capY + 9, 16, 3)
@@ -1347,12 +1358,23 @@ const CentipedeGame = () => {
                 ctx.fillStyle = segColor
                 ctx.fillRect(capX, capY + 1, 16, 8)
                 ctx.fillRect(capX + 2, capY, 12, 2)
+                // #11138 — light from above reads as a stepped ladder at 1x:
+                // a lite crest on the dome and a full rim row under it, a
+                // checker-dithered seam into the mid body (the halo's #11123
+                // language), then the dark under-shadow band below. The old
+                // 3x2 corner highlight vanished at play distance; the ladder
+                // is what the player's eye lands on.
+                ctx.fillStyle = lite
+                ctx.fillRect(capX + 2, capY, 12, 1)
+                ctx.fillRect(capX, capY + 1, 16, 1)
+                for (let dx = 0; dx < 16; dx += 2) {
+                    ctx.fillRect(capX + ((dx + ci) % 16), capY + 2, 1, 1)
+                }
                 ctx.fillStyle = dark
                 ctx.fillRect(capX + 15, capY + 1, 1, 8) // seam: one body from the next
-                ctx.fillStyle = lite
-                ctx.fillRect(capX + 2, capY + 1, 3, 2)
-                // Head: eyes, jaw, lit brow and a wiggling pair of antennae —
-                // the head reads apart from the body, not just by position
+                // Head: eyes, jaw and a wiggling pair of antennae — the head
+                // reads apart from the body, not just by position; the rim
+                // carries the brow now.
                 if (c.head) {
                     ctx.fillStyle = segColor
                     ctx.fillRect(c.x + 3 + wig, capY - 2, 1, 3)
@@ -1362,9 +1384,6 @@ const CentipedeGame = () => {
                     ctx.fillRect(capX + 9, capY + 3, 2, 2)
                     ctx.fillStyle = '#202028'
                     ctx.fillRect(capX + 5, capY + 8, 4, 2)
-                    ctx.fillStyle = lite
-                    ctx.fillRect(capX + 3, capY + 1, 2, 1)
-                    ctx.fillRect(capX + 9, capY + 1, 2, 1)
                 }
             })
 

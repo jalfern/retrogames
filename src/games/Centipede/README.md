@@ -22,6 +22,13 @@ flea answers anyone foolish enough to fire into empty sky.
   the garden lights itself from within, caps included. The halo wears stepped
   bands with checker-dithered seams (#11123): lamp-light in the frame's pixel
   language, a tight ring so clover neighbours stay separate lamps, not bokeh.
+- **The chain reads as a body, not a bar (#11138):** every segment carries a
+  light-from-above ladder at 1x — a lite crest on the dome, a checker-dithered
+  seam into the mid body, a dark under-shadow band at the floor — and the leg
+  pairs swap planted/lifted on a gait clock phase-offset per segment, so the
+  stride wave travels down the chain instead of hiding under the neighbour's
+  body. The corner highlight vanished at cabinet scale; the ladder is what the
+  eye lands on.
 - **The one thing that gets real care:** the zapper's glide (ART.md rule 2) —
   it leans into travel, a thrust plume flickers under the skirt while moving,
   spent sparks settle and fade after the motion ends; the life pips stay
