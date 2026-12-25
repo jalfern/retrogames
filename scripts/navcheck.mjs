@@ -159,8 +159,8 @@ const renderWide = (width, path = '/mario', theme = 'dark') => {
     // Wiring: every pill call site passes the flag — App threads registry →
     // chrome, and no GameChrome pill renders with the old bare btn(theme).
     const appSrc = readFileSync(join(root, 'src', 'App.jsx'), 'utf8')
-    ok(/setGameInfo\(game\.label, game\.theme, game\.footer, game\.topHud\)/.test(appSrc), 'App threads game.topHud through setGameInfo (direct routes)')
-    ok(/<GameChrome theme=\{info\.theme\} topHud=\{info\.topHud\}/.test(appSrc), 'Layout hands topHud to GameChrome')
+    ok(/setGameInfo\(game\.label, game\.theme, game\.footer, game\.topHud, game\.railPalette\)/.test(appSrc), 'App threads game.topHud + railPalette through setGameInfo (direct routes)')
+    ok(/<GameChrome theme=\{info\.theme\} railPalette=\{info\.railPalette\} topHud=\{info\.topHud\}/.test(appSrc), 'Layout hands topHud + railPalette to GameChrome')
     ok(/<MuteToggle theme=\{info\.theme\} recede=\{info\.topHud\}/.test(appSrc), 'Layout hands it to MuteToggle too (mute sat on the POWER meter)')
     ok(/<LinkPads[^>]*recede=\{game\.topHud\}/.test(appSrc), 'GameRoute hands recede to LinkPads too (PADS is part of the right stack)')
     const padsSrc = readFileSync(join(root, 'src', 'components', 'LinkPads.jsx'), 'utf8')

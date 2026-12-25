@@ -29,6 +29,10 @@ draws the gold `LINK xN!` callout under the lap plate.
   dusk: warm strata, no water, no neon.
 - **Ours:** the Gulch, the Comet engine and the seven-kart field are our
   own; the named arcade original is the feel bar, never a model sheet.
+- **Cabinet (revised in #11094, finding #2):** the cheek boards beside the
+  stage are dusk wood — registry `railPalette: 'dusk'` — russet planks,
+  ember seam lips, bronze screws. The frame now belongs to the canyon
+  instead of bordering the sunset with the default coal wood.
 
 ## Layout
 
