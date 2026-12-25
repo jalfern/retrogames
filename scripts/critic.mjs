@@ -345,20 +345,51 @@ async function judge() {
   await Promise.all(jobs)
   console.error(`critic: ${jobs.length} sheets composed in ${sheetDir}`)
 
-  // #10593: evidence-level identity. The pair leg judges these exact sheet
-  // bytes; when every sheet of a camera is byte-identical across the two
-  // sides, the judge saw identical bytes on every call and a directional
-  // pair-leg name is unrepresentable on ANY quality (the 6a936b5 lesson: a
-  // "camera went DOWN" REJECT on zero pixel difference). Honest skip: a
-  // missing or differing sheet -> false, never assumed.
+  // #10593: evidence-level identity. The pair leg judges these exact sheets;
+  // when every sheet of a camera is identical across the two sides, the judge
+  // saw the same evidence on every call and a directional pair-leg name is
+  // unrepresentable on ANY quality (the 6a936b5 lesson: a "camera went DOWN"
+  // REJECT on zero pixel difference). Two legs, one convention: the byte leg
+  // is the fast path (a re-fire on the same recording dirs is byte-identical);
+  // the pixel leg is the real test — captures are NEVER byte-identical across
+  // sessions (grindbaselinecheck's own words: "capture residual 12/12 frames
+  // differ across sessions — mean 0% … sheet differs"), so on a fresh
+  // recording the byte leg alone is dead and a confabulated before/after
+  // blocks (#11149's fire: pixel-identical sheets, the judge named a black
+  // shape, an airplane and birds that are in neither image, and camera/park/
+  // look REJECTed). The pixel leg reads sheetDiffPctMulti — the ledger's own
+  // materiality machinery (#8853/#10490: one convention for cache, ledger and
+  // override; the 12/channel tolerance is the encoding-noise band, a dimension
+  // mismatch is 100, unmeasurable is null). Honest skip: a missing sheet, an
+  // unmeasurable pair or any pixel difference -> false, never assumed.
   const evidenceIdentical = {}
+  const evidenceMode = {}
+  const pixPairs = []
+  const pixCam = []
   for (const cam of Object.keys(frames)) {
-    evidenceIdentical[cam] = ['NORTH', 'SOUTH', 'abs'].every((word) => {
-      const a = sheets[`${cam}|before|${word}`], b = sheets[`${cam}|after|${word}`]
-      try { return !!a && !!b && existsSync(a) && existsSync(b) && readFileSync(a).equals(readFileSync(b)) } catch { return false }
-    })
+    const paths = ['NORTH', 'SOUTH', 'abs'].flatMap((word) => [sheets[`${cam}|before|${word}`], sheets[`${cam}|after|${word}`]])
+    const present = paths.every((p) => typeof p === 'string' && existsSync(p))
+    let byteId = present
+    if (present) {
+      for (let i = 0; i < paths.length; i += 2) {
+        try { if (!readFileSync(paths[i]).equals(readFileSync(paths[i + 1]))) { byteId = false; break } } catch { byteId = false; break }
+      }
+    }
+    evidenceIdentical[cam] = byteId
+    evidenceMode[cam] = byteId ? 'byte-identical' : null
+    if (!byteId && present) for (let i = 0; i < paths.length; i += 2) { pixPairs.push([paths[i], paths[i + 1]]); pixCam.push(cam) }
   }
-  console.error(`critic: evidence #10593 — ${Object.keys(evidenceIdentical).map((c) => `${c} ${evidenceIdentical[c] ? 'byte-identical' : 'differ'}`).join(', ') || 'no cameras'}`)
+  if (pixPairs.length) {
+    const pcts = await sheetDiffPctMulti(pixPairs)
+    const byCam = {}
+    pcts.forEach((p, k) => { (byCam[pixCam[k]] = byCam[pixCam[k]] || []).push(p) })
+    for (const cam of Object.keys(byCam)) {
+      const pixelId = byCam[cam].length === 3 && byCam[cam].every((p) => p === 0)
+      evidenceIdentical[cam] = pixelId
+      evidenceMode[cam] = pixelId ? 'pixel-identical' : 'differ'
+    }
+  }
+  console.error(`critic: evidence #10593 — ${Object.keys(evidenceIdentical).map((c) => `${c} ${evidenceMode[c] || 'differ'}`).join(', ') || 'no cameras'}`)
 
   // Pair leg (#7554's recipe): per quality, `runs` calls — the order swaps
   // every run (run 0: NORTH=before, SOUTH=after; run 1 inverted; …). Both

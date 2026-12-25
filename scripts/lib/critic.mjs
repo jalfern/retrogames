@@ -207,7 +207,8 @@ export function sameDeclared(text) {
 // honest downgrades on top of the winning side — opts.simIdentical with a
 // sim-bound qualityKey, or every run's text declaring identity while the
 // letters name a side — and #10593 a third: opts.evidenceIdentical, the
-// evidence twin (byte-identical pair sheets downgrade a directional name on
+// evidence twin (identical pair sheets — bytes, or pixels within the ledger's
+// tolerance — downgrade a directional name on
 // ANY quality). All read `same` with a note instead of blocking a merge.
 export function runPairVerdict(runResults, opts = {}) {
   const sides = runResults.map((r) => normalizeRun(r.answer, r.order))
@@ -227,14 +228,17 @@ export function runPairVerdict(runResults, opts = {}) {
     return { side: 'same', sides, note: `sim traces byte-identical — the judge named ${winner}, which cannot differ; reads same (#8828)` }
   }
   // #10593: evidence-level identity — the pair leg judges the composed
-  // sheets themselves. When every sheet of the camera is byte-identical
-  // across the two sides, the judge was shown identical bytes on every
-  // call, so a DIRECTIONAL name cannot differ from same on ANY quality
-  // (sheet-bound included): read same with a note. The evidence twin of
-  // #8828's trace override, which covers sim-bound qualities only. Honest
-  // skip: any sheet missing or differing -> the caller passes false/undefined.
+  // sheets themselves. When every sheet of the camera is identical across
+  // the two sides — byte-identical on a re-fire, or pixel-identical within
+  // the ledger's tolerance on a fresh recording (captures are never
+  // byte-identical across sessions) — the judge was shown the same evidence
+  // on every call, so a DIRECTIONAL name cannot differ from same on ANY
+  // quality (sheet-bound included): read same with a note. The evidence
+  // twin of #8828's trace override, which covers sim-bound qualities only.
+  // Honest skip: any sheet missing, unmeasurable or differing -> the caller
+  // passes false/undefined.
   if (opts.evidenceIdentical && (winner === 'before' || winner === 'after')) {
-    return { side: 'same', sides, note: `pair evidence byte-identical — the judge named ${winner}, which cannot differ; reads same (#10593)` }
+    return { side: 'same', sides, note: `pair evidence identical — bytes, or pixels within the ledger's tolerance; the judge named ${winner}, which cannot differ; reads same (#10593)` }
   }
   if (winner !== 'same' && runResults.every((r) => sameDeclared(r.text))) {
     return { side: 'same', sides, note: `every text declares the clips identical while the letters name ${winner} — incoherent; reads same (#8828)` }
