@@ -531,7 +531,10 @@ function arcScript(seed) {
     // signposts: facing a sign and pressing A reads it; town is signposted
     const s = createSim(7)
     spawnRoom(s, 'ow-11', [8, 6])
-    s.hero.x = 7 * TS + 8; s.hero.y = 3 * TS + 8; s.hero.dir = 'up'; s.cool = 0
+    // #11066 scout round 32: the shop's message moved onto the post tile
+    // (6,2) — the seat that reads it faces DOWN from (6,1); the old seat
+    // (7,3) up read an invisible floor tile beside the post.
+    s.hero.x = 6 * TS + 8; s.hero.y = TS + 8; s.hero.dir = 'down'; s.cool = 0
     stepSim(s, inp({ ap: true })); stepSim(s, inp({ ar: true }))
     ok(s.msgT > 0 && /SHOP|EMBER/.test(s.msg || ''), `sign by the shop reads out (${JSON.stringify((s.msg || '').slice(0, 24))})`)
     const signs = SCREENS['ow-11'].signs || []
@@ -1447,6 +1450,64 @@ const nodeResult = { pass, fail }
     const arrowsBefore = s2.items.arrows
     releaseA(s2)
     ok(s2.items.arrows === arrowsBefore - 1, '#9929 the release looses the draw (arrow spent)')
+}
+
+// #11066 scout round 32: the town's signpost spoke in the wrong order. The
+// sign graphic is drawn on the 'I' tile (render.js), but the shop's message
+// was keyed to the invisible floor tile (7,2) beside it, and interactTarget
+// read the keeper's 24px any-direction catch BEFORE the facing tile — so the
+// town-centre signpost was silent, the shop's sign read from an empty tile,
+// and the two natural seats above/west of the post opened the card instead of
+// reading the sign in front (measured live: shop true, msg unchanged from (6,1)
+// down). The law now: what you face wins — facing-tile npc, sign, chest, door —
+// and the keeper's hug is the fallback when nothing is in front (#10576's
+// prompt-asks-the-press law untouched). Gates: both sign seats read the post,
+// the facing keeper still trades, the hug still trades with nothing in front,
+// and the colporter's blade gate is unchanged.
+{
+    const seat = (x, y, dir) => {
+        const s = createSim(11)
+        spawnRoom(s, 'ow-11', [x, y])
+        s.hero.dir = dir
+        return s
+    }
+    const tapA = (s) => { stepSim(s, inp({ a: true, ap: true })); stepSim(s, inp({ ar: true })); stepSim(s, inp({})) }
+
+    // 1. the town-centre post (6,2), read from above (6,1 down): the sign wins
+    const s1 = seat(6, 1, 'down')
+    const t1 = interactTarget(s1)
+    ok(t1 && t1.kind === 'sign' && t1.sign.msg.startsWith('EMBER SHOP'), '#11066 the post at (6,2) is the facing target from (6,1) down')
+    ok(tradeNpc(s1) === null, '#11066 the keeper does not steal the press from it (no trade prompt at that seat)')
+    tapA(s1)
+    ok(s1.msg === t1.sign.msg, '#11066 the tap reads the sign (say bubble carries its text)')
+    ok(s1.shop.open === false, '#11066 and the trade card stays shut on that press')
+
+    // 2. the same post from the east seat (7,2 left): 35px off the keeper
+    const s2 = seat(7, 2, 'left')
+    const t2 = interactTarget(s2)
+    ok(t2 && t2.kind === 'sign' && t2.sign.msg.startsWith('EMBER SHOP'), '#11066 the east seat (7,2) left reads the same post')
+
+    // 3. the keeper faced directly still trades (5,2 up) — the facing window
+    const s3 = seat(5, 2, 'up')
+    const t3 = interactTarget(s3)
+    ok(t3 && t3.kind === 'npc' && t3.npc.id === 'shop', '#11066 facing the keeper at (5,2) up is still the facing npc')
+    tapA(s3)
+    ok(s3.shop.open === true, '#11066 and that press opens the card')
+
+    // 4. the hug survives as the fallback: (6,1) facing UP at nothing, the
+    //    keeper 16px west — the trade still answers (#10576's law)
+    const s4 = seat(6, 1, 'up')
+    const t4 = interactTarget(s4)
+    ok(t4 && t4.kind === 'npc' && t4.npc.id === 'shop', '#11066 with nothing in front the 24px hug still answers at (6,1) up')
+    tapA(s4)
+    ok(s4.shop.open === true, '#11066 and the hug press trades')
+
+    // 5. the colporter's blade gate is untouched by the reorder
+    const s5 = seat(3, 9, 'left')
+    ok(interactTarget(s5) === null, '#11066 the colporter refuses the bladeless press at (3,9) left')
+    s5.items.blade = true
+    const t5 = interactTarget(s5)
+    ok(t5 && t5.kind === 'npc' && t5.npc.id === 'colporter', '#11066 with the blade he is the facing npc')
 }
 
 // ---- 7. the Chrome leg: start, play, die, restart, zero page errors ----
