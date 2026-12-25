@@ -206,6 +206,67 @@ export const WARSHIP = {
     turret: { gap: 70, bump: 23, phase: 37, rows: [70, 92, 114, 136] },  // the face guns: cd fireGap(gap + i*bump), phase i*phase — fixed cadences, no rng; the rows bracket the spout
 }
 
+// #11116 the Compiler — the hidden road's leg-3 gate past loop 0 (the issue's
+// stage-3 boss, shmups.wiki R-Type/Strategy Stage 4): "three parts start
+// closed, each with a weak point inside… get close to the bottom section and
+// unload everything… the last weak point faces left and is destroyed by a
+// charged shot from the front." A vertical hull stack at the face plane, three
+// segments with their own hearts, two doors on their own cycles, a belly that
+// only bleeds at close range, and a final core that answers to charged shots
+// alone. Zero rng in the whole fight: every clock is tick arithmetic on the
+// spawn's own counters, gaps scaled by fireMul. The leg-3 curtain law pins
+// Dobkeratops as route 0's gate at every loop (#7372 item 4), so the Compiler
+// takes the road's gate slot where the loop escalates it — loop 0 keeps each
+// road's own fight, the Warship's precedent.
+export const COMPILER = {
+    face: 224,               // screen x of the hull face at the lock (mass 224..320)
+    timeout: 3600,           // the cabinet's clock, in world ticks — the pause is mercy, it never runs while frozen
+    timeoutScore: 10000,     // the timeout's bonus — the strategy book's law, the Cyst's and Warship's precedent
+    segScore: 1500,          // each segment's purse
+    coreScore: 2500,         // the final core's purse — the gate's own number
+    top: {
+        y0: 34, y1: 92,      // the segment's rows
+        coreY: 63, coreOut: -10, coreR: 9, // the core disc's row, its centre when proud of the face, its hitbox radius
+        hp: 5,               // hearts (hpMul scales them — the loop rides it)
+        lid: { closed: 100, opening: 26, open: 140, closing: 26 }, // the lid's cycle: the opening is the telegraph, the open IS the only door
+    },
+    mid: {
+        y0: 98, y1: 154,
+        coreY: 126, coreOut: -10, coreR: 9,
+        hp: 5,
+        vent: { closed: 130, opening: 26, open: 120, closing: 26 }, // phase-offset from the lid by the cycle lengths — the two doors never hand a free window
+        turret: { gap: 74, bump: 21, phase: 31, rows: [108, 144] }, // the side cannons: Warship's turret grammar, the rows bracket the vent
+    },
+    bottom: {
+        y0: 160, y1: 210,
+        gunY: 185,           // the belly's gun row — the autopilot's lane while it lives
+        hp: 6,
+        close: 130,          // the close-range law: the plating only bleeds within this many px of the face
+        closeWorn: 180,      // #8117: tail-worn the shell's sweep covers the belly's blind spot — the window widens
+        turret: { gap: 64, bump: 29, phase: 37, rows: [172, 198] }, // the belly's guns: fixed cadences, the rows bracket the gun row
+    },
+    core: {
+        y: 126, out: -8, r: 10, // the last weak point: the mid vent's row, proud of the face, facing left
+        hp: 4,
+        gap: 80,             // ticks between its slow aimed answers (fireMul scales it)
+        speed: 1.1,
+    },
+    discGap: 52,             // ticks between the open disc's aimed rounds
+    discSpeed: 1.3,
+}
+
+// #11116 the Compiler's lane — the brain's one line of boss grammar: the open
+// door's row first (the stream rides into the exposed disc), else the belly's
+// gun row (the close-range part), else the core's row. Exported so the law rig
+// reads the same line the autopilot flies.
+export function compilerY(cp) {
+    if (cp.coreAt) return COMPILER.core.y
+    if (cp.top.hp > 0 && cp.top.lid === 'open') return COMPILER.top.coreY
+    if (cp.mid.hp > 0 && cp.mid.vent === 'open') return COMPILER.mid.coreY
+    if (cp.bottom.hp > 0) return COMPILER.bottom.gunY
+    return 120
+}
+
 // The tenant's geometry — ONE source of truth (Round 18's law, mirrored): the
 // collision law and the draw layer both read this, so what kills is what is
 // drawn. World coords, head first, root last. Empty while sealed, while the
@@ -917,6 +978,7 @@ export function makeGame(seed = 1) {
         dobk: null,                    // #2911 Dobkeratops: {x,hp,mouth,mouthT,walkT,dyingT,at,flashT}
         cyst: null,                    // #11116 the Cyst: {x,hp,t,lid,lidT,sortie,snake,dyingT,at,flashT}
         warship: null,                 // #11116 the Warship: {x,hp,t,spout,spoutT,engines,turrets,dyingT,flashT}
+        compiler: null,                // #11116 the Compiler: {x,t,top,mid,bottom,coreAt,coreHp,dyingT,flashT}
         finale: null,                  // #7372 item 4: {t,done} — the curtain's clock; null until the final heart stops
         wing: null,                    // S4 seat two: null until enableCoop — full pilot object when live
         wingAt: 0,                     // tick the wing joined (banner timing)
@@ -1733,6 +1795,38 @@ export function startWarship(gs) {
     gs.events.push('warshiparrive')
 }
 
+// #11116 the road's escalator: the hidden road's leg-3 gate past loop 0. Same
+// grammar as the Cyst and the Warship — the field clears, the camera locks, the
+// mass stands at the face plane — but this is a STACK of three parts, each with
+// its own hearts: the top's lid and the mid's vent are doors on their own
+// cycles (the weak points ride inside, exposed only while the door runs), the
+// belly is a close-range law (the plating only bleeds when the hull is close —
+// the strategy book's "get close to the bottom section and unload everything",
+// and #8117's flip-pod-to-the-back made geometry: tail-worn widens the window),
+// and the final core — exposed once top AND mid fall — answers to charged shots
+// alone ("destroyed by a charged shot from the front"; our shots fly right into
+// a left-facing core, so "from the front" is the geometry). Zero rng: every
+// clock is tick arithmetic on the spawn's own counters, gaps scaled by fireMul.
+// Kill the core or run the clock out — both hand the run to the wound beyond,
+// exactly as the gate's fall always has (#9199).
+export function startCompiler(gs) {
+    gs.camLock = true
+    gs.enemies = gs.enemies.filter((e) => e.kind !== 'hullseg' && typeof e.on !== 'number' && !e.wall)
+    gs.bullets.length = 0
+    gs.missiles.length = 0
+    gs.compiler = {
+        x: gs.camX + COMPILER.face, // the face plane, pinned where the lock ended
+        t: COMPILER.timeout,        // the cabinet's clock — decremented per tick, never tick-based
+        top: { hp: Math.round(COMPILER.top.hp * gs.hpMul), max: Math.round(COMPILER.top.hp * gs.hpMul), lid: 'closed', lidT: COMPILER.top.lid.closed, flashT: 0 },
+        mid: { hp: Math.round(COMPILER.mid.hp * gs.hpMul), max: Math.round(COMPILER.mid.hp * gs.hpMul), vent: 'closed', ventT: COMPILER.mid.vent.closed, turrets: [0, 0], flashT: 0 },
+        bottom: { hp: Math.round(COMPILER.bottom.hp * gs.hpMul), max: Math.round(COMPILER.bottom.hp * gs.hpMul), turrets: [0, 0], flashT: 0 },
+        coreAt: 0,                  // the tick the last weak point opened (0 = still sealed behind top+mid)
+        coreHp: 0, coreMax: 0,      // the core's own hearts, its maximum beside them for the art's gauge
+        dyingT: 0, flashT: 0, at: gs.tick,
+    }
+    gs.events.push('compilerarrive')
+}
+
 // #9199 the wound beyond the road's gate: the gate's fall does not end the
 // taken road — the mass behind it wakes. Pinned deeper than the gate's
 // station, it seals the field from sky to floor and breathes on a heart-beat
@@ -2000,6 +2094,7 @@ function loopStage(gs) {
     gs.dobk = null
     gs.cyst = null
     gs.warship = null // #11116 the loop's own gate resets with the loop
+    gs.compiler = null // #11116 the road's escalator resets with the loop
     // #11105 the cabinet's loop law, the armament half (shmups.wiki
     // R-Type/Strategy, Basic Strategy): "Complete it the first time and you
     // restart the game at a higher difficulty level, losing your force if you
@@ -2069,6 +2164,7 @@ function finale(gs) {
     gs.dobk = null
     gs.cyst = null
     gs.warship = null // #11116 the gate resets with every run-scene reset
+    gs.compiler = null // #11116 the road's escalator resets with every run-scene reset
     gs.camLock = false
     if (gs.ship.dead) { gs.ship.dead = false; gs.ship.inv = 999 }
     if (gs.pod) { gs.pod.state = 'attached'; gs.pod.x = podHomeX(gs.ship, gs.pod); gs.pod.y = gs.ship.y } // #8117: it comes home to the worn end
@@ -2112,6 +2208,7 @@ export function continueRun(gs) {
     gs.dobk = null
     gs.cyst = null
     gs.warship = null // #11116 the gate resets with the continue
+    gs.compiler = null // #11116 the road's escalator resets with the continue
     // both seats return whole: the full bank, fresh mercy, stripped gear
     gs.lives = CFG.lives
     gs.bombs = CFG.bombs // #8854 the second chance pays: the purse refills (death never did)
@@ -2315,6 +2412,26 @@ function runWorld(gs, pad, frozen, pad2) {
                 gs.missiles.length = 0
             }
         }
+        const cpv = gs.compiler
+        if (cpv && cpv.dyingT === 0 && !bl.cp) { // #11116: the blast is a different verb again — it bites the stack's first standing segment whatever the door or the range says (the Cyst's precedent, extended to three parts). The core is EXEMPT: the last weak point's law is absolute — charged shots or nothing, and a bomb is not a charged shot.
+            bl.cp = true
+            if (cpv.top.hp > 0) {
+                cpv.top.hp -= CFG.bombChip
+                cpv.top.flashT = 4
+                gs.events.push('compilerhurt')
+                if (cpv.top.hp <= 0) { cpv.top.hp = 0; addScore(gs, COMPILER.segScore); gs.events.push('compilerseg', 'boom') }
+            } else if (cpv.mid.hp > 0) {
+                cpv.mid.hp -= CFG.bombChip
+                cpv.mid.flashT = 4
+                gs.events.push('compilerhurt')
+                if (cpv.mid.hp <= 0) { cpv.mid.hp = 0; addScore(gs, COMPILER.segScore); gs.events.push('compilerseg', 'boom') }
+            } else if (cpv.bottom.hp > 0) {
+                cpv.bottom.hp -= CFG.bombChip
+                cpv.bottom.flashT = 4
+                gs.events.push('compilerhurt')
+                if (cpv.bottom.hp <= 0) { cpv.bottom.hp = 0; addScore(gs, COMPILER.segScore); gs.events.push('compilerseg', 'boom') }
+            }
+        }
     }
     // #2841 (S4 polish): a bare seat CALLS for the shell — pressing POD with no
     // pod of your own asks the wing to fly its spare over. Per-hull gear is still
@@ -2335,7 +2452,7 @@ function runWorld(gs, pad, frozen, pad2) {
         if (gs.camX >= end) {
             gs.camX = end
             if (gs.leg === 4) stageClear(gs) // #9596 the second road's own clear
-            else if (gs.leg === 3) startDobk(gs)
+            else if (gs.leg === 3) { if (gs.route === 1 && gs.loop >= 1) startCompiler(gs); else startDobk(gs) } // #11116: the road's leg-3 gate escalates with the loop — the Compiler takes the hidden road past loop 0; the curtain law pins Dobkeratops as route 0's gate at every loop, and loop 0 keeps each road's own fight
             else if (gs.leg === 2) { if (gs.loop >= 1) startWarship(gs); else if (gs.route === 1) startCyst(gs); else startPhase2(gs) } // #11116: the loop's leg 2 is the Warship on both roads; loop 0 keeps each road's own gate
             else startPhase1(gs)
         }
@@ -2350,6 +2467,7 @@ function runWorld(gs, pad, frozen, pad2) {
     // hands over, so the rock is solid until the road hands over.
     if (gs.cyst && s.x > gs.cyst.x - 24) s.x = gs.cyst.x - 24
     if (gs.warship && s.x > gs.warship.x - 24) s.x = gs.warship.x - 24 // #11116: the hull stops the pilot as it stops the wing
+    if (gs.compiler && gs.compiler.dyingT === 0 && s.x > gs.compiler.x - 24) s.x = gs.compiler.x - 24 // #11116: the stack stops the pilot — and the belly's close-range law is the autopilot's prize inside the clamp
     if (!frozen && sAlive && s.x - CFG.crushX <= gs.camX && killShip(gs, s, gs, 'crush')) return
     spawnColony(gs) // #8024 the colony breathes — leg 1's walls ride ahead of the camera
 
@@ -2911,6 +3029,120 @@ function runWorld(gs, pad, frozen, pad2) {
                         gs.bullets.push({ id: gs.nextId++, x: ws.x - 2, y: WARSHIP.turret.rows[i], vx: -1.3, vy: 0 })
                         gs.events.push('warshipgun')
                     }
+                }
+            }
+        }
+    }
+
+    // #11116 the Compiler itself — the road's escalator past loop 0. Five clocks,
+    // all tick arithmetic on the spawn's own counters, zero rng: the top's lid
+    // and the mid's vent (doors on their own cycles, phase-offset by the cycle
+    // lengths so the two never hand a free window), the mid's side cannons and
+    // the belly's guns (fixed phase-offset cadences, fireMul scales them), the
+    // open disc's aimed answer, the core's slow aimed answer once it opens, and
+    // the cabinet's timeout. The core opens the tick top AND mid fall — order-
+    // free with the belly. Kill the core or run the clock out — both hand the
+    // run to the wound beyond (#9199). The clocks only run while the world
+    // runs: the death pause is mercy, the stack waits.
+    const cp = gs.compiler
+    if (cp && !frozen) {
+        if (cp.dyingT > 0) {
+            cp.dyingT -= 1
+            if (cp.dyingT > 120) {
+                if (cp.dyingT % 12 === 0) {
+                    gs.lastHitX = cp.x + 8 + ((cp.dyingT * 37) % 80)
+                    gs.lastHitY = FIELD_TOP + 10 + ((cp.dyingT * 23) % 120)
+                    gs.events.push('boom')
+                }
+            } else if (cp.dyingT % 4 === 0) {
+                gs.lastHitX = cp.x - 20 + ((cp.dyingT * 41) % 70)
+                gs.lastHitY = 86 + ((cp.dyingT * 53) % 52)
+                gs.events.push('boom')
+            }
+            if (cp.dyingT <= 0) {
+                gs.compiler = null
+                startBeyond(gs) // the road's gate fall wakes the wound beyond — #9199's law stands
+            }
+        } else {
+            cp.t -= 1 // the cabinet's clock: per-tick, never tick-based — step() runs on through the pause
+            if (cp.t <= 0) {
+                // the timeout law: the clock runs out, the stack pays — score and
+                // a life, and the run proceeds exactly as a kill would
+                addScore(gs, COMPILER.timeoutScore)
+                gs.lives += 1
+                gs.events.push('compilertimeout', '1up')
+                gs.compiler = null
+                startBeyond(gs)
+            } else {
+                // the top's lid — the opening is the telegraph, the open is the
+                // only door, and the lid state IS the phase itself
+                if (cp.top.hp > 0) {
+                    cp.top.lidT -= 1
+                    if (cp.top.lidT <= 0) {
+                        if (cp.top.lid === 'closed') { cp.top.lid = 'opening'; cp.top.lidT = COMPILER.top.lid.opening; gs.events.push('compilerlid') }
+                        else if (cp.top.lid === 'opening') { cp.top.lid = 'open'; cp.top.lidT = COMPILER.top.lid.open; gs.events.push('compileropen') }
+                        else if (cp.top.lid === 'open') { cp.top.lid = 'closing'; cp.top.lidT = COMPILER.top.lid.closing }
+                        else { cp.top.lid = 'closed'; cp.top.lidT = COMPILER.top.lid.closed }
+                    }
+                    // the disc's aimed answer while the door runs — straight at
+                    // where the hull IS, the way every aimed gun on the board aims
+                    const dg = fireGap(gs, COMPILER.discGap)
+                    if (cp.top.lid === 'open' && cp.t % dg === 0) {
+                        const dx = s.x - (cp.x + COMPILER.top.coreOut), dy = s.y - COMPILER.top.coreY
+                        const d = Math.hypot(dx, dy) || 1
+                        gs.bullets.push({ id: gs.nextId++, x: cp.x + COMPILER.top.coreOut - 4, y: COMPILER.top.coreY, vx: (dx / d) * COMPILER.discSpeed, vy: (dy / d) * COMPILER.discSpeed })
+                        gs.events.push('compilerdisc')
+                    }
+                }
+                // the mid's vent — its own cycle, phase-offset from the lid by
+                // the cycle lengths (292 vs 302): the doors drift, never sync
+                if (cp.mid.hp > 0) {
+                    cp.mid.ventT -= 1
+                    if (cp.mid.ventT <= 0) {
+                        if (cp.mid.vent === 'closed') { cp.mid.vent = 'opening'; cp.mid.ventT = COMPILER.mid.vent.opening; gs.events.push('compilervent') }
+                        else if (cp.mid.vent === 'opening') { cp.mid.vent = 'open'; cp.mid.ventT = COMPILER.mid.vent.open; gs.events.push('compileropen') }
+                        else if (cp.mid.vent === 'open') { cp.mid.vent = 'closing'; cp.mid.ventT = COMPILER.mid.vent.closing }
+                        else { cp.mid.vent = 'closed'; cp.mid.ventT = COMPILER.mid.vent.closed }
+                    }
+                    // the side cannons: two authored mounts, straight-left rounds,
+                    // fixed cadences — the shared turret law burns rng, so the
+                    // Compiler keeps its own (zero rng, determinism law)
+                    for (let i = 0; i < 2; i++) {
+                        cp.mid.turrets[i] += 1
+                        const cd = fireGap(gs, COMPILER.mid.turret.gap + i * COMPILER.mid.turret.bump)
+                        if ((cp.mid.turrets[i] + i * COMPILER.mid.turret.phase) % cd === 0) {
+                            gs.bullets.push({ id: gs.nextId++, x: cp.x - 2, y: COMPILER.mid.turret.rows[i], vx: -1.3, vy: 0 })
+                            gs.events.push('compilergun')
+                        }
+                    }
+                }
+                // the belly's guns: the close-range part answers with fixed
+                // cadences of its own — it has no door, the plating IS the weak
+                // point (the shot law reads the range, not a clock)
+                if (cp.bottom.hp > 0) {
+                    for (let i = 0; i < 2; i++) {
+                        cp.bottom.turrets[i] += 1
+                        const cd = fireGap(gs, COMPILER.bottom.turret.gap + i * COMPILER.bottom.turret.bump)
+                        if ((cp.bottom.turrets[i] + i * COMPILER.bottom.turret.phase) % cd === 0) {
+                            gs.bullets.push({ id: gs.nextId++, x: cp.x - 2, y: COMPILER.bottom.turret.rows[i], vx: -1.3, vy: 0 })
+                            gs.events.push('compilergun')
+                        }
+                    }
+                }
+                // the last weak point: exposed the tick top AND mid fall — the
+                // belly is order-free, it may still stand when the core opens
+                if (!cp.coreAt && cp.top.hp <= 0 && cp.mid.hp <= 0) {
+                    cp.coreAt = gs.tick
+                    cp.coreHp = Math.round(COMPILER.core.hp * gs.hpMul)
+                    cp.coreMax = cp.coreHp
+                    gs.events.push('compilercore')
+                }
+                // the core's slow aimed answer once it opens
+                if (cp.coreAt && cp.t % fireGap(gs, COMPILER.core.gap) === 0) {
+                    const dx = s.x - (cp.x + COMPILER.core.out), dy = s.y - COMPILER.core.y
+                    const d = Math.hypot(dx, dy) || 1
+                    gs.bullets.push({ id: gs.nextId++, x: cp.x + COMPILER.core.out - 4, y: COMPILER.core.y, vx: (dx / d) * COMPILER.core.speed, vy: (dy / d) * COMPILER.core.speed })
+                    gs.events.push('compilercorefire')
                 }
             }
         }
@@ -3634,6 +3866,132 @@ function runWorld(gs, pad, frozen, pad2) {
                 }
             }
         }
+        // vs Compiler (#11116): a stack of three parts at the face plane. The
+        // top's lid and the mid's vent are doors — the core disc rides proud
+        // only while the door runs, and the strategy-book tiers apply to it
+        // (red Helix 3, charged 2, pod/laser/stream 1; the wave clanks). The
+        // belly is a RANGE law, not a door: its plating only bleeds when the
+        // hull is close (the strategy book's "get close and unload everything"),
+        // and #8117's tail-worn shell widens the window. The final core —
+        // exposed once top AND mid fall — answers to CHARGED shots alone: the
+        // stream and the wave spend themselves on it ("destroyed by a charged
+        // shot from the front"). Anything that reaches the plating without a
+        // weak point turns off the plating (the fortress's law, in steel).
+        // Fresh reads: the update block above may have ended the fight this
+        // very tick, and the stale stack must eat nothing.
+        if (!dead && gs.compiler && gs.compiler.dyingT === 0) {
+            const cp2 = gs.compiler
+            const lead = q.x + lance(q)
+            const C = COMPILER
+            let struck = false // did the shot find a weak point (or the plating) this tick
+            // the final core: charged shots only — the last weak point's law
+            if (cp2.coreAt) {
+                const ex = cp2.x + C.core.out
+                if (Math.abs(q.y - C.core.y) < C.core.r + 2 && lead >= ex - C.core.r) {
+                    const dmg = q.kind === 'f' && q.crystal === 'r' ? 3 : q.charged ? 2 : q.kind === 'l' ? 2 : 0
+                    if (dmg > 0) {
+                        cp2.coreHp -= dmg
+                        gs.lastHitX = ex
+                        gs.lastHitY = q.y
+                        cp2.flashT = 4
+                        gs.events.push('compilerhurt')
+                        if (cp2.coreHp <= 0) {
+                            cp2.coreHp = 0
+                            cp2.dyingT = 240
+                            addScore(gs, C.coreScore)
+                            gs.events.push('compilerdie', 'bigboom')
+                            gs.bullets.length = 0
+                            gs.missiles.length = 0
+                        }
+                    } else {
+                        gs.events.push('clank') // the stream and the wave spend themselves — only the charged shot breaks it
+                    }
+                    struck = true
+                    dead = true
+                }
+            }
+            // the top segment: the lid's open IS the only door
+            if (!struck && !dead && cp2.top.hp > 0) {
+                const ex = cp2.x + C.top.coreOut
+                if (cp2.top.lid === 'open' && Math.abs(q.y - C.top.coreY) < C.top.coreR + 2 && lead >= ex - C.top.coreR) {
+                    const dmg = q.kind === 'f' && q.crystal === 'r' ? 3 : q.charged ? 2 : q.kind === 'f' || q.kind === 'l' ? 1 : 0
+                    if (dmg > 0) {
+                        cp2.top.hp -= dmg
+                        gs.lastHitX = ex
+                        gs.lastHitY = q.y
+                        cp2.top.flashT = 4
+                        gs.events.push('compilerhurt')
+                        if (cp2.top.hp <= 0) {
+                            cp2.top.hp = 0
+                            addScore(gs, C.segScore)
+                            gs.events.push('compilerseg', 'boom') // the segment falls — the fight goes on (the belly and the core still stand)
+                        }
+                    } else {
+                        gs.events.push('clank') // the shutter turns the stream aside — the disc hides while the lid is shut
+                    }
+                    struck = true
+                    dead = true
+                }
+            }
+            // the mid segment: the vent's open IS the only door
+            if (!struck && !dead && cp2.mid.hp > 0) {
+                const ex = cp2.x + C.mid.coreOut
+                if (cp2.mid.vent === 'open' && Math.abs(q.y - C.mid.coreY) < C.mid.coreR + 2 && lead >= ex - C.mid.coreR) {
+                    const dmg = q.kind === 'f' && q.crystal === 'r' ? 3 : q.charged ? 2 : q.kind === 'f' || q.kind === 'l' ? 1 : 0
+                    if (dmg > 0) {
+                        cp2.mid.hp -= dmg
+                        gs.lastHitX = ex
+                        gs.lastHitY = q.y
+                        cp2.mid.flashT = 4
+                        gs.events.push('compilerhurt')
+                        if (cp2.mid.hp <= 0) {
+                            cp2.mid.hp = 0
+                            addScore(gs, C.segScore)
+                            gs.events.push('compilerseg', 'boom')
+                        }
+                    } else {
+                        gs.events.push('clank')
+                    }
+                    struck = true
+                    dead = true
+                }
+            }
+            // the belly: the close-range law — the plating only bleeds close in,
+            // and #8117's tail-worn shell widens the window (the flip-pod law,
+            // made geometry: the sweep covers the belly's blind spot). The range
+            // reads the NEAREST live hull: shots carry no owner, and the law is
+            // about the belly being unloaded, not about which seat asks.
+            if (!struck && !dead && cp2.bottom.hp > 0 && q.y >= C.bottom.y0 && q.y <= C.bottom.y1 && lead >= cp2.x - 2) {
+                const worn = gs.pod && gs.pod.mount === 'tail' && gs.pod.state === 'attached'
+                const near = Math.min(cp2.x - gs.ship.x, gs.wing && !gs.wing.dead && !gs.wing.out ? cp2.x - gs.wing.x : 1e9)
+                if (near < (worn ? C.bottom.closeWorn : C.bottom.close)) {
+                    const dmg = q.kind === 'f' && q.crystal === 'r' ? 3 : q.charged ? 2 : q.kind === 'f' || q.kind === 'l' ? 1 : 0
+                    if (dmg > 0) {
+                        cp2.bottom.hp -= dmg
+                        gs.lastHitX = cp2.x
+                        gs.lastHitY = q.y
+                        cp2.bottom.flashT = 4
+                        gs.events.push('compilerhurt')
+                        if (cp2.bottom.hp <= 0) {
+                            cp2.bottom.hp = 0
+                            addScore(gs, C.segScore)
+                            gs.events.push('compilerseg', 'boom')
+                        }
+                    } else {
+                        gs.events.push('clank')
+                    }
+                } else {
+                    gs.events.push('clank') // the hull turns it away — the belly only answers at close range
+                }
+                struck = true
+                dead = true
+            }
+            // the plating: everything else that reaches the face turns off whole
+            if (!struck && !dead && lead >= cp2.x) {
+                gs.events.push('clank')
+                dead = true
+            }
+        }
         if (dead) gs.shots.splice(i, 1)
     }
 
@@ -3937,6 +4295,7 @@ function runWing(gs, pad2, frozen) {
     if (w.x > gs.camX + W - 10) w.x = gs.camX + W - 10
     if (gs.cyst && w.x > gs.cyst.x - 24) w.x = gs.cyst.x - 24 // #11116: the cave wall stops seat two as it stops seat one
     if (gs.warship && w.x > gs.warship.x - 24) w.x = gs.warship.x - 24 // #11116: the hull stops seat two as it stops seat one
+    if (gs.compiler && gs.compiler.dyingT === 0 && w.x > gs.compiler.x - 24) w.x = gs.compiler.x - 24 // #11116: the stack stops seat two as it stops seat one
     if (!frozen && w.x - CFG.crushX <= gs.camX && killWing(gs, w, 'crush')) return
 
     const pad = w.human && pad2 ? pad2 : wingBrain(gs)
@@ -4475,6 +4834,7 @@ export function autopilot(gs) {
     const dk = gs.dobk // #2911: the walking gate
     const cyst = gs.cyst // #11116: the cave wall's eye
     const warship = gs.warship // #11116: the loop's gate — the bulb in the spout
+    const compiler = gs.compiler // #11116: the road's escalator — the stack at the face plane
 
     const lanes = []
     for (const off of [-30, 0, 30]) {
@@ -4615,6 +4975,7 @@ export function autopilot(gs) {
         else if (dk && dk.dyingT === 0) targetY = 120 // #2911: the tank has no vent — put the stream into the slab
         else if (cyst && cyst.dyingT === 0) targetY = CYST.shaftY // #11116: the eye's line — the stream rides into the socket
         else if (warship && warship.dyingT === 0) targetY = WARSHIP.eyeY // #11116: the bulb's line — aimed always; the shutter turns it aside while shut, the fire burns it while burning, it lands when the spout runs
+        else if (compiler && compiler.dyingT === 0) targetY = compilerY(compiler) // #11116: the stack's own lane — the open door's row first (the stream rides into the exposed disc), else the belly's gun row (the close-range part), else the core's row; the exported line the law rig reads
         else if (launcher) targetY = launcher.y
         else if (incMis) targetY = incMis.y
         else {
@@ -4713,7 +5074,18 @@ export function autopilot(gs) {
     }
 
     // station: hold mid-lead, never drift into the grinder, never board the hull
-    const want = gs.camX + ((p1 && p1.dyingT === 0) || (dk && dk.dyingT === 0) ? 52 : 62)
+    let want = gs.camX + ((p1 && p1.dyingT === 0) || (dk && dk.dyingT === 0) ? 52 : 62)
+    // #11116 the belly's close-range law: the plating only bleeds close in —
+    // while the belly stands the brain closes to inside the window (the clamp
+    // at compiler.x - 24 is the far wall; 110 leaves the mid-lead reach).
+    // Tail-worn the widened window already covers the mid-lead station, so the
+    // shell flips the geometry (#8117 made literal) and the station need not
+    // move. The core's duel is fought from the mid-lead station: the charged
+    // shot flies right whatever the distance.
+    if (compiler && compiler.dyingT === 0 && compiler.bottom.hp > 0) {
+        const worn = gs.pod && gs.pod.mount === 'tail' && gs.pod.state === 'attached'
+        if (!worn) want = gs.camX + 110
+    }
     pad.right = px - want < -5
     pad.left = px - want > 5
     if (px - gs.camX < 26) { pad.right = true; pad.left = false }
@@ -4721,6 +5093,7 @@ export function autopilot(gs) {
     if (p2 && p2.dyingT === 0 && p2.x - px < 80) pad.right = false
     if (dk && dk.dyingT === 0 && dk.x - px < 80) pad.right = false // #2911
     if (warship && warship.dyingT === 0 && warship.x - px < 80) pad.right = false // #11116: never board the hull — the clamp is the law, the brain just never asks to break it
+    if (compiler && compiler.dyingT === 0 && compiler.x - px < 80) pad.right = false // #11116: never board the stack — and the belly's close station (110 from the face) never asks to break it
 
     // trigger discipline: #9087 the vulcan hold drinks in silence, so the brain
     // pays the trade-off the way the cabinet's pilot does — a closing threat
@@ -4735,6 +5108,21 @@ export function autopilot(gs) {
             : lane.risk > 18 ? s.charge < CFG.vulcanMin : s.cd <= 0 && !gs.aHeld
     }
     else pad.a = true // the twin has no charge to price — the hold streams
+
+    // #11116 the core's duel: charged or nothing — the last weak point answers
+    // to the charged shot alone, so the brain holds the drink and releases the
+    // bite only from the core's own row (the release fires from where the hull
+    // IS; a bite loosed off the row spends itself on the plating). The hold is
+    // silent — the trade-off the original prices — and while the belly's aimed
+    // rounds close in the lane field's risk and the keep-out still own the
+    // vertical: the ship slips off the line, holds the drink, and returns to
+    // the row to loose. Wave and double have no charge to price — they pass
+    // the gate the way the cabinet always let them: the clock runs out.
+    if (compiler && compiler.coreAt && compiler.coreHp > 0 && compiler.dyingT === 0 && (s.weapon === 'vulcan' || s.weapon === 'laser')) {
+        const onRow = Math.abs(py - COMPILER.core.y) <= 8
+        const armed = s.weapon === 'laser' ? s.charge >= POD.laserMin : s.charge >= CFG.vulcanMin
+        pad.a = !(armed && onRow)
+    }
 
     // #8117 the lesson the cabinet teaches: the mob from behind is answered from
     // behind. While a crawler holds the field, WEAR the shell at the tail — its
@@ -4841,6 +5229,19 @@ export function stateHash(gs) {
         for (let i = 0; i < 2; i++) mix(wsv.engines[i]) // the flame curtains ride the hash — their windows are the shield's truth
         for (let i = 0; i < 4; i++) mix(wsv.turrets[i])
         mix(wsv.dyingT)
+    }
+    mix(gs.compiler ? 1 : 0) // #11116: the road's escalator is sim truth
+    if (gs.compiler) {
+        const cp = gs.compiler
+        mix(cp.t); mix(cp.top.hp); mix(cp.top.lidT)
+        mix(['closed', 'opening', 'open', 'closing'].indexOf(cp.top.lid)) // the phase itself rides the hash — lengths collide
+        mix(cp.mid.hp); mix(cp.mid.ventT)
+        mix(['closed', 'opening', 'open', 'closing'].indexOf(cp.mid.vent))
+        for (let i = 0; i < 2; i++) mix(cp.mid.turrets[i])
+        mix(cp.bottom.hp)
+        for (let i = 0; i < 2; i++) mix(cp.bottom.turrets[i])
+        mix(cp.coreAt); mix(cp.coreHp) // the last weak point's own clock rides the hash
+        mix(cp.dyingT)
     }
     const wg = gs.wing // S4 seat two (null => solo: one mix, old-era shape)
     mix(wg ? 1 : 0)
