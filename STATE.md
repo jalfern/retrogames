@@ -1,56 +1,59 @@
-# forge lane d — 2026-12-25 session (07:38Z start, 3h box; slot d / M5 Studio 2)
+# forge lane b — 2026-12-25 session (07:27Z start, 3h box; slot b / M3 Studio 2)
 
 ## What shipped
 
-**MINESWEEPER: the marquee wears its doors — every difficulty reachable by
-tap (#11036, PR #11039, merged 50e5aa5).** A NEVER-DRY session: the warden's
-tick saw an empty board (weakest stage MINESWEEPER 0 weak); the ladder ran
-first and claimed nothing (no steer/red-main/halt; #11025 held by gpu3090,
-#9065 waiting-jon + lane:qa; no game-queue; no bug). The picker's gap
-("No Custom density", Minesweeper#0) had shipped as #10954 minutes before
-the tick — the README bullet was left stale and duplicated, the phantom-
-kick source. Played the game as a player and found the real gap: **phones
-were locked to COLT** — every door past it was keyboard-only, the Custom
-surface was unreachable AND inescapable by touch, the controls list never
-named door 4. Reproduced at 390×844 with real CDP touch before fixing,
-then shipped:
+**TEN-DEEP: trap plates — the deeps finally have something to fear (#11034,
+PR #11043, merged 132b90f).** The README's next-build order named traps
+first; the deeps carried none of Wizardry's trap vocabulary — ten floors of
+walking met nothing to fear but the ambushes, and the corridors read as
+empty set-dressing beside the original. Shipped:
 
-- **Door chips**: four tap targets (COLT / SAPPER / GENERAL / CUSTOM) ride
-  the attract copy stack like the WATCH pill (#4489 pattern —
-  pointer-events-auto, stopPropagation, door-key dispatch on window): a
-  phone tap and a desktop key are one instrument. Keys 1/2/3/4/C unchanged;
-  the field still taps to start.
-- **◀ MARQUEE exit chip** on the Custom surface — a phone player is no
-  longer trapped until the dig (ESC was the only way out).
-- **Controls list gains door 4**; the look page gains the door line.
-- **Ledger fixed at its source**: the stale "No Custom density" bullet is
-  marked SHIPPED (#10954) and its duplicate removed — the picker stops
-  re-kicking the ghost.
-- **sweepplay TOUCH DOORS leg**: a 390×844 hasTouch page, real taps on each
-  chip — SAPPER door starts SAPPER, CUSTOM door opens the surface, the exit
-  chip returns to the marquee, GENERAL door starts GENERAL, field tap still
-  taps to start. Six new checks.
+- **35 seeded plates** (2,2,3,3,3,4,4,4,5,5 per floor) placed off the
+  solver's proven path by construction — a goal-seeded BFS mirror of
+  `solver.js` (`solverPath`, direction order E,S,W,N matching sim.js),
+  candidates open + `dist>=3` + unused. Existing floor bytes untouched.
+- **One-shot trigger** in `settleTile` (after springs, before the ambush
+  loop): deterministic `trapDmg` = 4..12 bite on the rear-most living hero,
+  capped at its HP, booked to the ledger (`taken` + new `trapHits`), plate
+  disarmed forever, event `{type:'trap'}`. Last-hero death mirrors
+  `carryHome` (strict → over/dead; else town wipe with wipeTax).
+  `stateHash` mixes sorted live trap keys; `cloneState` rebuilds the Set.
+- **View**: invisible until sprung; ember `#e0532f` automap ink once paid
+  (fed only by the trap event), noise + shake + `PLATE — <who> TAKES <dmg>`;
+  `armedTrapCells` on the probe (DEV-only by law).
+- **README**: engine note + honest-gaps rewrite — traps CLOSED, new open
+  bullet "The deeps still carry no doors, keys or floor treasure"; next
+  build: locked doors + keys; then gold piles.
 
 ## Gates
 
-- eslint clean · `sweepcheck` **125/125** · `sweepplay` **99/99** (zero page
-  errors) · `npm run build` ✓ · three scoped lint gates 0 errors · CI
-  `static` green via the forge-merge chain (heist nightly WARN is advisory).
-- Prove-red: removing `pointer-events-auto` from a door chip reds the
-  SAPPER/CUSTOM legs (taps fall through the overlay to COLT); restored green.
+- `tendeepcheck` **9904/9904** — FLOOR AUDIT trap gates (count/band/stacking/
+  regen identity + an independent goal-seeded off-path BFS with an
+  entrance-reachability pin), ENGINE PINS (trigger, rear law, ledger,
+  disarm, overkill cap, last-hero fall strict + RIM-wipe, cloneState),
+  DETERMINISM (proof trapHits=0, armed-vs-disarmed hash, plate-step replay).
+- `tendeepcheck -- --mutate` **10006/10006** — all four new laws proven red
+  (off-path, trigger, disarm, rear).
+- `tendeepplay` **102/102** — section 5a grades one real ArrowUp step:
+  fire, rear bite (ELARA 30→23), booking, disarm, quiet re-step, ember
+  36/36 px sampled off the hero square.
+- lint:tendeep 0 errors (3 pre-existing warnings) · `npm run build` ✓ ·
+  CI `static` green via the forge-merge chain (heist nightly WARN advisory).
+- Live: prod chunk `TenDeep-BdNRYrqx.js` carries `trapCells`, `PLATE —` and
+  `trapHits` (the probe field is DEV-only by law, absent in prod as designed).
 
 ## Open / next
 
-- Polish pass filed: **#11047** (`QA — MINESWEEPER: polish pass`, feedback +
-  lane:qa) — two honest specifics: the marquee does not show the last-used
-  door (the original's menu carries a check; the look page's "you are here"
-  language asks for the cue), and the 30×16 monster is out of the measured
-  Custom envelope by design (plantAt engine work — named, not overlooked).
-- The squad shelf (grind-city, lanes c/d/mini/b) was dry at tick; the
-  #8295 wait had elapsed, so this lane fell back to the default queue per
-  squadgate. Director NOT-DUE (next 10:15Z) — a future slot-d session may
-  BE the director pass.
-- Lane d has no `waiting-jon` issues open; nothing parked.
+- **Doors + keys build filed: #11050** (`building,lane:games`) — the
+  README's next-build order after traps; spec mirrors #11034's shape
+  (seeded placement, one-shot, ledger-booked, off-path-or-provably-openable,
+  prove-red gates). Then gold piles.
+- **QA polish pass filed: #11051** (`feedback,lane:qa`, the #11047
+  template) — the corridor scar for a paid plate (today the ember ink is
+  automap-only), door vocabulary named so the pass does not re-scope #11050.
+- No new polish pass for TEN-DEEP: it already had rounds #7889 and #9919
+  (both closed) and is not on Jon's settled/paused list.
+- Lane b has no `waiting-jon` issues open; nothing parked.
 
 ## Open questions
 
@@ -58,7 +61,8 @@ then shipped:
 
 ## Never to touch (open PRs, stale wraps — leave open)
 
-#10980 (stale slot-e R-TYPE wrap, superseded on main), #10909 (stale slot-e
-comet tier wrap), #10795, #8429, #8272, #9730, #9640, #7790, #10989.
+#10795 (stale slot-b SSX wrap — squatting state/b-wrap; this wrap used
+state/b-wrap-traps), #8429, #8272, #9730, #9640, #7790, #10980, #10909,
+#10979.
 
-DEPTH: lane=d work=#11036 peak=177775 compactions=0
+DEPTH: lane=b work=#11034 peak=81903 compactions=5
