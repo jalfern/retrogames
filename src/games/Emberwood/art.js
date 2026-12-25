@@ -867,25 +867,48 @@ export function makeTextures() {
         seg: (() => {
             const [c, g] = mk(16, 16)
             g.clearRect(0, 0, 16, 16)
-            g.fillStyle = '#4a2418'; g.beginPath(); g.arc(8, 8, 7, 0, 7); g.fill()
+            // #11080 polish pass: the plate must READ at play scale — the
+            // renderer yaws it onto the spine tangent, so the spine runs along
+            // the texture x: the keel is a horizontal ridge (one lit row over
+            // one shadow row), and the visible tail-side edge wears a dark rim
+            // with a thin amber catch-light, so every overlapping plate throws
+            // one crisp arc and the band stops reading as a rope.
+            g.fillStyle = '#24100a'; g.beginPath(); g.arc(8, 8, 7, 0, 7); g.fill()
             g.fillStyle = '#6e3a2a'; g.beginPath(); g.arc(8, 8, 6, 0, 7); g.fill()
-            g.fillStyle = '#8f4e33'; g.fillRect(7, 2, 2, 12)
-            g.fillStyle = '#5c2f1f'
-            g.fillRect(3, 5, 2, 2); g.fillRect(11, 5, 2, 2)
-            g.fillRect(3, 9, 2, 2); g.fillRect(11, 9, 2, 2)
-            g.fillStyle = '#b06a3e'; g.fillRect(7, 2, 1, 12)
+            g.fillStyle = '#8f4e33'; g.fillRect(5, 5, 8, 6) // head-side crown, mostly shingled under the next plate
+            g.fillStyle = '#cf8050'; g.fillRect(3, 6, 11, 1) // keel, lit row
+            g.fillStyle = '#3a1e14'; g.fillRect(3, 9, 11, 1) // keel, shadow row
+            g.fillStyle = '#24100a'; g.fillRect(2, 5, 1, 6) // tail-side shingle rim
+            g.fillStyle = '#e09a5a'; g.fillRect(3, 5, 1, 6) // ...and its catch-light
             return c
         })(),
         segB: (() => {
             const [c, g] = mk(16, 16)
             g.clearRect(0, 0, 16, 16)
-            g.fillStyle = '#4a2418'; g.beginPath(); g.arc(8, 8, 7, 0, 7); g.fill()
+            g.fillStyle = '#24100a'; g.beginPath(); g.arc(8, 8, 7, 0, 7); g.fill()
             g.fillStyle = '#73402c'; g.beginPath(); g.arc(8, 8, 6, 0, 7); g.fill()
-            g.fillStyle = '#96543a'; g.fillRect(7, 3, 2, 10)
-            g.fillStyle = '#ff9a3c'; g.fillRect(7, 7, 2, 2)
-            g.fillStyle = '#5c2f1f'
-            g.fillRect(4, 4, 2, 2); g.fillRect(10, 4, 2, 2)
-            g.fillRect(4, 10, 2, 2); g.fillRect(10, 10, 2, 2)
+            g.fillStyle = '#96543a'; g.fillRect(5, 5, 8, 6)
+            g.fillStyle = '#d98a4a'; g.fillRect(3, 6, 11, 1)
+            g.fillStyle = '#3a1e14'; g.fillRect(3, 9, 11, 1)
+            g.fillStyle = '#ff9a3c'; g.fillRect(7, 7, 2, 2) // ember vent in the keel
+            g.fillStyle = '#24100a'; g.fillRect(2, 5, 1, 6)
+            g.fillStyle = '#e8a866'; g.fillRect(3, 5, 1, 6)
+            return c
+        })(),
+        tip: (() => {
+            const [c, g] = mk(16, 16)
+            g.clearRect(0, 0, 16, 16)
+            // #11080: the tail ends in a spine point, not a blunt disc — a
+            // wedge converging tail-ward (-x; the renderer's +x is head-ward),
+            // keel light over shadow, the point pixel catching the dusk.
+            for (let x = 2; x <= 13; x++) {
+                const hh = Math.max(0, Math.floor((x - 2) * 0.5))
+                g.fillStyle = '#24100a'; g.fillRect(x, 8 - hh - 1, 1, hh * 2 + 3)
+                if (hh > 0) { g.fillStyle = '#6e3a2a'; g.fillRect(x, 8 - hh, 1, hh * 2 + 1) }
+            }
+            for (let x = 6; x <= 13; x++) { g.fillStyle = '#cf8050'; g.fillRect(x, 7, 1, 1) }
+            for (let x = 8; x <= 13; x++) { g.fillStyle = '#3a1e14'; g.fillRect(x, 9, 1, 1) }
+            g.fillStyle = '#ffd27a'; g.fillRect(2, 8, 1, 1)
             return c
         })(),
     }

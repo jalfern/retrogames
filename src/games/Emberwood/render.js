@@ -1826,7 +1826,9 @@ void main(){
             const pb = wyrm.seg[Math.min(wyrm.seg.length - 1, si + 1)] || p
             tailLive++
             t.mesh.visible = true
-            setTex(t, i % 2 ? 'wyrm/segB' : 'wyrm/seg')
+            // #11080: the last two plates wear the spine point — the tail
+            // ends in a tip instead of a blunt disc.
+            setTex(t, i >= tailPool.length - 2 ? 'wyrm/tip' : (i % 2 ? 'wyrm/segB' : 'wyrm/seg'))
             // orient along the spine tangent in screen space (FX mirrors x);
             // the plate is head-tail symmetric so the sign of the tangent is free
             const tx = FX(pa.x) - FX(pb.x)
@@ -1838,7 +1840,10 @@ void main(){
             // are 3 ticks apart); a diving wyrm presses the front plates down
             // and the ripple runs back along the body
             const spd = Math.hypot(p.x - pb.x, p.y - pb.y) / 3
-            const taper = 1 - i * 0.038
+            // #11080: curved taper — the mid-tail keeps its weight and the
+            // last plates narrow fast into the point, so the silhouette ends
+            // in a tip instead of a blunt band (the rope read).
+            const taper = 1 - 0.78 * Math.pow(i / (tailPool.length - 1), 1.5)
             t.mesh.scale.set(taper * (1 + Math.min(0.16, spd * 0.16)), taper * (1 - Math.min(0.22, spd * 0.2)), 1)
             t.mesh.position.set(FX(p.x), p.y, 7.4 - i * 0.17 + Math.min(1.1, spd * 1.3) * (1 - i / tailPool.length))
             const wl = probeLight(p.x, p.y, dark)
