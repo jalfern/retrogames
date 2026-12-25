@@ -1071,6 +1071,39 @@ paints the month-name comparison on the strip verbatim, serial-free (134/134).
    static marks, trap never familiar, phone scale unmeasured — is fully
    answered; the crowd-polish tail of #2087 remains open QA work.
 
+- **SCOUT ROUND 1 (2026-12-25, slot e) — the phone pad rules the booth TWICE
+  per tap:** a tap on a control-pad chip fires the pad's synthetic key and,
+  through the window-level pointer listener, the booth's own left/right stamp
+  zones as well: one touch rules the head at the counter and a second, often
+  conflicting call on the head behind — measured at 390×844 with real touch,
+  every chip tap advanced two entrants and struck legal papers (an ADMIT tap
+  also stamped DENY). The wrapper chrome rides the same leak: a PAUSE tap
+  stamped the booth. The desktop legs never touch the path — real keys rule
+  once, and the harness phone leg calls runDay() with zero touch events.
+- **SCOUT ROUND 1 — the scale dial switches heads mid-read:** while the ruled
+  entrant's stamped passport is still pinned on the desk, the dial already
+  shows the NEXT head's weight (measured seed 0 day 1: ANJA PALIN's passport
+  reads WEIGHT 81KG, the dial 75KG through the stamp hold) — the game's truth
+  instrument disagrees with the papers in your hands at the exact moment a
+  player double-checks the call.
+- **SCOUT ROUND 1 — the original's search verb has no port:** Papers, Please
+  (Lucas Pope, 2013) lets the inspector order a body search and the guards
+  frisk the head for contraband (a gun, drugs, forbidden goods); here every
+  trap is paper — no contraband, no search, no guards' hands. A player of the
+  original reaches for a search button on entrant one.
+- **SCOUT ROUND 1 — no interrogation:** the original lets you question a head
+  about a discrepancy and watch the answer, the hesitation, the lie; here
+  entrants mutter on their own schedule and a wrong paper gets no second
+  question.
+- **SCOUT ROUND 1 — the purse has no face:** rent, soup and heat print on the
+  night slip, but the family never appears — no home, no hungry son, no cold
+  apartment between days; the original's stake is a family you see, not a
+  balance line.
+- **SCOUT ROUND 1 — the week ends on one card:** a win is a single stats line
+  over the booth and a loss a single line; the original's endings are scenes
+  (what becomes of you, the purse, the neighborhood), and the callback arc's
+  witnesses get no farewell.
+
 ## THE NEIGHBOURHOOD AGES (#2080)
 
 - **Marks age on returns.** A regular seen again later in the week carries
