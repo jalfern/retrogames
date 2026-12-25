@@ -34,6 +34,30 @@ for (const [id, scr] of Object.entries(SCREENS)) {
 }
 ok(spanBad === 0, 'every edge leads somewhere and spans line up with the far side')
 
+// ---- 1b. every overworld edge is a mirror pair (#11245) ----------------------
+// §1 proves a return edge EXISTS; it cannot prove the return edge points back
+// to the screen you left. SHOP YARD's north exit used to point at LAKE SHORE
+// (0,0) while WEST FOREST's south exit pointed at SHOP YARD (0,2) — walking
+// north out of the yard silently skipped the forest you came from. The pair
+// contract: A→B in direction d means B's opposite edge must say `.to === A`.
+{
+    const OPP = { up: 'down', down: 'up', left: 'right', right: 'left' }
+    let wrong = 0
+    for (const [id, scr] of Object.entries(SCREENS)) {
+        for (const d of ['up', 'down', 'left', 'right']) {
+            const e = scr[d]
+            if (!e) continue
+            const back = SCREENS[e.to] && SCREENS[e.to][OPP[d]]
+            if (!back || back.to !== id) {
+                wrong++
+                console.log('  mirror pair broken:', id, d, '->', e.to,
+                    back ? `but ${e.to} ${OPP[d]} -> ${back.to}` : `and ${e.to} has no ${OPP[d]} edge`)
+            }
+        }
+    }
+    ok(wrong === 0, 'every overworld edge returns to the screen it came from (mirror pairs)')
+}
+
 // GRAPH covers what walk-state says: interiors reachable through data refs
 for (const [id, scr] of Object.entries(SCREENS)) {
     if (scr.cave) ok(!!INTERIORS[scr.cave.to], `${id} cave -> ${scr.cave.to} exists`)

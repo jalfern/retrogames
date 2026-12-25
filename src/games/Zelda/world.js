@@ -211,7 +211,11 @@ export const SCREENS = {
             '....,.f.........',
             '................',
         ],
-        up: { to: '0,0', cols: [6, 6] },
+        // #11245: the north exit mirrors WEST FOREST's south exit (cols [6,6]
+        // both sides). It used to point at 0,0 LAKE SHORE, so walking north
+        // out of the yard skipped the forest you came from and landed on the
+        // lake shore — a broken mirror pair, not a shortcut.
+        up: { to: '0,1', cols: [6, 6] },
         right: { to: '1,2', cols: [3, 10] },
         shop: { to: 'SHOP', at: [5, 1] },
         enemies: [

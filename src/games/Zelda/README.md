@@ -182,10 +182,13 @@ player-visible gaps; the top one was **built the same session**.
   the boss room and the win check reads the tile only — never
   `flags.bossDead`. You can walk in, sidestep the dragon, and win without
   a swing.
-- **SHOP YARD's north exit skips WEST FOREST.** `0,1` down → `0,2`, but
-  `0,2` up → `0,0` (LAKE SHORE): the mirror pair is broken, so walking
-  north out of the shop yard lands on the lake shore instead of the forest
-  you came from.
+- ~~SHOP YARD's north exit skips WEST FOREST.~~ — **CLOSED (#11289):**
+  `0,2` `up` pointed at `0,0` (LAKE SHORE) while `0,1` `down` pointed at the
+  yard — walking north out of the shop yard silently skipped the forest you
+  came from. The exit now targets `0,1`, mirroring `cols: [6, 6]` both sides.
+  zeldacheck §1b pins the mirror-pair contract for every overworld edge (A→B
+  in direction d ⇒ B's opposite edge says `.to === A`) — the §1 span check
+  alone could prove a return edge existed, never that it pointed back.
 - **No items beyond sword, bombs and keys.** No bow/arrows, candle, raft,
   recorder, ladder or boomerang; no sword upgrades (wooden → white →
   magical); keys are the small key only (#11282) — no big key, no master
