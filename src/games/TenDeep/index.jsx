@@ -1401,6 +1401,10 @@ const TenDeepGame = () => {
                 ? (gs.town.b ? (gs.town.b === 'T' && gs.town.cand ? '↑↓ paper · ←→ way · R reroll · SPACE accept · L leave' : '↑↓ hero · ←→ service · SPACE buys · L leave') : '')   // #5368: the cue lives on the street strip, not twice
                 : gs.mode === 'combat' ? `SPACE attack · G guard · F ${pickSpell('dmg') ? SPELLS[pickSpell('dmg')].name : 'no fire'} · H ${pickSpell('heal') ? SPELLS[pickSpell('heal')].name : 'no heal'} · P drink · L flee` : 'ARROWS walk · SPACE use · P potion'
             if (h.dir) h.dir.textContent = ['EAST', 'SOUTH', 'WEST', 'NORTH'][gs.dir]
+            // #11017: the street strip yields the top band indoors — the room
+            // paints its own title/sign there and the strip was redundancy over
+            // it (garbled double text at the semi-transparent box).
+            if (h.row) h.row.style.display = gs.mode === 'town' && gs.town.b ? 'none' : ''
             // keep the pad's B verb honest with the mode (#1275): DRINK in the
             // corridor, LEAVE in a building, DESCEND on the street, fire/GUARD
             // in battle. React only re-renders when the verb actually changes.
@@ -1797,7 +1801,14 @@ const TenDeepGame = () => {
                 style={{ imageRendering: 'pixelated', display: play ? 'block' : 'none', width: '162px', height: '144px', left: 'var(--dt-left, 0.75rem)', bottom: 'var(--dt-bottom, 0.75rem)' }} />
 
             <div style={{ zIndex: 2 }} className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
-                <div className="absolute flex items-center gap-3 text-white font-mono text-xs" style={{ top: 'var(--dt-top, 5rem)', left: 'var(--dt-left, 0.75rem)', right: 'var(--dt-right, 0.75rem)' }}>
+                {/* #11017 scout: inside a building the canvas owns the top band
+                    (its own title + sign at y0..16) and the DOM strip below was
+                    pure redundancy — its cue line already goes empty indoors
+                    (#5368), POTIONS/PURSE repeat the room footer, FACING is a
+                    street cue. The semi-transparent strip over the canvas title
+                    read as garbled double text on every interior, so indoors the
+                    strip hides and the room's own header carries the frame. */}
+                <div data-deep-hud="row" className="absolute flex items-center gap-3 text-white font-mono text-xs" style={{ top: 'var(--dt-top, 5rem)', left: 'var(--dt-left, 0.75rem)', right: 'var(--dt-right, 0.75rem)' }}>
                     {/* #7881: the mode cue rides INSIDE the floor box, on its
                         own line under the map name. As an ml-auto member of
                         the status row it was pushed into the top-right chrome
