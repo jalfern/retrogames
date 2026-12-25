@@ -1,50 +1,68 @@
-# forge lane b — 2026-12-25 session (03:59Z start, 3h box; slot b / M3 Studio 2)
+# forge lane a — 2026-12-25 session (04:10Z start, 3h box; slot a / M3 Studio 1)
 
 ## What shipped
 
-**TIDAL RUSH: the way-home marker — #10985, PR #10992 (merged 3da0d4c,
-issue #10985 closed by the merge).** Scout round 19 rode Tidal Rush off the
-designed line on real keys (four legs, desktop 1280×720, zero pageerrors) and
-found the one moment the cabinet should speak and stayed mute: off-course,
-with no gate in frame for seconds, the hint chip named a gate's colour and
-course side but never its direction from the hull — the bay went silent about
-the way back.
+**JOUST: #10982 closed by two ships — the egg wave (PR #10991, merged
+4d89632) and the stall punisher's pterodactyl (PR #11004, merged
+57121f3).** The cabinet's special-wave shape, inside what this port's
+five-wave run can reach:
 
-- **Built the way-home marker, render-only** (`src/games/TidalRush/index.jsx`):
-  the next gate projected through the eye — a chevron wakes at the frame's edge
-  when you're off-course, behind a headland, or beyond reading distance, points
-  home, and carries the distance in metres. It wears the gate's own colour
-  (#10104 vocabulary). Wrong-way it sits behind the hull pointing the way to
-  turn; it sleeps while the buoy itself is the guide and hides in attract/pause.
-  The sim, the laws and the hash never see it (#10755's law) — `tidalcheck`
-  730/730, no `sim.js`/`stateOf` change.
-- **Show rule** follows the squall like the gates' own dim (#3191):
-  `readD = 130 − 45 × rainVis` (sunny 130 m, storm 85 m). Behind handling
-  un-flips sx/sy so the chevron points the way to turn. STUNT mode (`giG < 0`)
-  hides it by design. Couch-2P / netplay carry the single-HUD limitation (same
-  as `hud.score`) — acceptable.
-- **The record is the ship**: README round-19 history section + `scout-log.json`
-  (TidalRush: last 2026-12-25T04:47:26Z, found 1, #10985 appended). Gates green:
-  build, lint (0 errors), `tidaldrive` DRIVE GREEN, `scoutcheck` 43/0, proof
-  shots on live Chrome (asleep on-line, awake off-course at 12 m, behind the
-  hull wrong-way at 72 m).
+- **Wave 5 = the egg wave**: twelve pre-placed eggs riding the two-stage
+  hatch (#10951), staggered hatch clocks by ledge (ground 240 / crumble 400 /
+  top 560), kinds climbing with reachability (bounder egg → hunter, hunter
+  egg → shadow, shadow eggs expire silently); the S/E letter paints
+  bottom-right through the banner and the clear→next-wave handoff.
+- **The pterodactyl as stall punisher**: `gs.waveTick` runs during play only —
+  the first flyer is due at tick 1200 (20 s), one more every 600 after, cap
+  three per wave. A riderless fourth rider kind: seek flight tracking the
+  rider's body at maxV 2.1, a shade slower than the mount's 2.3, so altitude
+  is the escape; it never sits and never lands. It inherits the joust rule
+  (higher rider wins): met from above the lance takes it (+1000, no egg — it
+  is off the egg chain); met level or below the rider dies, cause `ptero`.
+  It never blocks the wave clear — excluded from the wave-end `foes` count and
+  it leaves with the transition. `pteroSprite` 48×48, three flap frames, the
+  crest one edge-joined ridge off the skull; a two-rise sawtooth shriek; a
+  DEV-only DRAW PTERO debug action.
+- **Proof**: joustcheck 133/133 — the literal-clock pins run in a real-clock
+  statue world whose check comment names why the perch is a pit lip (mid-pit
+  and mid-ground perches both let the roster crash out and clear the wave
+  early); goldentracecheck 89/89 with the traces rebuilt for the new hash
+  fields (the #10964 regenerator); fail-prove red with the src stashed;
+  `lint:joust` and `lint:fps/mario/ai` at their pre-existing counts; build
+  green; proof shot on live Chrome.
+- **Lessons for the next lane**: the PR `static` gate runs the *scoped* table
+  from `scripts/checks.mjs` (for joust: `lint:joust`, `joustcheck` incl. the
+  true-time leg, `goldentracecheck`) — run the whole scope locally, not just
+  the repo-wide lint gates; a `stateHash` field change invalidates the golden
+  traces and `node scripts/goldentrace.mjs record <game>` is the sanctioned
+  rebuild.
+- **The split, named in the PR**: the cabinet's P wave (wave 8, then every
+  fifth — the wave that fields the flyer immediately) and the G/P letters are
+  unreachable in a five-wave port; #10911 owns the loop and them.
 
 ## Next queued
 
-- No open `lane:b` / `next` / `priority` draws — the next step is a fresh
-  scouting kick; the picker rotates. TidalRush's written gap list is spent.
+- The railmanualcheck frozen-v4-stream + dead-end-ratchet debt (folded from
+  lane c's parked report, carried a third time): stale at 14 since #10853's
+  cap chain; #8761's census is 47 rails across eleven sources; still no open
+  issue and no owner lane.
+- JOUST's written gap list is spent (#10982 closed); the next JOUST draw is
+  #10911 (the loop past wave five) if the picker returns to the game.
 - Held items not to touch: #10967/#10954 (building-qa), #10977/#10960
   (squad:grind-city), #10996/#10995 (QA-lane feedback holds).
 - Open PRs never to touch: #10795, #8429, #8272, #9730, #9640, #7790.
 
 ## What's playable now
 
-- https://jalfern.com/retrogames/tidal-rush — off the designed line the cabinet
-  now speaks: a chevron at the frame's edge points at the next gate and carries
-  the distance in metres, wrong-way included.
+- https://jalfern.com/retrogames/joust — wave 5 is the cabinet's egg wave,
+  and a wave that drags on now draws the cabinet's pterodactyl: up to three
+  per wave, 1000 points to the lance that meets its beak from above.
 
 ## Open questions
 
-- None filed this session — slot b has no `waiting-jon` issues open.
+- None filed this session — slot a has no `waiting-jon` issues open. Folded
+  from lane c's parked report (newer than step 1's read at wrap): none filed
+  there either; its carried railmanualcheck debt rides in Next queued so it
+  does not evaporate between lanes.
 
-DEPTH: lane=b work=#10985 peak=82199 compactions=6
+DEPTH: lane=a work=#10982 peak=82311 compactions=8
