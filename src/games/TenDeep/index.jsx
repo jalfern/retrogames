@@ -856,6 +856,12 @@ const TenDeepGame = () => {
         // presentation-only combat feedback (never in gs/stateHash): a bolt on a
         // cast, sparkles on a heal, a dissolve + XP floater on a kill.
         const fxList = []
+        // #11034 — plates the column has SPRUNG on this floor visit, keyed
+        // "floor,x,y". Presentation-only (the sim keeps its own armed set);
+        // the automap inks a cell only after its plate has fired, so the map
+        // never spoils a plate before the boot lands on it. Cleared on descend
+        // and on a fresh run.
+        const sprungPlates = new Set()
         // combat staging (presentation-only, never in stateHash): the ambush
         // group slides in from the right — 300 ms per mob + 70 ms stagger,
         // ease-out — and under the crown the banner pulses while the field
@@ -919,7 +925,11 @@ const TenDeepGame = () => {
                 else if (e.type === 'victory') { audioController.playSweep(500, 1600, 0.7, 'square', 0.08); say(e.boss ? '' : 'BATTLE WON') }
                 else if (e.type === 'pickup') { audioController.playTone(880, 0.09, 'square', 0.05); say('A POTION!') }
                 else if (e.type === 'spring') { audioController.playSweep(240, 640, 0.4, 'sine', 0.06); say('THE SPRING RESTORES YOUR POWER') }
-                else if (e.type === 'descend') audioController.playSweep(600, 120, 0.6, 'triangle', 0.08)
+                // #11034 — the plate fires under the rear of the column: a dry
+                // snap, a shake, and the tile is inked on the automap from here
+                // on (hidden until sprung — the ink is earned, never given).
+                else if (e.type === 'trap') { audioController.playNoise(0.16, 0.08); shake = 6; say(`PLATE — ${e.who} TAKES ${e.dmg}`); sprungPlates.add(`${gs.floor},${e.x},${e.y}`) }
+                else if (e.type === 'descend') { audioController.playSweep(600, 120, 0.6, 'triangle', 0.08); sprungPlates.clear() }
                 else if (e.type === 'bump') { audioController.playTone(90, 0.05, 'square', 0.05); shake = 3; bumpFade = 12 }
                 else if (e.type === 'fled') audioController.playSweep(500, 150, 0.3, 'square', 0.06)
                 else if (e.type === 'noback') say('THERE IS NO FLIGHT FROM THE KING')
@@ -1380,6 +1390,15 @@ const TenDeepGame = () => {
                 g.fillStyle = '#ff5252'; g.fillRect(gs.map.throne.x * C, gs.map.throne.y * C, C, C)
             }
             for (const t of gs.springs) if (gs.explored.has(t)) { g.fillStyle = '#2e6fd8'; g.fillRect((t % SIZE) * C, Math.floor(t / SIZE) * C, C, C) }
+            // #11034 — sprung plates: ember squares on the tiles the column has
+            // paid. Only ever written from the trap event (handleEvents), never
+            // from the sim's armed set — an armed plate is invisible ink.
+            for (const key of sprungPlates) {
+                const [f, x, y] = key.split(',').map(Number)
+                if (f !== gs.floor || !gs.explored.has(y * SIZE + x)) continue
+                g.fillStyle = '#e0532f'
+                g.fillRect(x * C, y * C, C, C)
+            }
             // the hero: amber square + a barrel of facing
             const hx = gs.x * C, hy = gs.y * C
             g.fillStyle = '#ffd54f'; g.fillRect(hx, hy, C, C)
@@ -1434,7 +1453,7 @@ const TenDeepGame = () => {
             const pin = seedFromQuery()
             gs = makeRun(pin != null ? { townSeed: pin >>> 0 } : {})
             runSeed = gs.townSeed
-            walkHist.length = 0; cut = null; windWas = 0   // #1756: a new outing starts at the west end
+            walkHist.length = 0; cut = null; windWas = 0; sprungPlates.clear()   // #1756: a new outing starts at the west end; #11034: no plate stays sprung across runs
             evLog.length = 0
             watchingRef.current = false; setWatching(false) // #1637 a new company starts in your hands
             setMode('play')
@@ -1680,6 +1699,10 @@ const TenDeepGame = () => {
                         return n
                     })(),
                     springCells: [...gs.springs].map((t) => [t % SIZE, (t - (t % SIZE)) / SIZE]),
+                    // #11034 — the plates still ARMED on this floor (the sim's
+                    // own live set): the harness walks to one and steps on it
+                    // with a real key, the way a person would.
+                    armedTrapCells: [...gs.traps].map((t) => [t % SIZE, (t - (t % SIZE)) / SIZE]),
                     throneNear: !!(gs.map && gs.map.throne && Math.hypot(gs.map.throne.x + 0.5 - gs.x, gs.map.throne.y + 0.5 - gs.y) < 7),
                     padB: padB(gs, gs.mode === 'combat' ? pickSpell('dmg') : null),
                     automapCursor: [gs.x * 6, gs.y * 6],

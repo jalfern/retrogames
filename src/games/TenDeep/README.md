@@ -91,7 +91,11 @@ stat you pick at the bench.
 - `town.js` — the RIM's services table and price keys; `serviceHeroOk` also
   answers the vacant-slot rule (dead, or freshly POSTed and awaiting paper).
 - `dungeon.js` — seeded floors; supplies and ambushes are PLACED tiles, so
-  slack deletes are physical tile removals.
+  slack deletes are physical tile removals. Traps (#11034) are placed too,
+  but deliberately OFF the solver's proven path (a goal-seeded BFS mirror of
+  `solver.js`), so no plate ever enters a campaign proof; 2–5 plates a floor,
+  `trapDmg` = `4 + (imul hash % 9)` — deterministic per cell, a fixed 4..12
+  bite no RNG can inflate.
 - `solver.js` — the autopilot AND the proof: BFS-to-stairs, never dodges
   ambushes, drinks only when dry (full party walks on — otherwise a spring
   tile is a deadlock). The attract demo drives this live, so the demo is the
@@ -289,15 +293,19 @@ npm run dev && npm run tendeepplay   # headless Chrome, real key events,
   now hides the strip (`data-deep-hud="row"`) whenever `mode === 'town' &&
   town.b`; street, corridor and combat keep it. tendeepplay pins both halves
   (hidden indoors, back on the street).
-- **The deeps carry none of the original's dungeon vocabulary.** Wizardry
-  (Apple II, 1981) put traps, locked doors and keys and floor treasure in
-  every corridor; TEN-DEEP's floors hold only walls, torches, roaming packs,
-  springs, potions and the stairs — ten deeps of walking meet nothing to
-  fear, unlock or find but the ambushes, and the corridors read as empty
-  set-dressing beside the original. Next build: traps first (seeded placed
-  tiles, one-shot, ledger-booked damage, disarmed on trigger, placed off the
-  solver's proven path so the campaign and the slack rule stand); then
-  locked doors + keys; then gold piles.
+- ~~The deeps carry none of the original's dungeon vocabulary~~ **TRAPS
+  CLOSED by #11034**: Wizardry (Apple II, 1981) put traps, locked doors and
+  keys and floor treasure in every corridor; the plates are in now — 2–5
+  seeded a floor, placed off the solver's proven path so the campaign and the
+  slack rule stand untouched, one-shot, ledger-booked damage on the rear of
+  the column, ember-inked on the automap once sprung, silent on the re-step.
+  `tendeepcheck` pins all four laws (off-path, trigger, disarm, rear) with
+  red mutants; `tendeepplay` grades one real step end to end (fire, rear
+  bite, booking, disarm, ember pixels).
+- **The deeps still carry no doors, keys or floor treasure.** Locked doors +
+  keys and gold piles remain of the original's vocabulary — the corridors
+  have nothing to unlock or find but the ambushes and the plates. Next
+  build: locked doors + keys; then gold piles.
 - **On a phone one tap of the D-pad can walk one tile or two.** The pad's
   touch handler and its compat-mouse handler both arm `dStart` (VirtualControls'
   `dMD` carries no touch guard), so a tap that lands both touchstart and the
