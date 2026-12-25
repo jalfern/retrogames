@@ -554,6 +554,12 @@ export const MUSIC = {
             1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 0, 1, 2, 1, 2,
             1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 1, 2, 0, 1, 2,
         ],
+        // #11090: the intensity layer — an octave sparkle on the downbeats,
+        // original to this build, played only while the bed is lifted.
+        lift: [
+            76, 0, 0, 0, 83, 0, 0, 0, 81, 0, 0, 0, 76, 0, 0, 0,
+            76, 0, 0, 0, 83, 0, 0, 0, 88, 0, 0, 0, 83, 0, 0, 0,
+        ],
     },
     // "NEON ASCENT" — A-minor with a b2 grind under the city lights.
     ssxNight: {
@@ -569,6 +575,12 @@ export const MUSIC = {
         perc: [
             1, 0, 2, 0, 1, 0, 2, 2, 1, 0, 2, 0, 1, 0, 2, 0,
             1, 0, 2, 0, 1, 0, 2, 2, 1, 0, 2, 0, 1, 2, 1, 2,
+        ],
+        // #11090: the intensity layer — the city's high shine, an octave over
+        // the lead's downbeats, original to this build.
+        lift: [
+            81, 0, 0, 0, 87, 0, 0, 0, 84, 0, 0, 0, 0, 0, 0, 0,
+            81, 0, 0, 0, 87, 0, 0, 0, 88, 0, 0, 0, 84, 0, 0, 0,
         ],
     },
     // "LONG SHADOW" — half-time D-minor slalom for the dusk big-air run;
@@ -586,6 +598,12 @@ export const MUSIC = {
         perc: [
             1, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 2, 0, 1, 0,
             1, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 2, 0, 0, 1, 0,
+        ],
+        // #11090: the intensity layer — a low warm fifth under the dusk bed
+        // (the lead's downbeats an octave down), original to this build.
+        lift: [
+            62, 0, 0, 0, 0, 0, 0, 0, 67, 0, 0, 0, 0, 0, 0, 0,
+            62, 0, 0, 0, 0, 0, 0, 0, 69, 0, 0, 0, 0, 0, 0, 0,
         ],
     },
     // EMBERWOOD (#781) — two ORIGINAL beds for the Cinder Vale, composed for
@@ -1729,7 +1747,7 @@ class AudioController {
         if (!P) return
         if (this.music && this.music.track === track && this.music.playing) return
         this.stopMusic()
-        this.music = { track, step: 0, nextTime: this.ctx.currentTime + 0.06, stepDur: P.step, playing: true, vibrato: null }
+        this.music = { track, step: 0, nextTime: this.ctx.currentTime + 0.06, stepDur: P.step, playing: true, vibrato: null, lift: 0 }
         if (this.pendingStep) { this.music.stepDur = this.pendingStep; this.pendingStep = null }
         this.music.timer = setInterval(() => this._schedule(), 25)
     }
@@ -1741,6 +1759,18 @@ class AudioController {
         if (!(sec > 0)) return
         if (this.music && this.music.playing) this.music.stepDur = sec
         else this.pendingStep = sec
+    }
+
+    // #11090: the bed's intensity level (0..1) — SSX1's soundtrack "adjusts
+    // the intensity of the background music based on the player's current
+    // performance" (Wikipedia, SSX 2000), with the instrument/vocal layers
+    // shifting on big air (GameZero/GameSpot reviews of the time). Opt-in
+    // like `mid` (#3336): a track without a `lift` array schedules
+    // byte-identically to before, and level 0 never schedules the layer.
+    // Audio-only — no render cost, so it is LITE-safe by construction.
+    setMusicLift(level) {
+        if (!(level >= 0)) return
+        if (this.music && this.music.playing) this.music.lift = Math.min(1, level)
     }
 
     _perc(v, t) {
@@ -1783,6 +1813,11 @@ class AudioController {
             // `mid` schedule byte-identically to before.
             const mn = P.mid && P.mid[i]
             if (mn) this._note(f(mn), m.nextTime, m.stepDur * 1.1, 'square', 0.3)
+            // #11090: optional intensity layer — rides the SAME grid pulse as
+            // every other voice (the pulse law: a cue fires on the bed's grid,
+            // never off it), scaled by the bed's lift level.
+            const lv = P.lift && P.lift[i]
+            if (lv && m.lift > 0) this._note(f(lv), m.nextTime, m.stepDur * 1.1, 'triangle', 0.22 * m.lift)
             const pv = P.perc && P.perc[i]
             if (pv) this._perc(pv, m.nextTime)
             m.nextTime += m.stepDur

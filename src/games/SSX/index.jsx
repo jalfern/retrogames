@@ -453,6 +453,11 @@ const SSXGame = () => {
         let camFresh2 = true
         let viewW = 0, viewH = 0
         let musicTrack = null, musicStepT = 0
+        // #11090: the bed's intensity lift (0..1) — landings raise it, big
+        // air raises it to full, the wantBed block decays it (~3 s). SSX1's
+        // soundtrack adjusted its intensity with the player's performance
+        // (Wikipedia, SSX 2000); the tempo grid already rode speed (#780).
+        let musicLift = 0
         let swishT = 0, boostT = 0, crowdT = 0
         let pop = '', popT = 0, popCol = ''
         // #8544: one voice for the callout — text, hold in ticks, and an
@@ -743,6 +748,12 @@ const SSXGame = () => {
                     fig.forEach((r, k) => audioController.playTone(f * r, 0.08, 'square', 0.075 - k * 0.008, k * 0.07))
                     if (e.bigAir) { shake = Math.max(shake, 0.35); audioController.playTone(58, 0.22, 'sine', 0.14); audioController.duckMusic(0.4, 0.4); crowdRoar(e.who, 0.8, 0.035 + Math.min(0.045, e.pts * 0.00003)) }
                     else if (e.impact > 0.25) audioController.playTone(74, 0.16, 'sine', Math.min(0.12, 0.04 + e.impact * 0.1))
+                    // #11090: the bed's intensity follows the performance — a
+                    // landing lifts the added harmony layer (more with the
+                    // chain), a big air lifts it to full; it decays in the
+                    // wantBed block. The original's soundtrack shifted its
+                    // layers on big air (GameZero/GameSpot, 2000-2001).
+                    musicLift = e.bigAir ? 1 : Math.max(musicLift, 0.35 + 0.15 * Math.min(3, e.mult || 1))
                     // #791: the landing throws a powder burst sized by impact —
                     // a soft roller sets off a puff, a hard drop a full cloud.
                     if (e.impact > 0.25) {
@@ -1840,6 +1851,11 @@ const SSXGame = () => {
                 if (track && musicTrack !== track) { audioController.startMusic(track); musicTrack = track }
                 if (track) {
                     audioController.setMusicLevel(screenRef.current === 'attract' ? 0.45 : 1)
+                    // #11090: the lift decays over ~3 s and rides the bed
+                    // every frame — a plain assignment on the music object,
+                    // no scheduled ramp, so no per-frame audio-node spam.
+                    musicLift = Math.max(0, musicLift - ft / 3000)
+                    audioController.setMusicLift(musicLift)
                     if ((musicStepT = (musicStepT + 1) % 24) === 0) {
                         audioController.setMusicStep(MUSIC_STEP[track] * Math.max(0.86, 1 - 0.14 * Math.max(0, p.v - 12) / 26))
                     }
