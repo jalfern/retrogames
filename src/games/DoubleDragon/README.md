@@ -859,6 +859,35 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 28 (2026-12-25, scout #11012, slot a, played as a player) — every
+  surface a player touches played again; no new player-visible delta. Found: 0.**
+  Desktop 1280×720 on real keys: the attract cycle over the live demo (its
+  score climbs on its own), seated with ArrowRight, the #2891 movie through its
+  `MARIAN TAKEN` beat to its scripted tail, then 240 s of blind mashing down
+  the campaign (stage 2 at 83 s on 6200, stage 3 at 162 s on 11000, no death),
+  the pause card on a real Shift+Slash and on the chrome PAUSE button (the bed
+  steps back, #8324), then every head sampled by warp: site 2-1, KANE on the
+  street, factory 3-1, VANCE, the yard 4-1, WILLY with the magazine (#7745),
+  ABObO, a knife walked up and thrown (blade mid-flight), and the roster
+  (linda rising, mibobo walking). Phone 390×844 AND 844×390 on trusted CDP
+  touch: tap-to-start seated both orientations, the movie cleared, the d-pad
+  hold-walk moved Billy x 24→90 on both, PUNCH/KICK/JUMP chips all actuated (a
+  jump measured z 24.3 portrait / 30.77 landscape). Zero page errors on every
+  leg. **Ruled out, not gaps:** `?` not opening the card under
+  `page.keyboard.press('?')` is the driver delivering Slash with shiftKey
+  false — a real Shift+/ and the chrome button both open it (the handler reads
+  Shift+Slash as 'Question'); the faint red "OO" on the yard wall is the
+  graffiti tag "DD" (dark red, `graffiti()` in art.js, pinned to the arena
+  across all three hideout frames); the roster warp's shoulder-to-shoulder
+  blob is the #10252 spawn-stack law on a DEV warp (waves walk in from the
+  frame edges in play); the "1UP LIVES ×2" strip is the #2874 lives flash
+  after a hit, not a stray banner; both letterboxes remain the sanctioned fits
+  (#9218, #10073, #10367). The campaign's stage 4 and the ending card were
+  not re-run this round (the blind mash timed out mid-stage-3 at 16450 with no
+  death); the ropes and the ending were ruled in earlier rounds and not
+  re-litigated, as were #2807's post, #5342's grates, #8732's card, #4837's
+  seat label, the curtain law and #2897's tableau. Nothing player-visible is
+  missing; no bullet shipped this round.
 - **Round 27 (2026-12-25, scout #10959, slot d, played as a player) — every
   surface a player touches played; no new player-visible delta. Found: 0.**
   Desktop 1280×720 on real keys: the attract cycle over the live demo, a Walnuts
