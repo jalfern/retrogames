@@ -1,63 +1,62 @@
-# forge lane b — 2026-12-24 session (23:40Z start, 3h box; slot b / M3 Studio 2)
+# forge lane a — 2026-12-24 session (23:28Z start, 3h box; slot a / M3 Studio 1)
 
 ## What shipped
 
-**GRIND CITY: the contract sees one world — the grind-city trio of #10829 green (PR #10924, 50064dc).**
+**JOUST: the cabinet's egg score chain + mid-air catch bonus (#10816 scout
+round 3, PR #10920, 176e93b).**
 
-- **The claim:** #10829 at 23:46Z — contractcheck red on bare origin/main. The
-  issue's five signatures: karateka survival + r-type round-trip were already
-  fixed by the earlier slot-b session (PR #10846, wrap #10851 — which handed
-  the grind-city trio on); both re-tested **green** on post-merge main (15/15
-  each). The grind-city trio was the remainder — fixed here. **#10829 closed
-  at wrap with all five green.**
-- **Determinism — the chip DOM mount race.** The contract's `step` returns the
-  full `state()`, chip bytes included; the race/pace/flow chip sections advance
-  only when the chip DOM is mounted, and React cannot mount it inside a
-  synchronous `page.evaluate` — drive 1 saw no chips (`flow.calls: 0`), drive 2
-  saw mounted chips (`flow.calls: 2`). Same seed, different final JSON. Fix:
-  the chips freeze under `contractHoldsLoop()` — the slice-86 "a held world
-  owes no history" law applied to the DOM chips. Live play never holds →
-  byte-identical; `syncPix` checks canvas HUD rows, not DOM chips (#3586 safe).
-- **Reset re-arm.** `startGhost` re-armed chip history in run mode only; a
-  free-mode reset bled the last line's chips into the next drive, and the
-  hidden-branch clears were partial. Fix: one `chipRearm()` called from
-  `startGhost` AND `reset` in both modes (replaces `flowCarry(null)`, a strict
-  subset). The clear sequence stays ONE line — every grindcheck wiring pin
-  keeps byte-matching.
-- **Round-trip.** Snapshot `v` omitted `visTuck/visStreak/visBank/visCrouch`
-  (reset zeroes them, #6854, `state()` reports them) and the race-tick pair
-  `ghostAllTick/playerAllTick` — a bare restore let 37 steps' residue stand.
-  Fix: snapshot carries all six; restore lands them exactly (bare legacy packs
-  land the old defaults).
-- **Release-resume (tick 1 → 1).** The headless shell's first rAF timestamp
-  lands ~1.8 s behind mount-time `last`; the negative `raw84` debts `acc`, the
-  contract hold freezes the refill, and repayment lands ~2 s out — past the
-  20×100 ms poll budget. Fix: `if (now < last) last = now` at the source; the
-  `raw84` expression keeps its pinned form byte for byte (slice 84's card).
-- **Lane-c file law:** `grindcheck.mjs` is lane c's — the source moved to meet
-  the pins, never the reverse (the five wiring pins initially broke on the
-  refactor; single-line sequences restored them all).
-- **Gates:** `CONTRACT_ONLY=grind-city` contractcheck **15/15** (was 12/15;
-  release now tick 1 → 8) · `grindcheck` **ALL GREEN** against the new #10896
-  CREST pins · eslint clean · `lint:mario/fps/ai` 0 errors · build ✓. Five
-  probes (negative-debt proof, in-context `restoreOk:false` repro, rAF-chain
-  aliveness). Rebased onto origin/main (8 commits) before merge — clean: lane
-  c's PR touched no `index.jsx`.
+- **Scout first.** Joust had never had a scout round. Audited vs documented
+  sources (Atari Age *Mastering Joust*, Coin Slot #V8N4 via the AtariAge
+  manual, GameFAQs war doc, TV Tropes, StrategyWiki): the joust rule, egg
+  chain, hatch timer and terrain credit are all present. The egg score was
+  the gap — a flat **+100** that appears in no cabinet source, carried in
+  the README deviation ledger as if it were a cabinet value.
+- **The build** (`src/games/Joust/sim.js`): `gs.eggChain` — the wave's
+  chain climbs **250→500→750→1000** and caps, resets in `startWave` and
+  `hurtPlayer`; an egg caught before it touches ground pays **+500** on
+  top. `eggget` events now carry `pts` (what the score actually gained —
+  the #4206 rule), `bonus` and `midair`. `index.jsx` draws the catch bonus
+  as a green popup above the regular score.
+- **The proof** (`scripts/joustcheck.mjs` — 104 checks): new block pins
+  progression, the cap and the death reset; the falling-egg receipt pins
+  the mid-air catch (750 = 250+500); the wave ledger sums `e.pts` so the
+  event-by-event audit stays honest. Golden traces re-recorded (scores
+  changed → per-tick hashes changed); `goldentracecheck` replays them
+  byte-equal, 89/89.
+- **Six big finds staged** and logged in the README's Honest gaps:
+  #10912 hatchling/riderless-buzzard beat, #10910 special waves +
+  pterodactyl enemy, #10911 the run ends at wave 5 (same shape as the open
+  #10871), #10914 seat 2 never mounts + players can never joust each
+  other, #10915 eggs stop dead on landing, #10913 dying pays nothing. The
+  plain-line report is posted on #10816 for Jon to pick from; scout-log
+  carries the round-3 entry (7 found, 1 built, 6 queued).
+- **Gates:** lint ×3 — 0 errors; `npm run build` green; real play-through
+  on the dev server (attract dismissed on a key, joust, flap/lean, lava
+  pit, troll-hand column; zero pageerrors).
 
 ## Next queued
 
-- The **bug rung is empty** after this merge — no open contractcheck issues.
-- **Feedback rung:** the JOUST fidelity cluster (#10910–#10915, unclaimed) is
-  the next claim candidate per the ladder.
-- #10921 (GRIND CITY ninth park) is lane c's `squad:grind-city` slice — hands
-  off unless the ladder routes it here.
-- Housekeeping: the stale SSX wrap PR **#10795 stays open and untouched**
-  (never-touch list); local `state/b-wrap` still points at its tip — this wrap
-  uses `state/b-wrap-10829`.
+- The six Joust finds (#10910–#10915) are the staged ladder for the next
+  rounds. Biggest first looks like #10912 (the hatch beat) or #10910
+  (special waves); #10911 waits on Jon's call on the #10871 shape.
+- #10816's done-when wants most rounds outside the seven over two days,
+  the log tagging big/small, and ≥5 big ones queued — this round added 6
+  queued + 1 built; keep rotating to never-scouted titles.
+- Lane b's wrap landed while this one was in flight: the GRIND CITY
+  contract trio ships (#10829, PR #10924), and b re-tested the
+  native-port shelves — **KARATEKA green (#4467), lint gate green**, so
+  the Joust native-port blocker is cleared too.
+- Open PRs never to touch: #10922, #10917, #10909, #10795, #9730, #9640,
+  #8429, #8272, #7790.
+
+## What's playable now
+
+- https://jalfern.com/retrogames/joust — eggs pay the cabinet chain: 250
+  then 500/750/1000 capped per wave, reset on a death or a new wave; catch
+  one before it lands for the green +500.
 
 ## Open questions
 
-- None filed this session — no `waiting-jon` issues from lane b. (Lane e's
-  parked report, read at wrap: none filed there either.)
+- None filed this session — slot a has no `waiting-jon` issues open.
 
-DEPTH: lane=b work=#10829 peak=82366 compactions=6
+DEPTH: lane=a work=#10816 peak=80982 compactions=4
