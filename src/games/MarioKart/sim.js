@@ -38,6 +38,15 @@ export const CFG = {
     // weapon (kartBump), ordnance cannot touch the holder (shellsStep), and
     // the grass ends it early (drive) — the original's law.
     starT: 300,
+    // the lightning (#11165 item 1): the great equalizer — the back of the
+    // grid's verdict on the whole pack. Spending it shrinks AND slows every
+    // other unfinished kart for the star's own window; the shooter rides
+    // untouched. The star aura does not interpose: the star guards what
+    // TOUCHES the holder, lightning is the sky's own verdict. lightSlow is
+    // the shrunk road-cap multiplier (drive), lightShrink the render scale.
+    lightT: 300,
+    lightSlow: 0.62,
+    lightShrink: 0.55,
     respawnBox: 170, kartR: 27,
     count: 190,
 }
@@ -52,8 +61,10 @@ const ITEM_TABLES = {
     // last place carries the pursuit weapon — the back-of-the-grid comeback
     // law (#11170): the red shell joins the cycle at slot 2, where the shell
     // used to be. The starman (#11179) extends the cycle to five: the
-    // invincibility gift the 1992 cart hands the back of the grid.
-    5: ['mushroom', 'redshell', 'star', 'mushroom', 'shell'],
+    // invincibility gift the 1992 cart hands the back of the grid. The
+    // lightning (#11165 item 1) grows it to six, joining as the late-race
+    // equalizer — appended, so the first five rolls stay the proven cycle.
+    5: ['mushroom', 'redshell', 'star', 'mushroom', 'shell', 'lightning'],
 }
 
 const KART_DEFS = [
@@ -77,7 +88,7 @@ function mkKart(def, row) {
         x: p.x + Math.cos(p.a + Math.PI / 2) * lat,
         y: p.y + Math.sin(p.a + Math.PI / 2) * lat,
         a: p.a, v: 0, idx: i, hint: i,
-        item: null, boxes: 0, boostT: 0, spinT: 0, driftT: 0, hopT: 0, starT: 0, steerVis: 0,
+        item: null, boxes: 0, boostT: 0, spinT: 0, driftT: 0, hopT: 0, starT: 0, smallT: 0, steerVis: 0,
         cp: 0, lap: 0, crossed: false, lapStart: 0, lapTimes: [], place: row + 1,
         finished: false, finishT: 0, bananas: 0,
         offroad: false, bumpCd: 0, anim: 0,
@@ -169,6 +180,18 @@ function spendItem(g, k) {
         // three laws, one window.
         k.starT = CFG.starT
         g.events.push({ e: 'star', who: k.name })
+    } else if (it === 'lightning') {
+        // the great equalizer (#11165 item 1): every OTHER unfinished kart
+        // shrinks and crawls for the star's own window; the shooter rides
+        // untouched. The star aura does not interpose — the star guards what
+        // TOUCHES its holder, lightning is the sky's own verdict on the pack
+        // (an interpretation, documented in the README). The shrunk karts'
+        // physics obey drive()'s lowered cap; nothing else needs to know.
+        for (const o of g.karts) {
+            if (o === k || o.finished) continue
+            o.smallT = CFG.lightT
+        }
+        g.events.push({ e: 'lightning', who: k.name })
     } else if (it === 'banana') {
         g.bananas.push({ x: k.x - Math.cos(k.a) * 34, y: k.y - Math.sin(k.a) * 34, from: k.name })
         // the road is not a landfill: two live peels per kart, five on the
@@ -219,7 +242,12 @@ function drive(g, k, inp) {
             g.events.push({ e: 'staroff', who: k.name })
         }
         const C = CCS[g.cc] || CCS[1]
-        const top = surf.surf === 'grass' ? CFG.grassTop : surf.surf === 'kerb' ? CFG.kerbTop : C.top
+        // the lightning's law (#11165 item 1): a shrunk kart crawls — the
+        // road cap takes lightSlow on EVERY surface, so grass and kerb shrink
+        // with it. Overspeed bleeds back down through the existing laws
+        // (coast and the cap-bleed below), no special case needed.
+        const baseTop = surf.surf === 'grass' ? CFG.grassTop : surf.surf === 'kerb' ? CFG.kerbTop : C.top
+        const top = k.smallT > 0 ? baseTop * CFG.lightSlow : baseTop
         const cap = top + CFG.boostOver
         const boost = k.boostT > 0
         if (boost) { k.boostT--; if (k.v < cap) k.v += CFG.boostAcc }
@@ -284,6 +312,7 @@ function drive(g, k, inp) {
     if (k.bumpCd > 0) k.bumpCd--
     if (k.hopT > 0) { k.hopT--; if (k.hopT === 0) g.events.push({ e: 'land', who: k.name }) }
     if (k.starT > 0) k.starT--
+    if (k.smallT > 0) k.smallT-- // the lightning's window (#11165 item 1)
     k.v = Math.max(0, k.v)
     k.x += Math.cos(k.a) * k.v
     k.y += Math.sin(k.a) * k.v
@@ -396,6 +425,12 @@ function cpuInput(g, k) {
             // the star needs no aim — it is a shield and a club. Spend it
             // the instant it lands, in the traffic it was rolled in (#11179,
             // the mushroom's rude-neighbour law).
+            inp.item = true
+        } else if (k.item === 'lightning') {
+            // the equalizer needs no aim either — it shrinks the whole pack
+            // regardless of where anyone is (#11165 item 1). Spend it the
+            // instant it lands: a CPU holding lightning is the back of the
+            // grid with a verdict.
             inp.item = true
         } else if (k.item === 'banana' && kmax > 0.0028) inp.item = true
     }

@@ -121,6 +121,36 @@ expiry, two stars rub, both spend gates); the `kartBump` law off by hand
 turns the contact leg red (prove-red). The certified stream is untouched:
 the autopilot never rolls the star slot, so the pinned hash stands.
 
+## The lightning (#11165 item 1)
+
+The back of the grid's verdict on the whole pack. `ITEM_TABLES[5]` (last
+place) grows the comeback cycle to six slots — the lightning is APPENDED, so
+the proven first five rolls never move. `spendItem` sets `smallT` (a
+`CFG.lightT` = 300-tick window, the starman's own) on every OTHER unfinished
+kart; the shooter rides untouched (`lightning` event). Two laws, one window:
+**the shrink** — the renderer draws a struck kart at `CFG.lightShrink` scale
+around its ground contact (rivals through the sprite box, the player around
+`PBOT`), so nobody floats; **the crawl** — `drive` takes `lightSlow` (0.62)
+off the road cap on EVERY surface, grass and kerb included, and the overspeed
+bleeds back down through the existing coast and cap-bleed laws — no special
+case. A finished kart is spared. CPUs and the certified autopilot spend it
+through the same gate as every item — instantly, the bolt needs no aim.
+
+**An interpretation, documented**: the lightning PIERCES the star aura — a
+star holder shrinks anyway. The star guards what TOUCHES its holder
+(`kartBump`, `shellsStep`); the lightning is not ordnance, it is the sky's own
+verdict on the pack. `stateHash` does not mix `smallT` (the `starT` precedent:
+timed effects are presentation; only item PRESENCE is hashed). The renderer
+owes a white-body gold-core bolt sprite (named palette roles, outline rim),
+the HUD slot icon, a zigzag pickup arpeggio topping out below the star's
+highest voice, a falling sky-crack sweep under a noise burst, a white `boltT`
+wash for the shooter OR the victim, and the shrink scale — all pure functions
+of sim state, so a replayed attract demo shrinks identically. `kartcheck`
+pins every law on staged geometry (field shrinks + announces, the crawl
+measured against an unshrunk control, the finished spared, the bolt pierces
+the star, expiry, both spend gates, the six-slot cycle); the `spendItem`
+`o === k` skip off by hand turns the shooter check red (prove-red).
+
 ## The first-lap chip (#11184)
 
 The place chip used to invert for the ENTIRE first lap: a lap banks only on
@@ -145,7 +175,7 @@ banks nothing.
 - `npm run kartcheck` (~4 s, Node): circuit audit, the proven autopilot win
   (and a no-item-boxes slack win), pack pace, a crude-driver human thumb,
   the rules block (#7018 rocket, spin/banana/boost, the mini-turbo section
-  above, the hop section, the red shell and starman sections), art palette
+  above, the hop section, the red shell, starman and lightning sections), art palette
   pins, determinism. `--mutate` must go red.
 - The renderer half (spark ramp + chirp recipe) is pinned by regex on
   `index.jsx` — the headless sim cannot hear or see.
@@ -170,12 +200,13 @@ banks nothing.
   is attract-only now; one fresh keypress leaves; `kartplay` pins both legs.
 - **The item roster is still a third of the original's** (scout round 1,
   #11153): the RED SHELL (the signature homing pursuit weapon) **shipped by
-  #11170** and the STARMAN (invincibility; contact spins rivals; running
-  off-course cancels it) **shipped by #11179** — see "The red shell" and
-  "The starman" above. What the 1992 cart still hands out that ours does
-  not: LIGHTNING (shrinks and slows the whole field), the FEATHER (jump over
-  shells and rivals), triple green shells and fake item boxes — the back of
-  the grid still never sees a lightning.
+  #11170**, the STARMAN (invincibility; contact spins rivals; running
+  off-course cancels it) **shipped by #11179** and the LIGHTNING (shrinks and
+  slows the whole field) **shipped by #11165 item 1** — see "The red shell",
+  "The starman" and "The lightning" above. What the 1992 cart still hands out
+  that ours does not: the FEATHER (jump over shells and rivals), triple green
+  shells and fake item boxes — the back of the grid still never sees a
+  feather.
 - ~~**No engine classes**~~ **CLOSED by #11165 item 2** (scout round 1):
   50cc / 100cc / 150cc ship — the attract screen picks the class (←/→ or
   1/2/3; the phone keeps the default 100cc, no touch selector), the class

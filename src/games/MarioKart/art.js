@@ -402,6 +402,37 @@ export function buildSprites() {
             pt(15, 11, 6, 3)
             x.fill()
         }),
+        // the lightning (#11165 item 1): the pack's verdict as a sprite — the
+        // cabinet's zigzag in the bank's language. The body wears the named
+        // white (the start-line role, never a literal) so it never reads as
+        // the star's gold, with a gold core sliver for the charge; the outline
+        // rim every sibling wears closes the silhouette. Family, not a
+        // new object.
+        lightning: sprite('lightning', 30, 26, (x) => {
+            const pts = [[12, 2], [21, 2], [15, 11], [20, 11], [9, 24], [13, 13], [7, 13]]
+            const path = (k) => {
+                x.beginPath()
+                for (let i = 0; i < pts.length; i++) {
+                    const px = 14 + (pts[i][0] - 14) * k; const py = 13 + (pts[i][1] - 13) * k
+                    if (i) x.lineTo(px, py); else x.moveTo(px, py)
+                }
+                x.closePath()
+            }
+            // outline pass first: the rim law — 3px fat in the dark (centered
+            // on the path, so the body fill keeps the outer half), and the
+            // round join keeps the zigzag's points from spiking
+            x.strokeStyle = SNES.outline; x.lineWidth = 3; x.lineJoin = 'round'
+            path(1)
+            x.stroke()
+            // body: the named white, so the bolt never reads as the star
+            x.fillStyle = SNES.startA
+            path(1)
+            x.fill()
+            // the charge: a gold core sliver, the dash's own named gold
+            x.fillStyle = SNES.dash
+            path(0.5)
+            x.fill()
+        }),
         box: sprite('box', 40, 40, (x) => {
             x.fillStyle = '#f8b800'; x.fillRect(2, 2, 36, 36)
             x.fillStyle = '#d87800'; x.fillRect(2, 2, 36, 4); x.fillRect(2, 34, 36, 4); x.fillRect(2, 2, 4, 36); x.fillRect(34, 2, 4, 36)
