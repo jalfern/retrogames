@@ -5,12 +5,12 @@
 // shake so speed reads on the body, animated rigs, and a synth pulse that
 // ducks in the air and drops back when you land.
 
-import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState, useCallback, useSyncExternalStore } from 'react'
 import * as THREE from 'three'
 import PauseOverlay from '../../components/PauseOverlay'
 import Lobby from '../../components/Lobby'
 import VirtualControls from '../../components/VirtualControls'
-import { currentPadType } from '../../components/padTypes'
+import { currentPadType, subscribeChipDocked, getChipDocked } from '../../components/padTypes'
 import AttractMessage from '../../components/AttractMessage'
 import { PRESS, MESSAGES } from './attract.js'
 import { GAMES } from '../../config/games'
@@ -2805,6 +2805,37 @@ const SSXGame = () => {
         mq.addEventListener('change', on)
         return () => mq.removeEventListener('change', on)
     }, [])
+    // #11187 — the corridor pill's lift needs vertical room to land in. The
+    // pill (44px) docks between the footer text's top (78px from the bottom:
+    // the shell footer is bottom-anchored at 2rem + its 46px stack) and the
+    // compact meter's bottom edge (top-anchored 7.75rem + 69px = 193px from
+    // the top, i.e. h−193 from the bottom). That band exists from 321px of
+    // height up — measured at 844×390: 6px above the footer text, 4px below
+    // the TILT trick row, inside the pad-free corridor. Below it (the
+    // Safari-toolbar 283px worst case) no bottom clears both — meter and
+    // footer leave a 12px gap for a 44px pill — so the pill keeps the base
+    // 2rem anchor there, unchanged.
+    const [liftRoom, setLiftRoom] = useState(() => window.matchMedia('(min-height: 321px)').matches)
+    useEffect(() => {
+        const mq = window.matchMedia('(min-height: 321px)')
+        const on = (e) => setLiftRoom(e.matches)
+        mq.addEventListener('change', on)
+        return () => mq.removeEventListener('change', on)
+    }, [])
+    // #11187 (scout r29, second measurement): the lift alone trades the footer
+    // overlap for the pad-type chip. The cycler ("PAD · TILT ▸") bottom-docks
+    // into the corridor on the TILT arm — measured 844×390 at x361..482,
+    // y269..291, exactly where the lifted pill lands — while the FULL arm
+    // top-docks it into the chrome band and it never comes near (#8898's
+    // chipHome law). So the corridor follows the chip's home: while the chip
+    // is bottom-docked the pill shifts to the clear sub-band right of it,
+    // between chip and A/B cluster (27px / 24px gaps at 844×390; the chip gap
+    // is width-invariant, the A/B gap tightens to ~8px at 812 wide). The
+    // anchors are consts, not inline: inlining both ternaries pushed `!paused`
+    // out of watchphonecheck's 600-char window around the pill.
+    const chipDocked = useSyncExternalStore(subscribeChipDocked, getChipDocked)
+    const corridorLeft = `calc(50% + ${!chipDocked && liftRoom ? 9 : 4.5}rem)`
+    const corridorBottom = `calc(${liftRoom ? 5.25 : 2}rem + var(--sab, 0px))`
     // #7778 — touch portrait: the bottom band belongs to the pad, so the trick
     // meter rides below the WATCH pill instead of under the stick ring at
     // bottom-24 (it measured half-covered there). The min-height leg keeps
@@ -3534,12 +3565,20 @@ const SSXGame = () => {
                 no VC bar, so its pill docks under the stick column instead — the
                 same 24px gap the base keeps, left-aligned on --sal like the base
                 (law + proof: README honest gaps round 12; watchphonecheck's 600-char
-                window keeps the guard token close to the pill, comments live above). */}
+                window keeps the guard token close to the pill, comments live above).
+                #11187 (scout r29): the corridor's base was the footer's own 2rem
+                anchor — measured 844×390, the pill painted 38×44px over the
+                JALFERN.COM / SSX line. With lift room (h ≥ 321px) it docks at
+                5.25rem instead: the one clear strip between the footer text and
+                the compact meter / TILT trick row. Below 321px the strip does not
+                exist and the pill keeps the base anchor. The strip's horizontal
+                home follows the pad-type chip (corridorLeft): centred while the
+                chip top-docks, right of it while the chip bottom-docks. */}
             {play && !paused && (
                 <div className="fixed z-50 pointer-events-auto" style={padTypeUI === 'stick' && compact
                     ? { left: 'calc(0.75rem + var(--sal, 0px))', bottom: 'calc(2rem + var(--sab, 0px))' }
                     : compact /* watch-wrapper-corridor */
-                        ? { left: 'calc(50% + 4.5rem)', transform: 'translateX(-50%)', bottom: 'calc(2rem + var(--sab, 0px))' }
+                        ? { left: corridorLeft, transform: 'translateX(-50%)', bottom: corridorBottom }
                         : { top: 'calc(13.25rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px) + var(--rail-w, 0px))' }}>
                     <WatchButton on={watching} />
                 </div>

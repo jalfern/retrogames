@@ -171,15 +171,16 @@
     ]
   },
   "SSX": {
-    "last": "2026-12-25T12:46:42Z",
-    "found": 2,
-    "note": "scout (SCOUT SSX round 28, #11129, slot d): full-quality desktop legs (attract; select + board rack; warmup with instructor; ridden warmup->heat chain; standings interlude; champion sheet; SHOWOFF bank; FREERIDE sheet) AND phone 390x844 + 844x390 on trusted CDP touch (tap-to-start, card tap, fixedstick drag press=0.47, landscape compact HUD) - zero pageerrors on every leg; found 2, built 1: the phone FULL-pad floating stick's white well ghosts to nothing on SSX's brightest surface (#7444's 'dim disc a thumb can find' fails in intent on snow) -> opt-in VirtualControls stickWell floors the stick zone with #894's own dark radial, SSX passes it, default off so every other game is byte-identical, proven by a new ssxmodelcheck phone leg + the hand mutation; logged not built: the compact-landscape WATCH pill paints over the shell footer line. Struck by play/source, nothing built: the ghost-pop-at-ride-start hypothesis (it is the live mid-air naming #1497 of an unbanked trick, and startPlay already clears the strip per ride #9288), scenery primitives (shelf() reports models=428 attached, ph=0 - authored model art), a slalom mode (EA history line unattributed to SSX1), and the phone bank leg (driver-limited tap; round 26's tapcheck already proves it).",
+    "last": "2026-12-25T17:30:53Z",
+    "found": 1,
+    "note": "scout (SCOUT SSX round 29, #11187, slot b): full-quality desktop chain (attract reel; select; warmup; ridden three-heat chain to the loss sheet; 90s SHOWOFF; sheet) AND phone 390x844 + 844x390 FULL/TILT arms on trusted CDP touch (tap-to-start, card tap, stick drag press=0.69, KeyY watch, ArrowLeft take-back) - zero pageerrors on every leg; found 1, built 1: round 28's logged compact-landscape gap - the WATCH pill's 38x44px overlap on the shell footer line, re-measured live on both pad arms - the corridor lifts to 5.25rem with lift room (h>=321px) and follows the pad-type chip's home via the #8898 chipDocked store so the TILT arm's bottom-docked cycler never meets it; proven by a new ssxmodelcheck 844x390 FULL+TILT leg + a re-anchored watchpillcheck pin; struck: a 283px second lift target (meter and footer leave 12px for a 44px pill - base anchor by design).",
     "issues": [
       "#10689",
       "#10774",
       "#10983",
       "#11045",
-      "#11129"
+      "#11129",
+      "#11187"
     ]
   },
   "Myst": {
