@@ -6013,7 +6013,9 @@ if (MUTANT) {
 // 'clear', the field stays frozen), the pages come from endingPages (the
 // twist is the two human seats'), a hand skips it whole after the grace beat,
 // the last card yields to loopRun, and the loop tell rides the pill once a
-// lap has run. Draw-only: the hash never hears the card.
+// lap has run. Draw-only: the hash never hears the card. #11139 item 2: the
+// human seats also read a drawn duel between the twist and the close — the
+// scene stages the squabble, and holds a longer beat of its own.
 {
     // The fixture: the hideout at the ropes — the yard's waves answered, the
     // floor clean, Marian tied and waiting (the S3 pin's own setup).
@@ -6060,18 +6062,25 @@ if (MUTANT) {
         !g1.ending && g1.mode === 'play' && g1.stage === 1 && g1.cleared && g1.loop === 1 && g1.marian === null,
         `ending=${!!g1.ending} mode=${g1.mode} stage=${g1.stage} loop=${g1.loop} cleared=${g1.cleared} marian=${g1.marian}`)
 
-    // 3) two human seats read the twist FIRST — the message is for the players.
+    // 3) two human seats read the twist FIRST — the message is for the players,
+    //    and #11139 item 2 stages it: the drawn duel between message and close.
     const g2 = atRopes(46, true)
     g2.jimmy.human = true   // the drop-in law's own flag (#2860/#3005)
     r.check('#9299 two human seats read the twist first — the message is for the players',
-        endingPages(g2).join(',') === 'twist,closing', endingPages(g2).join(','))
+        endingPages(g2).join(',') === 'twist,duel,closing', endingPages(g2).join(','))
     toCheer(g2); toBanner(g2); toCard(g2)
     for (let i = 0; i < 160 && g2.ending && g2.ending.page === 0; i++) { step(g2, {}); g2.events.length = 0 }
     const twistHeld = !!g2.ending && g2.ending.page === 1
+    // #11139 item 2: the scene holds its own, longer beat — one tick short of
+    // ENDING.duel it still plays, the last beat yields the closing card.
+    for (let i = 0; i < ENDING.duel - 1 && g2.ending && g2.ending.page === 1; i++) { step(g2, {}); g2.events.length = 0 }
+    const duelHeld = !!g2.ending && g2.ending.page === 1
+    step(g2, {}); g2.events.length = 0
+    const duelYields = !!g2.ending && g2.ending.page === 2
     for (let i = 0; i < 200 && g2.ending; i++) { step(g2, {}); g2.events.length = 0 }
-    r.check('#9299 the twist holds its beat, the closing card follows, the loop reopens',
-        twistHeld && !g2.ending && g2.mode === 'play' && g2.stage === 1 && g2.loop === 1,
-        `twistHeld=${twistHeld} ending=${!!g2.ending} loop=${g2.loop}`)
+    r.check('#9299 the twist holds its beat, the duel scene holds its longer beat, the closing card follows, the loop reopens',
+        twistHeld && duelHeld && duelYields && !g2.ending && g2.mode === 'play' && g2.stage === 1 && g2.loop === 1,
+        `twistHeld=${twistHeld} duelHeld=${duelHeld} duelYields=${duelYields} ending=${!!g2.ending} loop=${g2.loop}`)
     // a CPU seat never reads the message — the machine's own hands don't count
     const g2b = atRopes(47, true)
     r.check('#9299 a CPU seat never reads the twist — the message is for the players, not the machine',
@@ -7376,10 +7385,21 @@ const defuseConsent = async (page) => {
         // world-tick honest: the card must be past its grace beat before the hand lands
         await page.waitForFunction(() => { const p = window.__ddTest.probe(); return p.ending >= 0 && p.endingT > 30 }, { timeout: 20000 })
         const p1 = await page.evaluate(() => window.__ddTest.probe())
-        const wantPages = seatP2 ? 'twist,closing' : 'closing'
+        const wantPages = seatP2 ? 'twist,duel,closing' : 'closing'
         r.check(`#9299 ${tag}: the card opens after the cheer — the run is not cleared while it reads`,
             p1.ending === 0 && p1.loop === 0 && p1.marian === 'free' && p1.mode === 'clear' && p1.pages === wantPages,
             `ending=${p1.ending} loop=${p1.loop} marian=${p1.marian} mode=${p1.mode} pages=${p1.pages}`)
+        if (seatP2) {
+            // #11139 item 2: the duel scene paints on the cabinet — let the
+            // twist's beat yield, give the tableau a second of frames (the
+            // step-in and the face-off), then carry on to the skip. A throw
+            // in drawDuelScene lands in the leg's error list below.
+            await page.waitForFunction(() => window.__ddTest.probe().ending === 1, { timeout: 15000 })
+            await page.waitForTimeout(800)
+            const pd = await page.evaluate(() => window.__ddTest.probe())
+            r.check(`#9299 ${tag}: the duel scene holds the middle of the run — the twist yields to it, the field stays frozen`,
+                pd.ending === 1 && pd.mode === 'clear', `ending=${pd.ending} mode=${pd.mode}`)
+        }
         await page.keyboard.press('ArrowRight')
         await page.waitForFunction(() => window.__ddTest.probe().ending === -1, { timeout: 8000 })
         const p2 = await page.evaluate(() => window.__ddTest.probe())

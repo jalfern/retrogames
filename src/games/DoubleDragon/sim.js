@@ -298,6 +298,8 @@ export const INTRO = {
 export const ENDING = {
     grace: 30,         // ticks before an input may skip — the cheer's hand settles
     hold: 150,         // ticks per card — the clear banner's own beat
+    duel: 240,         // #11139 item 2: the drawn scene gets a longer beat —
+                       // a step-in, a squabble and a settle need the room
 }
 
 // the cast: negative ids keep the game's id stream byte-clean (#2891).
@@ -2843,10 +2845,11 @@ function startEnding(gs) {
 // law's own flag (a first touch of a P2 input takes the red seat out of the
 // CPU's hands, #2860/#3005), and Billy's seat is always the keyboard's. A CPU
 // Jimmy — or a solo run — never reads the message; the closing card names the
-// run's end for everyone.
+// run's end for everyone. #11139 item 2: the human seats also read the drawn
+// scene between the message and the close — the squabble staged, not told.
 export function endingPages(gs) {
     const pages = []
-    if (gs && gs.jimmy && gs.jimmy.human) pages.push('twist')
+    if (gs && gs.jimmy && gs.jimmy.human) pages.push('twist', 'duel')
     pages.push('closing')
     return pages
 }
@@ -2917,8 +2920,10 @@ export function step(gs, pad = {}, pad2 = {}) {
             gs.banner -= 1
             if (gs.banner <= 0) {
                 gs.ending.page += 1
-                if (gs.ending.page >= endingPages(gs).length) skipEnding(gs)
-                else gs.banner = ENDING.hold
+                const pages = endingPages(gs)
+                if (gs.ending.page >= pages.length) skipEnding(gs)
+                // #11139 item 2: the drawn scene holds its own, longer beat.
+                else gs.banner = pages[gs.ending.page] === 'duel' ? ENDING.duel : ENDING.hold
             }
             return gs
         }
