@@ -1446,6 +1446,27 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
             onMouseMove={sMM}
             onMouseUp={sMU}
         >
+            {/* scout r12 (#11144): the FLOAT stick's zone is the left half of
+                the screen and paints nothing at rest — on a game whose own look
+                law makes the ridden concrete the brightest surface on the shelf
+                (#7444's "a dim disc a thumb can find" fails in intent, the #11129
+                shape), the steering verb had no anchor at all. The same opt-in
+                well floors the zone at the thumb's rest anchor (left-half centre,
+                76% height, the fixed stick's >=110px law at 128), under the
+                active ring; default off, so every other game is byte-identical. */}
+            {stickWell ? (
+                <div
+                    data-stick-well="1"
+                    className="absolute rounded-full pointer-events-none"
+                    style={{
+                        left: '50%', top: '76%', transform: 'translate(-50%, -50%)',
+                        width: 128, height: 128,
+                        background: 'radial-gradient(circle, rgba(8,20,38,0.72) 0%, rgba(8,20,38,0.35) 70%, transparent 100%)',
+                        border: '1px solid rgba(103,232,249,0.35)',
+                        boxShadow: 'inset 0 0 18px rgba(103,232,249,0.12), 0 4px 14px rgba(0,0,0,0.5)',
+                    }}
+                />
+            ) : null}
             {stickUI.active && (
                 <div className="absolute" style={{ left: stickUI.ax, top: stickUI.ay, width: 0, height: 0 }}>
                     <div

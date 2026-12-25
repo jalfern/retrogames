@@ -7361,7 +7361,16 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                     <div data-q="stats-exit" className="mt-6 text-[10px] font-bold tracking-[0.3em] text-white/50 animate-pulse">ESC / TAP OUT — BACK TO THE PLAZA</div>
                 </div>
             )}
-            <VirtualControls visible={screen === 'play' && !paused} />
+            <VirtualControls visible={screen === 'play' && !paused}
+                // scout r12 (#11144): the phone steer verb is the FLOAT stick —
+                // its zone is the left half of the screen and paints NOTHING at
+                // rest, and this game's look law makes the ridden concrete the
+                // brightest surface on the shelf (#7444's "a dim disc a thumb
+                // can find" fails in intent here exactly as it did on SSX's
+                // snow). The opt-in stickWell (#11129) floors the stick zone
+                // with #894's own dark radial so the anchor is findable at rest
+                // on any palette; desktop and every other game stay byte-identical.
+                stickWell />
             {paused && <PauseOverlay game={entry} ledger={runInfoRef.current} onResume={() => { pausedRef.current = false; setPaused(false) }} />}
         </div>
     )
