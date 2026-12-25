@@ -2109,6 +2109,28 @@ console.log('the gap readout law (#10102 gap 2, Node half):')
     ok(jsx.includes('if (goDrawn) goWent = true'), 'the opened-witness latches under the lap gate (#10184)')
 }
 
+// #11002 (scout round 18): the end table's headline TIME spoke the
+// grid-release clock (raw finishT / g.tick) while every other clock a player
+// reads — the LAP plate, SPLITS, BEST — is lapStart-relative and lap 1
+// re-arms at GO, so the three-second countdown hid inside the total: a full
+// race printed a TIME 3.0 s longer than the four splits printed under it, and
+// the winner's board row wore the same lie. The sim now anchors the race
+// clock (g.raceStart at the GO transition) and every DISPLAYED total goes
+// through raceClock(); finishT stays raw for ranking — gaps are differences
+// and the countdown cancels in every pair. stateHash never mixes g fields
+// beyond tick/phase/rngState, so the seed pins keep their meaning.
+console.log('end-table race clock (#11002 — the total sums to its own splits):')
+{
+    const jsx = readFileSync(SHARD, 'utf8')
+    const simsrc = readFileSync(SIM, 'utf8')
+    ok(simsrc.includes('g.raceStart = g.tick'), 'the sim anchors the race clock at the GO transition (#11002)')
+    ok(simsrc.includes('export const raceClock'), 'the sim publishes the race-clock law')
+    ok(jsx.includes('fmtTime(raceClock(g, P.finishT || g.tick))'), 'HD end-table TIME speaks the race clock')
+    ok(jsx.includes('fmtTime(raceClock(g, k.finishT))'), 'HD field board winner row speaks the race clock')
+    const gp = readFileSync(resolve(HERE, '../src/games/CometDrift/index.jsx'), 'utf8')
+    ok(gp.includes('fmtTime(raceClock(g, P.finishT || g.tick))'), 'the GP twin end table speaks the race clock (same law, same lie)')
+}
+
 // #8047: the attract-clean HUD law — the GP twin hides the HUD on attract
 // (`if (st.screen !== 'attract') drawHud()`); HD called drawHud unconditionally,
 // so the demo's own state (0 KM/H through its countdown, a ticking LAP clock,
@@ -3595,6 +3617,15 @@ if (!SKIP_BROWSER) {
         await page.evaluate(() => window.__game.release())
         await page.waitForTimeout(120)
         ok(await page.evaluate(() => window.__cometHDTest.screen()) === 'end', 'shell switches to the end screen')
+        // #11002: the displayed total must equal the sum of the displayed
+        // splits — read the LIVE state at the flag (raceStart anchored at GO).
+        const clockLaw = await page.evaluate(() => {
+            const g = window.__cometHDTest.game()
+            const P = g.karts.find((k) => k.name === 'COMET') || g.karts[0]
+            return { rs: g.raceStart, ft: P.finishT, sum: P.lapTimes.reduce((a, b) => a + b, 0), n: P.lapTimes.length }
+        })
+        ok(clockLaw.rs > 0 && clockLaw.n === 4 && clockLaw.ft - clockLaw.rs === clockLaw.sum,
+            `the end total sums to its own splits (#11002: raceStart ${clockLaw.rs}, finishT ${clockLaw.ft}, splits sum ${clockLaw.sum})`)
         await page.waitForTimeout(500)
         await page.keyboard.press('KeyX')
         await page.waitForTimeout(120)
