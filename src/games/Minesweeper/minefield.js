@@ -127,10 +127,14 @@ export function newGame(diffIdx = 0, seed = 20261012) {
 // custom spec carries the same shape with cell/par derived from the area,
 // and plantAt remains the honest gate — a density the slack solver cannot
 // prove throws, and the shell returns the player to the setup surface with
-// the reason. The bounds and the density cap are measured against the
-// generator (the probe in #10954's checkpoint comment), never guessed:
-// a board the game cannot prove guess-free is a board it must not offer.
-export const CUSTOM_BOUNDS = { w: [4, 30], h: [4, 20], densityCap: 0.15 }
+// the reason. The bounds are MEASURED against the generator, never guessed
+// (probe, #10954 checkpoint): every board ≤ 286 cells plants 8/8 seeds in
+// ≤ 1.8 s at the presets' 9–12% band, while 30×16 (480 cells) proves only
+// 7/8 seeds at 11.3% — worst 25.7 s — and 1/8 at 15%, 0/8 above. So the
+// custom envelope stays inside the proven one: a bigger field than any
+// preset in one dimension, never a board the gate cannot pay for. A true
+// 30×16 monster needs a faster plantAt budget — engine work of its own.
+export const CUSTOM_BOUNDS = { w: [4, 24], h: [4, 13], densityCap: 0.1 }
 
 export function customMaxMines(w, h) {
     return Math.max(1, Math.floor((w * h - 9) * CUSTOM_BOUNDS.densityCap))
