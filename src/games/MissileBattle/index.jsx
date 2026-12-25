@@ -531,11 +531,14 @@ const MissileBattleGame = () => {
             }
             void i
         }
-        const trailFor = (id, x, y, col) => {
+        // #10990: the trail memory's length is per-entity — a warhead falls
+        // slow enough that 44 frames is still a streak, an interceptor crosses
+        // the sky in seconds and a long tail would clutter the negative space.
+        const trailFor = (id, x, y, col, cap = 44) => {
             let tr = trails.get(id)
             if (!tr) { tr = { pts: [], col }; trails.set(id, tr) }
             tr.pts.push([x, y])
-            if (tr.pts.length > 26) tr.pts.shift()
+            if (tr.pts.length > cap) tr.pts.shift()
             return tr
         }
 
@@ -720,12 +723,29 @@ const MissileBattleGame = () => {
                 const tLen = tr.pts.length
                 const prevCap = ctx.lineCap, prevLW = ctx.lineWidth
                 if (tLen > 1) {
-                    ctx.lineWidth = 2
                     ctx.lineCap = 'round'
+                    // #10990: the trail is a GLOWING LINE, not a faint dash —
+                    // a wide underlay halo under a brighter tapered core, so a
+                    // falling warhead reads as a falling line at play scale
+                    // (the look page's law: every trail reads against the
+                    // sky's negative space). Renderer-only; the spent tell
+                    // keeps its dimming on both passes.
+                    ctx.lineWidth = 4
                     for (let k = 1; k < tLen; k++) {
                         const [x0, y0] = tr.pts[k - 1]
                         const [x1, y1] = tr.pts[k]
-                        const a = (k / tLen) * 0.5
+                        const f = k / tLen
+                        const a = f * f * 0.3
+                        ctx.strokeStyle = col
+                        ctx.globalAlpha = spentVis ? a * 0.7 : a
+                        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke()
+                    }
+                    ctx.lineWidth = 2
+                    for (let k = 1; k < tLen; k++) {
+                        const [x0, y0] = tr.pts[k - 1]
+                        const [x1, y1] = tr.pts[k]
+                        const f = k / tLen
+                        const a = 0.14 + f * 0.7
                         ctx.strokeStyle = col
                         ctx.globalAlpha = spentVis ? a * 0.7 : a
                         ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke()
@@ -801,7 +821,6 @@ const MissileBattleGame = () => {
                     ctx.fillRect(e.x - 1, e.y + 2, 2, 1.5)
                 }
             }
-            for (const id of trails.keys()) if (!liveIds.has(id)) trails.delete(id)
 
             // bomb-bay flash on each drop event: a bright blink under the bay that
             // fades over 7 frames (renderer-only — the sim owns the drop, not the flash)
@@ -817,17 +836,54 @@ const MissileBattleGame = () => {
             }
 
             // interceptors + blasts
+            const liveIntc = new Set()
             for (const m of gs.intc) {
+                liveIntc.add(m.id)
                 // #2510 item 3: the autopilot's shots fly their sector's hue —
                 // invisible labour made visible (a human shot stays house-white).
                 const auto = gs.twoP && m.seat > 0 && gs.cpu[m.seat - 1]
-                ctx.strokeStyle = auto ? `rgba(${SEAT_RGB[m.seat]},0.55)` : '#bfe9ff'
-                ctx.globalAlpha = auto ? 0.6 : 0.5
-                ctx.beginPath(); ctx.moveTo(m.x - m.vx * 5, m.y - m.vy * 5); ctx.lineTo(m.x, m.y); ctx.stroke()
-                ctx.globalAlpha = 1
+                const rgb = auto ? SEAT_RGB[m.seat] : '191,233,255'
+                const hex = auto ? SEAT_HEX[m.seat] : '#bfe9ff'
+                // #10990: the shot is a rising GLOWING LINE, not a 5px stub —
+                // the warheads' two-pass law over a shorter memory (an
+                // interceptor crosses the sky in seconds; a long tail would
+                // clutter the negative space) plus the head's small glow.
+                const tr = trailFor(m.id, m.x, m.y, hex, 14)
+                const tLen = tr.pts.length
+                const prevCap = ctx.lineCap, prevLW = ctx.lineWidth
+                if (tLen > 1) {
+                    ctx.lineCap = 'round'
+                    ctx.lineWidth = 4
+                    for (let k = 1; k < tLen; k++) {
+                        const [x0, y0] = tr.pts[k - 1]
+                        const [x1, y1] = tr.pts[k]
+                        const f = k / tLen
+                        const a = f * f * 0.28
+                        ctx.strokeStyle = `rgb(${rgb})`
+                        ctx.globalAlpha = a
+                        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke()
+                    }
+                    ctx.lineWidth = 2
+                    for (let k = 1; k < tLen; k++) {
+                        const [x0, y0] = tr.pts[k - 1]
+                        const [x1, y1] = tr.pts[k]
+                        const f = k / tLen
+                        const a = 0.16 + f * 0.64
+                        ctx.strokeStyle = `rgb(${rgb})`
+                        ctx.globalAlpha = a
+                        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke()
+                    }
+                    ctx.globalAlpha = 1
+                }
+                ctx.lineCap = prevCap
+                ctx.lineWidth = prevLW
+                const ihg = glowSprite(hex, 3)
+                ctx.drawImage(ihg, Math.round(m.x - ihg.width / 2), Math.round(m.y - ihg.height / 2))
                 ctx.fillStyle = auto ? SEAT_HEX[m.seat] : '#ffffff'
                 ctx.fillRect(m.x - 1, m.y - 1, 2, 2)
             }
+            // trails live and die with their entity — warheads AND shots
+            for (const id of trails.keys()) if (!liveIds.has(id) && !liveIntc.has(id)) trails.delete(id)
             // the original's signature read: not a filled disc but a bright
             // vector starburst — rays grow, shimmer and collapse (#5640). The
             // #2379 material tags keep their hues; only the shape becomes the
