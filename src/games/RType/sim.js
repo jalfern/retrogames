@@ -454,7 +454,7 @@ export function spawnGondran(gs, y) {
     gs.enemies.push({
         id: gs.nextId++, kind: 'gond',
         x: gs.camX + W + 26, y,
-        ang: 0, t: 0, fireT: GOND.fireCd, fireIdx: 0,
+        ang: 0, t: 0, fireT: fireGap(gs, GOND.fireCd), fireIdx: 0, // #11105 the first gap answers the loop too
         hp: GOND.coreHp, dyingT: 0,
         orbs: Array.from({ length: GOND.n }, () => ({ hp: GOND.orbHp, flash: 0 })),
     })
@@ -620,7 +620,14 @@ export const WAVES3 = [
 // calibrated); loop >= 1 merges an authored extra tier into the leg's
 // schedule, quickens the scroll and fattens the hearts. Saturates at
 // RAMP.cap: an endless loop is a hard loop, not an unwinnable one.
-export const RAMP = { scroll: 0.04, hp: 0.12, cap: 3 }
+// #11105 the cabinet's loop-2 package, per the named source (shmups.wiki
+// R-Type/Strategy, Basic Strategy): "The second time round, enemies take more
+// hits and fire more rapidly." #7360 closed the hearts half (hp) and the
+// world's push (scroll); `fire` closes the firepower half — every mob fire
+// gap shrinks by this per loop. The authored boss fans stand as pinned
+// fights; the stage's mobs carry the loop's pressure, where a player spends
+// their ticks. Saturates with the rest at RAMP.cap.
+export const RAMP = { scroll: 0.04, hp: 0.12, fire: 0.08, cap: 3 }
 
 // #7372 item 4 — the campaign's curtain: the cap's heart is the last one the
 // cabinet asks for. When its cascade stops, the stage-clear banner expires
@@ -689,8 +696,15 @@ export function escalate(gs) {
     const L = Math.min(gs.loop, RAMP.cap)
     gs.scroll = SCROLL * (1 + RAMP.scroll * L)
     gs.hpMul = 1 + RAMP.hp * L
+    gs.fireMul = 1 + RAMP.fire * L
     gs.schedule = scheduleFor(gs.leg, gs.loop)
 }
+
+// #11105 the loop's fire gap: a mob's base cooldown shrunk by the loop's
+// fire multiplier, floored at one tick. Loop 0 resolves fireMul 1, so the
+// base table stays byte-identical (the #7360 law). Exported so the check
+// suite can pin the arithmetic beside the behavior it produces.
+export const fireGap = (gs, base) => Math.max(1, Math.round(base / gs.fireMul))
 
 // mulberry32 as a state-carried step (snapshot/restore stays byte-exact).
 export function rng(gs) {
@@ -771,6 +785,7 @@ export function makeGame(seed = 1) {
         loop: 0,                       // #7360 the loop count: 0 is the base stage, >=1 escalates (saturating at RAMP.cap)
         scroll: SCROLL,                // #7360 the camera's push this loop (escalate() resolves it)
         hpMul: 1,                      // #7360 the hearts' multiplier this loop (escalate() resolves it)
+        fireMul: 1,                    // #11105 the mob-fire multiplier this loop (escalate() resolves it)
         loopAt: 0,                     // #7360 juice (never hashed): the tick LOOP n opened, for the clear banner
         p2: null,                      // S3 Phase-2 fortress: {x,cores:[{hp,mouth,mouthT,enraged}],dyingT,at}
         dobk: null,                    // #2911 Dobkeratops: {x,hp,mouth,mouthT,walkT,dyingT,at,flashT}
@@ -1802,6 +1817,15 @@ function loopStage(gs) {
     gs.p1 = null
     gs.p2 = null
     gs.dobk = null
+    // #11105 the cabinet's loop law, the armament half (shmups.wiki
+    // R-Type/Strategy, Basic Strategy): "Complete it the first time and you
+    // restart the game at a higher difficulty level, losing your force if you
+    // have it." Both seats' shells come off whatever state they held — the
+    // blue capsule rides the loop's schedule (scheduleFor merges the base
+    // table), so the Force is re-earned, not gone. #7360 closed the scroll +
+    // hearts half; this closes the rest. Loop 0 never passes through here.
+    if (gs.pod) { gs.pod = null; gs.events.push('forcelost') }
+    if (gs.wing && gs.wing.pod) { gs.wing.pod = null; gs.events.push('wingforcelost') }
     gs.leg = 1
     // #7360 the fleet closes ranks: the loop count climbs, the ramp re-resolves
     // (scroll, hearts, merged schedule) and the clear banner answers with the
@@ -2673,12 +2697,12 @@ function runWorld(gs, pad, frozen, pad2) {
                     // standoff); the round rides the corridor's edge home
                     const my = e.edgeUp ? 9 : -9
                     gs.bullets.push({ id: gs.nextId++, x: e.x, y: e.y + my, vx: -1.3, vy: 0, warm: 1 })
-                    e.cd = COLONY.cdF + ((e.id * 37) % 61)
+                    e.cd = fireGap(gs, COLONY.cdF + ((e.id * 37) % 61)) // #11105
                 } else {
                     const dx = tp.x - e.x, dy = tp.y - e.y
                     const m = Math.max(1e-6, Math.hypot(dx, dy))
                     gs.bullets.push({ id: gs.nextId++, x: e.x, y: e.y + (e.edgeUp ? -6 : 6), vx: (dx / m) * 1.3, vy: (dy / m) * 1.3 })
-                    e.cd = 95 + Math.floor(rng(gs) * 55)
+                    e.cd = fireGap(gs, 95 + Math.floor(rng(gs) * 55)) // #11105
                 }
                 if (hotGuns(gs, e)) e.cd = Math.floor(e.cd * 0.75)   // #2906
                 e.anim = 0
@@ -2704,7 +2728,7 @@ function runWorld(gs, pad, frozen, pad2) {
                     // (#2818). Arithmetic on (id, shots) — NOT gs.rng — so the
                     // stream stays byte-identical to the tuned baseline: the
                     // autopilot law stays an honest, stable measure.
-                    e.cd = 152 + ((e.id * 17 + e.shots * 41) % 36); gs.events.push('missile')
+                    e.cd = fireGap(gs, 152 + ((e.id * 17 + e.shots * 41) % 36)); gs.events.push('missile') // #11105
                     if (hotGuns(gs, e)) e.cd = Math.floor(e.cd * 0.75)   // #2906
                     if (e.shots <= 0) { e.state = 'flee'; e.vx = -1.4 }
                 }
@@ -2740,7 +2764,7 @@ function runWorld(gs, pad, frozen, pad2) {
             if (e.state === 'enter') {
                 e.x += gs.scroll + CRAWL.enter
                 e.stateT += 1
-                if (e.stateT >= CRAWL.holdT) { e.state = 'hold'; e.baseY = e.y; e.cd = 18 }
+                if (e.stateT >= CRAWL.holdT) { e.state = 'hold'; e.baseY = e.y; e.cd = fireGap(gs, 18) } // #11105
             } else if (e.state === 'hold') {
                 e.x += gs.scroll // rides the push: holds its screen column while the guns speak
                 const tp = nearestPilot(gs, e.x, e.y) // S4 law: the guns take the nearer hull
@@ -2753,7 +2777,7 @@ function runWorld(gs, pad, frozen, pad2) {
                     // coming and the stand-off is answered by leaving the band
                     gs.bullets.push({ id: gs.nextId++, x: e.x + 6, y: e.y, vx: CRAWL.fireSpd, vy: 0 })
                     e.shots -= 1
-                    e.cd = CRAWL.gap + ((e.id * 13) % 9)
+                    e.cd = fireGap(gs, CRAWL.gap + ((e.id * 13) % 9)) // #11105
                     gs.events.push('crawlfire')
                     if (e.shots <= 0) e.state = 'leave'
                 }
@@ -2790,11 +2814,11 @@ function runWorld(gs, pad, frozen, pad2) {
                     const m = Math.max(1e-6, Math.hypot(dx, dyy))
                     gs.bullets.push({ id: gs.nextId++, x: ox, y: oy, vx: (dx / m) * 1.3, vy: (dyy / m) * 1.3 })
                     e.fireIdx = (idx + 1) % e.orbs.length
-                    e.fireT = GOND.fireCd
+                    e.fireT = fireGap(gs, GOND.fireCd) // #11105
                     gs.events.push('gondfire')
                     break
                 }
-                if (e.fireT <= 0) e.fireT = GOND.fireCd // no live orb left: the clock rests
+                if (e.fireT <= 0) e.fireT = fireGap(gs, GOND.fireCd) // no live orb left: the clock rests (#11105)
             }
         } else if (e.kind === 'duelist') {
             // #2934 — the duel. Three phases: it closes to a stand-off, hunts
@@ -2821,7 +2845,7 @@ function runWorld(gs, pad, frozen, pad2) {
                     const dx = tp.x - e.x, dyy = tp.y - e.y
                     const m = Math.max(1e-6, Math.hypot(dx, dyy))
                     gs.bullets.push({ id: gs.nextId++, x: e.x - 6, y: e.y, vx: (dx / m) * 1.3, vy: (dyy / m) * 1.3, dart: 1 }) // #2938 its own dart-round
-                    e.cd = DUEL.fireCd
+                    e.cd = fireGap(gs, DUEL.fireCd) // #11105
                     gs.events.push('duelfire')
                 }
                 if (e.t >= DUEL.commitAt) { e.state = 'windup'; e.stateT = DUEL.windup; gs.events.push('duelwind') }

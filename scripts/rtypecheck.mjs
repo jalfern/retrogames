@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { STAGE_END, STAGE_END2, STAGE_END3, STAGE_END4, CORE_Y, W, POD, OPT, DUEL, STING, GOND, CRAWL, WAVES, WAVES2, WAVES3, WAVES_SECOND, HEAT_AT, DOBK, DOBK_ALT, DOBK_BEYOND, DOBK_SNAKE, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, PORTAL, scheduleFor, escalate, makeGame, step, autopilot, demoPad, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, spawnCrawler, gondOrbList, COLONY, colCeilY, colFloorY, openPortal, startLeg2Alt, startLeg3Alt, snakeParts } from '../src/games/RType/sim.js'
+import { STAGE_END, STAGE_END2, STAGE_END3, STAGE_END4, CORE_Y, W, POD, OPT, DUEL, STING, GOND, CRAWL, WAVES, WAVES2, WAVES3, WAVES_SECOND, HEAT_AT, DOBK, DOBK_ALT, DOBK_BEYOND, DOBK_SNAKE, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, PORTAL, scheduleFor, escalate, fireGap, makeGame, step, autopilot, demoPad, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, spawnCrawler, gondOrbList, COLONY, colCeilY, colFloorY, openPortal, startLeg2Alt, startLeg3Alt, snakeParts } from '../src/games/RType/sim.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -3865,6 +3865,107 @@ const hudClearRow = (src) => {
     const ha = makeGame(2); const hb = makeGame(2); hb.loop = 1; escalate(hb)
     r.check('#7360 the loop count rides the stateHash — the ramp is sim truth',
         stateHash(ha) !== stateHash(hb), '')
+}
+
+// ------------------------- #11105 the loop's other half -------------------
+{
+    // The cabinet's loop-2 package, the halves #7360 left open (shmups.wiki
+    // R-Type/Strategy, Basic Strategy): "losing your force if you have it"
+    // and "enemies ... fire more rapidly". Zero rng by construction — every
+    // number here is tick arithmetic or the ramp's resolved truth.
+    const quiet = (g) => { g.bullets.length = 0; g.missiles.length = 0; g.ship.inv = 999999 }
+
+    // the fire ramp climbs with the rest, and saturates with the rest
+    const f0 = makeGame(1)
+    const f1 = makeGame(1); f1.loop = 1; escalate(f1)
+    const f3 = makeGame(1); f3.loop = 3; escalate(f3)
+    const f9 = makeGame(1); f9.loop = 9; escalate(f9)
+    r.check('#11105 the fire ramp climbs — loop 0 byte-identical, +8% per loop, saturating at the cap',
+        f0.fireMul === 1 && f1.fireMul > f0.fireMul && f3.fireMul > f1.fireMul &&
+        f1.fireMul === 1 + RAMP.fire &&
+        Math.abs(f3.fireMul - (1 + RAMP.fire * 3)) < 1e-9 && f9.fireMul === f3.fireMul,
+        `l0 ${f0.fireMul} l1 ${f1.fireMul} l3 ${f3.fireMul} l9 ${f9.fireMul}`)
+    r.check('#11105 fireGap shrinks the base by the loop and never below one tick',
+        fireGap(f0, 48) === 48 && fireGap(f1, 48) < fireGap(f0, 48) &&
+        fireGap(f1, 48) === Math.round(48 / (1 + RAMP.fire)) &&
+        fireGap(f1, 1) === 1 && fireGap(f3, GOND.fireCd) === Math.round(GOND.fireCd / (1 + RAMP.fire * 3)),
+        `l0 ${fireGap(f0, 48)} l1 ${fireGap(f1, 48)} floor ${fireGap(f1, 1)} l3 ${fireGap(f3, GOND.fireCd)}`)
+
+    // the arriving mob already carries the loop's gap — the ring's first clock
+    const gondAt = (loop) => {
+        const gs = makeGame(3)
+        gs.loop = loop; escalate(gs)
+        gs.ship.inv = 999999
+        spawnGondran(gs, 112)
+        return gs.enemies[gs.enemies.length - 1].fireT
+    }
+    r.check('#11105 the ring arrives tempered — loop 0\'s first gap is the base 48, loop 1\'s the shrunk 44',
+        gondAt(0) === GOND.fireCd && gondAt(1) < gondAt(0) &&
+        gondAt(1) === Math.round(GOND.fireCd / (1 + RAMP.fire)),
+        `l0 ${gondAt(0)} l1 ${gondAt(1)}`)
+
+    // and the shot itself lands earlier — the first gondfire tick, measured
+    // live: the clock starts at the spawn gap; the gate (screen 128..266) is
+    // open by then — the ring spawns at 282 and the scroll opens it by ~36
+    const firstShot = (loop) => {
+        const gs = makeGame(3)
+        gs.loop = loop; escalate(gs)
+        gs.ship.inv = 999999
+        spawnGondran(gs, 112)
+        for (let t = 0; t < 80; t++) { quiet(gs); step(gs, {}); if (gs.events.includes('gondfire')) return t + 1 }
+        return -1
+    }
+    r.check('#11105 the ring answers sooner on the second loop — first shot tick 48 vs 44: the fire pressure is the mob\'s own clock',
+        firstShot(0) === GOND.fireCd && firstShot(1) < firstShot(0) &&
+        firstShot(1) === Math.round(GOND.fireCd / (1 + RAMP.fire)),
+        `l0 ${firstShot(0)} l1 ${firstShot(1)}`)
+
+    // the loop restart strips the Force ("losing your force if you have it") —
+    // wound honestly through a REAL clear the way #2901's law burns one:
+    // seat one and seat two both attached (the strip is state-blind), and the
+    // event voices the loss under the loopin's climb
+    const gl = makeGame(7)
+    enableCoop(gl)
+    gl.pod = { id: 900, state: 'attached', x: gl.ship.x + POD.noseX, y: gl.ship.y, grace: 0, level: 1, crystal: 'r' }
+    gl.wing.pod = { id: 901, state: 'attached', x: gl.wing.x + POD.noseX, y: gl.wing.y, grace: 0, level: 1, crystal: 'b' }
+    gl.ship.inv = 999999
+    gl.lives = 5
+    gl.camX = STAGE_END
+    step(gl, {})
+    gl.p1.hot = true
+    gl.p1 = null
+    gl.camLock = false
+    gl.leg = 2
+    gl.camX = STAGE_END2
+    gl.legAt = gl.tick
+    step(gl, {})
+    gl.p2.cores.forEach((c) => { c.hp = 0 })
+    gl.p2.dyingT = 1
+    quiet(gl); step(gl, {})
+    gl.camX = STAGE_END3
+    quiet(gl); step(gl, {})
+    gl.dobk.hp = 1
+    gl.dobk.dyingT = 1
+    quiet(gl); step(gl, {})
+    let sawStrip = false, sawWingStrip = false
+    for (let t = 0; t < 220 && gl.mode === 'clear'; t++) {
+        quiet(gl); step(gl, {})
+        if (gl.events.includes('forcelost')) sawStrip = true
+        if (gl.events.includes('wingforcelost')) sawWingStrip = true
+        gl.events.length = 0
+    }
+    r.check('#11105 the loop strips the Force — both seats\' shells come off at the restart, the event voices it',
+        gl.loop === 1 && gl.pod === null && gl.wing.pod === null && sawStrip && sawWingStrip,
+        `loop ${gl.loop} pod ${gl.pod} wingPod ${gl.wing ? gl.wing.pod : 'n/a'} strip ${sawStrip}/${sawWingStrip}`)
+
+    // the Force is re-earned, not gone — the loop's schedule still carries the
+    // base table's force capsules (#7360's merge law proves every base trigger
+    // survives; this pins the fcap entries themselves)
+    const fc0 = WAVES.filter((w) => w.fcap).map((w) => w.at)
+    const fc1 = scheduleFor(1, 1).filter((w) => w.fcap).map((w) => w.at)
+    r.check('#11105 the blue capsule rides the loop — every leg-1 force trigger survives the merge',
+        fc0.length > 0 && fc0.every((a) => fc1.includes(a)),
+        `l0 [${fc0}] l1 [${fc1}]`)
 }
 
 // ------------------------- #7372 item 4 — the final heart ends it ----------
