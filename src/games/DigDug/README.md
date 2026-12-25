@@ -34,7 +34,9 @@ player actually gets, in plain Node.
 - `planner.js` — the autopilot: a forward **rollout** of the real sim scores
   every move (the model is the game, not a hand-drawn threat ring). The
   attract demo replays this exact proven run, tick for tick.
-- `levels.js` — the three round rosters, rock/veggie placement, point tables.
+- `levels.js` — the three authored round rosters plus the endless-round
+  generator (`makeRound`/`roundAt`): rounds 4+ are seeded, and the late-round
+  escalations (cap 4 at round 13, +8% pace at round 37) live in `roundAt`.
 - `index.jsx` — the shell: fixed 288x224, fixed timestep, attract/over
   screens, the `__dugTest` DEV hook, DebugKit panel.
 - `scripts/dugcheck.mjs` — the Node gate (static CI). Run `-- --mutate` for
@@ -66,6 +68,15 @@ player actually gets, in plain Node.
    the check demands a deathless full clear on every spawn rotation (seeds
    0-8), plus the lives-1 slack on round 1. The v1 flood-scored dodger lost
    on six of nine rotations because it only saw dirt.
+6. **The dig is endless (#10871).** Clearing a round always starts the next —
+   rounds 1-3 are the authored rosters, round 4+ come from the fnv-seeded
+   generator (`makeRound`), which holds the same geometry invariants the
+   authored rounds do (rocks hang in rows 4-9 one per column, every veggie
+   spot dug-reachable). "THE DIG IS DONE" at the end of round 3 is a milestone
+   fanfare, not an end; the field escalates to four enemies at round 13 and
+   the pace steps up 8% at round 37, matching the original's loop. `roundAt`
+   passes the authored rounds through byte-for-byte, so the deathless pilot
+   grading is untouched.
 
 ## Honest deviations / known gaps (the QA lane's starting list)
 
@@ -80,9 +91,10 @@ player actually gets, in plain Node.
   17 on (Internet Archive arcade_digdug). Only that round-17 gate is
   documented; the mid-tier windows (low tiers rounds 0–8, mid tiers 9–16)
   are a calibration choice. (#10870)
-- The dig ends at round 3: the original loops forever with escalating waves
-  (four after level 12) and pace (after 36); ours stops at "THE DIG IS
-  DONE". Staged: #10871.
+- ~~The dig ends at round 3~~ — fixed by #10871: rounds loop forever like the
+  original, with the roster escalating after round 12 and the pace after 36;
+  "THE DIG IS DONE" is a milestone, and every finished run now posts to the
+  local board with its depth.
 - Music/SFX are synthesized riffs in the original's rhythm, not the Namco
   melodies (per the no-assets rule).
 - The pilot is the demo, not a promise about player deaths: a fresh human

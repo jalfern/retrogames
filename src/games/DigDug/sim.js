@@ -21,7 +21,7 @@
 
 import {
     CELL, COLS, ROWS, W, H, HUD_ROW, AIR_TOP, AIR_BOT, DIRT_TOP, DIRT_BOT,
-    FLOOR_ROW, FIELD_Y0, LAYERS, layerOf, ROUNDS, PUMP_POINTS, ROCK_BASE, ROUND_BONUS,
+    FLOOR_ROW, FIELD_Y0, LAYERS, layerOf, ROUNDS, roundAt, PUMP_POINTS, ROCK_BASE, ROUND_BONUS,
     VEG_TABLE, VEG_WINDOW,
 } from './levels.js'
 
@@ -64,7 +64,7 @@ function buildGrid(gs) {
     }
     gs.dirt = dirt
     // rocks hang in carved ceiling pockets: their own cell starts open
-    for (const k of ROUNDS[gs.round].rocks) gs.dirt[k.row][k.col] = false
+    for (const k of roundAt(gs.seed, gs.round).rocks) gs.dirt[k.row][k.col] = false
 }
 const inField = (r, c) => r >= AIR_TOP && r <= DIRT_BOT && c >= 0 && c < COLS
 const isDirt = (gs, r, c) => inField(r, c) && gs.dirt[r][c]
@@ -87,7 +87,7 @@ export function makeGame(seed = 0) {
 
 function startRound(gs, round) {
     gs.round = round
-    const R = ROUNDS[round]
+    const R = roundAt(gs.seed, round)
     gs.kills = 0
     gs.rocksDropped = 0
     gs.roundPhase = 'play'
@@ -137,7 +137,7 @@ function spawnEnemy(gs, col) {
     if (c < 0) return false
     const kind = gs.queue.shift()
     if (!kind) return true
-    const R = ROUNDS[gs.round]
+    const R = roundAt(gs.seed, gs.round)
     gs.enemies.push({
         id: gs._nextId++, kind, x: cx(c), y: cy(AIR_TOP),
         stage: 0, defl: CFG.deflateTicks, attached: false,
@@ -288,7 +288,7 @@ function bfsPath(gs, sr, sc, tr, tc, openOnly = false) {
 }
 
 function updateEnemies(gs) {
-    const R = ROUNDS[gs.round]
+    const R = roundAt(gs.seed, gs.round)
     const p = gs.player
     const inPlay = gs.enemies.filter((e) => e.state !== 'gone').length
     // classic: the LAST enemy left in play (nothing waiting to respawn) flees
@@ -552,7 +552,7 @@ function dig(gs, p, dx, dy, cost) {
 }
 
 function startRoundFresh(gs) {
-    const R = ROUNDS[gs.round]
+    const R = roundAt(gs.seed, gs.round)
     buildGrid(gs)
     gs.rocks = R.rocks.map((k) => ({ id: gs._nextId++, col: k.col, row: k.row, y: cy(k.row), state: 'held', vy: 0, squash: 0 }))
     gs.veggies = R.vegSpots.map((v, i) => {
@@ -577,7 +577,8 @@ export function step(gs, inp) {
     if (gs.roundPhase === 'pause') {
         gs.phaseT--
         if (gs.phaseT <= 0) {
-            if (gs.round + 1 >= ROUNDS.length) { gs.end = 'win'; gs.events.push({ type: 'win' }); return gs }
+            // endless (#10871): the cabinet never ends — every round hands the
+            // next one over, generated past the three authored rounds
             startRound(gs, gs.round + 1)
             gs.events.push({ type: 'round', round: gs.round })
         }
@@ -595,11 +596,14 @@ export function step(gs, inp) {
     if (gs.player.deadT > 0 || gs.end) return gs
     updateRocks(gs)
 
-    if (gs.kills >= ROUNDS[gs.round].goal && gs.roundPhase === 'play') {
+    if (gs.kills >= roundAt(gs.seed, gs.round).goal && gs.roundPhase === 'play') {
         const bonus = ROUND_BONUS(gs.round)
         addScore(gs, bonus, { kind: 'roundBonus' })
         gs.roundPhase = 'pause'; gs.phaseT = CFG.roundPause
         gs.events.push({ type: 'roundClear', round: gs.round, pts: bonus })
+        // finishing the last AUTHORED round is the classic's "THE DIG IS DONE"
+        // moment — a milestone toast, not an ending; the dig goes on forever
+        if (gs.round === ROUNDS.length - 1) gs.events.push({ type: 'win', round: gs.round })
     }
     return gs
 }
