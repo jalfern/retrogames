@@ -5348,9 +5348,17 @@ every leg. Player-visible only.
    marker projects the next gate to the frame's edge; on an 844×390 phone
    with the gate off the right, the projected point landed inside the right
    HUD column and the chevron plus its distance metre sat on top of the
-   SPEED readout — both unread at once (round-20 shot 52). Open: the
-   chevron needs a safe margin that keeps it off the chip columns at
-   landscape aspect, or a fade where the two meet.
+   SPEED readout — both unread at once (round-20 shot 52). CLOSED by the
+   safe-margin build (round-21 leg, #11156): while the marker is awake the
+   chip columns' rects are read (the same per-frame layout read the guide
+   already pays for), and a marker that would land on a column slides left
+   of it with the house 8px margin — the chevron keeps its #6790 edge-
+   direction angle, it is only seated clear of the chips. Four pins in
+   `tidalphonecheck` (wakes off the line at 844×390 and 568×320; awake
+   marker intersects no chip column; 8px margin kept; rotation kept and on
+   screen) — proved red on the pre-fix build (27/46 samples on the column
+   at 844×390) before the fix turned them green (0/42, 0/58; marker right
+   736 vs column x 747).
 3. Notes, not gaps: reverse courses, engine classes (50/100/150cc) and the
    training arena stay unmapped WR64 furniture over the documented partial
    mapping (bay = course, three cosmetic riders — the look page's own law);
@@ -5359,3 +5367,41 @@ every leg. Player-visible only.
    gate 0 every lap in the node run (tidalcheck's judgement legs); a key
    held at the seat being eaten is #7070's law, worked by the probe, not
    the game.
+
+## Honest gaps — scout round 21, slot b (#11156, 2026-12-25)
+
+Scouted 2026-12-25 by FORGE slot b (SCOUT TIDAL RUSH round 21, #11156 —
+the rotation's scope: the surfaces round 20 never played through). Played
+as a player would: STUNT and TIME TRIAL as full sessions on desktop
+1280×720 real keys (a 120 s points run driven to the horn, a TT clock
+attack steered until the probe let go), the couch 2P seat and its split
+viewports with both pads live, the pause card's walk (CONTINUE, then QUIT
+TO BAY back to the bay), the books and cards the surfaces carry (the
+POINTS BOOK on the stunt picker took the run's 300 onto SUNNY the same
+session, the BAY BOOK on the race picker, the TT book's two-tap RESET
+BOOK), and the phone legs on the new routes — 390×844 STUNT and TT on CDP
+touch, 844×390 landscape race with the gate swung off the right edge;
+zero pageerrors on every leg. Player-visible only.
+
+Zero new open gaps: the surfaces round 20 left unplayed all held. The one
+bullet still open from round 20 reproduced on a fresh 844×390 leg — the
+way-home chevron and its 39 m metre landed on the SPEED chip and the P2/3
+chip together, both unread at once — and this PR builds it: the marker
+keeps a safe margin off the chip columns at landscape aspect.
+
+Ruled out by play, not filed:
+
+- The beached hull (TT 3:25, 1 km/h, clock running) is the probe's line,
+  not a law gap: brake/reverse is a documented verb (the air-trick hint
+  line teaches BRAKE, the pad carries a BRAKE button, the coach lines name
+  it in play) and WR64 ships no rescue buoy and no stuck meter — fidelity
+  beats provability.
+- The POINTS BOOK carrying no erase is the ghost's law: #6861's two-tap
+  erase exists because a bad TT best becomes the ghost you race forever;
+  the stunt book races no ghost, so a low best gates nothing.
+- The TT clock running past a DNF line is clock attack by design — your
+  time is your time — and the pause card's QUIT TO BAY is the escape.
+- The portrait gate chip's short form ("▶ YELLOW LEFT" with no
+  second-gate preview) is `narrowUI`'s own law, not a clipped word.
+- Blind Space taps paying one ring is the hold-A law (the spin only runs
+  while A is held airborne); a held-air trick pays, the tap does not.
