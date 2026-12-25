@@ -203,10 +203,16 @@ way from where the deflection already aims.
   a ticks-vs-seconds mixup once made the "T-30" call fire with one second
   left, and only the tick pin catches that as a failure. Verified in the
   browser at 1280×720 — amber 30 and red-blinking 10, toasts as above.
-- **The scout's own airframe never shows its wounds.** A bandit at one wound
-  trails smoke; the player's story is four HUD crosses, a hit flash and a
-  toast. A pilot flying a burning wing sees a pristine plane — the world
-  answers for the enemy and not for you.
+- **CLOSED (#11230 gap 5, QA lane studio, 2026-12-25): the scout's airframe
+  shows its wounds.** Two mechanisms, one story. The tail trails the same
+  world-space dirty smoke a wounded bandit does (every third tick at two
+  crosses left, every second tick and heavier at one), and two wisps ride
+  the airframe and climb clear of it — a world-space trail sweeps past the
+  chase camera in a fifth of a second and reads as nothing from the pilot's
+  own seat, so the riding wisps carry the read: a faint pulse at two
+  crosses, a clear column at one. Verified in the browser at 1280×720 with
+  `__dbg.act('HIT ME')` between captures (`HP=2` / `HP=1` probed): pristine
+  at four crosses, haze at two, column at one.
 - **Nothing counts the sky you have left.** The HUD gives the range to the
   nearest bandit; after downing one of three there is no "TWO LEFT", no
   tally, no arc of the patrol closing — the win arrives as a sudden card.
