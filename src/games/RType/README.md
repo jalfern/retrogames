@@ -676,6 +676,63 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   falls → heart walks) and a `TO BELLMITE` DebugKit fixture (loop 3 — the
   guard takes the approach at one press). Measured: 657/657.
 
+- **Dops Rush (#11116 stage 5) is the loop's leg-1 gate on BOTH roads.**
+  The roster's fifth design: at `gs.loop >= 1` the opening stage's scroll end
+  stops being the Phase-1 maw and becomes the WAVE — `startDops` plants ten
+  hulking cubes on authored drop columns (`DOPS.cols`, a hand-laid rhythm the
+  player learns — the source's own basic strategy: "learn the patterns"), and
+  their fall opens the chain exactly as Phase-1's always did: `startLeg2` on
+  the straight road, `startLeg2Alt` on the taken one, with the #8493 fork
+  turning at the cascade (route 0's portal opens; the taken road is never
+  re-offered). Loop 0 is byte-identical — the gate only re-fires at
+  `loop >= 1`. The fight is the strategy book's three-beat clock, zero rng:
+  the **drop** (the entrance IS the drop — each cube rides its column down
+  from above the canvas at `dropSpeed` 1.6, one cube per `fireGap`-scaled
+  beat, the #11105 grammar), the **dance** (composed sines around the column
+  point, per-cube phase from its index — the Bellmite roam's grammar; the
+  kill window), the **turn** (the white flare + compression — DOBK's
+  telegraph law, the tell AND the last window: the cube's position HOLDS),
+  then the **hunt** (the cube walks into the nearest hull's column at 0.85 —
+  "every dop is destroyed before it moves past you and becomes a threat":
+  contact is the penalty for a missed window). The cubes' hearts are
+  `round(2 · hpMul)` — 2 at loops 1-2, so the strategy book's law holds
+  exactly (one charged shot each), 3 at the cap (the original's own loop
+  law: "enemies take more hits"). Tiers are DOBK's flesh law (red Helix 3,
+  charged 2, pod/laser/stream 1, the wave clanks); the bomb one-shots the
+  soft body (`bombChip` 5); contact kills both seats (`killShip` reason
+  `dops`, the wing its own). A cube pays 400; the wave clear pays the
+  gate's 2500 into the cascade; the 3600-tick timeout pays 10,000 + a 1-UP
+  and hands over exactly as the clear does (the Cyst/Warship/Bellmite
+  precedent). The death train rakes the field where the cubes stood, then
+  the handoff. Zero rng by construction: columns, rows and every clock are
+  tick arithmetic on the spawn's own counters. The hash mixes the wave's
+  presence, the cabinet's clock, the purse count, every cube's x/y/hp/beat/
+  dance/flare clock and the death train — the pins moved with the hash
+  (stream-proved byte-identical flight at every pin tick; only the
+  `dops:null` key differs). The autopilot needed no new equipment: it rides
+  `dopsRow` (the oldest kill-window cube's row — exported so the law rig
+  flies the same line) and commits at `lane.risk <= 18`; hunters are cut down
+  head-on as they walk into the ship's own column. The water: it clears the
+  wave on both roads, all seeds, at tick 1073, score exactly 6500. Recorded
+  gap: the strategy's Stage-6 TERRAIN — the wall-hugging stage enemies and
+  the thin-wall/gap geometry — is not built: the engine's gate grammar clears
+  the field at the lock, so the hunt phase carries the threat instead (the
+  strategy book's own "becomes a threat" law), and the safe spot translates
+  as row alignment left of the drop columns — the stream rides the rows into
+  them. Harness: 33 new laws (the slot on both roads + the loop-0 and cap
+  curtains, the arrival, the plant's columns + hearts at the loop and the
+  cap, the drop staircase + the loop-tightened beats, the three-beat clock's
+  marks, the dance's bound, the turn's held position, the hunt's closing
+  distance, the tiers, the one-charged-shot law + the purse, the contact
+  bite, the wave clear + fork + handoff on both roads, the timeout + purse +
+  handoff, determinism + hash coverage + the absence key, the death pause,
+  `dopsRow`'s two readings, the eight-run water, the static wiring) plus the
+  #2901 loop-handback law re-pointed at the wave (the dread the loop hands
+  back is cold by construction — the heat reset is void where Phase-1 no
+  longer runs), the #8493 pins re-recorded with the stream-prove, and a
+  `TO DOPS` DebugKit fixture (loop 1 — the cubes take leg 1 at one press) +
+  the `dopsHp` knob. Measured: TBD.
+
 ## Honest gaps (S5+)
 
 Scout notes (SCOUT R-TYPE rotation #32, #11105, slot e, 2026-12-25): played
@@ -714,8 +771,8 @@ the crystal ladder (#9899), the 4-slot bit chain (S3), Speed Up's cap of 2
 find, handed over (#10816 dir 3, #11116):** the arcade's eight-boss roster —
 six of the eight designs (Cyst, Warship, Compiler, Bellmite, Dops Rush,
 Bronco) are absent from the compressed arc; a staged plan is filed, one boss
-per session. **Built since:** stages 1–4 shipped Cyst, Warship, Compiler and
-Bellmite — Dops Rush and Bronco (stages 5–6) remain. Smaller honest-gap
+per session. **Built since:** stages 1–5 shipped Cyst, Warship, Compiler,
+Bellmite and Dops Rush — Bronco (stage 6) remains. Smaller honest-gap
 notes, recorded not built: the arcade
 releases its items from destroyed mobile POW Armours while the port's
 capsules drift on the authored schedule; Stage 5's floor/ceiling contact is

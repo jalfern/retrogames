@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { STAGE_END, STAGE_END2, STAGE_END3, STAGE_END4, CORE_Y, W, POD, OPT, DUEL, STING, GOND, CRAWL, WAVES, WAVES2, WAVES3, WAVES_SECOND, HEAT_AT, DOBK, DOBK_ALT, DOBK_BEYOND, DOBK_SNAKE, CYST, CYST_SNAKE, WARSHIP, COMPILER, BELLMITE, cystParts, cystRockEdge, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, PORTAL, scheduleFor, escalate, fireGap, makeGame, step, autopilot, demoPad, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, spawnCrawler, gondOrbList, COLONY, colCeilY, colFloorY, openPortal, startLeg2Alt, startLeg3Alt, startWarship, startCompiler, compilerY, startBellmite, bellmitePos, bellmiteY, snakeParts } from '../src/games/RType/sim.js'
+import { STAGE_END, STAGE_END2, STAGE_END3, STAGE_END4, CORE_Y, W, POD, OPT, DUEL, STING, GOND, CRAWL, WAVES, WAVES2, WAVES3, WAVES_SECOND, HEAT_AT, DOBK, DOBK_ALT, DOBK_BEYOND, DOBK_SNAKE, CYST, CYST_SNAKE, WARSHIP, COMPILER, BELLMITE, DOPS, cystParts, cystRockEdge, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, PORTAL, scheduleFor, escalate, fireGap, makeGame, step, autopilot, demoPad, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, spawnCrawler, gondOrbList, COLONY, colCeilY, colFloorY, openPortal, startLeg2Alt, startLeg3Alt, startWarship, startCompiler, compilerY, startBellmite, bellmitePos, bellmiteY, dopsRow, snakeParts } from '../src/games/RType/sim.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -1796,10 +1796,14 @@ const coopGame = (seed) => { const gs = makeGame(seed); enableCoop(gs); return g
     quiet(gl); step(gl, {})
     for (let t = 0; t < 220 && gl.mode === 'clear'; t++) { quiet(gl); step(gl, {}); gl.events.length = 0 }
     const looping = gl.mode === 'play' && gl.p1 === null && gl.leg === 1
-    for (let t = 0; t < 2100 && !gl.p1; t++) { quiet(gl); step(gl, {}); gl.events.length = 0 }
-    r.check('#2901: the loop hands back its own dread — cold, with a fresh 1000 ticks',
-        looping && !!gl.p1 && gl.p1.hot === false && gl.tick - gl.p1.lockAt < HEAT_AT,
-        `looping=${looping} p1=${!!gl.p1} hot=${gl.p1 ? gl.p1.hot : 'n/a'}`)
+    // #11116 stage 5: the loop's leg-1 gate is the Dops Rush — the dread the
+    // loop hands back is the WAVE, cold by construction (no heat clock to
+    // carry; the hot-state reset this law guarded is void where Phase-1 no
+    // longer runs, and the wave's own plant laws pin its freshness).
+    for (let t = 0; t < 2100 && !gl.p1 && !gl.dops; t++) { quiet(gl); step(gl, {}); gl.events.length = 0 }
+    r.check('#2901: the loop hands back its own dread — the wave, cold and fresh',
+        looping && !!gl.dops && !gl.p1 && gl.dops.killed === 0 && gl.dops.t > DOPS.timeout - 60,
+        `looping=${looping} dops=${!!gl.dops} p1=${!!gl.p1} t=${gl.dops ? gl.dops.t : 'n/a'}`)
 }
 
 // ---------------------------------------------------- #2906 law set -------
@@ -5309,6 +5313,10 @@ if (MUTANT) {
     // presence mix, cap or not). The stream probe says the autopilot's flight
     // is byte-identical to origin/main at every pin tick — the only shape
     // difference is the bellmite:null key; the marks moved with the hash.
+    // #11116 stage 5 re-recorded: the Dops Rush joined the hash the same way
+    // (one presence mix, loop 0 or not). The stream probe says the autopilot's
+    // flight is byte-identical to origin/main at every pin tick — the only
+    // shape difference is the dops:null key; the marks moved with the hash.
     const gs = makeGame(1)
     const marks = {}
     while (gs.tick < 1500 && gs.mode === 'play') {
@@ -5317,8 +5325,8 @@ if (MUTANT) {
         if ([300, 600, 900, 1200, 1500].includes(gs.tick)) marks[gs.tick] = stateHash(gs)
     }
     r.check('#8493 the straight road is byte-identical — the fork leaks nothing into the pinned stream',
-        marks[300] === 4254340195 && marks[600] === 958649900 && marks[900] === 2664150953 &&
-        marks[1200] === 4068914986 && marks[1500] === 891163783,
+        marks[300] === 2468091865 && marks[600] === 527050564 && marks[900] === 2746359563 &&
+        marks[1200] === 4094842654 && marks[1500] === 626675845,
         JSON.stringify(marks))
 }
 
@@ -6744,6 +6752,345 @@ if (MUTANT) {
     }
 }
 
+{ // THE DOPS RUSH — the loop’s leg-1 gate: at loop >= 1 the opening stage’s
+  // scroll end answers with the WAVE of hulking cubes on BOTH roads (the
+  // Warship precedent, one rung down: the loop’s leg-1 gate). The cubes ride
+  // the strategy book’s three-beat clock — the DROP (the entrance IS the drop,
+  // down an authored column), the DANCE (composed sines around the column
+  // point, the kill window), the TURN (the telegraphed flare), then the HUNT
+  // (the cube walks into the hull’s column — the threat a missed window pays
+  // for). One charged shot is a cube’s whole heart at loops 1-2 (the strategy
+  // book’s law), 3 at the cap (the original’s loop law). Zero rng: columns,
+  // rows and every clock are tick arithmetic on the spawn’s own counters, the
+  // drop beats scaled by fireMul (#11105). Clear the wave or run the cabinet’s
+  // clock out — both hand the run to leg 2 exactly as Phase-1’s fall did, and
+  // the #8493 fork turns with the cascade. Loop 0 keeps Phase-1 byte for byte.
+    const dopsAt = (route = 0, loop = 1, seed = 5) => { // the plant the gate itself makes: leg 1, at the lock
+        const gs = makeGame(seed)
+        gs.loop = loop
+        gs.leg = 1; gs.route = route
+        escalate(gs) // the ramp re-resolves BEFORE the plant: the hearts and the beats spawn scaled
+        gs.camX = STAGE_END; gs.legAt = gs.tick
+        step(gs, {}); gs.events.length = 0
+        gs.ship.inv = 999999 // the rig’s hull is pinned; a death pause would freeze the clocks
+        return gs
+    }
+    // the slot: at the loop the leg-1 gate is the wave on BOTH roads; loop 0
+    // keeps the Phase-1 maw byte for byte (the #8493 pin’s own stream)
+    {
+        const g1 = dopsAt(1)
+        r.check('#11116: the loop’s leg 1 is the Dops Rush on the taken road — the maw yields its gate to the wave',
+            !!g1.dops && !g1.p1 && g1.camLock === true && g1.route === 1,
+            `dops=${!!g1.dops} p1=${!!g1.p1} camLock=${g1.camLock}`)
+        const g0 = dopsAt(0)
+        r.check('#11116: the loop’s leg 1 is the Dops Rush on the straight road too — one wave, both roads',
+            !!g0.dops && !g0.p1 && g0.camLock === true && g0.route === 0,
+            `dops=${!!g0.dops} p1=${!!g0.p1}`)
+        const gl0 = dopsAt(0, 0)
+        r.check('#11116: loop 0 keeps the Phase-1 maw — the wave is the loop’s gate, not the base stage’s',
+            !!gl0.p1 && !gl0.dops, `p1=${!!gl0.p1} dops=${!!gl0.dops}`)
+        const gcap = dopsAt(1, RAMP.cap)
+        r.check('#11116: the cap’s loop answers with the wave too — every escalation loop owns its gate',
+            !!gcap.dops && !gcap.p1, `dops=${!!gcap.dops} p1=${!!gcap.p1}`)
+        const ga = makeGame(5)
+        ga.loop = 1; ga.leg = 1; ga.route = 0
+        escalate(ga); ga.camX = STAGE_END; ga.legAt = ga.tick
+        step(ga, {})
+        r.check('#11116: the wave announces itself — the arrival settles the field like iron',
+            ga.events.includes('dopsarrive'), `events=${ga.events.join(',')}`)
+    }
+    // the plant: the columns anchored where the lock ended, ten cubes above the
+    // canvas (the entrance IS the drop), the cabinet’s clock counting from
+    // arrival, the wait phase first — the plant step runs the block once, so
+    // the clocks land one tick early (the Cyst’s own idiom)
+    {
+        const g = dopsAt()
+        const dp = g.dops
+        r.check('#11116: the wave plants where the lock ended — the columns anchored, the cubes above the sky',
+            dp.x === STAGE_END + DOPS.homeX && dp.cubes.length === DOPS.wave &&
+            dp.cubes.every((c, i) => c.colX === STAGE_END + DOPS.homeX + DOPS.cols[i] && c.y === -20 && c.phase === 'wait') &&
+            dp.t === DOPS.timeout - 1 && dp.killed === 0 && dp.dyingT === 0,
+            `x-cam=${dp.x - g.camX} cubes=${dp.cubes.length} t=${dp.t}`)
+        r.check('#11116: the cubes’ hearts ride the loop — round(2 x hpMul): 2 at loop 1, the one-charged-shot law',
+            dp.cubes.every((c) => c.hp === Math.round(DOPS.hp * g.hpMul) && c.max === c.hp) &&
+            dp.cubes[0].hp === 2,
+            `hp=${dp.cubes[0].hp} hpMul=${g.hpMul}`)
+        const gcap = dopsAt(0, RAMP.cap)
+        r.check('#11116: at the cap the hearts thicken — 3, the original’s own loop law (“enemies take more hits”)',
+            gcap.dops.cubes.every((c) => c.hp === 3), `hp=${gcap.dops.cubes[0].hp}`)
+        r.check('#11116: the field clears for the wave — the cubes arrive alone',
+            g.bullets.length === 0 && g.missiles.length === 0, `b=${g.bullets.length} m=${g.missiles.length}`)
+    }
+    // the drop schedule: an authored staircase — one cube per fireGap-scaled
+    // beat, zero rng; the loop tightens it (the #11105 grammar)
+    {
+        const g = dopsAt()
+        const gap = fireGap(g, DOPS.gap)
+        r.check('#11116: the drops ride an authored staircase — one cube per beat, the plant step’s tick early',
+            g.dops.cubes.every((c, i) => c.phaseT === DOPS.first + i * gap - 1),
+            `gaps=${g.dops.cubes.map((c) => c.phaseT).join(',')}`)
+        const gcap = dopsAt(0, RAMP.cap)
+        r.check('#11116: the loop tightens the wave — the drop beats shrink by fireMul',
+            fireGap(gcap, DOPS.gap) < gap, `cap gap=${fireGap(gcap, DOPS.gap)} vs ${gap}`)
+    }
+    // the three-beat clock on cube 0: drop at DOPS.first, the drop rides
+    // DOPS.dropSpeed from -20 to the first row, the dance window is
+    // DOPS.dance, the flare is DOPS.huntFlare — the marks are the
+    // arithmetic’s own, the Bellmite phase-law’s grammar
+    {
+        const g = dopsAt()
+        const marks = []
+        let prev = g.dops.cubes[0].phase
+        for (let i = 0; i < 500; i++) {
+            step(g, {}); g.events.length = 0
+            const c = g.dops.cubes[0]
+            if (c.phase !== prev) { marks.push(`${prev}->${c.phase}@${i + 1}`); prev = c.phase }
+        }
+        const dropTicks = Math.ceil((DOPS.rows[0] + 20) / DOPS.dropSpeed)
+        // the plant step runs the block once, so the marks land one tick early
+        // (the Cyst's own idiom — the same one that makes t === timeout - 1)
+        const t0 = DOPS.first - 1
+        const want = `wait->drop@${t0},drop->dance@${t0 + dropTicks},dance->turn@${t0 + dropTicks + DOPS.dance},turn->hunt@${t0 + dropTicks + DOPS.dance + DOPS.huntFlare}`
+        r.check('#11116: the cube reads before it speaks — drop, dance, turn, hunt on the strategy book’s clock',
+            marks.join(',') === want, `${marks.join(',')} vs ${want}`)
+    }
+    // the dance is erratic and bounded: composed sines around the column point,
+    // per-cube phase from its index — never outside the column’s reach, never
+    // outside the field (the Bellmite roam’s grammar, in cubes)
+    {
+        const g = dopsAt()
+        const c = g.dops.cubes[0]
+        for (let i = 0; i < 114; i++) { step(g, {}); g.events.length = 0 } // into the dance
+        let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9
+        for (let i = 0; i < 200; i++) {
+            step(g, {}); g.events.length = 0
+            minX = Math.min(minX, c.x); maxX = Math.max(maxX, c.x)
+            minY = Math.min(minY, c.y); maxY = Math.max(maxY, c.y)
+        }
+        r.check('#11116: the dance is erratic and bounded — the cube wanders its column point and never leaves the field',
+            c.phase === 'dance' &&
+            maxX - minX > 20 && maxY - minY > 8 &&
+            minX >= c.colX - 27 && maxX <= c.colX + 27 &&
+            minY >= FIELD_TOP && maxY <= FIELD_BOT,
+            `x ${Math.round(minX - g.camX)}..${Math.round(maxX - g.camX)} y ${Math.round(minY)}..${Math.round(maxY)}`)
+    }
+    // the turn is the tell AND the last window: the flare compresses the cube
+    // and its position HOLDS — DOBK’s coil law, the cube’s own
+    {
+        const g = dopsAt()
+        const c = g.dops.cubes[0]
+        c.phase = 'turn'; c.phaseT = DOPS.huntFlare
+        const x0 = c.x, y0 = c.y
+        for (let i = 0; i < 10; i++) { step(g, {}); g.events.length = 0 }
+        r.check('#11116: the flare is the tell AND the last window — the cube holds still while it compresses',
+            c.phase === 'turn' && c.x === x0 && c.y === y0,
+            `phase=${c.phase} ${x0},${y0} -> ${c.x},${c.y}`)
+    }
+    // the hunt is the threat: the cube walks into the hull’s column — slow, but
+    // it comes (the strategy book’s “moves past you and becomes a threat”)
+    {
+        const g = dopsAt()
+        g.ship.y = 120
+        const c = g.dops.cubes[0]
+        c.phase = 'hunt' // the rig fast-forwards the clock — the hunt is the law, not the wait
+        const d0 = Math.hypot(g.ship.x - c.x, g.ship.y - c.y)
+        for (let i = 0; i < 60; i++) { step(g, {}); g.events.length = 0 }
+        const d1 = Math.hypot(g.ship.x - c.x, g.ship.y - c.y)
+        r.check('#11116: the hunt is the threat — the cube walks into the hull’s column',
+            d1 < d0 - 30, `d ${d0.toFixed(1)} -> ${d1.toFixed(1)}`)
+    }
+    // the tiers are DOBK’s flesh law on the cube’s hide: red Helix 3, charged 2,
+    // stream/lance 1; the wave clanks. The rig pins the cube in turn (the
+    // position holds), so the strike reads one honest position
+    {
+        const dealt = []
+        let tiersOk = true
+        for (const [shot, want] of [
+            [{ kind: 'f', crystal: 'r', size: 2 }, 3],
+            [{ kind: 'f', charged: true, size: 2 }, 2],
+            [{ kind: 'f', size: 1 }, 1],
+            [{ kind: 'l', size: 1 }, 1],
+            [{ kind: 'w' }, 0],
+        ]) {
+            const g = dopsAt()
+            const c = g.dops.cubes[0]
+            c.phase = 'turn'; c.phaseT = 60 // stable through the shot’s flight
+            c.hp = 9; c.max = 9 // the pool reads the raw tier, not the kill
+            const hp0 = c.hp
+            g.shots.push({ id: g.nextId++, ...shot, x: c.x - 34, y: c.y, vx: 6, vy: 0 })
+            let clank = false
+            for (let i = 0; i < 12; i++) {
+                step(g, {})
+                if (g.events.includes('clank')) clank = true
+                g.events.length = 0
+                if (clank || (g.dops && g.dops.cubes[0].hp < hp0)) break
+            }
+            const d = g.dops ? hp0 - g.dops.cubes[0].hp : hp0
+            dealt.push(`${d}${clank && d === 0 ? 'c' : ''}`)
+            if (d !== want || (want === 0 && !clank)) tiersOk = false
+        }
+        r.check('#11116: the tiers are DOBK’s flesh law — red Helix 3, charged 2, stream/lance 1, wave clanks',
+            tiersOk, `dealt ${dealt.join('/')}`)
+    }
+    // the strategy book’s law itself: ONE charged shot is a cube’s whole heart
+    // at the loop’s own hearts — and the cube pays its purse
+    {
+        const g = dopsAt()
+        const score0 = g.score
+        const c = g.dops.cubes[0]
+        c.phase = 'turn'; c.phaseT = 60
+        g.shots.push({ id: g.nextId++, kind: 'f', charged: true, size: 2, pierce: false, hit: [], x: c.x - 34, y: c.y, vx: 6, vy: 0 })
+        let hitEvents = '', killed = false
+        for (let i = 0; i < 12 && !killed; i++) {
+            step(g, {})
+            if (g.dops.cubes[0].hp <= 0) { killed = true; hitEvents = g.events.join(',') }
+            g.events.length = 0
+        }
+        r.check('#11116: one charged shot is a cube’s whole heart — the strategy book’s law, and the purse pays',
+            killed && hitEvents.includes('dopsdie') && g.score === score0 + DOPS.score && g.dops.killed === 1,
+            `killed=${killed} score+${g.score - score0} events=${hitEvents}`)
+    }
+    // the cube is a body: a hull standing in the column is ground — and the
+    // reason names it (DOBK’s contact law, on the wave)
+    {
+        const g = dopsAt()
+        g.ship.inv = 0
+        const c = g.dops.cubes[0]
+        c.phase = 'turn'; c.phaseT = 200; c.y = 120 // the cube holds a field row for the bite (wait sits above the canvas)
+        g.ship.x = c.x
+        g.ship.y = c.y
+        for (let i = 0; i < 8 && !g.ship.dead; i++) {
+            step(g, {})
+            g.events.length = 0
+        }
+        r.check('#11116: the cube is a body — a hull in the column is ground, and the reason names it',
+            g.ship.dead && g.lastDeath === 'dops', `dead=${g.ship.dead} why=${g.lastDeath}`)
+    }
+    // the wave clear: every cube down pays the gate’s purse, turns the fork with
+    // the cascade (#8493 — the road stays un-taken on route 0), empties the
+    // field, and begins the death train that hands the run to leg 2
+    {
+        const g = dopsAt(0)
+        const score0 = g.score
+        for (const c of g.dops.cubes) { c.phase = 'turn'; c.phaseT = 400; c.hp = 1 }
+        for (const c of g.dops.cubes) {
+            g.shots.push({ id: g.nextId++, kind: 'f', charged: true, size: 2, pierce: false, hit: [], x: c.x - 34, y: c.y, vx: 6, vy: 0 })
+        }
+        let cleared = false
+        for (let i = 0; i < 40 && !cleared; i++) {
+            step(g, {})
+            if (g.events.includes('dopsclear')) cleared = true
+            g.events.length = 0
+        }
+        r.check('#11116: the wave clear pays the gate’s purse — 2500, the fork turns, the field empties',
+            cleared && g.score === score0 + DOPS.wave * DOPS.score + DOPS.clearScore && g.dops.killed === DOPS.wave &&
+            !!g.portal && g.bullets.length === 0 && g.missiles.length === 0 && g.dops.dyingT === 170,
+            `cleared=${cleared} score+${g.score - score0} killed=${g.dops ? g.dops.killed : 'gone'} portal=${!!g.portal}`)
+        for (let i = 0; i < 175; i++) { step(g, {}); g.events.length = 0 }
+        r.check('#11116: the wave’s fall hands the run to leg 2 — Phase-1’s handoff, exactly',
+            g.dops === null && g.leg === 2, `dops=${!!g.dops} leg=${g.leg}`)
+        const g1 = dopsAt(1)
+        for (const c of g1.dops.cubes) { c.phase = 'turn'; c.phaseT = 400; c.hp = 1 }
+        for (const c of g1.dops.cubes) {
+            g1.shots.push({ id: g1.nextId++, kind: 'f', charged: true, size: 2, pierce: false, hit: [], x: c.x - 34, y: c.y, vx: 6, vy: 0 })
+        }
+        for (let i = 0; i < 220; i++) { step(g1, {}); g1.events.length = 0 }
+        r.check('#11116: the taken road’s wave hands to the road’s own leg 2 — the chain stands',
+            g1.dops === null && g1.leg === 2 && g1.route === 1, `dops=${!!g1.dops} leg=${g1.leg}`)
+    }
+    // the timeout law: the cabinet’s clock pays 10000 and a life, and hands the
+    // run over exactly as the clear does (the Cyst/Warship/Bellmite precedent)
+    {
+        const gt = dopsAt(0)
+        const score0 = gt.score, lives0 = gt.lives
+        gt.dops.t = 3
+        for (let i = 0; i < 3; i++) step(gt, {})
+        r.check('#11116: the cabinet’s clock pays — the timeout buys 10000 and a life',
+            gt.score === score0 + DOPS.timeoutScore && gt.lives === lives0 + 1 &&
+            gt.events.includes('dopstimeout') && gt.events.includes('1up'),
+            `d=${gt.score - score0} lives+${gt.lives - lives0}`)
+        r.check('#11116: the timeout turns the fork with the cascade — the road stays un-taken',
+            !!gt.portal && gt.route === 0 && gt.dops.dyingT === 170,
+            `portal=${!!gt.portal} dyingT=${gt.dops.dyingT}`)
+        for (let i = 0; i < 175; i++) { step(gt, {}); gt.events.length = 0 }
+        r.check('#11116: the timeout’s fall hands the run to leg 2 — the clock’s answer is the clear’s answer',
+            gt.dops === null && gt.leg === 2, `dops=${!!gt.dops} leg=${gt.leg}`)
+    }
+    // the wave spends no rng, and it is sim truth: two identical runs hash
+    // equal step for step, and the cubes ride the hash
+    {
+        const run = () => {
+            const g = dopsAt(0, 1, 7)
+            const hashes = []
+            for (let i = 0; i < 400; i++) { step(g, {}); hashes.push(stateHash(g)) }
+            return hashes
+        }
+        const hA = run(), hB = run()
+        r.check('#11116: the wave spends no rng — two identical runs hash equal, step for step',
+            hA.length === 400 && hA.every((h, i) => h === hB[i]), `n=${hA.length}`)
+        const hC = dopsAt(0, 1, 7)
+        hC.dops.cubes[0].hp -= 1
+        r.check('#11116: the wave is sim truth — stateHash covers the cubes',
+            stateHash(hC) !== stateHash(dopsAt(0, 1, 7)), `${stateHash(hC)}`)
+        const hN = dopsAt(0, 1, 7)
+        hN.dops = null
+        r.check('#11116: the wave’s absence is in the hash too — presence is sim truth',
+            stateHash(hN) !== stateHash(dopsAt(0, 1, 7)), `${stateHash(hN)}`)
+    }
+    // the death pause is mercy: the wave’s clock waits while the hull burns
+    {
+        const gz = dopsAt()
+        gz.ship.dead = true; gz.dyingT = 30
+        const t0 = gz.dops.t
+        for (let i = 0; i < 10; i++) step(gz, {})
+        r.check('#11116: the death pause is mercy — the wave’s clock waits',
+            gz.dops.t === t0, `t=${gz.dops.t} vs ${t0}`)
+    }
+    // dopsRow — the exported one line the brain flies and the law rig reads:
+    // the oldest kill-window cube’s row rides first; a hunter’s row only when
+    // the window is closed (Bellmite’s discipline)
+    {
+        const g = dopsAt()
+        r.check('#11116: dopsRow reads the oldest standing cube — the falling cube’s row first',
+            dopsRow(g.dops) === g.dops.cubes[0].y, `row=${dopsRow(g.dops)}`)
+        const g3 = dopsAt()
+        for (const c of g3.dops.cubes) { c.phase = 'hunt'; c.y = 50 }
+        g3.dops.cubes[3].phase = 'turn'; g3.dops.cubes[3].y = 100
+        r.check('#11116: the window’s cube rides first even among hunters — the kill window beats the threat',
+            dopsRow(g3.dops) === 100, `row=${dopsRow(g3.dops)}`)
+    }
+    // the water at the loop: the honest autopilot clears the wave on every seed
+    // of both roads inside the window — if the honest stream cannot clear the
+    // gate, the loop’s leg 1 is a wall, not a ladder
+    {
+        let cleared = 0
+        for (const route of [0, 1]) {
+            for (let seed = 1; seed <= 4; seed++) {
+                const g = dopsAt(route, 1, seed)
+                let t = 0
+                while (t < 2000 && g.dops) { step(g, autopilot(g)); g.events.length = 0; t++ }
+                if (!g.dops && g.leg === 2 && g.score >= DOPS.wave * DOPS.score) cleared++
+            }
+        }
+        r.check('#11116: the wave is winnable — the honest autopilot clears it on every seed of both roads inside the window',
+            cleared === 8, `cleared ${cleared}/8`)
+    }
+    // the wiring (static): what is drawn is what bites — the draw layer and the
+    // brain both read the wave through the sim’s own state
+    {
+        const src = readFileSync(SIM, 'utf8')
+        const artSrc = readFileSync(ART, 'utf8')
+        const shellSrc = readFileSync(SHELL, 'utf8')
+        r.check('#11116: the shell draws the wave through the sim’s own state',
+            /export function drawDops/.test(artSrc) &&
+            /drawDops\(ctx, gs\.dops, gs\.camX, gs\.tick\)/.test(shellSrc),
+            'shell draw call')
+        r.check('#11116: the autopilot flies the exported row — dopsRow is the law rig’s line too',
+            /export function dopsRow/.test(src) && /targetY = dopsRow\(dops\)/.test(src),
+            'autopilot row')
+    }
+}
+
 {
     // #9810 scout round 10: the attract demo dives through the gate. The disc
     // only turns while the stricken hull burns, at the locked camera's gate —
@@ -7473,14 +7820,19 @@ const browser = await launch()
     r.check('ArrowRight thrusts the R-7C forward', moved.x > started.x - 4 && moved.mode === 'play', `x ${started.x} -> ${moved.x}`)
 
     // #7360 the ramp's hearts: the fixtures wind the loop BEFORE the boss
-    // fixture, so the hull spawns at the loop's multiplier
-    await page.evaluate(() => window.__rTest.setup({ loop: 1, toPhase1: true }))
-    const loop1p1 = await page.evaluate(() => window.__rTest.probe())
+    // fixture, so the hull spawns at the loop's multiplier. #11116 stage 5:
+    // at loop >= 1 the leg-1 gate is the Dops Rush — the dread whose flesh
+    // carries the ramp is the wave, so the law reads the wave's hearts at
+    // loop 1 and at the cap, with the loop-0 maw's core as the baseline.
+    await page.evaluate(() => window.__rTest.setup({ loop: 1, toDops: true }))
+    const loop1d = await page.evaluate(() => window.__rTest.probe())
+    await page.evaluate(() => window.__rTest.setup({ loop: 3, toDops: true }))
+    const capd = await page.evaluate(() => window.__rTest.probe())
     await page.evaluate(() => window.__rTest.setup({ loop: 0, toPhase1: true }))
     const loop0p1 = await page.evaluate(() => window.__rTest.probe())
-    r.check('#7360 the hearts carry the ramp — loop 1\'s core is fatter than loop 0\'s, the scroll faster',
-        loop1p1.p1.endsWith(':13') && loop0p1.p1.endsWith(':12') && loop1p1.scroll === 0.468,
-        `l0 ${loop0p1.p1}@${loop0p1.scroll} l1 ${loop1p1.p1}@${loop1p1.scroll}`)
+    r.check('#7360 the hearts carry the ramp — the loop’s gate is fatter at the cap than at loop 1, the loop-0 maw still 12, the scroll faster',
+        loop1d.p5hp === 2 && capd.p5hp === 3 && loop0p1.p1.endsWith(':12') && loop1d.scroll === 0.468,
+        `l0 ${loop0p1.p1}@${loop0p1.scroll} l1 hp=${loop1d.p5hp}@${loop1d.scroll} cap hp=${capd.p5hp}`)
     // #11116 stage 4: at the cap the gate is the GUARD — the ramp rides it the
     // same way the tank's flesh did (the heart now plants behind the guard's
     // fall; the tank's own cap ramp is measured by the #7372 chain laws)

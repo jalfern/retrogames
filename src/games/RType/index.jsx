@@ -973,6 +973,7 @@ export default function RType() {
                     p5: gs.dops ? 'live' : 0, p5killed: gs.dops ? gs.dops.killed : -1,
                     p5stand: gs.dops ? gs.dops.cubes.filter((c) => c.hp > 0).length : -1,
                     p5phase: gs.dops && gs.dops.cubes.find((c) => c.hp > 0) ? gs.dops.cubes.find((c) => c.hp > 0).phase : '',
+                    p5hp: gs.dops && gs.dops.cubes.find((c) => c.hp > 0) ? gs.dops.cubes.find((c) => c.hp > 0).hp : -1,
                     p5dying: gs.dops ? gs.dops.dyingT : 0, p5t: gs.dops ? gs.dops.t : -1,
                     // #9199 — the mass beyond the gate: is it awake, which verb
                     // it holds, what the rotation has turned to
