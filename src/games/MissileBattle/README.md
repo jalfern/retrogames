@@ -16,6 +16,12 @@ attack waves."*
 - **Technique:** 256×224 canvas at 1:1 sim units — flat vector shapes with
   glow trails (missiles, interceptors, blast rings), everything else pixel-flat;
   no sprites, no assets.
+- **The trail law (#10990):** every trail is TWO passes — a wide faint
+  underlay halo under a bright tapered core — so a falling warhead reads as a
+  falling line and a shot as a rising line at play scale, against the sky's
+  negative space. Warheads ride 44 frames of memory; interceptors the same
+  law over 14 plus a small head glow (they cross the sky in seconds; a long
+  tail would clutter it). The spent tell keeps its dimming on both passes.
 - **Palette and light:** night navy to horizon bloom with a fixed star field
   (#3990), and one reason for it: the sky is the battlefield's negative space —
   every trail and chain reads against it. Structures carry the only colour:
