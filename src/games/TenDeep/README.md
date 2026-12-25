@@ -344,9 +344,22 @@ npm run dev && npm run tendeepplay   # headless Chrome, real key events,
   echo step, a real mouse click still walks one, the next tap one more
   (107/107); break-proof: the `dMD` guard removed by hand, the tap leg reads
   x 0 -> 2 and four legs go red, restored.
-- **The pad's A face reads FIRE where nothing fires.** Outside battle the A
+- ~~**The pad's A face reads FIRE where nothing fires.** Outside battle the A
   chip is labelled FIRE (measured on the phone in town and in the corridor)
   while its verb is ENTER at a door and USE at the stairs, spring and throne
   — F is the fire verb. The label misleads a first-time player about what A
   does (same family as OUTPOST's FIRE mislabel); the chip should carry the
-  mode verb the way B does.
+  mode verb the way B does.~~ **CLOSED by #11092**: `padA(st)` in sim.js is
+  the A-side of #1275's law — pure, mirroring the Space handler's branches
+  exactly: ATTACK in battle, ACCEPT on an open bench, OPEN/BUY inside a
+  building, ENTER at a door tile, USE everywhere else (corridor: stairs,
+  spring, throne). The registry declares `aLabel: 'USE'`, so the static
+  fallback is never the arcade FIRE default; syncHud publishes
+  `{ a: padA(gs) }` through the padVerbs store (deduped, ref-guarded) and
+  `clearPadVerbs()` on unmount — the GrindCity precedent. The chip's
+  `data-key` stays Space: labels only, input untouched. Proof: `tendeepcheck`
+  pins all seven sim cases plus the registry, publish, clear and probe legs
+  (20 pins, 10077/10077); `tendeepplay` 7c grades the live chip — BUY inside,
+  ENTER at the door, USE off it and in the corridor (111/111). Break-proof:
+  aLabel back to FIRE, the padA street branch, the publish removed — each
+  turned one leg red, restored byte-identical.
