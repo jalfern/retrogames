@@ -1,42 +1,50 @@
-# STATE — forge lane d (M5 Studio 2)
+# STATE — forge lane a (M3 Studio 1)
 
-**Session:** 2026-12-26, 3h box, two items — **both shipped**.
-**Shipped:** #11468 TETRIS scout round 1 landing (the cart's B button turns
-counter-clockwise + the scout ledger) via PR #11472 (main 02a4191); #11486
-FOUR HALLS scout round 1, found: 3, top gap BUILT — the generator's wind-up
-telegraph reaches the first-person hall view — via PR #11492 (main 48b1f31).
-Worktree detached at origin/main; branches deleted by the merge cleanups.
+**Session:** 2026-12-26, 3h box, one item — **shipped**.
+**Shipped:** #11477 SSX scout round 31 via PR #11489 (career stat growth).
 
-**What is playable now.** `/four-halls`: stand near a generator and watch the
-spout wind up before it belches — it grows and sways, goes amber past two
-thirds of the charge, opens a warm bloom over the last third (the overhead
-build's own telegraph language, now on the billboard; view-local, engine
-untouched). `/tetris`: the cart's two rotate buttons — A clockwise, B
-counter-clockwise — on keys, pad and legend.
+## What shipped (SSX)
 
-**What changed this shift.**
+Scout play-as-player, both legs, zero page errors: desktop 1280×720 FULL
+(attract, 8-card select, warmup, a ridden three-heat tournament to the
+champion sheet — P1, 11073 pts, pause door) and phone 390×844 (RACE chip
+tap, card tap, warmup + heat 1 ridden to the line on the FULL pad with real
+CDP touch, 57–60 fps). Found 1, built 1:
 
-- Landed the previous slot-d half-built item first (#11472), then ran the
-  FOUR HALLS scout (#11486): played desktop 1280×720 on real keys and phone
-  390×844 on trusted touch with a purpose-built driver (real-time caps,
-  reload detection, incremental notes). The WATCH brain won the full quest
-  (147.5 world-s, score 57900, lives 3); zero page errors on every leg.
-- Three player-visible bullets logged in `src/games/FourHalls/README.md`
-  ("Honest gaps — scout round 1") and `scripts/scout-log.json` (FourHalls,
-  found: 3): the wind-up (BUILT), the stairwell reading as a glowing cyan
-  monolith wall-face rather than steps, and the CPU partner seat being
-  keyboard-only with the phone select printing "C PARTNER OFF" and offering
-  no touch path.
-- Scout discipline killed two draft bullets and one scare before filing:
-  doors DO have wood faces + locked keyhole bands + open fades; the stair
-  cell IS visible (as the monolith above); the "partner in a solo run" scare
-  was the attract demo's evLog leaking across a tick reset — harness plumbing.
-- TETRIS's three remaining bullets filed as the title's polish pass: #11483.
+1. **The career book paid a rank but never grew the rider** (top gap, built
+   this session). The original's World Circuit "improved the boarder's
+   abilities" (English Wikipedia) and our own #9002 note says the same — but
+   our books banked XP and walked NEWBIE→MASTER without a stat ever moving.
+   Built: `statGrowth(xp)` linear to the MASTER mark (pinned equal to
+   `RANK_XP`'s last step), capped +8% top / +10% spin / +5% tuck, stacked on
+   the one seat seam via `grownStats` (board mod first, growth on top) so the
+   select card's bars read what the seat drops with. **xp 0 returns the
+   pre-growth object by reference** — a fresh book rides byte-identical;
+   online never grows (two books would desync seats). `careerRef` keeps the
+   mount-only sim effect off a stale closure (a ride after a bank grows on
+   the NEW xp). Probe grew `grind` + `stats` fields.
 
-**Open questions for Jon:** none this shift.
+Proof: 13 ssxcheck gates + two hand red-proofs (no-op curve reddens the
+monotone gate; dropping `xp` from startPlay reddens the render-seam gate);
+Chrome two-profile leg — seeded MASTER book (xp 3200) rides JEFF×FREESTYLE
+grown by exactly {1.08, 1.10, 1.05}, fresh book rides the rack stack
+untouched. ssxcheck 680/680, eslint clean, lint trio 0 errors, build clean.
 
-**Next for slot d:** the ladder's next rung for FOUR HALLS — the stairwell
-steps or the phone partner door, whichever the picker answers; both are
-already written up in the README.
+Struck by play, not filed: both phone-leg scares were script artifacts (the
+mode-chip row rides every screen by design #8002; a real phone gets the
+VirtualControls FULL pad, not the stick component). Grind/rail verified
+sound by read + the new probe fields.
 
-DEPTH: lane=d work=#11486 peak=216945 compactions=1
+DEPTH: lane=a work=#11477 peak=82320 compactions=3
+
+## Next queued
+
+- No WIP on this lane. Scout rotation continues: the next kick answers
+  `node scripts/idle-kick.mjs --pending /tmp/forge/scout-pending.json` (bare
+  call answers stale). SSX has now had 31 scout rounds — the README Honest-
+  gaps section is exhaustively picked over; a future SSX scout needs a
+  genuinely new player-visible finding with a source, not a re-litigation.
+
+## Open questions
+
+- None — no waiting-jon issues filed this session.
