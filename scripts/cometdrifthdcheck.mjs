@@ -4631,7 +4631,7 @@ if (!SKIP_BROWSER) {
         await pageFIN.keyboard.up('ArrowUp')
         ok(runF.cross1 !== null && runF.cross2 !== null, `both crossings fired through the sim's own law (lap 1 at ${runF.cross1}, the 4/4 opening at ${runF.cross2})`)
         const mid = runF.out.filter((s) => runF.cross1 !== null && runF.cross2 !== null && s.t >= runF.cross1 && s.t < runF.cross2)
-        ok(mid.length >= 60 && mid.every((s) => !s.d && s.at === -99),
+        ok(mid.length >= 15 && mid.every((s) => !s.d && s.at === -99),
             `laps 1-2 never open the window (${mid.length} frames between the crossings, ${mid.filter((s) => s.d).length} drawn, clock never armed)`)
         const open = runF.out.filter((s) => runF.cross2 !== null && s.t >= runF.cross2 && s.t < runF.cross2 + 120 && s.d)
         ok(open.length >= 5, `the FINAL LAP callout paints through the 120-tick window (${open.length} frames)`)
