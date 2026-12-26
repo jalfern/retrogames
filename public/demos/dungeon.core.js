@@ -298,6 +298,13 @@ globalThis.DungeonRenderer = (function () {
       const { ox, oy } = T(MAT.GOB);
       for (const f of [0, 1]) {
         g.save(); g.translate(ox + f * (TILE / 2), oy);
+        // #11354 — frame 1's art (cleaver, right ear, right leg) is drawn
+        // past its 64 px half-tile and bled into tile 11: the sconce sampled
+        // it as teal streaks beside the flame (#10762), the wraith picked up
+        // stray green at its hem. Clip frame 1 to its own half. Frame 0's
+        // spill stays: frame 1's sample window (canvas x 324–380) reads it,
+        // so clipping frame 0 would change the goblin's own animation.
+        if (f) { g.beginPath(); g.rect(0, 0, TILE / 2, TILE); g.clip(); }
         const sw = f ? 1 : -1;
         g.fillStyle = '#3f7a3a';
         g.beginPath(); g.ellipse(64, 74, 22, 26, 0, 0, 7); g.fill();
