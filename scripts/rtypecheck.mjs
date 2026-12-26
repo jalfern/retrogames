@@ -394,6 +394,78 @@ const vulcanCadence = (i) => i % 11 !== 0
     r.check('a shell left behind is ground by the wall — nothing parks forever', ground, `pod=${gs.pod ? gs.pod.state : 'grinded'}`)
 }
 
+{ // #11410 round 33: the plate refuses the shell — a deployed pod that meets a
+  // hull plate is thrown back toward its pilot (the cabinet's rebound retrieval:
+  // "fire your pod at a wall to shorten the distance it travels so you can get
+  // it back onto your ship quicker"). The bounce is slower than the launch
+  // (2.8 < 3.6 — the plate wins the exchange); a backward shell meets the far
+  // face of a plate behind it and is refused again; the edge touch-recall
+  // (#2823) catches the rebounded shell coming home. Park is a FORWARD law:
+  // only an outward shell waits at the edge.
+    const mkFlying = (seed, dx) => {
+        const gs = makeGame(seed)
+        gs.ship.inv = 999999
+        gs.enemies.length = 0; gs.bullets.length = 0; gs.missiles.length = 0; gs.schedule.length = 0
+        gs.pod = { id: 91, state: 'fly', x: gs.ship.x + dx, y: gs.ship.y, vx: POD.launch, grace: 1e9, level: 1, crystal: 'r' }
+        return gs
+    }
+    const mkPlate = (gs, x) => {
+        const e = { id: 9104, kind: 'hullseg', x, y0: 26, y1: 214, len: 60, vx: 0, hp: Infinity, inv: Infinity }
+        gs.enemies.push(e)
+        return e
+    }
+    // forward: the shell meets the plate's near face and is thrown back
+    const g1 = mkFlying(41, 150)
+    const plate1 = mkPlate(g1, g1.pod.x + 8)
+    step(g1, {})
+    r.check('#11410 the plate refuses the shell — a forward pod rebounds home, not parks',
+        g1.pod.state === 'fly' && g1.pod.vx === -POD.bounce && g1.pod.x === plate1.x - POD.rad,
+        `state=${g1.pod.state} vx=${g1.pod.vx} x=${g1.pod.x} plate=${plate1.x}`)
+    r.check('#11410 the refusal speaks twice — strain and the plate\'s own knock',
+        g1.events.includes('strain') && g1.events.includes('podbounce'),
+        `events=${g1.events.join(',')}`)
+    // backward: the rebounded shell meets the far face of a plate behind it
+    const g2 = mkFlying(42, 150)
+    g2.pod.vx = -POD.bounce
+    const plate2 = mkPlate(g2, g2.pod.x - 70) // its far face sits 10px behind the shell
+    step(g2, {}); step(g2, {})
+    r.check('#11410 a backward shell is refused again — the far face throws it forward',
+        g2.pod.state === 'fly' && g2.pod.vx === POD.bounce && g2.pod.x === plate2.x + plate2.len + POD.rad,
+        `state=${g2.pod.state} vx=${g2.pod.vx} x=${g2.pod.x} farface=${plate2.x + plate2.len}`)
+    // the rebounded shell docks when the pilot is in its path (grace spent)
+    const g3 = mkFlying(43, 16)
+    g3.pod.vx = -POD.bounce
+    g3.pod.grace = 0
+    let docked = false
+    for (let i = 0; i < 12 && !docked; i++) { step(g3, {}); if (g3.pod && g3.pod.state === 'attached') docked = true; g3.events.length = 0 }
+    r.check('#11410 the rebound-retrieval — the touch catches the shell coming home',
+        docked, `state=${g3.pod ? g3.pod.state : 'gone'}`)
+    // an abandoned rebound still pods-losts — the camera outruns it
+    const g4 = mkFlying(44, 250)
+    g4.pod.vx = -POD.bounce
+    g4.pod.y = g4.ship.y + 40 // out of the dock lane — the pilot never catches it
+    let lost = false, snatched = false
+    for (let i = 0; i < 900 && !lost; i++) {
+        step(g4, {})
+        if (g4.events.includes('podlost')) lost = true
+        if (g4.pod && g4.pod.state === 'attached') snatched = true
+        g4.events.length = 0
+    }
+    r.check('#11410 an abandoned rebound still pods-losts — nothing streams home forever',
+        lost && !snatched, `lost=${lost} snatched=${snatched} pod=${g4.pod ? g4.pod.state : 'gone'}`)
+    // the wing wears the same law — seat two's shell rebounds off the same plate
+    const g5 = makeGame(45)
+    enableCoop(g5)
+    g5.ship.inv = 999999; g5.wing.inv = 999999; g5.wing.human = true
+    g5.enemies.length = 0; g5.bullets.length = 0; g5.missiles.length = 0; g5.schedule.length = 0
+    g5.wing.pod = { id: 92, state: 'fly', x: g5.wing.x + 150, y: g5.wing.y, vx: POD.launch, grace: 1e9, level: 1, crystal: 'r' }
+    const plate5 = mkPlate(g5, g5.wing.pod.x + 8)
+    step(g5, {}, {})
+    r.check('#11410 the wing\'s shell rebounds off the same plate — seat two carries the law',
+        g5.wing.pod.state === 'fly' && g5.wing.pod.vx === -POD.bounce && g5.wing.pod.x === plate5.x - POD.rad,
+        `state=${g5.wing.pod.state} vx=${g5.wing.pod.vx} x=${g5.wing.pod.x} plate=${plate5.x}`)
+}
+
 { // #2823 polish laws — deploy has air (dock grace), and armour grinding the
   // shell makes itself heard (the strain event the shell turns into friction)
     const gs = makeGame(17)

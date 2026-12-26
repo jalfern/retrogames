@@ -665,6 +665,11 @@ export const POD = {
     noseX: 14,          // attached: pod centre rides this far off the nose
     tailX: 14,          // #8117: worn at the TAIL the shell rides this far off the stern
     launch: 3.6,        // deploy speed forward
+    bounce: 2.8,        // #11410 (round 33): the rebound — a shell meets a hull
+                        // plate and is refused (strategy: "fire your pod at a
+                        // wall to shorten the distance it travels"); it bounces
+                        // back at its own speed, slower than the launch — the
+                        // plate wins the exchange
     recall: 3.2,        // retrieve speed back to the nose
     rad: 6,             // shell radius for plugging/ramming reads
     dock: 13,           // this close and the pod snaps home
@@ -3794,13 +3799,19 @@ function runWorld(gs, pad, frozen, pad2) {
             gs.events.push('wear')
         }
         if (!frozen && sAlive && bPress) {
-            if (pd.state === 'attached') { pd.state = 'fly'; pd.grace = POD.dockGrace; gs.events.push('podlaunch') }
+            if (pd.state === 'attached') { pd.state = 'fly'; pd.vx = POD.launch; pd.grace = POD.dockGrace; gs.events.push('podlaunch') }
             else if (pd.state !== 'return') pd.state = 'return'
         }
         if (pd.state === 'attached') { pd.x = podHomeX(s, pd); pd.y = s.y }
         else if (pd.state === 'fly') {
-            pd.x += POD.launch
-            if (pd.x >= gs.camX + W - POD.parkPad) { pd.x = gs.camX + W - POD.parkPad; pd.state = 'park' }
+            // #11410: the shell streams on its own vector — launch carries it
+            // forward, a rebound off a hull plate carries it back. The edge
+            // park is a FORWARD law: only a shell still streaming out may wait
+            // at the screen edge; a rebounded shell streams home and is never
+            // parked (#7294's forward-vacuum law is untouched — this is the
+            // shell's own vector, not the ship vacuuming its launch back)
+            pd.x += pd.vx ?? POD.launch
+            if ((pd.vx ?? POD.launch) > 0 && pd.x >= gs.camX + W - POD.parkPad) { pd.x = gs.camX + W - POD.parkPad; pd.state = 'park' }
         }
         // #7294 scout round 2: the proximity vacuum is a PARK law, never a FLY
         // law — the deployed shell streams forward, and a ship chasing it
@@ -3811,8 +3822,12 @@ function runWorld(gs, pad, frozen, pad2) {
         // flew right, against the #8117 law above ("deploy is untouched: the
         // shell streams forward from wherever it wore"). The edge touch-recall
         // stands (#2823): the ship flies into the shell waiting at the screen
-        // edge and takes it home.
-        if (!frozen && sAlive && pd.state === 'park' && !(pd.grace > 0) &&
+        // edge and takes it home. #11410: a REBOUNDED shell streams back at
+        // the pilot on its own vector — the same touch catches it coming home
+        // (the rebound-retrieval technique); the grace gate still guards the
+        // launch, so #7294's forward vacuum never bites.
+        if (!frozen && sAlive && (pd.state === 'park' || (pd.state === 'fly' && (pd.vx ?? POD.launch) < 0)) &&
+            !(pd.grace > 0) &&
             Math.hypot(pd.x - s.x, pd.y - s.y) <= POD.dock) { pd.state = 'attached'; gs.events.push('poddock') }
         if (pd.state === 'return') {
             const dx = podHomeX(s, pd) - pd.x, dy = s.y - pd.y
@@ -3866,14 +3881,33 @@ function runWorld(gs, pad, frozen, pad2) {
             }
         }
         if (pd.state !== 'attached') {
-            // armour shrugs the shell off — the pod cannot push a dread forward
+            // armour shrugs the shell off — the pod cannot push a dread forward.
+            // #11410: the refusal is a REBOUND — a shell meets a hull plate and
+            // is thrown back toward the pilot instead of parking at the edge
+            // (the cabinet's technique: "fire your pod at a wall to shorten the
+            // distance it travels so you can get it back onto your ship
+            // quicker"); a rebounded shell meets the far face of a plate behind
+            // it and is refused again. The straddle test is the same from
+            // either side; the clamp picks the face the shell met, and the
+            // bounce is slower than the launch — the plate wins the exchange.
             for (const e of gs.enemies) {
                 if (e.kind !== 'hullseg') continue
-                if (pd.x + POD.rad > e.x && pd.y > e.y0 - 4 && pd.y < e.y1 + 4) {
+                if (!(pd.x + POD.rad > e.x && pd.x - POD.rad < e.x + e.len)) continue
+                if (pd.y <= e.y0 - 4 || pd.y >= e.y1 + 4) continue
+                if (pd.state === 'fly') {
                     gs.events.push('strain') // #2823: the refusal grunts (shell throttles the cadence)
-                    pd.x = e.x - POD.rad
-                    if (pd.state === 'fly') pd.state = 'park'
+                    gs.events.push('podbounce') // #11410: the plate's answer, a duller knock
+                    if ((pd.vx ?? POD.launch) >= 0) { pd.x = e.x - POD.rad; pd.vx = -POD.bounce }
+                    else { pd.x = e.x + e.len + POD.rad; pd.vx = POD.bounce }
+                } else if (pd.state === 'return') {
+                    gs.events.push('strain'); pd.x = e.x - POD.rad // return: held at the plate, as before
                 }
+                // #11410 'park' is skipped on purpose: a parked shell is frozen
+                // in world coords and a plate spawns ahead at the camera's own
+                // drift — the two share a rate, so a plate can never walk into
+                // a parked shell. The grind law's shell is abandoned, not
+                // grounded: it drifts off the camera's left edge and pods-losts
+                // (the rtypecheck grind test still holds — nothing parks forever).
             }
             if (p1 && p1.dyingT === 0 && pd.x + POD.rad > p1.x && pd.y > 34 && pd.y < 200) { gs.events.push('strain'); pd.x = p1.x - POD.rad }
             // #2911: the tank's slab refuses the shell too — the leg alley does not
@@ -5175,18 +5209,24 @@ function runWing(gs, pad2, frozen) {
             gs.events.push('wwear')
         }
         if (!frozen && wB) {
-            if (pd.state === 'attached') { pd.state = 'fly'; pd.grace = POD.dockGrace; gs.events.push('podlaunch') }
+            if (pd.state === 'attached') { pd.state = 'fly'; pd.vx = POD.launch; pd.grace = POD.dockGrace; gs.events.push('podlaunch') }
             else if (pd.state !== 'return') pd.state = 'return'
         }
         if (pd.state === 'attached') { pd.x = podHomeX(w, pd); pd.y = w.y } // #8148: it rides the worn end
         else if (pd.state === 'fly') {
-            pd.x += POD.launch
-            if (pd.x >= gs.camX + W - POD.parkPad) { pd.x = gs.camX + W - POD.parkPad; pd.state = 'park' }
+            // #11410: the same vector law as seat one — launch streams forward,
+            // a plate rebound streams home; only an outward shell waits at the
+            // edge park (#7294's forward vacuum untouched)
+            pd.x += pd.vx ?? POD.launch
+            if ((pd.vx ?? POD.launch) > 0 && pd.x >= gs.camX + W - POD.parkPad) { pd.x = gs.camX + W - POD.parkPad; pd.state = 'park' }
         }
         // #7294: the same law as seat one — the proximity vacuum is a PARK
         // law, never a FLY law; the wing's chase never vacuums its own launch
         // back (and the CPU wing WEARs the tail, #8148, so this is live gear).
-        if (!frozen && pd.state === 'park' && !(pd.grace > 0) &&
+        // #11410: a REBOUNDED shell streams home on its own vector — the same
+        // touch catches it coming home; the grace gate still guards the launch.
+        if (!frozen && (pd.state === 'park' || (pd.state === 'fly' && (pd.vx ?? POD.launch) < 0)) &&
+            !(pd.grace > 0) &&
             Math.hypot(pd.x - w.x, pd.y - w.y) <= POD.dock) { pd.state = 'attached'; gs.events.push('poddock') }
         if (pd.state === 'return') {
             // #2841: an asked-for shell flies to the CALLER — seat one pressed POD
@@ -5241,12 +5281,21 @@ function runWing(gs, pad2, frozen) {
             }
         }
         if (pd.state !== 'attached') {
+            // #11410: the wing's shell carries the same rebound law — a plate
+            // throws it back toward its pilot at the slower bounce speed
             for (const e of gs.enemies) {
                 if (e.kind !== 'hullseg') continue
-                if (pd.x + POD.rad > e.x && pd.y > e.y0 - 4 && pd.y < e.y1 + 4) {
-                    gs.events.push('strain'); pd.x = e.x - POD.rad
-                    if (pd.state === 'fly') pd.state = 'park'
+                if (!(pd.x + POD.rad > e.x && pd.x - POD.rad < e.x + e.len)) continue
+                if (pd.y <= e.y0 - 4 || pd.y >= e.y1 + 4) continue
+                if (pd.state === 'fly') {
+                    gs.events.push('strain'); gs.events.push('podbounce')
+                    if ((pd.vx ?? POD.launch) >= 0) { pd.x = e.x - POD.rad; pd.vx = -POD.bounce }
+                    else { pd.x = e.x + e.len + POD.rad; pd.vx = POD.bounce }
+                } else if (pd.state === 'return') {
+                    gs.events.push('strain'); pd.x = e.x - POD.rad // held at the plate, as before
                 }
+                // 'park' skipped: a frozen shell and a plate share the camera's
+                // drift — a plate can never catch a parked shell (seat-1 note)
             }
             if (gs.p1 && gs.p1.dyingT === 0 && pd.x + POD.rad > gs.p1.x && pd.y > 34 && pd.y < 200) { gs.events.push('strain'); pd.x = gs.p1.x - POD.rad }
             if (gs.p2 && gs.p2.dyingT === 0 && pd.x + POD.rad > gs.p2.x && pd.y > 34 && pd.y < 200) { gs.events.push('strain'); pd.x = gs.p2.x - POD.rad }
