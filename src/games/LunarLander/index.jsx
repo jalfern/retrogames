@@ -49,6 +49,7 @@ const provenRun = () => { if (!cachedRun) cachedRun = plan({ seed: 0 }); return 
 
 const LunarLanderGame = () => {
     const stageRef = useRef(null)
+    const rootRef = useRef(null)
     const [screen, setScreen] = useState('attract')
     const [paused, setPaused] = useState(false)
     const screenRef = useRef('attract')
@@ -676,11 +677,36 @@ const LunarLanderGame = () => {
 
     useEffect(() => { pausedRef.current = paused }, [paused])
 
+    // #11496 scout r1 — the stage must FIT the play area in every posture
+    // (GAME-SHELL's scaling law: native resolution, CSS-scaled to fit). A
+    // width-driven aspect box overflows a landscape phone 121 px top and
+    // bottom — the whole instrument row cropped off-screen (measured: canvas
+    // 0,−121 844×633 in an 844×390 viewport) — and a height-driven box
+    // breaks portrait. Measure the root and set both dimensions; the canvas
+    // rides inset-0 inside the stage and the sim keeps its 512×384 backing.
+    // Lab mode keeps its tuned width-driven box: the lab page is sized for
+    // its own 1440×900 contract and its panel rides below the stage in flow.
+    useEffect(() => {
+        if (labMode) return
+        const root = rootRef.current, stage = stageRef.current
+        if (!root || !stage) return
+        const fit = () => {
+            const r = root.getBoundingClientRect()
+            const w = Math.max(240, Math.min(r.width, 900, (r.height * W) / H))
+            stage.style.width = `${Math.round(w)}px`
+            stage.style.height = `${Math.round((w * H) / W)}px`
+        }
+        fit()
+        const ro = new ResizeObserver(fit)
+        ro.observe(root)
+        return () => ro.disconnect()
+    }, [labMode])
+
     const entry = GAMES.find((g) => g.label === 'LUNAR LANDER')
     const replayMode = replayRequested()
 
     return (
-        <div className={`relative w-full h-full flex flex-col items-center justify-center bg-[#05070d] select-none ${labMode ? 'pb-24' : ''}`}>
+        <div ref={rootRef} className={`relative w-full h-full flex flex-col items-center justify-center bg-[#05070d] select-none ${labMode ? 'pb-24' : ''}`}>
             <div ref={stageRef} className={`relative w-full ${labMode ? 'max-w-[640px]' : 'max-w-[900px]'} aspect-[512/384] shadow-[0_0_44px_rgba(255,215,107,0.18)]`} />
             {/* #3566 — the visible gauges live in the canvas banner (the corner
                 chrome buried the old corner readouts, and this strip overlapped

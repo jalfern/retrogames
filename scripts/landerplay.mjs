@@ -168,6 +168,25 @@ const j0 = await tagLum()
 r.check('off-span the span clears', j0.span === null, `span ${j0.span}`)
 r.check('an idle pad sits dark (<600)', j0.mx < 600, `tag max ${j0.mx}`)
 
+// #11496 scout r1 — the stage FITS the play area in every posture (the
+// GAME-SHELL scaling law). A width-driven aspect box overflowed a landscape
+// phone 121 px top and bottom and cropped the whole instrument row off the
+// screen; measure the canvas box at both phone postures and at desktop.
+for (const vp of [{ width: 844, height: 390 }, { width: 390, height: 844 }, { width: 1280, height: 720 }]) {
+    await page.setViewportSize(vp)
+    await page.waitForTimeout(300)
+    const box = await page.evaluate(() => {
+        const c = document.querySelector('canvas[data-lunar-lander-stage]')
+        const r = c.getBoundingClientRect()
+        return { t: Math.round(r.top), b: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height), vw: innerWidth, vh: innerHeight }
+    })
+    r.check(`the stage fits the ${vp.width}x${vp.height} viewport (nothing cropped)`,
+        box.t >= 0 && box.b <= box.vh && Math.abs(box.w / box.h - 512 / 384) < 0.02,
+        `box ${box.w}x${box.h} top ${box.t} bottom ${box.b} of ${box.vw}x${box.vh}`)
+}
+await page.setViewportSize({ width: 820, height: 700 })
+await page.waitForTimeout(200)
+
 r.check('zero page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 
 await r.exit(browser)
