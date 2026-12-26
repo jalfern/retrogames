@@ -191,10 +191,21 @@ player-visible gaps; the top one was **built the same session**.
   zeldacheck §1b pins the mirror-pair contract for every overworld edge (A→B
   in direction d ⇒ B's opposite edge says `.to === A`) — the §1 span check
   alone could prove a return edge existed, never that it pointed back.
-- **No items beyond sword, bombs, keys, bow, arrows and candle.** No raft,
-  recorder, ladder or boomerang; keys are the small key only (#11282) — no
-  big key, no master key, and Level 1's second hall is still gated by the
-  push-block switch alone.
+- **No items beyond sword, bombs, keys, bow, arrows, candle and the
+  recorder.** No raft, ladder or boomerang; keys are the small key only
+  (#11282) — no big key, no master key, and Level 1's second hall is still
+  gated by the push-block switch alone.
+  - ~~Recorder (whirlwind warp).~~ — **CLOSED (#11245 gap 5):** the recorder
+    exists. Port move: the original hides it in Level 4, which this port does
+    not carry, so the graveyard's northeast field holds it — a fixed world
+    placement with a walk-over take, the same law as the sword shrines. The
+    whirlwind song is R (pad: the REC chip, the fifth action); the original's
+    facing-picks-the-destination law is kept — with this port's one dungeon,
+    facing UP opens the one door and the warp lands Link on DOOR CLIFFS at
+    the Level-1 entrance, facing the door. Any other direction: the song
+    plays and the whirlwind does not come (`warpfail`), and the shop counter
+    refuses the song. zeldacheck §15 pins the find, the warp, the holds, the
+    determinism hash and the pad/key sources.
   - ~~No sword upgrades (wooden → white → magical).~~ — **CLOSED (#11245
     gap 5):** the three blades now exist. The cave gift is the wooden sword
     (1 damage); the white sword (2) waits on the east shore of the lake
