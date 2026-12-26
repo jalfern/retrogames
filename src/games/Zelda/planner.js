@@ -180,6 +180,17 @@ export function makePlanner(_opts = {}) {
             }
             if (ph.crack) {
                 if (!s.flags.crack) { crackWait++; if (crackWait > 400) fail = 'crack never came' }
+                // Walk to the cave mouth, don't just press u: the bomb's
+                // knockback can leave the bot off-column, where u pins it
+                // (#11283 — the run timed out here with the wall cracked).
+                // The body's corner probes sit ±5 px from the center, so to
+                // walk north into (4,0)='C' the whole body must fit inside
+                // column 4: px in [61, 67). A center-column check alone lets
+                // the bot sit at px=71 with its right corner probing the rock
+                // at (5,0) — pinned forever under a wall it can already pass.
+                const col = ph.to[0]
+                if (s.px + 13 >= (col + 1) * TILE) { inp.l = true; return inp }
+                if (s.px + 3 < col * TILE) { inp.r = true; return inp }
                 inp.u = true
                 return inp
             }
@@ -304,11 +315,20 @@ export function makePlanner(_opts = {}) {
                 }
                 return inp
             }
-            if (e && s.flags.sword) {
+            // CLOSE-COMBAT FALLBACK (11283): ban-independent. The brain's 600-tick
+            // drop() ban is for "I cannot REACH that one" — but a banned zol still
+            // chases, and the walk branch below steps straight through it for a
+            // contact hit per iframe cycle (WEST FOREST: the zol banned mid-duel
+            // chip-killed the run, h 6→0, while the bot pinned at a corner). Any
+            // melee enemy inside sword reach with line of sight gets stepped into
+            // and swung at, target or not — a player cornered by a zol swings; a
+            // bot that only fights its selected target eats free damage. Shooters
+            // stay on the walk-past list above.
+            if (s.flags.sword) {
                 for (const q of s.enemies) {
                     if (isShooter(q.type)) continue // walk past ranged (11283)
                     const d = dist(s, q)
-                    if (d < 26) { if (Math.abs(q.x - s.px) > Math.abs(q.y - s.py)) inp[q.x > s.px ? 'r' : 'l'] = true; else inp[q.y > s.py ? 'd' : 'u'] = true; inp.a = s.tick % 8 < 2; return inp }
+                    if (d < 26 && los(s, q)) { if (Math.abs(q.x - s.px) > Math.abs(q.y - s.py)) inp[q.x > s.px ? 'r' : 'l'] = true; else inp[q.y > s.py ? 'd' : 'u'] = true; inp.a = s.tick % 8 < 2; return inp }
                 }
             }
 
@@ -338,13 +358,30 @@ export function makePlanner(_opts = {}) {
                 phase++; path = null; return inp
             }
             if (ph.bomb) {
-                if (bombArmed && !s.bomb && !s.flags.crack) bombArmed = false // fuse expired, missed — throw again
-                if (!s.flags.crack && !bombArmed && Math.abs(s.py - 2 * TILE) < 12 && Math.abs(s.px - 4 * TILE) < 10) {
-                    inp.u = true
+                if (s.flags.crack) { phase++; path = null; return inp }
+                if (bombArmed && !s.bomb) bombArmed = false // fuse expired, missed — throw again
+                if (bombArmed) {
+                    // Fuse burning: back out of the blast and stand clear. The
+                    // bomb lands 26 px up the facing and the blast radius is
+                    // 26 px, so the thrower is exactly on the rim — the old
+                    // branch kept pressing u and WALKED INTO the explosion
+                    // (h 5→3 in WEST FOREST), and worse, this case fell
+                    // through to the walk branch, which saw the bot on
+                    // (4,2)=ph.to and advanced the phase mid-fuse: the crack
+                    // phase then started with an uncracked wall (#11283).
+                    if (s.py < 3 * TILE) inp.d = true
+                    return inp
+                }
+                if (Math.abs(s.py - 2 * TILE) < 12 && Math.abs(s.px - 4 * TILE) < 10) {
+                    // align to the crack's column first: the blast cross only
+                    // touches (4,1) from column 4, and a column-3 throw that
+                    // lands on row 0 misses the wall entirely
+                    const cc = Math.floor((s.px + 8) / TILE)
+                    if (cc !== 4) { inp[cc > 4 ? 'l' : 'r'] = true; return inp }
+                    inp.u = true // face the wall so the bomb lands on its column
                     if (s.tick % 5 === 0) { inp.b = true; bombArmed = true }
                     return inp
                 }
-                if (s.flags.crack) { phase++; path = null; return inp }
             }
 
             // walk the route
