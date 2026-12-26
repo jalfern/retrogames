@@ -1016,6 +1016,9 @@ export default function CometDriftHD() {
         // invisible at ~70% the time it fires (GP's own law, #5769).
         let linkAt = -99; let linkN = 0; let linkWho = null
         let rLinkAt = -99; let rLinkN = 0; let rLinkWho = ''
+        // scout round 21 (#11463): the FINAL LAP callout's clock — set on the
+        // COMET lap event that opens lap LAPS/LAPS, per-run like the GO! latch.
+        let finalAt = -99; let finalDrawn = false
         let linkCensP = 0; let linkCensR = 0
         let tierCens = 0
         // #7914 item 1: best-lap delta read state. paceBase re-bases whenever
@@ -1257,6 +1260,14 @@ export default function CometDriftHD() {
                     if (K) distant.push({ kind: 'bump', fx: rivalVoiceFx(Math.hypot(K.x - P0.x, K.y - P0.y), 0.15) })
                 }
                 if (ev.e === 'lap' && ev.who === 'COMET') { audioController.playTone(880, 0.1, 'square', 0.12); audioController.playTone(1320, 0.1, 'square', 0.08) }
+                // scout round 21 (#11463): the last lap gets its own voice — a
+                // rising pair above the lap chime, the callout language's way of
+                // saying the race is ending. Laps 1-3 ring only the chime.
+                if (ev.e === 'lap' && ev.who === 'COMET' && ev.lap === LAPS - 1) {
+                    finalAt = g.tick
+                    audioController.playTone(1760, 0.1, 'square', 0.09, 0.14)
+                    audioController.playTone(2093, 0.16, 'square', 0.07, 0.26)
+                }
                 // #8572: a rival crossing the line gets a quieter blip — the
                 // race ledger is the field's, not just the player's.
                 if (ev.e === 'lap' && ev.who !== 'COMET') {
@@ -1993,7 +2004,7 @@ export default function CometDriftHD() {
             // drawAttract stacks on this canvas without clearing it, so the wipe
             // is load-bearing on attract too. zigDrawn answers false here exactly
             // as the full path would (#7927: zigOn is attract-gated).
-            if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; gapDrawn = false; return }
+            if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; gapDrawn = false; finalDrawn = false; return }
             // speed streaks at the frame edges: density + tint ride v and boost
             if (P.boostT > 0 || P.v > 7.9) {
                 const boost = P.boostT > 0
@@ -2385,6 +2396,25 @@ export default function CometDriftHD() {
                 hctx.fillStyle = flash ? '#ffffff' : '#ffd840'
                 hctx.shadowColor = '#ffb020'; hctx.shadowBlur = 6 * u
                 hctx.fillText(label, W / 2, RB)
+                hctx.shadowBlur = 0
+                hctx.textAlign = 'left'
+            }
+            // scout round 21 (#11463): FINAL LAP — the race's last lap now
+            // speaks. The plate digit alone was silence in a callout language
+            // (GO!, the lap chime, the LINK pop, the lesson bands, the gold
+            // bell): the lap that opens LAPS/LAPS lands center stage in gold
+            // with the ember shadow — solid for 90 ticks, an 8-tick blink
+            // through 120, a white flash on the opening two. Cup legs are
+            // fresh races, so each leg says it once.
+            const fAge = g.tick - finalAt
+            finalDrawn = st.screen !== 'attract' && finalAt >= 0 && fAge >= 0 && fAge < 120 && (fAge < 90 || (g.tick >> 3) % 2 === 0)
+            if (finalDrawn) {
+                const flash = fAge < 12 && (g.tick >> 1) % 2 === 0
+                hctx.textAlign = 'center'
+                hctx.font = fu(34)
+                hctx.fillStyle = flash ? '#ffffff' : '#ffd840'
+                hctx.shadowColor = '#ffb020'; hctx.shadowBlur = (flash ? 16 : 9) * u
+                hctx.fillText('FINAL LAP', W / 2, Math.round(H * 0.42))
                 hctx.shadowBlur = 0
                 hctx.textAlign = 'left'
             }
@@ -3084,6 +3114,7 @@ export default function CometDriftHD() {
             // pulse hanging over the new lap plate)
             paceLapStart = -1; paceBase = 0; bestFlashAt = -99
             goOff = false; goWent = false // scout 2026-12-18: the GO! latch is per-run; round 7: the opened-witness is per-run
+            finalAt = -99; finalDrawn = false // scout round 21 (#11463): the FINAL LAP callout is per-run too
             sparks.clear(); dust.clear(); streaks.clear()
             selPress.dir = dir
             selPress.t = performance.now()
@@ -3123,6 +3154,7 @@ export default function CometDriftHD() {
             // pulse hanging over the new lap plate)
             paceLapStart = -1; paceBase = 0; bestFlashAt = -99
             goOff = false; goWent = false // scout 2026-12-18: the GO! latch is per-run; round 7: the opened-witness is per-run
+            finalAt = -99; finalDrawn = false // scout round 21 (#11463): the FINAL LAP callout is per-run too
             sparks.clear(); dust.clear(); streaks.clear()
             setPadOn(screen === 'race')
         }
@@ -3166,6 +3198,7 @@ export default function CometDriftHD() {
             // pulse hanging over the new lap plate)
             paceLapStart = -1; paceBase = 0; bestFlashAt = -99
             goOff = false; goWent = false // scout 2026-12-18: the GO! latch is per-run; round 7: the opened-witness is per-run
+            finalAt = -99; finalDrawn = false // scout round 21 (#11463): the FINAL LAP callout is per-run too
             sparks.clear(); dust.clear(); streaks.clear()
             setPadOn(true)
             audioController.playSweep(300, 700, 0.12, 'square', 0.07)
@@ -3584,6 +3617,9 @@ export default function CometDriftHD() {
             // scout 2026-12-18: the GO! contract — drawn this frame, and the
             // latch that says whether an off-race frame ever wanted it.
             go: () => ({ drawn: goDrawn, off: goOff, went: goWent }),
+            // scout round 21 (#11463): the FINAL LAP contract — drawn this
+            // frame, and the tick that opened the window (per-run clock).
+            finalLap: () => ({ drawn: finalDrawn, at: finalAt }),
             setStick: (v) => { setStick(Number(v) || 0, 0); return padState.x },
             courseIds: () => COURSES.map((c) => c.id),
             press: (k) => { keys[k] = true; setTimeout(() => { keys[k] = false }, 150) },
@@ -3885,6 +3921,7 @@ export default function CometDriftHD() {
                 camLift = 0
                 paceLapStart = -1; paceBase = 0; bestFlashAt = -99 // #7914 item 1
                 goOff = false; goWent = false // scout 2026-12-18: the GO! latch is per-run; round 7: the opened-witness is per-run
+                finalAt = -99; finalDrawn = false // scout round 21 (#11463): the FINAL LAP callout is per-run too
                 sparks.clear(); dust.clear(); streaks.clear()
                 // the desert remembers the session: a re-race keeps the scars
                 // (they keep decaying); only a course swap rebuilds the field.

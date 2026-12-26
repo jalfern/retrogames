@@ -256,6 +256,7 @@ npm run cometdrifthdcheck -- --mutate-mapdock # folds the map dock back to the r
                                             # top (the pill covers the map), demands RED
 npm run cometdrifthdcheck -- --mutate-heal # disarms device-loss self-heal, demands RED
 npm run cometdrifthdcheck -- --mutate-cull # kills the near-camera law, demands RED
+npm run cometdrifthdcheck -- --mutate-final # kills the FINAL LAP draw gate, demands RED
 npm run cometdrifthdcheck -- --mutate-bloom2d # refuge 2D bloom never paints, demands RED
 npm run cometdrifthdphonecheck    # #987 phone audit: navigator.gpu killed BEFORE page
                                   # scripts — AUTO fallback engages unpinned, refuge armed,
@@ -305,6 +306,42 @@ batch-13 source pins in `scripts/watchcheck.mjs` (including the no-forked-
 brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
+
+- **CLOSED (#11463, forge slot c 2026-12-26 — scout round 21's own build):
+  the race never said FINAL LAP — the biggest moment of a four-lap race was
+  a plate digit in a corner of the HUD.** Scout round 21 played as a player —
+  a full certified run to the end table, desktop and phone — and measured the
+  silence: crossing into lap 4/4 flipped the LAP plate's digit and rang the
+  ordinary two-note lap chime, nothing more, while every other beat of the
+  race spoke in the game's callout language (GO! at the start, the lap chime,
+  the gold `LINK xN!` pop, the zig and stall lesson bands, a dedicated gold
+  bell when the drift ladder pays its top tier). The sim already named the
+  moment — the COMET lap event carries `lap`, and `lap === LAPS - 1` is the
+  crossing that opens 4/4 — so the callout arms on exactly that event and
+  never on laps 1-2: gold FINAL LAP center stage in the GO! language (a
+  120-tick window, solid 90 then an 8-tick blink, a white flash on the
+  opening two), with a rising two-note voice above the lap chime, per-run
+  like the GO! latch (every reset path clears it) and per-leg under the cup
+  (each leg is a fresh race). Proof: cometdrifthdcheck races the certified
+  line to the flag and reads the ledger (crossings 1,2,3,4 with the trigger
+  lap exactly once), then the browser leg seats the kart before the seam
+  twice through the sim's own crossing law — the window stays shut across the
+  lap-1 crossing and paints through the 120 ticks of the 4/4 opening — plus
+  six source pins and `--mutate-final`, which kills the draw gate and demands
+  RED.
+- **OPEN — the WATCH toast is drawn over the LAP plate's course-name row for
+  its whole four-second hold.** Scout round 21, desktop 1280x720 and phone
+  390x844: seating the autopilot (Y, the attract's ▶ WATCH button, the TAKE
+  pill) raises the shared WatchToast at `top: calc(8rem + safe-area)` —
+  exactly the row the course name (SUNSET GULCH / DRY LAKE / …) and the BEST
+  line ride on — and the emerald band covers the course name for
+  TOAST_HOLD_MS 3500 plus a 700 ms fade on every watch seat. #8535 moved the
+  LINK pop off this very row for the same collision; the toast never moved.
+  A player who seats the watcher mid-race loses the one line of HUD that
+  names the circuit they are racing, for four seconds, every time. Fix needs:
+  seat the toast clear of the HUD row (WatchToast already takes a `style`
+  prop), or duck the course-name row while it is up — proved by a rect
+  overlap test in cometdrifthdcheck.
 
 - **CLOSED (#11406, forge slot c 2026-12-26 — scout round 20's own build):
   the gap panel measured a FINISHED kart — AHEAD climbed to nonsense for a
