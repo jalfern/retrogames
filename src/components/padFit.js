@@ -110,8 +110,19 @@ export function chipHome(barH, viewH, viewW, canvas, barTop, sal = 0, sar = 0) {
     return (useLeft ? left : right) >= CHIP_SIDE_MIN_PX ? (useLeft ? 'left' : 'right') : 'top'
 }
 
+// #885 + #11499 — the pad-band law in one string, the single source of truth
+// the shell (App.jsx Layout) and its mirrors (Excitebike's splash) read. The
+// touch pad owns the bottom band on PORTRAIT phones (≤480px + coarse) and —
+// #11499, measured 844×390 — on LANDSCAPE phones too (coarse + landscape +
+// short viewport): there the d-pad and the chip diamond pin the margins and
+// the bottom-centre footer mark sat between them, over the playfield, so the
+// mark rides the top band wherever the band is live. Fine-pointer windows
+// (desktop narrow, landscape tablets over 480px tall) keep the bottom anchor.
+export const PAD_BAND_QUERY =
+    '(max-width: 480px) and (pointer: coarse), (pointer: coarse) and (orientation: landscape) and (max-height: 480px)'
+
 // #7040 — the footer-yield law. The JALFERN.COM footer (#885) rides the TOP
-// band on padBand phones (≤480px, coarse pointer — App.jsx Layout) and the
+// band on padBand phones (PAD_BAND_QUERY above — App.jsx Layout) and the
 // BOTTOM band everywhere else. The #7019 dock law can park the type chip in
 // that same top band on a short landscape viewport (480×320-class: the bar is
 // budget-capped near half the screen, so barH + 32 clears the 45% line). The

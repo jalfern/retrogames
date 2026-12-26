@@ -317,19 +317,25 @@ async function portraitStackFit(engine, label) {
 // pointer) the #7019 dock law parks the type chip in the TOP chrome band —
 // the band the JALFERN.COM footer owns on padBand phones (#885). The footer
 // yields (footerYields, padFit): opacity 0 while the chip rides the band,
-// and the chip stays clickable. The desktop control proves the yield is
-// gated on padBand, not on docking: at 812x375 the chip docks in the top
-// band too, but the footer owns the BOTTOM band there and keeps its mark.
+// and the chip stays clickable. The control proves the yield is gated on
+// padBand, not on docking: at 812x375 the chip docks in the top band too,
+// but the footer owns the BOTTOM band there and keeps its mark. #11499
+// widened the band query (PAD_BAND_QUERY, padFit) to coarse-pointer
+// landscape phones, so a touch 812x375 IS padBand now — the control rides
+// the same geometry with a FINE pointer (desktop-class window), which the
+// widened law leaves on the bottom anchor. The pad still renders: SSX's
+// ?touchpad=1 forces TOUCH_PAD regardless of the context's touch flag.
 async function footerYield(engine, label) {
     const browser = quietBrowser(await engine.launch(launchOpts(engine)))
-    const probe = async ([w, h], expectsYield) => {
-        const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true })
+    const probe = async ([w, h], expectsYield, hasTouch = true) => {
+        const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch })
         const page = await ctx.newPage()
         const errs = []
         page.on('pageerror', (e) => errs.push(String(e)))
         await page.goto(`${BASE}/ssx?touchpad=1`, { waitUntil: 'load' })
         await page.waitForTimeout(1100)
-        await page.touchscreen.tap(Math.round(w / 2), Math.round(h / 2)) // any-tap starts -> select
+        if (hasTouch) await page.touchscreen.tap(Math.round(w / 2), Math.round(h / 2)) // any-tap starts -> select
+        else await page.keyboard.press('Space') // fine-pointer control: any-key starts -> select
         await startRide(page)
         await page.waitForTimeout(900) // the footer's 500ms opacity transition settles
         const tag = `${label} ssx ${w}x${h} (#7040)`
@@ -364,7 +370,7 @@ async function footerYield(engine, label) {
         await ctx.close()
     }
     await probe([480, 320], true)  // the collision viewport: padBand + docked chip
-    await probe([812, 375], false) // the control: docked chip, desktop footer
+    await probe([812, 375], false, false) // the control: fine pointer — docked chip, bottom footer (#11499)
     await browser.close()
 }
 

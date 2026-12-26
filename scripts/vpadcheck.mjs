@@ -1344,9 +1344,12 @@ clearAllSlots()
         '#3127 reuse: the glass literal lives in padSkin ONCE, not per page')
 
     // The footer must dodge the pad row on phones (#885): on a coarse-pointer
-    // small screen the JALFERN.COM mark moves to the top band.
+    // small screen the JALFERN.COM mark moves to the top band. #11499: the
+    // band query is one shared string — PAD_BAND_QUERY in padFit, imported by
+    // App.jsx (and Excitebike's splash mirror) — so the gate reads it there.
     const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8')
-    ok(/max-width: 480px\) and \(pointer: coarse\)/.test(app) && /padBand \? \{ top:/.test(app),
+    const padFitSrc = readFileSync(new URL('../src/components/padFit.js', import.meta.url), 'utf8')
+    ok(/max-width: 480px\) and \(pointer: coarse\)/.test(padFitSrc) && /PAD_BAND_QUERY/.test(app) && /padBand \? \{ top:/.test(app),
         '#885: on phones the footer moves to the top band so buttons never sit on it')
 }
 

@@ -12,7 +12,7 @@ import { GameLabelContext } from './components/gameLabelContext'
 import { padButton, extraButtonsOf } from './components/gamepadMap'
 import { clearPadVerbs } from './components/padVerbs'
 import { configurePadTypes, getChipDocked, subscribeChipDocked } from './components/padTypes'
-import { footerYields } from './components/padFit'
+import { footerYields, PAD_BAND_QUERY } from './components/padFit'
 import { methodOf } from './utils/onePad'
 import ArcadeShowcase from './pages/ArcadeShowcase'
 import ForgeBoard from './pages/ForgeBoard'
@@ -147,11 +147,13 @@ function Layout({ children }) {
   // #885: on phones the touch pad owns the bottom band (84px buttons + a 180px
   // stick span nearly the whole width), so the JALFERN.COM mark moves to the top
   // center band — the controls must never sit on top of it. Desktop keeps the
-  // classic bottom-center footer.
+  // classic bottom-center footer. #11499: the gate is PAD_BAND_QUERY (padFit)
+  // — it catches landscape phones too (844×390: the mark sat between the d-pad
+  // and the chip diamond, over the snow); the band law lives in one string.
   const [padBand, setPadBand] = useState(() =>
-    window.matchMedia?.('(max-width: 480px) and (pointer: coarse)')?.matches === true)
+    window.matchMedia?.(PAD_BAND_QUERY)?.matches === true)
   useEffect(() => {
-    const mq = window.matchMedia('(max-width: 480px) and (pointer: coarse)')
+    const mq = window.matchMedia(PAD_BAND_QUERY)
     const on = (e) => setPadBand(e.matches)
     mq.addEventListener('change', on)
     return () => mq.removeEventListener('change', on)
