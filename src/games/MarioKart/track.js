@@ -13,7 +13,7 @@
 // gate at index 0, which sits on the long bottom straight.
 //
 // TWO COURSES (#11343, gap MarioKart#0 "one circuit against twenty"): the
-// original's Special Cup opens with MARIO CIRCUIT and DONUT PLAINS 1, so the
+// original's Mushroom Cup opens with MARIO CIRCUIT 1 and DONUT PLAINS 1, so the
 // course is a FACTORY now — makeCourse() builds one circuit's centerline,
 // features and scenery from its control points. MARIO is built by the exact
 // code path it always was (same points, same order, same closures), so every
@@ -44,7 +44,7 @@ const MARIO_CONTROL = [
     [490, 420], [425, 600], [448, 790], [505, 935], [525, 1070], [500, 1205], [455, 1335], [425, 1465], [445, 1625], [515, 1735], [630, 1798], [765, 1818],
 ]
 
-// Hand-carved DONUT PLAINS 1 (#11343): the Special Cup's second course, read
+// Hand-carved DONUT PLAINS 1 (#11343): the Mushroom Cup's second course, read
 // from the 1992 cart's rhythm — a long start straight, ONE sweeping
 // right-hander up the east side (the cart's turn 1 is a single big arc, not
 // Mario's compound), a long smooth arc rounding the north-east, a westbound

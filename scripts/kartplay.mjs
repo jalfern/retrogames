@@ -41,7 +41,10 @@ r.check('attract boots clean and runs the demo', await (async () => {
 // the pad must be OFF the canvas during attract — its buttons used to sit
 // right on the title band at phone scale — and a real tap on the bare
 // canvas is the phone player's only way in
-const padBtns = () => page.evaluate(() => document.querySelectorAll('.fixed.bottom-8 button').length)
+// the pad's root bar is data-vc="1" (the .fixed.bottom-8 cluster is the
+// SECOND-player pad, which MarioKart never renders — the old selector was
+// counting ghosts)
+const padBtns = () => page.evaluate(() => document.querySelectorAll('[data-vc="1"] button').length)
 r.check('attract: touchpad withdrawn from the canvas', (await padBtns()) === 0)
 
 const cbox = await (await page.$('canvas')).boundingBox()
@@ -109,7 +112,7 @@ const setKey = async (k, on) => {
     if (on) await page.keyboard.down(key[k]); else await page.keyboard.up(key[k])
 }
 const nodePlanner = await import('../src/games/MarioKart/planner.js')
-const { TRACK } = await import('../src/games/MarioKart/track.js')
+const { TRACK, COURSES } = await import('../src/games/MarioKart/track.js')
 const kartSim = await import('../src/games/MarioKart/sim.js')
 
 const t0 = Date.now()
@@ -119,7 +122,11 @@ while (Date.now() - t0 < 150000) {
     if (s.screen !== 'race') break
     if (!moved && Math.hypot(s.x - 900, s.y - 1810) > 300) moved = true
     if (s.spin > 0) spinSeen = true
-    const g = await page.evaluate(() => window.__kartTest.game())
+    const gRaw = await page.evaluate(() => window.__kartTest.game())
+    // #11343: the course rides on the game state, but its functions do not
+    // survive the page boundary — re-attach the real course object before
+    // handing g to the Node-side planner
+    const g = { ...gRaw, trk: COURSES.find((c) => c.id === gRaw.trk.id) || TRACK }
     const log = await page.evaluate(() => (window.__kartLog || []).filter((ev) => ev.e === 'pickup' && ev.who === 'PLAYER'))
     if (log.length) seenPickup = true
     const inp = nodePlanner.decide(g)
@@ -516,7 +523,7 @@ await desk.keyboard.press('ArrowUp')
 await desk.waitForTimeout(300)
 await desk.keyboard.press('Enter')
 await desk.waitForTimeout(1000)
-r.check('desktop: no touchpad during the race', (await desk.evaluate(() => document.querySelectorAll('.fixed.bottom-8 button').length)) === 0)
+r.check('desktop: no touchpad during the race', (await desk.evaluate(() => document.querySelectorAll('[data-vc="1"]').length)) === 0)
 await desk.close()
 
 // #469: on a phone the source must be adaptive — a canvas whose backing store

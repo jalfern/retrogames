@@ -246,10 +246,17 @@ banks nothing.
   phantom autopilot pace with it, and each class keeps its OWN best-lap /
   top-3 board (the pre-class boards migrate into the 100cc column). 100cc
   is the shipped default, so the pinned `kartcheck` stream is unchanged.
-- **One circuit against twenty** (scout round 1): the original is four cups
+- **One circuit against twenty** (scout round 1) — **partially closed by
+  #11343**: the original is four cups
   of five courses (Mario Circuit, Donut Plains, Ghost Valley, Bowser Castle,
-  Choco Island, Koopa Beach, Vanilla Lake, Rainbow Road). Ours is MARIO
-  CIRCUIT alone — no cup ladder, no course select, no Rainbow Road.
+  Choco Island, Koopa Beach, Vanilla Lake, Rainbow Road). Ours now carries
+  TWO — MARIO CIRCUIT and DONUT PLAINS 1 (the Mushroom Cup's second round:
+  the long straight, one sweeping right-hander, the river crossed on two
+  bridges, brighter plains and a white fence) — behind a course-select
+  screen (arrows/1/2, or a phone tap on a card). The same autopilot wins
+  both circuits and `kartcheck` audits both by the same laws; MARIO's pinned
+  stream never moved. What still waits: the cup ladder's other courses,
+  per-course sky and tunes, and Rainbow Road.
 - **Five racers and no driver choice** (scout round 1): the original fields
   eight characters with weight-class stats behind a select screen; ours is a
   fixed five-kart grid (player + Daisy / Yoshi / Peach / Bowser).
