@@ -427,10 +427,22 @@ export default function MarioKart() {
             ctx.save()
             ctx.beginPath(); ctx.rect(0, 0, W, PLAY_H); ctx.clip()
             const items = []
+            // #11384 stage 2 — the grid tableau. The chase projection cannot
+            // show the starting field: a kart projects below the frame inside
+            // ~234 px (sy = HORIZON + CAM_H*PP/f), and the grid band rides a
+            // curve, so the rows' lateral spread (|l| up to 366 px) throws the
+            // front rows off the sides as well — at GO the field of eight was
+            // literally invisible. The 1992 cart's answer is a frontal grid
+            // view at the start; ours is an orthographic card for the count:
+            // eight karts in two staggered columns along the band, faded out
+            // over the first 45 ticks of the race as the field launches into
+            // the projection view. Draw-only: no sim state, no stream touched.
+            const tabAge = g.phase === 'count' ? -1 : g.tick - g.karts[0].lapStart
+            const tab = tabAge < 0 ? 1 : tabAge < 45 ? 1 - tabAge / 45 : 0
             // the lightning's shrink (#11165 item 1): a struck kart's sprite
             // box takes lightShrink — the bottom stays on its ground
             // projection (sy), so the kart reads as smaller, not as floating.
-            for (const k of g.karts.slice(1)) { const sf = k.steerVis < 0 ? 0 : k.steerVis > 0 ? 2 : 1; const shrunk = k.smallT > 0 ? CFG.lightShrink : 1; items.push({ x: k.x, y: k.y, a: k.a, img: S[k.color][sf][(k.anim >> 2) & 1], w: KART.w * shrunk, h: KART.h * shrunk, o: k }) }
+            if (tab <= 0) for (const k of g.karts.slice(1)) { const sf = k.steerVis < 0 ? 0 : k.steerVis > 0 ? 2 : 1; const shrunk = k.smallT > 0 ? CFG.lightShrink : 1; items.push({ x: k.x, y: k.y, a: k.a, img: S[k.color][sf][(k.anim >> 2) & 1], w: KART.w * shrunk, h: KART.h * shrunk, o: k }) }
             // the ghost races in its own world and vanishes at its own
             // finish line — a finished phantom would freeze mid-track
             if (gGhost && !gGhost.end) {
@@ -503,6 +515,28 @@ export default function MarioKart() {
                 ctx.restore()
             }
             ctx.restore()
+            // the grid card while it lives: two staggered columns (lat ±85 at
+            // 0.55 scale), row 0 at the top of the band, the player's row at
+            // the bottom — the field of eight, seen at the start the way the
+            // cart shows it. The player's fixed chase sprite yields to it.
+            if (tab > 0) {
+                ctx.save()
+                ctx.globalAlpha = tab
+                const order = [...g.karts].sort((x, y) => x.row - y.row)
+                for (const k of order) {
+                    const depth = (k.row + 1) * CFG.gridSp
+                    // band 100..192: row 0's sprite top (ty-22) lands ON the
+                    // horizon, the last shadow stays above PLAY_H — the field
+                    // reads on the road, not floating in the sky.
+                    const ty = 100 + (depth - CFG.gridSp) * (92 / (7 * CFG.gridSp))
+                    const tx = W / 2 + (k.row % 2 ? 1 : -1) * 47
+                    ctx.fillStyle = 'rgba(0,0,0,0.25)'
+                    ctx.fillRect(tx - 11, ty - 4, 22, 5)
+                    ctx.drawImage(S[k.color][1][0], tx - 13, ty - 22, 26, 18)
+                }
+                ctx.restore()
+                return
+            }
             const P = g.karts[0]
             const tilt = P.spinT > 0 ? g.tick * 0.32 : P.steerVis * 0.18 + (P.driftT ? P.steerVis * 0.22 : 0)
             const bounce = P.offroad && P.v > 1 ? (g.tick >> 1) % 2 : 0
@@ -832,7 +866,7 @@ export default function MarioKart() {
             // width (PORT_W 256) the bar's fixed 84px track ran under it and ate
             // the left stem of "5th". The track now clamps to the space left of
             // the readout instead of overlapping it.
-            const suff = ['st', 'nd', 'rd', 'th', 'th'][P.place - 1]
+            const suff = ['st', 'nd', 'rd', 'th', 'th', 'th', 'th', 'th'][P.place - 1]
             const ps = inOverlay ? `${P.place}${suff}` : ''
             ctx.font = 'bold 16px monospace'
             const psW = inOverlay ? ctx.measureText(ps).width : 0
@@ -1097,7 +1131,13 @@ export default function MarioKart() {
 
         const drawEnd = () => {
             const P = g.karts[0]
-            ctx.fillStyle = 'rgba(0,0,20,0.7)'; ctx.fillRect(0, 26, W, 140)
+            // the eight-racer card (#11384 stage 2): the standings run eight
+            // rows at 8 px pitch (96..152), GHOST and the tap prompt drop to
+            // 162/172, and the dark band grows to 150 (26..176) to hold them —
+            // the canvas is never shorter than LAND_H 224, so the card always
+            // fits. Five-row geometry (98 + i*9) walked the last row straight
+            // into GHOST and the prompt.
+            ctx.fillStyle = 'rgba(0,0,20,0.7)'; ctx.fillRect(0, 26, W, 150)
             ctx.textAlign = 'center'
             ctx.font = 'bold 24px monospace'
             ctx.fillStyle = g.end === 'win' ? '#f8d800' : '#f85800'
@@ -1120,7 +1160,7 @@ export default function MarioKart() {
             const field = [...g.karts].sort((a, b) => a.place - b.place)
             for (let i = 0; i < field.length; i++) {
                 const k = field[i]
-                const y = 98 + i * 9
+                const y = 96 + i * 8
                 const row = `${i + 1}  ${k.name}${k.finished ? `  ${fmtTime(k.finishT)}` : ''}`
                 ctx.fillStyle = '#141428'
                 ctx.fillText(row, W / 2 + 1, y + 1)
@@ -1129,8 +1169,8 @@ export default function MarioKart() {
             }
             ctx.font = 'bold 10px monospace'
             ctx.fillStyle = st.ghost ? '#f8d800' : '#8898b8'
-            ctx.fillText(`GHOST [G]: ${st.ghost ? 'ON' : 'OFF'}`, W / 2, 148)
-            if ((g.tick >> 5) % 2) { ctx.fillStyle = '#f8f8f8'; ctx.font = 'bold 12px monospace'; ctx.fillText('TAP OR ANY KEY', W / 2, 160) }
+            ctx.fillText(`GHOST [G]: ${st.ghost ? 'ON' : 'OFF'}`, W / 2, 162)
+            if ((g.tick >> 5) % 2) { ctx.fillStyle = '#f8f8f8'; ctx.font = 'bold 12px monospace'; ctx.fillText('TAP OR ANY KEY', W / 2, 172) }
             ctx.textAlign = 'left'
         }
 

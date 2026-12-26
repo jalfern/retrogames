@@ -236,7 +236,7 @@ const race = (opts = {}) => {
     return { g, t }
 }
 
-console.log('— the GP (autopilot, from P5) —')
+console.log('— the GP (autopilot, from P8) —')
 const { g, t } = race()
 const P = g.karts[0]
 check('autopilot WINS the 5-lap GP', g.end === 'win' && P.place === 1 && P.lap === 5, `${g.end} place ${P.place} in ${fmtTime(P.finishT)}`)
@@ -395,11 +395,24 @@ console.log('— rules (proven by state, not prose) —')
         `${g0.cc}/${g1.cc}/${g2c.cc}`)
     for (const [a, b, an, bn, bi] of [[g0, g1, '50cc', '100cc', 1], [g1, g2c, '100cc', '150cc', 2]]) {
         // both games share the deterministic grid: hold the gas through the
-        // countdown and 1.5 s of the start straight (long enough to separate,
-        // short enough that neither has reached the first corner) — the
-        // slower class must lag, and the faster one must obey its ceiling
+        // countdown and 1.5 s of the run (long enough to separate, short
+        // enough that neither has reached the first corner) — the slower
+        // class must lag, and the faster one must obey its ceiling. The
+        // eight-row footprint puts the player's row on a curve (the
+        // arc-length fix moved row 7 off the old straight tail), so the run
+        // carries the centerline law — without the steer the FASTER class
+        // digs into the kerb first and the surface cap, not the engine,
+        // reads slower (the inversion bug #11384 stage 2 caught).
+        const wrapC = (x) => { while (x > Math.PI) x -= Math.PI * 2; while (x < -Math.PI) x += Math.PI * 2; return x }
+        const run = (g) => {
+            const k = g.karts[0]
+            const look = 6 + Math.round(k.v * 2.2)
+            const t = g.trk.pts[(k.idx + look) % g.trk.N]
+            const da = wrapC(Math.atan2(t.y - k.y, t.x - k.x) - k.a)
+            step(g, { u: true, l: da < -0.035, r: da > 0.035 })
+        }
         for (let i = 0; i < CFG.count; i++) { step(a, {}); step(b, {}) }
-        for (let i = 0; i < 90; i++) { step(a, { thr: 1 }); step(b, { thr: 1 }) }
+        for (let i = 0; i < 90; i++) { run(a); run(b) }
         const pa = a.karts[0], pb = b.karts[0]
         // v only: on a curving track a wall brush can flip the heading, so
         // x is not a reliable yardstick — the speed gap is the honest one
@@ -609,10 +622,13 @@ console.log('— the red shell (#11170) —')
         for (const b of g2.boxes) b.taken = 1e9   // no rolls on the stage
         const k = g2.karts[0]                     // PLAYER — the shooter
         const t = g2.karts[4]                     // BOWSER — the lock
-        const park = [500, 530, 560]              // the rest, far ahead: unfinished (so the
-        g2.karts.slice(1, 4).forEach((o, n) => {  //  shooter's table stays honest) but irrelevant
-            const p = T.pts[park[n]]
-            o.x = p.x; o.y = p.y; o.a = p.a; o.idx = park[n]; o.hint = park[n]; o.v = 0
+        const park = [500, 530, 560, 590, 620, 650]   // the rest, far ahead: unfinished (so the
+        let pn = 0                                      //  shooter's table stays honest) but irrelevant
+        g2.karts.forEach((o, i) => {                    //  (i 4 is BOWSER — the lock — placed below)
+            if (i === 0 || i === 4) return
+            const pi = park[pn++]
+            const p = T.pts[pi]
+            o.x = p.x; o.y = p.y; o.a = p.a; o.idx = pi; o.hint = pi; o.v = 0
         })
         const p0 = T.pts[4], p1 = T.pts[16]
         k.x = p0.x + Math.cos(p0.a + Math.PI / 2) * 90
@@ -653,39 +669,76 @@ console.log('— the red shell (#11170) —')
         `spinT ${gG.karts[4].spinT}`)
 }
 {
-    // the back-of-the-grid law: last place's box cycle carries the pursuit
-    // weapon, the invincibility gift and the pack's verdict. The player is
-    // placed on the start straight rolling at 2.5; the four rivals are parked
-    // 3 000 px ahead (unfinished, so they outrank the player and ITEM_TABLES[5]
-    // is the table that rolls). One box, re-armed and re-placed 60 px ahead of
-    // the player each roll — the full seven-item cycle must come out mushroom,
-    // redshell, star, mushroom, shell, lightning, feather (#11179 extended the
-    // cycle from four; #11165 appended the equalizer as the sixth and the leap
-    // as the seventh).
-    const g2 = makeGame()
-    g2.phase = 'race'
-    for (const b of g2.boxes) b.taken = 1e9
-    const k = g2.karts[0]
-    const park = [500, 530, 560, 590]
-    g2.karts.slice(1).forEach((o, n) => {
-        const p = T.pts[park[n]]
-        o.x = p.x; o.y = p.y; o.a = p.a; o.idx = park[n]; o.hint = park[n]; o.v = 0
-    })
-    const p0 = T.pts[4]
-    k.x = p0.x; k.y = p0.y; k.a = p0.a; k.idx = 4; k.hint = 4; k.v = 2.5
-    step(g2, {})
-    check('the player is last — the table that carries the red shell', k.place === 5, `place ${k.place}`)
-    const seen = []
-    const b = g2.boxes[0]
-    for (let roll = 0; roll < 7; roll++) {
-        b.taken = 0
-        b.x = k.x + Math.cos(k.a) * 60
-        b.y = k.y + Math.sin(k.a) * 60
-        for (let i = 0; i < 90 && !k.item; i++) step(g2, { u: true })
-        if (k.item) { seen.push(k.item); step(g2, { u: true, item: true }) }
+    // The back-of-the-grid law (#11384 stage 2): the field is EIGHT and the
+    // player starts row 7 — the comeback ladder runs places 5-8. Each place
+    // is staged the way the old five-kart stage did it: rivals parked far
+    // ahead (pts[500+], unfinished so they outrank the player and the table
+    // that rolls is the staged one — the 30 px spacing is the proven safe
+    // park), and where the place needs karts BEHIND, parked just short of
+    // the line (pts[3..0]) and spun out — a spun kart holds its line (the
+    // spin law never updates idx), so the behind rank is STABLE while the
+    // player rolls; CPU input would otherwise drive them onto the box. One
+    // box, re-armed and re-placed 60 px ahead of the player each roll — the
+    // full cycle must come out in order. Tables 1-5 never move: the proven
+    // cycles stand (the append law's spirit — a re-pinned stream, not a
+    // re-rolled one; #11179 extended the cycle from four, #11165 appended
+    // the equalizer and the leap). The back tier climbs: the arsenal
+    // (redshell/star/lightning/feather) runs 4/7 at 5th and 6th, 5/7 at
+    // 7th, 6/7 at 8th, and LIGHTNING rides only 5th (the proven table) and
+    // the very back — the shrink-storm stays at the certified era's
+    // frequency, one back-tier kart's gift. Mushroom leads EVERY cycle; no
+    // banana, ever, in the back.
+    const stagePlace = (nAhead) => {
+        const g2 = makeGame()
+        g2.phase = 'race'
+        for (const b of g2.boxes) b.taken = 1e9
+        const k = g2.karts[0]
+        const aheadPark = [500, 530, 560, 590, 620, 650, 680]
+        const behindPark = [3, 2, 1, 0]
+        let na = 0; let nb = 0
+        g2.karts.slice(1).forEach((o) => {
+            const ahead = na < nAhead
+            const pi = ahead ? aheadPark[na++] : behindPark[nb++]
+            const p = T.pts[pi]
+            o.x = p.x; o.y = p.y; o.a = p.a; o.idx = pi; o.hint = pi; o.v = 0
+            if (!ahead) o.spinT = 1e9
+        })
+        const p0 = T.pts[4]
+        k.x = p0.x; k.y = p0.y; k.a = p0.a; k.idx = 4; k.hint = 4; k.v = 2.5
+        step(g2, {})
+        return { g2, k }
     }
-    check('last place rolls the full comeback cycle: mushroom, redshell, star, mushroom, shell, lightning, feather',
-        seen.join(',') === 'mushroom,redshell,star,mushroom,shell,lightning,feather', `cycle ${seen.join(',')}`)
+    const rollCycle = (g2, k) => {
+        const seen = []
+        const b = g2.boxes[0]
+        for (let roll = 0; roll < 7; roll++) {
+            b.taken = 0
+            b.x = k.x + Math.cos(k.a) * 60
+            b.y = k.y + Math.sin(k.a) * 60
+            for (let i = 0; i < 90 && !k.item; i++) step(g2, { u: true })
+            if (k.item) { seen.push(k.item); step(g2, { u: true, item: true }) }
+        }
+        return seen.join(',')
+    }
+    const cycles = {}
+    for (const place of [5, 6, 7, 8]) {
+        const { g2, k } = stagePlace(place - 1)
+        check(`staged ${place}th — the rivals bracket the player`, k.place === place, `place ${k.place}`)
+        cycles[place] = rollCycle(g2, k)
+    }
+    check('5th rolls the proven cycle: mushroom, redshell, star, mushroom, shell, lightning, feather',
+        cycles[5] === 'mushroom,redshell,star,mushroom,shell,lightning,feather', `cycle ${cycles[5]}`)
+    check('6th climbs: a second red shell joins the proven shape, mushroom still leads',
+        cycles[6] === 'mushroom,redshell,star,mushroom,shell,feather,redshell', `cycle ${cycles[6]}`)
+    check('7th climbs again: a second star, no lightning (the storm stays at the very back)',
+        cycles[7] === 'mushroom,redshell,star,shell,feather,redshell,star', `cycle ${cycles[7]}`)
+    check('8th — the very back — rolls the full arsenal cycle with the equalizer',
+        cycles[8] === 'mushroom,redshell,star,lightning,feather,redshell,star', `cycle ${cycles[8]}`)
+    const arsenal = (c) => c.split(',').filter((x) => ['redshell', 'star', 'lightning', 'feather'].includes(x)).length
+    check('the back tier never inverts: arsenal 4/7 → 4/7 → 5/7 → 6/7',
+        arsenal(cycles[5]) <= arsenal(cycles[6]) && arsenal(cycles[6]) <= arsenal(cycles[7])
+        && arsenal(cycles[7]) <= arsenal(cycles[8]),
+        [5, 6, 7, 8].map((p) => `${p}th ${arsenal(cycles[p])}/7`).join(' · '))
 }
 console.log('— the starman (#11179) —')
 {
@@ -1538,25 +1591,69 @@ console.log('— the driver\'s seat (#11384) —')
 
     // the grid laws: the player rides the chosen driver (name stays PLAYER —
     // the event contract ev.who === 'PLAYER' carries the renderer's SFX and
-    // the check counters), LAST on the grid; the rivals are the first four of
-    // the rest of the roster in order. The field stays FIVE — the 8-racer
-    // field and the ITEM_TABLES extension for places 6-8 are stage 2.
+    // the check counters), LAST on the grid — row 7 of eight; the rivals are
+    // the rest of the roster in order (stage 2, #11384: the field of eight
+    // and the ITEM_TABLES extension for places 6-8).
     const g0 = makeGame()
-    check('the default grid: PLAYER on MARIO stats, row 4, the four rivals ahead',
-        g0.karts.length === 5 && g0.karts[0].name === 'PLAYER' && g0.karts[0].isPlayer
-        && g0.karts[0].row === 4 && g0.karts[0].place === 5 && g0.karts[0].topMul === 1
-        && g0.karts.slice(1).map((k) => k.name).join(',') === 'LUIGI,YOSHI,PEACH,BOWSER'
+    check('the default grid: PLAYER on MARIO stats, row 7, the seven rivals ahead',
+        g0.karts.length === 8 && g0.karts[0].name === 'PLAYER' && g0.karts[0].isPlayer
+        && g0.karts[0].row === 7 && g0.karts[0].place === 8 && g0.karts[0].topMul === 1
+        && g0.karts.slice(1).map((k) => k.name).join(',') === 'LUIGI,YOSHI,PEACH,BOWSER,DK JR.,KOOPA,TOAD'
         && g0.karts.slice(1).every((k, i) => k.row === i),
         g0.karts.map((k) => `${k.name} r${k.row}`).join(' '))
     const g7 = makeGame(1, TRACK, 7)
     check('picking TOAD seats TOAD as the player and re-fields the rest',
         g7.karts[0].name === 'PLAYER' && g7.karts[0].isPlayer && g7.karts[0].topMul === 0.92
         && g7.karts[0].accMul === 1.11 && g7.karts[0].color === 'toad'
-        && g7.karts.slice(1).map((k) => k.name).join(',') === 'MARIO,LUIGI,YOSHI,PEACH',
+        && g7.karts.slice(1).map((k) => k.name).join(',') === 'MARIO,LUIGI,YOSHI,PEACH,BOWSER,DK JR.,KOOPA',
         g7.karts.map((k) => k.name).join(','))
-    check('every driver fields the same five-kart grid (stage 2 has not landed)',
-        [0, 1, 2, 3, 4, 5, 6, 7].every((d) => makeGame(1, TRACK, d).karts.length === 5),
-        '8 drivers x 5 karts')
+    check('every driver fields the same eight-kart grid',
+        [0, 1, 2, 3, 4, 5, 6, 7].every((d) => {
+            const gd = makeGame(1, TRACK, d)
+            return gd.karts.length === 8 && gd.karts[0].row === 7 && gd.karts[0].place === 8
+        }),
+        '8 drivers x 8 karts')
+
+    // the grid footprint (#11384 stage 2): eight rows, CFG.gridSp apart by
+    // ARC LENGTH, must land on clean asphalt on every circuit. The laws,
+    // measured from the real makeGame positions (not a model):
+    //  - no row within 48 px of a slick (the slick law kills a v>1 kart
+    //    inside 36; +12 of launch drift) or within 66 px of a box (46 px
+    //    pickup + 20 — a row starting on a box rolls a free item at GO);
+    //  - no row's s inside a dash panel band ±10 (the panel is a pure s-band
+    //    at v>=1 — a free boost at GO breaks the rocket law's spirit, #7018);
+    //  - no row BEHIND a slick in its narrow column (lateral gap < 51 = 36 +
+    //    15 drift): it would cross the stain at launch and spin at GO — the
+    //    old segment-count grid only dodged MARIO by accident.
+    // Prove-red: CFG.gridSp at 118 (the old spacing) lands rows on the DONUT
+    // panel (4323-4433), the GHOST panel (4129-4239) and behind the MARIO
+    // slick column (4717) — the audit goes red on all three circuits.
+    for (const [cname, c] of [['MARIO', TRACK], ['DONUT', DONUT], ['GHOST', GHOST]]) {
+        const gc = makeGame(1, c, 0)
+        let worstSlick = 1e9; let worstBox = 1e9; let worstPanel = 1e9
+        const crossed = []
+        for (const k of gc.karts) {
+            const n = c.nearest(k.x, k.y, k.idx)
+            for (const sl of c.SLICKS) {
+                const d = Math.hypot(k.x - sl.x, k.y - sl.y)
+                if (d < worstSlick) worstSlick = d
+                const sn = c.nearest(sl.x, sl.y, -1)
+                if (Math.abs(n.lat - sn.lat) < 51 && n.s < sn.s) crossed.push(`r${k.row}<slick@${Math.round(sn.s)}`)
+            }
+            for (const b of c.BOXES) {
+                const d = Math.hypot(k.x - b.x, k.y - b.y)
+                if (d < worstBox) worstBox = d
+            }
+            for (const bp of c.BOOSTS) {
+                const m = n.s < bp.s0 ? bp.s0 - n.s : n.s > bp.s1 ? n.s - bp.s1 : -1
+                if (m < 0) crossed.push(`r${k.row}@panel${Math.round(bp.s0)}`)
+                else if (m < worstPanel) worstPanel = m
+            }
+        }
+        check(`${cname}: the eight-row grid lands on clean asphalt (slick ${worstSlick.toFixed(0)} box ${worstBox.toFixed(0)} panel ${worstPanel.toFixed(0)})`,
+            worstSlick >= 48 && worstBox >= 66 && worstPanel >= 10 && crossed.length === 0,
+            crossed.length ? crossed.join(' ') : 'clear')
+    }
 
     // the laws in the machine: the road cap and the engine ride the class,
     // the grass/kerb caps stay ABSOLUTE (the road's fault, not the engine's —
@@ -1624,6 +1721,11 @@ console.log('— the driver\'s seat (#11384) —')
     check('the course select walks on to the seat (it no longer races)',
         (jsx.match(/resetTo\('driver'\)/g) || []).length >= 2,
         `${(jsx.match(/resetTo\('driver'\)/g) || []).length} walks to the seat`)
+    check('#11384 stage 2 — the grid tableau: the field of eight reads at the start',
+        /const tabAge = g\.phase === 'count' \? -1 : g\.tick - g\.karts\[0\]\.lapStart/.test(jsx)
+        && /\[\.\.\.g\.karts\]\.sort\(\(x, y\) => x\.row - y\.row\)/.test(jsx)
+        && /if \(tab <= 0\) for \(const k of g\.karts\.slice\(1\)\)/.test(jsx),
+        'count-phase grid card + fade gating (draw-only, streams untouched)')
 }
 
 console.log(`\nkartcheck: ${R.fail === 0 ? 'ALL GREEN' : R.fail + ' FAILED'}`)
