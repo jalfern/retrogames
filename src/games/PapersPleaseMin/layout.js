@@ -95,6 +95,24 @@ export const BUBBLE = { x: 258, y: 302, w: 190, h: 34 }
 // bubblePix saw the field, the tail could silently vanish. The band below
 // frames the tail for bubbleTailPix; papersplay counts paper px in it.
 export const BUBBLE_TAIL = { x: BUBBLE.x + 16, y: BUBBLE.y - 15, w: 26, h: 15 }
+// #11393 THE SLIDE — the offer's travel before its text. The banknote leaves
+// the entrant's hand at the counter's left lip and crosses to the bubble's
+// anchor, where the readable field finally pops; the bubble itself stays
+// hidden while the note is in motion, so the player SEES the offer arrive
+// instead of reading that it did. Paint only: the sim's staging (bribeFor)
+// and the take law are untouched, and a take pressed mid-slide is buffered
+// and lands when the note rests — the pocket still stamps once per head.
+export const SLIDE = { ticks: 34, x0: 316, y0: 158, x1: 277, y1: 318, w: 26, h: 14 }
+// #11393 THE POCKET — the take's own beat: the booth's glove crosses from the
+// slip side to the resting note, closes on it (the note shrinks into the
+// fist), and withdraws; the entrant's nod rides the same window. Decor over
+// the coin clack the event drain already owns.
+export const POCKET = { ticks: 26, reach: 12, grab: 8, hx: 468, hy: 352 }
+// #11393 THE GAZE — the Ministry's own beat on the third accept: a red rim
+// around the stage and a held-breath dim while the count is on the record.
+// The wail and the banner already speak the warning; this is the part the
+// count could not read as text before.
+export const WATCH = { ticks: 110 }
 export const STAMP = { x: 506, y: 110 }
 // #1988 THE BULLETIN PRINTS A FACE — the arc entry on the wanted sheet carries
 // the regular's authored face descriptor, and the wall paints it as a small
