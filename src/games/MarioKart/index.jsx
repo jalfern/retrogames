@@ -832,7 +832,7 @@ export default function MarioKart() {
             // width (PORT_W 256) the bar's fixed 84px track ran under it and ate
             // the left stem of "5th". The track now clamps to the space left of
             // the readout instead of overlapping it.
-            const suff = ['st', 'nd', 'rd', 'th', 'th'][P.place - 1]
+            const suff = ['st', 'nd', 'rd', 'th', 'th', 'th', 'th', 'th'][P.place - 1]
             const ps = inOverlay ? `${P.place}${suff}` : ''
             ctx.font = 'bold 16px monospace'
             const psW = inOverlay ? ctx.measureText(ps).width : 0
@@ -1097,7 +1097,13 @@ export default function MarioKart() {
 
         const drawEnd = () => {
             const P = g.karts[0]
-            ctx.fillStyle = 'rgba(0,0,20,0.7)'; ctx.fillRect(0, 26, W, 140)
+            // the eight-racer card (#11384 stage 2): the standings run eight
+            // rows at 8 px pitch (96..152), GHOST and the tap prompt drop to
+            // 162/172, and the dark band grows to 150 (26..176) to hold them —
+            // the canvas is never shorter than LAND_H 224, so the card always
+            // fits. Five-row geometry (98 + i*9) walked the last row straight
+            // into GHOST and the prompt.
+            ctx.fillStyle = 'rgba(0,0,20,0.7)'; ctx.fillRect(0, 26, W, 150)
             ctx.textAlign = 'center'
             ctx.font = 'bold 24px monospace'
             ctx.fillStyle = g.end === 'win' ? '#f8d800' : '#f85800'
@@ -1120,7 +1126,7 @@ export default function MarioKart() {
             const field = [...g.karts].sort((a, b) => a.place - b.place)
             for (let i = 0; i < field.length; i++) {
                 const k = field[i]
-                const y = 98 + i * 9
+                const y = 96 + i * 8
                 const row = `${i + 1}  ${k.name}${k.finished ? `  ${fmtTime(k.finishT)}` : ''}`
                 ctx.fillStyle = '#141428'
                 ctx.fillText(row, W / 2 + 1, y + 1)
@@ -1129,8 +1135,8 @@ export default function MarioKart() {
             }
             ctx.font = 'bold 10px monospace'
             ctx.fillStyle = st.ghost ? '#f8d800' : '#8898b8'
-            ctx.fillText(`GHOST [G]: ${st.ghost ? 'ON' : 'OFF'}`, W / 2, 148)
-            if ((g.tick >> 5) % 2) { ctx.fillStyle = '#f8f8f8'; ctx.font = 'bold 12px monospace'; ctx.fillText('TAP OR ANY KEY', W / 2, 160) }
+            ctx.fillText(`GHOST [G]: ${st.ghost ? 'ON' : 'OFF'}`, W / 2, 162)
+            if ((g.tick >> 5) % 2) { ctx.fillStyle = '#f8f8f8'; ctx.font = 'bold 12px monospace'; ctx.fillText('TAP OR ANY KEY', W / 2, 172) }
             ctx.textAlign = 'left'
         }
 
