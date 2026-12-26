@@ -12,7 +12,7 @@
 // a check that cannot fail is a check that is not watching.
 
 import { readFileSync, writeFileSync } from 'node:fs'
-import { TRACK, BOOSTS, BOXES, CHECKPOINTS, surfaceAt } from '../src/games/MarioKart/track.js'
+import { TRACK, BOOSTS, BOXES, SLICKS, CHECKPOINTS, surfaceAt } from '../src/games/MarioKart/track.js'
 import { makeGame, step, stateHash, fmtTime, CFG, CCS } from '../src/games/MarioKart/sim.js'
 import { decide } from '../src/games/MarioKart/planner.js'
 import { SNES, KART, buildSky, grainShift } from '../src/games/MarioKart/art.js'
@@ -65,6 +65,12 @@ const offBoost = BOOSTS.filter((b) => surfaceAt(b.x, b.y, b.i).surf !== 'road').
 check('every dash panel on asphalt', offBoost === 0)
 const offBox = BOXES.filter((b) => surfaceAt(b.x, b.y, -1).surf !== 'road').length
 check('every item box on asphalt', offBox === 0)
+const offSlick = SLICKS.filter((s) => surfaceAt(s.x, s.y, s.i).surf !== 'road').length
+check('every oil slick on asphalt', offSlick === 0)
+const slickSpill = SLICKS.filter((s) => Math.abs(s.lat) + s.r > TRACK.ROAD_R).length
+check('every slick’s stain fits inside the road', slickSpill === 0)
+check('the circuit carries four oil slicks', SLICKS.length === 4)
+check('no slick before the first corner’s exit (the launch zone stays clean)', SLICKS.every((s) => s.s > T.len * 0.2))
 
 const race = (opts = {}) => {
     const g = makeGame()
@@ -339,6 +345,62 @@ console.log('— rules (proven by state, not prose) —')
     g2.bananas.push({ x: k.x + Math.cos(k.a) * 60, y: k.y + Math.sin(k.a) * 60, from: 'PLAYER' })
     for (let i = 0; i < 20; i++) step(g2, {})
     check('banana spun the kart that touched it', k.spinT > 0 || g2.events.some((e) => e.e === 'spin' && e.who === k.name))
+}
+console.log('— the oil slicks (#11165 item 6) —')
+// The hazard law, proven on the stain itself: a ROLLING kart that touches one
+// spins (the peel's law); the star aura and the leap ride over; a parked kart
+// is untouched; and the oil grips ONCE per pass — cooled it lets go, expired
+// over the same stain it grips again.
+const slickSpin = (g2, name) => g2.events.some((e) => e.e === 'spin' && e.who === name && e.why === 'slick')
+const seatSlick = (k, s) => { k.x = s.x; k.y = s.y; k.hint = s.i; k.v = 6 }
+{
+    const g2 = makeGame()
+    g2.phase = 'race'
+    const k = g2.karts[2]
+    for (let i = 0; i < 40; i++) step(g2, {})
+    seatSlick(k, SLICKS[0])
+    for (let i = 0; i < 3; i++) step(g2, {})
+    check('the slick spun the kart that rolled over it', k.spinT > 0 || slickSpin(g2, k.name), `spinT ${k.spinT} cd ${k.slickCd}`)
+}
+{
+    const g2 = makeGame()
+    g2.phase = 'race'
+    const k = g2.karts[2]
+    for (let i = 0; i < 40; i++) step(g2, {})
+    seatSlick(k, SLICKS[0]); k.starT = 200
+    for (let i = 0; i < 3; i++) step(g2, {})
+    check('the star rides over the slick (the aura is a road gift)', k.spinT === 0 && !slickSpin(g2, k.name), `spinT ${k.spinT}`)
+}
+{
+    const g2 = makeGame()
+    g2.phase = 'race'
+    const k = g2.karts[2]
+    for (let i = 0; i < 40; i++) step(g2, {})
+    seatSlick(k, SLICKS[0]); k.featherT = 200
+    for (let i = 0; i < 3; i++) step(g2, {})
+    check('the leap passes over the slick (the peel law holds)', k.spinT === 0 && !slickSpin(g2, k.name), `spinT ${k.spinT}`)
+}
+{
+    const g2 = makeGame()
+    g2.phase = 'race'
+    const k = g2.karts[2]
+    for (let i = 0; i < 40; i++) step(g2, {})
+    seatSlick(k, SLICKS[0]); k.v = 0
+    for (let i = 0; i < 2; i++) step(g2, {})
+    check('a parked kart is untouched by the oil', k.spinT === 0 && !slickSpin(g2, k.name), `spinT ${k.spinT} v ${k.v.toFixed(2)}`)
+}
+{
+    const g2 = makeGame()
+    g2.phase = 'race'
+    const k = g2.karts[2]
+    for (let i = 0; i < 40; i++) step(g2, {})
+    seatSlick(k, SLICKS[0]); k.spinT = 0; k.slickCd = 90
+    for (let i = 0; i < 3; i++) step(g2, {})
+    const cooled = !slickSpin(g2, k.name)
+    seatSlick(k, SLICKS[0]); k.spinT = 0; k.slickCd = 0
+    for (let i = 0; i < 3; i++) step(g2, {})
+    const gripped = k.spinT > 0 || slickSpin(g2, k.name)
+    check('the oil grips once per pass — cooled it lets go, expired it grips again', cooled && gripped, `cooled ${cooled} gripped ${gripped}`)
 }
 console.log('— the red shell (#11170) —')
 {

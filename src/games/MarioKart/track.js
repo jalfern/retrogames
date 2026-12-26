@@ -135,6 +135,28 @@ for (const row of BOX_ROWS) {
     }
 }
 
+// Oil slicks (#11165 item 6, scout round 1's "inert asphalt"): the original's
+// courses carry hazards — oil that spins you out. MARIO CIRCUIT gets four
+// stains, each placed by arc length like every other feature and audited onto
+// the asphalt (scripts/kartcheck.mjs). None sits on the launch straight or
+// into turn 1 — the player's first seconds stay clean; the rest ask the line
+// for a steer, never a coin flip. r is the grip radius the sim tests.
+const SLICK_DEFS = [
+    { f: 0.30, lat: 70 },   // the right-side S, past the turn-1 exit
+    { f: 0.56, lat: -60 },  // the top straight, between the box row and the dash panel
+    { f: 0.72, lat: 0 },    // the chicane approach — on the line, asks for a steer
+    { f: 0.90, lat: 55 },   // the tangent arc bringing you onto the home straight
+]
+export const SLICKS = SLICK_DEFS.map((d) => {
+    const s = pct(d.f)
+    const p = T.pts.find((q) => q.s >= s)
+    return {
+        x: p.x + Math.cos(p.a + Math.PI / 2) * d.lat,
+        y: p.y + Math.sin(p.a + Math.PI / 2) * d.lat,
+        lat: d.lat, s, i: p.i, a: p.a, r: 36,
+    }
+})
+
 // Scenery: trees and grandstands outside the barrier, placed by index so the
 // list is the same in Node, in the browser, and in the harness — no dice.
 export const SCENERY = []

@@ -11,7 +11,7 @@
 // function is CALLED, so the check can import SNES / KART and grade the
 // contract without a browser.
 
-import { TRACK, BOOSTS, TX, TY, ROAD_R, KERB_R, WALL_R } from './track.js'
+import { TRACK, BOOSTS, SLICKS, TX, TY, ROAD_R, KERB_R, WALL_R } from './track.js'
 
 // Pack a CSS hex color (#rrggbb) into the little-endian uint32 layout of
 // ImageData.data: R | G<<8 | B<<16 | A<<24. The sky-band literals used to
@@ -37,6 +37,7 @@ export const SNES = {
     // track features
     dash:      '#f8d800',   // dash panel
     dashEdge:  '#d85800',   // dash arrows
+    slick:     '#181820',   // oil slick — the stain the road keeps (#11165 item 6)
     startA:    '#f8f8f8',   // start line
     startB:    '#181818',
     // the ground beyond the barrier
@@ -181,6 +182,21 @@ export function buildGround() {
             x.moveTo(cx, -60); x.lineTo(cx + 22, 0); x.lineTo(cx, 60); x.lineTo(cx + 8, 60); x.lineTo(cx + 30, 0); x.lineTo(cx + 8, -60)
             x.closePath(); x.fill()
         }
+        x.restore()
+    }
+
+    // oil slicks (#11165 item 6): dark stains the road keeps — a glossy pair
+    // of ellipses with a wet sheen, oriented along the track like the dash
+    // panels. Render-only: the sim's slicks() owns the law, the texture only
+    // shows it (the render-only law keeps the stream honest).
+    for (const s of SLICKS) {
+        x.save(); x.translate(s.x, s.y); x.rotate(s.a)
+        x.fillStyle = SNES.slick
+        x.beginPath(); x.ellipse(0, 0, 44, 28, 0, 0, Math.PI * 2); x.fill()
+        x.beginPath(); x.ellipse(14, -7, 24, 16, 0, 0, Math.PI * 2); x.fill()
+        x.beginPath(); x.ellipse(-16, 8, 18, 12, 0, 0, Math.PI * 2); x.fill()
+        x.strokeStyle = 'rgba(120, 140, 190, 0.30)'; x.lineWidth = 3
+        x.beginPath(); x.ellipse(-8, -5, 22, 11, -0.35, Math.PI * 0.85, Math.PI * 1.75); x.stroke()
         x.restore()
     }
 
