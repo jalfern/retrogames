@@ -248,6 +248,39 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 
 ## Honest gaps (QA polish pass will own these)
 
+- **(scout 2026-12-26, #11587 round 38) The dungeon mouths were invisible — the
+  vale hid whole dungeons in plain sight. — SHIPPED (#11587).** THE WOOD's stair
+  warp at (6,9) wore nothing but its own flat charcoal tile: on open grass it
+  read as a shadow patch, and the scout plus two walker drivers crossed the
+  screen without ever seeing an entrance — the scout had to read `world.js` to
+  know the stair was there. Nothing on the screen pointed at it: no sign, no
+  arch, no light, and the controls page's "stairs and portals swallow you"
+  teaches a verb for a landmark the eye never gets. — **CLOSED by #11587**:
+  every warp tile now wears a stone mouth — two posts, a lintel and a keystone
+  framing the stair — pale vale stone above ground and warm emissive cave rock
+  below (#9644's law, so the cave mouth never reads as lavender chrome), proved
+  on the real stage: the wood stair reads as a gate at play distance and the
+  BRAMBLE HOLLOW return mouth wears its room's own rock. Zero pageerrors.
+
+- **(scout 2026-12-26, #11587 round 38) The shop cursor was the one core verb
+  the game never teaches. — SHIPPED (#11587).** The trade card's footer read
+  "EMBERS: n · A BUY · B LEAVE" and the pause CONTROLS page listed every other
+  verb — but ↑↓ (or a stick tilt on the phone) is the only way to reach ARROWS,
+  BOMBS, SHIELD or the EMBER BLADE, and a first-time player had no taught way
+  to find it: the card seats the cursor on POTION and said nothing about moving
+  it. — **CLOSED by #11587**: the card footer now reads "EMBERS: n · UP/DOWN
+  CHOOSE · A BUY · B LEAVE" and the controls page carries the verb
+  ("UP/DOWN / stick: choose at the shop — A buys the lit row, B leaves"), so
+  every surface that names the other verbs names the cursor too.
+
+- **(scout 2026-12-26, #11587 round 38) The WATCH pill sits on the playfield
+  during play.** On desktop the demo-watch control hangs top-left over the
+  diorama's first tiles — a player walking to the north-west corner walks under
+  it, and on every screen it covers part of the vale the eye is reading. Seat
+  it in the margin chrome like the PAUSE/PADS chips, or fade it while the hero
+  moves.
+
+
 - **(scout 2026-12-26, #11419 round 35) A reward could seed on ground the hero
   can never stand on — the vale kept it out of reach. — SHIPPED (#11419).**
   Phasing foes walk water and rock by design (`phase: true` answers
@@ -1865,3 +1898,35 @@ accumulates strips on one boss; (4) the ember card resumes in place by design
 (5) the phone's act-two road and the potion chip both answer trusted touch —
 test them with the hero wounded and the card on screen, not at full health on
 attract.
+
+## Scout notes (SCOUT EMBERWOOD rotation #38, #11587, slot d, 2026-12-26): found: 3
+
+Played as a player on desktop (1280x720, real keys) across four legs and the
+phone at 390x844 on trusted CDP touch: attract with its teach lines and WATCH
+button; the town stroll; the shop opened by talking to the wandering shopkeep
+(the card's cursor row, buy-at-zero-embers and leave); the pause pager's four
+pages end to end; north through the tree gap into THE OLD SHRINE, west into
+THE WOOD and a state-gated fight that took two hearts of contact damage; phone
+tap-to-start, a stick drag off the fixed bottom-left ring (136,108 -> 226,21)
+and ACT chip taps. Zero pageerrors on every leg.
+
+found: 3 — two built in-session: (1) the dungeon mouths wore nothing but their
+flat charcoal tile and read as shadow, hiding dungeon 1 in plain sight — a
+stone mouth now frames every warp tile (pale vale stone above ground, warm
+emissive rock below per #9644); (2) the shop cursor verb was taught nowhere —
+the card footer and the controls page now both name it; (3) the WATCH pill
+occludes the playfield's top-left on desktop (logged, not built). The written
+Honest-gaps list keeps the WATCH bullet for the ladder; the two built ones
+carry SHIPPED/CLOSED markers.
+
+Shell-level, logged not bullet: portrait phones letterbox the 16:11 stage to a
+~270px play band between dead margins (the repo-wide scaling pattern,
+ArenaArchery #10928 / TEMPEST precedent) — the phone HUD and pad read fine;
+the field is just small.
+
+Driver lessons for round 39: (1) the town NPCs WANDER — chase `npcs()` live
+seats, never fixed tiles (two legs of this scout talked to air); (2) the stick
+ring is bottom-left: touch the ring, not the field, or the drag anchors
+nothing; (3) a goto-only leg shows the pad's pre-input ghost — press one real
+key before judging chrome; (4) contact damage bites fast (two hearts inside a
+second at a cinderling's shoulder) — keep fights state-gated per #10671.

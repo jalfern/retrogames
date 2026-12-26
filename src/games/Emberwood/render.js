@@ -911,6 +911,38 @@ void main(){
                     pt.position.set(FX(x * TS + 8), y * TS + 8, 0.2)
                     screenGroup.add(pt); staticMeshes.push(pt)
                 }
+                // #11587 scout r38: a warp mouth wore nothing but its own flat
+                // charcoal tile — on open grass it read as a shadow patch, and the
+                // scout plus two walker drivers drove past dungeon 1's stair twice
+                // without ever seeing an entrance. A dungeon mouth reads as a
+                // structure: a stone arch now frames every warp tile, vale or cave.
+                if ((s.warps || []).some(w => w.x === x && w.y === y)) {
+                    const mx = FX(x * TS + 8), my = y * TS + 8
+                    // #9644's law carries: in a torch-lit cave the masonry wears
+                    // warm rock, never the lavender that read as UI chrome.
+                    const caveStone = dark && !snow
+                    const postM = new THREE.MeshLambertMaterial({ color: caveStone ? '#8a6f52' : '#9a95ad' })
+                    const lintM = new THREE.MeshLambertMaterial({ color: caveStone ? '#6e5844' : '#7d7890' })
+                    if (caveStone) {
+                        postM.emissive.set('#5a3a20'); postM.emissiveIntensity = 0.55
+                        lintM.emissive.set('#5a3a20'); lintM.emissiveIntensity = 0.55
+                    }
+                    if (townPass) duskCast([postM, lintM])
+                    for (const sx of [-6.5, 6.5]) {
+                        const post = new THREE.Mesh(new THREE.BoxGeometry(3, 6, 20), postM)
+                        post.position.set(mx + sx, my, 10)
+                        if (!lite) { post.castShadow = true; post.receiveShadow = true }
+                        screenGroup.add(post); staticMeshes.push(post)
+                    }
+                    const lint = new THREE.Mesh(new THREE.BoxGeometry(16, 6, 4), lintM)
+                    lint.position.set(mx, my, 22)
+                    if (!lite) { lint.castShadow = true; lint.receiveShadow = true }
+                    screenGroup.add(lint); staticMeshes.push(lint)
+                    const key = new THREE.Mesh(new THREE.BoxGeometry(4, 7, 3), lintM)
+                    key.position.set(mx, my, 25.5)
+                    if (!lite) key.castShadow = true
+                    screenGroup.add(key); staticMeshes.push(key)
+                }
                 const h = SOLID_H[ch]
                 if (ch === 'H' || ch === 'R') {
                     // #9644: the shop reads as a house at last — plank walls with
