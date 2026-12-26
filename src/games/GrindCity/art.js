@@ -272,9 +272,18 @@ function concreteColor(x, z, y, out, worn) {
         r = SPEEDWAY_LOOK.concrete.r; gr = SPEEDWAY_LOOK.concrete.g; b = SPEEDWAY_LOOK.concrete.b
         const m9 = ((x - RING9.x) / RING9.rx) ** 2 + ((z - RING9.z) / RING9.rz) ** 2
         if (m9 <= RING9.in) {                                  // the infield clay
-            r = 0.60; gr = 0.55; b = 0.46
+            // #11352 — the clay is the infield's own earth, not a shade of
+            // the bank: dusty warm terracotta a full step under the chalk, so
+            // the drop-in reads clay INSIDE a concrete bank (the bank as the
+            // spine) instead of one pale slab with a stripe on it. Under the
+            // noon's white sun the albedo spread is what survives: the bank
+            // bleaches, the clay stays earth.
+            r = 0.42; gr = 0.32; b = 0.22
         } else if (m9 > 1) {                                    // the outer apron dust
-            r *= 0.955; gr *= 0.95; b *= 0.945
+            // #11352 — the apron is a third tone of its own (packed dust, a
+            // shade warm under the bank's chalk), so the pour's foot reads as
+            // ground between the bank and the surrounds, not more slab.
+            r = 0.50; gr = 0.45; b = 0.39
         }
         // #11232 — the racing line is NOT poured here: buildSpeedwayLine
         // below seats it as a decal ribbon. The 0.8 m ground grid rasterises
@@ -1731,15 +1740,48 @@ function paintRailSteel(bar, len, r) {
 // at m2 0.32–0.46), and a line on the flat-ish transition floor reads as
 // PART OF THE PARK rather than a stripe pasted on a hillside.
 export function buildSpeedwayLine(scene) {
-    const SEGS = 192
-    const W = 1.1                    // stripe width in metres, constant round the oval
+    // #11352 — THE OVAL'S OWN LINE, not a stripe: one continuous ribbon that
+    // LINKS FROM THE START ALONG AND OVER THE BANK. Three strokes, one mesh:
+    // (A) the start straight off the drop-in's clay north along the chord's
+    // west edge to the ring's north gate, (B) the climb — half a lap of the
+    // bank face, m2 0.35 -> 0.95, round the east side to the south gate (the
+    // bank as the spine the line rides up; a banked oval's own law: ride
+    // higher as the lap builds), over the lip's crest at the south gate,
+    // (C) the pour's foot and the apron return west to the paling — the line
+    // closes where the gate's steel stands. Seated by the mesh's own groundHeightAt law end to end, so the
+    // ribbon reads ON the ground it rides: clay, bank face, lip, pour, apron.
+    const W = 1.1                    // stripe width in metres, constant along the line
     const DY = 0.05                  // seat height over the bank (the mesh is pure groundHeightAt)
-    const a = RING9.rx * Math.sqrt(0.35), b = RING9.rz * Math.sqrt(0.35)  // centreline: transition bottom
+    const pts = []
+    // (A) the start straight — the seat's clay, NORTH along the chord's west
+    // edge (the drop-in's own view) to the ring's north gate: the line's first
+    // station reads in the player's first five seconds, under the gantry
+    for (let i = 0; i <= 12; i++) {
+        const t = i / 12
+        pts.push([404 + 4 * t, -14 + 34.7 * t])
+    }
+    // (B) the climb — half a lap of the bank face, m2 0.35 -> 0.95, north
+    // gate round the EAST side to the south gate: the bank as the spine the
+    // line rides up, the lip's crest one station past the last
+    for (let i = 1; i <= 160; i++) {
+        const t = (i / 160) * Math.PI
+        const m = 0.35 + 0.60 * (i / 160)
+        const aa = RING9.rx * Math.sqrt(m), bb = RING9.rz * Math.sqrt(m)
+        const th = Math.PI / 2 - t
+        pts.push([RING9.x + aa * Math.cos(th), RING9.z + bb * Math.sin(th)])
+    }
+    // (C) over the lip's south crest, down the pour's foot, and the apron
+    // return west to the paling's stand — the line closes on the gate's steel
+    const ap = [[408, -34.1], [408, -35.0], [408, -39.0], [408, -45.6], [402, -45.2], [394, -44.0],
+        [389, -39.0], [386.5, -31.0], [385.5, -23.0], [385, -18.0], [385, -16.5]]
+    for (const p of ap) pts.push(p)
+    const SEGS = pts.length - 1
     const pos = [], nor = [], col = [], idx = []
     for (let i = 0; i <= SEGS; i++) {
-        const t = (i / SEGS) * Math.PI * 2
-        const px = RING9.x + a * Math.cos(t), pz = RING9.z + b * Math.sin(t)
-        const tx = -a * Math.sin(t), tz = b * Math.cos(t)   // the plan tangent
+        const [px, pz] = pts[i]
+        const [qx, qz] = pts[Math.min(i + 1, SEGS)]
+        const [ox, oz] = pts[Math.max(i - 1, 0)]
+        const tx = qx - ox, tz = qz - oz               // the plan tangent
         const L = Math.hypot(tx, tz) || 1
         const nx = tz / L, nz = -tx / L                     // the plan normal
         const wear = 0.86 + 0.28 * h2(i, 17)                // paint worn station to station
@@ -7176,19 +7218,97 @@ export function buildCity(scene) {
         const roof = new THREE.Mesh(new THREE.BoxGeometry(19, 0.24, 5.4), roofMat)
         roof.position.set(0, 4.72, 0.2)
         grp.add(roof)
-        // the crowd on the middle tier — the jointed rig's waiting stance,
-        // the same idiom as the gate's spectators
-        for (let i = 0; i < 6; i++) {
-            const fig = buildFigure(STANDER_LOOKS[i % STANDER_LOOKS.length])
-            fig.thighL.rotation.x = -0.08
-            fig.kneeL.rotation.x = 0.14
-            fig.torso.rotation.z = 0.04
-            fig.head.rotation.y = i % 2 ? 0.3 : -0.2
-            fig.g.position.set(-7 + i * 2.8, 2.55, 0.6)
-            grp.add(fig.g)
+        // #11352 — the house's crowd on ALL four tiers: the stand at sixty
+        // metres read as six figures on one tier (the look's verdict), so the
+        // crowd fills the tiers the house actually has — eight, eight, six,
+        // six — the jointed rig's waiting stance, the same idiom as the gate's
+        // spectators. The stand's crowd AT THE BANK now reads from the drop-in.
+        const CROWD = [[8, 0.85], [8, 1.7], [6, 2.55], [6, 3.4]]
+        for (let tier = 0; tier < CROWD.length; tier++) {
+            const [n, y] = CROWD[tier]
+            for (let i = 0; i < n; i++) {
+                const fig = buildFigure(STANDER_LOOKS[(i + tier) % STANDER_LOOKS.length])
+                fig.thighL.rotation.x = -0.08
+                fig.kneeL.rotation.x = 0.14
+                fig.torso.rotation.z = 0.04
+                fig.head.rotation.y = (i + tier) % 2 ? 0.3 : -0.2
+                fig.g.position.set(-7 + i * (14 / Math.max(1, n - 1)), y, -1.8 + tier * 1.2)
+                grp.add(fig.g)
+            }
         }
         grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
         g.add(grp)
+    }
+    // ── #11352 — THE SPEEDWAY'S SURROUNDS: the apron's five seconds. The look
+    // called the drop-in frame "a vast empty apron … an empty horizon": three
+    // fills, all presentation only (the sim never sees a byte, the census
+    // never counts it). (1) THE CROWD AT THE BANK'S FOOT — six figures on the
+    // pour's foot flats flanking the house (every anchor at m2 >= 2.0, past
+    // the pour's own reach and clear of the grandstand's footprint), facing
+    // the track the way the house faces it. (2) THE START — a gantry straddling
+    // the chord at the line's first station (posts on the infield's clay,
+    // m2 <= 0.28, clear of the chord rail by 1.8 m), an ochre banner under the
+    // crossbar, a chalk start decal across the start straight and four cones
+    // lining its west edge: the drop-in's first five seconds now show the
+    // line's own start, not empty concrete. (3) THE HORIZON'S CITY — a band of
+    // bleached noon masses beyond the park's south edge (ground flat 0 out
+    // there, seated by groundHeightAt), the city the noon haze leaves: the
+    // frame's empty horizon filled the way environment-and-people.mp4 fills
+    // it — the space between park and horizon is never empty.
+    {
+        // (1) the crowd at the bank's foot — flanking the house on the flats
+        const figMat = STANDER_LOOKS
+        for (let i = 0; i < 6; i++) {
+            const [fx, fz] = [[395.5, 44.5], [397.5, 46.2], [419.5, 44.5], [421.5, 46.2], [392.5, 42.8], [424.5, 42.8]][i]
+            const fig = buildFigure(figMat[i % figMat.length])
+            fig.thighL.rotation.x = -0.06
+            fig.kneeL.rotation.x = 0.1
+            fig.head.rotation.y = (i % 2 ? 0.25 : -0.25)
+            fig.g.position.set(fx, groundHeightAt(fx, fz), fz)   // the house's own stance, facing the track
+            g.add(fig.g)
+        }
+        // (2) the start — gantry, banner, decal, cones on the clay
+        const postMat = new THREE.MeshStandardMaterial({ color: 0x5a5e64, roughness: 0.6, metalness: 0.4 })
+        const ochre = new THREE.MeshStandardMaterial({ color: 0xc7a071, roughness: 0.85, metalness: 0.05 })
+        const chalk = new THREE.MeshStandardMaterial({ color: 0xe8e4d8, roughness: 0.9, metalness: 0 })
+        const coneMat = new THREE.MeshStandardMaterial({ color: 0xc85a28, roughness: 0.8, metalness: 0.05 })
+        for (const px of [406.2, 409.8]) {
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.2, 0.24), postMat)
+            post.position.set(px, groundHeightAt(px, 6) + 1.6, 6)
+            post.castShadow = true
+            g.add(post)
+        }
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.3, 0.3), postMat)
+        bar.position.set(408, 3.15, 6)
+        g.add(bar)
+        const ban = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.75, 0.08), ochre)
+        ban.position.set(408, 2.6, 6)
+        g.add(ban)
+        const decal = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.02, 0.5), chalk)
+        decal.position.set(408, 0.04, 6)
+        g.add(decal)
+        for (let i = 0; i < 5; i++) {
+            const [cx, cz] = [[403.6, -2], [403.2, 2], [404, 6], [404.8, 10], [405.6, 14]][i]
+            const cone = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.55, 8), coneMat)
+            cone.position.set(cx, groundHeightAt(cx, cz) + 0.27, cz)
+            cone.castShadow = true
+            g.add(cone)
+        }
+        // (3) the horizon's city — bleached noon masses beyond the south edge
+        const hazeMat = new THREE.MeshLambertMaterial({ color: 0xcdd4d2 })
+        for (let i = 0; i < 24; i++) {
+            const h = 4 + Math.pow(h2(i, 311), 1.5) * 18
+            const wx = 330 + (i / 23) * 150 + (h2(i, 312) - 0.5) * 6
+            const wz = 64 + h2(i, 313) * 26
+            const m = new THREE.Mesh(new THREE.BoxGeometry(4 + h2(i, 314) * 9, h, 4 + h2(i, 315) * 6), hazeMat)
+            m.position.set(wx, groundHeightAt(wx, wz) + h / 2, wz)
+            g.add(m)
+            if (h > 14 && h2(i, 316) < 0.4) {
+                const mast = new THREE.Mesh(new THREE.BoxGeometry(0.3, 6, 0.3), hazeMat)
+                mast.position.set(wx, groundHeightAt(wx, wz) + h + 3, wz)
+                g.add(mast)
+            }
+        }
     }
     // ── #10939 — THE AMPHITHEATRE'S FURNITURE AT DUSK: the light masts ring
     // the bowl (LIT — the heads warm against the cooling sky, the one kit in
