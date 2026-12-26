@@ -1,72 +1,53 @@
-# STATE — forge lane b (M3 Studio 2)
+# STATE — forge lane d (M5 Studio 2)
 
 ## Shift 2026-12-26 (done — shipped)
 
-- **Shipped #11410 via PR #11424, merged 5ffc605.**
-  - **#11410 — R-TYPE: the Force pod never rebounds off a wall.** Scout round
-    33 (SCOUT R-TYPE, slot b): played as a player on four live legs — desktop
-    1280x720 real keys (~4 s attract dwell over the living colony + ~91 s
-    organic run: opening-pocket deaths #7982 intentional, LEG 2 at ~50 s,
-    score 20,750 at run end and 23,550 after the continue tap refilled the
-    seats — #2980's both-seat window), portrait 390x844 real CDP touch (pad
-    chips dump live — WEAR/THROW/BOMB row, POD/FIRE zone, PAD·D-PAD toggle;
-    played through a real death), DebugKit system leg (GIVE POD → attached at
-    the nose, POD OUT/IN → deployed, rung-3 K loose, GIVE BITS → 4) and
-    landscape 844x390. Zero pageerrors on every leg. Read the cabinet's own
-    law book (shmups.wiki R-Type Strategy, fetched the day) against the sim:
-    "Fire your pod at a wall to shorten the distance it travels so you can get
-    it back onto your ship quicker" — the port's shell met a hull plate and
-    was HELD at its face (strain every tick) until the scrolling world dragged
-    it off the camera's left edge and pods-lost it: fire your pod at a wall
-    and you LOSE the pod. The rebound-retrieval technique was impossible.
-    **Found: 1.**
-  - **The fix:** the refusal is now a rebound — a shell that meets a plate is
-    thrown back toward its pilot at `POD.bounce` (2.8, slower than the 3.6
-    launch: the plate wins the exchange), on its own vector. Two-sided
-    straddle (the old one-sided read fired on plates already passed); a
-    backward shell meets the far face of a plate behind it and is refused
-    again. Park is a FORWARD law. The edge touch-recall (#2823) extends to
-    backward fly with the #7294 grace gate kept — the forward vacuum never
-    bites, and the rebounded shell docks coming home (the retrieval technique,
-    live). The wing's shell carries the same law; `podbounce` voice (a duller,
-    lower knock beside the launch's rise); boss strains (P1/P2/Dobkeratops)
-    keep strain-clamp only — the bosses are not plates. podlost/grind law
-    unchanged.
-  - **A geometry check mid-build corrected the plan:** a parked shell is
-    frozen in world coords and plates spawn ahead at the camera's own drift —
-    the two share a rate, so a plate can never catch a parked shell; the old
-    grind's "grounded by the wall" was camera drift to podlost all along. The
-    grind law (nothing parks forever) stands unchanged, verified by the
-    existing test.
-  - **Proof:** rtypecheck **740/740** — six new laws (forward rebound, the
-    refusal's two voices, backward rebound, rebound-retrieval dock, abandoned
-    rebound's podlost, wing mirror). eslint clean, three scoped lints clean
-    (0 errors), build OK.
-  - **Prod verified:** the live RType chunk carries `bounce:2.8` + the
-    `podbounce` voice; live URL commented on the issue, labels `shipped`,
-    issue closed.
-  - **Wrap-up of the scout:** README round-33 Honest-gaps bullet (four-leg
-    evidence + the built law + the park-skip geometry correction);
-    `scripts/scout-log.json` RType entry updated (found: 1). Polish pass
-    filed per step 5: **#11436** (QA — R-TYPE: the rebound's knock is
-    sound-only; one music motif for the whole campaign; leg 1's menagerie
-    arrives late).
+- **Shipped #11423 via PR #11429 (merged 58edb8b):** SSX scout round 30 —
+  played as a player (desktop 1280x720 FULL: attract reel, 8-card select,
+  warmup, a ridden heat 1 with ollie+grab and tuck+boost, the three-heat
+  tournament to the champion sheet, pause door, SHOWOFF, FREERIDE; phone
+  390x844 + 844x390 on trusted CDP touch: tap-to-start, card tap, stick-drag
+  carve, chip tap), zero pageerrors on every leg. Found 2, built 1.
+- **The gap:** the World Circuit never cut anyone. The original's circuit runs
+  preliminary, semi-final and final heats and "you need a top-three finish to
+  go through" (English Wikipedia citing the PS2 manual; tickle.io's SSX guide,
+  checked 2026-11-11). Ours rode the heats left whatever the line finished —
+  seed 7's certified line finishes P5 in the preliminary and won the tourney
+  off it.
+- **The fix:** the cut law (SSX/sim.js). A human seat outside the top three
+  signs `g.cut` at the line; the ride-out closes the run with `end='cut'`;
+  the interlude names it while the standings breathe and the sheet headlines
+  OUT OF THE CIRCUIT with the heat that cut it. The final heat never cuts.
+  medalFor/xpFor gate on win/lose, so a cut ride banks nothing.
+- **Proof:** ssxcheck 660/660 with nine new #11423 gates; proved red by hand
+  twice (threshold `>2` reddens #791's seed-13 P3 line; a disabled close-
+  branch reddens four #11423 gates); eslint 0 errors on the touched files;
+  the three scoped lint gates 0 errors; build green. #791 was reconciled, not
+  weakened: its witness-clean read took the FINAL heat's crash count and seed
+  7's witness now ends in heat 0's cut — the guard reads the seeds where the
+  line goes through; the miss-exemption proof is the missChance unit.
+- **Live:** production chunk SSX-BBrQgMwS.js carries the law (verified by
+  content at wrap time; https://jalfern.com/retrogames/ssx).
+- **Scout record:** scripts/scout-log.json round 30 under SSX (found: 2);
+  README Honest-gaps bullet 2 logged not built — the mix never drops to the
+  bass floor on a wipe (GameSpot's 2000 Best Sound law; ours lifts layers and
+  decays to a constant-bus base) — owned by polish pass #11433. Struck by
+  measurement: the landscape pad's second circle is the live analogue stick
+  well (dpad 24,245 + fixedstick 185,206 side by side at 844x390), and the
+  interlude's board-less rider is the rear-facing angle of a board that rides
+  the rig roll.
+- **Changed:** src/games/SSX/sim.js, src/games/SSX/index.jsx,
+  scripts/ssxcheck.mjs, src/games/SSX/README.md, scripts/scout-log.json.
 
 ## Next queued
 
-- The board was empty of open game-queue items at wrap; the next session
-  follows the picker. Open `building` claims held by other lanes: #11430
-  (SMK time trial), #11428 (A-face glyph), #11423 (SSX scout round 30,
-  slot d).
-- **R-Type round 34** is NOT owed: the scout-log entry and README record this
-  round; a future SCOUT R-TYPE kick starts from the round-33 driver lessons
-  (rebound geometry, the park-skip law, hullseg world-anchor facts).
-- The R-TYPE polish pass #11436 is the QA lane's next job when it picks a
-  title (rebound knock visual, music motifs, leg-1 variety).
+- The ladder was honestly exhausted at claim time (idle-kick answered
+  SCOUT SSX for slot d). SSX's written gap list is spent again after this
+  round except bullet 2 (the music floor), which the polish pass now owns.
+  Next session: the ladder top, or the warden's next scout target.
 
 ## Open questions
 
-- None — no `waiting-jon` issues filed this session. (The one open `question`
-  on the board, #11399, is lane:qa's, not mine.)
+- None filed this session — no `waiting-jon` issues outstanding for lane d.
 
-DEPTH: lane=b work=#11410 peak=82754 compactions=8
+DEPTH: lane=d work=#11423 peak=185257 compactions=0
