@@ -123,7 +123,7 @@ const TetrisGame = () => {
         let demoLevel = DEMO_LEVELS[0]
         let raf = 0, last = 0, acc = 0
         let seedCounter = (Date.now() >>> 0) ^ 0x5eed
-        const keys = { left: false, right: false, down: false, rot: false }
+        const keys = { left: false, right: false, down: false, rot: false, rotccw: false }
         let lockFlash = { cells: null, t: 0 }
         let wasResting = false
         let toast = 0, toastMsg = ''
@@ -296,8 +296,9 @@ const TetrisGame = () => {
                     }
                 }
             }
-            text5(ctx, 'A:TURN', X, FY + 160, '#787878', 1)
-            text5(ctx, 'DOWN:DROP', X, FY + 168, '#787878', 1)
+            text5(ctx, 'A:TURN R', X, FY + 160, '#787878', 1)
+            text5(ctx, 'B:TURN L', X, FY + 168, '#787878', 1)
+            text5(ctx, 'DOWN:DROP', X, FY + 176, '#787878', 1)
         }
 
         // #4267 — GAME TYPE / LEVEL rendered IN the 256x240 frame: white 3x5
@@ -502,6 +503,10 @@ const TetrisGame = () => {
                 hideNextRef.current = !hideNextRef.current
                 audioController.playTone(hideNextRef.current ? 440 : 660, 0.04, 'square', 0.05)
             }
+            // #11468 scout: the cart's B button turns counter-clockwise in
+            // play (A / UP / X / SPACE stay clockwise). Menus keep B as BACK;
+            // the pad wears it as the B face and SELECT rides the third face.
+            if (code === 'KeyB') keys.rotccw = true
             if (watchingRef.current && isTakeoverKey(e)) { watchingRef.current = false; setWatching(false); playWatchStop() }
             if (code === 'ArrowLeft') keys.left = true
             else if (code === 'ArrowRight') keys.right = true
@@ -513,6 +518,7 @@ const TetrisGame = () => {
             else if (e.code === 'ArrowRight') keys.right = false
             else if (e.code === 'ArrowDown') keys.down = false
             else if (ROT_KEYS.has(e.code)) keys.rot = false
+            else if (e.code === 'KeyB') keys.rotccw = false
         }
         const onPointer = () => {
             const sc = screenRef.current
@@ -654,16 +660,16 @@ const TetrisGame = () => {
             })
             exposeGame({
                 id: 'tetris',
-                buttons: ['left', 'right', 'down', 'a'],
+                buttons: ['left', 'right', 'down', 'a', 'b'],
                 reset: (seed) => {
                     startPlay(0, seed >>> 0)
-                    keys.left = keys.right = keys.down = keys.rot = false
+                    keys.left = keys.right = keys.down = keys.rot = keys.rotccw = false
                     lockFlash = { cells: null, t: 0 }
                     wasResting = false; toast = 0; scoreFlash = 0
                 },
                 tick: (pad) => {
                     if (gs.over) { gs.tick += 1; return }
-                    step(gs, { left: !!pad.left, right: !!pad.right, down: !!pad.down, rot: !!pad.a })
+                    step(gs, { left: !!pad.left, right: !!pad.right, down: !!pad.down, rot: !!pad.a, rotccw: !!pad.b })
                     handleEvents(gs, false)
                 },
                 state: () => ({
@@ -900,7 +906,9 @@ const TetrisGame = () => {
             )}
 
             {paused && <PauseOverlay game={GAMES.find((g) => g.label === 'TETRIS')} onResume={handleResume} />}
-            <VirtualControls visible={play && !paused} />
+            {/* #11468: the cart's three play buttons — A turns, B turns back,
+                SELECT hides the NEXT window. The pad wears all three. */}
+            <VirtualControls visible={play && !paused} thirdAction={{ label: 'SELECT', code: 'Select' }} />
         </div>
     )
 }

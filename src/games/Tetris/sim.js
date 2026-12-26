@@ -126,6 +126,7 @@ export function newGame(startLevel = 0, seed = 1, opts = {}) {
         g: 0, dasDir: 0, dasF: 0, softF: 0,
         clearing: null,
         prevRot: false,
+        prevRotCcw: false,
         over: false,
         tick: 0,
         locks: 0,
@@ -267,8 +268,13 @@ function tryMove(s, dx) {
     return false
 }
 
-function tryRotate(s) {
-    const nr = (s.cur.rot + 1) % SHAPES[s.cur.type].length
+// The cart's two rotate buttons (#11468 scout): A turns clockwise, B turns
+// counter-clockwise — the right-handed Nintendo Rotation System runs both
+// ways. dir is +1/-1; the no-kicks law is the same in both directions: a turn
+// that does not fit is refused whole, never nudged.
+function tryRotate(s, dir = 1) {
+    const n = SHAPES[s.cur.type].length
+    const nr = (s.cur.rot + dir + n) % n
     if (nr === s.cur.rot) return false
     if (fits(s, s.cur.type, nr, s.cur.x, s.cur.y)) {
         s.cur.rot = nr
@@ -297,6 +303,7 @@ export function step(s, input = {}) {
     }
     const left = !!input.left, right = !!input.right, down = !!input.down
     const rot = !!input.rot
+    const rotccw = !!input.rotccw
 
     const dir = left && !right ? -1 : right && !left ? 1 : 0
     if (dir !== 0 && dir !== s.dasDir) {
@@ -311,8 +318,12 @@ export function step(s, input = {}) {
         s.dasF = 0
     }
 
-    if (rot && !s.prevRot) tryRotate(s)
+    if (rot && !s.prevRot) tryRotate(s, 1)
     s.prevRot = rot
+    // B's edge is its own (#11468): one press, one counter-clockwise turn,
+    // exactly like A's edge clockwise — holding either button never repeats.
+    if (rotccw && !s.prevRotCcw) tryRotate(s, -1)
+    s.prevRotCcw = rotccw
 
     if (down) {
         s.softF++

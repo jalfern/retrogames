@@ -55,6 +55,14 @@ pocket under a lip, a waypoint plan, and the I sliding in, graded from pixels.
 - **No modern crutches**: no hard drop, no hold, no ghost, no rotation kicks.
   The piece locks on the first downward attempt that fails — the NES has zero
   lock delay. Top-out is a spawn that collides.
+- **Two rotate buttons, both ways (#11468)**: A / UP / X / SPACE turns
+  clockwise; B (or the pad's B face, TURN L) turns counter-clockwise — the
+  manual's A/B pair on the right-handed Nintendo Rotation System. Each button
+  owns its own edge (one press, one turn; holding never repeats) and the
+  no-kicks law is identical in both directions: a turn that does not fit is
+  refused whole, never nudged. Pinned by tetrischeck (+7 laws: the mirror,
+  the own edge, the blocked-turn refusal, O's one state, I's two) and
+  mutation-proven — flipping the direction sign reds three of them.
 - **Scoring**: 40/100/300/1200 x (level+1), graded at the level **before**
   the clear; score caps at 999,999.
 - **Level curve, no cap**: the counter keeps going past 29. Starting at L0 a
@@ -102,6 +110,46 @@ pocket under a lip, a waypoint plan, and the I sliding in, graded from pixels.
 - `music.js` — the Korobeiniki tempo table by level (pinned data).
 - `index.jsx` — 256x240 shell, attract/pause/over, touch start, DEV hook
   (`window.__tetrisTest`) and DebugKit.
+
+## Honest gaps — scout round 1 (#11468, played 2026-12-26)
+
+Played as a player on both surfaces — desktop 1280×720 on real keys (attract
+dwell with the demo alive, the B-TYPE walk with HEIGHT 2 and its rubble, the
+any-key A start, digit-5 start level, DAS / soft-drop / rotation feel, a
+seeded single and a level-up clear with the flash and the music tempo, pause
+freeze, SELECT hide, an honest top-out into the initials entry and the TOP 3
+table) and phone 390×844 on trusted CDP touch (tap-to-start, D-pad arms
+slide and soft-drop, A face turns, B face toggles NEXT) — zero page errors on
+every leg. Four things a player would notice:
+
+- **SHIPPED (#11468)** — the counter-clockwise turn was missing; BUILT this
+  round. The cart's
+  B button turns 90° counter-clockwise (manual: A clockwise, B
+  counter-clockwise); the port had one direction only, and its own controls
+  text claimed "the NES had one rotate button". Fixed above — sim edge, key,
+  pad face, legend, laws.
+- **No ARE — the next piece spawns the tick the previous one locked.** The
+  cart waits 10–18 frames of entry delay by lock height (10 frames when the
+  piece locks in the bottom two rows, +2 per four-row group above) plus
+  17–20 frames of line-clear delay behind a five-step animation, and DAS
+  charge carries through both windows. Ours: instant spawn and the 30-tick
+  flash with input ignored. A feel gap — the cart breathes between pieces and
+  owns the rhythm at high levels; ours is metronome-exact. Not built: frame-
+  data work with its own pinning, and one ship per session.
+- **No MUSIC TYPE select.** The cart's setup screen is GAME TYPE / MUSIC
+  TYPE: MUSIC-1, -2, -3 or OFF. Ours plays one Korobeiniki arrangement with
+  the tempo curve and offers no choice and no mute. Not built: the cart's
+  other two melodies are not documented in the sources this repo holds, and
+  inventing melodies would not be the cart — the bullet stays honest until
+  somebody pins what MUSIC-2 and MUSIC-3 actually are.
+- **The phone cannot reach the cartridge setup.** B-TYPE, LEVEL, HEIGHT and
+  HEART are keyboard-only (B opens GAME TYPE, arrows walk it, A toggles
+  HEART); any tap on the attract starts A-TYPE at level 0, while the attract
+  cycles "PRESS B FOR TYPE / LEVEL / HEIGHT" and "0-9 PICKS THE START LEVEL"
+  — keys a phone does not have. The setup screens' own fat tap buttons (#4267)
+  work once you are inside; there is no tap door in. A player on a phone
+  never sees half the cartridge. Open for the next round — the CCW turn took
+  this session's ship; the phone door is the ladder's next rung.
 
 ## Known gaps / next round
 
