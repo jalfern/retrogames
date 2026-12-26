@@ -20,7 +20,7 @@
 //   npm run dogfightcheck -- --mutate  + ten mutants that MUST die
 import { MISSION_COUNT, buildMission } from '../src/games/Dogfight/levels.js'
 import {
-    CFG, FIXED_DT, G, newGame, step, pilotInput, replay, stateHash, predictHit,
+    CFG, FIXED_DT, G, newGame, step, pilotInput, replay, stateHash, predictHit, tailThreat,
 } from '../src/games/Dogfight/sim.js'
 
 const args = process.argv.slice(2)
@@ -466,6 +466,44 @@ section('FUEL — the tank announces itself: T-30 amber, T-10 red, each exactly 
     // clock*30-tick mixup once made the "T-30" call fire with 1 second left)
     ok(calls[0] && calls[0].tick === (g.clock - 30) * 30, `fuel: the T-30 call fired at tick ${calls[0] && calls[0].tick}, expected ${(g.clock - 30) * 30} — the threshold is in SECONDS`)
     ok(calls[1] && calls[1].tick === (g.clock - 10) * 30, `fuel: the T-10 call fired at tick ${calls[1] && calls[1].tick}, expected ${(g.clock - 10) * 30} — the threshold is in SECONDS`)
+}
+
+section('TAIL — the six-o\'clock geometry: one pure read the light and the pilot share (#11401)')
+{
+    const g = newGame(0)
+    const f = g.foes[0]
+    // the nose at yaw 0 / pitch 0 faces +z: ahead is +z, astern is -z
+    g.p.yaw = 0
+    g.p.pitch = 0
+    const put = (dx, dy, dz) => { f.x = g.p.x + dx; f.y = g.p.y + dy; f.z = g.p.z + dz; f.alive = true }
+    put(0, 0, 150)
+    ok(tailThreat(g) === null, `tail: a bandit 150m AHEAD is not a tail threat — got ${JSON.stringify(tailThreat(g))}`)
+    put(0, 0, -150)
+    const t1 = tailThreat(g)
+    ok(t1 !== null && t1.foe === f && Math.round(t1.d) === 150,
+        `tail: a bandit 150m astern must read as the threat at 150m — got ${JSON.stringify(t1 && { d: t1.d })}`)
+    put(0, 0, -221)
+    ok(tailThreat(g) === null, `tail: 221m astern is beyond CFG.tailRange (${CFG.tailRange}) — must read null`)
+    put(0, 0, -219)
+    ok(tailThreat(g) !== null, `tail: 219m astern is inside CFG.tailRange — must read the foe`)
+    // the dot boundary: astern but off the axis — a beam bandit, dot −0.288
+    put(-200, 0, -60)
+    ok(tailThreat(g) === null, `tail: dot ${(-60 / Math.hypot(200, 60)).toFixed(3)} is outside CFG.tailDot (${CFG.tailDot}) — a beam bandit is not on your tail`)
+    // inside BOTH bounds: dot −0.707 at 212 m
+    put(-150, 0, -150)
+    ok(tailThreat(g) !== null, `tail: dot −0.707 at 212m is inside both bounds — must read the foe`)
+    // the sky reads the living: a downed bandit and a dead pilot read nothing
+    put(0, 0, -150)
+    f.alive = false
+    ok(tailThreat(g) === null, `tail: a DOWNED bandit astern is not a threat`)
+    g.p.alive = false
+    ok(tailThreat(g) === null, `tail: a dead pilot has no six o'clock`)
+    g.p.alive = true
+    f.alive = true
+    // purity: the read writes nothing — the hash must not move under it
+    const h0 = stateHash(g)
+    tailThreat(g)
+    ok(stateHash(g) === h0, `tail: tailThreat must be pure — the state hash moved under it`)
 }
 
 console.log(`\ndogfightcheck: ${pass}/${pass + fails.length} checks passed${fails.length ? `  — ${fails.length} FAILED` : '  — OK'}`)
