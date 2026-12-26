@@ -159,9 +159,9 @@
     "note": "scout round 14 (SQUADSCOUT slot d): played as a player - attract with live motion, real-keys desktop runs seated onto cards 17-20, phone 390x844 trusted touch; zero page errors - found 2: the campus wore no surrounds (SHIPPED #11599, presentation-only block: quad-edge students, rim city, horizon city beyond rims and gate) and the baths sparseness re-asked (OPEN #11600)"
   },
   "SSX": {
-    "last": "2026-12-26T13:31:25.296Z",
+    "last": "2026-12-26T21:58:00Z",
     "found": 1,
-    "note": "scout (SCOUT SSX round 31, #11477, slot a): desktop 1280x720 FULL (attract; 8-card select; warmup; ridden three-heat tournament to the champion sheet, P1 11073 pts; pause) AND phone 390x844 (RACE chip tap, card tap, warmup + heat 1 ridden to the line on the FULL pad with real CDP touch) - zero pageerrors, 57-60fps; found 1, built 1: the career book paid a rank but never grew the rider - statGrowth(xp) linear to the MASTER mark capped +8/+10/+5%, stacked on the board seam via grownStats, identity at xp 0 (byte-identical fresh book), never online; thirteen ssxcheck gates + two hand red-proofs; proven in Chrome on two profiles (MASTER book rides the exact cap factor, fresh book the rack stack untouched); the probe grew grind + stats fields. Struck: both phone-leg scares were script artifacts (mode-chip row rides every screen by design #8002; a real phone gets the FULL pad, not the stick component).",
+    "note": "scout (SCOUT SSX round 32, #11631, slot a): desktop 1280x720 FULL (attract; 8-card select; warmup; heat 1 ridden to the line P2/6 37585 pts 52 tricks; pause) AND phone 390x844 (RACE chip tap, card tap, warmup + heat 1 ridden on the FULL pad with real CDP touch, box-audit of every control) AND landscape 844x390 pad shot - zero pageerrors on every leg; found 1, built 1: the FULL pad's shoulder trick chips (PUNCH/B-FLIP/F-FLIP - three of SSX's five trick verbs, registry pad slots 4/5/6) rendered 62x28/53x28/52x28 at 390x844 against 46-47px face buttons; 44px natural floor on shChip - rendered 33px portrait under the #7778 stack budget (was 28), 42px landscape, face cluster gave ~2% to the taller row; rendered-44 would need a #7778 stack-scale exemption, deliberately not taken. Struck: the first phone 0-trick ride was a driver selector bug (the FULL pad hides the stick-arm data-ssx-trick chips; its trick chips are VirtualControls extras) - fixed driver rode heat 1 clean; the two-steering-surfaces and trick-scatter scares are the declared FULL pad, every chip measured inside the bottom pad band.",
     "issues": [
       "#10689",
       "#10774",
@@ -170,7 +170,8 @@
       "#11129",
       "#11187",
       "#11423",
-      "#11477"
+      "#11477",
+      "#11631"
     ]
   },
   "Myst": {
