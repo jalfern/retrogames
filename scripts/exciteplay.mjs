@@ -690,7 +690,7 @@ r.check('the start-gate lifts (countdown reaches GO)', ready, `count=${(await pr
     // the strip to 15 — WALL/FIRE/SLICK joined the kinds ahead of the verbs)
     for (let i = 0; i < 9; i++) { await page.keyboard.press('ArrowDown'); await wait(40) }
     p = await probe()
-    r.check('the tool strip offers TEST between BOOST and ERASE', !!p.edit && p.edit.tool === 'TEST', p.edit && p.edit.tool)
+    r.check('the tool strip offers TEST after the kinds (#11316: SLICK then TEST)', !!p.edit && p.edit.tool === 'TEST', p.edit && p.edit.tool)
 
     // TEST seats a lap of the draft — one lap, the TRANSIENT seat, the gate up
     await page.keyboard.press('Space'); await wait(250)
@@ -739,7 +739,7 @@ r.check('the start-gate lifts (countdown reaches GO)', ready, `count=${(await pr
     await page.keyboard.press('Digit0'); await wait(200) // fresh bay
     for (let i = 0; i < 3; i++) { await page.keyboard.press('ArrowRight'); await wait(40) }
     await page.keyboard.press('Space'); await wait(120)  // RAMP @240
-    for (let i = 0; i < 6; i++) { await page.keyboard.press('ArrowDown'); await wait(40) }
+    for (let i = 0; i < 9; i++) { await page.keyboard.press('ArrowDown'); await wait(40) }
     await page.keyboard.press('Space'); await wait(250)   // TEST seats the lap
     let p = await probe()
     await wakePad(); await wait(150) // keyboard use hides the pad (Step 5 feel) — a thumb brings it back
@@ -950,20 +950,21 @@ r.check('the start-gate lifts (countdown reaches GO)', ready, `count=${(await pr
     await page.keyboard.press('Space'); await wait(45)                                  // 8→1 wrap
 
     // draw something legal and SAVE it carrying the 1
-    await page.keyboard.press('ArrowUp'); await wait(40) // back onto RAMP? no — LAP(7) -> BOOST(6)
+    await page.keyboard.press('ArrowUp'); await wait(40) // LAP(10) -> TEST(9) -> SLICK(8): the kind below the verbs (#11316 grew the strip to 15)
     await page.keyboard.press('ArrowUp'); await wait(40)
     p = await probe()
-    r.check('LAP is a setting neighbor: stepping off it lands on obstacle tools', !!p.edit && ['BOOST', 'RAMP'].includes(p.edit.tool), p.edit && p.edit.tool)
+    r.check('LAP is a setting neighbor: stepping off it lands on obstacle tools', !!p.edit && p.edit.tool === 'SLICK', p.edit && p.edit.tool)
     await page.keyboard.press('ArrowUp'); await wait(40); await page.keyboard.press('ArrowUp'); await wait(40)
     await page.keyboard.press('ArrowUp'); await wait(40); await page.keyboard.press('ArrowUp'); await wait(40)
-    await page.keyboard.press('ArrowUp'); await wait(40) // BOOST(6)..RAMP(0): 6 ups from 6 lands RAMP(0)
+    await page.keyboard.press('ArrowUp'); await wait(40); await page.keyboard.press('ArrowUp'); await wait(40)
+    await page.keyboard.press('ArrowUp'); await wait(40); await page.keyboard.press('ArrowUp'); await wait(40) // SLICK(8)..RAMP(0): 8 ups from 8 lands RAMP(0)
     p = await probe()
     r.check('back on RAMP with the chosen length remembered', !!p.edit && p.edit.tool === 'RAMP' && p.edit.laps === 1, JSON.stringify(p.edit))
     await page.keyboard.press('Space'); await wait(120) // stamp RAMP @120 — legal
     p = await probe()
     r.check('the draft took the stamp (terrain and laps are separate ledgers)', !!p.edit && p.edit.stamps.length === 1, JSON.stringify(p.edit && p.edit.stamps))
-    await page.keyboard.press('ArrowUp'); await wait(40) // RAMP --up--> EXIT(10)
-    await page.keyboard.press('ArrowUp'); await wait(40) // EXIT --up--> SAVE(9)
+    await page.keyboard.press('ArrowUp'); await wait(40) // RAMP --up--> EXIT(14, wrap)
+    await page.keyboard.press('ArrowUp'); await wait(40) // EXIT --up--> SAVE(13)
     await page.keyboard.press('Space'); await wait(150)
     p = await probe()
     r.check('SAVE stores the design WITH its lap count', p.customs === 1 && p.edit.msg.includes('SAVED') && p.customLaps.length === 1 && p.customLaps[0] === 1, JSON.stringify({ c: p.customs, m: p.edit && p.edit.msg, cl: p.customLaps }))
@@ -1066,7 +1067,7 @@ r.check('the start-gate lifts (countdown reaches GO)', ready, `count=${(await pr
     await page.keyboard.press('Space'); await wait(120) // RAMP @ 120 — a legal seed draft
     for (let i = 0; i < 3; i++) { await page.keyboard.press('ArrowUp'); await wait(40) } // RAMP → EXIT → SAVE → NAME
     let e = (await probe()).edit
-    r.check('the tool strip reaches NAME (index 9, before the verbs)', !!e && e.tool === 'NAME', e && e.tool)
+    r.check('the tool strip reaches NAME (before SAVE and EXIT)', !!e && e.tool === 'NAME', e && e.tool)
 
     // the wheel: A–Z + space, wrapping both ways; the cursor law stays home
     await page.keyboard.press('ArrowLeft'); await wait(40)
@@ -1179,7 +1180,7 @@ r.check('the start-gate lifts (countdown reaches GO)', ready, `count=${(await pr
     await page.evaluate(() => localStorage.clear()) // a clean storage: the lesson is unseen here
     await page.keyboard.press('Digit0'); await wait(200)
     await page.keyboard.press('Space'); await wait(120) // stamp RAMP @120 — legal, default book
-    for (let i = 0; i < 10; i++) { await page.keyboard.press('ArrowDown'); await wait(35) } // RAMP(0) -> SAVE(10)
+    for (let i = 0; i < 13; i++) { await page.keyboard.press('ArrowDown'); await wait(35) } // RAMP(0) -> SAVE(13); #11316 grew the strip to 15
     await page.keyboard.press('Space'); await wait(150)
     let p = await probe()
     r.check('#2632: the first default-book SAVE teaches the LAP tool', !!p.edit && p.edit.msg.includes('SAVED') && p.edit.tip === 'TIP: LAP SETS YOUR RACE LENGTH', JSON.stringify(p.edit && { m: p.edit.msg, t: p.edit.tip }))
@@ -1188,7 +1189,7 @@ r.check('the start-gate lifts (countdown reaches GO)', ready, `count=${(await pr
     r.check('#2632: the tip never nags — a second SAVE stays quiet', !!p.edit && p.edit.msg.includes('SAVED') && p.edit.tip === '', JSON.stringify(p.edit && { m: p.edit.msg, t: p.edit.tip }))
     // a designer who sets their own length is not preached to even on fresh storage
     await page.evaluate(() => localStorage.clear())
-    for (let i = 0; i < 3; i++) { await page.keyboard.press('ArrowUp'); await wait(35) }   // SAVE(10) -> LAP(7)
+    for (let i = 0; i < 3; i++) { await page.keyboard.press('ArrowUp'); await wait(35) }   // SAVE(13) -> LAP(10)
     await page.keyboard.press('Space'); await wait(45)                                        // laps 2 -> 3
     for (let i = 0; i < 3; i++) { await page.keyboard.press('ArrowDown'); await wait(35) } // back onto SAVE
     await page.keyboard.press('Space'); await wait(150)
@@ -1269,7 +1270,7 @@ r.check('the start-gate lifts (countdown reaches GO)', ready, `count=${(await pr
     p = await probe()
     const L = p.edit.labels || []
     const want = { RAMP: '#ffe23f', MUD: '#8a5a1a', WATER: '#60a0ff', WHOOPS: '#c98a3a', SAVE: '#80e000', EXIT: '#f8f8f8' }
-    const labelOk = L.length === 12 && L.every((l) => want[l.t] === undefined || l.c === want[l.t])
+    const labelOk = L.length === 15 && L.every((l) => want[l.t] === undefined || l.c === want[l.t])
     const blue = await page.evaluate(() => {
         const g = document.querySelector('canvas[data-bike-stage]').getContext('2d')
         const d = g.getImageData(0, 218, 256, 18).data // rows 218..235 — inside the strip band
