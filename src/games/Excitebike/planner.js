@@ -10,7 +10,7 @@
 // hard-coded to a specific ramp — it discovers the jumps by driving them.
 
 import { makeGame, step, CFG } from './sim.js'
-import { LAP, groundY, featureAt, track } from './levels.js'
+import { LAP, groundY, featureAt, track, wallFaceAhead } from './levels.js'
 
 const H = 48                    // lookahead, ticks
 const EVERY = 2                 // replan every N ticks (odd ticks are carried)
@@ -38,19 +38,9 @@ function lipAhead(tr, x, span) {
     return -1
 }
 
-// #11316: a wall-like face AHEAD (an 8px window rising more than 8px — slope
-// > 1, a geometry no shipped course carries) — the ground sweep's trigger.
-// #11334: the scan reaches 400px and returns the GAP, not a bool: the horizon
-// must SEE the face, or an immediate hop that lands short of it scores clean
-// inside the window and dooms the run at the face. 400px is still far beyond
-// any geometry a shipped course carries (measured max window rise 5.51 across
-// all six tracks, full length + seam), so the gate never fires there.
-function wallFaceAhead(tr, x) {
-    for (let d = 8; d < 400; d += 4) {
-        if (groundY(tr.ground, x + d + 4) - groundY(tr.ground, x + d - 4) > 8) return d
-    }
-    return -1
-}
+// wallFaceAhead lives in levels.js now (#11348 — the rival league reads the
+// same wall geometry across its own launch band); the planner's 400px horizon
+// is its default span.
 
 // #11334: a wall ZONE — wall-like geometry near or ahead: an 8px window
 // rising more than 8px (slope > 1). The forward half is #11316's wallAhead
@@ -159,7 +149,7 @@ export function decide(g, mem) {
     // points. The answer this tick stays plain gas; as the gap shrinks the
     // float-now candidate takes over once its own arc clears. Exactly the
     // #2391 wreck pattern: stretch past it, and the rollout genuinely sees.
-    const wallGap = wallFaceAhead(tr, x)
+    const wallGap = wallFaceAhead(tr.ground, x)
     const wallAhead = wallGap >= 0
     if (wallAhead) Hw = Math.min(200, Math.max(Hw, Math.round(wallGap / Math.max(1.2, g.v)) + 50))
     const lip = lipAhead(tr, x, 60)

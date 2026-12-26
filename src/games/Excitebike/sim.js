@@ -14,7 +14,7 @@
 // autopilot rolls the REAL sim to decide its lean, exactly the lesson the
 // Spy Hunter planner learned the hard way.
 
-import { LAP, groundY, slopeAt, featureAt, rivalSpeed, track, RIVALS, PACK_TIER, SOLO_TARGETS } from './levels.js'
+import { LAP, groundY, slopeAt, featureAt, rivalSpeed, track, RIVALS, PACK_TIER, SOLO_TARGETS, wallFaceAhead } from './levels.js'
 
 export const W = 256
 export const H = 240
@@ -119,6 +119,19 @@ export const CFG = {
     hazBase: 3.2,                        // reaction distance px per unit of v
     hazSkill: 5,                         // skill buys metres of read ahead
     hazMin: 14,                          // inside this the hop can never rise — do not commit
+    // WALL AWARENESS (#11348): the pace line never took THIS line either. A
+    // wall-like face (the planner's own geometry — an 8px window rising more
+    // than 8px, slope > 1) inside the launch band is committed like a hazard
+    // hop: the player's jump law plus the float hold through the rise — the
+    // arc that outflies the crest a tap arc lands on. The band is where the
+    // float arc both clears the 48px crest and lands past the back slope
+    // across the pack's riding speeds (4.7-5.4 px/tick, measured). Gated on
+    // geometry no shipped course carries, so the pinned league and its
+    // receipts stand untouched. wallK is the harness mutant knob: 0 restores
+    // the pre-#11348 league byte-identically.
+    wallK: 1,
+    wallReact: 145,                        // px ahead — commit at the band's far edge
+    wallMin: 55,                           // inside this the arc cannot rise in time — ride it
     // LANE AXIS (#2457): the track gains its NES depth. `lane` is a continuous
     // lateral line 0 (near, the line the pinned league has always ridden) to 1
     // (far). ←/→ steer it; every contact law now asks SAME-LANE first —
@@ -209,6 +222,7 @@ export function makeGame(trackIdx = 0, opts = {}) {
             vy: 0, air: false, pitch: 0, down: 0, cool: 0, crashes: 0,
             tk: 0, flown: false,          // contact cooldown / flyby-once flag (#2391)
             held: 0,                     // blocked behind a body (#2420) — brake latch
+            floatT: 0,                   // #11348 wall-commit float hang (the player's jumpHold law)
             lane: 0, rk: 0,             // #2457 lateral line / rub bite cooldown
             bg: 0, latch: false,       // #2460 bargain cooldown / active line-contest flag
             };
@@ -229,6 +243,17 @@ export function makeGame(trackIdx = 0, opts = {}) {
     }
 }
 
+// #11348: the wall-like face inside the rival's launch band — same geometry
+// the planner reads (levels.js wallFaceAhead), same "a shipped course never
+// carries it" gate. The band: a face at wallReact..wallMin ahead is committed;
+// nearer than wallMin the arc cannot rise in time — the engine's own wall law
+// (#11316) answers, as it always has. -1 when there is nothing to commit.
+function wallGapAhead(ground, d) {
+    if (!CFG.wallK) return -1
+    const gap = wallFaceAhead(ground, d, CFG.wallReact)
+    return gap >= CFG.wallMin ? gap : -1
+}
+
 // #2420: a rival's wipeout, shared by the landing law (why forward/
 // backward) and the pack law (why wreck/contact, `on` names the victim).
 // Distance freezes while the rider walks the bike back; the remount is the
@@ -241,7 +266,7 @@ function rivalWipe(g, r, why, on) {
     const x = ((r.d % LAP) + LAP) % LAP
     r.down = CFG.rivalDown
     r.crashes++
-    r.air = false; r.vy = 0; r.v = 0; r.alt = groundY(track(g.track).ground, r.d)
+    r.air = false; r.vy = 0; r.v = 0; r.floatT = 0; r.alt = groundY(track(g.track).ground, r.d)
     emit(g, { type: 'rcrash', name: r.name, why, x, ...(on ? { on } : {}) })
 }
 
@@ -311,7 +336,7 @@ function rivalTick(g) {
         } else if (!contest && CFG.laneK && r.lane !== 0) {
             r.lane = r.lane * (1 - CFG.laneHome)
         }
-        if (r.held > 0) { r.held--; r.v = 0; r.alt = groundY(tr.ground, r.d); r.air = false; r.vy = 0; continue }
+        if (r.held > 0) { r.held--; r.v = 0; r.alt = groundY(tr.ground, r.d); r.air = false; r.vy = 0; r.floatT = 0; continue }
         if (r.down > 0) {
             r.down--
             if (r.down === 0) {
@@ -342,6 +367,23 @@ function rivalTick(g) {
                 }
             }
         }
+        // WALL COMMIT (#11348): the pace line never took THIS line either. A
+        // wall-like face inside the launch band is committed like a hazard hop
+        // — the player's own jump law — plus the float hold through the rise
+        // (#11334's lesson: a tap arc from full pace lands ON the face; the
+        // float clears the 48px crest and lands past the back slope). The
+        // band is where the float arc clears the crest across the pack's
+        // riding speeds (measured); gated on geometry no shipped course
+        // carries, so the pinned league and its receipts stand untouched.
+        if (!r.air && r.v > 1 && r.cool <= 0) {
+            const wg = wallGapAhead(tr.ground, r.d)
+            if (wg > 0) {
+                r.air = true
+                r.vy = CFG.jump + CFG.jumpPerV * r.v
+                r.floatT = CFG.jumpHold
+                emit(g, { type: 'rhop', name: r.name, x })
+            }
+        }
         if (r.air) {
             const lag = Math.max(0, Math.round(CFG.rivalLag * (CFG.rivalLagBase - r.skill)))
             const look = 8 + r.skill * Math.max(8, r.v * CFG.rivalLookK)
@@ -350,7 +392,13 @@ function rivalTick(g) {
         } else {
             r.pitch += (Math.atan(slopeAt(tr.ground, x)) - r.pitch) * CFG.rivalRollEase
         }
-        r.vy -= CFG.g
+        // #11348 float: the player's own hold-jump law (the `hang` below) —
+        // while the commit's hold lives and the bike is still rising, gravity
+        // eases to 0.55. A tap arc from full pace lands ON the face (#11334);
+        // the float outflies the crest.
+        const hang = r.air && r.floatT > 0 && r.vy > 0
+        r.vy -= hang ? CFG.g * 0.55 : CFG.g
+        if (r.air && r.floatT > 0) r.floatT--
         const ny = r.alt + r.vy
         const gy = groundY(tr.ground, r.d)
         if (ny >= gy) {
@@ -362,7 +410,7 @@ function rivalTick(g) {
             if (r.cool <= 0 && (err < -CFG.landFwd * w || err > CFG.landBack * w)) {
                 rivalWipe(g, r, err < 0 ? 'forward' : 'backward')
             } else {
-                r.alt = gy; r.air = false; r.vy = 0
+                r.alt = gy; r.air = false; r.vy = 0; r.floatT = 0
             }
         } else {
             r.alt = gy; r.vy = 0
