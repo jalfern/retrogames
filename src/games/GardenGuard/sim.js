@@ -114,10 +114,31 @@ export function newRun(seed) {
         totalSpawns: 0,
         // bot bookkeeping (part of state so bot-driven runs stay reproducible)
         botFill: 0,
+        // #11539: the roll-stream position this level's raid was dealt from
+        // (startLevel records it; replantRun restores it for an exact retry).
+        levelStartRs: 0,
     }
     g.rs = nextSeed(g.seed)
     g.skyT = 1.5 + (g.rs % 100) / 100 * 2.5
     startLevel(g, 1)
+    return g
+}
+
+// #11539: RE-PLANT — the lineage never burns a lost run back to level one:
+// when the gate falls you replant the level that breached you. Same seed,
+// carried score, fresh board and mowers, and the level's own acorn cache.
+// `levelRs` (the roll-stream position the breached level was dealt from, which
+// startLevel records) is restored so the raid re-deals EXACTLY — same waves,
+// lanes and gaps as the attempt that fell. Deterministic from
+// (seed, level, score, levelRs) so a filed report can reproduce a retry.
+export function replantRun(seed, level, score = 0, levelRs) {
+    const g = newRun(seed)
+    if (levelRs !== undefined) g.rs = levelRs >>> 0
+    if (level > 1 || levelRs !== undefined) startLevel(g, level)
+    g.score = score | 0
+    // startLevel pushed its fanfare for the real opening level; the retry's
+    // opening is silent (the shell plays its own start sting).
+    g.events.length = 0
     return g
 }
 
@@ -139,6 +160,10 @@ export function startLevel(g, level) {
     g.sel = 0
     for (const id of CARD_ORDER) g.cd[id] = 0
     g.cd[g.unlocked[0]] = 0
+    // #11539: remember where this level's raid was dealt from — a replant
+    // restores it so the waves, lanes and gaps come back exactly as dealt.
+    // (Before buildWaves: dealing consumes the stream.)
+    g.levelStartRs = g.rs
     g.waves = buildWaves(g, level)
     g.waveIdx = 0
     g.spawned = 0

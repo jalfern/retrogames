@@ -23,7 +23,7 @@ import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, 
 import {
     FIXED_DT, W, H, ROWS, TRAY_H, GLY, rowY, colX, HOUSE_X,
     tileOf, PLANTS,
-    newRun, advance, autoStep, moveCursor, selectCard, cycleCard, toggleTrowel, actAt, bankTap,
+    newRun, replantRun, advance, autoStep, moveCursor, selectCard, cycleCard, toggleTrowel, actAt, bankTap,
     waveProgress, bigWaveUp, bigWaveWarn, stateHash, bot, seedSpectacle, SPECTACLE_EVERY,
 } from './sim.js'
 import {
@@ -61,6 +61,9 @@ const GardenGuardGame = () => {
     const screenRef = useRef('attract')
     const pausedRef = useRef(false)
     const overAtRef = useRef(0)
+    // #11539: the over screen's RE-PLANT button reaches the effect's retry
+    // through this ref (gs/seed live in the loop's closure).
+    const retryRef = useRef(null)
 
     useEffect(() => {
         const wrap = stageRef.current
@@ -425,13 +428,13 @@ const GardenGuardGame = () => {
         }
 
         // ---------------------------------------------------------- start ----
-        const startPlay = (sd) => {
+        const startPlay = (sd, prebuilt) => {
             if (sd !== undefined) seed = sd >>> 0
             // #1473: honor ?seed=N — a filed feedback report's seed replays this exact
             // garden (the sim is deterministic from one integer; the pin outranks the
             // stored/rotated seed, an explicit harness seed still wins).
             else { const pin = seedFromQuery(); if (pin !== null) seed = pin >>> 0 }
-            gs = newRun(seed)
+            gs = prebuilt || newRun(seed)
             particles = []; shake = 0; toast = 0
             shakeCard = { i: -1, k: 0 }; kbGhost = false
             prev.left = prev.right = prev.up = prev.down = prev.a = prev.b = prev.pdown = false
@@ -442,6 +445,15 @@ const GardenGuardGame = () => {
             audioController.playSweep(260, 620, 0.28, 'square', 0.07)
             audioController.startMusic(BED) // #2336 the orchard has had no bed at all
         }
+
+        // #11539: RE-PLANT — the gate fell, but the run is not burned: the raid
+        // resumes at the breached level, same seed, score carried. The button on
+        // the over screen reaches this through retryRef; the R key calls it direct.
+        const retryLevel = () => {
+            if (!gs || gs.done !== 'lose') return
+            startPlay(seed, replantRun(seed, gs.level, gs.score, gs.levelStartRs))
+        }
+        retryRef.current = retryLevel
 
         // --------------------------------------------------------- input ----
         const onDown = (e) => {
@@ -455,7 +467,10 @@ const GardenGuardGame = () => {
             if (sc === 'attract') { startPlay(); return }
             if (sc === 'over') {
                 if (performance.now() - overAtRef.current < 800) return
-                if (e.code === 'Enter' || e.code === 'KeyR') { seed = nextSeed(seed); startPlay() }
+                // #11539: R replants the breached level when you lost (the run's
+                // score carries); on a win — or with Enter/N — it's a new raid.
+                if (e.code === 'KeyR' && gs && gs.done === 'lose') retryLevel()
+                else if (e.code === 'Enter' || e.code === 'KeyN' || e.code === 'KeyR') { seed = nextSeed(seed); startPlay() }
                 else setSc('attract')
                 return
             }
@@ -488,6 +503,9 @@ const GardenGuardGame = () => {
             if (sc === 'attract') { startPlay(); return }
             if (sc === 'over') {
                 if (performance.now() - overAtRef.current < 800) return
+                // #11539: the RE-PLANT button owns its own tap — a tap on it must
+                // not also fall through to "any other key returns to the marquee".
+                if (e.target instanceof Element && e.target.closest('[data-over-action]')) return
                 setSc('attract'); return
             }
             if (sc !== 'play' || pausedRef.current || !canvas || e.target !== canvas) return
@@ -624,7 +642,23 @@ const GardenGuardGame = () => {
                     </h2>
                     <p className="text-base mb-1">{endInfo.end === 'win' ? 'Every goblin routed, five levels deep.' : endInfo.why}</p>
                     <p className="text-sm text-amber-200/80 mb-4">reached level {endInfo.level} · score {endInfo.score}</p>
-                    <p className="text-sm text-amber-100/80 mb-4">R runs it back on a new raid · any other key returns to the marquee</p>
+                    {/* #11539: the lineage lets you replant the level that breached
+                        you — the button is the touch path, R the keyboard path. */}
+                    {endInfo.end === 'lose' && (
+                        <button
+                            data-over-action
+                            className="mb-3 px-5 py-2 border-2 border-amber-300 bg-amber-900/60 text-amber-100 font-bold tracking-wide hover:bg-amber-800/70 active:translate-y-px"
+                            style={{ textShadow: '1px 1px 0 #000', boxShadow: '3px 3px 0 #000' }}
+                            onClick={() => { if (performance.now() - overAtRef.current < 800) return; if (retryRef.current) retryRef.current() }}
+                        >
+                            ↻ RE-PLANT LEVEL {endInfo.level}
+                        </button>
+                    )}
+                    <p className="text-sm text-amber-100/80 mb-4">
+                        {endInfo.end === 'lose'
+                            ? <>R replants level {endInfo.level} · Enter runs it back on a new raid · any other key returns to the marquee</>
+                            : <>R runs it back on a new raid · any other key returns to the marquee</>}
+                    </p>
                     <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
                 </div>
             )}
