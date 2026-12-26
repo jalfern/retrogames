@@ -1949,11 +1949,31 @@ export const VIAD2_RAILS = [
     { id: 'viad-gate-bar', ax: 527.4, ay: 0.72, az: -6, bx: 527.4, by: 0.72, bz: 6, kind: 'rail' },
 ]
 
+// #11511 — THE VIADUCT's trick line: the missing span wears a chain — rail to
+// gap to rail over the hole (#11451 item 4: "the missing span is a trick hole,
+// not a trick line… ours asks one grind and a landing"). The standing steel
+// (#11229) gains its two shoulders: the LAUNCH rail on cap 500's shelf and the
+// LANDING rail on cap 512's, both 0.7 over the cap's top (the house law, the
+// span rail's own 6.1), both on the line's own axis (z 0) so the chain rides
+// straight: ollie onto the launch, pop the 0.8 m shoulder gap, grind the span
+// rail over the hole, pop the second gap, land the landing rail and pour off
+// onto the east deck. RAIL_LINE pays the second steel and TRIPLE_LINE the
+// third (#3941's own escalation — the chain is steel; the laws already ship,
+// no new economy). The authored chains' own share (findTransfer's comment:
+// each link starts 0.4–2.5 m past the rail it leaves — 0.8 is that range).
+// Appended LAST after STAIRLINE_RAILS so every stored grind.ri index rides
+// untouched (the index law — the viaduct's 59..60 and the stair line's 61
+// never move; the new steel is 62..63).
+export const VIAD3_RAILS = [
+    { id: 'viad-launch-rail', ax: 497.2, ay: 6.1, az: 0, bx: 499.8, by: 6.1, bz: 0, kind: 'rail' },
+    { id: 'viad-landing-rail', ax: 512.2, ay: 6.1, az: 0, bx: 514.8, by: 6.1, bz: 0, kind: 'rail' },
+]
+
 // #11390 rebase resolution: STAIRLINE_RAILS keeps the append-LAST position
 // (the index law) — it rides AFTER VIAD2_RAILS so the viaduct's stored
 // grind.ri indices (main's own pins) stay untouched; the stairline's own
 // census pins re-anchor on the re-run grindcheck after this rebase.
-export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS, ...LINE_LINKS, ...CREST_RAILS, ...SPEEDWAY_RAILS, ...STAGE_RAILS, ...BATHS_RAILS, ...CAMPUS_RAILS, ...AMPHI_RAILS, ...CAMPUS2_RAILS, ...VIAD2_RAILS, ...STAIRLINE_RAILS]
+export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS, ...LINE_LINKS, ...CREST_RAILS, ...SPEEDWAY_RAILS, ...STAGE_RAILS, ...BATHS_RAILS, ...CAMPUS_RAILS, ...AMPHI_RAILS, ...CAMPUS2_RAILS, ...VIAD2_RAILS, ...STAIRLINE_RAILS, ...VIAD3_RAILS]
 
 // #10977 — THE VIADUCT: the eleventh park, east of the amphitheatre. The
 // amphitheatre's edge (480) is the seam; the park's first term (the ramp's
