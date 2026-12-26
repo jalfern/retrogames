@@ -148,6 +148,12 @@ export const NODES = {
     caption: 'Inside the clock tower — a great brass mechanism',
     expect: ['towerGear'],
     spots: [
+      // #11440 round-33 scout — the arrival frame was the one silent frame of
+      // all 28 nodes: the caption names "a great brass mechanism" and the mouse
+      // had nothing to meet. The mechanism's faces wear pick discs (scene.js);
+      // the yaw is the great gear's measured bearing from the camera
+      // (atan2(0-0.9, -2.2-1.4) = -166.0), per the bearing law (#10214).
+      { id: 'towerMech', label: 'the great brass mechanism', yaw: -166, w: 46, h: 46, msg: 'The tower\u2019s brass heart: two great gears meshed above the floor, turning without ceasing, their axles lost in the stone. Whatever keeps the clock\u2019s time begins behind that bronze \u2014 and the drum\u2019s wooden ladder climbs toward the belfry.' },
       { id: 'outTower', label: 'back out', yaw: 0, w: 80, h: 40, to: 'stairTop' },
       { id: 'towerClimb', label: 'climb the ladder to the top', yaw: -90, w: 40, h: 50, to: 'towerTop' },
     ],

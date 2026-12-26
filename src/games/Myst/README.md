@@ -391,6 +391,59 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #33, #11440, slot b, 2026-12-26): found: 1
+
+Played as a player on desktop (1280×720, real keys and real mouse) and phone
+(390×844 and 844×390, real touch): hover-and-click every box the arrival pose
+offered, at all 28 nodes on the two main form factors — 159 real clicks,
+every one answered, 0 dead — plus five nodes at 844×390, a real-keys mini-leg
+(start, turn, Space, ?, Y, take-over) and 16 cold attract frames; the tap-box
+census ran per node and the pad-overlap audit per box. Six Chrome pages
+watched for pageerrors — zero on every one. 65 unique voices read for prose;
+the read held. The walk found its one silence not as a dead click but as an
+empty census: towerBase returned no boxes at all.
+
+Ruled out on this leg, not gaps: the null hover labels in the DOM census (the
+#7896 law — the label is the touch press-cue and the key focus ring; the
+desktop cursor keeps the 1993 cursor's job, and all 72 box hovers read
+`pointer`); the lingering MECHANICAL tag (the discovery chip is by design);
+the 3–6 px phone tap boxes (#10159's thumb rescue covers them — measured
+live); the zero boxes at mechanical/mechWalk after a rocketSilo visit (state
+carryover in the driver's page — a fresh page shows all six); and the
+driver's own arrow-down focus FAIL (state() returns gs; focusId is a closure
+variable — state().focus never existed).
+
+1. **The clock tower's arrival frame named its subject and answered
+   nothing.** The caption reads "Inside the clock tower — a great brass
+   mechanism" and the frame is framed by two turning brass gears — but every
+   gear part wore `noPick` (they are landmarks, not spots), so the arrival
+   pose offered the mouse no box at all: the census returned zero spots for
+   towerBase turn 0, the only arrival pose of all 28 nodes whose cone held
+   nothing responsive. A full 112-pose audit (28 nodes × 4 turnings) showed
+   every other empty cone was a non-arrival turning facing open space — by
+   design. On desktop the cursor stayed default over the gears; on phone no
+   tap box existed. A player who clicked the one thing the room's own caption
+   pointed at got silence — the #9859 contract (every spot answers the mouse
+   where it sits on screen) broke at the one frame that announced a subject.
+   **SHIPPED (#11440, scout round 33, slot b)**: the mechanism has a voice
+   now. Each gear's face wears an invisible pick disc — CircleGeometry,
+   coaxial with its gear, dressed geometry (not a bare plane's proxy), so
+   the ray, the thumb rescue, the tap boxes and the hover cursor all read
+   it; CircleGeometry keeps it out of the shadow pass, and both discs sit
+   under `mechLit`'s wash, so the interior light law still reads the room as
+   lit. The spot is msg-only, aimed at the great gear's measured bearing from
+   the camera (atan2(0−0.9, −2.2−1.4) = −166.0°, 0.04° drift against the
+   #10214 bearing law), and the click answers with the mechanism's prose and
+   the climb's hint: "The tower's brass heart: two great gears meshed above
+   the floor, turning without ceasing, their axles lost in the stone.
+   Whatever keeps the clock's time begins behind that bronze — and the
+   drum's wooden ladder climbs toward the belfry." Verified: `mystcheck`
+   1249/0, `mystviewcheck` 131/131 (the bearing law and the bare-spot gate
+   both read the new spot), `mysttapcheck` 42/42; a live probe on both form
+   factors — the desktop click and the phone tap on the gear's own box each
+   answer with the message, turn 1 still presents the ladder, turn 2 the
+   door.
+
 Scout notes (SCOUT MYST rotation #32, #11193, slot c, 2026-12-25): found: 1
 
 Played as a player on desktop (1280×720, real keys and real mouse) and phone
