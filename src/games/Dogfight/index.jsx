@@ -1563,8 +1563,15 @@ const DogfightGame = () => {
             {/* #11235 gap 1: the pad declares only one throttle verb (TH =
                 KeyE); throttle-DOWN lived on KeyQ, keyboard-only, so phone
                 pilots were locked at ≥ 0.85 for the whole sortie. Same fix
-                shape as R-Type: a third face button carries Q as a verb. */}
-            <VirtualControls visible={play && !paused} thirdAction={{ label: 'LO', code: 'KeyQ' }} />
+                shape as R-Type: a third face button carries Q as a verb.
+                #11230 gap 3: the FLOAT stick owns the left half and paints
+                nothing at rest — DOGFIGHT's bright dawn hides the pad exactly
+                as SSX's snow (#11129) and Grind City's concrete (#11144) do.
+                The house opt-in stickWell (#894) floors the zone at the
+                thumb's rest anchor with #894's own dark radial, so the
+                steering half is findable at rest on any palette; the drag was
+                already honest and stays untouched. */}
+            <VirtualControls visible={play && !paused} thirdAction={{ label: 'LO', code: 'KeyQ' }} stickWell />
         </div>
     )
 }

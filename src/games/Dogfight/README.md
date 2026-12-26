@@ -186,12 +186,17 @@ way from where the deflection already aims.
   its own row) and the right column drops below the WATCH-pill and
   watch-toast bands at every width — on desktop the FUEL label hid under the
   same pill. `dogfightplay` pins the HUD rects on both viewports.
-- **The phone's steering half is invisible at rest.** The floating stick owns
-  the left half of the screen and paints nothing until a thumb lands — no
-  well, no ring on the dawn sky (the drag itself is honest: roll −1.1 left,
-  pitch +1.09 up, +35 m, and the wings level on release). SSX's stickWell
-  opt-in (#894) is the house answer for a palette that hides the pad;
-  DOGFIGHT's bright dawn hides it too.
+- **~~The phone's steering half is invisible at rest.~~** Fixed (#11230
+  gap 3, QA lane studio, 2026-12-26): the FLOAT stick's zone is the left
+  half of the screen and painted nothing until a thumb landed — DOGFIGHT's
+  bright dawn hides the pad exactly as SSX's snow (#11129) and Grind
+  City's concrete (#11144) do. The game now opts the pad into the house
+  `stickWell` (#894's own dark radial, cyan family ring): the well floors
+  the zone at the thumb's rest anchor (left-half centre, 76% height, 128px)
+  under the active ring, `pointer-events-none` so it can never eat a drag.
+  The drag itself was already honest (roll −1.1 left, pitch +1.09 up, +35 m,
+  wings level on release) and is untouched; `dogfightplay` pins the well's
+  presence, size, left-half anchor and pass-through on the 390×844 phone.
 - **~~FUEL is a number with no alarm~~ — CLOSED (#11230 bullet 4, QA studio
   2026-12-25): the tank now calls.** The clock goes amber at T-30 with a
   two-tone call ("30 SECONDS OF FUEL — HOME OR DOWN HIM") and red-blinking at
