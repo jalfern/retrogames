@@ -501,6 +501,72 @@ function drawBombView(g, gs, now, opts = {}) {
 
     // kind-specific panel
     if (st.kind === E.SYNC) {
+        // #11376 rung-7 art pass — the SYNC centre band was bare brushed steel:
+        // CUT answers the middle of the plate with four cables, VENT with a
+        // gauge, but SYNC — the first step of every bomb and the face of the
+        // attract — left the namesake bomb without visible guts. A recessed
+        // charge-core window now seats in that band (same x-extent as the SYNC
+        // WINDOW bezel, so the column reads as one instrument stack): olive
+        // board, copper trace bus running into a bakelite det block, and a
+        // socketed LED charge ladder whose comet sweeps on wall-clock time.
+        // Pure view: static hardware + one `now`-driven light; the sim never
+        // hears about it. Geometry clears the dial pre-flash rings (x <= 180 /
+        // x >= 460), the P1/P2 chips (y >= 245 at x 150/490), the dial harness
+        // runs (x 146..154 / 486..494) and the keybus well below (y >= 254).
+        {
+            const WX = 216, WY = 186, WW = 208, WH = 60
+            // seated contact shadow, then the recess walls (keybus vocabulary)
+            g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(WX, WY + 2, WW, WH)
+            g.fillStyle = C.plateLo; g.fillRect(WX, WY, WW, WH)
+            g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(WX, WY, WW, 2)
+            g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(WX, WY, 2, WH)
+            g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(WX, WY + WH - 1, WW, 1)
+            // olive board inset in the well — a second material, not more steel
+            g.fillStyle = '#26301f'; g.fillRect(WX + 6, WY + 6, WW - 12, WH - 12)
+            g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(WX + 6, WY + 6, WW - 12, 1)
+            g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(WX + 6, WY + WH - 7, WW - 12, 1)
+            // copper trace bus — three runs into the det block, vias at the ends
+            const detL = WX + 92, detR = WX + 116   // 308..332
+            g.lineWidth = 2
+            for (const ty of [WY + 24, WY + 31, WY + 38]) {   // 210 / 217 / 224
+                g.strokeStyle = '#8a5a2b'
+                g.beginPath(); g.moveTo(WX + 12, ty); g.lineTo(detL, ty); g.stroke()
+                g.beginPath(); g.moveTo(detR, ty); g.lineTo(WX + WW - 12, ty); g.stroke()
+            }
+            g.lineWidth = 1
+            for (const ty of [WY + 24, WY + 31, WY + 38]) {
+                for (const vx of [WX + 12, detL - 2, detR + 2, WX + WW - 12]) {
+                    g.fillStyle = '#c98f4e'; g.beginPath(); g.arc(vx, ty, 1.5, 0, 7); g.fill()
+                    g.fillStyle = '#3a2513'; g.beginPath(); g.arc(vx, ty, 0.6, 0, 7); g.fill()
+                }
+            }
+            // det block — bakelite well with corner rivets and a stencil
+            g.fillStyle = C.edge; g.fillRect(detL, WY + 20, detR - detL, 24)
+            g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(detL, WY + 20, detR - detL, 1)
+            g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(detL, WY + 43, detR - detL, 1)
+            for (const [rvx, rvy] of [[detL + 4, WY + 24], [detR - 4, WY + 24], [detL + 4, WY + 40], [detR - 4, WY + 40]]) {
+                g.fillStyle = 'rgba(0,0,0,0.5)'; g.beginPath(); g.arc(rvx, rvy, 1.8, 0, 7); g.fill()
+                g.fillStyle = '#575e4b'; g.beginPath(); g.arc(rvx - 0.5, rvy - 0.5, 0.9, 0, 7); g.fill()
+            }
+            g.textAlign = 'center'
+            g.font = '7px "Press Start 2P", monospace'
+            g.fillStyle = 'rgba(154,166,139,0.75)'
+            g.fillText('DET', (detL + detR) / 2, WY + 35)
+            // LED charge ladder — socketed domes; the comet sweeps one lamp per
+            // 180ms so the core has a heartbeat even when nothing is pressed
+            const lit = Math.floor(now / 180) % 7
+            for (let i = 0; i < 7; i++) {
+                drawLamp(g, 244 + i * 26, WY + 12, 3.5, i === lit, C.green, C.greenDim)
+            }
+            // stencil label on the board's bottom lip
+            g.fillStyle = 'rgba(154,166,139,0.5)'
+            g.fillText('CHARGE', cx, WY + 53)
+            // well corner rivets
+            for (const [rvx, rvy] of [[WX + 5, WY + 5], [WX + WW - 5, WY + 5], [WX + 5, WY + WH - 5], [WX + WW - 5, WY + WH - 5]]) {
+                g.fillStyle = 'rgba(0,0,0,0.5)'; g.beginPath(); g.arc(rvx, rvy, 2, 0, 7); g.fill()
+                g.fillStyle = '#575e4b'; g.beginPath(); g.arc(rvx - 0.5, rvy - 0.5, 1, 0, 7); g.fill()
+            }
+        }
         // #10213 rung-7 art pass — the dead olive field below the dials. A
         // recessed key-bus sub-plate (#8116 vocabulary: dark well, top inner
         // shadow, lit bottom lip, panelGrain + rivets) carrying stencil zone
