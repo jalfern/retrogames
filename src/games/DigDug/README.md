@@ -18,8 +18,11 @@
   vaults — both are single-material mazes; DIG DUG's identity is the layered
   strata and the night above them.
 - **Ours:** the digger is a blue-suited pump jockey with a steel harpoon and
-  a white dome; the Pooka is a masked orange ball, the Fygar a crested green
-  snout-ball. Our own cast, the classic is only the bar for feel.
+  a white dome, and a yellow wind sash off the back of the dome that flutters
+  while he moves and settles straight at rest (ART.md rule 2's trailing
+  element; it only shows in open space, never buried in the strata); the
+  Pooka is a masked orange ball, the Fygar a crested green snout-ball. Our own
+  cast, the classic is only the bar for feel.
 
 The 1982 Namco pump: dig tunnels, harpoon and inflate the Pookas until they
 pop, drop the boulders, and catch the last one running. Every rule lives in

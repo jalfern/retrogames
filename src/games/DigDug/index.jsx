@@ -56,6 +56,7 @@ const DigDugGame = () => {
         let gs = makeGame(0)
         let raf = 0, last = 0, acc = 0
         let demoAt = 0, toast = 0, toastMsg = '', shake = 0, walkNote = 0, tintT = 0
+        let sashAmp = 0
         const keys = { l: false, r: false, u: false, d: false, fEdge: false }
         const evLog = []
         const parts = []
@@ -415,6 +416,21 @@ const DigDugGame = () => {
             ctx.fillRect(bx + (fd > 0 ? 10 : -12), gy, 2, 2)
             ctx.fillStyle = '#ffd23f'
             ctx.fillRect(bx + (fd > 0 ? 1 : -3), gy + 2, 2, 2)
+            // Wind sash (ART.md rule 2 — something trails the hero): a two-block
+            // yellow streamer off the back of the dome. It flutters while the
+            // digger moves and settles straight when he stops (sashAmp decays),
+            // and only shows where the cell behind is open space — dug, air or
+            // sky — never buried in the strata.
+            const drive = (digging || p.moving) ? 1 : 0
+            sashAmp += (drive - sashAmp) * 0.12
+            const sr = Math.floor((by - FIELD_Y0) / CELL)
+            const sc = Math.floor((bx - fd * 6) / CELL)
+            if (sr < 0 || !gs.dirt[sr] || !gs.dirt[sr][sc]) {
+                const fl = Math.round(Math.sin(gs.tick / 4) * sashAmp)
+                ctx.fillStyle = '#ffd23f'
+                ctx.fillRect(bx - fd * 5, by - 5, 2, 2)
+                ctx.fillRect(bx - fd * 7, by - 5 + fl, 2, 2)
+            }
         }
         const drawEnemy = (e) => {
             if (e.state === 'gone') return
