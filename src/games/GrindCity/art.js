@@ -6964,6 +6964,61 @@ export function buildCity(scene) {
         lintel.castShadow = ridge.castShadow = true
         g.add(lintel, ridge)
     }
+    // ── #11297 — THE CREST's surrounds: the hillside street the line climbs.
+    // The look page declared the stoops' cottages and the planters' green and
+    // never built them; the re-seated drop-in put them in the first cone. THE
+    // COTTAGES stand behind each stoop on the crest green — the stoop is the
+    // cottage's front step, the read the park always meant — stucco cream
+    // with oxide-tile roofs and sage shutters on the line's side; THE PLANTED
+    // VERGE (the look page's green) runs along the terraces' north and south
+    // lips on the margin flat; four STREET LAMPS flank the tour's close under
+    // the arch. Presentation only: the sim never sees it — every box stands
+    // clear of the ridden line (the cottages east of the stoops and clear of
+    // the arch's axis, the verge on the margin flat past the lips' fade, the
+    // lamps at z ±7.5/±19.5 between the stoops' bands), seated through
+    // groundHeightAt — the same seam law the mesh rides.
+    {
+        const stucco = new THREE.MeshStandardMaterial({ color: 0xe8e0d0, roughness: 0.85, metalness: 0.05 })
+        const tile = new THREE.MeshStandardMaterial({ color: 0xa4553c, roughness: 0.7, metalness: 0.1 })
+        const sage = new THREE.MeshStandardMaterial({ color: 0x93ac91, roughness: 0.8, metalness: 0.05 })
+        const steel = new THREE.MeshStandardMaterial({ color: 0x3a3e44, roughness: 0.6, metalness: 0.4 })
+        // THE COTTAGES — the crest green's own row, one behind each stoop
+        for (const zc of [-27, -11, 13]) {
+            const gy = groundHeightAt(379.6, zc)   // the crest green's own top
+            const body = new THREE.Mesh(new THREE.BoxGeometry(4.0, 2.4, 5.6), stucco)
+            body.position.set(379.6, gy + 1.2, zc)
+            const roof = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.24, 6.1), tile)
+            roof.position.set(379.6, gy + 2.52, zc)
+            for (const sz of [-1.4, 1.4]) {
+                const shut = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.1, 0.8), sage)
+                shut.position.set(377.5, gy + 1.35, zc + sz)
+                g.add(shut)
+            }
+            body.castShadow = roof.castShadow = true
+            body.receiveShadow = roof.receiveShadow = true
+            g.add(body, roof)
+        }
+        // THE PLANTED VERGE — the margin flat's two hedge runs
+        for (const vz of [-45.8, 45.8]) {
+            const gy = groundHeightAt(360, vz)     // the margin's own flat 0
+            const hedge = new THREE.Mesh(new THREE.BoxGeometry(44, 0.55, 1.3), sage)
+            hedge.position.set(360, gy + 0.275, vz)
+            hedge.castShadow = hedge.receiveShadow = true
+            g.add(hedge)
+        }
+        // THE LAMPS — flanking the tour's close under the arch
+        for (const lz of [-7.5, -19.5, 7.5, 19.5]) {
+            const gy = groundHeightAt(374.2, lz)
+            const pole = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.4, 0.14), steel)
+            pole.position.set(374.2, gy + 1.7, lz)
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.5), steel)
+            head.position.set(374.2, gy + 3.5, lz)
+            const glow = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.1, 0.36), new THREE.MeshBasicMaterial({ color: 0xf4ead8 }))
+            glow.position.set(374.2, gy + 3.38, lz)
+            pole.castShadow = true
+            g.add(pole, head, glow)
+        }
+    }
     // ── #10921 — THE SPEEDWAY'S START GATE: the one structure in the game
     // the whole ground turns around — the look page's "one thing that gets
     // real care". Two chalk pylons stand off the west approach's flats
