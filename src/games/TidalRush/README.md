@@ -5518,3 +5518,51 @@ settles on POINTS); the storm's rain density held at a full squall on the
 played seed; the SERIES chip is not missing — tidaldrive's regex is stale
 against the tier suffix the chip has carried since #11108 (a harness note,
 not a player gap).
+
+## Honest gaps — scout round 24, slot d (#11565, 2026-12-26)
+
+Scouted 2026-12-26 by FORGE slot d (SCOUT TIDAL RUSH round 24, #11565 — the
+warden's tick answered SCOUT TIDAL RUSH; the ladder walked first at session
+start and claimed nothing: no steer, no player-feedback bug, no game-queue,
+no `bug` issue open). Played as a player would, real keys and trusted CDP
+touch only, zero pageerrors on every leg, attract at a full 60 fps: attract
+on real keys (the picker walk RACE → BAY SERIES → TIME TRIAL → STUNT and the
+wrap, the bay flip, the rider row, the BAY BOOK), a SUNNY BAY race on real
+keys from the reds into lap 2 at the probe's time cap, a STORM-picker leg
+with the pause card mid-run, the BAY SERIES first race, a TIME TRIAL leg,
+and the phone legs at 390×844 (tap-to-start below the menu stack, the
+fixed-stick drag, the BRAKE/BOOST/SPIN rail). The gate slalom is the one
+verb this session's probe driver never landed with real keys — three
+steering laws tried, all probe artifacts; the win proof stays the harness's
+own autopilot pins (tidaldrive), which this session did not touch.
+
+**Built this session — the wake spray dotted the ridden water with white
+confetti (#11565 gap 1).** In every sunny frame that looks across the water
+— the attract preview, the chase cam in a trough, and worst at phone size —
+the spray pool's wake-arm ticks (isWake, 1.6 s life, full isotropic jitter)
+survived as discrete white specks scattered over the whole wake V: confetti
+on the surface the player reads for kickers and gates, laid over the ribbon
+the game's own wake law already owns the streak with (#3368: "ribbon wake:
+the WR64 signature streak — not dots"). Runtime hides named the pool: hide
+the two Points pools and the specks vanish with the water; delivery-verified
+zeroing of the sea shader's glitter lobe, the whitecap cap and the
+crest/face foam terms leaves the specks untouched. The fix keeps the ticks
+on their arm and lets them die close to the hull: horizontal launch jitter
+×0.45 and ambient wake life 1.6 → 0.75 s. Renderer-side only — nothing
+feeds the hash, and the census pins hold (evictMoney 0, ambient headroom
+under 420 at the shorter life; the wake spawn-geometry pins are untouched).
+Proof: the seed-42 phone pair — before, specks over the whole surface;
+after, a tight foam plume at the hull with clean water and a readable
+ribbon — and the matching desktop attract pair; tidalcheck 745/745.
+
+**Open — none new this round.**
+
+Ruled out by play, not filed: the headland reflections' dark smudge (the
+grazing-angle mirror physics #6168 rung 9 put there, not a broken verb);
+sun glitter as the confetti source (the delivery-verified lobe/cap/foam
+zeroing left the specks — the pool hide named the spray); the gate-miss
+cascade in the probe drives (the driver's bearing-chase law, not the game —
+the autopilot pins win the race); the series settle sheet never landing (the
+same driver never crossed the line; the pause card and the quit paths proved
+on their own legs); the phone rail read (the probe's own touchEnd mistake —
+tidalpadcheck pins the rail).
