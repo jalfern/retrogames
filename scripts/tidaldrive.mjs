@@ -446,11 +446,14 @@ try {
         ok('season starts on race 1, the picked bay, the schedule seed',
             !!st && st.settled === 0 && st.schedule[0].bay === bay1 && seed0 === st.schedule[0].seed,
             `bay=${st && st.schedule[0].bay}/${bay1} seed=${seed0}/${st && st.schedule[0].seed}`)
+        // #11453: the chip has read `SERIES <n>/4 · <TIER>` since the #11108
+        // tier picker (index.jsx writes the tier label after ` · `), so the
+        // find AND the pin both tolerate the suffix — race 1 of 4 is the law.
         const hudSeries = await page.evaluate(() => {
-            const el = [...document.querySelectorAll('div')].find((d) => /^SERIES \d\/4$/.test(d.textContent.trim()))
+            const el = [...document.querySelectorAll('div')].find((d) => /^SERIES \d\/4( · .+)?$/.test(d.textContent.trim()))
             return el ? el.textContent.trim() : ''
         })
-        ok('HUD carries the SERIES chip', hudSeries === 'SERIES 1/4', `hud="${hudSeries}"`)
+        ok('HUD carries the SERIES chip', /^SERIES 1\/4( · .+)?$/.test(hudSeries), `hud="${hudSeries}"`)
         // race 1: the contract autopilot drives to the FIELD settle
         const r1 = await page.evaluate(() => {
             for (let i = 0; i < 60 && window.__tidalTest.seriesState().settled === 0; i++) window.__tidalTest.autoDrive(2000)
@@ -606,7 +609,9 @@ try {
             screen: window.__tidalTest.probe().screen,
             series: window.__tidalTest.seriesState(),
             chip: (() => {
-                const el = [...document.querySelectorAll('div')].find((d) => /^SERIES \d\/4$/.test(d.textContent.trim()))
+                // #11453: same tier-suffix-tolerant pattern as the BAY SERIES
+                // leg — a plain race must carry NO chip, tier suffix or not.
+                const el = [...document.querySelectorAll('div')].find((d) => /^SERIES \d\/4( · .+)?$/.test(d.textContent.trim()))
                 return el ? el.textContent.trim() : ''
             })(),
         }))
