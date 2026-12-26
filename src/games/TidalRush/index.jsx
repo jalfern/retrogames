@@ -4159,7 +4159,35 @@ const TidalRushGame = () => {
                                     desktop height — the card gets a backing so the
                                     rows read as ink on card, not ink on swell. */}
                                 <div className="w-60 border border-cyan-300/15 rounded-sm overflow-hidden text-[11px] tracking-[0.2em] font-bold bg-black/50">
-                                    <div className="px-2 py-0.5 text-[9px] tracking-[0.3em] text-cyan-200/50 bg-cyan-300/5 text-left">{mode === 'stunt' ? 'POINTS BOOK' : 'RECORD BOOK'}</div>
+                                    <div className="flex items-center justify-between gap-2 px-2 py-0.5 text-[9px] tracking-[0.3em] text-cyan-200/50 bg-cyan-300/5 text-left">
+                                        <span>{mode === 'stunt' ? 'POINTS BOOK' : 'RECORD BOOK'}</span>
+                                        {/* #11443 scout r23: the erase affordance rides in the
+                                            ledger's own masthead. As a free button under the card
+                                            it sat at the frame's centre on the TIME TRIAL picker —
+                                            the one place the cabinet invites a tap ("PRESS ANY KEY
+                                            OR TAP") — so the start verb was stolen by the two-tap
+                                            erase: a centre tap armed it, a second centre tap wiped
+                                            all three courses. In the masthead the button leaves the
+                                            tap corridor entirely (the card's rows bubble to the
+                                            container and still start) and reads as the book's own
+                                            verb, the law #10438 stated for the points book. */}
+                                        {mode === 'time' && (
+                                            <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                    e.stopPropagation()
+                                                    if (!ttResetArm) { setTtResetArm(true); return }
+                                                    TT_COURSES.forEach((c) => clearTTBest(c.key))
+                                                    setTtResetArm(false) // the re-render reads the empty book back
+                                                }}
+                                                onPointerDown={(e) => e.stopPropagation()}
+                                                data-tt-reset
+                                                className={`px-1.5 py-0 border rounded text-[8px] tracking-[0.2em] font-bold ${ttResetArm ? 'border-red-400/70 text-red-300 bg-red-400/10' : 'border-cyan-300/25 text-cyan-200/45'}`}
+                                            >
+                                                {ttResetArm ? `TAP AGAIN — ERASE ALL ${TT_COURSES.length}` : 'RESET'}
+                                            </button>
+                                        )}
+                                    </div>
                                     {book.map(({ c, best, streak }) => (
                                         <div key={c.key} className={`flex items-baseline justify-between gap-2 px-2 py-0.5 tabular-nums border-t border-cyan-300/10 ${ttCourse.key === c.key ? 'text-yellow-200 bg-yellow-300/5' : 'text-cyan-200/75'}`}>
                                             <span>
@@ -4175,21 +4203,6 @@ const TidalRushGame = () => {
                                         </div>
                                     ))}
                                 </div>
-                                {mode === 'time' && (
-                                <button
-                                    type="button"
-                                    onClick={(e) => {
-                                        e.stopPropagation()
-                                        if (!ttResetArm) { setTtResetArm(true); return }
-                                        TT_COURSES.forEach((c) => clearTTBest(c.key))
-                                        setTtResetArm(false) // the re-render reads the empty book back
-                                    }}
-                                    onPointerDown={(e) => e.stopPropagation()}
-                                    className={`px-3 py-1 border rounded text-[10px] tracking-[0.25em] font-bold ${ttResetArm ? 'border-red-400/70 text-red-300 bg-red-400/10' : 'border-cyan-300/25 text-cyan-200/45'}`}
-                                >
-                                    {ttResetArm ? `TAP AGAIN — ERASE ALL ${TT_COURSES.length} COURSES` : 'RESET BOOK'}
-                                </button>
-                                )}
                             </div>
                         )
                     })()}
