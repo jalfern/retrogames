@@ -91,7 +91,11 @@ const ITEM_TABLES = {
     // equalizer — appended, so the first five rolls stay the proven cycle.
     // The feather (#11165 item 1) grows it to seven the same way: the leap
     // the back of the grid uses to jump the traffic it is stuck in.
-    5: ['mushroom', 'redshell', 'star', 'mushroom', 'shell', 'lightning', 'feather'],
+    // The triple shells (#11165 item 1) grow it to eight the same way: the
+    // cart's three-shell volley the back of the grid fires at the pack it
+    // is stuck behind — appended, so the first seven rolls stay the proven
+    // cycle (the streams re-pin once, the append law's spirit).
+    5: ['mushroom', 'redshell', 'star', 'mushroom', 'shell', 'lightning', 'feather', 'tripleshell'],
     // The back tier (#11384 stage 2): places 6-8 join the field of eight,
     // and the comeback ladder keeps climbing — personal arsenal first
     // (pursuit weapon, club, leap), the pack-wide verdict last. Mushroom
@@ -103,9 +107,9 @@ const ITEM_TABLES = {
     // 5th 4/7, 6th 4/7, 7th 5/7, 8th 6/7. Tables 1-5 never move — the
     // proven cycles stand (the append law's spirit: a re-pinned stream,
     // not a re-rolled one).
-    6: ['mushroom', 'redshell', 'star', 'mushroom', 'shell', 'feather', 'redshell'],
-    7: ['mushroom', 'redshell', 'star', 'shell', 'feather', 'redshell', 'star'],
-    8: ['mushroom', 'redshell', 'star', 'lightning', 'feather', 'redshell', 'star'],
+    6: ['mushroom', 'redshell', 'star', 'mushroom', 'shell', 'feather', 'redshell', 'tripleshell'],
+    7: ['mushroom', 'redshell', 'star', 'shell', 'feather', 'redshell', 'star', 'tripleshell'],
+    8: ['mushroom', 'redshell', 'star', 'lightning', 'feather', 'redshell', 'star', 'tripleshell'],
 }
 
 // The driver's seat (#11384): the 1992 cart's eight-driver roster — each
@@ -158,7 +162,7 @@ function mkKart(def, row, trk) {
         x: p.x + Math.cos(p.a + Math.PI / 2) * lat,
         y: p.y + Math.sin(p.a + Math.PI / 2) * lat,
         a: p.a, v: 0, idx: i, hint: i,
-        item: null, boxes: 0, boostT: 0, spinT: 0, slickCd: 0, driftT: 0, hopT: 0, starT: 0, smallT: 0, featherT: 0, steerVis: 0,
+        item: null, boxes: 0, boostT: 0, spinT: 0, slickCd: 0, driftT: 0, hopT: 0, starT: 0, smallT: 0, featherT: 0, triCharges: 0, steerVis: 0,
         cp: 0, lap: 0, crossed: false, lapStart: 0, lapTimes: [], place: row + 1,
         finished: false, finishT: 0, bananas: 0,
         offroad: false, bumpCd: 0, anim: 0,
@@ -262,6 +266,17 @@ function spendItem(g, k) {
         g.shells.push({ x: k.x + Math.cos(k.a) * 30, y: k.y + Math.sin(k.a) * 30,
             a: k.a, v: CFG.shellV, life: CFG.shellLife, from: k.name })
         g.events.push({ e: 'shell', who: k.name })
+    } else if (it === 'tripleshell') {
+        // the cart's triple green shells (#11165 item 1): one volley item,
+        // three shells — each press fires the next green shell (same speed,
+        // life and wall law as the single shell; the volley is the whole
+        // difference). The item stays in the slot until the third shell is
+        // spent, so the HUD counts down what is left in the hand.
+        g.shells.push({ x: k.x + Math.cos(k.a) * 30, y: k.y + Math.sin(k.a) * 30,
+            a: k.a, v: CFG.shellV, life: CFG.shellLife, from: k.name })
+        g.events.push({ e: 'shell', who: k.name })
+        k.triCharges = (k.triCharges || 1) - 1
+        if (k.triCharges > 0) k.item = 'tripleshell'
     } else if (it === 'redshell') {
         // the cabinet's pursuit law (#11170): the missile locks the kart
         // directly ahead by progress and curves after it — the overtake
@@ -500,6 +515,9 @@ function boxes(g, k) {
             const table = ITEM_TABLES[k.place] || ITEM_TABLES[3]
             b.taken = CFG.respawnBox
             k.item = table[k.boxes++ % table.length]
+            // the triple shells (#11165 item 1) arrive as a volley: three
+            // charges ride the item, one green shell per press (spendItem).
+            if (k.item === 'tripleshell') k.triCharges = 3
             g.events.push({ e: 'pickup', who: k.name, item: k.item })
         }
     }

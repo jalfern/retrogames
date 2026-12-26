@@ -91,7 +91,10 @@ export function decide(g) {
 
     if (k.item) {
         if (k.item === 'mushroom') inp.item = true
-        else if (k.item === 'shell') {
+        else if (k.item === 'shell' || k.item === 'tripleshell') {
+            // the volley rides the green shell's rude-neighbour law (#11165
+            // item 1): fire at whoever is in front — each press spends one
+            // of the three, so the autopilot empties the hand at the pack.
             for (const o of g.karts) {
                 if (o === k || o.finished) continue
                 const dd = Math.hypot(o.x - k.x, o.y - k.y)
