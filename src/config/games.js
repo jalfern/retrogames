@@ -1604,6 +1604,10 @@ export const GAMES = [
     {
         path: '/blob-battle',
         tapStart: false,
+        // #11560 — the portrait reflow stands the board up under the top chrome:
+        // the canvas paints its own title/NEXT/VS/score bands, so the footer and
+        // the corner pills must ghost like every other canvas-HUD route (#4715).
+        topHud: true,
         pad: { layout: 'dpad', buttons: [{ label: 'ROT', code: 'Space' }, { label: 'DROP', code: 'KeyB' }], analog: false, reason: 'orb pair placement — slide/rotate/soft-drop/hard-drop, no analog · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         genre: 'puzzle',
