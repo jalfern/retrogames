@@ -8,7 +8,7 @@ import { makeGame, step, fmtTime, CFG, stateHash, CCS } from './sim'
 import { decide } from './planner'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
-import { TRACK, SCENERY, TX, TY } from './track.js'
+import { COURSES, TX, TY } from './track.js'
 import { buildGround, buildSky, buildSprites, KART, pack, SNES } from './art.js'
 import { steerPedals, smoothSteer, STEER_PIPELINE } from '../../utils/padState'
 import { rumble } from '../../components/gamepadMap'
@@ -57,12 +57,21 @@ const FOG_C2 = [0xc8, 0xdc, 0xf8]
 const TOUCH = typeof window !== 'undefined' &&
     (window.matchMedia?.('(pointer: coarse)')?.matches === true || 'ontouchstart' in window)
 
-const T = TRACK
 // the player kart is drawn a touch bigger than the CPU pack; keep the new
 // wider-than-tall aspect so it stays the same car, just closer
 const PW = Math.round(KART.w * 1.35)
 const PH = Math.round(PW * KART.h / KART.w)
 const PBOT = 34   // the player kart's ground line, below the camera anchor
+
+// #11343: the course-select screen's two cards, in canvas pixels — centered
+// on the playfield width, because relayout() makes a landscape cabinet wider
+// than 256 and a left-biased menu reads as broken. drawSelect paints them
+// and cardAt hit-tests phone taps against the same rects — keep in step.
+const cardRects = (W) => {
+    const cw = 100, ch = 64, gap = 12
+    const x0 = Math.round((W - (cw * 2 + gap)) / 2)
+    return [{ x: x0, y: 92, w: cw, h: ch }, { x: x0 + cw + gap, y: 92, w: cw, h: ch }]
+}
 
 // ---- ground / sky / sprites now live in ./art.js (the SNES palette) ----
 
@@ -137,8 +146,14 @@ export default function MarioKart() {
         if (ro) ro.observe(host)
         const onWinResize = () => relayout()
         window.addEventListener('resize', onWinResize)
-        const ground = buildGround()
-        const gnd = new Uint32Array(ground.data.buffer)
+        // #11343: one ground texture per course, built on demand and cached —
+        // a 2048² ImageData is ~16MB, so the second course only costs memory
+        // the first time its card is actually raced. The mount paints MARIO
+        // (the attract demo's circuit); resetTo rebinds gnd when the race
+        // starts on the chosen course.
+        const gndCache = {}
+        const gndFor = (trk) => gndCache[trk.id] || (gndCache[trk.id] = new Uint32Array(buildGround(trk).data.buffer))
+        let gnd = gndFor(COURSES[0])
         const sky = buildSky()
         const S = buildSprites()
         // the grandstand band's crowd: a structured seat pattern — a roof
@@ -166,7 +181,7 @@ export default function MarioKart() {
         exposeFeedbackState(() => ({ tick: g.tick, score: g.karts[0].place, done: !!g.end }))
         gameRef.current = g
         const keys = keysRef.current
-        const st = { screen: 'attract', endT: 0 }
+        const st = { screen: 'attract', endT: 0, course: 0 } // #11343: course 0 = MARIO CIRCUIT, 1 = DONUT PLAINS 1
         screenRef.current = 'attract'
 
         // best-lap persistence: the renderer's memory, never the sim's
@@ -405,8 +420,8 @@ export default function MarioKart() {
             // trees stay true road sprites at a believable size; the
             // grandstands are no longer grass-standing cards but the far
             // skyline in the parallax background band (raster).
-            for (const sc of SCENERY) if (sc.kind === 'tree') items.push({ x: sc.x, y: sc.y, a: 0, img: S.tree, w: 70, h: 96 })
-            const s0 = T.pts[0]
+            for (const sc of g.trk.SCENERY) if (sc.kind === 'tree') items.push({ x: sc.x, y: sc.y, a: 0, img: S.tree, w: 70, h: 96 })
+            const s0 = g.trk.pts[0]
             items.push({ x: s0.x + 120, y: s0.y - 25, a: 0, img: S.gantry, w: 120, h: 120 })
             for (const it of items) {
                 const pr = project(it.x, it.y)
@@ -912,6 +927,72 @@ export default function MarioKart() {
             ctx.textAlign = 'left'
         }
 
+        const drawSelect = () => {
+            // #11343: the course select — two cards over the live attract
+            // world. ←/→ (or 1/2) move the gold frame, ENTER races the
+            // highlighted course; on a phone a tap on a card races THAT one
+            // (tapRef -> cardAt). The demo underneath stays MARIO CIRCUIT —
+            // the proven win keeps being the backdrop it always was.
+            // the instrument strip is painted by drawHud, which the menu
+            // skips — clear it here, because the backing store is never wiped
+            // between frames and the last race frame's chrome would otherwise
+            // freeze under the cards (the band above stops at the play rows)
+            ctx.fillStyle = '#101018'; ctx.fillRect(0, PLAY_H, W, H - PLAY_H)
+            ctx.fillStyle = '#383848'; ctx.fillRect(0, PLAY_H, W, 2)
+            ctx.fillStyle = 'rgba(0,0,0,0.62)'
+            ctx.fillRect(0, 26, W, 172)
+            ctx.textAlign = 'center'
+            ctx.font = 'bold 16px monospace'
+            ctx.fillStyle = '#141428'
+            ctx.fillText('SELECT COURSE', W / 2 + 1, 50 + 1)
+            ctx.fillStyle = '#f8d800'
+            ctx.fillText('SELECT COURSE', W / 2, 50)
+            const cards = cardRects(W)
+            COURSES.forEach((c, i) => {
+                const card = cards[i]
+                const pal = { ...SNES, ...(c.palette || {}) }
+                const on = i === st.course
+                // the card face IS the course: its grass, its river (if it
+                // has one), its grey road with the red/white kerb — the two
+                // circuits read apart before you ever race them
+                ctx.fillStyle = pal.grass
+                ctx.fillRect(card.x, card.y, card.w, card.h)
+                if (c.river) {
+                    ctx.fillStyle = pal.water
+                    ctx.fillRect(card.x, card.y + 30, card.w, 12)
+                    ctx.fillStyle = pal.waterDeep
+                    ctx.fillRect(card.x, card.y + 30, card.w, 5)
+                }
+                ctx.fillStyle = pal.kerbRed
+                ctx.fillRect(card.x + 8, card.y + card.h - 26, card.w - 16, 2)
+                ctx.fillRect(card.x + 8, card.y + card.h - 12, card.w - 16, 2)
+                ctx.fillStyle = pal.road
+                ctx.fillRect(card.x + 8, card.y + card.h - 24, card.w - 16, 12)
+                // the name plate: a dark strip so the title reads on any grass
+                ctx.fillStyle = 'rgba(6, 6, 18, 0.85)'
+                ctx.fillRect(card.x + 4, card.y + 6, card.w - 8, 13)
+                ctx.font = 'bold 8px monospace'
+                ctx.fillStyle = '#f8f8f8'
+                ctx.fillText(c.name, card.x + card.w / 2, card.y + 16)
+                // the gold frame on the highlighted card
+                ctx.strokeStyle = on ? '#f8d800' : '#66666e'
+                ctx.lineWidth = on ? 3 : 1
+                ctx.strokeRect(card.x - 2.5, card.y - 2.5, card.w + 5, card.h + 5)
+            })
+            // the actuator lines: how to pick, and what is picked
+            ctx.font = 'bold 9px monospace'
+            const hint = TOUCH ? 'TAP A COURSE TO RACE' : '←→ OR 1/2 PICK · ENTER RACES'
+            const sel = `${COURSES[st.course].name} · ${CCS[st.cc].name}`
+            ctx.fillStyle = '#141428'
+            ctx.fillText(hint, W / 2 + 1, 176 + 1)
+            ctx.fillText(sel, W / 2 + 1, 190 + 1)
+            ctx.fillStyle = '#a8c8f8'
+            ctx.fillText(hint, W / 2, 176)
+            ctx.fillStyle = '#f8d800'
+            ctx.fillText(sel, W / 2, 190)
+            ctx.textAlign = 'left'
+        }
+
         const drawEnd = () => {
             const P = g.karts[0]
             ctx.fillStyle = 'rgba(0,0,20,0.7)'; ctx.fillRect(0, 26, W, 140)
@@ -1021,9 +1102,10 @@ export default function MarioKart() {
             // results card mutated into a fresh race's standings (YOU WIN!
             // became 5TH PLACE over a live countdown running behind it), and
             // the card's own TAP OR ANY KEY then needed 21 presses (scout
-            // #11153). Attract only: the end card stands still until it is
-            // left.
-            if (!live && g.end && st.screen === 'attract') { st.endT++; if (st.endT > 240) { Object.assign(g, makeGame()); clearFx(); st.endT = 0 } }
+            // #11153). Attract and the select backdrop (#11343) only: the end
+            // card stands still until it is left, and the select screen is a
+            // menu OVER the demo — its world looping is the point.
+            if (!live && g.end && (st.screen === 'attract' || st.screen === 'select')) { st.endT++; if (st.endT > 240) { Object.assign(g, makeGame()); clearFx(); st.endT = 0 } }
             // #11165 item 8 — the bed belongs to the run: the checkered flag
             // stops it. The win path already stopped it inside playFanfare;
             // this is the loss path, and the one seam that covers both.
@@ -1051,34 +1133,66 @@ export default function MarioKart() {
             drawSprites()
             drawLaunchFx()
             ctx.restore()
-            drawHud()
+            // the select screen is a menu over the live world: its cards carry
+            // the identity, so the race HUD (and the demo's 3-2-1) stay hidden
+            if (st.screen !== 'select') drawHud()
             if (st.screen === 'attract') drawAttract()
+            if (st.screen === 'select') drawSelect()
             if (st.screen === 'end') drawEnd()
             // Finish confetti rains over the end panel (the win is the celebration).
             drawConfetti()
         }
 
         const resetTo = (screen) => {
-            // the race runs the chosen engine class; the attract demo keeps
-            // the shipped 100cc so its proven win stays the demo it is
-            Object.assign(g, makeGame(screen === 'race' ? st.cc : 1))
+            // the race runs the chosen engine class AND course (#11343); the
+            // attract demo AND the select backdrop keep the shipped 100cc
+            // MARIO CIRCUIT so the proven win stays the demo (and backdrop)
+            // it is
+            const demo = screen !== 'race'
+            Object.assign(g, makeGame(demo ? 1 : st.cc, demo ? COURSES[0] : COURSES[st.course]))
+            gnd = gndFor(g.trk)
             clearFx()
             st.screen = screen; screenRef.current = screen
             st.endT = 0
-            st.plan = false; setWatching(false) // #1637 a new GP starts with the wheel in your hands
+            // #1637 a new GP starts with the wheel in your hands — except the
+            // select backdrop, where the proven autopilot keeps the world
+            // alive behind the cards (the pad is withdrawn there anyway)
+            st.plan = screen === 'select'; setWatching(st.plan)
             setAttractUi(screen === 'attract')
             camA = g.karts[0].a
             // the pad would only cover the canvas on attract/end — withdraw
             // it there (the tap lands on the canvas itself, see tapRef)
-            gGhost = screen === 'race' && st.ghost ? makeGame(st.cc) : null
+            gGhost = screen === 'race' && st.ghost ? makeGame(st.cc, COURSES[st.course]) : null
             setPadOn(screen === 'race')
         }
 
         // Phone players have no keys to press: a tap on the bare canvas is
-        // the attract/end actuator while the pad is withdrawn.
-        tapRef.current = () => {
+        // the attract/end actuator while the pad is withdrawn. #11343 adds
+        // the select screen: a tap on a card races THAT course, a tap
+        // anywhere else races the highlighted one (the card says so).
+        // Client coords map into the canvas through its object-contain
+        // letterbox — the same math relayout() uses for the fit, and against
+        // the LIVE canvas size: a landscape cabinet is wider than 256.
+        const cardAt = (ev) => {
+            const cv = canvasRef.current
+            if (!cv || !ev) return -1
+            const r = cv.getBoundingClientRect()
+            const W = cv.width; const H = cv.height
+            const sc = Math.min(r.width / W, r.height / H)
+            const cx = (ev.clientX - r.left - (r.width - W * sc) / 2) / sc
+            const cy = (ev.clientY - r.top - (r.height - H * sc) / 2) / sc
+            const cards = cardRects(W)
+            return cards.findIndex((c) => cx >= c.x && cx <= c.x + c.w && cy >= c.y && cy <= c.y + c.h)
+        }
+        tapRef.current = (ev) => {
             if (pausedRef.current) return
-            if (st.screen === 'attract') { audioController.init(); resetTo('race') }
+            if (st.screen === 'attract') { audioController.init(); resetTo('select') }
+            else if (st.screen === 'select') {
+                const hit = cardAt(ev)
+                if (hit >= 0) st.course = hit
+                audioController.init()
+                resetTo('race')
+            }
             else if (st.screen === 'end') resetTo('attract')
         }
 
@@ -1098,6 +1212,33 @@ export default function MarioKart() {
                     loadBoard()
                     audioController.init()
                     audioController.playTone(660 + st.cc * 220, 0.06, 'square', 0.09)
+                    return
+                }
+                audioController.init()
+                resetTo('select')
+                return
+            }
+            if (st.screen === 'select') {
+                // #11343: ←/→ (or 1/2) pick the course, any other key races
+                // the highlighted one. A held arrow doesn't blur through the
+                // courses (#repeat), same law as the engine selector.
+                if (['ArrowLeft', 'ArrowRight', 'Digit1', 'Digit2'].includes(e.code)) {
+                    if (e.repeat) return
+                    st.course = e.code === 'ArrowLeft' ? (st.course + COURSES.length - 1) % COURSES.length
+                        : e.code === 'ArrowRight' ? (st.course + 1) % COURSES.length
+                        : Number(e.code.slice(-1)) - 1
+                    audioController.init()
+                    audioController.playTone(520 + st.course * 220, 0.06, 'square', 0.09)
+                    return
+                }
+                // The WATCH pill (#1656) fires Space then Y a beat apart: on
+                // the attract screen Space dropped the flag and Y seated the
+                // autopilot. Space now OPENS the select, so Y here means
+                // "race AND watch" in one — the same promise, one screen on.
+                if (isWatchKey(e)) {
+                    audioController.init()
+                    resetTo('race')
+                    st.plan = true; setWatching(true); playWatchStart()
                     return
                 }
                 audioController.init()
@@ -1137,12 +1278,12 @@ export default function MarioKart() {
                 return [
                     `screen ${st.screen}  phase ${g.phase}  end ${g.end}`,
                     `pos ${P.place}  lap ${P.lap}/5  item ${P.item || '-'}  v ${P.v.toFixed(2)}`,
-                    `surf ${T.nearest(P.x, P.y, P.hint).surf}  spin ${P.spinT}  boost ${P.boostT}  star ${P.starT}  small ${P.smallT}`,
+                    `surf ${g.trk.nearest(P.x, P.y, P.hint).surf}  spin ${P.spinT}  boost ${P.boostT}  star ${P.starT}  small ${P.smallT}`,
                     `bananas ${g.bananas.length}  shells ${g.shells.length}  tick ${g.tick}`,
                 ]
             },
             actions: [
-                { label: 'teleport to grid', run: () => { const P = g.karts[0]; const p = T.pts[4]; P.x = p.x; P.y = p.y; P.idx = 4; P.hint = 4; P.a = p.a; return 'ok' } },
+                { label: 'teleport to grid', run: () => { const P = g.karts[0]; const p = g.trk.pts[4]; P.x = p.x; P.y = p.y; P.idx = 4; P.hint = 4; P.a = p.a; return 'ok' } },
                 { label: 'give shell', run: () => { g.karts[0].item = 'shell'; return 'shell' } },
                 { label: 'give redshell', run: () => { g.karts[0].item = 'redshell'; return 'redshell' } },
                 { label: 'give star', run: () => { g.karts[0].item = 'star'; return 'star' } },
@@ -1162,6 +1303,8 @@ export default function MarioKart() {
             ghost: () => st.ghost,
             cc: () => st.cc, // #11165 item 2: the engine class the race runs
             setCc: (v) => { st.cc = Math.max(0, Math.min(CCS.length - 1, v | 0)); loadBoard() },
+            course: () => st.course, // #11343: the course the race runs (0 MARIO, 1 DONUT)
+            setCourse: (v) => { st.course = Math.max(0, Math.min(COURSES.length - 1, v | 0)) },
             top: () => [...st.top],
             camAt: () => camA,
             keys,
@@ -1192,7 +1335,7 @@ export default function MarioKart() {
             // Same seed + same ticks: a diverging hash means the lean reached
             // the sim through the pad rail (the onePad holder steerPedals
             // consumes), not just the arrow codes on the wire.
-            resetSim: () => { Object.assign(g, makeGame()); return g.tick },
+            resetSim: () => { Object.assign(g, makeGame(st.cc, COURSES[st.course])); gnd = gndFor(g.trk); return g.tick },
             stepTicks: (n) => {
                 const planBak = st.plan
                 st.plan = false
@@ -1220,7 +1363,7 @@ export default function MarioKart() {
     return (
         <div
             className="relative flex flex-col items-center justify-center w-full h-full bg-black select-none"
-            onPointerDown={() => tapRef.current && tapRef.current()}
+            onPointerDown={(e) => tapRef.current && tapRef.current(e)}
         >
             <canvas ref={canvasRef} data-fit="source" width={256} height={224} className="block w-full h-full object-contain" style={{ imageRendering: 'pixelated', touchAction: 'none' }} />
             {/* #1637 WATCH — the proven autopilot drives the GP; any input takes over. */}

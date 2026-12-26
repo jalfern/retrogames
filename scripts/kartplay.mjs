@@ -22,6 +22,9 @@ await page.evaluate(() => {
     localStorage.removeItem('arcade.kart.bestLap')
     localStorage.removeItem('arcade.kart.topLaps')
     localStorage.removeItem('arcade.kart.ghost')
+    // #11165 item 2 moved the boards under one per-class key; the two
+    // pre-class keys above only feed its one-time migration
+    localStorage.removeItem('arcade.kart.classTimes')
 })
 
 const state = () => page.evaluate(() => {
@@ -41,7 +44,13 @@ r.check('attract boots clean and runs the demo', await (async () => {
 // the pad must be OFF the canvas during attract — its buttons used to sit
 // right on the title band at phone scale — and a real tap on the bare
 // canvas is the phone player's only way in
-const padBtns = () => page.evaluate(() => document.querySelectorAll('.fixed.bottom-8 button').length)
+// the pad's DOM is data-vc-namespaced: the root bar "1", the stick /
+// actzone / A / B chips nested inside it (DIVs, not <button>s), and the
+// #4323 type chip fixed outside the bar. Count every [data-vc] node —
+// present while the race renders the pad, zero once withdrawn. (The old
+// .fixed.bottom-8 selector counted the SECOND-player pad, which MarioKart
+// never renders.)
+const padBtns = () => page.evaluate(() => document.querySelectorAll('[data-vc]').length)
 r.check('attract: touchpad withdrawn from the canvas', (await padBtns()) === 0)
 
 const cbox = await (await page.$('canvas')).boundingBox()
@@ -49,9 +58,22 @@ const cbox = await (await page.$('canvas')).boundingBox()
 // screen — `max-w/max-h` can shrink, never grow. It must fill the viewport.
 r.check('canvas fills the phone viewport (scaled, not 256x224)', cbox.width >= 512 && cbox.height >= 448, `${cbox.width}x${cbox.height}`)
 await page.mouse.click(cbox.x + cbox.width / 2, cbox.y + cbox.height / 2)
-await page.waitForTimeout(3500)
+await page.waitForTimeout(600)
 let s = await state()
-r.check('a real TAP starts the race (no keyboard touched)', s.screen === 'race', `screen ${s.screen} phase ${s.phase}`)
+r.check('a real TAP opens the course select (no keyboard touched)', s.screen === 'select', `screen ${s.screen}`)
+// #11343: the phone's second tap lands on a CARD and races THAT course. The
+// cards are centered on the playfield width (cardRects in index.jsx) and the
+// canvas draws 1:1 into its backing store, so the centers are W/2 ∓ 56 in
+// canvas px — read the live width so the tap follows any relayout.
+const tapCard = async (i) => {
+    const cw = await page.evaluate(() => document.querySelector('canvas').width)
+    const cx = cw / 2 + (i === 0 ? -56 : 56)
+    await page.mouse.click(cbox.x + (cx / cw) * cbox.width, cbox.y + (124 / 224) * cbox.height)
+}
+await tapCard(0)
+await page.waitForTimeout(3500)
+s = await state()
+r.check('tapping the MARIO card races MARIO CIRCUIT (no keyboard touched)', s.screen === 'race', `screen ${s.screen} phase ${s.phase}`)
 r.check('race: touchpad present for the drive', (await padBtns()) > 0)
 // #7097: the skyline band painted R/B-swapped — the stand trim literals were
 // written as CSS hex straight into the little-endian px buffer, so the "red"
@@ -96,7 +118,7 @@ const setKey = async (k, on) => {
     if (on) await page.keyboard.down(key[k]); else await page.keyboard.up(key[k])
 }
 const nodePlanner = await import('../src/games/MarioKart/planner.js')
-const { TRACK } = await import('../src/games/MarioKart/track.js')
+const { TRACK, COURSES } = await import('../src/games/MarioKart/track.js')
 const kartSim = await import('../src/games/MarioKart/sim.js')
 
 const t0 = Date.now()
@@ -106,7 +128,11 @@ while (Date.now() - t0 < 150000) {
     if (s.screen !== 'race') break
     if (!moved && Math.hypot(s.x - 900, s.y - 1810) > 300) moved = true
     if (s.spin > 0) spinSeen = true
-    const g = await page.evaluate(() => window.__kartTest.game())
+    const gRaw = await page.evaluate(() => window.__kartTest.game())
+    // #11343: the course rides on the game state, but its functions do not
+    // survive the page boundary — re-attach the real course object before
+    // handing g to the Node-side planner
+    const g = { ...gRaw, trk: COURSES.find((c) => c.id === gRaw.trk.id) || TRACK }
     const log = await page.evaluate(() => (window.__kartLog || []).filter((ev) => ev.e === 'pickup' && ev.who === 'PLAYER'))
     if (log.length) seenPickup = true
     const inp = nodePlanner.decide(g)
@@ -165,9 +191,13 @@ const bar = await page.evaluate(() => {
 r.check('lap clock sits on its solid bar (readable over the gantry banner)', bar < 160, `rgb sum ${bar}`)
 r.info('spin seen during the lap', String(spinSeen))
 
+// #11165 item 2 moved the boards under one per-class key (arcade.kart.
+// classTimes = { best: {cc: ticks}, top: {cc: [ticks]} }); the pre-class
+// bestLap/topLaps keys only feed its one-time migration. Read the class
+// column the race actually banks into: 1 = 100cc, the shipped class.
 const best = await page.evaluate(() => ({
     hook: window.__kartTest.best(),
-    stored: Number(localStorage.getItem('arcade.kart.bestLap')) || 0,
+    stored: (() => { try { return Number((JSON.parse(localStorage.getItem('arcade.kart.classTimes') || '{}').best || {})['1']) || 0 } catch { return 0 } })(),
 }))
 r.check('a lap banks a persisted best lap', best.hook > 0 && best.stored === best.hook, `best ${best.hook} stored ${best.stored}`)
 
@@ -327,7 +357,9 @@ const ghostState = () => page.evaluate(() => ({
     inst: window.__kartTest.ghostGame() ? 1 : 0,
     stored: localStorage.getItem('arcade.kart.ghost'),
     top: window.__kartTest.top(),
-    topStored: localStorage.getItem('arcade.kart.topLaps'),
+    // the stored top table for the raced class (1 = 100cc), as the JSON the
+    // check compares against — #11165 item 2 moved it under classTimes
+    topStored: (() => { try { return JSON.stringify((JSON.parse(localStorage.getItem('arcade.kart.classTimes') || '{}').top || {})['1'] || []) } catch { return '[]' } })(),
     screen: window.__kartTest.screen(),
 }))
 let gs = await ghostState()
@@ -364,7 +396,10 @@ r.check('race 1 banked exactly one lap in the top table',
 
 // a fresh race must spawn the phantom, and race 2 is driven with the crude
 // thumb (kartcheck's "human") so real laps flow into the table
+// #11343: attract → select → the MARIO card → race, the phone's two taps
 await page.mouse.click(cbox.x + cbox.width / 2, cbox.y + cbox.height / 2)
+await page.waitForTimeout(250)
+await tapCard(0)
 await page.waitForTimeout(500)
 gs = await ghostState()
 r.check('a new race spawns the ghost instance', gs.screen === 'race' && gs.inst === 1)
@@ -470,6 +505,10 @@ r.check('tap on the end screen returns to attract', (await state()).screen === '
 // over a live countdown running behind it — and the keyboard needed 21
 // presses to leave what TAP OR ANY KEY promises in one. Stage the flag, read
 // the card twice six seconds apart, then leave with one fresh press.
+// #11343: the way in now routes through the course select — ENTER opens it,
+// ENTER races the highlighted course (MARIO, the default highlight)
+await page.keyboard.press('Enter')
+await page.waitForTimeout(250)
 await page.keyboard.press('Enter')
 await page.waitForTimeout(250)
 await page.evaluate(() => window.__kartTest.finishNow())
@@ -490,9 +529,13 @@ const desk = await browser.newPage({ viewport: { width: 1280, height: 800 }, dev
 desk.on('pageerror', e => console.log('[pageerror:desk]', e.message))
 await desk.goto(URL, { waitUntil: 'load' })
 await desk.waitForFunction(() => !!window.__kartTest, { timeout: 15000 })
+// #11343: on desktop, any key opens the select and the next key drops the
+// flag — the same two-step law the phone's taps follow
 await desk.keyboard.press('ArrowUp')
+await desk.waitForTimeout(300)
+await desk.keyboard.press('Enter')
 await desk.waitForTimeout(1000)
-r.check('desktop: no touchpad during the race', (await desk.evaluate(() => document.querySelectorAll('.fixed.bottom-8 button').length)) === 0)
+r.check('desktop: no touchpad during the race', (await desk.evaluate(() => document.querySelectorAll('[data-vc="1"]').length)) === 0)
 await desk.close()
 
 // #469: on a phone the source must be adaptive — a canvas whose backing store

@@ -7,13 +7,14 @@
 // shell at whoever is in front, banana at the entrance of a corner,
 // mushroom the instant it lands.
 
-import { TRACK } from './track.js'
 import { progress, CCS } from './sim.js'
 
-const T = TRACK
 const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a }
 
 export function decide(g) {
+    // the course rides in the game state (#11343) — the same brain drives
+    // MARIO CIRCUIT and DONUT PLAINS 1 off whichever asphalt g.trk is
+    const T = g.trk
     const k = g.karts[0]
     const inp = { u: true, d: false, l: false, r: false, drift: false, item: false }
     if (g.phase !== 'race' || k.finished) { inp.u = false; return inp }
@@ -88,7 +89,7 @@ export function decide(g) {
             // (#11170, same rude-neighbour law as the green shell)
             for (const o of g.karts) {
                 if (o === k || o.finished) continue
-                if (progress(o) > progress(k) && Math.hypot(o.x - k.x, o.y - k.y) < 1200) { inp.item = true; break }
+                if (progress(o, g.trk) > progress(k, g.trk) && Math.hypot(o.x - k.x, o.y - k.y) < 1200) { inp.item = true; break }
             }
         } else if (k.item === 'star') {
             // the star is a shield and a club — spend it the instant it
