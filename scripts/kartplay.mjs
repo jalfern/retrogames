@@ -61,13 +61,17 @@ await page.mouse.click(cbox.x + cbox.width / 2, cbox.y + cbox.height / 2)
 await page.waitForTimeout(600)
 let s = await state()
 r.check('a real TAP opens the course select (no keyboard touched)', s.screen === 'select', `screen ${s.screen}`)
-// #11343: the phone's second tap lands on a CARD and races THAT course. The
-// cards are centered on the playfield width (cardRects in index.jsx) and the
-// canvas draws 1:1 into its backing store, so the centers are W/2 ∓ 56 in
-// canvas px — read the live width so the tap follows any relayout.
+// #11343: the phone's second tap lands on a CARD and races THAT course.
+// #11165 item 3: the cards are width-adaptive (cardRects in index.jsx) —
+// three cards shrink to 69px in the 256px portrait cabinet — so the tap
+// mirrors the live formula instead of a hardcoded center offset.
 const tapCard = async (i) => {
+    const { COURSES } = await import('../src/games/MarioKart/track.js')
     const cw = await page.evaluate(() => document.querySelector('canvas').width)
-    const cx = cw / 2 + (i === 0 ? -56 : 56)
+    const n = COURSES.length
+    const cardW = Math.min(100, Math.floor((cw - 24 - 12 * (n - 1)) / n))
+    const x0 = Math.round((cw - (cardW * n + 12 * (n - 1))) / 2)
+    const cx = x0 + i * (cardW + 12) + cardW / 2
     await page.mouse.click(cbox.x + (cx / cw) * cbox.width, cbox.y + (124 / 224) * cbox.height)
 }
 await tapCard(0)
@@ -522,6 +526,19 @@ r.check('the end card stands still for 6 s (no demo reset behind it)',
 await page.keyboard.press('KeyX')
 await page.waitForTimeout(300)
 r.check('the end card leaves on ONE fresh keypress', (await state()).screen === 'attract')
+
+// #11165 item 3: the select carries THREE cards and the third one races
+// Ghost Valley — the letterbox hit-test follows the adaptive cardRects.
+await page.mouse.click(cbox.x + cbox.width / 2, cbox.y + cbox.height / 2)
+await page.waitForTimeout(600)
+const selScreen = (await state()).screen
+r.check('attract -> select again for the third course', selScreen === 'select', `screen ${selScreen}`)
+await tapCard(2)
+await page.waitForTimeout(3500)
+s = await state()
+const ghostCourse = await page.evaluate(() => window.__kartTest.course())
+r.check('tapping the GHOST card races GHOST VALLEY 1 (#11165 item 3)',
+    s.screen === 'race' && ghostCourse === 2, `screen ${s.screen} course ${ghostCourse}`)
 
 // the same race on a desktop box: the touchpad must stay away — the finding
 // was a D-pad and A/B buttons floating over the page at 1280x800.

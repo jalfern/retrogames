@@ -247,15 +247,26 @@ banks nothing.
   top-3 board (the pre-class boards migrate into the 100cc column). 100cc
   is the shipped default, so the pinned `kartcheck` stream is unchanged.
 - **One circuit against twenty** (scout round 1) — **partially closed by
-  #11343**: the original is four cups
+  #11343, then #11165 item 3**: the original is four cups
   of five courses (Mario Circuit, Donut Plains, Ghost Valley, Bowser Castle,
   Choco Island, Koopa Beach, Vanilla Lake, Rainbow Road). Ours now carries
-  TWO — MARIO CIRCUIT and DONUT PLAINS 1 (the Mushroom Cup's second round:
+  THREE — MARIO CIRCUIT, DONUT PLAINS 1 (the Mushroom Cup's second round:
   the long straight, one sweeping right-hander, the river crossed on two
-  bridges, brighter plains and a white fence) — behind a course-select
-  screen (arrows/1/2, or a phone tap on a card). The same autopilot wins
-  both circuits and `kartcheck` audits both by the same laws; MARIO's pinned
-  stream never moved. What still waits: the cup ladder's other courses,
+  bridges, brighter plains and a white fence) and GHOST VALLEY 1 (the third
+  round, per the cart's own order — snesmaps.com; Mario Wiki: "an old bridge
+  surrounded by Boos": a winding night loop, dark blue-purple ground, a
+  dark-wood bridge railing, a swamp band crossed on two bridges) — behind a
+  course-select screen (arrows/1/2/3, or a phone tap on a card; the cards
+  shrink to fit the 256px portrait cabinet). The same autopilot wins all
+  three circuits and `kartcheck` audits all three by the same laws; MARIO's
+  and DONUT's pinned streams never moved (`1877e5bc` / `6d01895c`), and
+  Ghost Valley pins its own (`8f41325f`, win 1:03.63 — slack with zero
+  item boxes 1:03.80). Ghost Valley is a flat-out course (every corner
+  inside the min-radius-200 law), so its slicks ride the MEASURED
+  CPU-vs-player line bands — two on the conservative centerline hug, two
+  off both lines as threats to the wide human line. What still waits: the
+  cup ladder's remaining courses (Bowser Castle 1's zippers/ramps/Thwomps
+  are mechanic-heavy — a later stage), Ghost Valley's fog and Boo sprites,
   per-course sky and tunes, and Rainbow Road.
 - **Five racers and no driver choice** (scout round 1): the original fields
   eight characters with weight-class stats behind a select screen; ours is a

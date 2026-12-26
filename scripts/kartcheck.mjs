@@ -12,7 +12,7 @@
 // a check that cannot fail is a check that is not watching.
 
 import { readFileSync, writeFileSync } from 'node:fs'
-import { TRACK, COURSES, DONUT, BOOSTS, BOXES, SLICKS, CHECKPOINTS, surfaceAt } from '../src/games/MarioKart/track.js'
+import { TRACK, COURSES, DONUT, GHOST, BOOSTS, BOXES, SLICKS, CHECKPOINTS, surfaceAt } from '../src/games/MarioKart/track.js'
 import { makeGame, step, stateHash, fmtTime, CFG, CCS } from '../src/games/MarioKart/sim.js'
 import { decide } from '../src/games/MarioKart/planner.js'
 import { SNES, KART, buildSky, grainShift } from '../src/games/MarioKart/art.js'
@@ -146,7 +146,84 @@ console.log('— course two: DONUT PLAINS 1 (the same data audit) —')
     check('DONUT: the road stays grey (#226 franchise law)', isGrey(dpal.road) && dpal.road === SNES.road, dpal.road)
     check('DONUT: its own greens and a white fence', dpal.grass !== SNES.grass && dpal.barrier !== SNES.barrier && dpal.barrierTop !== SNES.barrierTop,
         `${dpal.grass} / ${dpal.barrier}`)
-    check('the arcade carries two courses', COURSES.length === 2 && COURSES[0] === TRACK && COURSES[1] === DONUT)
+    check('the arcade carries three courses', COURSES.length === 3 && COURSES[0] === TRACK && COURSES[1] === DONUT && COURSES[2] === GHOST)
+}
+
+// #11165 item 3: course three is audited by the SAME laws before anyone
+// drives on it — a third course that evades the audit is not a course, it
+// is a bug with a night palette. The identity laws travel with the repaint:
+// GHOST VALLEY 1 is its own race, the road keeps its grey (#226), and the
+// swamp band obeys the same bridge law as DONUT's river.
+console.log('— course three: GHOST VALLEY 1 (the same data audit) —')
+{
+    const GV = GHOST
+    let gvMinR = Infinity; let gvMinI = 0
+    for (let i = 0; i < GV.N; i++) {
+        const k = Math.abs(GV.pts[i].k)
+        if (k > 1e-9 && 1 / k < gvMinR) { gvMinR = 1 / k; gvMinI = i }
+    }
+    check('GHOST drivable: min radius >= 200 (flat-out at top speed)', gvMinR >= 200, `minR ${gvMinR.toFixed(0)} at s=${GV.pts[gvMinI].s.toFixed(0)}`)
+
+    const gvHALF = GV.WALL_R + 16
+    let gvCross = 0
+    for (let i = 0; i < GV.N; i += 2) {
+        for (let j = 0; j < GV.N; j += 2) {
+            if (i === j) continue
+            let arc = Math.abs(GV.pts[j].s - GV.pts[i].s)
+            arc = Math.min(arc, GV.len - arc)
+            if (arc < 750) continue
+            const A = GV.pts[i]; const B = GV.pts[j]
+            if (Math.hypot(A.x - B.x, A.y - B.y) > gvHALF * 2 + 40) continue
+            const ax = Math.cos(A.a + Math.PI / 2); const ay = Math.sin(A.a + Math.PI / 2)
+            const bx = Math.cos(B.a + Math.PI / 2); const by = Math.sin(B.a + Math.PI / 2)
+            const x1 = A.x - ax * gvHALF, y1 = A.y - ay * gvHALF, x2 = A.x + ax * gvHALF, y2 = A.y + ay * gvHALF
+            const x3 = B.x - bx * gvHALF, y3 = B.y - by * gvHALF, x4 = B.x + bx * gvHALF, y4 = B.y + by * gvHALF
+            const ccw = (px, py, qx, qy, rx, ry) => (rx - px) * (qy - py) - (qx - px) * (ry - py)
+            if (ccw(x1, y1, x2, y2, x3, y3) * ccw(x1, y1, x2, y2, x4, y4) < 0 &&
+                ccw(x3, y3, x4, y4, x1, y1) * ccw(x3, y3, x4, y4, x2, y2) < 0) gvCross++
+        }
+    }
+    check('GHOST road never crosses itself', gvCross === 0, `${gvCross} crossings`)
+    check('GHOST carries 4 checkpoint gates', GV.CHECKPOINTS.length === 4)
+
+    const gvOffBoost = GV.BOOSTS.filter((b) => GV.surfaceAt(b.x, b.y, b.i).surf !== 'road').length
+    check('GHOST: every dash panel on asphalt', gvOffBoost === 0)
+    const gvOffBox = GV.BOXES.filter((b) => GV.surfaceAt(b.x, b.y, -1).surf !== 'road').length
+    check('GHOST: every item box on asphalt', gvOffBox === 0)
+    const gvOffSlick = GV.SLICKS.filter((s) => GV.surfaceAt(s.x, s.y, s.i).surf !== 'road').length
+    check('GHOST: every oil slick on asphalt', gvOffSlick === 0)
+    const gvSpill = GV.SLICKS.filter((s) => Math.abs(s.lat) + s.r > GV.ROAD_R).length
+    check('GHOST: every slick’s stain fits inside the road', gvSpill === 0)
+    check('GHOST carries four oil slicks', GV.SLICKS.length === 4)
+    check('GHOST: no slick before the first corner’s exit', GV.SLICKS.every((s) => s.s > GV.len * 0.2))
+    const gvScen = GV.SCENERY.filter((sc) => { const s = GV.surfaceAt(sc.x, sc.y, -1).surf; return s === 'road' || s === 'kerb' }).length
+    check('GHOST: scenery never stands on the road or kerb', gvScen === 0, `${gvScen} offenders`)
+
+    // the swamp band is this course's signature — and it is DATA, render-only,
+    // under the same bridge law as DONUT's river: the start gate stands clear
+    // of the water and the centerline crosses each bank exactly twice (one
+    // bridge per side: the east climb and the west run).
+    check('GHOST carries a swamp band', !!GV.river, GV.river ? `y ${GV.river.y0}-${GV.river.y1}` : 'none')
+    check('GHOST: the start gate stands clear of the swamp',
+        GV.pts[0].y < GV.river.y0 - GV.WALL_R || GV.pts[0].y > GV.river.y1 + GV.WALL_R, `start y ${GV.pts[0].y.toFixed(0)}`)
+    let gvE0 = 0; let gvE1 = 0
+    for (let i = 0; i < GV.N; i++) {
+        const a = GV.pts[i].y; const b = GV.pts[(i + 1) % GV.N].y
+        if ((a - GV.river.y0) * (b - GV.river.y0) < 0) gvE0++
+        if ((a - GV.river.y1) * (b - GV.river.y1) < 0) gvE1++
+    }
+    check('GHOST: the swamp is crossed on exactly two bridges', gvE0 === 2 && gvE1 === 2, `${gvE0} north-bank / ${gvE1} south-bank crossings`)
+
+    // identity laws: the third course is its own race, and the franchise law
+    // survives the night repaint — the road stays grey (#226) while the
+    // valley gets its dark ground and the barrier becomes wood.
+    const gvN = Math.min(GV.N, TRACK.N)
+    const gvShared = GV.pts.slice(0, gvN).filter((p, i) => Math.abs(p.x - TRACK.pts[i].x) < 1 && Math.abs(p.y - TRACK.pts[i].y) < 1).length
+    check('GHOST is its own race (centerline differs from MARIO)', gvShared < gvN * 0.5, `${gvShared}/${gvN} shared samples`)
+    const gvpal = { ...SNES, ...(GV.palette || {}) }
+    check('GHOST: the road stays grey (#226 franchise law)', isGrey(gvpal.road) && gvpal.road === SNES.road, gvpal.road)
+    check('GHOST: its own night ground and a wood railing', gvpal.grass !== SNES.grass && gvpal.barrier !== SNES.barrier && gvpal.barrierTop !== SNES.barrierTop,
+        `${gvpal.grass} / ${gvpal.barrier}`)
 }
 
 const race = (opts = {}) => {
@@ -183,6 +260,21 @@ console.log('— course two: DONUT PLAINS 1 (the same autopilot wins) —')
     const dSlack = race({ course: DONUT, noBoxes: true })
     check('DONUT slack: still wins with ZERO item boxes', dSlack.g.end === 'win' && dSlack.g.karts[0].place === 1,
         `${dSlack.g.end} in ${fmtTime(dSlack.g.karts[0].finishT)}`)
+}
+
+// #11165 item 3: the third course is won by the SAME brain — decide(g) reads
+// the course off g.trk, so a win here is the proof that the course factory
+// and the planner agree on Ghost Valley too, not a second planner.
+console.log('— course three: GHOST VALLEY 1 (the same autopilot wins) —')
+{
+    const gvRace = race({ course: GHOST })
+    const gvP = gvRace.g.karts[0]
+    check('autopilot WINS the GHOST VALLEY 1 GP', gvRace.g.end === 'win' && gvP.place === 1 && gvP.lap === 5,
+        `${gvRace.g.end} place ${gvP.place} in ${fmtTime(gvP.finishT)}`)
+    check('GHOST race length sane (50-150 s)', gvP.finishT > 60 * 50 && gvP.finishT < 60 * 150, fmtTime(gvP.finishT))
+    const gvSlack = race({ course: GHOST, noBoxes: true })
+    check('GHOST slack: still wins with ZERO item boxes', gvSlack.g.end === 'win' && gvSlack.g.karts[0].place === 1,
+        `${gvSlack.g.end} in ${fmtTime(gvSlack.g.karts[0].finishT)}`)
 }
 
 console.log('— the pack (it must be a RACE, not a victory lap) —')
@@ -1307,6 +1399,11 @@ check('same race twice, hash for hash', stateHash(a.g) === stateHash(b.g) && a.g
 const da = race({ course: DONUT }); const db = race({ course: DONUT })
 check('DONUT: same race twice, hash for hash', stateHash(da.g) === stateHash(db.g) && da.g.karts[0].finishT === db.g.karts[0].finishT,
     `${stateHash(da.g)} ${fmtTime(da.g.karts[0].finishT)} vs ${stateHash(db.g)} ${fmtTime(db.g.karts[0].finishT)}`)
+// #11165: the third course is deterministic too — two games on Ghost Valley
+// never see each other's asphalt, and neither drifts from itself.
+const gva = race({ course: GHOST }); const gvb = race({ course: GHOST })
+check('GHOST: same race twice, hash for hash', stateHash(gva.g) === stateHash(gvb.g) && gva.g.karts[0].finishT === gvb.g.karts[0].finishT,
+    `${stateHash(gva.g)} ${fmtTime(gva.g.karts[0].finishT)} vs ${stateHash(gvb.g)} ${fmtTime(gvb.g.karts[0].finishT)}`)
 
 if (process.argv.includes('--mutate')) {
     console.log('— mutant: checkpoint gate must NOT be free —')
