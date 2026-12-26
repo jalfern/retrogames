@@ -3,8 +3,9 @@
 An original head-to-head chain battler in the spirit of Puyo Puyo (Sega arcade,
 1991) — its own name, art, tuning and netcode. Two glossy 6x12 wells; falling
 pairs of enamel orbs in four colors; 4+ connected same-color pops, the stack
-collapses and re-pops (a CHAIN); chains rain grey rows on the rival; clearing
-while incoming rows are queued COUNTERS them. First to 2 rounds wins.
+collapses and re-pops (a CHAIN); chains rain grey rows on the rival; a
+cascade's attack OFFSETS the queued rows one-for-one — the surplus rains, the
+remainder lands (#11553). First to 2 rounds wins.
 
 ## Look & bar
 
@@ -29,8 +30,14 @@ Nothing is borrowed from another title's art.
    Tetris-battle hybrid too).
   Attack rows = `chain - 1 + Σ(floor(size/4) - 1)` per cascade, delivered at
   cascade end; holes are rolled from the shared seeded RNG at delivery time so
-  both online boxes generate identical garbage. Counter: any clear in a cascade
-  while `pending > 0` nullifies `pending`; your attack still goes. Chip
+  both online boxes generate identical garbage. Offset (#11553): garbage
+  offsets garbage — the cascade's attack cancels queued incoming rows
+  one-for-one (earliest-sent rows survive, newest cancelled), the surplus
+  still rains, and the queue remainder lands after its warning beat; a
+  chain-1 single (attack 0) cancels nothing, so rows land when you cannot
+  chain. The landing walk is top-down (`new[r] = old[r+shift]` read before
+  overwrite — the old bottom-up walk smeared the bottom row over the whole
+  well). Chip
   (#11522 scout round 1): grey garbage orthogonally adjacent to a popping group
   comes off with it — the 1991 cabinet's ojama rule; a landed row is diggable,
   not a tombstone. Chips ride the same pop beat, score nothing and send nothing.
@@ -194,12 +201,12 @@ chip count, the beat, the score, the attack, the chain-through and the cleared
 well; proven load-bearing by hand — skipping the chip scan turned five of them
 red, restoring turned them green. Found: 3. Measured: 105/105.
 
-- The garbage economy's theater is thin in play: chain-1 pops send zero rows
-  and any clear while rows are queued nullifies the WHOLE queue, so across two
-  full matches and a 20 s demo not one grey row ever landed — a player can
-  finish a match having never seen the headline mechanic materialize. Whether
-  the counter should scale with what you sent (the original offsets garbage
-  against garbage) is a balance call, not a bug fix.
+- **CLOSED by #11553** — the garbage economy's theater was thin in play
+  (chain-1 pops sent zero rows and any clear nullified the WHOLE queue, so
+  not one grey row ever landed across two full matches). Shipped: the offset
+  law — a cascade's attack cancels queued rows one-for-one, the surplus
+  rains, the remainder lands; plus the landing smear fix (the bottom-up copy
+  walk had been corrupting the well on every landing). blobcheck 120/120.
 - Portrait phones letterbox the wide two-well stage into a ~250 px band (orbs
   read ~28 px at 390x844) with the rest of the screen black above the board and
   between board and pad: the pad is thumb-reachable but the board is a postage
