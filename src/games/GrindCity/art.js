@@ -8539,6 +8539,180 @@ export function buildCity(scene) {
         rg.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
         g.add(rg)
     }
+    // ── #11600 — THE BATHS WEARS ITS CITY: the tank's rim in the raking
+    // light. Scout round 14's re-ask (round 12 named "THE BATHS' sparseness"
+    // and left it unfiled; #11600 asked again by play): the kit dresses the
+    // apron's own flats (diving tower, lamps, banner), but the space between
+    // the park and the horizon was empty — the line rode the north lip through
+    // a featureless plain: no shopfronts at the apron's edge, no rim city on
+    // the footprint's rims, no horizon depth beyond the wash.
+    // environment-and-people.mp4's lesson (frozen clip 5): the space between
+    // the park and the horizon is never empty. Three fills, all presentation
+    // only (the sim never sees a byte, the census never counts it — the
+    // #11352 law), in the baths' own sun-bleached palette: chalk plaster over
+    // worn turquoise, nothing emissive — the raking gold is the park's lamp.
+    // (1) THE APRON'S EDGE — shopfronts and standers on the north and south
+    // bands beyond the kit's tower, facing the tank the way a bathhouse faces
+    // its own water; (2) THE RIM'S CITY — chalk and stone blocks with a
+    // sun-caught glass band along the footprint's rims (z ±44), lamp standards
+    // and sun-bleached trees between them; the east seam (x 576+) stays the
+    // campus' own (#11599 wears it), so the row stops at x 573; (3) THE
+    // HORIZON CITY — warm chalk masses beyond the north and south rims, so the
+    // line's side views read as the city the tank sits in, not the edge of the
+    // world. Anchors sit on flat concourse (park12Height 0 at every anchor —
+    // the bands at z ±21.5/±26 and the rims at z ±40/±44 are clear of the pool
+    // (ends z ±9, wall band ±11.5), the springboard (x 565.5..567.5), the
+    // coping line (z −9..−12), the kit's anchors and the seat); the horizon
+    // masses sit off the footprint on ground like #11599's. One hash, zero
+    // randomness.
+    {
+        const cg = new THREE.Group()
+        const plasterMat = new THREE.MeshStandardMaterial({ color: 0xd9d5c6, roughness: 0.75, metalness: 0.06 })
+        const plasterMat2 = new THREE.MeshStandardMaterial({ color: 0xcdc7b6, roughness: 0.75, metalness: 0.06 })
+        const turqMat = new THREE.MeshStandardMaterial({ color: 0x9fb8ae, roughness: 0.80, metalness: 0.05 })
+        const stoneMat = new THREE.MeshStandardMaterial({ color: 0xd8d2c0, roughness: 0.70, metalness: 0.08 })
+        const glassMat = new THREE.MeshStandardMaterial({ color: 0x9ab8c8, roughness: 0.25, metalness: 0.55 })
+        const ironMat = new THREE.MeshStandardMaterial({ color: 0x3f4448, roughness: 0.55, metalness: 0.45 })
+        const darkHeadMat = new THREE.MeshStandardMaterial({ color: 0x2a2e33, roughness: 0.5, metalness: 0.3 })
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 0.90, metalness: 0.0 })
+        // the sun-bleached sage — the tank's own trees, never the campus' deep
+        // academy green (the sameness test, ART.md Rule 3)
+        const leafMat = new THREE.MeshStandardMaterial({ color: 0x74805a, roughness: 0.90, metalness: 0.0 })
+        const hazeMat = new THREE.MeshLambertMaterial({ color: 0xd2c4a2 })
+        // (1) the apron's edge — shopfronts on the bands, standers between them
+        for (const sz of [-26, 26]) {
+            for (let i = 0; i < 8; i++) {
+                const x = 532 + i * 5.6 + (h2(i, 421) - 0.5) * 1.4
+                const h = 3.2 + h2(i, 422) * 1.4
+                const w = 4.2 + h2(i, 423) * 1.2
+                const face = sz > 0 ? -1 : 1   // the shop's face turns to the tank
+                const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, 3.0), i % 2 ? plasterMat : plasterMat2)
+                body.position.set(x, groundHeightAt(x, sz) + h / 2, sz)
+                cg.add(body)
+                const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.28, 3.3), stoneMat)
+                cap.position.set(x, groundHeightAt(x, sz) + h + 0.14, sz)
+                cg.add(cap)
+                // the awning — worn turquoise over the face, the bathhouse's own board
+                const awn = new THREE.Mesh(new THREE.BoxGeometry(w * 0.86, 0.12, 1.1), turqMat)
+                awn.position.set(x, groundHeightAt(x, sz) + h * 0.62, sz + face * 2.0)
+                cg.add(awn)
+                const door = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.7, 0.06), i % 2 ? turqMat : stoneMat)
+                door.position.set(x, groundHeightAt(x, sz) + 0.85, sz + face * 1.53)
+                cg.add(door)
+                const band = new THREE.Mesh(new THREE.BoxGeometry(w * 0.7, 0.6, 0.06), glassMat)
+                band.position.set(x, groundHeightAt(x, sz) + h * 0.78, sz + face * 1.53)
+                cg.add(band)
+            }
+            // the standers — bathers and watchers on the band's inner edge,
+            // facing the tank the way the campus' students face their green
+            for (let i = 0; i < 6; i++) {
+                const x = 535 + i * 6.4 + (h2(i, 424) - 0.5) * 1.6
+                const sz2 = sz > 0 ? 21.5 : -21.5
+                const fig = buildFigure(STANDER_LOOKS[(i + (sz > 0 ? 2 : 0)) % STANDER_LOOKS.length])
+                fig.thighL.rotation.x = -0.07
+                fig.kneeL.rotation.x = 0.12
+                fig.torso.rotation.z = sz > 0 ? -0.04 : 0.04
+                fig.head.rotation.y = (i % 2 ? 0.28 : -0.22) + (h2(i, 425) - 0.5) * 0.2
+                fig.g.position.set(x, groundHeightAt(x, sz2), sz2)
+                fig.g.rotation.y = Math.atan2(552 - x, -10 - sz2) + (h2(i, 426) - 0.5) * 0.3
+                cg.add(fig.g)
+            }
+        }
+        // THE CORNER RETURN — the bands' east ends turn the corner and face
+        // west, so the city stands IN the east-bound line's view: the seat's
+        // drop-in and the ridden run both look down the lip at shops and
+        // standers at the apron's northeast and southeast corners, clear of
+        // the coping line (z −9..−12) and the east-end pour (the return stands
+        // at x 573, a full band north/south of it)
+        for (const cz of [-22.5, -28, 22.5, 28]) {
+            const h = 3.4 + h2(cz, 442) * 1.2
+            const w = 4.4 + h2(cz, 443) * 1.0
+            const body = new THREE.Mesh(new THREE.BoxGeometry(3.0, h, w), cz > 0 ? plasterMat2 : plasterMat)
+            body.position.set(573, groundHeightAt(573, cz) + h / 2, cz)
+            cg.add(body)
+            const cap = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.28, w + 0.3), stoneMat)
+            cap.position.set(573, groundHeightAt(573, cz) + h + 0.14, cz)
+            cg.add(cap)
+            const awn = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, w * 0.86), turqMat)
+            awn.position.set(571, groundHeightAt(573, cz) + h * 0.62, cz)
+            cg.add(awn)
+            const door = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.7, 1.0), cz > 0 ? stoneMat : turqMat)
+            door.position.set(571.47, groundHeightAt(573, cz) + 0.85, cz)
+            cg.add(door)
+            const band = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.6, w * 0.7), glassMat)
+            band.position.set(571.47, groundHeightAt(573, cz) + h * 0.78, cz)
+            cg.add(band)
+        }
+        for (const cz of [-19, 19]) {
+            const fig = buildFigure(STANDER_LOOKS[(cz > 0 ? 4 : 1) % STANDER_LOOKS.length])
+            fig.thighL.rotation.x = -0.07
+            fig.kneeL.rotation.x = 0.12
+            fig.head.rotation.y = (cz > 0 ? -0.24 : 0.2) + (h2(cz, 444) - 0.5) * 0.2
+            fig.g.position.set(570.5, groundHeightAt(570.5, cz), cz)
+            fig.g.rotation.y = Math.atan2(548 - 570.5, -10 - cz) + (h2(cz, 445) - 0.5) * 0.3
+            cg.add(fig.g)
+        }
+        // (2) the rim's city — chalk and stone on the footprint's rims, lamps
+        // and sun-bleached trees between them; the row stays low (the tank is
+        // a drained bowl — nothing looms over the coping line's sight)
+        for (const sz of [-44, 44]) {
+            for (let i = 0; i < 8; i++) {
+                const x = 531 + i * 6.0 + (h2(i, 427) - 0.5) * 1.4
+                const h = 2.4 + h2(i, 428) * 2.6
+                const w = 4.0 + h2(i, 429) * 1.4
+                const face = sz > 0 ? -1 : 1
+                const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, 3.2), i % 2 ? plasterMat : plasterMat2)
+                body.position.set(x, groundHeightAt(x, sz) + h / 2, sz)
+                cg.add(body)
+                const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.26, 3.5), stoneMat)
+                cap.position.set(x, groundHeightAt(x, sz) + h + 0.13, sz)
+                cg.add(cap)
+                const band = new THREE.Mesh(new THREE.BoxGeometry(w * 0.78, 0.55, 0.06), glassMat)
+                band.position.set(x, groundHeightAt(x, sz) + h * 0.6, sz + face * 1.63)
+                cg.add(band)
+            }
+            for (const lx of [538, 552, 566]) {
+                const lz = sz + (sz > 0 ? -4 : 4)
+                const base = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.16, 8), ironMat)
+                base.position.set(lx, groundHeightAt(lx, lz) + 0.08, lz)
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 5.0, 6), ironMat)
+                pole.position.set(lx, groundHeightAt(lx, lz) + 2.6, lz)
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.3, 0.4), darkHeadMat)
+                head.position.set(lx, groundHeightAt(lx, lz) + 5.2, lz)
+                cg.add(base, pole, head)
+            }
+            for (const tx of [545, 559]) {
+                const tz = sz + (sz > 0 ? -4 : 4)
+                const ty = groundHeightAt(tx, tz)
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 1.4, 6), trunkMat)
+                trunk.position.set(tx, ty + 0.7, tz)
+                const leaf = new THREE.Mesh(new THREE.SphereGeometry(1.1, 8, 6), leafMat)
+                leaf.position.set(tx, ty + 2.1, tz)
+                const leaf2 = new THREE.Mesh(new THREE.SphereGeometry(0.8, 8, 6), leafMat)
+                leaf2.position.set(tx + 0.5, ty + 1.7, tz + 0.3)
+                cg.add(trunk, leaf, leaf2)
+            }
+        }
+        // (3) the horizon city — warm chalk beyond the north and south rims,
+        // the band the viaduct's and the campus' horizons leave between them
+        for (const szn of [1, -1]) {
+            for (let i = 0; i < 12; i++) {
+                const h = 5 + Math.pow(h2(i, 430 + szn), 1.5) * 16
+                const wx = 528 + (i / 11) * 48 + (h2(i, 431 + szn) - 0.5) * 6
+                const wz = szn * (62 + h2(i, 432 + szn) * 26)
+                const m = new THREE.Mesh(new THREE.BoxGeometry(4 + h2(i, 433 + szn) * 7, h, 4 + h2(i, 434 + szn) * 6), hazeMat)
+                m.position.set(wx, groundHeightAt(wx, wz) + h / 2, wz)
+                cg.add(m)
+                if (h > 13 && h2(i, 435 + szn) < 0.45) {
+                    const mast = new THREE.Mesh(new THREE.BoxGeometry(0.3, 5, 0.3), hazeMat)
+                    mast.position.set(wx, groundHeightAt(wx, wz) + h + 2.5, wz)
+                    cg.add(mast)
+                }
+            }
+        }
+        cg.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+        g.add(cg)
+    }
     // ── #9256 — THE STACKS WEAR THEIR OWN CORRUGATION: the look page's
     // promise drawn (the #8858 remaining bar: "painted-steel corrugation").
     // The vertex palette carries broad strokes only (#3233) — the maze's
