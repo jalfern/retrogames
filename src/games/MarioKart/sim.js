@@ -37,6 +37,14 @@ export const CFG = {
     // Pure Z like the pop: stateHash does not mix it, the pinned streams
     // stand (the autopilot never rolls the feather slot).
     featherDur: 42, featherH: 22,
+    // the eight-racer grid (#11384 stage 2): rows CFG.gridSp apart by arc
+    // length, alternating columns at lat ±85 — the cart's compact 2-wide
+    // stagger, eight deep. The footprint (rows 60-480 px behind the line)
+    // is audited clear of every slick, box and dash panel on all three
+    // circuits by kartcheck: at eight deep the old 118 px rows landed on a
+    // DONUT PLAINS slick and the GHOST VALLEY dash panel, and the old
+    // segment-count placement mis-landed rows wherever segments ran uneven.
+    gridSp: 60,
     shellV: 13.5, shellLife: 85, hitR: 30, bananaR: 24,
     // the red shell (#11170): the cabinet's pursuit missile — same speed,
     // life and wall law as the green shell, but it STEERS toward the kart
@@ -77,6 +85,20 @@ const ITEM_TABLES = {
     // The feather (#11165 item 1) grows it to seven the same way: the leap
     // the back of the grid uses to jump the traffic it is stuck in.
     5: ['mushroom', 'redshell', 'star', 'mushroom', 'shell', 'lightning', 'feather'],
+    // The back tier (#11384 stage 2): places 6-8 join the field of eight,
+    // and the comeback ladder keeps climbing — personal arsenal first
+    // (pursuit weapon, club, leap), the pack-wide verdict last. Mushroom
+    // leads EVERY cycle: the overtake's speed tool first. The LIGHTNING
+    // rides only the very back (8th): the shrink-storm stays at the
+    // certified era's frequency — one back-tier kart rolling the equalizer
+    // every seventh box — while 6th/7th carry the climb tools (a second
+    // red shell at 6th, a second star at 7th). Density never inverts:
+    // 5th 4/7, 6th 4/7, 7th 5/7, 8th 6/7. Tables 1-5 never move — the
+    // proven cycles stand (the append law's spirit: a re-pinned stream,
+    // not a re-rolled one).
+    6: ['mushroom', 'redshell', 'star', 'mushroom', 'shell', 'feather', 'redshell'],
+    7: ['mushroom', 'redshell', 'star', 'shell', 'feather', 'redshell', 'star'],
+    8: ['mushroom', 'redshell', 'star', 'lightning', 'feather', 'redshell', 'star'],
 }
 
 // The driver's seat (#11384): the 1992 cart's eight-driver roster — each
@@ -86,9 +108,10 @@ const ITEM_TABLES = {
 // with (cpuInput's law) — and cpuInput's vmax brake scales with topMul too,
 // so a heavy CPU carries its class speed instead of braking it away. MARIO
 // at 1.0/1.0 is the shipped baseline: the default player's physics never
-// moved. Roster order is the grid order — the player's rivals are the first
-// four of the rest, in order (makeGame). DAISY is off the roster: she is
-// not on the 1992 cart's eight (her sprite stays in the art bank, unused).
+// moved. Roster order is the grid order — the player's rivals are the rest
+// of the roster in order, rows 0-6 (makeGame, #11384 stage 2). DAISY is off
+// the roster: she is not on the 1992 cart's eight (her sprite stays in the
+// art bank, unused).
 export const DRIVERS = [
     { name: 'MARIO', color: 'mario', skill: 0.94, topMul: 1.0, accMul: 1.0 },
     { name: 'LUIGI', color: 'luigi', skill: 0.93, topMul: 1.01, accMul: 1.02 },
@@ -103,8 +126,14 @@ export const DRIVERS = [
 const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a }
 
 function mkKart(def, row, trk) {
-    const back = (row + 1) * 118
-    const i = Math.round(trk.N - back / trk.pts[0].d) % trk.N
+    // Grid placement by ARC LENGTH (#11384 stage 2): the old segment-count
+    // approximation (back / pts[0].d) mis-landed rows wherever segments ran
+    // uneven — the footprint is now exactly (row+1)·CFG.gridSp behind the
+    // line on every circuit, which is what the kartcheck audit measures.
+    const back = (row + 1) * CFG.gridSp
+    const target = trk.len - back
+    const fi = trk.pts.findIndex((p) => p.s >= target)
+    const i = fi === -1 ? trk.N - 1 : fi
     const p = trk.pts[i]
     const side = row % 2 ? 1 : -1
     const lat = side * 85
@@ -138,13 +167,14 @@ export const CCS = [
 // track any more: every track question goes through g.trk, so two games on
 // two courses can never see each other's asphalt.
 export function makeGame(cc = 1, course = MARIO, driver = 0) {
-    // The driver's seat (#11384): the player rides DRIVERS[driver] — the
-    // default MARIO, the shipped 1.0/1.0 baseline — and the grid fields the
-    // first four of the rest of the roster in order, rows 0-3. The player
-    // takes row 4: LAST, the whole race is the overtake. g.karts[0] stays
-    // the player — the HUD, the camera and the end card all read index 0.
-    const karts = [mkKart({ ...DRIVERS[driver], name: 'PLAYER', isPlayer: true }, 4, course)]
-    DRIVERS.filter((_, i) => i !== driver).slice(0, 4)
+    // The eight-racer field (#11384 stage 2): the player rides
+    // DRIVERS[driver] — the default MARIO, the shipped 1.0/1.0 baseline —
+    // and the grid fields the WHOLE rest of the roster: seven rivals in
+    // rows 0-6, the way the 1992 cart fields its GP. The player takes
+    // row 7: LAST, the whole race is the overtake. g.karts[0] stays the
+    // player — the HUD, the camera and the end card all read index 0.
+    const karts = [mkKart({ ...DRIVERS[driver], name: 'PLAYER', isPlayer: true }, 7, course)]
+    DRIVERS.filter((_, i) => i !== driver)
         .forEach((d, i) => karts.push(mkKart(d, i, course)))
     return {
         tick: 0, phase: 'count', count: CFG.count, cc,

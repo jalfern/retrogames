@@ -3,9 +3,9 @@
 // whole 5-lap GP from last place, and the attract demo in index.jsx is
 // this exact brain driving the exact same machine, tick for tick.
 // It steers with a speed-scaled look-ahead, brakes off the curvature
-// ahead, clips the apex, and spends items like a rude neighbour:
-// shell at whoever is in front, banana at the entrance of a corner,
-// mushroom the instant it lands.
+// ahead, clips the apex, steps around peels and oil stains, and spends
+// items like a rude neighbour: shell at whoever is in front, banana at
+// the entrance of a corner, mushroom the instant it lands.
 
 import { progress, CCS } from './sim.js'
 
@@ -38,6 +38,20 @@ export function decide(g) {
     // the whole race is still winnable with every cap in place
     for (const b of g.bananas) {
         const dx = b.x - k.x; const dy = b.y - k.y
+        const ahead = dx * Math.cos(k.a) + dy * Math.sin(k.a)
+        if (ahead > 15 && ahead < 300) {
+            const side = dx * -Math.sin(k.a) + dy * Math.cos(k.a)
+            if (Math.abs(side - lat) < 60) lat = side >= 0 ? lat - 110 : lat + 110
+        }
+    }
+    // oil stains on the line (#11384 stage 2): the slick law asks a good
+    // line to steer around them — "the rest ask the line for a steer, never
+    // a coin flip" (#11165 item 6). The planner ate every stain on MARIO
+    // CIRCUIT (a solo run spun a dozen times) and the eight-racer field
+    // left no margin to absorb it. Same shape as the peel law: see it,
+    // step to the open side.
+    for (const s of T.SLICKS) {
+        const dx = s.x - k.x; const dy = s.y - k.y
         const ahead = dx * Math.cos(k.a) + dy * Math.sin(k.a)
         if (ahead > 15 && ahead < 300) {
             const side = dx * -Math.sin(k.a) + dy * Math.cos(k.a)
