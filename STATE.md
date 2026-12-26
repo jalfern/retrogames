@@ -1,55 +1,60 @@
 # STATE — forge lane b (M3 Studio 2)
 
-**Session:** 2026-12-26, 3h box (kick 16:07Z) — **shipped**.
-**Shipped:** #11539 GARDEN GUARD re-plant via PR #11547, merged 8998d62.
+**Session:** 2026-12-26, 3h box (kick ~16:55Z) — **shipped**.
+**Shipped:** #11552 GRIND CITY viaduct wet-read via PR #11558, merged 8e8d5ce.
+Advisory heist nightly was red at merge time (ignored per rule 3); `main-ok.sh`
+green, merge ran through `scripts/forge-merge.sh` (rule 5).
 
-## What shipped (GARDEN GUARD re-plant, #11539)
+## What shipped (GRIND CITY viaduct wet read, #11552)
 
-Scout round 1 played the game as a player on desktop and phone and found one
-player-visible gap: losing a raid wiped the whole run back to level 1 with
-the score zeroed — while the 2009 PopCap lawn-defense lineage lets you replant
-the level you lost. Built the same session:
+Scout round 13 played GrindCity as a player on desktop 1280×720 (cold
+attract; Space drop-in; 12 s coast no-stall 9.19 → 6.87 m/s; 30 s real-keys
+run score 100) and both phone orientations (390×844 + 844×390: 2-tap
+card+mode drop-in, pad PUMP/OLLIE, stick) — zero page errors on every leg;
+THE VIADUCT ridden via the real player path (card 17 tap, Space) coasting the
+towpath. Confirmed #11451's second named gap at judge distance: `VIAD_LOOK`
+declares the towpath wet but the ground is one shared roughness-0.92 matte
+pour and the puddle law's three basins all sit in the FIRST park, so street
+and deck top read dry.
 
-- **Rule** — `replantRun(seed, level, score, levelRs)` rebuilds the breached
-  level: fresh board, five mowers, the level's acorn cache, score carried
-  across. `startLevel` records the roll-stream position the raid was dealt
-  from (`levelStartRs`, captured *before* `buildWaves` consumes it) and the
-  replant restores it — waves, lanes and gaps come back exactly as dealt.
-- **How it reads** — on the loss screen **R** (or a RE-PLANT LEVEL n touch
-  button) replants; **Enter/N** runs a new raid; any other key returns to the
-  marquee. The 800 ms over-screen lock guards both; the marquee fallthrough
-  spares the button (`data-over-action`), so a stray tap still reaches
-  attract.
-- **Gates** — gardencheck §13 RE-PLANT: 154/154 (contract, determinism from
-  (seed, level, score, levelRs), exact wave re-deal, level-1 re-deal, shell
-  wiring); the exact-re-deal gate proved red on the dropped `levelRs`
-  restore, then restored. Browser end-to-end: R replants L3 carrying score
-  898, Enter = fresh L1, the button replants L2, stray tap → attract, zero
-  page errors. eslint clean on touched files; build green.
+Built the same session — `buildViadSheen(scene)` in `art.js`, called beside
+`buildPuddles` in `index.jsx`:
 
-## Scout round 1 (#11539)
+- A wet-sheen sheet hugging the ground inside the viaduct footprint
+  (x 481–527, z −12..12), seated through `groundHeightAt` + `PUDDLE_LIFT`
+  (the seam law, #638's lesson one layer up) so it covers the towpath street
+  AND the deck top the recorded `viaduct` run rolls, including the missing
+  span's floor below the gap.
+- Lit, not painted: `MeshStandardMaterial` roughness 0.18 / metalness 0.06
+  (the water law `buildPuddles` uses) — picks up the park's sky IBL, broad
+  pale overcast reflection; vertex colour darkens and cools (0x232a30).
+- Pooled, not sheeted: vertex alpha is a cross-frequency mottle with a 3 m
+  edge falloff — damp gathers along the ridden line, dries at the margins.
+- Draw-only: zero sim bytes, `depthWrite: false`, `renderOrder: 3` (water's
+  layer), vertex normals from the grid's own triangles (#9079).
 
-Played as a player: desktop 1280×720 real keys (attract dwell, planting on
-every unlocked card, warn/big-wave ceremony, level-clear ceremony, bot-driven
-L2 loss) + phone 390×844 portrait and 844×390 landscape on trusted CDP touch
-(tap-start, card taps at the computed tray centers, tile plant, acorn bank) —
-zero pageerrors on every leg. The v1 cursor "stuck at 320" was a script
-artifact (instant `keyboard.press` drops on per-frame edge detection; held
-keys move it fine). Ruled out by play, not filed: mower generosity, L1
-triviality, the short 5-level arc, no endless mode, sun auto-bank — all
-faithful to the 2009 original. `scripts/scout-log.json`: GardenGuard round 1,
-`found: 1`.
+Gates: eslint clean on both files; `lint:mario` / `lint:fps` / `lint:ai` 0
+errors (warnings pre-existing elsewhere); `npm run build` ok. Verified on the
+live dev server at judge distance before the PR: damp mottled concrete with
+pale sky sheen on the deck east band — the dry matte read gone. Mechanism
+probe confirmed the sheet in-scene (visible, renderOrder 3, 2208 tris, bbox
+x 481–527) plus a forced-material draw test.
 
-Merge note: the PR rebase-conflicted twice on `scripts/scout-log.json`
-(BlobBattle and QBert scout entries landed mid-session); both kept, gates
-re-verified on each rebased head (gardencheck 154/154).
+## Harness lesson (this session)
 
-DEPTH: lane=b work=#11539 peak=81335 compactions=3
+Re-shot frames came out pixel-identical to "before" and the cause was the
+driver, not the code: `FORGE_SCRATCH` wasn't exported in the fresh shell and
+a relative `scripts/lib` path from inside `shots/` EPIPE'd the driver before
+any screenshot — the "after" frames never existed. Probe the scene before
+trusting a no-op: the mesh was in-scene and drawing all along.
 
 ## Open questions for Jon
 
-None this session — no `waiting-jon` issues filed. (Lane d's parked report
-was read at wrap; it carries none either.)
+None this session — no `waiting-jon` issues filed. (The parked report read
+at wrap is this slot's own Garden Guard wrap; it carries none either.)
 
 **Next for slot b:** the ladder's next rung, whichever the picker answers;
-scout rotation continues (GardenGuard round 1 closed).
+scout rotation continues (GrindCity round 13 closed; #11451 items 1–2 both
+resolved — the deck pour and the missing span remain as look candidates).
+
+DEPTH: lane=b work=#11552 peak=81597 compactions=4
