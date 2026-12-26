@@ -1033,7 +1033,34 @@ const GauntletGame = () => {
             ctx.fillRect(px + h.x * s - 1, py + h.y * s - 1, 2, 2)
             const mo = otherEnt()
             if (mo && !mo.down) { ctx.fillStyle = '#54c8ff'; ctx.fillRect(px + mo.x * s - 1, py + mo.y * s - 1, 2, 2) }
+            // #11567: the column breathes. The hall plate and the treasure timer
+            // restack into the space between map and portrait, so the dead void is
+            // gone and the maze's one clock — the rule that summons Death — is
+            // finally visible. Pure draw: the sim is untouched.
+            const mat = MATERIALS[gs.levelData.material]
+            const bare = gs.levelData.name.replace(/^LEVEL \d+ · /, '')
+            const nameLines = []
+            let cur = ''
+            for (const wd of bare.split(' ')) {
+                if (cur && (cur + ' ' + wd).length > 13) { nameLines.push(cur); cur = wd } else cur = cur ? `${cur} ${wd}` : wd
+            }
+            if (cur) nameLines.push(cur)
+            const plateH = nameLines.length * 8 + 14
+            const hudOther = otherEnt()
+            const two = hudOther && !hudOther.down && (gs.partnerHuman || net.role)
+            const mapBottom = MAP_MARGIN + H * MAP_CELL + 6
             const hy = VH - 58
+            const plateTop = two ? mapBottom
+                : mapBottom + Math.max(0, Math.floor((hy - 16 - mapBottom - plateH) / 2))
+            nameLines.forEach((ln, i) => text(ln, VW + PW / 2, plateTop + 4 + i * 8, 6, mat.accent, 2))
+            const ty = plateTop + nameLines.length * 8 + 2
+            const frac = Math.max(0, 1 - gs.playT / gs.levelData.deathAt)
+            ctx.fillStyle = '#301010'
+            ctx.fillRect(VW + 8, ty, PW - 16, 4)
+            ctx.fillStyle = frac > 0.5 ? '#ffd23f' : frac > 0.25 ? '#ff8a5d' : '#ff5d5d'
+            ctx.fillRect(VW + 8, ty, (PW - 16) * frac, 4)
+            if (gs.deathSpawned) { if ((gs.tick >> 4) % 2 === 0) text('DEATH WALKS', VW + PW / 2, ty + 11, 5, '#ff5d5d', 3) }
+            else text('TREASURE', VW + PW / 2, ty + 11, 5, '#8fa3d8')
             sprite(selfKey(), VW + PW / 2, hy, 20, false)
             text(HEROES[selfKey()].name, VW + PW / 2, hy + 16, 6, '#ffd23f', 2)
             ctx.fillStyle = '#301010'
@@ -1043,15 +1070,15 @@ const GauntletGame = () => {
             text('HEALTH', VW + PW / 2, hy + 35, 5, '#8fa3d8') // #4300: 3px clear of the bar, KEYS rhythm (9px) kept
             text(`KEYS ${gs.keys}`, VW + PW / 2, hy + 44, 7, '#ffd23f', 2)
             text(`GOLD ${gs.gold}`, VW + PW / 2, hy + 53, 7, '#c9d4ea')
-            const hudOther = otherEnt()
-            if (hudOther && !hudOther.down && (gs.partnerHuman || net.role)) {
-                // the other player's portrait, under the hero's (P2, or the peer online #554)
+            if (two) {
+                // the other player's portrait flows under the plate (#11567 restack:
+                // P2, or the peer online #554, keeps its own read in the column)
                 const pk = hudOther.name.toLowerCase()
-                text('2P', VW + PW / 2, 72, 6, '#ff5d5d', 2)
-                sprite(pk, VW + PW / 2, 98, 18, false)
-                ctx.fillStyle = '#301010'; ctx.fillRect(VW + 10, 112, PW - 20, 3)
+                text('2P', VW + PW / 2, plateTop + plateH + 8, 6, '#ff5d5d', 2)
+                sprite(pk, VW + PW / 2, plateTop + plateH + 24, 14, false)
+                ctx.fillStyle = '#301010'; ctx.fillRect(VW + 10, plateTop + plateH + 32, PW - 20, 3)
                 ctx.fillStyle = hudOther.hp > hudOther.maxHp * 0.3 ? '#e83a3a' : (gs.tick >> 2) % 2 ? '#ff8a5d' : '#7d1414'
-                ctx.fillRect(VW + 10, 112, (PW - 20) * Math.max(0, hudOther.hp / hudOther.maxHp), 3)
+                ctx.fillRect(VW + 10, plateTop + plateH + 32, (PW - 20) * Math.max(0, hudOther.hp / hudOther.maxHp), 3)
             }
         }
 
