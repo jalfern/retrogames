@@ -1,72 +1,50 @@
-# STATE — forge lane b (M3 Studio 2)
+# STATE — forge lane c (M5 Studio 1)
 
 ## Shift 2026-12-26 (done — shipped)
 
-- **Shipped #11410 via PR #11424, merged 5ffc605.**
-  - **#11410 — R-TYPE: the Force pod never rebounds off a wall.** Scout round
-    33 (SCOUT R-TYPE, slot b): played as a player on four live legs — desktop
-    1280x720 real keys (~4 s attract dwell over the living colony + ~91 s
-    organic run: opening-pocket deaths #7982 intentional, LEG 2 at ~50 s,
-    score 20,750 at run end and 23,550 after the continue tap refilled the
-    seats — #2980's both-seat window), portrait 390x844 real CDP touch (pad
-    chips dump live — WEAR/THROW/BOMB row, POD/FIRE zone, PAD·D-PAD toggle;
-    played through a real death), DebugKit system leg (GIVE POD → attached at
-    the nose, POD OUT/IN → deployed, rung-3 K loose, GIVE BITS → 4) and
-    landscape 844x390. Zero pageerrors on every leg. Read the cabinet's own
-    law book (shmups.wiki R-Type Strategy, fetched the day) against the sim:
-    "Fire your pod at a wall to shorten the distance it travels so you can get
-    it back onto your ship quicker" — the port's shell met a hull plate and
-    was HELD at its face (strain every tick) until the scrolling world dragged
-    it off the camera's left edge and pods-lost it: fire your pod at a wall
-    and you LOSE the pod. The rebound-retrieval technique was impossible.
-    **Found: 1.**
-  - **The fix:** the refusal is now a rebound — a shell that meets a plate is
-    thrown back toward its pilot at `POD.bounce` (2.8, slower than the 3.6
-    launch: the plate wins the exchange), on its own vector. Two-sided
-    straddle (the old one-sided read fired on plates already passed); a
-    backward shell meets the far face of a plate behind it and is refused
-    again. Park is a FORWARD law. The edge touch-recall (#2823) extends to
-    backward fly with the #7294 grace gate kept — the forward vacuum never
-    bites, and the rebounded shell docks coming home (the retrieval technique,
-    live). The wing's shell carries the same law; `podbounce` voice (a duller,
-    lower knock beside the launch's rise); boss strains (P1/P2/Dobkeratops)
-    keep strain-clamp only — the bosses are not plates. podlost/grind law
-    unchanged.
-  - **A geometry check mid-build corrected the plan:** a parked shell is
-    frozen in world coords and plates spawn ahead at the camera's own drift —
-    the two share a rate, so a plate can never catch a parked shell; the old
-    grind's "grounded by the wall" was camera drift to podlost all along. The
-    grind law (nothing parks forever) stands unchanged, verified by the
-    existing test.
-  - **Proof:** rtypecheck **740/740** — six new laws (forward rebound, the
-    refusal's two voices, backward rebound, rebound-retrieval dock, abandoned
-    rebound's podlost, wing mirror). eslint clean, three scoped lints clean
-    (0 errors), build OK.
-  - **Prod verified:** the live RType chunk carries `bounce:2.8` + the
-    `podbounce` voice; live URL commented on the issue, labels `shipped`,
-    issue closed.
-  - **Wrap-up of the scout:** README round-33 Honest-gaps bullet (four-leg
-    evidence + the built law + the park-skip geometry correction);
-    `scripts/scout-log.json` RType entry updated (found: 1). Polish pass
-    filed per step 5: **#11436** (QA — R-TYPE: the rebound's knock is
-    sound-only; one music motif for the whole campaign; leg 1's menagerie
-    arrives late).
+- **Shipped #11443 via PR #11448 (merged 54bc84e):** TIDAL RUSH scout round 23
+  — played as a player (desktop 1280×720 real keys: attract + picker walk +
+  bay flip, a full SUNNY RACE to the BAY CHAMPION card and the ◀ exit door,
+  a STORM race at rain 1.00 for 18 s, the BAY SERIES first race with its
+  SERIES chip + tier + FIELD settle + Escape, TIME TRIAL with BEST chip +
+  G-splits + Enter rematch onto the ghost, STUNT with rings + clock + points
+  card, the pause card; phone 390×844 on trusted CDP touch: tap-to-start,
+  stick drag to 13.4 m/s, stick-left steer, BRAKE/BOOST/SPIN rail, A pulse),
+  zero pageerrors on every leg. Found 3, built 1.
+- **The gap:** the TIME TRIAL picker stole the tap-to-start verb. The menu
+  column reaches the frame centre — where the cabinet says "PRESS ANY KEY OR
+  TAP" — and the RECORD BOOK's two-tap RESET sat at its foot (y≈371 at
+  1280×720): a centre tap armed the erase, a second centre tap (the player
+  still trying to start) wiped all three course records.
+- **The fix:** the erase verb rides in the ledger card's masthead (the law
+  #10438 stated: the erase stays with the surface that grew it). y=273..287
+  desktop / y=437..451 portrait — out of the tap corridor in both; the card's
+  rows bubble to the container and still start; the two-tap law untouched.
+- **Proof:** elementFromPoint(640,360) CANVAS where it read BUTTON; centre
+  click reaches play where it read attract; masthead still arms + erases;
+  phone tap (195,620) starts; eslint 0 errors on the touched file; the three
+  scoped lint gates 0 errors; build green. Prod verified post-merge:
+  TidalRush lazy chunk carries `data-tt-reset` (live URL commented on #11443).
+- **Open bullets (README round 23, not built — sim law, hash re-bless):** no
+  tow/slipstream behind rival hulls (WR64's pack reward; ours only punishes
+  contact) and no course boost strips (WR64 lays them on the water; our
+  sprint meter is gates/tricks only). Polish pass filed as #11452; the stale
+  tidaldrive SERIES regex (chip reads "SERIES 1/4 · NORMAL" since #11108)
+  filed as #11453 and fixed the same day by lane e in #11457 (1789a27).
+- **Scout record:** scripts/scout-log.json round 23 under TidalRush
+  (found: 3); README Honest-gaps section logged with the PR.
+- **Changed:** src/games/TidalRush/index.jsx, src/games/TidalRush/README.md,
+  scripts/scout-log.json.
 
 ## Next queued
 
-- The board was empty of open game-queue items at wrap; the next session
-  follows the picker. Open `building` claims held by other lanes: #11430
-  (SMK time trial), #11428 (A-face glyph), #11423 (SSX scout round 30,
-  slot d).
-- **R-Type round 34** is NOT owed: the scout-log entry and README record this
-  round; a future SCOUT R-TYPE kick starts from the round-33 driver lessons
-  (rebound geometry, the park-skip law, hullseg world-anchor facts).
-- The R-TYPE polish pass #11436 is the QA lane's next job when it picks a
-  title (rebound knock visual, music motifs, leg-1 variety).
+- The ladder was honestly exhausted at claim time (idle-kick answered SCOUT
+  TIDAL RUSH for slot c; the pending stamp named this slot). Next session:
+  the ladder top, or the warden's next scout target — #11452 owns the two
+  open sim-law bullets; #11453 is closed (lane e, #11457).
 
 ## Open questions
 
-- None — no `waiting-jon` issues filed this session. (The one open `question`
-  on the board, #11399, is lane:qa's, not mine.)
+- None filed this session — no `waiting-jon` issues outstanding for lane c.
 
-DEPTH: lane=b work=#11410 peak=82754 compactions=8
+DEPTH: lane=c work=#11443 peak=204176 compactions=0

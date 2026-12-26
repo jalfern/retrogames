@@ -119,15 +119,24 @@ const ITEM_TABLES = {
 // of the roster in order, rows 0-6 (makeGame, #11384 stage 2). DAISY is off
 // the roster: she is not on the 1992 cart's eight (her sprite stays in the
 // art bank, unused).
+//
+// The engine voice (#11411): the weight class also sets the engine note's
+// base — the cart's engine note changes with the driver's weight class, and
+// ours now does too. Heavies lug (a lower base), the lightweights rev
+// (a higher one); the figures ride topMul's order, authored as data here so
+// the table stays the ONE source: the note reads the player kart's voice
+// (it rides the makeGame spread of DRIVERS[driver]), and the select
+// screen's stat bars read the same rows — the DRIVER_COLORS single-table
+// law, no parallel voice bank to drift from the stats.
 export const DRIVERS = [
-    { name: 'MARIO', color: 'mario', skill: 0.94, topMul: 1.0, accMul: 1.0 },
-    { name: 'LUIGI', color: 'luigi', skill: 0.93, topMul: 1.01, accMul: 1.02 },
-    { name: 'YOSHI', color: 'yoshi', skill: 0.93, topMul: 0.97, accMul: 1.05 },
-    { name: 'PEACH', color: 'peach', skill: 0.915, topMul: 0.94, accMul: 1.08 },
-    { name: 'BOWSER', color: 'bowser', skill: 0.895, topMul: 1.06, accMul: 0.88 },
-    { name: 'DK JR.', color: 'dkjr', skill: 0.91, topMul: 1.04, accMul: 0.91 },
-    { name: 'KOOPA', color: 'koopa', skill: 0.92, topMul: 0.95, accMul: 1.06 },
-    { name: 'TOAD', color: 'toad', skill: 0.925, topMul: 0.92, accMul: 1.11 },
+    { name: 'MARIO', color: 'mario', skill: 0.94, topMul: 1.0, accMul: 1.0, voice: 46 },
+    { name: 'LUIGI', color: 'luigi', skill: 0.93, topMul: 1.01, accMul: 1.02, voice: 45 },
+    { name: 'YOSHI', color: 'yoshi', skill: 0.93, topMul: 0.97, accMul: 1.05, voice: 47 },
+    { name: 'PEACH', color: 'peach', skill: 0.915, topMul: 0.94, accMul: 1.08, voice: 49 },
+    { name: 'BOWSER', color: 'bowser', skill: 0.895, topMul: 1.06, accMul: 0.88, voice: 43 },
+    { name: 'DK JR.', color: 'dkjr', skill: 0.91, topMul: 1.04, accMul: 0.91, voice: 44 },
+    { name: 'KOOPA', color: 'koopa', skill: 0.92, topMul: 0.95, accMul: 1.06, voice: 48 },
+    { name: 'TOAD', color: 'toad', skill: 0.925, topMul: 0.92, accMul: 1.11, voice: 50 },
 ]
 
 const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a }
@@ -177,22 +186,29 @@ export const CCS = [
 // on DONUT PLAINS 1 passes the course in. Nothing below reads a module-level
 // track any more: every track question goes through g.trk, so two games on
 // two courses can never see each other's asphalt.
-export function makeGame(cc = 1, course = MARIO, driver = 0) {
+export function makeGame(cc = 1, course = MARIO, driver = 0, solo = false) {
     // The eight-racer field (#11384 stage 2): the player rides
     // DRIVERS[driver] — the default MARIO, the shipped 1.0/1.0 baseline —
     // and the grid fields the WHOLE rest of the roster: seven rivals in
     // rows 0-6, the way the 1992 cart fields its GP. The player takes
     // row 7: LAST, the whole race is the overtake. g.karts[0] stays the
     // player — the HUD, the camera and the end card all read index 0.
-    const karts = [mkKart({ ...DRIVERS[driver], name: 'PLAYER', isPlayer: true }, 7, course)]
-    DRIVERS.filter((_, i) => i !== driver)
+    //
+    // TIME TRIAL (#11430): solo is NOT a second engine — it is the same
+    // machine with the rivals REMOVED. One kart on row 0 (pole), no item
+    // boxes (the 1992 cart's Time Trial fields none), the hazards stay
+    // (gophers, slicks — the course is the course), and every law below
+    // (checkpoints, lap bank, finish) is the GP's own. The default stream
+    // (solo = false) is byte-identical to the pre-#11430 makeGame.
+    const karts = [mkKart({ ...DRIVERS[driver], name: 'PLAYER', isPlayer: true }, solo ? 0 : 7, course)]
+    if (!solo) DRIVERS.filter((_, i) => i !== driver)
         .forEach((d, i) => karts.push(mkKart(d, i, course)))
     return {
         tick: 0, phase: 'count', count: CFG.count, cc,
         trk: course,
         karts,
         shells: [], bananas: [],
-        boxes: course.BOXES.map((b, i) => ({ ...b, id: i, taken: 0 })),
+        boxes: solo ? [] : course.BOXES.map((b, i) => ({ ...b, id: i, taken: 0 })),
         // the burrows ride in the game state like the boxes (#11411): the
         // course says where they wait, the state says what they are doing.
         gophers: (course.GOPHERS || []).map((p) => ({

@@ -280,19 +280,38 @@ const RUNS = [
     // #10977 — the breadth law rides the eleventh park: THE VIADUCT gets its
     // own run (one run in every level — the amphitheatre's own law, #8294).
     // The viaduct's own frozen stream (viad — makeBot(0) wearing the deck
-    // law, #10977): the v5 flat cruise could NOT ride this park (its plaza
-    // steering presses turned the rider off the ten-metre band's side — the
-    // tumble at 253), so the run rides the deck law's measured line instead:
-    // the seat rolls east, launches off cap 500, FLIES THE MISSING SPAN
-    // (air 39-95), lands the pocket, climbs the standing cap 512, rides the
-    // east band and POURS OFF THE DECK'S EAST END (air 287-343) onto the
-    // towpath, then rides west past the piers' feet through the last tick —
-    // zero tumbles, the whole run on the viaduct's own ground. What the run
-    // shows is the card itself — the STAGE 18/19 · VIADUCT chip and the
-    // card's own tour (WEST GRAB / POUR ×3 / DROP MEGA ×2) ride the HUD; the
-    // mark window (60) seats the 12 frames ON the measured feature span (the
-    // east run's own law — measured, not claimed).
-    { id: 'viaduct', feature: 'THE VIADUCT — the ladder\'s eleventh park, the second level', seed: 7, stream: 'viad', ticks: 760, markFrom: 60, stage: 17 },
+    // law, #10977), RE-CUT by #11229 against the standing-steel sim: the seat
+    // (497, 0) rolls east at the cruise floor, launches off cap 500 at t=39
+    // (v 7.89) and FLIES THE MISSING SPAN UNDER THE STANDING SPAN RAIL (air
+    // 39-95 — the rail's own 6.1 rides above the arc's 5.4 start, the flight
+    // passes beneath it; a player ollies onto the rail and grinds the gap the
+    // combo climbs over instead), lands clean on the towpath in the pocket at
+    // 508.73, rolls up onto the standing cap 512 (the pocket's own law —
+    // never a trap), rides the east band (the law converges z onto the
+    // centreline) and POURS OFF THE DECK'S EAST END at t=287 (air 287-343),
+    // the flight crossing the gate's threshold bar airborne, landing
+    // bound-clamped at 528.0 between the iron gate's pylons. Zero tumbles.
+    // The tail past the landing is the bound sit the CURRENT planner's
+    // waypoints own at the park's east clamp (measured this session: x clamps
+    // at 528 while z creeps onto the baths' seat line — the frozen run's old
+    // west tail predates the current planner, and neither the gate's pylons
+    // nor its bar changes the sit: traced with each removed in turn). It sits
+    // OUTSIDE the mark window, so the sheet never shows it and the run's
+    // claim stays honest: the deck line and its flights ride in front of the
+    // critic, the STAGE 18/19 · VIADUCT chip + the card's tour (WEST GRAB /
+    // POUR ×3 / DROP MEGA ×2) ride the HUD. The mark window is a BEAT LIST,
+    // not a lattice (#11229): the 30/28 lattice put tile 4 on the cap climb
+    // (ticks 105-135) where the side lens sits inside the cap's own mass — a
+    // full-frame wall — and four consecutive tiles on the monotone east band.
+    // The list skips the wall band (95 -> 140), thins the east band to three
+    // carved marks (168/210/252, z -2.4 -> -2.3 -> -1.5, the lean between) and
+    // gives the pour five beats: lip 278, launch 292, the gate's threshold
+    // 308, late flight 324, the drop into the city 340. Every tick measured ON
+    // the ridden line (the trace's own beats). Score 0 is honest: the line
+    // rides clean — no ollie, so the drops pay no rise above launch. The
+    // open-loop replay reproduces the recorded drive tick-for-tick (0
+    // mismatches over 760).
+    { id: 'viaduct', feature: 'THE VIADUCT — the ladder\'s eleventh park, the second level', seed: 7, stream: 'viad', ticks: 760, marks: [30, 62, 95, 140, 168, 210, 252, 278, 292, 308, 324, 340], stage: 17 },
     // #11081 — the breadth law rides the twelfth park: THE BATHS gets its
     // own run (one run in every level; the recorder carried no BATHS entry
     // until this slice, the ladder's last card never ridden in front of the
@@ -400,7 +419,13 @@ const RUNS = [
 // coverage gaps differ per commit (see the run's own comment) — a 30-step
 // lattice cannot jump the gap, so the window is re-cut to a shorter, denser
 // span that stays wholly before it.
-const runMarks = (run) => Array.from({ length: 12 }, (_, i) => run.markFrom + i * (run.spacing || 30))
+// #11229 — a run may carry its own beat list (`marks`, twelve ticks): the
+// viaduct's line has a band the side lens cannot see (the cap climb, where the
+// lens sits inside the cap's own mass — the 6a5a4da sheet's tile 4 is a wall)
+// and a monotone band (the east run) that no uniform lattice can thin without
+// cutting a beat the line owns. The lattice below stays the default; the array
+// keeps the shape (twelve marks) and the re-seat mechanism untouched.
+const runMarks = (run) => run.marks ?? Array.from({ length: 12 }, (_, i) => run.markFrom + i * (run.spacing || 30))
 const patStr = (run) => STREAMS[run.stream].slice(0, run.ticks)
 
 // In-page: drive the fixed pad stream, burn nothing, sample 12 frames + the

@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, useCo
 import { dirsFrom, stickVec, STICK_TRAVEL, dpadDirs } from './virtualDir'
 import { PadContext } from './padContext'
 import { padButton, shouldUseStick, waysOf, faceLayout } from './gamepadMap'
+import { glyphPathsFor } from './padGlyphs'
 import { setStick, clearStick } from '../utils/padState'
 import { methodOf, press, release, setStickVec, clearHeld } from '../utils/onePad'
 import { actionCodeAt } from './actionHit'
@@ -34,6 +35,24 @@ const IconBolt = ({ s }) => (
         <path d="M13 2 4.5 13.5H10L9 22l8.5-11.5H12L13 2z" />
     </svg>
 )
+
+// #11428 — the A face wears the verb's glyph (look page:
+// docs/art/pad-verb-glyphs.md). FIRE keeps its flame; a mapped verb wears its
+// glyph from padGlyphs.js (pure path data, vpadcheck-pinned); an unmapped
+// verb — a live situational verb, a future label — renders null and the face
+// goes word-only, so the glass set never says what is not true.
+const AGlyph = ({ verb, s }) => {
+    if (verb === 'FIRE') return <span className="text-white/90"><IconFire s={s} /></span>
+    const paths = glyphPathsFor(verb)
+    if (!paths) return null
+    return (
+        <span className="text-white/90">
+            <svg width={s} height={s} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                {paths.map((d, i) => <path key={i} d={d} />)}
+            </svg>
+        </span>
+    )
+}
 
 // #439: how far (px) a touch must travel before it is a swipe that sets a
 // direction. Below this a touch is a tap (tap-to-start keeps its own meaning).
@@ -1754,7 +1773,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                                 )}
                                 {showA && (
                                     <div ref={aBtnRef} data-vc="a" data-key="Space" style={btnStyle} className={`${actBase} ${isHeld('Space') ? 'bg-red-400/40 ring-white/90 scale-95 brightness-150' : 'bg-red-500/25 ring-white/60'}`}>
-                                        <span className="text-white/90">{<IconFire s={Math.round(sz.btn * ICON_F)} />}</span>
+                                        <AGlyph verb={aLabelLive} s={Math.round(sz.btn * ICON_F)} />
                                         <span className="text-white font-bold leading-none" style={{ fontSize: sz.font(aLabelLive.length) }}>{aLabelLive}</span>
                                     </div>
                                 )}
@@ -1783,7 +1802,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                         )}
                         {showA && (
                             <div ref={aBtnRef} data-vc="a" data-key="Space" style={btnStyle} className={`${actBase} ${isHeld('Space') ? 'bg-red-400/40 ring-white/90 scale-95 brightness-150' : 'bg-red-500/25 ring-white/60'}`}>
-                                <span className="text-white/90">{<IconFire s={Math.round(sz.btn * ICON_F)} />}</span>
+                                <AGlyph verb={aLabelLive} s={Math.round(sz.btn * ICON_F)} />
                                 <span className="text-white font-bold leading-none" style={{ fontSize: sz.font(aLabelLive.length) }}>{aLabelLive}</span>
                             </div>
                         )}

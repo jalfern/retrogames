@@ -228,8 +228,10 @@ console.log('— course three: GHOST VALLEY 1 (the same data audit) —')
 
 const race = (opts = {}) => {
     // #11343: the same autopilot races whichever course is asked for; the
-    // default IS the proven MARIO stream (makeGame() with no arguments)
-    const g = makeGame(opts.cc ?? 1, opts.course || TRACK)
+    // default IS the proven MARIO stream (makeGame() with no arguments).
+    // #11430: opts.solo strips the field for the TIME TRIAL proof — same
+    // brain, same laws, rivals removed.
+    const g = makeGame(opts.cc ?? 1, opts.course || TRACK, opts.driver ?? 0, !!opts.solo)
     if (opts.noBoxes) g.boxes = []
     let t = 0
     while (!g.end && t < 60 * 150) { step(g, decide(g)); t++ }
@@ -275,6 +277,33 @@ console.log('— course three: GHOST VALLEY 1 (the same autopilot wins) —')
     const gvSlack = race({ course: GHOST, noBoxes: true })
     check('GHOST slack: still wins with ZERO item boxes', gvSlack.g.end === 'win' && gvSlack.g.karts[0].place === 1,
         `${gvSlack.g.end} in ${fmtTime(gvSlack.g.karts[0].finishT)}`)
+}
+
+// #11430: TIME TRIAL — the field with the rivals REMOVED, not a second
+// engine. The same machine, the same autopilot, the same lap law: one kart
+// on pole, no item boxes, hazards still riding the course, and the run
+// still hashes for hash.
+console.log('— TIME TRIAL (#11430): solo is the field minus the rivals —')
+{
+    const sg = makeGame(1, TRACK, 0, true)
+    check('solo field: ONE kart, the player, on pole', sg.karts.length === 1 && sg.karts[0].isPlayer && sg.karts[0].place === 1,
+        `${sg.karts.length} kart(s)`)
+    check('solo fields NO item boxes (the 1992 cart\'s TT has none)', sg.boxes.length === 0)
+    check('solo keeps the hazards (gophers ride the course)', sg.gophers.length === (TRACK.GOPHERS || []).length,
+        `${sg.gophers.length} burrows`)
+    // determinism: the solo stream is the GP stream's own law — same input,
+    // same hash, twice over
+    const sa = makeGame(1, TRACK, 0, true); const sb = makeGame(1, TRACK, 0, true)
+    for (let i = 0; i < 900; i++) { step(sa, decide(sa)); step(sb, decide(sb)) }
+    check('solo stream is deterministic (hash-identical)', stateHash(sa) === stateHash(sb), stateHash(sa))
+    // and the proof that matters: the SAME brain wins the solo run under
+    // the SAME lap law — five clean laps, checkered flag, place 1.
+    const tr = race({ solo: true })
+    const trP = tr.g.karts[0]
+    check('TIME TRIAL: solo autopilot WINS 5 laps', tr.g.end === 'win' && trP.place === 1 && trP.lap === 5,
+        `${tr.g.end} in ${fmtTime(trP.finishT)}`)
+    check('TT race length sane (40-150 s)', trP.finishT > 60 * 40 && trP.finishT < 60 * 150, fmtTime(trP.finishT))
+    check('TT records five clean laps', trP.lapTimes.length === 5 && trP.lapTimes.every((x) => x > 300))
 }
 
 console.log('— the pack (it must be a RACE, not a victory lap) —')
@@ -457,16 +486,18 @@ console.log('— rules (proven by state, not prose) —')
     // #7027 gap 2 — the engine voice, the one continuous sound the cabinet
     // always carries. The headless sim cannot hear, so this pins the
     // renderer recipe: a sawtooth retriggered every 5 ticks while live,
-    // pitch 46 + v*7.5 Hz (spools from the GO launch, rides boost
+    // pitch voice + v*7.5 Hz (spools from the GO launch, rides boost
     // overspeed, bogs on grass), 0.03 quiet enough to sit under every
-    // event tone (0.08-0.14). Red-proven: breaking the pitch expression
-    // or the live gate drops this pin.
+    // event tone (0.08-0.14). #11411: the base is the driver's weight-class
+    // voice off the DRIVERS table (the kart carries it through the
+    // makeGame spread) — the recipe's other clauses stand. Red-proven:
+    // breaking the pitch expression or the live gate drops this pin.
     const jsxEng = readFileSync(new URL('../src/games/MarioKart/index.jsx', import.meta.url), 'utf8')
     const engFound = /if \(live && g\.tick % 5 === 0 && g\.karts\[0\]\.v > 0\.6\)/.test(jsxEng) &&
-        /audioController\.playTone\(46 \+ g\.karts\[0\]\.v \* 7\.5, 0\.09, 'sawtooth', 0\.03\)/.test(jsxEng)
-    check('the engine voice is a live-gated v-pitched sawtooth retrigger (#7027)',
+        /audioController\.playTone\(g\.karts\[0\]\.voice \+ g\.karts\[0\]\.v \* 7\.5, 0\.09, 'sawtooth', 0\.03\)/.test(jsxEng)
+    check('the engine voice is a live-gated weight-class-pitched sawtooth retrigger (#7027, #11411)',
         engFound,
-        engFound ? 'recipe: 5-tick sawtooth, 46 + v*7.5 Hz, 0.03 under event tones' : 'engine voice wiring not found in index.jsx')
+        engFound ? 'recipe: 5-tick sawtooth, DRIVERS voice + v*7.5 Hz, 0.03 under event tones' : 'engine voice wiring not found in index.jsx')
 }
 {
     // #7046 gap 1 — the rocket presentation. The sim only says the rocket
@@ -1738,6 +1769,19 @@ console.log('— the driver\'s seat (#11384) —')
         DRIVERS[4].topMul === Math.max(...tops) && DRIVERS[4].accMul === Math.min(...accs)
         && DRIVERS[7].topMul === Math.min(...tops) && DRIVERS[7].accMul === Math.max(...accs),
         `BOWSER ${DRIVERS[4].topMul}/${DRIVERS[4].accMul} TOAD ${DRIVERS[7].topMul}/${DRIVERS[7].accMul}`)
+    // the engine voice class (#11411): the weight class also sets the
+    // engine note's base — one table (DRIVERS), and BOTH the note (index.jsx
+    // reads the player kart's voice, which rides the makeGame spread) and
+    // the select screen's stat bars read these same rows. Heavier lugs
+    // deeper, lighter revs higher; the extremes are the extremes.
+    const voices = DRIVERS.map((d) => d.voice)
+    check('every driver carries a bounded engine voice (40..55 Hz)',
+        voices.every((v) => Number.isFinite(v) && v >= 40 && v <= 55),
+        `voice ${Math.min(...voices)}..${Math.max(...voices)} Hz`)
+    check('the engine voice tracks the weight class — heavier is deeper (#11411)',
+        [...DRIVERS].sort((a, b) => a.topMul - b.topMul)
+            .every((d, i, byTop) => i === 0 || d.voice <= byTop[i - 1].voice),
+        [...DRIVERS].sort((a, b) => a.topMul - b.topMul).map((d) => `${d.name}:${d.voice}`).join(' '))
     // MARIO at 1.0/1.0 is the shipped baseline: the default player's physics
     // never moved — the certified streams re-pinned on the GRID, not the driver
     check('the default driver is MARIO at the 1.0/1.0 baseline',
@@ -1762,6 +1806,13 @@ console.log('— the driver\'s seat (#11384) —')
         && g7.karts[0].accMul === 1.11 && g7.karts[0].color === 'toad'
         && g7.karts.slice(1).map((k) => k.name).join(',') === 'MARIO,LUIGI,YOSHI,PEACH,BOWSER,DK JR.,KOOPA',
         g7.karts.map((k) => k.name).join(','))
+    // the voice rides the spread (#11411): the note reads g.karts[0].voice,
+    // so the picked driver's column must land on the player kart — the
+    // default MARIO, the heaviest BOWSER and the lightest TOAD measured.
+    const gBowser = makeGame(1, TRACK, 4)
+    check('the player kart carries the picked driver\'s engine voice (#11411)',
+        g0.karts[0].voice === 46 && gBowser.karts[0].voice === 43 && g7.karts[0].voice === 50,
+        `MARIO ${g0.karts[0].voice} BOWSER ${gBowser.karts[0].voice} TOAD ${g7.karts[0].voice}`)
     check('every driver fields the same eight-kart grid',
         [0, 1, 2, 3, 4, 5, 6, 7].every((d) => {
             const gd = makeGame(1, TRACK, d)
@@ -1863,9 +1914,18 @@ console.log('— the driver\'s seat (#11384) —')
         && /TAP A DRIVER TO RACE/.test(jsx) && /const driverCardRects = \(W\) =>/.test(jsx),
         'drawDriver + driverCardRects')
     check('the race runs the chosen driver (and the ghost with it)',
-        /makeGame\(demo \? 1 : st\.cc, demo \? COURSES\[0\] : COURSES\[st\.course\], demo \? 0 : st\.driver\)/.test(jsx)
-        && /makeGame\(st\.cc, COURSES\[st\.course\], st\.driver\)/.test(jsx),
+        /makeGame\(demo \? 1 : st\.cc, demo \? COURSES\[0\] : COURSES\[st\.course\], demo \? 0 : st\.driver, solo\)/.test(jsx)
+        && /makeGame\(st\.cc, COURSES\[st\.course\], st\.driver\) : null/.test(jsx),
         'resetTo + gGhost')
+    // #11430: TIME TRIAL is the same makeGame with the field stripped — the
+    // mode rides resetTo into the sim, the finish banks the board, and the
+    // hooks expose the mode so the browser suite can drive it.
+    check('#11430: TIME TRIAL rides the same machine (solo field + board + hooks)',
+        /const solo = !demo && st\.mode === 'tt'/.test(jsx)
+        && /st\.ttNew = ttRecord\(ev\.t, g\.cc, g\.trk\.name\)/.test(jsx)
+        && /mode: \(\) => st\.mode/.test(jsx)
+        && /const modeRects = \(W\) =>/.test(jsx),
+        'resetTo solo + ttRecord + modeRects + hooks')
     check('the driver screen is a menu: no race HUD under the cards',
         /st\.screen !== 'select' && st\.screen !== 'driver'/.test(jsx), 'drawHud gate')
     check('the seat\'s actuator laws: arrows/1-8 pick, Y races AND watches, tap races THAT driver',

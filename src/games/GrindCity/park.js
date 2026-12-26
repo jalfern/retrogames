@@ -1907,7 +1907,22 @@ export const CAMPUS2_RAILS = [
     { id: 'campus-steps-lip', ax: 606, ay: 3.12, az: -1.5, bx: 613, by: 3.12, bz: -1.5, kind: 'coping' },
 ]
 
-export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS, ...LINE_LINKS, ...CREST_RAILS, ...SPEEDWAY_RAILS, ...STAGE_RAILS, ...BATHS_RAILS, ...CAMPUS_RAILS, ...AMPHI_RAILS, ...CAMPUS2_RAILS]
+// #11229 — THE VIADUCT's standing steel: the SPAN RAIL cap-to-cap over the
+// missing span — the crest cap-chain's own law (#10853, 0.7 over each cap's
+// top), the standing line the gap hangs on: fly it (the launch's arc passes
+// under) or ollie onto the rail and grind the gap the combo climbs over (the
+// reference set's continuous-line bar). And the GATE THRESHOLD — the campus
+// gate bar's own law (#11273, "the steel every line ends over"): across the
+// towpath at the iron gate's mouth, 0.72 over the flat, the pylons' 0.6 fades
+// clear at both ends, the pour's flight crossing it airborne on the landing.
+// Appended LAST into RAILS after CAMPUS2_RAILS so every stored grind.ri index
+// rides untouched (the stage rail's own precedent).
+export const VIAD2_RAILS = [
+    { id: 'viad-span-rail', ax: 500.6, ay: 6.1, az: 0, bx: 511.4, by: 6.1, bz: 0, kind: 'rail' },
+    { id: 'viad-gate-bar', ax: 527.4, ay: 0.72, az: -6, bx: 527.4, by: 0.72, bz: 6, kind: 'rail' },
+]
+
+export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS, ...LINE_LINKS, ...CREST_RAILS, ...SPEEDWAY_RAILS, ...STAGE_RAILS, ...BATHS_RAILS, ...CAMPUS_RAILS, ...AMPHI_RAILS, ...CAMPUS2_RAILS, ...VIAD2_RAILS]
 
 // #10977 — THE VIADUCT: the eleventh park, east of the amphitheatre. The
 // amphitheatre's edge (480) is the seam; the park's first term (the ramp's
@@ -1963,6 +1978,18 @@ export const SPAN11 = { x0: 500, x1: 512 }
 export const PIERS11 = [494, 500, 512, 518, 524].map((c) => ({
     x0: c - 1.2, x1: c + 1.2, z0: -7, z1: 7, h: 5.4,
 }))
+
+// #11229 — THE IRON GATE: Jon's 2026-12-25 look, verbatim: "The Viaduct, the
+// Amphitheatre and the Speedway open on flat, empty concrete out to the
+// horizon. Nothing to grind, jump or ride toward is in view." The slice's
+// answer at the head of the axis: two crisp iron pylons standing on cap 524's
+// shelf flanking the pour-off (x 523.0..525.2, legs z ±5.4..7.6 — clear of the
+// deck band's own ±5 so the pour's lip keeps its full width), footing 0 to
+// h 11.0 (5.6 above the deck): the silhouette at the end of the axis 26 m from
+// the seat, the portal the pour rides through and down into the city below.
+// The house law's own boxes (the 0.6 fade, the max() compose over the cap) —
+// nothing is a prop the physics cannot read.
+export const GATE11 = { x0: 523.0, x1: 525.2, h: 11.0, zN0: -7.6, zN1: -5.4, zS0: 5.4, zS1: 7.6 }
 
 // #11081 — THE BATHS: the twelfth park, east of the viaduct. The viaduct's
 // edge (528) is the seam; the park's first term (the pool's west wall) starts
@@ -2366,6 +2393,19 @@ export function park11Height(x, z) {
         if (x > p.x0 - 0.6 && x < p.x1 + 0.6 && z > p.z0 - 0.6 && z < p.z1 + 0.6) {
             h = Math.max(h, p.h * band(x, p.x0 - 0.6, p.x0, p.x1, p.x1 + 0.6) *
                 band(z, p.z0 - 0.6, p.z0, p.z1, p.z1 + 0.6))
+        }
+    }
+    // #11229 — the iron gate: two crisp pylons on cap 524's shelf flanking the
+    // pour-off (the campus gatehouse's own law, #11273 — towers flanking the
+    // line's threshold; here steel at the deck's end, footing 0 to 11.0). The
+    // legs stand clear of the deck band's ±5 so the pour's lip keeps its full
+    // width; max() composes them over the cap's own 5.4.
+    if (x > GATE11.x0 - 0.6 && x < GATE11.x1 + 0.6) {
+        for (const [z0, z1] of [[GATE11.zN0, GATE11.zN1], [GATE11.zS0, GATE11.zS1]]) {
+            if (z > z0 - 0.6 && z < z1 + 0.6) {
+                h = Math.max(h, GATE11.h * band(x, GATE11.x0 - 0.6, GATE11.x0, GATE11.x1, GATE11.x1 + 0.6) *
+                    band(z, z0 - 0.6, z0, z1, z1 + 0.6))
+            }
         }
     }
     return h

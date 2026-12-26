@@ -1881,8 +1881,14 @@ export const VIAD_LOOK = {
     // the overcast's light: a cool white sun with no colour (never the
     // plaza's gold, the speedway's white noon, the amphitheatre's amber),
     // the white lid above, wet-street grey below — the viaduct's signature.
-    sunTint: 0xe2e6e8, sunIntensity: 2.2,
-    hemiSky: 0xcfd4d6, hemiGround: 0x8e9193, hemiIntensity: 1.3,
+    // #11229 resumption: overcast still, but WITH a direction — the critic
+    // named flat light three times (environmental fidelity and lighting): the
+    // strike is raised and the sky-fill lowered so cast shadows read on the
+    // deck and the iron's own shade lands. The cool white identity is
+    // untouched; only its contrast changes (the baths' own note says it: a
+    // sky with no direction reads as paper).
+    sunTint: 0xe2e6e8, sunIntensity: 2.8,
+    hemiSky: 0xcfd4d6, hemiGround: 0x8e9193, hemiIntensity: 1.0,
 }
 
 // #11081 — THE BATHS's look: the hour of long shadows. Late-afternoon raking

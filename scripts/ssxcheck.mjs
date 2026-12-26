@@ -3088,5 +3088,37 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         src.includes('streakHalfWidth(d.z, st.ink ? st.ink.size : 0.5)'))
 }
 
+// ---- #11433: the bass-floor gate — a bail or a dropped place keeps the bass
+// line alone; clean riding brings the full mix back (SSX1's mix law) ----
+{
+    const ac = readFileSync(join(SRC_DIR, 'utils', 'AudioController.js'), 'utf8')
+    const src = readFileSync(join(SRC_DIR, 'games', 'SSX', 'index.jsx'), 'utf8')
+    ok('#11433 the bed opens at full mix and books a floor the game can ease',
+        ac.includes('vibrato: null, lift: 0, floor: 1 }')
+        && ac.includes('setMusicFloor(level)')
+        && ac.includes('this.music.floor = Math.min(1, level)'))
+    ok('#11433 at floor 0 only the bass line sounds — lead/mid/lift/perc skipped, bass never gated',
+        ac.includes('const full = m.floor > 0.02')
+        && ac.includes('if (ln && full)')
+        && ac.includes('if (mn && full)')
+        && ac.includes('if (lv && full && m.lift > 0)')
+        && ac.includes('if (pv && full)')
+        && ac.includes('if (bn) this._note(f(bn)'))
+    ok('#11433 the skipped grid stays byte-identical (nextTime advances whether or not a note sounds)',
+        ac.includes('m.nextTime += m.stepDur')
+        && ac.includes('m.step++'))
+    ok('#11433 _musicState reports the floor so a browser leg can prove it',
+        ac.includes('floor: this.music ? this.music.floor : 1'))
+    ok('#11433 a bail holds the floor for ~3.5 s; a place outside the top-3 holds it too',
+        src.includes('musicFloorT = 3500')
+        && src.includes('musicFloorT > 0 || p.place > 3 ? 0 : 1'))
+    ok('#11433 the floor eases down fast and back up slow, and rides the bed every frame',
+        src.includes('musicFloor - ft / 400')
+        && src.includes('musicFloor + ft / 2500')
+        && src.includes('audioController.setMusicFloor(musicFloor)'))
+    ok('#11433 every ride opens with the full mix — no floor rides across the handoff',
+        src.includes('musicFloor = 1; musicFloorT = 0'))
+}
+
 console.log(`\n${pass}/${pass + fail} ${fail ? 'FAILURES: ' + fail : 'PASS'}`)
 process.exit(fail ? 1 : 0)

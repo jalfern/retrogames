@@ -25,7 +25,7 @@
 // so a district's palette tints the texture's own speckle and joints with
 // it: brick reads brick, not red concrete.
 
-import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, LOT_LOOK, TERMINAL_LOOK, YARDS_LOOK, CREST_LOOK, SPEEDWAY_LOOK, AMPH_LOOK, BATHS_LOOK, CAMPUS_LOOK, COMMONS_WALKERS } from './ambience.js'
+import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, LOT_LOOK, TERMINAL_LOOK, YARDS_LOOK, CREST_LOOK, SPEEDWAY_LOOK, AMPH_LOOK, VIAD_LOOK, BATHS_LOOK, CAMPUS_LOOK, COMMONS_WALKERS } from './ambience.js'
 import {
     RAILS, railClosest,
     SPOT, LEDGE_Y, LEDGE4, SHELF3, DECK5, CURB5, BANK2, BERM4, MOUND5, RAMP5,
@@ -600,13 +600,24 @@ export const STEEL_FINISH = {
     // as the block's own trim, the deck rail as the dorm's iron), the cap the
     // academy's gold (the banner's own)
     campus:     { bar: { color: 0x4a5a48, roughness: 0.52, metalness: 0.48 }, coping: { color: 0xd0cab8, roughness: 0.66, metalness: 0.12 }, cap: 0xc8a84a },
+    // #11229 — the viaduct's steel: weathered iron, the gate's own metal one
+    // step lighter, caps the same pale iron as the east's coping. The span
+    // rail stood outside every mapped footprint, so districtAt fell it back
+    // to the plaza and its latch-point caps wore the plaza's signal yellow —
+    // stray dots on an otherwise muted sheet (the 852eac3/30ab40f sheets).
+    viaduct:    { bar: { color: 0x565c62, roughness: 0.52, metalness: 0.55 }, coping: { color: 0x666c72, roughness: 0.55, metalness: 0.45 }, cap: 0xb9c0c4 },
 }
 
 // steelFor — the finish table's entry for a rail: its district's bar/coping
 // material colors + cap. The kind picks bar vs coping paint; the terminal's
 // row is byte-identical to the current single material (#8820 untouched).
 export function steelFor(rail) {
-    const key = districtAt((rail.ax + rail.bx) / 2, (rail.az + rail.bz) / 2)
+    const mx = (rail.ax + rail.bx) / 2, mz = (rail.az + rail.bz) / 2
+    let key = districtAt(mx, mz)
+    // #11229 — the viaduct's steel is its own: inside the look's footprint the
+    // rail wears the viaduct's iron, not the plaza default districtAt falls
+    // back to outside every mapped footprint (the span rail's yellow caps)
+    if (key === 'plaza' && mx >= VIAD_LOOK.footprint.x0 && mx < VIAD_LOOK.footprint.x1 && mz > VIAD_LOOK.footprint.z0 && mz < VIAD_LOOK.footprint.z1) key = 'viaduct'
     const f = STEEL_FINISH[key] || STEEL_FINISH.plaza
     return { key, bar: f.bar, coping: f.coping, cap: f.cap }
 }

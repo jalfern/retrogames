@@ -571,6 +571,91 @@ const ghostCourse = await page.evaluate(() => window.__kartTest.course())
 r.check('tapping the GHOST card races GHOST VALLEY 1 (#11165 item 3)',
     s.screen === 'race' && ghostCourse === 2, `screen ${s.screen} course ${ghostCourse}`)
 
+// ============ #11430: TIME TRIAL — the field with the rivals removed ============
+// Same law as the rest of this file: real taps and real keys only. A fresh
+// mount on a CLEAN board (no ttRecords, ghost forced ON so the leg also
+// proves the ghost rides the GP only), the mode strip flipped by BOTH
+// actuators (the phone's tap on the tab, the keyboard's M), the solo race
+// itself, and the end card as the cart's board: top five, fresh run flagged.
+await page.goto(URL, { waitUntil: 'load' })
+await page.waitForFunction(() => !!window.__kartTest, { timeout: 15000 })
+await page.evaluate(() => { localStorage.removeItem('arcade.kart.ttRecords'); localStorage.setItem('arcade.kart.ghost', '1') })
+await page.reload({ waitUntil: 'load' })
+await page.waitForFunction(() => !!window.__kartTest, { timeout: 15000 })
+const tcbox = await (await page.$('canvas')).boundingBox()
+// the mode strip's geometry, mirrored from modeRects(W) in index.jsx
+const tapMode = async (i) => {
+    const wh = await page.evaluate(() => { const c = document.querySelector('canvas'); return { W: c.width, H: c.height } })
+    const w1 = 56; const w2 = 72; const gap = 10
+    const x0 = Math.round((wh.W - (w1 + w2 + gap)) / 2)
+    const rc = i === 0 ? { x: x0, w: w1 } : { x: x0 + w1 + gap, w: w2 }
+    await page.mouse.click(tcbox.x + ((rc.x + rc.w / 2) / wh.W) * tcbox.width, tcbox.y + (68 / wh.H) * tcbox.height)
+}
+await page.mouse.click(tcbox.x + tcbox.width / 2, tcbox.y + tcbox.height / 2)
+await page.waitForTimeout(500)
+r.check('TT leg: a real TAP opens the select', (await state()).screen === 'select', `screen ${(await state()).screen}`)
+await tapMode(1)
+await page.waitForTimeout(300)
+const ttMode1 = await page.evaluate(() => window.__kartTest.mode())
+r.check('tapping the TIME TRIAL tab flips the mode (and stays on the select)',
+    ttMode1 === 'tt' && (await state()).screen === 'select', `mode ${ttMode1}`)
+await page.keyboard.press('KeyM')
+await page.waitForTimeout(250)
+const ttMode2 = await page.evaluate(() => window.__kartTest.mode())
+r.check('M flips the mode back to GP (the keyboard actuator)', ttMode2 === 'gp', `mode ${ttMode2}`)
+await page.keyboard.press('KeyM')
+await page.waitForTimeout(250)
+await tapCard(0)
+await page.waitForTimeout(400)
+r.check('TT leg: the course card walks to the driver\'s seat with the mode carried',
+    (await state()).screen === 'driver' && (await page.evaluate(() => window.__kartTest.mode())) === 'tt', `screen ${(await state()).screen}`)
+await tapDriverCard(0)
+await page.waitForTimeout(600)
+const ttRace = await page.evaluate(() => {
+    const g = window.__kartTest.game()
+    return { screen: window.__kartTest.screen(), karts: g.karts.length, boxes: g.boxes.length, gophers: g.gophers.length,
+        ghost: window.__kartTest.ghostGame() ? 1 : 0, place: g.karts[0].place }
+})
+r.check('TIME TRIAL races the SOLO field: one kart, no boxes, hazards kept',
+    ttRace.screen === 'race' && ttRace.karts === 1 && ttRace.boxes === 0 && ttRace.gophers > 0 && ttRace.place === 1,
+    JSON.stringify(ttRace))
+r.check('the ghost rides the GP only — a TT with the flag ON spawns no phantom', ttRace.ghost === 0, `ghost ${ttRace.ghost}`)
+// drive it for real: the countdown is 190 ticks (~3.2 s), so the gas lands
+// AFTER GO — the kart must move under real keys
+await page.waitForTimeout(3600)
+await page.keyboard.down('ArrowUp')
+await page.waitForTimeout(2000)
+const ttV = await page.evaluate(() => window.__kartTest.game().karts[0].v)
+await page.keyboard.up('ArrowUp')
+r.check('the solo kart drives under real keys (v > 0.5)', ttV > 0.5, `v ${ttV.toFixed(2)}`)
+await page.evaluate(() => window.__kartTest.finishNow())
+await page.waitForTimeout(500)
+const ttCard = await page.evaluate(() => ({
+    screen: window.__kartTest.screen(), ttNew: window.__kartTest.ttNew(),
+    board: window.__kartTest.ttBoard(),
+    stored: JSON.parse(localStorage.getItem('arcade.kart.ttRecords') || 'null'),
+}))
+r.check('the TT end card is the board: fresh run flagged on row 1, banked to localStorage',
+    ttCard.screen === 'end' && ttCard.ttNew === 0 && ttCard.board.length === 1 && !!ttCard.stored,
+    JSON.stringify(ttCard))
+// a second, FASTER run must stack on the board (persistence across runs)
+await page.keyboard.press('KeyX')
+await page.waitForTimeout(400)
+await page.mouse.click(tcbox.x + tcbox.width / 2, tcbox.y + tcbox.height / 2)
+await page.waitForTimeout(400)
+await tapCard(0)
+await page.waitForTimeout(300)
+await tapDriverCard(0)
+await page.waitForTimeout(600)
+await page.evaluate(() => window.__kartTest.finishNow())
+await page.waitForTimeout(500)
+const ttCard2 = await page.evaluate(() => ({ ttNew: window.__kartTest.ttNew(), board: window.__kartTest.ttBoard() }))
+r.check('a faster second run takes row 1 and the board keeps both, sorted',
+    ttCard2.ttNew === 0 && ttCard2.board.length === 2 && ttCard2.board[0] < ttCard2.board[1],
+    JSON.stringify(ttCard2))
+await page.keyboard.press('KeyX')
+await page.waitForTimeout(300)
+
 // the same race on a desktop box: the touchpad must stay away — the finding
 // was a D-pad and A/B buttons floating over the page at 1280x800.
 const desk = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 })

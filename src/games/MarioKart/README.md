@@ -231,6 +231,18 @@ art.js — paints both the bank and the card) over two stat bars: TOP (the
 road cap the class rides) and ACC (the engine it brings), normalized over
 the roster's own span.
 
+The engine voice reads the class too (#11411): every `DRIVERS` row carries
+a `voice` column — the engine note's base (BOWSER lugs at 43 Hz, TOAD
+revs at 50, MARIO's 46 is the shipped baseline) — and the cabinet's
+continuous sawtooth reads the player kart's `voice` (it rides the
+makeGame spread), so the heavies sound deeper and the lightweights higher.
+ONE table, two readers: the note and the stat bars both read `DRIVERS` —
+no parallel voice bank to drift from the stats (the DRIVER_COLORS
+single-table law). The spool recipe is untouched — 5-tick sawtooth,
+`v * 7.5` Hz, 0.03 under the event tones — #7027's source pin re-pinned
+to the new base, not re-rolled; `stateHash` never mixed the column, so
+the certified streams stay byte-identical.
+
 ### The field of eight (stage 2)
 
 The player rides row 7 — LAST, the whole race is the overtake — and the
@@ -273,6 +285,42 @@ stains the way it steps around peels, and MARIO slack flipped from lose
 to win. The CC-ladder run carries the centerline law for the same
 reason: row 7 sits on a curve, and without the steer the FASTER class
 digs into the kerb first — the surface cap, not the engine, reads slower.
+
+## Time Trial (#11430)
+
+The 1992 cart's second mode is NOT a second engine — it is the same
+machine with the rivals REMOVED. `makeGame(cc, course, driver, solo)`
+grows an optional fourth argument: `solo` fields ONE kart (the player,
+row 0 — pole, because there is no one to overtake), NO item boxes (the
+cart's Time Trial fields none, so the HUD's item slot stays a bare
+frame — a "?" would promise a pickup that can never come), and the
+hazards stay (gophers, slicks — the course is the course). Every law
+below `makeGame` (checkpoints, the lap bank, the finish, the events) is
+the GP's own, and the default stream (`solo = false`) is byte-identical
+to the pre-#11430 field — the sim law holds without a second code path.
+
+The renderer carries the mode: `st.mode` ('gp' | 'tt'), picked on the
+course select by the mode strip (two tabs above the cards; ↑/↓ or M on
+the keyboard, a tap on the tab on the phone — the flip is a PICK, so it
+sits above the any-key-walks-on law and never races anything).
+`resetTo('race')` passes `solo` into the sim; the ghost stays GP-only
+(it is the certified GP line — a TT run rides against the clock and the
+board, not a phantom).
+
+Records follow the #11165 classTimes law exactly: a 50cc run is not a
+150cc run, so the board is per ENGINE CLASS and per course. One key,
+`arcade.kart.ttRecords`, shaped `{ [cc]: { [courseName]: [ticks] } }`,
+top five per column, banked on the live `end` event (which fires exactly
+once per run — `step()` sets `g.end` and returns early after). The end
+card's TT branch is the cart's board, not a standings table: finish time
+and course over the top five, gold leader, the fresh run's row flagged
+NEW! and blinking white/orange, "OUT OF THE TOP FIVE" when the run stays
+off the board. Draw-only; the sim still freezes at `g.end`.
+
+The HUD drops the place chip in TT (there is no place to read — the lap
+panel and speed bar own the corner). Attract and menu backdrops keep the
+shipped GP demo. Test hooks: `__kartTest.mode()/setMode()`, `ttBoard()`,
+`ttNew()`; `resetSim` respects the mode.
 
 ## Gates
 
@@ -366,9 +414,11 @@ digs into the kerb first — the surface cap, not the engine, reads slower.
   proven 5th and the very back — see "The driver's seat" above). DAISY
   stays off the roster (not on the 1992 cart's eight; her palette stays
   in the bank, unused).
-- **GP only** (scout round 1): no TIME TRIAL with per-course records (the
-  original shows the top five), no two-player MATCH RACE / split screen (Jon's
-  ruling: a desktop keyboard option), no BATTLE mode (balloons).
+- ~~**GP only**~~ **PARTLY CLOSED by #11430**: TIME TRIAL ships — the solo
+  field (rivals removed, no item boxes, hazards kept), per-class per-course
+  top-five records with the fresh run flagged on the end-card board (see
+  "Time Trial" above). Still waits: two-player MATCH RACE / split screen
+  (Jon's ruling: a desktop keyboard option), no BATTLE mode (balloons).
 - **The circuit is inert asphalt** (scout round 1): the original's courses
   carry hazards — ~~oil slicks that spin you out~~ **CLOSED by #11165 item
   6** (four stains ride MARIO CIRCUIT — see "The oil slicks" above), ~~gophers
