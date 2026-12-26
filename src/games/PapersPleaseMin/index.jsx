@@ -19,7 +19,7 @@ import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../..
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import { decide, RULES, dfmt, dshow, isAdult, stampLines, wrapQuote } from './rules.js'
-import { CW, CHS, STRIP_H, WALL, SCALE, PORTRAIT, PAPERS, ID, STAMP, PHOTO, PHOTO_TINT, PHOTO_ZOOM, CLOCK, SLIP, RENT, PAYFX, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, FRISK, ASK, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, NOTICE, SEIZE, DETAIN, CHAR, DRAG, HOME, fitScale, wallRows, bulletinRows, noticeRect } from './layout.js'
+import { CW, CHS, STRIP_H, WALL, SCALE, PORTRAIT, PAPERS, ID, STAMP, PHOTO, PHOTO_TINT, PHOTO_ZOOM, CLOCK, SLIP, RENT, PAYFX, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, FRISK, ASK, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, NOTICE, SEIZE, DETAIN, CHAR, DRAG, HOME, SLIDE, POCKET, WATCH, fitScale, wallRows, bulletinRows, noticeRect } from './layout.js'
 
 const SIM_MS = 1000 / 60
 
@@ -225,6 +225,11 @@ const PapersPleaseMinGame = () => {
         // #1968 THE WAGE FLICKER — decor only (like settle/banner): the sim
         // never sees it, so determinism and every replay pin stand untouched.
         let payFx = 0
+        let noteSlide = null     // #11393 the offer's travel: the note crosses before the field speaks
+        let takeIntent = false   // #11393 a take pressed mid-slide is buffered, not lost
+        let pocket = null        // #11393 the glove's beat: cross, close, withdraw
+        let watchFx = 0          // #11393 the Ministry's rim: the third accept is seen, not just stated
+        let nodFx = 0            // #11393 the entrant's nod after the deal
         let demoScript = null, demoAt = 0, demoWait = 0, demoSeed = 0
         const evLog = []
         // #1637 WATCH — seat the perfect inspector paperscheck proves survives
@@ -275,6 +280,11 @@ const PapersPleaseMinGame = () => {
             if (wn) {
                 banner = { text: wn.why, sub: 'ONE MORE ACCEPTANCE — THE HAND ON THE SHOULDER', ticks: 220 }
                 audioController.playSweep(135, 60, 0.5, 'sawtooth', 0.08)
+                // #11393 THE GAZE — the count gets its own beat: the rim and the
+                // held-breath dim ride WATCH's window, and a thin note sits over
+                // the wail so the warning is heard as being watched, not read.
+                watchFx = WATCH.ticks
+                audioController.playTone(311, 0.35, 'sine', 0.035)
             }
             if (cl && cl.missed > 0) {
                 banner = { text: 'GATE CLOSED', sub: `${cl.missed} TURNED AWAY — DOCKED ${CFG.MISS_DOCK * cl.missed}`, ticks: 220 }
@@ -317,6 +327,7 @@ const PapersPleaseMinGame = () => {
             // the booth's duty are separate debts.
             if (action === 'take') { doTake(); return }
             search = null; searchPin = null; askBeat = null // #11296 a ruling cuts the answer short
+            noteSlide = null; takeIntent = false; pocket = null; nodFx = 0 // #11393 the head leaves — its money beats leave with it
             const judgedNow = current(gs)                  // the head whose papers the stamp lands on
             const stamped = judgedNow.applicant.person     // stamp the papers YOU just judged
             const before = gs.strikes
@@ -449,9 +460,15 @@ const PapersPleaseMinGame = () => {
             const now = current(gs)
             if (!now.applicant || !now.applicant.bribe) return // no money on this head — the guards' hands rest
             if (gs.tookBribe && gs.tookBribe.idx === gs.idx) return // one pocket per head — the second reach is nothing
+            // #11393 the note must REST before the pocket closes on it: a take
+            // pressed mid-slide is buffered and lands the tick the note arrives.
+            if (noteSlide && noteSlide.ticks > 0) { takeIntent = true; return }
             search = null; searchPin = null; askBeat = null // the hands were busy — they are on the money now
             step(gs, { action: 'take' })
             payFx = PAYFX.ticks // #1968 the purse visibly fills — the take rides the wage flicker
+            pocket = { ticks: POCKET.ticks } // #11393 the glove crosses, closes on the note, withdraws
+            nodFx = 18 // #11393 the entrant's nod: the deal is done and the head answers it
+            audioController.playSweep(260, 170, 0.22, 'sine', 0.03) // #11393 the relieved exhale under the clack
             drainEvents()
         }
 
@@ -462,7 +479,15 @@ const PapersPleaseMinGame = () => {
             // end state so the plate speaks the caption without re-deriving
             // the week (same pure function the canvas paints from).
             const scene = weekEndScene(gs.seed, { win: res === 'win', why: gs.endWhy, money, arc: gs.arcFate })
-            setEnd({ win: res === 'win', why: gs.endWhy, score: gs.score, caught: gs.caught, day: gs.day, credits: gs.credits, money, scene })
+            // #11393 THE SHIFT REVIEW — the Ministry reads the week back: one
+            // verdict keyed to the week's own stats (the pocket's count, the
+            // booth's mistakes), so the loop the bribe count opens closes.
+            const review = gs.bribes === 0
+                ? (gs.strikes === 0
+                    ? 'THE MINISTRY READS THE WEEK BACK: A CLEAN HAND, AN OPEN GATE, NOT ONE NOTE IN THE LEDGER.'
+                    : 'THE MINISTRY READS THE WEEK BACK: THE HAND STAYED CLEAN — THE ERRORS ARE ENTERED WITHOUT PITY.')
+                : `THE MINISTRY READS THE WEEK BACK: ${gs.bribes} NOTE${gs.bribes === 1 ? '' : 'S'} CROSSED YOUR HAND — THE BOOTH IS FILED UNDER DEBT.`
+            setEnd({ win: res === 'win', why: gs.endWhy, score: gs.score, caught: gs.caught, day: gs.day, credits: gs.credits, money, scene, review })
             if (res === 'win') audioController.playSweep(400, 1500, 0.9, 'square', 0.08)
             else if (money) {
                 // #1968 the landlord, not the badge: a heavier, duller slam
@@ -486,6 +511,7 @@ const PapersPleaseMinGame = () => {
             demoSeed = seed
             evLog.length = 0
             stamp = null; banner = null; insp = null; payFx = 0; search = null; searchPin = null; askBeat = null // #11285 a fresh week frisks nothing — #11296 questions nothing
+            noteSlide = null; takeIntent = false; pocket = null; watchFx = 0; nodFx = 0 // #11393 a fresh week carries no beat over from the last
             settle = SETTLE.ticks // #1891 the first papers of the week drop onto the counter
             clearDesk() // #2120 a new week opens with an empty desk
             watchingRef.current = false; setWatching(false); watchScript = null // #1637 a new week starts in your hands
@@ -584,10 +610,31 @@ const PapersPleaseMinGame = () => {
                 settle--
                 // #2021 the next papers landing ends the hearing — the wall
                 // never shows yesterday's reason while today's face is judged.
-                if (settle === 0) { insp = null; searchPin = null; askBeat = null } // #11285 the frisk's reveal retires with it — #11296 the answer with it
+                if (settle === 0) {
+                    insp = null; searchPin = null; askBeat = null // #11285 the frisk's reveal retires with it — #11296 the answer with it
+                    // #11393 THE SLIDE — the papers at rest is the cue: the note
+                    // leaves the entrant's hand for the bubble's anchor, and the
+                    // readable field waits for it to land.
+                    const offer = current(gs).applicant
+                    if (!gs.end && offer && offer.bribe && !(gs.tookBribe && gs.tookBribe.idx === gs.idx)) noteSlide = { ticks: SLIDE.ticks }
+                }
             }
             if (banner && banner.ticks > 0) banner.ticks--
             if (payFx > 0) payFx-- // #1968 the wage flicker rides the booth clock
+            // #11393 the slide, the pocket, the gaze and the nod ride the booth
+            // clock like every other decor beat — the sim never sees them.
+            if (noteSlide && noteSlide.ticks > 0) {
+                noteSlide.ticks--
+                if (noteSlide.ticks === 0) {
+                    const want = takeIntent
+                    noteSlide = null; takeIntent = false
+                    if (want) doTake() // the buffered reach lands the tick the note rests
+                }
+            }
+            if (pocket && pocket.ticks > 0) pocket.ticks--
+            if (pocket && pocket.ticks === 0) pocket = null
+            if (watchFx > 0) watchFx--
+            if (nodFx > 0) nodFx--
             // #1960 the shift moves; when the last hour burns down the booth
             // ticks softly through the glass, one blip per second of the wall
             tick(gs)
@@ -1769,6 +1816,7 @@ const PapersPleaseMinGame = () => {
             // document stays put (dy only runs while the NEXT papers come in,
             // after the hold ticks out).
             const dy = settle > 0 ? SETTLE.dy(settle) : 0
+            const nodDy = nodFx > 0 ? Math.round(3 * Math.sin(Math.PI * (1 - nodFx / 18))) : 0 // #11393 the nod after the deal: the head dips and rises once
             // #5358 THE ESCORT BEAT — a detain is the one verb the guards
             // answer in person: while the DETAINED mark holds, the taken head
             // slides out the window's left edge and fades, the mark staying on
@@ -1785,10 +1833,10 @@ const PapersPleaseMinGame = () => {
             if (faceA < 1) {
                 ctx.save()
                 ctx.globalAlpha = faceA
-                drawFace(ctx, shown ? shown.face : view.person.face, PORTRAIT.x + faceDx, PORTRAIT.y + dy, 1)
+                drawFace(ctx, shown ? shown.face : view.person.face, PORTRAIT.x + faceDx, PORTRAIT.y + dy + nodDy, 1)
                 ctx.restore()
             } else {
-                drawFace(ctx, shown ? shown.face : view.person.face, PORTRAIT.x + faceDx, PORTRAIT.y + dy, 1)
+                drawFace(ctx, shown ? shown.face : view.person.face, PORTRAIT.x + faceDx, PORTRAIT.y + dy + nodDy, 1)
             }
             // #11285 THE FRISK — the guards' hands at the glass: during the
             // beat a gloved hand sweeps the bust (shoulders to counter line,
@@ -2066,13 +2114,80 @@ const PapersPleaseMinGame = () => {
             // and the pocket closes it: once gs.tookBribe stamps this head
             // the offer is gone — the money is in, the hand is empty.
             const bribeShown = !!(shown && !judged && !shown.say && applicant && applicant.bribe &&
-                !(gs.tookBribe && gs.tookBribe.idx === gs.idx) && !(askBeat && askBeat.idx === gs.idx))
+                !(gs.tookBribe && gs.tookBribe.idx === gs.idx) && !(askBeat && askBeat.idx === gs.idx) &&
+                !(noteSlide && noteSlide.ticks > 0)) // #11393 the field speaks only once the note has rested
             if (bribeShown) {
                 box(BUBBLE.x + 4, BUBBLE.y + 7, 30, 18, COL.green, '#2c6e3a')
                 ctx.strokeStyle = '#2c6e3a'; ctx.lineWidth = 1
                 ctx.strokeRect(BUBBLE.x + 10.5, BUBBLE.y + 12.5, 17, 8) // the note's inner frame
                 text('FOR YOU.', BUBBLE.x + 42, BUBBLE.y + 17, 10, '#8fe0a0')
                 text(`${applicant.bribe} CR`, BUBBLE.x + 42, BUBBLE.y + 30, 11, COL.green)
+            }
+            // #11393 THE SLIDE — the note in motion: it leaves the entrant's
+            // hand at the counter lip and travels to the bubble's anchor while
+            // the field stays silent, so the offer is SEEN arriving before the
+            // sum is read. Green family only (the bubble's own ink), no paper,
+            // no tail — the paper-quiet law extends to the travel.
+            if (noteSlide && noteSlide.ticks > 0) {
+                const sp = 1 - noteSlide.ticks / SLIDE.ticks
+                const se = 1 - (1 - sp) * (1 - sp) // ease-out: the hand sets the note down
+                const nx = SLIDE.x0 + (SLIDE.x1 - SLIDE.x0) * se
+                const ny = SLIDE.y0 + (SLIDE.y1 - SLIDE.y0) * se
+                ctx.save()
+                ctx.translate(Math.round(nx), Math.round(ny))
+                ctx.rotate(-0.14 + 0.14 * se)
+                box(-SLIDE.w / 2, -SLIDE.h / 2, SLIDE.w, SLIDE.h, COL.green, '#2c6e3a')
+                ctx.strokeStyle = '#2c6e3a'; ctx.lineWidth = 1
+                ctx.strokeRect(-SLIDE.w / 2 + 4.5, -SLIDE.h / 2 + 3.5, SLIDE.w - 9, SLIDE.h - 7)
+                ctx.restore()
+            }
+            // #11393 THE POCKET — the booth's glove crosses from the slip side,
+            // closes on the resting note (the note shrinks into the fist) and
+            // withdraws; the entrant's nod rides the same window. The glove
+            // wears the frisk's own ink (#11285): the booth's hands, on money.
+            if (pocket && pocket.ticks > 0) {
+                const pt = POCKET.ticks - pocket.ticks // 0..POCKET.ticks
+                const grabAt = POCKET.reach
+                const gripAt = POCKET.reach + POCKET.grab
+                let gx = POCKET.hx, gy = POCKET.hy, alpha = 1, shrink = 1
+                if (pt < grabAt) {
+                    const t = pt / grabAt
+                    gx = POCKET.hx + (SLIDE.x1 + 6 - POCKET.hx) * t
+                    gy = POCKET.hy + (SLIDE.y1 - 6 - POCKET.hy) * t
+                } else if (pt < gripAt) {
+                    gx = SLIDE.x1 + 6; gy = SLIDE.y1 - 6
+                    shrink = 1 - (pt - grabAt) / POCKET.grab
+                } else {
+                    const t = (pt - gripAt) / (POCKET.ticks - gripAt)
+                    gx = SLIDE.x1 + 6 + (POCKET.hx - SLIDE.x1 - 6) * t
+                    gy = SLIDE.y1 - 6 + (POCKET.hy - SLIDE.y1 + 6) * t
+                    alpha = 1 - t
+                }
+                // the note rides the fist only until the grip closes — once
+                // the glove withdraws the money is IN it, so the counter shows
+                // bare counter, not a second full-size note (#11393 review)
+                if (pt < gripAt && shrink > 0.05) {
+                    const nw = Math.max(3, SLIDE.w * shrink), nh = Math.max(2, SLIDE.h * shrink)
+                    ctx.save()
+                    ctx.globalAlpha = alpha
+                    box(SLIDE.x1 - nw / 2, SLIDE.y1 - nh / 2, nw, nh, COL.green, '#2c6e3a')
+                    ctx.restore()
+                }
+                ctx.save()
+                ctx.globalAlpha = alpha
+                ctx.fillStyle = '#343a46'
+                ctx.fillRect(gx, gy, 17, 22)
+                ctx.fillStyle = '#596070'
+                ctx.fillRect(gx, gy, 17, 5)
+                ctx.strokeStyle = '#20242e'
+                ctx.lineWidth = 1
+                ctx.strokeRect(gx + 0.5, gy + 0.5, 16, 21)
+                ctx.beginPath()
+                ctx.moveTo(gx + 4.5, gy + 8); ctx.lineTo(gx + 4.5, gy + 20)
+                ctx.moveTo(gx + 9.5, gy + 8); ctx.lineTo(gx + 9.5, gy + 20)
+                ctx.moveTo(gx + 13.5, gy + 8); ctx.lineTo(gx + 13.5, gy + 20)
+                ctx.stroke()
+                ctx.restore()
             }
             // #2087 THE CROWD MURMURS — a one-off's half-heard line in dim
             // slate INSIDE the empty bubble field: no paper, no tail (the
@@ -2082,7 +2197,8 @@ const PapersPleaseMinGame = () => {
             // every paper), and papersplay proves both those pixels and the
             // quiet stranger's empty field. #11375 the offer outranks the
             // murmur — the money speaks, the neighborhood yields.
-            if (shown && shown.mutter && !shown.say && !bribeShown && !(askBeat && askBeat.idx === gs.idx)) {
+            if (shown && shown.mutter && !shown.say && !bribeShown && !(askBeat && askBeat.idx === gs.idx) &&
+                !(noteSlide && noteSlide.ticks > 0)) { // #11393 the money in motion outranks the murmur
                 text(shown.mutter, BUBBLE.x + 6, BUBBLE.y + 16, 9, '#b0b9d6')
             }
             // #11296 THE SECOND QUESTION — the answer rides the bubble field,
@@ -2263,6 +2379,20 @@ const PapersPleaseMinGame = () => {
                 if (banner.crowd) text('* TWO FAMILIAR FACES IN LINE *', CW / 2, banner.month ? 268 : 248, 13, COL.gold, 'center')
                 if (banner.coach) text('THE STATE PAYS FOR NAMES — THE PLATE', CW / 2, (banner.month ? 268 : 248) + (banner.crowd ? 20 : 0), 13, COL.gold, 'center')
                 if (homeOn) drawHome(ctx, gs.seed, gs.slip, a2, gs.slipTicks)
+            }
+            // #11393 THE GAZE — the Ministry's rim: while the count is on the
+            // record the stage wears a red frame and a held-breath dim, so the
+            // third accept is seen as being watched and not only read.
+            if (watchFx > 0) {
+                const wp = 1 - watchFx / WATCH.ticks
+                const pulse = 0.5 + 0.5 * Math.sin(wp * Math.PI * 6)
+                ctx.save()
+                ctx.fillStyle = `rgba(58, 6, 14, ${(0.10 * pulse).toFixed(3)})`
+                ctx.fillRect(0, 0, CW, CHS)
+                ctx.strokeStyle = `rgba(168, 32, 48, ${(0.30 + 0.35 * pulse).toFixed(3)})`
+                ctx.lineWidth = 5
+                ctx.strokeRect(2.5, 2.5, CW - 5, CHS - 5)
+                ctx.restore()
             }
         }
 
@@ -2962,6 +3092,8 @@ const PapersPleaseMinGame = () => {
                         asked: gs.asked && { ...gs.asked }, askBeat: askBeat && { ...askBeat }, // #11296 the question's witness and beat
                         // #11375 the bribe: the offer on THIS head (0 = none), the Ministry's count, and the pocket's mark
                         bribeOffer: (current(gs).applicant && current(gs).applicant.bribe) || 0, bribes: gs.bribes, tookBribe: gs.tookBribe && { ...gs.tookBribe },
+                        // #11393 the money's beats: the note's travel, the glove's window, the gaze's rim — decor clocks the sim never sees
+                        bribeBeat: { slide: noteSlide ? noteSlide.ticks : 0, pocket: pocket ? pocket.ticks : 0, watch: watchFx, nod: nodFx },
                     }
                 },
                 ff: (n) => { tick(gs, n || CFG.SEAT_TICKS * 2); drainEvents(); return { clock: gs.clock, day: gs.day, end: gs.end, why: gs.endWhy, credits: gs.credits, slip: gs.slip && { ...gs.slip } } }, // #1960 wind the shift forward
@@ -3108,6 +3240,7 @@ const PapersPleaseMinGame = () => {
                         </h2>
                         <p className="text-base mb-1">{end.why}</p>
                         {end.scene && <p className="text-sm text-amber-100/90 mb-1 italic">{end.scene.caption}</p>}
+                        {end.review && <p className="text-xs text-red-300/90 mb-1">{end.review}</p>}
                         <p className="text-xs text-amber-200/80 mb-1">{end.score} correct &middot; {end.caught} turned back &middot; every denial had a witness on the wall</p>
                         <p className={`text-xs mb-2 ${end.win ? 'text-amber-300' : end.money ? 'text-orange-300 font-bold' : 'text-red-300/90'}`}>{end.win ? `the purse closed at ${end.credits} credits — glory to Arstotzka` : end.money ? `the bills outran the booth — final purse ${end.credits} CR` : `the apartment left ${end.credits} credits at the end`}</p>
                         <p className="animate-pulse font-bold text-sm">TAP / PRESS ANY KEY</p>
