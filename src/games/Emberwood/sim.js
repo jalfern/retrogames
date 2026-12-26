@@ -700,6 +700,32 @@ function killEnemy(sim, e) {
 }
 
 function spawnDrop(sim, x, y, kind) {
+    // #11419 scout r35: a drop never seeds on ground the hero cannot stand on.
+    // Phasing foes (wisps) walk through water and rock by design, so a wisp
+    // killed over the lake died ON a solid tile and seeded its ember/heart
+    // there: the 20px magnet and the 8px collect radius never reach a seat two
+    // tiles offshore, and #3966's waiting heart skips both at full health —
+    // the "kept for later" pulse floated mid-lake forever (measured: a kill at
+    // the arc's far edge over water lands 21.8-23.8px from the closest
+    // standable seat, uncollected after 900 ticks at hurt hp). The seed now
+    // snaps to the nearest walkable tile — deterministic Chebyshev rings, no
+    // rng consumed, drops unhashed and untraced so the port contract holds.
+    const s = scr(sim)
+    let tx = Math.floor(x / TS), ty = Math.floor(y / TS)
+    if (isSolidTile(tileAt(s, tx, ty))) {
+        outer:
+        for (let r = 1; r <= 6; r++) {
+            for (let dy = -r; dy <= r; dy++) {
+                for (let dx = -r; dx <= r; dx++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue
+                    const nx = tx + dx, ny = ty + dy
+                    if (nx < 0 || ny < 0 || nx >= SW || ny >= SH) continue
+                    if (!isSolidTile(tileAt(s, nx, ny))) { tx = nx; ty = ny; break outer }
+                }
+            }
+        }
+        x = tx * TS + 8; y = ty * TS + 8
+    }
     sim.drops.push({ kind, x, y, t: 0 })
 }
 

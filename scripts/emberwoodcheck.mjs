@@ -517,6 +517,62 @@ function arcScript(seed) {
     ok(s.score === e0 + 1 && !s.drops.some((p) => p.kind === 'ember') && s.drops.some((p) => p.kind === 'heart'),
         'waiting-hearts: embers still magnet in at full health — only hearts wait')
 }
+{ // #11419 scout r35: a drop never seeds on ground the hero cannot stand on.
+    // A phasing wisp (phase: true walks water and rock by design) killed over
+    // the lake died ON a solid tile and seeded its reward there: the 20px
+    // magnet and 8px collect radius never reach a seat two tiles offshore and
+    // #3966's waiting heart skips both at full health — the "kept for later"
+    // pulse floated mid-lake for ever (measured 21.8-23.8px from the closest
+    // standable seat, uncollected after 900 ticks at hurt hp). The seed snaps
+    // to the nearest walkable tile; the reward answers from the shore.
+    const S = SCREENS['ow-01']
+    const s = createSim(11)
+    spawnRoom(s, 'ow-01', [7, 8])
+    const wisp = s.enemies.find(e => e.type === 'wisp')
+    ok(!!wisp, 'drop-seat: Fern Hollow carries a wisp to hunt with')
+    s.enemies.length = 0; s.enemies.push(wisp)
+    const h = s.hero
+    h.x = 4 * TS + 8; h.y = 2 * TS + 8; h.dir = 'right'; s.cool = 0
+    wisp.x = h.x + 24; wisp.y = h.y // the arc's far edge, over the water column
+    stepSim(s, inp({ a: true, ap: true }))
+    for (let i = 0; i < 5; i++) stepSim(s, inp({ a: true }))
+    stepSim(s, inp({ ar: true }))
+    for (let i = 0; i < 20; i++) stepSim(s, inp({}))
+    ok(wisp.dead && s.drops.length === 1, 'drop-seat: the far-edge slash kills the wisp and seeds one drop')
+    const drop = s.drops[0]
+    const wtx = Math.floor(wisp.x / TS), wty = Math.floor(wisp.y / TS)
+    const dtx = Math.floor(drop.x / TS), dty = Math.floor(drop.y / TS)
+    ok(isSolidTile(tileAt(S, wtx, wty)), `drop-seat: the wound seat is real — the wisp died on '${tileAt(S, wtx, wty)}' at (${wtx},${wty})`)
+    ok(!isSolidTile(tileAt(S, dtx, dty)), `drop-seat: the drop seeds on walkable ground (${dtx},${dty}), not the solid tile it died on`)
+    h.hp = 2 // hurt: the waiting gate off, the magnet armed — the kept reward must answer
+    let got = -1
+    for (let i = 0; i < 300; i++) {
+        if (!s.drops.length) { got = i; break }
+        const dx = drop.x - h.x, dy = drop.y - h.y
+        const l = Math.hypot(dx, dy) || 1
+        stepSim(s, inp({ lx: Math.abs(dx / l) > 0.3 ? dx / l : 0, ly: Math.abs(dy / l) > 0.3 ? dy / l : 0 }))
+    }
+    ok(got >= 0, `drop-seat: the reward is collected from the shore it snapped to (tick ${got})`)
+}
+{ // regression: a drop that seeds on walkable ground does not move
+    const S = SCREENS['ow-01']
+    const s = createSim(11)
+    spawnRoom(s, 'ow-01', [7, 8])
+    const wisp = s.enemies.find(e => e.type === 'wisp')
+    s.enemies.length = 0; s.enemies.push(wisp)
+    const h = s.hero
+    h.x = 4 * TS + 8; h.y = 2 * TS + 8; h.dir = 'left'; s.cool = 0
+    wisp.x = h.x - 16; wisp.y = h.y // land side: walkable ground under the kill
+    stepSim(s, inp({ a: true, ap: true }))
+    for (let i = 0; i < 5; i++) stepSim(s, inp({ a: true }))
+    stepSim(s, inp({ ar: true }))
+    for (let i = 0; i < 20; i++) stepSim(s, inp({}))
+    ok(wisp.dead && s.drops.length === 1, 'drop-seat regression: the land-side kill seeds one drop')
+    const drop = s.drops[0]
+    ok(!isSolidTile(tileAt(S, Math.floor(wisp.x / TS), Math.floor(wisp.y / TS))), 'drop-seat regression: the death seat is walkable')
+    ok(Math.abs(drop.x - wisp.x) < 1e-9 && Math.abs(drop.y - wisp.y) < 1e-9,
+        'drop-seat regression: a drop on walkable ground keeps its exact death seat (the snap is a no-op there)')
+}
 { // port spec holds: a waiting heart contributes nothing to hashState while whole
     const a = createSim(31), b = createSim(31)
     spawnRoom(a, 'ow-00', [6, 5]); spawnRoom(b, 'ow-00', [6, 5])
