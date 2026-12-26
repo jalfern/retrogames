@@ -832,15 +832,17 @@ weakened: its witness-clean read took the FINAL heat's crash count, and seed
 clean-witness guard reads the seeds where the line goes through, and the
 miss-EXEMPTION proof is the missChance unit, which never rode that read.
 
-**Bullet 2 (logged, not built) — the soundtrack never drops out on a wipe.**
-The original's mix "drops elements out, keeping the bass line" when you crash
-or fall behind, and builds back up when you recover (GameSpot's 2000 Best
-Sound, via the tickle.io guide; Wikipedia). Ours lifts harmony layers on
-landings and big air and decays them over ~3 s (#11090) — but the base bed
-plays at the constant MUSIC_BUS for the whole ride: after a bail the mix
-decays back to mid-energy, never to the bass-only floor the original pulled
-to. Left for the next lane — one ship per session; the fix is audio-local (a
-floor gate on the bed's layer gain keyed to the crash/behind state).
+**Bullet 2 — the soundtrack's bass floor (#11433, shipped).** The original's
+mix "drops elements out, keeping the bass line" when you crash or fall behind,
+and builds back up when you recover (GameSpot's 2000 Best Sound, via the
+tickle.io guide; Wikipedia). Ours now does the same: `AudioController` grew a
+`setMusicFloor(k)` gate — at floor 0 the scheduler skips lead/mid/lift/perc
+notes and keeps the bass line alone (the grid stays byte-identical; notes are
+skipped, not ramped, because an exponential ramp from 0 is illegal). The game
+side eases the floor down in ~400 ms and back up in ~2500 ms; your own bail
+holds it at 0 for ~3.5 s, and so does a place outside the top-3 qualify line.
+Proven in Chrome (clean ride floor 1 → bail eases to 0 → holds → builds back)
+and pinned in ssxcheck. The sim never sees it — stateHash is untouched.
 
 **Struck by play, nothing built on them.** The landscape FULL pad's second
 circle beside the D-pad is the analogue stick well, not a dead duplicate —
