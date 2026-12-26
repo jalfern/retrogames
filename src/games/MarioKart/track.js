@@ -11,6 +11,17 @@
 // World units = texture pixels (the ground texture is TX x TY, 1:1 with the
 // world). y grows DOWN. The course runs one lap clockwise from the start
 // gate at index 0, which sits on the long bottom straight.
+//
+// TWO COURSES (#11343, gap MarioKart#0 "one circuit against twenty"): the
+// original's Special Cup opens with MARIO CIRCUIT and DONUT PLAINS 1, so the
+// course is a FACTORY now — makeCourse() builds one circuit's centerline,
+// features and scenery from its control points. MARIO is built by the exact
+// code path it always was (same points, same order, same closures), so every
+// pinned stream stays byte-identical; DONUT PLAINS 1 is the second circuit:
+// a flowing hill course with a river crossing (render-only water band) and
+// its own palette. The legacy single-course exports below are MARIO, so
+// every existing caller — attract, kartplay, kartcheck — keeps racing the
+// proven circuit untouched.
 
 export const TX = 2048
 export const TY = 2048
@@ -25,7 +36,7 @@ export const WALL_R = ROAD_R + 58    // grass ends, barrier: the wall
 // spacings are not folklore: every corner here was widened until the audit
 // (scripts/kartcheck.mjs) proved min radius >= 200 and no road overlap —
 // a radius of 200 is flat-out at top speed (9.2 < 0.055 * 200).
-const CONTROL = [
+const MARIO_CONTROL = [
     [960, 1810], [1330, 1790],
     [1610, 1715], [1780, 1620], [1875, 1475], [1910, 1290],
     [1890, 1090], [1810, 950], [1710, 830], [1650, 700], [1620, 560], [1560, 430], [1460, 325], [1320, 250],
@@ -33,12 +44,39 @@ const CONTROL = [
     [490, 420], [425, 600], [448, 790], [505, 935], [525, 1070], [500, 1205], [455, 1335], [425, 1465], [445, 1625], [515, 1735], [630, 1798], [765, 1818],
 ]
 
+// Hand-carved DONUT PLAINS 1 (#11343): the Special Cup's second course, read
+// from the 1992 cart's rhythm — a long start straight, ONE sweeping
+// right-hander up the east side (the cart's turn 1 is a single big arc, not
+// Mario's compound), a long smooth arc rounding the north-east, a westbound
+// top straight with a lazy wave, the north-west corner dropping into the
+// west-side run where the river crosses (the cart's bridge section), and a
+// south-west sweeper whose turn is spread over five joints of <=21° — the
+// audit's law is the concentration, not the total: MARIO's own sweeper
+// proves ~25° per 130px joint is the legal edge, so DONUT's stays under it.
+// The north-east and north-west corners are carved as explicit arcs /
+// gradual sequences, evenly spaced, because hand-placed joints kept
+// concentrating the turn into one sample.
+const DONUT_CONTROL = [
+    [1020, 1845], [1240, 1830], [1460, 1795],
+    [1660, 1725], [1830, 1600], [1920, 1430],
+    [1930, 1230], [1880, 1040],
+    [1790, 880], [1730, 710],
+    [1710, 560], [1683, 422], [1605, 305],
+    [1488, 227], [1350, 200],
+    [1190, 220], [1000, 265], [840, 325],
+    [730, 375], [610, 455], [525, 585],
+    [480, 740], [495, 915], [480, 1090],
+    [450, 1265], [430, 1440], [450, 1610],
+    [505, 1725], [590, 1800], [710, 1845],
+    [860, 1852],
+]
+
 function catmull(p0, p1, p2, p3, t) {
     const t2 = t * t; const t3 = t2 * t
     return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
 }
 
-function build() {
+function build(CONTROL) {
     const pts = []
     const n = CONTROL.length
     const SEG = 26
@@ -75,116 +113,173 @@ function build() {
     return { pts, len: s, N }
 }
 
-const T = build()
+// One circuit: the centerline plus everything placed ON it by arc length, so
+// the audit can ask "is the dash panel on the asphalt?" and get an
+// arithmetic answer, not a screenshot. The body is the module's old top-level
+// code verbatim, per course — MARIO's numbers come out bit-identical.
+function makeCourse(id, name, CONTROL, feats) {
+    const T = build(CONTROL)
 
-// nearest(x, y, hint) — the centerline point closest to a world position,
-// with its signed lateral offset (positive = right of the direction of
-// travel). The hint is the caller's last known index; the window is wide
-// enough that even a full infield cut re-locks on the correct stretch.
-function nearest(x, y, hint = -1) {
-    let bi = 0; let bd = Infinity
-    const scan = (i) => {
+    // nearest(x, y, hint) — the centerline point closest to a world position,
+    // with its signed lateral offset (positive = right of the direction of
+    // travel). The hint is the caller's last known index; the window is wide
+    // enough that even a full infield cut re-locks on the correct stretch.
+    function nearest(x, y, hint = -1) {
+        let bi = 0; let bd = Infinity
+        const scan = (i) => {
+            const p = T.pts[i]
+            const d = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y)
+            if (d < bd) { bd = d; bi = i }
+        }
+        if (hint >= 0) {
+            for (let w = -150; w <= 150; w++) scan((hint + w + T.N * 2) % T.N)
+        } else {
+            for (let i = 0; i < T.N; i += 2) scan(i)
+        }
+        const p = T.pts[bi]
+        const lat = (x - p.x) * -Math.sin(p.a) + (y - p.y) * Math.cos(p.a)
+        return { i: bi, lat, dist: Math.sqrt(bd), s: p.s, a: p.a }
+    }
+
+    // Maximum |curvature| over the next n points — how hard the road bends
+    // right where you are heading. The physics and the CPU brake lines off it.
+    function aheadK(i, n = 40) {
+        let k = 0
+        for (let w = 0; w < n; w++) k = Math.max(k, Math.abs(T.pts[(i + w) % T.N].k))
+        return k
+    }
+
+    // What is under a wheel (or a whole kart): road, kerb, grass, or wall.
+    function surfaceAt(x, y, hint) {
+        const n = nearest(x, y, hint)
+        const a = Math.abs(n.lat)
+        const surf = a <= ROAD_R ? 'road' : a <= KERB_R ? 'kerb' : a <= WALL_R ? 'grass' : 'wall'
+        return { ...n, surf }
+    }
+
+    const pct = (f) => f * T.len
+    const BOOSTS = feats.boostFracs.map((f) => {
+        const s = pct(f)
+        const i = T.pts.find((p) => p.s >= s).i ?? 0
         const p = T.pts[i]
-        const d = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y)
-        if (d < bd) { bd = d; bi = i }
+        return { s0: s - 55, s1: s + 55, i, x: p.x, y: p.y, a: p.a }
+    })
+
+    const BOXES = []
+    for (const row of feats.boxRows) {
+        const s = pct(row.f)
+        const p = T.pts.find((q) => q.s >= s)
+        for (const lat of [-110, 0, 110]) {
+            BOXES.push({
+                x: p.x + Math.cos(p.a + Math.PI / 2) * lat,
+                y: p.y + Math.sin(p.a + Math.PI / 2) * lat,
+                lat, s,
+            })
+        }
     }
-    if (hint >= 0) {
-        for (let w = -150; w <= 150; w++) scan((hint + w + T.N * 2) % T.N)
-    } else {
-        for (let i = 0; i < T.N; i += 2) scan(i)
-    }
-    const p = T.pts[bi]
-    const lat = (x - p.x) * -Math.sin(p.a) + (y - p.y) * Math.cos(p.a)
-    return { i: bi, lat, dist: Math.sqrt(bd), s: p.s, a: p.a }
-}
 
-// Maximum |curvature| over the next n points — how hard the road bends
-// right where you are heading. The physics and the CPU brake lines off it.
-function aheadK(i, n = 40) {
-    let k = 0
-    for (let w = 0; w < n; w++) k = Math.max(k, Math.abs(T.pts[(i + w) % T.N].k))
-    return k
-}
+    // Oil slicks: the original's courses carry hazards — oil that spins you
+    // out. Placed by arc length like every other feature and audited onto the
+    // asphalt (scripts/kartcheck.mjs). None sits on the launch straight or
+    // into turn 1 — the player's first seconds stay clean; the rest ask the
+    // line for a steer, never a coin flip. r is the grip radius the sim tests.
+    const SLICKS = feats.slickDefs.map((d) => {
+        const s = pct(d.f)
+        const p = T.pts.find((q) => q.s >= s)
+        return {
+            x: p.x + Math.cos(p.a + Math.PI / 2) * d.lat,
+            y: p.y + Math.sin(p.a + Math.PI / 2) * d.lat,
+            lat: d.lat, s, i: p.i, a: p.a, r: 36,
+        }
+    })
 
-// Features are placed by arc length so the audit can ask "is the dash panel
-// on the asphalt?" and get an arithmetic answer, not a screenshot.
-const pct = (f) => f * T.len
-const BOOST_FRACS = [0.055, 0.115, 0.40, 0.63]
-export const BOOSTS = BOOST_FRACS.map((f) => {
-    const s = pct(f)
-    const i = T.pts.find((p) => p.s >= s).i ?? 0
-    const p = T.pts[i]
-    return { s0: s - 55, s1: s + 55, i, x: p.x, y: p.y, a: p.a }
-})
-
-const BOX_ROWS = [
-    { f: 0.215 },   // exit of turn 1, across the racing line
-    { f: 0.50 },    // mid top straight
-    { f: 0.80 },    // exit of the left chicane
-]
-export const BOXES = []
-for (const row of BOX_ROWS) {
-    const s = pct(row.f)
-    const p = T.pts.find((q) => q.s >= s)
-    for (const lat of [-110, 0, 110]) {
-        BOXES.push({
-            x: p.x + Math.cos(p.a + Math.PI / 2) * lat,
-            y: p.y + Math.sin(p.a + Math.PI / 2) * lat,
-            lat, s,
+    // Scenery: trees and grandstands outside the barrier, placed by index so
+    // the list is the same in Node, in the browser, and in the harness — no
+    // dice.
+    const SCENERY = []
+    for (let i = 0; i < T.N; i += 9) {
+        const p = T.pts[i]
+        if (p.s < 260 || (p.s > T.len - 200)) continue    // clear of the start gantry
+        const side = (i % 18 === 0) ? 1 : -1
+        const off = WALL_R + 90 + ((i * 7) % 60)
+        const kind = (i % 27 === 0) ? 'stand' : 'tree'
+        SCENERY.push({
+            x: p.x + Math.cos(p.a + Math.PI / 2) * side * off,
+            y: p.y + Math.sin(p.a + Math.PI / 2) * side * off,
+            a: p.a, kind, h: 90 + (i % 5) * 16,
         })
     }
+
+    return {
+        id, name, ...T, ROAD_R, KERB_R, WALL_R,
+        nearest, aheadK, surfaceAt,
+        BOOSTS, BOXES, SLICKS, SCENERY,
+        START: { i: 0, s: 0 },
+        // Checkpoint gates: four of them, and the lap only closes if all four
+        // were armed in order — cutting a corner to fake a lap is
+        // arithmetic-ally impossible, which is exactly what the harness asserts.
+        CHECKPOINTS: [0.2, 0.4, 0.6, 0.8].map((f) => Math.round(pct(f))),
+        // render-only identity (the sim never reads these): the river band
+        // DONUT PLAINS 1 crosses, and the palette overrides buildGround lays
+        // over SNES for this course.
+        river: feats.river || null,
+        palette: feats.palette || null,
+    }
 }
 
-// Oil slicks (#11165 item 6, scout round 1's "inert asphalt"): the original's
-// courses carry hazards — oil that spins you out. MARIO CIRCUIT gets four
-// stains, each placed by arc length like every other feature and audited onto
-// the asphalt (scripts/kartcheck.mjs). None sits on the launch straight or
-// into turn 1 — the player's first seconds stay clean; the rest ask the line
-// for a steer, never a coin flip. r is the grip radius the sim tests.
-const SLICK_DEFS = [
-    { f: 0.30, lat: 70 },   // the right-side S, past the turn-1 exit
-    { f: 0.56, lat: -60 },  // the top straight, between the box row and the dash panel
-    { f: 0.72, lat: 0 },    // the chicane approach — on the line, asks for a steer
-    { f: 0.90, lat: 55 },   // the tangent arc bringing you onto the home straight
-]
-export const SLICKS = SLICK_DEFS.map((d) => {
-    const s = pct(d.f)
-    const p = T.pts.find((q) => q.s >= s)
-    return {
-        x: p.x + Math.cos(p.a + Math.PI / 2) * d.lat,
-        y: p.y + Math.sin(p.a + Math.PI / 2) * d.lat,
-        lat: d.lat, s, i: p.i, a: p.a, r: 36,
-    }
+export const MARIO = makeCourse('mario', 'MARIO CIRCUIT', MARIO_CONTROL, {
+    boostFracs: [0.055, 0.115, 0.40, 0.63],
+    boxRows: [
+        { f: 0.215 },   // exit of turn 1, across the racing line
+        { f: 0.50 },    // mid top straight
+        { f: 0.80 },    // exit of the left chicane
+    ],
+    slickDefs: [
+        { f: 0.30, lat: 70 },   // the right-side S, past the turn-1 exit
+        { f: 0.56, lat: -60 },  // the top straight, between the box row and the dash panel
+        { f: 0.72, lat: 0 },    // the chicane approach — on the line, asks for a steer
+        { f: 0.90, lat: 55 },   // the tangent arc bringing you onto the home straight
+    ],
 })
 
-// Scenery: trees and grandstands outside the barrier, placed by index so the
-// list is the same in Node, in the browser, and in the harness — no dice.
-export const SCENERY = []
-for (let i = 0; i < T.N; i += 9) {
-    const p = T.pts[i]
-    if (p.s < 260 || (p.s > T.len - 200)) continue    // clear of the start gantry
-    const side = (i % 18 === 0) ? 1 : -1
-    const off = WALL_R + 90 + ((i * 7) % 60)
-    const kind = (i % 27 === 0) ? 'stand' : 'tree'
-    SCENERY.push({
-        x: p.x + Math.cos(p.a + Math.PI / 2) * side * off,
-        y: p.y + Math.sin(p.a + Math.PI / 2) * side * off,
-        a: p.a, kind, h: 90 + (i % 5) * 16,
-    })
-}
+export const DONUT = makeCourse('donut', 'DONUT PLAINS 1', DONUT_CONTROL, {
+    // dash panels on the straight and out of the two big sweepers
+    boostFracs: [0.06, 0.30, 0.56, 0.84],
+    boxRows: [
+        { f: 0.24 },   // exit of the big right-hander
+        { f: 0.52 },   // mid top straight, in the wave
+        { f: 0.80 },   // sweeper exit, across the line onto the straight
+    ],
+    slickDefs: [
+        { f: 0.34, lat: 60 },   // the east-side climb, past turn 1
+        { f: 0.55, lat: -70 },  // the top straight's wave crest
+        { f: 0.68, lat: 0 },    // the north-west corner exit — on the line
+        { f: 0.90, lat: 50 },   // the sweeper's bridge exit, onto the straight
+    ],
+    // the river crossing: a render-only water band the west side bridges
+    // (y in world px; the road strokes paint over it, so every crossing
+    // reads as a bridge and the water only shows off-road)
+    river: { y0: 985, y1: 1145 },
+    // the cart's Donut Plains greens over SNES: brighter grass, white fence
+    // instead of the grey barrier. The road keeps its grey — asphalt is the
+    // franchise law every course shares (#226).
+    palette: {
+        grass: '#00a844', grassDark: '#00913a', grassGrain: '#00b84e',
+        barrier: '#d8d8e8', barrierTop: '#f8f8f8',
+        water: '#3878f8', waterDeep: '#2058d8', shore: '#e8d8a0',
+    },
+})
 
-export const START = { i: 0, s: 0 }
-// Checkpoint gates: four of them, and the lap only closes if all four were
-// armed in order — cutting the chicane to fake a lap is arithmetic-ally
-// impossible, which is exactly what the harness asserts.
-export const CHECKPOINTS = [0.2, 0.4, 0.6, 0.8].map((f) => Math.round(pct(f)))
+export const COURSES = [MARIO, DONUT]
 
-export const TRACK = { ...T, ROAD_R, KERB_R, WALL_R, nearest, aheadK }
-
-// What is under a wheel (or a whole kart): road, kerb, grass, or wall.
-export function surfaceAt(x, y, hint) {
-    const n = nearest(x, y, hint)
-    const a = Math.abs(n.lat)
-    const surf = a <= ROAD_R ? 'road' : a <= KERB_R ? 'kerb' : a <= WALL_R ? 'grass' : 'wall'
-    return { ...n, surf }
-}
+// ---- legacy single-course exports (= MARIO) ----
+// Every caller written before #11343 — attract, kartplay, kartcheck's data
+// audit — keeps racing the proven circuit byte-for-byte through these.
+export const TRACK = MARIO
+export const BOOSTS = MARIO.BOOSTS
+export const BOXES = MARIO.BOXES
+export const SLICKS = MARIO.SLICKS
+export const SCENERY = MARIO.SCENERY
+export const CHECKPOINTS = MARIO.CHECKPOINTS
+export const START = MARIO.START
+export function surfaceAt(x, y, hint) { return MARIO.surfaceAt(x, y, hint) }
