@@ -11,7 +11,9 @@ could not score, lose a life or die) and put every die on one seeded stream.
 ## What's faithful
 - **Wrap-around planet** (4000 px world, camera and objects cross the seam).
 - **Top radar scanner**: whole-planet dots — white ship, grey landers, red
-  mutants, yellow humans — plus the camera window (split when it crosses the seam).
+  mutants, yellow humans — plus the camera window (split when it crosses the
+  seam), framed in green corner brackets with a faint fill, and a CRT sweep
+  beam with a decaying trail on the sim clock (#11368 fix #4).
 - **Abduction chain** (the signature): a lander dives to a human, hauls it up;
   shot mid-haul the human falls — catch it (+250) and deliver it to the
   surface (+500). A lander that reaches the ground **empty mutates into a
@@ -365,6 +367,16 @@ cannot drift apart).
   **echo-too-bright** and **radar-nominal-slices** all red. Note the laws are
   scoped to the SCANNER block — the first wiring draft rode the main view's
   identical `bandRuns[k]` line and let a radar-only mutant live.
+- **CLOSED by #11368 fix #4 (2026-12-26) — the radar strip reads as a scanner.**
+  The ranked critique's last item: the camera window was a plain white
+  `strokeRect` (an empty box at 1x) and the band echo a hairline. Now the
+  window is four green corner brackets + a 6% white fill (viewport, not
+  outline), the bands stroke at 2 px, and a CRT sweep beam with a ten-stripe
+  decaying trail crosses the planet on `sim.tick` — wrapped at the seam like
+  the bands, drawn under the blips so the #1531 flicker cadence is untouched.
+  Render-only: no RNG, seed stream unshifted, physics bit-stable.
+  `defendercheck` gains eight pins (brackets not box, HUD green frame, faint
+  fill, 2 px bands, sweep on sim.tick, trail wrap, rand-free block).
 
 - **#3497 (2026-11-26) — the mid-horizon ridge + the L/R interlock.** The
   stage-4 autopsy's surviving terrain column closed: every remaining terrain

@@ -768,6 +768,23 @@ console.log('radar scanner echoes the bands — one palette, two views, valley e
     ok(seamOk, 'the band count is a whole multiple of the palette — the echo lands colour-true on the seam (#4714)')
 }
 
+// ------------------------------------------ radar strip reads as a scanner (#11368 fix #4) ----
+console.log('radar strip: brackets not a box, bands not hairlines, a sweep on the sim clock (#11368)')
+{
+    const src = readFileSync('src/games/Defender/index.jsx', 'utf8')
+    const radarBlock = (src.match(/\/\/ --- SCANNER \(radar\)[\s\S]*?\/\/ --- HUD/) || [''])[0]
+    ok(radarBlock.length > 400, 'the scanner section exists to be judged in (#11368)', `${radarBlock.length}`)
+    ok(!/strokeRect\(cameraX/.test(radarBlock), 'the empty white camera box is gone — corner brackets carry the viewport now (#11368)')
+    ok(/ctx\.strokeStyle = '#9fe39f'/.test(radarBlock), 'the window frame speaks the HUD green — one machine language (#11368)')
+    ok(/rgba\(255,255,255,0\.06\)/.test(radarBlock), 'the window keeps a faint fill — it reads as glass, not outline (#11368)')
+    ok(/ctx\.lineWidth = 2/.test(radarBlock), 'the band echo is two pixels — the scanline carries the planet at cabinet size (#11368)')
+    ok(/const sweepPx = \(\(sim\.tick \* 6\) % WORLD_WIDTH\) \* sc/.test(radarBlock), 'the CRT sweep is tied to sim.tick — deterministic, seed stream untouched (#11368)')
+    ok(/if \(x < 0\) x \+= viewWidth/.test(radarBlock), 'the sweep trail wraps the seam like the bands do (#11368)')
+    // Render-only law: the strip must stay rand-free — fix #4 touches pixels,
+    // never the sim, so no flicker cadence or seed draw can shift.
+    ok(!/Math\.random|seedRng|rand\(/.test(radarBlock), 'the scanner stays rand-free (#11368)')
+}
+
 // ---------------------------------------------------- presentation #1907 ----
 console.log('presentation pass #1907: color tells, rescue staging, celebration, radar priority')
 {
