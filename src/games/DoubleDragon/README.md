@@ -878,6 +878,28 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 35 (2026-12-26, scout #11493, slot a, played as a player) — both
+  legs played clean; no new delta. Found: 0.** Desktop 1280×720 on real keys:
+  attract over the live demo, Enter to seat, the #2891 movie to its snatch
+  beat and skip door, held-right walk into the waves, 20 s of mashing (score
+  700, three lives), the chicken after the clear, warps to site/factory/
+  hideout, clean warp-sampled heads for every named man (Abobo, Bolo, the
+  twins, Linda riding walk→attack, Mibobo, Roper, Jeff), the Shift+Slash
+  pause card, the yard's ropes at 0/2 cuts, and the rescue chain on tap —
+  cheer, clear banner, the solo run's single closing card, LOOP 2 back on
+  Walnuts Street. Phone 390×844 on trusted CDP touch: tap-to-start past the
+  consent gate, tap-skip the movie, the pad's typecycle door flips PAD ↔
+  fixed-stick + face diamond and back, stick-hold walks x 24→241, and 25
+  PUNCH touches scored 600 and cleared wave 1 — a grab combo on the way,
+  three lives kept. Four scares, all the scout's own: the "ending never
+  fires" wait polled the 0-based page field for >0 against the solo run's
+  single closing page (the LOOP-2 capture proved the card played); "Linda
+  never spawns" was the stage-advance wipe — she rode stage 1 behind the
+  twins' clear and enterStage2 reset the field, and a clean stage-2 sample
+  walks her straight into attack; "pause invisible" is the probe's screen
+  field not naming the overlay while the card renders; "the phone scores 0"
+  was six whiffs before range — the long leg scores. ddragoncheck's 647
+  already pin the rescue→ending chain end to end.
 - **Round 34 (2026-12-25, scout slot c, partial player walk) — the street,
   the depth band and the whip played clean on real keys; the warp-head sweep
   was invalid (seating resets the warp) and the clock ran out; no confirmed

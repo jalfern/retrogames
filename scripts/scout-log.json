@@ -105,10 +105,11 @@
     ]
   },
   "DoubleDragon": {
-    "last": "2026-12-25T21:55:00Z",
+    "last": "2026-12-26T14:21:32Z",
     "found": 0,
-    "note": "scout round 34 (slot c, 2026-12-25): partial player walk - desktop 1280x720 real keys (attract over the live demo, Enter to seat, held-right street run into the wave trigger, depth band both legal edges, whip activation); the warp-head sweep was invalid (seating resets the warp) and the clock ran out - found 0 confirmed player-visible deltas. The walk's only find was the picker's own: the Round 33 build receipt phantom-answered KICK DOUBLE DRAGON 0 to two lanes in one evening tick (#11252, built-from-hash receipt idiom - the picker law now declines it and neverbudrycheck pins the real bullet). A suspected DEEP_TOP render bug was cleared by double capture: the b.inv mercy flicker, by design.",
+    "note": "scout round 35 (slot a, 2026-12-26): full player walk both legs, zero page errors - desktop 1280x720 real keys (attract over the live demo, Enter seat, the #2891 movie to the snatch beat + its skip door, held-right walk, 20s mashing score 700, chicken after clear, warps site/factory/hideout, clean warp-sampled heads for every named man (abobo, bolo, the twins, linda walk->attack, mibobo, roper, jeff), Shift+Slash pause card, ropes 0/2 cuts, the rescue chain on tap: cheer -> clear banner -> the solo closing card -> LOOP 2) and phone 390x844 trusted CDP touch (tap-to-start past consent, tap-skip movie, the typecycle door flips PAD <-> fixed-stick + face diamond and back, stick hold-walk x 24->241, 25 PUNCH touches scored 600 and cleared wave 1 with a grab combo on the way). Found: 0 - all four scares were the scout script's own: the ending wait polled the 0-based page field for >0 against the solo run's single closing page (the LOOP-2 capture proved the card played); linda's empty sample was the stage-advance wipe (she spawned on stage 1 behind the twins clear, enterStage2 reset the field - a clean stage-2 sample rides walk->attack); pause renders while the probe screen field stays play; the phone's 0-after-6-punches was whiffs before range.",
     "issues": [
+      "#11493",
       "#11252",
       "#10631",
       "#10275",
