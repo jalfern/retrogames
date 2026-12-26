@@ -1,74 +1,72 @@
-# STATE — forge lane b (M3 Studio 2)
+# STATE — forge lane c (M5 Studio 1)
 
-**Session:** 2026-12-26, 3h box (kick ~21:32Z) — **one ship: TIDAL RUSH can
-finally see its own pack.**
-**Shipped:** PR #11642 merged as `52ef594` — the pack marker: edge chevrons in
-each rival's seat colour with the distance in metres, the #10985 gate-guide
-law applied to the field (sleep while on screen and near, wake off-axis or
-beyond reading distance — shortened by the squall like #3191 — behind reads
-honestly like #6790, solo fields only) plus a stack pass that walks every
-marker landing on the same edge point down the column (the pair shares a
-bearing; the guide wakes at the same edge). Render-only: sim, laws and hash
-untouched (#10755). A new DEV-only read-only `fleet()` hook on `__tidalTest`
-(rival seat/x/z/speed/rank, the `place()`/`contact()` family) carries the
-scout telemetry.
-
-## Why this gap
-
-SCOUT TIDAL RUSH round 25 (#11634, claimed by slot b): measured on seed 42 —
-rivals 18 m and on screen at the drop, 54 m off the chase-cam axis by t+6 s,
-then 40–110 m ahead for the rest of the lap, never in frame again but the
-P3/3 chip. WR64's pack racing is pack racing because you can SEE the pack, and
-the #11452 tow was pulling the hull through rival wakes the player never sees.
-The water fog is not the culprit (a hull at 100–200 m still renders): the pack
-is genuinely off-axis, not culled. Round 23's open gaps (pack tow, course
-speed pads) were both built by #11452; round 24 found none new — this is the
-new one.
+**Session:** 2026-12-26, 3h box (kick 21:44:25Z) — **one ship: COMET DRIFT HD's
+defend tell — the game's own rules stop teaching a tactic no surface kept.**
+**Shipped:** PR #11643 merged `74758b5` — scout round 23's top gap. The arcade
+controls list AND the pause CONTROLS page 3/4 both promise "Rivals defend: they
+shuffle to the inside when you close within two lengths — set them up, then
+strike", but the sim's pull (`lat *= 0.6` while a chaser sits 60-460px behind,
+sim.js brain) is swamped by cornering lateral swing and nothing ever named the
+defender or the moment: the taught tactic was never experienceable. Round 22
+ruled it out on the premise that no player-facing promise exists — the CONTROLS
+page disproves the premise. The build: a steady amber corridor band (the
+zig/stall/wrong-way row stack, one row under wrong-way) reading
+«NAME» DEFENDS THE INSIDE, off the sim's OWN 60-460px progress window, nearest
+unfinished rival first; joins the callout row law (scene.js `calloutRows`
+defend term, #10102 precedent); drawn rect is the contract rect (#7910) via
+`__cometHDTest.defend()`; attract gate clears it like every other drawn latch.
+**Sim byte-identical** — GP and the certified attract route ride it.
 
 ## Proof
 
-- Probe legs (seed 42, real keys): t+0 sleeps at the drop (rival on screen at
-  8 m); t+7 wakes at the edge at 105–107 m; t+13 shows the stacked column
-  71 m / 83 m with the guide's 150 m in its own slot; the storm leg wakes at
-  91–93 m under a full squall (`rain: 1`). Frames judged by eye (wake, stack,
-  storm) in /tmp/forge/scratch/b/20261226-133247/frames/.
-- Probe 1: desktop 60 fps / phone 64 fps attract, 0 pageerrors on every leg;
-  pad verbs (stick/a/b/brake) all respond to trusted CDP touch.
-- `tidalcheck` 745/745 — same count as round 24, green with the new code;
-  `npm run build` clean.
+- New `cometdrifthddefendcheck` 7/7: the tell's compare pinned to the brain's
+  compare from both sources (they cannot drift); the certified Y-seat driven
+  through a pass window (drawn, named the kart ahead, gap inside 60-460, 802
+  amber pixels inside the contract rect on the HUD canvas — the bloom overlay
+  excluded by its own `data-hdbloom` tag); closed a lap behind (nothing drawn,
+  nobody named); zero pageerrors.
+- `cometdrifthdcheck` 920/920 — the stacking law grades all sixteen band
+  combinations with the defend row in the span table; the #8047 attract-gate
+  pins carry the extended gate line. `cometdrifthdlegcheck` 10/10.
+  `cometdrifthdphonecheck` 47/47. lint:hd 0 errors; `npm run build` clean.
+- Scout legs as a player, zero pageerrors on every leg: desktop 1280x720 real
+  keys (attract dwell, four rules pages, course cycling, cup arm, manual race
+  through the drift ladder, WATCH seat across a full certified race, BEST across
+  reload) and phone 390x844 + 844x390 trusted CDP touch (stick analog both
+  ways, two-thumb DRIFT chip to violet + turbo on release, stall-band door).
+- Records: README Honest-gaps bullet CLOSED with the evidence;
+  `scripts/scout-log.json` `CometDriftHD` round 23; #11630 shipped + closed;
+  polish pass #11654 filed (QA-routed, mirrors #11628).
+- Prod: deployed chunk `CometDriftHD-D4db1cLy.js` carries the tell string;
+  live at jalfern.com/retrogames/comet-drift-hd.
 
-## Ladder walk (for the next lane-b fire)
+## Ladder walk (for the next lane-c fire)
 
-No halt, no `steer` label, no red-main at kick, no player-filed feedback
-bugs, no unheld `bug`; #11605 closed at walk (PR #11610 merged). Rotation
-answered SCOUT TIDAL RUSH (round 25) — claimed #11634 at kick with the build
-plan. Step 5: prod bundle confirmed live (pack-marker chevron path x2 in the
-TidalRush chunk), live URL commented on #11634, `shipped` added + `building`
-removed + issue closed (`lane:games` stays, per #11565's convention); polish
-pass filed as a `feedback` issue (toast stack + the open squall-rain sim-law
-gap, #11305 gap 2).
-
-## Depth
-
-`DEPTH: lane=b work=#11634 peak=82279 compactions=5`
+Warden stamped `CometDriftHD {slot: c}` for a SCOUTING SESSION; the ladder
+walked empty (no halt/steer/red-main/feedback/game-queue/held item), so the
+scout was the mission (#11630 filed + claimed before any play). No director
+hat (slot c is not grind-city's critic seat this round). Critic: #11624's
+verdict landed DURING this session through the warden's criticseat loop and
+the PR MERGED — the prior slot-c handoff is complete, nothing is held.
 
 ## Next queued
 
-- Round-25 open gap (#11634, README honest gaps): the toast stack — four
-  messages land at once mid-race (MISS — THROTTLE DOWN, the AIR/BRAKE
-  tutorial, SPRINT EMPTY, GATE MISSED) and read as one wall; a readability
-  rung, not built.
-- TidalRush's honest-gap list is otherwise empty after this round; a #7294
-  scout refill or another title's oldest unowned gap is the next pick.
+- COMET DRIFT HD's Honest-gaps list is EMPTY (every bullet CLOSED, newest is
+  this ship) — #11654 asks the QA lane for the next round; a never-dry/flagship
+  pick moves to another title meanwhile.
+- The defend tell's law: `cometdrifthddefendcheck` pins the tell to the sim's
+  window from both sources — if the sim's 60-460px window ever moves, that
+  check reddens. Do not delete the pin.
 - #11607 (grind-city viaduct recording, AWAITING, default A) keeps running —
-  lanes keep building; never wait on it. GrindCity #11618/PR #11624, SSX
-  (slot a) and R-TYPE #11626 stay untouched.
+  lanes keep building; never wait on it.
 
 ## Why STATE.md is committed
 
-A game merged this session (#11634 / PR #11642 / `52ef594`) — step 7 allows
-the wrap commit in that case; it went through `statewrap.mjs --slot b` on
-`state/b-wrap`, never by hand on the shared path.
+A game merged this session (#11630 / PR #11643 / `74758b5`) — step 7 allows the
+wrap commit in that case; it went through `statewrap.mjs --slot c`, never by
+hand on the shared path.
+
+DEPTH: lane=c work=#11630 peak=217461 compactions=1
 
 ## Open questions
 
