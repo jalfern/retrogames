@@ -107,6 +107,25 @@ autopilot wins — or loses — an execution. The autopilot dodges bullets it
 can SEE (they are state): a hard break across the tracers' line, the other
 way from where the deflection already aims.
 
+### The tail light (#11401 — the blind side gets a light)
+
+Round 2 of the scout played the merge and found the one readability hole left:
+a bandit astern is **invisible**. TGT gives a distance, the ◎ ring only tracks a
+target inside the frustum, and the first cue of a six-o'clock bandit was the
+*reactive* hit toast — after the wound. The autopilot has always known better:
+`pilotInput`'s `threatBehind` is a live bandit within 220 m behind the nose
+(dot < −0.3), and it flies full throttle and breaks on it.
+
+`tailThreat(gs)` lifts that geometry verbatim into one pure exported read —
+`CFG.tailRange` / `CFG.tailDot`, nearest live foe wins, writes nothing — and the
+pilot's inline test became a call to it, so the light and the autopilot can
+never disagree about the sky (one law, two readers; the slack pins die if the
+law breaks). The cockpit reads the same read at the 80 ms sync: a red
+**TAIL <d>m** chip under SKY LEFT, blinking at the STALL cadence while a threat
+lives, and on the rising edge a one-shot call — `BANDIT ON YOUR TAIL — BREAK`
+plus a low urgent double beep — once per entry, reset per sortie. `step()` is
+untouched: a tell, never a rule.
+
 ## Harnesses
 
 - `npm run dogfightcheck` — Node, ~0.5 s. Construction, trim/stall/zoom/
@@ -117,8 +136,11 @@ way from where the deflection already aims.
   nothing, clears on schedule, ledger intact, pilot never jams, no receipts
   to a seized gear), the real pilot winning both patrols **by the gun
   alone** with a barrel that stays cold, determinism three ways, **slack**
-  (−20 rounds AND −40 m must still win), and `--mutate` for ten mutants
-  that must die.
+  (−20 rounds AND −40 m must still win), the **tail read** (ahead reads null,
+  astern reads the foe at his distance, both bounds at 219/221 m, the dot
+  boundary on a beam bandit, a downed bandit and a dead pilot read nothing,
+  and the read is pure — the hash does not move under it), and `--mutate` for
+  ten mutants that must die.
 - `npm run dogfightplay` — Chrome, real key events only. Instruments
   (ASI/altimeter/belt DOM) read the probe to the unit; the painted dials
   (#2316) must carry ink and their needles (`dataset.needle`, canvas deg)
@@ -126,7 +148,9 @@ way from where the deflection already aims.
   a projected bandit
   is confirmed in painted pixels; a real pull drains m/s into metres; a
   3 s spray reddens the GUNS tape and a 6 s wait cools it back to zero;
-  the live stream replays hash-identical in the tab; death → R is clean.
+  the live stream replays hash-identical in the tab; death → R is clean;
+  the TAIL light's arc is pinned dark → lit-with-distance → dark on a
+  kit-parked bandit (#11401), with the break call on the toast.
   `DOG_LITE=1 --throttle 16` reproduces the CI runner (lite pipeline,
   640x426, 16x slow CPU).
 
@@ -242,6 +266,24 @@ way from where the deflection already aims.
   blow keeps the plain blip. The issue's "escape cries" have nothing to
   voice — the sim models no retreat (no flee state exists in `sim.js`),
   so only the wound cry shipped, honestly noted here.
+- **CLOSED (#11401, slot e 2026-12-26 — scout round 2, built the same
+  session): the blind side gets a light.** The six-o'clock hole the fresh
+  round found: a bandit astern was invisible — TGT gave a distance, the ◎
+  ring only tracked a target inside the frustum, and the first cue of a
+  tail bandit was the reactive hit toast, after the wound (the scout's own
+  sortie took two hits with `TGT 43m` and no ring on screen). The autopilot
+  always knew the geometry (`threatBehind`); the player never saw it.
+  `tailThreat(gs)` now lifts that read verbatim into one pure export
+  (`CFG.tailRange` 220 / `CFG.tailDot` −0.3, nearest live foe, writes
+  nothing) and the pilot's inline test calls it — one law, two readers. The
+  cockpit answers at the 80 ms sync: a red TAIL <d>m chip under SKY LEFT at
+  the STALL cadence, and a one-shot `BANDIT ON YOUR TAIL — BREAK` call with
+  a low double beep on the rising edge, once per entry, reset per sortie.
+  `step()` untouched — a tell, never a rule. `dogfightcheck` pins the read
+  eight ways (both bounds, the dot boundary, dead bandit/pilot, purity) and
+  `dogfightplay` pins the chip dark → lit-with-distance → dark on a
+  kit-parked bandit; red-proved by hand (mutating the range law killed the
+  tail pin AND the pilot's slack — the shared law is load-bearing).
 
 ## WATCH (#1637 batch 5)
 

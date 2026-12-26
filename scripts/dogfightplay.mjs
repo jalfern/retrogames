@@ -404,6 +404,30 @@ async function main() {
         well.present && well.w >= 100 && well.leftHalf && well.passthrough, JSON.stringify(well))
     await phone.close()
 
+    // ---- the tail light answers the sim's own six (#11401) ----------------
+    // The blind side finally has a light. Park a live bandit astern with the
+    // kit's cheat and the cockpit must answer: chip lit, the distance on it,
+    // the one-shot break call; park him ahead and the light must go dark.
+    await page.evaluate(() => window.__dogTest.start(0))
+    await sleep(400)
+    const tailDark0 = await page.evaluate(() => Number(getComputedStyle(document.getElementById('dog-tail')).opacity))
+    r.check('the TAIL light is dark on a clear six', tailDark0 === 0, `opacity ${tailDark0}`)
+    const parked = await page.evaluate(() => window.__dogTest.tail(true))
+    await sleep(300)
+    const tailLit = await page.evaluate(() => ({
+        op: Number(getComputedStyle(document.getElementById('dog-tail')).opacity),
+        num: document.getElementById('dog-tail')?.querySelector('div:last-child')?.textContent,
+        call: document.body.innerText.includes('BANDIT ON YOUR TAIL'),
+    }))
+    r.check('the TAIL light answers a bandit astern (#11401)', tailLit.op > 0,
+        `${parked} -> chip opacity ${tailLit.op}`)
+    r.check('the TAIL chip carries the distance', /^\d+m$/.test(tailLit.num || ''), `number "${tailLit.num}"`)
+    r.check('the break call fires on entry (#11401)', tailLit.call, `toast carries the call: ${tailLit.call}`)
+    await page.evaluate(() => window.__dogTest.tail(false))
+    await sleep(300)
+    const tailDark1 = await page.evaluate(() => Number(getComputedStyle(document.getElementById('dog-tail')).opacity))
+    r.check('the TAIL light goes dark when the six clears (#11401)', tailDark1 === 0, `opacity ${tailDark1}`)
+
     await page.screenshot({ path: 'scripts/.shots/dog-final.png' })
     r.info('receipts', `fired ${roundsAway}, belt ${fired.p.belt}, demo tick ${a2.demoTick}`)
     r.exit(browser)

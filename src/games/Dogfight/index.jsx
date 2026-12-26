@@ -30,7 +30,7 @@ import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
-import { CFG, FIXED_DT, newGame, step, pilotInput, recordMission, replay, stateHash, cloneGame } from './sim.js'
+import { CFG, FIXED_DT, newGame, step, pilotInput, recordMission, replay, stateHash, cloneGame, tailThreat } from './sim.js'
 import { MISSION_COUNT, buildMission } from './levels.js'
 
 const GOLD = 2.399963229728653 // golden angle — deterministic puff offsets
@@ -928,6 +928,7 @@ const DogfightGame = () => {
         let engineAcc = 0, engineBeat = 0, flash = 0
         let shake = 0
         let overheatSeen = 0
+        let tailCalled = false // #11401: the break call fires once per entry
 
         const say = (m) => { toastMsg = m; toast = 120 }
 
@@ -1006,6 +1007,7 @@ const DogfightGame = () => {
             throttle = 0.85
             keys.clear()
             overheatSeen = 0
+            tailCalled = false
             setMode('play')
             say('ALTI-SPEED FOR HEIGHT — CLIMB AND FIND THEM')
             audioController.playSweep(220, 660, 0.3, 'square', 0.07)
@@ -1232,6 +1234,21 @@ const DogfightGame = () => {
                 const alive = gs.foes.reduce((n, q) => n + (q.alive ? 1 : 0), 0)
                 h.sky.textContent = '✈'.repeat(alive) + '·'.repeat(gs.foes.length - alive)
             }
+            if (h.tail) {
+                // #11401 THE TAIL LIGHT: the sky finally says who is astern.
+                // The pilot has always flown by this geometry (sim.tailThreat);
+                // the chip and the one-shot break call are the cockpit reading
+                // the same read — a tell the player deserves, never a rule.
+                const thr = p.alive ? tailThreat(gs) : null
+                h.tail.style.opacity = thr ? (Math.floor(now / 160) % 2 ? '1' : '0.25') : '0'
+                if (thr) h.tailNum.textContent = `${Math.round(thr.d)}m`
+                if (thr && !tailCalled) {
+                    tailCalled = true
+                    say('BANDIT ON YOUR TAIL — BREAK')
+                    audioController.playTone(196, 0.07, 'square', 0.05)
+                    audioController.playTone(147, 0.11, 'square', 0.05)
+                } else if (!thr) tailCalled = false
+            }
             if (h.stall) h.stall.style.opacity = p.alive && p.stalled ? (Math.floor(now / 160) % 2 ? '1' : '0.2') : '0'
             if (h.bank) h.bank.style.transform = `rotate(${-p.roll * 57.3}deg)`
             if (h.hp) h.hp.textContent = '✚'.repeat(Math.max(0, p.hp)) + '·'.repeat(Math.max(0, 4 - p.hp))
@@ -1351,6 +1368,20 @@ const DogfightGame = () => {
                     if (v.z > 1) return null
                     return { x: (v.x * 0.5 + 0.5) * wrap.clientWidth, y: (-v.y * 0.5 + 0.5) * wrap.clientHeight, alive: q.alive }
                 },
+                // #11401: park a live bandit astern (or ahead) of the scout —
+                // the kit's cheat family (HIT ME's shape), so the TAIL light's
+                // lit/dark arc can be pinned on demand instead of waited for.
+                tail: (on) => {
+                    const f = gs.foes.find((q) => q.alive)
+                    if (!f) return 'no live bandit to park'
+                    const s = Math.sin(gs.p.yaw), c = Math.cos(gs.p.yaw)
+                    const dir = on ? -150 : 150
+                    f.x = gs.p.x + s * dir
+                    f.z = gs.p.z + c * dir
+                    f.y = gs.p.y
+                    return on ? 'bandit parked astern 150m — the TAIL light must answer'
+                        : 'bandit parked ahead — the TAIL light must go dark'
+                },
                 start: startPlay,
                 // #11205: synchronous sim chunks for the play check (the
                 // #10928 idiom) — the real pilot on the real step(), no rAF
@@ -1426,6 +1457,7 @@ const DogfightGame = () => {
                     { label: 'REDLINE GUNS', run: () => { gs.p.heat = 1; return 'barrel at 100% — hold the trigger and watch the tracers walk' } },
                     { label: 'FORCE JAM', run: () => { gs.p.jamT = 150; gs.p.heat = 1; return 'gear seized for 5 s — the trigger is dead until the stopper comes out' } },
                     { label: 'HIT ME', run: () => { gs.p.hp--; if (gs.p.hp <= 0) { gs.p.alive = false; gs.p.deadT = 0; gs.events.push({ type: 'crash', who: 0 }) } return `hp ${gs.p.hp}` } },
+                    { label: 'BANDIT ON TAIL', run: () => window.__dogTest.tail(true) },
                 ],
             })
         }
@@ -1512,6 +1544,13 @@ const DogfightGame = () => {
                     <div className="bg-black/40 border border-amber-200/30 rounded px-2 py-1 text-center">
                         <div className="text-[9px] tracking-widest opacity-70">SKY LEFT</div>
                         <div id="dog-sky" ref={setHud('sky')} className="text-lg font-bold text-amber-200 leading-6">✈✈</div>
+                    </div>
+                    {/* #11401 THE TAIL LIGHT: red while a bandit lives inside the
+                        pilot's own six-o'clock geometry — the blind side finally
+                        has a light, at the STALL cadence, with the distance. */}
+                    <div ref={setHud('tail')} id="dog-tail" className="bg-black/40 border border-red-400/60 rounded px-2 py-1 text-center text-red-300" style={{ opacity: 0 }}>
+                        <div className="text-[9px] tracking-widest opacity-70">TAIL</div>
+                        <div ref={setHud('tailNum')} className="text-lg font-bold leading-6">—</div>
                     </div>
                 </div>
                 <div ref={setHud('ret')} className="absolute text-yellow-300/80 font-mono text-xl transition-opacity duration-100" style={{ opacity: 0, transform: 'translate(-50%,-50%)' }}>◎</div>
