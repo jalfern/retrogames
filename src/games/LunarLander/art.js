@@ -176,13 +176,16 @@ export function drawTerrain(ctx, terrain, cam, camX, camY, latchPad = null, tick
         if (latched) { ctx.shadowColor = 'rgba(255,215,107,0.85)'; ctx.shadowBlur = 7 }
         ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke()
         ctx.shadowBlur = 0
-        if (cam.s > 0.7) {
-            // #7902 — the tag rides the beam like everything else on the frame
-            const tagCol = latched
-                ? ((tick >> 3) & 1 ? '#fff6d8' : '#ffe9a0')
-                : 'rgba(255,215,107,0.85)'
-            drawGlyphText(ctx, String(p.val), (x0 + x1) / 2, y - 13, 8, tagCol, 0, 'center')
-        }
+        // #11501 — the tag rides the beam like everything else on the frame,
+        // at ANY zoom. It used to gate on cam.s > 0.7, so at the default half
+        // view the pads sat unlabelled and the pay scale (100·50·20·50·100)
+        // was invisible until you zoomed — the one number the pilot plans the
+        // fuel budget around. Pads are ~88px apart on screen at s=0.5 and the
+        // tag is ~24px wide, so no crowding; the latch pulse is unchanged.
+        const tagCol = latched
+            ? ((tick >> 3) & 1 ? '#fff6d8' : '#ffe9a0')
+            : 'rgba(255,215,107,0.85)'
+        drawGlyphText(ctx, String(p.val), (x0 + x1) / 2, y - 13, 8, tagCol, 0, 'center')
     }
     ctx.restore()
 }
