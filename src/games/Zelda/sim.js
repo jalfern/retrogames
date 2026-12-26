@@ -27,7 +27,7 @@ const fnv = (h, s) => { for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i
 
 export function stateHash(s) {
     let h = 2166136261
-    h = fnv(h, `${s.scr}|${Math.round(s.px * 4)},${Math.round(s.py * 4)}|${s.dir}|${s.hearts}|${s.rupees}|${s.bombs}|${s.keys}|${s.end}|${[s.flags.sword, s.flags.crack, s.flags.switch, s.flags.keyDoor, s.flags.bossDead, s.flags.triforce].join(',')}|${s.tick}`) // #11282: keys + the key door join the determinism pin
+    h = fnv(h, `${s.scr}|${Math.round(s.px * 4)},${Math.round(s.py * 4)}|${s.dir}|${s.hearts}|${s.rupees}|${s.bombs}|${s.keys}|${s.end}|${[s.flags.sword, s.flags.swordTier, s.flags.crack, s.flags.switch, s.flags.keyDoor, s.flags.bossDead, s.flags.triforce].join(',')}|${s.tick}`) // #11282: keys + the key door join the determinism pin; #11245 gap 5: the blade tier joins too
     for (const e of s.enemies) h = fnv(h, `${e.type}${Math.round(e.x * 4)},${Math.round(e.y * 4)},${e.hp},${e.t}`)
     for (const q of s.shots) h = fnv(h, `q${Math.round(q.x * 4)},${Math.round(q.y * 4)}`)
     return h >>> 0
@@ -51,6 +51,19 @@ function findPots(scr) {
 }
 // pot loot: fixed, per room, in scan order (no rolls anywhere in this game)
 const POT_LOOT = { D0: ['rupee5', 'heart', 'rupee1'], D1: ['heart', 'rupee5', 'rupee1'], D2: ['rupee5', 'heart'], D1W: ['rupee5', 'heart'] }
+
+// #11245 gap 5: the original's three blades — fixed damage per swing, fixed
+// world placements, never drops. Wooden (the cave gift) deals 1, the white
+// sword 2, the magical sword 4. The upgrades wait where the original's maps
+// put theirs: the white sword on the east shore of the lake pond (LAKE
+// SHORE 0,0), the magical sword under the graveyard's west gravestone
+// (GRAVEYARD 1,2). You find them; they don't find you.
+export const SWORD_DMG = { 1: 1, 2: 2, 3: 4 }
+const GIVE_WHAT = { 2: 'white', 3: 'magical' }
+export const SWORD_PLACES = [
+    { scr: '0,0', c: 9, r: 3, tier: 2 }, // white sword — east shore of the lake
+    { scr: '1,2', c: 3, r: 7, tier: 3 }, // magical sword — under the west gravestone
+]
 
 function doorsOf(id) {
     const scr = screenOf(id)
@@ -85,7 +98,7 @@ export function makeGame(opts = {}) {
         emptyT: 0, gotT: 0, // #6946: empty-hand jab + sword-get celebration timers
         enemies: [], items: [], shots: [], parts: [],
         blocks: [], pots: [],
-        flags: { sword: false, crack: false, switch: false, keyDoor: false, swordTaken: false, bombsTaken: false, bought: false, bossDead: false, triforce: false, container: {} }, // #11282: keyDoor — the west L door stays open once a key turns it
+        flags: { sword: false, swordTier: 0, crack: false, switch: false, keyDoor: false, swordTaken: false, bombsTaken: false, bought: false, bossDead: false, triforce: false, container: {} }, // #11282: keyDoor — the west L door stays open once a key turns it; #11245 gap 5: swordTier 0 none / 1 wooden / 2 white / 3 magical
         visited: { '1,1': true },
         ledger: { kills: {}, dmgTaken: 0, blocked: 0, rupeeGot: 0, rupeeSpent: 0, bombsUsed: 0, bossHits: 0, pots: 0, swings: 0 },
         events: [], slack: !!opts.slack, price: opts.slack ? 5 : CFG.shopPrice,
@@ -269,7 +282,7 @@ export function step(s, inp) {
             s.events.push({ e: 'talk' })
             if (s.talk.i >= s.talk.lines.length) {
                 const g = s.talk.gives
-                if (g === 'sword' && !s.flags.swordTaken) { s.flags.sword = s.flags.swordTaken = true; s.gotT = 90; s.events.push({ e: 'give', what: 'sword' }) }
+                if (g === 'sword' && !s.flags.swordTaken) { s.flags.sword = s.flags.swordTaken = true; s.flags.swordTier = Math.max(s.flags.swordTier, 1); s.gotT = 90; s.events.push({ e: 'give', what: 'sword' }) } // #11245 gap 5: the gift is the wooden blade — it never downgrades a world-found white/magical sword
                 if (g === 'bombs5' && !s.flags.bombsTaken) {
                     s.flags.bombsTaken = true; s.bombs += s.slack ? 4 : 5; s.events.push({ e: 'give', what: 'bombs' })
                 }
@@ -355,7 +368,7 @@ export function step(s, inp) {
                 const e = s.enemies[i]
                 if (s.hit.includes(i) || !inBox(e, b)) continue
                 s.hit.push(i)
-                e.hp--
+                e.hp -= SWORD_DMG[s.flags.swordTier] || 1 // #11245 gap 5: blade-tier damage (the || 1 guards a pre-tier save)
                 if (e.type === 'aquamentus') s.ledger.bossHits++
                 s.events.push({ e: 'ehit', x: e.x, y: e.y })
                 if (e.hp <= 0) killEnemy(s, e, i)
@@ -413,6 +426,25 @@ export function step(s, inp) {
             if (it.kind === 'key') { s.keys++; s.events.push({ e: 'key' }) } // #11282: the key joins the purse
             if (it.kind === 'container') { s.maxHearts += 2; s.hearts = s.maxHearts; s.flags.container[s.scr] = true; s.events.push({ e: 'container' }) }
             s.items.splice(i, 1)
+        }
+    }
+
+    // ---- world sword shrines (#11245 gap 5) --------------------------------
+    // Fixed placements, walk-over pickup. A shrine only ever UPGRADES the
+    // tier (the magical sword never downgrades to white, a taken shrine
+    // never re-fires), and taking one IS taking a sword — flags.sword
+    // lights even if the cave gift was skipped. The `what` name comes from
+    // a table, never a ternary on the push line: the §9(d) event audit
+    // scrapes ternary shapes that follow an event key, and a ternary here
+    // would file white/magical as phantom events (this comment learned that
+    // the hard way — do not put a question-mark ternary near an event key).
+    for (const pl of SWORD_PLACES) {
+        if (pl.scr !== s.scr || s.flags.swordTier >= pl.tier) continue
+        if (Math.abs(pl.c * TILE + 8 - (s.px + 8)) < 12 && Math.abs(pl.r * TILE + 8 - (s.py + 10)) < 14) {
+            s.flags.sword = true
+            s.flags.swordTier = pl.tier
+            s.gotT = 90
+            s.events.push({ e: 'give', what: GIVE_WHAT[pl.tier] })
         }
     }
 

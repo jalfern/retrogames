@@ -192,10 +192,19 @@ player-visible gaps; the top one was **built the same session**.
   in direction d ⇒ B's opposite edge says `.to === A`) — the §1 span check
   alone could prove a return edge existed, never that it pointed back.
 - **No items beyond sword, bombs and keys.** No bow/arrows, candle, raft,
-  recorder, ladder or boomerang; no sword upgrades (wooden → white →
-  magical); keys are the small key only (#11282) — no big key, no master
-  key, and Level 1's second hall is still gated by the push-block switch
-  alone.
+  recorder, ladder or boomerang; keys are the small key only (#11282) — no
+  big key, no master key, and Level 1's second hall is still gated by the
+  push-block switch alone.
+  - ~~No sword upgrades (wooden → white → magical).~~ — **CLOSED (#11245
+    gap 5):** the three blades now exist. The cave gift is the wooden sword
+    (1 damage); the white sword (2) waits on the east shore of the lake
+    pond; the magical sword (4) under the graveyard's west gravestone.
+    Fixed world placements, never drops — you find them, they don't find
+    you. A shrine only ever upgrades the tier, taking one lights the sword
+    even if the cave was skipped, and death keeps the blade (wakeAtHome).
+    The HUD glyph, the swing and the sword-get celebration all wear the
+    tier's palette (wooden steel / white / pale blue). zeldacheck §10 pins
+    the damage math, both pickups, the no-downgrade rule and the hash.
 - ~~No music.~~ — **CLOSED (#11245 gap 6):** two ORIGINAL beds composed for
   this build now play through AudioController's MUSIC table — a pastoral
   A-minor overworld wander (step 0.15) for the surface and the safe caves,
