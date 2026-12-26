@@ -878,6 +878,31 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 36 (2026-12-26, scout #11585, slot b, played as a player) — both
+  legs played clean; no new delta. Found: 0.** Desktop 1280×720 on real keys:
+  the attract self-plays over the live demo (score 0→300) and the #2891 movie
+  holds its beats to the skip door, held-right walk x 24→168, a 24 s mash loop
+  scores past 500 and clears wave 1 with the chicken on the ground, the stick
+  picks up and swings, the rock rides the hold law (punch with it → weapon
+  null, rock back in pickups), the pause card resumes, and the rescue chain
+  runs end to end — ending page, LOOP 2 with the score carried over (1600).
+  The WASD drop-in flips Jimmy CPU→HUMAN (coop=1), and a warp-sampled head
+  shot confirms all ten named men spawn distinct: Abobo, Bolo, the foreman,
+  Vance, Willy, Linda, Mibobo, Roper, Jeff, the twins. Phone 390×844 on
+  trusted CDP touch: tap-to-start, tap-skip the movie, the JUMP/KICK/PUNCH
+  chips all actuate (state=jump, spinkick, punch), the d-pad hold-walks in
+  portrait (x 24→112.8) and landscape (→186) with ArrowRight dispatched, and
+  the typecycle→fixed-stick door keeps walking (→273.6). Three scares, all
+  the scout's own: the "STUCK phone d-pad" was a `Math.min` picking a center
+  touch point in the probe script — a focused dpadprobe walks in both
+  orientations; the "overshot Marian" rescue leg was the same calibration
+  error and the CPU Jimmy closed the cuts anyway (#9299 card + LOOP 2 fired);
+  and the "weapon renders at the wrong seat" was a palette misread — the
+  art.js header is explicit that Billy wears the BLUE headband, so the grey
+  lump in the blue fighter's hand is the held rock and the second lump on the
+  ground is the stage-1 rock pickup at sim x=150. The #8994 clock, the #8314
+  spinning jump kick and the held-item HUD label law all check out as built.
+  ddragoncheck's 647 pins still stand.
 - **Round 35 (2026-12-26, scout #11493, slot a, played as a player) — both
   legs played clean; no new delta. Found: 0.** Desktop 1280×720 on real keys:
   attract over the live demo, Enter to seat, the #2891 movie to its snatch
