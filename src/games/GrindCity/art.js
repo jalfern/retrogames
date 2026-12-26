@@ -273,17 +273,19 @@ function concreteColor(x, z, y, out, worn) {
         const m9 = ((x - RING9.x) / RING9.rx) ** 2 + ((z - RING9.z) / RING9.rz) ** 2
         if (m9 <= RING9.in) {                                  // the infield clay
             // #11352 — the clay is the infield's own earth, not a shade of
-            // the bank: dusty warm terracotta a full step under the chalk, so
-            // the drop-in reads clay INSIDE a concrete bank (the bank as the
-            // spine) instead of one pale slab with a stripe on it. Under the
-            // noon's white sun the albedo spread is what survives: the bank
-            // bleaches, the clay stays earth.
-            r = 0.42; gr = 0.32; b = 0.22
+            // the bank: a saturated rust terracotta, so the drop-in reads clay
+            // INSIDE a concrete bank (the bank as the spine) instead of one
+            // pale slab with a stripe on it. The tone law under the noon's
+            // lift: the scene's ambient floor raises every channel ~a quarter,
+            // so a mid-brown albedo renders pale wash — only saturation survives
+            // the bleach. The bank (chalk, ~0.8) bleaches white, the clay (rust,
+            // red-heavy) stays earth.
+            r = 0.48; gr = 0.17; b = 0.03
         } else if (m9 > 1) {                                    // the outer apron dust
             // #11352 — the apron is a third tone of its own (packed dust, a
             // shade warm under the bank's chalk), so the pour's foot reads as
             // ground between the bank and the surrounds, not more slab.
-            r = 0.50; gr = 0.45; b = 0.39
+            r = 0.33; gr = 0.25; b = 0.17
         }
         // #11232 — the racing line is NOT poured here: buildSpeedwayLine
         // below seats it as a decal ribbon. The 0.8 m ground grid rasterises
@@ -7295,7 +7297,7 @@ export function buildCity(scene) {
             g.add(cone)
         }
         // (3) the horizon's city — bleached noon masses beyond the south edge
-        const hazeMat = new THREE.MeshLambertMaterial({ color: 0xcdd4d2 })
+        const hazeMat = new THREE.MeshLambertMaterial({ color: 0xd4dad8 })
         for (let i = 0; i < 24; i++) {
             const h = 4 + Math.pow(h2(i, 311), 1.5) * 18
             const wx = 330 + (i / 23) * 150 + (h2(i, 312) - 0.5) * 6

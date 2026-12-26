@@ -204,11 +204,23 @@ const RUNS = [
     // counters: stage 13, dist 83.0, max speed 8.62.
     { id: 'yards', feature: 'THE YARDS — the descent\'s seventh park, the freight side of the transit hall', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 13 },
     // #10921 — THE SPEEDWAY: the ladder's ninth park's own run (the breadth
-    // law — one run in every level; the capstone card's ground). The pads are
-    // open-loop v5's flat cruise on the oval's approach and infield; what the
-    // run shows is the park itself — the STAGE 15 chip and the card's own tour
-    // ride the HUD. ?stage=15 seats the rung on the harness reset (index.jsx).
-    { id: 'speedway', feature: 'THE SPEEDWAY — the ladder\'s ninth park, the banked oval', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 15 },
+    // law — one run in every level; the capstone card's ground). RE-CUT with
+    // #11352 (the slice's own line moved under the recorder): the frozen v5
+    // cruise never rode the oval — it rolled the infield's west edge, stalled
+    // at the south bank's foot, crested the WEST lip and ended stalled in the
+    // crest's stoop (measured, the pre-slice trace). The run now RIDES the
+    // oval's line end to end on its own frozen stream (speedway — streams.mjs,
+    // the measured route): the start straight under the gantry, the north
+    // gate, the climb round the east side holding B (the hill-tier pump), the
+    // lip's south crest, the pour off it and the apron return west to the
+    // paling's stand, ending on the park's own flat at t1300 — the whole line
+    // in front of the critic, the clock law riding with it (2:00, harder
+    // through what the line asks for never the clock, #11233). The mark window
+    // (markFrom 60, spacing 100) seats the 12 frames across the whole line.
+    // What the run shows is the park itself — the STAGE 15 chip and the card's
+    // own tour ride the HUD. ?stage=15 seats the rung on the harness reset
+    // (index.jsx).
+    { id: 'speedway', feature: 'THE SPEEDWAY — the ladder\'s ninth park, the banked oval', seed: 7, stream: 'speedway', ticks: 1300, markFrom: 60, spacing: 100, stage: 15 },
     // #10939 — THE AMPHITHEATRE: the ladder's tenth park's own run (the breadth
     // law — one run in every level; the capstone card's ground). The pads are
     // open-loop v5's flat cruise; the mark window seats on the measured span
