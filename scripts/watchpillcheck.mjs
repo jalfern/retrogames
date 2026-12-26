@@ -152,7 +152,11 @@ const CORRIDOR = (src) => /watch-wrapper-corridor/.test(src)
 // row), so the fleet's top-right dock painted the P2 name + tagline out at
 // every viewport taller than ~484px; the centred zone under the round timer
 // is the only corner-free anchor its HUD leaves.
-const CENTERED = ['TalkMeDown', 'PrinceOfPersiaEx', 'ViperPit']
+// PrinceOfPersiaEx left this group in the #11529 scout round: its canvas FILLS
+// the container, so "centred top" is not a chrome column there — it is the
+// hourglass HUD row. The pill now edge-docks top-right below the chrome column
+// (QBert's 4.75rem precedent) and rides --sat/--sar under the edge law.
+const CENTERED = ['TalkMeDown', 'ViperPit']
 let worstChromeGap = Infinity, worstChromeGame = ''
 let worstPadsGap = Infinity, worstPadsGame = ''
 for (const g of games) {
