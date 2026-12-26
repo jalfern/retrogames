@@ -6917,6 +6917,49 @@ export function buildCity(scene) {
                 pool.rotation.x = -Math.PI / 2
                 pool.position.set(0, 0.05, 0.62)
                 grp.add(pool)
+            } else if (c.kind === 'siding') {
+                // #11331 — THE SIDING: a worn rail-head with its ties and two
+                // parked freight cars, the east field's answer to the drop-in's
+                // four seconds of bare ballast. Ties and rails ride the group's
+                // own axis (ry pinned 0 at the anchor — a siding is a line, not
+                // a scatter); the cars wear the look page's freight hues with a
+                // roof rib and two bogies each. Presentation only, seated
+                // through groundHeightAt on ballast park7Height proves flat and
+                // clear of every ridden surface (the #8858 kit law).
+                const tieMat = new THREE.MeshStandardMaterial({ color: 0x46403a, roughness: 0.95, metalness: 0.05 })
+                const headMat = new THREE.MeshStandardMaterial({ color: 0x707880, roughness: 0.55, metalness: 0.55 })
+                const darkMat = new THREE.MeshStandardMaterial({ color: 0x3a4046, roughness: 0.6, metalness: 0.5 })
+                for (let t = -7; t <= 7; t += 1) {
+                    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 2.6), tieMat)
+                    tie.position.set(t, 0.06, 0)
+                    grp.add(tie)
+                }
+                for (const sz of [-0.71, 0.71]) {
+                    const rail = new THREE.Mesh(new THREE.BoxGeometry(15.5, 0.1, 0.12), headMat)
+                    rail.position.set(0, 0.15, sz)
+                    grp.add(rail)
+                }
+                for (const cx of [-4, 4]) {
+                    const body = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.3, 2.4), freightMats[(c.hue + (cx > 0 ? 1 : 0)) % 3])
+                    body.position.set(cx, 1.62, 0)
+                    grp.add(body)
+                    for (const rx of [-1.6, 0, 1.6]) {
+                        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.14, 2.44), darkMat)
+                        rib.position.set(cx + rx, 2.83, 0)
+                        grp.add(rib)
+                    }
+                    for (const bx of [-1.8, 1.8]) {
+                        const bogie = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.5, 2.0), darkMat)
+                        bogie.position.set(cx + bx, 0.42, 0)
+                        grp.add(bogie)
+                        for (const wz of [-0.76, 0.76]) {
+                            const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.12, 10), darkMat)
+                            wheel.rotation.x = Math.PI / 2
+                            wheel.position.set(cx + bx, 0.28, wz)
+                            grp.add(wheel)
+                        }
+                    }
+                }
             } else {
                 // the staged freight: a container-module box with a smaller one
                 // riding the hash's scatter on top — the hall's freight, waiting.
@@ -6949,23 +6992,57 @@ export function buildCity(scene) {
         // look page promises — the trolley that RIDES the beam — is drawn:
         // side plates and wheels hugging the beam's flanks, topping out
         // under the ride's line (nothing rises over the beam top, 6.355).
-        const TX = 312, TZ = 4
+        // #11331 increment 3 — THE HANG GETS ITS MASS: at the drop-in's
+        // distance the whole hoist was sub-pixel (a 0.035 r cable, a 0.9 m
+        // spreader, a 1.2 m box), so the "one big thing to ride from the
+        // drop-in" had no machine volume at seat distance — the gantry read
+        // as a gray band with a wire under it. The hoist block, the cable
+        // (0.09 r) and the spreader (4.6 m, a real twist-lock bar's
+        // silhouette) now carry freight-scale volume, and the swung box is
+        // a 20-ft module (4.4 × 1.4 × 2.3) — increment 4 hangs it in
+        // freight YELLOW (0xd9a520, see below), not the oxide red: the
+        // #10565 subject probe's shirt-red window (r>140 g<80 b<80) must
+        // never see a hung container as the skater. The box hangs from the
+        // spreader with its base at y ≈ 2.4, clear of the ballast and of
+        // every ridden surface (the #8858 kit law's own margin); nothing in
+        // the hang rises over 6.355.
+        // #11331 increment 4 — THE HANG READS AT SEAT DISTANCE: the ray probe
+        // from the drop-in camera (292.5, 7.7, -41.7) to the hang is CLEAR
+        // (first hit d 49.5 = the spreader itself, then cable, then the box),
+        // so the mass was never occluded and never off-axis — it was grey
+        // steel on the grey fog horizon: no contrast, no read. Two moves,
+        // both presentation: the trolley rides one span nearer the drop-in's
+        // face (TZ 4 -> 0, still mid-span, still inside the frame's left
+        // third for the first two seconds), and the swung box wears freight
+        // YELLOW (0xd9a520) — a signal hue that survives the harbour haze
+        // where sea-blue merged into it — with the cable, spreader and rib
+        // kept dark for the silhouette line. The yellow is far outside the
+        // #10565 subject probe's shirt-red window (r>140 g<80 b<80: g 165
+        // fails it), so the census never sees the hung box as the skater.
+        // Presentation only — the sim never sees any of it.
+        const TX = 312, TZ = 0
         const beamUnder = 6.3 - RAIL_R            // the beam's own underside
         const steel = (hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55, metalness: 0.55 })
+        // the hung box's hue: freight yellow in painted steel (low metalness)
+        // — the signal hue that survives the harbour haze where grey steel
+        // and sea-blue both merged into the fog horizon (#11331 increment 4).
+        const hungHue = new THREE.MeshStandardMaterial({ color: 0xd9a520, roughness: 0.62, metalness: 0.18 })
         const frame = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 1.1), steel(0x6a727c))
         frame.position.set(TX, beamUnder - 0.08, TZ)
         const cheekL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.55, 0.9), steel(0x59616b))
         cheekL.position.set(TX - 0.21, beamUnder - 0.4, TZ)
         const cheekR = cheekL.clone()
         cheekR.position.x = TX + 0.21
-        const hoist = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.4, 0.7), steel(0x767e88))
-        hoist.position.set(TX, beamUnder - 0.8, TZ)
-        const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.1, 6), steel(0x3a4046))
-        cable.position.set(TX, beamUnder - 1.55, TZ)
-        const spreader = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.1, 0.5), steel(0x606872))
-        spreader.position.set(TX, beamUnder - 2.15, TZ)
-        const swung = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.1, 2.4), freightMats[0])
-        swung.position.set(TX, beamUnder - 2.75, TZ)
+        const hoist = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.62, 1.0), steel(0x767e88))
+        hoist.position.set(TX, beamUnder - 0.85, TZ)
+        const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.5, 8), steel(0x3a4046))
+        cable.position.set(TX, beamUnder - 1.75, TZ)
+        const spreader = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.26, 0.62), steel(0x606872))
+        spreader.position.set(TX, beamUnder - 2.3, TZ)
+        const swung = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.4, 2.3), hungHue)
+        swung.position.set(TX, beamUnder - 3.1, TZ)
+        const swungRib = new THREE.Mesh(new THREE.BoxGeometry(4.44, 0.16, 2.34), steel(0x3a4046))
+        swungRib.position.set(TX, beamUnder - 2.5, TZ)
         // the grip: side plates straddling the beam's flanks and the wheels
         // they carry — the trolley riding the beam, the parts the lens at
         // beam height sees first.
@@ -6981,9 +7058,36 @@ export function buildCity(scene) {
                 grip.push(wheel)
             }
         }
-        for (const m of [frame, cheekL, cheekR, hoist, cable, spreader, swung, ...grip]) {
+        for (const m of [frame, cheekL, cheekR, hoist, cable, spreader, swung, swungRib, ...grip]) {
             m.castShadow = true
             g.add(m)
+        }
+        // #11331 — the crane wears its silhouette. From the drop-in's four
+        // seconds the gantry read as one wire across the sky: no volume, no
+        // machine, nothing to ride toward. Three pieces of steel answer it,
+        // every one of them clear of the ride top (6.355) and the pop-off
+        // tip's launch: end knuckles flush at the beam's ends (tops at the
+        // beam top, outside the grind span z ±22), side truss lines flanking
+        // the beam at beam height (the boom's own chord, read from side and
+        // end), and heel gussets filling the beam-to-leg joints at both
+        // bearings. Presentation only — the sim never sees any of it.
+        for (const sz of [22.35, -22.35]) {
+            const knuckle = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.36, 0.44), steel(0x4a525c))
+            knuckle.position.set(TX, 6.18, sz)
+            knuckle.castShadow = true
+            g.add(knuckle)
+        }
+        for (const sx of [-0.44, 0.44]) {
+            const chord = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.24, 43.6), steel(0x59616b))
+            chord.position.set(TX + sx, 6.3, 0)
+            chord.castShadow = true
+            g.add(chord)
+        }
+        for (const sz of [22, -22]) {
+            const gusset = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.2), steel(0x4a525c))
+            gusset.position.set(TX, 5.95, sz)
+            gusset.castShadow = true
+            g.add(gusset)
         }
     }
     // ── #10853 — THE CREST ARCH: the one structure in the game the rider

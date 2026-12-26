@@ -206,7 +206,20 @@ const RUNS = [
     // #9266's own crowd — inside frames 4-8; the early stop-and-go at 130-170
     // (0.7 m/s at 150, the air ticks' home) is measured and left outside.
     // ?stage=13 seats the rung on the harness reset (index.jsx); the run's own
-    // counters: stage 13, dist 83.0, max speed 8.62.
+    // counters: stage 13, dist 60.1, max speed 8.79 (the #9575 re-record's
+    // measured pair — the 83.0/8.62 this comment carried was stale before the
+    // re-cut and is re-pinned here).
+    // RE-CUT with #11331 (the place's own run, the yards stream — the breadth
+    // law's seventh park re-records WITH the change): the slice moves no steel
+    // (the siding, the crate rows and the gantry's silhouette are presentation
+    // kit, and the dust band opened), so the pads ride the SAME line and the
+    // re-record reproduces the run's own counters (dist 60.14, max speed 8.79,
+    // zero grind/flip/manual ticks, 17 air ticks — measured on the re-cut, the
+    // #9575 pair whole) — what the sheet now wears is the park: the apron
+    // cruise's tiles carry the freight band the drop-in's east field grew (the
+    // siding's parked cars and the crate rows inside frames 4-8, the gantry's
+    // boom above them), and the window stays seated on the measured span (340,
+    // the #9233 idiom).
     { id: 'yards', feature: 'THE YARDS — the descent\'s seventh park, the freight side of the transit hall', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 13 },
     // #10921 — THE SPEEDWAY: the ladder's ninth park's own run (the breadth
     // law — one run in every level; the capstone card's ground). RE-CUT with

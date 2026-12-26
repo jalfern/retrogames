@@ -69,9 +69,16 @@ const fail = []
 const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'}: ${msg}`); if (!cond) fail.push(msg) }
 const unstable = []
 
-const shaA = readdirSync(A)[0]
-const shaB = readdirSync(B)[0]
-ok(!!shaA && !!shaB, `both outdirs hold a sha dir (${shaA} / ${shaB})`)
+// The recorder names the sha dir after the target repo's HEAD (grindbaseline
+// :649) — read THAT dir, never readdirSync[0]: a parallel lane's run sharing
+// this ROOT can leave an older sha dir behind that sorts first (2026-12-26: a
+// yards check silently read a viaduct recording and PASSed on the wrong
+// evidence — the recorder's own subject line said 1/12 while the check said
+// 12/12). A missing dir now fails loud instead of reading a stranger's.
+const headSha = (dir) => spawnSync('git', ['-C', dir, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim()
+const shaA = headSha(REPO)
+const shaB = headSha(cross || REPO)
+ok(existsSync(join(A, shaA)) && existsSync(join(B, shaB)), `both outdirs hold the recorded sha dir (${shaA} / ${shaB})`)
 if (cross) ok(shaA !== shaB, 'cross mode: the two sides are different commits')
 const dirs = (root, sha) => readdirSync(join(root, sha)).filter((d) => d.startsWith('run-')).sort()
 const dA = dirs(A, shaA), dB = dirs(B, shaB)

@@ -1625,9 +1625,14 @@ export const YARDS_LOOK = {
     ],
     sunSkyCol: '#ffc98e',               // the disc, low and orange through dust
     glowTint: 0xdfa878,
-    fog: { color: 0xb5aea2, near: 30, far: 130 },   // the open yard's dust haze —
-                                                    // longer view than the shed's
-                                                    // interior (the terminal's 105)
+    // #11331 — the haze opened a band: at near 30 / far 130 the city beyond
+    // and the gantry's own legs washed out inside the dust, and the drop-in's
+    // four seconds read as flat ground under one wire. The yard keeps its dust
+    // (the same colour, still the longest-but-one view in the game) but the
+    // band now starts past the maze's shoulder and ends at the crest's own
+    // horizon (165): the freight mid-frame reads steel, not smear, and the
+    // city beyond the east edge is a skyline instead of a rumor.
+    fog: { color: 0xb5aea2, near: 42, far: 172 },
     envIntensity: 0.6,                  // evening: the strike of the yard lamps, dampened
     // #8858 — the light-side cast fix (item 2's remainder): the freight hour's
     // ORANGE lived in this tint, and every up-facing plane takes sun + hemiSky,
@@ -2075,10 +2080,27 @@ const YARDS_ANCHORS = [
     { kind: 'crate', x: 330, z: 20 },
     { kind: 'crate', x: 320, z: -40 },
     { kind: 'crate', x: 289.5, z: 10 },
+    // #11331 — the east field was bare ballast: the drop-in's four seconds
+    // (tick 240, no input — the rider's own no-push roll ends facing east
+    // across it) saw flat ground, one wire and fog. The siding answers it:
+    // a worn rail-head with ties and two parked freight cars at z -17, on
+    // ballast park7Height proves flat (x 305..335 at z -18..-16) and clear
+    // of every ridden surface — the maze (x <= 304), the climb and platform
+    // (z >= 18), the legs and dump (z -31..-20), the beam and the track
+    // (z -23). The crate rows flank the roll's own corridor south of it and
+    // stack the north band for depth; the lamp lights the siding's head.
+    // Same kit law as #8858: one hash, zero randomness, the sim never sees it.
+    { kind: 'siding', x: 325, z: -17, ry: 0 },
+    { kind: 'lamp', x: 318, z: -14 },
+    { kind: 'crate', x: 312, z: -6 },
+    { kind: 'crate', x: 318, z: -4 },
+    { kind: 'crate', x: 324, z: -7 },
+    { kind: 'crate', x: 326, z: -42 },
+    { kind: 'crate', x: 330, z: -38 },
 ]
 export const YARDS_KIT = YARDS_ANCHORS.map((a, i) => ({
     ...a,
-    ry: fr(i, 231) * Math.PI * 2,
+    ry: a.ry ?? fr(i, 231) * Math.PI * 2,
     s: 0.9 + fr(i, 232) * 0.25,
     hue: Math.floor(fr(i, 233) * 3) % 3,
     items: Array.from({ length: 3 }, (_, j) => ({
