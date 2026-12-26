@@ -722,6 +722,9 @@ void main(){
         // #7754 pond pass: track the water's bounding box so the glints below
         // can drift inside the pond instead of wandering the whole screen.
         let waterBox = null
+        // #11432: the water cells themselves, for the sheen anchor's flood
+        // fill (render-only; the sim and solver never see this list).
+        const waterCells = []
         // #7844: per-tile crest phases from a per-screen seeded stream (never
         // the global rnd() — the sim's seeded sequence stays untouched).
         const rndW = lcg(seedOf(id + ':water'))
@@ -763,6 +766,7 @@ void main(){
                     if (!waterTint) waterTint = '#' + m.material.color.getHexString()
                 }
                 if (ch === '~') {
+                    waterCells.push({ x, y }) // #11432: sheen-anchor flood fill
                     // #7844 pond-life pass: each water tile wears its own clone
                     // of the water texture with a seeded phase, so draw() drifts
                     // the crests out of lockstep — the surface stops reading as
@@ -962,6 +966,40 @@ void main(){
         // #7844 pond-life pass: the live bbox leaves buildScreen for the
         // harness (water() projects it to frame pixels) and the sheen below.
         waterBoxLive = waterBox
+        // #11432 sheen-anchor pass: the glare hung off the WHOLE-SCREEN water
+        // bbox's centre. Fern Hollow's lake is two pools split by a grass band,
+        // so that centre is the band: the glide carried the glare across lawn
+        // and shore, and where it touched a pool it clipped at the coast and
+        // read as a stain at play distance. Flood-fill the water cells and
+        // hand the sheen the largest pool's own box — single-pond screens are
+        // unchanged (their pool IS the bbox), and the glide amplitudes are
+        // relative to that box, so the glare stays on water at its extremes.
+        let sheenBox = waterBox
+        if (waterCells.length) {
+            const ck = (x, y) => x + ',' + y
+            const wet = new Set(waterCells.map((c) => ck(c.x, c.y)))
+            const seen = new Set()
+            let best = null
+            for (const c of waterCells) {
+                if (seen.has(ck(c.x, c.y))) continue
+                const stack = [c]
+                seen.add(ck(c.x, c.y))
+                let n = 0
+                let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity
+                while (stack.length) {
+                    const t = stack.pop()
+                    n += 1
+                    x0 = Math.min(x0, t.x); x1 = Math.max(x1, t.x)
+                    y0 = Math.min(y0, t.y); y1 = Math.max(y1, t.y)
+                    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                        const nk = ck(t.x + dx, t.y + dy)
+                        if (wet.has(nk) && !seen.has(nk)) { seen.add(nk); stack.push({ x: t.x + dx, y: t.y + dy }) }
+                    }
+                }
+                if (!best || n > best.n) best = { n, x0, x1, y0, y1 }
+            }
+            if (best) sheenBox = { x0: best.x0 * TS, x1: (best.x1 + 1) * TS, y0: best.y0 * TS, y1: (best.y1 + 1) * TS }
+        }
         // #7844 pond-life pass: the sun sheen — one wide, soft glare that
         // glides over the pond in draw(), the moving highlight the still pond
         // was missing. Sized to stay inside the bbox even at the glide's
@@ -979,20 +1017,20 @@ void main(){
         // no sun, and at full opacity it was the brightest slab in every torch-
         // dark room. The cave's water keeps its crest drift and torch-lit foam;
         // the glare belongs to the vale (and the snowline's cold light).
-        if (waterBox && T('sheen') && !dark) {
-            const gwS = waterBox.x1 - waterBox.x0, ghS = waterBox.y1 - waterBox.y0
+        if (sheenBox && T('sheen') && !dark) {
+            const gwS = sheenBox.x1 - sheenBox.x0, ghS = sheenBox.y1 - sheenBox.y0
             // plane aspect matches the blob's footprint in the texture (60x20
             // of 64x64) so the glare lands as a compact band, not a ball
             const sm = new THREE.Mesh(new THREE.PlaneGeometry(gwS * 0.4, ghS * 0.72),
                 new THREE.MeshBasicMaterial({ map: T('sheen'), transparent: true, depthWrite: false, opacity: 0 }))
-            sm.position.set(FX((waterBox.x0 + waterBox.x1) / 2), (waterBox.y0 + waterBox.y1) / 2, -0.42)
+            sm.position.set(FX((sheenBox.x0 + sheenBox.x1) / 2), (sheenBox.y0 + sheenBox.y1) / 2, -0.42)
             sm.rotation.z = -0.12 // a hair of tilt: organic, but the band still reads horizontal
             screenGroup.add(sm)
             // own seeded stream: where in the sweep each screen's glare starts,
             // identical on re-entry, and never touching the ':water'/':glints'
             // sequences above or below.
             const rndS = lcg(seedOf(id + ':sheen'))
-            sheen = { mesh: sm, cx: FX((waterBox.x0 + waterBox.x1) / 2), cy: (waterBox.y0 + waterBox.y1) / 2, gw: gwS, gh: ghS, ph: rndS() }
+            sheen = { mesh: sm, cx: FX((sheenBox.x0 + sheenBox.x1) / 2), cy: (sheenBox.y0 + sheenBox.y1) / 2, gw: gwS, gh: ghS, ph: rndS() }
         }
         // #7754 pond pass: sun glints — a few soft dashes drifting over the
         // water's bbox, each with its own wander speed and a sine opacity
