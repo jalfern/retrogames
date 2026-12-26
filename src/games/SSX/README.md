@@ -1441,13 +1441,19 @@ lens. Seat 2 now draws its own ribbon (race and freeride both proven, was
 `trail:` DEV hook now reports both seats (`pts`/`pts2`, `fade`/`fade2`,
 `draw`/`draw2`).
 
-**Open, recorded not built — the speed streaks are camera-1-only.** The
-~90 km/h streak field rides `camera.add` and is mounted on camera 1
-alone, so seat 2 loses the speed streaks in 2P. It is the same family as
-the trail (a per-seat decorative FX the split screen drops) but a
-separate mount with its own instancing, left for a dedicated pass rather
-than widened into this fix — scope discipline: the trail ribbon is the
-ship, the streaks are the next rung.
+**Closed in place — round 19 (#10414) shipped the per-seat fix; this
+bullet had stayed open in the ledger.** The ~90 km/h streak field rides
+`camera.add` and is mounted on camera 1 alone, so seat 2 loses the speed
+streaks in 2P. It is the same family as the trail (a per-seat decorative
+FX the split screen drops) but a separate mount with its own instancing,
+left for a dedicated pass rather than widened into this fix — scope
+discipline: the trail ribbon is the ship, the streaks are the next rung.
+Round 19 (the entry above) took the rung: `streakFor(i)` gives each human
+seat its own field (seat 1 mounting `camera2`), the `streaks:` DEV hook
+reports per-seat opacity/mount/visibility, four ssxcheck pins hold the
+law, and the live proof read seat 2 at op 0.49 on cam 2 at 94–110 km/h.
+Marked here on the #11499 pass so a scan of the open bullets stops
+re-filing a fix that shipped on 2026-12-23.
 
 ### Scout #10311 round 17 (forge slot b, 2026-12-23) — played: the career
 arc past GOLD 1 and the race-speed surfaces — found: 1. Full tournament
