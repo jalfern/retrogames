@@ -798,6 +798,73 @@ export function buildPuddles(scene) {
     return g
 }
 
+// #11552 — THE VIADUCT's towpath reads WET: the sheen VIAD_LOOK promises.
+// The look declares the street wet ("wet tarmac: the towpath's ground — dark
+// and cool, the wet sheen the puddle law reads"), but the park ground is one
+// shared matte pour (roughness 0.92) and the standing-water law's three
+// basins all sit in the FIRST park — the viaduct's footprint held no water at
+// all, so at judge distance the street read dry matte (#11451's second named
+// gap, re-confirmed on a scout ride: tap card 17, Space, coast the towpath —
+// warehouses beside a dry street). This is the answer's smallest honest form:
+// one LIT sheet hugging the towpath's own ground inside the footprint — the
+// street band the rider rolls — at the water's own low roughness, so the
+// overcast dome lays a broad pale reflection across it the way wet tarmac
+// does at dawn. The vertex colour darkens and cools what it covers; the
+// vertex alpha pools it in streaks along the ridden line and dries it at the
+// margins (a uniform rectangle reads as a decal — the puddle law's own
+// lesson). Seated through groundHeightAt + PUDDLE_LIFT, the seam law the mesh
+// and every basin ride (#638's lesson one layer up: the sheet lies ON the
+// ground and never clips it). Draw-only: the sim never hears the word sheen.
+const VIAD_SHEEN_X0 = 481, VIAD_SHEEN_X1 = 527
+const VIAD_SHEEN_Z0 = -12, VIAD_SHEEN_Z1 = 12
+const VIAD_SHEEN_STEP = 1
+const VIAD_WET_RGB = new THREE.Color(0x232a30)   // damp tarmac at dawn: cool, dark, still
+
+export function buildViadSheen(scene) {
+    const NX = Math.round((VIAD_SHEEN_X1 - VIAD_SHEEN_X0) / VIAD_SHEEN_STEP)
+    const NZ = Math.round((VIAD_SHEEN_Z1 - VIAD_SHEEN_Z0) / VIAD_SHEEN_STEP)
+    const pos = [], col = [], idx = []
+    for (let i = 0; i <= NX; i++) {
+        for (let j = 0; j <= NZ; j++) {
+            const x = VIAD_SHEEN_X0 + i * VIAD_SHEEN_STEP
+            const z = VIAD_SHEEN_Z0 + j * VIAD_SHEEN_STEP
+            pos.push(x, groundHeightAt(x, z) + PUDDLE_LIFT, z)
+            // the pooling: streaks along the street (east-west), broken by a
+            // cross-frequency so the damp gathers in patches, never in bands
+            const s = 0.5 + 0.5 * Math.sin(z * 1.7 + Math.sin(x * 0.35) * 0.9)
+            const m = 0.5 + 0.5 * Math.sin(x * 0.55 - z * 0.8 + 1.7)
+            // the margins dry: the sheet fades out inside the band's own edges
+            const fx = Math.min(1, Math.min(x - VIAD_SHEEN_X0, VIAD_SHEEN_X1 - x) / 3)
+            const fz = Math.min(1, Math.min(z - VIAD_SHEEN_Z0, VIAD_SHEEN_Z1 - z) / 3)
+            const a = 0.62 * fx * fz * (0.3 + 0.7 * s * m)
+            col.push(VIAD_WET_RGB.r, VIAD_WET_RGB.g, VIAD_WET_RGB.b, a)
+        }
+    }
+    for (let i = 0; i < NX; i++) {
+        for (let j = 0; j < NZ; j++) {
+            const v0 = i * (NZ + 1) + j
+            const v1 = v0 + 1
+            const v2 = v0 + NZ + 1
+            const v3 = v2 + 1
+            // wound UP (#8519's law): front-facing from above, so the normals
+            // derived below are geometrically true, not a DoubleSide mask
+            idx.push(v0, v1, v3, v0, v3, v2)
+        }
+    }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4))
+    geo.setIndex(idx)
+    // #9079's lesson: a lit material with no normal attribute shades
+    // degenerate — the normals come from the grid's own triangles
+    geo.computeVertexNormals()
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 0.18, metalness: 0.06, depthWrite: false, side: THREE.DoubleSide })
+    const mesh = new THREE.Mesh(geo, mat)
+    mesh.renderOrder = 3   // over the ground marks (1) and polish strips (2) — the sheen sits on the stained concrete, with the water
+    scene.add(mesh)
+    return mesh
+}
+
 // The ripples: the surface answering a splash — a small pool of ring meshes,
 // one per live splash. #3941 slice 202 — THE WATER REMEMBERS THE PASS: the
 // ring's own numbers (life RIPPLE_LIFE_S, travel RIPPLE_R0 → +RIPPLE_SPAN,
