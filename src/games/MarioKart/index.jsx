@@ -79,6 +79,15 @@ const cardRects = (W) => {
     return COURSES.map((_, i) => ({ x: x0 + i * (cw + gap), y: 92, w: cw, h: 64 }))
 }
 
+// #11430: the mode strip on the course select — GP RACE vs TIME TRIAL, two
+// tabs between the title and the cards. Pure geometry so the phone tap can
+// hit-test against the same rects the select paints (tapRef -> cardAt).
+const modeRects = (W) => {
+    const w1 = 56; const w2 = 72; const gap = 10
+    const x0 = Math.round((W - (w1 + w2 + gap)) / 2)
+    return [{ x: x0, y: 60, w: w1, h: 16 }, { x: x0 + w1 + gap, y: 60, w: w2, h: 16 }]
+}
+
 // #11384: the driver's seat — the cart's eight drivers on two rows of four
 // cards, in canvas pixels, centered on the playfield like the course cards.
 // Pure geometry so kartcheck can pin it and the phone tap can hit-test
@@ -204,7 +213,7 @@ export default function MarioKart() {
         exposeFeedbackState(() => ({ tick: g.tick, score: g.karts[0].place, done: !!g.end }))
         gameRef.current = g
         const keys = keysRef.current
-        const st = { screen: 'attract', endT: 0, course: 0, driver: 0 } // #11343/#11165: course 0 = MARIO CIRCUIT, 1 = DONUT PLAINS 1, 2 = GHOST VALLEY 1 — #11384: driver 0 = MARIO, the shipped baseline
+        const st = { screen: 'attract', endT: 0, course: 0, driver: 0, mode: 'gp', ttNew: -1 } // #11343/#11165: course 0 = MARIO CIRCUIT, 1 = DONUT PLAINS 1, 2 = GHOST VALLEY 1 — #11384: driver 0 = MARIO, the shipped baseline — #11430: mode 'gp' | 'tt', ttNew = the board row this run just took (-1 = none)
         screenRef.current = 'attract'
 
         // best-lap persistence: the renderer's memory, never the sim's
@@ -241,6 +250,41 @@ export default function MarioKart() {
             st.top = Array.isArray(times.top[st.cc]) ? [...times.top[st.cc]] : []
         }
         loadBoard()
+        // TIME TRIAL records (#11430): the cart's top-five board — the
+        // original shows the top five times per course, and this shelf keeps
+        // the #11165 item 2 law with it: a 50cc run is not a 150cc run, so
+        // the board is per ENGINE CLASS and per course. One key holds
+        // { [cc]: { [courseName]: [ticks, ...up to 5] } }; renderer's memory,
+        // never the sim's (determinism in Node stays hash-for-hash).
+        const TT_KEY = 'arcade.kart.ttRecords'
+        const readTT = () => {
+            try {
+                const t = JSON.parse(localStorage.getItem(TT_KEY) || 'null')
+                if (t && typeof t === 'object') return t
+            } catch { /* corrupt: a fresh board */ }
+            return {}
+        }
+        const ttRecs = readTT()
+        const saveTT = () => { try { localStorage.setItem(TT_KEY, JSON.stringify(ttRecs)) } catch { /* private mode: session-only */ } }
+        const ttBoard = (cc, courseName) => {
+            const col = ttRecs[cc]; const l = col && col[courseName]
+            return Array.isArray(l) ? l.slice(0, 5) : []
+        }
+        // bank a finished TIME TRIAL time: returns the board row it took
+        // (0-4, the fresh-run flag for the end card) or -1 when the run
+        // stays out of the top five.
+        const ttRecord = (ticks, cc, courseName) => {
+            if (!(ticks > 0)) return -1
+            const col = ttRecs[cc] || (ttRecs[cc] = {})
+            const list = Array.isArray(col[courseName]) ? [...col[courseName]] : []
+            let i = list.findIndex((t) => t > ticks)
+            if (i < 0) i = list.length
+            if (i >= 5) return -1
+            list.splice(i, 0, ticks)
+            col[courseName] = list.slice(0, 5)
+            saveTT()
+            return i
+        }
         // the ghost: the certified GP line as a phantom — a second, pure
         // instance of the SAME machine stepped in lockstep, rendered
         // semi-transparent. It lives in its own world, so it can never
@@ -869,11 +913,16 @@ export default function MarioKart() {
                 // #8152 — an empty slot read as an unfinished frame (thick gold
                 // border, nothing inside). A dim gold "?" marks it as a slot
                 // waiting for an item, so the chrome reads as complete.
-                ctx.textAlign = 'center'
-                ctx.fillStyle = 'rgba(248, 216, 0, 0.32)'
-                ctx.font = 'bold 11px monospace'
-                ctx.fillText('?', 25, PLAY_H + 18)
-                ctx.textAlign = 'left'
+                // #11430: TIME TRIAL fields NO items (no boxes on the course),
+                // so the slot stays a bare frame — a "?" would promise a pickup
+                // that can never come.
+                if (st.mode !== 'tt') {
+                    ctx.textAlign = 'center'
+                    ctx.fillStyle = 'rgba(248, 216, 0, 0.32)'
+                    ctx.font = 'bold 11px monospace'
+                    ctx.fillText('?', 25, PLAY_H + 18)
+                    ctx.textAlign = 'left'
+                }
             }
             ctx.fillStyle = '#f8f8f8'; ctx.font = 'bold 11px monospace'
             ctx.fillText(`${Math.round(P.v * 19.5)} KM/H`, 52, PLAY_H + 18)
@@ -884,7 +933,10 @@ export default function MarioKart() {
             // the left stem of "5th". The track now clamps to the space left of
             // the readout instead of overlapping it.
             const suff = ['st', 'nd', 'rd', 'th', 'th', 'th', 'th', 'th'][P.place - 1]
-            const ps = inOverlay ? `${P.place}${suff}` : ''
+            // #11430: TIME TRIAL is the field with the rivals removed — there
+            // is no place to read, so the chip stays away and the speed bar
+            // owns the corner (the lap panel above still counts the laps).
+            const ps = inOverlay && st.mode !== 'tt' ? `${P.place}${suff}` : ''
             ctx.font = 'bold 16px monospace'
             const psW = inOverlay ? ctx.measureText(ps).width : 0
             const trackW = inOverlay ? Math.min(84, Math.max(28, W - 22 - psW - 150)) : 84
@@ -1031,6 +1083,22 @@ export default function MarioKart() {
             ctx.fillText('SELECT COURSE', W / 2 + 1, 50 + 1)
             ctx.fillStyle = '#f8d800'
             ctx.fillText('SELECT COURSE', W / 2, 50)
+            // #11430: the mode strip — GP RACE vs TIME TRIAL. The gold frame
+            // marks the mode ENTER (or a course tap) races; TIME TRIAL runs
+            // the solo field, the cart's top-five board rides the end card.
+            const mrects = modeRects(W)
+            ;[['GP RACE', 'gp'], ['TIME TRIAL', 'tt']].forEach(([label, m], i) => {
+                const rc = mrects[i]
+                const on = st.mode === m
+                ctx.fillStyle = on ? 'rgba(248,216,0,0.16)' : 'rgba(6,6,18,0.7)'
+                ctx.fillRect(rc.x, rc.y, rc.w, rc.h)
+                ctx.strokeStyle = on ? '#f8d800' : '#66666e'
+                ctx.lineWidth = on ? 2 : 1
+                ctx.strokeRect(rc.x - 1.5, rc.y - 1.5, rc.w + 3, rc.h + 3)
+                ctx.font = 'bold 9px monospace'
+                ctx.fillStyle = on ? '#f8d800' : '#8898b8'
+                ctx.fillText(label, rc.x + rc.w / 2, rc.y + 11)
+            })
             const cards = cardRects(W)
             COURSES.forEach((c, i) => {
                 const card = cards[i]
@@ -1068,8 +1136,10 @@ export default function MarioKart() {
             // the actuator lines: how to pick, and what is picked
             ctx.font = 'bold 9px monospace'
             // #11384: the course select continues to the driver's seat —
-            // the card tap and ENTER both walk on, they no longer race
-            const hint = TOUCH ? 'TAP A COURSE TO CONTINUE' : '←→ OR 1/2/3 PICK · ENTER CONTINUES'
+            // the card tap and ENTER both walk on, they no longer race.
+            // #11430: ↑/↓ (or M) flips the mode strip; the tabs carry the
+            // pick, the sel line stays course · class · driver.
+            const hint = TOUCH ? 'TAP A MODE OR A COURSE' : '←→ PICK · M MODE · ENTER GOES ON'
             const sel = `${COURSES[st.course].name} · ${CCS[st.cc].name} · ${DRIVERS[st.driver].name}`
             ctx.fillStyle = '#141428'
             ctx.fillText(hint, W / 2 + 1, 176 + 1)
@@ -1158,6 +1228,52 @@ export default function MarioKart() {
 
         const drawEnd = () => {
             const P = g.karts[0]
+            // #11430: the TIME TRIAL card — not a standings table but the
+            // cart's board: the top five times for THIS course and class,
+            // the fresh run flagged on the row it took. Same look law as the
+            // GP card (#11165 item 7): gold leader, the player's own row
+            // white, dark band behind, TAP OR ANY KEY under it. The GP
+            // standings below stay untouched for mode 'gp'.
+            if (st.mode === 'tt') {
+                ctx.fillStyle = 'rgba(0,0,20,0.7)'; ctx.fillRect(0, 26, W, 150)
+                ctx.textAlign = 'center'
+                ctx.font = 'bold 20px monospace'
+                ctx.fillStyle = '#f8d800'
+                ctx.fillText('TIME TRIAL', W / 2, 52)
+                ctx.font = 'bold 11px monospace'
+                ctx.fillStyle = '#f8f8f8'
+                ctx.fillText(`TIME ${fmtTime(P.finishT || g.tick)}  ${g.trk.name}`, W / 2, 70)
+                if (P.lapTimes.length) {
+                    ctx.font = 'bold 8px monospace'
+                    ctx.fillStyle = '#a8c8f8'
+                    ctx.fillText('SPLITS ' + P.lapTimes.map((t) => (t / 60).toFixed(1)).join(' '), W / 2, 80)
+                }
+                ctx.font = 'bold 9px monospace'
+                ctx.fillStyle = '#a8c8f8'
+                ctx.fillText(`${CCS[g.cc].name} · TOP FIVE`, W / 2, 94)
+                const board = ttBoard(g.cc, g.trk.name)
+                for (let i = 0; i < 5; i++) {
+                    const t = board[i]
+                    const y = 106 + i * 10
+                    const row = `${i + 1}  ${t ? fmtTime(t) : '--:--.--'}${i === st.ttNew ? '  NEW!' : ''}`
+                    ctx.fillStyle = '#141428'
+                    ctx.fillText(row, W / 2 + 1, y + 1)
+                    // the fresh row blinks white over orange; the leader keeps
+                    // the gold; the rest of the board reads quiet blue-grey
+                    ctx.fillStyle = i === st.ttNew
+                        ? ((g.tick >> 4) % 2 ? '#f8f8f8' : '#f85800')
+                        : i === 0 ? '#f8d800' : '#8898b8'
+                    ctx.fillText(row, W / 2, y)
+                }
+                if (st.ttNew < 0) {
+                    ctx.font = 'bold 8px monospace'
+                    ctx.fillStyle = '#f85800'
+                    ctx.fillText('OUT OF THE TOP FIVE', W / 2, 160)
+                }
+                if ((g.tick >> 5) % 2) { ctx.fillStyle = '#f8f8f8'; ctx.font = 'bold 12px monospace'; ctx.fillText('TAP OR ANY KEY', W / 2, 172) }
+                ctx.textAlign = 'left'
+                return
+            }
             // the eight-racer card (#11384 stage 2): the standings run eight
             // rows at 8 px pitch (96..152), GHOST and the tap prompt drop to
             // 162/172, and the dark band grows to 150 (26..176) to hold them —
@@ -1263,6 +1379,17 @@ export default function MarioKart() {
                         times.top[st.cc] = st.top
                         saveTimes()
                     }
+                    // #11430: the TIME TRIAL flag falls — bank the finish time
+                    // on the cart's top-five board (per class, per course).
+                    // The 'end' event fires exactly once per run (step() sets
+                    // g.end and returns early after), so this banks once too.
+                    if (ev.e === 'end' && st.mode === 'tt') {
+                        st.ttNew = ttRecord(ev.t, g.cc, g.trk.name)
+                        if (st.ttNew >= 0) {
+                            // the record sting: a rising chirp over the fanfare
+                            audioController.playSweep(1046, 2093, 0.35, 'square', 0.12, null, 0.1)
+                        }
+                    }
                 }
             }
             // The attract demo LOOPS: when the replayed GP finishes, reset and
@@ -1317,15 +1444,18 @@ export default function MarioKart() {
 
         const resetTo = (screen) => {
             // the race runs the chosen engine class AND course (#11343) AND
-            // driver (#11384); the attract demo AND the menu backdrops keep
-            // the shipped 100cc MARIO CIRCUIT with the default driver so the
-            // proven win stays the demo (and backdrop) it is
+            // driver (#11384) AND mode (#11430: TIME TRIAL strips the field
+            // to the player); the attract demo AND the menu backdrops keep
+            // the shipped 100cc MARIO CIRCUIT GP with the default driver so
+            // the proven win stays the demo (and backdrop) it is
             const demo = screen !== 'race'
-            Object.assign(g, makeGame(demo ? 1 : st.cc, demo ? COURSES[0] : COURSES[st.course], demo ? 0 : st.driver))
+            const solo = !demo && st.mode === 'tt'
+            Object.assign(g, makeGame(demo ? 1 : st.cc, demo ? COURSES[0] : COURSES[st.course], demo ? 0 : st.driver, solo))
             gnd = gndFor(g.trk)
             clearFx()
             st.screen = screen; screenRef.current = screen
             st.endT = 0
+            st.ttNew = -1 // the fresh-run flag belongs to one run, not the board
             // #1637 a new GP starts with the wheel in your hands — except the
             // select backdrop, where the proven autopilot keeps the world
             // alive behind the cards (the pad is withdrawn there anyway)
@@ -1334,7 +1464,9 @@ export default function MarioKart() {
             camA = g.karts[0].a
             // the pad would only cover the canvas on attract/end — withdraw
             // it there (the tap lands on the canvas itself, see tapRef)
-            gGhost = screen === 'race' && st.ghost ? makeGame(st.cc, COURSES[st.course], st.driver) : null
+            // #11430: the ghost is the certified GP line — it rides the GP
+            // only; a TIME TRIAL runs against the clock and the board.
+            gGhost = screen === 'race' && st.ghost && !solo ? makeGame(st.cc, COURSES[st.course], st.driver) : null
             setPadOn(screen === 'race')
         }
 
@@ -1362,6 +1494,18 @@ export default function MarioKart() {
             if (pausedRef.current) return
             if (st.screen === 'attract') { audioController.init(); resetTo('select') }
             else if (st.screen === 'select') {
+                const cv = canvasRef.current
+                // #11430: a tap on the mode strip flips GP RACE <-> TIME
+                // TRIAL and stays on the screen — the mode is a pick, not a
+                // proceed. A tap on a course card (or anywhere else) keeps
+                // walking on to the driver's seat.
+                const mhit = cardAt(ev, modeRects(cv ? cv.width : 256))
+                if (mhit >= 0) {
+                    st.mode = mhit === 0 ? 'gp' : 'tt'
+                    audioController.init()
+                    audioController.playTone(st.mode === 'tt' ? 880 : 520, 0.06, 'square', 0.09)
+                    return
+                }
                 const hit = cardAt(ev)
                 if (hit >= 0) st.course = hit
                 audioController.init()
@@ -1410,6 +1554,16 @@ export default function MarioKart() {
                         : Number(e.code.slice(-1)) - 1
                     audioController.init()
                     audioController.playTone(520 + st.course * 220, 0.06, 'square', 0.09)
+                    return
+                }
+                // #11430: the mode strip — ↑/↓ (or M) flips GP RACE <-> TIME
+                // TRIAL. It sits ABOVE the any-key-walks-on law: the mode is
+                // a pick, not a proceed, so the flip never races anything.
+                if (['ArrowUp', 'ArrowDown', 'KeyM'].includes(e.code)) {
+                    if (e.repeat) return
+                    st.mode = st.mode === 'gp' ? 'tt' : 'gp'
+                    audioController.init()
+                    audioController.playTone(st.mode === 'tt' ? 880 : 520, 0.06, 'square', 0.09)
                     return
                 }
                 // The WATCH pill (#1656) fires Space then Y a beat apart: on
@@ -1484,7 +1638,7 @@ export default function MarioKart() {
             getState: () => {
                 const P = g.karts[0]
                 return [
-                    `screen ${st.screen}  phase ${g.phase}  end ${g.end}`,
+                    `screen ${st.screen}  mode ${st.mode}  phase ${g.phase}  end ${g.end}`,
                     `pos ${P.place}  lap ${P.lap}/5  item ${P.item || '-'}  v ${P.v.toFixed(2)}`,
                     `surf ${g.trk.nearest(P.x, P.y, P.hint).surf}  spin ${P.spinT}  boost ${P.boostT}  star ${P.starT}  small ${P.smallT}`,
                     `bananas ${g.bananas.length}  shells ${g.shells.length}  tick ${g.tick}`,
@@ -1515,6 +1669,10 @@ export default function MarioKart() {
             setCourse: (v) => { st.course = Math.max(0, Math.min(COURSES.length - 1, v | 0)) },
             driver: () => st.driver, // #11384: the driver the race runs (0 MARIO .. 7 TOAD)
             setDriver: (v) => { st.driver = Math.max(0, Math.min(DRIVERS.length - 1, v | 0)) },
+            mode: () => st.mode, // #11430: 'gp' | 'tt' — the mode the select carries into the race
+            setMode: (v) => { st.mode = v === 'tt' ? 'tt' : 'gp' },
+            ttBoard: () => ttBoard(g.cc, g.trk.name), // #11430: the top-five board for the raced class+course
+            ttNew: () => st.ttNew, // #11430: the row the last finished TT run took (-1 = out of the top five)
             top: () => [...st.top],
             camAt: () => camA,
             keys,
@@ -1545,7 +1703,7 @@ export default function MarioKart() {
             // Same seed + same ticks: a diverging hash means the lean reached
             // the sim through the pad rail (the onePad holder steerPedals
             // consumes), not just the arrow codes on the wire.
-            resetSim: () => { Object.assign(g, makeGame(st.cc, COURSES[st.course], st.driver)); gnd = gndFor(g.trk); return g.tick },
+            resetSim: () => { Object.assign(g, makeGame(st.cc, COURSES[st.course], st.driver, st.mode === 'tt')); gnd = gndFor(g.trk); return g.tick },
             stepTicks: (n) => {
                 const planBak = st.plan
                 st.plan = false
