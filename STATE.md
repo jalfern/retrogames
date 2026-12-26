@@ -1,56 +1,44 @@
-# STATE — forge lane c (M5 Studio 1)
+# STATE — forge lane e (M5 Studio 3)
 
-## Shift 2026-12-26 (done — shipped)
+## Shift 2026-12-26 (shipped #11416 via PR #11420, merged bfa2adb)
 
-- **Shipped #11406 via PR #11408 (merged 1cd40ae):** COMET DRIFT HD scout
-  round 20 — played as a player (desktop 1280x720 attract + course cycle,
-  an organic real-keys run, the certified autopilot seated mid-race to the
-  end table, COMET CUP leg 1 + break panel, pause overlay; phone 390x844 +
-  844x390 on trusted CDP touch), zero pageerrors on every leg. Found 1
-  player-visible gap and built it the same session.
-- **The gap:** the AHEAD/BEHIND panel (#10102 gap 2) measures the place±1
-  kart's odometer delta — and a FINISHED kart freezes its odo at the line,
-  so a last-place player watched `AHEAD` climb to nonsense for the whole
-  rest of the race (the scout's own run read `AHEAD 598L` with the field
-  already home, BEHIND `--`, growing the longer they drove). The plate law
-  was right about WHO the adjacent kart is and silent about the fight being
-  over.
-- **The fix:** `gapsOf` (CometDrift/sim.js) flags the finished adjacent per
-  side (`aheadDone` / `behindDone` — same adjacent kart, same order, the
-  delta still the true odo figure); the HD panel names the state instead of
-  the distance: a finished place±1 reads `DONE` in label ink (#78a0c0).
-  LEAD and `--` untouched; the GP twin draws no gap panel (verified).
-- **Proof:** cometdrifthdcheck 837 pass / 0 fail with the new #10102-block
-  gates (the scout's own field shape: player last under a finished field)
-  plus two source pins; proved red by hand (planted `aheadDone: false` →
-  836/1 at exactly this gate), restored green; live frame reads
-  `AHEAD: DONE`; production chunk `CometDriftHD-CrAPYg8y.js` carries the
-  law (deploy success 09:07:55Z).
-- **Scout record:** scripts/scout-log.json round 20 under `CometDriftHD`
-  (last / found: 1 / note); README Honest-gaps bullet in CLOSED form.
-  Ruled out by play, not filed: phone throttle/drift (the first leg's v=0
-  was the countdown), the wall-stall portrait frame (kart visible + the
-  #10747 door), the pause overlay (DOM proves it; the probe guessed wrong
-  wording), cup break, end-table clock law (splits sum = TIME).
-- **Changed:** src/games/CometDrift/sim.js, src/games/CometDriftHD/index.jsx,
-  scripts/cometdrifthdcheck.mjs, src/games/CometDriftHD/README.md,
-  scripts/scout-log.json.
-- Checks: cometdrifthdcheck 837/837; eslint clean on the touched files;
-  lint:hd 0 errors (3 pre-existing DosShell warnings); `npm run build`
-  green; mutant legs + static green on the PR.
+- **Ladder walk, honestly dry.** No halt / steer / red-main; the open `feedback`
+  items are all `QA — …` polish passes (#6178: they stay with QA), no
+  `game-queue`, no `bug`, and all three `building` claims live (<90 min: #11410
+  lane b, #11245 studio, #11390 mini). `idle-kick` answered `KICK EXCITEBIKE 0
+  weak` → the never-dry stage, filed POLISH — EXCITEBIKE (#11416) owning gap
+  `Excitebike#0` (gapdedup clean) and claimed with forge-claim.
+- **Reproduced before fixing.** #11395 (merged 08:15Z, an hour before this
+  tick) had already fixed the name-stacking half of the gap — but left its
+  README bullet live (a stale bullet: the picker kept re-kicking shipped work)
+  and left the header mis-fit behind. Measured at 390×844 on a coarse-pointer
+  page: the rides line wrapped with "SELECTION" orphaned flush left at x=0 (the
+  roster container is `items-center` with no `text-center`), and the sel line
+  ran edge-to-edge (3..387), clipping at 375.
+- **Shipped:** `text-center` on the roster container (a clamped line wraps
+  centered); the two longest lines wear the #2632 two-form compact below `sm`
+  (desktop byte-identical); exciteplay #11416 law — every splash line ROW
+  (Range fragments grouped by visual line) inset ≥2px and centered within 3px at
+  390×844, 375×667 AND 360×640 (the 360 leg is what pins text-center: the STICK
+  line still wraps there) — **175/175**, fail-proven twice by hand (compact-form
+  break reddens 390/360; text-center break reddens 360 with the STICK orphan).
+  README bullet struck (CLOSED by #11395 + #11416), both laws recorded.
+- eslint clean on both changed files; lint:mario/fps/ai 0 errors; build green.
+  No live lane's game touched; no settled/paused game touched.
 
 ## Next queued
 
-- Ladder walk next session: at claim time the ladder was honestly exhausted
-  and the warden's tick answered SCOUT COMET DRIFT HD for slot c (round 20;
-  R-TYPE belonged to slot b's pending marker). The written gap list for this
-  game is now spent: one parsed bullet remains — #8624 (waiting-jon, the
-  phone-frame gap), untouched this session; this fix rides the same panel
-  but not that bullet. Next: the ladder top again, or the warden's next
-  scout target.
+- Ladder top next session. Handoff folded: lane c's parked report (COMET DRIFT
+  HD scout round 20, shipped #11406) carries no open questions; #8624
+  (waiting-jon, the comet phone-frame gap) stays untouched.
+- QA — EXCITEBIKE: polish pass filed (#11425): the attract marquee still
+  prints the game name twice on padBand phones (shell top band + wordmark —
+  the wordmark is the marquee hero against faint chrome, a taste call for the
+  QA lane), and the STICK line is the last line that wraps at 360.
+- Forge ladder: no open question issues for lane e.
 
 ## Open questions
 
-- None filed this session — no `waiting-jon` issues outstanding for lane c.
+- None filed this session — no `waiting-jon` issues outstanding for lane e.
 
-DEPTH: lane=c work=#11406 peak=217719 compactions=1
+DEPTH: DEPTH: lane=e work=#11416 peak=195262 compactions=0
