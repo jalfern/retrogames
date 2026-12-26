@@ -72,8 +72,10 @@ const TetrisGame = () => {
     // #4265 GAME TYPE / LEVEL / HEIGHT — the cartridge's setup flow, opened
     // with B from the attract. Defaults (A, 0, 0) replay the old any-key game.
     // #9489 heart: A-TYPE starts at level 10-19 instead of 0-9 (A only).
-    const [sel, setSel] = useState({ type: 'A', level: 0, height: 0, heart: false })
-    const selRef = useRef({ type: 'A', level: 0, height: 0, heart: false })
+    // #11482 stage 3 music: MUSIC TYPE — 1 = the pinned Korobeiniki bed,
+    // 0 = MUSIC-OFF. MUSIC-2/-3 stay unpinned (README honest gap).
+    const [sel, setSel] = useState({ type: 'A', level: 0, height: 0, heart: false, music: 1 })
+    const selRef = useRef({ type: 'A', level: 0, height: 0, heart: false, music: 1 })
     // #4267 — where the canvas sits (x, y, scale) so the transparent menu tap
     // targets can be laid out over the drawn rows.
     const [tapGeom, setTapGeom] = useState(null)
@@ -150,7 +152,9 @@ const TetrisGame = () => {
                         setTimeout(() => audioController.playTone(1319, 0.06, 'square', 0.07), 60)
                         setTimeout(() => audioController.playTone(1760, 0.09, 'square', 0.07), 120)
                     }
-                    audioController.setMusicStep(musicStep(s.level))
+                    // #11482 stage 3: never stage a tempo under silence — a
+                    // pendingStep would leak into the next title's first bed.
+                    if (lastOptsRef.current.music !== 0) audioController.setMusicStep(musicStep(s.level))
                 } else if (e.t === 'level') {
                     audioController.playTone(880, 0.09, 'square', 0.07)
                     setTimeout(() => audioController.playTone(1175, 0.14, 'square', 0.07), 90)
@@ -187,7 +191,7 @@ const TetrisGame = () => {
 
         const startPlay = (level, seed, opts = { mode: 'A', height: 0 }) => {
             lastLevelRef.current = level
-            lastOptsRef.current = { mode: opts.mode === 'B' ? 'B' : 'A', height: Math.max(0, Math.min(5, opts.height | 0)) }
+            lastOptsRef.current = { mode: opts.mode === 'B' ? 'B' : 'A', height: Math.max(0, Math.min(5, opts.height | 0)), music: opts.music === 0 ? 0 : 1 }
             watchingRef.current = false; setWatching(false) // #1637 a new well starts in your hands
             playPlan = null; playMem = {}; watchSlides = 0
             hideNextRef.current = false // #9489 every fresh well shows NEXT again
@@ -199,8 +203,13 @@ const TetrisGame = () => {
             wasResting = false
             setFinalInfo(null)
             setSc('play')
-            audioController.startMusic('tetris')
-            audioController.setMusicStep(musicStep(level))
+            // #11482 stage 3 — MUSIC TYPE: MUSIC-OFF never raises a bed (and
+            // stops any a previous run left up); MUSIC-1 keeps the tempo law.
+            if (lastOptsRef.current.music === 0) audioController.stopMusic()
+            else {
+                audioController.startMusic('tetris')
+                audioController.setMusicStep(musicStep(level))
+            }
         }
         startPlayRef.current = startPlay // #4265 for the setup screens' START button
 
@@ -216,7 +225,7 @@ const TetrisGame = () => {
             // the planner has no RNG, so the warm-start replays exactly.
             for (let t = 0; t < DEMO_WARM_TICKS && demo.locks < DEMO_WARM_LOCKS && !demo.over; t++) {
                 step(demo, driveInput(demo, demoPlan, demoMem))
-                if (demoPlan && demo.locks !== demoMem.lastLocks && !demo.clearing) { demoMem = { lastLocks: demo.locks }; demoPlan = choosePlan(demo) }
+                if (demoPlan && demo.locks !== demoMem.lastLocks && !demo.clearing && !demo.entry) { demoMem = { lastLocks: demo.locks }; demoPlan = choosePlan(demo) }
             }
         }
 
@@ -241,10 +250,13 @@ const TetrisGame = () => {
                 }
             }
             if (s.clearing) {
-                // The NES pre-shift flash: the full rows blink white while the
-                // board is frozen. The sim owns the timer; this only blinks.
-                const on = Math.floor(s.tick / 4) % 2 === 0
-                ctx.fillStyle = on ? 'rgba(248,248,248,0.9)' : 'rgba(248,248,248,0.35)'
+                // The cart's five-step pre-shift flash (#11482 stage 2): the
+                // rows blink through five steps while the board is frozen —
+                // the sim owns the clock (a step advances on every global
+                // frame % 4, the window ends on the fifth). This only paints
+                // the step the sim says we are on.
+                const a = [0.9, 0.3, 0.75, 0.3, 0.55][Math.min(4, s.clearing.step)]
+                ctx.fillStyle = `rgba(248,248,248,${a})`
                 for (const r of s.clearing.rows) ctx.fillRect(FX, FY + r * CELL, 10 * CELL, CELL)
             }
             if (lockFlash.cells && lockFlash.t > 0) {
@@ -326,6 +338,24 @@ const TetrisGame = () => {
                 if (blink) cursorArrow(ctx, cen(selLabel, 2) - 9, selY + 2, 'right', white)
                 text5(ctx, 'UP/DOWN PICKS', cen('UP/DOWN PICKS', 1), 168, dim, 1)
                 text5(ctx, 'SPACE GOES ON  B BACKS OUT', cen('SPACE GOES ON  B BACKS OUT', 1), 180, dim, 1)
+            } else if (screenRef.current === 'music') {
+                // #11482 stage 3 — MUSIC TYPE: the cart's second setup screen.
+                // MUSIC-1 is the pinned Korobeiniki bed (tempo follows level);
+                // MUSIC-OFF is the mute. MUSIC-2/-3 stay unpinned (README honest
+                // gap) — the menu offers only what is real, never an invented
+                // melody wearing the cart's name.
+                cursorArrow(ctx, 12, 28, 'left', dim)
+                text5(ctx, 'BACK', 20, 28, dim, 1)
+                text5(ctx, 'MUSIC TYPE', cen('MUSIC TYPE', 2), 24, white, 2)
+                text5(ctx, 'MUSIC-1', cen('MUSIC-1', 2), 76, v.music === 1 ? white : dim, 2)
+                text5(ctx, 'KOROBEINIKI - TEMPO FOLLOWS LEVEL', cen('KOROBEINIKI - TEMPO FOLLOWS LEVEL', 1), 94, v.music === 1 ? cyan : dimmer, 1)
+                text5(ctx, 'MUSIC-OFF', cen('MUSIC-OFF', 2), 116, v.music === 0 ? white : dim, 2)
+                text5(ctx, 'SILENCE UNDER THE WELL', cen('SILENCE UNDER THE WELL', 1), 134, v.music === 0 ? cyan : dimmer, 1)
+                const selLabel = v.music === 1 ? 'MUSIC-1' : 'MUSIC-OFF'
+                const selY = v.music === 1 ? 76 : 116
+                if (blink) cursorArrow(ctx, cen(selLabel, 2) - 9, selY + 2, 'right', white)
+                text5(ctx, 'UP/DOWN PICKS', cen('UP/DOWN PICKS', 1), 168, dim, 1)
+                text5(ctx, 'SPACE GOES ON  B BACKS OUT', cen('SPACE GOES ON  B BACKS OUT', 1), 180, dim, 1)
             } else {
                 // #11482 — same tap-door label as the GAME TYPE screen.
                 cursorArrow(ctx, 12, 28, 'left', dim)
@@ -361,7 +391,7 @@ const TetrisGame = () => {
         }
 
         const paint = () => {
-            if (screenRef.current === 'type' || screenRef.current === 'level') { paintMenu(); return }
+            if (screenRef.current === 'type' || screenRef.current === 'music' || screenRef.current === 'level') { paintMenu(); return }
             ctx.fillStyle = '#000'
             ctx.fillRect(0, 0, W, H)
             frameAmbience(ctx, W, H, FX + 5 * CELL, FY + 10 * CELL) // #10619: margin light, corners black
@@ -399,7 +429,7 @@ const TetrisGame = () => {
                     if (screenRef.current === 'attract' && demo) {
                         step(demo, driveInput(demo, demoPlan, demoMem))
                         if (demo.over) { demoLevel = nextDemoLevel(demoLevel); buildDemo(demoLevel) }
-                        else if (demoPlan && demo.locks !== demoMem.lastLocks && !demo.clearing) { demoMem = { lastLocks: demo.locks }; demoPlan = choosePlan(demo) }
+                        else if (demoPlan && demo.locks !== demoMem.lastLocks && !demo.clearing && !demo.entry) { demoMem = { lastLocks: demo.locks }; demoPlan = choosePlan(demo) }
                         handleEvents(demo, false)
                     } else if (screenRef.current === 'play' && gs && !gs.over) {
                         const pad = watchingRef.current ? driveInput(gs, playPlan, playMem) : { ...keys }
@@ -408,7 +438,7 @@ const TetrisGame = () => {
                         recordLiveTick([{ left: pad.left, right: pad.right, down: pad.down, a: pad.rot }])
                         // #1637 the same re-plan the attract demo runs: a new
                         // piece means a new decision, taken from LIVE state.
-                        if (watchingRef.current && playPlan && gs.locks !== playMem.lastLocks && !gs.clearing) { playMem = { lastLocks: gs.locks }; playPlan = choosePlan(gs) }
+                        if (watchingRef.current && playPlan && gs.locks !== playMem.lastLocks && !gs.clearing && !gs.entry) { playMem = { lastLocks: gs.locks }; playPlan = choosePlan(gs) }
                         const rest = resting(gs)
                         if (rest && !wasResting) audioController.playTone(140, 0.03, 'square', 0.05)
                         wasResting = rest
@@ -447,8 +477,16 @@ const TetrisGame = () => {
                 // #4267 — arrows/keys and taps share the body's menu helpers
                 // (refs only), so the canvas cursor and the blips agree.
                 if (code === 'ArrowUp' || code === 'ArrowDown') menuToggleType()
-                else if (code === 'Space' || code === 'Enter') menuNext()
+                else if (code === 'Space' || code === 'Enter') menuNext('music')
                 else if (code === 'KeyB' || code === 'Escape') menuBack('attract')
+                return
+            }
+            if (sc === 'music') {
+                // #11482 stage 3 — MUSIC TYPE: UP/DOWN picks, SPACE goes on,
+                // B backs out to GAME TYPE. The tap targets share these helpers.
+                if (code === 'ArrowUp' || code === 'ArrowDown') menuToggleMusic()
+                else if (code === 'Space' || code === 'Enter') menuNext('level')
+                else if (code === 'KeyB' || code === 'Escape') menuBack('type')
                 return
             }
             if (sc === 'level') {
@@ -458,7 +496,7 @@ const TetrisGame = () => {
                 else if (code === 'ArrowDown') menuHeight(1)
                 else if (code === 'KeyA') menuHeart() // #9489: A toggles HEART (A-TYPE only)
                 else if (code === 'Space' || code === 'Enter') { menuStart(); return }
-                else if (code === 'KeyB' || code === 'Escape') { menuBack('type'); return }
+                else if (code === 'KeyB' || code === 'Escape') { menuBack('music'); return }
                 return
             }
             if (sc === 'over') {
@@ -573,7 +611,8 @@ const TetrisGame = () => {
                         over: s.over, tick: s.tick, locks: s.locks,
                         mode: s.mode, height: s.height, linesRemain: linesRemain(s), complete: s.complete === true,
                         sel: { ...selRef.current },
-                        clearing: s.clearing ? { rows: s.clearing.rows, t: s.clearing.t } : null,
+                        clearing: s.clearing ? { rows: s.clearing.rows, t: s.clearing.t, step: s.clearing.step } : null,
+                        entryWin: s.entry ? { t: s.entry.t, lockRow: s.entry.lockRow } : null, // #11482 stage 2: the ARE window
                         next: PIECE_NAMES[s.next], cur: s.cur ? {
                             type: PIECE_NAMES[s.cur.type], rot: s.cur.rot, x: s.cur.x, y: s.cur.y,
                             cells: cellsOf(s.cur.type, s.cur.rot, s.cur.x, s.cur.y),
@@ -586,6 +625,7 @@ const TetrisGame = () => {
                         plan: screenRef.current === 'attract' && demoPlan
                             ? { x: demoPlan.x, rot: demoPlan.rot, y: demoPlan.y, via: demoPlan.via } : null,
                         musicStep: audioController.music && audioController.music.playing ? audioController.music.stepDur : null,
+                        music: lastOptsRef.current.music, // #11482 stage 3: the active MUSIC TYPE (1 = bed, 0 = MUSIC-OFF)
                     }
                 },
                 start: (lvl = 0, sd, opts) => startPlay(lvl, sd, opts),
@@ -599,6 +639,8 @@ const TetrisGame = () => {
                     gs.cur = { type: 5, rot: 1, x: -2, y: 0 }
                     gs.next = 2
                     gs.g = 0
+                    gs.entry = null // #11482 stage 2: a forced piece cancels any open window
+                    gs.clearing = null
                     gs.events.length = 0
                     return 'row 19 open at col 0, the I sits above it'
                 },
@@ -608,7 +650,7 @@ const TetrisGame = () => {
                 // plan the demo is about to drive (browser-side twin of the
                 // tetrischeck fixture; timing pinned to L0).
                 seedPocketDemo: () => {
-                    if (!demo || screenRef.current !== 'attract' || demo.clearing) return 'no live demo'
+                    if (!demo || screenRef.current !== 'attract' || demo.clearing || demo.entry) return 'no live demo'
                     demo.board.fill(0)
                     for (let c = 0; c <= 4; c++) demo.board[17 * 10 + c] = 5
                     for (let c = 1; c <= 4; c++) demo.board[19 * 10 + c] = 5
@@ -630,6 +672,8 @@ const TetrisGame = () => {
                     gs.cur = { type: 5, rot: 0, x: 6, y: 0 } // horizontal I over cols 6-9
                     gs.next = 2
                     gs.g = 0
+                    gs.entry = null // #11482 stage 2: a forced piece cancels any open window
+                    gs.clearing = null
                     return 'row 19 waiting for the I (cols 6-9), marker at 18,0'
                 },
                 seedWatch: () => {
@@ -643,6 +687,8 @@ const TetrisGame = () => {
                     gs.cur = { type: 5, rot: 0, x: SPAWN_X, y: SPAWN_Y }
                     gs.next = 2
                     gs.g = 0
+                    gs.entry = null // #11482 stage 2: a forced piece cancels any open window
+                    gs.clearing = null
                     return 'row 19 needs cols 6-9; the I sits at spawn — only a slide clears it'
                 },
                 hash: () => (gs ? stateHash(gs) : 0),
@@ -651,7 +697,7 @@ const TetrisGame = () => {
                 title: 'TETRIS',
                 getState: () => gs ? [
                     `level=${gs.level} lines=${gs.lines} score=${gs.score} locks=${gs.locks} tick=${gs.tick} over=${gs.over}`,
-                    `cur=${PIECE_NAMES[gs.cur.type]} r${gs.cur.rot} @${gs.cur.x},${gs.cur.y} next=${PIECE_NAMES[gs.next]} rng=${gs.rng}`,
+                    `cur=${gs.cur ? PIECE_NAMES[gs.cur.type] : '(ARE window)'} r${gs.cur ? gs.cur.rot : '-'} @${gs.cur ? gs.cur.x : '-'},${gs.cur ? gs.cur.y : '-'} next=${PIECE_NAMES[gs.next]} rng=${gs.rng}`,
                 ] : ['no game'],
                 actions: [
                     { label: 'L0', run: () => { startPlay(0); return 'level 0' } },
@@ -716,7 +762,7 @@ const TetrisGame = () => {
         // #9489 heart: A-TYPE with HEART on starts ten levels up (sel.level
         // stays 0-9; the offset is applied here, the only place that starts).
         const lvl = v.type === 'A' && v.heart ? v.level + 10 : v.level
-        if (startPlayRef.current) startPlayRef.current(lvl, undefined, { mode: v.type, height: v.height })
+        if (startPlayRef.current) startPlayRef.current(lvl, undefined, { mode: v.type, height: v.height, music: v.music })
     }
     // #4267 — the setup blips and menu actions, shared by the keyboard (inside
     // the loop closure) and the fat tap targets so keys and taps sound alike.
@@ -763,7 +809,13 @@ const TetrisGame = () => {
         if (selRef.current.type !== 'B') return // the cartridge has no HEIGHT row for A
         setSelBoth((v) => ({ ...v, height: (v.height + d + 6) % 6 })); sfxMove()
     }
-    const menuNext = () => { sfxOk(); setScState('level') }
+    // #11482 stage 3 — the setup chain: GAME TYPE → MUSIC TYPE → LEVEL → play.
+    const menuToggleMusic = () => { setSelBoth((v) => ({ ...v, music: v.music === 1 ? 0 : 1 })); sfxMove() }
+    const menuSetMusic = (m) => {
+        if (selRef.current.music === m) return
+        setSelBoth((v) => ({ ...v, music: m })); sfxMove()
+    }
+    const menuNext = (to) => { sfxOk(); setScState(to) }
     const menuStart = () => { sfxOk(); startSel() }
     const menuBack = (to) => { sfxBack(); setScState(to) }
     // Canvas px -> screen px for the transparent menu buttons (tapGeom is set
@@ -830,8 +882,8 @@ const TetrisGame = () => {
                     <button
                         type="button"
                         data-q="setup"
-                        aria-label="Cartridge setup — type, level, height, heart"
-                        title="cartridge setup — GAME TYPE, LEVEL, HEIGHT, HEART"
+                        aria-label="Cartridge setup — type, music, level, height, heart"
+                        title="cartridge setup — GAME TYPE, MUSIC TYPE, LEVEL, HEIGHT, HEART"
                         className="pointer-events-auto select-none rounded-full border-2 border-white/80 bg-black/80 font-bold tracking-wider text-white transition-all"
                         style={{ minWidth: 112, height: 44, fontSize: 13, padding: '0 16px', touchAction: 'none' }}
                         onPointerDown={(e) => {
@@ -851,9 +903,26 @@ const TetrisGame = () => {
                 These are the same fat tap targets, made transparent so the two
                 layers read as one screen; the pad stays hidden on menus (shell
                 law). Keys and taps share the menu helpers, so both blip. */}
-            {(screen === 'type' || screen === 'level') && tapGeom && (
+            {(screen === 'type' || screen === 'music' || screen === 'level') && tapGeom && (
                 <div className="absolute inset-0 z-[65]" style={{ touchAction: 'manipulation' }}>
-                    {screen === 'type' ? (
+                    {screen === 'music' ? (
+                        <>
+                            {/* #11482 stage 3 — the way back out: GAME TYPE, the
+                                same law as B/Escape. */}
+                            <button type="button" data-q="back" aria-label="Back to GAME TYPE"
+                                onPointerDown={(e) => { e.stopPropagation(); menuBack('type') }}
+                                style={tapRect(8, 12, 64, 40)} className="absolute bg-transparent" />
+                            <button type="button" data-q="music-1" aria-label="MUSIC-1"
+                                onPointerDown={(e) => { e.stopPropagation(); menuSetMusic(1) }}
+                                style={tapRect(8, 64, 240, 48)} className="absolute bg-transparent" />
+                            <button type="button" data-q="music-off" aria-label="MUSIC-OFF"
+                                onPointerDown={(e) => { e.stopPropagation(); menuSetMusic(0) }}
+                                style={tapRect(8, 104, 240, 48)} className="absolute bg-transparent" />
+                            <button type="button" data-q="next" aria-label="OK"
+                                onPointerDown={(e) => { e.stopPropagation(); menuNext('level') }}
+                                style={tapRect(8, 152, 240, 80)} className="absolute bg-transparent" />
+                        </>
+                    ) : screen === 'type' ? (
                         <>
                             {/* #11482 — the way back out: the cart's B/Escape law
                                 worn as a tap target over the drawn ◀ BACK hint. */}
@@ -867,14 +936,14 @@ const TetrisGame = () => {
                                 onPointerDown={(e) => { e.stopPropagation(); menuSetType('B') }}
                                 style={tapRect(8, 104, 240, 48)} className="absolute bg-transparent" />
                             <button type="button" data-q="next" aria-label="OK"
-                                onPointerDown={(e) => { e.stopPropagation(); menuNext() }}
+                                onPointerDown={(e) => { e.stopPropagation(); menuNext('music') }}
                                 style={tapRect(8, 152, 240, 80)} className="absolute bg-transparent" />
                         </>
                     ) : (
                         <>
-                            {/* #11482 — back to GAME TYPE, the same law as B/Escape. */}
+                            {/* #11482 — back to MUSIC TYPE, the same law as B/Escape. */}
                             <button type="button" data-q="back" aria-label="Back"
-                                onPointerDown={(e) => { e.stopPropagation(); menuBack('type') }}
+                                onPointerDown={(e) => { e.stopPropagation(); menuBack('music') }}
                                 style={tapRect(8, 12, 64, 40)} className="absolute bg-transparent" />
                             <button type="button" data-q="level" aria-label="Level"
                                 onPointerDown={(e) => { e.stopPropagation(); menuLevel(1) }}

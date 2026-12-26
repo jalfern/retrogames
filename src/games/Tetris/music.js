@@ -3,6 +3,10 @@
 // one notch per level to a 0.06s floor. The exact ROM tempo values are not
 // reproduced (honest deviation, README.md) — the shape is: faster every level,
 // and it stops getting faster.
+//
+// #11482 stage 3 — MUSIC TYPE: this bed only plays under MUSIC-1; MUSIC-OFF
+// gates startMusic in the title (the cart's fourth option). MUSIC-2/-3 stay
+// unpinned — inventing melodies would not be the cart (README honest gap).
 
 export const TET_MUSIC_STEPS = [0.15, 0.14, 0.13, 0.12, 0.11, 0.1, 0.09, 0.08, 0.07, 0.06]
 

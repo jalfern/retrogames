@@ -10,8 +10,9 @@
 //   DAS 16/6 (16-frame initial delay, every 6 frames after). Soft drop = one
 //   row every 2 frames while held. No hard drop, no hold, no ghost, no kicks.
 //   Line clear: the NES flashes the full rows BEFORE anything shifts — the
-//   board freezes for CLEAR_FRAMES (0.5s at 60Hz), the score and the next
-//   piece wait for the shift.
+//   board freezes for the 17-20f clear window (five-step flash, #11482), the
+//   score and the next piece wait for the shift, and the ARE (10-18f by lock
+//   height) breathes before the next piece enters.
 //   Scoring 40/100/300/1200 x (level+1), capped at 999,999. There is NO level
 //   cap — the counter keeps going past 29. Starting above L0, the FIRST
 //   level-up is delayed to min(start*10+10, max(100, start*10-50)) lines;
@@ -34,7 +35,30 @@ export const GRAVITY = [48, 43, 38, 33, 28, 23, 18, 13, 8, 6,
 export const DAS_DELAY = 16
 export const DAS_REPEAT = 6
 export const SOFT_FRAMES = 2
-export const CLEAR_FRAMES = 30
+// #11482 stage 2 — the cart's ARE (entry delay) and line-clear delay frame
+// data (the NES Tetris frame data quoted by StrategyWiki/harddrop/Tetris-Wiki:
+// "ARE is 10~18 frames depending on the height at which the piece locked;
+// pieces that lock in the bottom two rows are followed by 10 frames of entry
+// delay, and each group of 4 rows above that has an entry delay 2 frames
+// longer than the last; line clear delay is an additional 17~20 frames
+// depending on the frame that the piece locks; the animation has 5 steps that
+// advance when the global frame counter modulo 4 equals 0"). The well holds no
+// live piece between the lock and the next spawn — the cart breathes, and the
+// DAS charge carries through both windows.
+export const CLEAR_STEPS = 5
+export const CLEAR_STEP_FRAMES = 4
+// ARE by lock height: the piece's lowest locked row. Bottom two rows 10f,
+// +2 per four-row group above, topping out at 18 (the pinned 10-18 range).
+export function entryDelay(lockRow) {
+    if (lockRow >= ROWS - 2) return 10
+    return Math.min(18, 10 + 2 * Math.ceil((ROWS - 2 - lockRow) / 4))
+}
+// The clear window: D = 20 - (lockTick % 4) frames — 17..20, and the window
+// (lockTick, lockTick+D] always ends on a frame-counter multiple of 4, so the
+// five-step flash (a step per %4==0 frame) lands its last step on the shift.
+export function clearDelayFrames(lockTick) {
+    return CLEAR_STEPS * CLEAR_STEP_FRAMES - (lockTick % CLEAR_STEP_FRAMES)
+}
 export const SCORE_LINES = [0, 40, 100, 300, 1200]
 export const SCORE_CAP = 999999
 export const PIECE_NAMES = ['L', 'J', 'O', 'S', 'Z', 'I', 'T']
@@ -125,6 +149,7 @@ export function newGame(startLevel = 0, seed = 1, opts = {}) {
         lines: 0, score: 0,
         g: 0, dasDir: 0, dasF: 0, softF: 0,
         clearing: null,
+        entry: null,
         prevRot: false,
         prevRotCcw: false,
         over: false,
@@ -198,6 +223,12 @@ function lockPiece(s) {
     }
     s.locks++
     s.events.push({ t: 'lock', piece: PIECE_NAMES[type], cells })
+    // #11482 stage 2: the piece is gone the tick it locks — the well holds no
+    // live piece until the next spawns. The cart breathes between pieces (ARE);
+    // ours was metronome-exact. The low row owns the entry delay.
+    s.cur = null
+    let lowRow = -1
+    for (const [r] of cells) if (r > lowRow) lowRow = r
     const full = []
     for (let r = 0; r < ROWS; r++) {
         let done = true
@@ -207,12 +238,22 @@ function lockPiece(s) {
     const n = full.length
     if (n > 0) {
         // The NES flashes the full rows before anything moves: the board
-        // freezes, the score waits, the next piece does not even spawn until
-        // the shift lands. `clearing` owns that window (issue #214).
-        s.clearing = { rows: full, t: CLEAR_FRAMES, n, before: s.level }
+        // freezes for the 17-20f clear window (five steps on the frame
+        // counter), the score waits, the next piece does not even spawn until
+        // the shift lands. `clearing` owns that window (issue #214); the ARE
+        // then breathes before the entry (#11482 stage 2).
+        s.clearing = { rows: full, t: clearDelayFrames(s.tick), n, before: s.level, lockRow: lowRow, step: 0 }
         s.events.push({ t: 'clear', n, rows: full })
         return
     }
+    s.entry = { t: entryDelay(lowRow), lockRow: lowRow }
+}
+
+// The spawn-on-delay-end law (#11482 stage 2): the next piece enters exactly
+// when the entry delay ends — never early, never late — and the DAS charge
+// that carried through the window is already hot.
+function enterPiece(s) {
+    s.entry = null
     s.cur = spawn(s.next)
     s.next = drawPiece(s)
     s.g = 0
@@ -223,8 +264,28 @@ function lockPiece(s) {
     }
 }
 
+// The DAS bookkeeping with no piece to act on (#11482 stage 2): during the
+// clear and ARE windows the charge CARRIES — a held direction keeps charging,
+// a fresh press re-aims (its immediate step is lost, there is nothing to
+// step), a release resets — and the moment the piece enters, the repeat
+// cadence continues from the carried charge. The harddrop ARE page: inputs
+// made during the window are "processed in the moment ARE finishes".
+function carryDas(s, input) {
+    const left = !!input.left, right = !!input.right
+    const dir = left && !right ? -1 : right && !left ? 1 : 0
+    if (dir !== 0 && dir !== s.dasDir) {
+        s.dasDir = dir
+        s.dasF = 0
+    } else if (dir !== 0) {
+        s.dasF++
+    } else {
+        s.dasDir = 0
+        s.dasF = 0
+    }
+}
+
 function finishClear(s) {
-    const { rows, n, before } = s.clearing
+    const { rows, n, before, lockRow } = s.clearing
     s.clearing = null
     for (const r of rows) {
         for (let rr = r; rr > 0; rr--) s.board.copyWithin(rr * COLS, (rr - 1) * COLS, rr * COLS)
@@ -249,14 +310,10 @@ function finishClear(s) {
         s.events.push({ t: 'complete', bonus })
         return
     }
-    s.cur = spawn(s.next)
-    s.next = drawPiece(s)
-    s.g = 0
-    s.softF = 0
-    if (!fits(s, s.cur.type, s.cur.rot, s.cur.x, s.cur.y)) {
-        s.over = true
-        s.events.push({ t: 'over' })
-    }
+    // #11482 stage 2: the shift landed — the cart still breathes before the
+    // next piece enters (the line-clear delay was the ADDITIONAL window; the
+    // ARE by lock height follows it, then the spawn-on-delay-end law).
+    s.entry = { t: entryDelay(lockRow), lockRow }
 }
 
 function tryMove(s, dx) {
@@ -296,9 +353,20 @@ export function step(s, input = {}) {
     if (s.over) return s
     s.tick++
     if (s.clearing) {
-        // The clear window: the board is frozen, input is ignored, and the
-        // shift (with the score and the next piece) lands after the flash.
+        // The clear window: the board is frozen, the five-step flash advances
+        // on the global frame counter, and the DAS charge carries (#11482).
+        // The shift (with the score) lands after the flash; the ARE breathes
+        // before the next piece enters.
+        carryDas(s, input)
+        if (s.tick % CLEAR_STEP_FRAMES === 0) s.clearing.step = Math.min(CLEAR_STEPS, s.clearing.step + 1)
         if (--s.clearing.t <= 0) finishClear(s)
+        return s
+    }
+    if (s.entry) {
+        // The ARE window (#11482 stage 2): no live piece; the held direction's
+        // charge carries through to the spawn.
+        carryDas(s, input)
+        if (--s.entry.t <= 0) enterPiece(s)
         return s
     }
     const left = !!input.left, right = !!input.right, down = !!input.down
@@ -337,7 +405,10 @@ export function step(s, input = {}) {
     }
 
     s.g++
-    if (s.g >= gravityFrames(s.level)) {
+    // #11482 stage 2: the tick a piece locks ends its piece logic — the soft
+    // drop above may have locked it already (the well holds no piece until the
+    // ARE ends), so gravity only fires on a live well.
+    if (s.cur && s.g >= gravityFrames(s.level)) {
         s.g = 0
         if (!tryDown(s)) lockPiece(s)
     }
@@ -347,8 +418,10 @@ export function step(s, input = {}) {
 export function idx(r, c) { return r * COLS + c }
 
 // Is the live piece resting on the floor or the stack (no room one row down)?
-// The shell uses the false->true edge for a landing tick.
+// The shell uses the false->true edge for a landing tick. No live piece (the
+// lock-to-spawn window, #11482) is never resting.
 export function resting(s) {
+    if (!s.cur) return false
     return !fits(s, s.cur.type, s.cur.rot, s.cur.x, s.cur.y + 1)
 }
 
@@ -363,7 +436,9 @@ export function stateHash(s) {
     let h = 0x811c9dc5
     const mix = (v) => { h ^= v & 0xFF; h = Math.imul(h, 0x01000193) >>> 0 }
     for (let i = 0; i < s.board.length; i++) mix(s.board[i])
-    mix(s.cur.type); mix(s.cur.rot); mix(s.cur.x + 32); mix(s.cur.y + 32)
+    // #11482 stage 2: between the lock and the spawn the well holds no live
+    // piece — the hash mixes a sentinel instead of a null deref.
+    if (s.cur) { mix(s.cur.type); mix(s.cur.rot); mix(s.cur.x + 32); mix(s.cur.y + 32) } else mix(0xEE)
     mix(s.next); mix(s.level); mix(s.lines)
     mix(s.score & 0xFF); mix(s.score >>> 8); mix(s.score >>> 16)
     mix(s.over ? 1 : 0)
