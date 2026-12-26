@@ -1012,6 +1012,50 @@ settle into the stone); restoring greens the suite.
   lead re-enacted an octave down one step late), and the hour's tempo
   tightens the step as the sand runs out (`stepFor`). The bed ducks under
   the sword clash (#7595's held layback).
+- **SCOUT round 1 (#11529, slot e, 2026-12-26) — played as a player: attract
+  on real keys, a desktop run at 1280×720, all twelve courts toured both rooms
+  where walking gets there, a staged death, and the phone leg at 390×844 on
+  trusted CDP touch (tap-to-start, stick drag, the PAD·STICK cycle, landscape).
+  Zero pageerrors in every leg. Four player-visible gaps written; the top one
+  built the same session:**
+  - **The hour is invisible while the run is on — the WATCH pill sits on the
+    hourglass HUD.** The canvas draws the hourglass, the clock and the court
+    name top-centre (the 1989 identity); the DOM `WatchButton` docks top-centre
+    of the container (#3950's "free chrome column"), but this game's canvas
+    FILLS its container, so the pill lands exactly on the HUD row: mid-run the
+    player sees a green pill where the hour should be (the hourglass glyph
+    peeks from under its left edge; the clock and the court name are wholly
+    behind it). A game tagged "TWELVE COURTS — ONE HOUR, NO LIVES" whose death
+    card says "THE HOUR KEEPS RUNNING" hides the hour from the player for the
+    whole run, on every viewport — the attract screen is the only place the HUD
+    is clean. — CLOSED by this scout's build: the pill docks top-RIGHT, clear
+    of the HUD row at every viewport (popexplay pins the dock off the band).
+  - **Portrait play is a postage stamp, and the rotate card covers the band
+    it stamps.** A ROTATE YOUR PHONE card (with a PLAY IN PORTRAIT way out)
+    rides the first portrait start — but a player who takes it, or who never
+    rotates, plays the 16:9 board scaled to width: at 390×844 a ~355×200 band
+    under ~620 px of black (the prince ~25 px, the HUD text ~7 px), and the
+    card itself sits over the middle of that band at the start. Landscape
+    (844×390) fills the frame at ~2.3× the area; portrait has no reflow.
+  - **The twelve courts wear one wall template at a glance.** Night Court,
+    Guard Post and the tour frames all draw the same arched wall, the same
+    moon slot, the same banner and torch placement; only the throne room is
+    documented as wearing its own ink (#8212). Against ART.md Rule 3's sameness
+    test a stranger could not tell court 3 from court 5 at a glance — the
+    courts' names change, their walls do not.
+  - **The attract WATCH card sits on the game title at phone size.** At
+    390×844 the "Y — WATCH THE PROVEN ROUTE" card and its ▶ WATCH button cover
+    the gold "PRINCE OF PERSIA EX" title row; at desktop widths the title row
+    is clear and the card rides below it.
+  Ruled out by play, not filed: the phone stick is alive under a real drag
+  (a touch without finger movement yields a zero vector — the first probe's
+  zero was the test's own; the PAD·STICK cycle's d-pad drives too, and jump
+  rides the A button as the pad grammar says); the drink pose playing over the
+  run is the shelf's 1989 law in both PoP titles (flasks are taken on walk-over,
+  drinking never locks input); the blind-walk deaths in the Night Court and the
+  Guard Post are this driver's own dumb right-hold (the brain clears all twelve
+  courts at full health); the LINK PADS QR modal in one landscape frame is shell
+  chrome opened by the driver's tap sequence, not the game.
 - **The climb-over's corner sweep — CLOSED (#8221).** The tuck-and-swing
   landed: the body pulls in clear of the face, rises beside the column and
   swings over the corner above the stone — the ledge is never intersected
