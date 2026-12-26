@@ -13,7 +13,7 @@ const col = (h) => new THREE.Color(h)
 
 // light and air, by place
 const MOOD = {
-    sea: { sun: '#ffd9a0', si: 4.4, sky: '#a8cfe8', gnd: '#c98a6a', hi: 0.95, fog: '#bfe0dc', fd: 0.006, rim: '#ffcf9a', shallow: '#4fd6c4', mid: '#1b93a6', deep: '#0b4668', lamp: 0, cloud: 1, exp: 1.28 },
+    sea: { sun: '#ffd9a0', si: 4.4, sky: '#a8cfe8', gnd: '#c98a6a', hi: 0.95, fog: '#d9d5ba', fd: 0.006, rim: '#ffcf9a', shallow: '#4fd6c4', mid: '#1b93a6', deep: '#0b4668', lamp: 0, cloud: 1, exp: 1.28 },
     deepsea: { sun: '#ffc08a', si: 2.5, sky: '#7fb0c8', gnd: '#5a6a72', hi: 1.0, fog: '#86aeb4', fd: 0.014, rim: '#ffb98a', shallow: '#4fd6c4', mid: '#1b93a6', deep: '#0b4668', lamp: 0.4, cloud: 1, exp: 1.45 },
     keep: { sun: '#ffb27a', si: 0.75, sky: '#6f7fa8', gnd: '#7a4a3a', hi: 0.75, fog: '#1d1626', fd: 0.02, rim: '#ff9a6a', shallow: '#5fd8c0', mid: '#1f8a90', deep: '#123a58', lamp: 1, cloud: 0, exp: 1.6 },
     kelp: { sun: '#a8f0c8', si: 0.8, sky: '#4f9a90', gnd: '#2f5a4a', hi: 0.8, fog: '#0c2426', fd: 0.022, rim: '#8affd0', shallow: '#7ff0b0', mid: '#1f9a80', deep: '#0c3f48', lamp: 1, cloud: 0, exp: 1.6 },
@@ -99,6 +99,7 @@ void main(){
   // sun sparkle only where the sea actually mirrors the sun — a glint band, not uniform static
   vec2 gp=uEye.xz-uSunDir.xz*(uEye.y/max(uSunDir.y,.2)); vec2 gd=p-gp; float band=exp(-dot(gd,gd)*.0016);
   vec3 hv=normalize(v+uSunDir); float sp=pow(max(0.,dot(n,hv)),190.)*band; c+=uSun*sp*1.35*sh; float gl=pow(max(0.,vn(p*9.+uTime*1.1)*vn(p*8.3-uTime*.9)),6.)*26.*band*smoothstep(.45,.85,dot(n,hv)); c+=uSun*gl*.075*sh*(1.-uIn*.7);
+
   // foam: a lace edge that breathes, and streaks when the sea is on the move
   float br=sin(uTime*.9+fb(p*.5)*6.)*.5+.5; float lace=fb(p*3.4+vec2(uTime*.12,-uTime*.08));
   float edge=smoothstep(.34+br*.1,.0,d+(lace-.5)*.36); float line=smoothstep(.05,.0,abs(d-.34-br*.16+(lace-.5)*.25))*.7;
@@ -107,6 +108,16 @@ void main(){
   c+=vec3(1.,.82,.5)*bb*.9;
   float a=mix(.42,.97,smoothstep(.0,2.2,ds)); a=max(a,fo); a=max(a,fr*.7); a*=smoothstep(-.12,.03,d);
   float fd=distance(uEye,vWp); c=mix(c,uFog,1.-exp(-pow(max(0.,fd-22.)*uFd*3.,1.4)));
+  // late-afternoon counterweight out at sea (#11555 gap 3): a broad golden glade
+  // riding the sun's azimuth from the camera toward the glint point, laid AFTER
+  // the fog mix so the path punches through the haze to the horizon — the look
+  // page's "late-afternoon gold ... against a turquoise sea". Additive and
+  // gentle: the clay-diorama turquoise stays the base hue; the glade is the
+  // second accent that carries the eye, never a repaint of the water.
+  vec2 rd2=gp-uEye.xz; float rl=max(length(rd2),.001); rd2/=rl;
+  vec2 tp=p-uEye.xz; float along2=dot(tp,rd2); float perp2=length(tp-rd2*along2);
+  float glade=exp(-perp2*perp2*.00045)*smoothstep(6.,30.,along2)*(1.-uIn*.8);
+  c+=uSun*glade*(.10+.07*w0)*sh; c=mix(c,c*vec3(1.14,1.,.84),glade*.30);
   gl_FragColor=vec4(c,a*uOp);
 }`
 
