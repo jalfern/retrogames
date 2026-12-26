@@ -192,6 +192,65 @@ const FourHallsGame = () => {
         const wrap = stageRef.current
         if (!wrap) return undefined
         const SP = buildSprites()
+        // #11595: treasure keeps the gold — monsters don't. The shared art
+        // gives grunt/demon/sorcerer/lobber a #ffd23f accent, and down the
+        // corridor that decimates into "small gold pile": the QA pass walked
+        // into a grunt it thought was loot (+500, not +50). These four are
+        // re-baked LOCALLY with the HUD's ice blue (#8fb0ff) in place of
+        // every gold pixel and its rimmed edge — warm body + cool trim reads
+        // CREATURE at any distance, gold reads treasure, the two never share
+        // a hue. The copies are shell-local because SP is the shared art.js
+        // singleton (the #9785 law): the overhead GAUNTLET build keeps its
+        // own gold-accented art, SPRITE_DATA is untouched.
+        const COOL_MON = {}
+        for (const name of ['grunt', 'demon', 'sorcerer', 'lobber']) {
+            COOL_MON[name] = SP[name].map((f) => {
+                const c = document.createElement('canvas')
+                c.width = f.width; c.height = f.height
+                const g = c.getContext('2d')
+                g.drawImage(f, 0, 0)
+                const d = g.getImageData(0, 0, c.width, c.height)
+                for (let i = 0; i < d.data.length; i += 4) {
+                    if (!d.data[i + 3]) continue
+                    const r = d.data[i], gg = d.data[i + 1], b = d.data[i + 2]
+                    if (r > 190 && gg > 150 && b < 110) { d.data[i] = 143; d.data[i + 1] = 176; d.data[i + 2] = 255 }
+                    else if (r > 100 && r < 160 && gg > 80 && gg < 130 && b < 60 && r - gg > 15) { d.data[i] = 72; d.data[i + 1] = 88; d.data[i + 2] = 128 }
+                }
+                g.putImageData(d, 0, 0)
+                return c
+            })
+        }
+        // #11595: the red hit flash on the attacker — the QA pass could not
+        // tell WHAT was hurting them, only that health was moving. When a
+        // monster lands a hit its sprite burns red for a few frames: a wash
+        // toward blood red that keeps every pixel's shading, so the culprit
+        // is named in the view as well as by the narrator.
+        const hurtCache = {}
+        const hurtImg = (name, idx) => {
+            let set = hurtCache[name]
+            if (!set) {
+                set = hurtCache[name] = (COOL_MON[name] || SP[name]).map((f) => {
+                    const c = document.createElement('canvas')
+                    c.width = f.width; c.height = f.height
+                    const g = c.getContext('2d')
+                    g.drawImage(f, 0, 0)
+                    const d = g.getImageData(0, 0, c.width, c.height)
+                    for (let i = 0; i < d.data.length; i += 4) {
+                        if (!d.data[i + 3]) continue
+                        d.data[i] = d.data[i] + (255 - d.data[i]) * 0.6
+                        d.data[i + 1] = d.data[i + 1] * 0.4
+                        d.data[i + 2] = d.data[i + 2] * 0.4
+                    }
+                    g.putImageData(d, 0, 0)
+                    return c
+                })
+            }
+            return set[idx % set.length]
+        }
+        // #11595: the damage callout's nouns — every source the sim can hit
+        // the hero with (melee kinds, the sorcerer's fire / lobber's rock,
+        // the floor traps, and Death himself).
+        const HURT_NAME = { grunt: 'GRUNT', ghost: 'GHOST', demon: 'DEMON', sorcerer: 'SORCERER', lobber: 'LOBBER', fire: 'FIRE', rock: 'ROCK', trap: 'TRAP', death: 'DEATH' }
         const canvas = document.createElement('canvas')
         canvas.dataset.fourHallsStage = '1'
         canvas.width = CW; canvas.height = CH
@@ -206,6 +265,10 @@ const FourHallsGame = () => {
         const zbuf = new Float32Array(VW)
         let raf = 0, last = 0, acc = 0
         let demoAt = 0, toast = 0, toastMsg = '', shake = 0, flash = 0, selectHero = 0
+        // #11595: kills drives the first-maze control strip (gone after the
+        // first kill); hurtKind/hurtT burn the attacker's sprite red; the
+        // drain callout is throttled because Death's touch lands every 8 ticks.
+        let kills = 0, hurtKind = null, hurtT = 0, drainSayT = -999
         const keys = { l: false, r: false, u: false, d: false, swordEdge: false, arrowEdge: false }
         const evLog = []
         const parts = []
@@ -230,10 +293,24 @@ const FourHallsGame = () => {
                 else if (e.type === 'sword') { audioController.playSweep(e.hit ? 180 : 320, e.hit ? 90 : 180, 0.07, 'sawtooth', 0.05) }
                 else if (e.type === 'shoot') audioController.playSweep(880, 1500, 0.06, 'square', 0.04)
                 else if (e.type === 'monsterHit') { audioController.playNoise(0.04, 0.05); burst(VW / 2, VH * 0.55, 4, '#ffd23f') }
-                else if (e.type === 'kill') { audioController.playSweep(520, 120, 0.18, 'square', 0.07); burst(VW / 2, VH * 0.5, 8, e.potion ? '#8fb0ff' : '#ff8a5d') }
-                else if (e.type === 'hit') { audioController.playNoise(0.09, 0.09); audioController.playTone(120, 0.1, 'square', 0.08); shake = 5; flash = 6 }
+                else if (e.type === 'kill') { kills++; audioController.playSweep(520, 120, 0.18, 'square', 0.07); burst(VW / 2, VH * 0.5, 8, e.potion ? '#8fb0ff' : '#ff8a5d') }
+                else if (e.type === 'hit') {
+                    audioController.playNoise(0.09, 0.09); audioController.playTone(120, 0.1, 'square', 0.08); shake = 5; flash = 8
+                    // #11595: name the attacker — on its sprite (red wash) and
+                    // on the narrator band. The old build shook the screen and
+                    // said nothing: "deaths come silently, one after another."
+                    if (COOL_MON[e.kind] || SP[e.kind]) { hurtKind = e.kind; hurtT = 14 }
+                    if (e.target === 'hero') say(`${HURT_NAME[e.kind] || 'SOMETHING'} HITS ${gs.hero.who}`)
+                }
                 else if (e.type === 'cast') audioController.playSweep(240, 480, 0.14, 'sawtooth', 0.05)
-                else if (e.type === 'drain') { audioController.playTone(70 + (gs.tick % 3) * 10, 0.05, 'triangle', 0.05); flash = 3 }
+                else if (e.type === 'drain') {
+                    audioController.playTone(70 + (gs.tick % 3) * 10, 0.05, 'triangle', 0.05); flash = 3
+                    // #11595: Death's touch is the silent killer — keep his
+                    // sprite burning red and call him out (throttled: the
+                    // drain lands every deathDrainEvery ticks while he is close).
+                    hurtKind = 'death'; hurtT = 14
+                    if (gs.tick - drainSayT > 90) { drainSayT = gs.tick; say(`DEATH DRAINS ${gs.hero.who}`) }
+                }
                 else if (e.type === 'pickup') {
                     if (e.t === 'food') { audioController.playSweep(330, 660, 0.18, 'square', 0.07) }
                     else if (e.t === 'key') { audioController.playTone(1320, 0.08, 'square', 0.06); audioController.playTone(1760, 0.1, 'square', 0.05) }
@@ -244,7 +321,7 @@ const FourHallsGame = () => {
                 else if (e.type === 'doorOpen') audioController.playSweep(160, 90, 0.12, 'sawtooth', 0.05)
                 else if (e.type === 'slam') { audioController.playTone(70, 0.16, 'square', 0.1); shake = 6 }
                 else if (e.type === 'genHit') audioController.playTone(200, 0.05, 'square', 0.05)
-                else if (e.type === 'genKill') { audioController.playNoise(0.25, 0.1); audioController.playSweep(300, 80, 0.3, 'sawtooth', 0.08); shake = 8 }
+                else if (e.type === 'genKill') { kills++; audioController.playNoise(0.25, 0.1); audioController.playSweep(300, 80, 0.3, 'sawtooth', 0.08); shake = 8 }
                 else if (e.type === 'spawn') audioController.playSweep(80, 220, 0.14, 'triangle', 0.04)
                 else if (e.type === 'deathSpawn') { audioController.playSweep(220, 55, 0.8, 'sawtooth', 0.09); say('DEATH WALKS THE MAZE!') }
                 else if (e.type === 'death') { audioController.playDeath(); shake = 9; flash = 14 }
@@ -762,13 +839,18 @@ const FourHallsGame = () => {
         // charge empties; this shell draws the same language on the billboard
         // so both surfaces warn the same way. Defaults keep every other
         // sprite exactly as before.
-        const drawSprite = (name, wx, wy, scale, yOff, glowCol, glowBlur = 8, bloom = 0) => {
+        const drawSprite = (name, wx, wy, scale, yOff, glowCol, glowBlur = 8, bloom = 0, hurt = false) => {
             // #9785: gold draws the locally-baked coin pile, not the shared
             // art.js blob — SP is a module singleton in Gauntlet/art.js, so
             // overwriting SP.gold would leak into the overhead build.
-            const frames = name === 'gold' ? COIN_FRAMES() : SP[name]
+            // #11595: the four gold-accented monsters draw the shell's ice-
+            // blue re-bake instead (COOL_MON), so treasure alone reads gold.
+            const frames = name === 'gold' ? COIN_FRAMES() : (COOL_MON[name] || SP[name])
             if (!frames || !frames.length) return
-            const img = frames[(gs.tick >> 4) % frames.length]
+            const fi = (gs.tick >> 4) % frames.length
+            // #11595: the attacker burns red for a few frames after it lands
+            // a hit, so the player can see WHAT is hurting them.
+            const img = hurt ? (hurtImg(name, fi) || frames[fi]) : frames[fi]
             const h = gs.hero
             const dx = wx - h.x, dy = wy - h.y
             const dirX = Math.cos(h.a), dirY = Math.sin(h.a)
@@ -778,12 +860,18 @@ const FourHallsGame = () => {
             const ty = inv * (-planeY * dx + planeX * dy)
             if (ty <= 0.15) return
             const sx = (VW / 2) * (1 + tx / ty)
-            const hh = (VH / ty) * scale
+            // #11595: the melee scale cap. Uncapped, a grunt at arm's length
+            // projected to ~4x the view height — "a wall of giant blocks"
+            // that hid the corridor and read as a texture glitch. Capped at
+            // 0.7 of the view the creature keeps its full silhouette (rim and
+            // all) and dominates without swallowing the frame; the feet clamp
+            // keeps it on-screen instead of sinking through the floor.
+            const hh = Math.min((VH / ty) * scale, VH * 0.7)
             // #6695 gap 4: detail floor — far sprites draw the averaged LOD.
             const far = hh < FAR_FLOOR
             const src = far ? farFrame(img) : img
             const ww = hh * (src.width / src.height)
-            const sy0 = VH / 2 + (VH / 2) * (yOff / ty)
+            const sy0 = Math.min(VH / 2 + (VH / 2) * (yOff / ty), VH)
             const x0 = sx - ww / 2, y0 = sy0 - hh
             if (x0 > VW || x0 + ww < 0) return
             const fog = Math.max(0.34, 1 - ty / 11)
@@ -905,7 +993,7 @@ const FourHallsGame = () => {
             castView()
             drawTorches()
             const drawables = []
-            for (const m of gs.monsters) drawables.push({ n: m.kind, x: m.x, y: m.y, s: m.kind === 'death' ? 1.15 : m.kind === 'demon' ? 0.95 : 0.7, g: m.kind === 'death' ? '#8fff9f' : null })
+            for (const m of gs.monsters) drawables.push({ n: m.kind, x: m.x, y: m.y, s: m.kind === 'death' ? 1.15 : m.kind === 'demon' ? 0.95 : 0.7, g: m.kind === 'death' ? '#8fff9f' : null, hf: hurtT > 0 && m.kind === hurtKind })
             // #11486: the spout telegraph the overhead build already owns —
             // grow and sway as the charge empties, amber past two thirds,
             // warm bloom over the last third (sim.js keeps `charge`).
@@ -946,7 +1034,7 @@ const FourHallsGame = () => {
                     ctx.restore()
                     continue
                 }
-                drawSprite(d.n, d.x, d.y, d.s, 0.32, d.g, d.blur, d.bloom)
+                drawSprite(d.n, d.x, d.y, d.s, 0.32, d.g, d.blur, d.bloom, d.hf)
             }
             drawWeapon()
             for (const p of parts) {
@@ -956,7 +1044,21 @@ const FourHallsGame = () => {
             while (parts.length && parts[0].t >= 18) parts.shift()
             ctx.restore()
 
-            if (flash > 0) { ctx.fillStyle = `rgba(255,40,40,${flash * 0.03})`; ctx.fillRect(0, 0, VW, VH); flash -= 0.5 }
+            if (flash > 0) {
+                // #11595: the hurt read — a stronger flat wash plus a red
+                // vignette that burns at the edges first, so damage is
+                // legible even in a short flash. The old 0.18-alpha wash on
+                // its own was easy to miss while a grunt chewed health.
+                ctx.fillStyle = `rgba(255,40,40,${Math.min(0.28, flash * 0.035)})`
+                ctx.fillRect(0, 0, VW, VH)
+                const vg = ctx.createRadialGradient(VW / 2, VH / 2, VH * 0.3, VW / 2, VH / 2, VH * 0.75)
+                vg.addColorStop(0, 'rgba(255,30,30,0)')
+                vg.addColorStop(1, `rgba(255,30,30,${Math.min(0.5, flash * 0.06)})`)
+                ctx.fillStyle = vg
+                ctx.fillRect(0, 0, VW, VH)
+                flash -= 0.5
+            }
+            if (hurtT > 0) hurtT--
             if (gs.hero.deadT > 0) {
                 const t = (CFG.deathFreeze - gs.hero.deadT) / CFG.deathFreeze
                 ctx.fillStyle = `rgba(80,0,0,${0.15 + t * 0.5})`
@@ -1013,9 +1115,34 @@ const FourHallsGame = () => {
                 ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1)
                 text(toastMsg, VW / 2, by + 9, 9, '#e9f7ff', 6)
             }
+            // #11595: the first-maze control strip. The QA pass walked into a
+            // grunt with no idea SPACE swung a sword — the attract only says
+            // "ARROWS WALK AND TURN". Until the first kill of the first maze
+            // the narrator band carries the three verbs; after that it is gone
+            // for good. Touch gets the pad's own verbs (the registry pad labels
+            // the B slot BOW, the A slot is the sword).
+            if (screenRef.current === 'play' && kills === 0 && gs.level === 0 && toast <= 0) {
+                const msg = touchUi ? 'A SWORD · BOW · FIND FOOD' : 'SPACE SWORD · X BOW · FIND FOOD'
+                ctx.font = 'bold 9px monospace'
+                const bw = ctx.measureText(msg).width + 18
+                const bx = (VW - bw) / 2, by = VH - 16
+                ctx.fillStyle = 'rgba(5,5,14,0.92)'
+                ctx.fillRect(bx, by, bw, 13)
+                ctx.strokeStyle = `rgba(255,210,63,${0.55 + 0.35 * Math.sin(gs.tick / 9)})`
+                ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, 12)
+                text(msg, VW / 2, by + 9, 9, '#ffd23f', 6)
+            }
 
             const sc = screenRef.current
             if (sc === 'attract' || sc === 'select') {
+                // #11595: hide the live sidebar under the attract card. DIM is
+                // deliberately translucent (attractcheck's >= 0.3 law), so the
+                // panel's map / WARRIOR / HEALTH used to read through the title
+                // and the PRESS line — text over text, and PRESS is wide enough
+                // (fitSize spans ~248px on a 320px canvas) to reach the panel.
+                // The panel zone goes opaque panel-night first; the demo
+                // corridor still shows through the DIM behind the card.
+                if (sc === 'attract') { ctx.fillStyle = '#0b0e18'; ctx.fillRect(VW, 0, PW, VH) }
                 ctx.fillStyle = sc === 'select' ? '#05050c' : DIM
                 ctx.fillRect(0, 0, CW, CH)
                 text('FOUR HALLS', CW / 2, 58, 30, '#ffd23f', 14)
@@ -1112,6 +1239,10 @@ const FourHallsGame = () => {
             const pin = seedFromQuery()
             gs = makeGame(pin != null ? pin % 97 : Math.floor(Math.random() * 1000) % 97, hk, { partner: pOn, levelCount: 4 })
             gs.partnerOn = pOn
+            // #11595: a fresh delve re-arms the first-maze control strip and
+            // clears the hurt flash / drain-callout throttle (gs.tick restarts
+            // at 0, so a stale drainSayT would silence the callout for a run).
+            kills = 0; hurtKind = null; hurtT = 0; drainSayT = -999
             watchingRef.current = false; setWatching(false) // #1637 a new delve starts in your hands
             setMode('play')
             say(`${HEROES[hk].who} ENTERS THE ${LEVELS[0].name.replace(/^LEVEL 1 · THE /, '')}`)
@@ -1215,6 +1346,7 @@ const FourHallsGame = () => {
                     keys.swordEdge = false; keys.arrowEdge = false
                     cPrev = { a: false, b: false }
                     demoAt = 0
+                    kills = 0; hurtKind = null; hurtT = 0; drainSayT = -999 // #11595 the strip re-arms on every bot run
                     watchingRef.current = false; setWatching(false) // #1637 the contract drives, not the brain
                     setMode('play')
                 },
