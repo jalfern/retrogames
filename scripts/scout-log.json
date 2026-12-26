@@ -159,9 +159,9 @@
     ]
   },
   "SSX": {
-    "last": "2026-12-26T10:01:28.863Z",
-    "found": 2,
-    "note": "scout (SCOUT SSX round 30, #11423, slot d): desktop 1280x720 FULL (attract; select; warmup; ridden heat 1 with ollie+grab, tuck+boost; three-heat tournament to the champion sheet; pause; SHOWOFF; FREERIDE) AND phone 390x844 + 844x390 trusted CDP touch (tap-to-start, card tap, stick-drag carve, chip tap) - zero pageerrors on every leg; found 2, built 1: the World Circuit cut - a top-three miss at the line now ends the circuit run (end=cut, interlude names it, sheet headlines OUT OF THE CIRCUIT), nine ssxcheck gates + two hand red-proofs, #791 reconciled (its witness-clean read took the final heat; seed 7 now proves the cut); logged not built: the mix never drops to the bass floor on a wipe (GameSpot Best Sound law). Struck by measurement: the landscape second circle is the live stick well (dpad 24,245 + fixedstick 185,206 side by side), the interlude board-less rider is the rear-facing angle.",
+    "last": "2026-12-26T13:31:25.296Z",
+    "found": 1,
+    "note": "scout (SCOUT SSX round 31, #11477, slot a): desktop 1280x720 FULL (attract; 8-card select; warmup; ridden three-heat tournament to the champion sheet, P1 11073 pts; pause) AND phone 390x844 (RACE chip tap, card tap, warmup + heat 1 ridden to the line on the FULL pad with real CDP touch) - zero pageerrors, 57-60fps; found 1, built 1: the career book paid a rank but never grew the rider - statGrowth(xp) linear to the MASTER mark capped +8/+10/+5%, stacked on the board seam via grownStats, identity at xp 0 (byte-identical fresh book), never online; thirteen ssxcheck gates + two hand red-proofs; proven in Chrome on two profiles (MASTER book rides the exact cap factor, fresh book the rack stack untouched); the probe grew grind + stats fields. Struck: both phone-leg scares were script artifacts (mode-chip row rides every screen by design #8002; a real phone gets the FULL pad, not the stick component).",
     "issues": [
       "#10689",
       "#10774",
@@ -169,7 +169,8 @@
       "#11045",
       "#11129",
       "#11187",
-      "#11423"
+      "#11423",
+      "#11477"
     ]
   },
   "Myst": {

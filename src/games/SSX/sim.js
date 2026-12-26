@@ -199,6 +199,32 @@ export function boardStats(stats, id) {
     return { top: stats.top * b.mod.top, spin: stats.spin * b.mod.spin, tuck: stats.tuck * b.mod.tuck }
 }
 
+// #11477 scout round 31: the career's mechanical payoff. The original's World
+// Circuit paid "experience that grew the rider's stats" as it walked the
+// NEWBIE→MASTER ladder (SSX (2000), EA Canada — the #9002 note and English
+// Wikipedia's "improved the boarder's abilities"); ours banked the XP and the
+// rank but never grew a stat, so a MASTER rode on NEWBIE's numbers. The curve
+// is ours and named here (the original's table is not public — the #9002
+// law): linear in XP to the MASTER mark, capped there, modest on every axis —
+// growth is a reward for the books, not a second game. xp 0 (a fresh book,
+// every harness run) is the exact identity: 1 + cap*0 is 1, and x*1 is
+// byte-identical in IEEE754, so the pre-growth ride never moves.
+export const GROWTH_MAX_XP = 3200   // RANK_XP's MASTER mark (progress.js) — ssxcheck pins the alignment
+export const GROWTH_CAP = { top: 0.08, spin: 0.1, tuck: 0.05 }
+export function statGrowth(xp) {
+    const f = Math.max(0, Math.min(1, (xp | 0) / GROWTH_MAX_XP))
+    return { top: 1 + GROWTH_CAP.top * f, spin: 1 + GROWTH_CAP.spin * f, tuck: 1 + GROWTH_CAP.tuck * f }
+}
+// The one seam: board mod first, career growth on top — the same order the
+// select card's bars read, so what the card promises is what the seat rides.
+export function grownStats(stats, boardId, xp) {
+    const stacked = boardStats(stats, boardId)
+    if (!stacked) return stacked
+    if (!(xp | 0)) return stacked // a fresh book: the exact pre-growth object, by reference
+    const gr = statGrowth(xp)
+    return { top: stacked.top * gr.top, spin: stacked.spin * gr.spin, tuck: stacked.tuck * gr.tuck }
+}
+
 // #7580: the argument is SECONDS (the HUD passes g.heatT / 60), not ticks —
 // the old body read it as ticks, so the race clock swept integer seconds
 // through the hundredths field and never rolled a minute.
@@ -255,8 +281,10 @@ export function makeGame(mode = 'race', seed = 0, riderId = 0, opts = {}) {
     // once, here — loadHeat carries r.stats across heats (its newRider call
     // re-reads r.stats), so the rack is chosen on the select screen and rides
     // the whole session's book. Unknown/absent id: byte-identical to before.
+    // #11477: the career's XP grows the same seats (statGrowth — capped,
+    // identity at 0), so the books' reward is a bigger ride, not just a name.
     const board = boardById(opts.board)
-    const seatStats = (pick) => boardStats(pick.stats, board ? board.id : null)
+    const seatStats = (pick) => grownStats(pick.stats, board ? board.id : null, opts.xp | 0)
     // #8002 item 5: the warmup rides the opening of the course you are about
     // to race, cut short at a practice line — solo, no clock against you,
     // nothing banked. The component chains the first race of the session off
