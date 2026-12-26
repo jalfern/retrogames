@@ -423,7 +423,8 @@ shipped GP demo. Test hooks: `__kartTest.mode()/setMode()`, `ttBoard()`,
   off both lines as threats to the wide human line. What still waits: the
   cup ladder's remaining courses (Bowser Castle 1's zippers/ramps/Thwomps
   are mechanic-heavy — a later stage), Ghost Valley's fog and Boo sprites,
-  per-course sky and tunes, and Rainbow Road.
+  ~~per-course sky and tunes~~ **CLOSED by #11411** (the sky palettes and
+  each course's own bed — see "No course music" below), and Rainbow Road.
 - ~~**Five racers and no driver choice**~~ **CLOSED by #11384 (both
   stages)**: the cart's eight drivers ship behind a select screen with
   weight-class stats, and the FIELD fields all eight racers — the player
@@ -467,4 +468,12 @@ shipped GP demo. Test hooks: `__kartTest.mode()/setMode()`, `ttBoard()`,
   kick-snare drive). It drops at GO (the CometDriftHD seam), glides with kart
   speed via the `setMusicStep` race seam (grass drags it, a mushroom screams
   it), and the checkered flag stops it — win, loss, or unmount (#2336: the bed
-  belongs to the run). Per-course tunes wait on the cup ladder (item 3).
+  belongs to the run). ~~Per-course tunes wait on the cup ladder~~ **CLOSED by
+  #11411**: every course carries its OWN bed now — `track.js` gives each course
+  a `bed` name and a resting `bedStep`, and GO drops the SELECTED course's bed
+  (`mkcourse` F-major I–V–vi–IV at 0.105 for MARIO CIRCUIT, `mkdonut` C-major
+  I–V–vi–I bounce at 0.112 for DONUT PLAINS, `mkghost` D-minor i–VII–VI–V
+  descent with a harmonic-minor C# lift at 0.122 for GHOST VALLEY — all three
+  original, all three under the header law). The race seam glides around each
+  bed's own resting step, so the tempo families stay distinct while grass and
+  mushroom still drag and scream them alike.

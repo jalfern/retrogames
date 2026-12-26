@@ -1139,6 +1139,65 @@ export const MUSIC = {
             1, 0, 2, 0, 1, 0, 2, 2,
         ],
     },
+    // DONUT PLAINS 1 (#11411, per-course tunes) — the plains bed: an original
+    // C-major I–V–vi–I bounce composed for this build (the header law keeps the
+    // SNES cart's own tune out — same drive, same register, our melody). The
+    // leap-and-return lead (C-G-E-G over the I, B-G-D-G over the V, A-E-C-E
+    // over the vi) is the high-noon pasture: open intervals, no tension, the
+    // line walks home down G-E-D-C into the loop. Root/fifth bass pump one
+    // notch looser than mkcourse (step 0.112 — the plains are a longer ride),
+    // kick-snare with a bar-4 fill. track.js DONUT carries bed: 'mkdonut'.
+    mkdonut: {
+        step: 0.112,
+        lead: [
+            72, 0, 79, 0, 76, 0, 79, 0,
+            71, 0, 79, 0, 74, 0, 79, 0,
+            69, 0, 76, 0, 72, 0, 76, 0,
+            79, 0, 76, 0, 74, 0, 72, 0,
+        ],
+        bass: [
+            36, 0, 43, 0, 36, 0, 43, 0,
+            43, 0, 50, 0, 43, 0, 50, 0,
+            45, 0, 52, 0, 45, 0, 52, 0,
+            36, 0, 43, 0, 36, 0, 43, 0,
+        ],
+        perc: [
+            1, 0, 2, 0, 1, 0, 2, 0,
+            1, 0, 2, 0, 1, 0, 2, 0,
+            1, 0, 2, 0, 1, 0, 2, 0,
+            1, 0, 2, 0, 1, 2, 2, 0,
+        ],
+    },
+    // GHOST VALLEY 1 (#11411, per-course tunes) — the night-valley bed: an
+    // original D-minor Andalusian descent (i–VII–VI–V) composed for this
+    // build, the header law keeping the cart's own eerie tune out. The lead
+    // falls A-D-F-A over the i, walks G-C-E-C over the VII, Bb-D-F-Bb over
+    // the VI, and lifts C# over the V — the harmonic-minor leading tone is
+    // the valley's one shiver, the Boo's shadow under the moon. The bass
+    // line steps down D-C-Bb-A beneath it; step 0.122 is the slowest bed in
+    // the family (the valley is a night ride), kick-snare thinned to a
+    // heartbeat. track.js GHOST carries bed: 'mkghost'.
+    mkghost: {
+        step: 0.122,
+        lead: [
+            69, 0, 74, 0, 77, 0, 81, 0,
+            67, 0, 72, 0, 76, 0, 72, 0,
+            70, 0, 74, 0, 77, 0, 82, 0,
+            69, 0, 73, 0, 76, 0, 73, 0,
+        ],
+        bass: [
+            38, 0, 45, 0, 38, 0, 45, 0,
+            36, 0, 43, 0, 36, 0, 43, 0,
+            34, 0, 41, 0, 34, 0, 41, 0,
+            33, 0, 40, 0, 33, 0, 40, 0,
+        ],
+        perc: [
+            1, 0, 0, 2, 0, 0, 2, 0,
+            1, 0, 0, 2, 0, 0, 2, 0,
+            1, 0, 0, 2, 0, 0, 2, 0,
+            1, 0, 0, 2, 0, 0, 2, 2,
+        ],
+    },
     // DOUBLE DRAGON (#8324) — three ORIGINAL beds for the cabinet's music law
     // (the theme rides under the fight, shifts when a named closer walks in,
     // lifts for the ending run), composed for this build: the header law keeps
