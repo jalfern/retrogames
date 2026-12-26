@@ -194,9 +194,16 @@ player-visible gaps; the top one was **built the same session**.
   magical); keys are the small key only (#11282) — no big key, no master
   key, and Level 1's second hall is still gated by the push-block switch
   alone.
-- **No music.** Synthesized SFX only (swing, hurt, rupee, boom — the
-  face-block's *ding* retired with #11266);
-  the original's overworld and dungeon themes are absent.
+- ~~No music.~~ — **CLOSED (#11245 gap 6):** two ORIGINAL beds composed for
+  this build now play through AudioController's MUSIC table — a pastoral
+  A-minor overworld wander (step 0.15) for the surface and the safe caves,
+  and a slow chromatic dungeon drip (step 0.26, the tritone under every bar)
+  for LEVEL-1's halls. `music.js` holds the policy (`trackFor` per screen
+  kind); the frame loop starts the bed when the kind changes and quiets it
+  off play and on unmount. The header law forbids transcriptions, so the
+  cabinet's own themes stay absent by rule — the *slots* they held are no
+  longer silent. Synthesized SFX unchanged (swing, hurt, rupee, boom — the
+  face-block's *ding* retired with #11266).
 - **The attract is a frozen frame.** A dimmed still of the START screen
   with a shimmer and the blinking PRESS ANY KEY — no title art, no
   gameplay demo.

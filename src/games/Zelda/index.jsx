@@ -9,6 +9,7 @@ import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, 
 import { makeGame, step } from './sim'
 import { makePlanner } from './planner'
 import { screenOf, TILE, COLS, ROWS } from './world'
+import { trackFor } from './music' // #11245 gap 6: the bed map — which original bed each screen kind deserves
 
 // =====================================================================
 // THE LEGEND OF ZELDA (demo) — 3x3 overworld, bomb shop, Level-1 hall.
@@ -718,6 +719,7 @@ export default function Zelda() {
         let last = performance.now()
         let wipe = 0
         let msg = null
+        let bedKind = null // #11245 gap 6: the screen kind whose bed is playing; null = silence
         let watcher = null // #1637 the seated planner (planner.js — the route zeldacheck wins with)
         const go = (scr) => { stateRef.current.screen = scr; setScreen(scr) }
 
@@ -783,6 +785,14 @@ export default function Zelda() {
                 }
                 void msg
             }
+            // #11245 gap 6: the bed follows the screen kind — the overworld (and
+            // the safe caves nested in it) keeps the pastoral bed, LEVEL-1's halls
+            // get the dungeon's. startMusic no-ops on the same track; the kind
+            // guard just keeps the intent readable. Off play, the bed goes quiet.
+            if (st.screen === 'play') {
+                const kind = screenOf(g.scr).kind
+                if (kind !== bedKind) { bedKind = kind; audioController.startMusic(trackFor(kind)) }
+            } else if (bedKind) { bedKind = null; audioController.stopMusic() }
             draw(ctx, g, st, game.tick)
         }
 
@@ -905,7 +915,7 @@ export default function Zelda() {
         // {tick,score,done,screen,triforce}.
         exposeFeedbackState(() => ({ tick: g.tick, score: g.ledger.rupeeGot, done: g.end != null, screen: g.scr, triforce: g.flags.triforce }))
 
-        return () => { unexposeFeedbackState(); cancelAnimationFrame(raf); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); delete window.__zeldaTest }
+        return () => { unexposeFeedbackState(); audioController.stopMusic(); cancelAnimationFrame(raf); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); delete window.__zeldaTest }
     }, [])
 
     return (
