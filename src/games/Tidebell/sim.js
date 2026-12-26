@@ -720,12 +720,38 @@ export function loadState(d) {
     s.hero.max = c.max; s.hero.hp = c.max; s.fx = [{ k: 'enter', map: s.map }]
     return s
 }
-// one number for the whole world, so two runs can be compared at a glance
+// one number for the whole world, so two runs can be compared at a glance.
+// #11458 — the nightly bot reads this digest as the world's liveness: a hash
+// invariant over the last 30 steps at the tick cap is a softlock, a moving one
+// is merely unfinished (endurance). The old fold covered world entities only,
+// so a state where the world stands still BY DESIGN — a talk, a death, a menu,
+// a swing — froze the digest while the sim's own clock ran underneath it
+// (seed 20261256: a three-line talk spanned tick 9000 with the sea at rest,
+// and a live run was filed as a softlock). Every clock that runs while a step
+// runs is folded now — hero act/charge/hold/inv/hurt/combo, foe clocks and
+// stun, shot and drop timers, the dlg/menu/death/hit-stop/toast/banner/bell
+// countdowns, the item counts — so a live world moves the digest every tick,
+// and only a world where truly nothing runs holds it. The tick itself (and
+// tideT, its heartbeat) stay out: they are the clock the gate measures
+// against, not world state — a corpse ages in f.dead, and that clock is meant
+// to be still, so it stays out too.
 function worldHash(s) {
     let a = 2166136261
     const mix = (v) => { a = Math.imul(a ^ Math.round(v * 1000), 16777619) }
-    for (const v of [s.hero.x, s.hero.y, s.hero.z, s.hero.hp, s.hero.breath, s.sea, s.items.glims, s.xp, s.shots.length]) mix(v)
-    for (const f of s.foes) { mix(f.x); mix(f.y); mix(f.hp) }
+    const h = s.hero, it = s.items
+    for (const v of [h.x, h.y, h.z, h.hp, h.breath, s.sea, it.glims, s.xp, s.shots.length]) mix(v)
+    mix(s.level); mix(h.act ? h.t : -1); mix(h.charge); mix(h.hold); mix(h.inv); mix(h.hurt); mix(h.combo); mix(h.comboT)
+    mix(it.ore); mix(it.tonic); mix(it.bottles); mix(it.charms.length); mix(it.striker)
+    let ks = 0; for (const k in it.keys) ks += it.keys[k]
+    let bk = 0; for (const k in it.bigkeys) bk += it.bigkeys[k]
+    mix(ks); mix(bk); mix(it.harpoon ? 1 : 0); mix(it.cloak ? 1 : 0); mix(it.anchor ? 1 : 0)
+    for (const f of s.foes) { mix(f.x); mix(f.y); mix(f.z); mix(f.up); mix(f.hp); mix(f.t); mix(f.stun) }
+    for (const q of s.shots) { mix(q.t); mix(q.x); mix(q.y) }
+    for (const d of s.drops) { mix(d.t); mix(d.x); mix(d.y); mix(d.z) }
+    if (s.dlg) { mix(s.dlg.i); mix(s.dlg.t) } else mix(-1)
+    if (s.menu) { mix(s.menu.sel); mix(s.menu.t) } else mix(-2)
+    if (s.after) mix(s.after.t); else mix(-3)
+    mix(s.deadT); mix(s.freeze); mix(s.toastT); mix(s.bannerT); mix(s.bellCd)
     return a >>> 0
 }
 export function simState(s) {
