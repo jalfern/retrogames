@@ -1627,6 +1627,16 @@ const GrindCityGame = () => {
         // clock intact (sim is pure + seeded, so the ride continues, not
         // replays). Clearing is total: a finished run, the plaza menu or a
         // harness reset retires the line.
+        // #11578 — the one law both snapshot surfaces share: a pack is only
+        // packable from a LIVE run. The cabinet logs a word per PLAYED tick
+        // (!attract && screen 'play'), so every other state — the lobby, a
+        // non-play screen, a tumble, a finished run — yields a pack whose log
+        // cannot span its tick, and validRun (the waiting line's own law,
+        // "the log spans the run from tick 0 — exact") rejects it. The contract
+        // used to hand such a dead pack back and then swallow the rejection at
+        // restore; refuse at the source instead — null means "no run to rewind".
+        const runPackable = () => !!sim && !attractMode && screenRef.current === 'play'
+            && sim.phase === 'play' && !sim.done && !sim.won
         const savePending = () => {
             if (pausedRef.current) return   // #3476: a paused screen is not a line in motion — the last live save stands
             if (attractMode || replayMode || screenRef.current !== 'play') return
@@ -6070,8 +6080,12 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                 letterPts: () => RENDER_STAMP.letters || projectLetters(),
                 // #3470 QA legs: pack/restore the live run, inspect + force the
                 // waiting-line store without waiting for the 2 s throttle.
-                snapshot: () => packRun(sim, inputLog, flowContract()),
-                restore: (p) => { resumeInto(p); return { ...stateOf(sim), hash: hashState(sim) } },
+                // #11578 — both speak the runPackable law: a lobby/tumble/
+                // finished pack can only ever be rejected by validRun, and a
+                // rejected restore used to return the untouched sim as if it
+                // had resumed — now it says so (restored).
+                snapshot: () => (runPackable() ? packRun(sim, inputLog, flowContract()) : null),
+                restore: (p) => { const ok = resumeInto(p); return { ...stateOf(sim), hash: hashState(sim), restored: ok } },
                 pending: () => pendingRun && { v: pendingRun.v, tick: pendingRun.tick, score: pendingRun.sim.score, letters: Object.keys(pendingRun.sim.letters).length },
                 forceSave: () => { savePending(); return !!pendingRun },
                 clearWait: () => clearPending(),
@@ -6550,17 +6564,24 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                 // a faithful rewind carries a view sidecar `v` and puts those
                 // records back exactly as they were. Bare packs still restore
                 // (legacy shape — they just can't rewind what they don't carry).
-                snapshot: () => ({
+                // #11578: snapshot refuses outside a live run (null, never a pack
+                // validRun would reject — the lobby's ticks are never logged),
+                // and restore says whether the resume landed.
+                snapshot: () => (runPackable() ? {
                     r: packRun(sim, inputLog, flowContract()),
                     v: {
                         coachFlags: { ...coachFlags }, coachId, coachT, coachBurn: { ...coachBurn },
                         demoSeen: { ...demoSeen }, demoLit: { ...demoLit }, demoId, demoT, demoDoneV,
                         lastRace: lastRace ? { ...lastRace } : null, visSquash, visCarve, carveH: carveBuf.carv ? carveBuf.carv.h : null, visWreck, wreckFull: !!wreckBuf.full, spinSign: wreckBuf.spinSign || 0, ret: wreckBuf.ret || 0, visNose, attractV, visTuck, visStreak, visBank, visCrouch, gAllTick: ghostAllTick, pAllTick: playerAllTick,   // #10829 — the camera siblings (#6854 zeroes them, state() reports them) and the race-tick pair ride the rewind too
                     },
-                }),
+                } : null),
                 restore: (p) => {
-                    resumeInto(p && p.r ? p.r : p)
-                    if (p && p.v) {
+                    // #11578 — the resume is the law: a rejected pack resumes
+                    // nothing, and the sidecar must not repaint the view against
+                    // the untouched sim either (the old silent no-op left the
+                    // coach/vis fields landing while the tick stood still).
+                    const ok = resumeInto(p && p.r ? p.r : p)
+                    if (ok && p && p.v) {
                         // resumeInto retires the flow card with a `started` mark —
                         // the rewind lands last: the tick is restored, not restarted.
                         coachFlags = { ...p.v.coachFlags }; persistCoach()
@@ -6580,7 +6601,10 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                         if (carveBuf.carv === null) delete carveBuf.carv
                         attractV = p.v.attractV
                     }
-                    return stateOf(sim)
+                    // #11578 — restored says whether the resume landed: the old
+                    // restore returned the untouched sim as if it had resumed,
+                    // so a rejected pack read as a silent success to every caller.
+                    return { ...stateOf(sim), restored: ok }
                 },
                 state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, carve: Math.round(visCarve * 1000) / 1000, tuck: Math.round(visTuck * 1000) / 1000, streak: Math.round(visStreak * 1000) / 1000, truck: Math.round(carveTruckRoll(visCarve) * 1000) / 1000, bank: Math.round(visBank * 1000) / 1000, wreck: Math.round(visWreck * 100) / 100, nose: Math.round(visNose * 1000) / 1000, crouch: Math.round(visCrouch * 1000) / 1000, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, seed: sim.seed, hash: hashState(sim), attract: attractMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, cam: camMode, replay: replayProgress(), sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick, lead: raceDelta({ score: sim.score, letters: Object.keys(sim.letters).length }, { score: ghostSim.score, letters: Object.keys(ghostSim.letters).length }).lead, overtake: raceOvertakeN, paceFlip, paceFlipN, ...paceReads() } : null, race: lastRace ? { ...lastRace } : null, flow: { ...flowRead(sim), calls: flowCallN, lastCall: flowLastCall, peak: flowPeakTier, gift: flowGiftKept(flowHolds), kept: flowKeptTier(flowHolds), bonus: flowKeepBonus(flowHolds, flowKeptTier(flowHolds)) }, flowEcho: flowEcho ? { tier: flowEcho.tier, tick0: flowEcho.tick0 } : null }),
                 canvas: () => canvas,

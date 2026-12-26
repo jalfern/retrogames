@@ -438,6 +438,9 @@ export const MANUAL_CHECKS = [
   // server): a burning SPECIAL must never slow the world under 90 % of real
   // time; advisory from the lane: npm run grindratecheck.
   "scripts/grindratecheck.mjs",
+  // #11578: GRIND CITY's contract truth — browser-driven (needs the dev
+  // server; static has none); advisory from the lane: npm run grindrestcheck.
+  "scripts/grindrestcheck.mjs",
   // #2147: STRIDELINE — browser-driven like the other demo gates (needs the
   // dev server); advisory from the lane: npm run horsecheck.
   "scripts/homebodyqueuecheck.mjs",

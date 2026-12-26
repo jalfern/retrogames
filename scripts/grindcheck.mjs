@@ -2950,8 +2950,17 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         // honest shape: sim+log still ride `r`, the coach/demo records ride `v`,
         // and restore must unwrap legacy bare packs (`p && p.r ? p.r : p`).
         // #3941 slice 193: the pack also carries the flow contract (`flow`).
-        /snapshot: \(\) => \(\{\s*\n\s*r: packRun\(sim, inputLog, flowContract\(\)\),\s*\n\s*v: \{/.test(cab70) &&
-        /restore: \(p\) => \{\s*\n\s*resumeInto\(p && p\.r \? p\.r : p\)/.test(cab70))
+        // #11578: the pin follows the honest shape again — snapshot REFUSES
+        // outside a live run (runPackable: the lobby's ticks are never logged,
+        // so any other pack could only ever be rejected by validRun), and
+        // restore says whether the resume landed (restored: ok) with the
+        // sidecar gated on the success it carries — the old silent no-op
+        // repainted the view against the untouched sim.
+        /const runPackable = \(\) => !!sim && !attractMode && screenRef\.current === 'play'/.test(cab70) &&
+        /snapshot: \(\) => \(runPackable\(\) \? packRun\(sim, inputLog, flowContract\(\)\) : null\)/.test(cab70) &&
+        /snapshot: \(\) => \(runPackable\(\) \? \{\s*\n\s*r: packRun\(sim, inputLog, flowContract\(\)\),\s*\n\s*v: \{/.test(cab70) &&
+        /restore: \(p\) => \{\s*\n\s*\/\/ #11578[\s\S]{0,400}?const ok = resumeInto\(p && p\.r \? p\.r : p\)\s*\n\s*if \(ok && p && p\.v\)/.test(cab70) &&
+        /return \{ \.\.\.stateOf\(sim\), restored: ok \}/.test(cab70))
 
     // #3476 cabinet law: a paused screen is not a line in motion (pagehide
     // while paused must not stamp a mid-pause-exit instant), and resuming
