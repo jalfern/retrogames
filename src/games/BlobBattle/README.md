@@ -207,11 +207,13 @@ red, restoring turned them green. Found: 3. Measured: 105/105.
   law — a cascade's attack cancels queued rows one-for-one, the surplus
   rains, the remainder lands; plus the landing smear fix (the bottom-up copy
   walk had been corrupting the well on every landing). blobcheck 120/120.
-- Portrait phones letterbox the wide two-well stage into a ~250 px band (orbs
-  read ~28 px at 390x844) with the rest of the screen black above the board and
-  between board and pad: the pad is thumb-reachable but the board is a postage
-  stamp. A portrait reflow (wells stacked, or a single-well focus view with the
-  rival as a sidebar) is the fix; the landscape posture already reads well.
+- **CLOSED by #11560** — portrait phones letterboxed the wide two-well stage
+  into a ~250 px band (orbs read ~28 px at 390x844), the board a postage stamp
+  under black bands. Shipped: the portrait reflow (PR #11594, 13465da) — on a
+  portrait phone the cabinet stands the board up at 240x528 with the two wells
+  stacked on one column and the title/NEXT/VS/score bands up top, clear of the
+  page chrome; the landscape 368x240 posture is byte-identical. QA verified
+  390x844 touch and the landscape regression; production confirmed.
 
 ## Known gaps (filed for QA polish)
 
