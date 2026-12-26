@@ -549,6 +549,14 @@
       "#11450"
     ]
   },
+  "FourHalls": {
+    "last": "2026-12-26T14:10:00Z",
+    "found": 3,
+    "note": "scout round 1 (#11486, slot d): played as a player - desktop 1280x720 real keys (attract dwell over the live demo, select + C partner walk, a 75s organic run with sword/arrow/turn policy, pause freeze and resume, the WATCH seat riding the full quest to the WIN card at 147.5 world-s / score 57900 / lives 3, any-key over-flow back to select, and a death leg where a standing hero drains out) and phone 390x844 trusted CDP touch (tap-to-start, stick drag walks 6 tiles, BOW + sword chips kill a grunt and a ghost, landscape 844x390 stick); zero pageerrors on every leg. Found 3: (1) the generator's wind-up was silent in the hall view - the overhead build owns the telegraph (spout grow/sway, amber past two thirds, warm bloom over the last third) while this shell drew a static red glow, so a player watched the hall fill with monsters with no warning: BUILT this round (the same p ramp off CFG.genPulse on the billboard, the same glow swap and bloom disc, view-local, engine untouched); (2) the stairwell reads as a glowing cyan monolith wall-face - the goal is visible but as a block you walk into, it occludes the corridor behind it and the level clears the instant you stand on it, no steps anywhere in first-person; (3) the CPU partner seat is keyboard-only - the phone select prints C PARTNER OFF with no touch path (probe: taps never seat a partner, the run starts solo) and the legend line is keyboard prose on a touch surface. Ruled out by play and code, not filed: doors (wood-brown face, locked keyhole band, open fade - all visible), attract cycling (house-compliant), the C toggle semantics (C cycles _pSel and start reads it; the 'THOR IS RESTORED' scare was the attract demo's evLog leaking across a tick reset), drain cadence (~1 hp/s, the #276 fix). First FourHalls round.",
+    "issues": [
+      "#11486"
+    ]
+  },
   "Tetris": {
     "last": "2026-12-26T13:40:00Z",
     "found": 4,

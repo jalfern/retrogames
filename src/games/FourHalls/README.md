@@ -67,6 +67,37 @@ strip), hero select, attract replaying `plan(2)`'s deathless first-person run.
 - Art-only: no gameplay, controls or difficulty change; the shared Gauntlet
   engine (`sim.js`, `art.js`, …) is untouched.
 
+## Honest gaps — scout round 1 (#11486, played 2026-12-26)
+
+Played as a player on both surfaces — desktop 1280×720 on real keys (attract
+dwell with the demo alive, select + the C partner walk, a 75s organic run,
+pause freeze and resume, the WATCH seat riding the full quest to the win card
+at 147.5 world-seconds, any-key over-flow back to select, and a death leg
+where a standing hero drains out) and phone 390×844 on trusted CDP touch
+(tap-to-start, stick drag, BOW and sword chips, landscape 844×390) — zero page
+errors on every leg. Three things a player would notice:
+
+- **SHIPPED (#11486)** — the generator's wind-up was silent in the hall view;
+  BUILT this round. The overhead build owns the telegraph — the spout grows
+  and sways as its charge empties, goes amber past two thirds, opens a warm
+  bloom over the last third — but this shell drew the spout as a static red
+  glow, so a player watched the hall fill with monsters with no warning at
+  all. The shell now draws the same language on the billboard: the same `p`
+  ramp off `CFG.genPulse`, the same glow swap and bloom disc, view-local; the
+  shared engine is untouched.
+- **The stairwell is a monolith, not steps.** The exit cell is solid to the
+  raycaster with its own cyan palette, so the goal of every maze reads in the
+  view as a glowing block-face: visible, but a wall you walk into, occluding
+  the corridor behind it, and the level clears the instant you stand on it —
+  the climbable stair tile the cabinet shows (and the overhead build draws)
+  never appears as steps anywhere in first-person.
+- **The CPU partner seat is keyboard-only.** The select legend prints
+  "C PARTNER OFF/ON" on every surface, phone included: a 390×844 probe found
+  taps never seat a partner and the run starts solo, while the legend line is
+  keyboard prose ("ARROWS PICK · SPACE CONFIRM · C …") on a touch surface. A
+  phone player can never run with a partner, and is told about a control they
+  do not have.
+
 ## Controls
 
 Arrow Left/Right: turn · Up/Down: walk along the facing · Space / A: sword ·

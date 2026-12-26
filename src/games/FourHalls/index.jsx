@@ -701,7 +701,12 @@ const FourHallsGame = () => {
             return c
         }
 
-        const drawSprite = (name, wx, wy, scale, yOff, glowCol) => {
+        // glowBlur/bloom carry the #11486 generator telegraph: the overhead
+        // build (Gauntlet/index.jsx) grows, sways and blooms the spout as its
+        // charge empties; this shell draws the same language on the billboard
+        // so both surfaces warn the same way. Defaults keep every other
+        // sprite exactly as before.
+        const drawSprite = (name, wx, wy, scale, yOff, glowCol, glowBlur = 8, bloom = 0) => {
             // #9785: gold draws the locally-baked coin pile, not the shared
             // art.js blob — SP is a module singleton in Gauntlet/art.js, so
             // overwriting SP.gold would leak into the overhead build.
@@ -726,7 +731,7 @@ const FourHallsGame = () => {
             const x0 = sx - ww / 2, y0 = sy0 - hh
             if (x0 > VW || x0 + ww < 0) return
             const fog = Math.max(0.34, 1 - ty / 11)
-            if (glowCol) { ctx.shadowColor = glowCol; ctx.shadowBlur = 8 }
+            if (glowCol) { ctx.shadowColor = glowCol; ctx.shadowBlur = glowBlur }
             ctx.imageSmoothingEnabled = far
             for (let x = Math.max(0, Math.floor(x0)); x < Math.min(VW, Math.ceil(x0 + ww)); x++) {
                 if (ty >= zbuf[x] + 0.25) continue
@@ -737,6 +742,14 @@ const FourHallsGame = () => {
             ctx.imageSmoothingEnabled = false
             ctx.globalAlpha = 1
             ctx.shadowBlur = 0
+            // the spout's last-third bloom — same warm disc the overhead
+            // build opens over the sprite once the charge is nearly empty
+            if (bloom > 0.5) {
+                ctx.fillStyle = `rgba(255,160,70,${(bloom - 0.5) * 0.7})`
+                ctx.beginPath()
+                ctx.arc(sx, sy0 - hh / 2, hh * (0.3 + 0.3 * bloom), 0, Math.PI * 2)
+                ctx.fill()
+            }
         }
 
         const drawWeapon = () => {
@@ -837,7 +850,18 @@ const FourHallsGame = () => {
             drawTorches()
             const drawables = []
             for (const m of gs.monsters) drawables.push({ n: m.kind, x: m.x, y: m.y, s: m.kind === 'death' ? 1.15 : m.kind === 'demon' ? 0.95 : 0.7, g: m.kind === 'death' ? '#8fff9f' : null })
-            for (const g of gs.gens) if (g.alive) drawables.push({ n: 'gen', x: g.x, y: g.y, s: 0.8, g: '#ff4f4f' })
+            // #11486: the spout telegraph the overhead build already owns —
+            // grow and sway as the charge empties, amber past two thirds,
+            // warm bloom over the last third (sim.js keeps `charge`).
+            for (const g of gs.gens) if (g.alive) {
+                const p = g.charge > 0 ? 1 - g.charge / CFG.genPulse : 0
+                const pulse = 1 + 0.5 * p + Math.sin(gs.tick / 2) * 0.25 * p
+                drawables.push({
+                    n: 'gen', x: g.x, y: g.y, s: 0.8 * pulse,
+                    g: p > 0.66 ? '#ffb03f' : '#ff4f4f',
+                    blur: 8 + p * (10 + Math.sin(gs.tick / 2) * 5), bloom: p,
+                })
+            }
             for (const it of gs.items) if (!it.taken) drawables.push({ n: it.t === 'gold' ? 'gold' : it.t, x: it.x, y: it.y, s: 0.42, g: it.t === 'key' ? '#ffe27a' : null })
             if (gs.partner && !gs.partner.down) drawables.push({ n: PORTRAITS[gs.partner.name.toLowerCase()] || 'valkyrie', x: gs.partner.x, y: gs.partner.y, s: 0.62 })
             for (const s of gs.shots) drawables.push({ n: s.kind === 'rock' ? 'gold' : null, x: s.x, y: s.y, s: 0.25, g: s.kind === 'fire' ? '#ff8a3f' : null, shot: s })
@@ -866,7 +890,7 @@ const FourHallsGame = () => {
                     ctx.restore()
                     continue
                 }
-                drawSprite(d.n, d.x, d.y, d.s, 0.32, d.g)
+                drawSprite(d.n, d.x, d.y, d.s, 0.32, d.g, d.blur, d.bloom)
             }
             drawWeapon()
             for (const p of parts) {
