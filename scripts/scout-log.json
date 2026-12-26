@@ -140,28 +140,11 @@
     ]
   },
   "Emberwood": {
-    "last": "2026-12-25T16:34:53Z",
+    "last": "2026-12-26T11:15:00Z",
     "found": 1,
-    "note": "scout (SCOUT EMBERWOOD round 33, #11182, slot d): played as a player - desktop (real keys) + both phone viewports (real CDP touch), zero pageerrors on every leg: cold attract (7 teach lines, no CONTINUE, WATCH pill), town walk, elder gift + POTION x1, shop open at a one-tile seat + 500-ember BUY (potions 0->1) + held-B close, town sign from its seat, grass walk (30% table, no drop this round), death->ASH FALLS card->A rise at the mouth, save->reload->CONTINUE, WATCH seat + 139.2px move + takeover, pause card RESUME GAME, six-screen ART tour; phone tap-to-start + stick 81.2px + ACT 900ms hold arc + BOMB refusal + POTION chip. found: 1 - the SHIELD covered the wrong hemisphere: the block test clanked an orb hitting the hero BACK and let a frontal orb wound (node repro: frontal hp 3->2 clank 0 vs behind clank 1 hp intact; live page d2-f1 frontal orb chunk 0 hp 3->2 with every foe >=43px away); fixed by flipping the hemisphere test (p.vx*dx + p.vy*dy < 0 blocks a velocity against the facing) + four-seat emberwoodcheck gate proved red on the old sign (front clanks 0/hp 2, behind clanks 1/hp 3); golden traces byte-equal (neither run holds a shield); emberwoodcheck 550/0. Ruled out: shop one-tile seating law, grass 30% table, driver facing seats, pause DOM wording, chip data-vc selectors, pre-existing joust trace debt (goldentracecheck in no workflow).",
+    "note": "scout (SCOUT EMBERWOOD round 35, #11419, slot c): played as a player - desktop attract (demo tick advancing, seven teach lines), town walk on real keys, shop panel open + 0-ember refusal in-panel + held-B close, elder gift, Fern Hollow combat on real keys (five species, sword/hit/die/dust fx), BRAMBLE HOLLOW I lantern pool, Maw + Wyrm at rest, kitless death + rise at the town mouth, pause pager, WATCH seat + takeover; phone 390x844 + 844x390 with trusted CDP touch (tap-to-start, stick drags 73.9/75.4 px, ACT hold-draw to lock + release loosing an arrow, BOMB chip, POTION chip, pause pager); zero pageerrors on every leg. Found 1: a drop could seed on solid ground the hero cannot stand on - a phasing wisp killed over a lake died on water and #3966's waiting heart pulsed mid-lake for ever (seat sweep: kills at +24..26 px drop 21.8-23.8 px from the closest standable seat, uncollected after 900 ticks at hurt hp) - BUILT same session: spawnDrop snaps a solid-ground seed to the nearest walkable tile (deterministic Chebyshev rings, no rng consumed, drops unhashed/untraced so the port contract holds); emberwoodcheck 558/0 with the wound-seat + walkable-seed + collect + land-side no-op regression gates, proved red by planting the old one-line seed (556/2 at exactly these gates). Ruled out by play + proof: the arrow route across a lake (projectiles stop at solid tiles, the 'thunk'), the drift law (a wisp always drifts toward the hero, so hero-seat kills land in magnet reach), the goto-seat heart in the combat frame (driver artifact, round 22 law), shop dims, elder adjacency, death-card window, the pause double-toggle (driver pressed '?' twice).",
     "issues": [
-      "#9799",
-      "#10059",
-      "#10124",
-      "#10197",
-      "#10250",
-      "#10288",
-      "#10339",
-      "#10370",
-      "#10396",
-      "#10484",
-      "#10576",
-      "#10602",
-      "#10671",
-      "#10667",
-      "#10784",
-      "#10918",
-      "#11066",
-      "#11182"
+      "#11419"
     ]
   },
   "GrindCity": {

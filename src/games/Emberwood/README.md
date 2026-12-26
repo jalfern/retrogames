@@ -248,6 +248,24 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 
 ## Honest gaps (QA polish pass will own these)
 
+- **(scout 2026-12-26, #11419 round 35) A reward could seed on ground the hero
+  can never stand on — the vale kept it out of reach. — SHIPPED (#11419).**
+  Phasing foes walk water and rock by design (`phase: true` answers
+  `blocked()` false), so a wisp killed over a lake died ON a solid tile and
+  `spawnDrop` seeded its ember/heart at the death seat: the 20 px magnet and
+  the 8 px collect radius never reach a seat two tiles offshore, and #3966's
+  waiting heart skips both at full health — the "kept for later" pulse floated
+  mid-lake for ever. Measured on the real sim: a slash at the arc's far edge
+  over Fern Hollow's water column dies on '~' at (6,2) and the heart sits
+  21.8-23.8 px from the closest standable seat, uncollected after 900 ticks at
+  hurt hp. — **CLOSED by #11419**: `spawnDrop` now snaps a solid-ground seed to
+  the nearest walkable tile — deterministic Chebyshev rings, no rng consumed,
+  drops unhashed and untraced so the port contract holds — and the reward
+  answers from the shore (gate: tick 12). `emberwoodcheck` pins the wound seat
+  (the wisp dies on '~'), the walkable seed, the collect, and the no-op
+  regression on a land-side kill; proved red by planting the old one-line seed
+  (556 pass / 2 fail at exactly these gates), restored green at 558/0.
+
 - **(sweep 2026-12-25, #11203 round 34) The landscape phone floats its face
   buttons over the diorama — SHIPPED (#11214).** In portrait the pad owns an
   opaque band under the field; at 844x390 there was no band: the POTION/BOMB/ACT
@@ -1731,3 +1749,46 @@ NPCs at `floor(tile/16)+1`, not `round((y+16)/16)` — the round form lands two
 tiles off and the press slashes; (5) chip boxes are `[data-vc="a"|"b"|"c"]`,
 not text-matched divs; (6) an instant key press is shorter than one frame —
 hold every action key ≥80ms (round 32's law, re-confirmed).
+
+## Scout notes (SCOUT EMBERWOOD rotation #35, #11419, slot c, 2026-12-26): found: 1
+
+Played as a player on desktop (1280x720, real keys) and both phone viewports
+(390x844 + 844x390, real CDP touch), zero pageerrors on every leg: cold
+attract with no save (the demo tick advancing under the card, seven teach
+lines), a fresh journey in town on real keys (73.9 px east walk), the shop
+panel opened at the keeper's live tile with the 0-ember refusal in the panel's
+own words and a held-B close, the elder's smouldering gift (POTION x1 in the
+HUD row), Fern Hollow combat on real keys (five species live, sword/hit/die/
+dust fx all firing), BRAMBLE HOLLOW I under the lantern pool, THE MAW and THE
+CINDER WYRM at rest, a kitless death in the hollow and the rise at the town
+mouth, the pause pager, WATCH seating the proof route and any input taking the
+wheel back. Phone: tap-to-start, stick drags (73.9 / 75.4 px), the ACT chip's
+held draw charging to lock and loosing an arrow on release (12 -> 11), the
+BOMB chip spending a bomb, the POTION chip on-screen, the PAUSE pager in both
+orientations.
+
+found: 1 — the drop on solid ground (top gap, bullet above; built + shipped
+the same session). Ruled out by play + proof so round 36 does not re-hunt
+them: (1) the heart resting in a Fern Hollow pond in the scout's own combat
+frame was the goto seat — the driver's convenience placed the hero in the
+lake (round 22's law) — and the drift law re-confirms why hero-seat kills are
+safe: a wisp always drifts toward the hero, so a kill at the hero's seat seeds
+within magnet reach; the lost seat is the arc's FAR edge over water, which the
+seat sweep proves (kills at +24..26 px drop 21.8-23.8 px out, uncollected at
+hurt hp) and the fix closes; (2) the arrow route across a lake does not exist:
+projectiles stop at any solid tile ('~' included, the 'thunk'), so an arrow
+cannot carry a kill mid-lake; (3) the shop dim gate, the elder's adjacency
+radius, the death-card rise window and the pause pager all read as law on real
+input — the desktop pause "gap" was the driver pressing '?' twice (open then
+close before the shot).
+
+Driver lessons for round 36: (1) a release tick must drop aHeld with it —
+padToInput's aReleased is `!pad.a && prev.a`; passing aHeld true alongside
+aReleased routes the tick through the hold branch and the slash never fires
+(the proof's first two runs read as a dead sim); (2) tileAt takes the SCREENS
+object, not the id; (3) a reach-shaped wound is cheap to judge by seat sweep:
+sweep offsets, slash, walk the hero at the drop, read min distance against the
+magnet — one Node run settles it before any issue is filed; (4) the slash arc's
+reach ends near +25 px from the hero's center (hitbox +13 along, ±7 by ±8
+across vs a 10 px foe), so over-water seats at the arc's edge exist from about
++20 px.
