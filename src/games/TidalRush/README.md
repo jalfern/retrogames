@@ -5460,3 +5460,61 @@ capture artifact only — a real-time 24 s race keeps the banner at opacity
 (pen chip → boost bar → legend) and the portrait gate arrow beside the
 rule chip are the designed stack and a legal adjacency, no keep-out
 violation; phone STORM rain in real time renders full-density streaks.
+
+## Honest gaps — scout round 23, slot c (#11443, 2026-12-26)
+
+Scouted 2026-12-26 by FORGE slot c (SCOUT TIDAL RUSH round 23, #11443 — the
+warden's tick answered SCOUT TIDAL RUSH; the ladder walked first and claimed
+nothing). Played as a player would: attract on real keys (auto-drive tick
+86→693, the picker walk RACE→BAY SERIES→TIME TRIAL→STUNT and wrap, the bay
+flip), a full RACE on SUNNY BAY on real keys (throttle held, steer to the
+next gate, a side miss with its cause chip, lap 1→2 at t=25.5 s, peak
+17 m/s, then the game's own autopilot to the BAY CHAMPION card and the ◀
+exit door), a STORM BAY race (rain read 1.00 at the hull for the whole 18 s
+leg — a full squall on this seed, the round-22 charge holds), the BAY SERIES
+season's first race (tier NORMAL, the SERIES chip reading "SERIES 1/4 ·
+NORMAL", race 1 settled on the FIELD with standings and the next-race voice,
+Escape to the bay), TIME TRIAL (Space start, the BEST chip and the G-splits,
+the over card, Enter rematch onto the ghost), STUNT (rings on the water, the
+countdown clock, the points card), the pause card mid-run (Slash both ways),
+and the phone legs on trusted CDP touch — 390×844: tap-to-start below the
+menu stack, fixed-stick drag to 13.4 m/s, stick-left steer, the
+BRAKE/BOOST/SPIN rail, an A pulse. Zero pageerrors on every leg.
+Player-visible only.
+
+**Built this session — the TIME TRIAL picker stole the tap-to-start verb
+(#11443 gap 1).** The RECORD BOOK's two-tap RESET sat as a free button under
+the ledger card, and on the TIME TRIAL picker the whole menu column reached
+the frame's centre — exactly where the cabinet says "PRESS ANY KEY OR TAP".
+A centre tap armed the erase; a second centre tap (the player still trying
+to start) wiped all three course records. The erase verb now rides in the
+ledger's own masthead (y≈273 at 1280×720, y≈437 at 390×844 — out of the tap
+corridor in both), the card's rows bubble to the container and still start,
+and the two-tap law is untouched. Proof: elementFromPoint(640,360) reads
+CANVAS where it read BUTTON, a centre click reaches play where it read
+attract, the masthead button still arms and erases, and the phone tap at
+(195,620) starts.
+
+**Open — the pack has no tow (#11443 gap 2, not built here).** WR64's pack
+racing rewards sitting in a rival's wake; ours only punishes contact (the
+"SHOVED — NO DAMAGE" coach) and following a rival is dead water — pack
+racing reads as racing alone in traffic. A draft term is sim law: it moves
+speed, so it moves the hash surface and wants a rung with the hash re-
+blessed, not a scout box (the round-22 law).
+
+**Open — the course never offers speed (#11443 gap 3, not built here).**
+WR64 lays boost strips on the water; our sprint meter is earned only from
+gates and tricks, so no place on the bay itself pays a burst. Course pads
+are sim law the same way (a pad touch charges the meter) — same rung, same
+re-bless.
+
+Ruled out by play, not filed: the TT ghost is on the water (the code law and
+#6861's pins stand; at t=9 the ghost of the record line is the far speck
+near the headland, not a broken verb); the phone tap that "did nothing" in
+the first probe drive was the probe's own coordinate landing on a picker
+button's stopPropagation — the tap line below the menu stack starts every
+mode; STUNT settling before the 120 s horn is #10438's law (a lap-3 crossing
+settles on POINTS); the storm's rain density held at a full squall on the
+played seed; the SERIES chip is not missing — tidaldrive's regex is stale
+against the tier suffix the chip has carried since #11108 (a harness note,
+not a player gap).
