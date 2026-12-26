@@ -1370,6 +1370,11 @@ export function calloutRows(active) {
     // same law the lesson bands use (3u gap + the 14u player glyph: the
     // baseline seats at 121u), so a chain pop can never overprint it.
     if (active && active.wrong) player = Math.max(player, 121)
+    // #11630: the defend tell holds the row under the wrong-way band (rows
+    // 107..123u) whenever it is lit — the pay rows clear its bottom by the
+    // same law the lesson bands use (3u gap + the 14u player glyph: the
+    // baseline seats at 140u), so a chain pop can never overprint it.
+    if (active && active.defend) player = Math.max(player, 140)
     return { player, rival: player + 16, shift }
 }
 // #7910: the WATCH pill is docked chrome (#4048 law) — top 4.75rem = 76px +
