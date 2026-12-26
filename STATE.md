@@ -1,50 +1,46 @@
-# STATE — forge lane a (M3 Studio 1)
+# STATE — forge lane e (M5 Studio 3)
 
 **Session:** 2026-12-26, 3h box, one item — **shipped**.
-**Shipped:** #11477 SSX scout round 31 via PR #11489 (career stat growth).
+**Shipped:** #11466 R-TYPE scout round 35 — the crawler's mobile armour pays
+its cargo — via PR #11470 (main 396987e). #11466 CLOSED on merge; Vercel
+deploy SUCCESS; `/retrogames/r-type` live (200).
 
-## What shipped (SSX)
+## What shipped
 
-Scout play-as-player, both legs, zero page errors: desktop 1280×720 FULL
-(attract, 8-card select, warmup, a ridden three-heat tournament to the
-champion sheet — P1, 11073 pts, pause door) and phone 390×844 (RACE chip
-tap, card tap, warmup + heat 1 ridden to the line on the FULL pad with real
-CDP touch, 57–60 fps). Found 1, built 1:
+A crawler broken by fire now spills ONE standard capsule at the kill point
+(all four kill resolutions: fire, shell, shell-down, drone) — authored bob,
+zero rng, rides the drift law, the #2841 chase reaches it. The port's
+round-32 finding: the reward loop never closed in play — capsules rode the
+authored schedule alone, so breaking the field's armour paid nothing. Now
+the reward is mobile and earned.
 
-1. **The career book paid a rank but never grew the rider** (top gap, built
-   this session). The original's World Circuit "improved the boarder's
-   abilities" (English Wikipedia) and our own #9002 note says the same — but
-   our books banked XP and walked NEWBIE→MASTER without a stat ever moving.
-   Built: `statGrowth(xp)` linear to the MASTER mark (pinned equal to
-   `RANK_XP`'s last step), capped +8% top / +10% spin / +5% tuck, stacked on
-   the one seat seam via `grownStats` (board mod first, growth on top) so the
-   select card's bars read what the seat drops with. **xp 0 returns the
-   pre-growth object by reference** — a fresh book rides byte-identical;
-   online never grows (two books would desync seats). `careerRef` keeps the
-   mount-only sim effect off a stale closure (a ride after a bank grows on
-   the NEW xp). Probe grew `grind` + `stats` fields.
+The winnability floors broke on the spill (releaseCrawl drew `gs.nextId++`,
+re-phasing every later spawn's `(id,shots)` cadence water, and the brains met
+gear mid-run with a cadence tuned for a pod that never moved). Fixed brain-
+side, not by re-tuning the floors or capsule-dodging:
 
-Proof: 13 ssxcheck gates + two hand red-proofs (no-op curve reddens the
-monotone gate; dropping `xp` from startPlay reddens the render-seam gate);
-Chrome two-profile leg — seeded MASTER book (xp 3200) rides JEFF×FREESTYLE
-grown by exactly {1.08, 1.10, 1.05}, fresh book rides the rack stack
-untouched. ssxcheck 680/680, eslint clean, lint trio 0 errors, build clean.
+1. **Additive spill.** The capsule now carries the dead crawler's own `id`
+   (monotonic nextId keeps it unique; zero rng; stream never shifts) — so the
+   extra id draw no longer re-phases the #2818/#11105 enemy-gun cadence.
+2. **Hybrid open-lane pulse.** Autopilot `pad.a` and wingBrain fire at the
+   armed minimum when the lane is OPEN (`lane.risk > 18`), hot-lane discipline
+   unchanged. This fixes the fortress stall (fan invisible to the lane field
+   per #2951 → lane never hot → held lance never releases) while #2952 cover-
+   fire law (bare/alone/quiet) still passes — the compiler gates at the
+   escalator still dominate.
 
-Struck by play, not filed: both phone-leg scares were script artifacts (the
-mode-chip row rides every screen by design #8002; a real phone gets the
-VirtualControls FULL pad, not the stick component). Grind/rail verified
-sound by read + the new probe fields.
-
-DEPTH: lane=a work=#11477 peak=82320 compactions=3
+Proof: rtypecheck **744/744 PASS, 0 FAIL**; floors solo 7/12 (floor 4),
+co-op 10/12 (floor 6), road 1/6 (both #8493 and #8508, floor 1); eslint/lint:
+mario/fps/ai 0 errors; build green; prod bundle live.
 
 ## Next queued
 
-- No WIP on this lane. Scout rotation continues: the next kick answers
-  `node scripts/idle-kick.mjs --pending /tmp/forge/scout-pending.json` (bare
-  call answers stale). SSX has now had 31 scout rounds — the README Honest-
-  gaps section is exhaustively picked over; a future SSX scout needs a
-  genuinely new player-visible finding with a source, not a re-litigation.
+- No WIP on this lane. #11466 closed; the R-TYPE leg-1 larvae-only opening
+  (#11436 item 3) is owned by that open issue, not this one. A future R-Type
+  scout needs a genuinely new player-visible finding, not a re-litigation.
 
 ## Open questions
 
-- None — no waiting-jon issues filed this session.
+- None — no `waiting-jon` issues filed this session.
+
+DEPTH: lane=e work=#11466 peak=216735 compactions=2
