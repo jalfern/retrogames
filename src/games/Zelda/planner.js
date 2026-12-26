@@ -9,6 +9,18 @@ import { TILE, COLS, ROWS, PLAY_H, screenOf, at, isWall } from './world.js'
 
 const DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
 
+// WALK-PAST set (11283): octoroks, blue octoroks and moblins are ranged —
+// they patrol and fire aimed rocks/spears and never close to be duelled.
+// Fighting one is standing in a firing line: the exact-window duel chases a
+// target that never enters the blade arc, the close-combat fallback swings at
+// air, and the rocks chip the hearts down (phase 8 SHOP YARD bled h=6 to 0
+// against two octoroks; the death respawn broke the route). A player sidesteps
+// the rocks — the dodge branch below owns that — and walks past; so does the
+// planner. Aquamentus owns the boss room's middle band: the ph.boss branch
+// runs it, and duelling it is suicide.
+const SHOOTERS = new Set(['octorok', 'blueoc', 'aquamentus'])
+const isShooter = (t) => SHOOTERS.has(t) || t.startsWith('mob')
+
 function walkable(s, c, r) {
     const scr = screenOf(s.scr)
     if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return false
@@ -109,7 +121,12 @@ export function makePlanner(_opts = {}) {
         { at: 'D1', to: [6, 6] },
         { at: 'D1', push: true },
         { at: 'D1', to: [15, 4] },
-        { at: 'D2', boss: true },
+        // #11283: `to` is the afterlife of the dash — the boss branch owns the
+        // room while the aquamentus lives (wait for the head, run the top row),
+        // but the fight branch can kill it first, and a phase with no target
+        // leaves the bot standing in the boss room while the triforce sits at
+        // (4,2). Once the boss is down the walk branch inherits the pedestal.
+        { at: 'D2', boss: true, to: [4, 2] },
     ]
 
     return {
@@ -125,7 +142,20 @@ export function makePlanner(_opts = {}) {
             if (s.end || s.trans) return inp
             void 0
             if (s.scr !== PH[phase].at) {
-                if (PH[phase + 1] && PH[phase + 1].at === s.scr) { phase++; path = null }
+                if (PH[phase + 1] && PH[phase + 1].at === s.scr) {
+                    phase++; path = null
+                    // A screen change is a teleport, and the detectors were blind
+                    // through the wipe (and any talk/exit hold): the NET window's
+                    // anchor is from the old screen, so a visit that ends where it
+                    // started reads as "never moved" and fires a pointless escape
+                    // dance — which can then walk the bot back through the door it
+                    // just came out of (#11283: the shop exit placement landed
+                    // inside the old window's 2 px and the dance re-entered the
+                    // shop, killing the route at phase 12). Restart every piece of
+                    // escape state fresh on the new screen; the edge guard below
+                    // still owns noExit.
+                    stuck = 0; wig = 0; winT = 0
+                }
                 else { fail = `phase ${phase} (${PH[phase].at}) saw ${s.scr}`; return inp }
             }
             const ph = PH[phase]
@@ -158,22 +188,33 @@ export function makePlanner(_opts = {}) {
             // because a fight pocket at a boulder face wiggles px by ±1 and a
             // position-keyed detector resets itself on the boundary forever.
             const ddx = s.px - lastPx; const ddy = s.py - lastPy
-            const wantX = lastInp === 'l' || lastInp === 'r'
-            const wantY = lastInp === 'u' || lastInp === 'd'
-            if ((wantX && Math.abs(ddx) < 0.4) || (wantY && Math.abs(ddy) < 0.4)) stuck++
-            else stuck = 0
             lastPx = s.px; lastPy = s.py
-            // NET-displacement window: the per-axis detector above resets every
-            // time a canceling shimmy swaps axes (d/u at a corner nets zero but
-            // reads as "moved" per tick), so a stale-path pocket can hold the bot
-            // frozen forever. Over any 24 ticks, a bot that has gained < 2px in
-            // total is not going anywhere — force the stuck>12 escape below.
-            if (winT === 0) { winT = s.tick; winPx = s.px; winPy = s.py }
-            else if (s.tick - winT >= 24) {
-                if (Math.abs(s.px - winPx) + Math.abs(s.py - winPy) < 2) stuck = 13
-                winT = s.tick; winPx = s.px; winPy = s.py
+            // The escape dance is deliberate motion: counting it as "stuck"
+            // makes the cure eat its own tail. The dance's blocked tail re-fires
+            // stuck=13 before its 34 ticks finish (and the NET window sees the
+            // closed loop's zero net), while wig > 0 decide() returns before
+            // brain.tick — so the brain freezes and the pocket holds forever
+            // (#11283: the graveyard tree pocket at (6,4) held the bot 28,000
+            // ticks). Detectors pause for the dance; the window restarts when
+            // the dance ends, so a re-plan that still cannot move gets caught
+            // again — one that moved is measured on its own merits.
+            if (wig === 0) {
+                const wantX = lastInp === 'l' || lastInp === 'r'
+                const wantY = lastInp === 'u' || lastInp === 'd'
+                if ((wantX && Math.abs(ddx) < 0.4) || (wantY && Math.abs(ddy) < 0.4)) stuck++
+                else stuck = 0
+                // NET-displacement window: the per-axis detector above resets every
+                // time a canceling shimmy swaps axes (d/u at a corner nets zero but
+                // reads as "moved" per tick), so a stale-path pocket can hold the bot
+                // frozen forever. Over any 24 ticks, a bot that has gained < 2px in
+                // total is not going anywhere — force the stuck>12 escape below.
+                if (winT === 0) { winT = s.tick; winPx = s.px; winPy = s.py }
+                else if (s.tick - winT >= 24) {
+                    if (Math.abs(s.px - winPx) + Math.abs(s.py - winPy) < 2) stuck = 13
+                    winT = s.tick; winPx = s.px; winPy = s.py
+                }
+                if (stuck > 12) { stuck = 0; wig = 34; brain.drop(s); path = null }
             }
-            if (stuck > 12) { stuck = 0; wig = 34; brain.drop(s); path = null }
 
             // dodge: a projectile on a rail is a solved problem — step off the
             // rail. This is how a player survives octorok streams: the sidestep.
@@ -203,6 +244,12 @@ export function makePlanner(_opts = {}) {
             const block = edge && edge === noExit && s.tick < noExitT ? edge : null
             if (wig > 0) {
                 wig--
+                // The dance is a closed loop by design — it shakes a fight grip,
+                // it does not navigate. Restart the NET window when it ends so
+                // the re-plan that follows is measured fresh; without this the
+                // dance's zero net re-fires stuck=13 the tick the detectors
+                // come back and the escape never completes (#11283).
+                if (wig === 0) { winT = s.tick; winPx = s.px; winPy = s.py }
                 const k = ['r', 'u', 'd', 'u'][(Math.floor(wig / 14)) % 4]
                 if (WDIR[k] !== block) inp[k] = true
                 return inp
@@ -214,33 +261,52 @@ export function makePlanner(_opts = {}) {
             // not the duel. Kill nothing that is not already inside the sword
             // arc; a player backs out of a mob and picks them off after.
             const near2 = s.enemies.filter((q) => dist(s, q) < 60).length
-            if (e && s.flags.sword && near2 < 2) { 
+            if (e && s.flags.sword && near2 < 2 && !isShooter(e.type)) {
                 const dx = e.x - s.px; const dy = e.y - s.py
-                // STANDOFF: the sword reaches from 8 to 27 px; inside 17 the
-                // bodies touch. Walk to the pocket, never into the monster.
-                // SWING PULSE: the sim edge-triggers A (press != hold), so a
-                // fight that pressed A every tick swung exactly once. Pulse it.
-                // RUSH, never retreat: backing off a biter in a corridor is
-                // how the bot starved. Close the gap and keep swinging; the
-                // iframe chain eats grazes, hearts pay them back.
-                let reach = false
-                if (Math.abs(dx) > Math.abs(dy)) {
-                    if (Math.abs(dx) > 17) { if (dx > 0) inp.r = true; else inp.l = true }
-                    else if (Math.abs(dy) > 4) { if (dy > 0) inp.d = true; else inp.u = true }
-                    else { if (dx > 0) inp.r = true; else inp.l = true }
-                    reach = Math.abs(dx) < 30 && Math.abs(dy) < 12
-                } else {
-                    if (Math.abs(dy) > 17) { if (dy > 0) inp.d = true; else inp.u = true }
-                    else if (Math.abs(dx) > 4) { if (dx > 0) inp.r = true; else inp.l = true }
-                    else { if (dy > 0) inp.d = true; else inp.u = true }
-                    reach = Math.abs(dy) < 30 && Math.abs(dx) < 12
+                // EXACT-WINDOW DUEL (11283): the blade connects only inside
+                // the sim's own boxes — facing right hits when the enemy
+                // core sits at dx in (5,31) with dy in (-12,15); left
+                // mirrors x, down/up mirror y (swordBox/inBox, sim.js). The
+                // old duel swung on a distance guess with a stale facing
+                // (s.dir comes from the LAST MOVE), missed every arc, sat
+                // still long enough to trip the stuck detector, got the
+                // target BANNED 600 ticks and bled out in D1. Now the pulse
+                // fires only inside a real window, and the step toward the
+                // enemy shares the tick: the sim moves before it checks the
+                // sword, so the step sets the facing and the arc fires down
+                // it. The bodies pass through each other (no player-enemy
+                // collision), so each pass-through is one approach: window
+                // opens, ~2 pulses land (12-tick swing, 7-tick pulse), the
+                // stalfos dies in one or two approaches — real displacement
+                // the whole time, so neither the per-axis nor the NET
+                // detector ever fires mid-duel.
+                const win =
+                    dx > 5 && dx < 31 && dy > -12 && dy < 15 ? 'r' :
+                    dx < -5 && dx > -31 && dy > -12 && dy < 15 ? 'l' :
+                    dy > 5 && dy < 31 && dx > -12 && dx < 15 ? 'd' :
+                    dy < -5 && dy > -31 && dx > -12 && dx < 15 ? 'u' : null
+                if (win) {
+                    inp[win] = true
+                    inp.a = s.tick % 7 < 2
+                    brain.advanced()
+                    return inp
                 }
-                if (reach || Math.abs(dx) < 44 || Math.abs(dy) < 44) inp.a = s.tick % 7 < 2
+                // No window: reposition toward the enemy on the dominant
+                // axis — the step closes and sets a facing for the next
+                // window entry. Inside the overlap dead cross (both offsets
+                // under the windows) step vertically out instead: the
+                // chaser follows, and a vertical window opens as it closes.
                 brain.advanced()
+                if (Math.abs(dx) > Math.abs(dy) && !(Math.abs(dx) <= 6 && Math.abs(dy) <= 14)) {
+                    if (dx > 0) inp.r = true; else inp.l = true
+                } else {
+                    if (dy > 0) inp.d = true; else inp.u = true
+                }
                 return inp
             }
             if (e && s.flags.sword) {
                 for (const q of s.enemies) {
+                    if (isShooter(q.type)) continue // walk past ranged (11283)
                     const d = dist(s, q)
                     if (d < 26) { if (Math.abs(q.x - s.px) > Math.abs(q.y - s.py)) inp[q.x > s.px ? 'r' : 'l'] = true; else inp[q.y > s.py ? 'd' : 'u'] = true; inp.a = s.tick % 8 < 2; return inp }
                 }
