@@ -590,9 +590,10 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
         ok(s.rupees === 112 && s.flags.arrows, 'the arrow trade charges the spoken 80 and flags the arrows')
         ok(s.ledger.rupeeSpent === 88, 'both trades book 88 rupees')
         step(s, {})
-        ok(s.talk === null, 'with both trades done the counter closes')
-        s.px = 200; step(s, {}); s.px = 88; s.py = 50; step(s, {})
-        ok(s.talk === null, 'walking back to a closed counter opens nothing')
+        // #11245: the candle is the third shelf of the same sequence — the
+        // counter no longer closes after two trades; §14(b) pins the full
+        // three-shelf chain and the closing that follows it.
+        ok(s.talk && s.talk.gives === 'candle', 'with both trades done the merchant offers the candle — the counter stays open')
     }
 
     // (d) the refused trade: a poor player hears the price, keeps the rupees,
@@ -739,6 +740,211 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
         ok(idxSrc.includes('thirdAction'), 'the pad carries a third action (C/ARROW) for the bow')
         ok(idxSrc.includes('gotWhat'), 'the banner reads the gift it names')
         ok(idxSrc.includes('drawBowIcon'), 'the HUD draws the bow in the item slot')
+    }
+}
+
+// ---- 14. the candle: the 60-rupee trade, the one flame per screen, the
+//     burnt tree and its secret staircase (#11245) ----------------------------
+// Quest law (websearch-verified): the blue candle is a 60-rupee shop trade,
+// its flame lives ~2 tiles ahead, hurts for the wooden sword's 1, burns the
+// certain trees and bushes — and in H4 a burnt bush opens the staircase to a
+// heart container room. This port sets the one burnable tree in WEST FOREST
+// (tile `Y` at (2,2)) above a hidden CAVE_HEART; the flame never hurts Link,
+// the same recorded law the arrow wears. The laws below are the port's,
+// pinned so the next edit cannot drift them.
+{
+    const goto = (s, id, c, r) => { s.trans = { t: 0, kind: 'wipe', to: id, c, r, dir: 'up' }; for (let i = 0; i < 40; i++) step(s, {}) }
+    const flamesIn = (s) => s.shots.filter((q) => q.kind === 'flame').length
+
+    // (a) the map side: the forest carries exactly one burnable tree, the
+    //     graph's burn edge is locked like the crack, and the cave pays a
+    //     container from a walkable landing
+    {
+        const wf = screenOf('0,1')
+        ok(wf.rows[2][2] === 'Y', "WEST FOREST row 2 carries the Y burnable tree (the rupee-fix tile, #11270)")
+        ok(wf.rows.filter((r) => r.includes('Y')).length === 1 && wf.rows.every((r) => r.split('Y').length - 1 <= 1), 'the forest carries exactly one burnable tree')
+        const burnEdges = GRAPH.filter((e) => e.lock === 'burn')
+        ok(burnEdges.length === 1 && burnEdges[0].from === '0,1' && burnEdges[0].to === 'CAVE_HEART', 'the one burn edge runs from the forest tree to CAVE_HEART — locked like the crack, so the planner never routes through it')
+        const cave = INTERIORS.CAVE_HEART
+        ok(cave.container && cave.container[0] === 7 && cave.container[1] === 5, 'CAVE_HEART holds a heart container at (7,5)')
+        ok(!isWall(cave.rows[8][6], 'shop') && !isWall(cave.rows[5][7], 'shop'), 'the landing (6,8) and the container tile (7,5) are walkable')
+        ok(cave.exit && cave.exit.to === '0,1', 'the cave exits back to the forest it was hiding under')
+    }
+
+    // (b) the trade: bombs, then arrows, then the candle at the spoken 60,
+    //     then the counter closes — the third shelf of the same sequence
+    {
+        const s = makeGame()
+        s.rupees = 200
+        goto(s, 'SHOP', 5, 2)
+        s.px = 88; s.py = 50 // standing at the counter (merchant cell 6,3)
+        s.enemies.length = 0; s.shots.length = 0
+        step(s, {})
+        ok(s.talk && s.talk.gives === 'buy', 'the merchant opens with the bomb trade')
+        step(s, { a: true }); step(s, {}); step(s, { a: true })
+        ok(s.flags.bought, 'bombs bought')
+        step(s, {})
+        ok(s.talk && s.talk.gives === 'arrows', 'with bombs bought the merchant offers the arrows')
+        step(s, { a: true }); step(s, {}); step(s, { a: true })
+        ok(s.flags.arrows, 'arrows bought')
+        step(s, {})
+        ok(s.talk && s.talk.gives === 'candle', 'with arrows bought the merchant offers the candle')
+        step(s, { a: true }); step(s, {}); step(s, { a: true })
+        ok(s.rupees === 52 && s.flags.candle, 'the candle trade charges the spoken 60 and flags the candle')
+        ok(s.ledger.rupeeSpent === 148, 'all three trades book 148 rupees (8 + 80 + 60)')
+        step(s, {})
+        ok(s.talk === null, 'with all three trades done the counter closes')
+        s.px = 200; step(s, {}); s.px = 88; s.py = 50; step(s, {})
+        ok(s.talk === null, 'walking back to a closed counter opens nothing')
+    }
+
+    // (c) the sign speaks the price the sim charges — the §6b law, third shelf
+    {
+        const shop = screenOf('SHOP')
+        const line = shop.talk3 && shop.talk3.lines[1]
+        ok(line === '60 RUPEES.', 'the candle sign speaks its price')
+        const stated = parseInt(line, 10)
+        const g = makeGame()
+        ok(stated === g.candlePrice, `the candle sign (${stated}) is the price the sim charges (${g.candlePrice})`)
+    }
+
+    // (d) the refused trade: a poor purse hears the price, keeps the rupees
+    {
+        const s = makeGame()
+        s.rupees = 5
+        s.flags.bought = true; s.flags.arrows = true
+        goto(s, 'SHOP', 5, 2)
+        s.px = 88; s.py = 50
+        step(s, {})
+        ok(s.talk && s.talk.gives === 'candle', 'both shelves sold, the candle trade opens')
+        step(s, { a: true }); step(s, {}); step(s, { a: true })
+        ok(!s.flags.candle && s.rupees === 5, 'the candle trade refuses the poor purse')
+        ok(s.cool === 45 && s.talk === null, 'the refusal shuts the talk for the 45-tick beat')
+    }
+
+    // (e) the flame: E throws one flame per screen, edge-triggered like the
+    //     sword, and the screen change (the real south edge of the forest)
+    //     resets the law — the blue candle's exact rule
+    {
+        const s = makeGame()
+        goto(s, '0,1', 1, 5)
+        s.flags.candle = true
+        s.px = 16; s.py = 80; s.dir = 'right'
+        s.enemies.length = 0; s.shots.length = 0; s.items.length = 0
+        const ev1 = step(s, { e: true })
+        ok(flamesIn(s) === 1 && s.candleUsed, 'the first E throws the one flame of the screen')
+        ok(ev1.some((e) => e.e === 'candle'), 'the flame sings its candle event')
+        step(s, {})
+        step(s, { e: true })
+        ok(flamesIn(s) === 1 && s.candleUsed, 're-pressing E on the same screen is inert — one flame per screen')
+        for (let i = 0; i < 25; i++) step(s, {})
+        ok(flamesIn(s) === 0, 'the flame lives ~2 tiles and dies')
+    }
+    {
+        const s = makeGame()
+        goto(s, '0,1', 6, 10)
+        s.flags.candle = true
+        s.px = 96; s.py = 160; s.dir = 'right' // center col 6 — the south gate's span [6,6]; py inside the flame's row band
+        s.enemies.length = 0; s.shots.length = 0
+        step(s, { e: true })
+        ok(flamesIn(s) === 1 && s.candleUsed, 'the forest south edge starts with the flame spent')
+        let wiped = false
+        for (let i = 0; i < 240 && !wiped; i++) { s.enemies.length = 0; step(s, { d: true }); if (s.trans || s.scr === '0,2') wiped = true }
+        ok(wiped, 'walking south leaves the forest through the real edge')
+        for (let i = 0; i < 40; i++) step(s, {})
+        ok(s.scr === '0,2' && !s.candleUsed, 'the screen change resets the candle — the law is per SCREEN')
+        s.dir = 'down' // the landing tile's south is open floor; a right-facing flame would spawn inside the yard's rock wall
+        step(s, { e: true })
+        ok(flamesIn(s) === 1, 'a fresh screen fires a fresh flame')
+    }
+
+    // (f) the shop counter refuses the flame — no burning the merchant's roof
+    {
+        const s = makeGame()
+        goto(s, 'SHOP', 5, 2)
+        s.flags.candle = true
+        s.px = 88; s.py = 50; s.dir = 'right'
+        s.enemies.length = 0; s.shots.length = 0
+        step(s, { e: true })
+        ok(flamesIn(s) === 0 && !s.candleUsed, 'the shop counter refuses the flame')
+    }
+
+    // (g) the whole loop: the flame eats the tree, the burnt spot is open
+    //     ground, walking on it opens the staircase, and the cave pays the
+    //     container — +2 hearts, the original's burnt-bush stairs
+    {
+        const s = makeGame()
+        goto(s, '0,1', 1, 2)
+        s.flags.candle = true
+        s.px = 16; s.py = 32; s.dir = 'right' // one tile west of the tree, facing it
+        s.enemies.length = 0; s.shots.length = 0; s.items.length = 0
+        step(s, { e: true })
+        for (let i = 0; i < 3 && !s.flags.burnt; i++) step(s, {})
+        ok(s.flags.burnt, 'the flame eats the burnable tree')
+        // the burnt state is a FLAG, never a map rewrite: the authored tile
+        // stays 'Y' (isWall still says tree), and solid() — the runtime
+        // authority — opens it. The walk below proves the opening on foot.
+        ok(screenOf('0,1').rows[2][2] === 'Y', 'burning sets the flag — the map data still says tree')
+        const hearts0 = s.maxHearts
+        let entered = false
+        for (let i = 0; i < 90 && !entered; i++) { s.enemies.length = 0; step(s, { r: true }); if (s.scr === 'CAVE_HEART' || s.trans) entered = true }
+        for (let i = 0; i < 40; i++) step(s, {})
+        ok(s.scr === 'CAVE_HEART', 'walking onto the burnt tree opens the staircase to the secret cave')
+        ok(s.items.some((q) => q.kind === 'container'), 'the cave lays its heart container')
+        let got = false
+        for (let i = 0; i < 300 && !got; i++) {
+            s.enemies.length = 0
+            const it = s.items.find((q) => q.kind === 'container')
+            if (!it) break
+            const inp = {}
+            const cx = s.px + 8; const cy = s.py + 8
+            if (it.x + 8 > cx + 3) inp.r = true; else if (it.x + 8 < cx - 3) inp.l = true
+            if (it.y + 8 > cy + 3) inp.d = true; else if (it.y + 8 < cy - 3) inp.u = true
+            step(s, inp)
+            got = s.maxHearts > hearts0
+        }
+        ok(got && s.maxHearts === hearts0 + 2, 'the container pays +2 max hearts — the original\'s prize')
+        ok(s.flags.container.CAVE_HEART === true, 'the cave books its container taken')
+    }
+
+    // (h) the flame's damage law: 1 — the wooden sword's number. A 2-hp
+    //     octorok survives one flame at 1 hp; a second flame finishes it.
+    //     Manual placement, the §13(h) recipe: the enemy AI runs before the
+    //     shots loop, so the flame starts at the enemy's center.
+    {
+        const s = makeGame()
+        goto(s, 'D1W', 1, 4)
+        s.enemies.length = 0; s.shots.length = 0; s.items.length = 0
+        s.enemies.push({ type: 'blueoc', i: 1, x: 128, y: 128, hp: 2, t: 0, dir: 'left', kx: 0, ky: 0, state: 0, t0: 0, dx: 0, dy: 0 })
+        s.shots.push({ kind: 'flame', x: 136, y: 136, vx: 0, vy: 0, dmg: 1, life: 20 })
+        const ev = step(s, {})
+        ok(ev.some((e) => e.e === 'ehit'), 'the flame reports an ehit')
+        const oc = s.enemies.find((e) => e.type === 'blueoc')
+        ok(oc && oc.hp === 1, 'one damage — the 2-hp octorok survives the flame at 1 hp')
+        ok(flamesIn(s) === 0, 'the flame is spent on its hit — one enemy per flame')
+        s.shots.push({ kind: 'flame', x: 136, y: 136, vx: 0, vy: 0, dmg: 1, life: 20 })
+        step(s, {})
+        ok(!s.enemies.some((e) => e.type === 'blueoc'), 'a second flame finishes the 1 hp')
+    }
+
+    // (i) the determinism pin: the candle and the burnt tree join the hash —
+    //     two runs differing only in a flag must not collide
+    {
+        const a = makeGame()
+        const b = makeGame(); b.flags.candle = true
+        const c = makeGame(); c.flags.burnt = true
+        ok(stateHash(a) !== stateHash(b), 'the candle flag hashes')
+        ok(stateHash(a) !== stateHash(c), 'the burnt flag hashes')
+    }
+
+    // (j) the pad, the key and the render — source pins (the sim cannot see the DOM)
+    {
+        const idxSrc = readFileSync(join(HERE, '..', 'src', 'games', 'Zelda', 'index.jsx'), 'utf8')
+        ok(idxSrc.includes('fourthAction'), 'the pad carries a fourth action (V/CANDLE) for the candle')
+        ok(idxSrc.includes('KeyV'), 'V is the candle\'s keyboard key')
+        ok(idxSrc.includes("'Y'"), 'the renderer draws the burnable tree and its staircase')
+        const simSrc = readFileSync(join(HERE, '..', 'src', 'games', 'Zelda', 'sim.js'), 'utf8')
+        ok(simSrc.includes('s.candleUsed = false'), 'startWipe resets the one-flame-per-screen law')
     }
 }
 

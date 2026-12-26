@@ -15,6 +15,11 @@ export const CFG = {
     // then cost one rupee per shot. Arrow damage matches a bomb (2): the
     // fidelity record says Aquamentus falls to "2 bombs, 3 arrows".
     arrowPrice: 80, arrowCost: 1, arrowDmg: 2,
+    // #11245: the blue candle — the shop's 60-rupee trade (the original's
+    // price). One flame per screen (the blue candle's law), 1 damage like the
+    // wooden sword, and it eats the forest's one burnable tree open to a
+    // secret staircase.
+    candlePrice: 60, flameDmg: 1, flameLife: 20, flameSpd: 1.6,
 }
 export { W, PLAY_H }
 
@@ -32,7 +37,7 @@ const fnv = (h, s) => { for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i
 
 export function stateHash(s) {
     let h = 2166136261
-    h = fnv(h, `${s.scr}|${Math.round(s.px * 4)},${Math.round(s.py * 4)}|${s.dir}|${s.hearts}|${s.rupees}|${s.bombs}|${s.keys}|${s.end}|${[s.flags.sword, s.flags.swordTier, s.flags.crack, s.flags.switch, s.flags.keyDoor, s.flags.bossDead, s.flags.triforce, s.flags.bow, s.flags.arrows].join(',')}|${s.tick}`) // #11282: keys + the key door join the determinism pin; #11245 gap 5: the blade tier joins too; #11245: the bow + arrows join
+    h = fnv(h, `${s.scr}|${Math.round(s.px * 4)},${Math.round(s.py * 4)}|${s.dir}|${s.hearts}|${s.rupees}|${s.bombs}|${s.keys}|${s.end}|${[s.flags.sword, s.flags.swordTier, s.flags.crack, s.flags.switch, s.flags.keyDoor, s.flags.bossDead, s.flags.triforce, s.flags.bow, s.flags.arrows, s.flags.candle, s.flags.burnt].join(',')}|${s.tick}`) // #11282: keys + the key door join the determinism pin; #11245 gap 5: the blade tier joins too; #11245: the bow + arrows join; #11245: the candle + the burnt tree join
     for (const e of s.enemies) h = fnv(h, `${e.type}${Math.round(e.x * 4)},${Math.round(e.y * 4)},${e.hp},${e.t}`)
     for (const q of s.shots) h = fnv(h, `q${Math.round(q.x * 4)},${Math.round(q.y * 4)}`)
     return h >>> 0
@@ -98,15 +103,15 @@ export function makeGame(opts = {}) {
     const st = {
         tick: 0, scr: '1,1', px: 7 * TILE, py: 5 * TILE, dir: 'up', anim: 0, walk: 0,
         hearts: 6, maxHearts: 6, rupees: 0, bombs: 0, keys: 0, // #11282: keys join the purse
-        inv: 0, swing: 0, swingDir: 'up', prevA: false, prevB: false, prevC: false, hit: [], pushDir: null, pushN: 0, kx: 0,
-        trans: null, talk: null, bomb: null, dieT: 0, end: null, noCross: 0,
+        inv: 0, swing: 0, swingDir: 'up', prevA: false, prevB: false, prevC: false, prevE: false, hit: [], pushDir: null, pushN: 0, kx: 0,
+        trans: null, talk: null, bomb: null, dieT: 0, end: null, noCross: 0, candleUsed: false, // #11245: candleUsed — the blue candle's one flame per screen, reset by startWipe
         emptyT: 0, gotT: 0, gotWhat: null, cool: 0, // #6946: empty-hand jab + sword-get celebration timers; #11245: gotWhat picks the get-banner, cool is the buyfail beat
         enemies: [], items: [], shots: [], parts: [],
         blocks: [], pots: [],
-        flags: { sword: false, swordTier: 0, crack: false, switch: false, keyDoor: false, swordTaken: false, bombsTaken: false, bought: false, bossDead: false, triforce: false, bow: false, arrows: false, container: {} }, // #11282: keyDoor — the west L door stays open once a key turns it; #11245 gap 5: swordTier 0 none / 1 wooden / 2 white / 3 magical; #11245: bow + arrows
+        flags: { sword: false, swordTier: 0, crack: false, switch: false, keyDoor: false, swordTaken: false, bombsTaken: false, bought: false, bossDead: false, triforce: false, bow: false, arrows: false, candle: false, burnt: false, container: {} }, // #11282: keyDoor — the west L door stays open once a key turns it; #11245 gap 5: swordTier 0 none / 1 wooden / 2 white / 3 magical; #11245: bow + arrows; #11245: candle + burnt (the burnable tree, eaten by flame)
         visited: { '1,1': true },
         ledger: { kills: {}, dmgTaken: 0, blocked: 0, rupeeGot: 0, rupeeSpent: 0, bombsUsed: 0, bossHits: 0, pots: 0, swings: 0 },
-        events: [], slack: !!opts.slack, price: opts.slack ? 5 : CFG.shopPrice, arrowPrice: CFG.arrowPrice,
+        events: [], slack: !!opts.slack, price: opts.slack ? 5 : CFG.shopPrice, arrowPrice: CFG.arrowPrice, candlePrice: CFG.candlePrice,
     }
     const scr = screenOf(st.scr)
     st.enemies = (scr.enemies || []).filter((d) => ENEMY[d.type]).map(makeEnemy)
@@ -174,6 +179,7 @@ function wakeAtHome(s) {
 }
 
 const startWipe = (s, to, c, r, dir, kind = 'wipe') => {
+    s.candleUsed = false // #11245: the blue candle's one-flame-per-screen law resets on every screen change — the original's exact rule
     s.trans = { t: 0, kind, to, c, r, dir }
     s.events.push({ e: kind === 'cave' ? 'caveOut' : 'wipe' })
 }
@@ -194,6 +200,7 @@ function solid(s, x, y) {
     if (s.blocks.some((b) => b.c === c && b.r === r)) return true
     if (s.pots.some((p) => p.c === c && p.r === r && !p.smashed)) return true
     if (ch === 'T') return !s.flags.crack
+    if (ch === 'Y') return !s.flags.burnt // #11245: the burnable tree walls the planner's BFS until the candle's flame eats it
     if (ch === 'O' || ch === 'L') { // #11282: the L tile is a door, not just a wall
         const d = doorsOf(s.scr).find((q) => q.c === c && q.r === r)
         if (d) {
@@ -300,6 +307,10 @@ export function step(s, inp) {
                     if (s.rupees >= s.arrowPrice) { s.rupees -= s.arrowPrice; s.ledger.rupeeSpent += s.arrowPrice; s.flags.arrows = true; s.events.push({ e: 'buy' }) }
                     else { s.events.push({ e: 'buyfail' }); s.cool = 45 }
                 }
+                if (g === 'candle') { // #11245: the candle trade — one-time 60 rupees, the original's price (the blue candle)
+                    if (s.rupees >= s.candlePrice) { s.rupees -= s.candlePrice; s.ledger.rupeeSpent += s.candlePrice; s.flags.candle = true; s.events.push({ e: 'buy' }) }
+                    else { s.events.push({ e: 'buyfail' }); s.cool = 45 }
+                }
                 s.talk = null
             }
         }
@@ -312,19 +323,19 @@ export function step(s, inp) {
     // shop/cave touch talks
     const doneTalk = (g) => (g === 'sword' && s.flags.swordTaken) || (g === 'bombs5' && s.flags.bombsTaken)
     // #11245: the merchant trades in sequence — the bomb trade first (this
-    // port's one-shot buy), then the arrow trade; once both are done the
-    // counter closes. The original's menu shows both goods at once; a single
-    // merchant upsells instead (README: port deviations). `cool` is the
-    // buyfail beat: a refused trade shuts the talk briefly so the player can
-    // walk away instead of being held in a restart loop.
-    const tradeDone = (g) => (g === 'buy' && s.flags.bought) || (g === 'arrows' && s.flags.arrows)
+    // port's one-shot buy), then the arrow trade, then the candle; once all
+    // three are done the counter closes. The original's menu shows all goods
+    // at once; a single merchant upsells instead (README: port deviations).
+    // `cool` is the buyfail beat: a refused trade shuts the talk briefly so
+    // the player can walk away instead of being held in a restart loop.
+    const tradeDone = (g) => (g === 'buy' && s.flags.bought) || (g === 'arrows' && s.flags.arrows) || (g === 'candle' && s.flags.candle)
     const talkDef = scr.kind === 'shop' && s.cool <= 0
-        ? (tradeDone('buy') ? (tradeDone('arrows') ? null : scr.talk2) : scr.talk)
+        ? (tradeDone('buy') ? (tradeDone('arrows') ? (tradeDone('candle') ? null : scr.talk3) : scr.talk2) : scr.talk)
         : null
     const chat = talkDef && !doneTalk(talkDef.gives)
     if (chat) {
         const [tc, tr] = talkDef.at
-        const vr = talkDef.gives === 'buy' || talkDef.gives === 'arrows' ? 14 : 24
+        const vr = talkDef.gives === 'buy' || talkDef.gives === 'arrows' || talkDef.gives === 'candle' ? 14 : 24
         if (Math.abs(s.px + 8 - (tc * TILE + 8)) < 14 && Math.abs(s.py + 10 - (tr * TILE + 8)) < vr) {
             s.talk = { ...talkDef, i: 0 }
             s.events.push({ e: 'talkStart', who: talkDef.who })
@@ -427,6 +438,18 @@ export function step(s, inp) {
         s.events.push({ e: 'bowshot' })
     }
     s.prevC = inp.c
+
+    // #11245: the candle — E throws the blue candle's one flame per screen.
+    // 1 damage like the wooden sword, it eats the forest's burnable tree, and
+    // (like the arrow) it never hurts Link — a recorded port law, and the
+    // shots loop's flame branch owns the rest.
+    if (inp.e && !s.prevE && s.flags.candle && !s.candleUsed && scr.kind !== 'shop') {
+        s.candleUsed = true
+        const [fx, fy] = DIRV[s.dir]
+        s.shots.push({ kind: 'flame', x: s.px + 8 + fx * 10, y: s.py + 10 + fy * 10, vx: fx * CFG.flameSpd, vy: fy * CFG.flameSpd, dmg: CFG.flameDmg, life: CFG.flameLife })
+        s.events.push({ e: 'candle' })
+    }
+    s.prevE = inp.e
     if (s.bomb) {
         s.bomb.t++
         if (s.bomb.t >= CFG.bombFuse) {
@@ -498,6 +521,9 @@ export function step(s, inp) {
     if (at(scr, cc, cr) === 'C' && scr.secret) { startWipe(s, scr.secret.cave.to, 6, 8, 'down', 'cave'); return drain(s) }
     if (at(scr, cc, cr) === 'D') { startWipe(s, scr.door.to, cc, 1, 'up'); return drain(s) }
     if (at(scr, cc, cr) === 'S') { startWipe(s, scr.shop.to, 5, 2, 'down', 'cave'); return drain(s) }
+    // #11245: the burnt tree is a staircase — the original's burnt-bush stairs
+    // (H4's heart container). Step on the black spot and the cave opens.
+    if (at(scr, cc, cr) === 'Y' && s.flags.burnt && scr.burnSecret) { startWipe(s, scr.burnSecret.cave.to, 6, 8, 'down', 'cave'); return drain(s) }
     const tile = at(scr, cc, cr) // #11282: 'L' joins 'O' as a traversable door tile
     if (tile === 'O' || tile === 'L') {
         const d = doorsOf(s.scr).find((q) => q.c === cc && q.r === cr)
@@ -533,11 +559,26 @@ export function step(s, inp) {
     for (let i = s.shots.length - 1; i >= 0; i--) {
         const q = s.shots[i]
         q.x += q.vx; q.y += q.vy
+        if (q.kind === 'flame') {
+            // #11245: the flame's law — it lives ~2 tiles, eats the one
+            // burnable tree on the way (the original's burnt-bush stairs),
+            // and like the arrow it never touches Link; the enemy branch
+            // below owns its damage. Checked before the solid splice so the
+            // tree burns on the tick the flame reaches it.
+            q.life--
+            const bc = Math.floor(q.x / TILE); const br = Math.floor(q.y / TILE)
+            if (bc >= 0 && bc < COLS && br >= 0 && br < ROWS && at(scr, bc, br) === 'Y' && !s.flags.burnt) {
+                s.flags.burnt = true; s.events.push({ e: 'burn' }); s.shots.splice(i, 1); continue
+            }
+            if (q.life <= 0) { s.shots.splice(i, 1); continue }
+        }
         if (solid(s, q.x, q.y) || q.x < -8 || q.x > W + 8 || q.y < -8 || q.y > PLAY_H + 8) { s.shots.splice(i, 1); continue }
-        if (q.kind === 'arrow') {
+        if (q.kind === 'arrow' || q.kind === 'flame') {
             // #11245: the arrow's law — it hurts monsters, never Link (the
             // Link-hit branch below is enemy-fire only). One enemy per arrow,
-            // 2 damage like a bomb, and Aquamentus books a bossHit.
+            // 2 damage like a bomb, and Aquamentus books a bossHit. The
+            // candle's flame shares the branch at 1 damage (the wooden
+            // sword's number — the fidelity record's flame law).
             for (let j = s.enemies.length - 1; j >= 0; j--) {
                 const e = s.enemies[j]
                 if (Math.abs(q.x - (e.x + 8)) < 9 && Math.abs(q.y - (e.y + 8)) < 10) {

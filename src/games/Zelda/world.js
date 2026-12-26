@@ -12,6 +12,7 @@
 //   o dungeon floor  x dungeon wall  O open door  L locked door (needs switch)
 //   B pushable block s switch tile   p smashable pot   F triforce pedestal
 //   V bow cache (#11245 — the D1W annex holds the bow; take it by walking)
+//   Y burnable tree (#11245 — the candle's flame eats it; a staircase opens)
 //
 // Edge exits are EXPLICIT (col/row ranges): the graph the harness proves is
 // the graph the player can actually walk.
@@ -24,7 +25,7 @@ export const HUD_H = 64
 export const W = COLS * TILE               // 256
 export const H = PLAY_H + HUD_H            // 240
 
-export const WALLS_OVER = new Set(['#', 'R', 'W', 'g'])
+export const WALLS_OVER = new Set(['#', 'R', 'W', 'g', 'Y']) // #11245: Y = the burnable tree — a tree until the candle eats it; solid() owns the burnt state
 export const WALLS_DUNGEON = new Set(['x'])
 export const SOLID_SHOP = new Set(['R'])
 
@@ -148,20 +149,26 @@ export const SCREENS = {
         rows: [
             'RRRRCR#.........',
             '....T....#......',
-            '..#....f........',
+            '..Y....f........',
             '....,.....f.....',
             '.f..,..,...#....',
             '....,..#........',
             '...#....f..#....',
             '..f.....,.......',
             '....,......f....',
-            '....,.#.........',
+            '....,...........',
             '....,...........',
         ],
         up: { to: '0,0', cols: [7, 13] },
         down: { to: '0,2', cols: [6, 6] },
         right: { to: '1,1', rows: [3, 7] },
         secret: { crack: [4, 1], cave: { to: 'CAVE_BOMBS', at: [4, 0] } },
+        // #11245: the candle's secret — the burnable tree at (2,2) (the tree
+        // the old rupee used to hide under, #11270) opens a staircase to
+        // CAVE_HEART. Optional content, the same law as the L door: the
+        // planner's BFS never enters a locked edge, so the proven route
+        // never depends on it.
+        burnSecret: { at: [2, 2], cave: { to: 'CAVE_HEART', at: [6, 8] } },
         enemies: [
             { type: 'zol', x: 8, y: 4, i: 0 },
             { type: 'zol', x: 10, y: 7, i: 1 },
@@ -318,6 +325,27 @@ export const INTERIORS = {
         exit: { to: '0,1', c: 4, r: 2 },
         talk: { at: [6, 3], who: 'old', lines: ['TAKE THIS.', 'AND USE IT WELL.'], gives: 'bombs5' },
     },
+    // #11245: the candle's secret room — the burnt tree in WEST FOREST is a
+    // staircase down to a heart container (the original's burnt-bush stairs,
+    // H4's heart container room). No old man, no trade: just the prize.
+    CAVE_HEART: {
+        kind: 'shop', name: 'SECRET CAVE',
+        rows: [
+            'RRRRRRRRRRRRRRRR',
+            'RR............RR',
+            'R..............R',
+            'R..............R',
+            'R..............R',
+            'R..............R',
+            'RR............RR',
+            'RRR..........RRR',
+            'RRR,,......,,RRR',
+            'RRR,,,,,,,,,RRRR',
+            'RRR,,,,,,,,,RRRR',
+        ],
+        container: [7, 5],
+        exit: { to: '0,1', c: 2, r: 3 },
+    },
     SHOP: {
         kind: 'shop', name: 'BOMB SHOP',
         rows: [
@@ -346,6 +374,10 @@ export const INTERIORS = {
         // already one-shot) and closes once both are done. Same law as #6977:
         // the spoken price IS the charged price — zeldacheck §6b pins both.
         talk2: { at: [6, 3], who: 'shop', lines: ['BUY ARROWS!', '80 RUPEES.'], gives: 'arrows' },
+        // #11245: the candle trade — the cabinet sells the blue candle for 60
+        // rupees (the original's price). Same law as the other two: the
+        // spoken price IS the charged price, zeldacheck pins both.
+        talk3: { at: [6, 3], who: 'shop', lines: ['BUY CANDLE!', '60 RUPEES.'], gives: 'candle' },
     },
     // ---- level 1 ------------------------------------------------------------
     D0: {
@@ -462,6 +494,7 @@ for (const [id, s] of Object.entries(SCREENS)) {
     }
     if (s.cave) GRAPH.push({ from: id, dir: 'cave', to: s.cave.to, lock: null })
     if (s.secret) GRAPH.push({ from: id, dir: 'secret', to: s.secret.cave.to, lock: 'crack' })
+    if (s.burnSecret) GRAPH.push({ from: id, dir: 'burn', to: s.burnSecret.cave.to, lock: 'burn' }) // #11245: locked like the crack — the planner never routes through it
     if (s.shop) GRAPH.push({ from: id, dir: 'shop', to: s.shop.to, lock: null })
 }
 for (const [id, s] of Object.entries(INTERIORS)) {
