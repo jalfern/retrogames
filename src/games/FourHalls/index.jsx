@@ -15,6 +15,7 @@ import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery, exposeGame, unexposeGame, contractHoldsLoop } from '../../utils/gameContract'
 import { LEVELS, W, H, HEROES, HERO_ORDER, MONSTERS } from '../Gauntlet/levels.js'
 import { makeGame, step, stateHash, CFG, doorAt } from '../Gauntlet/sim.js'
+import { heroAt } from '../Gauntlet/select.js' // #11506: the card rects a finger hits are the rects drawn (#403's law)
 import { plan, decide } from '../Gauntlet/planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
 import WatchButton, { WatchToast } from '../../components/WatchButton'
@@ -184,6 +185,10 @@ const FourHallsGame = () => {
     const board = () => { try { return JSON.parse(localStorage.getItem('fourhalls.board') || '[]') } catch { return [] } }
 
     useEffect(() => {
+        // #11506: surface detection (Gauntlet/CometDrift's coarse-pointer pattern) —
+        // the select sheet answers taps on touch surfaces and keeps its keyboard
+        // prose where keys exist.
+        const touchUi = !!(window.matchMedia?.('(pointer: coarse)').matches || (navigator.maxTouchPoints || 0) > 0)
         const wrap = stageRef.current
         if (!wrap) return undefined
         const SP = buildSprites()
@@ -1040,8 +1045,24 @@ const FourHallsGame = () => {
                         ctx.fillStyle = '#12261a'; ctx.fillRect(cx - 24, 174, 48, 4)
                         ctx.fillStyle = '#5dff8f'; ctx.fillRect(cx - 24, 174, 48 * (hd.arrow / 18), 4)
                     })
-                    text('ARROWS PICK · SPACE CONFIRM · C PARTNER ' + (gs.partnerOn ? 'ON' : 'OFF'), CW / 2, 202, 8, '#8fa3d8')
-                    text('HP · SPEED · RANGE', CW / 2, 214, 7, '#5d7094')
+                    // #11506: the readout tracks the seat toggle (_pSel — what
+                    // C and the chip both write); it used to print gs.partnerOn,
+                    // which never flipped on the select screen, so the legend
+                    // lied OFF even with the partner seated.
+                    const pOn = gs._pSel === 1
+                    if (touchUi) {
+                        // the touch door to the seat: a chip in the bottom strip,
+                        // Gauntlet's #1636 precedent — drawn pixels and hit pixels
+                        // are one definition (onPointer below answers the same box)
+                        ctx.strokeStyle = pOn ? '#ffd23f' : '#3d4a66'
+                        ctx.strokeRect(CW / 2 - 55.5, 191.5, 111, 15)
+                        text('CPU PARTNER: ' + (pOn ? 'ON' : 'OFF'), CW / 2, 202, 8, pOn ? '#ffd23f' : '#8fa3d8', pOn ? 4 : 0)
+                        text('HP · SPEED · RANGE', CW / 2, 218, 7, '#5d7094')
+                        text('TAP A CARD TO PICK · TAP RIGHT TO DELVE', CW / 2, 230, 7, '#5d7094')
+                    } else {
+                        text('ARROWS PICK · SPACE CONFIRM · C PARTNER ' + (pOn ? 'ON' : 'OFF'), CW / 2, 202, 8, '#8fa3d8')
+                        text('HP · SPEED · RANGE', CW / 2, 214, 7, '#5d7094')
+                    }
                 }
             }
             if (sc === 'over') {
@@ -1146,6 +1167,23 @@ const FourHallsGame = () => {
             if (sc === 'select') {
                 const r = canvas.getBoundingClientRect()
                 const x = (ev.clientX - r.left) / r.width * CW
+                const y = (ev.clientY - r.top) / r.height * CH
+                // #11506: the cards answer fingers — tap an unseated hero to
+                // pick it, tap the seated one to delve (Gauntlet's select law,
+                // #403: heroAt tests the very rects the sheet draws)
+                const hit = heroAt(x, y)
+                if (hit !== null) {
+                    if (hit === selectHero) startPlay(HERO_ORDER[hit])
+                    else selectHero = hit
+                    return
+                }
+                // #11506: the touch door to the CPU seat — the chip's drawn box
+                // (±6px of slack for a finger) mirrors the C key's toggle
+                if (touchUi && y >= 185 && y <= 213 && Math.abs(x - CW / 2) <= 62) {
+                    gs._pSel = gs._pSel === 1 ? 0 : 1
+                    audioController.playTone(gs._pSel === 1 ? 990 : 520, 0.06, 'square', 0.06)
+                    return
+                }
                 if (x > VW + 40) { startPlay(HERO_ORDER[selectHero]) }
             }
         }
