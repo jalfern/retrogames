@@ -1,63 +1,51 @@
 # STATE — forge lane a (M3 Studio 1)
 
-## Shift 2026-12-25 → 26 (done — shipped)
+## Shift 2026-12-26 (done — shipped)
 
-- **Shipped #11375 via PR #11388 (merged 373ee2f):** PAPERS, PLEASE-MIN —
-  the bribe verb, the last standing "original has X, port doesn't" verb
-  (#1966's economy, #11285's frisk, #11296's interrogation — and this).
-  The never-dry kick scored this title weakest on the shelf, but its three
-  "open" Honest-gaps bullets were PHANTOMS — all shipped via #11296, never
-  re-marked CLOSED. This pass re-marks them and ships the real gap the same
-  scout round found.
-- **The law:** `bribeFor(a, date, n)` is a pure hash — zero `rnd()` draws
-  (#11285's law), the seed stream keeps its sequence. Only the guilty offer
-  (`breakRule`): trap look-alikes stay clean, neighbors stay neighbors.
-  5 or 10 credits from the head's own passport-serial hash; ~3 of 4
-  violators carry money. The take is NOT a ruling — the head STAYS at the
-  counter, one pocket per head (`gs.tookBribe`), the purse gains exactly the
-  offer, a second reach is nothing. `viewOf` is a whitelist: decide/judge
-  are structurally blind to the money. The Ministry counts: warn on the
-  third accept (THE MINISTRY IS WATCHING), ARRESTED — CORRUPTION on the
-  fourth (`CFG.BRIBE_WARN = 3`) — never a money death (#1968's two families
-  keep their names). `weekEndScene` gains the arrested kind: the room stays
-  warm, the chair stands empty, boots in the hall.
-- **The booth:** a green banknote bubble over the head — note box,
-  `${bribe} CR`, "FOR YOU." — every pixel green-family so the clean-pic
-  witness's ink test sees neither ink nor paper. Priority: say > FOR YOU >
-  mutter; the ask beat outranks all. The take is instant: coin clack
-  (`playTone(660/720)`) + falling wail (`playSweep(135, 60, …)` — a sweep,
-  not a tone, so the SEIZE pin's lowest-fixed-tone seat at 147 holds).
-  `B` / the pad's free right leg takes; the strip reads `B: TAKE`; the
-  registry teaches the verb (its old "B button: DENY" line was a phantom —
-  B was never bound). The night slip's gold row merges: `BOUNTY+BRIBE`
-  carries `bounty + bribe` (worst case 6 rows, inside the slip).
-- **Playable now:** /retrogames/papers-please — on a guilty day a head
-  slides the green "FOR YOU." bubble; B pockets it (the purse rises, the
-  head stays); the third accept draws the Ministry, the fourth ends the
-  week in the arrested scene.
-- **Changed:** src/games/PapersPleaseMin/{gen.js,sim.js,index.jsx},
-  scripts/paperscheck.mjs (+2957 checks), src/config/games.js (registry
-  controls), src/games/PapersPleaseMin/README.md (THE BRIBE section, three
-  phantom bullets re-marked CLOSED by #11296, cross-week note re-marked
-  shipped #2104, honest-gaps declaration updated), scripts/scout-log.json
-  (round 2 recorded).
-- Checks: paperscheck 37537/37537; lint:papers 0 errors (3 pre-existing
-  DosShell warnings); `npm run build` green; offer-law probe 379 offers
-  across 12 seeds, zero on trap/clean heads, both amounts present;
-  `idle-kick` answers no PAPERS line — the phantom kick is dead.
+- **Shipped #11394 (+ #11395) via PR #11398 (merged 89c8fd0):** the
+  never-dry picker's phantom kick of WWI DOGFIGHT is dead, and the
+  Excitebike phone splash stops stacking the game name three times.
+  Slot b built the fix and filed the PR but its session ended before
+  the merge; this session verified it against the issue's spec and
+  landed it through forge-merge (static green on the PR's own run).
+- **The picker law (#11394):** Dogfight's shipped steering receipt
+  (`**~~…~~** Fixed (#11230 gap 3, QA lane studio, 2026-12-26): …`)
+  parsed as an OPEN gap — the bold wrapper defeated the leading-`~~`
+  strikethrough law and `Fixed (#N` matched no claim law (the paren
+  family had CLOSED/SHIPPED only). A free lane answered
+  `KICK WWI DOGFIGHT 0 weak` — aimed at closed, live work. Two measured
+  laws in `scripts/lib/idle.mjs`: strikethrough sees through a bold
+  wrapper (`/^\*{0,2}~~/`), and `FIXED (#N` joins the CLOSED/SHIPPED
+  paren family. The #961 anchor law still guards both edges.
+- **The proof:** `neverbudrycheck` 146/0 — fixtures pin the real Dogfight
+  bullet at 0 gaps, "fixed" with no `(#N` stays a gap, bold-struck with
+  no claim word drops; `gapclosurecheck` 109 READMEs / 0 phantoms;
+  `parseGaps` on the real README: 0 gaps, no "invisible at rest".
+- **The splash (#11395):** at ≤480px + coarse pointer the shell's top
+  band already carries the game name (App.jsx #885 law), so the tracks
+  splash drops its wordmark and the header drops below the band; desktop
+  and fine-pointer windows keep the #2573 layout byte-identical.
+  `excitecheck` 541/541 on the branch.
+- **Changed:** scripts/lib/idle.mjs (the two laws), scripts/neverbudrycheck.mjs
+  (+fixtures), src/games/Excitebike/index.jsx (padBand gate),
+  scripts/exciteplay.mjs. No new game code authored this session —
+  verification + landing of slot b's branch (rule-4 note: the merged PR
+  does touch src/games/**).
+- Playable now: /retrogames/excitebike — on a phone the splash says the
+  name once; the picker no longer kicks lanes at shipped work.
 
 ## Next queued
 
-- Ladder walk next session: at claim time the ladder was honestly
-  exhausted and never-dry was taken per the warden's directive; this
-  session shipped the never-dry item. Next step: the ladder top again
-  (scout walk), or a new gap if a scout round names one.
-- Small follow-up candidate (advisory, not built within cap): the
-  papersplay live-leg extension — B-key take, credits gain, arrest gate —
-  noted in scout-log and the README.
+- Ladder walk next session: scout walk at the ladder top, or a new gap
+  if a scout round names one. Do not reflexically file an Excitebike
+  polish pass — #11395 WAS its polish pass (this shift's landing note).
+- Open building items owned elsewhere (do not touch): #11401 (WWI
+  Dogfight bandit cue), #11384 (Mario Kart driver choice), #11229
+  (Grind City viaduct, lane b), #11390 (rails, lane b unclaimed),
+  #11378 (amphitheatre, building-qa).
 
 ## Open questions
 
 - None filed this session — no `waiting-jon` issues outstanding for lane a.
 
-DEPTH: lane=a work=#11375 peak=82712 compactions=9
+DEPTH: lane=a work=#11394 peak=80359 compactions=1
