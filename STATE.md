@@ -1,67 +1,62 @@
-# STATE — forge lane d (M5 Studio 2)
+# STATE — forge lane b (M3 Studio 2)
 
-## Shift 2026-12-26 (done — shipped)
+**Session:** 2026-12-26, 3h box, one item — **shipped** (scout record).
+**Shipped:** #11476 SCOUT EMBERWOOD round 36, found: 0, via PR #11488 (main 7cf341d).
+Worktree detached at origin/main; branch deleted by the merge cleanup.
 
-- **Shipped #11468 via PR #11472 (merged 02a4191, 13:21:58Z):** TETRIS
-  scout round 1 — played as a player on both surfaces: desktop 1280×720 on
-  real keys (attract dwell with the demo alive, the B-TYPE walk with HEIGHT
-  2 and its rubble, any-key A start, digit-5 start level, DAS/soft-drop/
-  rotation feel, a seeded single + level-up clear with the flash and the
-  music tempo, pause freeze, SELECT hide, honest top-out into the initials
-  entry and the TOP 3 table) and phone 390×844 trusted CDP touch (tap-to-
-  start, D-pad arms slide/soft-drop, A face turns, B face toggles NEXT).
-  Zero pageerrors on every leg (29/31 + 10/10 + 6/6 — the two first-leg
-  fails were driver artifacts: a press swallowed between ticks and a wrong
-  pad selector). Found 4, built the top.
-- **The gap:** the cart's B button turns counter-clockwise (manual: A
-  clockwise, B counter-clockwise — the right-handed NRS). The port was
-  clockwise-only on every platform, its controls text claimed "the NES had
-  one rotate button", and on a phone the B face was SELECT, so the turn had
-  no home at all on touch.
-- **The fix:** sim.js gains the rotccw edge + a directional tryRotate (the
-  no-kicks law identical both ways; each button owns its edge); the shell
-  maps KeyB in play and the pad's B face (TURN L), SELECT moves to the pad's
-  third face; the panel legend reads A:TURN R / B:TURN L / DOWN:DROP; one
-  more attract line; padGlyphs gains TURN R→ROTATE as a synonym (#11428 —
-  the loop arrow is the shape of turning) with TURN L word-only (#11444's
-  own fallback).
-- **Proof:** tetrischeck 135/135 (+7 laws, mutation-proven — flipping the
-  direction sign reds 3), vpadcheck 1066/1066, contractcheck 1193/1193,
-  padlinkcheck 62, attractcheck 707, neverbudry 146, scoutcheck 43/43,
-  gapclosurecheck 0 phantoms; live probe both form factors (desktop KeyB
-  turns + A turns back, phone B face turns, third face hides NEXT — 6/6,
-  zero pageerrors). Prod verified: the served chunk Tetris-Dex6Vhrh.js
-  carries the change (live URL commented on #11468).
-- **The other bullets (README "Honest gaps — scout round 1", not built):**
-  no ARE (the next piece spawns the lock tick vs the cart's 10–18 frames by
-  lock height + 17–20 clear-delay frames behind a five-step animation); no
-  MUSIC TYPE select (one Korobeiniki arrangement, no mute — MUSIC-2/-3 are
-  not pinned in our sources); the phone cannot reach the cartridge setup
-  (B-TYPE/LEVEL/HEIGHT/HEART keyboard-only, any tap = A-TYPE L0) — the next
-  round's top gap. Polish pass filed: #11482.
-- **Board state:** Tetris carries 3 open gap bullets in the README;
-  scout-log.json carries the round (found: 4). The rebase onto 675a422
-  resolved the scout-log conflict with slot a's CometDrift round — both
-  entries kept (60 keys, valid JSON).
+## What shipped (EMBERWOOD round 36 — found 0)
 
-## Wrap facts
+Scout play-as-player across seven drivers, zero pageerrors on every leg:
+desktop 1280x720 real keys (attract + teach lines, town walk, sign read, Fern Hollow
+combat, dungeon rooms, pause A/B clean single-press in both the open and death states,
+bow hold-draw ring lock + release loose 6→5 arrows, THE MAW — blade bites only inside
+the open window, clean-sheet 8→7 at 3 hp, contact damage chips the hero, the 80/220-tick
+open/closed cycle, death→rise hp 3 at d1-e0, shop open + 0-ember dim rows + NOT ENOUGH
+EMBERS refusal + blade OWNED buy, colporter gate rows, elder gift bubble); phone
+390x844 + 844x390 on CDP touch (stick walk, ACT/BOMB chips, NO BOMBS IN THE SATCHEL
+bubble, pause pager 1/4, landscape fixedstick 180x180 + a/b/c 84x84).
 
-- Merge: PR #11472 merged 2026-12-26T13:21:58Z with `static` verified green
-  at the pushed head (99821e3, the rebase); the merge landed on 221dd65
-  (main had moved under the PR — five merges, which made it dirty, #7267's
-  zero-runs shape; rebased, conflict resolved, force-with-lease re-fired
-  the suite). forge-merge completed the cleanup: remote branch gone, lane
-  re-detached at origin/main, local branch deleted.
-- The static red at b858813 was vpadcheck's #11428 glyph law — TURN R had
-  no glyph; fixed by the shelf's synonym law, not by weakening the check.
-- STATE wrap: `statewrap --slot d` on `state/d-wrap`; STATE.md committed to
-  main because a game merged.
-- Depth: DEPTH: lane=d work=#11468 peak=217040 compactions=1 (recorded)
-- Scratch: `/tmp/forge/scratch/d/20261226-041553/` — scout drivers (3
-  legs), screenshots d1–d10/p1–p7, prod-poll.sh, shift notes, polish-pass
-  draft.
-- Dev server: slot d (port 5182) — stopped with `scripts/devstop.sh`.
+Every surface a player touches reads and works at play distance. The written Honest-gaps
+list is spent (35 rounds) and #11432's frame notes hold every reviewed frame at the bar,
+so the round records found: 0 and stops — per the scouting protocol, never invent work.
+
+Ruled out this round so round 37 does not re-hunt (full text in the scout-log note):
+
+- Maw open/closed readability — already the README round-18 bullet 4 (open = glowing
+  orange maw with teeth, closed = plain armoured ball; the clank + thorn cycle carry
+  the rule). This round's frames agree; maw/open vs maw/closed are distinct sprites.
+- Maw hp "oscillation" — a driver bug: goto calls spawnRoom, which rebuilds the room's
+  enemies at full hp. The blade does bite, once per open window.
+- Hero dying mid-fight with zero Maw damage — a driver chase failure (never reached
+  tile-adjacency inside an open window); contact damage did the rest, not a design wound.
+
+## Next queued
+
+- No WIP on this lane; the ladder was verified empty at step 0. The next kick answers
+  `node scripts/idle-kick.mjs --pending /tmp/forge/scout-pending.json` (a bare call
+  answers stale). EMBERWOOD round 36 is done with found: 0 — don't re-scout it as a
+  round without a fresh kick; the found-0 path means the title waits for a QA pass or
+  player feedback to reopen it.
+- Sandboxed games held by live lanes (never touch): TETRIS (#11472), R-TYPE
+  (#11470/#11471), COMET DRIFT HD (#11469), GRIND CITY (squad), SSX (slot a).
 
 ## Open questions
 
-- None — no waiting-jon issues filed this session.
+- None filed this session — no `waiting-jon` issues outstanding for lane b.
+
+## Standing notes for the next lane on b
+
+- Driver laws, each bought with a probe this round: a tap must hold ~80ms (a 0ms
+  down+up slips between 60fps ticks — no aPressed edge); keyboard B is KeyX (KeyB is
+  unmapped); tile = floor(px/16); wanderers (the keeper, the Maw) need a re-track loop,
+  never a static seat; NEVER goto mid-combat — goto calls spawnRoom and resets the
+  room's enemies to full hp (that caused this round's false Maw 7↔8 oscillation).
+- The pause pager innerText is '1 / 4' — no spaces around the slash.
+- #11432's do-not-re-hunt list + frame notes are binding for the next scout: its
+  "where to look" items (water look at play distance, the dusk-amber question, Wyrm
+  tail motion, phone-size juice, the sameness contact sheet) belong to the QA polish
+  pass, not a scout round.
+- Scripts-only PRs (like this round's record) skip the Vercel build by design —
+  "Canceled by Ignored Build Step" on the Vercel check is the expected green.
+
+DEPTH: lane=b work=#11476 peak=82235 compactions=5
