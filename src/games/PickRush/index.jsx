@@ -248,6 +248,10 @@ const contactShadow = (ctx, it) => {
     ctx.fillRect(px - K.w / 2 + 1, bottom, K.w - 2, 1)
     ctx.fillStyle = 'rgba(0,0,0,0.45)'
     ctx.fillRect(px - K.w / 2 - 1 + j, bottom + 1, K.w + 1, 1)
+    // #11485 — warm bounce: the lit tread under a seated piece returns a hair
+    // of amber, so cargo sits IN the lamp light on the line instead of on black
+    ctx.fillStyle = 'rgba(255,190,90,0.14)'
+    ctx.fillRect(px - K.w / 2 + 2, bottom + 2, K.w - 4, 1)
 }
 
 const PICK_ATTRACT = [
@@ -782,13 +786,31 @@ const PickRushGame = () => {
             for (const lx of [40, 200, 360]) ctx.fillRect(lx, BELT_Y + 12, 7, BIN_TOP + 34 - BELT_Y)
             // frame
             ctx.fillStyle = '#3d4c5c'; ctx.fillRect(-4, BELT_Y - 3, BELT_END + 8, 4)
-            // rubber tread
-            ctx.fillStyle = '#222b36'; ctx.fillRect(-4, BELT_Y, BELT_END + 8, 12)
+            // rubber tread — value-stepped top to bottom so the band reads as a
+            // running cylinder of rubber-steel (lit crown, falling underside)
+            // instead of one flat stripe: the #11485 critique heard the game's
+            // signature stage as the flattest surface in the frame.
+            const tread = ctx.createLinearGradient(0, BELT_Y, 0, BELT_Y + 12)
+            tread.addColorStop(0, '#2e3947'); tread.addColorStop(0.45, '#232c38'); tread.addColorStop(1, '#151c26')
+            ctx.fillStyle = tread; ctx.fillRect(-4, BELT_Y, BELT_END + 8, 12)
             ctx.save(); ctx.beginPath(); ctx.rect(-4, BELT_Y, BELT_END + 8, 12); ctx.clip()
-            ctx.strokeStyle = '#3d4b5b'; ctx.lineWidth = 4
+            ctx.strokeStyle = '#46586c'; ctx.lineWidth = 4
             const off = gs.beltPos
             for (let x = -20; x < BELT_END + 20; x += 14) {
                 ctx.beginPath(); ctx.moveTo(x + off, BELT_Y); ctx.lineTo(x + off + 7, BELT_Y + 12); ctx.stroke()
+            }
+            // #11485 — section links: the tread is built from 16 px belt
+            // sections, each with a dark joint seam, a lit edge and two rivets.
+            // Unseeded and on-period (16 is exactly the period gs.beltPos wraps
+            // on, sim.js), so the links ride the belt without snapping at the
+            // modulo and without re-rolling their look — a manufactured line,
+            // not one repeated tile.
+            for (let x = -16 + off; x < BELT_END + 16; x += 16) {
+                ctx.fillStyle = 'rgba(8,14,22,0.55)'; ctx.fillRect(x, BELT_Y, 1, 12)
+                ctx.fillStyle = 'rgba(170,195,220,0.10)'; ctx.fillRect(x + 1, BELT_Y, 1, 12)
+                ctx.fillStyle = 'rgba(8,14,22,0.8)'
+                ctx.fillRect(x + 4, BELT_Y + 2, 1.5, 1.5)
+                ctx.fillRect(x + 10, BELT_Y + 8, 1.5, 1.5)
             }
             ctx.restore()
             // side rails: lit top lip + shadow cast onto the tread
@@ -1156,11 +1178,13 @@ const PickRushGame = () => {
                 fp.addColorStop(0, `rgba(255,214,130,${0.24 * flick})`); fp.addColorStop(1, 'rgba(255,214,130,0)')
                 ctx.fillStyle = fp; ctx.beginPath(); ctx.arc(0, 0, 44, 0, Math.PI * 2); ctx.fill()
                 ctx.restore()
-                // tread pool — the belt catches its lamp where the cargo rides
+                // tread pool — the belt catches its lamp where the cargo rides.
+                // #11485: at α 0.17 the pool never registered against the tread;
+                // the line now visibly stands lit under each lamp.
                 ctx.save()
                 ctx.translate(lx, BELT_Y + 5); ctx.scale(1, 0.26)
-                const bp = ctx.createRadialGradient(0, 0, 1, 0, 0, 30)
-                bp.addColorStop(0, `rgba(255,214,130,${0.17 * flick})`); bp.addColorStop(1, 'rgba(255,214,130,0)')
+                const bp = ctx.createRadialGradient(0, 0, 1, 0, 0, 34)
+                bp.addColorStop(0, `rgba(255,214,130,${0.26 * flick})`); bp.addColorStop(1, 'rgba(255,214,130,0)')
                 ctx.fillStyle = bp; ctx.beginPath(); ctx.arc(0, 0, 30, 0, Math.PI * 2); ctx.fill()
                 ctx.restore()
                 // mid-wall wash — the column of air between bulb and floor.
@@ -1179,7 +1203,7 @@ const PickRushGame = () => {
                 ctx.save()
                 ctx.translate(lx, BELT_Y - 1); ctx.scale(1, 0.35)
                 const rp = ctx.createRadialGradient(0, 0, 1, 0, 0, 18)
-                rp.addColorStop(0, `rgba(255,214,130,${0.15 * flick})`); rp.addColorStop(1, 'rgba(255,214,130,0)')
+                rp.addColorStop(0, `rgba(255,214,130,${0.19 * flick})`); rp.addColorStop(1, 'rgba(255,214,130,0)')
                 ctx.fillStyle = rp; ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill()
                 ctx.restore()
                 // upright rim — the web edge of each I-beam facing the lamp
