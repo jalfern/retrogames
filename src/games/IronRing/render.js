@@ -287,24 +287,77 @@ export function poseFighter(rig, f, tSec) {
 function defH(rig) { return rig.def.build.h }
 
 // ---- stage ------------------------------------------------------------------------
+// #11414: the ground used to be one graph-paper tile for every stage — a
+// regular 32px line grid plus sparse 2px dark blobs that magnified at fight
+// scale into dirt holes on cardboard (same artifact class as #8082's
+// magnified weave). Now each stage draws its own floor material in code —
+// dojo planks, docklands concrete, skybridge steel deck — with fine
+// low-contrast grain and seams in the stage's groundLine colour.
+// Deterministic hash noise, render-only: the sim never reads this texture.
 function groundTexture(stage) {
-    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256
+    const S = 512
+    const cv = document.createElement('canvas'); cv.width = S; cv.height = S
     const g = cv.getContext('2d')
-    g.fillStyle = stage.ground; g.fillRect(0, 0, 256, 256)
-    g.strokeStyle = stage.groundLine; g.lineWidth = 2
-    g.globalAlpha = 0.55
-    for (let i = 0; i <= 8; i++) {
-        g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32, 256); g.stroke()
-        g.beginPath(); g.moveTo(0, i * 32); g.lineTo(256, i * 32); g.stroke()
-    }
-    g.globalAlpha = 1
-    for (let i = 0; i < 900; i++) {
-        g.fillStyle = `rgba(0,0,0,${(i * 7919 % 13) / 160})`
-        g.fillRect(i * 37 % 256, i * 53 % 256, 2, 2)
+    const h = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) }
+    g.fillStyle = stage.ground; g.fillRect(0, 0, S, S)
+    const seam = stage.groundLine || '#000000'
+    const style = stage.style || 'concrete'
+    if (style === 'wood') {
+        const P = 8, ph = S / P
+        for (let p = 0; p < P; p++) {
+            const t = h(p * 7 + 1) - 0.5
+            g.fillStyle = t > 0 ? `rgba(255,236,200,${t * 0.16})` : `rgba(0,0,0,${-t * 0.18})`
+            g.fillRect(0, p * ph, S, ph)
+            g.lineWidth = 1
+            for (let k = 0; k < 14; k++) {
+                const y = p * ph + 4 + h(p * 97 + k * 13) * (ph - 8)
+                g.strokeStyle = `rgba(0,0,0,${0.05 + h(k * 31 + p * 5) * 0.06})`
+                g.beginPath(); g.moveTo(0, y)
+                for (let x = 64; x <= S; x += 64) g.lineTo(x, y + (h(p * 131 + k * 17 + x) - 0.5) * 3)
+                g.stroke()
+            }
+            g.fillStyle = seam; g.globalAlpha = 0.8
+            g.fillRect(Math.floor(h(p * 53 + 9) * (S - 4)), p * ph, 2, ph)
+            g.fillRect(0, p * ph, S, 2)
+            g.globalAlpha = 1
+        }
+    } else if (style === 'steel') {
+        for (let py = 0; py < 2; py++) for (let px = 0; px < 2; px++) {
+            const t = h(px * 11 + py * 3 + 2) - 0.5
+            g.fillStyle = t > 0 ? `rgba(255,255,255,${t * 0.1})` : `rgba(0,0,0,${-t * 0.12})`
+            g.fillRect(px * S / 2, py * S / 2, S / 2, S / 2)
+        }
+        g.fillStyle = 'rgba(255,255,255,0.05)'
+        for (let y = 8; y < S; y += 14) for (let x = ((y / 14) % 2) * 8; x < S; x += 16) g.fillRect(x, y, 7, 2)
+        g.strokeStyle = seam; g.lineWidth = 3
+        g.strokeRect(1.5, 1.5, S - 3, S - 3)
+        g.beginPath(); g.moveTo(S / 2, 0); g.lineTo(S / 2, S); g.moveTo(0, S / 2); g.lineTo(S, S / 2); g.stroke()
+        g.fillStyle = 'rgba(255,255,255,0.14)'
+        for (let i = 0; i < 8; i++) {
+            const x = i * S / 8 + S / 16
+            for (const y of [8, S / 2 - 6, S / 2 + 6, S - 8]) { g.beginPath(); g.arc(x, y, 2.5, 0, 7); g.fill() }
+        }
+    } else {
+        for (let i = 0; i < 900; i++) {
+            const s = 1 + h(i * 7 + 3) * 2.5
+            g.fillStyle = h(i) > 0.5 ? `rgba(255,255,255,${0.02 + h(i * 11) * 0.03})` : `rgba(0,0,0,${0.03 + h(i * 13) * 0.04})`
+            g.fillRect(h(i * 3 + 1) * S, h(i * 5 + 2) * S, s, s)
+        }
+        g.strokeStyle = seam; g.lineWidth = 2; g.globalAlpha = 0.7
+        g.beginPath()
+        g.moveTo(S / 3, 0); g.lineTo(S / 3 + 5, S)
+        g.moveTo(2 * S / 3, 0); g.lineTo(2 * S / 3 - 4, S)
+        g.moveTo(0, S / 2); g.lineTo(S, S / 2 + 4)
+        g.stroke(); g.globalAlpha = 1
+        for (let i = 0; i < 5; i++) {
+            g.fillStyle = `rgba(0,0,0,${0.05 + h(i * 17) * 0.05})`
+            g.beginPath(); g.ellipse(h(i * 23) * S, h(i * 29) * S, 18 + h(i * 31) * 26, 10 + h(i * 37) * 16, h(i) * 3, 0, 7); g.fill()
+        }
     }
     const tex = new THREE.CanvasTexture(cv)
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping
-    tex.repeat.set(4, 2.4)
+    tex.repeat.set(style === 'steel' ? 5 : 4, style === 'steel' ? 3 : 2.4)
+    tex.anisotropy = 8
     tex.colorSpace = THREE.SRGBColorSpace
     return tex
 }
@@ -392,7 +445,8 @@ export function buildStage(scene, stage) {
     const fogC = new THREE.Color(stage.wall).lerp(new THREE.Color(0x060610), 0.5)
     scene.fog = new THREE.Fog(fogC, 15, 46)
 
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 26), new THREE.MeshStandardMaterial({ map: groundTexture(stage), roughness: 0.85 }))
+    const steel = stage.style === 'steel'
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 26), new THREE.MeshStandardMaterial({ map: groundTexture(stage), roughness: steel ? 0.5 : 0.85, metalness: steel ? 0.45 : 0.05 }))
     floor.rotation.x = -Math.PI / 2; floor.position.z = -4
     grp.add(floor)
 

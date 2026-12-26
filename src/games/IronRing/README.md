@@ -37,7 +37,10 @@ trick), camera tracks the midpoint and zooms with the spacing.
   per state (walk cycle, guard, punch/kick extension by move kind, throw
   windmill, dp launch, down/getup, win bounce), stages with live crowd/flags/
   neon/floodlights + per-stage midground (buildMidground), shadow blobs, hit
-  sparks, model-shelf props with primitive fallback (#637). SSIV camera:
+  sparks, model-shelf props with primitive fallback (#637). Floor material is
+  per-stage too (`style` in stages.js): dojo planks, docklands concrete,
+  skybridge steel deck with rivets + metalness — the shared graph-paper tile
+  magnified into dirt blobs at fight scale (#11414). SSIV camera:
   `z = f(distance)`, midpoint tracking.
 - `src/games/IronRing/index.jsx` — cabinet: attract CPU-vs-CPU demo, select,
   arcade ladder (VEXA easy → KADE insane), local 2P, head-to-head over the

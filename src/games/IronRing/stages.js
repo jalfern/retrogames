@@ -5,7 +5,7 @@
 export const STAGES = [
     {
         id: 'docklands', name: 'NEON DOCKLANDS',
-        ground: '#6b5a3e', groundLine: '#57482f', wall: '#33273f',
+        ground: '#6b5a3e', groundLine: '#57482f', wall: '#33273f', style: 'concrete',
         crowdColors: ['#c84a4a', '#4a7ac8', '#c8a44a', '#5aa664', '#9a5ab0', '#d0d0d8'],
         banner: '#b83a2e', accent: 0xffb03c,
         neon: [
@@ -25,7 +25,7 @@ export const STAGES = [
     },
     {
         id: 'dojo', name: 'IRON DOJO',
-        ground: '#7a5a36', groundLine: '#66482a', wall: '#3a2531',
+        ground: '#7a5a36', groundLine: '#66482a', wall: '#3a2531', style: 'wood',
         crowdColors: ['#d8d8e0', '#b0b0c0', '#c8c0a8', '#a0a8b8', '#c0b090', '#909098'],
         banner: '#8a2430', accent: 0xd83a2f,
         neon: [
@@ -50,7 +50,7 @@ export const STAGES = [
     },
     {
         id: 'skybridge', name: 'SKYBRIDGE AT DUSK',
-        ground: '#3e4a5c', groundLine: '#313c4c', wall: '#1e2c45',
+        ground: '#3e4a5c', groundLine: '#313c4c', wall: '#1e2c45', style: 'steel',
         crowdColors: ['#5a7ac8', '#7a5ab0', '#4a9ab0', '#8a6ac0', '#3a6a9a', '#a090d0'],
         banner: '#3c5aff', accent: 0x7aa0ff,
         neon: [
