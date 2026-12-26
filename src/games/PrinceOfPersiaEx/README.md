@@ -1030,12 +1030,13 @@ settle into the stone); restoring greens the suite.
     whole run, on every viewport — the attract screen is the only place the HUD
     is clean. — CLOSED by this scout's build: the pill docks top-RIGHT, clear
     of the HUD row at every viewport (popexplay pins the dock off the band).
-  - **Portrait phones letterbox the board into a stamp.** The canvas is
-    aspect-16/9 and scales to width: at 390×844 the playfield is a ~355×200
-    band under ~620 px of black (the prince ~25 px, the HUD text ~7 px), and
-    the game never says so — no rotate card, no portrait reflow. Landscape
-    (844×390) fills the frame at ~2.3× the area, so the playable orientation
-    exists and is simply never announced.
+  - **Portrait play is a postage stamp, and the rotate card covers the band
+    it stamps.** A ROTATE YOUR PHONE card (with a PLAY IN PORTRAIT way out)
+    rides the first portrait start — but a player who takes it, or who never
+    rotates, plays the 16:9 board scaled to width: at 390×844 a ~355×200 band
+    under ~620 px of black (the prince ~25 px, the HUD text ~7 px), and the
+    card itself sits over the middle of that band at the start. Landscape
+    (844×390) fills the frame at ~2.3× the area; portrait has no reflow.
   - **The twelve courts wear one wall template at a glance.** Night Court,
     Guard Post and the tour frames all draw the same arched wall, the same
     moon slot, the same banner and torch placement; only the throne room is

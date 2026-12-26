@@ -709,10 +709,18 @@ const PrinceOfPersiaExGame = () => {
                     </div>
                 )}
                 {!attractUi && watching && <WatchToast className="absolute z-50" />}
-                {/* the pill docks top-centre: the free chrome column between
-                    ARCADE/FEEDBACK and PAUSE/PADS at every viewport (#3950) */}
+                {/* the pill docks top-RIGHT: #3950 parked it top-centre as the
+                    free chrome column, but this game's canvas FILLS its
+                    container — top-centre is not chrome, it is the hourglass
+                    HUD row (hourglass + clock + court name, centred in canvas
+                    space), and a pill there hid the hour for the whole run on
+                    every viewport (scout round 1, #11529). The HUD is centred
+                    and narrow in canvas units, so it shrinks toward the middle
+                    as the canvas shrinks: the top-right corner is sky and
+                    clear of it at every width. popexplay pins the dock off the
+                    band. */}
                 {!attractUi && !paused && (
-                    <div className="absolute pointer-events-auto z-50" style={{ top: 'calc(0.75rem + var(--sat, 0px))', left: '50%', transform: 'translateX(-50%)' }}>
+                    <div className="absolute pointer-events-auto z-50" style={{ top: 'calc(0.75rem + var(--sat, 0px))', right: '0.75rem' }}>
                         <WatchButton on={watching} />
                     </div>
                 )}

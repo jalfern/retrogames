@@ -40,6 +40,23 @@ const clock0 = p.clock
 // the hour is 216000 ticks — one hour at the 60 Hz clock the sim runs on
 r.check('the hour begins at 60:00', clock0 > 215000 && clock0 <= 216000, `clock=${clock0}`)
 
+// 2b. scout round 1 (#11529): the hour must stay visible while the run is on.
+// The canvas fills the container, so the HUD row (hourglass + clock + court
+// name, centred in canvas space: x 420-545 of 960, y 12-48 of 540) is the
+// top-centre band of the canvas; the play pill (the attract card's button is
+// unmounted now) docks top-right and must stay off that band. A pill
+// re-docked top-centre reddens this.
+const dock = await page.evaluate(() => {
+    const c = document.querySelector('canvas').getBoundingClientRect()
+    const pill = document.querySelector('[data-watch-toggle="1"]:not([data-watch-attract="1"])')
+    if (!pill) return { hit: null, why: 'no play pill mounted' }
+    const p = pill.getBoundingClientRect()
+    const band = { x0: c.left + c.width * 0.4, x1: c.left + c.width * 0.6, y0: c.top, y1: c.top + c.height * 0.12 }
+    const hit = p.left < band.x1 && p.right > band.x0 && p.top < band.y1 && p.bottom > band.y0
+    return { hit, pill: [Math.round(p.left), Math.round(p.right), Math.round(p.top)], band: [Math.round(band.x0), Math.round(band.x1), Math.round(band.y1)] }
+})
+r.check('the watch pill stays off the hourglass HUD', dock.hit === false, JSON.stringify(dock))
+
 // 3. real-key play: the run covers ground, a held jump leaves and lands
 const x0 = p.x
 await page.keyboard.down('ArrowRight')
