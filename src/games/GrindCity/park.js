@@ -3851,7 +3851,18 @@ export const DISTRICT_SEAT = { x: 68, z: -27 }
 // The plaza's and district's seats never move: byte-identical by
 // construction, each park's cards dropping on their own ground.
 export const QUARRY_BOUND = PARK3.x1
-export const QUARRY_SEAT = { x: 130, z: -33 }
+// #11372 — the drop-in faces its line: the seat sits ON the bench line's own
+// axis (x = 114.7, the shelves' ledge line and the #8974/#8989 links' axis) at
+// the line's south end on the flat apron, and the heading law (+z, unchanged)
+// rolls the rider DOWN the steel: link-south's rail 3 m from the feet,
+// bench-south's ledge line at y 1.55 down-axis, the tip pop, the kicker lane,
+// bench-north and link-north, and the north apron's crowd, machines and flood
+// towers at the far end. The old seat (130, −33) faced the pit's south rim
+// across a 10.6 m skyline tower standing 13 m ahead INSIDE the pit's own
+// ellipse — the park's signature was not in the first cone at all (#11372's
+// measured frame, seed 42 tick 0). The seat law seats WHERE, the heading law
+// faces the line: the crest's own law (#11297), the quarry's own axis.
+export const QUARRY_SEAT = { x: 114.7, z: -40 }
 // #8727 — THE COMMONS's gate: its own east edge is its bound, and its seat
 // is the north lawn's flat apron (west of the berm, north of the esplanade
 // walk), facing +z the same heading law all parks use — the rider rolls

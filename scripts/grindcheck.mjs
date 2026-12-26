@@ -5891,7 +5891,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             /export const EAST_BOUND = PARK2\.x1/.test(parkSrcGate) &&
             /export const DISTRICT_SEAT = \{ x: 68, z: -27 \}/.test(parkSrcGate) &&
             /export const QUARRY_BOUND = PARK3\.x1/.test(parkSrcGate) &&
-            /export const QUARRY_SEAT = \{ x: 130, z: -33 \}/.test(parkSrcGate) &&
+            /export const QUARRY_SEAT = \{ x: 114\.7, z: -40 \}/.test(parkSrcGate) &&
             /export const COMMONS_BOUND = PARK4\.x1/.test(parkSrcGate) &&
             /export const COMMONS_SEAT = \{ x: 158, z: -34 \}/.test(parkSrcGate) &&
             /export const LOT_BOUND = PARK5\.x1/.test(parkSrcGate) &&
@@ -6547,6 +6547,32 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                         && Math.min(r.az, r.bz) >= PARK3.z0 && Math.max(r.az, r.bz) <= PARK3.z1)
             })(),
             `bowl=${park3Height(BOWL3.x, BOWL3.z)} crest=${park3Height(KICKER3.x1 - 0.05, 0)} seat=${park3Height(QUARRY_SEAT.x, QUARRY_SEAT.z)}`)
+    }
+
+    // #11372 — the quarry's drop-in faces its line: the seat law seats WHERE
+    // (the bench line's own axis, x = 114.7 — the shelves' ledge line and the
+    // #8974/#8989 links' axis — at the line's south end on the flat apron),
+    // the heading law faces it (+z, the park's own heading, unchanged), and
+    // the line runs down-axis from the feet: link-south's foot three metres
+    // north of the seat, bench-south's ledge line at y 1.55 beyond it, the
+    // tip pop, the kicker lane, bench-north, link-north, and the north
+    // apron's crowd and floods at the far end. The old seat (130, −33) put a
+    // 10.6 m skyline tower 13 m ahead INSIDE the pit's ellipse between the
+    // drop-in and the park's signature (measured frame, seed 42 tick 0);
+    // the axis seat puts the steel in the first cone and the tower behind
+    // the right edge. Prove-red: reverting the seat literal reddens this row
+    // and the seat-pin literal row above; MUT=quarryseatoffaxis moves the
+    // seat off x = 114.7 and the axis law dies.
+    {
+        const axis = PARK3_RAILS.find((r) => r.id === 'shelf-north').ax
+        const linkS = PARK3_RAILS.find((r) => r.id === 'quarry-link-south')
+        const seatOK = QUARRY_SEAT.x === axis && Math.abs(QUARRY_SEAT.z - (linkS.bz - 3)) < 1e-9 &&
+            Math.abs(park3Height(QUARRY_SEAT.x, QUARRY_SEAT.z)) < 1e-9 &&
+            QUARRY_SEAT.x > PARK3.x0 && QUARRY_SEAT.x < PARK3.x1 &&
+            QUARRY_SEAT.z > PARK3.z0 && QUARRY_SEAT.z < PARK3.z1
+        ok('#11372 the quarry\'s drop-in faces its line — the seat ON the bench line\'s axis (x 114.7, the shelves\' ledge line\'s own axis), three metres south of link-south\'s foot on the flat apron, inside the bounds, the heading law +z down-axis: the first cone carries the steel, not a skyline tower',
+            seatOK,
+            `seat=(${QUARRY_SEAT.x},${QUARRY_SEAT.z}) axis=${axis} h=${park3Height(QUARRY_SEAT.x, QUARRY_SEAT.z)}`)
     }
 
     // #8780 — THE LOT's field law: the park keeps its bounds, the features
@@ -8111,10 +8137,19 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // with zero new machinery. The #7851 sameness test stays measured: eight
     // parks, eight climates — the crest pours STUCCO CREAM (red over green
     // over blue, the warm family a step down from the plaza's — dry and
-    // matte, no glare, no water gloss) under the longest fog of the eight
-    // (the morning haze on the skyline, 165 past the yards' dust 130), and
-    // its hemi splits pale-blue-above / stone-stucco-below — the crest's own
-    // signature; never two parks wearing one sky.
+    // matte, no glare, no water gloss) under the morning haze on the skyline,
+    // and its hemi splits pale-blue-above / stone-stucco-below — the crest's
+    // own signature; never two parks wearing one sky.
+    // #11372 note — the fog clause re-anchors: this row used to read
+    // `CREST_LOOK.fog.far > YARDS_LOOK.fog.far` under a "longest of the
+    // eight" claim. Measured on main 2629d97 the claim was already false
+    // (speedway 175 > crest 165) and the #11339 yards merge re-calibrated
+    // the yards' dust haze to 172 — past the crest's morning 165 — which
+    // reddened the row on main. The cross-park ladder was calibration, not
+    // law: the clause now reads the crest's OWN measured morning-haze band
+    // (> 160) and keeps the load-bearing half — never two parks wearing one
+    // sky (the color-distinct clause) and the hemi split. Harness-only: no
+    // look byte moves.
     {
         const artSrcCR = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
         ok('#10853 the grade binding — the crest stage binds CREST_LOOK, the registry reads all parks\' keys, the footprint mirrors PARK8, and the pours read as eight climates',
@@ -8129,9 +8164,9 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             // blue (the warm family), and far paler than the yards' coal bed
             CREST_LOOK.concrete.r > CREST_LOOK.concrete.g && CREST_LOOK.concrete.g > CREST_LOOK.concrete.b &&
             CREST_LOOK.concrete.r > YARDS_LOOK.concrete.r + 0.2 &&
-            // the morning's haze: the longest view of the eight, and the
-            // dome's pale blue above the stone below
-            CREST_LOOK.fog.color !== YARDS_LOOK.fog.color && CREST_LOOK.fog.far > YARDS_LOOK.fog.far &&
+            // the morning's haze: the crest's own band, and the dome's
+            // pale blue above the stone below — never the yards' sky
+            CREST_LOOK.fog.color !== YARDS_LOOK.fog.color && CREST_LOOK.fog.far > 160 &&
             (CREST_LOOK.hemiSky >> 16 & 0xff) > (CREST_LOOK.hemiGround >> 16 & 0xff))
     }
 

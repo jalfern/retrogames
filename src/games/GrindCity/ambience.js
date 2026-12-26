@@ -1412,6 +1412,22 @@ export const QUARRY_CROWD = [
     { x: 137, z: -39, ry: -Math.PI * 0.4, kind: 'watch' },
     { x: 149, z: 27, ry: Math.PI * 0.6, kind: 'phone' },
     { x: 151, z: 41, ry: -Math.PI * 0.7, kind: 'lean' },
+    // #11372 — the pit crew at the line's own shoulders: the drop-in now
+    // faces down the bench line (the seat on its axis), so the crew that
+    // watches the line stands OFF the ride surface — two flanking
+    // link-south's rail on the flat apron (the first steel, 6 m from the
+    // feet), one west of the kicker lane's west end watching the flight,
+    // one at the lane's north shoulder, one at link-north's foot watching
+    // the line's far end — the busy bar's crowd in the quarry's own
+    // language: pit crew at the work, not pedestrians at a street. Every
+    // anchor sits on flat apron (park3Height 0, measured — the bowl's
+    // transition east of the rim is never used), 2.1+ m off the ride
+    // axis, never on a terrace top or a rail — the line stays clear.
+    { x: 112.6, z: -34, ry: Math.PI * 0.45, kind: 'watch' },
+    { x: 116.8, z: -34, ry: -Math.PI * 0.55, kind: 'lean' },
+    { x: 110.4, z: -1.5, ry: -Math.PI * 0.35, kind: 'watch' },
+    { x: 116.8, z: 8, ry: Math.PI * 0.65, kind: 'lean' },
+    { x: 112.6, z: 34, ry: Math.PI * 0.8, kind: 'lean' },
 ]
 
 // THE TERMINAL — commuters on the platform edge and a watcher under the dead
