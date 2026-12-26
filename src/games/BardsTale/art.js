@@ -288,99 +288,243 @@ export function drawDungeon(ctx, st, t) {
 }
 
 // ---------------------------------------------------------------- town view ----
-// Skara Brae from above: every tile wears deterministic grain (grainHash — stable,
-// never shimmers), walls read as roofed stone blocks with eaves and lit windows,
-// and the specials are little roofed stalls in their own colour instead of bare
-// letters. Torches on the tavern/temple/garth flicker with `t` so the town breathes.
+// Skara Brae in FIRST PERSON — the way the 1985 original walks it (#11564).
+// The town is a place, not a map: a daylight sky over village green, raycast
+// building facades (coursed stone or plaster with oak beams, lit windows,
+// slate rooflines), and the seven specials as named doorway billboards you
+// walk up to. Same DDA camera as the dungeons (st.x/st.y/st.dir), daylight
+// lighting instead of torchlight, and a per-column z-buffer so walls occlude
+// the billboards. Every decoration is deterministic (grainHash — stable,
+// never shimmers); torches and windows flicker with `t` so the town breathes.
 const STALL = {
     guild: '#c9a227', garth: '#d08a3a', tavern: '#b0563a', temple: '#d8d8e8',
     board: '#7aa0c8', sewer: '#5a8a5a', towergate: '#9a6ad0',
 }
 const GLYPH = { guild: 'G', garth: 'E', tavern: 'T', temple: '+', board: 'R', sewer: 'S', towergate: 'M' }
 
+// Town palette — the overhead town's materials, read from street level.
+const TOWN_STONE = '#6b5f4e'   // warm mortared stone (the overhead face colour)
+const TOWN_PLASTER = '#7d6e58' // lime-washed plaster between the stones
+const TOWN_TIMBER = '#3a2e22'  // dark oak beams
+const TOWN_ROOF = '#4a5468'    // slate roof planes
+const SKY_TOP = '#6fb7e8', SKY_HAZE = '#fdeecd'
+const GRASS_FAR = '#3a6b44', GRASS_NEAR = '#2c5a36'
+
+// shade() but returns #rrggbb so results can feed mix() (aerial perspective).
+function shadeHex(hex, k) {
+    const n = parseInt(hex.slice(1), 16)
+    let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255
+    r = Math.max(0, Math.min(255, Math.round(r * k)))
+    g = Math.max(0, Math.min(255, Math.round(g * k)))
+    b = Math.max(0, Math.min(255, Math.round(b * k)))
+    return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`
+}
+
 export function drawTown(ctx, st, t) {
     const m = st.map
-    ctx.fillStyle = '#0d1116'; ctx.fillRect(0, 0, VW, VH)
-    const tile = 14
-    const ox = Math.round((VW - m.w * tile) / 2), oy = 8
-    for (let y = 0; y < m.h; y++) {
-        for (let x = 0; x < m.w; x++) {
-            const px = ox + x * tile, py = oy + y * tile
-            const g = grainHash(x, y, 3)
-            if (m.wall(x, y)) {
-                // roofed stone building: lit slate roof plane with a ridge highlight
-                // and a hard eave shadow over a warm mortared stone face — the warm
-                // stone ties the blocks to the coloured stall roofs below
-                const w = grainHash(x, y, 5)
-                ctx.fillStyle = shade('#4a5468', 0.9 + w * 0.18); ctx.fillRect(px, py, tile, 6)
-                ctx.fillStyle = shade('#5d6880', 0.9 + w * 0.2); ctx.fillRect(px, py, tile, 2)
-                ctx.fillStyle = '#141820'; ctx.fillRect(px, py + 6, tile, 1)
-                ctx.fillStyle = shade('#6b5f4e', 0.85 + g * 0.3); ctx.fillRect(px, py + 7, tile, tile - 7)
-                // mortar courses + staggered joints: the face reads as masonry, not specks
-                ctx.fillStyle = shade('#6b5f4e', 0.58)
-                ctx.fillRect(px, py + 10, tile, 1)
-                const jx = w > 0.5 ? 4 : 9
-                ctx.fillRect(px + jx, py + 7, 1, 3)
-                ctx.fillRect(px + (jx === 4 ? 10 : 3), py + 11, 1, 3)
-                // a lit window on some blocks — the town has people in it
-                if (w > 0.62) {
-                    ctx.fillStyle = '#1a1d24'; ctx.fillRect(px + 5, py + 8, 4, 4)
-                    ctx.fillStyle = `rgba(255,205,110,${0.55 + 0.25 * Math.sin(t / 340 + x * 1.7 + y)})`
-                    ctx.fillRect(px + 6, py + 9, 2, 2)
-                }
-            } else {
-                // bright village green: per-tile tone, visible blade grain, tufts + pebbles
-                ctx.fillStyle = shade('#2c5a36', 0.86 + g * 0.28); ctx.fillRect(px, py, tile, tile)
-                const p = grainHash(x, y, 11)
-                ctx.fillStyle = shade('#2c5a36', 1.25)
-                ctx.fillRect(px + 2 + Math.floor(g * 6), py + 3 + Math.floor(p * 60) % 8, 2, 1)
-                ctx.fillRect(px + 8 - Math.floor(g * 5), py + 9 + Math.floor(p * 40) % 4, 2, 1)
-                if (p > 0.72) {
-                    ctx.strokeStyle = shade('#2c5a36', 1.55); ctx.lineWidth = 1
-                    const tx = px + 2 + Math.floor(p * 9), ty = py + 3 + Math.floor(g * 8)
-                    ctx.beginPath(); ctx.moveTo(tx, ty + 3); ctx.lineTo(tx + 1, ty); ctx.moveTo(tx + 3, ty + 3); ctx.lineTo(tx + 2, ty + 1); ctx.stroke()
-                } else if (p < 0.14) {
-                    ctx.fillStyle = shade('#2c5a36', 1.8)
-                    ctx.fillRect(px + 3 + Math.floor(g * 7), py + 4 + Math.floor(p * 40) % 7, 2, 1)
-                }
+    const HZ = VH / 2                          // horizon — camera at eye height 0.5
+    const camX = st.x + 0.5, camY = st.y + 0.5
+    const dirX = HX[st.dir], dirY = HY[st.dir]
+    const plX = -dirY * 0.66, plY = dirX * 0.66   // camera plane, ~66° fov
+
+    // ---- sky: daylight gradient, pale sun, three slow blocky clouds ----
+    const sky = ctx.createLinearGradient(0, 0, 0, HZ)
+    sky.addColorStop(0, SKY_TOP); sky.addColorStop(1, SKY_HAZE)
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, VW, HZ)
+    ctx.fillStyle = 'rgba(255,246,216,0.9)'
+    ctx.beginPath(); ctx.arc(VW - 52, 26, 9, 0, 7); ctx.fill()
+    ctx.fillStyle = 'rgba(255,255,255,0.78)'
+    for (let c = 0; c < 3; c++) {
+        const cx = ((c * 97 + t * 0.004 * (1 + c * 0.3)) % (VW + 60)) - 30
+        const cy = 16 + c * 15
+        ctx.fillRect(cx, cy, 26, 5); ctx.fillRect(cx + 5, cy - 3, 14, 4); ctx.fillRect(cx + 8, cy + 4, 12, 3)
+    }
+
+    // ---- ground: perspective grass with world-locked tufts and pebbles ----
+    const gnd = ctx.createLinearGradient(0, HZ, 0, VH)
+    gnd.addColorStop(0, GRASS_FAR); gnd.addColorStop(1, GRASS_NEAR)
+    ctx.fillStyle = gnd; ctx.fillRect(0, HZ, VW, VH - HZ)
+    ctx.fillStyle = 'rgba(253,238,202,0.35)'; ctx.fillRect(0, HZ - 1, VW, 2)  // horizon haze
+    // one ray direction per column, shared by the ground sampler and the wall pass
+    const rdx = new Float32Array(VW), rdy = new Float32Array(VW)
+    for (let x = 0; x < VW; x++) {
+        const cam = 2 * x / VW - 1
+        rdx[x] = dirX + plX * cam; rdy[x] = dirY + plY * cam
+    }
+    for (let y = HZ + 2; y < VH; y += 2) {
+        const d = (VH * 0.5) / (y - HZ)
+        if (d > 16) continue
+        const fog = Math.min(0.75, d / 13)
+        for (let x = 0; x < VW; x += 3) {
+            const p = grainHash(Math.floor((camX + d * rdx[x]) * 3), Math.floor((camY + d * rdy[x]) * 3), 21)
+            if (p > 0.86) {                       // grass tuft
+                ctx.fillStyle = mix(mix('#2c5a36', '#8fce77', 0.25 + p * 0.3), GRASS_FAR, fog * 0.8)
+                ctx.fillRect(x, y, d > 8 ? 1 : 2, 1)
+            } else if (p < 0.07) {                // pebble
+                ctx.fillStyle = mix(mix('#2c5a36', '#a89f92', 0.55), GRASS_FAR, fog * 0.8)
+                ctx.fillRect(x, y, 1, 1)
             }
         }
     }
-    // specials as roofed stalls: coloured roof + body + the legend letter on the body
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-    m.specials.forEach((sp, idx) => {
-        const x = idx % m.w, y = Math.floor(idx / m.w)
-        const px = ox + x * tile, py = oy + y * tile
-        const col = STALL[sp.kind] || '#c9a227'
-        ctx.fillStyle = shade(col, 0.45); ctx.fillRect(px + 2, py + 6, tile - 4, tile - 7)
-        ctx.fillStyle = col
-        ctx.beginPath(); ctx.moveTo(px + 1, py + 7); ctx.lineTo(px + tile / 2, py + 1); ctx.lineTo(px + tile - 1, py + 7); ctx.closePath(); ctx.fill()
-        ctx.fillStyle = '#10131a'
-        ctx.font = 'bold 8px monospace'
-        ctx.fillText(GLYPH[sp.kind] || '?', px + tile / 2, py + tile - 4)
-        // a flickering torch beside the places people gather
-        if (sp.kind === 'tavern' || sp.kind === 'temple' || sp.kind === 'garth') {
-            const fl = 0.35 + 0.3 * Math.sin(t / 150 + idx * 2.3)
-            ctx.fillStyle = `rgba(255,170,70,${Math.max(0.12, fl)})`
-            ctx.beginPath(); ctx.arc(px + tile - 2, py + 3, 2.4, 0, 7); ctx.fill()
-            ctx.fillStyle = '#ffd27a'
-            ctx.fillRect(px + tile - 3, py + 2, 1, 1)
+
+    // ---- facades: DDA against the town grid, daylight materials ----
+    const zbuf = new Float32Array(VW)
+    for (let x = 0; x < VW; x++) {
+        let mapX = Math.floor(camX), mapY = Math.floor(camY)
+        const rx = rdx[x], ry = rdy[x]
+        const ddx = Math.abs(1 / (rx || 1e-6)), ddy = Math.abs(1 / (ry || 1e-6))
+        let stepX, stepY, sideX, sideY
+        if (rx < 0) { stepX = -1; sideX = (camX - mapX) * ddx } else { stepX = 1; sideX = (mapX + 1 - camX) * ddx }
+        if (ry < 0) { stepY = -1; sideY = (camY - mapY) * ddy } else { stepY = 1; sideY = (mapY + 1 - camY) * ddy }
+        let hit = 0, side = 0
+        for (let g = 0; g < 64 && !hit; g++) {
+            if (sideX < sideY) { sideX += ddx; mapX += stepX; side = 0 } else { sideY += ddy; mapY += stepY; side = 1 }
+            if (m.wall(mapX, mapY)) hit = 1       // wall() covers out-of-bounds = town edge
         }
+        const perp = Math.max(0.6, side === 0 ? sideX - ddx : sideY - ddy)
+        zbuf[x] = perp
+        let wallX = side === 0 ? camY + perp * ry : camX + perp * rx
+        wallX -= Math.floor(wallX)
+        const lineH = VH / perp
+        const y0 = Math.floor(HZ - lineH / 2), y1 = Math.floor(HZ + lineH / 2)
+        const cy0 = Math.max(0, y0), cy1 = Math.min(VH, y1)
+        if (cy1 <= cy0) continue
+        // material: coursed stone or lime plaster, per-cell deterministic
+        const hMat = grainHash(mapX, mapY, 7)
+        const stone = hMat > 0.55
+        const base = stone ? TOWN_STONE : TOWN_PLASTER
+        const fog = Math.min(0.62, perp / 15)
+        let col = shadeHex(base, 0.9 + grainHash(mapX, mapY, 9) * 0.2)
+        if (side === 1) col = shadeHex(col, 0.72)
+        col = mix(col, SKY_HAZE, fog)
+        ctx.fillStyle = col
+        ctx.fillRect(x, cy0, 1, cy1 - cy0)
+        // slate roof cap with a hard eave shadow
+        const roofH = Math.max(1, lineH * 0.16)
+        if (cy0 < y0 + roofH) {
+            ctx.fillStyle = mix(shadeHex(TOWN_ROOF, side === 1 ? 0.6 : 0.88), SKY_HAZE, fog)
+            ctx.fillRect(x, cy0, 1, Math.min(roofH, cy1 - cy0))
+            ctx.fillStyle = mix('#141820', SKY_HAZE, fog * 0.7)
+            ctx.fillRect(x, cy0 + Math.min(roofH, cy1 - cy0) - 1, 1, 1)
+        }
+        const faceTop = cy0 + Math.min(roofH, cy1 - cy0)
+        // ashlar masonry on stone: bed joint per course, head joint staggered
+        // per course (the offset rides the cell + course so walls don't stripe)
+        if (stone) {
+            ctx.fillStyle = mix(shadeHex(base, 0.55), SKY_HAZE, fog)
+            const course = Math.max(3, lineH * 0.14)
+            for (let ci = 0, yy = faceTop; yy < cy1; ci++, yy += course) {
+                ctx.fillRect(x, Math.min(cy1 - 1, yy + course - 1), 1, 1)
+                const u = (ci + mapX + mapY) % 2 ? 0.3 : 0.7
+                if (Math.abs(wallX - u) < 0.025) ctx.fillRect(x, yy, 1, Math.min(course - 1, cy1 - yy))
+            }
+        } else {
+            // timber frame on plaster: mid beam, a stud, and one diagonal brace
+            if (grainHash(mapX, mapY, 17) > 0.35) {
+                ctx.fillStyle = mix(TOWN_TIMBER, SKY_HAZE, fog)
+                ctx.fillRect(x, faceTop + (cy1 - faceTop) * 0.45, 1, Math.max(1, lineH * 0.05))
+            }
+            if (cy1 - faceTop > 6) {
+                ctx.fillStyle = mix(TOWN_TIMBER, SKY_HAZE, fog)
+                ctx.fillRect(x, faceTop + (cy1 - faceTop) * (0.18 + 0.64 * wallX), 1, Math.max(1, lineH * 0.06))
+            }
+        }
+        // oak posts at every cell edge — buildings read as framed, not painted
+        if (wallX < 0.05 || wallX > 0.95) {
+            ctx.fillStyle = mix(TOWN_TIMBER, SKY_HAZE, fog)
+            ctx.fillRect(x, faceTop, 1, cy1 - faceTop)
+        } else if (!stone && grainHash(mapX, mapY, 17) > 0.5 && Math.abs(wallX - 0.5) < 0.03) {
+            ctx.fillStyle = mix(TOWN_TIMBER, SKY_HAZE, fog)   // plaster stud at mid-span
+            ctx.fillRect(x, faceTop, 1, cy1 - faceTop)
+        }
+        // lit windows — the town has people in it; they flicker with t
+        if (grainHash(mapX, mapY, 13) > 0.52 && wallX > 0.36 && wallX < 0.64) {
+            const wy0 = faceTop + (cy1 - faceTop) * 0.22
+            const wy1 = wy0 + (cy1 - faceTop) * 0.34
+            ctx.fillStyle = mix('#1a1d24', SKY_HAZE, fog * 0.6)
+            ctx.fillRect(x, wy0, 1, wy1 - wy0)
+            if (wallX > 0.4 && wallX < 0.6 && wy1 - wy0 > 3) {
+                ctx.fillStyle = `rgba(255,205,110,${0.5 + 0.25 * Math.sin(t / 340 + mapX * 1.7 + mapY)})`
+                ctx.fillRect(x, wy0 + 1, 1, wy1 - wy0 - 2)
+            }
+        }
+        // a plain door on some houses, low and dark
+        if (grainHash(mapX, mapY, 19) > 0.72 && wallX > 0.42 && wallX < 0.58) {
+            const dy0 = cy1 - (cy1 - faceTop) * 0.42
+            ctx.fillStyle = mix('#241a12', SKY_HAZE, fog * 0.5)
+            ctx.fillRect(x, dy0, 1, cy1 - dy0)
+        }
+    }
+
+    // ---- specials: named doorway billboards, z-buffered against the facades ----
+    const sprites = []
+    const invDet = 1 / (plX * dirY - dirX * plY)
+    m.specials.forEach((sp, idx) => {
+        const relX = (idx % m.w) + 0.5 - camX, relY = Math.floor(idx / m.w) + 0.5 - camY
+        const tx = invDet * (dirY * relX - dirX * relY)
+        const ty = invDet * (-plY * relX + plX * relY)
+        if (ty > 0.25) sprites.push({ sp, idx, tx, ty })
     })
-    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'
-    // party marker
-    const pulse = (t % 700) / 700
-    ctx.fillStyle = `rgba(80,220,120,${0.9 - pulse * 0.5})`
-    ctx.beginPath(); ctx.arc(ox + st.x * tile + tile / 2, oy + st.y * tile + tile / 2, 4 + pulse * 4, 0, Math.PI * 2); ctx.fill()
-    ctx.fillStyle = '#eafff0'
-    ctx.beginPath(); ctx.arc(ox + st.x * tile + tile / 2, oy + st.y * tile + tile / 2, 2.5, 0, Math.PI * 2); ctx.fill()
-    // facing nub
-    ctx.strokeStyle = '#eafff0'; ctx.lineWidth = 2
-    ctx.beginPath()
-    ctx.moveTo(ox + st.x * tile + tile / 2, oy + st.y * tile + tile / 2)
-    ctx.lineTo(ox + st.x * tile + tile / 2 + HX[st.dir] * 7, oy + st.y * tile + tile / 2 + HY[st.dir] * 7)
-    ctx.stroke()
-    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'
+    sprites.sort((a, b) => b.ty - a.ty)          // far first, near paints over
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'
+    for (const s of sprites) {
+        const col = STALL[s.sp.kind] || '#c9a227'
+        const fog = Math.min(0.6, s.ty / 15)
+        const awning = mix(col, SKY_HAZE, fog)
+        const wPx = (VH / s.ty) * 0.66, hPx = (VH / s.ty) * 0.9
+        const cx = (VW / 2) * (1 + s.tx / s.ty)
+        const x0 = Math.max(0, Math.round(cx - wPx / 2)), x1 = Math.min(VW - 1, Math.round(cx + wPx / 2))
+        if (x1 < x0) continue
+        const yBot = HZ + (VH * 0.5) / s.ty
+        const yTop = yBot - hPx
+        const awH = Math.max(2, hPx * 0.24)
+        const drawRun = (xa, xb) => {
+            const w = xb - xa + 1
+            // doorway: dark interior, warm pool at the threshold
+            ctx.fillStyle = mix('#171310', SKY_HAZE, fog * 0.5)
+            ctx.fillRect(xa, yTop + awH, w, yBot - yTop - awH)
+            if (w > 4) {
+                ctx.fillStyle = `rgba(255,190,110,${0.16 + 0.06 * Math.sin(t / 260 + s.idx)})`
+                ctx.fillRect(xa + 1, yBot - Math.max(2, hPx * 0.12), w - 2, Math.max(2, hPx * 0.12))
+            }
+            // awning in the place's colour, dark valance, legend glyph on it
+            ctx.fillStyle = awning
+            ctx.fillRect(xa, yTop, w, awH)
+            ctx.fillStyle = mix(shadeHex(col, 0.5), SKY_HAZE, fog)
+            ctx.fillRect(xa, yTop + awH - 1, w, 1)
+            if (wPx > 12 && awH >= 6) {
+                ctx.fillStyle = '#10131a'
+                ctx.font = `bold ${Math.max(5, Math.round(awH * 0.75))}px monospace`
+                ctx.fillText(GLYPH[s.sp.kind] || '?', cx, yTop + awH - 2)
+            }
+            // torch beside the places people gather
+            if ((s.sp.kind === 'tavern' || s.sp.kind === 'temple' || s.sp.kind === 'garth') && w > 6) {
+                const fl = 0.4 + 0.3 * Math.sin(t / 150 + s.idx * 2.3)
+                ctx.fillStyle = `rgba(255,170,70,${Math.max(0.15, fl)})`
+                ctx.beginPath(); ctx.arc(xb - 2, yTop + awH + 3, 2.2, 0, 7); ctx.fill()
+            }
+        }
+        let run = -1                              // contiguous visible stripes only
+        for (let x = x0; x <= x1; x++) {
+            const vis = s.ty < zbuf[x]
+            if (vis && run < 0) run = x
+            if (!vis && run >= 0) { drawRun(run, x - 1); run = -1 }
+        }
+        if (run >= 0) drawRun(run, x1)
+        // name plate when you're close enough to read it — and only while the
+        // doorway itself is visible, so a plate never floats over a wall
+        const cc = Math.min(VW - 1, Math.max(0, Math.round(cx)))
+        if (s.ty < 6 && s.ty < zbuf[cc] && cx > -20 && cx < VW + 20) {
+            ctx.font = 'bold 7px monospace'
+            const tw = ctx.measureText(s.sp.name).width
+            const py = Math.min(VH - 12, Math.max(40, yTop - 12))   // below the party HUD band
+            ctx.fillStyle = 'rgba(10,12,16,0.75)'
+            ctx.fillRect(cx - tw / 2 - 2, py, tw + 4, 10)
+            ctx.fillStyle = '#ffe9b0'
+            ctx.fillText(s.sp.name, cx, py + 8)
+        }
+    }
+    ctx.textAlign = 'left'
 }
 
 // ---------------------------------------------------------------- minimap ----
