@@ -674,7 +674,7 @@ export const GAMES = [
     },
     {
         path: '/excitebike',
-        pad: { layout: 'stick', buttons: [{ label: 'GEAR', code: 'KeyG' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
+        pad: { layout: 'stick', aLabel: 'JUMP', buttons: [{ label: 'GEAR', code: 'KeyG' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes. #11418: the A face dispatches Space — the legend in index.jsx reads "A JUMP" — but faceLayout defaulted its label to FIRE; fire lives nowhere in this game, so the phone A face reads JUMP'},
         builtBy: 'forge',
         genre: 'racing',
         added: '2026-10-13',
