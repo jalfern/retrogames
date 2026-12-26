@@ -548,6 +548,25 @@ const TidalRushGame = () => {
         rings.rings.forEach((r) => scene.add(r.mesh))
         let stormBlend = bayRef.current === 'storm' ? 1 : 0
         let rainVis = 0                     // smoothed rain at Kai's hull (#3191)
+        let rainLastT = 0                   // sim stamp the rain swaddle was last charged to
+        // #11305 round 22: the weather rides SIM time, not the render frame
+        // (#6301's law applied to the bay). Spawn budget and fall step are
+        // charged per DT tick of elapsed sim time, capped at 2 s of catch-up:
+        // a 30 fps phone swaddles the same as 60 fps, and a fast-forward
+        // capture no longer photographs a dry storm. A stale stamp (fresh
+        // race, gs.t back at 0) re-stamps instead of choking the bay dry.
+        const pumpRain = (gs2, rainHere, elapsed) => {
+            if (elapsed < 0) { rainLastT = gs2.t; return }
+            if (elapsed <= 0) return
+            const dt = Math.min(2, elapsed)
+            rainVis += (rainHere - rainVis) * (1 - Math.exp(-10 * dt))
+            rainLastT = gs2.t
+            const ticks = Math.min(120, Math.max(1, Math.round(dt / DT)))
+            for (let k = 0; k < ticks; k++) {
+                if (rainVis > 0.3) rainSpawn(rain, camera.position.x, camera.position.y, camera.position.z, Math.max(2, Math.round(rainVis * (LITE ? 5 : 8))))
+                rainStep(rain, DT)
+            }
+        }
 
         const camPos = new THREE.Vector3(0, 6, -20)
         // #9279 couch two-player — the second eye's own eased position.
@@ -2003,9 +2022,7 @@ const TidalRushGame = () => {
             // and stops, not the stage flag (#3191). Smoothed so the bay
             // picker still fades weather in, but the squall crosses in ~1 s.
             const rainHere = rainAt(gs, gs.crafts[mySeat()].x, gs.crafts[mySeat()].z)
-            rainVis += (rainHere - rainVis) * (1 - Math.exp(-10 * DT))
-            if (rainVis > 0.3) rainSpawn(rain, camera.position.x, camera.position.y, camera.position.z, Math.max(2, Math.round(rainVis * (LITE ? 5 : 8))))
-            rainStep(rain, DT)
+            pumpRain(gs, rainHere, gs.t - rainLastT)
             rain.pts.visible = rainVis > 0.05
             rain.mat.opacity = 0.30 + 0.28 * rainVis
 
@@ -3566,6 +3583,11 @@ const TidalRushGame = () => {
                     try {
                         for (let i = 0; i < n; i++) {
                             step(gs, autoPad(gs)); drainEvents(); checkSeriesSettle()
+                            // #11305 round 22: fast-forward keeps the weather
+                            // honest — rAF is blocked inside a chunk, so the
+                            // swaddle is charged per tick here (rain rides sim
+                            // time; a capture must not photograph a dry storm)
+                            pumpRain(gs, rainAt(gs, gs.crafts[mySeat()].x, gs.crafts[mySeat()].z), DT)
                             if (series ? (screenRef.current === 'over' && !!seriesRef.current) : gs.done) break
                         }
                     } finally { gs.jumpArm = armed }
