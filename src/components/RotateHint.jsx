@@ -55,10 +55,23 @@ export default function RotateHint() {
     // first tap — and that tap already started the run. Recording from mount is
     // what keeps the card an ask-before-play instead of a card-over-live-play.
     // Rotation still clears it on its own and the dismiss button stays.
+    //
+    // #11526: the listener rides the CAPTURE phase. A game element that
+    // stopPropagation()s its pointerdown (BLOB BATTLE's rung chip, the Tetris
+    // entry panel, ~20 games' menu chips) still REACHES the game — it acts —
+    // but the bubble phase never sees it, so the tap went unanswered: on a
+    // cold portrait boot the card landed over the rung picker AFTER the first
+    // chip tap, and the second pick-tap started the match blind (#4971's own
+    // law, "a pick is never a start", broken by this interaction). Capture
+    // fires before any target handler, so every tap that starts on the page
+    // answers the card — swallowed or not. That is #8732's law made whole:
+    // the chip's tap DID reach the game; the bubble phase simply could not
+    // see it. The game's own stopPropagation stays (the tap still never
+    // bubbles to a start handler).
     useEffect(() => {
         const onDown = () => setAnswered(true)
-        window.addEventListener('pointerdown', onDown)
-        return () => window.removeEventListener('pointerdown', onDown)
+        window.addEventListener('pointerdown', onDown, true)
+        return () => window.removeEventListener('pointerdown', onDown, true)
     }, [])
     // #1748: publish the hint state so attract screens can get out of its way —
     // the card lands dead-center, exactly where fixed-resolution titles put
