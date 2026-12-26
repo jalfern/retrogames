@@ -200,15 +200,16 @@
     "note": "scout (#7723): square-viewport + phone shots against the cabinet; the RING ONE announcer band verified clean (dismissed), but the shell PADS pill clipped the HUD's life glyphs on short/square viewports — the top player-visible gap; fixed render-only same session (lives moved to the pill-clear center column, Zelda #4524 precedent)."
   },
   "CometDriftHD": {
-    "last": "2026-12-26T08:29:13Z",
-    "found": 1,
-    "note": "scout round 20 (slot c, #11406): played as a player — desktop attract + course cycle, an organic real-keys run, the certified autopilot (Y) seated mid-race to the end table, COMET CUP leg 1 + the break panel, the pause overlay, and phone 390x844 + 844x390 on trusted CDP touch (tap-to-start, stick gas/steer measured past the countdown, the real DRIFT chip charging, the WATCH pill tap): zero pageerrors everywhere. Found 1, BUILT same session: the gap panel measured finished karts — AHEAD climbed to 598L for a last-place player against a field already home (the frozen-odo delta to a crowned adjacent); gapsOf now flags the finished adjacent per side (aheadDone/behindDone) and the panel reads DONE instead of the climbing length. Ruled out by play: phone throttle and drift (the first leg's v=0 was the countdown — past GO stick gas reaches 7.4 px/tick and the chip charges driftT), the wall-stall portrait frame (the kart stays visible and the #10747 TAP FOR MENU door rides), the pause overlay (DOM proves it; the scout's first text probe just guessed wrong wording), cup leg 1 + break, and the end-table clock law (splits sum = TIME).",
+    "last": "2026-12-26T12:58:00Z",
+    "found": 2,
+    "note": "scout round 21 (slot c, #11463): played as a player — desktop 1280x720 attract dwell + course cycle (gulch→drylake and back), a 45 s organic real-keys run (gas held, steer flicks, a drift hold; the kart walled onto the sand and the stall-door law held throughout), the certified autopilot (Y) seated mid-race to the end table (DUSTY 2:10.15, COMET 7th +15.2), restart-to-attract, the pause sheet + QUIT TO TITLE door, COMET CUP armed from the title (C) and leg 1 started; phone 390x844 + 844x390 on trusted CDP touch (tap-to-start, stick gas to 8.58 px/tick, steer flick, the DRIFT chip tap landed while the kart crawled so it did not charge — round 20's chip proof stands): zero pageerrors everywhere. Found 2: (1) the race never says FINAL LAP — lap 4/4 is a plate digit and the ordinary two-note lap chime while every other beat of the race speaks in the callout language (GO!, the lap chime, the gold LINK pop, the zig/stall lesson bands, a gold bell at tier two); no FINAL/LAST LAP string exists in either twin — BUILT same session as the top gap; (2) the shared WatchToast (top: 8rem) covers the LAP plate's course-name row for its 3.5 s hold + 0.7 s fade on every watch seat, desktop and phone alike — the same collision #8535 moved the LINK pop off this row; logged in the README, not built (one ship per session). Ruled out by play, not filed: end table + restart flow, pause sheet + quit door, cup arm + leg 1, attract course cycling, watch seat + TAKE takeover, phone tap-to-start + stick + stall door, the drift chip (a state, not a dead chip), the off-course wall frames (the owned #8624 camera-seat saga).",
     "issues": [
       "#10747",
       "#10895",
       "#11002",
       "#11164",
-      "#11406"
+      "#11406",
+      "#11463"
     ]
   },
   "ArmorOptional": {

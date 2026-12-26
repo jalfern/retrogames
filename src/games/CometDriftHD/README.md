@@ -306,6 +306,37 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **OPEN — the race never says FINAL LAP: the biggest moment of a four-lap
+  race is a plate digit in a corner of the HUD.** Scout round 21 played as a
+  player — a full certified run to the end table, desktop and phone — and
+  measured the silence: crossing into lap 4/4 flips the LAP plate's digit and
+  rings the ordinary two-note lap chime, nothing more. Every other beat of
+  the race speaks in the game's own callout language — GO! at the start, the
+  lap chime, the gold `LINK xN!` pop, the zig and stall lesson bands, and a
+  dedicated gold bell when the drift ladder pays its top tier — but the last
+  lap, the lap a player steers with everything they have, arrives with no
+  announcement at all: no band, no call, no voice of its own. Neither twin
+  carries one (no FINAL/LAST LAP string exists anywhere in either game). A
+  player racing for the flag cannot tell the race is ending unless they were
+  already watching the plate. Fix needs: a FINAL LAP callout on the COMET lap
+  event that opens lap 4/4 — in the callout language, per-leg under the cup
+  (each leg is a fresh race), with a voice of its own and a proof in
+  cometdrifthdcheck that the window opens exactly once per race and never on
+  laps 1-3.
+- **OPEN — the WATCH toast is drawn over the LAP plate's course-name row for
+  its whole four-second hold.** Scout round 21, desktop 1280x720 and phone
+  390x844: seating the autopilot (Y, the attract's ▶ WATCH button, the TAKE
+  pill) raises the shared WatchToast at `top: calc(8rem + safe-area)` —
+  exactly the row the course name (SUNSET GULCH / DRY LAKE / …) and the BEST
+  line ride on — and the emerald band covers the course name for
+  TOAST_HOLD_MS 3500 plus a 700 ms fade on every watch seat. #8535 moved the
+  LINK pop off this very row for the same collision; the toast never moved.
+  A player who seats the watcher mid-race loses the one line of HUD that
+  names the circuit they are racing, for four seconds, every time. Fix needs:
+  seat the toast clear of the HUD row (WatchToast already takes a `style`
+  prop), or duck the course-name row while it is up — proved by a rect
+  overlap test in cometdrifthdcheck.
+
 - **CLOSED (#11406, forge slot c 2026-12-26 — scout round 20's own build):
   the gap panel measured a FINISHED kart — AHEAD climbed to nonsense for a
   last-place player.** Scout play as a player — a slow organic lap 1, then the
