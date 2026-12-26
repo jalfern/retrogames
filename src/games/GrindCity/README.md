@@ -18306,3 +18306,41 @@ or the wire injection.
 - **Why the clock is not the dial.** The chain asks speed and line, not the
   countdown (#11233 stands; the card keeps `time: 120` and its pinned
   `rev3,switch3,grab2` ids — the chain is the road to them, not a new ask).
+
+## THE CONTRACT TELLS THE TRUTH — #11578 (lane c, the rewind axis)
+
+**What was broken:** the contract's `snapshot()` packed whatever sim was on
+screen and `restore()` swallowed every rejection. In the attract lobby the
+cabinet never logs a word — it logs PLAYED ticks — so a lobby pack's log can
+only span zero, and `validRun`'s "the log spans the run from tick 0 — exact"
+gate rejects it. `resumeInto` returned false, `restore` handed back the
+untouched sim as if it had resumed, and the view sidecar repainted the coach
+and vis fields against the sim that never moved: every restore from the lobby
+(or any non-play screen, a tumble, a finished run) was a silent no-op. A QA
+session's snapshot-mutate-restore teleport read as "the contract is dead" —
+and the lobby is where a fresh page lands, so it was the FIRST thing anyone
+scripted would touch.
+
+**The fix — one law, both surfaces (`__game` and `__grindTest`):**
+`runPackable()` — a pack is only packable from a LIVE run (`!attractMode`,
+screen `'play'`, `phase 'play'`, not done/won). `snapshot()` refuses with
+`null` outside it — never a pack `validRun` would reject. `restore()` says
+whether the resume landed (`restored: true|false` on its return) and the
+sidecar lands only on the success it carries. The waiting line's own law is
+untouched: a live-run pack validates, resumes the exact tick, and
+restore-then-continue is the continuous line (grindcheck's #3470 legs; the
+wiring pin follows the honest shape, #11578's rows included).
+
+**The harness path the issue wanted:** `reset(seed)` + `step(pads, n)` is the
+script-friendly drop-in (the card-picker tap stays canvas-drawn and
+script-hostile, #8321's lobby law), and from a live run the issue's own repro
+works: snapshot → mutate `sim.x/z/y` → restore MOVES the rider — the
+viaduct-deck teleport a judge-distance sheet needs, reachable by script.
+
+**Browser legs:** `npm run grindrestcheck` (new, 16/16) — the lobby refuses
+on both surfaces, the live pack passes `validRun` imported from sim.js
+in-page, the mutate+restore teleport moves the rider, the exact-tick resume
+is hash-identical twice (#381), a rejected pack reports `restored:false`,
+leaves the sim untouched and does not land the sidecar; zero page errors.
+Prove-red: `const ok = true` in spec.restore reddens three rows (the
+teleport, the restored flag, the sidecar gate).
