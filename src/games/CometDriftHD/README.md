@@ -352,19 +352,28 @@ brain gate). See the GP README for the full seat design and mutant history.
   lap-1 crossing and paints through the 120 ticks of the 4/4 opening — plus
   six source pins and `--mutate-final`, which kills the draw gate and demands
   RED.
-- **OPEN — the WATCH toast is drawn over the LAP plate's course-name row for
-  its whole four-second hold.** Scout round 21, desktop 1280x720 and phone
-  390x844: seating the autopilot (Y, the attract's ▶ WATCH button, the TAKE
-  pill) raises the shared WatchToast at `top: calc(8rem + safe-area)` —
-  exactly the row the course name (SUNSET GULCH / DRY LAKE / …) and the BEST
-  line ride on — and the emerald band covers the course name for
-  TOAST_HOLD_MS 3500 plus a 700 ms fade on every watch seat. #8535 moved the
-  LINK pop off this very row for the same collision; the toast never moved.
-  A player who seats the watcher mid-race loses the one line of HUD that
-  names the circuit they are racing, for four seconds, every time. Fix needs:
-  seat the toast clear of the HUD row (WatchToast already takes a `style`
-  prop), or duck the course-name row while it is up — proved by a rect
-  overlap test in cometdrifthdcheck.
+- **CLOSED (#11480, forge slot e 2026-12-26 — scout round 21's gap, built by
+  the taker slot c yielded to): the WATCH toast was drawn over the LAP
+  plate's course-name row for its whole four-second hold.** Scout round 21,
+  desktop 1280x720 and phone 390x844: seating the autopilot (Y, the attract's
+  ▶ WATCH button, the TAKE pill) raised the shared WatchToast at
+  `top: calc(8rem + safe-area)` — exactly the row the course name
+  (SUNSET GULCH / DRY LAKE / …) and the BEST line ride on — and the emerald
+  band covered the course name for TOAST_HOLD_MS 3500 plus a 700 ms fade on
+  every watch seat. The fix keeps the announcement and gets out of the way
+  (#9684 FROGGER law): the toast seats below the contract minimap rect — the
+  #7910 right-column dock chain continues (pill → minimap → toast, same 8px
+  gap law #1653) — right-aligned to the minimap's inset, with `left:auto` +
+  `transform/translate: none` cancelling the shared centering. The seat
+  derives from the SAME rect the gates measure (`hudRects.mini`) and is
+  published only on change, so it cannot drift (#7910 one-geometry law); the
+  shared component's default never moves — every other game keeps its dock.
+  Proof: four source pins, and a rect-overlap browser leg on both viewports —
+  the toast's DOM rect vs the course-name (39u) and BEST (48u) row bands
+  derived from the same contract geometry, sampled three times inside the
+  3500 ms hold (no intersection; the row reads through the whole window; an
+  on-screen guard kills the off-screen vacuous pass) — plus `--mutate-toast`,
+  which folds the seat back to the shared 8rem dock and demands RED.
 
 - **CLOSED (#11406, forge slot c 2026-12-26 — scout round 20's own build):
   the gap panel measured a FINISHED kart — AHEAD climbed to nonsense for a
