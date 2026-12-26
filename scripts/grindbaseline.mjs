@@ -449,27 +449,33 @@ const SCAN = ({ seed, ticks, pat, chars }) => {
 }
 
 // #11346 — the per-run calibration, Node-side. The census window is physical
-// (shirt band + deck teal, full res); the THRESHOLD is measured per run. The
-// scan's per-tick subject counts (shirt+deck) are bimodal on any run whose
-// lens goes dark (occlusion, or a bailed tail like the yards run's): the
-// blank population reads ~0-2, the lit population 966+ on the game camera and
-// 35k+ on the judge one. The threshold seats in the widest ratio gap (>=8x,
-// geometric mean of its edges) — blank floor = the dark population's own max,
-// covered floor = the lit population's own min, both recorded into the
-// baseline so the row is auditable, not hoped. A run with no dark ticks has
-// no gap to seat in: the threshold rides the prior camera's calibration (the
-// judge lens records the same park's lighting first, and its dark ticks are
-// the known blank frames the window is proven on), else the floor of 4.
+// (shirt band + deck teal, full res); the THRESHOLD is measured per run and
+// per camera. The scan's per-tick counts are bimodal on any run whose lens
+// goes dark (occlusion, or a bailed tail like the yards run's) — BUT the dark
+// population is not all zeros: structure edges and board slivers in the shirt
+// band measured up to 3052 px on the yards run's dead tail (the shirt sliver
+// and the tumbling board ARE skater-adjacent), while the lit population
+// starts at 17546 on the judge lens and 515 on the game one. So the gap is
+// the largest ABSOLUTE jump that is also ratio-significant (hi-lo >= 4096 and
+// hi/lo >= 4, or lo = 0): a smooth lit distribution's noise jumps (hundreds)
+// never seat, and a real fragment→lit boundary (measured: 3052→17546) does.
+// The threshold seats at the geometric mean of its edges; blank floor = the
+// dark population's own measured max (fragments included — honest: the dark
+// population's worst case), covered floor = the lit population's own min, both
+// recorded into the baseline so the row is auditable, not hoped. A run with
+// no gap (a healthy ride, or the game camera which provably never tiles empty
+// ground) takes the floor of 4: its row then catches a frozen or dead canvas
+// (all-zero reads), not occlusion — there is none to catch.
 const CAL_FLOOR = 4
-const calibrate = (samples, priorThr) => {
+const calibrate = (samples) => {
     const v = samples.map((s) => s.shirt + s.deck)
     const sorted = v.slice().sort((a, b) => a - b)
     let gap = null
     for (let i = 0; i + 1 < sorted.length; i++) {
         const lo = sorted[i], hi = sorted[i + 1]
-        if (hi >= 8 && hi / Math.max(lo, 1) >= 8 && (!gap || hi / Math.max(lo, 1) > gap.hi / Math.max(gap.lo, 1))) gap = { lo, hi }
+        if (hi - lo >= 4096 && (lo === 0 || hi / lo >= 4) && (!gap || hi - lo > gap.hi - gap.lo)) gap = { lo, hi }
     }
-    const thr = gap ? Math.max(CAL_FLOOR, Math.round(Math.sqrt(gap.lo * gap.hi))) : (priorThr ?? CAL_FLOOR)
+    const thr = gap ? Math.max(CAL_FLOOR, Math.round(Math.sqrt(gap.lo * gap.hi))) : CAL_FLOOR
     const dark = v.filter((x) => x < thr)
     const lit = v.filter((x) => x >= thr)
     return {
@@ -713,12 +719,6 @@ const t0 = Date.now()
 const record = []
 try {
     for (const run of runs) {
-        // #11346: the judge lens records first and its dark ticks (occlusion /
-        // a bailed tail) are the run's known blank frames — the window is
-        // proven on them before the same window re-pins the game camera, so
-        // the game camera inherits the judge calibration when it has no gap
-        // of its own. Reset per run: parks do not share lighting.
-        let priorCal = null
         for (const cam of ['judge', 'game']) {
             // A fresh browser per recording: the single-process headless shell
             // on these nodes dies between page loads in one browser (#7780),
@@ -748,8 +748,11 @@ try {
                         try { await scanPage.close() } catch { /* shell already gone */ }
                         // #11346: seat the threshold in the scan's own gap — the
                         // blank floor is measured on the run's dark ticks before
-                        // the window re-pins this camera's marks.
-                        cal = calibrate(samples, priorCal ? priorCal.thr : null)
+                        // the window re-pins this camera's marks. Each camera
+                        // calibrates itself: the lenses frame the skater at
+                        // different scales (measured lit floors 515 game /
+                        // 17546 judge on the yards run).
+                        cal = calibrate(samples)
                         covered = samples.filter((s) => s.shirt + s.deck >= cal.thr).map((s) => s.i)
                     } finally {
                         try { await scanBrowser.close() } catch { /* shell already gone */ }
@@ -769,7 +772,6 @@ try {
                     try { await browser.close() } catch { /* single-process shell already gone */ }
                     browser = null
                     record.push({ id: run.id, cam, feature: run.feature, seed: run.seed, hashes: out.hashes, trace: out.trace, seen: out.seen })
-                    priorCal = cal
                     console.error(`  ${run.id}/${cam}: ${out.seen.grind} grind ticks, ${out.seen.flip} flip ticks, ${out.seen.airTicks} air ticks, ${out.seen.manualTicks} manual ticks (deepest MANUAL ${out.seen.deepManual}), max speed ${out.seen.maxSpeed}, ${out.reseats.filter((r) => r.moved).length}/12 marks re-seated onto a covered tick, subject ${out.subject.filter(Boolean).length}/12, census thr ${cal.thr} (blank floor ${cal.blankFloor}, covered floor ${cal.coveredFloor}, ${cal.darkTicks} dark ticks)`)
                     lastErr = null
                     break
