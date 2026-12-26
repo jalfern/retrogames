@@ -483,7 +483,7 @@ export default function CometDrift() {
         // the landmark that marks the line — each circuit grew its own; the
         // keystone carries the course name (#493). #502 item 2: the bowl's is
         // a start-finish timing gantry — a wide bridge, not a sandstone arch.
-        const gantryFor = (name) => {
+        const gantryFor = () => {
             const pal = paletteFor(COURSE.palette)
             const c = document.createElement('canvas'); c.width = 300; c.height = 170
             const x = c.getContext('2d'); x.imageSmoothingEnabled = false
@@ -508,7 +508,6 @@ export default function CometDrift() {
                 x.beginPath(); x.moveTo(bx + 40, 8); x.lineTo(bx, 18); x.stroke()
             }
             x.fillStyle = pal.rockDark; x.fillRect(6, 8, 4, 12); x.fillRect(290, 8, 4, 12)
-            x.fillStyle = pal.bone; drawText(x, name, 150, 26, pal.bone, 2, 'center')
             x.fillStyle = '#20242c'; x.fillRect(112, 34, 76, 22)
             x.strokeStyle = pal.outline; x.lineWidth = 2; x.strokeRect(112, 34, 76, 22)
             const lamps = ['#d03028', '#e0a030', '#30b048']
@@ -520,6 +519,31 @@ export default function CometDrift() {
                 }
             }
             flag(12); flag(283)
+            return c
+        }
+        // #11450 scout round 1: the course name rode the keystone/beam — the
+        // gantry's at sprite rows 16-25, the arch's at 20-29 — the first bands
+        // the projection lifts off the top of the frame as the landmark passes
+        // overhead, so every lap under it (attract and race alike) stranded
+        // half-glyphs on the sky (the scout's top-band crops caught SUNSET
+        // GULCH's arch mid-shear). The sign is its own sprite layer now:
+        // drawn right after the landmark at the same projection, and skipped
+        // the moment its glyph row would clip — it leaves whole or not at all,
+        // never in halves. Baselines stay per-landmark so the sign looks
+        // byte-identical while it is fully on screen; CREST row = baseline
+        // minus the 10-row cap at scale 2. Dune and windmill keep their names
+        // baked in — the dune writes its on the dune face (rows 59-70) and the
+        // windmill's on its pad (rows 156-166), both low in the sprite where
+        // the projection never shears them.
+        const crestCache = {}
+        const crestFor = (name, landmark) => {
+            const key = landmark + '|' + name
+            if (crestCache[key]) return crestCache[key]
+            const c = document.createElement('canvas'); c.width = 300; c.height = 170
+            const x = c.getContext('2d'); x.imageSmoothingEnabled = false
+            const pal = paletteFor(COURSE.palette)
+            x.fillStyle = pal.bone; drawText(x, name, 150, landmark === 'gantry' ? 26 : 30, pal.bone, 2, 'center')
+            crestCache[key] = c
             return c
         }
         // #511 item 3: CORKSCOMB's line structure is the dune itself — the
@@ -593,7 +617,7 @@ export default function CometDrift() {
         }
         const archFor = (name) => {
             if (archCache[name]) return archCache[name]
-            if (COURSE.landmark === 'gantry') { archCache[name] = gantryFor(name); return archCache[name] }
+            if (COURSE.landmark === 'gantry') { archCache[name] = gantryFor(); return archCache[name] }
             if (COURSE.landmark === 'dune') { archCache[name] = duneFor(name); return archCache[name] }
             if (COURSE.landmark === 'windmill') { archCache[name] = windmillFor(name); return archCache[name] }
             const pal = paletteFor(COURSE.palette)
@@ -621,7 +645,8 @@ export default function CometDrift() {
             // the keystone
             x.fillStyle = pal.rockLight; x.fillRect(138, 12, 24, 26)
             x.strokeStyle = pal.outline; x.lineWidth = 1.6; x.strokeRect(138, 12, 24, 26)
-            x.fillStyle = pal.bone; drawText(x, name, 150, 30, pal.bone, 2, 'center')
+            // #11450: the keystone name left the sprite for its own crest layer
+            // (crestFor) so it can leave whole instead of shearing in half.
             archCache[name] = c
             return c
         }
@@ -831,6 +856,12 @@ export default function CometDrift() {
             }
             const s0 = T.pts[0]
             items.push({ x: s0.x, y: s0.y, a: 0, img: archFor(COURSE.short), w: 300, h: 170, elev: s0.h || 0 })
+            // #11450: the keystone sign rides as its own layer at the same
+            // projection — arch and gantry only (see crestFor for why dune and
+            // windmill keep theirs baked in).
+            if (COURSE.landmark === 'gantry' || COURSE.landmark === 'arch') {
+                items.push({ x: s0.x, y: s0.y, a: 0, img: crestFor(COURSE.short, COURSE.landmark), w: 300, h: 170, elev: s0.h || 0, crest: true, crestTop: COURSE.landmark === 'gantry' ? 16 : 20 })
+            }
             for (const w of buildWalls()) items.push(w)
             items.sort((a, b) => {
                 const fa = a.kind === 'w' ? a.f : project(a.x, a.y).f
@@ -851,9 +882,16 @@ export default function CometDrift() {
                 // so the road ahead stays readable during contact racing.
                 const rv = it.o ? rivalViewFx(h, H) : { s: 1, alpha: 1 }
                 w *= rv.s; h *= rv.s
-                ctx.globalAlpha = 0.22 * rv.alpha
-                ctx.fillStyle = '#000'
-                ctx.fillRect(sx - w / 2, sy - 3 * s, w, 6 * s)
+                // #11450: the crest layer leaves WHOLE before its glyph row
+                // would clip off the top of the frame (the stranded half-glyphs
+                // under the gantry/arch). It carries no shadow of its own — the
+                // landmark body beneath already sits on the ground ellipse.
+                if (it.crest && sy - h + (it.crestTop * h) / 170 < 0) continue
+                if (!it.crest) {
+                    ctx.globalAlpha = 0.22 * rv.alpha
+                    ctx.fillStyle = '#000'
+                    ctx.fillRect(sx - w / 2, sy - 3 * s, w, 6 * s)
+                }
                 ctx.globalAlpha = rv.alpha
                 ctx.save()
                 ctx.translate(sx, sy - h / 2)

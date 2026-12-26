@@ -1201,6 +1201,11 @@ const fontIntegrity = async () => {
     check('font: the twenty-six letters are all distinct glyphs', new Set(letters).size === 26)
     check('font: textW measures a string (advance = glyph + one-cell gap)', typeof textW === 'function' && textW('123', 2) === (3 * 4 - 1) * 2, `${textW('123', 2)}`)
     check('font: drawText is exported and callable', typeof drawText === 'function')
+    // #11450 scout round 1: the shared WATCH attract hint reads `Y — WATCH THE
+    // PROVEN ROUTE`; without an em-dash cell the glyph fell through to space and
+    // the hint printed with a blank gap mid-word on half of the alternation.
+    check('#11450: the font has an em-dash cell, drawn as the mid-row dash (#11450)',
+        Array.isArray(g('—')) && g('—').length === CH && g('—').join('|') === g('-').join('|'))
 }
 
 const hudUsesOwnFont = () => {
@@ -1209,6 +1214,30 @@ const hudUsesOwnFont = () => {
     check('index.jsx: no raw ctx.fillText (every glyph routes through the own font)', !/\.fillText\(/.test(src))
     check('index.jsx: imports drawText from the game font module', /import\s*\{[^}]*\bdrawText\b[^}]*\}\s*from\s*'\.\/font\.js'/.test(src))
     check('index.jsx: the POS/positional HUD draws via drawText', /drawText\(ctx,\s*'POS'/.test(src) && /drawText\(ctx,\s*`\$\{P\.place\}/.test(src))
+}
+
+// #11450 scout round 1 — the keystone sign leaves whole. The gantry's beam name
+// (sprite rows 16-25) and the arch's keystone name (rows 20-29) were the first
+// bands the projection lifted off the top of the frame as the landmark passed
+// overhead: half-glyphs stranded on the sky every lap. They ride as their own
+// sprite layer now and skip the frame the moment their glyph row would clip.
+// Source-level pins: the look lives in the sprite paint, and a mutant that
+// re-bakes the name into the gantry/arch sprite signs for itself nowhere else.
+const crestSignLaw = () => {
+    const src = readFileSync(IDXJS, 'utf8')
+    check('#11450: the gantry and arch sprites no longer bake the course name (source pin)',
+        !/drawText\(x, name, 150, 26/.test(src) && !/drawText\(x, name, 150, 30/.test(src))
+    check('#11450: the crest is its own cached sprite layer, per-landmark baseline kept (source pin)',
+        /const crestFor = \(name, landmark\)/.test(src) && /landmark === 'gantry' \? 26 : 30/.test(src))
+    check('#11450: the crest rides only where the name shears — gantry and arch (source pin)',
+        /COURSE\.landmark === 'gantry' \|\| COURSE\.landmark === 'arch'/.test(src)
+        && /crest: true, crestTop: COURSE\.landmark === 'gantry' \? 16 : 20/.test(src))
+    check('#11450: the draw loop skips the crest once its glyph row would clip (source pin)',
+        /it\.crest && sy - h \+ \(it\.crestTop \* h\) \/ 170 < 0\) continue/.test(src))
+    // counter-pin: the dune writes its name on the dune face and the windmill's
+    // on its pad — both low in the sprite, never sheared; they stay baked in.
+    check('#11450: dune and windmill keep their names baked in (counter-pin)',
+        /drawText\(x, name, 128, 71/.test(src) && /drawText\(x, name, 150, 166/.test(src))
 }
 
 // #6483 art pass — the wall face is hard strata, not a smooth wash. The pins
@@ -1232,6 +1261,7 @@ const wallStrataBands = () => {
 
 await fontIntegrity()
 hudUsesOwnFont()
+crestSignLaw()
 wallStrataBands()
 
 // #530 item 5 — the sprite height-anchor law and its wiring. spriteFootShift
