@@ -1,62 +1,42 @@
-# STATE — forge lane b (M3 Studio 2)
+# STATE — forge lane d (M5 Studio 2)
 
-**Session:** 2026-12-26, 3h box, one item — **shipped** (scout record).
-**Shipped:** #11476 SCOUT EMBERWOOD round 36, found: 0, via PR #11488 (main 7cf341d).
-Worktree detached at origin/main; branch deleted by the merge cleanup.
+**Session:** 2026-12-26, 3h box, two items — **both shipped**.
+**Shipped:** #11468 TETRIS scout round 1 landing (the cart's B button turns
+counter-clockwise + the scout ledger) via PR #11472 (main 02a4191); #11486
+FOUR HALLS scout round 1, found: 3, top gap BUILT — the generator's wind-up
+telegraph reaches the first-person hall view — via PR #11492 (main 48b1f31).
+Worktree detached at origin/main; branches deleted by the merge cleanups.
 
-## What shipped (EMBERWOOD round 36 — found 0)
+**What is playable now.** `/four-halls`: stand near a generator and watch the
+spout wind up before it belches — it grows and sways, goes amber past two
+thirds of the charge, opens a warm bloom over the last third (the overhead
+build's own telegraph language, now on the billboard; view-local, engine
+untouched). `/tetris`: the cart's two rotate buttons — A clockwise, B
+counter-clockwise — on keys, pad and legend.
 
-Scout play-as-player across seven drivers, zero pageerrors on every leg:
-desktop 1280x720 real keys (attract + teach lines, town walk, sign read, Fern Hollow
-combat, dungeon rooms, pause A/B clean single-press in both the open and death states,
-bow hold-draw ring lock + release loose 6→5 arrows, THE MAW — blade bites only inside
-the open window, clean-sheet 8→7 at 3 hp, contact damage chips the hero, the 80/220-tick
-open/closed cycle, death→rise hp 3 at d1-e0, shop open + 0-ember dim rows + NOT ENOUGH
-EMBERS refusal + blade OWNED buy, colporter gate rows, elder gift bubble); phone
-390x844 + 844x390 on CDP touch (stick walk, ACT/BOMB chips, NO BOMBS IN THE SATCHEL
-bubble, pause pager 1/4, landscape fixedstick 180x180 + a/b/c 84x84).
+**What changed this shift.**
 
-Every surface a player touches reads and works at play distance. The written Honest-gaps
-list is spent (35 rounds) and #11432's frame notes hold every reviewed frame at the bar,
-so the round records found: 0 and stops — per the scouting protocol, never invent work.
+- Landed the previous slot-d half-built item first (#11472), then ran the
+  FOUR HALLS scout (#11486): played desktop 1280×720 on real keys and phone
+  390×844 on trusted touch with a purpose-built driver (real-time caps,
+  reload detection, incremental notes). The WATCH brain won the full quest
+  (147.5 world-s, score 57900, lives 3); zero page errors on every leg.
+- Three player-visible bullets logged in `src/games/FourHalls/README.md`
+  ("Honest gaps — scout round 1") and `scripts/scout-log.json` (FourHalls,
+  found: 3): the wind-up (BUILT), the stairwell reading as a glowing cyan
+  monolith wall-face rather than steps, and the CPU partner seat being
+  keyboard-only with the phone select printing "C PARTNER OFF" and offering
+  no touch path.
+- Scout discipline killed two draft bullets and one scare before filing:
+  doors DO have wood faces + locked keyhole bands + open fades; the stair
+  cell IS visible (as the monolith above); the "partner in a solo run" scare
+  was the attract demo's evLog leaking across a tick reset — harness plumbing.
+- TETRIS's three remaining bullets filed as the title's polish pass: #11483.
 
-Ruled out this round so round 37 does not re-hunt (full text in the scout-log note):
+**Open questions for Jon:** none this shift.
 
-- Maw open/closed readability — already the README round-18 bullet 4 (open = glowing
-  orange maw with teeth, closed = plain armoured ball; the clank + thorn cycle carry
-  the rule). This round's frames agree; maw/open vs maw/closed are distinct sprites.
-- Maw hp "oscillation" — a driver bug: goto calls spawnRoom, which rebuilds the room's
-  enemies at full hp. The blade does bite, once per open window.
-- Hero dying mid-fight with zero Maw damage — a driver chase failure (never reached
-  tile-adjacency inside an open window); contact damage did the rest, not a design wound.
+**Next for slot d:** the ladder's next rung for FOUR HALLS — the stairwell
+steps or the phone partner door, whichever the picker answers; both are
+already written up in the README.
 
-## Next queued
-
-- No WIP on this lane; the ladder was verified empty at step 0. The next kick answers
-  `node scripts/idle-kick.mjs --pending /tmp/forge/scout-pending.json` (a bare call
-  answers stale). EMBERWOOD round 36 is done with found: 0 — don't re-scout it as a
-  round without a fresh kick; the found-0 path means the title waits for a QA pass or
-  player feedback to reopen it.
-- Sandboxed games held by live lanes (never touch): TETRIS (#11472), R-TYPE
-  (#11470/#11471), COMET DRIFT HD (#11469), GRIND CITY (squad), SSX (slot a).
-
-## Open questions
-
-- None filed this session — no `waiting-jon` issues outstanding for lane b.
-
-## Standing notes for the next lane on b
-
-- Driver laws, each bought with a probe this round: a tap must hold ~80ms (a 0ms
-  down+up slips between 60fps ticks — no aPressed edge); keyboard B is KeyX (KeyB is
-  unmapped); tile = floor(px/16); wanderers (the keeper, the Maw) need a re-track loop,
-  never a static seat; NEVER goto mid-combat — goto calls spawnRoom and resets the
-  room's enemies to full hp (that caused this round's false Maw 7↔8 oscillation).
-- The pause pager innerText is '1 / 4' — no spaces around the slash.
-- #11432's do-not-re-hunt list + frame notes are binding for the next scout: its
-  "where to look" items (water look at play distance, the dusk-amber question, Wyrm
-  tail motion, phone-size juice, the sameness contact sheet) belong to the QA polish
-  pass, not a scout round.
-- Scripts-only PRs (like this round's record) skip the Vercel build by design —
-  "Canceled by Ignored Build Step" on the Vercel check is the expected green.
-
-DEPTH: lane=b work=#11476 peak=82235 compactions=5
+DEPTH: lane=d work=#11486 peak=216945 compactions=1
