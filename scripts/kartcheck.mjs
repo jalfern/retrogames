@@ -12,7 +12,7 @@
 // a check that cannot fail is a check that is not watching.
 
 import { readFileSync, writeFileSync } from 'node:fs'
-import { TRACK, BOOSTS, BOXES, SLICKS, CHECKPOINTS, surfaceAt } from '../src/games/MarioKart/track.js'
+import { TRACK, COURSES, DONUT, BOOSTS, BOXES, SLICKS, CHECKPOINTS, surfaceAt } from '../src/games/MarioKart/track.js'
 import { makeGame, step, stateHash, fmtTime, CFG, CCS } from '../src/games/MarioKart/sim.js'
 import { decide } from '../src/games/MarioKart/planner.js'
 import { SNES, KART, buildSky, grainShift } from '../src/games/MarioKart/art.js'
@@ -72,8 +72,87 @@ check('every slick’s stain fits inside the road', slickSpill === 0)
 check('the circuit carries four oil slicks', SLICKS.length === 4)
 check('no slick before the first corner’s exit (the launch zone stays clean)', SLICKS.every((s) => s.s > T.len * 0.2))
 
+// #11343: course two is audited by the SAME laws before anyone drives on it.
+// A second course that evades the first course's audit is not a second
+// course, it is a bug with a palette.
+console.log('— course two: DONUT PLAINS 1 (the same data audit) —')
+{
+    const D = DONUT
+    let dMinR = Infinity; let dMinI = 0
+    for (let i = 0; i < D.N; i++) {
+        const k = Math.abs(D.pts[i].k)
+        if (k > 1e-9 && 1 / k < dMinR) { dMinR = 1 / k; dMinI = i }
+    }
+    check('DONUT drivable: min radius >= 200 (flat-out at top speed)', dMinR >= 200, `minR ${dMinR.toFixed(0)} at s=${D.pts[dMinI].s.toFixed(0)}`)
+
+    const dHALF = D.WALL_R + 16
+    let dCross = 0
+    for (let i = 0; i < D.N; i += 2) {
+        for (let j = 0; j < D.N; j += 2) {
+            if (i === j) continue
+            let arc = Math.abs(D.pts[j].s - D.pts[i].s)
+            arc = Math.min(arc, D.len - arc)
+            if (arc < 750) continue
+            const A = D.pts[i]; const B = D.pts[j]
+            if (Math.hypot(A.x - B.x, A.y - B.y) > dHALF * 2 + 40) continue
+            const ax = Math.cos(A.a + Math.PI / 2); const ay = Math.sin(A.a + Math.PI / 2)
+            const bx = Math.cos(B.a + Math.PI / 2); const by = Math.sin(B.a + Math.PI / 2)
+            const x1 = A.x - ax * dHALF, y1 = A.y - ay * dHALF, x2 = A.x + ax * dHALF, y2 = A.y + ay * dHALF
+            const x3 = B.x - bx * dHALF, y3 = B.y - by * dHALF, x4 = B.x + bx * dHALF, y4 = B.y + by * dHALF
+            const ccw = (px, py, qx, qy, rx, ry) => (rx - px) * (qy - py) - (qx - px) * (ry - py)
+            if (ccw(x1, y1, x2, y2, x3, y3) * ccw(x1, y1, x2, y2, x4, y4) < 0 &&
+                ccw(x3, y3, x4, y4, x1, y1) * ccw(x3, y3, x4, y4, x2, y2) < 0) dCross++
+        }
+    }
+    check('DONUT road never crosses itself', dCross === 0, `${dCross} crossings`)
+    check('DONUT carries 4 checkpoint gates', D.CHECKPOINTS.length === 4)
+
+    const dOffBoost = D.BOOSTS.filter((b) => D.surfaceAt(b.x, b.y, b.i).surf !== 'road').length
+    check('DONUT: every dash panel on asphalt', dOffBoost === 0)
+    const dOffBox = D.BOXES.filter((b) => D.surfaceAt(b.x, b.y, -1).surf !== 'road').length
+    check('DONUT: every item box on asphalt', dOffBox === 0)
+    const dOffSlick = D.SLICKS.filter((s) => D.surfaceAt(s.x, s.y, s.i).surf !== 'road').length
+    check('DONUT: every oil slick on asphalt', dOffSlick === 0)
+    const dSpill = D.SLICKS.filter((s) => Math.abs(s.lat) + s.r > D.ROAD_R).length
+    check('DONUT: every slick’s stain fits inside the road', dSpill === 0)
+    check('DONUT carries four oil slicks', D.SLICKS.length === 4)
+    check('DONUT: no slick before the first corner’s exit', D.SLICKS.every((s) => s.s > D.len * 0.2))
+    const dScen = D.SCENERY.filter((sc) => { const s = D.surfaceAt(sc.x, sc.y, -1).surf; return s === 'road' || s === 'kerb' }).length
+    check('DONUT: scenery never stands on the road or kerb', dScen === 0, `${dScen} offenders`)
+
+    // the river is this course's signature — and it is DATA, render-only:
+    // MARIO carries no band, DONUT's start gate stands clear of the water,
+    // and the centerline crosses the band on exactly two bridges (one per
+    // side), each bridge crossing both banks once.
+    check('DONUT carries a river band; MARIO does not', !!D.river && !TRACK.river, D.river ? `y ${D.river.y0}-${D.river.y1}` : 'none')
+    check('DONUT: the start gate stands clear of the river',
+        D.pts[0].y < D.river.y0 - D.WALL_R || D.pts[0].y > D.river.y1 + D.WALL_R, `start y ${D.pts[0].y.toFixed(0)}`)
+    let e0 = 0; let e1 = 0
+    for (let i = 0; i < D.N; i++) {
+        const a = D.pts[i].y; const b = D.pts[(i + 1) % D.N].y
+        if ((a - D.river.y0) * (b - D.river.y0) < 0) e0++
+        if ((a - D.river.y1) * (b - D.river.y1) < 0) e1++
+    }
+    check('DONUT: the river is crossed on exactly two bridges', e0 === 2 && e1 === 2, `${e0} north-bank / ${e1} south-bank crossings`)
+
+    // identity laws: the second course is its own race, and the franchise
+    // law survives the repaint — the road stays grey (#226) while the plains
+    // get their own greens and the fence gets white.
+    // (the two centerlines sample at different counts — compare the overlap)
+    const dN = Math.min(D.N, TRACK.N)
+    const shared = D.pts.slice(0, dN).filter((p, i) => Math.abs(p.x - TRACK.pts[i].x) < 1 && Math.abs(p.y - TRACK.pts[i].y) < 1).length
+    check('DONUT is its own race (centerline differs from MARIO)', shared < dN * 0.5, `${shared}/${dN} shared samples`)
+    const dpal = { ...SNES, ...(D.palette || {}) }
+    check('DONUT: the road stays grey (#226 franchise law)', isGrey(dpal.road) && dpal.road === SNES.road, dpal.road)
+    check('DONUT: its own greens and a white fence', dpal.grass !== SNES.grass && dpal.barrier !== SNES.barrier && dpal.barrierTop !== SNES.barrierTop,
+        `${dpal.grass} / ${dpal.barrier}`)
+    check('the arcade carries two courses', COURSES.length === 2 && COURSES[0] === TRACK && COURSES[1] === DONUT)
+}
+
 const race = (opts = {}) => {
-    const g = makeGame()
+    // #11343: the same autopilot races whichever course is asked for; the
+    // default IS the proven MARIO stream (makeGame() with no arguments)
+    const g = makeGame(opts.cc ?? 1, opts.course || TRACK)
     if (opts.noBoxes) g.boxes = []
     let t = 0
     while (!g.end && t < 60 * 150) { step(g, decide(g)); t++ }
@@ -90,6 +169,21 @@ check('five clean laps recorded', P.lapTimes.length === 5 && P.lapTimes.every((x
 const slack = race({ noBoxes: true })
 check('slack: still wins with ZERO item boxes', slack.g.end === 'win' && slack.g.karts[0].place === 1,
     `${slack.g.end} in ${fmtTime(slack.g.karts[0].finishT)}`)
+
+// #11343: the second course is won by the SAME brain — decide(g) reads the
+// course off g.trk, so a win here is the proof that the course factory and
+// the planner agree, not a second planner wearing Mario's hat.
+console.log('— course two: DONUT PLAINS 1 (the same autopilot wins) —')
+{
+    const dg = race({ course: DONUT })
+    const dP = dg.g.karts[0]
+    check('autopilot WINS the DONUT PLAINS 1 GP', dg.g.end === 'win' && dP.place === 1 && dP.lap === 5,
+        `${dg.g.end} place ${dP.place} in ${fmtTime(dP.finishT)}`)
+    check('DONUT race length sane (50-150 s)', dP.finishT > 60 * 50 && dP.finishT < 60 * 150, fmtTime(dP.finishT))
+    const dSlack = race({ course: DONUT, noBoxes: true })
+    check('DONUT slack: still wins with ZERO item boxes', dSlack.g.end === 'win' && dSlack.g.karts[0].place === 1,
+        `${dSlack.g.end} in ${fmtTime(dSlack.g.karts[0].finishT)}`)
+}
 
 console.log('— the pack (it must be a RACE, not a victory lap) —')
 // the launch-bearing bug #197 caught: CPUs aiming 70 degrees sideways at
@@ -1208,6 +1302,11 @@ console.log('— determinism —')
 const a = race(); const b = race()
 check('same race twice, hash for hash', stateHash(a.g) === stateHash(b.g) && a.g.karts[0].finishT === b.g.karts[0].finishT,
     `${stateHash(a.g)} ${fmtTime(a.g.karts[0].finishT)} vs ${stateHash(b.g)} ${fmtTime(b.g.karts[0].finishT)}`)
+// #11343: the second course is deterministic too — two games on DONUT never
+// see each other's asphalt, and neither drifts from itself.
+const da = race({ course: DONUT }); const db = race({ course: DONUT })
+check('DONUT: same race twice, hash for hash', stateHash(da.g) === stateHash(db.g) && da.g.karts[0].finishT === db.g.karts[0].finishT,
+    `${stateHash(da.g)} ${fmtTime(da.g.karts[0].finishT)} vs ${stateHash(db.g)} ${fmtTime(db.g.karts[0].finishT)}`)
 
 if (process.argv.includes('--mutate')) {
     console.log('— mutant: checkpoint gate must NOT be free —')
