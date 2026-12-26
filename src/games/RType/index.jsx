@@ -11,8 +11,8 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, seedFromQuery, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
-import { W, H, STAGE_END, STAGE_END2, STAGE_END3, HEAT_AT, POD, OPT, DUEL, makeGame, step, demoPad, stateHash, shieldOn, shieldOnAt, enableCoop, escalate, continueRun, spawnCrawler, FINALE, openPortal, snakeParts, cystParts } from './sim.js'
-import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawMsl, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawCyst, drawWarship, drawCompiler, drawBellmite, drawDops, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue, drawGond, drawCrawler, drawPortal, drawBlast, drawCrystalBolt } from './art.js'
+import { W, H, STAGE_END, STAGE_END2, STAGE_END3, STAGE_END4, HEAT_AT, POD, OPT, DUEL, makeGame, step, demoPad, stateHash, shieldOn, shieldOnAt, enableCoop, escalate, continueRun, spawnCrawler, FINALE, openPortal, snakeParts, cystParts } from './sim.js'
+import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawMsl, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawCyst, drawWarship, drawCompiler, drawBellmite, drawDops, drawBronco, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue, drawGond, drawCrawler, drawPortal, drawBlast, drawCrystalBolt } from './art.js'
 
 const SIM_MS = 1000 / 60
 const HS_KEY = 'r-type:hiscore'
@@ -319,6 +319,24 @@ export default function RType() {
             dopsdie: () => { audioController.playSweep(180, 30, 0.5, 'sawtooth', 0.12); audioController.playNoise(0.25, 0.07); shake = Math.max(shake, 4) },
             dopsclear: () => { audioController.playSweep(150, 14, 1.4, 'sawtooth', 0.2); audioController.playNoise(0.6, 0.12); shake = Math.max(shake, 10) },
             dopstimeout: () => { audioController.playTone(932, 0.12, 'square', 0.09); audioController.playTone(1244, 0.18, 'square', 0.09, 0.12) },
+            // #11116 stage 6 — the mass at the station: the arrival is a deeper
+            // iron settling than the wave's (the mass is bigger, the road shorter
+            // to its end). The flare is the shutter's rising grind; the open a
+            // mechanical latch-and-hiss (the kill window's invitation); the hide
+            // its dull thunk. The fire a descending three-round burst — the fan's
+            // own shape. The chaff a light bright tick (scrap shredding); the
+            // hurt the plate's flinch; the die the longest fall at the road's
+            // end; the give-up a slow dark descent — surrender, not the timeout's
+            // bright latch.
+            broncoarrive: () => { audioController.playSweep(22, 54, 1.6, 'sawtooth', 0.17); audioController.playTone(36, 1.3, 'triangle', 0.09); audioController.playNoise(0.5, 0.06); shake = Math.max(shake, 4) },
+            broncoflare: () => { audioController.playSweep(56, 180, 0.4, 'sawtooth', 0.1); audioController.playNoise(0.08, 0.05) },
+            broncoopen: () => { audioController.playTone(88, 0.1, 'square', 0.1); audioController.playTone(132, 0.14, 'square', 0.08, 0.06); audioController.playNoise(0.12, 0.04) },
+            broncohide: () => { audioController.playTone(64, 0.12, 'square', 0.09); audioController.playNoise(0.08, 0.04) },
+            broncofire: () => { audioController.playTone(232, 0.06, 'square', 0.09); audioController.playTone(174, 0.06, 'square', 0.08, 0.05); audioController.playTone(116, 0.08, 'square', 0.07, 0.1) },
+            bronchit: () => { audioController.playTone(420, 0.04, 'square', 0.07); audioController.playNoise(0.03, 0.03) },
+            broncohit: () => audioController.playTone(110, 0.07, 'square', 0.09),
+            broncodie: () => { audioController.playSweep(160, 26, 0.6, 'sawtooth', 0.13); audioController.playNoise(0.3, 0.08); shake = Math.max(shake, 5) },
+            broncogiveup: () => { audioController.playSweep(300, 70, 0.5, 'triangle', 0.1); audioController.playTone(98, 0.3, 'triangle', 0.08, 0.2) },
             // #9199 the wound beyond the gate: its rise is slower and deeper
             // than the walker's arrival — a mass waking, not a machine walking
             // in. Its rage is a fast dissonant pulse over the enrage's shape.
@@ -563,6 +581,7 @@ export default function RType() {
             if (gs.compiler) drawCompiler(ctx, gs.compiler, gs.camX, gs.tick, gs.fireMul) // #11116: the hidden road's escalator — the stack on leg 3 past loop 0
             if (gs.bellmite) drawBellmite(ctx, gs.bellmite, gs.camX, gs.tick) // #11116 stage 4: the heart's guard — the erratic mass on the finale approach
             if (gs.dops) drawDops(ctx, gs.dops, gs.camX, gs.tick) // #11116 stage 5: the loop's leg-1 gate — the hulking cubes on their authored columns
+            if (gs.bronco) drawBronco(ctx, gs.bronco, gs.camX, gs.tick) // #11116 stage 6: the road's clear — the mass at the station, the chutes' rain, the boxes' heavy fall
             for (const e of gs.enemies) {
                 if (e.kind === 'hullseg') drawSeg(ctx, e, gs.camX)
             }
@@ -975,6 +994,14 @@ export default function RType() {
                     p5phase: gs.dops && gs.dops.cubes.find((c) => c.hp > 0) ? gs.dops.cubes.find((c) => c.hp > 0).phase : '',
                     p5hp: gs.dops && gs.dops.cubes.find((c) => c.hp > 0) ? gs.dops.cubes.find((c) => c.hp > 0).hp : -1,
                     p5dying: gs.dops ? gs.dops.dyingT : 0, p5t: gs.dops ? gs.dops.t : -1,
+                    // #11116 stage 6 — the road's clear: is the mass on the
+                    // field, which beat the shutter holds, how much flesh is
+                    // left, what the rain carries
+                    p6: gs.bronco ? 'live' : 0, p6hp: gs.bronco ? gs.bronco.hp : -1,
+                    p6phase: gs.bronco ? gs.bronco.phase : '', p6t: gs.bronco ? gs.bronco.t : -1,
+                    p6trash: gs.bronco ? gs.bronco.trash.length : -1,
+                    p6boxes: gs.bronco ? gs.bronco.boxes.length : -1,
+                    p6dying: gs.bronco ? gs.bronco.dyingT : 0,
                     // #9199 — the mass beyond the gate: is it awake, which verb
                     // it holds, what the rotation has turned to
                     p3beyond: gs.dobk && gs.dobk.beyond ? 1 : 0,
@@ -1070,6 +1097,12 @@ export default function RType() {
                     // Phase-1 byte for byte. The hp knob winds every cube's hearts
                     // for the tiers/kill laws.
                     if (opts.toDops) { gs.p1 = null; gs.p2 = null; gs.enemies = gs.enemies.filter((e) => e.on !== 'p1' && e.on !== 'p2'); gs.bullets.length = 0; gs.missiles.length = 0; gs.camLock = false; gs.leg = 1; gs.camX = STAGE_END; gs.legAt = gs.tick; step(gs, { left: false, right: false, up: false, down: false, a: false, b: false }) }
+                    // #11116 stage 6 — the mass's fixture: rolls leg 4's lock on
+                    // the TAKEN road (route 0 never sees this door); the scroll
+                    // end answers with Bronco, the road's clear. The hp knob winds
+                    // the mass's hearts for the tiers/kill laws.
+                    if (opts.toBronco) { gs.p1 = null; gs.p2 = null; gs.enemies = gs.enemies.filter((e) => e.on !== 'p1' && e.on !== 'p2'); gs.bullets.length = 0; gs.missiles.length = 0; gs.camLock = false; gs.leg = 4; gs.route = 1; gs.camX = STAGE_END4; gs.legAt = gs.tick; step(gs, { left: false, right: false, up: false, down: false, a: false, b: false }) }
+                    if (typeof opts.broncoHp === 'number' && gs.bronco) gs.bronco.hp = opts.broncoHp
                     if (typeof opts.dopsHp === 'number' && gs.dops) for (const c of gs.dops.cubes) c.hp = opts.dopsHp
                     if (typeof opts.bellmiteHp === 'number' && gs.bellmite) gs.bellmite.hp = opts.bellmiteHp
                     if (opts.compilerCore && gs.compiler) { gs.compiler.top.hp = 0; gs.compiler.mid.hp = 0; step(gs, { left: false, right: false, up: false, down: false, a: false, b: false }) } // #11116: the last weak point exposed — the cascade's final door (top+mid down, belly standing), for QA legs and shots
@@ -1174,6 +1207,7 @@ export default function RType() {
                     { label: 'TO COMPILER', run: () => { if (screen !== 'play') window.__rTest.start(); window.__rTest.setup({ loop: 1, route: 1, toDobk: true, inv: 999999 }); return 'the hidden road’s escalator — the stack takes the gate past loop 0' } }, // #11116: the loop’s leg-3 gate on the taken road is the Compiler, not the walker
                     { label: 'TO BELLMITE', run: () => { if (screen !== 'play') window.__rTest.start(); window.__rTest.setup({ loop: 3, toBellmite: true, inv: 999999 }); return "the finale approach — the heart's guard roams the locked field" } }, // #11116 stage 4: at the cap loop the leg-3 approach is guarded, not walked
                     { label: 'TO DOPS', run: () => { if (screen !== 'play') window.__rTest.start(); window.__rTest.setup({ loop: 1, toDops: true, inv: 999999 }); return 'the loop’s leg-1 gate — the hulking cubes drop their authored columns' } }, // #11116 stage 5: at the loop the opening stage’s gate is the Dops Rush, not the maw
+                    { label: 'TO BRONCO', run: () => { if (screen !== 'play') window.__rTest.start(); window.__rTest.setup({ loop: 1, toBronco: true, inv: 999999 }); return 'the second road’s clear — the mass at the station, the chutes coming down' } }, // #11116 stage 6: the road’s end is guarded — Bronco, the last stage of the roster
                     { label: 'TO FINALE', run: () => { window.__rTest.setup({ loop: 3, toDobk: true, dobkDie: true, inv: 999999 }); return 'the final heart stops — the curtain rises' } }, // #7372 item 4
                     { label: 'DOBK MAW', run: () => { if (!gs.dobk) return 'no tank on screen — TO DOBK first'; window.__rTest.setup({ openDobk: true }); return 'the maw hangs open' } },
                     { label: 'DOBK WHIP', run: () => { if (!gs.dobk) return 'no tank on screen — TO DOBK first'; window.__rTest.setup({ plantDobk: true, whipDobk: true }); return 'the tail cocks high — hover forward of the impact column and it cannot reach you' } }, // #10195

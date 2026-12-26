@@ -5,7 +5,7 @@
 // S.E.E.D. force pod: a rotating cyan energy ball with a blue capsule seed.
 // Everything generated in code; nothing borrowed. 320x224, no smoothing.
 
-import { W, H, FIELD_TOP, FIELD_BOT, POD, CORE_Y, DOBK, snakeParts, CYST, CYST_SNAKE, WARSHIP, COMPILER, BELLMITE, bellmitePos, cystParts, cystRockEdge, DUEL, FINALE, GOND, PORTAL, CFG } from './sim.js'
+import { W, H, FIELD_TOP, FIELD_BOT, POD, CORE_Y, DOBK, snakeParts, CYST, CYST_SNAKE, WARSHIP, COMPILER, BELLMITE, BRONCO, bellmitePos, cystParts, cystRockEdge, DUEL, FINALE, GOND, PORTAL, CFG } from './sim.js'
 
 // #7730 — seat two is keyboard-only by design (Jon's rule: no second
 // on-screen pad), and a phone has no WASD to teach. The mid-run drop-in
@@ -2816,6 +2816,167 @@ export function drawDops(ctx, dops, camX, tick) {
             ctx.fillStyle = P.flash
             ctx.fillRect(x - s, y - s, s * 2, s * 2)
         }
+    }
+}
+
+// ---------------------------------------------------------------- BRONCO ----
+// #11116 stage 6: the second road's clear. The yellow trash chutes ride the
+// field's top (the source's own: "the yellow trash chutes"), the chaff falls
+// their columns as scrap plates, and the green boxes — "the one exception" —
+// ride the wider net as hazard-plated crates. The mass stations at the right:
+// rust-umber plate over Bydo flesh, a shutter over its core that runs the
+// fight's beat (shut = dark, flare = the seam lights, open = the core shows
+// and the flesh bleeds). Zero rng in the art: every variation is tick or
+// position arithmetic.
+export function drawBronco(ctx, bn, camX, tick) {
+    const P = {
+        chute: '#c8a028', chuteLit: '#e8c860', chuteDark: '#786018', chuteMouth: '#241c08',
+        scrap: '#d8b840', scrapDark: '#685010', scrapGrey: '#908878',
+        box: '#4a8a30', boxLit: '#78b848', boxDark: '#1c3810', boxFrame: '#102008', boxHazard: '#c8a028',
+        body: '#6e4a2c', bodyLit: '#96683c', bodyDark: '#4a3018', seam: '#241408',
+        bydo: '#3f7a34', bydoLit: '#68b048', bydoHot: '#a8e878',
+        core: '#1a2a10', hot: '#fff3dc', ember: '#ff8040',
+        flash: 'rgba(255,235,200,0.22)', shutter: '#3a2410',
+    }
+    // the chutes' mouths at the field's top — the columns the rain falls
+    for (let ci = 0; ci < BRONCO.cols.length; ci++) {
+        const cx = Math.round(BRONCO.cols[ci])
+        const cy = FIELD_TOP
+        ctx.fillStyle = P.chuteDark
+        ctx.fillRect(cx - 9, cy - 10, 18, 10)
+        ctx.fillStyle = P.chute
+        ctx.fillRect(cx - 9, cy - 10, 18, 2)
+        ctx.fillRect(cx - 9, cy - 10, 2, 10)
+        ctx.fillRect(cx + 7, cy - 10, 2, 10)
+        ctx.fillStyle = P.chuteLit
+        ctx.fillRect(cx - 7, cy - 8, 14, 1)
+        // the mouth: dark, and the warning seam breathes on the tick
+        ctx.fillStyle = P.chuteMouth
+        ctx.fillRect(cx - 6, cy - 6, 12, 6)
+        const breathe = 0.5 + 0.5 * Math.sin(tick * 0.07 + ci * 1.7)
+        if (breathe > 0.6) {
+            ctx.fillStyle = P.chute
+            ctx.fillRect(cx - 6, cy - 6, 12, 1)
+        }
+    }
+    // the chaff — scrap plates tumbling down their columns (the tumble is
+    // position arithmetic, never rng; the size varies on the scrap's own coords)
+    for (const tr of bn.trash) {
+        const x = Math.round(tr.x - camX), y = Math.round(tr.y)
+        const kind = (Math.round(tr.x) + Math.round(tr.y)) % 3
+        const s = kind === 0 ? 3 : kind === 1 ? 4 : 3
+        const tilt = ((tr.y * 0.13) | 0) % 2
+        ctx.fillStyle = kind === 2 ? P.scrapGrey : P.scrap
+        ctx.fillRect(x - s, y - s + tilt, s * 2, s * 2 - tilt)
+        ctx.fillStyle = P.scrapDark
+        ctx.fillRect(x - s, y - s + tilt, s * 2, 1)
+        ctx.fillRect(x - s + ((tr.y * 0.07) | 0) % 2, y - s + tilt + 1, 1, s * 2 - tilt - 1)
+    }
+    // the green boxes — the heavy fall: hazard-plated crates, frame and all
+    // (the source's "large green boxes"; plated, not fleshy — they read as
+    // "dodge these", never as "shoot these")
+    for (const bx of bn.boxes) {
+        const x = Math.round(bx.x - camX), y = Math.round(bx.y)
+        const s = BRONCO.boxR
+        ctx.fillStyle = P.boxFrame
+        ctx.fillRect(x - s - 1, y - s - 1, s * 2 + 2, s * 2 + 2)
+        ctx.fillStyle = P.box
+        ctx.fillRect(x - s, y - s, s * 2, s * 2)
+        ctx.fillStyle = P.boxLit
+        ctx.fillRect(x - s, y - s, s * 2, 2)
+        ctx.fillRect(x - s, y - s, 2, s * 2)
+        ctx.fillStyle = P.boxDark
+        ctx.fillRect(x - s, y + s - 2, s * 2, 2)
+        ctx.fillRect(x + s - 2, y - s, 2, s * 2)
+        // the cross-brace and the hazard notches — the crate's own hardware
+        ctx.fillStyle = P.boxDark
+        ctx.fillRect(x - s + 3, y - 1, s * 2 - 6, 2)
+        ctx.fillRect(x - 1, y - s + 3, 2, s * 2 - 6)
+        ctx.fillStyle = P.boxHazard
+        ctx.fillRect(x - s + 2, y - s + 2, 3, 3)
+        ctx.fillRect(x + s - 5, y - s + 2, 3, 3)
+        ctx.fillRect(x - s + 2, y + s - 5, 3, 3)
+        ctx.fillRect(x + s - 5, y + s - 5, 3, 3)
+    }
+    // the mass itself — the station's answer. The shutter runs the beat:
+    // shut (dark, the plates together), flare (the seam lights — the tell),
+    // open (the core shows, hot, and the flesh bleeds)
+    if (bn.dyingT > 0) {
+        // the fall: the mass collapses into its own rake — the plate darkens
+        // and sinks as the booms cross the field
+        const sink = (170 - bn.dyingT) * 0.12
+        const x = Math.round(bn.x - camX), y = Math.round(BRONCO.openY + sink)
+        const fade = Math.max(0, bn.dyingT / 170)
+        ctx.globalAlpha = 0.3 + 0.7 * fade
+        ctx.fillStyle = P.bodyDark
+        ctx.fillRect(x - 18, y - 20, 36, 40)
+        ctx.fillStyle = P.seam
+        ctx.fillRect(x - 18, y - 20, 36, 3)
+        ctx.fillRect(x - 18, y + 17, 36, 3)
+        ctx.globalAlpha = 1
+        return
+    }
+    const x = Math.round(bn.x - camX), y = Math.round(BRONCO.openY)
+    const open = bn.phase === 'open'
+    const flare = bn.phase === 'flare'
+    // the mounting plate — the mass hangs at its station on hardware
+    ctx.fillStyle = P.seam
+    ctx.fillRect(x + 14, y - 26, 6, 52)
+    ctx.fillStyle = P.bodyDark
+    ctx.fillRect(x + 15, y - 24, 4, 48)
+    // the body: the hulking plate, lit top-left, shadowed bottom-right
+    ctx.fillStyle = P.body
+    ctx.fillRect(x - 18, y - 22, 36, 44)
+    ctx.fillStyle = P.bodyLit
+    ctx.fillRect(x - 18, y - 22, 36, 2)
+    ctx.fillRect(x - 18, y - 22, 2, 44)
+    ctx.fillStyle = P.bodyDark
+    ctx.fillRect(x - 18, y + 20, 36, 2)
+    ctx.fillRect(x + 16, y - 22, 2, 44)
+    // the Bydo seams — the green flesh between the plates; it breathes on the
+    // tick, and burns hot in the flare (the tell made flesh)
+    ctx.fillStyle = flare ? P.bydoHot : P.bydo
+    ctx.fillRect(x - 18, y - 14, 3, 28)
+    ctx.fillRect(x + 15, y - 14, 3, 28)
+    const beat = 0.5 + 0.5 * Math.sin(tick * 0.08)
+    if (!flare && beat > 0.72) {
+        ctx.fillStyle = P.bydoLit
+        ctx.fillRect(x - 18, y - 14, 3, 28)
+        ctx.fillRect(x + 15, y - 14, 3, 28)
+    }
+    // the shutter: two plates over the core. Shut — together, dark. Flare —
+    // parted by a hand's width, the seam lighting between. Open — parted wide,
+    // the core shows and the kill window is the flesh's own.
+    const part = open ? 9 : flare ? 3 : 0
+    ctx.fillStyle = P.shutter
+    ctx.fillRect(x - 13, y - 16, 12 - part, 32)
+    ctx.fillRect(x + 1 + part, y - 16, 12 - part, 32)
+    ctx.fillStyle = P.bodyDark
+    ctx.fillRect(x - 13, y - 16, 12 - part, 2)
+    ctx.fillRect(x + 1 + part, y - 16, 12 - part, 2)
+    if (part > 0) {
+        // the gap: the ember light between the plates — the flare's tell, and
+        // the open window's invitation
+        ctx.fillStyle = flare ? P.ember : P.hot
+        ctx.fillRect(x - 1 - part, y - 14, part * 2, 28)
+        if (open) {
+            // the core: the dark eye in the light, the glint in it
+            ctx.fillStyle = P.core
+            ctx.fillRect(x - 4, y - 6, 8, 12)
+            ctx.fillStyle = beat > 0.5 ? P.hot : P.ember
+            ctx.fillRect(x - 2, y - 3, 4, 6)
+        }
+    }
+    // the corner rivets — the plate's own hardware
+    ctx.fillStyle = P.seam
+    ctx.fillRect(x - 16, y - 20, 2, 2)
+    ctx.fillRect(x + 14, y - 20, 2, 2)
+    ctx.fillRect(x - 16, y + 18, 2, 2)
+    ctx.fillRect(x + 14, y + 18, 2, 2)
+    // the hit flash — the flesh answers the strike
+    if (bn.flashT > 0) {
+        ctx.fillStyle = P.flash
+        ctx.fillRect(x - 18, y - 22, 36, 44)
     }
 }
 

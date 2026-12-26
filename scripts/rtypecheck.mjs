@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { STAGE_END, STAGE_END2, STAGE_END3, STAGE_END4, CORE_Y, W, POD, OPT, DUEL, STING, GOND, CRAWL, WAVES, WAVES2, WAVES3, WAVES_SECOND, HEAT_AT, DOBK, DOBK_ALT, DOBK_BEYOND, DOBK_SNAKE, CYST, CYST_SNAKE, WARSHIP, COMPILER, BELLMITE, DOPS, cystParts, cystRockEdge, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, PORTAL, scheduleFor, escalate, fireGap, makeGame, step, autopilot, demoPad, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, spawnCrawler, gondOrbList, COLONY, colCeilY, colFloorY, openPortal, startLeg2Alt, startLeg3Alt, startWarship, startCompiler, compilerY, startBellmite, bellmitePos, bellmiteY, dopsRow, snakeParts } from '../src/games/RType/sim.js'
+import { STAGE_END, STAGE_END2, STAGE_END3, STAGE_END4, CORE_Y, W, POD, OPT, DUEL, STING, GOND, CRAWL, WAVES, WAVES2, WAVES3, WAVES_SECOND, HEAT_AT, DOBK, DOBK_ALT, DOBK_BEYOND, DOBK_SNAKE, CYST, CYST_SNAKE, WARSHIP, COMPILER, BELLMITE, DOPS, BRONCO, broncoRow, cystParts, cystRockEdge, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, PORTAL, scheduleFor, escalate, fireGap, makeGame, step, autopilot, demoPad, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, spawnCrawler, gondOrbList, COLONY, colCeilY, colFloorY, openPortal, startLeg2Alt, startLeg3Alt, startWarship, startCompiler, compilerY, startBellmite, bellmitePos, bellmiteY, dopsRow, snakeParts } from '../src/games/RType/sim.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -5123,8 +5123,10 @@ if (MUTANT) {
             // #11116: the cave wall joined the null list — the anchor rides it;
             // stage 4: the guard joined it too, and the warship/compiler lines
             // stages 2-3 inserted never followed the anchor here either — the
-            // plant must ride the whole list or --mutant dies at the gate
-            anchor: "    gs.p1 = null\n    gs.p2 = null\n    gs.dobk = null\n    gs.cyst = null\n    gs.warship = null // #11116 the gate resets with the continue\n    gs.compiler = null // #11116 the road's escalator resets with the continue\n    gs.bellmite = null // #11116 stage 4: the guard resets with the continue\n    // both seats return whole",
+            // plant must ride the whole list or --mutant dies at the gate.
+            // #11116 stage 6: the anchor rode dops (stage 5 broke it — main's
+            // --mutant died here) and now bronco; the list is whole again.
+            anchor: "    gs.p1 = null\n    gs.p2 = null\n    gs.dobk = null\n    gs.cyst = null\n    gs.warship = null // #11116 the gate resets with the continue\n    gs.compiler = null // #11116 the road's escalator resets with the continue\n    gs.bellmite = null // #11116 stage 4: the guard resets with the continue\n    gs.dops = null // #11116 stage 5: the cubes reset with the continue\n    gs.bronco = null // #11116 stage 6: the mass resets with the continue\n    // both seats return whole",
             plant: "    // MUTANT(cont-leak): the fallen hearts stay on the field\n    // both seats return whole",
             harm: async (mod) => {
                 const gs = mod.makeGame(1)
@@ -5211,6 +5213,66 @@ if (MUTANT) {
                 for (let i = 0; i < 3700 && gs.leg === 2; i++) { mod.step(gs, {}); gs.events.length = 0 }
                 return gs.cyst !== null && gs.leg === 2
                     ? "HARM NAMED: the cabinet's clock never counts — a pilot who cannot kill the eye is stuck in the cave forever; the timeout floor that pays 10000 and a life and hands the run to leg 3 is gone, and the winnable measure collapses to a knife-edge"
+                    : null
+            },
+        },
+        {
+            name: 'bronco-shutter-blind', // #11116: the shutter stops guarding the mass — damage lands while shut
+            anchor: "                if (bn.phase === 'open') {",
+            plant: "                if (true) { /* MUTANT(bronco-shutter-blind): the kill window is optional */",
+            harm: async (mod) => {
+                const gs = mod.makeGame(5)
+                gs.loop = 1; gs.leg = 4; gs.route = 1
+                mod.escalate(gs)
+                gs.camX = mod.STAGE_END4; gs.legAt = gs.tick
+                mod.step(gs, {}); gs.events.length = 0
+                gs.ship.inv = 999999
+                const bn = gs.bronco
+                bn.phase = 'hide'; bn.phaseT = 150
+                const hp0 = bn.hp
+                gs.shots.push({ id: 9001, x: bn.x - 15, y: mod.BRONCO.openY, kind: 'f', crystal: 'r', charged: false, pierce: false, hit: [], vy: 0, size: 0 })
+                mod.step(gs, {})
+                return bn.hp < hp0
+                    ? "HARM NAMED: the shutter stopped guarding the mass — the kill window became optional, the fight's only rhythm (hide, flare, open) died, and the door #9596 opened became a shooting gallery with no beat"
+                    : null
+            },
+        },
+        {
+            name: 'bronco-chaff-armored', // #11116: the trash stops being chaff — the bit cannot earn its keep
+            anchor: "                    bn.trash.splice(ti, 1)\n                    addScore(gs, BRONCO.score)",
+            plant: "                    bn.trash.splice(ti, 0) /* MUTANT(bronco-chaff-armored): the shred refuses to pop */\n                    addScore(gs, 0)",
+            harm: async (mod) => {
+                const gs = mod.makeGame(5)
+                gs.loop = 1; gs.leg = 4; gs.route = 1
+                mod.escalate(gs)
+                gs.camX = mod.STAGE_END4; gs.legAt = gs.tick
+                mod.step(gs, {}); gs.events.length = 0
+                gs.ship.inv = 999999
+                const bn = gs.bronco
+                bn.trash.push({ x: bn.x - 85, y: mod.BRONCO.openY, vy: mod.BRONCO.trashSpeed })
+                const s0 = gs.score
+                gs.shots.push({ id: 9002, x: bn.x - 97, y: mod.BRONCO.openY, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
+                mod.step(gs, {})
+                return bn.trash.length === 1 && gs.score === s0
+                    ? "HARM NAMED: the trash stopped being chaff — the shred refuses to pop, the bit cannot earn its keep, and the strategy book's \"most of the trash that falls will be destroyed by the bit\" died into an unkillable curtain of debris"
+                    : null
+            },
+        },
+        {
+            name: 'bronco-clock-dead', // #11116: the give-up clock stops — the boss never gives up
+            anchor: "            bn.t -= 1",
+            plant: "            bn.t -= 0 /* MUTANT(bronco-clock-dead): the cabinet's clock never counts */",
+            harm: async (mod) => {
+                const gs = mod.makeGame(5)
+                gs.loop = 1; gs.leg = 4; gs.route = 1
+                mod.escalate(gs)
+                gs.camX = mod.STAGE_END4; gs.legAt = gs.tick
+                mod.step(gs, {}); gs.events.length = 0
+                gs.ship.inv = 999999
+                gs.bronco.t = 3
+                for (let i = 0; i < 400; i++) { mod.step(gs, {}); gs.events.length = 0 }
+                return gs.bronco !== null && gs.mode === 'play'
+                    ? "HARM NAMED: the boss never gives up — a pilot who cannot kill the mass is stuck at the road's end forever; the give-up floor that clears the road (the safe spot's own payoff) is gone, and the winnable measure collapses to a knife-edge"
                     : null
             },
         },
@@ -5317,6 +5379,10 @@ if (MUTANT) {
     // (one presence mix, loop 0 or not). The stream probe says the autopilot's
     // flight is byte-identical to origin/main at every pin tick — the only
     // shape difference is the dops:null key; the marks moved with the hash.
+    // #11116 stage 6 re-recorded: Bronco joined the hash the same way (one
+    // presence mix, loop 0 or not). The stream probe says the autopilot's
+    // flight is byte-identical to origin/main at every pin tick — the only
+    // shape difference is the bronco:null key; the marks moved with the hash.
     const gs = makeGame(1)
     const marks = {}
     while (gs.tick < 1500 && gs.mode === 'play') {
@@ -5325,8 +5391,8 @@ if (MUTANT) {
         if ([300, 600, 900, 1200, 1500].includes(gs.tick)) marks[gs.tick] = stateHash(gs)
     }
     r.check('#8493 the straight road is byte-identical — the fork leaks nothing into the pinned stream',
-        marks[300] === 2468091865 && marks[600] === 527050564 && marks[900] === 2746359563 &&
-        marks[1200] === 4094842654 && marks[1500] === 626675845,
+        marks[300] === 1849264795 && marks[600] === 3088830476 && marks[900] === 3160858193 &&
+        marks[1200] === 1457464378 && marks[1500] === 1378664799,
         JSON.stringify(marks))
 }
 
@@ -7088,6 +7154,393 @@ if (MUTANT) {
         r.check('#11116: the autopilot flies the exported row — dopsRow is the law rig’s line too',
             /export function dopsRow/.test(src) && /targetY = dopsRow\(dops\)/.test(src),
             'autopilot row')
+    }
+}
+
+{
+    // #11116 stage 6: BRONCO — the second road's clear. The road's end is no
+    // longer a bare stageClear: the camera locks, the yellow trash chutes come
+    // down, and the mass's fall (or the clock running out — "the boss gives
+    // up") IS the road's clear (#9596's door, earned). Zero rng by
+    // construction: the chute columns, the box schedule and every clock are
+    // tick arithmetic on the fight's own counters — "learn the patterns".
+    const broncoAt = (route = 1, loop = 1, seed = 5) => { // the plant the door itself makes: leg 4, at the lock
+        const gs = makeGame(seed)
+        gs.loop = loop
+        gs.leg = 4; gs.route = route
+        escalate(gs) // the ramp re-resolves BEFORE the plant: the hearts spawn scaled
+        gs.camX = STAGE_END4; gs.legAt = gs.tick
+        step(gs, {}); gs.events.length = 0 // the plant step runs the block once — the clocks land one tick early (the Cyst's own idiom)
+        gs.ship.inv = 999999 // the rig's hull is pinned; a death pause would freeze the clocks
+        return gs
+    }
+    const stream = (gs, id, dx, kind, extra = {}) => { // a stream round placed inside the mass's reach
+        gs.shots.push({ id, x: gs.bronco.x + dx, y: BRONCO.openY, kind, size: 0, pierce: false, hit: [], vy: 0, ...extra })
+    }
+    // the slot: the road's end is the mass on the taken road — the camera
+    // locks where the send-off ended and the station answers
+    {
+        const g = broncoAt(1)
+        r.check('#11116: the road’s end is GUARDED — Bronco fights at the second road’s door',
+            !!g.bronco && g.camLock === true && g.route === 1,
+            `bronco=${!!g.bronco} camLock=${g.camLock} route=${g.route}`)
+        const ga = makeGame(5)
+        ga.loop = 1; ga.leg = 4; ga.route = 1
+        escalate(ga); ga.camX = STAGE_END4; ga.legAt = ga.tick
+        step(ga, {})
+        r.check('#11116: the mass announces itself — the arrival settles the field like iron',
+            ga.events.includes('broncoarrive'), `events=${ga.events.join(',')}`)
+    }
+    // the door is the taken road's own — route 0 never sees it (#2911's law
+    // stands: the straight road's gate still clears byte for byte)
+    {
+        const src = readFileSync(SIM, 'utf8')
+        const sites = src.split('startSecondRoad(gs)').length - 1
+        r.check('#11116: the straight road never sees the mass — the second road’s door has one call site, on the taken road',
+            sites === 2 && /else if \(gs\.route === 1\) startSecondRoad\(gs\)/.test(src),
+            `mentions=${sites}`)
+    }
+    // the plant: the station where the lock ended, the roster's clock, the
+    // shutter's first beat — the hearts ride the loop (the Cyst's grammar)
+    {
+        const g = broncoAt(1)
+        const bn = g.bronco
+        r.check('#11116: the mass stations where the lock ended — the column anchored at the authored row',
+            bn.x === g.camX + BRONCO.homeX && bn.t === BRONCO.timeout - 1 && bn.dyingT === 0 &&
+            bn.phase === 'hide' && bn.phaseT === BRONCO.first - 1 && bn.trashT === BRONCO.first - 1 && bn.boxT === BRONCO.boxFirst - 1,
+            `x-cam=${bn.x - g.camX} t=${bn.t} phase=${bn.phase} phaseT=${bn.phaseT}`)
+        r.check('#11116: the mass’s hearts ride the loop — round(10 x hpMul): 11 at loop 1, the road’s destination',
+            bn.hp === Math.round(BRONCO.hp * g.hpMul) && bn.hp === 11 && bn.max === bn.hp,
+            `hp=${bn.hp} hpMul=${g.hpMul}`)
+        const gcap = broncoAt(1, RAMP.cap)
+        r.check('#11116: at the cap the hearts thicken — 14, the original’s own loop law (“enemies take more hits”)',
+            gcap.bronco.hp === 14, `hp=${gcap.bronco.hp}`)
+        r.check('#11116: the field clears for the mass — it arrives alone',
+            g.bullets.length === 0 && g.missiles.length === 0 && g.enemies.length === 0,
+            `b=${g.bullets.length} m=${g.missiles.length} e=${g.enemies.length}`)
+        r.check('#11116: the cabinet’s clock is per-tick — it counts the fight’s own beats, never the world’s',
+            (() => { const t0 = g.bronco.t; for (let i = 0; i < 10; i++) { step(g, {}); g.events.length = 0 } return g.bronco.t === t0 - 10 })(),
+            `t=${g.bronco.t}`)
+    }
+    // the shutter cycle: hide -> flare (the tell AND the fan's beat) -> open
+    // (the kill window) — the DOBK rhythm, on the fight's own clock
+    {
+        const g = broncoAt(1)
+        let n = 0
+        while (g.bronco.phase === 'hide' && n < 200) { step(g, {}); n++ }
+        r.check('#11116: the shutter opens on its beat — hide falls to the flare at the authored first, and the first shred rides in on the same beat (both clocked from `first`)',
+            g.bronco.phase === 'flare' && g.bronco.phaseT === BRONCO.flare && n === BRONCO.first - 1 &&
+            g.bronco.trashN === 1,
+            `phase=${g.bronco.phase} n=${n} trashN=${g.bronco.trashN}`)
+        const fan = g.bullets
+        r.check('#11116: the flare spits the aimed fan — three rounds at the hulls, and NO ricochet (the bounce is Dobkeratops’ law)',
+            fan.length === 3 && fan.every((b) => b.vx < 0 && b.bounce !== true),
+            `bullets=${fan.length} vx=${fan.map((b) => b.vx.toFixed(2)).join(',')}`)
+        n = 0
+        while (g.bronco.phase === 'flare' && n < 60) { step(g, {}); n++ }
+        r.check('#11116: the flare falls to the open window — the kill window at the authored row',
+            g.bronco.phase === 'open' && g.bronco.phaseT === BRONCO.open && n === BRONCO.flare,
+            `phase=${g.bronco.phase} n=${n}`)
+        n = 0
+        while (g.bronco.phase === 'open' && n < 200) { step(g, {}); n++ }
+        r.check('#11116: the open window closes on its beat — the hide holds the next quarter',
+            g.bronco.phase === 'hide' && g.bronco.phaseT === BRONCO.hide && n === BRONCO.open,
+            `phase=${g.bronco.phase} n=${n}`)
+    }
+    // the death pause is mercy: the fight's clock waits while the hull burns
+    {
+        const gz = broncoAt(1)
+        gz.ship.dead = true; gz.dyingT = 30
+        const t0 = gz.bronco.t
+        for (let i = 0; i < 10; i++) step(gz, {})
+        r.check('#11116: the death pause is mercy — the mass’s clock waits',
+            gz.bronco.t === t0, `t=${gz.bronco.t} vs ${t0}`)
+    }
+    // the damage tiers: the mass takes the DOBK flesh tiers ONLY while open
+    {
+        const g = broncoAt(1)
+        const bn = g.bronco
+        bn.phase = 'open'; bn.phaseT = BRONCO.open
+        const hp0 = bn.hp
+        stream(g, 9001, -15, 'f', { crystal: 'r' }) // red Helix: 3
+        stream(g, 9002, -15, 'v', { charged: true }) // charged: 2
+        stream(g, 9003, -15, 'f', { crystal: 'b' }) // force: 1
+        stream(g, 9004, -15, 'l') // laser: 1
+        step(g, {})
+        r.check('#11116: the open flesh takes the tiers — red Helix 3, charged 2, force/laser 1',
+            bn.hp === hp0 - 7, `hp ${hp0} -> ${bn.hp}`)
+        const g2 = broncoAt(1)
+        g2.bronco.phase = 'open'; g2.bronco.phaseT = BRONCO.open
+        g2.events.length = 0
+        stream(g2, 9005, -15, 'v')
+        step(g2, {})
+        r.check('#11116: the vulcan still clanks on open flesh — the tiers stand',
+            g2.bronco.hp === BRONCO.hp * g2.hpMul - (BRONCO.hp * g2.hpMul - g2.bronco.hp) && g2.bronco.hp === Math.round(BRONCO.hp * g2.hpMul) &&
+            g2.events.includes('clank') && g2.shots.length === 0,
+            `hp=${g2.bronco.hp} events=${g2.events.join(',')}`)
+        const g3 = broncoAt(1)
+        g3.bronco.phase = 'hide'; g3.bronco.phaseT = BRONCO.hide
+        g3.events.length = 0
+        stream(g3, 9006, -15, 'f', { crystal: 'r' })
+        step(g3, {})
+        r.check('#11116: the shut hide turns the stream aside — the Warship’s own law',
+            g3.bronco.hp === Math.round(BRONCO.hp * g3.hpMul) && g3.events.includes('clank'),
+            `hp=${g3.bronco.hp} events=${g3.events.join(',')}`)
+        const g4 = broncoAt(1)
+        g4.bronco.phase = 'flare'; g4.bronco.phaseT = BRONCO.flare
+        g4.events.length = 0
+        stream(g4, 9007, -15, 'f', { crystal: 'r' })
+        step(g4, {})
+        r.check('#11116: the flare is shut too — only the open window bleeds',
+            g4.bronco.hp === Math.round(BRONCO.hp * g4.hpMul) && g4.events.includes('clank'),
+            `hp=${g4.bronco.hp}`)
+    }
+    // the rain is chaff and the boxes are the one exception — the strategy
+    // book's own laws ("most of the trash that falls will be destroyed by the
+    // bit"; the green boxes you "have to be prepared to dodge")
+    {
+        const g = broncoAt(1)
+        const bn = g.bronco
+        bn.trash.push({ x: bn.x - 85, y: BRONCO.openY, vy: BRONCO.trashSpeed })
+        const s0 = g.score
+        g.events.length = 0
+        stream(g, 9008, -97, 'v')
+        step(g, {})
+        r.check('#11116: the trash is chaff — the weakest stream pops it and the purse pays',
+            bn.trash.length === 0 && g.score - s0 === BRONCO.score && g.events.includes('bronchit'),
+            `trash=${bn.trash.length} +${g.score - s0}`)
+        const g2 = broncoAt(1)
+        g2.bronco.trash.push({ x: g2.bronco.x - 85, y: BRONCO.openY, vy: BRONCO.trashSpeed })
+        stream(g2, 9009, -97, 'f', { crystal: 'b' })
+        step(g2, {})
+        r.check('#11116: any stream pops the chaff — the bit earns its keep too',
+            g2.bronco.trash.length === 0, `trash=${g2.bronco.trash.length}`)
+        const g3 = broncoAt(1)
+        g3.bronco.boxes.push({ x: g3.bronco.x - 40, y: BRONCO.openY, vy: BRONCO.boxSpeed })
+        const s3 = g3.score
+        g3.events.length = 0
+        stream(g3, 9010, -90, 'f', { crystal: 'r' })
+        step(g3, {})
+        r.check('#11116: the green box is the one exception — the stream passes through it whole',
+            g3.bronco.boxes.length === 1 && g3.shots.length === 1 && !g3.events.includes('clank') && g3.score === s3,
+            `boxes=${g3.bronco.boxes.length} shots=${g3.shots.length} score+${g3.score - s3}`)
+    }
+    // the rain's grammar: the authored columns rotate on the spawn counter,
+    // the gaps ramp with the elapsed clock, and the floor takes the fall
+    {
+        const g = broncoAt(1)
+        const bn = g.bronco
+        bn.trashT = 1
+        step(g, {})
+        const first = bn.trash[bn.trash.length - 1]
+        bn.trashT = 1
+        step(g, {})
+        const second = bn.trash[bn.trash.length - 1]
+        r.check('#11116: the trash falls the chutes’ columns — authored, rotating on the spawn counter, zero rng',
+            first.x === g.camX + BRONCO.cols[0] && second.x === g.camX + BRONCO.cols[1] && bn.trashN === 2,
+            `cols=${bn.trash.map((t) => t.x - g.camX).join(',')}`)
+        bn.boxT = 1
+        step(g, {})
+        const box = bn.boxes[bn.boxes.length - 1]
+        r.check('#11116: the boxes ride the wider net — the station’s own column is in it ("hope none of them fall directly from above you")',
+            box.x === g.camX + BRONCO.boxCols[0] && BRONCO.boxCols.includes(70) && bn.boxN === 1,
+            `box-x-cam=${box.x - g.camX} boxCols=${BRONCO.boxCols.join(',')}`)
+        const gF = broncoAt(1)
+        const gR = broncoAt(1)
+        gR.bronco.elapsed = 2000
+        for (let i = 0; i < 400; i++) { step(gF, {}); gF.events.length = 0; step(gR, {}); gR.events.length = 0 }
+        r.check('#11116: the falling speeds up — the elapsed clock shrinks the rain’s gap toward its floor',
+            gR.bronco.trashN > gF.bronco.trashN && gF.bronco.trashN >= 3,
+            `fresh=${gF.bronco.trashN} fast=${gR.bronco.trashN}`)
+        const gB = broncoAt(1)
+        const gRb = broncoAt(1)
+        gRb.bronco.elapsed = 2000
+        for (let i = 0; i < 700; i++) { step(gB, {}); gB.events.length = 0; step(gRb, {}); gRb.events.length = 0 }
+        r.check('#11116: the heavy fall speeds up too — the boxes’ gap ramps to its floor',
+            gRb.bronco.boxN > gB.bronco.boxN && gB.bronco.boxN >= 2,
+            `fresh=${gB.bronco.boxN} fast=${gRb.bronco.boxN}`)
+        const g2 = broncoAt(1)
+        g2.bronco.trash.push({ x: g2.camX + 200, y: FIELD_BOT + 5, vy: BRONCO.trashSpeed })
+        g2.bronco.boxes.push({ x: g2.camX + 210, y: FIELD_BOT + 7, vy: BRONCO.boxSpeed })
+        step(g2, {})
+        r.check('#11116: the floor takes them both — the fall ends where the field ends',
+            g2.bronco.trash.length === 0 && g2.bronco.boxes.length === 0,
+            `trash=${g2.bronco.trash.length} boxes=${g2.bronco.boxes.length}`)
+        const g3 = broncoAt(1)
+        const tr = { x: g3.camX + 200, y: 100, vy: BRONCO.trashSpeed }
+        const bx = { x: g3.camX + 210, y: 100, vy: BRONCO.boxSpeed }
+        g3.bronco.trash.push(tr); g3.bronco.boxes.push(bx)
+        step(g3, {})
+        r.check('#11116: the fall rides fixed rates — the trash 1.8, the boxes 2.6 (the heavy fall is faster)',
+            Math.abs((g3.bronco.trash[0].y - 100) - BRONCO.trashSpeed) < 1e-9 &&
+            Math.abs((g3.bronco.boxes[0].y - 100) - BRONCO.boxSpeed) < 1e-9,
+            `trash-dy=${(g3.bronco.trash[0].y - 100).toFixed(2)} box-dy=${(g3.bronco.boxes[0].y - 100).toFixed(2)}`)
+    }
+    // the bite laws: the rain is bodies, the mass is a body, and the body law
+    // carries to seat two (DOBK's own grammar). The ship is placed at the
+    // station first — the plant's camera jump leaves it at the left edge,
+    // where the crush law (not the bite) would answer.
+    {
+        const g = broncoAt(1)
+        g.ship.x = g.camX + 62; g.ship.y = 118
+        g.ship.inv = 0
+        g.bronco.trash.push({ x: g.ship.x, y: g.ship.y, vy: 0 })
+        step(g, {})
+        r.check('#11116: the rain bites the hull — a shred that lands on the ship pays the penalty',
+            g.dyingT > 0 && g.lives === CFG.lives - 1 && g.lastDeath === 'bronco',
+            `dyingT=${g.dyingT} lives=${g.lives} why=${g.lastDeath}`)
+        const g2 = broncoAt(1)
+        g2.ship.x = g2.camX + 62; g2.ship.y = 118
+        g2.ship.inv = 0
+        g2.bronco.boxes.push({ x: g2.ship.x, y: g2.ship.y, vy: 0 })
+        step(g2, {})
+        r.check('#11116: the green box bites the hull too — the one exception is still a body',
+            g2.dyingT > 0 && g2.lastDeath === 'bronco',
+            `dyingT=${g2.dyingT} why=${g2.lastDeath}`)
+        const g3 = broncoAt(1)
+        g3.ship.x = g3.bronco.x; g3.ship.y = BRONCO.openY
+        g3.ship.inv = 0
+        step(g3, {})
+        r.check('#11116: the mass’s flesh bites — the station’s body is a body like any other',
+            g3.dyingT > 0 && g3.lastDeath === 'bronco',
+            `dyingT=${g3.dyingT} why=${g3.lastDeath}`)
+        const g4 = broncoAt(1)
+        enableCoop(g4)
+        g4.wing.inv = 0
+        // the mass's flesh is the wing's subject, not the rain: the wing's own
+        // cover fire shreds any chaff planted under it (#10195's own law) —
+        // the body the wing cannot shoot away is the station's mass
+        g4.wing.x = g4.bronco.x; g4.wing.y = BRONCO.openY
+        step(g4, {})
+        r.check('#11116: the body law carries to seat two — the wing meets the same mass',
+            g4.wing.dead === true && g4.dyingT === 0 && g4.mode === 'play',
+            `wingDead=${g4.wing.dead} shipDying=${g4.dyingT}`)
+        const g5 = broncoAt(1)
+        g5.ship.x = g5.camX + 62; g5.ship.y = 118
+        g5.bronco.dyingT = 50
+        g5.ship.inv = 0
+        g5.bronco.trash.push({ x: g5.ship.x, y: g5.ship.y, vy: 0 })
+        const t5 = g5.bronco.t
+        step(g5, {})
+        r.check('#11116: the death train is mercy — the rain waits and the clock holds while the mass burns',
+            g5.dyingT === 0 && g5.bronco.t === t5 && g5.bronco.dyingT === 49,
+            `shipDying=${g5.dyingT} t=${g5.bronco.t} vs ${t5}`)
+    }
+    // the hand-over: the mass's fall IS the road's clear; so is the give-up
+    {
+        const g = broncoAt(1)
+        const bn = g.bronco
+        bn.phase = 'open'; bn.phaseT = BRONCO.open; bn.hp = 1
+        const s0 = g.score
+        g.events.length = 0
+        stream(g, 9011, -15, 'f', { crystal: 'r' })
+        step(g, {})
+        r.check('#11116: the mass’s fall pays the road’s purse — 3000, the death train, the field cleared',
+            bn.hp === 0 && bn.dyingT === 170 && g.score - s0 === BRONCO.clearScore &&
+            g.events.includes('broncodie') && g.events.includes('bigboom') &&
+            g.bullets.length === 0 && g.missiles.length === 0,
+            `hp=${bn.hp} dyingT=${bn.dyingT} +${g.score - s0}`)
+        let booms = 0
+        for (let i = 0; i < 175; i++) { step(g, {}); booms += g.events.filter((e) => e === 'boom').length; g.events.length = 0 }
+        r.check('#11116: the death train rakes the field — and the road’s clear is earned',
+            !g.bronco && g.mode === 'clear' && g.banner > 0 && booms >= 20 && g.score - s0 === BRONCO.clearScore + 5000,
+            `bronco=${!!g.bronco} mode=${g.mode} banner=${g.banner} booms=${booms} +${g.score - s0}`)
+        const g2 = broncoAt(1)
+        g2.bronco.t = 3
+        const s2 = g2.score
+        g2.events.length = 0
+        for (let i = 0; i < 200 && g2.mode === 'play'; i++) { step(g2, {}); g2.events.length = 0 }
+        r.check('#11116: the give-up law — the clock runs out, the boss gives up, the road clears with NO bonus (the source names none)',
+            g2.mode === 'clear' && !g2.bronco && g2.score - s2 === 5000 && g2.bronco === null,
+            `mode=${g2.mode} +${g2.score - s2}`)
+        const g3 = broncoAt(1)
+        g3.bronco.t = 3
+        let gaveUp = false
+        for (let i = 0; i < 10; i++) { step(g3, {}); if (g3.events.includes('broncogiveup')) gaveUp = true; g3.events.length = 0 }
+        r.check('#11116: the give-up speaks — the event names the boss’s surrender', gaveUp, `gaveUp=${gaveUp}`)
+    }
+    // zero rng: the fight is tick arithmetic on its own counters
+    {
+        const run = () => {
+            const g = broncoAt(1)
+            for (let i = 0; i < 250; i++) { step(g, autopilot(g)); g.events.length = 0 }
+            return g
+        }
+        const a = run(), b = run()
+        r.check('#11116: the fight spends no rng — two identical runs hash equal, step for step',
+            stateHash(a) === stateHash(b) && a.bronco.trashN === b.bronco.trashN && a.bronco.boxN === b.bronco.boxN,
+            `${stateHash(a)} vs ${stateHash(b)}`)
+    }
+    // the hash hears the fight — position and the beat ride it whole
+    {
+        const g = broncoAt(1)
+        const h0 = stateHash(g)
+        const bn = g.bronco
+        bn.t += 1; const h1 = stateHash(g); bn.t -= 1
+        bn.hp += 1; const h2 = stateHash(g); bn.hp -= 1
+        bn.trashN += 1; const h3 = stateHash(g); bn.trashN -= 1
+        bn.phase = 'open'; const h4 = stateHash(g); bn.phase = 'hide'
+        g.bronco = null; const h5 = stateHash(g)
+        r.check('#11116: the fight is sim truth — the clock, the hearts, the counters, the beat and the presence all ride the hash',
+            h1 !== h0 && h2 !== h0 && h3 !== h0 && h4 !== h0 && h5 !== h0,
+            `${h0} ${h1} ${h2} ${h3} ${h4} ${h5}`)
+    }
+    // the row: the mass's row never moves — the stream pre-aims the next window
+    {
+        const g = broncoAt(1)
+        const bn = g.bronco
+        bn.phase = 'hide'; const r1 = broncoRow(bn)
+        bn.phase = 'flare'; const r2 = broncoRow(bn)
+        bn.phase = 'open'; const r3 = broncoRow(bn)
+        r.check('#11116: broncoRow reads the authored row — the row never moves, whatever the shutter does',
+            r1 === BRONCO.openY && r2 === BRONCO.openY && r3 === BRONCO.openY,
+            `${r1} ${r2} ${r3}`)
+        const src = readFileSync(SIM, 'utf8')
+        r.check('#11116: the autopilot flies the exported row — broncoRow is the law rig’s line too',
+            /export function broncoRow/.test(src) && /targetY = broncoRow\(bronco\)/.test(src),
+            'autopilot row')
+    }
+    // the water at the door: the honest autopilot kills the mass on every seed
+    // of both the loop and the cap — the give-up floor is the safety net, not
+    // the plan (the kill is ~350 ticks; the window is generous)
+    {
+        let cleared = 0
+        for (const loop of [1, RAMP.cap]) {
+            for (let seed = 1; seed <= 6; seed++) {
+                const g = broncoAt(1, loop, seed)
+                let t = 0, killed = false
+                while (t < 2000 && g.mode === 'play') {
+                    step(g, autopilot(g))
+                    for (const e of g.events) if (e === 'broncodie') killed = true
+                    g.events.length = 0
+                    t++
+                }
+                if (killed && g.mode === 'clear') cleared++
+            }
+        }
+        r.check('#11116: the road is winnable — the honest autopilot kills the mass on every seed of the loop AND the cap',
+            cleared === 12, `cleared ${cleared}/12`)
+    }
+    // the wiring (static): what is drawn is what bites; the door is guarded;
+    // the bit rides the send-off ("there is always a bit to collect before
+    // the boss"); the resets carry the mass
+    {
+        const src = readFileSync(SIM, 'utf8')
+        const artSrc = readFileSync(ART, 'utf8')
+        const shellSrc = readFileSync(SHELL, 'utf8')
+        r.check('#11116: the shell draws the mass through the sim’s own state',
+            /export function drawBronco/.test(artSrc) &&
+            /drawBronco\(ctx, gs\.bronco, gs\.camX, gs\.tick\)/.test(shellSrc),
+            'shell draw call')
+        r.check('#11116: the leg-4 door is guarded — the road’s end answers with the fight',
+            /if \(gs\.leg === 4\) startBronco\(gs\)/.test(src),
+            'door wiring')
+        r.check('#11116: the bit rides the send-off — the strategy book’s law ("always a bit before the boss")',
+            WAVES_SECOND.some((w) => w.bcap && w.at < STAGE_END4),
+            `bcap=${JSON.stringify(WAVES_SECOND.filter((w) => w.bcap))}`)
+        r.check('#11116: the resets carry the mass — loop, run-scene, continue and the death train’s own handoff all clear it',
+            (src.match(/gs\.bronco = null/g) || []).length === 4,
+            `resets=${(src.match(/gs\.bronco = null/g) || []).length}`)
     }
 }
 

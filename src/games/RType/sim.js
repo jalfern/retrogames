@@ -338,6 +338,53 @@ export const DOPS = {
     rows: [64, 104, 144, 84, 124, 64, 104, 144, 84, 124],
 }
 
+// #11116 stage 6: BRONCO — the second road's clear (shmups.wiki
+// R-Type/Strategy, "Boss: Bronco": the yellow trash chutes, "most of the
+// trash that falls will be destroyed by the bit", "the large green boxes" —
+// "the one exception" you "have to be prepared to dodge", the fight that
+// "speeds up the longer the fight goes", and the boss that "appears" at a row
+// the pilot lines up with). The road's destination: leg 4's end is no longer
+// a bare clear — the camera locks, the chutes come down, and the mass's fall
+// (or the clock running out — "the boss gives up") IS the road's clear. Zero
+// rng by construction: the chute columns, the box schedule and every clock are
+// tick arithmetic on the fight's own counters — "learn the patterns".
+export const BRONCO = {
+    homeX: 185,               // the mass's station, screen px from the lock — the roster's grammar (Dops' columns, Bellmite's band)
+    openY: 118,               // the authored open row — "know what your vertical position needs to be to hit the boss when he appears"
+    hp: 10,                   // the mass's hearts at loop 1 — the road's destination (hpMul thickens: ~14 at the cap)
+    timeout: 3600,            // the roster's clock — run it out and the boss gives up (the safe spot's own payoff)
+    score: 100,               // a shred of trash's purse — chaff's money
+    clearScore: 3000,         // the mass's fall — the road's destination purse
+    first: 90,                // ticks from the lock to the first flare
+    hide: 150,                // ticks the shutter holds shut between windows
+    flare: 30,                // the telegraph — the tell AND the fan's beat (DOBK's law)
+    open: 150,                // the kill window's length
+    fanSpread: 0.16,          // rad between the flare's rounds (Bellmite's fan grammar)
+    fanSpeed: 1.5,            // the flare's rounds' rate — they cross the field to the hulls
+    trashGap: 84,             // ticks between trash drops at the fight's start
+    trashMinGap: 30,          // the ramp's floor — the rain never stops
+    trashRamp: 0.02,          // gap shrink per elapsed tick — "the falling of the trash speeds up"
+    trashSpeed: 1.8,          // the fall's rate
+    boxFirst: 240,            // ticks to the first green box
+    boxGap: 300,              // ticks between boxes at the start
+    boxMinGap: 120,           // the heavy ramp's floor
+    boxRamp: 0.06,            // "hope none of them fall directly from above you later in the fight"
+    boxSpeed: 2.6,            // the heavy fall — faster than the trash
+    trashR: 8,                // the trash's hitbox half-size
+    boxR: 12,                 // the green box's half-size
+    r: 16,                    // the mass's hitbox half-size — a hulking target
+    // the authored chute mouths, screen px across the locked field — the rain
+    // falls their columns between the hulls' station and the mass, so the
+    // stream and the bits chew the curtain ("the bit earns its keep") and the
+    // station holds the strategy book's safe-spot country. The two leftmost
+    // (112, 150) are the pair the book names.
+    cols: [112, 150, 188, 226, 264],
+    // the authored box columns — the heavy exception rides a wider net that
+    // INCLUDES the station's own column (70): "hope none of them fall directly
+    // from above you" — the brain's X-dodge is the answer, never a shield.
+    boxCols: [70, 128, 194, 100, 160, 232],
+}
+
 // #11116 the core's roam — ONE source of truth (Round 18's discipline): the
 // collision law, the autopilot's lane and the draw layer all read this, so what
 // kills is what is drawn. World coords. The path is composed sines plus a
@@ -389,6 +436,29 @@ export function dopsRow(dops) {
 function dopsBites(dops, x, y) {
     for (const c of dops.cubes) {
         if (c.hp > 0 && Math.abs(c.x - x) < DOPS.r + 4 && Math.abs(c.y - y) < DOPS.r + 3) return true
+    }
+    return false
+}
+
+// #11116 stage 6 the mass's row — the brain's one line of boss grammar
+// (Bellmite's discipline): the authored open row, always. The shutter runs
+// hide/flare/open on the fight's clock, but the row never moves — the stream
+// rides it and pre-aims the next window ("lining yourself up with something in
+// the background helps"). Exported so the law rig reads the same line the
+// autopilot flies.
+export function broncoRow(_bm) {
+    return BRONCO.openY
+}
+
+// #11116 does the rain bite this point? The trash and the green boxes ride the
+// same bite law as every body in this file (±4/±3 around the centre); the mass
+// itself is read by the collision site (its row is the authored one).
+function broncoBites(bn, x, y) {
+    for (const tr of bn.trash) {
+        if (Math.abs(tr.x - x) < BRONCO.trashR + 4 && Math.abs(tr.y - y) < BRONCO.trashR + 3) return true
+    }
+    for (const bx of bn.boxes) {
+        if (Math.abs(bx.x - x) < BRONCO.boxR + 4 && Math.abs(bx.y - y) < BRONCO.boxR + 3) return true
     }
     return false
 }
@@ -1107,6 +1177,7 @@ export function makeGame(seed = 1) {
         compiler: null,                // #11116 the Compiler: {x,t,top,mid,bottom,coreAt,coreHp,dyingT,flashT}
         bellmite: null,                // #11116 stage 4 Bellmite: {x,t,roam,phase,phaseT,hp,max,raged,dyingT,flashT,at} — the heart's guard on the finale approach
         dops: null,                    // #11116 stage 5 Dops Rush: {x,t,cubes:[{i,colX,x,y,row,phase,phaseT,hp,max,dance,flashT}],killed,dyingT,flashT,at} — the loop's leg-1 gate
+        bronco: null,                  // #11116 stage 6 Bronco: {x,t,elapsed,hp,max,phase,phaseT,trash:[{x,y,vy}],boxes:[{x,y,vy}],trashT,boxT,trashN,boxN,flashT,dyingT,at} — the second road's clear
         finale: null,                  // #7372 item 4: {t,done} — the curtain's clock; null until the final heart stops
         wing: null,                    // S4 seat two: null until enableCoop — full pilot object when live
         wingAt: 0,                     // tick the wing joined (banner timing)
@@ -1769,6 +1840,11 @@ export const WAVES_SECOND = [
     // above the last floor slab (top 142; y 110's bob low is 126, clear),
     // authored, zero rng, and 750 < STAGE_END4 so it fires before the clear.
     { at: 750, mcap: { y: 110 } },
+    // #11116 stage 6 the strategy book's law: "there is always a bit to collect
+    // before the boss" — the bit capsule rides the send-off behind the M, the
+    // road's last offer (authored, zero rng, 775 < STAGE_END4 so it fires
+    // before the lock; it drifts like its #9855 siblings).
+    { at: 775, bcap: 1 },
 ]
 
 export function scheduleForSecond(loop) {
@@ -2018,6 +2094,39 @@ export function startDops(gs) {
     gs.events.push('dopsarrive')
 }
 
+// #11116 stage 6: BRONCO — the second road's clear. The road's end is no
+// longer a bare stageClear: the camera locks where the send-off ended, the
+// chutes come down and the mass stations at the right. The field clears and
+// the clock starts — the same grammar as every gate in the roster, but the
+// hand-over is the road's own: the mass's fall (or the clock running out —
+// "the boss gives up") IS the clear (#9596's door, now guarded). The trash
+// falls the chutes' columns between the hulls' station and the mass — the
+// stream and the bits chew the curtain; the green boxes ride a wider net that
+// includes the station's own column, and the brain's X-dodge is the answer.
+export function startBronco(gs) {
+    gs.camLock = true
+    gs.enemies = gs.enemies.filter((e) => e.kind !== 'hullseg' && typeof e.on !== 'number' && !e.wall)
+    gs.bullets.length = 0
+    gs.missiles.length = 0
+    gs.bronco = {
+        x: gs.camX + BRONCO.homeX, // the station, pinned where the lock ended
+        t: BRONCO.timeout,         // the roster's clock — per-tick, never tick-based
+        elapsed: 0,                // the speed-up's own counter
+        hp: Math.round(BRONCO.hp * gs.hpMul),
+        max: Math.round(BRONCO.hp * gs.hpMul),
+        phase: 'hide',             // hide -> flare -> open -> hide
+        phaseT: BRONCO.first,      // the first flare's clock
+        trash: [],                 // the rain — {x, y, vy}, the chutes' columns
+        boxes: [],                 // the heavy fall — {x, y, vy}, the wider net
+        trashT: BRONCO.first,      // the first trash drop's clock
+        boxT: BRONCO.boxFirst,     // the first green box's clock
+        trashN: 0,                 // the spawn counters — the columns rotate on them
+        boxN: 0,
+        flashT: 0, dyingT: 0, at: gs.tick,
+    }
+    gs.events.push('broncoarrive')
+}
+
 // #9199 the wound beyond the road's gate: the gate's fall does not end the
 // taken road — the mass behind it wakes. Pinned deeper than the gate's
 // station, it seals the field from sky to floor and breathes on a heart-beat
@@ -2080,6 +2189,23 @@ function fireDobk(gs) {
     }
     dk.flashT = 7
     gs.events.push('dobkfire')
+}
+
+// #11116 stage 6 the mass's answer: a telegraphed fan of three rounds aimed at
+// the nearer hull, loose at the flare's beat — "all trash and bullets will
+// either sail past you or die to your force pod" (the safe spot's own law: the
+// plug and the shield eat them, and the lane field folds them). No bounce: the
+// ricochet is Dobkeratops' law, not the road's.
+function fireBroncoFan(gs) {
+    const bn = gs.bronco
+    const px = bn.x + 6, py = BRONCO.openY
+    const tp = nearestPilot(gs, px, py)
+    const base = Math.atan2(tp.y - py, tp.x - px)
+    for (const off of [-BRONCO.fanSpread, 0, BRONCO.fanSpread]) {
+        gs.bullets.push({ id: gs.nextId++, x: px, y: py, vx: Math.cos(base + off) * BRONCO.fanSpeed, vy: Math.sin(base + off) * BRONCO.fanSpeed })
+    }
+    bn.flashT = 7
+    gs.events.push('broncofire')
 }
 
 // #8508 the road's answer: five straight rounds at 1.5 in a wider fan — no
@@ -2288,6 +2414,7 @@ function loopStage(gs) {
     gs.compiler = null // #11116 the road's escalator resets with the loop
     gs.bellmite = null // #11116 stage 4: the heart's guard resets with the loop
     gs.dops = null // #11116 stage 5: the loop's leg-1 gate resets with the loop
+    gs.bronco = null // #11116 stage 6: the road's clear resets with the loop
     // #11105 the cabinet's loop law, the armament half (shmups.wiki
     // R-Type/Strategy, Basic Strategy): "Complete it the first time and you
     // restart the game at a higher difficulty level, losing your force if you
@@ -2360,6 +2487,7 @@ function finale(gs) {
     gs.compiler = null // #11116 the road's escalator resets with every run-scene reset
     gs.bellmite = null // #11116 stage 4: the guard resets with every run-scene reset
     gs.dops = null // #11116 stage 5: the cubes reset with every run-scene reset
+    gs.bronco = null // #11116 stage 6: the mass resets with every run-scene reset
     gs.camLock = false
     if (gs.ship.dead) { gs.ship.dead = false; gs.ship.inv = 999 }
     if (gs.pod) { gs.pod.state = 'attached'; gs.pod.x = podHomeX(gs.ship, gs.pod); gs.pod.y = gs.ship.y } // #8117: it comes home to the worn end
@@ -2406,6 +2534,7 @@ export function continueRun(gs) {
     gs.compiler = null // #11116 the road's escalator resets with the continue
     gs.bellmite = null // #11116 stage 4: the guard resets with the continue
     gs.dops = null // #11116 stage 5: the cubes reset with the continue
+    gs.bronco = null // #11116 stage 6: the mass resets with the continue
     // both seats return whole: the full bank, fresh mercy, stripped gear
     gs.lives = CFG.lives
     gs.bombs = CFG.bombs // #8854 the second chance pays: the purse refills (death never did)
@@ -2668,7 +2797,7 @@ function runWorld(gs, pad, frozen, pad2) {
         const end = gs.leg === 4 ? STAGE_END4 : gs.leg === 3 ? STAGE_END3 : gs.leg === 2 ? STAGE_END2 : STAGE_END
         if (gs.camX >= end) {
             gs.camX = end
-            if (gs.leg === 4) stageClear(gs) // #9596 the second road's own clear
+            if (gs.leg === 4) startBronco(gs) // #11116 stage 6: the road's end is GUARDED — Bronco, the second road's clear, fights at the door; his fall (or the give-up) is the stageClear this line used to be
             else if (gs.leg === 3) { if (gs.loop >= RAMP.cap) startBellmite(gs); else if (gs.route === 1 && gs.loop >= 1) startCompiler(gs); else startDobk(gs) } // #11116: the cap's leg-3 approach is GUARDED — Bellmite, the heart's guard, falls first and opens the road's chain; below the cap the curtain law and the road's escalator stand byte for byte
             else if (gs.leg === 2) { if (gs.loop >= 1) startWarship(gs); else if (gs.route === 1) startCyst(gs); else startPhase2(gs) } // #11116: the loop's leg 2 is the Warship on both roads; loop 0 keeps each road's own gate
             else { if (gs.loop >= 1) startDops(gs); else startPhase1(gs) } // #11116 stage 5: the loop's leg 1 is the Dops Rush on both roads; loop 0 keeps the Phase-1 maw byte for byte
@@ -3454,6 +3583,97 @@ function runWorld(gs, pad, frozen, pad2) {
                     gs.bullets.length = 0
                     gs.missiles.length = 0
                 }
+            }
+        }
+    }
+
+    // #11116 stage 6: BRONCO itself — the second road's clear. The shutter
+    // cycle, the rain and the heavy fall are all tick arithmetic on the fight's
+    // own counters: the trash gap ramps with the elapsed clock ("the falling of
+    // the trash speeds up the longer the fight goes"), the box columns rotate
+    // on the spawn counter, and the mass takes damage only while OPEN. Clear
+    // the mass or run the clock out — the boss gives up — and the death train
+    // hands the run to the road's clear (#9596's door, earned). The clocks only
+    // run while the world runs: the death pause is mercy, the rain waits.
+    const bn = gs.bronco
+    if (bn && !frozen) {
+        if (bn.dyingT > 0) {
+            bn.dyingT -= 1
+            // the death train: the booms rake across the field where the mass
+            // stood (tick arithmetic — the Phase-1 cascade's own grammar)
+            if (bn.dyingT % 6 === 0) {
+                gs.lastHitX = bn.x + ((bn.dyingT * 37) % 96) - 48
+                gs.lastHitY = FIELD_TOP + 20 + ((bn.dyingT * 53) % 150)
+                gs.events.push('boom')
+            }
+            if (bn.dyingT <= 0) {
+                gs.bronco = null
+                stageClear(gs) // the road's clear — the door #9596 opened, now earned
+            }
+        } else {
+            bn.t -= 1
+            bn.elapsed += 1
+            if (bn.t <= 0) {
+                // the give-up law: the clock runs out, the boss gives up (the
+                // safe spot's own payoff — "you simple wait out the fight until
+                // the boss gives up"). No bonus: the source names none. The road
+                // clears exactly as the fall would.
+                gs.events.push('broncogiveup')
+                bn.dyingT = 170
+            } else {
+                // the shutter cycle: hide -> flare (the tell AND the fan's beat —
+                // DOBK's law) -> open (the kill window at the authored row)
+                bn.phaseT -= 1
+                if (bn.phaseT <= 0) {
+                    if (bn.phase === 'hide') {
+                        bn.phase = 'flare'
+                        bn.phaseT = BRONCO.flare
+                        fireBroncoFan(gs) // the telegraph spits the aimed fan — "all trash and bullets"
+                        gs.events.push('broncoflare')
+                    } else if (bn.phase === 'flare') {
+                        bn.phase = 'open'
+                        bn.phaseT = BRONCO.open
+                        gs.events.push('broncoopen')
+                    } else {
+                        bn.phase = 'hide'
+                        bn.phaseT = BRONCO.hide
+                        gs.events.push('broncohide')
+                    }
+                }
+                // the rain: the gap ramps with the elapsed clock, the floor
+                // holds, and the loop's fireMul thickens it (#11105's grammar)
+                bn.trashT -= 1
+                if (bn.trashT <= 0) {
+                    const gap = Math.max(BRONCO.trashMinGap, BRONCO.trashGap - bn.elapsed * BRONCO.trashRamp)
+                    bn.trashT = fireGap(gs, Math.round(gap))
+                    const col = BRONCO.cols[bn.trashN % BRONCO.cols.length]
+                    bn.trashN += 1
+                    bn.trash.push({ x: gs.camX + col, y: FIELD_TOP + 6, vy: BRONCO.trashSpeed })
+                }
+                // the heavy fall: the green boxes — the one exception the bit
+                // cannot earn its keep on ("you have to be prepared to dodge
+                // these")
+                bn.boxT -= 1
+                if (bn.boxT <= 0) {
+                    const gap = Math.max(BRONCO.boxMinGap, BRONCO.boxGap - bn.elapsed * BRONCO.boxRamp)
+                    bn.boxT = Math.round(gap)
+                    const col = BRONCO.boxCols[bn.boxN % BRONCO.boxCols.length]
+                    bn.boxN += 1
+                    bn.boxes.push({ x: gs.camX + col, y: FIELD_TOP + 6, vy: BRONCO.boxSpeed })
+                }
+                // the fall itself: every shred and every box rides its column
+                // down; the floor takes them both
+                for (let ti = bn.trash.length - 1; ti >= 0; ti--) {
+                    const tr = bn.trash[ti]
+                    tr.y += tr.vy
+                    if (tr.y > FIELD_BOT + 6) bn.trash.splice(ti, 1)
+                }
+                for (let ti = bn.boxes.length - 1; ti >= 0; ti--) {
+                    const bx = bn.boxes[ti]
+                    bx.y += bx.vy
+                    if (bx.y > FIELD_BOT + 8) bn.boxes.splice(ti, 1)
+                }
+                bn.flashT = Math.max(0, bn.flashT - 1)
             }
         }
     }
@@ -4454,6 +4674,52 @@ function runWorld(gs, pad, frozen, pad2) {
                 }
             }
         }
+        // vs the rain and the mass (#11116 stage 6): the trash is chaff — any
+        // stream pops it ("most of the trash that falls will be destroyed by
+        // the bit"); the green boxes are the one exception — shots pass through
+        // them ("you have to be prepared to dodge these"); the mass takes the
+        // DOBK flesh tiers only while its shutter is OPEN, and the shut hide
+        // turns the stream aside (the Warship's own law).
+        if (!dead && gs.bronco && gs.bronco.dyingT === 0) {
+            const bn = gs.bronco
+            for (let ti = bn.trash.length - 1; ti >= 0; ti--) {
+                const tr = bn.trash[ti]
+                if (Math.abs(q.y - tr.y) < BRONCO.trashR + 2 && q.x + lance(q) >= tr.x - BRONCO.trashR) {
+                    bn.trash.splice(ti, 1)
+                    addScore(gs, BRONCO.score)
+                    gs.lastHitX = tr.x
+                    gs.lastHitY = tr.y
+                    gs.events.push('bronchit')
+                    dead = true
+                    break
+                }
+            }
+            if (!dead && Math.abs(q.y - BRONCO.openY) < BRONCO.r + 2 && q.x + lance(q) >= bn.x - BRONCO.r) {
+                if (bn.phase === 'open') {
+                    const dmg = q.kind === 'f' && q.crystal === 'r' ? 3 : q.charged ? 2 : q.kind === 'f' || q.kind === 'l' ? 1 : 0
+                    if (dmg > 0) {
+                        bn.hp -= dmg
+                        bn.flashT = 4
+                        gs.lastHitX = bn.x
+                        gs.lastHitY = BRONCO.openY
+                        gs.events.push('broncohit')
+                        if (bn.hp <= 0) {
+                            bn.hp = 0
+                            addScore(gs, BRONCO.clearScore)
+                            gs.events.push('broncodie', 'bigboom')
+                            bn.dyingT = 170
+                            gs.bullets.length = 0
+                            gs.missiles.length = 0
+                        }
+                    } else {
+                        gs.events.push('clank') // the open flesh still turns the vulcan aside — the tiers stand
+                    }
+                } else {
+                    gs.events.push('clank') // the shutter is shut — the stream turns aside (the Warship's law)
+                }
+                dead = true
+            }
+        }
         if (dead) gs.shots.splice(i, 1)
     }
 
@@ -4620,6 +4886,17 @@ function runWorld(gs, pad, frozen, pad2) {
         if (gs.dops && gs.dops.dyingT === 0 && dopsBites(gs.dops, s.x, s.y)) {
             if (killShip(gs, s, gs, 'dops')) return
         }
+        // #11116 stage 6: the rain is bodies too — a shred or a green box that
+        // lands on the hull pays the same penalty, and the mass itself is a
+        // body: the station's flesh bites as every mass in the roster does
+        if (gs.bronco && gs.bronco.dyingT === 0) {
+            if (broncoBites(gs.bronco, s.x, s.y)) {
+                if (killShip(gs, s, gs, 'bronco')) return
+            }
+            if (Math.abs(gs.bronco.x - s.x) < BRONCO.r + 4 && Math.abs(BRONCO.openY - s.y) < BRONCO.r + 3) {
+                if (killShip(gs, s, gs, 'bronco')) return
+            }
+        }
     }
     // ...and the same walls hold for seat two (S4) — its death hangs its own
     // wreck, never the run
@@ -4653,6 +4930,7 @@ function runWorld(gs, pad, frozen, pad2) {
         else if (gs.cyst && gs.cyst.dyingT === 0 && cystBites(gs.cyst, wgBody.x, wgBody.y)) killWing(gs, wgBody, 'snake') // #11116: the cave tenant — the same body law, seat two's chain
         else if (gs.bellmite && gs.bellmite.dyingT === 0 && bellmiteBites(gs.bellmite, wgBody.x, wgBody.y)) killWing(gs, wgBody, 'bellmite') // #11116 stage 4: seat two meets the same mass — the body law carries to the wing
         else if (gs.dops && gs.dops.dyingT === 0 && dopsBites(gs.dops, wgBody.x, wgBody.y)) killWing(gs, wgBody, 'dops') // #11116 stage 5: seat two meets the same cubes — the body law carries to the wing
+        else if (gs.bronco && gs.bronco.dyingT === 0 && (broncoBites(gs.bronco, wgBody.x, wgBody.y) || (Math.abs(gs.bronco.x - wgBody.x) < BRONCO.r + 4 && Math.abs(BRONCO.openY - wgBody.y) < BRONCO.r + 3))) killWing(gs, wgBody, 'bronco') // #11116 stage 6: seat two meets the same rain and the same mass — the body law carries to the wing
     }
 }
 
@@ -5074,6 +5352,18 @@ export function wingBrain(gs) {
             const t = dx / m.spd
             if (t < 40 && Math.abs(m.y - y) < 12 + t * 0.06) consider(t * 0.7)
         }
+        // #11116 stage 6: the rain is a hazard for seat two too — a shred or a
+        // green box close in the lane, and the mass's own flesh at its station
+        // (the #2937 law: anything that moves asks what occupies the row)
+        if (gs.bronco && gs.bronco.dyingT === 0) {
+            for (const bx of gs.bronco.boxes) {
+                if (Math.abs(bx.x - w.x) < 18 && Math.abs(bx.y - y) < 22) { consider(0.5); break }
+            }
+            for (const tr of gs.bronco.trash) {
+                if (Math.abs(tr.x - w.x) < 14 && Math.abs(tr.y - y) < 18) { consider(0.5); break }
+            }
+            if (Math.abs(gs.bronco.x - w.x) < BRONCO.r + 12 && Math.abs(BRONCO.openY - y) < BRONCO.r + 8) consider(0.5)
+        }
         return risk
     }
 
@@ -5313,6 +5603,7 @@ export function autopilot(gs) {
     const compiler = gs.compiler // #11116: the road's escalator — the stack at the face plane
     const bellmite = gs.bellmite // #11116 stage 4: the heart's guard — the erratic mass on the finale approach
     const dops = gs.dops // #11116 stage 5: the loop's leg-1 gate — the wave of hulking cubes
+    const bronco = gs.bronco // #11116 stage 6: the second road's clear — the mass at the station, the rain at the chutes' columns
 
     const lanes = []
     for (const off of [-30, 0, 30]) {
@@ -5456,6 +5747,7 @@ export function autopilot(gs) {
         else if (compiler && compiler.dyingT === 0) targetY = compilerY(compiler) // #11116: the stack's own lane — the open door's row first (the stream rides into the exposed disc), else the belly's gun row (the close-range part), else the core's row; the exported line the law rig reads
         else if (bellmite && bellmite.dyingT === 0) targetY = bellmiteY(bellmite) // #11116 stage 4: the core's row — the hide bleeds anywhere, the lanes pick the safe row nearest it
         else if (dops && dops.dyingT === 0) targetY = dopsRow(dops) // #11116 stage 5: the oldest kill-window cube's row — the stream rides into its column; a hunter's row only when no kill-window cube stands
+        else if (bronco && bronco.dyingT === 0) targetY = broncoRow(bronco) // #11116 stage 6: the mass's authored row — the stream rides it always and pre-aims the next window; the shut hide turns the volley aside (the Warship's law)
         else if (launcher) targetY = launcher.y
         else if (incMis) targetY = incMis.y
         else {
@@ -5595,6 +5887,19 @@ export function autopilot(gs) {
         else { pad.up = false; pad.down = false }
     }
 
+    // #11116 stage 6 the mass's row: the shutter runs its beat, but the row
+    // never moves — when the lane field calls the hold safe, the brain walks
+    // onto the authored row and holds it: the stream pre-aims the next window
+    // ("lining yourself up with something in the background helps"), and the
+    // shut hide turns the volley aside until the flare opens it. Danger close,
+    // the lane field's own dodge stands — the kill is never worth a hull.
+    if (bronco && bronco.dyingT === 0 && lane.risk <= 18) {
+        const rowY = broncoRow(bronco)
+        const rd = rowY - py
+        if (Math.abs(rd) > 2) { pad.up = rd < 0; pad.down = rd > 0 }
+        else { pad.up = false; pad.down = false }
+    }
+
     // station: hold mid-lead, never drift into the grinder, never board the hull
     let want = gs.camX + ((p1 && p1.dyingT === 0) || (dk && dk.dyingT === 0) ? 52 : 62)
     // #11116 the belly's close-range law: the plating only bleeds close in —
@@ -5616,6 +5921,23 @@ export function autopilot(gs) {
     if (dk && dk.dyingT === 0 && dk.x - px < 80) pad.right = false // #2911
     if (warship && warship.dyingT === 0 && warship.x - px < 80) pad.right = false // #11116: never board the hull — the clamp is the law, the brain just never asks to break it
     if (compiler && compiler.dyingT === 0 && compiler.x - px < 80) pad.right = false // #11116: never board the stack — and the belly's close station (110 from the face) never asks to break it
+    if (bronco && bronco.dyingT === 0 && bronco.x - px < 80) pad.right = false // #11116 stage 6: never board the mass — the station's flesh bites as every mass in the roster does
+
+    // #11116 stage 6 the green boxes' law: "you have to be prepared to dodge
+    // these" — a box falling into the hull's own column steps the hull aside
+    // (the station's country is the dodge country; the 26 floor and the
+    // boarding law still stand). The trash the stream and the bits chew — the
+    // boxes are the one exception, and the brain's answer is its legs.
+    if (bronco && bronco.dyingT === 0) {
+        for (const bx of bronco.boxes) {
+            if (bx.y > py + 16) continue // past the hull's whole bite band
+            if (Math.abs(bx.x - px) < 22 && py - bx.y < 90) {
+                if (px - gs.camX > 40) { pad.left = true; pad.right = false }
+                else { pad.right = true; pad.left = false }
+                break
+            }
+        }
+    }
 
     // trigger discipline: #9087 the vulcan hold drinks in silence, so the brain
     // pays the trade-off the way the cabinet's pilot does — a closing threat
@@ -5801,6 +6123,17 @@ export function stateHash(gs) {
             mix(c.dance); mix(c.phaseT)
         }
         mix(dpv.dyingT)
+    }
+    mix(gs.bronco ? 1 : 0) // #11116 stage 6: the road's clear is sim truth
+    if (gs.bronco) {
+        const bnv = gs.bronco
+        mix(bnv.t); mix(bnv.elapsed) // the roster's clock and the speed-up's counter
+        mix(bnv.hp); mix(bnv.phaseT)
+        mix(['hide', 'flare', 'open'].indexOf(bnv.phase)) // the shutter's beat rides the hash
+        mix(bnv.trashN); mix(bnv.boxN) // the spawn counters — every column derives from them
+        for (const tr of bnv.trash) mix(tr.y) // the fall integrates position — it rides the hash whole
+        for (const bx of bnv.boxes) mix(bx.y)
+        mix(bnv.dyingT)
     }
     const wg = gs.wing // S4 seat two (null => solo: one mix, old-era shape)
     mix(wg ? 1 : 0)
