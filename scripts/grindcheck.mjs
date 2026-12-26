@@ -8137,10 +8137,19 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // with zero new machinery. The #7851 sameness test stays measured: eight
     // parks, eight climates — the crest pours STUCCO CREAM (red over green
     // over blue, the warm family a step down from the plaza's — dry and
-    // matte, no glare, no water gloss) under the longest fog of the eight
-    // (the morning haze on the skyline, 165 past the yards' dust 130), and
-    // its hemi splits pale-blue-above / stone-stucco-below — the crest's own
-    // signature; never two parks wearing one sky.
+    // matte, no glare, no water gloss) under the morning haze on the skyline,
+    // and its hemi splits pale-blue-above / stone-stucco-below — the crest's
+    // own signature; never two parks wearing one sky.
+    // #11372 note — the fog clause re-anchors: this row used to read
+    // `CREST_LOOK.fog.far > YARDS_LOOK.fog.far` under a "longest of the
+    // eight" claim. Measured on main 2629d97 the claim was already false
+    // (speedway 175 > crest 165) and the #11339 yards merge re-calibrated
+    // the yards' dust haze to 172 — past the crest's morning 165 — which
+    // reddened the row on main. The cross-park ladder was calibration, not
+    // law: the clause now reads the crest's OWN measured morning-haze band
+    // (> 160) and keeps the load-bearing half — never two parks wearing one
+    // sky (the color-distinct clause) and the hemi split. Harness-only: no
+    // look byte moves.
     {
         const artSrcCR = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
         ok('#10853 the grade binding — the crest stage binds CREST_LOOK, the registry reads all parks\' keys, the footprint mirrors PARK8, and the pours read as eight climates',
@@ -8155,9 +8164,9 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             // blue (the warm family), and far paler than the yards' coal bed
             CREST_LOOK.concrete.r > CREST_LOOK.concrete.g && CREST_LOOK.concrete.g > CREST_LOOK.concrete.b &&
             CREST_LOOK.concrete.r > YARDS_LOOK.concrete.r + 0.2 &&
-            // the morning's haze: the longest view of the eight, and the
-            // dome's pale blue above the stone below
-            CREST_LOOK.fog.color !== YARDS_LOOK.fog.color && CREST_LOOK.fog.far > YARDS_LOOK.fog.far &&
+            // the morning's haze: the crest's own band, and the dome's
+            // pale blue above the stone below — never the yards' sky
+            CREST_LOOK.fog.color !== YARDS_LOOK.fog.color && CREST_LOOK.fog.far > 160 &&
             (CREST_LOOK.hemiSky >> 16 & 0xff) > (CREST_LOOK.hemiGround >> 16 & 0xff))
     }
 
