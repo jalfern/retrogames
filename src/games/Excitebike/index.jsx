@@ -150,6 +150,10 @@ const ExcitebikeGame = () => {
         let raf = 0, last = 0, acc = 0
         let demoAt = 0, demoReady = false, toast = 0, toastMsg = '', toastPrio = 0, shake = 0
         let noteAt = 0, heatBeep = 0, fxRBump = 0 // #2434 renderer-side rbump counter (vacuity probe)
+        // #11324 the feel-and-tell layer: wall approach (distance + scrape
+        // re-arm), the pre-boil gauge tick, the slick squeal cadence — all
+        // renderer-side, all deterministic off gs.tick, zero sim state touched.
+        let wallTell = -1, wallTellX = -1, wallTold = false, boilTick = 0, squealAt = 0
         let vclock = 0 // #2576 editor pulse clock (the sim is parked in EDIT; menus still breathe)
         // #2665 paint-time receipt of the bay stamp (the probe speaks it; the
         // harness compares it against real pixels — law, paint and receipt once again agree)
@@ -424,9 +428,32 @@ const ExcitebikeGame = () => {
             if (screenRef.current !== 'play' || pausedRef.current || gs.end || gs.count > 0 || gs.crash > 0) return
             if (gs.tick - noteAt < 3) return
             noteAt = gs.tick
-            const f = 55 + gs.v * 26 + (gs.hot ? -14 : 0)
+            let f = 55 + gs.v * 26 + (gs.hot ? -14 : 0)
+            // #11324 the fire lug: inside the band the flames pull at the wheels
+            // AND the engine — the note drops and sizzles, and hot-in-fire is
+            // the bake made audible. The heat ledger itself is untouched law.
+            if (gs.inBand === 'fire') {
+                f -= 8
+                if (gs.tick % 6 === 0) audioController.playNoise(0.05, 0.016)
+            }
             audioController.playTone(f, 0.03, gs.hot ? 'sawtooth' : 'square', 0.018)
             if (gs.hot && gs.tick - heatBeep > 40) { heatBeep = gs.tick; audioController.playTone(220, 0.05, 'square', 0.04) }
+            // #11324 the boil tick — the gauge's own warning made audible
+            // BEFORE the boil: from heat 72 the tick quickens (40→12 ticks)
+            // and climbs (660→~990Hz) as the needle nears 100. The bar's
+            // amber (>65) is the visual half; this is the ear's.
+            if (!gs.hot && gs.heat >= 72 && gs.tick - boilTick > Math.max(12, 40 - Math.round((gs.heat - 72) * 1.2))) {
+                boilTick = gs.tick
+                audioController.playTone(660 + (gs.heat - 72) * 12, 0.045, 'square', 0.04)
+            }
+            // #11324 the slick squeal: mid-slide the bar goes soft with no
+            // answer — the tyre sings while the wheels have no bite, louder
+            // while the rider strains (brake or steer). Deterministic off the
+            // tick; the sim never hears it.
+            if (gs.inBand === 'slick' && !gs.air && gs.v > 0.6 && gs.tick - squealAt > 9) {
+                squealAt = gs.tick
+                audioController.playTone(1450 + Math.sin(gs.tick * 0.8) * 260, 0.05, 'triangle', (keys.b || keys.l || keys.r) ? 0.03 : 0.016)
+            }
         }
 
         // #2387 rivals are no longer silent. Every rival in earshot gets its
@@ -436,7 +463,24 @@ const ExcitebikeGame = () => {
         // sense flips `preTell` so the canvas can draw the chevron warning.
         const sense = () => {
             preTell = false
-            if (screenRef.current !== 'play' || pausedRef.current || gs.end || gs.count > 0) return
+            wallTell = -1; wallTellX = -1
+            if (screenRef.current !== 'play' || pausedRef.current || gs.end || gs.count > 0) { wallTold = false; return }
+            // #11324 the wall tell: a WALL face ahead reads "hop me" before the
+            // pitch law's dirt at the base is eaten. The scan is the renderer's
+            // own (stamps are read-only law, shipped courses carry none, so the
+            // byte-pins never see it); the scrape fires ONCE per approach —
+            // wallTold re-arms only when the face is behind or cleared — so a
+            // long wall is one warning, not a rattle.
+            const tr = track(gs.track)
+            if (tr.stamps && !gs.air && gs.v > 0.5) {
+                for (const [k, wx0] of tr.stamps) {
+                    if (k !== 'WALL') continue
+                    const dd = ((wx0 - gs.x) % LAP + LAP) % LAP
+                    if (dd > 6 && dd < 150 && (wallTell < 0 || dd < wallTell)) { wallTell = dd; wallTellX = wx0 }
+                }
+            }
+            if (wallTell >= 0) { if (!wallTold) { wallTold = true; audioController.playNoise(0.1, 0.035) } }
+            else wallTold = false
             for (const r of gs.rivals) {
                 if (r.down > 0) continue
                 const gap = r.d - gs.total
@@ -707,6 +751,9 @@ const ExcitebikeGame = () => {
                         ctx.fillStyle = '#8f97a8'; ctx.fillRect(sx, gy + 3, 2, H - gy - 3)
                         // the crest wears the bright cap; a shadow line under it
                         ctx.fillStyle = KIND_COLOR.WALL; ctx.fillRect(sx, gy, 2, 3)
+                        // #11324 the approached face wears amber on its cap —
+                        // the steady half of the tell (the chevrons blink)
+                        if (wallTellX === wx0) { ctx.fillStyle = 'rgba(255,179,71,0.45)'; ctx.fillRect(sx, gy, 2, 3) }
                         ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(sx, gy + 3, 2, 2)
                         // block seams: a course every 7px, joints staggered by
                         // row so the face reads as brick, never as flat grey
@@ -714,6 +761,19 @@ const ExcitebikeGame = () => {
                         for (let dy = 8, row = 0; gy + dy < H - 2; dy += 7, row++) {
                             ctx.fillRect(sx, gy + dy, 2, 1)
                             if (((Math.floor((wx - wx0) / 10) + row) % 2) === 0) ctx.fillRect(sx, gy + dy - 3, 1, 3)
+                        }
+                    }
+                    // #11324 the tell's blinking half: two up-chevrons over the
+                    // crest of the face being approached — "hop me" — the same
+                    // amber hazard vocabulary and 8-tick blink as the rival
+                    // pre-tell, so the frame speaks one pixel language.
+                    if (wallTellX === wx0 && gs.tick % 8 < 5) {
+                        const cxp = wx0 + 25 - camX
+                        const cyp = g2s(groundY(tr.ground, wx0 + 25))
+                        ctx.fillStyle = '#ffb347'
+                        for (let c2 = 0; c2 < 2; c2++) {
+                            const bx = cxp - 7 + c2 * 13
+                            ctx.beginPath(); ctx.moveTo(bx, cyp - 21); ctx.lineTo(bx - 5, cyp - 13); ctx.lineTo(bx + 5, cyp - 13); ctx.closePath(); ctx.fill()
                         }
                     }
                 }
@@ -961,7 +1021,6 @@ const ExcitebikeGame = () => {
             ctx.fillStyle = '#8fe0ff'
             ctx.fillText('X' + draft.cursor, 250, 12)
             ctx.fillStyle = 'rgba(0,0,0,0.62)'; ctx.fillRect(0, H - 24, W, 24)
-            let px = 4
             bayPaint.labels = [] // #2665 per-frame palette receipt: the colour EACH label actually painted with
             // #2651 12 labels cannot ride 8px on a 256px canvas (SAVE/EXIT ran
             // off-canvas at 11 with gutter 10 already): at 12 the strip steps
@@ -969,7 +1028,16 @@ const ExcitebikeGame = () => {
             // #11316 at 15 it steps down again (5px, 3px gutter): the grown
             // vocabulary pushed NAME/SAVE/EXIT off-canvas at 6px/4, and EXIT
             // is the way out — a strip that hides its own exit is a trap.
-            const fsz = TOOLS.length >= 15 ? 5 : TOOLS.length >= 12 ? 6 : 8
+            // #11324 item 4: 5px was the smallest type in the game and the
+            // phone-width stage reads it poorly — at 15 tools the strip goes
+            // TWO-ROW instead of shrinking further: 8 + 7 at 6px (the old
+            // 12-label size), 4px gutters. The verbs keep the canvas AND the
+            // type steps back up; the wrap law (#2651/#1590 pins) is linear
+            // order either way, so the cursor and the wrap pins never move.
+            const twoRow = TOOLS.length >= 15
+            const fsz = twoRow ? 6 : TOOLS.length >= 12 ? 6 : 8
+            const gut = twoRow ? 4 : TOOLS.length >= 12 ? 4 : 10
+            let px = 4, pxRow1 = 4
             for (let i = 0; i < TOOLS.length; i++) {
                 const on = i === draft.tool
                 // #2625 the LAP tool's face wears its state: `LAP 3` reads the
@@ -978,22 +1046,25 @@ const ExcitebikeGame = () => {
                 // #2665 every label wears its kind's colour (toolLabelColor is
                 // law in custom.js) — the strip was uniform grey chalk, so the
                 // palette read as text only. Selection keeps its own tells: the
-                // yellow wash and the bold weight; only the colour arrives new,
-                // and the #2651 measured layout (font, gutter, order) is byte
-                // for byte untouched.
+                // yellow wash and the bold weight; only the colour arrives new.
+                const row = twoRow && i >= 8 ? 1 : 0
+                const cx0 = row === 1 ? pxRow1 : px
+                const washY = twoRow ? (row === 0 ? H - 21 : H - 12) : H - 22
+                const washH = twoRow ? 8 : 14
                 ctx.fillStyle = toolLabelColor(TOOLS[i])
                 ctx.font = (on ? `bold ${fsz}px monospace` : `${fsz}px monospace`)
-                if (on) { ctx.fillStyle = 'rgba(255,226,63,0.14)'; ctx.fillRect(px - 2, H - 22, ctx.measureText(lb).width + 8, 14); ctx.fillStyle = toolLabelColor(TOOLS[i]) }
+                if (on) { ctx.fillStyle = 'rgba(255,226,63,0.14)'; ctx.fillRect(cx0 - 2, washY, ctx.measureText(lb).width + 8, washH); ctx.fillStyle = toolLabelColor(TOOLS[i]) }
                 // #2632 item 2: the LAP cell flinches white at the ends of the
                 // book — five frames of fading white over the highlight, the
                 // visual half of the double-note.
                 if (on && i === draft.flashCell && draft.flashT > 0) {
                     ctx.fillStyle = `rgba(255,255,255,${(0.8 * draft.flashT / 5).toFixed(2)})`
-                    ctx.fillRect(px - 2, H - 22, ctx.measureText(lb).width + 8, 14)
+                    ctx.fillRect(cx0 - 2, washY, ctx.measureText(lb).width + 8, washH)
                 }
-                ctx.fillText(lb, px + 4, H - 12)
+                ctx.fillText(lb, cx0 + 4, twoRow ? (row === 0 ? H - 15 : H - 6) : H - 12)
                 bayPaint.labels.push({ t: TOOLS[i], c: ctx.fillStyle, on }) // #2665 what actually hit the canvas
-                px += ctx.measureText(lb).width + (TOOLS.length >= 15 ? 3 : TOOLS.length >= 12 ? 4 : 10)
+                const adv = ctx.measureText(lb).width + gut
+                if (row === 1) pxRow1 += adv; else px += adv
             }
             if (draft.msgT > 0) {
                 draft.msgT--
@@ -1093,7 +1164,18 @@ const ExcitebikeGame = () => {
             if (!(gs.crash > 0 && gs.tick % 6 < 3)) {
                 renderables.push({ lane: gs.lane || 0, fn: () => {
                     const jlean = leanYou.t > 0 ? Math.sin(leanYou.t * 0.9) * leanYou.t * 0.02 : 0
-                    drawBike(gs.x - camX, g2s(gs.alt) - 6, gs.pitch + jlean, RIDE.you, null, gs.lane, { spin: youSpin, pose: gs.air ? 'tuck' : (gs.v > 0.6 ? 'lean' : 'set'), spd: Math.min(1, gs.v / 2.4) })
+                    // #11324 the slick tell: on the sheen the bar answers soft —
+                    // the bike wobbles on the tick WHILE THE RIDER STRAINS
+                    // (brake/steer), and oil mist skids off the rear wheel.
+                    // Visual only: the sim's lane and pitch never see it, and a
+                    // gas-only run paints byte-identical pixels (the harness's
+                    // paint-follows-heightmap leg stays honest).
+                    const onSlick = gs.inBand === 'slick' && !gs.air && gs.v > 0.6
+                    const slickWob = onSlick && (keys.b || keys.l || keys.r) ? Math.sin(gs.tick * 0.55) * 0.05 : 0
+                    drawBike(gs.x - camX, g2s(gs.alt) - 6, gs.pitch + jlean + slickWob, RIDE.you, null, gs.lane, { spin: youSpin, pose: gs.air ? 'tuck' : (gs.v > 0.6 ? 'lean' : 'set'), spd: Math.min(1, gs.v / 2.4) })
+                    if (onSlick && gs.tick % 4 === 0) {
+                        parts.push({ x: gs.x - camX - 9, y: g2s(gs.alt) - 3 - laneDy(gs.lane), vx: -0.5, vy: -0.25, t: 0, col: '#8a94b0' })
+                    }
                     if (preTell && gs.tick % 8 < 5) {
                         // a rival is closing on your back ON YOUR LINE — amber
                         // chevrons at the rear wheel, the visual half of the

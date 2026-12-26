@@ -2144,7 +2144,7 @@ section('VOCAB (#11316): WALL, FIRE and SLICK — the bay speaks nine obstacles'
 
     // ---- the painters and the palette speak it too (source-pinned) ----
     ok(/kind === FIRE/.test(sx) && /kind === SLICK/.test(sx), 'the band painters stopped painting fire/slick — the race would lie about the band')
-    ok(/TOOLS\.length >= 15 \? 5 : TOOLS\.length >= 12 \? 6 : 8/.test(sx), 'the strip stopped stepping down for 15 tools — EXIT rides off-canvas again (#2651 law)')
+    ok(/const twoRow = TOOLS\.length >= 15/.test(sx) && /twoRow \? 6 : TOOLS\.length >= 12 \? 6 : 8/.test(sx) && /twoRow \? 4 : TOOLS\.length >= 12 \? 4 : 10/.test(sx), 'the 15-tool strip stopped going two-row at 6px — the type went back to the game\'s smallest or the verbs ran off-canvas (#2651/#11324 law)')
     ok(/WALL_BODY/.test(sx) && /KIND_COLOR\.WALL/.test(sx), 'the wall stone pass left the painter — the barrier would read as a steep hill')
     ok(KIND_COLOR.WALL && KIND_COLOR.FIRE && KIND_COLOR.SLICK && new Set([KIND_COLOR.WALL, KIND_COLOR.FIRE, KIND_COLOR.SLICK]).size === 3,
         'the new kinds lost their palette identity (#2665 law)')
