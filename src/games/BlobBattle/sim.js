@@ -210,10 +210,25 @@ function popStage(w, seat, groups, ev) {
         w.sizeExtras += Math.floor(g.cells.length / 4) - 1
     }
     w.clearedThisCascade += cells.length
+    const size = cells.length
     w.popping = cells
+    // the 1991 original's chip rule (ojama puyo): grey garbage orthogonally
+    // adjacent to a popping group comes off with it — a landed row is
+    // diggable, not a tombstone. Chips ride the same pop beat (they sit in
+    // w.popping so the renderer's pulse/fade covers them), score nothing and
+    // add no attack: they are the defender's answer, never an offensive.
+    const chips = []
+    for (const [r, c] of cells.slice()) {
+        for (const [ar, ac] of [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]]) {
+            if (ar < 0 || ar >= ROWS || ac < 0 || ac >= COLS) continue
+            const j = idx(ar, ac)
+            if (w.board[j] === GARBAGE && !chips.includes(j)) { chips.push(j); w.popping.push([ar, ac]) }
+        }
+    }
     w.phase = 'pop'
     w.phaseT = POP_FRAMES
-    ev.push({ t: 'pop', seat, chain: w.chain, size: cells.length, groups: groups.map((g) => g.cells.length) })
+    ev.push({ t: 'pop', seat, chain: w.chain, size, groups: groups.map((g) => g.cells.length) })
+    if (chips.length) ev.push({ t: 'chip', seat, n: chips.length })
 }
 
 function afterPop(w, seat, ev) {

@@ -30,8 +30,11 @@ Nothing is borrowed from another title's art.
   Attack rows = `chain - 1 + Σ(floor(size/4) - 1)` per cascade, delivered at
   cascade end; holes are rolled from the shared seeded RNG at delivery time so
   both online boxes generate identical garbage. Counter: any clear in a cascade
-  while `pending > 0` nullifies `pending`; your attack still goes. A blocked
-  spawn, or a garbage shove the live pair cannot escape, tops the well out.
+  while `pending > 0` nullifies `pending`; your attack still goes. Chip
+  (#11522 scout round 1): grey garbage orthogonally adjacent to a popping group
+  comes off with it — the 1991 cabinet's ojama rule; a landed row is diggable,
+  not a tombstone. Chips ride the same pop beat, score nothing and send nothing.
+  A blocked spawn, or a garbage shove the live pair cannot escape, tops the well out.
   Next-pair preview (#863): each well draws its pair from a `next` pair drawn
   one pair ahead — `spawnPair` consumes `next` and re-draws it, so the preview
   on screen IS what spawns; `next` rides in `stateHash` (a divergent preview is
@@ -72,7 +75,8 @@ Nothing is borrowed from another title's art.
   dark cell and fails pixels==board). Incoming garbage hovers as ghost slabs
    (holes punched, bobbing, flickering) above the lip and slams home as the
    warning beat ends. Chain pops walk a major arpeggio up per step
-   (`CHAIN_SCALE`); round win is a two-note call, match win a four-note fanfare.
+   (`CHAIN_SCALE`); round win is a two-note call, match win a four-note fanfare;
+   a dry crunch rides under the pop when grey chips off (#11522).
    Online UX (#863): every online start — first drop, rematch, desync re-join —
    rides `startPlay('online')`, which arms a 3 s `GO_FRAMES` countdown the fixed
    step decrements before the first `step()`; both boxes count 3-2-1 (drawn in
@@ -109,7 +113,7 @@ route; `scripts/lib/watchbudget.mjs`, pinned by `npm run watchbudgetcheck`).
 ## Verify
 
 ```
-npm run blobcheck    # Node gate (static tier): 73 assertions — boot, group/chain
+npm run blobcheck    # Node gate (static tier): 105 assertions — boot, group/chain
                       # rules, counters, garbage landing, rounds, determinism
                       # (seed+pads replay hash-equal), the #863 theater block
                       # (next-pair preview legality, draw-at-lock swap, per-seed
@@ -128,7 +132,11 @@ npm run blobcheck    # Node gate (static tier): 73 assertions — boot, group/ch
                       # block (TIER_ORDER == TIERS, wrap both ways, unknown rung
                       # -> normal, every landable rung drives a real CPU, and
                       # source gates pinning the arrow routing, the chip's
-                      # stopPropagation, and start-at-the-picked-rung). Can fail: mutant
+                      # stopPropagation, and start-at-the-picked-rung), and the
+                      # #11522 chip block (adjacent garbage chips off and only
+                      # that, the chip beat's count on the digging seat, chips
+                      # score and send nothing, a chain running through the dig,
+                      # the well cleared of grey after). Can fail: mutant
                       # pop-threshold 4->5 reddens it (verified by hand); mutant
                       # reverting DAS_DELAY 8->12 reddens the frame-9 auto-repeat
                       # gate (verified); mutant dropping the re-join lockstep reset
@@ -136,7 +144,9 @@ npm run blobcheck    # Node gate (static tier): 73 assertions — boot, group/ch
                       # collapsing all three tiers to `normal` (depth 4 / no miss /
                       # raw jitter) reddens the rungs-differ and drops-faster
                       # assertions (verified); mutant stepping `dir < 0` by a full
-                      # lap in cycleTier reddens the ←-wrap gate (verified).
+                      # lap in cycleTier reddens the ←-wrap gate (verified);
+                      # mutant skipping the chip scan reddens five chip
+                      # assertions (verified by hand).
 npm run blobdrill    # advisory Chrome drill: real keys/taps, attract, rotate,
                       # slide, hard drop, drawn-pixels==board, defeat, rematch,
                       # pause, phone tap, zero page errors.
@@ -150,6 +160,51 @@ npm run blobnet      # advisory two-Chrome online drill over the local relay
                       # (socket close is the only signal) escapes to the CPU
                       # cabinet. Needs `npm run dev`.
 ```
+
+## Honest gaps
+
+Scout notes (SCOUT BLOB BATTLE rotation #1, #11522, slot d, 2026-12-26): played
+as a player on two live legs and held the frame against the 1991 cabinet it is
+modelled on (Puyo Puyo, Sega arcade — this README's named model; its rule book
+read the day: Puyo Nexus "Puyo Puyo (rule)" and the series' garbage-puyo law,
+"translucent pieces that disappear when adjacent Puyo are popped"). Desktop
+(1280x720, real keys): a 20 s attract dwell over the living CPU-vs-CPU demo
+(tick 0->1209, incoming queues sampled six times), then two full matches on
+real keys with a low flat stacker — slide to the lowest column, hard drop:
+rounds ran to tick 171/369/603, one round won (400-290), one real chain queued
+an attack against the CPU, zero pageerrors. Phone (390x844, trusted CDP touch):
+tap-to-start, then the pad held like thumbs — B hold took locks 0->8, A hold
+rotated, d-pad hold slid 2->0 — zero pageerrors; the pass-1 scare ("B taps do
+nothing") was ruled out by re-drive: a 0 ms tap misses the per-tick pad
+sampling (the IceClimber tap-vs-hold law), a held thumb lands.
+The audit's find: the garbage economy never closed in play — across both legs
+not ONE queued row landed: every send was either countered (any clear while
+rows are queued nullifies the whole queue) or never sent at all (a chain-1 pop
+sends zero rows), so the headline "chains rain grey rows" read as rare theater;
+and the one time a row does land it is a tombstone — the sim kept all 11 grey
+cells standing under a five-orb pop (chip-probe), while the 1991 cabinet's
+garbage puyos come off with the adjacent pop.
+**Built this round:** the chip rule — grey garbage orthogonally adjacent to a
+popping group comes off with it (`popStage` folds the chips into the same pop
+beat, so the renderer's pulse/fade covers them and a dry crunch rides under the
+pop's rise). The rest of the row stands; chips score nothing and send nothing
+(a size-10 miscount would have sent a row); and a chain runs THROUGH the dig
+when the freed slot drops the stack into a new group. Seven new laws read the
+chip count, the beat, the score, the attack, the chain-through and the cleared
+well; proven load-bearing by hand — skipping the chip scan turned five of them
+red, restoring turned them green. Found: 3. Measured: 105/105.
+
+- The garbage economy's theater is thin in play: chain-1 pops send zero rows
+  and any clear while rows are queued nullifies the WHOLE queue, so across two
+  full matches and a 20 s demo not one grey row ever landed — a player can
+  finish a match having never seen the headline mechanic materialize. Whether
+  the counter should scale with what you sent (the original offsets garbage
+  against garbage) is a balance call, not a bug fix.
+- Portrait phones letterbox the wide two-well stage into a ~250 px band (orbs
+  read ~28 px at 390x844) with the rest of the screen black above the board and
+  between board and pad: the pad is thumb-reachable but the board is a postage
+  stamp. A portrait reflow (wells stacked, or a single-well focus view with the
+  rival as a sidebar) is the fix; the landscape posture already reads well.
 
 ## Known gaps (filed for QA polish)
 
