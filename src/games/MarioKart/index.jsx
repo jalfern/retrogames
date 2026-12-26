@@ -889,7 +889,7 @@ export default function MarioKart() {
             ctx.strokeStyle = '#f8d800'; ctx.lineWidth = 2
             ctx.strokeRect(8, PLAY_H + 6, 34, 16)
             if (P.item) {
-                const im = { banana: S.banana, shell: S.shell, redshell: S.redshell, star: S.star, mushroom: S.mushroom, lightning: S.lightning, feather: S.feather }[P.item]
+                const im = { banana: S.banana, shell: S.shell, redshell: S.redshell, star: S.star, mushroom: S.mushroom, lightning: S.lightning, feather: S.feather, tripleshell: S.shell }[P.item]
                 if (fx.itemSpinT > 0) {
                     // #7046 gap 4 — the slot springs: gold flash behind the icon
                     // and a squash-stretch spin (never Math.random; prog derives
@@ -908,6 +908,19 @@ export default function MarioKart() {
                     ctx.restore()
                 } else {
                     ctx.drawImage(im, 10, PLAY_H + 5, 30, 20)
+                }
+                if (P.item === 'tripleshell' && P.triCharges > 0) {
+                    // #11165 item 1 — the volley counts down in the slot:
+                    // how many shells are still in the hand, the cart's
+                    // three-shell read (dark shadow + white face, the
+                    // slot's own corner so the icon keeps its centre).
+                    ctx.font = 'bold 9px monospace'
+                    ctx.textAlign = 'right'
+                    ctx.fillStyle = '#101018'
+                    ctx.fillText(`×${P.triCharges}`, 41, PLAY_H + 21)
+                    ctx.fillStyle = '#f8f8f8'
+                    ctx.fillText(`×${P.triCharges}`, 40, PLAY_H + 20)
+                    ctx.textAlign = 'left'
                 }
             } else {
                 // #8152 — an empty slot read as an unfinished frame (thick gold

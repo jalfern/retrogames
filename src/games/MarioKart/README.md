@@ -183,6 +183,21 @@ leap, the window expires and lands, both spend gates, the seven-slot
 cycle); the banana loop's feather skip off by hand turns the peel leg red
 (prove-red).
 
+## The triple shells (#11165 item 1)
+
+The 1992 cart hands the back of the grid a volley of three green shells;
+ours now does too — the roster bullet's gap, appended to the back tables
+under the append law: places 5-8 grew from seven entries to eight, so the
+first seven rolls stayed the proven cycle. Only MARIO's certified stream
+rolled past the prefix (one volley — re-pinned 953a9103 -> 363a27f7);
+DONUT and GHOST kept their pins byte-identical. One item, three charges:
+each press fires the next green shell (the single shell's own speed, life
+and wall law — the volley is the whole difference), the slot counts down
+×3/×2/×1 in the HUD, and the item clears on the third. The autopilot
+empties the hand at the pack by the green shell's rude-neighbour law.
+`kartcheck` proves the volley: one shell per press, the item held between
+shots, cleared on the third.
+
 ## The first-lap chip (#11184)
 
 The place chip used to invert for the ENTIRE first lap: a lap banks only on
@@ -358,15 +373,16 @@ shipped GP demo. Test hooks: `__kartTest.mode()/setMode()`, `ttBoard()`,
   behind the card, and the keyboard needed 21 presses to leave the TAP OR
   ANY KEY the card itself promised (the phone tap leaves in one). The reset
   is attract-only now; one fresh keypress leaves; `kartplay` pins both legs.
-- **The item roster is still a third of the original's** (scout round 1,
-  #11153): the RED SHELL (the signature homing pursuit weapon) **shipped by
-  #11170**, the STARMAN (invincibility; contact spins rivals; running
-  off-course cancels it) **shipped by #11179**, the LIGHTNING (shrinks and
-  slows the whole field) **shipped by #11165 item 1** and the FEATHER (the
-  leap over peels, shells and rivals) **shipped by #11165 item 1** — see
-  "The red shell", "The starman", "The lightning" and "The feather" above.
-  What the 1992 cart still hands out that ours does not: triple green shells
-  and fake item boxes.
+- **The item roster** (scout round 1, #11153): the RED SHELL (the signature
+  homing pursuit weapon) **shipped by #11170**, the STARMAN (invincibility;
+  contact spins rivals; running off-course cancels it) **shipped by #11179**,
+  the LIGHTNING (shrinks and slows the whole field) **shipped by #11165 item
+  1**, the FEATHER (the leap over peels, shells and rivals) **shipped by
+  #11165 item 1** and the TRIPLE GREEN SHELLS (the three-shell volley the
+  back of the grid fires at the pack; one per press, the slot counts down)
+  **shipped by #11165 item 1** — see "The red shell", "The starman", "The
+  lightning", "The feather" and "The triple shells" above. What the 1992
+  cart still hands out that ours does not: fake item boxes.
 - ~~**No engine classes**~~ **CLOSED by #11165 item 2** (scout round 1):
   50cc / 100cc / 150cc ship — the attract screen picks the class (←/→ or
   1/2/3; the phone keeps the default 100cc, no touch selector), the class
@@ -391,9 +407,13 @@ shipped GP demo. Test hooks: `__kartTest.mode()/setMode()`, `ttBoard()`,
   the default grid's rivals changed, Daisy out / Luigi in) and once with
   the field of eight (#11384 stage 2 — seven rivals instead of four, the
   planner learned to steer around oil stains, and the back-tier item
-  tables changed): MARIO `953a9103` (win 1:04.87, zero-box slack
+  tables changed): MARIO `363a27f7` (win 1:04.87, zero-box slack
   1:04.42), DONUT `ace0d5af` (win 1:05.82, slack 1:05.10), and Ghost
   Valley `28f29647` (win 0:57.92 — slack with zero item boxes 0:57.35).
+   The triple shells (#11165 item 1) moved MARIO's pin once more — the
+   append law at work: only that stream rolled past the proven prefix (one
+   volley, 953a9103 -> 363a27f7); DONUT and GHOST kept their pins
+   byte-identical.
   The stain-steering planner is FASTER than the certified line it
   replaced (MARIO 1:08.73 → 1:04.87) — dodging the oil is worth about
   four seconds a race. Ghost

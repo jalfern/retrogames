@@ -576,6 +576,31 @@ console.log('— rules (proven by state, not prose) —')
     for (let i = 0; i < 20; i++) step(g2, {})
     check('banana spun the kart that touched it', k.spinT > 0 || g2.events.some((e) => e.e === 'spin' && e.who === k.name))
 }
+{
+    // #11165 item 1 — the triple green shells: ONE volley item, THREE
+    // shells. Each press fires the next green shell (the single shell's own
+    // law — same speed, life, wall law); the slot keeps the item until the
+    // third shell is spent, then clears. The append law: the back tables
+    // grew to eight entries and the first seven rolls stayed the proven
+    // cycle — only MARIO's stream rolled past the prefix (one volley, re-
+    // pinned 953a9103 -> 363a27f7); DONUT and GHOST kept their pins.
+    const g2 = makeGame()
+    g2.phase = 'race'
+    const k = g2.karts[0]
+    for (let i = 0; i < 40; i++) step(g2, {})
+    k.item = 'tripleshell'; k.triCharges = 3
+    const n0 = g2.shells.length
+    step(g2, { item: true })
+    const one = g2.shells.length - n0
+    const held = k.item === 'tripleshell' && k.triCharges === 2
+    step(g2, { item: true })
+    step(g2, { item: true })
+    const total = g2.shells.length - n0
+    const cleared = k.item === null && k.triCharges === 0
+    check('the triple shells fire one per press and clear on the third (#11165 item 1)',
+        one === 1 && held && total === 3 && cleared,
+        `one=${one} held=${held} total=${total} cleared=${cleared}`)
+}
 console.log('— the oil slicks (#11165 item 6) —')
 // The hazard law, proven on the stain itself: a ROLLING kart that touches one
 // spins (the peel's law); the star aura and the leap ride over; a parked kart
