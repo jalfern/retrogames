@@ -751,6 +751,36 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     ok(!parseGaps(read('src/games/DoubleDragon/README.md')).some((g) => /built from #11139 item 3/i.test(g)),
         '#11252: DoubleDragon\'s Round 33 build-receipt bullet declines on the real README — the phantom `KICK DOUBLE DRAGON 0` can never re-enter')
 }
+// ---- #11394: the bold-struck receipt — the eighteenth shape -------------------
+// Dogfight's shipped steering fix (#11230, QA lane studio, 2026-12-26) records
+// itself as `**~~The phone's steering half is invisible at rest.~~** Fixed
+// (#11230 gap 3, …)` — the bold wrapper defeats the leading-`~~` strikethrough
+// law, and the word-then-paren-hash `Fixed (#N` form matches no claim law (the
+// paren family had CLOSED/SHIPPED only, the "by" law demands its preposition,
+// the colon law demands `FIXED:`). The receipt parsed as gap 0 and slot b's
+// never-dry kick answered `KICK WWI DOGFIGHT 0 weak` (2026-12-26; the
+// #961/…/#11252 lineage, eighteenth shape). Two laws off the one measured
+// idiom: the strikethrough law accepts the bold-wrapped strike, and
+// `FIXED (#\d+` joins the paren family. The #961 anchor law stands.
+{
+    ok(parseGaps('## Honest gaps\n- **~~The phone\'s steering half is invisible at rest.~~** Fixed (#11230 gap 3, QA lane studio, 2026-12-26): the FLOAT stick\'s well floors the stick zone under the ring.\n').length === 0,
+        '#11394: the bold-struck receipt (`**~~…~~** Fixed (#N …)`) declines — Dogfight\'s shipped steering bullet must not phantom-kick `KICK WWI DOGFIGHT 0 weak`')
+    ok(parseGaps('## Honest gaps\n- **The steering half is invisible at rest.** Fixed (#11230): the well floors the stick zone.\n').length === 0,
+        '#11394: the FIXED-paren law works without the strike — `Fixed (#N` joins CLOSED/SHIPPED in the paren family')
+    ok(parseGaps('## Honest gaps\n- **~~The old title~~** The prose stays as history.\n').length === 0,
+        '#11394 boundary: a bold-wrapped strike needs no anchor — struck means resolved, the same as the bare `~~` law always has')
+    ok(parseGaps('## Honest gaps\n- **The engine boil is fixed by feel alone — no issue to close.** The number is still owed.\n').length === 1,
+        '#11394 boundary (#961 law): `fixed by` with NO `(#\\d+` anchor names nothing — it stays an open gap; the new law must not eat honest work')
+    ok(parseGaps('## Honest gaps\n- The depth band\'s far edge still owes a readable-fighter proof on real keys.\n').length === 1,
+        '#11394 boundary: a real open gap survives — the two laws remove phantoms and nothing else')
+}
+{
+    // The phantom on the real README. The pin asserts the phantom's ABSENCE,
+    // not a gap count — the honest list moves as rounds ship, but a declined
+    // phantom must never re-enter.
+    ok(!parseGaps(read('src/games/Dogfight/README.md')).some((g) => /invisible at rest/i.test(g)),
+        '#11394: Dogfight\'s shipped steering receipt declines on the real README — the phantom `KICK WWI DOGFIGHT 0 weak` can never re-enter')
+}
 // ---- #10767: the BUILT paren form — the thirteenth shape ---------------------
 // Galaga's honest-gaps list (scout round 1, #10716, 2026-12-24) records two
 // shipped bullets as `**The run ended at stage three — BUILT (#10716).**` and
