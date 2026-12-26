@@ -60,6 +60,10 @@ const OutRunGame = () => {
     const overAtRef = useRef(0)
     const [watching, setWatching] = useState(false) // #1637 WATCH: the autopilot takes the wheel
     const watchingRef = useRef(false)
+    // #11605: WATCH asked for on a boot screen (title Y, radio Y, the pill's
+    // Space->radio->Y) rides in here until goPlay seats it — the radio screen
+    // used to eat the key and the run started unwatched, or not at all on touch.
+    const watchPendingRef = useRef(false)
     const watchLaneRef = useRef(1) // the planner's committed-lane memory, live
     const setMode = useCallback((m) => { screenRef.current = m; setScreen(m) }, [])
     const hud = useRef({})
@@ -490,7 +494,7 @@ const OutRunGame = () => {
                 ctx.fillStyle = 'rgba(3,4,12,0.82)'; ctx.fillRect(0, 0, W, H)
                 text('SELECT YOUR RADIO', W / 2, 70, 20, '#e9f7ff', 8)
                 RADIOS.forEach((r, i) => text(`${i + 1}. ${r.label}`, W / 2, 118 + i * 28, 13, i === radioRef.current ? '#ff5d5d' : '#5d7094', i === radioRef.current ? 6 : 0))
-                text('◀ ▶ CHOOSE   ·   SPACE / ↵ TO DRIVE', W / 2, 214, 9, '#8fa3d8')
+                text('◀ ▶ / STICK CHOOSE   ·   A / SPACE / ↵ TO DRIVE', W / 2, 214, 9, '#8fa3d8')
             } else if (sc === 'count') {
                 const n = Math.ceil(countT / 60)
                 text(n > 0 ? String(n) : 'GO!', W / 2, H / 2, 60, n > 0 ? '#ffd23f' : '#8fff9f', 20)
@@ -527,7 +531,12 @@ const OutRunGame = () => {
         const goPlay = () => {
             const pin = seedFromQuery()
             gs = makeGame(pin != null ? pin >>> 0 : 0); gearRef.current = 1; demoAt = 0
-            watchingRef.current = false; setWatching(false); watchLaneRef.current = 1 // #1637 a new run starts with the wheel in your hand
+            // #1637 a new run starts with the wheel in your hand — unless WATCH
+            // was asked for on a boot screen (#11605), which seats the watcher.
+            const w = watchPendingRef.current
+            watchPendingRef.current = false
+            watchingRef.current = w; setWatching(w); watchLaneRef.current = 1
+            if (w) playWatchStart()
             backdrop = makeBackdrop(gs.stage.theme)
             lean = 0; shake = 0; flash = 0
             audioController.startMusic(RADIOS[radioRef.current].track)
@@ -537,8 +546,9 @@ const OutRunGame = () => {
         const onKeyDown = (ev) => {
             if (ev.key === '?' || ev.code === 'Escape' || ev.code === 'Backquote') { ev.preventDefault(); setPaused((p) => !p); return }
             const sc = screenRef.current
-            if (sc === 'attract') { goRadio(); return }
+            if (sc === 'attract') { if (isWatchKey(ev)) { watchPendingRef.current = true; goPlay(); return } goRadio(); return }
             if (sc === 'radio') {
+                if (isWatchKey(ev)) { watchPendingRef.current = true; goPlay(); return }
                 if (ev.code === 'ArrowLeft' || ev.code === 'Digit1') { radioRef.current = 0; audioController.startMusic(RADIOS[0].track) }
                 else if (ev.code === 'ArrowRight' || ev.code === 'Digit3') { radioRef.current = 2; audioController.startMusic(RADIOS[2].track) }
                 else if (ev.code === 'ArrowUp' || ev.code === 'ArrowDown' || ev.code === 'Digit2') { radioRef.current = 1; audioController.startMusic(RADIOS[1].track) }
@@ -654,7 +664,11 @@ const OutRunGame = () => {
                     <WatchButton on={watching} />
                 </div>
             )}
-            <VirtualControls visible={screen === 'play' && !paused} />
+            {/* #11605: the pad mounts on the boot screens too — on the RADIO pick
+                the d-pad/stick chooses the station and the A chip (Space) drives,
+                because a touch player has no keyboard and the canvas tap is
+                ignored there. Hidden by the #290 law the moment keys are used. */}
+            <VirtualControls visible={(screen === 'radio' || screen === 'count' || screen === 'play') && !paused} />
             {paused && <PauseOverlay game={entry} onResume={() => setPaused(false)} />}
         </div>
     )
