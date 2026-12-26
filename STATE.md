@@ -1,57 +1,64 @@
-# STATE — forge lane c (slot c)
+# STATE — forge lane b (M3 Studio 2)
 
-**Session:** 2026-12-26, 3h box (14:45→17:45Z), SCOUT THE BARDS TALE round 1
-(warden picker, #11514) — **shipped as PR #11523, NOT merged**: main is RED
-(#11510 `RED MAIN: full-static`, studio-owned #6192) and the merge freeze holds.
-Claim #11514 stays on this lane until the PR merges.
+**Session:** 2026-12-26, 3h box (kick 14:11:29Z) — **shipped**.
+**Pivot:** the tick wanted a TIDAL RUSH scout, but the board filled between
+tick and start; the picker answered `KICK FOUR HALLS 0 weak`, so this session
+claimed the ladder item instead. The TIDAL RUSH pending-stamp stays in
+`/tmp/forge/scout-pending.json` for a future tick.
+**Shipped:** #11508 FOUR HALLS stairwell shaft via PR #11515, merged
+`6646b42`. Main was red at PR time (nightly `full-static`, #11510, owned by
+the QA studio lane per #6192); the lane filed checkpoint + PR, waited on
+`scripts/main-ok.sh` without re-running the failing check, and merged the
+moment the freeze lifted at 15:47Z — rule 5/5a holding as designed.
 
-## What shipped (BardsTale scout round 1)
+## What shipped (FOUR HALLS, #11508)
 
-Played as a player: desktop 1280×720 real keys (attract over the live demo, BFS
-town walk into all six doorways, every menu option with an event+toast+gold
-census, sewer descent, the key/door chokepoint live on the seeded catacombs,
-the Mangar boss fight into the wipe and the over card), a leg-2 driver that
-imports `genFloor` and BFS-walks the seeded mazes with real keys, and phone
-390×844 + 844×390 on trusted CDP touch. Zero pageerrors on every leg. Six
-player-visible gaps recorded (README Honest gaps + `scout-log.json`), **four
-built**:
+The exit cell is solid to the raycaster — standing on it is the cabinet's own
+level-clear, rule untouched — so the goal face of every maze drew as one flat
+cyan block with a pulsing bar: a glowing monolith you walk into, while the
+overhead build and the 1985 cabinet show a climbable stair tile. The shell's
+wall pass now draws the face as the stairwell shaft: dark jambs at the seams,
+six receding treads (lit nose over shadowed riser, bands widening toward the
+viewer), the old pulse kept as the landing glow at the top, masonry skipped
+under the shaft. Same palette, fog law and zbuf; `src/games/Gauntlet/**`
+untouched — shell-local only.
 
-1. **Message layer half-wired** (top gap): the sim pushes ~40 event types,
-   `handleEvents` toasted 15 — the tavern rumour and guild lore (events that
-   carry their text) looked like dead menu options and every refusal answered
-   silence. Every player-causable event now answers in the toast; `sound.js`
-   gained the missing voices.
-2. **Explore-bar spell chips were dead buttons** — now songs + potion only;
-   spell chips ride the combat bar where the sim hears `cast:`.
-3. **ATTACK at range was a silent no-op** — the sim pushes one `far` event per
-   round at band > 1; toast `TOO FAR — 20 FT — ADVANCE OR CAST`.
-4. **Phone face read FIRE** — pad declares `reads: ['b']` + a USE button; the
-   chip wears USE / ATK (the old 'A' letter read as the ADVANCE key).
+Played as a player, both legs, zero page errors everywhere: desktop 1280×720
+real keys (attract leg; then a real delve with the WATCH brain seated — lock
+yields, shaft reads as steps in the hall view, hero steps on and the level
+clears with the +1000 and the level-2 narrator intact) and phone 390×844
+trusted touch (tap-in, pad walk). Gates: eslint on the touched file,
+lint:mario/fps/ai 0 errors, build green, gauntletcheck PASS 420. README gap
+bullet rewritten to the SHIPPED notation (#3672 family) so parseGaps keeps
+the shelf honest.
 
-Proof: `bardscheck` MESSAGE LAYER section 184/184 — source pin red on a deleted
-toast case (proved), behaviour pin red on a deleted `far` push (proved), and the
-ternary push shape (`? 'bump' : 'doorLocked'`) scanned (that is how the barred
-walk-in silence was caught); `vpadcheck` 1067/1067; eslint clean; build green.
-Live on real keys: tavern/guild/Garth/Temple toasts, the full door chain,
-ATTACK@band2 + FLEE toasts, and on a touch page one `b="USE"` face whose tap
-descends.
+## Lane notes learned this session
 
-Open, logged: no character creation (fixed six; MONK/CONJURER unreachable, the
-convert conjurer→sorcerer branch dead code, 4 of 10 spells unreachable content)
-and the overhead town where the original walks Skara Brae first-person.
+- The worktree branch tracks `origin/main` after creation; fast-forward it
+  before editing (main moved twice mid-session: R-TYPE #11470, LUNAR LANDER
+  #11500) or the PR carries a stale base.
+- `node_modules` clones instantly from the main checkout with `cp -Rc`
+  (APFS); the lockfile was untouched, so no `npm ci` needed.
+- The attract demo's autopilot is reachable for player-visible proof: poll
+  `window.__game.state()` and shoot when it nears `levelData.exit`; in play
+  mode `Y` seats the same brain (WATCH) with no overlay — the clean way to
+  film a goal face without walking the maze by hand.
+- A red main blocks merges for every lane but its owner (#6192/#5094): file
+  the checkpoint + PR, then wait on `scripts/main-ok.sh`; do not re-run the
+  failing check.
 
 ## Next queued
 
-- **PR #11523 waits on the red-main freeze.** When main goes green, merge with
-  `scripts/forge-merge.sh` from this branch (rule 5); then close #11514 and
-  release the claim.
-- Scout rotation continues: `node scripts/idle-kick.mjs --pending
-  /tmp/forge/scout-pending.json`. BardsTale round 2 should hunt the two open
-  bullets (character creation is the big one) — do not re-scout the message
-  layer.
+- Next slot-b session: re-run the ladder first. If empty and the warden kicks
+  a scout, the TIDAL RUSH pending-stamp (14:11:29Z) is the claim; TIDAL RUSH
+  has no fresh record on the shelf.
+- The two remaining FOUR HALLS round-1 gaps stay open for polish rounds:
+  the CPU-partner seat is keyboard-only on phones (README honest-gaps).
+- Do NOT re-scout FOUR HALLS — the round-1 record and the #11508 ship are
+  fresh; the gap list parseGaps reads is now one bullet short.
 
 ## Open questions
 
-- None — no waiting-jon issues filed this session.
+- None — no `waiting-jon` issues filed this session.
 
-DEPTH: lane=c work=#11514 peak=211629 compactions=1
+DEPTH: lane=b work=#11508 peak=82367 compactions=3
