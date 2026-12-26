@@ -13,6 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
 import { dirsFrom, sectorFrom, SECTOR_DIRS, DEAD_ZONE, stickVec, STICK_TRAVEL, STICK_DEAD, dpadDirs, DPAD_SWAP_HI, DPAD_SWAP_LO } from '../src/components/virtualDir.js'
 import { gamepadToCodes, stickDirections, GPAD_DEAD_ZONE, GPAD_RELEASE_ZONE, GPAD_DPAD, GPAD_FIXED, validPad, padButton, extraButtonsOf, stickFromAxes, triggersFromPad, shouldUseStick, waysOf, rumble, slotFieldsFrom, faceLayout } from '../src/components/gamepadMap.js'
+import { glyphPathsFor, VERB_GLYPH_PATHS } from '../src/components/padGlyphs.js'
 import { steerPedals, steerResponse, STEER_GAIN } from '../src/utils/padState.js'
 import { METHODS, blankPad, quantize, normalizePad, methodOf, DIR_DEAD, POINTER_HIT_PX, pointerTarget, pointerGesture, press, release, MAX_SLOTS, slotPad, pressSlot, setStickVecSlot, clearSlot, slotActive, setConnected, connectedSlots, clearAllSlots } from '../src/utils/onePad.js'
 import { p2From } from '../src/games/Gauntlet/p2input.js'
@@ -1411,6 +1412,36 @@ clearAllSlots()
         '#1221 d-pad branch has no stray centre dot (the phantom stick base)')
     const mutant = (cross || '').replace('onTouchStart={dTS}', 'onTouchStart={dTS} data-x><div class="w-3 h-3 bg-neutral-600/40 rounded-full')
     ok(/w-3 h-3 .*rounded-full/.test(mutant), '#1221 dot-restored mutant is caught by the guard')
+}
+
+// --- 39. #11428: the A-face verb glyphs — the glass set never lies ----------
+// The #885 glass glyph reads as the verb's shape, so on a game with no fire
+// the flame was the last verb lie left on the pad. The law: FIRE keeps its
+// flame (VirtualControls), every other registry verb resolves to a glyph in
+// padGlyphs.js, and an unmapped verb — a live situational verb, a future
+// label — resolves to null: the face goes word-only rather than guess.
+{
+    const gamesSrc = readFileSync(new URL('../src/config/games.js', import.meta.url), 'utf8')
+    const verbs = [...gamesSrc.matchAll(/aLabel: '([^']*)'/g)].map((m) => m[1])
+    ok(verbs.length >= 40, `registry walk found its A verbs (${verbs.length} aLabel declarations)`)
+    const unmapped = [...new Set(verbs)].filter((v) => v !== 'FIRE' && !glyphPathsFor(v))
+    ok(unmapped.length === 0, `#11428 every non-FIRE registry verb has a glyph (unmapped: ${unmapped.join(', ') || 'none'})`)
+    ok(glyphPathsFor('FIRE') === null && !('FIRE' in VERB_GLYPH_PATHS),
+        '#11428 FIRE is not in the glyph map — the flame lives in VirtualControls, one truth')
+    ok(glyphPathsFor('NOTAVERB') === null && glyphPathsFor('') === null && glyphPathsFor(undefined) === null,
+        '#11428 an unmapped verb resolves to null — word-only, never a guessed glyph')
+    const vc = readFileSync(new URL('../src/components/VirtualControls.jsx', import.meta.url), 'utf8')
+    ok(/const AGlyph = \(\{ verb, s \}\)/.test(vc) && /verb === 'FIRE'/.test(vc),
+        '#11428 VirtualControls routes the A face through AGlyph — FIRE keeps IconFire')
+    ok((vc.match(/<AGlyph verb=\{aLabelLive\}/g) || []).length === 2,
+        '#11428 both actzone A faces wear AGlyph (the method and the legacy branch)')
+    ok(!/<IconFire s=\{Math\.round/.test(vc),
+        '#11428 no hardcoded IconFire render left — the flame cannot come back by itself')
+    // Mutant: the old hardcoded flame back on the A face. The gate above
+    // reddens on it; this pin records the delta.
+    const mutant = vc.replace('<AGlyph verb={aLabelLive} s={Math.round(sz.btn * ICON_F)} />', '<IconFire s={Math.round(sz.btn * ICON_F)} />')
+    ok(/<IconFire s=\{Math\.round/.test(mutant) && !/<IconFire s=\{Math\.round/.test(vc),
+        '#11428 flame-restored mutant is caught by the no-hardcoded-render gate')
 }
 
 // --- Summary ---
