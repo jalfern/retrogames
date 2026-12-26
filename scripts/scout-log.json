@@ -149,11 +149,11 @@
     ]
   },
   "Emberwood": {
-    "last": "2026-12-26T19:27:58Z",
-    "found": 3,
-    "note": "scout (SCOUT EMBERWOOD round 38, #11587, slot d): played as a player - desktop 1280x720 real keys (attract + teach lines, town stroll, the shop card via the wandering shopkeep, the pause pager's four pages, shrine, wood, state-gated fight) and phone 390x844 CDP touch (tap-to-start, stick-ring drag 136,108->226,21, ACT taps); zero pageerrors. found: 3 - the dungeon mouths were flat charcoal tiles that read as shadow and hid dungeon 1 in plain sight (BUILT: a stone mouth now frames every warp tile, warm emissive cave rock per #9644, proved on the stage); the shop cursor verb was taught nowhere and the card footer + controls page now both name it (built); the WATCH pill occludes the playfield top-left on desktop. Portrait letterbox stays a shell-level note.",
+    "last": "2026-12-26T22:56:02Z",
+    "found": 1,
+    "note": "scout (SCOUT EMBERWOOD round 39, #11644, slot e): played as a player - desktop 1280x720 real keys (attract, town stroll against the geometry, shop card OPENED + two buys on held A, elder potion dialog, sign reads, wood mouth from four tiles, d1 entry through the stair warp, cinderling fight, chest burst + KEY x1, death + A-rise to the dungeon entrance with progress kept) and phone 390x844 + 844x390 trusted CDP touch (tap-to-start, stick-ring drag walk, ACT tap, landscape walk); zero pageerrors. Found 1: two of the town's four signposts ((13,3) the shrine way, (1,8) the colporter) stand on plain walkable floor while the other two wear solid I tiles, so walking up SEATS the hero on the post and the facing tile is empty floor beyond - the natural press read nothing (measured: hero (216,57) on the post, dir down, A -> null; a 140 ms face-hold walks onto it, a 90 ms tap reads from one tile back). BUILT same session: interactTarget reads the post underfoot as the last word before silence - facing tile leads (#11066), hugging keeper beats the post (mid-stroll hail gate stays green); emberwoodcheck pins both seats, proved red by removing the line by hand (558 pass / 2 fail), restored green 560/0. Ruled out by play, not filed: mouth readability at play distance (round 38 holds), chest feedback, shop card + verb footer, phone pad/chips/HUD both orientations, death+rise law. Inconclusive, not filed: bomb planted 18 px from a cinderling untouched at +0.9 s (fuse unmeasured); one muddied respawn seat contradicted by headless revive().",
     "issues": [
-      "#11587"
+      "#11644"
     ]
   },
   "GrindCity": {
