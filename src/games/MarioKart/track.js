@@ -302,11 +302,21 @@ export const GHOST = makeCourse('ghost', 'GHOST VALLEY 1', GHOST_CONTROL, {
         { f: 0.52 },   // mid top straight, in the wave
         { f: 0.80 },   // sweeper exit, across the line onto the straight
     ],
+    // Oil slicks placed against the MEASURED lines (clean-tick lat bands per
+    // 250px of arc, CPU and player logged together). Ghost Valley is a
+    // flat-out course — every corner is inside the min-radius-200 law, so
+    // nobody brakes and the autopilot's usual edges (mini-turbos, hazard
+    // margins) have nothing to bite on; the measured separation is the CPU's
+    // conservative centerline-hug vs the player's wide racing line. Two
+    // slicks sit ON the CPU band (every CPU eats them, the certified line
+    // threads past by 52-67px), two sit off BOTH lines as threats to the wide
+    // human line. Spacing respects the global 120-tick slick cooldown: the
+    // two CPU slicks are 2000px apart, so one lap eats both.
     slickDefs: [
-        { f: 0.36, lat: 60 },   // the east-side climb, past the arc's bulge
-        { f: 0.58, lat: -70 },  // the top straight's wave crest
-        { f: 0.70, lat: 0 },    // the north-west corner exit — on the line
-        { f: 0.90, lat: 50 },   // the sweeper's bridge exit, onto the straight
+        { f: 0.366, lat: -30 },  // climb top: the CPU band [-12,30], the line [37,63]
+        { f: 0.50, lat: -40 },   // top straight: off both lines — the inside cutter eats it
+        { f: 0.772, lat: 0 },    // north-west drop exit: the CPU band [-22,19], the line [52,63]
+        { f: 0.833, lat: -60 },  // sweeper entry: off both lines — the wide entry eats it
     ],
     // the swamp crossing: a render-only water band the east climb and the west
     // run bridge (same trick as DONUT's river — the road strokes paint over

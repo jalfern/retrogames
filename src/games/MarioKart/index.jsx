@@ -63,14 +63,20 @@ const PW = Math.round(KART.w * 1.35)
 const PH = Math.round(PW * KART.h / KART.w)
 const PBOT = 34   // the player kart's ground line, below the camera anchor
 
-// #11343: the course-select screen's two cards, in canvas pixels — centered
+// #11343: the course-select screen's cards, in canvas pixels — centered
 // on the playfield width, because relayout() makes a landscape cabinet wider
 // than 256 and a left-biased menu reads as broken. drawSelect paints them
 // and cardAt hit-tests phone taps against the same rects — keep in step.
+// #11165: one card per course, width-adaptive — three 100px cards do not fit
+// the 256px portrait cabinet, so the cards shrink to fit (and the name plate
+// drops to 7px type to stay inside them). With two courses the formula
+// returns the original geometry byte-for-byte.
 const cardRects = (W) => {
-    const cw = 100, ch = 64, gap = 12
-    const x0 = Math.round((W - (cw * 2 + gap)) / 2)
-    return [{ x: x0, y: 92, w: cw, h: ch }, { x: x0 + cw + gap, y: 92, w: cw, h: ch }]
+    const n = COURSES.length
+    const gap = 12
+    const cw = Math.min(100, Math.floor((W - 24 - gap * (n - 1)) / n))
+    const x0 = Math.round((W - (cw * n + gap * (n - 1))) / 2)
+    return COURSES.map((_, i) => ({ x: x0 + i * (cw + gap), y: 92, w: cw, h: 64 }))
 }
 
 // ---- ground / sky / sprites now live in ./art.js (the SNES palette) ----
@@ -181,7 +187,7 @@ export default function MarioKart() {
         exposeFeedbackState(() => ({ tick: g.tick, score: g.karts[0].place, done: !!g.end }))
         gameRef.current = g
         const keys = keysRef.current
-        const st = { screen: 'attract', endT: 0, course: 0 } // #11343: course 0 = MARIO CIRCUIT, 1 = DONUT PLAINS 1
+        const st = { screen: 'attract', endT: 0, course: 0 } // #11343/#11165: course 0 = MARIO CIRCUIT, 1 = DONUT PLAINS 1, 2 = GHOST VALLEY 1
         screenRef.current = 'attract'
 
         // best-lap persistence: the renderer's memory, never the sim's
@@ -928,8 +934,8 @@ export default function MarioKart() {
         }
 
         const drawSelect = () => {
-            // #11343: the course select — two cards over the live attract
-            // world. ←/→ (or 1/2) move the gold frame, ENTER races the
+            // #11343: the course select — three cards over the live attract
+            // world. ←/→ (or 1/2/3) move the gold frame, ENTER races the
             // highlighted course; on a phone a tap on a card races THAT one
             // (tapRef -> cardAt). The demo underneath stays MARIO CIRCUIT —
             // the proven win keeps being the backdrop it always was.
@@ -971,7 +977,9 @@ export default function MarioKart() {
                 // the name plate: a dark strip so the title reads on any grass
                 ctx.fillStyle = 'rgba(6, 6, 18, 0.85)'
                 ctx.fillRect(card.x + 4, card.y + 6, card.w - 8, 13)
-                ctx.font = 'bold 8px monospace'
+                // #11165: three cards shrink in the 256px portrait cabinet —
+                // 7px type keeps every course name inside its plate
+                ctx.font = card.w >= 84 ? 'bold 8px monospace' : 'bold 7px monospace'
                 ctx.fillStyle = '#f8f8f8'
                 ctx.fillText(c.name, card.x + card.w / 2, card.y + 16)
                 // the gold frame on the highlighted card
@@ -981,7 +989,7 @@ export default function MarioKart() {
             })
             // the actuator lines: how to pick, and what is picked
             ctx.font = 'bold 9px monospace'
-            const hint = TOUCH ? 'TAP A COURSE TO RACE' : '←→ OR 1/2 PICK · ENTER RACES'
+            const hint = TOUCH ? 'TAP A COURSE TO RACE' : '←→ OR 1/2/3 PICK · ENTER RACES'
             const sel = `${COURSES[st.course].name} · ${CCS[st.cc].name}`
             ctx.fillStyle = '#141428'
             ctx.fillText(hint, W / 2 + 1, 176 + 1)
@@ -1219,10 +1227,10 @@ export default function MarioKart() {
                 return
             }
             if (st.screen === 'select') {
-                // #11343: ←/→ (or 1/2) pick the course, any other key races
+                // #11343: ←/→ (or 1/2/3) pick the course, any other key races
                 // the highlighted one. A held arrow doesn't blur through the
                 // courses (#repeat), same law as the engine selector.
-                if (['ArrowLeft', 'ArrowRight', 'Digit1', 'Digit2'].includes(e.code)) {
+                if (['ArrowLeft', 'ArrowRight', 'Digit1', 'Digit2', 'Digit3'].includes(e.code)) {
                     if (e.repeat) return
                     st.course = e.code === 'ArrowLeft' ? (st.course + COURSES.length - 1) % COURSES.length
                         : e.code === 'ArrowRight' ? (st.course + 1) % COURSES.length
@@ -1303,7 +1311,7 @@ export default function MarioKart() {
             ghost: () => st.ghost,
             cc: () => st.cc, // #11165 item 2: the engine class the race runs
             setCc: (v) => { st.cc = Math.max(0, Math.min(CCS.length - 1, v | 0)); loadBoard() },
-            course: () => st.course, // #11343: the course the race runs (0 MARIO, 1 DONUT)
+            course: () => st.course, // #11343: the course the race runs (0 MARIO, 1 DONUT, 2 GHOST)
             setCourse: (v) => { st.course = Math.max(0, Math.min(COURSES.length - 1, v | 0)) },
             top: () => [...st.top],
             camAt: () => camA,
