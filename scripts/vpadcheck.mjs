@@ -1326,7 +1326,7 @@ clearAllSlots()
         '#885 glass: pressed state sinks + brightens, fades back via a 150ms transition')
     ok(/data-skin=\{skinId\}/.test(vc) && /skin = null/.test(vc),
         '#885 skin hook: bar carries data-skin from an optional skin prop (themed skins later)')
-    ok(/IconFire/.test(vc) && /IconBolt/.test(vc) && /flex flex-col items-center justify-center gap-0\.5 rounded-full/.test(vc),
+    ok(/IconFire/.test(vc) && /AGlyph/.test(vc) && /flex flex-col items-center justify-center gap-0\.5 rounded-full/.test(vc),
         '#885 glass: face buttons stack an inline-SVG icon over the verb label')
     ok(/\|\| 'FIRE'/.test(readFileSync(new URL('../src/components/gamepadMap.js', import.meta.url), 'utf8')) && /faceLayout\(pad\)/.test(vc),
         '#885: A is labelled by what it does — aLabel wins via faceLayout, arcade default FIRE')
@@ -1447,6 +1447,34 @@ clearAllSlots()
     const mutant = vc.replace('<AGlyph verb={aLabelLive} s={Math.round(sz.btn * ICON_F)} />', '<IconFire s={Math.round(sz.btn * ICON_F)} />')
     ok(/<IconFire s=\{Math\.round/.test(mutant) && !/<IconFire s=\{Math\.round/.test(vc),
         '#11428 flame-restored mutant is caught by the no-hardcoded-render gate')
+}
+
+// --- 40. #11444: the B-face law — the bolt was the next verb lie ------------
+// The B face wore a hardcoded IconBolt whatever bLabel said: RUN, BLOCK,
+// BOMB, DRIFT, POD and NUDGE all wore a bolt they had not earned, and a
+// padVerbs live-verb swap left the bolt sitting on the wrong word. The law
+// (#11428's, extended): the B face wears the glyph of its LIVE verb through
+// the same AGlyph; unmapped resolves to null and the face goes word-only.
+{
+    const vc = readFileSync(new URL('../src/components/VirtualControls.jsx', import.meta.url), 'utf8')
+    ok(!vc.includes('IconBolt'), '#11444 the hardcoded bolt is gone — no face can wear it by default')
+    ok((vc.match(/<AGlyph verb=\{bLabelLive\}/g) || []).length === 2,
+        '#11444 both actzone B faces wear AGlyph on the live label (method + legacy branch)')
+    // The issue's named victims: mapped verbs resolve, unmapped go word-only.
+    for (const v of ['KICK', 'BOMB', 'TOOL', 'DROP', 'BOOST', 'RUN', 'GRAB', 'BLOCK']) {
+        ok(Array.isArray(glyphPathsFor(v)), `#11444 B-face verb ${v} has an honest glyph`)
+    }
+    for (const v of ['POD', 'NUDGE', 'HYPERSPACE', 'NOTAVERB']) {
+        ok(glyphPathsFor(v) === null, `#11444 unmapped B-face verb ${v} resolves to null — word-only, never a bolt`)
+    }
+    // Synonyms share one shape — the shelf grows by law, not by copies.
+    const same = (a, b) => JSON.stringify(glyphPathsFor(a)) === JSON.stringify(glyphPathsFor(b))
+    ok(same('TOSS', 'THROW') && same('FAST', 'BOOST') && same('SPEED', 'BOOST'),
+        "#11444 TOSS/FAST/SPEED wear their synonym's shape (one truth per silhouette)")
+    // Mutant: the bolt back on the B face. The gate above reddens on it.
+    const mutant = vc.replace('<AGlyph verb={bLabelLive} s={Math.round(sz.btn * ICON_F)} />', '<IconBolt s={Math.round(sz.btn * ICON_F)} />')
+    ok(/<IconBolt s=\{Math\.round/.test(mutant) && !vc.includes('IconBolt'),
+        '#11444 bolt-restored mutant is caught by the no-IconBolt gate')
 }
 
 // --- Summary ---

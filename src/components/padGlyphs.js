@@ -1,13 +1,19 @@
-// #11428 — the pad's verb glyphs: one glyph per registry A-face verb, in the
+// #11428 — the pad's verb glyphs: one glyph per registry verb, in the
 // #885 glass language (bold filled silhouettes, 24x24 viewBox, currentColor —
-// the IconFire/IconBolt family: no outlines, no gradients, zero assets).
+// the IconFire family: no outlines, no gradients, zero assets).
 //
-// The law (vpadcheck-pinned): the A face wears the shape of its verb, never a
-// flame it did not earn. FIRE is deliberately NOT here — the flame lives in
-// VirtualControls (IconFire) and glyphPathsFor('FIRE') is null by design. An
-// unmapped verb (a live situational verb from padVerbs, a future label) also
-// resolves to null: the face goes word-only rather than lie. A glyph may only
-// appear when it is true.
+// The law (vpadcheck-pinned, #11428 + #11444): a face wears the shape of its
+// LIVE verb, never a shape it did not earn. FIRE is deliberately NOT here —
+// the flame lives in VirtualControls (IconFire) and glyphPathsFor('FIRE') is
+// null by design. An unmapped verb (a live situational verb from padVerbs, a
+// future label) also resolves to null: the face goes word-only rather than
+// lie. A glyph may only appear when it is true. #11444 extended the law to
+// the B face: it wore a hardcoded bolt whatever the verb said — RUN, BLOCK,
+// BOMB, DRIFT, POD, NUDGE all wore one — and a padVerbs swap left the bolt
+// sitting on the wrong word. The B face now routes through the same AGlyph
+// on its live label and the bolt is gone. Synonyms share one shape (TOSS
+// throws like THROW; FAST/SPEED boost like BOOST): the shelf grows by law,
+// not by copies.
 //
 // Pure data (no React, no DOM) so the harness can pin the whole shelf in
 // plain Node. Readability is the bar: the glyph renders at 0.36x the button
@@ -119,6 +125,45 @@ export const VERB_GLYPH_PATHS = {
         'M12 20.2 Q5.2 20.2 5.2 13.4 Q5.2 9.6 9 8.4 Q6.4 13.2 12 14.8 Z',
     ],
 
+    // — the B-face batch (#11444): the verbs the bolt used to wear —
+    // the bomb: round body, capped neck, lit fuse and its spark
+    BOMB: [
+        'M10.5 8 A7 7 0 1 1 10.5 22 A7 7 0 1 1 10.5 8 Z',
+        'M9.1 5.8 H11.9 V8.6 H9.1 Z',
+        'M11.5 6.2 Q14.2 3.2 17.2 3.9 L16.6 6.3 Q14.6 5.9 12.9 7.9 Z',
+        'M18.6 0.6 L19.7 2.7 L21.8 3.8 L19.7 4.9 L18.6 7 L17.5 4.9 L15.4 3.8 L17.5 2.7 Z',
+    ],
+    // the guard: a solid shield, one bold silhouette
+    BLOCK: ['M12 2 L20.5 5.2 V11.6 Q20.5 18.6 12 22 Q3.5 18.6 3.5 11.6 V5.2 Z'],
+    // the pincer: two talons curving together, tips almost meeting
+    GRAB: [
+        'M5.2 3.2 Q3.8 11 10.8 17.2 L12.9 14.8 Q7.8 10.2 8.8 3.8 Z',
+        'M18.8 3.2 Q20.2 11 13.2 17.2 L11.1 14.8 Q16.2 10.2 15.2 3.8 Z',
+    ],
+    // the boot: tall shaft, foot reaching right, flat sole
+    KICK: ['M6.8 2.6 H11.8 V11.8 Q11.8 13.8 13.6 14.6 L18.9 16.9 Q21 17.8 21 19.8 V21.4 H6.8 Q4.8 21.4 4.8 19.4 V4.6 Q4.8 2.6 6.8 2.6 Z'],
+    // the wrench: an open C-jaw over its shaft
+    TOOL: [
+        'M16.85 5 A5.6 5.6 0 1 1 7.15 5 L9.49 6.35 A2.9 2.9 0 1 0 14.51 6.35 Z',
+        'M10.6 12.4 H13.4 V21.4 H10.6 Z',
+    ],
+    // the drop lands in the tray: a fall, then a catch
+    DROP: [
+        'M12 2.8 Q16.2 8.9 16.2 11.9 A4.2 4.2 0 0 1 7.8 11.9 Q7.8 8.9 12 2.8 Z',
+        'M3.5 17.6 H20.5 V18.9 Q20.5 21.6 17.8 21.6 H6.2 Q3.5 21.6 3.5 18.9 Z',
+    ],
+    // the double chevron: the fast-forward mark, twice
+    BOOST: [
+        'M2 5.4 L8.6 12 L2 18.6 L5.8 18.6 L12.4 12 L5.8 5.4 Z',
+        'M11.6 5.4 L18.2 12 L11.6 18.6 L15.4 18.6 L22 12 L15.4 5.4 Z',
+    ],
+    // the running shoe with its speed bars trailing the heel
+    RUN: [
+        'M8.4 11.6 H11 Q13.4 11.6 15.3 13.3 L19.4 16.9 Q21.4 18.6 21.4 20.4 V21.4 H8.4 Q6.4 21.4 6.4 19.4 V13.6 Q6.4 11.6 8.4 11.6 Z',
+        'M0.8 13.6 H4.6 V16 H0.8 Z',
+        'M2.2 17.6 H4.6 V20 H2.2 Z',
+    ],
+
     // — abstract verbs: the tap mark, never fire —
     ACT: TAP,
     DO: TAP,
@@ -131,11 +176,14 @@ export const VERB_GLYPH_PATHS = {
     CONFIRM: CHECK,
 }
 
+// Synonyms wear their head verb's shape — one truth per silhouette (#11444).
+const SYNONYMS = { TOSS: 'THROW', FAST: 'BOOST', SPEED: 'BOOST' }
+
 // The glyph for a verb: an array of SVG path strings, or null when the verb
 // has no honest glyph (FIRE keeps its flame in VirtualControls; an unmapped
 // verb renders word-only). Never throws, never guesses.
 export function glyphPathsFor(verb) {
     if (typeof verb !== 'string') return null
-    const paths = VERB_GLYPH_PATHS[verb]
+    const paths = VERB_GLYPH_PATHS[verb] || VERB_GLYPH_PATHS[SYNONYMS[verb]]
     return Array.isArray(paths) && paths.length ? paths : null
 }
