@@ -807,6 +807,45 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #11631 round 32 (forge slot a, 2026-12-26) — played as a player:
+### desktop 1280×720 at FULL quality (attract reel; the 8-card select; the
+### warmup slope; heat 1 ridden to the line — P2/6, 37,585 pts, 52 tricks; the
+### pause door) AND phone 390×844 (tap-to-start, the RACE chip, card tap, warmup
+### and heat 1 ridden on the FULL pad with real CDP touch, plus a box-audit of
+### every control at that viewport) AND a landscape 844×390 pad shot — zero page
+### errors on every leg. Found: 1, built: 1.
+
+**Bullet 1 (top gap), built this session — the shoulder trick chips were the
+pad's smallest targets by half.** Measured at 390×844: PUNCH 62×28, B-FLIP
+53×28, F-FLIP 52×28, against 46–47px face buttons on the same device — and
+three of SSX's five trick verbs ride that shoulder row (registry pad slots
+4/5/6, #3108), so the thumb tapping a trick mid-air got the smallest target on
+the pad by a wide margin. The shelf's own trick-band law (#3960) puts 44px
+under the chips a thumb taps mid-air; `shChip` carried `sz.btn * 0.44` with no
+floor. Built: a 44px natural-size floor on the shoulder chip. Measured after:
+33px rendered in portrait, 42px in landscape 844×390, pads ride clean on both
+(tricks banked, zero crashes, zero page errors). **Honest measurement:** the
+portrait stack is ONE scaling block under a bottom-third height budget (#7778),
+so the natural floor renders at ~0.75× — the outlier narrows by a third
+(28→33), not to 44; a rendered 44px would exempt the shoulder row from the
+stack scale, a #7778 law change deliberately not taken here. The taller row
+also costs the face cluster ~2% (47→46px rendered). Only three titles declare
+shoulder slots (SSX and two others), and the floor bites only where the scale
+had shrunk the chip under 44 — the ratio stands everywhere else.
+
+**Struck by play, nothing built on them.** The first phone ride scored 0
+tricks — a driver bug, not a game gap: the driver tapped the stick-arm's
+`data-ssx-trick` GRAB chip, which the FULL pad hides by design; the FULL pad's
+trick chips are VirtualControls extras (`data-vc="fx"`). A receiver audit
+(every `[data-vc]` box owning its own touch zone; the dark stick well sits
+UNDER the stick zone, not over it) plus a fixed driver rode heat 1 clean. The
+"two steering surfaces" scare — white d-pad and dark stick well both driving
+press — is the declared FULL pad: 8-way digital plus analog press, one vector
+each, by design (#3129). The trick-chip scatter scare also struck: at 390×844
+every chip sits inside the bottom pad band (y ≥ 460), clear of the playfield;
+F-FLIP's mid-right box is a stretch for the right thumb but inside reach, and
+the landscape shot puts it above the diamond where it reads.
+
 ### Scout #11477 round 31 (forge slot a, 2026-12-26) — played as a player:
 ### desktop 1280×720 at FULL quality (attract reel; the 8-card select; the
 ### warmup slope; a ridden three-heat tournament to the champion sheet — P1,

@@ -1295,7 +1295,14 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
             key={b.code + b.label}
             data-vc="sh"
             data-key={b.code}
-            style={{ minWidth: Math.round(sz.btn * 0.72), height: Math.round(sz.btn * 0.44) }}
+            // scout r32: the shoulder chip was sz.btn * 0.44 with no floor —
+            // at phone-portrait scale that is a 28px-tall target carrying up
+            // to three of a title's five trick verbs (measured on SSX's FULL
+            // pad at 390x844: 62x28 / 53x28 / 52x28 against 47px face
+            // buttons). The shelf's own trick-band law (#3960) puts 44px under
+            // the chips a thumb taps mid-air; the floor bites only where the
+            // scale shrinks the chip under it, the ratio keeps everywhere else.
+            style={{ minWidth: Math.round(sz.btn * 0.72), height: Math.max(44, Math.round(sz.btn * 0.44)) }}
             className={`${chipCls(b.code, 'bg-sky-400/40', 'bg-sky-500/25')} touch-none`}
             {...exBind(b.code)}
         >
