@@ -1,5 +1,26 @@
 # BOMB DEFUSE — engine notes (#1800, PLAICRAFT S1 fifth title, Part of #1711)
 
+## Look (Rule 1, #11376)
+
+- **Remember:** one bolted steel defusal plate, two seats sharing a single face —
+  every fixture recessed into the plate, nothing pasted on top of it.
+- **Technique:** vector shapes at screen resolution on canvas 2D — brushed-steel
+  plate grain, olive PCB insets, socketed dome LEDs, seven-segment LCD; the pixel
+  face is the "Press Start 2P" stencil, never the geometry.
+- **Palette and light:** gunmetal plate over olive board, hazard amber and LCD
+  green carrying the state; no ambient light anywhere — every glow is a fixture's
+  own (LCD bloom, the charge ladder's comet, the amber pre-flash rims).
+- **The one thing that gets real care:** the recessed well — seated contact
+  shadow, recess walls, corner rivets — so the charge core, keybus and window bar
+  read as hardware machined into the plate; the LED charge ladder sweeps one comet
+  per step so the core has a heartbeat even before anyone presses.
+- **Must not look like:** TALK ME DOWN (same Cold-War co-op lineage, but that game
+  is a split-information conversation across a desk; ours is one shared machine
+  face both seats reach across) and FIRE CREW (rig hardware too, but per-player
+  vehicle cockpits; ours is a single plate with two seat chips and no vehicle).
+- **Ours:** the case, dials, keybus and charge core are original hardware designed
+  for this game; the Cold-War two-key switch is the feel bar, never a model sheet.
+
 Original co-op simultaneous two-hand defusal pair. **Nothing one hand does
 counts**: every step of every bomb carries ONE sync window and demands BOTH
 seats inside it. Lineage (design comment on #1711): the Cold-War two-key
