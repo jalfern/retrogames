@@ -557,11 +557,21 @@ const WEAPON_ART = {
     },
     repeater: (g) => {
         // twin rails, drum magazine, shorter stock
+        // Rung-7 pass (#11656): the ironwork was flat fill against the crossbow's
+        // shaded-edge language. Rail and receiver now carry a lit top edge over a
+        // mid core over the dark base, the end blocks get a lit top / shaded
+        // bottom row, and the fists wear the full #6324 glove grammar (knuckle
+        // row, shadow row, cuff) the crossbow already has.
         g.rect(16, 12, 48, 6, C.steelD); g.frame(16, 12, 48, 6, C.ink)
-        g.rect(18, 13, 44, 2, C.steel)
+        g.rect(17, 13, 46, 1, C.ironL)
+        g.rect(18, 14, 44, 2, C.steel)
         g.rect(12, 10, 6, 12, C.iron); g.rect(62, 10, 6, 12, C.iron)
+        g.rect(12, 10, 6, 1, C.ironL); g.rect(12, 21, 6, 1, C.steelD)
+        g.rect(62, 10, 6, 1, C.ironL); g.rect(62, 21, 6, 1, C.steelD)
         g.rect(30, 6, 20, 14, C.iron); g.frame(30, 6, 20, 14, C.ink)
+        g.rect(31, 7, 18, 1, C.ironL)
         g.rect(32, 8, 16, 3, C.steel)
+        g.rect(31, 11, 18, 1, C.steelD)
         g.rect(36, 2, 3, 8, C.steelL); g.rect(42, 2, 3, 8, C.steelL)
         g.ell(40, 24, 9, 6, C.iron); g.ring(40, 24, 8, C.ironL)   // drum
         g.rect(34, 30, 12, 26, C.woodD); g.rect(36, 32, 8, 24, C.wood)
@@ -574,13 +584,21 @@ const WEAPON_ART = {
         g.rect(41, 32, 1, 24, C.woodD)
         g.rect(38, 34, 4, 1, C.woodD); g.rect(39, 44, 3, 1, C.woodD); g.rect(38, 51, 5, 1, C.woodD)
         g.rect(34, 38, 12, 3, C.goldD)
-        // hands anchor the stock the same way as the crossbow (#7566)
+        // hands anchor the stock the same way as the crossbow (#7566), now with
+        // the full #6324 glove grammar: lit knuckle row, one shadow row under it,
+        // finger gaps below the knuckles, leather cuff with a wrist highlight
         g.rect(26, 36, 14, 18, C.skin); g.frame(26, 36, 14, 18, C.ink)
-        g.line(30, 36, 30, 46, C.woodD, 1); g.line(34, 36, 34, 46, C.woodD, 1)
+        g.rect(27, 37, 12, 2, SKIN_L)
+        g.rect(27, 39, 12, 1, SKIN_D)
+        g.line(30, 40, 30, 47, C.woodD, 1); g.line(34, 40, 34, 47, C.woodD, 1)
+        g.rect(27, 48, 12, 4, C.iron); g.px(28, 49, C.ironL)
         g.rect(35, 39, 9, 3, SKIN_L); g.rect(35, 42, 9, 1, SKIN_D)
         g.rect(42, 34, 13, 16, C.skin); g.frame(42, 34, 13, 16, C.ink)
-        g.line(46, 34, 46, 44, C.woodD, 1)
-        g.rect(38, 37, 9, 3, SKIN_L); g.rect(38, 40, 9, 1, SKIN_D)
+        g.rect(43, 35, 11, 2, SKIN_L)
+        g.rect(43, 37, 11, 1, SKIN_D)
+        g.line(46, 38, 46, 44, C.woodD, 1); g.line(50, 38, 50, 44, C.woodD, 1)
+        g.rect(43, 45, 11, 3, C.iron); g.px(44, 46, C.ironL)
+        g.rect(39, 38, 9, 3, SKIN_L); g.rect(39, 41, 9, 1, SKIN_D)
     },
     launcher: (g) => {
         // occult tube: iron staves, violet bands, a mouth full of fire
