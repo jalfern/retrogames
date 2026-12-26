@@ -1861,7 +1861,12 @@ const ExcitebikeGame = () => {
                         to COPY_BELOW in the empty dirt band under the surface. */}
                     <div className="absolute inset-0 bg-black/25 pointer-events-none" />
                     <div className="absolute inset-x-0 text-center pointer-events-none" style={{ top: 'calc(5rem + var(--sat, 0px))' }}>
-                        <h1 data-wordmark className="font-black tracking-tight" style={{ color: '#e40000', fontSize: 'clamp(1.5rem, 5vh, 2.25rem)', textShadow: '2px 2px 0 #ffe23f, 4px 4px 0 #000' }}>EXCITEBIKE</h1>
+                        {/* #11425: on padBand phones the shell top band already carries the
+                            name, so the marquee drops its wordmark like the tracks splash
+                            (#11395 law) instead of printing the name a second time. */}
+                        {!padBand && (
+                            <h1 data-wordmark className="font-black tracking-tight" style={{ color: '#e40000', fontSize: 'clamp(1.5rem, 5vh, 2.25rem)', textShadow: '2px 2px 0 #ffe23f, 4px 4px 0 #000' }}>EXCITEBIKE</h1>
+                        )}
                     </div>
                     {/* #2647 the marquee names what flies — MOTOCROSS or YOUR
                         design, so the garage sees itself from across the room.
@@ -1902,7 +1907,11 @@ const ExcitebikeGame = () => {
                             keeps the full line byte-identical. */}
                         <div data-sel-mode className={`mt-1 font-mono text-[10px] tracking-[0.25em] ${selMode === 'A' ? 'text-yellow-300' : 'text-white/55'}`}>
                             <span className="hidden sm:inline">{selMode === 'A' ? 'SELECTION A — SOLO RUN · TARGETS ON THE HUD' : 'SELECTION B — RACE · FIVE RIVALS'} · M SWITCHES</span>
-                            <span className="sm:hidden">{selMode === 'A' ? 'A — SOLO · TARGETS' : 'B — RACE · 5 RIVALS'} · M</span>
+                            {/* #11425: the compact kept the M verb but dropped what M does,
+                                so a first-time phone rider never learned it. "MODE" is the
+                                accurate short verb (the pad's M button is labelled MODE);
+                                it still rides one row at 360. */}
+                            <span className="sm:hidden">{selMode === 'A' ? 'A — SOLO · TARGETS' : 'B — RACE · 5 RIVALS'} · M MODE</span>
                         </div>
                     </div>
                     {/* #11416: text-center so a help line whose box clamps to the
@@ -1964,7 +1973,13 @@ const ExcitebikeGame = () => {
                             and the gas is a drag-up once the race starts.
                             Phones only; the keyboard lines stay byte-identical. */}
                         {IS_TOUCH && (
-                            <div data-touch-help className="text-[10px] text-yellow-200/80 tracking-widest mt-0.5">STICK ◀▶ PICKS · A RIDES · DRAG ▲ = GAS WHILE RIDING</div>
+                            <div data-touch-help className="text-[10px] text-yellow-200/80 tracking-widest mt-0.5">
+                                {/* #11425: the STICK line was the last splash line still
+                                    wrapping at 360; below sm it wears the #2632 two-form
+                                    compact so one row fits. Desktop stays byte-identical. */}
+                                <span className="hidden sm:inline">STICK ◀▶ PICKS · A RIDES · DRAG ▲ = GAS WHILE RIDING</span>
+                                <span className="sm:hidden">STICK ◀▶ · A RIDES · ▲ GAS</span>
+                            </div>
                         )}
                     </div>
                 </>
