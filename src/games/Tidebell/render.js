@@ -87,7 +87,7 @@ void main(){
   float rf=0.; for(int i=0;i<12;i++){ vec4 r=uRip[i]; if(r.w<=0.) continue; float q=distance(p,r.xy); float R=r.z*1.5+.12; float b=exp(-pow((q-R)*9.,2.))*r.w; rf+=b; n.xz+=(p-r.xy)/max(q,.01)*b*.5; }
   float bw=uBell.w*15.; float bq=distance(p,uBell.xy); float bb=exp(-pow((bq-bw)*.9,2.))*exp(-uBell.w*.9);
   n=normalize(n);
-  vec3 c=mix(uShallow,uMid,smoothstep(.1,1.5,ds)); c=mix(c,uDeep,smoothstep(.9,3.0,ds));
+  vec3 c=mix(uShallow,uMid,smoothstep(.06,.85,ds)); c=mix(c,uDeep,smoothstep(.9,3.0,ds));
   // slow swell: two low-frequency drifts so open water is never a flat wash —
   // hue leans to the mid tone and light rides the swell crests (the look page's
   // "the water gets real care", read at the wide-view framing too)
