@@ -376,4 +376,37 @@ export const STREAMS = {
   //       climb and the roof ride (60-330, x 582..612) and the gate's gap
   //       (330-390).
   campus: 'gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // len 760
+  // crest = #11297 THE CREST's own run (the breadth law's park the recorder
+  //       carried no entry for until this slice — the hillside's drop-in never
+  //       ridden in front of the critic): makeBot(0) at seed 7 on the crest
+  //       stage (14), frozen headless against the shipped sim wearing the
+  //       CREST LAW (planner.js #11297: while the rider is on the crest's
+  //       ground — x 336..384, the park's own band — the bot aims at the
+  //       chain's axis (z 0) twelve metres ahead, pushes the flat and pumps
+  //       the climbs; in the air and mid-grind the law is silent). The frozen
+  //       v5 pads could NOT hold this park's line (their plaza steering
+  //       wandered the rider off the axis and the generic steer would U-turn
+  //       the rider west onto the yards — the deck/rim/campus laws' own
+  //       measured shape), so the run rides the crest law's measured line
+  //       instead: the seat (340, 0) rolls east at the cruise floor (6.50),
+  //       climbs the street's first climb (t≈60-110, y 0.9 -> 1.8) and crests
+  //       onto cap 1 with rail-1's bar over the lip, rolls T2, climbs the
+  //       second (t≈180-220, y 1.8 -> 2.7), rides T3, climbs the third
+  //       (t≈280-310, y 2.7 -> 3.6), crosses the crest green past the arch
+  //       (380, 0) and POURS OFF THE EAST END (t≈389-434 — the run's only
+  //       air, 3.6 over the seam's flat), landing bound-clamped at x 384
+  //       (CREST_BOUND = PARK8.x1) by t≈460, then the bound sit through the
+  //       last tick. Zero tumbles, zero grinds; z locked to the axis
+  //       (max |z| 0.00 — the law holds the line), max speed 7.04 (the
+  //       pour's own fall). Score 0 is honest: the climb rides clean — no
+  //       trick pays on a grade. What the run proves is the breadth law — the
+  //       park's ground, the climb chain and the pour-off ride in front of the
+  //       critic, and the STAGE 15/20 · CREST chip + the card's tour (CAP
+  //       GRAB / STALL ×3 / MEGA ×2) ride the HUD. The open-loop replay
+  //       reproduces the recorded drive tick-for-tick (0 mismatches over 760).
+  //       The mark window (markFrom 60) seats the 12 frames ON the measured
+  //       feature span: climb 1 (60-120), cap 1 + T2 (120-180), climb 2
+  //       (180-240), T3 + climb 3 (240-300), crest green + the arch (300-360),
+  //       the pour-off launch and flight (360-420).
+  crest: 'gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgggggggggggggggggggggggggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgggggggggggggggggggggggggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgggggggggggggggggggggggggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // len 760
 }

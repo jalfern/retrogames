@@ -5915,6 +5915,53 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             `plaza=${plazaSeatOK} east=${eastSeatOK} quarry=${quarrySeatOK} commons=${commonsSeatOK} lot=${lotSeatOK} yards=${yardsSeatOK} crest=${crestSeatOK} speedway=${speedwaySeatOK} amph=${amphSeatOK} viad=${viadSeatOK} baths=${bathsSeatOK} campus=${campusSeatOK} holdE=${holdAt(7, EAST_BOUND + 5, false)} holdQ=${holdAt(9, QUARRY_BOUND + 5, false)} holdC=${holdAt(10, COMMONS_BOUND + 5, false)} holdL=${holdAt(11, LOT_BOUND + 5, false)} holdT=${holdAt(12, TERMINAL_BOUND + 5, false)} holdY=${holdAt(13, YARDS_BOUND + 5, false)} holdCR=${holdAt(14, CREST_BOUND + 5, false)} holdS=${holdAt(15, PARK9_BOUND + 5, false)} holdA=${holdAt(16, PARK10_BOUND + 5, false)} holdV=${holdAt(17, PARK11_BOUND + 5, false)} holdB=${holdAt(18, PARK12_BOUND + 5, false)} holdCA=${holdAt(19, PARK13_BOUND + 5, false)} holdP=${holdAt(0, BOUND + 5, false)}`)
     }
 
+    // #11297 — THE CREST's drop-in faces its line: the seat sits ON the chain's
+    // axis (340, 0 — the gate row's literal re-seated from (340, −34), whose
+    // 90 m north cone measured ZERO hits at eye height), the heading law faces
+    // the climb east (#10977's shape: PARK8 joins PARK11/12/13 in the east-facing
+    // set), and the CREST LAW (planner.js) holds the axis while the rider is on
+    // the park's own band (x 336..384). Measured on the frozen crest stream
+    // (STREAMS.crest, #11297's own run — makeBot(0) at seed 7 on stage 14):
+    // the drop-in seats (340, 0, 0.9) facing +x, the run climbs the street's
+    // three climbs to the crest green (y 0.9 → 3.6), passes under the arch,
+    // pours off the east end (air inside t 380..445 — the run's only air),
+    // lands bound-clamped at x 384 (CREST_BOUND) and sits; zero tumbles, z
+    // locked to the axis (max |z| < 0.05), and the open-loop replay of the
+    // frozen text reproduces the recorded drive hash-for-hash over 760 ticks.
+    // Prove-red: reverting the seat literal reddens the gate row; dropping
+    // PARK8 from the heading law reddens this row's drop-in heading; deleting
+    // the crest law's band reddens the axis lock (the generic steer U-turns
+    // the rider west and max |z| / the bound sit fail).
+    {
+        const simSrc11297 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+        const planSrc11297 = readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')
+        const headingLaw = /st\.park === PARK8\.key \|\| st\.park === PARK11\.key \|\| st\.park === PARK12\.key \|\| st\.park === PARK13\.key \? 0 : Math\.PI \/ 2/.test(simSrc11297)
+        const crestLaw = /THE CREST LAW/.test(planSrc11297) && /st\.x >= 336 && st\.x <= 384 && !st\.air && !st\.grinding && !st\.manual/.test(planSrc11297)
+        const seatOK = CREST_SEAT.x === 340 && CREST_SEAT.z === 0 && groundHeightAt(CREST_SEAT.x, CREST_SEAT.z) === 0.9
+        const s = makeGame(7, 'run', 14); s.phase = 'play'
+        const drop = stateOf(s)
+        const dropOK = drop.x === 340 && drop.z === 0 && Math.abs(drop.y - 0.9) < 1e-6 && drop.heading === 0
+        const s2 = makeGame(7, 'run', 14); s2.phase = 'play'
+        let mism = 0, maxZ = 0, airTicks = 0, tumTicks = 0, airLo = 9999, airHi = -1, maxX = 0
+        for (let i = 0; i < 760; i++) {
+            const b = CHARS.indexOf(STREAMS.crest[i]); const m = b < 0 ? 0 : b
+            const pad = { left: !!(m & 1), right: !!(m & 2), up: !!(m & 4), down: !!(m & 8), a: !!(m & 16), b: !!(m & 32) }
+            step(s, pad)
+            step(s2, unpackIn(CHARS.indexOf(STREAMS.crest[i])))
+            const st = stateOf(s)
+            if (hashState(s) !== hashState(s2)) mism++
+            if (st.air) { airTicks++; airLo = Math.min(airLo, i); airHi = Math.max(airHi, i) }
+            if (s.phase === 'tumble') tumTicks++
+            maxZ = Math.max(maxZ, Math.abs(st.z))
+            maxX = Math.max(maxX, st.x)
+        }
+        const replayOK = mism === 0
+        const routeOK = tumTicks === 0 && maxZ < 0.05 && airTicks > 0 && airLo >= 380 && airHi <= 445 && Math.abs(maxX - 384) < 1e-6
+        ok('#11297 the crest\'s drop-in faces its line — the seat on the chain\'s axis, the heading law east, the crest law holding the axis, and the frozen stream riding the climb hash-for-hash',
+            headingLaw && crestLaw && seatOK && dropOK && replayOK && routeOK,
+            `headingLaw=${headingLaw} crestLaw=${crestLaw} seatOK=${seatOK} dropOK=${dropOK} (drop ${drop.x},${drop.z},y${drop.y},hdg${drop.heading}) replayOK=${replayOK} (mism ${mism}) routeOK=${routeOK} (tum ${tumTicks} maxZ ${maxZ.toFixed(3)} air ${airLo}-${airHi} maxX ${maxX.toFixed(1)})`)
+    }
+
     // #10853 — THE CREST GEOMETRY: the hillside is one analytic field like
     // every park — the terrace shelves the rising staircase, the retaining
     // caps the crisp ledges the chain pops and stalls, the street\'s

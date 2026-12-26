@@ -825,6 +825,34 @@ function botInner(st, bot) {
         return pad
     }
 
+    // #11297 — THE CREST LAW: the crest is the park whose line CLIMBS a
+    // staircase to the arch — the seat sits on the chain's axis (340, 0) where
+    // all three switchback climbs align on-axis, the cap lips stack up the
+    // terrace and the arch closes the tour at the head (380, 0). The plaza
+    // waypoints mean nothing here (the nearest sits ~340 m west) and the
+    // generic steer below would turn the rider toward them: a U-turn off the
+    // apron and west onto the yards — the run would leave the park within
+    // seconds. The law: while the rider is on the crest's ground — x ≥ 336
+    // (the seam column) and x ≤ 384 (the park's own east edge) — the bot holds
+    // the axis: it aims at z 0 twelve metres ahead (the heading stays east up
+    // the staircase and z converges on the axis), pushes the flat and PUMPS
+    // the climbs (each climb is a HILL grade — 0.9 over 4 m, the pump's hill
+    // tier 3.2 out-climbs the relieved gravity, #8520, so the chain rides at
+    // speed and not as a crawl). In the air and mid-grind the law is silent —
+    // the cap's own lip carries the pop and the rail the grind. Purely
+    // additive: every other choreography and every pinned line reads zero
+    // bytes of this.
+    if (st.x >= 336 && st.x <= 384 && !st.air && !st.grinding && !st.manual) {
+        const err = wrap(Math.atan2(-st.z, 12) - st.heading)
+        const s = Math.max(-1, Math.min(1, err * 2.6))
+        if (s > 0.12) pad.right = true
+        if (s < -0.12) pad.left = true
+        if (Math.abs(st.slope) < 0.18 && st.speed < 5) pad.b = true   // push the flat
+        if (st.slope > 0.18 && st.speed < 10) pad.b = true             // pump the climb
+        bot.wasAir = st.air
+        return pad
+    }
+
     // #10977 — THE DECK LAW: the viaduct is the first park whose line rides a
     // raised band — the deck 5.4 over the towpath, ten metres wide. The plaza
     // waypoints mean nothing here (the nearest sits ~500 m west) and the
