@@ -5901,7 +5901,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             /export const YARDS_BOUND = PARK7\.x1/.test(parkSrcGate) &&
             /export const YARDS_SEAT = \{ x: 292\.5, z: -37 \}/.test(parkSrcGate) &&
             /export const CREST_BOUND = PARK8\.x1/.test(parkSrcGate) &&
-            /export const CREST_SEAT = \{ x: 340, z: -34 \}/.test(parkSrcGate) &&
+            /export const CREST_SEAT = \{ x: 340, z: 0 \}/.test(parkSrcGate) &&
             /export const PARK9_BOUND = PARK9\.x1/.test(parkSrcGate) &&
             /export const PARK9_SEAT = \{ x: 404, z: -14 \}/.test(parkSrcGate) &&
             /export const PARK10_BOUND = PARK10\.x1/.test(parkSrcGate) &&

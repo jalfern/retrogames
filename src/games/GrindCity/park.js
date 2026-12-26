@@ -3796,10 +3796,14 @@ export const YARDS_SEAT = { x: 292.5, z: -37 }
 // #10853 — THE CREST's gate: its own east edge is its bound, and its seat is
 // the first terrace's flat apron west of cap C1 (2 m east of the seam's
 // flat), facing +x the climb heading — the rider rolls east off the apron
-// and up the terrace staircase. The yards' seat never moves: byte-identical
-// by construction.
+// and up the terrace staircase. #11297 seats it ON the chain's axis
+// (340, 0): all three switchback climbs align on-axis there, so the drop-in's
+// first cone holds the street's climbs, the cap lips stacking up the
+// staircase and the arch at the head of the climb — the old seat (340, −34)
+// faced the empty north horizon with the staircase reading as floor at eye
+// height. The yards' seat never moves: byte-identical by construction.
 export const CREST_BOUND = PARK8.x1
-export const CREST_SEAT = { x: 340, z: -34 }
+export const CREST_SEAT = { x: 340, z: 0 }
 // #10921 — THE SPEEDWAY's gate: its own east edge is its bound, and its seat
 // is the infield's own clay (404, −14 — the apron inside the ring's inner
 // ellipse, m2 0.22 < 0.30), facing +x the climb heading — the rider rolls
