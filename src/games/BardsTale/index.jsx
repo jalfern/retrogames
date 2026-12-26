@@ -595,14 +595,15 @@ const BardsTaleGame = () => {
                             const sel = i === create.slot
                             return (
                                 <div key={i}
+                                    data-create-row={i}
                                     onPointerDown={() => createApiRef.current.selectSlot(i)}
                                     className={`flex items-center gap-1.5 rounded border px-2 py-1 text-[11px] cursor-pointer ${sel ? 'border-amber-400 bg-amber-900/40' : 'border-white/15 bg-black/50'}`}>
                                     <span className="text-amber-300 w-3 tabular-nums">{i + 1}</span>
                                     <span className="w-16 truncate text-white/90">{NAMES[i % NAMES.length]}</span>
-                                    <button onPointerDown={(e) => { e.stopPropagation(); createApiRef.current.cycleAt(i, -1) }}
+                                    <button data-create-prev={i} onPointerDown={(e) => { e.stopPropagation(); createApiRef.current.cycleAt(i, -1) }}
                                         className={`px-1.5 rounded border ${sel ? 'border-amber-400/60 text-amber-200' : 'border-white/20 text-white/60'}`} aria-label="previous class">◀</button>
                                     <span className="flex-1 text-center font-bold tracking-wide">{c.name}</span>
-                                    <button onPointerDown={(e) => { e.stopPropagation(); createApiRef.current.cycleAt(i, 1) }}
+                                    <button data-create-next={i} onPointerDown={(e) => { e.stopPropagation(); createApiRef.current.cycleAt(i, 1) }}
                                         className={`px-1.5 rounded border ${sel ? 'border-amber-400/60 text-amber-200' : 'border-white/20 text-white/60'}`} aria-label="next class">▶</button>
                                     <span className="text-[8px] text-white/60 tabular-nums whitespace-nowrap">HP{c.hp} MP{c.mp} A{c.atk} D{c.def} S{c.spd}</span>
                                 </div>
@@ -610,7 +611,7 @@ const BardsTaleGame = () => {
                         })}
                     </div>
                     <div className="flex items-center gap-3 mt-4">
-                        <button onPointerDown={() => createApiRef.current.beginCreate()}
+                        <button data-create-begin onPointerDown={() => createApiRef.current.beginCreate()}
                             className="font-bold tracking-widest text-[12px] px-4 py-1.5 rounded border-2 border-amber-400 bg-amber-900/50 text-amber-100 active:bg-amber-700/60"
                             style={{ textShadow: '1px 1px 0 #6b21a8' }}>BEGIN THE ADVENTURE</button>
                         <button onPointerDown={() => setMode('attract')}

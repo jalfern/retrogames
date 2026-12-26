@@ -63,12 +63,18 @@ in-play geometry was probe-verified at 844×390 (column 136..242px).
 `left right fwd back use wait potion` · `song:<id>` · `cast:<CODE>` · combat
 `attack advance retreat flee target+ target-` · menus `m0`..`m5`.
 
+The ask (#11536): `CREATE YOUR PARTY` rides between attract and town — ↑↓ move
+the slot, ←→ cycle its class through the full `CLASSES` table (MONK and
+CONJURER joinable), SPACE begins with the chosen roster, ESC steps back. The
+default selection is the classic six, so an untouched start is unchanged.
+
 ## Gates
 
 ```bash
 npm run lint:bards      # eslint, scoped to this game + scripts/lib
 npm run bardscheck      # no-random · floor audit · engine pins · message layer ·
-                        # proven win · slack rule · determinism   (all in Node)
+                        # character creation · proven win · slack rule ·
+                        # determinism   (all in Node)
 npm run bardsplay       # advisory browser smoke (needs `npm run dev`)
 ```
 
@@ -107,15 +113,27 @@ produce identical `stateHash`.
   the chip wears the verb it performs — USE exploring, ATK in battle (the old
   'A' letter read as the ADVANCE key) — verified live on a 390×844 touch page:
   one `b="USE"` face, tap descends; vpadcheck 1067/1067.
-- **Scout round 1 (#11514) — fidelity gaps vs the 1985 original** (logged, not
-  built): no character creation — the original prompts for the party at the
-  start (six classes: Bard, Hunter, Monk, Paladin, Rogue, Warrior — MobyGames),
-  while the roster here is the fixed six; `CLASSES` defines MONK and CONJURER
-  that can never join, and the Board's convert maps magician→wizard, leaving its
+- ~~**Scout round 1 (#11514) — fidelity gap vs the 1985 original: no character
+  creation.** The original prompts for the party at the start (six classes:
+  Bard, Hunter, Monk, Paladin, Rogue, Warrior — MobyGames), while the roster
+  here was the fixed six; `CLASSES` defines MONK and CONJURER that can never
+  join, and the Board's convert maps magician→wizard, leaving its
   conjurer→sorcerer branch dead code — so 4 of the 10 spells (the conjuration
   and sorcery books MAFL/DISR/FLMB/KILL) are unreachable content, while the
-  original carries four magic schools including conjuration and sorcery; and the
-  town is an overhead map where the original walks Skara Brae in first person.
+  original carries four magic schools including conjuration and sorcery~~
+  **SHIPPED (#11536, same session):** CREATE YOUR PARTY rides between attract
+  and town — six slots cycle the full `CLASSES` table (MONK and CONJURER
+  joinable at last) with a stat preview per row; the default selection is the
+  classic six, so an untouched start is byte-identical; a conjurer in the
+  party casts MAFL/DISR and the Board's conjurer→sorcerer branch — dead code
+  while no conjurer could join — opens FLMB/KILL, so all ten spells are
+  reachable. bardscheck's CHARACTER CREATION section pins the joinability and
+  reachability laws through the real convert path (red-proved by dropping
+  CONJURER from the joinable list).
+- **Scout round 1 (#11514) — fidelity gap vs the 1985 original: the town is an
+  overhead map where the original walks Skara Brae in first person** (logged,
+  not built): the remaining half of round 1's fidelity bullet — a full
+  first-person town view is its own stage.
 - ~~The live text-fit audit runs on the attract screen only; the in-play
   chrome/pill/pad sharing is pinned by source wiring (#5012 pins in
   `textfitcheck`) and was probe-verified at 844×390, but no gate replays the
