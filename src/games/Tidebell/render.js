@@ -33,7 +33,18 @@ vec4 groundCol(int m, vec2 p){
   if(m==3){ vec2 q=p*2.1; q.x+=step(1.,mod(q.y,2.))*.5; q+=(vec2(vn(p*3.),vn(p*3.+5.))-.5)*.3; vec2 c=abs(fract(q)-.5); float e=smoothstep(.5,.4,max(c.x,c.y)); float id=h21(floor(q)); return vec4(mix(S(.66,.50,.38),mix(S(.83,.66,.50),S(.95,.80,.62),id),e)*(.9+.2*f),e); }
   if(m==4){ vec2 q=p*1.0; vec2 c=abs(fract(q)-.5); float e=smoothstep(.5,.46,max(c.x,c.y)); vec2 q2=p*2.; float id=h21(floor(q)+.3); vec3 a=mix(S(.50,.46,.50),S(.66,.60,.60),id); a=mix(a,a*S(1.05,.9,.82),step(.6,h21(floor(q2)))); return vec4(mix(a*.35,a,e)*(.8+.4*f),e); }
   if(m==5){ float r=sin(p.x*3.+n*9.)*.5+.5; return vec4(mix(S(.36,.44,.42),S(.62,.63,.52),n*.7+r*.2)*(.85+.3*f),.4+r*.3); }
-  if(m==6){ return vec4(S(.60,.42,.28),.2); }
+  // dock planks (#11555 gap 5): long boards along x, staggered end joints, one
+  // tone per board, grain stretched with the board, seams dark and relieved —
+  // waxed wood, not a flat clay wash
+  if(m==6){
+    float bw=.55; float row=floor(p.y/bw); float id=h21(vec2(row,3.1));
+    float ex=p.x/2.3+id*3.; float cid=h21(vec2(row,floor(ex)));
+    float fy=fract(p.y/bw), fx=fract(ex);
+    float seam=max(smoothstep(.07,.0,min(fy,1.-fy)),smoothstep(.04,.0,min(fx,1.-fx)));
+    float grain=vn(vec2(p.x*1.4+id*9.,p.y*7.));
+    vec3 w=mix(S(.55,.38,.26),S(.72,.55,.38),id*.7+cid*.3); w*=.88+.24*grain; w*=1.-seam*.45;
+    return vec4(w,.35+seam*.45+grain*.12);
+  }
   if(m==7){ vec3 c=mix(S(.30,.42,.24),S(.56,.60,.32),n); c=mix(c,S(.38,.32,.24),smoothstep(.55,.75,fb(p*2.6+3.))); return vec4(c*(.85+.3*f),.5); }
   if(m==8){ return vec4(mix(S(.33,.38,.48),S(.58,.64,.72),f*.5+n*.5),.9); }
   if(m==10){ vec3 c=mix(S(.40,.46,.27),S(.66,.62,.36),n); c=mix(c,S(.62,.40,.55),smoothstep(.5,.78,fb(p*3.1+5.))*.7); return vec4(c*(.85+.3*f),.55); }
@@ -45,12 +56,16 @@ function groundMat(tMat, w, h, inside) {
     m.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, G, { tMat: { value: tMat }, uSize: { value: new THREE.Vector2(w, h) }, uIn: { value: inside ? 1 : 0 } })
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 inf;varying vec3 vInf;varying vec3 vWp;varying vec3 vWn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvInf=inf;vWp=position;vWn=normal;')
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vInf,vWp,vWn;uniform float uTime,uPeek,uSea,uWet,uCloud;uniform vec3 uHero,uToCam;uniform vec4 uBell;float gBump;float gWet;' + NOISE + CLOUD + GROUND)
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vInf,vWp,vWn;uniform float uTime,uPeek,uSea,uWet,uCloud;uniform vec3 uHero,uToCam;uniform vec4 uBell;float gBump;float gWet;float gRough;' + NOISE + CLOUD + GROUND)
             .replace('#include <color_fragment>', `
               ${PEEK.replace('.45', '(uIn>.5?.45:1.3)')}
               vec2 p=vWp.xz; float side=smoothstep(.75,.45,vWn.y)*smoothstep(1.3,2.,vInf.y);
               vec2 wp=p+(vec2(vn(p*1.6+3.),vn(p*1.6+31.))-.5)*mix(.95,.0,uIn)+(vec2(vn(p*6.),vn(p*6.+9.))-.5)*mix(.28,.0,uIn);
-              vec4 g=groundCol(matAt(mix(wp,p-vWn.xz*.3,side)),p);
+              int m0=matAt(mix(wp,p-vWn.xz*.3,side));
+              vec4 g=groundCol(m0,p);
+              // roughness varies by what the ground is (#11555 gap 5): waxed dock
+              // plank and damp slate take a sheen off the late sun, sand stays matte
+              gRough=mix(m0==6?.58:m0==8?.68:m0==3?.8:m0==4?.78:m0==2?.86:.92,.86,side);
               // cliffs: warm strata, leaning
               float st=vWp.y*5.+fb(p*.9)*3.; float ly=fract(st); float id=h21(vec2(floor(st),3.));
               vec3 rk=mix(S(.62,.36,.29),S(.90,.62,.44),id*.6+fb(vec2(p.x+p.y,vWp.y)*2.7)*.5); rk*=.72+.35*smoothstep(0.,.25,ly);
@@ -66,7 +81,7 @@ function groundMat(tMat, w, h, inside) {
               // light coming down through moving water
               float dp=uSea-vWp.y; if(dp>0.){ vec2 q=p*1.35; float t=uTime*.55; float a=vn(q+vec2(t,-t*.7)),b=vn(q*1.27-vec2(t*.8,t*.5)+7.); float ca=pow(1.-abs(a-b)*2.2,9.); c*=1.+ca*1.7*exp(-dp*1.1)*smoothstep(0.,.12,dp); c*=exp(-dp*vec3(.85,.30,.24)); }
               diffuseColor.rgb=c;`)
-            .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.94,.28,gWet*.8);')
+            .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(gRough,.28,gWet*.8);')
             .replace('#include <normal_fragment_maps>', `
               { vec2 p2=vWp.xz+vWp.y*vec2(.7,.5); float e=.02; float h0=fb(p2*9.),hx=fb((p2+vec2(e,0.))*9.),hy=fb((p2+vec2(0.,e))*9.);
                 vec3 dn=vec3(h0-hx,0.,h0-hy)*gBump*1.6*(1.-gWet*.6); normal=normalize(normal+(viewMatrix*vec4(dn,0.)).xyz); }`)
@@ -157,7 +172,7 @@ export function createRenderer(canvas, o = {}) {
     scene.add(sun, sun.target, hemi, lamp)
     const pool = Array.from({ length: lite ? 2 : 6 }, () => { const l = new THREE.PointLight('#ffb45a', 0, 7, 1.7); scene.add(l); return l })
     const hero = makeHero(); scene.add(hero.root, hero.scarf.mesh)
-    const plain = clay(), leafy = clay({ sway: true })
+    const plain = clay(), leafy = clay({ sway: true }), wood = clay({ rough: 0.58 })
     let world = null, foes = new Map(), T = 0, shake = 0, fade = 0, hurt = 0, dpr = 1, W = 1, H = 1, grey = 0, wet = 0, glam = 0
     const focus = new THREE.Vector3(), look = new THREE.Vector3(), tmp = new THREE.Vector3(), rip = Array.from({ length: 12 }, () => new THREE.Vector4(0, 0, 0, 0)); let ripI = 0, ripT = 0
     const wu = { tH: { value: null }, uSize: { value: new THREE.Vector2() }, uTime: G.uTime, uSea: { value: 0 }, uCloud: G.uCloud, uMove: { value: 0 }, uIn: { value: 0 }, uOp: { value: 1 }, uShallow: { value: col('#4fd6c4') }, uMid: { value: col('#1b93a6') }, uDeep: { value: col('#0b4668') }, uSun: { value: col('#fff') }, uSunDir: G.uSunDir, uSky: { value: col('#fff') }, uFog: { value: col('#fff') }, uEye: { value: new THREE.Vector3() }, uFd: { value: 0.006 }, uBell: G.uBell, uRip: { value: rip } }
@@ -235,13 +250,13 @@ export function createRenderer(canvas, o = {}) {
         function p0(L) { return L[0] }
         if (out && !lite) grass(g, grp)
         // things you can touch
-        const thing = (kind, x, y, yy, extra) => { const k = new Kit(); THING[kind](k); const m = new THREE.Mesh(k.geo(), plain); m.castShadow = m.receiveShadow = true; m.position.set(x + 0.5, yy, y + 0.5); if (extra) extra(m); grp.add(m); return m }
+        const thing = (kind, x, y, yy, extra, m0 = plain) => { const k = new Kit(); THING[kind](k); const m = new THREE.Mesh(k.geo(), m0); m.castShadow = m.receiveShadow = true; m.position.set(x + 0.5, yy, y + 0.5); if (extra) extra(m); grp.add(m); return m }
         for (const e of g.ents) {
             const yy = g.top(e.x, e.y, -99) * STEP, across = g.at(e.x - 1, e.y) === WALL || g.at(e.x + 1, e.y) === WALL
             if (e.type === 'npc') { const R = makePerson(e.who); R.root.position.set(e.x + 0.5, yy, e.y + 0.5); grp.add(R.root); world.people.push({ R, e, y: yy }) } else if (e.type === 'post') thing('post', e.x, e.y, yy)
             else if (e.type === 'rest') { thing('rest', e.x, e.y, yy, (m) => { m.rotation.y = PI / 4 }); world.lights.push([e.x + 0.5, yy + 1, e.y + 0.5, '#ffd27a', 2.6]) } else if (e.type === 'sign') thing('sign', e.x, e.y, yy, (m) => { m.rotation.y = PI / 4 })
             else if (e.type === 'chime') thing('chime', e.x, e.y, yy, (m) => { m.rotation.y = PI / 4 })
-            else if (e.type === 'lamp') { thing('lampOff', e.x, e.y, yy); const on = thing('lampOn', e.x, e.y, yy); world.lamps.push({ e, on, y: yy }) } else if (e.type === 'chest') { const m = thing('chest', e.x, e.y, yy, (q) => { q.rotation.y = out ? PI / 4 : e.x < 3 ? PI / 2 : e.x > g.w - 5 ? -PI / 2 : 0 }); const l = thing('lid', 0, 0, 0); m.add(l); l.position.set(0, 0.4, -0.25); world.lids.push({ e, l }) } else if (e.type === 'door') { const m = thing(e.lock === 'bigkey' ? 'bigdoor' : 'door', e.x, e.y, yy, (q) => { q.rotation.y = across ? 0 : PI / 2 }); world.doors.push({ e, m, y: yy, k: shut(s, e) ? 0 : 1 }) } else if (e.type === 'gate' || e.type === 'shutter') { const m = thing('gate', e.x, e.y, yy, (q) => { q.rotation.y = across ? 0 : PI / 2 }); world.doors.push({ e, m, y: yy, k: shut(s, e) ? 0 : 1 }); if (e.type === 'gate') { const f = thing('float', e.x, e.y, yy); const near = [[0, 1], [0, -1], [1, 0], [-1, 0]]; f.position.x += across ? 0.62 : 0; f.position.z += across ? 0.1 : 0.62; world.rafts.push({ m: f, h: yy, off: 1.5, scale: 0.4, near }) } } else if (e.type === 'crack') { const m = thing('crack', e.x, e.y, yy, (q) => { q.rotation.y = e.x * 1.7 }); world.doors.push({ e, m, y: yy, crack: 1, k: 0 }) } else if (e.type === 'bottle' || e.type === 'cat') { const m = thing(e.type, e.x, e.y, yy, (q) => { q.rotation.y = PI / 4 }); world.things[e.id] = m } else if (e.type === 'warp') {
+            else if (e.type === 'lamp') { thing('lampOff', e.x, e.y, yy); const on = thing('lampOn', e.x, e.y, yy); world.lamps.push({ e, on, y: yy }) } else if (e.type === 'chest') { const m = thing('chest', e.x, e.y, yy, (q) => { q.rotation.y = out ? PI / 4 : e.x < 3 ? PI / 2 : e.x > g.w - 5 ? -PI / 2 : 0 }, wood); const l = thing('lid', 0, 0, 0, null, wood); m.add(l); l.position.set(0, 0.4, -0.25); world.lids.push({ e, l }) } else if (e.type === 'door') { const m = thing(e.lock === 'bigkey' ? 'bigdoor' : 'door', e.x, e.y, yy, (q) => { q.rotation.y = across ? 0 : PI / 2 }); world.doors.push({ e, m, y: yy, k: shut(s, e) ? 0 : 1 }) } else if (e.type === 'gate' || e.type === 'shutter') { const m = thing('gate', e.x, e.y, yy, (q) => { q.rotation.y = across ? 0 : PI / 2 }); world.doors.push({ e, m, y: yy, k: shut(s, e) ? 0 : 1 }); if (e.type === 'gate') { const f = thing('float', e.x, e.y, yy); const near = [[0, 1], [0, -1], [1, 0], [-1, 0]]; f.position.x += across ? 0.62 : 0; f.position.z += across ? 0.1 : 0.62; world.rafts.push({ m: f, h: yy, off: 1.5, scale: 0.4, near }) } } else if (e.type === 'crack') { const m = thing('crack', e.x, e.y, yy, (q) => { q.rotation.y = e.x * 1.7 }); world.doors.push({ e, m, y: yy, crack: 1, k: 0 }) } else if (e.type === 'bottle' || e.type === 'cat') { const m = thing(e.type, e.x, e.y, yy, (q) => { q.rotation.y = PI / 4 }); world.things[e.id] = m } else if (e.type === 'warp') {
                 const k = new Kit(); k.torus('#fff0c0', [0, 0.02, 0], 0.42, 0.035, { r: [PI / 2, 0, 0], em: 0.5, n: 30 }); k.torus('#9af0dc', [0, 0.02, 0], 0.27, 0.02, { r: [PI / 2, 0, 0], em: 0.5, n: 26 }); const m = new THREE.Mesh(k.geo(), plain); m.position.set(e.x + 0.5, yy + 0.03, e.y + 0.5); grp.add(m); world.warps.push({ e, m }); world.lights.push([e.x + 0.5, yy + 0.6, e.y + 0.5, '#a8f0dc', 1.1, e])
             }
         }
