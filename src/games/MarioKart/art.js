@@ -413,6 +413,26 @@ export function buildSprites() {
             x.beginPath(); x.ellipse(13, 12, 11, 6, -0.4, 0, 7); x.fill()
             x.fillStyle = '#a87800'; x.fillRect(3, 12, 5, 4); x.fillRect(18, 6, 5, 4)
         }),
+        // the gopher (#11411): an original burrower in the bank's language —
+        // the banana/shell family's literals (the palette stays bounded at
+        // its named roles), round eared head, buck teeth and forepaws up,
+        // ready to grab. The shapes are ours; no cart's sprite was traced
+        // or copied (ART.md law).
+        gopher: sprite('gopher', 26, 22, (x) => {
+            x.fillStyle = '#a06028'
+            x.beginPath(); x.ellipse(13, 13, 9, 8, 0, 0, 7); x.fill()          // body
+            x.beginPath(); x.ellipse(13, 7, 7, 5.5, 0, 0, 7); x.fill()         // head
+            x.beginPath(); x.ellipse(7, 3.5, 2.5, 3, -0.4, 0, 7); x.fill()     // ears
+            x.beginPath(); x.ellipse(19, 3.5, 2.5, 3, 0.4, 0, 7); x.fill()
+            x.fillStyle = '#e0b878'
+            x.beginPath(); x.ellipse(13, 15, 5, 5, 0, 0, 7); x.fill()
+            x.fillStyle = '#181818'
+            x.fillRect(10, 5, 2, 2); x.fillRect(15, 5, 2, 2)                   // eyes
+            x.fillStyle = '#f8f8f0'
+            x.fillRect(11, 9, 2, 3); x.fillRect(14, 9, 2, 3)                   // buck teeth
+            x.fillStyle = '#a06028'
+            x.fillRect(3, 12, 3, 3); x.fillRect(20, 12, 3, 3)                  // forepaws
+        }),
         shell: sprite('shell', 30, 26, (x) => {
             x.fillStyle = '#20c020'; x.beginPath(); x.ellipse(15, 13, 13, 10, 0, 0, 7); x.fill()
             x.fillStyle = '#a8f8a8'; x.beginPath(); x.ellipse(15, 10, 8, 5, 0, 0, 7); x.fill()

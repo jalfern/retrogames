@@ -313,6 +313,10 @@ export default function MarioKart() {
                 // thud, a shade heavier — the leap lands, not the hop.
                 if (ev.e === 'featherland' && ev.who === 'PLAYER') audioController.playNoise(0.07, 0.09)
                 if (ev.e === 'spin' && ev.who === 'PLAYER') { audioController.playNoise(0.35, 0.18); shake = 26; rumble(300, 1) }
+                // the gopher's two moments (#11411): the grab is a downward
+                // squeak with a dirt scuffle; the throw-off is an upward pop.
+                if (ev.e === 'gopheron' && ev.who === 'PLAYER') { audioController.playSweep(1300, 480, 0.12, 'square', 0.1); audioController.playNoise(0.06, 0.08) }
+                if (ev.e === 'gopheroff' && ev.who === 'PLAYER') { audioController.playSweep(380, 1350, 0.14, 'square', 0.11); audioController.playTone(1568, 0.1, 'square', 0.07, 0.1) }
                 if (ev.e === 'bump' && ev.who === 'PLAYER') { audioController.playNoise(0.12, 0.15); shake = 10; rumble(100, 0.4) }
                 if (ev.e === 'lap' && ev.who === 'PLAYER') { audioController.playTone(880, 0.1, 'square', 0.12); audioController.playTone(1320, 0.1, 'square', 0.08) }
                 if (ev.e === 'end') {
@@ -452,6 +456,10 @@ export default function MarioKart() {
             for (const b of g.bananas) items.push({ x: b.x, y: b.y, a: 0, img: S.banana, w: 26, h: 20 })
             for (const s of g.shells) items.push({ x: s.x, y: s.y, a: s.a, img: s.red ? S.redshell : S.shell, w: 30, h: 26 })
             for (const b of g.boxes) if (!b.taken) items.push({ x: b.x, y: b.y, a: 0, img: S.box, w: 40, h: 40, bob: true })
+            // gophers (#11411): a waiting burrower stands on the asphalt —
+            // the bob reads as idle weight-shifting; a rider is drawn on the
+            // kart below. Render-only: the sim's gophersStep() owns the law.
+            for (const gp of g.gophers) if (gp.state === 'lurk' && gp.cd === 0) items.push({ x: gp.x, y: gp.y, a: 0, img: S.gopher, w: 26, h: 22, bob: true })
             // trees stay true road sprites at a believable size; the
             // grandstands are no longer grass-standing cards but the far
             // skyline in the parallax background band (raster).
@@ -511,6 +519,15 @@ export default function MarioKart() {
                     ctx.globalAlpha = ga
                     const sa = g.tick * 0.13
                     ctx.drawImage(S.star, Math.cos(sa) * w * 0.55 - 4, Math.sin(sa) * h * 0.55 - 4, 8, 8)
+                }
+                if (it.o && it.o.gopherOn) {
+                    // the rider (#11411): perched on the helmet, bobbing on
+                    // the tick's own clock — a pure function of g.tick, so a
+                    // replayed demo shakes identically. The kart leans under
+                    // the weight via the sim's drag; the sprite only rides.
+                    const gw = w * 0.36; const gh = gw * (22 / 26)
+                    const gb = Math.sin(g.tick * 0.4) * 2 * s
+                    ctx.drawImage(S.gopher, -gw / 2, -h / 2 - gh + gb, gw, gh)
                 }
                 ctx.restore()
             }
@@ -891,6 +908,16 @@ export default function MarioKart() {
                 // race. Clamp to the first announced digit; kartcheck pins both
                 // sides of that contract.
                 ctx.fillText(g.phase === 'race' ? 'GO!' : String(Math.min(3, Math.ceil(g.count / 60))), W / 2, 120)
+                ctx.textAlign = 'left'
+            }
+            // the rider's call to arms (#11411): a gopher aboard, the driver
+            // mashes L/R — the prompt blinks on the tick's own clock, the way
+            // the GO! face owns the countdown's.
+            if (st.screen !== 'attract' && P.gopherOn && g.phase === 'race') {
+                ctx.textAlign = 'center'
+                ctx.font = 'bold 14px monospace'
+                ctx.fillStyle = (g.tick >> 4) % 2 ? '#f8d800' : '#f8f8f8'
+                ctx.fillText('SHAKE! L/R', W / 2, 96)
                 ctx.textAlign = 'left'
             }
         }

@@ -371,8 +371,10 @@ digs into the kerb first — the surface cap, not the engine, reads slower.
   ruling: a desktop keyboard option), no BATTLE mode (balloons).
 - **The circuit is inert asphalt** (scout round 1): the original's courses
   carry hazards — ~~oil slicks that spin you out~~ **CLOSED by #11165 item
-  6** (four stains ride MARIO CIRCUIT — see "The oil slicks" above), gophers
-  that ride your kart until you shake them off with L/R **still wait**.
+  6** (four stains ride MARIO CIRCUIT — see "The oil slicks" above), ~~gophers
+  that ride your kart until you shake them off with L/R~~ **CLOSED by #11411**
+  (three burrows ride MARIO CIRCUIT — see "The gophers" above). The scout's
+  "inert asphalt" is answered: stains AND burrows.
 - ~~**The results card shows only you**~~ **CLOSED by #11165 item 7**: the
   flag now falls on a standings table of the whole field — every kart's place
   at the moment you crossed (finished karts show their time, the rest ride on

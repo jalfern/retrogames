@@ -122,5 +122,13 @@ export function decide(g) {
             inp.item = true
         } else if (k.item === 'banana' && kmax > 0.0022) inp.item = true
     }
+    // a rider shakes loose by ALTERNATING (#11411): the phantom thumb mashes
+    // L/R until the gopher lets go — the same law the player's hands play.
+    // Dead code on the certified line (the burrows ride off its envelope —
+    // the WIN gate measures the threading), honest everywhere else: the brain
+    // knows the escape it would use.
+    if (k.gopherOn) {
+        if ((g.tick >> 1) % 2 === 0) { inp.l = true; inp.r = false } else { inp.l = false; inp.r = true }
+    }
     return inp
 }
