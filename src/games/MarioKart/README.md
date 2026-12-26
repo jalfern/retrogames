@@ -257,9 +257,9 @@ banks nothing.
   original shows the top five), no two-player MATCH RACE / split screen (Jon's
   ruling: a desktop keyboard option), no BATTLE mode (balloons).
 - **The circuit is inert asphalt** (scout round 1): the original's courses
-  carry hazards — oil slicks that spin you out, gophers that ride your kart
-  until you shake them off with L/R. Ours has item boxes and dash panels and
-  nothing else.
+  carry hazards — ~~oil slicks that spin you out~~ **CLOSED by #11165 item
+  6** (four stains ride MARIO CIRCUIT — see "The oil slicks" above), gophers
+  that ride your kart until you shake them off with L/R **still wait**.
 - ~~**The results card shows only you**~~ **CLOSED by #11165 item 7**: the
   flag now falls on a standings table of the whole field — every kart's place
   at the moment you crossed (finished karts show their time, the rest ride on

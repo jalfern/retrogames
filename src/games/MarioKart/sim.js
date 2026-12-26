@@ -6,7 +6,7 @@
 // can race the whole 5-lap GP in Node and how the attract demo is an
 // honest replay instead of theatre.
 
-import { TRACK, BOOSTS, BOXES, CHECKPOINTS, surfaceAt, TX, TY } from './track.js'
+import { TRACK, BOOSTS, BOXES, SLICKS, CHECKPOINTS, surfaceAt, TX, TY } from './track.js'
 
 export const LAPS = 5
 
@@ -15,6 +15,9 @@ export const CFG = {
     grassTop: 3.6, kerbTop: 7.4,
     steer: 0.055, driftMul: 1.5, slide: 0.13,
     spinT: 50, bumpV: 0.42, wallLimit: 200,
+    // the slick's grip cooldown (#11165 item 6): outlasts the spin (50) plus
+    // the slide, so a swirling kart is never re-caught by the same stain.
+    slickCd: 120,
     boostAcc: 0.17, boostOver: 4.2, boostDur: 95,
     rocketT: 40,
     // mini-turbo (#7045): hold a drift this many ticks → orange sparks,
@@ -97,7 +100,7 @@ function mkKart(def, row) {
         x: p.x + Math.cos(p.a + Math.PI / 2) * lat,
         y: p.y + Math.sin(p.a + Math.PI / 2) * lat,
         a: p.a, v: 0, idx: i, hint: i,
-        item: null, boxes: 0, boostT: 0, spinT: 0, driftT: 0, hopT: 0, starT: 0, smallT: 0, featherT: 0, steerVis: 0,
+        item: null, boxes: 0, boostT: 0, spinT: 0, slickCd: 0, driftT: 0, hopT: 0, starT: 0, smallT: 0, featherT: 0, steerVis: 0,
         cp: 0, lap: 0, crossed: false, lapStart: 0, lapTimes: [], place: row + 1,
         finished: false, finishT: 0, bananas: 0,
         offroad: false, bumpCd: 0, anim: 0,
@@ -329,6 +332,7 @@ function drive(g, k, inp) {
         }
     }
     if (k.bumpCd > 0) k.bumpCd--
+    if (k.slickCd > 0) k.slickCd-- // the slick's grip lets go (#11165 item 6)
     if (k.hopT > 0) { k.hopT--; if (k.hopT === 0) g.events.push({ e: 'land', who: k.name }) }
     if (k.starT > 0) k.starT--
     if (k.smallT > 0) k.smallT-- // the lightning's window (#11165 item 1)
@@ -398,6 +402,27 @@ function boxes(g, k) {
             b.taken = CFG.respawnBox
             k.item = table[k.boxes++ % table.length]
             g.events.push({ e: 'pickup', who: k.name, item: k.item })
+        }
+    }
+}
+
+// Oil slicks (#11165 item 6): the original's courses carry hazards — oil
+// that spins you out. The law is the peel's: a ROLLING kart that touches a
+// stain spins; the star aura and the leap ride over (the immunities
+// ordnance holds); a parked kart is untouched. The oil grips ONCE per pass:
+// slickCd outlasts the spin plus the slide, so a kart swirling inside a
+// stain is never re-caught by it — a fast kart's spin circle is narrower
+// than the stain, and without the cooldown it would re-trigger until the
+// spin bled the speed out (the spin-lock law).
+function slicks(g, k) {
+    if (k.finished || k.v <= 1) return
+    if (k.spinT > 0 || k.starT > 0 || k.featherT > 0) return
+    if (k.slickCd > 0) return
+    for (const s of SLICKS) {
+        if (Math.hypot(k.x - s.x, k.y - s.y) < s.r) {
+            k.slickCd = CFG.slickCd
+            spin(k, g, 'slick', null)
+            return
         }
     }
 }
@@ -592,6 +617,7 @@ export function step(g, inp) {
         k.lastS = T.pts[k.idx].s
         dashPanels(g, k)
         boxes(g, k)
+        slicks(g, k)
     }
     for (const b of g.boxes) if (b.taken > 0) b.taken--
     shellsStep(g)
