@@ -332,6 +332,44 @@ if (MUTATE_FINAL) {
     })
 }
 
+// #11480 toast-seat mutant: fold the WATCH toast back to the shared default
+// dock (top 8rem, centered) — the pre-fix build WAS this mutant: the emerald
+// band sat exactly on the course-name row (39u) and the BEST row (48u) for
+// the whole 3500ms hold, on every watch seat. The seat pins AND the
+// rect-overlap browser legs MUST report FAILs on this run.
+const TOAST_L = '{padOn && watching && <WatchToast className="absolute z-50" style={toastStyle} />}'
+let toastmutat = false
+let toastPrev = null // #8051: served-module hash BEFORE the plant (delivery baseline)
+if (args.includes('--mutate-toast')) {
+    const tsrc = readFileSync(SHARD, 'utf8')
+    if (!tsrc.includes(TOAST_L)) { console.error('MUTATE_TOAST: the toast seat not found — probing stale code.'); process.exit(2) }
+    if (!SKIP_BROWSER) toastPrev = await snapshotServed(modUrlFor(SHARD))
+    plant(SHARD, tsrc.replace(TOAST_L, '{padOn && watching && <WatchToast className="absolute z-50" />}'))
+    toastmutat = true
+    console.log('  ..    mutated: the WATCH toast rides the shared 8rem dock again — it covers the course-name row; seat pins + rect-overlap legs MUST report FAILs')
+    process.on('exit', () => {
+        if (toastmutat) {
+            pull(SHARD)
+            console.log('  ..    toast mutation restored')
+        }
+    })
+}
+
+// #8051 delivery proof (the WHO/mapdock pattern): the served bytes must
+// change after the plant, else the browser legs would measure clean code.
+if (args.includes('--mutate-toast') && !SKIP_BROWSER) {
+    const modUrl = modUrlFor(SHARD)
+    if (toastPrev == null) {
+        console.error(`MUTATE_TOAST: could not snapshot ${modUrl} before the plant (dev server down?) — delivery unprovable. Start the dev server and rerun.`)
+        process.exit(2)
+    }
+    if (!(await awaitServedChange(toastPrev, modUrl))) {
+        console.error(`MUTATE_TOAST: ${modUrl} served bytes never changed after the plant in 60s — the browser legs would measure clean code. Restart the dev server and rerun.`)
+        process.exit(2)
+    }
+    console.log('  ..    dev server confirmed: the browser will be handed the mutated toast seat')
+}
+
 // #8967 seat mutant: fold the off-road seat law back to the linear road-camber
 // extrapolation — the pre-fix build WAS this mutant (the kart sank up to its
 // cage in the sand). The seat law gates MUST report a FAIL on this run; the
@@ -2064,6 +2102,22 @@ console.log('the off-road stall lesson (#8751, Node half):')
     ok(jsx.includes('g.zigHintT > 60 || (g.tick >> 3) % 2 === 0'), 'the law\'s blink rides HD: solid through 180, 8-tick on/off through the last 60')
     ok(jsx.includes('const Z = hudRects.zig'), 'the drawn lesson reads the contract rect (hudRects.zig — one geometry, #7910 law)')
     ok(jsx.includes('zigLesson: () =>'), 'the harness reads the lesson via __cometHDTest.zigLesson()')
+}
+// ---------------------------------------------------------------- #11480 toast seat
+// Scout round 21: the shared WatchToast's default dock (top 8rem) landed
+// exactly on this game's course-name row (39u baseline) and BEST row (48u) —
+// the circuit's name was covered for the toast's whole hold on every watch
+// seat. The fix continues the #7910 right-column dock chain (pill → minimap
+// → toast) and seats the toast below the CONTRACT minimap rect, so the seat
+// cannot drift from the measured geometry. The pins hold the seat to that
+// law; the browser legs below prove the rects never intersect while the
+// toast is up (desktop AND phone).
+{
+    const jsx = readFileSync(SHARD, 'utf8')
+    ok(jsx.includes('const seatTop = hudRects.mini.y + hudRects.mini.h + 8'), '#11480: the toast seat derives from the contract minimap rect (bottom + the 8px gap law, #7910 one-geometry)')
+    ok(jsx.includes("left: 'auto', right:"), '#11480: the seat override pins the band to the right column (left:auto cancels the shared left-1/2 centering)')
+    ok(jsx.includes("transform: 'none', translate: 'none'"), '#11480: the shared -translate-x-1/2 is cancelled on both channels (Tailwind 4 rides `translate`)')
+    ok(jsx.includes('<WatchToast className="absolute z-50" style={toastStyle} />'), '#11480: the WATCH toast rides the game seat via the style prop — the shared component default never moves (other games keep their dock)')
 }
 // ---------------------------------------------------------------- #9814 callout column
 // Scout round 2 (slot c): the center column stacks four sources — the zig
@@ -4349,6 +4403,65 @@ if (!SKIP_BROWSER) {
         ok(hud.u >= 1.5, `desktop draws a coarse readable cluster (u=${hud.u.toFixed(2)})`)
     } finally {
         await b6.close()
+    }
+
+    // #11480 (scout round 21's gap): the WATCH toast announces, then gets out
+    // of the way. Its shared default dock (top 8rem, centered) sat exactly on
+    // the course-name row (39u baseline) and the BEST row (48u) for the whole
+    // 3500ms hold, so a player who seated the watcher lost the one line of HUD
+    // naming the circuit — every watch seat, both viewports. The game now seats
+    // the toast below the contract minimap rect (#7910 right-column chain).
+    // Player-faithful seat: bare Y on the attract starts the run AND seats the
+    // prover (#9186 law) — the toast mounts on padOn && watching. Rect law:
+    // the toast's DOM rect and the two row bands — derived from the SAME
+    // contract geometry hud() publishes (#7910 one-geometry law: course row
+    // fu(7) around 39u → band 32..42u; BEST row fu(8) around 48u → band
+    // 42..51u; both centered over the 92u lap plate's span, generous for the
+    // glyphs) — must not intersect at any sample inside the hold. Sampled
+    // early, mid and late in the 3500ms hold: the row reads through the whole
+    // window. On-screen guard: a toast parked off-screen would clear the rows
+    // vacuously, so the leg also demands the band actually rides the viewport.
+    await new Promise((r) => setTimeout(r, 1500))
+    const bToast = await launch()
+    try {
+        for (const vp of [
+            { width: 1280, height: 720, name: 'desktop 1280x720' },
+            { width: 390, height: 844, name: 'phone 390x844' },
+        ]) {
+            const pageT = await openGame(bToast, { url: URL, viewport: { width: vp.width, height: vp.height }, hook: '__cometHDTest', wait: 500 })
+            await pageT.waitForFunction(() => window.__cometHDTest.ready(), null, { timeout: 20000 })
+            await pageT.waitForTimeout(300)
+            await pageT.keyboard.press('KeyY')
+            await pageT.waitForFunction(() => window.__cometHDTest.screen() === 'race' && window.__cometHDTest.watching() === true, null, { timeout: 15000 })
+            await pageT.waitForFunction(() => {
+                const el = [...document.querySelectorAll('div')].find((d) => d.childElementCount === 0 && d.textContent.includes('WATCHING') && d.textContent.includes('PROVEN ROUTE'))
+                return !!el
+            }, null, { timeout: 5000 })
+            const sample = () => pageT.evaluate(() => {
+                const el = [...document.querySelectorAll('div')].find((d) => d.childElementCount === 0 && d.textContent.includes('WATCHING') && d.textContent.includes('PROVEN ROUTE'))
+                const hud = window.__cometHDTest.hud()
+                const band = (a, b) => ({ x: hud.lap.x, y: hud.top + a * hud.u, w: hud.lap.w, bottom: hud.top + b * hud.u })
+                if (!el) return { toast: null, course: band(32, 42), best: band(42, 51) }
+                const r = el.getBoundingClientRect()
+                return { toast: { left: r.left, right: r.right, top: r.top, bottom: r.bottom }, course: band(32, 42), best: band(42, 51) }
+            })
+            const hits = (t, band) => !!t && t.left < band.x + band.w && t.right > band.x && t.top < band.bottom && t.bottom > band.y
+            for (const [i, wait] of [[1, 0], [2, 1500], [3, 1400]]) {
+                if (wait) await pageT.waitForTimeout(wait)
+                const s = await sample()
+                const t = s.toast
+                ok(!!t, `${vp.name} sample ${i}: the WATCH toast is mounted on the Y seat (the shared text contract)`)
+                ok(!!t && t.top < vp.height && t.bottom > 0 && t.left < vp.width && t.right > 0,
+                    `${vp.name} sample ${i}: the toast rides the viewport — not parked off-screen where the rows would clear vacuously${t ? ` (y ${t.top.toFixed(0)}..${t.bottom.toFixed(0)})` : ''}`)
+                ok(!hits(t, s.course),
+                    `${vp.name} sample ${i}: the toast rect clears the course-name row (39u band ${s.course.y.toFixed(0)}..${s.course.bottom.toFixed(0)}px)${t ? ` — toast y ${t.top.toFixed(0)}..${t.bottom.toFixed(0)}, x ${t.left.toFixed(0)}..${t.right.toFixed(0)}` : ''}`)
+                ok(!hits(t, s.best),
+                    `${vp.name} sample ${i}: the toast rect clears the BEST row (48u band ${s.best.y.toFixed(0)}..${s.best.bottom.toFixed(0)}px)`)
+            }
+            await pageT.close()
+        }
+    } finally {
+        await bToast.close()
     }
 
     // #7894: the player's race feedback actually fires. The best-lap ledger
