@@ -8475,6 +8475,70 @@ export function buildCity(scene) {
         cg.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
         g.add(cg)
     }
+    // ── #11618 — THE EAST RING WEARS THE CITY: the campus' last bare edge.
+    // Scout round 14's residual, named in #11599's own PR words: the east
+    // boundary's curb ring still read bare where the line faces it — the skyline
+    // stood BEHIND the ring, not on it; the park's own east edge was a plain
+    // curb with the city floating past it. The fix wears the ring with the
+    // campus' own rim materials (#11599's late-afternoon palette): one row of
+    // academy brick and stone seated ON the curb line at the east bound
+    // (PARK13_BOUND 624), on the city-floor side of it — the rider's clamp
+    // never meets the row and the gate's gap (the line's ridden strip) stays
+    // clear — glass bands on the west faces catch the low sun, lamp standards
+    // stand behind the row, and the row runs the whole east edge so the bound
+    // reads as a city edge from every angle, not only through the gate. The row
+    // stays under the wall's 4 m line (the #11599 x 634 lesson: nothing looms
+    // over the gate) and the horizon bank stays at x 676+. Presentation only
+    // (the #11352 law): the sim never sees a byte, the census never counts it —
+    // grindcheck stays byte-identical. One hash, zero randomness.
+    {
+        const rg = new THREE.Group()
+        const brickMat = new THREE.MeshStandardMaterial({ color: 0x9a5a44, roughness: 0.85, metalness: 0.05 })
+        const brickMat2 = new THREE.MeshStandardMaterial({ color: 0x8a4e3c, roughness: 0.85, metalness: 0.05 })
+        const stoneMat = new THREE.MeshStandardMaterial({ color: 0xd8d2c0, roughness: 0.70, metalness: 0.08 })
+        const glassMat = new THREE.MeshStandardMaterial({ color: 0x9ab8c8, roughness: 0.25, metalness: 0.55 })
+        const lampMat = new THREE.MeshStandardMaterial({ color: 0x3f4448, roughness: 0.55, metalness: 0.45 })
+        const darkHeadMat = new THREE.MeshStandardMaterial({ color: 0x2a2e33, roughness: 0.5, metalness: 0.3 })
+        // the row: the bound's own wear — one continuous parapet of the campus'
+        // brick and stone, west faces to the campus, glass bands between
+        for (let i = 0; i < 23; i++) {
+            const z = -46 + i * 4.2 + (h2(i, 362) - 0.5) * 1.2
+            // the row's own silhouette: every fourth block lifts (a city edge
+            // is never one height), the rest low — all under the wall's 4 m line
+            const h = i % 4 === 1 ? 2.6 + h2(i, 366) * 0.8 : 1.5 + h2(i, 363) * 1.6
+            const w = 3.6 + h2(i, 364) * 0.9
+            const x = 625.9                            // the ring's walk: city-floor side of the bound,
+                                                      // a half-metre clear of the rider's clamp (624)
+            const body = new THREE.Mesh(new THREE.BoxGeometry(1.8, h, w), i % 2 ? brickMat : brickMat2)
+            body.position.set(x, h / 2, z)
+            rg.add(body)
+            const cap = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.26, w + 0.3), stoneMat)
+            cap.position.set(x, h + 0.13, z)
+            rg.add(cap)
+            const band = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.6, w * 0.78), glassMat)
+            band.position.set(x - 0.93, h * 0.62, z)
+            rg.add(band)
+            const door = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.1, 0.9), stoneMat)
+            door.position.set(x - 0.93, 0.55, z)
+            rg.add(door)
+        }
+        // lamp standards behind the row — the city's own light at this hour,
+        // heads clearing the wall's line so the edge reads lit from the quad;
+        // two stand inside the gate's sight cone at the jambs, framing the
+        // forward view the way a city edge frames a threshold
+        for (const lz of [-44, -28, -16, -12.5, -3.5, 2, 18, 34]) {
+            const x = 627.4
+            const base = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.16, 8), lampMat)
+            base.position.set(x, 0.08, lz)
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 5.0, 6), lampMat)
+            pole.position.set(x, 2.6, lz)
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.9), darkHeadMat)
+            head.position.set(x, 5.2, lz)
+            rg.add(base, pole, head)
+        }
+        rg.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+        g.add(rg)
+    }
     // ── #9256 — THE STACKS WEAR THEIR OWN CORRUGATION: the look page's
     // promise drawn (the #8858 remaining bar: "painted-steel corrugation").
     // The vertex palette carries broad strokes only (#3233) — the maze's
