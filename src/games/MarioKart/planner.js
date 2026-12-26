@@ -100,6 +100,11 @@ export function decide(g) {
             // regardless of where anyone is (#11165 item 1). Spend it the
             // instant it lands: the autopilot is rude to the field by law.
             inp.item = true
+        } else if (k.item === 'feather') {
+            // the leap needs no aim — spend it the instant it lands, in the
+            // traffic it was rolled in (#11165 item 1, the star's
+            // rude-neighbour law).
+            inp.item = true
         } else if (k.item === 'banana' && kmax > 0.0022) inp.item = true
     }
     return inp

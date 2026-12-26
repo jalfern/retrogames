@@ -285,13 +285,13 @@ console.log('— rules (proven by state, not prose) —')
     // #11179: the starman adds a fifth, the highest of all — invincibility
     // announces itself from above the pack.
     const jsx2 = readFileSync(new URL('../src/games/MarioKart/index.jsx', import.meta.url), 'utf8')
-    const g2Found = /const seq = \{ mushroom: \[784, 988, 1318\], shell: \[660, 880, 1174\], redshell: \[988, 1244, 1480\], star: \[1046, 1318, 1568, 2093\], lightning: \[1568, 1046, 1864, 1244\], banana: \[620, 830, 1040\] \}/.test(jsx2) &&
+    const g2Found = /const seq = \{ mushroom: \[784, 988, 1318\], shell: \[660, 880, 1174\], redshell: \[988, 1244, 1480\], star: \[1046, 1318, 1568, 2093\], lightning: \[1568, 1046, 1864, 1244\], feather: \[1244, 1568, 1976\], banana: \[620, 830, 1040\] \}/.test(jsx2) &&
         /seq\.forEach\(\(f, i\) => audioController\.playTone\(f, 0\.11, type, 0\.12, i \* 0\.055\)\)/.test(jsx2) &&
         /if \(ev\.e === 'pickup' && ev\.who === 'PLAYER'\) \{ fx\.itemSpinT = 16 \}/.test(jsx2) &&
         /const prog = 1 - fx\.itemSpinT \/ 16/.test(jsx2)
     check('the item pickup is an arpeggio + slot spring, live-gated (#7046, #11170, #11179, #11165)',
         g2Found,
-        g2Found ? 'recipe: 5-note seq (banana triangle, redshell above shell, star highest, lightning zigzag below it), 0.11/0.055 spacing, slot spin 16 frames' : 'pickup arpeggio or slot spring not found in index.jsx')
+        g2Found ? 'recipe: 5-note seq (banana triangle, redshell above shell, star highest, lightning zigzag below it, feather rising under the star), 0.11/0.055 spacing, slot spin 16 frames' : 'pickup arpeggio or slot spring not found in index.jsx')
 }
 {
     // #7046 gap 5 — the finish sting. Win-only: the stock playFanfare stays
@@ -410,9 +410,10 @@ console.log('— the red shell (#11170) —')
     // placed on the start straight rolling at 2.5; the four rivals are parked
     // 3 000 px ahead (unfinished, so they outrank the player and ITEM_TABLES[5]
     // is the table that rolls). One box, re-armed and re-placed 60 px ahead of
-    // the player each roll — the full six-item cycle must come out mushroom,
-    // redshell, star, mushroom, shell, lightning (#11179 extended the cycle
-    // from four; #11165 appended the equalizer as the sixth).
+    // the player each roll — the full seven-item cycle must come out mushroom,
+    // redshell, star, mushroom, shell, lightning, feather (#11179 extended the
+    // cycle from four; #11165 appended the equalizer as the sixth and the leap
+    // as the seventh).
     const g2 = makeGame()
     g2.phase = 'race'
     for (const b of g2.boxes) b.taken = 1e9
@@ -428,15 +429,15 @@ console.log('— the red shell (#11170) —')
     check('the player is last — the table that carries the red shell', k.place === 5, `place ${k.place}`)
     const seen = []
     const b = g2.boxes[0]
-    for (let roll = 0; roll < 6; roll++) {
+    for (let roll = 0; roll < 7; roll++) {
         b.taken = 0
         b.x = k.x + Math.cos(k.a) * 60
         b.y = k.y + Math.sin(k.a) * 60
         for (let i = 0; i < 90 && !k.item; i++) step(g2, { u: true })
         if (k.item) { seen.push(k.item); step(g2, { u: true, item: true }) }
     }
-    check('last place rolls the full comeback cycle: mushroom, redshell, star, mushroom, shell, lightning',
-        seen.join(',') === 'mushroom,redshell,star,mushroom,shell,lightning', `cycle ${seen.join(',')}`)
+    check('last place rolls the full comeback cycle: mushroom, redshell, star, mushroom, shell, lightning, feather',
+        seen.join(',') === 'mushroom,redshell,star,mushroom,shell,lightning,feather', `cycle ${seen.join(',')}`)
 }
 console.log('— the starman (#11179) —')
 {
@@ -659,6 +660,120 @@ console.log('— the lightning (#11165 item 1) —')
         check('a CPU spends it through the same gate',
             gC.karts[1].item === null && gC.karts.slice(2).every((o) => o.smallT === CFG.lightT - 1),
             `item ${gC.karts[1].item} rivals ${gC.karts.slice(2).map((o) => o.smallT).join('/')}`)
+    }
+}
+console.log('— the feather (#11165 item 1) —')
+{
+    // The back of the grid's way up, proven with staged geometry — the
+    // lightning's pattern: the real spendItem in the race phase, irrelevant
+    // karts parked off-canvas, every box disarmed. The laws: (1) spending
+    //     opens the window and announces it; (2) the peel passes underneath
+    //     — no spin, and the peel stays for the next kart (the star aura's
+    //     own law, #11179); (3) the shell passes underneath; (4) a rival is
+    //     passed OVER — no push, no rub, and the star's club cannot reach
+    //     a leap (the star guards what TOUCHES its holder); (5) the window
+    //     expires on its own and lands; (6) the autopilot and the CPU spend
+    //     it through the same gate as every item.
+    // Prove-red: the banana loop's `k.featherT > 0` skip off by hand → the
+    // peel leg fails, restore → green.
+    const stage = () => {
+        const g2 = makeGame()
+        g2.phase = 'race'
+        for (const b of g2.boxes) b.taken = 1e9
+        const k = g2.karts[0]
+        const p0 = T.pts[4]
+        k.x = p0.x; k.y = p0.y; k.a = p0.a; k.idx = 4; k.hint = 4; k.v = 5
+        for (const o of g2.karts.slice(1)) { o.x = -5000; o.y = -5000 }
+        k.item = 'feather'
+        step(g2, { item: true })                  // the real spendItem opens the leap
+        return g2
+    }
+    {
+        const g2 = stage()
+        const k = g2.karts[0]
+        // the spender's own window opens at full length: spendItem runs
+        // AFTER the spender's drive() in step(), so the opening tick does
+        // not decrement it (the rival strike reads lightT - 1 because it
+        // lands BEFORE the rival loop — the two readings, both pinned).
+        check('spending the feather opens the window and announces it',
+            k.featherT === CFG.featherDur &&
+            g2.events.some((e) => e.e === 'feather' && e.who === 'PLAYER'),
+            `featherT ${k.featherT}`)
+    }
+    {
+        // the peel passes underneath: a banana staged on the start straight,
+        // the leaping kart rolls over it — no spin, and the peel stays.
+        const g2 = stage()
+        const k = g2.karts[0]
+        g2.bananas.push({ x: k.x + Math.cos(k.a) * 120, y: k.y + Math.sin(k.a) * 120, from: 'DAISY' })
+        for (let i = 0; i < 30; i++) step(g2, { u: true })
+        check('the leaping kart passes over the peel: no spin, the peel stays',
+            k.spinT === 0 && !g2.events.some((e) => e.e === 'spin' && e.who === 'PLAYER') && g2.bananas.length === 1,
+            `spinT ${k.spinT} bananas ${g2.bananas.length}`)
+    }
+    {
+        // the shell passes underneath: staged ahead of the leaping kart,
+        // flying at it — the shell cannot touch what is in the air.
+        const g2 = stage()
+        const k = g2.karts[0]
+        g2.shells.push({ x: k.x + Math.cos(k.a) * 150, y: k.y + Math.sin(k.a) * 150,
+            a: k.a + Math.PI, v: CFG.shellV, life: CFG.shellLife, from: 'DAISY' })
+        for (let i = 0; i < 24; i++) step(g2, { u: true })
+        check('the leaping kart passes under the shell: no spin',
+            k.spinT === 0 && !g2.events.some((e) => e.e === 'spin' && e.who === 'PLAYER'),
+            `spinT ${k.spinT}`)
+    }
+    {
+        // the rival passed over: the same geometry twice — once leaping,
+        // once not — against a star-powered rival parked on the line. The
+        // club law (#11179) fires on the kart that TOUCHES the holder; a
+        // leap is not a touch, so the control spins and the leap does not.
+        const run = (leap) => {
+            const g2 = makeGame(); g2.phase = 'race'
+            for (const b of g2.boxes) b.taken = 1e9
+            for (const o of g2.karts.slice(2)) { o.x = -5000; o.y = -5000 }
+            const k = g2.karts[0]
+            const p0 = T.pts[4]
+            k.x = p0.x; k.y = p0.y; k.a = p0.a; k.idx = 4; k.hint = 4; k.v = 5
+            if (leap) k.featherT = CFG.featherDur
+            const r = g2.karts[1]
+            r.starT = CFG.starT
+            const p1 = T.pts[6]
+            r.x = p1.x; r.y = p1.y; r.a = p1.a; r.idx = 6; r.hint = 6; r.v = 0
+            for (let i = 0; i < 20; i++) step(g2, { u: true })
+            return g2
+        }
+        const control = run(false)
+        check('the star club fires on a kart that touches it (the control)',
+            control.events.some((e) => e.e === 'spin' && e.who === 'PLAYER' && e.why === 'star'),
+            'no spin in the control')
+        const leaping = run(true)
+        check('the leaping kart passes over the star holder: the club cannot reach it',
+            leaping.karts[0].spinT === 0 &&
+            !leaping.events.some((e) => e.e === 'spin' && e.who === 'PLAYER'),
+            `spinT ${leaping.karts[0].spinT}`)
+    }
+    {
+        const keep = CFG.featherDur
+        CFG.featherDur = 20
+        const g2 = stage()
+        CFG.featherDur = keep
+        const k = g2.karts[0]
+        for (let i = 0; i < 25; i++) step(g2, { u: true })
+        check('the leap expires on its own and lands',
+            k.featherT === 0 && g2.events.some((e) => e.e === 'featherland' && e.who === 'PLAYER'),
+            `featherT ${k.featherT}`)
+    }
+    {
+        const gP = makeGame(); gP.phase = 'race'
+        gP.karts[0].item = 'feather'
+        check('the autopilot spends the feather the instant it lands', decide(gP).item === true)
+        const gC = makeGame(); gC.phase = 'race'
+        gC.karts[1].item = 'feather'
+        step(gC, {})
+        check('a CPU spends it through the same gate',
+            gC.karts[1].item === null && gC.karts[1].featherT === CFG.featherDur,
+            `item ${gC.karts[1].item} featherT ${gC.karts[1].featherT}`)
     }
 }
 {

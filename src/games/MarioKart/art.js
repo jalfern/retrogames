@@ -433,6 +433,37 @@ export function buildSprites() {
             path(0.5)
             x.fill()
         }),
+        // the feather (#11165 item 1): the back of the grid's way up as a
+        // sprite in the bank's language — the named white plume (startA, the
+        // same white the bolt wears), a barrier-grey quill and undercoat,
+        // the outline rim every sibling wears. One wing, one object, no new
+        // palette.
+        feather: sprite('feather', 30, 26, (x) => {
+            const plume = (k) => {
+                x.beginPath()
+                x.moveTo(15 - 7 * k, 13 + 9 * k)
+                x.quadraticCurveTo(15 - 10 * k, 13 - 3 * k, 15 + 9 * k, 13 - 9 * k)
+                x.quadraticCurveTo(15 + 7 * k, 13 + 3 * k, 15 - 7 * k, 13 + 9 * k)
+                x.closePath()
+            }
+            // outline pass first: the rim law of the tree — 3px fat in the
+            // dark, the round join keeps the plume's tip from spiking
+            x.strokeStyle = SNES.outline; x.lineWidth = 3; x.lineJoin = 'round'
+            plume(1)
+            x.stroke()
+            // body: the named white
+            x.fillStyle = SNES.startA
+            plume(1)
+            x.fill()
+            // the quill: base to tip, and the undercoat sliver along the
+            // lower edge — the barrier's own grey, the plume's shadow side
+            x.strokeStyle = SNES.barrierTop; x.lineWidth = 2
+            x.beginPath(); x.moveTo(9, 21); x.quadraticCurveTo(17, 13, 23, 5); x.stroke()
+            x.fillStyle = SNES.barrierTop
+            x.beginPath()
+            x.moveTo(9, 21); x.quadraticCurveTo(12, 15, 17, 12); x.quadraticCurveTo(13, 18, 9, 21)
+            x.closePath(); x.fill()
+        }),
         box: sprite('box', 40, 40, (x) => {
             x.fillStyle = '#f8b800'; x.fillRect(2, 2, 36, 36)
             x.fillStyle = '#d87800'; x.fillRect(2, 2, 36, 4); x.fillRect(2, 34, 36, 4); x.fillRect(2, 2, 4, 36); x.fillRect(34, 2, 4, 36)
