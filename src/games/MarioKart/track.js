@@ -12,16 +12,17 @@
 // world). y grows DOWN. The course runs one lap clockwise from the start
 // gate at index 0, which sits on the long bottom straight.
 //
-// TWO COURSES (#11343, gap MarioKart#0 "one circuit against twenty"): the
-// original's Mushroom Cup opens with MARIO CIRCUIT 1 and DONUT PLAINS 1, so the
-// course is a FACTORY now — makeCourse() builds one circuit's centerline,
-// features and scenery from its control points. MARIO is built by the exact
-// code path it always was (same points, same order, same closures), so every
-// pinned stream stays byte-identical; DONUT PLAINS 1 is the second circuit:
-// a flowing hill course with a river crossing (render-only water band) and
-// its own palette. The legacy single-course exports below are MARIO, so
-// every existing caller — attract, kartplay, kartcheck — keeps racing the
-// proven circuit untouched.
+// THE CUP LADDER (#11343, then #11165 item 3 — gap MarioKart#0 "one circuit
+// against twenty"): the original's Mushroom Cup runs MARIO CIRCUIT 1, DONUT
+// PLAINS 1, GHOST VALLEY 1, BOWSER CASTLE 1, so the course is a FACTORY —
+// makeCourse() builds one circuit's centerline, features and scenery from its
+// control points. MARIO is built by the exact code path it always was (same
+// points, same order, same closures), so every pinned stream stays
+// byte-identical; DONUT PLAINS 1 is the second circuit (a flowing hill course
+// with a river crossing); GHOST VALLEY 1 the third (#11165: a winding night
+// loop — a swamp band under two bridges, its own night palette). The legacy
+// single-course exports below are MARIO, so every existing caller — attract,
+// kartplay, kartcheck — keeps racing the proven circuit untouched.
 
 export const TX = 2048
 export const TY = 2048
@@ -270,7 +271,58 @@ export const DONUT = makeCourse('donut', 'DONUT PLAINS 1', DONUT_CONTROL, {
     },
 })
 
-export const COURSES = [MARIO, DONUT]
+// Hand-carved GHOST VALLEY 1 (#11165 item 3): the Mushroom Cup's third course
+// (snesmaps.com: Mario Circuit 1 -> Donut Plains 1 -> Ghost Valley 1 -> Bowser
+// Castle 1; Mario Wiki: "an old bridge surrounded by Boos"). The cart's
+// rhythm: a long start straight, ONE sweeping right-hander up the east side
+// carved as a gradual east-bulging arc with a wave at its top (the climb —
+// hand-placed kinks kept concentrating the turn into one sample, the same
+// lesson DONUT's comment records), a gently waving top straight, the north-west
+// corner dropping into the west-side run where the swamp band crosses (the
+// bridge section), and a south-west sweeper spread over five joints — the
+// audit's law is the concentration, not the total, so every turn here stays
+// under the ~25°/130px joint edge MARIO's own sweeper proves.
+const GHOST_CONTROL = [
+    [900, 1840], [1120, 1835], [1340, 1815],
+    [1560, 1760], [1740, 1650], [1860, 1500],
+    [1925, 1345], [1945, 1180],
+    [1920, 1015], [1850, 865], [1755, 730], [1665, 600],
+    [1560, 490], [1430, 400], [1290, 340], [1140, 310],
+    [980, 320], [830, 380],
+    [690, 470], [595, 585],
+    [540, 745], [545, 915], [520, 1090], [475, 1270],
+    [438, 1438], [450, 1608], [540, 1745], [640, 1818], [770, 1850],
+]
+
+export const GHOST = makeCourse('ghost', 'GHOST VALLEY 1', GHOST_CONTROL, {
+    // dash panels on the straight and out of the climb and the sweeper
+    boostFracs: [0.06, 0.32, 0.55, 0.85],
+    boxRows: [
+        { f: 0.24 },   // exit of the turn-1 climber
+        { f: 0.52 },   // mid top straight, in the wave
+        { f: 0.80 },   // sweeper exit, across the line onto the straight
+    ],
+    slickDefs: [
+        { f: 0.36, lat: 60 },   // the east-side climb, past the arc's bulge
+        { f: 0.58, lat: -70 },  // the top straight's wave crest
+        { f: 0.70, lat: 0 },    // the north-west corner exit — on the line
+        { f: 0.90, lat: 50 },   // the sweeper's bridge exit, onto the straight
+    ],
+    // the swamp crossing: a render-only water band the east climb and the west
+    // run bridge (same trick as DONUT's river — the road strokes paint over
+    // it, so every crossing reads as a bridge and the water only shows off-road)
+    river: { y0: 880, y1: 1040 },
+    // the cart's Ghost Valley night over SNES: dark blue-purple ground, dark
+    // wood barrier (the bridge railing), dark swamp water. The road keeps its
+    // grey — asphalt is the franchise law every course shares (#226).
+    palette: {
+        grass: '#282850', grassDark: '#202040', grassGrain: '#303060',
+        barrier: '#403018', barrierTop: '#604828',
+        water: '#181838', waterDeep: '#101028', shore: '#303058',
+    },
+})
+
+export const COURSES = [MARIO, DONUT, GHOST]
 
 // ---- legacy single-course exports (= MARIO) ----
 // Every caller written before #11343 — attract, kartplay, kartcheck's data
