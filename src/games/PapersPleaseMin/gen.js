@@ -364,6 +364,35 @@ export function mutterFor(pic) {
     return (h & 127) < 44 ? MUTTERS[(h >>> 9) % MUTTERS.length] : null
 }
 
+// #11296 THE PURSE HAS A FACE — the family behind the slip. Three heads
+// (mother, father, son) hashed from the week seed ALONE: ONE household
+// every night of the week, a different household per seed. Pure like
+// mutterFor — no rnd(), no stream; decor never touches the evidence
+// pipeline. Fields are drawFace's ink language (index.jsx): indices into
+// SKINS/HAIRS/SHIRTS, never colors. Home wears no hat, no uniform, no
+// mark — the only faces in the country that are not on paper.
+export function familyFor(seed) {
+    const h = (k) => Math.imul((seed ^ 0x2f1129) ^ Math.imul(k + 1, 0x9e3779b1) ^ Math.imul((seed >>> 5) + k, 0x85ebca6b), 0x27d4eb2f) >>> 0
+    const face = (k, sex) => {
+        const v = h(k)
+        return {
+            skin: v % 5,
+            hairC: (v >>> 3) % 5,
+            shirtC: (v >>> 6) % 4,
+            style: (v >>> 9) % 4,
+            narrow: ((v >>> 12) & 3) === 0 ? 1 : 0,
+            glasses: ((v >>> 13) & 7) === 0 ? 1 : 0,
+            must: sex === 'M' && ((v >>> 15) & 3) === 0 ? 1 : 0,
+            brow: ((v >>> 16) & 3) === 0 ? 1 : 0,
+            mouth: ((v >>> 17) & 3) === 0 ? 1 : 0,
+            hat: 0, uni: 0, ear: sex === 'F' && ((v >>> 18) & 3) === 0 ? 1 : 0, gap: 0,
+            shades: 0, body: (v >>> 19) % 3, post: (v >>> 21) & 1,
+            mark: 0, markStep: 0, tilt: 0,
+        }
+    }
+    return [face(0, 'F'), face(1, 'M'), face(2, 'M')]
+}
+
 let PERSON_ID = 0
 
 // Names are UNIQUE among a day's entrants: if two entrants shared a name,

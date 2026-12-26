@@ -14,12 +14,12 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { CFG, newRun, step, tick, stateHash, current, autopilot, gameClock, monthTurn, rentDue, isMoneyDeath } from './sim.js'
-import { REGULARS, crowdedDay } from './gen.js'
+import { REGULARS, crowdedDay, familyFor } from './gen.js'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import { decide, RULES, dfmt, dshow, isAdult, stampLines, wrapQuote } from './rules.js'
-import { CW, CHS, STRIP_H, WALL, SCALE, PORTRAIT, PAPERS, ID, STAMP, PHOTO, PHOTO_TINT, PHOTO_ZOOM, CLOCK, SLIP, RENT, PAYFX, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, FRISK, ASK, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, NOTICE, SEIZE, DETAIN, CHAR, DRAG, fitScale, wallRows, bulletinRows, noticeRect } from './layout.js'
+import { CW, CHS, STRIP_H, WALL, SCALE, PORTRAIT, PAPERS, ID, STAMP, PHOTO, PHOTO_TINT, PHOTO_ZOOM, CLOCK, SLIP, RENT, PAYFX, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, FRISK, ASK, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, NOTICE, SEIZE, DETAIN, CHAR, DRAG, HOME, fitScale, wallRows, bulletinRows, noticeRect } from './layout.js'
 
 const SIM_MS = 1000 / 60
 
@@ -268,6 +268,7 @@ const PapersPleaseMinGame = () => {
                         month: monthTurn(gs.week, gs.day),
                         crowd: crowdedDay(gs.seed, gs.day), // #2020 the denser morning says so
                         coach: gs.day === 4, // #5358 the WANTED morning coaches the guard plate
+                        home: !!gs.slip, // #11296 the night left a slip — the family gets its morning
                         ticks: 200,
                     }
                     audioController.playSweep(420, 760, 0.4, 'triangle', 0.06)
@@ -949,6 +950,100 @@ const PapersPleaseMinGame = () => {
             text(`${id.name}`, x + 8, y + 32)
             text(`HT ${id.height}CM  WT ${id.weight}KG`, x + 8, y + 46, 10)
             text(`DOB ${dshow(id.dob)}`, x + 8, y + 59, 10)
+        }
+
+        // #11296 THE PURSE HAS A FACE — the room at the foot of the morning
+        // band: familyFor's three heads at the table (left), the stove and
+        // the window (right). Drawn AFTER the band and its text — the room
+        // lives below the centered lines, so the gold stays gold. The state
+        // is the night's slip: soup paid -> the bowl steams; heat paid ->
+        // the stove glows; a night without heat is cold enough to see
+        // breath. Pure of rnd(): steam and breath ride slipTicks, the
+        // room's only clock — the same family every night of the week (the
+        // seed is the household; the slip is only the night).
+        const drawHome = (c, seed, slip, a2, t) => {
+            c.save()
+            c.globalAlpha = a2
+            // the room's own floor: a darker shelf under the band, lit top edge
+            c.fillStyle = '#101319'
+            c.fillRect(0, HOME.top, CW, HOME.bot - HOME.top)
+            c.fillStyle = 'rgba(122,136,172,0.10)'
+            c.fillRect(0, HOME.top, CW, 1)
+            // --- the family: mother, father, son — the son the smallest ---
+            const fam = familyFor(seed)
+            const fx = [HOME.famX, HOME.famX + 52, HOME.famX + 104]
+            for (let i = 0; i < 3; i++) drawFace(c, fam[i], fx[i], HOME.famY, HOME.famS[i])
+            // --- the table they sit behind ---
+            c.fillStyle = '#3a2c20'
+            c.fillRect(HOME.tblX, HOME.top + 32, HOME.tblW, 5)
+            c.fillStyle = '#241c14'
+            c.fillRect(HOME.tblX + 8, HOME.top + 37, 4, HOME.bot - HOME.top - 37)
+            c.fillRect(HOME.tblX + HOME.tblW - 12, HOME.top + 37, 4, HOME.bot - HOME.top - 37)
+            // --- the bowl: soup paid -> steam; the unpaid night leaves it empty ---
+            const bx = HOME.tblX + HOME.tblW / 2 - 11
+            const by = HOME.top + 24
+            c.fillStyle = slip.soup ? '#8a93ad' : '#565e73'
+            c.beginPath(); c.ellipse(bx + 11, by + 2, 11, 6, 0, 0, Math.PI); c.fill()
+            if (slip.soup) {
+                c.fillStyle = '#c9a34a'
+                c.fillRect(bx + 3, by + 1, 16, 2)
+                c.strokeStyle = 'rgba(200,210,230,0.5)'
+                c.lineWidth = 1.5
+                for (let k = 0; k < 2; k++) {
+                    const sx = bx + 6 + k * 10
+                    c.beginPath()
+                    c.moveTo(sx, by)
+                    c.quadraticCurveTo(sx + Math.sin(t * 0.08 + k * 2) * 3, by - 7, sx + Math.sin(t * 0.05 + k) * 2, by - 14)
+                    c.stroke()
+                }
+            }
+            // --- the stove: heat paid -> it glows; the cold night stays dark ---
+            const stx = HOME.stoveX
+            c.fillStyle = '#22242e'
+            c.fillRect(stx, HOME.top + 10, 40, 36)
+            c.fillStyle = '#181a22'
+            c.fillRect(stx + 4, HOME.top + 14, 32, 22)
+            if (slip.heat) {
+                c.fillStyle = 'rgba(255,120,40,0.55)'
+                c.fillRect(stx + 6, HOME.top + 16, 28, 18)
+                c.fillStyle = 'rgba(255,190,90,0.8)'
+                c.beginPath()
+                c.moveTo(stx + 20, HOME.top + 15)
+                c.lineTo(stx + 15, HOME.top + 30)
+                c.lineTo(stx + 25, HOME.top + 30)
+                c.fill()
+                const g = c.createRadialGradient(stx + 20, HOME.top + 26, 4, stx + 20, HOME.top + 26, 46)
+                g.addColorStop(0, 'rgba(255,140,50,0.16)')
+                g.addColorStop(1, 'rgba(255,140,50,0)')
+                c.fillStyle = g
+                c.fillRect(stx - 26, HOME.top, 92, HOME.bot - HOME.top)
+            }
+            // --- the window: night outside; the cold night frosts the pane ---
+            const wx = HOME.winX
+            c.fillStyle = '#3a2c20'
+            c.fillRect(wx, HOME.top + 6, 60, 36)
+            c.fillStyle = slip.cold ? '#232c40' : '#1a2030'
+            c.fillRect(wx + 3, HOME.top + 9, 54, 30)
+            c.fillStyle = '#d8dce8'
+            c.beginPath(); c.arc(wx + 44, HOME.top + 17, 5, 0, Math.PI * 2); c.fill()
+            c.fillStyle = '#3a2c20'
+            c.fillRect(wx + 29, HOME.top + 9, 2, 30)
+            c.fillRect(wx + 3, HOME.top + 23, 54, 2)
+            if (slip.cold) {
+                // breath: the cold room makes it visible — puffs drift from
+                // the mother's head, phase from the slip's own countdown
+                c.fillStyle = 'rgba(200,210,230,0.35)'
+                for (let k = 0; k < 3; k++) {
+                    const ph = (t * 0.6 + k * 22) % 66
+                    c.beginPath()
+                    c.ellipse(HOME.famX + 30 + ph * 0.7, HOME.famY + 14 - ph * 0.12, 3 + ph * 0.05, 2 + ph * 0.04, 0, 0, Math.PI * 2)
+                    c.fill()
+                }
+                c.fillStyle = 'rgba(200,215,240,0.25)'
+                c.fillRect(wx + 3, HOME.top + 9, 8, 3)
+                c.fillRect(wx + 49, HOME.top + 36, 8, 3)
+            }
+            c.restore()
         }
 
         const paint = () => {
@@ -1956,12 +2051,19 @@ const PapersPleaseMinGame = () => {
                 // #5358 the coach beat grows it once more, and its line
                 // computes under BOTH existing riders (crowdedDay is
                 // seed-dependent — never hardcode its slot).
-                ctx.fillRect(0, 150, CW, (banner.month ? 116 : 96) + (banner.crowd ? 20 : 0) + (banner.coach ? 20 : 0))
+                const baseH = (banner.month ? 116 : 96) + (banner.crowd ? 20 : 0) + (banner.coach ? 20 : 0)
+                // #11296 THE PURSE HAS A FACE — on a morning the slip left
+                // behind, the band grows down to the room and the family
+                // appears between days: the night's paper gets its face.
+                const homeOn = banner.home && gs.slip
+                const homeH = homeOn ? Math.max(0, HOME.bot - 150 - baseH) : 0
+                ctx.fillRect(0, 150, CW, baseH + homeH)
                 text(banner.text, CW / 2, 196, 26, COL.gold, 'center')
                 text(banner.sub, CW / 2, 224, 12, '#b0b9d6', 'center')
                 if (banner.month) text(`* NEW MONTH: ${banner.month} *`, CW / 2, 248, 13, COL.gold, 'center')
                 if (banner.crowd) text('* TWO FAMILIAR FACES IN LINE *', CW / 2, banner.month ? 268 : 248, 13, COL.gold, 'center')
                 if (banner.coach) text('THE STATE PAYS FOR NAMES — THE PLATE', CW / 2, (banner.month ? 268 : 248) + (banner.crowd ? 20 : 0), 13, COL.gold, 'center')
+                if (homeOn) drawHome(ctx, gs.seed, gs.slip, a2, gs.slipTicks)
             }
         }
 
