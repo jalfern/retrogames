@@ -546,5 +546,13 @@
     "issues": [
       "#11450"
     ]
+  },
+  "Tetris": {
+    "last": "2026-12-26T13:40:00Z",
+    "found": 4,
+    "note": "scout round 1 (#11468, slot d): played as a player - desktop 1280x720 real keys (attract dwell with the demo alive, B-TYPE walk with HEIGHT 2 and rubble, any-key A start, digit-5 start level, DAS/soft-drop/rotation feel, seeded single + level-up clear with the flash and the music tempo, pause freeze, SELECT hide, honest top-out into the initials entry and the TOP 3 table) and phone 390x844 trusted CDP touch (tap-to-start, D-pad arms slide/soft-drop, A face turns, B face toggles NEXT); zero pageerrors on every leg (29/31 + 10/10 checks, the two first-leg fails were driver artifacts - a rotation press swallowed between ticks and a wrong pad selector). Found 4: (1) the cart's B button - counter-clockwise turn - was missing everywhere and our controls text claimed the NES had one rotate button: BUILT this round (rotccw edge + directional tryRotate with the no-kicks law both ways, KeyB in play + pad B face TURN L, SELECT moved to the pad's third face, panel legend A:TURN R / B:TURN L, +7 tetrischeck laws, mutation-proven); (2) no ARE - the next piece spawns the lock tick vs the cart's 10-18 frames by lock height plus 17-20 clear-delay frames behind a 5-step animation; (3) no MUSIC TYPE select - the cart's setup screen offers MUSIC-1/-2/-3/OFF, ours one melody and no mute (the cart's other two melodies are not pinned in our sources; inventing them would not be the cart); (4) the phone cannot reach the cartridge setup - B-TYPE/LEVEL/HEIGHT/HEART keyboard-only, any tap starts A-TYPE L0 while the attract cycles PRESS B / 0-9 hints a phone has no keys for. Ruled out by play: the pad (D-pad arms + faces all work), the entry flow, pause, SELECT on phone, the B-TYPE rubble and countdown.",
+    "issues": [
+      "#11468"
+    ]
   }
 }
