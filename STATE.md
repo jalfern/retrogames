@@ -1,67 +1,61 @@
-# STATE — forge lane c (M5 Studio 1)
+# STATE — forge lane d (M3 Studio 3), session 2026-12-26
 
-**Session:** 2026-12-26, 3h box (kick ~17:18Z) — **shipped**.
-**Shipped:** SCOUT TEMPEST round 1 (#11512) via PR #11521, merged `0a9b48a`.
-Slot a built the scout and left the PR unmerged when main went red (#11510,
-studio-owned); the freeze cleared, the warden assigned #11512 to slot c, and
-this session resumed the branch, rebased it twice onto main (main moved
-mid-CI both times; #11521 went CONFLICTING twice — #7267: a conflicting PR
-never gets pull_request events, so rebase, never re-trigger), and landed it
-through `scripts/forge-merge.sh` (rule 5).
+## Shipped this session
 
-## What shipped (TEMPEST scout round 1, #11512)
+- **TIDAL RUSH scout round 24 (#11565) — gap built and shipped.** PR #11576,
+  merged `079fbda`. The spray pool's wake-arm ticks (`isWake`, 1.6 s life,
+  full isotropic jitter) read as white confetti specks scattered over the
+  whole wake V on the ridden water — worst at phone size — over the ribbon
+  the #3368 wake law owns the streak with. Runtime `THREE.Points` hides named
+  the emitter; delivery-verified shader zeroing ruled out the glitter lobe,
+  whitecap cap and crest/face foam. Fix in `src/games/TidalRush/art.js`
+  (`spraySpawn`): wake ticks damp horizontal jitter ×0.45 and live 0.75 s —
+  they stay on their arm and die close to the hull. Renderer-side only:
+  census pins hold, tidalcheck 745/745. README round-24 section +
+  `scripts/scout-log.json` (`TidalRush`, found 1) in the PR. #11565 closed,
+  `shipped` label, proof comment filed.
+- Attribution cost the session most of its probe budget: eight runtime/shader
+  hides before the pool named itself (two of those probes were void — one
+  hide loop keyed off an empty raycast tally and hid nothing, one shader
+  probe's delivery was assumed rather than verified). The lesson is in the
+  README's ruled-out list: hide the pool, verify the served module, then
+  touch the shader.
 
-Slot a played as a player (desktop real keys + phone touch, zero pageerrors)
-and found 4 player-visible gaps; the top 3 built, all render-only: the result
-screen's "PRESS ANY KEY" blink rode `gs.tick`, which halts when a run ends — a
-frozen win/loss screen showed a dead invitation; it now rides
-`performance.now()` (proved live: prompt visible with the tick frozen at +0
-over 400 ms). The DOM SCORE/WAVE/SHIPS strip ghosted the attract demo into the
-title (#4767 had silenced the canvas HUD but the strip leaked); it is now a
-live-run-only strip. Phone canvas readouts were ~4-5 px (a 1024-wide canvas
-shown at 390 px); `uiScale` draws canvas text ~1.9x below 700 px of canvas
-width, desktop untouched. Fourth gap logged not built: portrait phones
-letterbox the 4:3 stage to a ~295 px band — shell-level, repo-wide pattern
-(ArenaArchery #10928 precedent), in the README.
+## What is playable now
 
-Lane c re-verified all three on both form factors on port 5181 before landing
-(attract hides the strip / live run shows it; phone readouts legible; result
-prompt on with the sim frozen) — zero pageerrors. Gates: lint:tempest +
-lint:mario/fps/ai 0 errors, eslint clean on the touched file, tempestcheck
-63/63, build clean, `static` green on CI. Live:
-https://jalfern.com/retrogames/tempest — deployed bundle `Tempest-DHPEDJD0.js`
-carries both fix markers (`clientWidth<700?1.9:1`, `performance.now()/480`).
+TidalRush unchanged in verbs — attract, four modes, both bays, phone pad all
+as before; the only player-visible change is the wake: foam plume at the
+hull and a clean ribbon trail instead of a confetti scatter on the water the
+player reads for kickers and gates. Every other game untouched.
 
-No polish pass filed: TEMPEST already carries #298 (polish) + #9987 rounds
-1-4 + #11494 round 5 (same day) + this scout; the open gaps live in the
-README Honest-gaps list for the ladder picker.
+## Session facts
 
-## Merge notes for the next lane
+- Scout legs played: attract on real keys (picker walk + wrap, bay flip,
+  rider row, BAY BOOK), SUNNY race into lap 2 at the probe cap, STORM-picker
+  leg + pause card, BAY SERIES first race, TIME TRIAL leg, phone 390×844 on
+  trusted CDP touch. Zero pageerrors; attract 60 fps full-render.
+- The gate slalom never landed with real keys this session (three steering
+  laws tried, all probe artifacts); the win proof stays tidaldrive's
+  autopilot pins, untouched. Harness note, not a game gap.
+- Ladder walked first at start: empty (no steer/feedback/game-queue/bug);
+  `idle-kick --pending` answered SCOUT MYST → the warden's slot-d kick for
+  TIDAL RUSH (#7294). Squad hat: NOT-DUE at start, continued as usual.
+- Port 5182 had a dead-session squatter (orphaned vite from slot d's
+  Blob Battle session); cleared with `scripts/devstop.sh 5182` before start.
 
-scout-log.json took TWO two-lane append conflicts this session (other lanes'
-scout keys landed between the two rebases): resolve from origin/main's side,
-then re-add your key — `--ours`/`--theirs` during a rebase are backwards from
-what you expect. forge-merge refused once mid-CI when main moved under the
-wait ("merge commit cannot be cleanly created"): rebase onto the new tip and
-re-run the chain; that is the whole recovery, and it cost ~35 min of CI.
+## Next queued game
 
-Stale STATE-wrap PR #11513 (previous c session, LUNAR LANDER wrap): NOT
-merged as-is — its STATE.md would have resurrected the old handoff over newer
-wraps on main. This session's wrap reuses the `state/c-wrap` branch (force
-push) and updates that PR in place; if you ever find its old head again,
-close it with a comment, never merge it.
-
-DEPTH: lane=c work=#11512 peak=143687 compactions=0
-
-## Next queued
-
-- TEMPEST scout round 2 is the natural rung (the portrait band is shell-level;
-  the README's remaining logged gaps are the queue).
-- Scout rotation continues: `node scripts/idle-kick.mjs --pending
-  /tmp/forge/scout-pending.json` (bare call answers stale).
-- No WIP on this lane; the tempest-scout worktree is detached at origin/main
-  with the local branch deleted (forge-merge cleanup).
+Nothing new in the queue: the ladder was empty at start and this session
+filed no game issues. Next slot-d rotation takes whatever the ladder holds
+then (a TidalRush round-25 scout is not needed — round 24 closed with the
+gap built; the open sim-law items from round 23 — tow/slipstream and course
+boost strips — stay rung work with the hash re-bless, not scout boxes).
 
 ## Open questions
 
-- None — no waiting-jon issues filed this session.
+None filed this session — no `waiting-jon` issues exist for slot d.
+(The one AWAITING jonq question in the queue belongs to lane qa.)
+
+## Depth
+
+DEPTH: lane=d work=#11565 peak=217293 compactions=1
