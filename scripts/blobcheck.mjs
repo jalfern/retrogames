@@ -589,9 +589,12 @@ console.log('#9223 — the centre spine owns a surface: one riveted cabinet face
         && /export function centerPanel/.test(art)
         && !/ctx\.strokeRect/.test(art),
         'the spine panel is built from the same riveted slab as the well frames')
-    // the slab goes down before any glyph: HUD rides enamel, not bare stage
-    ok(/const paintCenter = \(s\) => \{\n\s+const cx = W \/ 2\n[\s\S]{0,400}?centerPanel\(ctx, SPINE_X, WELL_Y, SPINE_W, ROWS \* CELL\)\n\s+text\(ctx, 'BLOB BATTLE'/.test(src),
-        'the spine panel is the first thing paintCenter draws, under every glyph')
+    // the slab goes down before any glyph: HUD rides enamel, not bare stage.
+    // #11560 — paintCenter forks on orientation: the portrait branch bands the
+    // HUD into strips and returns (a stacked board has no spine column), so the
+    // pin anchors on the landscape spine entry rather than the function head.
+    ok(/const cx = W \/ 2\n[\s\S]{0,400}?centerPanel\(ctx, SPINE_X, WELL_Y, SPINE_W, ROWS \* CELL\)\n\s+text\(ctx, 'BLOB BATTLE'/.test(src),
+        'the landscape spine slab is the first thing paintCenter draws, under every glyph')
     // the panel fills the void exactly: interior = void inset by the 5px chrome
     ok(/const SPINE_X = WELL_X0 \+ COLS \* CELL \+ 10/.test(src)
         && /const SPINE_W = WELL_X1 - WELL_X0 - COLS \* CELL - 20/.test(src),

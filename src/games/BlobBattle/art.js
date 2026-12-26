@@ -233,19 +233,25 @@ export function text(ctx, str, x, y, color, scale = 1) {
 let stageCache = null
 let stageCacheKey = ''
 
-export function stage(lampXs = []) {
-    const key = lampXs.join(',')
+// #11560 — `dims` ({W, H, cx, cy, rad}) paints a second, portrait-native
+// stage; without it the landscape cabinet is byte-identical. The cache key
+// carries the dims, else a portrait canvas would be served the landscape
+// paint (module-level W/H) — one cache, keyed by what was asked for.
+export function stage(lampXs = [], dims = null) {
+    const SW = dims ? dims.W : W
+    const SH = dims ? dims.H : H
+    const key = (dims ? `${SW}x${SH};` : '') + lampXs.join(',')
     if (stageCache && stageCacheKey === key) return stageCache
     const c = document.createElement('canvas')
-    c.width = W
-    c.height = H
+    c.width = SW
+    c.height = SH
     const g = c.getContext('2d')
-    const grd = g.createLinearGradient(0, 0, 0, H)
+    const grd = g.createLinearGradient(0, 0, 0, SH)
     grd.addColorStop(0, PALETTE.bgGlow)
     grd.addColorStop(0.6, PALETTE.bg)
     grd.addColorStop(1, '#060614')
     g.fillStyle = grd
-    g.fillRect(0, 0, W, H)
+    g.fillRect(0, 0, SW, SH)
     // dithered arena spotlight: a checker-dithered pool of violet light
     // ringing the centre spine. The old horizon-only dither at alpha 0.12 was
     // invisible — the centre of the cabinet was flat void. Hard pixels,
@@ -253,9 +259,9 @@ export function stage(lampXs = []) {
     // light, not airbrush. #9223 — the spine panel now owns the middle, so the
     // pool tightens (168 -> 150) and brightens (0.20 -> 0.24) to read as light
     // spilling around the slab, not a halo behind it.
-    const gx0 = W / 2, gy0 = H * 0.58, rad = 150
-    for (let py = 0; py < H; py++) {
-        for (let px = 0; px < W; px++) {
+    const gx0 = dims ? dims.cx : SW / 2, gy0 = dims ? dims.cy : SH * 0.58, rad = dims ? dims.rad : 150
+    for (let py = 0; py < SH; py++) {
+        for (let px = 0; px < SW; px++) {
             const d = Math.hypot(px - gx0, py - gy0) / rad
             if (d > 1) continue
             const dens = (1 - d) * 0.85
@@ -270,9 +276,9 @@ export function stage(lampXs = []) {
     // cabinet's top lamps spilling over the lips and margins — the same
     // dither language as the arena pool, one stroke language, no new shape.
     for (const lx of lampXs) {
-        const ly = 14, rx = 56, ry = 42
-        const x0 = Math.max(0, lx - rx), x1 = Math.min(W, lx + rx)
-        for (let py = 0; py < H; py++) {
+        const ly = dims && dims.lampY != null ? dims.lampY : 14, rx = 56, ry = 42
+        const x0 = Math.max(0, lx - rx), x1 = Math.min(SW, lx + rx)
+        for (let py = 0; py < SH; py++) {
             for (let px = x0; px < x1; px++) {
                 const d = Math.hypot((px - lx) / rx, (py - ly) / ry)
                 if (d > 1) continue
@@ -287,15 +293,15 @@ export function stage(lampXs = []) {
     for (let y = 0; y < 40; y++) {
         const a = (1 - y / 40) * 0.22
         g.fillStyle = `rgba(120,80,255,${a.toFixed(3)})`
-        for (let x = 0; x < W; x += (y % 2 ? 4 : 2)) g.fillRect(x, H - 40 + y, y % 2 ? 2 : 1, 1)
+        for (let x = 0; x < SW; x += (y % 2 ? 4 : 2)) g.fillRect(x, SH - 40 + y, y % 2 ? 2 : 1, 1)
     }
     // sparse hard stars
     let s = 0x5eed1e
     for (let i = 0; i < 70; i++) {
         s = (s * 1103515245 + 12345) >>> 0
-        const x = s % W
+        const x = s % SW
         s = (s * 1103515245 + 12345) >>> 0
-        const y = (s % (H - 30))
+        const y = (s % (SH - 30))
         g.fillStyle = i % 3 ? 'rgba(200,210,255,0.35)' : 'rgba(255,240,180,0.8)'
         g.fillRect(x, y, 1, 1)
     }

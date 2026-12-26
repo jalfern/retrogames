@@ -39,6 +39,18 @@ const WELL_X1 = W - 24 - COLS * CELL
 // the well interiors — the three enamel plates read as one cabinet face.
 const SPINE_X = WELL_X0 + COLS * CELL + 10
 const SPINE_W = WELL_X1 - WELL_X0 - COLS * CELL - 20
+// #11560 — the portrait reflow: on a portrait phone the same cabinet stands
+// up — two wells stacked on one 240px well axis, the vertical spine HUD
+// redistributed into horizontal bands (title + NEXT plates + VS/pips on top,
+// a score plate under each well, ROUND/tier/ROOM at the foot). The board's
+// native resolution follows the device: 368x240 landscape (untouched, the
+// draw sequence stays byte-identical) or 240x528 portrait. The wells keep
+// their 96x192 interiors and the sim never sees the difference — this is
+// layout only, per ART.md rule 1.
+const PW = 240, PH = 528
+const P_WELL_X = (PW - COLS * CELL) / 2 // 72 — the stacked well axis, centred
+const P_WELL_Y0 = 58, P_WELL_Y1 = 280 // interior tops: top band ends ~53, the
+// foot band (ROUND 500 / tag 512) clears the second plate (479..493)
 const MESSAGES = [
     'CHAIN POPS SEND GARBAGE',
     'CLEAR WHILE INCOMING TO COUNTER',
@@ -68,6 +80,10 @@ const saveTier = (t) => { try { localStorage.setItem(TIER_KEY, t) } catch { /* m
 
 const BlobBattleGame = () => {
     const stageRef = useRef(null)
+    // #11560 — orientation lives in a ref, not state: the canvas backing
+    // store swaps between the 368x240 cabinet and the 240x528 stacked board
+    // in place (the JSX below is orientation-independent, so no re-render).
+    const portraitRef = useRef(typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(orientation: portrait)').matches)
     const [screen, setScreen] = useState('attract')
     // #5010 (#2187 rule): the rotate card's dismiss button is chrome — the
     // centered attract column ("TAP CPU · ARROWS PICK THE OPPONENT") landed on
@@ -110,8 +126,11 @@ const BlobBattleGame = () => {
 
         const canvas = document.createElement('canvas')
         canvas.dataset.blobbattleStage = '1'
-        canvas.width = W
-        canvas.height = H
+        // #11560 — the backing store follows the device: landscape keeps the
+        // 368x240 cabinet byte-identical, portrait stands the board up at
+        // 240x528 (wells stacked, HUD in horizontal bands).
+        canvas.width = portraitRef.current ? PW : W
+        canvas.height = portraitRef.current ? PH : H
         canvas.className = 'block'
         canvas.style.imageRendering = 'pixelated'
         canvas.style.touchAction = 'none'
@@ -368,8 +387,11 @@ const BlobBattleGame = () => {
         const orbsSmall = orbSprite(8)
         const champ = championOrb(34)
 
-        const paintWell = (s, w, x, seat) => {
-            wellFrame(ctx, x, WELL_Y, COLS, ROWS, CELL)
+        // #11560 — `y` is the well's interior top (landscape: WELL_Y for both
+        // wells; portrait: two stacked wells on one column). Every row/orb/
+        // slab/ghost draw rides it, so the well body is orientation-agnostic.
+        const paintWell = (s, w, x, y, seat) => {
+            wellFrame(ctx, x, y, COLS, ROWS, CELL)
             const slide = w.phase === 'drop' && w.slide.length
                 ? new Map(w.slide.map((e) => [idx(e.r, e.c), e.dy * (w.phaseT / DROP_BEAT)]))
                 : null
@@ -385,7 +407,7 @@ const BlobBattleGame = () => {
                         ctx.strokeStyle = `rgba(255,255,255,${(0.85 * (1 - p)).toFixed(3)})`
                         ctx.lineWidth = 2
                         ctx.beginPath()
-                        ctx.arc(x + c * CELL + CELL / 2, WELL_Y + r * CELL + CELL / 2, CELL * 0.5 + p * CELL * 0.9, 0, Math.PI * 2)
+                        ctx.arc(x + c * CELL + CELL / 2, y + r * CELL + CELL / 2, CELL * 0.5 + p * CELL * 0.9, 0, Math.PI * 2)
                         ctx.stroke()
                         ctx.lineWidth = 1
                     }
@@ -394,11 +416,11 @@ const BlobBattleGame = () => {
                         // falling trail: the orb sits in its new cell while a ghost
                         // slides off the old one — collapse reads as motion, pixels stay aligned
                         ctx.globalAlpha = 0.5 * (w.phaseT / DROP_BEAT)
-                        ctx.drawImage(orbs[v], x + c * CELL, WELL_Y + (r + off) * CELL, CELL, CELL)
+                        ctx.drawImage(orbs[v], x + c * CELL, y + (r + off) * CELL, CELL, CELL)
                     }
                     ctx.globalAlpha = Math.max(0, alpha)
                     const sz = CELL * sc
-                    ctx.drawImage(orbs[v], x + c * CELL - (sz - CELL) / 2, WELL_Y + r * CELL - (sz - CELL) / 2, sz, sz)
+                    ctx.drawImage(orbs[v], x + c * CELL - (sz - CELL) / 2, y + r * CELL - (sz - CELL) / 2, sz, sz)
                     ctx.globalAlpha = 1
                 }
             }
@@ -410,11 +432,11 @@ const BlobBattleGame = () => {
                 const a = w.phase === 'land' ? 0.35 + 0.4 * slam : (Math.floor(s.tick / 8) % 2 ? 0.5 : 0.3)
                 ctx.globalAlpha = a
                 for (let rr = 0; rr < n; rr++) {
-                    const y = WELL_Y + rr * CELL - n * CELL - bob + slam * n * CELL
+                    const sly = y + rr * CELL - n * CELL - bob + slam * n * CELL
                     const holeCol = w.holes[n - 1 - rr]
                     for (let c = 0; c < COLS; c++) {
                         if (slam > 0 && c === holeCol) continue
-                        ctx.drawImage(orbs[GARBAGE], x + c * CELL, y, CELL, CELL)
+                        ctx.drawImage(orbs[GARBAGE], x + c * CELL, sly, CELL, CELL)
                     }
                 }
                 ctx.globalAlpha = 1
@@ -425,7 +447,7 @@ const BlobBattleGame = () => {
                 // covered by the new panel). Right-aligned inside the well's own
                 // interior instead: the counter rides its well, like its score.
                 const lbl = '<' + w.pending
-                text(ctx, lbl, x + COLS * CELL - 3 - textWidth(lbl, 2), WELL_Y + ROWS * CELL - 16, PALETTE.bad, 2)
+                text(ctx, lbl, x + COLS * CELL - 3 - textWidth(lbl, 2), y + ROWS * CELL - 16, PALETTE.bad, 2)
             }
             if (w.cur && !w.over) {
                 // landing ghost for the hard-drop feel. #4965: plain white at
@@ -445,7 +467,7 @@ const BlobBattleGame = () => {
                         const [r, c] = gcells[i]
                         if (r < 0 || r >= ROWS) continue
                         const col = i === 0 ? w.cur.c1 : w.cur.c2
-                        const gxp = x + c * CELL, gyp = WELL_Y + r * CELL
+                        const gxp = x + c * CELL, gyp = y + r * CELL
                         ctx.globalAlpha = breathe
                         ctx.drawImage(orbs[col], gxp, gyp, CELL, CELL)
                         ctx.globalAlpha = Math.min(1, breathe + 0.28)
@@ -457,8 +479,8 @@ const BlobBattleGame = () => {
                     ctx.globalAlpha = 1
                 }
                 const cells = pairCells(w.cur.x, w.cur.y, w.cur.rot)
-                ctx.drawImage(orbs[w.cur.c1], x + cells[0][1] * CELL, WELL_Y + cells[0][0] * CELL, CELL, CELL)
-                ctx.drawImage(orbs[w.cur.c2], x + cells[1][1] * CELL, WELL_Y + cells[1][0] * CELL, CELL, CELL)
+                ctx.drawImage(orbs[w.cur.c1], x + cells[0][1] * CELL, y + cells[0][0] * CELL, CELL, CELL)
+                ctx.drawImage(orbs[w.cur.c2], x + cells[1][1] * CELL, y + cells[1][0] * CELL, CELL, CELL)
             }
             if (chainFx[seat] > 0) {
                 if (w.chain >= 2) {
@@ -466,8 +488,8 @@ const BlobBattleGame = () => {
                     const big = chainFx[seat] > 32
                     const sc = big ? 5 : 4
                     const cx = x + (COLS * CELL) / 2 - textWidth(t, sc) / 2
-                    text(ctx, t, cx, WELL_Y + 60 - (big ? 4 : 0), seat === 0 ? PALETTE.gold : PALETTE.good, sc)
-                    text(ctx, 'CHAIN', x + (COLS * CELL) / 2 - textWidth('CHAIN', 2) / 2, WELL_Y + 60 + sc * 5 + 4, seat === 0 ? PALETTE.gold : PALETTE.good, 2)
+                    text(ctx, t, cx, y + 60 - (big ? 4 : 0), seat === 0 ? PALETTE.gold : PALETTE.good, sc)
+                    text(ctx, 'CHAIN', x + (COLS * CELL) / 2 - textWidth('CHAIN', 2) / 2, y + 60 + sc * 5 + 4, seat === 0 ? PALETTE.gold : PALETTE.good, 2)
                 }
                 chainFx[seat]--
             }
@@ -480,6 +502,66 @@ const BlobBattleGame = () => {
             : mode === 'local' ? ['P1', 'P2'] : ['YOU', 'CPU'])
 
         const paintCenter = (s) => {
+            // #11560 — the vertical spine has no column to ride in a stacked
+            // board, so its HUD splits into horizontal bands: title + the two
+            // NEXT plates flanking the well axis + VS and round pips on top,
+            // a score plate under each well, ROUND / rung tag / ROOM at the
+            // foot. Same glyphs, scales and hues as the landscape slab — the
+            // cabinet standing up, not being redrawn.
+            if (portraitRef.current) {
+                text(ctx, 'BLOB BATTLE', (PW - textWidth('BLOB BATTLE', 3)) / 2, 4, PALETTE.ink, 3)
+                for (let i = 0; i < 2; i++) {
+                    const w = s.wells[i]
+                    if (!w.next || w.over) continue
+                    const hue = i === 0 ? PALETTE.gold : PALETTE.good
+                    const pw = 36 // 'NEXT' at scale 2 = 30px + 3px margins
+                    const px = i === 0 ? P_WELL_X - 40 : P_WELL_X + COLS * CELL + 4
+                    const py = 22
+                    seatPlate(ctx, px, py, pw, 26, hue)
+                    text(ctx, 'NEXT', px + 3, py + 3, hue, 2)
+                    ctx.drawImage(orbsSmall[w.next[0]], px + 9, py + 15, 8, 8)
+                    ctx.drawImage(orbsSmall[w.next[1]], px + 18, py + 15, 8, 8)
+                }
+                if (!roundFx) text(ctx, 'VS', PW / 2 - textWidth('VS', 4) / 2, 24, Math.floor(s.tick / 20) % 2 ? PALETTE.gold : PALETTE.bad, 4)
+                // round pips: best of 3 — flanking VS on the same row
+                for (let i = 0; i < 2; i++) {
+                    const px = i === 0 ? 76 : 152
+                    for (let k = 0; k < 2; k++) {
+                        ctx.fillStyle = s.wells[i].rounds > k ? PALETTE.gold : 'rgba(125,134,173,0.4)'
+                        ctx.beginPath()
+                        ctx.arc(px + k * 10, 34, 3.5, 0, Math.PI * 2)
+                        ctx.fill()
+                    }
+                }
+                // #11154 — each well's score plate rides under its own lip
+                const names = seatNames()
+                for (let i = 0; i < 2; i++) {
+                    const hue = i === 0 ? PALETTE.gold : PALETTE.good
+                    const wy = i === 0 ? P_WELL_Y0 : P_WELL_Y1
+                    const px = P_WELL_X - 4
+                    const pw = COLS * CELL + 8
+                    const plateY = wy + ROWS * CELL + 7
+                    seatPlate(ctx, px, plateY, pw, 14, hue)
+                    text(ctx, names[i], px + 3, plateY + 2, hue, 2)
+                    const sc = String(s.wells[i].score).padStart(6, '0')
+                    text(ctx, sc, px + pw - 3 - textWidth(sc, 2), plateY + 2, PALETTE.ink, 2)
+                }
+                if (screenRef.current !== 'attract') {
+                    text(ctx, 'ROUND ' + s.round, (PW - textWidth('ROUND ' + s.round, 2)) / 2, 500, PALETTE.dim, 2)
+                }
+                // #4979 — the rung tag / room code share the foot's second
+                // row; a net stall swaps ROOM for SYNC (one message per slot —
+                // the bands have no room for both, and the stall is transient).
+                if (mode === 'cpu' && screenRef.current === 'play') {
+                    const tag = 'CPU ' + (tierRef.current || 'normal').toUpperCase()
+                    text(ctx, tag, (PW - textWidth(tag, 2)) / 2, 513, PALETTE.dim, 2)
+                }
+                if (mode === 'online') {
+                    if (stalledTicks > 30) text(ctx, 'SYNC...', (PW - textWidth('SYNC...', 2)) / 2, 513, PALETTE.bad, 2)
+                    else text(ctx, 'ROOM ' + net.code, (PW - textWidth('ROOM ' + net.code, 2)) / 2, 513, PALETTE.dim, 2)
+                }
+                return
+            }
             const cx = W / 2
             // #9223 — the spine slab goes down before any glyph: it fills the
             // void column flush with both well frames, and the HUD (NEXT, VS,
@@ -579,15 +661,24 @@ const BlobBattleGame = () => {
         // rises on a gold block, the loser's well tips and spills garbage.
         const paintWin = (s) => {
             const p = winPresentation(s, mode, mySeat)
+            // #11560 — every anchor rides the panel top (`py0`) and the canvas
+            // centre (`cx`), so the stacked board just centers the same podium
+            // (panel 136x202 at (PW-136)/2, (PH-202)/2) instead of hard-coding
+            // the 368x240 offsets. Landscape numbers are unchanged.
+            const P = portraitRef.current
+            const CW = P ? PW : W
+            const CH = P ? PH : H
             ctx.fillStyle = 'rgba(6,6,20,0.82)'
-            ctx.fillRect(0, 0, W, H)
+            ctx.fillRect(0, 0, CW, CH)
             // a clean panel behind the podium: the center (VS column) reads, the
             // side wells stay visible as the final board
+            const px0 = P ? (PW - 136) / 2 : 116
+            const py0 = P ? (PH - 202) / 2 : 20
             ctx.fillStyle = 'rgba(8,8,24,0.9)'
-            ctx.fillRect(116, 20, 136, 202)
-            const cx = W / 2
+            ctx.fillRect(px0, py0, 136, 202)
+            const cx = CW / 2
             // winner: gold podium block, center; the crowned champion orb on top
-            const bw = 44, bh = 60, by = 118
+            const bw = 44, bh = 60, by = py0 + 98
             const bx = cx - bw / 2
             ctx.fillStyle = 'rgba(255,210,60,0.18)'
             ctx.fillRect(bx, by, bw, bh)
@@ -596,12 +687,15 @@ const BlobBattleGame = () => {
             ctx.strokeRect(bx, by, bw, bh)
             ctx.lineWidth = 1
             text(ctx, '1', cx - textWidth('1', 2) / 2, by + 34, PALETTE.gold, 2)
-            ctx.drawImage(champ, cx - champ.width / 2, 75, champ.width, champ.height)
-            // loser: short block on their own side, tipped, the well spilled
+            ctx.drawImage(champ, cx - champ.width / 2, py0 + 55, champ.width, champ.height)
+            // loser: short block on their own side, tipped, the well spilled.
+            // #11560 — portrait has no left/right side: the loser's side is
+            // their well, so the card tips on the well axis just past the panel
+            // edge on the loser's end, and the orbs spill toward the podium.
             const lbw = 40, lbh = 42
             const loserLeft = p.loser === 0
-            const lbx = loserLeft ? cx - bw - 8 - lbw : cx + bw + 8
-            const lby = 178 - lbh
+            const lbx = P ? cx - lbw / 2 : (loserLeft ? cx - bw - 8 - lbw : cx + bw + 8)
+            const lby = P ? (loserLeft ? py0 - lbh - 6 : py0 + 202 + 6) : py0 + 116
             ctx.save()
             ctx.translate(lbx + lbw / 2, lby + lbh / 2)
             ctx.rotate(loserLeft ? 0.12 : -0.12)
@@ -612,27 +706,43 @@ const BlobBattleGame = () => {
             text(ctx, '2', -textWidth('2', 2) / 2, -lbh / 2 + 7, PALETTE.dim, 2)
             ctx.restore()
             // the spilled well: grey garbage orbs rolling out at the loser's base
-            const sx0 = loserLeft ? lbx - 2 : lbx + lbw - 26
-            for (let i = 0; i < 4; i++) ctx.drawImage(orbs[GARBAGE], sx0 + i * 9, 182 + (i % 2 ? 4 : 0), 14, 14)
+            // #11560 — portrait: the spill leaves the card's podium-facing edge.
+            const sx0 = P ? cx - 20 : (loserLeft ? lbx - 2 : lbx + lbw - 26)
+            const soy = P ? (loserLeft ? lby + lbh - 4 : lby - 12) : py0 + 162
+            for (let i = 0; i < 4; i++) ctx.drawImage(orbs[GARBAGE], sx0 + i * 9, soy + (i % 2 ? 4 : 0), 14, 14)
             // headline + the podium stats, in the house font
             const col = p.youWin ? PALETTE.good : PALETTE.bad
-            text(ctx, p.title, cx - textWidth(p.title, 4) / 2, 34, col, 4)
+            text(ctx, p.title, cx - textWidth(p.title, 4) / 2, py0 + 14, col, 4)
             const rr = `ROUNDS ${p.rounds[0]}-${p.rounds[1]}`
-            text(ctx, rr, cx - textWidth(rr, 1) / 2, 60, PALETTE.dim, 1)
-            text(ctx, 'ENTER / R REMATCH', cx - textWidth('ENTER / R REMATCH', 1) / 2, 184, PALETTE.dim, 1)
-            if (Math.floor(performance.now() / 420) % 2 === 0) text(ctx, 'TAP / ANY KEY', cx - textWidth('TAP / ANY KEY', 2) / 2, 194, PALETTE.ink, 2)
+            text(ctx, rr, cx - textWidth(rr, 1) / 2, py0 + 40, PALETTE.dim, 1)
+            text(ctx, 'ENTER / R REMATCH', cx - textWidth('ENTER / R REMATCH', 1) / 2, py0 + 164, PALETTE.dim, 1)
+            if (Math.floor(performance.now() / 420) % 2 === 0) text(ctx, 'TAP / ANY KEY', cx - textWidth('TAP / ANY KEY', 2) / 2, py0 + 174, PALETTE.ink, 2)
         }
 
         const paint = () => {
+            // #11560 — one paint, two cabinets: the landscape path below is
+            // byte-identical to the old 368x240 draw; the portrait path
+            // stacks the wells on the 240-wide axis and re-slots the banner /
+            // toast / countdown / flash into the horizontal bands.
+            const P = portraitRef.current
+            const CW = P ? PW : W
+            const CH = P ? PH : H
             ctx.save()
             if (shake > 0) { ctx.translate((Math.random() * 2 - 1) * shake * 0.6, (Math.random() * 2 - 1) * shake * 0.6); shake-- }
             // the stage's lamp pools sit over the well columns (#10253) — the
-            // layout lives here, the art consumes the centers
-            ctx.drawImage(stage([WELL_X0 + (COLS * CELL) / 2, WELL_X1 + (COLS * CELL) / 2]), 0, 0)
+            // layout lives here, the art consumes the centers. Portrait has
+            // one well axis, so one lamp crowns the board (art.js `dims`).
+            if (P) ctx.drawImage(stage([PW / 2], { W: PW, H: PH, cx: PW / 2, cy: PH / 2, rad: 200, lampY: 34 }), 0, 0)
+            else ctx.drawImage(stage([WELL_X0 + (COLS * CELL) / 2, WELL_X1 + (COLS * CELL) / 2]), 0, 0)
             const s = screenRef.current === 'attract' ? demo : gs
             if (s) {
-                paintWell(s, s.wells[0], WELL_X0, 0)
-                paintWell(s, s.wells[1], WELL_X1, 1)
+                if (P) {
+                    paintWell(s, s.wells[0], P_WELL_X, P_WELL_Y0, 0)
+                    paintWell(s, s.wells[1], P_WELL_X, P_WELL_Y1, 1)
+                } else {
+                    paintWell(s, s.wells[0], WELL_X0, WELL_Y, 0)
+                    paintWell(s, s.wells[1], WELL_X1, WELL_Y, 1)
+                }
                 paintCenter(s)
                 if (roundFx && screenRef.current === 'play') {
                     // #4965 — the round used to end with two notes and a pip
@@ -641,18 +751,24 @@ const BlobBattleGame = () => {
                     // strip (VS/pips/ROUND live here) — so it never covers a
                     // well the next round is already filling. Fade in, hold,
                     // fade out; gold for a human winner, red for the CPU.
+                    // #11560 — portrait has no centre column: the banner owns
+                    // the between-wells band (score plate 1 rides under it for
+                    // the banner's ~2 s, the same trade the landscape spine
+                    // makes), centered on the well axis.
                     const t = roundFx.t
                     const a = t > 118 ? (130 - t) / 12 : t < 24 ? t / 24 : 1
                     const winner = seatNames()[roundFx.winner]
                     const msg = winner === 'YOU' ? 'YOU WIN' : winner + ' WINS'
                     const col = winner === 'YOU' || mode === 'local' ? PALETTE.gold : PALETTE.bad
+                    const bx = P ? (PW - 128) / 2 : 120
+                    const byy = P ? P_WELL_Y0 + ROWS * CELL + 1 : WELL_Y + 34
                     ctx.globalAlpha = 0.9 * a
                     ctx.fillStyle = 'rgba(6,6,20,0.92)'
-                    ctx.fillRect(120, WELL_Y + 34, 128, 26)
+                    ctx.fillRect(bx, byy, 128, 26)
                     ctx.strokeStyle = col
-                    ctx.strokeRect(120.5, WELL_Y + 34.5, 127, 25)
+                    ctx.strokeRect(bx + 0.5, byy + 0.5, 127, 25)
                     ctx.globalAlpha = a
-                    text(ctx, msg, W / 2 - textWidth(msg, 2) / 2, WELL_Y + 42, col, 2)
+                    text(ctx, msg, CW / 2 - textWidth(msg, 2) / 2, byy + 8, col, 2)
                     ctx.globalAlpha = 1
                     roundFx.t--
                 }
@@ -663,19 +779,25 @@ const BlobBattleGame = () => {
                 ctx.globalAlpha = a
                 // #7126 — rows 160–175, the empty band between the rung tag
                 // (ends 151) and the wells (218): the old WELL_Y+100 line drew
-                // COUNTER! straight through ROUND n (120–129).
-                text(ctx, toastMsg, (W - textWidth(toastMsg, 3)) / 2, WELL_Y + 134, toastCol, 3)
+                // COUNTER! straight through ROUND n (120–129). #11560 —
+                // portrait rides the same law: the band under well 2's lip
+                // (interior top + 12) is the cabinet's centre strip, clear of
+                // the round banner (between the wells) and both score plates.
+                text(ctx, toastMsg, (CW - textWidth(toastMsg, 3)) / 2, P ? P_WELL_Y1 + 12 : WELL_Y + 134, toastCol, 3)
                 ctx.globalAlpha = 1
                 toast--
             }
             if (screenRef.current === 'play' && countdown > 0) {
                 // 3-2-1 on both boxes before the first blob moves (#863)
                 const n = String(Math.ceil(countdown / 60))
-                text(ctx, n, (W - textWidth(n, 6)) / 2, WELL_Y + 58, PALETTE.gold, 6)
+                // #11560 — portrait: the digit owns the between-wells band
+                // (the round banner's slot — the two never share a frame: the
+                // banner ends the round, the countdown opens the next).
+                text(ctx, n, (CW - textWidth(n, 6)) / 2, P ? P_WELL_Y0 + ROWS * CELL + 2 : WELL_Y + 58, PALETTE.gold, 6)
             }
             if (flash > 0) {
                 ctx.fillStyle = `rgba(255,80,110,${(flash / 20) * 0.35})`
-                ctx.fillRect(0, 0, W, H)
+                ctx.fillRect(0, 0, CW, CH)
                 flash--
             }
             ctx.restore()
@@ -806,11 +928,39 @@ const BlobBattleGame = () => {
         const resize = () => {
             const r = wrap.getBoundingClientRect()
             if (!r.width || !r.height) return
-            const z = fitFill(W, H, r.width - 8, r.height - 60)
-            canvas.style.width = `${W * z}px`
-            canvas.style.height = `${H * z}px`
+            // #11560 — portrait stands the 240x528 board up: fit against the
+            // stage minus the VirtualControls pad (--vcpad-h lands ~1 rAF after
+            // mount, hence the ResizeObserver below) and the same 60px chrome
+            // margin the landscape fit keeps. The landscape branch is untouched.
+            if (portraitRef.current) {
+                const pad = parseFloat(getComputedStyle(wrap).paddingBottom) || 0
+                const z = fitFill(PW, PH, r.width - 8, r.height - pad - 60)
+                canvas.style.width = `${PW * z}px`
+                canvas.style.height = `${PH * z}px`
+            } else {
+                const z = fitFill(W, H, r.width - 8, r.height - 60)
+                canvas.style.width = `${W * z}px`
+                canvas.style.height = `${H * z}px`
+            }
         }
         window.addEventListener('resize', resize)
+        // #11560 — orientation swaps the backing store in place (the JSX is
+        // orientation-independent, so no React re-render): matchMedia drives
+        // canvas.width/height, re-asserts the ctx state a backing-store resize
+        // resets (imageSmoothingEnabled), and re-fits the CSS box.
+        const mq = window.matchMedia('(orientation: portrait)')
+        const onOrient = () => {
+            portraitRef.current = mq.matches
+            canvas.width = mq.matches ? PW : W
+            canvas.height = mq.matches ? PH : H
+            ctx.imageSmoothingEnabled = false
+            resize()
+        }
+        mq.addEventListener('change', onOrient)
+        // #11560 — watch the stage box itself: --vcpad-h and window chrome
+        // changes re-fire resize without a window 'resize' event.
+        const ro = new ResizeObserver(resize)
+        ro.observe(wrap)
 
         buildDemo()
         resize()
@@ -929,6 +1079,9 @@ const BlobBattleGame = () => {
             window.removeEventListener('keyup', onUp)
             window.removeEventListener('pointerdown', onPointer)
             window.removeEventListener('resize', resize)
+            // #11560 — orientation listener + stage observer die with the game.
+            mq.removeEventListener('change', onOrient)
+            ro.disconnect()
             cancelAnimationFrame(raf)
             if (net.room) { try { net.room.reset() } catch { /* gone */ } }
             audioController.stopMusic()
@@ -941,7 +1094,7 @@ const BlobBattleGame = () => {
 
     return (
         <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none', left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
-            <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
+            <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" style={{ paddingBottom: 'var(--vcpad-h, 0px)' }} />
 
             {screen === 'attract' && !netUi && !rotHint && (
                 <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
