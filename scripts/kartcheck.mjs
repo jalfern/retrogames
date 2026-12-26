@@ -486,16 +486,18 @@ console.log('— rules (proven by state, not prose) —')
     // #7027 gap 2 — the engine voice, the one continuous sound the cabinet
     // always carries. The headless sim cannot hear, so this pins the
     // renderer recipe: a sawtooth retriggered every 5 ticks while live,
-    // pitch 46 + v*7.5 Hz (spools from the GO launch, rides boost
+    // pitch voice + v*7.5 Hz (spools from the GO launch, rides boost
     // overspeed, bogs on grass), 0.03 quiet enough to sit under every
-    // event tone (0.08-0.14). Red-proven: breaking the pitch expression
-    // or the live gate drops this pin.
+    // event tone (0.08-0.14). #11411: the base is the driver's weight-class
+    // voice off the DRIVERS table (the kart carries it through the
+    // makeGame spread) — the recipe's other clauses stand. Red-proven:
+    // breaking the pitch expression or the live gate drops this pin.
     const jsxEng = readFileSync(new URL('../src/games/MarioKart/index.jsx', import.meta.url), 'utf8')
     const engFound = /if \(live && g\.tick % 5 === 0 && g\.karts\[0\]\.v > 0\.6\)/.test(jsxEng) &&
-        /audioController\.playTone\(46 \+ g\.karts\[0\]\.v \* 7\.5, 0\.09, 'sawtooth', 0\.03\)/.test(jsxEng)
-    check('the engine voice is a live-gated v-pitched sawtooth retrigger (#7027)',
+        /audioController\.playTone\(g\.karts\[0\]\.voice \+ g\.karts\[0\]\.v \* 7\.5, 0\.09, 'sawtooth', 0\.03\)/.test(jsxEng)
+    check('the engine voice is a live-gated weight-class-pitched sawtooth retrigger (#7027, #11411)',
         engFound,
-        engFound ? 'recipe: 5-tick sawtooth, 46 + v*7.5 Hz, 0.03 under event tones' : 'engine voice wiring not found in index.jsx')
+        engFound ? 'recipe: 5-tick sawtooth, DRIVERS voice + v*7.5 Hz, 0.03 under event tones' : 'engine voice wiring not found in index.jsx')
 }
 {
     // #7046 gap 1 — the rocket presentation. The sim only says the rocket
@@ -1767,6 +1769,19 @@ console.log('— the driver\'s seat (#11384) —')
         DRIVERS[4].topMul === Math.max(...tops) && DRIVERS[4].accMul === Math.min(...accs)
         && DRIVERS[7].topMul === Math.min(...tops) && DRIVERS[7].accMul === Math.max(...accs),
         `BOWSER ${DRIVERS[4].topMul}/${DRIVERS[4].accMul} TOAD ${DRIVERS[7].topMul}/${DRIVERS[7].accMul}`)
+    // the engine voice class (#11411): the weight class also sets the
+    // engine note's base — one table (DRIVERS), and BOTH the note (index.jsx
+    // reads the player kart's voice, which rides the makeGame spread) and
+    // the select screen's stat bars read these same rows. Heavier lugs
+    // deeper, lighter revs higher; the extremes are the extremes.
+    const voices = DRIVERS.map((d) => d.voice)
+    check('every driver carries a bounded engine voice (40..55 Hz)',
+        voices.every((v) => Number.isFinite(v) && v >= 40 && v <= 55),
+        `voice ${Math.min(...voices)}..${Math.max(...voices)} Hz`)
+    check('the engine voice tracks the weight class — heavier is deeper (#11411)',
+        [...DRIVERS].sort((a, b) => a.topMul - b.topMul)
+            .every((d, i, byTop) => i === 0 || d.voice <= byTop[i - 1].voice),
+        [...DRIVERS].sort((a, b) => a.topMul - b.topMul).map((d) => `${d.name}:${d.voice}`).join(' '))
     // MARIO at 1.0/1.0 is the shipped baseline: the default player's physics
     // never moved — the certified streams re-pinned on the GRID, not the driver
     check('the default driver is MARIO at the 1.0/1.0 baseline',
@@ -1791,6 +1806,13 @@ console.log('— the driver\'s seat (#11384) —')
         && g7.karts[0].accMul === 1.11 && g7.karts[0].color === 'toad'
         && g7.karts.slice(1).map((k) => k.name).join(',') === 'MARIO,LUIGI,YOSHI,PEACH,BOWSER,DK JR.,KOOPA',
         g7.karts.map((k) => k.name).join(','))
+    // the voice rides the spread (#11411): the note reads g.karts[0].voice,
+    // so the picked driver's column must land on the player kart — the
+    // default MARIO, the heaviest BOWSER and the lightest TOAD measured.
+    const gBowser = makeGame(1, TRACK, 4)
+    check('the player kart carries the picked driver\'s engine voice (#11411)',
+        g0.karts[0].voice === 46 && gBowser.karts[0].voice === 43 && g7.karts[0].voice === 50,
+        `MARIO ${g0.karts[0].voice} BOWSER ${gBowser.karts[0].voice} TOAD ${g7.karts[0].voice}`)
     check('every driver fields the same eight-kart grid',
         [0, 1, 2, 3, 4, 5, 6, 7].every((d) => {
             const gd = makeGame(1, TRACK, d)

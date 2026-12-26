@@ -119,15 +119,24 @@ const ITEM_TABLES = {
 // of the roster in order, rows 0-6 (makeGame, #11384 stage 2). DAISY is off
 // the roster: she is not on the 1992 cart's eight (her sprite stays in the
 // art bank, unused).
+//
+// The engine voice (#11411): the weight class also sets the engine note's
+// base — the cart's engine note changes with the driver's weight class, and
+// ours now does too. Heavies lug (a lower base), the lightweights rev
+// (a higher one); the figures ride topMul's order, authored as data here so
+// the table stays the ONE source: the note reads the player kart's voice
+// (it rides the makeGame spread of DRIVERS[driver]), and the select
+// screen's stat bars read the same rows — the DRIVER_COLORS single-table
+// law, no parallel voice bank to drift from the stats.
 export const DRIVERS = [
-    { name: 'MARIO', color: 'mario', skill: 0.94, topMul: 1.0, accMul: 1.0 },
-    { name: 'LUIGI', color: 'luigi', skill: 0.93, topMul: 1.01, accMul: 1.02 },
-    { name: 'YOSHI', color: 'yoshi', skill: 0.93, topMul: 0.97, accMul: 1.05 },
-    { name: 'PEACH', color: 'peach', skill: 0.915, topMul: 0.94, accMul: 1.08 },
-    { name: 'BOWSER', color: 'bowser', skill: 0.895, topMul: 1.06, accMul: 0.88 },
-    { name: 'DK JR.', color: 'dkjr', skill: 0.91, topMul: 1.04, accMul: 0.91 },
-    { name: 'KOOPA', color: 'koopa', skill: 0.92, topMul: 0.95, accMul: 1.06 },
-    { name: 'TOAD', color: 'toad', skill: 0.925, topMul: 0.92, accMul: 1.11 },
+    { name: 'MARIO', color: 'mario', skill: 0.94, topMul: 1.0, accMul: 1.0, voice: 46 },
+    { name: 'LUIGI', color: 'luigi', skill: 0.93, topMul: 1.01, accMul: 1.02, voice: 45 },
+    { name: 'YOSHI', color: 'yoshi', skill: 0.93, topMul: 0.97, accMul: 1.05, voice: 47 },
+    { name: 'PEACH', color: 'peach', skill: 0.915, topMul: 0.94, accMul: 1.08, voice: 49 },
+    { name: 'BOWSER', color: 'bowser', skill: 0.895, topMul: 1.06, accMul: 0.88, voice: 43 },
+    { name: 'DK JR.', color: 'dkjr', skill: 0.91, topMul: 1.04, accMul: 0.91, voice: 44 },
+    { name: 'KOOPA', color: 'koopa', skill: 0.92, topMul: 0.95, accMul: 1.06, voice: 48 },
+    { name: 'TOAD', color: 'toad', skill: 0.925, topMul: 0.92, accMul: 1.11, voice: 50 },
 ]
 
 const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a }

@@ -1355,8 +1355,13 @@ export default function MarioKart() {
             // spool up from the GO launch, and the pitch rides boost
             // overspeed (v to ~13.4) so a mushroom screams where grass bogs
             // it down (grassTop 3.6). 0.03 sits under every event tone.
+            // #11411 engine voice class: the base rides the driver's weight
+            // class — the DRIVERS table's voice column, which the player
+            // kart carries through the makeGame spread (the same one table
+            // the select screen's stat bars read; BOWSER lugs at 43 Hz,
+            // TOAD revs at 50). The spool (v * 7.5) stays the one recipe.
             if (live && g.tick % 5 === 0 && g.karts[0].v > 0.6) {
-                audioController.playTone(46 + g.karts[0].v * 7.5, 0.09, 'sawtooth', 0.03)
+                audioController.playTone(g.karts[0].voice + g.karts[0].v * 7.5, 0.09, 'sawtooth', 0.03)
             }
             // #11165 item 8 — the race seam (the SSX/tidal setMusicStep law):
             // the bed's tempo rides the kart. CFG.top 9.2 is the resting
