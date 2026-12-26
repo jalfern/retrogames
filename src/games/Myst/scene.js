@@ -1662,6 +1662,17 @@ const BUILDERS = {
     const fl = mesh(new THREE.CircleGeometry(3, 12), mat(TX.stoneD), 0, 0.02, 0, g); fl.rotation.x = -Math.PI / 2
     gear(g, TX.brass, 1.5, 0, 4.4, -2.2, 0.4, 'towerGear')
     gear(g, TX.brass, 0.8, 1.6, 3, -1.8, -0.75, 'towerGear')
+    // #11440 round-33 scout — every gear part wore noPick + a landmark tag, so
+    // the arrival frame's one subject answered no mouse and no tap: towerBase
+    // was the only node of 28 whose turn-0 pose framed nothing clickable. Each
+    // gear's face now wears an invisible pick disc — dressed geometry (not a
+    // bare plane's proxy), so the ray, the thumb rescue and the tap boxes all
+    // read it, and CircleGeometry keeps it out of the shadow pass. Both sit
+    // under mechLit's wash, so the light law still reads the room as lit.
+    for (const [r, gx, gy, gz] of [[1.65, 0, 4.4, -2.2], [0.88, 1.6, 3, -1.8]]) {
+      const d = mesh(new THREE.CircleGeometry(r, 20), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }), gx, gy, gz, g)
+      d.userData.spot = 'towerMech'
+    }
     const ladder = mesh(new THREE.BoxGeometry(0.9, 7, 0.1), mat(TX.wood), -1.6, 3.6, 1.4, g)
     ladder.userData.spot = 'towerClimb'
     const pipe = mesh(new THREE.CylinderGeometry(0.16, 0.16, 4.6, 8), mat(TX.iron, { metalness: 0.6 }), 0, 6.6, 0.6, g)

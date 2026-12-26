@@ -171,9 +171,9 @@
     ]
   },
   "Myst": {
-    "last": "2026-12-25T18:20:00Z",
+    "last": "2026-12-26T11:27:00Z",
     "found": 1,
-    "note": "Round 32 as a player, desktop 1280x720 and phone 390x844/844x390, six Chrome pages watched for pageerrors \u2014 zero: discovery-only journey (cursor sweep + click-everything from the arrival pose, no solves) over all 28 nodes, the safe dials as the panel's own DOM buttons, the phone press-cue law probed press-by-press. Found: the cabin shelf's voice promised eight glowing link markers while the world wore four plain cubes and nothing glowed, ever \u2014 shipped four etched Age stones whose sigils light per the save (updateLinkStones, the #7937 stele law on stone) with the voice counting the same set; mystcheck 1249/0, mystviewcheck 131/131, prove-red at both teeth. Ruled out: centroid dead-clicks (ray retest answered every pixel), desktop cursor silence (#7896 law), the ride's silent clicks (630-tick cinematic), a phone node mixing that never reproduced under a twelve-press trace.",
+        "note": "Round 33 as a player, desktop 1280x720 and phone 390x844/844x390, six Chrome pages watched for pageerrors \u2014 zero: hover-and-click every box the arrival pose offered at all 28 nodes (159 real clicks, 0 dead), five nodes at 844x390, a real-keys mini-leg, 16 cold attract frames; tap-box census + pad-overlap audit per node, 65 unique voices read. Found: the clock tower's arrival frame named its subject and answered nothing \u2014 every gear part wore noPick (landmark), so towerBase turn 0, the only arrival pose of 28 nodes with zero responsive spots (a 112-pose audit proved every other empty cone was a non-arrival turning facing open space), returned an empty census: cursor default over the gears on desktop, no tap box on phone, the #9859 contract broken at the one frame that announced a subject \u2014 shipped a msg-only spot with two invisible pick discs (dressed geometry, coaxial with the gears, CircleGeometry so the shadow pass skips them) aimed at the great gear's measured bearing (-166\u00b0, 0.04\u00b0 drift vs the #10214 law) with prose + the belfry climb hint; mystcheck 1249/0, mystviewcheck 131/131, mysttapcheck 42/42, live probe both form factors. Ruled out: null hover labels in the DOM census (#7896 law \u2014 all 72 box hovers read pointer), the lingering MECHANICAL tag (discovery chip by design), 3-6px phone tap boxes (#10159 thumb rescue, measured live), zero boxes after rocketSilo (driver state carryover \u2014 fresh page shows all six), driver's arrow-down focus FAIL (state().focus never existed; focusId is a closure var).",
     "issues": [
       "#10011",
       "#10012",
@@ -190,7 +190,8 @@
       "#10777",
       "#10987",
       "#11117",
-      "#11193"
+      "#11193",
+      "#11440"
     ]
   },
   "BigLoop": {
