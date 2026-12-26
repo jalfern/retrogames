@@ -20,6 +20,11 @@ export const CFG = {
     // wooden sword, and it eats the forest's one burnable tree open to a
     // secret staircase.
     candlePrice: 60, flameDmg: 1, flameLife: 20, flameSpd: 1.6,
+    // #11245: the boomerang — the original's Level-1 drop. It stuns most
+    // monsters (a fixed freeze, the original's stun law) and one-shots the
+    // weak ones (hp 1 — gels and kin die outright). No rupee cost; the
+    // README records the placement move.
+    boomerangSpd: 2.2, boomerangRange: 88, boomerangStun: 120,
 }
 export { W, PLAY_H }
 
@@ -37,8 +42,8 @@ const fnv = (h, s) => { for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i
 
 export function stateHash(s) {
     let h = 2166136261
-    h = fnv(h, `${s.scr}|${Math.round(s.px * 4)},${Math.round(s.py * 4)}|${s.dir}|${s.hearts}|${s.rupees}|${s.bombs}|${s.keys}|${s.end}|${[s.flags.sword, s.flags.swordTier, s.flags.crack, s.flags.switch, s.flags.keyDoor, s.flags.bossDead, s.flags.triforce, s.flags.bow, s.flags.arrows, s.flags.candle, s.flags.burnt, s.flags.recorder, s.flags.raft].join(',')}|${s.tick}`) // #11282: keys + the key door join the determinism pin; #11245 gap 5: the blade tier joins too; #11245: the bow + arrows join; #11245: the candle + the burnt tree join; #11245: the raft joins
-    for (const e of s.enemies) h = fnv(h, `${e.type}${Math.round(e.x * 4)},${Math.round(e.y * 4)},${e.hp},${e.t}`)
+    h = fnv(h, `${s.scr}|${Math.round(s.px * 4)},${Math.round(s.py * 4)}|${s.dir}|${s.hearts}|${s.rupees}|${s.bombs}|${s.keys}|${s.end}|${[s.flags.sword, s.flags.swordTier, s.flags.crack, s.flags.switch, s.flags.keyDoor, s.flags.bossDead, s.flags.triforce, s.flags.bow, s.flags.arrows, s.flags.candle, s.flags.burnt, s.flags.recorder, s.flags.raft, s.flags.boomerang].join(',')}|${s.tick}`) // #11282: keys + the key door join the determinism pin; #11245 gap 5: the blade tier joins too; #11245: the bow + arrows join; #11245: the candle + the burnt tree join; #11245: the raft joins; #11245: the boomerang joins
+    for (const e of s.enemies) h = fnv(h, `${e.type}${Math.round(e.x * 4)},${Math.round(e.y * 4)},${e.hp},${e.t},${e.stun || 0}`) // #11245: the stun timer joins the enemy pin — a frozen monster hashes differently from a walking one at the same spot
     for (const q of s.shots) h = fnv(h, `q${Math.round(q.x * 4)},${Math.round(q.y * 4)}`)
     return h >>> 0
 }
@@ -87,6 +92,11 @@ export const RECORDER_PLACE = { scr: '1,2', c: 12, r: 2 }
 // README record the move). The find is fixed and walk-over, on LAKE SHORE's
 // south bank — the shore the lake is named for.
 export const RAFT_PLACE = { scr: '0,0', c: 7, r: 4 }
+// #11245: the boomerang — the original's Level-1 drop. This port sets it on
+// D1's open south corridor (the gel-room floor of the original's Level 1, in
+// spirit); walk-over take, like every other fixed placement. Open floor, off
+// every locked/secret edge: the planner's BFS route never notices it.
+export const BOOMERANG_PLACE = { scr: 'D1', c: 4, r: 9 }
 
 function doorsOf(id) {
     const scr = screenOf(id)
@@ -109,6 +119,7 @@ function makeEnemy(d, i) {
     return {
         type: d.type, i, x: d.x * TILE, y: d.y * TILE, hp: E.hp, t: i * 13,
         dir: ['left', 'up', 'right', 'down'][i % 4], kx: 0, ky: 0, state: 0, t0: 0, dx: 0, dy: 0,
+        stun: 0, // #11245: the boomerang's freeze timer — 0 means walking
     }
 }
 
@@ -116,12 +127,12 @@ export function makeGame(opts = {}) {
     const st = {
         tick: 0, scr: '1,1', px: 7 * TILE, py: 5 * TILE, dir: 'up', anim: 0, walk: 0,
         hearts: 6, maxHearts: 6, rupees: 0, bombs: 0, keys: 0, // #11282: keys join the purse
-        inv: 0, swing: 0, swingDir: 'up', prevA: false, prevB: false, prevC: false, prevE: false, prevRec: false, hit: [], pushDir: null, pushN: 0, kx: 0, // #11245: prevRec — the recorder's edge
+        inv: 0, swing: 0, swingDir: 'up', prevA: false, prevB: false, prevC: false, prevE: false, prevRec: false, prevG: false, hit: [], pushDir: null, pushN: 0, kx: 0, // #11245: prevRec — the recorder's edge; #11245: prevG — the boomerang's edge
         trans: null, talk: null, bomb: null, dieT: 0, end: null, noCross: 0, candleUsed: false, // #11245: candleUsed — the blue candle's one flame per screen, reset by startWipe
         emptyT: 0, gotT: 0, gotWhat: null, cool: 0, // #6946: empty-hand jab + sword-get celebration timers; #11245: gotWhat picks the get-banner, cool is the buyfail beat
         enemies: [], items: [], shots: [], parts: [],
         blocks: [], pots: [],
-        flags: { sword: false, swordTier: 0, crack: false, switch: false, keyDoor: false, swordTaken: false, bombsTaken: false, bought: false, bossDead: false, triforce: false, bow: false, arrows: false, candle: false, burnt: false, recorder: false, raft: false, container: {} }, // #11245: the recorder + the raft join the flags; #11282: keyDoor — the west L door stays open once a key turns it; #11245 gap 5: swordTier 0 none / 1 wooden / 2 white / 3 magical; #11245: bow + arrows; #11245: candle + burnt (the burnable tree, eaten by flame)
+        flags: { sword: false, swordTier: 0, crack: false, switch: false, keyDoor: false, swordTaken: false, bombsTaken: false, bought: false, bossDead: false, triforce: false, bow: false, arrows: false, candle: false, burnt: false, recorder: false, raft: false, boomerang: false, container: {} }, // #11245: the recorder + the raft join the flags; #11282: keyDoor — the west L door stays open once a key turns it; #11245 gap 5: swordTier 0 none / 1 wooden / 2 white / 3 magical; #11245: bow + arrows; #11245: candle + burnt (the burnable tree, eaten by flame); #11245: the boomerang joins
         visited: { '1,1': true },
         ledger: { kills: {}, dmgTaken: 0, blocked: 0, rupeeGot: 0, rupeeSpent: 0, bombsUsed: 0, bossHits: 0, pots: 0, swings: 0 },
         events: [], slack: !!opts.slack, price: opts.slack ? 5 : CFG.shopPrice, arrowPrice: CFG.arrowPrice, candlePrice: CFG.candlePrice,
@@ -255,7 +266,7 @@ function killEnemy(s, e, idx) {
     s.ledger.kills[e.type] = (s.ledger.kills[e.type] || 0) + 1
     s.events.push({ e: 'kill', type: e.type, x: e.x, y: e.y })
     if (e.type === 'zol') {
-        for (const [ox] of [[-6], [6]]) s.enemies.push({ type: 'gel', i: e.i + 9, x: e.x + ox, y: e.y, hp: 1, t: 0, dir: 'down', kx: 0, ky: 0, state: 0, t0: 0, dx: 0, dy: 0 })
+        for (const [ox] of [[-6], [6]]) s.enemies.push({ type: 'gel', i: e.i + 9, x: e.x + ox, y: e.y, hp: 1, t: 0, dir: 'down', kx: 0, ky: 0, state: 0, t0: 0, dx: 0, dy: 0, stun: 0 })
     }
     // NES drop tables were per-enemy and fixed, not random — keep it fixed.
     // octoroks and blue octoroks feed you (NES drop tables leaned heavily on
@@ -478,6 +489,17 @@ export function step(s, inp) {
         else { s.events.push({ e: 'warpfail' }) }
     }
     s.prevRec = inp.rec
+
+    // #11245: the boomerang — G (pad: BOOM) throws it. One boomerang in
+    // flight at a time (the original's law: you cannot juggle two), and the
+    // shop wall stands like every other throw. The shots loop's boomerang
+    // branch owns the out-and-return law and the stun/kill law.
+    if (inp.g && !s.prevG && s.flags.boomerang && !s.shots.some((q) => q.kind === 'boomerang') && scr.kind !== 'shop') {
+        const [gx, gy] = DIRV[s.dir]
+        s.shots.push({ kind: 'boomerang', x: s.px + 8 + gx * 10, y: s.py + 10 + gy * 10, vx: gx * CFG.boomerangSpd, vy: gy * CFG.boomerangSpd, phase: 'out', dist: 0, ttl: 300, hits: [] })
+        s.events.push({ e: 'throw' })
+    }
+    s.prevG = inp.g
     if (s.bomb) {
         s.bomb.t++
         if (s.bomb.t >= CFG.bombFuse) {
@@ -549,6 +571,15 @@ export function step(s, inp) {
         s.flags.raft = true; s.gotT = 90; s.gotWhat = 'raft'; s.events.push({ e: 'give', what: 'raft' })
     }
 
+    // #11245: the boomerang — one fixed placement (D1's open south corridor,
+    // the original's Level-1 drop in spirit), walk-over take, banner like
+    // every other gift. The original hides it in a Level-1 side room behind
+    // the gel pack; this port sets it in the open (README records the move).
+    if (BOOMERANG_PLACE.scr === s.scr && !s.flags.boomerang &&
+        Math.abs(BOOMERANG_PLACE.c * TILE + 8 - (s.px + 8)) < 12 && Math.abs(BOOMERANG_PLACE.r * TILE + 8 - (s.py + 10)) < 14) {
+        s.flags.boomerang = true; s.gotT = 90; s.gotWhat = 'boomerang'; s.events.push({ e: 'give', what: 'boomerang' })
+    }
+
     // ---- triforce / doors / edges ----------------------------------------
     const cc = Math.floor((s.px + 8) / TILE); const cr = Math.floor((s.py + 10) / TILE)
     if (scr.kind === 'dungeon' && at(scr, cc, cr) === 'F' && !s.flags.triforce) {
@@ -603,6 +634,38 @@ export function step(s, inp) {
     // ---- shots ----------------------------------------------------------
     for (let i = s.shots.length - 1; i >= 0; i--) {
         const q = s.shots[i]
+        if (q.kind === 'boomerang') {
+            // #11245: the boomerang's law — it flies out the way thrown,
+            // reverses at max range or at a wall, homes back to Link and
+            // vanishes on his hand (the ttl is the safety valve for a Link
+            // who runs forever). One hit per enemy per flight: the weak
+            // (hp 1 — gels and kin) die outright, the rest freeze for
+            // boomerangStun ticks. It never hurts Link — the arrow law.
+            q.ttl--
+            if (q.ttl <= 0) { s.shots.splice(i, 1); continue }
+            if (q.phase === 'out') {
+                q.x += q.vx; q.y += q.vy; q.dist += CFG.boomerangSpd
+                if (q.dist >= CFG.boomerangRange || solid(s, q.x, q.y) || q.x < -8 || q.x > W + 8 || q.y < -8 || q.y > PLAY_H + 8) q.phase = 'back'
+            } else {
+                const tx = s.px + 8 - q.x; const ty = s.py + 10 - q.y
+                const d = Math.hypot(tx, ty) || 1
+                q.vx = (tx / d) * CFG.boomerangSpd; q.vy = (ty / d) * CFG.boomerangSpd
+                q.x += q.vx; q.y += q.vy
+                if (d < 8) { s.shots.splice(i, 1); continue }
+            }
+            for (let j = s.enemies.length - 1; j >= 0; j--) {
+                const e = s.enemies[j]
+                if (q.hits.includes(e.i)) continue
+                if (Math.abs(q.x - (e.x + 8)) < 9 && Math.abs(q.y - (e.y + 8)) < 10) {
+                    q.hits.push(e.i)
+                    s.events.push({ e: 'ehit', x: e.x, y: e.y })
+                    if (e.hp <= 1) killEnemy(s, e, j) // the original's law: gels die to one boomerang hit
+                    else e.stun = CFG.boomerangStun
+                    break
+                }
+            }
+            continue
+        }
         q.x += q.vx; q.y += q.vy
         if (q.kind === 'flame') {
             // #11245: the flame's law — it lives ~2 tiles, eats the one
@@ -708,6 +771,11 @@ function updateEnemy(s, e) {
     const pcx = s.px + 8; const pcy = s.py + 10
     const ecx = e.x + 8; const ecy = e.y + 8
     const hitP = (amt) => { if (Math.abs(ecx - pcx) < 13 && Math.abs(ecy - pcy) < 14) hurt(s, amt, ecx) }
+
+    // #11245: the boomerang's stun — a frozen monster moves nothing and
+    // touches nothing (the original's stun law); the timer ticks down and
+    // the knockback above still slides it, so a hit while stunned reads.
+    if (e.stun > 0) { e.stun--; return }
 
     if (e.type === 'aquamentus') {
         e.y = 88 + Math.sin((s.tick + e.i * 7) * 0.016) * 52

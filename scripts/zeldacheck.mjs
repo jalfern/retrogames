@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { SCREENS, INTERIORS, GRAPH, screenOf, isWall, COLS, ROWS } from '../src/games/Zelda/world.js'
-import { makeGame, step, stateHash, SWORD_DMG, SWORD_PLACES, RECORDER_PLACE, RAFT_PLACE } from '../src/games/Zelda/sim.js'
+import { makeGame, step, stateHash, SWORD_DMG, SWORD_PLACES, RECORDER_PLACE, RAFT_PLACE, BOOMERANG_PLACE } from '../src/games/Zelda/sim.js'
 import { plan } from '../src/games/Zelda/planner.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -1120,6 +1120,115 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
         ok(idxSrc.includes('RAFT_PLACE.scr === g.scr && !g.flags.raft'), 'the field draw waits for the untaken raft on LAKE SHORE')
         const simSrc = readFileSync(join(HERE, '..', 'src', 'games', 'Zelda', 'sim.js'), 'utf8')
         ok(simSrc.includes('RAFT_PLACE'), 'the raft has a fixed placement export')
+    }
+}
+
+// ---- 17. the boomerang: the D1 find, the stun law, the gel kill (#11245) -----
+// Quest law (scout, #11245): the boomerang stuns most monsters and one-shots
+// the weak. This port's drop is a fixed world placement on D1's open south
+// corridor (world.js + README record the move); G/BOOM throws, one in flight,
+// the out-leg walled, the return homing, and it never hurts Link — the arrow
+// law. The stun freeze is the original's: a frozen monster moves nothing.
+{
+    // (a) the find: step onto the placement tile and the boomerang is taken
+    {
+        const s = makeGame()
+        s.trans = { t: 0, kind: 'wipe', to: BOOMERANG_PLACE.scr, c: BOOMERANG_PLACE.c, r: BOOMERANG_PLACE.r, dir: 'down' }
+        const evs = []
+        for (let i = 0; i < 45; i++) evs.push(...step(s, {}))
+        ok(s.flags.boomerang, 'walking onto the D1 tile takes the boomerang')
+        ok(evs.some((e) => e.e === 'give' && e.what === 'boomerang'), 'the find pays a give/boomerang event')
+        ok(s.gotWhat === 'boomerang' && s.gotT > 0, 'the banner names the boomerang (gotWhat), not the sword')
+    }
+
+    // (b) the one-in-flight rule: a second throw while one flies is refused
+    {
+        const s = makeGame()
+        s.flags.boomerang = true
+        s.trans = { t: 0, kind: 'wipe', to: '0,0', c: 2, r: 10, dir: 'down' } // row 10: fully open ground — a clear lane for the flight
+        for (let i = 0; i < 40; i++) step(s, {})
+        s.enemies = []; s.shots = []
+        s.dir = 'right'
+        step(s, { g: true })
+        ok(s.shots.filter((q) => q.kind === 'boomerang').length === 1, 'the first G throw leaves the hand')
+        step(s, {})
+        step(s, { g: true })
+        ok(s.shots.filter((q) => q.kind === 'boomerang').length === 1, 'a second throw mid-flight is refused — one boomerang at a time')
+    }
+
+    // (c) the stun law: a hit freezes a strong monster — it moves nothing
+    {
+        const s = makeGame()
+        s.flags.boomerang = true
+        s.trans = { t: 0, kind: 'wipe', to: '0,0', c: 2, r: 10, dir: 'down' } // row 10: fully open ground — the flight needs a clear lane east
+        for (let i = 0; i < 40; i++) step(s, {})
+        s.enemies = []; s.shots = []
+        s.dir = 'right'
+        const hearts0 = s.hearts
+        s.enemies.push({ type: 'moblin', i: 90, x: s.px + 28, y: s.py, hp: 2, t: 0, dir: 'down', kx: 0, ky: 0, state: 0, t0: 0, dx: 0, dy: 0, stun: 0 })
+        step(s, { g: true })
+        for (let i = 0; i < 30; i++) step(s, {})
+        const e = s.enemies.find((x) => x.i === 90)
+        ok(e && e.stun > 0, 'a boomerang hit stuns the 2-hp monster (the stun timer is set)')
+        const ex = e.x; const ey = e.y
+        for (let i = 0; i < 30; i++) step(s, {})
+        ok(e.x === ex && e.y === ey, 'the frozen monster moves nothing for 30 ticks — the original\'s stun law')
+        ok(s.hearts === hearts0, 'the boomerang never hurts Link — the arrow law')
+    }
+
+    // (d) the gel kill: hp 1 dies outright
+    {
+        const s = makeGame()
+        s.flags.boomerang = true
+        s.trans = { t: 0, kind: 'wipe', to: '0,0', c: 2, r: 10, dir: 'down' } // row 10: fully open ground — a clear lane for the flight
+        for (let i = 0; i < 40; i++) step(s, {})
+        s.enemies = []; s.shots = []
+        s.dir = 'right'
+        s.enemies.push({ type: 'gel', i: 91, x: s.px + 28, y: s.py, hp: 1, t: 0, dir: 'down', kx: 0, ky: 0, state: 0, t0: 0, dx: 0, dy: 0, stun: 0 })
+        step(s, { g: true })
+        for (let i = 0; i < 30; i++) step(s, {})
+        ok(!s.enemies.some((x) => x.i === 91), 'the 1-hp gel dies to one boomerang hit — the original\'s law')
+    }
+
+    // (e) the homing return: the out-leg reverses and the boomerang comes home
+    {
+        const s = makeGame()
+        s.flags.boomerang = true
+        s.trans = { t: 0, kind: 'wipe', to: '0,0', c: 2, r: 10, dir: 'down' } // row 10: fully open ground — a clear lane for the flight
+        for (let i = 0; i < 40; i++) step(s, {})
+        s.enemies = []; s.shots = []
+        s.dir = 'right'
+        step(s, { g: true })
+        let sawBack = false
+        for (let i = 0; i < 200; i++) {
+            step(s, {})
+            const q = s.shots.find((x) => x.kind === 'boomerang')
+            if (q && q.phase === 'back') sawBack = true
+            if (!q) break
+        }
+        ok(sawBack, 'the out-leg reverses — the phase turns back (range or wall)')
+        ok(!s.shots.some((q) => q.kind === 'boomerang'), 'the boomerang homes to Link\'s hand and vanishes')
+    }
+
+    // (f) the determinism pin: the flag and the stun timer join the hash
+    {
+        const a = makeGame()
+        const b = makeGame(); b.flags.boomerang = true
+        ok(stateHash(a) !== stateHash(b), 'the boomerang flag hashes')
+        const mk = (stun) => ({ type: 'moblin', i: 95, x: 100, y: 100, hp: 2, t: 0, dir: 'down', kx: 0, ky: 0, state: 0, t0: 0, dx: 0, dy: 0, stun })
+        const c = makeGame(); c.enemies.push(mk(0))
+        const d = makeGame(); d.enemies.push(mk(50))
+        ok(stateHash(c) !== stateHash(d), 'a stunned monster hashes differently from a walking one')
+    }
+
+    // (g) the render and the banner — source pins (the sim cannot see the DOM)
+    {
+        const idxSrc = readFileSync(join(HERE, '..', 'src', 'games', 'Zelda', 'index.jsx'), 'utf8')
+        ok(idxSrc.includes('YOU GOT THE BOOMERANG!'), 'the boomerang pays the get-banner')
+        ok(idxSrc.includes("sixthAction={{ label: 'BOOM', code: 'KeyG' }}"), 'the pad gains the BOOM chip — the sixth action')
+        ok(idxSrc.includes('BOOMERANG_PLACE.scr === g.scr && !g.flags.boomerang'), 'the field draw waits for the untaken boomerang on D1')
+        const vcSrc = readFileSync(join(HERE, '..', 'src', 'components', 'VirtualControls.jsx'), 'utf8')
+        ok(vcSrc.includes('sixthAction'), 'VirtualControls carries the sixth-action slot')
     }
 }
 
