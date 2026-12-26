@@ -248,6 +248,22 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 
 ## Honest gaps (QA polish pass will own these)
 
+- **(scout 2026-12-27, #11644 round 39) Two town signposts could not be read
+  by walking up to them. — SHIPPED (#11644).** The shop post (6,2) and the
+  fern-hollow post (2,4) wear solid `I` legend tiles: walking up stops the hero
+  beside the post, facing it, and A reads. The shrine-way post (13,3) and the
+  colporter post (1,8) stand on PLAIN WALKABLE FLOOR — the legend and the signs
+  meta disagree — so walking up SEATS the hero on the post and the facing tile
+  is the empty floor beyond it: the natural press read nothing (measured live:
+  hero (216,57) on the (13,3) post, dir down, A -> null; a 140 ms face-hold
+  walks the hero onto the post, only a 90 ms tap reads from one tile back).
+  — **CLOSED by #11644**: `interactTarget` now reads the post underfoot as the
+  last word before silence — the facing tile still leads (#11066), a hugging
+  keeper still beats the post (the mid-stroll hail gate stays green), the post
+  underfoot reads facing or no; `emberwoodcheck` pins both seats and was proved
+  red by removing the line by hand (558 pass / 2 fail at exactly these gates),
+  restored green at 560/0.
+
 - **(scout 2026-12-26, #11587 round 38) The dungeon mouths were invisible — the
   vale hid whole dungeons in plain sight. — SHIPPED (#11587).** THE WOOD's stair
   warp at (6,9) wore nothing but its own flat charcoal tile: on open grass it
@@ -1970,3 +1986,39 @@ zero black bands ≥12px anywhere in the frame; world pixels run y8→y836. The
 margin. The render-buffer aspect is law and the full-bleed camera is doing its
 job; a phone-size fit law would only shrink the view. Verdict recorded, no
 code change.
+
+## Scout notes (SCOUT EMBERWOOD rotation #39, #11644, slot e, 2026-12-27): found: 1
+
+Played as a player on two live legs. Desktop 1280x720 real keys: attract over
+the live demo (tick advancing, demo hero on the full kit), a town stroll against
+the geometry (the pond and the roofs stop a straight north walk — the exits are
+col 5 and row 5), the shop card OPENED and two buys taken on held A (300 -> 250
+embers, arrows + bombs; the row, prices and the cursor footer all read clean),
+the elder's potion hand-off dialog, sign reads from seated tiles, the wood stair
+mouth from four tiles north (the pale arch reads as a gate — round 38's fix
+holds), dungeon 1 entered through the stair warp, a cinderling fought on real
+keys, the chest opened with its burst and `KEY x1` in the HUD, and a death whose
+A-rise put the hero back at the dungeon entrance with progress kept. Phone
+390x844 + 844x390 trusted CDP touch: tap-to-start, stick-ring drag walk, ACT
+tap, landscape walk; zero pageerrors everywhere.
+
+**Found 1, built same session:** two of the town's four signposts — (13,3) the
+shrine way and (1,8) the colporter — stand on plain walkable floor while the
+other two wear solid `I` tiles, so walking up to them seats the hero ON the post
+and the facing tile is empty floor beyond: the natural press read nothing
+(hero (216,57) on the (13,3) post, dir down, A -> null; a 140 ms face-hold walks
+onto the post, a 90 ms tap reads from one tile back). `interactTarget` now reads
+the post underfoot as the last word before silence; order laws kept (facing tile
+leads, hugging keeper beats the post). `emberwoodcheck` pins both seats, proved
+red by removing the line (558/2), green at 560/0.
+
+**Ruled out by play, not filed:** the stair mouth's readability at play distance
+(round 38's stone mouths hold); chest feedback (burst + HUD); the shop card and
+its verb footer; the phone pad/chips/HUD in both orientations; the death + rise
+law (d1-e2 death -> d1-e0 entrance, items and chests kept).
+
+**Inconclusive, not filed:** a bomb planted 18 px from a cinderling left its hp
+untouched at +0.9 s — the fuse was not measured, so no claim is standable. One
+browser leg showed a town respawn after a dungeon death that `revive()`'s law
+contradicts (headless: a d1-e0 death rises at d1-e0); that leg's own mid-loop
+revive press muddied the death seat, so nothing player-visible is claimed.
