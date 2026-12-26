@@ -819,14 +819,14 @@ const TetrisGame = () => {
                 </div>
             )}
 
-            {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button.
-                #11482 — the SETUP door beside it: the cartridge's setup (GAME
-                TYPE / LEVEL / HEIGHT / HEART) was keyboard-only (B from the
-                attract), so a phone never saw half the cartridge. The pill
-                fires the SAME KeyB the keyboard sends — one path, no drift —
-                and stopPropagation keeps the any-tap A-start law underneath. */}
+            {/* #1656 tap: start AND watch; #11482 SETUP door beside it (the
+                cart's setup was keyboard-only — a phone never saw half it). */}
             {screen === 'attract' && (
                 <div className="absolute inset-x-0 z-[70] flex justify-center gap-3 pointer-events-none" style={{ bottom: '24%' }}>
+                    <AttractWatchButton />
+                    {/* #11482 — the SETUP pill fires the SAME KeyB the keyboard
+                        sends (one path, no drift); stopPropagation keeps the
+                        any-tap A-start law underneath. 44pt: the #4267 thumb law. */}
                     <button
                         type="button"
                         data-q="setup"
@@ -843,7 +843,6 @@ const TetrisGame = () => {
                     >
                         SETUP
                     </button>
-                    <AttractWatchButton />
                 </div>
             )}
 
