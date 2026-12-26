@@ -1939,3 +1939,34 @@ ring is bottom-left: touch the ring, not the field, or the drag anchors
 nothing; (3) a goto-only leg shows the pad's pre-input ghost — press one real
 key before judging chrome; (4) contact damage bites fast (two hearts inside a
 second at a cinderling's shoulder) — keep fights state-gated per #10671.
+
+## Polish pass round 2 (#11628, QA gpu3090, 2026-12-26): HUD seat + portrait verdict
+
+**Item 1 — the HUD strip rode the letterbox: SHIPPED.** At 1280x720 the strip
+seated at the rail inset (`0.5rem + --rail-w` = x132) while the canvas edge sat
+at x157 — the hearts row straddled the black margin seam and the room-name
+column overhung the right seam (strip right edge 1148 vs canvas 1124). The
+margin-chrome seat was already declined by #11608's measurement (~35px margin
+vs a 220px column); fade-while-walking was declined here because the strip
+carries health (hearts) — ghosting it while walking would hide damage info,
+the exact failure mode #11608's pill note guards against. Instead the canvas
+publishes its own edges: a ResizeObserver on the shell + canvas measures
+`--cv-l`/`--cv-r` (distance shell-edge → canvas-edge, 0 on full-bleed boxes),
+and the strip seats at `max(rail inset, canvas edge + 0.5rem)` per side. Every
+fit law publishes itself — desktop `min(100vw, …)` box, #11214 pad-ground fit,
+portrait full-bleed — with no duplicated math, and the 0px fallback keeps the
+old rail seat before the first measurement. Measured after: strip x165–1115
+inside canvas 157–1124 at 1280x720; portrait unchanged (x8, rail law wins on
+a 0px canvas edge). `emberwoodcheck` 558/0, `watchpillcheck` 263/263,
+`watchphonecheck` 515/515.
+
+**Item 3 — portrait letterbox: NOT REPRODUCED, no change.** The issue (and
+round 38's shell-level note) reports the vale letterboxed to a ~270px band at
+390x844. Pixel probe via the contract `frame()` hook (never `getContext` on
+the live canvas): buffer is 390x844 — full-bleed per #959's camera law
+(`viewH = max(BASE_VIEW_H, COVER_W/aspect)`) — and a row-darkness sweep finds
+zero black bands ≥12px anywhere in the frame; world pixels run y8→y836. The
+"270px band" reading is the dark night sky at the top of the vale, not a dead
+margin. The render-buffer aspect is law and the full-bleed camera is doing its
+job; a phone-size fit law would only shrink the view. Verdict recorded, no
+code change.
