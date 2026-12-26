@@ -831,6 +831,15 @@ the probe's: a driver that does not play the loop makes a faithful loop look
 broken — measure the reward loop with input that actually chases, and A/B
 any fix before believing the story that motivated it.
 
+Scout round 37 (#11635, slot d, 2026-12-26): both legs again — desktop real
+keys (organic run to LEG 2, then the set pieces round 36 never reached: the
+fortress fight, the walker, the road's bridgehead + Compiler, Bellmite, the
+Dops gate on a clean field, Bronco, the finale fixture, eight gear pods,
+seat-two drop-in, pause) and phone 390x844 trusted touch (tap-to-start, d-pad
+zones steer, FIRE taps, continues to LEG 2); zero pageerrors. Found: 0 — the
+scares were fixture leaks, a driver that never steered, and by-design juice;
+the list stays empty.
+
 Scout notes (SCOUT R-TYPE rotation #35, #11466, slot e, 2026-12-26): played
 as a player on two live legs and held the frame against the cabinet. Desktop
 (1280x720, real keys): a ~4 s attract dwell (tick 0→239) over the living

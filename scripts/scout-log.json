@@ -41,9 +41,9 @@
     ]
   },
   "RType": {
-    "last": "2026-12-26T20:12:00Z",
+    "last": "2026-12-26T22:11:54Z",
     "found": 0,
-    "note": "scout round 36 (#11592, slot e): played as a player on two live legs - desktop 1280x720 real keys (~4 s attract dwell, ~200 s organic run: opening-pocket deaths #7982 intentional, LEG 2 at tick 2574, score 41,350, three continue windows taken by real keys, the CPU wing carrying the sheet through lives 0 (#2980 both-seat law), zero pageerrors) and phone 390x844 trusted CDP touch (rotate card answered to the first tap, pad chips dumped live - WEAR/THROW/BOMB row, POD/FIRE action zone, PAD-D-PAD toggle; FIRE taps + d-pad holds + pod/wear/bomb/throw taps; played through real deaths to LEG 2, score 22,000, one continue tap, zero pageerrors); frames read clean at play distance on both sizes. The audit signal and its refutation: the gear row never moved in either leg (weapon=vulcan pod=none bits=0 on every state line, capsules visibly drifting) and an 8,000-tick held-fire sim-core probe read 29 capsule spills from broken crawler armour with 11 taken, every one attributed to the CPU wing - which read like the #2841 chase stealing the player loot. Three measurements killed it: an A/B of the chase law (courtesy margin) moved ship pickups ZERO (5 ship gear changes under both laws - a dressed-up no-op, reverted); per-capsule attribution at the ship-column crossing showed the ship caught 100% of capsules crossing while ALIVE (2/2) and every lost capsule had crossed while the ship was down (#2980 wing-carry windows - no seat-one hull to catch, the cabinet rule); and the tell was in the drivers - neither leg pad ever steered toward a capsule (the desktop driver sought a capsules field the snapshot never carried), so the runs measured a player who ignores loot and concluded the loot was unreachable. A player who chases closes the loop. Found: 0.",
+    "note": "scout round 37 (#11635, slot d): played as a player on two live legs - desktop 1280x720 real keys (attract dwell over the living demo, a 110 s organic run to LEG 2 with continues taken by mashed keys and the 20k extra life, then DEV-hook set-piece visits: the Phase-2 fortress fight, the Dobkeratops walker, the hidden road's bridgehead with the Compiler, Bellmite, the Dops Rush gate on a clean field, Bronco, the finale fixture, all eight gear pods, seat-two human drop-in + V return, the pause pager) and phone 390x844 trusted CDP touch (tap-to-start, d-pad zone holds steer y 120->32->87, FIRE taps, play through continues to LEG 2 score 19,350, landscape reseat); zero pageerrors on every leg. Found: 0 - every scare was the scout's own: the 'sealed corridor' Dops frame was prior-visit fixture leak (a clean field is open with 10 killable cubes), the stationary pulse-fire that killed 0 cubes never steered (round 36's lesson), the SEAT-2 line is 80 ticks of juice, and the chip-miss pass tapped chips while the pad was hidden on the continue screen by design. The gap list stays empty; the picker rotates.",
     "issues": [
       "#9996",
       "#10002",
@@ -68,7 +68,8 @@
       "#11116",
       "#11410",
       "#11466",
-      "#11592"
+      "#11592",
+      "#11635"
     ]
   },
   "Arkanoid": {
