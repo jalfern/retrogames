@@ -2459,9 +2459,12 @@ const wrap = (gs) => {
     // the mid voice exists, is wired, and is opt-in (other tracks keep the
     // byte-identical schedule — no other title's sound moves)
     const ac = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src/utils/AudioController.js'), 'utf8')
+    // #11445's bass-floor gate put the mid voice behind `full` (floor > 0.02;
+    // the default bed floor is 1, so a track without the SSX bail law keeps it
+    // sounding) — the pin rides the wired line, gate included.
     r.check('#3336 the mid voice is wired in _schedule (square, vol 0.3, dur 1.1 step)',
         ac.includes("const mn = P.mid && P.mid[i]") &&
-        ac.includes("if (mn) this._note(f(mn), m.nextTime, m.stepDur * 1.1, 'square', 0.3)"))
+        ac.includes("if (mn && full) this._note(f(mn), m.nextTime, m.stepDur * 1.1, 'square', 0.3)"))
     r.check('#3336 opt-in law — pinballSolo is the ONLY track with a mid line',
         Object.keys(MUSIC).filter((k) => MUSIC[k].mid).join() === 'pinballSolo' &&
         MUSIC.pinballMb.mid === undefined)

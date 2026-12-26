@@ -5544,8 +5544,10 @@ if (MUTANT) {
             {
                 // #2889 item 4: take the weight out of the landing.
                 name: 'squash-missing',
-                anchor: "    if (state !== 'down' || stateT > 7) return null",
-                plant: "    if (state !== 'down' || stateT > 7) return null\n    return null /* MUTANT(squash-missing): bodies land on the street like paper */",
+                // #11260 added the fall-stagger clause (stateT < 0 = the body
+                // has not hit the ground yet); the anchor rides the current guard.
+                anchor: "    if (state !== 'down' || stateT < 0 || stateT > 7) return null",
+                plant: "    if (state !== 'down' || stateT < 0 || stateT > 7) return null\n    return null /* MUTANT(squash-missing): bodies land on the street like paper */",
                 harm: async () => {
                     const m = await import(`../src/games/DoubleDragon/art.js?mutant=squash-missing${Date.now()}`)
                     return m.koSquash('down', 0) === null
