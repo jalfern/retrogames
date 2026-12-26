@@ -584,7 +584,12 @@ Then the rungs, in order:
                             # static is advisory (the merge gate never sees it). Re-attach CI
                             # with `gh workflow run ci.yml --ref <branch>` for verdict
                             # visibility; to unblock the merge, re-push or `gh run rerun <id>`
-                            # the PR's own run.
+                            # the PR's own run. #11319: BEFORE any trigger retry, run
+                            # `scripts/ci-reattach.sh <n>` — it reads `mergeable` once. A
+                            # CONFLICTING PR never gets pull_request events at all (#7267):
+                            # the fix is a rebase onto origin/main, never another trigger
+                            # attempt — roulette against a merge-ref deadlock burns the
+                            # 90-minute liveness clock (six attempts on PR #11277).
    ```
    Comment the proof on the issue: what was broken, the check that now catches
    it, and the PR number.
