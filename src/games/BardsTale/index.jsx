@@ -1,6 +1,6 @@
 // THE BARD'S TALE — the arcade shell. Runtime art only: a coloured raycast of
 // the same grid the sim walks (256x224), animated procedural monster portraits
-// sized by range band, a bright overhead map of Skara Brae, and a fog automap.
+// sized by range band, a daylight first-person street view of Skara Brae, and a fog automap.
 // The attract demo is the Node-proven solver driving THIS state machine live —
 // bardscheck's witness and the attract walk are the same code.
 //

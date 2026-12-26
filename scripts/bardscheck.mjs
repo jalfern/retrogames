@@ -318,6 +318,24 @@ section('CHARACTER CREATION (#11536)')
     ok(shellSrc.includes('beginWatch'), 'the watch button does not seat the solver on the chosen party')
 }
 
+section('FIRST-PERSON TOWN (#11564)')
+{
+    // Source pin: Skara Brae is walked in first person, the way the 1985
+    // original does it. The town renderer must stay a raycast street view —
+    // horizon + sky, DDA facades against the town grid, z-buffered doorway
+    // billboards. Reverting to an overhead map drops every marker below.
+    const artSrc = readFileSync(join(HERE, '..', 'src', 'games', 'BardsTale', 'art.js'), 'utf8')
+    const start = artSrc.indexOf('export function drawTown')
+    ok(start !== -1, 'drawTown is gone from art.js')
+    const end = artSrc.indexOf('export function', start + 10)
+    const town = artSrc.slice(start, end === -1 ? artSrc.length : end)
+    ok(town.includes('const HZ = VH / 2'), 'the town has no horizon — it is not a first-person view')
+    ok(town.includes('createLinearGradient(0, 0, 0, HZ)'), 'the town has no sky above the horizon')
+    ok(town.includes('m.wall(mapX, mapY)'), 'the town does not raycast facades against the town grid')
+    ok(town.includes('zbuf[x] = perp'), 'town walls carry no z-buffer — billboards cannot be occluded')
+    ok(town.includes('s.ty < zbuf[x]'), 'the specials are not z-buffered doorway billboards')
+}
+
 section('THE PROVEN CAMPAIGN')
 let base
 {
