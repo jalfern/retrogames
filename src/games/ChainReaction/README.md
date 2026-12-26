@@ -50,6 +50,15 @@ at runtime; no assets.
   callout, the stone's matte cracked skin (no gloss, no crest, heavy lids) and
   the rise heave + incoming-tide dots under the floor — juice never reaches
   `state()` or the hash.
+- **The first-time player pass (#11597)** — the HUD labels its own glyphs
+  (`NEXT` over each two-ahead queue, `HOLD` over the pocket); the chain callout
+  rides the LOW rail so the attract copy keeps the board's mid-band; `KO!`
+  sits at the well's foot, out of the result panel's lines (which carry real
+  colours — the old grey-on-veil was unreadable); a cleared chain fires
+  chevrons along the center send rail, so the stone rise that follows has a
+  visible cause; and a one-line keyboard strip rides the letterbox under the
+  wells for the first two landed pairs — hidden on touch screens, where the
+  pad owns the bottom band.
 - **The attract demo is a proof**: `DEMO_ROWS` is a hand-built well (six
   columns of triples, one trigger blob per column on row 8) and `DEMO_PLAN`
   is the scripted drop (slide two left, soft-drop). The trigger pair starts a
@@ -65,7 +74,7 @@ at runtime; no assets.
 ## Verify
 
 ```bash
-npm run chainreactioncheck          # 48 Node audits: laws, tables, stone law, hold law, two-ahead queue, waterfall, ledger, determinism, winnability
+npm run chainreactioncheck          # 50 Node audits: laws, tables, stone law, hold law, two-ahead queue, waterfall, ledger, determinism, winnability
 npm run chainreactioncheck -- --mutate   # eight sim mutants — all must die
 CONTRACT_ONLY=chain-reaction npm run contractcheck   # the contract drive (browser suite)
 ```
