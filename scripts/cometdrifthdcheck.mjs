@@ -2162,6 +2162,27 @@ console.log('the gap readout law (#10102 gap 2, Node half):')
     G = gapsOf(g, K[0])
     ok(G.ahead === (500 - 400) / KART_LEN && G.behind === (400 - 200) / KART_LEN,
         'a finished kart crowns the order — the readout ranks it above the field like the POS plate does')
+    // #11406 (scout round 20): the scout's run read AHEAD 598L against a field
+    // already home — a finished place±1 kart freezes its odo at the line, so the
+    // delta is a climbing nonsense number for a last-place player. Fresh field,
+    // the scout's own shape: player last under a finished field. The flag names
+    // that state on the side; the delta stays the true odo figure and the plate
+    // law is untouched. (behindDone rides the same flag for law completeness —
+    // a finished kart crowns the order, so a LIVE player can never have one
+    // below; the gate below proves the reachable side.)
+    const gf = makeGame(7)
+    gf.phase = 'race'; gf.count = 0
+    const KF = gf.karts
+    KF[0].odo = 15000
+    for (let i = 1; i < 7; i++) { KF[i].odo = 36800; KF[i].finished = true; KF[i].finishT = 6000 + i * 100 }
+    let GF = gapsOf(gf, KF[0])
+    ok(GF.aheadDone === true && GF.ahead === (36800 - 15000) / KART_LEN && GF.behindDone === false,
+        `player last under a finished field: the ahead side is flagged DONE while the delta stays the true frozen-odo figure (${GF.ahead.toFixed(1)}L — the scout's climbing nonsense)`)
+    KF[1].finished = false; KF[1].odo = 16000
+    GF = gapsOf(gf, KF[0])
+    ok(GF.aheadDone === false && GF.ahead === (16000 - 15000) / KART_LEN,
+        'a live adjacent ahead: no flag, the delta is the live fight')
+    K[0].odo = 50
     // plate agreement: after live ticks (rank runs inside step), every kart's
     // place±1 IS gapsOf's ahead/behind
     K[2].finished = false
@@ -2180,6 +2201,8 @@ console.log('the gap readout law (#10102 gap 2, Node half):')
     const jsx5 = readFileSync(SHARD, 'utf8')
     ok(jsx5.includes('gap: { x: 2 * u, y: top + 70 * u, w: 66 * u, h: 26 * u }'), '#10102: the gap panel rides one row under the speed column in the contract layout')
     ok(jsx5.includes('gapReadout: () => ({ drawn: gapDrawn, rect: hudRects.gap })'), '#10102: HD publishes the gap contract (probe, #7910 one-geometry law)')
+    ok(jsx5.includes("gaps.aheadDone ? 'DONE'"), '#11406: HD names a finished adjacent ahead as DONE — the frozen-odo delta never reaches the panel')
+    ok(jsx5.includes("gaps.behindDone ? 'DONE'"), '#11406: the behind side carries the same law')
 }
 {
     // scout 2026-12-18: the GO! leak. The final crossing RE-ARMS lapStart

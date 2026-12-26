@@ -214,14 +214,15 @@
     "note": "scout (#7723): square-viewport + phone shots against the cabinet; the RING ONE announcer band verified clean (dismissed), but the shell PADS pill clipped the HUD's life glyphs on short/square viewports — the top player-visible gap; fixed render-only same session (lives moved to the pill-clear center column, Zelda #4524 precedent)."
   },
   "CometDriftHD": {
-    "last": "2026-12-25T16:05:00Z",
+    "last": "2026-12-26T08:29:13Z",
     "found": 1,
-    "note": "scout (SCOUT COMET DRIFT HD round 19, #11164, slot e): played as a player - desktop attract (course cycling on real keys), a blind organic run offroad into the sand, the watch-seat plan race to the end table (P7 -> win, ladder charge 746, LINK x2, rivals defend/brake in close quarters), manual zigzag drift probes, a 24 s stall probe with the throttle held, and phone portrait + landscape on real CDP touch (tap-to-start, stick gas, stick arc); zero pageerrors everywhere. Found 1, BUILT same session: the sand crawl trap - a missed corner leaves the kart crawling at v 0.7-2.0 with the throttle held, and the #8751 stall law's hard v<1.5 reset never reached 90 consecutive ticks in that state (stuckT peaked at 22 over 24 s), so the lesson - and the #10560 touch door behind it - stayed dark while the run died with the clock ticking (no reverse gear, no steering authority at crawl speed; one measured run sat offroad 130 s). The sim's stall counter now hystereses (stuckVIn 2.5 / stuckVOut 3.5) and rescueTicks 240 of the held stall re-seats the kart on the centerline (rescueCd 900, own rising two-note voice, player-only); HD's touch door reads the crawl band. Proof: cometdrifthdcheck plants the measured oscillation against the planted sim (lesson tick 113, re-seat tick 307, dist 0.00), --mutate-stallhard reddens 8 gates, --mutate-rescue reddens 6, and the browser leg shows the scout's own trap ending: lesson t+1.8 s drawn, rescue t+4.3 s, kart back on the road. Ruled out by play, not filed: the phone DRIFT chip at speed (pad plumbing; the sim's drift law is proven on desktop and in the check's real-race ladder leg), the manual zigzag's charge hold breaking on Gulch (driver error - the certified line banks 8 blue + 3 violet + 9 gold in-race), attract/end-table/phone stick (all work).",
+    "note": "scout round 20 (slot c, #11406): played as a player — desktop attract + course cycle, an organic real-keys run, the certified autopilot (Y) seated mid-race to the end table, COMET CUP leg 1 + the break panel, the pause overlay, and phone 390x844 + 844x390 on trusted CDP touch (tap-to-start, stick gas/steer measured past the countdown, the real DRIFT chip charging, the WATCH pill tap): zero pageerrors everywhere. Found 1, BUILT same session: the gap panel measured finished karts — AHEAD climbed to 598L for a last-place player against a field already home (the frozen-odo delta to a crowned adjacent); gapsOf now flags the finished adjacent per side (aheadDone/behindDone) and the panel reads DONE instead of the climbing length. Ruled out by play: phone throttle and drift (the first leg's v=0 was the countdown — past GO stick gas reaches 7.4 px/tick and the chip charges driftT), the wall-stall portrait frame (the kart stays visible and the #10747 TAP FOR MENU door rides), the pause overlay (DOM proves it; the scout's first text probe just guessed wrong wording), cup leg 1 + break, and the end-table clock law (splits sum = TIME).",
     "issues": [
       "#10747",
       "#10895",
       "#11002",
-      "#11164"
+      "#11164",
+      "#11406"
     ]
   },
   "ArmorOptional": {
