@@ -26,6 +26,12 @@ const ChainReactionGame = () => {
     const [screen, setScreen] = useState('attract')
     const [paused, setPaused] = useState(false)
     const [finalInfo, setFinalInfo] = useState(null)
+    // #11597: the controls strip rides the letterbox under the wells until the
+    // player's first two pairs have landed — then it gets out of the way.
+    // Touch screens get the pad instead: the strip names keyboard keys, and the
+    // pad band owns the bottom of a phone.
+    const [hintPairs, setHintPairs] = useState(0)
+    const [touchy] = useState(() => window.matchMedia?.('(pointer: coarse)')?.matches === true)
     const screenRef = useRef('attract')
     const pausedRef = useRef(false)
     const overAtRef = useRef(0)
@@ -70,7 +76,11 @@ const ChainReactionGame = () => {
                 const e = s.events.shift()
                 fxEvent(fx, e)
                 if (!audible) continue
-                if (e.t === 'land') playSfx('land')
+                if (e.t === 'land') {
+                    playSfx('land')
+                    // the controls strip counts the player's landed pairs (#11597)
+                    if (e.side === 'p') setHintPairs((n) => n + 1)
+                }
                 else if (e.t === 'pop') {
                     playSfx(`pop${Math.min(e.chain, 6)}`)
                     if (e.chain >= 2) playSfx('chain')
@@ -95,6 +105,7 @@ const ChainReactionGame = () => {
             fx = makeFx()
             keys = { up: false, down: false, left: false, right: false, a: false, b: false }
             setFinalInfo(null)
+            setHintPairs(0)
             setSc('play')
         }
 
@@ -221,6 +232,7 @@ const ChainReactionGame = () => {
                     gs = makeGame(contractSeed || undefined)
                     fx = makeFx()
                     keys = { up: false, down: false, left: false, right: false, a: false, b: false }
+                    setHintPairs(0)
                     setSc('play')
                 },
                 tick: (pad) => {
@@ -299,14 +311,21 @@ const ChainReactionGame = () => {
                     <h2 className="text-4xl font-black mb-2 text-yellow-300" style={{ textShadow: '3px 3px 0 #000' }}>
                         {finalInfo.winner === 'p' ? 'YOU OUTLAST THE CPU' : 'THE CPU OUTLASTS YOU'}
                     </h2>
-                    <p className="text-lg">{String(finalInfo.pScore).padStart(7, '0')} — {String(finalInfo.cScore).padStart(7, '0')}</p>
-                    <p className="text-sm text-cyan-30/80 mb-4">best chain ×{finalInfo.bestChain}</p>
-                    <p className="text-sm text-indigo-100/80 mb-2">the stone rose where the chains landed</p>
-                    <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
+                    <p className="text-lg text-indigo-100">{String(finalInfo.pScore).padStart(7, '0')} — {String(finalInfo.cScore).padStart(7, '0')}</p>
+                    <p className="text-sm text-cyan-300/90 mb-4">best chain ×{finalInfo.bestChain}</p>
+                    <p className="text-sm text-indigo-100/90 mb-2">the stone rose where the chains landed</p>
+                    <p className="animate-pulse font-bold text-yellow-300">TAP / PRESS ANY KEY</p>
                 </div>
             )}
 
             {paused && <PauseOverlay game={GAMES.find((g) => g.label === 'CHAIN REACTION')} onResume={handleResume} />}
+            {/* #11597: one line of controls in the letterbox under the wells,
+                for the first two pairs — the touch pad speaks for itself after */}
+            {play && !paused && !touchy && hintPairs < 2 && (
+                <p className="absolute inset-x-0 bottom-1 text-center font-mono text-[11px] tracking-wide text-indigo-200/80 pointer-events-none">
+                    ← → SLIDE · ↑ TURN · ↓ DROP · B HOLD
+                </p>
+            )}
             <VirtualControls visible={play && !paused} secondAction={{ label: 'HOLD', code: 'KeyB' }} />
         </div>
     )

@@ -38,6 +38,7 @@ export function makeFx() {
         popFlash: { p: 0, c: 0 },
         falls: { p: [], c: [] },
         rise: { p: [], c: [] },   // stone sliding up through the floor
+        arrows: [],               // send-rail chevrons: chain -> the well that receives
         shake: 0,
         ko: { p: false, c: false },
         blink: 0,
@@ -72,6 +73,11 @@ export function fxEvent(fx, e) {
         }
     } else if (e.t === 'settle') {
         fx.falls[e.side] = e.falls.map((f) => ({ ...f, t: SETTLE_TICKS }))
+    } else if (e.t === 'garbage') {
+        // the send rail: chevrons march from the sender's well across the center
+        // rail to the receiver's, so the rise that follows has a visible cause
+        // (#11597: grey blobs used to appear in the far well with no cue)
+        fx.arrows.push({ dir: e.to === 'c' ? 1 : -1, t: 0, ttl: 42 })
     } else if (e.t === 'rise') {
         // the well heaves: stone slides up through the floor, and the frame rings
         fx.rise[e.side] = e.cells.map(([r, c]) => ({ r, c, t: SETTLE_TICKS }))
@@ -96,6 +102,7 @@ export function tickFx(fx) {
         fx.falls[side] = fx.falls[side].filter((f) => --f.t > 0)
         fx.rise[side] = fx.rise[side].filter((f) => --f.t > 0)
     }
+    fx.arrows = fx.arrows.filter((a) => ++a.t <= a.ttl)
     fx.parts = fx.parts.filter((q) => q.ttl > 0)
     for (const q of fx.parts) { q.x += q.vx; q.y += q.vy; q.vy += q.g; q.ttl-- }
     for (const st of fx.stars) { st.y -= st.s; if (st.y < 0) { st.y = 256; st.x = Math.random() * 320 } }
@@ -232,17 +239,44 @@ export function paintWorld(ctx, s, fx) {
         ctx.fillRect(Math.round(q.x) - 1, Math.round(q.y) - 1, 2, 2)
     }
 
-    // the callout — one message at a time, scaling up over the rail
+    // the callout — one message at a time, scaling up over the LOW rail: the
+    // board's mid-band is where the attract copy rides (#11597), so the callout
+    // lives below it, over the wells' lower half where the pops actually are
     if (fx.callout) {
         const k = fx.callout.t / 64
         const size = Math.round(9 + (1 - k) * 7)
         ctx.font = `bold ${size}px "Courier New", monospace`
         ctx.textAlign = 'center'
         ctx.fillStyle = '#0c0a18'
-        ctx.fillText(fx.callout.text, 161, 121)
+        ctx.fillText(fx.callout.text, 161, 201)
         ctx.fillStyle = fx.callout.col
-        ctx.fillText(fx.callout.text, 160, 120)
+        ctx.fillText(fx.callout.text, 160, 200)
         ctx.textAlign = 'left'
+    }
+
+    // the send rail — chevrons marching from the sender's well to the receiver's
+    for (const a of fx.arrows) {
+        const k = a.t / a.ttl
+        const xa = a.dir > 0 ? 140 : 180
+        const xb = a.dir > 0 ? 180 : 140
+        const bx = xa + (xb - xa) * k
+        ctx.globalAlpha = a.t < 5 ? a.t / 5 : a.t > a.ttl - 6 ? (a.ttl - a.t) / 6 : 1
+        ctx.fillStyle = '#b0a8cc'
+        for (let i = 0; i < 3; i++) {
+            const cx = bx - a.dir * i * 6
+            ctx.beginPath()
+            ctx.moveTo(cx - a.dir * 3, 136)
+            ctx.lineTo(cx + a.dir * 3, 140)
+            ctx.lineTo(cx - a.dir * 3, 144)
+            ctx.closePath()
+            ctx.fill()
+        }
+        // launch flash on the sender's inner wall
+        if (a.t < 8) {
+            ctx.fillStyle = `rgba(207,200,232,${0.5 * (1 - a.t / 8)})`
+            ctx.fillRect(a.dir > 0 ? 136 : 182, BOARD_Y + 8, 2, BOARD_H - 16)
+        }
+        ctx.globalAlpha = 1
     }
 
     // HUD band — scores under the chrome corners, next pair beside them
@@ -259,8 +293,15 @@ export function paintWorld(ctx, s, fx) {
     ctx.fillText(String(s.c.score).padStart(7, '0'), C_X + BOARD_W, 38)
     ctx.textAlign = 'left'
     // slice 3: the hold pocket + the two-ahead queue — the classic's HUD.
-    // The queue stacks down the right of each score; the hold sits in the
-    // outer margin under a small H, and dims once the pair is spent.
+    // The queue stacks down the right of each score under a NEXT label; the
+    // hold sits in the outer margin under its own HOLD label, and dims once
+    // the pair is spent (#11597: unlabeled dots and a lone H meant nothing).
+    ctx.font = 'bold 7px "Courier New", monospace'
+    ctx.fillStyle = '#6f6a99'
+    ctx.textAlign = 'center'
+    ctx.fillText('NEXT', P_X + 66.5, 19)
+    ctx.fillText('NEXT', C_X + BOARD_W - 69.5, 19)
+    ctx.textAlign = 'left'
     if (s.p.next) {
         miniPair(ctx, P_X + 62, 26, s.p.next)
         if (s.p.next2) miniPair(ctx, P_X + 62, 37, s.p.next2)
@@ -278,7 +319,9 @@ export function paintWorld(ctx, s, fx) {
 function paintHold(ctx, side, x, y) {
     ctx.font = 'bold 7px "Courier New", monospace'
     ctx.fillStyle = '#6f6a99'
-    ctx.fillText('H', x + 4, y - 9)
+    ctx.textAlign = 'center'
+    ctx.fillText('HOLD', x + 4.5, y - 9)
+    ctx.textAlign = 'left'
     if (side.hold) miniPair(ctx, x, y, side.hold)
     if (side.holdUsed && side.hold) {
         // the spent pair sits dim under the glass until the next pair re-arms
@@ -410,14 +453,15 @@ function paintWell(ctx, s, fx, side, x0) {
         ctx.globalAlpha = 1
         if (k > 0.7) { ctx.fillStyle = `rgba(255,255,255,${(k - 0.7) * 0.8})`; ctx.fillRect(x0, BOARD_Y, BOARD_W, BOARD_H) }
     }
-    // the KO wash
+    // the KO wash — the mark sits at the well's FOOT: the result panel rides
+    // the board's mid-band (#11597), so KO! lives below it, out of its lines
     if (ko) {
         ctx.fillStyle = 'rgba(20,14,32,0.55)'
         ctx.fillRect(x0, BOARD_Y, BOARD_W, BOARD_H)
         ctx.font = 'bold 16px "Courier New", monospace'
         ctx.textAlign = 'center'
         ctx.fillStyle = '#ff5a6e'
-        ctx.fillText('KO!', x0 + BOARD_W / 2, BOARD_Y + BOARD_H / 2)
+        ctx.fillText('KO!', x0 + BOARD_W / 2, BOARD_Y + BOARD_H - 12)
         ctx.textAlign = 'left'
     }
     // the incoming tide — banked stone waiting under the floor, pulsing
