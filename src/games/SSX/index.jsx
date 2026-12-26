@@ -16,7 +16,7 @@ import { PRESS, MESSAGES } from './attract.js'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
-import { makeGame, step, loadHeat, CFG, fmtTime, RIDER_COLORS, cloneGame, stateHash, CARVE_FADE, GRAB_NAMES, flipDirFromTilt, bodyFromTilt, trickPreview, crashCallout, PLACE_PTS, push, rankLabel, ROSTER, armOver, BOARDS, boardById, boardStats } from './sim.js'
+import { makeGame, step, loadHeat, CFG, fmtTime, RIDER_COLORS, cloneGame, stateHash, CARVE_FADE, GRAB_NAMES, flipDirFromTilt, bodyFromTilt, trickPreview, crashCallout, PLACE_PTS, push, rankLabel, ROSTER, armOver, BOARDS, boardById, grownStats } from './sim.js'
 import { loadUnlocks, saveUnlocks, qualifies, STARTERS, beatBest, loadFreerideBest, saveFreerideBest, loadCareer, saveCareer, bankCareer, medalFor, xpFor, rankFor, payCues, loadVenues, saveVenues, qualifiesVenues, VENUE_LAWS, loadBoard, saveBoard, RANKS } from './progress.js'
 import { decide } from './planner.js'
 import { RiderPortrait } from './portraits.jsx'
@@ -107,6 +107,11 @@ const SSXGame = () => {
     const [unlocked, setUnlocked] = useState(loadUnlocks)
     // #9002 scout: the career book — rank + medal tally the select card wears.
     const [career, setCareer] = useState(loadCareer)
+    // #11477: startPlay lives in the mount-only sim effect, so it reads the
+    // book through a ref — a ride after a bank must grow on the NEW xp, not
+    // the xp the effect closed over at mount.
+    const careerRef = useRef(career)
+    careerRef.current = career
     const unlockedRef = useRef(unlocked)
     // #9023: the secret venues — the owned set persists like the rider ladder
     // (progress.js), and venueOn is the select's toggle that rides the pending
@@ -2111,7 +2116,11 @@ const SSXGame = () => {
             // a room's field is one sim, and two clients strapping different
             // racks would desync the seats (online keeps the byte-identical
             // no-board ride, the way the warmup stays out of a room).
-            g = makeGame(mode, pin != null ? pin >>> 0 : 0, riderSelRef.current, { twoP: twoPRef.current && !net.active, venue, touch: TOUCH_PAD, board: net.active ? null : boardRef.current })
+            // #11477: the career's XP rides as opts too — never online, the
+            // same law as the rack: a room's field is one sim, and two clients
+            // with different books would desync the seats (online keeps the
+            // byte-identical no-growth ride). xp 0 is the exact identity.
+            g = makeGame(mode, pin != null ? pin >>> 0 : 0, riderSelRef.current, { twoP: twoPRef.current && !net.active, venue, touch: TOUCH_PAD, board: net.active ? null : boardRef.current, xp: net.active ? 0 : careerRef.current.xp })
             shownHeat = g.heat
             setCourseVisuals()
             keys.clear()
@@ -2420,7 +2429,7 @@ const SSXGame = () => {
                         screen: screenRef.current, end: g.end, why: g.why, mode: g.mode, heat: g.heat, tick: g.tick, phase: g.phase,
                         venue: g.venue, // #9023: which secret spine this ride wears (null = the rotation)
                         board: g.board, // #11045: which rack the human seats strapped on (null = none)
-                        p: { s: p.s, x: p.x, y: p.y, v: p.v, air: p.air, spin: p.spin, flip: p.flip, tumble: p.tumble, meter: p.meter, chain: p.chain, score: p.score, tricks: p.tricksLanded, crashes: p.crashes, place: p.place, finished: p.finished, tuck: p.tuck, scrub: p.scrub, manual: p.manual, manualT: p.manualT, boost: p.boost, boostHum: p.boostHum, press: p.press, takeSpin: p.takeSpin, stomp: p.stomp, stompPow: p.stompPow, bobble: p.bobble, grabKind: p.grab, grab: p.grabKind, grabName: p.grab ? GRAB_NAMES[p.grabKind] : null, invert: p.invert, lastTrick: p.lastTrick, liveTrick: trickPreview(p), carves: p.carves.length },
+                        p: { s: p.s, x: p.x, y: p.y, v: p.v, air: p.air, spin: p.spin, flip: p.flip, tumble: p.tumble, meter: p.meter, chain: p.chain, score: p.score, tricks: p.tricksLanded, crashes: p.crashes, place: p.place, finished: p.finished, tuck: p.tuck, scrub: p.scrub, manual: p.manual, manualT: p.manualT, boost: p.boost, boostHum: p.boostHum, press: p.press, takeSpin: p.takeSpin, stomp: p.stomp, stompPow: p.stompPow, bobble: p.bobble, grabKind: p.grab, grab: p.grabKind, grabName: p.grab ? GRAB_NAMES[p.grabKind] : null, invert: p.invert, lastTrick: p.lastTrick, liveTrick: trickPreview(p), carves: p.carves.length, grind: p.grind ? 1 : 0, stats: p.stats ? { top: +p.stats.top.toFixed(4), spin: +p.stats.spin.toFixed(4), tuck: +p.stats.tuck.toFixed(4) } : null },
                         standings: [...g.standings], hash: stateHash(g),
                         // #9211 proof hook: how many rigs sit inside the
                         // menu clip radius right now (DEV-only observation).
@@ -3369,7 +3378,12 @@ const SSXGame = () => {
                                         // board-stacked stats — the rack's promise
                                         // is visible before the drop. A stale saved
                                         // pick can never stack (the rank gate).
-                                        const eff = i === selIdx && rankIdx >= (boardById(board)?.gate ?? 0) ? boardStats(r.stats, board) : r.stats
+                                        // #11477: the career's growth stacks on top
+                                        // of the same seam the sim rides, so the bar
+                                        // the eye lands on IS the stat the seat
+                                        // drops with — the books' payoff, made
+                                        // visible before the drop.
+                                        const eff = i === selIdx ? grownStats(r.stats, rankIdx >= (boardById(board)?.gate ?? 0) ? board : null, career.xp) : r.stats
                                         return (
                                             <div key={k} className="flex items-center gap-1 mt-0.5">
                                                 <span className="text-[7px] tracking-widest text-cyan-200/60 w-7 shrink-0">{lab}</span>

@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { makeGame, step, loadHeat, CFG, PLACE_PTS, cloneGame, stateHash, CARVE_FADE, grabKindFor, GRAB_NAMES, GRAB_POSES, flipDirFromTilt, bodyFromTilt, STICK_TILT, trickPreview, crashCallout, fmtTime, rankLabel, ROSTER, RIDER_COLORS, contactPass, punchPass } from '../src/games/SSX/sim.js'
+import { makeGame, step, loadHeat, CFG, PLACE_PTS, cloneGame, stateHash, CARVE_FADE, grabKindFor, GRAB_NAMES, GRAB_POSES, flipDirFromTilt, bodyFromTilt, STICK_TILT, trickPreview, crashCallout, fmtTime, rankLabel, ROSTER, RIDER_COLORS, contactPass, punchPass, boardStats, statGrowth, grownStats, GROWTH_MAX_XP, GROWTH_CAP } from '../src/games/SSX/sim.js'
 import { qualifies, loadUnlocks, saveUnlocks, LAWS, STARTERS, UNLOCK_KEY, beatBest, loadFreerideBest, saveFreerideBest, FREERIDE_BEST_KEY, loadCareer, saveCareer, bankCareer, medalFor, xpFor, rankFor, payCues, CAREER_KEY, RANKS, RANK_XP, emptyCareer, loadVenues, saveVenues, qualifiesVenues, VENUE_LAWS, VENUE_KEY } from '../src/games/SSX/progress.js'
 import { decide, PACE, SKILL, MISS, missChance } from '../src/games/SSX/planner.js'
 import { buildCourse, terrainY, slopePos, COURSE_COUNT, HEATS, tournament, rotationName, gapAt, expressAt, chuteAt, GAP_X, EXPRESS, DS, WALL_X, sceneryPlan, SHELF_PROPS, outcropAt, gladeDefs, SECRET_COUNT, ALL_COURSES, venueById, venueCourseIdx } from '../src/games/SSX/course.js'
@@ -1116,6 +1116,60 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         /GOLD \{result\.career\.medals\.GOLD\}/.test(jsx))
     ok('#9002 the select wears the standing — rank + tally line',
         /data-career-line="1"/.test(jsx) && /RANK \{rankFor\(career\.xp\)\}/.test(jsx))
+}
+{ // #11477 scout round 31: the career's mechanical payoff — the original's
+  // "experience that grew the rider's stats" (#9002's own note of the SSX
+  // (2000) law, English Wikipedia's "improved the boarder's abilities"). The
+  // books banked XP and walked the rank; no stat ever moved. These gates pin
+  // the curve pure (identity at zero — every harness run stays byte-identical),
+  // the seat law (human seats grow, AI seats never do), and the two render
+  // seams (the card's bars and startPlay's opts read the same grownStats).
+    const g0 = statGrowth(0)
+    ok('#11477 growth law: a fresh book is the exact identity',
+        g0.top === 1 && g0.spin === 1 && g0.tuck === 1 &&
+        JSON.stringify(grownStats(ROSTER[0].stats, null, 0)) === JSON.stringify(ROSTER[0].stats) &&
+        JSON.stringify(grownStats(ROSTER[4].stats, 'ALPINE', 0)) === JSON.stringify(boardStats(ROSTER[4].stats, 'ALPINE')))
+    ok('#11477 growth law: monotone in XP, capped at the MASTER mark', (() => {
+        let prev = -1
+        for (const xp of [0, 100, 250, 450, 700, 1000, 1400, 1900, 2500, 3200]) {
+            const g = statGrowth(xp)
+            if (g.top <= prev) return false
+            prev = g.top
+        }
+        const cap = statGrowth(GROWTH_MAX_XP)
+        return cap.top === 1 + GROWTH_CAP.top && cap.spin === 1 + GROWTH_CAP.spin && cap.tuck === 1 + GROWTH_CAP.tuck &&
+            JSON.stringify(statGrowth(99999)) === JSON.stringify(cap) &&
+            JSON.stringify(statGrowth(-50)) === JSON.stringify(g0)
+    })())
+    ok('#11477 growth law: the cap is a reward, not a second game',
+        GROWTH_CAP.top <= 0.1 && GROWTH_CAP.spin <= 0.15 && GROWTH_CAP.tuck <= 0.1 &&
+        GROWTH_MAX_XP === RANK_XP[RANK_XP.length - 1])
+    ok('#11477 growth law: a null stat set stays null', grownStats(null, 'BX', 3200) === null)
+    const fresh = makeGame('race', 7, 2)
+    const grown = makeGame('race', 7, 2, { xp: GROWTH_MAX_XP })
+    const zeroed = makeGame('race', 7, 2, { xp: 0 })
+    ok('#11477 seat law: xp 0 is byte-identical to no opts at all',
+        stateHash(zeroed) === stateHash(fresh) && JSON.stringify(zeroed.riders[0].stats) === JSON.stringify(fresh.riders[0].stats))
+    ok('#11477 seat law: the picked seat rides the grown stats',
+        JSON.stringify(grown.riders[0].stats) === JSON.stringify(grownStats(ROSTER[2].stats, null, GROWTH_MAX_XP)))
+    ok('#11477 seat law: the AI field never grows',
+        grown.riders.slice(1).every((r) => r.stats === null))
+    const twoP = makeGame('race', 7, 2, { twoP: true, xp: GROWTH_MAX_XP })
+    ok('#11477 seat law: couch 2P grows both human seats — one shared book',
+        JSON.stringify(twoP.riders[0].stats) === JSON.stringify(grownStats(ROSTER[2].stats, null, GROWTH_MAX_XP)) &&
+        JSON.stringify(twoP.riders[1].stats) === JSON.stringify(grownStats(ROSTER[3].stats, null, GROWTH_MAX_XP)))
+    const stacked = makeGame('race', 7, 2, { board: 'ALPINE', xp: GROWTH_MAX_XP })
+    ok('#11477 seat law: board and growth stack on the same seam, card order',
+        JSON.stringify(stacked.riders[0].stats) === JSON.stringify(grownStats(ROSTER[2].stats, 'ALPINE', GROWTH_MAX_XP)))
+    ok('#11477 seat law: the same book rides the same hash',
+        stateHash(makeGame('race', 7, 2, { xp: 742 })) === stateHash(makeGame('race', 7, 2, { xp: 742 })))
+    const jsx2 = readFileSync(join(SRC_DIR, 'games', 'SSX', 'index.jsx'), 'utf8')
+    ok('#11477 render: the card bars read the grown stats the seat rides',
+        /grownStats\(r\.stats, rankIdx >= \(boardById\(board\)\?\.gate \?\? 0\) \? board : null, career\.xp\)/.test(jsx2))
+    ok('#11477 render: startPlay carries the book — never online, the rack law',
+        jsx2.includes('xp: net.active ? 0 : careerRef.current.xp') && jsx2.includes('careerRef.current = career'))
+    ok('#11477 render: the sim seam is one grownStats call — board first, growth on top',
+        readFileSync(join(SRC_DIR, 'games', 'SSX', 'sim.js'), 'utf8').includes('grownStats(pick.stats, board ? board.id : null, opts.xp | 0)'))
 }
 { // #889 the rotation names: seed 0 classic, seed 1 backcountry
     const names = (seed) => {

@@ -731,7 +731,10 @@ nothing, so they win nothing — the unlock ladder's own law. The book persists
 per device (`ssx.career.v1`, guarded — corrupted is a fresh career yet); the
 result sheet speaks the pay (medal · +XP · RANK · tally) and the select wears
 the standing (`data-career-line`). `ssxcheck` proves every law pure, the bank
-monotone, the round-trip, and the two render pins.
+monotone, the round-trip, and the two render pins. The rank is also the mechanical payoff
+(#11477, round 31): `statGrowth(xp)` grows the human seats' top/spin/tuck
+linearly to the MASTER mark (capped +8/+10/+5%), stacking on the board seam
+via `grownStats` — identity at xp 0, so a fresh book rides byte-identical.
 
 **Stage 4 — the last two seats (#9024, slot e).** The cabinet wore eight; the
 select wore six. The ladder grew to the full roster with the two seats the
@@ -803,6 +806,51 @@ freeride on UNTRACKED. `ssxmountaincheck` audits all eight courses now:
 both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
+
+### Scout #11477 round 31 (forge slot a, 2026-12-26) — played as a player:
+### desktop 1280×720 at FULL quality (attract reel; the 8-card select; the
+### warmup slope; a ridden three-heat tournament to the champion sheet — P1,
+### 11073 pts; the pause door) AND the phone at 390×844 (tap-to-start, the
+### RACE chip, card tap, warmup and heat 1 ridden to the line on the FULL pad
+### with real CDP touch) — zero page errors on every leg, 57–60 fps throughout.
+### Found: 1, built: 1.
+
+**Bullet 1 (top gap), built this session — the career book paid a rank but
+never grew the rider.** The original's World Circuit "unlocks new courses,
+characters, and boards, as well as improved the boarder's abilities" (English
+Wikipedia, SSX (2000), Gameplay) — and our own #9002 note says the same: the
+medal "granted EXPERIENCE, which increased the rider's stats". Ours banked the
+XP, walked the NEWBIE→MASTER ladder and showed both on the card and the sheet
+— but nothing ever moved a stat: a MASTER rode on NEWBIE's numbers, and the
+select card's bars never grew. Built: the growth curve. `statGrowth(xp)` is
+linear to the MASTER mark (RANK_XP's last step, pinned equal), capped there at
++8% top / +10% spin / +5% tuck — a reward for the books, not a second game.
+It stacks on the one seam the sim already had (`seatStats`: board mod first,
+growth on top), so the select card's bars now read exactly what the seat drops
+with. A fresh book is the exact identity — `xp: 0` returns the pre-growth
+object by reference, so every harness run and every unpicked game stays
+byte-identical. Online never grows (two clients with different books would
+desync the seats — the rack's own law). Proven in Chrome on two profiles: a
+seeded MASTER book (xp 3200) rides JEFF×FREESTYLE = {0.96, 1.08, 1.00} grown
+by exactly {1.08, 1.10, 1.05}; the fresh book rides the rack stack untouched.
+Pinned by thirteen ssxcheck gates (identity at zero, monotone-and-capped, the
+cap-is-a-reward bounds, the seat law — human seats grow, the AI field never
+does, couch 2P grows both on one shared book, board+growth stack in card
+order, the two render seams) and proved red by hand twice: a no-op growth
+curve reddens the monotone gate, and dropping `xp` from startPlay reddens the
+render-seam gate.
+
+**Struck by play, nothing built on them.** The two phone-leg scares from the
+first pass were script artifacts, not gaps: the centre-tap that entered
+SHOWOFF hit the attract screen's mode-chip row (which rides every screen by
+design, #8002 — tapping the RACE chip first gives mode:race), and the
+"missing" stick/trick chips were the wrong control surface — a real phone
+gets the VirtualControls FULL pad (d-pad + diamond), which rode heat 1 to the
+line clean. The grind/rail mechanics verified sound by read and by the new
+probe fields (`grind`, `stats`): the ±0.32 snap, the 90/s trickle, the exit
+pop and its audio all land; the audio-only HUD feedback is a design choice
+with no source, so it is not a bullet. Wall-ride, board rack, 2P, trick book,
+WATCH and the pause door all answered on every leg (rounds 26–30 stand).
 
 ### Scout #11423 round 30 (forge slot d, 2026-12-26) — played as a player:
 ### desktop 1280×720 at FULL quality (attract reel; the 8-card select; the
