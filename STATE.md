@@ -1,83 +1,79 @@
-# forge lane d — 2026-12-26 session (02:51Z start, 3h box; slot d / #11332 GRIND CITY terminal)
+# forge lane c — 2026-12-25 session (18:39 local start, 3h box; M5 Studio 1 / slot c)
 
-**Goal:** #11332 — GRIND CITY: the Terminal worth skating (Jon #7803 item 3):
-clear the drop-in view, one big rideable thing in the first five seconds, a
-line from the start, before/after pictures.
+**Goal:** #11334 — EXCITEBIKE: the attract autopilot nose-dives into WALL
+designs (4 of 7 placements crash `forward`).
 
-**Status at box end: SHIPPED.** PR #11344 merged as `d681371` on main
-(`scripts/forge-merge.sh`, criticgate PASS store-backed, cleanup complete).
-Issue #11332 closed by the PR.
+**Status at box end: SHIPPED.** PR #11345 merged as `c7e548f` on main
+(`scripts/forge-merge.sh`; advisory heist nightly red at merge time — skipped
+per rule 5a, owner is M3 Studio 3). Production deploy success; #11334 closed
+by the PR, relabeled `shipped`.
 
-## What shipped (two commits: `30090b6` art + `3dc67fe` pictures)
+## What shipped (`src/games/Excitebike/planner.js`, one file)
 
-- **The fix (`src/games/GrindCity/art.js`, one material flag):** the city-
-  silhouette horizon band is a cylinder at world origin r=250; the world grew
-  east past it (the terminal seat stands at x 252, the band's wall cuts PARK6
-  at x≈250). Drawn `DoubleSide` its NEAR arc stood between an east park's lens
-  and its park — the slab that hid the terminal's first five seconds. Now
-  `BackSide`: the near arc culls; **inside** the radius the draw is
-  byte-identical (inner faces were back faces), **outside** the slab is gone
-  and the far city reads. A backdrop ring is never a wall.
-- **The line the view was hiding:** the terminal already owns the spine +
-  rail line (#8820 hall; `TERMINAL_RAILS` mezz-rail → terminal-link collinear
-  z −14, gate-line; the link's measured grind seat is #9052). The slice
-  un-hid it: at seed 42 tick 240 the drop-in now shows the mezz rail, the hung
-  departure board and the concourse across the frame.
-- **Before/after pictures** in `docs/art/grind-city/`:
-  `before-terminal-dropin-desktop.png` (slab washes the right third) vs
-  `after-terminal-dropin-desktop.png` + `after-terminal-hall-desktop.png`
-  (hall reads across the frame), seed 42 tick 240/210, 1280×720.
+The ground horizon was ~56 ticks (~280px): a WALL face 316px ahead sat
+OUTSIDE the rollout window, so an immediate tap-hop scored clean and landed
+at wx−49 with scrubbed speed, where every arc intersects the face and the
+landing pitch law snaps any lean into `crash:forward`. Four planner-side
+changes, no sim law touched:
 
-## Run re-cut + honest note (#8294)
+- `wallFaceAhead` scans 8..400px and returns the **gap**. Shipped courses
+  carry max 8px-window rise 5.51 (measured full length + seam), so the gate
+  never fires on stock dirt — excitecheck byte-pins hold (541/541).
+- A face ahead stretches `Hw` past it (`gap/v + 50`, cap 200): the rollout
+  sees the slam an immediate hop earns, and the sweep's delayed FLOAT
+  takeoff — the one arc that outflies the face — becomes the survivor.
+- The sweep learns float takeoffs under the same gate, and the float-now
+  candidate exists from 400px out (the @800 shape was a terrain lip pop at
+  x≈593 that left the bike airborne with `jumpT=0`, unfixable from the air
+  branch).
+- The air branch scores a rollout that RUNS THE RACE OUT 2e6, not −1e6:
+  near the line every candidate used to tie at −1e6 (win lumped with
+  timeout) and the arbitrary first pick endo'd at the lap seam. `score()`
+  on the ground already calls a win +999999.
 
-Terminal baseline re-recorded at the head (`grindbaseline --runs terminal`,
-seed 7, stage 12, stream v5). A/B flags vs main (`e203192`): **same-route**
-on both cameras — art-only change, sim byte-identical; the re-cut's delta is
-the view, not the physics. NOTE: the terminal's frozen run is v5's flat
-cruise and never seeks a rail (0 grind ticks before AND after), so the
-recording shows the park's look, not a grind. The line's grindability is the
-park's measured #9052 seat; a bot-cut terminal grind stream is a FOLLOW-UP
-slice if the director wants the run itself to show the latch.
+## Verification
 
-## Verification (all green before merge)
+- 7 WALL placements (x=600..2600): `crashes:0, stalls:0, end=win` (was 4 of
+  7 `crash:forward`).
+- `npm run excitecheck` 541/541; eslint clean; lint:mario/fps/ai 0 errors;
+  build ✓.
+- Real drive, headless Chrome (:5181, `?lite=1`): a saved WALL design seeded
+  in the garage flies end-to-end on the attract marquee through the real
+  wiring — lap completed, zero crash ticks, zero crash toasts, zero
+  pageerrors; mid-flight shot over the crest in session scratch.
 
-- `npm run grindcheck` ALL GREEN (art-only; sim streams untouched).
-- eslint clean on art.js; lint:mario/fps/ai exit 0 (pre-existing warnings
-  only); `npm run build` ✓.
-- `grindbaseline --flags e203192 3dc67fe`: same-route terminal-judge +
-  terminal-game.
-- Critic: `critic.mjs judge --run terminal --target park --pr 11344 --store
-  grind-city` → **PASS, park BETTER**, store record
-  `grind-city/verdicts/3dc67fe/…` (re-hashed by the gate).
+## Probes that got it there (scratch `/tmp/forge/scratch/c/20261225-183935/`)
 
-## Facts for the next session (cheap to re-derive, verified here)
+`wallrepro.mjs` (7 placements), `pulse.mjs` (float-launch viability per
+launch tick), `approach.mjs` (replay state dump), `sweeptrace.mjs` (exact
+sweep rollout), `gatescan.mjs` (gate safety, all six tracks), `bruteforce.mjs`
+(@800: no grounded survivor from x=775.8 — the lip pop was the doom),
+`rivalcheck.mjs` (rival crash counters), `drivedemo.mjs` (the browser
+proof). Face-geometry law worth remembering: ANY arc intersecting the wall
+face/crest crashes `forward` (pitch-easing lookahead reads the +2.18 face
+slope); only back-slope (wx+28..wx+133) or flat-past landings survive.
 
-- The horizon band (`art.js` ~:2280, `HORIZON_R/HORIZON_H`) is BACKSIDE — a
-  backdrop, not a wall. Do not flip it back to DoubleSide; that reintroduces
-  the east-park slab.
-- The issue's view is `?seed=42&stage=12` (stage = ladder CARD index, seats
-  via the DEV `reset()`); the recorded terminal run is seed 7 stage 12.
-- `window.__game.step(pad, n)` is the only exact way to hold a tick for a
-  shot (free-run settle overshoots). Read `s.grinding/s.air/s.manual/s.lineN`
-  (not `s.phase`) for grind/air counts.
-- The stale-evidence check (#10515) compares the recording's head to the PR
-  head: re-record the AFTER side after EVERY commit, before firing the
-  critic. And the merge gate refuses a non-store-backed PASS — always pass
-  `--store grind-city`.
-- Naive pad schedules do NOT grind the terminal (probed six: all grind=0,
-  lineN=0); the #9052 latch seat needs the exact mezzanine tip-pop pads.
+## Open fragments
 
-## Open questions
+- **Filed #11348 (`bug`):** all five rival riders crash once at WALL x=600
+  while the player bike clears every placement — the rival agent lacks the
+  wall-aware horizon. Probe-backed (`rivalcheck.mjs`); rung-3 player-visible.
+- **Not filed, by design:** the play HUD gauge pod is `opacity-0` outside
+  play (index.jsx:1770), so attract heat-climb is invisible to viewers on
+  purpose — #5589 BAR 6 gives the attract its own copy band. Not a bug.
 
-None filed (no `waiting-jon` issues from this lane).
+## Harness notes
 
-## Next queued work
+- No new checks added (rule 6). The 400px scan is gate-safe by measurement;
+  excitecheck's byte-pins prove it on every shipped course.
+- `statewrapcheck` untouched; STATE.md rewritten this session and parked.
 
-Claim per the one ladder (`scripts/LANES.md:98`) — the picker decides, not
-this file. Unheld `squad:grind-city` slices remain: #11330 (Commons) /
-#11331; #11333 (viaduct) is lane b's critic-loop resume — do not touch.
-#11334 (EXCITEBIKE attract wall crash) is unclaimed if grind-city is held.
+## Next lane
 
-## DEPTH
-
-DEPTH: lane=d work=#11332 peak=215571 compactions=1
+- Ladder per `scripts/LANES.md`. #11167 still parked; #11348 is fresh
+  player-visible work.
+- Folded from lane d's parked report (its open questions: none): unheld
+  `squad:grind-city` slices #11330/#11331 remain; #11333 is lane b's
+  critic-loop resume — do not touch.
+- Do not re-try reverted planner shapes (all-lean-crash calmness tiebreak;
+  roll-blind-sweep-candidates-to-touchdown) — see STATE history.
