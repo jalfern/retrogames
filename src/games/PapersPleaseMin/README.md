@@ -1469,8 +1469,8 @@ schedule and a wrong paper got no second question. This pass ships the ask.
   night reset, and that asking never blocks the win walk.
 - **Honest gaps left:** the ask questions the PAPERS — a frisked head is
   never asked about the item; the hesitation is a duration, not a face (the
-  booth never shows the sweat); and #11296's other two bullets stay open
-  (the purse's face between days, the week's endings as scenes).
+  booth never shows the sweat); and #11296's other two bullets were closed
+  below (the purse's face between days, the week's endings as scenes).
 
 ## THE PURSE'S FACE (#11296) — the family appears between days
 
@@ -1499,5 +1499,42 @@ the purse its family.
   10 distinct households, and every field stays inside the ink language
   the canvas can draw — with home wearing none of the street's decor.
 - **Honest gaps left:** the week's endings are still text — the win and
-  the eviction nights have no scene (#11296 bullet 3), and the family is
-  three heads over a table, not a room you can walk into.
+  the eviction nights have no scene (#11296 bullet 3, CLOSED below), and
+  the family is three heads over a table, not a room you can walk into.
+
+## THE WEEK ENDS IN A SCENE (#11296) — endings are scenes, not one card
+
+SCOUT ROUND 1's third open bullet (#11296): a win was one stats line over
+the frozen booth. The original's endings are scenes — what becomes of you,
+the purse, the neighborhood. This pass paints the apartment at week's end
+behind the results plate, and gives the bulletin's face its farewell.
+
+- **Sim (`sim.js`)** — `gs.arcFate`: the face the bulletin carried gets
+  exactly one record, on the TURN day (`a.person.arc`, day 6 — the day-2
+  walk-up is remembered, not judged). `ok` is the booth's own witness
+  (`okCall`: the stamp's correctness or the guard's hit), never the hidden
+  truth — the farewell stays inside the purity law like everything the
+  booth prints. Null until the glass rules: the gate can close on the arc.
+- **Gen (`gen.js`)** — `weekEndScene(seed, end)`: pure over `(seed, end)` —
+  zero `rnd()`, zero clocks, so the same week always ends the same way.
+  `kind` win · demoted · evicted · starved · frozen; `arcFate` turned ·
+  seated · absent; the room's state follows the losses' own taxonomy —
+  eviction bills before soup and heat (both dark, frost on the pane),
+  starvation keeps the stove, freezing keeps the soup, and win/demotion
+  keep the warm room (the badge, not the apartment, is what left). The
+  caption is the plate's one line — the scene speaks, the stats stay.
+- **Paint (`index.jsx`)** — `paintWeekEnd` takes the canvas when the week
+  is over: wall, floor, the window with the frost, the stove (glow or
+  dark), the family at the table from `familyFor(seed)`, the bowl with or
+  without steam, and the fourth setting carrying the week's verdict — the
+  struck face on the wall (turned), the bulletin's face seated (the wrong
+  mercy), the empty inspector's chair (demoted). Steam and breath phases
+  key off `gs.seed` — the scene has breath but no clock. The over overlay
+  restructured to a bottom plate over a gradient: the family and the
+  verdict own the middle of the frame.
+- **Harness** — `paperscheck` +~25 checks: `weekEndScene` is pure (twice-
+  equal per seed), the kind/taxonomy mapping for all five endings, the
+  perfect inspector's TURN ruling witnessed (`arcFate.ok === true`,
+  scene `turned`) across 4 seeds, the wrong mercy recorded and seated
+  (approve on day 6 — one strike, week survives), the absent third
+  verdict, and one caption per kind, none shared.
