@@ -159,9 +159,9 @@ function depthPatterns(ctx) {
     // volume was invisible at play scale and the mass read as flat wallpaper.
     const steps = [
         { col: '#1a2540', cut: 5 },
-        { col: '#171f40', cut: 9 },
-        { col: '#151736', cut: 14 },
-        { col: '#101226', cut: 17 },
+        { col: '#161d3a', cut: 9 },
+        { col: '#12142e', cut: 14 },
+        { col: '#0b0d1e', cut: 17 },
     ]
     depthPat = steps.map(s => {
         const cv = document.createElement('canvas')
@@ -597,7 +597,7 @@ const MetroidGame = () => {
                     // lit chamfer instead of a flat dark outline (#5976: light
                     // from upper-left — left face lit, right face in mid shade —
                     // so cave walls read as carved faces, not paper edges)
-                    ctx.fillStyle = '#101828'
+                    ctx.fillStyle = '#0a1120'
                     if (openBot) ctx.fillRect(px, py + TS - 2, TS, 2)
                     if (openL) {
                         ctx.fillStyle = '#3a4c72'
@@ -680,8 +680,8 @@ const MetroidGame = () => {
                 // one warm accent. An active beacon spills amber onto the floor;
                 // an idle one leaves only a faint cold wash. Pixel blob, the
                 // same hard-edge language as the rest of the plane.
-                ctx.fillStyle = on ? 'rgba(255,176,64,0.13)' : 'rgba(140,180,220,0.06)'
-                pxBlob(ctx, px, py + 3, 15, 4)
+                ctx.fillStyle = on ? 'rgba(255,176,64,0.22)' : 'rgba(140,180,220,0.08)'
+                pxBlob(ctx, px, py + 3, 19, 5)
                 ctx.fillStyle = '#39404f'
                 ctx.fillRect(px - 2, py - 20, 4, 20)
                 const pulse = on ? 0.75 + 0.25 * Math.sin(gs.tick / 8) : 0.5 + 0.15 * Math.sin(gs.tick / 25)
