@@ -153,6 +153,9 @@ export default function RType() {
             laser: () => audioController.playSweep(1400, 320, 0.18, 'sawtooth', 0.11),
             force: () => { const n = [523, 784, 1046, 1568]; n.forEach((f, i) => audioController.playTone(f, 0.08, 'triangle', 0.11, i * 0.06)) },
             podlaunch: () => audioController.playSweep(500, 1150, 0.14, 'square', 0.08),
+            // #11410: the plate's answer — a duller, lower knock than the
+            // launch's rise; the shell was refused and streams home
+            podbounce: () => { audioController.playTone(180, 0.06, 'triangle', 0.1); audioController.playSweep(220, 120, 0.08, 'square', 0.06); audioController.playNoise(0.03, 0.04) },
             poddock: () => { audioController.playTone(240, 0.05, 'square', 0.09); audioController.playTone(360, 0.06, 'square', 0.09, 0.05) },
             // #2823: the plug speaks — pitch rotates per catch so a vulcan
             // stream eaten by the shell reads as a stream, not as nothing
