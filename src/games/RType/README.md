@@ -792,6 +792,35 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #36, #11592, slot e, 2026-12-26): played
+as a player on two live legs and held the frame against the cabinet. Desktop
+(1280x720, real keys): a ~4 s attract dwell (tick 51→291) over the living
+colony, then a ~200 s organic run — the opening pocket's deaths (#7982,
+intentional), LEG 2 at tick 2574, score 41,350 at the run's end, three
+continue windows taken by real keys and the purse refilled each time, the CPU
+wing carrying the sheet through lives 0 (#2980's both-seat law), zero
+pageerrors. Phone (390x844, trusted CDP touch): the ROTATE YOUR PHONE card
+answering to the first tap, the pad's chips dumped live (WEAR/THROW/BOMB row,
+the POD/FIRE action zone, the PAD·D-PAD toggle), FIRE taps + d-pad holds +
+pod/wear/bomb/throw taps, played through real deaths to LEG 2 (score 22,000)
+and one continue tap, zero pageerrors. Both sizes read clean at play distance:
+the STAGE banners, the HUD row, the VULCAN chip and the B dots legible, the
+pad's chips big under the thumb.
+The audit's find: **the reward loop still never closes for the player who
+breaks the armour.** Across both legs and an 8,000-tick held-fire sim-core
+probe, 29 capsules spilled from broken crawler armour (#11466's spill, live
+in play) and 11 were taken — every one by the CPU wing: `weapon=vulcan,
+pod=none, bits=0` on every state line of all three runs, and the
+close-approach samples read each capsule's y against the WING's y, never the
+ship's. The #2841 chase law dives only when the wing is STRICTLY nearer
+(`dw >= ds` continue), and the wing's risk-field lane AI re-lanes onto loot
+lanes more often than a playing human sits in one — so the CPU wins every
+race it enters, and the courtesy tie law ("seat one keeps the tie") protects
+exact ties only, not the near ties a kill lane actually produces. The
+cabinet's law is the pilot who is THERE: round 35 made the armour pay its
+cargo, but the cargo still never reaches the player who broke it — a player
+would notice the gear bar that never moves after their own kills.
+
 Scout notes (SCOUT R-TYPE rotation #35, #11466, slot e, 2026-12-26): played
 as a player on two live legs and held the frame against the cabinet. Desktop
 (1280x720, real keys): a ~4 s attract dwell (tick 0→239) over the living

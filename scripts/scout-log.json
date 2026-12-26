@@ -41,9 +41,9 @@
     ]
   },
   "RType": {
-    "last": "2026-12-26T12:17:21Z",
+    "last": "2026-12-26T20:12:00Z",
     "found": 1,
-    "note": "scout round 35 (#11466, slot e): played as a player on two live legs - desktop 1280x720 real keys (~4 s attract dwell tick 0->239, ~165 s organic run: opening-pocket deaths #7982 intentional, LEG 2 at ~75 s, score 36,350 at run end, three continue windows taken by real keys, the CPU wing carrying the sheet through lives 0 (#2980 both-seat law), zero pageerrors) and phone 390x844 trusted CDP touch (tap-to-start, pad chips dumped live - WEAR/THROW/BOMB row, POD/FIRE action zone, PAD-D-PAD toggle; FIRE taps + d-pad holds + pod/wear/bomb taps; played through real deaths to leg 2, score 19,450, zero pageerrors); frames read clean at play distance on both sizes. The audit find: the reward loop never closed in play - across ~4 min of combined play and dozens of wing kills not one capsule entered reach and the gear row never moved (weapon=vulcan, pod=none on every state line): the port capsules ride the authored schedule alone (round 32 recorded bullet), so breaking the field armour paid nothing. Built: the crawler - the leg armoured mob - now spills ONE standard capsule at the kill point when broken by fire (releaseCrawl at all four kill resolutions: fire, shell, shell-down, drone), authored bob (zero rng), riding the drift law and the #2841 capsule chase; four new laws, plant-proven load-bearing (removing the call turned them red). Found: 1.",
+    "note": "scout round 36 (#11592, slot e): played as a player on two live legs - desktop 1280x720 real keys (~4 s attract dwell, ~200 s organic run: opening-pocket deaths #7982 intentional, LEG 2 at tick 2574, score 41,350, three continue windows taken by real keys, the CPU wing carrying the sheet through lives 0 (#2980 both-seat law), zero pageerrors) and phone 390x844 trusted CDP touch (rotate card answered to the first tap, pad chips dumped live - WEAR/THROW/BOMB row, POD/FIRE action zone, PAD-D-PAD toggle; FIRE taps + d-pad holds + pod/wear/bomb/throw taps; played through real deaths to LEG 2, score 22,000, one continue tap, zero pageerrors); frames read clean at play distance on both sizes. The audit find: the reward loop still never closes for the player who breaks the armour - across both legs and an 8,000-tick held-fire sim-core probe, 29 capsules spilled from broken crawler armour (#11466 live) and 11 were taken, every one by the CPU wing (weapon=vulcan pod=none bits=0 on every state line of all three runs; close-approach samples read each capsule y against the wing y, never the ship): the #2841 chase dives only when the wing is STRICTLY nearer and the risk-field lane AI re-lanes onto loot lanes more often than a playing human sits in one, so the courtesy tie law protects exact ties only. Found: 1.",
     "issues": [
       "#9996",
       "#10002",
@@ -67,7 +67,8 @@
       "#11105",
       "#11116",
       "#11410",
-      "#11466"
+      "#11466",
+      "#11592"
     ]
   },
   "Arkanoid": {
