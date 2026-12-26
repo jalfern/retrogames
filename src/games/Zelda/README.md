@@ -87,8 +87,9 @@ files, each doing one job:
 - 256×240 canvas, `imageSmoothingEnabled = false` — pixel titles draw at the
   original resolution. Fixed-timestep loop; scene under the top HUD band
   (#3132); dialogue boxes render at the play field's bottom edge.
-- Screens: `attract` (frozen start frame with a local clock so the overworld
-  shimmers behind the title, #4524; any key or tap starts), `play`,
+- Screens: `attract` (the demo quest — the seated planner drives its own
+  game instance behind the title, #11245 gap 7; a local clock keeps the
+  scene shimmering, #4524; any key or tap starts), `play`,
   `gameover` (auto-returns to attract after 180 ticks), `win`.
 - `'?'` toggles the PauseOverlay; `<VirtualControls />` shows during play.
 - Keys: arrows walk (cave mouths and doors swallow you when you step in);
@@ -97,7 +98,8 @@ files, each doing one job:
 ## DEV hook & harness
 
 - `window.__zeldaTest` (DEV only): `game()`, `screen()`, `paused()`, `keys`,
-  `press(k)`, `watching()` (#1637), `watchSfx`, and `probe()` →
+  `press(k)`, `watching()` (#1637), `watchSfx`, `demo()` (#11245 gap 7 — the
+  attract demo's own `{tick, scr, end, px, py}`), and `probe()` →
   `{tick, px, py, scr, screen, end, rupees, keys, keyDoor, items, swings, kills}`. Torn down on
   cleanup.
 - `exposeFeedbackState`: `{tick, score: rupeeGot, done, screen, triforce}` —
@@ -204,9 +206,16 @@ player-visible gaps; the top one was **built the same session**.
   cabinet's own themes stay absent by rule — the *slots* they held are no
   longer silent. Synthesized SFX unchanged (swing, hurt, rupee, boom — the
   face-block's *ding* retired with #11266).
-- **The attract is a frozen frame.** A dimmed still of the START screen
-  with a shimmer and the blinking PRESS ANY KEY — no title art, no
-  gameplay demo.
+- ~~The attract is a frozen frame.~~ — **CLOSED (#11245 gap 7):** the
+  attract now shows the game off (ART.md rule 6): a second game instance
+  runs the seated planner's proven tick stream behind the title — Link
+  walks the sword route, fights and drops while the cabinet waits — and
+  resets on win/death/route-end. Silent (events dropped), on its own
+  instance (the real game stays at spawn until a key starts it —
+  `zeldaplay` pins both). The title carries an original sword-in-stone
+  emblem (this game's own pixel vocabulary: gold crossguard, white blade,
+  pixel-diamond glow, a glint walking the blade). `__zeldaTest.demo()`
+  reports the demo's `{tick, scr, end, px, py}`.
 - ~~SOUTH SHORE's dog is not an original enemy.~~ — **CLOSED (#11245):**
   The charging `dog` was the port's own invention — The Legend of Zelda
   (NES, 1986) has no such enemy. SOUTH SHORE now fields an octorok on the
