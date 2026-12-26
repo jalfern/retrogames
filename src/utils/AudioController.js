@@ -1009,6 +1009,55 @@ export const MUSIC = {
             1, 0, 2, 2, 1, 2, 1, 2,
         ],
     },
+    // RTYPE LEG 2/3 BEDS (#11436): the same 8-bit language as `rtype` — square
+    // lead, root/octave triangle pump, kick/tek — one bed per leg so the climb
+    // has its own voice. rtype2 (the twin-core fortress): D minor, i-VI-iv-V
+    // (Dm-Bb-Gm-A), a touch faster and harder than the opening bed. rtype3 (the
+    // bridgehead): E minor march, i-VI-III-V7 (Em-C-G-B7), heavier and slower —
+    // the gate's weight. Composed for this build (the header law: no copyrighted
+    // game audio, nothing of the 1987 cabinet's notes ride here).
+    rtype2: {
+        step: 0.09,
+        lead: [
+            74, 0, 77, 81, 74, 0, 77, 81,
+            70, 0, 74, 77, 70, 0, 74, 77,
+            67, 0, 70, 74, 67, 0, 70, 74,
+            69, 73, 76, 73, 69, 73, 76, 81,
+        ],
+        bass: [
+            38, 50, 0, 50, 38, 50, 0, 50,
+            46, 58, 0, 58, 46, 58, 0, 58,
+            43, 55, 0, 55, 43, 55, 0, 55,
+            45, 57, 0, 57, 45, 57, 0, 57,
+        ],
+        perc: [
+            1, 0, 2, 0, 1, 0, 2, 2,
+            1, 0, 2, 0, 1, 0, 2, 2,
+            1, 0, 2, 0, 1, 0, 2, 2,
+            1, 0, 2, 2, 1, 2, 1, 2,
+        ],
+    },
+    rtype3: {
+        step: 0.105,
+        lead: [
+            64, 0, 71, 76, 79, 0, 76, 71,
+            67, 0, 72, 76, 79, 0, 76, 72,
+            67, 0, 71, 74, 79, 0, 74, 71,
+            71, 0, 75, 78, 83, 0, 78, 75,
+        ],
+        bass: [
+            40, 52, 0, 52, 40, 52, 0, 52,
+            36, 48, 0, 48, 36, 48, 0, 48,
+            43, 55, 0, 55, 43, 55, 0, 55,
+            47, 59, 0, 59, 47, 59, 0, 59,
+        ],
+        perc: [
+            1, 0, 2, 0, 1, 0, 2, 0,
+            1, 0, 2, 0, 1, 0, 2, 0,
+            1, 0, 2, 0, 1, 0, 2, 0,
+            1, 0, 2, 2, 1, 2, 1, 2,
+        ],
+    },
     // ARKANOID: original 8-bit bed (composed for this build, per the law above).
     // A-minor, four bars of an eighth-note lead over a root/octave triangle pump;
     // the last bar climbs through E into G so the loop resolves to A. Deliberately

@@ -42,6 +42,7 @@ const cloneSim = (v) => {
 export default function RType() {
     const wrapRef = useRef(null)
     const pausedRef = useRef(false)
+    const bedLive = useRef(false) // #11436 the per-leg beds run for a live run only — harness/attract/over drains stay silent (#3018)
     const [paused, setPaused] = useState(false)
     const [mode, setMode] = useState('attract')
 
@@ -78,6 +79,9 @@ export default function RType() {
         // bed belongs to a real start, Contra #3047's law).
         const startBed = () => { audioController.startMusic('rtype'); audioController.setMusicLevel(1) }
         const stopBed = () => { audioController.stopMusic() }
+        // #11436 each leg seats its own bed: the switch rides the leg events the
+        // sim already emits, gated on bedLive so a harness reset never lights it.
+        const bed = (track) => { if (bedLive.current) audioController.startMusic(track) }
         let attachFlash = 0 // #2823: capture ceremony countdown (frames)
         let bounceFlash = 0 // #11436: the rebound's struck-plate flash countdown (frames)
         let bouncePt = null // #11436: where the last plate clamp landed (world coords) — the flash reads it
@@ -190,12 +194,14 @@ export default function RType() {
             bitslost: () => audioController.playSweep(500, 120, 0.25, 'triangle', 0.09),
             // #8977 the stage calls are one family: each leg's call is a rise,
             // the alt roads drop it colder (leg3alt for leg3, leg2alt for leg2),
-            // and leg 1 — the run's own opening — sits the family's lowest rung
-            leg1: () => { audioController.playTone(294, 0.12, 'square', 0.1); audioController.playTone(392, 0.14, 'square', 0.1, 0.1) },
-            leg2: () => { audioController.playTone(392, 0.12, 'square', 0.1); audioController.playTone(523, 0.14, 'square', 0.1, 0.1) },
+            // and leg 1 — the run's own opening — sits the family's lowest rung.
+            // #11436 each call also seats its leg's bed: rtype opens, rtype2 the
+            // fortress, rtype3 the bridgehead; loopin walks the bed back to rtype.
+            leg1: () => { bed('rtype'); audioController.playTone(294, 0.12, 'square', 0.1); audioController.playTone(392, 0.14, 'square', 0.1, 0.1) },
+            leg2: () => { bed('rtype2'); audioController.playTone(392, 0.12, 'square', 0.1); audioController.playTone(523, 0.14, 'square', 0.1, 0.1) },
             // #8977 the road's own leg 2: leg 2's climb dropped two semitones —
             // the violet road announces itself in the road's register
-            leg2alt: () => { audioController.playTone(349, 0.12, 'square', 0.1); audioController.playTone(466, 0.14, 'square', 0.1, 0.1) },
+            leg2alt: () => { bed('rtype2'); audioController.playTone(349, 0.12, 'square', 0.1); audioController.playTone(466, 0.14, 'square', 0.1, 0.1) },
             p2arrive: () => { audioController.playSweep(70, 110, 0.7, 'sawtooth', 0.14); audioController.playTone(140, 0.6, 'triangle', 0.07) },
             p2open: () => audioController.playSweep(70, 150, 0.45, 'sawtooth', 0.11),
             // #2835: the salvo is the horn's punchline — three low reports in a
@@ -207,13 +213,13 @@ export default function RType() {
             // feel before you place it; every footfall thuds the floor; its
             // gape horn is the dread's, grown fat; the ricochet fan answers
             // with three heavier reports; and the death out-stays the fortress.
-            leg3: () => { audioController.playTone(330, 0.12, 'square', 0.1); audioController.playTone(415, 0.12, 'square', 0.1, 0.1); audioController.playTone(523, 0.16, 'square', 0.1, 0.2) },
+            leg3: () => { bed('rtype3'); audioController.playTone(330, 0.12, 'square', 0.1); audioController.playTone(415, 0.12, 'square', 0.1, 0.1); audioController.playTone(523, 0.16, 'square', 0.1, 0.2) },
             // #8508 the road's own call: the same climb, minor and colder —
             // the taken road's bridgehead announces the wound's own.
-            leg3alt: () => { audioController.playTone(294, 0.12, 'square', 0.1); audioController.playTone(370, 0.12, 'square', 0.1, 0.1); audioController.playTone(440, 0.16, 'square', 0.1, 0.2) },
+            leg3alt: () => { bed('rtype3'); audioController.playTone(294, 0.12, 'square', 0.1); audioController.playTone(370, 0.12, 'square', 0.1, 0.1); audioController.playTone(440, 0.16, 'square', 0.1, 0.2) },
             // #7360 the loop's voice: a climb over the leg-3 call — the fleet
             // closes ranks and the run starts hotter.
-            loopin: () => { audioController.playTone(262, 0.1, 'square', 0.1); audioController.playTone(392, 0.1, 'square', 0.1, 0.09); audioController.playTone(523, 0.1, 'square', 0.1, 0.18); audioController.playTone(659, 0.18, 'square', 0.1, 0.27) },
+            loopin: () => { bed('rtype'); audioController.playTone(262, 0.1, 'square', 0.1); audioController.playTone(392, 0.1, 'square', 0.1, 0.09); audioController.playTone(523, 0.1, 'square', 0.1, 0.18); audioController.playTone(659, 0.18, 'square', 0.1, 0.27) },
             // #11105 the loop strips the Force ("losing your force if you have
             // it"): a falling two-note under the loopin's climb — the shell's
             // own voice walking off. Seat two's is the same gesture, quieter.
@@ -526,6 +532,7 @@ export default function RType() {
             bombQ = false // #8854 the bomb is a press too
             setMode('play')
             screen = 'play'
+            bedLive.current = true // #11436 the beds are live for a real run only
             startBed() // #7730 the fight has its bed from the first tick
         }
 
@@ -535,8 +542,8 @@ export default function RType() {
             // #7730 the bed belongs to the run, not the screen it ends on:
             // taking the continue window (#7717) rides back into the fight's
             // bed; the window, the over card and the curtain each fall silent.
-            if (what === 'play') startBed()
-            else stopBed()
+            if (what === 'play') { bedLive.current = true; startBed() }
+            else { bedLive.current = false; stopBed() }
             if (what === 'over') {
                 overAt = performance.now()
                 if (gs.score > hiscore) { hiscore = gs.score; localStorage.setItem(HS_KEY, String(hiscore)) }
@@ -556,8 +563,8 @@ export default function RType() {
         // sounds it, and the run rides again from the head of the leg.
         const takeContinue = () => {
             continueRun(gs)
+            endTo('play') // #11436 the bed re-lights first, so the leg event below re-seats its bed
             drain()
-            endTo('play')
         }
 
         const stepSim = (pad, pad2 = null) => {
@@ -1293,6 +1300,7 @@ export default function RType() {
                     launchQ2 = false
                     wearQ = false // #8117
                     wearQ2 = false // #8148
+                    bedLive.current = false // #11436 a harness reset is not a live run — the beds stay dark
                     screen = 'play'
                     setMode('play')
                 },
