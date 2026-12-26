@@ -358,6 +358,52 @@ r.check('gravity L29+ holds at 1 frame/row (the NES floor, no level cap below it
     r.check('every piece fits inside the well at spawn', inBounds)
 }
 {
+    // #11468 scout: the cart's B button — counter-clockwise, the mirror of A.
+    // Same no-kicks law in both directions; each button owns its own edge.
+    const s = newGame(0, 7)
+    Object.assign(s.cur, { type: 0, rot: 0, x: 4, y: 5 }) // T in the open well
+    const r0 = s.cur.rot
+    step(s, { rotccw: true })
+    r.check('B turns counter-clockwise (rot - 1, mod states)', s.cur.rot === (r0 - 1 + SHAPES[0].length) % SHAPES[0].length, `rot ${r0}->${s.cur.rot}`)
+    const r1 = s.cur.rot
+    step(s, { rot: true })
+    r.check('A turns clockwise back (rot + 1)', s.cur.rot === (r1 + 1) % SHAPES[0].length, `rot ${r1}->${s.cur.rot}`)
+    r.check('the two turns return to the start state', s.cur.rot === r0, `rot ${s.cur.rot}`)
+    // edge law: holding B is one turn, never a repeat (its own edge)
+    Object.assign(s.cur, { type: 0, rot: 0, x: 4, y: 5 })
+    s.prevRotCcw = false
+    step(s, { rotccw: true })
+    const held = s.cur.rot
+    step(s, { rotccw: true })
+    step(s, { rotccw: true })
+    r.check('holding B is one turn, not a repeat (its own edge)', s.cur.rot === held, `rot ${held}->${s.cur.rot}`)
+    // no kicks in EITHER direction: a turn that does not fit is refused whole
+    Object.assign(s.cur, { type: 0, rot: 0, x: 4, y: 5 })
+    s.prevRotCcw = false
+    s.prevRot = false
+    for (const [rr, cc] of cellsOf(0, (0 - 1 + SHAPES[0].length) % SHAPES[0].length, 4, 5)) {
+        if (rr >= 0 && rr < ROWS && cc >= 0 && cc < COLS) s.board[rr * COLS + cc] = 1 // wall the CCW target
+    }
+    const evBefore = s.events.length
+    step(s, { rotccw: true })
+    r.check('a blocked CCW turn is refused whole (no kicks)', s.cur.rot === 0 && s.events.length === evBefore, `rot ${s.cur.rot}, events +${s.events.length - evBefore}`)
+    // O never turns either way (one state); I turns both ways (two states)
+    Object.assign(s.cur, { type: 2, rot: 0, x: 4, y: 5 })
+    s.prevRotCcw = false
+    s.prevRot = false
+    step(s, { rotccw: true })
+    step(s, { rot: true })
+    r.check('O does not turn either way (one rotation state)', s.cur.rot === 0, `rot ${s.cur.rot}`)
+    Object.assign(s.cur, { type: 5, rot: 0, x: 4, y: 5 })
+    s.board.fill(0) // the blocked-turn wall above must not touch this fixture
+    s.prevRotCcw = false
+    s.prevRot = false
+    step(s, { rotccw: true })
+    const iv = s.cur.rot
+    step(s, { rot: true })
+    r.check('I turns both ways (two states)', iv === 1 && s.cur.rot === 0, `rot ${iv}->${s.cur.rot}`)
+}
+{
     // top-out: a spawn that collides ends the game
     const s = newGame(0, 7)
     s.board.fill(1)
