@@ -109,34 +109,73 @@ export function drawSky(ctx, cityIndex, t, stars, clouds) {
         ctx.fillRect(sx - sr, y, sr * 2, 2 + i * 2.2)
     }
     ctx.restore()
-    // Lit clouds (#6891, retinted for #8190): every lobe gets a vertical
-    // gradient — a translucent sky-violet crown over a warm underside — and
-    // the bank stays sheer enough that the dusk gradient reads through it.
-    // The warm side mixes the sun's hue toward the city haze and dims with
-    // distance from the sun disc, so far banks are haze-shadow, not mud.
-    const sn = parseInt(P.sun[1].slice(1), 16)
-    const hn = parseInt(P.haze.slice(1), 16)
-    const cn = parseInt(P.sky[0].slice(1), 16)
+    // Lit clouds (#6891, retinted for #8190; seam-free for #11557): a bank is
+    // ONE union path filled with ONE vertical gradient — a sheer sky-violet
+    // crown over a sun-cream underside — so overlapping lobes cannot seam into
+    // stacked potatoes; a radial aura feathers the silhouette edge and a warm
+    // wash clipped to the bank puts the sun's light on the bank's sun side,
+    // dimming with distance from the disc so far banks stay haze-shadow.
+    const hx = (s) => parseInt(s.slice(1), 16)
+    const mix = (a, b, t) => [
+        Math.round(((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t),
+        Math.round(((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t),
+        Math.round((a & 255) * (1 - t) + (b & 255) * t),
+    ]
+    const sn = hx(P.sun[1])
+    const hn = hx(P.haze)
+    // crown: deep sky violet; underside: the sun's orange pulled a third
+    // toward the city haze — rose-lit dusk cloud, sheer enough that the sky
+    // gradient reads through it (cream read as flat taupe plateaus)
+    const crown = mix(hx(P.sky[0]), hx(P.sky[1]), 0.6)
+    const mid = mix(hx(P.sky[1]), hn, 0.45)
+    const under = mix(sn, hn, 0.3)
+    const LOBES = [
+        [0, 0, 1, 0.26],
+        [-0.55, 0.12, 0.5, 0.18],
+        [0.5, 0.14, 0.46, 0.16],
+        [-0.95, 0.2, 0.34, 0.12],
+        [0.92, 0.2, 0.3, 0.11],
+    ]
+    // one union path per pass: overlapping lobes inside a single fill cannot
+    // seam; the three concentric passes feather the silhouette edge instead
+    // of drawing it (each pass is a union, so no lobe lines anywhere)
+    const bankPath = (cx, cy, c, grow) => {
+        ctx.beginPath()
+        for (const [ox, oy, rx, ry] of LOBES) ctx.ellipse(cx + ox * c.s * grow, cy + oy * c.s * grow, rx * c.s * grow, ry * c.s * grow, 0, 0, 6.28)
+    }
+    const bankGrad = (cy, c, amul) => {
+        const lg = ctx.createLinearGradient(0, cy - c.s * 0.34, 0, cy + c.s * 0.36)
+        lg.addColorStop(0, `rgba(${crown[0]},${crown[1]},${crown[2]},${c.a * 0.5 * amul})`)
+        lg.addColorStop(0.55, `rgba(${mid[0]},${mid[1]},${mid[2]},${c.a * 0.6 * amul})`)
+        lg.addColorStop(1, `rgba(${under[0]},${under[1]},${under[2]},${c.a * 0.95 * amul})`)
+        return lg
+    }
     for (const c of clouds) {
         const cx = ((c.x * W + t * c.sp) % (W + 500)) - 250
         const cy = c.y * H * 0.7
         const lit = Math.max(0.2, Math.min(1, 1 - Math.abs(cx - sx) / (W * 0.85)))
-        const warm = 0.35 + 0.65 * lit
-        const wr = Math.round(((sn >> 16) & 255) * warm + ((hn >> 16) & 255) * (1 - warm))
-        const wg = Math.round(((sn >> 8) & 255) * warm + ((hn >> 8) & 255) * (1 - warm))
-        const wb = Math.round((sn & 255) * warm + (hn & 255) * (1 - warm))
-        const lobes = [
-            [cx, cy, c.s, c.s * 0.26],
-            [cx - c.s * 0.55, cy + c.s * 0.12, c.s * 0.5, c.s * 0.18],
-            [cx + c.s * 0.5, cy + c.s * 0.14, c.s * 0.46, c.s * 0.16],
-        ]
-        for (const [lx, ly, rx, ry] of lobes) {
-            const lg = ctx.createLinearGradient(0, ly - ry, 0, ly + ry * 1.2)
-            lg.addColorStop(0, `rgba(${(cn >> 16) & 255},${(cn >> 8) & 255},${cn & 255},${c.a * 0.8})`)
-            lg.addColorStop(1, `rgba(${wr},${wg},${wb},${c.a + 0.12})`)
-            ctx.fillStyle = lg
-            ctx.beginPath(); ctx.ellipse(lx, ly, rx, ry, 0, 0, 6.28); ctx.fill()
+        for (const [grow, amul] of [[1.22, 0.16], [1.1, 0.3], [1, 1]]) {
+            bankPath(cx, cy, c, grow)
+            ctx.fillStyle = bankGrad(cy, c, amul)
+            ctx.fill()
         }
+        // clipped interior light: warm wash from the sun disc on the bank's
+        // sun side, cool violet shadow on the far side — volume without seams
+        ctx.save(); bankPath(cx, cy, c, 1); ctx.clip()
+        const wg = ctx.createRadialGradient(sx, sy, sr * 0.4, sx, sy, W * 0.95)
+        const wa = 0.12 + 0.3 * lit
+        wg.addColorStop(0, `rgba(255,206,140,${wa})`)
+        wg.addColorStop(0.5, `rgba(255,166,104,${wa * 0.5})`)
+        wg.addColorStop(1, 'rgba(255,150,90,0)')
+        ctx.fillStyle = wg
+        ctx.fillRect(cx - c.s * 2, cy - c.s * 1.4, c.s * 4, c.s * 2.8)
+        const shx = cx + (cx >= sx ? -1 : 1) * c.s * 1.3
+        const sg2 = ctx.createRadialGradient(shx, cy, c.s * 0.1, shx, cy, c.s * 1.6)
+        sg2.addColorStop(0, `rgba(${crown[0]},${crown[1]},${crown[2]},0.3)`)
+        sg2.addColorStop(1, `rgba(${crown[0]},${crown[1]},${crown[2]},0)`)
+        ctx.fillStyle = sg2
+        ctx.fillRect(cx - c.s * 2, cy - c.s * 1.4, c.s * 4, c.s * 2.8)
+        ctx.restore()
     }
     const hz = ctx.createLinearGradient(0, GROUND - 170, 0, GROUND)
     hz.addColorStop(0, hexA(P.haze, 0)); hz.addColorStop(1, hexA(P.haze, 0.55))
