@@ -11,6 +11,10 @@ export const PAL = {
     bert: '#f88000', bertDark: '#c05000', bertFoot: '#f8d800',
     coily: '#00c850', coilyDark: '#008838', coilyBelly: '#f8e878',
     ball: '#f83800', discA: '#3858f8', discB: '#f8f8f8',
+    // Coily's cabinet entrance: his ball is purple and LARGER than the red
+    // ball's — the size gap is how the player reads "this one is Coily"
+    // before it ever hatches (#7294 scout).
+    coilyBall: '#a828c8', coilyBallHi: '#d878f8',
     ugg: '#58d8f8', wrongway: '#f85858', slick: '#202870',
     // the bonus-stage green-field (#6941): a two-green checker plate with a
     // rim, and nine critter colors that all pop against it (no green critter)
@@ -339,6 +343,35 @@ export function ballSprite(frame) {
         // lit top cap: a paler, raised ellipse reads as the 3D sphere
         if (ry > 2) {
             g.fillStyle = '#f8a878'
+            g.beginPath(); g.ellipse(cx - rx * 0.25, cy - ry * 0.4, Math.max(1, rx * 0.4), Math.max(1, ry * 0.35), 0, 0, Math.PI * 2); g.fill()
+        }
+    })
+}
+
+// Coily's ball: the same bottom-anchored boing as the red ball, but purple and
+// plainly larger (COILY_BALL_R > BALL_R) — the cabinet's entrance cue. The
+// radius ratio is a PURE model, pinned in Node by qbertcheck; this is the painter.
+export const COILY_BALL_R = 6     // larger than the red ball's 4.5 — read "Coily" at a glance
+export const COILY_BALL_W = 26
+export const COILY_BALL_H = 20
+export const COILY_BALL_BOT = 17
+export function coilyBallSprite(frame) {
+    const f = ((frame % BALL_FRAMES) + BALL_FRAMES) % BALL_FRAMES
+    const { sy, sx } = ballScale(f)
+    return sprite(`coilyball-${f}`, COILY_BALL_W, COILY_BALL_H, (g) => {
+        const cx = COILY_BALL_W / 2
+        const ry = COILY_BALL_R * sy
+        const rx = COILY_BALL_R * sx
+        const cy = COILY_BALL_BOT - ry
+        // rim: a touch darker and one px proud, so the ball has an edge
+        g.fillStyle = shade(PAL.coilyBall, 0.72)
+        g.beginPath(); g.ellipse(cx, cy, rx + 1, ry + 1, 0, 0, Math.PI * 2); g.fill()
+        // body
+        g.fillStyle = PAL.coilyBall
+        g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); g.fill()
+        // lit top cap: a paler, raised ellipse reads as the 3D sphere
+        if (ry > 2) {
+            g.fillStyle = PAL.coilyBallHi
             g.beginPath(); g.ellipse(cx - rx * 0.25, cy - ry * 0.4, Math.max(1, rx * 0.4), Math.max(1, ry * 0.35), 0, 0, Math.PI * 2); g.fill()
         }
     })

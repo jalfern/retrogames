@@ -18,7 +18,7 @@ import {
 import { plan } from '../src/games/QBert/planner.js'
 import { sfxFor, VOICED, SILENT } from '../src/games/QBert/sound.js'
 import { MUSIC } from '../src/utils/AudioController.js'
-import { COILS, coilX, coilY, discHalfW, discRy, DISC_FRAMES, DISC_RY, ballScale, BALL_FRAMES, BALL_R, bertFrame, BERT_GEO, BERT_LAND_TICKS, bertTuft, CUBE_SIDE, sideMargin, tunnelArch, TUNNEL_RAMP, BONUS_PLINTH, bonusGroundY, baseSeatY, BASE_RAMP } from '../src/games/QBert/art.js'
+import { COILS, coilX, coilY, discHalfW, discRy, DISC_FRAMES, DISC_RY, ballScale, BALL_FRAMES, BALL_R, COILY_BALL_R, COILY_BALL_W, bertFrame, BERT_GEO, BERT_LAND_TICKS, bertTuft, CUBE_SIDE, sideMargin, tunnelArch, TUNNEL_RAMP, BONUS_PLINTH, bonusGroundY, baseSeatY, BASE_RAMP } from '../src/games/QBert/art.js'
 import { PAINTERS, VAULT_FLOOR_Y } from '../src/games/QBert/reimagined.js'
 import { Report } from './lib/harness.mjs'
 import { MESSAGES, PRESS } from '../src/games/QBert/attract.js'
@@ -406,6 +406,97 @@ r.check('the apex has exactly the two down-diagonal neighbours', JSON.stringify(
         d0 = Math.min(d0, d)
     }
     r.check('each Coily drop moves strictly toward you (never wanders off), and closes to contact', closed >= 2 && !everGrew && gs.player.dying > 0, `closes=${closed} grew=${everGrew}`)
+}
+
+// --------------------------------------------- Coily's ball descent (#7294) ----
+// In the cabinet Coily does not arrive as a snake: he drops in as a purple ball
+// that bounces down the pyramid at the red ball's own 20-tick pace, hatches at
+// the bottom row of the triangle, and only then starts hopping at you. The ball
+// is lethal on contact, and a disc ride lures him off the edge in EITHER phase
+// ("Coily will jump off of the pyramid"). These pins hold that contract with
+// LITERAL numbers; the descent is made provable by pinning gs.rng to the left
+// down-cube, so the whole path is a straight line down the left edge.
+{
+    // the natural spawn: a flip produces a ball-phase Coily at the apex
+    const gs = makeGame({ seed: 5 })
+    gs.rng = () => 0
+    gs.nextSnakeAt = 1
+    clearEv(gs)
+    play(gs, { dr: true })
+    let n = 0
+    while (gs.player.hop && n++ < 60) play(gs)
+    const sn = gs.snakes[0]
+    r.check('Coily enters as a ball, not a snake: the spawn is ball-phase at the apex',
+        gs.snakes.length === 1 && sn.ball === true && sn.r === 0 && sn.c === 0,
+        `snakes=${gs.snakes.length} ball=${sn && sn.ball}`)
+
+    // the descent: one row per bounce, hatching exactly at the triangle's bottom row
+    let hatchAt = -1
+    const rows = []
+    for (let i = 0; i < 200 && hatchAt < 0; i++) {
+        clearEv(gs)                 // drop the spawn/hop ticks' stale events
+        play(gs)
+        const ev = gs.events        // this tick's events only
+        if (ev.some((e) => e.t === 'coilyball')) rows.push(sn.r)
+        if (ev.some((e) => e.t === 'coilyhatch')) hatchAt = i + 1
+    }
+    r.check('the ball drops one row per bounce, never skipping or climbing',
+        JSON.stringify(rows) === JSON.stringify([1, 2, 3, 4, 5]), JSON.stringify(rows))
+    r.check('the ball hatches at the bottom row of the triangle (row 5) — the pedestal is never entered as a ball',
+        hatchAt > 0 && sn.r === 5 && sn.ball === false, `hatchAt=${hatchAt} r=${sn.r}`)
+    // 13 entry ticks (enter=14, first decrement on the spawn tick) + 5 bounces
+    // x 20 ticks = the hatch lands exactly 113 ticks after the spawn tick.
+    r.check('the descent keeps the cabinet pace: 13 entry + 5 x 20 bounce ticks = hatch at tick 113',
+        hatchAt === 113, `hatchAt=${hatchAt}`)
+
+    // ball-phase contact is lethal, exactly like the snake it becomes
+    const g2 = makeGame({ seed: 6 })
+    g2.rng = () => 0
+    g2.snakes.push({ r: 2, c: 0, enter: 0, dropT: 1, x: cubeXY(2, 0).x, y: cubeXY(2, 0).y, ball: true })
+    Object.assign(g2.player, { r: 3, c: 0, invuln: 0 })
+    clearEv(g2)
+    play(g2)
+    const ev2 = clearEv(g2)
+    r.check("Coily's ball kills on contact — the descent is not a free pass",
+        g2.player.dying > 0 && ev2.some((e) => e.t === 'death' && e.cause === 'snake'), `dying=${g2.player.dying}`)
+
+    // ...but only on its own cube: a player beside the landing row survives
+    const g3 = makeGame({ seed: 6 })
+    g3.rng = () => 0
+    g3.snakes.push({ r: 2, c: 0, enter: 0, dropT: 1, x: cubeXY(2, 0).x, y: cubeXY(2, 0).y, ball: true })
+    Object.assign(g3.player, { r: 3, c: 2, invuln: 120 })
+    clearEv(g3)
+    play(g3)
+    r.check('the ball only kills on its own cube — a player beside the landing row survives',
+        g3.player.dying === 0 && g3.snakes[0].r === 3, `dying=${g3.player.dying} r=${g3.snakes[0] && g3.snakes[0].r}`)
+
+    // the boarding lure catches the ball phase (the disc is always a way out)
+    const g4 = makeGame({ seed: 8 })
+    g4.snakes.push({ r: 1, c: 0, enter: 0, dropT: 20, x: cubeXY(1, 0).x, y: cubeXY(1, 0).y, ball: true })
+    Object.assign(g4.player, { r: 0, c: 0, hop: null, ride: null, invuln: 0 })
+    g4.discs[0].x = W / 2
+    clearEv(g4)
+    play(g4, { ul: true })
+    let m = 0
+    while (g4.player.ride && m++ < 60) play(g4)
+    const ev4 = clearEv(g4)
+    r.check("a disc ride lures Coily mid-ball-descent (the cabinet's \"jump off the pyramid\")",
+        g4.snakes.length === 0 && ev4.some((e) => e.t === 'snakelure'), `snakes=${g4.snakes.length}`)
+
+    // the in-loop lure fires while the ball is still bouncing (dropT path)
+    const g5 = makeGame({ seed: 9 })
+    g5.snakes.push({ r: 1, c: 0, enter: 0, dropT: 1, x: cubeXY(1, 0).x, y: cubeXY(1, 0).y, ball: true })
+    Object.assign(g5.player, { r: 3, c: 2, invuln: 120, ride: { d: 0, t: 0 } })
+    clearEv(g5)
+    play(g5)
+    const ev5 = clearEv(g5)
+    r.check('the mid-ride lure fires while Coily is still a ball (not just at boarding)',
+        g5.snakes.length === 0 && ev5.some((e) => e.t === 'snakelure'), `snakes=${g5.snakes.length}`)
+
+    // the size gap is how the player reads "this one is Coily" before it hatches
+    r.check("Coily's ball reads plainly larger than the red ball (radius 6 vs 4.5, box 26 vs 22 wide)",
+        COILY_BALL_R === 6 && COILY_BALL_R > 4.5 && COILY_BALL_W === 26 && COILY_BALL_W > 22,
+        `R=${COILY_BALL_R} W=${COILY_BALL_W}`)
 }
 
 // ---------------------------------------------------- the coily spring ----

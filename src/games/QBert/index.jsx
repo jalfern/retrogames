@@ -17,12 +17,12 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { fitFill } from '../../utils/fitCanvas'
-import { makeGame, step, padDiagonals, stateHash, cubeXY, bonusXY, BONUS_FIELD, id, ROWS, CUBES, neededCubes, W, H, FIXED_DT, HOP_TICKS, TUNNEL } from './sim.js'
+import { makeGame, step, padDiagonals, stateHash, cubeXY, bonusXY, BONUS_FIELD, id, ROWS, CUBES, neededCubes, W, H, FIXED_DT, HOP_TICKS, TUNNEL, COILY_BALL_TICKS } from './sim.js'
 import { plan } from './planner.js'
 import { sfxFor } from './sound.js'
 import {
     bertFrame, BERT_LAND_TICKS, bertTuft, DISC_FRAMES, DISC_R, DISC_RY, textWidth,
-    HW, HH, BALL_FRAMES, BALL_W,
+    HW, HH, BALL_FRAMES, BALL_W, COILY_BALL_W, COILY_BALL_BOT,
 } from './art.js'
 import { PAINTERS, SKIN_IDS, skinFromLocation, rememberSkin } from './reimagined.js'
 
@@ -116,6 +116,9 @@ const QBertGame = () => {
                 // feet (the sound comes from the same event via the SFX table).
                 if (e.t === 'nope') burst(e.x, e.y + 4, PA.chrome.popBright, 4)
                 if (e.t === 'snakelure') { burst(e.x, e.y, PA.chrome.lure, 10); popups.push({ x: e.x, y: e.y - 12, msg: '+500', ttl: 60 }) }
+                // the hatch: the ball is gone, the snake is here — a purple
+                // burst in the ball's own color marks the change of rules
+                if (e.t === 'coilyhatch') { burst(e.x, e.y - 6, PA.chrome.coily, 12); shake = 6 }
                 if (e.t === 'clear') say(`ROUND ${e.level} CLEAR  +${e.bonus}`, PA.chrome.clear)
                 // the bonus green-field (#6941): the field's card, a pickup
                 // popup + sparkle per creature, and the field-clear fanfare
@@ -216,8 +219,19 @@ const QBertGame = () => {
                 ctx.drawImage(PA.slickSprite(), Math.round(sl.x - HW), Math.round(y - HH))
                 ctx.globalAlpha = 1
             }
-            // snakes
+            // snakes — the ball phase paints Coily's purple ball (the same
+            // boing cadence as the red ball, one squash per bounce); once it
+            // hatches at the bottom row it is the coil sprite again
             for (const sn of s.snakes) {
+                if (sn.ball) {
+                    // dropT counts down from COILY_BALL_TICKS and resets on the
+                    // bounce, so elapsed-since-impact drives the squash frame;
+                    // mid-drop (the entry fall) holds the round frame
+                    const bf = sn.enter > 0 ? 2 : Math.floor(((COILY_BALL_TICKS - sn.dropT) / COILY_BALL_TICKS) * BALL_FRAMES) % BALL_FRAMES
+                    const yy = sn.enter > 0 ? cubeXY(0, 0).y - HH - sn.enter * 4 : sn.y - COILY_BALL_BOT - 3
+                    ctx.drawImage(PA.coilyBallSprite(bf), Math.round(sn.x - COILY_BALL_W / 2), Math.round(yy))
+                    continue
+                }
                 const fr = Math.floor(t / 6) % 2
                 const sp = PA.coilySprite(fr)
                 const yy = sn.enter > 0 ? cubeXY(0, 0).y - HH - sn.enter * 4 : sn.y - HH - 10
