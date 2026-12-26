@@ -62,6 +62,11 @@ export const CFG = {
     jamHeat: 0.9,
     jamRounds: 6,
     jamTicks: 150,        // 5 s at 30 Hz
+    // the tail light: the pilot's six-o'clock geometry as ONE law the cockpit
+    // shares — a live bandit inside this range and behind this dot is on your
+    // tail (the warning light reads the same numbers the autopilot flies by).
+    tailRange: 220,
+    tailDot: -0.3,
     // test-only switches so the harness can prove each muscle is load-bearing
     stallOn: true,
     bulletGravity: true,
@@ -85,6 +90,30 @@ export function wrap(a) {
 const fwd = (p) => {
     const cp = Math.cos(p.pitch)
     return { x: Math.sin(p.yaw) * cp, y: Math.sin(p.pitch), z: Math.cos(p.yaw) * cp }
+}
+
+// ----------------------------------------------------------------- the tail ----
+// One pure read for the cockpit: WHO IS ASTERN. The pilot has always flown by
+// this geometry (its threatBehind); lifting it verbatim into an exported read
+// means the warning light and the autopilot can never disagree about the sky.
+// A live bandit within CFG.tailRange whose horizontal offset sits behind the
+// nose (dot against the forward vector below CFG.tailDot). Nearest wins;
+// null = the six is clear. Pure: reads state, writes nothing.
+export function tailThreat(g) {
+    const me = g.p
+    if (!me.alive) return null
+    const f2 = fwd(me)
+    let best = null, bd = 1e18
+    for (const f of g.foes) {
+        if (!f.alive) continue
+        const dx = f.x - me.x, dy = f.y - me.y, dz = f.z - me.z
+        const d = Math.hypot(dx, dy, dz)
+        if (d > CFG.tailRange) continue
+        const dot = (dx * f2.x + dz * f2.z) / (d || 1)
+        if (dot >= CFG.tailDot) continue
+        if (d < bd) { bd = d; best = f }
+    }
+    return best ? { foe: best, d: bd } : null
 }
 
 export function newGame(missionIdx = 0) {
@@ -405,13 +434,8 @@ export function pilotInput(g) {
     // from an energy surplus — at the deck, or with a bandit on the tail,
     // speed IS altitude and the answer is full throttle and a break turn.
     let throttle = me.v < 56 ? 1 : 0.85
-    const threatBehind = foes.some((f) => {
-        const d = Math.hypot(f.x - me.x, f.y - me.y, f.z - me.z)
-        if (d > 220) return false
-        const f2 = fwd(me)
-        const dot = ((f.x - me.x) * f2.x + (f.z - me.z) * f2.z) / (d || 1)
-        return dot < -0.3
-    })
+    // the same geometry the cockpit's TAIL light reads — one law, two readers
+    const threatBehind = tailThreat(g) !== null
     if (Math.abs(roll) > 0.55 && me.v > 66 && !threatBehind && me.y > g.minAlt + 60) throttle = 0.45
     if (threatBehind) { throttle = 1; roll = clamp(yawErr * 1.9 + (me.roll || 0.001) * 0.2, -1, 1) }
     if (me.y < g.minAlt + 55) throttle = Math.max(throttle, 0.95)
