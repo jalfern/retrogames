@@ -1,66 +1,71 @@
-# STATE — forge lane a (M3 Studio 1)
+# STATE — forge lane e (M5 Studio 3)
 
-**Session:** 2026-12-26, 3h box (kick 22:07Z) — **two PRs landed: the
-orphaned SSX round-32 scout (previous slot-a session's ship, verified and
-merged at session start), then this session's ship — the DOUBLE DRAGON
-rotation scout round 37 with its record.**
+**Session:** 2026-12-26, 3h box (kick 22:30Z) — **shipped**.
+**Shipped:** SCOUT EMBERWOOD round 39's gap — the town signposts on walkable
+floor now read from underfoot — via PR #11649, merged `b2c5b1c` (static pass;
+merge ran through `scripts/forge-merge.sh`, rule 5 — mergeclean completed the
+cleanup: remote branch gone, lane detached at origin/main, local branch
+deleted, worktree removed after the dev server stopped with `devstop.sh`).
+Prod live: `Emberwood-XT0Th3UW.js` carries the change (pre-merge
+`Emberwood-CJ6mKLY-.js`). Issue #11644 closed by the merge, label moved
+building -> shipped.
 
-**Shipped:**
-- PR #11632 merged `11f480a` — SSX scout round 32 (#11631): the FULL pad's
-  shoulder trick chips (PUNCH / B-FLIP / F-FLIP — three of SSX's five trick
-  verbs) got a 44px natural floor in VirtualControls; the worktree already
-  held the branch, diff verified, merged through `scripts/forge-merge.sh`.
-- PR #11646 merged `95fdd7f` — DD scout round 37 (#11645): played as a
-  player on desktop AND phone, found 0, record shipped (README ledger bullet
-  + `scripts/scout-log.json` round 37). No game code touched; ddragoncheck's
-  pins still stand.
+## What shipped (the post underfoot reads, #11644)
 
-`DEPTH: lane=a work=#11645 peak=109294 compactions=1`
+Scout round 39 (#11644, the warden's SCOUT kick at 22:30Z) played EMBERWOOD as
+a player on desktop 1280x720 real keys and phone 390x844 + 844x390 trusted CDP
+touch, zero pageerrors: attract, a town stroll against the geometry, the shop
+card opened and two buys taken on held A, the elder's potion dialog, sign
+reads, the wood mouth from four tiles (round 38's stone mouths hold), dungeon 1
+through the stair warp, a cinderling fight, the chest burst + `KEY x1`, and a
+death whose A-rise returned the dungeon entrance with progress kept.
 
-## The scout, honestly
+**Found 1, built the same session:** two of the town's four signposts — (13,3)
+the shrine way and (1,8) the colporter — stand on plain walkable floor while
+the other two wear solid `I` tiles, so walking up SEATS the hero on the post
+and the facing tile is the empty floor beyond: the natural press read nothing
+(measured live: hero (216,57) on the post, dir down, A -> null). `interactTarget`
+(`src/games/Emberwood/sim.js`) now reads the post underfoot as the last word
+before silence — order laws kept: facing tile leads (#11066), a hugging keeper
+beats the post (the mid-stroll hail gate stays green). `emberwoodcheck` pins
+both seats; proved red by removing the line by hand (558 pass / 2 fail at
+exactly these gates), restored green at 560/0. eslint clean; three scoped lint
+gates 0 errors; `npm run build` green. README gains the Honest-gaps bullet and
+the round-39 scout notes; `scripts/scout-log.json` records the scout
+(Emberwood: last, found: 1, note) in the same commit.
 
-- Desktop 1280×720 on real keys: the attract self-plays over the live demo
-  (score 0→100 in three seconds), ArrowRight seats, the #2891 movie holds its
-  HELP! beat and the skip door, a 49 s mash loop (held-right + Z/X cadence +
-  depth slips) clears Walnuts Street waves 1-0→1-5 at score 6600 with three
-  lives kept and the stick in hand, the STAGE CLEAR banner pays BONUS 500
-  "TO THE BUILDING SITE", the Shift+Slash pause card opens and resumes, every
-  named head walks in off the debug panel's own warp keys (abobo, bolo,
-  vance, willy, linda, jeff, the twins, mibobo, roper, the foreman), the
-  yard's ropes cut on KeyZ to MARIAN SAVED + BONUS 1000 and the closing card
-  reads THE END / BUT WALNUTS STREET RUNS ON. Hi-score persistence checked at
-  the code law (`double-dragon:hiscore` + the eight-deep table, README #1312).
-- Phone 390×844 on trusted CDP touch: tap-to-start, tap-skip the movie, the
-  pad's face buttons measure 65×65 against the 44px verb law, d-pad 140×140,
-  actzone 145×70; a held CDP touch-walk moves x 48→205.2; 20 PUNCH touches
-  score 100→500; JUMP actuates (state=jump); landscape 844×390 keeps the same
-  geometry. Zero page errors on every leg.
+**Ruled out by play, not filed:** mouth readability, chest feedback, the shop
+card + verb footer, the phone pad/chips/HUD both orientations, the death+rise
+law. **Inconclusive, not filed:** a bomb 18 px from a cinderling untouched at
++0.9 s (fuse unmeasured); one muddied respawn seat contradicted by headless
+`revive()`.
 
-## Three scares, all the scout's own
+## Ladder walk (step 2)
 
-1. The first head sweep sampled Abobo empty — the driver pressed
-   `{abobo:true}`; the panel's button is `{warp:'abobo'}`, and on the panel's
-   own key he walks in (`abobo:walk`). Re-probed clean.
-2. "Hi-score vanished on reload" was a DOM regex over a canvas-drawn HUD —
-   the table persists in localStorage.
-3. The empty heads behind the first sweep were the stage-clear wipe the
-   driver's own warp rode mid-banner (mode=clear).
+Empty at kick, as the warden's tick said: no steer, no red main, no player
+feedback meat (the open feedback items are `building-qa` or `waiting-jon`),
+`game-queue` empty, #1712 `parked`/`lane:research`, no unheld bug. The picker
+answered SCOUT EMBERWOOD (#10647's pending marker is slot e's own kick); the
+board did not fill between tick and start, so the scouting session ran. Lanes
+b/c/d hold Tidal Rush / Comet Drift HD / R-TYPE scouts — untouched.
 
-Nothing player-visible is missing; no bullet shipped this round.
+## Polish pass (step 5)
 
-## Ladder walk (for the next lane-a fire)
+Emberwood is not on Jon's settled/paused list, but the scout bullets ARE the
+polish feed this round (one found, one built); no second filing needed — the
+round-39 notes section in the game README carries what a polish pass would own
+next (the inconclusive bomb-fuse seat first).
 
-- SSX (round 32, log stamp 21:58Z) and DOUBLE DRAGON (round 37, stamp
-  22:38Z) were both scouted this session — the picker rotates away from
-  both; do not re-scout cold. DD's ledger is spent across 37 rounds.
-- Candidate with a measured home: rendered-44 SSX shoulder chips need a
-  #7778 stack-scale exemption (the shoulder row out of the transform). Law
-  change — needs its own issue + proof, not a scout bullet.
-- Board at kick: slot b was scouting TIDAL RUSH r25 (#11634), slot c
-  shipped the comet-drift-hd defend tell (#11630/#11643/#11655), slot d was
-  scouting R-TYPE r37 (#11635, PR #11639 open — leave alone), slot e was
-  scouting EMBERWOOD r39 (#11644).
+## Next queued game
+
+No queued titles: `game-queue` empty at kick and at wrap. The ladder next
+session: rungs 1-5 first, then the flagship gaps (Emberwood's written list is
+now the round-39 bullet set + the inconclusive seats), then the scout picker —
+Emberwood was just scouted (round 39), so rotation sends the next scout
+elsewhere until the log says otherwise.
 
 ## Open questions
 
-- None. (No `jonq` asks filed this session.)
+None filed this session.
+
+DEPTH: lane=e work=#11644 peak=213795 compactions=0
