@@ -912,6 +912,19 @@ function finishCheck(g, r) {
             // seat has crossed — P1's finish waits on P2's line, so both
             // seats' books are honest when the interlude reads them.
             if (!g.twoP || g.riders.every((q) => !q.isP || q.finished || q.dnf)) {
+                // #11423 (scout r30): the World Circuit's cut law — the
+                // original's circuit runs preliminary, semi-final and final
+                // heats and "you need a top-three finish to go through"
+                // (English Wikipedia citing the PS2 manual; tickle.io's SSX
+                // guide, checked 2026-11-11). A human seat outside the top
+                // three ends its circuit run here; the tournament never
+                // quietly rides the heats left. The final heat never cuts —
+                // there is no next heat to advance to.
+                if (g.mode === 'race' && g.heat < HEATS - 1) {
+                    const seats = [g.lastHeatPlace, g.twoP ? g.lastHeatPlace2 : null].filter((pl) => pl != null)
+                    const out = seats.find((pl) => pl > 3)
+                    if (out != null) g.cut = { heat: g.heat, place: out }
+                }
                 g.phase = 'heatEnd'; g.heatT = 0
             }
         }
@@ -1082,7 +1095,13 @@ export function step(g, inp = {}, inp2 = {}) {
         // real numbers for a beat (90 ticks) before the next heat loads.
         if (g.heatT === 241) classifyField(g)
         if (g.heatT > 331) {
-            if (g.heat >= HEATS - 1) endHeatEnd(g)
+            if (g.cut) {
+                // #11423: the cut ends the circuit run — the sheet names the
+                // heat that cut it, the way the original sent a rider home.
+                g.end = 'cut'
+                g.why = `OUT OF THE CIRCUIT — P${g.cut.place} in the ${g.cut.heat === 0 ? 'PRELIMINARY' : 'SEMI-FINAL'}; the top three go through`
+                push(g, { type: 'cut', heat: g.cut.heat, place: g.cut.place })
+            } else if (g.heat >= HEATS - 1) endHeatEnd(g)
             else loadHeat(g, g.heat + 1)
         }
         return
