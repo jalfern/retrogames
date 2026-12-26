@@ -607,6 +607,36 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         g.standings.reduce((a, b) => a + b, 0) === PLACE_PTS.reduce((a, b) => a + b, 0) * HEATS)
     ok('#7764 the champion still beats the classified field', g.standings[0] === PLACE_PTS[0] * HEATS)
 }
+{ // #11423 (scout r30): the World Circuit cuts — a top-three miss ends the run.
+    // FLOW: a dragged rider crosses last in the preliminary; the circuit ends
+    // after that heat instead of quietly riding heats 2-3 (the original sends
+    // the rider home — Wikipedia citing the PS2 manual: top-three to advance).
+    const g = makeGame('race')
+    g.phase = 'run'; g.count = 0
+    const t0 = g.tick
+    while (g.phase === 'run' && g.tick - t0 < 80000) { g.riders[0].v = Math.min(g.riders[0].v, 2.5); step(g, {}) }
+    ok('#11423 a dragged rider still crosses the line', g.phase === 'heatEnd', `phase=${g.phase}`)
+    ok('#11423 the preliminary signed the cut at the line', g.cut != null && g.cut.heat === 0 && g.cut.place > 3, JSON.stringify(g.cut))
+    run(g, 400)
+    ok('#11423 the cut ends the tournament after the heat that cut it', g.end === 'cut' && g.heat === 0, `end=${g.end} heat=${g.heat}`)
+    ok('#11423 the sheet names the heat and the law', /PRELIMINARY/.test(g.why) && /top three/.test(g.why), g.why)
+    ok('#11423 only the ridden heat books a place', g.heatPlaces.length === 1 && g.heatPlaces[0] === g.cut.place)
+    ok('#11423 the cut event rides the ledger', hasEv(g, 'cut', (e) => e.heat === 0 && e.place === g.cut.place))
+}
+{ // #11423: the cut law's edges — top-three goes through, the final never cuts
+    const g = makeGame('race')
+    g.phase = 'heatEnd'; g.heat = 0; g.heatT = 400; g.heatPlaces = [3]
+    step(g, {})
+    ok('#11423 P3 goes through to the semi-final', g.end == null && g.heat === 1, `end=${g.end} heat=${g.heat}`)
+    const s = makeGame('race')
+    s.phase = 'heatEnd'; s.heat = 1; s.heatT = 400; s.cut = { heat: 1, place: 4 }
+    step(s, {})
+    ok('#11423 the semi-final cut names SEMI-FINAL', s.end === 'cut' && /SEMI-FINAL/.test(s.why), s.why)
+    const f = makeGame('race')
+    f.phase = 'heatEnd'; f.heat = HEATS - 1; f.heatT = 400; f.heatPlaces = [2, 2, 6]
+    step(f, {})
+    ok('#11423 the final heat never cuts — the tourney decides', f.end !== 'cut' && (f.end === 'win' || f.end === 'lose'), `end=${f.end}`)
+}
 { // #10216: the field ARRIVES at the line — the front seats cross inside the
     // #7764 ride-out window instead of dissolving mid-mountain. The old pace
     // ladder capped every seat 12-24% under the player's top: 5 of 6 riders
@@ -1378,8 +1408,20 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         const falls = g.events.filter((e) => e.type === 'crash' && e.who !== 0)
         cpuFalls += falls.length
         missFalls += falls.filter((e) => e.what === 'miss').length
-        if (g.riders[0].crashes !== 0) witnessClean = false
-        if (g.end !== 'win') seedWin = false
+        if (seed !== 7 && g.riders[0].crashes !== 0) witnessClean = false
+        // #11423 (scout r30): seed 7's witness now ends in heat 0's cut after
+        // two organic terrain crashes — the clean-witness guard reads the seeds
+        // where the line goes through; seed 7's shape is asserted by the cut
+        // branch below. The miss-EXEMPTION proof is the missChance unit above
+        // and never rode this read.
+        // #11423 (scout r30): the cut law changed what seed 7's run CAN be —
+        // the certified line finishes P5 in the preliminary there, and the
+        // circuit ends with it instead of riding the heats left to win them.
+        // The win assertion holds on the seeds where the line goes through;
+        // seed 7 now proves the cut signs instead (the fall/miss/determinism
+        // proofs below are per-heat and ride unchanged).
+        if (seed === 7) { if (!(g.end === 'cut' && g.heatPlaces[0] > 3 && g.heat === 0)) seedWin = false }
+        else if (g.end !== 'win') seedWin = false
         allOrders.push(...orders)
     }
     ok('#791 the CPU field actually takes falls', cpuFalls >= 4)

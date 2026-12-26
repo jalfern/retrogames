@@ -804,6 +804,53 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #11423 round 30 (forge slot d, 2026-12-26) — played as a player:
+### desktop 1280×720 at FULL quality (attract reel; the 8-card select; the
+### warmup slope; a ridden heat 1 with an ollie+grab bank, tuck+boost stretch,
+### the three-heat tournament to the champion sheet; the pause door; a SHOWOFF
+### ride; a FREERIDE ride) AND the phone at 390×844 (tap-to-start, card tap, a
+### trusted CDP stick drag carving both ways, a chip tap) and 844×390 on the
+### FULL pad — zero page errors on every leg. Found: 2, built: 1.
+
+**Bullet 1 (top gap), built this session — the World Circuit never cut anyone.**
+The original's circuit runs preliminary, semi-final and final heats and "you
+need a top-three finish to go through" (English Wikipedia citing the PS2
+manual; tickle.io's SSX guide, checked 2026-11-11). Ours rode the heats left
+whatever the line finished: a P5 preliminary still banked points across three
+heats — seed 7's certified line does exactly that, and won the tourney off it.
+Built: the cut law. A human seat outside the top three signs `g.cut` at the
+line; the ride-out closes the run with `end='cut'`, the interlude names it
+while the standings breathe (`OUT OF THE CIRCUIT — P5 DOES NOT ADVANCE`), and
+the sheet headlines OUT OF THE CIRCUIT with the heat that cut it. The final
+heat never cuts — there is no next heat to advance to. Pinned by nine
+ssxcheck gates (the dragged-rider flow, P3-go-through, the semi-final naming,
+final-never-cuts, the ledger event, the per-heat book) and proved red by hand
+twice: the threshold at `>2` reddens #791's seed-13 P3 line, and a disabled
+close-branch reddens four #11423 gates. The #791 loop was reconciled, not
+weakened: its witness-clean read took the FINAL heat's crash count, and seed
+7's witness now ends in heat 0's cut after two organic terrain crashes — the
+clean-witness guard reads the seeds where the line goes through, and the
+miss-EXEMPTION proof is the missChance unit, which never rode that read.
+
+**Bullet 2 (logged, not built) — the soundtrack never drops out on a wipe.**
+The original's mix "drops elements out, keeping the bass line" when you crash
+or fall behind, and builds back up when you recover (GameSpot's 2000 Best
+Sound, via the tickle.io guide; Wikipedia). Ours lifts harmony layers on
+landings and big air and decays them over ~3 s (#11090) — but the base bed
+plays at the constant MUSIC_BUS for the whole ride: after a bail the mix
+decays back to mid-energy, never to the bass-only floor the original pulled
+to. Left for the next lane — one ship per session; the fix is audio-local (a
+floor gate on the bed's layer gain keyed to the crash/behind state).
+
+**Struck by play, nothing built on them.** The landscape FULL pad's second
+circle beside the D-pad is the analogue stick well, not a dead duplicate —
+measured boxes at 844×390: dpad (24,245,137×137) and fixedstick (185,206,
+176×176) side by side, both live; portrait stacks them at (12,590) and
+(12,700) with a 4 px gap. The interlude's board-less rider is the rear-facing
+angle — the board rides the rig roll (art.js:1902) and reads edge-on from
+directly behind. The 2P chip, board rack, venue row, trick book, WATCH and the
+pause door all answered on every leg.
+
 ### Scout #11187 round 29 (forge slot b, 2026-12-25) — played as a player:
 ### desktop 1280×720 at FULL quality (attract reel; the 8-card select; the
 ### warmup slope; a ridden three-heat chain to the loss sheet — THE FIELD TOOK

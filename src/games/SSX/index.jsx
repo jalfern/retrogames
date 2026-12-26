@@ -1182,6 +1182,10 @@ const SSXGame = () => {
                             .sort((a, b) => b.s - a.s || a.id - b.id)
                         setHeatEndUi({
                             heat: g.heat, place: g.lastHeatPlace,
+                            // #11423: the cut the sim signed at the line —
+                            // the interlude names it while the standings
+                            // breathe, so the sheet never lands cold.
+                            cut: g.cut ? { heat: g.cut.heat, place: g.cut.place } : null,
                             // #8650: the ride clock the player just banked —
                             // the interlude names the time, not just the place.
                             t: g.riders[0].finishT,
@@ -3141,7 +3145,7 @@ const SSXGame = () => {
                                     <span className="ml-auto tabular-nums">{row.pts}</span>
                                 </div>
                             ))}
-                            <div className="mt-2 text-[9px] tracking-widest text-cyan-200/50">{heatEndUi.heat + 1 >= HEATS ? 'THE FIELD RIDES OUT — TOURNEY DECIDES' : 'NEXT HEAT LOADING…'}</div>
+                            <div className="mt-2 text-[9px] tracking-widest text-cyan-200/50">{heatEndUi.cut ? `OUT OF THE CIRCUIT — P${heatEndUi.cut.place} DOES NOT ADVANCE` : heatEndUi.heat + 1 >= HEATS ? 'THE FIELD RIDES OUT — TOURNEY DECIDES' : 'NEXT HEAT LOADING…'}</div>
                         </div>
                     </div>
                 )}
@@ -3618,6 +3622,7 @@ const SSXGame = () => {
                             sheet speaks score-vs-target, never "champion". */}
                         {result.mode === 'showoff'
                             ? (result.end === 'win' ? 'HOUSE BEATEN' : 'TIME UP')
+                            : result.end === 'cut' ? 'OUT OF THE CIRCUIT'
                             : result.end === 'win' ? 'MOUNTAIN CHAMPION' : result.end === 'time' ? 'TIME UP' : result.end === 'done' ? 'RUN BANKED' : 'THE FIELD TOOK IT'}
                     </h2>
                     <p className="text-lg mb-3">{result.why}</p>
