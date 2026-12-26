@@ -213,9 +213,16 @@ way from where the deflection already aims.
   crosses, a clear column at one. Verified in the browser at 1280×720 with
   `__dbg.act('HIT ME')` between captures (`HP=2` / `HP=1` probed): pristine
   at four crosses, haze at two, column at one.
-- **Nothing counts the sky you have left.** The HUD gives the range to the
-  nearest bandit; after downing one of three there is no "TWO LEFT", no
-  tally, no arc of the patrol closing — the win arrives as a sudden card.
+- **CLOSED (#11230 gap 6, QA lane studio, 2026-12-25): the sky counts
+  itself.** A SKY LEFT chip sits under the FUEL chip in the HUD's right
+  column: one `✈` per bandit still flying, one `·` per one downed — the
+  house glyph style the hp chip already set (`✚` full, `·` spent). The arc
+  of the patrol closing now reads at a glance; the win card confirms what
+  the tally already told you. `syncHud` grades the DOM against `gs.foes`
+  every 80 ms, so the tally cannot drift from the sim. `dogfightplay` pins
+  it at three instants: spawn (`"✈✈"` vs 2/2 flying), mid-gunnery (DOM vs
+  the sim's own alive count after the tracers resolve), and the cleared
+  sky (no `✈` left, glyph count == foes).
 
 ## WATCH (#1637 batch 5)
 

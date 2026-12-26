@@ -106,6 +106,7 @@ async function main() {
         asi: document.getElementById('dog-asi')?.textContent,
         alt: document.getElementById('dog-alt')?.textContent,
         belt: document.getElementById('dog-belt')?.textContent,
+        sky: document.getElementById('dog-sky')?.textContent,
     }))
     const iState = await probe()
     r.check('ASI reads the sim speed', Math.abs(parseInt(inst.asi) - iState.p.v * 1.944) <= 3,
@@ -114,6 +115,12 @@ async function main() {
         `ALT ${inst.alt} vs sim ${iState.p.y.toFixed(0)}`)
     r.check('belt counter reads the sim belt', parseInt(inst.belt) === iState.p.belt,
         `belt DOM ${inst.belt} vs sim ${iState.p.belt}`)
+    // the sky tally (#11230 gap 6): one ✈ per bandit still flying, one · per
+    // one downed — the DOM must answer for the sim's own foes at the same instant
+    const skyAlive0 = iState.foes.filter((f) => f.alive).length
+    r.check('the SKY tally counts the bandits still flying',
+        inst.sky === '✈'.repeat(skyAlive0) + '·'.repeat(iState.foes.length - skyAlive0),
+        `DOM "${inst.sky}" vs sim ${skyAlive0}/${iState.foes.length}`)
 
     // ---- painted round dials (#2316) ----------------------------------------
     // The faces must carry ink, and the needles must be the sim: the ASI
@@ -226,6 +233,15 @@ async function main() {
     r.check('real leads get the Vickers firing', roundsAway > 0 || !!fired.end,
         `${roundsAway} rounds left the belt chasing bandits (end=${fired.end})`)
     r.check('the belt still balances every visible state', fired.ledger, `ledger ${fired.ledger}`)
+    // the tally tracked the kills mid-sortie (#11230 gap 6): let any tracer
+    // still in flight resolve, then grade DOM against the sim's own foes
+    await sleep(1500)
+    const skyMid = await page.evaluate(() => document.getElementById('dog-sky')?.textContent)
+    const skyMidSt = await probe()
+    const skyMidAlive = skyMidSt.foes.filter((f) => f.alive).length
+    r.check('the SKY tally tracks the kills (#11230 gap 6)',
+        skyMid === '✈'.repeat(skyMidAlive) + '·'.repeat(skyMidSt.foes.length - skyMidAlive),
+        `DOM "${skyMid}" vs sim ${skyMidAlive}/${skyMidSt.foes.length}`)
     await page.screenshot({ path: 'scripts/.shots/dog-gunnery.png' })
 
     // ---- burst discipline on screen: spray reddens the GUNS tape ----------
@@ -309,6 +325,12 @@ async function main() {
         await sleep(300)
         for (let k = 0; k < 60 && !(await page.evaluate(() => window.__dogTest.drive(60))); k++) { /* fly it */ }
         await sleep(1000) // the 900 ms accidental-tap guard
+        // the cleared sky reads as a cleared tally (#11230 gap 6): no ✈ left
+        const stW = await probe()
+        const skyWin = await page.evaluate(() => document.getElementById('dog-sky')?.textContent)
+        r.check('the SKY tally empties as the patrol falls (#11230 gap 6)',
+            !!skyWin && !skyWin.includes('✈') && skyWin.length === stW.foes.length,
+            `tally "${skyWin}" vs ${stW.foes.length} bandits downed`)
         const wc = await page.evaluate(() => document.body.textContent || '')
         r.check('a cleared patrol announces the next sky (#11205)',
             /PATROL CLEARED/.test(wc) && wc.includes('NEXT PATROL'), wc.replace(/\s+/g, ' ').slice(0, 90))
