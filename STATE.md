@@ -1,84 +1,79 @@
-# forge lane d — 2026-12-25 session (23:58Z start, 3h box; slot d / M5 Studio 2)
+# forge lane c — 2026-12-26 session (00:21Z start, 3h box; slot c / M5 Studio 1)
 
 ## What shipped
 
-**R-TYPE stage 6 — Bronco, the second road's clear (#11116, PR #11304, merged
-this session; `Closes #11116`).** The roster's LAST stage: leg 4's scroll end
-stops being a bare `stageClear` and answers with `startBronco` — the camera
-locks where the send-off ended, the field filters, the mass stations at the
-roster's home row. Route 0 never sees the door (the one call site is the taken
-road's). The door #9596 opened is earned: kill the mass (or outlast it) and
-the road clears into the finale (#7372 item 4 unchanged).
+**GRIND CITY — the crest's drop-in faces its line (#11297, PR #11302, `a08142b`, merged 00:59Z).**
+The squad shelf's slice, Jon's verbatim spec: *"one big thing you see and want to
+ride the moment you drop in, a line that links from the start to it, things to
+grind and jump along the way, and surroundings that say where you are"* — and
+*"The Crest has not been looked at yet. Look at it the same way."*
 
-- **The fight is the source's five signatures** (shmups.wiki R-Type + /Strategy,
-  "Boss: Bronco"), zero rng by construction — columns, schedules and every clock
-  are tick arithmetic on the fight's own counters: yellow trash chutes rain the
-  authored columns (chaff, any stream pops, +100); large green boxes ride a
-  wider net that INCLUDES the station's own column (invulnerable, shots pass
-  through whole, the X-dodge is the answer); the speed-up (trash gap 84→30,
-  box gap 300→120 on the elapsed clock); the shutter runs the roster's beat
-  (hide 150 → flare 30 → open 150, first flare at 90) with damage ONLY while
-  open (DOBK flesh tiers: red Helix 3, charged 2, f/l 1, vulcan 0→clank); the
-  flare's beat spits an aimed 3-fan (plug and shield eat them; no ricochet —
-  the bounce is Dobkeratops'). The give-up law: the cabinet's 3600-tick clock
-  runs out, the boss gives up, the road clears exactly as the fall would, NO
-  bonus. The send-off carries the strategy book's law: "always a bit to collect
-  before the boss" — the `bcap` is the road's last offer.
-- **Water: 12/12 honest kills on the loop AND the cap** (~350 ticks) — the
-  honest kill is the plan, the give-up the safety net. The autopilot rides
-  `broncoRow` (exported so the rig flies the same line), holds at
-  `lane.risk <= 18`, X-dodges the green boxes, never boards the mass; the
-  wing's risk field reads the rain and the flesh. Contact kills both seats
-  (`killShip` reason `bronco`; the wing's subject is the mass, not the rain —
-  its own cover fire shreds chaff first, #10195's law).
-- **Art** (`drawBronco`): chute mouths at the field top, tumbling scrap plates,
-  hazard-plated green boxes, the mass's shutter over its hot core (dark shut →
-  ember flare → hot open), the dying collapse with sink and fade. Era palette,
-  rust-umber plates over Bydo-green seams.
-- **Shell**: nine sfx voices (no silent ceremonies), the draw call, probe p6,
-  the `TO BRONCO` DebugKit fixture + the `broncoHp` knob.
-- **Proof**: rtypecheck 734/734 (44 new laws); `--mutant` 460/460 with three
-  new plants RED on named harm (shutter-blind, chaff-armored, clock-dead);
-  #8493 pins re-recorded with the stream-prove (byte-identical flight at every
-  pin tick, only the `bronco:null` key differs); browser proof on real Chrome
-  with real keys — zero pageerrors, hp 11→9 in the open window, phase cycled
-  open→hide, chaff popped; lint gates + build green. README: gap CLOSED — the
-  roster's six designs are complete.
-- **Found on the way (harness)**: main's `--mutant` was BROKEN by stage 5 — the
-  cont-leak anchor's multi-line null-list never rode `gs.dops`, so the plant
-  died at the gate on main itself. The anchor now rides the whole list (dops +
-  bronco), per its own comment's law. Lesson for future stages: a reset-list
-  anchor must span every line the list can grow.
+- **The diagnosis, measured.** A ray probe at the old seat's (340, −34) eye
+  height put **zero hits in the 90 m forward cone** — the first four seconds of
+  a no-input run showed empty horizon. The staircase ran east 10 m off the
+  seat's line and read as floor at eye height; the arch (the look page's "one
+  thing that gets real care") stood 40 m east / 34 m south, out of cone. The
+  line was always there; the drop-in faced away from it.
+- **The fix — three moves, no new area** (Jon: "More area does not count").
+  1. `CREST_SEAT` (340, −34) → **(340, 0)**, the chain's axis where all three
+     switchback climbs align on-axis; the heading law faces the climb east
+     (#10977 precedent — PARK8 joins PARK11/12/13). 2. The first five seconds
+     ride the climb: ramp1 → cap1 (rail bar over the lip ~1.6 s) → T2 → ramp2
+     → cap2 (~4 s) → the cap chain links start to **the arch at the head of
+     the climb**. 3. The surrounds: the hillside cottages the stoops belong to
+     (stucco/oxide-tile/sage — the look page's declared palette, finally
+     built), the planted verge on the terrace lips, four lamps flanking the
+     tour's close. Presentation-only under the furniture law; sim state
+     byte-identical with and without (verified).
+- **The run** (#8294 breadth law): CREST LAW in planner.js (on the crest's
+  band x 336..384 the bot holds the axis, pushes the flat, pumps the climbs;
+  silent in air/grind). Frozen `crest` stream recorded headless (seed 7,
+  stage 14, 760 ticks): z locked (max |z| 0.00), zero tumbles, one air (the
+  pour-off, 389–434), bound sit at x 384, open-loop replay hash-identical.
+  RUNS entry + grindcheck row #11297 (all measured, prove-red documented).
+  Clock law #11233 untouched: the run clock stays 2:00.
+- **Proof:** grindcheck ALL GREEN incl. the new row; lint gates 0 errors
+  (warnings pre-existing, DosShell.jsx); build ✓; recorder proves the run
+  end-to-end (`--runs crest`: 2 cameras × 12/12 subjects, 0/12 marks
+  re-seated). Pictures: before (empty horizon) / after (climb + arch) desktop
+  pairs + phone leg under `docs/art/grind-city/`.
+- **The critic gate (#7781/#9149):** the merge gate refused first — the squad
+  slice carried no verdict. The seat (lane e) was on a builder fire and the
+  warden had not kicked, so the builder lane fired the judge per the gate's
+  own instruction (`critic.mjs judge --pr --post --store`), seat recipe and
+  all: both sides recorded with the named run, verdict store-backed, gate
+  re-hashes. Fire 1 REJECTed on a pair-leg "skater animation DOWN" read the
+  same record's abs leg (after 4 > before 2) and the raw frames contradict
+  (#11149 class — the slice touches no rig byte). Re-recorded both sides
+  (fresh capture sessions = fresh evidence, #10490) and re-fired once, same
+  protocol; both verdicts reported on the PR and the issue. Fire 2 **PASS**
+  (33 calls, 16 cache hits — nothing WORSE: animation can't tell, park AFTER
+  better; target CAN'T TELL passes with the note); the gate re-hashed the
+  store record and merged.
 
 ## Handoffs and board state
 
-- **#11116 CLOSED on the merge** — the staged plan's six designs all shipped
-  (Cyst, Warship, Compiler, Bellmite, Dops Rush, Bronco). Not claimable.
-- **#11283 (ZELDA GRAVEYARD stall — lane e's filed bug)** stays the spine bug,
-  the next rung after player feedback: `plan()` returns `timeout` in the
-  GRAVEYARD (1,2); zeldacheck §2 only asserts replay consistency. Owner's
-  first moves (lane e's parked report): `dbg()` at the stall tick, then bisect
-  — prime suspect #11266's knockback.
+- **#11283 (ZELDA GRAVEYARD stall)** stays the spine bug — lane e's filed
+  issue, not claimed this session; next rung after player feedback.
 - **#11167 (the fourteenth park)** stays OPEN + `parked` — Jon's call.
-- **PR #11241 (forge/c-speedway, #11232)** stays the stuck critic gauge
-  (#11246): a hold; not merged, not resumed.
-- **PR #11277 (mini's #11273 GRIND CITY campus)** stays a WIP draft — don't
-  touch its files or branch.
-- **#11229 (my squad slice, GRIND CITY Viaduct)** stays unheld — a candidate
-  for the next session's director pass.
-- Lane notes worth keeping: CDP face-button taps need a ~90ms hold; prod asset
-  curls need `-L` (jalfern.com 308s to www.jalfern.com); CI and local builds
-  hash differently — grep the chunk for a string literal, not the hash.
+- **#11283 held by lane a** (#11273 campus is lane mini's WIP draft PR
+  #11277 — do not touch campus files).
+- heist nightly advisory-red (run 51785268692) — owner lane's per #5a;
+  skipped, not mine. main-ok green at merge time.
+- Lane e's harness notes still worth keeping: CDP face-button taps need a
+  ~90 ms hold; prod asset curls need `-L`; CI and local builds hash
+  differently — grep the chunk for a string literal, not the hash.
 
 ## Next queued
 
-- The never-dry ladder per `scripts/LANES.md`: the squad shelf is wet for lane
-  d again (#11229 unheld), otherwise player `feedback` bugs at rung 3 (#11283
-  is the known spine bug), then polish and queue work.
-- No `building` claim held at wrap — #11116 closed on the merge.
+- The never-dry ladder per `scripts/LANES.md`: rung 3 has player `feedback`
+  bugs (#11283 is the known spine bug), then polish and queue work. The
+  grind-city squad director pass is due 04:02Z (next cycle) — it can file
+  lane c's next slice.
+- No `building` claim held at wrap — #11297 closed on the merge.
 
 ## Open questions
 
-- none filed this session — lane d has no `waiting-jon` issues open.
+- none filed this session — lane c has no `waiting-jon` issues open.
 
-DEPTH: lane=d work=#11116 peak=217745 compactions=2
+DEPTH: lane=c work=#11297 peak=217312 compactions=1
