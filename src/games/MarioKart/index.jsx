@@ -427,10 +427,22 @@ export default function MarioKart() {
             ctx.save()
             ctx.beginPath(); ctx.rect(0, 0, W, PLAY_H); ctx.clip()
             const items = []
+            // #11384 stage 2 — the grid tableau. The chase projection cannot
+            // show the starting field: a kart projects below the frame inside
+            // ~234 px (sy = HORIZON + CAM_H*PP/f), and the grid band rides a
+            // curve, so the rows' lateral spread (|l| up to 366 px) throws the
+            // front rows off the sides as well — at GO the field of eight was
+            // literally invisible. The 1992 cart's answer is a frontal grid
+            // view at the start; ours is an orthographic card for the count:
+            // eight karts in two staggered columns along the band, faded out
+            // over the first 45 ticks of the race as the field launches into
+            // the projection view. Draw-only: no sim state, no stream touched.
+            const tabAge = g.phase === 'count' ? -1 : g.tick - g.karts[0].lapStart
+            const tab = tabAge < 0 ? 1 : tabAge < 45 ? 1 - tabAge / 45 : 0
             // the lightning's shrink (#11165 item 1): a struck kart's sprite
             // box takes lightShrink — the bottom stays on its ground
             // projection (sy), so the kart reads as smaller, not as floating.
-            for (const k of g.karts.slice(1)) { const sf = k.steerVis < 0 ? 0 : k.steerVis > 0 ? 2 : 1; const shrunk = k.smallT > 0 ? CFG.lightShrink : 1; items.push({ x: k.x, y: k.y, a: k.a, img: S[k.color][sf][(k.anim >> 2) & 1], w: KART.w * shrunk, h: KART.h * shrunk, o: k }) }
+            if (tab <= 0) for (const k of g.karts.slice(1)) { const sf = k.steerVis < 0 ? 0 : k.steerVis > 0 ? 2 : 1; const shrunk = k.smallT > 0 ? CFG.lightShrink : 1; items.push({ x: k.x, y: k.y, a: k.a, img: S[k.color][sf][(k.anim >> 2) & 1], w: KART.w * shrunk, h: KART.h * shrunk, o: k }) }
             // the ghost races in its own world and vanishes at its own
             // finish line — a finished phantom would freeze mid-track
             if (gGhost && !gGhost.end) {
@@ -503,6 +515,28 @@ export default function MarioKart() {
                 ctx.restore()
             }
             ctx.restore()
+            // the grid card while it lives: two staggered columns (lat ±85 at
+            // 0.55 scale), row 0 at the top of the band, the player's row at
+            // the bottom — the field of eight, seen at the start the way the
+            // cart shows it. The player's fixed chase sprite yields to it.
+            if (tab > 0) {
+                ctx.save()
+                ctx.globalAlpha = tab
+                const order = [...g.karts].sort((x, y) => x.row - y.row)
+                for (const k of order) {
+                    const depth = (k.row + 1) * CFG.gridSp
+                    // band 100..192: row 0's sprite top (ty-22) lands ON the
+                    // horizon, the last shadow stays above PLAY_H — the field
+                    // reads on the road, not floating in the sky.
+                    const ty = 100 + (depth - CFG.gridSp) * (92 / (7 * CFG.gridSp))
+                    const tx = W / 2 + (k.row % 2 ? 1 : -1) * 47
+                    ctx.fillStyle = 'rgba(0,0,0,0.25)'
+                    ctx.fillRect(tx - 11, ty - 4, 22, 5)
+                    ctx.drawImage(S[k.color][1][0], tx - 13, ty - 22, 26, 18)
+                }
+                ctx.restore()
+                return
+            }
             const P = g.karts[0]
             const tilt = P.spinT > 0 ? g.tick * 0.32 : P.steerVis * 0.18 + (P.driftT ? P.steerVis * 0.22 : 0)
             const bounce = P.offroad && P.v > 1 ? (g.tick >> 1) % 2 : 0

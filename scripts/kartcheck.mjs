@@ -1721,6 +1721,11 @@ console.log('— the driver\'s seat (#11384) —')
     check('the course select walks on to the seat (it no longer races)',
         (jsx.match(/resetTo\('driver'\)/g) || []).length >= 2,
         `${(jsx.match(/resetTo\('driver'\)/g) || []).length} walks to the seat`)
+    check('#11384 stage 2 — the grid tableau: the field of eight reads at the start',
+        /const tabAge = g\.phase === 'count' \? -1 : g\.tick - g\.karts\[0\]\.lapStart/.test(jsx)
+        && /\[\.\.\.g\.karts\]\.sort\(\(x, y\) => x\.row - y\.row\)/.test(jsx)
+        && /if \(tab <= 0\) for \(const k of g\.karts\.slice\(1\)\)/.test(jsx),
+        'count-phase grid card + fade gating (draw-only, streams untouched)')
 }
 
 console.log(`\nkartcheck: ${R.fail === 0 ? 'ALL GREEN' : R.fail + ' FAILED'}`)

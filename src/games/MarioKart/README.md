@@ -17,9 +17,9 @@
 - **Ours:** our own circuit, karts and driver. The named brief is a feel bar,
   never a model sheet.
 
-Route `/mario-kart`. A 5-lap GP against four CPU karts on one SNES-styled
-circuit, drawn at 256×224. The player starts LAST (row 4) — the whole race
-is the overtake. X/↑ gas, S/↓ brake, ←→ steer, R/C drift, Z/Space item;
+Route `/mario-kart`. A 5-lap GP against seven CPU karts across three
+SNES-styled circuits, drawn at 256×224. The player starts LAST (row 7 of
+eight) — the whole race is the overtake. X/↑ gas, S/↓ brake, ←→ steer, R/C drift, Z/Space item;
 hold X through the countdown for the rocket start (#7018).
 
 ## The files
@@ -229,8 +229,50 @@ a phone tap on a card races THAT driver. The card face IS the driver: the
 kart sprite in its road colours (ONE palette table — `DRIVER_COLORS`,
 art.js — paints both the bank and the card) over two stat bars: TOP (the
 road cap the class rides) and ACC (the engine it brings), normalized over
-the roster's own span. The field stays FIVE karts — the eight-racer FIELD
-and the ITEM_TABLES extension for places 6-8 are stage 2 of #11384.
+the roster's own span.
+
+### The field of eight (stage 2)
+
+The player rides row 7 — LAST, the whole race is the overtake — and the
+grid fields the WHOLE rest of the roster, rows 0-6 in order. Grid geometry
+is a law, not a vibe: rows `CFG.gridSp` = 60 px apart by ARC LENGTH (the
+old segment-count approximation mis-landed rows wherever segments ran
+uneven — it dodged MARIO's slick column by accident), alternating columns
+at lat ±85. The footprint is audited from the real `makeGame` positions on
+all three circuits by `kartcheck`: no row within 48 px of a slick (the
+slick law kills a v>1 kart inside 36), within 66 px of a box (a free item
+at GO), inside a dash panel band ±10 (a free boost at GO — the rocket
+law's spirit, #7018), or BEHIND a slick in its narrow column (it crosses
+the stain at launch and spins at GO). Prove-red: the old 118 px spacing
+lands rows on the DONUT panel (4323-4433), the GHOST panel (4129-4239)
+and behind the MARIO slick column (4717) — and the autopilot loses MARIO
+from P6. The chase projection itself cannot show a grid on a curve (a kart
+projects below the frame inside ~234 px and |l| up to 366 px throws the
+front rows off the sides — at GO the field was literally invisible), so
+the count phase wears a frontal **grid tableau** (#11384 stage 2, the
+1992 cart's own answer): an orthographic card, two staggered columns,
+eight karts by row, faded out over the first 45 race ticks as the field
+launches into the projection view — draw-only, no sim state, no stream
+touched. The eight-row end card runs at 8 px pitch (96..152) with GHOST
+and the tap prompt dropped to 162/172 — the old five-row geometry walked
+the last row straight into them.
+
+`ITEM_TABLES` grows 6-8 and never touches 1-5 — the proven cycles stand
+(the append law's spirit: a re-pinned stream, not a re-rolled one). The
+back tier climbs: the arsenal (redshell/star/lightning/feather) runs 4/7
+at 5th and 6th, 5/7 at 7th, 6/7 at 8th; mushroom leads EVERY cycle; no
+banana, ever, in the back. LIGHTNING rides only 5th (the proven table)
+and the very back: the first design put it in every back-tier table and
+the MARIO GP went RED under the weapon storm (the shrink-storm at triple
+the certified era's frequency — `kartcheck`'s win gate caught it, the
+same gate that caught #197). The measured design wins all six races
+(three GPs, with and without boxes). The knock-on: the planner had been
+eating every oil stain on MARIO (a solo run spun a dozen times) and
+eight-deep traffic left no margin to absorb it — it now steps around
+stains the way it steps around peels, and MARIO slack flipped from lose
+to win. The CC-ladder run carries the centerline law for the same
+reason: row 7 sits on a curve, and without the steer the FASTER class
+digs into the kerb first — the surface cap, not the engine, reads slower.
 
 ## Gates
 
@@ -239,8 +281,13 @@ and the ITEM_TABLES extension for places 6-8 are stage 2 of #11384.
   the rules block (#7018 rocket, spin/banana/boost, the mini-turbo section
   above, the hop section, the red shell, starman and lightning sections),
   the driver's seat (#11384 — the roster of eight, the weight-class bounds
-  and extremes, the grid laws, each class's staged feel, the baseTop/acc/
-  cpuInput laws, and the seat's chrome + flow pins), art palette
+  and extremes, the grid laws (eight karts, row 7, place 8, the full
+  rival roster), the footprint audit on all three circuits (slick/box/
+  panel/crossing margins, prove-red at the old 118 px spacing), the
+  back-of-grid stage bracketing places 5-8 (the proven cycle re-pinned
+  and the back tier's climb, density never inverting), each class's
+  staged feel, the baseTop/acc/cpuInput laws, the CC ladder's
+  centerline law, and the seat's chrome + flow pins), art palette
   pins, determinism. `--mutate` must go red.
 - The renderer half (spark ramp + chirp recipe) is pinned by regex on
   `index.jsx` — the headless sim cannot hear or see.
@@ -292,11 +339,16 @@ and the ITEM_TABLES extension for places 6-8 are stage 2 of #11384.
   course-select screen (arrows/1/2/3, or a phone tap on a card; the cards
   shrink to fit the 256px portrait cabinet). The same autopilot wins all
   three circuits and `kartcheck` audits all three by the same laws; the
-  streams re-pinned once with the driver's seat (#11384 — the default
-  grid's rivals changed, Daisy out / Luigi in; the player's physics never
-  moved): MARIO `514e1617` (win 1:08.73, zero-box slack 1:05.32
-  `8dbadeff`), DONUT `cb8a360d` (win 1:07.25), and Ghost Valley
-  `41f718f3` (win 1:02.98 — slack with zero item boxes 1:02.52). Ghost
+  streams re-pinned twice — once with the driver's seat (#11384 stage 1 —
+  the default grid's rivals changed, Daisy out / Luigi in) and once with
+  the field of eight (#11384 stage 2 — seven rivals instead of four, the
+  planner learned to steer around oil stains, and the back-tier item
+  tables changed): MARIO `953a9103` (win 1:04.87, zero-box slack
+  1:04.42), DONUT `ace0d5af` (win 1:05.82, slack 1:05.10), and Ghost
+  Valley `28f29647` (win 0:57.92 — slack with zero item boxes 0:57.35).
+  The stain-steering planner is FASTER than the certified line it
+  replaced (MARIO 1:08.73 → 1:04.87) — dodging the oil is worth about
+  four seconds a race. Ghost
   Valley is a flat-out course (every corner
   inside the min-radius-200 law), so its slicks ride the MEASURED
   CPU-vs-player line bands — two on the conservative centerline hug, two
@@ -304,13 +356,16 @@ and the ITEM_TABLES extension for places 6-8 are stage 2 of #11384.
   cup ladder's remaining courses (Bowser Castle 1's zippers/ramps/Thwomps
   are mechanic-heavy — a later stage), Ghost Valley's fog and Boo sprites,
   per-course sky and tunes, and Rainbow Road.
-- **Five racers and no driver choice** (scout round 1) — **partially closed
-  by #11384**: the cart's eight drivers ship behind a select screen with
-  weight-class stats (see "The driver's seat" above) — DAISY is off the
-  roster (not on the 1992 cart's eight; her palette stays in the bank).
-  What still waits: the eight-racer FIELD — ours fields five (player + four
-  rivals) and the item tables key places 1-5; stage 2 of #11384 extends the
-  field and the tables for places 6-8.
+- ~~**Five racers and no driver choice**~~ **CLOSED by #11384 (both
+  stages)**: the cart's eight drivers ship behind a select screen with
+  weight-class stats, and the FIELD fields all eight racers — the player
+  starts LAST (row 7), the rivals row 0-6 in roster order, the grid rows
+  60 px apart by arc length with the footprint audited clear of every
+  slick, box and dash panel on all three circuits, and the item tables
+  extend to places 6-8 (the back tier climbs; lightning rides only the
+  proven 5th and the very back — see "The driver's seat" above). DAISY
+  stays off the roster (not on the 1992 cart's eight; her palette stays
+  in the bank, unused).
 - **GP only** (scout round 1): no TIME TRIAL with per-course records (the
   original shows the top five), no two-player MATCH RACE / split screen (Jon's
   ruling: a desktop keyboard option), no BATTLE mode (balloons).
