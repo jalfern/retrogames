@@ -1817,6 +1817,68 @@ export function buildSpeedwayLine(scene) {
     return mesh
 }
 
+export function buildCrestLine(scene) {
+    // #11373 — THE CREST's own line, not a suggestion: one continuous ribbon
+    // that LINKS FROM THE DROP-IN ACROSS THE WHOLE PARK. The seat's apron
+    // east along the chain's axis (z 0 — all three switchback climbs align
+    // on-axis there, #11297), up each climb's smoothstep, over each cap's
+    // lip, across the crest green under the arch, and out at the green's
+    // east lip — the line the card's run actually rides, painted on it. The
+    // pour past the lip is the run's bail face, not the line: the mesh's
+    // 0.8 m chords cut ~0.5 m off that 0.6 m drop, so a seated ribbon would
+    // sink into it — the paint ends where the ridden line ends. Seated by
+    // the mesh's own groundHeightAt law end to end (the #11352 ribbon law),
+    // so it reads ON the ground it rides: apron, ramp, cap, green. Worn
+    // ochre-gold, the hillside street's dust hue — distinct from the oval's
+    // red, at home on the cream stone. Presentation only: the sim never
+    // sees a byte, the census never counts it.
+    const W = 1.2                    // stripe width in metres, constant along the line
+    const DY = 0.05                  // seat height over the stone (the mesh is pure groundHeightAt)
+    const pts = []
+    // the chain's axis: 0.5 m stations from the apron's west lip (338.5) to
+    // the green's east lip (382.0) — every climb, cap and the arch's span get
+    // their own stations, so the ribbon shades with each surface's slope
+    for (let i = 0; i <= 87; i++) pts.push([338.5 + i * 0.5, 0])
+    const SEGS = pts.length - 1
+    const pos = [], nor = [], col = [], idx = []
+    for (let i = 0; i <= SEGS; i++) {
+        const [px, pz] = pts[i]
+        const [qx, qz] = pts[Math.min(i + 1, SEGS)]
+        const [ox, oz] = pts[Math.max(i - 1, 0)]
+        const tx = qx - ox, tz = qz - oz               // the plan tangent
+        const L = Math.hypot(tx, tz) || 1
+        const nx = tz / L, nz = -tx / L                     // the plan normal
+        const wear = 0.86 + 0.28 * h2(i, 23)                // paint worn station to station
+        for (const s of [-1, 1]) {
+            const x = px + nx * (W / 2) * s, z = pz + nz * (W / 2) * s
+            // the mesh's own analytic normal law (#8161 shape), tight e
+            const e = 0.12
+            const gx = (groundHeightAt(x + e, z) - groundHeightAt(x - e, z)) / (2 * e)
+            const gz = (groundHeightAt(x, z + e) - groundHeightAt(x, z - e)) / (2 * e)
+            const nl = Math.hypot(gx, 1, gz)
+            pos.push(x, groundHeightAt(x, z) + DY, z)
+            nor.push(-gx / nl, 1 / nl, -gz / nl)
+            col.push(0.78 * wear, 0.5 * wear, 0.12 * wear)
+        }
+        if (i < SEGS) {
+            const k = i * 2
+            // wound UP (#8519's law on this ribbon): the visible top face is
+            // front-facing and shades with the up normals — wound down, the
+            // top is the back face, the normal flips under the floor and the
+            // stripe shades ambient-only (a captured brick, not a red).
+            idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3)
+        }
+    }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+    geo.setIndex(idx)
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))
+    scene.add(mesh)
+    return mesh
+}
+
 export function buildPark(scene) {
     const N = Math.ceil((RANGE * 2) / STEP)
     // #8161 — THE DISTRICT BECOMES REAL TERRAIN: the grid's x span runs east
@@ -7173,6 +7235,122 @@ export function buildCity(scene) {
             glow.position.set(374.2, gy + 3.38, lz)
             pole.castShadow = true
             g.add(pole, head, glow)
+        }
+    }
+    // ── #11373 — THE CREST WEARS ITS CROWD AND ITS HORIZON: what the drop-in's
+    // first five seconds show, and the city the morning haze leaves behind the
+    // park. The look verdict read a hazy flat apron with one gate, two sheds
+    // and two lamps — the horizon empty, no crowd, no trees. This block answers
+    // each named gap in the hillside's own dialect: THE CROWD AT THE DROP-IN
+    // (six standers flanking the line's start on the apron's own shelf — the
+    // roll-off's first five seconds now watch a line with people on it), THE
+    // START (a chalk decal across the apron where the seat stands, four cones
+    // flanking the ribbon's first stations and two stone bollards marking the
+    // drop-in itself — the line's start kit, the speedway's gantry spoken in
+    // the crest's stone), THE CROWD AT THE ARCH (three standers outside the
+    // piers watching the line's close), THE MARGIN'S TREES (six on the margin
+    // flat behind the planted verge — the verdict's missing canopy, the
+    // street's own green edge), and THE HORIZON'S CITY (a band of bleached
+    // morning masses running north-east beyond the footprint — the empty
+    // horizon filled the way the speedway's south band fills its own: the
+    // space between park and horizon is never empty). Presentation only: the
+    // sim never sees a byte; every prop seated through groundHeightAt and
+    // clear of the ridden line (the crowd and cones off the ribbon's ±0.6 m,
+    // the trees on the margin flat past the verge's own fade).
+    {
+        // (1) the crowd at the drop-in — six standers on the apron's shelf
+        const figMat = STANDER_LOOKS
+        // flanking the first climb on the cap's shelf — close enough to the
+        // seat that the drop-in's own frame reads them mid-ground, off the
+        // ramp's ridden band (z ±10) and clear of the ribbon's ±0.6 m
+        const CROWD0 = [
+            [350.0, 10.5, Math.PI], [353.0, 12.5, Math.PI], [347.5, 12.8, Math.PI],
+            [350.0, -10.5, 0], [353.0, -12.5, 0], [347.5, -12.8, 0],
+        ]
+        for (let i = 0; i < CROWD0.length; i++) {
+            const [fx, fz, ry] = CROWD0[i]
+            const fig = buildFigure(figMat[i % figMat.length])
+            fig.thighL.rotation.x = -0.06
+            fig.kneeL.rotation.x = 0.1
+            fig.head.rotation.y = (i % 2 ? 0.25 : -0.25)
+            fig.g.position.set(fx, groundHeightAt(fx, fz), fz)   // the apron's own shelf
+            fig.g.rotation.y = ry                                  // turned toward the line they watch
+            g.add(fig.g)
+        }
+        // (2) the start kit — chalk decal, cones and bollards on the apron
+        const chalk = new THREE.MeshStandardMaterial({ color: 0xe8e4d8, roughness: 0.9, metalness: 0 })
+        const coneMat = new THREE.MeshStandardMaterial({ color: 0xc85a28, roughness: 0.8, metalness: 0.05 })
+        const stone = new THREE.MeshStandardMaterial({ color: 0xcfc6b4, roughness: 0.9, metalness: 0.02 })
+        const gy0 = groundHeightAt(340.6, 0)
+        const decal = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.02, 4.6), chalk)
+        decal.position.set(340.6, gy0 + 0.02, 0)
+        g.add(decal)
+        for (const [cx, cz] of [[343.0, 1.9], [343.0, -1.9], [345.5, 1.9], [345.5, -1.9]]) {
+            const cone = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.6, 8), coneMat)
+            cone.position.set(cx, groundHeightAt(cx, cz) + 0.3, cz)
+            const foot = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.05, 0.42), coneMat)
+            foot.position.set(cx, groundHeightAt(cx, cz) + 0.025, cz)
+            cone.castShadow = true
+            g.add(cone, foot)
+        }
+        for (const bz of [-2.4, 2.4]) {
+            const by = groundHeightAt(339.8, bz)
+            const bol = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.55, 0.22), stone)
+            bol.position.set(339.8, by + 0.275, bz)
+            const capB = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.08, 0.3), stone)
+            capB.position.set(339.8, by + 0.59, bz)
+            bol.castShadow = true
+            g.add(bol, capB)
+        }
+        // (3) the crowd at the arch — three standers outside the piers
+        const CROWD1 = [[378.2, 7.2, Math.PI], [377.0, -7.0, 0], [379.4, -9.2, 0]]
+        for (let i = 0; i < CROWD1.length; i++) {
+            const [fx, fz, ry] = CROWD1[i]
+            const fig = buildFigure(figMat[(i + 3) % figMat.length])
+            fig.thighL.rotation.x = -0.05
+            fig.kneeL.rotation.x = 0.08
+            fig.head.rotation.y = (i % 2 ? -0.3 : 0.3)
+            fig.g.position.set(fx, groundHeightAt(fx, fz), fz)   // the crest green's own top
+            fig.g.rotation.y = ry
+            g.add(fig.g)
+        }
+        // (4) the margin's trees — six on the margin flat behind the verge
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 0.95 })
+        const leafMats = TREE_HUES.map((h) => new THREE.MeshStandardMaterial({ color: h, roughness: 0.9 }))
+        const TREES = [[350, -48.8], [362, -48.8], [374, -48.8], [350, 48.8], [362, 48.8], [374, 48.8]]
+        TREES.forEach(([tx, tz], ti) => {
+            const grp = new THREE.Group()
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.17, 1.7, 6), trunkMat)
+            trunk.position.y = 0.85
+            const c1 = new THREE.Mesh(new THREE.IcosahedronGeometry(1.05, 1), leafMats[ti % 4])
+            c1.position.y = 2.1
+            const c2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.72, 1), leafMats[ti % 4])
+            c2.position.set(0.4, 2.7, 0.2)
+            const c3 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 1), leafMats[(ti + 1) % 4])
+            c3.position.set(-0.45, 2.4, -0.3)
+            trunk.castShadow = c1.castShadow = true
+            grp.position.set(tx, groundHeightAt(tx, tz), tz)
+            grp.rotation.y = h2(ti, 47) * Math.PI
+            grp.scale.setScalar(0.9 + h2(ti, 48) * 0.4)
+            grp.add(trunk, c1, c2, c3)
+            g.add(grp)
+        })
+        // (5) the horizon's city — bleached morning masses north-east beyond
+        // the footprint: the band the drop-in's left horizon and the run's
+        // north horizon read, base-seated on the margin's own flat 0
+        const hazeMat = new THREE.MeshLambertMaterial({ color: 0xd2d7d4 })
+        for (let i = 0; i < 22; i++) {
+            const h = 4 + Math.pow(h2(i, 411), 1.5) * 18
+            const wx = 344 + (i / 21) * 142 + (h2(i, 412) - 0.5) * 6
+            const wz = -56 - (i / 21) * 24 - h2(i, 413) * 8
+            const m = new THREE.Mesh(new THREE.BoxGeometry(4 + h2(i, 414) * 9, h, 4 + h2(i, 415) * 6), hazeMat)
+            m.position.set(wx, groundHeightAt(wx, wz) + h / 2, wz)
+            g.add(m)
+            if (h > 14 && h2(i, 416) < 0.4) {
+                const mast = new THREE.Mesh(new THREE.BoxGeometry(0.3, 6, 0.3), hazeMat)
+                mast.position.set(wx, groundHeightAt(wx, wz) + h + 3, wz)
+                g.add(mast)
+            }
         }
     }
     // ── #10921 — THE SPEEDWAY'S START GATE: the one structure in the game
