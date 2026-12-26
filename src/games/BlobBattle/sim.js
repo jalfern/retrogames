@@ -9,8 +9,9 @@
 //     re-pops — every pop after the first in one cascade is a chain step
 //   - attack = (chain - 1) + one extra row per 4 beyond a group's first four;
 //     grey rows with one hole each queue against the rival
-//   - clearing anything while incoming garbage is QUEUED counters it: the queue
-//     is nullified and your own attack still goes
+//   - the offset law (#11553): garbage offsets garbage — a cascade's attack
+//     cancels queued rows one-for-one (earliest-sent rows survive, newest
+//     cancelled), the surplus still rains, the queue remainder lands
 //   - a blocked spawn or a garbage shove with nowhere to go tops the well out;
 //     first to 2 rounds wins the match
 //   - gravity rises with the round index (the arcade's mounting pressure)
@@ -245,12 +246,24 @@ function afterPop(w, seat, ev) {
 
 // end of one cascade: score the attack, settle incoming, respawn.
 function finishCascade(w, seat, hadClears, ev) {
-    w._toSend = hadClears ? Math.max(0, w.chain - 1) + w.sizeExtras : 0
-    if (hadClears && w.pending > 0) {
-        ev.push({ t: 'counter', seat, rows: w.pending })
-        w.pending = 0
-        w.holes = []
-    } else if (!hadClears && w.pending > 0) {
+    const attack = hadClears ? Math.max(0, w.chain - 1) + w.sizeExtras : 0
+    // the offset law (#11553) — garbage offsets garbage, the 1991 cabinet's
+    // versus rule: the cascade's attack cancels queued incoming rows one-for-
+    // one (earliest-sent rows survive, the newest are cancelled), the surplus
+    // still rains on the rival, and the queue remainder lands after its
+    // warning beat. A chain-1 single (attack 0) cancels nothing: the queue
+    // survives whenever the attack cannot cover it, so the economy is real in
+    // both directions — rows land when you cannot chain, COUNTER scales with
+    // chain depth instead of wiping the whole queue.
+    let cancelled = 0
+    if (attack > 0 && w.pending > 0) {
+        cancelled = Math.min(attack, w.pending)
+        w.pending -= cancelled
+        w.holes = w.holes.slice(0, w.pending)
+        ev.push({ t: 'counter', seat, rows: cancelled })
+    }
+    w._toSend = attack - cancelled
+    if (w.pending > 0) {
         w.phase = 'land'
         w.phaseT = LAND_FRAMES
         w.chain = 0; w.sizeExtras = 0; w.clearedThisCascade = 0
@@ -264,14 +277,18 @@ function finishCascade(w, seat, hadClears, ev) {
 function applyGarbage(w, seat, ev) {
     const shift = w.pending
     if (shift <= 0) return
-    // push the stack up by `shift`: new[r] = old[r + shift], walked bottom-up
-    for (let r = ROWS - 1 - shift; r >= 0; r--) {
+    // push the stack up by `shift`: new[r] = old[r + shift], walked TOP-down
+    // so each source row is read before it is overwritten. The old bottom-up
+    // walk (#11553 found it when the offset law made landings common) smeared
+    // the old bottom row over the whole well — every landing was a board
+    // corruption that topped the well out a few ticks later.
+    for (let r = 0; r <= ROWS - 1 - shift; r++) {
         for (let c = 0; c < COLS; c++) w.board[idx(r, c)] = w.board[idx(r + shift, c)]
     }
     for (let r = ROWS - shift; r < ROWS; r++) for (let c = 0; c < COLS; c++) w.board[idx(r, c)] = GARBAGE
     for (let i = 0; i < shift; i++) w.board[idx(ROWS - 1 - i, w.holes[i] || 0)] = 0
     w.slide = []
-    for (let r = ROWS - 1 - shift; r >= 0; r--) {
+    for (let r = 0; r <= ROWS - 1 - shift; r++) {
         for (let c = 0; c < COLS; c++) if (w.board[idx(r, c)]) w.slide.push({ r, c, dy: shift })
     }
     ev.push({ t: 'garbage', seat, rows: shift })

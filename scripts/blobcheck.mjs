@@ -84,14 +84,15 @@ console.log('rules — groups, chains, attacks, counter, garbage')
     void rival
 }
 {
-    // counter: garbage queued, then a clear -> incoming nullified, own attack sent
+    // the offset law (#11553) — garbage offsets garbage: a cascade's attack
+    // cancels queued rows one-for-one, the surplus rains, the remainder lands.
+    // Setup: 3 rows queued; a ten-orb single pop earns attack 1 (chain 1 +
+    // one size extra) -> exactly 1 row countered, the other 2 land.
     const s = newGame(11, 1)
     const w = s.wells[0]
     w.board.fill(0)
     for (let c = 0; c < COLS; c++) { w.board[idx(11, c)] = GARBAGE; w.board[idx(10, c)] = 2 }
-    w.board[idx(10, 2)] = GARBAGE // carve the queue's hole pattern not needed here
-    w.board[idx(9, 2)] = 2; w.board[idx(9, 3)] = 2; w.board[idx(10, 3)] = 2
-    w.board[idx(10, 2)] = 2
+    w.board[idx(9, 2)] = 2; w.board[idx(9, 3)] = 2
     w.pending = 3
     w.holes = [0, 1, 2]
     w.cur = { x: 2, y: 0, rot: 0, c1: 2, c2: 2 }
@@ -100,8 +101,52 @@ console.log('rules — groups, chains, attacks, counter, garbage')
         step(s, [{ drop: t === 8 }])
         while (s.events.length) { const e = s.events.shift(); if (e.seat === 0 || e.t === 'counter' || e.t === 'garbage') ev.push(e.t + (e.rows !== undefined ? e.rows : '')) }
     }
-    ok(ev.some((x) => x === 'counter3'), 'clearing while 3 rows are queued fires COUNTER and wipes them')
-    ok(!ev.some((x) => x.startsWith('garbage')), 'countered garbage never lands')
+    ok(ev.some((x) => x === 'counter1'), 'the offset prices the defence: a 1-row attack counters exactly 1 of the 3 queued rows')
+    ok(ev.some((x) => x === 'garbage2'), 'the queue remainder lands — the headline mechanic is real in play')
+    ok(w.pending === 0, 'the landed queue empties')
+    ok(w.board[idx(11, 0)] === 0 && w.board[idx(11, 1)] === GARBAGE, 'the earliest-sent row lands at the bottom with its hole punched')
+    ok(w.board[idx(10, 1)] === 0 && w.board[idx(10, 0)] === GARBAGE, 'the second row keeps its own hole (holes stay paired to their rows)')
+}
+{
+    // full offset + surplus: a twelve-orb single pop earns attack 2 against
+    // 1 queued row — the row is countered whole and the surplus still rains.
+    const s = newGame(12, 1)
+    const w = s.wells[0], rival = s.wells[1]
+    w.board.fill(0)
+    for (let c = 0; c < COLS; c++) w.board[idx(11, c)] = 1
+    for (let c = 0; c < 4; c++) w.board[idx(10, c)] = 1
+    w.pending = 1
+    w.holes = [2]
+    w.cur = { x: 4, y: 0, rot: 0, c1: 1, c2: 1 }
+    const ev = []
+    for (let t = 0; t < 200; t++) {
+        step(s, [{ drop: t === 8 }])
+        while (s.events.length) { const e = s.events.shift(); if (e.seat === 0 || e.t === 'counter' || e.t === 'garbage' || e.t === 'send') ev.push(e.t + (e.rows !== undefined ? e.rows : '')) }
+    }
+    ok(ev.some((x) => x === 'counter1'), 'the bigger attack counters the queued row whole')
+    ok(rival.pending === 1 && rival.holes.length === 1, 'the surplus attack still rains: 1 row queues against the rival')
+    ok(!ev.some((x) => x.startsWith('garbage')), 'a fully offset queue never lands')
+}
+{
+    // a chain-1 single (attack 0) cancels nothing — the whole queue lands.
+    // The old all-or-nothing counter wiped it for free; the offset law prices
+    // the defence at exactly the attack earned.
+    const s = newGame(13, 1)
+    const w = s.wells[0]
+    w.board.fill(0)
+    for (let c = 0; c < 3; c++) w.board[idx(11, c)] = 1
+    w.pending = 2
+    w.holes = [3, 4]
+    w.cur = { x: 3, y: 0, rot: 0, c1: 1, c2: 1 }
+    const ev = []
+    for (let t = 0; t < 200; t++) {
+        step(s, [{ drop: t === 8 }])
+        while (s.events.length) { const e = s.events.shift(); if (e.seat === 0 || e.t === 'counter' || e.t === 'garbage') ev.push(e.t + (e.rows !== undefined ? e.rows : '')) }
+    }
+    ok(!ev.some((x) => x.startsWith('counter')), 'a single pop sends no attack and counters nothing')
+    ok(ev.some((x) => x === 'garbage2'), 'the whole queue lands after the warning beat')
+    ok(w.board[idx(11, 3)] === 0 && w.board[idx(10, 4)] === 0, 'the landed rows keep their punched holes')
+    ok(w.board[idx(11, 0)] === GARBAGE && w.board[idx(10, 0)] === GARBAGE, 'the landed rows are grey')
 }
 {
     // garbage lands when nothing is cleared: stack rises, bottom rows are grey
@@ -121,6 +166,30 @@ console.log('rules — groups, chains, attacks, counter, garbage')
     ok(landed === 2, 'queued garbage lands after its warning beat')
     ok(w.board[idx(11, 3)] === GARBAGE || w.board[idx(11, 5)] === 0, 'landed rows are grey with a punched hole')
     ok(w.board[idx(11, 3)] === GARBAGE && w.board[idx(9, 3)] === 4, 'the stack rode up on top of the garbage')
+}
+{
+    // the landing must not SMEAR (#11553): a varied stack rides up whole.
+    // The old bottom-up walk overwrote each source row before it was read —
+    // every landing copied the old bottom row over the whole well and topped
+    // it out a few ticks later. The offset law made landings common enough
+    // to surface it; this block is load-bearing against the old walk.
+    const s = newGame(14, 1)
+    const w = s.wells[0]
+    w.board.fill(0)
+    w.board[idx(11, 0)] = 1; w.board[idx(11, 1)] = 2
+    w.board[idx(10, 2)] = 3
+    w.board[idx(9, 4)] = 4
+    w.pending = 2
+    w.holes = [5, 4]
+    w.cur = null
+    w.phase = 'land'
+    w.phaseT = 2
+    for (let t = 0; t < 6; t++) step(s, [{}, {}])
+    ok(w.board[idx(9, 0)] === 1 && w.board[idx(9, 1)] === 2, 'the bottom row rides up two rows, cell for cell')
+    ok(w.board[idx(8, 2)] === 3 && w.board[idx(7, 4)] === 4, 'the floating orbs ride up too — no smear')
+    ok(w.board[idx(0, 0)] === 0 && w.board[idx(6, 3)] === 0, 'the well above the stack stays empty')
+    ok(w.board[idx(11, 5)] === 0 && w.board[idx(10, 4)] === 0, 'the two landed rows keep their punched holes')
+    ok(w.board[idx(11, 0)] === GARBAGE && w.board[idx(10, 2)] === GARBAGE, 'the landed rows are grey')
 }
 
 console.log('match — rounds and a winner')
