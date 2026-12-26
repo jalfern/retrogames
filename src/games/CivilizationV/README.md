@@ -368,7 +368,7 @@ npm run lint:civ          # eslint gate for the game + its scripts
   this bullet: a true per-city screen (rush/buy/purchase live at the city in
   the original — the BUILD panel is yard-scoped, not a city screen) and the
   wider building tree (Monument … Aqueduct …).
-- **CLOSED by the scout round 1 build (#11648):** *cities wore no names on the
+- **CLOSED by #11648** (scout round 1 build): *cities wore no names on the
   map* — Civ V labels every city in place (name over the seat, banner per
   realm), and here a city was an anonymous cluster of buildings: a second
   seat, a captured seat or a rival capital read as the same blob, and the map
