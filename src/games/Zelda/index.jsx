@@ -6,7 +6,7 @@ import { GAMES } from '../../config/games'
 import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
-import { makeGame, step } from './sim'
+import { makeGame, step, SWORD_PLACES } from './sim'
 import { makePlanner } from './planner'
 import { screenOf, TILE, COLS, ROWS } from './world'
 import { trackFor } from './music' // #11245 gap 6: the bed map — which original bed each screen kind deserves
@@ -290,7 +290,7 @@ function drawLink(ctx, s) {
         const [dx, dy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[s.swingDir]
         const prog = Math.sin((s.swing / 12) * Math.PI)
         const len = 6 + 14 * prog
-        ctx.fillStyle = '#f8f8f8'
+        ctx.fillStyle = (BLADE[s.flags.swordTier] || BLADE[1])[0] // #11245 gap 5: the swing shows its blade's tier
         const bx = x + 5 + dx * 8; const by = y + 8 + dy * 8
         if (dx) ctx.fillRect(Math.min(bx, bx + dx * len), by - 1, Math.abs(len), 3)
         else ctx.fillRect(bx - 1, Math.min(by, by + dy * len), 3, Math.abs(len))
@@ -298,7 +298,7 @@ function drawLink(ctx, s) {
     // #6946 sword-get: the moment the old man's gift lands, Link raises the
     // blade overhead for ~1.5s so the acquisition has a visible beat.
     if (s.gotT > 0 && s.flags.sword) {
-        ctx.fillStyle = '#f8f8f8'; ctx.fillRect(x + 4, y - 16, 3, 12)   // blade up
+        ctx.fillStyle = (BLADE[s.flags.swordTier] || BLADE[1])[0]; ctx.fillRect(x + 4, y - 16, 3, 12)   // blade up — tinted by tier (#11245 gap 5)
         ctx.fillStyle = '#f8d800'; ctx.fillRect(x + 2, y - 5, 7, 2)     // crossguard
         ctx.fillStyle = '#583018'; ctx.fillRect(x + 4, y - 4, 3, 3)     // grip
         if ((s.tick >> 2) % 2) { ctx.fillStyle = '#f8f8f8'; ctx.fillRect(x + 1, y - 18, 2, 2); ctx.fillRect(x + 8, y - 14, 2, 2) }
@@ -664,12 +664,33 @@ function drawTitleEmblem(c, t) {
     c.fillStyle = '#a0a0a0'; c.fillRect(cx - 6, top + 25, 12, 1)
 }
 
-function drawSwordIcon(ctx, x, y, dim) {
+// #11245 gap 5: blade palettes per tier — the wooden sword's duller steel,
+// the white sword's bright blade, the magical sword's pale blue. The gold
+// crossguard family is shared; only the blade changes. No assets.
+const BLADE = { 1: ['#d0d0d0', '#909090'], 2: ['#f8f8f8', '#b8b8b8'], 3: ['#a8d8f8', '#68a8d8'] }
+
+// #11245 gap 5: a blade planted point-up in its shrine tile — white sword on
+// the lake's east shore, magical sword under the graveyard's west
+// gravestone. A white glint walks the blade every ~1.7s so the shrine reads
+// as "take me" at a glance. Gone the moment the tier is taken.
+function drawSwordShrine(c, cx, cy, tier, t) {
+    const [blade, edge] = BLADE[tier] || BLADE[2]
+    const top = cy - 9
+    c.fillStyle = blade; c.fillRect(cx - 1, top, 3, 10)         // blade, point up
+    c.fillStyle = edge; c.fillRect(cx + 1, top, 1, 10)          // shaded edge
+    c.fillStyle = '#f8d800'; c.fillRect(cx - 4, top + 10, 9, 2) // crossguard
+    c.fillStyle = '#583018'; c.fillRect(cx - 1, top + 12, 3, 3) // grip
+    c.fillStyle = '#f8d800'; c.fillRect(cx - 2, top + 15, 5, 1) // pommel
+    const gy = top + ((t >> 3) % 10)
+    c.fillStyle = '#ffffff'; c.fillRect(cx - 1, gy, 1, 2)       // walking glint
+}
+
+function drawSwordIcon(ctx, x, y, dim, tier = 1) {
     // #10032: the "not yet" state was #585858/#404040 on black — ~3:1, an
     // unreadable smudge at 7-8px. Lifted to a legible grey family so the
     // quest-state row reads; still visibly colder than the acquired white/gold.
-    const lite = dim ? '#a0a0a0' : '#f8f8f8'
-    const edge = dim ? '#707070' : '#b8b8b8'
+    // #11245 gap 5: an acquired icon wears its tier's blade palette.
+    const [lite, edge] = dim ? ['#a0a0a0', '#707070'] : (BLADE[tier] || BLADE[1])
     const gold = dim ? '#a0a0a0' : '#f8d800'
     const grip = dim ? '#707070' : '#583018'
     ctx.fillStyle = lite; ctx.fillRect(x + 2, y - 1, 1, 1) // tapered tip
@@ -721,11 +742,15 @@ function drawHud(ctx, s) {
     // '- - - - - -' placeholder dashes a first-time player can't parse.
     const name = ((scr.name || '').slice(0, 12))
     ctx.fillText(name, 76, 44)
-    drawSwordIcon(ctx, 134, 36, !s.flags.sword)
+    drawSwordIcon(ctx, 134, 36, !s.flags.sword, s.flags.swordTier)
     // #10032: dim quest-state text lifted out of the ~3:1 smudge — legible
     // grey, still clearly the "not yet" step below the acquired #f8f8f8.
     ctx.fillStyle = s.flags.sword ? '#f8f8f8' : '#a0a0a0'
-    ctx.fillText(s.flags.sword ? 'MASTER SWORD' : 'NO SWORD', 144, 44)
+    // #11245 gap 5: the HUD row names the blade you carry — the original's
+    // three swords had three names, and "MASTER SWORD" for a wooden blade
+    // read wrong.
+    const SWORD_NAME = { 1: 'WOODEN SWORD', 2: 'WHITE SWORD', 3: 'MAGICAL SWORD' }
+    ctx.fillText(SWORD_NAME[s.flags.swordTier] || 'NO SWORD', 144, 44)
     if (s.flags.bombsTaken || s.flags.bought) {
         drawBombIcon(ctx, 134, 48, s.tick)
         ctx.fillStyle = '#f8f8f8'; ctx.fillText('BOMB', 144, 55)
@@ -860,6 +885,13 @@ export default function Zelda() {
             if (scr.blocksState !== false) { for (const b of g.blocks) { c.fillStyle = '#885030'; c.fillRect(b.c * TILE + 1, b.r * TILE + 1, 14, 14); c.fillStyle = '#583018'; c.fillRect(b.c * TILE + 4, b.r * TILE + 4, 8, 8) } }
             for (const p of g.pots) if (!p.smashed) { c.fillStyle = '#c86818'; c.fillRect(p.c * TILE + 3, p.r * TILE + 2, 10, 13); c.fillStyle = '#783808'; c.fillRect(p.c * TILE + 5, p.r * TILE + 4, 6, 3) }
             for (const it of g.items) drawItem(c, it, t)
+            // #11245 gap 5: the world's two blade shrines — white sword on the
+            // lake's east shore, magical sword under the graveyard's west
+            // gravestone. Drawn under the cast; gone once the tier is taken.
+            for (const pl of SWORD_PLACES) {
+                if (pl.scr !== g.scr || g.flags.swordTier >= pl.tier) continue
+                drawSwordShrine(c, pl.c * TILE + 8, pl.r * TILE + 8, pl.tier, t)
+            }
             for (const e of g.enemies) drawEnemy(c, e, t)
             for (const q of g.shots) drawShot(c, q)
             if (g.bomb) { c.fillStyle = t % 12 < 6 ? '#e8e8e8' : '#a0a0a0'; c.beginPath(); c.arc(g.bomb.x, g.bomb.y, 5, 0, 7); c.fill(); c.fillStyle = '#f85800'; c.fillRect(g.bomb.x - 1, g.bomb.y - 8, 2, 3) }

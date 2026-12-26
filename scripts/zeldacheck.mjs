@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { SCREENS, INTERIORS, GRAPH, screenOf, isWall, COLS, ROWS } from '../src/games/Zelda/world.js'
-import { makeGame, step, stateHash } from '../src/games/Zelda/sim.js'
+import { makeGame, step, stateHash, SWORD_DMG, SWORD_PLACES } from '../src/games/Zelda/sim.js'
 import { plan } from '../src/games/Zelda/planner.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -118,7 +118,11 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
     }
     const killSum = Object.values(s.ledger.kills).reduce((a, b) => a + b, 0)
     ok(killSum === r.kills || Number.isFinite(killSum), `${killSum} kills booked in the ledger`)
-    ok(s.ledger.swings > 20, `sword swung ${s.ledger.swings} times`)
+    // #11245 gap 5: the route now walks a world shrine (it ends the quest
+    // holding the magical sword, tier 3), so 2-hp foes die to a single
+    // swing and the count dropped from >20 to ~18. The pin still catches a
+    // route that stopped fighting altogether.
+    ok(s.ledger.swings > 12, `sword swung ${s.ledger.swings} times`)
     ok(s.flags.swordTaken, 'the route booked the sword from the cave')
     void dropCount
 }
@@ -441,6 +445,89 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
     // (g) the renderer consumes the drop — the source pin §9(c) uses for sound.
     const idxSrc = readFileSync(join(HERE, '..', 'src', 'games', 'Zelda', 'index.jsx'), 'utf8')
     ok(idxSrc.includes("it.kind === 'key'"), 'drawItem has a key branch — the drop is visible, not silent')
+}
+
+// ---- 10. sword tiers — the three blades (#11245 gap 5) ---------------------
+// The original's upgrades are fixed placements with fixed damage: the white
+// sword on the lake shore, the magical sword under the graveyard stone.
+// These pins prove the tier math (wooden 1 / white 2 / magical 4), the
+// walk-over pickup, the no-downgrade rule, death keeping the blade, and the
+// hash pin.
+{
+    ok(SWORD_DMG[1] === 1 && SWORD_DMG[2] === 2 && SWORD_DMG[3] === 4, 'blade damage: wooden 1, white 2, magical 4')
+
+    // (a) the placements sit on open overworld tiles — a shrine buried in a
+    //     tree is the rupee-in-the-tree bug (#11245 gap 2) all over again
+    for (const pl of SWORD_PLACES) {
+        const scr = screenOf(pl.scr)
+        ok(!isWall(scr.rows[pl.r][pl.c], scr.kind) && scr.kind !== 'shop' && scr.kind !== 'dungeon',
+            `the ${pl.tier === 2 ? 'white' : 'magical'} sword waits on an open tile (${pl.scr} ${pl.c},${pl.r})`)
+    }
+
+    // (b) swing math on a zol (hp 2, stationary): the wooden blade needs two
+    //     swings, white and magical one-shot it.
+    const swingZol = (tier) => {
+        const s = makeGame()
+        s.flags.sword = true; s.flags.swordTier = tier
+        s.inv = 9999
+        s.enemies = [{ type: 'zol', i: 0, x: 112, y: 80, hp: 2, t: 0, dir: 'left', kx: 0, ky: 0, state: 0, t0: 0, dx: 0, dy: 0 }]
+        s.px = 96; s.py = 80; s.dir = 'right'
+        step(s, { a: true })
+        for (let i = 0; i < 16; i++) { s.shots.length = 0; step(s, {}) }
+        return s.ledger.kills.zol || 0
+    }
+    ok(swingZol(1) === 0, 'the wooden sword does not one-shot a zol (1 damage)')
+    ok(swingZol(2) === 1, 'the white sword one-shots a zol (2 damage)')
+    ok(swingZol(3) === 1, 'the magical sword one-shots a zol (4 damage)')
+
+    // (c) walk-over pickup: a shrine fires 'give' once, upgrades the tier,
+    //     and lights flags.sword even with the cave gift skipped.
+    const takeShrine = (pl) => {
+        const s = makeGame()
+        s.enemies.length = 0; s.shots.length = 0; s.inv = 9999
+        s.scr = pl.scr
+        s.px = pl.c * 16; s.py = pl.r * 16 - 2 // standing on the shrine tile
+        return { s, evs: step(s, {}) }
+    }
+    const white = SWORD_PLACES.find((p) => p.tier === 2)
+    const mag = SWORD_PLACES.find((p) => p.tier === 3)
+    {
+        const { s, evs } = takeShrine(white)
+        ok(evs.some((e) => e.e === 'give' && e.what === 'white') && s.flags.sword === true && s.flags.swordTier === 2,
+            'the lake-shore shrine gives the white sword — flags.sword lit, tier 2')
+        ok(!step(s, {}).some((e) => e.e === 'give'), 'a taken shrine does not fire again')
+    }
+    {
+        const { s, evs } = takeShrine(mag)
+        ok(evs.some((e) => e.e === 'give' && e.what === 'magical') && s.flags.swordTier === 3,
+            'the graveyard shrine gives the magical sword — tier 3')
+        step(s, {})
+        ok(s.flags.swordTier === 3, 'the magical sword never downgrades to white')
+    }
+
+    // (d) death keeps the blade — wakeAtHome refills hearts, the tier stays
+    {
+        const { s } = takeShrine(white)
+        s.hearts = 1; s.dieT = 2
+        for (let i = 0; i < 40; i++) step(s, {})
+        ok(s.scr === '1,1' && s.flags.swordTier === 2 && s.hearts === s.maxHearts,
+            'death wakes Link at START with the white sword intact')
+    }
+
+    // (e) the tier joins the determinism hash
+    {
+        const a = makeGame(); const b = makeGame()
+        b.flags.swordTier = 2
+        ok(stateHash(a) !== stateHash(b), 'two runs differing only in blade tier hash differently')
+    }
+
+    // (f) the renderer draws the shrines and tints by tier — source pins
+    {
+        const idxSrc = readFileSync(join(HERE, '..', 'src', 'games', 'Zelda', 'index.jsx'), 'utf8')
+        ok(idxSrc.includes('SWORD_PLACES') && idxSrc.includes('drawSwordShrine'), 'the renderer draws the world shrines from the sim table')
+        ok(idxSrc.includes('BLADE[s.flags.swordTier]'), 'the swing and the celebration tint by tier')
+        ok(idxSrc.includes("SWORD_NAME[s.flags.swordTier]"), 'the HUD row names the blade you carry')
+    }
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)
