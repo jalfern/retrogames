@@ -1657,9 +1657,23 @@ const BUILDERS = {
     }
   },
   towerBase(g) {
-    const shell = mesh(new THREE.CylinderGeometry(2.6, 3, 8, 12, 1, true), mat(TX.stoneD, { side: THREE.BackSide }), 0, 4, 0, g)
+    // #11573 scout round 34 — the shell's own grain: TX.stoneD is freq-2 noise
+    // meant to tile at stone scale; stretched one full UV around a ~17 m drum
+    // it smeared into cloud-like blobs, and the arrival frame read as open sky
+    // under a cropped gear instead of a room (#8774's law for the cabin's
+    // planks, applied to the drums). The clones repeat the grain at masonry
+    // scale; the tagged census (mystviewcheck's tiling law) keeps them honest.
+    const drumStone = TX.stoneD.clone()
+    drumStone.repeat.set(6, 3)
+    drumStone.needsUpdate = true
+    const floorStone = TX.stoneD.clone()
+    floorStone.repeat.set(3, 3)
+    floorStone.needsUpdate = true
+    const shell = mesh(new THREE.CylinderGeometry(2.6, 3, 8, 12, 1, true), mat(drumStone, { side: THREE.BackSide }), 0, 4, 0, g)
     shell.userData.noPick = true
-    const fl = mesh(new THREE.CircleGeometry(3, 12), mat(TX.stoneD), 0, 0.02, 0, g); fl.rotation.x = -Math.PI / 2
+    shell.userData.stoneTile = true
+    const fl = mesh(new THREE.CircleGeometry(3, 12), mat(floorStone), 0, 0.02, 0, g); fl.rotation.x = -Math.PI / 2
+    fl.userData.stoneTile = true
     gear(g, TX.brass, 1.5, 0, 4.4, -2.2, 0.4, 'towerGear')
     gear(g, TX.brass, 0.8, 1.6, 3, -1.8, -0.75, 'towerGear')
     // #11440 round-33 scout — every gear part wore noPick + a landmark tag, so
@@ -1685,9 +1699,19 @@ const BUILDERS = {
     const drumFill = new THREE.PointLight(0x8fb4ff, 3, 14); drumFill.position.set(0, 1.2, 2); g.add(drumFill)
   },
   towerTop(g) {
-    const shell = mesh(new THREE.CylinderGeometry(2.6, 2.6, 4, 12, 1, true), mat(TX.stoneD, { side: THREE.BackSide }), 0, 2, 0, g)
+    // #11573 scout round 34 — the belfry drum wears the same tiled grain as
+    // the shaft house below it; one full UV here smeared the same way.
+    const belfryStone = TX.stoneD.clone()
+    belfryStone.repeat.set(6, 2)
+    belfryStone.needsUpdate = true
+    const belfryFloor = TX.stoneD.clone()
+    belfryFloor.repeat.set(3, 3)
+    belfryFloor.needsUpdate = true
+    const shell = mesh(new THREE.CylinderGeometry(2.6, 2.6, 4, 12, 1, true), mat(belfryStone, { side: THREE.BackSide }), 0, 2, 0, g)
     shell.userData.noPick = true
-    const fl = mesh(new THREE.CircleGeometry(2.6, 12), mat(TX.stoneD), 0, 0.02, 0, g); fl.rotation.x = -Math.PI / 2
+    shell.userData.stoneTile = true
+    const fl = mesh(new THREE.CircleGeometry(2.6, 12), mat(belfryFloor), 0, 0.02, 0, g); fl.rotation.x = -Math.PI / 2
+    fl.userData.stoneTile = true
     // #8208 pose pass — the belfry reads as ONE mechanism, not three floating
     // shapes: the cog ring rides a shaft into the drum wall (#7955's law — no
     // bare rings in the air) and frames the book below it, the book of cogs
@@ -1994,10 +2018,19 @@ const BUILDERS = {
     // window arch ahead; the moon stands outside it, the sun only at one
     // turn of the throne. Walls are piers and lintels, never a closed shell,
     // so the arch is a real hole the landmark check can see through.
-    const fl = mesh(new THREE.CircleGeometry(6.5, 16), mat(TX.stoneD), 0, 0.02, -2, g); fl.rotation.x = -Math.PI / 2; fl.userData.noPick = true
-    mesh(new THREE.BoxGeometry(13, 5.4, 0.8), mat(TX.stoneD), 0, 2.7, -6.4, g).userData.noPick = true // back wall
-    for (const sx of [-5.4, 5.4]) mesh(new THREE.BoxGeometry(1.6, 5.4, 9), mat(TX.stoneD), sx, 2.7, -2, g).userData.noPick = true // side walls
-    mesh(new THREE.BoxGeometry(13, 1, 9.6), mat(TX.stoneD), 0, 5.9, -2, g).userData.noPick = true // roof
+    // #11573 scout round 34 — the chamber's stone wore one full UV per face
+    // (a 13 m wall stretching the freq-2 noise into vertical streaks); the
+    // clones tile it at masonry scale, the #8774 law once more.
+    const hallStone = TX.stoneD.clone()
+    hallStone.repeat.set(6, 3)
+    hallStone.needsUpdate = true
+    const hallFloor = TX.stoneD.clone()
+    hallFloor.repeat.set(6, 6)
+    hallFloor.needsUpdate = true
+    const fl = mesh(new THREE.CircleGeometry(6.5, 16), mat(hallFloor), 0, 0.02, -2, g); fl.rotation.x = -Math.PI / 2; fl.userData.noPick = true; fl.userData.stoneTile = true
+    const hallBack = mesh(new THREE.BoxGeometry(13, 5.4, 0.8), mat(hallStone), 0, 2.7, -6.4, g); hallBack.userData.noPick = true; hallBack.userData.stoneTile = true // back wall
+    for (const sx of [-5.4, 5.4]) { const w = mesh(new THREE.BoxGeometry(1.6, 5.4, 9), mat(hallStone), sx, 2.7, -2, g); w.userData.noPick = true; w.userData.stoneTile = true } // side walls
+    const roof = mesh(new THREE.BoxGeometry(13, 1, 9.6), mat(hallStone), 0, 5.9, -2, g); roof.userData.noPick = true; roof.userData.stoneTile = true // roof
     // the window arch ahead: piers + lintel, opening between them
     mesh(new THREE.BoxGeometry(2, 5.2, 0.7), mat(TX.grey), -3.2, 2.6, 2.6, g).userData.noPick = true
     mesh(new THREE.BoxGeometry(2, 5.2, 0.7), mat(TX.grey), 3.2, 2.6, 2.6, g).userData.noPick = true

@@ -43,6 +43,14 @@ for (const id of ROOMS) {
   const l = (lum || {})[id]
   r.check(`${id}: the shell reads (interior shell law)`, !!l && l.p50 >= 12, `p50 ${l ? l.p50 : '-'} — gate 12`)
 }
+// #11573 scout round 34 — the tiling law: interiors are navigated by sight,
+// and the drums wore one full UV of freq-2 stone noise stretched over ~17 m
+// of drum wall — it smeared into cloud-like blobs and the room read as open
+// sky at a glance (the #8774 law, which the cabin's planks already learned).
+// Every architecture stone surface wears a clone tiled at masonry scale; a
+// repeat of 1 is the bug's signature, and the census names the count.
+const tiles = await page.evaluate(() => window.__mystTest.stoneTiles())
+r.check('stone: architecture wears tiled grain', !!tiles && tiles.n >= 9 && tiles.min >= 2, `${tiles ? tiles.n : '-'} tiled surfaces, min repeat ${tiles ? tiles.min : '-'}`)
 // #10987 scout round 30 — the island's warm-light law: the look page gives
 // every frame one warm light, and the island's outdoor views each wear one
 // (the pier lantern, the stair foot's, the ship's). The cut at cliffPath
