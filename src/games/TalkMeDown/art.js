@@ -122,8 +122,9 @@ export function drawPanelShell(g) {
     g.fillStyle = '#5c626c'; g.fillRect(bx - 3, by - 3, 6, 6)
     // LED bar
     for (let i = 0; i < 9; i++) { g.fillStyle = P.off; g.fillRect(PANEL.x + 288 + i * 12, PANEL.y + 14, 8, 8) }
-    // strike breakers
-    for (let i = 0; i < 3; i++) { g.fillStyle = '#1c1e22'; g.fillRect(PANEL.x + 372 + i * 0, PANEL.y, 0, 0); g.beginPath(); g.arc(PANEL.x + 380 - i * 14, PANEL.y + 18, 5, 0, 7); g.fillStyle = '#20242a'; g.fill() }
+    // strike breakers — #11314: their own sub-row ABOVE the lamp bar (rel 2..12);
+    // at rel 13..23 the sockets sat on lamps 5–8 and hid four of the nine LEDs.
+    for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(PANEL.x + 380 - i * 14, PANEL.y + 7, 5, 0, 7); g.fillStyle = '#20242a'; g.fill() }
     // labels — #4010: stepped down one row so the alarm row above them (the
     // drawBanner band, rel 25..46) is never a strike cluster. #10281: one size
     // step up (7 -> 8) and the baseline one px down (rel 55) — the 8px caps
@@ -161,8 +162,12 @@ export function drawBoltColor(g, c) {
 }
 
 export function drawStrikes(g, n) {
+    // #11314: the lifted row sits one pixel under the top bevel, so a taken
+    // strike's bloom would spill past the panel edge — clip to the steel.
+    g.save()
+    g.beginPath(); g.rect(PANEL.x, PANEL.y, PANEL.w, PANEL.h); g.clip()
     for (let i = 0; i < 3; i++) {
-        const cx = PANEL.x + 380 - i * 14, cy = PANEL.y + 18
+        const cx = PANEL.x + 380 - i * 14, cy = PANEL.y + 7 // #11314: lifted clear of the lamp bar
         // #8102: a taken strike blooms red so the breaker row reads at a glance
         if (i < n) {
             g.fillStyle = 'rgba(255,59,48,0.12)'; g.beginPath(); g.arc(cx, cy, 9, 0, 7); g.fill()
@@ -172,6 +177,7 @@ export function drawStrikes(g, n) {
         g.fillStyle = i < n ? P.lock : '#20242a'; g.fill()
         if (i < n) { g.fillStyle = '#ffb3ad'; g.fillRect(cx - 2, cy - 2, 2, 2) }
     }
+    g.restore()
 }
 
 // ---- modules ---------------------------------------------------------------
@@ -927,7 +933,7 @@ export function drawCallLine(g, buf, tick) {
 // #4010: the STRIKE/hint toast rides its own alarm row between the hardware
 // strip and the label row, centered over the PANEL (not the canvas — the old
 // screen-center spilled 62px onto the manual page). It must never cover the
-// cluster it names: breaker lamps (rel y13..23) and the STRIKES label row,
+// cluster it names: breaker lamps (rel y2..12, #11314) and the STRIKES label row,
 // which stepped down with it (rel y49..54). bannerRect is pure geometry so
 // bombcheck can prove the bands stay clear for every toast text.
 export function bannerRect(text) {
