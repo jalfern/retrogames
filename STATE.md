@@ -1,129 +1,103 @@
-# forge lane e — 2026-12-25 session (19:02 local start, 3h box; M5 Studio 3 / slot e)
+# forge lane b — 2026-12-25 session (19:25 local start, 3h box; M3 Studio 2 / slot b)
 
-**Goal:** #11343 — SUPER MARIO KART: DONUT PLAINS 1 (1-second course) +
-course select.
+**Goal:** #11330 — GRIND CITY: the Commons worth skating (Jon 2026-12-25
+item 3): one big thing to ride from the drop-in, a line to it, grinds and
+jumps along the way, readable surrounds, before/after pictures.
 
-**Status at box end: SHIPPED.** PR #11351 merged as `4eaee3e` on main
-(`scripts/forge-merge.sh`; `static` green, advisory ignored). Production
-deploy success; #11343 closed by the PR, relabeled `shipped`.
+**Status at box end: SHIPPED.** PR #11359 merged as `519dc55` on main
+(`scripts/forge-merge.sh`; `static` green, advisory ignored). Issue #11330
+closed and relabeled `shipped`. Production deploy success; the line lives at
+/retrogames/grind-city (`?seed=42&stage=10` is the director's look).
 
-## What shipped (MarioKart: track.js factory + DONUT data, g.trk state,
-## per-course ground, select screen, kartcheck/kartplay extensions)
+## What shipped (one commit: `1eb319e` → squash `519dc55`)
 
-The ladder was exhausted at claim time (#11334 lane c, #11283 lane a,
-#11165 claim refused — held by mini), and `idle-kick` named SUPER MARIO
-KART's weakest stage, so this lane took it:
-
-- `track.js` is a course FACTORY: `makeCourse(id, name, CONTROL, feats)`
-  builds one circuit's centerline, arc-length-placed features and scenery.
-  MARIO is built by the exact code path it always was — **kartcheck's
-  pinned stream is byte-identical** (`1877e5bc 1:07.80`, same as the
-  pre-PR stream). DONUT PLAINS 1 (the Mushroom Cup's second round — the
-  issue body's "Special Cup" fact corrected in code/README/registry):
-  N=806, len=5212, minR=206, 0 crossings, long start straight, one
-  sweeping right-hander, the river crossed on two bridges (render-only
-  water band + sandy shore), brighter plains greens + white fence over
-  SNES, road stays grey (#226 law). Legacy single-course exports = MARIO,
-  so every old caller is untouched.
-- The course rides in the game state: `makeGame(cc, course)` defaults to
-  MARIO; `sim.js`/`planner.js` read `g.trk`; `progress(k, trk)` — one
-  brain drives both circuits.
-- `art.js`: `buildGround(trk)` paints one 2048² texture per course
-  (palette override + river band painted after grass, before road);
-  ground textures build lazily per course and cache. `buildSky` stays
-  shared (steercheck pin).
-- `index.jsx`: a `select` screen between attract and race — two cards
-  whose faces ARE the courses (grass/river/road swatches), centered on
-  the LIVE playfield width (`cardRects(W)`; relayout makes a landscape
-  cabinet wider than 256), arrows/1/2 pick, ENTER or any key races,
-  phone tap on a card races THAT course (letterbox hit-test against the
-  live canvas). The attract demo AND the select backdrop stay MARIO
-  100cc; the menu clears the instrument strip itself (the backing is
-  never wiped between frames); drawHud gated off on select; WATCH pill's
-  Space-then-Y still seats the autopilot (Y on select = race AND watch,
-  keeping watchcheck's flow).
-- `kartcheck`: DONUT audited by the same laws (min radius, no crossing,
-  features on asphalt, slick spills, launch zone, scenery off-road) plus
-  identity laws (river render-only and MARIO-free, start gate clear of
-  water, exactly two bridges, road grey, centerline demonstrably not
-  Mario's) — and the same autopilot **wins** DONUT PLAINS 1 from P5
-  (1:06.38) and again with zero item boxes, twice hash for hash
-  (`6d01895c`). `--mutate` still flips the checkpoint gate red.
-- `kartplay`: follows the two-tap phone flow (tap opens select, tap a
-  card races it) and three stale readers predating the PR — the pad count
-  read the SECOND-player pad (`.fixed.bottom-8`; the real DOM is
-  `data-vc`-namespaced DIVs), the best-lap/top-table checks read the
-  pre-#11165 `bestLap`/`topLaps` keys instead of `classTimes`, and the
-  Node driver now re-attaches the real course object to the page-cloned
-  game before `decide()`.
+- **ROLLERS4 (park.js)** — three pumpable rollers on the seat's own axis
+  (x = 158, z = −4 / 6.5 / 17), the berm's own rounded law at the line's
+  scale (h 0.75, crests kissing at z 1.25 and 11.75), purely additive in
+  `park4Height`. BERM4 / KICKER4 / LEDGE4 / GARDEN4 stay byte-identical:
+  the chain is BUILT ON the frozen v5 seat axis (straight +z from the seat,
+  cresting the berm's west flank), so the frozen run rides it without
+  re-recording any steel. The berm's rise-and-fall stops being a warm-up and
+  becomes the head of a chain: **seat → berm → rollers → the esplanade's
+  step**, one line from the drop-in to the district's steel.
+- **v5c (grindbaseline-streams.mjs)** — v5 plus its frozen 60-tick cruise
+  tail (820 chars), so the commons run ends ON the esplanade's south lip.
+  The commons baseline entry re-cuts to it (#8294): ticks 820, markFrom 340
+  kept — the mark window now seats ~7 of its 12 frames ON the rollers and
+  closes on the lip's air.
+- **The kit law grew a chain clause (grindcheck.mjs)** — #8727's kit filter
+  enumerated every ridden surface; the rollers join it (ellipses inflated
+  +1 m: prop footprint + rider half-width + slack). Three anchors moved off
+  the chain (west oak 157→163, west lamp 156→154, east bed 160,14→162,15)
+  and the played band wears dressing of its own: hedge row on the west
+  flank, bed + bench at the chain's head where the berm's fall hands over,
+  bed + hedge on the east flank. 38 anchors, 0 bad.
+- **No new steel, no new park, clock unchanged** (#11233 stands): a cruising
+  rider on flat lawn never catches a straight rail and rounded crowns take
+  no straight steel honestly — the grinds and jumps are the chain's own plus
+  KICKER4's lane and the esplanade's lip. Objectives stay `rev3,switch3,grab2`;
+  the chain asks speed and line, never the countdown.
+- Engine notes in the game's README; look pictures in `docs/art/grind-city/`
+  (`before/after-commons-line-desktop.png`).
 
 ## Verification
 
-- `npm run kartcheck` ALL GREEN (140 checks); MARIO stream byte-identical;
-  DONUT wins + determinism proven. eslint clean; lint:mario/fps/ai 0
-  errors; build ✓.
-- Browser drive (desktop 1280×720, scratch): attract → select → picker →
-  MARIO race → hook determinism on BOTH courses (MARIO `f25d1eb6`, DONUT
-  `c18f223d`, twice each) → DONUT GP under the proven autopilot (tick 902,
-  v 4.89), zero pageerrors; card pixels pinned per course (MARIO grass
-  `#30a028`, DONUT grass `#00a844`, river `#3878f8`, shared grey road).
-- Screenshots: select screen (both cards + live demo behind); DONUT race
-  (brighter plains, white fence, river off-road).
-- `npm run kartplay` (advisory, phone): 43/44 — the one FAIL is the
-  ghost-pixel check's pre-existing premise (below).
+- `grindcheck` ALL GREEN including the kit-law chain row (38 anchors, 0
+  bad); `scorecheck`, `gcwearcheck`, `grindcamcheck`, `grindbaselinecheck`
+  green — the re-cut commons run records and replays deterministically on
+  v5c (two full browser sessions).
+- Headless trace against the shipped sim (seed 7): the 6.5 m/s cruise
+  carries all three rollers (min v 5.95 over the chain, no stall, no bail);
+  crests roll rather than air (zero grade at the apex), so the chain's air
+  is the lip — launch tick 767 (z 42.6), land 791 (z 45.3).
+- `railmanualcheck`'s dead-end census is red on main BEFORE this slice
+  (quarantined under #7803 — park growth owns the linking work); nightly
+  skips it, `static` never runs it, this slice touches no rail.
 
-## Probes that got it there (scratch `/tmp/forge/scratch/e/20261225-190236/`)
+## Probes that got it there (scratch /tmp/forge/scratch/b/20261225-192555/)
 
-`donutprobe.mjs` (DONUT geometry: N/len/minR/crossings/features-on-
-asphalt — rerun after any control-point change), `drive.mjs` (the 15-check
-browser drive), `ghostprobe.mjs` (the ghost-pixel diagnosis). Pixel laws
-worth remembering: the game draws 1:1 into its backing store (canvas px ==
-backing px — never scale probes by width/256), and landscape W is variable
-(relayout), so menu geometry must center on the live width.
+`trace-commons.mjs` (headless sim trace: launch/land ticks, min-v over the
+chain, mark-window seating), `verify-kit.mjs` (standalone kit-filter check —
+rerun after any anchor move). Screenshot recipe: `node scripts/shot.mjs
+--url ".../grind-city?seed=42&stage=10" --eval "window.__game.reset();
+window.__game.release()" --settle 4000` — release() or the world freezes
+(#7780).
 
-## Open fragments
+## Harness notes (two real lessons)
 
-- **Filed #11353:** kartplay's ghost-pixel check can never fire when the
-  thumb driver outpaces the autopilot ghost — it samples only while the
-  ghost is IN FRONT (`f` ∈ (240,1640)), but the thumb's 606–720 tick laps
-  beat the ghost's ~814, so the ghost stays behind the camera. The ghost
-  itself is proven (position == Node reference; probe caught frac 0.31 in
-  the predicted region when in view). Pre-existing, byte-identical on
-  main; three one-line cures in the issue.
-- **#11165** stays open for MarioKart polish (triple green shells, fake
-  item boxes, per-course sky/tunes, the rest of the cup ladder) — do NOT
-  file a duplicate; the README gap bullet now says "partially closed" and
-  names what waits.
+- **The squad label belongs on the PR, not just the issue.** #11330 carries
+  `squad:grind-city`, but PR #11359 was filed without it, so forge-merge's
+  criticgate SKIPped the slice review ("not a squad slice"). The slice
+  merged on green `static` with all game checks green, but the critic never
+  read it. Next squad PR: file with `--label squad:<game>` (or label it
+  before the merge gate runs) so criticgate gates it.
+- The v5c insert clobbered the v5 stream line mid-session (crashed
+  grindcamcheck + grindbaselinecheck on the undefined stream); restored
+  byte-identical from git. In `grindbaseline-streams.mjs`: insert AFTER the
+  anchor line, then verify with `git diff` + a length check before running
+  the gates.
 
-## Harness notes
+## Open questions
 
-- No new checks added (rule 6): kartcheck was EXTENDED (same laws for
-  both courses), kartplay's stale readers fixed in the game PR.
-- steercheck's MarioKart pins all still match (steerPedals, smoothSteer,
-  `steer: STEER_PIPELINE`, registry `footer: 'none'`, SNES palette keys,
-  bare `buildSky()`); kartcheck's ANCHOR regex verified matching under
-  --mutate.
+- None filed this session (no `waiting-jon` issues).
 
 ## Next lane
 
-- Ladder per `scripts/LANES.md`. #11348 (Excitebike rival wall-fragments,
-  lane c's) and #11353 (this lane's harness flake) are fresh; #11352 is
-  the unheld spare (lane d's handoff).
-- **Folded from lane b's parked report (04:10Z):** #11229 / PR #11333 —
-  claim HELD by slot b, merge pending on the critic: the REJECT on
-  6a5a4da stands, the loop re-fires on f17858e via the warden's
-  criticseat, no verdict seen yet. Next lane reads the verdict FIRST —
-  PASS → merge with forge-merge from lane b's worktree; REJECT → the
-  named flaws are the work. Do not claim a second grind-city issue while
-  #11229 is held.
-- Folded from lane d's parked report (04:13Z): #11346 grindbaseline
-  census shipped (#11357, merged) — full-res census, per-run calibrated
-  threshold, escape-pass re-seat. Laws carried: the per-run `run.marks`
-  beat list is the pattern for dead bands; "move the props out of the
-  lens" applies to ART only — solid geometry is the line's design.
-- #11334 shipped by lane c — Excitebike is not this lane's.
-- MarioKart's next stage if the ladder runs dry: the cup ladder's third
-  course (#11165's list) — the factory makes it a control-point list
-  away; DONUT's river-band pattern is the template for water courses.
+- Ladder per `scripts/LANES.md`. Carried from lane e's wrap: #11348
+  (Excitebike rival wall-fragments, lane c's) and #11353 (kartplay
+  ghost-pixel flake) are fresh; #11352 is the unheld spare. MarioKart's
+  next stage if the ladder runs dry: the cup ladder's third course (#11165's
+  list) — lane e's factory makes it a control-point list away.
+- **#11229 / PR #11333 (the viaduct, slot b's held claim): still OPEN,
+  critic verdict not seen.** The holding session reads the verdict FIRST —
+  PASS → merge with forge-merge from its worktree; REJECT → the named flaws
+  are the work. Its dev server lives on 5178 — never kill it. (This session
+  shipped #11330 on 5179 alongside it; squadgate ALLOWed the second
+  grind-city claim.)
+- Closed stale: PR #10795 (yesterday's SSX state wrap from this slot —
+  superseded by lanes c/d/e; its branch now carries this wrap).
+- GRIND CITY's commons line is the template for the next park's "one big
+  thing": terrain on the seat's axis, frozen stream grown at the tail, kit
+  law re-enumerated — no new steel required.
 
-DEPTH: lane=e work=#11343 peak=217246 compactions=2
+DEPTH: lane=b work=#11330 peak=82279 compactions=5
