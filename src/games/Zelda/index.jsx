@@ -319,7 +319,7 @@ function drawLink(ctx, s) {
 const E_COL = {
     octorok: '#d82800', blueoc: '#0058f8', moblin: '#8850f8', tektite: '#00a800',
     keese: '#503080', zol: '#00e8d8', gel: '#00b8a8', stalfos: '#d8d8c8',
-    dog: '#f8f8f8', aquamentus: '#00b800',
+    aquamentus: '#00b800',
 }
 
 // #11107 art pass: one stroke language across every enemy body — the pair
@@ -332,7 +332,7 @@ const E_SHADE = {
     moblin: ['#503080', '#b088f8'], tektite: ['#006800', '#58d858'],
     keese: ['#301850', '#7850a8'], zol: ['#009888', '#80f8e8'],
     gel: ['#007868', '#60e0d0'], stalfos: ['#909088', '#f8f8e8'],
-    dog: ['#989898', '#ffffff'], aquamentus: ['#007800', '#58d858'],
+    aquamentus: ['#007800', '#58d858'],
 }
 
 function drawEnemy(ctx, e, t) {
