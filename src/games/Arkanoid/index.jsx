@@ -118,16 +118,18 @@ const ArkanoidGame = () => {
             f.fillStyle = 'rgba(0,0,0,0.16)'
             for (let y = 0; y < H; y += 3) f.fillRect(0, y, W, 1)
         }
-        // baked ball glow — a radial white falloff sprite, drawn under the core disc so
-        // the Vaus reads as an energy orb, not a flat pebble (ART.md bars 1+5)
-        const GLOW_R = 12
+        // baked ball glow — #11616: a *tight* hot halo, drawn additively under the core
+        // disc. The old 24 px soft-blue sprite read as a comet smear at play scale; the
+        // look page's line is "a white ball burning holes", so the halo stays compact
+        // (7 px) and burns additively instead of painting a milky disc over the field.
+        const GLOW_R = 7
         const glowLayer = document.createElement('canvas')
         glowLayer.width = glowLayer.height = GLOW_R * 2
         {
             const g = glowLayer.getContext('2d')
             const rg = g.createRadialGradient(GLOW_R, GLOW_R, 0, GLOW_R, GLOW_R, GLOW_R)
-            rg.addColorStop(0, 'rgba(233,247,255,0.42)')
-            rg.addColorStop(0.4, 'rgba(150,215,255,0.16)')
+            rg.addColorStop(0, 'rgba(255,255,255,0.6)')
+            rg.addColorStop(0.35, 'rgba(190,235,255,0.28)')
             rg.addColorStop(1, 'rgba(150,215,255,0)')
             g.fillStyle = rg
             g.fillRect(0, 0, GLOW_R * 2, GLOW_R * 2)
@@ -697,9 +699,10 @@ const ArkanoidGame = () => {
 
             trail.push(gs.balls.map((b) => [b.x, b.y]))
             if (trail.length > 6) trail.shift()
+            // #11616 — afterimages stay motion cues, not tails: small radius, low alpha
             trail.forEach((fr, i) => {
                 const a = (i + 1) / trail.length
-                for (const [bx, by] of fr) { ctx.fillStyle = `rgba(233,247,255,${(0.3 * a).toFixed(2)})`; ctx.beginPath(); ctx.arc(bx, by, CFG.ballR * (0.35 + 0.65 * a), 0, Math.PI * 2); ctx.fill() }
+                for (const [bx, by] of fr) { ctx.fillStyle = `rgba(233,247,255,${(0.22 * a).toFixed(2)})`; ctx.beginPath(); ctx.arc(bx, by, CFG.ballR * (0.22 + 0.38 * a), 0, Math.PI * 2); ctx.fill() }
             })
             for (const r of rings) {
                 r.t++
@@ -714,7 +717,9 @@ const ArkanoidGame = () => {
             }
             while (rings.length && rings[0].t >= 9) rings.shift()
             for (const b of gs.balls) {
+                ctx.globalCompositeOperation = 'lighter'
                 ctx.drawImage(glowLayer, b.x - GLOW_R, b.y - GLOW_R)
+                ctx.globalCompositeOperation = 'source-over'
                 ctx.fillStyle = '#e9f7ff'
                 ctx.beginPath(); ctx.arc(b.x, b.y, CFG.ballR, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = '#fff'
