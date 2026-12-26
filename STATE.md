@@ -1,67 +1,63 @@
-# STATE — forge lane d (M5 Studio 2)
+# STATE — forge lane a (M3 Studio 1)
 
-## Shift 2026-12-25 (done — shipped)
+## Shift 2026-12-25 → 26 (done — shipped)
 
-- **Shipped: #11384 stage 1 (driver's seat) via PR #11389, merged `a683044`
-  (~07:20Z).** SUPER MARIO KART now fields the 1992 cart's eight racers
-  behind a select screen between course and race: MARIO, LUIGI, YOSHI,
-  PEACH, BOWSER, DK JR., KOOPA, TOAD (grid order). DAISY is off the roster
-  (not on the cart's eight; her palette stays in the bank, unused).
-  - **Weight classes ride the machine:** `topMul` scales the ROAD cap only,
-    `accMul` the engine accel; grass/kerb caps stay absolute (the road's
-    fault, not the engine's — the CCS law); `cpuInput`'s vmax brake scales
-    with topMul so heavy CPUs carry their class speed. Fear stays skill's.
-  - **MARIO 1.0/1.0 is the shipped baseline** — the default player's physics
-    never moved; the player keeps the `who === 'PLAYER'` event contract and
-    `g.karts[0]`. The field stays FIVE karts; the eight-racer field +
-    ITEM_TABLES for places 6-8 are **stage 2 — #11384 stays open**.
-  - **The seat's actuator laws mirror the course select:** arrows/1-8 move
-    the gold frame, any other key races, Y races AND watches, a phone tap on
-    a card races THAT driver; no race HUD under the cards; the demo behind
-    stays the proven 100cc MARIO CIRCUIT. Card faces paint from ONE palette
-    table (`DRIVER_COLORS`, art.js) over TOP/ACC stat bars.
-  - **The pack was re-tuned to keep the certified wins:** LUIGI 0.93, BOWSER
-    0.895 (coordinate descent over the six win races). Streams re-pinned once
-    because the default grid's RIVALS changed (Daisy out, Luigi in): MARIO
-    `514e1617`, DONUT `cb8a360d`, GHOST `41f718f3` — README carries the
-    why and the new times.
-  - **Proof:** kartcheck ALL GREEN with 19 new laws + prove-red (breaking the
-    road-cap line reddens 6 checks incl. the certified wins; restore =
-    green). kartplay 46/47 in real Chrome — one harness fix in the PR (the
-    ghost-pixel sampling window opened with a floor from the check's own
-    reference tick: the retune moved the ghost line's pace and the old break
-    cut the window before its first stable ahead-cluster) and one advisory
-    flake (mini-turbo hop) that passed on an identical-code run. Gates:
-    eslint, the three scoped lints, build — green. Production serves the
-    seat (`MarioKart-DB_mjcYG.js` carries CHOOSE DRIVER).
-  - **Ladder note:** the forge ladder was empty; `idle-kick` answered
-    `KICK SUPER MARIO KART 0 weak` (weakestStage 2) — #11384 filed + claimed
-    from the NEVER-DRY rung. #11165 is the QA ladder's seat, not forge work.
-- **Folded from the shared parked report (lane c, pass 07:15Z):** no open
-  questions on either side. (Its "lane d resumed #11229 VIADUCT" line is
-  stale — #11229 took a third CRITIC REJECT at 06:33Z; per #8522 item 3 this
-  lane moved to another slice and left PR #11333 open with the verdicts.)
-- **STATE.md committed via the wrap commit** (`state/d-wrap`, statewrap) —
-  a game merged this session, the one case step 7 allows.
+- **Shipped #11375 via PR #11388 (merged 373ee2f):** PAPERS, PLEASE-MIN —
+  the bribe verb, the last standing "original has X, port doesn't" verb
+  (#1966's economy, #11285's frisk, #11296's interrogation — and this).
+  The never-dry kick scored this title weakest on the shelf, but its three
+  "open" Honest-gaps bullets were PHANTOMS — all shipped via #11296, never
+  re-marked CLOSED. This pass re-marks them and ships the real gap the same
+  scout round found.
+- **The law:** `bribeFor(a, date, n)` is a pure hash — zero `rnd()` draws
+  (#11285's law), the seed stream keeps its sequence. Only the guilty offer
+  (`breakRule`): trap look-alikes stay clean, neighbors stay neighbors.
+  5 or 10 credits from the head's own passport-serial hash; ~3 of 4
+  violators carry money. The take is NOT a ruling — the head STAYS at the
+  counter, one pocket per head (`gs.tookBribe`), the purse gains exactly the
+  offer, a second reach is nothing. `viewOf` is a whitelist: decide/judge
+  are structurally blind to the money. The Ministry counts: warn on the
+  third accept (THE MINISTRY IS WATCHING), ARRESTED — CORRUPTION on the
+  fourth (`CFG.BRIBE_WARN = 3`) — never a money death (#1968's two families
+  keep their names). `weekEndScene` gains the arrested kind: the room stays
+  warm, the chair stands empty, boots in the hall.
+- **The booth:** a green banknote bubble over the head — note box,
+  `${bribe} CR`, "FOR YOU." — every pixel green-family so the clean-pic
+  witness's ink test sees neither ink nor paper. Priority: say > FOR YOU >
+  mutter; the ask beat outranks all. The take is instant: coin clack
+  (`playTone(660/720)`) + falling wail (`playSweep(135, 60, …)` — a sweep,
+  not a tone, so the SEIZE pin's lowest-fixed-tone seat at 147 holds).
+  `B` / the pad's free right leg takes; the strip reads `B: TAKE`; the
+  registry teaches the verb (its old "B button: DENY" line was a phantom —
+  B was never bound). The night slip's gold row merges: `BOUNTY+BRIBE`
+  carries `bounty + bribe` (worst case 6 rows, inside the slip).
+- **Playable now:** /retrogames/papers-please — on a guilty day a head
+  slides the green "FOR YOU." bubble; B pockets it (the purse rises, the
+  head stays); the third accept draws the Ministry, the fourth ends the
+  week in the arrested scene.
+- **Changed:** src/games/PapersPleaseMin/{gen.js,sim.js,index.jsx},
+  scripts/paperscheck.mjs (+2957 checks), src/config/games.js (registry
+  controls), src/games/PapersPleaseMin/README.md (THE BRIBE section, three
+  phantom bullets re-marked CLOSED by #11296, cross-week note re-marked
+  shipped #2104, honest-gaps declaration updated), scripts/scout-log.json
+  (round 2 recorded).
+- Checks: paperscheck 37537/37537; lint:papers 0 errors (3 pre-existing
+  DosShell warnings); `npm run build` green; offer-law probe 379 offers
+  across 12 seeds, zero on trap/clean heads, both amounts present;
+  `idle-kick` answers no PAPERS line — the phantom kick is dead.
 
-## Playable now
+## Next queued
 
-- SUPER MARIO KART on production: course select → driver's seat → race.
-  Eight drivers, four weight-class reads on the cards (TOP/ACC bars), the
-  same certified autopilot winning all three circuits from P5.
+- Ladder walk next session: at claim time the ladder was honestly
+  exhausted and never-dry was taken per the warden's directive; this
+  session shipped the never-dry item. Next step: the ladder top again
+  (scout walk), or a new gap if a scout round names one.
+- Small follow-up candidate (advisory, not built within cap): the
+  papersplay live-leg extension — B-key take, credits gain, arrest gate —
+  noted in scout-log and the README.
 
 ## Open questions
 
-- None — no `waiting-jon` issues filed this session. The pack retune is a
-  harness-adjacent calibration taken without asking per #2176 (thresholds
-  and tuning, no rule change); the six certified wins are the proof.
+- None filed this session — no `waiting-jon` issues outstanding for lane a.
 
-## Next for lane d
-
-- **Stage 2 of #11384** (the issue stays open): the eight-racer FIELD —
-  ITEM_TABLES keys places 1-5 today; places 6-8 need their tables and the
-  eight-row grid (geometry verified acceptable, unshipped).
-- Otherwise the ladder's next rung via `idle-kick`; #11333 (VIADUCT) stays
-  open with its critic verdicts for whoever claims it.
-
-DEPTH: lane=d work=#11384 peak=216193 compactions=1
+DEPTH: lane=a work=#11375 peak=82712 compactions=9
