@@ -686,8 +686,9 @@ r.check('the start-gate lifts (countdown reaches GO)', ready, `count=${(await pr
     p = await probe()
     r.check('draft drawn (one RAMP @240)', !!p.edit && p.edit.stamps.length === 1 && p.edit.stamps[0][0] === 'RAMP' && p.edit.stamps[0][1] === 240, JSON.stringify(p.edit && p.edit.stamps))
 
-    // walk the strip down onto TEST (RAMP(0) --down x6--> TEST(6))
-    for (let i = 0; i < 6; i++) { await page.keyboard.press('ArrowDown'); await wait(40) }
+    // walk the strip down onto TEST (RAMP(0) --down x9--> TEST(9); #11316 grew
+    // the strip to 15 — WALL/FIRE/SLICK joined the kinds ahead of the verbs)
+    for (let i = 0; i < 9; i++) { await page.keyboard.press('ArrowDown'); await wait(40) }
     p = await probe()
     r.check('the tool strip offers TEST between BOOST and ERASE', !!p.edit && p.edit.tool === 'TEST', p.edit && p.edit.tool)
 
@@ -913,8 +914,9 @@ r.check('the start-gate lifts (countdown reaches GO)', ready, `count=${(await pr
     let p = await probe()
     r.check('a fresh bay defaults to the house book (2 laps)', p.screen === 'edit' && p.edit.laps === 2, JSON.stringify(p.edit))
 
-    // walk the strip down onto LAP (RAMP(0) --down x7--> LAP(7); TEST(6) sits before it)
-    for (let i = 0; i < 7; i++) { await page.keyboard.press('ArrowDown'); await wait(40) }
+    // walk the strip down onto LAP (RAMP(0) --down x10--> LAP(10); #11316 grew
+    // the strip to 15 — TEST(9) sits right before it)
+    for (let i = 0; i < 10; i++) { await page.keyboard.press('ArrowDown'); await wait(40) }
     p = await probe()
     r.check('the tool strip offers LAP between TEST and ERASE', !!p.edit && p.edit.tool === 'LAP', p.edit && p.edit.tool)
 
