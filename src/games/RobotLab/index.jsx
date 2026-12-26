@@ -352,7 +352,10 @@ export default function RobotLab() {
 
         const scene = new THREE.Scene()
         scene.environment = envMap
-        scene.environmentIntensity = 0.4
+        // #11516 art pass: the look page's room is dark blue-black, so the env
+        // sample carries reflections only — at 0.4 it lifted every surface to a
+        // mid value and the night shift read as a lit showroom.
+        scene.environmentIntensity = 0.15
         // #6641: fog pushed out so the backdrop wall (~3 m) reads hazy-but-present
         // while the bench (1.3–2 m) stays crisp; the far floor still fades.
         // #8817 gap #3: one step lighter — the wall faces away from the key,
@@ -362,22 +365,28 @@ export default function RobotLab() {
         const CAM_BASE = [0.12, 1.52, 1.18]
         cam.position.set(...CAM_BASE)
         cam.lookAt(0, 0.9, -0.18)
-        const key = new THREE.DirectionalLight(0xfff2df, 2.6)
+        // #11516 art pass: the key is a directional — no falloff, so at 2.6 it
+        // flooded bench, floor and wall to one mid value and no pool could read.
+        // Demoted to shadow direction; the warm rake spot below carries the pool.
+        const key = new THREE.DirectionalLight(0xfff2df, 0.4)
         key.position.set(1.4, 2.4, 1.6)
         key.castShadow = !LITE
         scene.add(key)
         // #10086 round 2 gap #2: night shift, measured. The hemi sky at 1.1
         // lifted every surface to a teal wash, so the warm bench pool competed
-        // with the background instead of sitting in a dark room. Half strength
-        // keeps shadow sides off pure black; the key still carries the frame.
-        scene.add(new THREE.HemisphereLight(0x9db4d8, 0x1c2333, 0.6))
+        // with the background instead of sitting in a dark room. #11516: at 0.6
+        // the floor still read light — 0.25 keeps shadow sides off pure black
+        // without lifting the room out of the dark.
+        scene.add(new THREE.HemisphereLight(0x9db4d8, 0x1c2333, 0.15))
         // #8817 gap #3: the rim sat 0.9 m off the set at distance 3, so its
         // teal never landed. It now hugs the arm's left flank at bench height
         // and actually grazes the links and the cabinet's right face.
         // #10086 round 2 gap #2: distance pulled 4.5 -> 2.4 so the teal stays
         // on the arm and cabinet — at 4.5 it washed the slate wall cyan and
-        // the room read as a teal wash, not a night shift.
-        const rim = new THREE.PointLight(0x35e0c8, 6, 2.4)
+        // the room read as a teal wash, not a night shift. #11516 art pass:
+        // intensity 6 -> 2.0 — at 6 the rim sat 0.9 m off the left bench and
+        // flooded it teal (the wood read green-khaki, a fill, not a night).
+        const rim = new THREE.PointLight(0x35e0c8, 2.0, 2.4)
         rim.position.set(-0.72, 1.32, -0.72)
         scene.add(rim)
         // #8817 gap #3: the work pool. A cool task spot over the bench's work
@@ -385,11 +394,24 @@ export default function RobotLab() {
         // mid, backdrop dark — where the warm key alone left the wood the most
         // detailed thing on screen. Cone falloff only, no shadow map: the key
         // light already carries shadows, and CI stays cheap.
+        // #8817 gap #3: the work pool. #11516 art pass: the look page puts the
+        // cool spot on the FLOOR ("a cool spot pools the floor") and the warm
+        // rake on the bench — the cool cone moves down to the bench foot so the
+        // foreground floor wears the pool and the bench belongs to the warm rake.
         const pool = new THREE.SpotLight(0xd9ecff, 11, 6, 0.62, 0.55, 1.6)
         pool.position.set(0.28, 2.05, 0.52)
-        pool.target.position.set(0, 0.88, -0.14)
+        pool.target.position.set(-0.05, 0, 0.62)
         scene.add(pool)
         scene.add(pool.target)
+        // #11516 art pass: the look page's warm rake — a cone-falloff spot over
+        // the bench so the wood wears a pool with dark edges at the frame sides
+        // instead of the old global key's even wash. No shadow map: the key
+        // still carries the arm's shadow on the wood.
+        const rake = new THREE.SpotLight(0xfff2df, 15, 3.0, 0.3, 0.45, 1.7)
+        rake.position.set(0.62, 1.98, 0.78)
+        rake.target.position.set(0, 0.92, -0.12)
+        scene.add(rake)
+        scene.add(rake.target)
 
         const wcam = new THREE.PerspectiveCamera(58, 4 / 3, 0.02, 4)
 
@@ -408,14 +430,19 @@ export default function RobotLab() {
             // cab light actually lands on it; the cap stays plated.
             can: new THREE.MeshStandardMaterial({ map: surfaceTexture('can'), metalness: 0.4, roughness: 0.45 }),
             canCap: new THREE.MeshStandardMaterial({ color: 0xb9c2cc, metalness: 0.8, roughness: 0.35 }),
-            accent: new THREE.MeshStandardMaterial({ color: 0x35e0c8, emissive: 0x0f7a68, roughness: 0.4 }),
+            // #11516 art pass: same declared-look fix as the arm — the accent
+            // wore the bright base + dark emissive that never glowed.
+            accent: new THREE.MeshStandardMaterial({ color: 0x157061, emissive: 0x2fd8c0, emissiveIntensity: 0.9, roughness: 0.4 }),
             // #5972 art pass: the arm link wears the same plated language as the
             // bench and cabinet — machined collars, seam, bolts, brush grain.
             // #10086 round 2 gap #3: the warm key washed the emissive to pale
             // teal-grey at play distance, so "the only moving light in the room"
-            // did not read. Emissive headroom (2.0) keeps the teal glow alive
-            // under the key; the look page's bar is a glowing arm in a dark room.
-            arm: new THREE.MeshStandardMaterial({ color: 0x35e0c8, emissive: 0x0f7a68, emissiveIntensity: 2.0, roughness: 0.4, map: surfaceTexture('arm') }),
+            // did not read. #11516 art pass: two causes — the emissive was a DARK
+            // teal (0x0f7a68) that never glowed, and the bright base (0x35e0c8)
+            // sat in ACES' pale shoulder under the flooded key. Now the base is a
+            // dark teal for the machined map to grain, and the emissive IS the
+            // glow colour at an intensity ACES holds: the arm glows in the dark.
+            arm: new THREE.MeshStandardMaterial({ color: 0x157061, emissive: 0x35e0c8, emissiveIntensity: 1.15, roughness: 0.4, map: surfaceTexture('arm') }),
             floor: new THREE.MeshStandardMaterial({ color: 0x171e2b, map: floorTex, roughness: 0.9 }),
         }
         const box = (w, h, d, m, x, y, z, parent = scene) => {
@@ -541,7 +568,7 @@ export default function RobotLab() {
         // teal on whatever the gripper works over and moves with the arm.
         // cabLight's distance discipline keeps the pool off the room (gap #2's
         // dark bench survives — measured, bench-near-arm vs bench-far).
-        const armGlow = new THREE.PointLight(0x35e0c8, 0.6, 0.5, 2)
+        const armGlow = new THREE.PointLight(0x35e0c8, 1.5, 0.75, 2)
         armGlow.position.set(0, -0.17, 0.15)
         meshes.fore.add(armGlow)
         const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.013, 0.016, 10), mat.dark)
