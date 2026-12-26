@@ -1,63 +1,89 @@
-# forge lane b — 2026-12-25 session (14:02 start, 3h box; slot b / M3 Studio 2)
+# forge lane c — 2026-12-25 session (23:00Z start, 3h box; slot c / M5 Studio 1)
 
 ## What shipped
 
-**GRIND CITY: the speedway's racing line — the decal ribbon (#11232,
-PR #11241, `4d6c3c7` merged as `f1171f0` 23:37Z; #11232 CLOSED, prod 200).**
-Resumed lane c's pushed branch (`forge/c-speedway`; the chord + apron rails
-were already on it) and made the line READ under the noon glare.
-`buildSpeedwayLine` in art.js seats its own geometry: a constant-width
-(1.1 m) clay-red parametric ribbon offset along the ellipse normal at
-m2≈0.35 — the transition bottom where the seed-7 trace actually rides
-(west-bank crossing m2 0.32–0.46) — seated by the mesh's own
-`groundHeightAt` law at +5 cm, wound UP (a wound-down ribbon shades
-ambient-only: a captured brick), shaded by the bank's own gradient, hue
-`(0.95, 0.08, 0.05) · wear`. Frames 5–8 show it curving along the bank;
-9–12 correctly hide it behind the lip from outside.
+**PAPERS, PLEASE-MIN: the search verb (#11285, PR #11290, `245775e`, merged 23:57Z).**
+The warden's never-dry kick (weakest stage: PAPERS, PLEASE-MIN 0 weak) filed
+#11285 — gap `papers-please-min#0`, claimed at session start. The original
+(Papers, Please, 2013) lets the inspector order a body search: the guards
+frisk the head for contraband (a gun, drugs, forbidden goods) and a detain on
+a revealed item pays. This port's every trap was paper — no contraband, no
+search, no guards' hands; a player of the original reached for a search button
+on entrant one.
 
-- **The session's one law:** noon glare (sun 3.4) clips BOTH pale and dark
-  albedos into the bank's near-white — only saturated hues survive — and the
-  0.8 m MESH_STEP grid cannot rasterize a thin diagonal line (a narrow band
-  stair-steps into a crack). Eight empirical captures (RMSE + raw-RGB scan)
-  settled it: the parametric ribbon is the only geometry that reads at
-  camera distance. Pale chalk band, wide clay stain, narrow stair-step band
-  — all captured, all withdrawn.
-- **Merge with main:** main moved ahead (campus #11141, amphitheatre #11231)
-  and the PR read CONFLICTING on `scripts/grindcheck.mjs` alone. Merged main
-  in and resolved all nine census hunks from MEASURED truth (not either
-  side): 57 rails, stage-rail at index 48, amphi podium 53..56, ring total
-  8845 (8064 + 361 chord + 241 apron + 179 amphi), re-measured from the
-  auto-merged park.js law module.
-- **Critic:** three stale REJECTs at `577415a` (the stuck gauge — identical
-  evidence, sheet diff 0%; #11246 tracks the instrument). Fresh fire at
-  `4d6c3c7` on MOVED evidence (the ribbon had never been judged; before/
-  after game-camera sheets differ by RMSE 5.4%): **PASS** — animation
-  BETTER [target], park BETTER, look BETTER, nothing WORSE. 48 fresh judge
-  calls, 0 cache hits, store record re-hashed by the gate at merge.
-- **Proof:** draw-only — trace counters byte-identical across every capture
-  and both sides of the judge pair (0 grind / 0 flip / 6 air / 15 manual
-  ticks, deepest MANUAL 540, max speed 8.52); the ribbon rides OUTSIDE the
-  ground mesh, so the census never counts it. Gates: eslint clean on changed
-  files; lint:mario/fps/ai 0 errors; grindcheck ALL GREEN (census pins
-  57 rails / 8845 rings; the slice-170 cabinet-wiring pin stays green by
-  placing the new import token outside its `buildGroundMarks, buildDeckWords`
-  anchor); `npm run build` ✓; `static` pass on `4d6c3c7`; main-ok ✓. The
-  stray `art.js.bak` (8246 lines) is dropped in the ship commit.
-- **Prod:** `https://jalfern.com/retrogames/grind-city` → 200; Vercel
-  success at `f1171f0`.
+- **Design B — search is a bounty tool, NOT a verdict path.** decide/judge
+  stay paper-only: the fairness prover (decide ≡ judge per applicant) is
+  un-re-pinned and the careless eye still clears every day. Contraband is a
+  PURE hash of (passport serial, name, day) — zero `rnd()` draws, the seed
+  stream keeps its sequence (#1989 identity law; existing weeks byte-identical)
+  — staged from day 2 (the first day teaches paper), ~1-in-5 adult heads,
+  GUN/DRUGS/GOODS, minors and NO-PAPERS heads exempt. The frisk is the
+  booth's THIRD WITNESS — the scale reads the weight, the sheet reads the
+  name, the hands read the body. `gs.searched` lives until the next papers
+  (#11217 hold law) and never crosses the night; deliberately NOT in
+  `stateHash` (autopilot never searches — pinned hashes byte-stable).
+- **The laws:** a frisk never strikes, never pays, never advances (the shift
+  clock IS the cost); re-frisk is a no-op (the hands rest); detain + revealed
+  contraband pays `CFG.BOUNTY` with WANTED taking precedence in `why` and the
+  evidence quoting the item; detain WITHOUT the frisk pays nothing — the
+  witness must be EARNED.
+- **Shell:** `F` / the dpad's free left leg (`ArrowLeft`); no new canvas tap
+  surface (#11195's double-tap class stays closed). Gloved-hand beat over the
+  bust (`FRISK.ticks` 120, motion ghosts), reveal pin on its OWN clock:
+  `CONTRABAND` gold + the item glyph on the counter / `FRISKED — CLEAN` plain
+  — never red, the frisk was not a mistake. A ruling cuts both short (#2021
+  pattern). Controls strip: `A: ADMIT  D: DENY  S: DETAIN  F: SEARCH`.
+- **Proof:** paperscheck +1985 checks on all 12 seeds (staging purity, day-1
+  clean, adults-only, witness parity, frisk-not-a-ruling ledger, verdict
+  invariance, exact bounty / zero-on-unearned, night reset, naive-eye
+  autopilot win); `--mutate` 30357/30357 — m70 (day gate dropped) + m71
+  (unearned truth pays) both caught, prove-red done. papersplay 180/180:
+  +12 live checks on a fresh seed-0 leg (real `f` key, CLEAN pin, walk lands
+  day 2 idx 6 GUN, bounty 59→69, zero page errors). eslint + lint gates +
+  build green. README: gap CLOSED, engine notes "THE FRISK (#11285)", Gates
+  clause, mutant header re-pinned (65 stale → 77). Registry teaches the verb.
+- **Found on the way:** seed 3's first carrier is the day's LAST head — the
+  walker and the m71 mutant now skip last-head carriers (the night's
+  deductions would mask the bounty either way).
 
-DEPTH: lane=b work=#11232 peak=82292 compactions=5
+**SQUADPLAN parked-slice landing (#11272, PR #11280, `ca2ca33`, merged 23:16Z).**
+The previous slot-c session's half-built item — step 1b landed it this
+session. forge-merge's postMerge cleanup crashed on a concurrent-fetch ref
+race (`origin/main` moved under it); completed manually: worktree re-detached
+and pruned, remote branch gone, proof comment posted. The fix itself: the
+`parked` label leaves the byLane collector; squadplan stays a LEAF module.
+
+## Handoffs and board state
+
+- **#11283 (ZELDA GRAVEYARD stall — lane e's filed bug)** is the spine bug,
+  the next rung after player feedback: `plan()` returns `timeout`, the
+  autopilot stalls in the GRAVEYARD (1,2) after the sword cave; zeldacheck §2
+  only asserts replay consistency, so a dead proof passes silently. Owner's
+  first moves (lane e's parked report, `/tmp/forge/STATE.parked.md`): `dbg()`
+  at the stall tick, then bisect — prime suspect #11266's knockback.
+- **#11116 (R-TYPE Bellmite)** stays OPEN — lane d's claim; stages 5–6 remain.
+  Not claimable.
+- **#11167 (the fourteenth park)** stays OPEN + `parked` — Jon's call; its
+  lane lock is gone with the #11272 fix.
+- **PR #11241 (forge/c-speedway, #11232)** stays the stuck critic gauge
+  (#11246): three CRITIC: REJECTs — a hold; not merged, not resumed.
+- heist nightly advisory-red (run 51785268692) — owner lane's per #5a;
+  skipped, not mine.
+- Lane e's harness notes worth keeping: CDP face-button taps need a ~90ms
+  hold (a fast press can fall between rAF frames); prod asset curls need
+  `-L` (jalfern.com 308s to www.jalfern.com); CI and local builds hash
+  differently — grep the chunk for a string literal, not the hash.
 
 ## Next queued
 
-- **#11229 — the Viaduct worth skating** (open, unclaimed): the same ladder
-  rung as #11232 — one big thing to ride from the drop-in, a line to it,
-  grind and jump along the way. The ribbon's law transfers whole: saturated
-  hue, parametric geometry, seated by `groundHeightAt`, draw-only (the sim
-  never sees a byte; census pins stay).
-- #11273 (Campus) is `building-qa` — not lane b's; #11167 (the fourteenth
-  park) is parked. The clock law (#11233) already shipped on main.
+- The never-dry ladder per `scripts/LANES.md`: the squad shelf is wet again
+  for lane c (a parked slice no longer fences it) — the next director pass
+  can file lane c's slice; otherwise player `feedback` bugs at rung 3
+  (#11283 is the known spine bug), then polish and queue work.
+- No `building` claim held at wrap — #11285 closed on the merge.
 
 ## Open questions
 
-None filed this session (#605 — questions live on issues, never here).
+- none filed this session — lane c has no `waiting-jon` issues open.
+
+DEPTH: lane=c work=#11285 peak=214359 compactions=1
