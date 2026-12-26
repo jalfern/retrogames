@@ -1195,6 +1195,14 @@ const DogfightGame = () => {
                 h.clock.textContent = `${Math.max(0, Math.ceil(fuelS))}`
                 h.clock.style.color = fuelS <= 10 ? (Math.floor(now / 220) % 2 ? '#ef4444' : '#fca5a5') : fuelS <= 30 ? '#fbbf24' : ''
             }
+            if (h.sky) {
+                // the tally of the sky you have left (#11230 gap 6): one glyph
+                // per bandit still flying, one dot per one downed — the arc of
+                // the patrol closing, read at a glance without a number hunt.
+                // The house glyph style the hp chip set ('✚' full, '·' spent).
+                const alive = gs.foes.reduce((n, q) => n + (q.alive ? 1 : 0), 0)
+                h.sky.textContent = '✈'.repeat(alive) + '·'.repeat(gs.foes.length - alive)
+            }
             if (h.stall) h.stall.style.opacity = p.alive && p.stalled ? (Math.floor(now / 160) % 2 ? '1' : '0.2') : '0'
             if (h.bank) h.bank.style.transform = `rotate(${-p.roll * 57.3}deg)`
             if (h.hp) h.hp.textContent = '✚'.repeat(Math.max(0, p.hp)) + '·'.repeat(Math.max(0, 4 - p.hp))
@@ -1462,9 +1470,15 @@ const DogfightGame = () => {
                         <div className="mt-1 bg-black/40 border border-amber-200/30 rounded px-2 py-1 text-[10px] text-amber-100">TGT <span ref={setHud('tgt')}>—</span> · <span ref={setHud('hp')} className="text-red-300">✚✚✚✚</span></div>
                     </div>
                 </div>
-                <div className="absolute right-3 bg-black/40 border border-amber-200/30 rounded px-2 py-1 text-center text-amber-50 font-mono" style={{ top: 'calc(6.5rem + var(--sat, 0px))' }}>
-                    <div className="text-[9px] tracking-widest opacity-70">FUEL s</div>
-                    <div ref={setHud('clock')} className="text-2xl font-bold">170</div>
+                <div className="absolute right-3 flex flex-col gap-1 text-amber-50 font-mono" style={{ top: 'calc(6.5rem + var(--sat, 0px))' }}>
+                    <div className="bg-black/40 border border-amber-200/30 rounded px-2 py-1 text-center">
+                        <div className="text-[9px] tracking-widest opacity-70">FUEL s</div>
+                        <div ref={setHud('clock')} className="text-2xl font-bold">170</div>
+                    </div>
+                    <div className="bg-black/40 border border-amber-200/30 rounded px-2 py-1 text-center">
+                        <div className="text-[9px] tracking-widest opacity-70">SKY LEFT</div>
+                        <div id="dog-sky" ref={setHud('sky')} className="text-lg font-bold text-amber-200 leading-6">✈✈</div>
+                    </div>
                 </div>
                 <div ref={setHud('ret')} className="absolute text-yellow-300/80 font-mono text-xl transition-opacity duration-100" style={{ opacity: 0, transform: 'translate(-50%,-50%)' }}>◎</div>
                 <div ref={setHud('stall')} className="absolute inset-x-0 top-1/3 text-center text-red-500 font-mono font-black text-4xl tracking-widest transition-opacity duration-100" style={{ opacity: 0, textShadow: '0 0 18px #f00' }}>STALL</div>
