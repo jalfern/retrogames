@@ -745,7 +745,7 @@ export default function Emberwood() {
                                 </div>
                             )
                         })}
-                        <div className="text-amber-400/70 mt-2 text-xs text-center">EMBERS: {hud.embers} · A BUY · B LEAVE</div>
+                        <div className="text-amber-400/70 mt-2 text-xs text-center">EMBERS: {hud.embers} · UP/DOWN CHOOSE · A BUY · B LEAVE</div>
                         {/* #8486: the sim's say() (NOT ENOUGH EMBERS, YE ALREADY CARRY
                             A SHIELD, ...) renders inside the panel while it is open —
                             the world bubble below stays gated !hud.shop so the two
