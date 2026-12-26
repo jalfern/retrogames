@@ -196,6 +196,12 @@ const TempestGame = () => {
         }
 
         // ------------------------------------------------------------- render ----
+        // #11512 scout round 1 — phone legibility: the 1024-wide canvas displays at
+        // ~390 px on a phone, so an 11–12 px face lands as a 4 px noise line and the
+        // canvas readouts (WAVE / FACES, toasts, the result card) carry nothing. Below
+        // 700 px of canvas width the canvas-drawn text draws ~1.9x so it lands
+        // legible; a desktop stage (≈900 px) is untouched. Render-only: no sim state.
+        const uiScale = () => (canvas.clientWidth > 0 && canvas.clientWidth < 700 ? 1.9 : 1)
         const text = (s, x, y, size, col, glow = 0, align = 'center') => {
             ctx.font = `bold ${size}px monospace`; ctx.textAlign = align
             if (glow) { ctx.shadowColor = col; ctx.shadowBlur = glow }
@@ -232,10 +238,11 @@ const TempestGame = () => {
         }
 
         const drawHud = () => {
-            text(`SCORE ${String(Math.round(gs.score)).padStart(6, '0')}`, 12, 22, 12, '#e9f7ff', 2, 'left')
+            const u = uiScale() // #11512 scout round 1 — phone legibility
+            text(`SCORE ${String(Math.round(gs.score)).padStart(6, '0')}`, 12, 22, 12 * u, '#e9f7ff', 2, 'left')
             const cfg = LEVELS[Math.max(0, gs.level - 1) % LEVELS.length]
-            text(`WAVE ${gs.level}/${TARGET_WAVES}`, W - 12, 22, 12, '#ffd76b', 3, 'right')
-            text(`${cfg.faces} FACES`, W - 12, 40, 11, '#8fa3d8', 0, 'right')
+            text(`WAVE ${gs.level}/${TARGET_WAVES}`, W - 12, 22, 12 * u, '#ffd76b', 3, 'right')
+            text(`${cfg.faces} FACES`, W - 12, 40, 11 * u, '#8fa3d8', 0, 'right')
             for (let i = 0; i < gs.lives; i++) {
                 ctx.fillStyle = '#7df0ff'
                 ctx.beginPath()
@@ -261,7 +268,7 @@ const TempestGame = () => {
             // #4767 — attract owns its title/copy over the dimmed demo: skip the
             // play-mode strip there (stub score/wave/lives ghosting the copy).
             if (sc !== 'attract') drawHud()
-            if (toast > 0) { text(toastMsg, W / 2, H - 44, 11, '#ffd76b', 6); toast-- }
+            if (toast > 0) { text(toastMsg, W / 2, H - 44, 11 * uiScale(), '#ffd76b', 6); toast-- }
 
             if (sc === 'attract') {
                 ctx.fillStyle = DIM; ctx.fillRect(0, 0, W, H)
@@ -270,13 +277,19 @@ const TempestGame = () => {
                     text(l.text, l.x, l.y, l.size, l.col, l.glow || 0)
                 }
             } else if (sc === 'over') {
+                const u = uiScale() // #11512 scout round 1 — phone legibility
                 ctx.fillStyle = 'rgba(3,4,12,0.78)'; ctx.fillRect(0, 0, W, H)
-                text(gs.end === 'win' ? 'ALL WAVES CLEARED' : 'OUT OF SHIPS', W / 2, 110, 22, gs.end === 'win' ? '#8fff9f' : '#ff5d5d', 12)
+                text(gs.end === 'win' ? 'ALL WAVES CLEARED' : 'OUT OF SHIPS', W / 2, 110, 22 * u, gs.end === 'win' ? '#8fff9f' : '#ff5d5d', 12)
                 // #5309 legibility floor: 10/9px sublines read as noise at canvas
                 // scale — 13/11 keeps them under the 22px title but over the floor.
-                text(`SCORE ${String(Math.round(gs.score)).padStart(6, '0')}   WAVE ${gs.level}/${TARGET_WAVES}`, W / 2, 140, 13, '#ffd76b', 4)
-                text(`${gs.superKills} kills by super bullet`, W / 2, 162, 11, '#8fa3d8')
-                if (Math.floor(gs.tick / 24) % 2 === 0) text('PRESS ANY KEY', W / 2, 204, 11, '#e9f7ff', 4)
+                text(`SCORE ${String(Math.round(gs.score)).padStart(6, '0')}   WAVE ${gs.level}/${TARGET_WAVES}`, W / 2, 140, 13 * u, '#ffd76b', 4)
+                text(`${gs.superKills} kills by super bullet`, W / 2, 162, 11 * u, '#8fa3d8')
+                // #11512 scout round 1 — the blink rides the wall clock, not gs.tick:
+                // the sim stops ticking the run ends, and a run frozen on the off
+                // phase sat on a result screen with no visible way back (a player's
+                // first read was "the game hung"). Any key still returns; now the
+                // invitation is always on the screen half the time, on every phone.
+                if (Math.floor(performance.now() / 480) % 2 === 0) text('PRESS ANY KEY', W / 2, 204 * u, 11 * u, '#e9f7ff', 4)
             }
             ctx.fillStyle = 'rgba(0,0,0,0.10)'; for (let y = 0; y < H; y += 3) ctx.fillRect(0, y, W, 1)
         }
@@ -423,11 +436,17 @@ const TempestGame = () => {
     return (
         <div className="relative w-full h-full flex flex-col items-center justify-center bg-[#05070d] select-none">
             <div ref={stageRef} className="relative w-full max-w-[900px] aspect-[4/3] shadow-[0_0_44px_rgba(125,240,255,0.18)]" />
-            <div className="flex gap-6 mt-2 text-[11px] font-mono tracking-widest text-[#8fa3d8]">
-                <span>SCORE <span ref={setHud('score')} className="text-[#e9f7ff]">000000</span></span>
-                <span>WAVE <span ref={setHud('wave')} className="text-[#ffd76b]">1/4</span></span>
-                <span>SHIPS <span ref={setHud('lives')} className="text-[#7df0ff]">4</span></span>
-            </div>
+            {/* #11512 scout round 1 — #4767 silenced the canvas HUD over the attract
+                demo, but this DOM strip kept ghosting the demo's run into the title
+                screen (SCORE/WAVE/SHIPS ticking behind the copy, reading as a game
+                already in progress). The strip belongs to a live run only. */}
+            {screen !== 'attract' && (
+                <div className="flex gap-6 mt-2 text-[11px] font-mono tracking-widest text-[#8fa3d8]">
+                    <span>SCORE <span ref={setHud('score')} className="text-[#e9f7ff]">000000</span></span>
+                    <span>WAVE <span ref={setHud('wave')} className="text-[#ffd76b]">1/4</span></span>
+                    <span>SHIPS <span ref={setHud('lives')} className="text-[#7df0ff]">4</span></span>
+                </div>
+            )}
             {/* #1637 WATCH — the prover works the tube; any key or tap takes over. */}
             {screen === 'play' && watching && (
                 <WatchToast className="absolute z-50" />
