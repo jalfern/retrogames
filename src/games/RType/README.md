@@ -733,6 +733,63 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   `TO DOPS` DebugKit fixture (loop 1 — the cubes take leg 1 at one press) +
   the `dopsHp` knob. Measured: 690/690.
 
+- **Bronco (#11116 stage 6) is the second road's clear — the roster's last
+  stage.** The road's end stops being a bare `stageClear`: leg 4's scroll end
+  answers with `startBronco` — the camera locks where the send-off ended, the
+  field filters, and the mass stations at `BRONCO.homeX` (185, the roster's
+  grammar). Route 0 never sees this door (`startSecondRoad`'s one call site is
+  the taken road's). The fight is the source's five signatures (shmups.wiki
+  R-Type/Strategy, "Boss: Bronco"), zero rng: the **yellow trash chutes** rain
+  the authored columns between the hulls' station and the mass — chaff, any
+  stream pops it (+100, "most of the trash that falls will be destroyed by the
+  bit"); the **large green boxes** ride a wider net that INCLUDES the station's
+  own column ("hope none of them fall directly from above you later in the
+  fight") — the one exception, invulnerable (shots pass through whole), the
+  brain's X-dodge is the answer; the **speed-up** — the trash gap shrinks
+  84→30 and the box gap 300→120 on the elapsed clock ("the falling of the
+  trash speeds up the longer the fight goes"); the **shutter** runs the
+  roster's beat (hide 150 → flare 30 → open 150, first flare at 90) — damage
+  ONLY while open, DOBK's flesh tiers (red Helix 3, charged 2, f/l 1, vulcan
+  0→clank), the shut hide turns the stream aside (the Warship's law); and the
+  flare's beat spits an **aimed 3-fan** at the hulls ("all trash and bullets
+  will either sail past you or die to your force pod" — the plug and the
+  shield eat them, the safe spot's own law; no ricochet — the bounce is
+  Dobkeratops'). The mass's hearts are `round(10 · hpMul)` — 11 at loop 1, 14
+  at the cap. Contact kills both seats (`killShip` reason `bronco`, the wing
+  its own — the body law carries; the wing's subject is the mass, not the
+  rain, whose chaff its own cover fire shreds first). The fall pays the
+  road's 3000; the death train rakes the field, then `stageClear` — the door
+  #9596 opened, now earned. The give-up law: the roster's 3600-tick clock run
+  out and the boss gives up — the road clears exactly as the fall would, NO
+  bonus (the source names none; the safe spot's own payoff). The strategy
+  book's law rides the send-off: "there is always a bit to collect before the
+  boss" — the `bcap` is the road's last offer (775 < STAGE_END4). Zero rng by
+  construction: columns, schedules and every clock are tick arithmetic on the
+  fight's own counters. The hash mixes the fight's presence, the cabinet's
+  clock, the speed-up counter, the hearts, the beat, both spawn counters and
+  every shred's and box's y — the pins moved with the hash (stream-proved
+  byte-identical flight at every pin tick; only the `bronco:null` key
+  differs). The autopilot rides `broncoRow` (the authored row — exported so
+  the law rig flies the same line; the row never moves, the stream pre-aims
+  the next window), holds at `lane.risk <= 18`, X-dodges the green boxes (the
+  one hazard that reaches the station) and never boards the mass; the wing's
+  risk field reads the rain and the flesh too. The water: it kills the mass on
+  every seed of the loop AND the cap (12/12, ~350 ticks — the honest kill is
+  the plan, the give-up the safety net). Harness: 44 new laws (the slot +
+  arrival + the door's one call site, the plant + hearts at the loop and the
+  cap, the per-tick clock, the shutter's beats + the aimed non-bouncing fan +
+  the first shred on the flare's beat, the death pause, the tiers + the vulcan
+  clank + the shut-hide and flare clanks, the chaff on any stream, the box
+  pass-through, the chute columns + the box net, both ramps, the floor + the
+  fall rates, the three bites with their causes + the wing's carry + the
+  train's mercy, the fall's purse + train + clear, the give-up + no bonus +
+  its speech, determinism + hash coverage, the row + the autopilot wiring,
+  the twelve-run water, the static wiring) plus three mutants (shutter-blind,
+  chaff-armored, clock-dead — each proven RED by hand), the #8493 pins
+  re-recorded with the stream-prove, and a `TO BRONCO` DebugKit fixture
+  (loop 1 — the mass takes the road's end at one press) + the `broncoHp`
+  knob. Measured: 734/734.
+
 ## Honest gaps (S5+)
 
 Scout notes (SCOUT R-TYPE rotation #32, #11105, slot e, 2026-12-25): played
@@ -771,8 +828,9 @@ the crystal ladder (#9899), the 4-slot bit chain (S3), Speed Up's cap of 2
 find, handed over (#10816 dir 3, #11116):** the arcade's eight-boss roster —
 six of the eight designs (Cyst, Warship, Compiler, Bellmite, Dops Rush,
 Bronco) are absent from the compressed arc; a staged plan is filed, one boss
-per session. **Built since:** stages 1–5 shipped Cyst, Warship, Compiler,
-Bellmite and Dops Rush — Bronco (stage 6) remains. Smaller honest-gap
+per session. **Built since:** stages 1–6 shipped Cyst, Warship, Compiler,
+Bellmite, Dops Rush and Bronco — the roster's six designs are complete; the
+second road's end is guarded and the chain runs to the finale. Smaller honest-gap
 notes, recorded not built: the arcade
 releases its items from destroyed mobile POW Armours while the port's
 capsules drift on the authored schedule; Stage 5's floor/ceiling contact is

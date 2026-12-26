@@ -5352,6 +5352,18 @@ export function wingBrain(gs) {
             const t = dx / m.spd
             if (t < 40 && Math.abs(m.y - y) < 12 + t * 0.06) consider(t * 0.7)
         }
+        // #11116 stage 6: the rain is a hazard for seat two too — a shred or a
+        // green box close in the lane, and the mass's own flesh at its station
+        // (the #2937 law: anything that moves asks what occupies the row)
+        if (gs.bronco && gs.bronco.dyingT === 0) {
+            for (const bx of gs.bronco.boxes) {
+                if (Math.abs(bx.x - w.x) < 18 && Math.abs(bx.y - y) < 22) { consider(0.5); break }
+            }
+            for (const tr of gs.bronco.trash) {
+                if (Math.abs(tr.x - w.x) < 14 && Math.abs(tr.y - y) < 18) { consider(0.5); break }
+            }
+            if (Math.abs(gs.bronco.x - w.x) < BRONCO.r + 12 && Math.abs(BRONCO.openY - y) < BRONCO.r + 8) consider(0.5)
+        }
         return risk
     }
 
