@@ -112,12 +112,24 @@ function groundOverlay() {
                 if (horiz) g.fillRect(P(x0) + d, P(y0) + off + 1 + Math.floor(rnd() * 2), 1, 1)
                 else g.fillRect(P(x0) + off + 1 + Math.floor(rnd() * 2), P(y0) + d, 1, 1)
             }
-            // sunlit shoulders, 2px, outside each groove (the ridge between the
-            // two slaps reads sunlit too — that is the haul lane's whole look)
-            for (const side of [-2, 4]) {
-                g.fillStyle = 'rgba(236,209,152,0.30)'
-                if (horiz) g.fillRect(P(x0), P(y0) + off + side, len, 2)
-                else g.fillRect(P(x0) + off + side, P(y0), 2, len)
+            // sunlit shoulders outside each groove (the ridge between the two
+            // slaps reads sunlit too — that is the haul lane's whole look).
+            // #11647 art pass: one 2px band at alpha 0.30 vanished at play
+            // scale — the lane's edge is now a lit lip (1px, .50) hugging the
+            // groove with a soft shoulder (2px, .22) beyond it, so the rake
+            // catches the lane edge the way the look page promises.
+            for (const [lip, sh] of [[-1, -3], [4, 5]]) {
+                if (horiz) {
+                    g.fillStyle = 'rgba(236,209,152,0.50)'
+                    g.fillRect(P(x0), P(y0) + off + lip, len, 1)
+                    g.fillStyle = 'rgba(236,209,152,0.22)'
+                    g.fillRect(P(x0), P(y0) + off + sh, len, 2)
+                } else {
+                    g.fillStyle = 'rgba(236,209,152,0.50)'
+                    g.fillRect(P(x0) + off + lip, P(y0), 1, len)
+                    g.fillStyle = 'rgba(236,209,152,0.22)'
+                    g.fillRect(P(x0) + off + sh, P(y0), 2, len)
+                }
             }
             // stones thrown from the groove edges: crown/foot clasts, denser
             for (let d = 2; d < len; d += 3 + Math.floor(rnd() * 4)) {
@@ -159,10 +171,22 @@ function groundOverlay() {
     // baked into the overlay so it lands only on open cells and stays under props
     const lightPool = (cx, cy, rx, ry, a, n) => {
         g.save()
+        // #11647 art pass: a pool is sun, so it needs a body, not just specks.
+        // Three nested dither-rings lay a warm wash that steps down core-to-rim
+        // (each step <= ~0.14 alpha, so the edge reads as dither, not a stamp),
+        // then the speckle dither falls off with radius instead of spreading
+        // area-uniform — the old uniform dither read as confetti beside the
+        // bed grain. Same seeded stream, same pixel language.
+        for (const [k, al] of [[0.9, 0.10], [0.65, 0.12], [0.4, 0.14]]) {
+            g.globalAlpha = a * al
+            g.fillStyle = '#ecd198'
+            g.beginPath(); g.ellipse(cx, cy, rx * k, ry * k, 0, 0, Math.PI * 2); g.fill()
+        }
         g.globalAlpha = a
         for (let i = 0; i < n; i++) {
             const t = rnd() * Math.PI * 2
             const r = Math.sqrt(rnd())
+            if (rnd() > 1.15 - r) continue // density falls off from core to rim
             g.fillStyle = rnd() < 0.72 ? '#ecd198' : '#d8a878'
             g.fillRect(Math.round(cx + Math.cos(t) * r * rx), Math.round(cy + Math.sin(t) * r * ry), 1, 1)
         }
