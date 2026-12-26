@@ -648,6 +648,11 @@ ok(padButton({ layout: 'dpad', buttons: [] }) === null, 'padButton: no buttons -
         // while faceLayout defaults the label to FIRE — fire lives on the RUN
         // face (KeyX), so the A face must read JUMP.
         '/mario-classic': { aLabel: 'JUMP', bLabel: 'RUN' },
+        // #11418: Excitebike's A face dispatches Space — the game's own legend
+        // (index.jsx: "◀ ▶ LINES · ▼ BRAKE · A JUMP") reads JUMP — while
+        // faceLayout defaults the label to FIRE. Fire lives nowhere in this
+        // game, so the A face must read JUMP.
+        '/excitebike': { aLabel: 'JUMP' },
     }
     for (const [path, want] of Object.entries(verbs)) {
         const g = GAMES.find((e) => e.path === path)
