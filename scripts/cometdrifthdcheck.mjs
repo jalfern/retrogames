@@ -2458,6 +2458,18 @@ console.log('tier-climb voice (#10895 — GP parity):')
     ok(/tierVoices: \(\) => tierCens/.test(hd), 'the census is published on __cometHDTest for the browser gate')
 }
 
+// ---------------------------------------------------------------- chip home
+// #11520 scout round 22: HD's chase cam parks the kart bottom-centre of the
+// full-bleed canvas, under the type chip's 'bar' home — on phone the pill
+// covered the kart for the whole race in both orientations. HD declares the
+// top chrome band free (ARCADE left, PAUSE/PADS right, the LAP plate starts
+// near 90px) and opts the chip into it. The prop side is padtypecheck's.
+console.log('chip top-dock declaration (#11520):')
+{
+    const hd = readFileSync(SHARD, 'utf8')
+    ok(hd.includes('<VirtualControls visible={padOn && !paused && TOUCH} chipTop />'), 'HD opts the type chip into the top chrome band — the kart owns bottom-centre (#11520)')
+}
+
 // ---------------------------------------------------------------- race music
 // #1001: the desert gets an ORIGINAL synthesized bed under the wheel — a driving
 // G-major racer loop registered in the shared MUSIC table and dispatched by

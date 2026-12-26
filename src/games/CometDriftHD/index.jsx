@@ -4023,7 +4023,13 @@ export default function CometDriftHD() {
                     <WatchButton on={watching} />
                 </div>
             )}
-            <VirtualControls visible={padOn && !paused && TOUCH} />
+            {/* #11520 scout round 22: the chase cam parks the kart bottom-centre
+                of the full-bleed canvas, under the type chip's 'bar' home — on
+                phone the PAD · STICK pill covered the kart for the whole race in
+                both orientations. HD declares the top chrome band free (ARCADE
+                left, PAUSE/PADS right, the LAP plate starts near 90px) and opts
+                the chip into it; #7040's footer yield follows the dock. */}
+            <VirtualControls visible={padOn && !paused && TOUCH} chipTop />
             {paused && <PauseOverlay game={GAMES.find((x) => x.label === 'COMET DRIFT HD')} badge={COURSE.name} onResume={handleResume}
                 // #10560 scout: the one-way door — a race paused had only RESUME,
                 // and a phone kart walled onto the plateau (stick-down backs off

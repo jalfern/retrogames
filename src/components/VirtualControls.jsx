@@ -61,7 +61,7 @@ const SWIPE_MIN = 24
 // swallows its taps (SSX #10021 moved the chip row into the actzone's lane and
 // buried GRAB/FLIP/INV under it). A game whose pad owns the verbs passes
 // hideActions; every other game keeps the actzone exactly as before.
-const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdAction = null, fourthAction = null, fifthAction = null, sixthAction = null, hideActions = false, visible = true, diag = false, skin = null, latchedHeld = null, stickWell = false }) => {
+const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdAction = null, fourthAction = null, fifthAction = null, sixthAction = null, hideActions = false, visible = true, diag = false, skin = null, latchedHeld = null, stickWell = false, chipTop = false }) => {
     const [held, setHeld] = useState(() => new Set())
     const [diagKeysState, setDiagKeysState] = useState(() => new Set())
 
@@ -187,7 +187,14 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     // (the landscape phone) puts the playfield under the top band, and the
     // chip rides the side letterbox instead. The law is pure in padFit
     // (chipHome) so padtypecheck pins it directly.
-    const chipHome = chipHomeOf(barH, vp.h, vp.w, stage ? stage.canvas : null, stage ? stage.barTop : 0, stage ? stage.sal : 0, stage ? stage.sar : 0)
+    // Scout round 22 (#11520, CometDriftHD): the game may DECLARE that its own
+    // playfield owns the bottom centre — a chase-cam kart parked under the
+    // chip's 'bar' home — and opt the chip into the top chrome band itself.
+    // The declaration is the game's: only it knows where its kart rides. Additive
+    // and default-off, so every other title keeps the chipHome law byte for byte.
+    const chipHome = chipTop
+        ? 'top'
+        : chipHomeOf(barH, vp.h, vp.w, stage ? stage.canvas : null, stage ? stage.barTop : 0, stage ? stage.sal : 0, stage ? stage.sar : 0)
     const chipSide = chipHome === 'left' || chipHome === 'right'
     // The side letterbox's free band runs from under the corner pills (ARCADE
     // + FeedbackButton, left; PAUSE + mute, right) to just above the bar; the
