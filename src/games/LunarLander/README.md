@@ -146,3 +146,32 @@ load-bearing.
   pad (`climb`) exactly like the cabinet's "your leg poked through the pad".
 - Zoom is a crisp 1×/2× rather than the cabinet's analog scope.
 - Multiplayer: none — the original was single-player.
+
+### Scout round 1 (#11496) — what a player would notice, not yet built
+
+- **Landscape phones fly blind.** The stage box is width-driven (`w-full` +
+  `aspect-[512/384]`), so at a 844×390 phone the 512×384 canvas overflows
+  the viewport 121 px top and bottom (measured live: canvas box 0,−121
+  844×633 in an 844×390 viewport). The SCORE row and all four gates —
+  FUEL / ALT / VERT / HORIZ, the game's only instruments — sit above the
+  screen, and the top of the world (the orbiter line, a launch approach) is
+  cut with them. GAME-SHELL's scaling law ("CSS-scaled to fit") is unmet in
+  that posture; portrait fits (390×293 at y=276).
+- **The pads' values are invisible where you fly them.** The
+  100·50·20·50·100 pay table — the whole risk/reward of a descent — is drawn
+  only when zoomed (`cam.s > 0.7`, art.js `drawTerrain`); at the default
+  view the pads are bare amber bars, so a player picks a touchdown site
+  without knowing what any pad pays, and zooming — the only way to read the
+  values — throws away half the valley, the orbit line and the approach
+  being steered. On a phone the zoomed tag lands ~6 px on screen.
+- **The phone's steering verb has no anchor.** The float stick's zone is the
+  left half of the screen and paints nothing at rest — the `stickWell`
+  opt-in (#11144's "a dim disc a thumb can find") was never taken here —
+  and a stationary press is neutral (rotation is the drag vector from the
+  press anchor), so the phone player's first touch on the steering half of
+  a black sky gets no visible answer. The A face burns and the chip offers a
+  full pad, but the default posture's steer has no thing to find.
+- **The cabinet remembers only wins.** `lander.board` — the HI-SCORE the
+  attract shows — is written only on a full five-dock win (index.jsx); a run
+  that ends in a crash, the normal end for most plays, never reaches it, so
+  a player's best scores vanish and the board reads 000000 forever.
