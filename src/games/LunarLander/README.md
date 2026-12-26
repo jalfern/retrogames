@@ -157,21 +157,18 @@ load-bearing.
   screen, and the top of the world (the orbiter line, a launch approach) is
   cut with them. GAME-SHELL's scaling law ("CSS-scaled to fit") is unmet in
   that posture; portrait fits (390×293 at y=276).
-- **The pads' values are invisible where you fly them.** The
+- **The pads' values are invisible where you fly them.** ~~The
   100·50·20·50·100 pay table — the whole risk/reward of a descent — is drawn
-  only when zoomed (`cam.s > 0.7`, art.js `drawTerrain`); at the default
-  view the pads are bare amber bars, so a player picks a touchdown site
-  without knowing what any pad pays, and zooming — the only way to read the
-  values — throws away half the valley, the orbit line and the approach
-  being steered. On a phone the zoomed tag lands ~6 px on screen.
-- **The phone's steering verb has no anchor.** The float stick's zone is the
-  left half of the screen and paints nothing at rest — the `stickWell`
-  opt-in (#11144's "a dim disc a thumb can find") was never taken here —
-  and a stationary press is neutral (rotation is the drag vector from the
-  press anchor), so the phone player's first touch on the steering half of
-  a black sky gets no visible answer. The A face burns and the chip offers a
-  full pad, but the default posture's steer has no thing to find.
-- **The cabinet remembers only wins.** `lander.board` — the HI-SCORE the
-  attract shows — is written only on a full five-dock win (index.jsx); a run
-  that ends in a crash, the normal end for most plays, never reaches it, so
-  a player's best scores vanish and the board reads 000000 forever.
+  only when zoomed (`cam.s > 0.7`, art.js `drawTerrain`)~~ **Fixed (#11501):**
+  tags now paint at any zoom. At the default half view the pads sit ~88 px
+  apart and a size-8 tag is ~24 px wide, so nothing crowds; the latch pulse is
+  unchanged.
+- **The phone's steering verb has no anchor.** ~~The float stick's zone is the
+  left half of the screen and paints nothing at rest~~ **Fixed (#11501):** the
+  game takes the house `stickWell` opt-in (#894), so the stick zone keeps a
+  findable dark floor at rest on the black sky.
+- **The cabinet remembers only wins.** ~~`lander.board` — the HI-SCORE the
+  attract shows — is written only on a full five-dock win~~ **Fixed (#11501):**
+  every player run that scores above zero lands on the board, win or crash.
+  Machine modes (attract demo, replay, RL lab) never write, so the planner's
+  looping scripted win can't own the board.

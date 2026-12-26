@@ -119,7 +119,7 @@ r.check('the ALT readout mirrors the sim', hudAlt === String(simAlt), `hud ${hud
 // the sim's padSpan law; the tag pixels carry the visual half. STEP=8 is
 // terrain.js's world step. Off-span parks a full pad half-width + 24 clear.
 let parkVal = 20
-// value tags paint only zoomed-in (cam.s > 0.7): put the view in that state.
+// #11501: value tags paint at any zoom; zoom anyway for a sharper pixel sample.
 const ensureZoom = () => page.evaluate(() => {
     const T = window.__landerTest
     if (!T.probe().zoom) T.zoom()

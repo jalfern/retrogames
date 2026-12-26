@@ -136,6 +136,9 @@ const LunarLanderGame = () => {
         let stars = makeStars(0)
         let raf = 0, last = 0, acc = 0
         let demoAt = 0, toast = 0, toastMsg = '', shake = 0, flash = 0
+        let finishedGs = null // #11501 — finish() fires once per run object; batched
+        //  step() (the DEV hook, QA bots) must not re-write the board per leftover step.
+        //  Every restart does `gs = makeGame(...)`, so a new object resets the guard.
         let zoom = false
         let engineTick = 0
         const held = new Set()
@@ -261,8 +264,17 @@ const LunarLanderGame = () => {
         }
 
         const finish = () => {
+            if (finishedGs === gs) return
+            finishedGs = gs
             const sc = Math.round(gs.score)
-            if (gs.win) localStorage.setItem('lander.board', JSON.stringify([...board(), { score: sc, date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
+            // #11501 — the cabinet remembers every player run, not just wins:
+            // a stranded pilot who banked 1200 still earned a slot. Machine
+            // modes never write — the attract demo loops the planner's scripted
+            // win every few minutes and would own the board, and replays/RL
+            // lab flights aren't the player's score either. Zero-point runs
+            // (instant crash) are noise, not a score.
+            const machine = screenRef.current === 'attract' || labOn || (replayOn && !replayFailed)
+            if (!machine && sc > 0) localStorage.setItem('lander.board', JSON.stringify([...board(), { score: sc, date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
             overAtRef.current = performance.now()
             setMode('over')
         }
@@ -608,7 +620,7 @@ const LunarLanderGame = () => {
                         val: p.val,
                         cx: (cam.px(p.i0 * STEP, camX) + cam.px(p.i1 * STEP, camX)) / 2,
                         y: cam.py(p.y, camY),
-                        tags: cam.s > 0.7,
+                        tags: true, // #11501 — value tags paint at any zoom now
                     }))
                 },
                 replay: () => ({ on: replayOn, failed: replayFailed, idx: replayIdx, seed: replay ? replay.seed : null }),
@@ -733,7 +745,9 @@ const LunarLanderGame = () => {
                     <WatchButton on={watching} />
                 </div>
             )}
-            <VirtualControls visible={screen === 'play' && !paused && !replayMode && !labMode} />
+            {/* #11501 stickWell — the stick zone is invisible on the black sky;
+                the floor gives a resting thumb an anchor (house opt-in, #894). */}
+            <VirtualControls stickWell visible={screen === 'play' && !paused && !replayMode && !labMode} />
             {paused && <PauseOverlay game={entry} onResume={() => setPaused(false)} />}
             {labMode && (
                 <div className="mt-2 flex items-center gap-5 font-mono text-[11px] tracking-widest text-[#8fa3d8]">
