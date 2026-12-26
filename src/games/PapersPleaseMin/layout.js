@@ -218,6 +218,11 @@ export const QUOTE = { hold: 132 }
 // SEAT_TICKS cadence margin paperscheck already pins (the frisk-every-head
 // shift still clears).
 export const FRISK = { ticks: 120 }
+// #11296 THE SECOND QUESTION — the interrogation beat: hesitation first, then
+// the answer. A lie hesitates and the pause is the tell (never a mark on the
+// words); a clean answer comes almost at once. The answer then holds for
+// QUOTE's window, like every booth statement.
+export const ASK = { lie: 55, clean: 14, hold: QUOTE.hold }
 // #1966 THE PAY ECONOMY — the end-of-day deduction slip, pinned under the
 // ID card: below the stamp's witness line (y=296 baseline), above the strip,
 // clear of the right margin. paperscheck's WALL section re-pins all three.

@@ -97,6 +97,7 @@ export function newRun(seed = 0) {
         endWhy: '',
         last: null,
         searched: null,   // #11285 the frisk's witness: {idx, found} until the next papers land
+        asked: null,      // #11296 the second question's witness: {idx, lie, rule} until the next papers land
         events: [],
     }
 }
@@ -111,14 +112,15 @@ export function current(gs) {
     return { day, applicant: a, view: viewOf(day, a) }
 }
 
-// input: {action:'approve'|'deny'|'detain'|'search'} — anything else is a
-// no-op (the booth waits while you read). Events: stamp / detain / search /
-// endday / lose / win. #11285: 'search' is the one action that is NOT a
-// ruling — the guards' frisk (see step()).
+// input: {action:'approve'|'deny'|'detain'|'search'|'ask'} — anything else
+// is a no-op (the booth waits while you read). Events: stamp / detain /
+// search / ask / endday / lose / win. #11285: 'search' is the one action
+// that is NOT a ruling — the guards' frisk (see step()). #11296: 'ask' is
+// its sibling — the second question (see step()).
 export function step(gs, inp) {
     if (gs.end) return
     const action = inp && inp.action
-    if (action !== 'approve' && action !== 'deny' && action !== 'detain' && action !== 'search') return
+    if (action !== 'approve' && action !== 'deny' && action !== 'detain' && action !== 'search' && action !== 'ask') return
     const day = gs.week.days[gs.day - 1]
     if (gs.idx >= day.queue.length) return
     const a = day.queue[gs.idx]
@@ -143,6 +145,28 @@ export function step(gs, inp) {
         const found = a.contraband || null
         gs.searched = { idx: gs.idx, found }
         gs.events.push({ type: 'search', found, name: a.person.passport ? a.person.passport.name : 'NO PAPERS' })
+        return
+    }
+    // #11296 THE SECOND QUESTION — the original's interrogation verb: put the
+    // question to the head about what the papers already show, and listen to
+    // the answer. Three laws, each the original's and each the booth's:
+    // 1. THE ANSWER IS A WITNESS, NOT A VERDICT. decide() already witnesses
+    //    every discrepancy on the papers; the question only makes the mouth
+    //    speak — a head whose papers carry a violation LIES (scoped to the
+    //    first rule the booth witnessed), a clean head answers clean. The
+    //    verdict path never reads the answer: paper-legal heads stay
+    //    paper-legal, so the fairness prover's law stands un-re-pinned.
+    // 2. THE HEAD STAYS AT THE COUNTER. The question never strikes, never
+    //    pays, never advances the line — the only cost is the shift clock
+    //    (and the hesitation). Asking the same head twice is a no-op: the
+    //    answer has already been given.
+    // 3. THE ANSWER DIES WITH THE HEAD — the frisk's hold law (#11217): it
+    //    lives until the next papers, and never crosses the night.
+    if (action === 'ask') {
+        if (gs.asked && gs.asked.idx === gs.idx) return
+        const v = decide(viewOf(day, a)).violations
+        gs.asked = { idx: gs.idx, lie: v.length > 0, rule: v.length ? v[0].rule : null }
+        gs.events.push({ type: 'ask', idx: gs.idx, lie: v.length > 0, rule: gs.asked.rule })
         return
     }
     const d = decide(viewOf(day, a))
@@ -192,6 +216,7 @@ export function step(gs, inp) {
     gs.idx++
     // #11217 hold law: the frisk's witness rides until the next papers land.
     if (gs.searched && gs.searched.idx < gs.idx) gs.searched = null
+    if (gs.asked && gs.asked.idx < gs.idx) gs.asked = null // #11296 the answer dies with the head
     if (gs.strikes >= CFG.STRIKE_MAX) {
         gs.end = 'lose'
         gs.endWhy = `DAY ${gs.day}: THREE MISTAKES`
@@ -270,6 +295,7 @@ function advance(gs) {
     gs.paidToday = 0
     gs.bountyToday = 0 // #5358 the bounty row is a single night's line, like wages
     gs.searched = null // #11285 the witness does not cross the night
+    gs.asked = null // #11296 the answer does not cross the night
     gs.clock = dayTicks(gs.week.days[gs.day - 1])
 }
 

@@ -1422,6 +1422,52 @@ was paper; this pass ships the hands.
   CONTRABAND reveal, the unmoved counter, and the +10 detain.
 - **Honest gaps left:** the guards are still never SEEN as figures — the
   sweep is a hand at the glass, not an escort walk (the DETAIN section's
-  complaint, unchanged); and the frisk reveals but never INTERROGATES — the
-  original lets a caught head explain itself, here the reveal is a witness
-  line (the interrogation gap stays open).
+  complaint, unchanged); and the frisk reveals but the hands never
+  question — the ask verb (#11296, below) questions the PAPERS; a caught
+  head's confession to the ITEM is not staged.
+
+## THE SECOND QUESTION (#11296) — the answer is a witness, never a verdict
+
+The original's booth has interrogation: put a question to the head and the
+mouth answers — and a head with something to hide hesitates, then lies.
+SCOUT ROUND 1's first open bullet (#11296): entrants muttered on their own
+schedule and a wrong paper got no second question. This pass ships the ask.
+
+- **Sim (`sim.js`)** — `step(gs, {action:'ask'})` is the frisk's sibling:
+  NOT a ruling. Three laws, each the frisk's and each the original's:
+  1. **The answer is a witness, not a verdict.** The witness IS `decide()`'s
+     own violations: a head whose papers carry a violation LIES (scoped to
+     the first rule the booth witnessed), a clean head answers clean. The
+     verdict path never reads the answer — paper-legal heads stay
+     paper-legal, the fairness prover is un-re-pinned, and the careless eye
+     still clears every day.
+  2. **The head stays at the counter.** The question never strikes, never
+     pays, never advances the line — the only cost is the shift clock (and
+     the hesitation). A second question on the same head is a no-op: the
+     answer has already been given.
+  3. **The answer dies with the head** — the #11217 hold law: it lives
+     until the next papers and never crosses the night (`gs.asked`,
+     deliberately NOT in `stateHash`, like `gs.searched`).
+- **Shell** — `Q` / the pad's free down leg (`ArrowDown`; the dpad is 4-way
+  and down was free) asks; no new canvas tap surface (the #11195
+  double-tap class stays closed). The beat: a bare `...` in dim slate for
+  the hesitation — `ASK.lie` (55 ticks) for a liar, `ASK.clean` (14) for
+  the innocent, so the PAUSE is the tell and never a mark on the words —
+  then the answer prints in the bubble field on the regulars' own paper
+  for `QUOTE.hold`, the most recent speech on the glass (it outranks the
+  murmur and the say; the question was asked LAST). The answers are
+  authored in `index.jsx` (nine lies scoped to the nine rules, five clean
+  lines chosen by pic hash — zero `rnd()`, #2087 doctrine); `decide` never
+  reads them. A ruling cuts the answer; the next papers retire it with the
+  pin. The controls strip reads `A: ADMIT  D: DENY  S: DETAIN  F: SEARCH
+  Q: ASK`.
+- **Harness** — `npm run paperscheck` +108 checks (9 per seed × 12): the
+  ask-era walk questions EVERY head of EVERY seed week and pins the twin
+  law (the answer says exactly what the booth's eye proves), the
+  question-not-a-ruling ledger (line/badge/purse/score unmoved), the
+  silent second question, the liar-rate floor and innocent-ceiling, the
+  night reset, and that asking never blocks the win walk.
+- **Honest gaps left:** the ask questions the PAPERS — a frisked head is
+  never asked about the item; the hesitation is a duration, not a face (the
+  booth never shows the sweat); and #11296's other two bullets stay open
+  (the purse's face between days, the week's endings as scenes).
