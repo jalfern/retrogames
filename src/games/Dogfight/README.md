@@ -181,11 +181,11 @@ way from where the deflection already aims.
   key would, so the lever walks 0.85 → 0 the same way TH walks it up.
   KeyQ is free in Dogfight (only the lever reads it) and `isTakeoverKey`
   accepts it, so the chip honestly takes the yoke back from WATCH.
-- **At phone portrait the HUD's right column clips.** At 390×844 the dials,
-  the belt panel and the mission/TGT chip row overflow the width: the mission
-  chip (which patrol you are on) and the TGT/hp chip land under the WATCH
-  pill or past the right edge — fragments, not readings. The left dials read
-  fine; it is the right half of the cockpit the phone loses.
+- ~~**At phone portrait the HUD's right column clips.**~~ Fixed (#11230
+  gap 2): below 640px the columns go compact (64px dials, mission chip on
+  its own row) and the right column drops below the WATCH-pill and
+  watch-toast bands at every width — on desktop the FUEL label hid under the
+  same pill. `dogfightplay` pins the HUD rects on both viewports.
 - **The phone's steering half is invisible at rest.** The floating stick owns
   the left half of the screen and paints nothing until a thumb lands — no
   well, no ring on the dawn sky (the drag itself is honest: roll −1.1 left,

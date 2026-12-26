@@ -356,6 +356,31 @@ async function main() {
         await sleep(300)
     }
 
+    // #11230 gap 2 — the HUD layout is measured, not eyeballed: no HUD box
+    // may sit under the WATCH pill, under another HUD box, or off the edge of
+    // the sky. The pill clip was found on a phone first, but the desktop
+    // column hid the FUEL label under the same pill, so both are pinned.
+    const hudGeo = (pg) => pg.evaluate(() => {
+        const rect = (el) => { const b = el.getBoundingClientRect(); return { x: b.x, y: b.y, r: b.right, b: b.bottom } }
+        const hit = (a, c) => a.x < c.r && c.x < a.r && a.y < c.b && c.y < a.b
+        const boxes = [...document.querySelectorAll('[data-hud] [class*="bg-black/40"]')].map((el) => ({ t: el.textContent.replace(/\s+/g, ' ').trim().slice(0, 10), ...rect(el) }))
+        const wrap = [...document.querySelectorAll('div')].find((d) => (d.getAttribute('style') || '').includes('4.75rem'))
+        const pill = wrap ? rect(wrap.firstElementChild || wrap) : null
+        return {
+            pillHits: pill ? boxes.filter((b) => hit(b, pill)).map((b) => b.t) : ['no pill found'],
+            boxHits: boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => hit(a, b)).map((b) => `${a.t} x ${b.t}`)),
+            clipped: boxes.filter((b) => b.x < 0 || b.y < 0 || b.r > innerWidth || b.b > innerHeight).map((b) => b.t),
+        }
+    })
+    const geoDesk = await hudGeo(page)
+    r.check('the desktop HUD column clears the WATCH pill (#11230 gap 2)', geoDesk.pillHits.length === 0, geoDesk.pillHits.join(','))
+    const phone = await openGame(browser, { url: URL + (LITE ? '?lite=1' : ''), viewport: { width: 390, height: 844 }, start: true, touch: true, wait: 800, hook: '__dogTest' })
+    const geoPhone = await hudGeo(phone)
+    r.check('the phone-portrait HUD clips nothing and stacks clear of the pill and of each other (#11230 gap 2)',
+        geoPhone.pillHits.length === 0 && geoPhone.boxHits.length === 0 && geoPhone.clipped.length === 0,
+        `pill=${geoPhone.pillHits} boxes=${geoPhone.boxHits} clip=${geoPhone.clipped}`)
+    await phone.close()
+
     await page.screenshot({ path: 'scripts/.shots/dog-final.png' })
     r.info('receipts', `fired ${roundsAway}, belt ${fired.p.belt}, demo tick ${a2.demoTick}`)
     r.exit(browser)
