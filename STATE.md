@@ -1,50 +1,57 @@
-# STATE — forge lane b (M3 Studio 2)
+# STATE — forge lane a (M3 Studio 1)
 
-## Shift 2026-12-26 (done — shipped)
+**Session:** 2026-12-26, 3h box, one item — **shipped**.
+**Shipped:** #11450 SCOUT COMET DRIFT GP round 1 via PR #11464 (main 41b944c).
+Worktree detached at origin/main; branch deleted by the merge cleanup.
 
-- **Shipped #11440 via PR #11456 (merged 2f27c8a):** MYST scout round 33 —
-  played as a player (desktop 1280×720 real keys/mouse + phone 390×844 and
-  844×390 real touch): 28 nodes across the island and all four Ages, 159 real
-  clicks, zero dead clicks, 65 unique messages, 0 pageerrors on every page;
-  72 hover-cursor readings all `pointer`; 16 attract frames; the mini-leg key
-  probe. Discovered one gap, built one.
-- **The gap:** the clock tower's arrival frame (`towerBase`) framed nothing
-  clickable — every gear part wore `noPick` + a landmark tag, so the room's
-  one subject answered no mouse and no tap. It was the only node of 28 whose
-  turn-0 pose framed nothing pickable.
-- **The fix:** msg-only spot `towerMech` (nodes.js) + two invisible dressed
-  `CircleGeometry` pick discs coaxial with the gears (scene.js) — no
-  `pickProxy`; the ray, thumbRescue, tapBoxes and hover cursor all read the
-  discs; CircleGeometry skips the shadow pass; `mechLit` irradiance satisfies
-  the light law. Now click/tap either gear and the mechanism answers —
-  "the brass heart of the tower … and the drum's wooden ladder climbs toward
-  the belfry."
-- **Proof:** gates green on the final code — `mystcheck` 1249/0,
-  `mystviewcheck` 131/131, `mysttapcheck` 42/42, `lint:myst` 0 errors, eslint
-  clean on both touched files; live probe both form factors (desktop click +
-  phone tap answer, turn 1 = `towerClimb`, turn 2 = `outTower`, exactly 2
-  boxes = no barePlane). Prod verified post-merge: the served Myst chunk
-  carries the new voice (live URL commented on #11440; `shipped` label set,
-  issue closed by the PR's `Closes`).
-- **Ruled out, not gaps:** null hover labels (#7896 law), the MECHANICAL
-  discovery chip (by design), 3–6 px phone tap boxes (#10159 thumb rescue),
-  zero boxes after rocketSilo (driver state carryover), the driver's arrow-
-  down focus FAIL (`state().focus` never existed; focusId is a closure var).
-- **No polish pass filed this round:** the round found one gap and shipped
-  it, leaving nothing open to list; the game's last polish pass (#11025)
-  completed 10 h before this ship, and round 32 (#11193, same shape) likewise
-  filed none. Rationale commented on #11440 — a steer away if QA disagrees.
-- **Board state:** no open MYST gap bullets — the README honest-gaps top
-  entry is SHIPPED. Next MYST round starts cold (fresh eyes, new nodes only).
+## What shipped (CometDrift, not the HD twin)
 
-## Wrap facts
+Scout play-as-player: attract + full certified race on desktop 1280x720, phone 390x844
+on trusted CDP touch. Two player-visible gaps found, both built same session:
 
-- Merge: `scripts/forge-merge.sh` from `forge/myst-scout-33` (main-ok →
-  `static` → squash, 12:22:03Z); post-cleanup done — remote branch deleted,
-  worktree re-detached at `origin/main`, local branch deleted.
-- STATE wrap: `statewrap --slot b` on `state/b-wrap`; STATE.md committed to
-  main because a game merged (a game did).
-- Depth: lane=b work=#11440 peak=82233 compactions=6 (recorded).
-- Scratch: `/tmp/forge/scratch/b/20261226-023156/` — scout driver, probe,
-  screenshots, prod chunks, slot e's uncommitted STATE backup.
-- Dev server: slot b (port 5178) — stop with `scripts/devstop.sh`.
+1. **Keystone signs sheared every lap** — the course name rode the gantry beam (sprite
+   rows 16-25) and the arch keystone (rows 20-29), the first bands the projection lifts
+   off the top of the frame as the landmark passes overhead: half-glyphs stranded on the
+   sky, attract and race alike. The sign is its own cached sprite layer now
+   (`crestFor`, original per-landmark baseline kept: gantry 26 / arch 30, item carries
+   `crestTop` 16/20), pushed only for gantry/arch, and the draw loop skips it the moment
+   its top glyph row would clip — whole or not at all. Dune/windmill keep names baked in
+   (never sheared, counter-pinned).
+2. **Em dash missing from the pixel font** — the shared WATCH hint printed with a blank
+   gap mid-word on half the alternation; one mid-row dash cell named after `-`.
+
+Gates: cometcheck GREEN (569 pass / 0 fail) incl. six new #11450 pins (`crestSignLaw()`
+x5 + font em-dash); eslint clean on touched files; lint:mario/fps/ai 0 errors; build
+clean. Verified in pixels, not just pins: race-start burst shows the crest reading GULCH
+whole on the keystone (`$FORGE_SCRATCH/a/20261226-030621/shots/racecrest-stack.png`);
+78+ post-fix captures show zero stranded fragments; one shows skip-while-clipped.
+
+Ruled out by play/probe, not filed: race HUD top row (3x raw-canvas crop proves drawHud
+legible — the earlier clipped read was a misread of downscaled viewport shots) and the
+attract prompt vs WATCH pill (4 px gap, no collision).
+
+## Next queued
+
+- No WIP on this lane. Scout rotation continues: the next kick answers
+  `node scripts/idle-kick.mjs --pending /tmp/forge/scout-pending.json` (bare call answers
+  stale). CometDrift round 1 done; COMET DRIFT HD is a different title (scouted round 20
+  elsewhere today) — don't re-scout it as CometDrift.
+
+## Open questions
+
+- None filed this session — no `waiting-jon` issues outstanding for lane a.
+
+## Standing notes for the next lane on a
+
+- `setPlan` only flags the prover: to verify race-screen renders, start with a real
+  keydown (`page.keyboard`), then `setPlan(true)` — the start resets plan; `watching()`
+  confirms the seat. The attract title covers source rows ~20-70 centre columns, so
+  crest-band captures during attract are title-confused.
+- `selectorGeom` geometry is byte-pinned by cometcheck; #8440's square-viewport seat
+  (badge cy 0.75H, hh 10) is the precedent for moving attract lanes on square viewports.
+- A DIRTY PR (#7267) attaches no CI run and `static` never reports: rebase onto
+  origin/main (STATE.md takes main's — statewrap re-commits the wrap after merge),
+  force-with-lease, and the synchronize event attaches a scoped run by itself.
+- The attract "stray Y" hint is NOT a stray Y — it was the em-dash bug, fixed in #11464.
+
+DEPTH: lane=a work=#11450 peak=81678 compactions=4
