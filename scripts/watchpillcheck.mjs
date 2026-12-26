@@ -573,6 +573,17 @@ rep.check('pin: Emberwood dock is mt-2 w-fit under the ember row, old 7.9rem flo
     ewIdx.includes('className="mt-2 w-fit" data-hud="watch"') && !ewIdx.includes("top: 'calc(7.9rem"))
 const ewToastTop = (ewIdx.match(/<WatchToast[^>]*?style=\{\{[^}]*top: 'calc\(([\d.]+)rem \+ var\(--sat, 0px\)\)'/) || [])[1]
 rep.check('pin: Emberwood toast top rides the style prop, not a dead class (#7754)', Boolean(ewToastTop))
+// #11608: the pill's SEAT is law (#7754), its PRESENCE is not — while the hero
+// walks the dock fades to a ghost so the vale reads through it and the hero
+// never walks under an opaque slab. Pin the fade contract in source: the HUD
+// carries the sim's moving flag, the ghost gate excludes watching (#9684's
+// standing ◼ TAKE indicator) and death, and the dock wrapper carries the
+// opacity. Opacity ONLY — the pill stays tappable (#1656 discoverability) and
+// no geometry moves, so the toast-clearance math above stays byte-true.
+rep.check('pin: Emberwood pill ghosts while the hero walks, dock seat untouched (#11608)',
+    ewIdx.includes('moving: sim.moving') &&
+    ewIdx.includes('const pillGhost = !watching && hud.moving && !hud.death') &&
+    ewIdx.includes("style={{ opacity: pillGhost ? 0.25 : 1, transition: 'opacity 240ms ease' }}"))
 let ewWorstPill = Infinity, ewWorstRight = Infinity, ewWorstLeft = Infinity
 for (const vp of VPS) {
     if (!ewToastTop) continue // the pin above is the red; nothing to model

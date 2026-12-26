@@ -274,11 +274,20 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   every surface that names the other verbs names the cursor too.
 
 - **(scout 2026-12-26, #11587 round 38) The WATCH pill sits on the playfield
-  during play.** On desktop the demo-watch control hangs top-left over the
-  diorama's first tiles — a player walking to the north-west corner walks under
-  it, and on every screen it covers part of the vale the eye is reading. Seat
-  it in the margin chrome like the PAUSE/PADS chips, or fade it while the hero
-  moves.
+  during play. — SHIPPED (#11608).** On desktop the demo-watch control hangs
+  top-left over the diorama's first tiles — a player walking to the north-west
+  corner walks under it, and on every screen it covers part of the vale the eye
+  is reading. Seat it in the margin chrome like the PAUSE/PADS chips, or fade
+  it while the hero moves. — **CLOSED by #11608**: the pill ghosts to 25% while
+  the hero walks under player control and returns full the moment he stops —
+  opacity only, so the pill stays tappable (#1656's discoverability) and no
+  geometry moves (#7754's dock seat and the toast-clearance math are untouched;
+  `watchpillcheck` pins the seat AND the new fade contract, and goes red when
+  the fade is broken). Watching keeps the pill solid: ◼ TAKE is the standing
+  on-watch indicator (#9684) and no player walks under it in that mode. The
+  margin-chrome seat was declined by measurement: the rails publish
+  `--rail-w` only at >=1200px and the side margin is ~35px at 1280x720 — no
+  fixed seat fits the 112px pill at every viewport, while the ghost does.
 
 
 - **(scout 2026-12-26, #11419 round 35) A reward could seed on ground the hero
