@@ -868,14 +868,34 @@ const ATTRACT = {
     // any-tap A-start law underneath stays intact.
     const jsx = readFileSync(ATTRACT.JX, 'utf8')
     const attract = jsx.slice(jsx.indexOf("{screen === 'attract'"), jsx.indexOf("{screen === 'over'"))
-    const menu = jsx.slice(jsx.indexOf("{(screen === 'type' || screen === 'level'"), jsx.indexOf("{screen === 'over'"))
+    const menu = jsx.slice(jsx.indexOf("{(screen === 'type' || screen === 'music' || screen === 'level'"), jsx.indexOf("{screen === 'over'"))
     r.check('the attract wears a SETUP tap door', attract.includes('data-q="setup"'))
     r.check('the SETUP door fires the same KeyB the keyboard sends', attract.includes("code: 'KeyB'"))
-    r.check('both setup screens wear a BACK tap door', (menu.match(/data-q="back"/g) || []).length === 2)
-    r.check('the BACK doors ride the menu helpers (keys and taps agree)', menu.includes("menuBack('attract')") && menu.includes("menuBack('type')"))
-    r.check('the tap doors stop the tap-to-start underneath', attract.includes('e.stopPropagation()') && (menu.match(/e\.stopPropagation\(\)/g) || []).length >= 9)
+    r.check('all three setup screens wear a BACK tap door', (menu.match(/data-q="back"/g) || []).length === 3)
+    r.check('the BACK doors ride the menu helpers (keys and taps agree)', menu.includes("menuBack('attract')") && menu.includes("menuBack('type')") && menu.includes("menuBack('music')"))
+    r.check('the tap doors stop the tap-to-start underneath', attract.includes('e.stopPropagation()') && (menu.match(/e\.stopPropagation\(\)/g) || []).length >= 13)
     r.check('the drawn menu labels the BACK door', jsx.includes("text5(ctx, 'BACK'"))
     r.check('the any-tap A-start law is intact', jsx.includes("if (sc === 'attract') { startPlay(0); return }"))
+}
+
+// ------------------------------------------ the music door (#11482-3) ----
+{
+    // MUSIC TYPE: the cart's second setup screen, inserted between GAME TYPE
+    // and LEVEL. MUSIC-1 is the pinned Korobeiniki bed; MUSIC-OFF is the
+    // mute. MUSIC-2/-3 stay unpinned — the menu offers only what is real,
+    // never an invented melody wearing the cart's name. The choice gates the
+    // bed twice: the start never raises one under silence, and a clear never
+    // stages a pendingStep that would leak into the next title's first bed.
+    const jsx = readFileSync(ATTRACT.JX, 'utf8')
+    const menu = jsx.slice(jsx.indexOf("{(screen === 'type' || screen === 'music' || screen === 'level'"), jsx.indexOf("{screen === 'over'"))
+    r.check('the setup wears a MUSIC TYPE screen', jsx.includes("screenRef.current === 'music'"))
+    r.check('MUSIC TYPE offers exactly the pinned melody and the mute', (menu.match(/data-q="music-/g) || []).length === 2 && menu.includes('data-q="music-1"') && menu.includes('data-q="music-off"'))
+    r.check('the music taps ride the same helpers as the keys', menu.includes('menuSetMusic(1)') && menu.includes('menuSetMusic(0)') && menu.includes("menuNext('level')") && menu.includes("menuBack('type')"))
+    r.check('the drawn menu names both options', jsx.includes("'MUSIC-1'") && jsx.includes("'MUSIC-OFF'") && jsx.includes("'MUSIC TYPE'"))
+    r.check('the music choice gates the bed at the start', jsx.includes('if (lastOptsRef.current.music === 0) audioController.stopMusic()'))
+    r.check('silence never stages a tempo for the next title', jsx.includes('if (lastOptsRef.current.music !== 0) audioController.setMusicStep(musicStep(s.level))'))
+    r.check('the setup path carries the music choice', jsx.includes('{ mode: v.type, height: v.height, music: v.music }'))
+    r.check('quick play keeps the defaults (the A-start law untouched)', jsx.includes('startPlay(lvl === null ? 0 : lvl)'))
 }
 
 // ------------------------------------------------- the well's surface (#5604) ----
@@ -915,6 +935,8 @@ if (process.argv.includes('--mutate')) {
         ['#4271 starve the execution proof', PF, 'for (let t = 0; t < 300; t++) {', 'for (let t = 0; t < 3; t++) {'],
         ['#11482 the attract loses its SETUP door', ATTRACT.JX, 'data-q="setup"', 'data-q="setupx"'],
         ['#11482 a setup screen loses its BACK door', ATTRACT.JX, 'data-q="back"', 'data-q="backx"'],
+        ['#11482 the mute never reaches the bed', ATTRACT.JX, 'if (lastOptsRef.current.music === 0) audioController.stopMusic()', 'if (false) audioController.stopMusic()'],
+        ['#11482 a clear stages a tempo under silence', ATTRACT.JX, 'if (lastOptsRef.current.music !== 0) audioController.setMusicStep(musicStep(s.level))', 'audioController.setMusicStep(musicStep(s.level))'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

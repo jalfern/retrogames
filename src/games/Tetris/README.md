@@ -142,12 +142,18 @@ every leg. Four things a player would notice:
   DAS carry, the spawn-on-delay-end law, the five-step flash clock — tetrischeck
   carries them (152/152). The lock tick ends the piece logic (the soft drop
   may have locked it; gravity never fires on a dead well).
-- **No MUSIC TYPE select.** The cart's setup screen is GAME TYPE / MUSIC
-  TYPE: MUSIC-1, -2, -3 or OFF. Ours plays one Korobeiniki arrangement with
-  the tempo curve and offers no choice and no mute. Not built: the cart's
-  other two melodies are not documented in the sources this repo holds, and
-  inventing melodies would not be the cart — the bullet stays honest until
-  somebody pins what MUSIC-2 and MUSIC-3 actually are.
+- **SHIPPED (#11482, stage 3) — MUSIC TYPE, half the cart.** The setup now
+  wears the cart's second screen between GAME TYPE and LEVEL: MUSIC-1 (the
+  pinned Korobeiniki bed, tempo still follows level) or MUSIC-OFF (the mute —
+  startPlay never raises a bed under silence, and a clear never stages a
+  pendingStep that would leak into the next title's first bed). A phone
+  reaches it like the rest of the setup (tap rows + BACK over a drawn ◀ BACK,
+  the same menu language); the any-tap A-start law is untouched — quick play
+  keeps the defaults, as it always has for type/level/height/heart.
+  **Still open:** the cart's MUSIC-2 and MUSIC-3 are not documented in the
+  sources this repo holds, and inventing melodies would not be the cart — the
+  menu offers only what is real until somebody pins what those two melodies
+  actually are.
 - **SHIPPED (#11482, stage 1)** — the phone door. The attract wears a SETUP
   pill beside WATCH (the #4267 thumb law: 44pt, stopPropagation so the
   any-tap A-start stays), and it fires the SAME KeyB the keyboard sends — one
