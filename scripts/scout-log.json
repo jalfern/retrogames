@@ -556,5 +556,10 @@
     "issues": [
       "#11468"
     ]
+  },
+  "LunarLander": {
+    "last": "2026-12-26T15:10:00Z",
+    "found": 4,
+    "note": "Round 1 as a player: desktop 1280x720 real keys (attract dwell, two manual energy-law pad landings, free-fall crash into the legs, WATCH five-dock win at 5990 deathless, zoom, pause) + phone 390x844 and 844x390 trusted CDP touch (tap-start, A-face burn, stick zone census) — zero pageerrors on every leg. Found: landscape canvas overflows the viewport 121px top+bottom so the whole instrument row is cropped off-screen; pad value tags hidden at the default view (zoom-only, ~6px on phone); float stick paints nothing at rest and a stationary press is neutral (stickWell opt-in never taken); lander.board records wins only so crash-run scores vanish."
   }
 }
