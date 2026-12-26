@@ -148,8 +148,8 @@ every leg. Four things a player would notice:
   cycles "PRESS B FOR TYPE / LEVEL / HEIGHT" and "0-9 PICKS THE START LEVEL"
   — keys a phone does not have. The setup screens' own fat tap buttons (#4267)
   work once you are inside; there is no tap door in. A player on a phone
-  never sees half the cartridge. Not built this session: the CCW turn took
-  the ship; this is the next round's top gap.
+  never sees half the cartridge. Open for the next round — the CCW turn took
+  this session's ship; the phone door is the ladder's next rung.
 
 ## Known gaps / next round
 
