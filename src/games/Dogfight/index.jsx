@@ -925,7 +925,7 @@ const DogfightGame = () => {
         const keys = new Set()
         let demoCmds = null, demoBy = null, demoMission = 0
         let toast = 0, toastMsg = ''
-        let engineAcc = 0, flash = 0
+        let engineAcc = 0, engineBeat = 0, flash = 0
         let shake = 0
         let overheatSeen = 0
 
@@ -955,7 +955,14 @@ const DogfightGame = () => {
                     if (e.who === 0) { overheatSeen++; audioController.playTone(96, 0.18, 'square', 0.05); say('BARRELS RED HOT — BREAK YOUR BURSTS') }
                 }
                 else if (e.type === 'hit') {
-                    if (e.victim === 0) { audioController.playNoise(0.1, 0.09); flash = 1; shake = 0.5; say('YOU HIT — EVASIVE!') } else { audioController.playTone(130, 0.08, 'square', 0.06); say('DIRECT HIT') }
+                    if (e.victim === 0) { audioController.playNoise(0.1, 0.09); flash = 1; shake = 0.5; say('YOU HIT — EVASIVE!') }
+                    // A bandit that takes a hit and lives cries: the impact
+                    // blip plus a falling groan under it, its own voice before
+                    // the 'down' sweep claims it — the wound the hp chip shows
+                    // finally has a sound (#11235). The killing blow keeps the
+                    // plain blip; the 'down' event right behind it speaks.
+                    else if (e.hp > 0) { audioController.playTone(130, 0.08, 'square', 0.06); audioController.playSweep(640, 210, 0.16, 'sawtooth', 0.05); say('BANDIT WOUNDED') }
+                    else { audioController.playTone(130, 0.08, 'square', 0.06); say('DIRECT HIT') }
                 } else if (e.type === 'down') {
                     spawnBoom(...(e.who === 0 ? [gs.p.x, gs.p.y, gs.p.z] : (() => {
                         const f = gs.foes.find((q) => q.id === e.victim) || gs.foes[0]
@@ -1171,7 +1178,16 @@ const DogfightGame = () => {
             engineAcc += ft
             if (engineAcc > 130 && screenRef.current === 'play' && p.alive && !pausedRef.current) {
                 engineAcc = 0
-                audioController.playTone(58 + p.v * 1.05 + throttle * 34, 0.1, 'sawtooth', 0.016)
+                engineBeat++
+                // The engine carries the wounds the tail wisps already show
+                // (#11230 gap 5's tiers): a wounded scout coughs a low rattle
+                // on the beat — every 4th beat at two crosses, every 2nd at
+                // one — and the note sags a few Hz, so the ear hears the hp
+                // chip even when the eyes are on the tail (#11235).
+                const heavy = p.hp <= 1
+                const hurt = heavy ? 2 : p.hp <= 2 ? 4 : 0
+                audioController.playTone(58 + p.v * 1.05 + throttle * 34 - (heavy ? 7 : hurt ? 3 : 0), 0.1, 'sawtooth', 0.016)
+                if (hurt && engineBeat % hurt === 0) audioController.playNoise(heavy ? 0.05 : 0.032, 0.05)
             }
 
             syncHud()

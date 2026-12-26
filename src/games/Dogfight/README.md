@@ -228,6 +228,20 @@ way from where the deflection already aims.
   it at three instants: spawn (`"✈✈"` vs 2/2 flying), mid-gunnery (DOM vs
   the sim's own alive count after the tracers resolve), and the cleared
   sky (no `✈` left, glyph count == foes).
+- **CLOSED (#11235 sound slice, QA lane gpu3090, 2026-12-26): the ear
+  hears the state the eye already sees.** Of the issue's three sound
+  bullets, one was already carried — the guns' per-burst identity is the
+  heat-shaped crack (#2310's own report: a disciplined Vickers stays deep,
+  a red barrel cracks thin and high). This closes the rest. The engine
+  note now carries the wounds: at two crosses it coughs a low noise
+  rattle every fourth engine beat, at one every second beat, and the
+  sawtooth sags 3/7 Hz — the same tiers as the tail wisps (#11230 gap 5),
+  so ear and eye tell one story. And a bandit hit that leaves it flying
+  cries: the impact blip plus a falling 640→210 Hz groan and a
+  `BANDIT WOUNDED` call, before the `down` sweep claims it; the killing
+  blow keeps the plain blip. The issue's "escape cries" have nothing to
+  voice — the sim models no retreat (no flee state exists in `sim.js`),
+  so only the wound cry shipped, honestly noted here.
 
 ## WATCH (#1637 batch 5)
 
