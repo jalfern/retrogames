@@ -16,9 +16,9 @@
 //                                     # surviving mutant means a check died
 import { readFileSync } from 'node:fs'
 import { makeGame, step, stateHash, CFG, soloJudge } from '../src/games/Excitebike/sim.js'
-import { track, groundY, featureAt, LAP, MUD, WATER, BOOST, TRACK_COUNT, nextSel, trackName, buildTrack, registerCustom, customCount, TRANSIENT, setTestTrack, clearTestTrack, hasTestTrack, ownTerrain, PACE, SOLO_TARGETS } from '../src/games/Excitebike/levels.js'
+import { track, groundY, featureAt, rivalSpeed, LAP, MUD, WATER, BOOST, FIRE, SLICK, TRACK_COUNT, nextSel, trackName, buildTrack, registerCustom, customCount, TRANSIENT, setTestTrack, clearTestTrack, hasTestTrack, ownTerrain, PACE, SOLO_TARGETS } from '../src/games/Excitebike/levels.js'
 import { plan, decide } from '../src/games/Excitebike/planner.js'
-import { compileCustom, auditCustomData, encodeCustom, decodeCustom, fitsAt, stampAt, SPAN, EDGE, STAMP_KINDS, CUSTOM_KEY, CUSTOM_MAX, LAPS_DEFAULT, LAPS_MIN, LAPS_MAX, lapsOf, TOOLS, NAME_MAX, NAME_WHEEL, pushName, popName, designName, lapLabel, overBookLabel, lapCycle, badgeCompact, lapTipFor, LAP_TIP, BOB_TICKS, bikeBob, KIND_COLOR, toolLabelColor } from '../src/games/Excitebike/custom.js'
+import { compileCustom, auditCustomData, encodeCustom, decodeCustom, fitsAt, stampAt, stampShape, SPAN, EDGE, WALL_BODY, STAMP_KINDS, CUSTOM_KEY, CUSTOM_MAX, LAPS_DEFAULT, LAPS_MIN, LAPS_MAX, lapsOf, TOOLS, NAME_MAX, NAME_WHEEL, pushName, popName, designName, lapLabel, overBookLabel, lapCycle, badgeCompact, lapTipFor, LAP_TIP, BOB_TICKS, bikeBob, KIND_COLOR, toolLabelColor } from '../src/games/Excitebike/custom.js'
 import { demoSeats, demoSeatTrack, demoSeatLabel, demoSeatName, COPY_BELOW } from '../src/games/Excitebike/attract.js'
 import { RAIL_W, RAIL_MQ_W, railPad } from '../src/games/Excitebike/rails.js'
 
@@ -1442,6 +1442,43 @@ if (MUT) {
         console.log(`  mut paceK=0 (grade ignores terrain): ${survived ? 'SURVIVED (BAD)' : 'caught by the audit'}`)
         ok(!survived, 'paceK=0 SURVIVED — the graded-pack law stopped touching terrain')
     }
+    // ---- vocab mutants (#11316) — each edits one new law ----
+    // The rigs ride the TRANSIENT seat, never registerCustom: the EDIT TRACK
+    // pins below this block assert the roster count, and a mutant that leaves
+    // a design in CACHE would redden them instead of its own rule.
+    {
+        const seat = (stamps, name) => { setTestTrack(buildTrack(compileCustom(stamps, name))) }
+        const ride10 = (inp) => {
+            const g = makeGame(TRANSIENT, { count: 0 })
+            g.x = 1050; g.total = 1050; g.v = 4; g.heat = 20; g.lane = 0.5
+            g.alt = groundY(track(TRANSIENT).ground, 1050)
+            for (let t = 0; t < 10; t++) { step(g, inp); g.events.length = 0 }
+            return g
+        }
+        const fireDelta = () => {
+            seat([{ kind: 'FIRE', x: 1000 }], 'FM')
+            const f = ride10({})
+            seat([], 'CM')
+            const c = ride10({})
+            clearTestTrack()
+            return { heat: f.heat - c.heat, drag: c.v - f.v }
+        }
+        tryMut('fireHeat=0 (the flames never bake)', flat({ fireHeat: 0 }), () => fireDelta().heat > 5)
+        tryMut('fireDrag=0 (the flames do not pull)', flat({ fireDrag: 0 }), () => fireDelta().drag > 0.1)
+        const bite = () => {
+            seat([{ kind: 'SLICK', x: 1000 }], 'SM')
+            const bs = ride10({ b: true }), ls = ride10({ r: true })
+            seat([], 'CM')
+            const bc = ride10({ b: true }), lc = ride10({ r: true })
+            clearTestTrack()
+            // the honest law is a LITERAL: reading CFG.slickBrake here would
+            // make the mutant measure itself against its own patched value.
+            // Rig-to-rig difference: coast decay and grade cancel exactly.
+            return { brake: (bs.v - bc.v) - CFG.brake * 10 * 0.7, steer: (ls.lane - lc.lane) - CFG.laneRate * 10 * 0.65 }
+        }
+        tryMut('slickBrake=1 (the patch is dry)', flat({ slickBrake: 1 }), () => Math.abs(bite().brake) < 0.02)
+        tryMut('slickGrip=1 (the patch bites)', flat({ slickGrip: 1 }), () => Math.abs(bite().steer) < 0.005)
+    }
 }
 
 // ---------------------------------------------------------------- edit ----
@@ -1958,6 +1995,161 @@ section('BAY STAMP AND KIND PALETTE (#2665): bob law, splash cadence, colour-ide
     ok(12 + RAIL_W >= RAIL_W && 1200 - (12 + RAIL_W) >= RAIL_W,
         '#4822: rail math broke — pods no longer land between the boards at the MQ width')
     console.log(`  ..  rails ${cw}px at ≥${cmq}px — every edge pin carries the pad (${RAIL_W}px at ≥${RAIL_MQ_W}px)`)
+}
+
+// ------------------------------------------------------------------ vocab ----
+section('VOCAB (#11316): WALL, FIRE and SLICK — the bay speaks nine obstacles')
+{
+    const sx = readFileSync(new URL('../src/games/Excitebike/index.jsx', import.meta.url), 'utf8')
+
+    // the knobs exist and wear honest book values — the mutants edit these
+    ok(CFG.fireHeat > 0 && CFG.fireDrag > 0 && CFG.slickBrake > 0 && CFG.slickBrake < 1 && CFG.slickGrip > 0 && CFG.slickGrip < 1,
+        'the new CFG knobs drifted off their book (fireHeat/fireDrag/slickBrake/slickGrip)')
+
+    // ---- the compiler: WALL is geometry, FIRE/SLICK are bands ----
+    ok(SPAN.WALL === 240 && SPAN.FIRE === 200 && SPAN.SLICK === 220 && WALL_BODY === 133,
+        'the new footprints drifted off the design book (WALL 240/body 133, FIRE 200, SLICK 220)')
+    const wt = buildTrack(compileCustom([{ kind: 'WALL', x: 1000 }], 'W'))
+    const b0 = groundY(wt.ground, 1000)
+    const crest = groundY(wt.ground, 1025)          // mid-crest (1022-1028 is flat)
+    const faceSlope = (groundY(wt.ground, 1012) - groundY(wt.ground, 1010)) / 2
+    const backSlope = (groundY(wt.ground, 1133) - groundY(wt.ground, 1028)) / 105
+    ok(Math.abs(crest - b0 - 48) < 0.5, `the wall crest rose ${(crest - b0).toFixed(1)}px, want 48`)
+    ok(Math.abs(faceSlope - 48 / 22) < 0.05, `the wall face slope is ${faceSlope.toFixed(2)}, want 2.18 — the slam law hangs on it`)
+    ok(backSlope < -0.3 && backSlope > -0.6, `the wall back slope is ${backSlope.toFixed(2)} — a cliff endos every climb, a plateau never lands`)
+    ok(auditCustomData(wt, groundY).ok, `the wall draft was refused: ${auditCustomData(wt, groundY).why}`)
+    const bt = buildTrack(compileCustom([{ kind: 'FIRE', x: 1000 }, { kind: 'SLICK', x: 1400 }], 'B'))
+    ok(featureAt(bt, 1050) && featureAt(bt, 1050).kind === 'fire' && featureAt(bt, 1150).kind === 'fire', 'the fire band does not lie where the designer drew it')
+    ok(featureAt(bt, 1450) && featureAt(bt, 1450).kind === 'slick', 'the slick band does not lie where the designer drew it')
+    ok(!featureAt(bt, 900), 'a band leaked outside its span')
+
+    // ---- rigs: one seat per kind, the TRANSIENT seat keeps the roster clean ----
+    const seat = (stamps, name) => { setTestTrack(buildTrack(compileCustom(stamps, name))) }
+    const ride = (inp, x, v) => {
+        const g = makeGame(TRANSIENT, { count: 0 })
+        g.x = x; g.total = x; g.v = v; g.heat = 20; g.lane = 0.5
+        g.alt = groundY(track(TRANSIENT).ground, x)
+        for (let t = 0; t < 10; t++) { step(g, inp); g.events.length = 0 }
+        return g
+    }
+
+    // FIRE bakes the ledger and drags at the wheels — same terrain, band vs none
+    seat([{ kind: 'FIRE', x: 1000 }], 'FIRE-RIG')
+    const fh = ride({}, 1050, 4)
+    seat([], 'CLEAN-RIG')
+    const ch = ride({}, 1050, 4)
+    ok(fh.heat - ch.heat > 5, `fire did not bake the engine (Δheat ${(fh.heat - ch.heat).toFixed(2)} over 10 ticks, want > 5)`)
+    ok(ch.v - fh.v > 0.1, `fire did not drag at the wheels (Δv ${(ch.v - fh.v).toFixed(3)}, want > 0.1)`)
+    // never fatal: a speed crossing leaves the engine under the boil, riding on
+    seat([{ kind: 'FIRE', x: 1000 }], 'FIRE-X')
+    {
+        const g = makeGame(TRANSIENT, { count: 0 })
+        g.x = 980; g.total = 980; g.v = 5
+        g.alt = groundY(track(TRANSIENT).ground, 980)
+        let over = false
+        for (let t = 0; t < 90 && g.x < 1260; t++) {
+            step(g, { g: true })
+            for (const e of g.events) if (e.type === 'overheat' || e.type === 'crash') over = true
+            g.events.length = 0
+        }
+        ok(!over && g.heat < CFG.heatBoil && g.x >= 1210, `a speed fire crossing was not survivable (heat ${g.heat.toFixed(0)}, x ${g.x.toFixed(0)})`)
+    }
+
+    // SLICK takes the bite off the brake and the steer — the honest law is the
+    // LITERAL multiplier, never the live CFG (a mutant would measure itself).
+    // The rigs differ only in the band, so the rig-to-rig difference cancels
+    // coast decay and grade exactly: Δbrake = brake×(1−0.3)×ticks.
+    seat([{ kind: 'SLICK', x: 1000 }], 'SLICK-RIG')
+    const bs = ride({ b: true }, 1050, 5), ls = ride({ r: true }, 1050, 5)
+    seat([], 'CLEAN-RIG2')
+    const bc = ride({ b: true }, 1050, 5), lc = ride({ r: true }, 1050, 5)
+    ok(Math.abs((bs.v - bc.v) - CFG.brake * 10 * 0.7) < 0.02, `slick brake took the wrong bite (Δv ${(bs.v - bc.v).toFixed(3)}, want ${(CFG.brake * 7).toFixed(3)})`)
+    ok(Math.abs((ls.lane - lc.lane) - CFG.laneRate * 10 * 0.65) < 0.005, `slick steer took the wrong bite (Δlane ${(ls.lane - lc.lane).toFixed(3)}, want ${(CFG.laneRate * 6.5).toFixed(3)})`)
+    clearTestTrack()
+
+    // WALL: the engine's OWN laws answer — a fast climber slams and is knocked
+    // back, a stalled creep is knocked off the face (no freeze band), and the
+    // pitch law still crashes a flat rider into the base (the face is honest)
+    seat([{ kind: 'WALL', x: 1000 }], 'WALL-RIG')
+    {
+        const g = makeGame(TRANSIENT, { count: 0 })
+        const fx = 1005
+        g.x = fx; g.total = fx; g.v = 4
+        g.alt = groundY(track(TRANSIENT).ground, fx)
+        g.pitch = Math.atan(2.18)                    // nose matched to the face
+        let slammed = false
+        for (let t = 0; t < 6 && !slammed; t++) {
+            step(g, { g: true })
+            for (const e of g.events) if (e.type === 'slam') slammed = true
+            g.events.length = 0
+        }
+        ok(slammed && g.x < 900 && g.v < 2, `the wall did not slam a fast climber (slam ${slammed}, x ${g.x.toFixed(0)}, v ${g.v.toFixed(2)})`)
+    }
+    {
+        const g = makeGame(TRANSIENT, { count: 0 })
+        const fx = 1011
+        g.x = fx; g.total = fx; g.v = 0.3
+        g.alt = groundY(track(TRANSIENT).ground, fx)
+        g.pitch = Math.atan(2.18)
+        let why = ''
+        for (let t = 0; t < 4 && !why; t++) {
+            step(g, {})
+            for (const e of g.events) if (e.type === 'crash') why = e.why
+            g.events.length = 0
+        }
+        ok(why === 'wall' && g.x <= fx - 50, `a stalled bike froze on the face (why '${why}', x ${g.x.toFixed(0)}) — the creep law is the no-freeze answer`)
+    }
+    clearTestTrack()
+
+    // rival pace pays the taxes exactly. The bands sit on the FLAT base segment
+    // (0-480 is level): the compiler's cp-splice leaves the terrain identical
+    // with and without the band there, so the rig difference IS the tax — no
+    // registerCustom (slots cap at CUSTOM_MAX 3 and the roster is full by now;
+    // a refused seat resolved to track(-1) and measured the roster wrap).
+    {
+        const tClean = buildTrack(compileCustom([], 'CLEAN-TAX'))
+        const tFire = buildTrack(compileCustom([{ kind: 'FIRE', x: 100 }], 'FIRE-TAX'))
+        const tSlick = buildTrack(compileCustom([{ kind: 'SLICK', x: 100 }], 'SLICK-TAX'))
+        const fireTax = rivalSpeed(tClean, 150, 5) - rivalSpeed(tFire, 150, 5)
+        const slickTax = rivalSpeed(tClean, 150, 5) - rivalSpeed(tSlick, 150, 5)
+        ok(Math.abs(fireTax - 0.9) < 1e-9, `the fire rival tax is ${fireTax}, want 0.9`)
+        ok(Math.abs(slickTax - 0.5) < 1e-9, `the slick rival tax is ${slickTax}, want 0.5`)
+    }
+
+    // ---- the codec and the audit speak the new vocabulary ----
+    {
+        const enc = encodeCustom([{ name: 'VOCAB', stamps: [['WALL', 400], ['FIRE', 800], ['SLICK', 1200]] }])
+        const dec = decodeCustom(enc)
+        ok(dec.length === 1 && dec[0].stamps.length === 3 && dec[0].stamps.map((s) => s[0]).join() === 'WALL,FIRE,SLICK', 'the codec dropped the new vocabulary')
+        const clean3 = buildTrack(compileCustom([{ kind: 'WALL', x: 1000 }, { kind: 'FIRE', x: 1400 }, { kind: 'SLICK', x: 1800 }], 'V3'))
+        ok(auditCustomData(clean3, groundY).ok, `the three-kind draft was refused: ${auditCustomData(clean3, groundY).why}`)
+        const overlap = buildTrack(compileCustom([{ kind: 'WALL', x: 1000 }, { kind: 'FIRE', x: 1100 }], 'VO'))
+        ok(!auditCustomData(overlap, groundY).ok, 'the audit let a FIRE land inside a WALL span')
+        ok(!fitsAt([{ kind: 'WALL', x: 1000 }], 'FIRE', 1100), 'fitsAt let a FIRE overlap a WALL')
+        ok(fitsAt([{ kind: 'WALL', x: 1000 }], 'FIRE', 1300), 'fitsAt refused a FIRE that clears the WALL')
+    }
+
+    // ---- the autopilot rides a draft carrying all three ----
+    // The TRANSIENT seat rides the same law SAVE will (TEST seat law, #2587):
+    // registerCustom would refuse a fourth slot and plan the roster wrap.
+    {
+        setTestTrack(buildTrack(compileCustom([{ kind: 'WALL', x: 400 }, { kind: 'FIRE', x: 800 }, { kind: 'SLICK', x: 1200 }], 'VOCAB-RIDE')))
+        const r1 = plan({ track: TRANSIENT })
+        const r2 = plan({ track: TRANSIENT })
+        ok(r1.end === 'win', `the autopilot could not ride the three-kind draft (${r1.end ?? 'unfinished'}) — the wall or the flames are unfair`)
+        ok(r1.receipts.crashes === 0 && r1.receipts.stalls === 0, `the three-kind ride paid ${r1.receipts.crashes} crashes / ${r1.receipts.stalls} stalls — an obstacle the machine cannot learn is an obstacle the player cannot either`)
+        ok(JSON.stringify(r1.script) === JSON.stringify(r2.script), 'the three-kind ride is not deterministic')
+        clearTestTrack()
+    }
+
+    // ---- the painters and the palette speak it too (source-pinned) ----
+    ok(/kind === FIRE/.test(sx) && /kind === SLICK/.test(sx), 'the band painters stopped painting fire/slick — the race would lie about the band')
+    ok(/WALL_BODY/.test(sx) && /KIND_COLOR\.WALL/.test(sx), 'the wall stone pass left the painter — the barrier would read as a steep hill')
+    ok(KIND_COLOR.WALL && KIND_COLOR.FIRE && KIND_COLOR.SLICK && new Set([KIND_COLOR.WALL, KIND_COLOR.FIRE, KIND_COLOR.SLICK]).size === 3,
+        'the new kinds lost their palette identity (#2665 law)')
+    ok(STAMP_KINDS.every((k) => toolLabelColor(k) !== '#f8f8f8'), 'a new kind wears the fallback chalk in the strip')
+    ok(stampShape('WALL', 500).length > 1 && stampShape('FIRE', 500).length === 0 && stampShape('SLICK', 500).length === 0,
+        'the bay ghosts lost the new kinds — WALL must ghost as its silhouette, FIRE/SLICK as bands')
 }
 
 console.log(`\nexcitecheck: ${pass}/${pass + fails.length} checks passed${fails.length ? `  — ${fails.length} FAILED` : '  — OK'}`)

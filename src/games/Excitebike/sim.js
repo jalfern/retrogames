@@ -648,9 +648,13 @@ export function step(g, inp) {
         // bike under crawl speed on one goes down: knocked off the face and
         // down, and the existing wall crash (with its recovery) answers.
         // Without this a slow arrival creeps onto a WALL face and freezes.
+        // The knockback lands the bike on level ground, so the nose must match
+        // it — the stale face-matched pitch would endo the knockback itself
+        // (the landing law re-crashes it 'backward' in the same tick).
         if (!g.air && sl > 1.86 && g.v < 0.55) {
             g.x = Math.max(2, g.x - 60)
             g.alt = groundY(tr.ground, g.x)
+            g.pitch = Math.atan(slopeAt(tr.ground, g.x))
             g.v = 0
             crash(g, 'wall')
         }
