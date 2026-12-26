@@ -13,7 +13,7 @@ const col = (h) => new THREE.Color(h)
 
 // light and air, by place
 const MOOD = {
-    sea: { sun: '#ffd9a0', si: 3.3, sky: '#a8cfe8', gnd: '#c98a6a', hi: 0.95, fog: '#bfe0dc', fd: 0.006, rim: '#ffcf9a', shallow: '#4fd6c4', mid: '#1b93a6', deep: '#0b4668', lamp: 0, cloud: 1, exp: 1.28 },
+    sea: { sun: '#ffd9a0', si: 4.4, sky: '#a8cfe8', gnd: '#c98a6a', hi: 0.95, fog: '#bfe0dc', fd: 0.006, rim: '#ffcf9a', shallow: '#4fd6c4', mid: '#1b93a6', deep: '#0b4668', lamp: 0, cloud: 1, exp: 1.28 },
     deepsea: { sun: '#ffc08a', si: 2.5, sky: '#7fb0c8', gnd: '#5a6a72', hi: 1.0, fog: '#86aeb4', fd: 0.014, rim: '#ffb98a', shallow: '#4fd6c4', mid: '#1b93a6', deep: '#0b4668', lamp: 0.4, cloud: 1, exp: 1.45 },
     keep: { sun: '#ffb27a', si: 0.75, sky: '#6f7fa8', gnd: '#7a4a3a', hi: 0.75, fog: '#1d1626', fd: 0.02, rim: '#ff9a6a', shallow: '#5fd8c0', mid: '#1f8a90', deep: '#123a58', lamp: 1, cloud: 0, exp: 1.6 },
     kelp: { sun: '#a8f0c8', si: 0.8, sky: '#4f9a90', gnd: '#2f5a4a', hi: 0.8, fog: '#0c2426', fd: 0.022, rim: '#8affd0', shallow: '#7ff0b0', mid: '#1f9a80', deep: '#0c3f48', lamp: 1, cloud: 0, exp: 1.6 },
@@ -402,7 +402,7 @@ export function createRenderer(canvas, o = {}) {
         shake = max(shake * (1 - dt * 7), s.shake * 0.5); const q = shake * 0.22
         cam.position.copy(focus).addScaledVector(cd, world.D); cam.position.x += sin(T * 61) * q; cam.position.y += sin(T * 73) * q; if (port) focus.y -= 1.2
         cam.lookAt(focus.x + sin(T * 67) * q * 0.5, focus.y, focus.z); cam.updateMatrixWorld(); G.uToCam.value.copy(cd); wu.uEye.value.copy(cam.position)
-        const sd = G.uSunDir.value.set(-0.3, 0.74, 0.62).normalize(); const sn = 30 / 2048 * 4, fx = Math.round(focus.x / sn) * sn, fz = Math.round(focus.z / sn) * sn; sun.position.set(fx + sd.x * 30, focus.y + sd.y * 30, fz + sd.z * 30); sun.target.position.set(fx, focus.y, fz)
+        const sd = G.uSunDir.value.set(-0.45, 0.4, 0.62).normalize(); const sn = 30 / 2048 * 4, fx = Math.round(focus.x / sn) * sn, fz = Math.round(focus.z / sn) * sn; sun.position.set(fx + sd.x * 30, focus.y + sd.y * 30, fz + sd.z * 30); sun.target.position.set(fx, focus.y, fz)
         hurt = max(0, hurt - dt * 2.2); fade = min(1, fade + dt * 1.8); grey = lerp(grey, s.deadT > 0 ? 1 : 0, min(1, dt * 3))
         // hold the frame rate by giving up pixels, slowly
         if (!lite && !o.fixed) { if (dt > 0.0215) { slow++ } else slow = max(0, slow - 0.5); if (slow > 50 && quality > 0.5) { quality = max(0.5, quality - 0.12); slow = 0; resize(true) } }
