@@ -202,12 +202,45 @@ same order the chip shows. `kartcheck` pins both halves: the crosser ranks
 first through the un-banked window, and the infield-cut probe above still
 banks nothing.
 
+## The driver's seat (#11384)
+
+The 1992 cart's eight-driver roster ships behind a select screen between
+course and race: MARIO, LUIGI, YOSHI, PEACH, BOWSER, DK JR., KOOPA, TOAD
+(grid order — DAISY is off the roster, she is not on the cart's eight; her
+sprite palette stays in the bank, unused). Each driver is a WEIGHT CLASS:
+`topMul` scales the ROAD cap only, `accMul` scales the engine accel — the
+grass/kerb caps stay absolute (the road's fault, not the engine's, the CCS
+law), and the CPU brake scales with topMul too (`cpuInput`'s vmax), so a
+heavy CPU carries its class speed instead of braking it away. Fear (bravery)
+stays `skill`'s alone — the pack was tuned with skill, and the retune that
+keeps the certified wins is part of this ship (LUIGI 0.93, BOWSER 0.895 — a
+coordinate-descent search over the six win races; `kartcheck` re-proves
+all of them, plus the slack wins).
+
+MARIO at 1.0/1.0 is the shipped baseline — the default player's physics
+never moved; the certified streams re-pinned once because the default grid's
+RIVALS changed (Daisy out, Luigi in), not because the player moved. The
+player keeps the event contract `who === 'PLAYER'` (the renderer's SFX and
+the check counters read it); the driver rides on `color` + stats.
+
+The seat's actuator laws mirror the course select: ←/→ (or 1-8) move the
+gold frame, any other key races the highlighted driver, Y races AND watches,
+a phone tap on a card races THAT driver. The card face IS the driver: the
+kart sprite in its road colours (ONE palette table — `DRIVER_COLORS`,
+art.js — paints both the bank and the card) over two stat bars: TOP (the
+road cap the class rides) and ACC (the engine it brings), normalized over
+the roster's own span. The field stays FIVE karts — the eight-racer FIELD
+and the ITEM_TABLES extension for places 6-8 are stage 2 of #11384.
+
 ## Gates
 
 - `npm run kartcheck` (~4 s, Node): circuit audit, the proven autopilot win
   (and a no-item-boxes slack win), pack pace, a crude-driver human thumb,
   the rules block (#7018 rocket, spin/banana/boost, the mini-turbo section
-  above, the hop section, the red shell, starman and lightning sections), art palette
+  above, the hop section, the red shell, starman and lightning sections),
+  the driver's seat (#11384 — the roster of eight, the weight-class bounds
+  and extremes, the grid laws, each class's staged feel, the baseTop/acc/
+  cpuInput laws, and the seat's chrome + flow pins), art palette
   pins, determinism. `--mutate` must go red.
 - The renderer half (spark ramp + chirp recipe) is pinned by regex on
   `index.jsx` — the headless sim cannot hear or see.
@@ -258,19 +291,26 @@ banks nothing.
   dark-wood bridge railing, a swamp band crossed on two bridges) — behind a
   course-select screen (arrows/1/2/3, or a phone tap on a card; the cards
   shrink to fit the 256px portrait cabinet). The same autopilot wins all
-  three circuits and `kartcheck` audits all three by the same laws; MARIO's
-  and DONUT's pinned streams never moved (`1877e5bc` / `6d01895c`), and
-  Ghost Valley pins its own (`8f41325f`, win 1:03.63 — slack with zero
-  item boxes 1:03.80). Ghost Valley is a flat-out course (every corner
+  three circuits and `kartcheck` audits all three by the same laws; the
+  streams re-pinned once with the driver's seat (#11384 — the default
+  grid's rivals changed, Daisy out / Luigi in; the player's physics never
+  moved): MARIO `514e1617` (win 1:08.73, zero-box slack 1:05.32
+  `8dbadeff`), DONUT `cb8a360d` (win 1:07.25), and Ghost Valley
+  `41f718f3` (win 1:02.98 — slack with zero item boxes 1:02.52). Ghost
+  Valley is a flat-out course (every corner
   inside the min-radius-200 law), so its slicks ride the MEASURED
   CPU-vs-player line bands — two on the conservative centerline hug, two
   off both lines as threats to the wide human line. What still waits: the
   cup ladder's remaining courses (Bowser Castle 1's zippers/ramps/Thwomps
   are mechanic-heavy — a later stage), Ghost Valley's fog and Boo sprites,
   per-course sky and tunes, and Rainbow Road.
-- **Five racers and no driver choice** (scout round 1): the original fields
-  eight characters with weight-class stats behind a select screen; ours is a
-  fixed five-kart grid (player + Daisy / Yoshi / Peach / Bowser).
+- **Five racers and no driver choice** (scout round 1) — **partially closed
+  by #11384**: the cart's eight drivers ship behind a select screen with
+  weight-class stats (see "The driver's seat" above) — DAISY is off the
+  roster (not on the 1992 cart's eight; her palette stays in the bank).
+  What still waits: the eight-racer FIELD — ours fields five (player + four
+  rivals) and the item tables key places 1-5; stage 2 of #11384 extends the
+  field and the tables for places 6-8.
 - **GP only** (scout round 1): no TIME TRIAL with per-course records (the
   original shows the top five), no two-player MATCH RACE / split screen (Jon's
   ruling: a desktop keyboard option), no BATTLE mode (balloons).

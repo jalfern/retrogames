@@ -13,9 +13,9 @@
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { TRACK, COURSES, DONUT, GHOST, BOOSTS, BOXES, SLICKS, CHECKPOINTS, surfaceAt } from '../src/games/MarioKart/track.js'
-import { makeGame, step, stateHash, fmtTime, CFG, CCS } from '../src/games/MarioKart/sim.js'
+import { makeGame, step, stateHash, fmtTime, CFG, CCS, DRIVERS } from '../src/games/MarioKart/sim.js'
 import { decide } from '../src/games/MarioKart/planner.js'
-import { SNES, KART, buildSky, grainShift } from '../src/games/MarioKart/art.js'
+import { SNES, KART, buildSky, grainShift, DRIVER_COLORS } from '../src/games/MarioKart/art.js'
 
 const R = { fail: 0 }
 const check = (label, ok, detail = '') => {
@@ -1495,6 +1495,135 @@ if (process.argv.includes('--mutate')) {
     check('half throttle is strictly between coasting and full throttle',
         d.karts[0].v > 0 && d.karts[0].v < c.karts[0].v,
         `half ${d.karts[0].v.toFixed(4)} vs full ${c.karts[0].v.toFixed(4)}`)
+}
+
+// ---------------------------------------------------------------------
+console.log('— the driver\'s seat (#11384) —')
+{
+    // the 1992 cart's eight — the roster IS the spec (Wikipedia-verified):
+    // MARIO, LUIGI, PEACH, YOSHI, BOWSER, DK JR., KOOPA, TOAD. DAISY is off
+    // the roster (she is not on the cart's eight); her sprite stays in the
+    // bank, unused, the way the law says an unused asset lives.
+    const names = DRIVERS.map((d) => d.name)
+    check('the roster is the cart\'s eight, in grid order',
+        names.join(',') === 'MARIO,LUIGI,YOSHI,PEACH,BOWSER,DK JR.,KOOPA,TOAD',
+        names.join(','))
+    check('DAISY is off the roster but her palette stays in the bank spec',
+        !names.includes('DAISY') && 'daisy' in DRIVER_COLORS,
+        'daisy palette unused')
+    // every driver rides a kart the bank can actually draw — index.jsx does
+    // S[k.color] for every rival and a missing key is a crash mid-race.
+    // buildSprites() needs a DOM, so the law is pinned in two halves: the
+    // palette table carries every roster color, and the bank is built FROM
+    // that table (the source regex below).
+    const bankSrc = readFileSync(new URL('../src/games/MarioKart/art.js', import.meta.url), 'utf8')
+    check('every roster color has a palette entry, and the bank is built from it',
+        DRIVERS.every((d) => DRIVER_COLORS[d.color])
+        && /Object\.entries\(DRIVER_COLORS\)/.test(bankSrc),
+        DRIVERS.map((d) => d.color).join(','))
+    // the weight classes: bounded, and the extremes are the extremes
+    const tops = DRIVERS.map((d) => d.topMul); const accs = DRIVERS.map((d) => d.accMul)
+    check('weight classes are bounded (0.88..1.12)',
+        tops.every((v) => v >= 0.88 && v <= 1.12) && accs.every((v) => v >= 0.88 && v <= 1.12),
+        `top ${Math.min(...tops)}..${Math.max(...tops)} acc ${Math.min(...accs)}..${Math.max(...accs)}`)
+    check('BOWSER is the heaviest top, TOAD the lightest and quickest',
+        DRIVERS[4].topMul === Math.max(...tops) && DRIVERS[4].accMul === Math.min(...accs)
+        && DRIVERS[7].topMul === Math.min(...tops) && DRIVERS[7].accMul === Math.max(...accs),
+        `BOWSER ${DRIVERS[4].topMul}/${DRIVERS[4].accMul} TOAD ${DRIVERS[7].topMul}/${DRIVERS[7].accMul}`)
+    // MARIO at 1.0/1.0 is the shipped baseline: the default player's physics
+    // never moved — the certified streams re-pinned on the GRID, not the driver
+    check('the default driver is MARIO at the 1.0/1.0 baseline',
+        DRIVERS[0].name === 'MARIO' && DRIVERS[0].topMul === 1 && DRIVERS[0].accMul === 1,
+        `${DRIVERS[0].name} ${DRIVERS[0].topMul}/${DRIVERS[0].accMul}`)
+
+    // the grid laws: the player rides the chosen driver (name stays PLAYER —
+    // the event contract ev.who === 'PLAYER' carries the renderer's SFX and
+    // the check counters), LAST on the grid; the rivals are the first four of
+    // the rest of the roster in order. The field stays FIVE — the 8-racer
+    // field and the ITEM_TABLES extension for places 6-8 are stage 2.
+    const g0 = makeGame()
+    check('the default grid: PLAYER on MARIO stats, row 4, the four rivals ahead',
+        g0.karts.length === 5 && g0.karts[0].name === 'PLAYER' && g0.karts[0].isPlayer
+        && g0.karts[0].row === 4 && g0.karts[0].place === 5 && g0.karts[0].topMul === 1
+        && g0.karts.slice(1).map((k) => k.name).join(',') === 'LUIGI,YOSHI,PEACH,BOWSER'
+        && g0.karts.slice(1).every((k, i) => k.row === i),
+        g0.karts.map((k) => `${k.name} r${k.row}`).join(' '))
+    const g7 = makeGame(1, TRACK, 7)
+    check('picking TOAD seats TOAD as the player and re-fields the rest',
+        g7.karts[0].name === 'PLAYER' && g7.karts[0].isPlayer && g7.karts[0].topMul === 0.92
+        && g7.karts[0].accMul === 1.11 && g7.karts[0].color === 'toad'
+        && g7.karts.slice(1).map((k) => k.name).join(',') === 'MARIO,LUIGI,YOSHI,PEACH',
+        g7.karts.map((k) => k.name).join(','))
+    check('every driver fields the same five-kart grid (stage 2 has not landed)',
+        [0, 1, 2, 3, 4, 5, 6, 7].every((d) => makeGame(1, TRACK, d).karts.length === 5),
+        '8 drivers x 5 karts')
+
+    // the laws in the machine: the road cap and the engine ride the class,
+    // the grass/kerb caps stay ABSOLUTE (the road's fault, not the engine's —
+    // the CCS law), and the CPU brake scales with the class so a heavy CPU
+    // carries its top speed instead of braking it away.
+    const simSrc = readFileSync(new URL('../src/games/MarioKart/sim.js', import.meta.url), 'utf8')
+    check('the road cap rides the weight class, grass/kerb stay absolute',
+        /grass' \? CFG\.grassTop : surf\.surf === 'kerb' \? CFG\.kerbTop : C\.top \* k\.topMul/.test(simSrc),
+        'baseTop law')
+    check('the engine accel rides the weight class', /C\.acc \* k\.accMul \* thr/.test(simSrc), 'acc law')
+    check('the CPU brake scales with the weight class (fear stays skill\'s)',
+        /k\.skill \* k\.topMul/.test(simSrc) && /const fear = k\.skill \* 0\.0492/.test(simSrc), 'vmax law')
+
+    // the feel, staged: the same full-throttle run on the start straight for
+    // three weight classes — the lightweight pulls ahead early and tops out
+    // lower, the heavyweight bogs off the line. Rivals are moved off the
+    // stage so the measurement is the driver's class and nothing else.
+    const feel = (driver) => {
+        const gg = makeGame(1, TRACK, driver)
+        gg.phase = 'race'
+        for (const o of gg.karts.slice(1)) { o.x = -5000; o.y = -5000 }
+        const k = gg.karts[0]
+        k.x = TRACK.pts[0].x; k.y = TRACK.pts[0].y; k.a = TRACK.pts[0].a; k.v = 0
+        k.idx = 0; k.hint = 0
+        const inp = { u: true, d: false, l: false, r: false, drift: false, item: false }
+        let v60 = 0; let v720 = 0
+        for (let i = 0; i < 720; i++) {
+            step(gg, inp)
+            if (i === 59) v60 = k.v
+            if (i === 719) v720 = k.v
+        }
+        return { v60, v720 }
+    }
+    const fM = feel(0); const fT = feel(7); const fB = feel(4)
+    check('TOAD pulls ahead early (acc 1.11) and tops out lower (top 0.92)',
+        fT.v60 > fM.v60 + 0.2 && fT.v720 < fM.v720 - 0.2,
+        `60t ${fT.v60.toFixed(2)} vs ${fM.v60.toFixed(2)} · 720t ${fT.v720.toFixed(2)} vs ${fM.v720.toFixed(2)}`)
+    check('BOWSER bogs off the line (acc 0.88) — the heavyweight tax is real',
+        fB.v60 < fM.v60 - 0.2,
+        `60t ${fB.v60.toFixed(2)} vs ${fM.v60.toFixed(2)}`)
+    // the grass/kerb caps stay ABSOLUTE — the baseTop law above is the proof
+    // (the regex pins the exact branches: grass and kerb take no multiplier,
+    // only the road does). A behavioral grass run is not stageable: the band
+    // is 40 px wide (KERB_R..WALL_R) and a staged kart drifts across it in a
+    // dozen ticks, so the ceiling it measures is whoever it landed on.
+
+    // the seat's chrome: the driver-select screen between course and race,
+    // in the course-select card language, with the same actuator laws.
+    const jsx = readFileSync(new URL('../src/games/MarioKart/index.jsx', import.meta.url), 'utf8')
+    check('the driver-select screen exists and speaks the card language',
+        /const drawDriver = \(\) =>/.test(jsx) && /'CHOOSE DRIVER'/.test(jsx)
+        && /TAP A DRIVER TO RACE/.test(jsx) && /const driverCardRects = \(W\) =>/.test(jsx),
+        'drawDriver + driverCardRects')
+    check('the race runs the chosen driver (and the ghost with it)',
+        /makeGame\(demo \? 1 : st\.cc, demo \? COURSES\[0\] : COURSES\[st\.course\], demo \? 0 : st\.driver\)/.test(jsx)
+        && /makeGame\(st\.cc, COURSES\[st\.course\], st\.driver\)/.test(jsx),
+        'resetTo + gGhost')
+    check('the driver screen is a menu: no race HUD under the cards',
+        /st\.screen !== 'select' && st\.screen !== 'driver'/.test(jsx), 'drawHud gate')
+    check('the seat\'s actuator laws: arrows/1-8 pick, Y races AND watches, tap races THAT driver',
+        /st\.screen === 'driver'/.test(jsx) && /'Digit8'/.test(jsx)
+        && /if \(hit >= 0\) st\.driver = hit/.test(jsx)
+        && /driver: \(\) => st\.driver/.test(jsx),
+        'kd + tapRef + hooks')
+    check('the course select walks on to the seat (it no longer races)',
+        (jsx.match(/resetTo\('driver'\)/g) || []).length >= 2,
+        `${(jsx.match(/resetTo\('driver'\)/g) || []).length} walks to the seat`)
 }
 
 console.log(`\nkartcheck: ${R.fail === 0 ? 'ALL GREEN' : R.fail + ' FAILED'}`)
