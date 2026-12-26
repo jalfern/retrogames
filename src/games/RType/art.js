@@ -803,7 +803,32 @@ export function drawBackground(ctx, camX, tick, leg = 1, loop = 0, routeSky = 0)
                 const cx = bx + Math.round((mw - cw) / 2)
                 ctx.fillStyle = '#331a10'
                 ctx.fillRect(cx, FIELD_BOT - mh, cw, Math.round(mh * 0.2))
-                ctx.fillStyle = 'rgba(198,90,45,0.30)'
+                // Tissue on every body (#11626): three flat umbers read as
+                // value-matched boxes against the wash and the cabinet's
+                // parallax signature vanished. Leg 3's crust language at
+                // mid-ground strength — a visible 1px crest rim, seeded grain
+                // and panel seams keyed in mound-local coords so the texture
+                // rides the scroll instead of shimmering. Restraint holds:
+                // nothing lighter than the cap umber, no lit core (#2938).
+                const y1 = FIELD_BOT - Math.round(mh * 0.55)
+                const g0 = (m.x * 31 + Math.round(mh) * 7) | 0
+                for (let px = 2; px < mw - 2; px += 3) {
+                    const g = (px * 73 + g0) % 23
+                    ctx.fillStyle = g % 2 ? '#1a0b06' : '#331a10'
+                    ctx.fillRect(bx + px, y1 + ((g * 5) % Math.max(4, FIELD_BOT - y1 - 2)), 1, 1)
+                    const g2 = (px * 41 + g0 * 3) % 19
+                    if (g2 < 8) {
+                        const y2 = FIELD_BOT - Math.round(mh * 0.8)
+                        if (y1 - y2 > 4) {
+                            ctx.fillStyle = g2 % 2 ? '#241009' : '#331a10'
+                            ctx.fillRect(bx + 3 + px, y2 + ((g2 * 7) % (y1 - y2 - 2)), 1, 1)
+                        }
+                    }
+                }
+                // panel seams: 1px darker columns marching up the lower body
+                ctx.fillStyle = '#1a0b06'
+                for (let px = 6; px < mw - 4; px += 9) ctx.fillRect(bx + px, y1 + 2, 1, Math.max(2, FIELD_BOT - y1 - 2))
+                ctx.fillStyle = 'rgba(198,90,45,0.55)'
                 ctx.fillRect(cx, FIELD_BOT - mh, cw, 1)
                 // vein-rib: a 2px strand out of the ceiling flesh, its tip
                 // glowing in the open corridor below the wall band
@@ -812,7 +837,9 @@ export function drawBackground(ctx, camX, tick, leg = 1, loop = 0, routeSky = 0)
                     const rh = Math.round(m.rh)
                     ctx.fillStyle = '#241009'
                     ctx.fillRect(rx, FIELD_TOP, 2, rh)
-                    ctx.fillStyle = 'rgba(255,138,80,0.22)'
+                    ctx.fillStyle = '#331a10'
+                    ctx.fillRect(rx, FIELD_TOP, 1, rh)
+                    ctx.fillStyle = 'rgba(255,138,80,0.45)'
                     ctx.fillRect(rx - 1, FIELD_TOP + rh, 4, 2)
                 }
             }
