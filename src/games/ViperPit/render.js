@@ -125,10 +125,19 @@ export function buildFighter(def) {
     // glow, so the key and rim had nothing to model against. Lower the floor
     // and tighten roughness so skin and cloth take a specular sheen, and let
     // the stage key/rim do the modeling (createScene / buildStage).
-    const skin = std(c.skin, { rough: 0.42, emissive: 0x140c06, ei: 0.35 }), top = std(c.top, { rough: 0.62, emissive: 0x090a12, ei: 0.32 })
-    const pants = std(c.pants, { rough: 0.72, emissive: 0x08070c, ei: 0.32 }), hair = std(c.hair, { emissive: 0x08070c, ei: 0.32 })
+    // #11237 material response: the old emissive floors (ei 0.32-0.35) kept
+    // every surface near its flat base colour, so the key/rim/lamp speculars
+    // had nothing to model against and the bodies read as clay blocks. Drop
+    // the floor and tighten roughness so the stage lights carve the form.
+    const skin = std(c.skin, { rough: 0.32, emissive: 0x140c06, ei: 0.14 }), top = std(c.top, { rough: 0.48, emissive: 0x090a12, ei: 0.12 })
+    const pants = std(c.pants, { rough: 0.6, emissive: 0x08070c, ei: 0.12 }), hair = std(c.hair, { emissive: 0x08070c, ei: 0.32 })
     const accent = std(c.accent, { rough: 0.35, metal: b.gear === 'chain' ? 0.7 : 0.15, emissive: c.accent, ei: 0.38 })
     const dark = std(0x14161c, { rough: 0.9 })
+    // #11237 joint sockets: the seam balls shared the neighbouring limb's
+    // material, so shoulder/elbow/hip/knee vanished into one flat mass. A
+    // dark semi-metallic socket (tinted from the fighter's own skin) turns
+    // each pivot into a visible hinge that catches the lamp specular.
+    const joint = std(new THREE.Color(c.skin).multiplyScalar(0.38), { rough: 0.34, metal: 0.4 })
 
     const root = new THREE.Group()
     const body = new THREE.Group()
@@ -188,8 +197,8 @@ export function buildFighter(def) {
         const sh = new THREE.Group(); sh.position.set(0.26 * B * side, 0.48 * H, 0); torso.add(sh)
         const upper = limb(CAPS, 0.075 * B, 0.2 * H, top); upper.position.y = -0.14 * H; sh.add(upper)
         const el = new THREE.Group(); el.position.y = -0.28 * H; sh.add(el)
-        sh.add(ball(0.095 * B, top))   // shoulder seam (#5800)
-        el.add(ball(0.08 * B, skin))   // elbow: no wedge when the forearm bends (#5800)
+        sh.add(ball(0.095 * B, joint))   // shoulder seam (#5800), socket read (#11237)
+        el.add(ball(0.08 * B, joint))   // elbow: no wedge when the forearm bends (#5800)
         const fore = limb(CAPS, 0.065 * B, 0.18 * H, skin); fore.position.y = -0.13 * H; el.add(fore)
         const fist = new THREE.Mesh(SPH, b.gear === 'wrap' ? accent : skin); fist.scale.setScalar(0.09 * B); fist.position.y = -0.27 * H; el.add(fist)
         return { sh, el }
@@ -198,8 +207,8 @@ export function buildFighter(def) {
         const hip = new THREE.Group(); hip.position.set(0.11 * B * side, -0.02, 0); hips.add(hip)
         const thigh = limb(CAPS, 0.095 * B, 0.24 * H, pants); thigh.position.y = -0.18 * H; hip.add(thigh)
         const kn = new THREE.Group(); kn.position.y = -0.38 * H; hip.add(kn)
-        hip.add(ball(0.115 * B, pants))   // hip seam (#5800)
-        kn.add(ball(0.095 * B, pants))    // knee: no wedge when the leg bends (#5800)
+        hip.add(ball(0.115 * B, joint))   // hip seam (#5800), socket read (#11237)
+        kn.add(ball(0.095 * B, joint))    // knee: no wedge when the leg bends (#5800)
         const shin = limb(CAPS, 0.075 * B, 0.22 * H, pants); shin.position.y = -0.16 * H; kn.add(shin)
         const boot = new THREE.Mesh(BOX, dark); boot.scale.set(0.12 * B, 0.08, 0.26); boot.position.set(0, -0.34 * H, 0.05); kn.add(boot)
         return { hip, kn }
