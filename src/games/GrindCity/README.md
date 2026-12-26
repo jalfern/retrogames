@@ -1837,11 +1837,24 @@ the SPOT LINE — grind the stair rail, land it out, start a manual, +600.
   boxes, and `art.js` tints the pad faded teal so the eye finds the foot.
 - **latch law shaped the rails**: `tryLatch` catches only near ollie apex
   (`vy ≤ 0.6`, `|dy| ≤ 0.42`, `d ≤ 0.6`), rails must sit ~0.4 m under a
-  moderate roll's apex. A handrail following the stairs is therefore
-  unlatchable from the bank — the spot instead carries **two `spot:true`
-  rails**: a diagonal pad rail across the stair run (`stair`, y 0.72) and a
-  lip rail along the ledge edge (`ledge`, y 1.85). Both are appended last to
-  `RAILS` so stored `grind.ri` indexes in replays stay valid.
+  moderate roll's apex. A handrail following the stairs was therefore
+  unlatchable from the bank — the spot carried **two `spot:true` rails**: a
+  diagonal pad rail across the stair run (`stair`, y 0.72) and a lip rail
+  along the ledge edge (`ledge`, y 1.85), appended in order so stored
+  `grind.ri` indexes in replays stay valid. **The descending handrail shipped
+  by #11390 closes that residual**: `STAIRLINE_RAILS`'s `stairline` — the
+  SPOT's east-edge handrail riding the stair pitch from one tread under the
+  lip down to the pad (appended LAST as the sixteenth source, every
+  stored `grind.ri` riding untouched) — and the clip's three moves ride it:
+  a rider dropped over the pitch's upper read latches `stairline` under
+  Tailslide (←), Bluntslide (↑) and Noseslide (→), the ride IS the descent
+  (y 1.20→0.77 down the pitch, vt climbing on the grade law) with the board's
+  contact on the line the whole grind (grindcheck's #11390 stage-2 row pins
+  all of it). The pad-side ENTRY is the open question, probed as fact: the
+  pad's ground reads 0.000 and the foot's 0.72 sits above the 0.52 latch
+  window from flat, and the probe runs' pad-side ollie intercepted the `link`
+  at the lip — the entry law gets its own look next session; the ride's proof
+  stands on the drop, the house's own latch idiom (#8761's proofs).
 - **the law** (`sim.js`): arms when a `spot:true` rail latches (`spotArmed`);
   landing off it sets `spotOut`; starting a manual while
   `spotArmed && spotOut && chain.length > 0` pays `SPOT_LINE_PTS` (600) once

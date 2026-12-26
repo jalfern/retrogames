@@ -623,6 +623,33 @@ const PLAZA_RAILS = [
     { id: 'bar', ax: 13, ay: 0.72, az: 5.5, bx: 19, by: 0.72, bz: 5.5, kind: 'bar' },
 ]
 
+// #11390 (squad slice — RAILS AND GRINDING): THE STAIR LINE — the park's
+// first steel that follows a stair line DOWN. A handrail on the SPOT's east
+// edge riding the stair pitch: from the pitch's own height at the second
+// tread (LEDGE_Y·½ + 0.72 — the lip-to-foot line's read 1.5 m down) to the
+// pad (0.72 at footZ, the plaza's own latch height, at the pad's north
+// edge). The clip's signature move needs this steel — a
+// noseslide/tailslide/bluntslide DOWN the stairs with the board's contact
+// visible the whole way (rail-grinds.png); the grade rides the sim's own
+// law (the grind branch's (by-ay)/L accel is the descent, railAt places the
+// rider on the line, and the slide family names its pose at the bite — no
+// new sim byte). THE TIP STAYS OUT OF THE LEDGE'S TRANSFER WINDOW: the
+// ledge→link→rim sentence (#8842/#3941) owns the ↓ at the lip — findTransfer
+// re-latches the NEAREST steel ahead inside TRANSFER_REACH, and a tip at the
+// lip (0.1 m off the ledge's east end, 0.5 m WEST of the link's start, on
+// the same z line) beats the link everywhere the window reaches, silently
+// re-routing the city's first RAIL LINE. One tread down (z = lipZ + 1.5)
+// the stair line is closer than the link only where it is already out of
+// the window (≥ 2.5 m), so the ledge's chain rides byte-identical at every
+// press point and the stair line is reached the pad's own way — roll or
+// ollie onto its foot from the plaza flat (#8096's bar precedent), the
+// foot sitting exactly where the pad begins. Plaza steel by place, appended
+// LAST by index: every stored grind.ri in every district's replay logs and
+// census keeps pointing at its own rail.
+export const STAIRLINE_RAILS = [
+    { id: 'stairline', ax: 20.7, ay: LEDGE_Y * 0.5 + 0.72, az: SPOT.lipZ + 1.5, bx: 20.7, by: 0.72, bz: SPOT.footZ, kind: 'rail' },
+]
+
 // #7816 (squad slice 3/4, lane mini) — THE EAST DISTRICT: the second park's
 // own steel. The plaza is bounded to ±48; park two takes the district east of
 // it (x ∈ [56, 104], z ∈ [-48, 48], same y-up law). Its ground does not exist
@@ -1922,7 +1949,11 @@ export const VIAD2_RAILS = [
     { id: 'viad-gate-bar', ax: 527.4, ay: 0.72, az: -6, bx: 527.4, by: 0.72, bz: 6, kind: 'rail' },
 ]
 
-export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS, ...LINE_LINKS, ...CREST_RAILS, ...SPEEDWAY_RAILS, ...STAGE_RAILS, ...BATHS_RAILS, ...CAMPUS_RAILS, ...AMPHI_RAILS, ...CAMPUS2_RAILS, ...VIAD2_RAILS]
+// #11390 rebase resolution: STAIRLINE_RAILS keeps the append-LAST position
+// (the index law) — it rides AFTER VIAD2_RAILS so the viaduct's stored
+// grind.ri indices (main's own pins) stay untouched; the stairline's own
+// census pins re-anchor on the re-run grindcheck after this rebase.
+export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS, ...LINE_LINKS, ...CREST_RAILS, ...SPEEDWAY_RAILS, ...STAGE_RAILS, ...BATHS_RAILS, ...CAMPUS_RAILS, ...AMPHI_RAILS, ...CAMPUS2_RAILS, ...VIAD2_RAILS, ...STAIRLINE_RAILS]
 
 // #10977 — THE VIADUCT: the eleventh park, east of the amphitheatre. The
 // amphitheatre's edge (480) is the seam; the park's first term (the ramp's
