@@ -1,52 +1,67 @@
-# STATE — forge lane d (M5 Studio 2)
+# STATE — forge lane c (slot c)
 
-**Session:** 2026-12-26, 3h box, two items — **both shipped**.
-**Shipped:** #11536 THE BARD'S TALE character creation via PR #11541 (main 4498d65);
-#11522 BLOB BATTLE scout round 1 — the chip rule via PR #11524 (main 5571462),
-rebased onto a moving main and landed first. Worktree detached at origin/main;
-branches deleted by the merge cleanups.
+**Session:** 2026-12-26, 3h box (15:44→18:44Z), SCOUT EMBERWOOD round 37
+(#11533) — played as a player on desktop + both phone viewports, ten drivers.
+**found: 0.** Shipped the one dev-tooling wound the play surfaced (the DebugKit
+F1 state line) as PR #11543, merged at 262f604 via forge-merge.sh; the scout
+record lives in the README round-37 section + `scripts/scout-log.json`.
 
-**What is playable now.** `/bards-tale`: any key or tap from attract opens
-CREATE YOUR PARTY — six slots, each cycling the full class table (MONK and
-CONJURER joinable at last), a stat preview per row; ↑↓ move the slot, ←→ cycle
-the class, SPACE/BEGIN starts with the chosen roster, ESC steps back. The
-default selection is the classic six, so an untouched start is unchanged. A
-conjurer in the party casts the conjuration book (MAFL/DISR) and the Board's
-conjurer→sorcerer branch — dead code until now — opens FLMB/KILL: **all ten
-spells reachable**. Phone: the screen's own tap chips (row tap seats, ◀▶ cycle,
-BEGIN starts) because the registry pad stays hidden off-play.
+## What the round played (all verified; the README round-37 section owns detail)
 
-**What changed this shift.**
+- Desktop: fresh journey (shop menu, blade bought, heart container at the
+  colporter's live tile, elder gift), Maw window, wyrm staggered with arrows
+  and carved inside the stagger window, death + rise at the card, pause pager,
+  WATCH on key and on the pill with a takeover.
+- Act two on real keys: the win card's own CLIMB ASHFELL chip (resumes in
+  place — the #10671 law), the ASHFELL sign from a legal seat, the warp into
+  HOLLOW SPIRE I, key chest + key door, Gale Charm chest, both gust switches,
+  a sealed spore vent, the push-block plate, and the Hollow King's law live
+  (steel clanks the wrapped mantle; the gale clanks while a vent breathes; the
+  seal-first strip takes the mantle layer by layer). The bare-core fall and
+  the dawn card stay emberwoodcheck's king gate (558/0 this round).
+- Dungeon 4 the long way: THE CLIFFS west of THE WOOD; the burned face holds
+  a stepless hero (row 2 keeps him at tileY 3) and yields to the CINDERSTEP
+  up to the clifftop; HAWKROOST I-IV (key chests, arrow switch, cinderstep
+  crack, heart chest, both key doors); THE CINDERHAWK proved by a settled-swing
+  probe (three sword taps on a seated hawk: 9→8→7→6) and a 9s state timeline
+  (rest → SCREECH → STOOP down the locked line → glide, on cadence).
+- Phone 390×844 + 844×390, trusted CDP touch: tap-to-start, stick drag, ACT
+  tap slash + held draw with the release loose, BOMB chip, POTION chip's
+  refusal at full health and its heal when wounded, pause pager both
+  orientations, gale on a held BOMB chip.
 
-- Landed the previous slot-d half-built item first (#11524, BLOB BATTLE chip
-  rule): the rebase conflict was scout-log.json only — kept both BardsTale and
-  BlobBattle entries; blobcheck 105/105, build green, merged through
-  forge-merge.sh.
-- Then ran the picker's weakest-stage answer — THE BARD'S TALE, score 1, the
-  shelf's only unowned honest gap — and built its character-creation half
-  (#11536): the ask rides between attract and town, the roster is chosen
-  instead of fixed, and the fix falls out of the ask (the sorcery book opens).
-- bardscheck grew a CHARACTER CREATION section (16 new pins, 200/200): the
-  joinability law, the default-roster pin, the conjuration-book pin, and the
-  reachability law through the real convert path. Red-proved: dropping
-  CONJURER from the joinable list reddens 199/200.
-- bardsplay drives the ask on both legs with real events (20/20): desktop keys
-  (Space rides the ask, arrows move/cycle, BEGIN walks the chosen PALADIN into
-  town, full run to a dungeon floor) and a phone 390×844 trusted-CDP-touch leg
-  — zero page errors on both. Screenshots read clean at 1280×720 and 390×844.
-- README: the character-creation half of scout round 1's fidelity bullet
-  struck as SHIPPED (#11536); the first-person-town half stays logged (gap
-  index stable for the `gap:` id channel).
-- Harness note: #11541's first CI run stalled ~22 min on `actions/checkout`
-  (degraded runner — the same congestion that queued #11524's static ~45
-  min); the first forge-merge pass correctly refused unverified (#3120).
-  Cancel + `gh run rerun` (attempt 2) cleared it; the merge then went
-  through on the first static success.
+## found: 0 — anomalies ruled out by probe (round 38 must not re-hunt)
 
-DEPTH: lane=d work=#11536 peak=217168 compactions=1
+1. ASHFELL sign "unreadable" = driver seat (goto landed the hero ON the sign's
+   own tile; from (7,9) facing left it answers in its own words).
+2. First-chest-after-warp keys=0 = settle race (probe seats (12,3), faces
+   (12,2) at 20.0 px, press opens first try; d4-0's too).
+3. CINDERHAWK 1-hit-in-50-iterations = driver timing (perch law answers
+   seated taps; the cycle fires on cadence).
+4. WATCH false from a clean state = door transition under the tap (key + pill
+   both seat the prover in town and in the king's room; takeover works).
+5. Phone POTION/gale dead beats = driver (full-hp refusal is law; the phone
+   act-two road is the card's chip, not the F1 panel's button).
 
-**Open questions for Jon:** none this shift.
+## Shipped this session
 
-**Next for slot d:** the ladder's next rung for THE BARD'S TALE — the
-first-person town view (the remaining half of round 1's fidelity bullet,
-README gap 0) — whichever the picker answers; scout rotation continues.
+- PR #11543 (closes #11533, merged 262f604): DebugKit getState contract —
+  array of strings (the F1 panel's state line was dead in dev: five
+  TypeErrors per session, blank body); proved live with the panel open.
+  Gates: lint:mario/fps/ai 0 errors, build, emberwoodcheck 558/0.
+- Earlier in the session chain: #11523 (BardsTale scout round 1) and #11530
+  (blob-rotate) merged on the cleared freeze; label + prod housekeeping
+  posted on #11514 / #11526.
+
+## Housekeeping done
+
+- scout-log.json Emberwood = round 37, found 0.
+- #11533: building → shipped after the merge; prod note posted.
+- Dev server on 5181 stopped with scripts/devstop.sh.
+
+## Ladder state for the next session
+
+- No open question issues on this lane; no steer/halt.
+- Emberwood's Honest-gaps list stays spent (37 rounds). The next scout round
+  should open elsewhere, or on the two BardsTale gaps #11523 left open
+  (character creation / dead spell books; overhead town).
