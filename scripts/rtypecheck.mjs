@@ -5123,8 +5123,10 @@ if (MUTANT) {
             // #11116: the cave wall joined the null list — the anchor rides it;
             // stage 4: the guard joined it too, and the warship/compiler lines
             // stages 2-3 inserted never followed the anchor here either — the
-            // plant must ride the whole list or --mutant dies at the gate
-            anchor: "    gs.p1 = null\n    gs.p2 = null\n    gs.dobk = null\n    gs.cyst = null\n    gs.warship = null // #11116 the gate resets with the continue\n    gs.compiler = null // #11116 the road's escalator resets with the continue\n    gs.bellmite = null // #11116 stage 4: the guard resets with the continue\n    // both seats return whole",
+            // plant must ride the whole list or --mutant dies at the gate.
+            // #11116 stage 6: the anchor rode dops (stage 5 broke it — main's
+            // --mutant died here) and now bronco; the list is whole again.
+            anchor: "    gs.p1 = null\n    gs.p2 = null\n    gs.dobk = null\n    gs.cyst = null\n    gs.warship = null // #11116 the gate resets with the continue\n    gs.compiler = null // #11116 the road's escalator resets with the continue\n    gs.bellmite = null // #11116 stage 4: the guard resets with the continue\n    gs.dops = null // #11116 stage 5: the cubes reset with the continue\n    gs.bronco = null // #11116 stage 6: the mass resets with the continue\n    // both seats return whole",
             plant: "    // MUTANT(cont-leak): the fallen hearts stay on the field\n    // both seats return whole",
             harm: async (mod) => {
                 const gs = mod.makeGame(1)
