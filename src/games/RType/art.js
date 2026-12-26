@@ -620,6 +620,27 @@ const MIDGROUND = (() => {
     }
     return items
 })()
+// #11436 item 3 — leg 1's opening preview. The larvae-only first seconds had
+// nothing but stars to read; the cabinet's own trick was a slab looming far
+// ahead. Seeded silhouettes of the @300 floor slab (y0:130 → FIELD_BOT, the
+// one #8024 set to ride the floor), painted dark against the far star layers
+// at 0.1x parallax and faded out by camX 300 — the moment the real slab walks
+// into frame, the preview has handed it off. Draw-only: zero sim surface, the
+// wave rules stay as authored, and the #8024 teach-curve pins (measured with
+// the scripted pilot, seed 1) see nothing new.
+const OPENING_SILHOUETTES = (() => {
+    const r = mulberry(0x11436)
+    const items = []
+    for (let x = 96; x < 300; x += 54) {
+        items.push({
+            x,
+            w: 36 + Math.round(r() * 44),
+            h: 34 + Math.round(r() * 26), // the real slab stands 84 (130→214)
+            gun: r() > 0.45,
+        })
+    }
+    return items
+})()
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`
 
 export function drawBackground(ctx, camX, tick, leg = 1, loop = 0, routeSky = 0) {
@@ -723,6 +744,39 @@ export function drawBackground(ctx, camX, tick, leg = 1, loop = 0, routeSky = 0)
             ctx.fillStyle = fill
             ctx.fillRect(sx | 0, st.y | 0, sz, sz)
         }
+    }
+    // #11436 item 3: the opening preview — the @300 floor slab's silhouette
+    // looming in the far distance through the larvae-only first seconds.
+    // Drawn BEFORE the mid-ground so the marrow mounds occlude it: it reads
+    // as the farthest thing in the frame, and it fades as the real slab
+    // arrives (camX 300) — the preview hands off, it never competes.
+    if (leg === 1 && camX < 300) {
+        const alpha = 0.5 * Math.min(1, (300 - camX) / 60)
+        const off = camX * 0.1
+        ctx.globalAlpha = alpha
+        for (const s of OPENING_SILHOUETTES) {
+            const sx = Math.round(s.x - off)
+            if (sx + s.w < 0 || sx > W) continue
+            const w = Math.round(s.w), h = Math.round(s.h)
+            // the band: near-background umber with one shade-lighter seam —
+            // atmospheric perspective, NOT the slab's own lit plate: a
+            // silhouette the pilot could mistake for collision geometry is
+            // the #2938 lip again, so no warm rim and no lit core here
+            ctx.fillStyle = '#1a120c'
+            ctx.fillRect(sx, FIELD_BOT - h, w, h)
+            ctx.fillStyle = '#241a12'
+            for (let px = 4; px < w - 6; px += 14) ctx.fillRect(sx + px, FIELD_BOT - h + 3, 10, Math.max(4, h - 6))
+            // the gun: a housing on the top face, barrel pointed down the
+            // lane the way the slab's turret will aim — same dark, no spark
+            if (s.gun) {
+                const gx = sx + Math.round(w / 2)
+                ctx.fillStyle = '#241a12'
+                ctx.fillRect(gx - 5, FIELD_BOT - h - 7, 10, 7)
+                ctx.fillStyle = '#2e2216'
+                ctx.fillRect(gx - 9, FIELD_BOT - h - 4, 4, 2)
+            }
+        }
+        ctx.globalAlpha = 1
     }
     // #8404 leg 1's mid-ground: marrow mounds rising off the field floor and
     // vein-ribs hanging from the ceiling — a true middle layer between the
