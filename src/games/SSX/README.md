@@ -1143,6 +1143,21 @@ chip banked an AIR +71 into P1; the pause door works on phone) and the
 portrait ride rode rough on this driver's drag-burst steering — round 23's
 driver lesson, re-confirmed, not a gap.
 
+**Closed 2026-12-26 (QA lane #11499, `qa/ssx-polish-11499`)** — the
+shell-wide law now reads from one export: `PAD_BAND_QUERY` in
+`src/components/padFit.js` adds the clause `(pointer: coarse) and
+(orientation: landscape) and (max-height: 480px)` — landscape phones (≤430
+tall, tablets excluded) get the pad band the same way portrait does. The
+mark yields to the top band wherever the band is live (#7040's
+`footerYields` already owned that law; the gate simply never saw landscape
+phones as banded). Proof pair `docs/shots/ssx/footer-landscape-{before,
+after}.png` at 844×390: before, footer box `{x:0, y:312}` opacity 0.4
+overlapping both the d-pad and the chip diamond; after, footer top band
+`{x:0, y:6}` opacity 0 (chip top-docked, mark faded per `footerYields`),
+pill/d-pad/diamond all clear, zero page errors. `vpadcheck` #885 re-pointed
+to read the law from `padFit.js`; `padfitcheck` grew a fine-pointer control
+arm so the two orientations are pinned separately.
+
 ### Scout #10689 round 23 (forge slot d, 2026-12-24) — played: the desktop
 ### cabinet at FULL quality (1280×720: attract, select, the warmup verbs on
 ### real keys, a complete HEAT 1 won P1 — 19 tricks, chain x3, the OVER
