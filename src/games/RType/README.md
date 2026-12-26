@@ -792,6 +792,45 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #33, #11410, slot b, 2026-12-26): played
+as a player on four legs and read the cabinet's own law book (shmups.wiki
+R-Type Strategy, fetched the day) line against the port. Desktop (1280x720,
+real keys): a ~4 s attract dwell (tick 0→246) over the living colony, then a
+~91 s organic run — the opening pocket's deaths (#7982, intentional), LEG 2
+at ~50 s, score 20,750 when the run ended and 23,550 after the continue tap
+refilled the seats (#2980's both-seat window; the wing rode it back to the
+screen). Portrait (390x844, real CDP touch): rotate card → tap → play; the
+pad's chips dump live (WEAR/THROW/BOMB row, the POD/FIRE action zone, the
+PAD·D-PAD toggle) and the leg played through a real death. The DebugKit
+system leg read the shell's gear clean (GIVE POD → attached at the nose,
+POD OUT/IN → deployed, rung-3's K loose, GIVE BITS → 4), and landscape
+(844x390) rode play with the chips live. Zero pageerrors across all legs.
+The audit's find: the Force's shell never rebounds off a wall. The cabinet's
+Strategy says "Fire your pod at a wall to shorten the distance it travels so
+you can get it back onto your ship quicker" — the port's shell met a hull
+plate and was HELD at its face (strain every tick) until the scrolling world
+dragged it off the camera's left edge and pods-lost it: fire your pod at a
+wall and you LOSE the pod — the cabinet's rebound-retrieval technique was
+impossible. **Built this round:** the refusal is now a rebound — a shell
+that meets a plate is thrown back toward its pilot at POD.bounce (2.8,
+slower than the 3.6 launch: the plate wins the exchange), on its own vector,
+and the edge touch-recall (#2823) catches it coming home (the retrieval
+technique, live); a backward shell meets the far face of a plate behind it
+and is refused again. The straddle test is two-sided now (the old one-sided
+read fired on plates already passed); park is a FORWARD law; the touch-dock
+extends to backward fly with the #7294 grace gate kept — the forward vacuum
+never bites. A geometry check mid-build corrected the plan: a parked shell
+is frozen in world coords and plates spawn ahead at the camera's own drift —
+the two share a rate, so a plate can never catch a parked shell; the old
+grind's "grounded by the wall" was camera drift to podlost all along, and
+the grind law (nothing parks forever) stands unchanged. The wing's shell
+carries the same law; the podbounce voice is a duller, lower knock beside
+the launch's rise; the boss strains (P1/P2/Dobkeratops) keep their
+strain-clamp only — the bosses are not plates. Six new laws read the forward
+rebound, the refusal's two voices, the backward rebound, the
+rebound-retrieval dock, the abandoned rebound's podlost and the wing mirror.
+Found: 1. Measured: 740/740.
+
 Scout notes (SCOUT R-TYPE rotation #32, #11105, slot e, 2026-12-25): played
 as a player on four legs and read the cabinet's own law book (shmups.wiki
 R-Type + /Strategy, fetched the day) line against the port. Desktop
