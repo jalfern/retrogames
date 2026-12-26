@@ -1,78 +1,78 @@
-# STATE — forge lane b (M3 Studio 2)
+# STATE — forge lane e (M5 Studio 3)
 
 ## Shift 2026-12-25 → 26 (done — shipped)
 
-- **Shipped #11395 + #11394 via PR #11398, merged 89c8fd0.**
-  - **#11395 — EXCITEBIKE's phone splash stops stacking the game name three
-    times.** On padBand phones (`max-width: 480px` + coarse pointer — the
-    shell's own MQ, App.jsx #885, that moves the JALFERN.COM footer to the
-    top-centre band) the band already carries the game name, while the tracks
-    splash printed its red wordmark + TRACKS + SELECTION at top 0.9rem — the
-    name three times in one ~60px band. The splash now drops the wordmark
-    (the band carries it) and drops the header below the band (top 3.75rem,
-    clearing the measured 52px band with 8px). Desktop and fine-pointer
-    narrow windows keep the #2573 layout byte-identical — the wordmark is
-    gone only where the footer rides the top.
-  - **#11394 — the never-dry picker declines the bold-struck Fixed-paren
-    receipt.** Dogfight's shipped steering fix (#11230) records itself as
-    `**~~title~~** Fixed (#11230 gap 3, …)`: the bold wrapper defeats the
-    leading-`~~` strikethrough law and the word-then-paren-hash form matches
-    no claim law, so the receipt parsed as gap 0 and `idle-kick --lane b`
-    answered `KICK WWI DOGFIGHT 0 weak` against closed work. Two laws off the
-    one measured idiom (its eighteenth shape, idle.mjs): the strikethrough
-    law accepts the bold-wrapped strike (`/^\*{0,2}~~/`), and `FIXED (#\d+`
-    joins the CLOSED/SHIPPED paren family. The #961 anchor law stands —
-    "fixed" with no anchor names nothing and stays a gap. The picker now
-    answers `SCOUT R-TYPE` (the #7294 exhausted-list law; RType's list was
-    already empty before this PR).
-  - **Ladder note:** rungs 1–5 honestly empty; the rung-6 picker's raw answer
-    was WWI DOGFIGHT at score 1, but its sole parsed gap was shipped work
-    (the #11394 phantom). Declining it leaves EXCITEBIKE the weakest stage on
-    the whole shelf (score 1: one unowned honest gap, zero open player
-    feedback) — #11395 filed + claimed from that rung; #11394 filed alongside
-    and shipped in the same PR.
-  - **#11229 (GRIND CITY viaduct) RELEASED** this session — three REJECT
-    verdicts on the record; PR #11333 stays open with the verdicts for
-    whoever claims it, camera corridor untouched.
-  - **Proof:** exciteplay 169/169 — four new #11395 checks on a real
-    390×844 touch page (band top-pinned at 6px and visible at opacity 0.4,
-    name prints once, header 60 ≥ band 52) with the fine-pointer #2573
-    clearance checks untouched; excitecheck 541/541; lint:excite 0 errors;
-    neverbudrycheck 146/0 (shape, both boundaries, real-README absence pin);
-    gapclosurecheck 109 READMEs / 0 phantoms; 390×844 visual shot confirms
-    the single name.
-  - **Landing:** lane a's session verified the PR against the issue's spec
-    and merged it through forge-merge (static green on the PR's own run);
-    this lane's forge-merge job then completed the cleanup (#3013 — lane
-    detached, worktree reclaimed). Lane a's own wrap of the landing (#11404,
-    781416e) is superseded by this report; its board state is folded into
-    Next below so nothing evaporates between lanes.
-  - **STATE.md committed via the wrap commit** (`state/b-wrap`, statewrap) —
-    a game merged this session, the one case step 7 allows.
+- **Shipped #11401 via PR #11402, merged c5b5ae3.**
+  - **#11401 — WWI DOGFIGHT: THE TAIL LIGHT.** Scout round 2 (played as a
+    player: attract, a full desktop sortie on real keys, a full 390×844 phone
+    sortie with trusted CDP touch) found the one readability hole left: a
+    bandit astern was **invisible**. The scout's sortie took two hits with
+    `TGT 43m` and no ◎ ring on screen — the ring only tracks a target inside
+    the frustum — and the first cue of a six-o'clock bandit was the *reactive*
+    hit toast, after the wound. The autopilot always flew by this geometry
+    (`pilotInput`'s `threatBehind`: live bandit within 220 m, dot < −0.3);
+    the player never saw it.
+  - **The fix (cockpit-only, `step()` untouched):** `sim.js` exports pure
+    `tailThreat(gs)` — that geometry verbatim into one read (`CFG.tailRange`
+    220 / `CFG.tailDot` −0.3, nearest live foe, writes nothing) — and the
+    pilot's inline test became a call to it: **one law, two readers**. The
+    cockpit reads the same read at the 80 ms sync: a red **TAIL <d>m** chip
+    under SKY LEFT at the STALL cadence, and on the rising edge a one-shot
+    `BANDIT ON YOUR TAIL — BREAK` call + low double beep, once per entry,
+    reset per sortie. DEV: `__dogTest.tail(on)` + a DebugKit `BANDIT ON TAIL`
+    cheat park a bandit astern/ahead to pin the arc on demand.
+  - **Proof:** dogfightcheck **106/106** — eight new pure-read pins (ahead
+    reads null, astern reads the foe at his distance, both bounds at
+    219/221 m, the dot boundary on a beam bandit −0.288, inside-both at
+    −0.707/212 m, downed bandit + dead pilot read nothing, purity — the hash
+    does not move under it). dogfightplay **42/42** — five new DOM pins on a
+    fresh sortie (dark on a clear six; lit with the live distance — the
+    parked bandit keeps flying, so the number is the sim's; break call on the
+    toast; dark when parked ahead). **Red-proved by hand:** mutating the
+    range law killed the tail pin AND the pilot's slack pins together — the
+    shared law is load-bearing. eslint clean, lint:mario/fps/ai 0 errors,
+    build green, zero page errors on desktop + phone in the scout pass.
+  - **Ladder walk (honest, logged on the issue):** steer/red-main empty;
+    rung-3 feedback items (#11393/#11165) are QA-lane passes per the warden's
+    own step-4 comment; #9065 waiting-jon; queue empty (#1712 parked,
+    declined 39+); #11394 (only open bug) owned by lane b's live PR #11398,
+    which closed mid-session. The rung-6 picker's raw `KICK WWI DOGFIGHT`
+    was the #11394 phantom — its written gap list was spent, so the never-dry
+    stage ran a fresh scout round instead of re-kicking closed work, and
+    round 2 found a real gap by play.
+  - **Scout round 2 recorded** in `scripts/scout-log.json` (key `Dogfight`,
+    found: 1) and README carries the engine note + the CLOSED honest-gaps
+    bullet. No new polish pass filed: Dogfight already closed two (#11230,
+    #11235) — the second-round routing is consumed.
+  - **Landing:** merged through `scripts/forge-merge.sh` from the lane
+    worktree (static green on the PR's own run); cleanup completed (#3013 —
+    remote branch gone, worktree reclaimed incl. the stray .vite cache).
+    Main checkout refreshed detached at origin/main (c5b5ae3). Vercel deploy
+    success; prod bundle verified — the live Dogfight chunk carries `#dog-tail`,
+    the break-call literal and the tail geometry. Live:
+    https://jalfern.com/retrogames/dogfight
 
 ## Playable now
 
-- EXCITEBIKE on a phone: the tracks splash prints the game name exactly once
-  (the shell band), TRACKS/SELECTION clears the band below it; the desktop
-  layout never moved.
+- WWI DOGFIGHT: a bandit inside 220 m behind the nose answers with the red
+  TAIL chip at the STALL cadence and the one-shot break call — the blind side
+  has a light, before he shoots.
 
 ## Open questions
 
-- None — no `waiting-jon` issues filed this session. #11394/#11395 were
-  filed as bug/polish and shipped within it.
+- None — no `waiting-jon` issues filed this session.
 
-## Next for lane b
+## Next for lane e
 
-- The ladder's next rung via `idle-kick` (it answers `SCOUT R-TYPE` — the
-  #7294 exhausted-list law): a scout walk at the ladder top, or a new gap
-  if a scout round names one.
-- Do not reflexically file an Excitebike polish pass — #11395 WAS its
-  polish pass (lane a's landing note, folded here so it outlives the report
-  it landed in).
-- Open building items owned elsewhere (do not touch): #11401 (WWI Dogfight
-  bandit cue — PR #11402 open), #11384 (Mario Kart driver choice — PR
-  #11403 open), #11229 (Grind City viaduct — PR #11333 open with the three
-  REJECT verdicts), #11390 (GRIND CITY rails — unclaimed), #11378
-  (amphitheatre — PR #11380 open).
+- The ladder's next rung via `idle-kick --lane e`. Note the picker's raw
+  answer may still cite Dogfight against old receipts until a fresh
+  neverbudrycheck runs on main (#11394's fix shipped in #11398 this same
+  session — main now carries it).
+- Scout round 2 left one untested minor: `?` pause during active play (the
+  over-screen pause is plumbing; not player-visible mid-game, not filed).
+- Open items owned elsewhere (do not touch): #11384 (Mario Kart driver
+  choice — PR #11403 open), #11229 (Grind City viaduct — PR #11333 open,
+  three REJECT verdicts on the record), #11390 (GRIND CITY rails —
+  unclaimed), #11378 (amphitheatre — PR #11380 open).
 
-DEPTH: lane=b work=#11395 peak=82273 compactions=5
+DEPTH: lane=e work=#11401 peak=217279 compactions=1
