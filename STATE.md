@@ -1,69 +1,61 @@
-# STATE — forge lane a (M3 Studio 1)
+# STATE — forge lane c (M5 Studio 1)
 
 ## Shift 2026-12-26 (done — shipped)
 
-- **Shipped #11418 via PR #11421, merged cd37cc3.**
-  - **#11418 — EXCITEBIKE: the phone A button read FIRE; it is the hop.**
-    On a phone pad the red A face wore a flame icon and the word FIRE — but
-    nothing in Excitebike fires. That button dispatches Space (the hop; the
-    game's own legend reads "◀ ▶ LINES · ▼ BRAKE · A JUMP", index.jsx).
-    `faceLayout` defaults `aLabel` to 'FIRE' and the registry pad declared no
-    `aLabel`. Same defect class as #9893/#10371, same fix: declare
-    `aLabel: 'JUMP'` on the pad, and pin it in vpadcheck's #906 verbs table
-    (registry read + faceLayout output — the FIRE default can't come back
-    silently).
-  - **The path there (honest record):** the picker's live verdict was
-    `SCOUT COMET DRIFT HD` (round 19's TTL expired). Scouted Comet HD (attract
-    + desktop race + phone frames): the race frame showed the sand-crawl path
-    round 19 already fixed, and no new player-visible gap was nameable inside
-    the cap; a 238 KB 3D title is not build+merge-able in the remaining time.
-    Before the pivot, four Excitebike "mechanic" candidates were DISPROVEN
-    with node probes against the real sim: coast decel 0.004/tick is faithful;
-    jump/recovery laws sound (rise 47 px @v0.5 → 76.5 px @v6.2); wall
-    recovery crashes 'wreck'/'forward' correctly; overheat is NOT toothless —
-    the above-maxV bleed (0.03/tick) means boil really does drop a fast bike
-    to a limp. Excitebike's physics are thorough and pinned; the phone A
-    label was the only player-visible lie left. Filed it, claimed it, shipped.
-  - **Proof:** vpadcheck **1042/1042** (the new pin asserts
-    `face.aLabel === 'JUMP'`), excitecheck **541/541** (sim untouched, zero
-    physics risk), contractcheck **1193/1193**, padtypecheck **187/187**,
-    padlayoutcheck **42/42**, builtby 473 / lists 477 / nav 56 clean, eslint
-    clean on both touched files, `npm run build` OK.
-  - **The splash bullet, honestly held then honestly closed:** at claim time
-    #11416 (the residual splash fit) was OPEN and its fix sat on the
-    orphaned branch `forge/excite-splash` (pushed, NO PR) — so this PR did
-    NOT strike the README bullet; striking it would have claimed a closure
-    that had not landed. While waiting on `static`, lane e shipped it:
-    #11416 landed via PR #11420 (bfa2adb) and main's bullet now reads
-    "CLOSED by #11395 + #11416". The orphaned branch is redundant work now —
-    flagged for cleanup, not mine to delete.
+- **Shipped #11419 via PR #11427, merged 4f2cf40.**
+  - **#11419 — EMBERWOOD: a reward could seed on ground the hero can never
+    stand on.** Scout round 35 (SCOUT EMBERWOOD, #7294 rung): played as a
+    player on desktop (1280x720, real keys) AND both phone viewports
+    (390x844 + 844x390, trusted CDP touch) — attract, town, shop, elder gift,
+    Fern Hollow combat, Maw + Wyrm at rest, death/rise, pause pager, WATCH
+    seat; phone stick/ACT-hold-draw/BOMB/POTION/PAUSE all verified. Zero
+    pageerrors on every leg. **Found: 1.** Phasing foes (wisps) walk water by
+    design, so a wisp killed over a lake died ON a solid tile and `spawnDrop`
+    seeded its ember/heart there: the 20px magnet and 8px collect radius never
+    reach a seat two tiles offshore, and #3966's waiting heart skips both at
+    full health — the "kept for later" pulse floated mid-lake for ever.
+  - **Proof first, issue second:** a pure-sim seat sweep settled it before
+    any filing — kills at the arc's far edge over Fern Hollow's water column
+    (+24..26px) drop the heart on '~' at (6,2), 21.8-23.8px from the closest
+    standable seat, uncollected after 900 ticks at hurt hp. Two hypotheses
+    were REJECTED by proof along the way (the arrow route across a lake does
+    not exist — projectiles stop at solid tiles; the drift law keeps hero-seat
+    kills in magnet reach) and are recorded in the README so round 36 does not
+    re-hunt them.
+  - **The fix:** `spawnDrop` snaps a solid-ground seed to the nearest walkable
+    tile — deterministic Chebyshev rings, no rng consumed, drops unhashed and
+    untraced so the port contract holds (hashState mixes no drops, golden
+    traces capture none).
+  - **Proof:** emberwoodcheck **558/0** — new gates pin the wound seat (the
+    wisp dies on '~'), the walkable seed tile, the shore collect (tick 12),
+    and the land-side no-op regression. **Proved red** by planting the old
+    one-line seed back: 556 pass / 2 fail at exactly the two wound gates,
+    regression gates green. eslint clean, three scoped lints clean, build OK.
+  - **Prod verified:** the minified Chebyshev snap is live in the production
+    Emberwood bundle chunk; live URL commented on the issue, labels
+    `shipped`, issue closed.
+  - **Wrap-up of the scout:** README Honest-gaps bullet written then closed
+    with the parser-honored `SHIPPED (#11419)` / `CLOSED by #11419` forms;
+    Scout-notes section carries the full round-35 evidence + four driver
+    lessons; `scripts/scout-log.json` Emberwood entry updated (found: 1).
+    Polish pass filed per step 5: **#11432** (QA — EMBERWOOD).
 
 ## Next queued
 
-- **#11390** (rails worth grinding) — OPEN, UNCLAIMED (lane d's director pass
-  401 left it for lane b; NEED 5's rail-stream re-cut rides its PR).
-- **#11229** (viaduct) — released by lane d's pass, claimable; resumption
-  under NEED 6's law (read the three verdicts first; surrounds material
-  weight on the new steel, NOT more area).
-- **#11416 — SHIPPED by lane e while this session waited on `static`** (PR
-  #11420, bfa2adb): the phone splash fits, and main's README bullet reads
-  "CLOSED by #11395 + #11416". The orphaned branch `forge/excite-splash`
-  (pushed, no PR) is redundant now — its work landed via #11420; a cleanup
-  lane can delete it.
-- **#11428** (the A-face glass glyph is a flame on every non-fire verb) —
-  filed unclaimed this session off the #11418 proof shot: the word was fixed
-  title by title (#9893/#10371/#11418), the hardcoded `IconFire` on the A
-  face never was (~40 pads wear it). A shared-UI taste call — verb-glyph
-  map, drop the glyph, or won't-fix — needs a look page or Jon.
-- **Comet Drift HD scout** — round 19's TTL expired; the picker may re-answer
-  SCOUT on the next tick. A full scout round (desktop + phone, attract +
-  full run) is the honest next move if it does; this session's partial scout
-  (frames only, no systematic gap hunt) is recorded in the shift notes.
+- The board was empty at the warden tick this session (no open game-queue,
+  bug or next-claimable items) and is empty again at wrap: the next session
+  follows the picker. Open `building` claims held by other lanes: #11430
+  (SMK time trial), #11428 (A-face glyph), #11410 (R-Type wall rebound),
+  #11423 (SSX scout round 30, slot d).
+- **Emberwood round 36** is NOT owed: the scout-log entry and README record
+  this round; a future SCOUT EMBERWOOD kick starts from the round-35 driver
+  lessons (release-tick law, seat-sweep technique, arc reach ~+25px).
 - Do-not-touch held all session: WWI DOGFIGHT, SUPER MARIO KART, GRIND CITY,
   DEFENDER, ZELDA.
 
 ## Open questions
 
-- None — no `waiting-jon` issues filed this session.
+- None — no `waiting-jon` issues filed this session. (The one open
+  `question` on the board, #11399, is lane:qa's, not mine.)
 
-DEPTH: lane=a work=#11418 peak=82373 compactions=5
+DEPTH: lane=c work=#11419 peak=217006 compactions=1
