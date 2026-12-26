@@ -625,6 +625,45 @@ function drawBombIcon(ctx, x, y, tick) {
 // grey when not. #8839 item 4: shaped further — a tapered tip, a two-tone
 // blade (light edge / shaded edge), a gold crossguard and a pommel, so the
 // silhouette reads as a sword even in the dim "not yet" state. No assets.
+// #11245 gap 7: the attract's title emblem — an ORIGINAL master-sword motif
+// in this game's own pixel vocabulary (drawSwordIcon's palette family), planted
+// point-down in a stone with a glint walking the blade and a slow gold pulse
+// behind. Drawn in the black top band's pill-clear center column, above the
+// blinking prompt; nothing borrowed from any original's artwork.
+function drawTitleEmblem(c, t) {
+    const cx = 128, top = 6
+    const pulse = (Math.sin(t / 36) + 1) / 2 // 0..1, ~3.8s at 60fps
+    // soft gold pixel-glow behind the blade: nested diamond rings (widths
+    // stepping with distance), NOT a flat box — the halo must read as light.
+    const glow = (rad, a) => {
+        c.globalAlpha = a
+        c.fillStyle = '#f8d800'
+        for (let dy = -rad; dy <= rad; dy++) {
+            const w = rad - Math.abs(dy)
+            c.fillRect(cx - w, top + 16 + dy, w * 2 + 1, 1)
+        }
+    }
+    glow(13, 0.05 + 0.05 * pulse)
+    glow(9, 0.07 + 0.06 * pulse)
+    glow(5, 0.09 + 0.07 * pulse)
+    c.globalAlpha = 1
+    // pommel + grip
+    c.fillStyle = '#f8d800'; c.fillRect(cx - 2, top, 4, 2)
+    c.fillStyle = '#583018'; c.fillRect(cx - 1, top + 2, 2, 5)
+    // crossguard
+    c.fillStyle = '#f8d800'; c.fillRect(cx - 7, top + 7, 14, 3)
+    // blade, point down: bright face + shaded right edge, tapering to the tip
+    c.fillStyle = '#f8f8f8'; c.fillRect(cx - 2, top + 10, 4, 12)
+    c.fillStyle = '#b8b8b8'; c.fillRect(cx, top + 10, 2, 12)
+    c.fillStyle = '#f8f8f8'; c.fillRect(cx - 1, top + 22, 2, 2)
+    // glint: a white spot walking down the blade, ~1.7s per pass
+    const gy = top + 10 + ((t >> 3) % 13)
+    c.fillStyle = '#ffffff'; c.fillRect(cx - 1, gy, 2, 2)
+    // the stone it is planted in: lit top edge over a grey body
+    c.fillStyle = '#707070'; c.fillRect(cx - 6, top + 25, 12, 3)
+    c.fillStyle = '#a0a0a0'; c.fillRect(cx - 6, top + 25, 12, 1)
+}
+
 function drawSwordIcon(ctx, x, y, dim) {
     // #10032: the "not yet" state was #585858/#404040 on black — ~3:1, an
     // unreadable smudge at 7-8px. Lifted to a legible grey family so the
@@ -721,6 +760,12 @@ export default function Zelda() {
         let msg = null
         let bedKind = null // #11245 gap 6: the screen kind whose bed is playing; null = silence
         let watcher = null // #1637 the seated planner (planner.js — the route zeldacheck wins with)
+        // #11245 gap 7: the attract demo — a SECOND quest instance the seated
+        // planner drives behind the title (ART.md rule 6: the attract shows the
+        // game off, not a static title). The real g stays untouched; the demo
+        // is silent (events dropped) and resets on win/death/route-end.
+        let demoG = makeGame()
+        let demoWatcher = makePlanner()
         const go = (scr) => { stateRef.current.screen = scr; setScreen(scr) }
 
         const sfx = (evs) => {
@@ -782,6 +827,11 @@ export default function Zelda() {
                 } else if (st.screen === 'gameover') {
                     st.t = (st.t || 0) + 1
                     if (st.t > 180) { Object.assign(g, makeGame()); g.tick = game.tick; watcher = null; go('attract') }
+                } else if (st.screen === 'attract') {
+                    // #11245 gap 7: the demo quest runs while the title waits —
+                    // the same proven tick stream WATCH seats, on its own instance.
+                    if (demoG.end || demoWatcher.done()) { demoG = makeGame(); demoWatcher = makePlanner() }
+                    else { step(demoG, demoWatcher.decide(demoG)); demoG.events.length = 0 }
                 }
                 void msg
             }
@@ -798,8 +848,9 @@ export default function Zelda() {
 
         // The scene under the top HUD band — same pixels in play, attract,
         // gameover and win (attract/gameover draw it dimmed, not black).
-        // #4524: attract draws the frozen start frame with a local clock so the
-        // overworld bobs/shimmer behind the title instead of a static void.
+        // #4524: a local clock keeps the scene alive behind the title —
+        // #11245 gap 7: in attract that scene is the live demo quest, in
+        // gameover/win it is the frozen frame of the real run.
         const drawScene = (c, g, st, t) => {
             const scr = screenOf(g.scr)
             c.save(); c.translate(0, HUD) // #3132: scene renders under the top HUD band
@@ -851,10 +902,19 @@ export default function Zelda() {
         const draw = (c, g, st, t) => {
             c.fillStyle = '#000'; c.fillRect(0, 0, W, H)
             if (st.screen === 'attract' || st.screen === 'gameover' || st.screen === 'win') {
-                // #4524: the game off, not a void — the frozen start frame behind a dim
+                // #4524: the game off, not a void — a dimmed frame behind
                 const at = (st.at || 0) + 1; st.at = at
-                drawScene(c, g, st, at)
-                c.fillStyle = 'rgba(0,0,0,0.66)'; c.fillRect(0, 0, W, H)
+                // #11245 gap 7: during attract the DEMO QUEST frame plays behind
+                // the title (the seated planner drives its own instance — ART.md
+                // rule 6: the attract shows the game off). gameover/win keep the
+                // frozen real frame. The demo's dim is a shade lighter: the game
+                // must read as playing, not hidden.
+                drawScene(c, st.screen === 'attract' ? demoG : g, st, at)
+                c.fillStyle = st.screen === 'attract' ? 'rgba(0,0,0,0.55)' : 'rgba(0,0,0,0.66)'
+                c.fillRect(0, 0, W, H)
+                // #11245 gap 7: the original sword-in-stone emblem rides the top
+                // band's pill-clear center column, above the title text.
+                if (st.screen === 'attract') drawTitleEmblem(c, at)
                 c.textAlign = 'center'
                 c.fillStyle = '#f8d800'; c.font = 'bold 20px monospace'
                 c.fillText('THE LEGEND OF', W / 2, 70)
@@ -906,6 +966,7 @@ export default function Zelda() {
         window.__zeldaTest.watching = () => watchingRef.current // #1637 WATCH probes
         window.__zeldaTest.watchSfx = watchSfxLog
         window.__zeldaTest.probe = () => ({ tick: g.tick, px: g.px, py: g.py, scr: g.scr, screen: stateRef.current.screen, end: g.end, rupees: g.rupees, keys: g.keys, keyDoor: g.flags.keyDoor, items: g.items.map((i) => i.kind), swings: g.ledger.swings, kills: Object.values(g.ledger.kills).reduce((n, v) => n + v, 0) }) // #11282: keys + the key door join the probe
+        window.__zeldaTest.demo = () => ({ tick: demoG.tick, scr: demoG.scr, end: demoG.end, px: demoG.px, py: demoG.py }) // #11245 gap 7: the attract demo's own clock
         // #1473: production-safe feedback state, every build. Zelda's sim (sim.js/
         // world.js) is audited zero-Math.random — every screen, enemy script and
         // drop is authored in tables, so there is no per-run seed to report. The

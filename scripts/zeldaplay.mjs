@@ -48,6 +48,18 @@ for (let i = 0; i < 40 && lit <= 50; i++) {
 }
 r.check('the attract screen draws (lit pixels on canvas)', lit > 50, `${lit} lit`)
 
+// #11245 gap 7: the attract SHOWS THE GAME — the seated planner (the same one
+// WATCH seats and zeldacheck wins with) drives a second quest instance behind
+// the title. Its tick must advance while the title waits, and the real game
+// must stay untouched at spawn until a key actually starts it. (!== not >:
+// a demo reset between the reads rewinds the clock, which is also progress.)
+const d1 = await page.evaluate(() => window.__zeldaTest.demo())
+await page.waitForTimeout(600)
+const d2 = await page.evaluate(() => window.__zeldaTest.demo())
+r.check('the attract demo quest runs (its tick advances while the title waits)', d2.tick !== d1.tick, `tick ${d1.tick} -> ${d2.tick}`)
+const realAt = await page.evaluate(() => { const g = window.__zeldaTest.game(); return { screen: window.__zeldaTest.screen(), px: g.px, py: g.py } })
+r.check('the demo runs on its own instance — the real game waits at spawn', realAt.screen === 'attract' && realAt.px === 7 * TILE && realAt.py === 5 * TILE, `px ${realAt.px} py ${realAt.py}`)
+
 const st = () => page.evaluate(() => ({
     screen: window.__zeldaTest.screen(),
     scr: window.__zeldaTest.game().scr,
