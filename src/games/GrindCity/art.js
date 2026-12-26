@@ -6865,6 +6865,49 @@ export function buildCity(scene) {
                 pool.rotation.x = -Math.PI / 2
                 pool.position.set(0, 0.05, 0.62)
                 grp.add(pool)
+            } else if (c.kind === 'siding') {
+                // #11331 — THE SIDING: a worn rail-head with its ties and two
+                // parked freight cars, the east field's answer to the drop-in's
+                // four seconds of bare ballast. Ties and rails ride the group's
+                // own axis (ry pinned 0 at the anchor — a siding is a line, not
+                // a scatter); the cars wear the look page's freight hues with a
+                // roof rib and two bogies each. Presentation only, seated
+                // through groundHeightAt on ballast park7Height proves flat and
+                // clear of every ridden surface (the #8858 kit law).
+                const tieMat = new THREE.MeshStandardMaterial({ color: 0x46403a, roughness: 0.95, metalness: 0.05 })
+                const headMat = new THREE.MeshStandardMaterial({ color: 0x707880, roughness: 0.55, metalness: 0.55 })
+                const darkMat = new THREE.MeshStandardMaterial({ color: 0x3a4046, roughness: 0.6, metalness: 0.5 })
+                for (let t = -7; t <= 7; t += 1) {
+                    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 2.6), tieMat)
+                    tie.position.set(t, 0.06, 0)
+                    grp.add(tie)
+                }
+                for (const sz of [-0.71, 0.71]) {
+                    const rail = new THREE.Mesh(new THREE.BoxGeometry(15.5, 0.1, 0.12), headMat)
+                    rail.position.set(0, 0.15, sz)
+                    grp.add(rail)
+                }
+                for (const cx of [-4, 4]) {
+                    const body = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.3, 2.4), freightMats[(c.hue + (cx > 0 ? 1 : 0)) % 3])
+                    body.position.set(cx, 1.62, 0)
+                    grp.add(body)
+                    for (const rx of [-1.6, 0, 1.6]) {
+                        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.14, 2.44), darkMat)
+                        rib.position.set(cx + rx, 2.83, 0)
+                        grp.add(rib)
+                    }
+                    for (const bx of [-1.8, 1.8]) {
+                        const bogie = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.5, 2.0), darkMat)
+                        bogie.position.set(cx + bx, 0.42, 0)
+                        grp.add(bogie)
+                        for (const wz of [-0.76, 0.76]) {
+                            const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.12, 10), darkMat)
+                            wheel.rotation.x = Math.PI / 2
+                            wheel.position.set(cx + bx, 0.28, wz)
+                            grp.add(wheel)
+                        }
+                    }
+                }
             } else {
                 // the staged freight: a container-module box with a smaller one
                 // riding the hash's scatter on top — the hall's freight, waiting.
@@ -6932,6 +6975,33 @@ export function buildCity(scene) {
         for (const m of [frame, cheekL, cheekR, hoist, cable, spreader, swung, ...grip]) {
             m.castShadow = true
             g.add(m)
+        }
+        // #11331 — the crane wears its silhouette. From the drop-in's four
+        // seconds the gantry read as one wire across the sky: no volume, no
+        // machine, nothing to ride toward. Three pieces of steel answer it,
+        // every one of them clear of the ride top (6.355) and the pop-off
+        // tip's launch: end knuckles flush at the beam's ends (tops at the
+        // beam top, outside the grind span z ±22), side truss lines flanking
+        // the beam at beam height (the boom's own chord, read from side and
+        // end), and heel gussets filling the beam-to-leg joints at both
+        // bearings. Presentation only — the sim never sees any of it.
+        for (const sz of [22.35, -22.35]) {
+            const knuckle = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.36, 0.44), steel(0x4a525c))
+            knuckle.position.set(TX, 6.18, sz)
+            knuckle.castShadow = true
+            g.add(knuckle)
+        }
+        for (const sx of [-0.44, 0.44]) {
+            const chord = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.24, 43.6), steel(0x59616b))
+            chord.position.set(TX + sx, 6.3, 0)
+            chord.castShadow = true
+            g.add(chord)
+        }
+        for (const sz of [22, -22]) {
+            const gusset = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.2), steel(0x4a525c))
+            gusset.position.set(TX, 5.95, sz)
+            gusset.castShadow = true
+            g.add(gusset)
         }
     }
     // ── #10853 — THE CREST ARCH: the one structure in the game the rider
