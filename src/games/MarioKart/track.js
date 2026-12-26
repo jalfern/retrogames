@@ -246,11 +246,20 @@ function makeCourse(id, name, CONTROL, feats) {
         river: feats.river || null,
         palette: feats.palette || null,
         sky: feats.sky || SKY_DAY,
+        // the course bed (#11411's per-course tunes): the AudioController
+        // bed name and its resting step — the race seam (index.jsx) glides
+        // AROUND this base with kart speed, so each course's bed keeps its
+        // own tempo family. MARIO CIRCUIT is the shipped mkcourse bed;
+        // DONUT and GHOST carry their own (see AudioController's mkdonut /
+        // mkghost comments).
+        bed: feats.bed || 'mkcourse',
+        bedStep: feats.bedStep || 0.105,
     }
 }
 
-// ---- the sky palettes (#11411, "per-course sky and tunes" — the cheap
-// half: the sky). SKY_DAY is the look every course has always shipped: the
+// ---- the sky palettes (#11411, "per-course sky and tunes" — the sky half;
+// the tunes half ships as each course's bed/bedStep below). SKY_DAY is the
+// look every course has always shipped: the
 // SNES strata constants the renderer used before this table existed, so
 // MARIO CIRCUIT is pixel-identical after the extraction. DONUT brightens
 // the band for high noon over the plains; GHOST drops the whole band to
@@ -331,6 +340,10 @@ export const DONUT = makeCourse('donut', 'DONUT PLAINS 1', DONUT_CONTROL, {
         mtnC: '#588060', mtnD: '#486850', mtnBase: '#385040',
         cloud: '#ffffff',
     },
+    // the plains bed (#11411's per-course tunes): the C-major bounce at
+    // step 0.112 — the sky's sunnier cup, now with its own under-it tune.
+    bed: 'mkdonut',
+    bedStep: 0.112,
 })
 
 // Hand-carved GHOST VALLEY 1 (#11165 item 3): the Mushroom Cup's third course
@@ -405,6 +418,11 @@ export const GHOST = makeCourse('ghost', 'GHOST VALLEY 1', GHOST_CONTROL, {
         standRoof: '#686880', standTrim: '#801800', standBeam: '#14141e',
         standGold: '#806800', standBlue: '#385068', standSkin: '#806040', standBase: '#1c1c24',
     },
+    // the night-valley bed (#11411's per-course tunes): the D-minor
+    // Andalusian descent at step 0.122 — the sky's night hour, now with its
+    // own under-it tune.
+    bed: 'mkghost',
+    bedStep: 0.122,
 })
 
 export const COURSES = [MARIO, DONUT, GHOST]

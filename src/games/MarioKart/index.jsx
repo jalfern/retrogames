@@ -337,7 +337,11 @@ export default function MarioKart() {
                     // #11165 item 8 — the course bed drops at GO (the
                     // CometDriftHD seam): the race is live, the tune is live.
                     audioController.playSweep(440, 880, 0.4, 'square', 0.14)
-                    audioController.startMusic('mkcourse')
+                    // #11411 per-course tunes: the selected course's own bed
+                    // drops at GO (track.js bed/bedStep) — MARIO CIRCUIT rides
+                    // the shipped mkcourse, DONUT the plains bounce, GHOST the
+                    // night-valley descent.
+                    audioController.startMusic(COURSES[st.course].bed)
                     audioController.setMusicLevel(1)
                 }
                 if (ev.e === 'pickup') {
@@ -1445,14 +1449,18 @@ export default function MarioKart() {
                 audioController.playTone(g.karts[0].voice + g.karts[0].v * 7.5, 0.09, 'sawtooth', 0.03)
             }
             // #11165 item 8 — the race seam (the SSX/tidal setMusicStep law):
-            // the bed's tempo rides the kart. CFG.top 9.2 is the resting
-            // 0.105 s; grass (3.6) drags it toward ~0.125 s, a mushroom
-            // (13.4) screams it toward ~0.090 s. Throttled to 10 ticks — a
-            // glide, not a per-frame event; live-only, so the attract demo
-            // never stages a step into the next startMusic (the #2336
-            // pendingStep law Arkanoid pins).
+            // the bed's tempo rides the kart. #11411 per-course tunes: the
+            // glide now centers on the SELECTED course's resting step
+            // (track.js bedStep — mkcourse 0.105, mkdonut 0.112, mkghost
+            // 0.122), so each bed keeps its own tempo family and drags/screams
+            // around it the same way: CFG.top 9.2 is the resting point, grass
+            // (3.6) drags it ~0.020 s slower, a mushroom (13.4) screams it
+            // ~0.015 s faster. Throttled to 10 ticks — a glide, not a
+            // per-frame event; live-only, so the attract demo never stages a
+            // step into the next startMusic (the #2336 pendingStep law
+            // Arkanoid pins). The clamp bounds all three beds.
             if (live && g.tick % 10 === 0) {
-                audioController.setMusicStep(Math.max(0.088, Math.min(0.128, 0.105 + (9.2 - g.karts[0].v) * 0.0035)))
+                audioController.setMusicStep(Math.max(0.088, Math.min(0.128, COURSES[st.course].bedStep + (9.2 - g.karts[0].v) * 0.0035)))
             }
             if (live) {
                 for (const ev of evs) {
