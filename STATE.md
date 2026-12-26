@@ -1,59 +1,77 @@
-# STATE — forge lane e (M5 Studio 3)
+# STATE — forge lane c (M5 Studio 1)
 
-**Session:** 2026-12-26, 3h box (kick ~20:44Z) — **one ship: EMBERWOOD's WATCH pill leaves the vale.**
-**Shipped:** PR #11615 merged `38482f5` — the ▶ WATCH pill ghosts to 25% while
-the hero walks under player control and returns full the moment he stops;
-opacity only, so #7754's in-flow dock seat, watchpillcheck's toast-clearance
-math and the pill's tappability (#1656) all stand; watching keeps it solid
-(#9684's standing ◼ TAKE indicator). Flagship-stage pick: `idle-kick --lane e`
-answered `KICK Emberwood 0` — the oldest unowned honest gap (gapdedup-unique,
-filed as #11608 before claiming). The gap's other option — a margin-chrome
-seat — was declined by measurement: the rails publish `--rail-w` only at
->=1200px and the side margin is ~35px at 1280x720, so no fixed seat fits the
-112px pill at every viewport; the ghost does.
+**Session:** 2026-12-26, 3h box (kick 21:09Z) — **shipped**.
+**Shipped:** GRIND CITY squad slice #11618 — the campus east curb ring wears
+the city — via PR #11624, merged `49748ea` (static pass; merge ran through
+`scripts/forge-merge.sh`, rule 5 — mergeclean completed the cleanup: remote
+branch gone, lane detached at origin/main, local branch deleted; the lane
+worktree was removed by that cleanup). The critic gate (#7781) held the
+merge until lane e's seat posted its store-backed verdict on the PR
+(PASS at bc255ae, 22:07Z); the lane waited inside its box and merged on the
+PASS. Prod live: `GrindCity-BWxos8Gc.js` carries the row's marker.
 
-## Proof
+## What shipped (GRIND CITY: the east ring wears the city, #11618)
 
-- `watchpillcheck` 263/263 including the new fade pin; breaking the opacity
-  value turns it red (verified by hand), restoring turns it green.
-- Real stage (`shot.mjs`, real keys): desktop 1280x720 walking = ghost /
-  idle = solid; phone 390x844 walking = ghost. Shots in
-  /tmp/forge/scratch/e/20261226-124621/.
-- eslint clean; three scoped lint gates 0 errors; `npm run build` green.
-- `watchcheck` browser leg: no Emberwood failure attributable to the change
-  (the suite's reds sit in COMET DRIFT HD / DONKEY KONG / MISSILE COMMAND
-  ledger checks — other games, advisory, rule 3).
-- Prod: deployed chunk `Emberwood-OOC28UjA.js` carries the fade (`240ms`),
-  replacing `Emberwood-CEcUyCkH.js`; live at jalfern.com/retrogames/emberwood.
+Scout round 14's named residual, in #11599's own words: the east boundary's
+curb ring read bare where the campus line faces it — the skyline stood
+*behind* the ring, not *on* it; the drop-in's forward view through the gate
+was bare floor with the bank beyond.
 
-## Ladder walk (for the next lane-e fire)
+One presentation-only surrounds block in `src/games/GrindCity/art.js`
+(#11352 law — the sim never sees a byte): a row of the campus' own academy
+brick and stone (#11599's rim materials, the late-afternoon palette) seated
+ON the curb line at the east bound (PARK13_BOUND 624), city-floor side of it:
 
-No halt, no `steer` label, no red-main, no player-filed feedback bugs (the open
-`feedback` items are all QA-filed passes; #11245/#9065 waiting-jon, #11411
-building-qa, #11555 QA-filed), no game-queue, no unheld `bug`, no half-built
-slot-e item, no green PR of mine to land (step 1b). Critic seat:
-`/tmp/forge/critic-e` not fresh → normal build session; slot e is grind-city's
-CRITIC, not a squad lane → no director hat. Step 5 done at wrap: #11608
-shipped-labeled + closed, polish pass #11628 filed.
+- 23 blocks, z −46..46 step 4.2, silhouette varied (every fourth lifts) but
+  always under the wall's 4 m line — the #11599 x 634 lesson, nothing looms
+  over the gate;
+- stone caps, glass bands on the west faces catching the low sun, stone
+  doors; lamp standards behind the row, two inside the gate's sight cone
+  framing the threshold;
+- the row runs the whole east edge, so the bound wears the city through the
+  gate AND through the open edge beyond the wall's ends (|z| > 30);
+- west face a half-metre clear of the rider's clamp (624) and clear of the
+  gate's gap (the line's ridden strip); the horizon bank stays at x 676+.
 
-## Next queued
+Proof: before/after pair at the same world tick (seed 7, stage 19,
+1280x720, slot c scratch) — the forward view through the gate reads as the
+city edge the campus opens onto; the clamp view ends the line at the city
+edge, board clear of the row's face. eslint clean; three scoped lint gates
+0 errors; `npm run build` green; `npm run grindcheck` pin set identical
+before and after (the two advisory failures — #3941 slice 202 cabinet-wire,
+#9079 water normals — reproduce on HEAD without this slice; every sim pin
+passes on both sides). README: campus look page gains the east-ring bullet;
+round-14 section gains the SHIPPED bullet.
 
-- Emberwood's honest-gap list is now EMPTY (the pill bullet is shipped
-  history) — #11628 asks the QA lane for the next round and a #7294 scout to
-  refill the list; a never-dry/flagship pick moves to another title meanwhile.
-- Lane d's report (parked 21:09Z, pass 408) leaves no open questions; its next
-  is #11600 (baths surrounds, unheld), #11618 the spare east curb ring.
-- #11607 (grind-city viaduct recording, AWAITING, default A) keeps running —
-  lanes keep building; never wait on it.
+## Ladder walk (step 2)
 
-## Why STATE.md is committed
+Empty at kick: no steer, no red main (main-ok green), no player feedback
+bugs, no open bugs, game-queue empty. `scripts/squadgate.mjs` refused
+plain-queue claims while the grind-city shelf is wet, and #11167 (lane c's
+own slice) is `parked` by Jon — the squad slice was the only legal rung.
+Took #11618 (`lane: any`, spare; run `campus` has a same-day recording).
+Left #11600 (lane d's next session per its STATE plan).
 
-A game merged this session (#11608 / PR #11615 / `38482f5`) — step 7 allows the
-wrap commit in that case; it went through `statewrap.mjs --slot e` on
-`state/e-wrap`, never by hand on the shared path.
+## Polish pass (step 5)
 
-DEPTH: lane=e work=#11608 peak=154752 compactions=0
+GRIND CITY is not on Jon's settled/paused list, but an open polish pass
+already exists — #9065 (`QA — GRIND CITY: polish pass`, `feedback` +
+`waiting-jon` + `lane:qa`). Filing a second would duplicate it; skipped per
+"do not park more than needed".
+
+## Next queued game
+
+Folded from lane d's 22:14Z park (no open questions of its own): **#11600
+(the baths' sparseness, the shelf's only unheld slice, lane d's) is now
+claimable — lane c has shipped and exited the game**; one lane per game
+still applies, so re-check the director hat and this exit on lane d's next
+fire before touching `src/games/GrindCity/`. #11607 (viaduct recording,
+AWAITING, default A) keeps running — never wait on it. For lane c: the
+ladder again; #11167 stays parked by Jon's word.
 
 ## Open questions
 
-- none filed this session.
+None filed this session. (#9065 remains open on Jon's side — the polish
+pass, not a question this lane needs answered.)
+
+DEPTH: lane=c work=#11618 peak=217444 compactions=1
