@@ -393,16 +393,52 @@ export function claimsClosure(g) {
 // game (title or body) AND repeats the gap's opening words. When the match is
 // ambiguous the builder treats the gap as owned — polish is QA's lane and this
 // stage exists only for what QA has not reached (LANES.md rung 6).
+//
+// #11306: the bullet's WRAPPING is not its substance. A markdown fence and a
+// round label (`SCOUT ROUND N —`, the #7294 scout shape) are volatile: a
+// quoting issue may drop the label while repeating the substance verbatim —
+// LANES.md rung 6 says an issue owns a gap when its body "repeats the gap's
+// opening WORDS", and the wrap is not words. Measured on the 2026-12-26 board:
+// #11296 quotes PapersPleaseMin's three scout bullets verbatim MINUS
+// `**SCOUT ROUND 1 — `, so the old 40-char folded handle
+// (`scout round 1 no interrogation the origi`) was absent from #11296, all
+// three gaps read unowned, and idle-kick answered `KICK PAPERS, PLEASE-MIN
+// 0 weak` every tick — breaking #3074's asymmetry (the declined work item
+// must SUPPRESS the gaps it names). slot e re-derived the ownership by hand
+// (~20 min); slot b hit the same board minutes earlier and filed #11301.
+// ownsGap therefore tests TWO handles: the verbatim folded head (the old law
+// — every existing ownership survives) and the substance head (the bullet
+// folded with its volatile wrapping stripped). Monotone by construction:
+// ownership may only GROW (#3074) — a quoted gap can never rekindle a kick.
+const VOLATILE_HEAD = /^[\s*_`]+(?:\b(?:scout\s+)?round\s+\d+\b[\s—–:;-]*)?/i
+
+// The gap bullet minus its volatile wrapping: leading markdown fences and a
+// round label (`SCOUT ROUND 1 —`, `ROUND 2:`). Everything else is untouched —
+// a plain or bold-label bullet (`**No magic.** …`) keeps its full head, so
+// the substance handle equals the verbatim one for every shape but the
+// round-label class. Evidence for the strip list is the board itself: the six
+// ROUND-N bullets (PapersPleaseMin, Excitebike) are the only measured victims.
+export function stripGapWrapping(g) {
+    return String(g ?? '').replace(VOLATILE_HEAD, '')
+}
+
 export function ownsGap(qaIssues, game, gap, handleLen = 40) {
     // #4120: fold both sides — a verbatim handle always survives the fold,
     // twin punctuation ("Q*BERT" label vs `Q-BERT` title) now matches too.
     const handle = fold(gap).slice(0, handleLen)
     if (!handle) return true
+    // #11306: the substance handle — the same window folded from the bullet
+    // with its volatile wrapping stripped. The floor keeps the test a
+    // substance test: under 12 folded chars (~two words) a handle proves no
+    // repetition, only a label's ghost — a degenerate all-label bullet then
+    // falls back to the verbatim handle's terms, the old law untouched.
+    const substance = fold(stripGapWrapping(gap)).slice(0, handleLen)
     const gameName = fold(game)
     return qaIssues.some((q) => {
         const text = `${q.title || ''} ${q.body || ''}`
         const n = fold(text)
-        return n.includes(gameName) && n.includes(handle)
+        if (!n.includes(gameName)) return false
+        return n.includes(handle) || (substance.length >= 12 && n.includes(substance))
     })
 }
 

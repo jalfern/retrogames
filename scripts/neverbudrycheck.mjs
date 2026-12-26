@@ -31,7 +31,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { parseGaps, parseRegistry, weakestStage, heldDirs, heldGames, ownsGap } from './lib/idle.mjs'
+import { parseGaps, parseRegistry, weakestStage, heldDirs, heldGames, ownsGap, stripGapWrapping } from './lib/idle.mjs'
 import { validateAsk, titleAskBlocked, unlabeledQuestions, UNLABELED_FLAG } from './lib/jonq.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -184,6 +184,37 @@ ok(ownsGap([{ title: 'QA — PONG: polish', body: 'the flip colors stutter' }], 
 '#4120 boundary: folding names, not guesses — an issue about another game owns nothing here')
 ok(heldDirs([{ dir: 'Pong', label: 'PONG', gaps: [] }], [{ labels: ['building'], title: 'POLISH — HELD GAME: q', body: '' }]).join() === '',
 '#4120 boundary: folding must not phantom-hold — a title holding HELD GAME does not hold PONG')
+
+// ---- volatile wrapping must not break ownership (#11306) ------------------
+// 2026-12-26: #11296 (QA — PAPERS, PLEASE-MIN: polish pass) quotes the
+// README's three `**SCOUT ROUND 1 — …**` bullets verbatim MINUS the round
+// label. ownsGap's 40-char folded handle was `scout round 1 no interrogation
+// the origi` — absent from #11296 — so all three gaps read unowned and
+// idle-kick answered `KICK PAPERS, PLEASE-MIN 0 weak` every tick, breaking
+// #3074's asymmetry (the declined work item must suppress the gaps it names).
+// The fix: ownsGap also tests the substance handle — the bullet folded with
+// its volatile wrapping (fences, `SCOUT ROUND N —`) stripped. Monotone: the
+// verbatim handle still tests; ownership may only grow, never rekindle.
+const PPM_GAP0 = '**SCOUT ROUND 1 — no interrogation:** the original lets you question a head about a discrepancy and watch the answer'
+ok(ownsGap([{ title: 'QA — PAPERS, PLEASE-MIN: polish pass', body: '- **No interrogation:** the original lets you question a head about a discrepancy and watch the answer' }],
+    'Papers, Please-Min', PPM_GAP0) === true,
+'#11306: a quoting issue that drops the round label owns the gap — the handle starts at the bullet\'s substance')
+ok(ownsGap([{ title: 'QA — PAPERS, PLEASE-MIN: polish pass', body: PPM_GAP0 }],
+    'Papers, Please-Min', PPM_GAP0) === true,
+'#11306 boundary: the verbatim handle still tests — quoting the full bullet owns it as before')
+ok(ownsGap([{ title: 'QA — PAPER CUT: polish', body: 'the original lets you question a head about a discrepancy' }],
+    'Papers, Please-Min', PPM_GAP0) === false,
+'#11306 boundary: folding names, not guesses — another game\'s issue repeating the substance words owns nothing here')
+ok(ownsGap([{ title: 'QA — XY: polish', body: 'xy ab' }], 'XY', '**SCOUT ROUND 1 — ab**') === false,
+'#11306 floor: a substance under 12 folded chars is a label ghost, not repetition — the degenerate bullet falls back to the verbatim handle\'s terms')
+ok(stripGapWrapping('**SCOUT ROUND 2 — the thing:** prose') === 'the thing:** prose'
+    && stripGapWrapping('**No magic.** The original\'s spell layer is absent.') === 'No magic.** The original\'s spell layer is absent.'
+    && stripGapWrapping('plain bullet, no wrap') === 'plain bullet, no wrap',
+'#11306: stripGapWrapping takes the fences and the round label only — bold-label and plain bullets keep their full head')
+ok(ownsGap([{ title: 'POLISH — EXCITEBIKE: the phone ride is untaught', body: 'the rendered phone pad needs a tutorial' }],
+    'Excitebike',
+    '**SCOUT ROUND 1 — the phone ride is untaught.** The rendered phone pad needs a tutorial') === true,
+'#11306 on the second measured board: Excitebike\'s scout bullet, quoted without its round label, owns the gap')
 
 // ---- suffix-variant holds (#7289) -----------------------------------------
 // 2026-12-14: #7243's title names `PRINCE OF PERSIA`; the registry also
