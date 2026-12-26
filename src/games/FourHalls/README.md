@@ -85,12 +85,17 @@ errors on every leg. Three things a player would notice:
   all. The shell now draws the same language on the billboard: the same `p`
   ramp off `CFG.genPulse`, the same glow swap and bloom disc, view-local; the
   shared engine is untouched.
-- **The stairwell is a monolith, not steps.** The exit cell is solid to the
-  raycaster with its own cyan palette, so the goal of every maze reads in the
-  view as a glowing block-face: visible, but a wall you walk into, occluding
-  the corridor behind it, and the level clears the instant you stand on it —
-  the climbable stair tile the cabinet shows (and the overhead build draws)
-  never appears as steps anywhere in first-person.
+- **SHIPPED (#11508)** — the stairwell was a monolith, not steps: the exit
+  cell is solid to the raycaster with its own cyan palette, so the goal of
+  every maze read as a glowing block-face — visible, but a wall you walk into,
+  and the climbable stair tile the cabinet shows (and the overhead build
+  draws) never appeared as steps anywhere in first-person. BUILT this round:
+  the shell's wall pass now draws the exit face as the stairwell shaft it is —
+  dark jambs closing the sides, a flight of six treads receding upward (lit
+  nose over shadowed riser, bands widening toward the viewer), and the old
+  pulse kept as the landing glow at the top. Same palette, same fog, same
+  zbuf; the tile is still solid and standing on it still clears the level —
+  the cabinet's rule, untouched, shell-local.
 - **The CPU partner seat is keyboard-only.** The select legend prints
   "C PARTNER OFF/ON" on every surface, phone included: a 390×844 probe found
   taps never seat a partner and the run starts solo, while the legend line is

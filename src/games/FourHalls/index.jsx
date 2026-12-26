@@ -538,7 +538,9 @@ const FourHallsGame = () => {
                 // stubs while mid-distance stayed fine. Course height now
                 // tracks the projection (lh/16, cap 25 = the lh<=VH*2 ceiling)
                 // so near walls tile as fine as mid-distance ones.
-                const bands = Math.max(4, Math.min(25, Math.round(lh / 16)))
+                // #11508: the stairs tile draws its own shaft (below) — no
+                // brickwork under it, or the treads would read through the mortar
+                const bands = ch === 'X' ? 0 : Math.max(4, Math.min(25, Math.round(lh / 16)))
                 const bandH = lh / bands
                 for (let b = 0; b < bands; b++) {
                     const by = y0 + lh * b / bands
@@ -581,9 +583,58 @@ const FourHallsGame = () => {
                     }
                 }
                 if (ch === 'X') {
-                    ctx.fillStyle = lite
-                    ctx.globalAlpha = fog * (0.5 + 0.5 * Math.sin(gs.tick / 8))
-                    ctx.fillRect(x, y0 + lh * 0.35, 1, lh * 0.3)
+                    // #11508: the stairwell shaft. The tile is solid to the DDA
+                    // (standing on it is the cabinet's own level-clear — the rule
+                    // stays), so the face used to be one flat cyan block with a
+                    // pulsing bar: a glowing monolith you walk into. Now the face
+                    // reads as the shaft it is — dark jambs closing the sides, a
+                    // flight of treads receding upward (each a lit nose over a
+                    // shadowed riser, bands widening toward the viewer), and the
+                    // old pulse kept as the landing glow at the top. Same palette,
+                    // same fog law, same zbuf: shell-local, engine untouched.
+                    const edge = Math.min(wx, 1 - wx) // 0 at the tile seam, .5 mid-face
+                    if (edge < 0.13) {
+                        // jambs: the shaft's side walls closing in
+                        ctx.fillStyle = dark
+                        ctx.globalAlpha = fog
+                        ctx.fillRect(x, y0, 1, lh)
+                        ctx.fillStyle = '#0a1f2e'
+                        ctx.globalAlpha = fog * 0.6
+                        ctx.fillRect(x, y0 + lh * 0.06, 1, lh * 0.94)
+                    } else {
+                        // the flight: N treads whose weights grow toward the
+                        // bottom (near treads are taller), riser + lit nose each
+                        const N = 6
+                        let tot = 0
+                        for (let i = 0; i < N; i++) tot += 0.55 + i * 0.5
+                        const head = 0.1 // the shaft mouth above the top tread
+                        let yy = y0 + lh * head
+                        const avail = lh * (1 - head)
+                        for (let i = 0; i < N; i++) {
+                            const bh = avail * (0.55 + i * 0.5) / tot
+                            // riser: base cyan, a shade darker every other step
+                            ctx.fillStyle = i & 1 ? base : '#175876'
+                            ctx.globalAlpha = fog
+                            ctx.fillRect(x, yy, 1, bh)
+                            // the tread nose: the lit top edge — the old pulse
+                            // kept as a slow shimmer so the exit still glows
+                            ctx.fillStyle = lite
+                            ctx.globalAlpha = fog * (0.72 + 0.28 * Math.sin(gs.tick / 8 + i * 0.9))
+                            ctx.fillRect(x, yy, 1, Math.max(1, bh * 0.22))
+                            // shadow under the nose
+                            ctx.fillStyle = '#0a2436'
+                            ctx.globalAlpha = fog * 0.8
+                            ctx.fillRect(x, yy + Math.max(1, bh * 0.22), 1, 1)
+                            yy += bh
+                        }
+                        // the shaft mouth: deep dark with the landing pulse
+                        ctx.fillStyle = dark
+                        ctx.globalAlpha = fog
+                        ctx.fillRect(x, y0, 1, lh * head)
+                        ctx.fillStyle = lite
+                        ctx.globalAlpha = fog * (0.25 + 0.35 * Math.max(0, Math.sin(gs.tick / 8)))
+                        ctx.fillRect(x, y0 + lh * head * 0.55, 1, Math.max(1, lh * 0.05))
+                    }
                 }
                 ctx.globalAlpha = 1
             }
