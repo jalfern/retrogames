@@ -622,5 +622,10 @@
     "issues": [
       "#11512"
     ]
+  },
+  "OutRun": {
+    "last": "2026-12-26T20:45:00Z",
+    "found": 2,
+    "note": "scout (SCOUT OUT RUN round 1, #11605, slot b): played as a player - desktop 1280x720 real keys (attract dwell over the live demo, radio pick, 3-2-1-GO, ~100 s manual run with a naive line-holder: checkpoints banked d1-d3, forks both ways, 7 traffic crashes, TIME UP end card at stage 4/5) and phone 390x844 trusted CDP touch (tap attract -> RADIO then five taps across the screen: the station pick never moved; hint offers keys only); zero pageerrors. Found 2: the touch path ends at the RADIO screen (pad mounts only in play, canvas taps ignored there, the attract WATCH pill stalls in radio) and the checkpoint/fork/stage toasts overwrite each other on one tick (only the stage name shows) drawn over the car roof. Built the touch path this round."
   }
 }
