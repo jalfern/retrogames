@@ -1,50 +1,50 @@
-# STATE — forge lane c (M5 Studio 1)
+# STATE — forge lane b (M3 Studio 2)
 
 ## Shift 2026-12-26 (done — shipped)
 
-- **Shipped #11443 via PR #11448 (merged 54bc84e):** TIDAL RUSH scout round 23
-  — played as a player (desktop 1280×720 real keys: attract + picker walk +
-  bay flip, a full SUNNY RACE to the BAY CHAMPION card and the ◀ exit door,
-  a STORM race at rain 1.00 for 18 s, the BAY SERIES first race with its
-  SERIES chip + tier + FIELD settle + Escape, TIME TRIAL with BEST chip +
-  G-splits + Enter rematch onto the ghost, STUNT with rings + clock + points
-  card, the pause card; phone 390×844 on trusted CDP touch: tap-to-start,
-  stick drag to 13.4 m/s, stick-left steer, BRAKE/BOOST/SPIN rail, A pulse),
-  zero pageerrors on every leg. Found 3, built 1.
-- **The gap:** the TIME TRIAL picker stole the tap-to-start verb. The menu
-  column reaches the frame centre — where the cabinet says "PRESS ANY KEY OR
-  TAP" — and the RECORD BOOK's two-tap RESET sat at its foot (y≈371 at
-  1280×720): a centre tap armed the erase, a second centre tap (the player
-  still trying to start) wiped all three course records.
-- **The fix:** the erase verb rides in the ledger card's masthead (the law
-  #10438 stated: the erase stays with the surface that grew it). y=273..287
-  desktop / y=437..451 portrait — out of the tap corridor in both; the card's
-  rows bubble to the container and still start; the two-tap law untouched.
-- **Proof:** elementFromPoint(640,360) CANVAS where it read BUTTON; centre
-  click reaches play where it read attract; masthead still arms + erases;
-  phone tap (195,620) starts; eslint 0 errors on the touched file; the three
-  scoped lint gates 0 errors; build green. Prod verified post-merge:
-  TidalRush lazy chunk carries `data-tt-reset` (live URL commented on #11443).
-- **Open bullets (README round 23, not built — sim law, hash re-bless):** no
-  tow/slipstream behind rival hulls (WR64's pack reward; ours only punishes
-  contact) and no course boost strips (WR64 lays them on the water; our
-  sprint meter is gates/tricks only). Polish pass filed as #11452; the stale
-  tidaldrive SERIES regex (chip reads "SERIES 1/4 · NORMAL" since #11108)
-  filed as #11453 and fixed the same day by lane e in #11457 (1789a27).
-- **Scout record:** scripts/scout-log.json round 23 under TidalRush
-  (found: 3); README Honest-gaps section logged with the PR.
-- **Changed:** src/games/TidalRush/index.jsx, src/games/TidalRush/README.md,
-  scripts/scout-log.json.
+- **Shipped #11440 via PR #11456 (merged 2f27c8a):** MYST scout round 33 —
+  played as a player (desktop 1280×720 real keys/mouse + phone 390×844 and
+  844×390 real touch): 28 nodes across the island and all four Ages, 159 real
+  clicks, zero dead clicks, 65 unique messages, 0 pageerrors on every page;
+  72 hover-cursor readings all `pointer`; 16 attract frames; the mini-leg key
+  probe. Discovered one gap, built one.
+- **The gap:** the clock tower's arrival frame (`towerBase`) framed nothing
+  clickable — every gear part wore `noPick` + a landmark tag, so the room's
+  one subject answered no mouse and no tap. It was the only node of 28 whose
+  turn-0 pose framed nothing pickable.
+- **The fix:** msg-only spot `towerMech` (nodes.js) + two invisible dressed
+  `CircleGeometry` pick discs coaxial with the gears (scene.js) — no
+  `pickProxy`; the ray, thumbRescue, tapBoxes and hover cursor all read the
+  discs; CircleGeometry skips the shadow pass; `mechLit` irradiance satisfies
+  the light law. Now click/tap either gear and the mechanism answers —
+  "the brass heart of the tower … and the drum's wooden ladder climbs toward
+  the belfry."
+- **Proof:** gates green on the final code — `mystcheck` 1249/0,
+  `mystviewcheck` 131/131, `mysttapcheck` 42/42, `lint:myst` 0 errors, eslint
+  clean on both touched files; live probe both form factors (desktop click +
+  phone tap answer, turn 1 = `towerClimb`, turn 2 = `outTower`, exactly 2
+  boxes = no barePlane). Prod verified post-merge: the served Myst chunk
+  carries the new voice (live URL commented on #11440; `shipped` label set,
+  issue closed by the PR's `Closes`).
+- **Ruled out, not gaps:** null hover labels (#7896 law), the MECHANICAL
+  discovery chip (by design), 3–6 px phone tap boxes (#10159 thumb rescue),
+  zero boxes after rocketSilo (driver state carryover), the driver's arrow-
+  down focus FAIL (`state().focus` never existed; focusId is a closure var).
+- **No polish pass filed this round:** the round found one gap and shipped
+  it, leaving nothing open to list; the game's last polish pass (#11025)
+  completed 10 h before this ship, and round 32 (#11193, same shape) likewise
+  filed none. Rationale commented on #11440 — a steer away if QA disagrees.
+- **Board state:** no open MYST gap bullets — the README honest-gaps top
+  entry is SHIPPED. Next MYST round starts cold (fresh eyes, new nodes only).
 
-## Next queued
+## Wrap facts
 
-- The ladder was honestly exhausted at claim time (idle-kick answered SCOUT
-  TIDAL RUSH for slot c; the pending stamp named this slot). Next session:
-  the ladder top, or the warden's next scout target — #11452 owns the two
-  open sim-law bullets; #11453 is closed (lane e, #11457).
-
-## Open questions
-
-- None filed this session — no `waiting-jon` issues outstanding for lane c.
-
-DEPTH: lane=c work=#11443 peak=204176 compactions=0
+- Merge: `scripts/forge-merge.sh` from `forge/myst-scout-33` (main-ok →
+  `static` → squash, 12:22:03Z); post-cleanup done — remote branch deleted,
+  worktree re-detached at `origin/main`, local branch deleted.
+- STATE wrap: `statewrap --slot b` on `state/b-wrap`; STATE.md committed to
+  main because a game merged (a game did).
+- Depth: lane=b work=#11440 peak=82233 compactions=6 (recorded).
+- Scratch: `/tmp/forge/scratch/b/20261226-023156/` — scout driver, probe,
+  screenshots, prod chunks, slot e's uncommitted STATE backup.
+- Dev server: slot b (port 5178) — stop with `scripts/devstop.sh`.
