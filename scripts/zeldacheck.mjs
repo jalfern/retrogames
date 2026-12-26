@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { SCREENS, INTERIORS, GRAPH, screenOf, isWall, COLS, ROWS } from '../src/games/Zelda/world.js'
-import { makeGame, step, stateHash, SWORD_DMG, SWORD_PLACES, RECORDER_PLACE } from '../src/games/Zelda/sim.js'
+import { makeGame, step, stateHash, SWORD_DMG, SWORD_PLACES, RECORDER_PLACE, RAFT_PLACE } from '../src/games/Zelda/sim.js'
 import { plan } from '../src/games/Zelda/planner.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -1015,6 +1015,111 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
         ok(idxSrc.includes('KeyR'), 'R is the recorder\'s keyboard key')
         const simSrc = readFileSync(join(HERE, '..', 'src', 'games', 'Zelda', 'sim.js'), 'utf8')
         ok(simSrc.includes('RECORDER_PLACE'), 'the recorder has a fixed placement export')
+    }
+}
+
+// ---- 16. the raft: the islet find, sailing, and the gate it buys (#11245) ---
+// Quest law (scout, #11245): the raft crosses water. This port's two lakes are
+// landlocked, so the raft's job is the SOUTH SHORE islet — one dirt tile ringed
+// by water, holding the heart container the raft buys (world.js + README record
+// the move). The find is fixed and walk-over on LAKE SHORE's south bank; the
+// sail is opt-in for the player only — enemies, shots and the planner never
+// sail, so the lake stays shore-bound for everything but Link.
+{
+    // (a) the find: step onto the placement tile and the raft is taken
+    {
+        const s = makeGame()
+        s.trans = { t: 0, kind: 'wipe', to: RAFT_PLACE.scr, c: RAFT_PLACE.c, r: RAFT_PLACE.r, dir: 'down' }
+        const evs = []
+        for (let i = 0; i < 45; i++) evs.push(...step(s, {}))
+        ok(s.flags.raft, 'walking onto the LAKE SHORE tile takes the raft')
+        ok(evs.some((e) => e.e === 'give' && e.what === 'raft'), 'the find pays a give/raft event')
+        ok(s.gotWhat === 'raft' && s.gotT > 0, 'the banner names the raft (gotWhat), not the sword')
+    }
+
+    // (b) the wall: without the raft the lake is solid — the south bank holds
+    {
+        const s = makeGame()
+        s.trans = { t: 0, kind: 'wipe', to: '0,0', c: 5, r: 4, dir: 'up' }
+        for (let i = 0; i < 40; i++) step(s, {})
+        s.enemies = []; s.shots = []
+        ok(s.scr === '0,0', 'the test starts on LAKE SHORE, south of the lake')
+        for (let i = 0; i < 20; i++) step(s, { u: true })
+        const r = Math.floor((s.py + 10) / 16)
+        ok(r === 4, 'without the raft, pushing north into the lake goes nowhere — Link\'s center never crosses the shore line')
+        ok(screenOf('0,0').rows[3][5] === 'W', 'the tile he is pushing against is water — the wall is real, not a stuck spawn')
+    }
+
+    // (c) the sail: with the raft the same push crosses the water
+    {
+        const s = makeGame()
+        s.trans = { t: 0, kind: 'wipe', to: '0,0', c: 5, r: 4, dir: 'up' }
+        for (let i = 0; i < 40; i++) step(s, {})
+        s.enemies = []; s.shots = []
+        s.flags.raft = true
+        const py0 = s.py
+        for (let i = 0; i < 20; i++) step(s, { u: true })
+        ok(s.py < py0 - 8, 'with the raft, the same push sails Link into the lake')
+        const r = Math.floor((s.py + 10) / 16)
+        ok(screenOf('0,0').rows[r][Math.floor((s.px + 8) / 16)] === 'W', 'Link stands ON the water — the raft is a deck, not a walk-on-water glitch')
+    }
+
+    // (d) the shore-bound rule: with the raft, enemies still cannot enter the
+    //     lake — solid() without sail keeps water solid for them (the sim's
+    //     enemy AI, shots and spawn-slide all ask without the flag)
+    {
+        const s = makeGame()
+        s.flags.raft = true
+        s.trans = { t: 0, kind: 'wipe', to: '0,0', c: 7, r: 4, dir: 'up' }
+        for (let i = 0; i < 40; i++) step(s, {})
+        const scr = screenOf('0,0')
+        let wet = false
+        for (let i = 0; i < 300; i++) {
+            step(s, {})
+            for (const e of s.enemies) {
+                const c = Math.floor((e.x + 8) / 16); const r = Math.floor((e.y + 12) / 16)
+                if (r >= 0 && r < 11 && c >= 0 && c < 16 && scr.rows[r][c] === 'W') wet = true
+            }
+        }
+        ok(!wet, 'with the raft, 300 ticks of enemy AI never put an enemy on water — only Link sails')
+    }
+
+    // (e) the gate: the islet's heart container spawns on entry, is out of
+    //     reach on foot, and is the raft's prize
+    {
+        const s = makeGame()
+        s.trans = { t: 0, kind: 'wipe', to: '2,2', c: 1, r: 4, dir: 'right' }
+        for (let i = 0; i < 40; i++) step(s, {})
+        s.enemies = []; s.shots = []
+        ok(s.items.some((i) => i.kind === 'container' && i.x === 7 * 16 && i.y === 4 * 16),
+            'entering SOUTH SHORE spawns the heart container on the islet (7,4)')
+        for (let i = 0; i < 60; i++) step(s, { r: true })
+        const cc = Math.floor((s.px + 8) / 16); const rr = Math.floor((s.py + 10) / 16)
+        ok(screenOf('2,2').rows[rr][cc] !== 'W' && s.items.some((i) => i.kind === 'container'),
+            'without the raft the water holds — Link never stands on the lake and the container waits on the islet')
+        s.flags.raft = true
+        for (let i = 0; i < 120; i++) step(s, { r: true })
+        ok(!s.items.some((i) => i.kind === 'container'), 'with the raft Link sails to the islet and takes the container')
+        ok(s.maxHearts === 8 && s.hearts === 8 && s.flags.container['2,2'],
+            'the islet pays a heart container: +2 max hearts, full heal, one-time')
+    }
+
+    // (f) the determinism pin: the raft joins the hash — two runs differing
+    //     only in the flag must not collide
+    {
+        const a = makeGame()
+        const b = makeGame(); b.flags.raft = true
+        ok(stateHash(a) !== stateHash(b), 'the raft flag hashes')
+    }
+
+    // (g) the render and the banner — source pins (the sim cannot see the DOM)
+    {
+        const idxSrc = readFileSync(join(HERE, '..', 'src', 'games', 'Zelda', 'index.jsx'), 'utf8')
+        ok(idxSrc.includes('YOU GOT THE RAFT!'), 'the raft pays the get-banner')
+        ok(idxSrc.includes('flags.raft && at(scr'), 'a plank hull rides under Link while his tile is water')
+        ok(idxSrc.includes('RAFT_PLACE.scr === g.scr && !g.flags.raft'), 'the field draw waits for the untaken raft on LAKE SHORE')
+        const simSrc = readFileSync(join(HERE, '..', 'src', 'games', 'Zelda', 'sim.js'), 'utf8')
+        ok(simSrc.includes('RAFT_PLACE'), 'the raft has a fixed placement export')
     }
 }
 
