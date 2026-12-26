@@ -329,6 +329,10 @@ ok(Object.keys(PAD_TYPE_LABELS).length === PAD_TYPES.length, 'every type has a l
     ok(chipDocked(200, 720) === false, 'a roomy viewport keeps the #4323 look (#7019)')
     ok(CHIP_DOCK_BAND > 0 && CHIP_DOCK_BAND < 0.5 && CHIP_DOCK_TOP_PX > 0, 'the dock law constants are sane (band inside the bottom half, a real top padding)')
     ok(vc.includes('chipHomeOf(barH, vp.h, vp.w'), 'VirtualControls derives the chip home from the pure law (#7019, extended by #8880)')
+    // #11520 — the opt-in: a game whose own playfield owns bottom-centre
+    // declares it and the chip takes the top chrome band. Additive and
+    // default-off: the chipHome law above stands byte for byte otherwise.
+    ok(/chipTop = false/.test(vc) && /const chipHome = chipTop\s*\?\s*'top'/.test(vc), 'the chip top-dock is an additive default-off game declaration (#11520) — every other title keeps the law')
     ok(/data-vc="typecycle"[\s\S]{0,1400}?chipHome === 'top'[\s\S]{0,400}?top: 'calc\(0\.75rem \+ env\(safe-area-inset-top\)\)'[\s\S]{0,900}?bottom: `calc\(0\.5rem/.test(vc), 'the chip branches: top chrome band / side letterbox / above the bar (#8880 extends #7019)')
     // #10367 — the law above is pure and was always right; the landscape bug
     // was live: on a rotation the game re-lays-out its canvas on its own rAF,

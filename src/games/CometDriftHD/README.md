@@ -307,21 +307,28 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
-- **OPEN — on phone, in BOTH orientations and for the whole race, the pad's
-  type-cycle chip parks directly over the player's kart.** Scout round 22
-  (slot b, #11520), phone 390x844 and 844x390 full-bleed on trusted CDP
-  touch: the chip's 'bar' home (padFit's `chipHome` law — a portrait stack
-  never docks, `barH + 32` stays under the 45% line) puts the `PAD · STICK ▸`
-  cycle pill bottom-centre, and HD's chase cam puts the kart bottom-centre of
+- **CLOSED (#11520, forge slot b 2026-12-26 — scout round 22's own build):
+  on phone, in BOTH orientations and for the whole race, the pad's
+  type-cycle chip parked directly over the player's kart.** Scout round 22
+  played as a player — desktop 1280x720 real keys (attract, the WATCH seat,
+  an autopilot win, all four circuits) and phone 390x844 + 844x390 on trusted
+  CDP touch — and caught the `PAD · STICK ▸` cycle pill on the kart for the
+  whole race in both phone orientations: the chip's 'bar' home (padFit's
+  `chipHome` — a portrait stack never docks, `barH + 32` stays under the 45%
+  line) is bottom-centre, and HD's chase cam puts the kart bottom-centre of
   the full-bleed canvas (HD's own #9764 note: the rider rides 68-78% of the
-  height at 390x844). Portrait the pill covers the kart's rear wheels and
-  exhaust; landscape it sits on the kart's roof; desktop is untouched (the pad
-  is touch-only). The top-centre band (12-34px) is empty sky in both
-  orientations — ARCADE left, PAUSE/PADS right, the LAP plate starts near
-  90px — and #7040's footer yield already hangs off a docked chip. Fix needs:
-  a game-declared top-dock opt-in for the chip (an additive VirtualControls
-  prop, default off so every other title is byte-identical), proved by a
-  phone rect test that the chip never intersects the kart band.
+  height at 390x844). Portrait the pill covered the rear wheels and exhaust,
+  landscape it sat on the roof; desktop was untouched (the pad is touch-only).
+  The game now declares the top chrome band its own — empty sky in both
+  orientations, ARCADE left, PAUSE/PADS right, the LAP plate starting near
+  90px — through an additive `chipTop` prop on VirtualControls (default off,
+  so every other title keeps the chipHome law byte for byte), and #7040's
+  footer yield follows the dock through the existing top-home path. Proof:
+  padtypecheck pins the prop side (additive, default-off, the law stands
+  otherwise), cometdrifthdcheck pins HD's opt-in, and the post-fix phone
+  witness reads the chip rect at top 12 / bottom 34 against the kart band
+  574-751 (portrait) and 265-347 (landscape) — clear in both, zero page
+  errors.
 
 - **CLOSED (#11463, forge slot c 2026-12-26 — scout round 21's own build):
   the race never said FINAL LAP — the biggest moment of a four-lap race was
