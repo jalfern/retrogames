@@ -625,19 +625,29 @@ const PLAZA_RAILS = [
 
 // #11390 (squad slice — RAILS AND GRINDING): THE STAIR LINE — the park's
 // first steel that follows a stair line DOWN. A handrail on the SPOT's east
-// edge riding the stair pitch: from the ledge lip (LEDGE_Y + 0.72 at lipZ,
-// the same height the ledge rail's lip pays) down to the pad (0.72 at
-// footZ, the plaza's own latch height). The clip's signature move needs this
-// steel — a noseslide/tailslide/bluntslide DOWN the stairs with the board's
-// contact visible the whole way (rail-grinds.png); the grade rides the sim's
-// own law (the grind branch's (by-ay)/L accel is the descent, railAt places
-// the rider on the line, and the slide family names its pose at the bite —
-// no new sim byte). Its top tip meets the `ledge` rail's east end steel to
-// steel: ledge → stair line → pad is the park's first descending sentence.
-// Plaza steel by place, appended LAST by index: every stored grind.ri in
-// every district's replay logs and census keeps pointing at its own rail.
+// edge riding the stair pitch: from the pitch's own height at the second
+// tread (LEDGE_Y·½ + 0.72 — the lip-to-foot line's read 1.5 m down) to the
+// pad (0.72 at footZ, the plaza's own latch height, at the pad's north
+// edge). The clip's signature move needs this steel — a
+// noseslide/tailslide/bluntslide DOWN the stairs with the board's contact
+// visible the whole way (rail-grinds.png); the grade rides the sim's own
+// law (the grind branch's (by-ay)/L accel is the descent, railAt places the
+// rider on the line, and the slide family names its pose at the bite — no
+// new sim byte). THE TIP STAYS OUT OF THE LEDGE'S TRANSFER WINDOW: the
+// ledge→link→rim sentence (#8842/#3941) owns the ↓ at the lip — findTransfer
+// re-latches the NEAREST steel ahead inside TRANSFER_REACH, and a tip at the
+// lip (0.1 m off the ledge's east end, 0.5 m WEST of the link's start, on
+// the same z line) beats the link everywhere the window reaches, silently
+// re-routing the city's first RAIL LINE. One tread down (z = lipZ + 1.5)
+// the stair line is closer than the link only where it is already out of
+// the window (≥ 2.5 m), so the ledge's chain rides byte-identical at every
+// press point and the stair line is reached the pad's own way — roll or
+// ollie onto its foot from the plaza flat (#8096's bar precedent), the
+// foot sitting exactly where the pad begins. Plaza steel by place, appended
+// LAST by index: every stored grind.ri in every district's replay logs and
+// census keeps pointing at its own rail.
 export const STAIRLINE_RAILS = [
-    { id: 'stairline', ax: 20.7, ay: LEDGE_Y + 0.72, az: SPOT.lipZ, bx: 20.7, by: 0.72, bz: SPOT.footZ, kind: 'rail' },
+    { id: 'stairline', ax: 20.7, ay: LEDGE_Y * 0.5 + 0.72, az: SPOT.lipZ + 1.5, bx: 20.7, by: 0.72, bz: SPOT.footZ, kind: 'rail' },
 ]
 
 // #7816 (squad slice 3/4, lane mini) — THE EAST DISTRICT: the second park's
