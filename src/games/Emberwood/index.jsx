@@ -542,7 +542,20 @@ export default function Emberwood() {
             }
             mountDbg({
                 title: 'EMBERWOOD',
-                getState: () => simState(sim),
+                // #11533 scout round 37: the DebugKit poller joins the lines
+                // (getState().join) — the contract is an ARRAY of strings, as
+                // ArenaArchery/Asteroids wear it. Handing it the raw simState
+                // object crashed the F1 panel's state line on its first tick
+                // while open (five TypeErrors per dev session, blank body).
+                getState: () => {
+                    const s = simState(sim)
+                    return [
+                        `tick ${s.tick}  screen ${s.screen}  hp ${s.hp}/${s.maxHp}  embers ${s.score}`,
+                        `death ${s.death}  win ${s.win}  shop ${s.shop}  watch ${watchingRef.current}`,
+                        `bombs ${s.items.bombs}  keys ${s.items.keys}  arrows ${s.items.arrows}  potions ${s.items.potions}`,
+                        `blade ${s.items.blade ? 'y' : 'n'}  bow ${s.items.bow ? 'y' : 'n'}  gale ${s.items.gale ? 'y' : 'n'}  step ${s.items.step ? 'y' : 'n'}  shield ${s.items.shield ? 'y' : 'n'}`,
+                    ]
+                },
                 actions: [
                     { label: '+5 bombs', run: () => { sim.items.bombs += 5 } },
                     { label: '+3 keys', run: () => { sim.items.keys += 3 } },
