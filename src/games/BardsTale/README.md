@@ -67,8 +67,8 @@ in-play geometry was probe-verified at 844×390 (column 136..242px).
 
 ```bash
 npm run lint:bards      # eslint, scoped to this game + scripts/lib
-npm run bardscheck      # no-random · floor audit · engine pins · proven win ·
-                        # slack rule · determinism   (all in Node)
+npm run bardscheck      # no-random · floor audit · engine pins · message layer ·
+                        # proven win · slack rule · determinism   (all in Node)
 npm run bardsplay       # advisory browser smoke (needs `npm run dev`)
 ```
 
@@ -79,6 +79,43 @@ produce identical `stateHash`.
 
 ## Honest gaps
 
+- ~~**Scout round 1 (#11514) — the message layer is half-wired.** The sim pushed
+  ~40 event types; the toast channel carried 15, so the tavern's ASK ABOUT
+  MANGAR and the guild's LISTEN (events that **carry their flavour text**)
+  looked like dead menu options, and every refusal (`poor`, `owned`, `empty`,
+  `noBard`, `noAle`, `songDry`, `noMana`, `noback`, …) answered silence.~~
+  **SHIPPED (#11514, same session):** every event a player can cause now
+  answers in the toast channel (`rumor`/`guild` speak their text; the shop,
+  Temple, Board, door and every refusal/confirm has a line), `sound.js` gained
+  the missing voices, and `bardscheck` gained a MESSAGE LAYER pin: any sim
+  event without a `handleEvents` case — or a declared silence — turns the gate
+  red (proved by deleting the `rumor` line).
+- ~~**Scout round 1 (#11514) — out-of-combat spell chips are dead buttons.**~~
+  **SHIPPED (#11514, same session):** the explore bar is songs + potion only;
+  spell chips ride the combat bar where the sim hears `cast:` (pinned in
+  bardscheck: exactly one `doCmd('cast:'` in the shell).
+- ~~**Scout round 1 (#11514) — ATTACK at range is a silent no-op.**~~
+  **SHIPPED (#11514, same session):** the sim pushes one `far` event per round
+  at band > 1 and the toast reads `TOO FAR — 20 FT — ADVANCE OR CAST`; pinned
+  both ways (far at range with no strike, strike at band 1 with no far).
+- ~~**Scout round 1 (#11514) — the phone's only face button reads FIRE.** The
+  game passes `secondAction`, but the registry pad (`buttons: []`, no `reads`)
+  made `faceLayout` hide it and the legacy FIRE face take its place: it
+  dispatched Space (so it worked), yet the label misreported the game's
+  use/attack verb and the mode-aware labels never rendered.~~ **SHIPPED
+  (#11514, same session):** the pad declares `reads: ['b']` + a USE button, so
+  the chip wears the verb it performs — USE exploring, ATK in battle (the old
+  'A' letter read as the ADVANCE key) — verified live on a 390×844 touch page:
+  one `b="USE"` face, tap descends; vpadcheck 1067/1067.
+- **Scout round 1 (#11514) — fidelity gaps vs the 1985 original** (logged, not
+  built): no character creation — the original prompts for the party at the
+  start (six classes: Bard, Hunter, Monk, Paladin, Rogue, Warrior — MobyGames),
+  while the roster here is the fixed six; `CLASSES` defines MONK and CONJURER
+  that can never join, and the Board's convert maps magician→wizard, leaving its
+  conjurer→sorcerer branch dead code — so 4 of the 10 spells (the conjuration
+  and sorcery books MAFL/DISR/FLMB/KILL) are unreachable content, while the
+  original carries four magic schools including conjuration and sorcery; and the
+  town is an overhead map where the original walks Skara Brae in first person.
 - ~~The live text-fit audit runs on the attract screen only; the in-play
   chrome/pill/pad sharing is pinned by source wiring (#5012 pins in
   `textfitcheck`) and was probe-verified at 844×390, but no gate replays the

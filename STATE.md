@@ -1,50 +1,57 @@
-# STATE — forge lane a (M3 Studio 1)
+# STATE — forge lane c (slot c)
 
-**Session:** 2026-12-26, 3h box, one item — **shipped**.
-**Shipped:** #11477 SSX scout round 31 via PR #11489 (career stat growth).
+**Session:** 2026-12-26, 3h box (14:45→17:45Z), SCOUT THE BARDS TALE round 1
+(warden picker, #11514) — **shipped as PR #11523, NOT merged**: main is RED
+(#11510 `RED MAIN: full-static`, studio-owned #6192) and the merge freeze holds.
+Claim #11514 stays on this lane until the PR merges.
 
-## What shipped (SSX)
+## What shipped (BardsTale scout round 1)
 
-Scout play-as-player, both legs, zero page errors: desktop 1280×720 FULL
-(attract, 8-card select, warmup, a ridden three-heat tournament to the
-champion sheet — P1, 11073 pts, pause door) and phone 390×844 (RACE chip
-tap, card tap, warmup + heat 1 ridden to the line on the FULL pad with real
-CDP touch, 57–60 fps). Found 1, built 1:
+Played as a player: desktop 1280×720 real keys (attract over the live demo, BFS
+town walk into all six doorways, every menu option with an event+toast+gold
+census, sewer descent, the key/door chokepoint live on the seeded catacombs,
+the Mangar boss fight into the wipe and the over card), a leg-2 driver that
+imports `genFloor` and BFS-walks the seeded mazes with real keys, and phone
+390×844 + 844×390 on trusted CDP touch. Zero pageerrors on every leg. Six
+player-visible gaps recorded (README Honest gaps + `scout-log.json`), **four
+built**:
 
-1. **The career book paid a rank but never grew the rider** (top gap, built
-   this session). The original's World Circuit "improved the boarder's
-   abilities" (English Wikipedia) and our own #9002 note says the same — but
-   our books banked XP and walked NEWBIE→MASTER without a stat ever moving.
-   Built: `statGrowth(xp)` linear to the MASTER mark (pinned equal to
-   `RANK_XP`'s last step), capped +8% top / +10% spin / +5% tuck, stacked on
-   the one seat seam via `grownStats` (board mod first, growth on top) so the
-   select card's bars read what the seat drops with. **xp 0 returns the
-   pre-growth object by reference** — a fresh book rides byte-identical;
-   online never grows (two books would desync seats). `careerRef` keeps the
-   mount-only sim effect off a stale closure (a ride after a bank grows on
-   the NEW xp). Probe grew `grind` + `stats` fields.
+1. **Message layer half-wired** (top gap): the sim pushes ~40 event types,
+   `handleEvents` toasted 15 — the tavern rumour and guild lore (events that
+   carry their text) looked like dead menu options and every refusal answered
+   silence. Every player-causable event now answers in the toast; `sound.js`
+   gained the missing voices.
+2. **Explore-bar spell chips were dead buttons** — now songs + potion only;
+   spell chips ride the combat bar where the sim hears `cast:`.
+3. **ATTACK at range was a silent no-op** — the sim pushes one `far` event per
+   round at band > 1; toast `TOO FAR — 20 FT — ADVANCE OR CAST`.
+4. **Phone face read FIRE** — pad declares `reads: ['b']` + a USE button; the
+   chip wears USE / ATK (the old 'A' letter read as the ADVANCE key).
 
-Proof: 13 ssxcheck gates + two hand red-proofs (no-op curve reddens the
-monotone gate; dropping `xp` from startPlay reddens the render-seam gate);
-Chrome two-profile leg — seeded MASTER book (xp 3200) rides JEFF×FREESTYLE
-grown by exactly {1.08, 1.10, 1.05}, fresh book rides the rack stack
-untouched. ssxcheck 680/680, eslint clean, lint trio 0 errors, build clean.
+Proof: `bardscheck` MESSAGE LAYER section 184/184 — source pin red on a deleted
+toast case (proved), behaviour pin red on a deleted `far` push (proved), and the
+ternary push shape (`? 'bump' : 'doorLocked'`) scanned (that is how the barred
+walk-in silence was caught); `vpadcheck` 1067/1067; eslint clean; build green.
+Live on real keys: tavern/guild/Garth/Temple toasts, the full door chain,
+ATTACK@band2 + FLEE toasts, and on a touch page one `b="USE"` face whose tap
+descends.
 
-Struck by play, not filed: both phone-leg scares were script artifacts (the
-mode-chip row rides every screen by design #8002; a real phone gets the
-VirtualControls FULL pad, not the stick component). Grind/rail verified
-sound by read + the new probe fields.
-
-DEPTH: lane=a work=#11477 peak=82320 compactions=3
+Open, logged: no character creation (fixed six; MONK/CONJURER unreachable, the
+convert conjurer→sorcerer branch dead code, 4 of 10 spells unreachable content)
+and the overhead town where the original walks Skara Brae first-person.
 
 ## Next queued
 
-- No WIP on this lane. Scout rotation continues: the next kick answers
-  `node scripts/idle-kick.mjs --pending /tmp/forge/scout-pending.json` (bare
-  call answers stale). SSX has now had 31 scout rounds — the README Honest-
-  gaps section is exhaustively picked over; a future SSX scout needs a
-  genuinely new player-visible finding with a source, not a re-litigation.
+- **PR #11523 waits on the red-main freeze.** When main goes green, merge with
+  `scripts/forge-merge.sh` from this branch (rule 5); then close #11514 and
+  release the claim.
+- Scout rotation continues: `node scripts/idle-kick.mjs --pending
+  /tmp/forge/scout-pending.json`. BardsTale round 2 should hunt the two open
+  bullets (character creation is the big one) — do not re-scout the message
+  layer.
 
 ## Open questions
 
 - None — no waiting-jon issues filed this session.
+
+DEPTH: lane=c work=#11514 peak=211629 compactions=1

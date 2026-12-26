@@ -201,6 +201,10 @@ function singer(st) { return st.party.find((h) => h.alive && h.cls === 'bard') }
 function resolveRound(st, cmd) {
     const c = st.combat
     c.round++
+    // scout round 1 (#11514): a swing at range reaches nothing — say so once per
+    // round instead of answering silence (steel needs band 1; the bow is the
+    // exception and never rides the attack command)
+    if (cmd === 'attack' && st.band > 1) st.events.push({ type: 'far', band: st.band })
     const dealt = [], taken = []
     // the song: one drink per round, and it lands before the blades
     let sung = null

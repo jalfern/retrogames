@@ -98,6 +98,35 @@ const BardsTaleGame = () => {
                 else if (e.type === 'atDoor') say(e.open ? `${e.name} — SPACE TO ENTER` : `${e.name} — THE TOWER KEY LOCKS IT`)
                 else if (e.type === 'thaw') say('MANGAR FALLS — SKARA BRAE THAWS')
                 else if (e.type === 'bump') say('')
+                // scout round 1 (#11514): the message layer was half-wired — the
+                // sim pushed ~40 event types and the toast carried 15, so the
+                // tavern's rumour and the guild's lore arrived as dead menu
+                // options and every refusal answered silence. Every event a
+                // player can cause now answers in the same voice.
+                else if (e.type === 'rumor') say(e.text.toUpperCase())
+                else if (e.type === 'guild') say(e.text.toUpperCase())
+                else if (e.type === 'buy') say(`${e.name} BOUGHT — ${e.cost} GOLD`)
+                else if (e.type === 'owned') say(`${e.name} — ALREADY YOURS`)
+                else if (e.type === 'poor') say(`NO GOLD FOR ${e.name}`)
+                else if (e.type === 'ale') say(`${e.ales} ALES IN THE PACK`)
+                else if (e.type === 'templeHeal') say(`THE TEMPLE MENDS ${e.healed} HP`)
+                else if (e.type === 'raise') say(`${e.who} RISES`)
+                else if (e.type === 'nobodyDead') say('NO ONE FALLS TODAY')
+                else if (e.type === 'noPoints') say('THE BOARD NEEDS SKILL POINTS')
+                else if (e.type === 'noConvert') say('NO MAGE READY — OR NO POINTS LEFT')
+                else if (e.type === 'boost') say(`${e.who} — ${e.what.toUpperCase()} RAISED`)
+                else if (e.type === 'convert') say(`${e.who} BECOMES ${e.to.toUpperCase()}`)
+                else if (e.type === 'door') say(e.open ? 'THE LOCK TURNS' : 'BARRED — A KEY HIDES ON THIS FLOOR')
+                else if (e.type === 'doorLocked') say('BARRED — A KEY HIDES ON THIS FLOOR')
+                else if (e.type === 'empty') say('NO POTIONS LEFT')
+                else if (e.type === 'noSong') say('NO SUCH SONG')
+                else if (e.type === 'noBard') say('NO BARD IN THE PARTY')
+                else if (e.type === 'noAle') say('NO ALE TO SING OVER')
+                else if (e.type === 'songDry') say(`THE ${e.id.toUpperCase()} RUNS DRY — NO ALE`)
+                else if (e.type === 'noMana') say(`${e.code} NEEDS MAGIC`)
+                else if (e.type === 'noback') say('NO FLEEING MANGAR')
+                else if (e.type === 'fled') say('THE PARTY BREAKS AWAY')
+                else if (e.type === 'far') say(`TOO FAR — ${BANDS[e.band - 1] ?? e.band} FT — ADVANCE OR CAST`)
             }
         }
 
@@ -473,9 +502,10 @@ const BardsTaleGame = () => {
                     )}
                     {!menuOpts && ui.mode !== 'combat' && (
                         <>
-                            {(ui.known || []).map((c) => (
-                                <button key={c} onClick={() => doCmd('cast:' + c)} className={`${BC} border-violet-400/40 bg-violet-900/30 text-violet-100`}>{SPELLS[c]?.code || c} {SPELLS[c]?.name}</button>
-                            ))}
+                            {/* scout round 1 (#11514): spell chips are combat-only —
+                                the sim hears `cast:` nowhere else (as in 1985), so
+                                offering them in the explore bar was a row of dead
+                                buttons on desktop and phone alike */}
                             {SONGS.map((s) => (
                                 <button key={s.id} onClick={() => doCmd('song:' + s.id)} className={`${BC} border-sky-400/40 bg-sky-900/30 text-sky-100`}>♪ {s.name.split(' ')[0]}</button>
                             ))}
@@ -521,7 +551,10 @@ const BardsTaleGame = () => {
                     <WatchButton on={watching} />
                 </div>
             )}
-            <VirtualControls secondAction={{ label: gs && gs.mode === 'combat' ? 'A' : 'U', code: 'Space' }} visible={play && !paused} />
+            {/* #11514: the chip wears the verb it performs — USE out of combat,
+                ATK in it (the old 'U'/'A' letters read as key names, and A is
+                the ADVANCE key on the keyboard) */}
+            <VirtualControls secondAction={{ label: gs && gs.mode === 'combat' ? 'ATK' : 'USE', code: 'Space' }} visible={play && !paused} />
         </div>
     )
 }
