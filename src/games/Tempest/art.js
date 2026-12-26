@@ -106,12 +106,18 @@ export function drawTube(ctx, g, tick, opts = {}) {
     // #7882: the old 2–7% stops vanished on screen and the tunnel read as a
     // flat mandala; the cabinet's colorizer flooded the mouth, so the wash now
     // ramps 0→16% with an extra mid stop for a softer falloff.
+    // #11494: the single-hue wash still left the mouth a black void at play
+    // exposure — bright rings floating in dark (#7882's complaint a stop
+    // under). The wash now samples the colorizer PER DEPTH BAND (col(t)) so
+    // the mouth carries the marching hue instead of one static tint, and
+    // ramps 0→21% rim-ward: the colorizer lights the volume between the
+    // lines, not just the lines. Alpha stays in phosphor-wash territory —
+    // volume, never fill; the hex-override path keeps its static hue.
     {
-        const fog = ctx.createRadialGradient(CX, CY, RF * 0.9, CX, CY, RN)
-        fog.addColorStop(0, colA(0.5, 0))
-        fog.addColorStop(0.45, colA(0.5, 0.035 * a))
-        fog.addColorStop(0.75, colA(0.5, 0.08 * a))
-        fog.addColorStop(1, colA(0.5, 0.16 * a))
+        const fog = ctx.createRadialGradient(CX, CY, RF, CX, CY, RN)
+        for (const [t, fa] of [[0, 0], [0.3, 0.05], [0.55, 0.09], [0.8, 0.14], [1, 0.21]]) {
+            fog.addColorStop(t, colA(t, fa * a))
+        }
         ctx.fillStyle = fog
         ctx.beginPath(); ctx.arc(CX, CY, RN, 0, Math.PI * 2); ctx.fill()
     }

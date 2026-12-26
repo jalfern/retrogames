@@ -209,3 +209,19 @@ core, a 1 px white-hot re-stroke, and a white-hot center in the cockpit dot.
 Hull geometry, the hue cycle and the twin engine glows are untouched, and the
 ship carries no sim state — hits still live in (A, t) units. Gates: tempestcheck
 63/63, three scoped lints, build.
+
+## #11494 — round 5 — the mouth floods (QA, 2026-12-26)
+
+Fresh rung-7 pass (attract / play screenshots + `contactsheet tempest,qbert,
+galaga`): sameness passes, but the mouth still read as bright rings floating in
+a black void at play exposure — the #7882 complaint one stop under. The fog
+wash was a single hue `col(0.5)` ramping to 16%, so the colorizer lit only the
+line strokes, not the volume between them, while the look page's colorizer is
+"the one thing that gets real care". Art-only fix in `drawTube`: the wash is
+now a radial gradient from RF to RN whose stops sample the marching hue per
+depth band (`colA(t, …)` at t = 0/0.3/0.55/0.8/1) and ramp 0→21% rim-ward, so
+the mouth carries the colorizer's bands as lit volume — violet at the rim,
+teal mid-tube — while staying in phosphor-wash territory (volume, never fill).
+The hex-override path keeps its static hue; strokes, glyphs, ship and sim are
+untouched; hits still live in (A, t) units. Next gaps, untouched: the far-ring
+burn-out core, deep-band flipper legibility, faint bullet tracers.
