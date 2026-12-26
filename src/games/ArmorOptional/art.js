@@ -806,6 +806,10 @@ function ringOutline(ctx, cx, cy, r, col) {
 // The warning bell: a stone bracket rising from its platform, a cross-arm,
 // and a bronze bell that never quite stills. A faint glint says "strike me" —
 // the route in is a torch throw from the ledge below (or a jump-throw).
+// Moonlit bronze (art pass #11609): the look page makes the torch flame the
+// ONLY warm light on this rampart, so the bell's bronze is greyed to a cool
+// moon-metal — the pot's precedent — and never self-glows. Sway and glint
+// untouched; render-only.
 function paintBell(ctx, b, camX, tick) {
     const sx = Math.round(b.x - camX)
     const topY = b.y                 // the bell hangs here
@@ -816,15 +820,17 @@ function paintBell(ctx, b, camX, tick) {
     ctx.fillRect(sx - 1, topY + 2, 1, baseY - topY - 2)
     ctx.fillStyle = '#78808f'
     ctx.fillRect(sx - 5, topY + 1, 10, 2)
-    // the bell — it sways on a 4-beat clock, the clapper a beat behind
+    // the bell — it sways on a 4-beat clock, the clapper a beat behind.
+    // Moonlit bronze, not fire: dark band, cool body, one moon-side
+    // highlight column — the pot's cool-metal language (law: torch-only-warm).
     const sway = [0, 1, 0, -1][(tick >> 4) % 4]
     const bx = sx + sway
-    ctx.fillStyle = '#8a6428'
+    ctx.fillStyle = '#565448'
     ctx.fillRect(bx - 4, topY + 4, 8, 1)
-    ctx.fillStyle = '#c89848'
+    ctx.fillStyle = '#787060'
     ctx.fillRect(bx - 4, topY + 5, 8, 4)
     ctx.fillRect(bx - 3, topY + 9, 6, 1)
-    ctx.fillStyle = '#f0c868'
+    ctx.fillStyle = '#a8a088'
     ctx.fillRect(bx - 3, topY + 5, 2, 4)
     ctx.fillStyle = '#384050'
     ctx.fillRect(bx - 1 + sway, topY + 10, 2, 2)
