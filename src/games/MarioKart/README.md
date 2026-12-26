@@ -231,6 +231,18 @@ art.js — paints both the bank and the card) over two stat bars: TOP (the
 road cap the class rides) and ACC (the engine it brings), normalized over
 the roster's own span.
 
+The engine voice reads the class too (#11411): every `DRIVERS` row carries
+a `voice` column — the engine note's base (BOWSER lugs at 43 Hz, TOAD
+revs at 50, MARIO's 46 is the shipped baseline) — and the cabinet's
+continuous sawtooth reads the player kart's `voice` (it rides the
+makeGame spread), so the heavies sound deeper and the lightweights higher.
+ONE table, two readers: the note and the stat bars both read `DRIVERS` —
+no parallel voice bank to drift from the stats (the DRIVER_COLORS
+single-table law). The spool recipe is untouched — 5-tick sawtooth,
+`v * 7.5` Hz, 0.03 under the event tones — #7027's source pin re-pinned
+to the new base, not re-rolled; `stateHash` never mixed the column, so
+the certified streams stay byte-identical.
+
 ### The field of eight (stage 2)
 
 The player rides row 7 — LAST, the whole race is the overtake — and the
