@@ -307,23 +307,28 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
-- **OPEN — the race never says FINAL LAP: the biggest moment of a four-lap
-  race is a plate digit in a corner of the HUD.** Scout round 21 played as a
-  player — a full certified run to the end table, desktop and phone — and
-  measured the silence: crossing into lap 4/4 flips the LAP plate's digit and
-  rings the ordinary two-note lap chime, nothing more. Every other beat of
-  the race speaks in the game's own callout language — GO! at the start, the
-  lap chime, the gold `LINK xN!` pop, the zig and stall lesson bands, and a
-  dedicated gold bell when the drift ladder pays its top tier — but the last
-  lap, the lap a player steers with everything they have, arrives with no
-  announcement at all: no band, no call, no voice of its own. Neither twin
-  carries one (no FINAL/LAST LAP string exists anywhere in either game). A
-  player racing for the flag cannot tell the race is ending unless they were
-  already watching the plate. Fix needs: a FINAL LAP callout on the COMET lap
-  event that opens lap 4/4 — in the callout language, per-leg under the cup
-  (each leg is a fresh race), with a voice of its own and a proof in
-  cometdrifthdcheck that the window opens exactly once per race and never on
-  laps 1-3.
+- **CLOSED (#11463, forge slot c 2026-12-26 — scout round 21's own build):
+  the race never said FINAL LAP — the biggest moment of a four-lap race was
+  a plate digit in a corner of the HUD.** Scout round 21 played as a player —
+  a full certified run to the end table, desktop and phone — and measured the
+  silence: crossing into lap 4/4 flipped the LAP plate's digit and rang the
+  ordinary two-note lap chime, nothing more, while every other beat of the
+  race spoke in the game's callout language (GO! at the start, the lap chime,
+  the gold `LINK xN!` pop, the zig and stall lesson bands, a dedicated gold
+  bell when the drift ladder pays its top tier). The sim already named the
+  moment — the COMET lap event carries `lap`, and `lap === LAPS - 1` is the
+  crossing that opens 4/4 — so the callout arms on exactly that event and
+  never on laps 1-2: gold FINAL LAP center stage in the GO! language (a
+  120-tick window, solid 90 then an 8-tick blink, a white flash on the
+  opening two), with a rising two-note voice above the lap chime, per-run
+  like the GO! latch (every reset path clears it) and per-leg under the cup
+  (each leg is a fresh race). Proof: cometdrifthdcheck races the certified
+  line to the flag and reads the ledger (crossings 1,2,3,4 with the trigger
+  lap exactly once), then the browser leg seats the kart before the seam
+  twice through the sim's own crossing law — the window stays shut across the
+  lap-1 crossing and paints through the 120 ticks of the 4/4 opening — plus
+  six source pins and `--mutate-final`, which kills the draw gate and demands
+  RED.
 - **OPEN — the WATCH toast is drawn over the LAP plate's course-name row for
   its whole four-second hold.** Scout round 21, desktop 1280x720 and phone
   390x844: seating the autopilot (Y, the attract's ▶ WATCH button, the TAKE
