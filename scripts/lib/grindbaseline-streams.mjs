@@ -473,4 +473,40 @@ export const STREAMS = {
   //       ON the goal tick). Score 5060 is honest: three presses, four grinds,
   //       the card's own goal at the close — the line rides clean.
   quarry: 'AAAAAAAAAAAAQQQQQQQQQQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQQQQQQQQQQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQQQQQQQQQQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // len 840
+  // amphi = #11378 THE AMPHITHEATRE's own run (the breadth law's tenth
+  //       park — #8294's standing rung, one run in every level): the bowl's
+  //       OWN line, frozen headless at seed 7 on stage 16 against the shipped
+  //       sim — makeBot(0) wearing THE AMPHITHEATRE LAW (#11378, planner.js).
+  //       The line the law holds: the drop-in's south-facing spawn (heading
+  //       1.57) pivots east on the apron (the first B run, 45 ticks; the
+  //       spawn tick itself carries the bot's own kickoff mix), the diameter
+  //       is crossed at ~80 and the five crescents pump up at a held 6.5 —
+  //       T1's roll-on (slope 0.19 at t80, the g run 81-90) through T5's rim
+  //       (y 4.5 at t280), each tier the crest's step law on arcs (0.9 over
+  //       4 m, the pump's hill tier 3.2 out-climbing relieved gravity, #8520;
+  //       the pump windows ride 125-130, 203-209 and 242-247 with the small
+  //       steer corrections between), z converging on the axis out of the
+  //       pivot (2.8 at t40 down to 0.1 by t280 — the law holds the
+  //       diameter). The rim's outer face launches at 282 (v 7.3); the law is
+  //       silent in the air and the generic waypoint steer's left press rides
+  //       the whole flight (the second B run, 283-333) — measured, the 51-
+  //       tick flight still carries straight down the diameter (z −0.1
+  //       through), the landing (land:9.0 at 333, x 478.4) rolls to the
+  //       park's east bound (x 480, PARK10_BOUND) by ~350, and the bound sit
+  //       holds through the last tick (A tail from 343: v 7.33 against the
+  //       clamp — the speed gate never fires — z ±0.1, the crest run's own
+  //       tail shape). Zero tumbles (bails=0), zero grinds (the stage rail
+  //       sits west of the seat — the line rides east, away from it); score 0
+  //       is honest: the climb chain rides clean — no trick pays on a grade.
+  //       What the run proves is the breadth law — the bowl's ground, the
+  //       tier chain and the rim launch ride in front of the critic, and the
+  //       STAGE 16 chip + the card's tour ride the HUD. The open-loop replay
+  //       of the frozen text reproduces the recorded drive tick-for-tick
+  //       (same sim, same pads — the recording IS the replay's input). The
+  //       mark window (markFrom 60) seats the 12 frames on the measured
+  //       feature span: the apron and the roll-on (60-120), T1 to T2
+  //       (120-180), T2 to T3 (180-240), T3 through T5 and the launch
+  //       (240-300 — the rim's face rides 282), the flight and the landing
+  //       (300-360), then the bound sit through the last tick (360-720).
+  amphi: 'hBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAggggggggggAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAggggggiAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAggigggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgggggggAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAggggggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // len 760
 }
