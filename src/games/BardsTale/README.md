@@ -17,7 +17,8 @@ out of Skara Brae and down through five seeded dark levels to Mangar's throne.
   between dives, and the ascend-after-clear rule. The attract demo and the CI
   witness run this exact code.
 - `art.js` — the painter. Coloured raycast corridors (DDA, shaded per palette),
-  an overhead town, a fog automap, and animated procedural monster portraits sized
+  a daylight first-person town (DDA facades, doorway billboards), a fog automap,
+  and animated procedural monster portraits sized
   by range band. No images.
 - `sound.js` — maps every meaningful sim event to a synthesized tone through the
   shared `AudioController`.
@@ -130,10 +131,14 @@ produce identical `stateHash`.
   reachable. bardscheck's CHARACTER CREATION section pins the joinability and
   reachability laws through the real convert path (red-proved by dropping
   CONJURER from the joinable list).
-- **Scout round 1 (#11514) — fidelity gap vs the 1985 original: the town is an
-  overhead map where the original walks Skara Brae in first person** (logged,
-  not built): the remaining half of round 1's fidelity bullet — a full
-  first-person town view is its own stage.
+- ~~**Scout round 1 (#11514) — fidelity gap vs the 1985 original: the town is an
+  overhead map where the original walks Skara Brae in first person**~~
+  **SHIPPED (#11564):** `drawTown` is a daylight first-person street view —
+  DDA facades with ashlar/plaster/timber detail, lit windows, doors, a sky
+  with sun and drifting clouds, perspective grass, and the seven landmarks
+  as z-buffered named doorway billboards. The sim, the solver and the DOM
+  legend are untouched; six mutation-provable pins in `bardscheck` turn a
+  revert to overhead red.
 - ~~The live text-fit audit runs on the attract screen only; the in-play
   chrome/pill/pad sharing is pinned by source wiring (#5012 pins in
   `textfitcheck`) and was probe-verified at 844×390, but no gate replays the
