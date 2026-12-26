@@ -745,6 +745,25 @@ const ATTRACT = {
     r.check('the demo dims behind the attract text', !!dim && Number(dim[1]) >= 40, dim ? dim[0] : 'no scrim')
 }
 
+// --------------------------------------------- the phone door (#11482) ----
+{
+    // The cartridge's setup was keyboard-only: B from the attract, B/Escape
+    // back out — keys a phone does not have, so a phone player never saw half
+    // the cartridge. Source pins the #4267 way: the tap targets exist, they
+    // ride the same handlers the keys use, and they stopPropagation so the
+    // any-tap A-start law underneath stays intact.
+    const jsx = readFileSync(ATTRACT.JX, 'utf8')
+    const attract = jsx.slice(jsx.indexOf("{screen === 'attract'"), jsx.indexOf("{screen === 'over'"))
+    const menu = jsx.slice(jsx.indexOf("{(screen === 'type' || screen === 'level'"), jsx.indexOf("{screen === 'over'"))
+    r.check('the attract wears a SETUP tap door', attract.includes('data-q="setup"'))
+    r.check('the SETUP door fires the same KeyB the keyboard sends', attract.includes("code: 'KeyB'"))
+    r.check('both setup screens wear a BACK tap door', (menu.match(/data-q="back"/g) || []).length === 2)
+    r.check('the BACK doors ride the menu helpers (keys and taps agree)', menu.includes("menuBack('attract')") && menu.includes("menuBack('type')"))
+    r.check('the tap doors stop the tap-to-start underneath', attract.includes('e.stopPropagation()') && (menu.match(/e\.stopPropagation\(\)/g) || []).length >= 9)
+    r.check('the drawn menu labels the BACK door', jsx.includes("text5(ctx, 'BACK'"))
+    r.check('the any-tap A-start law is intact', jsx.includes("if (sc === 'attract') { startPlay(0); return }"))
+}
+
 // ------------------------------------------------- the well's surface (#5604) ----
 {
     const jsx = readFileSync(ATTRACT.JX, 'utf8')
@@ -780,6 +799,8 @@ if (process.argv.includes('--mutate')) {
         ['#4271 let the waypoint recapture mid-slide', PF, 'if (s.cur.x === plan.via.x && s.cur.y >= plan.via.y) mem.viaDone = true', 'if (false) mem.viaDone = true'],
         ['#4271 hide the pocket from the enumeration again', PF, 'if (!fits(s, type, rot, x, y + 1) && fits(s, type, rot, x, y)) {', 'if (y === landingY(s, type, rot, x)) {'],
         ['#4271 starve the execution proof', PF, 'for (let t = 0; t < 300; t++) {', 'for (let t = 0; t < 3; t++) {'],
+        ['#11482 the attract loses its SETUP door', ATTRACT.JX, 'data-q="setup"', 'data-q="setupx"'],
+        ['#11482 a setup screen loses its BACK door', ATTRACT.JX, 'data-q="back"', 'data-q="backx"'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

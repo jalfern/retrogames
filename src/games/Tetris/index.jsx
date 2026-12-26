@@ -312,6 +312,10 @@ const TetrisGame = () => {
             ctx.fillStyle = '#000'
             ctx.fillRect(0, 0, W, H)
             if (screenRef.current === 'type') {
+                // #11482 — the tap door's label, in the menu's own language:
+                // a dim pixel arrow + BACK over the transparent tap target.
+                cursorArrow(ctx, 12, 28, 'left', dim)
+                text5(ctx, 'BACK', 20, 28, dim, 1)
                 text5(ctx, 'GAME TYPE', cen('GAME TYPE', 2), 24, white, 2)
                 text5(ctx, 'A-TYPE', cen('A-TYPE', 2), 76, v.type === 'A' ? white : dim, 2)
                 text5(ctx, 'ENDLESS - SPEED UP EVERY 10 LINES', cen('ENDLESS - SPEED UP EVERY 10 LINES', 1), 94, v.type === 'A' ? cyan : dimmer, 1)
@@ -323,6 +327,9 @@ const TetrisGame = () => {
                 text5(ctx, 'UP/DOWN PICKS', cen('UP/DOWN PICKS', 1), 168, dim, 1)
                 text5(ctx, 'SPACE GOES ON  B BACKS OUT', cen('SPACE GOES ON  B BACKS OUT', 1), 180, dim, 1)
             } else {
+                // #11482 — same tap-door label as the GAME TYPE screen.
+                cursorArrow(ctx, 12, 28, 'left', dim)
+                text5(ctx, 'BACK', 20, 28, dim, 1)
                 const title = v.type === 'B' ? 'LEVEL / HEIGHT' : 'LEVEL'
                 text5(ctx, title, cen(title, 2), 24, white, 2)
                 // #9489 heart: A-TYPE can start at level 10-19 — the display
@@ -812,10 +819,30 @@ const TetrisGame = () => {
                 </div>
             )}
 
-            {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
+            {/* #1656 tap: start AND watch; #11482 SETUP door beside it (the
+                cart's setup was keyboard-only — a phone never saw half it). */}
             {screen === 'attract' && (
-                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}>
+                <div className="absolute inset-x-0 z-[70] flex justify-center gap-3 pointer-events-none" style={{ bottom: '24%' }}>
                     <AttractWatchButton />
+                    {/* #11482 — the SETUP pill fires the SAME KeyB the keyboard
+                        sends (one path, no drift); stopPropagation keeps the
+                        any-tap A-start law underneath. 44pt: the #4267 thumb law. */}
+                    <button
+                        type="button"
+                        data-q="setup"
+                        aria-label="Cartridge setup — type, level, height, heart"
+                        title="cartridge setup — GAME TYPE, LEVEL, HEIGHT, HEART"
+                        className="pointer-events-auto select-none rounded-full border-2 border-white/80 bg-black/80 font-bold tracking-wider text-white transition-all"
+                        style={{ minWidth: 112, height: 44, fontSize: 13, padding: '0 16px', touchAction: 'none' }}
+                        onPointerDown={(e) => {
+                            e.preventDefault()
+                            e.stopPropagation()
+                            window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyB', key: 'b', bubbles: true }))
+                            window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyB', key: 'b', bubbles: true }))
+                        }}
+                    >
+                        SETUP
+                    </button>
                 </div>
             )}
 
@@ -828,6 +855,11 @@ const TetrisGame = () => {
                 <div className="absolute inset-0 z-[65]" style={{ touchAction: 'manipulation' }}>
                     {screen === 'type' ? (
                         <>
+                            {/* #11482 — the way back out: the cart's B/Escape law
+                                worn as a tap target over the drawn ◀ BACK hint. */}
+                            <button type="button" data-q="back" aria-label="Back to attract"
+                                onPointerDown={(e) => { e.stopPropagation(); menuBack('attract') }}
+                                style={tapRect(8, 12, 64, 40)} className="absolute bg-transparent" />
                             <button type="button" data-q="type-A" aria-label="A-TYPE"
                                 onPointerDown={(e) => { e.stopPropagation(); menuSetType('A') }}
                                 style={tapRect(8, 64, 240, 48)} className="absolute bg-transparent" />
@@ -840,6 +872,10 @@ const TetrisGame = () => {
                         </>
                     ) : (
                         <>
+                            {/* #11482 — back to GAME TYPE, the same law as B/Escape. */}
+                            <button type="button" data-q="back" aria-label="Back"
+                                onPointerDown={(e) => { e.stopPropagation(); menuBack('type') }}
+                                style={tapRect(8, 12, 64, 40)} className="absolute bg-transparent" />
                             <button type="button" data-q="level" aria-label="Level"
                                 onPointerDown={(e) => { e.stopPropagation(); menuLevel(1) }}
                                 style={tapRect(8, 48, 240, 44)} className="absolute bg-transparent" />
