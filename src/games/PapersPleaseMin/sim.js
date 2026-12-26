@@ -43,6 +43,11 @@ export const CFG = {
     // criminal (paperscheck pins BOUNTY === 2 × PAY): the gamble pays, it
     // does not merely break even.
     BOUNTY: 10,
+    // #11375 THE BRIBE — the Ministry counts every pocketed note: the third
+    // accept draws its gaze (a warning the booth can never un-see), a fourth
+    // is an arrest. The count survives the week — corruption is remembered —
+    // while the day's take is a single night's line, like wages and bounty.
+    BRIBE_WARN: 3,
 }
 
 // a day's clock, in sim ticks: the queue is the quota, the queue sizes the clock
@@ -89,6 +94,7 @@ export function newRun(seed = 0) {
         clock: dayTicks(week.days[0]),
         credits: 0,        // #1966 the purse: survives the week, not just the quota
         paidToday: 0, bountyToday: 0, // #5358 the slip itemizes the bounty apart from wages
+        bribes: 0, bribeToday: 0, warned: false, tookBribe: null, // #11375 the Ministry's count (survives the week), the day's take, the gaze, the per-head pocket
         hungry: 0,
         cold: 0,
         slip: null,        // last deduction slip, kept through the morning
@@ -113,15 +119,16 @@ export function current(gs) {
     return { day, applicant: a, view: viewOf(day, a) }
 }
 
-// input: {action:'approve'|'deny'|'detain'|'search'|'ask'} — anything else
+// input: {action:'approve'|'deny'|'detain'|'search'|'ask'|'take'} — anything else
 // is a no-op (the booth waits while you read). Events: stamp / detain /
-// search / ask / endday / lose / win. #11285: 'search' is the one action
+// search / ask / bribe / warn / endday / lose / win. #11285: 'search' is the one action
 // that is NOT a ruling — the guards' frisk (see step()). #11296: 'ask' is
-// its sibling — the second question (see step()).
+// its sibling — the second question (see step()). #11375: 'take' joins them —
+// the bribe (see step()).
 export function step(gs, inp) {
     if (gs.end) return
     const action = inp && inp.action
-    if (action !== 'approve' && action !== 'deny' && action !== 'detain' && action !== 'search' && action !== 'ask') return
+    if (action !== 'approve' && action !== 'deny' && action !== 'detain' && action !== 'search' && action !== 'ask' && action !== 'take') return
     const day = gs.week.days[gs.day - 1]
     if (gs.idx >= day.queue.length) return
     const a = day.queue[gs.idx]
@@ -168,6 +175,48 @@ export function step(gs, inp) {
         const v = decide(viewOf(day, a)).violations
         gs.asked = { idx: gs.idx, lie: v.length > 0, rule: v.length ? v[0].rule : null }
         gs.events.push({ type: 'ask', idx: gs.idx, lie: v.length > 0, rule: gs.asked.rule })
+        return
+    }
+    // #11375 THE BRIBE — the original's money verb: a head whose papers carry
+    // a REAL violation slides banknotes across the counter ("FOR YOU"), and
+    // the booth can pocket them. Three laws, each the original's and each the
+    // booth's:
+    // 1. THE MONEY IS THE HEAD'S, NOT THE STATE'S. The booth pockets the
+    //    amount the violator offers (5 or 10, staged pure by gen.js — only a
+    //    real breakRule head ever slides money; a trap look-alike stays
+    //    clean). The take is CREDITS, never pay: it never rides paidToday,
+    //    never strikes, and the verdict path never sees it — decide/judge
+    //    stay paper-only, so the fairness prover's law stands un-re-pinned
+    //    and paperscheck verdict-twins every head with the offer stripped.
+    // 2. THE HEAD STAYS AT THE COUNTER. The take never rules, never advances
+    //    the line — the only cost is the shift clock (the beat runs while the
+    //    clock runs). Taking from a head with no offer is a no-op: there is
+    //    no money on the glass, and one pocket per head (the note dies with
+    //    the head, #11217's hold law).
+    // 3. THE MINISTRY COUNTS. The third accept draws the Ministry's gaze —
+    //    a warning the booth can never un-see (gs.warned); a fourth is an
+    //    arrest: the week ends (ARRESTED — CORRUPTION), and the arrest is
+    //    NOT a money death — the badge fell, not the purse (isMoneyDeath
+    //    stays false; the taxonomy of #1968 keeps its two families).
+    if (action === 'take') {
+        if (!a.bribe) return                       // no money on this head — the guards' hands rest
+        if (gs.tookBribe && gs.tookBribe.idx === gs.idx) return // one pocket per head
+        gs.tookBribe = { idx: gs.idx }
+        gs.bribes++
+        gs.credits += a.bribe
+        gs.bribeToday += a.bribe
+        gs.events.push({ type: 'bribe', amount: a.bribe, count: gs.bribes })
+        if (gs.bribes > CFG.BRIBE_WARN) {
+            // the fourth accept: the Ministry's hand on the shoulder
+            gs.end = 'lose'
+            gs.endWhy = 'ARRESTED — CORRUPTION'
+            gs.events.push({ type: 'lose', why: gs.endWhy })
+            return
+        }
+        if (gs.bribes === CFG.BRIBE_WARN) {
+            gs.warned = true
+            gs.events.push({ type: 'warn', why: 'THE MINISTRY IS WATCHING' })
+        }
         return
     }
     const d = decide(viewOf(day, a))
@@ -225,6 +274,7 @@ export function step(gs, inp) {
     // #11217 hold law: the frisk's witness rides until the next papers land.
     if (gs.searched && gs.searched.idx < gs.idx) gs.searched = null
     if (gs.asked && gs.asked.idx < gs.idx) gs.asked = null // #11296 the answer dies with the head
+    if (gs.tookBribe && gs.tookBribe.idx < gs.idx) gs.tookBribe = null // #11375 the pocketed note dies with the head
     if (gs.strikes >= CFG.STRIKE_MAX) {
         gs.end = 'lose'
         gs.endWhy = `DAY ${gs.day}: THREE MISTAKES`
@@ -257,8 +307,10 @@ export function step(gs, inp) {
 // pay earned, bills, balance. Events: pay / lose.
 export function settle(gs) {
     // #5358: the slip itemizes — pay is the stamp wages, bounty is its own
-    // row. The rows still sum to the purse: pay + bounty - bills = balance.
-    const slip = { day: gs.day, pay: gs.paidToday - gs.bountyToday, bounty: gs.bountyToday, rent: 0, soup: 0, heat: 0, hungry: false, cold: false }
+    // row. #11375: the bribe is a third row — money the booth pocketed, not
+    // money the state paid. The rows still sum to the purse:
+    // pay + bounty + bribe - bills = balance.
+    const slip = { day: gs.day, pay: gs.paidToday - gs.bountyToday, bounty: gs.bountyToday, bribe: gs.bribeToday, rent: 0, soup: 0, heat: 0, hungry: false, cold: false }
     const rent = rentDue(gs.day)
     if (rent) {
         if (gs.credits >= rent) {
@@ -302,8 +354,10 @@ function advance(gs) {
     gs.strikes = 0
     gs.paidToday = 0
     gs.bountyToday = 0 // #5358 the bounty row is a single night's line, like wages
+    gs.bribeToday = 0 // #11375 the pocketed take is a single night's line too — the Ministry's count (gs.bribes) does cross the week
     gs.searched = null // #11285 the witness does not cross the night
     gs.asked = null // #11296 the answer does not cross the night
+    gs.tookBribe = null // #11375 the pocket does not cross the night
     gs.clock = dayTicks(gs.week.days[gs.day - 1])
 }
 

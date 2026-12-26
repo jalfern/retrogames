@@ -254,19 +254,22 @@ export const againLineFor = (c, seed) => (repChapter(seed) ? c.againAlt : c.line
 export function weekEndScene(seed, end) {
     const why = end.why || ''
     const kind = end.win ? 'win'
-        : /EVICTED/.test(why) ? 'evicted'
-            : /STARVED/.test(why) ? 'starved'
-                : /FROZEN/.test(why) ? 'frozen'
-                    : 'demoted'
+        : /ARRESTED/.test(why) ? 'arrested' // #11375 the Ministry counted the banknotes
+            : /EVICTED/.test(why) ? 'evicted'
+                : /STARVED/.test(why) ? 'starved'
+                    : /FROZEN/.test(why) ? 'frozen'
+                        : 'demoted'
     const arcFate = !end.arc ? 'absent' : end.arc.ok ? 'turned' : 'seated'
-    const stove = kind === 'win' || kind === 'demoted' || kind === 'starved'
-    const soup = kind === 'win' || kind === 'demoted' || kind === 'frozen'
+    // arrested stages like demoted: the room stays warm, the chair stands empty
+    const stove = kind === 'win' || kind === 'demoted' || kind === 'starved' || kind === 'arrested'
+    const soup = kind === 'win' || kind === 'demoted' || kind === 'frozen' || kind === 'arrested'
     const frost = kind === 'frozen' || kind === 'evicted'
     const caption = {
         win: arcFate === 'turned' ? 'the stove holds and the bowl steams — the face from the bulletin never came back to the table'
             : arcFate === 'seated' ? 'the week survived — but the face from the bulletin sits at the table, and no one at the glass stopped it'
                 : 'the week survived — the face from the bulletin was still in line when the gate closed',
         demoted: 'three mistakes and the ministry comes — the family keeps the warm room; the inspector\'s chair stands empty',
+        arrested: 'the Ministry counted every note — boots in the hall, a hand on the shoulder; the chair stands empty',
         evicted: 'the rent went unpaid — the family packs what fits before the landlord\'s morning',
         starved: 'two nights without soup — the bowl stays empty while the stove keeps its small warmth',
         frozen: 'two nights without heat — frost writes on the pane and breath shows in the room',
@@ -374,6 +377,27 @@ export function contrabandFor(person, date, n) {
     const h = Math.imul((pp.id ^ 0x5bd1e996) ^ Math.imul(pp.name.length * 31 + pp.country.length, 0x9e3779b1) ^ Math.imul(date.d + 31 * date.m, 0x85ebca6b), 0x27d4eb2f) >>> 0
     if (h % 5 !== 0) return null                          // ~1 in 5 heads
     return CONTRABAND[(h >>> 5) % CONTRABAND.length]
+}
+
+// #11375 THE BRIBE — the original's money verb, staged: a head whose papers
+// carry a REAL violation slides banknotes across the counter ("FOR YOU"),
+// and the booth can pocket them for credits. Same law as contrabandFor and
+// mutterFor — PURE: a hash of the passport serial (the face serial for a NO
+// PAPERS head), the date and the day number, ZERO rnd() draws, so the seed
+// stream keeps its sequence and the same number keeps its offer forever.
+// Doctrine: the bribe is never in FEATURES, never in the verdict path —
+// decide/judge never read it (paperscheck verdict-twins every paper with the
+// offer stripped), and the offer rides ONLY on the real violator
+// (breakRule): a trap look-alike stays clean, a neighbor stays a neighbor,
+// and a clean head never slides money. The amount is the head's, not the
+// state's: 5 or 10 (1-2× PAY), and only ~3 of 4 violators carry money.
+export function bribeFor(a, date, n) {
+    if (!a || !a.breakRule) return null                  // only the guilty slide money
+    const pp = a.person && a.person.passport
+    const seedIn = pp ? pp.id : (a.person ? a.person.pic : 0)
+    const h = Math.imul((seedIn ^ 0x5bd1e996) ^ Math.imul(date.d + 31 * date.m, 0x9e3779b1) ^ Math.imul(n + 7, 0x85ebca6b), 0x27d4eb2f) >>> 0
+    if (h % 4 === 0) return null                         // ~3 of 4 violators carry money
+    return (h >>> 3) & 1 ? 10 : 5                        // 1-2× PAY — bits disjoint from the h % 4 draw
 }
 
 // #2087 THE CROWD MURMURS — the original's line grumbles while it waits:
@@ -894,6 +918,10 @@ export function genDay(seed, n, trapIdx, trap2Idx = null) {
     // it only through a completed frisk (sim.js), and the verdict path never
     // does (decide/judge stay paper-only — the fairness prover is un-re-pinned).
     for (const a of day.queue) a.contraband = contrabandFor(a.person, date, n)
+    // #11375 THE BRIBE: same staging law as the frisk's contraband — pure over
+    // the applicant, the date and the day, zero rnd() draws. Only the guilty
+    // slide money (bribeFor checks breakRule); the verdict path never reads it.
+    for (const a of day.queue) a.bribe = bribeFor(a, date, n)
     const ids = day.queue.map((a) => a.person.passport && a.person.passport.id).filter(Boolean)
     if (new Set(ids).size !== ids.length) throw new Error(`day ${n}: duplicate passport numbers on one day`)
     return day

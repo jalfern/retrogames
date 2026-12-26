@@ -182,6 +182,11 @@ const PapersPleaseMinGame = () => {
         let search = null
         let searchPin = null
         let askBeat = null // #11296 the interrogation beat: the hesitation, then the answer
+        // #11375 THE BRIBE needs no view beat of its own: the take is instant
+        // (the sim owns the law — one pocket per head, gs.tookBribe), the
+        // feedback rides the event drain (the coin clack, the purse flicker),
+        // and the offer leaves the bubble field the moment the pocket closes.
+        // A ruling never cuts it — the next head simply has its own offer.
         let banner = null           // {text, sub, month, ticks}
         let settle = 0            // #1891 PAPER WEIGHT — drop/settle counter for new papers
         // #11217 THE DIAL HOLDS ITS READ — one source for what the scale shows:
@@ -252,6 +257,25 @@ const PapersPleaseMinGame = () => {
                 audioController.playTone(1175, 0.08, 'square', 0.045)
                 if (py.hungry || py.cold) audioController.playSweep(300, 120, 0.5, 'sawtooth', 0.07)
             }
+            // #11375 the bribe: the coin clack of notes into the pocket —
+            // two short high notes, the purse's own voice (660/720: free of
+            // every fixed tone the booth owns — paperscheck pins the
+            // disjointness). The third accept draws the Ministry's wail: a
+            // FALLING sawtooth, because the pin that keeps the deny stamp the
+            // booth's LOWEST fixed tone is law (#SEIZE) — a sweep cannot
+            // join that set, and a gaze that falls is a worse thing than a
+            // tone that sits. The fourth is the arrest, and its lose event
+            // rides the drain's end check home.
+            const br = gs.events.find((e) => e.type === 'bribe')
+            if (br) {
+                audioController.playTone(660, 0.05, 'square', 0.05)
+                audioController.playTone(720, 0.07, 'square', 0.05)
+            }
+            const wn = gs.events.find((e) => e.type === 'warn')
+            if (wn) {
+                banner = { text: wn.why, sub: 'ONE MORE ACCEPTANCE — THE HAND ON THE SHOULDER', ticks: 220 }
+                audioController.playSweep(135, 60, 0.5, 'sawtooth', 0.08)
+            }
             if (cl && cl.missed > 0) {
                 banner = { text: 'GATE CLOSED', sub: `${cl.missed} TURNED AWAY — DOCKED ${CFG.MISS_DOCK * cl.missed}`, ticks: 220 }
                 audioController.playSweep(240, 70, 0.5, 'square', 0.09)
@@ -288,6 +312,10 @@ const PapersPleaseMinGame = () => {
             // like #2021's pin — the booth never shows yesterday's reason.
             if (action === 'search') { doSearch(); return }
             if (action === 'ask') { doAsk(); return }
+            // #11375 the bribe is not a ruling either: the head stays at the
+            // counter and the papers still need their stamp — the pocket and
+            // the booth's duty are separate debts.
+            if (action === 'take') { doTake(); return }
             search = null; searchPin = null; askBeat = null // #11296 a ruling cuts the answer short
             const judgedNow = current(gs)                  // the head whose papers the stamp lands on
             const stamped = judgedNow.applicant.person     // stamp the papers YOU just judged
@@ -405,6 +433,25 @@ const PapersPleaseMinGame = () => {
             // the question — a low rising pair, the booth's voice at the glass
             audioController.playTone(240, 0.05, 'square', 0.05)
             audioController.playTone(320, 0.06, 'square', 0.05)
+            drainEvents()
+        }
+
+        // #11375 THE BRIBE — not a ruling: the hand closes on the offered
+        // notes and the pocket takes them. The sim owns the law (one pocket
+        // per head — gs.tookBribe; the Ministry's count — CFG.BRIBE_WARN);
+        // the booth owns the feedback: the coin clack rides the event drain,
+        // the purse flicker fires here, and the offer leaves the bubble
+        // field the moment the pocket closes. The head STAYS at the counter:
+        // a bribe is not a verdict — the papers still need their stamp, and
+        // the booth that pockets the money still owes the week its quota.
+        const doTake = () => {
+            if (screenRef.current !== 'play' || pausedRef.current || gs.end) return
+            const now = current(gs)
+            if (!now.applicant || !now.applicant.bribe) return // no money on this head — the guards' hands rest
+            if (gs.tookBribe && gs.tookBribe.idx === gs.idx) return // one pocket per head — the second reach is nothing
+            search = null; searchPin = null; askBeat = null // the hands were busy — they are on the money now
+            step(gs, { action: 'take' })
+            payFx = PAYFX.ticks // #1968 the purse visibly fills — the take rides the wage flicker
             drainEvents()
         }
 
@@ -1123,9 +1170,10 @@ const PapersPleaseMinGame = () => {
             if (scene.arcFate === 'seated') {
                 // the face from the bulletin walks — and the table hosts it
                 drawFace(c, arcC.face, 470, 195, 0.9)
-            } else if (scene.kind === 'demoted') {
+            } else if (scene.kind === 'demoted' || scene.kind === 'arrested') {
                 // the ministry takes the badge: the chair stands empty, the
-                // family keeps the warm room behind it
+                // family keeps the warm room behind it (#11375: arrest stages
+                // the same empty chair — the boots came for the inspector)
                 c.fillStyle = '#241c14'
                 c.fillRect(505, 222, 13, 80)
                 c.fillRect(492, 296, 40, 7)
@@ -1507,7 +1555,7 @@ const PapersPleaseMinGame = () => {
                 ctx.fillRect(264, 190, CW - 264, 210)
                 ctx.restore()
             }
-            const { day, view } = current(gs)
+            const { day, view, applicant } = current(gs) // #11375 the applicant carries the offer — the bribe lives on the queue entry, never on the view
             // the wall: date, rulebook, entry list, wanted sheet, scale
             // #1891 the header prints the month NAME (the original's wall):
             text(`DAY ${day.n}   ${dshow(day.date)}`, 12, 24, 15, COL.gold)
@@ -2007,14 +2055,34 @@ const PapersPleaseMinGame = () => {
                 ctx.beginPath(); ctx.moveTo(BUBBLE.x + 18, BUBBLE.y + 1); ctx.lineTo(BUBBLE.x + 22, BUBBLE.y - 16); ctx.lineTo(BUBBLE.x + 38, BUBBLE.y + 1); ctx.stroke()
                 shown.say.forEach((ln, i) => text(ln, BUBBLE.x + 8, BUBBLE.y + 15 + i * 13, 10, COL.ink))
             }
+            // #11375 FOR YOU — the offer rides the bubble field the way the
+            // murmur does: a green banknote and a sum, NO paper box, NO tail
+            // (the bubble stays the neighborhood's own — papersplay's
+            // paper-quiet law extends to the bribe, and every pixel here is
+            // GREEN FAMILY: #49b25a fails the ink test bb−rr = 17 < 30, so
+            // the offer adds neither ink nor paper to the witness). The say
+            // outranks it (the thread returns), the ask beat outranks both
+            // (the question was asked LAST), a ruling takes the head away,
+            // and the pocket closes it: once gs.tookBribe stamps this head
+            // the offer is gone — the money is in, the hand is empty.
+            const bribeShown = !!(shown && !judged && !shown.say && applicant && applicant.bribe &&
+                !(gs.tookBribe && gs.tookBribe.idx === gs.idx) && !(askBeat && askBeat.idx === gs.idx))
+            if (bribeShown) {
+                box(BUBBLE.x + 4, BUBBLE.y + 7, 30, 18, COL.green, '#2c6e3a')
+                ctx.strokeStyle = '#2c6e3a'; ctx.lineWidth = 1
+                ctx.strokeRect(BUBBLE.x + 10.5, BUBBLE.y + 12.5, 17, 8) // the note's inner frame
+                text('FOR YOU.', BUBBLE.x + 42, BUBBLE.y + 17, 10, '#8fe0a0')
+                text(`${applicant.bribe} CR`, BUBBLE.x + 42, BUBBLE.y + 30, 11, COL.green)
+            }
             // #2087 THE CROWD MURMURS — a one-off's half-heard line in dim
             // slate INSIDE the empty bubble field: no paper, no tail (the
             // bubble stays the neighborhood's own — papersplay keeps its
             // paper-quiet witnesses). Decor by doctrine: the generator
             // attaches it, decide never reads it (paperscheck strips it from
             // every paper), and papersplay proves both those pixels and the
-            // quiet stranger's empty field.
-            if (shown && shown.mutter && !shown.say && !(askBeat && askBeat.idx === gs.idx)) {
+            // quiet stranger's empty field. #11375 the offer outranks the
+            // murmur — the money speaks, the neighborhood yields.
+            if (shown && shown.mutter && !shown.say && !bribeShown && !(askBeat && askBeat.idx === gs.idx)) {
                 text(shown.mutter, BUBBLE.x + 6, BUBBLE.y + 16, 9, '#b0b9d6')
             }
             // #11296 THE SECOND QUESTION — the answer rides the bubble field,
@@ -2086,7 +2154,7 @@ const PapersPleaseMinGame = () => {
             }
             // controls strip + last call feedback
             box(0, CHS - STRIP_H, CW, STRIP_H, '#10141f', '#000')
-            text('A: ADMIT    D: DENY    S: DETAIN    F: SEARCH    Q: ASK', 12, CHS - 16, 13, COL.gold)
+            text('A: ADMIT    D: DENY    S: DETAIN    F: SEARCH    Q: ASK    B: TAKE', 12, CHS - 16, 13, COL.gold)
             if (gs.last) text(gs.last.ok ? 'CORRECT' : 'MISTAKE', CW - 12, CHS - 16, 13, gs.last.ok ? COL.green : COL.red, 'right')
             // the stamp: its COLOR is your call (green admit, red deny),
             // never your correctness — a wrong call gets the red/green of
@@ -2159,9 +2227,13 @@ const PapersPleaseMinGame = () => {
                 let ri = 1
                 // #5358 the bounty is itemized, not folded into PAY — the
                 // state's arrest reward gets its own gold row, the coin color
-                // of the payday pair. Bounty days grow the stack one row; the
-                // slip geometry is constant either way (layout SLIP).
-                if (s.bounty) row(ri++, 'BOUNTY', `+${s.bounty}`, COL.gold)
+                // of the payday pair. #11375 the bribe is the same gold (money
+                // the booth pocketed, not the state paid): when both land the
+                // row MERGES (BOUNTY+BRIBE) so the stack never grows past six
+                // — the slip geometry is constant either way (layout SLIP).
+                if (s.bounty && s.bribe) row(ri++, 'BOUNTY+BRIBE', `+${s.bounty + s.bribe}`, COL.gold)
+                else if (s.bounty) row(ri++, 'BOUNTY', `+${s.bounty}`, COL.gold)
+                else if (s.bribe) row(ri++, 'BRIBE', `+${s.bribe}`, COL.gold)
                 if (s.rent) row(ri++, 'RENT', `-${s.rent}`, COL.red)
                 row(ri++, 'SOUP', s.soup ? `-${s.soup}` : 'NO SOUP', COL.red)
                 row(ri++, 'HEAT', s.heat ? `-${s.heat}` : 'NO HEAT', COL.red)
@@ -2241,6 +2313,11 @@ const PapersPleaseMinGame = () => {
             // the question to the head (the dpad is 4-way: down dispatches
             // ArrowDown alone). Not a ruling — the head stays at the counter.
             else if (e.code === 'KeyQ' || e.code === 'ArrowDown') act('ask')
+            // #11375 THE BRIBE — B or the pad's free right leg takes the
+            // offered notes (the dpad is 4-way: right dispatches ArrowRight
+            // alone). Not a ruling — the head stays at the counter, and the
+            // pocket is the booth's own debt to settle.
+            else if (e.code === 'KeyB' || e.code === 'ArrowRight') act('take')
         }
         const onPointer = (e) => {
             // #11195 SCOUT ROUND 1 — the counter is the CANVAS, not the window:
@@ -2883,6 +2960,8 @@ const PapersPleaseMinGame = () => {
                         crowd: crowdedDay(gs.seed, gs.day), // #2020 is today a crowd?
                         banner: banner && { ...banner }, view, evLog: evLog.slice(-60),
                         asked: gs.asked && { ...gs.asked }, askBeat: askBeat && { ...askBeat }, // #11296 the question's witness and beat
+                        // #11375 the bribe: the offer on THIS head (0 = none), the Ministry's count, and the pocket's mark
+                        bribeOffer: (current(gs).applicant && current(gs).applicant.bribe) || 0, bribes: gs.bribes, tookBribe: gs.tookBribe && { ...gs.tookBribe },
                     }
                 },
                 ff: (n) => { tick(gs, n || CFG.SEAT_TICKS * 2); drainEvents(); return { clock: gs.clock, day: gs.day, end: gs.end, why: gs.endWhy, credits: gs.credits, slip: gs.slip && { ...gs.slip } } }, // #1960 wind the shift forward

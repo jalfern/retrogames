@@ -875,12 +875,12 @@ paints the month-name comparison on the strip verbatim, serial-free (134/134).
   bystander exchange runs once per crowded shift (voice behind / voice from
   inside, the head named), the morning banner gains its accent line, the
   recognition chime its low third note, and entrants settle onto the counter
-  with their papers. See "THE CROWDED SHIFT SPEAKS (#2020)." *Still open
-  from the pass:* the tail seats' **cross-week memory** — seats s+4/s+5 walk
-  once a week by the recurrence law and never comment on having crossed last
-  week; the beat needs a week-adjacent structure (what seed N played is what
-  seed N+1 remembers), bigger than a polish pass — filed as the follow-up
-  feedback issue.
+  with their papers. See "THE CROWDED SHIFT SPEAKS (#2020)." *From the
+  same pass, now shipped:* the tail seats' **cross-week memory** — seats
+  s+4/s+5 walk once a week by the recurrence law and never comment on
+  having crossed last week; the beat needed a week-adjacent structure
+  (what seed N played is what seed N+1 remembers). Shipped as #2104
+  (tail-seat continuity, CLOSED).
 - **CLOSED by #1889 (2026-11-10):** dates were serials `y*372+(m-1)*31+d`
   and the generator never crossed the 31st. The week now rolls OCT 27 →
   NOV 02 and `dnum` is exact days-since-epoch — one clock with `dadd`,
@@ -1066,9 +1066,11 @@ paints the month-name comparison on the strip verbatim, serial-free (134/134).
   passport and wall print them, and `paperscheck` bans serials in evidence
   (serial ban, printed-shape equality, token fidelity, no-clip corridor, dfmt
   survival; mutants m61/m62 die). See "THE STRIP SPEAKS THE PAPER'S DATES
-  (#2130)." Honest gaps are empty — what remains for this title lives on the
-  open QA issues (#2104 tail-seat continuity, #2087/#2080 crowd & marks
-  polish, #2109 decoy-face design call).
+  (#2130)." Honest gaps are empty — the QA issues it names (#2104 tail-seat
+  continuity, #2087/#2080 crowd & marks polish, #2109 decoy-face design
+  call) are CLOSED as well; SCOUT ROUND 1's three verbs (frisk #11285,
+  second question / family / week-end #11296) and the bribe (#11375) have
+  all shipped since.
  - **CLOSED by #2080 (2026-11-12):** the neighbourhood ages — regulars' marks
    grow one step on a return (and the step rides face AND photo), the
    aged-photo trap can wear a regular's face on a staged day 7 (decide and
@@ -1130,18 +1132,42 @@ paints the month-name comparison on the strip verbatim, serial-free (134/134).
   invariance, the bounty ledger, the night reset, the naive-eye autopilot
   win) + mutants m70/m71 — both caught; `papersplay` +12 live checks.
   See "THE FRISK (#11285)."
-- **SCOUT ROUND 1 — no interrogation:** the original lets you question a head
-  about a discrepancy and watch the answer, the hesitation, the lie; here
-  entrants mutter on their own schedule and a wrong paper gets no second
-  question.
-- **SCOUT ROUND 1 — the purse has no face:** rent, soup and heat print on the
-  night slip, but the family never appears — no home, no hungry son, no cold
-  apartment between days; the original's stake is a family you see, not a
-  balance line.
-- **SCOUT ROUND 1 — the week ends on one card:** a win is a single stats line
-  over the booth and a loss a single line; the original's endings are scenes
-  (what becomes of you, the purse, the neighborhood), and the callback arc's
-  witnesses get no farewell.
+- **CLOSED by #11296 (2026-12-25):** SCOUT ROUND 1's interrogation gap —
+  the original lets you question a head about a discrepancy and watch the
+  answer, the hesitation, the lie; here entrants mutter on their own
+  schedule and a wrong paper got no second question. THE SECOND QUESTION
+  ships the verb: `Q` / the pad's free down leg puts the question to the
+  head, the answer is the booth's OWN witness (decide's verdict, verbatim —
+  never a new truth), the beat costs the shift clock, and a ruling cuts it
+  short. See "THE SECOND QUESTION (#11296)."
+- **CLOSED by #11296 (2026-12-25):** SCOUT ROUND 1's family gap — rent,
+  soup and heat printed on the night slip, but the family never appeared;
+  the original's stake is a family you see, not a balance line. THE PURSE'S
+  FACE ships the household: `familyFor(seed)` stages the family (pure hash —
+  zero `rnd()` draws), and the week-end scene seats them at the table with
+  the bowl and the stove. See "THE PURSE'S FACE (#11296)."
+- **CLOSED by #11296 (2026-12-25):** SCOUT ROUND 1's endings gap — a win
+  was one stats line over the booth, a loss one line; the original's
+  endings are scenes. THE WEEK ENDS IN A SCENE paints the apartment at
+  week's end behind the results plate — the family, the bowl, the stove or
+  the frost — and gives the bulletin's face its farewell (turned / seated /
+  absent). See "THE WEEK ENDS IN A SCENE (#11296)."
+- **CLOSED by #11375 (2026-12-25):** the bribe verb — the original's
+  money-offer mechanic, the largest remaining original verb of the
+  "original has X, port doesn't" shape (#1966's economy, #11285's frisk,
+  #11296's interrogation): entrants with something to hide slide banknotes
+  — "FOR YOU." — and the booth can pocket them. Only the guilty offer
+  (`bribeFor` checks `breakRule`; trap look-alikes and neighbors stay
+  clean), 5 or 10 credits from the head's own passport-serial hash (zero
+  `rnd()` draws — the #11285 pure-hash law). `B` / the pad's free right leg
+  takes: the purse rises, the head STAYS at the counter (a bribe is not a
+  ruling — the view is a whitelist, decide/judge are structurally blind to
+  the money), one pocket per head. The Ministry counts: the third accept
+  draws the warning (THE MINISTRY IS WATCHING), the fourth is ARRESTED —
+  CORRUPTION, the corruption ending — and the arrest is never a money death
+  (#1968's two families keep their names). `paperscheck` +2957 checks on
+  all 12 seeds (staging purity, the take law, the count law, the merged
+  slip row, the arrested scene). See "THE BRIBE (#11375)."
 
 ## THE NEIGHBOURHOOD AGES (#2080)
 
@@ -1517,7 +1543,9 @@ behind the results plate, and gives the bulletin's face its farewell.
   booth prints. Null until the glass rules: the gate can close on the arc.
 - **Gen (`gen.js`)** — `weekEndScene(seed, end)`: pure over `(seed, end)` —
   zero `rnd()`, zero clocks, so the same week always ends the same way.
-  `kind` win · demoted · evicted · starved · frozen; `arcFate` turned ·
+  `kind` win · demoted · evicted · starved · frozen; #11375 added
+   **arrested** (the Ministry's count — the room stays warm, the chair
+   stands empty, boots in the hall); `arcFate` turned ·
   seated · absent; the room's state follows the losses' own taxonomy —
   eviction bills before soup and heat (both dark, frost on the pane),
   starvation keeps the stove, freezing keeps the soup, and win/demotion
@@ -1538,3 +1566,65 @@ behind the results plate, and gives the bulletin's face its farewell.
   scene `turned`) across 4 seeds, the wrong mercy recorded and seated
   (approve on day 6 — one strike, week survives), the absent third
   verdict, and one caption per kind, none shared.
+
+## THE BRIBE (#11375) — the guilty slide money; the pocket is the booth's own debt
+
+The last standing original verb of the "original has X, port doesn't" shape
+(#1966's economy, #11285's frisk, #11296's interrogation — and this). In
+*Papers, Please* entrants with something to hide slide banknotes through the
+window — "For you" — and the inspector can pocket the cash for extra credits;
+accepting draws the Ministry's attention, a warning after repeated accepts,
+then arrest. The never-dry kick scored this title weakest on the shelf, but
+its three "open" Honest-gaps bullets were PHANTOMS — all three shipped via
+#11296 and were never re-marked CLOSED; this pass re-marks them and ships the
+real gap the same scout round found.
+
+- **Gen (`gen.js`)** — `bribeFor(a, date, n)`: pure over the applicant, the
+  date and the day — zero `rnd()` draws (the #11285 pure-hash law), the seed
+  stream keeps its sequence, and the same head keeps its offer forever. The
+  offer rides ONLY the real violator (`a.breakRule`): a trap look-alike stays
+  clean, a neighbor stays a neighbor, a clean head never slides money. The
+  amount is the head's, not the state's: 5 or 10 credits (1-2× PAY), and only
+  ~3 of 4 violators carry money (the `h % 4` draw and the amount bit are
+  disjoint). Staged in the day-queue loop beside the frisk's contraband;
+  `viewOf` is a whitelist, so `decide`/`judge` are structurally blind to the
+  money — the fairness prover stays un-re-pinned.
+- **Sim (`sim.js`)** — the take is NOT a ruling: the head STAYS at the
+  counter (the papers still need their stamp), `gs.tookBribe = {idx}` stamps
+  one pocket per head, the purse gains exactly the offer (`gs.credits`,
+  `gs.bribes`, `gs.bribeToday`), and a second reach is nothing. The Ministry
+  counts: the third accept draws the warning — THE MINISTRY IS WATCHING —
+  the fourth ends the week `lose` with ARRESTED — CORRUPTION
+  (`CFG.BRIBE_WARN = 3`). The arrest is never a money death (#1968's two
+  families keep their names — the badge fell, not the purse). The nightly
+  resets `bribeToday` with the rest of the day's totals, and the slip gains
+  its `bribe` line.
+- **Paint (`index.jsx`)** — the offer is a green banknote bubble over the
+  head: the note box, `${bribe} CR`, and "FOR YOU." — every pixel in the
+  green family, so the clean-pic witness's ink test (`bb - rr >= 30`) sees
+  neither ink nor paper and the murmur witness lives on a bribed day.
+  Priority: say > FOR YOU > mutter; the ask beat outranks all. The take is
+  instant — the booth owns the feedback: a coin clack on the event drain
+  (`playTone(660/720)`), a falling wail on the warning
+  (`playSweep(135, 60, …)` — a sweep, not a tone: the SEIZE pin keeps the
+  deny stamp's lowest fixed tone at 147), and the offer vanishes through the
+  `tookBribe` gate. The night slip's gold row merges — `BOUNTY+BRIBE` carries
+  `bounty + bribe` (worst case 6 rows, the stack stays inside the slip).
+  `B` / the pad's free right leg takes; the autopilot never takes.
+- **Harness** — `paperscheck` +2957 checks: LAW 1 staging purity across all
+  12 seed weeks (offer ⇔ breakRule, amounts re-derived from the law per head,
+  `genWeek` re-run byte-identical, `viewOf` carries no bribe, offer counts
+  strictly between zero and the guilty with both 5s and 10s present); LAW 2
+  the take (purse gains exactly the offer, head unmoved, count stamped, bribe
+  event, second take a no-op, a bribed week ends only win or
+  corruption-arrest); LAW 3 the Ministry's count (a ≥4-offer seed, warn on
+  3 with its voice, arrest on 4, never a money death); LAW 4 the merged gold
+  row + the booth's ear (source pins: `BOUNTY+BRIBE`, `s.bounty + s.bribe`,
+  the 660/720 clack, the falling wail, worst-case stack inside the slip).
+  The slip's bribe-row arithmetic and the arrested scene kind/caption join
+  the week-ends taxonomy.
+- **Honest gaps left:** the offer is a bubble over the head, not a note
+  sliding through the window's slot — this booth's window is a strip of
+  faces, not a counter slot; and the Ministry's count is per-week, so a
+  pocketed bribe cannot buy its warning back (the original escalates the same
+  way across weeks; this port's week is a week).

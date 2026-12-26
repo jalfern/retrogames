@@ -26,7 +26,7 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 import { RULES, DAY_RULES, decide, judge, dnum, dadd, dfmt, dshow, MON, FEATURES, stampLines, portraitDiffs, isAdult } from '../src/games/PapersPleaseMin/rules.js'
-import { genWeek, genDay, viewOf, CITY2C, COUNTRIES, TRAPS, GREY, REGULARS, arcForWeek, firstVisitDay, memoryKind, accFor, mutterFor, familyFor, MUTTERS, VISIT_WINDOW, WALL_POOL, wallNameAt, weekWallNames, weekDecoyCount, crowdedDay, repChapter, turnLineFor, againLineFor, TURN_CANONICAL, trapSchedule, day7Demote, neighbourTrapWeek, CONTRABAND, contrabandFor, weekEndScene } from '../src/games/PapersPleaseMin/gen.js'
+import { genWeek, genDay, viewOf, CITY2C, COUNTRIES, TRAPS, GREY, REGULARS, arcForWeek, firstVisitDay, memoryKind, accFor, mutterFor, familyFor, MUTTERS, VISIT_WINDOW, WALL_POOL, wallNameAt, weekWallNames, weekDecoyCount, crowdedDay, repChapter, turnLineFor, againLineFor, TURN_CANONICAL, trapSchedule, day7Demote, neighbourTrapWeek, CONTRABAND, contrabandFor, weekEndScene, bribeFor } from '../src/games/PapersPleaseMin/gen.js'
 import { CFG, newRun, step, tick, stateHash, current, autopilot, dayTicks, gameClock, settle, rentDue, weekCharges, monthTurn, isMoneyDeath } from '../src/games/PapersPleaseMin/sim.js'
 import { CW, CHS, STRIP_H, WALL, CHAR, SCALE, PORTRAIT, PAPERS, CLOCK, SLIP, RENT, PAYFX, ID, PHOTO, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, NOTICE, SEIZE, DRAG, RAIL_W, RAIL_MQ_W, fitScale, wallFit, ruleLines, bulletinRows, noticeRect } from '../src/games/PapersPleaseMin/layout.js'
 
@@ -1326,6 +1326,18 @@ section('THE PAY ECONOMY (#1966) — pay law, bills, eviction, two-night deaths 
         ok(s && s.pay === 30 && s.bounty === 10 && s.pay + s.bounty === 40
             && s.rent === rentDue(3) && s.soup === CFG.SOUP && s.heat === CFG.HEAT
             && s.balance === 60 - rentDue(3) - CFG.SOUP - CFG.HEAT, `the bounty split lies: ${JSON.stringify(s)}`)
+    }
+    // #11375 the bribe is the third gold row — money the booth pocketed, not
+    // the state paid: it itemizes beside wages, and the stack still sums to
+    // the purse (pay + bounty + bribe − bills = balance)
+    {
+        const g = newRun(0)
+        g.day = 3; g.credits = 75; g.paidToday = 40; g.bountyToday = 10; g.bribeToday = 5
+        settle(g)
+        const s = g.slip
+        ok(s && s.pay === 30 && s.bounty === 10 && s.bribe === 5 && s.pay + s.bounty + s.bribe === 45
+            && s.rent === rentDue(3) && s.soup === CFG.SOUP && s.heat === CFG.HEAT
+            && s.balance === 75 - rentDue(3) - CFG.SOUP - CFG.HEAT, `the bribe row lies: ${JSON.stringify(s)}`)
     }
     // the dawdler dies by money too: stamp nobody, and night two is the wall
     // (soup+heat with no income) — the economy catches what the quota missed
@@ -3622,6 +3634,11 @@ section("THE WEEK ENDS IN A SCENE (#11296) — the apartment at week's end, the 
     ok(stSc.kind === 'starved' && stSc.stove && !stSc.soup, 'starvation did not keep the stove and empty the bowl')
     const frSc = sh('NO HEAT TWO NIGHTS — FROZEN')
     ok(frSc.kind === 'frozen' && !frSc.stove && frSc.soup && frSc.frost, 'freezing did not keep the soup and frost the pane')
+    // #11375 the arrest: the Ministry counted the banknotes — the room stays
+    // warm (the booth's own fault, not the winter's) and the chair stands
+    // empty like the demoted chair, but for a different crime.
+    const arSc = sh('DAY 6: ARRESTED — CORRUPTION')
+    ok(arSc.kind === 'arrested' && arSc.stove && arSc.soup && !arSc.frost, 'the arrest did not leave the warm room and the empty chair')
     // The farewell is the booth's own witness: a perfect inspector ruled the
     // bulletin's face on the TURN day — correctly — and the scene turns it.
     for (const seed of SEEDS.slice(0, 4)) {
@@ -3657,9 +3674,158 @@ section("THE WEEK ENDS IN A SCENE (#11296) — the apartment at week's end, the 
         'a week that never ruled the face did not leave the farewell absent')
     // The caption is the plate's one line: every kind carries exactly one,
     // and no two kinds share it — the scene speaks, the stats stay.
-    const caps = [winSc, demSc, evSc, stSc, frSc].map((s) => s.caption)
+    const caps = [winSc, demSc, evSc, stSc, frSc, arSc].map((s) => s.caption)
     ok(caps.every((c) => typeof c === 'string' && c.length > 0), 'a kind of the week ended without a caption')
     ok(new Set(caps).size === caps.length, 'two endings speak with the same line')
+}
+
+section("THE BRIBE (#11375) — the guilty slide money; the pocket is the booth's own debt")
+{
+    // LAW 1 — STAGING PURITY. The offer rides ONLY on the violator (the same
+    // law as the frisk's contraband): breakRule heads carry 5 or 10, every
+    // other head carries nothing — a trap look-alike stays clean, a neighbor
+    // stays a neighbor, and a clean head never slides money. The amount is
+    // the head's own hash, re-derived here: bribeFor(a, date, n) must equal
+    // the staged value on every head of every seed, and a second genWeek must
+    // stage the same offers — purity, zero rnd draws.
+    for (const seed of SEEDS) {
+        const week = genWeek(seed)
+        const again = genWeek(seed)
+        for (let n = 0; n < week.days.length; n++) {
+            const day = week.days[n]
+            const staged = day.queue.map((a) => a.bribe || 0)
+            const restaged = again.days[n].queue.map((a) => a.bribe || 0)
+            ok(staged.join(',') === restaged.join(','), `seed ${seed} day ${day.n}: the bribe drifted between generations — staging is not pure`)
+            for (let i = 0; i < day.queue.length; i++) {
+                const a = day.queue[i]
+                const offer = a.bribe || 0
+                ok(offer === 0 || offer === 5 || offer === 10, `seed ${seed} day ${day.n}: an odd amount (${offer}) slid across the glass`)
+                ok(offer === 0 || !!a.breakRule, `seed ${seed} day ${day.n}: money slid onto a clean head — only the guilty offer`)
+                ok((bribeFor(a, day.date, day.n) || 0) === offer, `seed ${seed} day ${day.n}: the staged offer (${a.bribe}) is not the law's (${bribeFor(a, day.date, day.n)})`)
+            }
+            // the verdict path never sees the money: viewOf is a whitelist
+            // (date, rules, wanted, scale, person) — the bribe rides the
+            // queue entry, never the view, so decide/judge are structurally
+            // blind to it (the frisk's law 1, verbatim)
+            ok(!('bribe' in viewOf(day, day.queue[0])), `seed ${seed} day ${day.n}: the view carries the bribe — the verdict path must never read the money`)
+        }
+    }
+    // The money is rare enough to be a decision, common enough to be a habit:
+    // across the sweep some violators carry nothing (~3 of 4 by the hash) and
+    // the rest split 5/10 — recorded, not demanded, but never all and none.
+    {
+        let offers = 0, clean = 0, five = 0, ten = 0, guilty = 0
+        for (const seed of SEEDS) {
+            for (const day of genWeek(seed).days) for (const a of day.queue) {
+                if (a.breakRule) guilty++
+                const b = a.bribe || 0
+                if (!b) clean++; else { offers++; if (b === 5) five++; else ten++ }
+            }
+        }
+        ok(offers > 0 && offers < guilty, `the sweep staged no bribes (${offers}) or every guilty head (${offers}/${guilty}) — the offer must be a choice`)
+        ok(five > 0 && ten > 0, `the amount never split (${five}×5, ${ten}×10) — the head's hash must speak both voices`)
+    }
+    // LAW 2 — THE TAKE. Not a ruling: the head STAYS at the counter (the
+    // papers still need their stamp), the purse gains exactly the offer, the
+    // pocket stamps once per head, and the second reach is nothing. A bribed
+    // week ends only as win or corruption-arrest — the pocket never touches
+    // the quota, and the only count that can end it is the Ministry's.
+    {
+        let took = 0
+        for (const seed of SEEDS) {
+            const gs = newRun(seed)
+            let guard = 0
+            while (!gs.end && guard++ < 800) {
+                const now = current(gs)
+                const offer = (now.applicant && now.applicant.bribe) || 0
+                if (offer) {
+                    const credits = gs.credits, idx = gs.idx, count = gs.bribes
+                    gs.events.length = 0
+                    step(gs, { action: 'take' })
+                    ok(gs.credits === credits + offer, `seed ${seed}: the take paid ${gs.credits - credits} for an offer of ${offer}`)
+                    ok(gs.idx === idx, `seed ${seed}: the pocket moved the line — a bribe is not a ruling`)
+                    ok(gs.bribes === count + 1 && gs.tookBribe && gs.tookBribe.idx === idx, `seed ${seed}: the Ministry did not count the take`)
+                    const ev = gs.events.find((e) => e.type === 'bribe')
+                    ok(ev && ev.amount === offer && ev.count === gs.bribes, `seed ${seed}: the coin clack had no witness`)
+                    const again = gs.credits
+                    step(gs, { action: 'take' })
+                    ok(gs.credits === again && gs.bribes === count + 1, `seed ${seed}: the second reach paid twice — one pocket per head`)
+                    took++
+                }
+                const { view } = current(gs)
+                step(gs, { action: decide(view).verdict })
+            }
+            ok(gs.end === 'win' || (gs.end === 'lose' && gs.endWhy === 'ARRESTED — CORRUPTION'),
+                `seed ${seed}: taking offers ended the week as ${gs.endWhy} — only the Ministry's count may end a bribed week, never the quota or the purse`)
+        }
+        ok(took > 0, 'the sweep never met an offer — the take law was never exercised')
+    }
+    // LAW 3 — THE MINISTRY COUNTS. The count crosses the week (gs.bribes is
+    // never reset — only the day's line is): the third accept draws the
+    // Ministry's gaze (a warning the booth can never un-see), the fourth is
+    // the arrest. The arrest is NOT a money death — the badge fell, not the
+    // purse (#1968's two families keep their names).
+    {
+        // a seed whose week carries four offered heads — the count law needs
+        // four accepts, and LAW 1 already proved offers exist
+        let seed4 = -1
+        for (const seed of SEEDS) {
+            let n = 0
+            for (const day of genWeek(seed).days) for (const a of day.queue) if (a.bribe) n++
+            if (n >= 4) { seed4 = seed; break }
+        }
+        ok(seed4 >= 0, 'no seed week carries four offers — the count law can never be exercised')
+        const gs = newRun(seed4)
+        gs.bribes = 2 // two nights already pocketed — the count is the Ministry's, it crosses the week
+        let warned = false, arrested = false, guard = 0
+        while (!gs.end && guard++ < 800) {
+            const now = current(gs)
+            const offer = (now.applicant && now.applicant.bribe) || 0
+            if (offer) {
+                gs.events.length = 0
+                step(gs, { action: 'take' })
+                if (gs.bribes === 3) {
+                    ok(!gs.end, 'the third accept ended the week — the gaze is a warning, not a verdict')
+                    ok(gs.warned === true, 'the Ministry did not mark the gaze')
+                    const wn = gs.events.find((e) => e.type === 'warn')
+                    ok(wn && wn.why === 'THE MINISTRY IS WATCHING', 'the warning had no voice')
+                    warned = true
+                } else if (gs.bribes === 4) {
+                    ok(gs.end === 'lose' && gs.endWhy === 'ARRESTED — CORRUPTION', `the fourth accept did not arrest: ${gs.end} ${gs.endWhy}`)
+                    ok(gs.events.some((e) => e.type === 'lose' && e.why === gs.endWhy), 'the arrest had no event')
+                    ok(!isMoneyDeath(gs.endWhy), 'the arrest was filed as a money death — the badge fell, not the purse')
+                    arrested = true
+                }
+                // no continue — the head STAYS at the counter: the papers
+                // still need their stamp, so the ruling below proceeds (and
+                // on the fourth accept gs.end already stops it)
+            }
+            const { view } = current(gs)
+            step(gs, { action: decide(view).verdict })
+        }
+        ok(warned && arrested, 'the Ministry never counted to the shoulder — the count law was never exercised')
+    }
+    // LAW 4 — THE SLIP'S MERGED ROW and the booth's ear. Bounty and bribe are
+    // the same gold, and when both land the row MERGES: the stack never grows
+    // past six rows (PAY, the gold row, RENT, SOUP, HEAT, BALANCE), so the
+    // slip geometry is constant either way. The coin clack is the purse's own
+    // voice (660/720 — no other booth verb sings them), and the Ministry's
+    // wail is a FALLING sweep: the deny stamp keeps its seat as the booth's
+    // lowest FIXED tone (the #SEIZE pin is law — a sweep cannot join that set).
+    {
+        const src = readFileSync(join(SRC, 'index.jsx'), 'utf8')
+        ok(src.includes("'BOUNTY+BRIBE'") && src.includes('s.bounty + s.bribe'),
+            'the merged gold row is gone — bounty and bribe must never grow the stack past six')
+        ok(src.includes('playTone(660') && src.includes('playTone(720'),
+            'the coin clack is gone — the pocket must have its own voice')
+        ok(src.includes('playSweep(135, 60'),
+            'the Ministry wail is gone — the gaze must fall, not sit')
+        // the worst-case stack: every row lit — six rows, and the last row's
+        // baseline (row0 + 5×pitch) stays inside the slip box (h)
+        const rows = 1 + 1 + (rentDue(3) ? 1 : 0) + 1 + 1 + 1
+        ok(rows === 6 && SLIP.row0 + 5 * SLIP.pitch <= SLIP.h,
+            `the worst-case stack grew past the slip: ${rows} rows, last baseline y ${SLIP.row0 + 5 * SLIP.pitch} of ${SLIP.h}`)
+    }
 }
 
 console.log(`\npaperscheck: ${pass}/${pass + fails.length} checks passed${fails.length ? `  — ${fails.length} FAILED` : '  — OK'}`)
