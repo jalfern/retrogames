@@ -1939,7 +1939,8 @@ console.log('— the driver\'s seat (#11384) —')
         && /TAP A DRIVER TO RACE/.test(jsx) && /const driverCardRects = \(W\) =>/.test(jsx),
         'drawDriver + driverCardRects')
     check('the race runs the chosen driver (and the ghost with it)',
-        /makeGame\(demo \? 1 : st\.cc, demo \? COURSES\[0\] : COURSES\[st\.course\], demo \? 0 : st\.driver, solo\)/.test(jsx)
+        /const twoP = !demo && st\.mode === 'match'/.test(jsx)
+        && /makeGame\(demo \? 1 : st\.cc, demo \? COURSES\[0\] : COURSES\[st\.course\], demo \? 0 : st\.driver, solo, twoP\)/.test(jsx)
         && /makeGame\(st\.cc, COURSES\[st\.course\], st\.driver\) : null/.test(jsx),
         'resetTo + gGhost')
     // #11430: TIME TRIAL is the same makeGame with the field stripped — the

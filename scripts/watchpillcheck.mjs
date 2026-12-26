@@ -438,8 +438,13 @@ rep.check('pin: Kart adaptive backing + right-edge place text unchanged',
     // speed-bar track can clamp to the space left of the readout. Right-dock
     // geometry is unchanged — same W-10-minus-width, same PLAY_H+19 baseline,
     // same bold 16px mono, and the margin model below still passes.
+    // #11411 re-grounded once more: the MATCH RACE half-view band rides the
+    // 6px margin (the compact HUD drops the speed bar, so the readout hugs
+    // the right edge); the solo dock keeps W-10. Same baseline, same font —
+    // the margin model below still passes (worst gap was 26.3px, the compact
+    // shift is 4px).
     mk.includes("const psW = inOverlay ? ctx.measureText(ps).width : 0") &&
-    mk.includes("ctx.fillText(ps, W - 10 - psW, PLAY_H + 19)"))
+    mk.includes("ctx.fillText(ps, compact ? W - 6 - psW : W - 10 - psW, PLAY_H + 19)"))
 let mkWorst = Infinity
 for (const vp of VPS) {
     let W, H
