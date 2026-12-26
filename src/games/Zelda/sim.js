@@ -10,6 +10,11 @@ import { TILE, COLS, ROWS, W, PLAY_H, screenOf, at, isWall } from './world.js'
 export const CFG = {
     spd: 1.05, dmgBig: 2, dmgSmall: 1, iframe: 72, swingDur: 12,
     bombFuse: 70, bombR: 26, shopPrice: 8, invulnPickup: 0,
+    // #11245: bow & arrows — the original's Level-1 bow hides under a
+    // push-block staircase; arrows are a one-time 80-rupee shop trade and
+    // then cost one rupee per shot. Arrow damage matches a bomb (2): the
+    // fidelity record says Aquamentus falls to "2 bombs, 3 arrows".
+    arrowPrice: 80, arrowCost: 1, arrowDmg: 2,
 }
 export { W, PLAY_H }
 
@@ -27,7 +32,7 @@ const fnv = (h, s) => { for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i
 
 export function stateHash(s) {
     let h = 2166136261
-    h = fnv(h, `${s.scr}|${Math.round(s.px * 4)},${Math.round(s.py * 4)}|${s.dir}|${s.hearts}|${s.rupees}|${s.bombs}|${s.keys}|${s.end}|${[s.flags.sword, s.flags.swordTier, s.flags.crack, s.flags.switch, s.flags.keyDoor, s.flags.bossDead, s.flags.triforce].join(',')}|${s.tick}`) // #11282: keys + the key door join the determinism pin; #11245 gap 5: the blade tier joins too
+    h = fnv(h, `${s.scr}|${Math.round(s.px * 4)},${Math.round(s.py * 4)}|${s.dir}|${s.hearts}|${s.rupees}|${s.bombs}|${s.keys}|${s.end}|${[s.flags.sword, s.flags.swordTier, s.flags.crack, s.flags.switch, s.flags.keyDoor, s.flags.bossDead, s.flags.triforce, s.flags.bow, s.flags.arrows].join(',')}|${s.tick}`) // #11282: keys + the key door join the determinism pin; #11245 gap 5: the blade tier joins too; #11245: the bow + arrows join
     for (const e of s.enemies) h = fnv(h, `${e.type}${Math.round(e.x * 4)},${Math.round(e.y * 4)},${e.hp},${e.t}`)
     for (const q of s.shots) h = fnv(h, `q${Math.round(q.x * 4)},${Math.round(q.y * 4)}`)
     return h >>> 0
@@ -93,15 +98,15 @@ export function makeGame(opts = {}) {
     const st = {
         tick: 0, scr: '1,1', px: 7 * TILE, py: 5 * TILE, dir: 'up', anim: 0, walk: 0,
         hearts: 6, maxHearts: 6, rupees: 0, bombs: 0, keys: 0, // #11282: keys join the purse
-        inv: 0, swing: 0, swingDir: 'up', prevA: false, prevB: false, hit: [], pushDir: null, pushN: 0, kx: 0,
+        inv: 0, swing: 0, swingDir: 'up', prevA: false, prevB: false, prevC: false, hit: [], pushDir: null, pushN: 0, kx: 0,
         trans: null, talk: null, bomb: null, dieT: 0, end: null, noCross: 0,
-        emptyT: 0, gotT: 0, // #6946: empty-hand jab + sword-get celebration timers
+        emptyT: 0, gotT: 0, gotWhat: null, cool: 0, // #6946: empty-hand jab + sword-get celebration timers; #11245: gotWhat picks the get-banner, cool is the buyfail beat
         enemies: [], items: [], shots: [], parts: [],
         blocks: [], pots: [],
-        flags: { sword: false, swordTier: 0, crack: false, switch: false, keyDoor: false, swordTaken: false, bombsTaken: false, bought: false, bossDead: false, triforce: false, container: {} }, // #11282: keyDoor — the west L door stays open once a key turns it; #11245 gap 5: swordTier 0 none / 1 wooden / 2 white / 3 magical
+        flags: { sword: false, swordTier: 0, crack: false, switch: false, keyDoor: false, swordTaken: false, bombsTaken: false, bought: false, bossDead: false, triforce: false, bow: false, arrows: false, container: {} }, // #11282: keyDoor — the west L door stays open once a key turns it; #11245 gap 5: swordTier 0 none / 1 wooden / 2 white / 3 magical; #11245: bow + arrows
         visited: { '1,1': true },
         ledger: { kills: {}, dmgTaken: 0, blocked: 0, rupeeGot: 0, rupeeSpent: 0, bombsUsed: 0, bossHits: 0, pots: 0, swings: 0 },
-        events: [], slack: !!opts.slack, price: opts.slack ? 5 : CFG.shopPrice,
+        events: [], slack: !!opts.slack, price: opts.slack ? 5 : CFG.shopPrice, arrowPrice: CFG.arrowPrice,
     }
     const scr = screenOf(st.scr)
     st.enemies = (scr.enemies || []).filter((d) => ENEMY[d.type]).map(makeEnemy)
@@ -255,6 +260,7 @@ export function step(s, inp) {
     if (s.inv > 0) s.inv--
     if (s.emptyT > 0) s.emptyT--
     if (s.gotT > 0) s.gotT--
+    if (s.cool > 0) s.cool-- // #11245: the buyfail beat counts down — the merchant gives the player room to step back
 
     if (s.trans) {
         s.trans.t++
@@ -282,13 +288,17 @@ export function step(s, inp) {
             s.events.push({ e: 'talk' })
             if (s.talk.i >= s.talk.lines.length) {
                 const g = s.talk.gives
-                if (g === 'sword' && !s.flags.swordTaken) { s.flags.sword = s.flags.swordTaken = true; s.flags.swordTier = Math.max(s.flags.swordTier, 1); s.gotT = 90; s.events.push({ e: 'give', what: 'sword' }) } // #11245 gap 5: the gift is the wooden blade — it never downgrades a world-found white/magical sword
+                if (g === 'sword' && !s.flags.swordTaken) { s.flags.sword = s.flags.swordTaken = true; s.flags.swordTier = Math.max(s.flags.swordTier, 1); s.gotT = 90; s.gotWhat = 'sword'; s.events.push({ e: 'give', what: 'sword' }) } // #11245 gap 5: the gift is the wooden blade — it never downgrades a world-found white/magical sword; #11245: gotWhat picks the get-banner (a later bow must not re-banner as a sword)
                 if (g === 'bombs5' && !s.flags.bombsTaken) {
                     s.flags.bombsTaken = true; s.bombs += s.slack ? 4 : 5; s.events.push({ e: 'give', what: 'bombs' })
                 }
                 if (g === 'buy') {
                     if (s.rupees >= s.price) { s.rupees -= s.price; s.ledger.rupeeSpent += s.price; s.bombs += 4; s.flags.bought = true; s.events.push({ e: 'buy' }) }
-                    else s.events.push({ e: 'buyfail' })
+                    else { s.events.push({ e: 'buyfail' }); s.cool = 45 } // #11245: the refused trade shuts the talk for ~0.75s — without the beat a broke player stood in a talk-restart loop forever
+                }
+                if (g === 'arrows') { // #11245: the arrow trade — one-time 80 rupees, then a rupee per shot (the original's law)
+                    if (s.rupees >= s.arrowPrice) { s.rupees -= s.arrowPrice; s.ledger.rupeeSpent += s.arrowPrice; s.flags.arrows = true; s.events.push({ e: 'buy' }) }
+                    else { s.events.push({ e: 'buyfail' }); s.cool = 45 }
                 }
                 s.talk = null
             }
@@ -301,13 +311,23 @@ export function step(s, inp) {
 
     // shop/cave touch talks
     const doneTalk = (g) => (g === 'sword' && s.flags.swordTaken) || (g === 'bombs5' && s.flags.bombsTaken)
-    const chat = scr.kind === 'shop' && scr.talk && !doneTalk(scr.talk.gives) && !(scr.talk.gives === 'buy' && s.flags.bought)
+    // #11245: the merchant trades in sequence — the bomb trade first (this
+    // port's one-shot buy), then the arrow trade; once both are done the
+    // counter closes. The original's menu shows both goods at once; a single
+    // merchant upsells instead (README: port deviations). `cool` is the
+    // buyfail beat: a refused trade shuts the talk briefly so the player can
+    // walk away instead of being held in a restart loop.
+    const tradeDone = (g) => (g === 'buy' && s.flags.bought) || (g === 'arrows' && s.flags.arrows)
+    const talkDef = scr.kind === 'shop' && s.cool <= 0
+        ? (tradeDone('buy') ? (tradeDone('arrows') ? null : scr.talk2) : scr.talk)
+        : null
+    const chat = talkDef && !doneTalk(talkDef.gives)
     if (chat) {
-        const [tc, tr] = scr.talk.at
-        const vr = scr.talk.gives === 'buy' ? 14 : 24
+        const [tc, tr] = talkDef.at
+        const vr = talkDef.gives === 'buy' || talkDef.gives === 'arrows' ? 14 : 24
         if (Math.abs(s.px + 8 - (tc * TILE + 8)) < 14 && Math.abs(s.py + 10 - (tr * TILE + 8)) < vr) {
-            s.talk = { ...scr.talk, i: 0 }
-            s.events.push({ e: 'talkStart', who: scr.talk.who })
+            s.talk = { ...talkDef, i: 0 }
+            s.events.push({ e: 'talkStart', who: talkDef.who })
             s.prevA = inp.a
             return drain(s)
         }
@@ -395,6 +415,18 @@ export function step(s, inp) {
         s.events.push({ e: 'bomb' })
     }
     s.prevB = inp.b
+
+    // #11245: the bow — C fires an arrow while Link carries BOTH the bow and
+    // arrows; the original charges one rupee per shot. The arrow is a real
+    // projectile (2 damage, same as a bomb), wall-blocked, and never hurts
+    // Link — the shots loop's arrow branch owns that law.
+    if (inp.c && !s.prevC && s.flags.bow && s.flags.arrows && s.rupees >= CFG.arrowCost && scr.kind !== 'shop') {
+        s.rupees -= CFG.arrowCost; s.ledger.rupeeSpent += CFG.arrowCost
+        const [dx, dy] = DIRV[s.dir]
+        s.shots.push({ kind: 'arrow', x: s.px + 8 + dx * 10, y: s.py + 10 + dy * 10, vx: dx * 2.2, vy: dy * 2.2, dmg: CFG.arrowDmg })
+        s.events.push({ e: 'bowshot' })
+    }
+    s.prevC = inp.c
     if (s.bomb) {
         s.bomb.t++
         if (s.bomb.t >= CFG.bombFuse) {
@@ -444,6 +476,7 @@ export function step(s, inp) {
             s.flags.sword = true
             s.flags.swordTier = pl.tier
             s.gotT = 90
+            s.gotWhat = 'sword' // #11245: the banner names the gift — a bow taken earlier must not re-banner
             s.events.push({ e: 'give', what: GIVE_WHAT[pl.tier] })
         }
     }
@@ -452,6 +485,13 @@ export function step(s, inp) {
     const cc = Math.floor((s.px + 8) / TILE); const cr = Math.floor((s.py + 10) / TILE)
     if (scr.kind === 'dungeon' && at(scr, cc, cr) === 'F' && !s.flags.triforce) {
         s.flags.triforce = true; s.end = 'win'; s.events.push({ e: 'triforce' })
+        return drain(s)
+    }
+    // #11245: the bow cache — the D1W annex's V tile, walk-over pickup like
+    // the sword shrines. The original hides it under a push-block staircase
+    // in Level-1's secret room; this port sets it in the open annex (README).
+    if (scr.kind === 'dungeon' && at(scr, cc, cr) === 'V' && !s.flags.bow) {
+        s.flags.bow = true; s.gotT = 90; s.gotWhat = 'bow'; s.events.push({ e: 'give', what: 'bow' })
         return drain(s)
     }
     if (at(scr, cc, cr) === 'C' && scr.cave) { startWipe(s, scr.cave.to, 6, 8, 'down', 'cave'); return drain(s) }
@@ -494,6 +534,23 @@ export function step(s, inp) {
         const q = s.shots[i]
         q.x += q.vx; q.y += q.vy
         if (solid(s, q.x, q.y) || q.x < -8 || q.x > W + 8 || q.y < -8 || q.y > PLAY_H + 8) { s.shots.splice(i, 1); continue }
+        if (q.kind === 'arrow') {
+            // #11245: the arrow's law — it hurts monsters, never Link (the
+            // Link-hit branch below is enemy-fire only). One enemy per arrow,
+            // 2 damage like a bomb, and Aquamentus books a bossHit.
+            for (let j = s.enemies.length - 1; j >= 0; j--) {
+                const e = s.enemies[j]
+                if (Math.abs(q.x - (e.x + 8)) < 9 && Math.abs(q.y - (e.y + 8)) < 10) {
+                    e.hp -= q.dmg
+                    if (e.type === 'aquamentus') s.ledger.bossHits++
+                    s.events.push({ e: 'ehit', x: e.x, y: e.y })
+                    if (e.hp <= 0) killEnemy(s, e, j)
+                    s.shots.splice(i, 1)
+                    break
+                }
+            }
+            continue
+        }
         if (Math.abs(q.x - (s.px + 8)) < 10 && Math.abs(q.y - (s.py + 10)) < 12) {
             // #11266: no face-block. The 1986 cabinet has none for a
             // shieldless Link — the port carries no shield item — so a rock

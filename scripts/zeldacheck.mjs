@@ -177,6 +177,10 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
     const stated = line != null ? Number((line.match(/(\d+)/) || [])[1]) : NaN
     const g = makeGame()
     ok(line != null && stated === g.price, `the shopkeeper's sign (${line}) is the price the sim charges (${g.price})`)
+    // #11245: the arrow trade signs its own price — same law, second shelf.
+    const line2 = INTERIORS.SHOP.talk2.lines.find((l) => /RUPEES/.test(l))
+    const stated2 = line2 != null ? Number((line2.match(/(\d+)/) || [])[1]) : NaN
+    ok(line2 != null && stated2 === g.arrowPrice, `the arrow sign (${line2}) is the price the sim charges (${g.arrowPrice})`)
 }
 
 // ---- 0. readability overlay (#4250 art pass) ──────────────────────────────
@@ -527,6 +531,214 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
         ok(idxSrc.includes('SWORD_PLACES') && idxSrc.includes('drawSwordShrine'), 'the renderer draws the world shrines from the sim table')
         ok(idxSrc.includes('BLADE[s.flags.swordTier]'), 'the swing and the celebration tint by tier')
         ok(idxSrc.includes("SWORD_NAME[s.flags.swordTier]"), 'the HUD row names the blade you carry')
+    }
+}
+
+// ---- 13. bow & arrows: the hidden cache, the trade, the shot (#11245) ------
+// Quest-1 law (websearch-verified): the bow hides in Level-1's secret room;
+// arrows are a one-time 80-rupee shop trade and then cost one rupee per shot;
+// Aquamentus falls to "2 bombs, 3 arrows" — so an arrow hits for 2, a bomb's
+// damage, and the boss (6 hp) dies to exactly three. This port sets the bow in
+// the open D1W annex (the push-block staircase is a fidelity deviation the
+// README owns) and the merchant trades in sequence; the laws below are the
+// port's, pinned so the next edit cannot drift them.
+{
+    const goto = (s, id, c, r) => { s.trans = { t: 0, kind: 'wipe', to: id, c, r, dir: 'up' }; for (let i = 0; i < 40; i++) step(s, {}) }
+    const arrowsIn = (s) => s.shots.filter((q) => q.kind === 'arrow').length
+
+    // (a) the map side: the pedestal tile stands on the annex's open corridor
+    {
+        const d1w = screenOf('D1W')
+        ok(d1w.rows[4][8] === 'V', "D1W row 4 carries the V pedestal (the cache's tile)")
+        ok(!isWall(d1w.rows[4][8], 'dungeon'), 'the V tile is walkable — the pedestal is set in the open, not behind a push-block')
+        ok(d1w.rows[4].slice(2, 15).split('').every((ch) => !isWall(ch, 'dungeon')), 'the annex corridor is open end to end — the landing column reaches the pedestal on foot')
+    }
+
+    // (b) the walk-over pickup: real wipe in, real walk east, one give event
+    {
+        const s = makeGame()
+        goto(s, 'D1W', 1, 4)
+        ok(s.scr === 'D1W', 'the wipe lands in the annex')
+        let got = false
+        for (let i = 0; i < 250 && !got; i++) {
+            s.enemies.length = 0 // the proof is the pedestal, not the cast
+            const ev = step(s, { r: true })
+            if (s.flags.bow) { got = true; ok(ev.some((e) => e.e === 'give' && e.what === 'bow'), 'the pedestal pays a give/bow event') }
+        }
+        ok(got, 'walking east over the V tile takes the bow')
+        ok(s.gotWhat === 'bow' && s.gotT > 0, 'the banner names the bow (gotWhat), not the sword')
+        const ev2 = step(s, { r: true })
+        ok(!ev2.some((e) => e.e === 'give'), 'the empty pedestal pays nothing twice')
+    }
+
+    // (c) the trade: bombs first, then arrows at the spoken 80, then the counter closes
+    {
+        const s = makeGame()
+        s.rupees = 200
+        goto(s, 'SHOP', 5, 2)
+        s.px = 88; s.py = 50 // standing at the counter (merchant cell 6,3)
+        s.enemies.length = 0; s.shots.length = 0
+        step(s, {})
+        ok(s.talk && s.talk.gives === 'buy', 'the merchant opens with the bomb trade')
+        step(s, { a: true }); step(s, {}); step(s, { a: true })
+        ok(s.rupees === 192 && s.bombs === 4 && s.flags.bought, 'the bomb trade charges 8 and pays 4 bombs')
+        ok(s.ledger.rupeeSpent === 8, 'the bomb trade books its rupees')
+        ok(s.talk === null, 'the bomb trade closes the talk')
+        step(s, {})
+        ok(s.talk && s.talk.gives === 'arrows', 'with bombs bought the merchant offers the arrows')
+        step(s, { a: true }); step(s, {}); step(s, { a: true })
+        ok(s.rupees === 112 && s.flags.arrows, 'the arrow trade charges the spoken 80 and flags the arrows')
+        ok(s.ledger.rupeeSpent === 88, 'both trades book 88 rupees')
+        step(s, {})
+        ok(s.talk === null, 'with both trades done the counter closes')
+        s.px = 200; step(s, {}); s.px = 88; s.py = 50; step(s, {})
+        ok(s.talk === null, 'walking back to a closed counter opens nothing')
+    }
+
+    // (d) the refused trade: a poor player hears the price, keeps the rupees,
+    //     and gets a beat of silence (cool) before the merchant can speak again
+    {
+        const s = makeGame()
+        s.rupees = 5
+        goto(s, 'SHOP', 5, 2)
+        s.px = 88; s.py = 50
+        step(s, {})
+        ok(s.talk && s.talk.gives === 'buy', 'the merchant still opens on the bomb trade')
+        step(s, { a: true }) // line 1 of 2
+        step(s, {})          // release
+        const ev = step(s, { a: true }) // line 2 — the purse cannot pay
+        ok(ev.some((e) => e.e === 'buyfail'), 'refusing to pay files a buyfail')
+        ok(s.rupees === 5 && s.bombs === 0, 'the refused trade charges nothing')
+        ok(s.cool === 45 && s.talk === null, 'the refusal shuts the talk for the 45-tick beat')
+        for (let i = 0; i < 10; i++) step(s, {})
+        ok(s.cool === 35, 'the beat counts down')
+        // and the arrow shelf refuses the same way when the purse is light
+        s.flags.bought = true; s.cool = 0
+        step(s, {})
+        ok(s.talk && s.talk.gives === 'arrows', 'bought bombs, poor purse: the arrow trade opens')
+        step(s, { a: true }); step(s, {}); step(s, { a: true })
+        ok(!s.flags.arrows && s.rupees === 5, 'the arrow trade refuses the poor purse too')
+    }
+
+    // (e) the shot: C fires only with bow AND arrows AND a rupee, spends one,
+    //     and never re-fires while C is held (edge-triggered like the sword)
+    {
+        const s = makeGame()
+        goto(s, 'D1W', 1, 4)
+        s.flags.bow = true; s.flags.arrows = true; s.rupees = 5
+        s.px = 68; s.py = 68; s.dir = 'right'
+        s.enemies.length = 0; s.shots.length = 0; s.items.length = 0
+        const ev1 = step(s, { c: true })
+        ok(arrowsIn(s) === 1 && s.rupees === 4, 'the first C spends one rupee and flies one arrow')
+        ok(ev1.some((e) => e.e === 'bowshot'), 'the shot sings a bowshot')
+        ok(Math.abs(s.shots[0].x - 88.2) < 0.01 && s.shots[0].y === 78, 'the arrow flies east at 2.2 on Link\'s rail')
+        step(s, { c: true })
+        ok(arrowsIn(s) === 1 && s.rupees === 4, 'holding C does not re-fire')
+        step(s, {})
+        step(s, { c: true })
+        ok(arrowsIn(s) === 2 && s.rupees === 3, 'release and press again: a second rupee, a second arrow')
+        ok(s.ledger.rupeeSpent === 2, 'the shots book their rupees')
+    }
+
+    // (f) the holds: no bow, no arrows, no rupees, or a shop counter — no shot
+    {
+        const s = makeGame()
+        goto(s, 'D1W', 1, 4)
+        s.px = 68; s.py = 68; s.dir = 'right'
+        s.enemies.length = 0; s.shots.length = 0
+        s.rupees = 5
+        step(s, { c: true })
+        ok(arrowsIn(s) === 0 && s.rupees === 5, 'without the bow the C is inert')
+        step(s, {}); s.flags.bow = true
+        step(s, { c: true })
+        ok(arrowsIn(s) === 0 && s.rupees === 5, 'the bow without arrows holds fire — the original\'s law')
+        step(s, {}); s.flags.arrows = true; s.rupees = 0
+        step(s, { c: true })
+        ok(arrowsIn(s) === 0 && s.rupees === 0, 'an empty purse holds the bow')
+        const t = makeGame()
+        goto(t, 'SHOP', 5, 2)
+        t.flags.bow = true; t.flags.arrows = true; t.rupees = 5; t.dir = 'right'
+        t.enemies.length = 0; t.shots.length = 0
+        step(t, { c: true })
+        ok(arrowsIn(t) === 0 && t.rupees === 5, 'the shop counter refuses the shot')
+    }
+
+    // (g) the arrow's wall law: it dies on masonry, not on the map's edge —
+    //     the annex's west wall sits at x<16 (tick ~23), the edge at x<-8
+    //     (tick ~34); dying at 26 proves the wall, not the bounds
+    {
+        const s = makeGame()
+        goto(s, 'D1W', 1, 4)
+        s.flags.bow = true; s.flags.arrows = true; s.rupees = 5
+        s.px = 68; s.py = 68; s.dir = 'left'
+        s.enemies.length = 0; s.shots.length = 0
+        step(s, { c: true })
+        for (let i = 0; i < 18; i++) step(s, {})
+        ok(arrowsIn(s) === 1, 'the arrow still flies over the open floor at tick 18')
+        for (let i = 0; i < 8; i++) step(s, {})
+        ok(arrowsIn(s) === 0, 'the arrow dies on the west wall (tick ~23), well before the map edge')
+    }
+
+    // (h) the arrow's damage law: 2 — a blue octorok (2 hp) dies to one arrow;
+    //     a 1-damage arrow would leave it breathing. Manual placement: the
+    //     enemy AI runs before the shots loop, so the arrow starts at the
+    //     enemy's center and the step's drift (<= spd) stays inside the hit box.
+    {
+        const s = makeGame()
+        goto(s, 'D1W', 1, 4)
+        s.enemies.length = 0; s.shots.length = 0; s.items.length = 0
+        s.enemies.push({ type: 'blueoc', i: 1, x: 128, y: 128, hp: 2, t: 0, dir: 'left', kx: 0, ky: 0, state: 0, t0: 0, dx: 0, dy: 0 })
+        s.shots.push({ kind: 'arrow', x: 136, y: 136, vx: 0, vy: 0, dmg: 2 })
+        const ev = step(s, {})
+        ok(ev.some((e) => e.e === 'ehit'), 'the arrow reports an ehit')
+        ok(!s.enemies.some((e) => e.type === 'blueoc') && s.ledger.kills.blueoc === 1, 'two damage kills the 2-hp octorok in one arrow')
+        ok(arrowsIn(s) === 0, 'one enemy per arrow — the shot is spent')
+    }
+
+    // (i) the fidelity number: Aquamentus (6 hp) falls to exactly three
+    //     arrows. The boss's y is sin-driven and rewritten every tick, so the
+    //     test owns the clock: s.tick = 97 makes step()'s tick 98 land the
+    //     sine at its floor (y ~= 140, center ~= 148) — the arrow waits there.
+    //     Link stands 112px away: the boss's contact bite cannot reach him,
+    //     and the arrows must not either — hearts are pinned throughout.
+    {
+        const s = makeGame()
+        goto(s, 'D1W', 1, 4)
+        s.enemies.length = 0; s.shots.length = 0; s.items.length = 0
+        s.enemies.push({ type: 'aquamentus', i: 0, x: 128, y: 88, hp: 6, t: 0, dir: 'left', kx: 0, ky: 0, state: 0, t0: 0, dx: 0, dy: 0 })
+        const hearts0 = s.hearts
+        const hpAfter = []
+        for (let hit = 0; hit < 3; hit++) {
+            s.tick = 97
+            s.shots.push({ kind: 'arrow', x: 136, y: 148, vx: 0, vy: 0, dmg: 2 })
+            const ev = step(s, {})
+            ok(ev.some((e) => e.e === 'ehit'), `arrow ${hit + 1} reports an ehit`)
+            const boss = s.enemies.find((e) => e.type === 'aquamentus')
+            hpAfter.push(boss ? boss.hp : 0)
+            ok(s.ledger.bossHits === hit + 1, `arrow ${hit + 1} books a bossHit`)
+        }
+        ok(hpAfter[0] === 4 && hpAfter[1] === 2 && hpAfter[2] === 0, '6 hp falls 2 at a time: 4, 2, dead')
+        ok(!s.enemies.some((e) => e.type === 'aquamentus'), 'the third arrow kills Aquamentus')
+        ok(s.flags.bossDead && s.ledger.kills.aquamentus === 1, 'the kill flags the boss down and books it')
+        ok(s.hearts === hearts0, 'no arrow ever hurt Link — the shot\'s law holds through the whole fight')
+    }
+
+    // (j) the determinism pin: the bow and the arrows join the hash — two
+    //     runs differing only in a flag must not collide
+    {
+        const a = makeGame()
+        const b = makeGame(); b.flags.bow = true
+        const c = makeGame(); c.flags.arrows = true
+        ok(stateHash(a) !== stateHash(b), 'the bow flag hashes')
+        ok(stateHash(a) !== stateHash(c), 'the arrows flag hashes')
+    }
+
+    // (k) the pad and the banner — source pins (the sim cannot see the DOM)
+    {
+        const idxSrc = readFileSync(join(HERE, '..', 'src', 'games', 'Zelda', 'index.jsx'), 'utf8')
+        ok(idxSrc.includes('thirdAction'), 'the pad carries a third action (C/ARROW) for the bow')
+        ok(idxSrc.includes('gotWhat'), 'the banner reads the gift it names')
+        ok(idxSrc.includes('drawBowIcon'), 'the HUD draws the bow in the item slot')
     }
 }
 

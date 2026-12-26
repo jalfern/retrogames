@@ -191,7 +191,7 @@ player-visible gaps; the top one was **built the same session**.
   zeldacheck §1b pins the mirror-pair contract for every overworld edge (A→B
   in direction d ⇒ B's opposite edge says `.to === A`) — the §1 span check
   alone could prove a return edge existed, never that it pointed back.
-- **No items beyond sword, bombs and keys.** No bow/arrows, candle, raft,
+- **No items beyond sword, bombs, keys, bow and arrows.** No candle, raft,
   recorder, ladder or boomerang; keys are the small key only (#11282) — no
   big key, no master key, and Level 1's second hall is still gated by the
   push-block switch alone.
@@ -205,6 +205,28 @@ player-visible gaps; the top one was **built the same session**.
     The HUD glyph, the swing and the sword-get celebration all wear the
     tier's palette (wooden steel / white / pale blue). zeldacheck §10 pins
     the damage math, both pickups, the no-downgrade rule and the hash.
+  - ~~No bow/arrows.~~ — **CLOSED (#11245):** the bow exists. The cabinet
+    hides it in Level-1's secret underground room (push-block staircase →
+    descent → a keese compartment); this port sets it as a walk-over
+    pedestal (tile `V` at (8,4)) in the open D1W annex — the same
+    optional-content law as the key annex (§12 proves the corridor reaches
+    it on foot), and the staircase is a fidelity deviation this port owns.
+    Arrows follow the cabinet's economy: a one-time 80-rupee trade at the
+    bomb shop, then one rupee per shot. The merchant trades in sequence —
+    bombs first, then arrows, the counter closing once both are done (the
+    original's menu shows both goods at once; a refused trade buys a
+    45-tick beat of silence so a broke player can walk away). The bow
+    alone does not fire: C/ARROW — the pad's third action, the
+    CapsuleChain precedent, no subscreen in this port — shoots only with
+    bow AND arrows AND a rupee in purse. An arrow hits for 2, a bomb's
+    damage, so Aquamentus (6 hp) falls to exactly three arrows — the
+    fidelity record's "2 bombs, 3 arrows" — and the shot never hurts Link,
+    one enemy per arrow, walls stop it. No arrow pickups exist anywhere
+    (the original has none: arrows are a purchase plus a per-shot rupee).
+    zeldacheck §13 proves the loop headless (pedestal walk, sequential
+    trade, refused trades, fire/hold/hold-fire, wall-vs-edge death, the
+    damage math, the three-arrow boss kill, the hash) and §6b pins the
+    spoken "80 RUPEES" sign to the price the sim charges.
 - ~~No music.~~ — **CLOSED (#11245 gap 6):** two ORIGINAL beds composed for
   this build now play through AudioController's MUSIC table — a pastoral
   A-minor overworld wander (step 0.15) for the surface and the safe caves,
