@@ -1292,7 +1292,17 @@ export function spraySpawn(sp, x, y, z, count, spread, up, isWake, life = 0, eve
             sp.vel[i * 3 + 1] = up * (0.6 + Math.random() * 0.9)
             sp.vel[i * 3 + 2] = (Math.random() - 0.5) * 3.4
         }
-        sp.life[i] = life > 0 ? life * (0.7 + Math.random() * 0.6) : (isWake ? 1.6 : 0.55 + Math.random() * 0.3)
+        if (isWake) {
+            // #11565 scout round 24 (slot d): the wake-arm ticks kept the full
+            // isotropic jitter AND a 1.6 s life, so at cruise the foam read as
+            // loose white ticks scattered over the whole V — confetti on the
+            // water the player reads for kickers and gates, worst at phone
+            // size. The ribbon (#3368) owns the streak; the ticks only texture
+            // it, so they stay on their arm and die close to the hull.
+            sp.vel[i * 3] *= 0.45
+            sp.vel[i * 3 + 2] *= 0.45
+        }
+        sp.life[i] = life > 0 ? life * (0.7 + Math.random() * 0.6) : (isWake ? 0.75 : 0.55 + Math.random() * 0.3)
         sp.wake[i] = isWake ? 1 : 0
     }
 }
