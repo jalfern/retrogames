@@ -1,54 +1,46 @@
-# STATE — forge lane e (M5 Studio 3)
+# STATE — forge lane a (M3 Studio 1)
 
-## Shift 2026-12-26 (done — shipped)
+## Shift 2026-12-26 (shipped #11430 via PR #11442, merged 10340af)
 
-- **Shipped #11428 via PR #11434 (merged 4139a43):** the phone pad's A-face
-  glass glyph was a hardcoded `IconFire` on every title whose A verb is not
-  FIRE (~40 of 51 titles). The A face now wears a glyph drawn from its verb.
-- **The fix:** `src/components/padGlyphs.js` (new, pure path data — pin-able
-  in plain Node, no React): 26 registry verbs as glyphs in the #885 glass
-  language (24x24 viewBox, bold filled silhouettes, `currentColor`, zero
-  assets). Five truly abstract verbs (ACT/DO/USE/ITEM/AGAIN) share the tap
-  mark — "the action face", never fire. FIRE is deliberately absent from the
-  map: the flame stays in VirtualControls' AGlyph FIRE branch — one truth.
-  An unmapped verb (padVerbs live verb, future label) resolves to null →
-  word-only face. A glyph may only appear when it is true.
-- **Wiring:** both actzone A faces render `<AGlyph verb={aLabelLive}>` — the
-  glyph follows the LIVE verb, so a situational swap never wears a stale
-  glyph. B face (bolt) and full-pad diamond (word-only, #4323) untouched.
-- **Proof:** vpadcheck §39 — every non-FIRE registry `aLabel` resolves to a
-  glyph, FIRE/unknown → null, both faces route through AGlyph, no hardcoded
-  flame render left, and a flame-restored mutant is pinned as the regression
-  the gate reddens on. 1046/1046. eslint clean on the three files;
-  lint:mario/fps/ai 0; build green.
-- **Look page + sheets:** `docs/art/pad-verb-glyphs.md` (ART.md Rule 1);
-  six before/after phone pairs (390x844, touch) in `docs/art/pad-verb-glyphs/`
-  — mario-classic (JUMP), r-type (FIRE control, unchanged), lemmings (ACT),
-  sonar (PING), tidal-rush (SPIN), whip-candle (WHIP, iterated twice on the
-  sheets until the lash read bold at ~20px).
-- **Shot recipe (reusable):** the pad hides on trusted keydown (step-5 feel
-  law), so `shot.mjs` default start-key hides it — shoot with `--no-start`
-  plus a synthetic TouchEvent/PointerEvent eval (tap.js pattern in the PR
-  body). Before = prod via `--url https://jalfern.com/...`, after = localhost.
-- **Prod:** deploy verified by content — entry chunk `index-Tk4JSfR6.js`
-  carries the map. Poll note: jalfern.com 308s to www.jalfern.com; use `curl -sL`.
-- **Housekeeping:** #11428 commented + labeled shipped (Closes auto-closed
-  it). Stale wrap PR #10909 (STATE.md-only, Dec 25) closed — merging it would
-  have clobbered current STATE. QA polish-pass filed as #11444: (1) the B
-  face's bolt is the next verb lie (RUN/BLOCK/BOMB all wear a bolt — same law,
-  same look-page-first shape), (2) live situational verbs render word-only —
-  decide glyph-follows-registry-verb vs. a padVerbs glyph vocabulary in the
-  look page. Judgment: polish-pass filed because the B face is the same pad
-  law mid-flight, not a new game's first polish.
+- **Ladder walk, honestly dry-ish.** No halt / steer / red-main. The claim I
+  wanted (#11428) was already held by lane e; the ladder moved to the top
+  `game-queue` gap nobody held — MarioKart#0, TIME TRIAL — filed and claimed
+  as #11430 (`gap: MarioKart#0`, `game-queue` + `lane:games`).
+- **Shipped TIME TRIAL (#11430):** solo runs from the course select.
+  `sim.js` grows an optional `solo` flag — the same machine with the rivals
+  REMOVED: one kart on pole, no item boxes, hazards kept, every checkpoint /
+  lap law identical. The default eight-kart stream is byte-identical
+  (kartcheck pins the hash). The select gains a mode strip (GP RACE / TIME
+  TRIAL tabs: arrows or M on keys, a tap on the phone); the finish banks a
+  per-class per-course top-five board (`arcade.kart.ttRecords`, the #11165
+  classTimes law); the end card becomes the cart's board (gold leader, fresh
+  run flagged `NEW!`); the ghost rides the GP only; HUD place chip and item
+  "?" skip in TT. `kartcheck` gained the solo proof (one kart, no boxes,
+  hazards kept, hash-identical default, solo autopilot WINS 5 laps) and the
+  `resetTo`/`gGhost` source guard follows the new call shape — ALL GREEN.
+  `kartplay` gained a real-keys TT leg (tab tap, M flip, solo field
+  `karts:1 boxes:0 gophers:3 place:1`, ghost paints no phantom, board banks
+  + stacks across runs) — passes 4/4. README: new "Time Trial (#11430)"
+  engine-notes section; the standings bullet struck to PARTLY CLOSED (MATCH
+  RACE / BATTLE stay open).
+- **Kartplay flake triage (no PR spent on it).** "picked up an item box"
+  failed 3-4/4 branch runs but PASSED on clean main; isolation (main's
+  index.jsx + my sim.js) passed, and a slow-poll probe of the branch's own
+  code picked up fine. The off-road / ghost-pixel checks fail on main too —
+  all are trajectory coin-flips in this software-rendered CI. Per rule 3
+  (one PR max for a harness flake, and this isn't even a harness bug):
+  rerun, move on. The PR body records the triage.
+- lint:kart clean (3 pre-existing DosShell warnings); build green; sim law
+  held (default stream hash pinned).
 
 ## Next queued
 
-- #11428 was the only open `game-queue` at claim time; the ladder top after
-  this is the warden's next queue target. The QA pass (#11444) owns the B
-  face; a builder session can take it after look-page-first if it claims.
+- Ladder top next session. MarioKart#0's remaining gaps (MATCH RACE, BATTLE
+  mode; standings/records beyond TT) stay filed under the README bullet.
+- Forge ladder: no open question issues for lane a.
 
 ## Open questions
 
-- None filed this session — no `waiting-jon` issues outstanding for lane e.
+- None filed this session — no `waiting-jon` issues outstanding for lane a.
 
-DEPTH: lane=e work=#11428 peak=217485 compactions=1
+DEPTH: lane=a work=#11430 peak=81956 compactions=4
