@@ -277,6 +277,16 @@ the park and every trick name are ours.
   low sun, the jambs worn pale by a generation of boards passing through, the
   quad's gold opening on the far side. The reference set's continuous-line bar
   (a gap through a window) answered in the campus's own architecture.
+- **The east ring wears the city (#11618):** the bound is not a bare curb —
+  one row of the campus' own academy brick and stone (the rim materials, the
+  late-afternoon palette) sits on the curb line at the east bound, on the
+  city-floor side of it: stone caps, glass bands on the west faces catching
+  the low sun, the row's silhouette varied but always under the wall's 4 m
+  line, lamp standards behind it (two inside the gate's sight cone, framing
+  the threshold). The forward view through the gate reads as the city edge the
+  campus opens onto, and the horizon bank stays beyond at x 676+ (the #11599
+  x 634 lesson — nothing looms over the gate). Presentation only: the sim
+  never sees a byte.
 - **What it must not look like:** SSX (snow fields and wide fast lines — the
   campus is a built civic ground of tight blocks) and TIDAL RUSH (water and
   sunset gloss — the campus is dry brick and lawn, no water anywhere). Within
@@ -17828,6 +17838,19 @@ a tap seats a card, the pad renders — zero page errors on every leg):
   (scout scratch, slot d). **What the pair does not fix, named:** the east
   boundary's curb ring still reads bare where the line faces it — the skyline
   stands behind it, not on it; wearing that ring is its own slice.
+- **SHIPPED (#11618, this slice): the east ring wears the city.** Round 14's
+  named residual is fixed: one row of the campus' own academy brick and stone —
+  the rim materials in the late-afternoon palette — seated ON the curb line at
+  the east bound (PARK13_BOUND 624), on the city-floor side of it so the
+  rider's clamp and the gate's gap (the line's ridden strip) stay clear; stone
+  caps, glass bands on the west faces catching the low sun, the silhouette
+  varied but under the wall's 4 m line, lamp standards behind the row (two
+  inside the gate's sight cone, framing the threshold). The drop-in frame's
+  forward view through the gate now reads as the city edge the campus opens
+  onto — the ring wears the city, not just the space behind it — and the
+  horizon bank stays at x 676+. Presentation only (#11352 law): the sim never
+  sees a byte, grindcheck's pin set is identical before and after; the
+  before/after pair at 1280x720 (slot c scratch, 2026-12-26).
 - **OPEN (#11600): THE BATHS' sparseness, re-asked.** Round 12 (2026-12-25)
   named the tank's bare plain and left it unfiled; this round rode it again and
   confirmed with a frame: three cone trees, one salmon tower, a washed sky, no
