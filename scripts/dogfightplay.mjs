@@ -379,6 +379,29 @@ async function main() {
     r.check('the phone-portrait HUD clips nothing and stacks clear of the pill and of each other (#11230 gap 2)',
         geoPhone.pillHits.length === 0 && geoPhone.boxHits.length === 0 && geoPhone.clipped.length === 0,
         `pill=${geoPhone.pillHits} boxes=${geoPhone.boxHits} clip=${geoPhone.clipped}`)
+    // #11230 gap 3 — the steering half must own a well at rest: the FLOAT
+    // stick owns the left half of the screen and paints nothing until a
+    // thumb lands, and the dawn palette hides it. The well must be present,
+    // anchor-sized, in the left half, and pointer-events-none so it can
+    // never eat the drag that was already honest.
+    // The pad hides on the first trusted keydown (#290 feel law) and the
+    // harness started the sortie with a real ArrowRight — so restore it the
+    // way a phone pilot does, with a touch, on empty right-half canvas
+    // (clear of the face chips and the left-half stick zone).
+    await phone.touchscreen.tap(345, 500)
+    await sleep(150)
+    const well = await phone.evaluate(() => {
+        const el = document.querySelector('[data-stick-well="1"]')
+        if (!el) return { present: false }
+        const b = el.getBoundingClientRect()
+        return {
+            present: true, w: Math.round(b.width), h: Math.round(b.height),
+            leftHalf: b.x + b.width / 2 < innerWidth / 2,
+            passthrough: getComputedStyle(el).pointerEvents === 'none',
+        }
+    })
+    r.check('the phone steering half owns a well at rest (#11230 gap 3)',
+        well.present && well.w >= 100 && well.leftHalf && well.passthrough, JSON.stringify(well))
     await phone.close()
 
     await page.screenshot({ path: 'scripts/.shots/dog-final.png' })
