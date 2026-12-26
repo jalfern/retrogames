@@ -177,7 +177,11 @@ export const VERB_GLYPH_PATHS = {
 }
 
 // Synonyms wear their head verb's shape — one truth per silhouette (#11444).
-const SYNONYMS = { TOSS: 'THROW', FAST: 'BOOST', SPEED: 'BOOST' }
+// #11468: TURN R turns like ROTATE — the loop arrow is the shape of turning
+// (docs/art/pad-verb-glyphs.md: it serves both spellings of turning), and the
+// word carries the direction. TURN L stays word-only by the #11444 law: an
+// unmapped verb goes word-only rather than wear a shape it did not earn.
+const SYNONYMS = { TOSS: 'THROW', FAST: 'BOOST', SPEED: 'BOOST', 'TURN R': 'ROTATE' }
 
 // The glyph for a verb: an array of SVG path strings, or null when the verb
 // has no honest glyph (FIRE keeps its flame in VirtualControls; an unmapped
