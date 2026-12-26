@@ -347,8 +347,20 @@ export function parseGaps(md) {
     // names the ladder item it built from), and the #961 anchor law stands:
     // "built from a ladder item" with no hash names nothing and stays a gap
     // (neverbudrycheck pins both edges and the real Round 33 bullet).
+    // #11394 (the eighteenth shape) added two laws off one measured receipt:
+    // Dogfight's shipped steering fix records itself as
+    // `**~~…~~** Fixed (#11230 gap 3, QA lane studio, 2026-12-26): …` — the
+    // bold wrapper defeats the leading-`~~` strikethrough law, and the
+    // word-then-paren-hash `Fixed (#N` form matches no claim law (the paren
+    // family had CLOSED/SHIPPED only, the "by" law demands its preposition,
+    // the colon law demands `FIXED:`). Slot b's never-dry kick answered
+    // `KICK WWI DOGFIGHT 0 weak` on 2026-12-26 — a free lane aimed at closed
+    // work. The two laws below are that measured idiom; the #961 anchor law
+    // still guards both (a struck bullet needs no anchor — struck means
+    // resolved — but "fixed" with no `(#N` names nothing and stays a gap).
     return out.filter((g) => !/CLOSED by #\d+/i.test(g) && !/CLOSED \(#\d+/i.test(g)
         && !/SHIPPED \(#\d+/i.test(g)
+        && !/\bFIXED \(#\d+/i.test(g)
         && !/\bbuilt from (?:the )?#\d+/i.test(g.slice(0, 400))
         && !/BUILT(?:\s+[A-Za-z][A-Za-z0-9'’-]*){0,4}\s*\(#[0-9]+/i.test(g)
         && !(/\bBUILT (?:this|the same) (?:session|PR|pass)\b/i.test(g) && /#\d+/.test(g))
@@ -363,7 +375,10 @@ export function parseGaps(md) {
         && !/\bfound:\s*0\s*\.?\s*\*{2}/i.test(g.slice(0, 400))
         && !/\*\*BLOCKED\*\*/.test(g) && !/\*\*DISCLAIMER\*\*/.test(g)
         && !/Restored (in|by)( the)? #\d+/i.test(g)
-        && !/^~~/.test(g.trim()))
+        // #11394: struck means resolved even when the markup bold-wraps the
+        // strike (`**~~title~~**` — the measured Dogfight receipt shape); the
+        // leading-`~~` test alone missed the bold prefix.
+        && !/^\*{0,2}~~/.test(g.trim()))
 }
 
 // The #9710 sweep's claim law (gapclosurecheck consumes it here so the picker
