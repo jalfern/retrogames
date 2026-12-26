@@ -200,9 +200,12 @@ player-visible gaps; the top one was **built the same session**.
 - **The attract is a frozen frame.** A dimmed still of the START screen
   with a shimmer and the blinking PRESS ANY KEY — no title art, no
   gameplay demo.
-- **SOUTH SHORE's dog is not an original enemy.** A charging `dog`
-  patrols the south shore; The Legend of Zelda (NES, 1986) has no such
-  enemy.
+- ~~SOUTH SHORE's dog is not an original enemy.~~ — **CLOSED (#11245):**
+  The charging `dog` was the port's own invention — The Legend of Zelda
+  (NES, 1986) has no such enemy. SOUTH SHORE now fields an octorok on the
+  same tile, the cabinet's shore enemy (the cast already stacked a blue
+  octorok and a moblin); the dog's stat row, charge behavior and palette
+  entries are removed with it.
 
 Ruled out by play, not filed: phone face chips — trusted CDP touch with a
 human-length hold fires both (B: bombs 4→3 and the blast after the fuse;

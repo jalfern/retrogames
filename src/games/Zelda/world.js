@@ -268,7 +268,9 @@ export const SCREENS = {
         up: { to: '2,1', cols: [3, 10] },
         left: { to: '1,2', rows: [4, 8] },
         enemies: [
-            { type: 'dog', x: 12, y: 1, i: 0 },
+            // #11245: the charging `dog` was the port's own invention — the
+            // 1986 cabinet has no such enemy; an octorok patrols here instead.
+            { type: 'octorok', x: 12, y: 1, i: 0 },
             { type: 'blueoc', x: 3, y: 7, i: 1 },
             { type: 'moblin', x: 9, y: 9, i: 2 },
             { type: 'rupee', x: 8, y: 10, worth: 1 },
