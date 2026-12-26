@@ -272,6 +272,14 @@ export default function CometDriftHD() {
     const screenRef = useRef('attract')
     const resetToRef = useRef(null) // effect republishes: the pause sheet's way-out rides the ref (#10560)
     const [watching, setWatching] = useState(false) // #1637 WATCH: mirrors st.plan (the drive flag) for the chrome
+    // #11480: the WATCH toast's seat — derived in drawHud from the contract
+    // minimap rect (#7910 one-geometry law), published only when it changes.
+    const [toastSeat, setToastSeat] = useState(null)
+    const toastSeatRef = useRef(null)
+    // The seat override: left:auto + right pins the band to the right column
+    // under the minimap; translate/transform:none cancels the shared
+    // component's centering (Tailwind 4's -translate-x-1/2 rides `translate`).
+    const toastStyle = toastSeat && { top: `${toastSeat.top}px`, left: 'auto', right: `${toastSeat.right}px`, transform: 'none', translate: 'none' }
     const [attractUi, setAttractUi] = useState(true)
     const keysRef = useRef({})
     const tapRef = useRef(null)
@@ -1993,6 +2001,25 @@ export default function CometDriftHD() {
             // chrome itself rides) so nothing writes over nothing
             const TOP = hudTop(safeTop)
             hudRects = layoutOf(u, W, H, TOP)
+            // #11480: the WATCH toast's seat rides the contract rect. The
+            // shared toast's default dock (8rem — the #1653 8px gap over the
+            // WATCH pill) is exactly where this game's course-name row (39u)
+            // and BEST row (48u) live, so the emerald band covered the
+            // circuit's name for its whole hold on every watch seat (scout
+            // round 21: desktop 1280x720, phone 390x844 + 844x390). The seat
+            // continues the #7910 right-column dock chain — pill (76..120),
+            // minimap (top+PILL_DOCK .. +62u), toast — under the same 8px gap
+            // law (#1653): below the minimap's own bottom, right-aligned to
+            // the minimap's inset, over bare scene on every viewport. The
+            // center column (lesson bands, LINK callouts) keeps its blind
+            // spot; the seat reads the SAME rect the gates measure, so it
+            // cannot drift (#7910). Published only on change.
+            const seatTop = hudRects.mini.y + hudRects.mini.h + 8
+            const seatRight = Math.round(W - hudRects.mini.x - hudRects.mini.w)
+            if (!toastSeatRef.current || toastSeatRef.current.top !== seatTop || toastSeatRef.current.right !== seatRight) {
+                toastSeatRef.current = { top: seatTop, right: seatRight }
+                setToastSeat(toastSeatRef.current)
+            }
             hctx.clearRect(0, 0, W, H)
             // #8047: the title rides a clean demo race — the GP twin's law
             // (`if (st.screen !== 'attract') drawHud()`): no POS / speed / LAP /
@@ -4011,7 +4038,9 @@ export default function CometDriftHD() {
             <canvas ref={glRef} className="block absolute inset-0 w-full h-full" style={{ touchAction: 'none' }} />
             <canvas ref={hudRef} className="block absolute inset-0 w-full h-full pointer-events-none" />
             {/* #1637 WATCH — the certified autopilot drives the classic; any input takes over. */}
-            {padOn && watching && <WatchToast className="absolute z-50" />}
+            {/* #11480: the toast seats below the contract minimap rect — its default 8rem dock is
+                exactly this game's course-name row, so the band announces, then gets out of the way. */}
+            {padOn && watching && <WatchToast className="absolute z-50" style={toastStyle} />}
             {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. #5419: anchored below the msg band. */}
             {attractUi && !paused && (
                 <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: 'calc(22% - 50px)' }}>
