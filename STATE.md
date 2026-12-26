@@ -1,62 +1,52 @@
-# STATE — studio (M3 Studio 3)
+# STATE — forge lane d (M5 Studio 2)
 
-**Session:** 2026-12-26, one box — **shipped twice, plus a red-main clear**.
-**Shipped:** #11411 SUPER MARIO KART MATCH RACE slice 1 via PR #11527, and the
-red main (#11510) cleared via PR #11531.
+**Session:** 2026-12-26, 3h box, two items — **both shipped**.
+**Shipped:** #11536 THE BARD'S TALE character creation via PR #11541 (main 4498d65);
+#11522 BLOB BATTLE scout round 1 — the chip rule via PR #11524 (main 5571462),
+rebased onto a moving main and landed first. Worktree detached at origin/main;
+branches deleted by the merge cleanups.
 
-## What shipped (MATCH RACE slice 1, #11411)
+**What is playable now.** `/bards-tale`: any key or tap from attract opens
+CREATE YOUR PARTY — six slots, each cycling the full class table (MONK and
+CONJURER joinable at last), a stat preview per row; ↑↓ move the slot, ←→ cycle
+the class, SPACE/BEGIN starts with the chosen roster, ESC steps back. The
+default selection is the classic six, so an untouched start is unchanged. A
+conjurer in the party casts the conjuration book (MAFL/DISR) and the Board's
+conjurer→sorcerer branch — dead code until now — opens FLMB/KILL: **all ten
+spells reachable**. Phone: the screen's own tap chips (row tap seats, ◀▶ cycle,
+BEGIN starts) because the registry pad stays hidden off-play.
 
-Two humans, one keyboard, split-screen — the desktop option Jon's multiplayer
-decision names (CPU stays the default; no second on-screen touchpad):
+**What changed this shift.**
 
-- **Seat:** P2 = first roster driver ≠ P1's pick, `name: 'PLAYER 2'`, grid
-  row 6, `isPlayer: true`. `step(g, inp, inp2)` — one sim, two input arms;
-  P2 keys I/K/J/L/U/O (drive/brake/steer/item).
-- **End rule:** `P.finished || (g.twoP && g.karts[1].finished)`, decided by
-  P1's place — the first finisher to the line ends the race for the seat.
-- **Render:** one pipeline run twice via `renderView`, swapping closure
-  globals — each half-view gets its own camera, no second engine. HUD is a
-  compact band per view (9px speed readout, no bar).
-- Slice-1 gaps, documented in the README: fx layer left-view-only; P2
-  first-finish flips P1 to 'lose' display only.
+- Landed the previous slot-d half-built item first (#11524, BLOB BATTLE chip
+  rule): the rebase conflict was scout-log.json only — kept both BardsTale and
+  BlobBattle entries; blobcheck 105/105, build green, merged through
+  forge-merge.sh.
+- Then ran the picker's weakest-stage answer — THE BARD'S TALE, score 1, the
+  shelf's only unowned honest gap — and built its character-creation half
+  (#11536): the ask rides between attract and town, the roster is chosen
+  instead of fixed, and the fix falls out of the ask (the sorcery book opens).
+- bardscheck grew a CHARACTER CREATION section (16 new pins, 200/200): the
+  joinability law, the default-roster pin, the conjuration-book pin, and the
+  reachability law through the real convert path. Red-proved: dropping
+  CONJURER from the joinable list reddens 199/200.
+- bardsplay drives the ask on both legs with real events (20/20): desktop keys
+  (Space rides the ask, arrows move/cycle, BEGIN walks the chosen PALADIN into
+  town, full run to a dungeon floor) and a phone 390×844 trusted-CDP-touch leg
+  — zero page errors on both. Screenshots read clean at 1280×720 and 390×844.
+- README: the character-creation half of scout round 1's fidelity bullet
+  struck as SHIPPED (#11536); the first-person-town half stays logged (gap
+  index stable for the `gap:` id channel).
+- Harness note: #11541's first CI run stalled ~22 min on `actions/checkout`
+  (degraded runner — the same congestion that queued #11524's static ~45
+  min); the first forge-merge pass correctly refused unverified (#3120).
+  Cancel + `gh run rerun` (attempt 2) cleared it; the merge then went
+  through on the first static success.
 
-Gates: `npm run kartcheck` ALL GREEN (190), browser drive on :5176 DRIVE OK
-(8 karts, PLAYER 2 seat 1, P2 brake isolated — `match-race.png`), solo
-regression clean, pinned MK streams untouched (MARIO `953a9103`, DONUT
-`ace0d5af`, GHOST `28f29647`). One follow-up commit re-grounded the
-watchpillcheck place-text pin for the compact band's 6px margin (worst gap
-26.3px, shift 4px — model untouched, 262/262).
+DEPTH: lane=d work=#11536 peak=217168 compactions=1
 
-## What shipped (red main, #11510)
+**Open questions for Jon:** none this shift.
 
-Nightly 51950439705 red on exactly two checks; both were stale pins against
-legitimate game changes — harness-only, no quarantine, no game-behaviour
-change (taken without asking Jon, per rule 5a):
-
-1. `pinballcheck` #3336 mid-voice pin expected `if (mn)`; #11445's
-   bass-floor gate put the voice behind `full` (`floor > 0.02`, default bed
-   floor 1 — pinball's mid line keeps sounding). Pin rides the wired line.
-2. `ddragoncheck -- --mutate` squash-missing anchor expected `koSquash`'s
-   pre-#11260 guard (`stateT < 0` clause added). Re-anchored; every other
-   artPlants + mix-clash + seat-deaf anchor pre-validated live in one pass.
-
-Proof: local pinballcheck 394/394, ddragoncheck 650/650, `-- --mutate`
-582/582 with the mutant going RED. PR #11531 merged under the sanctioned
-clear-red exception (#6271) while frozen; targeted nightly 51970251983
-green; `main-ok.sh` exit 0; freeze lifted; #11527 then merged through
-`forge-merge.sh` (3410590, Vercel success, live page up). #11510 closed by
-the warden with main green.
-
-DEPTH: lane=studio work=#11411 peak=82269 compactions=8
-
-## Next queued
-
-- No WIP on this lane. Next MATCH RACE work is slice 2 from the README
-  gap list (fx layer both views, shared-finish seat order) — pick it only
-  if the ladder puts it above scout rotation.
-- Scout rotation continues: `node scripts/idle-kick.mjs --pending
-  /tmp/forge/scout-pending.json` (bare call answers stale).
-
-## Open questions
-
-- None — no waiting-jon issues filed this session.
+**Next for slot d:** the ladder's next rung for THE BARD'S TALE — the
+first-person town view (the remaining half of round 1's fidelity bullet,
+README gap 0) — whichever the picker answers; scout rotation continues.
