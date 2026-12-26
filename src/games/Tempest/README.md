@@ -225,3 +225,39 @@ teal mid-tube — while staying in phosphor-wash territory (volume, never fill).
 The hex-override path keeps its static hue; strokes, glyphs, ship and sim are
 untouched; hits still live in (A, t) units. Next gaps, untouched: the far-ring
 burn-out core, deep-band flipper legibility, faint bullet tracers.
+
+## #11512 — scout round 1 (forge, 2026-12-26)
+
+Rung-6 rotation scout (warden's picker, slot a): played as a player — attract
+over the live demo, a manual desktop run on real keys (wave 1 cleared by
+flailing; the opening wave is gentle, as on the cabinet), a full WATCH campaign
+to ALL WAVES CLEARED (14550, 5 ships, 10 super kills), an honest death (ships
+sat and let the tube come: SHIPS 4→3, wave restarted), the pause freeze, and
+phone 390×844 touch-only (tap-to-start; FIRE + PAD·STICK chip; the stick is
+ghosted until first touch, and #290's keyboard-hide explains the pad-less
+keyboard run). Zero pageerrors in every run.
+
+Found 4 player-visible; three BUILT this session:
+
+- **The result screen could sit with no visible way back.** "PRESS ANY KEY"
+  blinked on `gs.tick`, and the sim stops ticking the run ends — a run frozen on
+  the off phase showed a dead screen (the scout's own win shot had no prompt;
+  the first read was "the game hung"). The blink now rides the wall clock, so
+  the invitation is on screen half the time forever, on every display.
+- **The attract title ghosted the demo run into the DOM HUD strip.** SCORE /
+  WAVE / SHIPS ticked behind the copy before anything was pressed — #4767 had
+  silenced the canvas HUD over the demo but the strip kept leaking. The strip
+  now belongs to a live run only.
+- **On phone the canvas-drawn readouts were ~4–5 px.** A 1024-wide canvas shown
+  at 390 px shrinks an 11–12 px face to noise, so WAVE/FACES, the toasts and the
+  result card carried nothing. `uiScale` draws canvas text ~1.9× below 700 px of
+  canvas width; a desktop stage (≈900 px) is untouched. Render-only: no sim
+  state, hits still live in (A, t) units.
+
+Logged, not built: on portrait phone the 4:3 stage is a ~295 px band with the
+pad in the lower dead zone — the repo-wide landscape-aspect pattern (same call
+as ArenaArchery #10928); the band is shell-level, not this game's.
+
+Ruled out by play, not filed: death flow and wave restart, pause freeze, lives
+pips vs DOM SHIPS (they agree), WATCH takeover, the campaign's terminal state,
+pad-on-touch, and the colorizer march / far-ring core at every depth band.
