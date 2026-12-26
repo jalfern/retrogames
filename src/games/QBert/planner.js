@@ -3,7 +3,7 @@
 // step. The attract demo replays this run; qbertcheck proves it clears round 1
 // with one fewer life than the player gets (the slack rule).
 
-import { id, rowOf, colOf, neighbors, neededCubes, edgeDist, BONUS_ROWS, BONUS_COLS } from './sim.js'
+import { id, rowOf, colOf, neighbors, valid, neededCubes, edgeDist, ROWS, BONUS_ROWS, BONUS_COLS } from './sim.js'
 
 function bfsPath(from, targets, blocked) {
     if (targets.has(from)) return []
@@ -82,17 +82,66 @@ export function plan(gs) {
     if (!needed.length) return {}
 
     const blocked = new Set()
+    let inBand = false   // a hazard is about to land on the cube we stand on
     for (const s of gs.snakes) {
         const sc = id(s.r, s.c)
         blocked.add(sc)
+        if (s.ball) {
+            // The ball's next bounce lands on one of its two down-cubes: block
+            // the whole landing band so the route stays clear of it. A hop takes
+            // 12 ticks but a bounce only 20, so a cube one band lower can still
+            // be reached by the ball before the pilot clears it — block the
+            // projected band one bounce further too. If the pilot is ALREADY
+            // inside the live band with one bounce to go, the route no longer
+            // matters — hop out of it (see the flee below).
+            for (const m of neighbors(sc)) {
+                if (rowOf(m) === s.r + 1) blocked.add(m)
+                for (const n of neighbors(m)) if (rowOf(n) === s.r + 2) blocked.add(n)
+            }
+            if (s.enter <= 0 && s.dropT <= 20) {
+                for (const m of neighbors(sc)) if (rowOf(m) === s.r + 1 && m === me) inBand = true
+            }
+            continue
+        }
         if (s.enter <= 0 && s.dropT <= 24) for (const m of neighbors(me)) if (m === sc) blocked.add(m)
         if (s.enter > 0) blocked.add(id(0, 0))
         if (edgeDist(sc, me) === 1 && s.dropT <= 18) return {}
     }
-    for (const b of gs.balls) blocked.add(id(b.r, b.c))
+    for (const b of gs.balls) {
+        blocked.add(id(b.r, b.c))
+        // the ricochet's path is deterministic from the side — block the next
+        // three cubes of it, not just the immediate next: a hop takes 12 ticks
+        // but a bounce only 20, so a cube two bounces down can still be reached
+        // by the ball before the pilot clears it
+        let rr = b.r, cc = b.c
+        for (let k = 0; k < 3; k++) {
+            const nr = rr + 1
+            const nc = b.side < 0 ? cc : cc + 1
+            if (!valid(nr, nc) || (b.side > 0 && nc >= ROWS[nr])) break
+            blocked.add(id(nr, nc))
+            rr = nr; cc = nc
+        }
+        // flee if the ball is one step from landing on us
+        const nr = b.r + 1, nc = b.side < 0 ? b.c : b.c + 1
+        if (valid(nr, nc) && b.stepT <= 20 && id(nr, nc) === me) inBand = true
+    }
     for (const sl of gs.slicks) {
         blocked.add(id(sl.r, sl.c))
         if (sl.c > 0) blocked.add(id(sl.r, sl.c - 1))
+    }
+    if (inBand) {
+        // survival beats routing: hop to the adjacent cube furthest from every
+        // hazard. One hop (12 ticks) always beats one bounce/ricochet (20).
+        let best = null, bestD = -1
+        for (const m of neighbors(me)) {
+            if (blocked.has(m)) continue
+            let d = 1e9
+            for (const s of gs.snakes) d = Math.min(d, edgeDist(m, id(s.r, s.c)))
+            for (const b of gs.balls) d = Math.min(d, edgeDist(m, id(b.r, b.c)))
+            if (d > bestD) { bestD = d; best = m }
+        }
+        if (best !== null) return { [dirBetween(me, best)]: true }
+        return {}
     }
     const targets = new Set(needed)
     targets.delete(me)

@@ -83,6 +83,17 @@ the player actually gets, in plain Node.
    five oval coils whose stack wiggles by a pure travelling sinusoid
    (`coilX`/`coilY`, pinned in `qbertcheck` — a static stack of bars goes red),
    with a flicking head tongue.
+- Coily arrives the way the cabinet does — as a ball, not a snake: he spawns at
+   the apex with `ball: true`, bounces one row per bounce at the red ball's own
+   20-tick pace (`COILY_BALL_TICKS`), and hatches into the chasing snake at the
+   bottom row of the triangle (`COILY_HATCH_ROW = 5`; the pedestal skirt is never
+   entered as a ball). The ball is lethal on contact and a disc ride lures him off
+   the pyramid in EITHER phase ("Coily will jump off of the pyramid"). It reads
+   plainly larger than the red ball (`COILY_BALL_R` 6 vs `BALL_R` 4.5, 26px vs
+   22px wide) so the player knows it is Coily before it hatches. `qbertcheck`
+   pins the spawn-as-ball, the row-per-bounce descent, the literal hatch tick
+   (113 after spawn), ball-phase lethality and both lure paths. (scout #11525 —
+   built this session)
 - The flying disc is a real spinning disc, not a bar of dashes: `art.js` models
    its projected half-width as a pure function of the spin frame (`discHalfW`,
    broadside -> edge-on -> broadside, pinned in `qbertcheck` — a static-width
@@ -161,6 +172,23 @@ the player actually gets, in plain Node.
   steps per 12-tick hop; the 32-step loop = exactly 16 hops), so the bed and
   the hops stay in phase — the old 0.12s grid drifted (5/3 steps per hop) and
   read stiff against the 60Hz clock. `qbertcheck` pins both integers.
+- Ugg & Wrongway are flat sliding capsules, not the cabinet's bouncing ball
+  characters: `runnerSprite` draws a 22x12 bar with shuffling legs in off-palette
+  cyan (`PAL.ugg #58d8f8`) and salmon (`PAL.wrongway #f85858`), where the arcade
+  has round GREEN balls that bounce with different gravity (Ugg hops, Wrongway
+  floats). The silhouette and the bounce read wrong against the pyramid — a feel
+  and art gap, not a rule gap. (scout #11525)
+- The BONUS ROUND banner is low-contrast and hard to read: the toast draws in
+  `PA.chrome.clear` (green #58f878) straight over the green bonus field and its
+  creatures, so the middle of the banner blends into the field at the exact
+  moment it announces the round. It needs a bright face (or a shadow edge like
+  the score floats) and a draw treatment that keeps it legible over the field.
+  (scout #11525)
+- Riding a disc collides with the ROUND n HUD text: the disc carries the player
+  across the top of the screen, right through the level readout painted at the
+  top-centre (`PA.chrome.round`, y=2), so both are hard to read mid-flight. A
+  readability gap — the ride path and the HUD text need to stop overlapping.
+  (scout #11525)
 - `qbertdive` rides the advisory tier (like `joustdive`/`tetrisplay`), not the
   PR gate.
 

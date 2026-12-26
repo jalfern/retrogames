@@ -587,5 +587,13 @@
     "issues": [
       "#11522"
     ]
+  },
+  "QBert": {
+    "last": "2026-12-26",
+    "found": 4,
+    "note": "scout (SCOUT QBERT round 1, #11525, slot a — first round for this title): played as a player — desktop 1280x720 real keys (attract dwell over the live demo, a full organic arc to round 3, bonus rounds reached with the NEXT ROUND dbg action after the mode-2 clear stall was proven a HELPER limitation — ALL GREEN BUT APEX only clears mode-1 rounds, not a game bug; Coily spring chase, disc lures, ball deaths, Ugg/Wrongway passes), and phone 390x844 touch-only on trusted CDP (tap-to-start, stick hop, pad found all five [data-vc] elements; the pad hiding on keyboard use is #290 by design — the touch-only leg proved it works, the earlier 'dead pad' scare was a driver artifact); zero pageerrors on every leg. Held against the 1982 Gottlieb cabinet: found 4, one BUILT same session (top): Coily arrived as a snake at the apex with no ball phase — the cabinet drops him as a purple ball that bounces RANDOMLY down the pyramid and hatches into the chasing snake at the bottom row, lethal in both forms, disc-ride lures him off in either phase; built: spawnSnake pushes ball: true, the ball branch bounces one row per bounce at COILY_BALL_TICKS=20 (red ball's own pace) via gs.rng among two valid down-neighbors, hatches at COILY_HATCH_ROW=5 (row 5 avoids the inset-skirt dead-end), ball-phase lethal, disc lure covers both phases; art: PAL.coilyBall + coilyBallSprite (R=6/W=26 vs red ball 4.5/22 — plainly larger), vault + chrome.coily in both palettes, purple burst on hatch, coilyball/coilyhatch voices; qbertcheck +9 literal-number pins (spawn-as-ball, rows 1-5, hatch row/tick 113, ball lethality, own-cube-only kill, boarding + in-loop lures, size gap) 205->214/214, all 8 pilot seeds clear3+slack2 (planner strengthened: predictive ball band r+1/r+2 + red-ball 3-cube path blocking — the pilot deaths were the new rng stream's timing, fixed in evasion, never in sim rules). Remaining 3 open, logged in the README: Ugg & Wrongway are flat sliding capsules in off-palette cyan/salmon where the cabinet has green bouncing ball characters (feel/art gap); the BONUS ROUND toast is green-on-green over the bonus field (needs a bright face or shadow edge); the disc ride crosses the top-centre ROUND n HUD text mid-flight (readability). Ruled out by play, not filed: the two blue discs at the top are ambient sky traffic with spindle hubs (faithful, not a gap); the bonus field is always clearable by parity placement (the zigzag stall was a script artifact); mode-2 clear stall (helper). Main RED (#11510, studio-owned): PR ships unmerged.",
+    "issues": [
+      "#11525"
+    ]
   }
 }

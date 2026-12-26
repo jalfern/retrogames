@@ -18,6 +18,12 @@ export const CUBE_H = 10
 export const HOP_TICKS = 12
 export const DEATH_TICKS = 78
 export const FIRST_SNAKE_FLIPS = 9
+// Coily's cabinet entrance: he drops in as a purple ball that bounces randomly
+// down the pyramid (the red ball's own pace), hatches at the bottom row of the
+// triangle, and only then hops at you. The ball is lethal on contact, like the
+// cabinet's, and a disc ride lures it off the edge like the snake it becomes.
+export const COILY_HATCH_ROW = 5
+export const COILY_BALL_TICKS = 20
 export const SINGLE = 25
 export const ROUNDTRIP = 50
 export const HELI = 100
@@ -246,7 +252,7 @@ function flipCube(gs, cube) {
 }
 
 function spawnSnake(gs) {
-    gs.snakes.push({ r: 0, c: 0, enter: 14, dropT: dropInterval(gs), x: cubeXY(0, 0).x, y: cubeXY(0, 0).y })
+    gs.snakes.push({ r: 0, c: 0, enter: 14, dropT: COILY_BALL_TICKS, x: cubeXY(0, 0).x, y: cubeXY(0, 0).y, ball: true })
     gs.events.push({ t: 'snakespawn' })
 }
 
@@ -512,7 +518,6 @@ export function step(gs, input = {}) {
         if (s.enter > 0) { s.enter--; continue }
         s.dropT--
         if (s.dropT <= 0) {
-            s.dropT = dropInterval(gs)
             const opts = neighbors(id(s.r, s.c))
             if (p.ride) {
                 if (edgeDist(id(s.r, s.c), id(0, 0)) <= 2) {
@@ -523,6 +528,31 @@ export function step(gs, input = {}) {
                     continue
                 }
             }
+            if (s.ball) {
+                // The purple ball rides its own gravity: every bounce picks one
+                // of the two down-cubes at random (the red ball's 20-tick pace),
+                // and the row decides everything — no phase field, so the sim's
+                // own fixtures and stateHash stay byte-identical. At the bottom
+                // row of the triangle it hatches and becomes the chasing snake.
+                s.dropT = COILY_BALL_TICKS
+                const down = opts.filter((m) => rowOf(m) === s.r + 1)
+                const next = down[gs.rng() < 0.5 ? 0 : down.length - 1]
+                if (next >= 0) {
+                    s.r = rowOf(next); s.c = colOf(next)
+                    const to = cubeXY(s.r, s.c)
+                    s.x = to.x; s.y = to.y
+                    gs.events.push({ t: 'coilyball' })
+                }
+                if (s.r >= COILY_HATCH_ROW) {
+                    s.ball = false
+                    s.dropT = 0
+                    const to = cubeXY(s.r, s.c)
+                    gs.events.push({ t: 'coilyhatch', x: to.x, y: to.y })
+                }
+                if (id(s.r, s.c) === id(p.r, p.c) && !p.ride) kill(gs, 'snake')
+                continue
+            }
+            s.dropT = dropInterval(gs)
             const pc = id(p.r, p.c)
             let bestD = 1e9, best = null
             for (const m of opts) {

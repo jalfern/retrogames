@@ -20,7 +20,8 @@ const sweep = (f0, f1, d, type = 'triangle', v = 0.08) => ({ k: 'sweep', f0, f1,
 export const VOICED = [
     'hop', 'points', 'discride', 'snakespawn', 'snakelure', 'ballspawn',
     'runnerspawn', 'slickspawn', 'slickwipe', 'death', 'clear', 'over',
-    'oneup', 'coilyhop', 'nope', 'bonusstart', 'bonuspick', 'bonusclear',
+    'oneup', 'coilyhop', 'coilyball', 'coilyhatch', 'nope', 'bonusstart',
+    'bonuspick', 'bonusclear',
 ]
 
 // Contract: events the sim emits that are silent on purpose.
@@ -69,6 +70,14 @@ export function sfxFor(e) {
         case 'coilyhop':
             // Coily's iconic drop tick: one soft descending boing
             return [sweep(392, 110, 0.26, 'triangle', 0.07)]
+        case 'coilyball':
+            // the purple ball's bounce: a short, soft low boing — quieter than
+            // the hop's, so the descent reads as gravity, not as Coily hopping
+            return [sweep(260, 140, 0.1, 'triangle', 0.055)]
+        case 'coilyhatch':
+            // the hatch: a bright rising burst — the ball is gone, the snake is
+            // here, and the player hears the change of rules
+            return [note(0, 330, 0.05, 'square', 0.07), note(0.05, 494, 0.05, 'square', 0.07), note(0.1, 659, 0.1, 'square', 0.08)]
         case 'nope':
             // #3145 — a rejected press answers itself: a muted little "uh-uh",
             // plainly quieter and shorter than the hop so real moves stay loud.

@@ -11,6 +11,7 @@
 
 import {
     HW, HH, CUBE_SIDE, BERT_GEO, BALL_R, BALL_W, BALL_H, BALL_BOT, ballScale,
+    COILY_BALL_R, COILY_BALL_W, COILY_BALL_H, COILY_BALL_BOT,
     DISC_R, DISC_RY, discHalfW, discRy, COILS, COIL_W, COIL_H, coilX, coilY,
     tunnelArch, cubeTopCol, cubeDarkCol, text5 as classicText5, textWidth,
     bonusFieldSprite as classicBonusField, critterSprite as classicCritter,
@@ -44,6 +45,8 @@ export const CLASSIC_CHROME = {
     popBright: '#f8f8f8', popFade: '#f8f858', popShadow: '#101028',
     balloon: '#f8f8f8', balloonText: '#101010',
     flash: '248,128,0', death: '#f88000', lure: '#00c850',
+    // Coily's ball purple — the hatch burst speaks the ball's own color
+    coily: '#a828c8',
 }
 
 // Obsidian & Orchid chrome: pale-mint stencil on dark plate, amber accents.
@@ -53,6 +56,7 @@ export const REIMAGINED_CHROME = {
     popBright: '#e6fff5', popFade: '#55c8a0',
     balloon: '#f2c46b', balloonText: '#241508',
     flash: '242,180,80', death: '#ff8a3d', lure: '#3dff9e',
+    coily: '#e85cd0',
 }
 
 // ---------------------------------------------------------------- primitives
@@ -81,6 +85,7 @@ export const CLASSIC_PAINTER = {
     ballSprite: (frame) => CLASSIC_BALL(frame),
     discSprite: (phase) => CLASSIC_DISC(phase),
     coilySprite: (frame) => CLASSIC_COILY(frame),
+    coilyBallSprite: (frame) => CLASSIC_COILY_BALL(frame),
     runnerSprite: (kind, frame) => CLASSIC_RUNNER(kind, frame),
     slickSprite: () => CLASSIC_SLICK(),
     tunnelSprite: (side) => CLASSIC_TUNNEL(side),
@@ -102,7 +107,7 @@ import {
     discSprite as CLASSIC_DISC, coilySprite as CLASSIC_COILY, runnerSprite as CLASSIC_RUNNER,
     slickSprite as CLASSIC_SLICK, tunnelSprite as CLASSIC_TUNNEL, paintBg as CLASSIC_BG,
     lifeGlyph as CLASSIC_GLYPH, bonusStage as CLASSIC_STAGE,
-    pyramidBase as CLASSIC_BASE,
+    pyramidBase as CLASSIC_BASE, coilyBallSprite as CLASSIC_COILY_BALL,
 } from './art.js'
 
 // ----------------------------------------------------------- reimagined art
@@ -326,6 +331,30 @@ export function ballSprite(frame) {
     })
 }
 
+// Coily's ball in the vault: the same boing model and a magenta halo-glow, but
+// plainly larger than the ember ball (COILY_BALL_R > BALL_R) — the size gap is
+// the "this one is Coily" cue in both skins (#7294 scout).
+export function coilyBallSprite(frame) {
+    const f = ((frame % 8) + 8) % 8
+    return sprite(`vcoilyball-${f}`, COILY_BALL_W, COILY_BALL_H, (g) => {
+        const cx = COILY_BALL_W / 2
+        const { sy, sx } = ballScale(f)
+        const rx = COILY_BALL_R * sx, ry = COILY_BALL_R * sy
+        const cy = COILY_BALL_BOT - ry
+        g.shadowColor = 'rgba(232,92,208,0.85)'
+        g.shadowBlur = 3
+        g.fillStyle = REIMAGINED_PAL.magentaDk
+        g.beginPath(); g.ellipse(cx, cy, rx + 1, ry + 1, 0, 0, Math.PI * 2); g.fill()
+        g.fillStyle = REIMAGINED_PAL.magenta
+        g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); g.fill()
+        g.shadowBlur = 0
+        if (ry > 2) {
+            g.fillStyle = REIMAGINED_PAL.glassRim
+            g.beginPath(); g.ellipse(cx - rx * 0.25, cy - ry * 0.4, Math.max(1, rx * 0.4), Math.max(1, ry * 0.35), 0, 0, Math.PI * 2); g.fill()
+        }
+    })
+}
+
 // magenta halo + mint core; same spin model (discHalfW width, discRy height —
 // the rim never gets taller than wide, #9063 gap 2).
 export function discSprite(phase) {
@@ -531,6 +560,7 @@ export const REIMAGINED = {
     ballSprite,
     discSprite,
     coilySprite,
+    coilyBallSprite,
     runnerSprite,
     slickSprite,
     tunnelSprite,
