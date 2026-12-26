@@ -204,9 +204,9 @@
     "note": "scout (#7723): square-viewport + phone shots against the cabinet; the RING ONE announcer band verified clean (dismissed), but the shell PADS pill clipped the HUD's life glyphs on short/square viewports — the top player-visible gap; fixed render-only same session (lives moved to the pill-clear center column, Zelda #4524 precedent)."
   },
   "CometDriftHD": {
-    "last": "2026-12-26T15:33:35Z",
+    "last": "2026-12-26T22:09:26Z",
     "found": 1,
-    "note": "scout round 22 (slot b, #11520): played as a player — desktop 1280x720 real keys (attract dwell with live motion, the WATCH seat through the full charge ladder + the FINAL LAP window, autopilot P7→P1 win 1:39.67, BEST 1349 persisted across reload and shown on the attract board, the BEST delta plate, all four circuits via pause→QUIT TO TITLE), phone 390x844 + 844x390 on trusted CDP touch (tap-to-start, the full-height stick band + DRIFT chip, analog partial deflection reading partial throttle, landscape reseat); zero pageerrors on every leg, and the FINAL LAP callout (round 21's build) verified live on the gold center-stage shot. Found 1: the pad's type-cycle chip ('PAD · STICK ▸') parks bottom-centre — over the player's kart — for the whole race in both phone orientations (the chase cam's kart is bottom-centre of the full-bleed canvas); logged in the README and BUILT same session as the top gap. Ruled out by play or probe, not filed: drift at speed on real keys (desktop charges the instant v clears the 4.5 gate and phone charges to 24 under the chip — run 1's crawl was the sim's speed gate, sim.js:624, not a keymap bug), the rivals' 'shuffle to the inside' defense (six deep approaches measured: cornering lateral swing swamps any pull, and the game never promises the defense to the player — the phrase lives only in a sim.js comment), the end table's rival 'LAP 4/4' rows (design law: the race ends at the player's finish), Sandbank's navy zenith (HD implements noon per scene.js + the look page; the sun was simply out of frame), the 'REX LINK x1!' toast (ambiguous), and the phone black frame (a clean full-frame witness in both orientations this round).",
+    "note": "scout round 23 (slot c, #11630): played as a player — desktop 1280x720 real keys (attract dwell with live motion, all four pause rules pages, course cycling, cup arm, manual race through the drift ladder, WATCH seat across a full certified race to the end table, BEST persisted across reload and shown on the attract board) and phone 390x844 + 844x390 on trusted CDP touch (tap-to-start, the floating stick reading partial throttle and full lock both ways, a two-thumb DRIFT chip drift charging to the violet tier and paying a turbo on release, the stalled band's tap-for-menu door); zero pageerrors on every leg. Found 1: the rivals' defend tactic is promised on TWO player-facing surfaces (the registry controls list and the pause CONTROLS page 3/4: 'they shuffle to the inside when you close within two lengths — set them up, then strike') but is never visible — round 22 measured the sim's pull swamped by cornering swing and ruled it out on the false premise that no player-facing promise exists; logged in the README and BUILT same session as the top gap (a defend tell in the card language, HD render-side, sim byte-identical). Ruled out by play or probe, not filed: the stall band's TAP FOR MENU door (implemented, #10560), the end table's rival LAP 4/4 rows (design law), the cup arm (cupcheck CI covers it), drift-at-speed crawl (sim.js:624 speed gate, round 22), the phone stick/chip path (healthy this round — violet charge + turbo on release).",
     "issues": [
       "#10747",
       "#10895",
@@ -214,7 +214,8 @@
       "#11164",
       "#11406",
       "#11463",
-      "#11520"
+      "#11520",
+      "#11630"
     ]
   },
   "ArmorOptional": {

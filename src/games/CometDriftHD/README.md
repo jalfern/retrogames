@@ -307,6 +307,36 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **OPEN (#11630, forge slot c 2026-12-26 — scout round 23): the game teaches
+  a defense tactic the player can never see happen. The arcade controls list
+  AND the in-game CONTROLS page (pause, 3/4) both promise "Rivals defend: they
+  shuffle to the inside when you close within two lengths — set them up, then
+  strike" — but no surface of the race ever names the defending rival or shows
+  the shuffle. Scout round 23 played as a player — desktop 1280x720 on real
+  keys (attract dwell with live motion, all four rules pages, course cycling,
+  the cup arm, a manual race through the drift ladder, the WATCH seat across a
+  full certified race to the end table, BEST persisted across reload) and phone
+  390x844 + 844x390 on trusted CDP touch (tap-to-start, the analog stick
+  reading partial throttle and full lock both ways, a two-thumb DRIFT chip
+  drift charging to the violet tier and paying a turbo on release, the stall
+  band's tap door) — zero page errors on every leg. The sim's defend pull is
+  real (`lat *= 0.6` while a chaser sits 60-460px behind, sim.js) but round 22
+  measured it over six deep approaches: cornering lateral swing swamps the
+  pull, so the shuffle is indistinguishable from a rival simply holding its
+  line. Round 22 then ruled the gap out on the premise that "the game never
+  promises the defense to the player — the phrase lives only in a sim.js
+  comment". That premise is false: the promise is on TWO player-facing
+  surfaces (the registry `controls` list and the pause CONTROLS page), and the
+  CONTROLS page teaches it as a tactic ("set them up, then strike"). A tactic
+  the game's own rules teach cannot be experienced: closing inside the window
+  produces no named, visible reaction anywhere in the HUD or the world, so the
+  player never learns what to look for or when to strike. The fix names the
+  state at the moment it opens — a defend tell in the card language (the gap
+  panel's own column, amber, steady) naming the defending rival while the sim's
+  window is open, so the seat can read who holds the inside and plan the
+  strike. The sim stays byte-identical (GP and the certified attract route
+  ride it); the tell is HD render-side only.
+
 - **CLOSED (#11520, forge slot b 2026-12-26 — scout round 22's own build):
   on phone, in BOTH orientations and for the whole race, the pad's
   type-cycle chip parked directly over the player's kart.** Scout round 22
