@@ -1484,13 +1484,26 @@ const MagicCarpetGame = () => {
             if (!r.width || !r.height) return
             const dprCap = lite ? 1 : 1.5
             const dpr = Math.min(window.devicePixelRatio || 1, dprCap)
-            if (renderer) renderer.resize(Math.round(r.width * dpr), Math.round(r.height * dpr))
             const sc = Math.min(r.width / W, r.height / H)
             const hw = Math.round(W * sc), hh = Math.round(H * sc)
+            const lx = Math.round((r.width - hw) / 2), ty = Math.round((r.height - hh) / 2)
             canvas.style.width = `${hw}px`
             canvas.style.height = `${hh}px`
-            canvas.style.left = `${Math.round((r.width - hw) / 2)}px`
-            canvas.style.top = `${Math.round((r.height - hh) / 2)}px`
+            canvas.style.left = `${lx}px`
+            canvas.style.top = `${ty}px`
+            // One frame law (scout round 1, #11662): the GL pass shares the HUD
+            // overlay's letterbox rect instead of bleeding to the wrap edges.
+            // The world window and the 320x200 HUD are ONE framed stage at every
+            // viewport, so the blue-stone band always anchors the bottom of the
+            // world (the look page's law) and no bare 3D strip surrounds the HUD
+            // stage — on a portrait phone the old split floated the band mid-world
+            // over full-bleed sea, and wide/desktop wraps left raw strips top and
+            // bottom of it.
+            glCanvas.style.width = `${hw}px`
+            glCanvas.style.height = `${hh}px`
+            glCanvas.style.left = `${lx}px`
+            glCanvas.style.top = `${ty}px`
+            if (renderer) renderer.resize(Math.round(hw * dpr), Math.round(hh * dpr))
         }
         window.addEventListener('resize', resize)
         resize()

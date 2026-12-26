@@ -3155,6 +3155,27 @@ page.on('pageerror', (e) => errs.push(e.message))
 const gpuErrs = []
 page.on('console', (m) => { if (m.type() === 'error' && /shader|webgl/i.test(m.text())) gpuErrs.push(m.text().slice(0, 160)) })
 
+// One frame law (scout round 1, #11662): the GL pass and the HUD overlay share
+// ONE letterbox rect at every viewport — the blue-stone band anchors the bottom
+// of the world and no bare 3D strip surrounds the HUD stage. Portrait is the
+// case that failed before: a full-bleed GL floated the band mid-world over sea.
+const frameAt = async (w, h) => {
+    await page.setViewportSize({ width: w, height: h })
+    await page.waitForTimeout(250)
+    return page.evaluate(() => {
+        const gl = document.querySelector('[data-mc-stage]').getBoundingClientRect()
+        const hud = document.querySelector('[data-mc-hud]').getBoundingClientRect()
+        return { gl: [gl.x, gl.y, gl.width, gl.height], hud: [hud.x, hud.y, hud.width, hud.height] }
+    })
+}
+const fDesk = await frameAt(1280, 720)
+const fPort = await frameAt(390, 844)
+const sameRect = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 2)
+r.check('one frame law: GL pass and HUD share one rect on desktop 1280x720', sameRect(fDesk.gl, fDesk.hud), JSON.stringify(fDesk))
+r.check('one frame law: GL pass and HUD share one rect on portrait 390x844', sameRect(fPort.gl, fPort.hud), JSON.stringify(fPort))
+await page.setViewportSize({ width: 900, height: 760 })
+await page.waitForTimeout(150)
+
 const meta = await page.evaluate(() => window.__game.meta)
 r.check('contract meta magic-carpet with A+B', meta?.id === 'magic-carpet' && meta.buttons.includes('a') && meta.buttons.includes('b'))
 const png = await page.evaluate(() => window.__game.frame())
