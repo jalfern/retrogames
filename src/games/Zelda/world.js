@@ -11,6 +11,7 @@
 //   D dungeon door               S shop door T bombable tree secret
 //   o dungeon floor  x dungeon wall  O open door  L locked door (needs switch)
 //   B pushable block s switch tile   p smashable pot   F triforce pedestal
+//   V bow cache (#11245 — the D1W annex holds the bow; take it by walking)
 //
 // Edge exits are EXPLICIT (col/row ranges): the graph the harness proves is
 // the graph the player can actually walk.
@@ -339,6 +340,12 @@ export const INTERIORS = {
         // walked away from an affordable trade. zeldacheck now pins spoken ===
         // charged so the text and the mechanic can never drift again.
         talk: { at: [6, 3], who: 'shop', lines: ['BUY BOMBS!', '8 RUPEES.'], gives: 'buy' },
+        // #11245: the arrow trade — the cabinet sells arrows for 80 rupees and
+        // then spends one rupee per shot. The original's menu shows both goods
+        // at once; this port's merchant trades in sequence (the bomb trade was
+        // already one-shot) and closes once both are done. Same law as #6977:
+        // the spoken price IS the charged price — zeldacheck §6b pins both.
+        talk2: { at: [6, 3], who: 'shop', lines: ['BUY ARROWS!', '80 RUPEES.'], gives: 'arrows' },
     },
     // ---- level 1 ------------------------------------------------------------
     D0: {
@@ -401,7 +408,10 @@ export const INTERIORS = {
     },
     // #11282: the treasure annex west of D1 — behind the key door, fixed
     // loot only (two pots on the POT_LOOT table + one authored 5-rupee
-    // pile). Quiet by design: the reward IS the door.
+    // pile + the bow cache). Quiet by design: the reward IS the door — and
+    // the bow (#11245) is the one treasure that stays behind for the
+    // arrow-hunters: the original hides it under a push-block staircase,
+    // this port sets it in the open annex, same optional-content law.
     D1W: {
         kind: 'dungeon', name: 'LEVEL-1',
         rows: [
@@ -409,7 +419,7 @@ export const INTERIORS = {
             'xo............ox',
             'xo...p......p.ox',
             'xo............ox',
-            'xo.............O',
+            'xo......V......O',
             'xo.............O',
             'xo............ox',
             'xo............ox',

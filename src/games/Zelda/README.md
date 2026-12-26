@@ -191,7 +191,7 @@ player-visible gaps; the top one was **built the same session**.
   zeldacheck §1b pins the mirror-pair contract for every overworld edge (A→B
   in direction d ⇒ B's opposite edge says `.to === A`) — the §1 span check
   alone could prove a return edge existed, never that it pointed back.
-- **No items beyond sword, bombs and keys.** No bow/arrows, candle, raft,
+- **No items beyond sword, bombs, keys, bow and arrows.** No candle, raft,
   recorder, ladder or boomerang; keys are the small key only (#11282) — no
   big key, no master key, and Level 1's second hall is still gated by the
   push-block switch alone.

@@ -234,6 +234,22 @@ function drawTile(ctx, ch, x, y, kind, t, c, r, scr, g) {
         ctx.fillRect(x + 7, y + 8 - (h & 1), 1, 2)
     }
     if (ch === 'F') { ctx.fillStyle = '#f8d800'; ctx.fillRect(x + 4, y + 4, 8, 9); ctx.fillRect(x + 6, y + 2, 4, 2); ctx.fillStyle = '#a85000'; ctx.fillRect(x + 6, y + 13, 4, 3) }
+    // #11245: the bow cache — a low stone pedestal with the bow standing in
+    // it, arrow nocked. Once taken the pedestal stays, empty (drawTile sees
+    // g, so the taken state is honest without a second tile char).
+    if (ch === 'V') {
+        ctx.fillStyle = '#585878'; ctx.fillRect(x + 3, y + 10, 10, 4)  // pedestal
+        ctx.fillStyle = '#383868'; ctx.fillRect(x + 3, y + 13, 10, 1)  // pedestal shade
+        if (!(g && g.flags.bow)) {
+            ctx.fillStyle = '#c88850'                                   // limbs curving right
+            ctx.fillRect(x + 8, y + 1, 3, 2)
+            ctx.fillRect(x + 10, y + 3, 2, 6)
+            ctx.fillRect(x + 8, y + 9, 3, 2)
+            ctx.fillStyle = '#f8f8f8'; ctx.fillRect(x + 8, y + 3, 1, 6) // string
+            ctx.fillStyle = '#e8e8e8'; ctx.fillRect(x + 4, y + 5, 5, 1) // nocked arrow
+            ctx.fillRect(x + 3, y + 4, 2, 3)                            // arrowhead
+        }
+    }
 }
 
 function drawLink(ctx, s) {
@@ -297,7 +313,14 @@ function drawLink(ctx, s) {
     }
     // #6946 sword-get: the moment the old man's gift lands, Link raises the
     // blade overhead for ~1.5s so the acquisition has a visible beat.
-    if (s.gotT > 0 && s.flags.sword) {
+    // #11245: the bow gets its own beat — the bow held overhead, not the blade.
+    if (s.gotT > 0 && s.gotWhat === 'bow') {
+        ctx.fillStyle = '#c88850'; ctx.fillRect(x + 4, y - 15, 2, 11)   // limbs, held high
+        ctx.fillStyle = '#f8f8f8'; ctx.fillRect(x + 6, y - 15, 1, 11)   // string
+        ctx.fillStyle = '#e8e8e8'; ctx.fillRect(x + 2, y - 11, 4, 1)    // nocked arrow
+        ctx.fillRect(x + 1, y - 12, 2, 3)                               // arrowhead
+        if ((s.tick >> 2) % 2) { ctx.fillStyle = '#f8f8f8'; ctx.fillRect(x + 1, y - 18, 2, 2); ctx.fillRect(x + 8, y - 14, 2, 2) }
+    } else if (s.gotT > 0 && s.flags.sword) {
         ctx.fillStyle = (BLADE[s.flags.swordTier] || BLADE[1])[0]; ctx.fillRect(x + 4, y - 16, 3, 12)   // blade up — tinted by tier (#11245 gap 5)
         ctx.fillStyle = '#f8d800'; ctx.fillRect(x + 2, y - 5, 7, 2)     // crossguard
         ctx.fillStyle = '#583018'; ctx.fillRect(x + 4, y - 4, 3, 3)     // grip
@@ -541,6 +564,17 @@ function drawItem(ctx, it, t) {
 }
 
 function drawShot(ctx, q) {
+    if (q.kind === 'arrow') {
+        // #11245: the arrow — shaft, steel head, pale fletching, rotated to
+        // its flight. The original's projectile idiom: chunky 2px strokes.
+        const ang = Math.atan2(q.vy, q.vx)
+        ctx.save(); ctx.translate(Math.round(q.x), Math.round(q.y)); ctx.rotate(ang)
+        ctx.fillStyle = '#c88850'; ctx.fillRect(-5, -1, 8, 2)                        // shaft
+        ctx.fillStyle = '#e8e8e8'; ctx.fillRect(3, -2, 3, 4)                         // head
+        ctx.fillStyle = '#f8f8f8'; ctx.fillRect(-6, -3, 2, 2); ctx.fillRect(-6, 1, 2, 2) // fletching
+        ctx.restore()
+        return
+    }
     ctx.fillStyle = q.kind === 'magic' ? '#f8d800' : q.kind === 'spear' ? '#e8e8e8' : '#a0a0a0'
     if (q.kind === 'magic') { ctx.fillRect(q.x - 4, q.y - 2, 8, 5); ctx.fillStyle = '#f85800'; ctx.fillRect(q.x - 2, q.y - 1, 4, 3) }
     else ctx.fillRect(q.x - 3, q.y - 3, 6, 6)
@@ -617,6 +651,26 @@ function drawBombIcon(ctx, x, y, tick) {
         else if (ch === 'D') col = '#404040'
         else col = '#686868' // N: neck, same as the body
         ctx.fillStyle = col
+        ctx.fillRect(x + c, y + r, 1, 1)
+    }
+}
+
+// #11245: the bow glyph for the HUD's item row — straight string (S) on the
+// left, limbs curving right (L): the D-shape reads as a bow at 7x6, the same
+// silhouette the annex tile's cache wears. Original to this game.
+const BOW_ICON = [
+    '.SSS..',
+    'S...L.',
+    'S....L',
+    'S....L',
+    'S...L.',
+    '.SSS..',
+]
+function drawBowIcon(ctx, x, y) {
+    for (let r = 0; r < BOW_ICON.length; r++) for (let c = 0; c < 7; c++) {
+        const ch = BOW_ICON[r][c]
+        if (ch === '.') continue
+        ctx.fillStyle = ch === 'S' ? '#f8f8f8' : '#c88850'
         ctx.fillRect(x + c, y + r, 1, 1)
     }
 }
@@ -754,6 +808,11 @@ function drawHud(ctx, s) {
     if (s.flags.bombsTaken || s.flags.bought) {
         drawBombIcon(ctx, 134, 48, s.tick)
         ctx.fillStyle = '#f8f8f8'; ctx.fillText('BOMB', 144, 55)
+    } else if (s.flags.bow) {
+        // #11245: the bow takes the item slot when bombs aren't carried — the
+        // progression item wins the slot, the bow still reads on the bar.
+        drawBowIcon(ctx, 134, 49)
+        ctx.fillStyle = '#f8f8f8'; ctx.fillText('BOW', 144, 55)
     } else {
         ctx.fillStyle = '#a0a0a0'; ctx.fillText('NO ITEMS', 134, 55)
     }
@@ -815,6 +874,7 @@ export default function Zelda() {
                 if (ev.e === 'push') audioController.playNoise(0.07, 0.035) // #6981: quiet scrape of a block across the floor
                 if (ev.e === 'switch') audioController.playSweep(330, 660, 0.07, 'square', 0.05) // #6981: click — something opened
                 if (ev.e === 'shoot') audioController.playSweep(600, 350, 0.06, 'square', 0.03) // #6981: quiet — shooters are frequent, the shot is not the threat
+                if (ev.e === 'bowshot') audioController.playSweep(1400, 500, 0.07, 'square', 0.05) // #11245: the string's snap — a short bright fall, distinct from an enemy's shoot
                 if (ev.e === 'fireball') audioController.playSweep(950, 380, 0.16, 'sawtooth', 0.07) // #6981: the boss volley — the core threat, audibly so
                 if (ev.e === 'talk') audioController.playTone(988, 0.03, 'square', 0.04) // #6981: page blip per line, the original's text beep
                 if (ev.e === 'talkStart') audioController.playTone(740, 0.05, 'square', 0.06)
@@ -837,7 +897,7 @@ export default function Zelda() {
                 if (st.screen === 'play') {
                     const s = keys
                     const before = g.events.length
-                    let inp = { u: !!s.ArrowUp, d: !!s.ArrowDown, l: !!s.ArrowLeft, r: !!s.ArrowRight, a: !!s.KeyZ || !!s.Space, b: !!s.KeyX || !!s.KeyB }
+                    let inp = { u: !!s.ArrowUp, d: !!s.ArrowDown, l: !!s.ArrowLeft, r: !!s.ArrowRight, a: !!s.KeyZ || !!s.Space, b: !!s.KeyX || !!s.KeyB, c: !!s.KeyC } // #11245: C is the bow's face button
                     if (watchingRef.current && watcher) {
                         if (watcher.done()) { // #1637 the guide ran out of proven route — honest handback
                             watchingRef.current = false; setWatching(false); watcher = null; playWatchStop()
@@ -916,10 +976,12 @@ export default function Zelda() {
                 }
             }
             // #6946: the sword-get moment — a banner while the raise plays.
-            if (g.gotT > 0 && g.flags.sword) {
+            // #11245: the bow-get moment banners the same way (gotWhat picks).
+            if (g.gotT > 0 && (g.flags.sword || g.flags.bow)) {
+                const msg = g.gotWhat === 'bow' ? 'YOU GOT THE BOW!' : 'YOU GOT THE SWORD!'
                 c.font = 'bold 9px monospace'; c.textAlign = 'center'
-                c.fillStyle = '#000'; c.fillText('YOU GOT THE SWORD!', W / 2 + 1, 41)
-                c.fillStyle = (t >> 3) % 2 ? '#f8d800' : '#f8f8f8'; c.fillText('YOU GOT THE SWORD!', W / 2, 40)
+                c.fillStyle = '#000'; c.fillText(msg, W / 2 + 1, 41)
+                c.fillStyle = (t >> 3) % 2 ? '#f8d800' : '#f8f8f8'; c.fillText(msg, W / 2, 40)
                 c.textAlign = 'left'
             }
             if (wipe > 0) {
@@ -997,7 +1059,7 @@ export default function Zelda() {
         window.__zeldaTest = { game: () => gameRef.current, screen: () => stateRef.current.screen, paused: () => pausedRef.current, keys, press: (k) => { keys[k] = true; setTimeout(() => { keys[k] = false }, 120) } }
         window.__zeldaTest.watching = () => watchingRef.current // #1637 WATCH probes
         window.__zeldaTest.watchSfx = watchSfxLog
-        window.__zeldaTest.probe = () => ({ tick: g.tick, px: g.px, py: g.py, scr: g.scr, screen: stateRef.current.screen, end: g.end, rupees: g.rupees, keys: g.keys, keyDoor: g.flags.keyDoor, items: g.items.map((i) => i.kind), swings: g.ledger.swings, kills: Object.values(g.ledger.kills).reduce((n, v) => n + v, 0) }) // #11282: keys + the key door join the probe
+        window.__zeldaTest.probe = () => ({ tick: g.tick, px: g.px, py: g.py, scr: g.scr, screen: stateRef.current.screen, end: g.end, rupees: g.rupees, keys: g.keys, keyDoor: g.flags.keyDoor, bow: g.flags.bow, arrows: g.flags.arrows, items: g.items.map((i) => i.kind), swings: g.ledger.swings, kills: Object.values(g.ledger.kills).reduce((n, v) => n + v, 0) }) // #11282: keys + the key door join the probe; #11245: the bow + arrows join
         window.__zeldaTest.demo = () => ({ tick: demoG.tick, scr: demoG.scr, end: demoG.end, px: demoG.px, py: demoG.py }) // #11245 gap 7: the attract demo's own clock
         // #1473: production-safe feedback state, every build. Zelda's sim (sim.js/
         // world.js) is audited zero-Math.random — every screen, enemy script and
@@ -1042,7 +1104,7 @@ export default function Zelda() {
                     <AttractWatchButton />
                 </div>
             )}
-            <VirtualControls visible={screen === 'play' && !paused} />
+            <VirtualControls visible={screen === 'play' && !paused} thirdAction={{ label: 'ARROW', code: 'KeyC' }} /> {/* #11245: the bow's face button — C fires an arrow (rupee per shot) */}
             {paused && <PauseOverlay game={GAMES.find((x) => x.label === 'ZELDA')} onResume={() => { pausedRef.current = false; setPaused(false) }} />}
         </div>
     )
