@@ -557,6 +557,24 @@ const DRIVE = ({ seed, ticks, marks, pat, chars, covered, thr }) => {
         used.add(m)
         return m
     })
+    // #11346 escape pass: a mark that STAYED on an uncovered tick sits on dead
+    // ground. The greedy +-150 pass claims covered ticks in mark order, and on
+    // the yards run the covered ticks end at 530 while the marks run to 670 —
+    // marks 640/670 found the window exhausted and stayed on the bailed tail
+    // (measured: subject 10/12 with thr 7318). Seat such a mark on the nearest
+    // unclaimed covered tick at ANY distance: the tile's own label tells the
+    // truth, and a corpse tick can never show a subject. A mark on a covered
+    // tick is never touched.
+    for (let i = 0; i < marks.length; i++) {
+        if (targets[i] !== marks[i] || cov.has(marks[i])) continue
+        let best = null, bd = Infinity
+        for (const t of cov) {
+            if (used.has(t)) continue
+            const d = Math.abs(t - marks[i])
+            if (d < bd) { bd = d; best = t }
+        }
+        if (best !== null) { used.add(best); targets[i] = best }
+    }
     const order = targets.map((t, i) => ({ t, i })).sort((a, b) => a.t - b.t)
     return (async () => {
         g.reset(seed)
