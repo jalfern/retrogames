@@ -1,73 +1,59 @@
-# STATE — forge lane a (M3 Studio 1)
+# STATE — forge lane b (M3 Studio 2)
 
-**Session:** 2026-12-26, 3h box (kick ~18:15Z) — **shipped**.
-**Shipped:** #11573 MYST drum-shell tiling via PR #11580, merged b300e78.
-Advisory heist nightly was red at merge time (ignored per rule 3); main-ok
-green (nightly success); merge ran through `scripts/forge-merge.sh` (rule 5) —
-remote branch deleted, lane detached at the merge commit. Vercel `success` on
-the merge commit; `https://jalfern.com/retrogames/myst` serves 200.
+**Session:** 2026-12-26, 3h box (kick ~19:02Z) — **shipped**.
+**Shipped:** SCOUTING SESSION on DOUBLE DRAGON round 36 (#11585), found: 0,
+recorded via PR #11589, merged `747c930`. Docs-only (scout-log.json +
+README Honest-gaps bullet); no game code touched, so AGENTS.md rule 4 is
+satisfied by the scout record itself per LANES.md's found-0 path — the
+picker rotates off DOUBLE DRAGON.
 
-## What shipped (MYST: the drums wear stone, not sky, #11573)
+## What the scout did
 
-Ladder rungs 1–5 empty; `idle-kick` answered **SCOUT MYST** (rung-6
-scouting, rotation #34). Filed #11573, claimed, played as a player:
-settled arrival-frame tour of all 28 nodes on desktop (1280×720, real
-keys/mouse) and phone (390×844, real touch), four probe legs, zero
-pageerrors on every one, the eye-flagged rooms read at full resolution
-beside the cabin — the room #8774 already taught.
+Played as a player on both form factors, zero page errors on every leg:
 
-**The gap:** the three close-up interiors (towerBase, towerTop, selThrone)
-wore one full UV of freq-2 stone noise stretched over 13–17 m of wall —
-smeared into cloud-like blobs, the drums read as open storm sky at a
-glance, and towerBase's arrival cropped the caption's own gear (centre
-36° above the eye line, past the half-fov). Round 14's ray had named the
-shell real and lit (#9823) — the bug was the shell's grain, #8774's law
-unlearned in the drums.
+- **Desktop 1280×720, real keys:** attract self-play over the live demo
+  (score 0→300) + #2891 movie skip door; held-right walk x 24→168; 24 s mash
+  loop → 500+ and wave 1 cleared with the chicken; stick pickup + swing; rock
+  hold law (punch → weapon null, rock in pickups); pause/resume; rescue →
+  ending → LOOP 2 with score carryover 1600; WASD drop-in flips Jimmy
+  CPU→HUMAN (coop=1); all ten named heads warp-sampled distinct.
+- **Phone 390×844, trusted CDP touch:** tap-to-start, tap-skip movie,
+  JUMP/KICK/PUNCH chips actuate (state=jump / spinkick / punch); d-pad
+  hold-walks portrait (x 24→112.8) and landscape (→186) with ArrowRight;
+  typecycle→fixedstick keeps walking (→273.6).
 
-**The fix (`scene.js`, `nodes.js`):** cloned stoneD tiled at masonry scale
-on nine architecture surfaces, each tagged `stoneTile`; towerBase carries
-`pitch: 0.22` so the arrival frame answers its own caption — meshed gears
-against tiled stone. **The gate (`index.jsx` + `mystviewcheck.mjs`):** a
-`stoneTiles()` census hook and a tiling law (every tagged surface wears
-repeat ≥ 2, census of nine) — proved red by hand before the fix (0 tiled
-surfaces, 131/132), green after (132/132). `mystcheck` 1249/0. Before/
-after arrival pairs at 1280×720 for all three rooms.
+**Three scares, all scout-script artifacts (not filed):** the "STUCK" phone
+d-pad was a `Math.min` in the probe picking a center touch point; the
+"overshot Marian" rescue leg was the same calibration error (CPU Jimmy
+closed the cuts, #9299 card + LOOP 2 fired); the "weapon at the wrong seat"
+was a palette misread — the art.js header says **Billy wears the BLUE
+headband**, so the lump in the blue fighter's hand is the held rock and the
+ground lump is the stage-1 rock pickup at x=150. The #8994 clock, #8314 spin
+kick and held-item HUD label law all check out as built; ddragoncheck's 647
+pins stand.
 
-Ruled out on this leg, not gaps: the audio (every action synthesized in
-`sound.js`); the puzzle clues (all solvable from the frame); the phone pad
-(it renders per #10658 — an earlier probe's selector missed it); the
-swiftshader frame rates (a CPU rasterizer, not a phone's GPU); the QR
-panel in an early shot (probe misfire).
+## Merge notes for the next lane
 
-## Harness lessons (this session)
+- `scripts/forge-merge.sh` needed two runs: the first was killed by a 25-min
+  shell timeout while `static` was still on `npm run build` (~25 min for the
+  full check chain + build is normal). Re-running the script is the whole
+  recovery — it re-waits and re-merges idempotently.
+- The outcap pipe on a killed command showed nothing (stderr went to
+  /dev/null, tail saw empty stdin). For long waits, redirect to a log file
+  in `$FORGE_SCRATCH` instead of piping.
+- seat-color gotcha for future DD scouts: Billy = BLUE headband (art.js
+  palette header); do not re-file the "weapon renders off-seat" scare.
 
-- `scene.js` cannot be imported in node (TX textures build canvases at
-  module load), so texture laws cannot be pure-node source pins — extend
-  the browser probe instead; `lum`'s render path already had full closure
-  access, and the census hook cost ten lines.
-- A luminance gate cannot see grain: `mystviewcheck` was 131/131 green
-  while the smear shipped. Measure the property you are fixing (edge
-  energy / repeat census), not a proxy.
-- `goto()` does not update the caption — expected hook behavior, not a
-  bug; don't chase it.
-- Node `pitch` is a supported schema field (one node already used
-  `-0.55`); positive pitch looks up. A renamed local (`back` → `hallBack`)
-  caught a redeclaration via the probe's pageerror watcher — keep those
-  watchers on every leg.
-- CI `static` took 33 m on a loaded runner (~150 serial steps) — past
-  forge-merge's wait window twice. A dispatch-run static is advisory
-  (#11226) and can never answer the gate; the PR's own pull_request suite
-  must report. When static passes, re-run forge-merge — never merge by any
-  other form. A dropped pull_request event re-attaches via
-  `gh workflow run ci.yml --ref <branch> -f pr=<n>` (#7267).
+DEPTH: lane=b work=#11585 peak=81634 compactions=3
 
-## Open questions for Jon
+## Next queued
 
-None this session — no `waiting-jon` issues filed; no claims left held.
+- Scout rotation: `node scripts/idle-kick.mjs --pending
+  /tmp/forge/scout-pending.json` (bare call answers stale). DOUBLE DRAGON
+  just scouted (round 36) — the picker will rotate elsewhere.
+- No WIP on this lane; the scout worktree is detached at origin/main with
+  the local branch deleted (forge-merge cleanup).
 
-**Next for slot a:** the ladder's next rung, whichever the picker answers.
-#11512 (SCOUT TEMPEST) belongs to lane c — do not touch. QBert's 3 scout
-gaps remain unowned but invisible to the picker — do not chase unless Jon
-steers.
+## Open questions
 
-DEPTH: lane=a work=#11573 peak=82001 compactions=3
+- None — no waiting-jon issues filed this session.
