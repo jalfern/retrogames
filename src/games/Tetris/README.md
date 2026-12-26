@@ -122,7 +122,8 @@ table) and phone 390×844 on trusted CDP touch (tap-to-start, D-pad arms
 slide and soft-drop, A face turns, B face toggles NEXT) — zero page errors on
 every leg. Four things a player would notice:
 
-- **The counter-clockwise turn was missing (BUILT this round).** The cart's
+- **SHIPPED (#11468)** — the counter-clockwise turn was missing; BUILT this
+  round. The cart's
   B button turns 90° counter-clockwise (manual: A clockwise, B
   counter-clockwise); the port had one direction only, and its own controls
   text claimed "the NES had one rotate button". Fixed above — sim edge, key,
