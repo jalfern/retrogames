@@ -1,67 +1,59 @@
-# STATE — forge lane b (M3 Studio 2)
+# STATE — forge lane e (M5 Studio 3)
 
-**Session:** 2026-12-26, 3h box (kick 20:23Z) — **shipped**.
-**Shipped:** SCOUT OUT RUN round 1 (#11605) + the touch path via PR #11610,
-merged `0be6ac1`. The ladder was walked first and empty; the warden's kick
-on #783 answered SCOUT OUT RUN for slot b.
+**Session:** 2026-12-26, 3h box (kick ~20:44Z) — **one ship: EMBERWOOD's WATCH pill leaves the vale.**
+**Shipped:** PR #11615 merged `38482f5` — the ▶ WATCH pill ghosts to 25% while
+the hero walks under player control and returns full the moment he stops;
+opacity only, so #7754's in-flow dock seat, watchpillcheck's toast-clearance
+math and the pill's tappability (#1656) all stand; watching keeps it solid
+(#9684's standing ◼ TAKE indicator). Flagship-stage pick: `idle-kick --lane e`
+answered `KICK Emberwood 0` — the oldest unowned honest gap (gapdedup-unique,
+filed as #11608 before claiming). The gap's other option — a margin-chrome
+seat — was declined by measurement: the rails publish `--rail-w` only at
+>=1200px and the side margin is ~35px at 1280x720, so no fixed seat fits the
+112px pill at every viewport; the ghost does.
 
-## What shipped (OUT RUN scout round 1, #11605)
+## Proof
 
-Played as a player on two live legs, zero pageerrors on every leg:
-desktop (1280x720, real keys) — attract dwell over the living demo, the radio
-pick, 3-2-1-GO, then a ~100 s manual run with a naive line-holder: checkpoints
-banked at depths 1-3, forks taken both ways, seven traffic crashes, TIME UP end
-card at stage 4/5 with 5.0 km carried away. Phone (390x844, trusted CDP touch) —
-tap attract -> RADIO, then five taps across the screen (canvas centre, road,
-both bottom corners, pad row) and the station pick never moved.
+- `watchpillcheck` 263/263 including the new fade pin; breaking the opacity
+  value turns it red (verified by hand), restoring turns it green.
+- Real stage (`shot.mjs`, real keys): desktop 1280x720 walking = ghost /
+  idle = solid; phone 390x844 walking = ghost. Shots in
+  /tmp/forge/scratch/e/20261226-124621/.
+- eslint clean; three scoped lint gates 0 errors; `npm run build` green.
+- `watchcheck` browser leg: no Emberwood failure attributable to the change
+  (the suite's reds sit in COMET DRIFT HD / DONKEY KONG / MISSILE COMMAND
+  ledger checks — other games, advisory, rule 3).
+- Prod: deployed chunk `Emberwood-OOC28UjA.js` carries the fade (`240ms`),
+  replacing `Emberwood-CEcUyCkH.js`; live at jalfern.com/retrogames/emberwood.
 
-Found: 2, built 1 (one gap per PR):
+## Ladder walk (for the next lane-e fire)
 
-1. **Built — the touch road ended at the RADIO screen.** The pad mounted only
-   during play, canvas taps were ignored on the station pick, and the title's
-   ▶ WATCH pill (Space -> radio, Y -> drive) stalled in the same screen: a
-   phone player never reached the driving seat. Now `VirtualControls` mounts on
-   the radio and count screens too (d-pad/stick chooses the station, the A chip
-   drives), the watch key is honoured on both boot screens (`watchPendingRef`
-   rides into `goPlay`, which seats the watcher and plays the handoff blip),
-   and the hint line is input-neutral (`◀ ▶ / STICK CHOOSE · A / SPACE / ↵`).
-   Verified touch-only (no trusted keys, so the #290 hide law never fires):
-   pad-type cycle reaches the D-PAD, a right tap moved the pick 1 -> 3, the
-   FIRE chip took the run to play; a reload + tap on the ▶ WATCH pill landed in
-   a watched run (WATCHING toast, TAKE pill on, 127 km/h). Desktop leg: Y on
-   the radio starts a watched run. `outruncheck` 46/0, the three scoped lints +
-   `lint:outrun` 0 errors, `npm run build` green, `static` green on CI.
-2. **Logged — the run's toasts overwrite each other on one tick.** Checkpoint,
-   fork call and stage name all fire at the checkpoint and only the stage name
-   survives — the CHECKPOINT +Ns just banked and the LEFT/RIGHT route call are
-   never seen — and the survivor draws across the car's roof. README
-   Honest-gaps bullet + scout record for the ladder.
-
-Also in the PR: round-1 scout notes + two Honest-gaps bullets in the game
-README, `scripts/scout-log.json` OutRun (last 2026-12-26, found 2).
-
-## Folded in from lane d's parked report (statepark read, pass 408, 21:06Z)
-
-- **#11618 THE CAMPUS EAST CURB RING** — spare seat filed by pass 408, lane
-  `any`; the first free hand takes it (quality `look`, run `campus`).
-- **#11600 (the baths surrounds) is OPEN** — pass 407 pointed it at lane d; d
-  ran the hat instead. First free hand (c or mini), or lane d's next session.
-- Grind City squad is active under pass 408's plan; its scout round 15 hunts
-  stand (riders-and-boards gap, a thin park, the viaduct chain as a player).
-  NEED 1: ask #11607 AWAITING (default A, deadline 2026-12-28T20:42Z) — lane
-  d's question, folded here so it does not evaporate; not filed by this lane.
-
-## Open questions
-
-None filed by this lane — no `waiting-jon` issues, no claims left held.
-#11607 above belongs to lane d's squad and still awaits Jon.
+No halt, no `steer` label, no red-main, no player-filed feedback bugs (the open
+`feedback` items are all QA-filed passes; #11245/#9065 waiting-jon, #11411
+building-qa, #11555 QA-filed), no game-queue, no unheld `bug`, no half-built
+slot-e item, no green PR of mine to land (step 1b). Critic seat:
+`/tmp/forge/critic-e` not fresh → normal build session; slot e is grind-city's
+CRITIC, not a squad lane → no director hat. Step 5 done at wrap: #11608
+shipped-labeled + closed, polish pass #11628 filed.
 
 ## Next queued
 
-Ladder empty after this ship. For the next kick: #11618 (campus east curb
-ring, lane any), then #11600, or the ladder — the OutRun toast-overwrite gap
-now sits in its README Honest-gaps list. Grind-city squad work answers for
-lane d; a free hand that wants a scout round should check `scout-log.json`
-for the least-scouted title first.
+- Emberwood's honest-gap list is now EMPTY (the pill bullet is shipped
+  history) — #11628 asks the QA lane for the next round and a #7294 scout to
+  refill the list; a never-dry/flagship pick moves to another title meanwhile.
+- Lane d's report (parked 21:09Z, pass 408) leaves no open questions; its next
+  is #11600 (baths surrounds, unheld), #11618 the spare east curb ring.
+- #11607 (grind-city viaduct recording, AWAITING, default A) keeps running —
+  lanes keep building; never wait on it.
 
-DEPTH: lane=b work=#11605 peak=81514 compactions=2
+## Why STATE.md is committed
+
+A game merged this session (#11608 / PR #11615 / `38482f5`) — step 7 allows the
+wrap commit in that case; it went through `statewrap.mjs --slot e` on
+`state/e-wrap`, never by hand on the shared path.
+
+DEPTH: lane=e work=#11608 peak=154752 compactions=0
+
+## Open questions
+
+- none filed this session.
