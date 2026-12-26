@@ -77,9 +77,9 @@
     "note": "scout (slot d never-dry kick, #7294 rotation): attract card + a desktop run (ball, wall chewed, capsule toast) + the DOH round label + the phone legs (portrait/landscape; stick pad and FIRE on the touch path); 3 player-visible bullets — the controls' 1UP-every-10,000 promise the engine never paid (top gap, built + shipped same session, #7741), the controls list misnaming four of the seven capsules (same PR), and the still-open two-player alternating mode the old section named."
   },
   "TidalRush": {
-    "last": "2026-12-26T19:45:00Z",
-    "found": 1,
-    "note": "scout (SCOUT TIDAL RUSH round 24, #11565, slot d): played as a player - attract on real keys (picker walk + wrap, bay flip, rider row, BAY BOOK), a SUNNY BAY race on real keys into lap 2 at the probe's time cap, a STORM-picker leg with the pause card mid-run, the BAY SERIES first race, a TIME TRIAL leg, and phone 390x844 on trusted CDP touch (tap-to-start, stick drag, rail); zero pageerrors, attract at 60 fps. Found 1, built 1: the spray pool's wake-arm ticks read as white confetti specks scattered over the whole wake V on the ridden water (worst at phone size), over the ribbon the #3368 wake law owns the streak with - a runtime Points-pool hide named the emitter and delivery-verified shader zeroing ruled out the glitter lobe, whitecap cap and crest/face foam; wake ticks now stay on their arm and die close to the hull (jitter x0.45, ambient wake life 1.6 -> 0.75 s), renderer-side only, the census pins hold (evictMoney 0, headroom <420), tidalcheck 745/745, the seed-42 phone pair proves (before: specks over the surface; after: tight plume at the hull). Ruled out by play: the headland reflection smudge (grazing-angle mirror physics), glitter/foam/cap as the confetti source (zeroing left the specks), the probe driver's gate-miss cascade (its steering law; the autopilot pins win), the series sheet never landing (same driver), the phone rail read (the probe's touchEnd mistake; tidalpadcheck pins).",
+    "last": "2026-12-26T22:28:12Z",
+    "found": 2,
+    "note": "scout (SCOUT TIDAL RUSH round 25, #11634, slot b): played as a player - desktop 1280x720 real keys and phone 390x844 trusted CDP touch, zero pageerrors, attract 60 fps desktop / 64 fps phone; a clean pursuit driver (real keys steered at the next gate tangent) plus a new DEV-only read-only fleet() hook (rival seat/x/z/speed/rank, the place()/contact() family, sim law untouched) answered \"is the pack ever on screen?\" with telemetry. Found 2, built 1: the pack is invisible - rivals 18 m and on screen at the drop, 54 m off the chase-cam axis by t+6 s and 40-110 m ahead for the rest of the lap, never in frame again but the P3/3 chip, so WR64's pack racing has no pack to see and the #11452 tow pulls through wakes the player never sees (fog law measured: a hull at 100-200 m would still render - off-axis, not culled). Built: the pack marker - edge chevrons in each rival's seat colour with the distance in metres, the #10985 gate-guide law applied to the field: project each hull, sleep while on screen and near, wake at the frame edge off-axis or beyond reading distance (reading distance shortens with the squall like the gate marker), behind reads honestly like #6790, solo fields only; a stack pass walks markers sharing an edge point (the pair shares a bearing, the guide wakes at the same edge) down the column so no chevron or label lands on another's. Render-only, hash untouched (#10755). Proof: t+0 sleeps at 8 m, t+7 wakes at 105-107 m, t+13 stacked 71 m/83 m with the guide's 150 m in its own slot, storm wakes at 91 m under rain 1; tidalcheck 745/745. Open: the toast stack - four miss/air/sprint messages crowd the lower third at once (readability note, not built). Ruled out by play: the storm bay flip from pause (ArrowRight in pause does not flip - the attract menu is the flip surface; probe 1's \"storm\" frames were sunny by that mistake), fog/culling as the invisibility cause (measured), the tow law as broken (#11452 pins hold), the P chip as a pack cue (a rank chip, not a presence cue).",
     "issues": [
       "#9831",
       "#9868",
@@ -104,7 +104,8 @@
       "#11156",
       "#11305",
       "#11443",
-      "#11565"
+      "#11565",
+      "#11634"
     ]
   },
   "DoubleDragon": {

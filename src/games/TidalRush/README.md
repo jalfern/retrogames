@@ -5566,3 +5566,54 @@ the autopilot pins win the race); the series settle sheet never landing (the
 same driver never crossed the line; the pause card and the quit paths proved
 on their own legs); the phone rail read (the probe's own touchEnd mistake —
 tidalpadcheck pins the rail).
+
+## Honest gaps — scout round 25, slot b (#11634, 2026-12-26)
+
+Scouted 2026-12-26 by FORGE slot b (SCOUT TIDAL RUSH round 25, #11634).
+Played as a player would: desktop 1280×720 on real keys and phone 390×844 on
+trusted CDP touch, zero pageerrors on every leg, attract at a full 60 fps
+desktop / 64 fps phone. Two probe legs went past frames: a clean pursuit
+driver (real keys steered at the next gate's tangent, throttle held) and a new
+DEV-only read-only `fleet()` hook on `__tidalTest` (rival seat/x/z/speed/rank —
+the `place()`/`contact()` family, sim law untouched) answered the question
+frames cannot: is the pack ever on screen?
+
+**Found — the pack is invisible (#11634 gap 1).** Telemetry on seed 42: at the
+drop both rivals sit ~18 m out and ON screen; by t+6 s the pack has split to
+~54 m off the chase cam's axis and stays 40–110 m ahead for the rest of the
+lap — never in frame again, only the P3/3 chip says the field exists. WR64's
+pack racing is pack racing because you can SEE the pack. The cost is not
+cosmetic: the tow law (#11452) pulls the hull through rival wakes the player
+can never see, and a rival closing from behind has no cue at all. The water
+fog is not the culprit — at `1 - exp2(-(dist*0.0052)^2.2)` a hull at 100–200 m
+still renders; the pack is genuinely off-axis, not culled.
+
+**Built this session — the pack marker (#11634 gap 1).** The #10985 gate-guide
+marker's own law applied to the field: project each rival hull, sleep while it
+is on screen and near (the hull and its spray are the guide), wake at the
+frame's edge in the rival's own seat colour with the distance in metres once
+it is off-axis or beyond reading distance. Reading distance follows the squall
+like the gate marker (#3191): a storm hides a hull sooner, so the marker wakes
+sooner. Behind reads honestly, like #6790's gate marker. Solo fields only —
+couch seats and the net rival own their hulls, and a chevron over a player's
+own ski is noise. A stack pass walks every marker landing on the same edge
+point down the column: the pack runs in a line so the two rivals share a
+bearing, and the guide wakes at the same edge when the gate is off-axis —
+measured, the raw pair collided into one unreadable blob and the guide's
+label joined the pile. Render-only: the sim, the laws and the hash never see
+a pack marker (#10755's law). Proof: the probe legs — t+0 sleeps at the drop
+(rival on screen at 8 m), t+7 wakes at the edge at 105–107 m, t+13 shows the
+stacked column 71 m / 83 m with the guide's 150 m in its own slot, and the
+storm leg wakes at 91 m under a full squall; tidalcheck 745/745.
+
+**Open — the toast stack crowds the lower third (#11634 gap 2).** Four
+messages land at once mid-race (MISS — THROTTLE DOWN, the AIR/BRAKE tutorial,
+SPRINT EMPTY — CLEAN GATES CHARGE IT, GATE MISSED — CHOKED) and read as one
+wall; a readability note, not built this session.
+
+Ruled out by play, not filed: the storm bay "flip" from pause (ArrowRight in
+the pause card does not flip the bay — the attract menu is the flip surface;
+probe 1's sunny "storm" frames were that mistake, probe 2 picked the bay at
+the attract); the fog/cull law as the invisibility cause (measured above);
+the tow law as broken (#11452's pins hold — the tow reads once the pack is
+visible); the P chip as a pack cue (it is a rank chip, not a presence cue).
