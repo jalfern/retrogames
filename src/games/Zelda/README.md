@@ -191,8 +191,8 @@ player-visible gaps; the top one was **built the same session**.
   zeldacheck §1b pins the mirror-pair contract for every overworld edge (A→B
   in direction d ⇒ B's opposite edge says `.to === A`) — the §1 span check
   alone could prove a return edge existed, never that it pointed back.
-- **No items beyond sword, bombs, keys, bow, arrows, candle and the
-  recorder.** No raft, ladder or boomerang; keys are the small key only
+- **No items beyond sword, bombs, keys, bow, arrows, candle, the recorder
+  and the raft.** No ladder or boomerang; keys are the small key only
   (#11282) — no big key, no master key, and Level 1's second hall is still
   gated by the push-block switch alone.
   - ~~Recorder (whirlwind warp).~~ — **CLOSED (#11245 gap 5):** the recorder
@@ -259,6 +259,23 @@ player-visible gaps; the top one was **built the same session**.
     edge §1b pairs existed but no one could walk it. The rock is gone;
     §14(e) walks the edge for real, so the gate can never silently seal
     again.
+  - ~~No raft.~~ — **CLOSED (#11245 gap 5):** the raft exists. Port move:
+    the original's raft crosses open sea to island dungeons; this port's two
+    lakes are landlocked decoration, so the raft's job is the SOUTH SHORE
+    islet — one dirt tile at (7,4) inside the lake, ringed by water on all
+    four sides, holding the heart container the raft buys (+2 max hearts,
+    full heal, one-time). The find is a fixed placement on LAKE SHORE's
+    south bank (tile (7,4) of '0,0'), a walk-over take under the same law
+    as the sword shrines and the recorder — the HUD slot chain gains it
+    after the recorder, and the banner reads "YOU GOT THE RAFT!". Sailing is
+    opt-in for the player only: `solid()` takes a `sail` parameter and only
+    the player's move path and knockback pass it, so enemies, shots, the
+    spawn slide and the planner's BFS never sail — the lake stays shore-bound
+    for everything but Link, and the islet is the one water-locked prize.
+    zeldacheck §16 pins the find, the wall without the raft, the sail with
+    it, the shore-bound enemy rule, the islet gate (container spawns on
+    entry, unreachable on foot, taken by sail), the hash and the
+    banner/hull sources.
 - ~~No music.~~ — **CLOSED (#11245 gap 6):** two ORIGINAL beds composed for
   this build now play through AudioController's MUSIC table — a pastoral
   A-minor overworld wander (step 0.15) for the surface and the safe caves,

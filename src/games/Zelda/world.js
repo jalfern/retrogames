@@ -6,7 +6,9 @@
 //
 // Screens are 16x11 tiles of 16px (256x176 play field + 64px HUD = 256x240,
 // the NES frame). Tiles:
-//   . grass   , sand/dirt path   # tree      R rock/cliff   W water (wall)
+//   . grass   , sand/dirt path   # tree      R rock/cliff   W water (wall —
+//         #11245: with the raft, water is a deck for the PLAYER's move path
+//         only; enemies, shots and the planner's BFS never sail)
 //   f flower  g gravestone       C cave mouth (walk UP into it)
 //   D dungeon door               S shop door T bombable tree secret
 //   o dungeon floor  x dungeon wall  O open door  L locked door (needs switch)
@@ -260,12 +262,17 @@ export const SCREENS = {
     },
     '2,2': {
         name: 'SOUTH SHORE',
+        // #11245: the islet — one dirt tile at (7,4) inside the lake, ringed
+        // by water on all four sides. On foot it is unreachable; with the raft
+        // it is a destination. The heart container on it is the prize the raft
+        // buys (README records the port move — the original's containers live
+        // in dungeons, and this port's lakes are landlocked).
         rows: [
             '.....#......f...',
             '..f....#........',
             '......WWWW......',
             '..#..WWWWW..#...',
-            '..f.WWWWWW......',
+            '..f.WWW,WW......',
             '....WWWWW#..f...',
             '...#.....,......',
             '......f..,....#.',
@@ -273,6 +280,7 @@ export const SCREENS = {
             '......#..,......',
             '................',
         ],
+        container: [7, 4], // #11245: the islet's heart container — the raft's prize
         up: { to: '2,1', cols: [3, 10] },
         left: { to: '1,2', rows: [4, 8] },
         enemies: [

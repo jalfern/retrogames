@@ -37,7 +37,7 @@ const fnv = (h, s) => { for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i
 
 export function stateHash(s) {
     let h = 2166136261
-    h = fnv(h, `${s.scr}|${Math.round(s.px * 4)},${Math.round(s.py * 4)}|${s.dir}|${s.hearts}|${s.rupees}|${s.bombs}|${s.keys}|${s.end}|${[s.flags.sword, s.flags.swordTier, s.flags.crack, s.flags.switch, s.flags.keyDoor, s.flags.bossDead, s.flags.triforce, s.flags.bow, s.flags.arrows, s.flags.candle, s.flags.burnt, s.flags.recorder].join(',')}|${s.tick}`) // #11282: keys + the key door join the determinism pin; #11245 gap 5: the blade tier joins too; #11245: the bow + arrows join; #11245: the candle + the burnt tree join
+    h = fnv(h, `${s.scr}|${Math.round(s.px * 4)},${Math.round(s.py * 4)}|${s.dir}|${s.hearts}|${s.rupees}|${s.bombs}|${s.keys}|${s.end}|${[s.flags.sword, s.flags.swordTier, s.flags.crack, s.flags.switch, s.flags.keyDoor, s.flags.bossDead, s.flags.triforce, s.flags.bow, s.flags.arrows, s.flags.candle, s.flags.burnt, s.flags.recorder, s.flags.raft].join(',')}|${s.tick}`) // #11282: keys + the key door join the determinism pin; #11245 gap 5: the blade tier joins too; #11245: the bow + arrows join; #11245: the candle + the burnt tree join; #11245: the raft joins
     for (const e of s.enemies) h = fnv(h, `${e.type}${Math.round(e.x * 4)},${Math.round(e.y * 4)},${e.hp},${e.t}`)
     for (const q of s.shots) h = fnv(h, `q${Math.round(q.x * 4)},${Math.round(q.y * 4)}`)
     return h >>> 0
@@ -81,6 +81,13 @@ export const SWORD_PLACES = [
 // port's one door: the warp lands Link on DOOR CLIFFS at the Level-1 entrance.
 export const RECORDER_PLACE = { scr: '1,2', c: 12, r: 2 }
 
+// #11245: the raft — the original's water-crossing item. This port's two lakes
+// are landlocked, so the raft's job is the SOUTH SHORE islet: one dirt tile
+// ringed by water, holding the heart container the raft buys (world.js and the
+// README record the move). The find is fixed and walk-over, on LAKE SHORE's
+// south bank — the shore the lake is named for.
+export const RAFT_PLACE = { scr: '0,0', c: 7, r: 4 }
+
 function doorsOf(id) {
     const scr = screenOf(id)
     const out = []
@@ -114,7 +121,7 @@ export function makeGame(opts = {}) {
         emptyT: 0, gotT: 0, gotWhat: null, cool: 0, // #6946: empty-hand jab + sword-get celebration timers; #11245: gotWhat picks the get-banner, cool is the buyfail beat
         enemies: [], items: [], shots: [], parts: [],
         blocks: [], pots: [],
-        flags: { sword: false, swordTier: 0, crack: false, switch: false, keyDoor: false, swordTaken: false, bombsTaken: false, bought: false, bossDead: false, triforce: false, bow: false, arrows: false, candle: false, burnt: false, recorder: false, container: {} }, // #11245: the recorder joins the flags; #11282: keyDoor — the west L door stays open once a key turns it; #11245 gap 5: swordTier 0 none / 1 wooden / 2 white / 3 magical; #11245: bow + arrows; #11245: candle + burnt (the burnable tree, eaten by flame)
+        flags: { sword: false, swordTier: 0, crack: false, switch: false, keyDoor: false, swordTaken: false, bombsTaken: false, bought: false, bossDead: false, triforce: false, bow: false, arrows: false, candle: false, burnt: false, recorder: false, raft: false, container: {} }, // #11245: the recorder + the raft join the flags; #11282: keyDoor — the west L door stays open once a key turns it; #11245 gap 5: swordTier 0 none / 1 wooden / 2 white / 3 magical; #11245: bow + arrows; #11245: candle + burnt (the burnable tree, eaten by flame)
         visited: { '1,1': true },
         ledger: { kills: {}, dmgTaken: 0, blocked: 0, rupeeGot: 0, rupeeSpent: 0, bombsUsed: 0, bossHits: 0, pots: 0, swings: 0 },
         events: [], slack: !!opts.slack, price: opts.slack ? 5 : CFG.shopPrice, arrowPrice: CFG.arrowPrice, candlePrice: CFG.candlePrice,
@@ -190,7 +197,7 @@ const startWipe = (s, to, c, r, dir, kind = 'wipe') => {
     s.events.push({ e: kind === 'cave' ? 'caveOut' : 'wipe' })
 }
 
-function solid(s, x, y) {
+function solid(s, x, y, sail) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return true
     const scr = screenOf(s.scr)
     const kind = scr.kind
@@ -207,6 +214,10 @@ function solid(s, x, y) {
     if (s.pots.some((p) => p.c === c && p.r === r && !p.smashed)) return true
     if (ch === 'T') return !s.flags.crack
     if (ch === 'Y') return !s.flags.burnt // #11245: the burnable tree walls the planner's BFS until the candle's flame eats it
+    // #11245: the raft — with it, water is a deck, not a wall. Only the player's
+    // move path asks (sail=true): enemies, shots and the planner's BFS never
+    // sail, so the lake stays shore-bound for everything but Link.
+    if (ch === 'W' && sail && s.flags.raft) return false
     if (ch === 'O' || ch === 'L') { // #11282: the L tile is a door, not just a wall
         const d = doorsOf(s.scr).find((q) => q.c === c && q.r === r)
         if (d) {
@@ -218,15 +229,15 @@ function solid(s, x, y) {
     return isWall(ch, kind)
 }
 
-function boxSolid(s, cx, cy) {
+function boxSolid(s, cx, cy, sail) {
     const HW = 5; const HH = 5
-    return solid(s, cx - HW, cy - HH) || solid(s, cx + HW, cy - HH) || solid(s, cx - HW, cy + HH) || solid(s, cx + HW, cy + HH)
+    return solid(s, cx - HW, cy - HH, sail) || solid(s, cx + HW, cy - HH, sail) || solid(s, cx - HW, cy + HH, sail) || solid(s, cx + HW, cy + HH, sail)
 }
 
-function tryMove(s, dx, dy) {
+function tryMove(s, dx, dy, sail) {
     let cx = s.px + 8; let cy = s.py + 10
-    if (dx && !boxSolid(s, cx + dx, cy)) s.px += dx
-    if (dy && !boxSolid(s, cx, cy + dy)) s.py += dy
+    if (dx && !boxSolid(s, cx + dx, cy, sail)) s.px += dx
+    if (dy && !boxSolid(s, cx, cy + dy, sail)) s.py += dy
 }
 
 
@@ -358,12 +369,12 @@ export function step(s, inp) {
         s.dir = mx > 0 ? (my > 0 ? 'down' : my < 0 ? 'up' : 'right') : mx < 0 ? (my > 0 ? 'down' : my < 0 ? 'up' : 'left') : my > 0 ? 'down' : my < 0 ? 'up' : s.dir
     } else s.walk = 0
     const sp = CFG.spd
-    if (mx && my) { const d = sp * 0.78; tryMove(s, mx * d, my * d) }
-    else if (mx) tryMove(s, mx * sp, 0)
-    else if (my) tryMove(s, 0, my * sp)
+    if (mx && my) { const d = sp * 0.78; tryMove(s, mx * d, my * d, true) } // #11245: the player's move path is the only one that asks — sail=true
+    else if (mx) tryMove(s, mx * sp, 0, true)
+    else if (my) tryMove(s, 0, my * sp, true)
 
     // knockback
-    if (s.kx) { tryMove(s, s.kx, 0); s.kx *= 0.6; if (Math.abs(s.kx) < 0.3) s.kx = 0 }
+    if (s.kx) { tryMove(s, s.kx, 0, true); s.kx *= 0.6; if (Math.abs(s.kx) < 0.3) s.kx = 0 } // #11245: knockback is the player's own slide — a hit at the lake's edge slides a sailing Link across the water instead of dead-stopping him at the shore
 
     // ---- push blocks ----------------------------------------------------
     if ((mx || my) && s.walk > 0) {
@@ -527,6 +538,15 @@ export function step(s, inp) {
     if (RECORDER_PLACE.scr === s.scr && !s.flags.recorder &&
         Math.abs(RECORDER_PLACE.c * TILE + 8 - (s.px + 8)) < 12 && Math.abs(RECORDER_PLACE.r * TILE + 8 - (s.py + 10)) < 14) {
         s.flags.recorder = true; s.gotT = 90; s.gotWhat = 'recorder'; s.events.push({ e: 'give', what: 'recorder' })
+    }
+
+    // #11245: the raft — one fixed placement (LAKE SHORE's south bank), walk-over
+    // take, banner like every other gift. The original's raft crosses open sea to
+    // islands; this port's lakes are landlocked, so the raft's prize is the
+    // SOUTH SHORE islet's heart container (README records the move).
+    if (RAFT_PLACE.scr === s.scr && !s.flags.raft &&
+        Math.abs(RAFT_PLACE.c * TILE + 8 - (s.px + 8)) < 12 && Math.abs(RAFT_PLACE.r * TILE + 8 - (s.py + 10)) < 14) {
+        s.flags.raft = true; s.gotT = 90; s.gotWhat = 'raft'; s.events.push({ e: 'give', what: 'raft' })
     }
 
     // ---- triforce / doors / edges ----------------------------------------

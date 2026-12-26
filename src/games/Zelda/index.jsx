@@ -6,9 +6,9 @@ import { GAMES } from '../../config/games'
 import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
-import { makeGame, step, SWORD_PLACES, RECORDER_PLACE } from './sim'
+import { makeGame, step, SWORD_PLACES, RECORDER_PLACE, RAFT_PLACE } from './sim'
 import { makePlanner } from './planner'
-import { screenOf, TILE, COLS, ROWS } from './world'
+import { screenOf, at, TILE, COLS, ROWS } from './world'
 import { trackFor } from './music' // #11245 gap 6: the bed map — which original bed each screen kind deserves
 
 // =====================================================================
@@ -842,6 +842,13 @@ function drawHud(ctx, s) {
         ctx.fillStyle = '#c8a038'; ctx.fillRect(133, 50, 9, 3)
         ctx.fillStyle = '#f8d800'; ctx.fillRect(133, 50, 2, 3)
         ctx.fillStyle = '#f8f8f8'; ctx.fillText('REC', 144, 55)
+    } else if (s.flags.raft) {
+        // #11245: the raft joins the slot chain after the recorder — a plank
+        // hull on the water, the same idiom the sailing draw wears. Original to
+        // this game.
+        ctx.fillStyle = '#a85000'; ctx.fillRect(133, 51, 9, 3)
+        ctx.fillStyle = '#c8a038'; ctx.fillRect(133, 50, 9, 1)
+        ctx.fillStyle = '#f8f8f8'; ctx.fillText('RAFT', 144, 55)
     } else {
         ctx.fillStyle = '#a0a0a0'; ctx.fillText('NO ITEMS', 134, 55)
     }
@@ -994,6 +1001,16 @@ export default function Zelda() {
                 c.fillStyle = '#583018'; c.fillRect(rx - 1, ry, 1, 1); c.fillRect(rx + 2, ry, 1, 1) // finger holes
                 if ((t >> 4) % 2 === 0) { c.fillStyle = '#f8f8f8'; c.fillRect(rx + 4, ry - 3, 2, 2) } // a glint
             }
+            // #11245: the raft waits on LAKE SHORE's south bank — a small plank
+            // hull at the water's edge, gone once the take lands. The same
+            // vocabulary the sailing hull and the HUD slot wear.
+            if (RAFT_PLACE.scr === g.scr && !g.flags.raft) {
+                const ax = RAFT_PLACE.c * TILE + 8; const ay = RAFT_PLACE.r * TILE + 8
+                c.fillStyle = '#a85000'; c.fillRect(ax - 7, ay - 2, 14, 4)       // the hull
+                c.fillStyle = '#c8a038'; c.fillRect(ax - 7, ay - 2, 14, 1)       // the lit plank edge
+                c.fillStyle = '#583018'; c.fillRect(ax - 4, ay, 2, 2); c.fillRect(ax + 2, ay, 2, 2) // plank seams
+                if ((t >> 4) % 2 === 0) { c.fillStyle = '#f8f8f8'; c.fillRect(ax + 5, ay - 4, 2, 2) } // a glint
+            }
             for (const e of g.enemies) drawEnemy(c, e, t)
             for (const q of g.shots) drawShot(c, q)
             if (g.bomb) { c.fillStyle = t % 12 < 6 ? '#e8e8e8' : '#a0a0a0'; c.beginPath(); c.arc(g.bomb.x, g.bomb.y, 5, 0, 7); c.fill(); c.fillStyle = '#f85800'; c.fillRect(g.bomb.x - 1, g.bomb.y - 8, 2, 3) }
@@ -1004,6 +1021,15 @@ export default function Zelda() {
                 c.fillStyle = '#f8f8f8'; c.fillRect(sx - 1, sy, 3, 9)        // blade, point down
                 c.fillStyle = '#f8d800'; c.fillRect(sx - 4, sy + 8, 9, 2)    // crossguard
                 c.fillStyle = '#583018'; c.fillRect(sx - 1, sy + 10, 3, 4)   // grip
+            }
+            // #11245: sailing — with the raft, Link crosses water tiles; a plank
+            // hull rides under his boots so the raft reads as a vehicle, not a
+            // walk-on-water bug. Drawn before him: the boots cap the hull's edge.
+            if (g.flags.raft && at(scr, Math.floor((g.px + 8) / TILE), Math.floor((g.py + 10) / TILE)) === 'W') {
+                const hx = Math.round(g.px) + 8; const hy = Math.round(g.py) + 15
+                c.fillStyle = '#a85000'; c.fillRect(hx - 9, hy, 18, 4)        // the hull
+                c.fillStyle = '#c8a038'; c.fillRect(hx - 9, hy, 18, 1)        // the lit plank edge
+                c.fillStyle = '#583018'; c.fillRect(hx - 6, hy + 2, 2, 2); c.fillRect(hx + 4, hy + 2, 2, 2) // plank seams
             }
             drawLink(c, g)
             if (g.talk) {
@@ -1019,8 +1045,8 @@ export default function Zelda() {
             }
             // #6946: the sword-get moment — a banner while the raise plays.
             // #11245: the bow-get moment banners the same way (gotWhat picks).
-            if (g.gotT > 0 && (g.flags.sword || g.flags.bow || g.flags.recorder)) {
-                const msg = g.gotWhat === 'bow' ? 'YOU GOT THE BOW!' : g.gotWhat === 'recorder' ? 'YOU GOT THE RECORDER!' : 'YOU GOT THE SWORD!'
+            if (g.gotT > 0 && (g.flags.sword || g.flags.bow || g.flags.recorder || g.flags.raft)) {
+                const msg = g.gotWhat === 'bow' ? 'YOU GOT THE BOW!' : g.gotWhat === 'recorder' ? 'YOU GOT THE RECORDER!' : g.gotWhat === 'raft' ? 'YOU GOT THE RAFT!' : 'YOU GOT THE SWORD!'
                 c.font = 'bold 9px monospace'; c.textAlign = 'center'
                 c.fillStyle = '#000'; c.fillText(msg, W / 2 + 1, 41)
                 c.fillStyle = (t >> 3) % 2 ? '#f8d800' : '#f8f8f8'; c.fillText(msg, W / 2, 40)
@@ -1101,7 +1127,7 @@ export default function Zelda() {
         window.__zeldaTest = { game: () => gameRef.current, screen: () => stateRef.current.screen, paused: () => pausedRef.current, keys, press: (k) => { keys[k] = true; setTimeout(() => { keys[k] = false }, 120) } }
         window.__zeldaTest.watching = () => watchingRef.current // #1637 WATCH probes
         window.__zeldaTest.watchSfx = watchSfxLog
-        window.__zeldaTest.probe = () => ({ tick: g.tick, px: g.px, py: g.py, scr: g.scr, screen: stateRef.current.screen, end: g.end, rupees: g.rupees, keys: g.keys, keyDoor: g.flags.keyDoor, bow: g.flags.bow, arrows: g.flags.arrows, candle: g.flags.candle, burnt: g.flags.burnt, recorder: g.flags.recorder, items: g.items.map((i) => i.kind), swings: g.ledger.swings, kills: Object.values(g.ledger.kills).reduce((n, v) => n + v, 0) }) // #11282: keys + the key door join the probe; #11245: the bow + arrows join; #11245: the candle + the burnt tree join
+        window.__zeldaTest.probe = () => ({ tick: g.tick, px: g.px, py: g.py, scr: g.scr, screen: stateRef.current.screen, end: g.end, rupees: g.rupees, keys: g.keys, keyDoor: g.flags.keyDoor, bow: g.flags.bow, arrows: g.flags.arrows, candle: g.flags.candle, burnt: g.flags.burnt, recorder: g.flags.recorder, raft: g.flags.raft, items: g.items.map((i) => i.kind), swings: g.ledger.swings, kills: Object.values(g.ledger.kills).reduce((n, v) => n + v, 0) }) // #11282: keys + the key door join the probe; #11245: the bow + arrows join; #11245: the candle + the burnt tree join; #11245: the raft joins
         window.__zeldaTest.demo = () => ({ tick: demoG.tick, scr: demoG.scr, end: demoG.end, px: demoG.px, py: demoG.py }) // #11245 gap 7: the attract demo's own clock
         // #1473: production-safe feedback state, every build. Zelda's sim (sim.js/
         // world.js) is audited zero-Math.random — every screen, enemy script and
