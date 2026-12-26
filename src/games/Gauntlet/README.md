@@ -125,6 +125,22 @@ V: voice co-op — speak to the CPU seat; on phones tap the `MIC · TAP` pill
 instead (no V key needed, see Spoken co-op below) ·
 ?: pause.
 
+## Pause dialect — scout round 1 (#11657)
+
+Round 1 played the cabinet as a player: desktop real keys (two piloted
+240 s legs through mazes 1-4, deaths and restart live) and phone 390x844
+CDP touch (tap-to-start, float-stick drag, A-button sword, PAUSE/RESUME
+by touch). One player-visible gap fell out: the chrome PAUSE button
+dispatches the catalog's synthetic '?' (`utils/pauseEvent.js`) and
+Gauntlet answered only Escape/Backquote — the button did nothing, and on
+a phone, where it is the only pause surface, the run could not be paused.
+Fixed here: `?` (and shift+Slash) now pause exactly where Escape does, so
+the Controls line above tells the truth; `gauntletplay` gained two
+player-surface checks (PAUSE opens the overlay, RESUME GAME closes it).
+Observed, not filed: the float-stick zone paints nothing at rest (#11144's
+well is a per-game opt-in) — the select-screen hint line is the phone's
+discoverability anchor.
+
 ## Verify
 
 ```bash
