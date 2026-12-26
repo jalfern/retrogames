@@ -1179,7 +1179,8 @@ const DefenderGame = () => {
             // radar seams ARE the main-view seams by construction; the run that
             // wraps the planet seam continues at the radar's left edge. Pure read
             // of the same cache — zero new bounds work, no RNG, physics untouched.
-            ctx.lineWidth = 1
+            ctx.lineWidth = 2 // #11368 fix #4: the scanline read as a hairline at
+            // cabinet size; two pixels and the bands carry the planet at a glance.
             for (let k = 0; k < bandRuns.length; k++) {
                 const r = bandRuns[k]
                 ctx.strokeStyle = RADAR_BANDS[k % RADAR_BANDS.length]
@@ -1201,6 +1202,19 @@ const DefenderGame = () => {
                     ctx.stroke()
                 }
             }
+            // #11368 fix #4: the CRT sweep — a beam with a short decaying trail
+            // crosses the planet on the scanner's own clock. Tied to sim.tick:
+            // pure render, no RNG, the seed stream and every flicker above and
+            // below keep their exact cadence.
+            const sweepPx = ((sim.tick * 6) % WORLD_WIDTH) * sc
+            for (let s = 0; s < 10; s++) {
+                let x = sweepPx - s * 2
+                if (x < 0) x += viewWidth // the trail wraps the seam like the bands
+                ctx.fillStyle = `rgba(159,227,159,${(0.13 * (1 - s / 10)).toFixed(3)})`
+                ctx.fillRect(x, 1.5, 2, MINIMAP_HEIGHT - 3)
+            }
+            ctx.fillStyle = 'rgba(223,255,223,0.5)'
+            ctx.fillRect(sweepPx, 1.5, 1.5, MINIMAP_HEIGHT - 3)
             // radar dots flicker like the CRT scanner (#1531)
             sim.humans.forEach((h, i) => { if (h.state !== 'dead' && (tickN + i * 7) % 24 > 3) { ctx.fillStyle = '#ffd23f'; ctx.fillRect(h.x * sc - 1, MINIMAP_HEIGHT - 8, 2, 2) } })
             // #9649: the roster's four hunters get their own scanner colours —
@@ -1220,10 +1234,28 @@ const DefenderGame = () => {
             // seam, the dot blinks big so you can find yourself on the far side.
             const wrapBlink = cameraX + viewWidth > WORLD_WIDTH && (tickN >> 2) % 2 === 0
             ctx.fillRect(p.x * sc - (wrapBlink ? 3 : 2), Math.max(3, Math.min(MINIMAP_HEIGHT - 3, p.y * 0.05 + 3)), wrapBlink ? 6 : 4, wrapBlink ? 4 : 3)
-            // camera window (may split across the seam)
-            ctx.strokeStyle = '#ffffff'
-            ctx.strokeRect(cameraX * sc, 2, Math.min(viewWidth, WORLD_WIDTH - cameraX) * sc, MINIMAP_HEIGHT - 4)
-            if (cameraX + viewWidth > WORLD_WIDTH) ctx.strokeRect(0, 2, (cameraX + viewWidth - WORLD_WIDTH) * sc, MINIMAP_HEIGHT - 4)
+            // camera window (may split across the seam) — #11368 fix #4: the
+            // stroked rectangle read as an empty white box at 1x; corner
+            // brackets and a faint fill say "viewport", the way the HUD says
+            // machine. Same geometry, same seam split — render only.
+            ctx.fillStyle = 'rgba(255,255,255,0.06)'
+            ctx.strokeStyle = '#9fe39f'
+            ctx.lineWidth = 1.5
+            const winH = MINIMAP_HEIGHT - 4
+            const win = (wx, ww) => {
+                if (ww <= 2) return
+                ctx.fillRect(wx, 2, ww, winH)
+                const a = Math.min(7, ww / 2 - 1) // bracket arm shrinks on the seam stub
+                const t0 = 2.75, b0 = 2 + winH - 0.75
+                ctx.beginPath()
+                ctx.moveTo(wx + 0.75, t0 + a); ctx.lineTo(wx + 0.75, t0); ctx.lineTo(wx + a, t0)
+                ctx.moveTo(wx + ww - a, t0); ctx.lineTo(wx + ww - 0.75, t0); ctx.lineTo(wx + ww - 0.75, t0 + a)
+                ctx.moveTo(wx + 0.75, b0 - a); ctx.lineTo(wx + 0.75, b0); ctx.lineTo(wx + a, b0)
+                ctx.moveTo(wx + ww - a, b0); ctx.lineTo(wx + ww - 0.75, b0); ctx.lineTo(wx + ww - 0.75, b0 - a)
+                ctx.stroke()
+            }
+            win(cameraX * sc, Math.min(viewWidth, WORLD_WIDTH - cameraX) * sc)
+            if (cameraX + viewWidth > WORLD_WIDTH) win(0, (cameraX + viewWidth - WORLD_WIDTH) * sc)
 
             // --- HUD: score sheet under the radar, arcade-style ---
             // #7969: on the attract screen the score sheet fades back — the
