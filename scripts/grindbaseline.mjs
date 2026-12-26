@@ -212,11 +212,13 @@ const RUNS = [
     // oval's line end to end on its own frozen stream (speedway — streams.mjs,
     // the measured route): the start straight under the gantry, the north
     // gate, the climb round the east side holding B (the hill-tier pump), the
-    // lip's south crest, the pour off it and the apron return west to the
-    // paling's stand, ending on the park's own flat at t1300 — the whole line
-    // in front of the critic, the clock law riding with it (2:00, harder
-    // through what the line asks for never the clock, #11233). The mark window
-    // (markFrom 60, spacing 100) seats the 12 frames across the whole line.
+    // lip's south crest, the pour off it and the apron return west and UP the
+    // paling facing north — the run closes on the park's own stand with the
+    // house ahead at (385.4, -14) on the west apron's flat, never on the
+    // seam's neighbour — the whole line in front of the critic, the clock law
+    // riding with it (2:00, harder through what the line asks for never the
+    // clock, #11233). The mark window (markFrom 60, spacing 100) seats the 12
+    // frames across the whole line.
     // What the run shows is the park itself — the STAGE 15 chip and the card's
     // own tour ride the HUD. ?stage=15 seats the rung on the harness reset
     // (index.jsx).

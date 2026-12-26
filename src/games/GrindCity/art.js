@@ -280,7 +280,7 @@ function concreteColor(x, z, y, out, worn) {
             // so a mid-brown albedo renders pale wash — only saturation survives
             // the bleach. The bank (chalk, ~0.8) bleaches white, the clay (rust,
             // red-heavy) stays earth.
-            r = 0.48; gr = 0.17; b = 0.03
+            r = 0.44; gr = 0.24; b = 0.13
         } else if (m9 > 1) {                                    // the outer apron dust
             // #11352 — the apron is a third tone of its own (packed dust, a
             // shade warm under the bank's chalk), so the pour's foot reads as
