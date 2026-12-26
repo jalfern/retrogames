@@ -966,7 +966,10 @@ const ExcitebikeGame = () => {
             // #2651 12 labels cannot ride 8px on a 256px canvas (SAVE/EXIT ran
             // off-canvas at 11 with gutter 10 already): at 12 the strip steps
             // down to 6px with a 4px gutter — still NES-small, now all visible.
-            const fsz = TOOLS.length >= 12 ? 6 : 8
+            // #11316 at 15 it steps down again (5px, 3px gutter): the grown
+            // vocabulary pushed NAME/SAVE/EXIT off-canvas at 6px/4, and EXIT
+            // is the way out — a strip that hides its own exit is a trap.
+            const fsz = TOOLS.length >= 15 ? 5 : TOOLS.length >= 12 ? 6 : 8
             for (let i = 0; i < TOOLS.length; i++) {
                 const on = i === draft.tool
                 // #2625 the LAP tool's face wears its state: `LAP 3` reads the
@@ -990,7 +993,7 @@ const ExcitebikeGame = () => {
                 }
                 ctx.fillText(lb, px + 4, H - 12)
                 bayPaint.labels.push({ t: TOOLS[i], c: ctx.fillStyle, on }) // #2665 what actually hit the canvas
-                px += ctx.measureText(lb).width + (TOOLS.length >= 12 ? 4 : 10)
+                px += ctx.measureText(lb).width + (TOOLS.length >= 15 ? 3 : TOOLS.length >= 12 ? 4 : 10)
             }
             if (draft.msgT > 0) {
                 draft.msgT--
