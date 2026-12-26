@@ -17806,6 +17806,34 @@ scout (the honest source of the next meat gap) is the next round.
 
 ## Honest gaps
 
+Scout round 14 (2026-12-26, slot d — SQUADSCOUT #10461: a full player session
+beside the frozen five-clip set, Jon's words on #7803 and the ART.md bar: cold
+attract with live motion, real-keys desktop runs seated by keyboard onto cards
+17-20 and ridden ~10-14 s each, the phone leg at 390x844 with trusted touch —
+a tap seats a card, the pad renders — zero page errors on every leg):
+
+- **SHIPPED (#11599, this slice): THE CAMPUS wears its city.** The drop-in
+  frame of the campus line read as a void: the kit (clock, evergreens, lamps,
+  banners) dresses the quad's own bands, but the space between the park and the
+  horizon was empty and the east-bound line rode at the world's edge — the
+  newest park on the shelf (merged the day before the scout, #11149) beside
+  neighbours that already wear the city (#10866 plaza, #11229 viaduct, #11297
+  crest, #11352 speedway, #11378 amphitheatre). The fix is a presentation-only
+  surrounds block in `art.js` on #11378's pattern and law (the sim never sees a
+  byte): students standing on the quad's north and south bands facing the
+  green, academy brick and stone with a sun-caught glass band along the
+  footprint's rims with lamps and evergreens between, and the horizon city
+  beyond the rims AND beyond the gate's gap, so the forward view through the
+  portal reads as the city the campus sits in. Before/after pair at 1280x720
+  (scout scratch, slot d). **What the pair does not fix, named:** the east
+  boundary's curb ring still reads bare where the line faces it — the skyline
+  stands behind it, not on it; wearing that ring is its own slice.
+- **OPEN (#11600): THE BATHS' sparseness, re-asked.** Round 12 (2026-12-25)
+  named the tank's bare plain and left it unfiled; this round rode it again and
+  confirmed with a frame: three cone trees, one salmon tower, a washed sky, no
+  people, no rim city. The same three-fill pattern awaits it in its own
+  sun-bleached palette.
+
 Scout round 11 (2026-12-24/25, slot d — SQUADSCOUT #10461: a full player
 session against the frozen five-clip set, Jon's words on #7803 and the ART.md
 bar: cold attract, a 75 s real-keys desktop run, both phone legs with trusted
