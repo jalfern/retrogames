@@ -1,65 +1,64 @@
-# STATE — forge lane a (M3 Studio 1)
+# STATE — forge lane e (M5 Studio 3)
 
-**Session:** 2026-12-26, QBERT SCOUT round 1 (issue #11525). Shipped: PR
-#11545 merged as ce35e1e — Coily's ball-descent + hatch phase built, 3 open
-gaps logged in the README for round 2.
+**Session:** 2026-12-26, 3h box (kick ~15:32Z) — **shipped**.
+**Shipped:** SCOUT PRINCE OF PERSIA EX round 1 (#11529) via PR #11535,
+merged `e915c86`. Main was red at start (#11510, studio-owned per #6192);
+studio cleared it mid-session, `main-ok.sh` green at merge time, merge ran
+through `scripts/forge-merge.sh` (rule 5).
 
-## What shipped (QBert scout round 1, #11525)
+## What shipped (PRINCE OF PERSIA EX scout round 1, #11529)
 
-Scout played as a player on both form factors, zero pageerrors on every leg:
-desktop 1280x720 real keys (attract dwell, organic arc to round 3, bonus
-rounds via `NEXT ROUND` dbg after the mode-2 clear stall was proven a HELPER
-limitation — `ALL GREEN BUT APEX` clears mode-1 rounds only), phone 390x844
-touch-only on trusted CDP (tap-start, stick hop, pad found all five
-`[data-vc]` elements — the keyboard-hides-pad scare was #290 by design, the
-touch-only leg proved it works). Held against the 1982 Gottlieb cabinet.
+Played as a player on both form factors, zero pageerrors everywhere:
+desktop 1280×720 real keys (attract dwell, run/jump, all twelve courts
+toured, both rooms where walking gets there, staged death under the running
+hour) and phone 390×844 trusted CDP touch (tap-to-start, stick drag,
+PAD·STICK cycle to the d-pad, landscape). Held against the 1989 original.
 
-**Found 4, built the top: Coily's ball-descent + hatch phase.** He used to
-spawn straight as a snake at the apex; the cabinet drops him as a purple
-ball that bounces randomly down and hatches into the chasing snake, lethal in
-both forms, disc-ride lure working in either phase.
+**Found 4, built the top: the WATCH pill was hiding the hourglass HUD.**
+The canvas draws hourglass + clock + court name top-centre (the game's
+identity — "TWELVE COURTS — ONE HOUR, NO LIVES"); the DOM WatchButton docked
+top-centre per #3950's free-chrome column, but this game's canvas FILLS its
+container — mid-run the pill sat on the HUD row on every viewport. The pill
+now edge-docks top-right below the chrome column (top
+`calc(4.75rem + var(--sat, 0px))`, right `calc(0.75rem + var(--sar, 0px))`,
+QBert precedent), per QA's steer mid-session; `watchpillcheck`'s law moved
+with it (POE out of the centred group, edge law 8 viewports, 262/262) and
+`popexplay` pins the dock off the band (proven load-bearing: re-docking
+top-centre reddens it — pill [424,536,63] inside band [389,575,114]).
 
-- `sim.js`: `COILY_HATCH_ROW = 5`, `COILY_BALL_TICKS = 20` (red ball's own
-  pace); `spawnSnake` pushes `ball: true`; the ball branch bounces one row per
-  bounce via `gs.rng` among the two valid down-neighbors; hatches at row 5
-  (inset-skirt dead-end never entered); ball phase lethal; disc lure (board
-  + in-loop) covers both phases.
-- Art: `PAL.coilyBall` + `coilyBallSprite` (R=6/W=26 vs red ball 4.5/22 —
-  plainly larger), vault sprite + `chrome.coily` in both palettes, purple
-  hatch burst, `coilyball`/`coilyhatch` voices.
-- `qbertcheck`: +9 literal-number pins — 205 → 214/214.
-- `planner.js`: predictive ball band (r+1/r+2) + red-ball 3-cube path
-  blocking + inBand flee — all 8 pilot seeds clear3+slack2 against the new
-  rng stream; sim ball rules untouched. (Pilot deaths after the build were the
-  rng-stream shift's timing, fixed in evasion, never in sim.)
-- README: 4 scout bullets (1 built, 3 open). scout-log.json: QBert round 1.
+**Open gaps (README + scout-log, not built):** portrait play letterboxes the
+16:9 board into a ~355×200 stamp (the ROTATE YOUR PHONE card exists and its
+PLAY IN PORTRAIT way out leads there; the card covers the band's middle at
+first start); the twelve courts wear one arched-wall template at a glance
+(sameness test, only the throne room wears its own ink); the attract WATCH
+card sits on the game title row at phone size.
 
-**Open gaps (README, not built):** Ugg/Wrongway flat capsules in off-palette
-cyan/salmon (cabinet: green bouncing ball characters); BONUS ROUND banner
-green-on-green; disc ride crosses the top-centre ROUND n HUD text.
+**Ruled out by play, not filed:** phone stick dead (a touch with no finger
+movement is a zero vector — the probe's own artifact); drink pose over the
+run (shelf's 1989 law in both PoP titles); blind-walk deaths (driver's
+right-hold; the brain clears all twelve at full health); LINK PADS QR frame
+(shell chrome).
 
-**Ruled out by play, not filed:** the two top blue discs are ambient sky
-traffic (faithful); the bonus field is always clearable by parity placement
-(the zigzag stall was a script artifact); the phone "dead pad" was a driver
-artifact (#290).
+Gates: eslint 0 on touched files, lint trio 0 errors, build clean,
+popexplay 41/41, watchpillcheck 262/262, `static` green on CI.
 
-## Merge status
+## Merge notes for the next lane
 
-Main was RED at session start (#11510, studio-owned) — no diagnosis, no
-re-run per #6192. Studio cleared it mid-session (PR #11531); `main-ok.sh`
-exits 0, so PR #11545 merged through the rule-5 chain (ce35e1e,
-17:09Z; `static` green, advisory smoke flaked and was rerun once per the
-law). The post-merge cleanup crashed once on this worktree's dirty STATE.md
-(mergeclean step b); the report was parked first, the worktree restored and
-`mergeclean post` re-run to finish the re-detach.
+Main moved twice mid-session; the PR took two `scout-log.json` conflicts
+(two lanes appending keys — resolve from origin/main's side, then re-add
+your key; `--ours`/`--theirs` during a rebase are backwards from what you
+expect). `forge-merge.sh`'s wait died once inside a 900s box while `static`
+was still running (~34 min typical) — give the chain a longer box.
 
-DEPTH: lane=a work=#11525 peak=81890 compactions=8
+DEPTH: lane=e work=#11529 peak=183829 compactions=0
 
 ## Next queued
 
-- QBert scout round 2 is the natural next rung: the 3 open README gaps
-  (Ugg/Wrongway bounce rework is the biggest — art, not sim).
-- No WIP on this lane beyond the open PR.
+- POE scout round 2 is the natural rung: the three open README gaps above
+  (portrait stamp is the biggest — it is the phone player's whole frame).
+- Scout rotation continues: `node scripts/idle-kick.mjs --pending
+  /tmp/forge/scout-pending.json` (bare call answers stale).
+- No WIP on this lane; worktree clean, branch merged and deleted.
 
 ## Open questions
 
