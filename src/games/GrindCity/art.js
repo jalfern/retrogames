@@ -7735,6 +7735,17 @@ export function buildCity(scene) {
         // the deck's weathering: the grind line's wear stroke on both bands
         decal(495, 5.425, 0, 9.6, 1.3, 0.16)
         decal(518, 5.425, 0, 11.6, 1.3, 0.16)
+        // ── #11451 item 3 — THE DECK'S POUR WEARS ITS PANEL RHYTHM. The
+        // texture's own 4 m border joints mip-collapse on the deck's dark
+        // soot pour past ~30 m, so the band read as one poured grey while
+        // the piers below wore their recessed panels. Transverse expansion
+        // joints every 4 m across both bands — aligned to the tile border
+        // law (x = 4 k) so the strips reinforce the texture's lines, not
+        // fight them — the piers' rhythm's counterpart on the ridden
+        // surface. Draw-only quads 2.2 cm proud, under the wear strokes'
+        // 5.425, inside the copings' ±4.8: the same furniture law, zero
+        // sim bytes.
+        for (const jx of [492, 496, 516, 520]) decal(jx, 5.422, 0, 0.07, 9.6, 0.3)
         // soot streaks hanging under the coping's edges — the deck's own drip
         // line, both faces, clear of the rider's band at ±5
         for (const [bx0, bx1] of [[490, 500], [512, 524]]) {
