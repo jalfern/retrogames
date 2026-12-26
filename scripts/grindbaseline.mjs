@@ -6,7 +6,8 @@
 // 8=down 16=a 32=b, so a run is reproducible on any commit), TWO recordings
 // per run (the ?judgecam=1 side-on lens for animation/board/tricks/effects,
 // the game camera for camera/park/look/momentum), 12 frames per run at 0.5 s
-// spacing with the time burned per tile and one 4x3 contact sheet per run per
+// spacing (a run may carry its own `spacing` — the campus run carries 20,
+// #11273) with the time burned per tile and one 4x3 contact sheet per run per
 // camera. Recordings live OUTSIDE the repo (default
 // ~/Dev/forge-squads/grind-city/baseline/<sha>/), never committed.
 // --flags A B compares two recorded dirs and writes per-run same-route /
@@ -279,13 +280,32 @@ const RUNS = [
     // 0.000 — one straight shot), pours off the roof's east end (the run's only
     // air — a 38-tick flight), lands on the apron and rolls through the gate's
     // gap (z −12..−4, centred on the line's own axis) to the east bound (624 =
-    // MESH_EAST = PARK13.x1) by t≈354, then the bound sit through the last tick.
+    // MESH_EAST = PARK13.x1) by t≈358, then the bound sit through the last tick.
     // Zero tumbles, the whole run on the campus' own ground. What the run shows
     // is the card itself — the crown-worn STAGE 20/20 · CAMPUS chip and the
     // card's own tour (ROOF GRAB / POUR ×3 / ROOF ×2) ride the HUD; the mark
-    // window (markFrom 60) seats the 12 frames ON the measured feature span (the
-    // east run's own law — measured, not claimed).
-    { id: 'campus', feature: 'THE CAMPUS — the ladder\'s thirteenth park, the gated quad', seed: 7, stream: 'campus', ticks: 760, markFrom: 60, stage: 19 },
+    // window (markFrom 60 — RE-CUT #11273, the seat confirmed by measurement:
+    // the pour crosses the portal — the gatehouse towers (x 614..618) flanking
+    // the gap — at ticks 289-317, z locked to −8.0, entry speed 8.37, the rider
+    // airborne over the threshold bar through the portal room; the path never
+    // moves, the additions only flank and cross it) seats the 12 frames ON the
+    // measured feature span: the climb and the roof ride (60-270), the pour and
+    // the portal crossing (300), the gate exit (330) and the bound sit
+    // (360-390) — the east run's own law, measured, not claimed.
+    // RE-CUT #11273 (second cut, this session): the judge lens's measured
+    // coverage (covprobe, 760-tick SCAN on both heads) gaps at 320-330 on
+    // main and 300-330 on the gatehouse branch — the pure-state lens has no
+    // solid solve (#10565) and sits behind the flanking towers while the
+    // rider crosses the gap (x 614..618, ticks 289-317). A 30-step lattice
+    // therefore re-seats 300 on one side only and the pair compares
+    // different moments (the critic's board read flipped on it, verdict
+    // 2026-12-25T23-45-33Z). The window moves wholly BEFORE the gap:
+    // markFrom 70, spacing 20 — ticks 70..290, measured covered on BOTH heads
+    // on BOTH lenses (zero re-seats, identical ticks side to side), still the
+    // climb + roof ride + the pour's onset. The crossing itself is carried by
+    // the PR's matched before/after art (docs/art/grind-city/), not by the
+    // sheet. The bound sit (358+) is deliberately out of the window.
+    { id: 'campus', feature: 'THE CAMPUS — the ladder\'s thirteenth park, the gated quad', seed: 7, stream: 'campus', ticks: 760, markFrom: 70, spacing: 20, stage: 19 },
     // #11297 — THE CREST gets its own run (the breadth law's hillside park:
     // one run in every level; the recorder carried no CREST entry until this
     // slice — the eighth park's climb never ridden in front of the critic). The
@@ -326,7 +346,13 @@ const RUNS = [
     { id: 'coping', feature: 'the coping verbs — Smith on the lip (the stream\'s first verb)', seed: 7, stream: 'coping', ticks: 420, markFrom: 34 },
 ]
 
-const runMarks = (run) => Array.from({ length: 12 }, (_, i) => run.markFrom + i * 30)
+// A run may carry its own `spacing` (ticks between marks; the house law is
+// 30 = 0.5 s). The campus run carries 20 (#11273): its A/B pair must seat the
+// twelve marks on IDENTICAL ticks on both sides, and the judge lens's measured
+// coverage gaps differ per commit (see the run's own comment) — a 30-step
+// lattice cannot jump the gap, so the window is re-cut to a shorter, denser
+// span that stays wholly before it.
+const runMarks = (run) => Array.from({ length: 12 }, (_, i) => run.markFrom + i * (run.spacing || 30))
 const patStr = (run) => STREAMS[run.stream].slice(0, run.ticks)
 
 // In-page: drive the fixed pad stream, burn nothing, sample 12 frames + the

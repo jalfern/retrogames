@@ -2001,9 +2001,11 @@ const CAMPUS_ANCHORS = [
     { kind: 'lamp', x: 612, z: -17 },
     { kind: 'lamp', x: 582, z: 15 },
     { kind: 'lamp', x: 612, z: 15 },
-    // the entry banners — flanking the gate's gap, the line's threshold
-    { kind: 'sign', x: 616, z: -13 },
-    { kind: 'sign', x: 616, z: -3 },
+    // the entry banners — flanking the gatehouse's mouth (#11273: the
+    // towers took the jambs, the banners stand clear of their fades at the
+    // portal's own corners, on the apron's flat)
+    { kind: 'sign', x: 617, z: -18 },
+    { kind: 'sign', x: 617, z: 2 },
 ]
 export const CAMPUS_KIT = CAMPUS_ANCHORS.map((a, i) => ({
     ...a,

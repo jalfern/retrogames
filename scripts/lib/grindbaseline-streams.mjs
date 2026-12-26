@@ -372,9 +372,12 @@ export const STREAMS = {
   //       park's ground, the climb, the roof coping line, the gate and the east
   //       bound ride in front of the critic, and the crown-worn STAGE chip + the
   //       card's tour (ROOF GRAB / POUR ×3 / ROOF ×2) ride the HUD. The mark
-  //       window (markFrom 60) seats the frames ON the measured feature span: the
-  //       climb and the roof ride (60-330, x 582..612) and the gate's gap
-  //       (330-390).
+  //       window (markFrom 60 — RE-CUT #11273, the seat confirmed by measurement)
+  //       seats the frames ON the measured feature span: the climb and the roof
+  //       ride (60-270, x 584..611), the pour and the portal crossing (289-317 —
+  //       the rider airborne over the gatehouse threshold bar, between the towers
+  //       flanking the gap, z locked to −8.0, entry speed 8.37), the gate exit
+  //       (330) and the bound sit (360-390).
   campus: 'gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // len 760
   // crest = #11297 THE CREST's own run (the breadth law's park the recorder
   //       carried no entry for until this slice — the hillside's drop-in never
