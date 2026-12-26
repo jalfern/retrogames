@@ -6,7 +6,7 @@ import { GAMES } from '../../config/games'
 import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
-import { makeGame, step, SWORD_PLACES } from './sim'
+import { makeGame, step, SWORD_PLACES, RECORDER_PLACE } from './sim'
 import { makePlanner } from './planner'
 import { screenOf, TILE, COLS, ROWS } from './world'
 import { trackFor } from './music' // #11245 gap 6: the bed map — which original bed each screen kind deserves
@@ -836,6 +836,12 @@ function drawHud(ctx, s) {
         ctx.fillStyle = '#f85800'; ctx.fillRect(134, 49, 6, 7)
         ctx.fillStyle = '#f8d800'; ctx.fillRect(135, 50 + ((s.tick >> 4) % 2), 4, 4)
         ctx.fillStyle = '#f8f8f8'; ctx.fillText('CANDLE', 144, 55)
+    } else if (s.flags.recorder) {
+        // #11245: the recorder joins the slot chain last — a gold whistle on
+        // the grass, the same idiom the field draw wears. Original to this game.
+        ctx.fillStyle = '#c8a038'; ctx.fillRect(133, 50, 9, 3)
+        ctx.fillStyle = '#f8d800'; ctx.fillRect(133, 50, 2, 3)
+        ctx.fillStyle = '#f8f8f8'; ctx.fillText('REC', 144, 55)
     } else {
         ctx.fillStyle = '#a0a0a0'; ctx.fillText('NO ITEMS', 134, 55)
     }
@@ -904,6 +910,8 @@ export default function Zelda() {
                 if (ev.e === 'talk') audioController.playTone(988, 0.03, 'square', 0.04) // #6981: page blip per line, the original's text beep
                 if (ev.e === 'talkStart') audioController.playTone(740, 0.05, 'square', 0.06)
                 if (ev.e === 'wipe' || ev.e === 'caveOut') { if (ev.e === 'wipe') wipe = 36; audioController.playSweep(900, 200, 0.2, 'triangle', 0.06) } // #6981: caveOut joins the wipe sweep — same transition, sound only, no flash change
+                if (ev.e === 'warp') audioController.playSweep(260, 1400, 0.35, 'triangle', 0.05) // #11245: the whirlwind's rise — a long bright climb under the wipe
+                if (ev.e === 'warpfail') audioController.playTone(196, 0.09, 'square', 0.03) // #11245: the song plays, the whirlwind does not come
                 if (ev.e === 'bossdown') audioController.playNoise(0.6, 0.25)
                 if (ev.e === 'container') audioController.playSweep(440, 1320, 0.4, 'square', 0.1)
                 if (ev.e === 'triforce') audioController.playSweep(260, 2100, 0.8, 'square', 0.12)
@@ -922,7 +930,7 @@ export default function Zelda() {
                 if (st.screen === 'play') {
                     const s = keys
                     const before = g.events.length
-                    let inp = { u: !!s.ArrowUp, d: !!s.ArrowDown, l: !!s.ArrowLeft, r: !!s.ArrowRight, a: !!s.KeyZ || !!s.Space, b: !!s.KeyX || !!s.KeyB, c: !!s.KeyC, e: !!s.KeyV } // #11245: C is the bow's face button; #11245: E (KeyV) is the candle's — the fourth pad action
+                    let inp = { u: !!s.ArrowUp, d: !!s.ArrowDown, l: !!s.ArrowLeft, r: !!s.ArrowRight, a: !!s.KeyZ || !!s.Space, b: !!s.KeyX || !!s.KeyB, c: !!s.KeyC, e: !!s.KeyV, rec: !!s.KeyR } // #11245: C is the bow's face button; #11245: E (KeyV) is the candle's — the fourth pad action; #11245: R (KeyR) is the recorder's — the fifth
                     if (watchingRef.current && watcher) {
                         if (watcher.done()) { // #1637 the guide ran out of proven route — honest handback
                             watchingRef.current = false; setWatching(false); watcher = null; playWatchStop()
@@ -977,6 +985,15 @@ export default function Zelda() {
                 if (pl.scr !== g.scr || g.flags.swordTier >= pl.tier) continue
                 drawSwordShrine(c, pl.c * TILE + 8, pl.r * TILE + 8, pl.tier, t)
             }
+            // #11245: the recorder waits in the graveyard's northeast field —
+            // a small gold whistle on the grass, gone once the take lands.
+            if (RECORDER_PLACE.scr === g.scr && !g.flags.recorder) {
+                const rx = RECORDER_PLACE.c * TILE + 8; const ry = RECORDER_PLACE.r * TILE + 8
+                c.fillStyle = '#c8a038'; c.fillRect(rx - 6, ry - 1, 12, 3)       // the whistle's body
+                c.fillStyle = '#f8d800'; c.fillRect(rx - 6, ry - 1, 3, 3)        // the mouthpiece
+                c.fillStyle = '#583018'; c.fillRect(rx - 1, ry, 1, 1); c.fillRect(rx + 2, ry, 1, 1) // finger holes
+                if ((t >> 4) % 2 === 0) { c.fillStyle = '#f8f8f8'; c.fillRect(rx + 4, ry - 3, 2, 2) } // a glint
+            }
             for (const e of g.enemies) drawEnemy(c, e, t)
             for (const q of g.shots) drawShot(c, q)
             if (g.bomb) { c.fillStyle = t % 12 < 6 ? '#e8e8e8' : '#a0a0a0'; c.beginPath(); c.arc(g.bomb.x, g.bomb.y, 5, 0, 7); c.fill(); c.fillStyle = '#f85800'; c.fillRect(g.bomb.x - 1, g.bomb.y - 8, 2, 3) }
@@ -1002,8 +1019,8 @@ export default function Zelda() {
             }
             // #6946: the sword-get moment — a banner while the raise plays.
             // #11245: the bow-get moment banners the same way (gotWhat picks).
-            if (g.gotT > 0 && (g.flags.sword || g.flags.bow)) {
-                const msg = g.gotWhat === 'bow' ? 'YOU GOT THE BOW!' : 'YOU GOT THE SWORD!'
+            if (g.gotT > 0 && (g.flags.sword || g.flags.bow || g.flags.recorder)) {
+                const msg = g.gotWhat === 'bow' ? 'YOU GOT THE BOW!' : g.gotWhat === 'recorder' ? 'YOU GOT THE RECORDER!' : 'YOU GOT THE SWORD!'
                 c.font = 'bold 9px monospace'; c.textAlign = 'center'
                 c.fillStyle = '#000'; c.fillText(msg, W / 2 + 1, 41)
                 c.fillStyle = (t >> 3) % 2 ? '#f8d800' : '#f8f8f8'; c.fillText(msg, W / 2, 40)
@@ -1084,7 +1101,7 @@ export default function Zelda() {
         window.__zeldaTest = { game: () => gameRef.current, screen: () => stateRef.current.screen, paused: () => pausedRef.current, keys, press: (k) => { keys[k] = true; setTimeout(() => { keys[k] = false }, 120) } }
         window.__zeldaTest.watching = () => watchingRef.current // #1637 WATCH probes
         window.__zeldaTest.watchSfx = watchSfxLog
-        window.__zeldaTest.probe = () => ({ tick: g.tick, px: g.px, py: g.py, scr: g.scr, screen: stateRef.current.screen, end: g.end, rupees: g.rupees, keys: g.keys, keyDoor: g.flags.keyDoor, bow: g.flags.bow, arrows: g.flags.arrows, candle: g.flags.candle, burnt: g.flags.burnt, items: g.items.map((i) => i.kind), swings: g.ledger.swings, kills: Object.values(g.ledger.kills).reduce((n, v) => n + v, 0) }) // #11282: keys + the key door join the probe; #11245: the bow + arrows join; #11245: the candle + the burnt tree join
+        window.__zeldaTest.probe = () => ({ tick: g.tick, px: g.px, py: g.py, scr: g.scr, screen: stateRef.current.screen, end: g.end, rupees: g.rupees, keys: g.keys, keyDoor: g.flags.keyDoor, bow: g.flags.bow, arrows: g.flags.arrows, candle: g.flags.candle, burnt: g.flags.burnt, recorder: g.flags.recorder, items: g.items.map((i) => i.kind), swings: g.ledger.swings, kills: Object.values(g.ledger.kills).reduce((n, v) => n + v, 0) }) // #11282: keys + the key door join the probe; #11245: the bow + arrows join; #11245: the candle + the burnt tree join
         window.__zeldaTest.demo = () => ({ tick: demoG.tick, scr: demoG.scr, end: demoG.end, px: demoG.px, py: demoG.py }) // #11245 gap 7: the attract demo's own clock
         // #1473: production-safe feedback state, every build. Zelda's sim (sim.js/
         // world.js) is audited zero-Math.random — every screen, enemy script and
@@ -1129,7 +1146,7 @@ export default function Zelda() {
                     <AttractWatchButton />
                 </div>
             )}
-            <VirtualControls visible={screen === 'play' && !paused} thirdAction={{ label: 'ARROW', code: 'KeyC' }} fourthAction={{ label: 'CANDLE', code: 'KeyV' }} /> {/* #11245: the bow's face button — C fires an arrow (rupee per shot); #11245: the candle — V throws the one flame per screen */}
+            <VirtualControls visible={screen === 'play' && !paused} thirdAction={{ label: 'ARROW', code: 'KeyC' }} fourthAction={{ label: 'CANDLE', code: 'KeyV' }} fifthAction={{ label: 'REC', code: 'KeyR' }} /> {/* #11245: the bow's face button — C fires an arrow (rupee per shot); #11245: the candle — V throws the one flame per screen; #11245: the recorder — R plays the whirlwind song (face UP to warp) */}
             {paused && <PauseOverlay game={GAMES.find((x) => x.label === 'ZELDA')} onResume={() => { pausedRef.current = false; setPaused(false) }} />}
         </div>
     )

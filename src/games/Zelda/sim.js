@@ -37,7 +37,7 @@ const fnv = (h, s) => { for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i
 
 export function stateHash(s) {
     let h = 2166136261
-    h = fnv(h, `${s.scr}|${Math.round(s.px * 4)},${Math.round(s.py * 4)}|${s.dir}|${s.hearts}|${s.rupees}|${s.bombs}|${s.keys}|${s.end}|${[s.flags.sword, s.flags.swordTier, s.flags.crack, s.flags.switch, s.flags.keyDoor, s.flags.bossDead, s.flags.triforce, s.flags.bow, s.flags.arrows, s.flags.candle, s.flags.burnt].join(',')}|${s.tick}`) // #11282: keys + the key door join the determinism pin; #11245 gap 5: the blade tier joins too; #11245: the bow + arrows join; #11245: the candle + the burnt tree join
+    h = fnv(h, `${s.scr}|${Math.round(s.px * 4)},${Math.round(s.py * 4)}|${s.dir}|${s.hearts}|${s.rupees}|${s.bombs}|${s.keys}|${s.end}|${[s.flags.sword, s.flags.swordTier, s.flags.crack, s.flags.switch, s.flags.keyDoor, s.flags.bossDead, s.flags.triforce, s.flags.bow, s.flags.arrows, s.flags.candle, s.flags.burnt, s.flags.recorder].join(',')}|${s.tick}`) // #11282: keys + the key door join the determinism pin; #11245 gap 5: the blade tier joins too; #11245: the bow + arrows join; #11245: the candle + the burnt tree join
     for (const e of s.enemies) h = fnv(h, `${e.type}${Math.round(e.x * 4)},${Math.round(e.y * 4)},${e.hp},${e.t}`)
     for (const q of s.shots) h = fnv(h, `q${Math.round(q.x * 4)},${Math.round(q.y * 4)}`)
     return h >>> 0
@@ -75,6 +75,12 @@ export const SWORD_PLACES = [
     { scr: '1,2', c: 3, r: 7, tier: 3 }, // magical sword — under the west gravestone
 ]
 
+// #11245: the recorder — the original's whirlwind-warp item hides in Level 4,
+// which this port does not carry; the graveyard's northeast field holds it
+// instead (the README records the move). Facing UP and playing it opens the
+// port's one door: the warp lands Link on DOOR CLIFFS at the Level-1 entrance.
+export const RECORDER_PLACE = { scr: '1,2', c: 12, r: 2 }
+
 function doorsOf(id) {
     const scr = screenOf(id)
     const out = []
@@ -103,12 +109,12 @@ export function makeGame(opts = {}) {
     const st = {
         tick: 0, scr: '1,1', px: 7 * TILE, py: 5 * TILE, dir: 'up', anim: 0, walk: 0,
         hearts: 6, maxHearts: 6, rupees: 0, bombs: 0, keys: 0, // #11282: keys join the purse
-        inv: 0, swing: 0, swingDir: 'up', prevA: false, prevB: false, prevC: false, prevE: false, hit: [], pushDir: null, pushN: 0, kx: 0,
+        inv: 0, swing: 0, swingDir: 'up', prevA: false, prevB: false, prevC: false, prevE: false, prevRec: false, hit: [], pushDir: null, pushN: 0, kx: 0, // #11245: prevRec — the recorder's edge
         trans: null, talk: null, bomb: null, dieT: 0, end: null, noCross: 0, candleUsed: false, // #11245: candleUsed — the blue candle's one flame per screen, reset by startWipe
         emptyT: 0, gotT: 0, gotWhat: null, cool: 0, // #6946: empty-hand jab + sword-get celebration timers; #11245: gotWhat picks the get-banner, cool is the buyfail beat
         enemies: [], items: [], shots: [], parts: [],
         blocks: [], pots: [],
-        flags: { sword: false, swordTier: 0, crack: false, switch: false, keyDoor: false, swordTaken: false, bombsTaken: false, bought: false, bossDead: false, triforce: false, bow: false, arrows: false, candle: false, burnt: false, container: {} }, // #11282: keyDoor — the west L door stays open once a key turns it; #11245 gap 5: swordTier 0 none / 1 wooden / 2 white / 3 magical; #11245: bow + arrows; #11245: candle + burnt (the burnable tree, eaten by flame)
+        flags: { sword: false, swordTier: 0, crack: false, switch: false, keyDoor: false, swordTaken: false, bombsTaken: false, bought: false, bossDead: false, triforce: false, bow: false, arrows: false, candle: false, burnt: false, recorder: false, container: {} }, // #11245: the recorder joins the flags; #11282: keyDoor — the west L door stays open once a key turns it; #11245 gap 5: swordTier 0 none / 1 wooden / 2 white / 3 magical; #11245: bow + arrows; #11245: candle + burnt (the burnable tree, eaten by flame)
         visited: { '1,1': true },
         ledger: { kills: {}, dmgTaken: 0, blocked: 0, rupeeGot: 0, rupeeSpent: 0, bombsUsed: 0, bossHits: 0, pots: 0, swings: 0 },
         events: [], slack: !!opts.slack, price: opts.slack ? 5 : CFG.shopPrice, arrowPrice: CFG.arrowPrice, candlePrice: CFG.candlePrice,
@@ -450,6 +456,17 @@ export function step(s, inp) {
         s.events.push({ e: 'candle' })
     }
     s.prevE = inp.e
+
+    // #11245: the recorder — R (pad: REC) plays the whirlwind song. The
+    // original's law: the direction Link faces picks the destination. This
+    // port carries one dungeon, so facing UP opens the one door — the warp
+    // lands Link on DOOR CLIFFS at the Level-1 entrance, facing the door.
+    // Any other direction: the song plays and the whirlwind does not come.
+    if (inp.rec && !s.prevRec && s.flags.recorder && scr.kind !== 'shop') {
+        if (s.dir === 'up') { startWipe(s, '1,0', 7, 1, 'up', 'warp'); s.events.push({ e: 'warp' }) }
+        else { s.events.push({ e: 'warpfail' }) }
+    }
+    s.prevRec = inp.rec
     if (s.bomb) {
         s.bomb.t++
         if (s.bomb.t >= CFG.bombFuse) {
@@ -502,6 +519,14 @@ export function step(s, inp) {
             s.gotWhat = 'sword' // #11245: the banner names the gift — a bow taken earlier must not re-banner
             s.events.push({ e: 'give', what: GIVE_WHAT[pl.tier] })
         }
+    }
+
+    // #11245: the recorder — one fixed placement (the graveyard's east
+    // field), walk-over take, banner like every other gift. The original's
+    // Level 4 is not in this port; the README records the relocation.
+    if (RECORDER_PLACE.scr === s.scr && !s.flags.recorder &&
+        Math.abs(RECORDER_PLACE.c * TILE + 8 - (s.px + 8)) < 12 && Math.abs(RECORDER_PLACE.r * TILE + 8 - (s.py + 10)) < 14) {
+        s.flags.recorder = true; s.gotT = 90; s.gotWhat = 'recorder'; s.events.push({ e: 'give', what: 'recorder' })
     }
 
     // ---- triforce / doors / edges ----------------------------------------

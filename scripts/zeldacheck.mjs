@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { SCREENS, INTERIORS, GRAPH, screenOf, isWall, COLS, ROWS } from '../src/games/Zelda/world.js'
-import { makeGame, step, stateHash, SWORD_DMG, SWORD_PLACES } from '../src/games/Zelda/sim.js'
+import { makeGame, step, stateHash, SWORD_DMG, SWORD_PLACES, RECORDER_PLACE } from '../src/games/Zelda/sim.js'
 import { plan } from '../src/games/Zelda/planner.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -945,6 +945,76 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
         ok(idxSrc.includes("'Y'"), 'the renderer draws the burnable tree and its staircase')
         const simSrc = readFileSync(join(HERE, '..', 'src', 'games', 'Zelda', 'sim.js'), 'utf8')
         ok(simSrc.includes('s.candleUsed = false'), 'startWipe resets the one-flame-per-screen law')
+    }
+}
+
+// ---- 15. the recorder: the graveyard find, the whirlwind warp (#11245) -------
+// Quest law (scout, #11245): the recorder plays the whirlwind song; the
+// direction Link faces picks the destination. This port carries one dungeon,
+// so facing UP opens the one door — the warp lands Link on DOOR CLIFFS at the
+// Level-1 entrance. The find itself is this port's move: the original hides
+// the recorder in Level 4, which does not exist here, so the graveyard's
+// northeast field holds it (README records the relocation).
+{
+    // (a) the find: step onto the placement tile and the whistle is taken
+    {
+        const s = makeGame()
+        s.trans = { t: 0, kind: 'wipe', to: RECORDER_PLACE.scr, c: RECORDER_PLACE.c, r: RECORDER_PLACE.r, dir: 'up' }
+        const evs = []
+        for (let i = 0; i < 45; i++) evs.push(...step(s, {}))
+        ok(s.flags.recorder, 'walking onto the graveyard tile takes the recorder')
+        ok(evs.some((e) => e.e === 'give' && e.what === 'recorder'), 'the find pays a give/recorder event')
+        ok(s.gotWhat === 'recorder' && s.gotT > 0, 'the banner names the recorder (gotWhat), not the sword')
+    }
+
+    // (b) the warp: facing UP, the song opens the whirlwind — it lands Link
+    //     on DOOR CLIFFS at the Level-1 door, facing the door
+    {
+        const s = makeGame()
+        s.flags.recorder = true
+        const ev = step(s, { rec: true })
+        ok(s.trans && s.trans.kind === 'warp' && s.trans.to === '1,0', 'facing up, the recorder\'s whirlwind opens toward the door cliffs')
+        ok(ev.some((e) => e.e === 'warp'), 'the song sings a warp')
+        for (let i = 0; i < 20; i++) step(s, {})
+        ok(s.scr === '1,0' && s.dir === 'up', 'the warp lands Link on DOOR CLIFFS, facing the door')
+        ok(Math.abs(s.px - 7 * 16) <= 4 && Math.abs(s.py - 14) <= 4, 'he lands at the door tile')
+        for (let i = 0; i < 20; i++) step(s, {})
+        ok(s.trans === null, 'the whirlwind ride ends — the wipe clears')
+    }
+
+    // (c) the holds: no recorder, no up-face, or a shop counter — no warp
+    {
+        const s = makeGame()
+        let ev = step(s, { rec: true })
+        ok(!s.trans && !ev.some((e) => e.e === 'warp' || e.e === 'warpfail'), 'without the recorder the key is inert')
+        s.flags.recorder = true
+        ev = step(s, {}) // release the edge
+        s.dir = 'left'
+        ev = step(s, { rec: true })
+        ok(!s.trans && ev.some((e) => e.e === 'warpfail'), 'facing away from the door, the song plays and the whirlwind does not come')
+        const t = makeGame()
+        t.flags.recorder = true
+        t.trans = { t: 0, kind: 'wipe', to: 'SHOP', c: 5, r: 2, dir: 'down' }
+        for (let i = 0; i < 40; i++) step(t, {})
+        const ev2 = step(t, { rec: true })
+        ok(!t.trans && !ev2.some((e) => e.e === 'warp' || e.e === 'warpfail'), 'the shop counter refuses the song')
+    }
+
+    // (d) the determinism pin: the recorder joins the hash — two runs
+    //     differing only in the flag must not collide
+    {
+        const a = makeGame()
+        const b = makeGame(); b.flags.recorder = true
+        ok(stateHash(a) !== stateHash(b), 'the recorder flag hashes')
+    }
+
+    // (e) the pad, the key and the render — source pins (the sim cannot see the DOM)
+    {
+        const idxSrc = readFileSync(join(HERE, '..', 'src', 'games', 'Zelda', 'index.jsx'), 'utf8')
+        ok(idxSrc.includes('fifthAction'), 'the pad carries a fifth action (R/REC) for the recorder')
+        ok(idxSrc.includes('KeyR'), 'R is the recorder\'s keyboard key')
+        const simSrc = readFileSync(join(HERE, '..', 'src', 'games', 'Zelda', 'sim.js'), 'utf8')
+        ok(simSrc.includes('RECORDER_PLACE'), 'the recorder has a fixed placement export')
     }
 }
 
