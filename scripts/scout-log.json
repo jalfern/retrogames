@@ -41,9 +41,9 @@
     ]
   },
   "RType": {
-    "last": "2026-12-26T09:42:57Z",
+    "last": "2026-12-26T12:17:21Z",
     "found": 1,
-    "note": "scout round 33 (#11410, slot b): played on four live legs - desktop 1280x720 real keys (~4 s attract dwell tick 0->246 + ~91 s organic run: opening-pocket deaths #7982 intentional, LEG2 at ~50 s, score 20,750 at run end and 23,550 after the continue tap refilled the seats, #2980 both-seat window), portrait 390x844 real CDP touch (rotate card -> tap -> play; pad chips dump live - WEAR/THROW/BOMB row, POD/FIRE zone, PAD-D-PAD toggle; played through a real death), DebugKit system leg (GIVE POD -> attached at the nose, POD OUT/IN -> deployed, rung-3 K loose, GIVE BITS -> 4) + landscape 844x390; zero pageerrors. Read the cabinet law book (shmups.wiki R-Type Strategy, fetched the day) against the sim: 'Fire your pod at a wall to shorten the distance it travels so you can get it back onto your ship quicker' - the port's shell met a hull plate and was HELD at its face (strain every tick) until the scrolling world dragged it off the camera's left edge and pods-lost it: fire your pod at a wall and you LOSE the pod, the cabinet's rebound-retrieval technique was impossible. Found 1: BUILT - the shell now rebounds off a plate at POD.bounce 2.8 (slower than the 3.6 launch - the plate wins the exchange), on its own vector, and the edge touch-recall (#2823) catches it coming home; a backward shell meets the far face of a plate behind it and is refused again; the straddle test is two-sided (the old one-sided read fired on plates already passed); park is a FORWARD law; the touch-dock extends to backward fly with the #7294 grace gate kept (forward vacuum untouched); the wing's shell carries the same law; podbounce voice (duller, lower knock beside the launch's rise); boss strains (P1/P2/Dobkeratops) keep strain-clamp only - the bosses are not plates. Geometry check mid-build corrected the plan: a parked shell is frozen in world coords and plates spawn ahead at the camera's own drift - the two share a rate, so a plate can never catch a parked shell; the old grind's 'grounded by the wall' was camera drift to podlost all along, and the grind law (nothing parks forever) stands unchanged. Six new laws: forward rebound, strain+podbounce cadence, backward rebound, rebound-retrieval dock, abandoned rebound's podlost, wing mirror. Measured 740/740.",
+    "note": "scout round 35 (#11466, slot e): played as a player on two live legs - desktop 1280x720 real keys (~4 s attract dwell tick 0->239, ~165 s organic run: opening-pocket deaths #7982 intentional, LEG 2 at ~75 s, score 36,350 at run end, three continue windows taken by real keys, the CPU wing carrying the sheet through lives 0 (#2980 both-seat law), zero pageerrors) and phone 390x844 trusted CDP touch (tap-to-start, pad chips dumped live - WEAR/THROW/BOMB row, POD/FIRE action zone, PAD-D-PAD toggle; FIRE taps + d-pad holds + pod/wear/bomb taps; played through real deaths to leg 2, score 19,450, zero pageerrors); frames read clean at play distance on both sizes. The audit find: the reward loop never closed in play - across ~4 min of combined play and dozens of wing kills not one capsule entered reach and the gear row never moved (weapon=vulcan, pod=none on every state line): the port capsules ride the authored schedule alone (round 32 recorded bullet), so breaking the field armour paid nothing. Built: the crawler - the leg armoured mob - now spills ONE standard capsule at the kill point when broken by fire (releaseCrawl at all four kill resolutions: fire, shell, shell-down, drone), authored bob (zero rng), riding the drift law and the #2841 capsule chase; four new laws, plant-proven load-bearing (removing the call turned them red). Found: 1.",
     "issues": [
       "#9996",
       "#10002",
@@ -66,7 +66,8 @@
       "#10963",
       "#11105",
       "#11116",
-      "#11410"
+      "#11410",
+      "#11466"
     ]
   },
   "Arkanoid": {

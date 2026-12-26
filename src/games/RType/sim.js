@@ -1414,6 +1414,24 @@ function releaseBits(gs, e) {
     gs.events.push('bitfree')
 }
 
+// #11466 scout round 35: the cabinet's mobile armour pays its cargo. The
+// crawler is the leg's armoured mob (armour-flesh, contact kills, guns answer
+// from behind) and the arcade releases an item from the armour you break —
+// round 32 recorded the gap: the port's capsules rode the authored schedule
+// alone, so a run could break every crawler on the field and the gear row
+// never moved. The spill is ONE standard capsule at the kill point, bob
+// authored from the id like the carrier's (#9855's zero-rng law — the seeded
+// stream stays byte-identical), and the drift law (±16 bob, the colony clamp
+// on leg 1, the left-edge loss) carries it like every other capsule: a
+// mid-screen kill spills into the pilot's lane, a left-edge kill sails off
+// per the law every capsule obeys. The wing
+// capsule chase (#2841) reaches it the moment it spills: spillage is the
+// nearer pilot's.
+function releaseCrawl(gs, e) {
+    const y = clamp(e.y, FIELD_TOP + 6, FIELD_BOT - 6)
+    gs.caps.push({ id: gs.nextId++, x: e.x - 4, y, baseY: y, bob: ((e.id * 37) % 100) / 25, type: 'weapon' })
+}
+
 // #2934 the duelist: authored entry (zero rng — it rides the schedule's y like
 // the carriers), then pure reactive pursuit. See DUEL for the law numbers.
 function spawnDuelist(gs, y) {
@@ -2681,6 +2699,7 @@ function runWorld(gs, pad, frozen, pad2) {
                 addScore(gs, e.kind === 'larva' ? 100 : e.kind === 'turret' ? 200 : e.kind === 'bitpod' ? 400 : e.kind === 'sting' ? STING.score : e.kind === 'crawler' ? CRAWL.score : 300)
                 gs.events.push('boom')
                 if (e.kind === 'bitpod') releaseBits(gs, e) // #2835: the cargo breaks loose here too
+                else if (e.kind === 'crawler') releaseCrawl(gs, e) // #11466: the armour pays its cargo
             }
         }
         const p1 = gs.p1
@@ -4339,6 +4358,7 @@ function runWorld(gs, pad, frozen, pad2) {
                     addScore(gs, e.kind === 'larva' ? 100 : e.kind === 'turret' ? 200 : e.kind === 'bitpod' ? 400 : e.kind === 'sting' ? STING.score : e.kind === 'crawler' ? CRAWL.score : 300)
                     gs.events.push('boom')
                     if (e.kind === 'bitpod') releaseBits(gs, e) // #2835: the cargo breaks loose
+                    else if (e.kind === 'crawler') releaseCrawl(gs, e) // #11466: the armour pays its cargo
                 }
                 if (!q.pierce) { dead = true }
                 break
@@ -4989,6 +5009,7 @@ function podRamInto(gs, pd) {
                 addScore(gs, e.kind === 'larva' ? 100 : e.kind === 'turret' ? 200 : e.kind === 'bitpod' ? 400 : e.kind === 'sting' ? STING.score : e.kind === 'crawler' ? CRAWL.score : 300)
                 gs.events.push('boom')
                 if (e.kind === 'bitpod') releaseBits(gs, e) // shell-down carriers spill too
+                else if (e.kind === 'crawler') releaseCrawl(gs, e) // #11466: the armour pays its cargo
             }
         }
     }
@@ -5022,6 +5043,7 @@ function optDrones(gs, ent) {
                     addScore(gs, e.kind === 'larva' ? 100 : e.kind === 'turret' ? 200 : e.kind === 'bitpod' ? 400 : e.kind === 'sting' ? STING.score : e.kind === 'crawler' ? CRAWL.score : 300)
                     gs.events.push('boom')
                     if (e.kind === 'bitpod') releaseBits(gs, e) // carriers spill to a drone too
+                    else if (e.kind === 'crawler') releaseCrawl(gs, e) // #11466: the armour pays its cargo
                 }
                 spent = true
             }
