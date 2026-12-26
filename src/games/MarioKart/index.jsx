@@ -82,10 +82,18 @@ const cardRects = (W) => {
 // hit-test against the same rects the select paints (tapRef -> cardAt).
 // #11411: the strip grew a THIRD tab — MATCH RACE, two humans on one
 // keyboard. Same pure-geometry law; kartplay mirrors these rects.
+// #11411 round 4: the strip grew a FOURTH tab — BATTLE (balloon battle).
+// The four labels keep inside the 256px portrait cabinet: 46+56+56+52
+// with gap 8 = 238, centered.
 const modeRects = (W) => {
-    const w1 = 56; const w2 = 72; const w3 = 72; const gap = 10
-    const x0 = Math.round((W - (w1 + w2 + w3 + gap * 2)) / 2)
-    return [{ x: x0, y: 60, w: w1, h: 16 }, { x: x0 + w1 + gap, y: 60, w: w2, h: 16 }, { x: x0 + w1 + w2 + gap * 2, y: 60, w: w3, h: 16 }]
+    const w1 = 46; const w2 = 56; const w3 = 56; const w4 = 52; const gap = 8
+    const x0 = Math.round((W - (w1 + w2 + w3 + w4 + gap * 3)) / 2)
+    return [
+        { x: x0, y: 60, w: w1, h: 16 },
+        { x: x0 + w1 + gap, y: 60, w: w2, h: 16 },
+        { x: x0 + w1 + w2 + gap * 2, y: 60, w: w3, h: 16 },
+        { x: x0 + w1 + w2 + w3 + gap * 3, y: 60, w: w4, h: 16 },
+    ]
 }
 
 // #11384: the driver's seat — the cart's eight drivers on two rows of four
@@ -393,6 +401,13 @@ export default function MarioKart() {
                 // thud, a shade heavier — the leap lands, not the hop.
                 if (ev.e === 'featherland' && ev.who === 'PLAYER') audioController.playNoise(0.07, 0.09)
                 if (ev.e === 'spin' && ev.who === 'PLAYER') { audioController.playNoise(0.35, 0.18); shake = 26; rumble(300, 1) }
+                // BALLOON BATTLE (#11411): the pop is the battle's heartbeat —
+                // your own pop is a heavy burst with a shake; a rival's pop is
+                // a lighter blip under the noise floor. The out event is the
+                // bigger burst: the kart leaving the arena.
+                if (ev.e === 'pop' && ev.who === 'PLAYER') { audioController.playNoise(0.22, 0.16); audioController.playSweep(900, 220, 0.16, 'square', 0.12); shake = 16; rumble(200, 0.8) }
+                if (ev.e === 'pop' && ev.who !== 'PLAYER') audioController.playTone(660, 0.06, 'square', 0.045)
+                if (ev.e === 'out') { audioController.playSweep(1200, 150, 0.3, 'square', 0.13); audioController.playNoise(0.25, 0.2) }
                 // the gopher's two moments (#11411): the grab is a downward
                 // squeak with a dirt scuffle; the throw-off is an upward pop.
                 if (ev.e === 'gopheron' && ev.who === 'PLAYER') { audioController.playSweep(1300, 480, 0.12, 'square', 0.1); audioController.playNoise(0.06, 0.08) }
@@ -536,7 +551,7 @@ export default function MarioKart() {
             // the lightning's shrink (#11165 item 1): a struck kart's sprite
             // box takes lightShrink — the bottom stays on its ground
             // projection (sy), so the kart reads as smaller, not as floating.
-            if (tab <= 0) for (const k of g.karts.slice(1)) { const sf = k.steerVis < 0 ? 0 : k.steerVis > 0 ? 2 : 1; const shrunk = k.smallT > 0 ? CFG.lightShrink : 1; items.push({ x: k.x, y: k.y, a: k.a, img: S[k.color][sf][(k.anim >> 2) & 1], w: KART.w * shrunk, h: KART.h * shrunk, o: k }) }
+            if (tab <= 0) for (const k of g.karts.slice(1)) { if (k.out) continue; const sf = k.steerVis < 0 ? 0 : k.steerVis > 0 ? 2 : 1; const shrunk = k.smallT > 0 ? CFG.lightShrink : 1; items.push({ x: k.x, y: k.y, a: k.a, img: S[k.color][sf][(k.anim >> 2) & 1], w: KART.w * shrunk, h: KART.h * shrunk, o: k }) }
             // the ghost races in its own world and vanishes at its own
             // finish line — a finished phantom would freeze mid-track
             if (gGhost && !gGhost.end) {
@@ -927,7 +942,22 @@ export default function MarioKart() {
                 ctx.fillRect(0, 32, 98, 32)
                 ctx.font = 'bold 12px monospace'
                 ctx.fillStyle = '#f8f8f8'
-                ctx.fillText(`LAP ${Math.min(P.lap + 1, 5)}/5`, 6, 46)
+                if (st.mode === 'battle') {
+                    // BALLOON BATTLE (#11411): the lap panel carries the
+                    // battle's own read — the player's balloons, one pip per
+                    // balloon, the popped ones dark. The clock keeps its row.
+                    ctx.fillText('BALLOONS', 6, 46)
+                    for (let i = 0; i < CFG.battleBalloons; i++) {
+                        const bx = 74 + i * 9
+                        const on = i < P.balloons
+                        ctx.fillStyle = on ? '#f85800' : 'rgba(136,152,184,0.35)'
+                        ctx.beginPath(); ctx.arc(bx, 42, 3.4, 0, Math.PI * 2); ctx.fill()
+                        ctx.fillStyle = on ? '#f8d800' : 'rgba(136,152,184,0.25)'
+                        ctx.fillRect(bx - 0.5, 45, 1, 2.5)
+                    }
+                } else {
+                    ctx.fillText(`LAP ${Math.min(P.lap + 1, 5)}/5`, 6, 46)
+                }
                 // #7004 — the lap clock reads 0:00.00 until GO; it used to count
                 // the whole countdown (lapStart is 0 until the race phase sets it)
                 // and then snap back to zero the instant GO! painted.
@@ -1165,7 +1195,7 @@ export default function MarioKart() {
             // the solo field, the cart's top-five board rides the end card.
             // #11411: MATCH RACE — the third tab; two humans, one keyboard.
             const mrects = modeRects(W)
-            ;[['GP RACE', 'gp'], ['TIME TRIAL', 'tt'], ['MATCH RACE', 'match']].forEach(([label, m], i) => {
+            ;[['GP RACE', 'gp'], ['TIME TRIAL', 'tt'], ['MATCH RACE', 'match'], ['BATTLE', 'battle']].forEach(([label, m], i) => {
                 const rc = mrects[i]
                 const on = st.mode === m
                 ctx.fillStyle = on ? 'rgba(248,216,0,0.16)' : 'rgba(6,6,18,0.7)'
@@ -1220,7 +1250,7 @@ export default function MarioKart() {
             const hint = TOUCH ? 'TAP A MODE OR A COURSE' : '←→ PICK · M MODE · ENTER GOES ON'
             // #11411: the sel line flags the two-human mode — the keys themselves
             // are taught on the race's own countdown (drawHud).
-            const sel = `${COURSES[st.course].name} · ${CCS[st.cc].name} · ${DRIVERS[st.driver].name}${st.mode === 'match' ? ' · 2P' : ''}`
+            const sel = `${COURSES[st.course].name} · ${CCS[st.cc].name} · ${DRIVERS[st.driver].name}${st.mode === 'match' ? ' · 2P' : ''}${st.mode === 'battle' ? ' · BALLOON BATTLE' : ''}`
             ctx.fillStyle = '#141428'
             ctx.fillText(hint, W / 2 + 1, 176 + 1)
             ctx.fillText(sel, W / 2 + 1, 190 + 1)
@@ -1308,6 +1338,42 @@ export default function MarioKart() {
 
         const drawEnd = () => {
             const P = g.karts[0]
+            // BALLOON BATTLE (#11411): the arena's own card — no standings,
+            // no clock: the battle ended on balloons. Last kart standing
+            // wins; a popped player loses. The same look law as the TT card:
+            // dark band, the verdict in gold/orange, TAP OR ANY KEY under it.
+            if (st.mode === 'battle') {
+                ctx.fillStyle = 'rgba(0,0,20,0.7)'; ctx.fillRect(0, 26, W, 150)
+                ctx.textAlign = 'center'
+                ctx.font = 'bold 9px monospace'
+                ctx.fillStyle = '#a8c8f8'
+                ctx.fillText('BALLOON BATTLE', W / 2, 44)
+                ctx.font = 'bold 17px monospace'
+                ctx.fillStyle = g.end === 'win' ? '#f8d800' : '#f85800'
+                ctx.fillText(g.end === 'win' ? 'LAST KART STANDING!' : 'BALLOONS POPPED!', W / 2, 66)
+                ctx.font = 'bold 11px monospace'
+                ctx.fillStyle = '#f8f8f8'
+                ctx.fillText(g.end === 'win' ? 'YOU WIN THE BATTLE' : 'YOU ARE OUT OF IT', W / 2, 82)
+                ctx.font = 'bold 9px monospace'
+                ctx.fillStyle = '#8898b8'
+                ctx.fillText(`${g.karts.filter((k) => !k.out).length} OF ${g.karts.length} KARTS STILL RIDING`, W / 2, 96)
+                // the player's own balloons at the whistle — the pips the
+                // HUD carried, at card scale.
+                for (let i = 0; i < CFG.battleBalloons; i++) {
+                    const bx = W / 2 - 12 + i * 12
+                    const on = i < (P.out ? 0 : P.balloons)
+                    ctx.fillStyle = on ? '#f85800' : 'rgba(136,152,184,0.35)'
+                    ctx.beginPath(); ctx.arc(bx, 112, 5, 0, Math.PI * 2); ctx.fill()
+                    ctx.fillStyle = on ? '#f8d800' : 'rgba(136,152,184,0.25)'
+                    ctx.fillRect(bx - 0.5, 117, 1, 3)
+                }
+                ctx.font = 'bold 9px monospace'
+                ctx.fillStyle = '#a8c8f8'
+                ctx.fillText(`${g.trk.name} · ${CCS[g.cc].name}`, W / 2, 134)
+                if ((g.tick >> 5) % 2) { ctx.fillStyle = '#f8f8f8'; ctx.font = 'bold 12px monospace'; ctx.fillText('TAP OR ANY KEY', W / 2, 160) }
+                ctx.textAlign = 'left'
+                return
+            }
             // #11430: the TIME TRIAL card — not a standings table but the
             // cart's board: the top five times for THIS course and class,
             // the fresh run flagged on the row it took. Same look law as the
@@ -1597,7 +1663,10 @@ export default function MarioKart() {
             // #11411 MATCH RACE: the third mode — the same GP field with the
             // SECOND seat human (karts[1], 'PLAYER 2'), the sim's twoP law.
             const twoP = !demo && st.mode === 'match'
-            Object.assign(g, makeGame(demo ? 1 : st.cc, demo ? COURSES[0] : COURSES[st.course], demo ? 0 : st.driver, solo, twoP))
+            // #11411 round 4: BALLOON BATTLE — the fourth mode. The same GP
+            // field, the lap flag suppressed, the end law reading balloons.
+            const battle = !demo && st.mode === 'battle'
+            Object.assign(g, makeGame(demo ? 1 : st.cc, demo ? COURSES[0] : COURSES[st.course], demo ? 0 : st.driver, solo, twoP, battle))
             gnd = gndFor(g.trk)
             spal = skyFor(g.trk) // #11411: the sky palette follows the course
             clearFx()
@@ -1615,7 +1684,7 @@ export default function MarioKart() {
             // it there (the tap lands on the canvas itself, see tapRef)
             // #11430: the ghost is the certified GP line — it rides the GP
             // only; a TIME TRIAL runs against the clock and the board.
-            gGhost = screen === 'race' && st.ghost && !solo ? makeGame(st.cc, COURSES[st.course], st.driver) : null
+            gGhost = screen === 'race' && st.ghost && !solo && st.mode !== 'battle' ? makeGame(st.cc, COURSES[st.course], st.driver) : null
             setPadOn(screen === 'race')
         }
 
@@ -1650,10 +1719,10 @@ export default function MarioKart() {
                 // walking on to the driver's seat.
                 const mhit = cardAt(ev, modeRects(cv ? cv.width : 256))
                 if (mhit >= 0) {
-                    // #11411: three tabs now — GP RACE / TIME TRIAL / MATCH RACE
-                    st.mode = mhit === 0 ? 'gp' : mhit === 1 ? 'tt' : 'match'
+                    // #11411: four tabs now — GP RACE / TIME TRIAL / MATCH RACE / BATTLE
+                    st.mode = mhit === 0 ? 'gp' : mhit === 1 ? 'tt' : mhit === 2 ? 'match' : 'battle'
                     audioController.init()
-                    audioController.playTone(st.mode === 'gp' ? 520 : st.mode === 'tt' ? 880 : 660, 0.06, 'square', 0.09)
+                    audioController.playTone(st.mode === 'gp' ? 520 : st.mode === 'tt' ? 880 : st.mode === 'match' ? 660 : 990, 0.06, 'square', 0.09)
                     return
                 }
                 const hit = cardAt(ev)
@@ -1712,7 +1781,7 @@ export default function MarioKart() {
                 // #11411: the cycle is GP RACE -> TIME TRIAL -> MATCH RACE.
                 if (['ArrowUp', 'ArrowDown', 'KeyM'].includes(e.code)) {
                     if (e.repeat) return
-                    st.mode = st.mode === 'gp' ? 'tt' : st.mode === 'tt' ? 'match' : 'gp'
+                    st.mode = st.mode === 'gp' ? 'tt' : st.mode === 'tt' ? 'match' : st.mode === 'match' ? 'battle' : 'gp'
                     audioController.init()
                     audioController.playTone(st.mode === 'gp' ? 520 : st.mode === 'tt' ? 880 : 660, 0.06, 'square', 0.09)
                     return
@@ -1854,7 +1923,7 @@ export default function MarioKart() {
             // Same seed + same ticks: a diverging hash means the lean reached
             // the sim through the pad rail (the onePad holder steerPedals
             // consumes), not just the arrow codes on the wire.
-            resetSim: () => { Object.assign(g, makeGame(st.cc, COURSES[st.course], st.driver, st.mode === 'tt', st.mode === 'match')); gnd = gndFor(g.trk); spal = skyFor(g.trk); return g.tick },
+            resetSim: () => { Object.assign(g, makeGame(st.cc, COURSES[st.course], st.driver, st.mode === 'tt', st.mode === 'match', st.mode === 'battle')); gnd = gndFor(g.trk); spal = skyFor(g.trk); return g.tick },
             stepTicks: (n) => {
                 const planBak = st.plan
                 st.plan = false
