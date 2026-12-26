@@ -79,12 +79,25 @@ const ITEM_TABLES = {
     5: ['mushroom', 'redshell', 'star', 'mushroom', 'shell', 'lightning', 'feather'],
 }
 
-const KART_DEFS = [
-    { name: 'PLAYER', color: 'mario', isPlayer: true },
-    { name: 'DAISY', color: 'daisy', skill: 0.945 },
-    { name: 'YOSHI', color: 'yoshi', skill: 0.93 },
-    { name: 'PEACH', color: 'peach', skill: 0.915 },
-    { name: 'BOWSER', color: 'bowser', skill: 0.9 },
+// The driver's seat (#11384): the 1992 cart's eight-driver roster — each
+// entry is a WEIGHT CLASS. topMul scales the ROAD cap, accMul the engine
+// accel: the heavies carry top speed and bog off the line, the lightweights
+// reverse it. `skill` stays the CPU pace/bravery scalar the pack was tuned
+// with (cpuInput's law) — and cpuInput's vmax brake scales with topMul too,
+// so a heavy CPU carries its class speed instead of braking it away. MARIO
+// at 1.0/1.0 is the shipped baseline: the default player's physics never
+// moved. Roster order is the grid order — the player's rivals are the first
+// four of the rest, in order (makeGame). DAISY is off the roster: she is
+// not on the 1992 cart's eight (her sprite stays in the art bank, unused).
+export const DRIVERS = [
+    { name: 'MARIO', color: 'mario', skill: 0.94, topMul: 1.0, accMul: 1.0 },
+    { name: 'LUIGI', color: 'luigi', skill: 0.93, topMul: 1.01, accMul: 1.02 },
+    { name: 'YOSHI', color: 'yoshi', skill: 0.93, topMul: 0.97, accMul: 1.05 },
+    { name: 'PEACH', color: 'peach', skill: 0.915, topMul: 0.94, accMul: 1.08 },
+    { name: 'BOWSER', color: 'bowser', skill: 0.895, topMul: 1.06, accMul: 0.88 },
+    { name: 'DK JR.', color: 'dkjr', skill: 0.91, topMul: 1.04, accMul: 0.91 },
+    { name: 'KOOPA', color: 'koopa', skill: 0.92, topMul: 0.95, accMul: 1.06 },
+    { name: 'TOAD', color: 'toad', skill: 0.925, topMul: 0.92, accMul: 1.11 },
 ]
 
 const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a }
@@ -124,12 +137,19 @@ export const CCS = [
 // on DONUT PLAINS 1 passes the course in. Nothing below reads a module-level
 // track any more: every track question goes through g.trk, so two games on
 // two courses can never see each other's asphalt.
-export function makeGame(cc = 1, course = MARIO) {
+export function makeGame(cc = 1, course = MARIO, driver = 0) {
+    // The driver's seat (#11384): the player rides DRIVERS[driver] — the
+    // default MARIO, the shipped 1.0/1.0 baseline — and the grid fields the
+    // first four of the rest of the roster in order, rows 0-3. The player
+    // takes row 4: LAST, the whole race is the overtake. g.karts[0] stays
+    // the player — the HUD, the camera and the end card all read index 0.
+    const karts = [mkKart({ ...DRIVERS[driver], name: 'PLAYER', isPlayer: true }, 4, course)]
+    DRIVERS.filter((_, i) => i !== driver).slice(0, 4)
+        .forEach((d, i) => karts.push(mkKart(d, i, course)))
     return {
         tick: 0, phase: 'count', count: CFG.count, cc,
         trk: course,
-        // the player starts LAST (row 4); the whole race is the overtake
-        karts: KART_DEFS.map((d, i) => mkKart(d, d.isPlayer ? 4 : i - 1, course)),
+        karts,
         shells: [], bananas: [],
         boxes: course.BOXES.map((b, i) => ({ ...b, id: i, taken: 0 })),
         events: [], end: null,
@@ -272,7 +292,11 @@ function drive(g, k, inp) {
         // road cap takes lightSlow on EVERY surface, so grass and kerb shrink
         // with it. Overspeed bleeds back down through the existing laws
         // (coast and the cap-bleed below), no special case needed.
-        const baseTop = surf.surf === 'grass' ? CFG.grassTop : surf.surf === 'kerb' ? CFG.kerbTop : C.top
+        // the driver's seat (#11384): the weight class rides on the ROAD cap
+        // and the engine — grass/kerb caps stay absolute (the road's fault,
+        // not the engine's, the CCS law). A heavy's cap is real; a
+        // lightweight's acceleration is real.
+        const baseTop = surf.surf === 'grass' ? CFG.grassTop : surf.surf === 'kerb' ? CFG.kerbTop : C.top * k.topMul
         const top = k.smallT > 0 ? baseTop * CFG.lightSlow : baseTop
         const cap = top + CFG.boostOver
         const boost = k.boostT > 0
@@ -280,7 +304,7 @@ function drive(g, k, inp) {
         const steer = typeof inp.steer === 'number' ? inp.steer : ((inp.l ? -1 : 0) + (inp.r ? 1 : 0))
         const thr = typeof inp.thr === 'number' ? inp.thr : (inp.u ? 1 : 0)
         const brk = typeof inp.brk === 'number' ? inp.brk : (inp.d ? 1 : 0)
-        if (thr > 0 && k.v < (boost ? cap : top)) k.v += C.acc * thr
+        if (thr > 0 && k.v < (boost ? cap : top)) k.v += C.acc * k.accMul * thr
         else if (thr <= 0 && k.v > top && !boost) k.v -= CFG.coast * 6
         if (brk > 0) k.v -= CFG.brake * brk
         if (thr <= 0 && brk <= 0 && k.v <= top && !boost) k.v -= CFG.coast
@@ -459,7 +483,10 @@ function cpuInput(g, k) {
     // player's line whatever the skill scalar said. Now skill decides who
     // attacks the apex and who coasts, and top speed is the difference.
     const fear = k.skill * 0.0492
-    const vmax = Math.min((CCS[g.cc] || CCS[1]).top * k.skill, fear / Math.max(kmax, 9e-4))
+    // the driver's seat (#11384): the brake scales with the weight class —
+    // a heavy CPU carries its top speed instead of braking it away. The
+    // fear law (bravery) stays skill's alone.
+    const vmax = Math.min((CCS[g.cc] || CCS[1]).top * k.skill * k.topMul, fear / Math.max(kmax, 9e-4))
     if (k.v > vmax + 0.4) { inp.d = true; inp.u = false }
     if (Math.abs(k.steerVis) > 0 && Math.abs(da) > 0.2 && k.v > 5) inp.drift = true
     if (k.item) {
