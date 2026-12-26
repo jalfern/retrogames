@@ -132,6 +132,7 @@ const EMBERWOOD_HELP = GAMES.find(g => g.label === 'EMBERWOOD')
 
 export default function Emberwood() {
     const canvasRef = useRef(null)
+    const shellRef = useRef(null)
     const [screen, setScreen] = useState('attract')
     const screenRef = useRef('attract')
     const [paused, setPaused] = useState(false)
@@ -645,8 +646,39 @@ export default function Emberwood() {
     // box without a window resize, so re-measure on the flip or the scene smears.
     useEffect(() => { rendRef.current?.resize() }, [padGround, fitW])
 
+    // #11628 item 1 — the HUD strip rode the letterbox: at 1280x720 the hearts
+    // started at x=132 (the rail inset) while the canvas edge sat at x=157, so
+    // the left column straddled the black margin seam and the right column
+    // overhung the right seam (scout #11628 round 1). Publish the canvas's own
+    // edges as --cv-l/--cv-r, MEASURED from the DOM, so every fit law — the
+    // desktop min(100vw, …) box, the #11214 pad-ground fit, portrait's
+    // full-bleed — publishes itself with no duplicated math here; the strip
+    // then seats at max(rail inset, canvas edge + 0.5rem): the HUD belongs to
+    // the game view, never to the letterbox. The 0px fallback keeps today's
+    // rail seat before the first measurement, and on full-bleed boxes the
+    // canvas edge is 0 so the rail law wins exactly as before.
+    useEffect(() => {
+        const shell = shellRef.current
+        const cv = canvasRef.current
+        if (!shell || !cv) return
+        const pub = () => {
+            const sr = shell.getBoundingClientRect()
+            const cr = cv.getBoundingClientRect()
+            shell.style.setProperty('--cv-l', `${Math.max(0, Math.round(cr.left - sr.left))}px`)
+            shell.style.setProperty('--cv-r', `${Math.max(0, Math.round(sr.right - cr.right))}px`)
+        }
+        pub()
+        // the canvas box changes on every fit flip (viewport resize, orient
+        // flip, pad-ground toggle); the shell box changes with the viewport.
+        const ro = new ResizeObserver(pub)
+        ro.observe(cv)
+        ro.observe(shell)
+        return () => ro.disconnect()
+    }, [])
+
     return (
         <div
+            ref={shellRef}
             className="relative w-full h-full bg-black flex items-center justify-center overflow-hidden"
             style={padGround ? { paddingBottom: `${liftPx}px` } : undefined}
         >
@@ -665,9 +697,12 @@ export default function Emberwood() {
                 #5359: it must also clear the fixed side RAILS (z-45 boards, --rail-w
                 published at >=1200px): left-2/right-2 put the hearts and the room
                 name UNDER the boards, so the whole HUD was invisible on desktop.
-                Inset with the published var, the #5170 convention. */}
+                Inset with the published var, the #5170 convention. #11628 item 1:
+                the rail inset alone still let the row ride the letterbox (hearts
+                at x=132 with the canvas edge at x=157), so each side now seats at
+                max(rail inset, the measured canvas edge --cv-l/--cv-r + 0.5rem). */}
             {inGame && !paused && (
-                <div className="absolute flex justify-between pointer-events-none font-mono select-none" data-hud="strip" style={{ top: 'calc(4.9rem + var(--sat, 0px))', left: 'calc(0.5rem + var(--rail-w, 0px))', right: 'calc(0.5rem + var(--rail-w, 0px))', textShadow: '2px 2px 0 #000' }}>
+                <div className="absolute flex justify-between pointer-events-none font-mono select-none" data-hud="strip" style={{ top: 'calc(4.9rem + var(--sat, 0px))', left: 'max(0.5rem + var(--rail-w, 0px), var(--cv-l, 0px) + 0.5rem)', right: 'max(0.5rem + var(--rail-w, 0px), var(--cv-r, 0px) + 0.5rem)', textShadow: '2px 2px 0 #000' }}>
                     <div data-hud="left" className="max-w-[220px]">
                         <div className="flex gap-0.5 flex-wrap">
                             {Array.from({ length: hud.max }).map((_, i) => <HeartIcon key={i} full={i < hud.hp} />)}
