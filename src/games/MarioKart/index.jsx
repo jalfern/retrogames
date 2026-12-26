@@ -63,10 +63,15 @@ const PW = Math.round(KART.w * 1.35)
 const PH = Math.round(PW * KART.h / KART.w)
 const PBOT = 34   // the player kart's ground line, below the camera anchor
 
-// #11343: the course-select screen's two cards, in canvas pixels. drawSelect
-// paints them here and cardAt hit-tests phone taps against the same rects —
-// keep the two in step.
-const CARD = [{ x: 22, y: 92, w: 100, h: 64 }, { x: 134, y: 92, w: 100, h: 64 }]
+// #11343: the course-select screen's two cards, in canvas pixels — centered
+// on the playfield width, because relayout() makes a landscape cabinet wider
+// than 256 and a left-biased menu reads as broken. drawSelect paints them
+// and cardAt hit-tests phone taps against the same rects — keep in step.
+const cardRects = (W) => {
+    const cw = 100, ch = 64, gap = 12
+    const x0 = Math.round((W - (cw * 2 + gap)) / 2)
+    return [{ x: x0, y: 92, w: cw, h: ch }, { x: x0 + cw + gap, y: 92, w: cw, h: ch }]
+}
 
 // ---- ground / sky / sprites now live in ./art.js (the SNES palette) ----
 
@@ -928,6 +933,12 @@ export default function MarioKart() {
             // highlighted course; on a phone a tap on a card races THAT one
             // (tapRef -> cardAt). The demo underneath stays MARIO CIRCUIT —
             // the proven win keeps being the backdrop it always was.
+            // the instrument strip is painted by drawHud, which the menu
+            // skips — clear it here, because the backing store is never wiped
+            // between frames and the last race frame's chrome would otherwise
+            // freeze under the cards (the band above stops at the play rows)
+            ctx.fillStyle = '#101018'; ctx.fillRect(0, PLAY_H, W, H - PLAY_H)
+            ctx.fillStyle = '#383848'; ctx.fillRect(0, PLAY_H, W, 2)
             ctx.fillStyle = 'rgba(0,0,0,0.62)'
             ctx.fillRect(0, 26, W, 172)
             ctx.textAlign = 'center'
@@ -936,8 +947,9 @@ export default function MarioKart() {
             ctx.fillText('SELECT COURSE', W / 2 + 1, 50 + 1)
             ctx.fillStyle = '#f8d800'
             ctx.fillText('SELECT COURSE', W / 2, 50)
+            const cards = cardRects(W)
             COURSES.forEach((c, i) => {
-                const card = CARD[i]
+                const card = cards[i]
                 const pal = { ...SNES, ...(c.palette || {}) }
                 const on = i === st.course
                 // the card face IS the course: its grass, its river (if it
@@ -1158,16 +1170,19 @@ export default function MarioKart() {
         // the attract/end actuator while the pad is withdrawn. #11343 adds
         // the select screen: a tap on a card races THAT course, a tap
         // anywhere else races the highlighted one (the card says so).
-        // Client coords map into the 256×224 canvas through its object-contain
-        // letterbox — the same math relayout() uses for the fit.
+        // Client coords map into the canvas through its object-contain
+        // letterbox — the same math relayout() uses for the fit, and against
+        // the LIVE canvas size: a landscape cabinet is wider than 256.
         const cardAt = (ev) => {
             const cv = canvasRef.current
             if (!cv || !ev) return -1
             const r = cv.getBoundingClientRect()
-            const sc = Math.min(r.width / 256, r.height / 224)
-            const cx = (ev.clientX - r.left - (r.width - 256 * sc) / 2) / sc
-            const cy = (ev.clientY - r.top - (r.height - 224 * sc) / 2) / sc
-            return CARD.findIndex((c) => cx >= c.x && cx <= c.x + c.w && cy >= c.y && cy <= c.y + c.h)
+            const W = cv.width; const H = cv.height
+            const sc = Math.min(r.width / W, r.height / H)
+            const cx = (ev.clientX - r.left - (r.width - W * sc) / 2) / sc
+            const cy = (ev.clientY - r.top - (r.height - H * sc) / 2) / sc
+            const cards = cardRects(W)
+            return cards.findIndex((c) => cx >= c.x && cx <= c.x + c.w && cy >= c.y && cy <= c.y + c.h)
         }
         tapRef.current = (ev) => {
             if (pausedRef.current) return
@@ -1214,6 +1229,16 @@ export default function MarioKart() {
                         : Number(e.code.slice(-1)) - 1
                     audioController.init()
                     audioController.playTone(520 + st.course * 220, 0.06, 'square', 0.09)
+                    return
+                }
+                // The WATCH pill (#1656) fires Space then Y a beat apart: on
+                // the attract screen Space dropped the flag and Y seated the
+                // autopilot. Space now OPENS the select, so Y here means
+                // "race AND watch" in one — the same promise, one screen on.
+                if (isWatchKey(e)) {
+                    audioController.init()
+                    resetTo('race')
+                    st.plan = true; setWatching(true); playWatchStart()
                     return
                 }
                 audioController.init()

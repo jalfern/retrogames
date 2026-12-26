@@ -49,9 +49,22 @@ const cbox = await (await page.$('canvas')).boundingBox()
 // screen — `max-w/max-h` can shrink, never grow. It must fill the viewport.
 r.check('canvas fills the phone viewport (scaled, not 256x224)', cbox.width >= 512 && cbox.height >= 448, `${cbox.width}x${cbox.height}`)
 await page.mouse.click(cbox.x + cbox.width / 2, cbox.y + cbox.height / 2)
-await page.waitForTimeout(3500)
+await page.waitForTimeout(600)
 let s = await state()
-r.check('a real TAP starts the race (no keyboard touched)', s.screen === 'race', `screen ${s.screen} phase ${s.phase}`)
+r.check('a real TAP opens the course select (no keyboard touched)', s.screen === 'select', `screen ${s.screen}`)
+// #11343: the phone's second tap lands on a CARD and races THAT course. The
+// cards are centered on the playfield width (cardRects in index.jsx) and the
+// canvas draws 1:1 into its backing store, so the centers are W/2 ∓ 56 in
+// canvas px — read the live width so the tap follows any relayout.
+const tapCard = async (i) => {
+    const cw = await page.evaluate(() => document.querySelector('canvas').width)
+    const cx = cw / 2 + (i === 0 ? -56 : 56)
+    await page.mouse.click(cbox.x + (cx / cw) * cbox.width, cbox.y + (124 / 224) * cbox.height)
+}
+await tapCard(0)
+await page.waitForTimeout(3500)
+s = await state()
+r.check('tapping the MARIO card races MARIO CIRCUIT (no keyboard touched)', s.screen === 'race', `screen ${s.screen} phase ${s.phase}`)
 r.check('race: touchpad present for the drive', (await padBtns()) > 0)
 // #7097: the skyline band painted R/B-swapped — the stand trim literals were
 // written as CSS hex straight into the little-endian px buffer, so the "red"
@@ -364,7 +377,10 @@ r.check('race 1 banked exactly one lap in the top table',
 
 // a fresh race must spawn the phantom, and race 2 is driven with the crude
 // thumb (kartcheck's "human") so real laps flow into the table
+// #11343: attract → select → the MARIO card → race, the phone's two taps
 await page.mouse.click(cbox.x + cbox.width / 2, cbox.y + cbox.height / 2)
+await page.waitForTimeout(250)
+await tapCard(0)
 await page.waitForTimeout(500)
 gs = await ghostState()
 r.check('a new race spawns the ghost instance', gs.screen === 'race' && gs.inst === 1)
@@ -470,6 +486,10 @@ r.check('tap on the end screen returns to attract', (await state()).screen === '
 // over a live countdown running behind it — and the keyboard needed 21
 // presses to leave what TAP OR ANY KEY promises in one. Stage the flag, read
 // the card twice six seconds apart, then leave with one fresh press.
+// #11343: the way in now routes through the course select — ENTER opens it,
+// ENTER races the highlighted course (MARIO, the default highlight)
+await page.keyboard.press('Enter')
+await page.waitForTimeout(250)
 await page.keyboard.press('Enter')
 await page.waitForTimeout(250)
 await page.evaluate(() => window.__kartTest.finishNow())
@@ -490,7 +510,11 @@ const desk = await browser.newPage({ viewport: { width: 1280, height: 800 }, dev
 desk.on('pageerror', e => console.log('[pageerror:desk]', e.message))
 await desk.goto(URL, { waitUntil: 'load' })
 await desk.waitForFunction(() => !!window.__kartTest, { timeout: 15000 })
+// #11343: on desktop, any key opens the select and the next key drops the
+// flag — the same two-step law the phone's taps follow
 await desk.keyboard.press('ArrowUp')
+await desk.waitForTimeout(300)
+await desk.keyboard.press('Enter')
 await desk.waitForTimeout(1000)
 r.check('desktop: no touchpad during the race', (await desk.evaluate(() => document.querySelectorAll('.fixed.bottom-8 button').length)) === 0)
 await desk.close()
