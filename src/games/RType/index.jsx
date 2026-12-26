@@ -79,6 +79,8 @@ export default function RType() {
         const startBed = () => { audioController.startMusic('rtype'); audioController.setMusicLevel(1) }
         const stopBed = () => { audioController.stopMusic() }
         let attachFlash = 0 // #2823: capture ceremony countdown (frames)
+        let bounceFlash = 0 // #11436: the rebound's struck-plate flash countdown (frames)
+        let bouncePt = null // #11436: where the last plate clamp landed (world coords) — the flash reads it
         let lastStrain = -99 // #2823: throttle for the armour-grind strain tick
         let lastGrind = -99 // #2938: throttle for the duelist's scrape on steel
         let plugN = 0 // #2823: per-hit pitch rotation for the plug tick
@@ -469,6 +471,24 @@ export default function RType() {
                 else if (ev === 'fclimb') { bursts(8, (gs.pod ? gs.pod.x : gs.ship.x + 14) - sx, gs.pod ? gs.pod.y : gs.ship.y, 3); bursts(3, (gs.pod ? gs.pod.x : gs.ship.x + 14) - sx, gs.pod ? gs.pod.y : gs.ship.y, 2) }
                 else if (ev === 'wclimb') { const w = gs.wing; if (w) { bursts(8, (w.pod ? w.pod.x : w.x + 14) - sx, w.pod ? w.pod.y : w.y, 3); bursts(3, (w.pod ? w.pod.x : w.x + 14) - sx, w.pod ? w.pod.y : w.y, 2) } }
                 else if (ev === 'fshot') bursts(3, (gs.pod ? gs.pod.x + 8 : gs.ship.x + 22) - sx, gs.pod ? gs.pod.y : gs.ship.y, 3)
+                // #11436: the wall-rebound now SEES its refusal. The shell met a
+                // plate and was clamped — the sim recorded the clamp point in
+                // gs.lastBounce; the draw layer spends it for a struck-metal knock
+                // (white hot sparks + cyan shell-energy, scaled to impact speed)
+                // and a brief hot-core flash. Juice stays here: zero gs fields,
+                // stateHash untouched — every seed pin and twin law stands.
+                else if (ev === 'podbounce') {
+                    const b = gs.lastBounce
+                    if (b) {
+                        const bx = b.x - sx, by = b.y
+                        const hot = Math.min(1, b.sp / 3.6) // launch 3.6 = full heat; bounce 2.8 ≈ 0.78
+                        bursts(3 + Math.round(hot * 4), bx, by, 2) // white struck-metal
+                        bursts(2 + Math.round(hot * 2), bx, by, 3) // cyan shell-energy
+                        rings.push({ x: bx, y: by, k: 7 }) // the plate's quick push-back ripple
+                        bounceFlash = 5
+                        bouncePt = { x: b.x, y: b.y } // world coords — the flash rides the plate as the camera scrolls
+                    }
+                }
                 else if (ev === 'wbit') { const w = gs.wing; if (w) bursts(8, w.x - sx, w.y, 1) }
                 else if (ev === 'wshield') { const w = gs.wing; if (w) bursts(14, w.x - sx, w.y, 1) }
                 // #2919: the summon sparks gold at the hull; each mount dings
@@ -494,6 +514,8 @@ export default function RType() {
             gs.events.push('leg1') // #8977 the first stage start speaks too — the cabinet announces it
             part.length = 0
             rings.length = 0
+            bounceFlash = 0 // #11436 the rebound knock dies with the run
+            bouncePt = null
             demoHold = 0
             keys2.l = keys2.r = keys2.u = keys2.d = keys2.f = false
             podQ2 = false
@@ -618,6 +640,21 @@ export default function RType() {
                     drawForceMerge(ctx, Math.round(gs.ship.x - gs.camX + POD.noseX), Math.round(gs.ship.y), attachFlash)
                     attachFlash -= 1
                 }
+            }
+            // #11436: the rebound's struck-plate flash — a hot white core + cyan
+            // ring blooming outward from the clamp point and fading over 5 frames
+            // (juice only; bouncePt is world coords so it rides the plate)
+            if (bounceFlash > 0 && bouncePt) {
+                const a = bounceFlash / 5
+                const fx = Math.round(bouncePt.x - gs.camX), fy = Math.round(bouncePt.y)
+                const r = Math.round(3 + (1 - a) * 9) // blooms 3 → 12 as it fades
+                ctx.strokeStyle = `rgba(138,224,255,${(a * 0.85).toFixed(2)})`
+                ctx.lineWidth = 1
+                ctx.beginPath(); ctx.arc(fx + 0.5, fy + 0.5, r, 0, Math.PI * 2); ctx.stroke()
+                if (bounceFlash > 2) { ctx.fillStyle = '#eaffff'; ctx.fillRect(fx - 2, fy - 2, 5, 5) }
+                if (bounceFlash > 3) { ctx.fillStyle = 'rgba(234,255,255,0.5)'; ctx.fillRect(fx - 5, fy - 1, 11, 2); ctx.fillRect(fx - 1, fy - 5, 2, 11) }
+                bounceFlash -= 1
+                if (bounceFlash <= 0) bouncePt = null
             }
             for (const bt of gs.bits) drawBit(ctx, bt, gs.camX, shieldOn(gs), gs.tick)
             for (const o of (gs.ship.opts || [])) drawOption(ctx, o, gs.camX) // #2919 shield-guns
@@ -1246,6 +1283,8 @@ export default function RType() {
                     enableCoop(gs) // the shipped default: co-op from tick one
                     part.length = 0
             rings.length = 0
+                    bounceFlash = 0 // #11436 the rebound knock dies with the reset
+                    bouncePt = null
                     keys.l = keys.r = keys.u = keys.d = keys.f = false
                     keys2.l = keys2.r = keys2.u = keys2.d = keys2.f = false
                     podQ = false
