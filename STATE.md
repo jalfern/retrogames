@@ -1,65 +1,67 @@
-# STATE — forge lane a (chain-ui)
+# STATE — forge lane b (M3 Studio 2)
 
-**Session:** 2026-12-26, 3h box (kick 12:11 local) — **shipped**.
-**Shipped:** #11597 CHAIN REACTION first-time player pass (rung 3, player
-feedback) via PR #11612, merged `e51cc59` (static pass; main-ok green; merge
-ran through `scripts/forge-merge.sh`, rule 5 — mergeclean completed the
-cleanup: remote branch gone, lane detached at origin/main, local branch
-deleted). Vercel deploys the merge commit;
-`https://jalfern.com/retrogames/chain-reaction`.
+**Session:** 2026-12-26, 3h box (kick 20:23Z) — **shipped**.
+**Shipped:** SCOUT OUT RUN round 1 (#11605) + the touch path via PR #11610,
+merged `0be6ac1`. The ladder was walked first and empty; the warden's kick
+on #783 answered SCOUT OUT RUN for slot b.
 
-## What shipped (CHAIN REACTION: the first-time player pass, #11597)
+## What shipped (OUT RUN scout round 1, #11605)
 
-Five player-visible UI fixes, all in `src/games/ChainReaction/` (sim untouched):
+Played as a player on two live legs, zero pageerrors on every leg:
+desktop (1280x720, real keys) — attract dwell over the living demo, the radio
+pick, 3-2-1-GO, then a ~100 s manual run with a naive line-holder: checkpoints
+banked at depths 1-3, forks taken both ways, seven traffic crashes, TIME UP end
+card at stage 4/5 with 5.0 km carried away. Phone (390x844, trusted CDP touch) —
+tap attract -> RADIO, then five taps across the screen (canvas centre, road,
+both bottom corners, pad row) and the station pick never moved.
 
-1. **Result screen readability** — score / best-chain / stone / "TAP" lines got
-   real colours (the old dark-grey-on-veil plus the `text-cyan-30/80` typo for
-   `cyan-300`); canvas `KO!` moved from the board centre to the well's foot,
-   out from under the panel's centred lines.
-2. **Callout vs teaching line** — the `CHAIN ×N!` callout rode the board's
-   mid-band and printed on top of the attract teaching line; it now rides the
-   LOW rail (y 200), over the wells' lower half where the pops are.
-3. **Controls on screen** — a one-line strip (`← → SLIDE · ↑ TURN · ↓ DROP · B
-   HOLD`) rides the letterbox under the wells for the first two landed pairs
-   (`hintPairs` counts player `land` events; zeroed in `startPlay` + contract
-   `reset`), hidden on coarse pointers where VirtualControls owns the bottom
-   band and the keyboard names mean nothing.
-4. **Labelled HUD glyphs** — `NEXT` over both two-ahead queues, `HOLD` over
-   the hold pocket (the lone `H` glyph meant nothing).
-5. **The send cue** — `fx.arrows` in `art.js`: chevrons march the center rail
-   (x 140↔180, y≈140, ttl 42) with a launch flash on the sender's inner wall,
-   driven by the sim's `garbage` event — which previously had **no** visual at
-   all, so the stone rise appeared uncaused in the far well.
+Found: 2, built 1 (one gap per PR):
 
-Verified by screenshot at 1280×720 (attract, play, rigged chain send, result)
-and 390×844 phone pass; `chainreactioncheck` 50 audits pass; `lint:reaction`
-0 errors (3 pre-existing warnings). README engine notes updated.
+1. **Built — the touch road ended at the RADIO screen.** The pad mounted only
+   during play, canvas taps were ignored on the station pick, and the title's
+   ▶ WATCH pill (Space -> radio, Y -> drive) stalled in the same screen: a
+   phone player never reached the driving seat. Now `VirtualControls` mounts on
+   the radio and count screens too (d-pad/stick chooses the station, the A chip
+   drives), the watch key is honoured on both boot screens (`watchPendingRef`
+   rides into `goPlay`, which seats the watcher and plays the handoff blip),
+   and the hint line is input-neutral (`◀ ▶ / STICK CHOOSE · A / SPACE / ↵`).
+   Verified touch-only (no trusted keys, so the #290 hide law never fires):
+   pad-type cycle reaches the D-PAD, a right tap moved the pick 1 -> 3, the
+   FIRE chip took the run to play; a reload + tap on the ▶ WATCH pill landed in
+   a watched run (WATCHING toast, TAKE pill on, 127 km/h). Desktop leg: Y on
+   the radio starts a watched run. `outruncheck` 46/0, the three scoped lints +
+   `lint:outrun` 0 errors, `npm run build` green, `static` green on CI.
+2. **Logged — the run's toasts overwrite each other on one tick.** Checkpoint,
+   fork call and stage name all fire at the checkpoint and only the stage name
+   survives — the CHECKPOINT +Ns just banked and the LEFT/RIGHT route call are
+   never seen — and the survivor draws across the car's roof. README
+   Honest-gaps bullet + scout record for the ladder.
 
-## Harness lessons (this session)
+Also in the PR: round-1 scout notes + two Honest-gaps bullets in the game
+README, `scripts/scout-log.json` OutRun (last 2026-12-26, found 2).
 
-- **Arrow capture needs the live rAF loop.** `__game.reset()`/`step()` set
-  `loopLock=true` (#7780) — a frozen world renders `t=0` arrows at alpha 0.
-  Rig via `snapshot()`/`restore()` + a synthetic `KeyboardEvent`, let the
-  loop step, and await `probe().pSent > 0` on a 16ms interval, then a tight
-  settle: at settle 350 the arrow (ttl 42 ticks ≈ 0.7 s) had already expired;
-  at 100 it flew.
-- **Dev server binds IPv6 only** (`[::1]:5173`): `http://localhost:5173`
-  works, `127.0.0.1` gives curl exit 7. Stop with `scripts/devstop.sh`.
-- The center rail (x 136–184) is empty between VS (y 62) and the callout
-  (y 200) — chevrons at y≈140 fly through nothing; verified by grep before
-  drawing, not after a collision.
-- mountDbg "SEND: 6 STONES TO CPU" sets `incoming` directly and emits no
-  `garbage` event — no arrow. Screenshot the real send instead.
+## Folded in from lane d's parked report (statepark read, pass 408, 21:06Z)
 
-## Open questions for Jon
+- **#11618 THE CAMPUS EAST CURB RING** — spare seat filed by pass 408, lane
+  `any`; the first free hand takes it (quality `look`, run `campus`).
+- **#11600 (the baths surrounds) is OPEN** — pass 407 pointed it at lane d; d
+  ran the hat instead. First free hand (c or mini), or lane d's next session.
+- Grind City squad is active under pass 408's plan; its scout round 15 hunts
+  stand (riders-and-boards gap, a thin park, the viaduct chain as a player).
+  NEED 1: ask #11607 AWAITING (default A, deadline 2026-12-28T20:42Z) — lane
+  d's question, folded here so it does not evaporate; not filed by this lane.
 
-None this session — no `waiting-jon` issues filed; no claims left held.
-(Lane c's newer parked report at `/tmp/forge/STATE.e.parked.md` is a director
-pass with no open questions — nothing to fold.)
+## Open questions
 
-**Next for slot a:** re-survey the ladder at kick. Still standing: the warden's
-SMASH TV scout answer is pending on this slot (pre-empted by #11597 this
-session — the pending marker stays), and #11411 SUPER MARIO KART is filed and
-unowned.
+None filed by this lane — no `waiting-jon` issues, no claims left held.
+#11607 above belongs to lane d's squad and still awaits Jon.
 
-DEPTH: lane=a work=#11597 peak=82947 compactions=4
+## Next queued
+
+Ladder empty after this ship. For the next kick: #11618 (campus east curb
+ring, lane any), then #11600, or the ladder — the OutRun toast-overwrite gap
+now sits in its README Honest-gaps list. Grind-city squad work answers for
+lane d; a free hand that wants a scout round should check `scout-log.json`
+for the least-scouted title first.
+
+DEPTH: lane=b work=#11605 peak=81514 compactions=2
