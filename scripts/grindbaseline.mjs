@@ -252,26 +252,31 @@ const RUNS = [
     // own tour ride the HUD. ?stage=15 seats the rung on the harness reset
     // (index.jsx).
     { id: 'speedway', feature: 'THE SPEEDWAY — the ladder\'s ninth park, the banked oval', seed: 7, stream: 'speedway', ticks: 1300, markFrom: 60, spacing: 100, stage: 15 },
-    // #10939 — THE AMPHITHEATRE: the ladder's tenth park's own run (the breadth
-    // law — one run in every level; the capstone card's ground). The pads are
-    // open-loop v5's flat cruise; the mark window seats on the measured span
-    // (the #9233 idiom, measured headless on the coast sim at seed 7).
-    // RE-CUT with #11231 (the park's podium line moved under the cruise's own
-    // straight x = 444 corridor): the run now RIDES the line — the podium's
-    // first slab climbs under it at tick ~150 (y 0 → 0.45), the first missing
-    // slab drops it at ~230 (y 0.26, speed holds 6.86), the second slab and
-    // its drop ride ~290-330, the third slab carries it to the gate's mouth
-    // (~347) and the pour off the gate's head lands the flat at ~400 (speed
-    // 6.5-6.92 the whole way, zero tumbles). The mark window (150 — re-cut
-    // from 340 per #11231's critic seat: the finale-only window seated the
-    // frames on the gate crossing and the pour's coast while the base side's
-    // window seated the manuals, and the pair leg read that content delta as
-    // an animation regression) seats the 12 frames on the line's own measured
-    // span — 9 of the 12 ride the slabs, the two gaps, the gate and the pour,
-    // the last 3 ride the coast to the bound at z 48. What the run shows is
-    // the park itself — the STAGE 16 chip and the card's own tour ride the
-    // HUD. ?stage=16 seats the rung on the harness reset (index.jsx).
-    { id: 'amphitheatre', feature: 'THE AMPHITHEATRE — the ladder\'s tenth park, the stepped bowl', seed: 7, stream: 'v5', ticks: 760, markFrom: 150, stage: 16 },
+    // #11378 — THE AMPHITHEATRE gets its own run (the breadth law's tenth
+    // park — #8294's standing rung: one run in every level; the capstone
+    // card's ground). The v5 flat cruise rode the podium line (#11231's
+    // re-cut, the x = 444 corridor) but NOT the bowl — the park is named for
+    // its stepped seating and the generic cruise never climbed the tiers. The
+    // amphitheatre's own frozen stream (amphi — makeBot(0) wearing THE
+    // AMPHITHEATRE LAW, #11378; provenance in grindbaseline-streams.mjs):
+    // the south-facing spawn pivots east on the apron, the five crescents
+    // (T1..T5 — the crest's step law on arcs, each 0.9 over 4 m) pump up at a
+    // held 6.5 with z converging on the diameter, the rim's outer face
+    // launches at 282, the 51-tick flight carries straight down the axis,
+    // the landing (333) rolls to the park's east bound (x 480) by ~350 and
+    // the bound sit holds through the last tick. Zero tumbles, zero grinds
+    // (the stage rail sits west of the seat — the line rides east, away from
+    // it); score 0 is honest: the climb chain rides clean. What the run shows
+    // is the park itself — the bowl's ground, the tier chain and the rim
+    // launch in front of the critic, and the STAGE 16 chip + the card's tour
+    // ride the HUD. The mark window (markFrom 60 — RE-CUT from 150: the
+    // podium window seated the frames on the slabs and the gate, content the
+    // bowl run does not ride) seats the 12 frames on the run's own measured
+    // span — the roll-on (60-120), T1→T2 (120-180), T2→T3 (180-240), T3
+    // through T5 and the launch (240-300), the flight and the landing
+    // (300-360), then the bound sit (360-720). ?stage=16 seats the rung on
+    // the harness reset (index.jsx).
+    { id: 'amphitheatre', feature: 'THE AMPHITHEATRE — the ladder\'s tenth park, the stepped bowl', seed: 7, stream: 'amphi', ticks: 760, markFrom: 60, stage: 16 },
     // #10977 — the breadth law rides the eleventh park: THE VIADUCT gets its
     // own run (one run in every level — the amphitheatre's own law, #8294).
     // The viaduct's own frozen stream (viad — makeBot(0) wearing the deck

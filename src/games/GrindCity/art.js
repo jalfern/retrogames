@@ -7688,6 +7688,120 @@ export function buildCity(scene) {
         strip.position.set(437.4, gy + 3.9, 0)
         g.add(board, strip)
     }
+    // ── #11378 — THE AMPHITHEATRE WEARS ITS HOUSE: the bowl's first five
+    // seconds. The pass-398 look read the drop-in frame as a void — no crowd,
+    // no steps worn as steps, no surrounds, no skyline, no pedestrians: an
+    // amphitheatre with nobody in it is an empty lot in every sense but the
+    // name. Three fills, all presentation only (the sim never sees a byte,
+    // the census never counts it — the #11352 law): (1) THE HOUSE ON THE
+    // STEPS — spectators on all five crescents in the grandstand's own
+    // waiting stance (#11352), heads turned to the stage every line climbs
+    // toward, so the tiers read as seating and the bowl as a house; (2) THE
+    // APPROACH — standers at the gate's mouth and the podium's walk, the
+    // city's own edge at the park, on the apron's flats clear of every
+    // ridden surface; (3) THE RIM'S CITY — shopfronts with awnings and lit
+    // windows, lamp standards and trees along the north and south edges, and
+    // the dusk horizon's city beyond: the space between park and horizon is
+    // never empty (environment-and-people.mp4's lesson).
+    {
+        const cg = new THREE.Group()
+        // (1) the house on the steps — five crescents around ARC10 (446, 0),
+        // the bowl opening west: the arc wraps the eastern half, θ −72°..72°
+        // from +x, each figure seated-height on its own tier's top
+        const house = [[8.2, 6], [12.2, 7], [16.2, 8], [20.2, 9], [24.2, 10]]
+        for (let t = 0; t < house.length; t++) {
+            const [r, n] = house[t]
+            for (let i = 0; i < n; i++) {
+                const th = -1.25 + (2.5 * i) / Math.max(1, n - 1) + (h2(t * 31 + i, 331) - 0.5) * 0.14
+                const x = 446 + Math.cos(th) * r
+                const z = Math.sin(th) * r
+                const fig = buildFigure(STANDER_LOOKS[(i + t * 3) % STANDER_LOOKS.length])
+                fig.thighL.rotation.x = -0.08
+                fig.kneeL.rotation.x = 0.14
+                fig.torso.rotation.z = 0.04
+                fig.head.rotation.y = (i % 2 ? 0.3 : -0.2) + (h2(i, 332) - 0.5) * 0.24
+                fig.g.position.set(x, groundHeightAt(x, z), z)
+                fig.g.rotation.y = Math.atan2(437 - x, -z) + (h2(i + t, 333) - 0.5) * 0.3
+                cg.add(fig.g)
+            }
+        }
+        // (2) the approach — standers at the gate's mouth and the podium's
+        // walk, facing the bowl the way the house faces it (apron flats:
+        // west of the podium's x0, east of its x1 past the gate's piers,
+        // and south of the gate's z1)
+        for (const [sx, sz] of [[440.4, 28], [440.8, 33], [439.8, 37], [449.2, 36.5], [450.4, 41.5], [443.8, 44.5]]) {
+            const fig = buildFigure(STANDER_LOOKS[Math.abs(Math.floor(sx * 7 + sz)) % STANDER_LOOKS.length])
+            fig.thighL.rotation.x = -0.06
+            fig.kneeL.rotation.x = 0.1
+            fig.head.rotation.y = (sx % 2 ? 0.25 : -0.25)
+            fig.g.position.set(sx, groundHeightAt(sx, sz), sz)
+            fig.g.rotation.y = Math.atan2(437 - sx, -sz)
+            cg.add(fig.g)
+        }
+        // (3) the rim's city — shopfronts with awnings and lit windows on
+        // the north and south edges (the park's own rim, flat 0 out there),
+        // lamp standards lit at the theatre's hour, trees between them
+        const shopMat = new THREE.MeshStandardMaterial({ color: 0x9a8672, roughness: 0.8, metalness: 0.05 })
+        const winMat = new THREE.MeshBasicMaterial({ color: 0xffb066 })
+        const awnMats = [0xa87860, 0xc8b8a0, 0x8a5a48].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, metalness: 0.05 }))
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a4636, roughness: 0.85, metalness: 0.05 })
+        const leafMat = new THREE.MeshStandardMaterial({ color: TREE_HUES[2], roughness: 0.9, metalness: 0 })
+        const mastMat2 = new THREE.MeshStandardMaterial({ color: 0x4a4440, roughness: 0.6, metalness: 0.45 })
+        const litHeadMat2 = new THREE.MeshStandardMaterial({ color: 0x3a3228, roughness: 0.4, metalness: 0.3, emissive: 0xffb066, emissiveIntensity: 1.6 })
+        for (const sz of [46.5, -46.5]) {
+            for (let i = 0; i < 8; i++) {
+                const x = 436 + i * 4.6 + (h2(i, 334) - 0.5) * 1.2
+                const h = 2.6 + h2(i, 335) * 0.8
+                const shop = new THREE.Mesh(new THREE.BoxGeometry(3.8, h, 2.2), shopMat)
+                shop.position.set(x, groundHeightAt(x, sz) + h / 2, sz)
+                cg.add(shop)
+                const win = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.5, 0.06), winMat)
+                win.position.set(x, groundHeightAt(x, sz) + h * 0.55, sz + (sz > 0 ? -1.13 : 1.13))
+                cg.add(win)
+                const awn = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.12, 0.9), awnMats[i % 3])
+                awn.position.set(x, groundHeightAt(x, sz) + h * 0.78, sz + (sz > 0 ? -1.5 : 1.5))
+                awn.rotation.x = sz > 0 ? 0.28 : -0.28
+                cg.add(awn)
+            }
+            for (const lx of [438, 460]) {
+                const base = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.16, 8), mastMat2)
+                base.position.set(lx, groundHeightAt(lx, sz) + 0.08, sz)
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 5.4, 6), mastMat2)
+                pole.position.set(lx, groundHeightAt(lx, sz) + 2.8, sz)
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.3, 0.4), litHeadMat2)
+                head.position.set(lx, groundHeightAt(lx, sz) + 5.5, sz)
+                cg.add(base, pole, head)
+            }
+            for (const tx of [452, 468]) {
+                const ty = groundHeightAt(tx, sz)
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 1.4, 6), trunkMat)
+                trunk.position.set(tx, ty + 0.7, sz)
+                const leaf = new THREE.Mesh(new THREE.SphereGeometry(1.1, 8, 6), leafMat)
+                leaf.position.set(tx, ty + 2.1, sz)
+                const leaf2 = new THREE.Mesh(new THREE.SphereGeometry(0.8, 8, 6), leafMat)
+                leaf2.position.set(tx + 0.5, ty + 1.7, sz + 0.3)
+                cg.add(trunk, leaf, leaf2)
+            }
+        }
+        // the dusk horizon's city — warm masses beyond the south edge, the
+        // city the amber haze leaves (the speedway's band, the theatre's hour)
+        const hazeMat = new THREE.MeshLambertMaterial({ color: 0xb09880 })
+        for (let i = 0; i < 18; i++) {
+            const h = 5 + Math.pow(h2(i, 336), 1.5) * 20
+            const wx = 418 + (i / 17) * 92 + (h2(i, 337) - 0.5) * 6
+            const wz = 60 + h2(i, 338) * 26
+            const m = new THREE.Mesh(new THREE.BoxGeometry(4 + h2(i, 339) * 9, h, 4 + h2(i, 340) * 6), hazeMat)
+            m.position.set(wx, groundHeightAt(wx, wz) + h / 2, wz)
+            cg.add(m)
+            if (h > 15 && h2(i, 341) < 0.45) {
+                const mast = new THREE.Mesh(new THREE.BoxGeometry(0.3, 6, 0.3), hazeMat)
+                mast.position.set(wx, groundHeightAt(wx, wz) + h + 3, wz)
+                cg.add(mast)
+            }
+        }
+        cg.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+        g.add(cg)
+    }
     // ── #11081 — THE BATHS'S FURNITURE IN THE RAKING LIGHT: the tank's own
     // kit — one diving tower over the deep end's apron (the bathhouse's own:
     // platform, rail and ladder, structure in the gold light, never LIT —

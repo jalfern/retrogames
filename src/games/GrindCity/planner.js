@@ -903,6 +903,35 @@ function botInner(st, bot) {
         return pad
     }
 
+    // #11378 — THE AMPHITHEATRE LAW: the amphitheatre is the first park whose
+    // line climbs the bowl itself — the seat sits on the apron's flat (444, 0)
+    // west of the tiers' reach, the bowl opens WEST at the diameter line (x
+    // 446) toward the stage, and the five crescents (T1..T5, the crest's step
+    // law on arcs — each 0.9 over 4 m) stack east to the top rim (T5, 4.5)
+    // whose outer face is the launch. The plaza waypoints mean nothing here
+    // (the nearest sits ~430 m west) and the generic steer below would turn
+    // the rider toward them: a U-turn off the apron and west onto the
+    // speedway's bank — the run would leave the park within seconds. The law:
+    // while the rider is on the amphitheatre' ground — x ≥ 432 (the seam
+    // column) and x ≤ 480 (the park's own east edge) — the bot holds the
+    // diameter: it aims at the axis (z 0) twelve metres ahead (the heading
+    // stays east up the tiers and z converges on the diameter), pushes the
+    // flat and PUMPS the climbs (each tier is a HILL grade — 0.9 over 4 m,
+    // the pump's hill tier 3.2 out-climbs the relieved gravity, #8520, so the
+    // chain rides at speed and not as a crawl). In the air and mid-grind the
+    // law is silent — the rim's own face carries the launch. Purely additive:
+    // every other choreography and every pinned line reads zero bytes of this.
+    if (st.x >= 432 && st.x <= 480 && !st.air && !st.grinding && !st.manual) {
+        const err = wrap(Math.atan2(-st.z, 12) - st.heading)
+        const s = Math.max(-1, Math.min(1, err * 2.6))
+        if (s > 0.12) pad.right = true
+        if (s < -0.12) pad.left = true
+        if (Math.abs(st.slope) < 0.18 && st.speed < 5) pad.b = true   // push the flat
+        if (st.slope > 0.18 && st.speed < 10) pad.b = true             // pump the climb
+        bot.wasAir = st.air
+        return pad
+    }
+
     // steer toward waypoint (v4 rides WP_RAIL, v5 rides WP_SPOT, v6 rides WP_RIM)
     if (bot.i < (bot.v === 10 ? WP_AIR : bot.v === 6 ? WP_RIM : bot.v === 5 ? WP_SPOT : bot.v === 8 || bot.v === 9 ? WP_SPIN : WP).length) {
         const w = (bot.v === 10 ? WP_AIR : bot.v === 6 ? WP_RIM : bot.v === 5 ? WP_SPOT : bot.v === 4 ? WP_RAIL : bot.v === 8 || bot.v === 9 ? WP_SPIN : WP)[bot.i]
