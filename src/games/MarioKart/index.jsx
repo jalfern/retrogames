@@ -4,7 +4,7 @@ import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { mountDbg } from '../../utils/DebugKit'
-import { makeGame, step, fmtTime, CFG, stateHash, CCS, DRIVERS } from './sim'
+import { makeGame, step, fmtTime, CFG, stateHash, CCS, DRIVERS, thwompCycle } from './sim'
 import { decide } from './planner'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -386,6 +386,13 @@ export default function MarioKart() {
                 if (ev.e === 'boost') audioController.playSweep(300, 1100, 0.4, 'square', 0.12)
                 if (ev.e === 'rocket') audioController.playSweep(200, 1200, 0.5, 'sawtooth', 0.14)
                 if (ev.e === 'dash') audioController.playSweep(500, 1400, 0.22, 'triangle', 0.1)
+                // the castle's stage 2 (#11411): the zipper's hotter chirp
+                // above the dash's, and the Thwomp's landing thud — the
+                // castle's own voice (an ambient event: the block slams on
+                // its clock whether or not a kart is under it, the dash
+                // precedent carries no who-gate either).
+                if (ev.e === 'zip') audioController.playSweep(700, 1900, 0.18, 'triangle', 0.09)
+                if (ev.e === 'thwompland') { audioController.playNoise(0.14, 0.2); audioController.playSweep(150, 55, 0.28, 'square', 0.1) }
                 // mini-turbo release (#7045): the charge pays off with a
                 // rising square chirp — orange shorter, blue longer and
                 // louder, plus a small kick of shake on the blue only
@@ -565,6 +572,15 @@ export default function MarioKart() {
             // the bob reads as idle weight-shifting; a rider is drawn on the
             // kart below. Render-only: the sim's gophersStep() owns the law.
             for (const gp of g.gophers) if (gp.state === 'lurk' && gp.cd === 0) items.push({ x: gp.x, y: gp.y, a: 0, img: S.gopher, w: 26, h: 22, bob: true })
+            // Thwomps (#11411 stage 2): the keep's hammering stone — the block
+            // hangs over the track and slams on the sim's own clock
+            // (thwompCycle, a pure function of g.tick + phase, so a replayed
+            // attract demo slams identically). The shadow rides the asphalt
+            // and shrinks with the drop — the hop's own law (#7087).
+            for (const tw of g.trk.THWOMPS || []) {
+                const cyc = thwompCycle(g.tick, tw.phase, tw.period)
+                items.push({ x: tw.x, y: tw.y, a: 0, img: S.thwomp, w: 84, h: 84, liftPx: (1 - cyc.drop) * 130 })
+            }
             // trees stay true road sprites at a believable size; the
             // grandstands are no longer grass-standing cards but the far
             // skyline in the parallax background band (raster). The castle
@@ -602,12 +618,17 @@ export default function MarioKart() {
                 // reads the higher of the two arcs.
                 const fa = it.o && it.o.featherT > 0 ? Math.sin(Math.PI * (1 - it.o.featherT / CFG.featherDur)) : 0
                 const airAll = Math.max(air, fa)
-                const lift = air * CFG.hopH * s + fa * CFG.featherH * s
+                // the Thwomp's hover (#11411 stage 2): the block's own lift,
+                // in world pixels like the hop's — the shadow law below shrinks
+                // it with the drop, the pop's own read (air, not a slide).
+                const lift = air * CFG.hopH * s + fa * CFG.featherH * s + (it.liftPx || 0) * s
                 if (sx + w < 0 || sx - w > W) continue
                 const ga = it.ghost ? 0.45 : 1
-                ctx.globalAlpha = 0.25 * ga * (1 - airAll * 0.5)
+                const twF = it.liftPx ? 1 - (it.liftPx / 130) * 0.5 : 1
+                ctx.globalAlpha = 0.25 * ga * (1 - airAll * 0.5) * twF
                 ctx.fillStyle = '#000'
-                ctx.fillRect(sx - w * (1 - airAll * 0.35) / 2, sy - 3 * s, w * (1 - airAll * 0.35), 6 * s)
+                const shW = w * (1 - airAll * 0.35) * twF
+                ctx.fillRect(sx - shW / 2, sy - 3 * s, shW, 6 * s)
                 ctx.globalAlpha = ga
                 ctx.save()
                 ctx.translate(sx, sy - h / 2 + bob - lift)
