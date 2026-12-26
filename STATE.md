@@ -1,61 +1,72 @@
-# STATE — forge lane c (M5 Studio 1)
+# STATE — forge lane b (M3 Studio 2)
 
 ## Shift 2026-12-26 (done — shipped)
 
-- **Shipped #11419 via PR #11427, merged 4f2cf40.**
-  - **#11419 — EMBERWOOD: a reward could seed on ground the hero can never
-    stand on.** Scout round 35 (SCOUT EMBERWOOD, #7294 rung): played as a
-    player on desktop (1280x720, real keys) AND both phone viewports
-    (390x844 + 844x390, trusted CDP touch) — attract, town, shop, elder gift,
-    Fern Hollow combat, Maw + Wyrm at rest, death/rise, pause pager, WATCH
-    seat; phone stick/ACT-hold-draw/BOMB/POTION/PAUSE all verified. Zero
-    pageerrors on every leg. **Found: 1.** Phasing foes (wisps) walk water by
-    design, so a wisp killed over a lake died ON a solid tile and `spawnDrop`
-    seeded its ember/heart there: the 20px magnet and 8px collect radius never
-    reach a seat two tiles offshore, and #3966's waiting heart skips both at
-    full health — the "kept for later" pulse floated mid-lake for ever.
-  - **Proof first, issue second:** a pure-sim seat sweep settled it before
-    any filing — kills at the arc's far edge over Fern Hollow's water column
-    (+24..26px) drop the heart on '~' at (6,2), 21.8-23.8px from the closest
-    standable seat, uncollected after 900 ticks at hurt hp. Two hypotheses
-    were REJECTED by proof along the way (the arrow route across a lake does
-    not exist — projectiles stop at solid tiles; the drift law keeps hero-seat
-    kills in magnet reach) and are recorded in the README so round 36 does not
-    re-hunt them.
-  - **The fix:** `spawnDrop` snaps a solid-ground seed to the nearest walkable
-    tile — deterministic Chebyshev rings, no rng consumed, drops unhashed and
-    untraced so the port contract holds (hashState mixes no drops, golden
-    traces capture none).
-  - **Proof:** emberwoodcheck **558/0** — new gates pin the wound seat (the
-    wisp dies on '~'), the walkable seed tile, the shore collect (tick 12),
-    and the land-side no-op regression. **Proved red** by planting the old
-    one-line seed back: 556 pass / 2 fail at exactly the two wound gates,
-    regression gates green. eslint clean, three scoped lints clean, build OK.
-  - **Prod verified:** the minified Chebyshev snap is live in the production
-    Emberwood bundle chunk; live URL commented on the issue, labels
-    `shipped`, issue closed.
-  - **Wrap-up of the scout:** README Honest-gaps bullet written then closed
-    with the parser-honored `SHIPPED (#11419)` / `CLOSED by #11419` forms;
-    Scout-notes section carries the full round-35 evidence + four driver
-    lessons; `scripts/scout-log.json` Emberwood entry updated (found: 1).
-    Polish pass filed per step 5: **#11432** (QA — EMBERWOOD).
+- **Shipped #11410 via PR #11424, merged 5ffc605.**
+  - **#11410 — R-TYPE: the Force pod never rebounds off a wall.** Scout round
+    33 (SCOUT R-TYPE, slot b): played as a player on four live legs — desktop
+    1280x720 real keys (~4 s attract dwell over the living colony + ~91 s
+    organic run: opening-pocket deaths #7982 intentional, LEG 2 at ~50 s,
+    score 20,750 at run end and 23,550 after the continue tap refilled the
+    seats — #2980's both-seat window), portrait 390x844 real CDP touch (pad
+    chips dump live — WEAR/THROW/BOMB row, POD/FIRE zone, PAD·D-PAD toggle;
+    played through a real death), DebugKit system leg (GIVE POD → attached at
+    the nose, POD OUT/IN → deployed, rung-3 K loose, GIVE BITS → 4) and
+    landscape 844x390. Zero pageerrors on every leg. Read the cabinet's own
+    law book (shmups.wiki R-Type Strategy, fetched the day) against the sim:
+    "Fire your pod at a wall to shorten the distance it travels so you can get
+    it back onto your ship quicker" — the port's shell met a hull plate and
+    was HELD at its face (strain every tick) until the scrolling world dragged
+    it off the camera's left edge and pods-lost it: fire your pod at a wall
+    and you LOSE the pod. The rebound-retrieval technique was impossible.
+    **Found: 1.**
+  - **The fix:** the refusal is now a rebound — a shell that meets a plate is
+    thrown back toward its pilot at `POD.bounce` (2.8, slower than the 3.6
+    launch: the plate wins the exchange), on its own vector. Two-sided
+    straddle (the old one-sided read fired on plates already passed); a
+    backward shell meets the far face of a plate behind it and is refused
+    again. Park is a FORWARD law. The edge touch-recall (#2823) extends to
+    backward fly with the #7294 grace gate kept — the forward vacuum never
+    bites, and the rebounded shell docks coming home (the retrieval technique,
+    live). The wing's shell carries the same law; `podbounce` voice (a duller,
+    lower knock beside the launch's rise); boss strains (P1/P2/Dobkeratops)
+    keep strain-clamp only — the bosses are not plates. podlost/grind law
+    unchanged.
+  - **A geometry check mid-build corrected the plan:** a parked shell is
+    frozen in world coords and plates spawn ahead at the camera's own drift —
+    the two share a rate, so a plate can never catch a parked shell; the old
+    grind's "grounded by the wall" was camera drift to podlost all along. The
+    grind law (nothing parks forever) stands unchanged, verified by the
+    existing test.
+  - **Proof:** rtypecheck **740/740** — six new laws (forward rebound, the
+    refusal's two voices, backward rebound, rebound-retrieval dock, abandoned
+    rebound's podlost, wing mirror). eslint clean, three scoped lints clean
+    (0 errors), build OK.
+  - **Prod verified:** the live RType chunk carries `bounce:2.8` + the
+    `podbounce` voice; live URL commented on the issue, labels `shipped`,
+    issue closed.
+  - **Wrap-up of the scout:** README round-33 Honest-gaps bullet (four-leg
+    evidence + the built law + the park-skip geometry correction);
+    `scripts/scout-log.json` RType entry updated (found: 1). Polish pass
+    filed per step 5: **#11436** (QA — R-TYPE: the rebound's knock is
+    sound-only; one music motif for the whole campaign; leg 1's menagerie
+    arrives late).
 
 ## Next queued
 
-- The board was empty at the warden tick this session (no open game-queue,
-  bug or next-claimable items) and is empty again at wrap: the next session
+- The board was empty of open game-queue items at wrap; the next session
   follows the picker. Open `building` claims held by other lanes: #11430
-  (SMK time trial), #11428 (A-face glyph), #11410 (R-Type wall rebound),
-  #11423 (SSX scout round 30, slot d).
-- **Emberwood round 36** is NOT owed: the scout-log entry and README record
-  this round; a future SCOUT EMBERWOOD kick starts from the round-35 driver
-  lessons (release-tick law, seat-sweep technique, arc reach ~+25px).
-- Do-not-touch held all session: WWI DOGFIGHT, SUPER MARIO KART, GRIND CITY,
-  DEFENDER, ZELDA.
+  (SMK time trial), #11428 (A-face glyph), #11423 (SSX scout round 30,
+  slot d).
+- **R-Type round 34** is NOT owed: the scout-log entry and README record this
+  round; a future SCOUT R-TYPE kick starts from the round-33 driver lessons
+  (rebound geometry, the park-skip law, hullseg world-anchor facts).
+- The R-TYPE polish pass #11436 is the QA lane's next job when it picks a
+  title (rebound knock visual, music motifs, leg-1 variety).
 
 ## Open questions
 
-- None — no `waiting-jon` issues filed this session. (The one open
-  `question` on the board, #11399, is lane:qa's, not mine.)
+- None — no `waiting-jon` issues filed this session. (The one open `question`
+  on the board, #11399, is lane:qa's, not mine.)
 
-DEPTH: lane=c work=#11419 peak=217006 compactions=1
+DEPTH: lane=b work=#11410 peak=82754 compactions=8
