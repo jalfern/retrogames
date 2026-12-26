@@ -1792,3 +1792,76 @@ magnet — one Node run settles it before any issue is filed; (4) the slash arc'
 reach ends near +25 px from the hero's center (hitbox +13 along, ±7 by ±8
 across vs a 10 px foe), so over-water seats at the arc's edge exist from about
 +20 px.
+
+## Scout notes (SCOUT EMBERWOOD rotation #37, #11533, slot c, 2026-12-26): found: 0
+
+Played as a player on desktop (1280x720, real keys) and both phone viewports
+(390x844 + 844x390, trusted CDP touch) across ten drivers (v1-v6, three
+probes, phone x2): a fresh journey (attract + teach lines, town walk, the
+shop's whole menu with the blade bought and the heart container traded at the
+colporter's live tile, the elder's gift), the Maw's open/closed window, THE
+CINDER WYRM staggered with arrows and carved down inside the stagger window,
+death and the rise at the card, the pause pager, WATCH from a clean state on
+the key and on the pill with a takeover; the whole ACT TWO on real keys — the
+win card's own CLIMB ASHFELL chip (which resumes in place, the #10671 law),
+the ASHFELL sign read from a legal seat, the warp into HOLLOW SPIRE I, the key
+chest and key door, the Gale Charm chest, both gust switches, a sealed spore
+vent, the push-block plate, and the Hollow King's law live (steel clanks the
+wrapped mantle; the gale clanks "SEAL THE SPORE VENTS FIRST" while a vent
+breathes; the seal-first strip takes the mantle layer by layer — the bare
+core's fall and the dawn card stay emberwoodcheck's king gate, which pins
+mantle 3, the clank, the vent gate, the three-gust strip and "the bare core
+falls to the Ember Blade"); DUNGEON 4 the long way — THE CLIFFS west of THE
+WOOD, the burned face holding a stepless hero (row 2 keeps him at tileY 3) and
+yielding to the CINDERSTEP up to the clifftop, HAWKROOST I-IV (key chests, the
+arrow switch, the cinderstep crack, the heart chest, both key doors), and THE
+CINDERHAWK proved by a settled-swing probe (three sword taps on a seated hawk:
+9->8->7->6, all seated) and a 9s state timeline (rest -> SCREECH -> STOOP down
+the locked line -> glide -> next perch, 33 state changes, on cadence); phone:
+tap-to-start, stick drag (66.7 px), the ACT chip's tap slash and held draw
+with the release loose (10->9 arrows), the BOMB chip, the POTION chip's refusal
+at full health and its heal when wounded (potions 3->2, hp 2->3), the pause
+pager in both orientations, and the gale on a held BOMB chip (galecharge 0->1,
+gust 0->1).
+
+found: 0 — every surface a player touches reads and works at play distance;
+the written Honest-gaps list stays spent (36 rounds). The four anomalies this
+round's drivers threw all died to probes, recorded so round 38 does not
+re-hunt them: (1) the ASHFELL sign "unreadable" (round-37 v2/v3) was the
+driver's seat — goto lands the hero a few px off the tile's centre and one
+seat landed the hero ON the sign's own tile, so the down-facing press read row
+10; from (7,9) facing left the sign answers in its own words; (2) the first
+chest press after a screen entry reading keys=0 (v4 ch-40, v5 ch-3a) was a
+settle race — the probe seats (12,3), faces (12,2) at 20.0 px and the press
+opens the chest first try (keys 0->1, and d4-0's 1->2); (3) the CINDERHAWK's
+1-hit-in-50-iterations fight record (v4) was driver timing — the perch law
+answers three clean sword taps on a seated hawk and the screech/stoop cycle
+fires on cadence; (4) WATCH reading false from a clean state (v5) was the door
+transition under the tap — the key and the HUD pill both seat the prover in
+town and in the king's room, and any driving key takes the wheel back; and
+(5) the phone's dead POTION/gale beats (phone leg 1) were the driver: the
+potion refuses at full health (law, no waste) and the phone act-two road is
+the ember card's own CLIMB ASHFELL chip, not the F1 panel's button.
+
+One dev-tooling wound shipped instead of a gap: the DebugKit F1 panel's live
+state line was dead in every dev session — Emberwood handed mountDbg the raw
+`simState(sim)` object where the 120 ms poller joins strings, so the first
+tick with the panel open threw `getState(...).join is not a function` and the
+body stayed blank (five TypeErrors per session, F1 never opened). The panel
+now wears the array-of-strings contract the other pilots use (four state
+lines: tick/screen/hp/embers, death/win/shop/watch, satchel, kit) — proved
+live with the panel open: four lines, zero pageerrors.
+
+Driver lessons for round 38: (1) goto lands the hero ~0-11 px off the tile
+centre and once a whole row — seat signs and chests one row BELOW the target
+and read the facing tile from heroPos(), never from the requested seat; (2)
+after any goto or warp, settle >=250 ms before a press (the 200 ms settle
+lost the chest twice); (3) a moving boss needs a state-gated fight loop:
+sample st/charging/rest before every swing and back off on real keys during
+telegraph and stoop, never a static seat sweep — and remember any death
+re-seeds the room (a fresh king at mantle 3), so a blind driver never
+accumulates strips on one boss; (4) the ember card resumes in place by design
+(#10671) — the chip's "CLIMB ASHFELL" names the north gate, not a teleport;
+(5) the phone's act-two road and the potion chip both answer trusted touch —
+test them with the hero wounded and the card on screen, not at full health on
+attract.
