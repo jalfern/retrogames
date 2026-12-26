@@ -537,5 +537,13 @@
     "issues": [
       "#11212"
     ]
+  },
+  "CometDrift": {
+    "last": "2026-12-26T11:42:00Z",
+    "found": 2,
+    "note": "scout (SCOUT COMET DRIFT GP round 1, #11450, slot a - first round for this title): played as a player - attract over the live course on desktop 1280x720 (fresh captures + 4x top-band crops of source rows 0-20), a full certified 4-lap race (autopilot setPlan, P7 -> P1, ~96 s), and phone 390x844 attract + race with trusted CDP touch; zero pageerrors on every leg. Found 2, both BUILT same session: (1) the start-line keystone signs sheared in half every lap - the course name rode the gantry beam (sprite rows 16-25) and the arch keystone (rows 20-29), the first bands the projection lifts off the top of the frame as the landmark passes overhead, stranding bottom-half glyphs on the sky (the crops caught SUNSET GULCH's arch mid-shear); the sign is its own sprite layer now (crestFor, per-landmark baseline kept so it looks byte-identical while fully on screen) drawn right after the landmark at the same projection and skipped the moment its glyph row would clip - whole or not at all; dune/windmill keep names baked in (rows 59-70 / 156-166, never sheared); (2) the shared WATCH attract hint printed with a blank gap mid-word - the pixel font had no em-dash cell so 'Y - WATCH THE PROVEN ROUTE' fell through to space on half the alternation; one mid-row dash cell named. Ruled out by play/probe, not filed: the race HUD top row (a 3x raw-canvas crop shows POS/LAP/KM-H/BOOST fully legible in source - the earlier clipped-read was a misread of downscaled viewport shots; drawHud untouched), the attract prompt lane vs the WATCH pill on desktop (a 4 px gap, visible in the fresh capture - no collision), the stray-Y suspicion (it is the em-dash bug, fixed). First CometDrift round; the HD twin is a different title (scouted round 20 elsewhere today).",
+    "issues": [
+      "#11450"
+    ]
   }
 }

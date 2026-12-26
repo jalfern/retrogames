@@ -48,6 +48,11 @@ export const FONT = {
     Y: ['101', '101', '010', '010', '010'],
     Z: ['111', '001', '010', '100', '111'],
     '-': ['000', '000', '111', '000', '000'],
+    // #11450 scout round 1: the shared WATCH hint reads `Y — WATCH THE PROVEN
+    // ROUTE`; without an em-dash cell the glyph() fell through to the space and
+    // the hint printed with a blank gap mid-word on half of the attract's
+    // alternation. One cell, middle row — the dash the face already had, named.
+    '—': ['000', '000', '111', '000', '000'],
     '=': ['000', '111', '000', '111', '000'],
     '/': ['001', '001', '010', '100', '100'],
     ':': ['000', '010', '000', '010', '000'],

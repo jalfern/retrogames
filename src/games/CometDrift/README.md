@@ -611,3 +611,25 @@ The #419 "not yet cups" landed. `cup.js` holds the whole mode as pure rules:
   2 browser clearance gates (desktop + portrait, skipped with no dev server)
   + `--mutate-mapdock` (folds the dock back, demands RED, delivery-proven
   against the dev server's served module).
+- **CLOSED by #11450 (scout round 1, slot a):** the start-line keystone signs
+  sheared in half every lap. The course name rode the gantry's beam (sprite
+  rows 16-25) and the arch's keystone (rows 20-29) — the first bands the
+  projection lifts off the top of the frame as the landmark passes overhead,
+  so every pass under it (attract and race alike) stranded bottom-half glyphs
+  on the sky (the scout's 4x top-band crops caught SUNSET GULCH's arch
+  mid-shear, "…GULCH" readable only in its lower halves). The sign is its own
+  sprite layer now (`crestFor`, per-landmark baseline kept so it looks
+  byte-identical while fully on screen), drawn right after the landmark at the
+  same projection and skipped the moment its glyph row would clip — it leaves
+  whole or not at all, never in halves. Dune and windmill keep their names
+  baked in: the dune writes its on the dune face (rows 59-70) and the
+  windmill's on its pad (rows 156-166), both low in the sprite where the
+  projection never shears them. Gates: cometcheck's 5 source pins + the font's
+  em-dash cell below.
+- **CLOSED by #11450 (scout round 1, slot a):** the shared WATCH attract hint
+  printed with a blank gap mid-word. The hint alternates with
+  `PRESS ANY KEY / TAP` on the 0.695H lane, and half of the time it read
+  `Y — WATCH THE PROVEN ROUTE` — but the game's pixel font had no em-dash
+  cell, so the glyph fell through to space and the hint showed a hole where
+  the dash sat (read as a stray glyph before the font was traced). One cell,
+  the mid-row dash the face already had, named. Gates: cometcheck's font pin.
