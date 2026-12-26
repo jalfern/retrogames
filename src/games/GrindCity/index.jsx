@@ -66,7 +66,7 @@ const KEEPER_NOTES = {
     no: [300, 260, 220, 180],
     idle: [392],
 }
-import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, leaseMoversAt, deckWordsAt, tourPathAt, recapPathAt, TOUR_FLY, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, tourBreathScaleAt, HALF_PLATE, tourFlyPoseAt, tourBoundsOf, tourTotalOf, parkHeight, meshHeightAt, presentationDelta, PRES_CLAMP_MS, railAt } from './park.js'
+import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, leaseMoversAt, deckWordsAt, tourPathAt, recapPathAt, TOUR_FLY, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, tourBreathScaleAt, HALF_PLATE, tourFlyPoseAt, tourBoundsOf, tourTotalOf, parkHeight, meshHeightAt, presentationDelta, PRES_CLAMP_MS, railAt, STAGE10, ARC10 } from './park.js'
 import { makeWear, wearReset, wearFromEvents, wearFade } from './wear.js' // #3941 slice 170 — the park remembers the run: the laws live in wear.js, the cabinet only feeds and blits; slice 179 — wearFade, the dissolve the wipe arms
 import { makePuddles, puddleReset, puddleTick, puddleSplash } from './puddles.js' // #3941 slice 198 — the park holds water: named puddles at the true basins; the laws live in puddles.js, the cabinet only feeds the board's facts and spends the throw
 import { makePolish, polishReset, polishFromEvents, polishFade } from './polish.js' // #3941 slice 172 — the steel remembers the run: same discipline, one byte more (the latch's own ri); slice 179 — polishFade, the same dissolve on the strips
@@ -4758,6 +4758,38 @@ const GrindCityGame = () => {
             // the ridden height field before the lens. Chase, action, replay
             // AND orbit all run through it — free cam may clip nothing.
             const ideal = camPose(vst, { mode: camMode, attract: attractMode })
+            // #11378 — THE DROP-IN ESTABLISHING LEG (stage 16, THE AMPHITHEATRE):
+            // the park is named for its stepped seating, but the drop-in lens rode
+            // INSIDE the podium's own corridor (the line rides it), so the bowl and
+            // its house sat beside/behind the lens and the gate's piers filled the
+            // spawn frame — a void where a theatre should be (the director's
+            // pass-398 look; session 2's ranked gap 1, measured: at tick 240 the
+            // chase lens sat at (444, 2.6, 21.2) ON the podium walk, the lens
+            // never looking at the bowl's south shoulder). For the drop-in's first
+            // five seconds the leg owns the lens: lifted over the stage's own box
+            // (STAGE10), looking EAST across the bowl (ARC10's axis) — the tiers'
+            // crescents, the house on their crests, the rim's city at dusk — the
+            // way the Plaza's frame shows its crowd at the drop-in. Stage-16-gated
+            // and chase-only: every other park, and orbit/tour/crown/replay/attract,
+            // read zero bytes of this. The camrig solid-body solve below stays
+            // sovereign — L1/L2b ride the lifted pose exactly as they ride any
+            // ideal (#4316); the existing lerp eases the lens IN at the drop-in and
+            // BACK to the chase when the window closes (no snap, the #3941 s72
+            // grammar). The window is the done-when's own five seconds (300 ticks)
+            // plus the ease-home's beat — the instrument's frame (tick 240) rides
+            // inside it.
+            if (sim.stage === 16 && camMode === 'chase' && !attractMode && !orbit && screenRef.current === 'play' && vst.tick < 330) {
+                const stageCx = (STAGE10.x0 + STAGE10.x1) / 2
+                const stageCz = (STAGE10.z0 + STAGE10.z1) / 2
+                // lifted over the stage box to the top rim's crest height — high
+                // enough to read the house on the crescents, low enough to stay a
+                // drop-in beat, not a crane (the tiers' crests + the crowd ride at
+                // eye level, the rim's city and the dusk band above them).
+                ideal.pos = { x: stageCx, y: STAGE10.h + 3.9, z: stageCz }
+                // east across the bowl on the orchestra point's own axis, a touch
+                // down so the tier staircase, the house and the rim all frame.
+                ideal.look = { x: ARC10.x + 20, y: STAGE10.h + 2.1, z: ARC10.z }
+            }
             const k = camCut > 0.5 ? 1 : camMode === 'action' ? 0.3 : camMode === 'replay' ? 0.15 : 0.12
             if (orbit) {
                 // #3325 free cam: full orbit around the skater, no cut, no flash
