@@ -22,6 +22,9 @@ await page.evaluate(() => {
     localStorage.removeItem('arcade.kart.bestLap')
     localStorage.removeItem('arcade.kart.topLaps')
     localStorage.removeItem('arcade.kart.ghost')
+    // #11165 item 2 moved the boards under one per-class key; the two
+    // pre-class keys above only feed its one-time migration
+    localStorage.removeItem('arcade.kart.classTimes')
 })
 
 const state = () => page.evaluate(() => {
@@ -41,10 +44,13 @@ r.check('attract boots clean and runs the demo', await (async () => {
 // the pad must be OFF the canvas during attract — its buttons used to sit
 // right on the title band at phone scale — and a real tap on the bare
 // canvas is the phone player's only way in
-// the pad's root bar is data-vc="1" (the .fixed.bottom-8 cluster is the
-// SECOND-player pad, which MarioKart never renders — the old selector was
-// counting ghosts)
-const padBtns = () => page.evaluate(() => document.querySelectorAll('[data-vc="1"] button').length)
+// the pad's DOM is data-vc-namespaced: the root bar "1", the stick /
+// actzone / A / B chips nested inside it (DIVs, not <button>s), and the
+// #4323 type chip fixed outside the bar. Count every [data-vc] node —
+// present while the race renders the pad, zero once withdrawn. (The old
+// .fixed.bottom-8 selector counted the SECOND-player pad, which MarioKart
+// never renders.)
+const padBtns = () => page.evaluate(() => document.querySelectorAll('[data-vc]').length)
 r.check('attract: touchpad withdrawn from the canvas', (await padBtns()) === 0)
 
 const cbox = await (await page.$('canvas')).boundingBox()
@@ -185,9 +191,13 @@ const bar = await page.evaluate(() => {
 r.check('lap clock sits on its solid bar (readable over the gantry banner)', bar < 160, `rgb sum ${bar}`)
 r.info('spin seen during the lap', String(spinSeen))
 
+// #11165 item 2 moved the boards under one per-class key (arcade.kart.
+// classTimes = { best: {cc: ticks}, top: {cc: [ticks]} }); the pre-class
+// bestLap/topLaps keys only feed its one-time migration. Read the class
+// column the race actually banks into: 1 = 100cc, the shipped class.
 const best = await page.evaluate(() => ({
     hook: window.__kartTest.best(),
-    stored: Number(localStorage.getItem('arcade.kart.bestLap')) || 0,
+    stored: (() => { try { return Number((JSON.parse(localStorage.getItem('arcade.kart.classTimes') || '{}').best || {})['1']) || 0 } catch { return 0 } })(),
 }))
 r.check('a lap banks a persisted best lap', best.hook > 0 && best.stored === best.hook, `best ${best.hook} stored ${best.stored}`)
 
@@ -347,7 +357,9 @@ const ghostState = () => page.evaluate(() => ({
     inst: window.__kartTest.ghostGame() ? 1 : 0,
     stored: localStorage.getItem('arcade.kart.ghost'),
     top: window.__kartTest.top(),
-    topStored: localStorage.getItem('arcade.kart.topLaps'),
+    // the stored top table for the raced class (1 = 100cc), as the JSON the
+    // check compares against — #11165 item 2 moved it under classTimes
+    topStored: (() => { try { return JSON.stringify((JSON.parse(localStorage.getItem('arcade.kart.classTimes') || '{}').top || {})['1'] || []) } catch { return '[]' } })(),
     screen: window.__kartTest.screen(),
 }))
 let gs = await ghostState()
