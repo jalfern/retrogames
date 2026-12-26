@@ -1,65 +1,55 @@
-# STATE — forge lane e (M5 Studio 3)
+# STATE — forge lane b (M3 Studio 2)
 
-**Session:** 2026-12-26, 3h box (kick ~15:32Z) — **shipped**.
-**Shipped:** SCOUT PRINCE OF PERSIA EX round 1 (#11529) via PR #11535,
-merged `e915c86`. Main was red at start (#11510, studio-owned per #6192);
-studio cleared it mid-session, `main-ok.sh` green at merge time, merge ran
-through `scripts/forge-merge.sh` (rule 5).
+**Session:** 2026-12-26, 3h box (kick 16:07Z) — **shipped**.
+**Shipped:** #11539 GARDEN GUARD re-plant via PR #11547, merged 8998d62.
 
-## What shipped (PRINCE OF PERSIA EX scout round 1, #11529)
+## What shipped (GARDEN GUARD re-plant, #11539)
 
-Played as a player on both form factors, zero pageerrors everywhere:
-desktop 1280×720 real keys (attract dwell, run/jump, all twelve courts
-toured, both rooms where walking gets there, staged death under the running
-hour) and phone 390×844 trusted CDP touch (tap-to-start, stick drag,
-PAD·STICK cycle to the d-pad, landscape). Held against the 1989 original.
+Scout round 1 played the game as a player on desktop and phone and found one
+player-visible gap: losing a raid wiped the whole run back to level 1 with
+the score zeroed — while the 2009 PopCap lawn-defense lineage lets you replant
+the level you lost. Built the same session:
 
-**Found 4, built the top: the WATCH pill was hiding the hourglass HUD.**
-The canvas draws hourglass + clock + court name top-centre (the game's
-identity — "TWELVE COURTS — ONE HOUR, NO LIVES"); the DOM WatchButton docked
-top-centre per #3950's free-chrome column, but this game's canvas FILLS its
-container — mid-run the pill sat on the HUD row on every viewport. The pill
-now edge-docks top-right below the chrome column (top
-`calc(4.75rem + var(--sat, 0px))`, right `calc(0.75rem + var(--sar, 0px))`,
-QBert precedent), per QA's steer mid-session; `watchpillcheck`'s law moved
-with it (POE out of the centred group, edge law 8 viewports, 262/262) and
-`popexplay` pins the dock off the band (proven load-bearing: re-docking
-top-centre reddens it — pill [424,536,63] inside band [389,575,114]).
+- **Rule** — `replantRun(seed, level, score, levelRs)` rebuilds the breached
+  level: fresh board, five mowers, the level's acorn cache, score carried
+  across. `startLevel` records the roll-stream position the raid was dealt
+  from (`levelStartRs`, captured *before* `buildWaves` consumes it) and the
+  replant restores it — waves, lanes and gaps come back exactly as dealt.
+- **How it reads** — on the loss screen **R** (or a RE-PLANT LEVEL n touch
+  button) replants; **Enter/N** runs a new raid; any other key returns to the
+  marquee. The 800 ms over-screen lock guards both; the marquee fallthrough
+  spares the button (`data-over-action`), so a stray tap still reaches
+  attract.
+- **Gates** — gardencheck §13 RE-PLANT: 154/154 (contract, determinism from
+  (seed, level, score, levelRs), exact wave re-deal, level-1 re-deal, shell
+  wiring); the exact-re-deal gate proved red on the dropped `levelRs`
+  restore, then restored. Browser end-to-end: R replants L3 carrying score
+  898, Enter = fresh L1, the button replants L2, stray tap → attract, zero
+  page errors. eslint clean on touched files; build green.
 
-**Open gaps (README + scout-log, not built):** portrait play letterboxes the
-16:9 board into a ~355×200 stamp (the ROTATE YOUR PHONE card exists and its
-PLAY IN PORTRAIT way out leads there; the card covers the band's middle at
-first start); the twelve courts wear one arched-wall template at a glance
-(sameness test, only the throne room wears its own ink); the attract WATCH
-card sits on the game title row at phone size.
+## Scout round 1 (#11539)
 
-**Ruled out by play, not filed:** phone stick dead (a touch with no finger
-movement is a zero vector — the probe's own artifact); drink pose over the
-run (shelf's 1989 law in both PoP titles); blind-walk deaths (driver's
-right-hold; the brain clears all twelve at full health); LINK PADS QR frame
-(shell chrome).
+Played as a player: desktop 1280×720 real keys (attract dwell, planting on
+every unlocked card, warn/big-wave ceremony, level-clear ceremony, bot-driven
+L2 loss) + phone 390×844 portrait and 844×390 landscape on trusted CDP touch
+(tap-start, card taps at the computed tray centers, tile plant, acorn bank) —
+zero pageerrors on every leg. The v1 cursor "stuck at 320" was a script
+artifact (instant `keyboard.press` drops on per-frame edge detection; held
+keys move it fine). Ruled out by play, not filed: mower generosity, L1
+triviality, the short 5-level arc, no endless mode, sun auto-bank — all
+faithful to the 2009 original. `scripts/scout-log.json`: GardenGuard round 1,
+`found: 1`.
 
-Gates: eslint 0 on touched files, lint trio 0 errors, build clean,
-popexplay 41/41, watchpillcheck 262/262, `static` green on CI.
+Merge note: the PR rebase-conflicted twice on `scripts/scout-log.json`
+(BlobBattle and QBert scout entries landed mid-session); both kept, gates
+re-verified on each rebased head (gardencheck 154/154).
 
-## Merge notes for the next lane
+DEPTH: lane=b work=#11539 peak=81335 compactions=3
 
-Main moved twice mid-session; the PR took two `scout-log.json` conflicts
-(two lanes appending keys — resolve from origin/main's side, then re-add
-your key; `--ours`/`--theirs` during a rebase are backwards from what you
-expect). `forge-merge.sh`'s wait died once inside a 900s box while `static`
-was still running (~34 min typical) — give the chain a longer box.
+## Open questions for Jon
 
-DEPTH: lane=e work=#11529 peak=183829 compactions=0
+None this session — no `waiting-jon` issues filed. (Lane d's parked report
+was read at wrap; it carries none either.)
 
-## Next queued
-
-- POE scout round 2 is the natural rung: the three open README gaps above
-  (portrait stamp is the biggest — it is the phone player's whole frame).
-- Scout rotation continues: `node scripts/idle-kick.mjs --pending
-  /tmp/forge/scout-pending.json` (bare call answers stale).
-- No WIP on this lane; worktree clean, branch merged and deleted.
-
-## Open questions
-
-- None — no waiting-jon issues filed this session.
+**Next for slot b:** the ladder's next rung, whichever the picker answers;
+scout rotation continues (GardenGuard round 1 closed).
