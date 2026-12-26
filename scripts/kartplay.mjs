@@ -61,10 +61,12 @@ await page.mouse.click(cbox.x + cbox.width / 2, cbox.y + cbox.height / 2)
 await page.waitForTimeout(600)
 let s = await state()
 r.check('a real TAP opens the course select (no keyboard touched)', s.screen === 'select', `screen ${s.screen}`)
-// #11343: the phone's second tap lands on a CARD and races THAT course.
+// #11343: the phone's second tap lands on a CARD and picks THAT course.
 // #11165 item 3: the cards are width-adaptive (cardRects in index.jsx) —
 // three cards shrink to 69px in the 256px portrait cabinet — so the tap
 // mirrors the live formula instead of a hardcoded center offset.
+// #11384: the course card now walks on to the driver's seat — a second tap
+// on a DRIVER card (two rows of four, driverCardRects in index.jsx) races.
 const tapCard = async (i) => {
     const { COURSES } = await import('../src/games/MarioKart/track.js')
     const cw = await page.evaluate(() => document.querySelector('canvas').width)
@@ -74,10 +76,23 @@ const tapCard = async (i) => {
     const cx = x0 + i * (cardW + 12) + cardW / 2
     await page.mouse.click(cbox.x + (cx / cw) * cbox.width, cbox.y + (124 / 224) * cbox.height)
 }
+const tapDriverCard = async (i) => {
+    const cw = await page.evaluate(() => document.querySelector('canvas').width)
+    const cols = 4
+    const cardW = Math.min(56, Math.floor((cw - 24 - 10 * (cols - 1)) / cols))
+    const x0 = Math.round((cw - (cardW * cols + 10 * (cols - 1))) / 2)
+    const cx = x0 + (i % cols) * (cardW + 10) + cardW / 2
+    const cy = i < cols ? 85 : 147 // row centres: y 58+27 and 120+27
+    await page.mouse.click(cbox.x + (cx / cw) * cbox.width, cbox.y + (cy / 224) * cbox.height)
+}
 await tapCard(0)
+await page.waitForTimeout(350)
+s = await state()
+r.check('tapping the MARIO course card walks to the driver\'s seat (#11384)', s.screen === 'driver', `screen ${s.screen}`)
+await tapDriverCard(0)
 await page.waitForTimeout(3500)
 s = await state()
-r.check('tapping the MARIO card races MARIO CIRCUIT (no keyboard touched)', s.screen === 'race', `screen ${s.screen} phase ${s.phase}`)
+r.check('tapping the MARIO driver card races MARIO CIRCUIT (no keyboard touched)', s.screen === 'race', `screen ${s.screen} phase ${s.phase}`)
 r.check('race: touchpad present for the drive', (await padBtns()) > 0)
 // #7097: the skyline band painted R/B-swapped — the stand trim literals were
 // written as CSS hex straight into the little-endian px buffer, so the "red"
@@ -401,9 +416,13 @@ r.check('race 1 banked exactly one lap in the top table',
 // a fresh race must spawn the phantom, and race 2 is driven with the crude
 // thumb (kartcheck's "human") so real laps flow into the table
 // #11343: attract → select → the MARIO card → race, the phone's two taps
+// (#11384: the course card walks on to the driver's seat, then the driver
+// card races — three taps now)
 await page.mouse.click(cbox.x + cbox.width / 2, cbox.y + cbox.height / 2)
 await page.waitForTimeout(250)
 await tapCard(0)
+await page.waitForTimeout(250)
+await tapDriverCard(0)
 await page.waitForTimeout(500)
 gs = await ghostState()
 r.check('a new race spawns the ghost instance', gs.screen === 'race' && gs.inst === 1)
@@ -470,7 +489,13 @@ while (Date.now() - t2 < 150000) {
     const inp = thumb(g)
     await setKey('u', inp.u); await setKey('l', inp.l); await setKey('r', inp.r)
     if (inp.item) await page.keyboard.press('Space')
-    if (lineSnap && snap.top >= 3) break
+    // #11384: the pack retune moved the ghost line's pace — the break used to
+    // fire the moment the top table hit 3 (~tick 1700), cutting the pixel
+    // window shut before the ghost's first STABLE ahead-cluster (the early
+    // in-window samples were cross-pass oscillations, geometry too unstable
+    // to sample). A floor derived from the check's own reference tick keeps
+    // the window open past it without pinning a pace.
+    if (lineSnap && snap.top >= 3 && snap.tick > T_REF + 600) break
     await page.waitForTimeout(120)
 }
 await setKey('u', false); await setKey('l', false); await setKey('r', false)
@@ -509,8 +534,11 @@ r.check('tap on the end screen returns to attract', (await state()).screen === '
 // over a live countdown running behind it — and the keyboard needed 21
 // presses to leave what TAP OR ANY KEY promises in one. Stage the flag, read
 // the card twice six seconds apart, then leave with one fresh press.
-// #11343: the way in now routes through the course select — ENTER opens it,
-// ENTER races the highlighted course (MARIO, the default highlight)
+// #11343: the way in now routes through the course select — ENTER opens it.
+// #11384: ENTER on the select walks to the driver's seat, ENTER there races
+// the highlighted driver (MARIO, the default highlight)
+await page.keyboard.press('Enter')
+await page.waitForTimeout(250)
 await page.keyboard.press('Enter')
 await page.waitForTimeout(250)
 await page.keyboard.press('Enter')
@@ -527,13 +555,16 @@ await page.keyboard.press('KeyX')
 await page.waitForTimeout(300)
 r.check('the end card leaves on ONE fresh keypress', (await state()).screen === 'attract')
 
-// #11165 item 3: the select carries THREE cards and the third one races
-// Ghost Valley — the letterbox hit-test follows the adaptive cardRects.
+// #11165 item 3: the select carries THREE cards and the third one is Ghost
+// Valley — the letterbox hit-test follows the adaptive cardRects. (#11384:
+// the card picks the course, the driver's seat then races it.)
 await page.mouse.click(cbox.x + cbox.width / 2, cbox.y + cbox.height / 2)
 await page.waitForTimeout(600)
 const selScreen = (await state()).screen
 r.check('attract -> select again for the third course', selScreen === 'select', `screen ${selScreen}`)
 await tapCard(2)
+await page.waitForTimeout(350)
+await tapDriverCard(0)
 await page.waitForTimeout(3500)
 s = await state()
 const ghostCourse = await page.evaluate(() => window.__kartTest.course())
@@ -546,9 +577,12 @@ const desk = await browser.newPage({ viewport: { width: 1280, height: 800 }, dev
 desk.on('pageerror', e => console.log('[pageerror:desk]', e.message))
 await desk.goto(URL, { waitUntil: 'load' })
 await desk.waitForFunction(() => !!window.__kartTest, { timeout: 15000 })
-// #11343: on desktop, any key opens the select and the next key drops the
-// flag — the same two-step law the phone's taps follow
+// #11343: on desktop, any key opens the select and the next keys walk the
+// menus — the same law the phone's taps follow (#11384: select → driver's
+// seat → race, three presses)
 await desk.keyboard.press('ArrowUp')
+await desk.waitForTimeout(300)
+await desk.keyboard.press('Enter')
 await desk.waitForTimeout(300)
 await desk.keyboard.press('Enter')
 await desk.waitForTimeout(1000)

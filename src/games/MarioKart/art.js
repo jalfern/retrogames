@@ -385,22 +385,29 @@ function kartSprite(col, helmet, suit) {
 }
 
 // ---- the full sprite bank ----
+// the driver's seat (#11384): one palette per roster driver — chassis, cap
+// and suit — so the sprite bank and the select screen's card faces paint
+// the SAME colours the kart wears on the road. Ours are palette reads,
+// never model sheets: LUIGI the deep green (the Bros share the blue
+// overalls, the cap tells him from Yoshi), DK JR. the brown, KOOPA the
+// blue shell with the yellow head and green suit, TOAD the white kart
+// under the red-spotted cap.
+export const DRIVER_COLORS = {
+    mario:  { col: '#e02020', helmet: '#e02020', suit: '#2858e0' },
+    daisy:  { col: '#f8b800', helmet: '#f878b8', suit: '#f8f8f8' },
+    yoshi:  { col: '#20b020', helmet: '#e05028', suit: '#f8e8c8' },
+    peach:  { col: '#f878b8', helmet: '#f8d8f8', suit: '#f8d8f8' },
+    bowser: { col: '#58a818', helmet: '#d89000', suit: '#702808' },
+    luigi:  { col: '#009830', helmet: '#009830', suit: '#2858e0' },
+    dkjr:   { col: '#a05818', helmet: '#d89000', suit: '#583018' },
+    koopa:  { col: '#3878e0', helmet: '#f8d800', suit: '#20a020' },
+    toad:   { col: '#f8f8f8', helmet: '#e02020', suit: '#f8f8f8' },
+}
+
 export function buildSprites() {
     return {
-        mario:  kartSprite('#e02020', '#e02020', '#2858e0'),
-        daisy:  kartSprite('#f8b800', '#f878b8', '#f8f8f8'),
-        yoshi:  kartSprite('#20b020', '#e05028', '#f8e8c8'),
-        peach:  kartSprite('#f878b8', '#f8d8f8', '#f8d8f8'),
-        bowser: kartSprite('#58a818', '#d89000', '#702808'),
-        // the driver's seat (#11384): the 1992 cart's other four. Ours are
-        // palette reads, never model sheets — LUIGI the deep green (the Bros
-        // share the blue overalls, the cap tells him from Yoshi), DK JR. the
-        // brown, KOOPA the blue shell with the yellow head and green suit,
-        // TOAD the white kart under the red-spotted cap.
-        luigi: kartSprite('#009830', '#009830', '#2858e0'),
-        dkjr:  kartSprite('#a05818', '#d89000', '#583018'),
-        koopa: kartSprite('#3878e0', '#f8d800', '#20a020'),
-        toad:  kartSprite('#f8f8f8', '#e02020', '#f8f8f8'),
+        ...Object.fromEntries(Object.entries(DRIVER_COLORS)
+            .map(([name, c]) => [name, kartSprite(c.col, c.helmet, c.suit)])),
         banana: sprite('banana', 26, 20, (x) => {
             x.fillStyle = '#f8d800'
             x.beginPath(); x.ellipse(13, 12, 11, 6, -0.4, 0, 7); x.fill()

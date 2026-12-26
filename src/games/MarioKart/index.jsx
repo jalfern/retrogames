@@ -4,7 +4,7 @@ import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { mountDbg } from '../../utils/DebugKit'
-import { makeGame, step, fmtTime, CFG, stateHash, CCS } from './sim'
+import { makeGame, step, fmtTime, CFG, stateHash, CCS, DRIVERS } from './sim'
 import { decide } from './planner'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -77,6 +77,23 @@ const cardRects = (W) => {
     const cw = Math.min(100, Math.floor((W - 24 - gap * (n - 1)) / n))
     const x0 = Math.round((W - (cw * n + gap * (n - 1))) / 2)
     return COURSES.map((_, i) => ({ x: x0 + i * (cw + gap), y: 92, w: cw, h: 64 }))
+}
+
+// #11384: the driver's seat — the cart's eight drivers on two rows of four
+// cards, in canvas pixels, centered on the playfield like the course cards.
+// Pure geometry so kartcheck can pin it and the phone tap can hit-test
+// against the same rects (tapRef -> driverCardAt). Roster order IS the grid
+// order: MARIO top-left, TOAD bottom-right.
+const driverCardRects = (W) => {
+    const cols = 4
+    const gap = 10
+    const cw = Math.min(56, Math.floor((W - 24 - gap * (cols - 1)) / cols))
+    const x0 = Math.round((W - (cw * cols + gap * (cols - 1))) / 2)
+    return DRIVERS.map((_, i) => ({
+        x: x0 + (i % cols) * (cw + gap),
+        y: i < cols ? 58 : 120,
+        w: cw, h: 54,
+    }))
 }
 
 // ---- ground / sky / sprites now live in ./art.js (the SNES palette) ----
@@ -187,7 +204,7 @@ export default function MarioKart() {
         exposeFeedbackState(() => ({ tick: g.tick, score: g.karts[0].place, done: !!g.end }))
         gameRef.current = g
         const keys = keysRef.current
-        const st = { screen: 'attract', endT: 0, course: 0 } // #11343/#11165: course 0 = MARIO CIRCUIT, 1 = DONUT PLAINS 1, 2 = GHOST VALLEY 1
+        const st = { screen: 'attract', endT: 0, course: 0, driver: 0 } // #11343/#11165: course 0 = MARIO CIRCUIT, 1 = DONUT PLAINS 1, 2 = GHOST VALLEY 1 — #11384: driver 0 = MARIO, the shipped baseline
         screenRef.current = 'attract'
 
         // best-lap persistence: the renderer's memory, never the sim's
@@ -989,8 +1006,10 @@ export default function MarioKart() {
             })
             // the actuator lines: how to pick, and what is picked
             ctx.font = 'bold 9px monospace'
-            const hint = TOUCH ? 'TAP A COURSE TO RACE' : '←→ OR 1/2/3 PICK · ENTER RACES'
-            const sel = `${COURSES[st.course].name} · ${CCS[st.cc].name}`
+            // #11384: the course select continues to the driver's seat —
+            // the card tap and ENTER both walk on, they no longer race
+            const hint = TOUCH ? 'TAP A COURSE TO CONTINUE' : '←→ OR 1/2/3 PICK · ENTER CONTINUES'
+            const sel = `${COURSES[st.course].name} · ${CCS[st.cc].name} · ${DRIVERS[st.driver].name}`
             ctx.fillStyle = '#141428'
             ctx.fillText(hint, W / 2 + 1, 176 + 1)
             ctx.fillText(sel, W / 2 + 1, 190 + 1)
@@ -998,6 +1017,81 @@ export default function MarioKart() {
             ctx.fillText(hint, W / 2, 176)
             ctx.fillStyle = '#f8d800'
             ctx.fillText(sel, W / 2, 190)
+            ctx.textAlign = 'left'
+        }
+
+        const drawDriver = () => {
+            // #11384: the driver's seat — the cart's eight on two rows of
+            // cards over the live attract world. ←/→ (or 1-8) move the gold
+            // frame, any other key races the highlighted driver; on a phone
+            // a tap on a card races THAT one (tapRef -> driverCardAt). Each
+            // card face IS the driver: the kart sprite in its road colours
+            // (the same bank the race draws from — DRIVER_COLORS, art.js)
+            // over the weight class: a TOP bar (the road cap the class
+            // rides) and an ACC bar (the engine it brings). The demo
+            // underneath stays the shipped MARIO CIRCUIT — the proven win
+            // keeps being the backdrop it always was.
+            ctx.fillStyle = '#101018'; ctx.fillRect(0, PLAY_H, W, H - PLAY_H)
+            ctx.fillStyle = '#383848'; ctx.fillRect(0, PLAY_H, W, 2)
+            ctx.fillStyle = 'rgba(0,0,0,0.62)'
+            ctx.fillRect(0, 26, W, 172)
+            ctx.textAlign = 'center'
+            ctx.font = 'bold 16px monospace'
+            ctx.fillStyle = '#141428'
+            ctx.fillText('CHOOSE DRIVER', W / 2 + 1, 46 + 1)
+            ctx.fillStyle = '#f8d800'
+            ctx.fillText('CHOOSE DRIVER', W / 2, 46)
+            const cards = driverCardRects(W)
+            DRIVERS.forEach((d, i) => {
+                const card = cards[i]
+                const on = i === st.driver
+                // the card face: a dark well so the sprite reads on any hue
+                ctx.fillStyle = 'rgba(6, 6, 18, 0.55)'
+                ctx.fillRect(card.x, card.y, card.w, card.h)
+                // the kart itself — frame 1 (straight), the bank's own pixels
+                const img = S[d.color][1][0]
+                const sw = card.w - 16
+                const sh = Math.round(sw * KART.h / KART.w)
+                ctx.drawImage(img, Math.round(card.x + (card.w - sw) / 2), card.y + 16, sw, sh)
+                // the name plate: a dark strip so the title reads on any sprite
+                ctx.fillStyle = 'rgba(6, 6, 18, 0.85)'
+                ctx.fillRect(card.x + 3, card.y + 3, card.w - 6, 12)
+                ctx.font = 'bold 7px monospace'
+                ctx.fillStyle = '#f8f8f8'
+                ctx.fillText(d.name, card.x + card.w / 2, card.y + 12)
+                // the weight class: bars normalized over the roster's own
+                // span (0.88..1.12 — the extremes of topMul/accMul), so the
+                // lightweights' ACC and the heavies' TOP both reach the ends
+                const bx = card.x + 12; const bw = card.w - 16
+                ctx.font = 'bold 6px monospace'
+                ctx.textAlign = 'left'
+                ctx.fillStyle = '#a8c8f8'
+                ctx.fillText('T', card.x + 5, card.y + 45)
+                ctx.fillText('A', card.x + 5, card.y + 51)
+                ctx.textAlign = 'center'
+                ctx.fillStyle = '#141428'
+                ctx.fillRect(bx, card.y + 41, bw, 3)
+                ctx.fillRect(bx, card.y + 47, bw, 3)
+                ctx.fillStyle = '#f8d800'
+                ctx.fillRect(bx, card.y + 41, Math.round(bw * Math.max(0.08, Math.min(1, (d.topMul - 0.88) / 0.24))), 3)
+                ctx.fillStyle = '#58f8d8'
+                ctx.fillRect(bx, card.y + 47, Math.round(bw * Math.max(0.08, Math.min(1, (d.accMul - 0.88) / 0.24))), 3)
+                // the gold frame on the highlighted card
+                ctx.strokeStyle = on ? '#f8d800' : '#66666e'
+                ctx.lineWidth = on ? 3 : 1
+                ctx.strokeRect(card.x - 2.5, card.y - 2.5, card.w + 5, card.h + 5)
+            })
+            // the actuator lines: how to pick, and what is picked
+            ctx.font = 'bold 9px monospace'
+            const hint = TOUCH ? 'TAP A DRIVER TO RACE' : '←→ OR 1-8 PICK · ENTER RACES'
+            const sel = `DRIVER ${st.driver + 1}/8 · ${DRIVERS[st.driver].name}`
+            ctx.fillStyle = '#141428'
+            ctx.fillText(hint, W / 2 + 1, 184 + 1)
+            ctx.fillText(sel, W / 2 + 1, 196 + 1)
+            ctx.fillStyle = '#a8c8f8'
+            ctx.fillText(hint, W / 2, 184)
+            ctx.fillStyle = '#f8d800'
+            ctx.fillText(sel, W / 2, 196)
             ctx.textAlign = 'left'
         }
 
@@ -1112,8 +1206,9 @@ export default function MarioKart() {
             // the card's own TAP OR ANY KEY then needed 21 presses (scout
             // #11153). Attract and the select backdrop (#11343) only: the end
             // card stands still until it is left, and the select screen is a
-            // menu OVER the demo — its world looping is the point.
-            if (!live && g.end && (st.screen === 'attract' || st.screen === 'select')) { st.endT++; if (st.endT > 240) { Object.assign(g, makeGame()); clearFx(); st.endT = 0 } }
+            // menu OVER the demo — its world looping is the point (#11384:
+            // and so is the driver's seat, one menu on).
+            if (!live && g.end && (st.screen === 'attract' || st.screen === 'select' || st.screen === 'driver')) { st.endT++; if (st.endT > 240) { Object.assign(g, makeGame()); clearFx(); st.endT = 0 } }
             // #11165 item 8 — the bed belongs to the run: the checkered flag
             // stops it. The win path already stopped it inside playFanfare;
             // this is the loss path, and the one seam that covers both.
@@ -1143,21 +1238,23 @@ export default function MarioKart() {
             ctx.restore()
             // the select screen is a menu over the live world: its cards carry
             // the identity, so the race HUD (and the demo's 3-2-1) stay hidden
-            if (st.screen !== 'select') drawHud()
+            // — and so does the driver's seat (#11384), one menu on
+            if (st.screen !== 'select' && st.screen !== 'driver') drawHud()
             if (st.screen === 'attract') drawAttract()
             if (st.screen === 'select') drawSelect()
+            if (st.screen === 'driver') drawDriver()
             if (st.screen === 'end') drawEnd()
             // Finish confetti rains over the end panel (the win is the celebration).
             drawConfetti()
         }
 
         const resetTo = (screen) => {
-            // the race runs the chosen engine class AND course (#11343); the
-            // attract demo AND the select backdrop keep the shipped 100cc
-            // MARIO CIRCUIT so the proven win stays the demo (and backdrop)
-            // it is
+            // the race runs the chosen engine class AND course (#11343) AND
+            // driver (#11384); the attract demo AND the menu backdrops keep
+            // the shipped 100cc MARIO CIRCUIT with the default driver so the
+            // proven win stays the demo (and backdrop) it is
             const demo = screen !== 'race'
-            Object.assign(g, makeGame(demo ? 1 : st.cc, demo ? COURSES[0] : COURSES[st.course]))
+            Object.assign(g, makeGame(demo ? 1 : st.cc, demo ? COURSES[0] : COURSES[st.course], demo ? 0 : st.driver))
             gnd = gndFor(g.trk)
             clearFx()
             st.screen = screen; screenRef.current = screen
@@ -1170,18 +1267,20 @@ export default function MarioKart() {
             camA = g.karts[0].a
             // the pad would only cover the canvas on attract/end — withdraw
             // it there (the tap lands on the canvas itself, see tapRef)
-            gGhost = screen === 'race' && st.ghost ? makeGame(st.cc, COURSES[st.course]) : null
+            gGhost = screen === 'race' && st.ghost ? makeGame(st.cc, COURSES[st.course], st.driver) : null
             setPadOn(screen === 'race')
         }
 
         // Phone players have no keys to press: a tap on the bare canvas is
         // the attract/end actuator while the pad is withdrawn. #11343 adds
-        // the select screen: a tap on a card races THAT course, a tap
-        // anywhere else races the highlighted one (the card says so).
+        // the select screen: a tap on a card picks THAT course and walks on
+        // to the driver's seat (#11384), where a tap on a card races THAT
+        // driver; a tap anywhere else keeps the highlighted pick (the card
+        // says so).
         // Client coords map into the canvas through its object-contain
         // letterbox — the same math relayout() uses for the fit, and against
         // the LIVE canvas size: a landscape cabinet is wider than 256.
-        const cardAt = (ev) => {
+        const cardAt = (ev, rects) => {
             const cv = canvasRef.current
             if (!cv || !ev) return -1
             const r = cv.getBoundingClientRect()
@@ -1189,7 +1288,7 @@ export default function MarioKart() {
             const sc = Math.min(r.width / W, r.height / H)
             const cx = (ev.clientX - r.left - (r.width - W * sc) / 2) / sc
             const cy = (ev.clientY - r.top - (r.height - H * sc) / 2) / sc
-            const cards = cardRects(W)
+            const cards = rects || cardRects(W)
             return cards.findIndex((c) => cx >= c.x && cx <= c.x + c.w && cy >= c.y && cy <= c.y + c.h)
         }
         tapRef.current = (ev) => {
@@ -1198,6 +1297,13 @@ export default function MarioKart() {
             else if (st.screen === 'select') {
                 const hit = cardAt(ev)
                 if (hit >= 0) st.course = hit
+                audioController.init()
+                resetTo('driver')
+            }
+            else if (st.screen === 'driver') {
+                const cv = canvasRef.current
+                const hit = cardAt(ev, driverCardRects(cv ? cv.width : 256))
+                if (hit >= 0) st.driver = hit
                 audioController.init()
                 resetTo('race')
             }
@@ -1241,8 +1347,35 @@ export default function MarioKart() {
                 }
                 // The WATCH pill (#1656) fires Space then Y a beat apart: on
                 // the attract screen Space dropped the flag and Y seated the
-                // autopilot. Space now OPENS the select, so Y here means
-                // "race AND watch" in one — the same promise, one screen on.
+                // autopilot. Space now OPENS the select, so Y here still means
+                // "race AND watch" in one — with the highlighted course AND
+                // driver (#11384 keeps the same promise; the driver's seat is
+                // the any-key step, and its own Y races + watches too).
+                if (isWatchKey(e)) {
+                    audioController.init()
+                    resetTo('race')
+                    st.plan = true; setWatching(true); playWatchStart()
+                    return
+                }
+                audioController.init()
+                resetTo('driver')
+                return
+            }
+            if (st.screen === 'driver') {
+                // #11384: the driver's seat — ←/→ (or 1-8) move the gold
+                // frame across the eight, any other key races the
+                // highlighted driver, Y races AND watches: the same
+                // actuator laws as the course select, one screen on. A held
+                // arrow doesn't blur through the roster (#repeat).
+                if (['ArrowLeft', 'ArrowRight', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8'].includes(e.code)) {
+                    if (e.repeat) return
+                    st.driver = e.code === 'ArrowLeft' ? (st.driver + DRIVERS.length - 1) % DRIVERS.length
+                        : e.code === 'ArrowRight' ? (st.driver + 1) % DRIVERS.length
+                        : Number(e.code.slice(-1)) - 1
+                    audioController.init()
+                    audioController.playTone(520 + st.driver * 60, 0.06, 'square', 0.09)
+                    return
+                }
                 if (isWatchKey(e)) {
                     audioController.init()
                     resetTo('race')
@@ -1313,6 +1446,8 @@ export default function MarioKart() {
             setCc: (v) => { st.cc = Math.max(0, Math.min(CCS.length - 1, v | 0)); loadBoard() },
             course: () => st.course, // #11343: the course the race runs (0 MARIO, 1 DONUT, 2 GHOST)
             setCourse: (v) => { st.course = Math.max(0, Math.min(COURSES.length - 1, v | 0)) },
+            driver: () => st.driver, // #11384: the driver the race runs (0 MARIO .. 7 TOAD)
+            setDriver: (v) => { st.driver = Math.max(0, Math.min(DRIVERS.length - 1, v | 0)) },
             top: () => [...st.top],
             camAt: () => camA,
             keys,
@@ -1343,7 +1478,7 @@ export default function MarioKart() {
             // Same seed + same ticks: a diverging hash means the lean reached
             // the sim through the pad rail (the onePad holder steerPedals
             // consumes), not just the arrow codes on the wire.
-            resetSim: () => { Object.assign(g, makeGame(st.cc, COURSES[st.course])); gnd = gndFor(g.trk); return g.tick },
+            resetSim: () => { Object.assign(g, makeGame(st.cc, COURSES[st.course], st.driver)); gnd = gndFor(g.trk); return g.tick },
             stepTicks: (n) => {
                 const planBak = st.plan
                 st.plan = false
