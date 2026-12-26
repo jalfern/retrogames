@@ -15,7 +15,8 @@
 
 import {
     newGame, step, gravityFrames, GRAVITY, DAS_DELAY, DAS_REPEAT, SOFT_FRAMES,
-    CLEAR_FRAMES, SCORE_LINES, SCORE_CAP, COLS, ROWS, SPAWN_X, SPAWN_Y, cellsOf, fits,
+    entryDelay, clearDelayFrames, CLEAR_STEPS, CLEAR_STEP_FRAMES,
+    SCORE_LINES, SCORE_CAP, COLS, ROWS, SPAWN_X, SPAWN_Y, cellsOf, fits,
     drawPiece, lfsr16, levelFromLines, stateHash, SHAPES, PIECE_NAMES, resting,
     B_TARGET, HEIGHT_ROWS, GARBO, linesRemain, mergeTop3,
 } from '../src/games/Tetris/sim.js'
@@ -113,9 +114,10 @@ r.check('gravity L29+ holds at 1 frame/row (the NES floor, no level cap below it
 }
 
 // -------------------------------------------------- line-clear window ----
-// The NES flashes the full rows BEFORE anything shifts: the board freezes,
-// the score waits for the shift, the input is ignored, and the next piece
-// does not even spawn until the shift lands.
+// The NES flashes the full rows BEFORE anything shifts: the board freezes for
+// the 17-20f clear window (five steps on the frame counter), the score waits
+// for the shift, and the ARE breathes before the next piece enters (#11482
+// stage 2 — the well holds no live piece between the lock and the spawn).
 {
     const mk = () => {
         const s = newGame(0, 3)
@@ -127,34 +129,144 @@ r.check('gravity L29+ holds at 1 frame/row (the NES floor, no level cap below it
     }
     const s = mk()
     const snap = (x) => JSON.stringify(x.board)
-    let clearTick = -1, clearedTick = -1
+    let clearTick = -1, clearedTick = -1, spawnTick = -1
     let frozen = true, refBoard = null
-    let scoreAtClear = -1, curAtClear = null, nextAtClear = -1
+    let scoreAtClear = -1, nextAtClear = -1
     let t = 0
-    while (!s.over && clearedTick < 0 && t++ < 2000) {
+    while (!s.over && spawnTick < 0 && t++ < 2000) {
         step(s, {})
         for (const e of s.events) {
-            if (e.t === 'clear' && clearTick < 0) { clearTick = s.tick; refBoard = snap(s); scoreAtClear = s.score; curAtClear = { type: s.cur.type, x: s.cur.x }; nextAtClear = s.next }
+            if (e.t === 'clear' && clearTick < 0) { clearTick = s.tick; refBoard = snap(s); scoreAtClear = s.score; nextAtClear = s.next }
             if (e.t === 'cleared' && clearedTick < 0) clearedTick = s.tick
         }
         if (clearTick > 0 && clearedTick < 0 && snap(s) !== refBoard) frozen = false
+        if (clearedTick > 0 && spawnTick < 0 && s.cur) spawnTick = s.tick
     }
     r.check('clear window: a single flashes, then shifts', clearTick > 0 && clearedTick > 0, `clear@${clearTick} cleared@${clearedTick}`)
     r.check('the board is frozen for the whole flash window', frozen, 'board changed mid-flash')
-    r.check('the shift lands exactly 30 ticks after the flash starts (0.5s at 60Hz)', clearedTick - clearTick === 30 && CLEAR_FRAMES === 30, `${clearedTick - clearTick} ticks`)
+    r.check('the shift lands 17-20f after the lock, ending on a frame-counter %4 multiple (the five-step flash)',
+        clearedTick - clearTick === clearDelayFrames(clearTick) && clearedTick - clearTick >= 17 && clearedTick - clearTick <= 20 && clearedTick % 4 === 0,
+        `${clearedTick - clearTick} ticks, D=${clearDelayFrames(clearTick)}`)
     r.check('the score waits for the shift (0 during the flash, 40 after)', scoreAtClear === 0 && s.score === 40, `atClear ${scoreAtClear}, after ${s.score}`)
-    r.check('the locked piece stays on screen through the flash; the next spawns only after',
-        curAtClear && curAtClear.type === 5 && curAtClear.x === 6 && s.cur.type === nextAtClear,
-        `during flash: ${curAtClear ? PIECE_NAMES[curAtClear.type] + '@' + curAtClear.x : 'n/a'}, after: ${PIECE_NAMES[s.cur.type]}`)
+    r.check('no live piece between the lock and the spawn: the ARE breathes 10f after the shift (a floor lock)',
+        spawnTick - clearedTick === entryDelay(19) && entryDelay(19) === 10, `${spawnTick - clearedTick} ticks`)
+    r.check('the next piece is the one the flash was holding', s.cur !== null && s.cur.type === nextAtClear,
+        `held ${PIECE_NAMES[nextAtClear]}, spawned ${s.cur ? PIECE_NAMES[s.cur.type] : 'n/a'}`)
     r.check('the marker rides the shift: row 18 -> 19, and only then', s.board[19 * COLS + 0] === 2 && s.board[18 * COLS + 0] === 0, `marker at 19=${s.board[19 * COLS + 0]}, 18=${s.board[18 * COLS + 0]}`)
 
-    // input is ignored inside the window
+    // inside the window: no piece to move, no events, the timer ticks — and
+    // the charge carries (the accumulation law is pinned on the ARE below)
     const s2 = mk()
     let t2 = 0
     while (!s2.clearing && t2++ < 2000) step(s2, { down: true })
-    const x0 = s2.cur.x, ev0 = s2.events.length, t0 = s2.clearing.t
+    const ev0 = s2.events.length, t0 = s2.clearing.t
     step(s2, { left: true, right: true, down: true, rot: true })
-    r.check('input is ignored during the clear window (no move, no event, timer ticks)', s2.clearing && s2.cur.x === x0 && s2.events.length === ev0 && s2.clearing.t === t0 - 1, `x ${s2.cur.x}, events ${s2.events.length - ev0}, t ${s2.clearing && s2.clearing.t}`)
+    r.check('the clear window holds no piece and eats no clock: timer ticks, events frozen',
+        s2.clearing && s2.cur === null && s2.events.length === ev0 && s2.clearing.t === t0 - 1,
+        `t ${s2.clearing && s2.clearing.t}, events +${s2.events.length - ev0}`)
+}
+// --------------------------------------- ARE + clear frame data (#11482) ----
+// The cart's entry delay and line-clear delay, pinned against the NES Tetris
+// frame data (StrategyWiki/harddrop/Tetris-Wiki quote it identically): ARE is
+// 10-18f by lock height; the clear delay is an additional 17-20f by the frame
+// the piece locks, its five-step flash advancing on the global frame counter
+// modulo 4; the DAS charge carries through both windows and is hot at spawn.
+{
+    r.check('the ARE table: bottom two rows 10f, +2 per four-row group above, capped 18',
+        [19, 18].every((r0) => entryDelay(r0) === 10) &&
+        [17, 14].every((r0) => entryDelay(r0) === 12) &&
+        [13, 10].every((r0) => entryDelay(r0) === 14) &&
+        [9, 6].every((r0) => entryDelay(r0) === 16) &&
+        [5, 2, 0].every((r0) => entryDelay(r0) === 18),
+        [19, 17, 13, 9, 5, 0].map(entryDelay).join(','))
+    r.check('the clear window is 17-20f by the lock frame and ends on a %4 multiple',
+        [0, 1, 2, 3].every((ph) => {
+            const lockTick = 100 + ph
+            const D = clearDelayFrames(lockTick)
+            return D === 20 - ph && D >= 17 && D <= 20 && (lockTick + D) % 4 === 0
+        }), [0, 1, 2, 3].map((ph) => clearDelayFrames(100 + ph)).join(','))
+}
+{
+    // end-to-end, both ends of the table: a floor lock breathes 10f, a high
+    // lock (rows 0-5) breathes 18f — the spawn-on-delay-end law, no early,
+    // no late, no live piece inside the window.
+    const run = (mkState) => {
+        const s = mkState()
+        let lockTick = -1, spawnTick = -1, t = 0
+        while (spawnTick < 0 && t++ < 300) {
+            step(s, {})
+            if (lockTick < 0 && s.cur === null) lockTick = s.tick
+            if (lockTick > 0 && s.cur) spawnTick = s.tick
+        }
+        return { s, lockTick, spawnTick, gap: spawnTick - lockTick }
+    }
+    const floor = run(() => {
+        const s = newGame(0, 7)
+        s.board.fill(0)
+        Object.assign(s.cur, { type: 2, rot: 0, x: 4, y: 18 }) // O on the floor
+        s.g = GRAVITY[0] - 1
+        return s
+    })
+    r.check('spawn-on-delay-end: a floor lock breathes exactly 10f before the next piece',
+        floor.lockTick > 0 && floor.gap === entryDelay(19) && entryDelay(19) === 10, `lock@${floor.lockTick} spawn@${floor.spawnTick}`)
+    const high = run(() => {
+        const s = newGame(0, 7)
+        s.board.fill(0)
+        for (let r0 = 6; r0 < ROWS; r0++) for (let c = 1; c < COLS; c++) s.board[r0 * COLS + c] = 1 // col 0 open: no row completes
+        Object.assign(s.cur, { type: 2, rot: 0, x: 4, y: 4 }) // O rests with its low row at 5
+        s.g = GRAVITY[0] - 1
+        return s
+    })
+    r.check('a high lock breathes 18f (the ARE table tops out)', high.gap === 18 && entryDelay(5) === 18, `${high.gap} ticks`)
+}
+{
+    // the DAS charge carries through the ARE window and is hot at spawn: a
+    // hand-built charge walks in, keeps charging inside, and the repeat
+    // cadence fires within its period once the piece enters.
+    const s = newGame(0, 3)
+    s.board.fill(0)
+    Object.assign(s.cur, { type: 2, rot: 0, x: 4, y: 18 })
+    s.g = GRAVITY[0] - 1
+    s.dasDir = -1; s.dasF = 20 // a charge built before the lock
+    step(s, { left: true })    // locks this tick; the charge carried in: 20 -> 21
+    const inCharge = s.dasF
+    r.check('the lock opens the ARE window with the charge carried in, no piece on the well',
+        s.cur === null && s.entry !== null && s.entry.t === entryDelay(19) && inCharge === 21,
+        `entry ${s.entry && s.entry.t}, dasF ${inCharge}`)
+    step(s, { left: true })
+    r.check('the ARE window carries the charge through (held dir keeps charging)',
+        s.cur === null && s.entry !== null && s.dasF === inCharge + 1, `dasF ${s.dasF}`)
+    let guard = 0
+    while (s.entry && guard++ < 100) step(s, { left: true })
+    r.check('the spawn lands at delay end with the carried charge still hot',
+        s.cur !== null && s.dasF === inCharge + entryDelay(19), `dasF ${s.dasF}`)
+    const evBefore = s.events.length
+    for (let k = 0; k < 6 && !s.events.slice(evBefore).some((e) => e.t === 'move'); k++) step(s, { left: true })
+    r.check('the carried charge is processed in the moment the piece enters: the repeat fires within its period',
+        s.events.slice(evBefore).some((e) => e.t === 'move' && e.dx === -1), `dasF ${s.dasF}`)
+}
+{
+    // the five-step flash: steps 0-4 all appear inside the window, monotone —
+    // the sim owns the clock (the art reads it), the window ends on the shift.
+    const s = newGame(0, 3)
+    s.board.fill(0)
+    for (let c = 0; c <= 5; c++) s.board[19 * COLS + c] = 1
+    Object.assign(s.cur, { type: 5, rot: 0, x: 6, y: 0 })
+    let t = 0
+    while (!s.clearing && t++ < 2000) step(s, {})
+    const seen = new Set([s.clearing.step])
+    let prev = s.clearing.step, monotone = true, t2 = 0
+    while (s.clearing && t2++ < 100) {
+        step(s, {})
+        if (s.clearing) {
+            seen.add(s.clearing.step)
+            if (s.clearing.step < prev) monotone = false
+            prev = s.clearing.step
+        }
+    }
+    r.check('the flash steps five times (0-4 all seen, monotone) and the window ends on the shift',
+        [0, 1, 2, 3, 4].every((v) => seen.has(v)) && monotone && s.clearing === null,
+        `seen ${[...seen].sort().join(',')} monotone=${monotone}`)
 }
 {
     // the lock event carries the locked cells (the shell's lock flash reads them)
@@ -431,7 +543,7 @@ function autoplay(level, seed, maxPieces) {
     let g = 0
     while (!s.over && s.locks < maxPieces && g++ < 200000) {
         step(s, driveInput(s, plan, mem))
-        if (s.locks !== mem.lastLocks && !s.clearing) { mem = { lastLocks: s.locks }; plan = choosePlan(s) }
+        if (s.locks !== mem.lastLocks && !s.clearing && !s.entry) { mem = { lastLocks: s.locks }; plan = choosePlan(s) }
     }
     return s
 }
@@ -518,7 +630,7 @@ const PF = 'src/games/Tetris/planner.js'
             let plan = choosePlan(s)
             let g = 0
             while (!s.over && s.locks < 150 && g++ < 200000) {
-                if (!s.clearing) { // input is ignored during a clear flash — nothing to audit
+                if (!s.clearing && !s.entry) { // no live piece inside the flash/ARE windows — nothing to audit
                     plans++
                     if (plan && !provePlan(s, plan)) {
                         let someProvable = false
@@ -536,7 +648,7 @@ const PF = 'src/games/Tetris/planner.js'
                     }
                 }
                 step(s, driveInput(s, plan, mem))
-                if (s.locks !== mem.lastLocks && !s.clearing) { mem = { lastLocks: s.locks }; plan = choosePlan(s) }
+                if (s.locks !== mem.lastLocks && !s.clearing && !s.entry) { mem = { lastLocks: s.locks }; plan = choosePlan(s) }
             }
             lines[li] += s.lines
             holes[li] += holeCount(s)
@@ -559,7 +671,7 @@ const PF = 'src/games/Tetris/planner.js'
     const s = newGame(0, 7)
     for (let t = 0; t < 2000; t++) step(s, driveInput(s, choosePlan(s), {}))
     r.check('#4265 the A path is byte-identical under the B machinery (L0 seed7 2000t)',
-        stateHash(s) === 3512235329 && s.score === 200 && s.lines === 5,
+        stateHash(s) === 2469409490 && s.score === 200 && s.lines === 5,
         `hash ${stateHash(s)} score ${s.score} lines ${s.lines}`)
     const a = newGame(0, 7)
     r.check('#4265 defaults are A: no mode fields leak onto the old game',
@@ -580,6 +692,8 @@ const forceClear = (s, n) => {
     for (let r = ROWS - n; r < ROWS; r++) for (let c = 1; c < COLS; c++) s.board[r * COLS + c] = 9
     s.cur = { type: 5, rot: 1, x: -2, y: 0 }
     s.g = 0
+    s.entry = null // #11482 stage 2: a forced piece cancels any open window
+    s.clearing = null
     s.events.length = 0
     let guard = 0
     while (!s.over && !s.events.some((e) => e.t === 'cleared') && guard++ < 1000) step(s, {})
@@ -687,7 +801,7 @@ const forceClear = (s, n) => {
         let g = 0
         while (!s.over && s.locks < 120 && g++ < 200000) {
             step(s, driveInput(s, plan, mem))
-            if (s.locks !== mem.lastLocks && !s.clearing) { mem = { lastLocks: s.locks }; plan = choosePlan(s) }
+            if (s.locks !== mem.lastLocks && !s.clearing && !s.entry) { mem = { lastLocks: s.locks }; plan = choosePlan(s) }
         }
         return s
     }

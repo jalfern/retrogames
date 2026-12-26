@@ -74,7 +74,7 @@ function evaluate(b, cleared) {
 // mem shape as the live loop uses at plan time, so the attract replaying the
 // plan is the proof itself, byte for byte.
 function cloneState(s) {
-    return { ...s, board: s.board.slice(), cur: { ...s.cur }, clearing: s.clearing ? { ...s.clearing } : null, events: [] }
+    return { ...s, board: s.board.slice(), cur: s.cur ? { ...s.cur } : null, clearing: s.clearing ? { ...s.clearing } : null, entry: s.entry ? { ...s.entry } : null, events: [] }
 }
 
 function planCells(s, plan) {
@@ -82,7 +82,7 @@ function planCells(s, plan) {
 }
 
 export function provePlan(s, plan) {
-    if (!s.cur || s.over || s.clearing) return false
+    if (!s.cur || s.over || s.clearing || s.entry) return false
     const want = planCells(s, plan)
     const c = cloneState(s)
     const locks0 = c.locks
@@ -158,7 +158,7 @@ function columnDrop(s, type, rot, x, y) {
 }
 
 export function choosePlan(s) {
-    if (!s.cur || s.over || s.clearing) return null
+    if (!s.cur || s.over || s.clearing || s.entry) return null
     const type = s.cur.type
     const cands = []
     let fb = null
@@ -210,7 +210,9 @@ function fitsLocal(b, type, rot, x, y) {
 // you do not want one.
 export function driveInput(s, plan, mem = { lastLocks: -1, stuck: 0 }) {
     const input = { left: false, right: false, down: false, rot: false }
-    if (!plan || s.over || s.clearing) return input
+    // #11482 stage 2: no live piece inside the clear/ARE windows — the driver
+    // rests there (the sim carries the charge; the plan re-selects at spawn).
+    if (!plan || s.over || s.clearing || s.entry) return input
     if (mem.lastLocks !== s.locks) { mem.lastLocks = s.locks; mem.same = 0; mem.viaDone = false }
     const posKey = s.cur.x + ',' + s.cur.rot + ',' + s.cur.y
     if (mem.posKey !== posKey) { mem.posKey = posKey; mem.same = 0 } else mem.same++

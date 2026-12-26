@@ -216,7 +216,7 @@ const TetrisGame = () => {
             // the planner has no RNG, so the warm-start replays exactly.
             for (let t = 0; t < DEMO_WARM_TICKS && demo.locks < DEMO_WARM_LOCKS && !demo.over; t++) {
                 step(demo, driveInput(demo, demoPlan, demoMem))
-                if (demoPlan && demo.locks !== demoMem.lastLocks && !demo.clearing) { demoMem = { lastLocks: demo.locks }; demoPlan = choosePlan(demo) }
+                if (demoPlan && demo.locks !== demoMem.lastLocks && !demo.clearing && !demo.entry) { demoMem = { lastLocks: demo.locks }; demoPlan = choosePlan(demo) }
             }
         }
 
@@ -241,10 +241,13 @@ const TetrisGame = () => {
                 }
             }
             if (s.clearing) {
-                // The NES pre-shift flash: the full rows blink white while the
-                // board is frozen. The sim owns the timer; this only blinks.
-                const on = Math.floor(s.tick / 4) % 2 === 0
-                ctx.fillStyle = on ? 'rgba(248,248,248,0.9)' : 'rgba(248,248,248,0.35)'
+                // The cart's five-step pre-shift flash (#11482 stage 2): the
+                // rows blink through five steps while the board is frozen —
+                // the sim owns the clock (a step advances on every global
+                // frame % 4, the window ends on the fifth). This only paints
+                // the step the sim says we are on.
+                const a = [0.9, 0.3, 0.75, 0.3, 0.55][Math.min(4, s.clearing.step)]
+                ctx.fillStyle = `rgba(248,248,248,${a})`
                 for (const r of s.clearing.rows) ctx.fillRect(FX, FY + r * CELL, 10 * CELL, CELL)
             }
             if (lockFlash.cells && lockFlash.t > 0) {
@@ -399,7 +402,7 @@ const TetrisGame = () => {
                     if (screenRef.current === 'attract' && demo) {
                         step(demo, driveInput(demo, demoPlan, demoMem))
                         if (demo.over) { demoLevel = nextDemoLevel(demoLevel); buildDemo(demoLevel) }
-                        else if (demoPlan && demo.locks !== demoMem.lastLocks && !demo.clearing) { demoMem = { lastLocks: demo.locks }; demoPlan = choosePlan(demo) }
+                        else if (demoPlan && demo.locks !== demoMem.lastLocks && !demo.clearing && !demo.entry) { demoMem = { lastLocks: demo.locks }; demoPlan = choosePlan(demo) }
                         handleEvents(demo, false)
                     } else if (screenRef.current === 'play' && gs && !gs.over) {
                         const pad = watchingRef.current ? driveInput(gs, playPlan, playMem) : { ...keys }
@@ -408,7 +411,7 @@ const TetrisGame = () => {
                         recordLiveTick([{ left: pad.left, right: pad.right, down: pad.down, a: pad.rot }])
                         // #1637 the same re-plan the attract demo runs: a new
                         // piece means a new decision, taken from LIVE state.
-                        if (watchingRef.current && playPlan && gs.locks !== playMem.lastLocks && !gs.clearing) { playMem = { lastLocks: gs.locks }; playPlan = choosePlan(gs) }
+                        if (watchingRef.current && playPlan && gs.locks !== playMem.lastLocks && !gs.clearing && !gs.entry) { playMem = { lastLocks: gs.locks }; playPlan = choosePlan(gs) }
                         const rest = resting(gs)
                         if (rest && !wasResting) audioController.playTone(140, 0.03, 'square', 0.05)
                         wasResting = rest
@@ -573,7 +576,8 @@ const TetrisGame = () => {
                         over: s.over, tick: s.tick, locks: s.locks,
                         mode: s.mode, height: s.height, linesRemain: linesRemain(s), complete: s.complete === true,
                         sel: { ...selRef.current },
-                        clearing: s.clearing ? { rows: s.clearing.rows, t: s.clearing.t } : null,
+                        clearing: s.clearing ? { rows: s.clearing.rows, t: s.clearing.t, step: s.clearing.step } : null,
+                        entryWin: s.entry ? { t: s.entry.t, lockRow: s.entry.lockRow } : null, // #11482 stage 2: the ARE window
                         next: PIECE_NAMES[s.next], cur: s.cur ? {
                             type: PIECE_NAMES[s.cur.type], rot: s.cur.rot, x: s.cur.x, y: s.cur.y,
                             cells: cellsOf(s.cur.type, s.cur.rot, s.cur.x, s.cur.y),
@@ -599,6 +603,8 @@ const TetrisGame = () => {
                     gs.cur = { type: 5, rot: 1, x: -2, y: 0 }
                     gs.next = 2
                     gs.g = 0
+                    gs.entry = null // #11482 stage 2: a forced piece cancels any open window
+                    gs.clearing = null
                     gs.events.length = 0
                     return 'row 19 open at col 0, the I sits above it'
                 },
@@ -608,7 +614,7 @@ const TetrisGame = () => {
                 // plan the demo is about to drive (browser-side twin of the
                 // tetrischeck fixture; timing pinned to L0).
                 seedPocketDemo: () => {
-                    if (!demo || screenRef.current !== 'attract' || demo.clearing) return 'no live demo'
+                    if (!demo || screenRef.current !== 'attract' || demo.clearing || demo.entry) return 'no live demo'
                     demo.board.fill(0)
                     for (let c = 0; c <= 4; c++) demo.board[17 * 10 + c] = 5
                     for (let c = 1; c <= 4; c++) demo.board[19 * 10 + c] = 5
@@ -630,6 +636,8 @@ const TetrisGame = () => {
                     gs.cur = { type: 5, rot: 0, x: 6, y: 0 } // horizontal I over cols 6-9
                     gs.next = 2
                     gs.g = 0
+                    gs.entry = null // #11482 stage 2: a forced piece cancels any open window
+                    gs.clearing = null
                     return 'row 19 waiting for the I (cols 6-9), marker at 18,0'
                 },
                 seedWatch: () => {
@@ -643,6 +651,8 @@ const TetrisGame = () => {
                     gs.cur = { type: 5, rot: 0, x: SPAWN_X, y: SPAWN_Y }
                     gs.next = 2
                     gs.g = 0
+                    gs.entry = null // #11482 stage 2: a forced piece cancels any open window
+                    gs.clearing = null
                     return 'row 19 needs cols 6-9; the I sits at spawn — only a slide clears it'
                 },
                 hash: () => (gs ? stateHash(gs) : 0),
@@ -651,7 +661,7 @@ const TetrisGame = () => {
                 title: 'TETRIS',
                 getState: () => gs ? [
                     `level=${gs.level} lines=${gs.lines} score=${gs.score} locks=${gs.locks} tick=${gs.tick} over=${gs.over}`,
-                    `cur=${PIECE_NAMES[gs.cur.type]} r${gs.cur.rot} @${gs.cur.x},${gs.cur.y} next=${PIECE_NAMES[gs.next]} rng=${gs.rng}`,
+                    `cur=${gs.cur ? PIECE_NAMES[gs.cur.type] : '(ARE window)'} r${gs.cur ? gs.cur.rot : '-'} @${gs.cur ? gs.cur.x : '-'},${gs.cur ? gs.cur.y : '-'} next=${PIECE_NAMES[gs.next]} rng=${gs.rng}`,
                 ] : ['no game'],
                 actions: [
                     { label: 'L0', run: () => { startPlay(0); return 'level 0' } },

@@ -128,14 +128,20 @@ every leg. Four things a player would notice:
   counter-clockwise); the port had one direction only, and its own controls
   text claimed "the NES had one rotate button". Fixed above — sim edge, key,
   pad face, legend, laws.
-- **No ARE — the next piece spawns the tick the previous one locked.** The
-  cart waits 10–18 frames of entry delay by lock height (10 frames when the
-  piece locks in the bottom two rows, +2 per four-row group above) plus
-  17–20 frames of line-clear delay behind a five-step animation, and DAS
-  charge carries through both windows. Ours: instant spawn and the 30-tick
-  flash with input ignored. A feel gap — the cart breathes between pieces and
-  owns the rhythm at high levels; ours is metronome-exact. Not built: frame-
-  data work with its own pinning, and one ship per session.
+- **SHIPPED (#11482, stage 2)** — the ARE. The cart's entry delay is now the
+  law: the piece is gone the tick it locks, the well holds no live piece until
+  the next spawns, and the breath is 10-18f by lock height (bottom two rows
+  10f, +2 per four-row group above, capped 18 — the frame data StrategyWiki /
+  harddrop / Tetris-Wiki quote identically). A line clear adds its 17-20f
+  window (five-step flash, a step per global frame % 4, the window ending on
+  the shift — `clearDelayFrames(lockTick) = 20 - lockTick % 4`), then the ARE
+  breathes before the entry. The DAS charge CARRIES through both windows — a
+  held direction keeps charging, the repeat cadence is hot the moment the
+  piece enters (harddrop ARE: inputs "processed in the moment ARE finishes").
+  Pinned first, then built, per the bullet's own order: the delay table, the
+  DAS carry, the spawn-on-delay-end law, the five-step flash clock — tetrischeck
+  carries them (152/152). The lock tick ends the piece logic (the soft drop
+  may have locked it; gravity never fires on a dead well).
 - **No MUSIC TYPE select.** The cart's setup screen is GAME TYPE / MUSIC
   TYPE: MUSIC-1, -2, -3 or OFF. Ours plays one Korobeiniki arrangement with
   the tempo curve and offers no choice and no mute. Not built: the cart's
