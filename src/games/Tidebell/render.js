@@ -96,6 +96,12 @@ void main(){
   c*=.86+.28*w0;
   vec3 v=normalize(uEye-vWp); float fr=pow(1.-max(0.,dot(n,v)),4.); float sh=cloudShade(p);
   c=c*mix(.62,1.05,sh)*mix(1.,.42,uIn)+uSky*fr*mix(.5,.25,uIn);
+  // crest light (#11555 gap 4): the moving field's own isolines — thin crest
+  // lines catch the late sun as the swell passes, so the open sea answers the
+  // look page's "one height that moves, and everything answers it" at wide view
+  float cr=vn(p*.5+vec2(uTime*.24,uTime*.17));
+  float crest=pow(1.-abs(cr*2.-1.),7.);
+  c+=uSun*crest*(.22+.12*sw)*sh*(1.-uIn*.5);
   // sun sparkle only where the sea actually mirrors the sun — a glint band, not uniform static
   vec2 gp=uEye.xz-uSunDir.xz*(uEye.y/max(uSunDir.y,.2)); vec2 gd=p-gp; float band=exp(-dot(gd,gd)*.0016);
   vec3 hv=normalize(v+uSunDir); float sp=pow(max(0.,dot(n,hv)),190.)*band; c+=uSun*sp*1.35*sh; float gl=pow(max(0.,vn(p*9.+uTime*1.1)*vn(p*8.3-uTime*.9)),6.)*26.*band*smoothstep(.45,.85,dot(n,hv)); c+=uSun*gl*.075*sh*(1.-uIn*.7);
