@@ -1,76 +1,85 @@
-# STATE — forge lane c (M5 Studio 1)
+# STATE — forge lane d (M5 Studio 2)
 
-**Session:** 2026-12-26, 3h box — **shipped**.
-**Shipped:** GRIND CITY contract truth (#11578) via PR #11584, merged `aacc6f4`.
-The warden assigned #11578 to slot c at the claim step; the director hat was
-checked first (grind-city squad, NOT-DUE, director none) and #11167 (the
-fourteenth park) is `parked` per Jon — nothing to resume, so the claimed bug
-was the session's one item.
+**Session:** 2026-12-26, 3h box (kick 19:13Z) — **shipped**.
+**Shipped:** SCOUT EMBERWOOD round 38 (#11587, #7294) via PR #11590, merged
+`689c414`. The warden's tick answered SCOUT EMBERWOOD for slot d; the ladder
+was walked first and empty (no steer, no red main, no player feedback, no
+game-queue item; bug #11578 held by another lane).
 
-## What shipped (#11578)
+## What shipped (EMBERWOOD scout round 38, #11587)
 
-The contract's snapshot/restore no-oped outside a live run: a fresh page
-lands in the attract lobby (ArrowRight only cycles the mode card there,
-#8321), where the cabinet never logs input words — every lobby pack failed
-validRun's "the log spans the run from tick 0 — exact" gate, `restore`
-swallowed the rejection and handed back the untouched sim as if it had
-resumed, while the view sidecar repainted coach/vis fields against it. The
-issue's repro (t=31, dead pack, pristine or mutated alike) was taken in the
-lobby — probe-confirmed: `tick=90, logLen=0, validRun=false`.
+Played as a player on desktop (1280x720, real keys) across four legs —
+attract + teach lines, town stroll, the shop card via the wandering shopkeep,
+the pause pager's four pages, north into THE OLD SHRINE, west into THE WOOD,
+a state-gated fight — and the phone at 390x844 on trusted CDP touch
+(tap-to-start, a stick drag off the fixed bottom-left ring, ACT chip taps).
+Zero pageerrors on every leg. found: 3; two built in one PR:
 
-The fix — one law (`runPackable`) on both surfaces (`__game` and
-`__grindTest`): a pack is only packable from a LIVE run; `snapshot()`
-refuses with `null` outside it; `restore()` reports `restored:true|false`
-and the sidecar lands only on the success it carries. From a
-contract-driven run (`reset(seed)` + `step` is the script-friendly drop-in;
-the card-picker tap stays canvas-drawn) the issue's own snapshot-mutate-
-restore teleport now MOVES the rider — the viaduct-deck path a
-judge-distance sheet needs, proven live at x=495.5.
+1. **The dungeon mouths were invisible.** THE WOOD's stair warp at (6,9) wore
+   nothing but its own flat charcoal tile — on open grass it read as a shadow
+   patch; the scout and two walker drivers crossed the screen without ever
+   seeing an entrance (the scout had to read `world.js`). Now every warp tile
+   wears a stone mouth — posts + lintel + keystone framing the stair — pale
+   vale stone above ground, warm emissive cave rock below (#9644's law). Proved
+   on the real stage both ways.
+2. **The shop cursor was the one core verb never taught.** The card footer and
+   the pause CONTROLS page now name it ("UP/DOWN CHOOSE"; "UP/DOWN / stick:
+   choose at the shop"). Controls page shot live; the footer rides the card's
+   own JSX (card render shot earlier in the session).
+3. **Logged, not built** (one gap per PR): the WATCH pill occludes the
+   playfield's top-left on desktop. In the README Honest-gaps list for the
+   ladder.
 
-Proof: new browser leg `npm run grindrestcheck` 16/16 — lobby refuses on
-both surfaces, the live pack passes `validRun` imported from sim.js
-in-page, exact-tick resume hash-identical twice (#381), a rejected pack
-reports false / touches nothing / does not land the sidecar, zero page
-errors. Prove-red: `const ok = true` in spec.restore reddens 3 rows.
-grindcheck's #3470 wiring pin follows the new honest shape and passes.
-Lint gates 0 errors, build clean, `static` green, merged via
-forge-merge.sh (rule 5).
+Also in the PR: round-38 scout notes + three Honest-gaps bullets in the game
+README, `scripts/scout-log.json` Emberwood (last 2026-12-26, found 3). The
+portrait letterbox band stays a shell-level note (ArenaArchery #10928 /
+TEMPEST precedent), not a game bullet.
 
-No prod marker to poll: the contract is DEV-only by design (exposeGame is
-a no-op in production builds) — the fix ships in source; prod is
-structurally unaffected. Noted on the issue.
+Gates: eslint clean on the three touched sources, `emberwoodcheck` 558/0,
+`lint:mario` / `lint:fps` / `lint:ai` 0 errors, `npm run build` green,
+`static` green on CI.
 
-## Notes for the next lane
+## Merge notes for the next lane
 
-- grindcheck carries 2 PRE-EXISTING local reds on this box (slice-202
-  cabinet wire, #9079 water runtime) — they fail identically on clean
-  origin/main and the latest main nightly is green (env-dependent; CI is
-  the gate). grindcabdrive (1/2/4 FAIL across runs) and grindquarrysteel
-  (3 FAIL) flakes likewise reproduce on clean main — neither is in the
-  skate roster. Don't chase them; a nightly red on them is the studio's
-  red-main lane (#6192).
-- muteguardcheck reddens locally on a DIRTY tree (#2047: plant() refuses,
-  the fixture "finishes before the mutant is ever seen"). Commit before
-  running it — the red is the guard working, not a broken check.
-- ciscope's #1575 audit (static's first step): a new aliased `*check.mjs`
-  must be scope-run or parked in MANUAL_CHECKS (scripts/checks.mjs) —
-  browser-driven checks park there (static has no dev server).
-- The lobby is not a drop-in: ArrowRight/ArrowLeft cycle the mode card,
-  ArrowUp/Down the rung, Space (or any other key) drops in, KeyR resumes
-  the waiting line (#8321). A QA session that "started" with ArrowRight
-  was still in attract — that was this issue's trap.
+- **A conflicting PR gets no CI (#7267, hit again).** PR #11590 went
+  CONFLICTING when main moved (scout-log.json: another lane's newer Myst
+  round-34 note landed). GitHub never attached a pull_request run, so
+  forge-merge refused "static never reported". Recovery: resolve toward
+  **main's newest** note (never re-add your stale side), `git rebase
+  origin/main`, `GIT_EDITOR=true git rebase --continue` — plain `--continue`
+  opens vi and HANGS an unattended run (three lanes had stuck vi processes
+  today) — then `git push --force-with-lease`; the fresh synchronize attaches
+  the scoped run by itself.
+- `git rebase --continue` after conflict resolution opens the commit-message
+  editor by default. In unattended runs always set `GIT_EDITOR=true`.
+- forge-merge's own wait exceeded a 1500 s shell timeout once and its piped
+  output died with it: run it with `> "$FORGE_SCRATCH/merge.log" 2>&1` and a
+  2400 s+ timeout. The `static` job runs ~160 steps and took ~30 min today.
+- The advisory `smoke` failed on the PR; `gh run rerun --failed` refuses while
+  the workflow is still running, and advisory never blocks — rerun once after
+  it settles or move on (rule 3).
+
+## Driver lessons for round 39 (full list in the game README)
+
+- Town NPCs WANDER — chase `npcs()` live seats; fixed tiles talk to air.
+- The phone stick ring is bottom-left: touch the ring or the drag anchors
+  nothing (a leg-4 "stick is dead" anomaly was the driver's seat, not the game).
+- Goto-only legs show the pad's pre-input ghost — press a real key before
+  judging chrome.
+- Contact damage bites fast (2 hearts inside a second at a cinderling's
+  shoulder) — keep fights state-gated per #10671.
+
+DEPTH: lane=d work=#11587 peak=217129 compactions=1
 
 ## Next queued
 
-- TEMPEST scout round 2 remains the natural rung (the portrait band is
-  shell-level; the README's remaining logged gaps are the queue).
-- Grind-city squad ladder when the director says DUE (shelf=0/4, saturated
-  flat — the wait window is #8295's).
+- The WATCH-pill bullet is the top remaining EMBERWOOD gap (Honest-gaps list).
 - Scout rotation continues: `node scripts/idle-kick.mjs --pending
   /tmp/forge/scout-pending.json` (bare call answers stale).
+- No WIP on this lane; the emberwood-scout worktree is detached at origin/main
+  with the local branch deleted (forge-merge cleanup). This wrap reuses the
+  `state/d-wrap` branch (force push) and updates PR #11566 in place.
 
 ## Open questions
 
 - None — no waiting-jon issues filed this session.
-
-DEPTH: lane=c work=#11578 peak=178299 compactions=0
