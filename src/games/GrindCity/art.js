@@ -8357,6 +8357,124 @@ export function buildCity(scene) {
             g.add(grp)
         }
     }
+    // ── #11599 — THE CAMPUS WEARS ITS CITY: the quad's three fills in the
+    // late light. Scout round 14 (slot d, 2026-12-26) rode the campus line and
+    // read the drop-in frame as a void: the kit (clock, evergreens, lamps,
+    // banners) dresses the quad's own bands, but the space between the park and
+    // the horizon was empty — the east-bound line rode straight at the world's
+    // edge, and the rim wore nothing but sky. environment-and-people.mp4's
+    // lesson (frozen clip 5): the space between the park and the horizon is
+    // never empty. Three fills, all presentation only (the sim never sees a
+    // byte, the census never counts it — the #11352 law), in the campus' own
+    // late-afternoon palette: nothing emissive, the low sun is the park's lamp.
+    // (1) THE QUAD'S EDGE — students standing along the north and south bands
+    // beyond the kit's trees, facing the line the way a campus faces its own
+    // green; (2) THE RIM'S CITY — academy brick and stone with glass bands
+    // catching the sun, lamp standards and trees along the footprint's rims;
+    // (3) THE HORIZON CITY — warm masses beyond the rims AND beyond the gate's
+    // gap, so the east-bound line's forward view through the portal reads as
+    // the city the campus sits in, not the edge of the world. Anchors sit on
+    // flat quad (park13Height 0 at every anchor — the bands at z ±25 and the
+    // rims at z ±44 are clear of the hall (ends z −14), the dorm (ends z 12),
+    // the line (z −8), the gate's gap (x 618) and the seat); the horizon masses
+    // sit off the footprint on ground like #11378's. One hash, zero randomness.
+    {
+        const cg = new THREE.Group()
+        const brickMat = new THREE.MeshStandardMaterial({ color: 0x9a5a44, roughness: 0.85, metalness: 0.05 })
+        const brickMat2 = new THREE.MeshStandardMaterial({ color: 0x8a4e3c, roughness: 0.85, metalness: 0.05 })
+        const stoneMat = new THREE.MeshStandardMaterial({ color: 0xd8d2c0, roughness: 0.70, metalness: 0.08 })
+        const glassMat = new THREE.MeshStandardMaterial({ color: 0x9ab8c8, roughness: 0.25, metalness: 0.55 })
+        const everMat = new THREE.MeshStandardMaterial({ color: 0x2d4a32, roughness: 0.90, metalness: 0.0 })
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 0.90, metalness: 0.0 })
+        const lampMat = new THREE.MeshStandardMaterial({ color: 0x3f4448, roughness: 0.55, metalness: 0.45 })
+        const darkHeadMat = new THREE.MeshStandardMaterial({ color: 0x2a2e33, roughness: 0.5, metalness: 0.3 })
+        const hazeMat = new THREE.MeshLambertMaterial({ color: 0xc9b898 })
+        // (1) the quad's edge — students on the bands, facing the green
+        for (const sz of [-25, 25]) {
+            for (let i = 0; i < 7; i++) {
+                const x = 580 + i * 5.4 + (h2(i, 344) - 0.5) * 1.6
+                const fig = buildFigure(STANDER_LOOKS[(i + (sz > 0 ? 3 : 0)) % STANDER_LOOKS.length])
+                fig.thighL.rotation.x = -0.07
+                fig.kneeL.rotation.x = 0.12
+                fig.torso.rotation.z = sz > 0 ? -0.04 : 0.04
+                fig.head.rotation.y = (i % 2 ? 0.28 : -0.22) + (h2(i, 345) - 0.5) * 0.2
+                fig.g.position.set(x, groundHeightAt(x, sz), sz)
+                fig.g.rotation.y = Math.atan2(600 - x, -8 - sz) + (h2(i, 346) - 0.5) * 0.3
+                cg.add(fig.g)
+            }
+        }
+        // (2) the rim's city — brick and stone blocks with a sun-caught glass
+        // band on the footprint's north and south rims, lamps and evergreens
+        // between them; the campus' own edge at the park
+        for (const sz of [-46, 46]) {
+            for (let i = 0; i < 9; i++) {
+                const x = 578 + i * 5.2 + (h2(i, 347) - 0.5) * 1.4
+                const h = 4.5 + h2(i, 348) * 4.5
+                const w = 3.6 + h2(i, 349) * 1.6
+                const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, 3.2), i % 2 ? brickMat : brickMat2)
+                body.position.set(x, groundHeightAt(x, sz) + h / 2, sz)
+                cg.add(body)
+                const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.3, 3.5), stoneMat)
+                cap.position.set(x, groundHeightAt(x, sz) + h + 0.15, sz)
+                cg.add(cap)
+                const band = new THREE.Mesh(new THREE.BoxGeometry(w * 0.8, 0.7, 0.06), glassMat)
+                band.position.set(x, groundHeightAt(x, sz) + h * 0.62, sz + (sz > 0 ? -1.63 : 1.63))
+                cg.add(band)
+                const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.6, 0.06), stoneMat)
+                door.position.set(x, groundHeightAt(x, sz) + 0.8, sz + (sz > 0 ? -1.63 : 1.63))
+                cg.add(door)
+            }
+            for (const lx of [584, 600, 616]) {
+                const base = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.16, 8), lampMat)
+                base.position.set(lx, groundHeightAt(lx, sz) + 0.08, sz + (sz > 0 ? -4 : 4))
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 5.0, 6), lampMat)
+                pole.position.set(lx, groundHeightAt(lx, sz) + 2.6, sz + (sz > 0 ? -4 : 4))
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.3, 0.4), darkHeadMat)
+                head.position.set(lx, groundHeightAt(lx, sz) + 5.2, sz + (sz > 0 ? -4 : 4))
+                cg.add(base, pole, head)
+            }
+            for (const tx of [590, 608]) {
+                const ty = groundHeightAt(tx, sz)
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 1.4, 6), trunkMat)
+                trunk.position.set(tx, ty + 0.7, sz + (sz > 0 ? -4 : 4))
+                const leaf = new THREE.Mesh(new THREE.SphereGeometry(1.1, 8, 6), everMat)
+                leaf.position.set(tx, ty + 2.1, sz + (sz > 0 ? -4 : 4))
+                const leaf2 = new THREE.Mesh(new THREE.SphereGeometry(0.8, 8, 6), everMat)
+                leaf2.position.set(tx + 0.5, ty + 1.7, sz + (sz > 0 ? -4 : 4) + 0.3)
+                cg.add(trunk, leaf, leaf2)
+            }
+        }
+        // (3) the horizon city — warm masses beyond the rims, and a bank beyond
+        // the gate's gap so the east-bound line's forward view is the city
+        for (let i = 0; i < 16; i++) {
+            const h = 5 + Math.pow(h2(i, 350), 1.5) * 18
+            const wx = 576 + (i / 15) * 52 + (h2(i, 351) - 0.5) * 6
+            const wz = 62 + h2(i, 352) * 24
+            const m = new THREE.Mesh(new THREE.BoxGeometry(4 + h2(i, 353) * 8, h, 4 + h2(i, 354) * 6), hazeMat)
+            m.position.set(wx, groundHeightAt(wx, wz) + h / 2, wz)
+            cg.add(m)
+            if (h > 14 && h2(i, 355) < 0.45) {
+                const mast = new THREE.Mesh(new THREE.BoxGeometry(0.3, 5, 0.3), hazeMat)
+                mast.position.set(wx, groundHeightAt(wx, wz) + h + 2.5, wz)
+                cg.add(mast)
+            }
+        }
+        for (let i = 0; i < 10; i++) {
+            const h = 8 + Math.pow(h2(i, 356), 1.5) * 22
+            const wx = 676 + h2(i, 357) * 30
+            const wz = -26 + (i / 9) * 52 + (h2(i, 358) - 0.5) * 6
+            const m = new THREE.Mesh(new THREE.BoxGeometry(5 + h2(i, 359) * 8, h, 5 + h2(i, 360) * 7), hazeMat)
+            m.position.set(wx, groundHeightAt(wx, wz) + h / 2, wz)
+            cg.add(m)
+            if (h > 16 && h2(i, 361) < 0.5) {
+                const mast = new THREE.Mesh(new THREE.BoxGeometry(0.3, 6, 0.3), hazeMat)
+                mast.position.set(wx, groundHeightAt(wx, wz) + h + 3, wz)
+                cg.add(mast)
+            }
+        }
+        cg.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+        g.add(cg)
+    }
     // ── #9256 — THE STACKS WEAR THEIR OWN CORRUGATION: the look page's
     // promise drawn (the #8858 remaining bar: "painted-steel corrugation").
     // The vertex palette carries broad strokes only (#3233) — the maze's
