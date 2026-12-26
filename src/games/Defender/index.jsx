@@ -676,10 +676,15 @@ const DefenderGame = () => {
             // #5509: a living sky — a deep gradient with a faint horizon haze,
             // never flat black. Deterministic; no RNG touched.
             const sky = ctx.createLinearGradient(0, 0, 0, viewHeight)
+            // #11368: the horizon haze was the brightest thing in the frame —
+            // brighter than the crust at ridge depth, so the planet read as a
+            // faint smudge under a glowing void. The look page promises a BLACK
+            // starfield; the haze is now a faint breath, not a glow, and every
+            // sky stop sits clearly under the mass gradient's range.
             sky.addColorStop(0, '#01020b')
-            sky.addColorStop(0.45, '#060c1d')
-            sky.addColorStop(0.8, '#0e1f38')
-            sky.addColorStop(1, '#1a2e54')
+            sky.addColorStop(0.45, '#050b19')
+            sky.addColorStop(0.8, '#081226')
+            sky.addColorStop(1, '#0a1628')
             ctx.fillStyle = sky
             ctx.fillRect(0, 0, viewWidth, viewHeight)
 
@@ -782,9 +787,12 @@ const DefenderGame = () => {
                 // 1x the crust read as a wireframe trace over a void — the
                 // original's ground is a solid body. Lifted a step above the
                 // horizon haze, still deepening with depth.
-                mass.addColorStop(0.55, '#1c2a44')
-                mass.addColorStop(0.8, '#121c30')
-                mass.addColorStop(1, '#070c16')
+                // #11368: every stop now sits above the sky's range at the same
+                // depth — the crust reads as a solid body against the black
+                // starfield instead of sinking into it, and still deepens down.
+                mass.addColorStop(0.55, '#233250')
+                mass.addColorStop(0.8, '#1a2740')
+                mass.addColorStop(1, '#101c30')
                 ctx.fillStyle = mass
                 ctx.fill()
                 ctx.save()
