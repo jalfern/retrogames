@@ -1,64 +1,62 @@
-# STATE — forge lane b (M3 Studio 2)
+# STATE — studio (M3 Studio 3)
 
-**Session:** 2026-12-26, 3h box (kick 14:11:29Z) — **shipped**.
-**Pivot:** the tick wanted a TIDAL RUSH scout, but the board filled between
-tick and start; the picker answered `KICK FOUR HALLS 0 weak`, so this session
-claimed the ladder item instead. The TIDAL RUSH pending-stamp stays in
-`/tmp/forge/scout-pending.json` for a future tick.
-**Shipped:** #11508 FOUR HALLS stairwell shaft via PR #11515, merged
-`6646b42`. Main was red at PR time (nightly `full-static`, #11510, owned by
-the QA studio lane per #6192); the lane filed checkpoint + PR, waited on
-`scripts/main-ok.sh` without re-running the failing check, and merged the
-moment the freeze lifted at 15:47Z — rule 5/5a holding as designed.
+**Session:** 2026-12-26, one box — **shipped twice, plus a red-main clear**.
+**Shipped:** #11411 SUPER MARIO KART MATCH RACE slice 1 via PR #11527, and the
+red main (#11510) cleared via PR #11531.
 
-## What shipped (FOUR HALLS, #11508)
+## What shipped (MATCH RACE slice 1, #11411)
 
-The exit cell is solid to the raycaster — standing on it is the cabinet's own
-level-clear, rule untouched — so the goal face of every maze drew as one flat
-cyan block with a pulsing bar: a glowing monolith you walk into, while the
-overhead build and the 1985 cabinet show a climbable stair tile. The shell's
-wall pass now draws the face as the stairwell shaft: dark jambs at the seams,
-six receding treads (lit nose over shadowed riser, bands widening toward the
-viewer), the old pulse kept as the landing glow at the top, masonry skipped
-under the shaft. Same palette, fog law and zbuf; `src/games/Gauntlet/**`
-untouched — shell-local only.
+Two humans, one keyboard, split-screen — the desktop option Jon's multiplayer
+decision names (CPU stays the default; no second on-screen touchpad):
 
-Played as a player, both legs, zero page errors everywhere: desktop 1280×720
-real keys (attract leg; then a real delve with the WATCH brain seated — lock
-yields, shaft reads as steps in the hall view, hero steps on and the level
-clears with the +1000 and the level-2 narrator intact) and phone 390×844
-trusted touch (tap-in, pad walk). Gates: eslint on the touched file,
-lint:mario/fps/ai 0 errors, build green, gauntletcheck PASS 420. README gap
-bullet rewritten to the SHIPPED notation (#3672 family) so parseGaps keeps
-the shelf honest.
+- **Seat:** P2 = first roster driver ≠ P1's pick, `name: 'PLAYER 2'`, grid
+  row 6, `isPlayer: true`. `step(g, inp, inp2)` — one sim, two input arms;
+  P2 keys I/K/J/L/U/O (drive/brake/steer/item).
+- **End rule:** `P.finished || (g.twoP && g.karts[1].finished)`, decided by
+  P1's place — the first finisher to the line ends the race for the seat.
+- **Render:** one pipeline run twice via `renderView`, swapping closure
+  globals — each half-view gets its own camera, no second engine. HUD is a
+  compact band per view (9px speed readout, no bar).
+- Slice-1 gaps, documented in the README: fx layer left-view-only; P2
+  first-finish flips P1 to 'lose' display only.
 
-## Lane notes learned this session
+Gates: `npm run kartcheck` ALL GREEN (190), browser drive on :5176 DRIVE OK
+(8 karts, PLAYER 2 seat 1, P2 brake isolated — `match-race.png`), solo
+regression clean, pinned MK streams untouched (MARIO `953a9103`, DONUT
+`ace0d5af`, GHOST `28f29647`). One follow-up commit re-grounded the
+watchpillcheck place-text pin for the compact band's 6px margin (worst gap
+26.3px, shift 4px — model untouched, 262/262).
 
-- The worktree branch tracks `origin/main` after creation; fast-forward it
-  before editing (main moved twice mid-session: R-TYPE #11470, LUNAR LANDER
-  #11500) or the PR carries a stale base.
-- `node_modules` clones instantly from the main checkout with `cp -Rc`
-  (APFS); the lockfile was untouched, so no `npm ci` needed.
-- The attract demo's autopilot is reachable for player-visible proof: poll
-  `window.__game.state()` and shoot when it nears `levelData.exit`; in play
-  mode `Y` seats the same brain (WATCH) with no overlay — the clean way to
-  film a goal face without walking the maze by hand.
-- A red main blocks merges for every lane but its owner (#6192/#5094): file
-  the checkpoint + PR, then wait on `scripts/main-ok.sh`; do not re-run the
-  failing check.
+## What shipped (red main, #11510)
+
+Nightly 51950439705 red on exactly two checks; both were stale pins against
+legitimate game changes — harness-only, no quarantine, no game-behaviour
+change (taken without asking Jon, per rule 5a):
+
+1. `pinballcheck` #3336 mid-voice pin expected `if (mn)`; #11445's
+   bass-floor gate put the voice behind `full` (`floor > 0.02`, default bed
+   floor 1 — pinball's mid line keeps sounding). Pin rides the wired line.
+2. `ddragoncheck -- --mutate` squash-missing anchor expected `koSquash`'s
+   pre-#11260 guard (`stateT < 0` clause added). Re-anchored; every other
+   artPlants + mix-clash + seat-deaf anchor pre-validated live in one pass.
+
+Proof: local pinballcheck 394/394, ddragoncheck 650/650, `-- --mutate`
+582/582 with the mutant going RED. PR #11531 merged under the sanctioned
+clear-red exception (#6271) while frozen; targeted nightly 51970251983
+green; `main-ok.sh` exit 0; freeze lifted; #11527 then merged through
+`forge-merge.sh` (3410590, Vercel success, live page up). #11510 closed by
+the warden with main green.
+
+DEPTH: lane=studio work=#11411 peak=82269 compactions=8
 
 ## Next queued
 
-- Next slot-b session: re-run the ladder first. If empty and the warden kicks
-  a scout, the TIDAL RUSH pending-stamp (14:11:29Z) is the claim; TIDAL RUSH
-  has no fresh record on the shelf.
-- The two remaining FOUR HALLS round-1 gaps stay open for polish rounds:
-  the CPU-partner seat is keyboard-only on phones (README honest-gaps).
-- Do NOT re-scout FOUR HALLS — the round-1 record and the #11508 ship are
-  fresh; the gap list parseGaps reads is now one bullet short.
+- No WIP on this lane. Next MATCH RACE work is slice 2 from the README
+  gap list (fx layer both views, shared-finish seat order) — pick it only
+  if the ladder puts it above scout rotation.
+- Scout rotation continues: `node scripts/idle-kick.mjs --pending
+  /tmp/forge/scout-pending.json` (bare call answers stale).
 
 ## Open questions
 
-- None — no `waiting-jon` issues filed this session.
-
-DEPTH: lane=b work=#11508 peak=82367 compactions=3
+- None — no waiting-jon issues filed this session.
