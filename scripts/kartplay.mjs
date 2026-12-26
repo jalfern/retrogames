@@ -586,9 +586,10 @@ const tcbox = await (await page.$('canvas')).boundingBox()
 // the mode strip's geometry, mirrored from modeRects(W) in index.jsx
 const tapMode = async (i) => {
     const wh = await page.evaluate(() => { const c = document.querySelector('canvas'); return { W: c.width, H: c.height } })
-    const w1 = 56; const w2 = 72; const gap = 10
-    const x0 = Math.round((wh.W - (w1 + w2 + gap)) / 2)
-    const rc = i === 0 ? { x: x0, w: w1 } : { x: x0 + w1 + gap, w: w2 }
+    // #11411: three tabs — GP RACE 56, TIME TRIAL 72, MATCH RACE 72, gap 10
+    const w1 = 56; const w2 = 72; const w3 = 72; const gap = 10
+    const x0 = Math.round((wh.W - (w1 + w2 + w3 + gap * 2)) / 2)
+    const rc = i === 0 ? { x: x0, w: w1 } : i === 1 ? { x: x0 + w1 + gap, w: w2 } : { x: x0 + w1 + w2 + gap * 2, w: w3 }
     await page.mouse.click(tcbox.x + ((rc.x + rc.w / 2) / wh.W) * tcbox.width, tcbox.y + (68 / wh.H) * tcbox.height)
 }
 await page.mouse.click(tcbox.x + tcbox.width / 2, tcbox.y + tcbox.height / 2)

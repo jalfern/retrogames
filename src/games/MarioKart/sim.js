@@ -190,7 +190,7 @@ export const CCS = [
 // on DONUT PLAINS 1 passes the course in. Nothing below reads a module-level
 // track any more: every track question goes through g.trk, so two games on
 // two courses can never see each other's asphalt.
-export function makeGame(cc = 1, course = MARIO, driver = 0, solo = false) {
+export function makeGame(cc = 1, course = MARIO, driver = 0, solo = false, twoP = false) {
     // The eight-racer field (#11384 stage 2): the player rides
     // DRIVERS[driver] — the default MARIO, the shipped 1.0/1.0 baseline —
     // and the grid fields the WHOLE rest of the roster: seven rivals in
@@ -205,12 +205,26 @@ export function makeGame(cc = 1, course = MARIO, driver = 0, solo = false) {
     // (checkpoints, lap bank, finish) is the GP's own. The default stream
     // (solo = false) is byte-identical to the pre-#11430 makeGame.
     const karts = [mkKart({ ...DRIVERS[driver], name: 'PLAYER', isPlayer: true }, solo ? 0 : 7, course)]
-    if (!solo) DRIVERS.filter((_, i) => i !== driver)
-        .forEach((d, i) => karts.push(mkKart(d, i, course)))
+    // #11411 MATCH RACE: the second seat — the first roster driver that is
+    // NOT P1's pick, on row 6 (right behind), a human like P1. Its name is
+    // 'PLAYER 2', never 'PLAYER': the fx/sfx layer gates every kick on
+    // ev.who === 'PLAYER', and the gopher rider guard compares names. The
+    // rest of the roster still fields, rows 0-5. Default (twoP = false) is
+    // the shipped stream, byte-identical.
+    if (twoP) {
+        const d2 = DRIVERS.findIndex((_, i) => i !== driver)
+        karts.push(mkKart({ ...DRIVERS[d2], name: 'PLAYER 2', isPlayer: true }, 6, course))
+        DRIVERS.filter((_, i) => i !== driver && i !== d2)
+            .forEach((d, i) => karts.push(mkKart(d, i, course)))
+    } else if (!solo) {
+        DRIVERS.filter((_, i) => i !== driver)
+            .forEach((d, i) => karts.push(mkKart(d, i, course)))
+    }
     return {
         tick: 0, phase: 'count', count: CFG.count, cc,
         trk: course,
         karts,
+        twoP: !!twoP,
         shells: [], bananas: [],
         boxes: solo ? [] : course.BOXES.map((b, i) => ({ ...b, id: i, taken: 0 })),
         // the burrows ride in the game state like the boxes (#11411): the
@@ -565,8 +579,13 @@ function throwGopher(g, gp, P) {
     g.events.push({ e: 'gopheroff', who: P.name })
 }
 
-function gophersStep(g, inp) {
-    const P = g.karts[0]
+function gophersStep(g, inp, K = g.karts[0]) {
+    // #11411 MATCH RACE: the burrows read whichever human rides — the
+    // default call is the shipped player law, byte-identical (solo never
+    // passes a second kart), and the 2P race runs the same law a second
+    // time for karts[1]. A gopher aboard ANOTHER kart is that kart's
+    // problem: the rider guard below keeps the second pass honest.
+    const P = K
     for (const gp of g.gophers) {
         if (gp.cd > 0) { gp.cd--; continue }
         if (gp.state === 'lurk') {
@@ -577,6 +596,7 @@ function gophersStep(g, inp) {
                 g.events.push({ e: 'gopheron', who: P.name })
             }
         } else if (gp.state === 'ride') {
+            if (gp.rider !== P.name) continue
             // the swirl and the leap throw the rider — a gopher cannot hold on
             // in a spin or ride the pop's arc (the immunity family's own escape)
             if (P.spinT > 0 || P.finished || P.featherT > 0) { throwGopher(g, gp, P); continue }
@@ -741,7 +761,7 @@ function kartBump(g) {
     }
 }
 
-export function step(g, inp) {
+export function step(g, inp, inp2) {
     g.tick++
     if (g.end) return
     const P = g.karts[0]
@@ -763,6 +783,17 @@ export function step(g, inp) {
             for (const k of g.karts) k.lapStart = g.tick
             g.rocket = held
             if (g.rocket) { P.boostT = CFG.rocketT; g.events.push({ e: 'rocket', who: 'PLAYER' }) }
+            // #11411 MATCH RACE: the second human's rocket is the same
+            // hold law on their own gas — the boost is silent to the fx
+            // layer (which reads the PLAYER's events), but the launch is
+            // real. Solo never carries inp2: this branch cannot run.
+            if (g.twoP && inp2) {
+                const K2 = g.karts[1]
+                if (inp2.u || (typeof inp2.thr === 'number' && inp2.thr > 0)) {
+                    K2.boostT = CFG.rocketT
+                    g.events.push({ e: 'rocket', who: K2.name })
+                }
+            }
         }
     }
     const locked = g.phase !== 'race'
@@ -773,10 +804,30 @@ export function step(g, inp) {
     if (typeof pin.steer === 'number') pd.steer = pin.steer
     if (typeof pin.thr === 'number') pd.thr = pin.thr
     if (typeof pin.brk === 'number') pd.brk = pin.brk
+    // #11411 MATCH RACE: the second human's pin rides the SAME normalisation
+    // law as P1's — and the same lock law (locked zeroes it, exactly like
+    // pd). null whenever the race is not a two-player one, so the CPU loop
+    // below runs byte-identical for every pinned stream.
+    let pd2 = null
+    let pin2 = null
+    if (g.twoP && inp2) {
+        pin2 = locked ? {} : inp2
+        pd2 = { u: !!pin2.u, d: !!pin2.d, l: !!pin2.l, r: !!pin2.r, drift: !!pin2.drift }
+        if (typeof pin2.steer === 'number') pd2.steer = pin2.steer
+        if (typeof pin2.thr === 'number') pd2.thr = pin2.thr
+        if (typeof pin2.brk === 'number') pd2.brk = pin2.brk
+    }
     drive(g, P, pd)
     if (pin.item && g.phase === 'race') spendItem(g, P)
     for (let i = 1; i < g.karts.length; i++) {
         const k = g.karts[i]
+        if (i === 1 && pd2) {
+            // the second human's seat: karts[1] stops being a CPU and rides
+            // pd2 — same drive(), same item law, same lock.
+            drive(g, k, pd2)
+            if (pin2.item && g.phase === 'race') spendItem(g, k)
+            continue
+        }
         const ci = cpuInput(g, k)
         if (locked) ci.u = false
         drive(g, k, ci)
@@ -791,12 +842,17 @@ export function step(g, inp) {
     }
     // the burrows read the player's live input for the shake law (#11411) —
     // pd is the normalized player pin, the same figure drive() just rode.
+    // MATCH RACE runs the same law for the second human's pin.
     gophersStep(g, pd)
+    if (pd2) gophersStep(g, pd2, g.karts[1])
     for (const b of g.boxes) if (b.taken > 0) b.taken--
     shellsStep(g)
     kartBump(g)
     rank(g)
-    const playerDone = P.finished
+    // MATCH RACE ends on the FIRST human to the flag (the solo law, one
+    // seat wider): the place chip still reads P1's, and the end card reads
+    // the two humans' finish times itself.
+    const playerDone = P.finished || (g.twoP && g.karts[1].finished)
     if (playerDone && !g.end) {
         g.end = P.place === 1 ? 'win' : 'lose'
         g.events.push({ e: 'end', place: P.place, t: P.finishT })

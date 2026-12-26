@@ -82,10 +82,12 @@ const cardRects = (W) => {
 // #11430: the mode strip on the course select — GP RACE vs TIME TRIAL, two
 // tabs between the title and the cards. Pure geometry so the phone tap can
 // hit-test against the same rects the select paints (tapRef -> cardAt).
+// #11411: the strip grew a THIRD tab — MATCH RACE, two humans on one
+// keyboard. Same pure-geometry law; kartplay mirrors these rects.
 const modeRects = (W) => {
-    const w1 = 56; const w2 = 72; const gap = 10
-    const x0 = Math.round((W - (w1 + w2 + gap)) / 2)
-    return [{ x: x0, y: 60, w: w1, h: 16 }, { x: x0 + w1 + gap, y: 60, w: w2, h: 16 }]
+    const w1 = 56; const w2 = 72; const w3 = 72; const gap = 10
+    const x0 = Math.round((W - (w1 + w2 + w3 + gap * 2)) / 2)
+    return [{ x: x0, y: 60, w: w1, h: 16 }, { x: x0 + w1 + gap, y: 60, w: w2, h: 16 }, { x: x0 + w1 + w2 + gap * 2, y: 60, w: w3, h: 16 }]
 }
 
 // #11384: the driver's seat — the cart's eight drivers on two rows of four
@@ -136,6 +138,14 @@ export default function MarioKart() {
         let PLAY_H = 200
         let frame = null
         let px = null
+        // #11411 MATCH RACE: the split screen renders TWO half-width views
+        // through the same pipeline — each view gets its own buffer pair
+        // (the raster writes pixels through px, the sprite/fx layers draw
+        // through ctx.translate). Rebuilt with the full frame on every
+        // resize; solo never reads them.
+        let viewFrames = null
+        let viewPxs = null
+        let viewOX = 0 // the raster's putImageData x-offset (it ignores transforms)
         const relayout = () => {
             // #5040: measure the CANVAS box (the wrapper's content box), not
             // the host's border box — the wrapper carries the rail padding
@@ -157,6 +167,12 @@ export default function MarioKart() {
             HORIZON = PLAY_H - ROAD_ROWS
             frame = ctx.createImageData(W, PLAY_H)
             px = new Uint32Array(frame.data.buffer)
+            // #11411: the two match-race view buffers tile the play rows at
+            // half width each (W>>1 — an odd W leaves one leftover column the
+            // loop blacks out after the views).
+            const Wv = W >> 1
+            viewFrames = [ctx.createImageData(Wv, PLAY_H), ctx.createImageData(Wv, PLAY_H)]
+            viewPxs = viewFrames.map((f) => new Uint32Array(f.data.buffer))
         }
         // #5040 — THE CABINET HAS SIDES: GameChrome (#4688) paints 124px
         // woodgrain side-rails OVER the stage at viewport >= 1200px, and this
@@ -295,6 +311,7 @@ export default function MarioKart() {
 
         let raf = 0; let acc = 0; let last = performance.now()
         let camA = g.karts[0].a
+        let camB = camA // #11411 MATCH RACE: the right seat's chase camera
         let shake = 0
 
         const sfx = (evs, live) => {
@@ -468,7 +485,10 @@ export default function MarioKart() {
                     }
                 }
             }
-            ctx.putImageData(frame, 0, 0)
+            // #11411: the blit carries viewOX — putImageData ignores ctx
+            // transforms, so the split screen's right half blits at its own
+            // x. Solo keeps viewOX 0: the shipped pixels, byte-identical.
+            ctx.putImageData(frame, viewOX, 0)
         }
 
         const drawSprites = () => {
@@ -624,7 +644,10 @@ export default function MarioKart() {
             ctx.translate(0, -lift)
             const sf = P.steerVis < 0 ? 0 : P.steerVis > 0 ? 2 : 1
             const rf = P.v > 0.4 ? (P.anim >> 2) & 1 : 0
-            ctx.drawImage(S.mario[sf][rf], -PW / 2, PBOT - PH, PW, PH)
+            // #11411: the chase sprite is the SEAT's driver — P.color rides
+            // the view swap, so the right half draws PLAYER 2's own kart.
+            // The default pick is MARIO: the shipped stream's pixels.
+            ctx.drawImage(S[P.color][sf][rf], -PW / 2, PBOT - PH, PW, PH)
             if (P.boostT > 0) {
                 ctx.fillStyle = (g.tick >> 1) % 2 ? '#f8d800' : '#f85800'
                 ctx.fillRect(-PW * 0.3, PBOT - 8, 12, 10 + (g.tick % 6)); ctx.fillRect(PW * 0.3 - 12, PBOT - 8, 12, 10 + ((g.tick + 3) % 6))
@@ -937,8 +960,13 @@ export default function MarioKart() {
                     ctx.textAlign = 'left'
                 }
             }
-            ctx.fillStyle = '#f8f8f8'; ctx.font = 'bold 11px monospace'
-            ctx.fillText(`${Math.round(P.v * 19.5)} KM/H`, 52, PLAY_H + 18)
+            // #11411: the half-view band is COMPACT — a 128px view has no room
+            // for the 84px bar and the 11px face beside the place chip (solo's
+            // full-width band keeps both). The speed drops to a 9px face and
+            // the bar stays home in solo only.
+            const compact = W < 160
+            ctx.fillStyle = '#f8f8f8'; ctx.font = compact ? 'bold 9px monospace' : 'bold 11px monospace'
+            ctx.fillText(`${Math.round(P.v * 19.5)} KM/H`, compact ? 46 : 52, PLAY_H + 18)
             // position — the bottom strip's right side, beside the speed (SNES
             // SMK's corner readout, docked below the fixed chrome band)
             // #8152 — the readout is measured BEFORE the bar paints: at portrait
@@ -950,16 +978,18 @@ export default function MarioKart() {
             // is no place to read, so the chip stays away and the speed bar
             // owns the corner (the lap panel above still counts the laps).
             const ps = inOverlay && st.mode !== 'tt' ? `${P.place}${suff}` : ''
-            ctx.font = 'bold 16px monospace'
+            ctx.font = compact ? 'bold 12px monospace' : 'bold 16px monospace'
             const psW = inOverlay ? ctx.measureText(ps).width : 0
             const trackW = inOverlay ? Math.min(84, Math.max(28, W - 22 - psW - 150)) : 84
-            const barW = Math.round(P.v / (CFG.top + CFG.boostOver) * trackW)
-            ctx.fillStyle = '#282838'; ctx.fillRect(150, PLAY_H + 10, trackW, 8)
-            ctx.fillStyle = P.boostT > 0 ? '#f8d800' : P.offroad ? '#f85800' : '#20c020'
-            ctx.fillRect(150, PLAY_H + 10, barW, 8)
+            if (!compact) {
+                const barW = Math.round(P.v / (CFG.top + CFG.boostOver) * trackW)
+                ctx.fillStyle = '#282838'; ctx.fillRect(150, PLAY_H + 10, trackW, 8)
+                ctx.fillStyle = P.boostT > 0 ? '#f8d800' : P.offroad ? '#f85800' : '#20c020'
+                ctx.fillRect(150, PLAY_H + 10, barW, 8)
+            }
             if (inOverlay) {
                 ctx.fillStyle = P.place === 1 ? '#f8d800' : '#f8f8f8'
-                ctx.fillText(ps, W - 10 - psW, PLAY_H + 19)
+                ctx.fillText(ps, compact ? W - 6 - psW : W - 10 - psW, PLAY_H + 19)
             }
             // the demo's 3-2-1 runs under the attract band — the 48px overlay
             // would sit on top of the attract messages, so it is play-only
@@ -973,6 +1003,14 @@ export default function MarioKart() {
                 // race. Clamp to the first announced digit; kartcheck pins both
                 // sides of that contract.
                 ctx.fillText(g.phase === 'race' ? 'GO!' : String(Math.min(3, Math.ceil(g.count / 60))), W / 2, 120)
+                // #11411: the match race teaches its second seat while the
+                // countdown runs — the right half's own copy, centred in that
+                // view (W is the view's width here).
+                if (g.twoP) {
+                    ctx.font = 'bold 7px monospace'
+                    ctx.fillStyle = '#a8c8f8'
+                    ctx.fillText('P2: I GAS · U DRIFT · O ITEM', W / 2, 148)
+                }
                 ctx.textAlign = 'left'
             }
             // the rider's call to arms (#11411): a gopher aboard, the driver
@@ -1099,8 +1137,9 @@ export default function MarioKart() {
             // #11430: the mode strip — GP RACE vs TIME TRIAL. The gold frame
             // marks the mode ENTER (or a course tap) races; TIME TRIAL runs
             // the solo field, the cart's top-five board rides the end card.
+            // #11411: MATCH RACE — the third tab; two humans, one keyboard.
             const mrects = modeRects(W)
-            ;[['GP RACE', 'gp'], ['TIME TRIAL', 'tt']].forEach(([label, m], i) => {
+            ;[['GP RACE', 'gp'], ['TIME TRIAL', 'tt'], ['MATCH RACE', 'match']].forEach(([label, m], i) => {
                 const rc = mrects[i]
                 const on = st.mode === m
                 ctx.fillStyle = on ? 'rgba(248,216,0,0.16)' : 'rgba(6,6,18,0.7)'
@@ -1153,7 +1192,9 @@ export default function MarioKart() {
             // #11430: ↑/↓ (or M) flips the mode strip; the tabs carry the
             // pick, the sel line stays course · class · driver.
             const hint = TOUCH ? 'TAP A MODE OR A COURSE' : '←→ PICK · M MODE · ENTER GOES ON'
-            const sel = `${COURSES[st.course].name} · ${CCS[st.cc].name} · ${DRIVERS[st.driver].name}`
+            // #11411: the sel line flags the two-human mode — the keys themselves
+            // are taught on the race's own countdown (drawHud).
+            const sel = `${COURSES[st.course].name} · ${CCS[st.cc].name} · ${DRIVERS[st.driver].name}${st.mode === 'match' ? ' · 2P' : ''}`
             ctx.fillStyle = '#141428'
             ctx.fillText(hint, W / 2 + 1, 176 + 1)
             ctx.fillText(sel, W / 2 + 1, 190 + 1)
@@ -1350,7 +1391,12 @@ export default function MarioKart() {
                 steerSm = 0
                 inp = { u: !!(keys.KeyX || keys.ArrowUp), d: !!(keys.KeyS || keys.ArrowDown), l: !!keys.ArrowLeft, r: !!keys.ArrowRight, drift: !!(keys.KeyR || keys.KeyC), item: !!(keys.KeyZ || keys.Space) }
             }
-            step(g, live ? inp : decide(g))
+            // #11411 MATCH RACE: the second human's pin — I gas, K brake,
+            // J/L steer, U drift/hop, O item. Built whenever the game is a
+            // two-player one; UNDEFINED in solo, so step()'s karts[1] CPU
+            // law never even sees a pd2 (the pinned streams stay clean).
+            const inp2 = g.twoP ? { u: !!keys.KeyI, d: !!keys.KeyK, l: !!keys.KeyJ, r: !!keys.KeyL, drift: !!keys.KeyU, item: !!keys.KeyO } : undefined
+            step(g, live ? inp : decide(g), inp2)
             if (live && gGhost && !gGhost.end) step(gGhost, decide(gGhost))
             const evs = g.events.splice(0)
             if (import.meta.env.DEV) {
@@ -1427,6 +1473,30 @@ export default function MarioKart() {
             if (live && g.end) { audioController.stopMusic(); st.screen = 'end'; screenRef.current = 'end'; st.endT = 0; setPadOn(false) }
         }
 
+        // #11411 MATCH RACE — one pipeline, two seats. Each view swaps the
+        // closure globals the render law reads (W, frame/px, camA, the chase
+        // kart) to that seat's figures, draws inside ctx.translate(ox, 0),
+        // and restores them. The raster blits through putImageData (which
+        // ignores transforms) via viewOX. SOLO NEVER COMES HERE: the single
+        // pass keeps the shipped globals and the shipped pixels.
+        const renderView = (i, k, cam, ox) => {
+            const sW = W; const sFrame = frame; const sPx = px; const sCam = camA; const sK = g.karts[0]; const sOX = viewOX
+            W = viewFrames[0].width; frame = viewFrames[i]; px = viewPxs[i]; camA = cam; g.karts[0] = k; viewOX = ox
+            ctx.save()
+            ctx.translate(ox, 0)
+            raster()
+            // the fx layer is ONE screen-space system driven by the PLAYER's
+            // events (who === 'PLAYER') — it belongs to the left seat. The
+            // right seat keeps the sprite-attached feedback (charge flames,
+            // boost jets, star aura), which rides the swap for free.
+            if (i === 0) drawFx()
+            drawSprites()
+            if (i === 0) drawLaunchFx()
+            drawHud()
+            ctx.restore()
+            W = sW; frame = sFrame; px = sPx; camA = sCam; g.karts[0] = sK; viewOX = sOX
+        }
+
         const loop = (now) => {
             raf = requestAnimationFrame(loop)
             acc += Math.min(now - last, 250); last = now
@@ -1438,20 +1508,46 @@ export default function MarioKart() {
                 while (da > Math.PI) da -= Math.PI * 2
                 while (da < -Math.PI) da += Math.PI * 2
                 camA += da * 0.12
+                // #11411: the right seat's camera is the SAME smoothing law
+                // on the second human's heading — the split screen is two
+                // chases, not one chase and a still.
+                if (g.twoP) {
+                    const want2 = g.karts[1].a
+                    let db = want2 - camB
+                    while (db > Math.PI) db -= Math.PI * 2
+                    while (db < -Math.PI) db += Math.PI * 2
+                    camB += db * 0.12
+                }
             }
             const shk = shake > 0 ? ((shake-- % 4) - 1.5) : 0
             stepFx(g.karts[0])
             ctx.save()
             ctx.translate(shk, 0)
-            raster()
-            drawFx()
-            drawSprites()
-            drawLaunchFx()
+            if (g.twoP && (st.screen === 'race' || st.screen === 'end')) {
+                // #11411 MATCH RACE: side-by-side halves — each seat runs the
+                // pipeline over its own buffer, camera and HUD. The split
+                // HOLDS through the end card: the result panel rides over the
+                // two frozen chases, no snap back to one view.
+                renderView(0, g.karts[0], camA, 0)
+                renderView(1, g.karts[1], camB, viewFrames[0].width)
+                // the seam: a hard divider, plus any leftover column when W
+                // is odd (the halves tile W>>1 each).
+                ctx.fillStyle = '#000000'
+                ctx.fillRect(viewFrames[0].width - 1, 0, 2, H)
+                if (W > viewFrames[0].width * 2) ctx.fillRect(viewFrames[0].width * 2, 0, W - viewFrames[0].width * 2, H)
+            } else {
+                raster()
+                drawFx()
+                drawSprites()
+                drawLaunchFx()
+            }
             ctx.restore()
             // the select screen is a menu over the live world: its cards carry
             // the identity, so the race HUD (and the demo's 3-2-1) stay hidden
-            // — and so does the driver's seat (#11384), one menu on
-            if (st.screen !== 'select' && st.screen !== 'driver') drawHud()
+            // — and so does the driver's seat (#11384), one menu on.
+            // #11411: the match race paints its HUDs INSIDE the views — race
+            // and end card alike (the end panel is full-width over both).
+            if (!(g.twoP && (st.screen === 'race' || st.screen === 'end')) && st.screen !== 'select' && st.screen !== 'driver') drawHud()
             if (st.screen === 'attract') drawAttract()
             if (st.screen === 'select') drawSelect()
             if (st.screen === 'driver') drawDriver()
@@ -1468,7 +1564,10 @@ export default function MarioKart() {
             // the proven win stays the demo (and backdrop) it is
             const demo = screen !== 'race'
             const solo = !demo && st.mode === 'tt'
-            Object.assign(g, makeGame(demo ? 1 : st.cc, demo ? COURSES[0] : COURSES[st.course], demo ? 0 : st.driver, solo))
+            // #11411 MATCH RACE: the third mode — the same GP field with the
+            // SECOND seat human (karts[1], 'PLAYER 2'), the sim's twoP law.
+            const twoP = !demo && st.mode === 'match'
+            Object.assign(g, makeGame(demo ? 1 : st.cc, demo ? COURSES[0] : COURSES[st.course], demo ? 0 : st.driver, solo, twoP))
             gnd = gndFor(g.trk)
             clearFx()
             st.screen = screen; screenRef.current = screen
@@ -1480,6 +1579,7 @@ export default function MarioKart() {
             st.plan = screen === 'select'; setWatching(st.plan)
             setAttractUi(screen === 'attract')
             camA = g.karts[0].a
+            camB = twoP ? g.karts[1].a : camA
             // the pad would only cover the canvas on attract/end — withdraw
             // it there (the tap lands on the canvas itself, see tapRef)
             // #11430: the ghost is the certified GP line — it rides the GP
@@ -1519,9 +1619,10 @@ export default function MarioKart() {
                 // walking on to the driver's seat.
                 const mhit = cardAt(ev, modeRects(cv ? cv.width : 256))
                 if (mhit >= 0) {
-                    st.mode = mhit === 0 ? 'gp' : 'tt'
+                    // #11411: three tabs now — GP RACE / TIME TRIAL / MATCH RACE
+                    st.mode = mhit === 0 ? 'gp' : mhit === 1 ? 'tt' : 'match'
                     audioController.init()
-                    audioController.playTone(st.mode === 'tt' ? 880 : 520, 0.06, 'square', 0.09)
+                    audioController.playTone(st.mode === 'gp' ? 520 : st.mode === 'tt' ? 880 : 660, 0.06, 'square', 0.09)
                     return
                 }
                 const hit = cardAt(ev)
@@ -1574,14 +1675,15 @@ export default function MarioKart() {
                     audioController.playTone(520 + st.course * 220, 0.06, 'square', 0.09)
                     return
                 }
-                // #11430: the mode strip — ↑/↓ (or M) flips GP RACE <-> TIME
-                // TRIAL. It sits ABOVE the any-key-walks-on law: the mode is
-                // a pick, not a proceed, so the flip never races anything.
+                // #11430: the mode strip — ↑/↓ (or M) flips the tabs. It sits
+                // ABOVE the any-key-walks-on law: the mode is a pick, not a
+                // proceed, so the flip never races anything.
+                // #11411: the cycle is GP RACE -> TIME TRIAL -> MATCH RACE.
                 if (['ArrowUp', 'ArrowDown', 'KeyM'].includes(e.code)) {
                     if (e.repeat) return
-                    st.mode = st.mode === 'gp' ? 'tt' : 'gp'
+                    st.mode = st.mode === 'gp' ? 'tt' : st.mode === 'tt' ? 'match' : 'gp'
                     audioController.init()
-                    audioController.playTone(st.mode === 'tt' ? 880 : 520, 0.06, 'square', 0.09)
+                    audioController.playTone(st.mode === 'gp' ? 520 : st.mode === 'tt' ? 880 : 660, 0.06, 'square', 0.09)
                     return
                 }
                 // The WATCH pill (#1656) fires Space then Y a beat apart: on
@@ -1687,8 +1789,8 @@ export default function MarioKart() {
             setCourse: (v) => { st.course = Math.max(0, Math.min(COURSES.length - 1, v | 0)) },
             driver: () => st.driver, // #11384: the driver the race runs (0 MARIO .. 7 TOAD)
             setDriver: (v) => { st.driver = Math.max(0, Math.min(DRIVERS.length - 1, v | 0)) },
-            mode: () => st.mode, // #11430: 'gp' | 'tt' — the mode the select carries into the race
-            setMode: (v) => { st.mode = v === 'tt' ? 'tt' : 'gp' },
+            mode: () => st.mode, // #11430: 'gp' | 'tt' — #11411 adds 'match' (two humans, one keyboard)
+            setMode: (v) => { st.mode = v === 'tt' ? 'tt' : v === 'match' ? 'match' : 'gp' },
             ttBoard: () => ttBoard(g.cc, g.trk.name), // #11430: the top-five board for the raced class+course
             ttNew: () => st.ttNew, // #11430: the row the last finished TT run took (-1 = out of the top five)
             top: () => [...st.top],
@@ -1721,7 +1823,7 @@ export default function MarioKart() {
             // Same seed + same ticks: a diverging hash means the lean reached
             // the sim through the pad rail (the onePad holder steerPedals
             // consumes), not just the arrow codes on the wire.
-            resetSim: () => { Object.assign(g, makeGame(st.cc, COURSES[st.course], st.driver, st.mode === 'tt')); gnd = gndFor(g.trk); return g.tick },
+            resetSim: () => { Object.assign(g, makeGame(st.cc, COURSES[st.course], st.driver, st.mode === 'tt', st.mode === 'match')); gnd = gndFor(g.trk); return g.tick },
             stepTicks: (n) => {
                 const planBak = st.plan
                 st.plan = false

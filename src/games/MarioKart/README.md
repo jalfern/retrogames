@@ -437,8 +437,18 @@ shipped GP demo. Test hooks: `__kartTest.mode()/setMode()`, `ttBoard()`,
 - ~~**GP only**~~ **PARTLY CLOSED by #11430**: TIME TRIAL ships — the solo
   field (rivals removed, no item boxes, hazards kept), per-class per-course
   top-five records with the fresh run flagged on the end-card board (see
-  "Time Trial" above). Still waits: two-player MATCH RACE / split screen
-  (Jon's ruling: a desktop keyboard option), no BATTLE mode (balloons).
+  "Time Trial" above). **MATCH RACE ships by #11411** (slice 1): the third
+  mode tab puts a second human in seat `karts[1]` ("PLAYER 2", first roster
+  driver that is not P1's pick, grid row 6) on the SAME keyboard — P2 pins
+  I gas / K brake / J+L steer / U drift / O item, taught on the countdown.
+  The renderer runs ONE pipeline twice (`renderView` swaps W, the raster
+  buffer pair, the chase camera and the seat kart per half), so each view
+  gets its own chase, lap panel and compact bottom band; the seam is a hard
+  divider. Slice-1 gaps, on purpose: the screen-space fx layer (sparks,
+  launch flash, confetti) belongs to the PLAYER's events and paints in the
+  LEFT view only — P2 keeps the sprite-attached feedback (charge flames,
+  boost jets, star aura); the end card reads P1's place, so a P2-first
+  finish scores P1 "lose"; BATTLE mode (balloons) still waits.
 - **The circuit is inert asphalt** (scout round 1): the original's courses
   carry hazards — ~~oil slicks that spin you out~~ **CLOSED by #11165 item
   6** (four stains ride MARIO CIRCUIT — see "The oil slicks" above), ~~gophers
