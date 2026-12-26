@@ -12,7 +12,9 @@
 // grants key only when every tower floor is done, dead-dont-act, overkill
 // floors at dmgFloor) · MESSAGE LAYER (#11514: a swing at range answers with
 // `far`, and no sim event may ship without a toast case or a declared silence)
-// · THE PROVEN CAMPAIGN · SLACK RULE · DETERMINISM ·
+// · CHARACTER CREATION (#11536: every class joinable, the default untouched,
+// all ten spells reachable through the class graph) · THE PROVEN CAMPAIGN
+// · SLACK RULE · DETERMINISM ·
 // READABILITY OVERLAY (rule-6 5b: footer opt-out + minimap chrome).
 
 import { readFileSync } from 'node:fs'
@@ -20,7 +22,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import {
     CFG, makeRun, step, stateHash, enterFloor, towerReady,
-    SPELLS, GEAR, CLASSES, living,
+    SPELLS, GEAR, CLASSES, living, knownSpells, CREATE_CLASSES, DEFAULT_ROSTER,
 } from '../src/games/BardsTale/sim.js'
 import { FLOORS, genFloor } from '../src/games/BardsTale/dungeons.js'
 import { nextAction, playOut } from '../src/games/BardsTale/solver.js'
@@ -257,6 +259,63 @@ section('MESSAGE LAYER (#11514)')
         ok(shellSrc.includes(`e.type === '${t}'`), `sim event '${t}' is a dead button — handleEvents has no case`)
     }
     ok((shellSrc.match(/doCmd\('cast:'/g) || []).length === 1, "the explore bar still offers dead spell chips")
+}
+
+section('CHARACTER CREATION (#11536)')
+{
+    // The ask: every entry of CLASSES is joinable at creation, the default
+    // selection is the classic six (an untouched start stays byte-identical),
+    // and the conjuration + sorcery books open at last — MAFL/DISR with a
+    // conjurer in the party, FLMB/KILL through the Board's conjurer→sorcerer
+    // branch that was dead code while no conjurer could ever join.
+    ok(CREATE_CLASSES.every((c) => CLASSES[c]), 'CREATE_CLASSES names a class CLASSES does not define')
+    ok(Object.keys(CLASSES).every((c) => CREATE_CLASSES.includes(c)), 'a defined class is not joinable at creation — the #11536 defect is back')
+    ok(DEFAULT_ROSTER.every((c) => CREATE_CLASSES.includes(c)), 'a default-roster class is not joinable at creation')
+    const dflt = makeRun()
+    ok(dflt.party.every((h, i) => h.cls === DEFAULT_ROSTER[i]), 'the default roster drifted — an untouched start is no longer the classic six')
+
+    // the conjuration book with a conjurer in the party
+    const conj = makeRun(['warrior', 'paladin', 'rogue', 'bard', 'hunter', 'conjurer'])
+    const knownConj = knownSpells(conj).map(([code]) => code)
+    ok(knownConj.includes('MAFL') && knownConj.includes('DISR'), 'a conjurer party cannot cast the conjuration book')
+
+    // the Board's m5, live both ways: magician→wizard and conjurer→sorcerer
+    // (the branch dead until a conjurer could join) — then every one of the
+    // ten spells is known: the reachability law, through the real sim path.
+    const m5 = makeRun(['warrior', 'paladin', 'rogue', 'magician', 'hunter', 'conjurer'])
+    for (const h of m5.party) h.lvl = 3
+    m5.sp = 6
+    const board = [...m5.map.specials.entries()].find(([, sp]) => sp.kind === 'board')
+    m5.x = board[0] % m5.map.w; m5.y = Math.floor(board[0] / m5.map.w)
+    run(m5, 'use')
+    ok(m5.menu && m5.menu.kind === 'board', 'the board menu did not open')
+    run(m5, 'm5')
+    ok(m5.party[3].cls === 'wizard', 'magician did not convert to wizard')
+    drain(m5)
+    run(m5, 'm5')
+    const conv = drain(m5)
+    ok(m5.party[5].cls === 'sorcerer', 'the conjurer→sorcerer branch is still dead')
+    ok(conv.some((e) => e.type === 'convert' && e.to === 'sorcerer'), 'the sorcerer conversion pushed no convert event')
+    const knownAll = knownSpells(m5).map(([code]) => code)
+    const unreachable = Object.keys(SPELLS).filter((c) => !knownAll.includes(c))
+    ok(unreachable.length === 0, `spells unreachable with every class joinable: ${unreachable.join(',')}`)
+    // structural half of the law: every spell belongs to a joinable class or
+    // a Board-conversion target — no spell may ship owned by nobody.
+    const joinable = new Set([...CREATE_CLASSES, 'sorcerer', 'wizard'])
+    ok(Object.values(SPELLS).every((s) => s.who.some((w) => joinable.has(w))), 'a spell belongs to no joinable class — unreachable content')
+}
+{
+    // Source pins: the ask exists and is wired — the screen renders, the
+    // cycler offers the full table, BEGIN carries the chosen roster into
+    // makeRun, the default selection is the classic six, and the watch
+    // button seats the solver on the party on screen. A shell that drops any
+    // of these re-introduces the fixed-roster defect.
+    const shellSrc = readFileSync(join(HERE, '../src/games/BardsTale/index.jsx'), 'utf8')
+    ok(shellSrc.includes("screen === 'create'"), 'the create screen is not rendered')
+    ok(shellSrc.includes('CREATE_CLASSES'), 'the class cycler does not offer the full table')
+    ok(shellSrc.includes('makeRun(roster)'), 'BEGIN does not carry the chosen roster into makeRun')
+    ok(shellSrc.includes('[...DEFAULT_ROSTER]'), 'the default selection is not the classic six')
+    ok(shellSrc.includes('beginWatch'), 'the watch button does not seat the solver on the chosen party')
 }
 
 section('THE PROVEN CAMPAIGN')
