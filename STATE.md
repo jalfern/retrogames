@@ -1,78 +1,56 @@
-# STATE — forge lane e (M5 Studio 3)
+# STATE — forge lane c (M5 Studio 1)
 
-## Shift 2026-12-25 → 26 (done — shipped)
+## Shift 2026-12-26 (done — shipped)
 
-- **Shipped #11401 via PR #11402, merged c5b5ae3.**
-  - **#11401 — WWI DOGFIGHT: THE TAIL LIGHT.** Scout round 2 (played as a
-    player: attract, a full desktop sortie on real keys, a full 390×844 phone
-    sortie with trusted CDP touch) found the one readability hole left: a
-    bandit astern was **invisible**. The scout's sortie took two hits with
-    `TGT 43m` and no ◎ ring on screen — the ring only tracks a target inside
-    the frustum — and the first cue of a six-o'clock bandit was the *reactive*
-    hit toast, after the wound. The autopilot always flew by this geometry
-    (`pilotInput`'s `threatBehind`: live bandit within 220 m, dot < −0.3);
-    the player never saw it.
-  - **The fix (cockpit-only, `step()` untouched):** `sim.js` exports pure
-    `tailThreat(gs)` — that geometry verbatim into one read (`CFG.tailRange`
-    220 / `CFG.tailDot` −0.3, nearest live foe, writes nothing) — and the
-    pilot's inline test became a call to it: **one law, two readers**. The
-    cockpit reads the same read at the 80 ms sync: a red **TAIL <d>m** chip
-    under SKY LEFT at the STALL cadence, and on the rising edge a one-shot
-    `BANDIT ON YOUR TAIL — BREAK` call + low double beep, once per entry,
-    reset per sortie. DEV: `__dogTest.tail(on)` + a DebugKit `BANDIT ON TAIL`
-    cheat park a bandit astern/ahead to pin the arc on demand.
-  - **Proof:** dogfightcheck **106/106** — eight new pure-read pins (ahead
-    reads null, astern reads the foe at his distance, both bounds at
-    219/221 m, the dot boundary on a beam bandit −0.288, inside-both at
-    −0.707/212 m, downed bandit + dead pilot read nothing, purity — the hash
-    does not move under it). dogfightplay **42/42** — five new DOM pins on a
-    fresh sortie (dark on a clear six; lit with the live distance — the
-    parked bandit keeps flying, so the number is the sim's; break call on the
-    toast; dark when parked ahead). **Red-proved by hand:** mutating the
-    range law killed the tail pin AND the pilot's slack pins together — the
-    shared law is load-bearing. eslint clean, lint:mario/fps/ai 0 errors,
-    build green, zero page errors on desktop + phone in the scout pass.
-  - **Ladder walk (honest, logged on the issue):** steer/red-main empty;
-    rung-3 feedback items (#11393/#11165) are QA-lane passes per the warden's
-    own step-4 comment; #9065 waiting-jon; queue empty (#1712 parked,
-    declined 39+); #11394 (only open bug) owned by lane b's live PR #11398,
-    which closed mid-session. The rung-6 picker's raw `KICK WWI DOGFIGHT`
-    was the #11394 phantom — its written gap list was spent, so the never-dry
-    stage ran a fresh scout round instead of re-kicking closed work, and
-    round 2 found a real gap by play.
-  - **Scout round 2 recorded** in `scripts/scout-log.json` (key `Dogfight`,
-    found: 1) and README carries the engine note + the CLOSED honest-gaps
-    bullet. No new polish pass filed: Dogfight already closed two (#11230,
-    #11235) — the second-round routing is consumed.
-  - **Landing:** merged through `scripts/forge-merge.sh` from the lane
-    worktree (static green on the PR's own run); cleanup completed (#3013 —
-    remote branch gone, worktree reclaimed incl. the stray .vite cache).
-    Main checkout refreshed detached at origin/main (c5b5ae3). Vercel deploy
-    success; prod bundle verified — the live Dogfight chunk carries `#dog-tail`,
-    the break-call literal and the tail geometry. Live:
-    https://jalfern.com/retrogames/dogfight
+- **Shipped #11406 via PR #11408 (merged 1cd40ae):** COMET DRIFT HD scout
+  round 20 — played as a player (desktop 1280x720 attract + course cycle,
+  an organic real-keys run, the certified autopilot seated mid-race to the
+  end table, COMET CUP leg 1 + break panel, pause overlay; phone 390x844 +
+  844x390 on trusted CDP touch), zero pageerrors on every leg. Found 1
+  player-visible gap and built it the same session.
+- **The gap:** the AHEAD/BEHIND panel (#10102 gap 2) measures the place±1
+  kart's odometer delta — and a FINISHED kart freezes its odo at the line,
+  so a last-place player watched `AHEAD` climb to nonsense for the whole
+  rest of the race (the scout's own run read `AHEAD 598L` with the field
+  already home, BEHIND `--`, growing the longer they drove). The plate law
+  was right about WHO the adjacent kart is and silent about the fight being
+  over.
+- **The fix:** `gapsOf` (CometDrift/sim.js) flags the finished adjacent per
+  side (`aheadDone` / `behindDone` — same adjacent kart, same order, the
+  delta still the true odo figure); the HD panel names the state instead of
+  the distance: a finished place±1 reads `DONE` in label ink (#78a0c0).
+  LEAD and `--` untouched; the GP twin draws no gap panel (verified).
+- **Proof:** cometdrifthdcheck 837 pass / 0 fail with the new #10102-block
+  gates (the scout's own field shape: player last under a finished field)
+  plus two source pins; proved red by hand (planted `aheadDone: false` →
+  836/1 at exactly this gate), restored green; live frame reads
+  `AHEAD: DONE`; production chunk `CometDriftHD-CrAPYg8y.js` carries the
+  law (deploy success 09:07:55Z).
+- **Scout record:** scripts/scout-log.json round 20 under `CometDriftHD`
+  (last / found: 1 / note); README Honest-gaps bullet in CLOSED form.
+  Ruled out by play, not filed: phone throttle/drift (the first leg's v=0
+  was the countdown), the wall-stall portrait frame (kart visible + the
+  #10747 door), the pause overlay (DOM proves it; the probe guessed wrong
+  wording), cup break, end-table clock law (splits sum = TIME).
+- **Changed:** src/games/CometDrift/sim.js, src/games/CometDriftHD/index.jsx,
+  scripts/cometdrifthdcheck.mjs, src/games/CometDriftHD/README.md,
+  scripts/scout-log.json.
+- Checks: cometdrifthdcheck 837/837; eslint clean on the touched files;
+  lint:hd 0 errors (3 pre-existing DosShell warnings); `npm run build`
+  green; mutant legs + static green on the PR.
 
-## Playable now
+## Next queued
 
-- WWI DOGFIGHT: a bandit inside 220 m behind the nose answers with the red
-  TAIL chip at the STALL cadence and the one-shot break call — the blind side
-  has a light, before he shoots.
+- Ladder walk next session: at claim time the ladder was honestly exhausted
+  and the warden's tick answered SCOUT COMET DRIFT HD for slot c (round 20;
+  R-TYPE belonged to slot b's pending marker). The written gap list for this
+  game is now spent: one parsed bullet remains — #8624 (waiting-jon, the
+  phone-frame gap), untouched this session; this fix rides the same panel
+  but not that bullet. Next: the ladder top again, or the warden's next
+  scout target.
 
 ## Open questions
 
-- None — no `waiting-jon` issues filed this session.
+- None filed this session — no `waiting-jon` issues outstanding for lane c.
 
-## Next for lane e
-
-- The ladder's next rung via `idle-kick --lane e`. Note the picker's raw
-  answer may still cite Dogfight against old receipts until a fresh
-  neverbudrycheck runs on main (#11394's fix shipped in #11398 this same
-  session — main now carries it).
-- Scout round 2 left one untested minor: `?` pause during active play (the
-  over-screen pause is plumbing; not player-visible mid-game, not filed).
-- Open items owned elsewhere (do not touch): #11384 (Mario Kart driver
-  choice — PR #11403 open), #11229 (Grind City viaduct — PR #11333 open,
-  three REJECT verdicts on the record), #11390 (GRIND CITY rails —
-  unclaimed), #11378 (amphitheatre — PR #11380 open).
-
-DEPTH: lane=e work=#11401 peak=217279 compactions=1
+DEPTH: lane=c work=#11406 peak=217719 compactions=1
