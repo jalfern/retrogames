@@ -144,7 +144,12 @@ export const NODES = {
     ],
   },
   towerBase: {
-    pos: [0.9, 1.7, 1.4], yaw: 180, sky: 'interior', amb: 'gears',
+    // #11573 scout round 34 — the arrival pose held the caption's subject out
+    // of frame: the great gear's centre sits 36° above the eye line, past the
+    // half-fov, so turn 0 wore a blank wall with the mechanism's rim cropped
+    // at the top. A +0.22 rad pitch brings the gear (and the climb ladder's
+    // head) into the arrival frame without moving a single mesh.
+    pos: [0.9, 1.7, 1.4], yaw: 180, sky: 'interior', amb: 'gears', pitch: 0.22,
     caption: 'Inside the clock tower — a great brass mechanism',
     expect: ['towerGear'],
     spots: [

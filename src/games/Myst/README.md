@@ -391,6 +391,41 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #34, #11573, slot a, 2026-12-26): found: 1
+
+Played as a player on desktop (1280×720, real keys, real mouse) and phone
+(390×844, real touch): a settled arrival-frame tour of all 28 nodes, four
+probe legs watched for pageerrors — zero on every one — and the three rooms
+the eye flags read at full resolution beside the cabin, the room #8774
+already taught. Ruled out on this leg, not gaps: the audio (every action is
+synthesized in `sound.js`; the `unlock()` calls are only the autoplay path);
+the puzzle clues (safe numbers in words, the wheel's star pattern, the stone
+alignment's prose — all solvable from the frame); the phone pad (the d-pad,
+↺ and USE render per #10658 — an earlier probe's selector miss, not a gap);
+and the swiftshader frame rates on the phone leg (a CPU rasterizer, not a
+phone's GPU — desktop holds 60 fps on every frame).
+
+1. **The drums wore the sky as their wall.** The clock tower's arrival frame
+    promises "a great brass mechanism" and delivered a blank wall under a
+    storm-like smear with the mechanism's rim cropped at the top edge: the
+    BackSide shell is real and lit (round 14's ray named it — the #9823
+    note), but its grain was one full UV of freq-2 stone noise stretched
+    around ~17 m of drum, smearing into cloud-like blobs — the #8774 law
+    (the cabin's planks) unlearned in the drums — and the great gear's centre
+    sits 36° above the eye line, past the half-fov, so the caption's subject
+    was out of frame by construction. The belfry drum above it and Selenitic's
+    throne hall wore the same stretched stone (the hall's 13 m walls streaked
+    vertically, its floor a smooth pool). **SHIPPED (#11573, scout round 34,
+    slot a)**: the three rooms' shells, floors and walls wear cloned stone
+    tiled at masonry scale (nine architecture surfaces tagged `stoneTile`),
+    and towerBase carries a +0.22 rad pitch so the arrival frame answers its
+    own caption — the meshed gears in frame against tiled stone, the climb
+    ladder's head with them. Verified: `mystcheck` 1249/0, `mystviewcheck`
+    132/132 with the new tiling law (every `stoneTile` mesh wears repeat ≥ 2,
+    census of nine) proved red by hand before the fix — 0 tiled surfaces,
+    131/132 — and green after; before/after arrival pairs at 1280×720 for all
+    three rooms; zero pageerrors on both form factors after.
+
 Scout notes (SCOUT MYST rotation #33, #11440, slot b, 2026-12-26): found: 1
 
 Played as a player on desktop (1280×720, real keys and real mouse) and phone

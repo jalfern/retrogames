@@ -1644,6 +1644,22 @@ const MystGame = () => {
           scene.fog.color.copy(fogC); scene.fog.near = fogN; scene.fog.far = fogF
           return out
         },
+        // #11573 scout round 34 — the tiling law's eyes: every architecture
+        // stone surface (userData.stoneTile) wears a cloned map tiled at
+        // masonry scale. A repeat of 1 on one is the smeared-stone bug's
+        // signature — stoneD is freq-2 noise, and one full UV stretched over
+        // a 17 m drum smears into cloud-like blobs (the #8774 law, which the
+        // cabin's planks already learned).
+        stoneTiles: () => {
+          let n = 0, min = 99
+          scene.traverse((o) => {
+            if (!o.isMesh || !o.userData.stoneTile) return
+            n++
+            const r = o.material.map && o.material.map.repeat
+            if (r) min = Math.min(min, r.x, r.y)
+          })
+          return { n, min }
+        },
         // #10243 — the motion census, as a gate: hash each view's arrival frame
         // at two world instants (the round-20 scout's t+1.3s / t+3.6s law) — a
         // view whose two hashes match wears no living mechanism. The anim law
