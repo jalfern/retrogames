@@ -142,14 +142,14 @@ every leg. Four things a player would notice:
   other two melodies are not documented in the sources this repo holds, and
   inventing melodies would not be the cart — the bullet stays honest until
   somebody pins what MUSIC-2 and MUSIC-3 actually are.
-- **The phone cannot reach the cartridge setup.** B-TYPE, LEVEL, HEIGHT and
-  HEART are keyboard-only (B opens GAME TYPE, arrows walk it, A toggles
-  HEART); any tap on the attract starts A-TYPE at level 0, while the attract
-  cycles "PRESS B FOR TYPE / LEVEL / HEIGHT" and "0-9 PICKS THE START LEVEL"
-  — keys a phone does not have. The setup screens' own fat tap buttons (#4267)
-  work once you are inside; there is no tap door in. A player on a phone
-  never sees half the cartridge. Open for the next round — the CCW turn took
-  this session's ship; the phone door is the ladder's next rung.
+- **SHIPPED (#11482, stage 1)** — the phone door. The attract wears a SETUP
+  pill beside WATCH (the #4267 thumb law: 44pt, stopPropagation so the
+  any-tap A-start stays), and it fires the SAME KeyB the keyboard sends — one
+  path, no drift. Both setup screens wear a BACK tap target over a drawn
+  ◀ BACK label in the menu's own 3x5 language, riding the same menuBack the
+  B/Escape keys use, so a phone can get in and back out. The attract hint now
+  names both doors ("B OR TAP SETUP"). tetrischeck pins the doors and carries
+  two mutants; a tap on empty attract still starts A-TYPE at level 0.
 
 ## Known gaps / next round
 
