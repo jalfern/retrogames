@@ -3897,8 +3897,11 @@ function runWorld(gs, pad, frozen, pad2) {
                 if (pd.state === 'fly') {
                     gs.events.push('strain') // #2823: the refusal grunts (shell throttles the cadence)
                     gs.events.push('podbounce') // #11410: the plate's answer, a duller knock
-                    if ((pd.vx ?? POD.launch) >= 0) { pd.x = e.x - POD.rad; pd.vx = -POD.bounce }
+                    const hitFace = (pd.vx ?? POD.launch) >= 0 // #11436: which plate face the shell met
+                    const hitSp = Math.abs(pd.vx ?? POD.launch) // #11436: impact speed — the knock scales to it
+                    if (hitFace) { pd.x = e.x - POD.rad; pd.vx = -POD.bounce }
                     else { pd.x = e.x + e.len + POD.rad; pd.vx = POD.bounce }
+                    gs.lastBounce = { x: hitFace ? e.x : e.x + e.len, y: pd.y, sp: hitSp } // #11436: the clamp point — the draw layer spends it for the visible knock
                 } else if (pd.state === 'return') {
                     gs.events.push('strain'); pd.x = e.x - POD.rad // return: held at the plate, as before
                 }
@@ -5289,8 +5292,11 @@ function runWing(gs, pad2, frozen) {
                 if (pd.y <= e.y0 - 4 || pd.y >= e.y1 + 4) continue
                 if (pd.state === 'fly') {
                     gs.events.push('strain'); gs.events.push('podbounce')
-                    if ((pd.vx ?? POD.launch) >= 0) { pd.x = e.x - POD.rad; pd.vx = -POD.bounce }
+                    const hitFace = (pd.vx ?? POD.launch) >= 0 // #11436: which plate face the shell met
+                    const hitSp = Math.abs(pd.vx ?? POD.launch) // #11436: impact speed — the knock scales to it
+                    if (hitFace) { pd.x = e.x - POD.rad; pd.vx = -POD.bounce }
                     else { pd.x = e.x + e.len + POD.rad; pd.vx = POD.bounce }
+                    gs.lastBounce = { x: hitFace ? e.x : e.x + e.len, y: pd.y, sp: hitSp } // #11436: the clamp point — the draw layer spends it for the visible knock
                 } else if (pd.state === 'return') {
                     gs.events.push('strain'); pd.x = e.x - POD.rad // held at the plate, as before
                 }
