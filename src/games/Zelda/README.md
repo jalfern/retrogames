@@ -191,7 +191,7 @@ player-visible gaps; the top one was **built the same session**.
   zeldacheck §1b pins the mirror-pair contract for every overworld edge (A→B
   in direction d ⇒ B's opposite edge says `.to === A`) — the §1 span check
   alone could prove a return edge existed, never that it pointed back.
-- **No items beyond sword, bombs, keys, bow and arrows.** No candle, raft,
+- **No items beyond sword, bombs, keys, bow, arrows and candle.** No raft,
   recorder, ladder or boomerang; keys are the small key only (#11282) — no
   big key, no master key, and Level 1's second hall is still gated by the
   push-block switch alone.
@@ -227,6 +227,27 @@ player-visible gaps; the top one was **built the same session**.
     trade, refused trades, fire/hold/hold-fire, wall-vs-edge death, the
     damage math, the three-arrow boss kill, the hash) and §6b pins the
     spoken "80 RUPEES" sign to the price the sim charges.
+  - ~~No candle.~~ — **CLOSED (#11245):** the blue candle exists. The
+    merchant sells it as the third trade in the same sequence — 60 rupees,
+    the original's price, the spoken sign pinned to the charged price (§14c).
+    V/CANDLE — the pad's fourth action — throws its flame: ONE per screen
+    (reset by every screen change, the blue candle's exact law), 1 damage
+    like the wooden sword, walls stop it, one enemy per flame, and — the
+    recorded arrow law — it never hurts Link. The flame eats the West
+    Forest's one burnable tree (tile `Y` at (2,2), the tile the old rupee
+    used to hide under, #11270): the burnt spot is open ground and walking
+    on it opens a staircase to a hidden heart container (CAVE_HEART) — the
+    original's burnt-bush stairs, H4's container room. The graph's `burn`
+    edge is locked like the `crack`, so the planner never routes through
+    it: optional content, the same law as the key annex and the bow.
+    zeldacheck §14 proves the whole loop headless (third trade + refusal,
+    one-flame-per-screen + the wipe reset, the burn, the staircase, the
+    container's +2, the 1-damage math, the hash). The candle work also
+    unsealed a day-one map bug: WEST FOREST's south gate (col 6) had a
+    rock at (6,9) directly above it since the first commit — the mirror
+    edge §1b pairs existed but no one could walk it. The rock is gone;
+    §14(e) walks the edge for real, so the gate can never silently seal
+    again.
 - ~~No music.~~ — **CLOSED (#11245 gap 6):** two ORIGINAL beds composed for
   this build now play through AudioController's MUSIC table — a pastoral
   A-minor overworld wander (step 0.15) for the surface and the safe caves,

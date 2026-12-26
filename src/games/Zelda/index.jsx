@@ -172,6 +172,15 @@ function drawTile(ctx, ch, x, y, kind, t, c, r, scr, g) {
     }
     if (ch === 'C') drawCave(ctx, x, y, c, r, scr) // #8839 item 5 art pass
     if (ch === '#') drawTree(ctx, x, y, c, r)      // #8881: the legend's tree, not stone
+    // #11245: the burnable tree — a tree until the candle's flame eats it,
+    // then a black staircase spot (the original's burnt-bush stairs). It
+    // looks exactly like the forest's other trees: the original's bushes gave
+    // no hint either, and the flame only ever eats this one.
+    if (ch === 'Y' && !(g && g.flags.burnt)) drawTree(ctx, x, y, c, r)
+    if (ch === 'Y' && g && g.flags.burnt) {
+        ctx.fillStyle = '#000'; ctx.fillRect(x + 3, y + 4, 10, 10)
+        ctx.fillStyle = '#783818'; ctx.fillRect(x + 3, y + 5, 10, 2); ctx.fillRect(x + 4, y + 8, 8, 2); ctx.fillRect(x + 5, y + 11, 6, 2)
+    }
     const w = NES[ch]
     if (w) {
         if (ch === 'R') drawBrick(ctx, x, y, c, r)
@@ -564,6 +573,14 @@ function drawItem(ctx, it, t) {
 }
 
 function drawShot(ctx, q) {
+    if (q.kind === 'flame') {
+        // #11245: the candle's flame — a chunky two-tone tongue that flickers
+        // with its own remaining life. The original's fire idiom: blocky, not
+        // a particle system.
+        ctx.fillStyle = '#f85800'; ctx.fillRect(q.x - 4, q.y - 4, 8, 8)
+        ctx.fillStyle = '#f8d800'; ctx.fillRect(q.x - 2, q.y - 3 + (q.life % 2), 4, 5)
+        return
+    }
     if (q.kind === 'arrow') {
         // #11245: the arrow — shaft, steel head, pale fletching, rotated to
         // its flight. The original's projectile idiom: chunky 2px strokes.
@@ -813,6 +830,12 @@ function drawHud(ctx, s) {
         // progression item wins the slot, the bow still reads on the bar.
         drawBowIcon(ctx, 134, 49)
         ctx.fillStyle = '#f8f8f8'; ctx.fillText('BOW', 144, 55)
+    } else if (s.flags.candle) {
+        // #11245: the blue candle joins the slot chain — a two-tone flame, the
+        // same idiom the flying flame wears. Original to this game.
+        ctx.fillStyle = '#f85800'; ctx.fillRect(134, 49, 6, 7)
+        ctx.fillStyle = '#f8d800'; ctx.fillRect(135, 50 + ((s.tick >> 4) % 2), 4, 4)
+        ctx.fillStyle = '#f8f8f8'; ctx.fillText('CANDLE', 144, 55)
     } else {
         ctx.fillStyle = '#a0a0a0'; ctx.fillText('NO ITEMS', 134, 55)
     }
@@ -868,6 +891,8 @@ export default function Zelda() {
                 if (ev.e === 'give') audioController.playSweep(523, 1046, 0.3, 'square', 0.09)
                 if (ev.e === 'buy') audioController.playTone(990, 0.08, 'square', 0.08)
                 if (ev.e === 'buyfail') audioController.playTone(110, 0.09, 'square', 0.06) // #6981: duller and heavier than `empty` — the merchant's no, not a whiff
+                if (ev.e === 'candle') audioController.playSweep(220, 660, 0.12, 'sawtooth', 0.07) // #11245: the candle strikes — a rising whoosh, fire waking up
+                if (ev.e === 'burn') audioController.playNoise(0.25, 0.16) // #11245: the tree eats the flame — a dry crackle, then the staircase is history
                 if (ev.e === 'ehit') audioController.playTone(196, 0.03, 'square', 0.035) // #6981: short tick — the sword connected, not a kill
                 if (ev.e === 'pot') audioController.playNoise(0.06, 0.1) // #6981: ceramic snap
                 if (ev.e === 'bomb') audioController.playTone(85, 0.1, 'triangle', 0.09) // #6981: the drop thud; `boom` is the blast
@@ -897,7 +922,7 @@ export default function Zelda() {
                 if (st.screen === 'play') {
                     const s = keys
                     const before = g.events.length
-                    let inp = { u: !!s.ArrowUp, d: !!s.ArrowDown, l: !!s.ArrowLeft, r: !!s.ArrowRight, a: !!s.KeyZ || !!s.Space, b: !!s.KeyX || !!s.KeyB, c: !!s.KeyC } // #11245: C is the bow's face button
+                    let inp = { u: !!s.ArrowUp, d: !!s.ArrowDown, l: !!s.ArrowLeft, r: !!s.ArrowRight, a: !!s.KeyZ || !!s.Space, b: !!s.KeyX || !!s.KeyB, c: !!s.KeyC, e: !!s.KeyV } // #11245: C is the bow's face button; #11245: E (KeyV) is the candle's — the fourth pad action
                     if (watchingRef.current && watcher) {
                         if (watcher.done()) { // #1637 the guide ran out of proven route — honest handback
                             watchingRef.current = false; setWatching(false); watcher = null; playWatchStop()
@@ -1059,7 +1084,7 @@ export default function Zelda() {
         window.__zeldaTest = { game: () => gameRef.current, screen: () => stateRef.current.screen, paused: () => pausedRef.current, keys, press: (k) => { keys[k] = true; setTimeout(() => { keys[k] = false }, 120) } }
         window.__zeldaTest.watching = () => watchingRef.current // #1637 WATCH probes
         window.__zeldaTest.watchSfx = watchSfxLog
-        window.__zeldaTest.probe = () => ({ tick: g.tick, px: g.px, py: g.py, scr: g.scr, screen: stateRef.current.screen, end: g.end, rupees: g.rupees, keys: g.keys, keyDoor: g.flags.keyDoor, bow: g.flags.bow, arrows: g.flags.arrows, items: g.items.map((i) => i.kind), swings: g.ledger.swings, kills: Object.values(g.ledger.kills).reduce((n, v) => n + v, 0) }) // #11282: keys + the key door join the probe; #11245: the bow + arrows join
+        window.__zeldaTest.probe = () => ({ tick: g.tick, px: g.px, py: g.py, scr: g.scr, screen: stateRef.current.screen, end: g.end, rupees: g.rupees, keys: g.keys, keyDoor: g.flags.keyDoor, bow: g.flags.bow, arrows: g.flags.arrows, candle: g.flags.candle, burnt: g.flags.burnt, items: g.items.map((i) => i.kind), swings: g.ledger.swings, kills: Object.values(g.ledger.kills).reduce((n, v) => n + v, 0) }) // #11282: keys + the key door join the probe; #11245: the bow + arrows join; #11245: the candle + the burnt tree join
         window.__zeldaTest.demo = () => ({ tick: demoG.tick, scr: demoG.scr, end: demoG.end, px: demoG.px, py: demoG.py }) // #11245 gap 7: the attract demo's own clock
         // #1473: production-safe feedback state, every build. Zelda's sim (sim.js/
         // world.js) is audited zero-Math.random — every screen, enemy script and
@@ -1104,7 +1129,7 @@ export default function Zelda() {
                     <AttractWatchButton />
                 </div>
             )}
-            <VirtualControls visible={screen === 'play' && !paused} thirdAction={{ label: 'ARROW', code: 'KeyC' }} /> {/* #11245: the bow's face button — C fires an arrow (rupee per shot) */}
+            <VirtualControls visible={screen === 'play' && !paused} thirdAction={{ label: 'ARROW', code: 'KeyC' }} fourthAction={{ label: 'CANDLE', code: 'KeyV' }} /> {/* #11245: the bow's face button — C fires an arrow (rupee per shot); #11245: the candle — V throws the one flame per screen */}
             {paused && <PauseOverlay game={GAMES.find((x) => x.label === 'ZELDA')} onResume={() => { pausedRef.current = false; setPaused(false) }} />}
         </div>
     )
