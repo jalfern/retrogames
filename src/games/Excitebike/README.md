@@ -195,11 +195,25 @@ faster heat.
   grammar, the autopilot riding a three-kind draft) + 4 mutants, and driven
   live: stone face + knock-back, HEAT gauge climbing inside the flames, the
   sheen, the whole strip on pixels.
-- **SCOUT ROUND 1 — the phone splash header stacks the game name three times.**
-  At 390×844 the app footer line, the red wordmark and the grey subtitle land
-  in one ~60 px band and read as duplicated text ("EXCITEBIKE" twice in a
-  row); desktop keeps the name once. A readability problem at phone size, not
-  a mechanics one.
+- **CLOSED by #11395 (2026-12-26) + #11416 (2026-12-26):** SCOUT ROUND 1 —
+  **the phone splash header stacks the game name three times.** At 390×844 the
+  app footer line, the red wordmark and the grey subtitle landed in one ~60 px
+  band and read as duplicated text ("EXCITEBIKE" twice in a row); desktop kept
+  the name once. #11395 landed the name law: on padBand phones the shell top
+  band already carries the game name, so the splash drops its wordmark and the
+  TRACKS/SELECTION header drops below the band (8 px clear of the measured 52 px
+  band), desktop byte-identical. The residual the scout left behind shipped with
+  **#11416**: the header's help lines mis-fit at phone widths — the rides line
+  wrapped with "SELECTION" orphaned flush left at x=0 (the roster container is
+  `items-center` with no `text-center`, so a line whose box clamps to the
+  viewport hugged the edge), and the sel line ran edge-to-edge at 390 (3..387)
+  clipping at 375. Landed: `text-center` on the roster container so a clamped
+  line wraps centered, and the two longest lines (sel + rides) wear the #2632
+  two-form compact below `sm` so they fit 375. Proven by the exciteplay #11416
+  law — every splash header/help line ROW (fragments grouped by visual line: a
+  JSX `{expr} · M` row is two text nodes on one row) inset ≥2 px from each edge
+  and centered within 3 px, at 390×844 AND 375×667 on real coarse-pointer
+  pages — 173/173 with every desktop pin untouched.
 
 - **CLOSED by #2457:** the lane axis landed — ←/→ steer a continuous lateral
   line, every contact law is same-line gated (crossing a body on another
