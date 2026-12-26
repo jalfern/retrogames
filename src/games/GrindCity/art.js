@@ -6947,16 +6947,34 @@ export function buildCity(scene) {
         // as a gray band with a wire under it. The hoist block, the cable
         // (0.09 r) and the spreader (4.6 m, a real twist-lock bar's
         // silhouette) now carry freight-scale volume, and the swung box is
-        // a 20-ft module (4.4 × 1.4 × 2.3) in the sea-blue freight hue —
-        // NOT the oxide red: the lens subject probe's shirt-red window
-        // (r>140 g<80 b<80, #10565) must never see a hung container as the
-        // skater. The box hangs from the spreader with its base at y ≈ 2.4,
-        // clear of the ballast and of every ridden surface (the #8858 kit
-        // law's own margin); nothing in the hang rises over 6.355.
+        // a 20-ft module (4.4 × 1.4 × 2.3) — increment 4 hangs it in
+        // freight YELLOW (0xd9a520, see below), not the oxide red: the
+        // #10565 subject probe's shirt-red window (r>140 g<80 b<80) must
+        // never see a hung container as the skater. The box hangs from the
+        // spreader with its base at y ≈ 2.4, clear of the ballast and of
+        // every ridden surface (the #8858 kit law's own margin); nothing in
+        // the hang rises over 6.355.
+        // #11331 increment 4 — THE HANG READS AT SEAT DISTANCE: the ray probe
+        // from the drop-in camera (292.5, 7.7, -41.7) to the hang is CLEAR
+        // (first hit d 49.5 = the spreader itself, then cable, then the box),
+        // so the mass was never occluded and never off-axis — it was grey
+        // steel on the grey fog horizon: no contrast, no read. Two moves,
+        // both presentation: the trolley rides one span nearer the drop-in's
+        // face (TZ 4 -> 0, still mid-span, still inside the frame's left
+        // third for the first two seconds), and the swung box wears freight
+        // YELLOW (0xd9a520) — a signal hue that survives the harbour haze
+        // where sea-blue merged into it — with the cable, spreader and rib
+        // kept dark for the silhouette line. The yellow is far outside the
+        // #10565 subject probe's shirt-red window (r>140 g<80 b<80: g 165
+        // fails it), so the census never sees the hung box as the skater.
         // Presentation only — the sim never sees any of it.
-        const TX = 312, TZ = 4
+        const TX = 312, TZ = 0
         const beamUnder = 6.3 - RAIL_R            // the beam's own underside
         const steel = (hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55, metalness: 0.55 })
+        // the hung box's hue: freight yellow in painted steel (low metalness)
+        // — the signal hue that survives the harbour haze where grey steel
+        // and sea-blue both merged into the fog horizon (#11331 increment 4).
+        const hungHue = new THREE.MeshStandardMaterial({ color: 0xd9a520, roughness: 0.62, metalness: 0.18 })
         const frame = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 1.1), steel(0x6a727c))
         frame.position.set(TX, beamUnder - 0.08, TZ)
         const cheekL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.55, 0.9), steel(0x59616b))
@@ -6969,7 +6987,7 @@ export function buildCity(scene) {
         cable.position.set(TX, beamUnder - 1.75, TZ)
         const spreader = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.26, 0.62), steel(0x606872))
         spreader.position.set(TX, beamUnder - 2.3, TZ)
-        const swung = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.4, 2.3), freightMats[1])
+        const swung = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.4, 2.3), hungHue)
         swung.position.set(TX, beamUnder - 3.1, TZ)
         const swungRib = new THREE.Mesh(new THREE.BoxGeometry(4.44, 0.16, 2.34), steel(0x3a4046))
         swungRib.position.set(TX, beamUnder - 2.5, TZ)
