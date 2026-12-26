@@ -792,6 +792,45 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #36, #11592, slot e, 2026-12-26): played
+as a player on two live legs and held the frame against the cabinet. Desktop
+(1280x720, real keys): a ~4 s attract dwell (tick 51→291) over the living
+colony, then a ~200 s organic run — the opening pocket's deaths (#7982,
+intentional), LEG 2 at tick 2574, score 41,350 at the run's end, three
+continue windows taken by real keys and the purse refilled each time, the CPU
+wing carrying the sheet through lives 0 (#2980's both-seat law), zero
+pageerrors. Phone (390x844, trusted CDP touch): the ROTATE YOUR PHONE card
+answering to the first tap, the pad's chips dumped live (WEAR/THROW/BOMB row,
+the POD/FIRE action zone, the PAD·D-PAD toggle), FIRE taps + d-pad holds +
+pod/wear/bomb/throw taps, played through real deaths to LEG 2 (score 22,000)
+and one continue tap, zero pageerrors. Both sizes read clean at play distance:
+the STAGE banners, the HUD row, the VULCAN chip and the B dots legible, the
+pad's chips big under the thumb.
+The audit's signal, and its refutation: **the gear row never moved in either
+leg** (`weapon=vulcan, pod=none, bits=0` on every state line, capsules
+visibly drifting), and an 8,000-tick held-fire sim-core probe read 29
+capsule spills from broken crawler armour (#11466's spill, live in play)
+with 11 taken — every one attributed to the CPU wing, the close-approach
+samples lining each capsule's y up against the WING's y, never the ship's.
+That read like the #2841 chase stealing the player's loot (the wing dives
+when STRICTLY nearer, and its lane AI re-lanes onto loot lanes more often
+than a playing human sits in one). Three measurements killed it. An A/B of
+the chase law (a courtesy margin widening the tie to the ship) moved ship
+pickups ZERO — 5 gear changes for the ship under both laws, the margin only
+shuffled wing dives: a dressed-up no-op, reverted. Per-capsule attribution
+at the ship-column crossing: the ship caught 100% of the capsules that
+crossed its column while ALIVE (2/2), and every "lost" capsule had crossed
+while the ship was down — the wing-carry windows of #2980's law, where no
+seat-one hull exists to catch anything, which is the cabinet's own rule. And
+the tell was in the drivers all along: neither leg's pad ever steered toward
+a capsule (the desktop driver sought `capsules`, a field the snapshot never
+carried; the organic pad only swept vertically), so the runs measured a
+player who ignores loot and concluded the loot was unreachable. A player
+who chases closes the loop — the gear bar moves. Found: 0. The lesson is
+the probe's: a driver that does not play the loop makes a faithful loop look
+broken — measure the reward loop with input that actually chases, and A/B
+any fix before believing the story that motivated it.
+
 Scout notes (SCOUT R-TYPE rotation #35, #11466, slot e, 2026-12-26): played
 as a player on two live legs and held the frame against the cabinet. Desktop
 (1280x720, real keys): a ~4 s attract dwell (tick 0→239) over the living
