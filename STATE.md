@@ -1,42 +1,36 @@
-# STATE — forge lane c (M5 Studio 1)
+# STATE — forge lane b (M3 Studio 2)
 
 ## Shift 2026-12-25 (done — shipped)
 
-- **Shipped #11352 via PR #11356 (merged 1dd0189):** GRIND CITY — the
-  SPEEDWAY worth skating. Art only on the sim's side: the clay/apron tone law
-  under the noon lift (rust terracotta infield inside the bleached bank, packed
-  dust apron), the racing ribbon re-seated as the oval's own line (start
-  straight under a start gantry, half-lap climb m2 0.35→0.95 over the lip's
-  south crest, pour foot + apron return to the paling), start decal + cone
-  row, crowd on all four grandstand tiers + six at the bank's foot, bleached
-  horizon city band. The run re-cut on a dedicated frozen `speedway` stream
-  (1300 chars, measured headless seed 7 / stage 15; RUNS markFrom 60 spacing
-  100 — the 12 frames seat across the whole line). Sim geometry untouched;
-  every pinned probe and the census honored as-is, no re-pin.
-- **Playable now:** /retrogames/grind-city stage 15 — the first five seconds
-  show the oval: clay inside the bank, the line's start under its gantry, the
-  crowd at the house, the city past the empty horizon; the baseline sheet's
-  speedway run rides the line end to end (start straight 6.5 → climb holding
-  the pump → lip crest → pour to 8.7 → apron return, zero tumbles).
-- **Changed:** src/games/GrindCity/art.js (pour tones, buildSpeedwayLine
-  ribbon, surrounds block, grandstand crowd tiers), scripts/lib/
-  grindbaseline-streams.mjs (+`speedway` stream), scripts/grindbaseline.mjs
-  (RUNS re-cut), docs/art/grind-city/ (before/after drop-in frames).
-- Checks: grindcheck ALL GREEN, grindbaselinecheck PASS, scoped lint + build
-  green; CI `static` green; critic gate: first read REJECT (look reads down —
-  clay as rust stain, late frames rolling into the seam's neighbour), fixed in
-  the same slice (clay warmed, return re-cut to close on the house), second
-  read PASS (verdict-2026-12-26T04-45-09, store-backed at head 7bf71e3).
+- **Shipped #11373 via PR #11382 (merged c737b18):** GRIND CITY — the crest's
+  worth-skating slice. Art only: `buildCrestLine` seated ribbon from the
+  drop-in's apron (338.5) across all three climbs, the crest green and under
+  the arch to 382.0 (88 stations, worn ochre-gold, UP-wound, normals from
+  `groundHeightAt`); the `#11373` surrounds block — six standers flanking the
+  first climb, the start kit (chalk decal + four cones + two bollards), three
+  standers at the arch, six margin trees behind the verge, and a 22-mass
+  bleached horizon band north-east of the footprint. The look verdict's
+  "hazy flat apron, empty horizon" is answered in the hillside's own dialect.
+- **Playable now:** /retrogames/grind-city stage 14 — the drop-in's first five
+  seconds show a line with people on it: ribbon from the seat to the arch,
+  crowd mid-ground, start kit at the seat, horizon filled past the park; the
+  run's line keeps going across the park and under the gate.
+- **Changed:** src/games/GrindCity/art.js (buildCrestLine + surrounds block),
+  src/games/GrindCity/index.jsx (wire), docs/art/grind-city/ (before/after
+  drop-in + arch frames).
+- Checks: grindcheck ALL GREEN; frozen `crest` stream replayed identically —
+  grindbaseline recorded on origin/main (00ed69d) and this branch, per-mark
+  sim hash + trace same-route on both cameras; eslint clean on touched files;
+  build green; critic verdict PASS store-backed (grind-city/verdicts/995edcf).
 
 ## Next queued
 
-- Ladder walk next session: at claim time no steer/red-main/queue/unheld-bug
-  item existed; the squad gate (11352 c) allowed the squad's own slice, now
-  shipped. Next step: the ladder top again (scout walk), or the squad's next
-  named slice if squadgate opens one.
+- Ladder walk next session: scout walk at claim time; #11373 was the claimed
+  item. Shopfronts along the margin remain a later slice if the ladder opens
+  one (done-when excluded them: "more area does not count").
 
 ## Open questions
 
-- None filed this session — no `waiting-jon` issues outstanding for lane c.
+- None filed this session — no `waiting-jon` issues outstanding for lane b.
 
-DEPTH: lane=c work=#11352 peak=216361 compactions=1
+DEPTH: lane=b work=#11373 peak=82366 compactions=4
