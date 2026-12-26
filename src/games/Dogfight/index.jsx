@@ -719,6 +719,19 @@ const DogfightGame = () => {
     const [screen, setScreen] = useState('attract')
     const [paused, setPaused] = useState(false)
     const [end, setEnd] = useState(null)
+    // #11230 gap 2: at phone portrait (390x844) the HUD row overflowed — the
+    // mission box clipped off the right edge, the BELT and FUEL boxes sat on
+    // top of each other, and the WATCH pill covered the FUEL box. Below 640px
+    // the columns go compact: dials 64px, the mission box wraps to its own
+    // row, and the right column drops below the pill band (pill bottom 7.5rem
+    // plus the 8rem watch toast) so nothing clips and nothing overlaps.
+    const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 640px)').matches)
+    useEffect(() => {
+        const mq = window.matchMedia('(max-width: 640px)')
+        const on = () => setCompact(mq.matches)
+        mq.addEventListener('change', on)
+        return () => mq.removeEventListener('change', on)
+    }, [])
     const [watching, setWatching] = useState(false) // #1637 WATCH: dogfightcheck's pilot flies the scout
     const watchingRef = useRef(false)
     const screenRef = useRef('attract')
@@ -1437,14 +1450,14 @@ const DogfightGame = () => {
             <div ref={stageRef} className="absolute inset-0" />
 
             <div className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
-                <div className="absolute left-3 flex items-start gap-4 text-amber-50 font-mono" style={{ top: 'calc(6.5rem + var(--sat, 0px))' }}>
+                <div data-hud="left" className={`absolute left-3 flex items-start text-amber-50 font-mono ${compact ? 'flex-wrap gap-2' : 'gap-4'}`} style={{ top: 'calc(6.5rem + var(--sat, 0px))' }}>
                     <div className="bg-black/40 border border-amber-200/30 rounded px-2 py-1 text-center">
-                        <canvas data-dial="asi" ref={setHud('asiDial')} className="block" style={{ width: '96px', height: '96px' }} />
+                        <canvas data-dial="asi" ref={setHud('asiDial')} className="block" style={{ width: compact ? '64px' : '96px', height: compact ? '64px' : '96px' }} />
                         <div className="text-[9px] tracking-widest opacity-70 mt-0.5">AIRSPEED kt</div>
                         <div id="dog-asi" ref={setHud('asi')} className="text-lg font-bold text-amber-200 leading-5">0</div>
                     </div>
                     <div className="bg-black/40 border border-amber-200/30 rounded px-2 py-1 text-center">
-                        <canvas data-dial="alt" ref={setHud('altDial')} className="block" style={{ width: '96px', height: '96px' }} />
+                        <canvas data-dial="alt" ref={setHud('altDial')} className="block" style={{ width: compact ? '64px' : '96px', height: compact ? '64px' : '96px' }} />
                         <div className="text-[9px] tracking-widest opacity-70 mt-0.5">ALT m</div>
                         <div id="dog-alt" ref={setHud('alt')} className="text-lg font-bold text-sky-200 leading-5">0</div>
                         <div ref={setHud('bank')} className="text-base leading-5" style={{ transform: 'rotate(0deg)' }}>◹</div>
@@ -1465,12 +1478,17 @@ const DogfightGame = () => {
                             <div ref={setHud('thr')} className="w-full bg-orange-400" style={{ height: '85%' }} />
                         </div>
                     </div>
-                    <div>
+                    <div className={compact ? 'basis-full [&>div]:w-fit' : ''}>
                         <div ref={setHud('mission')} className="bg-black/40 border border-amber-200/30 rounded px-2 py-1 text-[10px] tracking-widest text-amber-100">DAWN PATROL</div>
                         <div className="mt-1 bg-black/40 border border-amber-200/30 rounded px-2 py-1 text-[10px] text-amber-100">TGT <span ref={setHud('tgt')}>—</span> · <span ref={setHud('hp')} className="text-red-300">✚✚✚✚</span></div>
                     </div>
                 </div>
-                <div className="absolute right-3 flex flex-col gap-1 text-amber-50 font-mono" style={{ top: 'calc(6.5rem + var(--sat, 0px))' }}>
+                {/* #11230 gap 2: the column sits below the WATCH pill band
+                    (pill 76-120) AND the watch-toast band (128-~164 wrapped
+                    on a phone), so the FUEL box is never the thing hidden
+                    under chrome — on desktop that clip predated the phone
+                    report and dogfightplay now pins both viewports. */}
+                <div data-hud="right" className="absolute right-3 flex flex-col gap-1 text-amber-50 font-mono" style={{ top: compact ? 'calc(11rem + var(--sat, 0px))' : 'calc(10rem + var(--sat, 0px))' }}>
                     <div className="bg-black/40 border border-amber-200/30 rounded px-2 py-1 text-center">
                         <div className="text-[9px] tracking-widest opacity-70">FUEL s</div>
                         <div ref={setHud('clock')} className="text-2xl font-bold">170</div>
