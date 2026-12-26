@@ -237,6 +237,10 @@ const BlobBattleGame = () => {
                 } else if (e.t === 'garbage') {
                     audioController.playNoise(0.12, 0.22)
                     shake = 10
+                } else if (e.t === 'chip') {
+                    // the defender's dig: a dry crunch under the pop's rise —
+                    // grey coming off the well reads as relief, not impact
+                    audioController.playNoise(0.04, 0.1)
                 } else if (e.t === 'topout') {
                     audioController.playNoise(0.3, 0.25)
                     flash = 20

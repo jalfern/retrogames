@@ -550,5 +550,57 @@ console.log('#11166 — round 2: the NEXT previews ride lit plates, the well flo
         'the well floor pools dark in the stage dither language (#11166 item 2)')
 }
 
+console.log('the chip rule (#11522 scout round 1) — the 1991 cabinet\'s ojama: garbage adjacent to a pop comes off')
+{
+    // Scenario A — two garbage rows on the floor (one hole), a floating 5-group
+    // of color 1 directly above them; a hard drop locks the pair into the group.
+    // The original's rule: grey orthogonally adjacent to the popping group chips
+    // away with it, the rest of the row stands. Chips score nothing and send
+    // nothing — the defender's answer, never an offensive.
+    const s = newGame(1234, 1)
+    const w = s.wells[0]
+    for (let r = 10; r < 12; r++) for (let c = 0; c < COLS; c++) w.board[idx(r, c)] = GARBAGE
+    w.board[idx(11, 5)] = 0
+    for (let c = 0; c < 4; c++) w.board[idx(9, c)] = 1
+    w.cur = { x: 4, y: 9, rot: 0, c1: 1, c2: 2 }
+    w.next = [1, 1]
+    const gBefore = Array.from(w.board).filter((v) => v === GARBAGE).length
+    let chipEv = null
+    for (let i = 0; i < 80; i++) {
+        step(s, [{ drop: i === 0 }, {}])
+        for (const e of s.events.splice(0)) if (e.t === 'chip') chipEv = e
+    }
+    const gAfter = Array.from(w.board).filter((v) => v === GARBAGE).length
+    ok(gBefore === 11 && gAfter === 6, `the five grey cells under the pop chip off, the rest stand (${gBefore} -> ${gAfter})`)
+    ok(!!chipEv && chipEv.n === 5 && chipEv.seat === 0, 'the chip beat reports its five cells on the digging seat')
+    ok(w.score === 90, `chips score nothing (score ${w.score} = the color pop alone)`)
+    ok(w._toSend === 0 && s.wells[1].pending === 0, 'chips add no attack (a size-10 miscount would send a row)')
+
+    // Scenario B — the chip opens a slot and the stack falls into a new group:
+    // the chain must run THROUGH the dig, the way the original's chains do.
+    const s2 = newGame(77, 1)
+    const w2 = s2.wells[0]
+    w2.board.fill(0)
+    w2.board[idx(11, 0)] = GARBAGE
+    w2.board[idx(10, 0)] = 1; w2.board[idx(9, 0)] = 1; w2.board[idx(10, 1)] = 1; w2.board[idx(9, 1)] = 1
+    w2.board[idx(8, 0)] = 3; w2.board[idx(8, 1)] = 3; w2.board[idx(8, 2)] = 3
+    w2.board[idx(6, 0)] = 3
+    w2.board[idx(11, 3)] = 3
+    w2.cur = { x: 4, y: 9, rot: 0, c1: 2, c2: 2 }
+    w2.next = [1, 1]
+    const chains = []
+    let chipB = null
+    for (let i = 0; i < 120; i++) {
+        step(s2, [{ drop: i === 0 }, {}])
+        for (const e of s2.events.splice(0)) {
+            if (e.t === 'pop') chains.push(e.chain)
+            if (e.t === 'chip') chipB = e
+        }
+    }
+    ok(chains.length === 2 && chains[0] === 1 && chains[1] === 2, `the chain runs through the dig (steps ${chains.join('->')})`)
+    ok(!!chipB && chipB.n === 1, 'the dig took exactly the one grey cell under the pop')
+    ok(Array.from(w2.board).filter((v) => v === GARBAGE).length === 0, 'the well is clear of grey after the cascade')
+}
+
 console.log(`\nblobcheck: ${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)
