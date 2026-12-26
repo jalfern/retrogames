@@ -516,17 +516,17 @@ function drawTurbo(ctx, t, tick, look) {
 
 // ---------------------------------------------------------------- the cars
 const SCHEMES = [
-    { body: '#e03828', dark: '#8c1c10', stripe: '#f0e8d0', helmet: '#f8d020', glass: '#26364e' },
-    { body: '#3058e0', dark: '#182c8c', stripe: '#e8ecf8', helmet: '#dcdce4', glass: '#26364e' },
+    { body: '#e03828', dark: '#8c1c10', light: '#f86848', shade: '#a82818', stripe: '#f0e8d0', helmet: '#f8d020', glass: '#26364e' },
+    { body: '#3058e0', dark: '#182c8c', light: '#5c80f4', shade: '#2440b4', stripe: '#e8ecf8', helmet: '#dcdce4', glass: '#26364e' },
 ]
 
 function drawCar(ctx, car, scheme, tick, look) {
     ctx.save()
     ctx.translate(car.x, car.y)
     ctx.rotate(car.hdg)
-    // shadow on the floor
+    // shadow on the floor — tight core under the body, light from above like the clutter
     ctx.fillStyle = look.carShadow
-    ctx.beginPath(); ctx.ellipse(1, 2.4, 7.5, 5, 0, 0, Math.PI * 2); ctx.fill()
+    ctx.beginPath(); ctx.ellipse(0.8, 2.2, 7.2, 4.8, 0, 0, Math.PI * 2); ctx.fill()
     // turbo flame — behind, flickering on the tick
     if (car.turboTicks > 0) {
         const flick = (tick * 13) % 3
@@ -546,17 +546,29 @@ function drawCar(ctx, car, scheme, tick, look) {
         ctx.fillRect(-2, -1.2, 4, 2.4)
         ctx.restore()
     }
-    // body
+    // body — toy plastic: light nose deck, dark tail deck, outline crisp on top
     ctx.beginPath(); ctx.roundRect(-6.5, -4, 13, 8, 2.5)
     ctx.fillStyle = scheme.body; ctx.fill()
+    ctx.fillStyle = scheme.shade; ctx.fillRect(-6.5, -3.4, 3.2, 6.8)   // tail deck
+    ctx.fillStyle = scheme.light; ctx.fillRect(2.6, -3.4, 3.9, 6.8)    // nose deck
     ctx.strokeStyle = scheme.dark; ctx.lineWidth = 1; ctx.stroke()
-    ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(4, -3, 2.5, 6)   // nose shine
-    ctx.fillStyle = scheme.glass; ctx.fillRect(0.5, -3, 3, 6)                 // windshield
-    ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(1, -2.6, 0.8, 5.2)
-    ctx.fillStyle = scheme.stripe; ctx.fillRect(-5.5, -1.2, 4.5, 2.4)         // roof stripe
-    ctx.fillStyle = scheme.helmet                                              // the driver
+    // the gloss dot on the nose deck — the toy-plastic shine
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(4.4, -2.2, 1.2, 1.6)
+    // lamps: a warm pair on the nose, an ember pair on the tail — white in reverse
+    ctx.fillStyle = '#fff8c8'
+    ctx.fillRect(5.5, -3.2, 1.3, 1.3); ctx.fillRect(5.5, 1.9, 1.3, 1.3)
+    ctx.fillStyle = car.reverseT > 0 ? '#fff8c8' : '#ff5030'
+    ctx.fillRect(-6.7, -3.2, 1.2, 1.2); ctx.fillRect(-6.7, 2.0, 1.2, 1.2)
+    // the cabin — rolls to the outside of the turn with the steer
+    ctx.save()
+    ctx.translate(0, -car.steer * 0.7)
+    ctx.fillStyle = scheme.glass; ctx.fillRect(-0.8, -3, 3.6, 6)                 // windshield band
+    ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(-0.3, -2.6, 0.9, 5.2)
+    ctx.fillStyle = scheme.stripe; ctx.fillRect(-5.5, -1.2, 4.5, 2.4)            // roof stripe
+    ctx.fillStyle = scheme.helmet                                                // the driver
     ctx.beginPath(); ctx.arc(-2.6, 0, 1.8, 0, Math.PI * 2); ctx.fill()
-    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(-2.2, -1.2, 0.8, 2.4)    // visor
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(-2.2, -1.2, 0.8, 2.4)       // visor
+    ctx.restore()
     // the flash when the cars touch
     if (car.flashT > 0) {
         ctx.fillStyle = `rgba(255,255,255,${(car.flashT / 4) * 0.6})`
