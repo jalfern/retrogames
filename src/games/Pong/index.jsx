@@ -434,16 +434,40 @@ const PongGame = () => {
                 const by = state.ball.y + 4
                 // A teleport (fresh serve, reset, match restart) must never
                 // smear a line across the table — drop the trail, redraw it.
+                // #11622-art — a held ball (serve pending) drops the trail too:
+                // the persistence cone below stacks per frame, and twelve frames
+                // of the SAME point would fuse into a blob around the speck.
                 const last = ballTrail[ballTrail.length - 1]
-                if (!last || Math.hypot(bx - last.x, by - last.y) > 30) ballTrail = []
+                const moved = last ? Math.hypot(bx - last.x, by - last.y) : 0
+                if (!last || moved > 30) ballTrail = []
+                else if (moved < 0.75) ballTrail = []
                 ballTrail.push({ x: bx, y: by })
                 if (ballTrail.length > 12) ballTrail.shift()
+                // #11622-art — phosphor persistence: the tube's afterglow cone.
+                // Each past position decays in size AND luminance toward the
+                // tail (small dim speck at the end of the rally, near-ball-wide
+                // and bright at the head), so a rally leaves a fading comet of
+                // light instead of a scratch of equal specks — the ball becomes
+                // the brightest moving mark on the table, the way the 1972 tube's
+                // did. Luminance-only white: same ramp as the rest of the
+                // cabinet, no hue, no geometry or sim moved.
                 for (let i = 0; i < ballTrail.length - 1; i++) {
                     const p = ballTrail[i]
                     const t = (i + 1) / ballTrail.length
-                    ctx.fillStyle = `rgba(255, 255, 255, ${(t * 0.28).toFixed(3)})`
-                    ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3)
+                    const s = 2 + t * 5
+                    ctx.fillStyle = `rgba(255, 255, 255, ${(0.05 + 0.4 * t * t).toFixed(3)})`
+                    ctx.fillRect(p.x - s / 2, p.y - s / 2, s, s)
                 }
+                // #11622-art — a tight inner bloom at full phosphor punch over
+                // the wider soft halo: the score band's and paddles' blooms own
+                // the frame's edges, so the ball's core needs a brighter center
+                // to win the hierarchy at a glance. Still one color, still
+                // luminance-only.
+                const inner = ctx.createRadialGradient(bx, by, 1, bx, by, 9)
+                inner.addColorStop(0, 'rgba(255, 255, 255, 0.55)')
+                inner.addColorStop(1, 'rgba(255, 255, 255, 0)')
+                ctx.fillStyle = inner
+                ctx.fillRect(bx - 9, by - 9, 18, 18)
                 // A soft halo behind the speck — the ball reads alive, not a dot.
                 const glow = ctx.createRadialGradient(bx, by, 1, bx, by, 16)
                 glow.addColorStop(0, 'rgba(255, 255, 255, 0.32)')
