@@ -22,7 +22,7 @@
 
 import {
     GW, GH, CELL, HUD_H, CW, CH, EXITS, exitsOf, ENEMIES, WEAPONS,
-    TOTAL_ROOMS, genRoom, isBonus, isBoss, START, startColOf, roomGw, lcg,
+    TOTAL_ROOMS, genRoom, isBonus, isBoss, START, startColOf, roomGw, lcg, PRIZE_PTS,
 } from './levels.js'
 import { TELEGRAPH, BOSS_DEATH_T } from './enemies.js'
 import { MURMUR_TICKS, ALERT_RADIUS, ALERT_CD } from './audio.js'
@@ -183,6 +183,7 @@ function loadRoom(gs, idx) {
     const energyCells = gs.slack ? 0 : room.energyCells
     if (gs.slack && gs.crates.length) gs.crates.shift()
     if (energyCells) gs.items.push({ id: gs._nextId++, t: 'energy', x: cx(3), y: cy(2) })
+    for (const pz of room.prizes) gs.items.push({ id: gs._nextId++, t: 'prize', v: pz.v, x: cx(pz.c), y: cy(pz.r) })
     const inv = 0 // #2491: the arcade gives no spawn invulnerability — land exposed
     const p1 = gs.players[0]
     p1.x = landX(gs, cy(START.r), p1); p1.y = cy(START.r)
@@ -671,6 +672,7 @@ function updateItems(gs) {
             it.taken = true
             if (it.t === 'weapon') { q.weapon = it.w; gs.events.push({ type: 'pickup', t: 'weapon', w: it.w, pi: i }) }
             else if (it.t === 'energy') { gs.energy = CFG.maxEnergy; gs.events.push({ type: 'pickup', t: 'energy', pi: i }) }
+            else if (it.t === 'prize') { addScore(gs, PRIZE_PTS, { kind: 'prize', v: it.v }, i); gs.events.push({ type: 'pickup', t: 'prize', v: it.v, x: it.x, y: it.y, pi: i }) }
             break
         }
     }

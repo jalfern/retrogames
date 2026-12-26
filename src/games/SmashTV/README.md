@@ -460,10 +460,12 @@ Duel re-measure (nightly 43996221673, same family): the sweep's proof of the
 lane-sound duel was route luck too — seed 4's corner walk died with the router
 fix and the deaf-duel mutant survived; the nightly itself red on two stale
 mutant anchors from the #2521 centre-anchor rewrite. The laws are alive:
-smashcheck now pins replay ticks (seed 1 tick 3420 heavy#853, seed 2 tick
-1775 heavy#305) where routes bring the seat onto a walled row, asserting the
+smashcheck now pins replay ticks (seed 1 tick 3420 heavy#881, seed 2 tick
+1775 heavy#325) where routes bring the seat onto a walled row, asserting the
 duel's answer against the live board shape, and all mutant anchors match the
-current renderer text.
+current renderer text. (The prize floor re-based the seed-2 line to 62970 —
+the same route now walks over prizes, +7×5010 — and shifted the item-id
+stream, so the pinned threat ids moved with it; ticks and answers unchanged.)
 
 Gates: rules-section pins (spawn unshielded, entry round kills, solo + co-op
 respawn exposed, open-door landing), pilot pins above, slack pins 0–2. Four
@@ -513,6 +515,25 @@ re-hardcodes its own number, HUD goes numb — five must die.
 - ~~One-hit death softened by spawn invulnerability; the arcade gives none.~~
   CLOSED by #2491: both shields are zero — the arena now lands exposed like the
   cabinet, and the pilot doctrine above carries the proof (NO MERCY section).
+- ~~The prize floor is missing — the cabinet's other economy: cash, gold and
+  presents lie on the free cells of every board and the manual prices every
+  pick-up at 5010 ("Go for the big score!"), while the port's floor carried
+  only weapon crates and energy cells.~~ SHIPPED in the #11659 scout round
+  (same session): three prizes scatter on every combat board and five on the
+  bonus loot floors (`PRIZE_MIX` / `PRIZE_PTS` in levels.js, deterministic per
+  seed); the walk-over grab pays the manual's 5010 under a coin-climb chime
+  with a gold `+5010` floater and burst, and smashcheck pins the scatter, the
+  mix, the pay, the pickup event, the removal and the determinism. The pilot
+  re-based with it: seed 2's line climbs 27900 → 62970 (+7×5010, the same
+  route now walks over prizes) and the deaf-duel mutant still forfeits its 700
+  (62270, measured).
+- **No fast feet** — the cabinet's speed power-up (a burst of quick steps) has
+  no port counterpart; the seat's walk speed never changes.
+- **No shield power-up** — the cabinet's brief invulnerability pickup is
+  missing; the port's only mercy is the respawn frames (#2491 pins them at
+  zero, so there is none at all).
+- **No extra-life pickup** — lives arrive only through the score threshold
+  (`CFG.extraLife`); the manual's extra-life prize is not on the floor.
 
 ## #2507 item 2 — the open-door landing BEAT (QA studio)
 

@@ -54,6 +54,10 @@ r.check('the contestant lands exposed — zero spawn mercy (#2491)', p0.player.i
     })
     r.check('#2521 the room opens wide (0.8) and pushes back to play scale', rz.first <= 0.8 && rz.min <= 0.8 && rz.last === 1 && rz.mono, JSON.stringify(rz))
     await settleZoom()
+    // #scout-r1: the contract owns the loop from reset on (#7780) — a mid-run
+    // reset leaves loopLock CLOSED and the rAF loop stops simulating, so every
+    // real-keyboard gate below read a frozen contestant. Open it again.
+    await page.evaluate(() => window.__game && window.__game.release())
 }
 
 // twin-stick: run right while firing left — drawn state must track
@@ -266,6 +270,7 @@ r.check('the arena actually renders', px > 500, `${px} lit px`)
     r.check('room 5 boards wide and the camera pans with the hero', cam.inBig && cam.camX >= 100 && cam.px > 300, JSON.stringify({ camX: cam.camX, x: cam.px }))
     r.check('the pan shows studio floor where the old screen-edge wall was', cam.left.b < 60, JSON.stringify(cam.left))
     r.check('the far chrome border appears on the clamp', cam.right.b >= 60, JSON.stringify(cam.right))
+    await page.evaluate(() => window.__game && window.__game.release())
 }
 
 // #2024: the finale too. Room 9 loads wide, and THE ANNOUNCER stays fully on
@@ -331,6 +336,7 @@ r.check('the arena actually renders', px > 500, `${px} lit px`)
     r.check('THE ANNOUNCER opens centre-stage on the wide board', host.open && host.open.sx > 96 && host.open.sx < 160, JSON.stringify(host.open))
     r.check('the host stays fully on camera while the shot slides clamp to clamp', host.clamped && host.worstLo >= 20 && host.worstHi <= 236 && host.n > 10, JSON.stringify({ lo: host.worstLo, hi: host.worstHi, n: host.n }))
     r.check('his crown really renders through the pan', host.n > 10 && host.minLit > 50, `min ${host.minLit} lit px on the boss over ${host.n} frames`)
+    await page.evaluate(() => window.__game && window.__game.release())
 }
 
 // #2032's two specials, driven live through the same contract the harness

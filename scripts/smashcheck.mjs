@@ -63,7 +63,7 @@ const ok = (cond, name, detail = '') => {
     else { fails++; console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`) }
 }
 
-const { GW, GW_BIG, BIG_ROOMS, GH, CW, CELL, HUD_H, CH, EXITS, exitsOf, TOTAL_ROOMS, genRoom, START, startColOf, roomGw, isBonus, ENEMIES, WEAPONS } = await import('../src/games/SmashTV/levels.js')
+const { GW, GW_BIG, BIG_ROOMS, GH, CW, CELL, HUD_H, CH, EXITS, exitsOf, TOTAL_ROOMS, genRoom, START, startColOf, roomGw, isBonus, ENEMIES, WEAPONS, PRIZE_PTS, PRIZE_MIX } = await import('../src/games/SmashTV/levels.js')
 const { wallCell, NEON_TOP, CHROME, borderRivet } = await import('../src/games/SmashTV/walls.js')
 const { playerFrame, GUN, LAYERS, PLAYER_FRAMES, CARRIAGE, POSE, STOCK, SPREAD_FLOOR, gunPose } = await import('../src/games/SmashTV/sprite.js')
 const { ENEMY_FRAMES, TELEGRAPH, CHARGERS, CHARGE, OUTLINE, enemyFrame, bossMouth, BOSS_MOUTH_FLAP, ADD_TELEGRAPH, BOSS_DEATH_T } = await import('../src/games/SmashTV/enemies.js')
@@ -475,6 +475,26 @@ function t0lead(spawnTick, hitTick) { return hitTick - spawnTick }
     gs.player.x = drop.x; gs.player.y = drop.y
     step(gs, {})
     ok(gs.weapon === k.weapon, `touching it swaps the gun (${gs.weapon})`)
+}
+// prize floor: the cabinet's cash/gold/present scatter — 5010 a pick-up
+{
+    const r0 = genRoom(0, 0), r3 = genRoom(0, 3)
+    ok(r0.prizes.length === 3 && r3.prizes.length === 5, 'combat floors scatter three prizes, bonus floors five', `${r0.prizes.length}/${r3.prizes.length}`)
+    ok(r0.prizes.every((pz) => PRIZE_MIX.includes(pz.v)) && r3.prizes.every((pz) => PRIZE_MIX.includes(pz.v)), 'the mix is bills, bars and boxes')
+    const gs = makeGame(0)
+    const prizes = gs.items.filter((it) => it.t === 'prize')
+    ok(prizes.length === 3, 'room 1 wears its prizes on the floor', `${prizes.length}`)
+    const before = gs.players[0].score
+    const p0 = prizes[0]
+    const sig = (g) => g.items.filter((it) => it.t === 'prize').map((it) => `${it.v}@${it.x},${it.y}`).join('|')
+    const sig0 = sig(gs)
+    gs.player.x = p0.x; gs.player.y = p0.y
+    step(gs, {})
+    ok(gs.players[0].score === before + PRIZE_PTS, "a prize pays the manual's 5010", `${before} -> ${gs.players[0].score}`)
+    ok(gs.events.some((e) => e.type === 'pickup' && e.t === 'prize' && e.v), 'the grab speaks as a prize pickup event')
+    ok(!gs.items.some((it) => it.id === p0.id), 'the taken prize leaves the floor')
+    const gs2 = makeGame(0)
+    ok(sig(gs2) === sig0, 'the prize floor is deterministic per seed', sig0)
 }
 // LASER burns POWER and refuses when broke
 {
@@ -1151,9 +1171,11 @@ console.log('pilot')
     // re-key the deaf-duel mutant no longer LOSES seed 4 (the route re-walks
     // itself), so the fatal seed-4 witness went stale and the mutant survived.
     // The doctrine still earns its keep: switching the branch off forfeits 700
-    // pts on seed 2 (27900 -> 27200, measured). Pin the payment so the mutant
-    // dies again; update this pin AND the README together, Pong's seed 25 style.
-    ok(scores[2] === 27900, 'seed 2 pays the lane-sound duel (the deaf variant forfeits 700)', `score=${scores[2]}`)
+    // pts on seed 2. Pin the payment so the mutant dies again; update this pin
+    // AND the README together, Pong's seed 25 style. Prize floor (#scout-r1)
+    // re-based the line: the same route now walks over prizes, 27900 -> 62970
+    // (+7x5010), deaf still 62270 (measured 2026-12-26).
+    ok(scores[2] === 62970, 'seed 2 pays the lane-sound duel (the deaf variant forfeits 700)', `score=${scores[2]}`)
     // #2530 roll-seed regression gate: the audit (scripts/qa-smash-seeds.mjs)
     // found 25 seeds where the autopilot froze forever on random-roll games.
     // These are the seeds the fixes un-wedged — none may stall again:
@@ -1192,10 +1214,13 @@ console.log('pilot')
     // move these ticks with the matinee pins, README and all. #2530 roam fix
     // (dry-crate shoot + paid commit release) re-laid seed 1's approach ~400
     // ticks early: the duel now drives ticks 3401-3486, pin at 3420 (measured
-    // studio 2026-11-17; seed 2's line is byte-identical).
+    // studio 2026-11-17; seed 2's line is byte-identical). The prize floor
+    // (#scout-r1) shifted the item-id stream (prizes take ids at loadRoom),
+    // so the pinned threat ids moved with it — ticks and answers are unchanged
+    // (re-measured 2026-12-26: seed 1 heavy#881, seed 2 heavy#325).
     {
         const { q8: q8d, los: losd } = await import('../src/games/SmashTV/sim.js')
-        for (const [seed, T, tid] of [[1, 3420, 853], [2, 1775, 305]]) {
+        for (const [seed, T, tid] of [[1, 3420, 881], [2, 1775, 325]]) {
             const gs = S.makeGame(seed)
             while (!gs.end && gs.tick < T) { S.step(gs, S.decide(gs)); gs.events.length = 0 }
             const p = gs.player

@@ -68,6 +68,14 @@ export const ENEMIES = {
     boss: { hp: 30, speed: 0.7, pts: 5000, kind: 'boss', cd: 70 },
 }
 
+// THE PRIZE FLOOR — the cabinet's other economy. "Go for the big score!":
+// cash, gold and presents lie on the free cells of every floor, and the
+// manual's table prices every pick-up at 5010 — a prize outranks a kill by
+// an order of magnitude, so the greedy line through the arena is the
+// contestant's line. (NES manual: "Prizes - 5010 (each pick-up)".)
+export const PRIZE_PTS = 5010
+export const PRIZE_MIX = ['cash', 'cash', 'gold', 'present']
+
 const ROSTERS = [
     ['walkcam', 'walkcam', 'walkcam', 'walkcam', 'runner', 'runner'],
     ['walkcam', 'walkcam', 'runner', 'runner', 'runner', 'turret', 'turret'],
@@ -138,6 +146,7 @@ export function genRoom(seed, idx) {
         spawns: [],
         crates: [],
         energyCells: 0,
+        prizes: [],
         civilians: idx === 3 ? 8 : 7,
         bonusTime: 600,
     }
@@ -152,6 +161,12 @@ export function genRoom(seed, idx) {
         // you go and get, room-specific, deterministic pick on a free cell.
         const [bc, br] = pick()
         room.crates.push({ c: bc, r: br, weapon: idx === 3 ? 'homing' : 'flame' })
+        // the bonus boards are the show's loot floors: five prizes among the
+        // civilians — the greed test under the clock.
+        for (let s = 0; s < 5; s++) {
+            const [pc, pr] = pick()
+            room.prizes.push({ c: pc, r: pr, v: PRIZE_MIX[(seed + idx + s) % PRIZE_MIX.length] })
+        }
         return room
     }
 
@@ -173,6 +188,12 @@ export function genRoom(seed, idx) {
         }
     }
     if (idx === 2 || idx === 5 || idx === 7) room.energyCells = 1
+    // the prize floor: three lies on free cells of every combat board —
+    // deterministic per seed, like everything else on the board.
+    for (let s = 0; s < 3; s++) {
+        const [pc, pr] = pick()
+        room.prizes.push({ c: pc, r: pr, v: PRIZE_MIX[(seed + idx + s) % PRIZE_MIX.length] })
+    }
     return room
 }
 
