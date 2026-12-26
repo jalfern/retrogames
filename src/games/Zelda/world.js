@@ -344,7 +344,12 @@ export const INTERIORS = {
     D0: {
         kind: 'dungeon', name: 'LEVEL-1',
         rows: [
-            'xxxxxxx..xxxxxxx',
+            // #11283: the top gap carries the O door tiles — without them the
+            // `up` edge was dead data (dungeons have no edge-walking, only
+            // door tiles) and the route could enter D0 through the cliff door
+            // but never climb to D1. The gap has been floor-only since the
+            // dungeon landed (c39040e); the win proof never once ran past it.
+            'xxxxxxxOOxxxxxxx',
             'xo....xx....p.ox',
             'xo....xx......ox',
             'xo............ox',

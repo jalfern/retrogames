@@ -167,7 +167,12 @@ function solid(s, x, y) {
     const c = Math.floor(x / TILE); const r = Math.floor(y / TILE)
     if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return true
     const ch = at(scr, c, r)
-    if (ch === 'B') return true
+    // #11283: block solidity is ENTITY-driven, never the map char. The 'B' in
+    // the rows is only the spawn marker findBlocks() reads; once the block is
+    // pushed its entity moves and the vacated tile must open. A `ch === 'B'`
+    // wall here pinned the spawn tile forever, so the block could move exactly
+    // once and the bot could never follow it onto the switch (the D1 push leg
+    // of the win route stalled here).
     if (s.blocks.some((b) => b.c === c && b.r === r)) return true
     if (s.pots.some((p) => p.c === c && p.r === r && !p.smashed)) return true
     if (ch === 'T') return !s.flags.crack

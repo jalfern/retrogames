@@ -1,9 +1,11 @@
 // zeldacheck — the Zelda audit that runs in plain Node (~1s, no browser).
 //
 // Spine: the map is data, the sim is pure, and the autopilot's route must be
-// provable. This suite never asserts a single lucky victory — it asserts the
-// CONTRACTS the route runs on (spans, ledgers, determinism, the bomb-crack
-// physics, and the slack rule), plus a scripted slay of the crack wall.
+// provable. The suite asserts the CONTRACTS the route runs on (spans,
+// ledgers, determinism, the bomb-crack physics, the slack rule, a scripted
+// slay of the crack wall) — and, since #11283, the destination itself: the
+// autopilot must END in a win. A hash-for-hash replay makes that win proof,
+// not luck — two identical failures used to "pass" determinism alone.
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
@@ -91,10 +93,18 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
     ok(closed === 0, `all ${rooms} rooms are one connected region (≥85% of floor reachable from centre)`)
 }
 
-// ---- 2. determinism ---------------------------------------------------------
+// ---- 2. determinism + the win proof -------------------------------------------
 {
     const a = plan(), b = plan()
     ok(stateHash(a.state) === stateHash(b.state) && a.result === b.result, `autopilot replays hash-for-hash (${a.ticks} ticks, ${a.result})`)
+    // #11283: the win was never ENFORCED. The determinism pin above holds for
+    // two identical failures just as well as for a victory — the suite ran the
+    // whole quest and never once asked where it ended. The quest is the
+    // product: result must be 'win' (the sim sets s.end='win' only when Link's
+    // center tile is the pedestal F in a dungeon screen), and the replay is
+    // what makes that assertion proof rather than a lucky single run.
+    ok(a.result === 'win' && a.state.end === 'win',
+        `the autopilot wins the quest (result '${a.result}', ${a.ticks} ticks, ${a.state.hearts} hearts left)`)
 }
 
 // ---- 3. combat ledger recomputed from the event stream ----------------------
