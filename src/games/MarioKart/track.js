@@ -20,7 +20,10 @@
 // points, same order, same closures), so every pinned stream stays
 // byte-identical; DONUT PLAINS 1 is the second circuit (a flowing hill course
 // with a river crossing); GHOST VALLEY 1 the third (#11165: a winding night
-// loop — a swamp band under two bridges, its own night palette). The legacy
+// loop — a swamp band under two bridges, its own night palette); BOWSER
+// CASTLE 1 the fourth (#11411 stage 1: a night-castle loop — a lava moat
+// under two bridges, its own fire-glow palette; the cart's zippers, ramps
+// and Thwomps are stage 2). The legacy
 // single-course exports below are MARIO, so every existing caller — attract,
 // kartplay, kartcheck — keeps racing the proven circuit untouched.
 
@@ -221,7 +224,8 @@ function makeCourse(id, name, CONTROL, feats) {
         if (p.s < 260 || (p.s > T.len - 200)) continue    // clear of the start gantry
         const side = (i % 18 === 0) ? 1 : -1
         const off = WALL_R + 90 + ((i * 7) % 60)
-        const kind = (i % 27 === 0) ? 'stand' : 'tree'
+        const kind = (i % 27 === 0) ? 'stand'
+            : (feats.sceneryStyle === 'castle' ? 'pillar' : 'tree')   // #11411: the keep's colonnade
         SCENERY.push({
             x: p.x + Math.cos(p.a + Math.PI / 2) * side * off,
             y: p.y + Math.sin(p.a + Math.PI / 2) * side * off,
@@ -425,7 +429,101 @@ export const GHOST = makeCourse('ghost', 'GHOST VALLEY 1', GHOST_CONTROL, {
     bedStep: 0.122,
 })
 
-export const COURSES = [MARIO, DONUT, GHOST]
+// Hand-carved BOWSER CASTLE 1 (#11411, stage 1): the Mushroom Cup's fourth
+// course (snesmaps.com: Mario Circuit 1 -> Donut Plains 1 -> Ghost Valley 1
+// -> Bowser Castle 1). The cart's rhythm, our own carving: a long start
+// straight, a sweeping right-hander up the east side that climbs over the
+// LAVA MOAT (the bridge section — the band's two crossings are the east
+// climb and the west run, the same bridge law as DONUT's river), a waving
+// top straight under the keep's silhouette, the north-west corner dropping
+// into the west run, and a south-west sweeper spread over five joints —
+// the audit's law is the concentration, not the total. The course is the
+// cup's difficulty peak: the tightest legal radius on the shelf rides its
+// sweeper (minR 206 — still flat-out legal, 9.2 < 0.055 * 206), and the
+// fire-glow night carries the dread. Stage 1 is the TRACK: palette, sky,
+// bed and the moat; the cart's zippers, ramps and Thwomps are stage 2.
+const BOWSER_CONTROL = [
+    [940, 1835], [1180, 1825], [1420, 1790],
+    [1640, 1720], [1810, 1600], [1920, 1450],
+    [1965, 1290],
+    [1950, 1120], [1890, 960],
+    [1800, 820], [1690, 700], [1560, 600],
+    [1410, 530], [1250, 490], [1090, 480],
+    [930, 500], [790, 560],
+    [670, 650], [580, 770],
+    [530, 920], [510, 1080],
+    [490, 1250], [470, 1420],
+    [480, 1590], [540, 1720], [650, 1800], [790, 1840],
+]
+
+export const BOWSER = makeCourse('bowser', 'BOWSER CASTLE 1', BOWSER_CONTROL, {
+    // dash panels on the straight, past the moat bridge, and on the west run
+    boostFracs: [0.06, 0.35, 0.55, 0.86],
+    boxRows: [
+        { f: 0.24 },   // the east climb, below the moat bridge
+        { f: 0.52 },   // mid top straight
+        { f: 0.70 },   // the west run, north of the second bridge
+    ],
+    // Oil slicks against the MEASURED lines (clean-tick lat bands per 250px
+    // of arc, the GHOST recipe — #11165): the clean player line swings deep
+    // inside through the north-west corner ([-101,+3] at s 2000-2249) and
+    // wide through the west run ([-100,+79] at s 3500-3749), so the first
+    // draft's on-line slicks trapped the autopilot — both proven paces must
+    // thread every stain. The climb slick rides off both bands (a wandering
+    // human line eats it), the corner-exit slick sits ON the CPU band's wide
+    // edge (the field's outsiders eat it, the player threads by 124px+), the
+    // west-run pair ask the inside and the outside of the bridge exit. All
+    // past the launch zone (s > 0.2 len) and clear of the eight-row grid
+    // footprint (the kartcheck audit measures both).
+    slickDefs: [
+        { f: 0.30, lat: -60 },  // the east climb, just past the moat bridge — off both bands
+        { f: 0.56, lat: 88 },   // the north-west corner exit, outside — deep ON the CPU band's
+                                // wide edge ([+29,+66] eats it at 22px), the player's [-54,-24]
+                                // threads past by 112px+ (the GHOST recipe)
+        { f: 0.62, lat: 85 },   // the north-west drop exit, OUTSIDE — the CPU band's
+                                // wide edge ([+34,+53]) eats it, the player's [-22,+7]
+                                // threads past by 78px+ (the GHOST recipe)
+        { f: 0.74, lat: -70 },  // south of bridge two, inside — 65px off the player band
+    ],
+    // the lava moat: the render-only water band repainted as lava by the
+    // palette below — the road strokes paint over it, so both crossings read
+    // as bridges over the moat and the fire only shows off-road. Same
+    // bridge law as DONUT's river: the start gate stands clear, the
+    // centerline crosses each bank exactly twice.
+    river: { y0: 940, y1: 1100 },
+    // the castle's dark stone over SNES: a slate courtyard instead of grass,
+    // castle-stone walls instead of the barrier, and the moat's fire where
+    // the water was. The road keeps its grey — asphalt is the franchise law
+    // every course shares (#226).
+    palette: {
+        grass: '#38303c', grassDark: '#2c2630', grassGrain: '#443a48',
+        barrier: '#584c58', barrierTop: '#786878',
+        water: '#e06010', waterDeep: '#a03008', shore: '#584030',
+    },
+    // fire-glow night (#11411's per-course sky): the band drops to the
+    // keep's hour — a purple-black zenith over a fire-lit horizon, the
+    // ridge as castle silhouettes with ember rims, the clouds as faint
+    // smoke, the stands a night crowd under torchlight. The mask geometry
+    // is shared; only the hour changes.
+    sky: {
+        gradTop: '#0c0410', gradBot: '#701808',
+        mtnRim: '#c05018', mtnA: '#582818', mtnB: '#402014',
+        mtnC: '#301810', mtnD: '#201008', mtnBase: '#180c08',
+        cloud: '#482028',
+        standRoof: '#503028', standTrim: '#a02000', standBeam: '#180c0c',
+        standGold: '#704000', standBlue: '#402828', standSkin: '#704830', standBase: '#180e0c',
+    },
+    // the castle scenery: pillars instead of trees outside the barrier —
+    // the keep's colonnade riding the course (stage 1's own look; the
+    // arches and the zippers/ramps/Thwomps come with stage 2).
+    sceneryStyle: 'castle',
+    // the castle bed (#11411's per-course tunes): the E-minor descent at
+    // step 0.118 — the keep's dread under the fire-glow sky.
+    bed: 'mkbowser',
+    bedStep: 0.118,
+})
+
+export const COURSES = [MARIO, DONUT, GHOST, BOWSER]
 
 // ---- legacy single-course exports (= MARIO) ----
 // Every caller written before #11343 — attract, kartplay, kartcheck's data

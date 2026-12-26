@@ -348,7 +348,7 @@ export default function MarioKart() {
                     // #11411 per-course tunes: the selected course's own bed
                     // drops at GO (track.js bed/bedStep) — MARIO CIRCUIT rides
                     // the shipped mkcourse, DONUT the plains bounce, GHOST the
-                    // night-valley descent.
+                    // night-valley descent, BOWSER the E-Phrygian keep.
                     audioController.startMusic(COURSES[st.course].bed)
                     audioController.setMusicLevel(1)
                 }
@@ -567,8 +567,13 @@ export default function MarioKart() {
             for (const gp of g.gophers) if (gp.state === 'lurk' && gp.cd === 0) items.push({ x: gp.x, y: gp.y, a: 0, img: S.gopher, w: 26, h: 22, bob: true })
             // trees stay true road sprites at a believable size; the
             // grandstands are no longer grass-standing cards but the far
-            // skyline in the parallax background band (raster).
-            for (const sc of g.trk.SCENERY) if (sc.kind === 'tree') items.push({ x: sc.x, y: sc.y, a: 0, img: S.tree, w: 70, h: 96 })
+            // skyline in the parallax background band (raster). The castle
+            // course's colonnade (#11411 stage 1) rides the same slot:
+            // pillars instead of trees outside the barrier.
+            for (const sc of g.trk.SCENERY) {
+                if (sc.kind === 'tree') items.push({ x: sc.x, y: sc.y, a: 0, img: S.tree, w: 70, h: 96 })
+                else if (sc.kind === 'pillar') items.push({ x: sc.x, y: sc.y, a: 0, img: S.pillar, w: 70, h: 96 })
+            }
             const s0 = g.trk.pts[0]
             items.push({ x: s0.x + 120, y: s0.y - 25, a: 0, img: S.gantry, w: 120, h: 120 })
             for (const it of items) {
@@ -1171,11 +1176,12 @@ export default function MarioKart() {
         }
 
         const drawSelect = () => {
-            // #11343: the course select — three cards over the live attract
-            // world. ←/→ (or 1/2/3) move the gold frame, ENTER races the
-            // highlighted course; on a phone a tap on a card races THAT one
-            // (tapRef -> cardAt). The demo underneath stays MARIO CIRCUIT —
-            // the proven win keeps being the backdrop it always was.
+            // #11343: the course select — cards over the live attract
+            // world (#11411: four now). ←/→ (or 1/2/3/4) move the gold frame,
+            // ENTER races the highlighted course; on a phone a tap on a card
+            // races THAT one (tapRef -> cardAt). The demo underneath stays
+            // MARIO CIRCUIT — the proven win keeps being the backdrop it
+            // always was.
             // the instrument strip is painted by drawHud, which the menu
             // skips — clear it here, because the backing store is never wiped
             // between frames and the last race frame's chrome would otherwise
@@ -1229,13 +1235,35 @@ export default function MarioKart() {
                 ctx.fillStyle = pal.road
                 ctx.fillRect(card.x + 8, card.y + card.h - 24, card.w - 16, 12)
                 // the name plate: a dark strip so the title reads on any grass
-                ctx.fillStyle = 'rgba(6, 6, 18, 0.85)'
-                ctx.fillRect(card.x + 4, card.y + 6, card.w - 8, 13)
                 // #11165: three cards shrink in the 256px portrait cabinet —
-                // 7px type keeps every course name inside its plate
+                // 7px type keeps every course name inside its plate.
+                // #11411: four cards shrink further (49px cards, 41px plates)
+                // — the plate fits its course by MEASURE, never by hope: one
+                // line while it fits, else two (the break that minimizes the
+                // wider line), the plate growing to carry both. The single-
+                // line geometry is byte-identical to the three-card ship.
                 ctx.font = card.w >= 84 ? 'bold 8px monospace' : 'bold 7px monospace'
+                const plateW = card.w - 12
+                let nameLines = [c.name]
+                if (ctx.measureText(c.name).width > plateW) {
+                    const words = c.name.split(' ')
+                    let best = null
+                    for (let i = 1; i < words.length; i++) {
+                        const a = words.slice(0, i).join(' '); const b = words.slice(i).join(' ')
+                        const w = Math.max(ctx.measureText(a).width, ctx.measureText(b).width)
+                        if (w <= plateW && (!best || w < best.w)) best = { w, a, b }
+                    }
+                    if (best) nameLines = [best.a, best.b]
+                }
+                ctx.fillStyle = 'rgba(6, 6, 18, 0.85)'
+                ctx.fillRect(card.x + 4, card.y + 6, card.w - 8, nameLines.length > 1 ? 20 : 13)
                 ctx.fillStyle = '#f8f8f8'
-                ctx.fillText(c.name, card.x + card.w / 2, card.y + 16)
+                if (nameLines.length > 1) {
+                    ctx.fillText(nameLines[0], card.x + card.w / 2, card.y + 15)
+                    ctx.fillText(nameLines[1], card.x + card.w / 2, card.y + 23)
+                } else {
+                    ctx.fillText(c.name, card.x + card.w / 2, card.y + 16)
+                }
                 // the gold frame on the highlighted card
                 ctx.strokeStyle = on ? '#f8d800' : '#66666e'
                 ctx.lineWidth = on ? 3 : 1
@@ -1518,13 +1546,13 @@ export default function MarioKart() {
             // the bed's tempo rides the kart. #11411 per-course tunes: the
             // glide now centers on the SELECTED course's resting step
             // (track.js bedStep — mkcourse 0.105, mkdonut 0.112, mkghost
-            // 0.122), so each bed keeps its own tempo family and drags/screams
+            // 0.122, mkbowser 0.118), so each bed keeps its own tempo family and drags/screams
             // around it the same way: CFG.top 9.2 is the resting point, grass
             // (3.6) drags it ~0.020 s slower, a mushroom (13.4) screams it
             // ~0.015 s faster. Throttled to 10 ticks — a glide, not a
             // per-frame event; live-only, so the attract demo never stages a
             // step into the next startMusic (the #2336 pendingStep law
-            // Arkanoid pins). The clamp bounds all three beds.
+            // Arkanoid pins). The clamp bounds all four beds.
             if (live && g.tick % 10 === 0) {
                 audioController.setMusicStep(Math.max(0.088, Math.min(0.128, COURSES[st.course].bedStep + (9.2 - g.karts[0].v) * 0.0035)))
             }
@@ -1763,10 +1791,11 @@ export default function MarioKart() {
                 return
             }
             if (st.screen === 'select') {
-                // #11343: ←/→ (or 1/2/3) pick the course, any other key races
-                // the highlighted one. A held arrow doesn't blur through the
-                // courses (#repeat), same law as the engine selector.
-                if (['ArrowLeft', 'ArrowRight', 'Digit1', 'Digit2', 'Digit3'].includes(e.code)) {
+                // #11343: ←/→ (or 1/2/3/4 — #11411 added the fourth course)
+                // pick the course, any other key races the highlighted one.
+                // A held arrow doesn't blur through the courses (#repeat),
+                // same law as the engine selector.
+                if (['ArrowLeft', 'ArrowRight', 'Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(e.code)) {
                     if (e.repeat) return
                     st.course = e.code === 'ArrowLeft' ? (st.course + COURSES.length - 1) % COURSES.length
                         : e.code === 'ArrowRight' ? (st.course + 1) % COURSES.length
@@ -1885,7 +1914,7 @@ export default function MarioKart() {
             ghost: () => st.ghost,
             cc: () => st.cc, // #11165 item 2: the engine class the race runs
             setCc: (v) => { st.cc = Math.max(0, Math.min(CCS.length - 1, v | 0)); loadBoard() },
-            course: () => st.course, // #11343: the course the race runs (0 MARIO, 1 DONUT, 2 GHOST)
+            course: () => st.course, // #11343: the course the race runs (0 MARIO, 1 DONUT, 2 GHOST, 3 BOWSER — #11411)
             setCourse: (v) => { st.course = Math.max(0, Math.min(COURSES.length - 1, v | 0)) },
             driver: () => st.driver, // #11384: the driver the race runs (0 MARIO .. 7 TOAD)
             setDriver: (v) => { st.driver = Math.max(0, Math.min(DRIVERS.length - 1, v | 0)) },
