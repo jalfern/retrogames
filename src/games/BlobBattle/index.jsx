@@ -533,18 +533,23 @@ const BlobBattleGame = () => {
                         ctx.fill()
                     }
                 }
-                // #11154 — each well's score plate rides under its own lip
-                const names = seatNames()
-                for (let i = 0; i < 2; i++) {
-                    const hue = i === 0 ? PALETTE.gold : PALETTE.good
-                    const wy = i === 0 ? P_WELL_Y0 : P_WELL_Y1
-                    const px = P_WELL_X - 4
-                    const pw = COLS * CELL + 8
-                    const plateY = wy + ROWS * CELL + 7
-                    seatPlate(ctx, px, plateY, pw, 14, hue)
-                    text(ctx, names[i], px + 3, plateY + 2, hue, 2)
-                    const sc = String(s.wells[i].score).padStart(6, '0')
-                    text(ctx, sc, px + pw - 3 - textWidth(sc, 2), plateY + 2, PALETTE.ink, 2)
+                // #11154 — each well's score plate rides under its own lip.
+                // #11560 — portrait attract: the DOM menu column stands centred
+                // on the between-wells band, so the plates (zeros in attract)
+                // step aside instead of reading as text-over-text.
+                if (screenRef.current !== 'attract') {
+                    const names = seatNames()
+                    for (let i = 0; i < 2; i++) {
+                        const hue = i === 0 ? PALETTE.gold : PALETTE.good
+                        const wy = i === 0 ? P_WELL_Y0 : P_WELL_Y1
+                        const px = P_WELL_X - 4
+                        const pw = COLS * CELL + 8
+                        const plateY = wy + ROWS * CELL + 7
+                        seatPlate(ctx, px, plateY, pw, 14, hue)
+                        text(ctx, names[i], px + 3, plateY + 2, hue, 2)
+                        const sc = String(s.wells[i].score).padStart(6, '0')
+                        text(ctx, sc, px + pw - 3 - textWidth(sc, 2), plateY + 2, PALETTE.ink, 2)
+                    }
                 }
                 if (screenRef.current !== 'attract') {
                     text(ctx, 'ROUND ' + s.round, (PW - textWidth('ROUND ' + s.round, 2)) / 2, 500, PALETTE.dim, 2)
@@ -1097,7 +1102,7 @@ const BlobBattleGame = () => {
             <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" style={{ paddingBottom: 'var(--vcpad-h, 0px)' }} />
 
             {screen === 'attract' && !netUi && !rotHint && (
-                <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
+                <div className="absolute inset-0 bg-black/55 portrait:bg-black/80 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
                     <AttractMessage className="mb-6 text-pink-200/80" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-pink-300">PRESS ANY KEY</p>
                     {/* #4971 — thumb-reachable rung picker: tapping the chip cycles
