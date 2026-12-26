@@ -96,17 +96,25 @@ errors on every leg. Three things a player would notice:
   pulse kept as the landing glow at the top. Same palette, same fog, same
   zbuf; the tile is still solid and standing on it still clears the level —
   the cabinet's rule, untouched, shell-local.
-- **The CPU partner seat is keyboard-only.** The select legend prints
-  "C PARTNER OFF/ON" on every surface, phone included: a 390×844 probe found
-  taps never seat a partner and the run starts solo, while the legend line is
-  keyboard prose ("ARROWS PICK · SPACE CONFIRM · C …") on a touch surface. A
-  phone player can never run with a partner, and is told about a control they
-  do not have.
+- **SHIPPED (#11506)** — the CPU partner seat was keyboard-only: the select
+  legend printed "C PARTNER OFF/ON" on every surface, phone included, so a
+  390×844 probe found taps never seat a partner and the run starts solo, told
+  about a control it does not have. BUILT this round: the select sheet now has
+  a touch door — a tappable CPU PARTNER chip in the bottom strip (Gauntlet's
+  #1636 chip precedent; the drawn box and the hit box are one definition), the
+  hero cards answer taps through the shared `select.js` rects (#403's law: tap
+  to pick, tap the seated card to delve), and the legend speaks the surface
+  it is printed on — keyboard prose where keys exist, tap prose plus the chip
+  on touch. The readout also stopped lying: it tracks `_pSel`, the toggle both
+  C and the chip write, where it used to print `gs.partnerOn`, which never
+  flipped on the select screen.
 
 ## Controls
 
 Arrow Left/Right: turn · Up/Down: walk along the facing · Space / A: sword ·
-X / F / B: arrow or spell · C on the hero screen: CPU partner · ?: pause.
+X / F / B: arrow or spell · C on the hero screen (touch: tap the CPU PARTNER
+chip): CPU partner · ?: pause. On touch the hero cards tap too: tap to pick,
+tap the seated card to delve.
 
 ## Verify
 
