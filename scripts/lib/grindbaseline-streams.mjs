@@ -443,4 +443,34 @@ export const STREAMS = {
   //       return and the house ahead (1100-1260). Score 0 is honest: the
   //       line rides clean.
   speedway: 'BBAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhAhhhhhhhhhhhhhhhhhhhgggggggggggggggggggggggghgggggggggggAhhhhhhhgggggggggggggggggghggggggggggggggggggggggggggggggggggggggggggAhhhhhhggggggggghgggggggggggggggggggggggggggggggggggggAhhhhhhhhhgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggghgggggggggggggggggggggggggggggggggggggggggAhhhhhgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggghggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggghggAhhhhhggggggggggggggggggggggggggggggggghggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggAiiiiiiiiiiggggggggggggggggggggggiggggggggggggggACCCAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAABBBBBBAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBBAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAABBBBBBAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAA', // len 1300
+  // #11372 — THE QUARRY's frozen stream: the bench line ridden end to end.
+  //       The pads are THREE ollie presses on the coast (A at 12-22, 114-124,
+  //       468-478) from the axis seat (114.7, -40) facing +z (#11372's seat
+  //       law — the seat ON the bench line's own axis, the heading law
+  //       down-axis): link-south's rail 6 m from the feet, the bench-south
+  //       catch seated after the grind-exit landing's 0.34 s manual grace (a
+  //       press inside the grace starts the manual, not the ollie — measured,
+  //       the pre-cut trace), the kicker lane crossed on the ground between
+  //       the two ledge lines. Four grinds ride: link-south 36-78 (y 0.70),
+  //       bench-south's ledge line 138-283 (y 1.55 — 145 ticks), bench-north's
+  //       ledge line 500-672 (y 1.55 — 172 ticks), link-north 703-753 (y 0.70)
+  //       — 409 grind ticks. OPEN LOOP: the balance meter stays in the band
+  //       without correction on all four grinds (measured — the stream is
+  //       three presses on the coast; the line rides clean). Zero tumbles,
+  //       zero bails; max speed 6.51 (family speed on the axis — the v5
+  //       cruise's 14.03 plunge was the capstone's flow line, not this card's
+  //       line). The run closes on the park's own goal: the chain settles at
+  //       814 (603 chain points x3 + the SCORE TARGET's 2500 — the capstone
+  //       card's own goal on the north apron) and the rider rolls out to
+  //       (114.7, 0.0, 46.1) at 6.5 with the pit crew's crowd cluster (z
+  //       39-45) and the flood towers ahead — never on the seam's neighbour.
+  //       The mark window (markFrom 66, spacing 68 — a run may carry its own,
+  //       #11273's idiom) seats the 12 frames across the WHOLE line:
+  //       link-south (66), the bench-south catch (134) and its ledge line
+  //       (202, 270), the kicker-lane crossing (338, 406), the bench-north
+  //       launch (474) and its ledge line (542, 610), the link-north approach
+  //       (678) and grind (746), and the GOAL close (814 — the last mark seats
+  //       ON the goal tick). Score 5060 is honest: three presses, four grinds,
+  //       the card's own goal at the close — the line rides clean.
+  quarry: 'AAAAAAAAAAAAQQQQQQQQQQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQQQQQQQQQQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQQQQQQQQQQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // len 840
 }

@@ -180,18 +180,29 @@ const RUNS = [
     // #9543 — THE QUARRY: the descent's third park's own run (the breadth law —
     // one run in every level; the recorder carried no QUARRY entry until this
     // slice, one of the ladder's last two cards never ridden in front of the
-    // critic). The pads are open-loop v5's flat cruise on the pit's ground (the
-    // terrain east of the district across the tram corridor — the capstone's
-    // flow line rides west to the plaza's steel); what the run shows is the
-    // card itself — the STAGE chip and the card's own tour ride the HUD. The
-    // mark window seats on the measured span (the #9233 idiom): the plunge
-    // 640-760 at 12.1 → 14.03 → 11.3 m/s — the capstone's own flow line —
-    // then the west exit flow 790-1000 at 9.3 → 8.9 (the window's minimum
-    // speed 8.93: no stall and no bail inside it); the stall-and-crawl at
-    // 520-610 (speed 1.0-3.2, the chase lens clipping the pit wall) is
-    // measured and left outside. ?stage=9 seats the rung on the harness reset
-    // (index.jsx); the run's own counters: stage 9, dist 118.1, slope 67.
-    { id: 'quarry', feature: 'THE QUARRY — the descent\'s third park, the pit east of the district', seed: 7, stream: 'v5', ticks: 1000, markFrom: 640, stage: 9 },
+    // critic). RE-CUT with #11372 (the slice's own line moved under the
+    // recorder): the frozen v5 cruise never rode the bench line — it rolled the
+    // flat ground east of the district (the capstone's flow line) and the
+    // stall-and-crawl sat outside the mark window (measured, the pre-slice
+    // trace). The run now RIDES the park's line end to end on its own frozen
+    // stream (quarry — streams.mjs, the measured route): the drop-in at the
+    // axis seat (114.7, −40) — the seat law's own close (#11372: the seat ON
+    // the bench line's axis, the heading law +z down-axis) — link-south's rail
+    // 6 m from the feet, three ollie presses seating four grinds (link-south,
+    // bench-south's ledge line, bench-north's ledge line, link-north — 409
+    // grind ticks, open loop), the kicker lane crossed on the ground between
+    // the two ledge lines, and the close on the park's own goal — the chain
+    // settles at 814 and the SCORE TARGET goal pays on the north apron with
+    // the pit crew's crowd ahead (the speedway's own close, #11352). The whole
+    // line in front of the critic, the clock law riding with it (2:00 — the
+    // stage's own time, harder through what the line asks for never the clock,
+    // #11233). The mark window (markFrom 66, spacing 68 — a run may carry its
+    // own, #11273's idiom) seats the 12 frames across the whole line, the last
+    // ON the goal tick.
+    // What the run shows is the park itself — the STAGE 9 chip and the card's
+    // own tour ride the HUD. ?stage=9 seats the rung on the harness reset
+    // (index.jsx). The run's own counters: stage 9, dist 86.1, max speed 6.51.
+    { id: 'quarry', feature: 'THE QUARRY — the descent\'s third park, the pit east of the district', seed: 7, stream: 'quarry', ticks: 840, markFrom: 66, spacing: 68, stage: 9 },
     // #9543 — THE YARDS: the descent's seventh park's own run and the ladder's
     // LAST card (the breadth law — one run in every level; the recorder carried
     // no YARDS entry until this slice — the other of the two cards never ridden
