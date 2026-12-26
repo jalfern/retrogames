@@ -3703,6 +3703,11 @@ section("THE BRIBE (#11375) — the guilty slide money; the pocket is the booth'
                 ok(offer === 0 || !!a.breakRule, `seed ${seed} day ${day.n}: money slid onto a clean head — only the guilty offer`)
                 ok((bribeFor(a, day.date, day.n) || 0) === offer, `seed ${seed} day ${day.n}: the staged offer (${a.bribe}) is not the law's (${bribeFor(a, day.date, day.n)})`)
             }
+            // the verdict path never sees the money: viewOf is a whitelist
+            // (date, rules, wanted, scale, person) — the bribe rides the
+            // queue entry, never the view, so decide/judge are structurally
+            // blind to it (the frisk's law 1, verbatim)
+            ok(!('bribe' in viewOf(day, day.queue[0])), `seed ${seed} day ${day.n}: the view carries the bribe — the verdict path must never read the money`)
         }
     }
     // The money is rare enough to be a decision, common enough to be a habit:
