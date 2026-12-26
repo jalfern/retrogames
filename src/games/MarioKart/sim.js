@@ -37,6 +37,15 @@ export const CFG = {
     // Pure Z like the pop: stateHash does not mix it, the pinned streams
     // stand (the autopilot never rolls the feather slot).
     featherDur: 42, featherH: 22,
+    // the castle's stage 2 (#11411): zippers — the wall-riding boost strips,
+    // stronger than the dash panels (55) and gated the same (a big boost is
+    // never overwritten); Thwomps — the keep's hammering stone, a
+    // deterministic slam clock (pure f(g.tick + phase), the renderer reads
+    // the same export) that crushes a ROLLING kart under it the tick it
+    // lands. Both ride OFF the certified line's envelope (track.js placement
+    // — the WIN gate's race measures the threading), so the pins stand.
+    zipBoost: 75, zipHalf: 25,
+    thwompR: 40, thwompDown: 50, thwompSlam: 14,
     // the eight-racer grid (#11384 stage 2): rows CFG.gridSp apart by arc
     // length, alternating columns at lat ±85 — the cart's compact 2-wide
     // stagger, eight deep. The footprint (rows 60-480 px behind the line)
@@ -596,6 +605,66 @@ function slicks(g, k) {
     }
 }
 
+// Zippers (#11411 stage 2): the castle's wall-riding boost strips — the
+// dash panels' hotter cousins. The law is the panel's: a ROLLING kart inside
+// the strip (arc window + lateral half-width) fires a boost stronger than any
+// dash panel (zipBoost 75 over the panel's 55), the same gate (boostT < 40 —
+// a big boost is never overwritten), a parked kart is untouched. An
+// interpretation, documented: the strip's pull IS its boost — the original's
+// wall-magnetism is the forward fire, our own; the ramp's air law waits with
+// stage 3. Placement rides OFF the certified line's envelope (track.js — the
+// WIN gate measures the threading), so the pinned streams stand: the human
+// line rides the rim, the proven paces never touch one.
+function zippers(g, k) {
+    if (k.finished || k.v < 1) return
+    const Z = g.trk.ZIPPS
+    if (!Z || !Z.length) return
+    const s = g.trk.pts[k.idx].s
+    const n = g.trk.nearest(k.x, k.y, k.idx)
+    for (const z of Z) {
+        if (s > z.s0 && s < z.s1 && Math.abs(n.lat - z.lat) < CFG.zipHalf) {
+            if (k.boostT < 40) { k.boostT = Math.max(k.boostT, CFG.zipBoost); g.events.push({ e: 'zip', who: k.name }) }
+            return
+        }
+    }
+}
+
+// Thwomps (#11411 stage 2): the keep's hammering stone. A block that hangs
+// over the track on its own clock — the cycle is a PURE function of
+// g.tick + phase (the renderer reads this same export, so a replayed attract
+// demo slams identically) — and slams: hover for period - thwompDown ticks,
+// drop in thwompSlam, rest grounded thwompDown - thwompSlam. The crush fires
+// ONCE per landing, on the first grounded tick: a ROLLING kart within
+// thwompR is crushed into a spin (the slick's own law — the star aura, the
+// leap and the spin ride past, a parked kart is untouched). The hammer IS
+// the mechanic: the block never drags, and the landing thud is the castle's
+// own voice (an ambient event, not a player-feedback tone).
+export function thwompCycle(tick, phase, period) {
+    const c = ((tick + phase) % period + period) % period
+    const hover = period - CFG.thwompDown
+    const land = hover + CFG.thwompSlam
+    return {
+        c,
+        drop: c < hover ? 0 : Math.min(1, (c - hover) / CFG.thwompSlam),
+        grounded: c >= land,
+        justLanded: c === land,
+    }
+}
+
+function thwompsStep(g) {
+    const TW = g.trk.THWOMPS
+    if (!TW || !TW.length) return
+    for (const tw of TW) {
+        const cyc = thwompCycle(g.tick, tw.phase, tw.period)
+        if (!cyc.justLanded) continue
+        g.events.push({ e: 'thwompland', who: tw.id })
+        for (const k of g.karts) {
+            if (k.out || k.finished || k.v <= 1 || k.spinT > 0 || k.starT > 0 || k.featherT > 0) continue
+            if (Math.hypot(k.x - tw.x, k.y - tw.y) < CFG.thwompR) spin(k, g, 'thwomp', null)
+        }
+    }
+}
+
 // Gophers (#11411): the original drops gophers that ride your kart until you
 // shake them off with L/R — the README honest gap this closes. The law is the
 // slick's: a ROLLING kart within grab range of a waiting burrow is grabbed;
@@ -885,12 +954,16 @@ export function step(g, inp, inp2) {
         dashPanels(g, k)
         boxes(g, k)
         slicks(g, k)
+        zippers(g, k)
     }
     // the burrows read the player's live input for the shake law (#11411) —
     // pd is the normalized player pin, the same figure drive() just rode.
     // MATCH RACE runs the same law for the second human's pin.
     gophersStep(g, pd)
     if (pd2) gophersStep(g, pd2, g.karts[1])
+    // the castle's hammering stone (#11411 stage 2): a world law on the sim's
+    // own clock — once per tick, after the karts have moved, like shellsStep.
+    thwompsStep(g)
     for (const b of g.boxes) if (b.taken > 0) b.taken--
     shellsStep(g)
     kartBump(g)

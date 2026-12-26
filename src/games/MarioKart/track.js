@@ -215,6 +215,36 @@ function makeCourse(id, name, CONTROL, feats) {
         }
     })
 
+    // Zippers (#11411 stage 2): the castle's wall-riding boost strips — the
+    // dash panels' hotter cousins, placed by arc length + lateral offset like
+    // every other feature. The sim's zippers() owns the law; this only says
+    // WHERE the rim glows (half = the strip's half-length along the arc).
+    const ZIPPS = (feats.zipDefs || []).map((d, id) => {
+        const s = pct(d.f)
+        const p = T.pts.find((q) => q.s >= s)
+        return {
+            x: p.x + Math.cos(p.a + Math.PI / 2) * d.lat,
+            y: p.y + Math.sin(p.a + Math.PI / 2) * d.lat,
+            lat: d.lat, s, s0: s - d.half, s1: s + d.half, i: p.i, a: p.a, id,
+        }
+    })
+
+    // Thwomps (#11411 stage 2): the keep's hammering stone — a block that
+    // hangs over the track and slams on its own clock. Placed by arc length;
+    // the sim's thwompsStep() owns the law (the cycle is a pure function of
+    // g.tick + phase — the renderer reads the same export), this only says
+    // WHERE they hang and how often.
+    const THWOMPS = (feats.thwompDefs || []).map((d, id) => {
+        const s = pct(d.f)
+        const p = T.pts.find((q) => q.s >= s)
+        return {
+            x: p.x + Math.cos(p.a + Math.PI / 2) * d.lat,
+            y: p.y + Math.sin(p.a + Math.PI / 2) * d.lat,
+            lat: d.lat, s, i: p.i, a: p.a, id,
+            period: d.period, phase: d.phase,
+        }
+    })
+
     // Scenery: trees and grandstands outside the barrier, placed by index so
     // the list is the same in Node, in the browser, and in the harness — no
     // dice.
@@ -236,7 +266,7 @@ function makeCourse(id, name, CONTROL, feats) {
     return {
         id, name, ...T, ROAD_R, KERB_R, WALL_R,
         nearest, aheadK, surfaceAt,
-        BOOSTS, BOXES, SLICKS, GOPHERS, SCENERY,
+        BOOSTS, BOXES, SLICKS, GOPHERS, ZIPPS, THWOMPS, SCENERY,
         START: { i: 0, s: 0 },
         // Checkpoint gates: four of them, and the lap only closes if all four
         // were armed in order — cutting a corner to fake a lap is
@@ -484,6 +514,27 @@ export const BOWSER = makeCourse('bowser', 'BOWSER CASTLE 1', BOWSER_CONTROL, {
                                 // wide edge ([+34,+53]) eats it, the player's [-22,+7]
                                 // threads past by 78px+ (the GHOST recipe)
         { f: 0.74, lat: -70 },  // south of bridge two, inside — 65px off the player band
+    ],
+    // The stage 2 mechanics (#11411): the rim's zippers and the keep's
+    // Thwomps, placed OFF the certified line's envelope — the burrows' own
+    // recipe (the WIN gate's race measures both proven paces threading every
+    // one at radius + margin; the pinned streams stand byte-identical). The
+    // lats ride the road's rim (|lat| <= 125 of ROAD_R 150) against the
+    // MEASURED bands: the north-west corner's deep-inside player swing
+    // ([-101,+3] at s 2000-2249) leaves the +125 rim clear for the corner
+    // Thwomp; the drop exit's [-22,+7] player / [+34,+53] CPU bands leave
+    // the -125 rim clear for its Thwomp and the corner-exit zipper; the west
+    // run's wide band ([-100,+79] at s 3500-3749) is skipped by the west
+    // zipper's +120 station. All clear of the launch zone, the grid
+    // footprint, the dash panel bands and the box rows (the kartcheck audit
+    // measures every one).
+    zipDefs: [
+        { f: 0.58, lat: -125, half: 60 },  // the north-west corner exit, outside rim — off the [-54,-24] player band
+        { f: 0.66, lat: 120, half: 60 },   // the west run before bridge two — off the player's ~-5 line
+    ],
+    thwompDefs: [
+        { f: 0.45, lat: 125, period: 240, phase: 0 },   // the north-west corner, outside the deep-inside swing
+        { f: 0.62, lat: -125, period: 200, phase: 90 }, // the drop exit, outside both bands
     ],
     // the lava moat: the render-only water band repainted as lava by the
     // palette below — the road strokes paint over it, so both crossings read
