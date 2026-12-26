@@ -5891,7 +5891,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             /export const EAST_BOUND = PARK2\.x1/.test(parkSrcGate) &&
             /export const DISTRICT_SEAT = \{ x: 68, z: -27 \}/.test(parkSrcGate) &&
             /export const QUARRY_BOUND = PARK3\.x1/.test(parkSrcGate) &&
-            /export const QUARRY_SEAT = \{ x: 130, z: -33 \}/.test(parkSrcGate) &&
+            /export const QUARRY_SEAT = \{ x: 114\.7, z: -40 \}/.test(parkSrcGate) &&
             /export const COMMONS_BOUND = PARK4\.x1/.test(parkSrcGate) &&
             /export const COMMONS_SEAT = \{ x: 158, z: -34 \}/.test(parkSrcGate) &&
             /export const LOT_BOUND = PARK5\.x1/.test(parkSrcGate) &&
@@ -6547,6 +6547,32 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                         && Math.min(r.az, r.bz) >= PARK3.z0 && Math.max(r.az, r.bz) <= PARK3.z1)
             })(),
             `bowl=${park3Height(BOWL3.x, BOWL3.z)} crest=${park3Height(KICKER3.x1 - 0.05, 0)} seat=${park3Height(QUARRY_SEAT.x, QUARRY_SEAT.z)}`)
+    }
+
+    // #11372 — the quarry's drop-in faces its line: the seat law seats WHERE
+    // (the bench line's own axis, x = 114.7 — the shelves' ledge line and the
+    // #8974/#8989 links' axis — at the line's south end on the flat apron),
+    // the heading law faces it (+z, the park's own heading, unchanged), and
+    // the line runs down-axis from the feet: link-south's foot three metres
+    // north of the seat, bench-south's ledge line at y 1.55 beyond it, the
+    // tip pop, the kicker lane, bench-north, link-north, and the north
+    // apron's crowd and floods at the far end. The old seat (130, −33) put a
+    // 10.6 m skyline tower 13 m ahead INSIDE the pit's ellipse between the
+    // drop-in and the park's signature (measured frame, seed 42 tick 0);
+    // the axis seat puts the steel in the first cone and the tower behind
+    // the right edge. Prove-red: reverting the seat literal reddens this row
+    // and the seat-pin literal row above; MUT=quarryseatoffaxis moves the
+    // seat off x = 114.7 and the axis law dies.
+    {
+        const axis = PARK3_RAILS.find((r) => r.id === 'shelf-north').ax
+        const linkS = PARK3_RAILS.find((r) => r.id === 'quarry-link-south')
+        const seatOK = QUARRY_SEAT.x === axis && Math.abs(QUARRY_SEAT.z - (linkS.bz - 3)) < 1e-9 &&
+            Math.abs(park3Height(QUARRY_SEAT.x, QUARRY_SEAT.z)) < 1e-9 &&
+            QUARRY_SEAT.x > PARK3.x0 && QUARRY_SEAT.x < PARK3.x1 &&
+            QUARRY_SEAT.z > PARK3.z0 && QUARRY_SEAT.z < PARK3.z1
+        ok('#11372 the quarry\'s drop-in faces its line — the seat ON the bench line\'s axis (x 114.7, the shelves\' ledge line\'s own axis), three metres south of link-south\'s foot on the flat apron, inside the bounds, the heading law +z down-axis: the first cone carries the steel, not a skyline tower',
+            seatOK,
+            `seat=(${QUARRY_SEAT.x},${QUARRY_SEAT.z}) axis=${axis} h=${park3Height(QUARRY_SEAT.x, QUARRY_SEAT.z)}`)
     }
 
     // #8780 — THE LOT's field law: the park keeps its bounds, the features
