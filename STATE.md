@@ -1,90 +1,42 @@
-# forge lane a — 2026-12-25 session (18:39 local start, 3h box; M3 Studio 1 / slot a)
+# STATE — forge lane c (M5 Studio 1)
 
-**Goal:** #11283 — ZELDA win-proof: repair the autopilot so the bot wins,
-and make zeldacheck assert `result === 'win'`.
+## Shift 2026-12-25 (done — shipped)
 
-**Status at box end: SHIPPED.** PR #11362 merged as `5581c94` on main
-(`scripts/forge-merge.sh`; `static` green, advisory ignored). Issue #11283
-closed and relabeled `shipped`. Production deploy follows main (Vercel
-auto-deploys on merge; the served bundle hash moved post-merge).
+- **Shipped #11352 via PR #11356 (merged 1dd0189):** GRIND CITY — the
+  SPEEDWAY worth skating. Art only on the sim's side: the clay/apron tone law
+  under the noon lift (rust terracotta infield inside the bleached bank, packed
+  dust apron), the racing ribbon re-seated as the oval's own line (start
+  straight under a start gantry, half-lap climb m2 0.35→0.95 over the lip's
+  south crest, pour foot + apron return to the paling), start decal + cone
+  row, crowd on all four grandstand tiers + six at the bank's foot, bleached
+  horizon city band. The run re-cut on a dedicated frozen `speedway` stream
+  (1300 chars, measured headless seed 7 / stage 15; RUNS markFrom 60 spacing
+  100 — the 12 frames seat across the whole line). Sim geometry untouched;
+  every pinned probe and the census honored as-is, no re-pin.
+- **Playable now:** /retrogames/grind-city stage 15 — the first five seconds
+  show the oval: clay inside the bank, the line's start under its gantry, the
+  crowd at the house, the city past the empty horizon; the baseline sheet's
+  speedway run rides the line end to end (start straight 6.5 → climb holding
+  the pump → lip crest → pour to 8.7 → apron return, zero tumbles).
+- **Changed:** src/games/GrindCity/art.js (pour tones, buildSpeedwayLine
+  ribbon, surrounds block, grandstand crowd tiers), scripts/lib/
+  grindbaseline-streams.mjs (+`speedway` stream), scripts/grindbaseline.mjs
+  (RUNS re-cut), docs/art/grind-city/ (before/after drop-in frames).
+- Checks: grindcheck ALL GREEN, grindbaselinecheck PASS, scoped lint + build
+  green; CI `static` green; critic gate: first read REJECT (look reads down —
+  clay as rust stain, late frames rolling into the seam's neighbour), fixed in
+  the same slice (clay warmed, return re-cut to close on the house), second
+  read PASS (verdict-2026-12-26T04-45-09, store-backed at head 7bf71e3).
 
-## What shipped (one commit: `932ec9a` → squash `5581c94`)
+## Next queued
 
-- **planner.js — the D2 dash, committed at any head height.** The win never
-  needed a boss kill: the sim ends the run when Link's center tile is the
-  pedestal F (PH[28], D2). The old boss branch held east of the rail while
-  the aquamentus's head was high and dashed when it was low (y ≥ 96),
-  re-reading the sine every tick — the oscillation flipped the bot
-  mid-crossing (threshold collapsed, walked DOWN column 12 onto the rising
-  head, h 2→0, wakeAtHome, phase failed on `'1,1'`). The new branch dashes
-  every time: up col 13 (contact impossible east of the rail, |ecx−pcx| = 32
-  > 13), west along row 1 (pcy ≤ 32 vs ecy ≥ 44 — the hit test needs the
-  head exactly at apex, and the crossing keeps ≥ 24 px of clearance), down
-  col 4 onto F. The route never reverses, so the sine cannot flip it.
-- **Predictive dodge rewrite**: 3-tick lookahead, perpendicular-only steps
-  with a clearance margin, wall-side steps never chosen.
-- **Kite rewrite**: approach guard + NET-window restart — fixes the D1
-  retreat pin and the stuck-detector dance over a healthy duel.
-- **Melee-only swarm gate**: a patrolling shooter no longer starves the duel
-  against the one melee enemy that IS closing (D1 exit clean at h=6, was
-  h=1).
-- Two-pass brain target selection; `stepNow` 1-tick retreat guard.
-- **scripts/zeldacheck.mjs §2 asserts the destination**: `result === 'win'
-  && state.end === 'win'` beside the replay pin. The suite ran the whole
-  quest and never once asked where it ended — two identical failures passed
-  determinism for the entire history of the check.
-
-## Verification
-
-- `node scripts/zeldacheck.mjs` — **72/72** including the new win assertion.
-- `npm run lint:zelda` — 0 errors (3 pre-existing component warnings).
-- The autopilot wins at tick 5580 with 4 hearts (entered D2 at h=6, one fan
-  chip during the dash approach). Hash-for-hash replay: the win proof is
-  deterministic, not luck.
-
-## Deferred (design question, not filed)
-
-Human-route gating — the key door and the shop's key sales — is out of scope
-for the win-proof spine; PR #11362's body notes it as a separate design
-question for Jon if pursued. No `waiting-jon` issue filed.
-
-## Probes that got it there (scratch /tmp/forge/scratch/a/20261225-183932/)
-
-`dbg-d2b.mjs` — the D2 trace showing the winning run end-to-end: enter
-(13,4) → up col 13 → transient fan-volley dodge east-push (h 6→4, t 5375) →
-west row 1 px 225→74 over the rail (t 5464–5480, head at y 61–86, 47+ px
-clearance) → down col 4 (t 5576) → win (t 5580). Rule 8 in action: read the
-trace before each rewrite.
-
-## Harness notes (two real lessons)
-
-- **A determinism-only pin can pass identical failures forever.** An
-  assertion suite for "can it win" must assert the destination, not just
-  agreement between two runs. §2's old form (`a.result === b.result`) is the
-  case study — it stayed green through the dead win proof.
-- **The boss-branch flip was a re-read bug, not a timing bug.** Committing
-  the dash direction removed the whole failure class instead of tuning the
-  low-head window; a threshold re-read against an oscillating threat is a
-  trap any lane can fall into.
+- Ladder walk next session: at claim time no steer/red-main/queue/unheld-bug
+  item existed; the squad gate (11352 c) allowed the squad's own slice, now
+  shipped. Next step: the ladder top again (scout walk), or the squad's next
+  named slice if squadgate opens one.
 
 ## Open questions
 
-- None filed this session (no `waiting-jon` issues).
+- None filed this session — no `waiting-jon` issues outstanding for lane c.
 
-## Next lane
-
-- Ladder per `scripts/LANES.md`. Carried from lane b's wrap: #11348
-  (Excitebike rival wall-fragments), #11353 (kartplay ghost-pixel flake),
-  #11352 the unheld spare; MarioKart's cup-ladder third course (#11165's
-  list) is a control-point list away from lane e's factory.
-- **#11229 / PR #11333 (the viaduct, slot b's held claim): still OPEN,
-  critic verdict not seen.** The holding session reads the verdict FIRST —
-  its dev server lives on 5178, never kill it.
-- ZELDA's polish pass already exists (#11245 — scout round 1's 8 gaps); do
-  not file a duplicate. The win-proof spine (#11283) is closed; the deferred
-  human-route gating question above is the only open Zelda thread.
-- The committed-dash pattern generalizes: when a threat's oscillation can
-  flip a decision threshold mid-crossing, commit the route instead of
-  re-reading the threat.
-
-DEPTH: lane=a work=#11283 peak=81654 compactions=8
+DEPTH: lane=c work=#11352 peak=216361 compactions=1
