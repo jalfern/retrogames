@@ -1798,7 +1798,7 @@ class AudioController {
         if (!P) return
         if (this.music && this.music.track === track && this.music.playing) return
         this.stopMusic()
-        this.music = { track, step: 0, nextTime: this.ctx.currentTime + 0.06, stepDur: P.step, playing: true, vibrato: null, lift: 0 }
+        this.music = { track, step: 0, nextTime: this.ctx.currentTime + 0.06, stepDur: P.step, playing: true, vibrato: null, lift: 0, floor: 1 }
         if (this.pendingStep) { this.music.stepDur = this.pendingStep; this.pendingStep = null }
         this.music.timer = setInterval(() => this._schedule(), 25)
     }
@@ -1822,6 +1822,15 @@ class AudioController {
     setMusicLift(level) {
         if (!(level >= 0)) return
         if (this.music && this.music.playing) this.music.lift = Math.min(1, level)
+    }
+
+    // #11433: the bass-floor gate — 0 keeps the bass line alone (SSX1's mix
+    // "drops elements out, keeping the bass line" on a bail), 1 is the full
+    // mix. The game side eases it every frame; this only books the value onto
+    // the playing bed, same opt-in law as setMusicLift.
+    setMusicFloor(level) {
+        if (!(level >= 0)) return
+        if (this.music && this.music.playing) this.music.floor = Math.min(1, level)
     }
 
     _perc(v, t) {
@@ -1853,24 +1862,29 @@ class AudioController {
         const m = this.music
         if (!m || !m.playing || !this.ctx) return
         const P = MUSIC[m.track]
+        // #11433: at floor 0 the mix keeps the bass line alone (SSX1's law);
+        // the other layers stay silent. Notes are SKIPPED at schedule time
+        // rather than ramped to 0 — an exponential ramp from 0 is illegal, and
+        // skipping keeps the grid byte-identical (nextTime advances either way).
+        const full = m.floor > 0.02
         while (m.nextTime < this.ctx.currentTime + 0.12) {
             const i = m.step % P.lead.length
             const ln = P.lead[i]
-            if (ln) this._note(f(ln), m.nextTime, m.stepDur * 0.9, 'square', 0.5, m.vibrato)
+            if (ln && full) this._note(f(ln), m.nextTime, m.stepDur * 0.9, 'square', 0.5, m.vibrato)
             const bn = P.bass && P.bass[i]
             if (bn) this._note(f(bn), m.nextTime, m.stepDur * 1.1, 'triangle', 0.6)
             // #3336: optional fourth voice — a mid-register line for bands a
             // phone speaker can carry. Opt-in like bass/perc: tracks without
             // `mid` schedule byte-identically to before.
             const mn = P.mid && P.mid[i]
-            if (mn) this._note(f(mn), m.nextTime, m.stepDur * 1.1, 'square', 0.3)
+            if (mn && full) this._note(f(mn), m.nextTime, m.stepDur * 1.1, 'square', 0.3)
             // #11090: optional intensity layer — rides the SAME grid pulse as
             // every other voice (the pulse law: a cue fires on the bed's grid,
             // never off it), scaled by the bed's lift level.
             const lv = P.lift && P.lift[i]
-            if (lv && m.lift > 0) this._note(f(lv), m.nextTime, m.stepDur * 1.1, 'triangle', 0.22 * m.lift)
+            if (lv && full && m.lift > 0) this._note(f(lv), m.nextTime, m.stepDur * 1.1, 'triangle', 0.22 * m.lift)
             const pv = P.perc && P.perc[i]
-            if (pv) this._perc(pv, m.nextTime)
+            if (pv && full) this._perc(pv, m.nextTime)
             m.nextTime += m.stepDur
             m.step++
         }
@@ -1906,7 +1920,7 @@ class AudioController {
     }
 
     // ---- verification hooks ----
-    _musicState() { return { playing: !!(this.music && this.music.playing), track: this.music && this.music.track, step: this.music && this.music.step, stepDur: this.music && this.music.playing ? this.music.stepDur : null, ctx: this.ctx && this.ctx.state, level: this.musicScale, vib: this.music ? this.music.vibrato : null } }
+    _musicState() { return { playing: !!(this.music && this.music.playing), track: this.music && this.music.track, step: this.music && this.music.step, stepDur: this.music && this.music.playing ? this.music.stepDur : null, ctx: this.ctx && this.ctx.state, level: this.musicScale, vib: this.music ? this.music.vibrato : null, floor: this.music ? this.music.floor : 1 } }
     // #7846 round-5: the loop beds' live state — wind and carve noise are
     // continuous voices now, so a check can prove they start with the run
     // and stop with pause/finish instead of trusting burst scheduling.

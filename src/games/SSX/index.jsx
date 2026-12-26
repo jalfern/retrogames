@@ -458,6 +458,12 @@ const SSXGame = () => {
         // soundtrack adjusted its intensity with the player's performance
         // (Wikipedia, SSX 2000); the tempo grid already rode speed (#780).
         let musicLift = 0
+        // #11433: the bass-floor state — 0 keeps only the bass line (SSX1's
+        // law: "drops elements out, keeping the bass line" on a bail or when
+        // you fall behind the qualify line), 1 is the full mix. musicFloorT
+        // holds a crash for ~3.5 s even if you recover; wantBed eases the
+        // floor down fast and back up slow.
+        let musicFloor = 1, musicFloorT = 0
         let swishT = 0, boostT = 0, crowdT = 0
         let pop = '', popT = 0, popCol = ''
         // #8544: one voice for the callout — text, hold in ticks, and an
@@ -803,6 +809,9 @@ const SSXGame = () => {
                     audioController.playNoise(0.3, 0.14)
                     audioController.playFilteredNoise(0.55, 0.16, 260)
                     audioController.duckMusic(0.2, 0.7)
+                    // #11433: the bail holds the mix at the bass floor for
+                    // ~3.5 s — you get up, but the music waits for you.
+                    musicFloorT = 3500
                     // #7825: a soft "ooh" from the stands under your own bail.
                     crowdRoar(e.who, 0.45, 0.024)
                     shake = 0.7
@@ -1860,6 +1869,16 @@ const SSXGame = () => {
                     // no scheduled ramp, so no per-frame audio-node spam.
                     musicLift = Math.max(0, musicLift - ft / 3000)
                     audioController.setMusicLift(musicLift)
+                    // #11433: the bass floor — your own bail holds the mix at
+                    // the bass line for ~3.5 s (musicFloorT), and so does a
+                    // place outside the top-3 qualify line; clean riding lets
+                    // the full mix back. Linear ease: down in ~400 ms (the
+                    // bail hits fast), up in ~2500 ms (recovery earns it).
+                    musicFloorT = Math.max(0, musicFloorT - ft)
+                    const wantFloor = musicFloorT > 0 || p.place > 3 ? 0 : 1
+                    if (wantFloor < musicFloor) musicFloor = Math.max(wantFloor, musicFloor - ft / 400)
+                    else if (wantFloor > musicFloor) musicFloor = Math.min(wantFloor, musicFloor + ft / 2500)
+                    audioController.setMusicFloor(musicFloor)
                     if ((musicStepT = (musicStepT + 1) % 24) === 0) {
                         audioController.setMusicStep(MUSIC_STEP[track] * Math.max(0.86, 1 - 0.14 * Math.max(0, p.v - 12) / 26))
                     }
@@ -2106,6 +2125,9 @@ const SSXGame = () => {
             // the race's count and gun (the strip outlived the handoff once:
             // popT counted frames, so a slow box stretched 90 ticks to seconds).
             pop = ''; popT = 0; popCol = ''
+            // #11433: every ride opens with the full mix — a bail's bass
+            // floor never rides across the handoff.
+            musicFloor = 1; musicFloorT = 0
             // #9170: a watch armed on the select grid rides into the run (the
             // card's WATCH tap); every other entry starts cold — the arm is
             // consumed once, never inherited across sessions.
