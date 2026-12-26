@@ -66,13 +66,21 @@ export const GEAR = [
     { id: 'm4', name: 'PLATE ARMOR', def: 3, cost: 200 },
 ]
 
-const NAMES = ['THANREL', 'MIRABEL', 'OSRIC', 'GWENDA', 'BORAM', 'ELARA', 'KEOGH', 'SORSCHA', 'DUNCAN', 'MAIRIS', 'FIONN', 'CONCH']
+export const NAMES = ['THANREL', 'MIRABEL', 'OSRIC', 'GWENDA', 'BORAM', 'ELARA', 'KEOGH', 'SORSCHA', 'DUNCAN', 'MAIRIS', 'FIONN', 'CONCH']
 
 const HX = [1, 0, -1, 0], HY = [0, 1, 0, -1]
 export const DX = HX, DY = HY
 
 // default party (attract demo + harness): the classic six
 export const DEFAULT_ROSTER = ['warrior', 'paladin', 'rogue', 'bard', 'hunter', 'magician']
+
+// #11536: the creation screen's class list — every entry of CLASSES is
+// joinable at the ask (the 1985 original prompts for the party at the
+// start). MONK and CONJURER were defined-but-never-joinable before this:
+// with a conjurer in the party the conjuration book (MAFL/DISR) casts, and
+// the Board's conjurer→sorcerer branch — dead code while no conjurer could
+// ever join — opens FLMB/KILL. Order is the CLASSES table's own.
+export const CREATE_CLASSES = ['warrior', 'paladin', 'rogue', 'bard', 'hunter', 'monk', 'conjurer', 'magician']
 
 export function makeRun(roster = DEFAULT_ROSTER) {
     const st = {

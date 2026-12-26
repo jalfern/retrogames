@@ -16,6 +16,7 @@ import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import {
     makeRun, step, stateHash, cloneState, CFG, SPELLS, SONGS, GEAR, knownSpells, DX, DY, BANDS,
+    CLASSES, NAMES, CREATE_CLASSES, DEFAULT_ROSTER,
 } from './sim.js'
 import { TOWN_SPECIALS } from './dungeons.js'
 import { nextAction } from './solver.js'
@@ -56,6 +57,12 @@ const BardsTaleGame = () => {
     const actRef = useRef(null)
     const startRef = useRef(null)
     const optsRef = useRef({})
+    // #11536: character creation — the 1985 original asks for the party before
+    // Skara Brae. The selection lives in a ref (the key handler's closure owns
+    // it) and mirrors into `create` for the React screen.
+    const [create, setCreate] = useState(null)
+    const createRef = useRef({ roster: [...DEFAULT_ROSTER], slot: 0 })
+    const createApiRef = useRef(null)
 
     useEffect(() => {
         const wrap = stageRef.current
@@ -144,8 +151,8 @@ const BardsTaleGame = () => {
         }
         actRef.current = act
 
-        const startPlay = () => {
-            gs = makeRun(); gsRef.current = gs
+        const startPlay = (roster = DEFAULT_ROSTER) => {
+            gs = makeRun(roster); gsRef.current = gs
             evLog.length = 0
             watchingRef.current = false; setWatching(false) // #1637 a new band starts in your hands
             setMode('play')
@@ -153,6 +160,35 @@ const BardsTaleGame = () => {
             audioController.playSweep(220, 660, 0.3, 'square', 0.07)
         }
         startRef.current = startPlay
+
+        // #11536: CREATE YOUR PARTY — the original's opening ask. Six slots
+        // cycle the full CLASSES table (MONK and CONJURER joinable at last);
+        // the default selection is the classic six, so an untouched start is
+        // byte-identical to the old fixed roster. The watch button's Y seats
+        // the solver on whatever party is on the screen (#1656).
+        const pushCreate = () => setCreate({ roster: [...createRef.current.roster], slot: createRef.current.slot })
+        const enterCreate = () => {
+            gs = makeRun(); gsRef.current = gs // a fresh town waits behind the ask
+            createRef.current = { roster: [...DEFAULT_ROSTER], slot: 0 }
+            pushCreate()
+            setMode('create')
+            audioController.playSweep(330, 440, 0.18, 'square', 0.05)
+        }
+        const selectSlot = (i) => { createRef.current.slot = i; pushCreate() }
+        const moveSlot = (d) => selectSlot((createRef.current.slot + d + DEFAULT_ROSTER.length) % DEFAULT_ROSTER.length)
+        const cycleClass = (d) => {
+            const r = createRef.current
+            const i = CREATE_CLASSES.indexOf(r.roster[r.slot])
+            r.roster[r.slot] = CREATE_CLASSES[(i + d + CREATE_CLASSES.length) % CREATE_CLASSES.length]
+            pushCreate()
+        }
+        const cycleAt = (i, d) => { selectSlot(i); cycleClass(d) }
+        const beginCreate = () => startPlay([...createRef.current.roster])
+        const beginWatch = () => {
+            startPlay([...createRef.current.roster])
+            watchingRef.current = true; setWatching(true); playWatchStart()
+        }
+        createApiRef.current = { enterCreate, selectSlot, moveSlot, cycleClass, cycleAt, beginCreate, beginWatch }
 
         const tickDemo = () => {
             if (gs.end) { gs = makeRun(); gsRef.current = gs; return }
@@ -246,7 +282,20 @@ const BardsTaleGame = () => {
             if (code === 'Question') { pausedRef.current = !pausedRef.current; setPaused(pausedRef.current); return }
             if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault()
             const sc = screenRef.current
-            if (sc === 'attract') { startRef.current(); return }
+            if (sc === 'attract') { createApiRef.current.enterCreate(); return }
+            if (sc === 'create') {
+                // #11536: the ask — ↑↓ slot, ←→ class, SPACE begins the run
+                // with the chosen party, ESC steps back. Y seats the solver
+                // on the party on screen (#1656's watch button rides here).
+                if (isWatchKey(e)) createApiRef.current.beginWatch()
+                else if (e.code === 'ArrowUp') createApiRef.current.moveSlot(-1)
+                else if (e.code === 'ArrowDown') createApiRef.current.moveSlot(1)
+                else if (e.code === 'ArrowLeft') createApiRef.current.cycleClass(-1)
+                else if (e.code === 'ArrowRight') createApiRef.current.cycleClass(1)
+                else if (e.code === 'Space') createApiRef.current.beginCreate()
+                else if (e.code === 'Escape' || e.code === 'KeyC') setMode('attract')
+                return
+            }
             if (sc === 'over') { if (performance.now() - overAtRef.current > 900) setMode('attract'); return }
             if (pausedRef.current) return
             // #1637 WATCH: Y seats the solver (BFS + combat doctrine + town economy);
@@ -291,7 +340,7 @@ const BardsTaleGame = () => {
         window.addEventListener('keydown', onDown)
         const onPointer = () => {
             const sc = screenRef.current
-            if (sc === 'attract') { startRef.current(); return }
+            if (sc === 'attract') { createApiRef.current.enterCreate(); return }
             if (sc === 'over') { if (performance.now() - overAtRef.current > 900) setMode('attract'); return }
         }
         window.addEventListener('pointerdown', onPointer)
@@ -313,6 +362,11 @@ const BardsTaleGame = () => {
                 probe: () => ({
                     screen: screenRef.current, mode: gs.mode, end: gs.end, tick: gs.tick,
                     fi: gs.fi, x: gs.x, y: gs.y, dir: gs.dir, gold: gs.gold,
+                    // #11536: the ask — is the creation screen up, and what is
+                    // selected on it (slot + the roster BEGIN would carry)
+                    createScreen: screenRef.current === 'create',
+                    createSlot: createRef.current.slot,
+                    createRoster: [...createRef.current.roster],
                     potions: gs.potions, ales: gs.ales, towerKey: gs.towerKey,
                     floorsDone: gs.floorsDone.slice(),
                     menu: gs.menu ? gs.menu.kind : null,
@@ -322,6 +376,7 @@ const BardsTaleGame = () => {
                     evLog: evLog.slice(-140),
                 }),
                 start: startPlay,
+                create: () => createApiRef.current.enterCreate(), // #11536: jump to the ask (the player path is any-key from attract)
                 watching: () => watchingRef.current, // #1637 watchcheck: is the solver running the dive?
                 hash: () => stateHash(gs),
                 cmd: (c) => { actRef.current(c); return true },
@@ -523,6 +578,46 @@ const BardsTaleGame = () => {
                     <AttractMessage className="mb-6 text-violet-100/80" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-white">{PRESS}</p>
                     <span className="block mt-3 text-emerald-200/70 font-mono text-[11px] tracking-widest">{WATCH_ATTRACT_HINT}</span>
+                </div>
+            )}
+
+            {/* #11536: CREATE YOUR PARTY — the 1985 original's opening ask.
+                Six slots cycle the full CLASSES table; the default selection
+                is the classic six. RETRO bar: the attract screen's own amber
+                + violet, mono type, hard shadows — no new look language. */}
+            {screen === 'create' && create && (
+                <div className="absolute inset-0 bg-black/88 flex flex-col items-center justify-center text-amber-50 font-mono px-4 pointer-events-auto">
+                    <h2 className="text-2xl font-black tracking-widest mb-1" style={{ color: '#ffd54f', textShadow: '2px 2px 0 #6b21a8' }}>CREATE YOUR PARTY</h2>
+                    <p className="text-[10px] text-violet-200/80 mb-3 tracking-widest text-center">SIX WALK INTO SKARA BRAE — CHOOSE WHO LEADS</p>
+                    <div className="flex flex-col gap-1 w-full max-w-md">
+                        {create.roster.map((cls, i) => {
+                            const c = CLASSES[cls]
+                            const sel = i === create.slot
+                            return (
+                                <div key={i}
+                                    data-create-row={i}
+                                    onPointerDown={() => createApiRef.current.selectSlot(i)}
+                                    className={`flex items-center gap-1.5 rounded border px-2 py-1 text-[11px] cursor-pointer ${sel ? 'border-amber-400 bg-amber-900/40' : 'border-white/15 bg-black/50'}`}>
+                                    <span className="text-amber-300 w-3 tabular-nums">{i + 1}</span>
+                                    <span className="w-16 truncate text-white/90">{NAMES[i % NAMES.length]}</span>
+                                    <button data-create-prev={i} onPointerDown={(e) => { e.stopPropagation(); createApiRef.current.cycleAt(i, -1) }}
+                                        className={`px-1.5 rounded border ${sel ? 'border-amber-400/60 text-amber-200' : 'border-white/20 text-white/60'}`} aria-label="previous class">◀</button>
+                                    <span className="flex-1 text-center font-bold tracking-wide">{c.name}</span>
+                                    <button data-create-next={i} onPointerDown={(e) => { e.stopPropagation(); createApiRef.current.cycleAt(i, 1) }}
+                                        className={`px-1.5 rounded border ${sel ? 'border-amber-400/60 text-amber-200' : 'border-white/20 text-white/60'}`} aria-label="next class">▶</button>
+                                    <span className="text-[8px] text-white/60 tabular-nums whitespace-nowrap">HP{c.hp} MP{c.mp} A{c.atk} D{c.def} S{c.spd}</span>
+                                </div>
+                            )
+                        })}
+                    </div>
+                    <div className="flex items-center gap-3 mt-4">
+                        <button data-create-begin onPointerDown={() => createApiRef.current.beginCreate()}
+                            className="font-bold tracking-widest text-[12px] px-4 py-1.5 rounded border-2 border-amber-400 bg-amber-900/50 text-amber-100 active:bg-amber-700/60"
+                            style={{ textShadow: '1px 1px 0 #6b21a8' }}>BEGIN THE ADVENTURE</button>
+                        <button onPointerDown={() => setMode('attract')}
+                            className="text-[10px] px-2 py-1 rounded border border-white/25 bg-black/50 text-white/70">LEAVE</button>
+                    </div>
+                    <p className="text-[9px] text-white/50 mt-2 tracking-wider">↑↓ SLOT · ←→ CLASS · SPACE BEGIN · ESC LEAVE</p>
                 </div>
             )}
 
