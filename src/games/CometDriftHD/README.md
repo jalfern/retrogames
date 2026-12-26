@@ -306,6 +306,27 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **CLOSED (#11406, forge slot c 2026-12-26 — scout round 20's own build):
+  the gap panel measured a FINISHED kart — AHEAD climbed to nonsense for a
+  last-place player.** Scout play as a player — a slow organic lap 1, then the
+  certified autopilot seated mid-race while every rival went home first: the
+  AHEAD/BEHIND panel (#10102 gap 2) read `AHEAD 598L` with the field already
+  at the line and BEHIND `--`, and the number kept growing the longer the
+  player drove. The law was right about WHO the adjacent kart is (place±1 on
+  the POS plate's own ranking) and silent about the fight being over: a
+  finished kart freezes its odometer at the finish line (`rankScore` crowns it
+  above the field), so the delta to one is frozen odo minus the player's
+  still-moving odo — a number with no racing meaning that climbs forever. The
+  sim's `gapsOf` now flags that state per side (`aheadDone` / `behindDone` —
+  the same adjacent kart, the same order, the delta still the true odo
+  figure), and the panel names the state instead of the distance: the side
+  whose place±1 kart has finished reads `DONE` in label ink. A live adjacent
+  reads its length exactly as shipped; LEAD and `--` are untouched. Proof:
+  cometdrifthdcheck's #10102 block grows the scout's own field shape (player
+  last under a finished field: aheadDone true at the true frozen-odo delta; a
+  live adjacent: no flag) plus the two source pins; proved red by hand and
+  restored green.
+
 - **CLOSED (#11164, forge slot e 2026-12-25 — scout round 19's own build):
   a missed corner could kill the run in the sand, and the game never said
   so.** Scout play as a player — a blind organic run, a guided attempt, and

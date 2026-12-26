@@ -506,6 +506,12 @@ export function gapsOf(g, P) {
     // speed-stable (a stalled pair would diverge without bound in seconds),
     // and the unit reads off the car the player is sitting in. null on the
     // side with no kart (P leads or trails the field).
+    // #11406 (scout round 20): a FINISHED kart freezes its odo at the line, so
+    // the place±1 delta to one is a number that climbs forever and reads as
+    // nonsense to a last-place player (the scout's run: AHEAD 598L with the
+    // field already home). The flag names that state on the side; the delta
+    // stays the true odo figure and the plate law is untouched — the same
+    // adjacent kart, the same order.
     const order = rankOrder(g)
     const i = order.indexOf(P)
     if (i < 0) return null
@@ -514,6 +520,8 @@ export function gapsOf(g, P) {
     return {
         ahead: up ? (up.odo - P.odo) / KART_LEN : null,
         behind: dn ? (P.odo - dn.odo) / KART_LEN : null,
+        aheadDone: !!up && up.finished,
+        behindDone: !!dn && dn.finished,
     }
 }
 

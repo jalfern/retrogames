@@ -2087,10 +2087,13 @@ export default function CometDriftHD() {
                 hctx.fillText('AHEAD', Math.round(G.x + 4 * u), Math.round(G.y + 10 * u))
                 hctx.fillText('BEHIND', Math.round(G.x + 37 * u), Math.round(G.y + 10 * u))
                 hctx.font = fu(10)
-                hctx.fillStyle = gaps.ahead === null ? '#ffd840' : '#e8f0fa'
-                hctx.fillText(gaps.ahead === null ? 'LEAD' : fmtL(gaps.ahead), Math.round(G.x + 4 * u), Math.round(G.y + 22 * u))
-                hctx.fillStyle = gaps.behind === null ? 'rgba(120,160,200,0.5)' : '#e8f0fa'
-                hctx.fillText(gaps.behind === null ? '--' : fmtL(gaps.behind), Math.round(G.x + 37 * u), Math.round(G.y + 22 * u))
+                // #11406: a finished place±1 kart reads DONE on its side — the
+                // delta to a frozen odo is a climbing nonsense number, and the
+                // state ("that fight is over") is what the seat needs.
+                hctx.fillStyle = gaps.ahead === null ? '#ffd840' : gaps.aheadDone ? '#78a0c0' : '#e8f0fa'
+                hctx.fillText(gaps.ahead === null ? 'LEAD' : gaps.aheadDone ? 'DONE' : fmtL(gaps.ahead), Math.round(G.x + 4 * u), Math.round(G.y + 22 * u))
+                hctx.fillStyle = gaps.behind === null ? 'rgba(120,160,200,0.5)' : gaps.behindDone ? '#78a0c0' : '#e8f0fa'
+                hctx.fillText(gaps.behind === null ? '--' : gaps.behindDone ? 'DONE' : fmtL(gaps.behind), Math.round(G.x + 37 * u), Math.round(G.y + 22 * u))
                 gapDrawn = true
             }
             // #7660: the armed grand prix rides under the gap readout —
