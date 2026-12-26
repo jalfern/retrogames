@@ -10,7 +10,9 @@
 // Sections: NO-RANDOM · FLOOR AUDIT (independent BFS) · ENGINE PINS
 // (potion/ale/heal cost, locked-door needs key, tower-gate needs key, board
 // grants key only when every tower floor is done, dead-dont-act, overkill
-// floors at dmgFloor) · THE PROVEN CAMPAIGN · SLACK RULE · DETERMINISM ·
+// floors at dmgFloor) · MESSAGE LAYER (#11514: a swing at range answers with
+// `far`, and no sim event may ship without a toast case or a declared silence)
+// · THE PROVEN CAMPAIGN · SLACK RULE · DETERMINISM ·
 // READABILITY OVERLAY (rule-6 5b: footer opt-out + minimap chrome).
 
 import { readFileSync } from 'node:fs'
@@ -198,6 +200,63 @@ section('ENGINE PINS')
         const open = walkOnto(st, idx)
         ok(!!open && open.open === true, 'tower gate reported locked with the key')
     }
+}
+
+section('MESSAGE LAYER (#11514)')
+{
+    // A swing at range answers once per round: one `far` and no strike. At
+    // band 1 the same command strikes and never says far. (Pre-fix the sim
+    // pushed nothing at all — the round passed in silence.)
+    const st = makeRun()
+    enterFloor(st, 0)
+    const amb = st.map.ambushes[0]
+    const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+        .map(([dx, dy]) => ({ x: amb.x + dx, y: amb.y + dy }))
+        .find((c) => !st.map.wall(c.x, c.y))
+    st.x = nb.x; st.y = nb.y
+    st.dir = amb.x > nb.x ? 0 : amb.y > nb.y ? 1 : amb.x < nb.x ? 2 : 3
+    run(st, 'fwd')
+    ok(st.mode === 'combat' && st.band > 1, `range-combat setup failed (mode=${st.mode} band=${st.band})`)
+    drain(st)
+    const bandAt = st.band // the monsters close a band inside the round itself
+    run(st, 'attack')
+    const ev = drain(st)
+    ok(ev.some((e) => e.type === 'far' && e.band === bandAt), 'attack at range pushed no far')
+    ok(!ev.some((e) => e.type === 'strike' || e.type === 'shot'), 'attack at range struck anyway')
+    run(st, 'advance')
+    drain(st)
+    ok(st.band === 1, 'advance did not close to band 1')
+    run(st, 'attack')
+    const ev2 = drain(st)
+    ok(ev2.some((e) => e.type === 'strike'), 'band-1 attack pushed no strike')
+    ok(!ev2.some((e) => e.type === 'far'), 'band-1 attack said far')
+}
+{
+    // Source pin: every event the sim pushes is answered by the shell (a toast
+    // case) or is silent by design below — a new sim event cannot ship as a
+    // dead button. The explore bar likewise offers no cast chips: the sim hears
+    // `cast:` only inside combat, so a chip out there is a dead button.
+    const simSrc = readFileSync(join(HERE, '../src/games/BardsTale/sim.js'), 'utf8')
+    const shellSrc = readFileSync(join(HERE, '../src/games/BardsTale/index.jsx'), 'utf8')
+    // both push shapes count: the literal `type: 'x'` and the ternary
+    // `type: cond ? 'x' : 'y'` (the barred-door push rides the ternary).
+    // Scoped to events.push lines so mode/field ternaries do not leak in.
+    const pushed = [...new Set(simSrc.split('\n')
+        .filter((ln) => ln.includes('events.push'))
+        .flatMap((ln) => [
+            ...[...ln.matchAll(/type: '([a-zA-Z]+)'/g)].map((m) => m[1]),
+            ...[...ln.matchAll(/\? '([a-zA-Z]+)' : '([a-zA-Z]+)'/g)].flatMap((m) => [m[1], m[2]]),
+        ]))]
+    // silent by design: the HUD, the painters or the sound bed answer these —
+    // movement/camera plumbing, the round ledger, and per-swing feedback that
+    // rides tone + HP bar + shake instead of the toast channel
+    const SILENT = new Set(['nothing', 'menu', 'round', 'song', 'strike', 'shot', 'cast', 'heal',
+        'potion', 'canto', 'buff', 'badCode', 'pickupPotion', 'pickupAle'])
+    for (const t of pushed) {
+        if (SILENT.has(t)) continue
+        ok(shellSrc.includes(`e.type === '${t}'`), `sim event '${t}' is a dead button — handleEvents has no case`)
+    }
+    ok((shellSrc.match(/doCmd\('cast:'/g) || []).length === 1, "the explore bar still offers dead spell chips")
 }
 
 section('THE PROVEN CAMPAIGN')

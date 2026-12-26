@@ -67,8 +67,8 @@ in-play geometry was probe-verified at 844×390 (column 136..242px).
 
 ```bash
 npm run lint:bards      # eslint, scoped to this game + scripts/lib
-npm run bardscheck      # no-random · floor audit · engine pins · proven win ·
-                        # slack rule · determinism   (all in Node)
+npm run bardscheck      # no-random · floor audit · engine pins · message layer ·
+                        # proven win · slack rule · determinism   (all in Node)
 npm run bardsplay       # advisory browser smoke (needs `npm run dev`)
 ```
 
@@ -79,25 +79,25 @@ produce identical `stateHash`.
 
 ## Honest gaps
 
-- **Scout round 1 (#11514) — the message layer is half-wired.** The sim pushes
-  ~40 event types; the toast channel in `index.jsx handleEvents` carries 15.
-  Proven live on real keys: the tavern's ASK ABOUT MANGAR and the guild's LISTEN
-  push `rumor`/`guild` events **that carry their flavour text** and the shell
-  drops them — the menu option looks like it does nothing. Same silence for the
-  shop (`buy`/`owned`/`poor`/`ale`), the Temple (`templeHeal`/`raise`/
-  `nobodyDead`), the Board (`noPoints`/`boost`/`convert`), the dungeon door
-  (`door` — the key/door chokepoint confirms neither the barred walk-in nor the
-  unlocking), and every refusal (`empty`, `noSong`, `noBard`, `noAle`,
-  `songDry`, `noMana`, `noback` — pressing F against Mangar is silence) as well
-  as the success `fled`. Several of these have no sound either (`sound.js` has
-  no case for them).
-- **Scout round 1 (#11514) — out-of-combat spell chips are dead buttons.** The
-  explore action bar shows ARFI/CANI/HEAL/PROT; clicks and taps push no event,
-  make no sound, show no toast (`step` handles `cast:` only inside combat — as
-  in 1985, but the bar still offers them).
-- **Scout round 1 (#11514) — ATTACK at range is a silent no-op.** At band > 1 a
-  non-hunter's attack command produces no event at all: no "too far — ADVANCE or
-  cast" telling, just a round that passes.
+- ~~**Scout round 1 (#11514) — the message layer is half-wired.** The sim pushed
+  ~40 event types; the toast channel carried 15, so the tavern's ASK ABOUT
+  MANGAR and the guild's LISTEN (events that **carry their flavour text**)
+  looked like dead menu options, and every refusal (`poor`, `owned`, `empty`,
+  `noBard`, `noAle`, `songDry`, `noMana`, `noback`, …) answered silence.~~
+  **SHIPPED (#11514, same session):** every event a player can cause now
+  answers in the toast channel (`rumor`/`guild` speak their text; the shop,
+  Temple, Board, door and every refusal/confirm has a line), `sound.js` gained
+  the missing voices, and `bardscheck` gained a MESSAGE LAYER pin: any sim
+  event without a `handleEvents` case — or a declared silence — turns the gate
+  red (proved by deleting the `rumor` line).
+- ~~**Scout round 1 (#11514) — out-of-combat spell chips are dead buttons.**~~
+  **SHIPPED (#11514, same session):** the explore bar is songs + potion only;
+  spell chips ride the combat bar where the sim hears `cast:` (pinned in
+  bardscheck: exactly one `doCmd('cast:'` in the shell).
+- ~~**Scout round 1 (#11514) — ATTACK at range is a silent no-op.**~~
+  **SHIPPED (#11514, same session):** the sim pushes one `far` event per round
+  at band > 1 and the toast reads `TOO FAR — 20 FT — ADVANCE OR CAST`; pinned
+  both ways (far at range with no strike, strike at band 1 with no far).
 - **Scout round 1 (#11514) — the phone's only face button reads FIRE.** The game
   passes `secondAction` (U exploring / A in battle), but the registry pad
   (`buttons: []`, no `reads`) makes `faceLayout` hide it and the legacy FIRE

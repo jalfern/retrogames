@@ -39,6 +39,13 @@ export function playEvents(events) {
             case 'levelup': [523, 659, 784, 1047, 1319].forEach((f, i) => T(f, 0.14, 'square', 0.08, i * 0.07)); break
             case 'thaw': [200, 300, 400, 600, 800, 1200].forEach((f, i) => T(f, 0.22, 'triangle', 0.08, i * 0.12)); break
             case 'badCode': T(160, 0.12, 'square', 0.06); break
+            // scout round 1 (#11514): the refusals and confirmations that had no
+            // voice — a door of silence for every menu option that answered nothing
+            case 'rumor': case 'guild': T(520, 0.08, 'sine', 0.05); T(660, 0.1, 'sine', 0.05, 0.09); break
+            case 'poor': case 'empty': case 'noBard': case 'noAle': case 'songDry':
+            case 'noback': case 'noPoints': case 'noConvert': case 'nobodyDead':
+            case 'owned': case 'far': T(140, 0.09, 'square', 0.07); T(105, 0.12, 'square', 0.07, 0.09); break
+            case 'ale': case 'boost': case 'convert': T(600, 0.07, 'triangle', 0.06); T(760, 0.09, 'triangle', 0.06, 0.07); break
             default: break
         }
     }
