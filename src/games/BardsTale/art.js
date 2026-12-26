@@ -300,7 +300,11 @@ const STALL = {
     guild: '#c9a227', garth: '#d08a3a', tavern: '#b0563a', temple: '#d8d8e8',
     board: '#7aa0c8', sewer: '#5a8a5a', towergate: '#9a6ad0',
 }
-const GLYPH = { guild: 'G', garth: 'E', tavern: 'T', temple: '+', board: 'R', sewer: 'S', towergate: 'M' }
+// #11596: the temple's door glyph was '+' while the town legend printed P —
+// one letter per doorway, everywhere (door, automap, legend). Exported so the
+// legend chips and the automap read from the same source of truth.
+const GLYPH = { guild: 'G', garth: 'E', tavern: 'T', temple: 'P', board: 'R', sewer: 'S', towergate: 'M' }
+export { STALL, GLYPH }
 
 // Town palette — the overhead town's materials, read from street level.
 const TOWN_STONE = '#6b5f4e'   // warm mortared stone (the overhead face colour)
@@ -528,8 +532,11 @@ export function drawTown(ctx, st, t) {
 }
 
 // ---------------------------------------------------------------- minimap ----
-export function drawMinimap(ctx, st) {
-    if (st.fi < 0) return
+// #11596: `townTop` is where the party bar ends, in canvas px — the town
+// automap dodges it (the bar's height in canvas px changes with the viewport,
+// so the caller measures it; the dungeon map keeps its corner).
+export function drawMinimap(ctx, st, townTop = 0) {
+    if (st.fi < 0) { drawTownMap(ctx, st, townTop); return }
     const size = st.map.size
     const cell = 2, ox = VW - size * cell - 6, oy = 6
     ctx.fillStyle = 'rgba(10,12,16,0.4)'; ctx.fillRect(ox - 3, oy - 3, size * cell + 6, size * cell + 6)
@@ -547,6 +554,39 @@ export function drawMinimap(ctx, st) {
     if (st.map.boss) mark(st.map.boss.x, st.map.boss.y, '#ff5ad1')
     if (st.map.key && !st.hasFloorKey && st.explored.has(st.map.key.y * size + st.map.key.x)) mark(st.map.key.x, st.map.key.y, '#ffe14a')
     mark(st.x, st.y, '#7dffa0')
+}
+
+// #11596: the Skara Brae automap — the legend's letters live HERE now. The town
+// is hand-authored and fully known, so no fog gate: every wall and street is
+// drawn, and the seven doorway places wear their stall colour and their glyph,
+// the same two the awnings and the legend chips carry. `townTop` (canvas px)
+// pushes the panel below the party bar so the glyph rows stay readable.
+function drawTownMap(ctx, st, townTop = 0) {
+    const m = st.map
+    const cell = 5
+    const w = m.w * cell, h = m.h * cell
+    const ox = VW - w - 8, oy = 6 + Math.round(townTop)
+    ctx.fillStyle = 'rgba(10,12,16,0.55)'; ctx.fillRect(ox - 3, oy - 3, w + 6, h + 6)
+    ctx.strokeStyle = 'rgba(245,196,90,0.7)'; ctx.lineWidth = 1
+    ctx.strokeRect(ox - 3 + 0.5, oy - 3 + 0.5, w + 5, h + 5)
+    for (let y = 0; y < m.h; y++) {
+        for (let x = 0; x < m.w; x++) {
+            ctx.fillStyle = m.wall(x, y) ? '#4a5262' : '#20242c'
+            ctx.fillRect(ox + x * cell, oy + y * cell, cell, cell)
+        }
+    }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    ctx.font = 'bold 5px monospace'
+    m.specials.forEach((sp, idx) => {
+        const x = idx % m.w, y = Math.floor(idx / m.w)
+        ctx.fillStyle = STALL[sp.kind] || '#c9a227'
+        ctx.fillRect(ox + x * cell, oy + y * cell, cell, cell)
+        ctx.fillStyle = '#10131a'
+        ctx.fillText(GLYPH[sp.kind] || '?', ox + x * cell + cell / 2, oy + y * cell + cell / 2 + 0.5)
+    })
+    ctx.fillStyle = '#7dffa0'
+    ctx.fillRect(ox + st.x * cell - 1, oy + st.y * cell - 1, cell + 2, cell + 2)
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'
 }
 
 // ---------------------------------------------------------- monster portraits ----

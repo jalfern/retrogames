@@ -25,7 +25,7 @@ import WatchButton, { WatchToast, AttractWatchButton } from '../../components/Wa
 import { playEvents } from './sound.js'
 import AttractMessage from '../../components/AttractMessage'
 import { MESSAGES, PRESS } from './attract.js'
-import { drawDungeon, drawTown, drawMinimap, drawCombatMobs, VW, VH } from './art.js'
+import { drawDungeon, drawTown, drawMinimap, drawCombatMobs, VW, VH, STALL, GLYPH } from './art.js'
 
 const SIM_MS = 1000 / 60
 const DEMO_MS = 150
@@ -54,6 +54,7 @@ const BardsTaleGame = () => {
     const setMode = useCallback((m) => { screenRef.current = m; setScreen(m) }, [])
     const hudRef = useRef({})
     const setHud = (k) => (el) => { hudRef.current[k] = el }
+    const hudRootRef = useRef(null) // #11596: the town automap measures the party bar through it
     const actRef = useRef(null)
     const startRef = useRef(null)
     const optsRef = useRef({})
@@ -104,7 +105,12 @@ const BardsTaleGame = () => {
                 else if (e.type === 'lockedGate') say('THE GATE BITES SHUT — PROVE THE DEEP DARKS')
                 else if (e.type === 'atDoor') say(e.open ? `${e.name} — SPACE TO ENTER` : `${e.name} — THE TOWER KEY LOCKS IT`)
                 else if (e.type === 'thaw') say('MANGAR FALLS — SKARA BRAE THAWS')
-                else if (e.type === 'bump') say('')
+                // #11596: refusals and bumps answer in words — the old `say('')`
+                // on a bump was silence with extra steps, and `nothing` had no
+                // voice at all (SPACE at a plain wall did nothing at all).
+                else if (e.type === 'bump') { shake = 2; say('NO WAY THROUGH') }
+                else if (e.type === 'nothing') say('NOTHING HERE')
+                else if (e.type === 'healthy') say('ALL HEALTHY')
                 // scout round 1 (#11514): the message layer was half-wired — the
                 // sim pushed ~40 event types and the toast carried 15, so the
                 // tavern's rumour and the guild's lore arrived as dead menu
@@ -206,7 +212,19 @@ const BardsTaleGame = () => {
             else drawDungeon(ctx, gs, anim)
             if (gs.mode === 'combat') drawCombatMobs(ctx, gs, anim)
             ctx.restore()
-            drawMinimap(ctx, gs)
+            drawMinimap(ctx, gs, townMapTop())
+        }
+
+        // #11596: where the party bar ends, in canvas px — the town automap
+        // starts below it. The bar's height in canvas px changes with the
+        // viewport, so this measures the real element instead of guessing.
+        const townMapTop = () => {
+            if (gs.fi >= 0) return 0
+            const bar = hudRootRef.current && hudRootRef.current.querySelector('[data-hud="party"]')
+            if (!bar) return 0
+            const cr = canvas.getBoundingClientRect()
+            if (!cr.width) return 0
+            return Math.max(0, (bar.getBoundingClientRect().bottom - cr.top) / (cr.width / VW) + 4)
         }
 
         const syncHud = () => {
@@ -292,7 +310,7 @@ const BardsTaleGame = () => {
                 else if (e.code === 'ArrowDown') createApiRef.current.moveSlot(1)
                 else if (e.code === 'ArrowLeft') createApiRef.current.cycleClass(-1)
                 else if (e.code === 'ArrowRight') createApiRef.current.cycleClass(1)
-                else if (e.code === 'Space') createApiRef.current.beginCreate()
+                else if (e.code === 'Space' || e.code === 'Enter') createApiRef.current.beginCreate() // #11596: Enter begins too — only Space used to
                 else if (e.code === 'Escape' || e.code === 'KeyC') setMode('attract')
                 return
             }
@@ -349,8 +367,20 @@ const BardsTaleGame = () => {
             const r = wrap.getBoundingClientRect()
             if (!r.width || !r.height) return
             const sc = Math.min(r.width / VW, r.height / VH)
-            canvas.style.width = `${Math.floor(VW * sc)}px`
-            canvas.style.height = `${Math.floor(VH * sc)}px`
+            const cw = Math.floor(VW * sc), chh = Math.floor(VH * sc)
+            canvas.style.width = `${cw}px`
+            canvas.style.height = `${chh}px`
+            // #11596: the HUD docks to the VIEW horizontally — the letterbox
+            // bars on a wide screen belong to the cabinet, and chrome painted
+            // over them read as the HUD sticking out past the frame. Vertically
+            // the wrapper stays at the window: on a phone the canvas is
+            // width-limited and the #5078 docking (chrome owns the top corners,
+            // the bar docks in the letterbox band) is deliberate, not overflow.
+            const host = wrap.parentElement
+            if (host) {
+                host.style.setProperty('--view-l', `${Math.floor((r.width - cw) / 2)}px`)
+                host.style.setProperty('--view-r', `${Math.ceil((r.width - cw) / 2)}px`)
+            }
         }
         window.addEventListener('resize', resize)
         resize()
@@ -464,7 +494,8 @@ const BardsTaleGame = () => {
                 hid it from the eye but not from hit-testing — invisible buttons
                 swallowed taps meant for the chrome (and the textfit audit read
                 the hidden children as live text over the phone chrome stack). */}
-            <div className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
+            <div ref={hudRootRef} className={`absolute pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}
+                style={{ left: 'var(--view-l, 0px)', right: 'var(--view-r, 0px)', top: 'var(--view-t, 0px)', bottom: 'var(--view-b, 0px)' }}>
                 {play && (
                     <>
                 {/* #5078: on phones the chrome stack owns both top corners
@@ -481,11 +512,19 @@ const BardsTaleGame = () => {
                 </div>
                 <div ref={setHud('toast')} data-hud="toast" className="absolute inset-x-0 top-[28%] text-center text-amber-100 font-mono font-bold text-lg transition-opacity duration-500 px-4" style={{ opacity: 0, textShadow: '0 0 12px #a04' }} />
 
-                {/* town legend (#423): letters on the map are doorway places */}
+                {/* town legend (#423, restyled #11596): a MAP KEY, not a hotkey
+                    list — each place wears the doorway chip (stall colour + the
+                    glyph the awning and the automap carry) beside its name, so
+                    no letter reads as a key to press. */}
                 {ui.fi < 0 && (
-                    <div data-hud="legend" className={`absolute left-2 flex flex-wrap gap-x-2 gap-y-0.5 max-w-[60%] font-mono text-[8px] text-amber-100/90 bg-black/45 rounded px-1.5 py-1 ${phone && !short ? 'top-[8.4rem]' : 'top-[4.75rem]'}`}>
+                    <div data-hud="legend" className={`absolute left-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 max-w-[60%] font-mono text-[8px] text-amber-100/90 bg-black/45 rounded px-1.5 py-1 ${phone && !short ? 'top-[8.4rem]' : 'top-[4.75rem]'}`}>
+                        <span className="tracking-widest text-amber-300/90">TOWN MAP</span>
                         {Object.entries(TOWN_SPECIALS).map(([ch, sp]) => (
-                            <span key={ch}><b className="text-amber-300">{ch.toUpperCase()}</b> {sp.name}</span>
+                            <span key={ch} className="inline-flex items-center gap-1">
+                                <span className="inline-flex h-3 w-3 items-center justify-center rounded-[2px] text-[7px] font-bold text-black/85"
+                                    style={{ background: STALL[sp.kind] || '#c9a227' }}>{GLYPH[sp.kind] || '?'}</span>
+                                {sp.name}
+                            </span>
                         ))}
                     </div>
                 )}
@@ -562,8 +601,12 @@ const BardsTaleGame = () => {
                                 offering them in the explore bar was a row of dead
                                 buttons on desktop and phone alike */}
                             {SONGS.map((s) => (
-                                <button key={s.id} onClick={() => doCmd('song:' + s.id)} className={`${BC} border-sky-400/40 bg-sky-900/30 text-sky-100`}>♪ {s.name.split(' ')[0]}</button>
+                                <button key={s.id} onClick={() => doCmd('song:' + s.id)} title={s.text}
+                                    className={`${BC} border-sky-400/40 bg-sky-900/30 text-sky-100`}>♪ {s.name.split(' ')[0]}</button>
                             ))}
+                            {/* #11596: the five song chips said nothing — the
+                                caption and the tooltips say what they buy. */}
+                            <div className="text-[7px] leading-tight text-sky-200/70 text-center px-0.5">1 ALE A SONG — BUFFS IN BATTLE</div>
                             <button onClick={() => doCmd('potion')} className={`${BC} border-rose-400/40 bg-rose-900/30 text-rose-100`}>POTION</button>
                         </>
                     )}
@@ -605,11 +648,16 @@ const BardsTaleGame = () => {
                                     <span className="flex-1 text-center font-bold tracking-wide">{c.name}</span>
                                     <button data-create-next={i} onPointerDown={(e) => { e.stopPropagation(); createApiRef.current.cycleAt(i, 1) }}
                                         className={`px-1.5 rounded border ${sel ? 'border-amber-400/60 text-amber-200' : 'border-white/20 text-white/60'}`} aria-label="next class">▶</button>
-                                    <span className="text-[8px] text-white/60 tabular-nums whitespace-nowrap">HP{c.hp} MP{c.mp} A{c.atk} D{c.def} S{c.spd}</span>
+                                    <span className="text-[9px] text-white/60 tabular-nums whitespace-nowrap">HP{c.hp} MP{c.mp} A{c.atk} D{c.def} S{c.spd}</span>
                                 </div>
                             )
                         })}
                     </div>
+                    {/* #11596: the selected class in one line — stats alone did
+                        not say what a class IS, so a newcomer could not choose. */}
+                    <p className="text-[9px] text-violet-200/85 mt-2 mb-1 tracking-wide text-center">
+                        {CLASSES[create.roster[create.slot]].name} — {CLASSES[create.roster[create.slot]].blurb}
+                    </p>
                     <div className="flex items-center gap-3 mt-4">
                         <button data-create-begin onPointerDown={() => createApiRef.current.beginCreate()}
                             className="font-bold tracking-widest text-[12px] px-4 py-1.5 rounded border-2 border-amber-400 bg-amber-900/50 text-amber-100 active:bg-amber-700/60"
@@ -617,7 +665,7 @@ const BardsTaleGame = () => {
                         <button onPointerDown={() => setMode('attract')}
                             className="text-[10px] px-2 py-1 rounded border border-white/25 bg-black/50 text-white/70">LEAVE</button>
                     </div>
-                    <p className="text-[9px] text-white/50 mt-2 tracking-wider">↑↓ SLOT · ←→ CLASS · SPACE BEGIN · ESC LEAVE</p>
+                    <p className="text-[9px] text-white/50 mt-2 tracking-wider">↑↓ SLOT · ←→ CLASS · SPACE OR ENTER BEGIN · ESC LEAVE</p>
                 </div>
             )}
 

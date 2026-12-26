@@ -25,15 +25,17 @@ export const CFG = {
     towerFloors: [0, 1, 2, 3, 4],   // clear these and the Review Board grants the tower key
 }
 
+// #11596: every class carries a one-line blurb — the creation screen shows it
+// for the selected slot, so a newcomer can choose instead of guessing at digits.
 export const CLASSES = {
-    warrior: { name: 'WARRIOR', hp: 34, mp: 0, atk: 8, def: 5, spd: 4 },
-    paladin: { name: 'PALADIN', hp: 30, mp: 6, atk: 7, def: 5, spd: 4 },
-    rogue: { name: 'ROGUE', hp: 22, mp: 0, atk: 8, def: 3, spd: 8 },
-    bard: { name: 'BARD', hp: 20, mp: 8, atk: 5, def: 3, spd: 6 },
-    hunter: { name: 'HUNTER', hp: 24, mp: 0, atk: 8, def: 3, spd: 7, bow: true },
-    monk: { name: 'MONK', hp: 26, mp: 4, atk: 7, def: 4, spd: 7 },
-    conjurer: { name: 'CONJURER', hp: 16, mp: 14, atk: 4, def: 2, spd: 5 },
-    magician: { name: 'MAGICIAN', hp: 14, mp: 16, atk: 3, def: 2, spd: 5 },
+    warrior: { name: 'WARRIOR', hp: 34, mp: 0, atk: 8, def: 5, spd: 4, blurb: 'MOST HP — THE SHIELD OF THE PARTY' },
+    paladin: { name: 'PALADIN', hp: 30, mp: 6, atk: 7, def: 5, spd: 4, blurb: 'HOLY BLADE — HEALS AND WARDS' },
+    rogue: { name: 'ROGUE', hp: 22, mp: 0, atk: 8, def: 3, spd: 8, blurb: 'FASTEST FEET — STRIKES FIRST' },
+    bard: { name: 'BARD', hp: 20, mp: 8, atk: 5, def: 3, spd: 6, blurb: 'SONGS OVER ALE — BUFFS THE PARTY' },
+    hunter: { name: 'HUNTER', hp: 24, mp: 0, atk: 8, def: 3, spd: 7, bow: true, blurb: 'BOW IN HAND — HITS AT ANY RANGE' },
+    monk: { name: 'MONK', hp: 26, mp: 4, atk: 7, def: 4, spd: 7, blurb: 'FISTS AND FAITH — HEALS TOO' },
+    conjurer: { name: 'CONJURER', hp: 16, mp: 14, atk: 4, def: 2, spd: 5, blurb: 'FIRE FROM AFAR — DEEP WELL OF MP' },
+    magician: { name: 'MAGICIAN', hp: 14, mp: 16, atk: 3, def: 2, spd: 5, blurb: 'ARROWS AND ICE — DEEPEST MP WELL' },
 }
 
 // four-letter codes, as in the original: you cast by the code
@@ -298,7 +300,7 @@ function resolveRound(st, cmd) {
             hurt.hp += got
             st.ledger.heals += got
             st.events.push({ type: 'potion', who: hurt.name, got })
-        }
+        } else st.events.push({ type: 'healthy' }) // #11596: same voice in battle (the round still runs on)
     }
     // monsters close the distance unless already locked; the Lullaby slows them
     if (st.band > 1) {
@@ -431,7 +433,7 @@ export function step(st, cmd) {
             const got = Math.min(CFG.potionHeal, hurt.maxHp - hurt.hp)
             hurt.hp += got; st.ledger.heals += got
             st.events.push({ type: 'potion', who: hurt.name, got })
-        }
+        } else st.events.push({ type: 'healthy' }) // #11596: a refusal answers in words, not silence
         return
     }
     if (cmd.startsWith('song:')) {
