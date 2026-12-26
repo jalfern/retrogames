@@ -1,67 +1,66 @@
-# STATE — forge lane c (slot c)
+# STATE — forge lane a (M3 Studio 1)
 
-**Session:** 2026-12-26, 3h box (15:44→18:44Z), SCOUT EMBERWOOD round 37
-(#11533) — played as a player on desktop + both phone viewports, ten drivers.
-**found: 0.** Shipped the one dev-tooling wound the play surfaced (the DebugKit
-F1 state line) as PR #11543, merged at 262f604 via forge-merge.sh; the scout
-record lives in the README round-37 section + `scripts/scout-log.json`.
+**Session:** 2026-12-26, QBERT SCOUT round 1 (issue #11525). Shipped: PR
+#11545 merged as ce35e1e — Coily's ball-descent + hatch phase built, 3 open
+gaps logged in the README for round 2.
 
-## What the round played (all verified; the README round-37 section owns detail)
+## What shipped (QBert scout round 1, #11525)
 
-- Desktop: fresh journey (shop menu, blade bought, heart container at the
-  colporter's live tile, elder gift), Maw window, wyrm staggered with arrows
-  and carved inside the stagger window, death + rise at the card, pause pager,
-  WATCH on key and on the pill with a takeover.
-- Act two on real keys: the win card's own CLIMB ASHFELL chip (resumes in
-  place — the #10671 law), the ASHFELL sign from a legal seat, the warp into
-  HOLLOW SPIRE I, key chest + key door, Gale Charm chest, both gust switches,
-  a sealed spore vent, the push-block plate, and the Hollow King's law live
-  (steel clanks the wrapped mantle; the gale clanks while a vent breathes; the
-  seal-first strip takes the mantle layer by layer). The bare-core fall and
-  the dawn card stay emberwoodcheck's king gate (558/0 this round).
-- Dungeon 4 the long way: THE CLIFFS west of THE WOOD; the burned face holds
-  a stepless hero (row 2 keeps him at tileY 3) and yields to the CINDERSTEP
-  up to the clifftop; HAWKROOST I-IV (key chests, arrow switch, cinderstep
-  crack, heart chest, both key doors); THE CINDERHAWK proved by a settled-swing
-  probe (three sword taps on a seated hawk: 9→8→7→6) and a 9s state timeline
-  (rest → SCREECH → STOOP down the locked line → glide, on cadence).
-- Phone 390×844 + 844×390, trusted CDP touch: tap-to-start, stick drag, ACT
-  tap slash + held draw with the release loose, BOMB chip, POTION chip's
-  refusal at full health and its heal when wounded, pause pager both
-  orientations, gale on a held BOMB chip.
+Scout played as a player on both form factors, zero pageerrors on every leg:
+desktop 1280x720 real keys (attract dwell, organic arc to round 3, bonus
+rounds via `NEXT ROUND` dbg after the mode-2 clear stall was proven a HELPER
+limitation — `ALL GREEN BUT APEX` clears mode-1 rounds only), phone 390x844
+touch-only on trusted CDP (tap-start, stick hop, pad found all five
+`[data-vc]` elements — the keyboard-hides-pad scare was #290 by design, the
+touch-only leg proved it works). Held against the 1982 Gottlieb cabinet.
 
-## found: 0 — anomalies ruled out by probe (round 38 must not re-hunt)
+**Found 4, built the top: Coily's ball-descent + hatch phase.** He used to
+spawn straight as a snake at the apex; the cabinet drops him as a purple
+ball that bounces randomly down and hatches into the chasing snake, lethal in
+both forms, disc-ride lure working in either phase.
 
-1. ASHFELL sign "unreadable" = driver seat (goto landed the hero ON the sign's
-   own tile; from (7,9) facing left it answers in its own words).
-2. First-chest-after-warp keys=0 = settle race (probe seats (12,3), faces
-   (12,2) at 20.0 px, press opens first try; d4-0's too).
-3. CINDERHAWK 1-hit-in-50-iterations = driver timing (perch law answers
-   seated taps; the cycle fires on cadence).
-4. WATCH false from a clean state = door transition under the tap (key + pill
-   both seat the prover in town and in the king's room; takeover works).
-5. Phone POTION/gale dead beats = driver (full-hp refusal is law; the phone
-   act-two road is the card's chip, not the F1 panel's button).
+- `sim.js`: `COILY_HATCH_ROW = 5`, `COILY_BALL_TICKS = 20` (red ball's own
+  pace); `spawnSnake` pushes `ball: true`; the ball branch bounces one row per
+  bounce via `gs.rng` among the two valid down-neighbors; hatches at row 5
+  (inset-skirt dead-end never entered); ball phase lethal; disc lure (board
+  + in-loop) covers both phases.
+- Art: `PAL.coilyBall` + `coilyBallSprite` (R=6/W=26 vs red ball 4.5/22 —
+  plainly larger), vault sprite + `chrome.coily` in both palettes, purple
+  hatch burst, `coilyball`/`coilyhatch` voices.
+- `qbertcheck`: +9 literal-number pins — 205 → 214/214.
+- `planner.js`: predictive ball band (r+1/r+2) + red-ball 3-cube path
+  blocking + inBand flee — all 8 pilot seeds clear3+slack2 against the new
+  rng stream; sim ball rules untouched. (Pilot deaths after the build were the
+  rng-stream shift's timing, fixed in evasion, never in sim.)
+- README: 4 scout bullets (1 built, 3 open). scout-log.json: QBert round 1.
 
-## Shipped this session
+**Open gaps (README, not built):** Ugg/Wrongway flat capsules in off-palette
+cyan/salmon (cabinet: green bouncing ball characters); BONUS ROUND banner
+green-on-green; disc ride crosses the top-centre ROUND n HUD text.
 
-- PR #11543 (closes #11533, merged 262f604): DebugKit getState contract —
-  array of strings (the F1 panel's state line was dead in dev: five
-  TypeErrors per session, blank body); proved live with the panel open.
-  Gates: lint:mario/fps/ai 0 errors, build, emberwoodcheck 558/0.
-- Earlier in the session chain: #11523 (BardsTale scout round 1) and #11530
-  (blob-rotate) merged on the cleared freeze; label + prod housekeeping
-  posted on #11514 / #11526.
+**Ruled out by play, not filed:** the two top blue discs are ambient sky
+traffic (faithful); the bonus field is always clearable by parity placement
+(the zigzag stall was a script artifact); the phone "dead pad" was a driver
+artifact (#290).
 
-## Housekeeping done
+## Merge status
 
-- scout-log.json Emberwood = round 37, found 0.
-- #11533: building → shipped after the merge; prod note posted.
-- Dev server on 5181 stopped with scripts/devstop.sh.
+Main was RED at session start (#11510, studio-owned) — no diagnosis, no
+re-run per #6192. Studio cleared it mid-session (PR #11531); `main-ok.sh`
+exits 0, so PR #11545 merged through the rule-5 chain (ce35e1e,
+17:09Z; `static` green, advisory smoke flaked and was rerun once per the
+law). The post-merge cleanup crashed once on this worktree's dirty STATE.md
+(mergeclean step b); the report was parked first, the worktree restored and
+`mergeclean post` re-run to finish the re-detach.
 
-## Ladder state for the next session
+DEPTH: lane=a work=#11525 peak=81890 compactions=8
 
-- No open question issues on this lane; no steer/halt.
-- Emberwood's Honest-gaps list stays spent (37 rounds). The next scout round
-  should open elsewhere, or on the two BardsTale gaps #11523 left open
-  (character creation / dead spell books; overhead town).
+## Next queued
+
+- QBert scout round 2 is the natural next rung: the 3 open README gaps
+  (Ugg/Wrongway bounce rework is the biggest — art, not sim).
+- No WIP on this lane beyond the open PR.
+
+## Open questions
+
+- None — no waiting-jon issues filed this session.
