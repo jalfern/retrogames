@@ -5,12 +5,15 @@ import { FOES, CHARMS, STRIKERS, SHOP, GRANTS, NAMES, TONGUES, talk } from './da
 const hyp = Math.hypot
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
 const R2 = Math.SQRT1_2
+// #11465 — after a talk closes, the same A beside the same NPC waits this long
+// before it opens again: a beat, so the wall of text never re-opens from line one.
+const TALK_BEAT = 60
 
 // ---------------------------------------------------------------- making a world
 export function createSim(seed = 1) {
     const s = {
         seed: seed >>> 0, tick: 0, map: 'sea', rand: rng(seed >>> 0),
-        level: FLOOD, sea: SEA[FLOOD], tideT: 999, bellCd: 0,
+        level: FLOOD, sea: SEA[FLOOD], tideT: 999, bellCd: 0, talkCd: {},
         hero: { x: 0, y: 0, z: 0, vz: 0, fx: R2, fy: R2, hp: 6, max: 6, breath: 100, act: null, t: 0, combo: 0, comboT: 0, charge: 0, inv: 0, hurt: 0, kx: 0, ky: 0, swim: false, wade: false, moving: 0, hook: null, hold: 0 },
         safe: [0, 0], rest: null,
         items: { glims: 0, ore: 0, tonic: 1, keys: {}, bigkeys: {}, harpoon: false, cloak: false, anchor: false, striker: 0, charms: [], bottles: 0 },
@@ -95,6 +98,7 @@ export function step(s, inp = {}) {
     if (s.bannerT > 0 && --s.bannerT === 0) s.banner = null
     if (s.shake > 0) s.shake *= 0.88
     if (s.bellCd > 0) s.bellCd--
+    for (const k in s.talkCd) if (--s.talkCd[k] <= 0) delete s.talkCd[k]
     // the sea is always on its way somewhere
     const to = SEA[s.level], d = to - s.sea
     if (d) { const v = Math.abs(d) > 5 || s.level === GREAT ? 0.055 : 0.03; s.sea = Math.abs(d) <= v ? to : s.sea + Math.sign(d) * v }
@@ -323,8 +327,12 @@ function act(s, g, e) {
     const h = s.hero, it = s.items
     // a fight comes before a chat
     for (const f of s.foes) if (!f.dead && !f.sleep && f.st !== 'under' && hyp(f.x - h.x, f.y - h.y) < 2.2 && e.type !== 'door') return false
-    if (e.type === 'npc') { const t = talk(e.who, s); s.dlg = { who: e.who, name: NAMES[e.who], lines: t.lines, i: 0, do: t.do, menu: t.menu, t: 0 }; s.fx.push({ k: 'talk', who: e.who }); return true }
-    if (e.type === 'sign') { s.dlg = { who: null, name: '', lines: [e.text], i: 0, t: 0 }; s.fx.push({ k: 'talk' }); return true }
+    // #11465 — post-talk beat: the tick after a talk closes, the same A beside
+    // the same person is swallowed (no re-open, no swing), so talking again is
+    // a pause, not an attack and not the identical wall of text from line one.
+    if ((e.type === 'npc' || e.type === 'sign') && s.talkCd[e.id]) return true
+    if (e.type === 'npc') { const t = talk(e.who, s); s.dlg = { who: e.who, name: NAMES[e.who], lines: t.lines, i: 0, do: t.do, menu: t.menu, ent: e.id, t: 0 }; s.fx.push({ k: 'talk', who: e.who }); return true }
+    if (e.type === 'sign') { s.dlg = { who: null, name: '', lines: [e.text], i: 0, ent: e.id, t: 0 }; s.fx.push({ k: 'talk' }); return true }
     if (e.type === 'rest') {
         s.hero.hp = s.hero.max; s.hero.breath = breathMax(s); s.rest = { map: s.map, x: h.x, y: h.y, level: s.level }
         s.saveReq = true; s.fx.push({ k: 'rest', x: e.x + 0.5, y: e.y + 0.5 }); say(s, 'You sit a while. Your place is kept.')
@@ -359,13 +367,14 @@ function stepDlg(s, I) {
     const d = s.dlg
     d.t++
     // told to ring the bell? then the bell works, even with the words still up
-    if (I.bP && s.flags.bell && !d.do && !d.menu && !d.item && d.i === d.lines.length - 1) { s.dlg = null; s.prev.b = false; return }
+    if (I.bP && s.flags.bell && !d.do && !d.menu && !d.item && d.i === d.lines.length - 1) { s.dlg = null; s.prev.b = false; if (d.ent) s.talkCd[d.ent] = TALK_BEAT; return }
     if (d.t < 8 || !(I.aP || I.cP)) return
     const full = d.lines[d.i].length * 0.5
     if (d.t < full && I.aP) { d.t = full; return }
     s.fx.push({ k: 'next' })
     if (++d.i < d.lines.length) { d.t = 0; return }
     s.dlg = null
+    if (d.ent) s.talkCd[d.ent] = TALK_BEAT
     s.prev.a = true
     if (d.do) effect(s, d.do)
     if (d.menu) openMenu(s, d.menu)
@@ -752,6 +761,7 @@ function worldHash(s) {
     if (s.menu) { mix(s.menu.sel); mix(s.menu.t) } else mix(-2)
     if (s.after) mix(s.after.t); else mix(-3)
     mix(s.deadT); mix(s.freeze); mix(s.toastT); mix(s.bannerT); mix(s.bellCd)
+    for (const k in s.talkCd) mix(s.talkCd[k])
     return a >>> 0
 }
 export function simState(s) {

@@ -34,6 +34,10 @@ an iron post, or brings down the anchor. Rest bells heal you and keep your place
 - `sim.js` the rules. Pure, seeded, 60 steps a second, no DOM. Water deeper than about one step
   sweeps you back to land until you own the Seal Cloak. That is also the way out of any beach the
   tide closed behind you.
+- The re-talk beat (#11465): after a talk or sign closes, the same STRIKE beside the same entity
+  waits one second (`TALK_BEAT`, a per-entity `talkCd` map folded into the liveness digest). The
+  beat swallows the press — no swing, no re-open — so talking again is a pause, not the identical
+  wall of text from line one.
 - `bot.js` the guide behind WATCH and the title screen. It searches over (tile, tide), so ringing
   the bell is just another step in the path.
 - `kit.js` / `models.js` geometry builder, shared materials, every character and prop.
@@ -69,6 +73,7 @@ bug).
 ## Checks
 
 `npm run tidebellcheck` (Node, no browser): the maps make sense, the tide rules hold, a run replays
-exactly, a save comes back whole, the last tower stays shut until the sea is gone, and the bot
-finishes the game on several seeds. It also proves the run can fail: with no bell, the bot cannot win.
+exactly, a save comes back whole, the last tower stays shut until the sea is gone, the re-talk beat
+holds (#11465), and the bot finishes the game on several seeds. It also proves the run can fail:
+with no bell, the bot cannot win.
 In dev, `window.__tidebellTest` can place Wren anywhere.

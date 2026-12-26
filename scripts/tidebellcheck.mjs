@@ -128,5 +128,48 @@ for (let seed = 1; seed <= N; seed++) {
     }
     ok(!t.flags.won && new Set(th).size > 1, 'the filed seed is endurance, not a softlock (#11458)', 'uniq ' + new Set(th).size + ' of 30')
 }
+// 6. #11465 — the re-talk beat: after a talk closes, the same A beside the same
+// person must not re-open the identical wall of text from line one. The beat
+// swallows the press (no swing either), runs one second, and is per entity: a
+// different person opens at once. Both close paths (the last-line A and the
+// bell) start it; the digest keeps moving through it (#11458 liveness).
+{
+    const s = createSim(1)
+    for (const f of s.foes) f.dead = 1
+    at(s, 57.5, 25.5) // Ione — dry ground above FLOOD
+    run(s, 2, { a: true })
+    ok(s.dlg && s.dlg.who === 'ione' && s.dlg.ent === 'ione', 'A beside Ione opens her talk, tagged with her entity')
+    let guard = 0
+    while (s.dlg && guard++ < 400) { step(s, { a: true }); step(s, {}) }
+    ok(!s.dlg && s.talkCd.ione >= 57 && s.talkCd.ione <= 60, 'closing the talk starts a one-second beat for her', JSON.stringify(s.talkCd))
+    run(s, 3, { a: true }) // the loop ended on a release; this is the next press
+    ok(!s.dlg && s.hero.act === null && s.hero.combo === 0, 'the beat swallows the next press — no re-open, no swing')
+    const hs = []
+    for (let i = 0; i < 10; i++) { step(s, {}); hs.push(simState(s).hash) }
+    ok(new Set(hs).size === 10, 'the beat keeps the digest moving (#11458)', new Set(hs).size + ' distinct of 10')
+    at(s, 58.5, 65.5) // Bricket — a different person, mid-beat
+    step(s, { a: true })
+    ok(s.dlg && s.dlg.who === 'bricket', 'the beat is per-entity — a different person opens at once', JSON.stringify(s.talkCd))
+    guard = 0
+    while (s.dlg && guard++ < 400) { step(s, { a: true }); step(s, {}) }
+    run(s, 60) // every beat runs out
+    at(s, 57.5, 25.5)
+    step(s, { a: true })
+    ok(s.dlg && s.dlg.who === 'ione' && s.dlg.i === 0, 'after the beat, the same A reopens Ione from line one')
+}
+{
+    // the bell-close path starts the beat too
+    const s = createSim(1)
+    for (const f of s.foes) f.dead = 1
+    s.flags.bell = 1
+    at(s, 57.5, 25.5)
+    run(s, 2, { a: true })
+    let guard = 0
+    while (s.dlg && s.dlg.i < s.dlg.lines.length - 1 && guard++ < 400) { step(s, { a: true }); step(s, {}) }
+    ok(s.dlg && s.dlg.i === s.dlg.lines.length - 1, 'stood on the last line')
+    step(s, {})
+    run(s, 2, { b: true })
+    ok(!s.dlg && s.talkCd.ione >= 57 && s.talkCd.ione <= 60, 'closing with the bell also starts the beat', JSON.stringify(s.talkCd))
+}
 console.log('tidebellcheck: ' + pass + ' passed, ' + fail + ' failed')
 process.exit(fail ? 1 : 0)
