@@ -1896,11 +1896,20 @@ const ExcitebikeGame = () => {
                         )}
                         <div className="mt-1 text-white/70 font-mono text-[10px] tracking-[0.4em]">TRACKS</div>
                         {/* #11216 SELECTION A/B — the original's menu fork, painted. */}
+                        {/* #11416 PHONE SPLASH FIT — the sel line ran edge-to-edge at
+                            390 and clipped at 375; below sm it wears the #2632
+                            two-form compact so the header fits the phone. Desktop
+                            keeps the full line byte-identical. */}
                         <div data-sel-mode className={`mt-1 font-mono text-[10px] tracking-[0.25em] ${selMode === 'A' ? 'text-yellow-300' : 'text-white/55'}`}>
-                            {selMode === 'A' ? 'SELECTION A — SOLO RUN · TARGETS ON THE HUD' : 'SELECTION B — RACE · FIVE RIVALS'} · M SWITCHES
+                            <span className="hidden sm:inline">{selMode === 'A' ? 'SELECTION A — SOLO RUN · TARGETS ON THE HUD' : 'SELECTION B — RACE · FIVE RIVALS'} · M SWITCHES</span>
+                            <span className="sm:hidden">{selMode === 'A' ? 'A — SOLO · TARGETS' : 'B — RACE · 5 RIVALS'} · M</span>
                         </div>
                     </div>
-                    <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 flex flex-col items-center gap-1 pointer-events-none font-mono">
+                    {/* #11416: text-center so a help line whose box clamps to the
+                        viewport wraps CENTERED — the roster container is
+                        items-center, and without this a clamped line hugged x=0
+                        and orphaned its tail ("SELECTION" flush left at 390). */}
+                    <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 flex flex-col items-center gap-1 pointer-events-none font-mono text-center">
                         {[...Array(TRACK_COUNT + customs)].map((_, i) => {
                             // #2625 a design that breaks the two-lap book wears
                             // its number on the roster — you see the length you're
@@ -1941,8 +1950,15 @@ const ExcitebikeGame = () => {
                             <span className="w-32 text-left font-bold">DESIGN TRACK</span>
                             <span className="text-[11px] leading-none text-cyan-300" aria-label="design your own course">✎ 0</span>
                         </div>
-                        <div className="mt-3 text-[10px] text-cyan-200/90 tracking-widest animate-pulse">ENTER RIDES · 1-6 FAST · 0 EDIT · G GEAR ({gear.toUpperCase()}) · M SELECTION</div>
-                        <div className="text-[10px] text-white/45 tracking-widest">↑↓ PICK COURSE · ESC BACK</div>
+                        {/* #11416 PHONE SPLASH FIT — the rides line at desktop width
+                            wrapped with "SELECTION" orphaned flush left on phones;
+                            below sm it wears the compact form (the M verb rides the
+                            sel line) and the container centers it. */}
+                        <div data-splash-help="rides" className="mt-3 text-[10px] text-cyan-200/90 tracking-widest animate-pulse">
+                            <span className="hidden sm:inline">ENTER RIDES · 1-6 FAST · 0 EDIT · G GEAR ({gear.toUpperCase()}) · M SELECTION</span>
+                            <span className="sm:hidden">ENTER RIDE · 1-6 FAST · 0 EDIT · G GEAR ({gear.toUpperCase()})</span>
+                        </div>
+                        <div data-splash-help="pick" className="text-[10px] text-white/45 tracking-widest">↑↓ PICK COURSE · ESC BACK</div>
                         {/* #11301 how to ride, on the splash: the pad's verbs the
                             keyboard line never names — the stick picks and rides,
                             and the gas is a drag-up once the race starts.
