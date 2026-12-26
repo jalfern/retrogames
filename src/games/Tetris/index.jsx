@@ -123,7 +123,7 @@ const TetrisGame = () => {
         let demoLevel = DEMO_LEVELS[0]
         let raf = 0, last = 0, acc = 0
         let seedCounter = (Date.now() >>> 0) ^ 0x5eed
-        const keys = { left: false, right: false, down: false, rot: false, ccw: false }
+        const keys = { left: false, right: false, down: false, rot: false, rotccw: false }
         let lockFlash = { cells: null, t: 0 }
         let wasResting = false
         let toast = 0, toastMsg = ''
@@ -506,7 +506,7 @@ const TetrisGame = () => {
             // #11468 scout: the cart's B button turns counter-clockwise in
             // play (A / UP / X / SPACE stay clockwise). Menus keep B as BACK;
             // the pad wears it as the B face and SELECT rides the third face.
-            if (code === 'KeyB') keys.ccw = true
+            if (code === 'KeyB') keys.rotccw = true
             if (watchingRef.current && isTakeoverKey(e)) { watchingRef.current = false; setWatching(false); playWatchStop() }
             if (code === 'ArrowLeft') keys.left = true
             else if (code === 'ArrowRight') keys.right = true
@@ -518,7 +518,7 @@ const TetrisGame = () => {
             else if (e.code === 'ArrowRight') keys.right = false
             else if (e.code === 'ArrowDown') keys.down = false
             else if (ROT_KEYS.has(e.code)) keys.rot = false
-            else if (e.code === 'KeyB') keys.ccw = false
+            else if (e.code === 'KeyB') keys.rotccw = false
         }
         const onPointer = () => {
             const sc = screenRef.current
@@ -663,7 +663,7 @@ const TetrisGame = () => {
                 buttons: ['left', 'right', 'down', 'a', 'b'],
                 reset: (seed) => {
                     startPlay(0, seed >>> 0)
-                    keys.left = keys.right = keys.down = keys.rot = false
+                    keys.left = keys.right = keys.down = keys.rot = keys.rotccw = false
                     lockFlash = { cells: null, t: 0 }
                     wasResting = false; toast = 0; scoreFlash = 0
                 },
