@@ -1,26 +1,70 @@
-# Look page — the pad's verb glyphs (#11428)
+# Look page — the pad's verb glyphs (#11428, #11444)
 
 The #885 glass face set on every phone pad: one small glyph over the verb
-word on the A and B faces. This page is the look law for the A-face glyph
+word on the A and B faces. This page is the look law for the verb-glyph
 map — shelf-wide, not one game.
 
 - **Remember seeing:** every face tells the truth about its verb — a jump
   arc on JUMP, a lash on WHIP — and a flame only where fire is the verb.
 - **Technique:** inline SVG filled silhouettes, 24x24 viewBox,
-  `fill="currentColor"`, zero assets — IconFire/IconBolt's language: bold
+  `fill="currentColor"`, zero assets — IconFire's language: bold
   shapes, no outlines, no gradients.
-- **Palette and light:** none new — the glyph rides the face's tint (red A)
-  at white/90; the glass circle carries the light, the glyph the shape.
+- **Palette and light:** none new — the glyph rides the face's tint (red A,
+  orange B) at white/90; the glass circle carries the light, the glyph the
+  shape.
 - **The one thing that gets real care:** readability at 20px (0.36x the
   button diameter on a 390px phone): bold shapes, at most three elements,
   no thin strokes, and no two glyphs sharing a silhouette at a glance.
 - **What it must not look like:** the flame re-skinned — a glyph that lies
-  is worse than none, so unmapped and live verbs render word-only; not
+  is worse than none, so unmapped verbs render word-only; not
   thin-line icons (they die at pad size); not per-game art — one map keyed
   by the verb word (#906), pinned by vpadcheck.
 
-Abstract verbs (ACT, DO, USE, ITEM, AGAIN) share the tap mark — fingertip
-dot plus one ripple: "the action face", never fire. The map lives in
-`src/components/padGlyphs.js` (pure path data); FIRE keeps its flame and the
-B face keeps its bolt (out of this issue's scope). Before/after phone sheets:
-`docs/art/pad-verb-glyphs/`.
+## The B face (#11444): the bolt is retired
+
+The bolt was a placeholder for "an action face", not a verb — it lied on
+every B word but the few it happens to fit (RUN, BLOCK, BOMB, DRIFT, POD,
+NUDGE all wore it). Under this law a placeholder is exactly what may not
+ship: **the B face now wears the same `VerbGlyph` as the A face** — the
+glyph of the word it renders, word-only when the word has no honest shape.
+FIRE on a B face (a declared `secondAction: FIRE`) wears the flame, same
+as on A: one truth for one word. The facediamond skin stays word-only on
+both faces — it never carried icons, and word-only is honest.
+
+## The live-verb rule
+
+The glyph follows the LIVE verb — the same word the face renders
+(`padVerbs` situational verb if the game publishes one, else the registry
+label). A glyph keyed to the registry verb while the word says GRIND is a
+contradiction, so the map is keyed to the live word:
+
+- Known situational verbs get glyphs when their shape is honest (GRAB's
+  claw rides GrindCity's air moment).
+- Publishers that emit words no fixed map can hold — TenDeep's battle
+  spells are named by spell, not verb — resolve to null and render
+  word-only. The law working is the set being incomplete, not a bug.
+- Words with no honest drawn shape stay word-only until a shape earns
+  one: letters and symbols (K, X, ↺, ✦, ⚔) already ARE the word — a
+  drawn letter under the same letter is redundancy, and a drawn symbol is
+  a font war.
+
+## Synonyms share one shape
+
+The tap mark serves the action family (ACT, DO, USE, ITEM, AGAIN); the
+check serves the promise (✓, CONFIRM); the loop arrow serves both spellings
+of turning (ROT, ROTATE); the projectile serves both spellings of throwing
+(THROW, TOSS); the speed chevrons serve the accelerate family (BOOST,
+FAST, SPEED). Synonyms sharing a silhouette is one shape for one meaning —
+the no-shared-silhouette rule is about two DIFFERENT meanings.
+
+## The shelf (#11444 batch)
+
+New this pass, all B-face vocabulary: the bomb (body, fuse, spark), the
+shield (BLOCK), the claw (GRAB), the boot (KICK), the wrench (TOOL), the
+drop-into-tray (DROP), the twin chevrons (BOOST/FAST/SPEED), the running
+shoe with motion lines (RUN). Everything else on the B faces — BUB, BST,
+CANCEL, EAT, FLAG, GEAR, HOLD, HYPERSPACE, LIFT, MSL, PAGE, PICK, POD,
+PUMP, PULL (already mapped), RISE, SELECT, TAKE, TOOL (mapped), UNDO, UV,
+ZOOM, and every letter/symbol — renders word-only. The map lives in
+`src/components/padGlyphs.js` (pure path data); FIRE keeps its flame in
+VirtualControls.

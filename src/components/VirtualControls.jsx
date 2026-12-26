@@ -21,7 +21,7 @@ const DIAG = {
     dr: ['ArrowDown', 'ArrowRight'],
 }
 
-// #885: the "glass" face-button icons — a short glyph above the verb, the
+// #11428/#11444: the "glass" face-button icons — a short glyph above the verb, the
 // Apple/Xbox Cloud look. Inline SVG so there are still zero pad assets.
 const ICON_F = 0.36 // icon size as a fraction of the button diameter
 
@@ -30,17 +30,13 @@ const IconFire = ({ s }) => (
         <path d="M12 2c1.2 4.2-3 5.4-3 9a3 3 0 0 0 6 0c0-1.8-1-3-1-3 2 1.2 4 3.8 4 6.4A6.4 6.4 0 0 1 5.6 14c0-5.4 5.4-7.4 6.4-12z" />
     </svg>
 )
-const IconBolt = ({ s }) => (
-    <svg width={s} height={s} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <path d="M13 2 4.5 13.5H10L9 22l8.5-11.5H12L13 2z" />
-    </svg>
-)
 
-// #11428 — the A face wears the verb's glyph (look page:
+// #11428/#11444 — both actzone faces wear the verb's glyph (look page:
 // docs/art/pad-verb-glyphs.md). FIRE keeps its flame; a mapped verb wears its
 // glyph from padGlyphs.js (pure path data, vpadcheck-pinned); an unmapped
 // verb — a live situational verb, a future label — renders null and the face
-// goes word-only, so the glass set never says what is not true.
+// goes word-only, so the glass set never says what is not true. The B face
+// follows the same law on its live label (#11444); its hardcoded bolt is gone.
 const AGlyph = ({ verb, s }) => {
     if (verb === 'FIRE') return <span className="text-white/90"><IconFire s={s} /></span>
     const paths = glyphPathsFor(verb)
@@ -1767,7 +1763,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                             >
                                 {secondAction && (
                                     <div ref={bBtnRef} data-vc="b" data-key={secondAction.code} style={btnStyle} className={`${actBase} ${isHeld(secondAction.code) ? 'bg-orange-400/40 ring-white/90 scale-95 brightness-150' : 'bg-orange-500/25 ring-white/60'}`}>
-                                        <span className="text-white/90">{<IconBolt s={Math.round(sz.btn * ICON_F)} />}</span>
+                                        <AGlyph verb={bLabelLive} s={Math.round(sz.btn * ICON_F)} />
                                         <span className="text-white font-bold leading-none" style={{ fontSize: sz.font(bLabelLive.length) }}>{bLabelLive}</span>
                                     </div>
                                 )}
@@ -1796,7 +1792,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                     >
                         {secondAction && (
                             <div ref={bBtnRef} data-vc="b" data-key={secondAction.code} style={btnStyle} className={`${actBase} ${isHeld(secondAction.code) ? 'bg-orange-400/40 ring-white/90 scale-95 brightness-150' : 'bg-orange-500/25 ring-white/60'}`}>
-                                <span className="text-white/90">{<IconBolt s={Math.round(sz.btn * ICON_F)} />}</span>
+                                <AGlyph verb={bLabelLive} s={Math.round(sz.btn * ICON_F)} />
                                 <span className="text-white font-bold leading-none" style={{ fontSize: sz.font(bLabelLive.length) }}>{bLabelLive}</span>
                             </div>
                         )}
