@@ -432,7 +432,7 @@ const CivilizationVGame = () => {
         const paint = () => {
             // #2075: a selected hull carries its flag's port horizon on the water.
             const selShip = gs.units.find((u) => u.id === gs.selected && u.alive && u.civ === 0 && u.naval && !u.loaded)
-            updateView(view, gs, { reach: screenRef.current === 'play' ? reachSet() : null, horizon: screenRef.current === 'play' && selShip ? suppliedSea(gs, 0) : null, lite: LITE })
+            updateView(view, gs, { reach: screenRef.current === 'play' ? reachSet() : null, horizon: screenRef.current === 'play' && selShip ? suppliedSea(gs, 0) : null, lite: LITE, labelK: cam.dist / 46 })
             renderer.render(view.scene, camera)
         }
 
@@ -1112,6 +1112,7 @@ const CivilizationVGame = () => {
                 move: (c, r) => { pending = { move: [c, r] } }, settle: () => { pending = { found: true } }, endTurn: () => { pending = { endTurn: true } },
                 attack: (c, r) => { pending = { ...pending, attack: [c, r] } }, queue: (k, city) => { pending = { ...pending, queue: k, ...(city != null ? { city } : {}) } },
                 buildings: () => gs.cities.filter((c) => c.alive).map((c) => ({ id: c.id, civ: c.civ, name: c.name, capital: !!c.capital, size: c.size, bld: { ...(c.bld || {}) }, queue: [...(c.queue || [])], p: Math.floor(c.buildP || 0) })), // #2671 readback
+                cityLabels: () => gs.cities.filter((c) => c.alive && gs.explored[0][c.r * CFG.W + c.c] && c.name).map((c) => ({ id: c.id, name: c.name, civ: c.civ, c: c.c, r: c.r })), // #11648 nameplate readback: every explored, named, living seat
                 building: (bid, city) => { pending = { ...pending, queue: 'BLD_' + bid, ...(city != null ? { city } : {}) } }, // #2671 order a building at a city
                 research: (id) => { pending = { ...pending, research: id } }, learn: (id) => { grantTech(gs, 0, id) },
                 improve: (kind) => { pending = { ...pending, improve: kind } },

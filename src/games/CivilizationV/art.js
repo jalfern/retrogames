@@ -129,10 +129,59 @@ function exOrigFounder(gs, city) {
     return 0
 }
 
+// #11648 scout round 1: Civ V's map language is its named cities — the seat
+// wears the city name in the realm's colour, so a second seat, a captured seat
+// or a rival capital reads at a glance instead of as another anonymous blob.
+// One canvas-texture sprite per city, rebuilt with the city sig (fog already
+// gates the whole group), disposed by disposeObj like every other child.
+function nameplate(city, h) {
+    const name = String(city.name || '').toUpperCase()
+    if (!name) return null
+    const col = CIVS[city.civ].hex
+    const cv = document.createElement('canvas')
+    const cx = cv.getContext('2d')
+    const fs = 56
+    const font = `700 ${fs}px Georgia, 'Times New Roman', serif`
+    cx.font = font
+    const tw = Math.ceil(cx.measureText(name).width)
+    cv.width = Math.max(96, tw + 48); cv.height = 96
+    // rounded pill: dark plate, realm-coloured rim, name lifted toward white so
+    // the colour reads as a border, not as low-contrast text (ART.md readability)
+    const rr = 24
+    cx.beginPath()
+    if (cx.roundRect) cx.roundRect(4, 4, cv.width - 8, cv.height - 8, rr)
+    else cx.rect(4, 4, cv.width - 8, cv.height - 8)
+    cx.fillStyle = 'rgba(10, 12, 18, 0.82)'
+    cx.fill()
+    cx.lineWidth = 5
+    cx.strokeStyle = col
+    cx.stroke()
+    cx.font = font
+    cx.textAlign = 'center'
+    cx.textBaseline = 'middle'
+    cx.fillStyle = new THREE.Color(col).lerp(new THREE.Color(0xffffff), 0.55).getStyle()
+    cx.fillText(name, cv.width / 2, cv.height / 2 + 2)
+    const tex = new THREE.CanvasTexture(cv)
+    tex.colorSpace = THREE.SRGBColorSpace
+    tex.anisotropy = 2
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }))
+    // hold the plate near tile width; long names grow it, never past the gap
+    // between neighbouring seats (hex pitch 1.73 wide, 1.5 deep). The base
+    // height is the size that reads at the default camera fit (dist 46).
+    const sy = 1.05
+    const sx = Math.min(4.4, sy * (cv.width / cv.height))
+    sp.scale.set(sx, sy, 1)
+    sp.position.set(0, 2.55 + h, 0) // above the capital star (1.78) and flags
+    sp.userData = { nameplate: true, sx, sy } // updateView rescales by cam dist (#11648)
+    return sp
+}
+
 function buildCity(city, h, exOrig) {
     const g = new THREE.Group()
     const { x, z } = hexToWorld(city.c, city.r)
     const col = new THREE.Color(CIVS[city.civ].hex)
+    const plate = nameplate(city, h)
+    if (plate) g.add(plate)
     // #9344: the city is the game's visual anchor, so it reads as a settlement:
     // warm stone houses in a ring with civ-coloured pyramid roofs (owner at a
     // glance), the plaza centre left empty so a worker parked inside stays
@@ -843,6 +892,17 @@ export function updateView(view, gs, extra = {}) {
             const g = buildCity(city, gs.tiles[city.r * CFG.W + city.c]._h, exOrigFounder(gs, city))
             cityGroup.add(g); view.cityMeshes.set(city.id, g)
         }
+    }
+    // #11648: the plates keep a readable minimum at map zoom — Civ V's labels
+    // never shrink to dots. index.jsx sends cam.dist/46 (1 at the default fit,
+    // 2.4 at the far end of the wheel), so a plate is never smaller than the
+    // size that read at the default framing.
+    const lk = Math.max(1, Math.min(2.4, extra.labelK || 1))
+    for (const [, cg] of view.cityMeshes) {
+        const plate = cg.children.find((m) => m.userData && m.userData.nameplate)
+        if (!plate) continue
+        plate.scale.set(plate.userData.sx * lk, plate.userData.sy * lk, 1)
+        plate.position.y = 2.55 + (cg.userData.h || 0) + (lk - 1) * 0.6 // lift as it grows, off the star
     }
     // camps: rebuild when any changes
     let capS = 0
