@@ -1,7 +1,7 @@
 // TIDEBELL (#9864) — the rules, proven in Node. No browser.
 //   npm run tidebellcheck            # 6 full playthroughs
 //   npm run tidebellcheck -- --seeds 20
-import { createSim, step, simState, saveState, loadState, enter } from '../src/games/Tidebell/sim.js'
+import { createSim, step, simState, saveState, loadState, enter, breathMax } from '../src/games/Tidebell/sim.js'
 import { newBot, drive } from '../src/games/Tidebell/bot.js'
 import { getMap, MAPS, SEA, EBB, FLOOD, GREAT, WALL } from '../src/games/Tidebell/world.js'
 import { objective } from '../src/games/Tidebell/data.js'
@@ -80,6 +80,53 @@ for (let seed = 1; seed <= N; seed++) {
     const s = createSim(1), b = newBot(); let n = 0
     while (n++ < 12000 && !s.flags.won) { const i = drive(s, b); step(s, { ...i, b: false }); s.fx.length = 0 }
     ok(!s.flags.keepDone, 'without the bell the quest cannot even start')
+}
+
+// 5. #11458 — the nightly's liveness read. state().hash is how the bot tells a
+// FROZEN world (same hash over the last 30 steps at the cap) from an unfinished
+// one (a moving hash). A talk, a death, a menu stand the world still by design
+// while the sim's own clock runs — the digest must move through them, or a live
+// run reads as a softlock (seed 20261256: a talk spanned tick 9000 with the sea
+// at rest). And a world where truly nothing runs must still HOLD the digest, or
+// the gate has lost its teeth.
+{
+    // a talk over a still sea: the digest moves every tick
+    const s = createSim(1)
+    for (const f of s.foes) f.dead = 1
+    s.dlg = { who: null, name: '', lines: ['a'.repeat(40), 'b'.repeat(40)], i: 0, t: 0 }
+    const hs = []
+    for (let i = 0; i < 30; i++) { step(s, {}); hs.push(simState(s).hash) }
+    ok(new Set(hs).size === 30, 'a live talk moves the digest every tick (#11458)', new Set(hs).size + ' distinct of 30')
+
+    // a world where nothing runs holds it
+    const w = createSim(1)
+    for (const f of w.foes) f.dead = 1
+    w.hero.breath = breathMax(w)
+    const ws = []
+    for (let i = 0; i < 30; i++) { step(w, {}); ws.push(simState(w).hash) }
+    ok(new Set(ws).size === 1, 'a still world holds the digest — the gate keeps its teeth (#11458)', new Set(ws).size + ' distinct of 30')
+
+    // the filed run itself: seed 20261256, the nightly's own policy, 9000 ticks
+    const seed = 20261256
+    const t = createSim(seed); t.flags.bell = t.flags.rung = 1
+    const mul = (aa) => function () {
+        aa |= 0; aa = (aa + 0x6D2B79F5) | 0
+        let x = Math.imul(aa ^ (aa >>> 15), 1 | aa)
+        x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x
+        return ((x ^ (x >>> 14)) >>> 0) / 4294967296
+    }
+    const th = []
+    for (let i = 0; i < 9000; i++) {
+        const rng = mul((seed ^ Math.imul(i + 1, 0x9E3779B1)) >>> 0)
+        const r = rng(), pad = {}
+        if (r < 0.24) pad.left = true; else if (r < 0.48) pad.right = true; else if (r < 0.60) pad.up = true; else if (r < 0.70) pad.down = true
+        if (rng() < 0.18) pad.a = true
+        if (rng() < 0.10) pad.b = true
+        step(t, { x: (pad.right ? 1 : 0) - (pad.left ? 1 : 0), y: (pad.down ? 1 : 0) - (pad.up ? 1 : 0), a: !!pad.a, b: !!pad.b })
+        t.saveReq = false; if (t.fx.length > 200) t.fx.length = 0
+        if (i >= 8970) th.push(simState(t).hash)
+    }
+    ok(!t.flags.won && new Set(th).size > 1, 'the filed seed is endurance, not a softlock (#11458)', 'uniq ' + new Set(th).size + ' of 30')
 }
 console.log('tidebellcheck: ' + pass + ' passed, ' + fail + ' failed')
 process.exit(fail ? 1 : 0)
