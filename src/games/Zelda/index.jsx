@@ -6,7 +6,7 @@ import { GAMES } from '../../config/games'
 import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
-import { makeGame, step, SWORD_PLACES, RECORDER_PLACE, RAFT_PLACE } from './sim'
+import { makeGame, step, SWORD_PLACES, RECORDER_PLACE, RAFT_PLACE, BOOMERANG_PLACE } from './sim'
 import { makePlanner } from './planner'
 import { screenOf, at, TILE, COLS, ROWS } from './world'
 import { trackFor } from './music' // #11245 gap 6: the bed map — which original bed each screen kind deserves
@@ -592,6 +592,16 @@ function drawShot(ctx, q) {
         ctx.restore()
         return
     }
+    if (q.kind === 'boomerang') {
+        // #11245: the boomerang — a two-tone L that spins through its flight
+        // (the spin is the tell: out, back, home). The original's idiom:
+        // chunky pixels, one color pair.
+        ctx.save(); ctx.translate(Math.round(q.x), Math.round(q.y)); ctx.rotate(((q.ttl >> 2) % 4) * (Math.PI / 2))
+        ctx.fillStyle = '#c88850'; ctx.fillRect(-5, -5, 3, 8)   // the outer arm
+        ctx.fillStyle = '#f8d800'; ctx.fillRect(-2, 0, 7, 3)    // the inner arm
+        ctx.restore()
+        return
+    }
     ctx.fillStyle = q.kind === 'magic' ? '#f8d800' : q.kind === 'spear' ? '#e8e8e8' : '#a0a0a0'
     if (q.kind === 'magic') { ctx.fillRect(q.x - 4, q.y - 2, 8, 5); ctx.fillStyle = '#f85800'; ctx.fillRect(q.x - 2, q.y - 1, 4, 3) }
     else ctx.fillRect(q.x - 3, q.y - 3, 6, 6)
@@ -849,6 +859,12 @@ function drawHud(ctx, s) {
         ctx.fillStyle = '#a85000'; ctx.fillRect(133, 51, 9, 3)
         ctx.fillStyle = '#c8a038'; ctx.fillRect(133, 50, 9, 1)
         ctx.fillStyle = '#f8f8f8'; ctx.fillText('RAFT', 144, 55)
+    } else if (s.flags.boomerang) {
+        // #11245: the boomerang closes the slot chain — a crescent of two
+        // tones, the same idiom the flight draw wears. Original to this game.
+        ctx.fillStyle = '#c88850'; ctx.fillRect(133, 49, 3, 8)
+        ctx.fillStyle = '#f8d800'; ctx.fillRect(136, 50, 3, 6)
+        ctx.fillStyle = '#f8f8f8'; ctx.fillText('BOOM', 144, 55)
     } else {
         ctx.fillStyle = '#a0a0a0'; ctx.fillText('NO ITEMS', 134, 55)
     }
@@ -913,6 +929,7 @@ export default function Zelda() {
                 if (ev.e === 'switch') audioController.playSweep(330, 660, 0.07, 'square', 0.05) // #6981: click — something opened
                 if (ev.e === 'shoot') audioController.playSweep(600, 350, 0.06, 'square', 0.03) // #6981: quiet — shooters are frequent, the shot is not the threat
                 if (ev.e === 'bowshot') audioController.playSweep(1400, 500, 0.07, 'square', 0.05) // #11245: the string's snap — a short bright fall, distinct from an enemy's shoot
+                if (ev.e === 'throw') audioController.playSweep(700, 300, 0.09, 'triangle', 0.05) // #11245: the boomerang leaves the hand — a short airy fall, softer than the swing
                 if (ev.e === 'fireball') audioController.playSweep(950, 380, 0.16, 'sawtooth', 0.07) // #6981: the boss volley — the core threat, audibly so
                 if (ev.e === 'talk') audioController.playTone(988, 0.03, 'square', 0.04) // #6981: page blip per line, the original's text beep
                 if (ev.e === 'talkStart') audioController.playTone(740, 0.05, 'square', 0.06)
@@ -937,7 +954,7 @@ export default function Zelda() {
                 if (st.screen === 'play') {
                     const s = keys
                     const before = g.events.length
-                    let inp = { u: !!s.ArrowUp, d: !!s.ArrowDown, l: !!s.ArrowLeft, r: !!s.ArrowRight, a: !!s.KeyZ || !!s.Space, b: !!s.KeyX || !!s.KeyB, c: !!s.KeyC, e: !!s.KeyV, rec: !!s.KeyR } // #11245: C is the bow's face button; #11245: E (KeyV) is the candle's — the fourth pad action; #11245: R (KeyR) is the recorder's — the fifth
+                    let inp = { u: !!s.ArrowUp, d: !!s.ArrowDown, l: !!s.ArrowLeft, r: !!s.ArrowRight, a: !!s.KeyZ || !!s.Space, b: !!s.KeyX || !!s.KeyB, c: !!s.KeyC, e: !!s.KeyV, rec: !!s.KeyR, g: !!s.KeyG } // #11245: C is the bow's face button; #11245: E (KeyV) is the candle's — the fourth pad action; #11245: R (KeyR) is the recorder's — the fifth; #11245: G (KeyG) is the boomerang's — the sixth
                     if (watchingRef.current && watcher) {
                         if (watcher.done()) { // #1637 the guide ran out of proven route — honest handback
                             watchingRef.current = false; setWatching(false); watcher = null; playWatchStop()
@@ -1011,6 +1028,15 @@ export default function Zelda() {
                 c.fillStyle = '#583018'; c.fillRect(ax - 4, ay, 2, 2); c.fillRect(ax + 2, ay, 2, 2) // plank seams
                 if ((t >> 4) % 2 === 0) { c.fillStyle = '#f8f8f8'; c.fillRect(ax + 5, ay - 4, 2, 2) } // a glint
             }
+            // #11245: the boomerang waits on D1's open south corridor — a small
+            // two-tone crescent on the grass, gone once the take lands. The
+            // same vocabulary the HUD slot and the flight draw wear.
+            if (BOOMERANG_PLACE.scr === g.scr && !g.flags.boomerang) {
+                const ox = BOOMERANG_PLACE.c * TILE + 8; const oy = BOOMERANG_PLACE.r * TILE + 8
+                c.fillStyle = '#c88850'; c.fillRect(ox - 6, oy - 3, 4, 7)       // the outer arm
+                c.fillStyle = '#f8d800'; c.fillRect(ox - 2, oy - 1, 7, 3)       // the inner arm
+                if ((t >> 4) % 2 === 0) { c.fillStyle = '#f8f8f8'; c.fillRect(ox + 3, oy - 5, 2, 2) } // a glint
+            }
             for (const e of g.enemies) drawEnemy(c, e, t)
             for (const q of g.shots) drawShot(c, q)
             if (g.bomb) { c.fillStyle = t % 12 < 6 ? '#e8e8e8' : '#a0a0a0'; c.beginPath(); c.arc(g.bomb.x, g.bomb.y, 5, 0, 7); c.fill(); c.fillStyle = '#f85800'; c.fillRect(g.bomb.x - 1, g.bomb.y - 8, 2, 3) }
@@ -1045,8 +1071,8 @@ export default function Zelda() {
             }
             // #6946: the sword-get moment — a banner while the raise plays.
             // #11245: the bow-get moment banners the same way (gotWhat picks).
-            if (g.gotT > 0 && (g.flags.sword || g.flags.bow || g.flags.recorder || g.flags.raft)) {
-                const msg = g.gotWhat === 'bow' ? 'YOU GOT THE BOW!' : g.gotWhat === 'recorder' ? 'YOU GOT THE RECORDER!' : g.gotWhat === 'raft' ? 'YOU GOT THE RAFT!' : 'YOU GOT THE SWORD!'
+            if (g.gotT > 0 && (g.flags.sword || g.flags.bow || g.flags.recorder || g.flags.raft || g.flags.boomerang)) {
+                const msg = g.gotWhat === 'bow' ? 'YOU GOT THE BOW!' : g.gotWhat === 'recorder' ? 'YOU GOT THE RECORDER!' : g.gotWhat === 'raft' ? 'YOU GOT THE RAFT!' : g.gotWhat === 'boomerang' ? 'YOU GOT THE BOOMERANG!' : 'YOU GOT THE SWORD!'
                 c.font = 'bold 9px monospace'; c.textAlign = 'center'
                 c.fillStyle = '#000'; c.fillText(msg, W / 2 + 1, 41)
                 c.fillStyle = (t >> 3) % 2 ? '#f8d800' : '#f8f8f8'; c.fillText(msg, W / 2, 40)
@@ -1127,7 +1153,7 @@ export default function Zelda() {
         window.__zeldaTest = { game: () => gameRef.current, screen: () => stateRef.current.screen, paused: () => pausedRef.current, keys, press: (k) => { keys[k] = true; setTimeout(() => { keys[k] = false }, 120) } }
         window.__zeldaTest.watching = () => watchingRef.current // #1637 WATCH probes
         window.__zeldaTest.watchSfx = watchSfxLog
-        window.__zeldaTest.probe = () => ({ tick: g.tick, px: g.px, py: g.py, scr: g.scr, screen: stateRef.current.screen, end: g.end, rupees: g.rupees, keys: g.keys, keyDoor: g.flags.keyDoor, bow: g.flags.bow, arrows: g.flags.arrows, candle: g.flags.candle, burnt: g.flags.burnt, recorder: g.flags.recorder, raft: g.flags.raft, items: g.items.map((i) => i.kind), swings: g.ledger.swings, kills: Object.values(g.ledger.kills).reduce((n, v) => n + v, 0) }) // #11282: keys + the key door join the probe; #11245: the bow + arrows join; #11245: the candle + the burnt tree join; #11245: the raft joins
+        window.__zeldaTest.probe = () => ({ tick: g.tick, px: g.px, py: g.py, scr: g.scr, screen: stateRef.current.screen, end: g.end, rupees: g.rupees, keys: g.keys, keyDoor: g.flags.keyDoor, bow: g.flags.bow, arrows: g.flags.arrows, candle: g.flags.candle, burnt: g.flags.burnt, recorder: g.flags.recorder, raft: g.flags.raft, boomerang: g.flags.boomerang, items: g.items.map((i) => i.kind), swings: g.ledger.swings, kills: Object.values(g.ledger.kills).reduce((n, v) => n + v, 0) }) // #11282: keys + the key door join the probe; #11245: the bow + arrows join; #11245: the candle + the burnt tree join; #11245: the raft joins; #11245: the boomerang joins
         window.__zeldaTest.demo = () => ({ tick: demoG.tick, scr: demoG.scr, end: demoG.end, px: demoG.px, py: demoG.py }) // #11245 gap 7: the attract demo's own clock
         // #1473: production-safe feedback state, every build. Zelda's sim (sim.js/
         // world.js) is audited zero-Math.random — every screen, enemy script and
@@ -1172,7 +1198,7 @@ export default function Zelda() {
                     <AttractWatchButton />
                 </div>
             )}
-            <VirtualControls visible={screen === 'play' && !paused} thirdAction={{ label: 'ARROW', code: 'KeyC' }} fourthAction={{ label: 'CANDLE', code: 'KeyV' }} fifthAction={{ label: 'REC', code: 'KeyR' }} /> {/* #11245: the bow's face button — C fires an arrow (rupee per shot); #11245: the candle — V throws the one flame per screen; #11245: the recorder — R plays the whirlwind song (face UP to warp) */}
+            <VirtualControls visible={screen === 'play' && !paused} secondAction={{ label: 'BOMB', code: 'KeyB' }} thirdAction={{ label: 'ARROW', code: 'KeyC' }} fourthAction={{ label: 'CANDLE', code: 'KeyV' }} fifthAction={{ label: 'REC', code: 'KeyR' }} sixthAction={{ label: 'BOOM', code: 'KeyG' }} /> {/* #11245: the bow's face button — C fires an arrow (rupee per shot); #11245: the candle — V throws the one flame per screen; #11245: the recorder — R plays the whirlwind song (face UP to warp) */}
             {paused && <PauseOverlay game={GAMES.find((x) => x.label === 'ZELDA')} onResume={() => { pausedRef.current = false; setPaused(false) }} />}
         </div>
     )

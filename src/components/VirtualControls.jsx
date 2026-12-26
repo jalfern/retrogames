@@ -61,7 +61,7 @@ const SWIPE_MIN = 24
 // swallows its taps (SSX #10021 moved the chip row into the actzone's lane and
 // buried GRAB/FLIP/INV under it). A game whose pad owns the verbs passes
 // hideActions; every other game keeps the actzone exactly as before.
-const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdAction = null, fourthAction = null, fifthAction = null, hideActions = false, visible = true, diag = false, skin = null, latchedHeld = null, stickWell = false }) => {
+const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdAction = null, fourthAction = null, fifthAction = null, sixthAction = null, hideActions = false, visible = true, diag = false, skin = null, latchedHeld = null, stickWell = false }) => {
     const [held, setHeld] = useState(() => new Set())
     const [diagKeysState, setDiagKeysState] = useState(() => new Set())
 
@@ -335,6 +335,8 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     const fPtr = useRef(null)
     const eBtnRef = useRef(null) // #8854 the fifth verb (BOMB) rides it one step further out
     const ePtr = useRef(null)
+    const gBtnRef = useRef(null) // #11245 the sixth verb (Zelda's BOOMERANG) rides it one step further still
+    const gPtr = useRef(null)
     // #8854 the compat-mouse law — measured on the new BOMB chip, and it
     // predates the chip: React registers touchstart as PASSIVE at the root, so
     // a chip's preventDefault cannot stop the browser's compat mouse events,
@@ -355,6 +357,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     const cAt = useRef(-1e9)
     const fAt = useRef(-1e9)
     const eAt = useRef(-1e9)
+    const gAt = useRef(-1e9) // #11245
     const dAt = useRef(-1e9)
     const dirCodes = useRef([])
     const actCode = useRef(null)
@@ -457,7 +460,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                 vv.removeEventListener('scroll', measureFit)
             }
         }
-    }, [vp, ptype, visible, hidden, secondPad, thirdAction, fourthAction, fifthAction, secondActionProp, diag, skin, measureFit])
+    }, [vp, ptype, visible, hidden, secondPad, thirdAction, fourthAction, fifthAction, sixthAction, secondActionProp, diag, skin, measureFit])
 
     // #10367 — the canvas observer's lifetime is the component's, not the
     // commit's: measureFit re-attaches it when a game swaps its canvas. The
@@ -549,10 +552,11 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         if (thirdAction && cPtr.current !== null) s.add(thirdAction.code)
         if (fourthAction && fPtr.current !== null) s.add(fourthAction.code) // #8117
         if (fifthAction && ePtr.current !== null) s.add(fifthAction.code) // #8854
+        if (sixthAction && gPtr.current !== null) s.add(sixthAction.code) // #11245
         for (const c of p2Codes.current) s.add(c)
         for (const c of diagCodes.current) s.add(c)
         setHeld(s)
-    }, [thirdAction, fourthAction, fifthAction])
+    }, [thirdAction, fourthAction, fifthAction, sixthAction])
 
     const setDirCodes = useCallback((codes) => {
         const prev = new Set(dirCodes.current)
@@ -633,6 +637,10 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
             ePtr.current = null
             if (fifthAction) fire(fifthAction.code, 'keyup')
         }
+        if (gPtr.current !== null) { // #11245 the sixth verb releases with everything else
+            gPtr.current = null
+            if (sixthAction) fire(sixthAction.code, 'keyup')
+        }
         for (const c of p2Codes.current) fire(c, 'keyup')
         p2Codes.current = new Set()
         for (const c of diagCodes.current) fire(c, 'keyup')
@@ -668,7 +676,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         clearHeld()
         setStickUI({ active: false, ax: 0, ay: 0 })
         syncHeld()
-    }, [fire, syncHeld, thirdAction, fourthAction, fifthAction, fsReGhost])
+    }, [fire, syncHeld, thirdAction, fourthAction, fifthAction, sixthAction, fsReGhost])
 
     useEffect(() => {
         const onBlur = () => releaseAll()
@@ -1109,6 +1117,28 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     const eTE = (e) => { eAt.current = e.timeStamp; for (const t of e.changedTouches) if (t.identifier === ePtr.current) eUp() } // #8854 echo stamp
     const eMD = (e) => { e.preventDefault(); if (e.timeStamp - eAt.current < 1000) return; eDown('m') }
     const eMU = () => { eUp() }
+
+    // --- Sixth action (#11245): the same held-button law one verb further
+    // out — Zelda's BOOMERANG (G) throws the wooden ring, the cabinet's third
+    // button. Own pointer, same synthesized keydown/keyup contract; a game
+    // that does not pass the prop never sees it.
+    const gDown = (id) => {
+        if (!sixthAction || gPtr.current !== null) return
+        gPtr.current = id
+        tick()
+        fire(sixthAction.code, 'keydown')
+        syncHeld()
+    }
+    const gUp = () => {
+        if (gPtr.current === null) return
+        gPtr.current = null
+        if (sixthAction) fire(sixthAction.code, 'keyup')
+        syncHeld()
+    }
+    const gTS = (e) => { for (const t of e.changedTouches) if (gPtr.current === null) gDown(t.identifier) }
+    const gTE = (e) => { gAt.current = e.timeStamp; for (const t of e.changedTouches) if (t.identifier === gPtr.current) gUp() } // #11245 echo stamp
+    const gMD = (e) => { e.preventDefault(); if (e.timeStamp - gAt.current < 1000) return; gDown('m') }
+    const gMU = () => { gUp() }
 
     // --- #3108 extras: shoulder / diamond buttons, each with its own pointer.
     // The actzone law (#2324) pins ONE pointer per zone; the full pad's extra
@@ -1694,7 +1724,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                         ) : null}
                         {faceGrid}
                     </div>
-                ) : thirdAction || fourthAction || fifthAction ? (
+                ) : thirdAction || fourthAction || fifthAction || sixthAction ? (
                     <div className="pointer-events-auto flex items-end select-none" style={{ gap: sz.gap }}>
                         {fourthAction && (
                             <div
@@ -1745,6 +1775,23 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                                 onMouseLeave={eMU}
                             >
                                 <span className="text-white font-bold leading-none" style={{ fontSize: sz.font((fifthAction.label || 'E').length) }}>{fifthAction.label || 'E'}</span>
+                            </div>
+                        )}
+                        {sixthAction && (
+                            <div
+                                ref={gBtnRef}
+                                data-vc="g"
+                                data-key={sixthAction.code}
+                                style={btnStyle}
+                                className={`${actBase} touch-none ${isHeld(sixthAction.code) ? 'bg-amber-400/40 ring-white/90 scale-95 brightness-150' : 'bg-amber-500/25 ring-white/60'}`}
+                                onTouchStart={gTS}
+                                onTouchEnd={gTE}
+                                onTouchCancel={gTE}
+                                onMouseDown={gMD}
+                                onMouseUp={gMU}
+                                onMouseLeave={gMU}
+                            >
+                                <span className="text-white font-bold leading-none" style={{ fontSize: sz.font((sixthAction.label || 'F').length) }}>{sixthAction.label || 'F'}</span>
                             </div>
                         )}
                         {(showA || secondAction) && !hideActions ? (

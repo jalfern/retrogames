@@ -192,7 +192,7 @@ player-visible gaps; the top one was **built the same session**.
   in direction d ⇒ B's opposite edge says `.to === A`) — the §1 span check
   alone could prove a return edge existed, never that it pointed back.
 - **No items beyond sword, bombs, keys, bow, arrows, candle, the recorder
-  and the raft.** No ladder or boomerang; keys are the small key only
+  and the raft and the boomerang.** No ladder; keys are the small key only
   (#11282) — no big key, no master key, and Level 1's second hall is still
   gated by the push-block switch alone.
   - ~~Recorder (whirlwind warp).~~ — **CLOSED (#11245 gap 5):** the recorder
@@ -276,6 +276,21 @@ player-visible gaps; the top one was **built the same session**.
     it, the shore-bound enemy rule, the islet gate (container spawns on
     entry, unreachable on foot, taken by sail), the hash and the
     banner/hull sources.
+  - ~~No boomerang.~~ — **CLOSED (#11245 gap 5):** the boomerang exists.
+    Port move: the original drops it in Level 1's gel room; this port sets
+    it as a fixed world placement on D1's open south corridor (tile (4,9))
+    — a walk-over take under the same law as the sword shrines, the
+    recorder and the raft, and the HUD slot chain gains it after the raft.
+    G/BOOM — the pad's sixth action — throws it: ONE boomerang in flight at
+    a time (the original's law: you cannot juggle two), walls stop the out
+    leg, and it homes back to Link's hand (a ttl is the safety valve for a
+    Link who runs forever). The stun law is the original's: a hit freezes
+    most monsters for a fixed beat (they move nothing, touch nothing —
+    knockback still slides a frozen one, so a hit reads), and the weak
+    (hp 1 — gels and kin) die outright. It never hurts Link — the recorded
+    arrow law — and one enemy is hit per flight. zeldacheck §17 pins the
+    find, the one-in-flight rule, the stun freeze, the gel kill, the
+    homing return and the hash.
 - ~~No music.~~ — **CLOSED (#11245 gap 6):** two ORIGINAL beds composed for
   this build now play through AudioController's MUSIC table — a pastoral
   A-minor overworld wander (step 0.15) for the surface and the safe caves,
