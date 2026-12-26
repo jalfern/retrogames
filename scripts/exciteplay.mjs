@@ -1317,5 +1317,51 @@ r.check('the start-gate lifts (countdown reaches GO)', ready, `count=${(await pr
     await phone.close()
 }
 
+// ---- #11416 PHONE SPLASH FIT — every splash line fits the viewport and centers ----
+// The roster container is items-center with NO text-center: a help line whose
+// box clamps to the viewport hugged x=0 and orphaned its tail, and the sel
+// line ran edge-to-edge at 390 (clipping at 375). The law reads every line
+// fragment of the splash header and the roster help rows at BOTH phone widths:
+// inset >=2px from each edge and centered within 3px. Desktop pins are
+// untouched — this block only opens phone pages.
+{
+    for (const vp of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) {
+        const phone = await openGame(browser, { url: URL, viewport: vp, start: true, touch: true, wait: 500, hook: '__bikeTest' })
+        const g = await phone.evaluate(() => {
+            const W = window.innerWidth
+            const els = [...document.querySelectorAll('[data-splash-head] div, [data-splash-help], [data-touch-help]')]
+            const bad = []
+            for (const el of els) {
+                const rg = document.createRange()
+                rg.selectNodeContents(el)
+                // One rect per TEXT NODE per line — a JSX `{expr} · M` line is two
+                // nodes on one visual row. Group by row (rounded top) and judge the
+                // row's union: a fragment-level centering check reads a centered
+                // row as two off-center halves.
+                const rows = new Map()
+                for (const b of rg.getClientRects()) {
+                    if (b.width === 0) continue
+                    const k = Math.round(b.top)
+                    const row = rows.get(k) || { l: b.left, r: b.right }
+                    row.l = Math.min(row.l, b.left)
+                    row.r = Math.max(row.r, b.right)
+                    rows.set(k, row)
+                }
+                for (const row of rows.values()) {
+                    const c = (row.l + row.r) / 2
+                    if (row.l < 2 || row.r > W - 2 || Math.abs(c - W / 2) > 3) {
+                        bad.push({ t: (el.textContent || '').trim().slice(0, 24), l: Math.round(row.l), r: Math.round(row.r) })
+                    }
+                }
+            }
+            return { W, screen: window.__bikeTest.probe().screen, bad }
+        })
+        r.check(`#11416: the ${vp.width}px splash rides the tracks screen`, g.screen === 'tracks', `screen=${g.screen}`)
+        r.check(`#11416: every splash line at ${vp.width}px fits the viewport and centers (no edge clip, no flush-left orphan)`,
+            g.bad.length === 0, JSON.stringify({ W: g.W, bad: g.bad.slice(0, 4) }))
+        await phone.close()
+    }
+}
+
 r.check('zero page errors across the whole ride', errors.length === 0, errors.slice(0, 4).join(' | '))
 r.exit(browser)
