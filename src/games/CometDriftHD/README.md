@@ -307,8 +307,9 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
-- **OPEN (#11630, forge slot c 2026-12-26 — scout round 23): the game teaches
-  a defense tactic the player can never see happen. The arcade controls list
+- **CLOSED (#11630, forge slot c 2026-12-26 — scout round 23's own build):
+  the game taught a defense tactic the player could never see happen. The
+  arcade controls list
   AND the in-game CONTROLS page (pause, 3/4) both promise "Rivals defend: they
   shuffle to the inside when you close within two lengths — set them up, then
   strike" — but no surface of the race ever names the defending rival or shows
@@ -330,12 +331,25 @@ brain gate). See the GP README for the full seat design and mutant history.
   CONTROLS page teaches it as a tactic ("set them up, then strike"). A tactic
   the game's own rules teach cannot be experienced: closing inside the window
   produces no named, visible reaction anywhere in the HUD or the world, so the
-  player never learns what to look for or when to strike. The fix names the
-  state at the moment it opens — a defend tell in the card language (the gap
-  panel's own column, amber, steady) naming the defending rival while the sim's
-  window is open, so the seat can read who holds the inside and plan the
-  strike. The sim stays byte-identical (GP and the certified attract route
-  ride it); the tell is HD render-side only.
+  player never learns what to look for or when to strike. The build names the
+  state at the moment it opens: a steady amber corridor band (the
+  zig/stall/wrong-way bands' own row stack, one row under the wrong-way band)
+  reading «NAME» DEFENDS THE INSIDE, off the sim's OWN window — the nearest
+  unfinished rival whose progress delta sits in the brain's exact 60-460px
+  compare — so the seat reads who holds the inside and plans the strike. The
+  band joins the callout row law (scene.js `calloutRows` gains a defend term,
+  the #10102 wrong-way precedent: the pay rows clear its bottom by the same
+  3u law) and the drawn rect is the contract rect (#7910): `__cometHDTest
+  .defend()` answers drawn/name/gapPx/rect. The sim stays byte-identical (GP
+  and the certified attract route ride it); the tell is HD render-side only.
+  Proof: the new `cometdrifthddefendcheck` (7/7) pins the tell's compare to
+  the brain's compare from both sources so they cannot drift, drives the
+  certified Y-seat through a pass window (drawn, named, gap inside 60-460,
+  802 amber pixels inside the contract rect on the HUD canvas — the bloom
+  overlay excluded by its own `data-hdbloom` tag), and closes it a lap behind
+  (nothing drawn, nobody named); cometdrifthdcheck's stacking law grades all
+  sixteen band combinations with the defend row in the span table;
+  legcheck 10/10 and phonecheck 47/47 stay green over the changed HUD.
 
 - **CLOSED (#11520, forge slot b 2026-12-26 — scout round 22's own build):
   on phone, in BOTH orientations and for the whole race, the pad's

@@ -1843,7 +1843,17 @@ export default function CometDriftHD() {
         // #10102: the wrong-way band joins the law on the same window term —
         // k.wrongWay is the sim's lit state (hysteresis built in), never the
         // 8-tick blink phase.
-        const callActive = () => ({ zig: g.zigHintT > 0, stuck: g.stuckHintT > 0, wrong: g.karts[0].wrongWay })
+        // #11630: the defend tell's per-frame state — AS DRAWN, the named
+        // rival, the sim-window gap it answered, and the lit flag callActive
+        // reads (set in drawHud off the sim's OWN 60-460px window).
+        let defendDrawn = false
+        let defendName = null
+        let defendGapPx = -1
+        let defendOnNow = false
+        // #11630: the defend tell joins the window law on its own lit state
+        // (defendOnNow, set in drawHud off the sim's own 60-460px window) —
+        // the pay rows clear its bottom by the same 3u law.
+        const callActive = () => ({ zig: g.zigHintT > 0, stuck: g.stuckHintT > 0, wrong: g.karts[0].wrongWay, defend: defendOnNow })
         // #7660: HD bottom-anchors the COMET CUP pill. GP's default 0.84H lane
         // runs straight through the attract WATCH button (bottom 22% - 50px,
         // 44px tall, centered); the shared geometry keeps the same size, HD
@@ -1864,6 +1874,9 @@ export default function CometDriftHD() {
         // #10102: the wrong-way band's words — the genre's standing answer,
         // in the cabinet's own voice.
         const WRONG_TEXT = 'WRONG WAY!'
+        // #11630: the defend tell's fit template — the longest rival name is
+        // five chars, so the estimate law grades the worst case, never over.
+        const DEF_TEXT = 'XXXXX DEFENDS THE INSIDE'
         const layoutOf = (u, W, H, top) => {
             const mw = Math.round(62 * u)
             // #7927: the lesson band — the corridor between the left stack
@@ -1892,6 +1905,16 @@ export default function CometDriftHD() {
             while (wfs > 6 && west(wfs) > zAvail) wfs -= 0.5
             const ww = Math.min(Math.round(west(wfs)), Math.round(zAvail))
             const wy = zy + Math.round(38 * u)
+            // #11630: the defend tell rides one row under the wrong-way band —
+            // the same stacking law (a spin can land a wrong-way run AND a
+            // defended fight in the same moment), but STEADY rather than
+            // blinking: it names a live state, not an alarm. The pay rows clear
+            // its bottom through calloutRows' defend term (scene.js).
+            let dfs = 9
+            const dest = (f) => DEF_TEXT.length * 0.6 * f * u + 12 * u
+            while (dfs > 6 && dest(dfs) > zAvail) dfs -= 0.5
+            const dw = Math.min(Math.round(dest(dfs)), Math.round(zAvail))
+            const dy = zy + Math.round(57 * u)
             return {
                 u, W, H, top,
                 pos: { x: 2 * u, y: top + 2 * u, w: 40 * u, h: 30 * u },
@@ -1913,6 +1936,9 @@ export default function CometDriftHD() {
                 // band — a spin out can land a drift dump AND a backwards
                 // run in the same moment, so the three bands stack.
                 wrong: { x: Math.round((zc0 + zc1) / 2 - ww / 2), y: wy, w: ww, h: zh, fs: wfs, base: wy + Math.round(zh / 2 + wfs * u * 0.36) },
+                // #11630: the defend tell's drawn rect IS the contract rect
+                // (#7910 law) — the gate samples this geometry, base included.
+                defend: { x: Math.round((zc0 + zc1) / 2 - dw / 2), y: dy, w: dw, h: zh, fs: dfs, base: dy + Math.round(zh / 2 + dfs * u * 0.36) },
             }
         }
         let hudRects = layoutOf(hs(), cssW, cssH, hudTop(safeTop))
@@ -2031,7 +2057,7 @@ export default function CometDriftHD() {
             // drawAttract stacks on this canvas without clearing it, so the wipe
             // is load-bearing on attract too. zigDrawn answers false here exactly
             // as the full path would (#7927: zigOn is attract-gated).
-            if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; gapDrawn = false; finalDrawn = false; return }
+            if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; gapDrawn = false; finalDrawn = false; defendDrawn = false; defendName = null; defendOnNow = false; defendGapPx = -1; return }
             // speed streaks at the frame edges: density + tint ride v and boost
             if (P.boostT > 0 || P.v > 7.9) {
                 const boost = P.boostT > 0
@@ -2392,6 +2418,45 @@ export default function CometDriftHD() {
                 hctx.fillText(WRONG_TEXT, Math.round(R.x + R.w / 2), R.base)
                 hctx.shadowBlur = 0
                 hctx.textAlign = 'left'
+            }
+            // #11630 (scout round 23): the defend tell. The arcade controls
+            // list AND the pause CONTROLS page both teach "Rivals defend: they
+            // shuffle to the inside when you close within two lengths — set
+            // them up, then strike", and the sim's pull is real (its brain
+            // multiplies the chased rival's lateral target by 0.6 while a
+            // chaser sits 60-460px behind) — but the pull is swamped by
+            // cornering swing, so the taught tactic was never experienceable:
+            // nothing named the defender or the moment. This names the state
+            // at the moment it opens, off the sim's OWN window (progress delta,
+            // the brain's exact compare), nearest rival first, steady in amber
+            // while it holds. Render-side only: the sim stays byte-identical
+            // (GP and the certified attract route ride it).
+            defendDrawn = false
+            defendName = null
+            defendOnNow = false
+            defendGapPx = -1
+            if (racing) {
+                const pProg = P.lap * T.len + T.pts[P.idx].s
+                let best = 1e9
+                for (const o of g.karts) {
+                    if (o === P || o.finished) continue
+                    const gapPx = o.lap * T.len + T.pts[o.idx].s - pProg
+                    if (gapPx > 60 && gapPx < 460 && gapPx < best) { best = gapPx; defendName = o.name; defendGapPx = gapPx }
+                }
+                if (defendName) {
+                    defendOnNow = true
+                    defendDrawn = true
+                    const R = hudRects.defend
+                    panel(R.x, R.y, R.w, R.h)
+                    hctx.textAlign = 'center'
+                    hctx.font = fu(R.fs)
+                    hctx.fillStyle = '#f8d040'
+                    hctx.shadowColor = 'rgba(240,160,32,0.85)'
+                    hctx.shadowBlur = 7 * u
+                    hctx.fillText(`${defendName} DEFENDS THE INSIDE`, Math.round(R.x + R.w / 2), R.base)
+                    hctx.shadowBlur = 0
+                    hctx.textAlign = 'left'
+                }
             }
             // #1690: the gold chain callout — #8535 seats it in the sky band,
             // off the HUD row: the 14u glyph at the plate's under-band used to
@@ -3641,6 +3706,10 @@ export default function CometDriftHD() {
             // AS DRAWN this frame, and the rect the gates sample (#7910 law).
             wrongLesson: () => ({ t: g.karts[0].wrongT, drawn: wrongDrawn, rect: hudRects.wrong }),
             gapReadout: () => ({ drawn: gapDrawn, rect: hudRects.gap }),
+            // #11630: the defend tell as drawn — the window, the named rival
+            // and the drawn rect, so the gate samples the same geometry the
+            // player sees (#7910 one-geometry law).
+            defend: () => ({ drawn: defendDrawn, name: defendName, gapPx: Math.round(defendGapPx), rect: hudRects.defend }),
             // scout 2026-12-18: the GO! contract — drawn this frame, and the
             // latch that says whether an off-race frame ever wanted it.
             go: () => ({ drawn: goDrawn, off: goOff, went: goWent }),
