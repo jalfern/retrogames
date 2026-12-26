@@ -486,6 +486,40 @@ export function buildStuntRings(course) {
     return rings
 }
 
+// #11452 — the two laws that make the BAY itself playable. WR64's pack racing
+// rewards sitting in a rival's wake, and its course lays boost strips on the
+// water; this cabinet only punished contact ("SHOVED — NO DAMAGE") and paid
+// speed out of gates and tricks, so pack racing read as racing alone in
+// traffic and no place on the bay paid a burst. Both laws are course/water
+// law, both deterministic, both ZERO rng draws — the lockstep stream stands
+// still. The tow is pull, not contact relief: BUMP_R contact still shoves and
+// bills exactly as the rung-7 law (#6168) rules it.
+export const TOW_R = 22      // metres behind a rival the wake reaches
+export const TOW_LAT = 5     // metres — the wake's lateral half-width
+export const TOW_K = 0.9     // m/s² of pull at the wake's centre line
+export const TOW_CAP = 1.6   // m/s² ceiling — stacked wakes never runaway
+export const PAD_R = 3.2     // metres — the pad's touch band
+export const PAD_PAY = 0.16  // sprint charge per touch (the meter is 0..1)
+export const PAD_CD = 8      // seconds before a touched pad re-arms
+// One pad per gate gap, late in the gap (the ring line sits at 0.34/0.68 of
+// the same gap): a strip to hold the line into the NEXT gate, read off the
+// course's own arc table so it sits on the line the hull actually rides —
+// the ring law's honesty, #10585. Pure course data: every race carries it.
+export function buildPads(course) {
+    const pads = []
+    const n = course.gates.length
+    for (let j = 0; j < n; j++) {
+        const s = (course.gates[j].arc + (course.gates[(j + 1) % n].arc - course.gates[j].arc + course.len) % course.len * 0.78) % course.len
+        let k = 0
+        while (k < course.arcs.length - 1 && course.arcs[k + 1] < s) k++
+        const p = course.pts[k % course.pts.length]
+        const q = course.pts[(k + 1) % course.pts.length]
+        const tl = Math.hypot(q.x - p.x, q.z - p.z) || 1
+        pads.push({ x: p.x, z: p.z, tangent: { x: (q.x - p.x) / tl, z: (q.z - p.z) / tl }, i: j, t: -99 })
+    }
+    return pads
+}
+
 // Unwrapped progress along the course: nearest polyline sample, delta wrapped
 // to (-half, +half] so the loop crossing is continuous. Returns {s, idx}.
 function progressAt(course, prevIdx, prevS, x, z) {
@@ -514,6 +548,7 @@ function makeCraft(id, name, color, startArc, skill, top = 1) {
         heading: 0,                   // radians; (+x=sin, +z=cos convention)
         speed: 0, throttle: 0, steer: 0,
         rain: 0,                      // squall intensity at the hull 0..1 (#3191)
+        padsTaken: 0, tow: 0,        // #11452: boost-pad touches + this tick's wake pull
         lean: 0, pitch: 0, roll: 0,
         airborne: false, vy: 0, spin: 0, spinArmed: false, trickPts: 0, trickArmed: 0,
         rollSpin: 0, airT: 0,        // barrel radians + hang-time accumulated this air
@@ -645,6 +680,7 @@ export function makeGame(seed, stage = 'sunny', out = [], tier = 0) {
         rainOn: false,                      // Kai inside the band? drives the rain event (#3191)
         score: 0, done: false, rank: 1,
         rings: null, ringsTaken: 0,         // #10585: the stunt ring line (null = no collectibles)
+        pads: buildPads(course), padsTaken: 0, // #11452: the course's boost strips — every race pays them
         startT: 0, lightPhase: 0,           // false-start lights: 3 reds then GO
         jumpArm: false,                     // #6788: the false-start law reads seat pads only while a seat-started race runs
         events: [],
@@ -1128,6 +1164,25 @@ function stepCraft(gs, c, pad) {
                 gs.score += RING_PAY
                 gs.events.push({ t: gs.tick, type: 'ring', i: r.i, pts: RING_PAY, id: c.id })
             }
+        }
+    }
+    // #11452: the boost pads — the bay pays a burst of its own. A touch
+    // charges the sprint meter (the same meter gates and tricks feed) and the
+    // strip re-arms after PAD_CD. The pad is WATER: a crest fly over it takes
+    // nothing — the ring law's honesty (#10585) carries over. Every hull rides
+    // it, the field included; rivals' pads come through rivalPad like any gas.
+    if (gs.pads && !c.airborne) {
+        for (const pd of gs.pads) {
+            if (gs.t - pd.t < PAD_CD) continue
+            const dx = c.x - pd.x
+            const dz = c.z - pd.z
+            if (dx * dx + dz * dz > PAD_R * PAD_R) continue
+            pd.t = gs.t
+            c.boost = Math.min(1, c.boost + PAD_PAY)
+            c.padsTaken += 1
+            gs.padsTaken += 1
+            gs.events.push({ t: gs.tick, type: 'pad', i: pd.i, id: c.id })
+            break
         }
     }
     if (c.airborne) {
@@ -1797,6 +1852,32 @@ export function step(gs, padIn, seatPads) {
         gs.flash = Math.max(0, gs.flash - DT * 3.2)
     }
 
+    // #11452: THE TOW — WR64's pack racing. A hull sitting in a rival's wake
+    // (behind them, inside the lateral band, on the water) is pulled forward:
+    // the wake is real water movement, not contact relief. Contact still
+    // shoves and bills exactly as the rung-7 law (#6168) rules it — the tow
+    // window is wider than BUMP_R, so a towed hull is pulled while the bump
+    // law keeps punishing the strike itself. Flying hulls tow nothing and tow
+    // nothing; finished hulls coast untouched. Zero rng draws — the lockstep
+    // stream stands still. The pull lands before integration, so this tick's
+    // speed carries it.
+    for (const f of gs.crafts) {
+        if (f.finished || f.airborne) { f.tow = 0; continue }
+        const fx = Math.sin(f.heading), fz = Math.cos(f.heading)
+        let pull = 0
+        for (const l of gs.crafts) {
+            if (l === f || l.finished || l.airborne) continue
+            const dx = l.x - f.x, dz = l.z - f.z
+            const fwd = dx * fx + dz * fz
+            if (fwd < 2 || fwd > TOW_R) continue
+            const lat = Math.abs(dx * fz - dz * fx)
+            if (lat > TOW_LAT) continue
+            pull += TOW_K * (1 - lat / TOW_LAT) * (1 - fwd / (2 * TOW_R))
+        }
+        f.tow = Math.min(pull, TOW_CAP)
+        f.speed += f.tow * DT
+    }
+
     gs.crafts.forEach((c, idx) => {
         const pad = c.id === 0
             ? (gatesOpen ? padIn : NO)
@@ -1869,6 +1950,8 @@ export function stateOf(gs) {
     return {
         tick: gs.tick, score: gs.score, done: gs.done, seed: gs.seed,
         rings: gs.ringsTaken || 0,          // #10585: rings banked this run
+        pads: p.padsTaken || 0,            // #11452: boost strips touched this run
+        tow: Math.round((p.tow || 0) * 100) / 100, // #11452: this tick's wake pull (cosmetic)
         t: Math.round(gs.t * 100) / 100,
         lap: Math.min(p.lap, LAPS), rank: gs.rank,
         speed: Math.round(p.speed * 100) / 100,
@@ -1916,6 +1999,7 @@ export function stateHash(gs) {
     for (const c of gs.crafts) {
         mix(Math.round(c.x * 100)); mix(Math.round(c.z * 100)); mix(Math.round(c.speed * 50))
         mix(Math.round(c.rain * 100))
+        mix(c.padsTaken | 0)               // #11452: the pad law rides the hash surface
         mix(c.lap); mix(c.judged.reduce((a, j) => a * 3 + j + 1, 0) >>> 0)
         mix(c.airborne ? 1 : 0); mix(Math.round(c.spin * 100)); mix(Math.round(c.rollSpin * 100))
     }
