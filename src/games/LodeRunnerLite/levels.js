@@ -134,6 +134,38 @@ export const LEVELS = [
         { 1: 'P', 4: '*', 18: 'G' },
     ), 'THE VAULT',
         { exit: { x: EXIT_X, y: 2 }, lives: 3, proves: ['swing', 'pursued'] }),
+
+    // --------------------------------------------------------- level 4 ----
+    // THE HANG VAULT — two lines, one way down. #11255 gap 3: the ask the
+    // shelf never posed — a rope line you can ONLY enter by falling off the
+    // line above. The col-9 ladder feeds the upper line (row 7); the lower
+    // line (row 10, east half) is offset so the feed never crosses it: no
+    // ladder reaches its hang row from below, so its only door is the drop —
+    // let go over columns 12-17 and ropeCatch pockets you one cell under it.
+    // The col-16 stub hangs from the lower line (top rung in its hang row,
+    // two rungs, no floor foot): legal under the reachability law and a
+    // one-way shortcut back to the east floor. Five nuggets ride the two
+    // lines, one waits on the west floor — take all six and the hidden
+    // ladder is the only way off the top of the screen.
+    parse(vault(
+        [
+            ex(() => '.'),                                                    // 2
+            ex(() => '.'),                                                    // 3
+            ex(() => '.'),                                                    // 4
+            ex(() => '.'),                                                    // 5
+            ex(() => '.'),                                                    // 6
+            ex((x) => (x >= 9 && x <= 17 ? '~' : '.')),                       // 7: the upper line
+            ex((x) => (x === 9 ? '|' : (x === 11 || x === 14 || x === 15 ? '*' : '.'))),  // 8: feed top + gold aloft
+            ex((x) => (x === 9 ? '|' : '.')),                                // 9: the feed
+            ex((x) => (x === 9 ? '|' : (x >= 12 && x <= 20 ? '~' : '.'))),   // 10: the lower line (feed passes col 9)
+            ex((x) => (x === 9 || x === 16 ? '|' : (x === 13 || x === 19 ? '*' : '.'))),  // 11: stub top + feed + gold below
+            ex((x) => (x === 9 || x === 16 ? '|' : '.')),                    // 12: stub second rung + feed
+            ex((x) => (x === 9 ? '|' : '.')),                                // 13: the feed
+            ex((x) => (x === 9 ? '|' : '.')),                                // 14: the feed
+        ],
+        { 1: 'P', 4: '*', 24: 'G', 29: 'G' },
+    ), 'THE HANG VAULT',
+        { exit: { x: EXIT_X, y: 2 }, lives: 3, proves: ['grab', 'swing', 'pursued'] }),
 ]
 
 export function buildLevel(idx) {

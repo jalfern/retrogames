@@ -44,7 +44,7 @@ canvas and zero `Math.random`. That is what lets:
 | file | owns |
 |---|---|
 | `sim.js` | the physics of everything: one `applyAction` generator drives player, guards and the solver's search; `step` runs hole refills, the guard trap/steal clocks, guard pace, falls and capture; `planStep`/`planRun` the greedy-BFS autopilot; `replay` the recorded-input twin. |
-| `levels.js` | the three vaults, carved from row-builders (a width bug is impossible). The exit is the hidden ladder in column 2, concealed until every gold is in hand. Construction contracts (no support under a rope, ladder-topped rope lines, everything stands on something, nothing entombed, the exit ladder reaches the floor) are enforced by lodecheck. |
+| `levels.js` | the four vaults, carved from row-builders (a width bug is impossible). The exit is the hidden ladder in column 2, concealed until every gold is in hand. Construction contracts (no support under a rope, ladder-topped rope lines, everything stands on something, nothing entombed, the exit ladder reaches the floor) are enforced by lodecheck. |
 | `art.js` | **all the pixel art, generated at runtime** — no image assets, no `Math.random`. Every sprite is a fixed pixel map (runner: stand/run/climb/hang/fall, a mirrored facing, a spectral ghost copy; the guard is the same body in the original's orange kit) and every tile is a few rects: mortar brick vs cool concrete, grey rope, grey ladder, the pit, 3-stage crumble and rebuild for dig/refill, and the original's blinking gold nugget — faceted at #5754: highlight crown,
 shadowed lower-right facet, silhouette untouched, every body/shadow tone still
 inside lodeplay's warm-yellow window in both blink phases. The palette is the Apple II original's — aqua runner, orange guards, grey rope and ladder, dark navy vault (issue #168); lodeplay grades each of those choices in pixels, so a revert to the old white/olive/green/yellow read fails. Since #4022 the navy hall is **dressed masonry**, not a flat fill: a code-generated stone wall whose every pixel stays at-or-darker than the navy's luminance, so all pixel graders still read fixtures against pure navy. 680×418 internal resolution, `image-rendering: pixelated`. |
@@ -114,7 +114,7 @@ to clear, it is unclassic and lodecheck's winnability gate fails it.
 
 | | |
 |---|---|
-| `npm run lodecheck` | 136 Node checks (164 with `--mutate`): construction contracts including the **strata law** (three diggable brick layers over an open walk row, per vault) and the **pair contract** (a multi-guard vault on the shelf, THE ROPE ≥2, #1991), per-vault solve + determinism both ways + one-fewer-life slack, the **#2550 clean-witness law** (no vault's attract witness may spend a life — perfect play pays) and THE VAULT design pin (one walk-row nugget, the rest hang on the line), every classic rule pinned by a scenario, the carved three-cell shaft (drop in, deepen twice, climb out), its live paid deep grave (1000 — guardPay plus one stratum), the hand-placed two-guard **chain pay** in one closing brick (the original's double), the **live chain from real spawns** (#1991: both ROPE hunters ride the scripted col-9 shaft together, n=2 pays 1500, both wings pursue), fourteen mutant runs that MUST die. CI runs the plain audit in the static gate
+| `npm run lodecheck` | 181 Node checks (more under `--mutate`): construction contracts including the **strata law** (three diggable brick layers over an open walk row, per vault) and the **pair contract** (a multi-guard vault on the shelf, THE ROPE ≥2, #1991), per-vault solve + determinism both ways + one-fewer-life slack, the **#2550 clean-witness law** (no vault's attract witness may spend a life — perfect play pays) and THE VAULT design pin (one walk-row nugget, the rest hang on the line), every classic rule pinned by a scenario, the carved three-cell shaft (drop in, deepen twice, climb out), its live paid deep grave (1000 — guardPay plus one stratum), the hand-placed two-guard **chain pay** in one closing brick (the original's double), the **live chain from real spawns** (#1991: both ROPE hunters ride the scripted col-9 shaft together, n=2 pays 1500, both wings pursue), fourteen mutant runs that MUST die. CI runs the plain audit in the static gate
 (`--mutate` is the local deep pass). |
 | `npm run lodeplay` | Chrome, real key events only: the attract demo moves by itself, a held arrow runs the runner, dig→hole→refill graded in pixels, the paint graded in pixels too (warm mortar brick distinct from cool concrete in hue AND density; runner and guard distinct sprites; the original palette itself — navy background, aqua runner, orange guard, grey ladder and rope), climb-to-hang on the real ladder, guards hunt untouched, R replays your lost run as a ghost, in-page replay hash-matches mid-run. |
 
@@ -158,8 +158,25 @@ to clear, it is unclassic and lodecheck's winnability gate fails it.
   brick beneath, so sinking would paint legs over the rock below — the dark
   cavity already frames the body. `trapCount` was already in `stateHash`
   (read-only here) and events stay out of the hash: lodecheck 152/152,
-  receipts identical. Gap 3 (vault variety) stays open per Jon's rule — a new
-  vault must bring a new mechanic ask, not just more cells.
+  receipts identical.
+- **Vault variety (#11255 gap 3).** Jon's rule: a new vault must bring a new
+  mechanic ask, not just more cells. — **SHIPPED (#11255 gap 3)**: THE HANG
+  VAULT, appended as `LEVELS[3]` (the modulo chain, every scenario pin and
+  the lodecheck THE-VAULT pin are untouched by an append). Its ask is a
+  **one-way rope transfer**: the lower line (row 10, x12–20) has NO ladder
+  from the floor — it is enterable only by letting go from the upper line
+  (row 7) over the overlap columns, a drop-only rope line no earlier vault
+  poses. A col-16 hanging stub (rows 11–12) anchors the lower line's
+  rope-reachability contract and doubles as a one-way drop shortcut back to
+  the east floor. Six nuggets — three aloft on the upper line (x11/x14/x15),
+  two on the lower (x13/x19), one on the floor (x4) — keep the greedy-BFS
+  witness single-pass: 63 cmds / 126 ticks, lives 3/3, `grab` + `swing` +
+  `pursued` all firing, the clean-witness law (#2550) and the one-fewer-life
+  pass included (lodecheck 181/181). A pre-made pit was drafted and dropped:
+  holes are dig-only, so a no-dig witness could never construct — or sense —
+  one. Vault select follows `LEVELS.length` (keyboard Digit1–4; the #2064
+  pads were already dynamic) — it was hardcoded to three, which would have
+  left the new vault desktop-unreachable.
 - **The pay scales now (#1959).** A depth-2 grave pays 1000, depth-3 pays
   1500, and one closing brick catching two guards pays the original's double
   (trap ladder 500/1000/3000...). **CLOSED by #1991:** THE ROPE now hunts

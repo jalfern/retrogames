@@ -695,9 +695,11 @@ const LodeRunnerLiteGame = () => {
             if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault()
             const sc = screenRef.current
             if (sc === 'attract') {
-                if (e.code === 'Digit1') return startPlay(0)
-                if (e.code === 'Digit2') return startPlay(1)
-                if (e.code === 'Digit3') return startPlay(2)
+                // #11255 gap 3: vault select follows the shelf — Digit1..N for
+                // every vault on it, never a hardcoded three.
+                for (let i = 0; i < LEVELS.length; i++) {
+                    if (e.code === `Digit${i + 1}`) return startPlay(i)
+                }
                 startPlay(0); return
             }
             if (sc === 'over') {
@@ -917,7 +919,7 @@ const LodeRunnerLiteGame = () => {
                     compression applies; at ≥md the centered strip clears the
                     pill with ~20px to spare. */}
                 <div className="absolute top-20 left-3 right-3 flex items-center justify-center gap-3 text-white font-mono text-xs max-md:pr-[8rem]">
-                    <span ref={setHud('vault')} className="border border-orange-300/60 text-orange-200 px-2 py-0.5 rounded bg-black/40">VAULT 1/3</span>
+                    <span ref={setHud('vault')} className="border border-orange-300/60 text-orange-200 px-2 py-0.5 rounded bg-black/40">VAULT 1/{LEVELS.length}</span>
                     <span ref={setHud('gold')} className="text-yellow-300">GOLD 0/5</span>
                     <span ref={setHud('lives')} className="text-red-300/90">LIVES 3</span>
                     <span ref={setHud('score')} className="hidden md:inline text-amber-200">SCORE 0</span>
@@ -972,7 +974,7 @@ const LodeRunnerLiteGame = () => {
             {screen === 'over' && end && (
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-amber-50 font-mono px-6">
                     <h2 className={`text-4xl font-black mb-1 ${end.win ? 'text-yellow-300' : 'text-red-400'}`}>{end.win ? 'EVERY VAULT CLEANED' : end.why}</h2>
-                    <p className="text-lg mb-1">{end.win ? 'all three vaults, ghosts all the way down' : `fell in vault ${end.level + 1}`}</p>
+                    <p className="text-lg mb-1">{end.win ? `all ${LEVELS.length} vaults, ghosts all the way down` : `fell in vault ${end.level + 1}`}</p>
                     <p className="text-sm text-amber-200/80 mb-2">score {end.score} &middot; the floor you dug has already grown back &middot; the replay reproduces your run hash-for-hash</p>
                     <p className="text-sm text-amber-100/80 mb-4">R replays this vault with your ghost &middot; any other key returns to the marquee</p>
                     <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
