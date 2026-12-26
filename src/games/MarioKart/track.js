@@ -239,11 +239,31 @@ function makeCourse(id, name, CONTROL, feats) {
         // arithmetic-ally impossible, which is exactly what the harness asserts.
         CHECKPOINTS: [0.2, 0.4, 0.6, 0.8].map((f) => Math.round(pct(f))),
         // render-only identity (the sim never reads these): the river band
-        // DONUT PLAINS 1 crosses, and the palette overrides buildGround lays
-        // over SNES for this course.
+        // DONUT PLAINS 1 crosses, the palette overrides buildGround lays
+        // over SNES for this course, and the sky palette the parallax band
+        // paints in (#11411's per-course sky — the mask stays one shared
+        // geometry, the colors are course data).
         river: feats.river || null,
         palette: feats.palette || null,
+        sky: feats.sky || SKY_DAY,
     }
+}
+
+// ---- the sky palettes (#11411, "per-course sky and tunes" — the cheap
+// half: the sky). SKY_DAY is the look every course has always shipped: the
+// SNES strata constants the renderer used before this table existed, so
+// MARIO CIRCUIT is pixel-identical after the extraction. DONUT brightens
+// the band for high noon over the plains; GHOST drops the whole band to
+// night — its ground palette already reads night, and a day sky over a
+// night valley was the mismatch this pass closes. One table, three
+// courses; the renderer packs it once per course and caches. ----
+export const SKY_DAY = {
+    gradTop: '#2038f8', gradBot: '#a8c8f8',
+    mtnRim: '#b88870', mtnA: '#a87868', mtnB: '#906050',
+    mtnC: '#7c5444', mtnD: '#684438', mtnBase: '#503428',
+    cloud: '#f8f8f8',
+    standRoof: '#e8e8f0', standTrim: '#d82800', standBeam: '#2a2a3a',
+    standGold: '#f8d800', standBlue: '#88c8f8', standSkin: '#ffc8a0', standBase: '#3a3a46',
 }
 
 export const MARIO = makeCourse('mario', 'MARIO CIRCUIT', MARIO_CONTROL, {
@@ -300,6 +320,16 @@ export const DONUT = makeCourse('donut', 'DONUT PLAINS 1', DONUT_CONTROL, {
         grass: '#00a844', grassDark: '#00913a', grassGrain: '#00b84e',
         barrier: '#d8d8e8', barrierTop: '#f8f8f8',
         water: '#3878f8', waterDeep: '#2058d8', shore: '#e8d8a0',
+    },
+    // high noon over the plains (#11411): a brighter, paler horizon and
+    // hazy green-gold distance beds instead of the day-brown ridge — the
+    // same strata law, a sunnier cup. Stands keep the day crowd.
+    sky: {
+        ...SKY_DAY,
+        gradTop: '#2870e8', gradBot: '#c0e8f8',
+        mtnRim: '#b0c8a8', mtnA: '#90b090', mtnB: '#709878',
+        mtnC: '#588060', mtnD: '#486850', mtnBase: '#385040',
+        cloud: '#ffffff',
     },
 })
 
@@ -361,6 +391,19 @@ export const GHOST = makeCourse('ghost', 'GHOST VALLEY 1', GHOST_CONTROL, {
         grass: '#282850', grassDark: '#202040', grassGrain: '#303060',
         barrier: '#403018', barrierTop: '#604828',
         water: '#181838', waterDeep: '#101028', shore: '#303058',
+    },
+    // night in the valley (#11411): the whole parallax band drops to the
+    // ground palette's hour — a deep indigo-to-purple gradient, the ridge
+    // as moonlit silhouettes, the clouds as faint haze, and the stands
+    // darkened to a night crowd (the roof trim keeps its red family, just
+    // unlit). The mask geometry is shared; only the hour changes.
+    sky: {
+        gradTop: '#04040c', gradBot: '#201c40',
+        mtnRim: '#403860', mtnA: '#322c50', mtnB: '#282240',
+        mtnC: '#201c34', mtnD: '#181428', mtnBase: '#100e1e',
+        cloud: '#38345c',
+        standRoof: '#686880', standTrim: '#801800', standBeam: '#14141e',
+        standGold: '#806800', standBlue: '#385068', standSkin: '#806040', standBase: '#1c1c24',
     },
 })
 

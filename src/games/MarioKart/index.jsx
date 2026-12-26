@@ -40,9 +40,7 @@ const ROAD_ROWS = 122   // horizon -> bottom of the playfield (camera framing)
 
 // the horizon mass strata ramp (#8149), packed once: the raster picks these
 // by depth instead of packing two flat tones per pixel
-const MTN_RIM = pack(SNES.mtnRim); const MTN_A = pack(SNES.mtnA)
-const MTN_B = pack(SNES.mtnB); const MTN_C = pack(SNES.mtnC)
-const MTN_D = pack(SNES.mtnD); const MTN_BASE = pack(SNES.mtnBase)
+
 const HUD_ROWS = 24     // instrument strip along the bottom
 const CAM_H = 55
 const PP = 520
@@ -202,6 +200,23 @@ export default function MarioKart() {
         const gndCache = {}
         const gndFor = (trk) => gndCache[trk.id] || (gndCache[trk.id] = new Uint32Array(buildGround(trk).data.buffer))
         let gnd = gndFor(COURSES[0])
+        // #11411 "per-course sky and tunes" — the sky half: the strata mask
+        // (buildSky) is shared geometry, but the colors are course data now
+        // (track.js SKY_* tables). Packed once per course and cached like
+        // the ground; resetTo rebinds spal alongside gnd. MARIO CIRCUIT
+        // keeps SKY_DAY, which IS the old constant set — pixel-identical.
+        const skyCache = {}
+        const skyFor = (trk) => skyCache[trk.id] || (skyCache[trk.id] = {
+            gradTop: pack(trk.sky.gradTop), gradBot: pack(trk.sky.gradBot),
+            mtnRim: pack(trk.sky.mtnRim), mtnA: pack(trk.sky.mtnA), mtnB: pack(trk.sky.mtnB),
+            mtnC: pack(trk.sky.mtnC), mtnD: pack(trk.sky.mtnD), mtnBase: pack(trk.sky.mtnBase),
+            cloud: pack(trk.sky.cloud),
+            standRoof: pack(trk.sky.standRoof), standTrim: pack(trk.sky.standTrim),
+            standBeam: pack(trk.sky.standBeam), standGold: pack(trk.sky.standGold),
+            standBlue: pack(trk.sky.standBlue), standSkin: pack(trk.sky.standSkin),
+            standBase: pack(trk.sky.standBase),
+        })
+        let spal = skyFor(COURSES[0])
         const sky = buildSky()
         const S = buildSprites()
         // the grandstand band's crowd: a structured seat pattern — a roof
@@ -209,16 +224,16 @@ export default function MarioKart() {
         // with seat dots at a fixed grid (never noise). Addressed by world
         // heading + depth so it scrolls with the stand (no Math.random).
         const standPixel = (wx, dy) => {
-            if (dy === 0) return 0xffe8e8f0        // the roof top (palindrome, #7097)
-            if (dy === 1) return pack('#d82800')  // the red roof trim
-            if (dy === 2) return 0xff2a2a3a        // the dark beam under the roof
-            if ((wx % 14) === 13) return 0xff2a2a3a // a vertical support
+            if (dy === 0) return spal.standRoof        // the roof top (palindrome, #7097)
+            if (dy === 1) return spal.standTrim        // the red roof trim
+            if (dy === 2) return spal.standBeam        // the dark beam under the roof
+            if ((wx % 14) === 13) return spal.standBeam // a vertical support
             // the crowd: alternating seat rows on the dark base, dots at a
             // fixed 6px grid — a plain crowd, not TV static
-            if ((dy % 3) === 1 && (wx % 6) === 1) return pack('#f8d800') // a gold seat
-            if ((dy % 3) === 2 && (wx % 6) === 4) return pack('#88c8f8') // a light-blue seat
-            if ((dy % 2) === 0 && (wx % 12) === 8) return pack('#ffc8a0') // a skin-tone seat
-            return 0xff3a3a46 // the base crowd shade
+            if ((dy % 3) === 1 && (wx % 6) === 1) return spal.standGold // a gold seat
+            if ((dy % 3) === 2 && (wx % 6) === 4) return spal.standBlue // a light-blue seat
+            if ((dy % 2) === 0 && (wx % 12) === 8) return spal.standSkin // a skin-tone seat
+            return spal.standBase // the base crowd shade
         }
         const g = makeGame()
         // #1473: production-safe feedback state — the world is FIXED (rnd=0
@@ -411,8 +426,15 @@ export default function MarioKart() {
             const cA = ((camA / (Math.PI * 2)) * 256 * 1.6 + g.tick * 0.04) % 256
             for (let y = 0; y < HORIZON; y++) {
                 const t = y / HORIZON
-                const sr = 0x20 + t * 0x88 | 0; const sg = 0x38 + t * 0x90 | 0; const sb = 0xf8
-                const row = (sr) | (sg << 8) | (sb << 16) | 0xff000000
+                // #11411: the sky gradient is the course's own pair of
+                // colors (track.js sky tables), lerped row by row — the old
+                // constants were exactly SKY_DAY's gradTop/gradBot, so
+                // MARIO CIRCUIT is unchanged to the pixel.
+                const gt = spal.gradTop; const gb = spal.gradBot
+                const sr = (gt & 0xff) + ((((gb & 0xff) - (gt & 0xff)) * t) | 0)
+                const sg = ((gt >> 8) & 0xff) + ((((gb >> 8) & 0xff) - ((gt >> 8) & 0xff)) * t | 0)
+                const sb = ((gt >> 16) & 0xff) + ((((gb >> 16) & 0xff) - ((gt >> 16) & 0xff)) * t | 0)
+                const row = sr | (sg << 8) | (sb << 16) | 0xff000000
                 let o = y * W
                 for (let x = 0; x < W; x++) {
                     const wx = (x + aN | 0) & 511
@@ -426,15 +448,15 @@ export default function MarioKart() {
                         // the ripple keeps them from reading as ruled lines.
                         const d = y - (HORIZON - mh)
                         const rp = (Math.imul((wx + 1) >> 2, 2654435761) >>> 29) & 3
-                        px[o++] = d < 2 ? MTN_RIM
-                            : d > mh - 3 ? MTN_BASE
-                            : d < 5 + rp ? MTN_A
-                            : d < 12 + (rp & 1) ? MTN_B
-                            : d < 26 + rp ? MTN_C
-                            : MTN_D
+                        px[o++] = d < 2 ? spal.mtnRim
+                            : d > mh - 3 ? spal.mtnBase
+                            : d < 5 + rp ? spal.mtnA
+                            : d < 12 + (rp & 1) ? spal.mtnB
+                            : d < 26 + rp ? spal.mtnC
+                            : spal.mtnD
                         continue
                     }
-                    if (y < 60 && sky.cloud[((y * 256) + ((x + cA) & 255)) | 0]) { px[o++] = 0xfff8f8f8; continue }
+                    if (y < 60 && sky.cloud[((y * 256) + ((x + cA) & 255)) | 0]) { px[o++] = spal.cloud; continue }
                     px[o++] = row
                 }
             }
@@ -1569,6 +1591,7 @@ export default function MarioKart() {
             const twoP = !demo && st.mode === 'match'
             Object.assign(g, makeGame(demo ? 1 : st.cc, demo ? COURSES[0] : COURSES[st.course], demo ? 0 : st.driver, solo, twoP))
             gnd = gndFor(g.trk)
+            spal = skyFor(g.trk) // #11411: the sky palette follows the course
             clearFx()
             st.screen = screen; screenRef.current = screen
             st.endT = 0
@@ -1823,7 +1846,7 @@ export default function MarioKart() {
             // Same seed + same ticks: a diverging hash means the lean reached
             // the sim through the pad rail (the onePad holder steerPedals
             // consumes), not just the arrow codes on the wire.
-            resetSim: () => { Object.assign(g, makeGame(st.cc, COURSES[st.course], st.driver, st.mode === 'tt', st.mode === 'match')); gnd = gndFor(g.trk); return g.tick },
+            resetSim: () => { Object.assign(g, makeGame(st.cc, COURSES[st.course], st.driver, st.mode === 'tt', st.mode === 'match')); gnd = gndFor(g.trk); spal = skyFor(g.trk); return g.tick },
             stepTicks: (n) => {
                 const planBak = st.plan
                 st.plan = false
