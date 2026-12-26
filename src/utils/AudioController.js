@@ -22,6 +22,29 @@ export const MUSIC_BUS = 0.16
 
 // Patterns: `lead` (square) + `bass` (triangle) share a step grid. 0 = rest.
 export const MUSIC = {
+    // ZELDA (#11245 gap 6) — two ORIGINAL beds composed for this build (the
+    // header law: original work, never a transcription). The overworld's is a
+    // pastoral A-minor wander — an eighth-note lead arcing over a root+fifth
+    // bass at step 0.15, the pace of a walk between caves; the dungeon's is
+    // a slow chromatic drip at step 0.26 — sparse, uneasy, the tritone (A♭
+    // against the E) whispering under every bar the way the dark does. music.js
+    // holds the policy; this table holds the voices.
+    zeldaOver: {
+        step: 0.15,
+        lead: [
+            69, 72, 76, 72, 69, 72, 76, 79, 77, 76, 72, 76, 74, 72, 69, 0,
+            69, 72, 76, 72, 69, 72, 76, 79, 81, 79, 76, 72, 71, 69, 67, 0,
+        ],
+        bass: [
+            45, 0, 52, 0, 45, 0, 52, 0, 41, 0, 48, 0, 43, 0, 45, 0,
+            45, 0, 52, 0, 45, 0, 52, 0, 41, 0, 48, 0, 43, 0, 45, 0,
+        ],
+    },
+    zeldaDungeon: {
+        step: 0.26,
+        lead: [64, 0, 0, 67, 0, 0, 68, 0, 67, 0, 64, 0, 63, 0, 0, 0],
+        bass: [40, 0, 0, 0, 39, 0, 0, 0, 40, 0, 0, 0, 38, 0, 0, 0],
+    },
     // Cheerful overworld loop, C major
     overworld: {
         step: 0.13,
