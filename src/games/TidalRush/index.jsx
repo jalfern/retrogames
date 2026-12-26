@@ -2725,6 +2725,92 @@ const TidalRushGame = () => {
                 }
                 if (!gShow) hud.guide.style.opacity = '0'
             }
+            // #11634 scout r25: THE PACK MARKER drive — the guide marker's law
+            // (project, edge-clamp, column dodge, #6790's un-flip) applied to
+            // every rival hull. Solo fields only: couch seats and the net
+            // rival own their hulls, and a chevron over a player's own ski is
+            // noise. Reading distance follows the squall like the gate marker
+            // (#3191's law): a storm hides a hull sooner, so the marker wakes
+            // sooner. Render-only — hash untouched (#10755's law).
+            if (hud.pack0) hud.pack0.style.opacity = '0'
+            if (hud.pack1) hud.pack1.style.opacity = '0'
+            if (hud.pack0) {
+                const packOn = screenRef.current === 'play' && !couchRef.current && !net.active
+                const visD = 45 - 12 * rainVis
+                const pend = []
+                for (let s = 1; s < gs.crafts.length; s++) {
+                    const el = s === 1 ? hud.pack0 : hud.pack1
+                    const dl = s === 1 ? hud.pack0d : hud.pack1d
+                    if (!packOn || !el || !dl) continue
+                    const c = gs.crafts[s]
+                    if (c.finished) continue
+                    _v3j.set(c.x, c.y + 1.5, c.z).project(camera)
+                    const behind = _v3j.z > 1
+                    const onScreen = !behind && _v3j.z >= -1 && Math.abs(_v3j.x) <= 1 && Math.abs(_v3j.y) <= 1
+                    const dist = Math.hypot(c.x - p.x, c.z - p.z)
+                    if (!(dist <= 160 && (!onScreen || dist > visD))) continue
+                    let sx = _v3j.x
+                    let sy = _v3j.y
+                    if (behind) { sx = -sx; sy = -sy }
+                    const m = 0.84
+                    const cx = Math.max(-m, Math.min(m, sx))
+                    const cy = Math.max(-m, Math.min(m, sy))
+                    const w = wrap.clientWidth
+                    const h = wrap.clientHeight
+                    let gx = ((cx + 1) / 2) * w
+                    const gy = ((1 - cy) / 2) * h
+                    // the #11156 column dodge, at the pack glyph's smaller
+                    // box: the chevron never lands on the chip columns it
+                    // would share the edge with
+                    const wr = wrap.getBoundingClientRect()
+                    for (const col of [hud.col1, hud.p2wrap]) {
+                        if (!col) continue
+                        const cr = col.getBoundingClientRect()
+                        const colL = cr.left - wr.left
+                        if (gx + 14 > colL - 8 && gy + 20 > cr.top - wr.top && gy - 20 < cr.bottom - wr.top) {
+                            gx = Math.max(14, colL - 8 - 14)
+                        }
+                    }
+                    const deg = (Math.atan2(-cy * h, cx * w) * 180) / Math.PI + 90
+                    pend.push({ el, dl, svg: el.firstElementChild, gx, gy, deg, h, color: s === 1 ? '#ff5a3c' : '#ffc233', dist })
+                }
+                // the pack runs in a line, so the two rivals can share a
+                // bearing — and the guide marker wakes at the same edge when
+                // the gate is off-axis: stack every marker landing on the
+                // same edge point so no chevron or distance label lands on
+                // another's. Measured (f02, t+13): the raw pair collided
+                // into one unreadable blob, then the guide's own label
+                // joined the pile between them.
+                const placed = []
+                if (hud.guide && parseFloat(hud.guide.style.opacity || '0') > 0.05) {
+                    placed.push({ gx: parseFloat(hud.guide.style.left) || 0, gy: parseFloat(hud.guide.style.top) || 0 })
+                }
+                for (const q of pend) {
+                    let gy = q.gy
+                    // walk down the column until the slot is clear of every
+                    // marker already placed (guide first, then each pack in
+                    // turn) — a pair both nudged off the same anchor used to
+                    // land on the same pushed value and overlap anyway
+                    for (let guard = 0; guard < 6; guard++) {
+                        const hit = placed.find((o) => Math.abs(o.gx - q.gx) < 30 && Math.abs(o.gy - gy) < 34)
+                        if (!hit) break
+                        gy = Math.min(q.h - 46, hit.gy + 38)
+                    }
+                    q.gy = gy
+                    placed.push({ gx: q.gx, gy })
+                }
+                for (const q of pend) {
+                    q.el.style.left = `${q.gx.toFixed(1)}px`
+                    q.el.style.top = `${q.gy.toFixed(1)}px`
+                    q.el.style.color = q.color
+                    q.el.style.opacity = '0.8'
+                    // rotate the glyph only and keep the distance label
+                    // upright — the guide marker's own split (#11634: a
+                    // sideways "88m" at the frame edge read as noise)
+                    if (q.svg) q.svg.style.transform = `rotate(${q.deg.toFixed(1)}deg)`
+                    q.dl.textContent = `${Math.round(q.dist)}m`
+                }
+            }
         }
 
         // #8016 item 1: the bay theme bed (AudioController.MUSIC.tidal). The
@@ -3477,6 +3563,11 @@ const TidalRushGame = () => {
                 // measurement for the touch fix (tidalpadcheck reads the
                 // handstand commit off it: brake AND throttle > 0.5, same sample).
                 pad: () => ({ ...padRef }),
+                // #11634 scout r25: DEV-only fleet read — every hull's seat,
+                // position, speed and rank, read-only. The scout's pack-visibility
+                // question needs rival distances over a lap; same family as
+                // place()/contact() (no hash surface touched).
+                fleet: () => gs.crafts.map((c, i) => ({ i, x: c.x, z: c.z, speed: c.speed, rank: rankAt(gs, c.id) })),
                 // #6907 item 3: DEV-only contact-economy read — the per-pair
                 // episode ledger (gs.bumpEp, key i*16+j; hero-rival pair = 1)
                 // and the recorded bump/bumpLaw voices (rolling buffer + total).
@@ -3850,6 +3941,30 @@ const TidalRushGame = () => {
                     </svg>
                     <div ref={setHud('guideD')} className="text-[10px] font-bold tracking-widest text-center" style={{ marginTop: -2, textShadow: '1px 1px 0 #000, 0 0 6px rgba(0,0,0,0.8)' }} />
                 </div>
+                {/* #11634 scout r25: THE PACK MARKER — WR64's pack racing is
+                    pack racing because you can SEE the pack: rival hulls and
+                    their wakes sit in frame for the whole race. Ours splits
+                    within six seconds (measured: rivals 18 m on screen at the
+                    drop, 54 m off-axis by t+6, 40–110 m ahead for the rest of
+                    the lap) and the hull beyond ~45 m is a speck in the foam,
+                    so the tow law (#11452) pulls on a wake the player never
+                    sees and a rival closing from behind has no cue at all.
+                    These two edge chevrons are the guide marker's own law
+                    applied to the field: project each rival hull, sleep while
+                    it is on screen and near (the hull + its spray are the
+                    guide), wake at the frame's edge in the rival's own colour
+                    with the distance in metres when it is off-axis or beyond
+                    reading distance — behind reads honestly like #6790's
+                    gate marker. Render-only: the sim, the laws and the hash
+                    never see a pack marker (#10755's law). */}
+                {[0, 1].map((s) => (
+                    <div key={s} ref={setHud(`pack${s}`)} data-hud={`pack${s}`} className="absolute pointer-events-none" style={{ opacity: 0, left: 0, top: 0, transform: 'translate(-50%, -50%)', transition: 'opacity 200ms', willChange: 'left, top' }}>
+                        <svg width="22" height="22" viewBox="0 0 30 30" style={{ display: 'block', margin: '0 auto' }}>
+                            <path d="M15 3 L27 25 L15 19 L3 25 Z" fill="currentColor" stroke="rgba(0,0,0,0.85)" strokeWidth="2" strokeLinejoin="round" />
+                        </svg>
+                        <div ref={setHud(`pack${s}d`)} className="text-[9px] font-bold tracking-widest text-center" style={{ marginTop: -2, textShadow: '1px 1px 0 #000, 0 0 6px rgba(0,0,0,0.8)' }} />
+                    </div>
+                ))}
                 {/* #3389: HUD rides the shared chrome down with the safe-area insets —
                     every pill positions with calc(x + var(--sat/sal/sar)); raw offsets let
                     ARCADE/FEEDBACK/PAUSE sit on the score column on notched phones. And at
