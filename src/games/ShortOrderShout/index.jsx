@@ -1274,10 +1274,12 @@ export default function ShortOrderShout() {
                 ctx.globalAlpha = 1
             })
 
-            // bottom strip
-            ctx.fillStyle = '#20101a'; ctx.fillRect(0, KITCHEN_Y + GRID_H * TILE, CANVAS_W, CANVAS_H - (KITCHEN_Y + GRID_H * TILE))
+            // bottom strip — #11540 gap 1: the band rides the maroon
+            // backsplash family (PAL.wall) under cream text (PAL.floorA);
+            // dark grey on near-black was below the readability threshold.
+            ctx.fillStyle = '#3a2626'; ctx.fillRect(0, KITCHEN_Y + GRID_H * TILE, CANVAS_W, CANVAS_H - (KITCHEN_Y + GRID_H * TILE))
             ctx.font = '6px "Press Start 2P", monospace'
-            ctx.fillStyle = '#8a7a8a'
+            ctx.fillStyle = '#d8cba6'
             let legend
             if (net.active) {
                 const ownSeat = net.role === 'host' ? 0 : net.slot
@@ -1306,7 +1308,7 @@ export default function ShortOrderShout() {
                     // (`Pn TALKING — WAIT`) has a face on the strip.
                     const hot = (net.voice.live && i === ownSeat) || (audible && heardSeat === i)
                     ctx.fillStyle = df && df.seat === i && df.t > 0 && Math.floor(df.t / 6) % 2 ? '#ffd23f'
-                        : hot && Math.floor(performance.now() / 180) % 2 ? '#7ee0ff' : '#8a7a8a'
+                        : hot && Math.floor(performance.now() / 180) % 2 ? '#7ee0ff' : '#d8cba6'
                     ctx.fillText(txt, cx, CANVAS_H - 3)
                     if (canTap) {
                         let tap = null
@@ -1327,7 +1329,7 @@ export default function ShortOrderShout() {
                     }
                     cx += w + 6
                 }
-                ctx.fillStyle = '#8a7a8a'
+                ctx.fillStyle = '#d8cba6'
                 if (net.room && net.room.code) ctx.fillText(`ROOM ${net.room.code}${net.sync.stats().stallRun > 8 ? ' SYNC...' : ''}`, 150, CANVAS_H - 3)
                 // latency pips (#1416 gap 3): one order-light per remote human,
                 // lit green/amber/red by honest echo RTT, dim until the link
@@ -1338,7 +1340,7 @@ export default function ShortOrderShout() {
                     // #1468 QA: pips draw inside PIP_ZONE — clear of the bigger
                     // MIC/VOX hit boxes (art.js zone asserts).
                     const px = CANVAS_W - 48 - (remote.length - i) * 20
-                    ctx.fillStyle = '#5a4a5a'
+                    ctx.fillStyle = '#c8bfa4'
                     ctx.fillText(`P${seat + 1}`, px, CANVAS_H - 3)
                     const ms = pips[seat]
                     ctx.fillStyle = ms === undefined ? '#4a3a4a' : net.rtt.color(ms)
@@ -1354,7 +1356,7 @@ export default function ShortOrderShout() {
                     ctx.fillStyle = Math.floor(performance.now() / 150) % 2 ? '#ffd23f' : '#7a5c14'
                     ctx.fillText('SEND...', 150, CANVAS_H - 11)
                 } else {
-                    ctx.fillStyle = '#5a4a5a'
+                    ctx.fillStyle = '#c8bfa4'
                     ctx.fillText('V=TALK', 150, CANVAS_H - 11)
                 }
                 const vf = net.voice.flash
@@ -1423,12 +1425,15 @@ export default function ShortOrderShout() {
                         ctx.fillStyle = Math.floor(performance.now() / 150) % 2 ? '#ffd23f' : '#7a5c14'
                         ctx.fillText('ON AIR', 150, CANVAS_H - 11)
                     } else if (armed) {
-                        ctx.fillStyle = '#5a4a5a'
+                        ctx.fillStyle = '#c8bfa4'
                         ctx.fillText('V=RADIO', 150, CANVAS_H - 11)
                     }
                     drawMicMeter(ctx, 0)
                 }
             }
+            // #11540 gap 1: the legend keeps its own cream — in the solo-play
+            // branch the last fillStyle before here can be a chip or tag colour.
+            ctx.fillStyle = '#d8cba6'
             if (legend) ctx.fillText(legend, 6, CANVAS_H - 3)
 
             // toast
