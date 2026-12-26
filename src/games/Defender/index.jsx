@@ -486,63 +486,64 @@ const DefenderGame = () => {
                 ctx.stroke()
                 ctx.strokeStyle = '#cccccc'
             }
-            // #5211: solid hull under the stroke — the cabinet's ships were
-            // filled bodies; a dark tone of the identity colour keeps the
-            // wireframe read while the shell stops reading as an outline.
-            ctx.fillStyle = e.type === 'mutant'
-                ? (sim.speedMode ? '#4a3608' : '#3d1212')
-                : '#26292e'
-            ctx.beginPath()
             if (e.type === 'mutant') {
+                // #5211: solid hull under the stroke — the cabinet's ships were
+                // filled bodies; a dark tone of the identity colour keeps the
+                // wireframe read while the shell stops reading as an outline.
+                ctx.fillStyle = sim.speedMode ? '#4a3608' : '#3d1212'
+                ctx.beginPath()
                 ctx.moveTo(0, -10); ctx.lineTo(12, 0); ctx.lineTo(0, 10); ctx.lineTo(-12, 0); ctx.closePath()
-            } else {
-                // Lander hull: domed crown over a shouldered skirt — the dive
-                // craft reads as a machine in the fill as well as the stroke.
-                ctx.moveTo(-10, 3); ctx.lineTo(-8, -3); ctx.lineTo(-4, -8)
-                ctx.lineTo(4, -8); ctx.lineTo(8, -3); ctx.lineTo(10, 3)
-                ctx.closePath()
-            }
-            ctx.fill()
-            ctx.beginPath()
-            if (e.type === 'mutant') {
+                ctx.fill()
                 // Diamond with wings — the mutated shell, meaner silhouette.
+                ctx.beginPath()
                 ctx.moveTo(0, -10); ctx.lineTo(12, 0); ctx.lineTo(0, 10); ctx.lineTo(-12, 0); ctx.closePath()
                 ctx.moveTo(-12, 0); ctx.lineTo(-18, -6 - pulse)
                 ctx.moveTo(12, 0); ctx.lineTo(18, -6 - pulse)
-            } else {
-                // Lander: domed crown, shouldered hull, splayed legs flaring on
-                // the pulse — the shell that dives for the humans carries the
-                // whole abduction chain, so it gets the silhouette the roster
-                // hulls already wear (#10158, ART.md bar 3).
-                ctx.moveTo(-10, 3); ctx.lineTo(-8, -3); ctx.lineTo(-4, -8)
-                ctx.lineTo(4, -8); ctx.lineTo(8, -3); ctx.lineTo(10, 3)
-                ctx.closePath()
-                // bay-door seam under the crown
-                ctx.moveTo(-6, -1); ctx.lineTo(6, -1)
-                // splayed landing legs
-                ctx.moveTo(-8, 3); ctx.lineTo(-11, 6 + pulse); ctx.lineTo(-11, 10)
-                ctx.moveTo(8, 3); ctx.lineTo(11, 6 + pulse); ctx.lineTo(11, 10)
-                // the tractor bar beneath the hull
-                ctx.moveTo(-5 - pulse, 6); ctx.lineTo(5 + pulse, 6)
-                if (e.carry !== null) { ctx.moveTo(-6, 12); ctx.lineTo(6, 12) }
-            }
-            ctx.stroke()
-            // #5211 interior detail: cockpit glass / inner shell seams, so a
-            // hull reads as a machine at one glance (ART.md bar 3).
-            if (e.type === 'mutant') {
+                ctx.stroke()
+                // #5211 interior detail: cockpit glass / inner shell seams, so a
+                // hull reads as a machine at one glance (ART.md bar 3).
                 ctx.strokeStyle = sim.speedMode && (tickN >> 2) % 2 === 0 ? '#ffd23c' : '#ff8a8a'
                 ctx.lineWidth = 1
                 ctx.beginPath()
                 ctx.moveTo(0, -5); ctx.lineTo(6, 0); ctx.lineTo(0, 5); ctx.lineTo(-6, 0); ctx.closePath()
                 ctx.stroke()
             } else {
+                // #11368 fix #3: the shell reads as a machine at 1x. The old
+                // stroke-over-dark hull collapsed into one grey blob at cabinet
+                // size — the look page's dome crown, splayed legs and tractor bar
+                // (#10158) were 1px marks inside a 2px stroke. Now the shell is
+                // stepped pixel blocks in three tones (lit crown cap, grey body,
+                // dark underside) with 2px splayed legs and a lit tractor bar, so
+                // every named part survives the downscale (pixel language #4570,
+                // ART.md bar 3). Render-only: the hitbox is the sim's.
+                const flare = pulse ? 1 : 0
+                ctx.fillStyle = '#8b98ad'
+                ctx.fillRect(-4, -9, 8, 2) // dome crown cap
+                ctx.fillRect(-6, -7, 12, 2) // crown shoulder
+                ctx.fillStyle = '#4a5260'
+                ctx.fillRect(-8, -5, 16, 3) // shouldered hull
+                ctx.fillRect(-10, -2, 20, 4) // skirt
+                ctx.fillStyle = '#20242b'
+                ctx.fillRect(-10, 2, 20, 2) // underside shadow
+                ctx.fillRect(-6, -2, 12, 1) // bay-door seam
+                ctx.fillRect(-8, -4, 2, 2) // shoulder vents
+                ctx.fillRect(6, -4, 2, 2)
                 ctx.fillStyle = '#8fb6cf'
-                ctx.fillRect(-4, -6, 8, 3) // cockpit glass under the crown
-                ctx.fillStyle = '#5a5f66'
-                ctx.fillRect(-8, -1, 2, 3) // shoulder vents
-                ctx.fillRect(6, -1, 2, 3)
-                ctx.fillRect(-12, 9, 3, 2) // foot pads
-                ctx.fillRect(9, 9, 3, 2)
+                ctx.fillRect(-4, -6, 8, 2) // cockpit glass under the crown
+                // splayed landing legs — 2px thighs and shins stepping outward,
+                // flaring one pixel on the #1531 pulse cadence, lit foot pads
+                ctx.fillStyle = '#4a5260'
+                ctx.fillRect(-10, 4, 2, 3)
+                ctx.fillRect(8, 4, 2, 3)
+                ctx.fillRect(-11 - flare, 7, 2, 3)
+                ctx.fillRect(9 + flare, 7, 2, 3)
+                ctx.fillStyle = '#8b98ad'
+                ctx.fillRect(-12 - flare, 9, 4, 2) // foot pads
+                ctx.fillRect(8 + flare, 9, 4, 2)
+                // the tractor bar beneath the hull, lit grey
+                ctx.fillStyle = '#c8d2e0'
+                ctx.fillRect(-6 - flare, 5, 12 + flare * 2, 2)
+                if (e.carry !== null) ctx.fillRect(-6, 11, 12, 2)
             }
             ctx.restore()
         }
