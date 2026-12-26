@@ -419,4 +419,28 @@ export const STREAMS = {
   //       (180-240), T3 + climb 3 (240-300), crest green + the arch (300-360),
   //       the pour-off launch and flight (360-420).
   crest: 'gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgggggggggggggggggggggggggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgggggggggggggggggggggggggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgggggggggggggggggggggggggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // len 760
+  // speedway = #11352 THE SPEEDWAY's own run (the breadth law's ninth park,
+  //       the banked oval): the oval's OWN line, frozen headless at seed 7 on
+  //       stage 15 against the shipped sim. The line the slice seated: the
+  //       start straight off the drop-in's clay north along the chord's west
+  //       edge (under the start gantry, the chord rail at the rider's right,
+  //       t 0-280 at 6.5), the north gate at t~300 and the CLIMB round the
+  //       east side holding B — the hill-tier pump (#8520: the bank's 0.29
+  //       grade pumps at 3.2 and out-climbs relieved gravity), the bank face
+  //       carried from y 0.01 at (409.6, 19.9) t320 to y 1.65 at (422.9,
+  //       2.1) t520 at 6.2-7.8 — the bank as the spine the line rides up;
+  //       the south curve t560-920 to the lip's own crest (y 2.08 at
+  //       (408.7, -36.7) t920, 7.57), the pour off it (y 0.67 at (408.1,
+  //       -42.0) t960, the speed BUILT to 8.69), then the apron return west
+  //       and UP the paling facing north (t1160-1300 on the west apron's
+  //       flat at x 385.4): the run closes on the park's own stand with the
+  //       house ahead at (385.4, -14), never on the seam's neighbour. Zero
+  //       tumbles (speed never under 6.1 after the drop-in's first push).
+  //       The mark window (markFrom 60, spacing 100 — a run may carry its
+  //       own, #11273's idiom) seats the 12 frames across the WHOLE line:
+  //       start straight (60-260), the climb (320-560), the south curve and
+  //       the lip (620-920), the pour and its build (960-1060), the paling
+  //       return and the house ahead (1100-1260). Score 0 is honest: the
+  //       line rides clean.
+  speedway: 'BBAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhAhhhhhhhhhhhhhhhhhhhgggggggggggggggggggggggghgggggggggggAhhhhhhhgggggggggggggggggghggggggggggggggggggggggggggggggggggggggggggAhhhhhhggggggggghgggggggggggggggggggggggggggggggggggggAhhhhhhhhhgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggghgggggggggggggggggggggggggggggggggggggggggAhhhhhgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggghggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggghggAhhhhhggggggggggggggggggggggggggggggggghggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggAiiiiiiiiiiggggggggggggggggggggggiggggggggggggggACCCAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAABBBBBBAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBBAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAABBBBBBAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAA', // len 1300
 }
