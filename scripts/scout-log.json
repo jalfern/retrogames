@@ -603,5 +603,13 @@
     "issues": [
       "#11525"
     ]
+  },
+  "GardenGuard": {
+    "last": "2026-12-26T16:07:00Z",
+    "found": 1,
+    "note": "scout (SCOUT GARDEN GUARD round 1, #11539, slot b): played as a player - desktop 1280x720 real keys (attract dwell over the live demo, tap-to-start, planting on every unlocked card, warn/big-wave ceremony, level-clear ceremony, bot-driven level 2 loss) + phone 390x844 and 844x390 on trusted CDP touch (tap-start, card tap at computed tray centers, tile plant, acorn bank) — zero pageerrors on every leg; a v1 cursor 'stuck at 320' was a script artifact (instant keyboard.press drops on per-frame edge detection — held keys move it fine). Found 1: (1) NO RETRY — losing a raid wiped the whole run back to level 1 with score zeroed, while the 2009 PopCap lawn-defense lineage lets you replant the breached level. BUILT same session: R on the loss screen (and a RE-PLANT LEVEL n touch button) replants the breached level with the score carried, the raid re-dealt EXACTLY from the recorded roll-stream position (levelStartRs captured in startLevel before buildWaves deals, restored by replantRun), fresh board + 5 mowers + the level acorn cache; Enter/N = new raid from level 1, any other key = marquee, and the marquee fallthrough spares the button (data-over-action). gardencheck #11539 RE-PLANT section: 154/154 (replant contract, determinism from (seed, level, score, levelRs), exact wave re-deal, level-1 re-deal, shell wiring) with the exact-re-deal gate proved red on the dropped levelRs restore and restored. Browser-proven end to end: R replants the breached L3 carrying score 898, Enter = fresh L1 score 0, the touch button replants L2, a stray tap still reaches the marquee, no page errors. Ruled out by play, not filed: mower generosity, L1 triviality, the short 5-level arc, no endless mode, sun auto-bank — all faithful to the 2009 original (prior closed gaps stay closed).",
+    "issues": [
+      "#11539"
+    ]
   }
 }

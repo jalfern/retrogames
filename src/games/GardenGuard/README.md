@@ -240,6 +240,27 @@ machine:
 - **Failure-proved** — dropping the `!warned` guard reddens 3 §12 gates
   (warn barks every frame); `WARN_LEAD -> 0.2` reddens the contract gate.
 
+## The re-plant — retry the breached level (#11539)
+A lost raid used to wipe everything: back to level 1, score zeroed, all
+progress gone — while the 2009 PopCap lawn-defense lineage lets you replant
+the level you lost. Now the breach is a checkpoint, not a grave:
+
+- **Rule** — `replantRun(seed, level, score, levelRs)` rebuilds the breached
+  level: fresh board, five mowers back, the level's acorn cache, score
+  carried across. `startLevel` records the roll-stream position the raid was
+  dealt from (`levelStartRs`, captured *before* `buildWaves` consumes it) and
+  the replant restores it, so the waves, lanes and gaps come back **exactly**
+  as dealt — the same raid, a fairer you.
+- **How it reads** — on the loss screen: **R** (or the RE-PLANT LEVEL n touch
+  button) replants; **Enter/N** runs it back as a brand-new raid; any other
+  key returns to the marquee. The 800 ms input lock guards the over screen,
+  and the marquee fallthrough spares the button (`data-over-action`), so a
+  stray tap still reaches the attract screen.
+- **Failure-proved** — dropping the `levelRs` restore in `replantRun` reddens
+  the gardencheck "the raid re-deals EXACTLY" gate (§13, proved red then
+  restored); the section pins the contract, determinism from
+  (seed, level, score, levelRs), the level-1 re-deal and the shell wiring.
+
 ## Notes
 - State is plain JSON (arrays of plain objects), so the contract's
   `snapshot`/`restore` round-trip cleanly (#381/#391): no functions in sim state.

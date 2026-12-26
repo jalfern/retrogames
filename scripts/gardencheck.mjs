@@ -36,6 +36,12 @@
 //                  never warn, the dread flag lights at the warning and clears
 //                  on arrival, the stream is deterministic, and the shell + HUD
 //                  wire the ribbon and the flapping bar pennant.
+//   13. #11539   — the re-plant: a lost run replants the BREACHED level (same
+//                  seed, carried score, fresh board and mowers), the raid
+//                  re-deals exactly from the recorded stream position, the
+//                  retry is deterministic from (seed, level, score, levelRs),
+//                  and the shell wires R + a touch button without breaking the
+//                  marquee fallthrough.
 //
 // It also proves IT can fail — by hand, one load-bearing line at a time (the
 // playbook's single broken line; commit nothing while the break is live):
@@ -45,7 +51,9 @@
 //     immunity reddens the airborne gate.
 //   • dropping the `!next.warned` guard reddens the §12 count gates (the
 //     warning barks every frame); `WARN_LEAD` -> `0.2` reddens the lead gate.
-//     (All proved red, restored, 131/131.)
+//   • dropping the `levelRs` restore in `replantRun` reddens "the raid
+//     re-deals EXACTLY" (§13); the stream is re-dealt from the wrong position.
+//     (All proved red, restored, 154/154.)
 //
 // Run:  node scripts/gardencheck.mjs
 
@@ -55,7 +63,7 @@ import { fileURLToPath } from 'node:url'
 import {
     FIXED_DT, W, H, ROWS, COLS, colX, rowY, tileOf, HOUSE_X,
     LEVELS, CARD_ORDER, SHOWER, ENEMIES, PLANTS,
-    newRun, advance, autoStep, plant, spawnEnemy, throwImp,
+    newRun, advance, autoStep, plant, spawnEnemy, throwImp, replantRun,
     occupied, waveProgress, stateHash,
     actAt, toggleTrowel, bankTap,
     seedSpectacle, SPECTACLE_EVERY,
@@ -922,6 +930,57 @@ section('WAVE LEAD-IN (#4052)')
     check("the shell handles 'warn' and shows the ribbon", src.includes("case 'warn'") && src.includes("'A HUGE WAVE IS COMING'") && src.includes('bigWaveWarn(g)'))
     const artSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'games', 'GardenGuard', 'art.js'), 'utf8')
     check('the HUD bar pins a flapping pennant for the big wave', /w\.warned/.test(artSrc) && /ctx\.moveTo\(fx, pby - 9\)/.test(artSrc))
+}
+
+// ---- §13 #11539 — the re-plant: retry the breached level --------------------
+section('RE-PLANT (#11539)')
+{
+    // Drive a REAL run to level 3 (the bot clears levels), snapshot the raid
+    // as it was dealt, then replant from the breach and compare.
+    const SEED = 9
+    const g = newRun(SEED)
+    let t = 0
+    while (g.level < 3 && !g.done && t < 60 * 60 * 8) { autoStep(g, DT); t++ }
+    check('the reference run reaches level 3', g.level === 3 && !g.done, `level=${g.level}`)
+    const dealtWaves = JSON.stringify(g.waves)
+    const dealtRs = g.levelStartRs
+    const carriedScore = g.score
+    g.done = 'lose' // the breach itself is irrelevant to the replant contract
+    const rp = replantRun(SEED, g.level, g.score, g.levelStartRs)
+    check('the replant resumes the breached level', rp.level === 3)
+    check('the score carries across the replant', rp.score === carriedScore, `score=${rp.score} was ${carriedScore}`)
+    check('the raid re-deals EXACTLY (waves, lanes, gaps)', JSON.stringify(rp.waves) === dealtWaves)
+    check('the board is fresh: no plants, no enemies, five mowers',
+        rp.plants.length === 0 && rp.enemies.length === 0 && rp.mowers.every(Boolean))
+    check('the replant opens with the level acorn cache', rp.acorns === 125 + 120 + 40 * 3, `acorns=${rp.acorns}`)
+    check('the replant opens silent (no queued level fanfare)', rp.events.length === 0)
+    check('the unlocked cards match the level', rp.unlocked.length === g.unlocked.length)
+    // Determinism: two replants from the same (seed, level, score, levelRs)
+    // play identically under the same bot inputs.
+    const r1 = replantRun(SEED, 3, 500, dealtRs)
+    const r2 = replantRun(SEED, 3, 500, dealtRs)
+    for (let i = 0; i < 60 * 30; i++) { autoStep(r1, DT); autoStep(r2, DT) }
+    check('replants are deterministic from (seed, level, score, levelRs)', stateHash(r1) === stateHash(r2))
+    check('the replanted raid spawns its horde', r1.spawned > 0, `spawned=${r1.spawned}`)
+    // Fallback: a replant with no recorded stream (harness/replay) still works.
+    const rp2 = replantRun(SEED, 2, 100)
+    check('a replant without levelRs still rebuilds the level',
+        rp2.level === 2 && rp2.waves.length > 0 && rp2.score === 100)
+    // A level-1 replant re-deals the opening raid exactly.
+    const open = newRun(SEED)
+    const rp1 = replantRun(SEED, 1, 0, open.levelStartRs)
+    check('a level-1 replant re-deals the opening raid exactly',
+        JSON.stringify(rp1.waves) === JSON.stringify(open.waves))
+    // Shell wiring: R replants on a loss, Enter/N starts a new raid, the over
+    // screen carries a touch button the marquee-tap guard spares.
+    const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'games', 'GardenGuard', 'index.jsx'), 'utf8')
+    check('the shell replants the breached level (R on a loss)',
+        src.includes("e.code === 'KeyR' && gs && gs.done === 'lose'") && src.includes('replantRun(seed, gs.level, gs.score, gs.levelStartRs)'))
+    check('Enter/N still run it back on a new raid', src.includes("e.code === 'Enter' || e.code === 'KeyN'"))
+    check('the over screen carries a RE-PLANT button for touch',
+        src.includes('data-over-action') && src.includes('retryRef.current') && src.includes('RE-PLANT LEVEL'))
+    check("a tap on the button is spared the marquee fallthrough",
+        src.includes("closest('[data-over-action]')"))
 }
 
 console.log(`\n=== gardencheck: ${pass} pass, ${fail} fail ===`)
