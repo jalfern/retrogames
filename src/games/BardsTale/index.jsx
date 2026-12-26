@@ -551,7 +551,10 @@ const BardsTaleGame = () => {
                     <WatchButton on={watching} />
                 </div>
             )}
-            <VirtualControls secondAction={{ label: gs && gs.mode === 'combat' ? 'A' : 'U', code: 'Space' }} visible={play && !paused} />
+            {/* #11514: the chip wears the verb it performs — USE out of combat,
+                ATK in it (the old 'U'/'A' letters read as key names, and A is
+                the ADVANCE key on the keyboard) */}
+            <VirtualControls secondAction={{ label: gs && gs.mode === 'combat' ? 'ATK' : 'USE', code: 'Space' }} visible={play && !paused} />
         </div>
     )
 }

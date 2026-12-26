@@ -98,12 +98,15 @@ produce identical `stateHash`.
   **SHIPPED (#11514, same session):** the sim pushes one `far` event per round
   at band > 1 and the toast reads `TOO FAR — 20 FT — ADVANCE OR CAST`; pinned
   both ways (far at range with no strike, strike at band 1 with no far).
-- **Scout round 1 (#11514) — the phone's only face button reads FIRE.** The game
-  passes `secondAction` (U exploring / A in battle), but the registry pad
-  (`buttons: []`, no `reads`) makes `faceLayout` hide it and the legacy FIRE
-  face takes its place: it dispatches Space (so it works), yet the label
-  misreports the game's use/attack verb and the mode-aware U/A labels never
-  render.
+- ~~**Scout round 1 (#11514) — the phone's only face button reads FIRE.** The
+  game passes `secondAction`, but the registry pad (`buttons: []`, no `reads`)
+  made `faceLayout` hide it and the legacy FIRE face take its place: it
+  dispatched Space (so it worked), yet the label misreported the game's
+  use/attack verb and the mode-aware labels never rendered.~~ **SHIPPED
+  (#11514, same session):** the pad declares `reads: ['b']` + a USE button, so
+  the chip wears the verb it performs — USE exploring, ATK in battle (the old
+  'A' letter read as the ADVANCE key) — verified live on a 390×844 touch page:
+  one `b="USE"` face, tap descends; vpadcheck 1067/1067.
 - **Scout round 1 (#11514) — fidelity gaps vs the 1985 original** (logged, not
   built): no character creation — the original prompts for the party at the
   start (six classes: Bard, Hunter, Monk, Paladin, Rogue, Warrior — MobyGames),

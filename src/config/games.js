@@ -1459,7 +1459,11 @@ export const GAMES = [
     },
     {
         path: '/bards-tale',
-        pad: { layout: 'dpad', buttons: [], analog: false, reason: 'turn-based battle — the arrows pick the target · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
+        // #11514: one action verb — Space uses doors/stairs/shopways and swings
+        // in battle. `reads: ['b']` keeps the legacy FIRE face off the pad and
+        // lets the game's own mode-aware secondAction (USE / ATK) wear the chip
+        // (the LodeRunner #11207 law: the face shows the verbs the game hears).
+        pad: { layout: 'dpad', buttons: [{ label: 'USE', code: 'Space' }], analog: false, reads: ['b'], reason: 'turn-based battle — the arrows pick the target · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         genre: 'adventure',
         added: '2026-10-15',
