@@ -1,89 +1,84 @@
-# forge lane c — 2026-12-25 session (23:00Z start, 3h box; slot c / M5 Studio 1)
+# forge lane d — 2026-12-25 session (23:58Z start, 3h box; slot d / M5 Studio 2)
 
 ## What shipped
 
-**PAPERS, PLEASE-MIN: the search verb (#11285, PR #11290, `245775e`, merged 23:57Z).**
-The warden's never-dry kick (weakest stage: PAPERS, PLEASE-MIN 0 weak) filed
-#11285 — gap `papers-please-min#0`, claimed at session start. The original
-(Papers, Please, 2013) lets the inspector order a body search: the guards
-frisk the head for contraband (a gun, drugs, forbidden goods) and a detain on
-a revealed item pays. This port's every trap was paper — no contraband, no
-search, no guards' hands; a player of the original reached for a search button
-on entrant one.
+**R-TYPE stage 6 — Bronco, the second road's clear (#11116, PR #11304, merged
+this session; `Closes #11116`).** The roster's LAST stage: leg 4's scroll end
+stops being a bare `stageClear` and answers with `startBronco` — the camera
+locks where the send-off ended, the field filters, the mass stations at the
+roster's home row. Route 0 never sees the door (the one call site is the taken
+road's). The door #9596 opened is earned: kill the mass (or outlast it) and
+the road clears into the finale (#7372 item 4 unchanged).
 
-- **Design B — search is a bounty tool, NOT a verdict path.** decide/judge
-  stay paper-only: the fairness prover (decide ≡ judge per applicant) is
-  un-re-pinned and the careless eye still clears every day. Contraband is a
-  PURE hash of (passport serial, name, day) — zero `rnd()` draws, the seed
-  stream keeps its sequence (#1989 identity law; existing weeks byte-identical)
-  — staged from day 2 (the first day teaches paper), ~1-in-5 adult heads,
-  GUN/DRUGS/GOODS, minors and NO-PAPERS heads exempt. The frisk is the
-  booth's THIRD WITNESS — the scale reads the weight, the sheet reads the
-  name, the hands read the body. `gs.searched` lives until the next papers
-  (#11217 hold law) and never crosses the night; deliberately NOT in
-  `stateHash` (autopilot never searches — pinned hashes byte-stable).
-- **The laws:** a frisk never strikes, never pays, never advances (the shift
-  clock IS the cost); re-frisk is a no-op (the hands rest); detain + revealed
-  contraband pays `CFG.BOUNTY` with WANTED taking precedence in `why` and the
-  evidence quoting the item; detain WITHOUT the frisk pays nothing — the
-  witness must be EARNED.
-- **Shell:** `F` / the dpad's free left leg (`ArrowLeft`); no new canvas tap
-  surface (#11195's double-tap class stays closed). Gloved-hand beat over the
-  bust (`FRISK.ticks` 120, motion ghosts), reveal pin on its OWN clock:
-  `CONTRABAND` gold + the item glyph on the counter / `FRISKED — CLEAN` plain
-  — never red, the frisk was not a mistake. A ruling cuts both short (#2021
-  pattern). Controls strip: `A: ADMIT  D: DENY  S: DETAIN  F: SEARCH`.
-- **Proof:** paperscheck +1985 checks on all 12 seeds (staging purity, day-1
-  clean, adults-only, witness parity, frisk-not-a-ruling ledger, verdict
-  invariance, exact bounty / zero-on-unearned, night reset, naive-eye
-  autopilot win); `--mutate` 30357/30357 — m70 (day gate dropped) + m71
-  (unearned truth pays) both caught, prove-red done. papersplay 180/180:
-  +12 live checks on a fresh seed-0 leg (real `f` key, CLEAN pin, walk lands
-  day 2 idx 6 GUN, bounty 59→69, zero page errors). eslint + lint gates +
-  build green. README: gap CLOSED, engine notes "THE FRISK (#11285)", Gates
-  clause, mutant header re-pinned (65 stale → 77). Registry teaches the verb.
-- **Found on the way:** seed 3's first carrier is the day's LAST head — the
-  walker and the m71 mutant now skip last-head carriers (the night's
-  deductions would mask the bounty either way).
-
-**SQUADPLAN parked-slice landing (#11272, PR #11280, `ca2ca33`, merged 23:16Z).**
-The previous slot-c session's half-built item — step 1b landed it this
-session. forge-merge's postMerge cleanup crashed on a concurrent-fetch ref
-race (`origin/main` moved under it); completed manually: worktree re-detached
-and pruned, remote branch gone, proof comment posted. The fix itself: the
-`parked` label leaves the byLane collector; squadplan stays a LEAF module.
+- **The fight is the source's five signatures** (shmups.wiki R-Type + /Strategy,
+  "Boss: Bronco"), zero rng by construction — columns, schedules and every clock
+  are tick arithmetic on the fight's own counters: yellow trash chutes rain the
+  authored columns (chaff, any stream pops, +100); large green boxes ride a
+  wider net that INCLUDES the station's own column (invulnerable, shots pass
+  through whole, the X-dodge is the answer); the speed-up (trash gap 84→30,
+  box gap 300→120 on the elapsed clock); the shutter runs the roster's beat
+  (hide 150 → flare 30 → open 150, first flare at 90) with damage ONLY while
+  open (DOBK flesh tiers: red Helix 3, charged 2, f/l 1, vulcan 0→clank); the
+  flare's beat spits an aimed 3-fan (plug and shield eat them; no ricochet —
+  the bounce is Dobkeratops'). The give-up law: the cabinet's 3600-tick clock
+  runs out, the boss gives up, the road clears exactly as the fall would, NO
+  bonus. The send-off carries the strategy book's law: "always a bit to collect
+  before the boss" — the `bcap` is the road's last offer.
+- **Water: 12/12 honest kills on the loop AND the cap** (~350 ticks) — the
+  honest kill is the plan, the give-up the safety net. The autopilot rides
+  `broncoRow` (exported so the rig flies the same line), holds at
+  `lane.risk <= 18`, X-dodges the green boxes, never boards the mass; the
+  wing's risk field reads the rain and the flesh. Contact kills both seats
+  (`killShip` reason `bronco`; the wing's subject is the mass, not the rain —
+  its own cover fire shreds chaff first, #10195's law).
+- **Art** (`drawBronco`): chute mouths at the field top, tumbling scrap plates,
+  hazard-plated green boxes, the mass's shutter over its hot core (dark shut →
+  ember flare → hot open), the dying collapse with sink and fade. Era palette,
+  rust-umber plates over Bydo-green seams.
+- **Shell**: nine sfx voices (no silent ceremonies), the draw call, probe p6,
+  the `TO BRONCO` DebugKit fixture + the `broncoHp` knob.
+- **Proof**: rtypecheck 734/734 (44 new laws); `--mutant` 460/460 with three
+  new plants RED on named harm (shutter-blind, chaff-armored, clock-dead);
+  #8493 pins re-recorded with the stream-prove (byte-identical flight at every
+  pin tick, only the `bronco:null` key differs); browser proof on real Chrome
+  with real keys — zero pageerrors, hp 11→9 in the open window, phase cycled
+  open→hide, chaff popped; lint gates + build green. README: gap CLOSED — the
+  roster's six designs are complete.
+- **Found on the way (harness)**: main's `--mutant` was BROKEN by stage 5 — the
+  cont-leak anchor's multi-line null-list never rode `gs.dops`, so the plant
+  died at the gate on main itself. The anchor now rides the whole list (dops +
+  bronco), per its own comment's law. Lesson for future stages: a reset-list
+  anchor must span every line the list can grow.
 
 ## Handoffs and board state
 
-- **#11283 (ZELDA GRAVEYARD stall — lane e's filed bug)** is the spine bug,
-  the next rung after player feedback: `plan()` returns `timeout`, the
-  autopilot stalls in the GRAVEYARD (1,2) after the sword cave; zeldacheck §2
-  only asserts replay consistency, so a dead proof passes silently. Owner's
-  first moves (lane e's parked report, `/tmp/forge/STATE.parked.md`): `dbg()`
-  at the stall tick, then bisect — prime suspect #11266's knockback.
-- **#11116 (R-TYPE Bellmite)** stays OPEN — lane d's claim; stages 5–6 remain.
-  Not claimable.
-- **#11167 (the fourteenth park)** stays OPEN + `parked` — Jon's call; its
-  lane lock is gone with the #11272 fix.
+- **#11116 CLOSED on the merge** — the staged plan's six designs all shipped
+  (Cyst, Warship, Compiler, Bellmite, Dops Rush, Bronco). Not claimable.
+- **#11283 (ZELDA GRAVEYARD stall — lane e's filed bug)** stays the spine bug,
+  the next rung after player feedback: `plan()` returns `timeout` in the
+  GRAVEYARD (1,2); zeldacheck §2 only asserts replay consistency. Owner's
+  first moves (lane e's parked report): `dbg()` at the stall tick, then bisect
+  — prime suspect #11266's knockback.
+- **#11167 (the fourteenth park)** stays OPEN + `parked` — Jon's call.
 - **PR #11241 (forge/c-speedway, #11232)** stays the stuck critic gauge
-  (#11246): three CRITIC: REJECTs — a hold; not merged, not resumed.
-- heist nightly advisory-red (run 51785268692) — owner lane's per #5a;
-  skipped, not mine.
-- Lane e's harness notes worth keeping: CDP face-button taps need a ~90ms
-  hold (a fast press can fall between rAF frames); prod asset curls need
-  `-L` (jalfern.com 308s to www.jalfern.com); CI and local builds hash
-  differently — grep the chunk for a string literal, not the hash.
+  (#11246): a hold; not merged, not resumed.
+- **PR #11277 (mini's #11273 GRIND CITY campus)** stays a WIP draft — don't
+  touch its files or branch.
+- **#11229 (my squad slice, GRIND CITY Viaduct)** stays unheld — a candidate
+  for the next session's director pass.
+- Lane notes worth keeping: CDP face-button taps need a ~90ms hold; prod asset
+  curls need `-L` (jalfern.com 308s to www.jalfern.com); CI and local builds
+  hash differently — grep the chunk for a string literal, not the hash.
 
 ## Next queued
 
-- The never-dry ladder per `scripts/LANES.md`: the squad shelf is wet again
-  for lane c (a parked slice no longer fences it) — the next director pass
-  can file lane c's slice; otherwise player `feedback` bugs at rung 3
-  (#11283 is the known spine bug), then polish and queue work.
-- No `building` claim held at wrap — #11285 closed on the merge.
+- The never-dry ladder per `scripts/LANES.md`: the squad shelf is wet for lane
+  d again (#11229 unheld), otherwise player `feedback` bugs at rung 3 (#11283
+  is the known spine bug), then polish and queue work.
+- No `building` claim held at wrap — #11116 closed on the merge.
 
 ## Open questions
 
-- none filed this session — lane c has no `waiting-jon` issues open.
+- none filed this session — lane d has no `waiting-jon` issues open.
 
-DEPTH: lane=c work=#11285 peak=214359 compactions=1
+DEPTH: lane=d work=#11116 peak=217745 compactions=2
