@@ -29,6 +29,11 @@ import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, 
 import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 
 const SIM_MS = 1000 / 60
+// #11301 the phone ride, taught: a coarse pointer is the only audience for the
+// STICK coaching (the same detection the shelf's touch titles use — Contra,
+// CometDrift). Desktop stays byte-identical: no pill, original splash lines.
+const IS_TOUCH = typeof window !== 'undefined'
+    && (window.matchMedia?.('(pointer: coarse)')?.matches === true || 'ontouchstart' in window)
 const g2s = (h) => (H - 46) - (h - 40) * 0.95
 const PAL = {
     sky: '#5c94fc', hillFar: '#4fb069', hillNear: '#1d7a2a',
@@ -107,6 +112,10 @@ const ExcitebikeGame = () => {
     const [sel, setSel] = useState(0) // #2563: the splash cursor — which of the six you're riding
     const [customs, setCustoms] = useState(0) // #2576: saved EDIT TRACK slots loaded (splash grows)
     const [testing, setTesting] = useState(false) // #2573: render mirror of testRide.active — the pad's ABANDON button rides this
+    // #11301 the phone ride is taught: the STICK coaching pill rides until the
+    // first gas/jump input of the session (ref mirrors it for the key closure).
+    const [coached, setCoached] = useState(false)
+    const coachedRef = useRef(false)
     const screenRef = useRef('attract')
     const pausedRef = useRef(false)
     const gearRef = useRef('high')
@@ -1365,6 +1374,10 @@ const ExcitebikeGame = () => {
             if (code === 'Question') { pausedRef.current = !pausedRef.current; setPaused(pausedRef.current); return }
             if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault()
             const sc = screenRef.current
+            // #11301 the first gas or jump IS the lesson: the stick's drag-up
+            // published ArrowUp/Space through this same window listener, so one
+            // check retires the coaching pill for keyboard and pad alike.
+            if (sc === 'play' && !coachedRef.current && (code === 'ArrowUp' || code === 'Space')) { coachedRef.current = true; setCoached(true) }
             if (sc === 'attract') { selRef.current = 0; setSel(0); setMode('tracks'); audioController.playTone(520, 0.08, 'square', 0.05); return }
             if (sc === 'over') { if (performance.now() - overAtRef.current > 900) setMode('attract'); return }
             // #2563 THE SPLASH — the NES selection screen. The cursor walks the
@@ -1665,6 +1678,23 @@ const ExcitebikeGame = () => {
                 <div ref={setHud('toast')} className="absolute inset-x-0 top-1/3 text-center text-yellow-100 font-mono font-bold text-xl transition-opacity duration-300" style={{ opacity: 0, textShadow: '0 0 10px #a40' }} />
             </div>
 
+            {/* #11301 THE PHONE RIDE, TAUGHT — the floating STICK is invisible
+                at rest and its gas is a drag-up no button says out loud; a
+                first-time phone player opened to an empty left half and two
+                buttons (scout round 1, gap 0). The pill names the verbs over
+                the open dirt right of the gate bike — clear of the HUD pod,
+                the countdown box and the stick zone in both orientations —
+                and retires on the first gas/jump. Phones only; desktop
+                byte-identical. */}
+            {play && IS_TOUCH && !coached && !paused && !watching && (
+                <div data-touch-coach className="absolute z-40 pointer-events-none font-mono text-center" style={{ left: '58%', top: '58%', transform: 'translate(-50%, -50%)', width: 'max-content' }}>
+                    <div className="bg-black/75 border border-yellow-300/70 rounded-lg px-3 py-2 text-yellow-100" style={{ textShadow: '1px 1px 0 #000' }}>
+                        <div className="text-sm font-bold tracking-wider">▲ DRAG UP = GAS</div>
+                        <div className="text-[10px] text-white/85 mt-0.5 tracking-wide">◀ ▶ LINES · ▼ BRAKE · A JUMP</div>
+                    </div>
+                </div>
+            )}
+
             {/* #1637 WATCH — the planner rides the gate; any input takes over.
                 (pill first in the DOM: the phone contract reads the pill's
                 window clean of the attract block's bottom anchor; z keeps look) */}
@@ -1760,6 +1790,13 @@ const ExcitebikeGame = () => {
                         </div>
                         <div className="mt-3 text-[10px] text-cyan-200/90 tracking-widest animate-pulse">ENTER RIDES · 1-6 FAST · 0 EDIT · G GEAR ({gear.toUpperCase()}) · M SELECTION</div>
                         <div className="text-[10px] text-white/45 tracking-widest">↑↓ PICK COURSE · ESC BACK</div>
+                        {/* #11301 how to ride, on the splash: the pad's verbs the
+                            keyboard line never names — the stick picks and rides,
+                            and the gas is a drag-up once the race starts.
+                            Phones only; the keyboard lines stay byte-identical. */}
+                        {IS_TOUCH && (
+                            <div data-touch-help className="text-[10px] text-yellow-200/80 tracking-widest mt-0.5">STICK ◀▶ PICKS · A RIDES · DRAG ▲ = GAS WHILE RIDING</div>
+                        )}
                     </div>
                 </>
             )}
@@ -1803,7 +1840,11 @@ const ExcitebikeGame = () => {
                 esc-to-the-bay laws already honor. The TEST badge calls it ABANDON
                 (#2573), a splash-seated design calls it EXIT (#2603 ownTerrain);
                 the league's pad stays byte-unchanged — tracks 1-6 commit. */}
-            <VirtualControls visible={(play || screen === 'tracks' || screen === 'edit') && !paused} secondAction={screen === 'edit' ? { label: 'DEL', code: 'Backspace' } : null} thirdAction={screen === 'tracks' ? { label: 'MODE', code: 'KeyM' } : play && ownRide ? { label: testing ? 'ABANDON' : 'EXIT', code: 'Escape' } : null} />
+            {/* #11301 stickWell floors the floating stick's invisible left-half
+                zone with the dark rest disc (scout r12 #11144, same opt-in SSX
+                and GrindCity wear) — the steering anchor the thumb can find on
+                the bright dirt, under the coaching pill's promise. */}
+            <VirtualControls stickWell visible={(play || screen === 'tracks' || screen === 'edit') && !paused} secondAction={screen === 'edit' ? { label: 'DEL', code: 'Backspace' } : null} thirdAction={screen === 'tracks' ? { label: 'MODE', code: 'KeyM' } : play && ownRide ? { label: testing ? 'ABANDON' : 'EXIT', code: 'Escape' } : null} />
         </div>
     )
 }

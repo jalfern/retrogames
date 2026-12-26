@@ -98,10 +98,14 @@ faster heat.
 - `←`/`→` steer ACROSS the track (#2457, full authority on the ground, half
   in the air): pass on the open line — same-line traffic is solid, and
   matched speed in the same line is a RUB.
-- Touch pad: up/down arrows are the throttle and brake (and lean), the
-  stick's left/right are the lines, the A button is jump/pump. Tap anywhere
-  to start. On the splash the same pad steers the cursor and A rides; a tap
-  outside the pad seats the picked course (one pad, always).
+- Touch: the pad is one floating **STICK** on the left half of the screen —
+  **drag up for gas** (a hold is the throttle; there is no gas button), drag
+  down to brake and lean nose-down, left/right for the lines; the **A** button
+  is jump/pump. At rest the stick zone is floored by a dark well disc
+  (#11301), and a first phone ride carries a coaching pill above it that
+  retires on the first gas/jump input. Tap anywhere to start. On the splash
+  the stick steers the cursor and A rides; a tap outside the pad seats the
+  picked course (one pad, always).
 - **EDIT TRACK (#2576)**: `0` at the splash (or the EDIT row / pad cursor +
   tap) opens the design bay — `←/→` walk a 40px stamp cursor, `↑/↓` walk the
   tool strip (RAMP STEP WHOOPS MUD WATER BOOST TEST ERASE SAVE EXIT, both
@@ -135,13 +139,19 @@ faster heat.
   run finishing inside the target, the league finish carrying no verdict, three
   source pins) and driven live: desktop M + seat + pod + verdict, phone MODE
   tap flipping the selection, 0 pageerrors.
-- **SCOUT ROUND 1 — the phone ride is untaught.** The rendered phone pad is
-  the floating STICK: an invisible left-half well plus GEAR/FIRE — a static
-  thumb-hold on it produces zero throttle (measured: 2.5 s hold, v=0); the gas
-  is touch-and-drag-up, the lines stick-left/right, the brake stick-down.
-  Nothing on the splash or in the race teaches that, and this README's own
-  control line describes "up/down arrows" the rendered pad does not have. A
-  first-time phone player opens to an empty left half and two buttons.
+- **CLOSED by #11301 (2026-12-25):** SCOUT ROUND 1 — **the phone ride is
+  untaught.** The rendered phone pad is the floating STICK: an invisible
+  left-half well plus action buttons — a static thumb-hold on it produces
+  zero throttle (measured: 2.5 s hold, v=0); the gas is touch-and-drag-up,
+  the lines stick-left/right, the brake stick-down. Landed: the stick zone is
+  floored by the opt-in dark rest disc (`stickWell`, scout r12 #11144 — the
+  same anchor SSX and GrindCity wear), a coaching pill ("▲ DRAG UP = GAS ·
+  ◀ ▶ LINES · ▼ BRAKE · A JUMP") rides above the stick's rest position on a
+  first phone race until the first gas/jump input retires it (the drag-up
+  publishes ArrowUp/Space through the game's own window listener, so one
+  check covers pad and keyboard), and the splash grew a touch how-to-ride
+  line. This README's control line now describes the rendered pad. Desktop
+  is byte-identical behind the `IS_TOUCH` gate.
 - **SCOUT ROUND 1 — the design bay is a sixth of the original's vocabulary.**
   Design mode placed nineteen course elements (A–S); the bay stamps six kinds
   (RAMP STEP WHOOPS MUD WATER BOOST). What a designer can build is a fraction
