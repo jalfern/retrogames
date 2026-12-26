@@ -601,6 +601,161 @@ const seatSlick = (k, s) => { k.x = s.x; k.y = s.y; k.hint = s.i; k.v = 6 }
     const gripped = k.spinT > 0 || slickSpin(g2, k.name)
     check('the oil grips once per pass — cooled it lets go, expired it grips again', cooled && gripped, `cooled ${cooled} gripped ${gripped}`)
 }
+console.log('— the gophers (#11411) —')
+{
+    // The circuit's living hazard: a burrower that leaps onto a ROLLING kart
+    // and rides it until the driver shakes it loose by ALTERNATING L/R.
+    // Course audit first — the same laws the slicks carry (asphalt, launch
+    // zone, grid footprint), plus the issue's own scope: MARIO CIRCUIT is
+    // the signature course, the other circuits ship none.
+    check('MARIO CIRCUIT carries three gophers', TRACK.GOPHERS.length === 3)
+    const gOffRoad = TRACK.GOPHERS.filter((gp) => surfaceAt(gp.x, gp.y, gp.i).surf !== 'road').length
+    check('every gopher burrow on asphalt', gOffRoad === 0)
+    check('no gopher before the first corner’s exit (the launch zone stays clean)', TRACK.GOPHERS.every((gp) => gp.s > TRACK.len * 0.2))
+    check('no gopher inside the grid footprint (rows 60-480 behind the line)', TRACK.GOPHERS.every((gp) => gp.s < TRACK.len - 520))
+    check('DONUT PLAINS ships no gophers (the burrow is MARIO’s signature)', DONUT.GOPHERS.length === 0)
+    check('GHOST VALLEY ships no gophers', GHOST.GOPHERS.length === 0)
+    // The grab law, seat-style like the slicks: park the player on a burrow
+    // at speed and watch the leap. Prove-red: CFG.gopherGrabR to 0 → every
+    // grab gate fails, restore → green.
+    const seatGopher = (g2, gp) => { const k = g2.karts[0]; k.x = gp.x; k.y = gp.y; k.hint = gp.i; k.idx = gp.i; k.v = 6 }
+    const gOnEv = (g2, name) => g2.events.some((e) => e.e === 'gopheron' && e.who === name)
+    const gOffEv = (g2, name) => g2.events.some((e) => e.e === 'gopheroff' && e.who === name)
+    {
+        const g2 = makeGame(); g2.phase = 'race'
+        seatGopher(g2, g2.gophers[0])
+        g2.events.length = 0
+        step(g2, { u: true })
+        const gp = g2.gophers[0]; const k = g2.karts[0]
+        check('the gopher grabbed the rolling kart that drove over its burrow',
+            gp.state === 'ride' && gp.rider === 'PLAYER' && k.gopherOn && gOnEv(g2, 'PLAYER'),
+            `state ${gp.state} rider ${gp.rider} on ${k.gopherOn}`)
+    }
+    // The immunity family — the slick's own laws: star, leap ride past; a
+    // parked kart is untouched.
+    {
+        const g2 = makeGame(); g2.phase = 'race'
+        seatGopher(g2, g2.gophers[0]); g2.karts[0].starT = 200
+        g2.events.length = 0
+        step(g2, { u: true })
+        check('the star rides over the burrow (the aura is a road gift)',
+            g2.gophers[0].state === 'lurk' && !gOnEv(g2, 'PLAYER'), `state ${g2.gophers[0].state}`)
+    }
+    {
+        const g2 = makeGame(); g2.phase = 'race'
+        seatGopher(g2, g2.gophers[0]); g2.karts[0].featherT = 200
+        g2.events.length = 0
+        step(g2, { u: true })
+        check('the leap passes over the burrow (the peel law holds)',
+            g2.gophers[0].state === 'lurk' && !gOnEv(g2, 'PLAYER'), `state ${g2.gophers[0].state}`)
+    }
+    {
+        const g2 = makeGame(); g2.phase = 'race'
+        seatGopher(g2, g2.gophers[0]); g2.karts[0].v = 0
+        g2.events.length = 0
+        step(g2, {})
+        check('a parked kart is untouched by the burrow',
+            g2.gophers[0].state === 'lurk' && !gOnEv(g2, 'PLAYER'), `state ${g2.gophers[0].state}`)
+    }
+    // The rider's drag: aboard, the road cap takes gopherSlow — the same seat
+    // on the same stretch crawls where the clean kart runs at the cap. The
+    // clean run's burrow is disarmed (cd) so only the drag differs.
+    {
+        const g2 = makeGame(); g2.phase = 'race'
+        seatGopher(g2, g2.gophers[0])
+        step(g2, { u: true })                       // the grab
+        for (let i = 0; i < 60; i++) step(g2, { u: true })
+        const vRidden = g2.karts[0].v
+        const g3 = makeGame(); g3.phase = 'race'
+        seatGopher(g3, g3.gophers[0]); g3.gophers[0].cd = 1e9
+        for (let i = 0; i < 61; i++) step(g3, { u: true })
+        check('the rider drags the road cap (gopherSlow) — cargo, not a free hitch',
+            g2.karts[0].gopherOn && vRidden <= CFG.top * CFG.gopherSlow + 0.6 && g3.karts[0].v > vRidden + 2,
+            `ridden ${vRidden.toFixed(2)} clean ${g3.karts[0].v.toFixed(2)} cap ${(CFG.top * CFG.gopherSlow).toFixed(2)}`)
+    }
+    // The shake law: ALTERNATING L/R throws it; holding one direction does
+    // nothing — the mash IS the mechanic.
+    {
+        const g2 = makeGame(); g2.phase = 'race'
+        seatGopher(g2, g2.gophers[0])
+        step(g2, { u: true })                       // the grab
+        for (let i = 0; i < 30; i++) step(g2, { u: true, l: true })
+        check('holding one direction does not shake the gopher loose',
+            g2.gophers[0].state === 'ride' && g2.karts[0].gopherShakes === 0,
+            `state ${g2.gophers[0].state} shakes ${g2.karts[0].gopherShakes}`)
+        for (let i = 0; i < CFG.gopherShakes + 2 && g2.gophers[0].state === 'ride'; i++) {
+            step(g2, i % 2 ? { u: true, r: true } : { u: true, l: true })
+        }
+        check('alternating L/R shakes the gopher loose (the mash IS the mechanic)',
+            g2.gophers[0].state === 'lurk' && g2.gophers[0].cd > 0 && !g2.karts[0].gopherOn && gOffEv(g2, 'PLAYER'),
+            `state ${g2.gophers[0].state} cd ${g2.gophers[0].cd} on ${g2.karts[0].gopherOn}`)
+    }
+    // The spin throws the rider — a gopher cannot hold on in a swirl.
+    {
+        const g2 = makeGame(); g2.phase = 'race'
+        seatGopher(g2, g2.gophers[0])
+        step(g2, { u: true })                       // the grab
+        g2.karts[0].spinT = 30
+        g2.events.length = 0
+        step(g2, {})
+        check('a spin-out throws the rider (the gopher cannot hold on in a swirl)',
+            g2.gophers[0].state === 'lurk' && gOffEv(g2, 'PLAYER'), `state ${g2.gophers[0].state}`)
+    }
+    // The burrow rests after a throw — it does not instantly re-grab.
+    {
+        const g2 = makeGame(); g2.phase = 'race'
+        seatGopher(g2, g2.gophers[0])
+        step(g2, { u: true })                       // the grab
+        for (let i = 0; i < 8 && g2.gophers[0].state === 'ride'; i++) step(g2, i % 2 ? { r: true } : { l: true })
+        const rested = g2.gophers[0].state === 'lurk' && g2.gophers[0].cd > 0
+        seatGopher(g2, g2.gophers[0])              // park it back on the resting burrow
+        g2.events.length = 0
+        step(g2, { u: true })
+        check('the burrow rests after a throw — no instant re-grab',
+            rested && g2.gophers[0].state === 'lurk' && !gOnEv(g2, 'PLAYER'),
+            `rested ${rested} state ${g2.gophers[0].state} cd ${g2.gophers[0].cd}`)
+    }
+    // The planner's one honor (#11411): it mashes the shake law if a rider
+    // ever lands. Source-pinned — the burrows ride OFF the certified line's
+    // envelope (track.js placement), and the certified WIN gate elsewhere in
+    // this suite is the behavioural proof: the autopilot still wins the GP
+    // from last without ever riding one.
+    {
+        const plannerSrc = readFileSync(new URL('../src/games/MarioKart/planner.js', import.meta.url), 'utf8')
+        check('the autopilot mashes the shake law if a rider lands',
+            /k\.gopherOn/.test(plannerSrc) && /inp\.l = true; inp\.r = false/.test(plannerSrc),
+            'mash wired in planner.js')
+    }
+    // The burrows' placement law (#11411): the certified line threads every
+    // waiting burrow at more than the grab radius plus a margin — measured
+    // by the WIN gate's own race (this suite runs it); pinned here as the
+    // geometry the placement promises.
+    {
+        const g4 = makeGame()
+        for (const gp of g4.gophers) gp.cd = 1e9   // the natural line: no grab, no awareness
+        let t4 = 0; const mind = g4.gophers.map(() => 1e9)
+        while (!g4.end && t4 < 60 * 150) {
+            step(g4, decide(g4)); t4++
+            const P = g4.karts[0]
+            g4.gophers.forEach((gp, i) => { const d = Math.hypot(P.x - gp.x, P.y - gp.y); if (d < mind[i]) mind[i] = d })
+            g4.events.length = 0
+        }
+        const closest = Math.min(...mind)
+        check('the certified line threads every burrow clear of the grab (placement law)',
+            g4.end === 'win' && closest > CFG.gopherGrabR + 20,
+            `closest ${closest.toFixed(0)} px, grabR ${CFG.gopherGrabR}, end ${g4.end}`)
+    }
+    // The renderer's moments (#11411): the waiting burrower on the asphalt,
+    // the rider on the helmet, the SHAKE call, and the grab/throw chirps.
+    {
+        const jsx = readFileSync(new URL('../src/games/MarioKart/index.jsx', import.meta.url), 'utf8')
+        const lurk = /gp\.state === 'lurk' && gp\.cd === 0/.test(jsx) && /img: S\.gopher/.test(jsx)
+        const rider = /it\.o\.gopherOn/.test(jsx) && /SHAKE! L\/R/.test(jsx)
+        const chirps = /ev\.e === 'gopheron'/.test(jsx) && /ev\.e === 'gopheroff'/.test(jsx)
+        check('the renderer shows the burrower, the rider and the SHAKE call (#11411)', lurk && rider && chirps,
+            `lurk ${lurk} rider ${rider} chirps ${chirps}`)
+    }
+}
 console.log('— the red shell (#11170) —')
 {
     // The cabinet's pursuit law, proven with a geometry where the CURVE is

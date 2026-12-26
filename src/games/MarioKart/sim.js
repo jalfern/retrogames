@@ -66,6 +66,13 @@ export const CFG = {
     lightSlow: 0.62,
     lightShrink: 0.55,
     respawnBox: 170, kartR: 27,
+    // the gophers (#11411): the circuit's living hazard — a burrower that
+    // leaps onto a ROLLING kart and rides it until the driver shakes it
+    // loose by ALTERNATING L/R. The ride is cargo: the road cap takes
+    // gopherSlow (drive's drag) until it is thrown. gopherShakes sign flips
+    // throw it — holding one direction does nothing, the mash IS the
+    // mechanic. The burrow then rests gopherCd ticks before it waits again.
+    gopherGrabR: 34, gopherSlow: 0.62, gopherShakes: 5, gopherCd: 240,
     count: 190,
 }
 
@@ -146,6 +153,10 @@ function mkKart(def, row, trk) {
         cp: 0, lap: 0, crossed: false, lapStart: 0, lapTimes: [], place: row + 1,
         finished: false, finishT: 0, bananas: 0,
         offroad: false, bumpCd: 0, anim: 0,
+        // the gopher's rider state (#11411) — pure Z for the hash (the
+        // certified streams never carry one; the planner steps around the
+        // burrows), but the drag below reads gopherOn for real.
+        gopherOn: false, gopherShakes: 0, gopherSteer: 0,
     }
 }
 
@@ -182,6 +193,12 @@ export function makeGame(cc = 1, course = MARIO, driver = 0) {
         karts,
         shells: [], bananas: [],
         boxes: course.BOXES.map((b, i) => ({ ...b, id: i, taken: 0 })),
+        // the burrows ride in the game state like the boxes (#11411): the
+        // course says where they wait, the state says what they are doing.
+        gophers: (course.GOPHERS || []).map((p) => ({
+            x: p.x, y: p.y, i: p.i, s: p.s, id: p.id,
+            state: 'lurk', rider: null, cd: 0,
+        })),
         events: [], end: null,
         rocket: false,
     }
@@ -327,7 +344,13 @@ function drive(g, k, inp) {
         // not the engine's, the CCS law). A heavy's cap is real; a
         // lightweight's acceleration is real.
         const baseTop = surf.surf === 'grass' ? CFG.grassTop : surf.surf === 'kerb' ? CFG.kerbTop : C.top * k.topMul
-        const top = k.smallT > 0 ? baseTop * CFG.lightSlow : baseTop
+        const top0 = k.smallT > 0 ? baseTop * CFG.lightSlow : baseTop
+        // the rider's drag (#11411): a gopher on the kart is cargo — the road
+        // cap takes gopherSlow until the driver shakes it loose. The grass/kerb
+        // caps take it too: the drag is the rider's weight, not the road's.
+        // Folding it into `top` keeps every law below (the accel gate, the
+        // coast, the overspeed bleed, the grass drag) honest with one figure.
+        const top = k.gopherOn ? top0 * CFG.gopherSlow : top0
         const cap = top + CFG.boostOver
         const boost = k.boostT > 0
         if (boost) { k.boostT--; if (k.v < cap) k.v += CFG.boostAcc }
@@ -483,6 +506,55 @@ function slicks(g, k) {
             k.slickCd = CFG.slickCd
             spin(k, g, 'slick', null)
             return
+        }
+    }
+}
+
+// Gophers (#11411): the original drops gophers that ride your kart until you
+// shake them off with L/R — the README honest gap this closes. The law is the
+// slick's: a ROLLING kart within grab range of a waiting burrow is grabbed;
+// the star aura, the leap and the spin ride past (the immunities ordnance
+// holds); a parked kart is untouched. PLAYER-ONLY by the issue's own words
+// ("ride YOUR kart") — the CPU field never carries one, so the certified
+// streams keep their shape; the burrows ride OFF the certified line's
+// envelope (track.js placement — the WIN gate measures the threading), and
+// the planner still mashes the shake law if one ever lands (planner.js). The
+// ride drags the road cap
+// (drive's gopherSlow); the shake is ALTERNATING L/R — gopherShakes sign
+// flips throw the gopher, holding one direction does nothing (the mash IS the
+// mechanic). A spin-out or the leap's pop throws the rider too — the gopher
+// cannot hold on in a swirl or in mid-air. The burrow rests gopherCd ticks
+// after a throw before it waits again.
+function throwGopher(g, gp, P) {
+    gp.state = 'lurk'; gp.rider = null; gp.cd = CFG.gopherCd
+    P.gopherOn = false; P.gopherShakes = 0; P.gopherSteer = 0
+    g.events.push({ e: 'gopheroff', who: P.name })
+}
+
+function gophersStep(g, inp) {
+    const P = g.karts[0]
+    for (const gp of g.gophers) {
+        if (gp.cd > 0) { gp.cd--; continue }
+        if (gp.state === 'lurk') {
+            if (P.finished || P.v <= 1 || P.spinT > 0 || P.starT > 0 || P.featherT > 0) continue
+            if (Math.hypot(P.x - gp.x, P.y - gp.y) < CFG.gopherGrabR) {
+                gp.state = 'ride'; gp.rider = P.name
+                P.gopherOn = true; P.gopherShakes = 0; P.gopherSteer = 0
+                g.events.push({ e: 'gopheron', who: P.name })
+            }
+        } else if (gp.state === 'ride') {
+            // the swirl and the leap throw the rider — a gopher cannot hold on
+            // in a spin or ride the pop's arc (the immunity family's own escape)
+            if (P.spinT > 0 || P.finished || P.featherT > 0) { throwGopher(g, gp, P); continue }
+            const steer = typeof inp.steer === 'number' ? inp.steer : ((inp.l ? -1 : 0) + (inp.r ? 1 : 0))
+            const sgn = Math.sign(steer)
+            if (sgn !== 0) {
+                if (P.gopherSteer !== 0 && sgn !== P.gopherSteer) {
+                    P.gopherShakes++
+                    if (P.gopherShakes >= CFG.gopherShakes) { throwGopher(g, gp, P); continue }
+                }
+                P.gopherSteer = sgn
+            }
         }
     }
 }
@@ -683,6 +755,9 @@ export function step(g, inp) {
         boxes(g, k)
         slicks(g, k)
     }
+    // the burrows read the player's live input for the shake law (#11411) —
+    // pd is the normalized player pin, the same figure drive() just rode.
+    gophersStep(g, pd)
     for (const b of g.boxes) if (b.taken > 0) b.taken--
     shellsStep(g)
     kartBump(g)

@@ -194,6 +194,24 @@ function makeCourse(id, name, CONTROL, feats) {
         }
     })
 
+    // Gophers (#11411): the circuit's living hazard — a burrower that leaps
+    // onto a rolling kart and rides it until the driver shakes it loose with
+    // L/R (the README honest gap this closes). Placed by arc length like
+    // every other feature; the sim's gophersStep() owns the law, this only
+    // says WHERE they wait. MARIO CIRCUIT carries them — the issue names the
+    // course; the other circuits ship none until a stage says otherwise.
+    // The kartcheck audit holds the same laws as the slicks: on the asphalt,
+    // clear of the launch zone, clear of the grid footprint.
+    const GOPHERS = (feats.gopherDefs || []).map((d, id) => {
+        const s = pct(d.f)
+        const p = T.pts.find((q) => q.s >= s)
+        return {
+            x: p.x + Math.cos(p.a + Math.PI / 2) * d.lat,
+            y: p.y + Math.sin(p.a + Math.PI / 2) * d.lat,
+            lat: d.lat, s, i: p.i, a: p.a, id,
+        }
+    })
+
     // Scenery: trees and grandstands outside the barrier, placed by index so
     // the list is the same in Node, in the browser, and in the harness — no
     // dice.
@@ -214,7 +232,7 @@ function makeCourse(id, name, CONTROL, feats) {
     return {
         id, name, ...T, ROAD_R, KERB_R, WALL_R,
         nearest, aheadK, surfaceAt,
-        BOOSTS, BOXES, SLICKS, SCENERY,
+        BOOSTS, BOXES, SLICKS, GOPHERS, SCENERY,
         START: { i: 0, s: 0 },
         // Checkpoint gates: four of them, and the lap only closes if all four
         // were armed in order — cutting a corner to fake a lap is
@@ -240,6 +258,20 @@ export const MARIO = makeCourse('mario', 'MARIO CIRCUIT', MARIO_CONTROL, {
         { f: 0.56, lat: -60 },  // the top straight, between the box row and the dash panel
         { f: 0.72, lat: 0 },    // the chicane approach — on the line, asks for a steer
         { f: 0.90, lat: 55 },   // the tangent arc bringing you onto the home straight
+    ],
+    // the burrows (#11411): three waiting on the line, spread past the slicks
+    // and the box rows. The lats ride OFF the certified line's envelope — the
+    // kartcheck placement gate measures the natural line AND the zero-box
+    // slack pace threading every one at ≥72 px (the grab radius is 34): the
+    // hazard is real for a wandering human line, and both proven paces never
+    // ride one. (A fourth burrow at f 0.585 was measured out: the zero-box
+    // pace swings 14 px past it on the top straight — three honest burrows
+    // beat one that decides a proven race.) All clear of the launch zone and
+    // of the grid footprint (the kartcheck audit measures both).
+    gopherDefs: [
+        { f: 0.36, lat: -110 }, // the right-side S, outside the line's -54 swing
+        { f: 0.68, lat: 95 },   // the chicane approach, off the line's +18 cross
+        { f: 0.86, lat: -110 }, // out of the chicane, before the grid band
     ],
 })
 
@@ -341,6 +373,7 @@ export const TRACK = MARIO
 export const BOOSTS = MARIO.BOOSTS
 export const BOXES = MARIO.BOXES
 export const SLICKS = MARIO.SLICKS
+export const GOPHERS = MARIO.GOPHERS
 export const SCENERY = MARIO.SCENERY
 export const CHECKPOINTS = MARIO.CHECKPOINTS
 export const START = MARIO.START
