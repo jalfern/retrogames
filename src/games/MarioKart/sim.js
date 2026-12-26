@@ -46,6 +46,11 @@ export const CFG = {
     // segment-count placement mis-landed rows wherever segments ran uneven.
     gridSp: 60,
     shellV: 13.5, shellLife: 85, hitR: 30, bananaR: 24,
+    // BALLOON BATTLE (#11411): the cart's battle law — every kart rides
+    // three balloons; every hit pops one (spin() is the single choke
+    // point); zero balloons is OUT of the arena and the battle's end law
+    // (step) reads it. Additive state: stateHash does not mix it.
+    battleBalloons: 3,
     // the red shell (#11170): the cabinet's pursuit missile — same speed,
     // life and wall law as the green shell, but it STEERS toward the kart
     // it locked. 0.08 rad/tick outruns the track's own curvature at shell
@@ -145,7 +150,7 @@ export const DRIVERS = [
 
 const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a }
 
-function mkKart(def, row, trk) {
+function mkKart(def, row, trk, battle = false) {
     // Grid placement by ARC LENGTH (#11384 stage 2): the old segment-count
     // approximation (back / pts[0].d) mis-landed rows wherever segments ran
     // uneven — the footprint is now exactly (row+1)·CFG.gridSp behind the
@@ -170,6 +175,11 @@ function mkKart(def, row, trk) {
         // certified streams never carry one; the planner steps around the
         // burrows), but the drag below reads gopherOn for real.
         gopherOn: false, gopherShakes: 0, gopherSteer: 0,
+        // the battle's balloons (#11411) — additive state stateHash never
+        // reads, so every pinned stream stands; the GP modes field zero and
+        // never pop. `out` is the popped-kart flag: frozen, untargetable,
+        // undrawn — the arena's way of saying a kart is gone.
+        balloons: battle ? CFG.battleBalloons : 0, out: false,
     }
 }
 
@@ -190,7 +200,7 @@ export const CCS = [
 // on DONUT PLAINS 1 passes the course in. Nothing below reads a module-level
 // track any more: every track question goes through g.trk, so two games on
 // two courses can never see each other's asphalt.
-export function makeGame(cc = 1, course = MARIO, driver = 0, solo = false, twoP = false) {
+export function makeGame(cc = 1, course = MARIO, driver = 0, solo = false, twoP = false, battle = false) {
     // The eight-racer field (#11384 stage 2): the player rides
     // DRIVERS[driver] — the default MARIO, the shipped 1.0/1.0 baseline —
     // and the grid fields the WHOLE rest of the roster: seven rivals in
@@ -204,7 +214,13 @@ export function makeGame(cc = 1, course = MARIO, driver = 0, solo = false, twoP 
     // (gophers, slicks — the course is the course), and every law below
     // (checkpoints, lap bank, finish) is the GP's own. The default stream
     // (solo = false) is byte-identical to the pre-#11430 makeGame.
-    const karts = [mkKart({ ...DRIVERS[driver], name: 'PLAYER', isPlayer: true }, solo ? 0 : 7, course)]
+    // BALLOON BATTLE (#11411): the fourth mode — the same GP field with
+    // the lap flag SUPPRESSED (checkpoints) and the end law reading
+    // balloons instead: every hit pops one, zero is OUT, last kart
+    // standing wins. The default (battle = false) is the shipped stream,
+    // byte-identical — the balloons/out fields are additive and the hash
+    // never reads them.
+    const karts = [mkKart({ ...DRIVERS[driver], name: 'PLAYER', isPlayer: true }, solo ? 0 : 7, course, battle)]
     // #11411 MATCH RACE: the second seat — the first roster driver that is
     // NOT P1's pick, on row 6 (right behind), a human like P1. Its name is
     // 'PLAYER 2', never 'PLAYER': the fx/sfx layer gates every kick on
@@ -213,18 +229,19 @@ export function makeGame(cc = 1, course = MARIO, driver = 0, solo = false, twoP 
     // the shipped stream, byte-identical.
     if (twoP) {
         const d2 = DRIVERS.findIndex((_, i) => i !== driver)
-        karts.push(mkKart({ ...DRIVERS[d2], name: 'PLAYER 2', isPlayer: true }, 6, course))
+        karts.push(mkKart({ ...DRIVERS[d2], name: 'PLAYER 2', isPlayer: true }, 6, course, battle))
         DRIVERS.filter((_, i) => i !== driver && i !== d2)
-            .forEach((d, i) => karts.push(mkKart(d, i, course)))
+            .forEach((d, i) => karts.push(mkKart(d, i, course, battle)))
     } else if (!solo) {
         DRIVERS.filter((_, i) => i !== driver)
-            .forEach((d, i) => karts.push(mkKart(d, i, course)))
+            .forEach((d, i) => karts.push(mkKart(d, i, course, battle)))
     }
     return {
         tick: 0, phase: 'count', count: CFG.count, cc,
         trk: course,
         karts,
         twoP: !!twoP,
+        battle: !!battle,
         shells: [], bananas: [],
         boxes: solo ? [] : course.BOXES.map((b, i) => ({ ...b, id: i, taken: 0 })),
         // the burrows ride in the game state like the boxes (#11411): the
@@ -262,7 +279,7 @@ function aheadKart(g, k) {
     const mine = progress(k, g.trk)
     let best = null
     for (const o of g.karts) {
-        if (o === k || o.finished) continue
+        if (o === k || o.finished || o.out) continue
         const p = progress(o, g.trk)
         if (p > mine && (!best || p < progress(best, g.trk))) best = o
     }
@@ -316,7 +333,7 @@ function spendItem(g, k) {
         // (an interpretation, documented in the README). The shrunk karts'
         // physics obey drive()'s lowered cap; nothing else needs to know.
         for (const o of g.karts) {
-            if (o === k || o.finished) continue
+            if (o === k || o.finished || o.out) continue
             o.smallT = CFG.lightT
         }
         g.events.push({ e: 'lightning', who: k.name })
@@ -345,7 +362,7 @@ function spendItem(g, k) {
 }
 
 function spin(k, g, why, by) {
-    if (k.spinT > 0 || k.finished) return
+    if (k.spinT > 0 || k.finished || k.out) return
     k.spinT = CFG.spinT
     k.boostT = 0
     k.driftT = 0 // a hit cancels the charge — otherwise driftT freezes and a
@@ -353,11 +370,29 @@ function spin(k, g, why, by) {
                  // finished (#7045)
     k.hopT = 0 // a hit cancels the hop mid-air too — same law (#7087)
     g.events.push({ e: 'spin', who: k.name, why, by })
+    // BALLOON BATTLE (#11411): every hit pops one balloon. spin() is the
+    // single hit choke point — the shell, the peel and the star's club all
+    // ride it — so the pop rides here, and the guards above make a
+    // double-pop impossible (a spinning kart cannot be hit again). Zero
+    // balloons is OUT: the kart leaves the arena (frozen, untargetable,
+    // undrawn) and the battle's end law in step() reads it.
+    if (g.battle && k.balloons > 0) {
+        k.balloons--
+        g.events.push({ e: 'pop', who: k.name, left: k.balloons, by })
+        if (k.balloons === 0) {
+            k.out = true
+            g.events.push({ e: 'out', who: k.name, by })
+        }
+    }
 }
 
 // One kart's physics for one tick. Shared by player and CPUs — the only
 // difference is who computes the input.
 function drive(g, k, inp) {
+    // BALLOON BATTLE (#11411): an OUT kart is gone — fully frozen, no
+    // coast, no drive, no item. It stays in the array (the seats and the
+    // hash keep their indices) but the arena never touches it again.
+    if (k.out) { k.v = 0; return }
     if (k.finished) {
         k.hopT = 0 // a hop never hovers past the finish line (#7087)
         k.v *= 0.97
@@ -506,7 +541,10 @@ function checkpoints(g, k, prevS) {
         k.cp = 0
         k.crossed = false
         g.events.push({ e: 'lap', who: k.name, lap: k.lap, t: k.lapTimes[k.lapTimes.length - 1] })
-        if (k.lap >= LAPS) {
+        if (k.lap >= LAPS && !g.battle) {
+            // BALLOON BATTLE (#11411): the arena fields NO flag — the lap
+            // banks (the ranking keeps its ladder) but the race never
+            // finishes on laps; the end law reads balloons instead.
             k.finished = true
             k.finishT = g.tick
             g.events.push({ e: 'finish', who: k.name, place: k.place, t: k.finishT })
@@ -649,7 +687,7 @@ function cpuInput(g, k) {
         if (k.item === 'mushroom') inp.item = true
         else if (k.item === 'shell') {
             for (const o of g.karts) {
-                if (o === k || o.finished) continue
+                if (o === k || o.finished || o.out) continue
                 const dd = Math.hypot(o.x - k.x, o.y - k.y)
                 if (dd < 1000 && Math.abs(wrap(Math.atan2(o.y - k.y, o.x - k.x) - k.a)) < 0.32) { inp.item = true; break }
             }
@@ -658,7 +696,7 @@ function cpuInput(g, k) {
             // lock. Fire it at whoever is ahead within the green shell's
             // reach law; the homing does the aiming (#11170).
             for (const o of g.karts) {
-                if (o === k || o.finished) continue
+                if (o === k || o.finished || o.out) continue
                 if (progress(o, g.trk) > progress(k, g.trk) && Math.hypot(o.x - k.x, o.y - k.y) < 1000) { inp.item = true; break }
             }
         } else if (k.item === 'star') {
@@ -691,7 +729,7 @@ function shellsStep(g) {
         // finished) rides straight, like the green shell.
         if (s.home && s.target) {
             const t = g.karts.find((o) => o.name === s.target)
-            if (t && !t.finished) {
+            if (t && !t.finished && !t.out) {
                 const da = wrap(Math.atan2(t.y - s.y, t.x - s.x) - s.a)
                 s.a += Math.max(-CFG.homeTurn, Math.min(CFG.homeTurn, da))
             }
@@ -707,14 +745,14 @@ function shellsStep(g) {
             // the peel stays for the next kart. Invincible, not absorbing.
             // The feather's leap (#11165 item 1) reads the same: the shell
             // passes UNDERNEATH a leaping kart, it does not absorb.
-            if (k.name === s.from || k.finished || k.spinT > 0 || k.starT > 0 || k.featherT > 0) continue
+            if (k.name === s.from || k.finished || k.out || k.spinT > 0 || k.starT > 0 || k.featherT > 0) continue
             if (Math.hypot(k.x - s.x, k.y - s.y) < CFG.hitR) { s.life = 0; spin(k, g, s.red ? 'redshell' : 'shell', s.from) }
         }
     }
     g.shells = g.shells.filter((s) => s.life > 0)
     for (const b of g.bananas) {
         for (const k of g.karts) {
-            if (k.finished || k.spinT > 0 || k.starT > 0 || k.featherT > 0) continue   // the star aura (#11179); the leap passes over the peel (#11165 item 1)
+            if (k.finished || k.out || k.spinT > 0 || k.starT > 0 || k.featherT > 0) continue   // the star aura (#11179); the leap passes over the peel (#11165 item 1)
             if (Math.hypot(k.x - b.x, k.y - b.y) < CFG.bananaR && k.v > 1.5) {
                 b.gone = true
                 const own = g.karts.find((o) => o.name === b.from)
@@ -738,7 +776,7 @@ function kartBump(g) {
                 // Two feathers pass each other; a feather over a star
                 // touches nothing either (the star guards what TOUCHES its
                 // holder, #11179 — a leap is not a touch).
-                if (a.featherT > 0 || b.featherT > 0) continue
+                if (a.out || b.out || a.featherT > 0 || b.featherT > 0) continue
                 const push = (CFG.kartR * 2 - d) / 2
                 const nx = dx / d; const ny = dy / d
                 a.x -= nx * push; a.y -= ny * push
@@ -821,6 +859,10 @@ export function step(g, inp, inp2) {
     if (pin.item && g.phase === 'race') spendItem(g, P)
     for (let i = 1; i < g.karts.length; i++) {
         const k = g.karts[i]
+        // BALLOON BATTLE (#11411): an OUT kart is never driven again — no
+        // CPU input, no item spend. The seat keeps its index; the arena
+        // does not.
+        if (k.out) continue
         if (i === 1 && pd2) {
             // the second human's seat: karts[1] stops being a CPU and rides
             // pd2 — same drive(), same item law, same lock.
@@ -834,6 +876,10 @@ export function step(g, inp, inp2) {
         if (ci.item && g.phase === 'race') spendItem(g, k)
     }
     for (const k of g.karts) {
+        // BALLOON BATTLE (#11411): an OUT kart banks no checkpoints, picks
+        // up no box, rides no slick — it is gone, and the frozen position
+        // is its final resting place.
+        if (k.out) continue
         checkpoints(g, k, k.lastS)
         k.lastS = g.trk.pts[k.idx].s
         dashPanels(g, k)
@@ -849,6 +895,20 @@ export function step(g, inp, inp2) {
     shellsStep(g)
     kartBump(g)
     rank(g)
+    // BALLOON BATTLE (#11411): the arena's own end law — the lap flag is
+    // suppressed (checkpoints), so the battle ends on balloons alone: last
+    // kart standing wins, a popped player loses. The GP law below stands
+    // byte-identical for every non-battle mode (g.battle false never
+    // enters this branch).
+    if (g.battle && !g.end) {
+        if (P.out) {
+            g.end = 'lose'
+            g.events.push({ e: 'end', place: P.place, t: g.tick, battle: true })
+        } else if (g.karts.every((o) => o === P || o.out)) {
+            g.end = 'win'
+            g.events.push({ e: 'end', place: 1, t: g.tick, battle: true })
+        }
+    }
     // MATCH RACE ends on the FIRST human to the flag (the solo law, one
     // seat wider): the place chip still reads P1's, and the end card reads
     // the two humans' finish times itself.

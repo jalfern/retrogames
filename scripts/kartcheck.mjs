@@ -1940,7 +1940,7 @@ console.log('— the driver\'s seat (#11384) —')
         'drawDriver + driverCardRects')
     check('the race runs the chosen driver (and the ghost with it)',
         /const twoP = !demo && st\.mode === 'match'/.test(jsx)
-        && /makeGame\(demo \? 1 : st\.cc, demo \? COURSES\[0\] : COURSES\[st\.course\], demo \? 0 : st\.driver, solo, twoP\)/.test(jsx)
+        && /makeGame\(demo \? 1 : st\.cc, demo \? COURSES\[0\] : COURSES\[st\.course\], demo \? 0 : st\.driver, solo, twoP, battle\)/.test(jsx)
         && /makeGame\(st\.cc, COURSES\[st\.course\], st\.driver\) : null/.test(jsx),
         'resetTo + gGhost')
     // #11430: TIME TRIAL is the same makeGame with the field stripped — the
@@ -1967,6 +1967,37 @@ console.log('— the driver\'s seat (#11384) —')
         && /\[\.\.\.g\.karts\]\.sort\(\(x, y\) => x\.row - y\.row\)/.test(jsx)
         && /if \(tab <= 0\) for \(const k of g\.karts\.slice\(1\)\)/.test(jsx),
         'count-phase grid card + fade gating (draw-only, streams untouched)')
+}
+
+console.log('— BALLOON BATTLE (#11411 round 4) —')
+{
+    const bg = makeGame(1, TRACK, 0, false, false, true)
+    check('battle fields the GP grid, three balloons each', bg.battle === true && bg.karts.length === 8 && bg.karts.every((k) => k.balloons === 3 && !k.out), `${bg.karts.length} karts`)
+    const R = bg.karts[1]
+    const pop = () => { bg.shells.push({ x: R.x, y: R.y, a: 0, v: 0, life: 85, from: 'NONE', red: false }); step(bg, {}); R.spinT = 0 }
+    pop()
+    check('a shell hit pops one balloon (the pop rides the spin choke point)', R.balloons === 2 && !R.out && bg.events.some((e) => e.e === 'pop' && e.who === R.name), `balloons ${R.balloons}`)
+    pop(); pop()
+    check('the third pop is OUT — the arena says the kart is gone', R.out === true && R.balloons === 0 && bg.events.some((e) => e.e === 'out' && e.who === R.name), `out ${R.out}`)
+    const rx = R.x; const ry = R.y
+    bg.phase = 'race'; bg.count = 0
+    step(bg, {}); step(bg, {})
+    check('an OUT kart never moves again while the field rides', R.x === rx && R.y === ry && R.v === 0, `drift ${Math.hypot(R.x - rx, R.y - ry).toFixed(3)}`)
+    bg.karts.forEach((k) => { if (k !== bg.karts[0]) k.out = true })
+    step(bg, {})
+    check('last kart standing WINS the battle', bg.end === 'win' && bg.events.some((e) => e.e === 'end' && e.battle), `${bg.end}`)
+    const lg = makeGame(1, TRACK, 0, false, false, true)
+    lg.karts[0].out = true
+    step(lg, {})
+    check('a popped player LOSES the battle', lg.end === 'lose' && lg.events.some((e) => e.e === 'end' && e.battle), `${lg.end}`)
+    const gp = makeGame()
+    check('the GP default fields no balloons — the pinned streams stand', gp.battle === false && gp.karts.every((k) => k.balloons === 0 && !k.out), `battle ${gp.battle}`)
+    const simSrc = readFileSync(new URL('../src/games/MarioKart/sim.js', import.meta.url), 'utf8')
+    check('the battle suppresses the lap flag (the arena fields no finish)', /k\.lap >= LAPS && !g\.battle/.test(simSrc), 'checkpoints guard')
+    const jsx = readFileSync(new URL('../src/games/MarioKart/index.jsx', import.meta.url), 'utf8')
+    check('the mode strip carries the BATTLE tab', /'BATTLE', 'battle'/.test(jsx), 'modeRects + strip')
+    check('the HUD carries the battle pips', /st\.mode === 'battle'/.test(jsx) && /BALLOONS/.test(jsx), 'drawHud')
+    check("the end card is the arena's own", /LAST KART STANDING!/.test(jsx) && /BALLOONS POPPED!/.test(jsx), 'drawEnd')
 }
 
 console.log(`\nkartcheck: ${R.fail === 0 ? 'ALL GREEN' : R.fail + ' FAILED'}`)
