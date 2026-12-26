@@ -79,6 +79,40 @@ produce identical `stateHash`.
 
 ## Honest gaps
 
+- **Scout round 1 (#11514) — the message layer is half-wired.** The sim pushes
+  ~40 event types; the toast channel in `index.jsx handleEvents` carries 15.
+  Proven live on real keys: the tavern's ASK ABOUT MANGAR and the guild's LISTEN
+  push `rumor`/`guild` events **that carry their flavour text** and the shell
+  drops them — the menu option looks like it does nothing. Same silence for the
+  shop (`buy`/`owned`/`poor`/`ale`), the Temple (`templeHeal`/`raise`/
+  `nobodyDead`), the Board (`noPoints`/`boost`/`convert`), the dungeon door
+  (`door` — the key/door chokepoint confirms neither the barred walk-in nor the
+  unlocking), and every refusal (`empty`, `noSong`, `noBard`, `noAle`,
+  `songDry`, `noMana`, `noback` — pressing F against Mangar is silence) as well
+  as the success `fled`. Several of these have no sound either (`sound.js` has
+  no case for them).
+- **Scout round 1 (#11514) — out-of-combat spell chips are dead buttons.** The
+  explore action bar shows ARFI/CANI/HEAL/PROT; clicks and taps push no event,
+  make no sound, show no toast (`step` handles `cast:` only inside combat — as
+  in 1985, but the bar still offers them).
+- **Scout round 1 (#11514) — ATTACK at range is a silent no-op.** At band > 1 a
+  non-hunter's attack command produces no event at all: no "too far — ADVANCE or
+  cast" telling, just a round that passes.
+- **Scout round 1 (#11514) — the phone's only face button reads FIRE.** The game
+  passes `secondAction` (U exploring / A in battle), but the registry pad
+  (`buttons: []`, no `reads`) makes `faceLayout` hide it and the legacy FIRE
+  face takes its place: it dispatches Space (so it works), yet the label
+  misreports the game's use/attack verb and the mode-aware U/A labels never
+  render.
+- **Scout round 1 (#11514) — fidelity gaps vs the 1985 original** (logged, not
+  built): no character creation — the original prompts for the party at the
+  start (six classes: Bard, Hunter, Monk, Paladin, Rogue, Warrior — MobyGames),
+  while the roster here is the fixed six; `CLASSES` defines MONK and CONJURER
+  that can never join, and the Board's convert maps magician→wizard, leaving its
+  conjurer→sorcerer branch dead code — so 4 of the 10 spells (the conjuration
+  and sorcery books MAFL/DISR/FLMB/KILL) are unreachable content, while the
+  original carries four magic schools including conjuration and sorcery; and the
+  town is an overhead map where the original walks Skara Brae in first person.
 - ~~The live text-fit audit runs on the attract screen only; the in-play
   chrome/pill/pad sharing is pinned by source wiring (#5012 pins in
   `textfitcheck`) and was probe-verified at 844×390, but no gate replays the
