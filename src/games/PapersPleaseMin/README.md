@@ -1471,3 +1471,33 @@ schedule and a wrong paper got no second question. This pass ships the ask.
   never asked about the item; the hesitation is a duration, not a face (the
   booth never shows the sweat); and #11296's other two bullets stay open
   (the purse's face between days, the week's endings as scenes).
+
+## THE PURSE'S FACE (#11296) — the family appears between days
+
+SCOUT ROUND 1's second open bullet (#11296): the slip named the purse's
+night — pay, rent, soup, heat, balance — but no face went with it. The
+money had a paper trail and the household had no portrait. This pass gives
+the purse its family.
+
+- **Gen (`gen.js`)** — `familyFor(seed)`: three heads (mother, father,
+  son) hashed from the week seed ALONE — ONE household every night of the
+  week, a different household per seed. Pure like `mutterFor`: no `rnd()`,
+  no stream; decor never touches the evidence pipeline. The fields are
+  `drawFace`'s ink language (indices into `SKINS`/`HAIRS`/`SHIRTS`); home
+  wears no hat, no uniform, no mark — the only faces in the country that
+  are not on paper.
+- **Paint (`index.jsx`)** — the morning band grows down to `HOME` and the
+  room appears at its foot: the family at the table (left), the stove and
+  the window (right), drawn AFTER the banner's text so the gold stays
+  gold. The state is the night's slip: soup paid -> the bowl steams; heat
+  paid -> the stove glows; a night without heat is cold enough to see
+  breath and frost the pane. Steam and breath ride `slipTicks` — the
+  room's only clock, zero `rnd()`. Gate-closed mornings keep their own
+  banner; the endings stay text until bullet 3.
+- **Harness** — `paperscheck` +17 checks: `familyFor` is pure (same seed,
+  same family, twice), one household of three, 24 seeds hand out at least
+  10 distinct households, and every field stays inside the ink language
+  the canvas can draw — with home wearing none of the street's decor.
+- **Honest gaps left:** the week's endings are still text — the win and
+  the eviction nights have no scene (#11296 bullet 3), and the family is
+  three heads over a table, not a room you can walk into.

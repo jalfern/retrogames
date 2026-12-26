@@ -233,6 +233,13 @@ export const ASK = { lie: 55, clean: 14, hold: QUOTE.hold }
 // the worst baseline y=row0+5*pitch=95 stays inside — ink bottom 98 <= 98,
 // on bounty AND non-bounty nights alike (constant geometry).
 export const SLIP = { x: 452, y: 302, w: 202, h: 98, head: 13, dash: 18, row0: 30, pitch: 13, size: 11 }
+// #11296 HOME BETWEEN DAYS — the family's room at the foot of the morning
+// banner: familyFor's three heads at the table (left), the stove (right —
+// lit when the night's heat was paid), the window (night), the bowl
+// (steams when the soup was paid). The band grows down to HOME.bot so the
+// room reads as the banner's own floor; the gold text stays centered
+// above it — the room lives below the lines.
+export const HOME = { top: 250, bot: 298, famX: 30, famY: 252, famS: [0.4, 0.46, 0.32], tblX: 24, tblW: 162, stoveX: 505, winX: 590 }
 // #1968 RENT AHEAD — the night's biggest bill printed on the wall while the
 // booth can still act on it (the original shows the schedule in the apartment;
 // we have no apartment). Hangs in the corridor under the SCALE box: baseline
