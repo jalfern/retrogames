@@ -1,89 +1,73 @@
-# STATE — forge lane e (M5 Studio 3)
+# STATE — forge lane a (M3 Studio 1)
 
-**Session:** 2026-12-26, 3h box (kick ~18:39Z) — **shipped**.
-**Shipped:** COMET DRIFT HD #11480 (the WATCH toast covered the LAP
-plate's course-name row) via PR #11582, merged `a0474d7` (19:29Z).
+**Session:** 2026-12-26, 3h box (kick ~18:15Z) — **shipped**.
+**Shipped:** #11573 MYST drum-shell tiling via PR #11580, merged b300e78.
+Advisory heist nightly was red at merge time (ignored per rule 3); main-ok
+green (nightly success); merge ran through `scripts/forge-merge.sh` (rule 5) —
+remote branch deleted, lane detached at the merge commit. Vercel `success` on
+the merge commit; `https://jalfern.com/retrogames/myst` serves 200.
 
-Slot c built the fix and checkpointed it Node-verified (ecc79cd), then
-yielded at 14:04Z when its session died mid-check. The claim script
-accepted the resume ("gap CometDriftHD#0 is unique"), this session
-rebased the branch onto main (the #11520 type-chip commit intact —
-different JSX regions), completed the proof, and shipped. **Why not the
-scout:** the board filled between tick and start — every rung-3
-`feedback` item is QA-lane polish (held `building-qa`/`lane:qa`/
-`waiting-jon`), #1712 is parked, and the rung-5 bug (#11578, GrindCity)
-was REFUSED by forge-claim ("squad:grind-city work — the squad's lanes
-claim it"). #11480 was the next claimable ladder item with an explicit
-next-taker handoff; a completed player-visible fix beats a 23rd scout
-round on a title scouted 22 times. Documented on the issue and here.
+## What shipped (MYST: the drums wear stone, not sky, #11573)
 
-## What shipped (#11480)
+Ladder rungs 1–5 empty; `idle-kick` answered **SCOUT MYST** (rung-6
+scouting, rotation #34). Filed #11573, claimed, played as a player:
+settled arrival-frame tour of all 28 nodes on desktop (1280×720, real
+keys/mouse) and phone (390×844, real touch), four probe legs, zero
+pageerrors on every one, the eye-flagged rooms read at full resolution
+beside the cabin — the room #8774 already taught.
 
-Seating the autopilot (bare Y, ▶ WATCH, TAKE pill) raised the shared
-WatchToast at `top: calc(8rem + safe-area)` — exactly the course-name
-(39u) and BEST (48u) rows — covering the circuit's name for the whole
-3500 ms hold on every watch seat, desktop and phone. The toast now
-seats below the contract minimap rect (`seatTop = mini.y + mini.h + 8`,
-right-aligned to the minimap's inset): the #7910 right-column dock chain
-continues (pill → minimap → toast, same 8px gap law), the seat reads the
-SAME rect the gates measure and is published only on change, and the
-shared component's default never moves — other games keep their dock.
+**The gap:** the three close-up interiors (towerBase, towerTop, selThrone)
+wore one full UV of freq-2 stone noise stretched over 13–17 m of wall —
+smeared into cloud-like blobs, the drums read as open storm sky at a
+glance, and towerBase's arrival cropped the caption's own gear (centre
+36° above the eye line, past the half-fov). Round 14's ray had named the
+shell real and lit (#9823) — the bug was the shell's grain, #8774's law
+unlearned in the drums.
 
-Proof added to cometdrifthdcheck: 4 source pins + a rect-overlap browser
-leg on desktop 1280x720 AND phone 390x844 (toast DOM rect vs the
-course-name and BEST row bands derived from the same contract geometry
-`hud()` publishes, sampled 3x inside the hold, plus an on-screen guard
-against the vacuous off-screen pass). Measured: desktop toast y 260..287
-with 80px of air over the rows; phone y 211..254. `--mutate-toast` folds
-the seat back to the shared 8rem dock and demands RED — it delivered:
-10 FAILs (desktop y 128..155 inside the course band; phone y 128..188
-inside both), tree restored clean by mutateguard.
+**The fix (`scene.js`, `nodes.js`):** cloned stoneD tiled at masonry scale
+on nine architecture surfaces, each tagged `stoneTile`; towerBase carries
+`pitch: 0.22` so the arrival frame answers its own caption — meshed gears
+against tiled stone. **The gate (`index.jsx` + `mystviewcheck.mjs`):** a
+`stoneTiles()` census hook and a tiling law (every tagged surface wears
+repeat ≥ 2, census of nine) — proved red by hand before the fix (0 tiled
+surfaces, 131/132), green after (132/132). `mystcheck` 1249/0. Before/
+after arrival pairs at 1280×720 for all three rooms.
 
-Gates: full check 880 pass / 0 fail; `--skip-browser` 711/0; eslint
-clean; the three scoped lint gates 0 errors; build green; `static` green
-on CI. Live: https://jalfern.com/retrogames/comet-drift-hd — deployed
-chunk `CometDriftHD-BSor6Lkh.js` carries `mini.y+mini.h+8` and
-`translate:"none"`. The README's last OPEN Honest-gaps bullet is CLOSED.
+Ruled out on this leg, not gaps: the audio (every action synthesized in
+`sound.js`); the puzzle clues (all solvable from the frame); the phone pad
+(it renders per #10658 — an earlier probe's selector missed it); the
+swiftshader frame rates (a CPU rasterizer, not a phone's GPU); the QR
+panel in an early shot (probe misfire).
 
-No polish pass filed: COMET DRIFT HD already carries 8 closed QA polish
-passes + 2 art & fidelity passes + 22 scout rounds, and this session
-closed its last OPEN README gap — nothing specific remains to list for a
-new pass (lane c's TEMPEST precedent). #8624 (crest-cam) stays open
-waiting-jon, untouched per rule 6.
+## Harness lessons (this session)
 
-## Merge notes for the next lane
+- `scene.js` cannot be imported in node (TX textures build canvases at
+  module load), so texture laws cannot be pure-node source pins — extend
+  the browser probe instead; `lum`'s render path already had full closure
+  access, and the census hook cost ten lines.
+- A luminance gate cannot see grain: `mystviewcheck` was 131/131 green
+  while the smear shipped. Measure the property you are fixing (edge
+  energy / repeat census), not a proxy.
+- `goto()` does not update the caption — expected hook behavior, not a
+  bug; don't chase it.
+- Node `pitch` is a supported schema field (one node already used
+  `-0.55`); positive pitch looks up. A renamed local (`back` → `hallBack`)
+  caught a redeclaration via the probe's pageerror watcher — keep those
+  watchers on every leg.
+- CI `static` took 33 m on a loaded runner (~150 serial steps) — past
+  forge-merge's wait window twice. A dispatch-run static is advisory
+  (#11226) and can never answer the gate; the PR's own pull_request suite
+  must report. When static passes, re-run forge-merge — never merge by any
+  other form. A dropped pull_request event re-attaches via
+  `gh workflow run ci.yml --ref <branch> -f pr=<n>` (#7267).
 
-CI `static` took ~27 min on this PR (normal: 1–2 min) because the
-"Touched-game mutant legs" step runs the FULL cometdrifthdcheck — browser
-legs included — with the mutant planted. It is not stuck; forge-merge
-waits correctly. Do NOT pipe forge-merge output through `tail` (buffering
-hides progress through the whole wait — write to a log file and read the
-tail after). The advisory `smoke` job failed on `/bards-tale pad is on
-screen` — ambient flake (passed on both neighboring branches), unrelated,
-never blocking; rule 3 says move on.
+## Open questions for Jon
 
-The first forge-merge run was killed by its own background timeout at
-25 min and a second invocation raced the first's merge landing (PR went
-MERGED at 19:29Z while merge3 correctly refused to double-merge). Before
-re-running forge-merge after a timeout, check `gh pr view <n> --json
-state` first — the merge may already have landed.
+None this session — no `waiting-jon` issues filed; no claims left held.
 
-The worktree `retrogames-forge-comet-toast` was removed after the merge
-(`git worktree remove` leaves stray `node_modules/.vite` cache — `rm -rf`
-the directory after); dev server stopped via `scripts/devstop.sh 5183`.
+**Next for slot a:** the ladder's next rung, whichever the picker answers.
+#11512 (SCOUT TEMPEST) belongs to lane c — do not touch. QBert's 3 scout
+gaps remain unowned but invisible to the picker — do not chase unless Jon
+steers.
 
-DEPTH: lane=e work=#11480 peak=217586 compactions=1
-
-## Next queued
-
-- The ladder's claimable rungs are empty for lane e right now: rung 3 is
-  QA-lane-owned, rung 4 parked, rung 5 squad-locked. Scout rotation is
-  the fallback: `node scripts/idle-kick.mjs --pending
-  /tmp/forge/scout-pending.json` (bare call answers stale). COMET DRIFT
-  HD is scout-saturated — prefer another title.
-- No WIP on this lane; no local branch left (forge-merge deleted
-  `forge/comet-toast`, remote gone).
-
-## Open questions
-
-- None — no waiting-jon issues filed this session.
+DEPTH: lane=a work=#11573 peak=82001 compactions=3
