@@ -1,96 +1,111 @@
-forge lane c — 2026-12-25 session (01:19Z start, 3h box; slot c)
-DEPTH: lane=c work=#11316 peak=216937 compactions=2
+# forge lane e — 2026-12-25/26 session (02:16Z start, 3h box; slot e / issue #11324 EXCITEBIKE polish pass)
 
-## What shipped
+**Goal:** #11324 — QA polish pass on the #11316 vocabulary kinds
+(WALL/FIRE/SLICK): five feel-and-tell items in player order.
 
-**EXCITEBIKE #11316 — the design bay's WALL, FIRE and SLICK (PR #11322,
-`5dd9272`).** The bay speaks nine obstacles now (was six: RAMP STEP WHOOPS
-MUD WATER BOOST), each a real mechanic on laws the engine already had:
+**Status at box end: SHIPPED.** PR #11335 merged as `fee9034` on main
+(`scripts/forge-merge.sh`, cleanup complete, remote branch deleted).
+Issue #11324 closed by the PR, label `building` → `shipped`. Prod poll
+confirmed the deployed chunk `Excitebike-Bq4TYdzt.js` carries the new
+marker `rgba(255,179,71,0.45)` (absent pre-merge — verified against
+`fee9034~1`).
 
-- **WALL** — geometry stamp: 48 px face over 22 px (slope 2.18), 6 px crest,
-  butte back (−0.46, gentler than RAMP's proven −0.55 landing slope — a cliff
-  back endos every climb, the harness caught exactly that). The existing
-  `wallClip: 7` slam law is the mechanic (fast climb → knock-back, speed
-  decides survive vs wipeout); a running hop clears the crest; rivals crawl
-  at their 3.2 floor. Two laws the proof runs forced: the **creep backstop**
-  (slope > 1.86 won't hold a bike under 0.55 — knocked off, crashed `'wall'`,
-  nose reset to the landing slope or the landing law endos the knock-back
-  itself in the same tick) and the planner's **wallAhead sweep** (the #2391
-  delayed-takeoff sweep extended to wall-like faces — a grounded bike cannot
-  stay level on a 2.18 face, the pitch law noses it into the base, so the
-  rollout learns the hop launch point instead of weak-hopping forever).
-- **FIRE** — band: `fireHeat` 1.1/tick bakes the existing heat ledger +
-  `fireDrag` 0.015 at the wheels. Boil at 100 and the boosts' cooling are the
-  existing answers; a speed crossing never boils (rig-proved). Rivals −0.9.
-- **SLICK** — band: brake ×0.3, line steer ×0.35 grounded, deterministic (the
-  sim's byte-pin law). Rivals −0.5.
-- Bay: WALL paints as a stone face with brick seams + bright crest cap
-  (`WALL_BODY` shared by painter and compiler — the splice tail stays dirt),
-  fire as two-tone tongues over a scorched lip, slick as an oily sheen;
-  placement voices for all three. The tool strip steps down again at 15
-  labels (5 px / 3 px gutter) — the #2651 6 px step pushed NAME/SAVE/EXIT
-  off-canvas, and EXIT is the way out.
+## What shipped (one commit `c742768` + one `70a24fc`, game code only)
 
-Proof: excitecheck **541/541** (+32 VOCAB: compiler geometry, fire
-bake/drag rigs, never-fatal crossing, slick bite deltas as rig-to-rig
-difference, wall slam + creep, rival taxes on the flat base segment,
-codec/audit/fitsAt grammar, the autopilot riding a three-kind draft on the
-TRANSIENT seat, painter + strip source pins) and `--mutate` **614/614** —
-four new mutants, all caught. Live drive in real pixels, zero console
-errors: stone face + knock-back on charge, HEAT gauge climbing inside the
-flames, the sheen, the full 15-tool strip, the bay with all three placed.
-Shipped-six byte-pins hold (creep fires only above 1.86 — shipped terrain
-maxes 0.41, whoops 0.70; hoisted band read value-identical; codec filters by
-STAMP_KINDS). Vercel deploy success on the merge commit; production chunk
-`Excitebike-3JWePx7E.js` carries the vocab. Live at
-https://jalfern.com/retrogames/excitebike.
+All five items resolved; items 1-4 shipped as renderer-side code in
+`src/games/Excitebike/index.jsx`, item 5 diagnosed and filed separately
+per the issue's own escape clause ("No law changes expected — if a
+polish item wants one, it is its own issue").
 
-**Follow-up shipped same session: PR #11323** — exciteplay's two hardcoded
-strip walks recalibrated (TEST 6→9, LAP 7→10 with the grown kinds). The suite
-went red on calibration, not behaviour; the Node gate already pins strip
-order/length.
+- **Item 1 — WALL approach tell** (`sense()` + `drawTerrain` wall pass +
+  player block): while a WALL face is 6-150px ahead and the bike is
+  grounded and rolling — amber tint on the approached crest cap (steady),
+  two amber up-chevrons over the crest on the existing 8-tick blink (the
+  rival pre-tell's hazard vocabulary, `#ffb347`), and a one-shot scrape
+  noise as the face enters the window. Renderer-side flag `wallTellX`
+  re-arms only when the face is behind/cleared; shipped courses carry no
+  stamps so the byte-pins never see it.
+- **Item 2 — FIRE tell** (`music()`): engine note drops 8Hz + sizzles
+  (quiet noise every 6 ticks) inside the fire band; pre-boil tick from
+  heat 72 — quickens 40→12 ticks, climbs 660→~990Hz toward the boil at
+  100. Post-boil beep untouched.
+- **Item 3 — SLICK feel** (`music()` + player draw): tyre squeal
+  (1450Hz triangle wobbling on the tick, louder while brake/steer held)
+  on the sheen while rolling; oil-mist skid particles every 4 ticks; bike
+  wobbles on the tick **only while the rider strains** — visual only, gas-
+  only runs paint byte-identical pixels, zero sim randomness (determinism
+  is law; rivals lack `inBand`, so they are skipped).
+- **Item 4 — bay strip at phone width**: shot at 390×844 — the 5px
+  one-row strip fit but was the game's smallest type and read poorly.
+  Two-row lever taken: at 15 tools the strip is **two rows at 6px**
+  (the old 12-label size), 8 kinds + 7 verbs, 4px gutters. The #2651/
+  #1590 wrap pins and #2665 colour receipt untouched; the #2651 step-
+  down pin re-lined to the two-row law (excitecheck.mjs prose carries
+  the new law). Before/after shots in the PR thread.
+- **Item 5 — attract legibility: diagnosed, filed as #11334** (bug
+  label, unclaimed). The attract autopilot nose-dives into WALL designs
+  in 4 of 7 placements probed — the planner's air-branch rollout stops at
+  the FIRST touchdown, which on a wall crest is not the verdict: the
+  nose-high bike lands legal at pitch 0.68 (< 0.72), rolls off the crest
+  onto the -0.46 back slope, and the second landing's err > 0.72 →
+  `crash:backward`. Trace + repro in the issue. The issue also carries:
+  rival AI chain-wrecks at WALL@600 (no wall handling at all), and the
+  fire heat-climb is invisible in attract (HUD is `opacity-0` outside
+  play, index.jsx ~:1688).
 
-## What is playable now
+## Two planner experiments tried and REVERTED unshipped (do not re-try blind)
 
-EXCITEBIKE's design bay end to end with nine kinds: a designer can place a
-stone wall a rider must hop (or eat), a fire band that bakes the heat ledger
-with the boil as the honest consequence, and a slick patch that takes the
-bite off brake and steer. The autopilot rides a three-kind draft clean
-(~3000 ticks, win + clean receipts). All verified live this session.
+This session edited `planner.js` twice toward the #11334 fix — (a)
+all-lean-crash calmness tiebreak, (b) sweeping blind-rollout candidates
+to the first touchdown — neither fixed the traced crash and both risked
+the proven-run byte-pins (`plan({track:0})` replayed tick-for-tick).
+Both reverted via `git checkout --`; they are NOT on main. The issue
+names two candidate fix shapes (planner-side wall-zone rollout extension,
+or a crest-edge landing tolerance which is sim law and wants its own
+brief). If #11334 is picked up, start from the trace, not from these.
 
-## Open items
+## Verification performed (all green, gates re-run before merge)
 
-- **#11324** — `QA — EXCITEBIKE: polish pass` (feedback + game-queue), filed
-  post-ship, unheld: wall tell at speed, fire boil tell, slick mid-slide
-  tell, 5 px strip readability on phones, attract on a vocabulary design.
-- **#11229** stays lane d's (Viaduct slice). **#11273** stays mini's
-  (GrindCity building-qa; its worktree untouched here, as ordered).
-- Nothing waiting on Jon; no steer/halt questions filed this session.
+- `excitecheck` 541/541 (twice — after the tells, after the strip);
+  `npx eslint` clean on both touched files; `npm run build` ✓.
+- Driven for real in headless Chrome (real key events, seed via
+  `encodeCustom` → localStorage `excitebike.tracks.v1`): a WALL/FIRE/
+  SLICK design raced end-to-end — wall tell captured mid-blink on the
+  approach (x≈645), fire leg inside the band with the ledger climbing to
+  the boil (heat 103.7, OVERHEAT toast), slick leg with brake strain
+  (mist + wobble), bay re-shot at 390×844 + 1280×720. Zero pageerrors
+  on every leg. Probe scripts in the session scratch (prunes daily):
+  `tellprobe.mjs`, `stripshoot.mjs`, plus the crash traces
+  `vocab-probe2.mjs` / `trace1800.mjs` / `probe4.mjs` — evidence copied
+  into #11334's body, so nothing is lost to the prune.
 
-## Next session
+## Facts for the next session (cheap to re-derive, verified here)
 
-No held goal — walk the ladder at step 1. #11324 is the first unheld
-EXCITEBIKE item now; its items are feel-and-tell only, no law changes
-expected, and any item that wants one is its own issue.
+- Renderer state read every frame for tells: `gs.inBand` (player only),
+  `gs.heat`, `gs.hot`, `gs.tick`, `gs.v`, `gs.x`, `gs.air`, `keys`;
+  track data `tr.stamps` ([kind, wx0]) / `tr.bands`; `LAP` wrap math for
+  distance scans. `sense()`/`music()`/`rivalHum()` run per sim step
+  (index.jsx ~:1193); `drawScene()` owns the player draw.
+- The tell layer's renderer-side flags (`wallTell/wallTellX/wallTold/
+  boilTick/squealAt`) live in the component closure next to `noteAt/
+  heatBeep`; all deterministic off `gs.tick` — no sim state touched.
+- Music gate: `screen==='play' && !paused && !end && count===0 &&
+  crash===0`, cadence `gs.tick - noteAt < 3` return.
+- Editor blips at stamp-placement (index.jsx ~:1417) are unrelated to
+  race audio; the scrape tell is the first wall sound of a race.
 
-## Gotchas this session cost time on (so the next lane doesn't)
+## Open questions
 
-- `registerCustom` caps slots at `CUSTOM_MAX` (3) and returns −1 past it —
-  a rig that registers past the cap silently rides `track(-1)`, the roster
-  wrap. VOCAB-style rigs ride the **TRANSIENT seat**
-  (`setTestTrack`/`clearTestTrack`) or direct `buildTrack` objects.
-- Tool-strip label counts are load-bearing: exciteplay walks the strip with
-  hardcoded ArrowDown counts. Any vocabulary growth must recalibrate them
-  (or navigate by label) — the Node gate pins order/length, not the walks.
-- Prod bundle probes: game code lives in lazy chunks referenced **without**
-  the `assets/` prefix inside the entry (`Excitebike-<hash>.js`), and other
-  games can carry the same string literals (GrindCity has its own 'SLICK').
-  Probe with an Excitebike-unique literal (`#dfe3ea`) against the named
-  chunk, and follow redirects — `jalfern.com` is a redirect shell.
-- The bay's placed-stamp draft survives Escape out of a custom race
-  (`abandonToBay` loads the ridden design) — a live drive that stamps into
-  the bay gets `NO — IT MUST FIT` on overlap, which is the fit law working,
-  not a bug.
-- The compiler strips base cps inside ANY stamp span (bands included): a
-  band on the flat base segment 0-480 keeps terrain byte-identical, which is
-  why the rival-tax rigs seat there.
+None filed (no `waiting-jon` issues from this lane). #11334 is a filed
+bug, not a question — unclaimed, available on the ladder.
+
+## Next queued work
+
+Claim per the one ladder (`scripts/LANES.md:98`) — the picker decides,
+not this file. If EXCITEBIKE is still on the ladder, **#11334** (the
+attract wall crash) is the natural next target: the diagnosis and trace
+are done, and the fix is planner-side or a law brief.
+
+## DEPTH
+
+DEPTH: lane=e work=#11324 peak=216634 compactions=1
