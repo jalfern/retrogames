@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { SCREENS, INTERIORS, GRAPH, screenOf, isWall, COLS, ROWS } from '../src/games/Zelda/world.js'
-import { makeGame, step, stateHash, SWORD_DMG, SWORD_PLACES, RECORDER_PLACE, RAFT_PLACE, BOOMERANG_PLACE } from '../src/games/Zelda/sim.js'
+import { makeGame, step, stateHash, SWORD_DMG, SWORD_PLACES, RECORDER_PLACE, RAFT_PLACE, BOOMERANG_PLACE, LADDER_PLACE } from '../src/games/Zelda/sim.js'
 import { plan } from '../src/games/Zelda/planner.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -1229,6 +1229,114 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
         ok(idxSrc.includes('BOOMERANG_PLACE.scr === g.scr && !g.flags.boomerang'), 'the field draw waits for the untaken boomerang on D1')
         const vcSrc = readFileSync(join(HERE, '..', 'src', 'components', 'VirtualControls.jsx'), 'utf8')
         ok(vcSrc.includes('sixthAction'), 'VirtualControls carries the sixth-action slot')
+    }
+}
+
+// ---- 18. the ladder: the glade find, the crossing, and the prize (#11245) ----
+// Quest law (scout, #11245 gap 5): the ladder crosses gaps. This port's one
+// gap: the chasm glade on NORTHERN FLATS ('2,0') — a 2x2 grass pocket ringed
+// by chasm tiles (G) on the west and south and sealed by the screen's north
+// and east edge, holding the heart container the ladder buys (world.js +
+// README record the move). The find is fixed and walk-over on TEKTITE
+// FLATS' open field, one screen south; the crossing is opt-in for the player
+// only — the raft's sail law worn by a rift: enemies, shots and the planner
+// never cross, so the glade stays sealed for everything but Link.
+{
+    // (a) the find: step onto the placement tile and the ladder is taken
+    {
+        const s = makeGame()
+        s.trans = { t: 0, kind: 'wipe', to: LADDER_PLACE.scr, c: LADDER_PLACE.c, r: LADDER_PLACE.r, dir: 'down' }
+        const evs = []
+        for (let i = 0; i < 45; i++) evs.push(...step(s, {}))
+        ok(s.flags.ladder, 'walking onto the TEKTITE FLATS tile takes the ladder')
+        ok(evs.some((e) => e.e === 'give' && e.what === 'ladder'), 'the find pays a give/ladder event')
+        ok(s.gotWhat === 'ladder' && s.gotT > 0, 'the banner names the ladder (gotWhat), not the sword')
+    }
+
+    // (b) the wall: without the ladder the chasm is solid — the glade stays sealed
+    {
+        const s = makeGame()
+        s.trans = { t: 0, kind: 'wipe', to: '2,0', c: 14, r: 3, dir: 'up' }
+        for (let i = 0; i < 40; i++) step(s, {})
+        s.enemies = []; s.shots = []
+        ok(s.scr === '2,0', 'the test starts on NORTHERN FLATS, south of the glade')
+        for (let i = 0; i < 40; i++) step(s, { u: true })
+        const r = Math.floor((s.py + 10) / 16)
+        ok(r === 3, 'without the ladder, pushing north into the chasm goes nowhere — Link never stands in the rift')
+        ok(screenOf('2,0').rows[2][14] === 'G', 'the tile he is pushing against is chasm — the wall is real, not a stuck spawn')
+    }
+
+    // (c) the crossing: with the ladder the same push lands Link in the glade
+    {
+        const s = makeGame()
+        s.trans = { t: 0, kind: 'wipe', to: '2,0', c: 14, r: 3, dir: 'up' }
+        for (let i = 0; i < 40; i++) step(s, {})
+        s.enemies = []; s.shots = []
+        s.flags.ladder = true
+        const py0 = s.py
+        for (let i = 0; i < 30; i++) step(s, { u: true })
+        const c = Math.floor((s.px + 8) / 16); const r = Math.floor((s.py + 10) / 16)
+        ok(s.py < py0 - 16, 'with the ladder, the same push carries Link across the rift')
+        ok(r === 1 && screenOf('2,0').rows[r][c] === ',', "Link stands ON the glade's grass — the ladder is a step, not a walk-on-chasm glitch")
+    }
+
+    // (d) the sealed rule: with the ladder, enemies still cannot enter the
+    //     glade — solid() without sail keeps the chasm solid for them (the
+    //     sim's enemy AI, shots and spawn-slide all ask without the flag).
+    //     Link waits INSIDE the pocket so every chaser must cross to reach him.
+    {
+        const s = makeGame()
+        s.flags.ladder = true
+        s.trans = { t: 0, kind: 'wipe', to: '2,0', c: 14, r: 1, dir: 'up' }
+        for (let i = 0; i < 40; i++) step(s, {})
+        const scr = screenOf('2,0')
+        let rift = false
+        for (let i = 0; i < 300; i++) {
+            step(s, {})
+            for (const e of s.enemies) {
+                const c = Math.floor((e.x + 8) / 16); const r = Math.floor((e.y + 12) / 16)
+                if (r >= 0 && r < 11 && c >= 0 && c < 16 && scr.rows[r][c] === 'G') rift = true
+            }
+        }
+        ok(!rift, 'with the ladder, 300 ticks of enemy AI never put an enemy in the rift — only Link crosses')
+    }
+
+    // (e) the gate: the glade's heart container spawns on entry, is out of
+    //     reach on foot, and is the ladder's prize
+    {
+        const s = makeGame()
+        s.trans = { t: 0, kind: 'wipe', to: '2,0', c: 14, r: 3, dir: 'up' }
+        for (let i = 0; i < 40; i++) step(s, {})
+        s.enemies = []; s.shots = []
+        ok(s.items.some((i) => i.kind === 'container' && i.x === 14 * 16 && i.y === 1 * 16),
+            'entering NORTHERN FLATS spawns the heart container in the glade (14,1)')
+        for (let i = 0; i < 40; i++) step(s, { u: true })
+        ok(s.items.some((i) => i.kind === 'container'),
+            'without the ladder the chasm holds — Link never stands in the rift and the container waits')
+        s.flags.ladder = true
+        for (let i = 0; i < 30; i++) step(s, { u: true })
+        ok(!s.items.some((i) => i.kind === 'container'), 'with the ladder Link crosses and takes the container')
+        ok(s.maxHearts === 8 && s.hearts === 8 && s.flags.container['2,0'],
+            'the glade pays a heart container: +2 max hearts, full heal, one-time')
+    }
+
+    // (f) the determinism pin: the ladder joins the hash — two runs differing
+    //     only in the flag must not collide
+    {
+        const a = makeGame()
+        const b = makeGame(); b.flags.ladder = true
+        ok(stateHash(a) !== stateHash(b), 'the ladder flag hashes')
+    }
+
+    // (g) the world and the render — source pins (the sim cannot see the DOM)
+    {
+        ok(isWall('G', 'over'), "the chasm is an overworld wall — the planner's BFS never enters the glade")
+        const idxSrc = readFileSync(join(HERE, '..', 'src', 'games', 'Zelda', 'index.jsx'), 'utf8')
+        ok(idxSrc.includes('YOU GOT THE LADDER!'), 'the ladder pays the get-banner')
+        ok(idxSrc.includes('LADDER_PLACE.scr === g.scr && !g.flags.ladder'), 'the field draw waits for the untaken ladder on TEKTITE FLATS')
+        ok(idxSrc.includes("ch === 'G'"), 'the chasm renders as a rift with rock lips')
+        const simSrc = readFileSync(join(HERE, '..', 'src', 'games', 'Zelda', 'sim.js'), 'utf8')
+        ok(simSrc.includes('LADDER_PLACE'), 'the ladder has a fixed placement export')
     }
 }
 

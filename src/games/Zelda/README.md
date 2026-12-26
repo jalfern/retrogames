@@ -191,10 +191,11 @@ player-visible gaps; the top one was **built the same session**.
   zeldacheck §1b pins the mirror-pair contract for every overworld edge (A→B
   in direction d ⇒ B's opposite edge says `.to === A`) — the §1 span check
   alone could prove a return edge existed, never that it pointed back.
-- **No items beyond sword, bombs, keys, bow, arrows, candle, the recorder
-  and the raft and the boomerang.** No ladder; keys are the small key only
+- **No items beyond sword, bombs, keys, bow, arrows, candle, the recorder,
+  the raft, the boomerang and the ladder.** Keys are the small key only
   (#11282) — no big key, no master key, and Level 1's second hall is still
-  gated by the push-block switch alone.
+  gated by the push-block switch alone (both stay parked with Jon as
+  fidelity questions — the yield on #11245).
   - ~~Recorder (whirlwind warp).~~ — **CLOSED (#11245 gap 5):** the recorder
     exists. Port move: the original hides it in Level 4, which this port does
     not carry, so the graveyard's northeast field holds it — a fixed world
@@ -291,6 +292,25 @@ player-visible gaps; the top one was **built the same session**.
     arrow law — and one enemy is hit per flight. zeldacheck §17 pins the
     find, the one-in-flight rule, the stun freeze, the gel kill, the
     homing return and the hash.
+  - ~~No ladder.~~ — **CLOSED (#11245 gap 5):** the ladder exists. Port
+    move: the original's stepladder crosses gaps; this port's world has the
+    one gap — a chasm glade on NORTHERN FLATS ('2,0'): a 2x2 grass pocket
+    in the northeast corner, ringed by chasm tiles (`G`) on the west and
+    south and sealed by the screen's north and east edge, holding the heart
+    container the ladder buys (+2 max hearts, full heal, one-time — the
+    port's prize idiom for a locked glade, beside the candle's CAVE_HEART
+    and the raft's islet). The find is a fixed placement on TEKTITE FLATS'
+    open field (tile (12,7)), one screen south of the glade — a walk-over
+    take under the same law as the sword shrines, the recorder, the raft
+    and the boomerang, and the HUD slot chain gains it last. The crossing
+    is the raft's exact sail law worn by a rift: `solid()` takes the same
+    `sail` parameter and only the player's move path and knockback pass it,
+    so enemies, shots and the planner's BFS never cross (`G` joins
+    WALLS_OVER) and the glade stays sealed for everything but Link. No pad
+    action — the ladder is a step, not a throw. zeldacheck §18 pins the
+    find, the wall without the ladder, the crossing with it, the sealed
+    enemy rule, the glade gate (container spawns on entry, unreachable on
+    foot, taken by crossing), the hash and the banner/field/rift sources.
 - ~~No music.~~ — **CLOSED (#11245 gap 6):** two ORIGINAL beds composed for
   this build now play through AudioController's MUSIC table — a pastoral
   A-minor overworld wander (step 0.15) for the surface and the safe caves,

@@ -6,7 +6,7 @@ import { GAMES } from '../../config/games'
 import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
-import { makeGame, step, SWORD_PLACES, RECORDER_PLACE, RAFT_PLACE, BOOMERANG_PLACE } from './sim'
+import { makeGame, step, SWORD_PLACES, RECORDER_PLACE, RAFT_PLACE, BOOMERANG_PLACE, LADDER_PLACE } from './sim'
 import { makePlanner } from './planner'
 import { screenOf, at, TILE, COLS, ROWS } from './world'
 import { trackFor } from './music' // #11245 gap 6: the bed map — which original bed each screen kind deserves
@@ -180,6 +180,25 @@ function drawTile(ctx, ch, x, y, kind, t, c, r, scr, g) {
     if (ch === 'Y' && g && g.flags.burnt) {
         ctx.fillStyle = '#000'; ctx.fillRect(x + 3, y + 4, 10, 10)
         ctx.fillStyle = '#783818'; ctx.fillRect(x + 3, y + 5, 10, 2); ctx.fillRect(x + 4, y + 8, 8, 2); ctx.fillRect(x + 5, y + 11, 6, 2)
+    }
+    // #11245 gap 5: the chasm — the ladder's country. A rift in the ground:
+    // the grass gives way to a dark drop, with broken rock lips on every
+    // edge that faces non-rift ground (the screen edge counts as ground, so
+    // the rift reads as bounded). Original to this game; the palette stays
+    // inside the NES table's earth tones.
+    if (ch === 'G') {
+        const isGap = (cc, rr) => at(scr, cc, rr) === 'G'
+        ctx.fillStyle = '#000'; ctx.fillRect(x, y, TILE, TILE)
+        ctx.fillStyle = '#502008'
+        if (!isGap(c, r - 1)) ctx.fillRect(x, y, TILE, 3)
+        if (!isGap(c, r + 1)) ctx.fillRect(x, y + TILE - 3, TILE, 3)
+        if (!isGap(c - 1, r)) ctx.fillRect(x, y, 3, TILE)
+        if (!isGap(c + 1, r)) ctx.fillRect(x + TILE - 3, y, 3, TILE)
+        ctx.fillStyle = '#783818'
+        if (!isGap(c, r - 1)) { ctx.fillRect(x + 2, y + 3, 4, 2); ctx.fillRect(x + 9, y + 3, 4, 2) }
+        if (!isGap(c, r + 1)) { ctx.fillRect(x + 3, y + TILE - 5, 5, 2); ctx.fillRect(x + 10, y + TILE - 5, 3, 2) }
+        ctx.fillStyle = '#301808'
+        ctx.fillRect(x + 3, y + 6, 4, 2); ctx.fillRect(x + 9, y + 8, 4, 2); ctx.fillRect(x + 5, y + 11, 5, 2)
     }
     const w = NES[ch]
     if (w) {
@@ -865,6 +884,13 @@ function drawHud(ctx, s) {
         ctx.fillStyle = '#c88850'; ctx.fillRect(133, 49, 3, 8)
         ctx.fillStyle = '#f8d800'; ctx.fillRect(136, 50, 3, 6)
         ctx.fillStyle = '#f8f8f8'; ctx.fillText('BOOM', 144, 55)
+    } else if (s.flags.ladder) {
+        // #11245 gap 5: the ladder joins the slot chain after the boomerang —
+        // two rails with rungs, the same idiom the field draw wears. Original
+        // to this game.
+        ctx.fillStyle = '#a85000'; ctx.fillRect(133, 49, 2, 8); ctx.fillRect(138, 49, 2, 8)
+        ctx.fillStyle = '#c8a038'; ctx.fillRect(133, 51, 7, 1); ctx.fillRect(133, 54, 7, 1)
+        ctx.fillStyle = '#f8f8f8'; ctx.fillText('LADDER', 144, 55)
     } else {
         ctx.fillStyle = '#a0a0a0'; ctx.fillText('NO ITEMS', 134, 55)
     }
@@ -1037,6 +1063,15 @@ export default function Zelda() {
                 c.fillStyle = '#f8d800'; c.fillRect(ox - 2, oy - 1, 7, 3)       // the inner arm
                 if ((t >> 4) % 2 === 0) { c.fillStyle = '#f8f8f8'; c.fillRect(ox + 3, oy - 5, 2, 2) } // a glint
             }
+            // #11245 gap 5: the ladder waits on TEKTITE FLATS' open field — a
+            // small wooden ladder leaning on the grass, gone once the take
+            // lands. The same vocabulary the HUD slot wears.
+            if (LADDER_PLACE.scr === g.scr && !g.flags.ladder) {
+                const lx = LADDER_PLACE.c * TILE + 8; const ly = LADDER_PLACE.r * TILE + 8
+                c.fillStyle = '#a85000'; c.fillRect(lx - 5, ly - 6, 2, 13); c.fillRect(lx + 3, ly - 6, 2, 13) // the rails
+                c.fillStyle = '#c8a038'; c.fillRect(lx - 5, ly - 3, 10, 2); c.fillRect(lx - 5, ly + 2, 10, 2) // the rungs
+                if ((t >> 4) % 2 === 0) { c.fillStyle = '#f8f8f8'; c.fillRect(lx + 4, ly - 7, 2, 2) } // a glint
+            }
             for (const e of g.enemies) drawEnemy(c, e, t)
             for (const q of g.shots) drawShot(c, q)
             if (g.bomb) { c.fillStyle = t % 12 < 6 ? '#e8e8e8' : '#a0a0a0'; c.beginPath(); c.arc(g.bomb.x, g.bomb.y, 5, 0, 7); c.fill(); c.fillStyle = '#f85800'; c.fillRect(g.bomb.x - 1, g.bomb.y - 8, 2, 3) }
@@ -1071,8 +1106,8 @@ export default function Zelda() {
             }
             // #6946: the sword-get moment — a banner while the raise plays.
             // #11245: the bow-get moment banners the same way (gotWhat picks).
-            if (g.gotT > 0 && (g.flags.sword || g.flags.bow || g.flags.recorder || g.flags.raft || g.flags.boomerang)) {
-                const msg = g.gotWhat === 'bow' ? 'YOU GOT THE BOW!' : g.gotWhat === 'recorder' ? 'YOU GOT THE RECORDER!' : g.gotWhat === 'raft' ? 'YOU GOT THE RAFT!' : g.gotWhat === 'boomerang' ? 'YOU GOT THE BOOMERANG!' : 'YOU GOT THE SWORD!'
+            if (g.gotT > 0 && (g.flags.sword || g.flags.bow || g.flags.recorder || g.flags.raft || g.flags.boomerang || g.flags.ladder)) {
+                const msg = g.gotWhat === 'bow' ? 'YOU GOT THE BOW!' : g.gotWhat === 'recorder' ? 'YOU GOT THE RECORDER!' : g.gotWhat === 'raft' ? 'YOU GOT THE RAFT!' : g.gotWhat === 'boomerang' ? 'YOU GOT THE BOOMERANG!' : g.gotWhat === 'ladder' ? 'YOU GOT THE LADDER!' : 'YOU GOT THE SWORD!'
                 c.font = 'bold 9px monospace'; c.textAlign = 'center'
                 c.fillStyle = '#000'; c.fillText(msg, W / 2 + 1, 41)
                 c.fillStyle = (t >> 3) % 2 ? '#f8d800' : '#f8f8f8'; c.fillText(msg, W / 2, 40)
@@ -1153,7 +1188,7 @@ export default function Zelda() {
         window.__zeldaTest = { game: () => gameRef.current, screen: () => stateRef.current.screen, paused: () => pausedRef.current, keys, press: (k) => { keys[k] = true; setTimeout(() => { keys[k] = false }, 120) } }
         window.__zeldaTest.watching = () => watchingRef.current // #1637 WATCH probes
         window.__zeldaTest.watchSfx = watchSfxLog
-        window.__zeldaTest.probe = () => ({ tick: g.tick, px: g.px, py: g.py, scr: g.scr, screen: stateRef.current.screen, end: g.end, rupees: g.rupees, keys: g.keys, keyDoor: g.flags.keyDoor, bow: g.flags.bow, arrows: g.flags.arrows, candle: g.flags.candle, burnt: g.flags.burnt, recorder: g.flags.recorder, raft: g.flags.raft, boomerang: g.flags.boomerang, items: g.items.map((i) => i.kind), swings: g.ledger.swings, kills: Object.values(g.ledger.kills).reduce((n, v) => n + v, 0) }) // #11282: keys + the key door join the probe; #11245: the bow + arrows join; #11245: the candle + the burnt tree join; #11245: the raft joins; #11245: the boomerang joins
+        window.__zeldaTest.probe = () => ({ tick: g.tick, px: g.px, py: g.py, scr: g.scr, screen: stateRef.current.screen, end: g.end, rupees: g.rupees, keys: g.keys, keyDoor: g.flags.keyDoor, bow: g.flags.bow, arrows: g.flags.arrows, candle: g.flags.candle, burnt: g.flags.burnt, recorder: g.flags.recorder, raft: g.flags.raft, boomerang: g.flags.boomerang, ladder: g.flags.ladder, items: g.items.map((i) => i.kind), swings: g.ledger.swings, kills: Object.values(g.ledger.kills).reduce((n, v) => n + v, 0) }) // #11282: keys + the key door join the probe; #11245: the bow + arrows join; #11245: the candle + the burnt tree join; #11245: the raft joins; #11245: the boomerang joins; #11245 gap 5: the ladder joins
         window.__zeldaTest.demo = () => ({ tick: demoG.tick, scr: demoG.scr, end: demoG.end, px: demoG.px, py: demoG.py }) // #11245 gap 7: the attract demo's own clock
         // #1473: production-safe feedback state, every build. Zelda's sim (sim.js/
         // world.js) is audited zero-Math.random — every screen, enemy script and
