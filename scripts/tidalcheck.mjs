@@ -501,6 +501,10 @@ if (MUT) {
         // #10585 — the ring line dies: no collectible on the POINTS RUN, the
         // course rides race water again and the collect gates redden.
         ringoff: { from: 'if (gs.rings && gs.rings.length && (c.id === 0 || c.human)) {', to: 'if (false && gs.rings && gs.rings.length && (c.id === 0 || c.human)) {', note: 'the ring line dies — the POINTS RUN rides race water again (#10585)' },
+        // #11452 — the tow dies and the strips die: the wake water pulls
+        // nothing and the bay pays no sprint charge (§tow/§pads catch both).
+        towoff: { from: 'f.tow = Math.min(pull, TOW_CAP)', to: 'f.tow = 0', note: 'the wake pulls nothing — pack racing loses its tow (#11452)' },
+        padoff: { from: 'if (gs.pads && !c.airborne) {', to: 'if (false && gs.pads && !c.airborne) {', note: 'the boost strips die — the bay pays nothing (#11452)' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -519,7 +523,7 @@ const { makeGame, step, autoPad, attractPad, stateOf, stateHash, fieldRows, rank
     WALL_GRIND, SKIM_RATE, SQ_EASE_R, SQ_EASE_V, SQ_EASE_F,
     STAGE_R0, STAGE_R1, STAGE_UP, STAGE_X,
     DRIFT_W, DRIFT_R, DRIFT_K, DRIFT_B, CONV_R0, CONV_R1, CONV_K, CONV_B, JUMP_TH, JUMP_T, TT_COURSES,
-    V_MAX, V_BOOST, V_THRUST,
+    V_MAX, V_BOOST, V_THRUST, TOW_R, TOW_LAT, TOW_K, TOW_CAP, PAD_PAY, PAD_CD,
     HOP_VY, HOP_CD, readTrough, HOP_SEE, HOP_SEE_V, HOP_FAR, HOP_DIP, HOP_RISE, SERIES_TIERS } = await import('../src/games/TidalRush/sim.js')
 const { GP_RACES, GP_POINTS, SETTLE_CAP_S, CUT_RACE, seriesSeeds, seriesBays, createSeries, settleOrder, awardRace, recordRows, standingsTable, theCut, champion, seriesDone } = await import('../src/games/TidalRush/series.js')
 
@@ -608,15 +612,28 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
         h.crafts[0].top === 1 && e.crafts[0].top === 1 &&
         h.crafts[1].top > n.crafts[1].top && e.crafts[1].top > h.crafts[1].top &&
         h.crafts[1].skill === 1 && e.crafts[1].skill === 1 && e.crafts[2].skill > h.crafts[2].skill)
-    // pace: the same seed, the same parked hero — the expert field outruns the
-    // normal field over 30 s of world time (the cap is the law that differs)
+    // pace: the same seed, the same parked hero — the expert field crosses the
+    // line sooner over the whole race (the cap + skill are the law that
+    // differs). #11452 re-bless: the tow/pads made a 30 s position window
+    // noisy — the gap oscillates as crafts draft and strip-boost through the
+    // same water (measured: MAKO −8.1 m at 45 s, +5.1 m at 30 s, sign flips).
+    // The law now rides the finish clock: TUNDRA 85.47 → 79.92 s, field total
+    // 159.6 → 154.1 s. MAKO's 0.985 skill was already near the ceiling, so
+    // its own clock barely moves (74.17 → 74.15) — the field total is the
+    // robust surface, TUNDRA the per-hull proof.
     const parked = { throttle: 0, steer: 0, brake: false, a: false, b: false }
     const dn = makeGame(7)
     const de = makeGame(7, 'sunny', [], 2)
-    for (let i = 0; i < 60 * 30; i++) { step(dn, parked); step(de, parked) }
-    ok('tiers: the expert field outruns the normal field on the same seed',
-        de.crafts[1].progress - dn.crafts[1].progress > 5 && de.crafts[2].progress - dn.crafts[2].progress > 5,
-        `MAKO +${(de.crafts[1].progress - dn.crafts[1].progress).toFixed(1)} m, TUNDRA +${(de.crafts[2].progress - dn.crafts[2].progress).toFixed(1)} m`)
+    for (let i = 0; i < 60 * 150; i++) { step(dn, parked); step(de, parked) }
+    const tot = (g) => g.crafts[1].finishT + g.crafts[2].finishT
+    ok('tiers: the expert field crosses the line sooner than the normal field',
+        dn.crafts[1].finishT > 0 && dn.crafts[2].finishT > 0 &&
+        de.crafts[1].finishT > 0 && de.crafts[2].finishT > 0 &&
+        tot(dn) - tot(de) > 2,
+        `field ${tot(dn).toFixed(1)} s → ${tot(de).toFixed(1)} s`)
+    ok('tiers: the expert TUNDRA crosses at least 3 s sooner on the same seed',
+        dn.crafts[2].finishT - de.crafts[2].finishT > 3,
+        `TUNDRA ${dn.crafts[2].finishT.toFixed(2)} → ${de.crafts[2].finishT.toFixed(2)} s`)
     // and the tier rides setup, not the law: two normal fields driven the same
     // parked pads stay byte-identical (the hash never sees the tier field)
     const d1 = makeGame(7); const d2 = makeGame(7)
@@ -4130,16 +4147,17 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
             && timeToWater(g, c) === honestTau(g, c), `frontW=${fp.w}`)
     // (a3) rung 44 (#6892) — the DISEASE pin: the frozen-surface clock
     // underestimates crest airs. Measured fixture (census drive, fresh game):
-    // seed 42 / storm, tick 370, hull 1 airborne over a falling face —
-    // h = 0.302 m, the static quadratic reads 0.490 s, but the surface keeps
-    // dropping (surfVy = −2.22 m/s, rain = 1) and the honest clock reads
-    // 1.003 s. The margin must clear 0.4 s — the measured separation between
-    // the diseased and the honest clock on this fixture (+0.513 s). A static
-    // clock releases every armed pitch commit at its first evaluation:
-    // BACK FLIP +300 never pays (0 banked across 12 races × 3 hulls while
-    // flat spins paid 93).
+    // seed 42 / storm, tick 542, hull 1 airborne over a falling face —
+    // h = 0.264 m, the static quadratic reads 0.149 s, but the surface keeps
+    // dropping and the honest clock reads 0.688 s. The margin must clear 0.4 s
+    // — the measured separation between the diseased and the honest clock on
+    // this fixture (+0.539 s). A static clock releases every armed pitch
+    // commit at its first evaluation: BACK FLIP +300 never pays (0 banked
+    // across 12 races × 3 hulls while flat spins paid 93).
+    // Re-blessed for the tow/pad laws (#11452): the old tick-370 crest air
+    // compressed to +0.176 s once pads reshaped the race lines.
     const gD = makeGame(42, 'storm')
-    for (let t = 0; t < 370; t++) step(gD, autoPad(gD))
+    for (let t = 0; t < 542; t++) step(gD, autoPad(gD))
     const cD = gD.crafts[1]
     const surfD = gD.front
         ? mixHeight(cD.x, cD.z, gD.t, gD.seaCur, gD.seaTarget, frontW(cD.x, cD.z, gD.front))
@@ -5769,7 +5787,8 @@ console.log('\n24. the hull reflection (rung 9)')
     // sim legs — the ledger's raw material is the gate law itself
     for (const tc of TT_COURSES) {
         const g = makeGame(tc.seed, tc.bay, [1, 2])
-        const evs = run(g, 240).filter((e) => e.type === 'pass' && e.id === 0)
+        const all = run(g, 240)
+        const evs = all.filter((e) => e.type === 'pass' && e.id === 0)
         const secs = evs.map((e) => e.t * DT)
         ok(`TT splits (${tc.key}): passes carry integer ticks, the ledger's clock`,
             evs.length > 0 && evs.every((e) => Number.isInteger(e.t) && e.t > 0))
@@ -5778,9 +5797,18 @@ console.log('\n24. the hull reflection (rung 9)')
         ok(`TT splits (${tc.key}): every gate lands in the ledger across the laps`,
             new Set(evs.map((e) => e.i)).size === N_GATES)
         const fin = g.crafts[0].finishT
-        ok(`TT splits (${tc.key}): the last pass IS the clock — the line is a gate`,
-            Math.abs(secs[secs.length - 1] - fin) < 1e-6,
-            `last=${secs[secs.length - 1].toFixed(4)} fin=${fin.toFixed(4)}`)
+        // #11452 re-bless: the pads reshape the hero's line, so the final gate
+        // is not always PASSED — sunny's head now skips gate 9 on the last lap
+        // (measured: the miss @74.05 s stamps the clock, the last pass 70.75 s;
+        // storm/storm2 still cross on the pass). The law underneath is
+        // unchanged: the line IS a gate — the finish clock stamps at the FINAL
+        // gate's verdict, pass or miss alike (gates judge in index order, so
+        // the race's last gate event is always gate N_GATES−1's verdict).
+        const verdicts = all.filter((e) => (e.type === 'pass' || e.type === 'miss') && e.id === 0)
+        const lastV = verdicts[verdicts.length - 1]
+        ok(`TT splits (${tc.key}): the line is a gate — the final verdict IS the clock`,
+            lastV.i === N_GATES - 1 && Math.abs(lastV.t * DT - fin) < 1e-6,
+            `last=${lastV.type} g${lastV.i}@${(lastV.t * DT).toFixed(4)} fin=${fin.toFixed(4)}`)
     }
 }
 
@@ -6671,6 +6699,97 @@ console.log('\n24. the hull reflection (rung 9)')
     ok('#10585: six metres wide takes nothing', !r2.taken, `taken=${r2.taken}`)
     // the race keeps its water: a fresh game carries no collectibles
     ok('#10585: a fresh game carries no rings', makeGame(777, 'sunny').rings === null && stateOf(makeGame(777, 'sunny')).rings === 0)
+}
+
+// §tow + §pads — #11452: WR64's pack racing rides two water laws. THE TOW: a
+// hull sitting in a rival's wake (astern, inside the lateral band, on the
+// water) is pulled forward — real water movement, not contact relief (the
+// bump law keeps punishing the strike itself). THE STRIPS: the bay pays a
+// sprint charge per touch, every hull rides them, and the pad is WATER —
+// #10585's honesty carries over, a crest fly takes nothing. Both are pure
+// geometry: zero rng draws, the lockstep stream stands still.
+{
+    const NO = { throttle: 0, steer: 0, brake: false, a: false, b: false }
+    // -- tow --
+    // the centre-line pull is the closed form: K * (1 - lat/W) * (1 - fwd/2R)
+    const gs = makeGame(7)
+    const lead = gs.crafts[0], towed = gs.crafts[1]
+    lead.heading = 0; towed.heading = 0
+    lead.x = 100; lead.z = 100
+    towed.x = 100; towed.z = 90                       // 10 m dead astern
+    step(gs, NO)
+    const expect = TOW_K * (1 - 10 / (2 * TOW_R))
+    ok('#11452 tow: dead astern pulls the closed-form wake force',
+        Math.abs(towed.tow - expect) < 1e-9 && towed.tow > 0,
+        `tow=${towed.tow.toFixed(4)} expect=${expect.toFixed(4)}`)
+    // lateral out of the band takes nothing
+    const gs2 = makeGame(7)
+    gs2.crafts[0].heading = 0; gs2.crafts[1].heading = 0
+    gs2.crafts[0].x = 100; gs2.crafts[0].z = 100
+    gs2.crafts[1].x = 100 + TOW_LAT + 1; gs2.crafts[1].z = 90
+    step(gs2, NO)
+    ok('#11452 tow: out of the lateral band takes nothing', gs2.crafts[1].tow === 0, `tow=${gs2.crafts[1].tow}`)
+    // ahead of the leader takes nothing — the wake trails astern
+    const gs3 = makeGame(7)
+    gs3.crafts[0].heading = 0; gs3.crafts[1].heading = 0
+    gs3.crafts[0].x = 100; gs3.crafts[0].z = 90
+    gs3.crafts[1].x = 100; gs3.crafts[1].z = 100
+    step(gs3, NO)
+    ok('#11452 tow: ahead of the leader takes nothing', gs3.crafts[1].tow === 0, `tow=${gs3.crafts[1].tow}`)
+    // stacked wakes never runaway: two sources inside the band cap at TOW_CAP
+    const gs4 = makeGame(7)
+    for (const c of gs4.crafts) c.heading = 0
+    gs4.crafts[0].x = 100; gs4.crafts[0].z = 100
+    gs4.crafts[2].x = 100; gs4.crafts[2].z = 98
+    gs4.crafts[1].x = 100; gs4.crafts[1].z = 95.5    // astern of both
+    step(gs4, NO)
+    ok('#11452 tow: stacked wakes cap at the ceiling', gs4.crafts[1].tow === TOW_CAP, `tow=${gs4.crafts[1].tow}`)
+    // -- pads --
+    const gp = makeGame(7)
+    ok('#11452 pads: one strip per gate gap, armed and waiting',
+        gp.pads.length === gp.course.gates.length && gp.pads.every((p) => p.t === -99 && p.i >= 0),
+        `${gp.pads.length} strips`)
+    const pd = gp.pads[0]
+    const cp = gp.crafts[0]
+    cp.x = pd.x; cp.z = pd.z
+    cp.heading = Math.atan2(pd.tangent.x, pd.tangent.z)
+    const h0 = stateHash(gp)
+    step(gp, NO)
+    const padEv = gp.events.find((e) => e.type === 'pad')
+    // every payment rings an event — the game counter is the event count
+    // (a seated rival may pay the same strip; every hull rides, #11452)
+    const padEvs = gp.events.filter((e) => e.type === 'pad')
+    ok('#11452 pads: a touch pays the sprint charge and rings the hash',
+        cp.boost === PAD_PAY && cp.padsTaken === 1 &&
+        gp.padsTaken === padEvs.length && padEvs.length >= 1 &&
+        padEv && padEv.i === 0 && padEv.id === 0 && stateHash(gp) !== h0,
+        `boost=${cp.boost} evs=${padEvs.length}`)
+    // the strip is spent while it re-arms
+    const bt = cp.boost
+    step(gp, NO)
+    ok('#11452 pads: a spent strip pays nothing while it re-arms',
+        cp.boost === bt && cp.padsTaken === 1, `delta=${(cp.boost - bt).toFixed(3)}`)
+    // re-arm after PAD_CD and pay again
+    pd.t = gp.t - PAD_CD - 0.001
+    step(gp, NO)
+    ok('#11452 pads: the strip re-arms and pays again',
+        Math.abs(cp.boost - (bt + PAD_PAY)) < 1e-9 && cp.padsTaken === 2, `boost=${cp.boost.toFixed(3)}`)
+    // the pad is water: a crest fly over it takes nothing (#10585's honesty)
+    const ga = makeGame(7)
+    const pa = ga.pads[3]
+    const ca = ga.crafts[0]
+    ca.x = pa.x; ca.z = pa.z
+    ca.airborne = true; ca.y = 4; ca.vy = 2
+    step(ga, NO)
+    ok('#11452 pads: a crest fly over the strip takes nothing',
+        ca.padsTaken === 0 && ca.boost === 0, `taken=${ca.padsTaken}`)
+    // every hull rides them: the field's own race pays the bay
+    const gr = makeGame(7)
+    let t = 0
+    while (!gr.done && t < 60 * 120) { step(gr, autoPad(gr)); t++ }
+    ok('#11452 pads: the field rides the strips — a full race pays the bay',
+        gr.done && gr.padsTaken > 0,
+        `field=${gr.padsTaken} hulls=${gr.crafts.map((c) => c.padsTaken).join('/')}`)
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)
