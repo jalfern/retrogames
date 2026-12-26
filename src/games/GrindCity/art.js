@@ -2268,9 +2268,17 @@ export function buildSky(scene) {
     paintHorizon(hcv)
     const htex = new THREE.CanvasTexture(hcv)
     htex.colorSpace = THREE.SRGBColorSpace
+    // #11332 — the band is a BACKDROP, not a wall: BackSide, so the far arc
+    // paints the city in every direction a ray crosses it and the NEAR arc
+    // never does. The world grew east past the band's own radius (the
+    // terminal's seat stands at x 252, the band's wall at x 250), and a
+    // DoubleSide band put its near face between an east park's lens and its
+    // park — the slab that hid the terminal's first five seconds. Inside the
+    // radius the draw is byte-identical (inner faces were back faces all
+    // along); outside it, the slab is culled and the far silhouette reads.
     const horizon = new THREE.Mesh(
         new THREE.CylinderGeometry(HORIZON_R, HORIZON_R, HORIZON_H, 72, 1, true),
-        new THREE.MeshBasicMaterial({ map: htex, transparent: true, fog: false, depthWrite: false, side: THREE.DoubleSide })
+        new THREE.MeshBasicMaterial({ map: htex, transparent: true, fog: false, depthWrite: false, side: THREE.BackSide })
     )
     horizon.position.y = HORIZON_H / 2 - 4   // base −4 (the floor hides it), crest 42
     scene.add(horizon)

@@ -377,6 +377,19 @@ export function slopeAt(ground, x) {
     return (b - a) / 12
 }
 
+// #11316/#11334: a wall-like face AHEAD — an 8px window rising more than 8px
+// (slope > 1, a geometry no shipped course carries; measured max window rise
+// 5.51 across all six tracks, full length + seam). Returns the distance to
+// the nearest such face within `span` px, or -1. The planner reads it across
+// 400px to stretch the horizon past the face; the rival league reads it
+// across its launch band (#11348) — one law, two horizons.
+export function wallFaceAhead(ground, x, span = 400) {
+    for (let d = 8; d < span; d += 4) {
+        if (groundY(ground, x + d + 4) - groundY(ground, x + d - 4) > 8) return d
+    }
+    return -1
+}
+
 // the feature band covering x, or null. x is 0..LAP.
 export function featureAt(track, x) {
     if (x >= LAP) x %= LAP

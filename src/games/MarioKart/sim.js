@@ -6,7 +6,7 @@
 // can race the whole 5-lap GP in Node and how the attract demo is an
 // honest replay instead of theatre.
 
-import { TRACK, BOOSTS, BOXES, SLICKS, CHECKPOINTS, surfaceAt, TX, TY } from './track.js'
+import { MARIO, TX, TY } from './track.js'
 
 export const LAPS = 5
 
@@ -89,10 +89,10 @@ const KART_DEFS = [
 
 const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a }
 
-function mkKart(def, row) {
+function mkKart(def, row, trk) {
     const back = (row + 1) * 118
-    const i = Math.round(T.N - back / TRACK.pts[0].d) % T.N
-    const p = TRACK.pts[i]
+    const i = Math.round(trk.N - back / trk.pts[0].d) % trk.N
+    const p = trk.pts[i]
     const side = row % 2 ? 1 : -1
     const lat = side * 85
     return {
@@ -107,8 +107,6 @@ function mkKart(def, row) {
     }
 }
 
-const T = TRACK
-
 // Engine classes (#11165 item 2): the original's 50/100/150cc scale
 // EVERY kart's road top speed and acceleration — same track, same items,
 // same rules, different pace. Index 1 (100cc) holds the values this game
@@ -121,31 +119,37 @@ export const CCS = [
     { name: '150cc', top: 10.4, acc: 0.086 },
 ]
 
-export function makeGame(cc = 1) {
+// The course rides in the game state (#11343): makeGame() defaults to MARIO
+// CIRCUIT — the proven circuit every pinned stream was raced on — and a race
+// on DONUT PLAINS 1 passes the course in. Nothing below reads a module-level
+// track any more: every track question goes through g.trk, so two games on
+// two courses can never see each other's asphalt.
+export function makeGame(cc = 1, course = MARIO) {
     return {
         tick: 0, phase: 'count', count: CFG.count, cc,
+        trk: course,
         // the player starts LAST (row 4); the whole race is the overtake
-        karts: KART_DEFS.map((d, i) => mkKart(d, d.isPlayer ? 4 : i - 1)),
+        karts: KART_DEFS.map((d, i) => mkKart(d, d.isPlayer ? 4 : i - 1, course)),
         shells: [], bananas: [],
-        boxes: BOXES.map((b, i) => ({ ...b, id: i, taken: 0 })),
+        boxes: course.BOXES.map((b, i) => ({ ...b, id: i, taken: 0 })),
         events: [], end: null,
         rocket: false,
     }
 }
 
-export function progress(k) {
+export function progress(k, trk) {
     // #11184: a kart that has crossed the start line but not yet banked a lap
     // (every race's first crossing, and any infield cut) ranks as a lap+1
     // fraction — ORDERING ONLY. The bank gate in checkpoints() still decides
     // laps and the finish; this keeps the place chip monotonic with race
     // order instead of inverting it for the whole first lap.
     const lap = k.crossed ? k.lap + 1 : k.lap
-    return lap * T.len + (k.finished ? T.len : T.pts[k.idx].s)
+    return lap * trk.len + (k.finished ? trk.len : trk.pts[k.idx].s)
 }
 
 function rank(g) {
     // finished karts rank by who finished FIRST; still running by progress
-    const score = (k) => (k.finished ? 1e12 - k.finishT : progress(k))
+    const score = (k) => (k.finished ? 1e12 - k.finishT : progress(k, g.trk))
     const order = [...g.karts].sort((a, b) => score(b) - score(a))
     order.forEach((k, i) => { k.place = i + 1 })
 }
@@ -154,12 +158,12 @@ function rank(g) {
 // nearest unfinished rival whose progress beats the shooter's. Nobody ahead
 // (the leader fires): null, and the missile rides straight like the green one.
 function aheadKart(g, k) {
-    const mine = progress(k)
+    const mine = progress(k, g.trk)
     let best = null
     for (const o of g.karts) {
         if (o === k || o.finished) continue
-        const p = progress(o)
-        if (p > mine && (!best || p < progress(best))) best = o
+        const p = progress(o, g.trk)
+        if (p > mine && (!best || p < progress(best, g.trk))) best = o
     }
     return best
 }
@@ -253,7 +257,7 @@ function drive(g, k, inp) {
         k.a += 0.34
         k.v *= 0.975
     } else {
-        const surf = surfaceAt(k.x, k.y, k.hint)
+        const surf = g.trk.surfaceAt(k.x, k.y, k.hint)
         k.hint = surf.i; k.idx = surf.i
         k.offroad = surf.surf === 'grass' || surf.surf === 'kerb'
         // the star's off-course law (#11179): the grass ends the window
@@ -316,11 +320,11 @@ function drive(g, k, inp) {
             k.driftT = 0
             k.a += k.steerVis * CFG.steer * grip
         }
-        const s2 = surfaceAt(k.x, k.y, k.hint)
+        const s2 = g.trk.surfaceAt(k.x, k.y, k.hint)
         if (s2.surf === 'wall') {
             // clamp EVERY tick — a one-shot clamp let karts sail through
             // the barrier between bump cooldowns on the old build
-            const p = T.pts[s2.i]
+            const p = g.trk.pts[s2.i]
             const side = Math.sign(s2.lat)
             k.x = p.x + Math.cos(p.a + Math.PI / 2) * side * CFG.wallLimit
             k.y = p.y + Math.sin(p.a + Math.PI / 2) * side * CFG.wallLimit
@@ -352,8 +356,8 @@ function drive(g, k, inp) {
 
 function dashPanels(g, k) {
     if (k.finished || k.v < 1) return
-    const s = T.pts[k.idx].s
-    for (const b of BOOSTS) {
+    const s = g.trk.pts[k.idx].s
+    for (const b of g.trk.BOOSTS) {
         if (s > b.s0 && s < b.s1) {
             if (k.boostT < 40) { k.boostT = Math.max(k.boostT, 55); g.events.push({ e: 'dash', who: k.name }) }
         }
@@ -362,6 +366,8 @@ function dashPanels(g, k) {
 
 function checkpoints(g, k, prevS) {
     if (k.finished || prevS === undefined) return
+    const T = g.trk
+    const CHECKPOINTS = T.CHECKPOINTS
     const s = T.pts[k.idx].s
     const wrapped = prevS > T.len * 0.7 && s < T.len * 0.3
     if (!wrapped) {
@@ -418,7 +424,7 @@ function slicks(g, k) {
     if (k.finished || k.v <= 1) return
     if (k.spinT > 0 || k.starT > 0 || k.featherT > 0) return
     if (k.slickCd > 0) return
-    for (const s of SLICKS) {
+    for (const s of g.trk.SLICKS) {
         if (Math.hypot(k.x - s.x, k.y - s.y) < s.r) {
             k.slickCd = CFG.slickCd
             spin(k, g, 'slick', null)
@@ -430,6 +436,7 @@ function slicks(g, k) {
 function cpuInput(g, k) {
     const inp = { u: true, d: false, l: false, r: false, drift: false, item: false }
     if (g.phase !== 'race') return inp
+    const T = g.trk
     const look = 4 + Math.round(k.v * 2.6)
     const t = T.pts[(k.idx + look) % T.N]
     const kmax = T.aheadK((k.idx + look) % T.N, look + 6)
@@ -469,7 +476,7 @@ function cpuInput(g, k) {
             // reach law; the homing does the aiming (#11170).
             for (const o of g.karts) {
                 if (o === k || o.finished) continue
-                if (progress(o) > progress(k) && Math.hypot(o.x - k.x, o.y - k.y) < 1000) { inp.item = true; break }
+                if (progress(o, g.trk) > progress(k, g.trk) && Math.hypot(o.x - k.x, o.y - k.y) < 1000) { inp.item = true; break }
             }
         } else if (k.item === 'star') {
             // the star needs no aim — it is a shield and a club. Spend it
@@ -509,7 +516,7 @@ function shellsStep(g) {
         s.x += Math.cos(s.a) * s.v
         s.y += Math.sin(s.a) * s.v
         s.life--
-        const near = surfaceAt(s.x, s.y, -1)
+        const near = g.trk.surfaceAt(s.x, s.y, -1)
         if (near.surf === 'wall') s.life = 0
         for (const k of g.karts) {
             // the star aura (#11179): ordnance simply cannot touch the
@@ -614,7 +621,7 @@ export function step(g, inp) {
     }
     for (const k of g.karts) {
         checkpoints(g, k, k.lastS)
-        k.lastS = T.pts[k.idx].s
+        k.lastS = g.trk.pts[k.idx].s
         dashPanels(g, k)
         boxes(g, k)
         slicks(g, k)

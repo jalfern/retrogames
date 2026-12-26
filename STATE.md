@@ -1,96 +1,103 @@
-forge lane c — 2026-12-25 session (01:19Z start, 3h box; slot c)
-DEPTH: lane=c work=#11316 peak=216937 compactions=2
+# forge lane b — 2026-12-25 session (19:25 local start, 3h box; M3 Studio 2 / slot b)
 
-## What shipped
+**Goal:** #11330 — GRIND CITY: the Commons worth skating (Jon 2026-12-25
+item 3): one big thing to ride from the drop-in, a line to it, grinds and
+jumps along the way, readable surrounds, before/after pictures.
 
-**EXCITEBIKE #11316 — the design bay's WALL, FIRE and SLICK (PR #11322,
-`5dd9272`).** The bay speaks nine obstacles now (was six: RAMP STEP WHOOPS
-MUD WATER BOOST), each a real mechanic on laws the engine already had:
+**Status at box end: SHIPPED.** PR #11359 merged as `519dc55` on main
+(`scripts/forge-merge.sh`; `static` green, advisory ignored). Issue #11330
+closed and relabeled `shipped`. Production deploy success; the line lives at
+/retrogames/grind-city (`?seed=42&stage=10` is the director's look).
 
-- **WALL** — geometry stamp: 48 px face over 22 px (slope 2.18), 6 px crest,
-  butte back (−0.46, gentler than RAMP's proven −0.55 landing slope — a cliff
-  back endos every climb, the harness caught exactly that). The existing
-  `wallClip: 7` slam law is the mechanic (fast climb → knock-back, speed
-  decides survive vs wipeout); a running hop clears the crest; rivals crawl
-  at their 3.2 floor. Two laws the proof runs forced: the **creep backstop**
-  (slope > 1.86 won't hold a bike under 0.55 — knocked off, crashed `'wall'`,
-  nose reset to the landing slope or the landing law endos the knock-back
-  itself in the same tick) and the planner's **wallAhead sweep** (the #2391
-  delayed-takeoff sweep extended to wall-like faces — a grounded bike cannot
-  stay level on a 2.18 face, the pitch law noses it into the base, so the
-  rollout learns the hop launch point instead of weak-hopping forever).
-- **FIRE** — band: `fireHeat` 1.1/tick bakes the existing heat ledger +
-  `fireDrag` 0.015 at the wheels. Boil at 100 and the boosts' cooling are the
-  existing answers; a speed crossing never boils (rig-proved). Rivals −0.9.
-- **SLICK** — band: brake ×0.3, line steer ×0.35 grounded, deterministic (the
-  sim's byte-pin law). Rivals −0.5.
-- Bay: WALL paints as a stone face with brick seams + bright crest cap
-  (`WALL_BODY` shared by painter and compiler — the splice tail stays dirt),
-  fire as two-tone tongues over a scorched lip, slick as an oily sheen;
-  placement voices for all three. The tool strip steps down again at 15
-  labels (5 px / 3 px gutter) — the #2651 6 px step pushed NAME/SAVE/EXIT
-  off-canvas, and EXIT is the way out.
+## What shipped (one commit: `1eb319e` → squash `519dc55`)
 
-Proof: excitecheck **541/541** (+32 VOCAB: compiler geometry, fire
-bake/drag rigs, never-fatal crossing, slick bite deltas as rig-to-rig
-difference, wall slam + creep, rival taxes on the flat base segment,
-codec/audit/fitsAt grammar, the autopilot riding a three-kind draft on the
-TRANSIENT seat, painter + strip source pins) and `--mutate` **614/614** —
-four new mutants, all caught. Live drive in real pixels, zero console
-errors: stone face + knock-back on charge, HEAT gauge climbing inside the
-flames, the sheen, the full 15-tool strip, the bay with all three placed.
-Shipped-six byte-pins hold (creep fires only above 1.86 — shipped terrain
-maxes 0.41, whoops 0.70; hoisted band read value-identical; codec filters by
-STAMP_KINDS). Vercel deploy success on the merge commit; production chunk
-`Excitebike-3JWePx7E.js` carries the vocab. Live at
-https://jalfern.com/retrogames/excitebike.
+- **ROLLERS4 (park.js)** — three pumpable rollers on the seat's own axis
+  (x = 158, z = −4 / 6.5 / 17), the berm's own rounded law at the line's
+  scale (h 0.75, crests kissing at z 1.25 and 11.75), purely additive in
+  `park4Height`. BERM4 / KICKER4 / LEDGE4 / GARDEN4 stay byte-identical:
+  the chain is BUILT ON the frozen v5 seat axis (straight +z from the seat,
+  cresting the berm's west flank), so the frozen run rides it without
+  re-recording any steel. The berm's rise-and-fall stops being a warm-up and
+  becomes the head of a chain: **seat → berm → rollers → the esplanade's
+  step**, one line from the drop-in to the district's steel.
+- **v5c (grindbaseline-streams.mjs)** — v5 plus its frozen 60-tick cruise
+  tail (820 chars), so the commons run ends ON the esplanade's south lip.
+  The commons baseline entry re-cuts to it (#8294): ticks 820, markFrom 340
+  kept — the mark window now seats ~7 of its 12 frames ON the rollers and
+  closes on the lip's air.
+- **The kit law grew a chain clause (grindcheck.mjs)** — #8727's kit filter
+  enumerated every ridden surface; the rollers join it (ellipses inflated
+  +1 m: prop footprint + rider half-width + slack). Three anchors moved off
+  the chain (west oak 157→163, west lamp 156→154, east bed 160,14→162,15)
+  and the played band wears dressing of its own: hedge row on the west
+  flank, bed + bench at the chain's head where the berm's fall hands over,
+  bed + hedge on the east flank. 38 anchors, 0 bad.
+- **No new steel, no new park, clock unchanged** (#11233 stands): a cruising
+  rider on flat lawn never catches a straight rail and rounded crowns take
+  no straight steel honestly — the grinds and jumps are the chain's own plus
+  KICKER4's lane and the esplanade's lip. Objectives stay `rev3,switch3,grab2`;
+  the chain asks speed and line, never the countdown.
+- Engine notes in the game's README; look pictures in `docs/art/grind-city/`
+  (`before/after-commons-line-desktop.png`).
 
-**Follow-up shipped same session: PR #11323** — exciteplay's two hardcoded
-strip walks recalibrated (TEST 6→9, LAP 7→10 with the grown kinds). The suite
-went red on calibration, not behaviour; the Node gate already pins strip
-order/length.
+## Verification
 
-## What is playable now
+- `grindcheck` ALL GREEN including the kit-law chain row (38 anchors, 0
+  bad); `scorecheck`, `gcwearcheck`, `grindcamcheck`, `grindbaselinecheck`
+  green — the re-cut commons run records and replays deterministically on
+  v5c (two full browser sessions).
+- Headless trace against the shipped sim (seed 7): the 6.5 m/s cruise
+  carries all three rollers (min v 5.95 over the chain, no stall, no bail);
+  crests roll rather than air (zero grade at the apex), so the chain's air
+  is the lip — launch tick 767 (z 42.6), land 791 (z 45.3).
+- `railmanualcheck`'s dead-end census is red on main BEFORE this slice
+  (quarantined under #7803 — park growth owns the linking work); nightly
+  skips it, `static` never runs it, this slice touches no rail.
 
-EXCITEBIKE's design bay end to end with nine kinds: a designer can place a
-stone wall a rider must hop (or eat), a fire band that bakes the heat ledger
-with the boil as the honest consequence, and a slick patch that takes the
-bite off brake and steer. The autopilot rides a three-kind draft clean
-(~3000 ticks, win + clean receipts). All verified live this session.
+## Probes that got it there (scratch /tmp/forge/scratch/b/20261225-192555/)
 
-## Open items
+`trace-commons.mjs` (headless sim trace: launch/land ticks, min-v over the
+chain, mark-window seating), `verify-kit.mjs` (standalone kit-filter check —
+rerun after any anchor move). Screenshot recipe: `node scripts/shot.mjs
+--url ".../grind-city?seed=42&stage=10" --eval "window.__game.reset();
+window.__game.release()" --settle 4000` — release() or the world freezes
+(#7780).
 
-- **#11324** — `QA — EXCITEBIKE: polish pass` (feedback + game-queue), filed
-  post-ship, unheld: wall tell at speed, fire boil tell, slick mid-slide
-  tell, 5 px strip readability on phones, attract on a vocabulary design.
-- **#11229** stays lane d's (Viaduct slice). **#11273** stays mini's
-  (GrindCity building-qa; its worktree untouched here, as ordered).
-- Nothing waiting on Jon; no steer/halt questions filed this session.
+## Harness notes (two real lessons)
 
-## Next session
+- **The squad label belongs on the PR, not just the issue.** #11330 carries
+  `squad:grind-city`, but PR #11359 was filed without it, so forge-merge's
+  criticgate SKIPped the slice review ("not a squad slice"). The slice
+  merged on green `static` with all game checks green, but the critic never
+  read it. Next squad PR: file with `--label squad:<game>` (or label it
+  before the merge gate runs) so criticgate gates it.
+- The v5c insert clobbered the v5 stream line mid-session (crashed
+  grindcamcheck + grindbaselinecheck on the undefined stream); restored
+  byte-identical from git. In `grindbaseline-streams.mjs`: insert AFTER the
+  anchor line, then verify with `git diff` + a length check before running
+  the gates.
 
-No held goal — walk the ladder at step 1. #11324 is the first unheld
-EXCITEBIKE item now; its items are feel-and-tell only, no law changes
-expected, and any item that wants one is its own issue.
+## Open questions
 
-## Gotchas this session cost time on (so the next lane doesn't)
+- None filed this session (no `waiting-jon` issues).
 
-- `registerCustom` caps slots at `CUSTOM_MAX` (3) and returns −1 past it —
-  a rig that registers past the cap silently rides `track(-1)`, the roster
-  wrap. VOCAB-style rigs ride the **TRANSIENT seat**
-  (`setTestTrack`/`clearTestTrack`) or direct `buildTrack` objects.
-- Tool-strip label counts are load-bearing: exciteplay walks the strip with
-  hardcoded ArrowDown counts. Any vocabulary growth must recalibrate them
-  (or navigate by label) — the Node gate pins order/length, not the walks.
-- Prod bundle probes: game code lives in lazy chunks referenced **without**
-  the `assets/` prefix inside the entry (`Excitebike-<hash>.js`), and other
-  games can carry the same string literals (GrindCity has its own 'SLICK').
-  Probe with an Excitebike-unique literal (`#dfe3ea`) against the named
-  chunk, and follow redirects — `jalfern.com` is a redirect shell.
-- The bay's placed-stamp draft survives Escape out of a custom race
-  (`abandonToBay` loads the ridden design) — a live drive that stamps into
-  the bay gets `NO — IT MUST FIT` on overlap, which is the fit law working,
-  not a bug.
-- The compiler strips base cps inside ANY stamp span (bands included): a
-  band on the flat base segment 0-480 keeps terrain byte-identical, which is
-  why the rival-tax rigs seat there.
+## Next lane
+
+- Ladder per `scripts/LANES.md`. Carried from lane e's wrap: #11348
+  (Excitebike rival wall-fragments, lane c's) and #11353 (kartplay
+  ghost-pixel flake) are fresh; #11352 is the unheld spare. MarioKart's
+  next stage if the ladder runs dry: the cup ladder's third course (#11165's
+  list) — lane e's factory makes it a control-point list away.
+- **#11229 / PR #11333 (the viaduct, slot b's held claim): still OPEN,
+  critic verdict not seen.** The holding session reads the verdict FIRST —
+  PASS → merge with forge-merge from its worktree; REJECT → the named flaws
+  are the work. Its dev server lives on 5178 — never kill it. (This session
+  shipped #11330 on 5179 alongside it; squadgate ALLOWed the second
+  grind-city claim.)
+- Closed stale: PR #10795 (yesterday's SSX state wrap from this slot —
+  superseded by lanes c/d/e; its branch now carries this wrap).
+- GRIND CITY's commons line is the template for the next park's "one big
+  thing": terrain on the seat's axis, frozen stream grown at the tail, kit
+  law re-enumerated — no new steel required.
+
+DEPTH: lane=b work=#11330 peak=82279 compactions=5

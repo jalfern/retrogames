@@ -238,6 +238,42 @@ export const TURN_CANONICAL = '...I NO DO ANYTHING.'
 export const turnLineFor = (c, seed) => (repChapter(seed) ? c.turnAlt : TURN_CANONICAL)
 export const againLineFor = (c, seed) => (repChapter(seed) ? c.againAlt : c.lines.again)
 
+// #11296 THE WEEK ENDS IN A SCENE — the original's endings are scenes: what
+// becomes of you, the purse, the neighborhood; a win is not one stats line
+// over the booth. The over screen now paints the apartment at week's end, and
+// the scene's shape is pure over (seed, end) — zero rnd, zero clocks, so the
+// same week always ends the same way:
+//   kind     win · demoted (the badge) · evicted · starved · frozen (the purse)
+//   arcFate  turned (the booth ruled the bulletin's face) · seated (it walked
+//            through — a wrong mercy the table now hosts) · absent (the week
+//            ended before the glass judged it, or the gate closed on it)
+//   stove/soup/frost — the room's state, from the same taxonomy the losses use:
+//            eviction bills before soup and heat, so the unpaid night leaves
+//            both up; starved keeps the stove's warmth; frozen keeps the soup.
+// The caption is the plate's one line — the scene speaks, the stats stay.
+export function weekEndScene(seed, end) {
+    const why = end.why || ''
+    const kind = end.win ? 'win'
+        : /EVICTED/.test(why) ? 'evicted'
+            : /STARVED/.test(why) ? 'starved'
+                : /FROZEN/.test(why) ? 'frozen'
+                    : 'demoted'
+    const arcFate = !end.arc ? 'absent' : end.arc.ok ? 'turned' : 'seated'
+    const stove = kind === 'win' || kind === 'demoted' || kind === 'starved'
+    const soup = kind === 'win' || kind === 'demoted' || kind === 'frozen'
+    const frost = kind === 'frozen' || kind === 'evicted'
+    const caption = {
+        win: arcFate === 'turned' ? 'the stove holds and the bowl steams — the face from the bulletin never came back to the table'
+            : arcFate === 'seated' ? 'the week survived — but the face from the bulletin sits at the table, and no one at the glass stopped it'
+                : 'the week survived — the face from the bulletin was still in line when the gate closed',
+        demoted: 'three mistakes and the ministry comes — the family keeps the warm room; the inspector\'s chair stands empty',
+        evicted: 'the rent went unpaid — the family packs what fits before the landlord\'s morning',
+        starved: 'two nights without soup — the bowl stays empty while the stove keeps its small warmth',
+        frozen: 'two nights without heat — frost writes on the pane and breath shows in the room',
+    }[kind]
+    return { kind, arcFate, stove, soup, frost, caption }
+}
+
 // Late-October start, like the original's campaign: the week crosses a REAL
 // month-end (OCT 27…31, NOV 01–02). Day 6's EXPIRED test paper prints the
 // first cross-month verdict the booth renders — EXPIRED OCT 31 1982 < TODAY
@@ -362,6 +398,35 @@ export const MUTTERS = [
 export function mutterFor(pic) {
     const h = Math.imul((pic ^ 0x2545f491) ^ Math.imul(pic >>> 7, 0x9e3779b1), 0x85ebca6b) >>> 0
     return (h & 127) < 44 ? MUTTERS[(h >>> 9) % MUTTERS.length] : null
+}
+
+// #11296 THE PURSE HAS A FACE — the family behind the slip. Three heads
+// (mother, father, son) hashed from the week seed ALONE: ONE household
+// every night of the week, a different household per seed. Pure like
+// mutterFor — no rnd(), no stream; decor never touches the evidence
+// pipeline. Fields are drawFace's ink language (index.jsx): indices into
+// SKINS/HAIRS/SHIRTS, never colors. Home wears no hat, no uniform, no
+// mark — the only faces in the country that are not on paper.
+export function familyFor(seed) {
+    const h = (k) => Math.imul((seed ^ 0x2f1129) ^ Math.imul(k + 1, 0x9e3779b1) ^ Math.imul((seed >>> 5) + k, 0x85ebca6b), 0x27d4eb2f) >>> 0
+    const face = (k, sex) => {
+        const v = h(k)
+        return {
+            skin: v % 5,
+            hairC: (v >>> 3) % 5,
+            shirtC: (v >>> 6) % 4,
+            style: (v >>> 9) % 4,
+            narrow: ((v >>> 12) & 3) === 0 ? 1 : 0,
+            glasses: ((v >>> 13) & 7) === 0 ? 1 : 0,
+            must: sex === 'M' && ((v >>> 15) & 3) === 0 ? 1 : 0,
+            brow: ((v >>> 16) & 3) === 0 ? 1 : 0,
+            mouth: ((v >>> 17) & 3) === 0 ? 1 : 0,
+            hat: 0, uni: 0, ear: sex === 'F' && ((v >>> 18) & 3) === 0 ? 1 : 0, gap: 0,
+            shades: 0, body: (v >>> 19) % 3, post: (v >>> 21) & 1,
+            mark: 0, markStep: 0, tilt: 0,
+        }
+    }
+    return [face(0, 'F'), face(1, 'M'), face(2, 'M')]
 }
 
 let PERSON_ID = 0

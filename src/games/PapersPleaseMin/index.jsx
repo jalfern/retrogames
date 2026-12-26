@@ -14,12 +14,12 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { CFG, newRun, step, tick, stateHash, current, autopilot, gameClock, monthTurn, rentDue, isMoneyDeath } from './sim.js'
-import { REGULARS, crowdedDay } from './gen.js'
+import { REGULARS, crowdedDay, familyFor, weekEndScene } from './gen.js'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import { decide, RULES, dfmt, dshow, isAdult, stampLines, wrapQuote } from './rules.js'
-import { CW, CHS, STRIP_H, WALL, SCALE, PORTRAIT, PAPERS, ID, STAMP, PHOTO, PHOTO_TINT, PHOTO_ZOOM, CLOCK, SLIP, RENT, PAYFX, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, FRISK, ASK, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, NOTICE, SEIZE, DETAIN, CHAR, DRAG, fitScale, wallRows, bulletinRows, noticeRect } from './layout.js'
+import { CW, CHS, STRIP_H, WALL, SCALE, PORTRAIT, PAPERS, ID, STAMP, PHOTO, PHOTO_TINT, PHOTO_ZOOM, CLOCK, SLIP, RENT, PAYFX, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, FRISK, ASK, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, NOTICE, SEIZE, DETAIN, CHAR, DRAG, HOME, fitScale, wallRows, bulletinRows, noticeRect } from './layout.js'
 
 const SIM_MS = 1000 / 60
 
@@ -268,6 +268,7 @@ const PapersPleaseMinGame = () => {
                         month: monthTurn(gs.week, gs.day),
                         crowd: crowdedDay(gs.seed, gs.day), // #2020 the denser morning says so
                         coach: gs.day === 4, // #5358 the WANTED morning coaches the guard plate
+                        home: !!gs.slip, // #11296 the night left a slip — the family gets its morning
                         ticks: 200,
                     }
                     audioController.playSweep(420, 760, 0.4, 'triangle', 0.06)
@@ -410,7 +411,11 @@ const PapersPleaseMinGame = () => {
         const finish = (res) => {
             watchingRef.current = false; setWatching(false); watchScript = null // #1637 the week ends in your hands
             const money = isMoneyDeath(gs.endWhy) // #1968 badge death vs purse death
-            setEnd({ win: res === 'win', why: gs.endWhy, score: gs.score, caught: gs.caught, day: gs.day, credits: gs.credits, money })
+            // #11296 the week ends in a scene: the pure scene shape rides the
+            // end state so the plate speaks the caption without re-deriving
+            // the week (same pure function the canvas paints from).
+            const scene = weekEndScene(gs.seed, { win: res === 'win', why: gs.endWhy, money, arc: gs.arcFate })
+            setEnd({ win: res === 'win', why: gs.endWhy, score: gs.score, caught: gs.caught, day: gs.day, credits: gs.credits, money, scene })
             if (res === 'win') audioController.playSweep(400, 1500, 0.9, 'square', 0.08)
             else if (money) {
                 // #1968 the landlord, not the badge: a heavier, duller slam
@@ -951,7 +956,224 @@ const PapersPleaseMinGame = () => {
             text(`DOB ${dshow(id.dob)}`, x + 8, y + 59, 10)
         }
 
+        // #11296 THE PURSE HAS A FACE — the room at the foot of the morning
+        // band: familyFor's three heads at the table (left), the stove and
+        // the window (right). Drawn AFTER the band and its text — the room
+        // lives below the centered lines, so the gold stays gold. The state
+        // is the night's slip: soup paid -> the bowl steams; heat paid ->
+        // the stove glows; a night without heat is cold enough to see
+        // breath. Pure of rnd(): steam and breath ride slipTicks, the
+        // room's only clock — the same family every night of the week (the
+        // seed is the household; the slip is only the night).
+        const drawHome = (c, seed, slip, a2, t) => {
+            c.save()
+            c.globalAlpha = a2
+            // the room's own floor: a darker shelf under the band, lit top edge
+            c.fillStyle = '#101319'
+            c.fillRect(0, HOME.top, CW, HOME.bot - HOME.top)
+            c.fillStyle = 'rgba(122,136,172,0.10)'
+            c.fillRect(0, HOME.top, CW, 1)
+            // --- the family: mother, father, son — the son the smallest ---
+            const fam = familyFor(seed)
+            const fx = [HOME.famX, HOME.famX + 52, HOME.famX + 104]
+            for (let i = 0; i < 3; i++) drawFace(c, fam[i], fx[i], HOME.famY, HOME.famS[i])
+            // --- the table they sit behind ---
+            c.fillStyle = '#3a2c20'
+            c.fillRect(HOME.tblX, HOME.top + 32, HOME.tblW, 5)
+            c.fillStyle = '#241c14'
+            c.fillRect(HOME.tblX + 8, HOME.top + 37, 4, HOME.bot - HOME.top - 37)
+            c.fillRect(HOME.tblX + HOME.tblW - 12, HOME.top + 37, 4, HOME.bot - HOME.top - 37)
+            // --- the bowl: soup paid -> steam; the unpaid night leaves it empty ---
+            const bx = HOME.tblX + HOME.tblW / 2 - 11
+            const by = HOME.top + 24
+            c.fillStyle = slip.soup ? '#8a93ad' : '#565e73'
+            c.beginPath(); c.ellipse(bx + 11, by + 2, 11, 6, 0, 0, Math.PI); c.fill()
+            if (slip.soup) {
+                c.fillStyle = '#c9a34a'
+                c.fillRect(bx + 3, by + 1, 16, 2)
+                c.strokeStyle = 'rgba(200,210,230,0.5)'
+                c.lineWidth = 1.5
+                for (let k = 0; k < 2; k++) {
+                    const sx = bx + 6 + k * 10
+                    c.beginPath()
+                    c.moveTo(sx, by)
+                    c.quadraticCurveTo(sx + Math.sin(t * 0.08 + k * 2) * 3, by - 7, sx + Math.sin(t * 0.05 + k) * 2, by - 14)
+                    c.stroke()
+                }
+            }
+            // --- the stove: heat paid -> it glows; the cold night stays dark ---
+            const stx = HOME.stoveX
+            c.fillStyle = '#22242e'
+            c.fillRect(stx, HOME.top + 10, 40, 36)
+            c.fillStyle = '#181a22'
+            c.fillRect(stx + 4, HOME.top + 14, 32, 22)
+            if (slip.heat) {
+                c.fillStyle = 'rgba(255,120,40,0.55)'
+                c.fillRect(stx + 6, HOME.top + 16, 28, 18)
+                c.fillStyle = 'rgba(255,190,90,0.8)'
+                c.beginPath()
+                c.moveTo(stx + 20, HOME.top + 15)
+                c.lineTo(stx + 15, HOME.top + 30)
+                c.lineTo(stx + 25, HOME.top + 30)
+                c.fill()
+                const g = c.createRadialGradient(stx + 20, HOME.top + 26, 4, stx + 20, HOME.top + 26, 46)
+                g.addColorStop(0, 'rgba(255,140,50,0.16)')
+                g.addColorStop(1, 'rgba(255,140,50,0)')
+                c.fillStyle = g
+                c.fillRect(stx - 26, HOME.top, 92, HOME.bot - HOME.top)
+            }
+            // --- the window: night outside; the cold night frosts the pane ---
+            const wx = HOME.winX
+            c.fillStyle = '#3a2c20'
+            c.fillRect(wx, HOME.top + 6, 60, 36)
+            c.fillStyle = slip.cold ? '#232c40' : '#1a2030'
+            c.fillRect(wx + 3, HOME.top + 9, 54, 30)
+            c.fillStyle = '#d8dce8'
+            c.beginPath(); c.arc(wx + 44, HOME.top + 17, 5, 0, Math.PI * 2); c.fill()
+            c.fillStyle = '#3a2c20'
+            c.fillRect(wx + 29, HOME.top + 9, 2, 30)
+            c.fillRect(wx + 3, HOME.top + 23, 54, 2)
+            if (slip.cold) {
+                // breath: the cold room makes it visible — puffs drift from
+                // the mother's head, phase from the slip's own countdown
+                c.fillStyle = 'rgba(200,210,230,0.35)'
+                for (let k = 0; k < 3; k++) {
+                    const ph = (t * 0.6 + k * 22) % 66
+                    c.beginPath()
+                    c.ellipse(HOME.famX + 30 + ph * 0.7, HOME.famY + 14 - ph * 0.12, 3 + ph * 0.05, 2 + ph * 0.04, 0, 0, Math.PI * 2)
+                    c.fill()
+                }
+                c.fillStyle = 'rgba(200,215,240,0.25)'
+                c.fillRect(wx + 3, HOME.top + 9, 8, 3)
+                c.fillRect(wx + 49, HOME.top + 36, 8, 3)
+            }
+            c.restore()
+        }
+
+        // #11296 THE WEEK ENDS IN A SCENE — the original's endings are scenes:
+        // what becomes of you, the purse, the neighborhood; a win is not one
+        // stats line over the booth. When the week is over the canvas stops
+        // painting the frozen booth and paints the apartment at week's end:
+        // the family at the table, the stove and the bowl as the last night
+        // left them, frost on the pane — and the bulletin's face gets its
+        // farewell: struck from the wall (turned), seated at the table (the
+        // wrong mercy), or an empty inspector's chair (the badge). Pure paint
+        // over gs — the same week always ends the same way, replay-safe.
+        const paintWeekEnd = (c, g) => {
+            const scene = weekEndScene(g.seed, { win: g.end === 'win', why: g.endWhy, money: isMoneyDeath(g.endWhy), arc: g.arcFate })
+            const fam = familyFor(g.seed)
+            const arcC = REGULARS[g.seed % REGULARS.length]
+            const ph = (g.seed * 13) % 40 // the scene's own breath phase — seed-only, never a clock
+            // --- the room: the wall, the floor with its lit top edge ---
+            c.fillStyle = '#141824'
+            c.fillRect(0, 0, CW, CHS)
+            c.fillStyle = '#101319'
+            c.fillRect(0, 340, CW, CHS - 340)
+            c.fillStyle = 'rgba(122,136,172,0.10)'
+            c.fillRect(0, 340, CW, 1)
+            // --- the window: night outside; the cold nights frost the pane ---
+            c.fillStyle = '#3a2c20'
+            c.fillRect(590, 64, 78, 140)
+            c.fillStyle = scene.frost ? '#232c40' : '#1a2030'
+            c.fillRect(594, 70, 70, 128)
+            c.fillStyle = '#d8dce8'
+            c.beginPath(); c.arc(642, 94, 8, 0, Math.PI * 2); c.fill()
+            c.fillStyle = '#3a2c20'
+            c.fillRect(627, 70, 3, 128)
+            c.fillRect(594, 130, 70, 3)
+            if (scene.frost) {
+                // frost writes on the corners; the cold room makes breath visible
+                c.fillStyle = 'rgba(200,215,240,0.25)'
+                c.fillRect(594, 70, 12, 5)
+                c.fillRect(650, 190, 14, 5)
+                c.fillRect(594, 186, 8, 4)
+                c.fillStyle = 'rgba(200,210,230,0.35)'
+                for (let k = 0; k < 3; k++) {
+                    const p2 = (ph + k * 17) % 52
+                    c.beginPath()
+                    c.ellipse(168 + p2 * 0.9, 196 - p2 * 0.16, 4 + p2 * 0.06, 2.6 + p2 * 0.05, 0, 0, Math.PI * 2)
+                    c.fill()
+                }
+            }
+            // --- the stove: the paid nights leave it glowing; the unpaid stay dark ---
+            c.fillStyle = '#22242e'
+            c.fillRect(8, 240, 60, 100)
+            c.fillStyle = '#181a22'
+            c.fillRect(12, 246, 52, 60)
+            if (scene.stove) {
+                c.fillStyle = 'rgba(255,120,40,0.55)'
+                c.fillRect(15, 250, 46, 52)
+                c.fillStyle = 'rgba(255,190,90,0.8)'
+                c.beginPath()
+                c.moveTo(38, 248)
+                c.lineTo(28, 296)
+                c.lineTo(48, 296)
+                c.fill()
+                const sg = c.createRadialGradient(38, 272, 6, 38, 272, 96)
+                sg.addColorStop(0, 'rgba(255,140,50,0.16)')
+                sg.addColorStop(1, 'rgba(255,140,50,0)')
+                c.fillStyle = sg
+                c.fillRect(0, 200, 170, 200)
+            }
+            // --- the family at the table: mother, father, the smallest ---
+            drawFace(c, fam[0], 110, 185, 1.0)
+            drawFace(c, fam[1], 235, 175, 1.1)
+            drawFace(c, fam[2], 370, 215, 0.85)
+            // --- the fourth setting: the week's own verdict sits here ---
+            if (scene.arcFate === 'seated') {
+                // the face from the bulletin walks — and the table hosts it
+                drawFace(c, arcC.face, 470, 195, 0.9)
+            } else if (scene.kind === 'demoted') {
+                // the ministry takes the badge: the chair stands empty, the
+                // family keeps the warm room behind it
+                c.fillStyle = '#241c14'
+                c.fillRect(505, 222, 13, 80)
+                c.fillRect(492, 296, 40, 7)
+            }
+            // --- the table: slab and legs, painted over the torsos so they
+            // sit behind it the way the HOME strip seats them ---
+            c.fillStyle = '#3a2c20'
+            c.fillRect(90, 300, 480, 7)
+            c.fillStyle = '#241c14'
+            c.fillRect(100, 307, 5, 78)
+            c.fillRect(556, 307, 5, 78)
+            // --- the bowl: the soup nights leave it full and steaming ---
+            c.fillStyle = scene.soup ? '#8a93ad' : '#565e75'
+            c.fillRect(285, 288, 44, 10)
+            c.fillStyle = scene.soup ? '#aab3c9' : '#6a7288'
+            c.fillRect(285, 288, 44, 2)
+            if (scene.soup) {
+                c.strokeStyle = 'rgba(200,210,230,0.5)'
+                c.lineWidth = 1.5
+                for (let k = 0; k < 2; k++) {
+                    const sx = 295 + k * 14
+                    c.beginPath()
+                    c.moveTo(sx, 288)
+                    c.quadraticCurveTo(sx + Math.sin(ph * 0.2 + k * 2) * 3, 276, sx + Math.sin(ph * 0.12 + k) * 2, 264)
+                    c.stroke()
+                }
+            }
+            // --- the farewell on the wall: the bulletin's face, struck ---
+            if (scene.arcFate === 'turned') {
+                c.fillStyle = '#3a2c20'
+                c.fillRect(292, 82, 72, 90)
+                c.fillStyle = '#1a2030'
+                c.fillRect(297, 87, 62, 80)
+                drawFace(c, arcC.face, 300, 92, 0.5)
+                c.strokeStyle = 'rgba(163,60,60,0.85)'
+                c.lineWidth = 3
+                c.beginPath()
+                c.moveTo(297, 87); c.lineTo(359, 167)
+                c.moveTo(359, 87); c.lineTo(297, 167)
+                c.stroke()
+            }
+        }
+
         const paint = () => {
+            // #11296 the week ends in a scene: over the frozen booth, the
+            // apartment at week's end takes the canvas (pure over gs — the
+            // same week always ends the same way).
+            if (screenRef.current === 'over' && gs.end) { paintWeekEnd(ctx, gs); return }
             // #4289 booth structure: the wall and the room were ONE flat fill —
             // the "booth" read as a dark panel. The ruled wall now keeps its own
             // panel tone, the void goes a step darker (the room behind the glass),
@@ -1956,12 +2178,19 @@ const PapersPleaseMinGame = () => {
                 // #5358 the coach beat grows it once more, and its line
                 // computes under BOTH existing riders (crowdedDay is
                 // seed-dependent — never hardcode its slot).
-                ctx.fillRect(0, 150, CW, (banner.month ? 116 : 96) + (banner.crowd ? 20 : 0) + (banner.coach ? 20 : 0))
+                const baseH = (banner.month ? 116 : 96) + (banner.crowd ? 20 : 0) + (banner.coach ? 20 : 0)
+                // #11296 THE PURSE HAS A FACE — on a morning the slip left
+                // behind, the band grows down to the room and the family
+                // appears between days: the night's paper gets its face.
+                const homeOn = banner.home && gs.slip
+                const homeH = homeOn ? Math.max(0, HOME.bot - 150 - baseH) : 0
+                ctx.fillRect(0, 150, CW, baseH + homeH)
                 text(banner.text, CW / 2, 196, 26, COL.gold, 'center')
                 text(banner.sub, CW / 2, 224, 12, '#b0b9d6', 'center')
                 if (banner.month) text(`* NEW MONTH: ${banner.month} *`, CW / 2, 248, 13, COL.gold, 'center')
                 if (banner.crowd) text('* TWO FAMILIAR FACES IN LINE *', CW / 2, banner.month ? 268 : 248, 13, COL.gold, 'center')
                 if (banner.coach) text('THE STATE PAYS FOR NAMES — THE PLATE', CW / 2, (banner.month ? 268 : 248) + (banner.crowd ? 20 : 0), 13, COL.gold, 'center')
+                if (homeOn) drawHome(ctx, gs.seed, gs.slip, a2, gs.slipTicks)
             }
         }
 
@@ -2789,14 +3018,21 @@ const PapersPleaseMinGame = () => {
             )}
 
             {screen === 'over' && end && (
-                <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-amber-50 font-mono px-6">
-                    <h2 className={`text-4xl font-black mb-1 ${end.win ? 'text-yellow-300' : end.money ? 'text-orange-400' : 'text-red-400'}`}>
-                        {end.win ? 'GLORY TO ARSTOTZKA' : end.money ? 'OUT OF MONEY' : 'DEMOTED'}
-                    </h2>
-                    <p className="text-lg mb-1">{end.why}</p>
-                    <p className="text-sm text-amber-200/80 mb-1">{end.score} correct &middot; {end.caught} turned back &middot; every denial had a witness on the wall</p>
-                    <p className={`text-sm mb-4 ${end.win ? 'text-amber-300' : end.money ? 'text-orange-300 font-bold' : 'text-red-300/90'}`}>{end.win ? `the purse closed at ${end.credits} credits — glory to Arstotzka` : end.money ? `the bills outran the booth — final purse ${end.credits} CR` : `the apartment left ${end.credits} credits at the end`}</p>
-                    <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
+                // #11296 the week ends in a scene: the canvas paints the
+                // apartment behind this plate — the text sits at the bottom,
+                // the family and the week's verdict own the middle of the frame.
+                <div className="absolute inset-0 flex flex-col items-center justify-end text-amber-50 font-mono px-6 pb-4"
+                    style={{ background: 'linear-gradient(to bottom, rgba(6,8,12,0.30) 0%, rgba(6,8,12,0) 26%, rgba(6,8,12,0) 52%, rgba(6,8,12,0.66) 80%)' }}>
+                    <div className="text-center px-8 py-3 rounded-sm max-w-xl" style={{ background: 'rgba(8,10,16,0.85)', border: '1px solid rgba(120,140,180,0.28)', boxShadow: '0 0 0 3px rgba(8,10,16,0.5)' }}>
+                        <h2 className={`text-3xl font-black mb-1 ${end.win ? 'text-yellow-300' : end.money ? 'text-orange-400' : 'text-red-400'}`}>
+                            {end.win ? 'GLORY TO ARSTOTZKA' : end.money ? 'OUT OF MONEY' : 'DEMOTED'}
+                        </h2>
+                        <p className="text-base mb-1">{end.why}</p>
+                        {end.scene && <p className="text-sm text-amber-100/90 mb-1 italic">{end.scene.caption}</p>}
+                        <p className="text-xs text-amber-200/80 mb-1">{end.score} correct &middot; {end.caught} turned back &middot; every denial had a witness on the wall</p>
+                        <p className={`text-xs mb-2 ${end.win ? 'text-amber-300' : end.money ? 'text-orange-300 font-bold' : 'text-red-300/90'}`}>{end.win ? `the purse closed at ${end.credits} credits — glory to Arstotzka` : end.money ? `the bills outran the booth — final purse ${end.credits} CR` : `the apartment left ${end.credits} credits at the end`}</p>
+                        <p className="animate-pulse font-bold text-sm">TAP / PRESS ANY KEY</p>
+                    </div>
                 </div>
             )}
 

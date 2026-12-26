@@ -18256,3 +18256,40 @@ or the wire injection.
   1:59 (one tick of countdown is `fmt`'s floor; the deterministic proof is
   `state().timeLeft`, 22/18 → 120). The parks are the same parks with the
   same cards asked harder — more area does not count.
+
+## THE COMMONS WORTH SKATING — #11330 (lane b, the quality axis)
+
+- **SHIPPED (#11330): the commons has a line from the drop-in.** The director's
+  look at `?seed=42&stage=10` was a fog-flattened green slab with one bench and
+  one tree in view — area without a ride. The fix is terrain, not furniture:
+  `ROLLERS4` in park.js, three pumpable rollers on the seat's own axis (x = 158,
+  z = −4 / 6.5 / 17, rx 2.6 / rz 5.2, h 0.75, the berm's own
+  `pow(1 − r², 0.7)` law, purely additive in `park4Height`). BERM4, KICKER4,
+  LEDGE4 and GARDEN4 stay byte-identical — the chain is BUILT ON the frozen
+  v5 seat axis (straight +z from the seat, cresting the berm's west flank), so
+  the frozen run rides it without a re-record of the steel. Traced headless:
+  the 6.5 m/s cruise carries all three (min v 5.95 over the chain, no stall, no
+  bail); the crests roll rather than air (zero grade at the apex), so the
+  chain's air is the esplanade's south lip — launch T767 (z 42.6), land T791
+  (z 45.3). One line: berm → rollers → the lip, the garden's rims and the west
+  commute asking the card's three objectives as the road beside it.
+- **The frozen stream: `v5c`.** v5 plus 60 × 'A' (820 chars) in
+  grindbaseline-streams.mjs — the cruise that carries the chain, frozen so the
+  harness's commons row rides the same line a player would. The commons entry
+  in grindbaseline.mjs re-cuts to it (#8294): ticks 820, markFrom 340 — the
+  mark window still opens on the garden's flow but now ~7 of its 12 frames sit
+  ON the rollers, and the window closes on the esplanade lip's air.
+- **The kit law grew a chain clause.** #8727's kit filter enumerated every
+  ridden surface; the chain joins it — the rollers' ellipses inflated +1 m
+  (prop footprint + rider half-width + slack). Three anchors moved off the
+  chain's flank and the band wears dressing of its own: the west oak 157 → 163,
+  the west lamp 156 → 154, the east bed 160,14 → 162,15, plus a hedge row on
+  the west flank, a bed and a bench at the chain's head where the berm's fall
+  hands over, and a bed and hedge on the east flank. 38 anchors, 0 bad; the
+  #9160 line-dressing band (z −46..−36) never touched the chain and stays as
+  pinned. No new steel on the axis: a cruising rider on flat lawn never catches
+  a straight rail, and the rounded crowns take no straight steel honestly —
+  the grinds and jumps are the chain's own plus KICKER4's lane and the lip.
+- **Why the clock is not the dial.** The chain asks speed and line, not the
+  countdown (#11233 stands; the card keeps `time: 120` and its pinned
+  `rev3,switch3,grab2` ids — the chain is the road to them, not a new ask).

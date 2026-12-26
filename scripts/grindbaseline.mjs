@@ -171,7 +171,12 @@ const RUNS = [
     // sheet shoots. The mark window seats on the measured span when the baseline
     // re-records (the east legs' law); ?stage=10 seats the rung on the harness
     // reset (index.jsx).
-    { id: 'commons', feature: 'THE COMMONS — the ladder\'s fourth park, the city\'s green edge', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 10 },
+    // #11330 — the commons' line re-cut: the crown rollers on the seat axis
+    // (park.js ROLLERS4) turn the berm's fall into a chain, and the frozen
+    // stream grows v5's own 60-tick cruise tail (v5c) so the run ends on the
+    // esplanade's south lip — launch 767, land 791, measured at seed 7. The
+    // mark window (340) keeps its pin: its frames now seat ON the chain.
+    { id: 'commons', feature: 'THE COMMONS — the ladder\'s fourth park, the city\'s green edge', seed: 7, stream: 'v5c', ticks: 820, markFrom: 340, stage: 10 },
     // #9543 — THE QUARRY: the descent's third park's own run (the breadth law —
     // one run in every level; the recorder carried no QUARRY entry until this
     // slice, one of the ladder's last two cards never ridden in front of the
@@ -380,57 +385,68 @@ const patStr = (run) => STREAMS[run.stream].slice(0, run.ticks)
 // stride, the frame's pixels probed for the skater's own colors — shirt red
 // or deck teal; the yellow plaza stripe quantizes into the helmet-orange
 // bucket and is NOT a subject signal, measured on a blank frame at t520),
-// then re-seats each mark onto the nearest covered tick within ±45 (forward
-// first, greedy in mark order, a tick claimed once) and samples there. The
-// re-seat is a pure function of (seed, pads, commit): the scan is the same
-// pixels on the same commit, so A and B record the same targets. A mark with
-// no covered tick inside the window keeps its tick and reports subject
-// false — an honest blank, never a silent one.
+// then re-seats each mark onto the nearest covered tick (forward first,
+// greedy in mark order, a tick claimed once) and samples there. The re-seat
+// is a pure function of (seed, pads, commit): the scan is the same pixels on
+// the same commit, so A and B record the same targets. A mark with no
+// covered tick inside the window keeps its tick and reports subject false —
+// an honest blank, never a silent one.
+// #11346 — the census runs at FULL resolution, and its threshold is
+// calibrated per run instead of guessed per lens. Measured on the yards run:
+// the old probe box-averaged the frame to 120x83 first and the blend ate the
+// skater (per-frame counts 8 0 0... where the same window at full res reads
+// 2199 224 80 27...), and the shirt under the run's structures renders at
+// r 132-154 — below the old r>140 gate through the shaded middle, frame-08
+// topping out at 139. So the shirt band is the measured shaded range
+// (r>=120, g<80, b<80); the freight-brown confusable sits at r 100-119 and
+// is counted separately, never admitted (widening to it reads 4252-14096 on
+// blank frames — the false positive the row exists to prevent). The scan
+// returns raw per-tick counts; Node seats the threshold in the distribution's
+// gap (calibrate below) and the blank floor is the dark population's own
+// measured max — the run's occluded/bailed ticks ARE the known blank frames
+// the window is proven on, per park, before the same window re-pins the game
+// camera.
 // #10565 — the coverage scan, on its OWN page: a second g.reset() in one
 // page crashes the game (reset does not clear the stepped run's presentation
 // actors — ackPose reads null on the reset's synchronous draw, measured), so
 // the scan gets a fresh mount and the drive another. Pure function of
 // (seed, pads, commit): the same pixels on the same commit.
-const SCAN = ({ seed, ticks, pat, chars, thr }) => {
+const SCAN = ({ seed, ticks, pat, chars }) => {
     const g = window.__game
     const padAt = (i) => {
         const b = chars.indexOf(pat[i])
         const m = b < 0 ? 0 : b
         return { left: !!(m & 1), right: !!(m & 2), up: !!(m & 4), down: !!(m & 8), a: !!(m & 16), b: !!(m & 32) }
     }
-    // The subject probe: downscale the frame, count skater-color pixels in
-    // the lens-center box (both lenses seat the skater near center),
-    // threshold is per lens (measured): the judge lens seats the skater at
-    // ~267 box pixels and a blank frame at 0 (thr 15); the game camera's
-    // skater is ~10-30 box pixels depending on distance (measured 12 at
-    // t340) and the game lens is the shipping camera WITH a collision solve
-    // — it never tiles empty ground — so thr 4 catches an absent skater
-    // without failing a far one. The yellow plaza stripe quantizes into the helmet-orange
-    // bucket and is NOT a subject signal (measured on a blank frame at
-    // t520) — shirt red and deck teal only. Duplicated verbatim in DRIVE
-    // below: page.evaluate serializes ONE function, so a module-scope helper
-    // never crosses into the page.
-    const subjectOf = (dataUrl) => new Promise((res, rej) => {
+    // The subject census: full-res pixel count in the lens-center box (both
+    // lenses seat the skater near center). shirt band = the measured shaded
+    // red; deck = teal; freight = the r 100-119 confusable band, counted but
+    // never part of the subject signal. Duplicated verbatim in DRIVE below:
+    // page.evaluate serializes ONE function, so a module-scope helper never
+    // crosses into the page.
+    const censusOf = (dataUrl) => new Promise((res, rej) => {
         const im = new Image()
         im.onload = () => {
-            const W = 120, H = 83
+            const W = im.naturalWidth, H = im.naturalHeight
             const cv = document.createElement('canvas'); cv.width = W; cv.height = H
-            const ctx = cv.getContext('2d'); ctx.drawImage(im, 0, 0, W, H)
+            const ctx = cv.getContext('2d'); ctx.drawImage(im, 0, 0)
             const d = ctx.getImageData(0, 0, W, H).data
-            let n = 0
+            let shirt = 0, deck = 0, freight = 0
             for (let y = (H * 0.25) | 0; y < (H * 0.95) | 0; y++)
                 for (let x = (W * 0.30) | 0; x < (W * 0.70) | 0; x++) {
                     const i = (y * W + x) * 4, r = d[i], gr = d[i + 1], b = d[i + 2]
-                    if ((r > 140 && gr < 80 && b < 80) || (gr > 110 && b > 110 && r < 90)) n++
+                    if (gr > 110 && b > 110 && r < 90) deck++
+                    else if (gr < 80 && b < 80 && r >= 120) shirt++
+                    else if (gr < 80 && b < 80 && r >= 90) freight++
                 }
-            res(n >= thr)
+            res({ shirt, deck, freight })
         }
         im.onerror = rej
         im.src = dataUrl
     })
     return (async () => {
         g.reset(seed)
-        const covered = []
+        const samples = []
         for (let i = 0; i < ticks; i++) {
             g.step(padAt(i), 1)
             if ((i + 1) % 10 === 0) {
@@ -441,12 +457,53 @@ const SCAN = ({ seed, ticks, pat, chars, thr }) => {
                 // scan must see what the drive will ship.
                 await new Promise((r) => setTimeout(r, 50))
                 await new Promise((r) => requestAnimationFrame(r))
-                if (await subjectOf(g.frame())) covered.push(i + 1)
+                const c = await censusOf(g.frame())
+                samples.push({ i: i + 1, shirt: c.shirt, deck: c.deck, freight: c.freight })
             }
         }
         g.release()
-        return covered
+        return samples
     })()
+}
+
+// #11346 — the per-run calibration, Node-side. The census window is physical
+// (shirt band + deck teal, full res); the THRESHOLD is measured per run and
+// per camera. The scan's per-tick counts are bimodal on any run whose lens
+// goes dark (occlusion, or a bailed tail like the yards run's) — BUT the dark
+// population is not all zeros: structure edges and board slivers in the shirt
+// band measured up to 3052 px on the yards run's dead tail (the shirt sliver
+// and the tumbling board ARE skater-adjacent), while the lit population
+// starts at 17546 on the judge lens and 515 on the game one. So the gap is
+// the largest ABSOLUTE jump that is also ratio-significant (hi-lo >= 4096 and
+// hi/lo >= 4, or lo = 0): a smooth lit distribution's noise jumps (hundreds)
+// never seat, and a real fragment→lit boundary (measured: 3052→17546) does.
+// The threshold seats at the geometric mean of its edges; blank floor = the
+// dark population's own measured max (fragments included — honest: the dark
+// population's worst case), covered floor = the lit population's own min, both
+// recorded into the baseline so the row is auditable, not hoped. A run with
+// no gap (a healthy ride, or the game camera which provably never tiles empty
+// ground) takes the floor of 4: its row then catches a frozen or dead canvas
+// (all-zero reads), not occlusion — there is none to catch.
+const CAL_FLOOR = 4
+const calibrate = (samples) => {
+    const v = samples.map((s) => s.shirt + s.deck)
+    const sorted = v.slice().sort((a, b) => a - b)
+    let gap = null
+    for (let i = 0; i + 1 < sorted.length; i++) {
+        const lo = sorted[i], hi = sorted[i + 1]
+        if (hi - lo >= 4096 && (lo === 0 || hi / lo >= 4) && (!gap || hi - lo > gap.hi - gap.lo)) gap = { lo, hi }
+    }
+    const thr = gap ? Math.max(CAL_FLOOR, Math.round(Math.sqrt(gap.lo * gap.hi))) : CAL_FLOOR
+    const dark = v.filter((x) => x < thr)
+    const lit = v.filter((x) => x >= thr)
+    return {
+        win: 'full-res box; shirt r>=120 g<80 b<80 | teal g>110 b>110 r<90',
+        thr,
+        blankFloor: dark.length ? Math.max(...dark) : 0,
+        coveredFloor: lit.length ? Math.min(...lit) : 0,
+        darkTicks: dark.length,
+        gap: gap ? [gap.lo, gap.hi] : null,
+    }
 }
 
 const DRIVE = ({ seed, ticks, marks, pat, chars, covered, thr }) => {
@@ -456,26 +513,28 @@ const DRIVE = ({ seed, ticks, marks, pat, chars, covered, thr }) => {
         const m = b < 0 ? 0 : b
         return { left: !!(m & 1), right: !!(m & 2), up: !!(m & 4), down: !!(m & 8), a: !!(m & 16), b: !!(m & 32) }
     }
-    // the subject probe (duplicated from SCAN — see the note there)
-    const subjectOf = (dataUrl) => new Promise((res, rej) => {
+    // the subject census (duplicated from SCAN — see the note there)
+    const censusOf = (dataUrl) => new Promise((res, rej) => {
         const im = new Image()
         im.onload = () => {
-            const W = 120, H = 83
+            const W = im.naturalWidth, H = im.naturalHeight
             const cv = document.createElement('canvas'); cv.width = W; cv.height = H
-            const ctx = cv.getContext('2d'); ctx.drawImage(im, 0, 0, W, H)
+            const ctx = cv.getContext('2d'); ctx.drawImage(im, 0, 0)
             const d = ctx.getImageData(0, 0, W, H).data
-            let n = 0
+            let shirt = 0, deck = 0, freight = 0
             for (let y = (H * 0.25) | 0; y < (H * 0.95) | 0; y++)
                 for (let x = (W * 0.30) | 0; x < (W * 0.70) | 0; x++) {
                     const i = (y * W + x) * 4, r = d[i], gr = d[i + 1], b = d[i + 2]
-                    if ((r > 140 && gr < 80 && b < 80) || (gr > 110 && b > 110 && r < 90)) n++
+                    if (gr > 110 && b > 110 && r < 90) deck++
+                    else if (gr < 80 && b < 80 && r >= 120) shirt++
+                    else if (gr < 80 && b < 80 && r >= 90) freight++
                 }
-            res(n >= thr)
+            res({ shirt, deck, freight })
         }
         im.onerror = rej
         im.src = dataUrl
     })
-    const frames = [], ticksAt = [], hashes = [], trace = [], heldStable = [], subject = []
+    const frames = [], ticksAt = [], hashes = [], trace = [], heldStable = [], subject = [], subjV = []
     const seen = { grind: 0, air: 0, flip: 0, airTicks: 0, maxSpeed: 0, dist: 0, slope: 0, stage: 0, manualTicks: 0, deepManual: 0, railLine: 0 }
     let px = null, pz = null, t = 0, oi = 0
     const sample = () => {
@@ -493,12 +552,19 @@ const DRIVE = ({ seed, ticks, marks, pat, chars, covered, thr }) => {
         px = s.x; pz = s.z
         return s
     }
-    // the re-seat targets: nearest covered tick within ±45, forward first,
-    // greedy in mark order, a tick claimed once
+    // the re-seat targets: nearest covered tick within ±150, forward first,
+    // greedy in mark order, a tick claimed once. #11346: the radius was ±45;
+    // the yards run bails at ~tick 555 (speed 5.5 at 550, 0.0 from 560 —
+    // measured trace) and its marks 580-670 sat on corpse ticks with no
+    // covered tick inside ±45, so four judge tiles entered the evidence
+    // blank. Nearest-first means a healthy run is byte-identical (a covered
+    // tick inside ±45 is always found before any farther one); the wider
+    // span only reaches when the mark's own stretch is dead, and a corpse
+    // tick can never show a subject.
     const cov = new Set(covered)
     const used = new Set()
     const targets = marks.map((m) => {
-        for (let d = 0; d <= 45; d++) {
+        for (let d = 0; d <= 150; d++) {
             for (const o of (d === 0 ? [0] : [d, -d])) {
                 const t = m + o
                 if (t < 1 || t >= ticks || used.has(t) || !cov.has(t)) continue
@@ -509,6 +575,24 @@ const DRIVE = ({ seed, ticks, marks, pat, chars, covered, thr }) => {
         used.add(m)
         return m
     })
+    // #11346 escape pass: a mark that STAYED on an uncovered tick sits on dead
+    // ground. The greedy +-150 pass claims covered ticks in mark order, and on
+    // the yards run the covered ticks end at 530 while the marks run to 670 —
+    // marks 640/670 found the window exhausted and stayed on the bailed tail
+    // (measured: subject 10/12 with thr 7318). Seat such a mark on the nearest
+    // unclaimed covered tick at ANY distance: the tile's own label tells the
+    // truth, and a corpse tick can never show a subject. A mark on a covered
+    // tick is never touched.
+    for (let i = 0; i < marks.length; i++) {
+        if (targets[i] !== marks[i] || cov.has(marks[i])) continue
+        let best = null, bd = Infinity
+        for (const t of cov) {
+            if (used.has(t)) continue
+            const d = Math.abs(t - marks[i])
+            if (d < bd) { bd = d; best = t }
+        }
+        if (best !== null) { used.add(best); targets[i] = best }
+    }
     const order = targets.map((t, i) => ({ t, i })).sort((a, b) => a.t - b.t)
     return (async () => {
         g.reset(seed)
@@ -520,7 +604,9 @@ const DRIVE = ({ seed, ticks, marks, pat, chars, covered, thr }) => {
                 await new Promise((r) => setTimeout(r, 50))
                 await new Promise((r) => requestAnimationFrame(r))
                 const f1 = g.frame()
-                subject.push(await subjectOf(f1))
+                const c = await censusOf(f1)
+                subjV.push(c.shirt + c.deck)
+                subject.push(c.shirt + c.deck >= thr)
                 frames.push(f1)
                 ticksAt.push(t)
                 hashes.push(s.hash)
@@ -536,7 +622,7 @@ const DRIVE = ({ seed, ticks, marks, pat, chars, covered, thr }) => {
         }
         g.release()
         return {
-            metaId: g.meta && g.meta.id, frames, ticksAt, hashes, heldStable, trace, seen, subject,
+            metaId: g.meta && g.meta.id, frames, ticksAt, hashes, heldStable, trace, seen, subject, subjV,
             reseats: marks.map((m, i) => ({ mark: m, to: targets[i], moved: targets[i] !== m })),
             pads: pat,
         }
@@ -691,16 +777,25 @@ try {
                     // commit), so the drive's re-seats are reproducible.
                     const scanBrowser = await launch()
                     let covered = []
+                    let cal = null
                     try {
                         const scanPage = await openGame(scanBrowser, { url, viewport: { width: 900, height: 620 }, hook: '__game', hookWait: 60000 })
-                        covered = await scanPage.evaluate(SCAN, { seed: run.seed, ticks: run.ticks, pat: patStr(run), chars: CHARS, thr: cam === 'judge' ? 15 : 4 })
+                        const samples = await scanPage.evaluate(SCAN, { seed: run.seed, ticks: run.ticks, pat: patStr(run), chars: CHARS })
                         try { await scanPage.close() } catch { /* shell already gone */ }
+                        // #11346: seat the threshold in the scan's own gap — the
+                        // blank floor is measured on the run's dark ticks before
+                        // the window re-pins this camera's marks. Each camera
+                        // calibrates itself: the lenses frame the skater at
+                        // different scales (measured lit floors 515 game /
+                        // 17546 judge on the yards run).
+                        cal = calibrate(samples)
+                        covered = samples.filter((s) => s.shirt + s.deck >= cal.thr).map((s) => s.i)
                     } finally {
                         try { await scanBrowser.close() } catch { /* shell already gone */ }
                     }
                     const page = await openGame(browser, { url, viewport: { width: 900, height: 620 }, hook: '__game', hookWait: 60000 })
                     await page.waitForFunction(() => !!window.__game, { timeout: 45000 })
-                    const out = await page.evaluate(DRIVE, { seed: run.seed, ticks: run.ticks, marks: runMarks(run), pat: patStr(run), chars: CHARS, covered, thr: cam === 'judge' ? 15 : 4 })
+                    const out = await page.evaluate(DRIVE, { seed: run.seed, ticks: run.ticks, marks: runMarks(run), pat: patStr(run), chars: CHARS, covered, thr: cal.thr })
                     if (!out.metaId || out.metaId !== 'grind-city') throw new Error(`page did not mount grind-city (got ${out.metaId})`)
                     const d = join(outDir, `run-${run.id}-${cam}`)
                     mkdirSync(d, { recursive: true })
@@ -708,12 +803,12 @@ try {
                     writeFileSync(join(d, 'sheet.png'), Buffer.from(sheet.split(',')[1], 'base64'))
                     out.frames.forEach((f, i) => writeFileSync(join(d, `frame-${String(i).padStart(2, '0')}.png`), Buffer.from(f.split(',')[1], 'base64')))
                     writeFileSync(join(d, 'pads.txt'), out.pads)
-                    writeFileSync(join(d, 'trace.json'), JSON.stringify({ run: run.id, cam, seed: run.seed, ticks: out.ticksAt, hashes: out.hashes, heldStable: out.heldStable, trace: out.trace, seen: out.seen, subject: out.subject, reseats: out.reseats }, null, 1))
+                    writeFileSync(join(d, 'trace.json'), JSON.stringify({ run: run.id, cam, seed: run.seed, ticks: out.ticksAt, hashes: out.hashes, heldStable: out.heldStable, trace: out.trace, seen: out.seen, subject: out.subject, subjV: out.subjV, census: cal, reseats: out.reseats }, null, 1))
                     try { await page.close() } catch { /* page died with the browser — the recording is already on disk */ }
                     try { await browser.close() } catch { /* single-process shell already gone */ }
                     browser = null
                     record.push({ id: run.id, cam, feature: run.feature, seed: run.seed, hashes: out.hashes, trace: out.trace, seen: out.seen })
-                    console.error(`  ${run.id}/${cam}: ${out.seen.grind} grind ticks, ${out.seen.flip} flip ticks, ${out.seen.airTicks} air ticks, ${out.seen.manualTicks} manual ticks (deepest MANUAL ${out.seen.deepManual}), max speed ${out.seen.maxSpeed}, ${out.reseats.filter((r) => r.moved).length}/12 marks re-seated onto a covered tick, subject ${out.subject.filter(Boolean).length}/12`)
+                    console.error(`  ${run.id}/${cam}: ${out.seen.grind} grind ticks, ${out.seen.flip} flip ticks, ${out.seen.airTicks} air ticks, ${out.seen.manualTicks} manual ticks (deepest MANUAL ${out.seen.deepManual}), max speed ${out.seen.maxSpeed}, ${out.reseats.filter((r) => r.moved).length}/12 marks re-seated onto a covered tick, subject ${out.subject.filter(Boolean).length}/12, census thr ${cal.thr} (blank floor ${cal.blankFloor}, covered floor ${cal.coveredFloor}, ${cal.darkTicks} dark ticks)`)
                     lastErr = null
                     break
                 } catch (e) {

@@ -19,7 +19,7 @@ const ENEMY = {
     moblin: { hp: 1, spd: 0.65, big: false }, bluemob: { hp: 2, spd: 0.7, big: true },
     tektite: { hp: 1, spd: 0, big: false }, keese: { hp: 1, spd: 0.5, big: false },
     zol: { hp: 2, spd: 0, big: false }, gel: { hp: 1, spd: 0.9, big: false },
-    stalfos: { hp: 2, spd: 0.75, big: true }, dog: { hp: 1, spd: 1.9, big: false },
+    stalfos: { hp: 2, spd: 0.75, big: true },
     aquamentus: { hp: 6, spd: 0, big: true },
 }
 
@@ -167,7 +167,12 @@ function solid(s, x, y) {
     const c = Math.floor(x / TILE); const r = Math.floor(y / TILE)
     if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return true
     const ch = at(scr, c, r)
-    if (ch === 'B') return true
+    // #11283: block solidity is ENTITY-driven, never the map char. The 'B' in
+    // the rows is only the spawn marker findBlocks() reads; once the block is
+    // pushed its entity moves and the vacated tile must open. A `ch === 'B'`
+    // wall here pinned the spawn tile forever, so the block could move exactly
+    // once and the bot could never follow it onto the switch (the D1 push leg
+    // of the win route stalled here).
     if (s.blocks.some((b) => b.c === c && b.r === r)) return true
     if (s.pots.some((p) => p.c === c && p.r === r && !p.smashed)) return true
     if (ch === 'T') return !s.flags.crack
@@ -574,19 +579,6 @@ function updateEnemy(s, e) {
         if (!solid(s, nx + 4, ny + 13) && !solid(s, nx + 12, ny + 13)) e.x = nx
         if (!solid(s, e.x + 4, ny + 13) && !solid(s, e.x + 12, ny + 4)) e.y = ny
         hitP(CFG.dmgSmall)
-        return
-    }
-    if (e.type === 'dog') {
-        const P = 160
-        const k = e.t % P
-        if (k > 60 && k < 130) {
-            const ang = Math.atan2(pcy - ecy, pcx - ecx)
-            const nx = e.x + Math.cos(ang) * E.spd; const ny = e.y + Math.sin(ang) * E.spd
-            if (!solid(s, nx + 8, e.y + 12)) e.x = nx
-            if (!solid(s, e.x + 8, ny + 12)) e.y = ny
-            e.run = true
-        } else e.run = false
-        hitP(CFG.dmgBig)
         return
     }
     if (e.type === 'stalfos') {

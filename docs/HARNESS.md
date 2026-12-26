@@ -239,6 +239,9 @@ scripts/ci-reattach.sh <pr>              # #7267: recovery for a PR with zero Ac
                                           #   against refs/pull/N/merge, and a conflicting
                                           #   PR has no merge ref — no run is ever created
                                           #   (STATE.md-only PRs conflict constantly).
+                                          #   #11319 (2026-12-26): six "dropped"-trigger
+                                          #   retries on PR #11277 were this one dirty PR —
+                                          #   run the script BEFORE any trigger retry.
                                           #   The script diagnoses dirty (→ rebase onto
                                           #   main; the fresh synchronize attaches by
                                           #   itself) and, for a clean-but-dropped PR (the
@@ -279,13 +282,19 @@ node scripts/mergecheck.mjs               # sandbox replay of the trap: fake gh 
                                           #   dispatch-run statics never merge on the silence
                                           #   (X) or CANCELLED (Y) path, and a base-branch-
                                           #   policy merge refusal reruns the PR's own run and
-                                          #   retries once (Z).
+                                          #   retries once (Z). AA extends it: #11319/#7267 —
+                                          #   a dirty PR (mergeable=false + silent rollup)
+                                          #   refuses at the first poll with the rebase
+                                          #   recovery: never merges, never waits out the
+                                          #   timeout.
                                           #   Mutate `state !== 'MERGED'` -> C reds; restore
                                           #   the #3120 fall-through -> F+G red (#3120); drop
                                           #   the `// ""` rollup normalize -> I+J red (#3269);
                                           #   drop the #5713 tie -> M+O red; drop the
                                           #   pull_request suite filter in api_verdict -> X+Y
-                                          #   red (#11226); neuter the retry's rerun -> Z red.
+                                          #   red (#11226); neuter the retry's rerun -> Z red;
+                                          #   neuter the dirty-PR mergeable read -> AA red
+                                          #   (#7267/#11319).
 node scripts/watchcheck.mjs             # the WATCH key, driven in Chrome (#1624; browser suite)
                                         #   --throttle N reproduces nightly tick debt on one pilot (#2036)
 node scripts/watchrespawncheck.mjs      # #2278: respawn recipe survives tmp_cleaner (macOS
@@ -341,7 +350,13 @@ throughout). The rule-5 merge loop polls `gh pr checks` for `static`; with no su
 Diagnose before you push: is the newest `pull_request` run from your minute?
 `gh run list --limit 5 --json event,headBranch,createdAt` — if it predates your push, do
 **not** keep pushing probes (each queues a delivery that won't land either); checkpoint per
-the LANES.md hard rules, cite #2666, and retry the land next session. Recovery marker: once
+the LANES.md hard rules, cite #2666, and retry the land next session. The per-PR twin of a
+blackout is a DIRTY PR, and it looks identical from the lane side: a conflicting PR has no
+merge ref, so zero runs ever attach (#7267, rediscovered as #11319 — six "dropped"-trigger
+retries on PR #11277 before a rebase resolved it in seconds). Diagnose per PR before any
+trigger retry: `gh pr view <n> --json mergeable` — `false` means rebase onto origin/main,
+not another attempt; `scripts/ci-reattach.sh <n>` does the same read and names the recovery.
+Recovery marker: once
 deliveries resume, a same-SHA force-push (`git push --force-with-lease origin <branch>`)
 re-fires `synchronize` and the suite registers within seconds — nothing is stranded; every
 open PR still had `static` on its head when the 15:08Z sweep closed #2666. The repo-side

@@ -268,7 +268,9 @@ export const SCREENS = {
         up: { to: '2,1', cols: [3, 10] },
         left: { to: '1,2', rows: [4, 8] },
         enemies: [
-            { type: 'dog', x: 12, y: 1, i: 0 },
+            // #11245: the charging `dog` was the port's own invention — the
+            // 1986 cabinet has no such enemy; an octorok patrols here instead.
+            { type: 'octorok', x: 12, y: 1, i: 0 },
             { type: 'blueoc', x: 3, y: 7, i: 1 },
             { type: 'moblin', x: 9, y: 9, i: 2 },
             { type: 'rupee', x: 8, y: 10, worth: 1 },
@@ -342,7 +344,12 @@ export const INTERIORS = {
     D0: {
         kind: 'dungeon', name: 'LEVEL-1',
         rows: [
-            'xxxxxxx..xxxxxxx',
+            // #11283: the top gap carries the O door tiles — without them the
+            // `up` edge was dead data (dungeons have no edge-walking, only
+            // door tiles) and the route could enter D0 through the cliff door
+            // but never climb to D1. The gap has been floor-only since the
+            // dungeon landed (c39040e); the win proof never once ran past it.
+            'xxxxxxxOOxxxxxxx',
             'xo....xx....p.ox',
             'xo....xx......ox',
             'xo............ox',

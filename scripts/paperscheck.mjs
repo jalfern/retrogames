@@ -26,7 +26,7 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 import { RULES, DAY_RULES, decide, judge, dnum, dadd, dfmt, dshow, MON, FEATURES, stampLines, portraitDiffs, isAdult } from '../src/games/PapersPleaseMin/rules.js'
-import { genWeek, genDay, viewOf, CITY2C, COUNTRIES, TRAPS, GREY, REGULARS, arcForWeek, firstVisitDay, memoryKind, accFor, mutterFor, MUTTERS, VISIT_WINDOW, WALL_POOL, wallNameAt, weekWallNames, weekDecoyCount, crowdedDay, repChapter, turnLineFor, againLineFor, TURN_CANONICAL, trapSchedule, day7Demote, neighbourTrapWeek, CONTRABAND, contrabandFor } from '../src/games/PapersPleaseMin/gen.js'
+import { genWeek, genDay, viewOf, CITY2C, COUNTRIES, TRAPS, GREY, REGULARS, arcForWeek, firstVisitDay, memoryKind, accFor, mutterFor, familyFor, MUTTERS, VISIT_WINDOW, WALL_POOL, wallNameAt, weekWallNames, weekDecoyCount, crowdedDay, repChapter, turnLineFor, againLineFor, TURN_CANONICAL, trapSchedule, day7Demote, neighbourTrapWeek, CONTRABAND, contrabandFor, weekEndScene } from '../src/games/PapersPleaseMin/gen.js'
 import { CFG, newRun, step, tick, stateHash, current, autopilot, dayTicks, gameClock, settle, rentDue, weekCharges, monthTurn, isMoneyDeath } from '../src/games/PapersPleaseMin/sim.js'
 import { CW, CHS, STRIP_H, WALL, CHAR, SCALE, PORTRAIT, PAPERS, CLOCK, SLIP, RENT, PAYFX, ID, PHOTO, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, NOTICE, SEIZE, DRAG, RAIL_W, RAIL_MQ_W, fitScale, wallFit, ruleLines, bulletinRows, noticeRect } from '../src/games/PapersPleaseMin/layout.js'
 
@@ -3564,6 +3564,102 @@ section('PAPERS IN HAND (#2120) — the desk: identity at home, nothing lost, th
     // 6) DETERMINISM — the clamp is pure arithmetic: same input, same output.
     ok(JSON.stringify(DRAG.clamp(400, 120, PAPERS.w, PAPERS.h)) === JSON.stringify(DRAG.clamp(400, 120, PAPERS.w, PAPERS.h)),
         'the desk clamp is not pure')
+}
+
+
+section('THE FAMILY HAS A FACE (#11296) — one household, hashed from the seed')
+{
+    // purity + stability: the same seed always yields the same family —
+    // the household cannot change between frames or between nights
+    for (const seed of SEEDS) {
+        ok(JSON.stringify(familyFor(seed)) === JSON.stringify(familyFor(seed)), `familyFor(${seed}) is not pure — the household shifts`)
+    }
+    // one household per week: the family is a function of the seed ALONE
+    // (the call has no day — the shape is the proof). The slip changes the
+    // room's state, never its faces.
+    const fam = familyFor(3)
+    ok(fam.length === 3 && fam.every((f) => f && typeof f === 'object'), 'the purse is not a family of three')
+    // variation: 24 seeds must not hand out one face
+    const seen = new Set()
+    for (let s = 0; s < 24; s++) seen.add(JSON.stringify(familyFor(s)))
+    ok(seen.size >= 10, `only ${seen.size} distinct households in 24 seeds — the family never changes`)
+    // the ink language: every field inside drawFace's ranges (SKINS 5,
+    // HAIRS 5, SHIRTS 4, styles 4; body 0..2; the rest 0/1) — and home
+    // wears none of the street's decor: no hat, no uniform, no mark
+    let ink = true, decor = true, body = true
+    for (let s = 0; s < 24; s++) for (const f of familyFor(s)) {
+        if (!(f.skin >= 0 && f.skin < 5 && f.hairC >= 0 && f.hairC < 5 && f.shirtC >= 0 && f.shirtC < 4 && f.style >= 0 && f.style < 4)) ink = false
+        if (!(f.hat === 0 && f.uni === 0 && f.gap === 0 && f.shades === 0 && f.mark === 0 && f.markStep === 0)) decor = false
+        if (!(f.body >= 0 && f.body < 3 && [0, 1].includes(f.post) && [0, 1].includes(f.narrow) && [0, 1].includes(f.glasses) && [0, 1].includes(f.must) && [0, 1].includes(f.brow) && [0, 1].includes(f.mouth) && [0, 1].includes(f.ear))) body = false
+    }
+    ok(ink, 'a face field is outside the ink language the canvas can draw')
+    ok(decor, 'home wears the street — the family is not on paper')
+    ok(body, 'a body field is outside the ink language')
+}
+
+section("THE WEEK ENDS IN A SCENE (#11296) — the apartment at week's end, the bulletin's farewell")
+{
+    // Purity: the scene is a function of (seed, end) alone — the same week
+    // always ends the same way, so the over screen and every replay shot
+    // stay byte-identical. No rnd, no clock, twice-equal by construction.
+    for (const seed of SEEDS) {
+        const end = { win: true, why: 'THE WEEK SURVIVED', arc: { day: 6, action: 'deny', ok: true } }
+        ok(JSON.stringify(weekEndScene(seed, end)) === JSON.stringify(weekEndScene(seed, end)),
+            `weekEndScene(${seed}) is not pure — the scene shifts between frames`)
+    }
+    // The room's state follows the losses' own taxonomy: eviction bills
+    // before soup and heat (both dark, frost on the pane), starvation keeps
+    // the stove's warmth, freezing keeps the soup. Win and demotion keep
+    // the warm room — the badge, not the apartment, is what left.
+    const sh = (why, win = false) => weekEndScene(2, { win, why, arc: null })
+    const winSc = sh('THE WEEK SURVIVED', true)
+    ok(winSc.kind === 'win' && winSc.stove && winSc.soup && !winSc.frost, 'a survived week did not keep the warm room')
+    const demSc = sh('DAY 6: THREE MISTAKES')
+    ok(demSc.kind === 'demoted' && demSc.stove && demSc.soup && !demSc.frost, 'demotion did not leave the family the warm room')
+    const evSc = sh('RENT UNPAID — EVICTED (needed 20, had 4)')
+    ok(evSc.kind === 'evicted' && !evSc.stove && !evSc.soup && evSc.frost, 'eviction did not leave the room cold and dark')
+    const stSc = sh('NO SOUP TWO NIGHTS — STARVED')
+    ok(stSc.kind === 'starved' && stSc.stove && !stSc.soup, 'starvation did not keep the stove and empty the bowl')
+    const frSc = sh('NO HEAT TWO NIGHTS — FROZEN')
+    ok(frSc.kind === 'frozen' && !frSc.stove && frSc.soup && frSc.frost, 'freezing did not keep the soup and frost the pane')
+    // The farewell is the booth's own witness: a perfect inspector ruled the
+    // bulletin's face on the TURN day — correctly — and the scene turns it.
+    for (const seed of SEEDS.slice(0, 4)) {
+        const gs = newRun(seed)
+        autopilot(gs)
+        ok(gs.end === 'win', `seed ${seed}: the perfect inspector did not survive — the farewell test never ran`)
+        ok(gs.arcFate && gs.arcFate.day === 6 && gs.arcFate.ok === true,
+            `seed ${seed}: the arc's farewell was not witnessed on the TURN day (${JSON.stringify(gs.arcFate)})`)
+        ok(weekEndScene(seed, { win: gs.end === 'win', why: gs.endWhy, arc: gs.arcFate }).arcFate === 'turned',
+            `seed ${seed}: a correct TURN ruling did not paint the farewell`)
+    }
+    // The wrong mercy: approve the TURN day's face — one strike, the week
+    // still survives, and the table now hosts the face nobody stopped.
+    {
+        const gs = newRun(0)
+        let ruled = false
+        while (!gs.end) {
+            const { view } = current(gs)
+            let action
+            if (view.person.arc && gs.day === 6) { action = 'approve'; ruled = true }
+            else action = decide(view).verdict
+            step(gs, { action })
+        }
+        ok(ruled, 'seed 0: the arc never walked the TURN day — the mercy test never happened')
+        ok(gs.end === 'win' && gs.arcFate && gs.arcFate.action === 'approve' && gs.arcFate.ok === false,
+            `seed 0: the wrong mercy was not recorded (${gs.end}, ${JSON.stringify(gs.arcFate)})`)
+        ok(weekEndScene(0, { win: gs.end === 'win', why: gs.endWhy, arc: gs.arcFate }).arcFate === 'seated',
+            'the seated face did not take the fourth setting')
+    }
+    // Absent: the week ended before the glass judged it — the gate closed on
+    // the face, or the badge fell first. The empty chair is the third verdict.
+    ok(weekEndScene(5, { win: true, why: 'THE WEEK SURVIVED', arc: null }).arcFate === 'absent',
+        'a week that never ruled the face did not leave the farewell absent')
+    // The caption is the plate's one line: every kind carries exactly one,
+    // and no two kinds share it — the scene speaks, the stats stay.
+    const caps = [winSc, demSc, evSc, stSc, frSc].map((s) => s.caption)
+    ok(caps.every((c) => typeof c === 'string' && c.length > 0), 'a kind of the week ended without a caption')
+    ok(new Set(caps).size === caps.length, 'two endings speak with the same line')
 }
 
 console.log(`\npaperscheck: ${pass}/${pass + fails.length} checks passed${fails.length ? `  — ${fails.length} FAILED` : '  — OK'}`)

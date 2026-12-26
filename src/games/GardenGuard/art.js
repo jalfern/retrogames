@@ -76,9 +76,37 @@ export function drawCottage(ctx) {
     const top = GLY - 6, bot = GLY + CH * ROWS
     // plaster wall with deterministic tone patches
     ctx.fillStyle = C.wall; ctx.fillRect(0, top, w, bot - top)
+    // #11340: patch alphas raised to the visible band — at 0.05-0.12 the
+    // weathering vanished at play scale and the side elevation read as one
+    // flat tan fill (bar 3). Still subtle: it must stay plaster, not stone.
     for (let i = 0; i < 24; i++) {
-        ctx.fillStyle = `rgba(122,92,62,${(0.05 + rnd(i, 91) * 0.07).toFixed(3)})`
+        ctx.fillStyle = `rgba(122,92,62,${(0.10 + rnd(i, 91) * 0.09).toFixed(3)})`
         ctx.fillRect(rnd(i, 41) * (w - 16), top + 16 + rnd(i, 67) * (bot - top - 56), 10 + rnd(i, 13) * 18, 6 + rnd(i, 29) * 12)
+    }
+    // trowel sweeps: shallow horizontal passes the way hand-floated plaster
+    // carries them — alternating light/dark 2px bands, hashed placement so the
+    // wall grain reads at play scale without reading as stripes
+    for (let i = 0; i < 15; i++) {
+        const sy = top + 20 + rnd(i, 101) * (bot - top - 60)
+        const sx = 4 + rnd(i, 103) * (w - 30)
+        const sw = 18 + rnd(i, 107) * 26
+        ctx.fillStyle = i % 2 ? 'rgba(255,240,210,0.10)' : 'rgba(96,70,44,0.12)'
+        ctx.fillRect(sx, sy, sw, 2)
+        ctx.fillRect(sx + 3, sy + 2, sw - 6, 1)
+    }
+    // weather streaks: rain has run off the plates and the eave for years —
+    // thin dark runs under each horizontal member, length hashed
+    ctx.fillStyle = 'rgba(70,48,28,0.16)'
+    for (const py of [top + 18, top + 222, bot - 30]) {
+        for (let i = 0; i < 4; i++) {
+            const sx = 6 + rnd(i, py) * (w - 14)
+            ctx.fillRect(sx, py, 2, 8 + rnd(py, i) * 26)
+        }
+    }
+    // moss creeping up the wall-footing joint — the one damp line on the wall
+    for (let i = 0; i < 8; i++) {
+        ctx.fillStyle = `rgba(96,116,44,${(0.16 + rnd(i, 109) * 0.14).toFixed(3)})`
+        ctx.fillRect(2 + rnd(i, 113) * (w - 10), bot - 32 - rnd(i, 127) * 4, 4 + rnd(i, 131) * 7, 3)
     }
     // shaded return edge toward the lawn
     ctx.fillStyle = C.wallDark; ctx.fillRect(w - 8, top, 8, bot - top)
@@ -119,6 +147,21 @@ export function drawCottage(ctx) {
     for (let i = 0; i < 3; i++) ctx.fillRect(w - 30 + i * 8, dy + 3, 2, 38)
     ctx.fillStyle = C.acornCap; ctx.beginPath(); ctx.arc(w - 13, dy + 24, 2.4, 0, 7); ctx.fill()
     ctx.fillStyle = '#a8896a'; rr(ctx, w - 40, dy + 44, 38, 6, 2); ctx.fill()
+    // #11340: a lantern over the door — the dead wall between window and door
+    // was the last flat patch on the elevation, and someone home in the orchard
+    // already lights one window, so a second warm source at the threshold tells
+    // the same dusk story. Fixed position, fixed alphas: byte-identical draws.
+    const lx = w - 21, ly = dy - 28
+    const lglow = ctx.createRadialGradient(lx, ly + 6, 2, lx, ly + 6, 26)
+    lglow.addColorStop(0, 'rgba(255,210,122,0.42)'); lglow.addColorStop(1, 'rgba(255,210,122,0)')
+    ctx.fillStyle = lglow; ctx.fillRect(lx - 26, ly - 20, 52, 52)
+    ctx.fillStyle = '#5d4227'; ctx.fillRect(lx - 1, ly - 6, 2, 6)   // hanger stem
+    ctx.fillStyle = '#5d4227'; rr(ctx, lx - 6, ly, 12, 3, 1); ctx.fill() // cap
+    ctx.fillStyle = '#ffd9a0'; ctx.fillRect(lx - 4, ly + 3, 8, 9)   // lit panes
+    ctx.fillStyle = '#5d4227'; ctx.fillRect(lx - 1, ly + 3, 2, 9)   // muntin
+    ctx.fillStyle = '#fff2c2'; ctx.fillRect(lx - 2, ly + 6, 2, 3)   // flame
+    ctx.fillStyle = '#5d4227'; ctx.fillRect(lx - 5, ly + 12, 10, 2) // cage base
+    ctx.fillStyle = '#4c2f1a'; ctx.fillRect(lx - 1, ly + 14, 2, dy - 4 - (ly + 14)) // stem to casing
 }
 
 // ---------------------------------------------------------- lawn tiles ----

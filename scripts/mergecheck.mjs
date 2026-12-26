@@ -70,6 +70,16 @@
 //                    policy after a PR-suite SUCCESS: forge-merge reruns the
 //                    PR's own latest completed pull_request run, re-waits, and
 //                    retries ONCE — the second attempt lands, post completes.
+//   AA dirty PR (#7267, rediscovered as #11319) — the branch conflicts with
+//                    main: GitHub cannot build refs/pull/N/merge, so no
+//                    pull_request run EVER attaches and the rollup stays
+//                    silent exactly like a dropped event. The per-poll
+//                    mergeable=false read must refuse AT THE FIRST POLL with
+//                    the rebase recovery — no merge traffic, no timeout burn.
+//                    Lane mini played six trigger attempts (push, close+reopen
+//                    ×3) against that deadlock on PR #11277 before a rebase
+//                    resolved it in seconds; the 90-minute liveness clock
+//                    burned the whole time.
 //npm run mergecheck
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -209,7 +219,13 @@ case "$1" in
         if [[ -n "$FAKE_HEAD" && -s "$FAKE_HEAD" ]]; then oid=$(cat "$FAKE_HEAD"); fi
         if [[ -z "$oid" ]]; then oid=$(git -C "$FAKE_BARE" rev-parse --verify --quiet "refs/heads/$FAKE_BRANCH"); fi
         if [[ "$state" == "MERGED" && -n "$FAKE_MERGED_AT" && -s "$FAKE_MERGED_AT" ]]; then mat=$(cat "$FAKE_MERGED_AT"); fi
-        emit "{\\"state\\":\\"$state\\",\\"headRefName\\":\\"$FAKE_BRANCH\\",\\"headRefOid\\":\\"$oid\\",\\"mergedAt\\":\\"$mat\\"}" ;;
+        # #11319/#7267: FAKE_MERGEABLE injects mergeable into the PR record —
+        # a conflicting PR answers mergeable:false and forge-merge's per-poll
+        # guard must refuse before the rollup's silence reads as a dropped
+        # event. Unset (every older scenario): the record stays byte-identical.
+        mjson=""
+        [[ -n "\${FAKE_MERGEABLE:-}" ]] && mjson=",\\"mergeable\\":\${FAKE_MERGEABLE}"
+        emit "{\\"state\\":\\"$state\\",\\"headRefName\\":\\"$FAKE_BRANCH\\",\\"headRefOid\\":\\"$oid\\",\\"mergedAt\\":\\"$mat\\"$mjson}" ;;
       merge)
         [[ -n "$FAKE_LOG" ]] && print -r -- merge >> "$FAKE_LOG"
         # #7487 — log the flag when present: gh's --delete-branch local
@@ -337,7 +353,7 @@ esac
 `;
 
 function buildSandbox(tag, { dirtySquat = false, merge = 'trap', withSquat = true, deep = false,
-    checks = null, poll = null, waitTimeout = null, api = null, apiSeq = null } = {}) {
+    checks = null, poll = null, waitTimeout = null, api = null, apiSeq = null, mergeable = null } = {}) {
     // realpath the root: macOS /var -> /private/var, and git prints the resolved
     // worktree paths; HOME is sandboxed so zsh's ~/.zshenv cannot prepend
     // homebrew and shadow the fake gh (real gh answering "fake/repo" = silence).
@@ -395,6 +411,7 @@ function buildSandbox(tag, { dirtySquat = false, merge = 'trap', withSquat = tru
     if (checks) { env.FAKE_SEQ = path.join(root, 'seq.txt'); fs.writeFileSync(env.FAKE_SEQ, checks.join('\n') + '\n'); }
     if (api) env.FAKE_API = api;   // #3269: what the check-runs API answers at the head sha
     if (apiSeq) { env.FAKE_API_SEQ = path.join(root, 'api-seq.txt'); fs.writeFileSync(env.FAKE_API_SEQ, apiSeq.join('\n') + '\n'); }   // #7642: per-poll API verdicts
+    if (mergeable != null) env.FAKE_MERGEABLE = String(mergeable);   // #11319/#7267: what the PR record answers for mergeable
     if (poll != null) env.MERGE_POLL = String(poll);
     if (waitTimeout != null) env.MERGE_WAIT_TIMEOUT = String(waitTimeout);
     env.PATH = `${path.join(root, 'bin')}:${process.env.PATH}`;
@@ -955,6 +972,28 @@ say('Z — #11226 direction 2: a base-branch-policy merge refusal reruns the PR\
     ok(log.includes(`runsapi:${head}:success`), 'the rerun target came from the run-event source at the head sha');
     ok((r.stdout + r.stderr).includes('#11226'), 'the recovery names #11226');
     ok(r.stdout.includes('MERGED (server truth)'), 'post completes once the merge lands');
+    fs.rmSync(s.root, { recursive: true, force: true });
+}
+
+// AA — dirty PR (#7267, rediscovered as #11319): the branch conflicts with
+// main, GitHub can never build refs/pull/N/merge, and NO pull_request run
+// ever attaches — the rollup stays silent exactly like a dropped event.
+// The six "dropped" triggers lane mini fought on PR #11277 were this one
+// dirty PR; the rebase resolved it in seconds. The per-poll mergeable read
+// must refuse AT THE FIRST POLL with the rebase recovery: no merge traffic,
+// no timeout burn (the 90-minute liveness clock is the real cost).
+say('AA — dirty PR (#7267/#11319): mergeable=false + silent rollup refuses at once with the rebase recovery — never merges, never waits out the timeout');
+{
+    const s = buildSandbox('dirtypr', { withSquat: false, poll: 1, waitTimeout: 45, mergeable: 'false', checks: ['empty'], merge: 'none' });
+    const t0 = Date.now();
+    const r = run('/bin/zsh', [path.join(s.lane, 'scripts', 'forge-merge.sh')], s.lane, s.env);
+    const secs = (Date.now() - t0) / 1000;
+    const log = fs.existsSync(s.env.FAKE_LOG) ? fs.readFileSync(s.env.FAKE_LOG, 'utf8') : '';
+    ok(r.status !== 0, `forge-merge refuses the dirty PR (got ${r.status})`);
+    ok((r.stdout + r.stderr).includes('#7267'), 'the refusal names #7267');
+    ok((r.stdout + r.stderr).includes('Rebase onto origin/main'), 'the refusal names the recovery: rebase, not trigger roulette (#11319)');
+    ok(!log.split('\n').includes('merge'), `gh pr merge never fires (log: ${log.trim() || 'empty'})`);
+    ok(secs < 20, `refused at the first poll, not after the 45s timeout (took ${secs.toFixed(1)}s)`);
     fs.rmSync(s.root, { recursive: true, force: true });
 }
 

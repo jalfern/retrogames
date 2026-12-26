@@ -103,13 +103,18 @@ for (const d of dA) {
     // hard 2: in-session frame determinism — held draws repaint nothing
     const heldOk = (t) => Array.isArray(t.heldStable) && t.heldStable.length === 12 && t.heldStable.every(Boolean)
     ok(heldOk(ta) && heldOk(tb), `${d}: in-session frame determinism (held-draw no-ops, both sessions)`)
-    // hard 3 (#10565): no blank tiles — every sampled frame carries the skater
-    // on both sessions. The judgecam lens has no solid-body solve, so on a
+    // hard 3 (#10565, #11346): no blank tiles — every sampled frame carries the
+    // skater on both sessions. The judgecam lens has no solid-body solve, so on a
     // fast route it can end up behind plaza furniture and tile empty ground;
     // the recorder re-seats marks onto covered ticks, and this row proves no
     // blank entered the evidence (#9575's contest measured two of twelve).
+    // #11346: and the census is CALIBRATED, not guessed — the recorded threshold
+    // must seat strictly above the run's measured blank floor (its own dark
+    // ticks: occlusion or a bailed tail) and at or below its covered floor, so
+    // the row proves the window itself, not just the verdict.
     const subjOk = (t) => Array.isArray(t.subject) && t.subject.length === 12 && t.subject.every(Boolean)
-    ok(subjOk(ta) && subjOk(tb), `${d}: no blank tiles — 12/12 frames carry the skater on both sessions (lens subject probe, #10565)`)
+    const calOk = (t) => !!t.census && t.census.thr > t.census.blankFloor && t.census.thr <= t.census.coveredFloor
+    ok(subjOk(ta) && subjOk(tb) && calOk(ta) && calOk(tb), `${d}: no blank tiles — 12/12 frames carry the skater on both sessions, census thr seats between the measured blank and covered floors (lens subject probe, #10565/#11346)`)
     const movedR = (ta.reseats || []).filter((r) => r.moved)
     if (movedR.length) console.log(`  ${d}: ${movedR.length}/12 marks re-seated onto a covered tick (${movedR.map((r) => `${r.mark}->${r.to}`).join(', ')})`)
     // advisory: cross-session capture residual, per run — max AND mean (#7853

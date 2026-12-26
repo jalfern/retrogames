@@ -98,6 +98,7 @@ export function newRun(seed = 0) {
         last: null,
         searched: null,   // #11285 the frisk's witness: {idx, found} until the next papers land
         asked: null,      // #11296 the second question's witness: {idx, lie, rule} until the next papers land
+        arcFate: null,    // #11296 the farewell: the bulletin's face gets one record on the TURN day
         events: [],
     }
 }
@@ -213,6 +214,13 @@ export function step(gs, inp) {
             ...(friskHit ? [`CONTRABAND: ${friskHit}`] : [])].join('; ') || 'ALL PAPERS IN ORDER',
     }
     gs.events.push({ type: action === 'detain' ? 'detain' : 'stamp', ...gs.last })
+    // #11296 THE FAREWELL — the week's end scene needs the arc's fate: the
+    // face on the bulletin gets exactly one record, on the TURN day (the
+    // only arc visit the booth rules — the day-2 walk-up is remembered, not
+    // judged). `ok` is the booth's own witness (okCall: the stamp's correctness
+    // or the guard's hit), never the hidden truth — the scene stays inside the
+    // purity law like everything the booth prints.
+    if (a.person.arc) gs.arcFate = { day: gs.day, action, ok: okCall, name: gs.last.name }
     gs.idx++
     // #11217 hold law: the frisk's witness rides until the next papers land.
     if (gs.searched && gs.searched.idx < gs.idx) gs.searched = null
