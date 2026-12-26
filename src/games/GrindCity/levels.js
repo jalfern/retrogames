@@ -393,6 +393,11 @@ export const STAGES = [
         // steel, two rail grabs to close the tour. The objectives REUSE
         // established ids (the OBJ_TARGETS table stays pinned — no new gate
         // ships with a new park), and the clock stays at 2:00 (#11233).
+        // #11330 (lane b) re-cut the run under this card — the seat's axis
+        // now carries the crown chain (park.js ROLLERS4): berm → rollers →
+        // the esplanade's lip, one line from the drop-in to the steel. The
+        // card's asks are unchanged: the chain is the road to the garden's
+        // rims and the west commute, not a new objective.
         park: 'the-commons',
         capstone: true,
         name: 'THE COMMONS LINE',
