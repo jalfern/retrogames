@@ -54,6 +54,14 @@ export const SNES = {
     trunk:     '#784818',
     leaf:      '#186810',
     leafLight: '#208018',
+    // the castle's colonnade (#11411 stage 1): stone roles for the pillar
+    // sprite BOWSER CASTLE 1 wears — the keep's own masonry, never a
+    // borrowed sprite
+    stone:     '#685868',
+    stoneDark: '#483c48',
+    stoneLight:'#887888',
+    ember:     '#e06010',
+    emberLight:'#f8a030',
     // the kart's own structure
     wheel:     '#141418',
     wheelHub:  '#9a9aa2',
@@ -578,6 +586,50 @@ export function buildSprites() {
                     x.fillStyle = k % 2 ? shade(SNES.leaf, 0.62) : SNES.leafLight
                     x.fillRect(Math.round(cx + Math.cos(a) * rr) - 1, Math.round(cy + Math.sin(a) * rr) - 1, 2, 2)
                 }
+            }
+        }),
+        // The castle pillar (#11411 stage 1): BOWSER CASTLE 1's colonnade —
+        // the same language as the tree (outline rim, per-block cel shading,
+        // deterministic masonry speckle) but stone, not leaf: a plinth, a
+        // fluted shaft, a capital, and a fire bowl burning on top. Same
+        // 70x96 canvas, so scenery placement and the harness contract do not
+        // move. Original code-drawn masonry — never a borrowed sprite.
+        pillar: sprite('pillar', 70, 96, (x) => {
+            // plinth: the widest block, dark underside, sun-lit top edge
+            x.fillStyle = SNES.outline; x.fillRect(18, 74, 34, 22)
+            x.fillStyle = shade(SNES.stone, 0.7)
+            x.fillRect(20, 76, 30, 18)
+            x.fillStyle = SNES.stone; x.fillRect(20, 76, 30, 6)
+            x.fillStyle = SNES.stoneLight; x.fillRect(20, 76, 30, 2)
+            // shaft: fluted column — dark groove, body, light edge
+            x.fillStyle = SNES.outline; x.fillRect(25, 28, 20, 50)
+            x.fillStyle = shade(SNES.stone, 0.78); x.fillRect(27, 30, 16, 46)
+            x.fillStyle = SNES.stoneDark; x.fillRect(30, 30, 3, 46); x.fillRect(37, 30, 3, 46)
+            x.fillStyle = SNES.stoneLight; x.fillRect(27, 30, 2, 46)
+            // capital: the block the fire bowl rides on
+            x.fillStyle = SNES.outline; x.fillRect(21, 18, 28, 12)
+            x.fillStyle = SNES.stone; x.fillRect(23, 20, 24, 8)
+            x.fillStyle = SNES.stoneLight; x.fillRect(23, 20, 24, 2)
+            // the fire bowl: a dark stone cup, embers within, two flame
+            // tongues (deterministic offsets — no dice, same law as the
+            // tree's leaf speckle)
+            x.fillStyle = SNES.outline; x.fillRect(25, 8, 20, 12)
+            x.fillStyle = SNES.stoneDark; x.fillRect(27, 10, 16, 8)
+            x.fillStyle = SNES.ember; x.fillRect(28, 8, 14, 4)
+            x.fillStyle = SNES.emberLight
+            x.fillRect(30, 4, 3, 5); x.fillRect(37, 2, 3, 7); x.fillRect(33, 6, 2, 3)
+            x.fillStyle = SNES.ember; x.fillRect(31, 1, 2, 4); x.fillRect(38, 0, 2, 3)
+            // masonry speckle: deterministic dark + light pixels across the
+            // plinth and shaft (bar 3 grain), offsets inside the blocks
+            for (let k = 0; k < 10; k++) {
+                const px = 21 + ((k * 29) % 28); const py = 77 + ((k * 17) % 15)
+                x.fillStyle = k % 2 ? shade(SNES.stone, 0.6) : SNES.stoneLight
+                x.fillRect(px, py, 2, 2)
+            }
+            for (let k = 0; k < 6; k++) {
+                const px = 28 + ((k * 23) % 13); const py = 33 + ((k * 31) % 40)
+                x.fillStyle = k % 2 ? SNES.stoneDark : SNES.stoneLight
+                x.fillRect(px, py, 2, 2)
             }
         }),
         gantry: sprite('gantry', 120, 120, (x) => {

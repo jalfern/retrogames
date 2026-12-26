@@ -1198,6 +1198,38 @@ export const MUSIC = {
             1, 0, 0, 2, 0, 0, 2, 2,
         ],
     },
+    // BOWSER CASTLE 1 (#11411, per-course tunes) — the keep's descent: an
+    // original E-Phrygian pedal composed for this build, the header law
+    // keeping the cart's own castle tune out. The lead walks DOWN E-D-C-B
+    // (i–VII–VI–v) and back up, the C# appearing once (the harmonic-minor
+    // shiver under the fire), then the Phrygian second's half-step bite
+    // F-E-G-E over the held E — the dread is the interval, not the volume.
+    // The bass steps down E-D-C-B beneath the descent (B1 under the last
+    // step, then C#2 on the shiver) and opens the last bar to root/fifth
+    // fifths; step 0.118 rides between the plains' bounce and the valley's
+    // night, kick-snare with a bar-2 and bar-4 fill (the castle's hammer).
+    // track.js BOWSER carries bed: 'mkbowser'.
+    mkbowser: {
+        step: 0.118,
+        lead: [
+            64, 0, 62, 0, 60, 0, 59, 0,
+            64, 0, 62, 0, 60, 0, 63, 0,
+            65, 0, 64, 0, 67, 0, 64, 0,
+            64, 0, 59, 0, 55, 0, 59, 0,
+        ],
+        bass: [
+            40, 0, 38, 0, 36, 0, 35, 0,
+            40, 0, 38, 0, 36, 0, 37, 0,
+            45, 0, 43, 0, 41, 0, 40, 0,
+            40, 0, 47, 0, 40, 0, 47, 0,
+        ],
+        perc: [
+            1, 0, 2, 0, 1, 0, 2, 0,
+            1, 0, 2, 0, 1, 0, 2, 1,
+            1, 0, 2, 0, 1, 0, 2, 0,
+            1, 0, 2, 0, 1, 2, 2, 0,
+        ],
+    },
     // DOUBLE DRAGON (#8324) — three ORIGINAL beds for the cabinet's music law
     // (the theme rides under the fight, shifts when a named closer walks in,
     // lifts for the ending run), composed for this build: the header law keeps

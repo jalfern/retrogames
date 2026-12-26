@@ -12,7 +12,7 @@
 // a check that cannot fail is a check that is not watching.
 
 import { readFileSync, writeFileSync } from 'node:fs'
-import { TRACK, COURSES, DONUT, GHOST, BOOSTS, BOXES, SLICKS, CHECKPOINTS, surfaceAt } from '../src/games/MarioKart/track.js'
+import { TRACK, COURSES, DONUT, GHOST, BOWSER, BOOSTS, BOXES, SLICKS, CHECKPOINTS, surfaceAt } from '../src/games/MarioKart/track.js'
 import { makeGame, step, stateHash, fmtTime, CFG, CCS, DRIVERS } from '../src/games/MarioKart/sim.js'
 import { decide } from '../src/games/MarioKart/planner.js'
 import { SNES, KART, buildSky, grainShift, DRIVER_COLORS } from '../src/games/MarioKart/art.js'
@@ -146,7 +146,7 @@ console.log('— course two: DONUT PLAINS 1 (the same data audit) —')
     check('DONUT: the road stays grey (#226 franchise law)', isGrey(dpal.road) && dpal.road === SNES.road, dpal.road)
     check('DONUT: its own greens and a white fence', dpal.grass !== SNES.grass && dpal.barrier !== SNES.barrier && dpal.barrierTop !== SNES.barrierTop,
         `${dpal.grass} / ${dpal.barrier}`)
-    check('the arcade carries three courses', COURSES.length === 3 && COURSES[0] === TRACK && COURSES[1] === DONUT && COURSES[2] === GHOST)
+    check('the arcade carries four courses', COURSES.length === 4 && COURSES[0] === TRACK && COURSES[1] === DONUT && COURSES[2] === GHOST && COURSES[3] === BOWSER)
 }
 
 // #11165 item 3: course three is audited by the SAME laws before anyone
@@ -226,6 +226,94 @@ console.log('— course three: GHOST VALLEY 1 (the same data audit) —')
         `${gvpal.grass} / ${gvpal.barrier}`)
 }
 
+// #11411 stage 1: course four is audited by the SAME laws before anyone
+// drives on it — a fourth course that evades the audit is not a course, it
+// is a bug with a fire-glow palette. The identity laws travel with the
+// repaint: BOWSER CASTLE 1 is its own race, the road keeps its grey (#226),
+// and the lava moat obeys the same bridge law as DONUT's river.
+console.log('— course four: BOWSER CASTLE 1 (the same data audit) —')
+{
+    const BW = BOWSER
+    let bwMinR = Infinity; let bwMinI = 0
+    for (let i = 0; i < BW.N; i++) {
+        const k = Math.abs(BW.pts[i].k)
+        if (k > 1e-9 && 1 / k < bwMinR) { bwMinR = 1 / k; bwMinI = i }
+    }
+    check('BOWSER drivable: min radius >= 200 (flat-out at top speed)', bwMinR >= 200, `minR ${bwMinR.toFixed(0)} at s=${BW.pts[bwMinI].s.toFixed(0)}`)
+
+    const bwHALF = BW.WALL_R + 16
+    let bwCross = 0
+    for (let i = 0; i < BW.N; i += 2) {
+        for (let j = 0; j < BW.N; j += 2) {
+            if (i === j) continue
+            let arc = Math.abs(BW.pts[j].s - BW.pts[i].s)
+            arc = Math.min(arc, BW.len - arc)
+            if (arc < 750) continue
+            const A = BW.pts[i]; const B = BW.pts[j]
+            if (Math.hypot(A.x - B.x, A.y - B.y) > bwHALF * 2 + 40) continue
+            const ax = Math.cos(A.a + Math.PI / 2); const ay = Math.sin(A.a + Math.PI / 2)
+            const bx = Math.cos(B.a + Math.PI / 2); const by = Math.sin(B.a + Math.PI / 2)
+            const x1 = A.x - ax * bwHALF, y1 = A.y - ay * bwHALF, x2 = A.x + ax * bwHALF, y2 = A.y + ay * bwHALF
+            const x3 = B.x - bx * bwHALF, y3 = B.y - by * bwHALF, x4 = B.x + bx * bwHALF, y4 = B.y + by * bwHALF
+            const ccw = (px, py, qx, qy, rx, ry) => (rx - px) * (qy - py) - (qx - px) * (ry - py)
+            if (ccw(x1, y1, x2, y2, x3, y3) * ccw(x1, y1, x2, y2, x4, y4) < 0 &&
+                ccw(x3, y3, x4, y4, x1, y1) * ccw(x3, y3, x4, y4, x2, y2) < 0) bwCross++
+        }
+    }
+    check('BOWSER road never crosses itself', bwCross === 0, `${bwCross} crossings`)
+    check('BOWSER carries 4 checkpoint gates', BW.CHECKPOINTS.length === 4)
+
+    const bwOffBoost = BW.BOOSTS.filter((b) => BW.surfaceAt(b.x, b.y, b.i).surf !== 'road').length
+    check('BOWSER: every dash panel on asphalt', bwOffBoost === 0)
+    const bwOffBox = BW.BOXES.filter((b) => BW.surfaceAt(b.x, b.y, -1).surf !== 'road').length
+    check('BOWSER: every item box on asphalt', bwOffBox === 0)
+    const bwOffSlick = BW.SLICKS.filter((s) => BW.surfaceAt(s.x, s.y, s.i).surf !== 'road').length
+    check('BOWSER: every oil slick on asphalt', bwOffSlick === 0)
+    const bwSpill = BW.SLICKS.filter((s) => Math.abs(s.lat) + s.r > BW.ROAD_R).length
+    check('BOWSER: every slick’s stain fits inside the road', bwSpill === 0)
+    check('BOWSER carries four oil slicks', BW.SLICKS.length === 4)
+    check('BOWSER: no slick before the first corner’s exit', BW.SLICKS.every((s) => s.s > BW.len * 0.2))
+    const bwScen = BW.SCENERY.filter((sc) => { const s = BW.surfaceAt(sc.x, sc.y, -1).surf; return s === 'road' || s === 'kerb' }).length
+    check('BOWSER: scenery never stands on the road or kerb', bwScen === 0, `${bwScen} offenders`)
+
+    // the lava moat is this course's signature — and it is DATA, render-only,
+    // under the same bridge law as DONUT's river: the start gate stands clear
+    // of the fire and the centerline crosses each bank exactly twice (one
+    // bridge per side: the east climb and the west run).
+    check('BOWSER carries a lava moat', !!BW.river, BW.river ? `y ${BW.river.y0}-${BW.river.y1}` : 'none')
+    check('BOWSER: the start gate stands clear of the moat',
+        BW.pts[0].y < BW.river.y0 - BW.WALL_R || BW.pts[0].y > BW.river.y1 + BW.WALL_R, `start y ${BW.pts[0].y.toFixed(0)}`)
+    let bwE0 = 0; let bwE1 = 0
+    for (let i = 0; i < BW.N; i++) {
+        const a = BW.pts[i].y; const b = BW.pts[(i + 1) % BW.N].y
+        if ((a - BW.river.y0) * (b - BW.river.y0) < 0) bwE0++
+        if ((a - BW.river.y1) * (b - BW.river.y1) < 0) bwE1++
+    }
+    check('BOWSER: the moat is crossed on exactly two bridges', bwE0 === 2 && bwE1 === 2, `${bwE0} north-bank / ${bwE1} south-bank crossings`)
+
+    // the castle's own law: the colonnade rides the course — every tree slot
+    // outside the barrier is a pillar, and stage 1 carries no gophers (the
+    // burrows are MARIO CIRCUIT's until a stage says otherwise; the cart's
+    // zippers/ramps/Thwomps are stage 2).
+    const bwTrees = BW.SCENERY.filter((sc) => sc.kind === 'tree').length
+    const bwPillars = BW.SCENERY.filter((sc) => sc.kind === 'pillar').length
+    check('BOWSER: the colonnade is pillars, not trees', bwTrees === 0 && bwPillars > 0, `${bwPillars} pillars, ${bwTrees} trees`)
+    check('BOWSER stage 1 carries no gophers (the mechanics are stage 2)', BW.GOPHERS.length === 0)
+
+    // identity laws: the fourth course is its own race, and the franchise law
+    // survives the fire repaint — the road stays grey (#226) while the keep
+    // gets its dark stone and the moat its fire.
+    const bwN = Math.min(BW.N, TRACK.N)
+    const bwShared = BW.pts.slice(0, bwN).filter((p, i) => Math.abs(p.x - TRACK.pts[i].x) < 1 && Math.abs(p.y - TRACK.pts[i].y) < 1).length
+    check('BOWSER is its own race (centerline differs from MARIO)', bwShared < bwN * 0.5, `${bwShared}/${bwN} shared samples`)
+    const bwpal = { ...SNES, ...(BW.palette || {}) }
+    check('BOWSER: the road stays grey (#226 franchise law)', isGrey(bwpal.road) && bwpal.road === SNES.road, bwpal.road)
+    check('BOWSER: its own stone ground and castle walls', bwpal.grass !== SNES.grass && bwpal.barrier !== SNES.barrier && bwpal.barrierTop !== SNES.barrierTop,
+        `${bwpal.grass} / ${bwpal.barrier}`)
+    check('BOWSER: the moat runs on fire, not water', bwpal.water !== SNES.water && bwpal.waterDeep !== SNES.waterDeep,
+        `${bwpal.water} / ${bwpal.waterDeep}`)
+}
+
 const race = (opts = {}) => {
     // #11343: the same autopilot races whichever course is asked for; the
     // default IS the proven MARIO stream (makeGame() with no arguments).
@@ -277,6 +365,22 @@ console.log('— course three: GHOST VALLEY 1 (the same autopilot wins) —')
     const gvSlack = race({ course: GHOST, noBoxes: true })
     check('GHOST slack: still wins with ZERO item boxes', gvSlack.g.end === 'win' && gvSlack.g.karts[0].place === 1,
         `${gvSlack.g.end} in ${fmtTime(gvSlack.g.karts[0].finishT)}`)
+}
+
+// #11411 stage 1: the fourth course is won by the SAME brain — decide(g) reads
+// the course off g.trk, so a win here is the proof that the course factory and
+// the planner agree on Bowser Castle too, not a second planner.
+console.log('— course four: BOWSER CASTLE 1 (the same autopilot wins) —')
+{
+    const bwRace = race({ course: BOWSER })
+    const bwP = bwRace.g.karts[0]
+    check('autopilot WINS the BOWSER CASTLE 1 GP', bwRace.g.end === 'win' && bwP.place === 1 && bwP.lap === 5,
+        `${bwRace.g.end} place ${bwP.place} in ${fmtTime(bwP.finishT)}`)
+    check('BOWSER race length sane (45-150 s — the floor scales with the course: shortest on the shelf at 4632px, theoretical floor 41.9 s at top speed, so 45 s = 107% still catches a degenerate run)',
+        bwP.finishT > 60 * 45 && bwP.finishT < 60 * 150, fmtTime(bwP.finishT))
+    const bwSlack = race({ course: BOWSER, noBoxes: true })
+    check('BOWSER slack: still wins with ZERO item boxes', bwSlack.g.end === 'win' && bwSlack.g.karts[0].place === 1,
+        `${bwSlack.g.end} in ${fmtTime(bwSlack.g.karts[0].finishT)}`)
 }
 
 // #11430: TIME TRIAL — the field with the rivals REMOVED, not a second
@@ -1668,6 +1772,11 @@ check('DONUT: same race twice, hash for hash', stateHash(da.g) === stateHash(db.
 const gva = race({ course: GHOST }); const gvb = race({ course: GHOST })
 check('GHOST: same race twice, hash for hash', stateHash(gva.g) === stateHash(gvb.g) && gva.g.karts[0].finishT === gvb.g.karts[0].finishT,
     `${stateHash(gva.g)} ${fmtTime(gva.g.karts[0].finishT)} vs ${stateHash(gvb.g)} ${fmtTime(gvb.g.karts[0].finishT)}`)
+// #11411: the fourth course is deterministic too — two games on Bowser Castle
+// never see each other's asphalt, and neither drifts from itself.
+const bwa = race({ course: BOWSER }); const bwb = race({ course: BOWSER })
+check('BOWSER: same race twice, hash for hash', stateHash(bwa.g) === stateHash(bwb.g) && bwa.g.karts[0].finishT === bwb.g.karts[0].finishT,
+    `${stateHash(bwa.g)} ${fmtTime(bwa.g.karts[0].finishT)} vs ${stateHash(bwb.g)} ${fmtTime(bwb.g.karts[0].finishT)}`)
 
 if (process.argv.includes('--mutate')) {
     console.log('— mutant: checkpoint gate must NOT be free —')
@@ -1859,7 +1968,7 @@ console.log('— the driver\'s seat (#11384) —')
     // Prove-red: CFG.gridSp at 118 (the old spacing) lands rows on the DONUT
     // panel (4323-4433), the GHOST panel (4129-4239) and behind the MARIO
     // slick column (4717) — the audit goes red on all three circuits.
-    for (const [cname, c] of [['MARIO', TRACK], ['DONUT', DONUT], ['GHOST', GHOST]]) {
+    for (const [cname, c] of [['MARIO', TRACK], ['DONUT', DONUT], ['GHOST', GHOST], ['BOWSER', BOWSER]]) {
         const gc = makeGame(1, c, 0)
         let worstSlick = 1e9; let worstBox = 1e9; let worstPanel = 1e9
         const crossed = []

@@ -391,25 +391,33 @@ shipped GP demo. Test hooks: `__kartTest.mode()/setMode()`, `ttBoard()`,
   top-3 board (the pre-class boards migrate into the 100cc column). 100cc
   is the shipped default, so the pinned `kartcheck` stream is unchanged.
 - **One circuit against twenty** (scout round 1) — **partially closed by
-  #11343, then #11165 item 3**: the original is four cups
-  of five courses (Mario Circuit, Donut Plains, Ghost Valley, Bowser Castle,
-  Choco Island, Koopa Beach, Vanilla Lake, Rainbow Road). Ours now carries
-  THREE — MARIO CIRCUIT, DONUT PLAINS 1 (the Mushroom Cup's second round:
-  the long straight, one sweeping right-hander, the river crossed on two
-  bridges, brighter plains and a white fence) and GHOST VALLEY 1 (the third
+  #11343, then #11165 item 3, then #11411 stage 1**: the original is four
+  cups of five courses (Mario Circuit, Donut Plains, Ghost Valley, Bowser
+  Castle, Choco Island, Koopa Beach, Vanilla Lake, Rainbow Road). Ours now
+  carries FOUR — MARIO CIRCUIT, DONUT PLAINS 1 (the Mushroom Cup's second
+  round: the long straight, one sweeping right-hander, the river crossed on
+  two bridges, brighter plains and a white fence), GHOST VALLEY 1 (the third
   round, per the cart's own order — snesmaps.com; Mario Wiki: "an old bridge
   surrounded by Boos": a winding night loop, dark blue-purple ground, a
-  dark-wood bridge railing, a swamp band crossed on two bridges) — behind a
-  course-select screen (arrows/1/2/3, or a phone tap on a card; the cards
-  shrink to fit the 256px portrait cabinet). The same autopilot wins all
-  three circuits and `kartcheck` audits all three by the same laws; the
+  dark-wood bridge railing, a swamp band crossed on two bridges) and BOWSER
+  CASTLE 1 stage 1 (#11411: the track rides — a hand-carved centerline under
+  a night-castle palette and fire-glow sky, the lava moat crossed on two
+  bridges, a colonnade of stone pillars on the banks, an E-Phrygian bed;
+  its zippers/ramps/Thwomps remain a later stage) — behind a
+  course-select screen (arrows/1/2/3/4, or a phone tap on a card; the cards
+  shrink to fit the 256px portrait cabinet, and the four-card plate wraps
+  "BOWSER CASTLE 1" to two lines by measure). The same autopilot wins all
+  four circuits and `kartcheck` audits all four by the same laws; the
   streams re-pinned twice — once with the driver's seat (#11384 stage 1 —
   the default grid's rivals changed, Daisy out / Luigi in) and once with
   the field of eight (#11384 stage 2 — seven rivals instead of four, the
   planner learned to steer around oil stains, and the back-tier item
   tables changed): MARIO `363a27f7` (win 1:04.87, zero-box slack
-  1:04.42), DONUT `ace0d5af` (win 1:05.82, slack 1:05.10), and Ghost
-  Valley `28f29647` (win 0:57.92 — slack with zero item boxes 0:57.35).
+  1:04.42), DONUT `ace0d5af` (win 1:05.82, slack 1:05.10), Ghost
+  Valley `28f29647` (win 0:57.92 — slack with zero item boxes 0:57.35),
+  and Bowser Castle `38fc8e28` (win 0:47.77 — slack with zero item boxes
+  0:47.72; the shelf's shortest course at 4632px, so its race-length floor
+  scales down with it).
    The triple shells (#11165 item 1) moved MARIO's pin once more — the
    append law at work: only that stream rolled past the proven prefix (one
    volley, 953a9103 -> 363a27f7); DONUT and GHOST kept their pins
@@ -420,9 +428,13 @@ shipped GP demo. Test hooks: `__kartTest.mode()/setMode()`, `ttBoard()`,
   Valley is a flat-out course (every corner
   inside the min-radius-200 law), so its slicks ride the MEASURED
   CPU-vs-player line bands — two on the conservative centerline hug, two
-  off both lines as threats to the wide human line. What still waits: the
+  off both lines as threats to the wide human line. Bowser Castle follows
+  the same recipe: its four slicks sit against the freshly measured player
+  and CPU lat bands (the first draft's on-line slicks trapped the
+  autopilot — proven paces must thread every stain). What still waits: the
   cup ladder's remaining courses (Bowser Castle 1's zippers/ramps/Thwomps
-  are mechanic-heavy — a later stage), Ghost Valley's fog and Boo sprites,
+  are mechanic-heavy — stage 2 of #11411), Ghost Valley's fog and Boo
+  sprites,
   ~~per-course sky and tunes~~ **CLOSED by #11411** (the sky palettes and
   each course's own bed — see "No course music" below), and Rainbow Road.
 - ~~**Five racers and no driver choice**~~ **CLOSED by #11384 (both
@@ -473,7 +485,10 @@ shipped GP demo. Test hooks: `__kartTest.mode()/setMode()`, `ttBoard()`,
   a `bed` name and a resting `bedStep`, and GO drops the SELECTED course's bed
   (`mkcourse` F-major I–V–vi–IV at 0.105 for MARIO CIRCUIT, `mkdonut` C-major
   I–V–vi–I bounce at 0.112 for DONUT PLAINS, `mkghost` D-minor i–VII–VI–V
-  descent with a harmonic-minor C# lift at 0.122 for GHOST VALLEY — all three
-  original, all three under the header law). The race seam glides around each
+  descent with a harmonic-minor C# lift at 0.122 for GHOST VALLEY, `mkbowser`
+  E-Phrygian pedal — the lead walks down E-D-C-B (i-VII-VI-v) and the
+  Phrygian second's half-step bites over the held E, at 0.118 for BOWSER
+  CASTLE — all four original, all four under the header law). The race seam
+  glides around each
   bed's own resting step, so the tempo families stay distinct while grass and
   mushroom still drag and scream them alike.
