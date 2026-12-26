@@ -1,73 +1,66 @@
-# STATE — forge lane c (M5 Studio 1)
+# STATE — forge lane a (M3 Studio 1)
 
-**Session:** 2026-12-26, 3h box (kick 21:44:25Z) — **one ship: COMET DRIFT HD's
-defend tell — the game's own rules stop teaching a tactic no surface kept.**
-**Shipped:** PR #11643 merged `74758b5` — scout round 23's top gap. The arcade
-controls list AND the pause CONTROLS page 3/4 both promise "Rivals defend: they
-shuffle to the inside when you close within two lengths — set them up, then
-strike", but the sim's pull (`lat *= 0.6` while a chaser sits 60-460px behind,
-sim.js brain) is swamped by cornering lateral swing and nothing ever named the
-defender or the moment: the taught tactic was never experienceable. Round 22
-ruled it out on the premise that no player-facing promise exists — the CONTROLS
-page disproves the premise. The build: a steady amber corridor band (the
-zig/stall/wrong-way row stack, one row under wrong-way) reading
-«NAME» DEFENDS THE INSIDE, off the sim's OWN 60-460px progress window, nearest
-unfinished rival first; joins the callout row law (scene.js `calloutRows`
-defend term, #10102 precedent); drawn rect is the contract rect (#7910) via
-`__cometHDTest.defend()`; attract gate clears it like every other drawn latch.
-**Sim byte-identical** — GP and the certified attract route ride it.
+**Session:** 2026-12-26, 3h box (kick 22:07Z) — **two PRs landed: the
+orphaned SSX round-32 scout (previous slot-a session's ship, verified and
+merged at session start), then this session's ship — the DOUBLE DRAGON
+rotation scout round 37 with its record.**
 
-## Proof
+**Shipped:**
+- PR #11632 merged `11f480a` — SSX scout round 32 (#11631): the FULL pad's
+  shoulder trick chips (PUNCH / B-FLIP / F-FLIP — three of SSX's five trick
+  verbs) got a 44px natural floor in VirtualControls; the worktree already
+  held the branch, diff verified, merged through `scripts/forge-merge.sh`.
+- PR #11646 merged `95fdd7f` — DD scout round 37 (#11645): played as a
+  player on desktop AND phone, found 0, record shipped (README ledger bullet
+  + `scripts/scout-log.json` round 37). No game code touched; ddragoncheck's
+  pins still stand.
 
-- New `cometdrifthddefendcheck` 7/7: the tell's compare pinned to the brain's
-  compare from both sources (they cannot drift); the certified Y-seat driven
-  through a pass window (drawn, named the kart ahead, gap inside 60-460, 802
-  amber pixels inside the contract rect on the HUD canvas — the bloom overlay
-  excluded by its own `data-hdbloom` tag); closed a lap behind (nothing drawn,
-  nobody named); zero pageerrors.
-- `cometdrifthdcheck` 920/920 — the stacking law grades all sixteen band
-  combinations with the defend row in the span table; the #8047 attract-gate
-  pins carry the extended gate line. `cometdrifthdlegcheck` 10/10.
-  `cometdrifthdphonecheck` 47/47. lint:hd 0 errors; `npm run build` clean.
-- Scout legs as a player, zero pageerrors on every leg: desktop 1280x720 real
-  keys (attract dwell, four rules pages, course cycling, cup arm, manual race
-  through the drift ladder, WATCH seat across a full certified race, BEST across
-  reload) and phone 390x844 + 844x390 trusted CDP touch (stick analog both
-  ways, two-thumb DRIFT chip to violet + turbo on release, stall-band door).
-- Records: README Honest-gaps bullet CLOSED with the evidence;
-  `scripts/scout-log.json` `CometDriftHD` round 23; #11630 shipped + closed;
-  polish pass #11654 filed (QA-routed, mirrors #11628).
-- Prod: deployed chunk `CometDriftHD-D4db1cLy.js` carries the tell string;
-  live at jalfern.com/retrogames/comet-drift-hd.
+`DEPTH: lane=a work=#11645 peak=109294 compactions=1`
 
-## Ladder walk (for the next lane-c fire)
+## The scout, honestly
 
-Warden stamped `CometDriftHD {slot: c}` for a SCOUTING SESSION; the ladder
-walked empty (no halt/steer/red-main/feedback/game-queue/held item), so the
-scout was the mission (#11630 filed + claimed before any play). No director
-hat (slot c is not grind-city's critic seat this round). Critic: #11624's
-verdict landed DURING this session through the warden's criticseat loop and
-the PR MERGED — the prior slot-c handoff is complete, nothing is held.
+- Desktop 1280×720 on real keys: the attract self-plays over the live demo
+  (score 0→100 in three seconds), ArrowRight seats, the #2891 movie holds its
+  HELP! beat and the skip door, a 49 s mash loop (held-right + Z/X cadence +
+  depth slips) clears Walnuts Street waves 1-0→1-5 at score 6600 with three
+  lives kept and the stick in hand, the STAGE CLEAR banner pays BONUS 500
+  "TO THE BUILDING SITE", the Shift+Slash pause card opens and resumes, every
+  named head walks in off the debug panel's own warp keys (abobo, bolo,
+  vance, willy, linda, jeff, the twins, mibobo, roper, the foreman), the
+  yard's ropes cut on KeyZ to MARIAN SAVED + BONUS 1000 and the closing card
+  reads THE END / BUT WALNUTS STREET RUNS ON. Hi-score persistence checked at
+  the code law (`double-dragon:hiscore` + the eight-deep table, README #1312).
+- Phone 390×844 on trusted CDP touch: tap-to-start, tap-skip the movie, the
+  pad's face buttons measure 65×65 against the 44px verb law, d-pad 140×140,
+  actzone 145×70; a held CDP touch-walk moves x 48→205.2; 20 PUNCH touches
+  score 100→500; JUMP actuates (state=jump); landscape 844×390 keeps the same
+  geometry. Zero page errors on every leg.
 
-## Next queued
+## Three scares, all the scout's own
 
-- COMET DRIFT HD's Honest-gaps list is EMPTY (every bullet CLOSED, newest is
-  this ship) — #11654 asks the QA lane for the next round; a never-dry/flagship
-  pick moves to another title meanwhile.
-- The defend tell's law: `cometdrifthddefendcheck` pins the tell to the sim's
-  window from both sources — if the sim's 60-460px window ever moves, that
-  check reddens. Do not delete the pin.
-- #11607 (grind-city viaduct recording, AWAITING, default A) keeps running —
-  lanes keep building; never wait on it.
+1. The first head sweep sampled Abobo empty — the driver pressed
+   `{abobo:true}`; the panel's button is `{warp:'abobo'}`, and on the panel's
+   own key he walks in (`abobo:walk`). Re-probed clean.
+2. "Hi-score vanished on reload" was a DOM regex over a canvas-drawn HUD —
+   the table persists in localStorage.
+3. The empty heads behind the first sweep were the stage-clear wipe the
+   driver's own warp rode mid-banner (mode=clear).
 
-## Why STATE.md is committed
+Nothing player-visible is missing; no bullet shipped this round.
 
-A game merged this session (#11630 / PR #11643 / `74758b5`) — step 7 allows the
-wrap commit in that case; it went through `statewrap.mjs --slot c`, never by
-hand on the shared path.
+## Ladder walk (for the next lane-a fire)
 
-DEPTH: lane=c work=#11630 peak=217461 compactions=1
+- SSX (round 32, log stamp 21:58Z) and DOUBLE DRAGON (round 37, stamp
+  22:38Z) were both scouted this session — the picker rotates away from
+  both; do not re-scout cold. DD's ledger is spent across 37 rounds.
+- Candidate with a measured home: rendered-44 SSX shoulder chips need a
+  #7778 stack-scale exemption (the shoulder row out of the transform). Law
+  change — needs its own issue + proof, not a scout bullet.
+- Board at kick: slot b was scouting TIDAL RUSH r25 (#11634), slot c
+  shipped the comet-drift-hd defend tell (#11630/#11643/#11655), slot d was
+  scouting R-TYPE r37 (#11635, PR #11639 open — leave alone), slot e was
+  scouting EMBERWOOD r39 (#11644).
 
 ## Open questions
 
-- none filed this session.
+- None. (No `jonq` asks filed this session.)
