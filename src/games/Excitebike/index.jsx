@@ -1021,7 +1021,6 @@ const ExcitebikeGame = () => {
             ctx.fillStyle = '#8fe0ff'
             ctx.fillText('X' + draft.cursor, 250, 12)
             ctx.fillStyle = 'rgba(0,0,0,0.62)'; ctx.fillRect(0, H - 24, W, 24)
-            let px = 4
             bayPaint.labels = [] // #2665 per-frame palette receipt: the colour EACH label actually painted with
             // #2651 12 labels cannot ride 8px on a 256px canvas (SAVE/EXIT ran
             // off-canvas at 11 with gutter 10 already): at 12 the strip steps
@@ -1029,7 +1028,16 @@ const ExcitebikeGame = () => {
             // #11316 at 15 it steps down again (5px, 3px gutter): the grown
             // vocabulary pushed NAME/SAVE/EXIT off-canvas at 6px/4, and EXIT
             // is the way out — a strip that hides its own exit is a trap.
-            const fsz = TOOLS.length >= 15 ? 5 : TOOLS.length >= 12 ? 6 : 8
+            // #11324 item 4: 5px was the smallest type in the game and the
+            // phone-width stage reads it poorly — at 15 tools the strip goes
+            // TWO-ROW instead of shrinking further: 8 + 7 at 6px (the old
+            // 12-label size), 4px gutters. The verbs keep the canvas AND the
+            // type steps back up; the wrap law (#2651/#1590 pins) is linear
+            // order either way, so the cursor and the wrap pins never move.
+            const twoRow = TOOLS.length >= 15
+            const fsz = twoRow ? 6 : TOOLS.length >= 12 ? 6 : 8
+            const gut = twoRow ? 4 : TOOLS.length >= 12 ? 4 : 10
+            let px = 4, pxRow1 = 4
             for (let i = 0; i < TOOLS.length; i++) {
                 const on = i === draft.tool
                 // #2625 the LAP tool's face wears its state: `LAP 3` reads the
@@ -1038,22 +1046,25 @@ const ExcitebikeGame = () => {
                 // #2665 every label wears its kind's colour (toolLabelColor is
                 // law in custom.js) — the strip was uniform grey chalk, so the
                 // palette read as text only. Selection keeps its own tells: the
-                // yellow wash and the bold weight; only the colour arrives new,
-                // and the #2651 measured layout (font, gutter, order) is byte
-                // for byte untouched.
+                // yellow wash and the bold weight; only the colour arrives new.
+                const row = twoRow && i >= 8 ? 1 : 0
+                const cx0 = row === 1 ? pxRow1 : px
+                const washY = twoRow ? (row === 0 ? H - 21 : H - 12) : H - 22
+                const washH = twoRow ? 8 : 14
                 ctx.fillStyle = toolLabelColor(TOOLS[i])
                 ctx.font = (on ? `bold ${fsz}px monospace` : `${fsz}px monospace`)
-                if (on) { ctx.fillStyle = 'rgba(255,226,63,0.14)'; ctx.fillRect(px - 2, H - 22, ctx.measureText(lb).width + 8, 14); ctx.fillStyle = toolLabelColor(TOOLS[i]) }
+                if (on) { ctx.fillStyle = 'rgba(255,226,63,0.14)'; ctx.fillRect(cx0 - 2, washY, ctx.measureText(lb).width + 8, washH); ctx.fillStyle = toolLabelColor(TOOLS[i]) }
                 // #2632 item 2: the LAP cell flinches white at the ends of the
                 // book — five frames of fading white over the highlight, the
                 // visual half of the double-note.
                 if (on && i === draft.flashCell && draft.flashT > 0) {
                     ctx.fillStyle = `rgba(255,255,255,${(0.8 * draft.flashT / 5).toFixed(2)})`
-                    ctx.fillRect(px - 2, H - 22, ctx.measureText(lb).width + 8, 14)
+                    ctx.fillRect(cx0 - 2, washY, ctx.measureText(lb).width + 8, washH)
                 }
-                ctx.fillText(lb, px + 4, H - 12)
+                ctx.fillText(lb, cx0 + 4, twoRow ? (row === 0 ? H - 15 : H - 6) : H - 12)
                 bayPaint.labels.push({ t: TOOLS[i], c: ctx.fillStyle, on }) // #2665 what actually hit the canvas
-                px += ctx.measureText(lb).width + (TOOLS.length >= 15 ? 3 : TOOLS.length >= 12 ? 4 : 10)
+                const adv = ctx.measureText(lb).width + gut
+                if (row === 1) pxRow1 += adv; else px += adv
             }
             if (draft.msgT > 0) {
                 draft.msgT--
