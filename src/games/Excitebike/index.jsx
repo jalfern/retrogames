@@ -19,8 +19,8 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { W, H, makeGame, step, stateHash, CFG } from './sim.js'
-import { track, groundY, LAP, MUD, WATER, BOOST, nextSel, TRACK_COUNT, trackName, trackBite, buildTrack, registerCustom, customCount, TRANSIENT, setTestTrack, clearTestTrack, ownTerrain, SOLO_TARGETS } from './levels.js'
-import { TOOLS, SPAN, CUR_STEP, CUSTOM_KEY, CUSTOM_MAX, LAPS_DEFAULT, LAPS_MIN, LAPS_MAX, lapsOf, compileCustom, auditCustomData, fitsAt, stampAt, stampShape, encodeCustom, decodeCustom, NAME_MAX, NAME_WHEEL, pushName, popName, designName, lapCycle, overBookLabel, lapTipFor, LAP_TIP, LAP_TIP_KEY, badgeCompact, bikeBob, KIND_COLOR, toolLabelColor } from './custom.js'
+import { track, groundY, LAP, MUD, WATER, BOOST, FIRE, SLICK, nextSel, TRACK_COUNT, trackName, trackBite, buildTrack, registerCustom, customCount, TRANSIENT, setTestTrack, clearTestTrack, ownTerrain, SOLO_TARGETS } from './levels.js'
+import { TOOLS, SPAN, CUR_STEP, CUSTOM_KEY, CUSTOM_MAX, LAPS_DEFAULT, LAPS_MIN, LAPS_MAX, lapsOf, compileCustom, auditCustomData, fitsAt, stampAt, stampShape, encodeCustom, decodeCustom, NAME_MAX, NAME_WHEEL, pushName, popName, designName, lapCycle, overBookLabel, lapTipFor, LAP_TIP, LAP_TIP_KEY, badgeCompact, bikeBob, KIND_COLOR, toolLabelColor, WALL_BODY } from './custom.js'
 import { plan, decide } from './planner.js'
 import { PRESS, MESSAGES, COPY_BELOW, demoSeats, demoSeatTrack, demoSeatName } from './attract.js'
 import { RAIL_W, RAIL_MQ_W } from './rails.js' // #4822 the cabinet's side rails
@@ -668,6 +668,52 @@ const ExcitebikeGame = () => {
                         for (let k = 0; k < 3; k++) {
                             const ax = sx - a * 8 + k * 10
                             if (ax >= 0 && ax < W) { ctx.fillRect(ax, gy + 2, 4, 2); ctx.fillRect(ax + 2, gy + 4, 3, 2); ctx.fillRect(ax - 2, gy + 4, 3, 2) }
+                        }
+                    } else if (kind === FIRE) {
+                        // #11316 fire: chunky two-tone tongues licking up from
+                        // the surface — world-pinned phase + the tick, no glow,
+                        // no gradient, and a scorched lip under the flames.
+                        const h = 5 + Math.round(Math.sin(wx * 0.55 + gs.tick * 0.33) * 3)
+                        ctx.fillStyle = '#ff5a1a'; ctx.fillRect(sx, gy - h, 2, h)
+                        if (h > 4) { ctx.fillStyle = '#ffd23f'; ctx.fillRect(sx, gy - h + 2, 2, h - 4) }
+                        ctx.fillStyle = '#2a1206'; ctx.fillRect(sx, gy, 2, 4)
+                    } else if (kind === SLICK) {
+                        // #11316 slick: an oily sheen — dark wet patch with pale
+                        // streaks crawling at the tick, so the player reads "no
+                        // bite" before the rear wheel loses it.
+                        ctx.fillStyle = '#3a4258'; ctx.fillRect(sx, gy, 2, 6)
+                        ctx.fillStyle = '#8a94b0'
+                        if ((wx + gs.tick * 2) % 26 < 5) ctx.fillRect(sx, gy + 2, 2, 1)
+                        if ((wx * 3 + gs.tick) % 34 < 4) ctx.fillRect(sx, gy + 4, 1, 1)
+                    }
+                }
+            }
+            // #11316 WALL stamps wear stone. The column pass above paints dirt
+            // for every column; the barrier's own body (face + crest + back,
+            // WALL_BODY px — the splice tail stays dirt) is repainted as a
+            // concrete face so the race reads the obstacle, not a steep hill.
+            // Shipped courses carry no stamps, so this pass is silent there
+            // and the byte-pins never see it.
+            if (tr.stamps) {
+                for (const [k, wx0] of tr.stamps) {
+                    if (k !== 'WALL') continue
+                    const sx0 = wx0 - camX
+                    const sx1 = wx0 + WALL_BODY - camX
+                    if (sx1 < 0 || sx0 > W) continue
+                    for (let sx = Math.max(0, sx0); sx < Math.min(W, sx1); sx += 2) {
+                        const wx = camX + sx
+                        const gy = g2s(groundY(tr.ground, wx))
+                        // stone body over the dirt cross-section
+                        ctx.fillStyle = '#8f97a8'; ctx.fillRect(sx, gy + 3, 2, H - gy - 3)
+                        // the crest wears the bright cap; a shadow line under it
+                        ctx.fillStyle = KIND_COLOR.WALL; ctx.fillRect(sx, gy, 2, 3)
+                        ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(sx, gy + 3, 2, 2)
+                        // block seams: a course every 7px, joints staggered by
+                        // row so the face reads as brick, never as flat grey
+                        ctx.fillStyle = 'rgba(0,0,0,0.25)'
+                        for (let dy = 8, row = 0; gy + dy < H - 2; dy += 7, row++) {
+                            ctx.fillRect(sx, gy + dy, 2, 1)
+                            if (((Math.floor((wx - wx0) / 10) + row) % 2) === 0) ctx.fillRect(sx, gy + dy - 3, 1, 3)
                         }
                     }
                 }
@@ -1366,7 +1412,10 @@ const ExcitebikeGame = () => {
             draft.stamps.push({ kind, x: draft.cursor })
             rebuildDraft()
             if (kind === 'RAMP' || kind === 'STEP') audioController.playTone(kind === 'RAMP' ? 240 : 180, 0.1, 'square', 0.06)
-            else audioController.playTone(kind === 'WATER' ? 520 : kind === 'BOOST' ? 700 : 320, 0.08, 'triangle', 0.05)
+            // #11316 the new kinds wear their own voices: WALL a heavy concrete
+            // thud (lower than STEP's), FIRE a hot blip, SLICK a low slither.
+            else if (kind === 'WALL') audioController.playTone(140, 0.12, 'square', 0.06)
+            else audioController.playTone(kind === 'WATER' ? 520 : kind === 'BOOST' ? 700 : kind === 'FIRE' ? 640 : kind === 'SLICK' ? 420 : 320, 0.08, 'triangle', 0.05)
         }
 
         const onDown = (e) => {

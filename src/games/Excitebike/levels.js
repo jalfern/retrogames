@@ -20,6 +20,10 @@ export const PAD = 400           // wrap look-ahead painted past LAP
 export const MUD = 'mud'
 export const WATER = 'water'
 export const BOOST = 'boost'
+// #11316 — the design bay's vocabulary grows: fire bakes the engine (heat is
+// an existing ledger), slick takes the bite off the wheels (brake + steer).
+export const FIRE = 'fire'
+export const SLICK = 'slick'
 
 // A track is authored as control points [x, height] plus feature bands
 // [kind, x0, x1, strength]. `steps` (instant rises that need speed) are two
@@ -434,6 +438,8 @@ export function rivalSpeed(t, d, base) {
     if (band && band.kind === 'mud') s -= 1.4
     if (band && band.kind === 'water') s -= 1.7
     if (band && band.kind === 'boost') s += 1.2
+    if (band && band.kind === 'fire') s -= 0.9    // #11316: they ease through the flames
+    if (band && band.kind === 'slick') s -= 0.5   // and watch the bite on a slick patch
     return Math.max(3.2, s)
 }
 

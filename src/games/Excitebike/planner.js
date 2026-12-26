@@ -117,12 +117,23 @@ export function decide(g, mem) {
         const s = score(st)
         if (best === null || s > best.s) best = { s, inp: c }
     }
+    // #11316: a wall-like face ahead (an 8px window rising more than 8px —
+    // slope > 1, a geometry no shipped course carries) gets the wreck's
+    // delayed-takeoff sweep: the rollout LEARNS the launch point (gas for d,
+    // then hop) instead of weak-hopping forever in front of a face no
+    // grounded candidate can ride — the engine's pitch law noses a grounded
+    // bike into anything steeper than it can track. As the gap shrinks the
+    // sweep converges onto the immediate hop, exactly like #2391's wrecks.
+    let wallAhead = false
+    for (let d = 8; d < 220 && !wallAhead; d += 4) {
+        if (groundY(tr.ground, x + d + 4) - groundY(tr.ground, x + d - 4) > 8) wallAhead = true
+    }
     // #2391: "hop NOW" only flies over a wreck if the geometry lines up at
     // this exact tick. Sweep delayed takeoffs (gas for k, then hop) so the
     // rollout LEARNS the launch point — the FLYBY then beats braking to a
     // full stop in front of the pack. The answer this tick stays plain gas;
     // as the gap shrinks the sweep converges onto the immediate hop.
-    if (solidAhead && !g.air) {
+    if ((solidAhead || wallAhead) && !g.air) {
         for (let d = 4; d <= 52; d += 4) {
             const st = structuredClone(g)
             for (let k = 0; k < Hw; k++) {

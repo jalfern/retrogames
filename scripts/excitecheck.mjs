@@ -1502,7 +1502,7 @@ section('EDIT TRACK (a course is data: the compiler, the law, the grown roster, 
     const dec = decodeCustom(enc)
     ok(dec.length === 2 && dec[1].name === 'WILDPARK' && JSON.stringify(dec[0].stamps) === JSON.stringify(A.map((s) => [s.kind, s.x])), 'codec round-trip lost or renamed a course')
     ok(!decodeCustom('{oops').length && !decodeCustom('[{"stamps":[["NOPE",100]]}]').length && !decodeCustom('{"a":1}').length && !decodeCustom(null).length, 'codec let garbage through')
-    ok(typeof CUSTOM_KEY === 'string' && CUSTOM_MAX === 3 && STAMP_KINDS.length === 6, 'the editor contract (key/slots/vocabulary) moved')
+    ok(typeof CUSTOM_KEY === 'string' && CUSTOM_MAX === 3 && STAMP_KINDS.length === 9, 'the editor contract (key/slots/vocabulary) moved — #11316 grew the vocabulary 6→9 (WALL/FIRE/SLICK)')
 
     // the roster grows, the shipped six stay carved stone
     const pinsBefore = [...Array(TRACK_COUNT)].map((_, i) => fpG(track(i).ground))
@@ -1550,7 +1550,7 @@ section('TEST RIDE (the bay seats an unsaved draft — TRANSIENT, #2587)')
     // #2625 re-recorded with LAP: the LAW (not just the numbers) — TEST/LAP sit
     // before the verbs, EXIT stays last, and the backward wrap from the first
     // stamp still lands on EXIT.
-    ok(TOOLS.indexOf('TEST') === 6 && TOOLS.indexOf('LAP') === 7 && TOOLS.indexOf('ERASE') === 8 && TOOLS.indexOf('NAME') === 9 && TOOLS.indexOf('SAVE') === 10 && TOOLS[TOOLS.length - 1] === 'EXIT' && TOOLS.length === 12, 'the TEST/LAP/NAME tools must sit before the verbs — the strip wrap pins depend on it (#2651 grew the strip to 12)')
+    ok(TOOLS.indexOf('TEST') === 9 && TOOLS.indexOf('LAP') === 10 && TOOLS.indexOf('ERASE') === 11 && TOOLS.indexOf('NAME') === 12 && TOOLS.indexOf('SAVE') === 13 && TOOLS[TOOLS.length - 1] === 'EXIT' && TOOLS.length === 15, 'the TEST/LAP/NAME tools must sit before the verbs — the strip wrap pins depend on it (#11316 grew the strip to 15: WALL/FIRE/SLICK joined the kinds)')
     ok(nextSel(0, -1, TOOLS.length) === TOOLS.length - 1 && nextSel(TOOLS.length - 1, 1, TOOLS.length) === 0, 'the tool strip wrap moved — first stamp back must reach EXIT, forward from EXIT must reach RAMP')
 
     // with the bay not seated, track(-1) is the plain roster wrap it always was
