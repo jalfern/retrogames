@@ -286,6 +286,28 @@ const RUNS = [
     // window (markFrom 60) seats the 12 frames ON the measured feature span (the
     // east run's own law — measured, not claimed).
     { id: 'campus', feature: 'THE CAMPUS — the ladder\'s thirteenth park, the gated quad', seed: 7, stream: 'campus', ticks: 760, markFrom: 60, stage: 19 },
+    // #11297 — THE CREST gets its own run (the breadth law's hillside park:
+    // one run in every level; the recorder carried no CREST entry until this
+    // slice — the eighth park's climb never ridden in front of the critic). The
+    // crest's own frozen stream (crest — makeBot(0) wearing the CREST LAW,
+    // #11297): the frozen v5 pads could NOT hold this park's line (their plaza
+    // steering wandered the rider off the chain's axis and the generic steer
+    // would U-turn the rider west onto the yards — the deck/rim/campus laws'
+    // own measured shape), so the run rides the crest law's measured line
+    // instead: the seat (340, 0) rolls east at the cruise floor (6.50 m/s), z
+    // locked to the axis (max |z| 0.00 — the law holds the line), the street's
+    // three climbs carry it up the terrace (y 0.9 → 1.8 → 2.7 → 3.6, t≈60-310),
+    // the crest green passes under the arch and the run POURS OFF THE EAST END
+    // (air 389-434 — the run's only air, 3.6 over the seam's flat), landing
+    // bound-clamped at x 384 (CREST_BOUND = PARK8.x1) by t≈460, then the bound
+    // sit through the last tick. Zero tumbles, zero grinds, max speed 7.04 (the
+    // pour's own fall); score 0 is honest — the climb rides clean, no trick
+    // pays on a grade. What the run shows is the card itself — the STAGE
+    // 15/20 · CREST chip and the card's own tour (CAP GRAB / STALL ×3 / MEGA
+    // ×2) ride the HUD; the mark window (markFrom 60) seats the 12 frames ON
+    // the measured feature span (the east run's own law — measured, not
+    // claimed).
+    { id: 'crest', feature: 'THE CREST — the ladder\'s eighth park, the hillside climb', seed: 7, stream: 'crest', ticks: 760, markFrom: 60, stage: 14 },
     // #8921 — THE COPING STREAM: the lip verb paid on the wire. v13 is
     // makeBot(13) at seed 7, frozen (scripts/lib/grindbaseline-streams.mjs):
     // the DARE hunt's own approach and deck-gate press (@11, a + right one

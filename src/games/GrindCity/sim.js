@@ -980,7 +980,15 @@ export function makeGame(seed = 1, mode = 'run', stageIdx = 0) {
         // #11141 — the campus' line runs the same way: the seat sits on the
         // quad's flat (578, −8) and the hall ramp's roll-on climbs east from
         // 582 on the same z — the rider faces +x and rolls onto the ramp.
-        heading: st.park === PARK11.key || st.park === PARK12.key || st.park === PARK13.key ? 0 : Math.PI / 2,
+        // #11297 — the crest's line runs the same way and the drop-in finally
+        // faces it: the seat sits on the chain's axis (340, 0) where all three
+        // switchback climbs align on-axis, and the cap chain + the arch at the
+        // head of the climb ride east from 350 on the same z — the rider faces
+        // +x and rolls onto the street's first climb with the whole staircase
+        // (and the tour's closer) in the first cone. The old seat (340, −34)
+        // faced the empty north horizon: a ray probe put zero hits in its 90 m
+        // cone and the staircase read as floor at eye height.
+        heading: st.park === PARK8.key || st.park === PARK11.key || st.park === PARK12.key || st.park === PARK13.key ? 0 : Math.PI / 2,
         speed: 3.0, vy: 0, air: false,
         lastSlope: 0,
         grind: null,             // {ri,t,vt,bal,drift,name,grab,grabT,trickle}

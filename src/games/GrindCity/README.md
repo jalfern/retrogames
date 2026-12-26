@@ -80,7 +80,10 @@ the park and every trick name are ours.
 - **What the player should remember seeing:** morning on the hillside — pale
   stucco walls in cool white light, a chain of retaining-wall caps the line
   hops ledge to ledge down the terraces, and the crest arch standing over the
-  top step with the whole city behind it.
+  top step with the whole city behind it. From the drop-in (#11297) the whole
+  climb at once: the seat sits on the chain's axis, so the first cone holds
+  the street's climbs, the cap lips stacking up the terrace and the arch at
+  the head of it.
 - **Technique:** full 3D at screen resolution (GRIND CITY's own technique).
   The crest is one analytic height field like every park: the terraces are
   banded shelves, the retaining walls their risers, the street a smoothstep
