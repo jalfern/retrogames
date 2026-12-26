@@ -256,6 +256,7 @@ npm run cometdrifthdcheck -- --mutate-mapdock # folds the map dock back to the r
                                             # top (the pill covers the map), demands RED
 npm run cometdrifthdcheck -- --mutate-heal # disarms device-loss self-heal, demands RED
 npm run cometdrifthdcheck -- --mutate-cull # kills the near-camera law, demands RED
+npm run cometdrifthdcheck -- --mutate-final # kills the FINAL LAP draw gate, demands RED
 npm run cometdrifthdcheck -- --mutate-bloom2d # refuge 2D bloom never paints, demands RED
 npm run cometdrifthdphonecheck    # #987 phone audit: navigator.gpu killed BEFORE page
                                   # scripts — AUTO fallback engages unpinned, refuge armed,

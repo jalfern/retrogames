@@ -13,7 +13,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve, dirname, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { makeGame, step, decide, stateHash, spin, gapsOf, KART_LEN } from '../src/games/CometDrift/sim.js'
+import { makeGame, step, decide, stateHash, spin, gapsOf, KART_LEN, LAPS } from '../src/games/CometDrift/sim.js'
 import { TRACK, COURSES, selectCourse, crestDipLaw, crestDust, wallLatAt } from '../src/games/CometDrift/track.js'
 import { BANDS } from '../src/games/CometDrift/bands.js'
 import { trackGeometryStats, buildKart, makePool, makeStreakPool, kartYaw, BUGGY_SCALE, BUGGY_FOOT, cameraCorridorAudit, wallTopSideAt, BANK_RISE, refOverlayStats, bloomDiscs, BLOOM2D_MIN_LUMA, seatRollYAt, seatBankAt, kerbOuterAt, wallOffSideAt, roadRollYAt, S } from '../src/games/CometDriftHD/scene.js'
@@ -42,6 +42,7 @@ const MUTATE_LINKREAD = args.includes('--mutate-linkread')
 const MUTATE_CWALL = args.includes('--mutate-cwall')
 const MUTATE_CALL = args.includes('--mutate-call')
 const MUTATE_GO = args.includes('--mutate-go')
+const MUTATE_FINAL = args.includes('--mutate-final')
 const MUTATE_SEAT = args.includes('--mutate-seat')
 const MUTATE_SEATAIM = args.includes('--mutate-seataim')
 const MUTATE_RUNOFF = args.includes('--mutate-runoff')
@@ -313,6 +314,24 @@ if (MUTATE_GO) {
     })
 }
 
+// scout round 21 (#11463) final-lap mutant: kill the draw gate — the window
+// never paints, so the #11463 pins and the browser sampler MUST report FAIL.
+const FINAL_L = "finalDrawn = st.screen !== 'attract' && finalAt >= 0 && fAge >= 0 && fAge < 120 && (fAge < 90 || (g.tick >> 3) % 2 === 0)"
+let finmutat = false
+if (MUTATE_FINAL) {
+    const fsrc = readFileSync(SHARD, 'utf8')
+    if (!fsrc.includes(FINAL_L)) { console.error('MUTATE_FINAL: the draw gate not found — probing stale code.'); process.exit(2) }
+    plant(SHARD, fsrc.replace(FINAL_L, 'finalDrawn = false'))
+    finmutat = true
+    console.log('  ..    mutated: the FINAL LAP draw gate is dead — the #11463 pins + sampler MUST report a FAIL')
+    process.on('exit', () => {
+        if (finmutat) {
+            pull(SHARD)
+            console.log('  ..    final mutation restored')
+        }
+    })
+}
+
 // #8967 seat mutant: fold the off-road seat law back to the linear road-camber
 // extrapolation — the pre-fix build WAS this mutant (the kart sank up to its
 // cage in the sand). The seat law gates MUST report a FAIL on this run; the
@@ -469,8 +488,8 @@ if (MUTATE_ZIG && !SKIP_BROWSER) {
 // carries the demo race's HUD again (POS / speed / LAP / minimap over the
 // menu), exactly the pre-#8047 hole. The law pin AND the browser clean-race
 // gates MUST report a FAIL under this run.
-const AHLINE = "if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; gapDrawn = false; return }"
-const AHUTIL = "if (false && st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; gapDrawn = false; return }"
+const AHLINE = "if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; gapDrawn = false; finalDrawn = false; return }"
+const AHUTIL = "if (false && st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; gapDrawn = false; finalDrawn = false; return }"
 let attracthudmutat = false
 if (args.includes('--mutate-attracthud')) {
     const asrc = readFileSync(SHARD, 'utf8')
@@ -1962,6 +1981,23 @@ console.log('the off-road stall lesson (#8751, Node half):')
     ok(c.rescueCd === 0, `#11164: the certified line never needs the rescue (rescueCd ${c.rescueCd})`)
 }
 {
+    // scout round 21 (#11463): the FINAL LAP trigger law — the callout's clock
+    // arms only on the COMET lap event that opens lap LAPS/LAPS. Race the
+    // certified line to the flag and read the ledger: the crossings arrive as
+    // lap 1, 2, 3, 4 and the trigger predicate (ev.lap === LAPS - 1) is true
+    // of exactly one of them — laps 1-2 ring the ordinary chime only.
+    const c = makeGame(3)
+    c.phase = 'race'; c.count = 0
+    const laps = []
+    for (let i = 0; i < 60 * 200 && !c.end; i++) {
+        step(c, decide(c))
+        for (const e of c.events.splice(0)) if (e.e === 'lap' && e.who === 'COMET') laps.push(e.lap)
+    }
+    ok(laps.join(',') === '1,2,3,4', `the certified line banks four crossings (${laps.join(',')})`)
+    ok(laps.filter((l) => l === LAPS - 1).length === 1, `the trigger lap (LAPS - 1 = ${LAPS - 1}) appears exactly once in the ledger`)
+    ok(!!c.end, 'the line reaches the flag — the ledger is a whole race, not a fragment')
+}
+{
     // #11164: the crawl the old law could not see, and the rescue that ends it.
     // The sand's own oscillation (measured 0.7-2.0 over 24 s of held throttle,
     // scout round 19): v crosses the old walking-speed line every few ticks, so
@@ -2222,6 +2258,14 @@ console.log('the gap readout law (#10102 gap 2, Node half):')
     // Cup legs are fresh races, so each leg keeps its own start call.
     ok(jsx.includes("const goWanted = g.phase === 'count' || (g.phase === 'race' && P.lap === 0 && g.tick - P.lapStart < 40)"), 'the GO! window is gated to the race\u2019s first lap (#10184)')
     ok(jsx.includes('if (goDrawn) goWent = true'), 'the opened-witness latches under the lap gate (#10184)')
+    // scout round 21 (#11463): FINAL LAP — the race's last lap speaks. The
+    // trigger, the voice, the draw gate, the per-run latch and the contract.
+    ok(jsx.includes("if (ev.e === 'lap' && ev.who === 'COMET' && ev.lap === LAPS - 1) {"), 'the FINAL LAP clock arms only on the lap event that opens LAPS/LAPS (#11463)')
+    ok(jsx.includes("audioController.playTone(1760, 0.1, 'square', 0.09, 0.14)"), 'the final lap wears its own voice above the lap chime (#11463)')
+    ok(jsx.includes("finalDrawn = st.screen !== 'attract' && finalAt >= 0 && fAge >= 0 && fAge < 120 && (fAge < 90 || (g.tick >> 3) % 2 === 0)"), 'the FINAL LAP window: 120 ticks, solid 90 then an 8-tick blink (#11463)')
+    ok(jsx.includes("hctx.fillText('FINAL LAP', W / 2, Math.round(H * 0.42))"), 'the callout paints center stage in the gold language (#11463)')
+    ok(jsx.includes('finalLap: () => ({ drawn: finalDrawn, at: finalAt })'), 'HD publishes the FINAL LAP contract (probe)')
+    ok(jsx.split('finalAt = -99; finalDrawn = false // scout round 21 (#11463): the FINAL LAP callout is per-run too').length === 5, 'the latch is per-run on every reset path — the four of them (#11463)')
 }
 
 // #11002 (scout round 18): the end table's headline TIME spoke the
@@ -2256,7 +2300,7 @@ console.log('end-table race clock (#11002 — the total sums to its own splits):
 console.log('attract-clean HUD (#8047 — the title rides a clean demo race):')
 {
     const jsx = readFileSync(SHARD, 'utf8')
-    const AH = "if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; gapDrawn = false; return }"
+    const AH = "if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; gapDrawn = false; finalDrawn = false; return }"
     ok(jsx.includes(AH), 'drawHud is gated on attract — no instrument panel rides the demo (the twin\'s own law)')
     const iLayout = jsx.indexOf('hudRects = layoutOf(u, W, H, TOP)')
     const iWipe = jsx.indexOf('hctx.clearRect(0, 0, W, H)')
@@ -2292,7 +2336,7 @@ console.log('course-name HUD law (#8059 — the race names its course; #10187 dr
         'the row carries the dark halo (#7914 readability law — legible over whatever sand the camera swings past)')
     ok((jsx.match(/TOP \+ 48 \* u/g) || []).length === 3 && !jsx.includes('TOP + 41 * u'),
         'the BEST row clears the course row (all three fills at 48u, no 41u remnant; the zig band stays 50u)')
-    const iAttractGate = jsx.indexOf("if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; gapDrawn = false; return }")
+    const iAttractGate = jsx.indexOf("if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; gapDrawn = false; finalDrawn = false; return }")
     ok(iAttractGate > 0 && iAttractGate < iCourse,
         "the row sits behind the #8047 attract gate — the menu never sees the race's course name")
     // #10187: the end-panel drop law — the row is gated behind the end panels
@@ -4531,6 +4575,72 @@ if (!SKIP_BROWSER) {
             `the callout stays shut across the boundary (${tail.length} frames after the crossing, ${refire.length} drawn — the pre-#10184 build re-fired it for 40 ticks right here)`)
     } finally {
         await bGO.close()
+    }
+
+    // scout round 21 (#11463): FINAL LAP opens exactly once per race — on the
+    // crossing that makes it lap 4/4 — and never on laps 1-2. The GO! leg's
+    // seat-before-the-seam trick, twice: pass 1 crosses into lap 1 with the
+    // window shut (the ledger's ordinary chime laps), then the kart is re-seated
+    // with the lap counter armed at LAPS - 2 and the gate mask refilled, so the
+    // sim's OWN crossing law opens 4/4 and the window runs its 120 ticks. An
+    // in-page sampler rides the clock {tick, lap, drawn, at} per frame.
+    await new Promise((r) => setTimeout(r, 1500))
+    const bFIN = await launch()
+    try {
+        const pageFIN = await openGame(bFIN, { url: URL, viewport: { width: 1280, height: 720 }, hook: '__cometHDTest', wait: 500 })
+        await pageFIN.waitForFunction(() => window.__cometHDTest.ready(), null, { timeout: 20000 })
+        await pageFIN.keyboard.press('KeyX')
+        await pageFIN.waitForFunction(() => window.__cometHDTest.screen() === 'race', null, { timeout: 8000 })
+        await pageFIN.evaluate(() => { window.__cometHDTest.game().count = 1 })
+        const { TRACK: TFIN, CHECKPOINTS: CFIN } = await import('../src/games/CometDrift/track.js')
+        const runPF = pageFIN.evaluate(() => new Promise((res) => {
+            const t = window.__cometHDTest
+            const out = []
+            let cross1 = null
+            let cross2 = null
+            let n = 0
+            const s = () => {
+                const g = t.game()
+                const P = g.karts[0]
+                const z = t.finalLap()
+                if (cross1 === null && P.lap >= 1) cross1 = g.tick
+                if (cross1 !== null && cross2 === null && P.lap >= 3) cross2 = g.tick
+                out.push({ t: g.tick, lap: P.lap, d: z.drawn, at: z.at })
+                n++
+                if ((cross2 !== null && g.tick - cross2 >= 200) || n >= 3600) { res({ out, cross1, cross2 }); return }
+                requestAnimationFrame(s)
+            }
+            requestAnimationFrame(s)
+        }))
+        await pageFIN.keyboard.down('ArrowUp')
+        await new Promise((r) => setTimeout(r, 900))
+        const seatFIN = (lap) => {
+            const p = TFIN.pts[TFIN.pts.length - 3]
+            return pageFIN.evaluate(({ x, y, a, idx, cp, lp }) => {
+                const P = window.__cometHDTest.game().karts[0]
+                P.x = x; P.y = y; P.a = a; P.idx = idx; P.hint = idx; P.v = 6
+                P.cp = cp; P.spinT = 0; P.driftT = 0; P.boostT = 0; P.offroad = false
+                P.lap = lp
+            }, { x: p.x, y: p.y, a: p.a, idx: TFIN.pts.length - 3, cp: (1 << CFIN.length) - 1, lp: lap })
+        }
+        await seatFIN(0)
+        await pageFIN.waitForFunction(() => window.__cometHDTest.game().karts[0].lap >= 1, null, { timeout: 15000 })
+        await new Promise((r) => setTimeout(r, 400))
+        await seatFIN(2) // arm pass 2: the next crossing opens 4/4
+        const runF = await runPF
+        await pageFIN.keyboard.up('ArrowUp')
+        ok(runF.cross1 !== null && runF.cross2 !== null, `both crossings fired through the sim's own law (lap 1 at ${runF.cross1}, the 4/4 opening at ${runF.cross2})`)
+        const mid = runF.out.filter((s) => runF.cross1 !== null && runF.cross2 !== null && s.t >= runF.cross1 && s.t < runF.cross2)
+        ok(mid.length >= 60 && mid.every((s) => !s.d && s.at === -99),
+            `laps 1-2 never open the window (${mid.length} frames between the crossings, ${mid.filter((s) => s.d).length} drawn, clock never armed)`)
+        const open = runF.out.filter((s) => runF.cross2 !== null && s.t >= runF.cross2 && s.t < runF.cross2 + 120 && s.d)
+        ok(open.length >= 5, `the FINAL LAP callout paints through the 120-tick window (${open.length} frames)`)
+        ok(open.length > 0 && runF.out.find((s) => s.t === runF.cross2)?.at === runF.cross2,
+            `the clock arms on the crossing tick itself (at ${runF.out.find((s) => s.t === runF.cross2)?.at})`)
+        const tailF = runF.out.filter((s) => runF.cross2 !== null && s.t >= runF.cross2 + 120)
+        ok(tailF.length >= 40 && tailF.every((s) => !s.d), `the window closes on its law (${tailF.length} frames past 120 ticks, ${tailF.filter((s) => s.d).length} drawn)`)
+    } finally {
+        await bFIN.close()
     }
 
     // #10102: the wrong-way band is PAINTED, not just counted. Seat the
