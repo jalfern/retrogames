@@ -303,6 +303,7 @@ export default function Emberwood() {
                     shop: sim.shop.open, sel: sim.shop.sel, shopId: sim.shop.id, death: sim.death, win: sim.win,
                     deathT: sim.deathT,
                     room: sim.roomName,
+                    moving: sim.moving, // #11608: the pill ghosts while the hero walks
                     screen: sim.screen, // #9799: the pause card's journey map marks the hero's screen
                     ventsOpen,
                     winKind: sim.flags.dawnheart ? 'dawn' : 'ember',
@@ -609,6 +610,16 @@ export default function Emberwood() {
         ...(hud.items.potions ? [['POTION', hud.items.potions]] : []),
     ]
 
+    // #11608 — the ▶ WATCH pill sat ON the vale: the emerald slab covered the
+    // diorama's top-left tiles at every viewport, and a hero walking to the
+    // north-west corner walked UNDER it (scout #11587 round 38). The dock keeps
+    // its #7754 seat (watchpillcheck pins it); while the hero walks under
+    // player control the pill fades to a ghost — still tappable, the vale
+    // reads through it — and returns full the moment the hero stops. Watching
+    // keeps the pill solid: ◼ TAKE is the standing on-watch indicator (#9684),
+    // and no player is walking under it in that mode.
+    const pillGhost = !watching && hud.moving && !hud.death
+
     // #11214 — the landscape phone floated its pad over the vale: the face row's
     // top edge pokes above the shell's 140px bottom reserve, so the POTION chip
     // clipped the diorama's bottom-right margin skirt and the chips sat on the
@@ -671,7 +682,7 @@ export default function Emberwood() {
                             honestly clear the HUD). The strip's render condition
                             (`inGame && !paused`) hides the pill with the rest of the HUD,
                             and `w-fit` keeps the dock no wider than the pill itself. */}
-                        <div className="mt-2 w-fit" data-hud="watch">
+                        <div className="mt-2 w-fit" data-hud="watch" style={{ opacity: pillGhost ? 0.25 : 1, transition: 'opacity 240ms ease' }}>
                             <WatchButton on={watching} />
                         </div>
                     </div>
