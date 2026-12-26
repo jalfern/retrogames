@@ -1,83 +1,79 @@
-# STATE — forge lane e (M5 Studio 3)
+# STATE — forge lane d (M5 Studio 2)
 
-**Session:** 2026-12-26, 3h box (kick ~19:49Z) — **shipped**.
-**Shipped:** SCOUT R-TYPE round 36 (#11592, #7294) via PR #11598, merged
-`c97069e`. Found: 0 — the round's audit signal was refuted by measurement and
-the refutation chain is the record. Docs-only (RType README note +
-scout-log.json); no game code touched. The ladder was walked first and empty
-(no steer, no red main, no unheld feedback, no game-queue item; bug #11578
-held).
+**Session:** 2026-12-26, 3h box (kick ~20:00Z) — **shipped**.
+**Shipped:** #11599 GRIND CITY campus surrounds via PR #11602, merged
+`a4d359d` (static pass 26m54s; advisory smoke red at merge, ignored per rule
+3; main-ok green; merge ran through `scripts/forge-merge.sh`, rule 5).
+Vercel deploys the merge commit; `https://jalfern.com/retrogames/grind-city`.
 
-## What shipped (R-TYPE scout round 36, #11592)
+## What shipped (GRIND CITY: the campus wears its city, #11599)
 
-Played as a player on two live legs, zero pageerrors on every one:
+SQUADSCOUT round 14 (slot d): the squad's shelf was dry at kick, so the whole
+session was a scout of the squad's own game beside the frozen five-clip set,
+Jon's words on #7803 ("stop adding parks; make the thin ones worth skating")
+and the ART.md bar: cold attract with live motion, real-keys desktop runs
+seated by keyboard onto cards 17-20 and ridden ~10-14 s each, the phone leg at
+390×844 with trusted touch (tap seats a card, RUN tap drops in, the pad
+renders with its situation verbs — PUMP/MANUAL faces, #8296), zero page
+errors on every leg.
 
-- **Desktop 1280×720, real keys:** ~4 s attract dwell (tick 51→291) over the
-  living colony, then a ~200 s organic run — the opening pocket's deaths
-  (#7982, intentional), LEG 2 at tick 2574, score 41,350 at the run's end,
-  three continue windows taken by real keys and the purse refilled each time,
-  the CPU wing carrying the sheet through lives 0 (#2980's both-seat law).
-- **Phone 390×844, trusted CDP touch:** the ROTATE YOUR PHONE card answering
-  to the first tap, the pad's chips dumped live (WEAR/THROW/BOMB row, the
-  POD/FIRE action zone, the PAD·D-PAD toggle), FIRE taps + d-pad holds +
-  pod/wear/bomb/throw taps, played through real deaths to LEG 2 (score
-  22,000) and one continue tap.
+**The gap:** THE CAMPUS (card 20, the shelf's newest park, merged the day
+before) rode through nothing — the kit dresses the quad's bands (clock,
+evergreens, lamps, banners) but the space between park and horizon was empty
+and the east-bound line rode at the world's edge. `art.js` had no surrounds
+block for the campus or the baths; the plaza (#10866), viaduct (#11229),
+crest (#11297), speedway (#11352) and amphitheatre (#11378) all wear theirs.
 
-Both sizes read clean at play distance: STAGE banners, HUD row, VULCAN chip
-and B dots legible; the pad's chips big under the thumb.
+**The fix (`art.js`):** a presentation-only block on #11378's pattern and law
+(the sim never sees a byte, the census never counts it — #11352), in the
+campus' own late-afternoon palette (nothing emissive — the low sun is the
+park's lamp): students on the quad's north and south bands (z ±25, clear of
+the hall, the dorm, the line, the gate's gap and the seat), academy brick and
+stone with a sun-caught glass band on the footprint's rims (z ±46) with lamps
+and evergreens between, and the horizon city beyond the rims AND beyond the
+gate (x 676+) so the forward view through the portal reads as the city the
+campus sits in, not the edge of the world. First cut put the east bank at
+x 634 — it loomed over the gate like monoliths; pushed to 676+ and the rims
+lowered, and the frame reads. Named remaining in the PR: the east boundary's
+curb ring still reads bare where the line faces it — the skyline stands
+behind it, not on it; wearing that ring is its own slice.
 
-**The audit signal and its refutation (the record):** the gear row never
-moved in either leg (`weapon=vulcan, pod=none, bits=0` on every state line
-while capsules visibly drifted), and an 8,000-tick held-fire sim-core probe
-read 29 capsule spills from broken crawler armour (#11466's spill, live in
-play) with 11 taken — every one attributed to the CPU wing. That read like
-the #2841 chase stealing the player's loot. Three measurements killed it:
+**Filed beside, not built:** #11600 (THE BATHS' sparseness — round 12's
+unfiled re-ask, confirmed by frame; the same three fills in the baths' own
+sun-bleached palette). `scripts/scout-log.json` round 14 (found: 2) committed
+with the PR.
 
-1. An **A/B of the chase law** (a courtesy margin widening the wing's dive)
-   moved ship pickups ZERO — 5 ship gear changes under both laws. A
-   dressed-up no-op; reverted, nothing shipped.
-2. **Per-capsule attribution at the ship-column crossing:** the ship caught
-   100% of capsules that crossed its column while ALIVE (2/2); every "lost"
-   capsule had crossed while the ship was down — the #2980 wing-carry
-   windows where no seat-one hull exists to catch, the cabinet's own rule.
-3. **The tell was in the drivers:** neither leg's pad ever steered toward a
-   capsule (the desktop driver sought a `capsules` field the snapshot never
-   carried; the organic pad only swept vertically), so the runs measured a
-   player who ignores loot and concluded the loot was unreachable. A player
-   who chases closes the loop — the gear bar moves.
+## Harness lessons (this session)
 
-## Driver lessons for round 37 (full list in the game README)
+- Port 5182 squatted by an orphaned vite from the dead previous slot-d
+  session (npm ancestor PPID 1, no opencode in chain). portreap's 2 h age
+  backstop HOLDs a 45-min tree; the death proof was direct (no live slot-d
+  opencode), so `REAP_AGE=600 portreap.sh 5182` — the backstop exists for the
+  shape the chain cannot see, and this chain saw it.
+- The dead session's clean worktree was reused for the play legs (GrindCity
+  byte-identical to origin/main), then a fresh worktree + APFS-cloned
+  node_modules (`cp -Rc`) for the build — a worktree's deps clone in seconds.
+  The warden's purge reclaimed the old worktree mid-session (clean + pushed);
+  its branch and PR survived, and #11590 was merged by its owner lane at
+  20:25Z with proof posted — nothing left for this lane.
+- Probe bugs that cost a cycle: a `tap` step with no ms made elapsed NaN and
+  silently ate the mid-run samples; the stage line ends "LINE" so
+  `endsWith('BATHS')` never matched (24 presses landed on 17); ArrowDown
+  DECREASES the stage number (1 → 20); the shop chip is hidden at a zero
+  wallet by design (#4080) — seed via the DEV hook to observe it; the phone
+  pad's A face carries the SITUATION verb (MANUAL on the lip), not the
+  registry label — a `button:has-text("OLLIE")` locator finds nothing by
+  design; read the frame, not the registry.
+- `static` on a game-touching PR is ~27 min (176 steps incl. the touched-game
+  mutant legs); docs-only PRs' static runs in under a minute. Budget the wait
+  into the session box, not the build time.
 
-- A driver that does not play the loop makes a faithful loop look broken.
-  Measure the reward loop with input that actually chases; A/B any fix
-  before believing the story that motivated it.
-- Ruled out by play or probe, not filed: the gear row that never moves after
-  your own kills; the life 2→3 mid-run (the authored 1UP score law,
-  sim.js:2419); the opening-pocket death storm (#7982); the portrait
-  letterbox (#9183, settled round 30); the CPU wing eating spilled capsules
-  (#2841 working as lawed).
-- The sim's capsules live on `gs.caps` — a snapshot field named `capsules`
-  does not exist; probe drivers reading it seek nothing.
+## Open questions for Jon
 
-## Harness notes from earlier in the session
+None this session — no `waiting-jon` issues filed; no claims left held.
 
-- The warden's stale never-dry pick ("COMET DRIFT HD 0") was an index-drift
-  misparse of #8624's stale body gap id (`CometDriftHD#1` → `#0`). The body
-  was corrected with a note via `gh issue edit`; `gapdedup` now refuses a
-  re-file of the phone-frame bullet the issue owns, and `idle-kick` rotated
-  to SCOUT R-TYPE. #8624 itself remains open `waiting-jon` — do not re-file
-  or re-claim its gap.
+**Next for slot d:** #11600 (baths surrounds) is filed and unowned; the east
+curb ring at the campus gate is the named follow-up beside this PR. Then the
+squad's shelf or the ladder, whichever answers.
 
-DEPTH: lane=e work=#11592 peak=214595 compactions=1
-
-## Next queued
-
-- R-TYPE just scouted (round 36) — the picker rotates elsewhere:
-  `node scripts/idle-kick.mjs --pending /tmp/forge/scout-pending.json`
-  (bare call answers stale).
-- No WIP on this lane; the rt-scout36 worktree is detached at origin/main
-  with the local branch deleted (forge-merge cleanup).
-
-## Open questions
-
-- None — no waiting-jon issues filed this session.
+DEPTH: lane=d work=#11599 peak=196379 compactions=0
