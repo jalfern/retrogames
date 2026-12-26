@@ -19,7 +19,7 @@ import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../..
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import { decide, RULES, dfmt, dshow, isAdult, stampLines, wrapQuote } from './rules.js'
-import { CW, CHS, STRIP_H, WALL, SCALE, PORTRAIT, PAPERS, ID, STAMP, PHOTO, PHOTO_TINT, PHOTO_ZOOM, CLOCK, SLIP, RENT, PAYFX, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, FRISK, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, NOTICE, SEIZE, DETAIN, CHAR, DRAG, fitScale, wallRows, bulletinRows, noticeRect } from './layout.js'
+import { CW, CHS, STRIP_H, WALL, SCALE, PORTRAIT, PAPERS, ID, STAMP, PHOTO, PHOTO_TINT, PHOTO_ZOOM, CLOCK, SLIP, RENT, PAYFX, BUBBLE, BUBBLE_TAIL, EVID, SETTLE, QUOTE, FRISK, ASK, RECOGNITION, QUEUE, ASIDE, CROWD_NOTE, ARC_MUG, ARC_HL, NOTICE, SEIZE, DETAIN, CHAR, DRAG, fitScale, wallRows, bulletinRows, noticeRect } from './layout.js'
 
 const SIM_MS = 1000 / 60
 
@@ -32,6 +32,34 @@ const COL = {
     // the same size reads at arm's length on a phone where #d84343 blurs.
     wallRed: '#ff6f5e',
 }
+
+// #11296 THE SECOND QUESTION — the authored answers. A head whose papers
+// carry a violation LIES, and the lie is scoped to the first rule decide()
+// witnessed; a clean head answers clean, chosen purely by the pic hash (no
+// rnd(), same doctrine as the crowd murmurs). The booth prints these;
+// decide() never reads them — paperscheck's ask family re-pins the twin law
+// on every head of every seed week.
+const ASK_LIES = {
+    PASSPORT: 'THE OFFICER TOOK MY PAPERS. I HAVE NOTHING.',
+    ALLOWED: 'MY COUNTRY IS FINE. THEY LET US ALL PASS.',
+    EXPIRED: 'THE STAMP IS GOOD. MEN MAKE MISTAKES.',
+    WEIGHT: 'THE SCALE IS BROKEN. I HAVE ALWAYS BEEN THIS WEIGHT.',
+    WANTED: 'THAT NAME IS NOT MINE. I NEVER HEARD IT.',
+    IDMATCH: 'THE CARD IS MINE. A CLERK WROTE THE NAME.',
+    IDREQ: 'I HAVE NO CARD. I NEVER CARRIED ONE.',
+    CURFEW: 'IT EXPIRES NEXT WEEK. I SWEAR IT.',
+    PORTRAIT: 'THE PHOTOGRAPHER USED AN OLD PICTURE.',
+}
+const ASK_CLEAN = [
+    'I HAVE NOWHERE ELSE TO GO.',
+    'IT IS COLD. LET ME WARM UP INSIDE.',
+    'JUST A STAMP, COMRADE. PLEASE.',
+    'I WAITED ALL MORNING FOR THIS.',
+    'MY WORK IS OVER THERE. LET ME PASS.',
+]
+const askAnswer = (w, pic) => (w.lie
+    ? ASK_LIES[w.rule] || 'I TOLD YOU THE TRUTH.'
+    : ASK_CLEAN[(Math.imul(pic ^ 0x9e3779b1, 0x85ebca6b) >>> 9) % ASK_CLEAN.length])
 
 // #1938 PORTRAIT — faces are painted from a descriptor, not from the
 // pic: the live booth face, the passport photo and the DEV pixel probe all
@@ -153,6 +181,7 @@ const PapersPleaseMinGame = () => {
         // counter and the pin retires into them, not into a drop.
         let search = null
         let searchPin = null
+        let askBeat = null // #11296 the interrogation beat: the hesitation, then the answer
         let banner = null           // {text, sub, month, ticks}
         let settle = 0            // #1891 PAPER WEIGHT — drop/settle counter for new papers
         // #11217 THE DIAL HOLDS ITS READ — one source for what the scale shows:
@@ -257,7 +286,8 @@ const PapersPleaseMinGame = () => {
             // the next papers. A ruling cuts any frisk beat/pin short, exactly
             // like #2021's pin — the booth never shows yesterday's reason.
             if (action === 'search') { doSearch(); return }
-            search = null; searchPin = null
+            if (action === 'ask') { doAsk(); return }
+            search = null; searchPin = null; askBeat = null // #11296 a ruling cuts the answer short
             const judgedNow = current(gs)                  // the head whose papers the stamp lands on
             const stamped = judgedNow.applicant.person     // stamp the papers YOU just judged
             const before = gs.strikes
@@ -346,13 +376,34 @@ const PapersPleaseMinGame = () => {
         const doSearch = () => {
             if (screenRef.current !== 'play' || pausedRef.current || gs.end) return
             if (gs.searched && gs.searched.idx === gs.idx) return
-            search = null; searchPin = null
+            search = null; searchPin = null; askBeat = null
             step(gs, { action: 'search' })
             const now = gs.searched
             if (!now || now.idx !== gs.idx) return
             search = { ticks: FRISK.ticks, found: now.found }
             // the frisk — a busy low sweep, the booth's hands at the glass
             audioController.playSweep(160, 105, 0.45, 'sawtooth', 0.05)
+            drainEvents()
+        }
+
+        // #11296 THE SECOND QUESTION — put the question to the head. The sim
+        // owns the witness (gs.asked: the booth's OWN decide() says whether
+        // the papers carry a violation, and the mouth answers it); this owns
+        // the beat: the hesitation on its own clock — the lie's pause runs
+        // longer than the clean answer's — then the answer speaks in the
+        // bubble field for QUOTE's window. A ruling cuts the answer; a
+        // second question on the same head is a no-op — it has been given.
+        const doAsk = () => {
+            if (screenRef.current !== 'play' || pausedRef.current || gs.end) return
+            if (gs.asked && gs.asked.idx === gs.idx) return
+            search = null; searchPin = null; askBeat = null
+            step(gs, { action: 'ask' })
+            const now = gs.asked
+            if (!now || now.idx !== gs.idx) return
+            askBeat = { idx: gs.idx, lie: now.lie, rule: now.rule, phase: 'think', ticks: now.lie ? ASK.lie : ASK.clean }
+            // the question — a low rising pair, the booth's voice at the glass
+            audioController.playTone(240, 0.05, 'square', 0.05)
+            audioController.playTone(320, 0.06, 'square', 0.05)
             drainEvents()
         }
 
@@ -382,7 +433,7 @@ const PapersPleaseMinGame = () => {
             simTick = 0
             demoSeed = seed
             evLog.length = 0
-            stamp = null; banner = null; insp = null; payFx = 0; search = null; searchPin = null // #11285 a fresh week frisks nothing
+            stamp = null; banner = null; insp = null; payFx = 0; search = null; searchPin = null; askBeat = null // #11285 a fresh week frisks nothing — #11296 questions nothing
             settle = SETTLE.ticks // #1891 the first papers of the week drop onto the counter
             clearDesk() // #2120 a new week opens with an empty desk
             watchingRef.current = false; setWatching(false); watchScript = null // #1637 a new week starts in your hands
@@ -466,11 +517,22 @@ const PapersPleaseMinGame = () => {
                 searchPin.ticks--
                 if (searchPin.ticks === 0) searchPin = null
             }
+            // #11296 THE SECOND QUESTION — the beat rides its OWN clock too:
+            // the hesitation first (the lie's pause runs longer than the
+            // clean answer's), then the answer speaks for QUOTE's window. A
+            // ruling cuts it; the next papers retire it with the pin.
+            if (askBeat && askBeat.ticks > 0) {
+                askBeat.ticks--
+                if (askBeat.ticks === 0) {
+                    if (askBeat.phase === 'think') { askBeat.phase = 'say'; askBeat.ticks = ASK.hold }
+                    else askBeat = null
+                }
+            }
             if (settle > 0) {
                 settle--
                 // #2021 the next papers landing ends the hearing — the wall
                 // never shows yesterday's reason while today's face is judged.
-                if (settle === 0) { insp = null; searchPin = null } // #11285 the frisk's reveal retires with it
+                if (settle === 0) { insp = null; searchPin = null; askBeat = null } // #11285 the frisk's reveal retires with it — #11296 the answer with it
             }
             if (banner && banner.ticks > 0) banner.ticks--
             if (payFx > 0) payFx-- // #1968 the wage flicker rides the booth clock
@@ -1730,8 +1792,31 @@ const PapersPleaseMinGame = () => {
             // attaches it, decide never reads it (paperscheck strips it from
             // every paper), and papersplay proves both those pixels and the
             // quiet stranger's empty field.
-            if (shown && shown.mutter && !shown.say) {
+            if (shown && shown.mutter && !shown.say && !(askBeat && askBeat.idx === gs.idx)) {
                 text(shown.mutter, BUBBLE.x + 6, BUBBLE.y + 16, 9, '#b0b9d6')
+            }
+            // #11296 THE SECOND QUESTION — the answer rides the bubble field,
+            // the most recent speech on the glass: the hesitation is a bare
+            // "..." in dim slate (the lie's pause runs longer than the clean
+            // answer's — the tell is the pause, never a mark on the words),
+            // then the answer prints in the neighborhood's ink on the
+            // regulars' own paper. It outranks the murmur and the say: the
+            // question was asked LAST.
+            if (askBeat && askBeat.idx === gs.idx) {
+                if (askBeat.phase === 'think') {
+                    text('...', BUBBLE.x + 6, BUBBLE.y + 16, 10, '#b0b9d6')
+                } else {
+                    const lines = wrapQuote(askAnswer(askBeat, shown ? shown.pic : 0), 30)
+                    const bubH = Math.max(BUBBLE.h, 8 + 13 * lines.length)
+                    box(BUBBLE.x, BUBBLE.y, BUBBLE.w, bubH, COL.paper, COL.paperLine)
+                    ctx.fillStyle = COL.paper
+                    ctx.beginPath()
+                    ctx.moveTo(BUBBLE.x + 18, BUBBLE.y); ctx.lineTo(BUBBLE.x + 38, BUBBLE.y); ctx.lineTo(BUBBLE.x + 22, BUBBLE.y - 16)
+                    ctx.closePath(); ctx.fill()
+                    ctx.strokeStyle = COL.paperLine; ctx.lineWidth = 1
+                    ctx.beginPath(); ctx.moveTo(BUBBLE.x + 18, BUBBLE.y + 1); ctx.lineTo(BUBBLE.x + 22, BUBBLE.y - 16); ctx.lineTo(BUBBLE.x + 38, BUBBLE.y + 1); ctx.stroke()
+                    lines.forEach((ln, i) => text(ln, BUBBLE.x + 8, BUBBLE.y + 15 + i * 13, 10, COL.ink))
+                }
             }
             // #2087 the same-frame witness: count the murmur field while THIS
             // face is on the glass (same hue/paper law as bubblePix), so every
@@ -1779,7 +1864,7 @@ const PapersPleaseMinGame = () => {
             }
             // controls strip + last call feedback
             box(0, CHS - STRIP_H, CW, STRIP_H, '#10141f', '#000')
-            text('A: ADMIT    D: DENY    S: DETAIN    F: SEARCH', 12, CHS - 16, 13, COL.gold)
+            text('A: ADMIT    D: DENY    S: DETAIN    F: SEARCH    Q: ASK', 12, CHS - 16, 13, COL.gold)
             if (gs.last) text(gs.last.ok ? 'CORRECT' : 'MISTAKE', CW - 12, CHS - 16, 13, gs.last.ok ? COL.green : COL.red, 'right')
             // the stamp: its COLOR is your call (green admit, red deny),
             // never your correctness — a wrong call gets the red/green of
@@ -1923,6 +2008,10 @@ const PapersPleaseMinGame = () => {
             // alone). The verb the original's inspector reaches for on entrant
             // one: a frisk is not a ruling — the head stays at the counter.
             else if (e.code === 'KeyF' || e.code === 'ArrowLeft') act('search')
+            // #11296 THE SECOND QUESTION — Q or the pad's free down leg puts
+            // the question to the head (the dpad is 4-way: down dispatches
+            // ArrowDown alone). Not a ruling — the head stays at the counter.
+            else if (e.code === 'KeyQ' || e.code === 'ArrowDown') act('ask')
         }
         const onPointer = (e) => {
             // #11195 SCOUT ROUND 1 — the counter is the CANVAS, not the window:
@@ -2564,6 +2653,7 @@ const PapersPleaseMinGame = () => {
                         slip: gs.slip && { ...gs.slip },
                         crowd: crowdedDay(gs.seed, gs.day), // #2020 is today a crowd?
                         banner: banner && { ...banner }, view, evLog: evLog.slice(-60),
+                        asked: gs.asked && { ...gs.asked }, askBeat: askBeat && { ...askBeat }, // #11296 the question's witness and beat
                     }
                 },
                 ff: (n) => { tick(gs, n || CFG.SEAT_TICKS * 2); drainEvents(); return { clock: gs.clock, day: gs.day, end: gs.end, why: gs.endWhy, credits: gs.credits, slip: gs.slip && { ...gs.slip } } }, // #1960 wind the shift forward

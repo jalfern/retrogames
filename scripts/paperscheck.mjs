@@ -1925,6 +1925,56 @@ section("THE FRISK (#11285) — the guards' hands are the third witness, never a
     }
 }
 
+// ---------------------------------------------------------------- #11296 ----
+section("THE SECOND QUESTION (#11296) — the answer is the booth's own witness, never a verdict")
+{
+    // The original's interrogation verb, pinned in booth terms. The ask is
+    // the frisk's sibling and mirrors its laws: NOT a ruling (the head stays
+    // at the counter), a witness derived from the paper path itself (decide's
+    // violations ARE the lie), and dead with the head. The twin law re-pins
+    // itself here: on EVERY head of EVERY seed week, the answer says exactly
+    // what the booth's own eye says — a violation is a lie, a clean paper a
+    // clean answer — and no ask ever moves the line, the badge or the purse.
+    for (const seed of SEEDS) {
+        const gs = newRun(seed)
+        let asked = 0, liars = 0, guard = 0
+        while (!gs.end && guard++ < 500) {
+            const day = gs.week.days[gs.day - 1]
+            const a = day.queue[gs.idx]
+            if (!a) break
+            const v = decide(viewOf(day, a)).violations
+            const idx = gs.idx
+            const credits = gs.credits, strikes = gs.strikes, score = gs.score
+            step(gs, { action: 'ask' })
+            ok(gs.asked && gs.asked.idx === idx, `seed ${seed}: the question left no witness`)
+            ok(gs.asked.lie === (v.length > 0) && (v.length ? gs.asked.rule === v[0].rule : gs.asked.rule === null),
+                `seed ${seed} day ${gs.day} head ${idx}: the answer does not match the booth's eye (${gs.asked.lie} vs ${v.length} violations)`)
+            const ev = gs.events[gs.events.length - 1]
+            ok(ev && ev.type === 'ask' && ev.lie === (v.length > 0), `seed ${seed}: the ask event does not speak the witness`)
+            ok(gs.idx === idx && gs.strikes === strikes && gs.credits === credits && gs.score === score,
+                `seed ${seed}: the question moved the line, struck the badge or paid — a question is not a ruling`)
+            const evCount = gs.events.length
+            step(gs, { action: 'ask' })
+            ok(gs.events.length === evCount && gs.asked.idx === idx, `seed ${seed}: a second question speaks — the answer has already been given`)
+            if (v.length) liars++
+            asked++
+            step(gs, { action: decide(viewOf(day, a)).verdict })
+        }
+        ok(asked > 0 && liars > 0 && liars < asked,
+            `seed ${seed}: ${liars}/${asked} heads lied when asked — the question must find something to hide, and the innocent must speak clean`)
+        ok(gs.end === 'win', `seed ${seed}: the ask-era week ended ${gs.end || 'stalled'} (${gs.endWhy}) — asking must never block the walk`)
+        // the answer does not cross the night
+        const gs2 = newRun(seed)
+        step(gs2, { action: 'ask' })
+        ok(gs2.asked && gs2.asked.idx === 0, `seed ${seed}: a day-1 question sets no witness`)
+        const day1 = gs2.week.days[0]
+        let g2 = 0
+        while (gs2.day === 1 && !gs2.end && g2++ < 60) step(gs2, { action: decide(viewOf(day1, day1.queue[gs2.idx])).verdict })
+        ok(gs2.day === 2 && gs2.asked === null, `seed ${seed}: the answer crossed the night (day ${gs2.day})`)
+    }
+    console.log('  ..    every head of every seed week answers exactly what the booth can prove')
+}
+
 if (MUT) {
     section('MUTATIONS — each MUST turn an honest check red')
     const dir = '/var/folders/41/gz22zd5d55g08jn448xnd90m0000gn/T/opencode/pp-mutant'
