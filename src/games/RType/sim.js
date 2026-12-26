@@ -1414,6 +1414,34 @@ function releaseBits(gs, e) {
     gs.events.push('bitfree')
 }
 
+// #11466 scout round 35: the cabinet's mobile armour pays its cargo. The
+// crawler is the leg's armoured mob (armour-flesh, contact kills, guns answer
+// from behind) and the arcade releases an item from the armour you break —
+// round 32 recorded the gap: the port's capsules rode the authored schedule
+// alone, so a run could break every crawler on the field and the gear row
+// never moved. The spill is ONE standard capsule at the kill point, bob
+// authored from the id like the carrier's (#9855's zero-rng law — the seeded
+// stream stays byte-identical), and the drift law (±16 bob, the colony clamp
+// on leg 1, the left-edge loss) carries it like every other capsule: a
+// mid-screen kill spills into the pilot's lane, a left-edge kill sails off
+// per the law every capsule obeys. The wing
+// capsule chase (#2841) reaches it the moment it spills: spillage is the
+// nearer pilot's.
+function releaseCrawl(gs, e) {
+    const y = clamp(e.y, FIELD_TOP + 6, FIELD_BOT - 6)
+    // #11466 the spill is ADDITIVE: it must not draw gs.nextId. The guns'
+    // cadence is arithmetic on (id, shots) — #2818's stagger law, #11105's
+    // fireGap terms ((e.id * 53) % 70 on the colony's guns, (e.id * 17 +
+    // e.shots * 41) % 36 on the larva's) — so one extra id drawn at the kill
+    // re-phases every spawn after it: the fortress volley lands on different
+    // ticks and the floors' margins die (measured: the road's seed-4 win,
+    // vulcan the whole run, died at the twin-core gate the moment the spill
+    // drew an id). The cargo rides the armour's OWN name instead: the dead
+    // crawler's id — nextId is monotonic, so it is unique among every id ever
+    // issued, zero rng, deterministic, and the stream never shifts.
+    gs.caps.push({ id: e.id, x: e.x - 4, y, baseY: y, bob: ((e.id * 37) % 100) / 25, type: 'weapon' })
+}
+
 // #2934 the duelist: authored entry (zero rng — it rides the schedule's y like
 // the carriers), then pure reactive pursuit. See DUEL for the law numbers.
 function spawnDuelist(gs, y) {
@@ -2681,6 +2709,7 @@ function runWorld(gs, pad, frozen, pad2) {
                 addScore(gs, e.kind === 'larva' ? 100 : e.kind === 'turret' ? 200 : e.kind === 'bitpod' ? 400 : e.kind === 'sting' ? STING.score : e.kind === 'crawler' ? CRAWL.score : 300)
                 gs.events.push('boom')
                 if (e.kind === 'bitpod') releaseBits(gs, e) // #2835: the cargo breaks loose here too
+                else if (e.kind === 'crawler') releaseCrawl(gs, e) // #11466: the armour pays its cargo
             }
         }
         const p1 = gs.p1
@@ -4339,6 +4368,7 @@ function runWorld(gs, pad, frozen, pad2) {
                     addScore(gs, e.kind === 'larva' ? 100 : e.kind === 'turret' ? 200 : e.kind === 'bitpod' ? 400 : e.kind === 'sting' ? STING.score : e.kind === 'crawler' ? CRAWL.score : 300)
                     gs.events.push('boom')
                     if (e.kind === 'bitpod') releaseBits(gs, e) // #2835: the cargo breaks loose
+                    else if (e.kind === 'crawler') releaseCrawl(gs, e) // #11466: the armour pays its cargo
                 }
                 if (!q.pierce) { dead = true }
                 break
@@ -4989,6 +5019,7 @@ function podRamInto(gs, pd) {
                 addScore(gs, e.kind === 'larva' ? 100 : e.kind === 'turret' ? 200 : e.kind === 'bitpod' ? 400 : e.kind === 'sting' ? STING.score : e.kind === 'crawler' ? CRAWL.score : 300)
                 gs.events.push('boom')
                 if (e.kind === 'bitpod') releaseBits(gs, e) // shell-down carriers spill too
+                else if (e.kind === 'crawler') releaseCrawl(gs, e) // #11466: the armour pays its cargo
             }
         }
     }
@@ -5022,6 +5053,7 @@ function optDrones(gs, ent) {
                     addScore(gs, e.kind === 'larva' ? 100 : e.kind === 'turret' ? 200 : e.kind === 'bitpod' ? 400 : e.kind === 'sting' ? STING.score : e.kind === 'crawler' ? CRAWL.score : 300)
                     gs.events.push('boom')
                     if (e.kind === 'bitpod') releaseBits(gs, e) // carriers spill to a drone too
+                    else if (e.kind === 'crawler') releaseCrawl(gs, e) // #11466: the armour pays its cargo
                 }
                 spent = true
             }
@@ -5599,8 +5631,15 @@ export function wingBrain(gs) {
     // the bite to the human at seat two. (A/B over the 12 co-op seeds: the
     // drink cadence left suppression gaps the formation could not cover —
     // 5/12 cleared vs 6/12. The human seat keeps the full charge law.)
+    // #11466 the wing's bite cycles the same way — the lane-gated hold parked
+    // the battery on every open lane (seat one's copy of the law, seat two's
+    // hull: the spill puts gear in the formation's hand mid-run). A hot lane
+    // keeps its discipline (#2952 — no cover, no shot); the open lane pulses at
+    // the armed minimum, the same rhythm seat one pays.
     if (w.weapon === 'vulcan') {
         pad.a = w.cd <= 0 && !w.aHeld
+    } else if (w.weapon === 'laser' || w.weapon === 'wave') {
+        pad.a = riskAt(w.y) > 18 && w.charge < (w.weapon === 'laser' ? POD.laserMin : CFG.waveMin)
     } else pad.a = riskAt(w.y) > 18
     if (cover && w.weapon !== 'vulcan') pad.a = true // #2952 cover-fire: the wing answers a commitment at its partner, lane or no lane
 
@@ -6000,8 +6039,22 @@ export function autopilot(gs) {
     // lane banks the drink to the bite. A bank of seven or more finishes
     // before the switch; the bite lands into whatever closed the lane.
     // The charge arms fire when the lane breathes.
-    if (s.weapon === 'wave' || s.weapon === 'laser') pad.a = lane.risk > 18
-    else if (s.weapon === 'vulcan') {
+    // #11466 the bite cycles on the armed minimum — on the OPEN lane. Wave and
+    // laser have no stream to fall back on — the lance IS the weapon — so a
+    // lane-gated hold parks the battery: the fortress's fan is invisible to the
+    // lane field (#2951), an open lane never turns hot, and the held lance
+    // never sees its release edge (measured: 15,000 ticks at the twin-core
+    // fortress on laser, zero bites, the run stalled — the floors went red with
+    // the crawler spill, which put gear in the pilot's hand mid-run for the
+    // first time). The hot lane keeps its discipline (#2952's grammar: a
+    // closing threat answers with the banked bite, the hold stays banked); the
+    // open lane pulses — hold to the minimum, loose, hold again — the same
+    // pulse the vulcan's drink pays. The tiers stay the human's to price; the
+    // brain pays the flat rate the way the cabinet's pilot does.
+    if (s.weapon === 'wave' || s.weapon === 'laser') {
+        const min = s.weapon === 'laser' ? POD.laserMin : CFG.waveMin
+        pad.a = lane.risk > 18 && s.charge < min
+    } else if (s.weapon === 'vulcan') {
         pad.a = s.charge >= CFG.vulcanMin - 3 && s.charge < CFG.vulcanMin
             ? true
             : lane.risk > 18 ? s.charge < CFG.vulcanMin : s.cd <= 0 && !gs.aHeld

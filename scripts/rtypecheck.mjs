@@ -691,6 +691,48 @@ const vulcanCadence = (i) => i % 11 !== 0
         `hold=${sawHold} leave=${sawLeave} fired=${fired} gone=${!gs.enemies.includes(e)}`)
 }
 
+{ // #11466 scout round 35: the cabinet's mobile armour pays its cargo — a
+  // crawler broken by fire spills ONE standard capsule at the kill point, and
+  // the spill is authored (id-derived bob, zero rng) and rides the drift law
+    const killCrawler = (seed, midX) => {
+        const gs = makeGame(seed)
+        gs.ship.inv = 999999
+        spawnCrawler(gs, { y: 100 })
+        const e = gs.enemies[0]
+        // the fight happens in the field (the visit holds ~screen 30 and exits
+        // right); a kill at the spawn's left-edge entry is off the camera and
+        // its spill sails off per the drift law before a pilot could reach it
+        if (midX) e.x = gs.camX + midX
+        const caps0 = gs.caps.length
+        const rng0 = gs.rngState
+        gs.shots.push({ id: gs.nextId++, x: e.x - 4, y: e.y, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
+        gs.shots.push({ id: gs.nextId++, x: e.x - 5, y: e.y, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
+        step(gs, {})
+        return { gs, e, spilled: gs.caps.slice(caps0), rng0 }
+    }
+    const { gs, e, spilled, rng0 } = killCrawler(31)
+    r.check('#11466: a crawler broken by fire spills its cargo at the kill point',
+        !gs.enemies.includes(e) && spilled.length === 1 && spilled[0].type === 'weapon'
+        && Math.abs(spilled[0].x - (e.x - 4)) < 1e-6 && Math.abs(spilled[0].baseY - e.y) < 1e-6,
+        `gone=${!gs.enemies.includes(e)} caps=${spilled.length} type=${spilled[0]?.type ?? '-'}`)
+    r.check('#11466: the spill draws no rng and its bob is authored from the id',
+        gs.rngState === rng0 && spilled.length === 1 && spilled[0].bob === ((e.id * 37) % 100) / 25,
+        `rng ${rng0} -> ${gs.rngState} bob=${spilled[0]?.bob ?? '-'}`)
+    const again = killCrawler(31)
+    r.check('#11466: the spill is deterministic — the same seed spills the same capsule',
+        again.spilled.length === 1 && again.spilled[0].bob === spilled[0].bob
+        && Math.abs(again.spilled[0].x - spilled[0].x) < 1e-6,
+        `bob ${again.spilled[0]?.bob ?? '-'} vs ${spilled[0]?.bob ?? '-'}`)
+    const d = killCrawler(31, 150)
+    const x0 = d.spilled[0].x
+    for (let i = 0; i < 20; i++) { step(d.gs, {}); d.gs.events.length = 0 }
+    const mid = d.gs.caps.find((c) => c.id === d.spilled[0].id)
+    for (let i = 0; i < 200; i++) { step(d.gs, {}); d.gs.events.length = 0 }
+    r.check('#11466: the spill rides the capsule drift law — it sails left, and the left edge claims what sails off',
+        !!mid && mid.x < x0 - 15 && !d.gs.caps.some((c) => c.id === d.spilled[0].id),
+        `x ${x0.toFixed(1)} -> ${mid ? mid.x.toFixed(1) : 'lost early'} -> gone=${!d.gs.caps.some((c) => c.id === d.spilled[0].id)}`)
+}
+
 { // #8117 the schedule law: the mob rides legs 2 and 3 — leg 1 stays the
   // teach curve the #7982/#8024 laws measure, and the rear entries are the
   // authored shape only ({at, rear:{y}} — no rng fields, inside the leg's span)
