@@ -1057,6 +1057,31 @@ export const GARDEN4 = { x: 180, z: 8, rx: 11, rz: 14, floor: -1.3 }
 // rise-and-fall, and the flow's warm-up before the garden's rims.
 export const BERM4 = { x: 163, z: -22, rx: 9, rz: 10, h: 2.3 }
 
+// THE CROWN ROLLERS (#11330 — the commons' line): three pumpable rollers on
+// the seat's OWN axis (x 158), the berm's north fall handing the rider
+// straight into the first. The same rounded law (pow(1 - r2, 0.7)) at the
+// line's scale — 0.75 m up, 10.4 m long each, crests kissing at z 1.25 and
+// 11.75 — so a cruise rider at 6.5 m/s carries the grade and rolls the
+// crests, the dip between two the pump rhythm: a chain, not three hops (the
+// crests' zero grade at the apex gives no launch — the chain's air is the
+// esplanade's own south lip at the line's end, measured at tick 767). The
+// berm's rise-and-fall stops being a warm-up and becomes the head of a
+// chain: seat → berm → rollers → the esplanade's step, one line from the
+// drop-in to the district's steel. The chain rides WEST of the kicker's lane
+// (x 163) and the garden's bowl (x 169 at the waist) by 2.4 m and 8.4 m —
+// the kicker and the rim are the line's own detours east, never obstacles on
+// it. Measured: the frozen v5 pad (the commons run's own) carries all three
+// crests at seed 7 without a stall (min v 5.95 over the chain), and the run's
+// mark window (markFrom 340, unchanged) now seats its frames ON the chain
+// itself — seven of twelve frames ride the rollers, the window closes on the
+// esplanade lip's air (launch 767, land 791) over the stream's frozen 60-tick
+// cruise tail (v5c).
+export const ROLLERS4 = [
+    { x: 158, z: -4, rx: 2.6, rz: 5.2, h: 0.75 },
+    { x: 158, z: 6.5, rx: 2.6, rz: 5.2, h: 0.75 },
+    { x: 158, z: 17, rx: 2.6, rz: 5.2, h: 0.75 },
+]
+
 // THE KICKER: K3's law (a pow(ss, 2) wedge) facing the garden (+x) from the
 // west lawn — launch lane z 4..12 at the garden's waist, cresting at 168.8
 // a breath west of the rim (169 at the waist), so a rider who pops it
@@ -1157,6 +1182,16 @@ export function park4Height(x, z) {
     // south face drops off.
     const m2 = ((x - BERM4.x) / BERM4.rx) ** 2 + ((z - BERM4.z) / BERM4.rz) ** 2
     if (m2 < 1) h += BERM4.h * Math.pow(1 - m2, 0.7)
+    // The crown rollers — the line's own pumps (#11330): the same rounded
+    // law at the chain's scale, three of them on the seat's axis. The crests
+    // are the airs, the dips between them the pump rhythm; the chain hands
+    // the rider from the berm's fall to the esplanade's step without a flat
+    // meter. Pure additive like the rest of the field — the kicker and the
+    // garden ride their own laws 2.4 m and 8.4 m east of the chain.
+    for (const r of ROLLERS4) {
+        const r2 = ((x - r.x) / r.rx) ** 2 + ((z - r.z) / r.rz) ** 2
+        if (r2 < 1) h += r.h * Math.pow(1 - r2, 0.7)
+    }
     // The kicker — K3's law facing the garden (+x), west rim, z-flanks faded.
     if (x > KICKER4.x0 && x < KICKER4.x1 + 0.001) {
         h += KICKER4.h * Math.pow(ss(KICKER4.x0, KICKER4.x1 - 0.1, x), 2) * band(z, KICKER4.z0, KICKER4.z0 + 1.2, KICKER4.z1 - 1.2, KICKER4.z1)

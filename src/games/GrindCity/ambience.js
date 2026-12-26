@@ -2237,28 +2237,32 @@ export const COMMONS_WALKER_LOOKS = COMMONS_WALKERS.map((w, i) => {
 // randomness; the sim never imports it, so nothing here can touch a rule.
 const COMMONS_ANCHORS = [
     // the trees: oaks frame the garden's west and the south lawn, pines mark
-    // the north and northeast corners
-    { kind: 'oak', x: 157, z: 20 },
+    // the north and northeast corners. The west oak stands at 163 (#11330:
+    // the crown chain rides the seat's axis at x 158 — the oak's old 157 sat
+    // on the third roller's flank).
+    { kind: 'oak', x: 163, z: 20 },
     { kind: 'oak', x: 188, z: -18 },
     { kind: 'oak', x: 172, z: 34 },
     { kind: 'oak', x: 193, z: 30 },
     { kind: 'pine', x: 154.5, z: -45 },
     { kind: 'pine', x: 186, z: -30 },
     { kind: 'pine', x: 178, z: 32 },
-    // the walks' furniture: benches and lamps on the flat
+    // the walks' furniture: benches and lamps on the flat — the west lamp at
+    // 154 lights the chain's flank (#11330: 156 sat on the second roller)
     { kind: 'bench', x: 167, z: -2 },
     { kind: 'bench', x: 166, z: 18 },
     { kind: 'bench', x: 176, z: 30 },
     { kind: 'lamp', x: 160, z: -40 },
     { kind: 'lamp', x: 191, z: 30 },
-    { kind: 'lamp', x: 156, z: 8 },
+    { kind: 'lamp', x: 154, z: 8 },
     { kind: 'lamp', x: 172, z: -44 },
     { kind: 'lamp', x: 184, z: 36 },
-    // the beds: flowers ring the garden and soften the walks
+    // the beds: flowers ring the garden and soften the walks — the 162,15 bed
+    // frames the chain's east flank (#11330: 160,14 sat on the third roller)
     { kind: 'flower', x: 170, z: -8 },
     { kind: 'flower', x: 191, z: 0 },
     { kind: 'flower', x: 175, z: 29 },
-    { kind: 'flower', x: 160, z: 14 },
+    { kind: 'flower', x: 162, z: 15 },
     { kind: 'flower', x: 188, z: -40 },
     // the commons' stone: the well on the south lawn, the statue framing the
     // garden's north entrance
@@ -2280,6 +2284,22 @@ const COMMONS_ANCHORS = [
     { kind: 'hedge', x: 192, z: 2 },
     { kind: 'hedge', x: 192, z: 14 },
     { kind: 'hedge', x: 176, z: -8 },
+    // #11330 — the chain's own dressing: the crown rollers on the seat axis
+    // are the commons' played band now, so the band wears kit (the #9160 line
+    // dressing law's own spirit, on the chain's scale): a hedge row on the
+    // west flank framing the line, a flower bed and a bench at the chain's
+    // head where the berm's fall hands over, a flower and a hedge on the
+    // east flank of the first roller (south of the kicker's lane). All on
+    // flat lawn, all a meter off the rollers' ellipses (the #8727 kit law's
+    // chain clause), clear of the launch lane, the garden's bowl, the berm's
+    // foot and the esplanade's step.
+    { kind: 'hedge', x: 154, z: 4 },
+    { kind: 'hedge', x: 154, z: 12 },
+    { kind: 'hedge', x: 154, z: 16 },
+    { kind: 'flower', x: 155, z: -12 },
+    { kind: 'flower', x: 162, z: 0 },
+    { kind: 'bench', x: 155, z: -14 },
+    { kind: 'hedge', x: 162, z: -2 },
 ]
 export const COMMONS_KIT = COMMONS_ANCHORS.map((a, i) => ({
     ...a,

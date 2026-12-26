@@ -171,7 +171,12 @@ const RUNS = [
     // sheet shoots. The mark window seats on the measured span when the baseline
     // re-records (the east legs' law); ?stage=10 seats the rung on the harness
     // reset (index.jsx).
-    { id: 'commons', feature: 'THE COMMONS — the ladder\'s fourth park, the city\'s green edge', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 10 },
+    // #11330 — the commons' line re-cut: the crown rollers on the seat axis
+    // (park.js ROLLERS4) turn the berm's fall into a chain, and the frozen
+    // stream grows v5's own 60-tick cruise tail (v5c) so the run ends on the
+    // esplanade's south lip — launch 767, land 791, measured at seed 7. The
+    // mark window (340) keeps its pin: its frames now seat ON the chain.
+    { id: 'commons', feature: 'THE COMMONS — the ladder\'s fourth park, the city\'s green edge', seed: 7, stream: 'v5c', ticks: 820, markFrom: 340, stage: 10 },
     // #9543 — THE QUARRY: the descent's third park's own run (the breadth law —
     // one run in every level; the recorder carried no QUARRY entry until this
     // slice, one of the ladder's last two cards never ridden in front of the
