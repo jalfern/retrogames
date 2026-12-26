@@ -875,7 +875,14 @@ const DefenderGame = () => {
                         const x = i * 10 + off
                         const y = sim.terrain[i <= nPts ? i : i - nPts]
                         const lift = span < 8 ? 0.55 : (r.hi - y) / span
-                        const a = Math.round((0.3 + 0.7 * Math.pow(lift, 1.25)) * 12) / 12
+                        // #11368 fix #2: the 0.30 alpha floor swallowed valleys —
+                        // whole runs at valley floors faded into the dark mass and
+                        // a band read as a broken wire, not a continuous lit edge
+                        // (the cabinet's terrain line is a uniform-brightness
+                        // vector, no fade). Floor lifted to 0.55: valley runs stay
+                        // legible while peaks still carry full light, so the
+                        // terrain-lit-edge read from #8752 survives.
+                        const a = Math.round((0.55 + 0.45 * Math.pow(lift, 1.25)) * 12) / 12
                         if (curA < 0) {
                             ctx.moveTo(x, y)
                             curA = a
