@@ -101,6 +101,20 @@ const ExcitebikeGame = () => {
         mq.addEventListener('change', on)
         return () => mq.removeEventListener('change', on)
     }, [])
+    // #11395 PHONE SPLASH — padBand is the shell's own law (App.jsx #885):
+    // ≤480px + coarse pointer moves the JALFERN.COM footer to the top-centre
+    // band, and that band already carries the game name. So on those phones
+    // the tracks splash must not re-print it: the wordmark goes and the
+    // TRACKS/SELECTION header drops below the band. Desktop and fine-pointer
+    // narrow windows keep the #2573 layout byte-identical.
+    const [padBand, setPadBand] = useState(() => (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 480px) and (pointer: coarse)')?.matches === true))
+    useEffect(() => {
+        if (typeof window === 'undefined' || !window.matchMedia) return undefined
+        const mq = window.matchMedia('(max-width: 480px) and (pointer: coarse)')
+        const on = (e) => setPadBand(e.matches)
+        mq.addEventListener('change', on)
+        return () => mq.removeEventListener('change', on)
+    }, [])
     const [paused, setPaused] = useState(false)
     const [end, setEnd] = useState(null)
     // #11216 SELECTION A/B — the original's menu fork: A rides the course
@@ -1870,11 +1884,16 @@ const ExcitebikeGame = () => {
             {screen === 'tracks' && (
                 <>
                     <div className="absolute inset-0 bg-black/72 pointer-events-none" />
-                    <div className="absolute inset-x-0 text-center pointer-events-none" style={{ top: 'calc(0.9rem + var(--sat, 0px))' }}>
+                    <div data-splash-head className="absolute inset-x-0 text-center pointer-events-none" style={{ top: padBand ? 'calc(3.75rem + var(--sat, 0px))' : 'calc(0.9rem + var(--sat, 0px))' }}>
                         {/* #2573 item 2 — at phone widths the wordmark shared the chrome row
                             and crowded ARCADE/PAUSE/the speaker; it now shrinks with the
-                            viewport so it always sits clear BETWEEN the corner buttons. */}
-                        <h1 data-wordmark className="font-black tracking-tight" style={{ color: '#e40000', fontSize: 'clamp(1rem, 3.5vw, 1.5rem)', textShadow: '2px 2px 0 #ffe23f, 3px 3px 0 #000' }}>EXCITEBIKE</h1>
+                            viewport so it always sits clear BETWEEN the corner buttons.
+                            #11395: on padBand phones the shell's top band already carries
+                            the game name — the wordmark is dropped and the header drops
+                            below that band instead of stacking on it. */}
+                        {!padBand && (
+                            <h1 data-wordmark className="font-black tracking-tight" style={{ color: '#e40000', fontSize: 'clamp(1rem, 3.5vw, 1.5rem)', textShadow: '2px 2px 0 #ffe23f, 3px 3px 0 #000' }}>EXCITEBIKE</h1>
+                        )}
                         <div className="mt-1 text-white/70 font-mono text-[10px] tracking-[0.4em]">TRACKS</div>
                         {/* #11216 SELECTION A/B — the original's menu fork, painted. */}
                         <div data-sel-mode className={`mt-1 font-mono text-[10px] tracking-[0.25em] ${selMode === 'A' ? 'text-yellow-300' : 'text-white/55'}`}>

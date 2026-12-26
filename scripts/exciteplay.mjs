@@ -22,7 +22,7 @@
 //   8. PACK — a rival chains into a downed rival on screen ("PILES IN!") and
 //      a better rider hazard-hops the same body clean (#2420).
 // The terrain, ledger, slack rule and nine mutants live in excitecheck.mjs.
-import { launch, requireDevServer, Report, relayNoise } from './lib/harness.mjs'
+import { launch, requireDevServer, Report, relayNoise, openGame } from './lib/harness.mjs'
 import { encodeCustom } from '../src/games/Excitebike/custom.js'
 
 const URL = process.env.EXCITE_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/excitebike`
@@ -1280,6 +1280,41 @@ r.check('the start-gate lifts (countdown reaches GO)', ready, `count=${(await pr
     })
     r.check('#2665: the palette strip wears its kinds — every label paints in its kind colour (receipt) and WATER blue lands in the band',
         labelOk && blue >= 3, JSON.stringify({ n: L.length, mud: L.find((l) => l.t === 'MUD'), water: L.find((l) => l.t === 'WATER'), blue }))
+}
+
+// ---- #11395 PHONE SPLASH — on padBand phones the shell top band owns the name ----
+{
+    // 390×844 with a REAL coarse pointer: the padBand MQ (App.jsx #885) moves
+    // the JALFERN.COM footer to the top-centre band, and that band already
+    // carries the game name — so the tracks splash must not stack its own
+    // wordmark on it. The fine-pointer page above keeps the #2573 layout
+    // byte-identical; this page proves the phone law.
+    const phone = await openGame(browser, { url: URL, viewport: { width: 390, height: 844 }, start: true, touch: true, wait: 500, hook: '__bikeTest' })
+    const g = await phone.evaluate(() => {
+        const p = window.__bikeTest.probe()
+        const f = document.querySelector('[data-footer="1"]')
+        const h = document.querySelector('[data-splash-head]')
+        const fr = f ? f.getBoundingClientRect() : null
+        const hr = h ? h.getBoundingClientRect() : null
+        return {
+            screen: p.screen,
+            wordmark: !!document.querySelector('[data-wordmark]'),
+            footerTop: fr ? Math.round(fr.top) : null,
+            footerBottom: fr ? Math.round(fr.bottom) : null,
+            footerOpacity: f ? getComputedStyle(f).opacity : null,
+            footerHasName: f ? f.textContent.includes('EXCITEBIKE') : false,
+            headTop: hr ? Math.round(hr.top) : null,
+        }
+    })
+    r.check('#11395: the phone ride lands on the tracks splash', g.screen === 'tracks', `screen=${g.screen}`)
+    r.check('#11395: the shell top band carries the name — top-pinned and visible, not yielded',
+        g.footerTop !== null && g.footerTop < 100 && g.footerOpacity !== '0' && g.footerHasName,
+        JSON.stringify({ top: g.footerTop, op: g.footerOpacity, name: g.footerHasName }))
+    r.check('#11395: the splash drops its wordmark — the game name prints once on the phone', !g.wordmark, `wordmark=${g.wordmark}`)
+    r.check('#11395: the TRACKS header clears the footer band instead of stacking on it',
+        g.headTop !== null && g.footerBottom !== null && g.headTop >= g.footerBottom,
+        JSON.stringify({ head: g.headTop, band: g.footerBottom }))
+    await phone.close()
 }
 
 r.check('zero page errors across the whole ride', errors.length === 0, errors.slice(0, 4).join(' | '))
