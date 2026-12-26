@@ -1321,11 +1321,15 @@ r.check('the start-gate lifts (countdown reaches GO)', ready, `count=${(await pr
 // The roster container is items-center with NO text-center: a help line whose
 // box clamps to the viewport hugged x=0 and orphaned its tail, and the sel
 // line ran edge-to-edge at 390 (clipping at 375). The law reads every line
-// fragment of the splash header and the roster help rows at BOTH phone widths:
-// inset >=2px from each edge and centered within 3px. Desktop pins are
-// untouched — this block only opens phone pages.
+// fragment of the splash header and the roster help rows at three phone
+// widths — 390 and 375 (the compact forms keep every line to one centered
+// row) and 360, where the STICK line still wraps and the leg is what pins the
+// roster container's text-center: a clamped wrap without it orphans flush
+// left. Rows are fragment unions (a JSX `{expr} · M` row is two text nodes on
+// one row); inset >=2px from each edge and centered within 3px. Desktop pins
+// are untouched — this block only opens phone pages.
 {
-    for (const vp of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) {
+    for (const vp of [{ width: 390, height: 844 }, { width: 375, height: 667 }, { width: 360, height: 640 }]) {
         const phone = await openGame(browser, { url: URL, viewport: vp, start: true, touch: true, wait: 500, hook: '__bikeTest' })
         const g = await phone.evaluate(() => {
             const W = window.innerWidth
