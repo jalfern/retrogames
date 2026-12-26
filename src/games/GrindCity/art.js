@@ -6940,6 +6940,20 @@ export function buildCity(scene) {
         // look page promises — the trolley that RIDES the beam — is drawn:
         // side plates and wheels hugging the beam's flanks, topping out
         // under the ride's line (nothing rises over the beam top, 6.355).
+        // #11331 increment 3 — THE HANG GETS ITS MASS: at the drop-in's
+        // distance the whole hoist was sub-pixel (a 0.035 r cable, a 0.9 m
+        // spreader, a 1.2 m box), so the "one big thing to ride from the
+        // drop-in" had no machine volume at seat distance — the gantry read
+        // as a gray band with a wire under it. The hoist block, the cable
+        // (0.09 r) and the spreader (4.6 m, a real twist-lock bar's
+        // silhouette) now carry freight-scale volume, and the swung box is
+        // a 20-ft module (4.4 × 1.4 × 2.3) in the sea-blue freight hue —
+        // NOT the oxide red: the lens subject probe's shirt-red window
+        // (r>140 g<80 b<80, #10565) must never see a hung container as the
+        // skater. The box hangs from the spreader with its base at y ≈ 2.4,
+        // clear of the ballast and of every ridden surface (the #8858 kit
+        // law's own margin); nothing in the hang rises over 6.355.
+        // Presentation only — the sim never sees any of it.
         const TX = 312, TZ = 4
         const beamUnder = 6.3 - RAIL_R            // the beam's own underside
         const steel = (hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55, metalness: 0.55 })
@@ -6949,14 +6963,16 @@ export function buildCity(scene) {
         cheekL.position.set(TX - 0.21, beamUnder - 0.4, TZ)
         const cheekR = cheekL.clone()
         cheekR.position.x = TX + 0.21
-        const hoist = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.4, 0.7), steel(0x767e88))
-        hoist.position.set(TX, beamUnder - 0.8, TZ)
-        const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.1, 6), steel(0x3a4046))
-        cable.position.set(TX, beamUnder - 1.55, TZ)
-        const spreader = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.1, 0.5), steel(0x606872))
-        spreader.position.set(TX, beamUnder - 2.15, TZ)
-        const swung = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.1, 2.4), freightMats[0])
-        swung.position.set(TX, beamUnder - 2.75, TZ)
+        const hoist = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.62, 1.0), steel(0x767e88))
+        hoist.position.set(TX, beamUnder - 0.85, TZ)
+        const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.5, 8), steel(0x3a4046))
+        cable.position.set(TX, beamUnder - 1.75, TZ)
+        const spreader = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.26, 0.62), steel(0x606872))
+        spreader.position.set(TX, beamUnder - 2.3, TZ)
+        const swung = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.4, 2.3), freightMats[1])
+        swung.position.set(TX, beamUnder - 3.1, TZ)
+        const swungRib = new THREE.Mesh(new THREE.BoxGeometry(4.44, 0.16, 2.34), steel(0x3a4046))
+        swungRib.position.set(TX, beamUnder - 2.5, TZ)
         // the grip: side plates straddling the beam's flanks and the wheels
         // they carry — the trolley riding the beam, the parts the lens at
         // beam height sees first.
@@ -6972,7 +6988,7 @@ export function buildCity(scene) {
                 grip.push(wheel)
             }
         }
-        for (const m of [frame, cheekL, cheekR, hoist, cable, spreader, swung, ...grip]) {
+        for (const m of [frame, cheekL, cheekR, hoist, cable, spreader, swung, swungRib, ...grip]) {
             m.castShadow = true
             g.add(m)
         }
