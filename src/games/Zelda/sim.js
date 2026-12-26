@@ -42,7 +42,7 @@ const fnv = (h, s) => { for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i
 
 export function stateHash(s) {
     let h = 2166136261
-    h = fnv(h, `${s.scr}|${Math.round(s.px * 4)},${Math.round(s.py * 4)}|${s.dir}|${s.hearts}|${s.rupees}|${s.bombs}|${s.keys}|${s.end}|${[s.flags.sword, s.flags.swordTier, s.flags.crack, s.flags.switch, s.flags.keyDoor, s.flags.bossDead, s.flags.triforce, s.flags.bow, s.flags.arrows, s.flags.candle, s.flags.burnt, s.flags.recorder, s.flags.raft, s.flags.boomerang].join(',')}|${s.tick}`) // #11282: keys + the key door join the determinism pin; #11245 gap 5: the blade tier joins too; #11245: the bow + arrows join; #11245: the candle + the burnt tree join; #11245: the raft joins; #11245: the boomerang joins
+    h = fnv(h, `${s.scr}|${Math.round(s.px * 4)},${Math.round(s.py * 4)}|${s.dir}|${s.hearts}|${s.rupees}|${s.bombs}|${s.keys}|${s.end}|${[s.flags.sword, s.flags.swordTier, s.flags.crack, s.flags.switch, s.flags.keyDoor, s.flags.bossDead, s.flags.triforce, s.flags.bow, s.flags.arrows, s.flags.candle, s.flags.burnt, s.flags.recorder, s.flags.raft, s.flags.boomerang, s.flags.ladder].join(',')}|${s.tick}`) // #11282: keys + the key door join the determinism pin; #11245 gap 5: the blade tier joins too; #11245: the bow + arrows join; #11245: the candle + the burnt tree join; #11245: the raft joins; #11245: the boomerang joins; #11245 gap 5: the ladder joins
     for (const e of s.enemies) h = fnv(h, `${e.type}${Math.round(e.x * 4)},${Math.round(e.y * 4)},${e.hp},${e.t},${e.stun || 0}`) // #11245: the stun timer joins the enemy pin — a frozen monster hashes differently from a walking one at the same spot
     for (const q of s.shots) h = fnv(h, `q${Math.round(q.x * 4)},${Math.round(q.y * 4)}`)
     return h >>> 0
@@ -97,6 +97,12 @@ export const RAFT_PLACE = { scr: '0,0', c: 7, r: 4 }
 // spirit); walk-over take, like every other fixed placement. Open floor, off
 // every locked/secret edge: the planner's BFS route never notices it.
 export const BOOMERANG_PLACE = { scr: 'D1', c: 4, r: 9 }
+// #11245 gap 5: the ladder — the original's gap-crosser. This port's one
+// gap: the chasm glade on NORTHERN FLATS ('2,0'), a 2x2 pocket ringed by
+// chasm tiles and the screen edge, holding the heart container the ladder
+// buys. The find waits on TEKTITE FLATS' open field, one screen south of
+// the glade — fixed placement, walk-over take, the law of every gift.
+export const LADDER_PLACE = { scr: '2,1', c: 12, r: 7 }
 
 function doorsOf(id) {
     const scr = screenOf(id)
@@ -132,7 +138,7 @@ export function makeGame(opts = {}) {
         emptyT: 0, gotT: 0, gotWhat: null, cool: 0, // #6946: empty-hand jab + sword-get celebration timers; #11245: gotWhat picks the get-banner, cool is the buyfail beat
         enemies: [], items: [], shots: [], parts: [],
         blocks: [], pots: [],
-        flags: { sword: false, swordTier: 0, crack: false, switch: false, keyDoor: false, swordTaken: false, bombsTaken: false, bought: false, bossDead: false, triforce: false, bow: false, arrows: false, candle: false, burnt: false, recorder: false, raft: false, boomerang: false, container: {} }, // #11245: the recorder + the raft join the flags; #11282: keyDoor — the west L door stays open once a key turns it; #11245 gap 5: swordTier 0 none / 1 wooden / 2 white / 3 magical; #11245: bow + arrows; #11245: candle + burnt (the burnable tree, eaten by flame); #11245: the boomerang joins
+        flags: { sword: false, swordTier: 0, crack: false, switch: false, keyDoor: false, swordTaken: false, bombsTaken: false, bought: false, bossDead: false, triforce: false, bow: false, arrows: false, candle: false, burnt: false, recorder: false, raft: false, boomerang: false, ladder: false, container: {} }, // #11245: the recorder + the raft join the flags; #11282: keyDoor — the west L door stays open once a key turns it; #11245 gap 5: swordTier 0 none / 1 wooden / 2 white / 3 magical; #11245: bow + arrows; #11245: candle + burnt (the burnable tree, eaten by flame); #11245: the boomerang joins; #11245 gap 5: the ladder joins
         visited: { '1,1': true },
         ledger: { kills: {}, dmgTaken: 0, blocked: 0, rupeeGot: 0, rupeeSpent: 0, bombsUsed: 0, bossHits: 0, pots: 0, swings: 0 },
         events: [], slack: !!opts.slack, price: opts.slack ? 5 : CFG.shopPrice, arrowPrice: CFG.arrowPrice, candlePrice: CFG.candlePrice,
@@ -229,6 +235,11 @@ function solid(s, x, y, sail) {
     // move path asks (sail=true): enemies, shots and the planner's BFS never
     // sail, so the lake stays shore-bound for everything but Link.
     if (ch === 'W' && sail && s.flags.raft) return false
+    // #11245 gap 5: the ladder — with it, the chasm is a step, not a wall.
+    // The raft's exact law worn by a rift: only the player's move path and
+    // knockback ask (sail=true), so enemies, shots and the planner's BFS
+    // never cross, and the glade stays sealed for everything but Link.
+    if (ch === 'G' && sail && s.flags.ladder) return false
     if (ch === 'O' || ch === 'L') { // #11282: the L tile is a door, not just a wall
         const d = doorsOf(s.scr).find((q) => q.c === c && q.r === r)
         if (d) {
@@ -578,6 +589,16 @@ export function step(s, inp) {
     if (BOOMERANG_PLACE.scr === s.scr && !s.flags.boomerang &&
         Math.abs(BOOMERANG_PLACE.c * TILE + 8 - (s.px + 8)) < 12 && Math.abs(BOOMERANG_PLACE.r * TILE + 8 - (s.py + 10)) < 14) {
         s.flags.boomerang = true; s.gotT = 90; s.gotWhat = 'boomerang'; s.events.push({ e: 'give', what: 'boomerang' })
+    }
+
+    // #11245 gap 5: the ladder — one fixed placement (TEKTITE FLATS' open
+    // field, one screen south of its chasm glade), walk-over take, banner
+    // like every other gift. The original's ladder crosses gaps; this port's
+    // world has the one gap — NORTHERN FLATS' glade, whose heart container
+    // the ladder buys (README records the move).
+    if (LADDER_PLACE.scr === s.scr && !s.flags.ladder &&
+        Math.abs(LADDER_PLACE.c * TILE + 8 - (s.px + 8)) < 12 && Math.abs(LADDER_PLACE.r * TILE + 8 - (s.py + 10)) < 14) {
+        s.flags.ladder = true; s.gotT = 90; s.gotWhat = 'ladder'; s.events.push({ e: 'give', what: 'ladder' })
     }
 
     // ---- triforce / doors / edges ----------------------------------------

@@ -15,6 +15,9 @@
 //   B pushable block s switch tile   p smashable pot   F triforce pedestal
 //   V bow cache (#11245 — the D1W annex holds the bow; take it by walking)
 //   Y burnable tree (#11245 — the candle's flame eats it; a staircase opens)
+//   G chasm (#11245 — the ladder's country: solid to everything; with the
+//         ladder only the player's move path and knockback cross it, the
+//         raft's sail law worn by a rift instead of a lake)
 //
 // Edge exits are EXPLICIT (col/row ranges): the graph the harness proves is
 // the graph the player can actually walk.
@@ -27,7 +30,7 @@ export const HUD_H = 64
 export const W = COLS * TILE               // 256
 export const H = PLAY_H + HUD_H            // 240
 
-export const WALLS_OVER = new Set(['#', 'R', 'W', 'g', 'Y']) // #11245: Y = the burnable tree — a tree until the candle eats it; solid() owns the burnt state
+export const WALLS_OVER = new Set(['#', 'R', 'W', 'g', 'Y', 'G']) // #11245: Y = the burnable tree — a tree until the candle eats it; solid() owns the burnt state. #11245 gap 5: G = the chasm — a wall to the planner's BFS and every enemy, crossed by Link alone with the ladder
 export const WALLS_DUNGEON = new Set(['x'])
 export const SOLID_SHOP = new Set(['R'])
 
@@ -124,10 +127,18 @@ export const SCREENS = {
     },
     '2,0': {
         name: 'NORTHERN FLATS',
+        // #11245 gap 5: the chasm glade — the ladder's prize. A 2x2 grass
+        // pocket in the northeast corner, ringed by chasm tiles (G) on the
+        // west and south and sealed by the screen's north and east edge, so
+        // the only way in is across the rift. The heart container inside is
+        // what the ladder buys — the port's prize idiom for a locked glade
+        // (the candle's CAVE_HEART, the raft's islet). Optional content: the
+        // planner's BFS walls G like every other overworld wall, so the
+        // proven route never depends on it.
         rows: [
-            '..............#.',
-            '...f.....f......',
-            '......#.........',
+            '.............G,,',
+            '...f.....f...G,,',
+            '......#......GGG',
             '.....,..,...f...',
             '..#..,..,...,...',
             '.....,..#.......',
@@ -137,6 +148,7 @@ export const SCREENS = {
             '....,.f.........',
             '................',
         ],
+        container: [14, 1], // #11245 gap 5: the glade's heart container — the ladder's prize
         down: { to: '2,1', cols: [3, 10] },
         left: { to: '1,0', rows: [4, 7] },
         enemies: [
