@@ -25,6 +25,7 @@ import { plan, decide } from './planner.js'
 import { PRESS, MESSAGES, COPY_BELOW, demoSeats, demoSeatTrack, demoSeatName } from './attract.js'
 import { RAIL_W, RAIL_MQ_W } from './rails.js' // #4822 the cabinet's side rails
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
+import { PAD_BAND_QUERY } from '../../components/padFit'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 
@@ -101,16 +102,17 @@ const ExcitebikeGame = () => {
         mq.addEventListener('change', on)
         return () => mq.removeEventListener('change', on)
     }, [])
-    // #11395 PHONE SPLASH — padBand is the shell's own law (App.jsx #885):
-    // ≤480px + coarse pointer moves the JALFERN.COM footer to the top-centre
-    // band, and that band already carries the game name. So on those phones
-    // the tracks splash must not re-print it: the wordmark goes and the
+    // #11395 PHONE SPLASH — padBand is the shell's own law (App.jsx #885,
+    // PAD_BAND_QUERY in padFit #11499): a coarse-pointer phone — portrait or
+    // landscape-short — moves the JALFERN.COM footer to the top-centre band,
+    // and that band already carries the game name. So on those phones the
+    // tracks splash must not re-print it: the wordmark goes and the
     // TRACKS/SELECTION header drops below the band. Desktop and fine-pointer
     // narrow windows keep the #2573 layout byte-identical.
-    const [padBand, setPadBand] = useState(() => (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 480px) and (pointer: coarse)')?.matches === true))
+    const [padBand, setPadBand] = useState(() => (typeof window !== 'undefined' && window.matchMedia?.(PAD_BAND_QUERY)?.matches === true))
     useEffect(() => {
         if (typeof window === 'undefined' || !window.matchMedia) return undefined
-        const mq = window.matchMedia('(max-width: 480px) and (pointer: coarse)')
+        const mq = window.matchMedia(PAD_BAND_QUERY)
         const on = (e) => setPadBand(e.matches)
         mq.addEventListener('change', on)
         return () => mq.removeEventListener('change', on)
