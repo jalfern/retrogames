@@ -57,6 +57,13 @@ export const CFG = {
     stallFixMin: 38,
     boostV: 7.45,                          // boost sets speed to at least this
     boostCool: 3.5,                        // boosts bleed engine heat
+    // #11316 — the bay's two new bands ride existing laws: fire bakes the
+    // heat ledger (boil at 100 is the engine's own), slick only takes bite
+    // off the brake and the steer — no new crash law anywhere.
+    fireHeat: 1.1,                         // heat per tick rolling through flames
+    fireDrag: 0.015,                       // px/tick² the flames pull at the wheels
+    slickBrake: 0.3,                       // brake authority multiplier on a slick patch
+    slickGrip: 0.35,                       // lane-steer authority multiplier on one
     landFwd: 0.5,                          // nose-under-slope crash threshold
     landBack: 0.72,                        // nose-over crash (endo the loop)
     landNoseHigh: 0.42,                    // tail-first but legal: scrub speed
@@ -626,15 +633,31 @@ export function step(g, inp) {
 
     // ---- horizontal -------------------------------------------------------
     if (!g.air) {
+        // bands — one featureAt read per tick, ahead of the inputs it colors:
+        // slick takes the bite off the brake, fire/mud/water/boost drag below
+        const band = featureAt(tr, g.x)
+        g.inBand = band ? band.kind : null
         if (inp.g && g.v < maxV) g.v += gear.a
-        if (inp.b) g.v = Math.max(0, g.v - CFG.brake)
+        if (inp.b) g.v = Math.max(0, g.v - CFG.brake * (g.inBand === 'slick' ? CFG.slickBrake : 1))
         if (!inp.g) g.v = Math.max(0, g.v - 0.004)
         // terrain grade
         const sl = slopeAt(tr.ground, g.x)
         g.v = Math.max(0, g.v - sl * CFG.grade)
-        // bands
-        const band = featureAt(tr, g.x)
-        g.inBand = band ? band.kind : null
+        // #11316 — an unclimbable face won't hold a creeping bike. Past the
+        // low-gear stall slope (0.052/0.028 ≈ 1.86) no gear can climb, so a
+        // bike under crawl speed on one goes down: knocked off the face and
+        // down, and the existing wall crash (with its recovery) answers.
+        // Without this a slow arrival creeps onto a WALL face and freezes.
+        // The knockback lands the bike on level ground, so the nose must match
+        // it — the stale face-matched pitch would endo the knockback itself
+        // (the landing law re-crashes it 'backward' in the same tick).
+        if (!g.air && sl > 1.86 && g.v < 0.55) {
+            g.x = Math.max(2, g.x - 60)
+            g.alt = groundY(tr.ground, g.x)
+            g.pitch = Math.atan(slopeAt(tr.ground, g.x))
+            g.v = 0
+            crash(g, 'wall')
+        }
         if (band && band.kind === 'mud') {
             g.v = Math.max(0, g.v - (CFG.mudDrag + g.mudTax))
             if (g.pumpT > 0 && g.v > CFG.pumpBack) g.v += CFG.mudKick - g.mudTax * 2
@@ -653,6 +676,13 @@ export function step(g, inp) {
                 g.v = Math.max(g.v, CFG.boostV)
                 g.heat = Math.max(0, g.heat - CFG.boostCool)
             }
+        } else if (band && band.kind === 'fire') {
+            // #11316 — the flames bake the engine: heat climbs the existing
+            // ledger (the boil law and the boost arrows' cooling are the
+            // existing answers), and they drag at the wheels. Never fatal:
+            // a baked engine cools on the honest ground after.
+            g.heat += CFG.fireHeat
+            g.v = Math.max(0, g.v - CFG.fireDrag)
         }
         // the engine has a limiter: everything above the gear's ceiling
         // (a boost that outlived its arrows, a downhill that ran away)
@@ -686,7 +716,10 @@ export function step(g, inp) {
     // so ground authority clears a rival's lane (laneTouch) in ~15 ticks.
     // Airborne the same keys still move the bike, at reduced authority.
     if (CFG.laneK) {
-        const lr = g.air ? CFG.laneRateAir : CFG.laneRate
+        let lr = g.air ? CFG.laneRateAir : CFG.laneRate
+        // #11316 slick: the wheels lose bite — on the ground the bar answers
+        // softer, so the line, the rub band and the pass all widen out.
+        if (!g.air && g.inBand === 'slick') lr *= CFG.slickGrip
         if (inp.l) g.lane = Math.min(1, g.lane + lr)
         if (inp.r) g.lane = Math.max(0, g.lane - lr)
     }

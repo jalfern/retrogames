@@ -12,11 +12,15 @@
 // >0.28 — the auditor sees a step, the physics rides a jump; no band is a
 // gameplay lie). Nothing here touches the DOM, localStorage, or the sim.
 
-import { LAP, MUD, WATER, BOOST } from './levels.js'
+import { LAP, MUD, WATER, BOOST, FIRE, SLICK } from './levels.js'
 
 export const CUSTOM_MAX = 3            // three save slots, like a cartridge battery
 export const CUSTOM_BITE = 7         // custom courses grade past the six (#2573 item 5 may retune)
-export const STAMP_KINDS = ['RAMP', 'STEP', 'WHOOPS', 'MUD', 'WATER', 'BOOST']
+// #11316 — the bay's vocabulary: the six original kinds plus WALL (real
+// geometry — the engine's own wallClip slam law is the mechanic), FIRE (bakes
+// the engine's heat ledger) and SLICK (the wheels lose their bite). The strip
+// still ends in EXIT: kinds enter before the verbs, the wrap law holds.
+export const STAMP_KINDS = ['RAMP', 'STEP', 'WHOOPS', 'MUD', 'WATER', 'BOOST', 'WALL', 'FIRE', 'SLICK']
 // YOUR LAPS (#2625 stage 1): the designer sets the race length. The original's
 // edit mode lets you choose the lap count; this port offers 1–8 with the house
 // book (2) as the default, so every design saved BEFORE this law rides exactly
@@ -25,7 +29,7 @@ export const LAPS_MIN = 1
 export const LAPS_MAX = 8
 export const LAPS_DEFAULT = 2
 export const lapsOf = (v) => (Number.isInteger(v) && v >= LAPS_MIN && v <= LAPS_MAX ? v : LAPS_DEFAULT)
-// the editor's tool strip: the six obstacles plus TEST / LAP / ERASE / SAVE /
+// the editor's tool strip: the nine obstacles plus TEST / LAP / ERASE / SAVE /
 // EXIT verbs. TEST (#2587) sits BEFORE the verbs on purpose: the strip's
 // backward wrap from the first stamp still lands on EXIT, so every menu-wrap
 // pin holds. LAP (#2625) joins it there — a SETTING tool, before the verbs,
@@ -85,11 +89,17 @@ export const MAX_STAMPS = 12
 //     the #2651 strip layout is untouched — colour changes, geometry doesn't.
 export const BOB_TICKS = 15
 export const bikeBob = (v) => Math.floor(v / BOB_TICKS) % 2
-export const KIND_COLOR = { RAMP: '#ffe23f', STEP: '#f0d080', WHOOPS: '#c98a3a', MUD: '#8a5a1a', WATER: '#60a0ff', BOOST: '#ffe23f', TEST: '#8fe0ff', LAP: '#ff9c00', ERASE: '#ff6a4a', SAVE: '#80e000', EXIT: '#f8f8f8' }
+export const KIND_COLOR = { RAMP: '#ffe23f', STEP: '#f0d080', WHOOPS: '#c98a3a', MUD: '#8a5a1a', WATER: '#60a0ff', BOOST: '#ffe23f', WALL: '#dfe3ea', FIRE: '#ff8a3c', SLICK: '#5a6480', TEST: '#8fe0ff', LAP: '#ff9c00', ERASE: '#ff6a4a', SAVE: '#80e000', EXIT: '#f8f8f8' }
 export const toolLabelColor = (tool) => KIND_COLOR[tool] || '#f8f8f8' // NAME (no kind) falls back to chalk white
 
 // footprint width per kind (px of lap the stamp claims, audit margin included)
-export const SPAN = { RAMP: 480, STEP: 460, WHOOPS: 260, MUD: 220, WATER: 200, BOOST: 240 }
+// #11316: WALL claims a real barrier's footprint; FIRE/SLICK ride the band
+// widths of their cousins (WATER/MUD).
+export const SPAN = { RAMP: 480, STEP: 460, WHOOPS: 260, MUD: 220, WATER: 200, BOOST: 240, WALL: 240, FIRE: 200, SLICK: 220 }
+// #11316 the WALL barrier proper — face + crest + back — ends at x+133; the
+// splice tail to the span edge stays base terrain. The renderer reads this so
+// the stone paint and the compiler's cps can never disagree.
+export const WALL_BODY = 133
 export const EDGE = 80               // keep the start/finish seam flat
 
 // the base lap: gentle rolling dunes, flat and equal at both ends so the seam
@@ -124,6 +134,20 @@ function stampCps(kind, x) {
     if (kind === 'WATER') {
         return [[x, b0], [x + 50, b0 - 24], [x + 150, b0 - 24], [x + span, b1]]
     }
+    if (kind === 'WALL') {
+        // #11316 — a real barrier, not a band: the face rises 48 px over 22 px
+        // (slope 2.18), so a grounded bike at v > 3.2 is clipped more than
+        // CFG.wallClip (7) in a tick and the engine's OWN wall law answers —
+        // slam, knock-back, and the speed decides survive vs wipeout. A
+        // running hop rises 54–89 px and clears the crest. The back is a
+        // 48 px descent over 105 px (−0.46, gentler than RAMP's proven −0.55
+        // landing slope): a bike that climbs the face crests nose-high and
+        // the rollout's climb candidate lands clean on it — a cliff back
+        // endos every climb (the #11316 harness caught exactly that). The
+        // face is unclimbable by any gear, so sim.js's creep law answers a
+        // bike that stalls on it.
+        return [[x, b0], [x + 22, b0 + 48], [x + 28, b0 + 48], [x + WALL_BODY, b1], [x + span, b1]]
+    }
     return []      // WHOOPS/MUD/BOOST are bands; WHOOPS stamps real sine via buildGround
 }
 function stampBand(kind, x) {
@@ -132,6 +156,8 @@ function stampBand(kind, x) {
     if (kind === 'MUD') return [MUD, x, x + span, 1]
     if (kind === 'BOOST') return [BOOST, x, x + span, 1]
     if (kind === 'WATER') return [WATER, x + 8, x + span - 8, 1]
+    if (kind === 'FIRE') return [FIRE, x, x + span, 1]    // #11316: bakes the engine
+    if (kind === 'SLICK') return [SLICK, x, x + span, 1]  // and takes the bite off the wheels
     return null
 }
 

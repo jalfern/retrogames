@@ -27,8 +27,10 @@ faster heat.
 ## File boundaries
 
 - `levels.js` — the course **as data**: heightmap control points, feature
-  bands (mud/water/whoops/boost/up-step), and the five rivals' pace lines
-  (piecewise speed-vs-distance) plus rider skill tiers. The skill tiers make
+  bands (mud/water/whoops/boost/fire/slick/up-step), and the five rivals' pace
+  lines (piecewise speed-vs-distance) plus rider skill tiers. #11316: the fire
+  and slick bands tax the pace line (−0.9 / −0.5) — rivals ease through the
+  flames and watch the bite on a slick patch. The skill tiers make
   the CRASH LEAGUE: lagged stabilisation + the player's landing law in a
   skill-scaled window (sim.js `rivalTick`), receipts pinned by
   `excitecheck`. `groundY/slopeAt/featureAt` are the only readers. Node-safe.
@@ -59,7 +61,13 @@ faster heat.
   never touches v or d, so the CRASH LEAGUE receipts stand untouched, and
   `laneHome` walks shoved rivals back to line 0 before the next lap's
   chain. `laneK` is the master knob (0 = the pinned single-line league,
-  byte-identical — MOTOCROSS never engages the axis). Node-safe.
+  byte-identical — MOTOCROSS never engages the axis). #11316: the fire band
+  bakes the heat ledger (`fireHeat` per tick + `fireDrag` at the wheels — the
+  boil law and the boosts' cooling are the answers, and a speed crossing never
+  boils); slick takes the bite off the brake (`slickBrake`) and the line steer
+  (`slickGrip`); and an unclimbable face (slope > 1.86) will not hold a
+  creeping bike — the creep law knocks it off into a 'wall' crash with the
+  nose reset to the landing slope. Node-safe.
 - `planner.js` — the autopilot. Decisions every few ticks; each candidate
   (gas/brake × jump now/later × lean × far/near line) is **rolled through
   the real sim** before it is allowed to drive. The attract demo is its
@@ -68,14 +76,25 @@ faster heat.
   discovers the flyby over the wreck instead of braking to a stop behind it.
   Since #2457 it also chooses LINES when a body is in range — SUPERCROSS
   re-learned five forced passes as clean cross-line drafts (witnesses
-  re-recorded); MOTOCROSS still rides its five air-bys untouched.
+  re-recorded); MOTOCROSS still rides its five air-bys untouched. Since
+  #11316 the delayed-takeoff sweep also answers wall-like faces (an 8px
+  window rising more than 8px — geometry no shipped course carries): a
+  grounded bike cannot stay level on the WALL's 2.18 face (the pitch law
+  noses it into the base), so the rollout LEARNS the hop launch point
+  instead of weak-hopping forever in front of it.
 - `index.jsx` — the shell. Renderer draws the heightmap column-by-column,
   the HUD (speed dial with needle, heat gauge, position, course bar) and
   the bikes rotated by pitch; lanes render as NES depth (far line sits
-  higher and ~10% smaller, riders paint far-to-near). DEV hook
+  higher and ~10% smaller, riders paint far-to-near). #11316 paints the
+  WALL stamp as a stone face (brick seams, bright crest cap — its body ends
+  at `WALL_BODY`, the splice tail stays dirt), fire as two-tone tongues over
+  a scorched lip, slick as an oily sheen; the tool strip steps down again at
+  15 labels (5px / 3px gutter) so EXIT never rides off-canvas. DEV hook
   `__bikeTest` for `exciteplay`.
-- `custom.js` — EDIT TRACK (#2576): the stamp vocabulary + footprints, the
-  base lap template, the deterministic splicing compiler, the ONE legality law
+- `custom.js` — EDIT TRACK (#2576): the stamp vocabulary + footprints
+  (#11316 grew it to nine — WALL is geometry ending at `WALL_BODY`, FIRE and
+  SLICK are bands), the base lap template, the deterministic splicing
+  compiler, the ONE legality law
   (`auditCustomData`, read by cursor/SAVE/harness), `fitsAt` for the live
   cursor, and the localStorage codec (garbage-in, empty-shelf-out). Pure —
   no DOM, no localStorage access in this file. `levels.js` gained
@@ -152,11 +171,30 @@ faster heat.
   check covers pad and keyboard), and the splash grew a touch how-to-ride
   line. This README's control line now describes the rendered pad. Desktop
   is byte-identical behind the `IS_TOUCH` gate.
-- **SCOUT ROUND 1 — the design bay is a sixth of the original's vocabulary.**
-  Design mode placed nineteen course elements (A–S); the bay stamps six kinds
-  (RAMP STEP WHOOPS MUD WATER BOOST). What a designer can build is a fraction
-  of what the original let builders place — the missing kinds are the walls,
-  fires and slicks the nineteen included.
+- **CLOSED by #11316 (2026-12-25):** SCOUT ROUND 1 — **the design bay is a
+  sixth of the original's vocabulary.** Design mode placed nineteen course
+  elements (A–S); the bay stamped six kinds (RAMP STEP WHOOPS MUD WATER BOOST).
+  Landed: three more kinds, each riding laws the engine already had —
+  **WALL** is geometry (a 48 px face over 22 px, slope 2.18) so the existing
+  `wallClip` slam law answers a fast climb (knock-back, speed decides survive
+  vs wipeout), a running hop clears the crest, the back is a proven landing
+  slope so the rollout's climb candidate lands clean, and a creep backstop
+  knocks a stalled bike off the face (no freeze band; the knock-back resets
+  the nose or the landing law endos the knock-back itself); **FIRE** bakes the
+  existing heat ledger (1.1/tick + wheel drag) — the boil law and the boosts'
+  cooling are the answers, and a speed crossing never boils; **SLICK** takes
+  the bite off the brake (×0.3) and the line steer (×0.35), deterministic
+  like everything else. Rivals pay pace taxes (−0.9 fire, −0.5 slick) through
+  `rivalSpeed`, the planner learns the wall through the #2391 delayed-takeoff
+  sweep (a grounded bike cannot stay level on a 2.18 face — the pitch law
+  noses it into the base; the hop is the honest answer), the bay paints stone
+  / flames / sheen, and the tool strip steps down again at 15 labels so EXIT
+  never rides off-canvas. Proven by excitecheck's VOCAB block (+32: compiler
+  geometry, fire bake/drag rigs, never-fatal crossing, slick bite deltas,
+  wall slam + creep, rival taxes on the flat base segment, codec/audit
+  grammar, the autopilot riding a three-kind draft) + 4 mutants, and driven
+  live: stone face + knock-back, HEAT gauge climbing inside the flames, the
+  sheen, the whole strip on pixels.
 - **SCOUT ROUND 1 — the phone splash header stacks the game name three times.**
   At 390×844 the app footer line, the red wordmark and the grey subtitle land
   in one ~60 px band and read as duplicated text ("EXCITEBIKE" twice in a
