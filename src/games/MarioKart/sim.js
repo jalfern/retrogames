@@ -27,6 +27,13 @@ export const CFG = {
     // release. hopDur ticks of a deterministic sine arc — pure Z: no
     // movement code reads it, so the certified stream stays byte-identical.
     hopDur: 16, hopH: 9,
+    // the feather (#11165 item 1): the back of the grid's way up — one
+    // soaring leap. featherDur ticks of the hop family's sine arc at twice
+    // the pop's height; while the window lives the kart is AIRBORNE and
+    // peels, shells and rival bumps pass underneath (the laws below).
+    // Pure Z like the pop: stateHash does not mix it, the pinned streams
+    // stand (the autopilot never rolls the feather slot).
+    featherDur: 42, featherH: 22,
     shellV: 13.5, shellLife: 85, hitR: 30, bananaR: 24,
     // the red shell (#11170): the cabinet's pursuit missile — same speed,
     // life and wall law as the green shell, but it STEERS toward the kart
@@ -64,7 +71,9 @@ const ITEM_TABLES = {
     // invincibility gift the 1992 cart hands the back of the grid. The
     // lightning (#11165 item 1) grows it to six, joining as the late-race
     // equalizer — appended, so the first five rolls stay the proven cycle.
-    5: ['mushroom', 'redshell', 'star', 'mushroom', 'shell', 'lightning'],
+    // The feather (#11165 item 1) grows it to seven the same way: the leap
+    // the back of the grid uses to jump the traffic it is stuck in.
+    5: ['mushroom', 'redshell', 'star', 'mushroom', 'shell', 'lightning', 'feather'],
 }
 
 const KART_DEFS = [
@@ -88,7 +97,7 @@ function mkKart(def, row) {
         x: p.x + Math.cos(p.a + Math.PI / 2) * lat,
         y: p.y + Math.sin(p.a + Math.PI / 2) * lat,
         a: p.a, v: 0, idx: i, hint: i,
-        item: null, boxes: 0, boostT: 0, spinT: 0, driftT: 0, hopT: 0, starT: 0, smallT: 0, steerVis: 0,
+        item: null, boxes: 0, boostT: 0, spinT: 0, driftT: 0, hopT: 0, starT: 0, smallT: 0, featherT: 0, steerVis: 0,
         cp: 0, lap: 0, crossed: false, lapStart: 0, lapTimes: [], place: row + 1,
         finished: false, finishT: 0, bananas: 0,
         offroad: false, bumpCd: 0, anim: 0,
@@ -192,6 +201,16 @@ function spendItem(g, k) {
             o.smallT = CFG.lightT
         }
         g.events.push({ e: 'lightning', who: k.name })
+    } else if (it === 'feather') {
+        // the leap (#11165 item 1): one soaring hop over the traffic the
+        // back of the grid is stuck in. While featherT lives the kart is
+        // AIRBORNE — peels (shellsStep), shells (shellsStep) and rival
+        // bumps (kartBump) all pass underneath. An interpretation,
+        // documented: the 1992 feather is a held hop button; our input
+        // contract has no spare button, so the spend IS the leap — same
+        // gate as every item, same instant spend for CPUs and autopilot.
+        k.featherT = CFG.featherDur
+        g.events.push({ e: 'feather', who: k.name })
     } else if (it === 'banana') {
         g.bananas.push({ x: k.x - Math.cos(k.a) * 34, y: k.y - Math.sin(k.a) * 34, from: k.name })
         // the road is not a landfill: two live peels per kart, five on the
@@ -313,6 +332,12 @@ function drive(g, k, inp) {
     if (k.hopT > 0) { k.hopT--; if (k.hopT === 0) g.events.push({ e: 'land', who: k.name }) }
     if (k.starT > 0) k.starT--
     if (k.smallT > 0) k.smallT-- // the lightning's window (#11165 item 1)
+    // the feather's window (#11165 item 1): counts down in drive like the
+    // star's and the lightning's; the landing announces itself the way the
+    // pop's does (#7087). Nothing can cut it short — no ordnance, bump or
+    // peel can touch a leaping kart, so there is no spin-cancels law to
+    // write (the immunity IS the law).
+    if (k.featherT > 0) { k.featherT--; if (k.featherT === 0) g.events.push({ e: 'featherland', who: k.name }) }
     k.v = Math.max(0, k.v)
     k.x += Math.cos(k.a) * k.v
     k.y += Math.sin(k.a) * k.v
@@ -432,6 +457,11 @@ function cpuInput(g, k) {
             // instant it lands: a CPU holding lightning is the back of the
             // grid with a verdict.
             inp.item = true
+        } else if (k.item === 'feather') {
+            // the leap needs no aim — spend it the instant it lands, in the
+            // traffic it was rolled in (#11165 item 1, the star's
+            // rude-neighbour law).
+            inp.item = true
         } else if (k.item === 'banana' && kmax > 0.0028) inp.item = true
     }
     return inp
@@ -460,14 +490,16 @@ function shellsStep(g) {
             // the star aura (#11179): ordnance simply cannot touch the
             // holder while the window lives — the shell flies on through,
             // the peel stays for the next kart. Invincible, not absorbing.
-            if (k.name === s.from || k.finished || k.spinT > 0 || k.starT > 0) continue
+            // The feather's leap (#11165 item 1) reads the same: the shell
+            // passes UNDERNEATH a leaping kart, it does not absorb.
+            if (k.name === s.from || k.finished || k.spinT > 0 || k.starT > 0 || k.featherT > 0) continue
             if (Math.hypot(k.x - s.x, k.y - s.y) < CFG.hitR) { s.life = 0; spin(k, g, s.red ? 'redshell' : 'shell', s.from) }
         }
     }
     g.shells = g.shells.filter((s) => s.life > 0)
     for (const b of g.bananas) {
         for (const k of g.karts) {
-            if (k.finished || k.spinT > 0 || k.starT > 0) continue   // the star aura (#11179)
+            if (k.finished || k.spinT > 0 || k.starT > 0 || k.featherT > 0) continue   // the star aura (#11179); the leap passes over the peel (#11165 item 1)
             if (Math.hypot(k.x - b.x, k.y - b.y) < CFG.bananaR && k.v > 1.5) {
                 b.gone = true
                 const own = g.karts.find((o) => o.name === b.from)
@@ -486,6 +518,12 @@ function kartBump(g) {
             const dx = b.x - a.x; const dy = b.y - a.y
             const d = Math.hypot(dx, dy)
             if (d > 0 && d < CFG.kartR * 2) {
+                // the feather's leap law (#11165 item 1): a leaping kart
+                // passes OVER its rivals — no push, no speed rub, no club.
+                // Two feathers pass each other; a feather over a star
+                // touches nothing either (the star guards what TOUCHES its
+                // holder, #11179 — a leap is not a touch).
+                if (a.featherT > 0 || b.featherT > 0) continue
                 const push = (CFG.kartR * 2 - d) / 2
                 const nx = dx / d; const ny = dy / d
                 a.x -= nx * push; a.y -= ny * push

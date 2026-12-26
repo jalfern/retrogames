@@ -151,6 +151,38 @@ measured against an unshrunk control, the finished spared, the bolt pierces
 the star, expiry, both spend gates, the six-slot cycle); the `spendItem`
 `o === k` skip off by hand turns the shooter check red (prove-red).
 
+## The feather (#11165 item 1)
+
+The back of the grid's way up. `ITEM_TABLES[5]` (last place) grows the
+comeback cycle to seven — the feather is APPENDED, so the proven first six
+rolls never move. `spendItem` opens a `CFG.featherDur` window (42 ticks)
+and announces it (`feather` event). **An interpretation, documented**: the
+1992 feather is a held hop button; our input contract has no spare button,
+so the spend IS the leap — one soaring hop at more than twice the pop's
+height, same gate as every item, instant spend for CPUs and the autopilot.
+Three laws, one window: **the peel** — `shellsStep` lets peels pass
+underneath (no spin, and the peel stays for the next kart, the star aura's
+own law, #11179); **the ordnance** — shells pass underneath too; **the
+traffic** — `kartBump` lets a leaping kart sail OVER its rivals: no push,
+no speed rub, and the star's club cannot reach a leap (the star guards what
+TOUCHES its holder — a leap is not a touch). Nothing can cut the window
+short: no ordnance, bump or peel can touch a leaping kart, so there is no
+spin-cancels law to write — the immunity IS the law. `stateHash` does not
+mix `featherT` (the `starT`/`smallT` precedent: timed effects are
+presentation; only item PRESENCE is hashed), and the certified stream
+stands — the autopilot never rolls the feather slot. The renderer owes the
+SNES-white plume sprite (named palette roles, outline rim like every
+sibling), the HUD slot icon, a rising pickup arpeggio topping out below the
+star's highest voice, a spring chirp at launch and the pop's soft thud at
+landing (`featherland` event), and the hop family's sine arc at
+`CFG.featherH` for player and rivals — a pure function of `featherT`, so a
+replayed attract demo leaps identically. `kartcheck` pins every law on
+staged geometry (the window opens and announces, the peel and the shell
+pass underneath, the star club fires on the control and cannot reach the
+leap, the window expires and lands, both spend gates, the seven-slot
+cycle); the banana loop's feather skip off by hand turns the peel leg red
+(prove-red).
+
 ## The first-lap chip (#11184)
 
 The place chip used to invert for the ENTIRE first lap: a lap banks only on
@@ -201,12 +233,12 @@ banks nothing.
 - **The item roster is still a third of the original's** (scout round 1,
   #11153): the RED SHELL (the signature homing pursuit weapon) **shipped by
   #11170**, the STARMAN (invincibility; contact spins rivals; running
-  off-course cancels it) **shipped by #11179** and the LIGHTNING (shrinks and
-  slows the whole field) **shipped by #11165 item 1** — see "The red shell",
-  "The starman" and "The lightning" above. What the 1992 cart still hands out
-  that ours does not: the FEATHER (jump over shells and rivals), triple green
-  shells and fake item boxes — the back of the grid still never sees a
-  feather.
+  off-course cancels it) **shipped by #11179**, the LIGHTNING (shrinks and
+  slows the whole field) **shipped by #11165 item 1** and the FEATHER (the
+  leap over peels, shells and rivals) **shipped by #11165 item 1** — see
+  "The red shell", "The starman", "The lightning" and "The feather" above.
+  What the 1992 cart still hands out that ours does not: triple green shells
+  and fake item boxes.
 - ~~**No engine classes**~~ **CLOSED by #11165 item 2** (scout round 1):
   50cc / 100cc / 150cc ship — the attract screen picks the class (←/→ or
   1/2/3; the phone keeps the default 100cc, no touch selector), the class

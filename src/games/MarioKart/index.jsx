@@ -238,7 +238,7 @@ export default function MarioKart() {
                     // (#11165 item 1) zigzags: a jagged up-down arpeggio in
                     // the same square family, topping out below the star's
                     // 2093 so the star keeps the highest voice of all.
-                    const seq = { mushroom: [784, 988, 1318], shell: [660, 880, 1174], redshell: [988, 1244, 1480], star: [1046, 1318, 1568, 2093], lightning: [1568, 1046, 1864, 1244], banana: [620, 830, 1040] }[ev.item] || [740]
+                    const seq = { mushroom: [784, 988, 1318], shell: [660, 880, 1174], redshell: [988, 1244, 1480], star: [1046, 1318, 1568, 2093], lightning: [1568, 1046, 1864, 1244], feather: [1244, 1568, 1976], banana: [620, 830, 1040] }[ev.item] || [740]
                     const type = ev.item === 'banana' ? 'triangle' : 'square'
                     seq.forEach((f, i) => audioController.playTone(f, 0.11, type, 0.12, i * 0.055))
                 }
@@ -252,6 +252,10 @@ export default function MarioKart() {
                 // a falling sawtooth under a noise burst. The star rose; the
                 // lightning falls on the pack.
                 if (ev.e === 'lightning') { audioController.playSweep(2200, 180, 0.5, 'sawtooth', 0.14); audioController.playNoise(0.3, 0.16) }
+                // the feather (#11165 item 1): the launch is a spring — a
+                // quick rising square under a held high note, the pop's
+                // blip (#7087) stretched into a leap.
+                if (ev.e === 'feather') { audioController.playSweep(380, 1700, 0.24, 'square', 0.12); audioController.playTone(1568, 0.26, 'square', 0.09, 0.26) }
                 if (ev.e === 'banana') audioController.playNoise(0.08, 0.1)
                 if (ev.e === 'boost') audioController.playSweep(300, 1100, 0.4, 'square', 0.12)
                 if (ev.e === 'rocket') audioController.playSweep(200, 1200, 0.5, 'sawtooth', 0.14)
@@ -267,6 +271,9 @@ export default function MarioKart() {
                 // leaves the ground, a soft thud as it lands
                 if (ev.e === 'hop' && ev.who === 'PLAYER') audioController.playSweep(300, 900, 0.09, 'square', 0.06)
                 if (ev.e === 'land' && ev.who === 'PLAYER') audioController.playNoise(0.05, 0.07)
+                // the feather's landing (#11165 item 1): the pop's soft
+                // thud, a shade heavier — the leap lands, not the hop.
+                if (ev.e === 'featherland' && ev.who === 'PLAYER') audioController.playNoise(0.07, 0.09)
                 if (ev.e === 'spin' && ev.who === 'PLAYER') { audioController.playNoise(0.35, 0.18); shake = 26; rumble(300, 1) }
                 if (ev.e === 'bump' && ev.who === 'PLAYER') { audioController.playNoise(0.12, 0.15); shake = 10; rumble(100, 0.4) }
                 if (ev.e === 'lap' && ev.who === 'PLAYER') { audioController.playTone(880, 0.1, 'square', 0.12); audioController.playTone(1320, 0.1, 'square', 0.08) }
@@ -421,12 +428,18 @@ export default function MarioKart() {
                 // stays on the road and shrinks with height, so the pop
                 // reads as air, not as a slide.
                 const air = it.o && it.o.hopT > 0 ? Math.sin(Math.PI * (1 - it.o.hopT / CFG.hopDur)) : 0
-                const lift = air * CFG.hopH * s
+                // the feather's leap (#11165 item 1): the pop's own sine law
+                // at more than twice the height — a pure function of
+                // featherT, so a replayed demo leaps identically. The shadow
+                // reads the higher of the two arcs.
+                const fa = it.o && it.o.featherT > 0 ? Math.sin(Math.PI * (1 - it.o.featherT / CFG.featherDur)) : 0
+                const airAll = Math.max(air, fa)
+                const lift = air * CFG.hopH * s + fa * CFG.featherH * s
                 if (sx + w < 0 || sx - w > W) continue
                 const ga = it.ghost ? 0.45 : 1
-                ctx.globalAlpha = 0.25 * ga * (1 - air * 0.5)
+                ctx.globalAlpha = 0.25 * ga * (1 - airAll * 0.5)
                 ctx.fillStyle = '#000'
-                ctx.fillRect(sx - w * (1 - air * 0.35) / 2, sy - 3 * s, w * (1 - air * 0.35), 6 * s)
+                ctx.fillRect(sx - w * (1 - airAll * 0.35) / 2, sy - 3 * s, w * (1 - airAll * 0.35), 6 * s)
                 ctx.globalAlpha = ga
                 ctx.save()
                 ctx.translate(sx, sy - h / 2 + bob - lift)
@@ -459,7 +472,12 @@ export default function MarioKart() {
             // player's 1:1 scale — the sprite lifts, the shadow stays on
             // the road and shrinks with height.
             const air = P.hopT > 0 ? Math.sin(Math.PI * (1 - P.hopT / CFG.hopDur)) : 0
-            const lift = air * CFG.hopH * 1.6
+            // the feather's leap on the player too (#11165 item 1): the same
+            // arc law at the player's 1.6 scale; the shadow reads the higher
+            // of the two arcs.
+            const fa = P.featherT > 0 ? Math.sin(Math.PI * (1 - P.featherT / CFG.featherDur)) : 0
+            const airAll = Math.max(air, fa)
+            const lift = air * CFG.hopH * 1.6 + fa * CFG.featherH * 1.6
             ctx.save()
             ctx.translate(W / 2, PLAY_H - 30 + bounce)
             ctx.rotate(tilt)
@@ -468,8 +486,8 @@ export default function MarioKart() {
             // shrinks with it, and nobody floats. Pure function of smallT, so
             // a replayed demo shrinks identically.
             if (P.smallT > 0) { ctx.translate(0, PBOT); ctx.scale(CFG.lightShrink, CFG.lightShrink); ctx.translate(0, -PBOT) }
-            ctx.fillStyle = `rgba(0,0,0,${(0.3 * (1 - air * 0.55)).toFixed(3)})`
-            ctx.fillRect(-PW * 0.42 * (1 - air * 0.35), PBOT - 4, PW * 0.84 * (1 - air * 0.35), 7)
+            ctx.fillStyle = `rgba(0,0,0,${(0.3 * (1 - airAll * 0.55)).toFixed(3)})`
+            ctx.fillRect(-PW * 0.42 * (1 - airAll * 0.35), PBOT - 4, PW * 0.84 * (1 - airAll * 0.35), 7)
             ctx.translate(0, -lift)
             const sf = P.steerVis < 0 ? 0 : P.steerVis > 0 ? 2 : 1
             const rf = P.v > 0.4 ? (P.anim >> 2) & 1 : 0
@@ -738,7 +756,7 @@ export default function MarioKart() {
             ctx.strokeStyle = '#f8d800'; ctx.lineWidth = 2
             ctx.strokeRect(8, PLAY_H + 6, 34, 16)
             if (P.item) {
-                const im = { banana: S.banana, shell: S.shell, redshell: S.redshell, star: S.star, mushroom: S.mushroom, lightning: S.lightning }[P.item]
+                const im = { banana: S.banana, shell: S.shell, redshell: S.redshell, star: S.star, mushroom: S.mushroom, lightning: S.lightning, feather: S.feather }[P.item]
                 if (fx.itemSpinT > 0) {
                     // #7046 gap 4 — the slot springs: gold flash behind the icon
                     // and a squash-stretch spin (never Math.random; prog derives
@@ -1129,6 +1147,7 @@ export default function MarioKart() {
                 { label: 'give redshell', run: () => { g.karts[0].item = 'redshell'; return 'redshell' } },
                 { label: 'give star', run: () => { g.karts[0].item = 'star'; return 'star' } },
                 { label: 'give lightning', run: () => { g.karts[0].item = 'lightning'; return 'lightning' } },
+                { label: 'give feather', run: () => { g.karts[0].item = 'feather'; return 'feather' } },
                 { label: 'give banana', run: () => { g.karts[0].item = 'banana'; return 'banana' } },
                 { label: 'boost', run: () => { g.karts[0].boostT = 90; return 'boost' } },
                 { label: 'instant lap', run: () => { const P = g.karts[0]; P.lap = Math.min(5, P.lap + 1); return `lap ${P.lap}` } },
