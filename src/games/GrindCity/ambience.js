@@ -4,7 +4,7 @@
 // math for that backdrop: a skyline ring, plaza walkers and ring-road traffic.
 // Zero THREE, zero randomness (every jitter derives from the index), Node-safe —
 // grindcheck laws it directly. The sim never imports this file.
-import { parkHeight, park2Height, park3Height, park4Height, park5Height, park6Height, park7Height, PARK2, MESH_RANGE, MESH_EAST } from './park.js'
+import { parkHeight, park2Height, park3Height, park4Height, park5Height, park6Height, park7Height, park11Height, PARK2, MESH_RANGE, MESH_EAST } from './park.js'
 
 // deterministic hash — same tower, same world, every run
 const fr = (i, salt) => {
@@ -1532,6 +1532,71 @@ export function yardsWalkerPose(i, t) { return shuttlePose(YARDS_WALKER, i, t, p
 // east (300), quarry (330) and terminal (360).
 export const YARDS_CROWD_LOOKS = crowdLooks(YARDS_CROWD, 390, 4)
 export const YARDS_WALKER_LOOKS = crowdLooks([YARDS_WALKER], 391, 5)
+
+// ── #11461 — THE VIADUCT's towpath wears its life: the city at the viaduct's
+// feet walks and drives. The slice's law: no new asset pack, no new ground —
+// the plaza's walkers' and the fleet's own code-drawn systems, extended to
+// the towpath (the reference set's bar: "pedestrians walking and standing
+// near the line", a street that reads as a district, not a diorama). The
+// street's own bands: the piers' fades end at ±7.6 and the boundary walls
+// stand at ±10.5 — the walkers ride the sidewalk band at ±8.05 (clear of the
+// pier fades and of the road), the traffic runs the road band at ±9.25 (its
+// 1.7 m body clears the walls' faces and the 516 lamps), and the standers
+// hold the sidewalk's own corners. All seated through park11Height — the
+// towpath's flat 0 under the deck — and every circuit is a two-point shuttle
+// on the doubling-back law, hash-picked through the crowdLooks salts
+// (420/421, the district's own window off yards 390/391). Draw-only: the sim
+// never sees a byte of it.
+export const VIAD_WALKERS = [
+    { path: [[486, -8.05], [522, -8.05]], speed: 1.3, hue: 0 },
+    { path: [[488, 8.05], [520, 8.05]], speed: 1.15, hue: 2 },
+    { path: [[492, -8.05], [516, -8.05]], speed: 1.5, hue: 4 },
+    { path: [[486, 8.05], [524, 8.05]], speed: 1.25, hue: 1 },
+    { path: [[498, 8.05], [512, 8.05]], speed: 1.05, hue: 5 },
+]
+export function viadWalkerPose(i, t) { return shuttlePose(VIAD_WALKERS[i % VIAD_WALKERS.length], i, t, park11Height) }
+
+// the standers — the towpath's own loiterers: one by the west lamp watching
+// the run, one leaning in the deck's shade mid-street, one east of the
+// missing span, one at the gate's mouth watching the pour. The plaza's own
+// idle law (#8727's seat law: people sit on their own ground — here
+// park11Height), the districts' crowd kinds unchanged.
+export const VIAD_CROWD = [
+    { x: 491.2, z: -8.05, ry: Math.PI * 0.5, kind: 'watch' },
+    { x: 507.5, z: 8.05, ry: -Math.PI * 0.5, kind: 'lean' },
+    { x: 515.2, z: -8.05, ry: Math.PI * 0.5, kind: 'sway' },
+    { x: 522.6, z: 8.05, ry: Math.PI, kind: 'watch' },
+]
+export function viadCrowdPose(i, t) { return crowdIdlePose(VIAD_CROWD[i % VIAD_CROWD.length], park11Height, i, t) }
+
+// the traffic — the towpath's road: four cars on the shuttle law (the outer
+// shuttles' #8729 run-it-flip-run-back), the lanes splitting direction the
+// ring road's own way. The road band's centre is the pose's law: every car
+// rides z = lane × VIAD_ROAD_Z at the fleet's own seat height.
+export const VIAD_CARS = [
+    { lane: 1, speed: 8.5, hue: 1 },
+    { lane: 1, speed: 9.5, hue: 2 },
+    { lane: -1, speed: 7.5, hue: 4 },
+    { lane: -1, speed: 8, hue: 0 },
+]
+export const VIAD_ROAD_Z = 9.25
+export function viadCarPose(j, t) {
+    const c = VIAD_CARS[j % VIAD_CARS.length]
+    const z = c.lane * VIAD_ROAD_Z
+    // the shuttle law on the towpath's street: east-bound lanes ride
+    // 484→526, west-bound 526→484 — run it, flip it, run it back, the
+    // heading from the path's own direction (the car's length runs along
+    // its travel, like the ring fleet's).
+    const path = c.lane > 0 ? [[484, z], [526, z]] : [[526, z], [484, z]]
+    const p = shuttlePose({ path, speed: c.speed }, j, t, () => 0.32)
+    return { x: p.x, y: 0.32, z: p.z, heading: p.heading }
+}
+
+// the wardrobe law's viaduct salts (#7800 item 2): the towpath's people are
+// their own crowd, never the plaza's re-hued — 420/421 keeps the window off
+// east (300), quarry (330), terminal (360) and yards (390/391).
+export const VIAD_WALKER_LOOKS = crowdLooks(VIAD_WALKERS, 421, 1)
+export const VIAD_CROWD_LOOKS = crowdLooks(VIAD_CROWD, 420, 4)
 
 // #8820 — THE TERMINAL: the sixth park's grade — the FIRST indoors. Every
 // other park wears the sky as its ceiling; the terminal wears a roof, and

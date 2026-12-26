@@ -1909,7 +1909,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         const artSrcA = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
         const wiring = /function ackStep\(/.test(artSrcA) && /function ackPose\(/.test(artSrcA) && /function ackTurn\(/.test(artSrcA) &&
             (artSrcA.match(/const amp = ackStep\(w, p, react, t\)/g) || []).length >= 3 &&
-            (artSrcA.match(/w\.g\.rotation\.y = ackTurn\(w, p, react, t, 1\.3\)/g) || []).length === 2 &&
+            (artSrcA.match(/w\.g\.rotation\.y = ackTurn\(w, p, react, t, 1\.3\)/g) || []).length === 3 &&
             (artSrcA.match(/fig\.ackKind = look\.ack/g) || []).length >= 6 &&
             /w\.cheer = t/.test(artSrcA) // #7429's cheer survives untouched
         ok('#10497 the crowd acknowledges a close pass — the pure law (radius 6.5 m stamps, amplitude 1 at the stamp decaying to exactly 0 over 1.1 s, bearing figure→rider in the carrier yaw, the close-range fade monotone zero-at-point-blank to full-at-mid-range), the weight shift SETTLES at each extreme (the dwell beats a bare sine roll), the sway rides every idle law, sway-kind anchors seed every crowd, ack kinds cover every wardrobe with a real flourish share, the renderer wires the law onto the standers/crowds/walkers loops and the plaza cheer stays untouched',
@@ -32618,10 +32618,10 @@ const WORDS62 = {
         ? artRawT4.replace('swapStreetProps(trafficSwaps)', 'void 0')
         : artRawT4
     const nT4 = (s, sub) => s.split(sub).length - 1
-    ok('#10512 slice 4 the traffic law — the fleet that streams past on the line wears the shelf\'s own bodies: the ring\'s six cars AND the outer shuttles register for the street loader\'s swap (trafficSwaps — kinds cycling sedan/taxi/hatchback by fleet index, the parked cars\' own mapping), the code-drawn box stays the fallback, and the −0.30 dy lands the GLB\'s wheels on the band\'s 0.02 plane from the pose\'s y 0.32 (0.32 − 0.30 = 0.02 — probe: the GLBs run their length along local Z, the wheels at the origin, ×4.3 the 1.8 × ~4.0 m slab the parked cars wear); one sun shapes the swapped bodies through the swap chain\'s own shadow seat (#8519 extends to traffic), and the sim hears none of it — no new collider, traffic keeps its ghost lanes; prove-red: MUT=trafficoff drops the swap join and the anchors fall to zero',
+    ok('#10512 slice 4 the traffic law — the fleet that streams past on the line wears the shelf\'s own bodies: the ring\'s six cars, the outer shuttles AND the towpath\'s fleet (#11461 — three registrants, the chain unbroken) register for the street loader\'s swap (trafficSwaps — kinds cycling sedan/taxi/hatchback by fleet index, the parked cars\' own mapping), the code-drawn box stays the fallback, and the −0.30 dy lands the GLB\'s wheels on the band\'s 0.02 plane from the pose\'s y 0.32 (0.32 − 0.30 = 0.02 — probe: the GLBs run their length along local Z, the wheels at the origin, ×4.3 the 1.8 × ~4.0 m slab the parked cars wear); one sun shapes the swapped bodies through the swap chain\'s own shadow seat (#8519 extends to traffic), and the sim hears none of it — no new collider, traffic keeps its ghost lanes; prove-red: MUT=trafficoff drops the swap join and the anchors fall to zero',
         nT4(artMutT4, 'swapStreetProps(trafficSwaps)') === 1
-        && nT4(artMutT4, 'trafficSwaps.push') === 2
-        && nT4(artMutT4, 'dy: -0.3') === 2
+        && nT4(artMutT4, 'trafficSwaps.push') === 3
+        && nT4(artMutT4, 'dy: -0.3') === 3
         && nT4(artMutT4, 'if (dy) clone.position.y = dy') === 1
         && nT4(artMutT4, 'life.cars.push') === 1
         && nT4(artMutT4, 'life.outCars.push') === 1
@@ -33010,6 +33010,58 @@ const WORDS62 = {
         /else if \(e\.startsWith\('bail'\)\) \{\s*loopSeen = \{\}[\s\S]*?const hxb = Math\.cos\(vst\.heading\), hzb = Math\.sin\(vst\.heading\)\s*const bpw = 0\.7 \+ \(vst\.fallRk \|\| 0\) \/ 30\s*dust\(fx\.dust, vst\.x, vst\.y \+ 0\.02, vst\.z, -hxb, -hzb, bpw\)\s*\}/.test(cabMut10563)
         && (cabMut10563.match(/dust\(fx\.dust, vst\.x, vst\.y \+ 0\.02, vst\.z, -hxb, -hzb, bpw\)/g) || []).length === 1
         && !/hxb|hzb|bpw/.test(simRaw10563))
+}
+
+// ── #11461 — THE TOWPATH'S LIFE LAW: the source-law row for the viaduct's
+// street. The slice is presentation — the sim is untouched (hashState hashes
+// stateOf, RUN_V stays 12, replays byte-exact), so no sim law covers it; this
+// row reads ambience.js and art.js as text in the established pattern and
+// pins the laws the life lives by: the walkers' five circuits and the
+// fleet's four cars are listed (the ids pinned — MUT viaddrop drops one
+// circuit and the row reddens), every walker circuit is a two-point shuttle
+// on the sidewalk band (|z| 8.05, x within the towpath's street 484–526 —
+// clear of the piers' ±7.6 fades), the seat law rides park11Height (the
+// towpath's flat 0 under the deck), the wardrobe is hash-picked through the
+// district's own salts 420/421 with zero Math.random in the block, and
+// art.js wires all three systems (the life fields, the idle pass, the gait
+// law, the shuttle law, the traffic-swap chain).
+{
+    const ambL11461 = readFileSync(new URL('../src/games/GrindCity/ambience.js', import.meta.url), 'utf8')
+    const ambM11461 = MUT === 'viaddrop'
+        ? ambL11461.replace("{ path: [[498, 8.05], [512, 8.05]], speed: 1.05, hue: 5 },", "")
+        : ambL11461
+    const artL11461 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const artM11461 = MUT === 'viaddrivewire'
+        ? artL11461.replace("poseCrowd(life.viadCrowd, viadCrowdPose)", "")
+        : artL11461
+    // the walkers' list: five circuits, every path a two-point shuttle on
+    // the sidewalk band, x within the towpath's street
+    const wList11461 = /export const VIAD_WALKERS = \[([\s\S]*?)\n\]/.exec(ambM11461)
+    const wCirc11461 = wList11461 ? (wList11461[1].match(/\{ path: \[\[\d+, -?8\.05\], \[\d+, -?8\.05\]\], speed: [\d.]+, hue: \d \}/g) || []) : []
+    const wFive11461 = wCirc11461.length === 5
+        && wList11461[1].includes('[486, -8.05]') && wList11461[1].includes('[524, 8.05]')
+    // the fleet: four cars, the lanes splitting direction like the ring's
+    const cList11461 = /export const VIAD_CARS = \[([\s\S]*?)\]/.exec(ambM11461)
+    const cCars11461 = cList11461 ? (cList11461[1].match(/\{ lane: -?\d, speed: [\d.]+, hue: \d \}/g) || []) : []
+    const cFour11461 = cCars11461.length === 4 && /lane: 1/.test(cList11461[1]) && /lane: -1/.test(cList11461[1])
+    // the seat law: the walkers ride park11Height, the cars the shuttle law
+    const seat11461 = /export function viadWalkerPose\(i, t\) \{ return shuttlePose\(VIAD_WALKERS\[i % VIAD_WALKERS\.length\], i, t, park11Height\) \}/.test(ambM11461)
+        && /export function viadCarPose\(j, t\) \{/.test(ambM11461)
+        && /const path = c\.lane > 0 \? \[\[484, z\], \[526, z\]\] : \[\[526, z\], \[484, z\]\]/.test(ambM11461)
+    // the hash law: the district's own salts, zero randomness in the block
+    const viadBlk11461 = /#11461[\s\S]*?VIAD_CROWD_LOOKS = crowdLooks\(VIAD_CROWD, 420, 4\)/.exec(ambM11461)
+    const hash11461 = !!viadBlk11461 && !/Math\.random/.test(viadBlk11461[0])
+        && /export const VIAD_WALKER_LOOKS = crowdLooks\(VIAD_WALKERS, 421, 1\)/.test(ambM11461)
+    // the renderer's wire: all three systems built, posed and driven
+    const wire11461 = /viadCrowd: \[\], viadWalkers: \[\], viadCars: \[\]/.test(artM11461)
+        && /poseCrowd\(life\.viadCrowd, viadCrowdPose\)/.test(artM11461)
+        && /life\.viadWalkers\.forEach\(\(w, i\) => \{\s*const p = viadWalkerPose\(i, t\)/.test(artM11461)
+        && /life\.viadCars\.forEach\(\(c, j\) => \{\s*const p = viadCarPose\(j, t\)/.test(artM11461)
+        && /swapStanders\(viadCrowdSwaps\)/.test(artM11461)
+        && /i: CARS\.length \+ OUT_LANES\.length \+ j/.test(artM11461)
+    ok('#11461 the towpath wears its life — the viaduct\'s street is law, not luck: the walkers carry FIVE two-point shuttle circuits on the sidewalk band (|z| 8.05, x within 484–526, the ids pinned — viaddrop reddens the row), the fleet carries FOUR cars with the lanes splitting direction, both pose laws are seated (the walkers on park11Height — the towpath\'s flat 0 under the deck; the cars on the shuttle law, east-bound 484→526 / west-bound 526→484), the wardrobe is hash-picked through the district\'s own salts 420/421 with NO Math.random anywhere in the block, and art.js wires all three systems (the life fields, the idle pass on the crowd, the gait law on the walkers, the shuttle law on the fleet, the traffic-swap chain continuing the fleet index) — the diorama becomes a district',
+        wFive11461 && cFour11461 && seat11461 && hash11461 && wire11461,
+        `walkers=${wFive11461} cars=${cFour11461} seat=${seat11461} hash=${hash11461} wire=${wire11461}`)
 }
 
 // Verdict contract (#6203, #7978): these tail lines are the only signal the
