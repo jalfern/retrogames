@@ -87,13 +87,18 @@ void main(){
   float rf=0.; for(int i=0;i<12;i++){ vec4 r=uRip[i]; if(r.w<=0.) continue; float q=distance(p,r.xy); float R=r.z*1.5+.12; float b=exp(-pow((q-R)*9.,2.))*r.w; rf+=b; n.xz+=(p-r.xy)/max(q,.01)*b*.5; }
   float bw=uBell.w*15.; float bq=distance(p,uBell.xy); float bb=exp(-pow((bq-bw)*.9,2.))*exp(-uBell.w*.9);
   n=normalize(n);
-  vec3 c=mix(uShallow,uMid,smoothstep(.1,1.5,ds)); c=mix(c,uDeep,smoothstep(1.2,3.8,ds));
+  vec3 c=mix(uShallow,uMid,smoothstep(.1,1.5,ds)); c=mix(c,uDeep,smoothstep(.9,3.0,ds));
+  // slow swell: two low-frequency drifts so open water is never a flat wash —
+  // hue leans to the mid tone and light rides the swell crests (the look page's
+  // "the water gets real care", read at the wide-view framing too)
+  float sw=vn(p*.055+vec2(uTime*.02,-uTime*.014)); float sw2=vn(p*.013-vec2(uTime*.008,uTime*.006));
+  c=mix(c,uMid,clamp(sw*.5+sw2*.3,0.,1.)*.38); c*=1.+(sw-.5)*.10+(sw2-.5)*.08;
   c*=.86+.28*w0;
   vec3 v=normalize(uEye-vWp); float fr=pow(1.-max(0.,dot(n,v)),4.); float sh=cloudShade(p);
   c=c*mix(.62,1.05,sh)*mix(1.,.42,uIn)+uSky*fr*mix(.5,.25,uIn);
   // sun sparkle only where the sea actually mirrors the sun — a glint band, not uniform static
-  vec2 gp=uEye.xz-uSunDir.xz*(uEye.y/max(uSunDir.y,.2)); vec2 gd=p-gp; float band=exp(-dot(gd,gd)*.005);
-  vec3 hv=normalize(v+uSunDir); float sp=pow(max(0.,dot(n,hv)),190.)*band; c+=uSun*sp*1.1*sh; float gl=pow(max(0.,vn(p*9.+uTime*1.1)*vn(p*8.3-uTime*.9)),6.)*26.*band*smoothstep(.45,.85,dot(n,hv)); c+=uSun*gl*.045*sh*(1.-uIn*.7);
+  vec2 gp=uEye.xz-uSunDir.xz*(uEye.y/max(uSunDir.y,.2)); vec2 gd=p-gp; float band=exp(-dot(gd,gd)*.0016);
+  vec3 hv=normalize(v+uSunDir); float sp=pow(max(0.,dot(n,hv)),190.)*band; c+=uSun*sp*1.35*sh; float gl=pow(max(0.,vn(p*9.+uTime*1.1)*vn(p*8.3-uTime*.9)),6.)*26.*band*smoothstep(.45,.85,dot(n,hv)); c+=uSun*gl*.075*sh*(1.-uIn*.7);
   // foam: a lace edge that breathes, and streaks when the sea is on the move
   float br=sin(uTime*.9+fb(p*.5)*6.)*.5+.5; float lace=fb(p*3.4+vec2(uTime*.12,-uTime*.08));
   float edge=smoothstep(.34+br*.1,.0,d+(lace-.5)*.36); float line=smoothstep(.05,.0,abs(d-.34-br*.16+(lace-.5)*.25))*.7;
