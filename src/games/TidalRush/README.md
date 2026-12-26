@@ -5413,3 +5413,50 @@ Ruled out by play, not filed:
   second-gate preview) is `narrowUI`'s own law, not a clipped word.
 - Blind Space taps paying one ring is the hold-A law (the spin only runs
   while A is held airborne); a held-air trick pays, the tap does not.
+
+## Honest gaps — scout round 22, slot e (#11305, 2026-12-25)
+
+Scouted 2026-12-25 by FORGE slot e (SCOUT TIDAL RUSH round 22, #11305 —
+the rotation's scope: the surfaces round 21 never played through). Played
+as a player would: a full RACE session in both bays on desktop 1280×720
+with real keys (a throttle-held player leg that choked its way through
+lap 1 on MISS feedback, then the game's own autopilot to the finish card
+and its BAY BOOK line), a STORM race to the STORM MASTER card, the whole
+BAY SERIES season on real keys (four races settled on the FIELD, THE CUT
+striking TUNDRA at the midpoint with its OUT chip and struck-through
+standing, the gate-rhythm preview, the champion card), and the phone legs
+on CDP touch — 390×844 portrait with the stick ring dragged to 59 km/h
+and 844×390 landscape racing, plus a real-time phone STORM leg to see
+what a thumb actually gets. Zero pageerrors across every leg.
+
+**Built this session — the storm rain rode the render frame, not the sea
+(#11305 gap 1).** `rainSpawn`/`rainStep` charged once per rendered frame,
+so the swaddle's density was a frame-rate product: a 30 fps phone got half
+the rain of a 60 fps desktop, a throttled phone a whisper, and every
+fast-forward capture — rAF blocked inside an `autoDrive` chunk —
+photographed a bone-dry storm at `rain = 1.00` (the round's own storm
+screens all read dry while the sim said storm). The cure is #6301's own
+law applied to the bay: `pumpRain` charges spawn budget and fall step per
+DT tick of ELAPSED SIM time, capped at 2 s of catch-up, and `autoDrive`
+pumps it per tick so a capture never lies about the weather. 60 fps
+real time is byte-identical to the old frame charge (one tick per frame);
+a slow phone now swaddles like a fast one. Proof: the same fast-forward
+storm capture that was dry before the charge shows the streaks after it.
+
+**Open — the squall often never rains on the rider in a RACE storm
+(#11305 gap 2, not built here).** `rainAt` is the front band's weight at
+the hull (#3191's law: the band edge is where the weather starts and
+stops), and the front crosses slow: on some seeds `frontPct` sat under
+12 for a whole three-lap race, so STORM BAY wore a dry sea and the
+STORM MASTER card landed over a bay that never showed the squall; the
+rain only goes global once the front EXPIRES, which on those seeds is
+after the flag. WR64's storm bay is the squall. Fixing this is a sim-law
+change (front schedule or a rainAt ramp) and the rain field feeds the
+hash surface, so it wants a rung with the hash re-bless, not a scout box.
+
+Ruled out by play: the GO-banner ghost seen in fast-forward shots is a
+capture artifact only — a real-time 24 s race keeps the banner at opacity
+0 from t=3.6 on (the sim-time law holds); the landscape popup stack
+(pen chip → boost bar → legend) and the portrait gate arrow beside the
+rule chip are the designed stack and a legal adjacency, no keep-out
+violation; phone STORM rain in real time renders full-density streaks.
