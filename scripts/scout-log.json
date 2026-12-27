@@ -41,9 +41,9 @@
     ]
   },
   "RType": {
-    "last": "2026-12-27T07:49:55Z",
-    "found": 1,
-    "note": "scout round 38 (#11790, slot d): played as a player on two live legs - desktop 1280x720 real keys (attract dwell, a 200 s organic chased run: PHASE 1 at 33 s, LEG 2 at 43 s, PHASE 2 at 99 s, three continues, score 24,550; the set-piece visits; an invincible shot-list mechanics probe) and phone 390x844 trusted CDP touch (rotate card tap-through, d-pad zone held while FIRE taps, WEAR/BOMB taps, death to LEG 2); zero pageerrors. Found 1: the tail-worn Force never shot backwards - the cabinet fires the attached Force where it is attached - BUILT same session: tail-worn shells (both seats) loose the crystal dir -1 off the tail edge, mirrored silhouette, culled past the camera's left edge; 7 laws 744->751, mutant-checked. Ruled out by play: the charge-silence question (left to #7372's independent-attacker doctrine), the gear loop and crystal ladder (rounds 35-37 closed).",
+    "last": "2026-12-27T13:23:37.016Z",
+    "found": 0,
+    "note": "scout round 39 (#11875, slot a): played as a player on desktop 1280x720 real keys (attract dwell, ~110 s organic run: PHASE-1 33 s, fork disc 40 s, LEG 2 42 s, PHASE-2 62 s, continue taken by real key, score 25,750 with the wingman carrying) + invincible fixture tour (colony/gear/force/phase1 closed+gaping/phase2/dobk/road/crawlers/duelist) + two clean probes (bomb on a live ship, death law post-respawn) and phone 390x844 trusted CDP touch (rotate card tap-through, FIRE taps + d-pad holds, score 12,550, wingman carry); zero pageerrors on all five pages. found 0: death penalty is shipped and cabinet-exact (post-respawn read: vulcan/spd 0/bits 0/pod gone) and the bomb spends on the press (3->2) - both first reads were driver artifacts (setup-before-start no-ops; mid-cascade sampling). Bit chain + ship-side arm cycle are the look-page law; portrait letterbox the shipped fit class. Six artifacts recorded in the README so round 40 does not re-hunt them.",
     "issues": [
       "#9996",
       "#10002",
@@ -70,7 +70,8 @@
       "#11466",
       "#11592",
       "#11635",
-      "#11790"
+      "#11790",
+      "#11875"
     ]
   },
   "Arkanoid": {

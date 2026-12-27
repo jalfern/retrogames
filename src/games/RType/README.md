@@ -792,6 +792,41 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #39, #11875, slot a, 2026-12-27): played
+as a player on desktop and phone, then held every surface against the
+cabinet's law book. Desktop (1280x720, real keys): attract dwell over the
+living colony (tick 239→422), a ~110 s organic run — PHASE-1 at 33 s, the
+fork's disc at 40 s, LEG 2 at 42 s, PHASE-2 at 62 s, the continue window
+taken by a real key at 91 s, score 25,750 at the run's end with the wingman
+carrying on lives 0 — plus the invincible fixture tour (colony, gear, force,
+phase-1 closed and gaping, phase-2, Dobkeratops, the taken road, crawlers,
+duelist) and two clean mechanics probes (bomb on a live ship, death law
+read post-respawn). Phone (390x844, trusted CDP touch): the ROTATE card
+answering to the first tap, the FIRE chip tapping and the d-pad zone held
+through a run to score 12,550 and the wingman's carry. Zero pageerrors on
+all five pages.
+**found: 0** — nothing a player would call missing or wrong that the
+cabinet's own law does not already own. Six surfaces this round stumbles on
+are shipped law or driver artifacts, recorded so round 40 does not re-hunt
+them: (1) the death-penalty probe is cascade-contaminated — a read during
+the wreck cascade (`dyingT` 70 ticks ≈ 1.2 s) shows the DYING hull's gear
+(the double arm, the attached pod) and reads like the cabinet's death
+penalty is missing; the clean post-respawn read shows the law is in and
+cabinet-exact (vulcan, spd 0, bits 0, pod gone — `killShip`/`respawn`,
+sim.js:2360); (2) `__rTest.setup` returns false unless `screen === 'play'`
+(index.jsx:1076) and `onDown` spends the first key at attract as start
+(index.jsx:774), so a probe that skips `start()` measures nothing — the
+"dead bomb" was the start key; (3) the bomb spends on the press (bombs 3→2
+measured on a live ship) but the ring fades ~500 ms after birth
+(`bombT` 24 + `bombFade` 6 ticks), so a late `blasts` read is 0 even on a
+successful spend — the purse count is the truth (round 15's item-4 class
+again); (4) the death penalty itself is shipped and cabinet-exact, not a
+gap; (5) the portrait letterbox is the shipped fit class (the ROTATE card's
+own PLAY IN PORTRAIT chip offers it); (6) the bit chain (nose/tail/flank
+slots, four bits into the orbital shield) and the ship-side VULCAN→LASER→
+WAVE cycle are the port's own look-page law (sim.js header, this README's
+arm-cycle note), harness-owned — design language, not a cabinet gap.
+
 Scout round 38 (#11790, slot d, 2026-12-26): played as a player on desktop
 and phone, then held the frame against the cabinet's attach law. Desktop
 (1280x720, real keys): attract dwell over the living colony, then a 200 s
