@@ -4,6 +4,27 @@ A Super Hang-On (Sega, arcade 1985)-style lean-and-weave bike racer, rebuilt in
 code to that bar — our own rider, our own road, our own gates. The verb is
 **balance**: the lean IS the steering, and the clock is the only opponent.
 
+## The look (ART.md Rule 1, written for the #11879 art pass)
+
+- **Remember seeing:** a ribbon of dusk highway under one huge banded sun, the
+  bike leaning as one piece with the road while a magenta scarf streams behind.
+- **Technique:** flat vector shapes at screen resolution with a pseudo-3D
+  segment projection — drawn, not low-res pixels.
+- **Palette and light:** one dusk — violet darks (`#0d0517`→`#2a0f3d`), magenta
+  heat (rumble, scarf, helmet stripe), cyan light (lane dashes, marks). The
+  banded low sun is the light source: everything warm faces it, everything cool
+  faces the camera. Dusk with a reason — the lean language needs a hard, high
+  horizon to read bank against, and the heat/cool split marks the wrong-way lane.
+- **The one thing that gets real care:** the banked rider — three tuck frames,
+  an asymmetric load frame, and the trailing scarf that swings with the lean and
+  settles after it ends (ART.md Rule 2's trail clause).
+- **Must not look like:** BIG LOOP and THE ERA HOP, the two sunset-dusk
+  neighbours on the shelf. No ring tunnel, no tower skyline, no gradient-wash
+  sky: this is a wide tarmac ribbon with a checker rumble and one banded sun
+  disc, and the rider is the biggest moving silhouette on screen.
+- **Ours:** our own rider, road, gates and schedule. The named classic is the
+  feel bar, never a model sheet.
+
 ## Engine notes
 
 - `src/games/LeanMachine/sim.js` — the pure, audited simulation. Deterministic:
