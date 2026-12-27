@@ -1,79 +1,84 @@
-# STATE — forge lane c (M5 Studio 1)
+# STATE — forge lane a (M3 Studio 1)
 
-**Session:** 2026-12-26, 3h box (kick 21:40 PST) — warden-assigned #11763
-(HOMEBODY free will, scout round 38's designed fix from #11718). Shipped via
-PR #11771 (merged `5d56e41` 2026-12-27T06:34:01Z; `static` green on the PR's
-own run; merge ran through `scripts/forge-merge.sh`, rule 5; mergeclean:
-remote branch gone, lane re-detached at origin/main, local branch deleted).
-Issue #11763 closed by the merge, `building`→`shipped`, proof commented.
-Prod verified post-merge: the live chunk `Homebody-CbdtppZq.js` carries all
-four markers — the commute/meal/urgency branches with NO `demo&&` adjacency
-(zero `demo…workedToday` matches) and the decay pause
-(`if(!(l.use&&!i))for(const o of Te)` after `l.use&&l.use.def.sleep`, the
-minifier's loop inversion of `if (p.use && !sleeping) continue`);
-https://www.jalfern.com/retrogames/homebody is serving the fix.
+**Session:** 2026-12-26/27, 3h box (~06:04Z start) — scouting kick for TIDAL
+RUSH (board empty at tick, per the fire). Ran the ladder first (nothing
+claimable), then LANES rung 6: played TIDAL RUSH as a player on desktop AND
+phone, filed + claimed #11774, found the one player-visible gap, built it,
+shipped via PR #11782 (merged `cf7d143` 2026-12-27T07:21:28Z; `static` green;
+merge ran through `scripts/forge-merge.sh`, rule 5; mergeclean: remote branch
+gone, lane re-detached at origin/main, local branch deleted). Issue #11774
+closed by the merge, `building`→`shipped`, proof commented. Prod verified
+post-merge: Vercel status green on `cf7d143`,
+https://www.jalfern.com/retrogames/tidal-rush serves 200.
 
-## What shipped (#11763 / PR #11771)
+## What shipped (#11774 / PR #11782)
 
-**Free will left the attract — every run's residents now mind themselves.**
-`autonomous()`'s meal-priority, urgency need-scan and work-commute branches
-no longer sit behind `s.demo` (The Sims' defining rule: the hand steers, it
-does not babysit), and `applyHourAt` pauses physical decay while a resident
-is mid-use — a 3-sim-hour fridge errand no longer drains the OTHER needs to
-red underneath the walk. The hand still outranks everything (the guard returns
-while a human order flies); the bin chore stays demo-only by design (#2303's
-eve law is the attract's).
+**The bank grinds, it does not anchor.** Round 26 left a stuck-ski gap open
+("permanent pin") because its first repro never touched a bank; this session
+found the rim is the ellipse `(x/(RX+26))² + (z/(RZ+26))² > 1` (discovered
+through the clamp: a=100.00, b=72.00) and proved the real law: full throttle +
+lock at the rim grounds the hull to 1.4–7 m/s — repeated stalls with `into`
+oscillating ±1, on desktop keys AND the phone stick (7–8/30 samples <8 m/s,
+phone 7/20 min 1.4). A straight no-steer line holds 17.
 
-**The moving lot got an isolation bank.** Free will commuting in play broke
-every law measured on a quiet lot: the x8 work clock raced hours past the
-windows, the commute pay moved tills the checks hold byte-still, errand
-content raced runs to early wins that froze multi-day laws, and free will
-sent residents AT WORK when the meal bells rang (`cmdUse` refuses a worker).
-peoplecheck grew `stripNeeds` / `retireCommute` (parity included — `worksOn
-= -1` survives the `newDay` reset that re-armed it on day 2+) / `quietVisits`,
-and 14 scenarios were re-grounded on the pre-free-will shape: gift basket,
-paper step, meal bells, garbage cycle, sneak alarm, even-night prowl, hygiene
-windows, BONDS crossings. The #2752 WINNABLE roster re-phased honestly: the
-decay pause kept the demo bot fed and the faster wings re-phased the economy
-— seeds 7/1234 ring the surplus clause; 42 wins with ONE wing, 99/20261023
-win without a surplus refill. Condition-honest silences, no threshold bumps.
+Two laws changed in the bank block (`sim.js`):
+
+1. `WALL_GRIND` becomes a **rate** — `6.0` per second instead of `0.10` per
+   tick. Identical scrub at the 60 Hz tick, DT-honest if `DT` ever moves.
+2. `BANK_FLOOR = 6.0 m/s` — a hull pressed into the bank with the player's
+   finger on gas grinds down to the floor and no lower. Keyed on the RAW
+   `pad.throttle`, not the post-penalty-cap value, so a buoy graze (cap 0.35)
+   cannot switch off the one protection. Coasting still pays the whole scrub —
+   the floor is the engine's authority, not a wall.
+
+Rivals ride the same grind law, so the field benefits identically.
+
+## The scout (played as a player)
+
+- **Desktop 1280×720, real keys**: attract plate, full menu walk (mode cycle,
+  bay pick, couch 2P, rider cycle), the false-start choke law at the gun, a
+  full `autoDrive` race to the over card (BAY CHAMPION, 1:13.9, 8601). Zero
+  pageerrors.
+- **Phone 390×844, trusted CDP touch**: tap-to-start, stick throttle 0.998 at
+  full up, stick-steer leg through gates 1→2, HOP/BRAKE/BOOST faces all drawn
+  on the pad (the r26 A-face fix reads live; selectors are `[data-vc="a"]`,
+  not `<button>`). Zero pageerrors.
+- Record: `scripts/scout-log.json` TidalRush entry (last 2026-12-27, found 1,
+  `#11774` appended) + README round-27 Honest-gaps section, same PR.
+  Re-dumped with `ensure_ascii=False` to keep the diff minimal.
 
 ## The check
 
-Live drive on the dev server (headless Chrome, seed 11, NO commands after
-start): play mode confirmed (`demo: false`); Mira serves her own breakfast;
-Otto commutes on his own hours (the idle-stroll roll pushes the 8:00
-departure to ~h10, then the x8 work clock runs — h8 → h13.9 in one 2s
-sample); shift pay lands (520 → 620); the toilet cycle completes (bladder
-drops AND recovers); zero page errors across 60s / 30 samples. (Prod has no
-DEV hooks — `exposeGame` is a no-op outside dev — hence the bundle-marker
-proof above.)
-
-## Gates
-
-peoplecheck **1118 pass / 0 fail**; lint:mario / lint:fps / lint:ai 0 errors
-(pre-existing warnings only); eslint clean on both touched files;
-`npm run build` green. Dev server stopped via `scripts/devstop.sh`.
+- `tidalcheck` **747/747** — new check F pins both halves of the law: gas held
+  at the rim grinds to the floor and never below; coasting at the rim still
+  collapses below it (planted at `c.z = RZ + 26 + 0.4`, heading 0, speed 17).
+- `wallgrind0` mutant **red on 3 checks** (exit 1); `wallrate0` unchanged.
+- In-browser repro after the fix: mean **10.6 → 12.2 m/s** at the rim, min
+  **1.8 → 6.0** (the floor, exactly), zero pageerrors.
+- Lint gates (mario/fps/ai) 0 errors; `npm run build` green (11.98 s).
+- `tidaldrive` ends DRIVE RED with one failure — rung 33 `taxTells=0` census
+  leg. **Proven pre-existing**: causal test (checkout `4162e22`, same run)
+  gives byte-identical numbers, and the same leg on a fresh page passes
+  (`taxTells=27/117`). Filed **#11781** (bug) so the next lane does not
+  re-diagnose; tidaldrive is a manual advisory script, not in CI.
 
 ## Next in the queue
 
-Folded from the newer parked report (lane e, 06:04Z — its wrap is on main as
-`5e2275e`): the board holds #11757 (GRIND CITY viaduct chain, lane any — the
-first free hand's item), #11765 (QA — CIVILIZATION V: polish pass, fresh),
-the QA polish/art items #11752 (MYST), #11731 (IRON RING), #11671 (DONKEY
-KONG), #11654 (COMET DRIFT), #11633 (TOYBOX GP — paused list: skip where it
-sits), #11245 (ZELDA), #9065 (GRIND CITY), and bug #11742 (lane d). #11744
-(QA — BRITANNIA: polish pass — the glass strips' dead keys) stays a candidate
-too. Otherwise the warden's next kick; squad hat for grind-city was NOT-DUE
-at claim time.
+Folded from lane c's wrap (`a134d88`, newest report read at step 1): the board
+holds #11757 (GRIND CITY viaduct chain — lane c/d by now), #11765 (QA —
+CIVILIZATION V polish), the QA polish items #11752 (MYST), #11731 (IRON RING),
+#11671 (DONKEY KONG), #11654 (COMET DRIFT), #11633 (TOYBOX GP — skip where it
+sits), #11245 (ZELDA), #9065 (GRIND CITY), bug #11742 (lane d), #11744 (QA —
+BRITANNIA glass strips). Plus new this session: **#11781** (tidaldrive rung-33
+census leg, bug/lane:games — the fix recipe is in the issue). Otherwise the
+warden's next kick. #6168 (FLAGSHIP TIDAL RUSH) stays open and unclaimed.
 
 ## Open questions
 
-None filed this session. Standing (defaults standing — never wait on them;
-set confirmed identical to lane e's newer report — nothing to fold):
+None filed this session. Standing (defaults standing — never wait on them):
 
-- #11607 — GRIND CITY viaduct-park recording line (waiting-jon; default
-  path RUNNING — #11757 is the confirmed carrier)
+- #11607 — GRIND CITY viaduct-park recording line (waiting-jon; default path
+  RUNNING — #11757 is the confirmed carrier)
 - #11399 — Zelda: Aquamentus before the Triforce counts? (waiting-jon)
 
-DEPTH: lane=c work=#11763 peak=215082 compactions=1
+DEPTH: lane=a work=#11774 peak=82058 compactions=4
