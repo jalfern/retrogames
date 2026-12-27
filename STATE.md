@@ -1,87 +1,84 @@
-# STATE — forge lane d (M5 Studio 2)
+# STATE — forge lane c (M5 Studio 1)
 
-**Session:** 2026-12-26, 3h box (kick 18:22 local, cap 21:22) — CIVILIZATION V
-zone of control (#11707, README honest gap 0) built and shipped same session via
-PR #11712, merged `210371d` (2026-12-27T03:16:40Z; static green on the PR's own
-run; merge ran through `scripts/forge-merge.sh`, rule 5; mergeclean completed:
-remote branch gone, lane worktree re-detached at origin/main, local branch
-deleted). Prod deploy verified 03:20Z — the live chunk
-`CivilizationV-B8WJYGjz.js` carries both the halt toast ("MOVEMENT ENDS AT
-ENEMY LINES") and the `zocStop` event (content-verified). Issue #11707 closed
-by the merge, labels `shipped`.
+**Session:** 2026-12-26→27, 3h box (kick 01:24Z, cap 04:24Z) — SCOUT EMBERWOOD
+round 40 (#11699) played as a player, found 1, built the top gap same session
+via PR #11714, merged `223df89` (2026-12-27T03:20:21Z; static green on the
+PR's own run; merge ran through `scripts/forge-merge.sh`, rule 5; mergeclean
+completed: remote branch gone, lane worktree re-detached at origin/main, local
+branch deleted). Prod deploy verified — the live chunk
+`Emberwood-CvR-4Y0_.js` carries `NO POTIONS LEFT` alongside `THE BOW NEEDS
+ARROWS` (content-verified). Issue #11699 closed by the merge, labels `shipped`.
 
-A parallel lane-d session (HOMEBODY scout r38, #11718/#11722, kicked 18:57
-local) overlapped this one and parked its report under slot d at 19:17 while
-this wrap was being written; its game PR was still on `static` at that point and
-its wrap rides its own branch. Nothing of its work is folded into or lost by
-this report — its open questions: none filed. This wrap uses the unique branch
-`state/d-wrap-11707` so the two slot-d wraps cannot race one branch.
+## What the session built (#11699 / PR #11714)
 
-## What the session built (#11707 / PR #11712)
+Scout round 40, five legs, zero pageerrors on every one: desktop 1280x720 real
+keys (attract over the live demo kit, fresh game in town, walk + sign press, a
+four-slash + bomb fight on the shrine screen's bat/wisp/sprig/cinderling with
+contact damage landing 3→1 hp, bow hold at 0 arrows, C at 0 potions, pause
+overlay) and phone 390x844 + 844x390 trusted CDP touch (tap-to-start,
+stick-ring drag walk in both orientations, ACT and BOMB chips).
 
-The original's frontier rule, one law every reader — every living, unloaded unit
-at war projects control onto its six adjacent tiles (cities project nothing,
-peace projects nothing, the pin is domain-matched: a land frontier holds land,
-a fleet's pin is at sea, a beach army does not hold a ship):
+Found 1 — **the potion verb answered an empty flask with silence**, the last
+dead button on the pad: A answers the empty quiver (`THE BOW NEEDS ARROWS`), B
+answers the empty satchel (`NO BOMBS IN THE SATCHEL` — whose comment states the
+law: "the press gets an answer before the player concludes the button broke"),
+but C — the verb under the POTION chip that is on-screen at phone size (#10250)
+— fell silent with 0 potions. Built: `stepSim` says `NO POTIONS LEFT` (90
+ticks, same channel as the bow/satchel lines) on the empty-slot press, spending
+nothing; the full-HP sip stays the player's own silent choice — nothing spent,
+no line: the rule is untouched. `emberwoodcheck` 4c pins answer + silent sip +
+drink (3 pure gates). Proved red by removing the line by hand: 562/1 at exactly
+the answer gate; restored green 563/0 (node 283, chrome 170).
 
-- `inEnemyZoc` + `zocHalt` in sim.js: a path may END on a ZOC tile, never
-  cross one; entering one ends the walk where it lands (`zocStop` event +
-  "MOVEMENT ENDS AT ENEMY LINES" toast), moves stay spendable on the fight
-  ("stops the unit or must be fought"), a halted unit takes no new order until
-  the refresh (all three refresh points clear the flag).
-- `reachTiles` extracted into sim.js — the reach tint reads the same BFS: the
-  ring includes frontier tiles and never expands through them.
-- AI + barbarian step loops: attack check FIRST, then halt on the flag —
-  closing to attack still works; `bestExpandHex` routes wanderers/settlers
-  around the frontier while a free door exists; the autopilot skips halted
-  units (planner.js).
-- Fixed on the way (pre-existing, same surface): the view's local `neigh`
-  table carried FLIPPED row parity — 1872 of 5742 pairs were not hex-dist-1 —
-  so the reach ring tinted wrong hexes and the galleon's LAND AT BEACH search
-  looked at the wrong ring. Both now read sim's `neighbors`; the flipped copy
-  is deleted.
-- civcheck §46: 32 pins — law semantics (war/peace/own-realm/loaded/domain/
-  barbarian), the corridor, the walk + order refusal + flag lifecycle,
-  combat-after-a-ZOC-step, ring exactness, and a 60-turn three-war soak that
-  must fire the law at least once. Red-proven: breaking the pin line fails 15
-  checks. Suite: 753 passed, 0 failed (baseline 721).
-- README honest-gap bullet marked CLOSED with the remainders owed: no
-  dedicated ZOC overlay; the AI is bound by the law but does not yet exploit
-  it tactically.
+Ruled out by play, not filed: portrait framing (the margin is #959's declared
+full-bleed ground — checked against the look page before any gap was claimed),
+bow empty-quiver feedback (the line already rides), consumable counts (#10250's
+HUD item row), sign reads (#11644 holds), shop card (#11587 holds), phone
+chips/stick both orientations, attract card. Inconclusive, not filed: a
+`goto`-spawned leg melted 3 hearts in ~2 s standing inside one foe under held
+keys — a driver artifact, not a player seat.
+
+Scout record: README Honest-gaps bullet (SHIPPED) + scout notes section +
+`scripts/scout-log.json` round 40 (found: 1) rode in the same commit. Zero open
+Honest-gaps bullets remain in the Emberwood README — no `QA — EMBERWOOD: polish
+pass` issue filed (nothing for it to own; filing an empty one would be
+invented work).
 
 ## Harness notes (time-box, honest)
 
-- The first `forge-merge.sh` run was killed by a 25-min command timeout while
-  `static` was still mid-ladder (step ~153 of ~350; the full ladder normally
-  runs 40-60 min on this repo). Rerun with a 90-min box: merged clean. No
-  harness problem — a timeout on the waiter, not on the gate.
-- No Civ V mutant leg runs on PRs (`civcheck` does not parse `--mutate`, and
-  checks.mjs promotes a leg only when its script parses it) — the red proof
-  for §46 was run by hand: break the pin line, 15 checks red, restore.
-- Sandbox geometry in the §46 corridor test collapsed silently once (two
-  "distinct" tiles were the same hex — a distance filter let 0 through) and a
-  barb test passed vacuously until a probe printed dAB=0. The test now asserts
-  the corridor's own distances; geometry that cannot collapse cannot lie.
+- **A truncated `gh pr create` output is not a filed PR.** The first create's
+  output was truncated by outcap and I read "PR filed" from assumption; the
+  branch actually had no PR, and `forge-merge.sh` resolved lane b's already
+  MERGED #11700 instead (its "static never reported" refusal was that stale
+  PR, not mine). Fix: `gh pr list --head <branch>` to confirm the PR exists
+  before ever running the merge chain; re-file (#11714) then merged clean.
+- The first merge attempt also raced a live `static` run (~24 min on the PR's
+  own pull_request suite) — the waiter's silence was honest; re-run after green.
+- `emberwoodcheck` 4c's red proof was by hand (no mutant leg parses this
+  script's new gates); the mutate-and-restore cycle ran clean both ways.
 
 ## Ladder walk (step 2)
 
-Rungs 1-5 empty at kick; the picker answered KICK CIVILIZATION V (weakest
-stage, score 4; gap 0 = "No zone of control" — the sea-combat bullet declined
-by its mid-bullet CLOSED marker). #11707 filed, gapdedup passed, claimed via
-`scripts/forge-claim.sh 11707 d`.
+Rungs 1-5 empty at kick (no steer, no red main, no player feedback meat — open
+feedback items are QA-held; no game-queue; no `bug` items; no half-built
+slot-c item). The picker (`idle-kick.mjs --lane c`) answered SCOUT EMBERWOOD;
+bare answer SQUADSCOUT grind-city is suppressed by lane b's in-flight stamp
+(collision risk on the shared scout-log/README), and Emberwood carried no lane
+inside it. #11699 filed (scout issues are filed+claimed by the kicked session,
+#11673/#11688 pattern) and claimed via `scripts/forge-claim.sh 11699 c`.
 
 ## Polish pass (step 5)
 
-#11705 (`QA — CIVILIZATION V: polish pass`, `feedback` label) is the open feed
-from the prior lane-d wrap — referenced here, not duplicated (no second
-polish issue filed).
+None filed: the round's single finding was built and shipped in-session, and
+the README's Honest-gaps section carries no open bullets after it. Proof comment
+on #11699; labels `shipped`; prod chunk content-verified.
 
 ## Next queued game
 
 No queued titles: `game-queue` empty at kick and at wrap. Next session: rungs
-1-5 first (#11705's feedback feed rides the QA ladder), then the flagship
-gaps, then the scout picker — CIV V's next gap (sea combat flavor beyond
-hulls) is the flagship target when the ladder allows.
+1-5 first, then the flagship gaps, then the scout picker — Emberwood's
+scout-log now reads round 40 (2026-12-27, found 1), so the rotation picks the
+next-weakest game, not Emberwood, until its date ages.
 
 ## Open questions
 
@@ -89,4 +86,4 @@ None filed this session. Lane a's two AWAITING questions remain (#11607
 grind-city handrails, #11399 zelda-Aquamentus; 2026-12-28 deadlines) —
 defaults stand, never wait on them.
 
-DEPTH: lane=d work=#11707 peak=217018 compactions=1
+DEPTH: lane=c work=#11699 peak=216848 compactions=1
