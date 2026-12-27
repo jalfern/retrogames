@@ -96,6 +96,26 @@ transcribed into source:
   a relabel mutant (FOREST↔GRASS swap goes red). The bullet outlived its own
   ship — an idle-ladder kick onto BRITANNIA gap 0 (2026-11-17) hit exactly this
   #961 shape: a stale gap re-kicking lanes onto closed work.
+- **The weather's chatter stomps the words the player is reading.** One toast
+  slot, last writer wins: a front turning to rain overhead replaced 'Thou
+  enterest the town by its gate.' with 'Rain sweeps low over the moor.'
+  mid-read (scout leg, live), and the same slot carries the moon refusal, the
+  captain's fare, the shrine landing and the opening GOAL — #1352 kept GOAL
+  king and nothing else. — **CLOSED by #11729**: the sky and the wind keep
+  their voice on every shift (the onset sound is not the slot's tenant) but
+  their word speaks only into a FREE toast slot, so GOAL (#1352) and every
+  teaching line outrank the chatter; the HUD carries the sky word anyway, so a
+  yielded word loses nothing but the slot. britanniacheck's pin re-shaped to
+  the law and `--mutate-toast-stomp` reddens it (1 FAIL, restored green).
+- **The in-canvas strips teach keys a phone does not have.** The gate menu's
+  footer reads 'arrows + SPACE choose · 1-8 jump · Z/Esc cancel' and the HUD's
+  right end reads 'C classic ? help' on every device — on glass the pad is a
+  D-PAD and one GATE face: no 1-8, no Z, no Esc, no C, no ?. Choosing a row is
+  a tap and dismissing is a tap outside the box (both work, both untaught on
+  the strip), and the classic-tiles comparison has no touch path at all. The
+  #9893/#10371/#11418 verb-lie class PRINCE OF PERSIA round 39 fixed by making
+  its strips speak the pad on touch; Britannia's should read the touch surface
+  the way PauseOverlay does.
 
 ## Rain shadow (#1135 polish)
 
@@ -766,3 +786,23 @@ mid tone, on a global parity so the band runs continuously through tiles; the
 two borders interlock into a ~32px melt. Draw-time only — world hashes, the
 sim, controls and difficulty are untouched. Before/after stills ride the PR
 under `docs/art/britannia-edge-dither/`.
+
+## Scout round 1 — the toast slot and the glass strips (#11729)
+
+The warden's tick answered this scout (the written shelf was empty: every gap
+owned or held). Played as a player would — desktop 1280x720 on real keys
+(attract self-plays and animates; walk poses with the company in the wake;
+board at a coast the drive found on the real map, the 5-gold fare paid; sail
+and step ashore; the moon route's refusal then the routed ride with the shrine
+and keeper in the landing toast; a walled town's gate walk-through; the classic
+flip; midnight torchlight under rain; the pause card; the end screen) AND
+phone 390x844 on trusted touch (tap-to-start, which also answers the RotateHint
+card; a D-PAD hold walks; a gate-menu row tap rides the moon route) — zero
+pageerrors on every leg. Found 2, both in the Honest-gaps ledger above: the
+toast slot's stomp (built and shipped the same session) and the glass strips'
+dead keys (open). Ruled out by play, not gaps: the RotateHint card is the
+#8732 ask-before-play law and answers itself to the first tap; the D-PAD and
+the single GATE face are the registry's declared pad for this title; a RIGHT
+hold that did not walk was the modal gate menu swallowing it (the pilgrim stood
+adjacent to gate 0 after the UP hold), not a dead button; the night torch, the
+compass pill, the classic EGA sheet and the end screen all read clean.

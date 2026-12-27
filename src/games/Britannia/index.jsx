@@ -243,12 +243,23 @@ const BritanniaGame = () => {
             const sky = weatherAt(S.x, S.y, S.tick, S.seed, terrainAt)
             if (sky !== S.wx) {
                 S.wx = sky
-                // a sky change must not swallow the goal toast (#1352): the
-                // first words a new pilgrim reads are the pilgrimage itself
-                if (!/^GOAL/.test(S.toastMsg || '')) {
-                    if (sky === WX.RAIN) { S.toast = 110; S.toastMsg = 'Rain sweeps low over the moor.'; audioController.playNoise(0.35, 0.07) }
-                    else if (sky === WX.SNOW) { S.toast = 110; S.toastMsg = 'Snow drifts down from the north.'; audioController.playTone(520, 0.5, 'sine', 0.05) }
-                    else if (sky === WX.STORM) { S.toast = 110; S.toastMsg = 'A storm gathers over the land.'; audioController.playSweep(90, 45, 1, 'sawtooth', 0.12) }
+                // The sky keeps its voice on EVERY shift — the onset sound is
+                // not the slot's tenant. Its WORD speaks only into a FREE
+                // toast slot (#1352 generalized, scout #11729): GOAL is king
+                // and so is every teaching word — the moon's refusal, the
+                // town's gate, the captain's fare — because ambient chatter
+                // must never stomp a line the player is mid-read (a scout leg
+                // watched 'Thou enterest the town by its gate.' die under
+                // 'Rain sweeps low over the moor.'). The HUD carries the sky
+                // word and the rain keeps its hiss, so a yielded word loses
+                // nothing but the slot.
+                if (sky === WX.RAIN) audioController.playNoise(0.35, 0.07)
+                else if (sky === WX.SNOW) audioController.playTone(520, 0.5, 'sine', 0.05)
+                else if (sky === WX.STORM) audioController.playSweep(90, 45, 1, 'sawtooth', 0.12)
+                if (S.toast <= 0) {
+                    if (sky === WX.RAIN) { S.toast = 110; S.toastMsg = 'Rain sweeps low over the moor.' }
+                    else if (sky === WX.SNOW) { S.toast = 110; S.toastMsg = 'Snow drifts down from the north.' }
+                    else if (sky === WX.STORM) { S.toast = 110; S.toastMsg = 'A storm gathers over the land.' }
                 }
             }
             if ((S.wx === WX.RAIN || S.wx === WX.STORM) && (S.tick % 42) === 0) audioController.playNoise(0.14, 0.04)
@@ -282,11 +293,21 @@ const BritanniaGame = () => {
             const wind = windNow(S.tick, S.seed)
             if (wind !== S.wind) {
                 S.wind = wind
-                if (sky === S.wx && !/^GOAL/.test(S.toastMsg || '')) {
-                    if (wind === 3) { S.toast = 110; S.toastMsg = 'A gale! The fronts race east.'; audioController.playSweep(140, 320, 0.8, 'sawtooth', 0.08) }
-                    else if (wind === 2) { S.toast = 110; S.toastMsg = 'A fresh wind takes hold.'; audioController.playSweep(160, 240, 0.7, 'triangle', 0.06) }
-                    else if (wind === 0) { S.toast = 110; S.toastMsg = 'A high settles — the fronts stall.'; audioController.playTone(220, 0.6, 'sine', 0.05) }
-                    else { S.toast = 110; S.toastMsg = 'The wind eases to steady.'; audioController.playTone(260, 0.4, 'sine', 0.04) }
+                // A sky change this tick keeps its own voice; the wind obeys
+                // the same law as the sky — voice on every shift, word only
+                // into a FREE slot (scout #11729): a teaching word the player
+                // is reading outranks the pressure cycle's chatter.
+                if (sky === S.wx) {
+                    if (wind === 3) audioController.playSweep(140, 320, 0.8, 'sawtooth', 0.08)
+                    else if (wind === 2) audioController.playSweep(160, 240, 0.7, 'triangle', 0.06)
+                    else if (wind === 0) audioController.playTone(220, 0.6, 'sine', 0.05)
+                    else audioController.playTone(260, 0.4, 'sine', 0.04)
+                    if (S.toast <= 0) {
+                        if (wind === 3) { S.toast = 110; S.toastMsg = 'A gale! The fronts race east.' }
+                        else if (wind === 2) { S.toast = 110; S.toastMsg = 'A fresh wind takes hold.' }
+                        else if (wind === 0) { S.toast = 110; S.toastMsg = 'A high settles — the fronts stall.' }
+                        else { S.toast = 110; S.toastMsg = 'The wind eases to steady.' }
+                    }
                 }
             }
             // #2345 purse: the day turn pays the tithe — the eight gate-towns
@@ -1694,6 +1715,10 @@ const BritanniaGame = () => {
                     // a harness can prove a refusal actually taught the rule
                     moonRoute: S.gate >= 0 ? routeDest(S.gate, moonPhase(S.tick), gates.length) : -1,
                     toastMsg: S.toastMsg || '',
+                    // #11729 (scout): the slot's countdown too — the toast law
+                    // (ambient words speak only into a FREE slot) is only
+                    // provable from outside if the harness can see the slot
+                    toast: S.toast,
                     hoverRow: S.gate >= 0 ? S.hoverRow : -1,
                     gateFlavor: S.gate >= 0 ? gateFlavor(moonPhase(S.tick)) : '',
                 }
