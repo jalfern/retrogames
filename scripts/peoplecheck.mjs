@@ -129,7 +129,7 @@ import {
     ROUTE, JAR_CAP,   // #2721: the kit-two economy window — Pip's round and the earmarked garden jar
     wingToyOn, surplusToyOk, buyWingToy,   // #2752: the jar's surplus clause — the fund's next round names a room
 } from '../src/games/Homebody/sim.js'
-import { bondRows, pairStride, strollTrail, STRIDE_BOB, jarRow, residentRows, workRow } from '../src/games/Homebody/art.js'   // #2599: the BONDS rows are pure data — the view gate reads them straight; #2618: so are the stride and the trail · #2729: and the jar row · #4503: and the resident stack they must sit under · #11778: and the career WORK row
+import { bondRows, pairStride, strollTrail, STRIDE_BOB, jarRow, residentRows, workRow, bondsTop, QCELL } from '../src/games/Homebody/art.js'   // #2599: the BONDS rows are pure data — the view gate reads them straight; #2618: so are the stride and the trail · #2729: and the jar row · #4503: and the resident stack they must sit under · #11778: and the career WORK row · #11840: and the clamped head + the chip cell the corridor leg measures
 import { promiseTell, earReact, gardenLamp, EAR_REACT, PROMISE_TIGHTEN, EAR_HUES, PAIR_HUES, LOST_RING_T } from '../src/games/Homebody/art.js'   // #2688: the go-say tells and the garden lamp are pure derivations too
 import { ripenessOf, hamperLoad, sleepingCells, wingLodged, moonlitWait, HAMPER_CAP, pauseLedger } from '../src/games/Homebody/art.js'   // #2705: the purpose view — ripeness ramp, harvest hamper, lodged panes, moonlit wait, all pure derivations (+ #2713 the pause-sheet ledger)
 import { roomBadges } from '../src/games/Homebody/art.js'   // #2736: the door badge is a pure derivation too
@@ -5687,6 +5687,28 @@ section('BONDS FLOOR (#4503): the block rides the live resident stack')
     check('#4503 a queued errand moves the whole BONDS block below the chip row',
         bondRows(s1)[0].y === rr1[rr1.length - 1].nextY + 14, `top=${bondRows(s1)[0].y} floor=${rr1[rr1.length - 1].nextY}`)
     check('#4503 the stale 74-per-resident formula stays dead', !/people\.length \* 74/.test(bfArt))
+
+    // #11840: the corridor clamp leg. #11795 (a7a90de) clamps bondsTop at
+    // H−106−110 so the tallest BONDS tail — MISO under kid+JAR: seat offset 96
+    // + 11px label — can never ride into the WORK row's FIXED corridor at
+    // H−106 (#11778). Nothing pinned it: the #4503 legs above test floors 236
+    // and 254, both under the clamp, so a plain revert passed every gate. The
+    // extreme state is built here and every number derived independently of
+    // art.js — they must agree, like the floor law above.
+    const sx = newRun(5)
+    for (const p of sx.people) p.queue.push({ kind: 'walk', r: 6, c: 6 })
+    sx.kid = { name: 'Pip', r: 7, c: 2, needs: { hunger: 0.5, fun: 0.5, energy: 0.5, social: 0.5 } }
+    sx.pet = { name: 'Miso', needs: { hunger: 0.9, fun: 0.9, energy: 0.9 } }
+    const rowH = 16 + NEEDS.length * 10 + 8 + 18   // a resident row WITH its chip row reserved
+    const liveFloor = LOT_Y + 26 + sx.people.length * rowH + 2   // the #4503 floor law, unclamped
+    const chipBottom = LOT_Y + 26 + (sx.people.length - 1) * rowH + 16 + NEEDS.length * 10 + 2 + QCELL.ch
+    check('#11840 the extreme household rides the clamp — kid + cat + no garden wing puts the JAR row up, and the head is the min of the live floor and the corridor headroom',
+        !!sx.kid && !!jarRow(sx) && petMood(sx) !== null && bondsTop(sx) === Math.min(liveFloor, H - 106 - 110),
+        `floor=${liveFloor} clamp=${H - 216} top=${bondsTop(sx)}`)
+    check('#11840 the clamp pins the tallest BONDS tail above the WORK corridor — MISO seat 96 + label 11 stays under the row at H−106',
+        bondsTop(sx) + 96 + 11 < workRow(sx).y, `misoBottom=${bondsTop(sx) + 107} workRow=${workRow(sx).y}`)
+    check('#11840 the clamped HOUSE row still clears the chip rows — the head yields the chips slack, never resident ink',
+        bondRows(sx)[0].y >= chipBottom + 16, `house=${bondRows(sx)[0].y} chipBottom=${chipBottom}`)
 }
 
 section('CAREER RANK (#11778): the ladder reads on the panel')
