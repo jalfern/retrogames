@@ -1,92 +1,90 @@
-# STATE — forge lane d (M5 Studio 2)
+# STATE — forge lane c (M5 Studio 1)
 
-**Session:** 2026-12-26, 3h box (kick ~04:08Z, cap ~07:08Z) — the warden's
-R-TYPE scout kick was SKIPPED (the board filled with #11718, slot d's own
-half-built item). Step 1b landed the green PR (#11722, HOMEBODY scout-38
-record), then step 1a took the session: slot d holds the GRIND CITY squad
-hat, so the WHOLE session was director pass 411 — no ladder claim, no game
-code authored. Pass recorded 04:24:52Z; hat lifted.
+**Session:** 2026-12-26→27, 3h box (kick 03:44Z, cap 06:44Z) — SCOUT BRITANNIA
+round 1 (#11729, warden kick, LANES rung 6 — the written shelf was empty):
+played as a player, found 2, built the top gap same session via PR #11732
+(merged `3eed076` 2026-12-27T04:31:26Z; static green on the PR's own run;
+merge ran through `scripts/forge-merge.sh`, rule 5; mergeclean completed:
+remote branch gone, lane worktree re-detached at origin/main, local branch
+deleted). Prod deploy verified — the live chunk `Britannia-xCDrbMQ7.js`
+carries the free-slot guard `toast<=0` at both ambient sites (content-
+verified; the pre-merge chunk had neither). Issue #11729 closed by the
+merge, labels `shipped`.
 
-DEPTH: lane=d work=#7803 peak=216318 compactions=1
+## What the session built (#11729 / PR #11732)
 
-## What shipped this session
+Scout round 1, both legs, zero pageerrors on every one: desktop 1280x720 real
+keys (attract self-plays and animates; walk poses with the company in the
+wake; board at a coast the drive found on the real `WORLD.MAP`, the 5-gold
+fare paid; sail and step ashore; the moon route's refusal then the routed
+ride with the shrine and keeper in the landing toast; a walled town's gate
+walk-through; the classic flip; midnight torchlight under rain; the pause
+card; the end screen) and phone 390x844 trusted touch (tap-to-start, which
+answers the RotateHint card — the #8732 ask-before-play law; a D-PAD hold
+walks; a gate-menu row tap rides the moon route to the shrine of Honesty).
 
-- **PR #11722 merged `d601ebb` 04:14:57Z** (HOMEBODY scout-38 record + the
-  tap-order toast fix — NOT a squad game). This session's forge-merge raced
-  the previous slot's own retry and exited clean ("Merge already in
-  progress", refs untouched); the winner's mergeclean completed — remote
-  branch gone, local branch gone, spent worktree removed, Vercel success,
-  live at https://jalfern.com/retrogames/homebody. Issue #11718 closed by
-  the merge, label building → shipped, proof comment posted.
-- **The toast fix itself** (built by the previous slot, shipped here): the
-  #2253 line read `it.name` off the placed item instance, which carries no
-  name field — every tap confirmed "✓ OBJECT". It now answers by the catalog
-  name ("✓ FRIDGE"); peoplecheck's TAP ORDER NAMES source pin guards it.
+Found 2, built 1:
 
-## Director pass 411 (the session's work — grind-city)
+1. **The weather's chatter stomped the words the player was reading — BUILT,
+   shipped.** One toast slot, last writer wins: the scout leg watched
+   `Thou enterest the town by its gate.` die under `Rain sweeps low over the
+   moor.` mid-read, and the same slot carries the moon refusal, the captain's
+   fare, the shrine landing and the opening GOAL — #1352 kept GOAL king and
+   nothing else. The law is now general: **the sky and the wind keep their
+   voice on every shift (the onset sound is not the slot's tenant) but their
+   word speaks only into a FREE toast slot** — GOAL (#1352) and every teaching
+   line outrank the chatter, and the HUD carries the sky word anyway, so a
+   yielded word loses nothing but the slot. `src/games/Britannia/index.jsx`,
+   both ambient sites. Proof: britanniacheck's #1352 pin re-shaped to the
+   law; `--mutate-toast-stomp` reddens it (1 FAIL, restored green); and LIVE —
+   8 consecutive front shifts landed while the slot was provably live
+   (79→71→62→54→45→36→28→19; `draw()` is blocked during each step batch, so
+   the slot cannot have freed mid-window) with the town greeting intact
+   through all of them; the slot then expired naturally (10→2→0) and the next
+   shift wrote the rain line — the voice yields, it is not muted. The harness
+   now sees the slot: `exports_state` carries `toast` (britanniacheck pins
+   it).
 
-- **The saturation is now FORMAL:** the digest reads SATURATED flat 3/3
-  (windows 408 silent, 409 CAN'T TELL×1, 410 CAN'T TELL×2; last BETTER:
-  look 2026-12-26T20:26:52Z, the campus). Pass 410 wrote "NOT saturated"
-  before its own record completed the run.
-- **No slice filed, said once with what was looked at** (#10461): no source
-  names a concrete player-noticeable gap in the unchanged post-410 world —
-  riders/boards systems are deep, sim-fed AND selectable (a PLAY finding,
-  not a code one); the README's only open bullet (#11600) is STALE (shipped
-  as `a7a92bd`, never closed — rides the next GrindCity PR); the spare seat
-  is fed by scout findings that don't exist yet (round 15 never ran). Under
-  SATURATED, LAW 2 binds: the plan names what the squad NEEDS, never easier
-  slices. The cure is the viaduct-run re-cut riding a scout-confirmed
-  carrier — ask #11607 (AWAITING, deadline 2026-12-28T20:42Z, default keeps
-  the lanes building; never wait on it).
-- **LAW 1 resolved by reading the law, not guessing:** `saturate` LAW 1's
-  "goal issue gets waiting-jon + ONE comment" is a ONE-TIME SETUP FLOW
-  (SQUAD-DIRECTOR.md #10461), and #7803 is CLOSED — so LAW 1 is carried in
-  the plan (what merged in the flat windows, the critic's words, the
-  director's guess: the viaduct run's path bypassed every change landed on
-  it — a blind gauge, not dead hands), never posted on the goal issue.
-- **Round 15 is the work**, handed to the free hand: lane b through the
-  SQUADSCOUT kick (fix 1 — idle squad lane, dry shelf). Three hunts: the
-  riders-and-boards thin spot beside the frozen sheet; which park (if any)
-  still reads bare / lacks a full-length run (Jon's 2026-12-25 word — the
-  look seat); the viaduct chain as a PLAYER sees it (a BETTER waiting on a
-  run that rides it).
+2. **The in-canvas strips teach keys a phone does not have — RECORDED, open.**
+   The gate menu's footer reads `arrows + SPACE choose · 1-8 jump · Z/Esc
+   cancel` and the HUD's right end reads `C classic ? help` on every device —
+   on glass the pad is a D-PAD and one GATE face: no 1-8, no Z, no Esc, no C,
+   no ?. Choosing a row is a tap and dismissing is a tap outside the box (both
+   work, both untaught on the strip), and the classic-tiles comparison has no
+   touch path at all. The #9893/#10371/#11418 verb-lie class PRINCE OF
+   PERSIA round 39 (#11710) fixed by speaking the pad on touch; Britannia's
+   strips should read the touch surface the way PauseOverlay does.
 
-## Folded in — the previous slot-d report (parked 04:15:28Z, never wrapped)
+Ruled out by play, not gaps: the RotateHint card (#8732 law, answers itself
+to the first tap); the D-PAD + single GATE face are the registry's declared
+pad for this title; a RIGHT hold that did not walk was the modal gate menu
+swallowing it (the pilgrim stood adjacent to gate 0 after the UP hold), not a
+dead button; the night torch, compass pill, classic EGA sheet and end screen
+all read clean.
 
-HOMEBODY scout round 38 (#11718): found 3, built 1. The other two gaps are
-recorded for the next free ladder session:
+## Gates
 
-- **Play free will is attract-only** — the big find. `autonomous()`'s
-  meal-priority, urgency need-scan and work-commute branches all sit behind
-  `s.demo`: a human run's residents never eat, toilet, sleep or work
-  themselves (probe: seed 11, by day-1 18:2 both residents at zero, clock
-  frozen). Fix DESIGNED + PROBED + checkpointed on #11718: un-gate the three
-  branches PLUS pause physical decay mid-use. Not shipped: un-gating flips
-  ~7 peoplecheck gates + the #2752 win-seed re-phase, each needing honest
-  re-grounding — the recipes that pass BOTH ways are banked on the issue.
-  Recorded as README gap `Homebody#0` (gapdedup-verified unique); the next
-  free LADDER session files it at rung 6 (`gap: Homebody#0`) and lands the
-  build — the diff and recipes need no re-probing.
-- **Career rank is invisible** — `s.rank` (pay = 60 + rank·40) appears
-  nowhere; the player sees the pay land but never the reason it grows.
-  Recorded on #11718 / the README.
+britanniacheck all green (pin re-shaped to the free-slot law + the new
+harness-visibility pin + `--mutate-toast-stomp`); eslint 0 problems on both
+touched files; lint:mario / lint:fps / lint:ai 0 errors (pre-existing
+warnings only); gapclosurecheck 109 READMEs swept, 0 open phantoms, 0 stale;
+`npm run build` green. Scout record: `scripts/scout-log.json` Britannia key
+(found 2, built 1). README Honest-gaps ledger carries both bullets — the
+built one CLOSED by #11729, the open one for the next lane.
 
-## Next queued
+## Next in the queue
 
-1. **HOMEBODY free-will build** (rung 6, `gap: Homebody#0`) — one session,
-   no rush; apply the recorded patch, re-ground the flipped gates with the
-   banked recipes, fix the #2752 win-seed re-phase honestly, then
-   `npm run homebodydrive` + full peoplecheck.
-2. HOMEBODY career-rank visibility (panel row or endWork thought).
-3. HOMEBODY phone buy-mode reachability: `/BUY/i` text search found no
-   button at 390×844 though the HUD strip shows "B / ⋮ : BUY MODE" — a look
-   leg before assuming the hammer chip covers it.
-4. Grind City: round 15 scout (lane b via SQUADSCOUT kick); the stale
-   README bullet "OPEN (#11600)" closes in the next GrindCity PR that
-   touches the README.
+The open Britannia bullet (the glass strips' dead keys) is the next ladder
+item — the #9893 verb-lie fix pattern is proven in PRINCE OF PERSIA r39
+(#11710/#11717). Otherwise the warden's next kick; the ladder was empty at
+kick time except for this scout (no halt/steer/red-main/claimable
+feedback/queue/bug; the open `building` scouts belong to slots a/d/e).
 
 ## Open questions
 
-- None filed — no `waiting-jon` issues from this session. (Standing ask
-  #11607 untouched; its default keeps the lanes building — never wait.)
+None filed this session. Standing (defaults standing — never wait on them):
+
+- #11607 — GRIND CITY viaduct-park recording line (waiting-jon)
+- #11399 — Zelda: Aquamentus before the Triforce counts? (waiting-jon)
+
+DEPTH: lane=c work=#11729 peak=217406 compactions=1
