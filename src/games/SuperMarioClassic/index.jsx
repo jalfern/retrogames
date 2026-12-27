@@ -68,6 +68,10 @@ const C = {
     cloud: '#ffffff',
     bush: '#00a800',
     bushLight: '#58d854',
+    // one deeper step in the scenery green family — the mound's contact seat
+    // (#11674 art pass): where a hill meets the ground line the body drops a
+    // step darker, inside the silhouette, so the mound wears its weight
+    moundSeat: '#005800',
     castle: '#c84c0c',
     flag: '#00a800',
 }
@@ -1399,8 +1403,25 @@ const SuperMarioGame = () => {
         // silhouette (the lobes' run is contiguous across the full 48px, so the
         // band never floats off a tapered edge).
         const BUSH_LOBES = [[8, 2, 8], [24, 5, 10], [40, 2, 8]]
+        // #11674 art pass: the bush body was one flat #00a800 mass under its
+        // 2px top band — a flat fill where ART.md bar 3 asks for texture. The
+        // body now wears the bush's own stipple language: seeded leaf clumps
+        // (2x1 and 1x2 light clusters, deterministic from the column/row hash)
+        // seated inside the silhouette, denser under the sunlit contour and
+        // thinning toward the base course. Same palette, same 1px/2px grammar.
         const drawBush = (x, y) => {
-            drawLobes(x, y + 16, 48, BUSH_LOBES, C.bush, C.bushLight)
+            const m = drawLobes(x, y + 16, 48, BUSH_LOBES, C.bush, C.bushLight)
+            ctx.fillStyle = C.bushLight
+            ctx.beginPath()
+            for (let i = 0; i < m.tops.length; i++) {
+                const t = m.tops[i]
+                for (let h = 3; h <= t - 3; h += 4) {
+                    const s = (i * 13 + h * 29) % 19
+                    if (s < 5) ctx.rect(m.rx + i, y + 16 - h, 2, 1)
+                    else if (s < 8) ctx.rect(m.rx + i, y + 16 - h, 1, 2)
+                }
+            }
+            ctx.fill()
             ctx.fillStyle = C.pipeDark
             ctx.fillRect(Math.round(x), y + 14, 48, 2)
         }
@@ -1433,11 +1454,24 @@ const SuperMarioGame = () => {
             for (let i = 0; i < tops.length; i++) {
                 const t = tops[i]
                 if (t >= 7) ctx.rect(rx + i, baseY - t + 3, 1, 2)
-                if (t >= 11) {
-                    for (let h = 4; h <= t - 7; h += 4) {
-                        if ((i + 2 * (h >> 2)) % 4 === 0) ctx.rect(rx + i, baseY - h, 1, 1)
-                    }
+                // #11674 art pass: the uniform diamond lattice read as
+                // screen-door noise, not foliage. The face now wears seeded
+                // leaf sprigs — 1x2 and 1x1 light clusters on a column/row
+                // hash, seated under the contour ridge and thinning with
+                // depth — the era's tile-stipple order clustered into sprigs.
+                for (let h = 5; h <= t - 4; h += 3) {
+                    const s = (i * 31 + h * 17) % 23
+                    if (s < 9) ctx.rect(rx + i, baseY - h, 1, 2)
+                    else if (s < 13) ctx.rect(rx + i, baseY - h, 1, 1)
                 }
+            }
+            ctx.fill()
+            // the seat wears its weight: one deeper-green step inside the
+            // silhouette where the mound meets the ground line (#11674)
+            ctx.fillStyle = C.moundSeat
+            ctx.beginPath()
+            for (let i = 0; i < tops.length; i++) {
+                if (tops[i] > 0) ctx.rect(rx + i, baseY - 2, 1, 2)
             }
             ctx.fill()
         }
