@@ -23,6 +23,12 @@
   did not. His idle chest-beat lands mid-strike in frame 0 (#11671 round 4):
    elbows in, fists at the chest edges a row apart — the old horizontal
    arms-spread frame read as a T-pose shrug half of every idle cycle.
+   The city skyline reads as built blocks, not a muddy field (#11671 round
+   5): every block carries one roof-edge light row — the sodium pool is the
+   city's light source, so each roofline catches a #4a3d28 warm step above
+   the #1f2836 silhouette — and the 1x2 window step lifts one notch
+   (#63441a / #473213), so the band's upper half separates from the sky at
+   play scale.
    Pauline's head carries a one-row hairline shadow (#11671 round 3): a single
    `SKIN_D` row where the cap meets the forehead separates the dark hair and
    the lit face into two forms instead of one dark mass melting into a flat

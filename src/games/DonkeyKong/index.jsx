@@ -354,15 +354,21 @@ const DonkeyKongGame = () => {
         ]
         // Skyline: low silhouetted blocks rising from the site floor, a few warm
         // windows each — the city the site stands in, one step off the void.
+        // #11671 round 5: the window step lifts one notch (#4d3414 -> #63441a,
+        // #35250e -> #473213) — the old pair sat a step under the sodium pool's
+        // own floor heat and read as blank at play scale — and every block now
+        // carries one roof-edge light row, the pool's warm light wrapping each
+        // roofline so the band's upper half separates from the sky instead of
+        // muddying into it. Draw-only: the sim never reads these tones.
         const BACKDROP_BLOCKS = [
             [2, 196, 26, 60], [30, 214, 16, 42], [150, 226, 20, 30],
             [180, 220, 14, 36], [196, 188, 26, 68],
         ]
         const BACKDROP_WINDOWS = [
-            [8, 204, '#4d3414'], [14, 212, '#35250e'], [20, 222, '#4d3414'],
-            [6, 232, '#35250e'], [34, 222, '#35250e'], [156, 232, '#35250e'],
-            [184, 228, '#35250e'], [202, 196, '#4d3414'], [208, 208, '#35250e'],
-            [214, 220, '#4d3414'], [198, 232, '#35250e'],
+            [8, 204, '#63441a'], [14, 212, '#473213'], [20, 222, '#63441a'],
+            [6, 232, '#473213'], [34, 222, '#473213'], [156, 232, '#473213'],
+            [184, 228, '#473213'], [202, 196, '#63441a'], [208, 208, '#473213'],
+            [214, 220, '#63441a'], [198, 232, '#473213'],
         ]
         const drawBackdrop = () => {
             // #10661 art pass: the grade gets a visible step — the old stops sat
@@ -402,6 +408,12 @@ const DonkeyKongGame = () => {
             ctx.fillRect(0, GH - 96, GW, 96)
             ctx.fillStyle = '#1f2836'
             for (const [bx, by, bw, bh] of BACKDROP_BLOCKS) ctx.fillRect(bx, by, bw, bh)
+            // #11671 round 5: one roof-edge light row per block — the sodium
+            // pool is the city's light source, so each roofline catches a warm
+            // step above the silhouette (#1f2836 -> #4a3d28) and the band's
+            // upper half reads as built blocks, not a muddy field (draw-only).
+            ctx.fillStyle = '#4a3d28'
+            for (const [bx, by, bw] of BACKDROP_BLOCKS) ctx.fillRect(bx, by, bw, 1)
             for (const [wx, wy, wc] of BACKDROP_WINDOWS) {
                 ctx.fillStyle = wc
                 ctx.fillRect(wx, wy, 1, 2)
