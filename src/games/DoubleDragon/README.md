@@ -878,6 +878,32 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 40 (2026-12-27, scout #11857, slot d, played as a player) — both
+  legs clean end to end; no new delta. Found: 0.** Desktop 1280×720 on real
+  keys: attract self-plays with the tip cycling while the demo scores, the
+  #2891 movie holds HELP!/snatch/taken, and a full natural stage 1 under a
+  plain human policy — waves 0→4, the between-wave roast bird, a headbutt and
+  a spin kick off the cadence, the stick pickup off a stick goon, the clear at
+  wave 5 (6100, lives 3). Guided weapon-economy probes: knife collect → throw →
+  lands as quivering pickable steel at the stage edge (#2819's stick law), the
+  barrel splinters its knife cargo at +200 ms, the site warp opens stage 2 with
+  the dynamite table, and Linda walks street and yard through her full cycle
+  (walk→down→getup→stagger→dying, 400 pts). Phone 390×844 on trusted CDP
+  touch: tap-to-start anywhere on the page, a canvas-band tap skips the movie,
+  the held d-pad walks (x 24→126) and the up arm moves depth (y 169→132), the
+  three round chips fire on hold, and a touch-only stage clear runs waves 0→5
+  (6700, lives 2); the 844×390 re-lay keeps the held walk in a fresh session.
+  Zero page errors on every leg. The scares were all the harness's own, closed
+  without touching the sim: Linda's "freeze" was a mid-cycle `down` sample; the
+  knife's "never landing" was the stage-edge landing law read against real
+  seconds on a half-speed headless world (it lands at +4.25 s, quivering
+  steel); the phone's "missing chips" was a wrong selector — DD's round faces
+  are `data-vc="a"/"b"` keyed by `data-key`, not the square `fx/sh` chip path —
+  over a pre-layout canvas rect; and the two-finger "walk freeze" was the
+  hold-attack law: holding the punch key (chip or desktop Z) is a punch flurry
+  whose slices lock movement and the walk resumes the tick the key releases
+  (verified identical on desktop keys), while the landscape "NO WALK" was the
+  stage-advance wipe reading a reset spawn as a dead pad.
 - **Round 39 (2026-12-26, scout #11775, slot b, played as a player) — both
   legs clean end to end; no new delta. Found: 0.** Desktop 1280×720 on real
   keys under a plain human policy (walk in, punch cadence, KICK-mash the grabs
