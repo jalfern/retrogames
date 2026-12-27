@@ -44,6 +44,17 @@ const planFor = (idx) => {
 
 const speck = (x, y) => ((x * 7349 + y * 8453 + x * y * 31) % 11) / 11
 
+// #11910: the joint hash for the masonry lattice — keyed by the boundary
+// coordinate so the two cells sharing a seam derive identical numbers.
+// Integer-mixed (Math.imul keeps every step 32-bit) and uniform in [0,1):
+// speck's additive hash would ramp one level per column (7349 % 11 === 1)
+// and stripe the joints diagonally.
+const jh = (a, b) => {
+    let h = Math.imul(a + 1, 73856093) ^ Math.imul(b + 1, 19349663)
+    h = Math.imul(h ^ (h >>> 13), 1274126177)
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296
+}
+
 const DashGame = () => {
     const stageRef = useRef(null)
     const [screen, setScreen] = useState('attract')
@@ -427,15 +438,59 @@ const DashGame = () => {
             // borrow (ART.md Rule 3, the sameness test). Structural, not tonal:
             // one earth family, the settled #5159 rules hold — no strata, no
             // two-tone camo. Renderer only: sim, rules and levels are untouched.
+            // #11910 art pass: joint-aware masonry. The #10892 lattice put the
+            // same 1px pair on every interior edge, so the joints read as one
+            // continuous graph-paper line and the field as tile wallpaper. Now
+            // each seam hashes once (jh) and carries its own lip weight, bed
+            // weight, 1px offset, occasional 2px bed and occasional worn gap —
+            // the lattice breaks into hand-cut blocks packed with earth. Seam
+            // agreement: top/left edges key the hash on the NEIGHBOUR cell,
+            // bottom/right edges on THIS cell, so the two cells sharing a seam
+            // derive identical parameters. Same rules hold: one earth family,
+            // dirt-family shades only. Renderer only.
             const terrainAt = (xx, yy) => {
                 if (xx < 0 || xx >= W || yy < 0 || yy >= H) return false
                 const tt = gs.grid[yy * W + xx]
                 return tt === DIRT || tt === STEEL
             }
-            if (terrainAt(x, y - 1)) { ctx.fillStyle = 'rgba(164,104,46,0.35)'; ctx.fillRect(px, py, TS, 1) }
-            if (terrainAt(x - 1, y)) { ctx.fillStyle = 'rgba(164,104,46,0.18)'; ctx.fillRect(px, py, 1, TS) }
-            if (terrainAt(x, y + 1)) { ctx.fillStyle = 'rgba(20,9,3,0.50)'; ctx.fillRect(px, py + TS - 1, TS, 1) }
-            if (terrainAt(x + 1, y)) { ctx.fillStyle = 'rgba(20,9,3,0.35)'; ctx.fillRect(px + TS - 1, py, 1, TS) }
+            // One seam = one hash; every parameter derives from it, so both
+            // sides of a joint agree on offset, wear and thickness.
+            const seam = (a, b) => {
+                const j = jh(a, b)
+                return {
+                    off: j < 0.3 ? 1 : 0,                        // 1px wobble off the seam
+                    lip: 0.12 + jh(a + 5, b + 11) * 0.24,        // lit-lip weight
+                    bed: 0.26 + jh(a + 9, b + 3) * 0.30,         // dark-bed weight
+                    deep: jh(a + 2, b + 7) < 0.20,               // 2px bed/lip
+                    worn: jh(a + 13, b + 1) < 0.12,              // bed nearly gone
+                }
+            }
+            if (terrainAt(x, y - 1)) {
+                const s = seam(x, y - 1)   // anchor: the cell above
+                ctx.fillStyle = `rgba(164,104,46,${s.lip.toFixed(3)})`
+                ctx.fillRect(px, py + s.off, TS, 1)
+                if (s.deep) ctx.fillRect(px, py + s.off + 1, TS, 1)
+            }
+            if (terrainAt(x - 1, y)) {
+                const s = seam(x - 1, y)   // anchor: the cell to the left
+                ctx.fillStyle = `rgba(164,104,46,${s.lip.toFixed(3)})`
+                ctx.fillRect(px + s.off, py, 1, TS)
+                if (s.deep) ctx.fillRect(px + s.off + 1, py, 1, TS)
+            }
+            if (terrainAt(x, y + 1)) {
+                const s = seam(x, y)       // anchor: this cell (the one above the seam)
+                const by = py + TS - 1 - s.off
+                ctx.fillStyle = `rgba(20,9,3,${(s.worn ? 0.06 : s.bed).toFixed(3)})`
+                ctx.fillRect(px, by, TS, 1)
+                if (s.deep && !s.worn) ctx.fillRect(px, by - 1, TS, 1)
+            }
+            if (terrainAt(x + 1, y)) {
+                const s = seam(x, y)       // anchor: this cell (the one left of the seam)
+                const bx = px + TS - 1 - s.off
+                ctx.fillStyle = `rgba(20,9,3,${(s.worn ? 0.06 : s.bed).toFixed(3)})`
+                ctx.fillRect(bx, py, 1, TS)
+                if (s.deep && !s.worn) ctx.fillRect(bx - 1, py, 1, TS)
+            }
             // #7078 art pass: the falloff reads as real shaft depth now —
             // ~0.51 alpha by the bottom row, not the flat 0.05..0.31 haze it
             // was, so deep galleries sit under the light instead of reading
