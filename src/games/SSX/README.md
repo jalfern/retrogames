@@ -807,6 +807,67 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #11860 round 35 (forge slot b, 2026-12-27) — played as a player:
+### desktop 1280×720 at FULL quality (attract reel with the rig-NDC field probe
+### sampling every 1.4 s; the select; the warmup slope; race heat 1 ridden to the
+### line and CUT after the preliminary — six crashes, the OVER sheet read as a
+### player; a WHOLE freeride ride banked — 17 tricks, 8992 pts, four crashes, the
+### RUN BANKED sheet) AND phone 390×844 with real CDP touch (tap-anywhere into
+### select, card tap rides, the warmup on the FULL pad with a box-audit of all
+### 13 [data-vc] controls WHILE screen==='play', the stick sign learned by probe —
+### left drag dx=−0.46 / right +0.69 against the key baseline — plus JUMP and GRAB
+### chip taps) — zero page errors on every leg. Found: 2, built: 1.
+
+**Bullet 1 (top gap, found — NOT built, and deliberately so) — the three
+pure-snow mountains' opening band still puts its first hit-able launch off the
+fall line or past a quarter of the run.** Reproduced this session exactly as
+round 34 described it (empty-ribbon frames at the open; first air +30.3 s,
+first trick +24.1 s on the witness leg). The round-34 diagnosis stands: the
+certified line already launches off the f=0.12 kicker at x=−0.25, s=241, v=30
+and `ssxcheck`'s winnability pins are margin-sensitive to ANY opening-band
+launch change — three prior build attempts all flipped pins and were reverted.
+A fourth blind attempt against margin-sensitive pins is not a build, it is
+gambling; the gap stays open with its diagnosis for the owner who rebaselines
+the pins with the slack rule in view.
+
+**Bullet 2 (found AND built this session) — the attract reel's field pile-up,
+measured, root-caused differently than round 34 guessed, and fixed with an
+attract-only pass.** Round 34's bullet said the pace caps equalize and the
+clump closes; the measurement says otherwise. The clump IS the grid stagger:
+`makeGame` seats the field at 7 m depth steps inside a 3.5 m ribbon (x within
+±0.82), and on the fall-line axis the chase camera sees that stagger as one
+column of beads — five rigs inside one 0.22-NDC window at 13.9 s (minPair
+0.01), persisting ~7 s, while the PACE ordering (0.95…0.83) stretches the tail
+to 30–90 m behind the witness, which reads as a bead-string from any camera.
+Velocity-only pacing cannot fix a perspective column on a 3.5 m ribbon: five
+riders inside a 60 m frustum always fit one small NDC box. The fix is
+therefore presentational plus a backstop, all gated on `screen==='attract'`
+in `index.jsx` — race, couch and online frames are byte-identical:
+**(1) side-crane camera** — 19 m lateral / 15 m up, looking at the PACK center
+(not the witness), with a 60-of-480-tick chase cut so the rider's own line
+stays in the cut. The depth ladder now spreads ACROSS the frame.
+**(2) spawn lattice** — `seatLattice()` re-seats the CPU sheets at attract-game
+creation (9 m depth steps × wide lane stagger); play/warmup/online build
+their own sheets on the grid law and never call it.
+**(3) pacing backstop** — after `step()`, consecutive s-gaps past 30 m shave the
+leader's velocity proportionally (the top clamp makes follower boosts
+impossible, so shave is the only lever), gaps under 6 m shave the trailer so
+it hovers instead of tail-gating; tumbling riders are skipped.
+Measured after: worst cluster 5 @ minPair 0.01 → 4 @ 0.06 with the reel
+timeline now mostly c1/c2 (the one remaining 4-window is seat 1 passing near
+the crane lens — foreground, cinematic, not a pile-up), and the frames show a
+field spread across the hill instead of a thin line up the fall line.
+`ssxcheck` 681/681, `ssxplay` 15/15, zero page errors.
+
+Struck: the phone pad is fully functional — stick, JUMP and GRAB all verified
+with correct steering signs against the keyboard baseline (earlier STICK_FAIL /
+wobble readings were driver artifacts: a second touchStart the stick does not
+want, and a drag during `phase=count` where the rider is pinned at the gate);
+the play driver's "heat 2 opens" FAIL is the cut path firing legitimately
+(#11423) — the rider crashed six times in heat 1 and was cut after the
+preliminary, and the OVER sheet read correctly; the count-phase "cluster"
+readings are the START_VISTA compressing everyone by design.
+
 ### Scout #11793 round 34 (forge slot e, 2026-12-26) — played as a player:
 ### desktop 1280×720 at FULL quality (attract reel; the select; the warmup
 ### slope; race heat 1 ridden to the line with the interlude card read as a
