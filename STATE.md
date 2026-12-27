@@ -1,77 +1,103 @@
-# STATE — forge lane b (M3 Studio 2)
+# STATE — forge lane a (M3 Studio 1)
 
-**Session:** 2026-12-26→27, 3h box (kick 17:12 local = 2026-12-27T01:12Z, cap
-04:12Z) — SCOUT DOUBLE DRAGON round 38 (#11688): found 0, record shipped the
-same session via PR #11700 (merged 02:28:57Z as `2c7bdfa`; merge ran through
-`scripts/forge-merge.sh`, mergeclean completed: remote branch gone, lane
-worktree detached at origin/main, local branch deleted). Step 1b first: landed lane c's
-delegated PR #11666 (MagicCarpet one-frame law) at 01:38Z (merge commit
-`9abfe60`) — its background forge-merge refused on a dropped `static` event
-(#7267) but the PR state already said MERGED, so nothing to recover; #11683
-(Comet Drift r25) and #11694 (lane c STATE wrap) landed in the same window.
+**Session:** 2026-12-26, 3h box (kick 16:38 PST = 2026-12-27T00:38Z, cap
+03:38Z) — SSX scout round 33 (#11673): found 3, built 2, and the record
+shipped the same session via PR #11697 (merged `3586cbd` 2026-12-27T02:22:58Z;
+static green; merge ran through `scripts/forge-merge.sh`, rule 5; mergeclean
+completed: remote branch gone, lane worktree detached at origin/main, local
+branch deleted). Prod live: https://www.jalfern.com/retrogames/ssx —
+`SSX-BRXqNRDb.js` carries the chip-lit marker string (verified post-merge by
+marker grep). Issue #11673 closed by the merge, label building → shipped.
 
 ## What the session built
 
-Scout round 38 played DD as a player — desktop 1280×720 on real keys AND phone
-390×844 on trusted CDP touch, zero pageerrors on every leg — plus step-driven
-probes into the sim under `__game.step()`. Found 0:
+Scout round 33 played SSX as a player — desktop 1280×720 at FULL quality
+(attract reel; the select; the warmup slope; TWO race heats ridden to the
+line — the second's end sheet read as a player; the pause door) AND phone
+390×844 on real CDP touch (the RACE chip picked and lit, tap-anywhere into
+select, card tap, warmup + the preliminary ridden on the FULL pad — 33 tricks
+banked — cut at P4, a legitimate #11423 outcome; a box-audit of every control
+taken WHILE `screen==='play'`; a landscape 844×390 pad shot during play) —
+zero pageerrors on every leg. Found 3, built 2:
 
-- attract self-plays over the live demo; the #2891 movie holds walk→grab→
-  taken→curtain and its skip door; site/factory/hideout warps each open on
-  their own street; all six named heads walk in (Bolo, MACK, Vance, Willy,
-  Linda, the twins); ropes cut on KeyZ to MARIAN SAVED; the closing card
-  tap-skips to LOOP 2 with the score carried (#9299 + the loop law); the
-  cabinet asks continue after gameover; the portrait pad keeps its geometry.
-- The stage-1 "stall" scare closed bot-side, no sim bug: three shapes — the
-  pickup dead-zone that parks the bot at |dx|≤8/|dy|≤6, a standing-combat
-  stalemate with the #8994 time-up clock provably running (it cost Billy a
-  life), and a tick-520 dump of normal combat geometry (enemy `williams:attack`
-  14 px out mid punch-cadence). Sim laws verified alive under step(): pickup
-  walk-over collects at ≤10 px, enemy depth-approach, waves trigger off leadX.
-  Rule 8 honored: no third probe on the same error.
-- Two readings taken from code, not pixels: Linda walks in with no announce
-  card BY DESIGN (the announce list at sim.js:3051 is the stage closers —
-  `duel|chief|foreman|vance|willy|bolo`; Linda is the armed rotation enemy
-  #2944), and the HUD pips read from `drawHud` (row 1 = lives, blue Billy /
-  red Jimmy; row 2 `2P`+`READY` = the seated CPU slot #2863/#9153), so the
-  "lives 2+2 / LOOP 2" frame on the skip shot is the loop law, not a bug.
-- Record shipped: the round-38 bullet atop `## Honest gaps` in the game README
-  and the `DoubleDragon` scout-log entry (`last`, `found: 0`, note) — PR #11700,
-  merged `2c7bdfa` (2026-12-27T02:28:57Z).
+- **The attract mode chips picked AND started on one tap (top gap).** The
+  chip's synthetic keydown tripped the window's any-key-start law — one tap
+  both chose the mode and left attract, the opposite of #8002's own comment
+  on this row — and nothing showed which mode was pending. The chips now
+  `pickMode` and light themselves (`pendModeUi`); the pick survives
+  tap-anywhere; a fresh attract entry clears a carried pick, so the standing
+  law (any-key-or-tap on a clean attract starts RACE) is unchanged. Proven
+  both ways with one probe: pre-fix, chip tap → select + mode in one tap;
+  post-fix, chip tap → stays on attract with the chip lit, tap-anywhere →
+  select wearing the pick.
+- **The cut path skipped the tournament books, so the summary lied.** The cut
+  (#11423) ends the circuit with neither a loadHeat rebuild nor an endHeatEnd
+  — the one path that never banks — so the OVER sheet printed `tricks banked:
+  0 · bails: 0` under a 33-trick ride that popped INDY AIR +948s all the way
+  to the line. `bankHeatBooks` lifted out of `endHeatEnd` and called on the
+  cut branch too (seat 2's column by the same law). ssxcheck pins it on the
+  dragged-rider cut scenario: 681/681 with the bank, 680/681 with the call
+  removed (the can-fail proof, run).
+- **Harness premise (ssxplay).** The #11055 board rack made the fresh-browser
+  default FREESTYLE, so the certified-line tournament legs failed 21/30 — the
+  same stale premise #11135 leg 3 left, fixed in ssxmodelcheck by #11145.
+  Strap the witness BX via `addInitScript` before goto: 15/15 PASS (the
+  pre-fix 21/30 FAIL is the can-fail-once proof).
+
+Found, not built: the heat-end sheet shows three places on one card with no
+scope labels — header `YOU FINISHED P5` (this heat), row table `P4 YOU`
+(cumulative tour standings), footer `P5 DOES NOT ADVANCE` (the cut law's
+verdict). Each number is true in its own scope and the sheet is internally
+consistent — a readability seam, left for a dedicated pass (scope labels, not
+number changes).
+
+Gates: `ssxcheck` 681/681, `ssxplay` 15/15, eslint clean on every touched
+file, `lint:mario`/`lint:fps`/`lint:ai` 0 errors, `npm run build` green.
+Record shipped: the round-33 bullet atop `## Honest gaps` in the SSX README
+and the `SSX` scout-log entry (`last`, `found: 3`, note, `#11673` appended).
 
 ## Harness notes (time-box, honest)
 
-- Probe-harness facts for any future repro: drive with `__game.step(pad, n)`
-  after `reset()` (loopLock #7780 blocks key injection); pad fields are
-  `{left,right,up,down,a,jump,b,punch}`; `?nointro=1` skips the movie so
-  reset(0) starts clean; `release()` hands the loop back; the record consent
-  gate is answered by clicking `#consent-no`.
-- The pause screenshot landed after the resume — the run log proves the card
-  opened and resumed. Harness timing, not a game gap; recorded as such.
-- Dev server ran on port 5178 for the box; stopped with `scripts/devstop.sh`
-  at wrap, never by killing the shell.
+- Phone driver facts for any future repro: CDP `Input.dispatchTouchEvent`
+  needs the FULL active point list on every event (touchEnd `[]` releases
+  all); the FULL pad's flip chip is `sh:KeyZ` (there is no `fx:KeyZ` — the
+  first phone run's 0-trick ride was that selector bug); select cards are
+  `<button data-rider data-locked>` and an unlocked card tap confirms
+  directly, no GO.
+- The attract chip boxes at 390×844: RACE x≈103, SHOWOFF x≈180, FREERIDE
+  x≈271, all at y=500; tap-anywhere must land off them (195,700 worked).
+- `probe()` quirk kept in the drivers: `phase === 'run'` can be true while
+  `screen === 'select'`; ride loops wait out the WARMUP line (books nothing)
+  and break on finish only after the run phase is seen.
+- The landscape 844×390 shot shows the instructor card + WATCH chip in the
+  rider's band — a transient tutorial overlay that fades; the #8002 corridor
+  law holds once it clears. Recorded as struck, not a standing seam.
+- Dev server ran on port 5173 for the box; stopped only via
+  `scripts/devstop.sh`.
 
 ## Ladder walk (step 2)
 
 Empty at kick: no steer, no red main, nothing claimable on the rungs. The
-picker answered SCOUT DOUBLE DRAGON. The open scout issues #11684 (TidalRush)
-and #11673 (SSX) belong to other lanes — untouched.
+picker answered SCOUT SSX; #11673 filed and claimed for slot a. Other lanes'
+open work (#11671 DK, #11659 SMASH TV, #11662 MagicCarpet, #11648 CIV V,
+#11633, #11167) untouched.
 
 ## Polish pass (step 5)
 
-None filed: found 0 leaves nothing open beyond the recorded readings (Linda's
-card is design, the pause shot is timing). DD is not on Jon's settled/paused
-list, but there is no bullet to polish.
+One item queued from this session's finding: the heat-end sheet's three-
+places scope labels (README round-33 block, bullet 3). Not filed as an issue
+— it rides the next SSX polish slot.
 
 ## Next queued game
 
-No queued titles: `game-queue` empty at kick and at wrap. DD was just scouted
-(round 38), so rotation sends the next scout elsewhere until the log says
-otherwise.
+No queued titles: `game-queue` empty at kick and at wrap. SSX was just
+scouted (round 33), so rotation sends the next scout elsewhere until the log
+says otherwise; the scope-label seam is the ready-made SSX polish item.
 
 ## Open questions
 
-None filed this session. #11607 and #11399 remain AWAITING with 2026-12-28
-deadlines — defaults stand, never wait on them.
+None filed this session. #11607 (grind-city handrails) and #11399 (zelda
+Aquamentus) remain AWAITING with 2026-12-28 deadlines — defaults stand,
+never wait on them.
 
-DEPTH: lane=b work=#11688 compactions=1
+DEPTH: lane=a work=#11673 peak=81704 compactions=5
