@@ -5668,3 +5668,49 @@ was no longer there — the portrait stick is proven 0.2→16.9 m/s); any genera
 throttle fault (the no-steer straight is clean); the white speckle on the
 phone play frame (the wake fan rendering behind the hull — the water ahead
 reads clean, the shipped r24 state).
+
+## Honest gaps — scout round 27, slot a (#11774, 2026-12-27)
+
+Scouted 2026-12-27 by FORGE slot a (SCOUT TIDAL RUSH round 27, #11774).
+Played as a player would: desktop 1280×720 on real keys (attract plate, the
+menu walk — mode cycle, bay pick, couch 2P, rider — the false-start choke law
+at the gun, and a full autoDrive race to the over card, BAY CHAMPION) and
+phone 390×844 on trusted CDP touch (tap-to-start, stick throttle reads 0.998
+at full up, a stick-steer leg through gates 1→2, the HOP/BRAKE/BOOST faces
+all drawn on the pad). Zero pageerrors on every leg. The r26 pack fixes read
+live: the A face wears HOP at rest on the touch surface.
+
+**Found + built — the bank is a stuck ski (#11774).** Round 26 left the bank
+pin open: full throttle against the shore ground the hull to walking pace.
+This session confirmed it with a valid repro (round 26's first repro never
+touched a bank — full-lock circles from mid-bay stay in open water; the rim
+is the ellipse `(x/(RX+26))² + (z/(RZ+26))² > 1`, discovered through the
+clamp), and refined its shape: not a permanent 66-second pin but repeated
+stalls — with the nose canted into the bank at full gas, `into` oscillates
++1 → −1 as the skim law rolls the hull, and the speed bottoming out at
+1.4–7 m/s between passes (7–8 of 30 samples under 8 m/s on desktop keys,
+7/20 under 8 m/s on the phone stick, mean ~10.6 m/s where a no-steer
+straight holds 17). To the player: a ski that dies against the shore and
+has to be nurse-driven away. Built: two laws change in the bank block
+(sim.js). `WALL_GRIND` becomes a **rate** — 6.0 per second, the identical
+0.10-per-tick scrub at the 60 Hz tick, honest if DT ever moves — and
+`BANK_FLOOR = 6.0 m/s`: a hull pressed into the bank with the player's
+finger on gas grinds down to the floor and no lower. The floor keys the raw
+`pad.throttle`, not the post-penalty-cap value, so a buoy graze (cap 0.35)
+cannot switch off the one protection against the stuck ski. Coasting still
+pays the whole scrub — the floor is the engine's authority, not a wall.
+Rivals ride the same grind law, so the field benefits identically.
+
+Proof: tidalcheck 747/747 with a new check F — gas held at the rim grinds to
+the floor and never below it; coasting at the rim still collapses; the
+`wallgrind0`/`wallrate0` mutants re-pointed and red (wallgrind0 fails 3
+checks including both new ones). In-browser repro after the fix: mean 10.6 →
+12.2 m/s at the rim, minimum 1.8 → 6.0 (the floor, exactly), zero
+pageerrors.
+
+Ruled out by play, not filed: a general throttle fault (the no-steer straight
+is clean, 17 m/s in 6 s); the round-26 "66 s permanent pin" as literal (the
+skim law does its job — the hull escapes along the shore; what remains is the
+stall band, which is what got built); any phone-side fault (the stick leg,
+faces and bank stall all match the desktop laws); the r26 A-face/HOP work
+(shipped, reads live on the pad).
