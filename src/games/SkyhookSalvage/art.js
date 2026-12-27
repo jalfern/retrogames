@@ -1190,6 +1190,33 @@ export function buildSeaMesh(sea) {
             void main() {
                 vec3 n = normalize(vNormal);
                 vec3 v = normalize(cameraPosition - vWorld);
+                // Detail chop (#11906 art pass): the calm seed's swell is a
+                // degree of slope, and the frame read as a flat dark slab —
+                // no banding, no moon path under it. Two octaves of value-noise
+                // slope, stretched along the primary swell (the foam's windrow
+                // axis) and drifting at its phase velocity, give every face a
+                // tilt of its own: the sky-band relief and the glitter path
+                // reach still water too. Fades out past ~350 m so the far
+                // water stays smooth under the fog. Fragment-only — the sea law
+                // (vertex displacement, the sim's seaHeight) is untouched.
+                float dDist = length(cameraPosition - vWorld);
+                float dFade = 1.0 - smoothstep(100.0, 350.0, dDist);
+                vec2 dPerp = vec2(-uSwell.y, uSwell.x);
+                float dPhase = uSpd[0] * (0.7 + 0.6 * uStorm) * uLen[0] / 6.283185307179586;
+                vec2 dAx = vec2(dot(vWorld.xz, uSwell), dot(vWorld.xz, dPerp));
+                dAx.x += uTime * dPhase;
+                float dE = 0.05;
+                vec2 dA = vec2(0.16, 0.62);
+                vec2 dC = vec2(0.5, 1.5);
+                float a0 = vnoise(dAx * dA);
+                float aX = vnoise((dAx + vec2(dE, 0.0)) * dA);
+                float aZ = vnoise((dAx + vec2(0.0, dE)) * dA);
+                float c0 = vnoise(dAx * dC + 17.3);
+                float cX = vnoise((dAx + vec2(dE, 0.0)) * dC + 17.3);
+                float cZ = vnoise((dAx + vec2(0.0, dE)) * dC + 17.3);
+                vec2 dGrad = uSwell * ((aX - a0) / dE * dA.x + (cX - c0) / dE * dC.x * 0.4)
+                           + dPerp * ((aZ - a0) / dE * dA.y + (cZ - c0) / dE * dC.y * 0.4);
+                n = normalize(n + vec3(-dGrad.x, 0.0, -dGrad.y) * (0.16 * dFade));
                 // the crest re-evaluated PER FRAGMENT: the vertex-interpolated
                 // one quantised the foam mask onto the 10 m mesh triangles and
                 // the storm sea read as a blocky quilt (#6166 art pass).
