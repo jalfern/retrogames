@@ -2742,6 +2742,14 @@ console.log('line structures (#502 item 2 — gantry vs arch per course):')
     ok(distinct.size === 3, 'each signal lamp is its own colour (red/amber/green)')
     const widths = gt.filter((m) => m.geometry.type === 'BoxGeometry').map((m) => m.geometry.parameters.width)
     ok(Math.max(...widths) >= 7, `the gantry reads wider than the arch's ${3.15 * 2}u legs (max box ${Math.max(...widths).toFixed(1)}u)`)
+    // #11654 scout r26: the watch-seat "black slab" chase ended as the #9057
+    // frame class — an unlit structure face filling the frame under a line
+    // pass. The deck is driven under EVERY lap, so its under-pass face must
+    // never return to near-black: pin the emissive lift and the metalness law
+    // that keeps scenery metal from needing an IBL it does not have.
+    ok(deck.material.emissive && deck.material.emissiveIntensity >= 0.2, `the timing deck carries #9057's emissive lift (${deck.material.emissiveIntensity}) — the under-pass face never reads near-black`)
+    const hotMetal = gt.map((m) => m.material).filter((m, i, a) => a.indexOf(m) === i && m.metalness > 0.05)
+    ok(hotMetal.length === 0, `the scenery metalness law holds on the gantry (${hotMetal.length} materials above 0.05)`)
     selectCourse('gulch')
     ok(TRACK.landmark === 'arch', 'the Gulch resolves to the arch landmark')
     const at = meshes(buildArch())
