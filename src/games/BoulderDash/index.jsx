@@ -696,16 +696,42 @@ const DashGame = () => {
                         // plate, not blue slate. Same structure (seam, rivets,
                         // streak), same family, white-grey values: the cave's
                         // color signature is white stone on orange dirt on black.
-                        ctx.fillStyle = '#78848c'; ctx.fillRect(px, py + TS - 2, TS, 2); ctx.fillRect(px + TS - 2, py, 2, TS)
-                        ctx.fillStyle = '#eef3f5'; ctx.fillRect(px, py, TS, 3); ctx.fillRect(px, py, 3, TS)
-                        ctx.fillStyle = '#8b969e'
-                        ctx.fillRect(px + 3, py + 3, 2, 2); ctx.fillRect(px + TS - 5, py + 3, 2, 2)
-                        ctx.fillRect(px + 3, py + TS - 5, 2, 2); ctx.fillRect(px + TS - 5, py + TS - 5, 2, 2)
-                        ctx.fillStyle = '#ffffff'
-                        ctx.fillRect(px + 3, py + 3, 1, 1); ctx.fillRect(px + TS - 5, py + 3, 1, 1)
-                        ctx.fillRect(px + 3, py + TS - 5, 1, 1); ctx.fillRect(px + TS - 5, py + TS - 5, 1, 1)
-                        if (speck(x * 3 + 11, y * 5 + 29) > 0.62) {
-                            ctx.fillStyle = 'rgba(255,255,255,0.35)'
+                        // #11910 gap 5: the frame stopped out-shouting the field.
+                        // Every cell wore the identical 3px near-white lip, four
+                        // rivets with white crowns and a streak, so the border
+                        // read as one continuous high-contrast ribbon and the
+                        // eye landed on the frame before the cave. The frame now
+                        // wears the masonry joint language the dirt already
+                        // speaks (gap #1): one hash per cell wobbles the plate
+                        // between two white-grey values, wears the lit lip at
+                        // 3/2/1px in a near-white or worn tone — or missing —
+                        // and leaves rivet crowns bare or bodies off the plate.
+                        // Still white stone on orange dirt on black; the
+                        // ribbon breaks into hand-set plate and the field leads.
+                        const h1 = jh(x, y), h2 = jh(x + 41, y + 7), h3 = jh(x + 3, y + 53)
+                        const sunk = h1 < 0.30
+                        if (sunk) { ctx.fillStyle = '#b9c4cb'; ctx.fillRect(px, py, TS, TS) }
+                        ctx.fillStyle = sunk ? '#6e7a83' : '#78848c'
+                        ctx.fillRect(px, py + TS - 2, TS, 2); ctx.fillRect(px + TS - 2, py, 2, TS)
+                        if (h3 >= 0.10) {
+                            const lw = h2 < 0.35 ? 3 : h2 < 0.75 ? 2 : 1
+                            ctx.fillStyle = h3 < 0.30 ? '#dce4e8' : '#eef3f5'
+                            ctx.fillRect(px, py, TS, lw); ctx.fillRect(px, py, lw, TS)
+                        }
+                        for (let i = 0; i < 4; i++) {
+                            const rc = jh(x + 100 + i * 17, y + 200 + i * 29)
+                            const rx = i % 2 ? px + TS - 5 : px + 3
+                            const ry = i < 2 ? py + 3 : py + TS - 5
+                            if (rc < 0.12) continue                       // smooth plate, no rivet
+                            ctx.fillStyle = '#8b969e'
+                            ctx.fillRect(rx, ry, 2, 2)
+                            if (rc >= 0.45) {                             // else the crown is worn bare
+                                ctx.fillStyle = '#ffffff'
+                                ctx.fillRect(rx, ry, 1, 1)
+                            }
+                        }
+                        if (speck(x * 3 + 11, y * 5 + 29) > 0.80) {
+                            ctx.fillStyle = 'rgba(255,255,255,0.22)'
                             ctx.fillRect(px + 4, py + 6 + ((speck(x + 7, y + 3) * (TS - 11)) | 0), TS - 8, 1)
                         }
                     } else if (t === BOULDER || t === BOULDERMAN) {
