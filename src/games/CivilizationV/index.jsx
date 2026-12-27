@@ -157,6 +157,11 @@ const CivilizationVGame = () => {
                     if (e.ranged && known(e.from[0], e.from[1])) spawnArrow(view, gs, e.from, e.to)
                     else if (known(e.to[0], e.to[1])) spawnImpact(view, gs, e.to[0], e.to[1], false)
                 }
+                else if (e.type === 'graze') {   // #11740: a graze against a player unit that lived — heard and spoken, not just an impact flash
+                    audioController.playNoise(0.05, 0.05)
+                    audioController.playTone(e.retal ? 185 : 140, 0.06, 'square', 0.05)
+                    say(e.retal ? `${e.victimKind} TAKES −${e.dmg} HP FROM RETURN FIRE` : `OUR ${e.victimKind} TAKES −${e.dmg} HP`)
+                }
                 else if (e.type === 'siege' && known(e.at[0], e.at[1])) { spawnImpact(view, gs, e.at[0], e.at[1], true); shake.v = 5; audioController.playNoise(0.08, 0.06) }
                 else if (e.type === 'raid' && known(e.at[0], e.at[1])) { spawnImpact(view, gs, e.at[0], e.at[1], true); audioController.playNoise(0.06, 0.05) }
                 else if (e.type === 'kill') {

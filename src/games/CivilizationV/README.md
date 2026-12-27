@@ -433,10 +433,16 @@ npm run lint:civ          # eslint gate for the game + its scripts
   is no fire verb anywhere in the box), but faceLayout defaults the A label to
   FIRE (#9893 / #10371 family), so the phone's main button misnames itself;
   the registry pad carries no `aLabel` to correct it.
-- **Non-fatal strikes on your own units are silent** — a graze against a player
-  unit is an impact flash only: no sound and no toast, where every kill is
-  toasted and ART.md rule 4 asks a sound on every action; a player learns their
-  line is bleeding from the HP readout, not from the frame.
+- **CLOSED by #11740:** *Non-fatal strikes on your own units were silent* — a
+  graze against a player unit is now felt, not just flashed: the sim emits a
+  `graze` event for every player-side unit that lived to bleed (the blow taken,
+  or the return fire of its own strike — `retal`), and the UI answers it with an
+  impact sound and a toast naming the unit and the exact HP lost (`OUR WARRIOR
+  TAKES −23 HP` / `WARRIOR TAKES −9 HP FROM RETURN FIRE`), where before a graze
+  was an impact flash only and the bleed lived in the HP readout. A kill still
+  owns the frame — a graze never shares an exchange with a death, so the kill
+  toast is never overspoken by a second say() (civcheck §47 pins the event, the
+  exact-HP identity, the kill-suppression and the sound+words source).
 
 These are the arcade's cuts, decided from Stage 1: eight stages, forty turns,
 one phone-sized board — the shape of the whole campaign.

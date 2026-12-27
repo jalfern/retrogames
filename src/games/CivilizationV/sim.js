@@ -574,21 +574,31 @@ export function land(gs, ship, tc, tr) {
     if (def && def.alive && atWar(gs, ociv, def.civ)) {
         // the amphibious assault: the beach fight settles in place — win and
         // the beachhead is yours, lose and the squad is lost, the ship floats
-        let strikes = 0, took = false
+        let strikes = 0, took = false, grazedDef = 0, grazedAtk = 0
         while (strikes++ < 4) {
             const atkEff = u.str * (0.5 + 0.5 * u.hp / u.maxHp) * 0.9
             const defEff = def.str * (0.5 + 0.5 * def.hp / def.maxHp) * (1 + defenseBonus(gs, def))
-            def.hp -= Math.max(4, Math.round(34 * atkEff / (atkEff + defEff)))
+            const hitDef = Math.max(4, Math.round(34 * atkEff / (atkEff + defEff)))
+            def.hp -= hitDef
             if (def.hp <= 0) {
                 def.hp = 0; def.alive = false; def.moves = 0; def.path = []
                 gs.events.push({ type: 'kill', civ: ociv, kind: u.kind, victim: def.civ, victimKind: def.kind, at: [tc, tr], ranged: false })
                 took = true
                 break
             }
-            u.hp -= Math.max(2, Math.round(30 * defEff / (atkEff + defEff)))
+            if (def.civ === 0) grazedDef += hitDef   // #11740: the beach defender's bleed is felt, not just flashed
+            const hitAtk = Math.max(2, Math.round(30 * defEff / (atkEff + defEff)))
+            u.hp -= hitAtk
             if (u.hp <= 0) break
+            if (u.civ === 0) grazedAtk += hitAtk
         }
         gs.events.push({ type: 'strike', civ: ociv, kind: u.kind, from: [ship.c, ship.r], to: [tc, tr], ranged: false, landing: true })
+        // #11740: the same graze law as doAttack — a side that lived to bleed is heard;
+        // a death (the defender fell, `took`, or the squad goes down below) owns the frame.
+        if (!took && u.hp > 0) {
+            if (grazedDef > 0) gs.events.push({ type: 'graze', victimKind: def.kind, dmg: grazedDef, at: [tc, tr] })
+            else if (grazedAtk > 0) gs.events.push({ type: 'graze', victimKind: u.kind, dmg: grazedAtk, at: [tc, tr], retal: true })
+        }
         if (def.civ > 0 && def.civ !== BARB && ociv < BARB) declareWar(gs, ociv, def.civ)
         if (u.hp <= 0) {
             u.hp = 0; u.alive = false; u.path = []; u.loaded = null
@@ -1493,29 +1503,45 @@ export function doAttack(gs, u, tc, tr) {
         // sea and strikes ships; only ships may fight ships. Land units beach
         // and board any vessel that comes alongside the shore.
         if (u.naval && !target.naval) return false
-        let strikes = 0
+        let strikes = 0, sawKill = false, grazedTo = 0, grazedFrom = 0
         while (strikes++ < 4) {
             const atkEff = u.str * (0.5 + 0.5 * u.hp / u.maxHp) * (tl.river ? 0.9 : 1)
             const defEff = target.str * (0.5 + 0.5 * target.hp / target.maxHp) * (1 + defenseBonus(gs, target))
-            target.hp -= Math.max(4, Math.round(34 * atkEff / (atkEff + defEff)))
+            const hitTo = Math.max(4, Math.round(34 * atkEff / (atkEff + defEff)))
+            target.hp -= hitTo
             if (target.hp <= 0) {
                 target.hp = 0; target.alive = false; target.moves = 0; target.path = []
                 if (target.naval) drownCargo(gs, target)
                 gs.events.push({ type: 'kill', civ: u.civ, kind: u.kind, victim: target.civ, victimKind: target.kind, at: [tc, tr], ranged })
+                sawKill = true
                 if (!ranged && u.alive && domainOK(u, tl.terr)) { u.c = tc; u.r = tr; if (u.civ === BARB) pillageAt(gs, gs.tiles[ti]) }        // march in — one unit per tile holds
                 if (u.alive && u.civ === 0) reveal(gs, 0, tc, tr, st.sight)
                 break
             }
-            if (!ranged) u.hp -= Math.max(2, Math.round(30 * defEff / (atkEff + defEff)))
-            if (u.hp <= 0) {
-                u.hp = 0; u.alive = false; u.path = []
-                if (u.naval) drownCargo(gs, u)
-                gs.events.push({ type: 'kill', civ: target.civ, kind: target.kind, victim: u.civ, victimKind: u.kind, at: [u.c, u.r], ranged: false })
-                break
+            if (target.civ === 0) grazedTo += hitTo   // #11740: the bleed of a player unit that lived to take it
+            if (!ranged) {
+                const hitFrom = Math.max(2, Math.round(30 * defEff / (atkEff + defEff)))
+                u.hp -= hitFrom
+                if (u.hp <= 0) {
+                    u.hp = 0; u.alive = false; u.path = []
+                    if (u.naval) drownCargo(gs, u)
+                    gs.events.push({ type: 'kill', civ: target.civ, kind: target.kind, victim: u.civ, victimKind: u.kind, at: [u.c, u.r], ranged: false })
+                    sawKill = true
+                    break
+                }
+                if (u.civ === 0) grazedFrom += hitFrom
             }
         }
         u.moves = 0; u.acted = true; u.fortified = false
         gs.events.push({ type: 'strike', civ: ociv, kind: u.kind, from: [ox, oy], to: [tc, tr], ranged })
+        // #11740: a graze against a player unit that SURVIVED the exchange is now felt —
+        // the UI answers it with a sound and a toast. A kill already owns the frame (and
+        // its toast must not be overspoken by a second say() in the same batch), so a
+        // sawKill exchange stays quiet here — the death is the louder news.
+        if (!sawKill) {
+            if (grazedTo > 0) gs.events.push({ type: 'graze', victimKind: target.kind, dmg: grazedTo, at: [tc, tr] })
+            else if (grazedFrom > 0) gs.events.push({ type: 'graze', victimKind: u.kind, dmg: grazedFrom, at: [ox, oy], retal: true })
+        }
         if (target.civ > 0 && target.civ !== BARB && u.civ < BARB) declareWar(gs, u.civ, target.civ)
         return true
     }
