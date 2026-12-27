@@ -93,6 +93,17 @@ const MystGame = () => {
   const ctl = useRef(null)
   const syncHud = (s) => setHud({ message: s.message, caption: NODES[s.node].caption, pages: { ...s.pages }, placed: { ...s.placed }, panel: s.panelOpen, book: s.bookOpen, ending: s.ending, links: Object.fromEntries(AGE_LIST.map((a) => [a, !!s.flags[`link_${a}`]])), visions: spectatorViews(s), sphere: [...s.sphereDial], star: [...s.starDial], wheel: [...s.wheelDial], switches: [...s.switches], gears: gearRows(s), carry: carriedItems(s), dial: s.safeDial, markerDial: s.markerDial, link: s.link, portraits: portraitViews(s) })
 
+  // #11752 gap 1 — the shared rotate toast (src/components/RotateHint.jsx)
+  // lands mid-screen, ON an open panel or brother's book card on a phone.
+  // Publish the convention attribute while a modal surface is open (panel,
+  // book, or an ending card); the toast holds off until it closes.
+  useEffect(() => {
+    const open = !!(hud.panel || hud.book || hud.ending)
+    if (open) document.documentElement.dataset.modalSurface = '1'
+    else delete document.documentElement.dataset.modalSurface
+    return () => { delete document.documentElement.dataset.modalSurface }
+  }, [hud.panel, hud.book, hud.ending])
+
   useEffect(() => {
     const wrap = stageRef.current
     if (!wrap) return undefined
