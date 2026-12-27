@@ -712,16 +712,20 @@ if (MUT) {
     const gsrc = fs.readFileSync(path.join(HERE, '../src/games/ViperPit/index.jsx'), 'utf8')
     const BEAT_KINDS = new Set(['grab', 'stitch', 'strike', 'flip', 'slam', 'blast', 'charge', 'surge', 'flare'])
     ok(ROSTER.every((d) => Array.isArray(d.moves.qcbf.beats) && d.moves.qcbf.beats.length >= 2 && d.moves.qcbf.beats.length <= 3 && d.moves.qcbf.beats.every((k) => BEAT_KINDS.has(k))), 'every finisher has a 2-3 beat signature sequence')
-    ok(/baseZ - \(cine \? cine\.zoom/.test(rsrc), 'finisher-cine gate: per-beat camera punch-in')
+    // #10280 wrapped the punch-in in the fit clamp (Math.max(baseZ, fitZ)) —
+    // the old `baseZ - (cine ? cine.zoom` regex went stale here and the gate
+    // has been red since; the mutant below was vacuous for the same reason.
+    ok(/Math\.max\(baseZ, fitZ\) - \(cine \? cine\.zoom : 0\)/.test(rsrc), 'finisher-cine gate: per-beat camera punch-in')
     ok(/poseFinisherBeat\(rig, cine\.kind, cine\.k\)/.test(rsrc), 'finisher-cine gate: loser scripted through the beats')
     ok(/export function poseFinisherBeat\(/.test(rsrc), 'finisher-cine gate: per-beat victim pose exists')
     ok(/finishCine = \{ beats: \(qcbf && qcbf\.beats\)/.test(gsrc), 'finisher-cine gate: cine starts on the finish event')
     ok(/finishCine\.fired !== i/.test(gsrc), 'finisher-cine gate: per-beat stepping')
     ok(/playSweep\(330, 70, 0\.32, 'sawtooth', 0\.17\)/.test(gsrc), 'finisher-cine gate: final-blow boom')
     ok(/cine\(\) \{/.test(gsrc) && /forceFinish\(\) \{/.test(gsrc), 'finisher-cine gate: dev hooks expose cine() and forceFinish()')
-    // mutant: kill the camera punch-in — the gate must fail
-    const mutR = rsrc.replace('baseZ - (cine ? cine.zoom : 0)', 'baseZ')
-    ok(!/baseZ - \(cine \? cine\.zoom/.test(mutR), 'mutant: dead camera punch-in fails the gate (harness bites)')
+    // mutant: kill the camera punch-in — the gate must fail (the replace target
+    // is the SHIPPED line; a stale target made this mutant vacuous since #10280)
+    const mutR = rsrc.replace('Math.max(baseZ, fitZ) - (cine ? cine.zoom : 0)', 'Math.max(baseZ, fitZ)')
+    ok(mutR !== rsrc && !/Math\.max\(baseZ, fitZ\) - \(cine \? cine\.zoom : 0\)/.test(mutR), 'mutant: dead camera punch-in fails the gate (harness bites)')
 }
 
 // ---- #1106 qcb counter gate ------------------------------------------------
