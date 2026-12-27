@@ -107,15 +107,25 @@ transcribed into source:
   teaching line outrank the chatter; the HUD carries the sky word anyway, so a
   yielded word loses nothing but the slot. britanniacheck's pin re-shaped to
   the law and `--mutate-toast-stomp` reddens it (1 FAIL, restored green).
-- **The in-canvas strips teach keys a phone does not have.** The gate menu's
-  footer reads 'arrows + SPACE choose · 1-8 jump · Z/Esc cancel' and the HUD's
-  right end reads 'C classic ? help' on every device — on glass the pad is a
-  D-PAD and one GATE face: no 1-8, no Z, no Esc, no C, no ?. Choosing a row is
-  a tap and dismissing is a tap outside the box (both work, both untaught on
-  the strip), and the classic-tiles comparison has no touch path at all. The
-  #9893/#10371/#11418 verb-lie class PRINCE OF PERSIA round 39 fixed by making
-  its strips speak the pad on touch; Britannia's should read the touch surface
-  the way PauseOverlay does.
+- **The in-canvas strips used to teach keys a phone does not have.** The gate
+  menu's footer read 'arrows + SPACE choose · 1-8 jump · Z/Esc cancel' and the
+  HUD's right end read 'C classic ? help' on every device — on glass the pad is
+  a D-PAD and one GATE face: no 1-8, no Z, no Esc, no C, no ?. Choosing a row
+  is a tap and dismissing is a tap outside the box (both worked, both untaught
+  on the strip). The #9893/#10371/#11418 verb-lie class PRINCE OF PERSIA round
+  39 fixed by making its strips speak the pad on touch. — **CLOSED by
+  #11744**: a module-level `IS_TOUCH` (DoubleDragon #7365's idiom,
+  `(pointer: coarse)` first so a touchscreen laptop with a keyboard keeps the
+  keyboard legend) swaps the strips for the pad's own verbs — the footer reads
+  'tap a gate to ride · tap away to stay' (the two gestures that really exist:
+  a row tap selects and rides, a tap outside the box cancels), the end screen
+  asks for a tap (any tap there calls `startGame()`), and the C/? strip stays
+  silent on glass, where those keys have no path at all — `helpW` still
+  measures the string, so the wind label keeps its right-edge offset and simply
+  takes the room. The classic-tiles comparison stays keyboard-only by design;
+  the strip no longer pretends otherwise. britanniacheck pins the detector,
+  both new legends, the touch footer's fit, and the gated strip; the desktop
+  strings are unchanged and still pinned.
 
 ## Rain shadow (#1135 polish)
 

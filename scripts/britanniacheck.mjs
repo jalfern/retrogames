@@ -1416,6 +1416,18 @@ ok(sprite('down', 1) === sprite('down', 1) && sprite('up', 2) === sprite('up', 2
         const longest = '  VIII — Shrine of Spirituality  [visited]'
         ok(longest.length * 10.2 <= g.w - 56, `longest gate row fits (${longest.length} chars ≈ ${(longest.length * 10.2) | 0}px)`)
     }
+    // #11744: the touch legends — the strips speak the pad on glass. Every
+    // pin can fail: delete a variant or the detector and the grep reddens.
+    ok(/const IS_TOUCH = typeof window !== 'undefined'/.test(src) && /'\(pointer: coarse\)'/.test(src),
+        'index.jsx: IS_TOUCH reads the pointer — coarse first, so a touchscreen laptop keeps the keyboard legend')
+    {
+        const touchFooter = 'tap a gate to ride · tap away to stay'
+        ok(src.includes(touchFooter), 'index.jsx: the touch footer names the two real gestures (a row tap rides, a tap away cancels)')
+        ok(touchFooter.length * 8.4 <= 520 - 56, `touch footer fits the 520px box (${touchFooter.length} chars ≈ ${(touchFooter.length * 8.4) | 0}px)`)
+        ok(src.includes('tap to walk the land again'), 'index.jsx: the end screen asks for a tap, not SPACE, on glass')
+        ok(/const helpMsg = IS_TOUCH \? '' : 'C classic · \? help'/.test(src) && /if \(helpMsg\) ctx\.fillText\(helpMsg/.test(src),
+            'index.jsx: the C/? strip draws only off touch, and helpW still measures it so the wind label keeps its offset')
+    }
 }
 
 // ---- shrines (#1876): the moongates land at named chapels ----
