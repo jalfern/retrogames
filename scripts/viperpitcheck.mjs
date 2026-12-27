@@ -577,7 +577,7 @@ if (MUT) {
     for (const [label, re] of audioGates) ok(re.test(gsrc), `audio gate: ${label}`)
     for (const fid of ['nyx', 'cinder', 'vess', 'riv']) ok(gsrc.includes(`fid === '${fid}'`), `finisher sting: ${fid} voice`)
     ok(gsrc.includes("playTone(82, 0.22, 'square', 0.12)"), 'finisher sting: krax voice')
-    for (const bed of ['viperAlley', 'viperFoundry', 'viperSubway']) ok(new RegExp(`${bed}: \\{`).test(asrc), `MUSIC bed ${bed} registered`)
+    for (const bed of ['viperAlley', 'viperFoundry', 'viperSubway', 'viperDocks', 'viperPit']) ok(new RegExp(`${bed}: \\{`).test(asrc), `MUSIC bed ${bed} registered`)
     // mutant: strip the whoosh + krax sting — the gate must fail
     const mutSrc = gsrc
         .replace("audioController.playSweep(160, 640, 0.16, 'sawtooth', 0.055)", '')
@@ -668,7 +668,7 @@ if (MUT) {
         ['train windows flash during the pass', /w\.material\.opacity = 0\.75 \+ 0\.25 \* Math\.sin\(Math\.PI \* k\)/],
     ]
     for (const [label, re] of stageGates) ok(re.test(rsrc), `stage-life gate: ${label}`)
-    ok(/fx\(\) \{/.test(gsrc) && /stage\(i\) \{ startFight\(i, 'cpu'\) \}/.test(gsrc), 'stage-life gate: dev hooks expose fx() and jump stages')
+    ok(/fx\(\) \{/.test(gsrc) && /stage\(i\) \{ startFight\(i, 'cpu', i\) \}/.test(gsrc), 'stage-life gate: dev hooks expose fx() and jump stages')
     ok(/stageFx\.sweep\.force = performance\.now\(\) \/ 1000/.test(gsrc), 'stage-life gate: sweep can be forced for the probe')
     // mutant: kill the molten pulse — the gate must fail
     const mutR = rsrc.replace('0.5 + 0.5 * Math.sin(tSec * 1.4)', '0.5')
@@ -700,6 +700,50 @@ if (MUT) {
     // mutant: kill the sway (breeze + kick) — the gate must fail
     const mutMid = rsrc.replace('Math.sin(tSec * 1.6 + it.phase) * it.base + kick * 0.12 * it.ampl', '0')
     ok(!/Math\.sin\(tSec \* 1\.6 \+ it\.phase\) \* it\.base/.test(mutMid), 'mutant: dead midground sway fails the gate (harness bites)')
+}
+
+// ---- #11853 the pit follows the ladder gate ----------------------------------------
+// The five-rung climb escalates spatially: every rung its own arena, no two
+// rungs share a pit, the boss his own namesake, and the rematch keeps it —
+// the arena is a pure function of the rung in the 1P climb. Data gates on
+// stages.js/fighters.js/AudioController.js, source gates on the wiring, the
+// engine-seed law (the arena never feeds a hash), and two mutants that must
+// bite. Part B walks the climb live through __viperPitTest.rung()/fx().
+{
+    const fs = await import('node:fs')
+    const { STAGES, LADDER_ARENAS } = await import(bust('../src/games/ViperPit/stages.js'))
+    const { LADDER } = await import(bust('../src/games/ViperPit/fighters.js'))
+    const { MUSIC } = await import(bust('../src/utils/AudioController.js'))
+    const gsrc = fs.readFileSync(path.join(HERE, '../src/games/ViperPit/index.jsx'), 'utf8')
+    // data law: one rung, one pit — the gap's own words
+    ok(LADDER_ARENAS.length === LADDER.length, `ladder law: one arena per rung (${LADDER_ARENAS.length} arenas, ${LADDER.length} rungs)`)
+    ok(new Set(LADDER_ARENAS).size === LADDER_ARENAS.length, 'ladder law: no two rungs share a pit')
+    ok(LADDER_ARENAS.every((id) => STAGES.some((s) => s.id === id)), 'ladder law: every rung arena exists in the stage list')
+    ok(STAGES.length === LADDER.length, `every rung has a pit of its own (${STAGES.length} pits, ${LADDER.length} rungs)`)
+    const boss = STAGES.find((s) => s.id === LADDER_ARENAS[LADDER_ARENAS.length - 1])
+    ok(!!boss && boss.id === 'pit' && boss.name === 'THE PIT', 'ladder law: the boss fights in his own namesake arena (THE PIT)')
+    // bed law: every pit carries its own ambient bed, same sparse 32-step shape
+    ok(STAGES.every((s) => MUSIC[s.bed] && MUSIC[s.bed].lead.length === 32 && MUSIC[s.bed].bass.length === 32 && MUSIC[s.bed].perc.length === 32),
+        'ladder law: every pit carries a bed (32-step lead/bass/perc)')
+    // wiring gates
+    const wireGates = [
+        ['the 1P climb reads its arena from the rung', /m === 'cpu' \? ladderArena\(ladderIdx\)/],
+        ['the rung map is the exported ladder order', /LADDER_ARENAS\[rung\]/],
+        ['the map fails open to the seed arena', /STAGES\.find\(\(s\) => s\.id === id\) \|\| STAGES\[Math\.abs\(rung\) % STAGES\.length\]/],
+        ['netplay + local keep the seed arena', /STAGES\[sd % STAGES\.length\]/],
+        ['the DEV hook names the stage explicitly', /stage\(i\) \{ startFight\(i, 'cpu', i\) \}/],
+        ['the rung hook jumps the climb', /rung\(n\) \{/],
+        ['a harness reset restarts the climb', /ladderIdx = 0 \/\/ #11853/],
+        ['a new fight never inherits an armed card', /continueAt = 0; continueUntil = 0; continueBeep = -1 \/\/ #11853/],
+        ['attract keeps cycling pits by seed', /STAGES\[seedCounter % STAGES\.length\]/],
+        ['the engine is seeded by sd alone — the arena never feeds a hash', /createMatch\(\{ seed: sd/],
+    ]
+    for (const [label, re] of wireGates) ok(re.test(gsrc), `ladder-arena gate: ${label}`)
+    // mutants that must bite
+    const mutSeed = gsrc.replace("m === 'cpu' ? ladderArena(ladderIdx)", 'STAGES[sd % STAGES.length]')
+    ok(!/m === 'cpu' \? ladderArena\(ladderIdx\)/.test(mutSeed), 'mutant: a seed-picked arena in the climb fails the gate (harness bites)')
+    const mutShare = LADDER_ARENAS.map((id, i) => (i === 3 ? LADDER_ARENAS[0] : id))
+    ok(new Set(mutShare).size !== mutShare.length, 'mutant: two rungs sharing one pit fails the one-rung-one-pit law (harness bites)')
 }
 
 // ---- #1106 finisher cinematic gate ------------------------------------------------
@@ -1476,7 +1520,7 @@ if (!MUT) {
     ok(shots.length > 5000, 'attract renders a rich frame (non-trivial canvas)')
 
     const attractSt = await page.evaluate(() => window.__viperPitTest.state)
-    ok(attractSt && attractSt.bed && /^viper(Alley|Foundry|Subway)$/.test(attractSt.bed), `attract runs the stage's ambient bed (${attractSt && attractSt.bed})`)
+    ok(attractSt && attractSt.bed && /^viper(Alley|Foundry|Subway|Docks|Pit)$/.test(attractSt.bed), `attract runs the stage's ambient bed (${attractSt && attractSt.bed})`)
 
     await page.keyboard.press('Digit1')
     await page.waitForTimeout(200)
@@ -1809,7 +1853,7 @@ if (!MUT) {
                 return f && f.id === want && window.__viperPitTest.state && window.__viperPitTest.state.phase !== 'intro'
             }, id, { timeout: 20000 })
         }
-        for (const [i, id] of [[0, 'alley'], [1, 'foundry'], [2, 'subway']]) {
+        for (const [i, id] of [[0, 'alley'], [1, 'foundry'], [2, 'subway'], [3, 'docks'], [4, 'pit']]) {
             await toStage(i, id)
             const f1 = await page.evaluate(() => window.__viperPitTest.fx())
             ok(f1 && f1.mid >= 3, `${id} midground layer present (${f1 && f1.mid} props)`)
@@ -2250,6 +2294,59 @@ if (!MUT) {
             `a loss with zero continues left never shows the card — straight to GAME OVER (budget ${ls5.left})`)
         await page.keyboard.press('Space')
         await page.waitForFunction(() => window.__viperPitTest.lossStakes().screen === 'select', null, { timeout: 5000 })
+    }
+
+    // #11853 — the climb's arena law, live: rung 1 opens in the alley, a real
+    // match win escalates the climb to rung 2's own pit, the continue keeps the
+    // rematch on the same pit, and the deep rungs carry the docks and the
+    // boss's namesake cage — all read off fx().id + the bed, on a fresh run.
+    {
+        await page.reload({ waitUntil: 'networkidle' })
+        await page.waitForFunction(() => document.querySelector('canvas[data-viperpit-stage]') && window.__viperPitTest, null, { timeout: 15000 })
+        await page.keyboard.press('Digit1') // attract -> select
+        await page.waitForTimeout(250)
+        await page.keyboard.press('Space') // pick -> ladder rung 1
+        await page.waitForFunction(() => window.__viperPitTest.state && window.__viperPitTest.state.phase === 'fight', null, { timeout: 12000 })
+        const at = async () => {
+            const f = await page.evaluate(() => window.__viperPitTest.fx())
+            const s = await page.evaluate(() => window.__viperPitTest.state)
+            return { id: f && f.id, bed: s && s.bed }
+        }
+        const a0 = await at()
+        ok(a0.id === 'alley' && a0.bed === 'viperAlley', `rung 1 opens in the alley (${a0.id}, bed ${a0.bed})`)
+        // win the match for real — the climb must escalate spatially
+        let cst = await page.evaluate(() => window.__viperPitTest.state)
+        let cguard = 0
+        while (cguard++ < 8 && cst.wins[0] < 2 && cst.phase !== 'done') {
+            await page.evaluate(() => window.__viperPitTest.koP2())
+            await page.waitForTimeout(3300)
+            cst = await page.evaluate(() => window.__viperPitTest.state)
+        }
+        ok(cst.wins[0] >= 2 || cst.phase === 'done', `the rung-1 match is won for real (wins ${cst.wins.join('-')})`)
+        // the verdict beat plays, then the next rung's fight starts (retryTimer ~2.6s)
+        await page.waitForFunction(() => window.__viperPitTest.fx() && window.__viperPitTest.fx().id === 'subway', null, { timeout: 15000 })
+        await page.waitForFunction(() => window.__viperPitTest.state && window.__viperPitTest.state.phase === 'fight', null, { timeout: 12000 })
+        const a1 = await at()
+        ok(a1.id === 'subway' && a1.bed === 'viperSubway', `the win escalated the climb to rung 2's own pit (${a1.id}, bed ${a1.bed})`)
+        // lose on purpose; the continue must keep the rematch on the same pit
+        await page.evaluate(() => window.__viperPitTest.setContinues(2))
+        ok(await loseMatch(page), 'the rung-2 match ends on a loss')
+        await page.waitForFunction(() => window.__viperPitTest.lossStakes().pending, null, { timeout: 6000 })
+        await page.keyboard.press('KeyZ') // any key = insert the continue
+        await page.waitForFunction(() => { const s = window.__viperPitTest.lossStakes(); return !s.pending && s.phase !== 'done' }, null, { timeout: 6000 })
+        const a2 = await at()
+        ok(a2.id === 'subway' && a2.bed === 'viperSubway', `the continue resumed the SAME rung on the SAME pit (${a2.id})`)
+        // the deep rungs: RIV's docks, and KRAX in his own namesake cage
+        await page.evaluate(() => window.__viperPitTest.rung(3))
+        await page.waitForFunction(() => window.__viperPitTest.fx() && window.__viperPitTest.fx().id === 'docks', null, { timeout: 15000 })
+        await page.waitForFunction(() => window.__viperPitTest.state && window.__viperPitTest.state.phase === 'fight', null, { timeout: 12000 })
+        const a3 = await at()
+        ok(a3.id === 'docks' && a3.bed === 'viperDocks', `rung 4 fights the docks (${a3.id}, bed ${a3.bed})`)
+        await page.evaluate(() => window.__viperPitTest.rung(4))
+        await page.waitForFunction(() => window.__viperPitTest.fx() && window.__viperPitTest.fx().id === 'pit', null, { timeout: 15000 })
+        await page.waitForFunction(() => window.__viperPitTest.state && window.__viperPitTest.state.phase === 'fight', null, { timeout: 12000 })
+        const a4 = await at()
+        ok(a4.id === 'pit' && a4.bed === 'viperPit', `the boss rung carries THE PIT — the game's namesake (${a4.id}, bed ${a4.bed})`)
     }
 
     // #11804 scout r41 — the glass pad keeps the heavy verbs: on a real phone
