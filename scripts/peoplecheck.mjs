@@ -1887,6 +1887,14 @@ section('GO-SAY (#2683)')   // choose WHICH two share the ring — a far tap wal
         g.people[1].r = 6; g.people[1].c = 6
         g.people[0].path = null; g.people[1].path = null
         g.people[0].goal = null; g.people[1].goal = null
+        // #11763 (scout 38 free will): the commute branch now runs in play, and
+        // the x8 work clock (advance: anyWork ? 8 : 1) races the hour past 19:00
+        // inside these short budgets — Fern leaves and the lot re-phases under a
+        // law that was grounded on the x1 clock. Retire the commute so every
+        // far-tap scenario keeps its grounding; the laws under test (promise,
+        // court, chase) never needed the work clock.
+        g.people[0].workedToday = true
+        g.people[1].workedToday = true
         g.cmdCd = 0; g.holdT = -1; g.courtPick = null; g.grudge = 0; g.spatCd = 0
         g.visitor = { name: 'Fern', r: fr, c: fc, x: tileX(fc) + TILE / 2, y: tileY(fr) + TILE / 2, path: null, state: 'hang', t: 5, hue: '#4fae5f', face: 1, walkPhase: 0, chatT: 0, hangUntil: 9999, metCat: false }
         return g
@@ -2023,7 +2031,10 @@ section('GO-SAY (#2683)')   // choose WHICH two share the ring — a far tap wal
         g6.people[0].r = 12; g6.people[0].c = 5; g6.people[0].path = null   // Fern keeps slipping — the walker never closes
         advance(g6, DT)
         evs6.push(...drain(g6))
-        if (g6.people[0].goal) { triesSeen = Math.max(triesSeen, g6.people[0].goal.tries); if (g6.people[0].path && g6.people[0].path.length) repathed = true }
+        // #11763: count the chase on the GOSAY goal only — after the errand
+        // folds, free will hands the resident a use goal (no .tries), and
+        // reading it here poisoned the counter with NaN.
+        if (g6.people[0].goal && g6.people[0].goal.kind === 'gosay') { triesSeen = Math.max(triesSeen, g6.people[0].goal.tries); if (g6.people[0].path && g6.people[0].path.length) repathed = true }
     }
     check('a slipping target is chased with fresh paths — and the chase is bounded',
         repathed && triesSeen === GO_SAY_CHASE && g6.people[0].goal === null
