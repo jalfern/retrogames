@@ -27,6 +27,10 @@ const CYAN = '#8ef6ff'
 const MAGENTA = '#ff3b6b'
 const CAR_COLORS = ['#ffb03a', '#ff3b6b', '#9d7bff']
 
+// render-only lag for the trailing scarf (#11879): chases the lean slowly and
+// settles after it ends — never part of the sim state, purely a draw memory
+let scarfLag = 0
+
 // stars are decoration — fixed positions, never part of the sim state
 function starField() {
     let a = 0x51ed270b
@@ -407,6 +411,11 @@ function drawBike(ctx, s, tick, squat = 0) {
     ctx.lineTo(pose.half + sh, pose.top - 4 * tb + load * 1.5)
     ctx.lineTo(11, 2)
     ctx.closePath(); ctx.fill()
+    // rim light (#11879): the tarmac is the same value as the jacket — a thin
+    // cyan edge keeps the rider's silhouette off the road it stands on
+    ctx.strokeStyle = 'rgba(142,246,255,0.5)'
+    ctx.lineWidth = 1
+    ctx.stroke()
     // spine stripe
     ctx.strokeStyle = CYAN
     ctx.lineWidth = 2
@@ -432,6 +441,30 @@ function drawBike(ctx, s, tick, squat = 0) {
         ctx.fillStyle = CYAN
         ctx.fillRect(ex - 1, ey - 1, 2, 2) // elbow mark — the load frame's landmark
     }
+    // trailing scarf (#11879, ART.md Rule 2's trail clause): magenta heat
+    // against the violet dusk. It swings to the outside of the lean, lifts and
+    // flutters with speed, hangs when the speed drops, flails mid-wipeout —
+    // and scarfLag settles it back after the lean ends.
+    scarfLag += (s.lean - scarfLag) * 0.07
+    const sax = sh * 0.9, say = pose.top + 3
+    const swing = -scarfLag * 3.6
+    const lift = 0.6 + grip * 2.4
+    let spx = sax, spy = say
+    for (let i = 1; i <= 6; i++) {
+        const flut = Math.sin(tick * 0.42 + i * 0.85) * (0.6 + grip * 1.8 + tb * 3) * i * 0.3
+        const nx = spx + swing + flut
+        const ny = spy + (3.4 - lift) + Math.cos(tick * 0.5 + i * 1.1) * grip * 1.3 + grip * 0.5
+        ctx.lineCap = 'round'
+        ctx.strokeStyle = 'rgba(13,5,23,0.85)'
+        ctx.lineWidth = 6.5 - i * 0.8
+        ctx.beginPath(); ctx.moveTo(spx, spy); ctx.lineTo(nx, ny); ctx.stroke()
+        ctx.strokeStyle = MAGENTA
+        ctx.lineWidth = 4.5 - i * 0.6
+        ctx.beginPath(); ctx.moveTo(spx, spy); ctx.lineTo(nx, ny); ctx.stroke()
+        spx = nx; spy = ny
+    }
+    ctx.fillStyle = INK
+    ctx.fillRect(spx - 1.5, spy - 1.5, 3, 3) // the tail tip
     // helmet — drops with the tuck, tips toward the inside under load
     const hxm = sh * 1.2 + side * load * 2
     const hym = pose.helm - 3 * tb + load * 1.5
