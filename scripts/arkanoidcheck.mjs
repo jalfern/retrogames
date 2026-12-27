@@ -140,6 +140,35 @@ ok(allZeroDeaths, 'pilot wins with ZERO deaths on every seed')
 ok(ledgerOk, 'boss ledger is exactly 15 eyes across 3 phases')
 ok(allDeterministic, 'same seed twice -> identical hash + receipts')
 
+// ------------------------------------------------- laser bites the wall ----
+// #12042 scout round 2: the cabinet's L destroys every brick but gold. A
+// hand-placed board of one normal, one silver, one gold and one carrier lets
+// the whole law be read off four bolts: kill, chip, clank, drop.
+console.log('laser vs bricks (#12042 scout round 2)')
+{
+    const { makeGame, step, CFG } = await freshSim()
+    const gs = makeGame(0)
+    gs.balls = []
+    gs.bricks = [
+        { id: 0, col: 0, row: 0, x: 40, y: 100, kind: 'normal', hp: 1, alive: true, capsule: null },
+        { id: 1, col: 1, row: 0, x: 56, y: 100, kind: 'silver', hp: 3, alive: true, capsule: null },
+        { id: 2, col: 2, row: 0, x: 72, y: 100, kind: 'gold', hp: 1, alive: true, capsule: null },
+        { id: 3, col: 3, row: 0, x: 88, y: 100, kind: 'normal', hp: 1, alive: true, capsule: 'L' },
+    ]
+    gs.power.laser = 1
+    gs.laserCd = 0
+    gs.lasers = [48, 64, 80, 96].map((x) => ({ x, y: 150 }))
+    const score0 = gs.score
+    for (let i = 0; i < 14 && gs.lasers.length; i++) step(gs, { l: false, r: false, fire: false })
+    ok(gs.bricks[0].alive === false, 'a bolt kills a normal brick in one contact', `alive=${gs.bricks[0].alive}`)
+    ok(gs.score === score0 + 2 * CFG.roundScores[0], 'the two kills pay the round brick score', `score=${gs.score - score0}`)
+    ok(gs.bricks[1].hp === 2 && gs.bricks[1].alive, 'a bolt chips silver on the ball ledger (3 -> 2)', `hp=${gs.bricks[1].hp}`)
+    ok(gs.bricks[2].alive === true, 'gold stops the bolt unharmed', `alive=${gs.bricks[2].alive}`)
+    ok(gs.bricks[3].alive === false && gs.capsules.some((c) => c.kind === 'L'), 'a laser-killed carrier still drops its capsule', JSON.stringify(gs.capsules.map((c) => c.kind)))
+    ok(gs.lasers.length === 0, 'every bolt dies on its first contact', `left=${gs.lasers.length}`)
+    ok(gs.events.some((e) => e.type === 'goldHit') && gs.events.some((e) => e.type === 'silverHit'), 'the clank and the chip both answer in events')
+}
+
 // --------------------------------------------------------------- 1UP promise ----
 console.log('1UP promise (#7741)')
 {
@@ -382,6 +411,8 @@ if (process.argv.includes('--mutate')) {
         ['capsules never drop', [{ from: 'gs.capsules.push({', to: 'if (false) gs.capsules.push({' }]],
         ['oneUp never pays', [{ from: 'if (gs.lives < CFG.maxLives) gs.lives++', to: 'if (false && gs.lives < CFG.maxLives) gs.lives++' }]],
         ['the handoff ends the game instead of seating P2 (#7877)', [{ from: 'if (gs.mode === 2 && gs.seat === 0) {', to: 'if (false) {' }]],
+        ['lasers ignore the wall (#12042)', [{ from: 'if (!hitRect(l.x, l.y, 1.5, br.x, br.y, CFG.colW, CFG.rowH)) continue', to: 'if (true) continue' }]],
+        ['laser bolts pass through silver (#12042)', [{ from: "if (br.hp > 0) { gs.events.push({ type: 'silverHit', x: br.x, y: br.y }); l.y = -99; break }", to: "if (br.hp > 0) { gs.events.push({ type: 'silverHit', x: br.x, y: br.y }); break }" }]],
     ]
     for (const [name, swaps] of mutants) {
         let src = original

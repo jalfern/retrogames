@@ -11,6 +11,9 @@
 //   - every capsule type ships exactly once across the game (rounds.js).
 //   - BREAK advances the round and salvages (pays out) what remains.
 //   - DOH answers only to its eyes: 3 + 5 + 7 hits, head reflects unharmed.
+//   - lasers bite the wall (#12042): a bolt kills any brick but gold, chips
+//     silver on the ball's own hp ledger and dies on gold — the fortresses
+//     stay fortresses, the capsule finally has a reason to exist.
 
 import { ROUNDS, COLS } from './rounds.js'
 
@@ -484,6 +487,32 @@ export function step(gs, inp) {
         if (e.state === 'dead') continue
         for (const l of gs.lasers) {
             if ((l.x - e.x) ** 2 + (l.y - e.y) ** 2 <= 8 * 8) { killEnemy(gs, e); l.y = -99; break }
+        }
+    }
+    // ---- lasers bite the wall (#12042 scout round 2): the cabinet's L arms
+    // twins that destroy every brick but gold — a bolt dies on its first
+    // contact, silver chips on the ball's own ledger (hp, then the brick
+    // event), gold clanks and stops the bolt so the fortresses stay fortresses
+    for (const l of gs.lasers) {
+        if (l.y <= -50) continue
+        for (const br of gs.bricks) {
+            if (!br.alive) continue
+            if (!hitRect(l.x, l.y, 1.5, br.x, br.y, CFG.colW, CFG.rowH)) continue
+            if (br.kind === 'gold') {
+                gs.events.push({ type: 'goldHit', x: br.x, y: br.y })
+                l.y = -99
+                break
+            }
+            br.hp--
+            if (br.hp > 0) { gs.events.push({ type: 'silverHit', x: br.x, y: br.y }); l.y = -99; break }
+            br.alive = false
+            addScore(gs, { type: 'brick', value: CFG.roundScores[gs.round] * (br.kind === 'silver' ? 3 : 1), kind: br.kind, x: br.x + CFG.colW / 2, y: br.y + CFG.rowH / 2 })
+            if (br.capsule) {
+                gs.capsules.push({ x: br.x + CFG.colW / 2, y: br.y + CFG.rowH, kind: br.capsule })
+                gs.events.push({ type: 'capsuleDrop', kind: br.capsule })
+            }
+            l.y = -99
+            break
         }
     }
     gs.lasers = gs.lasers.filter((l) => l.y > -50)
