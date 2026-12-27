@@ -1265,12 +1265,18 @@ const AdventureGame = () => {
                     </div>
                 )}
                 {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button.
-                    #4586 — watch-in-flow: the hint + pill ride a flex column at the
-                    bottom edge of the container (pb-24 clearance below the pad zone);
-                    a flow sibling cannot cross the canvas copy at any viewport, and the
-                    canvas copy (attract.js) ends at 0.71h so it clears the stack. */}
+                    #4586 — watch-in-flow: the hint + pill ride a flex column in the
+                    band attract.js reserves for them (0.72h -> 0.86h, #7548 look law),
+                    anchored at 24% of the container like the house pattern (DigDug).
+                    #11957 gap 1: the old bottom-edge anchor (pb-24) landed the pill IN
+                    the pad zone — at viewports where the container reaches the screen
+                    bottom the fixed pad type chip (#4323) rides up under it and the
+                    WATCH pill swallowed the chip label, and on short containers the
+                    stack crowded the canvas PRESS line at 0.66h. The 24% anchor keeps
+                    the stack inside its reserved band: clear of PRESS above, clear of
+                    the chip/pad zone below, at every viewport. */}
                 {uiMode === 'attract' && !paused
-                && <div className="absolute inset-0 z-[70] flex flex-col items-center justify-end gap-2 pointer-events-none pb-24">
+                && <div className="absolute inset-x-0 bottom-[24%] z-[70] flex flex-col items-center gap-2 pointer-events-none">
                         {/* #4586 watch-in-flow — pill rides the hint stack */}
                         <span className="text-emerald-200/70 font-mono text-[11px] tracking-widest">{WATCH_ATTRACT_HINT}</span>
                         <AttractWatchButton />
