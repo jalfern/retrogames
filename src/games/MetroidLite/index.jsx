@@ -437,6 +437,26 @@ const MetroidGame = () => {
                     const sx = starScreenX(li, k, c.x)
                     if (sx >= VIEW_W) continue
                     const s = starWorld(li, k)
+                    // #11927 rung-7 collar: the rim dots were stars whose whole
+                    // honest box (metroidplay's ±3,±2 exclusion) sat in the air
+                    // gap above a cap — tiles never hid them, yet they clung to
+                    // the rock edge. Skip a star when a non-air tile sits in its
+                    // box grown 1 px each side (±4,±3), the same screen→world→
+                    // tile mapping the probe's mx() uses. (A 2 px ±5,±4 collar
+                    // was tried first: it skipped the layer-2 pinned star whose
+                    // ceiling row sits 4 px above, dropping byLayer[2] to 0 —
+                    // metroidplay 28/29; the 1 px growth is the largest that
+                    // keeps every layer's hall candidate alive.) No prediction
+                    // moves (y factors untouched); this DOES diverge from
+                    // metroidplay's exclusion set, so `npm run metroidplay`
+                    // gates the merge.
+                    const gx0 = Math.floor((c.x + sx - 4) / TS), gx1 = Math.floor((c.x + sx + 4) / TS)
+                    const gy0 = Math.floor((c.y + s.y - 3) / TS), gy1 = Math.floor((c.y + s.y + 3) / TS)
+                    let near = false
+                    for (let tx = gx0; tx <= gx1 && !near; tx++)
+                        for (let ty = gy0; ty <= gy1; ty++)
+                            if (tileAt(gs.world.grid, tx, ty) !== EMPTY) near = true
+                    if (near) continue
                     const tw = 0.7 + 0.3 * Math.sin(gs.tick / 20 + k * 2 + li)
                     ctx.globalAlpha = (0.65 + li * 0.15) * tw
                     ctx.fillRect(Math.floor(sx), s.y, Math.max(2, li + 1), Math.max(2, li + 1))
