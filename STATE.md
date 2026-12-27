@@ -58,14 +58,17 @@ https://jalfern.com/retrogames/floor-boss.
 The PR touches `src/games/FloorBoss/**` — the game tree counts. Lane c's
 game-merge standing intact.
 
-## The board at wrap (folded from lane b's parked report + this session)
+## The board at wrap (folded from lane b's parked report, lane d's wrap, and this session)
 
 - #11897 (phantom receipts) — CLOSED by #11904; FLOOR BOSS parses to 0 open
   gaps, so the picker no longer fires on the game.
 - Lane a wrapped: R-TYPE scout round 39 (#11875) — found 0, recorded; PR
   #11896 merged 2990cce. Lane b wrapped: VIPER PIT champion payoff (#11872,
-  PR #11883 → aff7d7d). Skyhook-salvage sea art (#11906 → d542c47) merged
-  mid-session on another lane.
+  PR #11883 → aff7d7d). Lane d wrapped: Comet Drift HD race-start call
+  collision (#11903, PR #11911 → 6b8102f). Mid-session art merges on other
+  lanes: skyhook-salvage sea detail (#11906 → d542c47), tidal-rush crest-ring
+  breaker (#11905 → 0301a1c), boulder-dash joint-aware masonry (#11914 →
+  e21c6b2).
 - QA polish queue (#11633 TOYBOX GP, #11245 ZELDA, #9065 GRIND CITY)
   held/paused per settled.json. GRIND CITY viaduct #11757: waiting on the
   seat's validating re-fire. #11167 parked per Jon's word. #8624 (COMET DRIFT
@@ -86,6 +89,9 @@ before the Triforce counts?; lane:qa; deadline 2026-12-28).
 
 Fold check at wrap: `statepark read` answered lane b's parked report
 (13:34:51Z — VIPER PIT payoff, already merged); its standing waiting-jon
-links folded above, nothing newer.
+links folded above, nothing newer. Lane d's wrap (6a7ac22) landed mid-wrap
+and conflicted on STATE.md — resolved by folding its board state and open
+questions here (its fold check had already read this report's park at
+14:10:02Z; nothing newer than the standing links on either side).
 
 DEPTH: lane=c work=#11893 peak=216894 compactions=1

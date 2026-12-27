@@ -11,7 +11,9 @@ toward the deep galleries.
   #a4682e lips) on a near-black cave, white-stone steel frame; light from the
   shaft above, washing out toward the bottom row.
 - **The one thing that gets real care:** the cut-block lattice — the dark
-  bed / lit lip pair on every interior soil edge. It is the cave's silhouette.
+  bed / lit lip pair on every interior soil edge, each seam hash-irregular
+  (weight, 1px offset, occasional worn gap) so the joints read hand-cut
+  (#11910). It is the cave's silhouette.
 - **What it must not look like:** DIG DUG (a flat speckled brown field — here
   every block wears its own bed and lip, so the field reads as masonry, not
   wallpaper) and CENTIPEDE (neon-on-black glow — here the only glow is the

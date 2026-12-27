@@ -42,6 +42,7 @@ const MUTATE_LINKREAD = args.includes('--mutate-linkread')
 const MUTATE_CWALL = args.includes('--mutate-cwall')
 const MUTATE_CALL = args.includes('--mutate-call')
 const MUTATE_GO = args.includes('--mutate-go')
+const MUTATE_DEFENDGO = args.includes('--mutate-defendgo')
 const MUTATE_FINAL = args.includes('--mutate-final')
 const MUTATE_SEAT = args.includes('--mutate-seat')
 const MUTATE_SEATAIM = args.includes('--mutate-seataim')
@@ -188,6 +189,25 @@ if (MUTATE_TRACKCULL) {
         if (trackcullmutat) {
             pull(SHARD)
             console.log('  ..    trackcull mutation restored')
+        }
+    })
+}
+// #11903: the race-start call collision — kill the GO-flash gate on the
+// defend tell and the source pin MUST report a FAIL (the pre-fix build WAS
+// this mutant: the start pack always sits inside the defend window, so an
+// ungated tell overprinted the 52 px GO! on every race's first 40 ticks).
+const DEFENDGO_L = 'if (racing && !goDrawn) {'
+let defendgomutat = false
+if (MUTATE_DEFENDGO) {
+    const dsrc = readFileSync(SHARD, 'utf8')
+    if (!dsrc.includes(DEFENDGO_L)) { console.error('MUTATE_DEFENDGO: defend gate line not found — probing stale code.'); process.exit(2) }
+    plant(SHARD, dsrc.replace(DEFENDGO_L, 'if (racing) {'))
+    defendgomutat = true
+    console.log('  ..    mutated: the GO-flash gate on the defend tell is dead — the #11903 pin MUST report a FAIL')
+    process.on('exit', () => {
+        if (defendgomutat) {
+            pull(SHARD)
+            console.log('  ..    defendgo mutation restored')
         }
     })
 }
@@ -2368,6 +2388,23 @@ console.log('attract-clean HUD (#8047 — the title rides a clean demo race):')
     const iPos = jsx.indexOf('const POSR = { x: 2 * u')
     ok(iGate > 0 && iLayout > 0 && iWipe > 0 && iPos > 0 && iLayout < iWipe && iWipe < iGate && iGate < iPos,
         'the gate rides after the layout + wipe and before the first panel — hudRects cannot drift and the wipe keeps running on attract (#7910/#7683 laws)')
+}
+
+// #11903: the race-start call collision — the GO!/count flash owns the screen
+// centre while it flashes, and the start pack ALWAYS sits inside the defend
+// window (60-460 px), so the ungated tell used to fire on tick 0 of every
+// race and overprint the 52 px GO!. One message at a time, the stacking
+// law's own: the tell waits for the flash to clear.
+console.log('race-start call collision (#11903 — one message at a time at the flag):')
+{
+    const jsx = readFileSync(SHARD, 'utf8')
+    const GATE = 'if (racing && !goDrawn) {'
+    ok(jsx.includes(GATE), 'the defend tell waits for the GO!/count flash to clear — an ungated tell overprinted the 52 px GO! on every race start (the start pack is always inside the defend window)')
+    const iGate = jsx.indexOf(GATE)
+    const iGo = jsx.indexOf("goDrawn = goWanted && st.screen === 'race'")
+    const iDef = jsx.indexOf('hctx.fillText(`${defendName} DEFENDS THE INSIDE`')
+    ok(iGo > 0 && iGate > iGo && iDef > iGate,
+        'the gate rides after the GO call is computed and guards the tell\'s own draw — the panel still names the live state from tick 40 on')
 }
 
 // #8059: the course-name HUD law — the GP twin draws COURSE.short under its
