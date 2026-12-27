@@ -87,6 +87,10 @@ r.check('opens on attract', (await st()).mode === 'attract')
 await page.keyboard.press('Space')
 await defuseConsent(page)
 r.check('real Space clocks in (attract → play)', await waitMode('play'))
+// #11821 item 2: the portrait board camera is a phone-class law — at this
+// desktop viewport the full-board paint stays untouched (byte-identical claim)
+r.check('the board camera stays off at a desktop viewport (full-board paint untouched)',
+    (await page.evaluate(() => window.__floorbossTest.view().on)) === false)
 
 // ---- real keys move the cursor + clicks land ----
 {

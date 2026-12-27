@@ -364,6 +364,31 @@ measured eight full autopilot shifts for breakdown and jam frequency.
   content legs, honest empty state, pointer-free, a canvas tap under the rail
   still moves the cursor, desktop hidden; the mutant (activation off) dies
   three of its gates.
+- **The portrait board itself was a 0.49x strip (#11821 item 2, measured).**
+  **CLOSED this round:** the rail mirrored the NUMBERS; the FLOOR still read at
+  ~12.7 CSS px a tile on a phone — bots a dot, racks a ghost. The fix is a
+  **portrait board camera**: on a phone-class viewport (<520 CSS px of canvas)
+  the board window keeps its canvas-space frame (hazard stripes, HUD band, order
+  rail, footer never move) and inside it the world draws at 1.5x, centred on the
+  cursor and clamped to the board — a tile reads ~19.5 CSS px and the first-night
+  lesson plate rides the window (undo the camera for its block only) instead of
+  clipping away mid-board. Renderer-only: no sim write, no hash, no banked row.
+  The tap law holds: a board tap inverse-maps through the SAME camera before it
+  applies or banks, so the banked 0..1 pointer stays world canvas space and
+  dataset replay lands on the cell the thumb hit (taps.js law, #1712/#2966); a
+  thumb tap teleports the cursor, which is also the pan control. Desktop and
+  landscape: camera off, every paint byte-identical. Proof: `floorbossrailcheck`
+  — camera live at 1.5x on a phone viewport, a board tap lands on the cell the
+  inverse-map names, the banked pointer stays world canvas space, camera off on
+  desktop; `floorbossplay` pins camera-off at a desktop viewport.
+- **The chip prices were canvas-only on a phone (#11821 item 3).**
+  **CLOSED this round:** the rail mirrored the HUD but not the price band, so
+  what a build costs meant squinting at sub-5 px chips. The rail now carries a
+  read-only price row — AUTO / RACK $60 / BOT $150, the chip strings with the
+  chips' own active law (amber when armed, the chip's colour when not). The chips
+  themselves stay canvas taps at their taps.js rects; the rail stays
+  `pointer-events: none`. Proof: `floorbossrailcheck` — the row mirrors the chip
+  strings, arms amber from a real canvas chip tap, BOT keeps its own colour.
 - **A negative till reads as "0-24" (scout r1).** **CLOSED this round:**
   `String(gs.score).padStart(4, '0')` zero-fills the sign, so once spending
   outran earnings (observed at −24 on the fired sheet's own HUD) the
