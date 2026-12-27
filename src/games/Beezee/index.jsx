@@ -322,7 +322,12 @@ const BeeGame = () => {
         // and QA probes see the same meadow every load. Density skews toward the
         // hive — bees loiter near home, and that is where the frame is busiest.
         const tuftRng = (() => { let s = 0x8BE7EE; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 } })()
-        const TUFTS = 560
+        // #11675 art pass: 560 clumps over ~29k m2 left the flight band a bare
+        // mown lawn — the look page's "knee-height summer meadow" needs volume
+        // where the player actually flies. Density more than doubles and the
+        // clumps grow to knee height with a wider tilt spread, so the field
+        // reads as grass of many heights leaning in patches, not one stamp.
+        const TUFTS = 1250
         const tuftGeo = keep(new THREE.PlaneGeometry(0.52, 0.44).translate(0, 0.22, 0))
         const tTex = keep(tuftTex())
         // #8499 fix #1: vertical quads catch little of the overhead sun, so the
@@ -342,7 +347,7 @@ const BeeGame = () => {
                 const r = tuftRng() < 0.42 ? tuftRng() * 22 : 8 + tuftRng() * (CFG.radius + 10)
                 const a = tuftRng() * Math.PI * 2
                 pos.set(Math.cos(a) * r, 0, Math.sin(a) * r)
-                const s = 0.6 + tuftRng() * 1.15
+                const s = 0.7 + tuftRng() * 1.3
                 const yaw = tuftRng() * Math.PI
                 const v = 0.82 + tuftRng() * 0.36
                 // #8499 fix #1: tint follows the ground mottle — dry patches grow
@@ -350,9 +355,9 @@ const BeeGame = () => {
                 // wider so clumps read as grass of many heights, not one stamp.
                 const mt = mottle(pos.x, pos.z)
                 for (let k = 0; k < 2; k++) {
-                    e.set((tuftRng() - 0.5) * 0.24, yaw + k * Math.PI / 2, (tuftRng() - 0.5) * 0.24)
+                    e.set((tuftRng() - 0.5) * 0.34, yaw + k * Math.PI / 2, (tuftRng() - 0.5) * 0.34)
                     q.setFromEuler(e)
-                    scl.set(s, s * (0.8 + tuftRng() * 0.5), s)
+                    scl.set(s, s * (1.15 + tuftRng() * 0.75), s)
                     m.compose(pos, q, scl)
                     tufts.setMatrixAt(i * 2 + k, m)
                     tufts.setColorAt(i * 2 + k, col.setRGB(v * (0.9 + mt * 0.34), v * (1.02 + mt * 0.06), v * (0.95 - mt * 0.3)))
