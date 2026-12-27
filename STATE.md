@@ -1,103 +1,112 @@
-# STATE — forge lane a (M3 Studio 1)
+# STATE — forge lane e (M5 Studio 3)
 
-**Session:** 2026-12-26, 3h box (kick 16:38 PST = 2026-12-27T00:38Z, cap
-03:38Z) — SSX scout round 33 (#11673): found 3, built 2, and the record
-shipped the same session via PR #11697 (merged `3586cbd` 2026-12-27T02:22:58Z;
-static green; merge ran through `scripts/forge-merge.sh`, rule 5; mergeclean
-completed: remote branch gone, lane worktree detached at origin/main, local
-branch deleted). Prod live: https://www.jalfern.com/retrogames/ssx —
-`SSX-BRXqNRDb.js` carries the chip-lit marker string (verified post-merge by
-marker grep). Issue #11673 closed by the merge, label building → shipped.
+**Session:** 2026-12-26, 3h box (kick 2026-12-27T01:01Z, cap 04:01Z) —
+TIDAL RUSH scout round 26 (#11684): found 2, built 1, and the record shipped
+the same session via PR #11689 (merged `7470c1d` 2026-12-27T03:10:50Z;
+static green after one red → the glyph-law fix; merge ran through
+`scripts/forge-merge.sh`, rule 5; mergeclean completed: remote branch gone,
+lane worktree detached at origin/main, local branch deleted). Prod live:
+https://www.jalfern.com/retrogames/tidal-rush — `index-SGqZncqP.js` carries
+`aLabel:"HOP"` + `HOP:"JUMP"` + `"retrogames:padverbs"` (verified post-merge
+by marker grep; `aLabel:"SPIN"` is gone). Issue #11684 closed by the merge,
+label building → shipped.
 
 ## What the session built
 
-Scout round 33 played SSX as a player — desktop 1280×720 at FULL quality
-(attract reel; the select; the warmup slope; TWO race heats ridden to the
-line — the second's end sheet read as a player; the pause door) AND phone
-390×844 on real CDP touch (the RACE chip picked and lit, tap-anywhere into
-select, card tap, warmup + the preliminary ridden on the FULL pad — 33 tricks
-banked — cut at P4, a legitimate #11423 outcome; a box-audit of every control
-taken WHILE `screen==='play'`; a landscape 844×390 pad shot during play) —
-zero pageerrors on every leg. Found 3, built 2:
+Scout round 26 played TIDAL RUSH as a player would — desktop 1280×720 on
+real keys (attract menu walk, storm bay flip, a race leg to the over card —
+rank 3, 3 laps — plus a probe leg isolating throttle from steering) AND
+phone 390×844 on trusted CDP touch (tap-to-start, stick drag 0.2→16.9 m/s,
+every face + rail chip audited, landscape reseat) — zero pageerrors on every
+leg. Found 2, built 1:
 
-- **The attract mode chips picked AND started on one tap (top gap).** The
-  chip's synthetic keydown tripped the window's any-key-start law — one tap
-  both chose the mode and left attract, the opposite of #8002's own comment
-  on this row — and nothing showed which mode was pending. The chips now
-  `pickMode` and light themselves (`pendModeUi`); the pick survives
-  tap-anywhere; a fresh attract entry clears a carried pick, so the standing
-  law (any-key-or-tap on a clean attract starts RACE) is unchanged. Proven
-  both ways with one probe: pre-fix, chip tap → select + mode in one tap;
-  post-fix, chip tap → stays on attract with the chip lit, tap-anywhere →
-  select wearing the pick.
-- **The cut path skipped the tournament books, so the summary lied.** The cut
-  (#11423) ends the circuit with neither a loadHeat rebuild nor an endHeatEnd
-  — the one path that never banks — so the OVER sheet printed `tricks banked:
-  0 · bails: 0` under a 33-trick ride that popped INDY AIR +948s all the way
-  to the line. `bankHeatBooks` lifted out of `endHeatEnd` and called on the
-  cut branch too (seat 2's column by the same law). ssxcheck pins it on the
-  dragged-rider cut scenario: 681/681 with the bank, 680/681 with the call
-  removed (the can-fail proof, run).
-- **Harness premise (ssxplay).** The #11055 board rack made the fresh-browser
-  default FREESTYLE, so the certified-line tournament legs failed 21/30 — the
-  same stale premise #11135 leg 3 left, fixed in ssxmodelcheck by #11145.
-  Strap the witness BX via `addInitScript` before goto: 15/15 PASS (the
-  pre-fix 21/30 FAIL is the can-fail-once proof).
+- **The phone A face lied about its verb (built — the top gap).** The only
+  button that hops read **SPIN** — the air-trick word — on every touch
+  surface, because the registry's static `aLabel` carried it; the water verb
+  HOP existed only in the controls prose. Registry label → HOP; the padVerbs
+  store (#8296, TenDeep's publisher shape) publishes SPIN while the hero
+  hull is airborne and clears on landing and unmount, edge-deduped in the
+  frame loop. Render-only (#10755). Proven red once: with the two source
+  files reverted, PADCHECK reddens on exactly the two new pins (rest face
+  reads SPIN; the swap never returns to HOP) — then green: tidalpadcheck §6b
+  face pins + §4 wire legs, PADCHECK GREEN ×2, tidalcheck 745/745.
+- **The glyph shelf caught the new label (harness, fixed same session).** CI
+  static reddened on #11428's registry walk: every non-FIRE verb needs a
+  glyph. HOP joined SYNONYMS as JUMP's shape — the rising arc is the shape
+  of leaving the ground, one meaning one silhouette, the word carries the
+  scale (the glyph doc's synonyms section names the leap family).
+  vpadcheck 1067/1067.
+- **§8's storm leg was racing the #11652 callout queue (harness, fixed).**
+  The drive loop exited the instant the ledger hit CAP, but
+  SHOVED — NO DAMAGE only *speaks* when the queue drains to it — after
+  touchEnd had already stopped the economy. Three consecutive RED runs
+  (`free=false` with every sim counter passing) → the loop now holds until
+  both HUD tells are recorded (re-arms continue while either is missing);
+  GREEN ×2 after.
 
-Found, not built: the heat-end sheet shows three places on one card with no
-scope labels — header `YOU FINISHED P5` (this heat), row table `P4 YOU`
-(cumulative tour standings), footer `P5 DOES NOT ADVANCE` (the cut law's
-verdict). Each number is true in its own scope and the sheet is internally
-consistent — a readability seam, left for a dedicated pass (scope labels, not
-number changes).
+Found, not built — **the top open gap** (README round-26 block): full
+throttle against a bank pins the hull at walking pace — measured 4.0–4.9 m/s
+for 66 s with throttle + full lock, rider sprawled sideways, reads as a
+stuck ski; the same throttle on a no-steer straight hits 17 m/s in 6 s. The
+law points at `WALL_GRIND = 0.10` applied per tick with no DT (sim.js:1466):
+at a glancing bank it cancels THRUST exactly at the measured band, and SCRUB
+cannot. A sim law with rivals riding the same grind — wants a rung, for the
+next TIDAL RUSH lane.
 
-Gates: `ssxcheck` 681/681, `ssxplay` 15/15, eslint clean on every touched
-file, `lint:mario`/`lint:fps`/`lint:ai` 0 errors, `npm run build` green.
-Record shipped: the round-33 bullet atop `## Honest gaps` in the SSX README
-and the `SSX` scout-log entry (`last`, `found: 3`, note, `#11673` appended).
+Gates: tidalcheck 745/745, PADCHECK GREEN ×2, vpadcheck 1067/1067,
+gapclosurecheck clean, scoutcheck 43/43, eslint clean on every touched file,
+lint:mario/fps/ai 0 errors, `npm run build` green, CI static pass. Advisory
+smoke red on rogue/comet-drift-hd/donkeykong/missilecommand — subsystems the
+diff never touches; a rerun was dispatched once per rule 3, never waited on.
 
 ## Harness notes (time-box, honest)
 
-- Phone driver facts for any future repro: CDP `Input.dispatchTouchEvent`
-  needs the FULL active point list on every event (touchEnd `[]` releases
-  all); the FULL pad's flip chip is `sh:KeyZ` (there is no `fx:KeyZ` — the
-  first phone run's 0-trick ride was that selector bug); select cards are
-  `<button data-rider data-locked>` and an unlocked card tap confirms
-  directly, no GO.
-- The attract chip boxes at 390×844: RACE x≈103, SHOWOFF x≈180, FREERIDE
-  x≈271, all at y=500; tap-anywhere must land off them (195,700 worked).
-- `probe()` quirk kept in the drivers: `phase === 'run'` can be true while
-  `screen === 'select'`; ride loops wait out the WARMUP line (books nothing)
-  and break on finish only after the run phase is seen.
-- The landscape 844×390 shot shows the instructor card + WATCH chip in the
-  rider's band — a transient tutorial overlay that fades; the #8002 corridor
-  law holds once it clears. Recorded as struck, not a standing seam.
-- Dev server ran on port 5173 for the box; stopped only via
+- Local FULL static tier (238 checks) on this box: 235 green. The 3 red —
+  watchlayoutcheck, watchrespawncheck (both read this box's LIVE pane state;
+  more lanes than the fixture expects) and grindcheck (rig-measured legs) —
+  are NOT in the PR static job (absent from ci.yml), untouched by the diff,
+  and main's nightly verdict is authoritative (success at merge).
+- Phone driver facts: pad chips are `[data-vc]` (fixedstick / c / a / b +
+  the actzone wrapper); **landscape swaps stick↔d-pad** — a landscape stick
+  drag measures a control that is gone; the A-face selector is
+  `[data-vc="a"]`.
+- The census technique that lied: computed opacity ≠ effective value —
+  hidden overlay rows (GO, the coach lines) counted as visible; the #11652
+  callout queue was fine all along.
+- `autoDrive(60*60*6)` finishes the race via the DEV hook (tidaldrive
+  precedent); the manual real-keys leg is the organic pass.
+- Dev server ran on port 5183 (the lane box); stopped only via
   `scripts/devstop.sh`.
 
 ## Ladder walk (step 2)
 
-Empty at kick: no steer, no red main, nothing claimable on the rungs. The
-picker answered SCOUT SSX; #11673 filed and claimed for slot a. Other lanes'
-open work (#11671 DK, #11659 SMASH TV, #11662 MagicCarpet, #11648 CIV V,
-#11633, #11167) untouched.
+Empty at kick: no halt, no steer, no red main, nothing claimable on the
+rungs (#11607/#11399 AWAITING — defaults say keep building/scouting). The
+picker answered SCOUT TIDAL RUSH for slot e (warden's tick 01:01:17Z — every
+other flagship had a fresh pending stamp or was held/squad). #11684 filed and
+claimed for slot e.
 
 ## Polish pass (step 5)
 
-One item queued from this session's finding: the heat-end sheet's three-
-places scope labels (README round-33 block, bullet 3). Not filed as an issue
-— it rides the next SSX polish slot.
+One item queued from this session's finding: the bank-grind speed pin
+(README round-26 "Open" block + the scout-log note) — the ready-made TIDAL
+RUSH polish item. Not filed as an issue; it rides the ladder to the next
+TIDAL RUSH lane.
 
 ## Next queued game
 
-No queued titles: `game-queue` empty at kick and at wrap. SSX was just
-scouted (round 33), so rotation sends the next scout elsewhere until the log
-says otherwise; the scope-label seam is the ready-made SSX polish item.
+No queued titles: `game-queue` empty at kick and at wrap. Lane d's handoff
+(their parked report, newer than my step-1 read — folded per the rule) said
+PR #11666 (MagicCarpet one-frame law) was OPEN at their wrap; it **landed
+`9abfe60` at 01:38:14Z** — nothing to land. TIDAL RUSH was just scouted
+(round 26), so rotation sends the next scout elsewhere until the log says
+otherwise; the bank-grind pin is the ready-made TIDAL RUSH item.
 
 ## Open questions
 
-None filed this session. #11607 (grind-city handrails) and #11399 (zelda
-Aquamentus) remain AWAITING with 2026-12-28 deadlines — defaults stand,
-never wait on them.
+None filed this session. Folded from lane a's report on main (newer than my
+step-1 read): #11607 (grind-city handrails) and #11399 (zelda Aquamentus)
+remain AWAITING with 2026-12-28 deadlines — defaults stand, never wait on
+them. Lane d's parked report (02:18Z): no questions filed.
 
-DEPTH: lane=a work=#11673 peak=81704 compactions=5
+DEPTH: lane=e work=#11684 peak=217181 compactions=1
