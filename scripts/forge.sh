@@ -73,6 +73,19 @@ if pgrep -f "opencode run.*$SLOT_PAT" >/dev/null; then
     exit 0
 fi
 
+# #11742: the fire lock — the launcher's own PID record, the layer a pattern
+# match cannot miss (the QA-mini double-fire shape; forge-qa.sh carries the
+# same gate). Written at fire time (`<pid> <epoch>`), self-validating at
+# every read: pid alive + its command line still carries this slot's marker +
+# age within the cap. Merge = install, fail-open: no lib = no gate.
+FLK="$LOG_DIR/firelock.mjs"
+git -C "$REPO" show origin/main:scripts/lib/firelock.mjs > "$FLK" 2>/dev/null \
+    || cp "$REPO/scripts/lib/firelock.mjs" "$FLK" 2>/dev/null || true
+if [[ -s "$FLK" ]] && [[ "$(node "$FLK" --file "$LOG_DIR/fire-$SLOT.pid" --marker "THE FORGE on slot $SLOT." 2>/dev/null | tail -1)" == BUSY* ]]; then
+    echo "$(date): fire lock — a slot-$SLOT forge session is alive (pid record), skipping (#11742)" >> "$LOG"
+    exit 0
+fi
+
 # QA spilled into the builder's slot (forge-qa.sh builder): let that one item
 # finish; the warden starts this build on its next tick after it ends.
 if [[ "$SLOT" == a || "$SLOT" == b ]] && pgrep -f "opencode run.*QA MASTER on node builder\\." >/dev/null; then
@@ -418,6 +431,10 @@ if (( FG )); then
     echo "$(date): FOREGROUND session pid=$$ log=$LOG slot=$SLOT cap=${CAP_MIN}m" >> "$LOG"
     /opt/homebrew/bin/opencode run "${MODEL_ARGS[@]}" --auto "$PROMPT" >> "$LOG" 2>&1 &
     OC=$!
+    # #11742: the fire lock — written at fire time, read by every kick path.
+    printf '%s %s\n' "$OC" "$(date +%s)" > "$LOG_DIR/fire-$SLOT.pid.tmp" \
+        && mv -f "$LOG_DIR/fire-$SLOT.pid.tmp" "$LOG_DIR/fire-$SLOT.pid" \
+        && echo "$(date): fire lock <- pid $OC (#11742)" >> "$LOG"
     WD=""
     if [[ -s "$CAPWATCH" ]]; then
         node "$CAPWATCH" run --pid $OC --slot "$SLOT" --log "$LOG" --cap "$CAP_MIN" >> "$LOG" 2>&1 &
@@ -460,6 +477,10 @@ nohup /opt/homebrew/bin/opencode run "${MODEL_ARGS[@]}" --auto "$PROMPT" >> "$LO
 BG=$!
 STATUS=0
 echo "$(date): kicked forge session pid=$BG log=$LOG slot=$SLOT cap=${CAP_MIN}m" >> "$LOG"
+# #11742: the fire lock — written at fire time, read by every kick path.
+printf '%s %s\n' "$BG" "$(date +%s)" > "$LOG_DIR/fire-$SLOT.pid.tmp" \
+    && mv -f "$LOG_DIR/fire-$SLOT.pid.tmp" "$LOG_DIR/fire-$SLOT.pid" \
+    && echo "$(date): fire lock <- pid $BG (#11742)" >> "$LOG"
 if [[ -s "$CAPWATCH" ]]; then
     # orphaned with the session (the warden's fire is a live parent; launchd
     # only reaps children of jobs IT started, and those take --foreground)
