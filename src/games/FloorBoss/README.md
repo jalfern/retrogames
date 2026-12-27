@@ -369,14 +369,26 @@ measured eight full autopilot shifts for breakdown and jam frequency.
   outran earnings (observed at −24 on the fired sheet's own HUD) the
   THROUGHPUT number rendered `0−24`. Sign first, magnitude padded; positive
   reads are byte-identical to before.
-- **Jams are taught but almost never shown (scout r1, recorded not built).**
-  The footer and the README sell "CLICK JAM = BACK OFF", and the engine
-  escalates two bots stalled within Manhattan 2 to JAM — but eight full
-  autopilot shifts and three human runs measured **zero** jams (wear resets
-  each night, auto-routing keeps the floor flowing), so the triage verb the
-  game teaches is effectively unreachable in normal play. Recorded, not
-  built: the escalation law is documented rule; changing its trigger is a rule
-  change, not a scout fix.
+- ~~Jams are taught but almost never shown (scout r1, recorded not built)~~
+  **CLOSED by #11821 item 1 — the bay gets a queue line.** The escalation law
+  is untouched (documented rule is the spec, #7294); the *geometry* changed. A
+  toArm cart frozen past `YIELD_WAIT` with the bay shut past the servo's own
+  patience (`ARM_PATIENCE`) now holds the nearest door-adjacent approach cell
+  ((15,2)/(16,3)/(17,2)/(18,1)) instead of freezing mid-floor, so deep
+  congestion pairs up at the doors where the jam law's distance-2 predicate can
+  see it — visible, clickable, triage-able. Doubly gated so the line is never
+  decoration: a short block stays the duck law's (#2692), and in normal flow
+  the doors cycle and no cart ever leaves its floor. Measured: rung 1 replays
+  byte-identical (#1917 zero-footprint holds); rung-5 autopilot wins hold 4/5
+  with four of five seed scores byte-identical to baseline (the ungated variant
+  walked carts off doors about to open and cost wins 4/5 → 2/5 — rejected by
+  measurement). Autopilot sweeps still measure zero jams: the autopilot's own
+  routing keeps the floor flowing, which is the honest state of the law — it is
+  a safety valve for player-created crushes (4 bots, manual routing, late
+  rungs), and the line is what makes those crushes form at the doors instead of
+  spreading across the floor. Related, reported not folded in: `yieldCd` is set at the
+  end of a yield hold but never decremented — after its first duck a cart can
+  never duck again for the night.
 
 - ~~The stow arm is decorative physics~~ **CLOSED by #1872**: the servo arm
   rotates and self-stows in-reach racks when no bot is detailed to the bay
