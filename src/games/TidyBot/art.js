@@ -282,23 +282,26 @@ const makeClassic = () => {
         // cost class as the HUD vignette; CI software-render safe.
         // Presentation only: sim.js never sees any of this.
         paintLight: (ctx) => {
-            // #10482 art pass — the bulb story must READ at play scale, so
-            // every layer of the one-light story runs deeper:
+            // #11690 art pass — QA screenshot verdict: at #10482's values the
+            // room still photographed as a DAYTIME exterior (bright sage
+            // kitchen, flat brown dining room, no visible bulb story). The
+            // look page's bar is "lit like interiors at evening", so every
+            // layer of the one-light story runs deeper again:
             // 1. dusk base — the whole room drops into evening, walls included
-            ctx.fillStyle = 'rgba(20,26,44,0.26)'
+            ctx.fillStyle = 'rgba(18,24,42,0.36)'
             ctx.fillRect(0, 0, VIEW_W, VIEW_H)
-            // 2. the bulb: a hotter core over the kitchen work area…
-            const core = ctx.createRadialGradient(112, 66, 4, 112, 66, 38)
-            core.addColorStop(0, 'rgba(255,240,200,0.42)')
+            // 2. the bulb: a hotter, wider core over the kitchen work area…
+            const core = ctx.createRadialGradient(112, 66, 4, 112, 66, 44)
+            core.addColorStop(0, 'rgba(255,240,200,0.52)')
             core.addColorStop(1, 'rgba(255,240,200,0)')
             ctx.fillStyle = core; ctx.fillRect(WALL, WALL, VIEW_W - WALL * 2, VIEW_H - WALL * 2)
             // …and a wide warm pool that carries it across the floor — a warm
             // mid ring so the tile grain reads as lit inside the pool and
             // sinks into cool dusk outside it
-            const lp = ctx.createRadialGradient(112, 66, 14, 112, 66, 170)
-            lp.addColorStop(0, 'rgba(255,228,160,0.34)')
-            lp.addColorStop(0.42, 'rgba(255,218,146,0.18)')
-            lp.addColorStop(0.75, 'rgba(255,210,140,0.06)')
+            const lp = ctx.createRadialGradient(112, 66, 14, 112, 66, 180)
+            lp.addColorStop(0, 'rgba(255,228,160,0.46)')
+            lp.addColorStop(0.42, 'rgba(255,218,146,0.26)')
+            lp.addColorStop(0.75, 'rgba(255,210,140,0.10)')
             lp.addColorStop(1, 'rgba(255,210,140,0)')
             ctx.fillStyle = lp; ctx.fillRect(WALL, WALL, VIEW_W - WALL * 2, VIEW_H - WALL * 2)
             // 3. lit grain — #10508 light-depth verify: inside the pool the
@@ -306,7 +309,7 @@ const makeClassic = () => {
             //    fades with distance from the bulb), while outside the pool the
             //    dusk glaze below has already flattened the tile grain — so
             //    grain contrast measurably differs inside vs outside the light.
-            ctx.fillStyle = 'rgba(255,236,190,0.12)'
+            ctx.fillStyle = 'rgba(255,236,190,0.18)'
             for (const g of bg('litgrain', 64, (r) => [WALL + 4 + Math.floor(r() * (VIEW_W - WALL * 2 - 8)), WALL + 4 + Math.floor(r() * (VIEW_H - WALL * 2 - 8))])) {
                 const d = Math.hypot(g[0] - 112, g[1] - 66)
                 if (d > 150) continue
@@ -316,11 +319,11 @@ const makeClassic = () => {
             }
             ctx.globalAlpha = 1
             // 4. the far corner falls further out of the light — cool, not
-            //    black, and deeper + wider now (#10508): the dining corner
-            //    recedes a full shade further than round 1 left it, so the
-            //    warm/cool diagonal reads at a glance.
-            const cd = ctx.createRadialGradient(286, 208, 18, 286, 208, 168)
-            cd.addColorStop(0, 'rgba(16,22,40,0.44)')
+            //    black, and deeper + wider (#11690): the dining nook recedes
+            //    a further shade still, so the warm/cool diagonal reads at a
+            //    glance even under the deeper dusk base.
+            const cd = ctx.createRadialGradient(286, 208, 18, 286, 208, 176)
+            cd.addColorStop(0, 'rgba(16,22,40,0.50)')
             cd.addColorStop(1, 'rgba(16,22,40,0)')
             ctx.fillStyle = cd; ctx.fillRect(WALL, WALL, VIEW_W - WALL * 2, VIEW_H - WALL * 2)
         },

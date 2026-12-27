@@ -822,7 +822,13 @@ if (!NODE_ONLY) {
             const X = Math.round(s.pos * 2), Y = Math.round(s.posY * 2)
             const d = g.getImageData(X - 2, Y - 2, 5, 5).data
             let teal = 0
-            for (let i = 0; i < d.length; i += 4) if (d[i + 1] > 150 && d[i + 2] > 150 && d[i] < 160) teal++
+            // #11690 recalibration: the QA art pass deepened the dusk glaze
+            // (base 0.26→0.36), which pulls the visor's blue under the old
+            // 150 floor — measured at the sample point the visor reads
+            // (121,158,150) while floor/wood in the same window stay at b≤94,
+            // so the blue floor drops to 140: still separates bot from room
+            // (pool-lit tile fails the r<160 leg), just not by 20px of margin.
+            for (let i = 0; i < d.length; i += 4) if (d[i + 1] > 150 && d[i + 2] > 140 && d[i] < 160) teal++
             return { teal, X, Y }
         })
         ok(px.teal >= 3, `the bot is painted at its sim coords (teal pixels at ${px.X},${px.Y})`)
@@ -1099,7 +1105,7 @@ if (!NODE_ONLY) {
         // ±1 on curved strokes with surface history (observed as page-age
         // flakiness), so signatures are downsampled+quantized and frozen only
         // at fresh-load contexts; the drive itself proves spatial truth.
-        const GOLDEN_CLASSIC = 'b43ed100' // pinned-frame perceptual signature, classic look (#10508 prop-fidelity re-freeze on gpu3090: bulb-facing rim-light + per-material shade tables on the dw/fr closed faces, plants and plate glyphs, plus the light-depth finish — deeper far corner, warm lit grain inside the pool; classic painter only, papercraft untouched and still byte-identical at its golden; machine-bound FNV over the quantized frame — was 12ae8f11 at the #10495 hero-read re-freeze (gpu3090), aaad9282 at the #10482 art pass (M3 Studio value; this gpu3090 read a5e3318f pre-change, red before any edit), fb9bc6b3 at the #8355 motion & settle pass, c10e0e39 at the #7235 one-light-story freeze, 293df7c0 at the #6735 worn-tile re-freeze)
+        const GOLDEN_CLASSIC = '0a62dbd9' // pinned-frame perceptual signature, classic look (#11690 QA art-pass re-freeze on gpu3090: deeper dusk base 0.26→0.36 + hotter/wider bulb core and warm pool + deeper cool dining corner, so the room photographs as the evening interior the look page promises; teal-detector blue floor recalibrated 150→140 in the same pass; was b43ed100 at the #10508 prop-fidelity re-freeze (gpu3090: bulb-facing rim-light + per-material shade tables on the dw/fr closed faces, plants and plate glyphs, plus the light-depth finish — deeper far corner, warm lit grain inside the pool; classic painter only, papercraft untouched and still byte-identical at its golden; machine-bound FNV over the quantized frame — was 12ae8f11 at the #10495 hero-read re-freeze (gpu3090), aaad9282 at the #10482 art pass (M3 Studio value; this gpu3090 read a5e3318f pre-change, red before any edit), fb9bc6b3 at the #8355 motion & settle pass, c10e0e39 at the #7235 one-light-story freeze, 293df7c0 at the #6735 worn-tile re-freeze)
         const GOLDEN_PAPER = '2eb97ac2' // pinned-frame perceptual signature, papercraft skin (#4651 chrome-clear re-freeze: same gutters — SCORE tag at HUD_LEFT, TIDY tag ends at HUD_RIGHT, attract card + washi CTA dropped below the machine labels — was 17152d53 at the #3086 polish)
         // Perceptual signature, not raw bytes: Chromium's GPU canvas drifts by
         // ±1 on curved strokes depending on surface history, so raw hashing is
