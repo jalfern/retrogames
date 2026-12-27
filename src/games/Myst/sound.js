@@ -7,7 +7,7 @@
 // Ages — this layer only dispatches and keeps the re-trigger timer.
 
 import { audioController as A } from '../../utils/AudioController'
-import { plan, TONES, bedFor } from './soundplan.js'
+import { plan, TONES, bedFor, placeBedFor } from './soundplan.js'
 
 // one cue → one sound. Shared by every event and the ambience layer. Delay
 // rides through where the controller takes it (tone, sweep, filtered noise);
@@ -56,6 +56,26 @@ export function ageBed(wt, view) {
   if (bed.sky !== bedSky || idx !== bedIdx) {
     bedSky = bed.sky
     bedIdx = idx
+    for (const e of bed.events) play({ ...e.cue, delay: e.at })
+  }
+}
+
+// #11752 gap 3 — the place's own voice under the Age's song: the sea working
+// at the dock, the hearth in the library, the machine in the tower
+// (soundplan.js PLACE_BEDS). The same sim-clock law as the bed — no
+// setTimeout, a view without an entry is silent, never a fallback hum — and
+// every voice at or under 0.016, inside the bed's register and half the
+// quietest ambience burst, so the texture carries the island the way the
+// original's score does without ever fighting an action.
+let placeView = ''
+let placeIdx = -1
+export function placeBed(wt, view) {
+  const bed = placeBedFor(view)
+  if (!bed) { placeView = ''; placeIdx = -1; return }
+  const idx = Math.floor(wt / bed.period)
+  if (view !== placeView || idx !== placeIdx) {
+    placeView = view
+    placeIdx = idx
     for (const e of bed.events) play({ ...e.cue, delay: e.at })
   }
 }
