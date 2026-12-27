@@ -731,9 +731,15 @@ const DonkeyKongGame = () => {
                 arm(22, 8, 6, 4, 27, 8, 3, 4)
                 arm(-2, 10, 6, 4, -4, 10, 3, 4)
             } else if (dkAnimFrame === 0) {
-                // Beat chest pose 1
-                arm(-2, 8, 6, 4, -4, 8, 3, 4)
-                arm(24, 8, 6, 4, 28, 8, 3, 4)
+                // Beat chest pose 1 — mid-strike (#11671 round 4): the old
+                // frame held both arms straight out horizontal at shoulder
+                // height with the fists at the ends, so half of every idle
+                // cycle the ape's signature beat read as a T-pose shrug.
+                // Elbows in, fists at the chest edges a row apart — the
+                // strike answers the recovery frame below. Draw-local via
+                // arm(); the body anchors the sim reads are untouched.
+                arm(2, 7, 4, 5, 5, 10, 4, 3)
+                arm(20, 7, 4, 5, 17, 11, 4, 3)
             } else if (dkAnimFrame === 1) {
                 // Beat chest pose 2
                 arm(0, 6, 4, 6, 0, 11, 4, 3)

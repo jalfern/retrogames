@@ -20,7 +20,9 @@
   The ape himself is BROWN, not neon orange (#11671 pass): deeper fur base,
   tucked chest corners, stepped angry brow, knuckle-shaded fists — the
   original reads as brown against a night sky, and the old `#c84c0c` base
-  did not.
+  did not. His idle chest-beat lands mid-strike in frame 0 (#11671 round 4):
+   elbows in, fists at the chest edges a row apart — the old horizontal
+   arms-spread frame read as a T-pose shrug half of every idle cycle.
    Pauline's head carries a one-row hairline shadow (#11671 round 3): a single
    `SKIN_D` row where the cap meets the forehead separates the dark hair and
    the lit face into two forms instead of one dark mass melting into a flat
