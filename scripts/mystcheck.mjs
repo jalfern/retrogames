@@ -9,7 +9,7 @@ import { LINK_TICKS, linkingBook, linkEnvelope, linkTint, linkStars, linkDust, d
 import { deriveCodes, safeWords, seedFromSearch, notebookSeed, storeSeed, loadSeed, NUMBER_WORDS } from '../src/games/Myst/codes.js'
 import { EXPEDITION_KEY, serialize, loadExpedition, storeExpedition, clearExpedition } from '../src/games/Myst/save.js'
 import { MESSAGES, PRESS } from '../src/games/Myst/attract.js'
-import { plan, TONES, STONE_TONES, THAW_TONES, singTicks, swellCues, thunderCues, gullCues, ambCues, SKY_TUNE, BEDS, bedForSky, bedFor } from '../src/games/Myst/soundplan.js'
+import { plan, TONES, STONE_TONES, THAW_TONES, singTicks, swellCues, thunderCues, gullCues, ambCues, SKY_TUNE, BEDS, bedForSky, bedFor, PLACE_BEDS, placeBedFor } from '../src/games/Myst/soundplan.js'
 import { domeHeight, SEL_CRESTS, DOME, DOME_WATER, AGE_GROUND, ISLAND_GROUND, ageHeight, groundHeight, groundRaw, coastBreak, flatWeight, SHORE } from '../src/games/Myst/terrain.js'
 import { SEA_VIEWS, seaSwell, foamAt, foamLine, FOAM_BAND, FOAM_LAG, foamScale, SEA_EXTENT, glintFor, SEA_DEEP, DEEP_DARK, MIRROR_LIFT, deepTint, FAR_GAIN, farSwell, cloudMirror, cloudTint, SKY_CLOUD, MIRROR_RAMP, islesFor, ISL_LIMIT, landmarksFor, LANDMARK_LAW, shipFloat, SHIP_ROCK, SHIP_VIEWS, shoreTint, shoreSwash, SWASH_AMP, SWASH_BAND } from '../src/games/Myst/sea.js'
 import { STORM, STORM_VIEWS, stormView, stormFlash, skyGain, seaGain } from '../src/games/Myst/storm.js'
@@ -2179,6 +2179,50 @@ console.log('MYST — the Ages sing their own colour (#7200 item 2: a slow bed p
     ok(/bed\.sky !== bedSky \|\| idx !== bedIdx/.test(sd), 'crossing into a new Age restarts the bed from the top')
     ok(/!gs\.ride\) ageBed\(wt, gs\.node\)/.test(jx),
       'the loop owns the bed\'s clock — and the ride stays silent')
+  }
+}
+
+console.log('MYST — the places keep their own voice (#11752 gap 3: sea at the dock, hearth in the library, machine in the tower)')
+{
+  // — the named places wear a texture; every other view stays under its Age bed alone
+  ok(PLACE_BEDS.dock && PLACE_BEDS.library && PLACE_BEDS.towerBase,
+    'the dock, the library and the tower base each wear a texture of their own')
+  ok(placeBedFor('dock') !== null && placeBedFor('library') !== null && placeBedFor('towerBase') !== null,
+    'each named place resolves its texture')
+  ok(placeBedFor('') === null && placeBedFor('nowhere') === null && placeBedFor('mechRoom') === null,
+    'a view with no entry is silent (never a fallback hum)')
+  ok(Object.keys(PLACE_BEDS).every((v) => NODES[v]),
+    'every textured view is a real place on the island')
+  // — no two places sound alike
+  ok(new Set(Object.keys(PLACE_BEDS).map((v) => JSON.stringify(placeBedFor(v)))).size === Object.keys(PLACE_BEDS).length,
+    'no two places wear the same voice', Object.keys(PLACE_BEDS).join(' '))
+  // — slow and sparse: a texture carries the island, it is never a beat
+  ok(Object.values(PLACE_BEDS).every((t) => t.period >= 6),
+    'every texture is slow — a period of six seconds or more')
+  ok(Object.values(PLACE_BEDS).every((t) => t.cues.length >= 3 && t.cues.length <= 6),
+    'a texture stays sparse — three to six cues per period')
+  ok(Object.values(PLACE_BEDS).every((t) => t.cues.every((c) => c.at >= 0 && c.at < t.period)),
+    'every cue lands inside its own period')
+  // — quiet by law: the texture never out-sings the bed, and the bed never
+  //   out-sings an action cue (the quietest ambience burst is 0.03)
+  ok(Object.values(PLACE_BEDS).flatMap((t) => t.cues).every((c) => c.vol <= 0.016),
+    'the texture stays under the bed — every cue at 0.016 or quieter')
+  ok(Object.values(PLACE_BEDS).flatMap((t) => t.cues).filter((c) => c.type === 'tone').every((c) => c.f > 40 && c.f < 900),
+    'every texture tone stays a whisper, not a roar — inside the audible palette')
+  // — only delay-able voices sit past the period's top: raw noise has no delay ear
+  ok(Object.values(PLACE_BEDS).flatMap((t) => t.cues).every((c) => c.type !== 'noise' || c.at === 0),
+    'a delayed cue is never a raw noise — it would fire on the wrong beat')
+  // — determinism: the pure law never calls Math.random
+  ok(JSON.stringify(placeBedFor('dock')) === JSON.stringify(placeBedFor('dock')),
+    'placeBedFor is deterministic — the same place speaks the same texture every time')
+  // — the browser layer rides the sim clock beside the bed
+  {
+    const sd = readFileSync('src/games/Myst/sound.js', 'utf8')
+    const jx = readFileSync('src/games/Myst/index.jsx', 'utf8')
+    ok(/placeBedFor\(view\)/.test(sd), 'the texture layer routes each view through the pure law')
+    ok(/view !== placeView \|\| idx !== placeIdx/.test(sd), 'crossing to a new place restarts its texture from the top')
+    ok(/!gs\.ride\) placeBed\(wt, gs\.node\)/.test(jx),
+      'the loop owns the texture\'s clock — and the ride stays silent')
   }
 }
 

@@ -205,6 +205,57 @@ export function bedFor(view) {
   return node ? bedForSky(node.sky) : null
 }
 
+// #11752 gap 3 — the Age bed answers the sky; this answers the PLACE. The
+// original's score carries the island under everything: a sea that never stops
+// working at the dock, a hearth muttering in the library, a machine breathing
+// in the tower. A bed is sparse by law (a period, a drone, a motif); these
+// are the texture under it — three to six low cues a period, every voice at
+// or under 0.016: inside the bed's own register (0.010–0.030) and half the
+// quietest ambience burst (0.03), so the texture carries and never fights an
+// action cue (0.04 and up). Keyed by view, not sky: the dock and the stoneship deck both wear the sea, but they
+// are not the same place. A view with no entry is silent — never a fallback
+// hum, the law ambCues and BEDS keep. No sky bend: a place wears its own
+// voice, and the bed above it already wears the Age's colour.
+// Cue shape: { type, at, ... } — `at` is seconds into the period, the shape
+// BEDS keeps. Only delay-able voices (tone, sweep, fnoise) may sit at
+// `at > 0`: raw noise has no delay ear (sound.js `play`).
+export const PLACE_BEDS = {
+  // The dock at dusk: the sea working under the piles — two slow washes and
+  // a deep sub that rises with each swell.
+  dock: { period: 8.4, cues: [
+    { type: 'fnoise', at: 0, dur: 3.2, vol: 0.016, freq: 280 },
+    { type: 'tone', at: 1.2, f: 55, dur: 3.0, wave: 'sine', vol: 0.010 },
+    { type: 'fnoise', at: 3.8, dur: 2.8, vol: 0.013, freq: 240 },
+    { type: 'tone', at: 5.6, f: 62, dur: 2.4, wave: 'sine', vol: 0.009 },
+  ] },
+  // The library: the hearth muttering — a warm low voice under scattered
+  // crackle and the odd settling pop.
+  library: { period: 7.2, cues: [
+    { type: 'tone', at: 0, f: 98, dur: 2.6, wave: 'triangle', vol: 0.011 },
+    { type: 'fnoise', at: 1.4, dur: 0.12, vol: 0.012, freq: 1100 },
+    { type: 'fnoise', at: 2.9, dur: 0.09, vol: 0.009, freq: 1300 },
+    { type: 'tone', at: 4.0, f: 87, dur: 1.8, wave: 'triangle', vol: 0.008 },
+    { type: 'fnoise', at: 4.6, dur: 0.14, vol: 0.013, freq: 950 },
+    { type: 'sweep', at: 5.8, f0: 190, f1: 70, dur: 0.5, wave: 'triangle', vol: 0.008 },
+  ] },
+  // The tower base: the machine breathing — a deep square hum, a third above
+  // it, and a tick every few seconds as something turns.
+  towerBase: { period: 9.6, cues: [
+    { type: 'tone', at: 0, f: 65, dur: 3.6, wave: 'square', vol: 0.009 },
+    { type: 'tone', at: 0.6, f: 98, dur: 3.0, wave: 'triangle', vol: 0.008 },
+    { type: 'fnoise', at: 2.6, dur: 0.06, vol: 0.007, freq: 600 },
+    { type: 'fnoise', at: 5.2, dur: 0.06, vol: 0.007, freq: 600 },
+    { type: 'fnoise', at: 7.8, dur: 0.06, vol: 0.007, freq: 600 },
+  ] },
+}
+
+// The texture a place wears: null for a view with no entry of its own.
+export function placeBedFor(view) {
+  const bed = PLACE_BEDS[view]
+  if (!bed) return null
+  return { view, period: bed.period, events: bed.cues.map(({ at, ...cue }) => ({ at, cue })) }
+}
+
 export function plan(ev) {
   // #838 item 8 — the storm's voice (pure, above): the caldera crack + roll.
   if (ev === 'thunder') return thunderCues()

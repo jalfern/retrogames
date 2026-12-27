@@ -31,7 +31,7 @@ import { drawVision, drawPortrait } from './visions.js'
 import { shipFloat, SHIP_ROCK } from './sea.js'
 import { drawLink, linkEnvelope, LINK_TICKS, LINK_PALETTE } from './link.js'
 import { panelSkin, PANEL_FRAME } from './panelart.js'
-import { sfx, sfxTone, ambience, ageBed } from './sound.js'
+import { sfx, sfxTone, ambience, ageBed, placeBed } from './sound.js'
 import { singTicks } from './soundplan.js'
 import { stormFlash, STORM } from './storm.js'
 import { STONE_VIEWS, GULLS, gullCry } from './stone.js'
@@ -1019,6 +1019,9 @@ const MystGame = () => {
         // panel — music does not stop for paper — but never during the ride,
         // so the dark coast stays provably silent.
         if (screenRef.current === 'play' && !gs.ride) ageBed(wt, gs.node)
+        // #11752 gap 3 — the place's texture under the Age's bed: same gate,
+        // same clock (the ride stays silent; a view with no entry stays quiet).
+        if (screenRef.current === 'play' && !gs.ride) placeBed(wt, gs.node)
       }
       // #7193 — the notebook remembers: the live expedition is persisted off
       // the sim clock (never a timer), throttled to one write per ~0.4 s of
