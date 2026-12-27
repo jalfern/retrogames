@@ -818,17 +818,32 @@ both spines are mountains by every rule the audit imposes.
 ### left drag dx=−0.46 / right +0.69 against the key baseline — plus JUMP and GRAB
 ### chip taps) — zero page errors on every leg. Found: 2, built: 1.
 
-**Bullet 1 (top gap, found — NOT built, and deliberately so) — the three
-pure-snow mountains' opening band still puts its first hit-able launch off the
-fall line or past a quarter of the run.** Reproduced this session exactly as
-round 34 described it (empty-ribbon frames at the open; first air +30.3 s,
-first trick +24.1 s on the witness leg). The round-34 diagnosis stands: the
-certified line already launches off the f=0.12 kicker at x=−0.25, s=241, v=30
-and `ssxcheck`'s winnability pins are margin-sensitive to ANY opening-band
-launch change — three prior build attempts all flipped pins and were reverted.
-A fourth blind attempt against margin-sensitive pins is not a build, it is
-gambling; the gap stays open with its diagnosis for the owner who rebaselines
-the pins with the slack rule in view.
+**Bullet 1 (top gap) — ~~the three pure-snow mountains' opening band still
+puts its first hit-able launch off the fall line or past a quarter of the run.
+Reproduced this session exactly as round 34 described it (empty-ribbon frames
+at the open; first air +30.3 s, first trick +24.1 s on the witness leg). The
+round-34 diagnosis stands: the certified line already launches off the f=0.12
+kicker at x=−0.25, s=241, v=30 and `ssxcheck`'s winnability pins are
+margin-sensitive to ANY opening-band launch change — three prior build attempts
+all flipped pins and were reverted. A fourth blind attempt against
+margin-sensitive pins is not a build, it is gambling; the gap stays open with
+its diagnosis for the owner who rebaselines the pins with the slack rule in
+view.~~ #11945: CLOSED by the gap owner (forge slot a, 2026-12-27) — the
+three opening kickers keep their lip and center and their full-lift core is
+widened until x=0 sits at full lift (ALPINE GLADE w 0.22→0.42; BACKCOUNTRY
+BOWL 0.24→0.52; TIMBER LINE 0.20→0.52), so the fall line itself is the
+launch: the hit band at the ALPINE lip is now x∈[−0.61,+0.11] and a
+center-holding rider crests at s=242/283/283 on the three mountains. Attempt
+3's geometry (moving the centers to −0.12/−0.15) was the wrong lever — the
+planner aims at `k.x`, so a moved center moves the certified line's launch and
+flips the margin-sensitive pins; a kept center leaves the certified line
+byte-identical (first launch still s=241 x=−0.25 v=30, scores and places
+unchanged) and `ssxcheck` stays 681/681 with NO pin rebaseline. Player legs,
+same day: desktop 1280×720 on real keys, closed-loop fall-line hold — first
+air s=242, x=−0.04, v=30 at +17.1 s, first trick banked s=275; phone
+390×844 with real touch and the analog stick — first air s=243, x=−0.00,
+v=31 at +17.2 s; both legs zero page errors. The opening is no longer a
+treadmill: the wedge meets the rider at the fall line inside the opening band.
 
 **Bullet 2 (found AND built this session) — the attract reel's field pile-up,
 measured, root-caused differently than round 34 guessed, and fixed with an
