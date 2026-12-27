@@ -17,6 +17,7 @@ const defs = [
     {
         id: 'kade', name: 'KADE', tag: 'THE HEART OF THE RING', cpu: 'insane',
         quote: 'HEART BEATS HYPE. NEXT.',
+        ending: ['THEY SAID THE LADDER WAS TOO LONG.', 'EVERY RING EVER SAID THAT.', 'THE HEART NEVER COUNTS THE RUNGS.'],
         win: { _default: 'THE HEART NEVER SKIPS.', vexa: 'SPEED MET A WALL.', brakk: 'THE WALL LOST THE HUG.', hyde: 'NO AIR? NONE LEFT.' },
         lose: { _default: 'ONE MORE BEAT AND IT IS MINE.', brakk: 'THE WALL GOT ONE. NOT TWO.' },
         cpuStyle: { zone: 0.4 },
@@ -35,6 +36,7 @@ const defs = [
     {
         id: 'vexa', name: 'VEXA', tag: 'TWICE THE STING', cpu: 'easy',
         quote: 'BLINKED AND MISSED ME.',
+        ending: ['SIX CHALLENGERS. SIX BLINKS.', 'THEY ALL BLINKED AT THE SAME SPOT.', 'THE STING DOUBLES WHERE YOU EXPECT IT.'],
         win: { _default: 'TOO SLOW TO EVEN SEE IT.', tessa: 'GRAVITY CAUGHT ME FIRST, APPARENTLY.', kade: 'I BEAT THE HEART. TWICE.' },
         lose: { _default: 'YOU GOT LUCKY. ONCE.', hyde: 'NO AIR BETWEEN US? NONE FOR YOU, EITHER.' },
         cpuStyle: { zone: 0.2, jump: 0.3 },
@@ -54,6 +56,7 @@ const defs = [
     {
         id: 'brakk', name: 'BRAKK', tag: 'THE WALL THAT HUGS BACK', cpu: 'hard',
         quote: 'YOU JUST HUGGED THE WALL.',
+        ending: ['THEY CAME TO MOVE THE WALL.', 'THE WALL DOES NOT MOVE.', 'THEY LEFT HUGGING IT. EVERY ONE.'],
         win: { _default: 'THE WALL HUGS BACK.', vexa: 'SPEED NEVER REACHED THE WALL.', sable: 'THE WARD CANNOT WALL A HUG.' },
         lose: { _default: 'THE WALL CRACKED. NOT FALLING.', tessa: 'SHE DANCED AROUND IT. AGAIN.' },
         cpuStyle: { zone: 0.05, jump: 0.05 },
@@ -72,6 +75,7 @@ const defs = [
     {
         id: 'sable', name: 'SABLE', tag: 'KEEPS HER DISTANCE', cpu: 'brutal',
         quote: 'DISTANCE IS A COURTESY I OWED YOU NOT.',
+        ending: ['THEY SPENT THE FIGHT AT RANGE.', 'SHE SPENT IT CLOSING.', 'THE LAST METER IS ALWAYS HER METER.'],
         win: { _default: 'DISTANCE, PUNISHED.', kade: 'THE HEAT DIED AT MY DOOR.', brakk: 'THE WALL CAME TO THE WARD. BAD MOVE.' },
         lose: { _default: 'YOU CROSSED THE LINE. I EXCUSE THE LUCK.', tessa: 'SHE CLOSED THE SPACE BEFORE I WANTED.' },
         cpuStyle: { zone: 0.6 },
@@ -95,6 +99,7 @@ const defs = [
     {
         id: 'hyde', name: 'HYDE', tag: 'NO AIR BETWEEN US', cpu: 'normal',
         quote: 'TOLD YOU. NO AIR.',
+        ending: ['SIX RINGS. SIX SILENCES.', 'NOBODY HEARD THEM COME IN.', 'THE QUIET IS THE PART THEY REMEMBER.'],
         win: { _default: 'TOLD YOU. NO AIR.', vexa: 'SPEED WALKED INTO BONE.', sable: 'THE WARD LEFT A GAP. I TOOK IT.' },
         lose: { _default: 'YOU LEFT AIR. YOU SHOULD NOT HAVE.', kade: 'THE HEART WINS THIS ONE. NEXT IS MINE.' },
         cpuStyle: { zone: 0.15, jump: 0.25 },
@@ -113,6 +118,7 @@ const defs = [
     {
         id: 'tessa', name: 'TESSA', tag: 'GRAVITY IS A SUGGESTION', cpu: 'brutal',
         quote: 'THE GROUND MISSED YOU MORE THAN I DID.',
+        ending: ['THEY FOUGHT THE FLOOR ALL NIGHT.', 'THE FLOOR WAS NEVER ON HER SIDE.', 'GRAVITY SUGGESTS. SHE DECIDES.'],
         win: { _default: 'GRAVITY IS ONLY A SUGGESTION.', brakk: 'I DANCED AROUND THE WALL.', hyde: 'I WENT UP. YOU CANNOT FOLLOW UP.' },
         lose: { _default: 'THE GROUND CAUGHT ME. YOU TAKE THE ROUND.', sable: 'HER WARD KEPT THE FLOOR FOR HER.' },
         cpuStyle: { zone: 0.25, jump: 0.5 },
@@ -147,4 +153,13 @@ export function matchupLine(id, opp, kind) {
     const table = def[kind] || {}
     if (opp && table[opp]) return table[opp]
     return table._default || def.quote || ''
+}
+
+// #11731 gap 6: the per-fighter ending the champion screen plays as a
+// sequence once the ladder is won — three beats per fighter, in order.
+// Pure + data-only so ironringcheck proves every roster slot carries one.
+export function endingLines(id) {
+    const def = BY_ID[id]
+    if (!def || !Array.isArray(def.ending)) return []
+    return def.ending.filter((s) => typeof s === 'string' && s.length > 0)
 }

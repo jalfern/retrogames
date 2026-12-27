@@ -249,4 +249,12 @@ gaps 1 (PERFECT callout) and 3 (motion window) in the same pass.
 5. **No stage music.** Synthesized SFX only (hits, bells, jingles) — the
    original's stage themes carry half the identity.
 6. **The ladder ends on a single champion card** (title + one matchup
-   quote); no per-fighter ending sequence.
+   quote); no per-fighter ending sequence. CLOSED by #11731 (polish pass,
+   gpu3090): every fighter carries an `ending` — three original beats in its
+   own voice — and the champion screen now plays them as a sequence (one beat
+   per ~2.5 s of world time, blip on each turn); any key or tap skips to the
+   final beat, which adds the matchup quote and the exit prompt, and the next
+   key returns the cabinet to attract. A new fight always clears the sequence.
+   Gates: `ironringcheck` pure pins (three non-empty unique beats per roster
+   slot, unknown-id safety) + a browser leg that wins the ladder, watches the
+   beat advance on its clock, skips with a key and exits to attract.

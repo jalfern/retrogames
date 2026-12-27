@@ -19,7 +19,7 @@ import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { createMatch, step, emptyPad, matchHash, fightersState, forceKO, FIXED_DT } from '../../engine/fighting.js'
-import { ROSTER, BY_ID, LADDER, matchupLine } from './fighters.js'
+import { ROSTER, BY_ID, LADDER, matchupLine, endingLines } from './fighters.js'
 import { createScene, buildFighter, buildStage, attachShelfProps } from './render.js'
 import { STAGES } from './stages.js'
 import { createHostSelect } from './netselect.js'
@@ -105,6 +105,11 @@ const IronRingGame = () => {
         let p2Picked = false
         let cursor = 0
         let credits = CREDITS_START, continueFrames = 0, quoteText = '', concedeText = '', championChar = 'kade'
+        // #11731 gap 6: the champion screen plays a per-fighter ending as a
+        // sequence — endingBeat indexes the beats (−1 = not playing), endingT
+        // counts world ticks on the current beat (BEAT_TICKS each).
+        let endingBeat = -1, endingT = 0, endingTotal = 0
+        const BEAT_TICKS = 150
         let attractMsg = 0, attractT = 0
         let shake = 0, flashT = 0, bannerT = 0, bannerText = ''
         let comboFx = [0, 0], comboVal = [0, 0]
@@ -286,6 +291,7 @@ const IronRingGame = () => {
             setPaused(false)
             continueFrames = 0
             quoteText = ''; concedeText = ''
+            endingBeat = -1; endingT = 0 // #11731 gap 6: a new fight ends any ending sequence
             rebuildRigs()
             rebuildStage()
             // #1637 WATCH across the ladder: a fight starting while the watcher
@@ -302,6 +308,7 @@ const IronRingGame = () => {
             credits = CREDITS_START
             quoteText = ''; concedeText = ''
             continueFrames = 0
+            endingBeat = -1; endingT = 0 // #11731 gap 6
             // #1637 fix (found writing the watch pilot): an attract press inserts
             // a credit and advances to char SELECT (the pre-#1103 design) — since
             // #1104 unified both returns into atAttract(), offline players were
@@ -367,7 +374,12 @@ const IronRingGame = () => {
                 return
             }
             if (scr === 'champion') {
-                if (e.code === 'Space' || e.code === 'Enter') atAttract()
+                // #11731 gap 6: any key skips to the final beat; on the final
+                // beat the exit keys end the sequence.
+                if (endingBeat >= 0 && endingBeat < endingTotal - 1) {
+                    endingBeat = endingTotal - 1; endingT = 0
+                    audioController.playTone(880, 0.06, 'square', 0.07)
+                } else if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') atAttract()
                 return
             }
             if (scr === 'continue') {
@@ -422,7 +434,11 @@ const IronRingGame = () => {
             }
             if (scr === 'attract') atAttract(true) // tap inserts a coin → select
             else if (scr === 'select') atSelect()
-            else if (scr === 'champion') atAttract()
+            else if (scr === 'champion') {
+                // #11731 gap 6: a tap skips to the final beat, the next one exits.
+                if (endingBeat >= 0 && endingBeat < endingTotal - 1) { endingBeat = endingTotal - 1; endingT = 0 }
+                else atAttract()
+            }
             else if (scr === 'continue' && credits > 0) { credits--; audioController.playTone(740, 0.12, 'square', 0.1); startFight(undefined, 'cpu') }
         }
         window.addEventListener('keydown', onKeyDown)
@@ -554,6 +570,7 @@ const IronRingGame = () => {
                         watchingRef.current = false; setWatching(false) // #1637 the ladder is won — hands off
                         championChar = p1Char
                         quoteText = matchupLine(championChar, p2Char, 'win')
+                        endingBeat = 0; endingT = 0; endingTotal = Math.max(1, endingLines(p1Char).length) // #11731 gap 6: play the fighter's own ending
                         ;[0, 4, 7, 12].forEach((semi, i) => setTimeout(() => audioController.playTone(523 * Math.pow(2, semi / 12), 0.18, 'square', 0.11), i * 120))
                         setSc('champion')
                         attractDemo()
@@ -870,13 +887,22 @@ const IronRingGame = () => {
                 ui(Math.max(13, H * 0.026))
                 hctx.fillStyle = '#fff'
                 hctx.fillText(`${(BY_ID[championChar] || ROSTER[0]).name} CONQUERS THE RING`, W / 2, H * 0.5)
-                if (quoteText) {
-                    ui(Math.max(11, H * 0.022))
-                    hctx.fillStyle = 'rgba(255,210,62,0.92)'
-                    hctx.fillText(`"${quoteText}"`, W / 2, H * 0.56)
+                // #11731 gap 6: the per-fighter ending plays beat by beat; the
+                // final beat also carries the matchup quote and the exit prompt.
+                const beats = endingBeat >= 0 ? endingLines(championChar) : []
+                const lastBeat = beats.length > 0 && endingBeat === beats.length - 1
+                ui(Math.max(11, H * 0.022))
+                hctx.fillStyle = 'rgba(255,210,62,0.92)'
+                if (beats.length && endingBeat < beats.length) hctx.fillText(`"${beats[endingBeat]}"`, W / 2, H * 0.56)
+                if (lastBeat && quoteText) {
+                    ui(Math.max(10, H * 0.02))
+                    hctx.fillStyle = 'rgba(255,255,255,0.75)'
+                    hctx.fillText(`"${quoteText}"`, W / 2, H * 0.62)
                 }
-                hctx.fillStyle = '#fff'
-                hctx.fillText('PRESS ANY KEY', W / 2, H * 0.66)
+                if (lastBeat) {
+                    hctx.fillStyle = '#fff'
+                    hctx.fillText('PRESS ANY KEY', W / 2, H * 0.7)
+                }
             }
             if (scr === 'continue') {
                 hctx.fillStyle = 'rgba(6,4,14,0.72)'; hctx.fillRect(0, 0, W, H)
@@ -956,6 +982,15 @@ const IronRingGame = () => {
                         hearEvents(gs)
                         watchPhase(gs, prevPhase, prevRound)
                     }
+                } else if (scr === 'champion' && endingBeat >= 0) {
+                    // #11731 gap 6: the ending sequence plays in WORLD ticks so
+                    // beats pace by simulation time, not frame rate. The final
+                    // beat holds; a key skips here (onPointer/onKeyDown).
+                    endingT++
+                    if (endingT >= BEAT_TICKS && endingBeat < endingTotal - 1) {
+                        endingBeat++; endingT = 0
+                        audioController.playTone(620 + endingBeat * 90, 0.05, 'square', 0.05)
+                    }
                 }
             }
             if (screenRef.current === 'continue') {
@@ -987,7 +1022,7 @@ const IronRingGame = () => {
         // ---- dev hooks -----------------------------------------------------------------------
         if (import.meta.env.DEV) {
             window.__ironRingTest = {
-                get state() { return gs ? { phase: gs.phase, tick: gs.tick, screen: screenRef.current, mode, x: gs.fighters.map((f) => +f.x.toFixed(2)), hp: gs.fighters.map((f) => f.hp), wins: gs.fighters.map((f) => f.wins), st: gs.fighters.map((f) => f.move || f.st), stt: gs.fighters.map((f) => f.st), combo: gs.fighters.map((f) => f.combo), guard: gs.fighters.map((f) => Math.round(f.guard)), stun: gs.fighters.map((f) => Math.round(f.stunMeter)), y: gs.fighters.map((f) => +f.y.toFixed(2)), banner: bannerText, credits, continueFrames, opponent: p2Char, ladderIdx, p1: p1Char, p2: p2Char, champion: championChar, quote: screenRef.current === 'champion' ? matchupLine(championChar, p2Char, 'win') : screenRef.current === 'continue' ? matchupLine(p2Char, p1Char, 'win') : null } : null },
+                get state() { return gs ? { phase: gs.phase, tick: gs.tick, screen: screenRef.current, mode, x: gs.fighters.map((f) => +f.x.toFixed(2)), hp: gs.fighters.map((f) => f.hp), wins: gs.fighters.map((f) => f.wins), st: gs.fighters.map((f) => f.move || f.st), stt: gs.fighters.map((f) => f.st), combo: gs.fighters.map((f) => f.combo), guard: gs.fighters.map((f) => Math.round(f.guard)), stun: gs.fighters.map((f) => Math.round(f.stunMeter)), y: gs.fighters.map((f) => +f.y.toFixed(2)), banner: bannerText, credits, continueFrames, opponent: p2Char, ladderIdx, p1: p1Char, p2: p2Char, champion: championChar, quote: screenRef.current === 'champion' ? matchupLine(championChar, p2Char, 'win') : screenRef.current === 'continue' ? matchupLine(p2Char, p1Char, 'win') : null, endingBeat, endingTotal } : null },
                 setChars(a, b) { p1Char = a; p2Char = b; startFight(7, mode === 'cpu' ? 'cpu' : mode) },
                 start() { p1Char = 'kade'; p2Char = LADDER[0]; ladderIdx = 0; mode = 'cpu'; startFight(7, 'cpu') },
                 koP2() { if (gs) forceKO(gs, 0) },
