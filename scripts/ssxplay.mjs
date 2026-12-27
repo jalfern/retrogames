@@ -39,6 +39,14 @@ const wait = ms => page.waitForTimeout(ms)
 const grounded = async () => { for (let i = 0; i < 25; i++) { if (!(await P()).p.air) return true; await wait(80) } return !(await P()).p.air }
 const toRun = async (tries = 80) => { for (let i = 0; i < tries; i++) { if ((await P()).phase === 'run') return true; await wait(100) } return (await P()).phase === 'run' }
 
+// The board rack (#11055) made the fresh-browser default FREESTYLE (top x0.96)
+// while the CPU field's pace is absolute — on the certified line that flips the
+// tournament to 21/30 (probe: FREESTYLE loses, none/BX/ALPINE all win). Same
+// stale premise #11135 leg 3 had in ssxmodelcheck, fixed there by #11145: the
+// witness straps BX — "A BALANCE OF BOTH", gate 0, top x1.01 — via the saved
+// pick, exactly as a real player's rack pick does (progress.js loadBoard).
+await page.addInitScript(() => { try { localStorage.setItem('ssx.board.v1', JSON.stringify('BX')) } catch { /* private mode */ } })
+
 await page.goto(URL, { waitUntil: 'load' })
 try {
     await page.waitForFunction(() => !!window.__ssxTest, null, { timeout: 15000 })
@@ -124,6 +132,10 @@ r.check('DEV hook exists', true)
 }
 
 // ---- 4. the certified line is winnable from this real tab ----
+// The tab rides the BX strap set above (the #11145 fix for #11135 leg 3's
+// stale premise): the fresh-browser default FREESTYLE board loses the
+// tournament 21/30 on the certified line, so the leg would grade a healthy
+// sim as unbeatable. The leg still guards balance — a sim regression flips it.
 {
     const pr = await page.evaluate(() => window.__ssxTest.prognose())
     r.check('prognose() says the run is WINNABLE from a real tab', String(pr).startsWith('WINNABLE'), String(pr))
