@@ -76,6 +76,19 @@ export const ENEMIES = {
 export const PRIZE_PTS = 5010
 export const PRIZE_MIX = ['cash', 'cash', 'gold', 'present']
 
+// THE MANUAL'S OTHER PICK-UPS (#11680) — the floor's power-ups. The cabinet's
+// table priced every pick-up at 5010, and these three carry the show's only
+// motion and mercy: FAST FEET (a burst of quick steps), SHIELD (brief
+// invulnerability — the manual's only one; #2491's zero mercy governs the
+// spawn shields, never the floor) and EXTRA LIFE (the manual's 1UP prize).
+// One lies on every board — rarer than the prize three, deterministic per
+// (seed, room) like everything else on the board.
+export const POWER_PTS = 5010
+export const POWER_MIX = ['fast', 'shield', 'life']
+export const FAST_FEET_TICKS = 360 // six seconds of quick steps
+export const FAST_FEET_MULT = 1.5
+export const SHIELD_TICKS = 300 // five seconds of mercy the floor earned
+
 const ROSTERS = [
     ['walkcam', 'walkcam', 'walkcam', 'walkcam', 'runner', 'runner'],
     ['walkcam', 'walkcam', 'runner', 'runner', 'runner', 'turret', 'turret'],
@@ -147,6 +160,7 @@ export function genRoom(seed, idx) {
         crates: [],
         energyCells: 0,
         prizes: [],
+        powers: [],
         civilians: idx === 3 ? 8 : 7,
         bonusTime: 600,
     }
@@ -167,6 +181,9 @@ export function genRoom(seed, idx) {
             const [pc, pr] = pick()
             room.prizes.push({ c: pc, r: pr, v: PRIZE_MIX[(seed + idx + s) % PRIZE_MIX.length] })
         }
+        // and the floor's one power-up among the loot (#11680)
+        const [wc, wr] = pick()
+        room.powers.push({ c: wc, r: wr, v: POWER_MIX[(seed + idx) % POWER_MIX.length] })
         return room
     }
 
@@ -194,6 +211,10 @@ export function genRoom(seed, idx) {
         const [pc, pr] = pick()
         room.prizes.push({ c: pc, r: pr, v: PRIZE_MIX[(seed + idx + s) % PRIZE_MIX.length] })
     }
+    // the floor's one power-up (#11680): quick steps, the dome, or the heart —
+    // one per board, rarer than the prizes, deterministic per (seed, room).
+    const [wc, wr] = pick()
+    room.powers.push({ c: wc, r: wr, v: POWER_MIX[(seed + idx) % POWER_MIX.length] })
     return room
 }
 
