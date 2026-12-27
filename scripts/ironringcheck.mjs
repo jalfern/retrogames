@@ -15,6 +15,7 @@ import { plantNew, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { launch, requireDevServer, relayNoise } from './lib/harness.mjs'
+import { hudLayout } from '../src/games/IronRing/hudlayout.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const URL = process.env.IRONRING_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/iron-ring`
@@ -831,6 +832,30 @@ if (MUT) {
 
 console.log(`part A: ${pass} ok, ${fail} fail`)
 
+// ---- #11721: compact-landscape HUD layout (pure, Node) ---------------------------
+// The clock and the names: where the two load-bearing labels sit per viewport.
+// A phone turned sideways collapses the shell's rails onto the top band and
+// rides the pad's mode pill top-centre — exactly on the classic timer seat and
+// the nameplate seats — so compact landscape drops the timer plate below the
+// band and the nameplates below the bars; every other viewport keeps the
+// classic placement (the #8088 seats) untouched.
+{
+    const land = hudLayout(844, 390)
+    const desk = hudLayout(1280, 720)
+    const port = hudLayout(390, 844)
+    ok(land.compact && !desk.compact && !port.compact,
+        `compact is landscape-phone-only (844x390 ${land.compact}, 1280x720 ${desk.compact}, 390x844 ${port.compact})`)
+    ok(land.timerTop >= land.by + land.bh + 8,
+        `compact: the timer plate drops below the top band (timerTop ${land.timerTop.toFixed(1)} vs band bottom ${(land.by + land.bh).toFixed(1)})`)
+    ok(land.plateY >= land.by + land.bh,
+        `compact: the nameplates ride below the bars, past the chip band (plateY ${land.plateY.toFixed(1)})`)
+    ok(Math.abs(desk.timerTop - (desk.by - 4)) < 0.01 && desk.plateY > desk.by && desk.plateY < desk.by + desk.bh,
+        `desktop keeps the classic seats (timer plate ${desk.timerTop.toFixed(1)}, nameplate inside the bar ${desk.plateY.toFixed(1)})`)
+    ok(Math.abs(port.timerTop - (port.by - 4)) < 0.01 && port.plateY > port.by && port.plateY < port.by + port.bh,
+        `portrait keeps the classic seats (timer plate ${port.timerTop.toFixed(1)}, nameplate inside the bar ${port.plateY.toFixed(1)})`)
+    ok(land.timerW > 0 && land.bw > 0 && land.bh > 0, 'the layout carries the bar geometry the renderer shares')
+}
+
 // ---- Part A2: the online select-start gate (#1761) ------------------------------
 // The wire carries the guest's pick on its own 'pick' message; the host is the
 // launch authority. A FIGHT press that precedes the guest's pick must DEFER the
@@ -1203,6 +1228,90 @@ if (!MUT) {
     ok(st.screen === 'champion', `winning the final rung crowns the player (screen ${st.screen})`)
     ok(st.quote === matchupLine(st.champion, st.p2, 'win'), `champion screen shows the player's MATCHUP win line (${st.quote})`)
     ok(st.quote !== BY_ID[st.champion].quote, `the victory line is matchup-specific, not the legacy quote (${st.quote})`)
+
+    // ---- #11721: compact-landscape HUD — the clock and the names stay visible ----
+    // The pad pill and the collapsed chip band are DOM over the HUD canvas;
+    // measure their rects against the layout law the renderer draws by.
+    {
+        const lpage = await browser.newPage({ viewport: { width: 844, height: 390 } })
+        lpage.on('pageerror', (err) => { if (!deviceNoise(err)) errors.push(String(err)) })
+        lpage.on('console', (msg) => { if (msg.type() === 'error' && !relayNoise(msg.text(), msg.location()) && !deviceNoise(msg.text())) errors.push(msg.text()) })
+        await lpage.goto(URL, { waitUntil: 'networkidle' })
+        await lpage.waitForFunction(() => window.__ironRingTest, null, { timeout: 15000 })
+        await lpage.evaluate(() => window.__ironRingTest.start())
+        await lpage.waitForFunction(() => window.__ironRingTest.state && window.__ironRingTest.state.phase === 'fight', null, { timeout: 15000 })
+        const chrome = await lpage.evaluate(() => {
+            const rects = []
+            for (const el of document.querySelectorAll('body *')) {
+                // the chrome is buttons (the pad's mode pill, the shell chips);
+                // a text-content match alone also catches the full-screen
+                // wrapper whose textContent contains every label
+                if (el.tagName !== 'BUTTON') continue
+                const t = (el.textContent || '').trim()
+                // the pad pill carries glyph ornaments around its label, so match
+                // on the label inside it; the chips are exact words
+                const isPill = t.includes('D-PAD')
+                if (!isPill && t !== 'ARCADE' && t !== 'PAUSE') continue
+                const r = el.getBoundingClientRect()
+                if (r.width > 0 && r.height > 0) rects.push({ t, x: r.x, y: r.y, w: r.width, h: r.height })
+            }
+            const hud = document.querySelector('canvas[data-ironring-hud]')
+            const hr = hud.getBoundingClientRect()
+            return { rects, hud: { x: hr.x, y: hr.y, w: hr.width, h: hr.height } }
+        })
+        const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+        const L = hudLayout(844, 390)
+        const ox = chrome.hud.x, oy = chrome.hud.y
+        ok(Math.abs(chrome.hud.w - 844) < 2 && Math.abs(chrome.hud.h - 390) < 2,
+            `the HUD canvas fills the landscape viewport (${chrome.hud.w}x${chrome.hud.h})`)
+        const timerRect = { x: ox + 844 / 2 - L.timerW / 2, y: oy + L.timerTop, w: L.timerW, h: L.bh + 8 }
+        // the name glyphs' ink box: cap height above the baseline, not the full
+        // font box — the chip band's bottom edge stops above the caps
+        const fs = Math.max(11, 390 * 0.024)
+        const capH = fs * 0.8
+        const plateL = { x: ox + 844 * 0.03 + 6, y: oy + L.plateY - capH, w: 90, h: capH + 4 }
+        const plateR = { x: ox + 844 - 844 * 0.03 - 844 * 0.36 - 6 - 90, y: plateL.y, w: 90, h: plateL.h }
+        const pill = chrome.rects.find((r) => r.t.includes('D-PAD'))
+        const chips = chrome.rects.filter((r) => r.t !== 'PAD · D-PAD')
+        ok(!!pill && chips.length >= 2, `the landscape chrome is on screen (pill ${!!pill}, chips ${chips.length})`)
+        ok(pill && !hit(pill, timerRect),
+            `the pad pill does not cover the round-timer plate (pill y ${pill ? pill.y.toFixed(0) : '-'}, plate y ${timerRect.y.toFixed(0)})`)
+        ok(chips.every((c) => !hit(c, plateL) && !hit(c, plateR)),
+            `the chip band does not cover the nameplates (chips y ${chips.map((c) => c.y.toFixed(0)).join(',')} vs plate row ${plateL.y.toFixed(0)}..${(plateL.y + plateL.h).toFixed(0)})`)
+        // can-fail pin: the PRE-FIX timer seat (top-centre plate) sat under the
+        // pill — if that rect is clear today the premise moved and the gate
+        // above proves nothing about the fix.
+        const oldTimer = { x: ox + 844 / 2 - Math.max(30, 844 * 0.033), y: oy + 390 * 0.05 - 4, w: Math.max(60, 844 * 0.066) * 2, h: Math.max(14, 390 * 0.038) + 8 }
+        ok(pill && hit(oldTimer, pill), 'the pre-fix timer seat WAS under the pad pill (the bug this fix removes)')
+        // pixel truth: the layout law only matters if the RENDERER draws to it.
+        // Read the HUD canvas: the clock digits live at the new seat, the old
+        // top-centre seat is empty, and the names ride below the bars, not in
+        // them (the bar fill is gold and the LIFE legend dims below the white
+        // threshold, so neither fakes a nameplate).
+        const px = await lpage.evaluate((L) => {
+            const hud = document.querySelector('canvas[data-ironring-hud]')
+            const ctx = hud.getContext('2d')
+            const dpr = hud.width / hud.getBoundingClientRect().width
+            const white = (x, y, w, h) => {
+                const d = ctx.getImageData(Math.round(x * dpr), Math.round(y * dpr), Math.round(w * dpr), Math.round(h * dpr)).data
+                let n = 0
+                for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 200 && d[i + 2] > 200) n++
+                return n
+            }
+            const by = L.by, bh = L.bh, fs = Math.max(11, 390 * 0.024)
+            return {
+                newClock: white(844 / 2 - L.timerW / 2, L.timerTop, L.timerW, bh + 8),
+                oldClock: white(844 / 2 - Math.max(30, 844 * 0.033), by - 4, Math.max(60, 844 * 0.066) * 2, bh + 8),
+                newNames: white(844 * 0.03 + 6, L.plateY - fs, 90, fs + 6) + white(844 - 844 * 0.03 - 844 * 0.36 - 6 - 90, L.plateY - fs, 90, fs + 6),
+                oldNames: white(844 * 0.03 + 2, by, 70, bh) + white(844 - 844 * 0.03 - 844 * 0.36 - 2 - 70, by, 70, bh),
+            }
+        }, L)
+        ok(px.newClock > 40, `the clock digits draw at the new seat (${px.newClock} white px)`)
+        ok(px.oldClock === 0, `the old top-centre seat draws nothing now (${px.oldClock} white px)`)
+        ok(px.newNames > 20, `the nameplates draw below the bars (${px.newNames} white px)`)
+        ok(px.oldNames === 0, `the bar ends no longer carry the names (${px.oldNames} white px)`)
+        await lpage.close()
+    }
 
     ok(errors.length === 0, `zero page errors (${errors.slice(0, 2).join(' | ') || 'clean'})`)
     await browser.close()
