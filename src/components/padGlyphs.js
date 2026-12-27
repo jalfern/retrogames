@@ -85,6 +85,15 @@ export const VERB_GLYPH_PATHS = {
         'M10.8 7.6 H13.2 V13.8 H10.8 Z',
         'M7 13.8 H17 L15.3 19.8 Q12 21.4 8.7 19.8 Z',
     ],
+    // the handbrake (#11980): quadrant boot at the base, the lever leaning
+    // back from it, the knob on top — pulled up and back, never pushed down;
+    // the plunger above is a different meaning (a drop-cup), so it earns its
+    // own silhouette (#11444: one shape per meaning)
+    HANDBRAKE: [
+        'M5.6 18.6 Q12 15.4 18.4 18.6 L18.4 21.4 H5.6 Z',
+        'M10.6 12.6 L14.2 4.6 L16.1 5.5 L12.5 13.5 Z',
+        'M15.2 2.4 A2.7 2.7 0 1 1 15.2 7.8 A2.7 2.7 0 1 1 15.2 2.4 Z',
+    ],
     // the sonar: a contact dot inside one expanding ring
     PING: [
         'M12 10.7 A2.3 2.3 0 1 1 12 15.3 A2.3 2.3 0 1 1 12 10.7 Z',

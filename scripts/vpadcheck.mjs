@@ -551,7 +551,6 @@ ok(padButton({ layout: 'dpad', buttons: [] }) === null, 'padButton: no buttons -
     const SWEEP_NO_PAD = {
         '/kingsquest': 'the custom control bar + text field own the bottom band (keyboard-first game)',
         '/raccoon-heist': 'the component ships its own analog HeistPad — a discrete registry pad cannot carry it',
-        '/rally-co-driver': 'the only second action (3/KeyB) is guest-mode-only and lives in the component; a registry pad would paint a dead button',
         '/rogue': 'the component ships its own 8-way DPad — a registry pad would double-paint it',
         '/zork': 'typed-command terminal — arrows/pads are not the input verbs',
         '/zork2': 'typed-command terminal — arrows/pads are not the input verbs',
@@ -678,6 +677,11 @@ ok(padButton({ layout: 'dpad', buttons: [] }) === null, 'padButton: no buttons -
         // the B face; tidycheck.mjs pins that shape.
         '/robot-lab': { aLabel: 'GRAB', bLabel: 'LIFT' },
         '/floor-boss': { aLabel: 'PICK', bLabel: 'TOOL' },
+        // #11980: Rally's A face dispatches Space — the handbrake, the game's
+        // own legend ("SPACE / A-button: handbrake") — while faceLayout
+        // defaults its label to FIRE. Fire lives nowhere in this game, so the
+        // A face must read HANDBRAKE.
+        '/rally-co-driver': { aLabel: 'HANDBRAKE' },
     }
     for (const [path, want] of Object.entries(verbs)) {
         const g = GAMES.find((e) => e.path === path)
