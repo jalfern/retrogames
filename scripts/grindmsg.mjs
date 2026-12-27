@@ -7,7 +7,9 @@
 // This leg forces that exact longest string through the DEV-only teleport
 // (retrying until the HUD writer holds it), then measures the REAL rects:
 //   - 390×844 (the issue's viewport): banner top BELOW the column bottom, and
-//     banner bottom ABOVE the callout band (top-[46%] + one text-2xl line);
+//     banner NEVER SHARES A BAND with the callout (top-[46%] + one text-2xl
+//     line) — #11735's card-window yield parks the banner below the band on a
+//     tall phone, so the law is the no-share, not "above";
 //   - 375×667 (short-screen guard): the same two laws — the column is
 //     content-sized, so its bottom does not move, but the callout does;
 //   - 1280×720: desktop unchanged — the banner keeps its sm:top-12 slot and
@@ -71,10 +73,17 @@ const measure = async (tag, vp) => {
             // the intent (#3233 tail): BELOW the checklist, never through it
             r.check(`${tag}: banner sits below the column`, m.top >= c.bottom,
                 `msg.top=${m.top.toFixed(1)} vs column bottom=${c.bottom.toFixed(1)}`)
-            // and above the callout band (top-[46%] + one text-2xl line)
+            // and never shares a band with the callout (top-[46%] + one
+            // text-2xl line = CAL_LINE). #11735: while the lease card is lit
+            // on a tall phone the banner yields BELOW the band — #5918's
+            // proven budget (max(46%+3.5rem,17.5rem)); the law is the
+            // no-share, not "above" (the short-phone variant always rode
+            // below the band; this leg's viewports never covered ≤652h).
             const bandTop = geo.calloutTop
-            r.check(`${tag}: banner stays above the callout band`, m.bottom <= bandTop,
-                `msg.bottom=${m.bottom.toFixed(1)} vs callout top=${bandTop?.toFixed(1)}`)
+            const bandBottom = bandTop == null ? null : bandTop + CAL_LINE
+            r.check(`${tag}: banner never shares a band with the callout`,
+                bandTop == null || m.top >= bandBottom || m.bottom <= bandTop,
+                `msg y=[${m.top.toFixed(0)},${m.bottom.toFixed(0)}] vs band y=[${bandTop?.toFixed(0)},${bandBottom?.toFixed(0)}]`)
         } else {
             // desktop: the sm slot is unchanged — top-12 (48 px), centred
             r.check(`${tag}: desktop banner keeps its sm:top-12 slot`, Math.abs(m.top - 48) < 1.5,
