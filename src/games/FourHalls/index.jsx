@@ -606,6 +606,16 @@ const FourHallsGame = () => {
                 let base = mat.base, lite = mat.lite, dark = mat.dark
                 if (ch === 'D' || ch === 'L') { base = '#6b4a22'; lite = '#9c7038'; dark = '#3d2a12' }
                 if (ch === 'X') { base = '#1d5a7d'; lite = '#54c8ff'; dark = '#0e2e42' }
+                // #12046: widen the brick-face step — lite chalked, dark
+                // deepened — inside the material's own shade family, the same
+                // pit/glint language the flagstones carry (#9785). Fog
+                // compresses every face toward the backdrop by dist/11, so the
+                // palette's gentle col/lite/dark delta melted into one flat
+                // dark mass at 4-8 cells while the wider floor grain kept its
+                // read. Same hashes, same bands, same fog law: only the step.
+                const faceLite = mixHex(lite, '#ffffff', 0.18)
+                const faceDark = mixHex(dark, '#000000', 0.22)
+                const courseLift = mixHex(lite, '#ffffff', 0.3)
                 const wallX = side === 0 ? h.y + (sdX - ddx) * rdy : h.x + (sdY - ddy) * rdx
                 const wx = wallX - Math.floor(wallX)
                 let col = side === 0 ? base : dark
@@ -636,23 +646,33 @@ const FourHallsGame = () => {
                     // head joints + the cell-edge seam read as mortar; the
                     // brick face varies honestly (col/lite/dark) per brick
                     const bc = !stripe || fr < 0.06 || fr > 0.94 ? mat.mortar
-                        : t < 6 ? col : t < 8 ? lite : dark
+                        : t < 6 ? col : t < 8 ? faceLite : faceDark
                     ctx.fillStyle = bc
                     ctx.globalAlpha = fog
                     ctx.fillRect(x, by, 1, bandH + 0.6)
                     // seeded chip: a darker notch inside ~1 brick in 7
                     if (bc !== mat.mortar && (j >>> 4) % 7 === 0) {
-                        ctx.fillStyle = dark
+                        ctx.fillStyle = faceDark
                         ctx.globalAlpha = fog * 0.75
                         const cy = by + bandH * (0.25 + 0.05 * ((j >>> 9) % 10))
                         ctx.fillRect(x, cy, 1, Math.max(1, bandH * 0.16))
                     }
                 }
-                // a 1px joint at the very top of each course except the first
-                ctx.fillStyle = mat.mortar
+                // a 1px joint at the very top of each course except the first,
+                // with a 1px chalked lift under it (#12046): the mortar joint
+                // alone compresses with fog and vanishes at 4-8 cells, so
+                // receding courses lost their read. The lift is the wall answer
+                // to the floor's glint grain (#9785) — same shade-family trick,
+                // same fog law, deterministic per course so nothing shimmers.
                 for (let b = 1; b < bands; b++) {
+                    const jy = y0 + lh * b / bands
+                    const jh = Math.max(1, lh * 0.02)
+                    ctx.fillStyle = mat.mortar
                     ctx.globalAlpha = fog * 0.85
-                    ctx.fillRect(x, y0 + lh * b / bands, 1, Math.max(1, lh * 0.02))
+                    ctx.fillRect(x, jy, 1, jh)
+                    ctx.fillStyle = courseLift
+                    ctx.globalAlpha = fog
+                    ctx.fillRect(x, jy + jh, 1, 1)
                 }
                 if (ch === 'D' || ch === 'L') {
                     const d = doorAt(gs, mapX, mapY)
