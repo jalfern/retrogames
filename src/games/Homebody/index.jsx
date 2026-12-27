@@ -294,7 +294,25 @@ const HomebodyGame = () => {
                         if (live) say('THREE DEEP — THAT IS THE LINE')
                         break
                     case 'work-go': audioController.playSweep(260, 620, 0.3, 'square', 0.06); if (live) say(`${e.name.toUpperCase()} LEAVES FOR WORK`); break
-                    case 'pay': audioController.playTone(880, 0.06, 'triangle', 0.05); audioController.playTone(1175, 0.06, 'triangle', 0.05); audioController.playTone(1568, 0.1, 'triangle', 0.05); if (live) say(`PAYDAY  §${e.pay}`); break
+                    case 'pay': {
+                        // #11778: on a promotion shift the rankup (pushed right behind
+                        // the pay) owns the frame — one celebration per frame, the
+                        // bigger one wins. A plain shift says the rank: the pay the
+                        // player watches land finally explains itself.
+                        const promo = s.events.some((ev) => ev.t === 'rankup')
+                        if (!promo) {
+                            audioController.playTone(880, 0.06, 'triangle', 0.05); audioController.playTone(1175, 0.06, 'triangle', 0.05); audioController.playTone(1568, 0.1, 'triangle', 0.05)
+                            if (live) say(`PAYDAY §${e.pay} · RANK ${e.rank}/3`)
+                        }
+                        break
+                    }
+                    case 'rankup':   // #11778: the promotion beat — a rising fanfare and the reason the pay grows
+                        audioController.playTone(660, 0.07, 'triangle', 0.05)
+                        audioController.playTone(880, 0.07, 'triangle', 0.05, 0.09)
+                        audioController.playTone(1100, 0.07, 'triangle', 0.05, 0.18)
+                        audioController.playTone(1320, 0.14, 'triangle', 0.05, 0.27)
+                        if (live) say(`PROMOTED — RANK ${e.rank}/3 · §${e.pay} A SHIFT`)
+                        break
                     case 'visit':   // #2143/#2240: each neighbour owns a motif — her call AND her footfalls
                         {
                             const tb = VISIT_TIMBRE[e.name] || VISIT_TIMBRE.Fern

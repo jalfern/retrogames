@@ -85,7 +85,7 @@
 
 import {
     FIXED_DT, W, H, COLS, ROWS, MAP, TILE, LOT_X, LOT_Y, WIN_CONTENT, NEEDS,
-    CATALOG, DEF, tileOf, tileX, tileY, SFX, RED_AT, EXT_ROOM,
+    CATALOG, DEF, tileOf, tileX, tileY, SFX, RED_AT, EXT_ROOM, WORK_END, PANEL_X,   // #11778: the clock-out law's hour and the panel's column
     DECAY, PHYS, COLLAPSE_AT, isNight,   // #4499: the sixth motive's law table
     REL_NAMES, relLevel, chatPool,
     SPAT_DROP, SPAT_SOCIAL, SPAT_CD, MAKEUP_BOND, moodOf, avg,
@@ -129,7 +129,7 @@ import {
     ROUTE, JAR_CAP,   // #2721: the kit-two economy window — Pip's round and the earmarked garden jar
     wingToyOn, surplusToyOk, buyWingToy,   // #2752: the jar's surplus clause — the fund's next round names a room
 } from '../src/games/Homebody/sim.js'
-import { bondRows, pairStride, strollTrail, STRIDE_BOB, jarRow, residentRows } from '../src/games/Homebody/art.js'   // #2599: the BONDS rows are pure data — the view gate reads them straight; #2618: so are the stride and the trail · #2729: and the jar row · #4503: and the resident stack they must sit under
+import { bondRows, pairStride, strollTrail, STRIDE_BOB, jarRow, residentRows, workRow } from '../src/games/Homebody/art.js'   // #2599: the BONDS rows are pure data — the view gate reads them straight; #2618: so are the stride and the trail · #2729: and the jar row · #4503: and the resident stack they must sit under · #11778: and the career WORK row
 import { promiseTell, earReact, gardenLamp, EAR_REACT, PROMISE_TIGHTEN, EAR_HUES, PAIR_HUES, LOST_RING_T } from '../src/games/Homebody/art.js'   // #2688: the go-say tells and the garden lamp are pure derivations too
 import { ripenessOf, hamperLoad, sleepingCells, wingLodged, moonlitWait, HAMPER_CAP, pauseLedger } from '../src/games/Homebody/art.js'   // #2705: the purpose view — ripeness ramp, harvest hamper, lodged panes, moonlit wait, all pure derivations (+ #2713 the pause-sheet ledger)
 import { roomBadges } from '../src/games/Homebody/art.js'   // #2736: the door badge is a pure derivation too
@@ -241,6 +241,34 @@ section('CORE RULES')
     for (let i = 0; i < 60 * 40 && !payEv; i++) { advance(g4, DT); payEv = drain(g4).find((e) => e.t === 'pay') || null }
     check('Otto comes home at five with pay', !!payEv && g4.money > before && !g4.people[0].working, `+${payEv ? payEv.pay : 0}`)
     check('a day job banks lifetime content', g4.content >= 3, `content=${g4.content}`)
+
+    // #11778: the career rank is FELT — the pay event names the rank, the bump
+    // promotes out loud (rankup + a thought), and the rank tops at three.
+    {
+        const g4b = newRun(19)
+        g4b.hour = 9
+        cmdWork(g4b, g4b.people[0])
+        let ev1 = []
+        for (let i = 0; i < 60 * 40; i++) { advance(g4b, DT); ev1.push(...drain(g4b)); if (ev1.some((e) => e.t === 'pay')) break }
+        const pay1 = ev1.find((e) => e.t === 'pay')
+        check('#11778 day one pays at rank 1 and the event names it — no promotion yet', !!pay1 && pay1.pay === 100 && pay1.rank === 1 && !ev1.some((e) => e.t === 'rankup'), JSON.stringify(pay1))
+        // rig the next clock-out: workDays 1 → 2 must cross into rank 2
+        g4b.hour = WORK_END - 0.05
+        g4b.people[0].working = true
+        let ev2 = []
+        for (let i = 0; i < 60 * 5 && !ev2.some((e) => e.t === 'rankup'); i++) { advance(g4b, DT); ev2.push(...drain(g4b)) }
+        const up = ev2.find((e) => e.t === 'rankup')
+        check('#11778 the second shift promotes out loud — rankup carries the new rank and the NEXT shift\'s pay', !!up && up.rank === 2 && up.pay === 140, JSON.stringify(up))
+        check('#11778 the promotion thought names the reason the pay grows', g4b.thoughts.some((t) => /Promoted!/.test(t.text)), JSON.stringify(g4b.thoughts.map((t) => t.text)))
+        // the cap: rank 3 never promotes again (workDays 5 → rank stays 3)
+        g4b.workDays = 5
+        g4b.rank = 3
+        g4b.hour = WORK_END - 0.05
+        g4b.people[0].working = true
+        let ev3 = []
+        for (let i = 0; i < 60 * 5; i++) { advance(g4b, DT); ev3.push(...drain(g4b)); if (ev3.some((e) => e.t === 'pay')) break }
+        check('#11778 rank 3 is the ceiling — the third shift pays 180 and emits no rankup', g4b.rank === 3 && ev3.some((e) => e.t === 'pay' && e.pay === 180) && !ev3.some((e) => e.t === 'rankup'), JSON.stringify(ev3.filter((e) => e.t === 'pay' || e.t === 'rankup')))
+    }
 
     // buy mode: time stands still, placement costs and connectivity-safety
     const g5 = newRun(23)
@@ -5647,6 +5675,35 @@ section('BONDS FLOOR (#4503): the block rides the live resident stack')
     check('#4503 a queued errand moves the whole BONDS block below the chip row',
         bondRows(s1)[0].y === rr1[rr1.length - 1].nextY + 14, `top=${bondRows(s1)[0].y} floor=${rr1[rr1.length - 1].nextY}`)
     check('#4503 the stale 74-per-resident formula stays dead', !/people\.length \* 74/.test(bfArt))
+}
+
+section('CAREER RANK (#11778): the ladder reads on the panel')
+{
+    // The row's seat is FIXED geometry (between the SPEED dial and the
+    // LIFETIME WISH label) — independent arithmetic here, art.js derives it
+    // from the same constants; they must agree, like #4503's BONDS floor.
+    const gw = newRun(31)
+    const wr0 = workRow(gw)
+    check('#11778 the WORK row sits in the fixed corridor — below the dial (H−110), above the wish label (H−92)',
+        wr0.y === H - 106 && wr0.x === PANEL_X + 12, JSON.stringify({ y: wr0.y, x: wr0.x }))
+    check('#11778 the row names the rank — three pips, because rank tops at three',
+        wr0.label === `WORK ${gw.rank}/3` && wr0.lv === gw.rank && wr0.glyph === 'case', JSON.stringify(wr0))
+    check('#11778 the pulse blinks the next pip only while one more shift promotes (workDays odd, rank < 3)',
+        workRow({ ...gw, rank: 1, workDays: 1 }).pulse === true && workRow({ ...gw, rank: 1, workDays: 2 }).pulse === false
+        && workRow({ ...gw, rank: 2, workDays: 3 }).pulse === true && workRow({ ...gw, rank: 3, workDays: 5 }).pulse === false)
+    const artSrc = readFileSync(new URL('../src/games/Homebody/art.js', import.meta.url), 'utf8')
+    const idxSrc = readFileSync(new URL('../src/games/Homebody/index.jsx', import.meta.url), 'utf8')
+    const simSrc = readFileSync(new URL('../src/games/Homebody/sim.js', import.meta.url), 'utf8')
+    check('#11778 pin: drawPanel paints workRow — the painter reads the one derivation',
+        /const wr = workRow\(s\)/.test(artSrc) && /needIcon\(ctx, wr\.x \+ 5\.5, wr\.y \+ 4, wr\.glyph, wr\.col\)/.test(artSrc))
+    check('#11778 pin: the payday toast reads the rank the event already carried',
+        /PAYDAY §\$\{e\.pay\} · RANK \$\{e\.rank\}\/3/.test(idxSrc))
+    check('#11778 pin: the rankup case owns the promotion frame — fanfare + PROMOTED toast, and the pay yields while a rankup is queued',
+        /case 'rankup':/.test(idxSrc) && /PROMOTED — RANK \$\{e\.rank\}\/3 · §\$\{e\.pay\} A SHIFT/.test(idxSrc)
+        && /const promo = s\.events\.some\(\(ev\) => ev\.t === 'rankup'\)/.test(idxSrc))
+    check('#11778 pin: endWork promotes out loud — the bump compares before/after and pushes rankup with the NEXT shift\'s pay',
+        /const rankBefore = s\.rank/.test(simSrc) && /if \(s\.rank > rankBefore\)/.test(simSrc)
+        && /s\.events\.push\(\{ t: 'rankup', rank: s\.rank, pay: nextPay \}\)/.test(simSrc))
 }
 console.log(`\n=== peoplecheck: ${pass} pass, ${fail} fail ===`)
 

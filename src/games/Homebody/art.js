@@ -1778,6 +1778,26 @@ export function drawPanel(ctx, s, t, collapse = null, hoverName = null) {
             ctx.strokeRect(PANEL_X + 12 + 13.5, py + 0.5, 4 * 8, 7)
         }
     }
+    // #11778: the career ladder — the rank that drives the pay, read on the
+    // panel. workRow is the ONE derivation; the pulse blinks the pip the next
+    // shift earns ("one more shift promotes").
+    const wr = workRow(s)
+    needIcon(ctx, wr.x + 5.5, wr.y + 4, wr.glyph, wr.col)
+    for (let i = 0; i < 3; i++) {
+        const px = wr.x + 14 + i * 8
+        if (i < wr.lv) { ctx.fillStyle = wr.col; ctx.fillRect(px, wr.y + 1, 6, 6) }
+        else {
+            ctx.fillStyle = P.barBg; ctx.fillRect(px, wr.y + 1, 6, 6)
+            ctx.strokeStyle = '#33405e'; ctx.lineWidth = 1
+            ctx.strokeRect(px + 0.5, wr.y + 1.5, 5, 5)
+        }
+    }
+    if (wr.pulse && Math.floor(t * 2.5) % 2 === 0) {
+        ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 1
+        ctx.strokeRect(wr.x + 14 + wr.lv * 8 - 0.5, wr.y + 0.5, 7, 7)
+    }
+    ctx.fillStyle = '#8fa2c8'; ctx.font = 'bold 9px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'
+    ctx.fillText(wr.label, wr.x + 42, wr.y + 2)
     // speed dial (#2227): the original's clock control, sitting above the wish
     // meter — four gears, the chosen one gold; the pause pip pulses while the
     // world stands still. DIAL is shared with speedHit() so the tap route can
@@ -1922,6 +1942,26 @@ export function jarRow(s) {
         lv: s.jar >= JAR_CAP ? 4 : Math.floor((s.jar / JAR_CAP) * 4),
         label: 'JAR', x: PANEL_X + 12, y: by + 82,
         pulse: s.jar >= JAR_CAP,   // a full jar blinks the FAMILY ring — the kit is buyable NOW
+    }
+}
+
+// #11778 — THE CAREER LADDER READS ON THE PANEL. s.rank (1–3) drove the pay
+// (60 + rank·40 at the clock-out) and nothing ever said so: the player watched
+// the § grow with no visible cause. The row rides the BONDS vocabulary — the
+// briefcase the queue's work chip already wears, THREE pips at the rank (rank
+// tops at three, so the four-pip FAMILY law does not apply), the count read in
+// the label — in the fixed corridor between the SPEED dial (H−124..H−110) and
+// the LIFETIME WISH label (H−92), so no resident stack, kid, jar or cat can
+// ever push it off the panel and the #4503 block law stays untouched. `pulse`
+// blinks the NEXT pip: workDays 1→2 and 3→4 are exactly the promotion
+// crossings, so the blink means "one more shift promotes". Pure view data
+// (like bondRows/jarRow): painter and the gates read the same numbers, and the
+// sim never hears of the row — rank already rides stateHash.
+export function workRow(s) {
+    return {
+        key: 'work', glyph: 'case', col: '#7fe08a',   // the top bar's money green — rank is the reason the pay grows
+        lv: s.rank, label: `WORK ${s.rank}/3`, x: PANEL_X + 12, y: H - 106,
+        pulse: s.rank < 3 && s.workDays % 2 === 1,
     }
 }
 
