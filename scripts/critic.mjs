@@ -103,7 +103,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
   QUALITIES, RUBRIC, pairQuestion, absoluteQuestion, pairCallParts, parseVerdict, parseScore,
-  normalizeRun, runPairVerdict, applyPassRule, applyAbsoluteRule,
+  normalizeRun, runPairVerdict, applyPassRule, applyAbsoluteRule, applyLegCoherence,
   resolveEndpoint, judgeCall, buildSheet, recordingFrames, recordingRuns, recordingCamSplit, recordedHeadFor,
   simTracesIdentical, referenceSheets, formatVerdict,
   blockingSet, readPrVerdictHistory, sheetDiffPctMulti, stuckAssess, SHEET_STUCK_DIFF_PCT, ledgerSheetPairs,
@@ -469,6 +469,21 @@ async function judge() {
     console.error(`critic: abs ${r.q.key} ${r.side} -> ${r.score ?? 'cant'} (${r.secs}s)`)
   }
   } // end judging block (#8522: it always runs — nothing is refused before a judge call)
+
+  // #11246: cross-leg coherence — a blocking pair read ('before', the only
+  // side that blocks, #8522) that the SAME fire's absolute leg directly
+  // contradicts (the quality scored higher on after) is unproven, not worse.
+  // The downgrade happens here, on the pair verdicts — applyPassRule still
+  // never reads absScores (#7995 item 6 stands; the pair leg decides). The
+  // raw pair read rides the record (rawSide) and the run texts stay in
+  // pairRuns: the contradiction is shown, never hidden. Route-changed pairs
+  // are judged on the absolute leg alone — nothing to contradict, skip.
+  if (!routeChanged) {
+    const downgraded = applyLegCoherence(pairVerdicts, absScores)
+    for (const q of downgraded) {
+      console.error(`critic: ${q} -> same — pair read contradicted by the absolute leg on the same fire (#11246)`)
+    }
+  }
 
   // Pass rule (#8522: blocks ONLY on a quality that went WORSE).
   let rule

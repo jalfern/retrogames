@@ -270,6 +270,59 @@ export function applyPassRule({ pairVerdicts, absScores, target, strictness = 'm
   return { pass: reasons.length === 0, reasons }
 }
 
+// #11246: cross-leg coherence — the pair leg and the absolute leg are the
+// SAME fire's two readings of the SAME evidence. #8522 blocks a merge ONLY
+// when something a player sees got WORSE, and the pair leg's 'before' is that
+// reading (#7995 item 6: applyPassRule never reads absScores — the pair leg
+// decides). But when the same fire's absolute leg scores the quality HIGHER
+// on the after recording, the two readings directly contradict each other:
+// "went WORSE" is then not proven, and an unproven block is exactly the stuck
+// gauge #8853 exists to stop (Jon on #8855: "we have to be careful about
+// getting stuck blocking something and letting the workers keep trying and
+// failing"). The #11769 record is the instance: all four swapped board runs
+// answered BEFORE on camera-angle reasoning while the same verdict's absolute
+// leg scored board 1->5 — the instrument arguing with itself, and the merge
+// blocked on the argument.
+//
+// The #8828 family's answer applies: incoherent signals downgrade to `same`
+// with the contradiction on the record — never block on incoherence. This is
+// a coherence gate, NOT the absolute leg overriding the pair leg: the pair
+// leg still decides whenever the legs agree, and only a DIRECT opposition
+// cancels — a missing score, an equal score, or a same-direction score never
+// downgrades (the conservative read stands; honest skip, never assumed). The
+// raw pair read rides the record (rawSide) and the run texts stay in pairRuns:
+// the contradiction is shown on the face of the verdict, never hidden.
+// applyPassRule is untouched — it still never reads absScores; the downgrade
+// happens here, on the pair verdicts, before the rule runs.
+export function legContradictions(pairVerdicts, absScores) {
+  const out = {}
+  for (const [q, v] of Object.entries(pairVerdicts || {})) {
+    if (!v || v.side !== 'before') continue
+    const b = absScores?.before?.[q]
+    const a = absScores?.after?.[q]
+    if (b == null || a == null || a <= b) continue
+    out[q] = `pair leg said BEFORE better, but the absolute leg on the same fire scored ${q} ${b}->${a} — the two readings of the same evidence directly contradict; "went WORSE" is unproven and only proven-worse blocks (#8522) — reads same (#11246)`
+  }
+  return out
+}
+
+// Apply the #11246 coherence downgrade to a fire's pair verdicts, in place.
+// A contradicted blocking read becomes { side: 'same', rawSide: 'before',
+// note } — the record, the ledger's blocking signature (blockingSet reads the
+// filed pairVerdicts) and formatVerdict all read the instrument's actual
+// conclusion. Returns the downgraded quality keys. Route-changed pairs are
+// judged on the absolute leg alone — there is no pair read to contradict, and
+// the caller skips them.
+export function applyLegCoherence(pairVerdicts, absScores) {
+  const contradicted = legContradictions(pairVerdicts, absScores)
+  const downgraded = []
+  for (const [q, note] of Object.entries(contradicted)) {
+    pairVerdicts[q] = { side: 'same', rawSide: 'before', note }
+    downgraded.push(q)
+  }
+  return downgraded
+}
+
 // Absolute-scored pass rule for route-changed pairs (#7554's recipe does not
 // apply — the route moved, so only each sheet against the rubric line counts).
 // #8522: the same relaxation — it blocks ONLY on a quality that went DOWN.

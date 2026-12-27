@@ -63,7 +63,7 @@ import { fileURLToPath } from 'node:url'
 import {
   QUALITIES, RUBRIC, pairQuestion, absoluteQuestion, pairCallParts, pairCallPartsA, parseVerdict, parseVerdictA, parseScore,
   normalizeRun, runPairVerdict, applyPassRule, applyAbsoluteRule, namedVerdictWord, formatVerdict,
-  sameDeclared, SIM_BOUND_QUALITIES,
+  sameDeclared, SIM_BOUND_QUALITIES, legContradictions, applyLegCoherence,
   resolveEndpoint, judgeCall, buildSheet, fmtTick, markerLine, pool,
   recordingRuns, recordingCamSplit, referenceSheets, simTracesIdentical, recordedHeadFor,
   blockingSet, readPrVerdictHistory, sheetDiffPct, stuckAssess, ledgerSheetPairs,
@@ -401,6 +401,41 @@ function sectionA() {
   }))
   ok(!applyPassRule({ pairVerdicts: fixtureVerdicts(false), target: 'look', strictness: 'low' }).pass, '#8828 fail-able: the 116dbac fixture as judged REJECTs (effects before) — the proof can fail')
   ok(applyPassRule({ pairVerdicts: fixtureVerdicts(true), target: 'look', strictness: 'low' }).pass, '#8828: the identical-pixel pair no longer REJECTs — effects reads same, nothing went down -> PASS')
+  // #11246: cross-leg coherence — a blocking pair read the SAME fire's absolute
+  // leg directly contradicts is unproven, not worse (#8522 blocks only on
+  // proven-worse). The fixture IS the real #11769 record: all four swapped
+  // board runs answered BEFORE on camera-angle reasoning while the same
+  // verdict's absolute leg scored board 1->5. Filed verdict: REJECT. Fixed
+  // verdict: PASS — the coherence downgrade reads board same.
+  const rec11246 = {
+    pair: {
+      animation: { side: 'cant' }, board: { side: 'before' }, camera: { side: 'after' },
+      park: { side: 'after' }, momentum: { side: 'cant' }, tricks: { side: 'same' },
+      look: { side: 'after' }, effects: { side: 'cant' },
+    },
+    abs: {
+      before: { animation: 2, board: 1, camera: 5, park: 2, momentum: 1, tricks: 1, look: 2, effects: 1 },
+      after: { animation: 4, board: 5, camera: 5, park: 2, momentum: 5, tricks: 2, look: 5, effects: 1 },
+    },
+  }
+  ok(legContradictions(rec11246.pair, rec11246.abs).board, '#11246: pair before + absolute 1->5 contradicts — the block is unproven')
+  ok(/1->5/.test(legContradictions(rec11246.pair, rec11246.abs).board), '#11246: the contradiction note carries the scores')
+  ok(!legContradictions({ board: { side: 'before' } }, { before: { board: 5 }, after: { board: 1 } }).board, '#11246: pair before + absolute 5->1 agree — the block stands')
+  ok(!legContradictions({ board: { side: 'before' } }, { before: { board: 3 }, after: { board: 3 } }).board, '#11246: equal absolute scores are not direct opposition — the block stands (conservative)')
+  ok(!legContradictions({ board: { side: 'before' } }, { before: {}, after: {} }).board, '#11246: missing absolute scores — honest skip, the block stands')
+  ok(!legContradictions({ board: { side: 'after' } }, rec11246.abs).board, '#11246: pair "after" never blocks — nothing to contradict')
+  ok(!legContradictions({ board: { side: 'cant' } }, rec11246.abs).board, '#11246: pair "cant" never blocks — nothing to contradict')
+  const dg11246 = structuredClone(rec11246.pair)
+  const downgraded = applyLegCoherence(dg11246, rec11246.abs)
+  ok(downgraded.length === 1 && downgraded[0] === 'board', '#11246: applyLegCoherence downgrades exactly the contradicted block')
+  ok(dg11246.board.side === 'same' && dg11246.board.rawSide === 'before' && /contradict/.test(dg11246.board.note), '#11246: the downgraded read keeps the raw pair read and the story on the record')
+  ok(dg11246.camera.side === 'after' && dg11246.tricks.side === 'same', '#11246: non-blocking reads are untouched')
+  ok(blockingSet(dg11246).length === 0, '#11246: the ledger\'s blocking signature reads the filed conclusion — the downgraded record blocks nothing')
+  ok(!applyPassRule({ pairVerdicts: structuredClone(rec11246.pair), target: 'tricks and combos', strictness: 'low' }).pass, '#11769 fail-able: the record as filed REJECTs (board before) — the fixture is the real verdict')
+  ok(applyPassRule({ pairVerdicts: dg11246, target: 'tricks and combos', strictness: 'low' }).pass, '#11769: the coherence downgrade reads board same — nothing went down -> PASS (a re-fire on the cached answers unblocks the slice)')
+  const fv11246 = formatVerdict({ verdict: 'PASS', pairVerdicts: dg11246, absScores: rec11246.abs, target: 'tricks and combos', strictness: 'low', routeChanged: false, gaps: null, meta: null, targetCant: false, lowWhy: '', run: 'viaduct', barNote: '' })
+  ok(/board: same \(1->5\)/.test(fv11246) && /contradict/.test(fv11246), '#11769: formatVerdict shows the contradiction on the face of the verdict')
+  ok(namedVerdictWord({ pairVerdicts: dg11246, absScores: rec11246.abs, target: 'board', routeChanged: false }) === 'SAME', '#11769: the downgraded quality\'s word reads SAME — the contradiction is not a WORSE')
   // Pass rules (#8522, Jon 2026-12-17 — "that rule is clearly too strict.
   // Relax it."): the critic advises more than it blocks. It blocks ONLY when
   // a quality got WORSE (side 'before'); BETTER, SAME and "can't tell" pass
