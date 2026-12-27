@@ -247,7 +247,7 @@ Played as a player on desktop 1280×720 and at phone size (portrait
 seeds (all three houses, zero breaks/wrongs/spills). Zero page errors on
 every leg. Four player-visible gaps found; the top one is built in this PR.
 
-- **CLOSED by this PR — LANDSCAPE CLIPPED THE STAGE.** The stage div was
+- **CLOSED by #11876 — LANDSCAPE CLIPPED THE STAGE.** The stage div was
   `w-full max-w-[720px] aspect-[320/240]`: on a 390px-tall landscape phone
   it wanted 540px, so the top 75px (the whole HUD strip: SCORE, LEVEL,
   clock, TIDY) and the bottom row (plants, the bottom litter) printed off
