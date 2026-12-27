@@ -42,6 +42,14 @@ export const VERB_GLYPH_PATHS = {
     ],
     // start / advance: the play triangle
     GO: ['M8 4 L20 12 L8 20 Z'],
+    // the bee's own lift (#12060 THRUST): body capsule flanked by two wing
+    // sweeps — the shape of hold-to-fly. Distinct from BOOST's twin chevrons
+    // (speed) and JUMP's arc+arrowhead (one rise): wings are sustained lift.
+    THRUST: [
+        'M12 3.2 A2.8 2.8 0 0 1 14.8 6 V18 A2.8 2.8 0 0 1 9.2 18 V6 A2.8 2.8 0 0 1 12 3.2 Z',
+        'M9.6 8 Q4.5 4.5 2.2 7.2 Q3.4 11.6 9.4 11.8 Z',
+        'M14.4 8 Q19.5 4.5 21.8 7.2 Q20.6 11.6 14.6 11.8 Z',
+    ],
     // the tile lets go: two skid marks curving away
     DRIFT: [
         'M2 14.5 Q9.5 6.5 21 7.5 L20.6 11.5 Q11 10.5 5.6 17.5 Z',
