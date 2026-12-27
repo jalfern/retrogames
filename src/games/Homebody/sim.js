@@ -3435,6 +3435,7 @@ function endWork(s, p) {
     const pay = 60 + s.rank * 40
     s.money += pay
     s.workDays++
+    const rankBefore = s.rank
     s.rank = Math.min(3, 1 + Math.floor(s.workDays / 2))
     s.content = Math.min(WIN_CONTENT, s.content + 3)
     s.events.push({ t: 'pay', pay, rank: s.rank })
@@ -3442,6 +3443,15 @@ function endWork(s, p) {
         `${p.name} clocks out with §${pay} jingling in their pocket.`,
         `A decent day at work — §${pay} richer, a little prouder.`,
     ]))
+    // #11778: the promotion is a beat, not a silent number — when the bump crosses
+    // a rank, the reason the pay grows becomes a thought and an event the UI
+    // answers with a fanfare (the panel's WORK row keeps the ladder visible; on a
+    // promotion shift the rankup owns the frame — see handleEvents' pay case).
+    if (s.rank > rankBefore) {
+        const nextPay = 60 + s.rank * 40
+        s.events.push({ t: 'rankup', rank: s.rank, pay: nextPay })
+        think(s, `Promoted! ${p.name} is rank ${s.rank} now — the next shift pays §${nextPay}.`)
+    }
     // #1817: close friends toast the payday together — once per day, a bonus beat
     if (s.rel.house >= REL_EDGES[1] && s.lastToast !== s.day) {
         s.lastToast = s.day

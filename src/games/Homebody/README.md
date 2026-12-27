@@ -32,7 +32,8 @@ original game's sprites.
 1 sim hour = 5 real seconds (`HOUR_SEC`). Day 06:00–22:00 drains needs at full
 rate; night (22:00–06:00) halves decay and sleep in the bed recovers energy and
 freezes the rest. Workdays run the clock ×8 while a rostered resident is out
-(Otto odd days, Mira even), pay at 17:00, career rank every two workdays.
+(Otto odd days, Mira even), pay at 17:00, career rank every two workdays — and
+the panel reads the rank (§Honest gaps: CLOSED by #11778).
 The player's speed dial (#2227) multiplies the whole world above this model —
 see §Speed dial.
 
@@ -1481,10 +1482,26 @@ re-pointed at bladder each turn the new laws red; restore.
   `it.name` off the placed item instance, which carries no name field (the
   name lives in the catalog). It now answers by the catalog name ("✓ FRIDGE");
   peoplecheck pins the source line.
-- **OPEN (scout round 38): the career rank is invisible.** `s.rank` (1–3, pay
-  = 60 + rank·40 at endWork) appears nowhere — not on the panel, not in a
-  thought, not in a toast. The player sees the pay land but never the reason it
-  grows; a panel row or an endWork thought naming the rank closes it.
+- **CLOSED by #11778 — the career rank reads on the panel, in a thought and in
+  the toast.** `s.rank` (1–3, pay = 60 + rank·40 at endWork) was silent: the
+  player watched the § grow with no visible cause. It now surfaces on all three
+  at once — `workRow(s)` (art.js, pure view data like `jarRow`) paints a WORK
+  row in the fixed corridor between the SPEED dial and the LIFETIME WISH label
+  (y = H−106: no resident stack, kid, jar or cat can push it; the #4503 BONDS
+  floor is untouched) with the briefcase glyph, three pips at the rank and the
+  `WORK n/3` label, its pulse blinking the NEXT pip while one more shift
+  promotes (`rank < 3 && workDays % 2 === 1` — workDays 1→2 and 3→4 are
+  exactly the crossings). `endWork` compares the rank before/after the bump:
+  on a crossing it pushes `{t:'rankup', rank, pay}` — pay is the NEW rank's
+  NEXT-shift amount, the clock-out still pays the rank worked — and thinks
+  `Promoted! … is rank N now — the next shift pays §X.` The UI answers the
+  event with a rising fanfare and `PROMOTED — RANK n/3 · §X A SHIFT`; on a
+  promotion shift the rankup owns the frame (the `pay` case sees it still
+  queued and skips its own triad+toast — one celebration per frame). A plain
+  shift's toast now reads `PAYDAY §X · RANK n/3` — the event always carried
+  the rank; the UI never read it. peoplecheck pins the seat, the pip law, the
+  pulse rule, the day-1/rank-2/ceiling promotion laws headlessly (pay 100 →
+  rankup 140 → 180 with no rankup at 3) and the three source lines.
 
 - **CLOSED by #1806:** multiple rooms — one expansion ships: the Spare Room kit
   grows a wing on the east lawn (floor/walls/door/windows, connectivity-guarded,
