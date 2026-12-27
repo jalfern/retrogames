@@ -163,9 +163,9 @@
     ]
   },
   "GrindCity": {
-    "last": "2026-12-26T20:18:34Z",
-    "found": 2,
-    "note": "scout round 14 (SQUADSCOUT slot d): played as a player - attract with live motion, real-keys desktop runs seated onto cards 17-20, phone 390x844 trusted touch; zero page errors - found 2: the campus wore no surrounds (SHIPPED #11599, presentation-only block: quad-edge students, rim city, horizon city beyond rims and gate) and the baths sparseness re-asked (OPEN #11600)"
+    "last": "2026-12-27T04:57:30Z",
+    "found": 1,
+    "note": "scout round 15 (slot b, M3 Studio 2): the phone HUD leg - found 1: the run-message lane and the drop-in lease card shared one 17.5rem phone anchor on tall phones, proven with a deterministic DOM probe at 390x844 with the card lit (msg full-width x8-382 y280-300 vs card x102-288 y280-337: 185.6x20px overlap); BUILT same session (#11735, PR #11747, merged c2ad524): one MediaQueryList gates a presentation-only style write - while the card is lit the chip rides the #5918 short-phone budget max(46%+3.5rem,17.5rem), clearing the card's bottom at every tall height and the callout band; sim.js untouched; grindcheck +2 laws and 2 stale-pin re-anchors, grindmsg no-share law re-anchored, 14/14; prod chunk content-verified"
   },
   "SSX": {
     "last": "2026-12-27T12:14:13Z",
