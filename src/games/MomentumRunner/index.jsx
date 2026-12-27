@@ -50,22 +50,25 @@ const HERO = '#66f6ff'
 // one original synth bed per sector (AudioController.MUSIC): the tempo IS the
 // map — city sprints, the foundry drives, orbit floats.
 const RUNNER_BEDS = ['runnerCity', 'runnerForge', 'runnerOrbit']
+// #12020: `deck` is the ridden course's face value and must sit ABOVE the far
+// skyline's value — the old values put the deck half the luminance of the
+// background slabs, so the city cards out-read the track (value inversion).
 const PALETTE = [
     // ZONE 1 — NEON MEGACITY (GREEN HILL): night city, sky traffic, green-cyan neon
     { sky0: '#04081a', sky1: '#0c1b38', accent: '#3dffa2', ring: '#8dffd6',
         panel0: '#111c30', panel1: '#090f1e', seam: 'rgba(110,220,255,0.20)',
         spike: '#b8ffe2', window: '#54f2c0', glow: 'rgba(61,255,162,',
-        deck: '36,58,92' },
+        deck: '56,88,134' },
     // ZONE 2 — MOLTEN FOUNDRY (EMBER GAUNTLET): furnaces, sparks, heat
     { sky0: '#160505', sky1: '#401306', accent: '#ff7a2e', ring: '#ffd27d',
         panel0: '#2a1214', panel1: '#16090b', seam: 'rgba(255,160,90,0.20)',
         spike: '#ffd9b0', window: '#ff9a4d', glow: 'rgba(255,122,46,',
-        deck: '74,33,33' },
+        deck: '112,52,48' },
     // ZONE 3 — ORBIT (SKY LOOP): stars, a planet on the horizon, station struts
     { sky0: '#01020a', sky1: '#0b1233', accent: '#5b93ff', ring: '#a9c6ff',
         panel0: '#0e1630', panel1: '#070b1a', seam: 'rgba(130,180,255,0.20)',
         spike: '#cfe0ff', window: '#8fb4ff', glow: 'rgba(91,147,255,',
-        deck: '32,48,92' },
+        deck: '50,72,132' },
 ]
 
 // deterministic per-frame elements (no flicker, no RNG at draw time)
@@ -107,10 +110,14 @@ const facade = (zone, layer, i, w, h, P) => {
     const g = cv.getContext('2d')
     const rnd = srand(zone * 104729 + i * 7919 + (layer === 'far' ? 3 : layer === 'mid' ? 5 : 7))
     if (layer === 'far') {
-        // distant slabs: sky-lit from above, a few lit floors as dots at range
+        // distant slabs: sky-lit from above, a few lit floors as dots at range.
+        // #12020: hazed back — the far face used to bake brighter than the deck,
+        // so the background cards out-read the ridden course. Aerial perspective
+        // puts the far layer BEHIND the deck in value; the window dots still
+        // carry the city at range.
         const fg = g.createLinearGradient(0, 0, 0, h)
-        fg.addColorStop(0, 'rgba(152,186,226,0.50)')
-        fg.addColorStop(1, 'rgba(112,148,194,0.26)')
+        fg.addColorStop(0, 'rgba(126,158,198,0.34)')
+        fg.addColorStop(1, 'rgba(96,128,170,0.18)')
         g.fillStyle = fg; g.fillRect(0, 0, w, h)
         // #7277: at play distance the old 2-5 dots at 0.16-0.38 alpha vanished
         // into the haze and the slabs read as flat grey cards while the mid
@@ -127,7 +134,7 @@ const facade = (zone, layer, i, w, h, P) => {
             g.fillRect(1, 5 + k * 9 + Math.floor(rnd() * 4), w - 2, 1)
         }
         g.globalAlpha = 1
-        g.fillStyle = 'rgba(190,220,250,0.35)'; g.fillRect(0, 0, w, 1)
+        g.fillStyle = 'rgba(190,220,250,0.24)'; g.fillRect(0, 0, w, 1)
     } else if (layer === 'mid') {
         // neon towers: shaded facade, recessed+silled windows in lit bands,
         // neon signage strip on the shade side, grain so it is not a flat field
@@ -199,6 +206,9 @@ const facade = (zone, layer, i, w, h, P) => {
 // scratches and bolt clusters. Drawn slope-aligned and clipped to the segment
 // body in paint(), so the surface reads as carved plate, not a flat gradient.
 // Deterministic — same seed every frame, no draw-time RNG, no flicker.
+// #12020: the face value is the course's claim on the frame — PALETTE `deck`
+// sits above the hazed far skyline, and the plate rows / lip bevel alphas are
+// lifted once more so the surface reads as carved plate at 1x, not a dark band.
 const deckTex = (zone, P) => {
     const key = `deck:${zone}`
     if (texCache[key]) return texCache[key]
@@ -221,11 +231,11 @@ const deckTex = (zone, P) => {
     face.addColorStop(1, `rgba(${P.deck},0.55)`)
     g.fillStyle = face; g.fillRect(0, 0, W, H)
     // top bevel: the neon edge catches light on the plate lip, shade sits under it
-    g.fillStyle = 'rgba(255,255,255,0.24)'; g.fillRect(0, 0, W, 1)
+    g.fillStyle = 'rgba(255,255,255,0.32)'; g.fillRect(0, 0, W, 1)
     g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(0, 1, W, 2)
     // the edge's own glow spills a few px onto the plate
     const tint = g.createLinearGradient(0, 0, 0, 14)
-    tint.addColorStop(0, P.glow + '0.16)')
+    tint.addColorStop(0, P.glow + '0.20)')
     tint.addColorStop(1, P.glow + '0)')
     g.fillStyle = tint; g.fillRect(0, 0, W, 14)
     // plate rows: horizontal seams with a light line under each dark one, and
@@ -239,12 +249,12 @@ const deckTex = (zone, P) => {
             // seeded layout is untouched — same rnd sequence, alphas only.
             // #9379: lifted again over the new opaque face — on transparent
             // pixels these alphas had nothing to shade, so the rows never read.
-            g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.11)' : 'rgba(0,0,0,0.17)'
+            g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.22)'
             g.fillRect(px, y0, Math.min(pw, W - px), 16)
             px += pw
         }
-        g.fillStyle = 'rgba(0,0,0,0.50)'; g.fillRect(0, y0 + 16, W, 1)
-        g.fillStyle = 'rgba(255,255,255,0.22)'; g.fillRect(0, y0 + 17, W, 1)
+        g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(0, y0 + 16, W, 1)
+        g.fillStyle = 'rgba(255,255,255,0.30)'; g.fillRect(0, y0 + 17, W, 1)
     }
     // speck grain + wear: the surface is used, not printed
     for (let k = 0; k < 240; k++) {
