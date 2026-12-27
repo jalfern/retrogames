@@ -248,6 +248,18 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 
 ## Honest gaps (QA polish pass will own these)
 
+- **(scout 2026-12-27, #11699 round 40) The potion verb answered an empty
+  flask with silence — the last dead button on the pad. — SHIPPED (#11699).**
+  A and B answer their empty resources before the player concludes the button
+  broke (`THE BOW NEEDS ARROWS`, `NO BOMBS IN THE SATCHEL`), but C — the verb
+  under the POTION chip that is on-screen at phone size (#10250) — fell silent
+  with 0 potions: a hurt player mashing C could not tell an empty flask from a
+  broken key. `stepSim` now says `NO POTIONS LEFT` (90 ticks) on the empty-slot
+  press, spending nothing; the full-HP sip stays the player's own silent choice
+  (the rule is untouched, nothing spent, no line). `emberwoodcheck` 4c pins the
+  answer, the silent full-HP sip and the drink; proved red by removing the line
+  by hand (562 pass / 1 fail at exactly that gate), restored green at 563/0.
+
 - **(scout 2026-12-27, #11644 round 39) Two town signposts could not be read
   by walking up to them. — SHIPPED (#11644).** The shop post (6,2) and the
   fern-hollow post (2,4) wear solid `I` legend tiles: walking up stops the hero
@@ -2022,3 +2034,34 @@ untouched at +0.9 s — the fuse was not measured, so no claim is standable. One
 browser leg showed a town respawn after a dungeon death that `revive()`'s law
 contradicts (headless: a d1-e0 death rises at d1-e0); that leg's own mid-loop
 revive press muddied the death seat, so nothing player-visible is claimed.
+
+## Scout notes (SCOUT EMBERWOOD rotation #40, #11699, slot c, 2026-12-27): found: 1
+
+Played as a player, five legs, zero pageerrors on every one: desktop 1280x720
+real keys (attract over the live demo kit, fresh game in town, walk + sign
+press, four slashes and a bomb on the shrine screen's bat/wisp/sprig/cinderling
+with contact damage landing 3->1 hp, bow hold at 0 arrows, C at 0 potions,
+pause overlay), phone 390x844 and 844x390 trusted CDP touch (tap-to-start,
+stick-ring drag walk in both orientations, ACT and BOMB chips). The look legs
+held: the portrait margin is #959's declared full-bleed ground, not letterbox
+bars, and the workbench skirt rides it — framing was checked against the look
+page before any gap was claimed and cleared.
+
+Found 1: **the potion verb answered an empty flask with silence** while the bow
+and the satchel answer theirs (`THE BOW NEEDS ARROWS`, `NO BOMBS IN THE
+SATCHEL` — the satchel comment states the law: "the press gets an answer before
+the player concludes the button broke"). C is the last silent verb, on the pad
+whose POTION chip is on-screen at phone size; a hurt player mashing C with an
+empty flask could not tell the flask from a broken key. Built same session:
+`stepSim` says `NO POTIONS LEFT` on the empty-slot press (90 ticks, spending
+nothing); the full-HP sip stays silent and unspent (the rule is untouched);
+`emberwoodcheck` 4c pins answer + silent sip + drink, proved red by removing
+the line by hand (562/1 at exactly that gate), restored green 563/0.
+
+Ruled out by play, not filed: portrait framing (the margin is #959's declared
+ground), bow empty-quiver feedback (the line already rides), consumable counts
+(the HUD item row carries them once owned, #10250), sign reads (#11644 holds),
+shop card and verb footer (#11587 holds), phone chips/stick both orientations,
+attract card. Inconclusive, not filed: a `goto`-spawned leg melted 3 hearts in
+~2 s standing inside one foe under held keys — a driver artifact, not a player
+seat, and #2491's zero-mercy law pins the exposure anyway.

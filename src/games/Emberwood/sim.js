@@ -439,6 +439,15 @@ export function stepSim(sim, inp) {
     if (inp.cPressed && sim.items.potions > 0 && h.hp < h.max) {
         sim.items.potions--; h.hp = h.max
         emit(sim, 'potion', h.x, h.y)
+    } else if (inp.cPressed && sim.items.potions === 0) {
+        // Scout round 40 (#11699): the last verb without an answer. An empty
+        // flask used to reply to the C press with silence — the dead button the
+        // satchel law closed for B ('NO BOMBS IN THE SATCHEL') and the bow for A
+        // ('THE BOW NEEDS ARROWS'), on the pad that carries a POTION chip on
+        // every platform. The press gets an answer before the player concludes
+        // the button broke. A full-HP sip stays the player's own choice: the
+        // rule is untouched, only the empty slot answers.
+        say(sim, 'NO POTIONS LEFT', 90)
     }
 
     stepBombs(sim)
