@@ -740,6 +740,25 @@ section('polish pass (#2343): flourish picker + pull-anim plumbing')
     ok(rv && rv.c === 'dw' && rv.slot >= 0, 'the retrieve ev names the cavity AND the vacated slot (#2343 arc plumbing)')
 }
 
+// ---------------------------------------------------------------- FACE — the A face says the game's verb (#11974)
+{
+    // The phone pad's A face dispatched Space (USE) but the registry pad
+    // declared no aLabel, and faceLayout defaults the label to FIRE when
+    // aLabel is unset — the face lied about the game's core verb (the #906
+    // verb-pinning lineage: #10371/#11418/#11738; twin of PICK RUSH #11970).
+    // The declaration is pinned from the registry source so the face can
+    // never drift back to FIRE silently; the Chrome leg reads the painted
+    // face at phone size.
+    const reg = readFileSync(new URL('../src/config/games.js', import.meta.url), 'utf8')
+    const start = reg.indexOf("path: '/tidy-bot'")
+    const next = reg.indexOf("path: '", start + 10)
+    const entry = reg.slice(start, next === -1 ? undefined : next)
+    ok(start !== -1 && entry.includes("aLabel: 'USE'"),
+        "FACE-VERB: the TIDY BOT registry pad declares aLabel USE — the A face says the game's own verb, not faceLayout's FIRE default (#11974)")
+    ok(entry.includes("{ label: 'USE', code: 'Space' }"),
+        'FACE-CODE: the USE verb rides the A-face code (Space) — the face label and the dispatched key are one law')
+}
+
 if (!NODE_ONLY) {
     section('browser — boots, starts, walks, plays')
     const { openGame, launch, requireDevServer } = await import('./lib/harness.mjs')
@@ -1281,6 +1300,31 @@ if (!NODE_ONLY) {
             ok(!!m && +m[1] >= 40 && +m[2] <= 294,
                 `HUD gutter constants (#4651): HUD_LEFT >= 40, HUD_RIGHT <= 294 — ${m ? `HUD_LEFT=${m[1]} HUD_RIGHT=${m[2]}` : 'constants not found'}`)
         }
+
+        // #11974 the phone leg: at a real phone viewport the A face says the
+        // game's own verb — the registry declares aLabel USE and the face
+        // paints it; faceLayout's FIRE default is no longer what a player
+        // reads. The pad hides on trusted keydown and shows on touchstart
+        // (Step 5's feel law), so the leg clocks in on a real key — the
+        // START leg above already proves that path — then a real tap,
+        // exactly what a player's finger does, brings the pad back and the
+        // face is read painted.
+        const phone = await openGame(browser, { url: `${BASE}/tidy-bot`, hook: '__tidybotTest', viewport: { width: 390, height: 844 }, touch: true })
+        phone.on('pageerror', (e) => errors.push(String(e)))
+        await phone.waitForFunction(() => window.__tidybotTest.state().tick > 30, null, { timeout: 15000 })
+        await phone.keyboard.press('Space') // clock in on a real key (the pad answers touch too)
+        await phone.touchscreen.tap(195, 420) // a finger: touchstart re-shows the pad
+        await phone.waitForTimeout(400)
+        const faces = await phone.evaluate(() => ({
+            mode: window.__tidybotTest.state().mode,
+            // the div's own text: the label span carries aLabelLive — TidyBot
+            // publishes no live verbs, so the registry declaration is what a
+            // player reads on both pad branches
+            texts: [...document.querySelectorAll('[data-vc="a"]')].map((el) => el.textContent.trim()),
+        }))
+        ok(faces.mode !== 'attract' && faces.texts.includes('USE') && !faces.texts.includes('FIRE'),
+            `FACE-LIVE: the painted A face reads USE at 390×844 (mode=${faces.mode} faces=${JSON.stringify(faces.texts)}) — #11974`)
+        await phone.close()
 
         ok(errors.length === 0, `zero page errors through the whole drive${errors.length ? ` (${errors[0]})` : ''}`)
     } finally {
