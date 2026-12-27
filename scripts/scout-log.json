@@ -629,5 +629,13 @@
     "last": "2026-12-26T20:45:00Z",
     "found": 2,
     "note": "scout (SCOUT OUT RUN round 1, #11605, slot b): played as a player - desktop 1280x720 real keys (attract dwell over the live demo, radio pick, 3-2-1-GO, ~100 s manual run with a naive line-holder: checkpoints banked d1-d3, forks both ways, 7 traffic crashes, TIME UP end card at stage 4/5) and phone 390x844 trusted CDP touch (tap attract -> RADIO then five taps across the screen: the station pick never moved; hint offers keys only); zero pageerrors. Found 2: the touch path ends at the RADIO screen (pad mounts only in play, canvas taps ignored there, the attract WATCH pill stalls in radio) and the checkpoint/fork/stage toasts overwrite each other on one tick (only the stage name shows) drawn over the car roof. Built the touch path this round."
+  },
+  "Gauntlet": {
+    "last": "2026-12-26T23:41:04Z",
+    "found": 1,
+    "note": "scout (SCOUT GAUNTLET round 1, #11657, slot a): played as a player - desktop 1280x720 real-keys piloted runs (two 240 s legs: mazes 1-4 cleared on the wizard, keys/gold/score banked, arrows fired, three deaths into game-over and a clean restart) plus all 10 mazes sampled via setLevel for the art pass, and phone 390x844 trusted CDP touch (tap-to-start on the hero card, float-stick drag walks 4.5 cells up / 1.2 left, A-button sword landed a ghost hit, PAUSE and RESUME by touch). Zero pageerrors everywhere. Found 1: the chrome PAUSE button dispatches the catalog's synthetic '?' (utils/pauseEvent.js) but Gauntlet's onKeyDown answered only Escape/Backquote - the button did nothing on any surface, and on a phone, where it is the only pause affordance, the run could not be paused at all; the README's Controls line already claimed '?: pause'. BUILT same session: '?' and shift+Slash now pause exactly where Escape does; gauntletplay gained two player-surface checks (a real click on PAUSE opens the overlay, RESUME GAME closes it) - 30/30 green, and a phone touch re-probe confirms open/close. Observation, not counted: the float-stick zone paints nothing at rest (#11144's well is a per-game opt-in Gauntlet never took); on phone the select-screen hint line is the discoverability anchor.",
+    "issues": [
+      "#11657"
+    ]
   }
 }

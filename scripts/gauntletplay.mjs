@@ -105,6 +105,32 @@ r.check('turn changed heading', after.hero.a !== before.hero.a)
 const evs = await page.evaluate(() => window.__gauntletTest.events().map((e) => e.type))
 r.check('sword + bow fired', evs.includes('sword') && evs.includes('shoot'), [...new Set(evs)].join(','))
 
+// scout r1 (#11657): the chrome PAUSE button is a player surface — it
+// dispatches the catalog's synthetic '?' (utils/pauseEvent.js), and on a
+// phone it is the only pause surface. A real click must open the overlay;
+// RESUME GAME must close it again.
+{
+    const clicked = await page.evaluate(() => {
+        const b = [...document.querySelectorAll('button')].find((x) => (x.getAttribute('aria-label') || '') === 'Pause')
+        if (!b) return false
+        b.click()
+        return true
+    })
+    await page.waitForTimeout(250)
+    const overlay = () => page.evaluate(() => [...document.querySelectorAll('button')].some((b) => /resume/i.test(b.textContent || '')))
+    const open = await overlay()
+    r.check('chrome PAUSE button pauses (#11657)', clicked && open, `clicked=${clicked} overlay=${open}`)
+    const resumed = await page.evaluate(() => {
+        const b = [...document.querySelectorAll('button')].find((x) => /resume/i.test(x.textContent || ''))
+        if (!b) return false
+        b.click()
+        return true
+    })
+    await page.waitForTimeout(250)
+    const closed = !(await overlay())
+    r.check('RESUME GAME closes the overlay (#11657)', resumed && closed, `resumed=${resumed} closed=${closed}`)
+}
+
 // 2P real frame path (issue #491): with a human partner, P2 (WASD) steers itself
 // by its OWN input through the actual rAF body (doFrameSim -> doSim -> step); it
 // does NOT trail the hero. The drop was in doSim's one-arg signature; #492 fixed
