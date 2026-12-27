@@ -5714,3 +5714,44 @@ skim law does its job — the hull escapes along the shore; what remains is the
 stall band, which is what got built); any phone-side fault (the stick leg,
 faces and bank stall all match the desktop laws); the r26 A-face/HOP work
 (shipped, reads live on the pad).
+
+## Honest gaps — scout round 28, slot b (#11826, 2026-12-27)
+
+Played as a player, every leg with zero pageerrors: desktop 1280x720 with real
+keys (attract plate, menu walk, seat, reds, GO, gas, steer, hop, boost,
+pause/resume, autoDrive to the over card) plus a mode sweep (storm race, time
+trial, STUNT, BAY SERIES, couch 2P with the seam and P2 · MAKO readout) and
+phone 390x844 with trusted CDP touch (tap-to-start at the root, stick
+throttle/brake, landscape reseat mid-race, pad stick zones and faces,
+autoDrive to the over card).
+
+Found 0. Zero-invention: every candidate traced to sanctioned art or a prior
+verdict, and recorded so round 29 does not re-hunt them:
+
+- **The pale water pane at cruise and the dense speck field at landscape
+  boost.** The sea shader's sun-glitter and sheen riding the swell faces
+  tilted toward the sun — the look page's own "low sun and sun glitter",
+  fading with the storm wash. The discriminator that settles it in one pass:
+  two frames 400 ms apart at the same cruise. The sheet viewpoint carries the
+  pane; the trough viewpoint of the same water reads clean deep blue with only
+  the ribbon and hull spray. Glitter shimmers with the swell; it is not the
+  spray pool. Rounds 6 and 8 already signed the speck field at race distance.
+- **The spray capsule trail at 61 km/h.** Three families, all adjudicated:
+  wake-arm ticks riding their arm of the V (the #11565 / round-27 law keeps
+  them there on purpose), the impact dome knitted to the rammed hull (a
+  collision splash belongs at the collision), and droplets that die in mid-air
+  — the pool's default life law is 0.55-0.85 s (wake 0.75), so nothing parks
+  on the read surface as a settled speck. The round-24 fix kept its census:
+  ambient headroom and eviction counters untouched by anything seen this round.
+- **The phone A-face HOP "no hop".** Probe artifact, not a game fault. With
+  the pad mounted (census: a, fixedstick, b, c, typecycle) a quick tap and a
+  180 ms hold on the visible A face each answer airborne plus a hop-landing
+  delta of 1 at rest. The earlier negative read came from a probe that held
+  ArrowUp for throttle: a trusted keydown hides the pad by the #8920 desktop
+  law, so the face was unmounted by the time the touch landed. The pad-hide
+  law and the PADS/typecycle chip are by design.
+- **Couch 2P, the mode sweep, landscape reseat, phone over-card legibility and
+  tap-to-start**: all clean; the couch seam, P2 readout chip and 2P · ON chip
+  render as designed (#9279), and the over card reads at 390x844.
+
+Nothing was built this round; the ladder moves on with the field signed.
