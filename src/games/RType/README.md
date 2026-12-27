@@ -792,6 +792,43 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #40, #11993, slot d, 2026-12-27): played
+as a player on both form factors, then held every surface against the cabinet
+and ART.md. Desktop (1280x720, real keys): attract dwell over the living
+colony (tick 0->262), a 170 s organic run — teach-curve deaths x3 in the
+opening pocket (#7982), dark seat + wing carry (#2980), the #2980 fare paid
+at the 113 s loop, the 40 k score 1UP, LEG 1->2->3->loop, PHASE-1 + the fork
+disc + PHASE-2 + Dobkeratops reached, score 52,200 — plus the music bed
+observable across three tracks (rtype/rtype2/rtype3). Phone (390x844 +
+844x390, trusted CDP touch): the ROTATE card answering to PLAY IN PORTRAIT,
+tap-to-start, the dpad held as one thumb while the FIRE chip taps, the
+WEAR/THROW/BOMB/POD chips dumped live and the BOMB spent on a tap, played
+through a dark seat to LEG 2 in both fits. Zero pageerrors on all four pages.
+The find: **the stage banners were the last layer over the field.** WARNING /
+loop / bridgehead voices drew their glyphs after every sprite, so a hull
+flying the centre band wore the banner's own letters on its canopy and a
+FORCE capsule drifting there vanished behind them for the whole voice — the
+one moment a player must read the field. Measured, not guessed: the hull in
+the WARNING band carried 35 banner-glyph pixels per bright sample inside its
+own 16x8 box under the old z-order, 0 after. Shipped: the banner now rides
+under the field (right after drawBackground, inside the shake translate,
+before every sprite; the attract card still owns the frame without it) — the
+message reads against the dark sky and loot and threats are never eaten; a
+hull passing over a few glyphs for a beat is the cheaper sin. The law pins
+it: rtypecheck flies the hull into the band while the voice is up and counts
+the banner's glyph colours inside the hull box, with a strip left of the hull
+proving the voice is still up per sample so an expired window can never pass
+vacuously; fail-once run by hand both ways (35 -> 0).
+Ruled out by play this round, recorded so round 41 does not re-hunt: the
+opening pocket's deaths (#7982 — two blind policies died there on both form
+factors; the teach curve is law-measured); the dark seat, the wing carry, the
+fare at the loop and the 1UP threshold (all #2980 law, read live); the
+portrait letterbox voids (round 39's artifact 5 — the shipped fit class); the
+static gear row on an organic run (round 36's driver artifact — the probe
+carries no capsule field, so a run that never chases loot measures a player
+who ignores it); and a missing high score (the HI row is live and
+localStorage-backed — the Skyhook-class gap does not exist here).
+
 Scout notes (SCOUT R-TYPE rotation #39, #11875, slot a, 2026-12-27): played
 as a player on desktop and phone, then held every surface against the
 cabinet's law book. Desktop (1280x720, real keys): attract dwell over the
