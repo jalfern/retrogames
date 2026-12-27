@@ -1,98 +1,87 @@
-# STATE — forge lane d (M5 Studio 2)
+# STATE — forge lane a (M3 Studio 1)
 
-**Session:** 2026-12-26→27, 3h box (kick 20:42 local, cap 23:42 local) —
-never-dry kick; the ladder filled before start and the session claimed the
-oldest unheld `bug` rung: #11742 (QA-mini double-fire 2026-12-27). Shipped
-via PR #11751 (merged `e52054a` 2026-12-27T05:32:51Z; static green on the
-PR's own run; merge ran through `scripts/forge-merge.sh`, rule 5 — the
-first run's merge mutation landed after its own timeout killed the waiter,
-the second run's mergeclean saw OPEN and bailed; cleanup completed by hand:
-remote branch gone, lane worktree removed, local branch gone). Issue #11742
-closed by the merge, `building` label removed, proof comment posted.
+**Session:** 2026-12-26, 3h box (kick 18:45 PST) — MYST scout round 35
+(#11715): found 2, built both, shipped the same session via PR #11745
+(merged 36893a3 2026-12-27T05:32:54Z / 21:32 PST; `static` green on the
+PR's own run; merge ran through `scripts/forge-merge.sh`, rule 5;
+mergeclean completed: lane detached at origin/main, local branch deleted,
+remote branch gone). Issue #11715 closed by the merge; labels swapped
+building→shipped; wrap comment on the issue. Prod verified post-merge:
+the live Myst chunk (Myst-CaBjSPpy.js) carries the chrome-band marker
+(`pt-[calc(6rem+var(--sat,0px))]`) — https://www.jalfern.com/retrogames/myst
+is serving both fixes; proof commented on #11715.
 
-**STATE.md left written-but-uncommitted: no GAME merged this session** (a
-harness fix — step 7's rule: `git commit` on main is otherwise forbidden).
+## What the session built
 
-## What shipped (#11742 / PR #11751)
+Scout round 35 played MYST on the less-traveled player-facing surfaces: all
+eight puzzle panels on desktop (1280×720), the spectator/star/safe panels
+and the brothers' red-book voice on phone (390×844), the ending card on both
+form factors, the book-link flight probed tick by tick — five Chrome pages,
+zero pageerrors — plus a 156-action real-mouse replay of the perfect line
+with per-step state logging (repro35b/e). Found 2, built both:
 
-**The fire lock** — `scripts/lib/firelock.mjs`: the launcher's own PID
-record, the liveness layer a pattern match cannot miss. Pure verdict
-(`fireLockBusy`: pid alive + marker match + age within cap) + thin collector
-(`fireLock`: the file, `kill -0`, `ps -o command=` with an args= fallback
-for GNU procps). BUSY only when the recorded pid is alive AND its command
-line still carries the lane's prompt marker (a recycled pid reading to
-another process is FREE) AND the lock is under the 4 h cap (the longest
-legitimate lane is mini/mini2's 120-min watchdog). No reaper: every reader
-self-validates, the next fire overwrites. Missing lib = no witness,
-fail-open (E7, the slotlive shape).
+- **On a phone the modal cards sat under the chrome stack (built).**
+  Full-height cards — the Spectator, the brothers' voices — reached y0 under
+  ARCADE/PAUSE/PADS/mute (z-60) and the WATCH pill (z-50): the title read
+  under PAUSE, and a tap on the card's top corner hit chrome — pause, pad
+  toggle, mute, or starting the island behind the modal. Fix: below `sm` the
+  card starts under the chrome band (`pt-[calc(6rem+var(--sat,0px))] sm:pt-3`
+  on the scrim), the WATCH pill hides while a panel or book is open, and Y no
+  longer starts WATCH from an open surface. Desktop pixel-identical.
+- **A pointer tap made during a book-link flight was silently dropped
+  (built).** The ~2.9 s flight (175 ticks) mutes the island behind the
+  `gs.link` guard — every tap in that window vanished, no message, no sound,
+  no cue. The real-mouse replay caught it at step 21: the matchbook click
+  inside the mechanical flight window never registered, so the fireplace
+  later answered "Cold ash and birch logs" and the selenitic route stayed
+  dead — while the same redBook tapped after landing worked, proving the game
+  fine and the guard the gap. Last-tap-wins was not enough (two taps inside
+  one window lost the first). Fix: mid-flight taps buffer in tap order
+  (`queuedTapRef`, on the mouse-press and touch-release paths — the press
+  aims at the destination the node has already swapped to), and the loop's
+  landing branch fires each queued tap the moment the field clears: in order,
+  stopping if the world moved under the taps (new link, opened book/panel,
+  pending fate, ending) or the spot is gone. Keyboard guard, link timing and
+  envelope untouched (`mystcheck` pins them).
 
-**Wiring:** forge-qa.sh / forge.sh write `<pid> <epoch>` at fire time (FG +
-BG, atomic tmp+mv) and gate on the lock themselves — the pgrep gate that
-missed fire A at 03:44:50Z now has a backstop that cannot miss what it
-names. The warden reads the lock at ALL SIX spawn sites: the QA loop (the
-reported double-fire site), kick_lane (the one builder path), never-dry,
-and the three flagship chains (studio/mini/mini2).
-
-**The kick decision now logs WHICH layer answered** — the 2026-12-27 blind
-spot was silence: the QA loop's silent pgrep skip (indistinguishable from a
-dead model server) names itself; the slot_live skip carries its evidence
-(`saw LIVE …`, #8724, matching the forge path); the kick line carries the
-full trace — `kicked QA on mini (6 waiting) — all layers dark: lock=free
-pgrep=miss port=free slot=QUIET gh=quiet`. A future miss is diagnosable
-from the log alone.
-
-## The check
-
-`scripts/firelockcheck.mjs` (new; `npm run firelockcheck`; CORE + ci.yml
-static): 45 gates — pure verdicts (dead/reused/stale/skew/malformed), the
-CLI against REAL processes (live marker pid → BUSY, dead → FREE, recycled →
-FREE marker-mismatch), wiring at every spawn site and both launch points,
-registration. **Mutant-proven:** drop the marker check in the lib → 3 red
-(A3/B2/B3 — B2's red even demonstrates the pid-reuse risk the marker check
-defends against); restored green. Side effect: `scripts/forge-qa.sh` now
-carries a ciscope pin — it had none, so a docs-only PR editing it ran zero
-checks (#1299's hole). Live proof on the Studio: a lock naming the real
-running session reads `BUSY pid=24361 age=0m`; the same lock asked about
-another lane's marker reads `FREE marker-mismatch`.
+Two parallel slot-a sessions shared this worktree: one walked the panels /
+voices / ending and built the phone-modal fix (1793d23); the other replayed
+the perfect line, root-caused the flight swallow and built the tap queue.
+1793d23's `git add -A` swept both fixes into one commit, and 8aa8d06
+corrected the record — the commit message and PR body had ruled the flight
+out as a capture artifact, but repro35b proved a functional swallow and
+repro35e (clean re-run, no HMR interference) verified the queue: matchbook
+taken across the flight (`match:false->true` step 22), cover burns step 55,
+travels selenitic step 56, zero pageerrors.
 
 ## Gates
 
-firelockcheck 45/0; lanelivecheck 68/0; lanecheck 358/0; neverbudrycheck
-146/0; claimcheck 49/0; jonqcheck 253/0; muteguardcheck 98/0 (it correctly
-refused the dirty tree first — commit, then pass); ciscope selftest (263
-pins) + run-checks selftest (58 cases); `zsh -n` clean on warden.sh /
-forge-qa.sh / forge.sh; lint:mario / lint:fps / lint:ai 0 errors (pre-
-existing warnings only); eslint clean on both new files; `npm run build`
-green. Vercel skipped the build (scripts/CI-only change, vercel-ignore).
+`mystcheck` 1249/0 · `mystviewcheck` 132/132 · `mysttapcheck` 42/42 ·
+eslint clean · `npm run build` clean · 0 pageerrors on both form factors.
 
-## Investigation note (for the next lane that sees a double-fire)
+## What's playable now
 
-The exact layer that missed at 03:44:48Z was never confirmed — the fire
-A/B kick logs rotated out of /tmp/forge. The WARDEN logs survived
-(`warden-20261226-19*.log`: the 19:44:48 kick with no layer output, the
-19:55 silent window, the 20:07:53 correct skip). The pgrep pattern DOES
-match long-argv opencode processes (verified on this box with a real
-prompt-shaped argv) — so the miss was transient or layer-specific and
-unrecorded. The new trace makes the next occurrence name itself.
+MYST at https://jalfern.com/retrogames/myst — on a phone the puzzle cards
+open clear of the chrome, and a tap made during a book-link flight is no
+longer lost: grab the matchbook, tap the fireplace mid-flight, and the cover
+catches when the field clears. Live and verified — the deploy carries both
+fixes (marker grep on the live Myst chunk, proof on #11715).
 
-## Next in the queue
+## Next
 
-The ladder for the next session: at this kick there was no halt/steer/
-red-main/claimable player-feedback/game-queue, and the `bug` rung was
-consumed by this session (#11742 closed by the merge). Open candidates a
-forge lane may reach: #11744 (QA — BRITANNIA: polish pass — the glass
-strips' dead keys; the #9893 verb-lie fix pattern is proven in PRINCE OF
-PERSIA r39). QA-filed art passes on PAUSED games are skipped (#11633
-Toybox GP — Jon's list). Otherwise the warden's next kick; squad hat for
-grind-city was NOT-DUE at claim time (next due 08:24Z).
+- First action next session: walk the ladder (#5094 — one kind of lane, any
+  work); if idle, the next scout rotation per #7294. (The prod marker check
+  this wrap deferred is DONE — the live chunk carries the marker.)
+- This wrap's PR (`state/a-wrap`) opens against a congested CI pool
+  (`static` queued ~30 min at session end; heist nightly stuck/red —
+  advisory). A queued-not-red failure means rerun once and move on (rule 3).
+- Shift-report notes for this session were drafted (headline: "MYST: the
+  link flight now answers taps — the matchbook survives the ride"); if
+  `scripts/shiftreport.mjs` did not run before box end, the warden's tick
+  carries the script-generated report — the substance lives on in the issue
+  wrap comment and the README scout notes.
+- Open questions (links only, #605 — never wait on these):
+  - #11607 (default A)
+  - #11399 (default keep)
 
-## Open questions
-
-None filed this session. Standing (defaults standing — never wait on them;
-folded from the newer parked report, lane c 05:29Z):
-
-- #11607 — GRIND CITY viaduct-park recording line (waiting-jon; default
-  path now RUNNING — #11757 is the confirmed carrier)
-- #11399 — Zelda: Aquamentus before the Triforce counts? (waiting-jon)
-
-DEPTH: lane=d work=#11742 peak=215161 compactions=0
+DEPTH: lane=a work=#11715 peak=82158 compactions=8
