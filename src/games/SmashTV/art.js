@@ -366,23 +366,50 @@ export function buildFloor(roomIdx, seed, w = 256) {
     // fills and hard 1px pixel runs, no anti-aliased diagonals. The old
     // lineWidth-4 stroke ring read as a translucent vector hologram over the
     // concrete — smooth diagonals in a frame of pixel steps, and the loudest
-    // thing on the board despite the decal's value.
+    // thing on the board despite the decal's value. The #11768 pass corrects the
+    // over-toning-down that left it a stain: the paint field carries real value
+    // (a painted surface, still under the actors' reads) and a stepped double
+    // rim, chipped by nicks that show the local concrete through the paint.
     const mx = Math.round(w / 2)
     const dTop = 86, dMid = 113, dBot = 144, dHalf = 28
     const up = dMid - dTop, dn = dBot - dMid
     const halfAt = (y) => (y < dMid
         ? Math.round((dHalf * (y - dTop)) / up)
         : Math.round((dHalf * (dBot - y)) / dn))
-    // worn paint field: flat low-alpha red laid row by row, edges never blurred
+    // worn paint field: flat red laid row by row, edges never blurred — value
+    // enough to read as a painted surface at play distance (#11768)
     for (let y = dTop; y <= dBot; y++) {
         const hw = halfAt(y)
-        if (hw > 0) px(g, mx - hw, y, hw * 2, 1, 'rgba(255,93,93,0.07)')
+        if (hw > 0) px(g, mx - hw, y, hw * 2, 1, 'rgba(255,93,93,0.20)')
     }
-    // 1px paint rim stepping the silhouette; the vertex rows hw=0 cap the points
+    // stepped double rim: the outer paint line plus a 1px echo stripe inside it,
+    // stage-marking style; the vertex rows hw=0 cap the points
     for (let y = dTop; y <= dBot; y++) {
         const hw = halfAt(y)
-        px(g, mx - hw, y, 1, 1, 'rgba(255,93,93,0.30)')
-        px(g, mx + hw, y, 1, 1, 'rgba(255,93,93,0.30)')
+        px(g, mx - hw, y, 1, 1, 'rgba(255,93,93,0.55)')
+        px(g, mx + hw, y, 1, 1, 'rgba(255,93,93,0.55)')
+        if (hw > 2) {
+            px(g, mx - hw + 2, y, 1, 1, 'rgba(255,93,93,0.30)')
+            px(g, mx + hw - 2, y, 1, 1, 'rgba(255,93,93,0.30)')
+        }
+    }
+    // chipped nicks: the paint wears off in seeded bites that show the local
+    // concrete through (sampled from the pool-lit floor beside the rim), so the
+    // emblem reads painted-and-old rather than printed
+    const box = g.getImageData(mx - dHalf - 3, dTop, dHalf * 2 + 7, dBot - dTop + 1)
+    const bw = dHalf * 2 + 7
+    const bare = (x, y) => {
+        const i = ((y - dTop) * bw + (x - (mx - dHalf - 3))) * 4
+        return `rgb(${box.data[i]},${box.data[i + 1]},${box.data[i + 2]})`
+    }
+    for (let i = 0; i < 16; i++) {
+        const y = dTop + 3 + Math.floor(rnd() * (dBot - dTop - 6))
+        const hw = halfAt(y)
+        if (hw < 4) continue
+        const side = rnd() < 0.5 ? -1 : 1
+        const col = bare(mx + side * (hw + 2), y)
+        px(g, mx + side * hw, y, 1, 1 + (rnd() < 0.4 ? 1 : 0), col)
+        if (rnd() < 0.5) px(g, mx + side * (hw - 2), y, 1, 1, col)
     }
     // cracks: seeded hairlines crawling in from two vertices toward the heart,
     // stepped 1px runs so the break in the paint keeps the pixel language
@@ -392,14 +419,14 @@ export function buildFloor(roomIdx, seed, w = 256) {
             const nx = x0 + Math.round(((x1 - x0) * i) / 9 + (rnd() - 0.5) * 4)
             const ny = y0 + Math.round(((y1 - y0) * i) / 9 + (rnd() - 0.5) * 3)
             while (x !== nx || y !== ny) {
-                px(g, x, y, 1, 1, 'rgba(10,6,8,0.45)')
+                px(g, x, y, 1, 1, 'rgba(10,6,8,0.55)')
                 x += Math.sign(nx - x)
                 y += Math.sign(ny - y)
             }
             x = nx
             y = ny
         }
-        px(g, x, y, 1, 1, 'rgba(10,6,8,0.45)')
+        px(g, x, y, 1, 1, 'rgba(10,6,8,0.55)')
     }
     crack(mx - dHalf, dMid, mx + 5, dMid + 2)
     crack(mx, dBot, mx - 7, dMid + 1)
