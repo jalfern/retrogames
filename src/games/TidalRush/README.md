@@ -5617,3 +5617,54 @@ probe 1's sunny "storm" frames were that mistake, probe 2 picked the bay at
 the attract); the fog/cull law as the invisibility cause (measured above);
 the tow law as broken (#11452's pins hold — the tow reads once the pack is
 visible); the P chip as a pack cue (it is a rank chip, not a presence cue).
+
+## Honest gaps — scout round 26, slot e (#11684, 2026-12-27)
+
+Scouted 2026-12-26 by FORGE slot e (SCOUT TIDAL RUSH round 26, #11684).
+Played as a player would: desktop 1280×720 on real keys (menu walk, storm bay
+flip, a race leg to the over card — rank 3, 3 laps — plus a probe leg that
+isolates the throttle from the steering) and phone 390×844 on trusted CDP
+touch (tap-to-start, stick drag, every pad face and rail chip audited) plus an
+844×390 landscape reseat. Zero pageerrors on every leg. The r25 pack markers
+read live in the DOM census (distance labels stacked down the left edge).
+
+**Found + built — the phone A face lies about its verb (#11684 gap 1).** The
+only button on the touch pad that hops read **SPIN** — the air-trick word — on
+every touch surface, because the registry's static `aLabel` carried it. SPIN
+is what brake-alone *in the air* commits (sim.js's FLIP law); the verb on the
+water is HOP. A player tapping A on the water got a hop from a face that
+never said so, and the controls prose was the only place HOP existed. Built:
+the registry label is HOP at rest, and the padVerbs store (#8296 — born of
+Jon's own iPhone remark, TenDeep's publisher shape) carries the air word —
+the game's frame loop publishes `SPIN` while the hero hull is airborne and
+clears on landing and on unmount, edge-deduped so one change is one event.
+Render-only: the sim, the laws and the hash never see a button face (#10755).
+Proof: tidalpadcheck's new §6b pins the face at rest (HOP), in the air (SPIN)
+and back on the water (HOP); the trusted-touch wire for pad.a was already
+pinned in §4; PADCHECK GREEN, tidalcheck 745/745.
+
+**Open — full throttle against a bank pins the hull at walking pace
+(#11684 gap 2, top gap).** Measured: throttle held with full-lock steering
+into a bank, the hull sits at 4.0–4.9 m/s for 66 seconds (t≈9→75) while gates
+1–4 all skip as CHOKED; the same throttle on a no-steer straight reaches
+17 m/s in 6 s, so the engine is fine — the trap is contact-specific. The
+frame reads as a stuck ski, not a grinding hull: the rider is sprawled
+sideways across the deck, nose-down in the trough (shots 15-race-25s,
+23-steer-end). The law points at `WALL_GRIND = 0.10` applied per tick with no
+DT scaling (sim.js:1466, `c.speed *= 1 - WALL_GRIND * into`): at a glancing
+bank angle the multiplicative grind cancels THRUST = 7.5 exactly at the
+measured 4.4–4.9 m/s band, and it is the only mechanism that does — SCRUB
+= 0.14 alone pins at ≈47 m/s, far above the cap. A sim law with rivals riding
+the same grind: it wants a rung (a throttle floor along the bank, and the
+grind scaled by DT), not a one-line fix. Not built this session.
+
+Ruled out by play, not filed: the census "stale callouts" (GO + the BRAKE
+coach lines present in every DOM census from t=3.5 — an artifact of counting
+hidden overlay rows; computed opacity is not the effective value, and the
+#11652 callout queue does speak one at a time); "SHOVED — NO DAMAGE" at the
+start line (normal line contact); the landscape stick test as a phone fault
+(the pad swaps stick↔d-pad in landscape, so the drag measured a control that
+was no longer there — the portrait stick is proven 0.2→16.9 m/s); any general
+throttle fault (the no-steer straight is clean); the white speckle on the
+phone play frame (the wake fan rendering behind the hull — the water ahead
+reads clean, the shipped r24 state).

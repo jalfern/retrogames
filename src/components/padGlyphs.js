@@ -181,7 +181,10 @@ export const VERB_GLYPH_PATHS = {
 // (docs/art/pad-verb-glyphs.md: it serves both spellings of turning), and the
 // word carries the direction. TURN L stays word-only by the #11444 law: an
 // unmapped verb goes word-only rather than wear a shape it did not earn.
-const SYNONYMS = { TOSS: 'THROW', FAST: 'BOOST', SPEED: 'BOOST', 'TURN R': 'ROTATE' }
+// #11684 scout r26: HOP leaps like JUMP — the rising arc is the shape of
+// leaving the ground (TidalRush's water verb is a hop; one meaning, one
+// silhouette, the word carries the scale).
+const SYNONYMS = { TOSS: 'THROW', FAST: 'BOOST', SPEED: 'BOOST', 'TURN R': 'ROTATE', HOP: 'JUMP' }
 
 // The glyph for a verb: an array of SVG path strings, or null when the verb
 // has no honest glyph (FIRE keeps its flame in VirtualControls; an unmapped

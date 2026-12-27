@@ -76,7 +76,7 @@ try {
     const brakeBtn = await centerOf('[data-vc="c"]')
     const aBtn = await centerOf('[data-vc="a"]')
     const bBtn = await centerOf('[data-vc="b"]')
-    ok('default pad draws stick + SPIN/BOOST + BRAKE rail',
+    ok('default pad draws stick + HOP/BOOST + BRAKE rail',
         !!(stick && brakeBtn && aBtn && bBtn),
         `stick=${!!stick} brake=${!!brakeBtn} a=${!!aBtn} b=${!!bBtn}`)
 
@@ -87,8 +87,8 @@ try {
     const legs = ['stick-up drives the sim (throttle)',
         'stick-up + BRAKE = the handstand commit bytes (brake ∧ throttle > 0.5)',
         'stick-left steers (heading turns)',
-        'SPIN button lands on pad.a', 'BOOST button lands on pad.b (fresh, first touch)',
-        'BOOST release clears pad.b', 'SPIN release clears pad.a and leaves pad.b alone (no latch)',
+        'A (HOP) button lands on pad.a', 'BOOST button lands on pad.b (fresh, first touch)',
+        'BOOST release clears pad.b', 'A (HOP) release clears pad.a and leaves pad.b alone (no latch)',
         'BRAKE rail lands brake',
         'airborne diagonal throw locks the roll (capture shaping)',
         'water steer stays raw (capture is airborne-only)',
@@ -154,8 +154,8 @@ try {
         await touch('touchEnd', [])
         await wait(150)
         const pAAfter = await pad()
-        ok('SPIN button lands on pad.a', !!pA && pA.a === true, pA ? `a=${pA.a}` : 'hook missing')
-        ok('SPIN release clears pad.a and leaves pad.b alone (no latch)',
+        ok('A (HOP) button lands on pad.a', !!pA && pA.a === true, pA ? `a=${pA.a}` : 'hook missing')
+        ok('A (HOP) release clears pad.a and leaves pad.b alone (no latch)',
             !!pAAfter && pAAfter.a === false && pAAfter.b === false,
             pAAfter ? `a=${pAAfter.a} b=${pAAfter.b}` : 'hook missing')
 
@@ -202,6 +202,60 @@ try {
             flightSeen
                 ? `locked=${airLocked}, ${airSamples} air samples, last |steer| ${lastSteer == null ? 'n/a' : Math.abs(lastSteer).toFixed(3)} (raw ≈ 0.639 at this throw, floor 0.75)`
                 : 'no flight in 30 s — the warm-up never found a kicker')
+
+        // --- 6b. the A face wears the situation verb (#11684 scout r26) -------------
+        // The water verb was invisible on every touch surface: the registry's
+        // static aLabel read SPIN while the face's resting verb is HOP, and the
+        // air verb only existed in the controls prose. The padVerbs store
+        // (#8296) now carries the swap, edge-deduped in the game's frame loop.
+        // The sim side of the press rides the hook (the trusted wire for pad.a
+        // is §4's); this leg pins the FACE: HOP at rest, SPIN in the air, HOP
+        // again on landing.
+        const faceLeg = await page.evaluate(async () => {
+            const t = window.__tidalTest
+            const txt = () => (document.querySelector('[data-vc="a"]')?.textContent || '').trim()
+            const air = () => !!window.__tidalTest.craft().airborne
+            // settle onto water first: §6's loop breaks the instant the roll
+            // locks, which is mid-flight — the rest read needs a grounded hull
+            const tS = Date.now()
+            while (Date.now() - tS < 4000 && air()) await new Promise((r) => setTimeout(r, 60))
+            await new Promise((r) => setTimeout(r, 300)) // the face clears on the landing frame
+            const rest = txt()
+            // Build way on before the hop: §6 leaves the hull in whatever state
+            // the throw ended in — sometimes bank-pinned at ~4 m/s, where a hop
+            // barely leaves the water and the air word never shows. Throttle 3 s
+            // first; at speed the hull flies on kickers and chop by itself.
+            t.press('ArrowUp')
+            await new Promise((r) => setTimeout(r, 3000))
+            // Hop; poll the face for the air word. Retry the press up to 3×:
+            // one hop that fizzles must not fail the law.
+            let spin = false
+            let attempts = 0
+            for (; attempts < 3 && !spin; attempts++) {
+                t.press('Space')
+                const t0 = Date.now()
+                while (Date.now() - t0 < 2500) {
+                    await new Promise((r) => setTimeout(r, 40))
+                    if (txt().includes('SPIN')) { spin = true; break }
+                }
+                t.release('Space')
+                if (!spin) {
+                    const tW = Date.now()
+                    while (Date.now() - tW < 2500 && air()) await new Promise((r) => setTimeout(r, 60))
+                }
+            }
+            t.release('ArrowUp')
+            let back = false
+            const t1 = Date.now()
+            while (Date.now() - t1 < 4000) {
+                await new Promise((r) => setTimeout(r, 50))
+                if (txt().includes('HOP')) { back = true; break }
+            }
+            return { rest, spin, back, attempts }
+        })
+        ok('the A face reads HOP at rest on the water', faceLeg.rest.includes('HOP'), `face="${faceLeg.rest}"`)
+        ok('the A face swaps to SPIN in the air and back to HOP on landing',
+            faceLeg.spin && faceLeg.back, `spin=${faceLeg.spin} back=${faceLeg.back} hops=${faceLeg.attempts}`)
 
         // --- 7. water stays raw -----------------------------------------------------
         // The SAME diagonal throw, but only samples while the hull is ON the
@@ -282,25 +336,37 @@ try {
         rearms++
         await touch('touchStart', [{ x: stick.x, y: stick.y - 40, id: 1 }])
         const t8 = Date.now()
-        while (Date.now() - t8 < 30000 && (lawHits === 0 || cappedHits === 0 || ledgerPeak < CAP - 1e-6)) {
+        // #11684 scout r26: the loop's old exit (sim counters only) raced the
+        // #11652 callout queue — the ledger can hit CAP while RAMMED still
+        // owns the pop channel, and SHOVED — NO DAMAGE speaks only when the
+        // queue drains to it, after touchEnd had already stopped the economy.
+        // The leg's law is that the HUD NAMES both states, so the drive holds
+        // until both tells have been recorded, sim counters and queue alike.
+        let sawPaid = false, sawFree = false
+        while (Date.now() - t8 < 30000 && (lawHits === 0 || cappedHits === 0 || ledgerPeak < CAP - 1e-6 || !sawPaid || !sawFree)) {
             await wait(120)
             const s = await page.evaluate((prevN) => {
                 const T = window.__tidalTest
                 const ct = T.contact()
+                const pops = window.__bumpPops || []
                 return {
                     fresh: ct.log.slice(-(ct.n - prevN)), // rolling buffer: only what is new since the last poll
                     heroLedger: ct.ledger[1] || 0,        // the hero-rival pair's episode budget
                     throttle: T.pad().throttle,
+                    paid: pops.includes('RAMMED — TOLL PAID'),
+                    free: pops.includes('SHOVED — NO DAMAGE'),
                 }
             }, lastN)
             lastN += s.fresh.length
             ledgerPeak = Math.max(ledgerPeak, s.heroLedger)
+            sawPaid = sawPaid || s.paid
+            sawFree = sawFree || s.free
             if (s.throttle > 0.5) throttleSamples++
             for (const e of s.fresh) {
                 if (e.type === 'bumpLaw' && (e.sinkId === 0 || e.tollId === 0)) { lawHits++; lastHit = Date.now() }
                 if (e.type === 'bump' && e.id === 0 && e.capped === true) cappedHits++
             }
-            if (Date.now() - lastHit > 1600 && rearms < 6 && (lawHits === 0 || cappedHits === 0 || ledgerPeak < CAP - 1e-6)) {
+            if (Date.now() - lastHit > 1600 && rearms < 6 && (lawHits === 0 || cappedHits === 0 || ledgerPeak < CAP - 1e-6 || !sawPaid || !sawFree)) {
                 await arm() // contact lapsed (the rival's line drifted) — re-arm behind the hero and keep driving
                 rearms++
                 lastHit = Date.now()
@@ -308,8 +374,6 @@ try {
         }
         await touch('touchEnd', [])
         const bumpPops = await page.evaluate(() => window.__bumpPops || [])
-        const sawPaid = bumpPops.includes('RAMMED — TOLL PAID')
-        const sawFree = bumpPops.includes('SHOVED — NO DAMAGE')
         ok('storm lock driven end-to-end on touch (contact economy reads)',
             lawHits > 0 && cappedHits > 0 && ledgerPeak >= CAP - 1e-6 && throttleSamples > 0 && sawPaid && sawFree,
             `lawHits=${lawHits} hero-attributed, capped voices=${cappedHits}, hero-rival ledger peak=${ledgerPeak.toFixed(3)}/${CAP} m/s, touch throttle samples=${throttleSamples}, re-arms=${rearms}, HUD tells=${bumpPops.length} (paid=${sawPaid} free=${sawFree})`)
