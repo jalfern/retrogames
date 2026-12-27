@@ -226,7 +226,7 @@ classic skin and `sim.js` keep their exact pixels and rules:
 
 ## Verify
 ```
-npm run tidycheck            # Node 109 + browser gates, 135 green (needs npm run dev)
+npm run tidycheck            # Node 109 + browser gates, 159 green (needs npm run dev; the two skin goldens are machine-bound — an M5 re-freeze reads red on gpu3090 until it re-freezes there)
 npm run tidycheck -- --node  # Node-only
 npm run tidycheck -- --mutate   # door mutant (TIDY_MUT=door|glass|run|tidy|order|aim|tapact)
 CONTRACT_ONLY=tidy-bot npm run contractcheck
@@ -258,16 +258,28 @@ every leg. Four player-visible gaps found; the top one is built in this PR.
   (720px stage at ≥720px-tall viewports, width-capped in portrait). Proven
   by the new `tidycheck` short-landscape gate (red on the old stage:
   720×540 at top −75; green on the fix: 413×310 inside the viewport).
-- **OPEN — COUNTER LITTER GHOSTS UNDER THE HUD STRIP.** `paintHud` paints
-  an opaque `rgba(16,10,8,0.78)` band over world y0–26 AFTER the world, and
-  every counter item spawns at y=20 (level 1: five of six items; level 2:
-  four; level 3: three). Their glyphs are 9–13px, so almost the whole body
-  sits under the 78% band: the player sees faint blobs behind SCORE/LEVEL/
-  clock and has to walk the counter to find what is there. A fix moves the
-  band's treatment or the items' row — both repaint the pinned frame, so
-  the skin goldens move with it (they are machine-bound FNV today: this
-  M5 Studio reads 99bd8225/d736e826 against the gpu3090 goldens
-  0a62dbd9/2eb97ac2 — red here, green there, pre-existing).
+- **CLOSED by #11838**: COUNTER LITTER NO LONGER GHOSTS UNDER THE HUD
+  STRIP — both halves of the fix moved together. The litter row dropped
+  y=20→27 (the counter's lower half — still on the laminate, still
+  flank-reachable; the move only shortens the walk to every standable
+  tile), and the strip shrank 26→22 in BOTH skins (classic band +
+  papercraft washi; the classic clock text baseline 22→20 rides inside
+  it). Every HUD glyph still sits on opaque backing; the tallest glyph's
+  top grazes the band by 1.5px instead of hiding under it. The row move
+  put the cup 20.2px from the washer's right approach spot — inside
+  GRAB_R, where A GRABS the litter instead of opening (traced: the fire
+  point (86.0,46.3) sat 26.9px from the old y=20 row, 0.9px of margin —
+  the row was calibrated to the approach lane, so moving it demanded the
+  approach learn too): `bodyApproach` now refuses spots with litter in
+  grab range (an approach that fires the wrong verb is not an approach —
+  the door-footprint check already taught that lesson), and
+  `pendingFire`'s open branch presses only at a litter-free moment. The
+  target spot is guaranteed clean, so the one-tap order can never stall.
+  As predicted, the pinned frame repainted and the goldens re-froze on
+  this M5 Studio (87f8c6bc/ebe7cb8b — machine-bound FNV; gpu3090 reads
+  its own values until re-frozen there, the pre-existing split: this
+  machine read 99bd8225/d736e826 against the gpu3090-frozen
+  0a62dbd9/2eb97ac2 BEFORE the change too).
 
 
 - **CLOSED by #11838**: `?` NOW PAUSES — the registry's "'?': pause and

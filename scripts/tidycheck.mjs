@@ -796,6 +796,27 @@ if (!NODE_ONLY) {
         await page.keyboard.press('Space')
         let st = await page.evaluate(() => window.__tidybotTest.state())
         ok(st.mode === 'play' && !st.done, 'a real SPACE clocks in')
+        // #11838: the counter litter READS at a glance — a loose plate's pixels
+        // are bright where the 26px band used to ghost them. Sampled at the
+        // item's live sim coords (canvas is 2× world); the reference point sits
+        // under the strip at the same x. RED if the row ever climbs back under
+        // the band (the y=20 row read 26.9px from the washer approach — the
+        // ghost was the price; this gate is the promise).
+        const litter = await page.evaluate(() => {
+            const cv = window.__tidybotTest.canvas()
+            const gs = window.__tidybotTest.sim()
+            const it = gs.items.find((i) => i.kind === 'plate' && i.state === 'loose')
+            const g = cv.getContext('2d')
+            const lum = (wx, wy) => {
+                const d = g.getImageData(Math.round(wx * 2) - 3, Math.round(wy * 2) - 3, 7, 7).data
+                let s = 0
+                for (let i = 0; i < d.length; i += 4) s += (d[i] + d[i + 1] + d[i + 2]) / 3
+                return s / (d.length / 4)
+            }
+            return { plate: lum(it.x, it.y), under: lum(it.x, 11) }
+        })
+        ok(litter.plate > litter.under + 40,
+            `counter litter reads below the HUD strip, not a ghost (${Math.round(litter.plate)} vs ${Math.round(litter.under)} under-band at the same x)`)
         // #4134: the compact strip clocks in with the shift — visible and exactly one line.
         const strip = await page.evaluate(() => {
             const el = [...document.querySelectorAll('div')].find(d => d.children.length === 1 && d.children[0].tagName === 'SPAN' && d.textContent.includes('A USE'))
@@ -1122,8 +1143,8 @@ if (!NODE_ONLY) {
         // ±1 on curved strokes with surface history (observed as page-age
         // flakiness), so signatures are downsampled+quantized and frozen only
         // at fresh-load contexts; the drive itself proves spatial truth.
-        const GOLDEN_CLASSIC = '0a62dbd9' // pinned-frame perceptual signature, classic look (#11690 QA art-pass re-freeze on gpu3090: deeper dusk base 0.26→0.36 + hotter/wider bulb core and warm pool + deeper cool dining corner, so the room photographs as the evening interior the look page promises; teal-detector blue floor recalibrated 150→140 in the same pass; was b43ed100 at the #10508 prop-fidelity re-freeze (gpu3090: bulb-facing rim-light + per-material shade tables on the dw/fr closed faces, plants and plate glyphs, plus the light-depth finish — deeper far corner, warm lit grain inside the pool; classic painter only, papercraft untouched and still byte-identical at its golden; machine-bound FNV over the quantized frame — was 12ae8f11 at the #10495 hero-read re-freeze (gpu3090), aaad9282 at the #10482 art pass (M3 Studio value; this gpu3090 read a5e3318f pre-change, red before any edit), fb9bc6b3 at the #8355 motion & settle pass, c10e0e39 at the #7235 one-light-story freeze, 293df7c0 at the #6735 worn-tile re-freeze)
-        const GOLDEN_PAPER = '2eb97ac2' // pinned-frame perceptual signature, papercraft skin (#4651 chrome-clear re-freeze: same gutters — SCORE tag at HUD_LEFT, TIDY tag ends at HUD_RIGHT, attract card + washi CTA dropped below the machine labels — was 17152d53 at the #3086 polish)
+        const GOLDEN_CLASSIC = '87f8c6bc' // pinned-frame perceptual signature, classic look (#11838 counter-litter re-freeze on this M5 Studio: the litter row moved y=20→27 below the strip and the strip shrank 26→22, repainting the pinned frame; machine-bound FNV — the gpu3090 reads its own value until re-frozen there, the pre-existing split, not a regression: pre-change this machine read 99bd8225 against the gpu3090-frozen 0a62dbd9; was 0a62dbd9 at the #11690 QA art-pass re-freeze on gpu3090: deeper dusk base 0.26→0.36 + hotter/wider bulb core and warm pool + deeper cool dining corner, so the room photographs as the evening interior the look page promises; teal-detector blue floor recalibrated 150→140 in the same pass; was b43ed100 at the #10508 prop-fidelity re-freeze (gpu3090: bulb-facing rim-light + per-material shade tables on the dw/fr closed faces, plants and plate glyphs, plus the light-depth finish — deeper far corner, warm lit grain inside the pool; classic painter only, papercraft untouched and still byte-identical at its golden; machine-bound FNV over the quantized frame — was 12ae8f11 at the #10495 hero-read re-freeze (gpu3090), aaad9282 at the #10482 art pass (M3 Studio value; this gpu3090 read a5e3318f pre-change, red before any edit), fb9bc6b3 at the #8355 motion & settle pass, c10e0e39 at the #7235 one-light-story freeze, 293df7c0 at the #6735 worn-tile re-freeze)
+        const GOLDEN_PAPER = 'ebe7cb8b' // pinned-frame perceptual signature, papercraft skin (#11838 counter-litter re-freeze on this M5 Studio — same strip/row change as classic; was 2eb97ac2 at the #4651 chrome-clear re-freeze: same gutters — SCORE tag at HUD_LEFT, TIDY tag ends at HUD_RIGHT, attract card + washi CTA dropped below the machine labels — was 17152d53 at the #3086 polish)
         // Perceptual signature, not raw bytes: Chromium's GPU canvas drifts by
         // ±1 on curved strokes depending on surface history, so raw hashing is
         // fragile (and getImageData adds color-space round-trips on top). The
@@ -1232,7 +1253,7 @@ if (!NODE_ONLY) {
                 const s = Math.min(b.width / g.viewW, b.height / g.viewH)
                 const ox = (b.width - g.viewW * s) / 2, oy = (b.height - g.viewH * s) / 2
                 const names = ['ARCADE', 'FEEDBACK', 'PAUSE', 'PADS', 'WATCH']
-                const band = { top: b.top + oy, bottom: b.top + oy + 26 * s }
+                const band = { top: b.top + oy, bottom: b.top + oy + 22 * s } // #11838: the HUD strip is 22px now, not 26
                 const over = [...document.querySelectorAll('a,button')]
                     .filter(e => names.includes(e.textContent.trim()) && e.getBoundingClientRect().width > 0)
                     .map(e => e.getBoundingClientRect())

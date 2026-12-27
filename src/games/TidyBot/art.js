@@ -633,8 +633,12 @@ const makeClassic = () => {
             vg.addColorStop(0, 'rgba(20,12,6,0)')
             vg.addColorStop(1, 'rgba(20,12,6,0.20)')
             ctx.fillStyle = vg; ctx.fillRect(0, 0, VIEW_W, VIEW_H)
-            ctx.fillStyle = 'rgba(16,10,8,0.78)'; ctx.fillRect(0, 0, VIEW_W, 26)
-            ctx.fillStyle = 'rgba(255,220,160,0.12)'; ctx.fillRect(0, 25, VIEW_W, 1)
+            // #11838: the strip is 22px, not 26 — the lowest HUD glyph is the
+            // clock text (baseline 20 after the same fix), and the counter
+            // litter row rides y=27 below the band instead of ghosting under
+            // it. Every text element still sits on opaque backing.
+            ctx.fillStyle = 'rgba(16,10,8,0.78)'; ctx.fillRect(0, 0, VIEW_W, 22)
+            ctx.fillStyle = 'rgba(255,220,160,0.12)'; ctx.fillRect(0, 21, VIEW_W, 1)
             ctx.font = 'bold 8px monospace'
             ctx.fillStyle = '#c8a06a'; ctx.fillText('SCORE', HUD_LEFT, 8)
             ctx.fillStyle = '#ffffff'; ctx.font = 'bold 11px monospace'
@@ -649,7 +653,7 @@ const makeClassic = () => {
             ctx.fillRect(VIEW_W / 2 - 42, 11, 84 * Math.max(0, clockLeft), 4)
             const m = Math.max(0, Math.ceil(gs2.clock / 60))
             ctx.fillStyle = '#f0e0c0'; ctx.font = 'bold 6px monospace'
-            ctx.fillText(`${m}s`, VIEW_W / 2, 22)
+            ctx.fillText(`${m}s`, VIEW_W / 2, 20) // #11838: baseline 22→20 so the clock text rides inside the 22px strip
             // chores — bottom-right corner, out of the main routes
             ctx.textAlign = 'left'
             ctx.font = '6px monospace'
@@ -1049,8 +1053,11 @@ const makeReimagined = () => {
         },
         paintHud: (ctx, gs2, tick) => {
             // washi strip across the top; marker-ink labels on cream tags
-            ctx.fillStyle = 'rgba(63,111,134,0.92)'; ctx.fillRect(0, 0, VIEW_W, 26)
-            ctx.fillStyle = 'rgba(159,208,232,0.5)'; ctx.fillRect(0, 24, VIEW_W, 2)
+            // (#11838: 22px like the classic strip — the counter litter row
+            // rides y=27 below the band; the centered card ends at y22 and
+            // every tag still sits on opaque backing)
+            ctx.fillStyle = 'rgba(63,111,134,0.92)'; ctx.fillRect(0, 0, VIEW_W, 22)
+            ctx.fillStyle = 'rgba(159,208,232,0.5)'; ctx.fillRect(0, 20, VIEW_W, 2)
             ctx.save(); ctx.translate(HUD_LEFT + 14, 11); ctx.rotate(-0.02)
             ctx.fillStyle = 'rgba(70,44,18,0.3)'; ctx.fillRect(-14 + 1, -8 + 1.5, 28, 16)
             ctx.fillStyle = PAPER.cream; ctx.fillRect(-14, -8, 28, 16)
