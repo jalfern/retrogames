@@ -643,6 +643,36 @@ export function buildStage(scene, stage) {
         moltenLight.position.set(0, 1.1, -4)
         grp.add(moltenLight)
         moltenFx = { mat: moltenMat, light: moltenLight }
+    } else if (stage.props === 'containers') {
+        // #11853 — the docks: a row of containers rusting behind the fence,
+        // two stacked at the ends, crane legs framing the slip. Kept clear of
+        // the crowd line (z ≈ -7.4..-8) and the lamp row (z = 1.5).
+        const cm = [std(0x6a3226, { metal: 0.35, rough: 0.7 }), std(0x2a4a56, { metal: 0.35, rough: 0.7 }), std(0x565632, { metal: 0.35, rough: 0.7 })]
+        const spots = [
+            [-10.5, 1.25, -6.9, 0], [-4.5, 1.25, -6.9, 1], [4.5, 1.25, -6.9, 2], [10.5, 1.25, -6.9, 1],
+            [-10.5, 3.65, -6.9, 2], [10.5, 3.65, -6.9, 0],
+        ]
+        for (const [cx, cy, cz, ci] of spots) {
+            const box = new THREE.Mesh(BOX, cm[ci])
+            box.scale.set(5.8, 2.4, 0.9); box.position.set(cx, cy, cz)
+            grp.add(box)
+        }
+        const crane = std(0x3a3f46, { metal: 0.6, rough: 0.5 })
+        grp.add(limb(CYL, 0.16, 13.5, crane, -14.5, 6.75, -7.6))
+        grp.add(limb(CYL, 0.16, 13.5, crane, 14.5, 6.75, -7.6))
+    } else if (stage.props === 'cage') {
+        // #11853 — THE PIT, the boss's cage: chain-link side walls closing the
+        // pit in and corner posts at the fight-zone edges. The bare-bulb ring
+        // overhead hangs from the lamps data, so the cage gets its light free.
+        const cageMat = new THREE.MeshStandardMaterial({ map: fenceTex(), transparent: true, color: 0x9aa0ac, metalness: 0.35, roughness: 0.7, side: THREE.DoubleSide })
+        const postMat = std(0x2a2d34, { metal: 0.7 })
+        for (const sx of [-1, 1]) {
+            const side = new THREE.Mesh(new THREE.PlaneGeometry(9, 6.5), cageMat)
+            side.rotation.y = sx * Math.PI / 2
+            side.position.set(sx * 12.5, 3.25, -0.5)
+            grp.add(side)
+            for (const pz of [-4.5, 3.5]) grp.add(limb(CYL, 0.1, 7, postMat, sx * 12.5, 3.5, pz))
+        }
     } else {
         const wm = std(0x2c3038, { rough: 0.5 })
         for (let i = 0; i < 5; i++) {

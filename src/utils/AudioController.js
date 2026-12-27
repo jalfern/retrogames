@@ -807,6 +807,39 @@ export const MUSIC = {
             1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 0,
         ],
     },
+    // #11853 — the two new pits' beds, same sparse floor-noise law: Docks =
+    // water laps under a slow swell + chain clacks across the slip; Pit = the
+    // crowd's low roar bed + the bare-bulb hum over it. Not melodies.
+    viperDocks: {
+        step: 0.23,
+        lead: [
+            0, 0, 0, 0, 76, 0, 0, 0, 0, 0, 0, 0, 0, 0, 74, 0,
+            0, 0, 0, 0, 72, 0, 0, 0, 0, 0, 74, 0, 0, 0, 0, 0,
+        ],
+        bass: [
+            26, 0, 0, 0, 0, 0, 25, 0, 26, 0, 0, 0, 0, 0, 24, 0,
+            26, 0, 0, 0, 0, 0, 25, 0, 26, 0, 0, 0, 23, 0, 24, 0,
+        ],
+        perc: [
+            1, 0, 0, 0, 0, 2, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0,
+            1, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 1,
+        ],
+    },
+    viperPit: {
+        step: 0.14,
+        lead: [
+            0, 0, 0, 0, 0, 0, 0, 0, 88, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 86, 0, 0, 0, 0, 0, 89, 0,
+        ],
+        bass: [
+            24, 0, 23, 0, 24, 0, 23, 0, 24, 0, 23, 0, 22, 0, 23, 0,
+            24, 0, 23, 0, 24, 0, 23, 0, 22, 0, 23, 0, 24, 0, 23, 0,
+        ],
+        perc: [
+            1, 0, 2, 1, 0, 2, 0, 1, 1, 0, 2, 1, 0, 2, 1, 0,
+            1, 0, 2, 1, 0, 2, 1, 0, 1, 0, 2, 1, 0, 2, 1, 2,
+        ],
+    },
     // GARDEN GUARD (#2336) — an ORIGINAL autumn-folk bed, composed for this
     // build (our own melody, none from any cabinet). The orchard at dusk in
     // G major: a bouncy chord-tone skip over an alternating bass (the folk
