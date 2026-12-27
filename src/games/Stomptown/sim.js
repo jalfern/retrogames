@@ -54,6 +54,10 @@ export const STOMP_RANGE = 130   // tanks hold this far from the giant — never
 const STOMP_CAR_X = 54           // foot-box half-width against a car (body half ~33)
 const STOMP_CIV_X = 34           // foot-box half-width against a civilian (body half ~8, arms ±14)
 const STOMP_TANK_X = 58          // foot-box half-width against a tank (hull half ~38)
+const GRAB_R = 96                // HURL reach: a car this close to the boots is grabbable
+const HURL_VX = 540 / 60         // thrown-car speed (px/tick) — it outruns the crowd
+const HURL_VY = -300 / 60        // thrown-car loft: a flat arc, not a moon shot
+const HURL_G = 1500 / 3600       // thrown-car gravity — heavier than the giant's own jump
 
 // The hunter sinks (#6362): a chopper's loft band (y 70–160) sits 464–554 px
 // above the street — no street-level attack can reach it, so the sky was
@@ -135,6 +139,7 @@ export function makeGame(opts = {}) {
         cars: [],
         helicopters: [],
         bullets: [],
+        projectiles: [],
         blimpOut: null,
         cityLen: 0,
         player: null,
@@ -151,6 +156,7 @@ function newPlayer() {
         attackT: 0, eatT: 0, hurtT: 0, landT: 0, invuln: 0, stunT: 0,
         walk: 0, onGround: true,
         climb: null, climbSide: 0, punchAim: 'straight',
+        held: null,
         reverting: false, revertPhase: null, revertT: 0, revertDir: 0,
         humanX: 140, humanY: GROUND, humanDir: 0, blimp: null,
     }
@@ -169,6 +175,7 @@ export function buildCity(gs) {
     gs.cars = []
     gs.helicopters = []
     gs.bullets = []
+    gs.projectiles = []
     const n = Math.min(9 + Math.floor(gs.day / 2), 14)
     const margin = 260
     for (let i = 0; i < n; i++) {
@@ -316,6 +323,7 @@ export function damagePlayer(gs, n) {
         p.reverting = true
         p.revertPhase = 'walk'
         p.revertT = 0
+        p.held = null   // the shrinking giant drops whatever it was hauling
         p.revertDir = p.x < gs.cityLen / 2 ? -1 : 1
         p.humanX = p.x
         p.humanY = GROUND
@@ -380,6 +388,35 @@ function doPunch(gs) {
     for (const h of gs.helicopters) {
         if (Math.hypot(h.x - hx, (h.y + 18) - hy) < R + 36) { h.hp--; if (h.hp <= 0) { h.dead = true; gs.events.push({ t: 'boom', x: h.x, y: h.y + 20, s: 1.2 }); addScore(gs, 500, h.x, h.y) } }
     }
+}
+
+// --------------------------------------------------------------- hurl ----
+// The 1986 signature move: the giant picks a car up and THROWS it. HURL grabs
+// the nearest traffic within reach; HURL or PUNCH again releases it on a flat
+// arc that crushes whatever it lands on. Ground-only grab, any-state release.
+function grabCar(gs) {
+    const p = gs.player
+    let best = null, bd = 1e9
+    for (const c of gs.cars) {
+        if (c.dead) continue
+        const d = Math.abs(c.x - p.x)
+        if (d < GRAB_R && d < bd) { best = c; bd = d }
+    }
+    if (!best) return false
+    gs.cars.splice(gs.cars.indexOf(best), 1)
+    p.held = best
+    best.vx = p.facing
+    gs.events.push({ t: 'grab', x: best.x, y: best.y - 30 })
+    return true
+}
+
+function throwHeld(gs) {
+    const p = gs.player
+    const c = p.held
+    p.held = null
+    if (!c) return
+    gs.projectiles.push({ x: p.x + p.facing * 30, y: p.y - 128, vx: p.facing * HURL_VX, vy: HURL_VY, t: 0 })
+    gs.events.push({ t: 'hurl', x: p.x + p.facing * 30, y: p.y - 128 })
 }
 
 // Which standing tower covers a point — the facades eat shells (#6326).
@@ -474,6 +511,7 @@ function nextCity(gs) {
     gs.player.x = 140
     gs.player.y = GROUND
     gs.player.vx = 0; gs.player.vy = 0; gs.player.onGround = true
+    gs.player.held = null   // no haul rides into the morning
     gs.camX = 0
     gs.combo = 1
     gs.lives = Math.min(gs.lives + 1, LIFE_CAP)   // the morning papers print a fresh giant
@@ -507,9 +545,9 @@ export function step(gs, pad) {
     if (p.reverting) { updateRevert(gs); return }
 
     let left = !!pad.left, right = !!pad.right, heldUp = !!pad.up, heldDown = !!pad.down
-    let jump = just('up'), punch = just('a'), eat = just('b')
+    let jump = just('up'), punch = just('a'), eat = just('b'), hurl = just('throw')
     if (p.stunT > 0) {
-        left = right = heldUp = heldDown = jump = punch = eat = false
+        left = right = heldUp = heldDown = jump = punch = eat = hurl = false
     }
 
     // ---- climbing ----
@@ -591,14 +629,24 @@ export function step(gs, pad) {
         }
     }
     p.walk += Math.abs(p.vx) * 0.045
+    if (p.held) { p.held.x = p.x + p.facing * 6; p.held.y = p.y - 128 + Math.sin(p.walk * 1.7) * 5; p.held.vx = p.facing }
 
     // ---- punch ----
     const onRoof = p.onGround && p.y < GROUND - 2
     p.punchAim = heldDown ? 'down' : heldUp ? 'up' : (onRoof ? 'down' : 'straight')
     if (punch) {
-        p.attackT = ATTACK_T
-        gs.events.push({ t: 'punchswipe', x: p.x + p.facing * 34, y: p.y - 100 })
-        doPunch(gs)
+        if (p.held) throwHeld(gs)   // a raised car IS the punch — it flies instead
+        else {
+            p.attackT = ATTACK_T
+            gs.events.push({ t: 'punchswipe', x: p.x + p.facing * 34, y: p.y - 100 })
+            doPunch(gs)
+        }
+    }
+
+    // ---- hurl: grab the traffic, throw it ----
+    if (hurl) {
+        if (p.held) throwHeld(gs)
+        else if (!p.climb && p.onGround) grabCar(gs)
     }
 
     if (eat) {
@@ -733,6 +781,57 @@ export function step(gs, pad) {
     gs.cars = gs.cars.filter((c) => !c.dead)
     gs.helicopters = gs.helicopters.filter((h) => !h.dead)
 
+    // ---- hurled cars: arcs of stolen metal ----
+    // The flight crushes whatever it meets first — a civilian, a tank, a
+    // gunship, a facade — and the street takes the rest in a blast that
+    // flattens nearby traffic. One projectile, one victim, one arc.
+    for (let i = gs.projectiles.length - 1; i >= 0; i--) {
+        const pr = gs.projectiles[i]
+        pr.vy += HURL_G
+        pr.x += pr.vx
+        pr.y += pr.vy
+        pr.t++
+        let dead = pr.t > 300 || pr.x < 20 || pr.x > gs.cityLen - 20
+        for (const c of gs.civilians) {
+            if (c.corpse || c.eaten) continue
+            if (Math.abs(c.x - pr.x) < 36 && Math.abs(c.y - 34 - pr.y) < 54) { killCivilian(gs, c, true); dead = true; break }
+        }
+        if (!dead) for (const t of gs.tanks) {
+            if (t.dead) continue
+            if (Math.abs(t.x - pr.x) < 46 && pr.y > GROUND - 100) {
+                t.hp -= 2
+                gs.events.push({ t: 'boom', x: pr.x, y: GROUND - 50, s: 0.9 })
+                if (t.hp <= 0) { t.dead = true; gs.events.push({ t: 'boom', x: t.x, y: t.y - 40, s: 1.1 }); addScore(gs, 400, t.x, t.y - 90) }
+                dead = true
+                break
+            }
+        }
+        if (!dead) for (const h of gs.helicopters) {
+            if (h.dead) continue
+            if (Math.abs(h.x - pr.x) < 48 && Math.abs(h.y - pr.y) < 46) {
+                h.hp -= 2
+                if (h.hp <= 0) { h.dead = true; gs.events.push({ t: 'boom', x: h.x, y: h.y + 20, s: 1.2 }); addScore(gs, 500, h.x, h.y) }
+                dead = true
+                break
+            }
+        }
+        // no facade rule here: the haul was in the giant's hands — foreground
+        // plane, in front of the towers — and the throw keeps that plane. The
+        // facades eat the military's shells (#6326), not the giant's haul.
+        if (!dead && pr.y >= GROUND - 12) {
+            gs.events.push({ t: 'boom', x: pr.x, y: GROUND - 16, s: 1 })
+            for (const c of gs.cars) {
+                if (c.dead) continue
+                if (Math.abs(c.x - pr.x) < 110) {
+                    c.hp -= 2
+                    if (c.hp <= 0) { c.dead = true; gs.events.push({ t: 'boom', x: c.x, y: c.y - 25, s: 0.8 }); addScore(gs, 300, c.x, c.y - 70) }
+                }
+            }
+            dead = true
+        }
+        if (dead) gs.projectiles.splice(i, 1)
+    }
+
     if (gs.end) return   // the last hit was the last life
 
     // ---- building collapse animation ----
@@ -785,6 +884,8 @@ export function stateHash(gs) {
     for (const c of gs.cars) rows.push(q(c.x), c.hp)
     for (const h of gs.helicopters) rows.push(q(h.x), q(h.y), h.hp)
     for (const b of gs.bullets) rows.push(q(b.x), q(b.y))
+    rows.push(p.held ? q(p.held.x) : -9999)
+    for (const pr of gs.projectiles) rows.push(q(pr.x), q(pr.y), q(pr.vx), q(pr.vy))
     let h = 0x811c9dc5
     for (const v of rows) {
         const s = String(v)

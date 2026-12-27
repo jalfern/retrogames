@@ -627,6 +627,230 @@ const flatten = (gs) => {
     }
 }
 
+// ------------------------------------------- grab & hurl, the signature ----
+{
+    // The 1986 idea's signature move, rebuilt without its names: HURL grabs
+    // the nearest car in reach and hauls it overhead; PUNCH (or HURL again)
+    // releases it on a flat arc. The arc crushes what it meets in flight and
+    // the street takes the blast. Every proof disarms the military first and
+    // razes the flight corridor, so nothing scores by accident.
+    const gs = makeGame({ seed: 6 })
+    disarm(gs)
+    gs.civilians.length = 0
+    for (const b of gs.buildings) if (b.x + b.w > 200 && b.x < 800) b.alive = false
+    if (!gs.buildings.some((b) => b.alive)) gs.buildings[gs.buildings.length - 1].alive = true
+    const p = gs.player
+    p.x = 400; p.y = GROUND; p.onGround = true; p.invuln = 1e9; p.facing = 1
+    // traffic just out of stomp range (54) but inside grab reach (96)
+    gs.cars.push({ x: 490, y: GROUND, vx: 0, hp: 2, reload: 1e9, wob: 0 })
+    gs.cars.push({ x: 470, y: GROUND, vx: 0, hp: 2, reload: 1e9, wob: 0 })
+    play(gs)
+    clearEv(gs)
+    play(gs, { throw: true })
+    const gev = clearEv(gs)
+    r.check('HURL grabs the NEAREST car in reach — the far one stays in traffic',
+        !!p.held && gs.cars.length === 1 && gs.cars[0].x === 490 && gev.some((e) => e.t === 'grab'),
+        `held=${p.held ? 'yes' : 'no'} cars=${gs.cars.map((c) => c.x).join(',')}`)
+    play(gs, {})                            // the follow lifts the haul overhead
+    r.check('the haul rides OVERHEAD, not in the street',
+        p.held && p.held.y < GROUND - 100, `heldY=${p.held ? p.held.y.toFixed(0) : '-'}`)
+    // HURL again releases it — the forward, lofted arc
+    play(gs, {})
+    play(gs, { throw: true })
+    const pr0 = gs.projectiles[0]
+    r.check('HURL again hurls the haul — forward and lofted, the giant empty-handed',
+        gs.projectiles.length === 1 && !p.held && pr0.vx === 9 && pr0.vy < 0,
+        `proj=${gs.projectiles.length} vx=${pr0 ? pr0.vx : '-'} vy=${pr0 ? pr0.vy.toFixed(2) : '-'}`)
+    // and PUNCH releases it too — a raised car IS the punch, no swing
+    for (let i = 0; i < 60 && gs.projectiles.length; i++) { play(gs); clearEv(gs) }   // let the first arc finish
+    clearEv(gs)
+    gs.cars.push({ x: 470, y: GROUND, vx: 0, hp: 2, reload: 1e9, wob: 0 })
+    play(gs, { throw: true })          // re-grip the traffic at the boots
+    play(gs, {})
+    play(gs, { a: true })
+    r.check('PUNCH while hauling hurls the car instead of swinging a fist',
+        gs.projectiles.length === 1 && p.attackT === 0 && !p.held,
+        `proj=${gs.projectiles.length} attackT=${p.attackT}`)
+
+    // reach is a grip, not the whole block: traffic one street over is safe
+    const gs0 = makeGame({ seed: 6 })
+    disarm(gs0); gs0.civilians.length = 0
+    for (const b of gs0.buildings) if (b.x + b.w > 200 && b.x < 700) b.alive = false
+    if (!gs0.buildings.some((b) => b.alive)) gs0.buildings[gs0.buildings.length - 1].alive = true
+    gs0.player.x = 400; gs0.player.y = GROUND; gs0.player.onGround = true
+    gs0.cars.push({ x: 600, y: GROUND, vx: 0, hp: 2, reload: 1e9, wob: 0 })
+    play(gs0)
+    play(gs0, { throw: true })
+    r.check('HURL with no traffic in reach grabs nothing — the grip is 96px, not the block',
+        !gs0.player.held && gs0.cars.length === 1)
+
+    // the arc is anti-armor: a thrown car deals a stomp's 2 to a tank deck in
+    // flight, and a second haul finishes it for the tank's 400
+    const gs2 = makeGame({ seed: 6 })
+    disarm(gs2)
+    gs2.civilians.length = 0
+    const p2 = gs2.player
+    p2.x = 300; p2.y = GROUND; p2.onGround = true; p2.invuln = 1e9; p2.facing = 1
+    for (const b of gs2.buildings) if (b.x + b.w > 250 && b.x < 700) b.alive = false
+    if (!gs2.buildings.some((b) => b.alive)) gs2.buildings[gs2.buildings.length - 1].alive = true
+    gs2.tanks.push({ x: 610, y: GROUND, vx: 0, hp: 4, reload: 1e9, wob: 0 })
+    gs2.cars.push({ x: 370, y: GROUND, vx: 0, hp: 2, reload: 1e9, wob: 0 })
+    play(gs2)
+    play(gs2, { throw: true })
+    play(gs2, {})
+    play(gs2, { a: true })             // hurl #1
+    let tankHit = false
+    for (let i = 0; i < 60 && !tankHit; i++) {
+        play(gs2)
+        if (gs2.tanks.length && gs2.tanks[0].hp < 4) tankHit = true
+        clearEv(gs2)
+    }
+    r.check('a thrown car crushes a tank deck for a stomp\'s 2 in flight',
+        tankHit && gs2.tanks[0].hp === 2, `hp=${gs2.tanks[0] ? gs2.tanks[0].hp : 'gone'}`)
+    gs2.cars.push({ x: 370, y: GROUND, vx: 0, hp: 2, reload: 1e9, wob: 0 })
+    play(gs2, { throw: true })         // haul #2
+    play(gs2, {})
+    play(gs2, { a: true })
+    let tankGone = false
+    for (let i = 0; i < 60 && !tankGone; i++) {
+        play(gs2)
+        if (!gs2.tanks.length) tankGone = true
+        clearEv(gs2)
+    }
+    r.check('a second thrown car flattens the deck — the tank pays its 400 and is gone',
+        tankGone && gs2.score === 400, `tanks=${gs2.tanks.length} score=${gs2.score}`)
+
+    // the haul flies in the giant's plane, not the street's: a standing tower
+    // between the giant and the tank does NOT eat the throw. The facades stop
+    // the military's shells (#6326); the giant's haul was in its hands, in
+    // front of the towers, and the throw keeps that plane. Seed 6 stands its
+    // first tower at ~262..402 — right in the lane from the boots to the deck.
+    const gs8 = makeGame({ seed: 6 })
+    disarm(gs8)
+    gs8.civilians.length = 0
+    const p8 = gs8.player
+    p8.x = 200; p8.y = GROUND; p8.onGround = true; p8.invuln = 1e9; p8.facing = 1
+    const wall = gs8.buildings.find((b) => b.alive && b.x > 200 && b.x + b.w < 600)
+    gs8.tanks.push({ x: 610, y: GROUND, vx: 0, hp: 4, reload: 1e9, wob: 0 })
+    gs8.cars.push({ x: 270, y: GROUND, vx: 0, hp: 2, reload: 1e9, wob: 0 })
+    play(gs8)
+    play(gs8, { throw: true })         // grab the traffic at the boots
+    play(gs8, {})
+    play(gs8, { a: true })             // hurl #1 — through the tower's own wall
+    let wallPass = false
+    for (let i = 0; i < 60 && !wallPass; i++) {
+        play(gs8)
+        if (gs8.tanks.length && gs8.tanks[0].hp < 4) wallPass = true
+        clearEv(gs8)
+    }
+    r.check('a standing tower does not eat the haul — the throw flies through and cracks the deck',
+        wallPass && gs8.tanks[0].hp === 2 && wall && wall.alive && wall.hp === wall.maxhp,
+        `tower=${wall ? `${wall.x}..${wall.x + wall.w} hp${wall.hp}/${wall.maxhp}` : 'none'} tank=${gs8.tanks[0] ? gs8.tanks[0].hp : 'gone'}`)
+    gs8.cars.push({ x: 270, y: GROUND, vx: 0, hp: 2, reload: 1e9, wob: 0 })
+    play(gs8, { throw: true })         // haul #2
+    play(gs8, {})
+    play(gs8, { a: true })
+    let wallGone = false
+    for (let i = 0; i < 60 && !wallGone; i++) {
+        play(gs8)
+        if (!gs8.tanks.length) wallGone = true
+        clearEv(gs8)
+    }
+    r.check('and the second haul finishes it — the tower never chip, the tank pays its 400',
+        wallGone && gs8.score === 400 && wall && wall.hp === wall.maxhp,
+        `score=${gs8.score} towerHp=${wall ? wall.hp : '-'}`)
+
+    // the street takes the rest: a car that lands in traffic blasts every car
+    // in its shadow for the car's 300
+    const gs3 = makeGame({ seed: 6 })
+    disarm(gs3)
+    gs3.civilians.length = 0
+    const p3 = gs3.player
+    p3.x = 300; p3.y = GROUND; p3.onGround = true; p3.invuln = 1e9; p3.facing = 1
+    for (const b of gs3.buildings) if (b.x + b.w > 250 && b.x < 800) b.alive = false
+    if (!gs3.buildings.some((b) => b.alive)) gs3.buildings[gs3.buildings.length - 1].alive = true
+    gs3.combo = 1
+    gs3.cars.push({ x: 620, y: GROUND, vx: 0, hp: 2, reload: 1e9, wob: 0 })
+    gs3.cars.push({ x: 670, y: GROUND, vx: 0, hp: 2, reload: 1e9, wob: 0 })
+    gs3.cars.push({ x: 720, y: GROUND, vx: 0, hp: 2, reload: 1e9, wob: 0 })
+    gs3.cars.push({ x: 370, y: GROUND, vx: 0, hp: 2, reload: 1e9, wob: 0 })
+    const score0 = gs3.score
+    play(gs3)
+    play(gs3, { throw: true })
+    play(gs3, {})
+    play(gs3, { a: true })
+    let landed = false
+    for (let i = 0; i < 80 && !landed; i++) {
+        play(gs3)
+        if (!gs3.projectiles.length) landed = true
+        clearEv(gs3)
+    }
+    r.check('the thrown car lands in traffic: the blast flattens all three for 300 each',
+        landed && gs3.score === score0 + 900, `score=+${gs3.score - score0}`)
+
+    // the arc also mows the crowd down — in flight, not at the landing
+    const gs4 = makeGame({ seed: 6 })
+    disarm(gs4)
+    gs4.civilians.length = 0
+    const p4 = gs4.player
+    p4.x = 300; p4.y = GROUND; p4.onGround = true; p4.invuln = 1e9; p4.facing = 1
+    for (const b of gs4.buildings) if (b.x + b.w > 250 && b.x < 700) b.alive = false
+    if (!gs4.buildings.some((b) => b.alive)) gs4.buildings[gs4.buildings.length - 1].alive = true
+    gs4.civilians.push({ x: 600, y: GROUND, vx: 0, wob: 0 })
+    gs4.cars.push({ x: 370, y: GROUND, vx: 0, hp: 2, reload: 1e9, wob: 0 })
+    play(gs4)
+    play(gs4, { throw: true })
+    play(gs4, {})
+    play(gs4, { a: true })
+    let mowed = false
+    for (let i = 0; i < 60 && !mowed; i++) {
+        play(gs4)
+        mowed = gs4.civilians.some((c) => c.corpse)
+        clearEv(gs4)
+    }
+    r.check('a civilian caught in the arc is crushed in flight', mowed)
+
+    // the haul obeys the giant's condition: stunned, airborne or shrinking,
+    // there is no grip
+    const gs5 = makeGame({ seed: 6 })
+    disarm(gs5); gs5.civilians.length = 0
+    for (const b of gs5.buildings) if (b.x + b.w > 200 && b.x < 600) b.alive = false
+    if (!gs5.buildings.some((b) => b.alive)) gs5.buildings[gs5.buildings.length - 1].alive = true
+    gs5.cars.push({ x: 470, y: GROUND, vx: 0, hp: 2, reload: 1e9, wob: 0 })
+    gs5.player.x = 400; gs5.player.y = GROUND; gs5.player.onGround = true
+    gs5.player.stunT = 60
+    play(gs5)
+    play(gs5, { throw: true })
+    play(gs5, {})
+    r.check('a stunned giant cannot haul — HURL finds no grip',
+        !gs5.player.held && gs5.cars.length === 1)
+    until(gs5, () => gs5.player.stunT === 0, 120)
+    play(gs5, { throw: true })
+    r.check('the stun wears off and the grip returns', !!gs5.player.held)
+
+    const gs6 = makeGame({ seed: 6 })
+    disarm(gs6); gs6.civilians.length = 0
+    gs6.cars.push({ x: 470, y: GROUND, vx: 0, hp: 2, reload: 1e9, wob: 0 })
+    gs6.player.x = 400; gs6.player.y = GROUND - 120; gs6.player.vy = 0; gs6.player.onGround = false
+    play(gs6)
+    play(gs6, { throw: true })
+    r.check('a giant in mid-air cannot haul a car up to it', !gs6.player.held)
+
+    const gs7 = makeGame({ seed: 6 })
+    disarm(gs7); gs7.civilians.length = 0
+    for (const b of gs7.buildings) if (b.x + b.w > 200 && b.x < 600) b.alive = false
+    if (!gs7.buildings.some((b) => b.alive)) gs7.buildings[gs7.buildings.length - 1].alive = true
+    gs7.cars.push({ x: 470, y: GROUND, vx: 0, hp: 2, reload: 1e9, wob: 0 })
+    gs7.player.x = 400; gs7.player.y = GROUND; gs7.player.onGround = true; gs7.player.invuln = 0
+    play(gs7)
+    play(gs7, { throw: true })
+    play(gs7, {})
+    r.check('the giant is hauling before it falls', !!gs7.player.held)
+    damagePlayer(gs7, 999)
+    r.check('the shrinking giant drops whatever it was hauling',
+        !gs7.player.held && gs7.player.reverting)
+}
+
 // ---------------------------------------------------------- the sky fight ----
 {
     // #6362: the hunter sinks. The loft band (y 70–160) sat 464–554 px above
@@ -947,6 +1171,14 @@ if (process.argv.includes('--mutate')) {
         ['the moonfang never frenzies', SIMF, 'rule.frenzyHp != null && gs.player.hp <= rule.frenzyHp', 'false'],
         ['the frenzy slows the wolf', SIMF, 'frenzyMove: 1.35', 'frenzyMove: 1'],
         ['the lift moment goes silent again', JX, "case 'lift': if (audible) sfx.lift(); rotorWash(e.x); break", "case 'lift': break"],
+        // the signature haul: each mutant kills one law of grab-and-hurl
+        ['thrown cars forget gravity', SIMF, 'pr.vy += HURL_G', 'pr.vy += 0'],
+        ['the grip reaches across the whole city', SIMF, 'if (d < GRAB_R && d < bd) { best = c; bd = d }', 'if (d < 100000 && d < bd) { best = c; bd = d }'],
+        ['punching while hauling still swings a fist', SIMF, 'if (p.held) throwHeld(gs)   // a raised car IS the punch — it flies instead', 'if (false) throwHeld(gs)'],
+        ['the arc flies over the crowd unhit', SIMF, 'if (Math.abs(c.x - pr.x) < 36 && Math.abs(c.y - 34 - pr.y) < 54) {', 'if (Math.abs(c.x - pr.x) < 0 && Math.abs(c.y - 34 - pr.y) < 54) {'],
+        ['the landing blast spares the traffic', SIMF, 'if (Math.abs(c.x - pr.x) < 110) {', 'if (Math.abs(c.x - pr.x) < 0) {'],
+        ['the shrinking giant keeps its haul', SIMF, 'p.held = null   // the shrinking giant drops whatever it was hauling', 'p.held = p.held'],
+        ['the facades eat the haul again', SIMF, "        // facades eat the military's shells (#6326), not the giant's haul.", "        if (!dead) { const wall = buildingAt(gs, pr.x, pr.y); if (wall >= 0) { damageBuilding(gs, gs.buildings[wall]); dead = true } }\n        // facades eat the military's shells (#6326), not the giant's haul."],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

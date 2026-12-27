@@ -50,7 +50,7 @@ const StomptownGame = () => {
         let gs = null
         let demo = makeGame({ seed: 0xbeef })
         let raf = 0, last = 0, acc = 0
-        const held = { left: false, right: false, up: false, down: false, a: false, b: false }
+        const held = { left: false, right: false, up: false, down: false, a: false, b: false, throw: false }
         let parts = []
         let popups = []
         let debris = []
@@ -154,6 +154,8 @@ const StomptownGame = () => {
             shatter() { nzs(0.14, 0.16, 3200); tone(1500, 0.05, 'triangle', 0.06) },
             clink() { tone(2400, 0.045, 'square', 0.05); nzs(0.05, 0.07, 2600) },
             pickup() { sweep(880, 1320, 0.07, 'square', 0.07) },
+            grab() { sweep(300, 520, 0.1, 'square', 0.08); nzs(0.06, 0.08, 900) },
+            hurl() { sweep(520, 140, 0.22, 'sawtooth', 0.1); nzs(0.12, 0.1, 700) },
             bomb() { nzs(0.4, 0.28, 220); sweep(60, 24, 0.35, 'sawtooth', 0.2) },
             stun() { sweep(1200, 300, 0.28, 'sine', 0.08) },
             blimp() { sweep(75, 70, 0.5, 'sawtooth', 0.1); nzs(0.35, 0.06, 260) },
@@ -176,6 +178,8 @@ const StomptownGame = () => {
                     case 'shatter': if (audible) sfx.shatter(); burst(e.x, e.y, 12, '#cfe4ff', 0.8); break
                     case 'clink': if (audible) sfx.clink(); burst(e.x, e.y, 6, '#fff3c4', 0.45); break
                     case 'pickup': if (audible) sfx.pickup(); break
+                    case 'grab': if (audible) sfx.grab(); burst(e.x, e.y, 6, '#9fd4ff', 0.4); break
+                    case 'hurl': if (audible) sfx.hurl(); shake = Math.max(shake, 5); break
                     case 'bomb': if (audible) sfx.bomb(); shake = Math.max(shake, 16); flash = Math.max(flash, 7); fire(e.x, GROUND - 140, 1.4); break
                     case 'stun': if (audible) sfx.stun(); flash = Math.max(flash, 4); break
                     case 'hit': if (audible) sfx.hit(); burst(gs ? gs.player.x : W / 2, gs ? gs.player.y - 70 : H / 2, 10, '#ff5470', 0.8); shake = Math.max(shake, 8); break
@@ -253,6 +257,8 @@ const StomptownGame = () => {
             } else {
                 drawMonster(ctx, g, t)
             }
+            if (p.held) drawCar(ctx, { ...p.held, air: true }, g.camX, t)
+            for (const pr of g.projectiles) drawCar(ctx, { x: pr.x, y: pr.y, vx: pr.vx, air: true }, g.camX, t)
             if (g.blimpOut) drawBlimp(ctx, g.blimpOut, g.camX, t, null)
             for (const h of g.helicopters) drawHeli(ctx, h, g.camX, t)
             drawBullets(ctx, g)
@@ -406,6 +412,7 @@ const StomptownGame = () => {
             else if (code === 'ArrowDown' || code === 'KeyS') held.down = true
             else if (code === 'Space' || code === 'KeyJ') held.a = true
             else if (code === 'KeyB' || code === 'KeyK' || code === 'KeyE') held.b = true
+            else if (code === 'KeyT' || code === 'KeyZ') held.throw = true
         }
         const onUp = (e) => {
             const code = e.code
@@ -415,6 +422,7 @@ const StomptownGame = () => {
             else if (code === 'ArrowDown' || code === 'KeyS') held.down = false
             else if (code === 'Space' || code === 'KeyJ') held.a = false
             else if (code === 'KeyB' || code === 'KeyK' || code === 'KeyE') held.b = false
+            else if (code === 'KeyT' || code === 'KeyZ') held.throw = false
         }
         const onPointer = () => {
             const sc = screenRef.current
@@ -464,7 +472,9 @@ const StomptownGame = () => {
                         day: g.day, city: g.cityIndex, hp: g.player.hp, lives: g.lives, combo: g.combo,
                         left: buildingsLeft(g), x: Math.round(g.player.x), y: Math.round(g.player.y),
                         climb: !!g.player.climb, reverting: g.player.reverting, phase: g.player.revertPhase,
-                        stunned: g.player.stunT, err: window.__errors.slice(0, 3),
+                        stunned: g.player.stunT, held: !!g.player.held, hurls: g.projectiles.length,
+                        cars: g.cars.map((c) => Math.round(c.x)),
+                        err: window.__errors.slice(0, 3),
                     }
                 },
                 probe: () => ({ screen: screenRef.current, day: live().day, score: live().score, hp: live().player.hp, x: Math.round(live().player.x), y: Math.round(live().player.y), left: buildingsLeft(live()), lives: live().lives, st: live().state, end: live().end || '', tick: live().tick }),
@@ -500,11 +510,11 @@ const StomptownGame = () => {
             })
             exposeGame({
                 id: 'stomptown',
-                buttons: ['left', 'right', 'up', 'down', 'a', 'b'],
+                buttons: ['left', 'right', 'up', 'down', 'a', 'b', 'throw'],
                 reset: (seed) => {
                     gs = makeGame({ seed: seed >>> 0 || 1, monster: MONSTER_KEYS[selRef.current] })
                     parts = []; popups = []; debris = []; shake = 0; flash = 0; banner = ''
-                    held.left = held.right = held.up = held.down = held.a = held.b = false
+                    held.left = held.right = held.up = held.down = held.a = held.b = held.throw = false
                     setSc('play')
                 },
                 tick: (pad) => {
@@ -575,7 +585,7 @@ const StomptownGame = () => {
             )}
 
             {paused && <PauseOverlay game={GAMES.find((g) => g.label === 'STOMPTOWN')} onResume={handleResume} />}
-            <VirtualControls visible={play && !paused} secondAction={{ label: 'EAT', code: 'KeyB' }} />
+            <VirtualControls visible={play && !paused} secondAction={{ label: 'EAT', code: 'KeyB' }} thirdAction={{ label: 'HURL', code: 'KeyT' }} />
         </div>
     )
 }
