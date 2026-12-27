@@ -326,6 +326,47 @@ node scripts/floorboss-smoke.mjs [seed]   # quick one-shift print
 ```
 
 ## Honest gaps
+
+Scout round 1 (#11812, slot e, 2026-12-27) — played as a player: desktop
+1280×720 real keys + mouse, TWO full shifts (one fired at 3 expirations, one
+won 1819 with rack buy, hire, order pin, five truck calls and a DOWN triage,
+then clocked into shift 2), phone 390×844 trusted CDP touch (tap-to-start,
+pad box audit while live, tap build / truck call / dpad hold, full shift won
+1274) and one landscape glance. Zero page errors on every leg. The Node side
+measured eight full autopilot shifts for breakdown and jam frequency.
+
+- **The wear strip lied about wear (scout r1, measured).** **CLOSED this
+  round:** `bot.wear` is a COUNT against `wearMax` (~260-440 cells), but
+  `paintFooter` read it as a percentage — the bands flipped amber/red at ~45/75
+  counts (~15-25% wear) and the 60 px bar overran its slot past ~100 counts
+  (~30%), so by mid-shift the strip stood full-red on bots nowhere near
+  stopping. The one meter the shift law ("watch the wear bars — a worn-out bot
+  stops until clicked") asks a manager to read was noise. The bar now
+  normalizes once (`wp = wear / wearMax`) and the bands mean the documented
+  75/45 percent; proof at 80%/40% wear: red at 80% of the slot, blue at 40%.
+  `floorbosscheck` pins the normalization (mutant: the raw read dies the pin).
+- **On a portrait phone the whole canvas HUD is sub-4 px type (scout r1).**
+  The stage is width-bound — 800 game px into a 390 CSS px viewport is 0.49×,
+  so every canvas string renders at ~4-6 CSS px: throughput/quota/clock, the
+  chip prices (RACK $60 / BOT $150), the order cards (what an order wants and
+  how cold it is), the wear strip, and the shift sheet a player just earned.
+  Landscape (844×390) and desktop read fine; the gap is portrait, the default
+  phone hold, and it sits in the core loop — an order's contents and deadline
+  are what pinning and triage run on.
+- **A negative till reads as "0-24" (scout r1).** **CLOSED this round:**
+  `String(gs.score).padStart(4, '0')` zero-fills the sign, so once spending
+  outran earnings (observed at −24 on the fired sheet's own HUD) the
+  THROUGHPUT number rendered `0−24`. Sign first, magnitude padded; positive
+  reads are byte-identical to before.
+- **Jams are taught but almost never shown (scout r1, recorded not built).**
+  The footer and the README sell "CLICK JAM = BACK OFF", and the engine
+  escalates two bots stalled within Manhattan 2 to JAM — but eight full
+  autopilot shifts and three human runs measured **zero** jams (wear resets
+  each night, auto-routing keeps the floor flowing), so the triage verb the
+  game teaches is effectively unreachable in normal play. Recorded, not
+  built: the escalation law is documented rule; changing its trigger is a rule
+  change, not a scout fix.
+
 - ~~The stow arm is decorative physics~~ **CLOSED by #1872**: the servo arm
   rotates and self-stows in-reach racks when no bot is detailed to the bay
   (see Engine notes); full arm-on-bay *pick* from the belt is still the

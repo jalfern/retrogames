@@ -702,5 +702,13 @@
     "issues": [
       "#11804"
     ]
+  },
+  "FloorBoss":   {
+    "last": "2026-12-27T09:45:00Z",
+    "found": 4,
+    "note": "scout (SCOUT FLOOR BOSS round 1, #11812, slot e): played as a player - desktop 1280x720 real keys+mouse two full shifts (fired at 3 expirations; won 1819 with rack buy, hire, order pin, five truck calls, DOWN triage, clock-in to shift 2) and phone 390x844 trusted CDP touch (tap-to-start, pad box audit while live, tap build/truck call/dpad hold, full shift won 1274) plus one landscape glance; zero pageerrors; Node measured 8 full autopilot shifts for breakdown/jam frequency. Found 4: wear strip read the count as a percent (red+full at ~20% wear - built, pinned), portrait phone canvas HUD at ~4px type (rail mirror built same session), negative till HUD read 0-24 (built), jams 0/8 shifts though the footer teaches the verb (recorded not built - rule change).",
+    "issues": [
+      "#11812"
+    ]
   }
 }
