@@ -74,7 +74,7 @@ export const GUARD_STYLE = {
 export function makeGame(levelIndex = 0) {
     const g = {
         tick: 0, clock: CFG.clock, levelIndex, status: 'play', statusT: 0,
-        deathReason: '', events: [], sword: false, bonusMax: 0, cpReached: false,
+        deathReason: '', events: [], sword: false, bonusMax: 0, bonusLevelBase: 0, cpReached: false,
         exitOpen: false, gateOpen: [], room: 0, shake: 0,
         p: null, guards: [], pots: [], chomps: [], level: null,
         loose: {}, fallen: {},
@@ -111,6 +111,9 @@ function loadLevel(g, i, fromCheckpoint = false) {
     g.exitOpen = false
     g.gateOpen = new Array(g.level.nRooms).fill(0)
     g.cpReached = false
+    // baseline max-HP for this attempt; the dying branch restores it so a level's
+    // large-red flasks can never be farmed by dying into the spawn tile again
+    g.bonusLevelBase = g.bonusMax
     g.events.length = 0
     g.room = 0
     const start = (fromCheckpoint && g.level.checkpoint) ? g.level.checkpoint : g.level.start
@@ -332,7 +335,12 @@ export function step(g, inp = {}) {
 
     if (g.status === 'dying') {
         p.dieT++
-        if (g.statusT++ > 96) loadLevel(g, g.levelIndex, g.cpReached)   // clock keeps running
+        if (g.statusT++ > 96) {
+            // death restarts the level (clock keeps running) — so the max-HP this
+            // level granted goes with it; dying must cost, never pay
+            g.bonusMax = g.bonusLevelBase
+            loadLevel(g, g.levelIndex, g.cpReached)
+        }
         return
     }
     if (g.status === 'clear') {
