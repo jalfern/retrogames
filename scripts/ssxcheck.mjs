@@ -3149,6 +3149,30 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         src.includes('streakHalfWidth(d.z, st.ink ? st.ink.size : 0.5)'))
 }
 
+// ---- #11976: the landing powder burst rides the 0..1 impact law (#791),
+// not the raw touchdown m/s — the units mismatch threw a screen-wide bokeh
+// field on every landing; the sim event pins never see the renderer ----
+{
+    const src = readFileSync(join(SRC_DIR, 'games', 'SSX', 'index.jsx'), 'utf8')
+    ok('#11976 the land block normalizes touchdown m/s once (stompPow\'s own law, #791)',
+        src.includes('const landImp = Math.min(1, e.impact / 11)'))
+    ok('#11976 every burst formula and the thud volume ride the normalized scale',
+        src.includes('const nb = 4 + Math.round(landImp * 10)')
+        && src.includes('(1.5 + landImp * 2.4)')
+        && src.includes('(2.5 + landImp * 2)')
+        && src.includes('2.2 + landImp * 3.5')
+        && src.includes('0.04 + landImp * 0.1'))
+    ok('#11976 no size formula reads raw e.impact again (the pre-fix shapes)',
+        !/Math\.round\(e\.impact/.test(src)
+        && !/e\.impact \* 2\.4/.test(src)
+        && !/e\.impact \* 2\)/.test(src)
+        && !/e\.impact \* 3\.5/.test(src)
+        && !/e\.impact \* 0\.1/.test(src))
+    ok('#11976 the burst fire gates stay raw — WHEN a burst fires is unchanged',
+        src.includes('else if (e.impact > 0.25)')
+        && src.includes('if (e.impact > 0.25) {'))
+}
+
 // ---- #11433: the bass-floor gate — a bail or a dropped place keeps the bass
 // line alone; clean riding brings the full mix back (SSX1's mix law) ----
 {
