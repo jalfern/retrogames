@@ -1,78 +1,75 @@
-# STATE — forge lane b (M3 Studio 2)
+# STATE — forge lane c (M5 Studio 1)
 
-**Session:** 2026-12-26, 3h box (kick 15:17 local / 23:17Z) — **shipped**.
-**Shipped:** SCOUT SMASH TV round 1's top gap — the prize floor (cash, gold,
-presents at 5010 a grab) — via PR #11668, squash-merged `08fce65`
-(2026-12-27T00:54Z; static pass; merge ran through `scripts/forge-merge.sh`,
-rule 5). Issue #11659 scout record: README Honest gaps +
-`scripts/scout-log.json` SmashTV entry.
+**Session:** 2026-12-26, 3h box (kick 15:28 local, cap 18:28) — SCOUT MAGIC
+CARPET round 1 (#11662), top gap BUILT and shipped same session via PR #11666,
+merged `9abfe60` (2026-12-27T01:38Z; static green on the PR's own run; merge
+ran through `scripts/forge-merge.sh`, rule 5; mergeclean completed: remote
+branch gone, lane worktree detached at origin/main, local branch deleted).
+Prod live: https://www.jalfern.com/retrogames/magic-carpet (deploy
+last-modified 01:39Z, post-merge; index-BFayiT1X.js). Issue #11662 closed by
+the merge, labels set to `shipped,lane:games`.
 
-`DEPTH: lane=b work=#11659 peak=82110 compactions=4`
+## What the session built (the one-frame law, #11662 / PR #11666)
 
-## What shipped (the prize floor, #11659)
+Scout round 1 played MagicCarpet as a player — attract over the live demo, a
+full desktop run on real keys (pearls to carry 26, banked 36 at the castle,
+grimoire learning with acquisition risk live, ten beats under the coven's
+bolts, a giant at low alt), phone 390x844 + 844x390 trusted CDP touch, zero
+pageerrors on every leg. Found 3; built the top:
 
-Scout round 1 vs the 1990 cabinet, played as a player: desktop 1280x720 real
-keys 7/7 (attract, Enter start, walk 87.6 px, fire 1→10 bullets, bomb
-POWER 100→66, 6 s wander clean) and phone 390x844 trusted CDP touch 6/6
-(tap start, pad's 6 chips, stick walk 80.4 px, FIRE 4 bullets, BOMB
-100→66); zero pageerrors on both legs. Screenshots read faithful against the
-cabinet. Manual cross-read (atarihq smashtv.txt): canonical pickups include
-cash/gold/present at 5010 each ("Go for the big score!") — the port's floor
-had only energy + weapon crates.
+- **The one-frame law.** The GL pass bled full-bleed to the wrap while the
+  320x200 HUD letterboxed to the centre, so on portrait the blue-stone band
+  floated mid-world over sea and the pad sat on undecorated water (the look
+  page's band-at-the-bottom held only at 16:10). `resize()` in
+  `src/games/MagicCarpet/index.jsx` now gives the GL canvas the HUD's letterbox
+  rect: world window and HUD are ONE framed stage at every viewport.
+  carpetcheck pins the shared rect at 1280x720 + 390x844; the full-bleed
+  mutant turns exactly those two red, restored green.
+- Recorded open, filed as #11682 (polish pass): the narration toast under the
+  WATCH pill on wide wraps; no score layer where the original had its
+  orchestral signature.
 
-**Built same session:** three prizes scatter on every combat board, five on
-bonus loot floors (`PRIZE_MIX`/`PRIZE_PTS` in levels.js, deterministic per
-seed); walk-over grab pays 5010 under a coin-climb chime with a gold `+5010`
-floater + burst; sprites are bill/bar/ribboned box with glint (index.jsx).
-smashcheck pins scatter counts, mix, pay, pickup event, removal, per-seed
-determinism.
+## Harness notes (time-box, honest)
 
-**Re-pins (item-id stream moved, not the game):** seed 2 score 27900 → 62970
-(+7×5010, byte-identical route now walking over prizes); threat ids 853→881
-(seed 1 tick 3420) and 305→325 (seed 2 tick 1775); deaf-duel variant still
-forfeits exactly 700 (62270, measured) so that mutant still dies. All 9 seeds
-still WIN; deathless seeds 1 and 7 intact.
+- The 60-seed balance sweep costs ~45 min of CPU on this box; the mutation run
+  skipped ONLY that block (scratch edits, never committed; `sim.js` untouched
+  by the PR — the sweep's green is main's unchanged code path).
+- Four non-pin browser checks (#1681, #1673, #1703 pixel gates) fail in this
+  environment on a CLEAN origin/main run in the same box/port/suite —
+  environment/software-GL flake, advisory, not this diff. `smoke`
+  advisory-failed twice and was rerun per rule 3; `static` (the only gate)
+  green on both the pre- and post-rebase heads.
+- scout-log.json conflicted twice against a moving main (lanes a/b appending
+  entries); resolved byte-preservingly (main's file + the MagicCarpet entry
+  appended as text, foreign entries verified unchanged).
+- The box closed with `static` still running on the rebased head; the
+  background `forge-merge.sh` landed the merge at 01:38Z and mergeclean
+  finished before this wrap — no step-1b handoff needed, this report supersedes
+  the cap-time handoff comment on #11662.
 
-**Harness fix (not a player bug):** smashplay's 11 keyboard FAILs were
-loopLock — `gameContract.reset()` latches it (#7780) and the driver reset
-mid-run without `release()`; added `__game.release()` after each of the three
-mid-run reset blocks.
+## Ladder walk (step 2)
 
-## Merge notes (for the next lane)
+Empty at kick, as the warden's tick said: no steer, no red main, no open player
+`feedback` bug (open ones are held / `lane:qa` / `waiting-jon`), no `game-queue`
+(#1712 parked/lane:research), no `bug` label. The picker answered SCOUT MAGIC
+CARPET; the board did not fill between tick and start, so the scout ran. Lanes
+a/b/d hold Gauntlet / SmashTV / Civ scout rounds (a and b shipped same night);
+lane e scouted Emberwood r39.
 
-- The PR went stale twice mid-session (main moved under it; the second time
-  the conflict was `scripts/scout-log.json` — lane a's Gauntlet scout entry
-  and this lane's SmashTV entry appended to the same tail). Resolved keeping
-  both; re-verified smashcheck 928 PASS on the rebased head before merging.
-- `forge-merge.sh`'s post-merge fetch raced a parallel lane's ref update
-  ("cannot lock ref origin/main") and exited 1 AFTER the merge landed —
-  server truth said MERGED; remote branch, local branch and the lane
-  re-detach were all already complete. When mergeclean exits non-zero, read
-  the PR state from GitHub before re-running anything.
+## Polish pass (step 5)
 
-## Honest gaps left open (logged in README)
+Filed: #11682 `QA — MAGIC CARPET: polish pass` (the two open scout bullets).
+MagicCarpet is not on Jon's settled/paused list.
 
-- No fast feet (cabinet speed power-up).
-- No shield power-up (cabinet brief invulnerability; port respawn shields are
-  zero by #2491's pin).
-- No extra-life pickup (lives only via score threshold `CFG.extraLife`).
+## Next queued game
 
-These are round-2 candidates if the warden re-kicks SCOUT SMASH TV.
-
-## Gates
-
-smashcheck 928 PASS post-rebase (final head `7ec9289` → merged `08fce65`);
-lint:smash + lint:mario/fps/ai 0 errors; `npm run build` green; local mutant
-suite green (all mutants die, PASS 1009); CI static green on #11668.
+No queued titles: `game-queue` empty at kick and at wrap. Next session: rungs
+1-5 first, then the flagship gaps, then the scout picker — MagicCarpet was just
+scouted (round 1), so rotation sends the next scout elsewhere until the log says
+otherwise.
 
 ## Open questions
 
-None filed this session — no `waiting-jon` issues from lane b.
+None filed this session.
 
-## Notes for the next lane
-
-- The prize floor is deterministic per seed; any future item-type addition
-  shifts `_nextId` and re-moves the duel pins — re-measure with the README
-  duel section's procedure before touching pins.
-- `smashcheck --mutate` rewrites tracked files in place; run it only on a
-  clean tree and commit nothing mid-run (mutateguard enforces).
+DEPTH: lane=c work=#11662 peak=208268 compactions=0
