@@ -188,16 +188,22 @@ export function paintGorge(ctx, W, H, t) {
     g.addColorStop(1, PAL.gorge)
     ctx.fillStyle = g
     ctx.fillRect(0, top, W, H - top)
-    // the near wall (#10477): rock shelves receding into the fall — flat pixel
-    // bands stepping down and darker, each wearing a jagged dusk-lit lip that
-    // is warmer under the sun's column, so the chasm reads as depth instead of
-    // a void. Jags and breaks are deterministic (the *7919 register ridgeLine
-    // and the plank grain use), never Math.random; the shelf is behind the
-    // bridge, which paintWorld draws over it.
+    // the near wall (#10477, depth pass #11761): rock shelves receding into the
+    // fall — flat pixel bands stepping down and darker, each wearing a jagged
+    // dusk-lit lip that is warmer under the sun's column, so the chasm reads as
+    // depth instead of a void. The first pass (#10477) put the bands at ~1.2:1
+    // against the fall gradient with 1px lips at alpha <=0.10, which merged into
+    // one mass at cabinet scale; the depth pass separates them: brighter body
+    // tones, 2px lips that stay readable with depth, vertical rock joints between
+    // shelves, and a floor bounce so the fall ends in light instead of black.
+    // Jags and breaks are deterministic (the *7919 register ridgeLine and the
+    // plank grain use), never Math.random; the shelf is behind the bridge, which
+    // paintWorld draws over it.
     const sunX = W * 0.68
-    const shelfY = [127, 141, 157]
-    const shelfBody = [PAL.rimDark, '#1a0e0c', '#130909']
-    const shelfLip = [PAL.rimRock, '#241708', '#180d08']
+    const shelfY = [126, 140, 155, 169]
+    const shelfBody = ['#2e1c11', '#26160c', '#1c0f09', '#140a07']
+    const shelfLip = ['#6b4a2a', '#46301f', '#382616', '#2a1b0f']
+    const shelfLit = [0.3, 0.2, 0.13, 0.08]
     for (let s = 0; s < shelfY.length; s++) {
         const sy = shelfY[s]
         ctx.fillStyle = shelfBody[s]
@@ -209,30 +215,40 @@ export function paintGorge(ctx, W, H, t) {
             ctx.fillRect(x, sy - j, 8, 2)
         }
         // the lit lip: warm segments near the sun's column, dimmer with depth
-        const lit = 0.1 - s * 0.03
         for (let x = 0; x < W; x += 8) {
             const d = Math.abs(x + 4 - sunX)
-            if (d < 90 && (x * 7919 + s * 6151) % 5 !== 0) {
-                ctx.fillStyle = 'rgba(255,170,90,' + (lit * (1 - d / 90)).toFixed(3) + ')'
+            if (d < 110 && (x * 7919 + s * 6151) % 5 !== 0) {
+                ctx.fillStyle = 'rgba(255,170,90,' + (shelfLit[s] * (1 - d / 110)).toFixed(3) + ')'
                 ctx.fillRect(x, sy - ((x * 7919 + s * 104729) % 3), 8, 1)
             }
         }
+        // vertical rock joints: 1px seams so each band reads as rock, not paint
+        ctx.fillStyle = 'rgba(0,0,0,0.35)'
+        const yEnd = s < shelfY.length - 1 ? shelfY[s + 1] : H
+        for (let x = (s * 13) % 24; x < W; x += 24) ctx.fillRect(x, sy + 2, 1, yEnd - sy - 2)
     }
-    // the sun's shaft falling into the chasm, shimmering like the haze bands
-    const shaft = ctx.createLinearGradient(0, top, 0, H)
-    shaft.addColorStop(0, 'rgba(255,160,60,' + (0.1 + Math.sin(t * 0.013) * 0.02).toFixed(3) + ')')
-    shaft.addColorStop(1, 'rgba(255,120,40,0)')
-    ctx.fillStyle = shaft
-    ctx.beginPath()
-    ctx.moveTo(sunX - 14, top)
-    ctx.lineTo(sunX + 14, top)
-    ctx.lineTo(sunX + 34, H)
-    ctx.lineTo(sunX - 34, H)
-    ctx.closePath()
-    ctx.fill()
+    // the sun's shaft falling into the chasm (#11761): a column with edges, not
+    // a soft smear — three nested pixel quanta widening down the fall, shimmering
+    // like the haze bands
+    const shimmer = Math.sin(t * 0.013) * 0.02
+    for (const st of [{ w: 34, a: 0.05 }, { w: 22, a: 0.06 }, { w: 10, a: 0.08 }]) {
+        ctx.fillStyle = 'rgba(255,160,60,' + (st.a + shimmer).toFixed(3) + ')'
+        for (let y = top; y < H; y += 4) {
+            const f = (y - top) / (H - top)
+            const w = st.w + Math.round((f * st.w * 1.2) / 4) * 4
+            ctx.fillRect(Math.round(sunX - w / 2), y, w, 4)
+        }
+    }
+    // chasm-floor bounce: the last rows catch a faint warm glow so the fall ends
+    // in depth instead of pure black
+    const floor = ctx.createLinearGradient(0, H - 14, 0, H)
+    floor.addColorStop(0, 'rgba(255,120,40,0)')
+    floor.addColorStop(1, 'rgba(255,120,40,0.10)')
+    ctx.fillStyle = floor
+    ctx.fillRect(0, H - 14, W, 14)
     // dust specks falling, deterministic from t
     ctx.fillStyle = 'rgba(190,120,70,0.35)'
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 16; i++) {
         const px = Math.floor((i * 97 + t * (1.2 + (i % 3) * 0.4)) % W)
         const py = top + Math.floor((i * 41 + t * 2.6) % (H - top - 4))
         ctx.fillRect(px, py, 2, 1)
