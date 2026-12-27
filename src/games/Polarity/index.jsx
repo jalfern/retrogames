@@ -802,27 +802,39 @@ const PolarityGame = () => {
             <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
 
             <div className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
-                <div className="absolute flex items-center gap-3 text-white font-mono text-xs" style={{ top: 'calc(4.9rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px) + var(--rail-w, 0px))', right: 'calc(0.75rem + var(--sar, 0px) + var(--rail-w, 0px))' }}>
-                    <span ref={setHud('wave')} className="border border-sky-300/60 text-sky-200 px-2 py-0.5 rounded bg-black/40">1</span>
+                {/* #11874 item 1: every cluster owns a BAND — a bg+border chip in
+                    one stroke language (the wave box's own border, widened) — so
+                    the left stack reads as three chips and the right as two plus
+                    the WATCH pill, instead of seven loose text runs floating over
+                    the void. Rows are rem-anchored, never viewport-%, so the
+                    geometry is identical on every screen. */}
+                <div className="absolute flex items-center gap-2 bg-black/50 border border-white/10 rounded px-2 py-1 text-white font-mono text-xs" style={{ top: 'calc(4.9rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px) + var(--rail-w, 0px))' }}>
+                    <span ref={setHud('wave')} className="border border-sky-300/60 text-sky-200 px-1.5 rounded bg-sky-950/60">1</span>
                     <span className="text-red-300 text-sm font-bold">★ <span ref={setHud('lives')}>★★</span></span>
                     <span ref={setHud('pol')} className="font-bold">LIGHT</span>
-                    <span className="ml-auto text-xl font-bold" style={{ textShadow: '0 2px 5px #000' }}><span ref={setHud('score')}>000000</span></span>
-                    <span className="text-yellow-200/70"><span ref={setHud('hiscore')}>000000</span></span>
                 </div>
-                <div className="absolute w-28 h-1.5 bg-white/15 rounded overflow-hidden" style={{ top: 'calc(6.6rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px) + var(--rail-w, 0px))' }}>
-                    <div ref={setHud('charge')} className="h-full bg-cyan-300 transition-all duration-150" style={{ width: '0%' }} />
+                <div className="absolute flex items-baseline gap-2 bg-black/50 border border-white/10 rounded px-2 py-1 font-mono" style={{ top: 'calc(4.9rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px) + var(--rail-w, 0px))' }}>
+                    <span className="text-xl font-bold text-white" style={{ textShadow: '0 2px 5px #000' }}><span ref={setHud('score')}>000000</span></span>
+                    <span className="text-[10px] text-yellow-200/70"><span ref={setHud('hiscore')}>000000</span></span>
+                </div>
+                <div className="absolute bg-black/50 border border-white/10 rounded p-1" style={{ top: 'calc(7rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px) + var(--rail-w, 0px))' }}>
+                    <div className="w-28 h-1.5 bg-white/15 rounded overflow-hidden">
+                        <div ref={setHud('charge')} className="h-full bg-cyan-300 transition-all duration-150" style={{ width: '0%' }} />
+                    </div>
                 </div>
                 {/* #10796: the pulse rides an INNER span. A running CSS
                     animation outranks the inline opacity gate syncHud writes,
                     so with animate-pulse on this div the hint pulsed on screen
                     at charge 0/10 — the HUD claimed the nova was ready while
                     the meter sat empty. Gate the wrapper, pulse the child. */}
-                <div ref={setHud('nova')} className="absolute text-cyan-200 font-mono text-[10px] font-bold transition-opacity" style={{ top: 'calc(7.4rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px) + var(--rail-w, 0px))', opacity: 0 }}><span className="animate-pulse">NOVA READY — FLIP</span></div>
-                {/* CHAIN (#10820): Ikaruga's engine of mastery, made visible —
-                    consecutive same-colour kills compound the score. Shown from
-                    x2, wearing the chain colour (the hull language), persistent
-                    until the colour or the pilot changes: no timer to race. */}
-                <div ref={setHud('chain')} className="absolute font-mono text-[11px] font-bold transition-opacity" style={{ top: 'calc(8.2rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px) + var(--rail-w, 0px))', opacity: 0 }}>CHAIN ×2</div>
+                <div className="absolute flex items-center gap-2 bg-black/50 border border-white/10 rounded px-2 py-0.5 font-mono text-[10px] font-bold" style={{ top: 'calc(8.2rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px) + var(--rail-w, 0px))' }}>
+                    <div ref={setHud('nova')} className="text-cyan-200 transition-opacity" style={{ opacity: 0 }}><span className="animate-pulse">NOVA READY — FLIP</span></div>
+                    {/* CHAIN (#10820): Ikaruga's engine of mastery, made visible —
+                        consecutive same-colour kills compound the score. Shown from
+                        x2, wearing the chain colour (the hull language), persistent
+                        until the colour or the pilot changes: no timer to race. */}
+                    <div ref={setHud('chain')} className="transition-opacity" style={{ opacity: 0 }}>CHAIN ×2</div>
+                </div>
                 {/* #8621: the CORE strip — the win condition's readout that never
                     expires. The chip wears the shell colour (the body arc's
                     language); the two bars are REMAINING quota per colour
@@ -830,7 +842,7 @@ const PolarityGame = () => {
                     "which colour still answers" is one glance mid-fight instead
                     of a 1.25 s toast plus arithmetic on 3x2 px pips. Shown only
                     while the core lives; renderer-only — the sim never sees it. */}
-                <div ref={setHud('core')} className="absolute flex items-center gap-1.5 font-mono text-[10px] font-bold transition-opacity duration-200" style={{ top: 'calc(6.6rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px) + var(--rail-w, 0px))', opacity: 0 }}>
+                <div ref={setHud('core')} className="absolute flex items-center gap-1.5 bg-black/50 border border-white/10 rounded px-2 py-1 font-mono text-[10px] font-bold transition-opacity duration-200" style={{ top: 'calc(7rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px) + var(--rail-w, 0px))', opacity: 0 }}>
                     <span className="text-white/60 tracking-widest">CORE</span>
                     <span ref={setHud('coreShell')} className="inline-block w-2 h-2 rounded-full" style={{ background: '#c95dff' }} />
                     <span ref={setHud('coreLS')} className="flex items-center gap-1 transition-opacity" style={{ color: '#9fe8ff' }}>L
@@ -842,7 +854,11 @@ const PolarityGame = () => {
                         <span ref={setHud('coreDN')}>5/5</span>
                     </span>
                 </div>
-                <div ref={setHud('toast')} className="absolute inset-x-0 top-1/3 text-center text-cyan-100 font-mono font-bold text-xl transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 12px #0af' }} />
+                {/* #11874 item 1: the banner owns its own row — a rem-anchored pill
+                    below every HUD band (and below the WATCH indicator), so it can
+                    never share a row with a cluster on any viewport; the old
+                    top-1/3 anchor dropped it into the HUD stack on short screens. */}
+                <div ref={setHud('toast')} className="absolute left-1/2 -translate-x-1/2 max-w-[92%] text-center bg-black/60 border border-white/10 rounded px-3 py-1 text-cyan-100 font-mono font-bold text-xl transition-opacity duration-500" style={{ top: 'calc(14.2rem + var(--sat, 0px))', opacity: 0, textShadow: '0 0 12px #0af' }} />
             </div>
 
             {/* #7391: the proven-run replay has ticked since day one (#127) but the
@@ -878,7 +894,7 @@ const PolarityGame = () => {
             {paused && <PauseOverlay game={GAMES.find(g => g.label === 'POLARITY')} onResume={handleResume} />}
             {/* #1637 WATCH — the proven pilot works the waves; any input takes over. */}
             {play && watching && (
-                <WatchToast className="absolute z-50 top-[calc(10.75rem + var(--sat,0px))]" />
+                <WatchToast className="absolute z-50 top-[calc(11.6rem + var(--sat,0px))]" />
             )}
             {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
             {screen === 'attract' && (
@@ -887,7 +903,7 @@ const PolarityGame = () => {
                 </div>
             )}
             {play && !paused && (
-                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(7.4rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px) + var(--rail-w, 0px))' }}>
+                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(8.6rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px) + var(--rail-w, 0px))' }}>
                     <WatchButton on={watching} />
                 </div>
             )}
