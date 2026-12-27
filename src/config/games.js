@@ -1695,7 +1695,7 @@ export const GAMES = [
         // the WATCH prompt (same class as adventure #4479 / garden-guard #4495),
         // so the game owns its bottom band and the chrome stays elsewhere.
         footer: 'none',
-        pad: { layout: 'dpad', aLabel: 'GRAB', buttons: [{ label: 'DROP', code: 'KeyB' }], analog: false, reason: 'crane work: slide the gantry, dip the claw, feather with DOWN, release with GRAB or DROP · full pad offered #4323 sweep · aLabel owns the A face (#12067: faceLayout reads aLabel, buttons[0] is the B slot — parking GRAB there painted FIRE)' , supports: ['dpad', 'full']},
+        pad: { layout: 'dpad', aLabel: 'GRAB', buttons: [{ label: 'DROP', code: 'KeyB' }], analog: false, reason: 'crane work: slide the gantry, dip the claw, feather with DOWN, release with GRAB or DROP · full pad offered #4323 sweep · aLabel owns the A face (#12067: faceLayout reads aLabel, buttons[0] is the B slot — parking GRAB there painted FIRE) · #11970: pickcheck FACE-VERB/FACE-CODE pin this declaration from source — the A face can never drift back to FIRE silently' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         genre: 'puzzle',
         added: '2026-10-28',
