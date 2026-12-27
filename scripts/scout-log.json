@@ -115,9 +115,9 @@
     ]
   },
   "DoubleDragon": {
-    "last": "2026-12-27T21:05:49Z",
-    "found": 0,
-    "note": "scout (SCOUT DOUBLE DRAGON round 42, #12029, slot c, ART/FEEL/READABILITY lens): desktop 1280x720 attract + walked street + Bolo announce/boss bar + punch pose and phone 390x844 played as a player, zero pageerrors; read against the original and docs/ART.md - the rule-2 house bar is already in art.js (headband tail + stride sway/lean, trailing limb on the extension beat, sprint trail, 8-tick tumble settle), juice/KO/wound tells pinned by ddragoncheck, the sodium-lamp night-street belt-scroller reads distinct beside the shelf (rule 3), portrait pad + held walk are rounds 40/41 law; the rules matrix stays closed (rounds 38-41). Found: 0; the picker rotates.",
+    "last": "2026-12-27T22:58:44Z",
+    "found": 1,
+    "note": "scout (SCOUT DOUBLE DRAGON round 43, #12029, slot c, SOUND lens): played as a player (desktop attract + street on real keys, both death legs through the real shell) and audited the sound surface against the events the sim pushes — found the blue seat's death cry orphaned since S1: the sim always pushed billy_die but the sfx table named the voice die, so every Billy death was a rumble with no sound or shake while jimmy_die spoke (#2833 seat law). Renamed the key back (400->60 saw + shake 6 ride it); proved parity with an AudioContext-patched osc-identity probe (pre-fix: billy leg silent, jimmy leg spoke; post-fix: both speak, zero pageerrors); ddragoncheck pins the contract both sides + a generic no-silent-events net (it flagged jab — a documented unreachable literal, guard is seat===jimmy and blue() renames to _b). Rules matrix (38-41) and look (42) stay closed; the picker rotates.",
     "issues": [
       "#11922",
       "#11857",

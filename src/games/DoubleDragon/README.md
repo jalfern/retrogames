@@ -878,6 +878,28 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 43 (2026-12-27, scout #12029, slot c, played as a player, SOUND
+  lens) — one real gap found and built: the blue seat's death cry. Found: 1.**
+  The sound surface was audited against the events the sim pushes, and the
+  audit found an orphan from S1: the sim has always pushed `billy_die` on a
+  lethal blow (`efd79e1`), but the shell's sfx table named the voice `die` —
+  nothing ever pushed that key, so every Billy death was a pad rumble with no
+  sound and no shake, while the red seat's `jimmy_die` (S4, #2830) spoke.
+  #2833's seat law wants parallel voices; the key was never renamed. Proof as
+  a player: an AudioContext-patched osc-identity probe (every oscillator's
+  frequency ramp logged, so each sound is identified by its table signature)
+  — pre-fix, Billy's death leg logged `seat_down` only while Jimmy's leg
+  logged `360→70` + `seat_down`; post-fix both legs speak (`400→60` rides the
+  rename with its shake 6), zero pageerrors. `ddragoncheck` now pins the
+  contract on both sides (the sim's lethal blow pushes `billy_die`; the
+  shell's table carries a keyed voice) plus a generic **no-silent-events**
+  net over every statically-pushed event — the net flagged a second candidate
+  (`jab`) on its first run, which turned out to be a documented unreachable
+  literal (its ternary guard is `seat === 'jimmy'`, and `blue()` renames every
+  red-seat event to `_b`; Billy's punch keeps the shared `hit`/`hit_hard`,
+  #2857's own comment). The rules matrix (rounds 38–41) and the look
+  (round 42) stay closed; the round rotates the picker.
+
 - **Round 42 (2026-12-27, scout #12029, slot c, played as a player, ART/FEEL/
   READABILITY lens) — the look holds against the original and docs/ART.md.
   Found: 0.** Desktop 1280×720 on real keys and the contract hook: attract over
