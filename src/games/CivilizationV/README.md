@@ -394,11 +394,30 @@ npm run lint:civ          # eslint gate for the game + its scripts
   numbers for its tile. Still owed honestly: the original's city-screen yield
   rows (no city screen exists — see the buildings bullet) and the per-turn
   yield ticker animation.
-- **No zone of control** — `findPath` and the selection reach ring ignore enemy
-  adjacency: armies walk through enemy lines, no unit can block a corridor, and
-  barbarians stroll past a frontier that Civ V's ZOC would hold. The original's
-  rule (entering an enemy-adjacent tile stops the unit or must be fought) is
-  absent from both the path law and the reach tint.
+- **CLOSED by #11707:** *No zone of control* — Civ V's frontier rule is live:
+  every living, unloaded unit at war projects control onto the six tiles
+  adjacent to it (cities project nothing, peace projects nothing, and the pin
+  is domain-matched — a land frontier holds land, a fleet's pin is at sea, a
+  beach army does not hold a ship). A path may END on an enemy-adjacent tile
+  but never cross one; entering one ends the walk where it lands
+  (`zocStop` — "MOVEMENT ENDS AT ENEMY LINES"), the unit's moves stay
+  spendable on the fight ("stops the unit or must be fought"), and a halted
+  unit takes no new order until the turn refresh. The reach tint reads the
+  same law (`reachTiles` in sim.js, one BFS): the ring includes the frontier
+  tile and never expands through it; the AI and barbarian step loops halt the
+  same way while still getting their attack, and wanderers/settlers route
+  around the frontier while a free door exists (civcheck §46 pins the law,
+  the corridor, the walk, the order refusal, the flag lifecycle,
+  combat-after-a-ZOC-step, the ring's exactness, and a war soak that must
+  fire the law at least once; red-proven by breaking the pin line). Fixed on
+  the way: the view's local neighbour copy carried FLIPPED row parity — 1872
+  of its 5742 pairs were not hex-dist-1 — so the reach ring tinted wrong
+  hexes and the galleon's LAND AT BEACH search looked at the wrong ring;
+  both now read sim's `neighbors`, and the flipped copy is deleted. Still
+  owed honestly: no dedicated ZOC overlay (the original shades
+  enemy-controlled tiles; here the law shows as the ring stopping short plus
+  the halt toast), and the AI is bound by the law but does not yet exploit it
+  tactically (no cut-off-retreat play).
 - **Panels stack, and Escape misses BUILD** — opening a second panel leaves the
   first open and the older one draws in front (POLICY hid entirely behind
   BUILD), and the Escape handler closes every panel except BUILD, so a player
