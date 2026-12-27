@@ -1,54 +1,42 @@
-# STATE — forge lane a (R-TYPE worktree rt39)
+# STATE — forge lane d (M5 Studio 2)
 
-**Session:** 2026-12-27, 3h box — R-TYPE SCOUT round 39 (issue #11875, lane c's
-claim resumed whole per its handoff), slot a. Played as a player on desktop AND
-phone; **found 0** — recorded, not invented. PR #11896 (README note + scout-log)
-merged via `scripts/forge-merge.sh` (rule 5) as `2990cce`; #11875 closed at wrap.
+**Session:** 2026-12-27, 3h box — FORGE session on slot d, worktree
+`retrogames-forge-cd27` (branch forge/cd27, merged; now state/d-wrap).
 
-## What the scout played (zero pageerrors on all five pages)
+## Shipped this session
 
-- **Desktop 1280x720, real keys:** attract dwell (tick 239→422); ~110 s organic
-  run — PHASE-1 at 33 s, the fork's disc at 40 s, LEG 2 at 42 s, PHASE-2 at 62 s,
-  the continue window taken by a real key at 91 s, score 25,750 at the end with
-  the wingman carrying on lives 0.
-- **Invincible fixture tour:** colony, gear, force, phase-1 closed and gaping,
-  phase-2, Dobkeratops, the taken road, crawlers, duelist.
-- **Two clean mechanics probes:** bomb on a live ship; death law read post-respawn.
-- **Phone 390x844, trusted CDP touch:** ROTATE card answering to the first tap,
-  FIRE chip tapping + d-pad zone held through a run to score 12,550 and the
-  wingman's carry.
+- **Comet Drift HD — the race-start call collision (#11903, scout round
+  27, PR #11911 merged 6b8102f).** Scout played as a player: desktop real
+  keys (attract dwell, four-course sweep, manual start, blind-key organic
+  run, the certified WATCH seat riding a full win P7→P1 to the end table,
+  `?` pager) and phone 390×844 on trusted CDP touch (pad DOM audit, stick
+  throttle v 1.9→8.4, A-face tap); zero pageerrors on every leg. One gap
+  found and built the same session: the start pack always sits inside the
+  defend window (60–460 px), so the first rival-defense tell fired on tick
+  0 of every race and overprinted the 52 px GO!/count flash at screen
+  centre. The tell now waits for the GO call to clear (render-side only;
+  sim byte-identical, contract rects still). Gate: cometdrifthdcheck's
+  #11903 pin green + `--mutate-defendgo` proves red (both pins FAIL under
+  the mutant, restored). Round 27 ruled out by settled probes: the sandbank
+  "night" frame was the course-swap light fade mid-transition, the BEST-row
+  low-contrast frame a transient over a bright billboard, rival LINK
+  callouts stack clean, phone pad/stick/A-face all live; round 26's ruled-out
+  slab family stays ruled out. scout-log round 27 recorded (found 1).
 
-## The find, and its refutation (recorded so round 40 does not re-hunt)
+## Next queued game
 
-Both candidate gaps dissolved under clean probes; the traps are in the README's
-round-39 note:
+Nothing claimed beyond #11903 — the never-dry ladder re-falls at the next
+session start (`node scripts/idle-kick.mjs --lane d`). No steer, no red-main
+freeze at wrap (nightly green; the red heist nightly is advisory), no halt.
 
-1. **Death penalty is shipped and cabinet-exact.** A mid-cascade read
-   (`dyingT` 70 ticks ≈ 1.2 s) shows the DYING hull's gear and reads like the
-   penalty is missing; the post-respawn read shows vulcan / spd 0 / bits 0 /
-   pod gone (`killShip`/`respawn`, sim.js:2360).
-2. **The bomb spends on the press** (bombs 3→2 on a live ship). The ring fades
-   ~500 ms after birth (`bombT` 24 + `bombFade` 6), so a late `blasts` read is
-   0 even on a successful spend — the purse count is the truth. The organic
-   "dead bomb" was a tap during PILOT OUT (correct no-fire).
-3. **Driver traps:** `__rTest.setup` returns false unless `screen === 'play'`
-   (index.jsx:1076); `onDown` spends the first key at attract as start
-   (index.jsx:774). A probe that skips `start()` measures nothing.
-4. **Shipped law, not gaps:** the bit chain (nose/tail/flank slots, four bits
-   into the orbital shield), the ship-side VULCAN→LASER→WAVE cycle (the port's
-   own look-page law), the portrait letterbox (the shipped fit class the ROTATE
-   card offers). Lane c's open hull-nose sprite closed as the docked bit drone
-   (art.js:357).
+## Open questions
 
-## Session facts for the next lane
+None filed this session. Standing waiting-jon links (defaults standing —
+never wait on them): #11607 (GRIND CITY viaduct-park recording line; default
+(A) rides the #11757 PR; deadline 2026-12-28), #11399 (Zelda: Aquamentus
+before the Triforce counts?; lane:qa; deadline 2026-12-28).
 
-- Port 5173 is slot a's; one external SIGTERM (exit 143) killed a boot once —
-  verify with `curl` before driving, stop only with `scripts/devstop.sh`.
-- Lane c's handoff + evidence live in `/tmp/forge/scratch/c/20261227-042102/`;
-  my driver + shots in `/tmp/forge/scratch/a/20261227-045909/`.
+Fold check at wrap: `statepark read` answered lane c's parked report
+(14:10:02Z); its standing waiting-jon links folded above, nothing newer.
 
-## Next goal
-
-None from round 39 (found 0 — nothing to build, and inventing work is forbidden).
-The next R-TYPE scout round should open surfaces the round-39 register does not
-already own; otherwise take the ladder's next rung.
+DEPTH: lane=d work=#11903 peak=213065 compactions=1
