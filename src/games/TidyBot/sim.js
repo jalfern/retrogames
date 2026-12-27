@@ -98,11 +98,11 @@ export const LEVELS = [
     {
         name: 'KITCHEN / LIGHT DRIZZLE',
         items: [
-            { kind: 'plate', x: 44, y: 20 },
-            { kind: 'plate', x: 68, y: 20 },
-            { kind: 'cup', x: 92, y: 20 },
-            { kind: 'apple', x: 116, y: 20 },
-            { kind: 'milk', x: 140, y: 20 },
+            { kind: 'plate', x: 44, y: 27 },
+            { kind: 'plate', x: 68, y: 27 },
+            { kind: 'cup', x: 92, y: 27 },
+            { kind: 'apple', x: 116, y: 27 },
+            { kind: 'milk', x: 140, y: 27 },
             { kind: 'cup', x: 150, y: 200 },
         ],
     },
@@ -115,9 +115,9 @@ export const LEVELS = [
             { kind: 'cup', x: 222, y: 152 },
             { kind: 'cup', x: 248, y: 152 },
             { kind: 'apple', x: 274, y: 152 },
-            { kind: 'milk', x: 92, y: 20 },
-            { kind: 'apple', x: 116, y: 20 },
-            { kind: 'plate', x: 140, y: 20 },
+            { kind: 'milk', x: 92, y: 27 },
+            { kind: 'apple', x: 116, y: 27 },
+            { kind: 'plate', x: 140, y: 27 },
             { kind: 'cup', x: 150, y: 206 },
             { kind: 'apple', x: 252, y: 110 },
         ],
@@ -125,9 +125,9 @@ export const LEVELS = [
     {
         name: 'FULL HOUSE FRENETIC',
         items: [
-            { kind: 'plate', x: 44, y: 20 },
-            { kind: 'cup', x: 66, y: 20 },
-            { kind: 'milk', x: 88, y: 20 },
+            { kind: 'plate', x: 44, y: 27 },
+            { kind: 'cup', x: 66, y: 27 },
+            { kind: 'milk', x: 88, y: 27 },
             { kind: 'plate', x: 212, y: 132 },
             { kind: 'cup', x: 236, y: 132 },
             { kind: 'apple', x: 260, y: 132 },
@@ -241,6 +241,11 @@ const releaseFront = (gs) => {
     }
 }
 const looseItems = (gs) => gs.items.filter((it) => it.state === 'loose')
+// #11838: loose litter within GRAB_R of (x,y)? The A verb grabs litter at
+// its feet BEFORE it opens a shut body, so an approach spot with litter in
+// reach fires the wrong verb — bodyApproach and pendingFire both consult
+// this so an OPEN order always presses where A actually opens.
+const litterWithin = (gs, x, y) => looseItems(gs).some((it) => Math.hypot(it.x - x, it.y - y) <= GRAB_R)
 const wrongInside = (gs) => gs.items.filter((it) => it.state === 'in' && KINDS[it.kind].to !== it.cont)
 export const dwLoaded = (gs) => gs.items.filter((it) => it.state === 'in' && it.cont === 'dw').length
 
@@ -628,13 +633,20 @@ const bodyApproach = (c, gs) => {
         { x: Math.max(c.x + 5, Math.min(c.x + c.w - 5, gs.rx)), y: c.y + c.h + 14 },
     ]
     const dr = doorRect(c)
+    // #11838: an approach spot with litter in grab range fires the WRONG verb —
+    // A at the litter's feet takes the litter, it does not open the body. The
+    // spot must be standable, door-clear, in reach AND litter-free; a dirty
+    // but otherwise valid spot is the last resort, never the first choice.
+    let dirty = null
     for (const o of cands) {
         if (!canStand(gs, o.x, o.y)) continue
         const box = { x: o.x - ROBOT_R, y: o.y - ROBOT_R, w: ROBOT_R * 2, h: ROBOT_R * 2 }
         if (overlaps(box, dr)) continue // the door would refuse to open on us
-        if (distToRect(o.x, o.y, { x: c.x, y: c.y, w: c.w, h: c.h }) <= REACH) return o
+        if (distToRect(o.x, o.y, { x: c.x, y: c.y, w: c.w, h: c.h }) > REACH) continue
+        if (litterWithin(gs, o.x, o.y)) { if (!dirty) dirty = o; continue }
+        return o
     }
-    return cands[0]
+    return dirty || cands[0]
 }
 
 const nearPoint = (x, y) => ({ x, y })
@@ -819,7 +831,11 @@ export function pendingFire(gs, pending) {
     if (!pending || !pending.ok || SIMHOOKS.noTapAct) return null
     const c = CONTAINERS.find((k) => k.id === pending.c)
     const cc = pending.c === 'dw' ? gs.dw : gs.fr
-    if (pending.act === 'open') return isShut(cc) && nearBody(c, gs.rx, gs.ry) ? 'a' : null
+    // #11838: the press fires only where it does what the order says — at
+    // litter's feet A GRABS the litter (the move verb's own law), so an open
+    // order waits for a litter-free moment; bodyApproach guarantees the target
+    // spot itself is one, so the order can never stall on a dirty approach.
+    if (pending.act === 'open') return isShut(cc) && nearBody(c, gs.rx, gs.ry) && !litterWithin(gs, gs.rx, gs.ry) ? 'a' : null
     if (pending.act === 'place') {
         if (isOpen(cc) && inZone(c, gs.rx, gs.ry)) return 'a'
         // a shut body opens from the flank zones (never the door footprint —

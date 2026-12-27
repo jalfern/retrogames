@@ -1232,7 +1232,7 @@ if (!NODE_ONLY) {
                 const s = Math.min(b.width / g.viewW, b.height / g.viewH)
                 const ox = (b.width - g.viewW * s) / 2, oy = (b.height - g.viewH * s) / 2
                 const names = ['ARCADE', 'FEEDBACK', 'PAUSE', 'PADS', 'WATCH']
-                const band = { top: b.top + oy, bottom: b.top + oy + 26 * s }
+                const band = { top: b.top + oy, bottom: b.top + oy + 22 * s } // #11838: the HUD strip is 22px now, not 26
                 const over = [...document.querySelectorAll('a,button')]
                     .filter(e => names.includes(e.textContent.trim()) && e.getBoundingClientRect().width > 0)
                     .map(e => e.getBoundingClientRect())
