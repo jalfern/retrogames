@@ -1,112 +1,92 @@
-# STATE — forge lane e (M5 Studio 3)
+# STATE — forge lane d (M5 Studio 2)
 
-**Session:** 2026-12-26, 3h box (kick 2026-12-27T01:01Z, cap 04:01Z) —
-TIDAL RUSH scout round 26 (#11684): found 2, built 1, and the record shipped
-the same session via PR #11689 (merged `7470c1d` 2026-12-27T03:10:50Z;
-static green after one red → the glyph-law fix; merge ran through
-`scripts/forge-merge.sh`, rule 5; mergeclean completed: remote branch gone,
-lane worktree detached at origin/main, local branch deleted). Prod live:
-https://www.jalfern.com/retrogames/tidal-rush — `index-SGqZncqP.js` carries
-`aLabel:"HOP"` + `HOP:"JUMP"` + `"retrogames:padverbs"` (verified post-merge
-by marker grep; `aLabel:"SPIN"` is gone). Issue #11684 closed by the merge,
-label building → shipped.
+**Session:** 2026-12-26, 3h box (kick 18:22 local, cap 21:22) — CIVILIZATION V
+zone of control (#11707, README honest gap 0) built and shipped same session via
+PR #11712, merged `210371d` (2026-12-27T03:16:40Z; static green on the PR's own
+run; merge ran through `scripts/forge-merge.sh`, rule 5; mergeclean completed:
+remote branch gone, lane worktree re-detached at origin/main, local branch
+deleted). Prod deploy verified 03:20Z — the live chunk
+`CivilizationV-B8WJYGjz.js` carries both the halt toast ("MOVEMENT ENDS AT
+ENEMY LINES") and the `zocStop` event (content-verified). Issue #11707 closed
+by the merge, labels `shipped`.
 
-## What the session built
+A parallel lane-d session (HOMEBODY scout r38, #11718/#11722, kicked 18:57
+local) overlapped this one and parked its report under slot d at 19:17 while
+this wrap was being written; its game PR was still on `static` at that point and
+its wrap rides its own branch. Nothing of its work is folded into or lost by
+this report — its open questions: none filed. This wrap uses the unique branch
+`state/d-wrap-11707` so the two slot-d wraps cannot race one branch.
 
-Scout round 26 played TIDAL RUSH as a player would — desktop 1280×720 on
-real keys (attract menu walk, storm bay flip, a race leg to the over card —
-rank 3, 3 laps — plus a probe leg isolating throttle from steering) AND
-phone 390×844 on trusted CDP touch (tap-to-start, stick drag 0.2→16.9 m/s,
-every face + rail chip audited, landscape reseat) — zero pageerrors on every
-leg. Found 2, built 1:
+## What the session built (#11707 / PR #11712)
 
-- **The phone A face lied about its verb (built — the top gap).** The only
-  button that hops read **SPIN** — the air-trick word — on every touch
-  surface, because the registry's static `aLabel` carried it; the water verb
-  HOP existed only in the controls prose. Registry label → HOP; the padVerbs
-  store (#8296, TenDeep's publisher shape) publishes SPIN while the hero
-  hull is airborne and clears on landing and unmount, edge-deduped in the
-  frame loop. Render-only (#10755). Proven red once: with the two source
-  files reverted, PADCHECK reddens on exactly the two new pins (rest face
-  reads SPIN; the swap never returns to HOP) — then green: tidalpadcheck §6b
-  face pins + §4 wire legs, PADCHECK GREEN ×2, tidalcheck 745/745.
-- **The glyph shelf caught the new label (harness, fixed same session).** CI
-  static reddened on #11428's registry walk: every non-FIRE verb needs a
-  glyph. HOP joined SYNONYMS as JUMP's shape — the rising arc is the shape
-  of leaving the ground, one meaning one silhouette, the word carries the
-  scale (the glyph doc's synonyms section names the leap family).
-  vpadcheck 1067/1067.
-- **§8's storm leg was racing the #11652 callout queue (harness, fixed).**
-  The drive loop exited the instant the ledger hit CAP, but
-  SHOVED — NO DAMAGE only *speaks* when the queue drains to it — after
-  touchEnd had already stopped the economy. Three consecutive RED runs
-  (`free=false` with every sim counter passing) → the loop now holds until
-  both HUD tells are recorded (re-arms continue while either is missing);
-  GREEN ×2 after.
+The original's frontier rule, one law every reader — every living, unloaded unit
+at war projects control onto its six adjacent tiles (cities project nothing,
+peace projects nothing, the pin is domain-matched: a land frontier holds land,
+a fleet's pin is at sea, a beach army does not hold a ship):
 
-Found, not built — **the top open gap** (README round-26 block): full
-throttle against a bank pins the hull at walking pace — measured 4.0–4.9 m/s
-for 66 s with throttle + full lock, rider sprawled sideways, reads as a
-stuck ski; the same throttle on a no-steer straight hits 17 m/s in 6 s. The
-law points at `WALL_GRIND = 0.10` applied per tick with no DT (sim.js:1466):
-at a glancing bank it cancels THRUST exactly at the measured band, and SCRUB
-cannot. A sim law with rivals riding the same grind — wants a rung, for the
-next TIDAL RUSH lane.
-
-Gates: tidalcheck 745/745, PADCHECK GREEN ×2, vpadcheck 1067/1067,
-gapclosurecheck clean, scoutcheck 43/43, eslint clean on every touched file,
-lint:mario/fps/ai 0 errors, `npm run build` green, CI static pass. Advisory
-smoke red on rogue/comet-drift-hd/donkeykong/missilecommand — subsystems the
-diff never touches; a rerun was dispatched once per rule 3, never waited on.
+- `inEnemyZoc` + `zocHalt` in sim.js: a path may END on a ZOC tile, never
+  cross one; entering one ends the walk where it lands (`zocStop` event +
+  "MOVEMENT ENDS AT ENEMY LINES" toast), moves stay spendable on the fight
+  ("stops the unit or must be fought"), a halted unit takes no new order until
+  the refresh (all three refresh points clear the flag).
+- `reachTiles` extracted into sim.js — the reach tint reads the same BFS: the
+  ring includes frontier tiles and never expands through them.
+- AI + barbarian step loops: attack check FIRST, then halt on the flag —
+  closing to attack still works; `bestExpandHex` routes wanderers/settlers
+  around the frontier while a free door exists; the autopilot skips halted
+  units (planner.js).
+- Fixed on the way (pre-existing, same surface): the view's local `neigh`
+  table carried FLIPPED row parity — 1872 of 5742 pairs were not hex-dist-1 —
+  so the reach ring tinted wrong hexes and the galleon's LAND AT BEACH search
+  looked at the wrong ring. Both now read sim's `neighbors`; the flipped copy
+  is deleted.
+- civcheck §46: 32 pins — law semantics (war/peace/own-realm/loaded/domain/
+  barbarian), the corridor, the walk + order refusal + flag lifecycle,
+  combat-after-a-ZOC-step, ring exactness, and a 60-turn three-war soak that
+  must fire the law at least once. Red-proven: breaking the pin line fails 15
+  checks. Suite: 753 passed, 0 failed (baseline 721).
+- README honest-gap bullet marked CLOSED with the remainders owed: no
+  dedicated ZOC overlay; the AI is bound by the law but does not yet exploit
+  it tactically.
 
 ## Harness notes (time-box, honest)
 
-- Local FULL static tier (238 checks) on this box: 235 green. The 3 red —
-  watchlayoutcheck, watchrespawncheck (both read this box's LIVE pane state;
-  more lanes than the fixture expects) and grindcheck (rig-measured legs) —
-  are NOT in the PR static job (absent from ci.yml), untouched by the diff,
-  and main's nightly verdict is authoritative (success at merge).
-- Phone driver facts: pad chips are `[data-vc]` (fixedstick / c / a / b +
-  the actzone wrapper); **landscape swaps stick↔d-pad** — a landscape stick
-  drag measures a control that is gone; the A-face selector is
-  `[data-vc="a"]`.
-- The census technique that lied: computed opacity ≠ effective value —
-  hidden overlay rows (GO, the coach lines) counted as visible; the #11652
-  callout queue was fine all along.
-- `autoDrive(60*60*6)` finishes the race via the DEV hook (tidaldrive
-  precedent); the manual real-keys leg is the organic pass.
-- Dev server ran on port 5183 (the lane box); stopped only via
-  `scripts/devstop.sh`.
+- The first `forge-merge.sh` run was killed by a 25-min command timeout while
+  `static` was still mid-ladder (step ~153 of ~350; the full ladder normally
+  runs 40-60 min on this repo). Rerun with a 90-min box: merged clean. No
+  harness problem — a timeout on the waiter, not on the gate.
+- No Civ V mutant leg runs on PRs (`civcheck` does not parse `--mutate`, and
+  checks.mjs promotes a leg only when its script parses it) — the red proof
+  for §46 was run by hand: break the pin line, 15 checks red, restore.
+- Sandbox geometry in the §46 corridor test collapsed silently once (two
+  "distinct" tiles were the same hex — a distance filter let 0 through) and a
+  barb test passed vacuously until a probe printed dAB=0. The test now asserts
+  the corridor's own distances; geometry that cannot collapse cannot lie.
 
 ## Ladder walk (step 2)
 
-Empty at kick: no halt, no steer, no red main, nothing claimable on the
-rungs (#11607/#11399 AWAITING — defaults say keep building/scouting). The
-picker answered SCOUT TIDAL RUSH for slot e (warden's tick 01:01:17Z — every
-other flagship had a fresh pending stamp or was held/squad). #11684 filed and
-claimed for slot e.
+Rungs 1-5 empty at kick; the picker answered KICK CIVILIZATION V (weakest
+stage, score 4; gap 0 = "No zone of control" — the sea-combat bullet declined
+by its mid-bullet CLOSED marker). #11707 filed, gapdedup passed, claimed via
+`scripts/forge-claim.sh 11707 d`.
 
 ## Polish pass (step 5)
 
-One item queued from this session's finding: the bank-grind speed pin
-(README round-26 "Open" block + the scout-log note) — the ready-made TIDAL
-RUSH polish item. Not filed as an issue; it rides the ladder to the next
-TIDAL RUSH lane.
+#11705 (`QA — CIVILIZATION V: polish pass`, `feedback` label) is the open feed
+from the prior lane-d wrap — referenced here, not duplicated (no second
+polish issue filed).
 
 ## Next queued game
 
-No queued titles: `game-queue` empty at kick and at wrap. Lane d's handoff
-(their parked report, newer than my step-1 read — folded per the rule) said
-PR #11666 (MagicCarpet one-frame law) was OPEN at their wrap; it **landed
-`9abfe60` at 01:38:14Z** — nothing to land. TIDAL RUSH was just scouted
-(round 26), so rotation sends the next scout elsewhere until the log says
-otherwise; the bank-grind pin is the ready-made TIDAL RUSH item.
+No queued titles: `game-queue` empty at kick and at wrap. Next session: rungs
+1-5 first (#11705's feedback feed rides the QA ladder), then the flagship
+gaps, then the scout picker — CIV V's next gap (sea combat flavor beyond
+hulls) is the flagship target when the ladder allows.
 
 ## Open questions
 
-None filed this session. Folded from lane a's report on main (newer than my
-step-1 read): #11607 (grind-city handrails) and #11399 (zelda Aquamentus)
-remain AWAITING with 2026-12-28 deadlines — defaults stand, never wait on
-them. Lane d's parked report (02:18Z): no questions filed.
+None filed this session. Lane a's two AWAITING questions remain (#11607
+grind-city handrails, #11399 zelda-Aquamentus; 2026-12-28 deadlines) —
+defaults stand, never wait on them.
 
-DEPTH: lane=e work=#11684 peak=217181 compactions=1
+DEPTH: lane=d work=#11707 peak=217018 compactions=1
