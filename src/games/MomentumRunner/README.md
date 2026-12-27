@@ -195,6 +195,15 @@ Painters only; `sim.js` untouched (`runnercheck` 321/321 green).
   it traces the arc. It uses no HERO core colour, so the paint-check's unique
   core stays provable (#7295), and the outline family matches the existing
   rim light.
+- **Rung-7 revisit, gap #1 of the #11889 critique**: played frames showed the
+  ribbon ranking as a stray thread / fishing rod — straight capsule segments
+  between widely-spaced history points, a constant-alpha 2.6→1.0 px core, no
+  wave at speed — and being the brightest thing in frame, out-reading the hero.
+  Now: a 3-point average per joint so the polyline bends like cloth, three
+  tapered passes (hard dark outline 6.2→2.8 px, cloth core 4.2→1.6 px fading
+  along the length, thin bright edge 1.6→0.5 px) and a wider flutter amplitude
+  so it waves at play speed. Painters only; `sim.js` untouched, `runnercheck`
+  323/323 green.
 
 ## Honest gaps (scout round 1 — #10785, slot e, 2026-12-24)
 
