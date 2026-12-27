@@ -174,6 +174,27 @@ export function stanceRead(rig, id) {
         : `${READ_NAME[k]} GEAR FIRST`)).join(' · ')
 }
 
+/** The run's own stance tell (#11932): what the chosen stance multiplies,
+ *  spoken off the SAME read the shelf uses — one source owns the word. Bare
+ *  rig: the shelf's own GEAR FIRST line, byte-identical (#11921's law; the
+ *  barefoot floor is untouched — zero units ride zero under every stance, and
+ *  the tell never grants one). Geared: each traded channel's own multiplier,
+ *  and the channel the ride is exercising NOW wears a NOW marker — the tell
+ *  never promises a payoff the sim isn't applying this tick (chan is read off
+ *  stateOf: rising air = pop, the landing-grace counter = land, a held kick
+ *  on the ground = roll). Baseline stance: null — the plaza stays quiet, as
+ *  every barefoot law holds. */
+export function stanceTell(rig, id, chan) {
+    const r = riderOf(id)
+    const traded = ['pop', 'roll', 'land'].filter((k) => r.k[k] !== 1)
+    if (traded.length === 0) return null
+    const units = (k) => (Number.isFinite(rig?.[k]) && rig[k] > 0 ? rig[k] : 0)
+    if (traded.every((k) => units(k) === 0)) return stanceRead(rig, id)
+    const pay = chan && r.k[chan] !== 1 && units(chan) > 0 ? chan : null
+    const parts = traded.map((k) => `${READ_NAME[k]} ×${r.k[k]}${k === pay ? ' NOW' : ''}`)
+    return parts.join(' · ')
+}
+
 // Persistence: the rider is its own store, not the shop card — who you ride as
 // is not what you bought. One honest string; junk falls back to THE LOCAL, the
 // same trust bar the shop door holds.

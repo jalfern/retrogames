@@ -33169,6 +33169,29 @@ const WORDS62 = {
         && n735(cab11735, 'data-q="msg"') === 1)
 }
 
+// ── #11932 — the run wears its own stance tell ──
+{
+    const cab11932 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const sim11932 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const n11932 = (s, x) => s.split(x).length - 1
+    const bare11932 = { pop: 0, roll: 0, save: 0, land: 0 }
+    const geared11932 = { pop: 2, roll: 4, save: 0, land: 1 }
+    ok('#11932 the tell speaks the shelf\'s own voice — BAREFOOT every trading persona returns the shelf\'s GEAR FIRST line byte-identical (the #11921 read, never a second wording) and a paying channel adds nothing to it (zero units ride zero under every stance, #3941 slice 20\'s floor); THE LOCAL stays null (baseline: the plaza stays quiet, as every barefoot law holds)',
+        RIDERS_MOD.stanceTell(bare11932, 'flow', 'roll') === 'GEAR FIRST — THE TRADE PAYS NOTHING YET'
+        && RIDERS_MOD.stanceTell(bare11932, 'bomber', null) === 'GEAR FIRST — THE TRADE PAYS NOTHING YET'
+        && RIDERS_MOD.stanceTell(bare11932, 'local', 'roll') === null)
+    ok('#11932 GEARED the tell names each traded channel\'s own multiplier and marks only the channel the ride exercises NOW — flow on a geared rig rolling reads OLLIE ×0.85 · SPEED ×1.5 NOW; the same rig idle carries no marker (the tell never promises a payoff the sim isn\'t applying this tick); a channel the stance does not trade is refused as a marker (flow\'s land is 1: no NOW on a touchdown)',
+        RIDERS_MOD.stanceTell(geared11932, 'flow', 'roll') === 'OLLIE ×0.85 · SPEED ×1.5 NOW'
+        && RIDERS_MOD.stanceTell(geared11932, 'flow', null) === 'OLLIE ×0.85 · SPEED ×1.5'
+        && RIDERS_MOD.stanceTell(geared11932, 'flow', 'land') === 'OLLIE ×0.85 · SPEED ×1.5'
+        && RIDERS_MOD.stanceTell(geared11932, 'bomber', 'roll') === 'OLLIE ×1.6 · SPEED ×0.85 NOW')
+    ok('#11932 the cabinet wires the tell once and the sim never hears it — the chip carries data-q="stance-tell" exactly once, the frame reads stanceTell(runRig, riderTellRef.current, chan) exactly once off stateOf\'s own channels (rising air = pop, the landing-grace counter = land, a held kick on the ground = roll), the rider mirror is written at BOTH setRiderV sites, and sim.js carries no stanceTell (read-only on the sim)',
+        n11932(cab11932, 'data-q="stance-tell"') === 1
+        && n11932(cab11932, 'stanceTell(runRig, riderTellRef.current, chan)') === 1
+        && n11932(cab11932, 'riderTellRef.current = rider') === 2
+        && !/stanceTell/.test(sim11932))
+}
+
 // Verdict contract (#6203, #7978): these tail lines are the only signal the
 // `--mutate` parent reads — a crash without them is a harness fault, not a survivor.
 // A missed plant anchor (exit 2) is a harness fault too: the child ran pristine.

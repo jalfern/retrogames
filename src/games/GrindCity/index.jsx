@@ -34,6 +34,7 @@ import { buildChainMarkers } from './art.js'   // #10530 item 4: the chain marke
 import { SLOTS, SHOP_KEY, SHOP_KEY_V2, SHOP_KEY_V1, SOCKS_PRICE, WALLET_CAP, freshShop, loadShop, packShop, bankGems, capLoss, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { RIDERS, RIDER_KEY, isRider, loadRider, packRider, applyRider, defaultRider } from './riders.js'   // #7970 — the rider-select half: a stance on the rig, never a new body
 import { stanceRead } from './riders.js'   // #11921 — the shelf's trade read: the stance against YOUR rig (its own line so the #7970 import pin keeps its exact braces — the #6045 shape)
+import { stanceTell } from './riders.js'   // #11932 — the run's own stance tell: the same read the shelf speaks, plus the channel paying NOW (its own line, the #6045 shape)
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
 
 // #7780 (SQUADS 2/5) — the judging camera, landed properly from the #7554
@@ -410,6 +411,9 @@ const GrindCityGame = () => {
     // #7970 — who you ride as: one stance over the gear rig (multipliers, never
     // free units). Mirrors for the shop screen; the loop closure owns the truth.
     const [riderV, setRiderV] = useState(defaultRider)
+    // #11932 — the frame reads the chosen rider through a ref mirror, the
+    // screenRef pattern: a useState read inside the loop would be stale.
+    const riderTellRef = useRef(defaultRider)
     // #7429 — the phone-HUD gate: on a touch phone the pad owns the bottom
     // band (App.jsx #885: 84px buttons + the stick span), so the centered
     // coach pill and the bottom-right tell cluster (special/rig/switch) would
@@ -544,6 +548,8 @@ const GrindCityGame = () => {
         // #10936 — the edge tell's chip + the pin detector's own memory
         edgeTell: { current: null }, edgePin: { x: 0, z: 0, t: 0 },
         manual: { current: null }, switchT: { current: null }, rigChip: { current: null },
+        // #11932 — the stance tell's own chip: the run's voice on the stance
+        stanceTell: { current: null },
         // #3941 slice 4 — the special meter's ONE tell + the world tint it paints
         special: { current: null }, tint: { current: null },
         // #3941 slice 5 — the challenge chip: the live objective, top-right
@@ -1055,6 +1061,7 @@ const GrindCityGame = () => {
             rider = qRider !== null ? loadRider(qRider) : loadRider(window.localStorage.getItem(RIDER_KEY))
         } catch { /* no storage — today's ride is the default */ }
         setRiderV(rider)
+        riderTellRef.current = rider   // #11932 — the frame's mirror rides the same choice
         applyDeck(rig, styleOf(shop))   // yesterday's purchase rides today's board
         applyWear(rig, wornSet(shop))   // …and the rest of the fitout does too
         const persistShop = () => {
@@ -1142,6 +1149,7 @@ const GrindCityGame = () => {
         const doRider = (id) => {
             rider = isRider(id) ? id : defaultRider
             setRiderV(rider)
+            riderTellRef.current = rider   // #11932 — the frame's mirror rides the same choice
             try { window.localStorage.setItem(RIDER_KEY, packRider(rider)) } catch { /* today's ride still counts */ }
             audioController.playTone(520, 0.05, 'square', 0.05)
             audioController.playTone(390, 0.07, 'square', 0.05, 0.05)
@@ -5289,6 +5297,20 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                 const rigVis = parts.length > 0 && (screenRef.current === 'play' || screenRef.current === 'replay')
                 hud.rigChip.current.style.opacity = rigVis ? '0.85' : '0'
             }
+            // stance tell (#11932): the run's own voice on the chosen stance —
+            // the SAME read the shelf speaks (stanceRead is the one source), plus
+            // the channel the ride is exercising NOW. Bare rig: GEAR FIRST, the
+            // shelf's own line; baseline stance: the chip stays home, as every
+            // barefoot law holds. The sim is read, never written.
+            if (hud.stanceTell.current) {
+                const chan = st.air ? (st.vy > 0.5 ? 'pop' : null)
+                    : st.manualT > 0 ? 'land'
+                        : pad().b ? 'roll' : null
+                const say = stanceTell(runRig, riderTellRef.current, chan)
+                hud.stanceTell.current.textContent = say ?? ''
+                const tellVis = say != null && (screenRef.current === 'play' || screenRef.current === 'replay')
+                hud.stanceTell.current.style.opacity = tellVis ? '0.85' : '0'
+            }
             // special meter tell (#3941 slice 4): the ONE chip, three honest voices —
             // segments show the charge itself, READY repeats the sim's own flag, and
             // the gold countdown is the exact clock the ×2 pays by (read = commit).
@@ -6744,6 +6766,11 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                         column's 32px rhythm unbroken. */}
                         <div ref={hud.switchT} data-q="switch-chip" className={`absolute right-3 rounded border border-[#7dffb0]/60 bg-black/45 px-2 py-0.5 text-[11px] font-black italic tracking-[0.18em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${phoneHud ? 'bottom-[calc(16.75rem+var(--sab,0px))]' : 'bottom-16'}`} style={{ opacity: 0 }} />
                         <div ref={hud.rigChip} data-q="rig-chip" className={`absolute right-3 rounded border border-[#ffd35e]/50 bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.14em] text-[#ffd35e] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${phoneHud ? 'bottom-[calc(14.5rem+var(--sab,0px))]' : 'bottom-48'}`} style={{ opacity: 0 }} />
+                        {/* stance tell (#11932): above the rig chip's anchor — the
+                            right column stacks switch 16 / special 24 / rig 48 on
+                            desktop, 12.25 / 14.5 / 16.75rem on phone; 32 / 19.5rem
+                            is the free slot in both stacks */}
+                        <div ref={hud.stanceTell} data-q="stance-tell" className={`absolute right-3 rounded border border-white/40 bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.14em] text-white/85 drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${phoneHud ? 'bottom-[calc(19.5rem+var(--sab,0px))]' : 'bottom-32'}`} style={{ opacity: 0 }} />
                         {/* #3941 slice 4 — special meter: the ONE chip (segments → READY
                             → gold ×2 countdown, driven by charge/specialT), over a warm
                             screen tint that pulses for the spell. Phone-safe column. */}
