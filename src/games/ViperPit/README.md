@@ -378,11 +378,11 @@ the #1096 options switched on.
   gates, two mutants that bite, and a live walk — real rung-1 win escalates to
   rung 2's pit, continue keeps the rematch on it, deep rungs carry the docks
   and the cage (fx().id + bed at each step).
-- **Open — the champion payoff is three lines:** beating the insane final boss
-  ends on the KING OF THE PIT card — title, one line, "PRESS ANY KEY" — over the
-  dimmed final pit, with no per-fighter ending beat, while every round already
-  carries judge, quote and finisher-cinematic juice. The ladder's payoff is the
-  thinnest screen in the game.
+- **CLOSED by #11872 (forge b):** the champion payoff is no longer three lines —
+  beating the final boss now rolls the call: each of the five fallen fighters gets
+  an exit moment on their rung (name in accent, lose line in their own voice
+  register), then the KING OF THE PIT card rises with the winner's win line and a
+  voice sting. Any key/tap skips the roll call; the card exits like GAME OVER.
 
 - **CLOSED by #2158:** KO-card juice — the verdict no longer just appears:
   PERFECT/CLUTCH/IN STYLE **slams in** over 7 frames (2.3x scale-down, ease
