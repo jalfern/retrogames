@@ -2261,7 +2261,7 @@ const MystGame = () => {
             className={`text-3xl font-bold mb-4 ${hud.ending === 'atrus' || hud.ending === 'surface' ? 'text-emerald-300' : hud.ending === 'achenar' ? 'text-blue-300' : 'text-red-400'}`}
             style={{ animation: 'myst-rise 0.9s ease 0.55s both' }}
           >
-            {hud.ending === 'atrus' ? 'ATRUS COMES HOME' : hud.ending === 'surface' ? 'YOU LEAVE MYST' : hud.ending === 'sirrus' ? 'SIRRUUS IS FREE — AND YOU ARE NOT' : 'ACHENAR IS FREE — AND YOU ARE NOT'}
+            {hud.ending === 'atrus' ? 'ATRUS COMES HOME' : hud.ending === 'surface' ? 'YOU LEAVE MYST' : hud.ending === 'sirrus' ? 'SIRRUS IS FREE — AND YOU ARE NOT' : 'ACHENAR IS FREE — AND YOU ARE NOT'}
           </h1>
           <p className="text-amber-50/80 max-w-lg mb-8" style={{ animation: 'myst-rise 0.9s ease 1.35s both' }}>{hud.message}</p>
           <p className="text-amber-300" style={{ animation: 'myst-rise 0.9s ease 2.15s both' }}>
