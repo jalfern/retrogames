@@ -858,7 +858,7 @@ const PolarityGame = () => {
                     below every HUD band (and below the WATCH indicator), so it can
                     never share a row with a cluster on any viewport; the old
                     top-1/3 anchor dropped it into the HUD stack on short screens. */}
-                <div ref={setHud('toast')} className="absolute left-1/2 -translate-x-1/2 max-w-[92%] text-center bg-black/60 border border-white/10 rounded px-3 py-1 text-cyan-100 font-mono font-bold text-xl transition-opacity duration-500" style={{ top: 'calc(11.5rem + var(--sat, 0px))', opacity: 0, textShadow: '0 0 12px #0af' }} />
+                <div ref={setHud('toast')} className="absolute left-1/2 -translate-x-1/2 max-w-[92%] text-center bg-black/60 border border-white/10 rounded px-3 py-1 text-cyan-100 font-mono font-bold text-xl transition-opacity duration-500" style={{ top: 'calc(14.2rem + var(--sat, 0px))', opacity: 0, textShadow: '0 0 12px #0af' }} />
             </div>
 
             {/* #7391: the proven-run replay has ticked since day one (#127) but the
@@ -894,7 +894,7 @@ const PolarityGame = () => {
             {paused && <PauseOverlay game={GAMES.find(g => g.label === 'POLARITY')} onResume={handleResume} />}
             {/* #1637 WATCH — the proven pilot works the waves; any input takes over. */}
             {play && watching && (
-                <WatchToast className="absolute z-50 top-[calc(9.9rem + var(--sat,0px))]" />
+                <WatchToast className="absolute z-50 top-[calc(11.6rem + var(--sat,0px))]" />
             )}
             {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
             {screen === 'attract' && (
@@ -903,7 +903,7 @@ const PolarityGame = () => {
                 </div>
             )}
             {play && !paused && (
-                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(8.2rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px) + var(--rail-w, 0px))' }}>
+                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(8.6rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px) + var(--rail-w, 0px))' }}>
                     <WatchButton on={watching} />
                 </div>
             )}
