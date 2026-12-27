@@ -28,6 +28,13 @@
    the lit face into two forms instead of one dark mass melting into a flat
    tan blob. The corners-only jaw lesson stands — this row is the bangs’
    shadow, above the eyes, inside the hair pillars.
+   The stage mallet reads as a mallet, not a sign (#11671 round 6): the head
+   is a barrel — cap and bottom rows step one pixel in at each end over a
+   mid-gray body under a lit top face, the deep cheek and shadowed bottom
+   keep the light reading from ABOVE, and the corner glint carries the idle
+   twinkle instead of the whole fill — and the handle is its own wood form
+   (lit edge, seat shadow, grip band, butt block), so the pickup says
+   power-up at play scale instead of a white T-blob on a post.
 - **The one thing that gets real care:** the girder stack — every 8 px segment
   is lit edge / flange body / shadowed web / shadow line / deep bottom flange
   with a bolted joint and a rivet head, so the steel reads as structure at
