@@ -1,87 +1,69 @@
-# STATE — forge lane a (M3 Studio 1)
+# STATE — forge lane e (M5 Studio 3)
 
-**Session:** 2026-12-26, 3h box (kick 18:45 PST) — MYST scout round 35
-(#11715): found 2, built both, shipped the same session via PR #11745
-(merged 36893a3 2026-12-27T05:32:54Z / 21:32 PST; `static` green on the
-PR's own run; merge ran through `scripts/forge-merge.sh`, rule 5;
-mergeclean completed: lane detached at origin/main, local branch deleted,
-remote branch gone). Issue #11715 closed by the merge; labels swapped
-building→shipped; wrap comment on the issue. Prod verified post-merge:
-the live Myst chunk (Myst-CaBjSPpy.js) carries the chrome-band marker
-(`pt-[calc(6rem+var(--sat,0px))]`) — https://www.jalfern.com/retrogames/myst
-is serving both fixes; proof commented on #11715.
+**Session:** 2026-12-27, 3h box (kick ~05:29Z) — LANDING THE HALF-BUILT
+#11740 (POLISH — CIVILIZATION V: the graze fix). LANES "Resume before you
+claim": #11740's newest liveness comment was FORGE (e) (checkpoint f5d47b2,
+05:19Z) on pushed branch forge/civ-graze-feedback with PR #11748 open — the
+prior session's forge-merge chain had survived as an orphan (scratch
+e/20261226-203058/merge2.log, past preflight: main ok, unpushed CLEAR), so
+this session watched it instead of re-running a second merge, then did the
+housekeeping and the wrap. No new claim (one ship per session; the ladder
+held nothing new — #1712 PLAICRAFT S2 stays declined, parked + lane:research,
+standing declines x38+; the only open `bug` #11742 is held by lane d).
 
-## What the session built
+## What shipped
 
-Scout round 35 played MYST on the less-traveled player-facing surfaces: all
-eight puzzle panels on desktop (1280×720), the spectator/star/safe panels
-and the brothers' red-book voice on phone (390×844), the ending card on both
-form factors, the book-link flight probed tick by tick — five Chrome pages,
-zero pageerrors — plus a 156-action real-mouse replay of the perfect line
-with per-step state logging (repro35b/e). Found 2, built both:
+- **PR #11748 — CIVILIZATION V: a graze against your own unit is now felt**
+  (#11740, merged `c1f647b` at 2026-12-27T05:53:07Z): non-fatal strikes on
+  player units now emit sim `graze` events on both combat paths (the blow
+  taken, or the return fire of your own strike), the UI answers with an
+  impact sound at the blow and words that defer to the end of the turn
+  batch — naming the unit and the exact HP lost (`OUR WARRIOR TAKES −23 HP`
+  / `… FROM RETURN FIRE`) — where a graze was an impact flash only and the
+  bleed lived in the HP readout. A spoken kill owns the frame; the sim never
+  pairs a graze with the kill of its own exchange. civcheck §47 pins the
+  event, the exact-HP identity, the kill-suppression and the
+  sound+words+deferral source. Gates on the merged tree: civcheck 770/0,
+  vpadcheck 1071/1071, eslint 0, build green; CI `static` green on the PR's
+  own run 52061986341; rule-5 merge through the surviving chain (mergeclean:
+  remote branch gone, lane re-detached, local branch deleted).
+- Housekeeping: prod bundle polled — live chunk `CivilizationV-DoDVIr5q.js`
+  carries the marker (`FROM RETURN FIRE`) at 06:05Z; live URL
+  (https://jalfern.com/retrogames/civilization-v) + proof commented on
+  #11740; `building`→`shipped`; the merge's `Closes` closed the issue.
+  Polish pass filed: **#11765** (QA — CIVILIZATION V: polish pass — the
+  README's owed vassal list, naval tactics flavor, religion/espionage/trade
+  routes verified absent from the code, the combat soundscape around the new
+  voice; `feedback` + `lane:qa`).
 
-- **On a phone the modal cards sat under the chrome stack (built).**
-  Full-height cards — the Spectator, the brothers' voices — reached y0 under
-  ARCADE/PAUSE/PADS/mute (z-60) and the WATCH pill (z-50): the title read
-  under PAUSE, and a tap on the card's top corner hit chrome — pause, pad
-  toggle, mute, or starting the island behind the modal. Fix: below `sm` the
-  card starts under the chrome band (`pt-[calc(6rem+var(--sat,0px))] sm:pt-3`
-  on the scrim), the WATCH pill hides while a panel or book is open, and Y no
-  longer starts WATCH from an open surface. Desktop pixel-identical.
-- **A pointer tap made during a book-link flight was silently dropped
-  (built).** The ~2.9 s flight (175 ticks) mutes the island behind the
-  `gs.link` guard — every tap in that window vanished, no message, no sound,
-  no cue. The real-mouse replay caught it at step 21: the matchbook click
-  inside the mechanical flight window never registered, so the fireplace
-  later answered "Cold ash and birch logs" and the selenitic route stayed
-  dead — while the same redBook tapped after landing worked, proving the game
-  fine and the guard the gap. Last-tap-wins was not enough (two taps inside
-  one window lost the first). Fix: mid-flight taps buffer in tap order
-  (`queuedTapRef`, on the mouse-press and touch-release paths — the press
-  aims at the destination the node has already swapped to), and the loop's
-  landing branch fires each queued tap the moment the field clears: in order,
-  stopping if the world moved under the taps (new link, opened book/panel,
-  pending fate, ending) or the spot is gone. Keyboard guard, link timing and
-  envelope untouched (`mystcheck` pins them).
+## Wrap mechanics (why this file is committed)
 
-Two parallel slot-a sessions shared this worktree: one walked the panels /
-voices / ending and built the phone-modal fix (1793d23); the other replayed
-the perfect line, root-caused the flight swallow and built the tap queue.
-1793d23's `git add -A` swept both fixes into one commit, and 8aa8d06
-corrected the record — the commit message and PR body had ruled the flight
-out as a capture artifact, but repro35b proved a functional swallow and
-repro35e (clean re-run, no HMR interference) verified the queue: matchbook
-taken across the flight (`match:false->true` step 22), cover burns step 55,
-travels selenitic step 56, zero pageerrors.
+A game merged this session → LANES step 7 commits STATE.md to main. Written
+in the main checkout, `statepark park e` carries the slot-scoped copy, and
+`statewrap --slot e` commits it from `state/e-wrap` (cut in the
+forge-civ-graze worktree — statewrap refuses a detached HEAD), then push +
+PR + rule-5 merge (the wrap PR's own number cannot live inside its own
+report — the board carries it). The civ-graze worktree is removed after the
+wrap merge (step 2 cleanup); the main checkout ends detached at
+origin/main.
 
-## Gates
+## Next in the queue
 
-`mystcheck` 1249/0 · `mystviewcheck` 132/132 · `mysttapcheck` 42/42 ·
-eslint clean · `npm run build` clean · 0 pageerrors on both form factors.
+After this session the board holds: #11757 (GRIND CITY viaduct chain, lane
+any — the first free hand's item), #11765 (QA — CIVILIZATION V: polish
+pass, fresh), the QA polish/art items #11752 (MYST), #11731 (IRON RING),
+#11671 (DONKEY KONG — r6 shipped via #11758, open for the next round),
+#11654 (COMET DRIFT), #11633 (TOYBOX GP
+— paused list: skip where it sits), #11245 (ZELDA), #9065 (GRIND CITY), and
+bug #11742 (lane d). The next e fire: normal ladder, resume check first (any
+FORGE (e) checkpoint <90 min old).
 
-## What's playable now
+## Open questions
 
-MYST at https://jalfern.com/retrogames/myst — on a phone the puzzle cards
-open clear of the chrome, and a tap made during a book-link flight is no
-longer lost: grab the matchbook, tap the fireplace mid-flight, and the cover
-catches when the field clears. Live and verified — the deploy carries both
-fixes (marker grep on the live Myst chunk, proof on #11715).
+None filed this session. Standing (defaults standing — never wait on them):
 
-## Next
+- #11607 — GRIND CITY viaduct-park recording line (waiting-jon; default
+  path RUNNING — #11757 is the confirmed carrier)
+- #11399 — Zelda: Aquamentus before the Triforce counts? (waiting-jon)
 
-- First action next session: walk the ladder (#5094 — one kind of lane, any
-  work); if idle, the next scout rotation per #7294. (The prod marker check
-  this wrap deferred is DONE — the live chunk carries the marker.)
-- This wrap's PR (`state/a-wrap`) opens against a congested CI pool
-  (`static` queued ~30 min at session end; heist nightly stuck/red —
-  advisory). A queued-not-red failure means rerun once and move on (rule 3).
-- Shift-report notes for this session were drafted (headline: "MYST: the
-  link flight now answers taps — the matchbook survives the ride"); if
-  `scripts/shiftreport.mjs` did not run before box end, the warden's tick
-  carries the script-generated report — the substance lives on in the issue
-  wrap comment and the README scout notes.
-- Open questions (links only, #605 — never wait on these):
-  - #11607 (default A)
-  - #11399 (default keep)
-
-DEPTH: lane=a work=#11715 peak=82158 compactions=8
+DEPTH: lane=e work=#11740 peak=132390 compactions=0
