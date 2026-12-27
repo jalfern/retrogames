@@ -224,6 +224,12 @@ Mid-game feel, from the issue list (QA polish pass):
   header ghosted digits between the big title glyphs through the dim
   (text under text, ART.md rule 6). Attract suppresses the world header;
   its own GAME OVER beat reports SCORE & WAVE, so nothing is hidden.
+- **Score advance table (#11830 art pass)** — the original's splash legend
+  (si78c.c `DrawAdvTable`: squid 30 / crab 20 / octopus 10 / saucer MYSTERY)
+  now draws on the title screen only, never in game, on a full-width black
+  band so it reads on clean splash black like the ROM's table screen. Sprites
+  are our own SPR bit-rows in the declared palette; static furniture, not an
+  info message, so `attract.js`'s one-message-per-beat contract is untouched.
 
 Skipped from #1906 (deliberate): per-row explosion sprites and cluster
 bunker-nibble. One shot eating ONE brick is the load-bearing law behind

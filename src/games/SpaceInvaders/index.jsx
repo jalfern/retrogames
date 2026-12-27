@@ -701,6 +701,49 @@ const SpaceInvadersGame = () => {
                     for (const l of lines) {
                         drawPixelText(ctx, l.text, l.x, l.y, l.col, Math.max(1, Math.round(l.size / GLYPH_H)), 'center')
                     }
+                    // #11830 — SCORE ADVANCE TABLE: the original's splash legend
+                    // (si78c.c DrawAdvTable — squid 30 / crab 20 / octopus 10 /
+                    // saucer MYSTERY, ROM message names MSG__30/20/10_POINTS and
+                    // MSG____MYSTERY), drawn on the title screen only, never in
+                    // game. Static furniture under the cycling line — not an info
+                    // message — in the declared palette: band-coloured sprites,
+                    // white values, red saucer row. Original shapes via SPR.
+                    const tScale = Math.max(1, Math.round(Math.max(9, viewW / 44) / GLYPH_H))
+                    const tSize = tScale * GLYPH_H
+                    const TABLE = [
+                        { spr: SPR.squid[0], col: '#ff3b30', dark: '#a32420', text: '30 POINTS', tcol: '#ffffff' },
+                        { spr: SPR.crab[0], col: '#ffffff', dark: '#b0b4ba', text: '20 POINTS', tcol: '#ffffff' },
+                        { spr: SPR.octo[0], col: '#9be7ff', dark: '#5d9db8', text: '10 POINTS', tcol: '#ffffff' },
+                        { spr: SPR.ufo, col: '#ff3b30', dark: '#a32420', text: 'MYSTERY', tcol: '#ff3b30' },
+                    ]
+                    const tGap = Math.round(tSize * 0.8)
+                    const tRowH = Math.max(tSize, 8 * tScale) + Math.round(tSize * 0.75)
+                    let tBlockW = pixelTextWidth('SCORE ADVANCE TABLE', tScale)
+                    for (const r of TABLE) tBlockW = Math.max(tBlockW, r.spr[0].length * tScale + tGap + pixelTextWidth(r.text, tScale))
+                    const tLeft = Math.round(viewW / 2 - tBlockW / 2)
+                    // Full-width black band: the original's table sat on clean
+                    // splash black (si78c.c DrawAdvTable); this also hides the
+                    // dimmed world HUD (forts, ground line) the letterboxed demo
+                    // leaves in the band, so the legend reads on pure black.
+                    const tHeadY = Math.round(viewH * 0.64)
+                    const tBlockH = Math.round(tSize * 0.9) + TABLE.length * tRowH
+                    ctx.fillStyle = '#000000'
+                    ctx.fillRect(0, tHeadY - tSize - 6, viewW, tSize + 6 + tBlockH)
+                    let tY = tHeadY
+                    drawPixelText(ctx, 'SCORE ADVANCE TABLE', viewW / 2, tY, '#e8e8e8', tScale, 'center')
+                    tY += Math.round(tSize * 0.9)
+                    for (const r of TABLE) {
+                        const sprW = r.spr[0].length * tScale
+                        const sprH = r.spr.length * tScale
+                        const blockH = Math.max(tSize, sprH)
+                        ctx.save()
+                        ctx.translate(tLeft, Math.round(tY + (blockH - sprH) / 2))
+                        ctx.scale(tScale, tScale)
+                        drawSprite(ctx, r.spr, 0, 0, r.col, r.dark)
+                        ctx.restore()
+                        drawPixelText(ctx, r.text, tLeft + sprW + tGap, tY + blockH, r.tcol, tScale)
+                        tY += tRowH
+                    }
                 }
             } else if (done(world)) {
                 ctx.fillStyle = 'rgba(0,0,0,0.72)'
