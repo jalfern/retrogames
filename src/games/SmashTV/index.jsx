@@ -15,7 +15,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
-import { CW, CH, HUD_H, CELL, GW, GH, exitsOf, ENEMIES, WEAPONS, TOTAL_ROOMS } from './levels.js'
+import { CW, CH, HUD_H, CELL, GW, GH, exitsOf, ENEMIES, WEAPONS, TOTAL_ROOMS, PRIZE_PTS } from './levels.js'
 import { makeGame, step, stateHash, CFG, comboColor, flickerPhase, FLAME_LIFE, MISSILE_LIFE } from './sim.js'
 import { plan, decidePad, padToInp } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
@@ -203,6 +203,15 @@ const SmashTVGame = () => {
                     say(`${WEAPONS[e.weapon].name}!`)
                 } else if (e.type === 'pickup') {
                     if (e.t === 'weapon') { audioController.playSweep(500, 1500, 0.2, 'square', 0.08); const q = gs.players[e.pi || 0] || gs.player; pop(q.x, q.y - 12, WEAPONS[e.w].name, '#8fff9f'); if (!e.pi) rackFlash = RACK_FLASH; glint[e.pi || 0] = GLINT_TICKS }
+                    else if (e.t === 'prize') {
+                        // the prize chime: a coin climb under the +5010 floater —
+                        // the cabinet's "big money" beat, one sweep per grab.
+                        audioController.playSweep(880, 1760, 0.16, 'square', 0.07)
+                        audioController.playSweep(1320, 2640, 0.12, 'square', 0.04)
+                        const q = gs.players[e.pi || 0] || gs.player
+                        pop(q.x, q.y - 12, `+${PRIZE_PTS}`, '#ffd23f')
+                        burst(e.x ?? q.x, e.y ?? q.y, 6, '#ffd23f', 1.6)
+                    }
                     else { audioController.playSweep(220, 880, 0.25, 'triangle', 0.08) }
                 } else if (e.type === 'wallHit') burst(e.x, e.y, 2, '#8d99b5', 1.2)
                 else if (e.type === 'missileHit') { audioController.playNoise(0.12, 0.09); burst(e.x, e.y, 8, '#ffb04f', 2.4); shake = Math.max(shake, 2) }
@@ -613,6 +622,24 @@ const SmashTVGame = () => {
                     ctx.shadowColor = '#5dc8ff'; ctx.shadowBlur = 6
                     ctx.drawImage(SP[`icon_${it.w}`], it.x - 6, it.y - 4 + bob)
                     ctx.shadowBlur = 0
+                } else if (it.t === 'prize') {
+                    // the cabinet's prize floor: a bill, a bar, a box — the
+                    // manual's 5010 points lying in plain sight on the boards.
+                    const y = it.y + bob
+                    if (it.v === 'cash') {
+                        ctx.fillStyle = '#2f9e44'; ctx.fillRect(it.x - 5, y - 3, 10, 6)
+                        ctx.fillStyle = '#14522a'; ctx.fillRect(it.x - 5, y - 3, 10, 1); ctx.fillRect(it.x - 5, y + 2, 10, 1)
+                        ctx.fillStyle = '#d3f9d8'; ctx.fillRect(it.x - 1, y - 1, 2, 2)
+                    } else if (it.v === 'gold') {
+                        ctx.fillStyle = '#ffd23f'; ctx.fillRect(it.x - 5, y - 1, 10, 4)
+                        ctx.fillStyle = '#ffe98a'; ctx.fillRect(it.x - 3, y - 3, 6, 2)
+                        ctx.fillStyle = '#b8860b'; ctx.fillRect(it.x - 5, y + 2, 10, 1)
+                    } else {
+                        ctx.fillStyle = '#e64980'; ctx.fillRect(it.x - 4, y - 3, 8, 7)
+                        ctx.fillStyle = '#fff0f6'; ctx.fillRect(it.x - 1, y - 3, 2, 7); ctx.fillRect(it.x - 4, y - 1, 8, 2)
+                        ctx.fillStyle = '#ffd23f'; ctx.fillRect(it.x - 2, y - 5, 1, 2); ctx.fillRect(it.x + 1, y - 5, 1, 2)
+                    }
+                    if ((gs.tick >> 4) % 7 === 0) { ctx.fillStyle = '#fff'; ctx.fillRect(it.x + 4, y - 5, 1, 1) }
                 } else {
                     ctx.fillStyle = (gs.tick >> 3) % 2 ? '#ffd23f' : '#ff8a3f'
                     ctx.fillRect(it.x - 3, it.y - 5 + bob, 6, 10)
