@@ -208,9 +208,9 @@
     "note": "scout (#7723): square-viewport + phone shots against the cabinet; the RING ONE announcer band verified clean (dismissed), but the shell PADS pill clipped the HUD's life glyphs on short/square viewports — the top player-visible gap; fixed render-only same session (lives moved to the pill-clear center column, Zelda #4524 precedent)."
   },
   "CometDriftHD": {
-    "last": "2026-12-26T22:09:26Z",
-    "found": 1,
-    "note": "scout round 23 (slot c, #11630): played as a player — desktop 1280x720 real keys (attract dwell with live motion, all four pause rules pages, course cycling, cup arm, manual race through the drift ladder, WATCH seat across a full certified race to the end table, BEST persisted across reload and shown on the attract board) and phone 390x844 + 844x390 on trusted CDP touch (tap-to-start, the floating stick reading partial throttle and full lock both ways, a two-thumb DRIFT chip drift charging to the violet tier and paying a turbo on release, the stalled band's tap-for-menu door); zero pageerrors on every leg. Found 1: the rivals' defend tactic is promised on TWO player-facing surfaces (the registry controls list and the pause CONTROLS page 3/4: 'they shuffle to the inside when you close within two lengths — set them up, then strike') but is never visible — round 22 measured the sim's pull swamped by cornering swing and ruled it out on the false premise that no player-facing promise exists; logged in the README and BUILT same session as the top gap (a defend tell in the card language, HD render-side, sim byte-identical). Ruled out by play or probe, not filed: the stall band's TAP FOR MENU door (implemented, #10560), the end table's rival LAP 4/4 rows (design law), the cup arm (cupcheck CI covers it), drift-at-speed crawl (sim.js:624 speed gate, round 22), the phone stick/chip path (healthy this round — violet charge + turbo on release).",
+    "last": "2026-12-27T01:02:00Z",
+    "found": 0,
+    "note": "scout round 24 (QA mini, #11654): played as a player — desktop 1280x720 real keys (attract selector over the live grid, Y-seated WATCH race on SUNSET GULCH, the pause ?-overlay 5 pages with the CONTROLS promise list, an ArrowRight-picked SANDBANK race) and phone 390x844 race; zero pageerrors on every leg. Found 0: every player-facing promise kept — the round-23 defend tell draws on both courses and phone (REX/GRIZZ/ZEPPA DEFENDS THE INSIDE), the drift pips light the tier ladder (blue+violet held, third dim), WATCH/TAKE seat and hand back, the minimap carries all seven karts with the player pulse, Sandbank renders brighter under the high sun than Gulch dusk. Observed, not filed: Sandbank shadow-side sweeper walls read as one flat cool-grey plane at close range (the noon sun gives no ember fill; the nearEye census was inconclusive at 40u) and a --touch headless capture does not surface VirtualControls (technique limit — the trusted CDP touch legs are the pad instrument).",
     "issues": [
       "#10747",
       "#10895",
@@ -219,7 +219,8 @@
       "#11406",
       "#11463",
       "#11520",
-      "#11630"
+      "#11630",
+      "#11654"
     ]
   },
   "ArmorOptional": {
