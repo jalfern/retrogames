@@ -578,6 +578,21 @@ export function pushSea(mat, gs) {
 // stand against, in both weathers. The buoys keep the full grid on purpose:
 // they are race markers that must stay readable, not land.
 const LAND_FOG_SCALE = 0.62
+// #11917 gap 2 — the land law's facet light. SUN_DIR carries +Z and the chase
+// cam faces +Z, so at play distance the headlands are BACKLIT: every
+// camera-facing facet sits in hemisphere ambient alone and the dome reads as
+// one flat unlit blob — the look page's "ridge-lined headlands" carried no
+// facet light and no lit lip at the distance they are judged from. The patch
+// adds (a) a wrapped sun lobe, so camera-facing facets keep a sun-side
+// gradient instead of the ambient flood, and (b) a sun-facing rim, so the
+// silhouette lip catches warm light the way a backlit ridge does. Both ride
+// ONE shared gain (landSunK) that index.jsx's draw() sets from the same law
+// as sunLight.intensity, so storm and lightning dim the facet light with the
+// real sun. Intensity only: geometry, tints, the fog grid and the sim are
+// untouched — and the terms land BEFORE the fog mix, so they haze with the
+// body instead of popping on top of it.
+const landSunK = { value: 1 }
+export const setLandSun = (k) => { landSunK.value = k }
 const landFog = (mat) => {
     // three caches programs by material parameters and onBeforeCompile is not
     // one of them — without a distinct cache key a patched lambert can be
@@ -585,17 +600,41 @@ const landFog = (mat) => {
     // Tidebell/kit.js 'clay' key is the same trap).
     mat.customProgramCacheKey = () => 'tidal-land-fog'
     mat.onBeforeCompile = (sh) => {
+        sh.uniforms.uSunK = landSunK
+        // world position of the fragment — the facet normal below is built
+        // from its screen-space derivatives, the same flat law the
+        // flatShading material already uses for its normals.
+        sh.vertexShader = sh.vertexShader
+            .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvWPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;')
         // Replace the include, not the chunk text: the directive is three's
         // stable API, the exp2 line inside is an implementation detail.
         // scene.fog is FogExp2 and stays one (#4129's grid), so FOG_EXP2 and
         // fogDensity are declared whenever USE_FOG is.
-        sh.fragmentShader = sh.fragmentShader.replace(
-            '#include <fog_fragment>',
-            `#ifdef USE_FOG
+        sh.fragmentShader = sh.fragmentShader
+            .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nuniform float uSunK;')
+            .replace(
+                '#include <fog_fragment>',
+                `// #11917 gap 2: wrapped sun lobe + sun-facing lit lip (see landSunK).
+	vec3 fN = normalize( cross( dFdx( vWPos ), dFdy( vWPos ) ) );
+	vec3 fV = normalize( cameraPosition - vWPos );
+	if ( dot( fN, fV ) < 0.0 ) fN = -fN;
+	vec3 fL = normalize( vec3( -0.55, 0.42, 0.72 ) );
+	float fNdl = dot( fN, fL );
+	float fWrap = clamp( ( fNdl + 0.5 ) / 1.5, 0.0, 1.0 );
+	fWrap *= fWrap;
+	float fLip = pow( 1.0 - clamp( dot( fN, fV ), 0.0, 1.0 ), 3.0 ) * clamp( fNdl * 1.4 + 0.30, 0.0, 1.0 );
+	gl_FragColor.rgb += vec3( 0.30, 0.23, 0.14 ) * fWrap * uSunK;
+	gl_FragColor.rgb += vec3( 1.00, 0.70, 0.40 ) * fLip * 0.50 * uSunK;
+	// the land fog law again, scaled like #10049 r6 asked — the terms above
+	// land BEFORE the mix so they haze with the body. Keep the exp2 line here
+	// as text: leaving the bare include would resolve three's UNSCALED chunk
+	// and re-wash the headlands to arctic white at full grid density.
+	#ifdef USE_FOG
 	float fogFactor = 1.0 - exp( - ${LAND_FOG_SCALE} * ${LAND_FOG_SCALE} * fogDensity * fogDensity * vFogDepth * vFogDepth );
 	gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
-#endif`,
-        )
+	#endif`,
+            )
     }
     return mat
 }

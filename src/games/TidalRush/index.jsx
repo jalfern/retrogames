@@ -26,7 +26,7 @@ import { shapeAirSteer } from './capture.js'
 import { contractHoldsLoop } from '../../utils/gameContract'
 import { SEATS, PAD_DELAY, HASH_EVERY, HOLD_MS, WATCH_CAP, RIDE_NAMES, toWire, fromWire, assembleSeatPads, hostSeed, createEvidence, podiumRows, podWire, podRows, createHist, inflateSh } from './net.js'
 import { GP_RACES, SETTLE_CAP_S, createSeries, settleOrder, awardRace, recordRows, standingsTable, champion, seriesDone, theCut } from './series.js'
-import { makeSea, makeSky, makeBuoy, buoyDim, makeFinishGate, makeSki, makeSpray, spraySpawn, sprayClear, roostSpawn, sprayStep, sprayTint, wakeSpray, makeWake, wakePush, wakeStep, makeRain, rainSpawn, rainStep, rainClear, makeLights, pushSea, boatSpots, makeBoat, makeBellBuoy, gullSpots, makeGull, gullFrame, makeSplashRings, ringStep, makeReflection, enableReflectionLayer, REFL_STR, REFL_DISTORT, makeStuntRing } from './art.js'
+import { makeSea, makeSky, makeBuoy, buoyDim, makeFinishGate, makeSki, makeSpray, spraySpawn, sprayClear, roostSpawn, sprayStep, sprayTint, wakeSpray, makeWake, wakePush, wakeStep, makeRain, rainSpawn, rainStep, rainClear, makeLights, pushSea, boatSpots, makeBoat, makeBellBuoy, gullSpots, makeGull, gullFrame, makeSplashRings, ringStep, makeReflection, enableReflectionLayer, REFL_STR, REFL_DISTORT, makeStuntRing, setLandSun } from './art.js'
 
 const PRESS = 'PRESS ANY KEY OR TAP'
 
@@ -2063,6 +2063,11 @@ const TidalRushGame = () => {
             sky.userData.mat.uniforms.uFlash.value = gs.flash
             sunLight.intensity = 2.0 * (1 - stormBlend * 0.62) + gs.flash * 2.2
             hemiLight.intensity = 1.0 * (1 - stormBlend * 0.5) + gs.flash * 1.2
+            // #11917 gap 2: the headland facet lobe/lit lip ride ONE gain that
+            // follows the same law as sunLight.intensity (flash counted at its
+            // relative share, 1.1× the 2.0 base) — storm and lightning dim the
+            // facet light with the real sun instead of fighting it.
+            setLandSun(1 - stormBlend * 0.62 + gs.flash * 1.1)
 
             // storm rain swaddles the camera — density follows the rain AT
             // KAI'S HULL: the band edge is where the weather actually starts
