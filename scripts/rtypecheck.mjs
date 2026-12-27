@@ -152,6 +152,70 @@ const vulcanCadence = (i) => i % 11 !== 0
     r.check('#9855 top rung AND four bits — the spare pays points (1000)', gs.score === s3 + 1000 && gs.bits.length === 4 && gs.pod.level === 3, `score +${gs.score - s3}`)
 }
 
+{ // #11790 scout r38: the attach law — the shell's special weapon fires WHERE
+    // THE POD IS ATTACHED. Nose-worn streams forward; WEAR it to the tail and
+    // the same crystal sails BACKWARD, born at the tail edge. The cabinet's
+    // 1987 law: the attached Force lets the player shoot backwards.
+    const gs = makeGame(77)
+    gs.ship.inv = 999999
+    gs.enemies.length = 0; gs.bullets.length = 0; gs.missiles.length = 0; gs.schedule.length = 0
+    gs.caps.push({ id: 1, x: gs.ship.x + 4, y: gs.ship.y, baseY: gs.ship.y, bob: 0, type: 'force' })
+    step(gs, {}); gs.events.length = 0
+    gs.caps.push({ id: 2, x: gs.ship.x + 4, y: gs.ship.y, baseY: gs.ship.y, bob: 0, type: 'force' })
+    step(gs, {}); gs.events.length = 0
+    for (let i = 0; i < 30 && !gs.shots.some((q) => q.kind === 'f'); i++) { step(gs, {}); gs.events.length = 0 }
+    const nb = gs.shots.find((q) => q.kind === 'f')
+    r.check('#11790 the nose-worn shell fires forward — dir 0, born at the nose edge',
+        !!gs.pod && gs.pod.mount !== 'tail' && !!nb && nb.dir === 0 && nb.x >= gs.pod.x,
+        `pod=${gs.pod ? `L${gs.pod.level} ${gs.pod.mount}` : 'gone'} bolt=${nb ? `dir${nb.dir} @${nb.x.toFixed(1)}` : 'none'}`)
+    // WEAR to the tail: the next bolt sails backwards
+    step(gs, { wear: true })
+    r.check('#11790 WEAR flips the worn end to the tail', gs.pod.mount === 'tail', `mount=${gs.pod.mount}`)
+    gs.shots.length = 0; gs.events.length = 0
+    for (let i = 0; i < 30 && !gs.shots.some((q) => q.kind === 'f'); i++) { step(gs, {}); gs.events.length = 0 }
+    const tb = gs.shots.find((q) => q.kind === 'f')
+    r.check('#11790 the tail-worn shell fires BACKWARD — dir -1, born behind the hull',
+        !!tb && tb.dir === -1 && tb.x <= gs.pod.x,
+        `bolt=${tb ? `dir${tb.dir} @${tb.x.toFixed(1)}` : 'none'} podX=${gs.pod.x.toFixed(1)}`)
+    // the backwards bolt travels left; the camera's left-edge cull is the proof
+    // it sailed that way (every other stream only dies past the right edge)
+    const bx = tb.x
+    for (let i = 0; i < 8; i++) step(gs, {})
+    const still = gs.shots.find((q) => q.id === tb.id)
+    r.check('#11790 the backwards bolt sails left — off the camera\'s left edge or still moving left',
+        !still || still.x < bx, `x ${bx.toFixed(1)} -> ${still ? still.x.toFixed(1) : 'culled'}`)
+    // and the collision box is symmetric: the backward stream still kills —
+    // the crawler that crawls in from BEHIND (#8117's door) now pays in blood
+    gs.enemies.length = 0; gs.shots.length = 0; gs.bullets.length = 0
+    gs.enemies.push({ id: 500, kind: 'crawler', x: gs.pod.x - 44, y: gs.pod.y, baseY: gs.pod.y, hp: 2, state: 'enter', stateT: 0, shots: 0, cd: 1e9, vx: 0, vy: 0, inv: 0, anim: 0 })
+    const s0 = gs.score
+    for (let i = 0; i < 90 && gs.enemies.length; i++) { step(gs, {}); gs.bullets.length = 0; gs.events.length = 0 }
+    r.check('#11790 the backwards stream still kills — the crawler behind falls',
+        gs.enemies.length === 0 && gs.score > s0, `enemies=${gs.enemies.length} score +${gs.score - s0}`)
+    // WEAR back: the forward stream returns
+    step(gs, { wear: true })
+    gs.shots.length = 0; gs.events.length = 0
+    for (let i = 0; i < 30 && !gs.shots.some((q) => q.kind === 'f'); i++) { step(gs, {}); gs.events.length = 0 }
+    const nb2 = gs.shots.find((q) => q.kind === 'f')
+    r.check('#11790 WEAR back to the nose restores the forward stream',
+        gs.pod.mount !== 'tail' && !!nb2 && nb2.dir === 0,
+        `mount=${gs.pod.mount} bolt=${nb2 ? `dir${nb2.dir}` : 'none'}`)
+}
+
+{ // #11790 scout r38 seat two carries the same law — the wing's worn end also
+    // answers from behind (the wing's bolts ride the shared shot list)
+    const gs = makeGame(78)
+    enableCoop(gs)
+    gs.ship.inv = 999999; gs.wing.inv = 999999; gs.wing.human = true
+    gs.enemies.length = 0; gs.bullets.length = 0; gs.missiles.length = 0; gs.schedule.length = 0
+    gs.wing.pod = { id: 93, state: 'attached', x: gs.wing.x - POD.tailX, y: gs.wing.y, grace: 0, level: 2, crystal: 'r', mount: 'tail', fcd: 0 }
+    gs.shots.length = 0; gs.events.length = 0
+    for (let i = 0; i < 30 && !gs.shots.some((q) => q.kind === 'f'); i++) { step(gs, {}, {}); gs.events.length = 0 }
+    const wb = gs.shots.find((q) => q.kind === 'f')
+    r.check('#11790 seat two wears the shell too — the wing\'s tail bolt fires backward',
+        !!wb && wb.dir === -1, `bolt=${wb ? `dir${wb.dir} @${wb.x.toFixed(1)}` : 'none'} mount=${gs.wing.pod ? gs.wing.pod.mount : 'gone'}`)
+}
+
 { // #9855 the crystal ladder fires: rung 2+ streams the crystal's bolt from the
   // docked shell; rung 1 keeps #7372's shield-only law
     const gs = makeGame(12)
