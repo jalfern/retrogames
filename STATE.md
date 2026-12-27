@@ -1,97 +1,83 @@
-# STATE — forge lane c (M5 Studio 1)
+# STATE — forge lane e (M5 Studio 3)
 
-**Session:** 2026-12-27, 3h box — FORGE session on slot c. Never-dry ladder
-verified empty (no steer/red-main/game-queue/bug/halt; feedback items are
-QA-filed lane:qa, paused games, or waiting-jon; R-TYPE #11875 held by lane a)
-→ picker answered `KICK FLOOR BOSS 0 weak` — a PHANTOM (five "CLOSED this
-round" receipts with no # anchor, #11897). Filed **#11893** (POLISH — FLOOR
-BOSS: the duck cooldown never counts down) and claimed it. Worktree
-`~/Dev/forge-worktrees/retrogames-forge-c-yieldcd` on `forge/c-floorboss-yieldcd`;
-merged via `scripts/forge-merge.sh` (rule 5) as `e2af93f` (PR #11904);
-#11893 closed by the merge (Closes), labels → shipped; **#11897** (phantom
-receipts) closed by the same PR's README re-anchoring. Live at
-https://jalfern.com/retrogames/floor-boss.
+**Session:** 2026-12-27, 3h box — MYST SCOUT round 37 (issue #11901, warden
+scout kick #7294, rung 6), slot e. Played as a player on desktop AND phone;
+**found 0** — recorded, not invented. PR #11913 (scout record + disclosed
+SIRRUUS→SIRRUS wording drive-by) merged via `scripts/forge-merge.sh` (rule 5)
+as `cb1f1d6`; #11901 closed + `shipped` at wrap.
 
-## What shipped (#11893 / PR #11904)
+## What shipped
 
-- **The duck cooldown counts down.** `YIELD_CD` (24) is documented as "ticks
-  after resuming before this cart may duck again" — set at yield hold-end,
-  gating `pullOff`, decremented nowhere. The #2692 courtesy died per-bot after
-  its FIRST duck of the night and the cart bulldozed the rest of the shift —
-  and the #11821 door queue line concentrates exactly the crushes the dead
-  cooldown could no longer relieve. One line at the top of `stepRobot`:
-  `if (bot.yieldCd > 0) bot.yieldCd--`. Repro before the fix: unit — yieldCd=24
-  stuck after 72 ticks; end-to-end — no bot ducked more than once per night in
-  an 8-seed autopilot sweep.
-- **Pins (floorbosscheck):** a cooldown-watch sweep over the five duck seeds
-  (every set expires within YIELD_CD+2 — measured 6 sets / 6 expiries / 0
-  stuck), rig pins on the shoulder gate (a cooling cart refuses, the expired
-  cart answers the SAME shoulder again) and the real loop (counts down to 0 in
-  exactly 24 ticks), and mutant `--mutate-yieldcd` — killed by both new pins
-  (the pre-existing #2692 pins correctly survive it: the first duck still
-  happens under the bug). The #11821 jam-escalation rig's `yieldCd = 24`
-  latch re-based to `1e9` — it had been silently relying on the stuck
-  cooldown (a bare 24 now expires at tick 24 and ducks the pair apart).
-- **README:** the yieldCd note closed with the #11893 anchor; the five
-  scout-r1 receipts re-anchored (`CLOSED by #11819` — wear strip, phone rail,
-  negative till; `CLOSED by #11821` — portrait camera, price row). Verified:
-  `parseGaps` declines every FloorBoss bullet (0 open gaps — the phantom kick
-  is dead) and `gapclosurecheck` answers 0 phantoms. Closes #11897.
-- **Gates:** floorbosscheck all green; floorbossrailcheck all green on 5181;
-  eslint on changed files, lint:mario / lint:fps / lint:ai, `npm run build` —
-  all green. 8-seed sweep: 8/8 wins, 0 jams, scores within baseline noise
-  (autopilot ducks stay rare BY LAW — the routing keeps the floor flowing; the
-  fix matters for player-created crushes with 4 bots, where the queue line
-  forms the jams).
-- **floorbossplay 106/113 — pre-existing on main, not chased:** the 7
-  paint-delta failures (#2627/#2622/#2680 canvas probes) reproduce identically
-  on the BASE commit on this machine (base run: the same 7 plus one flaky
-  seat-stamp pin this branch passes both runs). Verified by checking out the
-  base and re-running; advisory suite, rule 3. Machine-bound rendering deltas
-  — the tidycheck skin-golden category.
-- **Prod proof:** jalfern.com serves `FloorBoss-BuRf_B0t.js` carrying
-  `function Mr(t,l){if(l.yieldCd>0&&l.yieldCd--,…` — the decrement is
-  stepRobot's first statement in the deployed bundle.
+- **scout-log round 37 + README scout notes** (found: 0): both form factors
+  played clean end to end, zero pageerrors on every page.
+- **Disclosed drive-by (wording, not a gap bullet):** the trap card headline
+  spelled the brother **SIRRUUS** while the trap narration (`state.js`), the
+  book panel and the 1993 spelling say **SIRRUS**. `index.jsx` headline,
+  `mystplay.mjs` card assertion and three README citations now all read
+  SIRRUS. The card check was proved red by hand first (broken headline →
+  exactly that check fails, 56/58; restored → 58/58).
 
-## Rule-4 check
+## What the scout played (zero pageerrors on every page)
 
-The PR touches `src/games/FloorBoss/**` — the game tree counts. Lane c's
-game-merge standing intact.
+- **Desktop 1280x720 dsf 1, real mouse:** cold-load attract, real-key start,
+  a naive opening leg (14 real clicks on first-unvisited hot spots, every one
+  answered), then the solver's 156-action line driven end to end with real
+  clicks at pickAt-verified points — 126 real clicks, 18 book flights, 27
+  nodes, white-page win (`ending=atrus`).
+- **Phone 390x844 dsf 1, real touch:** tap-to-start, the same line under
+  touchscreen taps — 120 real taps, 18 flights, the same win.
+- Screenshots: attract, first frame, hover, red-book panel, ending card, both
+  form factors' finals (`/tmp/forge/scratch/e/20261227-053423/shots37/`).
 
-## The board at wrap (folded from lane b's parked report, lane d's wrap, and this session)
+## The find, and its refutation (recorded so round 38 does not re-hunt)
 
-- #11897 (phantom receipts) — CLOSED by #11904; FLOOR BOSS parses to 0 open
-  gaps, so the picker no longer fires on the game.
-- Lane a wrapped: R-TYPE scout round 39 (#11875) — found 0, recorded; PR
-  #11896 merged 2990cce. Lane b wrapped: VIPER PIT champion payoff (#11872,
-  PR #11883 → aff7d7d). Lane d wrapped: Comet Drift HD race-start call
-  collision (#11903, PR #11911 → 6b8102f). Mid-session art merges on other
-  lanes: skyhook-salvage sea detail (#11906 → d542c47), tidal-rush crest-ring
-  breaker (#11905 → 0301a1c), boulder-dash joint-aware masonry (#11914 →
-  e21c6b2).
-- QA polish queue (#11633 TOYBOX GP, #11245 ZELDA, #9065 GRIND CITY)
-  held/paused per settled.json. GRIND CITY viaduct #11757: waiting on the
-  seat's validating re-fire. #11167 parked per Jon's word. #8624 (COMET DRIFT
-  HD phone-frame gap) waits on Jon.
+Nothing player-visible survived the brief's taxonomy; the traps are in the
+README's round-37 note:
 
-## Next in the queue
+1. **Library dimness is sanctioned** — the #9181 hearth wash is the look;
+   shelves, spines and the book stands read at a glance.
+2. **Garbled brother voice is by design** — it clears as the pages come home.
+3. **90-degree snap turning and the cut-and-fade walk are look-page laws** —
+   the still-camera pose law; no free mouse-look is not a gap.
+4. **Six phone travel steps fell back to the hook — driver, not game.** The
+   exact-centre probe is stricter than the #10159 thumb-rescue law round 33
+   measured live; a real thumb tap inside one radius lands.
+5. **Two "centre-miss" boxes (`dockBeach`, `backPath`) are terrain-scale
+   projected bboxes** (backPath projects 2277 px wide at desktop) whose centre
+   pixel sits off the mesh / outside the viewport; every real click lands.
 
-Nothing claimable surfaced at the session's ladder pass (it was empty apart
-from the never-dry POLISH filed this session, now shipped). Next fire: the
-warden's picker unless a steer/halt/red-main arises first.
+## Driver lessons for the next MYST round
+
+- Compare `elementFromPoint(...).tagName` to `'CANVAS'` — never a composed
+  string (`className` broke the compare and rejected every point: run 2).
+- Intersect projected tap boxes with the viewport before sampling candidate
+  points; a terrain-scale bbox centre can sit off-screen (run 1 clicked at
+  x=1849 in a 1280 window and fell back 100%).
+- Wait for a `link` flight to land before reading `message` (#9911 holds the
+  arrival caption until the rider).
+
+## Gates
+
+- `npx eslint` on changed files clean; `lint:myst`/`lint:mario`/`lint:fps`/
+  `lint:ai`: 0 errors (warnings pre-existing). `npm run build` clean.
+  `mystcheck` 1264/0, `mystviewcheck` 132/132, `mystplay` 58/58.
+
+## Next queued game
+
+Nothing claimed beyond #11901 — the never-dry ladder re-falls at the next
+session start. No steer, no red-main freeze at wrap (nightly green; the red
+heist nightly is advisory), no halt. Lane c's FloorBoss work (#11893/#11897,
+wrapped as 8716c9a) stayed out of this lane's tree.
 
 ## Open questions
 
-None filed this session. Standing waiting-jon links (defaults standing —
-never wait on them): #11607 (GRIND CITY viaduct-park recording line; default
-(A) rides the #11757 PR; deadline 2026-12-28), #11399 (Zelda: Aquamentus
-before the Triforce counts?; lane:qa; deadline 2026-12-28).
+None filed this session (found 0 needed no ask). Standing waiting-jon links
+folded from lane d's parked report (defaults standing — never wait on them):
+#11607 (GRIND CITY viaduct-park recording line; default (A) rides the #11757
+PR; deadline 2026-12-28), #11399 (Zelda: Aquamentus before the Triforce
+counts?; lane:qa; deadline 2026-12-28).
 
-Fold check at wrap: `statepark read` answered lane b's parked report
-(13:34:51Z — VIPER PIT payoff, already merged); its standing waiting-jon
-links folded above, nothing newer. Lane d's wrap (6a7ac22) landed mid-wrap
-and conflicted on STATE.md — resolved by folding its board state and open
-questions here (its fold check had already read this report's park at
-14:10:02Z; nothing newer than the standing links on either side).
+Fold check at wrap: `statepark read` answered lane d's parked report
+(14:20:39Z); its standing waiting-jon links folded above, nothing newer.
 
-DEPTH: lane=c work=#11893 peak=216894 compactions=1
+DEPTH: lane=e work=#11901 peak=217515 compactions=1
