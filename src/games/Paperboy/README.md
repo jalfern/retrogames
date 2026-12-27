@@ -6,7 +6,12 @@
   scrolling at pedal cadence, every leaned-into doorstep paying a streak.
 - **Technique:** 256×224 pixels, smoothing off; the street is a pseudo-3D
   band-strip projection (sim, planner and painter share one geometry); the
-  ground plane paints in rects and quads only, flat by the #186 law.
+  ground plane paints in rects and quads only, flat by the #186 law. The
+  field's depth is planted, never banded: verge tufts/daisies/shrubs at the
+  kerb, a white picket fence line at the outer property line (|x|=142,
+  posts every 8u, rails stair-stepped between them), and sparser tuft and
+  daisy rows beyond it out to the treeline (#11878) — every planted key
+  >24 RGB from the grass green so the flat base stays flat under the gate.
 - **Palette and light:** day suburban light — one grass green carries the
   field, warm wall tones carry the houses, the sun rides high-right as a
   Bayer-dithered halo; dusk and night themes take the later stages.

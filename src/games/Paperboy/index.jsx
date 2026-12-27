@@ -544,6 +544,75 @@ const PaperboyGame = () => {
                 ctx.fillStyle = P.grassHi
                 ctx.fillRect(bx - u, by - 5 * u, 2 * u, u)
             }
+            // #11878 art pass: the outer property line. The verge layers stop
+            // at |x|=129 and the field beyond them ran flat to the horizon —
+            // the look page's "lived-in street" had no far edge. A white
+            // picket fence at |x|=142 (post every 8u, two rails stair-stepped
+            // between posts) gives the mid-field a converging suburban line,
+            // and two sparser planted rows beyond it (tufts every 20u at
+            // 152-166, single daisies every 56u at 168-176) carry the grain
+            // out to the treeline. Same laws as the verge above: world-slot
+            // anchored (deterministic, no Math.random), rects only — every
+            // painted pixel a flat palette key — and each key (edge, kerb,
+            // grassLo, grassHi, flower) sits >24 RGB from P.grass in all three
+            // themes, so the paperplay gate skips them and the flat base
+            // underneath stays flat (#186). Painted under the road quads too.
+            for (const side of [-1, 1]) {
+                let fx = null, fy = null
+                for (let fi = Math.floor((gs.s - 36) / 8); fi * 8 < gs.s + LOOK; fi++) {
+                    const ds = fi * 8 - gs.s
+                    if (ds < -36 || ds > LOOK) continue
+                    const [ux, uy, uk] = vproj(side * 142, ds)
+                    const bx = Math.round(ux), by = Math.round(uy)
+                    if (fx !== null) {
+                        ctx.fillStyle = P.edge
+                        const steps = Math.max(1, Math.abs(bx - fx))
+                        const rh = Math.max(1, Math.round(0.6 * uk))
+                        for (let st = 0; st <= steps; st++) {
+                            const rx = Math.round(fx + (bx - fx) * (st / steps))
+                            const ry = Math.round(fy + (by - fy) * (st / steps))
+                            ctx.fillRect(rx, ry - Math.round(2.2 * uk), 1, rh)
+                            ctx.fillRect(rx, ry - Math.round(4.2 * uk), 1, rh)
+                        }
+                    }
+                    const pw = Math.max(1, Math.round(0.8 * uk))
+                    const ph = Math.max(2, Math.round(5 * uk))
+                    ctx.fillStyle = P.edge
+                    ctx.fillRect(bx, by - ph, pw, ph)
+                    if (pw >= 2) {
+                        const sw = Math.max(1, Math.round(0.3 * uk))
+                        ctx.fillStyle = P.kerb
+                        ctx.fillRect(bx + pw - sw, by - ph, sw, ph)
+                    }
+                    fx = bx; fy = by
+                }
+            }
+            for (let ti = Math.floor((gs.s - 36) / 20); ti * 20 < gs.s + LOOK; ti++) {
+                const ds = ti * 20 + 6 - gs.s
+                if (ds < -36 || ds > LOOK) continue
+                const [ux, uy, uk] = vproj((ti % 2 ? 1 : -1) * (152 + (ti % 3) * 7), ds)
+                const bw = Math.max(1, Math.round(uk))
+                const bx = Math.round(ux), by = Math.round(uy)
+                const bh = (f) => Math.max(1, Math.round(f * uk))
+                ctx.fillStyle = P.grassLo
+                ctx.fillRect(bx - Math.round(1.6 * uk), by - bh(2), bw, bh(2))
+                ctx.fillRect(bx + Math.round(1.6 * uk) - bw + 1, by - bh(3), bw, bh(3))
+                ctx.fillRect(bx - ((bw / 2) | 0), by - bh(4), bw, bh(4))
+                ctx.fillStyle = P.grassHi
+                ctx.fillRect(bx - ((bw / 2) | 0), by - bh(4), bw, 1)
+            }
+            for (let di = Math.floor((gs.s - 36) / 56); di * 56 < gs.s + LOOK; di++) {
+                const ds = di * 56 + 20 - gs.s
+                if (ds < -36 || ds > LOOK) continue
+                const [ux, uy, uk] = vproj((di % 2 ? -1 : 1) * (168 + (di % 3) * 4), ds)
+                const bx = Math.round(ux), by = Math.round(uy)
+                const h = Math.max(1, Math.round(3.5 * uk))
+                const hs = Math.max(1, Math.round(1.6 * uk))
+                ctx.fillStyle = P.grassLo
+                ctx.fillRect(bx, by - h, 1, h)
+                ctx.fillStyle = P.flower
+                ctx.fillRect(bx - ((hs / 2) | 0), by - h - hs + 1, hs, hs)
+            }
             // haze wash over the treeline band — atmosphere, not paint
             const wash = ctx.createLinearGradient(0, Y0 - 16, 0, Y0 + 8)
             wash.addColorStop(0, 'rgba(255,255,255,0)')
