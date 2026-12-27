@@ -418,16 +418,17 @@ npm run lint:civ          # eslint gate for the game + its scripts
   enemy-controlled tiles; here the law shows as the ring stopping short plus
   the halt toast), and the AI is bound by the law but does not yet exploit it
   tactically (no cut-off-retreat play).
-- **Panels stack, and Escape misses BUILD** — opening a second panel leaves the
-  first open and the older one draws in front (POLICY hid entirely behind
-  BUILD), and the Escape handler closes every panel except BUILD, so a player
-  who opens BUILD early plays on with a map-covering panel Escape cannot clear
-  (the CLOSE × does). The overlap bites the harness too: at the 760×620 shape
-  the chrome band's `I · VICTORY` button sits over the BUILD panel's Granary
-  row (repro: `granary-repro`, #11679 session — the row's centre hit-tests to
-  the band button, identical with the #11679 diff stashed, so pre-existing),
-  and civplay §9's Granary clicks are guarded so the suite reports the row
-  instead of crashing. Owed to this bullet, not #11679.
+- **CLOSED by #11705:** *Panels stack, and Escape misses BUILD* — opening a
+  second panel used to leave the first open, and DOM order (not open order)
+  decided who drew in front, so BUILD covered POLICY entirely; the Escape
+  handler closed every panel except BUILD, trapping the player under a
+  map-covering panel; and at the 760×620 shape the chrome band's `I · VICTORY`
+  button hit-tested over the BUILD panel's Granary row (civplay §9's known
+  failure). Fixed: the eight play panels ride at `z-[60]` (the #8682 help-modal
+  idiom — above the z-50 chrome stack, below the z-70 toasts), `closeOtherPanels`
+  makes them exclusive (opening one silently closes the rest, so no stack and no
+  order ambiguity), and Escape now sweeps BUILD too. civplay §9's Granary clicks
+  stay guarded as defense, but a failed click there is now a real regression.
 - **The phone pad's A face reads FIRE** — this game's A verb is END TURN (there
   is no fire verb anywhere in the box), but faceLayout defaults the A label to
   FIRE (#9893 / #10371 family), so the phone's main button misnames itself;

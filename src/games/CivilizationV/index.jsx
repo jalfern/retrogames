@@ -624,8 +624,22 @@ const CivilizationVGame = () => {
                 ai: CIVS.filter((c) => !c.barb && c.id !== 0).map((c) => ({ name: c.name, n: Object.keys(gs.tech[c.id].known).length })),
             })
         }
+        // #11705: one panel at a time. Opening a panel silently closes the
+        // others — the README "Panels stack" gap: the old model left the first
+        // panel open and DOM order (not open order) decided who drew in front,
+        // so BUILD covered POLICY entirely. The toggles play their own tone;
+        // this helper must not stack seven close tones under the open tone.
+        const PANEL_SLOTS = [
+            [panelOpenRef, setPanelOpen], [wOpenRef, setWOpen], [pOpenRef, setPOpen],
+            [uOpenRef, setUOpen], [gOpenRef, setGOpen], [dOpenRef, setDOpen],
+            [bOpenRef, setBOpen], [vOpenRef, setVOpen],
+        ]
+        const closeOtherPanels = (keepRef) => {
+            for (const [ref, set] of PANEL_SLOTS) if (ref !== keepRef && ref.current) { ref.current = false; set(false) }
+        }
         const closePanel = () => { panelOpenRef.current = false; setPanelOpen(false); audioController.playTone(240, 0.04, 'sine', 0.04) }
         const togglePanel = () => {
+            closeOtherPanels(panelOpenRef)
             panelOpenRef.current = !panelOpenRef.current
             setPanelOpen(panelOpenRef.current)
             if (panelOpenRef.current) refreshPanel()
@@ -666,6 +680,7 @@ const CivilizationVGame = () => {
         const toggleWPanel = () => {
             const w = gs.units.find((u) => u.id === gs.selected && u.alive && u.civ === 0 && u.kind === 'WORKER')
             if (!w && !wOpenRef.current) { say('SELECT A WORKER FIRST'); audioController.playTone(110, 0.07, 'square', 0.05); return }
+            closeOtherPanels(wOpenRef)
             wOpenRef.current = !wOpenRef.current
             setWOpen(wOpenRef.current)
             if (wOpenRef.current) refreshWPanel()
@@ -696,6 +711,7 @@ const CivilizationVGame = () => {
         }
         const closePPanel = () => { pOpenRef.current = false; setPOpen(false); audioController.playTone(240, 0.04, 'sine', 0.04) }
         const togglePPanel = () => {
+            closeOtherPanels(pOpenRef)
             pOpenRef.current = !pOpenRef.current
             setPOpen(pOpenRef.current)
             if (pOpenRef.current) refreshPPanel()
@@ -724,6 +740,7 @@ const CivilizationVGame = () => {
         }
         const closeUPanel = () => { uOpenRef.current = false; setUOpen(false); audioController.playTone(240, 0.04, 'sine', 0.04) }
         const toggleUPanel = () => {
+            closeOtherPanels(uOpenRef)
             uOpenRef.current = !uOpenRef.current
             setUOpen(uOpenRef.current)
             if (uOpenRef.current) refreshUPanel()
@@ -752,6 +769,7 @@ const CivilizationVGame = () => {
         }
         const closeGPanel = () => { gOpenRef.current = false; setGOpen(false); audioController.playTone(240, 0.04, 'sine', 0.04) }
         const toggleGPanel = () => {
+            closeOtherPanels(gOpenRef)
             gOpenRef.current = !gOpenRef.current
             setGOpen(gOpenRef.current)
             if (gOpenRef.current) refreshGPanel()
@@ -796,6 +814,7 @@ const CivilizationVGame = () => {
         }
         const closeDPanel = () => { dOpenRef.current = false; setDOpen(false); audioController.playTone(240, 0.04, 'sine', 0.04) }
         const toggleDPanel = () => {
+            closeOtherPanels(dOpenRef)
             dOpenRef.current = !dOpenRef.current
             setDOpen(dOpenRef.current)
             if (dOpenRef.current) refreshDPanel()
@@ -892,6 +911,7 @@ const CivilizationVGame = () => {
         }
         const closeBPanel = () => { bOpenRef.current = false; setBOpen(false); audioController.playTone(240, 0.04, 'sine', 0.04) }
         const toggleBPanel = () => {
+            closeOtherPanels(bOpenRef)
             bOpenRef.current = !bOpenRef.current
             setBOpen(bOpenRef.current)
             if (bOpenRef.current) refreshBPanel()
@@ -928,6 +948,7 @@ const CivilizationVGame = () => {
         }
         const closeVPanel = () => { vOpenRef.current = false; setVOpen(false); audioController.playTone(240, 0.04, 'sine', 0.04) }
         const toggleVPanel = () => {
+            closeOtherPanels(vOpenRef)
             vOpenRef.current = !vOpenRef.current
             setVOpen(vOpenRef.current)
             if (vOpenRef.current) refreshVPanel()
@@ -982,7 +1003,7 @@ const CivilizationVGame = () => {
             if (e.code === 'KeyF') { if (screenRef.current === 'play') pickImprove('FARM'); return }
             if (e.code === 'KeyM') { if (screenRef.current === 'play') pickImprove('MINE'); return }
             if (e.code === 'KeyO') { if (screenRef.current === 'play') pickImprove('ROAD'); return }
-            if (e.code === 'Escape') { if (panelOpenRef.current) closePanel(); if (wOpenRef.current) closeWPanel(); if (pOpenRef.current) closePPanel(); if (uOpenRef.current) closeUPanel(); if (gOpenRef.current) closeGPanel(); if (dOpenRef.current) closeDPanel(); if (vOpenRef.current) closeVPanel(); return }
+            if (e.code === 'Escape') { if (panelOpenRef.current) closePanel(); if (wOpenRef.current) closeWPanel(); if (pOpenRef.current) closePPanel(); if (uOpenRef.current) closeUPanel(); if (bOpenRef.current) closeBPanel(); if (gOpenRef.current) closeGPanel(); if (dOpenRef.current) closeDPanel(); if (vOpenRef.current) closeVPanel(); return } // #11705: BUILD joins the Escape sweep — it was the one panel Escape could not clear
             if (e.code === 'Home') { if (screenRef.current === 'play') recenter(); return }
             if (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'ArrowUp' || e.code === 'ArrowDown') { held.add(e.code); return }
             if (e.code === 'Comma') { cam.az -= 0.12; return }
@@ -1322,7 +1343,7 @@ const CivilizationVGame = () => {
             </div>
 
             {screen === 'play' && panelOpen && panel && (
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none" onPointerDown={(e) => e.stopPropagation()}>
+                <div className="absolute inset-0 z-[60] flex items-center justify-center pointer-events-none" onPointerDown={(e) => e.stopPropagation()}>
                     <div className="pointer-events-auto max-h-[88vh] overflow-y-auto w-[min(94vw,820px)] rounded-lg border border-amber-300/40 bg-[#141008]/95 shadow-[0_18px_60px_#000] px-4 py-3 font-mono text-amber-100">
                         <div className="flex items-center justify-between gap-2 mb-2">
                             <h3 className="text-lg font-black tracking-[0.25em] text-amber-300">RESEARCH</h3>
@@ -1361,7 +1382,7 @@ const CivilizationVGame = () => {
             <div ref={setHud('tip')} className="fixed z-20 px-2.5 py-1 rounded-md bg-[#0d1220]/95 border border-white/25 text-[11px] text-slate-100 whitespace-nowrap pointer-events-none" style={{ left: 0, top: 0, display: 'none' }} />
 
             {screen === 'play' && wOpen && wpanel && (
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none" onPointerDown={(e) => e.stopPropagation()}>
+                <div className="absolute inset-0 z-[60] flex items-center justify-center pointer-events-none" onPointerDown={(e) => e.stopPropagation()}>
                     <div className="pointer-events-auto w-[min(94vw,460px)] rounded-lg border border-lime-300/40 bg-[#0a1408]/95 shadow-[0_18px_60px_#000] px-4 py-3 font-mono text-lime-100">
                         <div className="flex items-center justify-between gap-2 mb-2">
                             <h3 className="text-lg font-black tracking-[0.25em] text-lime-300">WORK</h3>
@@ -1398,7 +1419,7 @@ const CivilizationVGame = () => {
             )}
 
             {screen === 'play' && pOpen && ppanel && (
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none" onPointerDown={(e) => e.stopPropagation()}>
+                <div className="absolute inset-0 z-[60] flex items-center justify-center pointer-events-none" onPointerDown={(e) => e.stopPropagation()}>
                     <div className="pointer-events-auto w-[min(94vw,760px)] rounded-lg border border-violet-300/40 bg-[#0d0a18]/95 shadow-[0_18px_60px_#000] px-4 py-3 font-mono text-violet-100">
                         <div className="flex items-center justify-between gap-2 mb-2">
                             <h3 className="text-lg font-black tracking-[0.25em] text-violet-300">POLICY</h3>
@@ -1430,7 +1451,7 @@ const CivilizationVGame = () => {
             )}
 
             {screen === 'play' && uOpen && upanel && (
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none" onPointerDown={(e) => e.stopPropagation()}>
+                <div className="absolute inset-0 z-[60] flex items-center justify-center pointer-events-none" onPointerDown={(e) => e.stopPropagation()}>
                     <div className="pointer-events-auto w-[min(94vw,800px)] rounded-lg border border-amber-300/40 bg-[#120e04]/95 shadow-[0_18px_60px_#000] px-4 py-3 font-mono text-amber-100">
                         <div className="flex items-center justify-between gap-2 mb-2">
                             <h3 className="text-lg font-black tracking-[0.25em] text-amber-300">WONDERS</h3>
@@ -1458,7 +1479,7 @@ const CivilizationVGame = () => {
             )}
 
             {screen === 'play' && bOpen && bpanel && (
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none" onPointerDown={(e) => e.stopPropagation()}>
+                <div className="absolute inset-0 z-[60] flex items-center justify-center pointer-events-none" onPointerDown={(e) => e.stopPropagation()}>
                     <div className="pointer-events-auto w-[min(94vw,720px)] rounded-lg border border-stone-300/40 bg-[#0d0b08]/95 shadow-[0_18px_60px_#000] px-4 py-3 font-mono text-stone-100">
                         <div className="flex items-center justify-between gap-2 mb-2">
                             <h3 className="text-lg font-black tracking-[0.25em] text-stone-300">BUILD</h3>
@@ -1490,7 +1511,7 @@ const CivilizationVGame = () => {
             )}
 
             {screen === 'play' && gOpen && gpanel && (
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none" onPointerDown={(e) => e.stopPropagation()}>
+                <div className="absolute inset-0 z-[60] flex items-center justify-center pointer-events-none" onPointerDown={(e) => e.stopPropagation()}>
                     <div className="pointer-events-auto w-[min(94vw,640px)] rounded-lg border border-rose-300/40 bg-[#150a0e]/95 shadow-[0_18px_60px_#000] px-4 py-3 font-mono text-rose-100">
                         <div className="flex items-center justify-between gap-2 mb-2">
                             <h3 className="text-lg font-black tracking-[0.25em] text-rose-300">LEGENDS</h3>
@@ -1517,7 +1538,7 @@ const CivilizationVGame = () => {
             )}
 
             {screen === 'play' && dOpen && dpanel && (
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none" onPointerDown={(e) => e.stopPropagation()}>
+                <div className="absolute inset-0 z-[60] flex items-center justify-center pointer-events-none" onPointerDown={(e) => e.stopPropagation()}>
                     <div className="pointer-events-auto max-h-[88vh] overflow-y-auto w-[min(94vw,760px)] rounded-lg border border-teal-300/40 bg-[#071210]/95 shadow-[0_18px_60px_#000] px-4 py-3 font-mono text-teal-100">
                         <div className="flex items-center justify-between gap-2 mb-2">
                             <h3 className="text-lg font-black tracking-[0.25em] text-teal-300">DIPLOMACY</h3>
@@ -1560,7 +1581,7 @@ const CivilizationVGame = () => {
             )}
 
             {screen === 'play' && vOpen && vpanel && (
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none" onPointerDown={(e) => e.stopPropagation()}>
+                <div className="absolute inset-0 z-[60] flex items-center justify-center pointer-events-none" onPointerDown={(e) => e.stopPropagation()}>
                     <div className="pointer-events-auto max-h-[88vh] overflow-y-auto w-[min(94vw,720px)] rounded-lg border border-yellow-300/40 bg-[#120f04]/95 shadow-[0_18px_60px_#000] px-4 py-3 font-mono text-yellow-100">
                         <div className="flex items-center justify-between gap-2 mb-2">
                             <h3 className="text-lg font-black tracking-[0.25em] text-yellow-300">VICTORY</h3>
