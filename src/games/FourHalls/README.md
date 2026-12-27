@@ -67,6 +67,20 @@ strip), hero select, attract replaying `plan(2)`'s deathless first-person run.
 - Art-only: no gameplay, controls or difficulty change; the shared Gauntlet
   engine (`sim.js`, `art.js`, …) is untouched.
 
+## Art & fidelity pass (#12044, rung 7 — the floor's value spread)
+
+- **The floor reads as stone, not void.** The #7702 band spread five tones
+  across base→dark, but for the fire reds that band is only luminance 45–60 —
+  at 1x the bottom of the frame went near-black and the nearest stones carried
+  joints and grain but no stone read. The table now lifts the rarest bucket
+  (10% of slabs) toward the wall `lite` — a torch-kissed flagstone, the
+  ceiling glints' own grammar — spreads the middle three wider across
+  base→dark (0.08–0.58) and sinks the deepest slab toward the mortar, so the
+  joint still cuts against it. The weighted mean stays under the wall base:
+  the floor keeps its shadow, the stones keep their separation. Same seeded
+  hash, same bucket thresholds, the grain pairs follow the table; ceiling and
+  walls untouched. Art-only: no gameplay, controls or difficulty change.
+
 ## Honest gaps — scout round 1 (#11486, played 2026-12-26)
 
 Played as a player on both surfaces — desktop 1280×720 on real keys (attract
