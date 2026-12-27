@@ -570,13 +570,22 @@ export function ventPanel(gs, taught) {
     const side = (i) => (i === 0 ? 'LEFT' : 'RIGHT')
     const barKey = (i) => (i === 0 ? 'B KEY / HOLD PAD' : 'G KEY')
     const tapKey = (i) => (i === 0 ? 'SPACE' : 'F KEY')
-    return {
-        holder: h,
-        bar: `P${h + 1} PINS THE BAR`,
-        barSub: `${side(h)} SIDE — ${barKey(h)} · KEEP IT DOWN`,
-        needle: `P${2 - h} SEATS THE NEEDLE`,
-        needleSub: `${side(1 - h)} SIDE — ${tapKey(1 - h)} WHEN NEEDLE CROSSES GREEN`,
-    }
+    // #12033 scout round 1: in SOLO seat 2 is the CPU partner, and a panel
+    // that teaches "RIGHT SIDE — G KEY" is teaching a keyboard crew that is
+    // not on the table. The human's own row keeps the human's real keys;
+    // the partner's row names the partner and says there is nothing to press.
+    // CO-OP keeps the seat-name + key law untouched.
+    const solo = gs.players === 1
+    const w = 1 - h
+    const bar = solo ? (h === 0 ? 'YOU PIN THE BAR' : 'CPU PARTNER PINS THE BAR') : `P${h + 1} PINS THE BAR`
+    const barSub = solo
+        ? (h === 0 ? `${side(0)} SIDE — ${barKey(0)} · KEEP IT DOWN` : 'IT HOLDS THE BAR FOR YOU · NOTHING TO PRESS')
+        : `${side(h)} SIDE — ${barKey(h)} · KEEP IT DOWN`
+    const needle = solo ? (w === 0 ? 'YOU SEAT THE NEEDLE' : 'CPU PARTNER SEATS THE NEEDLE') : `P${w + 1} SEATS THE NEEDLE`
+    const needleSub = solo
+        ? (w === 0 ? `${side(0)} SIDE — ${tapKey(0)} WHEN NEEDLE CROSSES GREEN` : 'IT WATCHES THE GREEN FOR YOU · NOTHING TO PRESS')
+        : `${side(w)} SIDE — ${tapKey(w)} WHEN NEEDLE CROSSES GREEN`
+    return { holder: h, bar, barSub, needle, needleSub }
 }
 
 // ---- win tally (#1812 item 6) — view math only, never gs/hash ----------

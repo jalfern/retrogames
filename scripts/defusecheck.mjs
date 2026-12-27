@@ -500,6 +500,25 @@ console.log('\n— first-vent teach panel (#1812 item 1) —')
         'phones: the seat-1 bar line names B/HOLD PAD, the CPU-side needle line names F KEY')
     ok(p1s && p1s.holder === 1 && p1s.barSub.includes('G KEY') && p1s.needleSub.includes('SPACE'),
         'mirrored: the seat-2 bar line names G KEY, the pad-side needle line names SPACE')
+    // #12033 scout round 1: SOLO must not teach the keys of a crew that is
+    // not on the table — the human's row keeps the human's real keys, the
+    // partner's row names the CPU and says there is nothing to press.
+    // Mutants: reverting to seat-name rows reddens the two YOU/CPU gates;
+    // dropping the solo branch reddens the nothing-to-press gates.
+    for (const seed of [7, 23]) {
+        const g = toVentFresh(seed, 1)
+        const p = ventPanel(g, false)
+        const h = curStep(g).holder
+        ok(p && p.holder === h, `solo seed ${seed}: the panel names the live holder`)
+        ok(p && p.bar === (h === 0 ? 'YOU PIN THE BAR' : 'CPU PARTNER PINS THE BAR'),
+            `solo seed ${seed}: the bar row is the human's or the CPU's — never a phantom seat key`)
+        ok(p && p.needle === (h === 0 ? 'CPU PARTNER SEATS THE NEEDLE' : 'YOU SEAT THE NEEDLE'),
+            `solo seed ${seed}: the needle row mirrors the bar row`)
+        ok(p && (h === 0 ? p.barSub.includes('B KEY') && p.needleSub.includes('NOTHING TO PRESS')
+            : p.barSub.includes('NOTHING TO PRESS') && p.needleSub.includes('SPACE')),
+            `solo seed ${seed}: the human's row carries the human's real key, the partner's says nothing to press`)
+        ok(p && !/P\d (PINS|SEATS)/.test(p.bar + p.needle), `solo seed ${seed}: no seat-name rows in solo`)
+    }
     // purity: the panel cannot touch the sim
     const gp = toVentFresh(7)
     const hp0 = hash(gp)
@@ -520,8 +539,8 @@ console.log('\n— first-vent teach panel (#1812 item 1) —')
         'the dismissal latch only trips while the lesson is due (no pre-emption by earlier keys)')
     ok(/const onKeyDown = \(e\) => \{[\s\S]{0,320}dismissPanel\(\)/.test(jsx),
         'any keydown during play dismisses the panel')
-    ok(/const onPointer = \(ev\) => \{[\s\S]{0,900}dismissPanel\(\)/.test(jsx),
-        'a pointer-down on the board dismisses it too')
+    ok(/const onPointer = \(ev\) => \{[\s\S]{0,1400}dismissPanel\(\)/.test(jsx),
+        'a pointer-down on the board dismisses it too (#12033: the select refusal block lives inside onPointer now — window widened, law unchanged)')
     ok(/const newHud = \(\) => \(\{[\s\S]{0,420}panel: null, panelGone: false/.test(jsx),
         'a new run re-arms the lesson (newHud resets the latch)')
     ok(jsx.includes('panel: () => hudRef.current.panel || null') && jsx.includes('panelGone: () => hudRef.current.panelGone'),
@@ -1289,6 +1308,21 @@ console.log('\n— attract marquee camera (#1812 item 8) —')
         }
     }
     ok(unseated === 0, 'every translucent panel fill on select/intro is seated in the grain — no bare slabs', `unseated=${unseated}`)
+}
+
+console.log('\n— #12033 scout round 1 gates —')
+{
+    const jsx = readFileSync(join(here, '../src/games/BombDefuse/index.jsx'), 'utf8')
+    const over = jsx.slice(jsx.indexOf('ALL BOMBS DEFUSED'), jsx.indexOf('ALL BOMBS DEFUSED') + 700)
+    ok(over.includes("gs.strikes === 0 ? 'CLEAN RUN  ·  NO STRIKES'") && over.includes('RUN CLEARED  ·  STRIKES ${gs.strikes}'),
+        'the win card only says CLEAN RUN on a strike-free run — strikes get the ledger')
+    ok(jsx.includes("matchMedia('(pointer: coarse)')") && jsx.includes('TAP SOLO TO START') && jsx.includes('CO-OP NEEDS TWO KEYBOARDS'),
+        'the crew-size screen teaches the device in the player hand, not keys a phone has not')
+    ok(jsx.includes('CO-OP IS A DESKTOP CREW') && jsx.includes('inCoopTile'),
+        'a touch tap on the CO-OP tile refuses honestly instead of launching SOLO')
+    const esrc = readFileSync(join(here, '../src/games/BombDefuse/engine.js'), 'utf8')
+    ok(esrc.includes('CPU PARTNER PINS THE BAR') && esrc.includes('NOTHING TO PRESS'),
+        'the solo vent panel names the CPU partner and its nothing-to-press row')
 }
 
 console.log(`\ndefusecheck: ${pass}/${pass + fail} gates`)

@@ -31,6 +31,12 @@ import { parseCall } from './voice.js'
 const FIXED_DT = 1000 / 60
 const W = 640
 const H = 360
+// #12033 scout: touch-device honesty. A coarse pointer has no arrows and no
+// Space, so the crew-size screen must not teach keys it cannot press, and its
+// CO-OP tile must refuse (Jon's rule: two players stay a desktop keyboard
+// option) instead of silently launching the other crew on a stray tap.
+const coarsePointer = () =>
+    typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(pointer: coarse)').matches
 
 // ---- palette (the unit: gunmetal + olive PCB + hazard) ----------------------
 const C = {
@@ -1044,13 +1050,16 @@ function drawVentPanel(g, p, youSeat, now) {
     g.textAlign = 'center'
     g.font = '13px "Press Start 2P", monospace'; g.fillStyle = C.amber
     g.fillText('VENT · TWO HANDS, ONE JOB', W / 2, 108)
-    const tag = (seat) => (youSeat === seat ? ' · YOU' : '')
+    // #12033: the seat tag is for seat-NAME rows (P1/P2). The solo panel
+    // already says YOU / CPU PARTNER in the row — a suffix would read
+    // "YOU SEAT THE NEEDLE · YOU".
+    const tag = (seat, row) => (youSeat === seat && row[0] === 'P' ? ' · YOU' : '')
     g.font = '9px "Press Start 2P", monospace'; g.fillStyle = C.amber
-    g.fillText(p.bar + tag(p.holder), 320, 148)
+    g.fillText(p.bar + tag(p.holder, p.bar), 320, 148)
     g.font = '7px "Press Start 2P", monospace'; g.fillStyle = C.chrome
     g.fillText(p.barSub, 320, 166)
     g.font = '9px "Press Start 2P", monospace'; g.fillStyle = C.green
-    g.fillText(p.needle + tag(1 - p.holder), 320, 204)
+    g.fillText(p.needle + tag(1 - p.holder, p.needle), 320, 204)
     g.font = '7px "Press Start 2P", monospace'; g.fillStyle = C.chrome
     g.fillText(p.needleSub, 320, 222)
     if (Math.floor(now / 420) % 2) {
@@ -1071,6 +1080,9 @@ const newHud = () => ({
     // #1812 item 1: full first-vent teach panel — dismissed by any input for
     // the whole run (panelGone), re-armed only by a new run (newHud).
     panel: null, panelGone: false,
+    // #12033 scout: the select screen's refusal note (touch tap on the CO-OP
+    // tile) — view state, counts down like the banner.
+    selectNote: null, selectNoteT: 0,
     // #1812 item 10: bed cadence + a DEV-visible ping counter (the harness
     // proves the hum is alive without reading the speaker)
     bedT: 0, bedPings: 0,
@@ -1644,6 +1656,28 @@ export default function BombDefuseGame() {
             const f2 = S2[e.code]
             if (f2 && seatsRef.current > 1) releaseMin(keys2Ref.current, f2)
         }
+        // #12033 scout: canvas-internal hit test over the CO-OP crew tile —
+        // drawSelect seats it at x 360..472, y 140..206 on the 640x360 face.
+        const inCoopTile = (ev) => {
+            const c = canvasRef.current
+            if (!c) return false
+            const r = c.getBoundingClientRect()
+            if (!r.width || !r.height) return false
+            const x = ((ev.clientX - r.left) / r.width) * W
+            const y = ((ev.clientY - r.top) / r.height) * H
+            return x >= 360 && x <= 472 && y >= 140 && y <= 206
+        }
+        // #12033 scout: the touch refusal for the CO-OP crew tile — an honest
+        // note + dud instead of silently launching SOLO under a player who
+        // asked for two keyboards (Jon's rule: 2P stays a desktop option).
+        const refuseCoopTap = (ev) => {
+            if (!inCoopTile(ev)) return false
+            const hud = hudRef.current
+            hud.selectNote = 'CO-OP IS A DESKTOP CREW — THIS RUNS SOLO +CPU'
+            hud.selectNoteT = 150
+            sfx.dud()
+            return true
+        }
         const onPointer = (ev) => {
             if (ev.target && ev.target.closest && (ev.target.closest('[data-vc]') || ev.target.closest('[role="dialog"]') || ev.target.closest('input,button'))) return
             if (screenRef.current === 'attract') {
@@ -1654,7 +1688,12 @@ export default function BombDefuseGame() {
                 if (net.active) { if (net.role === 'host') onlineStart() }
                 else humanStart(humanSeed(), seatsRef.current)
             }
-            else if (screenRef.current === 'select') humanStart(humanSeed(), selectRef.current)
+            else if (screenRef.current === 'select') {
+                // #12033 scout: on touch the CO-OP tile refuses honestly
+                // (note + dud) instead of launching the other crew.
+                if (coarsePointer() && refuseCoopTap(ev)) return
+                humanStart(humanSeed(), selectRef.current)
+            }
             // #1812 item 1: a tap dismisses the teach panel too (pad taps
             // reach the game as synthetic keydowns and dismiss there).
             else dismissPanel()
@@ -2083,7 +2122,10 @@ export default function BombDefuseGame() {
             g.fillText('ALL BOMBS DEFUSED', 320, 114)
             g.shadowBlur = 0
             g.font = '8px "Press Start 2P", monospace'; g.fillStyle = C.label
-            g.fillText(`CLEAN RUN  ·  STRIKES ${gs.strikes}`, 320, 136)
+            // #12033 scout: the card must not praise a strike-eaten run as
+            // CLEAN — the strike lamps and banners the player just watched
+            // contradict it. Clean earns the word; strikes get the ledger.
+            g.fillText(gs.strikes === 0 ? 'CLEAN RUN  ·  NO STRIKES' : `RUN CLEARED  ·  STRIKES ${gs.strikes}`, 320, 136)
             g.textAlign = 'left'
             for (let i = 0; i < values.length && i < fr.lines.length; i++) {
                 const y = 164 + i * 20
@@ -2108,6 +2150,7 @@ export default function BombDefuseGame() {
         }
 
         const drawSelect = (g) => {
+            const coarse = coarsePointer()
             g.fillStyle = 'rgba(6,8,4,0.82)'; g.fillRect(140, 96, 360, 150)
             // #6075: panel + chips seat in the case's machined vocabulary
             panelPlate(g, 140, 96, 360, 150, 0x6077)
@@ -2126,12 +2169,21 @@ export default function BombDefuseGame() {
                 g.font = '10px "Press Start 2P", monospace'; g.fillStyle = on ? C.green : C.label
                 g.fillText(n === 1 ? 'SOLO' : 'CO-OP', x, 164)
                 g.font = '7px "Press Start 2P", monospace'; g.fillStyle = C.label
-                g.fillText(n === 1 ? '+ CPU PARTNER' : '2 KEYBOARD CREWS', x, 182)
+                g.fillText(n === 1 ? '+ CPU PARTNER' : (coarse ? 'DESKTOP KEYBOARDS' : '2 KEYBOARD CREWS'), x, 182)
+            }
+            // #12033 scout: the instruction rows match the device in the
+            // player's hand — a coarse pointer has no arrows and no Space,
+            // and a refusal note (touch tap on the CO-OP tile) stands in for
+            // row one until it counts down.
+            const hud = hudRef.current
+            if (hud.selectNoteT > 0) {
+                hud.selectNoteT--
+                if (hud.selectNoteT === 0) hud.selectNote = null
             }
             g.font = '8px "Press Start 2P", monospace'; g.fillStyle = C.label
-            g.fillText('ARROWS PICK — SPACE STARTS', 320, 224)
+            g.fillText(hud.selectNote || (coarse ? 'TAP SOLO TO START  ·  +CPU PARTNER' : 'ARROWS PICK — SPACE STARTS'), 320, 224)
             g.fillStyle = '#9aa68b'; g.font = '7px "Press Start 2P", monospace'
-            g.fillText('P1 ARROWS+SPACE+B   ·   P2 WASD+F+G', 320, 238)
+            g.fillText(coarse ? 'CO-OP NEEDS TWO KEYBOARDS — DESKTOP ONLY' : 'P1 ARROWS+SPACE+B   ·   P2 WASD+F+G', 320, 238)
             g.textAlign = 'left'
         }
 

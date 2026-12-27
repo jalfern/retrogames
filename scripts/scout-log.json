@@ -752,5 +752,13 @@
     "last": "2026-12-27T16:30:00Z",
     "found": 4,
     "note": "scout (SCOUT PICK RUSH round 1, #11943, slot e): played as a player - attract over the live demo race (play-only ambience door confirmed silent), full desktop contract run on real keys cleared ALL SHIFTS CLEARED 63050 with the over card + reel offer live, pause overlay, WATCH seat; fault tour on real keys: wrong-bin fuse, shattered bottle, floor drop fired at three; phone 390x844 + 844x390 with CDP touch: tap-to-start, pad surfaces clear of the canvas and of the bin band, A-face grabbed and banked. Found 4 player-visible gaps (phone A-face reads FIRE not the registry verb GRAB; QUOTA gauge counts past quota in-shift - live read 43/18; landscape crops the stage header off-screen; over card never shows your own bank) and built the top one: the mid-shift RACE chip beside the score plate (visuals raceChipRead + pickcheck RACE gates + PICK_MUT=race). Watched, not filed: a one-off R-on-over-card no-op on a 3646-tick take - two controlled repros (227- and 3646-tick banks) rolled clean, so no gate."
+  },
+  "BombDefuse": {
+    "last": "2026-12-27T21:30:23Z",
+    "found": 5,
+    "note": "scout (SCOUT BOMB DEFUSE round 1, #12033, slot c): played as a player - attract marquee watch (six named shots cycling with real camera zoom), a full desktop run on real keys (WON 2420 with 12 strikes, restart clean), a full phone 390x844 run on touch only (WON 2485, tap-restart), phone select leg, vent/pause/boom cards, zero pageerrors everywhere. Found 5, three BUILT same session: (1) phone crew screen dishonest for touch - the CO-OP tile was not a touch target (any tap silently launched SOLO) and the rows taught ARROWS/SPACE/WASD on a keyless device -> coarse-pointer rows (TAP SOLO TO START, CO-OP NEEDS TWO KEYBOARDS) + an honest CO-OP refusal note; (2) the solo first-vent panel taught a phantom keyboard partner (RIGHT SIDE - G KEY in SOLO) -> YOU / CPU PARTNER rows with nothing-to-press subs, CO-OP law untouched; (3) the win card said CLEAN RUN on strike-eaten runs (observed CLEAN RUN - STRIKES 12) -> conditional ledger (CLEAN RUN - NO STRIKES / RUN CLEARED - STRIKES n). Remaining two logged as stages: the phone-portrait plate is a 223 px band with 3-4 px plate text and ~300 px of dead space (multi-session layout stage), and the cabinet has no TOP/high-score memory (repo convention, Skyhook #9454 precedent). Proof: defusecheck 374/374 incl. solo-law gates + source pins; phone legs state-verified. First BombDefuse round.",
+    "issues": [
+      "#12033"
+    ]
   }
 }
