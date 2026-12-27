@@ -318,29 +318,52 @@ export function drawWell(ctx, well, tick) {
     const pulse = 1 + Math.sin(tick * 0.06) * 0.05
     ctx.save()
     ctx.translate(well.x, well.y)
-    // the mouth: a deep warm hole in the paper
-    const rg = ctx.createRadialGradient(0, 0, 2, 0, 0, well.r)
-    rg.addColorStop(0, 'rgba(120,40,20,0.55)')
-    rg.addColorStop(0.7, 'rgba(168,51,24,0.22)')
-    rg.addColorStop(1, 'rgba(168,51,24,0)')
+    const R = well.r
+    // the mouth: a hole the pen dug — a deep core under concentric hand-drawn
+    // rings sinking inward. Hue stays in the vermilion family the look page
+    // assigns to the well; the depth reads from ring spacing and a maroon
+    // throat, never from a brown wash (one radial smudge read as a stain).
+    const rg = ctx.createRadialGradient(0, 0, R * 0.08, 0, 0, R)
+    rg.addColorStop(0, 'rgba(96,22,10,0.78)')
+    rg.addColorStop(0.42, 'rgba(168,51,24,0.34)')
+    rg.addColorStop(0.78, 'rgba(214,69,36,0.14)')
+    rg.addColorStop(1, 'rgba(214,69,36,0)')
     ctx.fillStyle = rg
-    ctx.beginPath(); ctx.arc(0, 0, well.r, 0, Math.PI * 2); ctx.fill()
-    // vermilion ring, hand-drawn
-    ctx.strokeStyle = PALETTE.vermilion
-    ctx.lineWidth = 3.4
-    const ring = []
-    for (let i = 0; i <= 20; i++) {
-        const a = (i / 20) * Math.PI * 2
-        ring.push([Math.cos(a) * well.r * 0.72 * pulse, Math.sin(a) * well.r * 0.72 * pulse])
+    ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill()
+    // three sinking rings: rim, mid, throat — each a wobbly circle, tighter
+    // and deeper as it goes in
+    const rings = [
+        [0.72, PALETTE.vermilion, 3.4, 1.2, 1],
+        [0.5, PALETTE.vermilionDeep, 2.4, 1.0, 0.9],
+        [0.3, PALETTE.vermilionDeep, 1.8, 0.8, 0.75],
+    ]
+    for (const [f, col, lw, amp, al] of rings) {
+        ctx.globalAlpha = al
+        ctx.strokeStyle = col
+        ctx.lineWidth = lw
+        const ring = []
+        for (let i = 0; i <= 20; i++) {
+            const a = (i / 20) * Math.PI * 2
+            ring.push([Math.cos(a) * R * f * pulse, Math.sin(a) * R * f * pulse])
+        }
+        wobblyPath(ctx, ring, `well${f}`, amp)
+        ctx.stroke()
     }
-    wobblyPath(ctx, ring, 'well', 1.2)
+    ctx.globalAlpha = 1
+    // lamp light on the near inner rim — daylight from top-left like the
+    // paper's own gradient, so the throat reads as depth, not a flat disc
+    ctx.strokeStyle = 'rgba(246,239,220,0.55)'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.arc(0, 0, R * 0.62 * pulse, 0.15 * Math.PI, 0.62 * Math.PI)
     ctx.stroke()
     // one ripple draining inward
     const rr = ((tick % 90) / 90)
     ctx.globalAlpha = 0.5 * (1 - rr)
+    ctx.strokeStyle = PALETTE.vermilion
     ctx.lineWidth = 2
     ctx.beginPath()
-    ctx.arc(0, 0, well.r * (0.85 - rr * 0.55), 0, Math.PI * 2)
+    ctx.arc(0, 0, R * (0.85 - rr * 0.55), 0, Math.PI * 2)
     ctx.stroke()
     ctx.restore()
 }
