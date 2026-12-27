@@ -29,10 +29,13 @@ trick), camera tracks the midpoint and zooms with the spacing.
   `lose` dialogue tables keyed by the opponent's id (with a `_default` per kind);
   `matchupLine(id, opp, 'win'|'lose')` is the pure resolver (specific entry →
   `_default` → the legacy single `quote`), proven in Node by `ironringcheck`.
-- `src/games/IronRing/stages.js` — 3 ports of call (palettes + neon layouts) plus
-  a `midground` spec per stage (containers + crane / torii + lanterns + moon /
-  skyline + girders + deck edge) that `buildMidground` in render.js turns into
-  silhouettes, so each stage reads as a place, not a re-tinted template.
+- `src/games/IronRing/stages.js` — 6 ports of call (palettes + neon layouts)
+  plus a `midground` spec per stage (containers + crane / torii + lanterns +
+  moon / skyline + girders + deck edge / furnace girders + glow disc + ingot /
+  lantern strings + stall counters / monorail car + catenary) that
+  `buildMidground` in render.js turns into silhouettes, so each stage reads as
+  a place, not a re-tinted template. The CPU ladder maps each rung to its own
+  stage (#11731 gap 4); `?seed=N` still pins the stage for replays (#1473).
 - `src/games/IronRing/render.js` — three.js: procedural box-rig humanoids posed
   per state (walk cycle, guard, punch/kick extension by move kind, throw
   windmill, dp launch, down/getup, win bounce), stages with live crowd/flags/
@@ -104,7 +107,7 @@ trick), camera tracks the midpoint and zooms with the spacing.
   reverting `matchupLine` to the legacy single quote must drop the specific
   matchup line (the dialogue gate goes red). The Node part also proves every
   fighter carries win + lose lines, the per-opponent resolution, the `_default`
-  fallback, line variety, and that all three stages carry a distinct midground.
+  fallback, line variety, and that all six stages carry a distinct midground.
 - Guard crush (#1761 item 5) gates: Node (a block drains the gauge by the
   move's dmg; empty gauge → 46-tick crush + 7 chip + event; a crushed fighter
   is defenseless even while holding block; the stagger resets the gauge full;
@@ -244,8 +247,14 @@ gaps 1 (PERFECT callout) and 3 (motion window) in the same pass.
    motion pin rolls a 27-tick QCF at 9 ticks/direction and asserts the
    fireball spawns. The viperpitcheck golden stream was re-recorded for the
    change (seed 11 only; seeds 3/7 bit-identical).
-4. **Three stages for a six-opponent ladder.** Each stage is fought about
-   twice per run; the original gives nearly every matchup its own stage.
+4. **Three stages for a six-opponent ladder.** CLOSED by #11731 (polish
+   pass, gpu3090): `stages.js` grew to six — SLAG FOUNDRY (charcoal +
+   molten orange), LANTERN BAZAAR (teal dark + pulsing paper lanterns),
+   TRANSIT DEPOT (blue-grey + a lit monorail car) — and the CPU ladder
+   maps each rung to its own stage deterministically, so every matchup
+   has a home ground. Gates: `ironringcheck` pins six stages, unique ids
+   and wall palettes, distinct midground signatures, and the rung→stage
+   mapping line in the cabinet src.
 5. **No stage music.** Synthesized SFX only (hits, bells, jingles) — the
    original's stage themes carry half the identity.
 6. **The ladder ends on a single champion card** (title + one matchup

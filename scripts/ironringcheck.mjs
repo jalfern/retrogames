@@ -82,7 +82,18 @@ ok(ROSTER.some((d) => Object.values(d.win).some((l) => l && l !== d.quote)), 'at
     ok(new Set(ROSTER.flatMap((d) => endingLines(d.id))).size === ROSTER.length * 3, `ending beats are unique across the roster (${new Set(ROSTER.flatMap((d) => endingLines(d.id))).size} of ${ROSTER.length * 3})`)
     ok(endingLines('no-such-fighter').length === 0, 'endingLines of an unknown fighter is empty (no crash)')
 }
-ok(STAGES.length === 3, `three stages defined (${STAGES.length})`)
+ok(STAGES.length === 6, `six stages defined (${STAGES.length})`)
+ok(new Set(STAGES.map((s) => s.id)).size === STAGES.length, 'stage ids are unique')
+ok(new Set(STAGES.map((s) => s.wall)).size === STAGES.length, 'every stage carries its own wall palette')
+ok(STAGES.every((s) => ['concrete', 'wood', 'steel'].includes(s.style)), 'every stage style is one of concrete/wood/steel')
+{
+    // #11731 gap 4: the cabinet maps each ladder rung to its own stage — the
+    // mapping lives in index.jsx, so pin the line the way the crush gate pins
+    // `guardCrush: true` (src gate, proven by mutation: revert and this goes red).
+    const gsrc = await import('node:fs').then((fs) => fs.readFileSync(path.join(HERE, '../src/games/IronRing/index.jsx'), 'utf8'))
+    ok(gsrc.includes("STAGES[ladderIdx % STAGES.length]"), 'gap-4 gate: the CPU ladder maps each rung to its own home stage')
+    ok(/m === 'cpu' && pin == null/.test(gsrc), 'gap-4 gate: the rung mapping yields to ?seed=N pinning (replay law #1473)')
+}
 ok(STAGES.every((s) => Array.isArray(s.midground) && s.midground.length >= 3), 'every stage has a non-empty midground (>=3 props)')
 {
     const sigs = STAGES.map((s) => s.midground.map((p) => p.t).sort().join(','))
