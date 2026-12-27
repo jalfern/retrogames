@@ -47,6 +47,24 @@ const TOUCH_PAD = TOUCH || (typeof window !== 'undefined' &&
 const FINE_POINTER = typeof window !== 'undefined' &&
     window.matchMedia?.('(pointer: fine)')?.matches === true
 
+// #11860 round 35: the shop window opens on a lattice, not a gate queue.
+// makeGame seats the field on the race grid (s = -7·id, x within ±0.82),
+// which from the chase camera is one column of beads up the fall line —
+// round 34 bullet 2 measured five CPU rigs inside one 0.22-NDC window.
+// The attract reel re-seats the CPU sheets into a deep depth × wide-lane
+// lattice so the opening frames show a field spread across the hill.
+// The doSim pacing backstop owns the mid-reel look; this owns the first
+// frames. Play, warmup and online games build their own sheets on the grid
+// law and never call this.
+function seatLattice(g) {
+    for (const r of g.riders) {
+        if (r.isP) continue
+        r.s = -10 - (r.id - 1) * 9
+        r.x = (r.id % 2 ? -1 : 1) * (0.55 + 0.3 * (r.id % 3))
+    }
+    return g
+}
+
 const SSXGame = () => {
     const stageRef = useRef(null)
     const [screen, setScreen] = useState('attract')
@@ -475,7 +493,7 @@ const SSXGame = () => {
             return 0.115 + 0.16 * Math.pow(Math.max(0, a - 0.62) / 0.38, 2)
         }
 
-        let g = makeGame('race')
+        let g = seatLattice(makeGame('race'))
         let raf = 0, last = 0, acc = 0
         let fpsEMA = 60
         let shake = 0, camPos = new THREE.Vector3()
@@ -1181,6 +1199,26 @@ const SSXGame = () => {
                 scrub: keys.has('KeyS'),
             } : undefined
             step(g, inp, inp2)
+            // #11860 round 35 backstop: attract-only pack pacing. The pace
+            // caps (0.95..0.83) stretch the field tens of metres over a reel
+            // and a stretched tail reads as a bead-string from any camera —
+            // round 34 bullet 2's pile-up. The top clamp makes follower
+            // boosts impossible, so velocity shave on the LEADER is the only
+            // lever: consecutive s-gaps past GMAX shave the leader
+            // proportionally, gaps under GMIN shave the trailing rider so it
+            // hovers instead of tail-gating. Tumbling riders are skipped (the
+            // sim already owns their velocity). The gate is sealed on the
+            // attract screen — race and couch frames never see this pass.
+            if (screenRef.current === 'attract') {
+                const GMAX = 30, GMIN = 6
+                const pack = g.riders.filter((r) => r.tumble <= 0).sort((a, b) => b.s - a.s)
+                for (let i = 0; i + 1 < pack.length; i++) {
+                    const a = pack[i], b = pack[i + 1]
+                    const gap = a.s - b.s
+                    if (gap > GMAX) a.v *= 1 - 0.002 * (gap - GMAX)
+                    else if (gap < GMIN) b.v *= 1 - 0.002 * (GMIN - gap)
+                }
+            }
             sfx(g.events.splice(0))
             if (net.active) onlineTick()
             if (g.heat !== shownHeat) { shownHeat = g.heat; setCourseVisuals(); wasChute = false }
@@ -1376,7 +1414,7 @@ const SSXGame = () => {
             // without the rebuild every frame throws on the missing rigs (the
             // toAttract test hook already does exactly this dance).
             if (g.end && screenRef.current === 'attract') {
-                g = makeGame('race')
+                g = seatLattice(makeGame('race'))
                 shownHeat = 0
                 poseOverride = null
                 setCourseVisuals()
@@ -1413,6 +1451,7 @@ const SSXGame = () => {
             // swoops you down into the run.
             const counting = g.phase === 'count'
             let goal
+            let craneLook = null // #11860: set by the attract crane branch, read by lookAt below
             if (counting) {
                 const V = START_VISTA
                 const pan = Math.sin(g.tick * 0.008) * V.drift
@@ -1421,6 +1460,36 @@ const SSXGame = () => {
                     pp.y + V.up,
                     pp.z - Math.cos(pp.th + pan) * V.back,
                 )
+            } else if (screenRef.current === 'attract') {
+                // #11860 round 35: the shop window rides a SIDE CRANE, not the
+                // race chase. The chase sits ON the fall-line axis, so the
+                // whole field stacks into one column of beads up the view
+                // direction — round 34 bullet 2 measured five CPU rigs inside
+                // one 0.22-NDC window mid-reel, a pile-up, not a race. And on
+                // a 3.5 m ribbon no sim-side placement can un-stack it: five
+                // riders inside a 60 m frustum always fit one small NDC box.
+                // The crane hangs off the lateral axis and looks down at ~40°,
+                // so the depth ladder spreads ACROSS the frame and the field
+                // reads as a field; a short chase cut every 8 s keeps the
+                // rider's own line in the cut. Race and couch frames are
+                // byte-identical: this branch is attract-only.
+                const cut = g.tick % 480 < 60
+                if (cut) {
+                    const back = 9.5, up = 4.1 + p.v * 0.028
+                    goal = new THREE.Vector3(pp.x - fwdX * back, (p.air ? p.y : pp.y) + up, pp.z - fwdZ * back)
+                } else {
+                    const latX = Math.cos(pp.th), latZ = -Math.sin(pp.th)
+                    // follow the PACK, not the witness: the pace caps stretch
+                    // the field tens of metres behind the witness over a reel,
+                    // and a crane parked on the witness sees that tail as a
+                    // bead-string 100 m out — one NDC box again.
+                    let midS = 0
+                    for (const r of g.riders) midS += r.s
+                    midS /= g.riders.length
+                    const mp = slopePos(g.course, midS, 0)
+                    goal = new THREE.Vector3(mp.x + latX * 19, mp.y + 15, mp.z + latZ * 19)
+                    craneLook = new THREE.Vector3(mp.x, mp.y + 1, mp.z)
+                }
             } else {
                 const back = 9.5, up = 4.1 + p.v * 0.028
                 goal = new THREE.Vector3(pp.x - fwdX * back, (p.air ? p.y : pp.y) + up, pp.z - fwdZ * back)
@@ -1434,6 +1503,7 @@ const SSXGame = () => {
             camFresh = false
             camera.position.copy(camPos)
             if (counting) camera.lookAt(pp.x + fwdX * START_VISTA.look, pp.y - START_VISTA.drop, pp.z + fwdZ * START_VISTA.look)
+            else if (craneLook) camera.lookAt(craneLook.x, craneLook.y, craneLook.z)
             else camera.lookAt(pp.x + fwdX * 16, (p.air ? p.y : pp.y) + 1.2, pp.z + fwdZ * 16)
             // #9022: seat 2's chase — the same goal law on rider 1's own line
             // (no shared shake: the wobble is P1's event to feel). Solo never
@@ -2769,7 +2839,7 @@ const SSXGame = () => {
                 // DEV QA (#894): park the rider back on the centreline.
                 center: () => { const p = g.riders[0]; p.x = 0; camFresh = true; return p.x },
                 heat: (h) => { loadHeat(g, h); shownHeat = g.heat; setCourseVisuals(); return g.course.name },
-                toAttract: () => { g = makeGame('race'); shownHeat = 0; poseOverride = null; setCourseVisuals(); setMode('attract') },
+                toAttract: () => { g = seatLattice(makeGame('race')); shownHeat = 0; poseOverride = null; setCourseVisuals(); setMode('attract') },
                 prognose: () => {
                     if (g.end) return `already ${g.end}: ${g.why}`
                     const g2 = cloneGame(g)
