@@ -76,7 +76,7 @@ try {
     const brakeBtn = await centerOf('[data-vc="c"]')
     const aBtn = await centerOf('[data-vc="a"]')
     const bBtn = await centerOf('[data-vc="b"]')
-    ok('default pad draws stick + SPIN/BOOST + BRAKE rail',
+    ok('default pad draws stick + HOP/BOOST + BRAKE rail',
         !!(stick && brakeBtn && aBtn && bBtn),
         `stick=${!!stick} brake=${!!brakeBtn} a=${!!aBtn} b=${!!bBtn}`)
 
@@ -87,8 +87,8 @@ try {
     const legs = ['stick-up drives the sim (throttle)',
         'stick-up + BRAKE = the handstand commit bytes (brake ∧ throttle > 0.5)',
         'stick-left steers (heading turns)',
-        'SPIN button lands on pad.a', 'BOOST button lands on pad.b (fresh, first touch)',
-        'BOOST release clears pad.b', 'SPIN release clears pad.a and leaves pad.b alone (no latch)',
+        'A (HOP) button lands on pad.a', 'BOOST button lands on pad.b (fresh, first touch)',
+        'BOOST release clears pad.b', 'A (HOP) release clears pad.a and leaves pad.b alone (no latch)',
         'BRAKE rail lands brake',
         'airborne diagonal throw locks the roll (capture shaping)',
         'water steer stays raw (capture is airborne-only)',
@@ -154,8 +154,8 @@ try {
         await touch('touchEnd', [])
         await wait(150)
         const pAAfter = await pad()
-        ok('SPIN button lands on pad.a', !!pA && pA.a === true, pA ? `a=${pA.a}` : 'hook missing')
-        ok('SPIN release clears pad.a and leaves pad.b alone (no latch)',
+        ok('A (HOP) button lands on pad.a', !!pA && pA.a === true, pA ? `a=${pA.a}` : 'hook missing')
+        ok('A (HOP) release clears pad.a and leaves pad.b alone (no latch)',
             !!pAAfter && pAAfter.a === false && pAAfter.b === false,
             pAAfter ? `a=${pAAfter.a} b=${pAAfter.b}` : 'hook missing')
 
@@ -202,6 +202,43 @@ try {
             flightSeen
                 ? `locked=${airLocked}, ${airSamples} air samples, last |steer| ${lastSteer == null ? 'n/a' : Math.abs(lastSteer).toFixed(3)} (raw ≈ 0.639 at this throw, floor 0.75)`
                 : 'no flight in 30 s — the warm-up never found a kicker')
+
+        // --- 6b. the A face wears the situation verb (#11684 scout r26) -------------
+        // The water verb was invisible on every touch surface: the registry's
+        // static aLabel read SPIN while the face's resting verb is HOP, and the
+        // air verb only existed in the controls prose. The padVerbs store
+        // (#8296) now carries the swap, edge-deduped in the game's frame loop.
+        // The sim side of the press rides the hook (the trusted wire for pad.a
+        // is §4's); this leg pins the FACE: HOP at rest, SPIN in the air, HOP
+        // again on landing.
+        const faceLeg = await page.evaluate(async () => {
+            const txt = () => (document.querySelector('[data-vc="a"]')?.textContent || '').trim()
+            const air = () => !!window.__tidalTest.craft().airborne
+            // settle onto water first: §6's loop breaks the instant the roll
+            // locks, which is mid-flight — the rest read needs a grounded hull
+            const tS = Date.now()
+            while (Date.now() - tS < 4000 && air()) await new Promise((r) => setTimeout(r, 60))
+            await new Promise((r) => setTimeout(r, 300)) // the face clears on the landing frame
+            const rest = txt()
+            window.__tidalTest.press('Space')
+            let spin = false
+            const t0 = Date.now()
+            while (Date.now() - t0 < 2500) {
+                await new Promise((r) => setTimeout(r, 50))
+                if (txt().includes('SPIN')) { spin = true; break }
+            }
+            window.__tidalTest.release('Space')
+            let back = false
+            const t1 = Date.now()
+            while (Date.now() - t1 < 3000) {
+                await new Promise((r) => setTimeout(r, 50))
+                if (txt().includes('HOP')) { back = true; break }
+            }
+            return { rest, spin, back }
+        })
+        ok('the A face reads HOP at rest on the water', faceLeg.rest.includes('HOP'), `face="${faceLeg.rest}"`)
+        ok('the A face swaps to SPIN in the air and back to HOP on landing',
+            faceLeg.spin && faceLeg.back, `spin=${faceLeg.spin} back=${faceLeg.back}`)
 
         // --- 7. water stays raw -----------------------------------------------------
         // The SAME diagonal throw, but only samples while the hull is ON the

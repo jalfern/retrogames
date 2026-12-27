@@ -1948,9 +1948,9 @@ export const GAMES = [
     {
         path: '/tidal-rush',        pad: {
             method: 'stick', analog: true, supports: ['dpad', 'full'],
-            aLabel: 'SPIN',
+            aLabel: 'HOP',
             buttons: [{ label: 'BOOST', code: 'ShiftLeft' }],
-            reason: 'the left thumb IS the handlebar — push soft to rail a gate, push hard to throw the ski sideways; throttle rides the stick up-line, B burns the sprint · the BRAKE rail carries the air verbs (#6777: the stick’s sectors are exclusive, so brake + gas can only coexist on a second held code) · full pad offered #4323 sweep (d-pad rails digitally, ✕ SPIN · ○ BOOST)',
+            reason: 'the left thumb IS the handlebar — push soft to rail a gate, push hard to throw the ski sideways; throttle rides the stick up-line, B burns the sprint · the BRAKE rail carries the air verbs (#6777: the stick’s sectors are exclusive, so brake + gas can only coexist on a second held code) · full pad offered #4323 sweep (d-pad rails digitally, ✕ SPIN · ○ BOOST) · the A face wears the water verb at rest and swaps to SPIN in the air through the padVerbs store (#11684 scout r26 — on a touch surface the HOP was invisible: the only face that hops read SPIN)',
         },
         // #4129: the game's own bottom band (toast row + sprint bar + legend) and
         // the attract copy both sit bottom-centre — the shared JALFERN.COM footer

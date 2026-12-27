@@ -9,6 +9,7 @@ import * as THREE from 'three'
 import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import { subscribeChipDocked, getChipDocked } from '../../components/padTypes'
+import { setPadVerbs, clearPadVerbs } from '../../components/padVerbs'
 import AttractMessage from '../../components/AttractMessage'
 import Lobby from '../../components/Lobby'
 import { GAMES } from '../../config/games'
@@ -271,6 +272,7 @@ const TidalRushGame = () => {
     const couchRef = useRef(false)
     const modeRef = useRef('race')
     const ttBestRef = useRef(null)                    // #6846: the bay's record as this session knows it
+    const padVerbRef = useRef(null)                   // #11684: the live A-face word ('SPIN' in air, null at rest)
     // #10438: the stunt book as this session knows it + the horn guard (the
     // run settles once — at the horn, or at a lap-3 crossing before it).
     const stuntBestRef = useRef(null)
@@ -2884,6 +2886,17 @@ const TidalRushGame = () => {
                 if (!pausedRef.current && !locked) { simTick(); frameTicks++ }
                 acc -= SIM_MS
             }
+            // #11684 scout r26: situation verbs. The A face is HOP on the water
+            // and SPIN in the air — the registry label is the rest word and the
+            // padVerbs store (#8296, TenDeep's publisher shape) carries the air
+            // word, edge-deduped so one change is one event. Render-only: the
+            // sim, the laws and the hash never see a button face.
+            const airWord = screenRef.current === 'play' && gs.crafts[0] && gs.crafts[0].airborne ? 'SPIN' : null
+            if (padVerbRef.current !== airWord) {
+                padVerbRef.current = airWord
+                if (airWord) setPadVerbs({ a: airWord })
+                else clearPadVerbs()
+            }
             // #8016 item 1: one original synthesized bed over race AND attract —
             // full gain under the hulls, a low hum on the attract screen (the
             // water-court idiom: the soundtrack runs while you watch). Pause
@@ -3898,6 +3911,7 @@ const TidalRushGame = () => {
                 unmountDbg()
                 unexposeGame()
             }
+            clearPadVerbs() // #11684: the air word dies with the race, the face falls back to the registry HOP
             audioController.stopMusic() // #8016: leave no bed playing after a route change
             audioController.stopLoopVoice()
             unexposeFeedbackState()
