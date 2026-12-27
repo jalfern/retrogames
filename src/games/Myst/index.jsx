@@ -73,6 +73,9 @@ const MystGame = () => {
   const [hoverSpot, setHoverSpot] = useState(null)
   const hoverRef = useRef(null)
   const touchRef = useRef(null)
+  // #11715 — the spots pointer taps landed on mid-flight, buffered in tap
+  // order for the landing branch to fire as the linking field clears.
+  const queuedTapRef = useRef([])
   // #9335 — the focus ring's in-scene anchor: the frame loop writes its
   // transform every frame while the keyboard focus is set.
   const focusMarkRef = useRef(null)
@@ -562,7 +565,10 @@ const MystGame = () => {
       if (screenRef.current === 'attract') { if (e.key !== 'Shift' && e.key !== 'Control') startPlay(); return }
       if (screenRef.current === 'ending') { if (e.code === 'Space' || e.key === 'Enter') restart(); return }
       // #1624 WATCH: Y lets the island play itself; any driving key takes over.
-      if (isWatchKey(e)) { startWatch(); return }
+      // #11715 round-35 scout — not from an open surface: the pill's tap path
+      // dispatches this same key, and starting the island behind a modal card
+      // drives it out of sight until the card closes.
+      if (isWatchKey(e) && !gs.panelOpen && !gs.bookOpen) { startWatch(); return }
       if (watchingRef.current && isTakeoverKey(e)) stopWatch()
       if (gs.panelOpen || gs.bookOpen) {
         if (e.key === 'Escape' || e.code === 'Space' || e.key === 'Enter') doAction({ t: gs.bookOpen ? 'closeBook' : 'closePanel' })
@@ -714,16 +720,25 @@ const MystGame = () => {
       audioController.unlock?.()
       if (screenRef.current === 'attract') { startPlay(); return }
       if (screenRef.current === 'ending') { restart(); return }
-      if (pausedRef.current || gs.panelOpen || gs.bookOpen || gs.link) return
+      if (pausedRef.current || gs.panelOpen || gs.bookOpen) return
       // #1624: a tap on the island is you taking the reins back
       if (watchingRef.current) stopWatch()
       if (ev.pointerType === 'touch') {
         if (touchRef.current != null) return // one finger drives the cue
         touchRef.current = ev.pointerId
         setHover(pick(ev))
+        // #11715 — mid-flight the press drives the cue exactly as it does on
+        // the ground; the RELEASE is what buffers the tap (see onUp).
         return
       }
+      // #11715 — the linking flight mutes the island, but the node has already
+      // swapped underneath the starfield, so a mouse press is aimed at the
+      // destination the player is flying to. Queue the spot under the cursor and
+      // let the loop's landing branch fire the queued taps, in order, the moment
+      // the field clears — instead of the silence that dropped the matchbook a
+      // player tapped as the room faded in.
       const h = pick(ev)
+      if (gs.link) { if (h) queuedTapRef.current.push(h.id); return }
       if (h) doClick(h.id)
       else sfx('look')
     }
@@ -740,7 +755,10 @@ const MystGame = () => {
       touchRef.current = null
       const h = hoverRef.current
       setHover(null)
-      if (screenRef.current !== 'play' || gs.panelOpen || gs.bookOpen || gs.link) return
+      if (screenRef.current !== 'play' || gs.panelOpen || gs.bookOpen) return
+      // #11715 — mid-flight the release queues the tapped spot for the landing
+      // branch to fire; on the ground it commits at once, as the 1993 cursor's.
+      if (gs.link) { if (h) queuedTapRef.current.push(h.id); return }
       if (h) doClick(h.id)
       else sfx('look')
     }
@@ -861,6 +879,7 @@ const MystGame = () => {
         if (screenRef.current === 'play') playTick++ // #1473: play-frame clock for reports
         updateMech(gs, SIM_MS / 1000)
         if (screenRef.current === 'play' && gs.link && !gs.ride) {
+          const hadLink = gs.link
           const lr = dispatch(gs, { t: 'tick' })
           gs = lr.state
           // #10146 — a trap fate lands on THIS branch's tick (#838 parks it in
@@ -869,6 +888,22 @@ const MystGame = () => {
           // and doAction does for Atrus. Without it the brother's book ends
           // the game in silence, in the library, with no card and no restart.
           for (const e of lr.events) { if (e === 'endSurface') fadeDir = 1; sfx(e) }
+          // #11715 — the field cleared: fire the taps the player made mid-flight
+          // (the spots they aimed at as the room faded in), in tap order, now
+          // that the island answers again. Stop the moment the world moves under
+          // them — a parked fate, an ending, an opened book/panel or a fresh
+          // flight means the remaining taps were aimed at a scene no longer on
+          // screen — and skip any spot that is no longer at the node. The
+          // brother's book lands untouched.
+          if (hadLink && !gs.link) {
+            const q = queuedTapRef.current
+            queuedTapRef.current = []
+            for (const id of q) {
+              if (gs.ending || gs.pending || gs.panelOpen || gs.bookOpen || gs.link) break
+              if (!NODES[gs.node].spots.some((s) => s.id === id)) continue
+              doClick(id)
+            }
+          }
           if (gs.ending) setMode('ending')
           hudStamp = -1
         }
@@ -1854,7 +1889,7 @@ const MystGame = () => {
       canvas.removeEventListener('pointerup', onUp)
       canvas.removeEventListener('pointercancel', onCancel)
       canvas.removeEventListener('touchstart', onCanvasTouch)
-      touchRef.current = null; hoverRef.current = null
+      touchRef.current = null; hoverRef.current = null; queuedTapRef.current = []
       if (import.meta.env.DEV) { unmountDbg(); delete window.__mystTest }
       if (watchToastTimer) clearTimeout(watchToastTimer)
       renderer.dispose()
@@ -2221,7 +2256,10 @@ const MystGame = () => {
               <span data-attract-hint="1" className="absolute inset-x-0 top-[calc(100%_+_8px)] text-center text-xs text-amber-200/50 tracking-wide [@media(max-height:540px)]:hidden [html[data-rotate-hint]_&]:invisible">Y — watch the proven route</span>
           </div>
       )}
-      {screen === 'play' && !paused && (
+      {/* #11715 round-35 scout — the pill cannot answer over an open surface
+          (Y is gated below, and on a phone it sat on the card's close X), so a
+          modal surface hides it; the toast still reports a running watcher. */}
+      {screen === 'play' && !paused && !hud.panel && !hud.book && (
         <div className="absolute pointer-events-auto z-50" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
           <WatchButton on={watching} />
         </div>
@@ -2269,8 +2307,16 @@ function Panel({ title, children, onClose, skin = 'stone', ink = '#f59e0b', seam
   // sphere rings) took the thumb and never answered; seed 42's safe opens on
   // dial-0, so the gate was unreachable on a phone. z-50 puts the card over
   // the zone; taps outside the card still land on the scrim and close.
+  // #11715 round-35 scout — on a phone the stage is the whole viewport, so a
+  // full-height card (Spectator, the books' voices) reached y0 and the fixed
+  // chrome stack — ARCADE/PAUSE/PADS/mute at z-60, the WATCH pill at z-50 —
+  // sat ON the card: the title read under PAUSE, and a tap on the card's top
+  // corner hit a chrome button (pause, pads, mute, or starting WATCH) instead
+  // of the card. The card now starts below the chrome band below sm; desktop
+  // letterboxes the stage clear of the corners anyway, so sm: keeps the old
+  // centring pixel-identical.
   return (
-    <div className="absolute inset-0 bg-black/75 flex items-center justify-center z-50 p-3" onPointerDown={onClose}>
+    <div className="absolute inset-0 bg-black/75 flex items-center justify-center z-50 p-3 pt-[calc(6rem+var(--sat,0px))] sm:pt-3" onPointerDown={onClose}>
       <style>{PANEL_CSS}</style>
       <div
         className="myst-panel relative rounded-md px-5 py-4 sm:px-6 w-full sm:w-auto max-w-md max-h-full overflow-y-auto text-center"

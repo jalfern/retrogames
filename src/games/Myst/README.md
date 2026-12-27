@@ -426,6 +426,38 @@ phone's GPU — desktop holds 60 fps on every frame).
     131/132 — and green after; before/after arrival pairs at 1280×720 for all
     three rooms; zero pageerrors on both form factors after.
 
+Scout notes (SCOUT MYST rotation #35, #11715, slot a, 2026-12-26): found: 1
+
+Played the less-traveled surfaces this time: all eight puzzle panels opened
+and read on desktop (1280×720) — markers, star, safe, sphere, soundbook,
+spectator, switches, wheel — the three spectator/star/safe panels again on
+phone (390×844), the brothers' red-book voice panel on phone, the ending
+card on both form factors, and the book-link flight probed tick by tick.
+Five Chrome pages watched for pageerrors — zero on every one. Ruled out on
+this leg, not gaps: the link flight (an earlier probe caught it mid-swap —
+three synchronized probes, opacity and rects logged with every shot, show
+the intended cover → star-wheel → fade → arrival with the HUD intact; the
+"bug" was capture timing, headless screenshots stall the rAF loop); the
+unset-ring `·` dial glyph and the blurred brother voice (both designed);
+the ROTATE YOUR PHONE toast (the shared RotateHint with its documented
+PLAY IN PORTRAIT escape).
+
+1. **On a phone the modal cards sat under the chrome stack.** A full-height
+    card — the Spectator, the brothers' voices — reached y0, and the fixed
+    chrome (ARCADE/PAUSE/PADS/mute at z-60, the WATCH pill at z-50) landed
+    ON it: the title read under PAUSE, and a tap on the card's top corner hit
+    a chrome button instead of the card — pause, the pad toggle, mute, or
+    starting the island behind the modal (the pill's tap dispatches Y, which
+    ran before the panel check). **SHIPPED (#11715, scout round 35, slot
+    a)**: below `sm` the card starts under the chrome band
+    (`pt-[calc(6rem+var(--sat,0px))] sm:pt-3` on the scrim), the WATCH pill
+    hides while a panel or book is open, and Y no longer starts WATCH from
+    an open surface. Desktop is untouched — the letterboxed stage already
+    keeps the corners clear and `sm:` holds the old centring. Verified:
+    spectator/star/red-book cards clear the band on 390×844, desktop panel
+    pairs unchanged, `mystcheck` 1249/0, `mystviewcheck` 132/132,
+    `mysttapcheck` 42/42, zero pageerrors on both form factors.
+
 Scout notes (SCOUT MYST rotation #33, #11440, slot b, 2026-12-26): found: 1
 
 Played as a player on desktop (1280×720, real keys and real mouse) and phone

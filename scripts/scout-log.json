@@ -180,9 +180,9 @@
     ]
   },
   "Myst": {
-    "last": "2026-12-26T18:43:21Z",
+    "last": "2026-12-26T04:45:00Z",
     "found": 1,
-    "note": "Round 34 as a player, desktop 1280x720 and phone 390x844: settled arrival-frame tour of all 28 nodes (four probe legs, zero pageerrors on each), the three eye-flagged rooms read at full resolution beside the cabin, the audio path and puzzle clues checked solvable, the phone pad confirmed present (an earlier probe selector miss), swiftshader frame rates ruled out as a CPU-rasterizer artifact. Found: the three close-up interiors (towerBase, towerTop, selThrone) wore one full UV of freq-2 stone noise stretched over 13-17 m of wall/floor — smeared into cloud-like blobs, the drums read as open storm sky at a glance, towerBase cropped the caption's own gear (centre 36 deg above the eye line, past the half-fov). Shipped: cloned stone tiled at masonry scale on nine tagged architecture surfaces + towerBase pitch 0.22 so the arrival answers its caption. Gates: mystviewcheck tiling law proved red by hand (0 tiled surfaces, 131/132) before the fix, 132/132 after; mystcheck 1249/0; before/after arrival pairs on all three rooms.",
+    "note": "Round 35 on the less-traveled surfaces: all eight puzzle panels opened and read on desktop 1280x720, spectator/star/safe + the red-book voice on phone 390x844, the ending on both, the link flight probed tick-by-tick (five pages, zero pageerrors each). Ruled out: the link-flight 'bug' (capture timing — three synchronized probes show cover -> star wheel -> fade -> arrival; headless screenshots stall the rAF loop), the unset-ring dial glyph and blurred brother voice (designed), the rotate toast (shared RotateHint UX). Found: on a phone the modal cards sat under the chrome stack — full-height cards reached y0 under ARCADE/PAUSE/PADS/mute (z-60) and the WATCH pill (z-50), title read under PAUSE and top-corner taps hit chrome (or started WATCH behind the modal). Shipped: card starts under the chrome band below sm, WATCH pill hidden while a panel/book is open, Y gated off open surfaces; desktop pixel-identical. Gates: mystcheck 1249/0, mystviewcheck 132/132, mysttapcheck 42/42, build clean.",
     "issues": [
       "#10011",
       "#10012",
