@@ -16,7 +16,7 @@ import AttractMessage from '../../components/AttractMessage'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { AMB_ZONES, zoneForShift, fireAt } from './ambience'
-import { BIN_VIS, makeBinVis, stepBinVis, pushBinKind, dropVoice, makeWhip, stepWhip, whipTarget, makeCraneVis, stepCrane, makeFeatherCue, stepFeatherCue, catchRing, slamTell, travelTell, jawWarn, craneAim, ringClaim, RING_OK, RING_OFF, BARREL_CORE, bestTakeWindow } from './visuals'
+import { BIN_VIS, makeBinVis, stepBinVis, pushBinKind, dropVoice, makeWhip, stepWhip, whipTarget, makeCraneVis, stepCrane, makeFeatherCue, stepFeatherCue, catchRing, slamTell, travelTell, jawWarn, craneAim, ringClaim, RING_OK, RING_OFF, BARREL_CORE, bestTakeWindow, raceChipRead } from './visuals'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -1477,6 +1477,7 @@ const PickRushGame = () => {
             // one line on a mounted plate, label grey / digits white / combo
             // amber, bolt heads and a drop shadow in the #6049 hardware idiom
             // so the plate reads bolted to the stripe, not pasted on it.
+            let scoreHalf = 0
             {
                 const digits = String(gs.score).padStart(6, '0')
                 const combo = gs.combo >= 2 ? `×${gs.combo}` : null
@@ -1487,6 +1488,7 @@ const PickRushGame = () => {
                 ctx.font = 'bold 10px monospace'
                 const cw = combo ? ctx.measureText(combo).width : 0
                 const half = Math.ceil((lw + 6 + dw + (combo ? 6 + cw : 0)) / 2) + 6
+                scoreHalf = half
                 const cy = 214
                 const cx = VIEW_W / 2
                 ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(cx - half, cy + 17, half * 2, 1)
@@ -1501,6 +1503,50 @@ const PickRushGame = () => {
                 ctx.fillStyle = '#ffffff'; ctx.font = 'bold 11px monospace'
                 ctx.fillText(digits, x, cy + 11.5); x += dw + 6
                 if (combo) { ctx.fillStyle = '#ffd23f'; ctx.font = 'bold 10px monospace'; ctx.fillText(combo, x, cy + 11) }
+            }
+            // Scout round 1 (#11943) — THE RACE READ. The marquee promises
+            // RACE THE FOREMAN, but the only score on the floor was the SHARED
+            // line total; the per-seat banks (the race itself) first appeared
+            // on the over card and there only the rival's half — a player could
+            // not tell at any moment whether they were winning the race. This
+            // chip docks beside the score plate on the same stripe, in the same
+            // mounted-hardware idiom (#6049/#6707: dark plate, hairline, bolt
+            // heads, drop shadow), and reads the sim's own banks live: YOU in
+            // seat one's rail skin, the rival in seat two's, the rival's label
+            // FOREMAN or P2 as the seat law says. Painter-only: the banks are
+            // sim state the chip merely reads — sim, pads and every state hash
+            // are untouched (#1142 law). The read itself lives in visuals.js
+            // (raceChipRead) so the `race` mutant can kill it at its root, the
+            // TAKE/BIN_VIS law — and the painter draws exactly what it returns.
+            const race = raceChipRead(gs, humanSeat2Ref.current)
+            if (race) {
+                const { you, rival, labelRival: rivalLabel } = race
+                ctx.font = 'bold 7px monospace'
+                const yw = ctx.measureText('YOU').width
+                const rw = ctx.measureText(rivalLabel).width
+                ctx.font = 'bold 8px monospace'
+                const bw = Math.max(ctx.measureText(you).width, ctx.measureText(rival).width)
+                const chipW = 7 + yw + 3 + bw + 5 + 1 + 5 + rw + 3 + bw + 7
+                const x0 = VIEW_W / 2 + scoreHalf + 6
+                const cy = 214
+                ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(x0, cy + 17, chipW, 1)
+                ctx.fillStyle = 'rgba(8,12,18,0.85)'; ctx.fillRect(x0, cy, chipW, 16)
+                ctx.strokeStyle = 'rgba(96,120,145,0.35)'; ctx.lineWidth = 1
+                ctx.strokeRect(x0 + 0.5, cy + 0.5, chipW - 1, 15)
+                ctx.fillStyle = 'rgba(160,180,205,0.8)'
+                ctx.fillRect(x0 + 2, cy + 7, 2, 2); ctx.fillRect(x0 + chipW - 4, cy + 7, 2, 2)
+                let x = x0 + 7
+                ctx.textAlign = 'left'
+                ctx.font = 'bold 7px monospace'; ctx.fillStyle = '#8fa8c0'
+                ctx.fillText('YOU', x, cy + 11); x += yw + 3
+                ctx.font = 'bold 8px monospace'; ctx.fillStyle = ARM_SKIN[0]
+                ctx.fillText(you, x, cy + 11.5); x += bw + 5
+                ctx.font = 'bold 7px monospace'; ctx.fillStyle = '#5a6b7d'
+                ctx.fillText('·', x, cy + 11); x += 6
+                ctx.font = 'bold 7px monospace'; ctx.fillStyle = '#8fa8c0'
+                ctx.fillText(rivalLabel, x, cy + 11); x += rw + 3
+                ctx.font = 'bold 8px monospace'; ctx.fillStyle = ARM_SKIN[1]
+                ctx.fillText(rival, x, cy + 11.5)
             }
             // #2734 REC beacon — moved Centre with the fuse box in #4042 (above);
             // its blink still rides the house fuse-pulse cadence, dark phase
@@ -1964,6 +2010,11 @@ const PickRushGame = () => {
                     return { tick: gs.tick, held: arm ? arm.held !== null : false, live, parity: it ? (it.n ?? 0) % 2 : -1, aim: a, tag: a ? TAG[a.kind] : null }
                 },
                 hash: () => gs.hash,
+                // #11943 scout round 1: the race chip's read — the SAME pure
+                // visuals law the painter draws from (null when the chip is
+                // off: solo line or the `race` mutant), so gates check the
+                // paint against the source of truth, not against itself.
+                raceChip: () => raceChipRead(gs, humanSeat2Ref.current),
                 // #2734 episode eyes: the live recorder's tally, and the last
                 // banked file (full recording + episode block) for gates that
                 // validate and recount labels against the sim's own events.

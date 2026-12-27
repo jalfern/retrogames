@@ -315,3 +315,23 @@ export function bestTakeWindow(file) {
     const start = Math.max(1, end - TAKE.span + 1)
     return { start, end, focus: peak, pts: focus ? focus.pts : 0 }
 }
+
+// #11943 scout round 1 — THE RACE READ. The marquee promises RACE THE FOREMAN,
+// but the floor only ever showed the SHARED line total; the per-seat banks —
+// the race itself — were invisible until the over card (and there only the
+// rival's half). The HUD chip docks beside the score plate and reads the sim's
+// own banks live. Pure read, no rng, no sim touch: index.jsx paints exactly
+// what this returns and the gates check the paint against it. Mutable like
+// TAKE/BIN_VIS so the `race` mutant kills the chip at its root.
+export const RACE = { chip: true }
+
+export function raceChipRead(gs, seat2Human) {
+    if (!RACE.chip || !gs || !(gs.players > 1) || !gs.arms) return null
+    const bank = (i) => (gs.arms[i] && gs.arms[i].score) || 0
+    return {
+        you: String(bank(0)).padStart(5, '0'),
+        rival: String(bank(1)).padStart(5, '0'),
+        labelRival: seat2Human ? 'P2' : 'FOREMAN',
+        lead: bank(0) - bank(1),
+    }
+}

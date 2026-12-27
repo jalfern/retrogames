@@ -228,6 +228,31 @@ named gates go red. (`vis` reddens the meters AND the #2739 interiors it feeds �
   slips*, and the slam column says *this fall shatters* until feathered
   green. (Adjacent CLOSED by #2690, see §Rival intent & ring ownership:
   what the foreman crane is diving on now reads on the rails.)
+- The race was invisible mid-shift (#11943, scout round 1) — **CLOSED by the
+  scout's build**: the marquee promises RACE THE FOREMAN, but the floor only
+  ever showed the SHARED line total; the per-seat banks — the race itself —
+  first appeared on the over card, and there only the rival's half. A chip
+  now docks beside the score plate on the bottom stripe and reads the sim's
+  own banks live (`visuals.js:raceChipRead`, pure): YOU in seat one's rail
+  skin, FOREMAN/P2 in seat two's, zero-padded, bolted in the #6049/#6707
+  plate idiom. Painter-only — sim, pads and every state hash untouched
+  (#1142). `pickcheck` gates it: RACE-READ/SEAT/SOLO/ON in Node +
+  RACE-CHIP/PAINT/SEAT pixel-and-law proofs in Chrome; `PICK_MUT=race`
+  reddens two named gates.
+- **OPEN** (scout round 1, #11943): the phone pad's A face reads FIRE — the
+  game's own verb is GRAB (the registry pad declares it; `faceLayout`
+  defaults the label to FIRE when `aLabel` is unset). The #906 verb-pinning
+  lineage (#10371/#11418/#11738) has not reached pick-rush yet.
+- **OPEN** (scout round 1, #11943): the QUOTA gauge counts past its quota in
+  shift — a live 2P run read "QUOTA 43/18" with the shift still running; the
+  gauge should cap at (or restyled past) the number, not overflow it.
+- **OPEN** (scout round 1, #11943): phone landscape (844×390) crops the top
+  of the stage off-screen — the stage div caps at `max-w-[900px]` with no
+  `--shell-h` height cap, unlike TidyBot's; the SHIFT/quota/fuses header
+  leaves the viewport in landscape.
+- **OPEN** (scout round 1, #11943): the over card names the rival's bank and
+  the shared score but never your own bank — the race's outcome is unreadable
+  on the card itself (the chip shows it live, the card does not).
 
 ## Wave read & rhythm (#2223 — QA polish pass)
 
