@@ -368,6 +368,37 @@ npm run lint:civ          # eslint gate for the game + its scripts
   this bullet: a true per-city screen (rush/buy/purchase live at the city in
   the original — the BUILD panel is yard-scoped, not a city screen) and the
   wider building tree (Monument … Aqueduct …).
+- **CLOSED by #11648** (scout round 1 build): *cities wore no names on the
+  map* — Civ V labels every city in place (name over the seat, banner per
+  realm), and here a city was an anonymous cluster of buildings: a second
+  seat, a captured seat or a rival capital read as the same blob, and the map
+  lost its identity the moment the second city fell. Every explored, living
+  city now wears its name in its realm's colour on a floating label rebuilt
+  with the city sig (fog still hides what you have not seen), read back by
+  `__civTest.cityLabels` and pinned in civplay.
+- **Tile yields are invisible on the map** — Civ V's map language is its yield
+  icons (food/shield/gold on worked tiles and on hover); here owned and worked
+  tiles carry no icons at all, so the economy reads only as HUD totals and the
+  city panel, and a player choosing a settle site or a work tile plans by
+  terrain colour alone.
+- **No zone of control** — `findPath` and the selection reach ring ignore enemy
+  adjacency: armies walk through enemy lines, no unit can block a corridor, and
+  barbarians stroll past a frontier that Civ V's ZOC would hold. The original's
+  rule (entering an enemy-adjacent tile stops the unit or must be fought) is
+  absent from both the path law and the reach tint.
+- **Panels stack, and Escape misses BUILD** — opening a second panel leaves the
+  first open and the older one draws in front (POLICY hid entirely behind
+  BUILD), and the Escape handler closes every panel except BUILD, so a player
+  who opens BUILD early plays on with a map-covering panel Escape cannot clear
+  (the CLOSE × does).
+- **The phone pad's A face reads FIRE** — this game's A verb is END TURN (there
+  is no fire verb anywhere in the box), but faceLayout defaults the A label to
+  FIRE (#9893 / #10371 family), so the phone's main button misnames itself;
+  the registry pad carries no `aLabel` to correct it.
+- **Non-fatal strikes on your own units are silent** — a graze against a player
+  unit is an impact flash only: no sound and no toast, where every kill is
+  toasted and ART.md rule 4 asks a sound on every action; a player learns their
+  line is bleeding from the HP readout, not from the frame.
 
 These are the arcade's cuts, decided from Stage 1: eight stages, forty turns,
 one phone-sized board — the shape of the whole campaign.

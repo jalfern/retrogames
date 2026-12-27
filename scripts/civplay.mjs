@@ -144,6 +144,13 @@ r.check(`the world beyond your vision is a dim world, not a black void (dimmest 
   const camOff = s.camTgt && s.capitalWorld ? Math.hypot(s.camTgt[0] - s.capitalWorld[0], s.camTgt[1] - s.capitalWorld[1]) : Infinity
   r.check(`the camera is centred on the capital (look-at offset ${camOff.toFixed(3)})`, camOff < 0.01)
 }
+// #11648 — the map wears its cities: Civ V names every seat in place, and the
+// scout found an anonymous board where a second city read as another blob.
+{
+  const labels = await page.evaluate(() => window.__civTest.cityLabels())
+  r.check(`every standing city wears its name on the map (#11648: ${labels.map((l) => l.name).join(', ') || 'none'})`,
+    labels.length >= 1 && labels.some((l) => l.civ === 0 && l.name) && labels.every((l) => l.name && l.name.length > 1))
+}
 
 // 3 — real Space ends turns; the capital grows; canvas stays lit
 const turn0 = s.turn
