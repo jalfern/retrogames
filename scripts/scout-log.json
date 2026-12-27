@@ -180,9 +180,9 @@
     ]
   },
   "Myst": {
-    "last": "2026-12-26T04:45:00Z",
-    "found": 1,
-    "note": "Round 35 on the less-traveled surfaces: all eight puzzle panels opened and read on desktop 1280x720, spectator/star/safe + the red-book voice on phone 390x844, the ending on both, the link flight probed tick-by-tick (five pages, zero pageerrors each). Ruled out: the link-flight 'bug' (capture timing — three synchronized probes show cover -> star wheel -> fade -> arrival; headless screenshots stall the rAF loop), the unset-ring dial glyph and blurred brother voice (designed), the rotate toast (shared RotateHint UX). Found: on a phone the modal cards sat under the chrome stack — full-height cards reached y0 under ARCADE/PAUSE/PADS/mute (z-60) and the WATCH pill (z-50), title read under PAUSE and top-corner taps hit chrome (or started WATCH behind the modal). Shipped: card starts under the chrome band below sm, WATCH pill hidden while a panel/book is open, Y gated off open surfaces; desktop pixel-identical. Gates: mystcheck 1249/0, mystviewcheck 132/132, mysttapcheck 42/42, build clean.",
+    "last": "2026-12-27T04:58:00Z",
+    "found": 2,
+    "note": "Round 35 on the less-traveled surfaces: all eight puzzle panels opened and read on desktop 1280x720, spectator/star/safe + the red-book voice on phone 390x844, the ending on both, the link flight probed tick-by-tick (five pages, zero pageerrors each). Ruled out as designed: the link-flight visuals (capture timing — headless screenshots stall the rAF loop; three synchronized probes show cover -> star wheel -> fade -> arrival), the unset-ring dial glyph, the blurred brother voice, the rotate toast. Found: (1) on a phone the modal cards sat under the chrome stack — full-height cards reached y0 under ARCADE/PAUSE/PADS/mute (z-60) and the WATCH pill (z-50), title read under PAUSE, top-corner taps hit chrome (or started WATCH behind the modal). (2) pointer taps made during a book-link flight were silently dropped — a real-mouse replay of the perfect line lost the matchbook tap mid-flight (the fireplace later answered 'Cold ash and birch logs', the selenitic route stayed dead); the gs.link guard swallowed every tap for the ~2.9 s flight, no message, no sound, no cue. Shipped: (1) card starts under the chrome band below sm, WATCH pill hidden while a panel/book is open, Y gated off open surfaces; desktop pixel-identical. (2) mid-flight taps buffer in tap order (queuedTapRef, mouse-press + touch-release paths) and the loop's landing branch fires them the moment the field clears — in order, stopping if the world moved under the taps (new link, opened book/panel, pending fate, ending) or the spot is gone; replay verified matchbook -> cover burns -> selenitic travels, mystcheck 1249/0 unchanged (link timing/envelope untouched). Gates: mystcheck 1249/0, mystviewcheck 132/132, mysttapcheck 42/42, build clean.",
     "issues": [
       "#10011",
       "#10012",
@@ -201,7 +201,8 @@
       "#11117",
       "#11193",
       "#11440",
-      "#11573"
+      "#11573",
+      "#11715"
     ]
   },
   "BigLoop": {
