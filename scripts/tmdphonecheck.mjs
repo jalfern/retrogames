@@ -94,6 +94,24 @@ ok('tap at select starts the run', (await screenOf(phone)) === 'play')
 ok('TYPE pill shows on a phone at play', (await tpill()) !== null, JSON.stringify(await typeUI(phone)))
 ok('MIC pill and TYPE pill coexist (one thumb row)', (await phone.$('[data-voice-coop]')) !== null)
 
+// #12010 scout: the pill pair used to sit ON the pad — measured at 390x844,
+// TYPE on PAGE's left edge and MIC·TAP over the d-pad's bottom-right + PAGE's
+// bottom-left. A stray TYPE tap opens the soft keyboard, which swallows pad
+// keys mid-bomb (#2287's words-are-not-hands law turns a mis-tap into a dead
+// pad). The pair now docks in the band above the pad in portrait; these gates
+// pin that no pill rect intersects a pad control rect, and that the stack sits
+// above the d-pad's top edge. Mutant (measured): `bottom-3` back on the MIC
+// pill puts it at 807-832 over PAGE 748-830 — the MIC gate goes red, 41/1;
+// the old bottom calc back on TYPE reddens the TYPE gate the same way.
+const pillRects = await phone.evaluate(() => {
+    const q = (sel) => { const el = document.querySelector(sel); if (!el) return null; const r = el.getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(r.bottom), l: Math.round(r.left), r: Math.round(r.right) } }
+    return { mic: q('[data-voice-coop]'), type: q('[data-tmd-type-btn]'), page: q('[data-key="KeyB"]'), dpad: q('[data-vc="dpad"]'), do: q('[data-key="Space"]') }
+})
+const ov = (a, b) => !!a && !!b && a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b
+ok('TYPE pill clears every pad control (#12010)', !ov(pillRects.type, pillRects.page) && !ov(pillRects.type, pillRects.dpad) && !ov(pillRects.type, pillRects.do), JSON.stringify(pillRects))
+ok('MIC pill clears every pad control (#12010)', !ov(pillRects.mic, pillRects.page) && !ov(pillRects.mic, pillRects.dpad) && !ov(pillRects.mic, pillRects.do) && !ov(pillRects.mic, pillRects.type), JSON.stringify(pillRects))
+ok('the pill stack docks above the d-pad in portrait (#12010)', !!pillRects.type && !!pillRects.dpad && pillRects.type.b <= pillRects.dpad.t + 1, JSON.stringify({ type: pillRects.type, dpad: pillRects.dpad }))
+
 // tap the pill: the line opens, the keyboard's mouth takes focus
 await tapPill(); await sleep(350)
 let cl = await callLine(phone)
