@@ -5762,6 +5762,80 @@ section('COMMUTE LAW (#11779): the commitment cuts the stroll')
     check('#11779 a player-ordered walk survives the window opening (free will never outranks the hand)',
         !!near && cmdWalk(h, ho, near.r, near.c) && (advance(h, DT), drain(h), !!ho.path && ho.owner === 'human'), JSON.stringify({ target: near, path: ho.path ? ho.path.length : 0 }))
 }
+section('EVENING LAW (#11779 item 3): the clock-out hour is a radio hour')
+{
+    // seed 13 end-to-end: the worst pre-fix evening — 66% of the 17:00 hour
+    // was standing (33% across the window). The law: the amble roll offers the
+    // lot's hobbies in the evening window, so the window reads as texture.
+    // Measured post-fix: 10% across [17,19), 16% at the clock-out hour.
+    const g = newRun(13)
+    let eveTicks = 0, stillTicks = 0
+    for (let i = 0; i < 60 * 60 * 3 && !g.done; i++) {
+        advance(g, DT); drain(g)
+        if (g.hour >= 17 && g.hour < 19) {
+            eveTicks += g.people.length
+            for (const p of g.people) if (!p.working && !p.use && !p.path && !p.goal) stillTicks++
+        }
+        if (g.hour >= 19) break
+    }
+    check('#11779 seed 13: the evening window is no longer a stand — STILL under a fifth of resident-ticks',
+        eveTicks > 0 && stillTicks / eveTicks < 0.2, `STILL ${stillTicks}/${eveTicks} (${(100 * stillTicks / eveTicks).toFixed(0)}%)`)
+
+    // seed 11 end-to-end: the same law on the issue's own seed (28% STILL
+    // pre-fix, 3% post).
+    const g2 = newRun(11)
+    let eve2 = 0, still2 = 0
+    for (let i = 0; i < 60 * 60 * 3 && !g2.done; i++) {
+        advance(g2, DT); drain(g2)
+        if (g2.hour >= 17 && g2.hour < 19) {
+            eve2 += g2.people.length
+            for (const p of g2.people) if (!p.working && !p.use && !p.path && !p.goal) still2++
+        }
+        if (g2.hour >= 19) break
+    }
+    check('#11779 seed 11: the evening window reads as texture — STILL under a fifth of resident-ticks',
+        eve2 > 0 && still2 / eve2 < 0.2, `STILL ${still2}/${eve2} (${(100 * still2 / eve2).toFixed(0)}%)`)
+
+    // the law itself, rigged: hour 17.2, an idle resident with every need in
+    // hand, the roll fires — the errand is the house's hobby, stamped 'ai'
+    // like every other free will (#2470: always preemptible).
+    const r = newRun(11)
+    const otto = r.people[0]
+    r.hour = 17.2
+    const realRng = r.rng
+    r.rng = () => 0.002   // the p<0.006 roll fires; the hobby draw takes index 0
+    advance(r, DT); drain(r)
+    check('#11779 the rigged evening roll sends the idle resident to the house hobby, stamped ai',
+        !!otto.path && !!otto.goal && otto.goal.kind === 'use' && otto.goal.it && otto.goal.it.id === 'radio' && otto.owner === 'ai',
+        JSON.stringify({ path: !!otto.path, goal: otto.goal ? otto.goal.kind + ':' + (otto.goal.it ? otto.goal.it.id : '?') : null, owner: otto.owner }))
+    r.rng = realRng
+
+    // the window is the clock-out hours only: at 16.9 the same roll is the
+    // pure amble it always was (needs topped so the scan stays out of the way).
+    const w = newRun(11)
+    const mira = w.people[1]
+    w.hour = 16.9
+    for (const n of NEEDS) mira.needs[n] = 0.9
+    const realRng2 = w.rng
+    w.rng = () => 0.002
+    advance(w, DT); drain(w)
+    check('#11779 outside the window the roll is still the pure amble (no hobby errand at 16.9)',
+        !!mira.path && !mira.goal && mira.owner === 'ai', JSON.stringify({ path: !!mira.path, goal: mira.goal ? mira.goal.kind : null, owner: mira.owner }))
+    w.rng = realRng2
+
+    // a house with no hobby owned keeps its amble — the errand never invents
+    // an object that isn't there.
+    const n = newRun(11)
+    const no = n.people[0]
+    n.hour = 17.2
+    n.items = n.items.filter((it) => it.id !== 'radio')
+    const realRng3 = n.rng
+    n.rng = () => 0.002
+    advance(n, DT); drain(n)
+    check('#11779 a hobby-less house keeps the amble — the errand never invents an object',
+        !!no.path && !no.goal && no.owner === 'ai', JSON.stringify({ path: !!no.path, goal: no.goal ? no.goal.kind : null, owner: no.owner }))
+    n.rng = realRng3
+}
 console.log(`\n=== peoplecheck: ${pass} pass, ${fail} fail ===`)
 
 if (fails.length) console.log('failed: ' + fails.join(' | '))

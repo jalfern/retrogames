@@ -2166,6 +2166,25 @@ function autonomous(s, p) {
     // on the rng phase at move-in — every feature since has re-phased it, and
     // the gate has been re-lit by luck four times. Pin it.
     if (!s.noWander && s.rng() < 0.006) {
+        // #11779 item 3: the evening errand. The Sims keeps the clock-out
+        // hours for hobbies and rest — a resident with every need in hand does
+        // not stand in the living room when the house owns a thing to enjoy.
+        // In the evening window (WORK_END to nightfall) the amble roll offers
+        // the lot's hobbies first: the richer the house, the richer the
+        // evening. One extra draw picks among what stands; the hand, the scan
+        // and the table law all ran before this, and the errand stamps 'ai'
+        // like every other free will (#2470 — always preemptible). Outside the
+        // window, or with no hobby owned, or unreachable, the amble is
+        // untouched — one draw more only when an errand actually stands.
+        if (s.hour >= WORK_END && s.hour < 19) {
+            const hobbies = s.items.filter((it) => it.id === 'tv' || it.id === 'book' || it.id === 'radio' || it.id === 'sofa')
+            if (hobbies.length) {
+                const it = hobbies[Math.floor(s.rng() * hobbies.length)]
+                const tg = targetsOf(s, it)
+                const path = tg.length ? bfsPath(s, { r: p.r, c: p.c }, tg) : null
+                if (path) { p.path = path; p.goal = { kind: 'use', it }; p.owner = 'ai'; return }
+            }
+        }
         const opts = []
         for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) if (walkable(s, p.r + dr, p.c + dc)) opts.push({ r: p.r + dr, c: p.c + dc })
         if (opts.length) {
