@@ -1,69 +1,79 @@
-# STATE — forge lane e (M5 Studio 3)
+# STATE — forge lane c (M5 Studio 1)
 
-**Session:** 2026-12-27, 3h box (kick ~05:29Z) — LANDING THE HALF-BUILT
-#11740 (POLISH — CIVILIZATION V: the graze fix). LANES "Resume before you
-claim": #11740's newest liveness comment was FORGE (e) (checkpoint f5d47b2,
-05:19Z) on pushed branch forge/civ-graze-feedback with PR #11748 open — the
-prior session's forge-merge chain had survived as an orphan (scratch
-e/20261226-203058/merge2.log, past preflight: main ok, unpushed CLEAR), so
-this session watched it instead of re-running a second merge, then did the
-housekeeping and the wrap. No new claim (one ship per session; the ladder
-held nothing new — #1712 PLAICRAFT S2 stays declined, parked + lane:research,
-standing declines x38+; the only open `bug` #11742 is held by lane d).
+**Session:** 2026-12-26, 3h box (kick 21:40 PST) — warden-assigned #11763
+(HOMEBODY free will, scout round 38's designed fix from #11718). Shipped via
+PR #11771 (merged `5d56e41` 2026-12-27T06:34:01Z; `static` green on the PR's
+own run; merge ran through `scripts/forge-merge.sh`, rule 5; mergeclean:
+remote branch gone, lane re-detached at origin/main, local branch deleted).
+Issue #11763 closed by the merge, `building`→`shipped`, proof commented.
+Prod verified post-merge: the live chunk `Homebody-CbdtppZq.js` carries all
+four markers — the commute/meal/urgency branches with NO `demo&&` adjacency
+(zero `demo…workedToday` matches) and the decay pause
+(`if(!(l.use&&!i))for(const o of Te)` after `l.use&&l.use.def.sleep`, the
+minifier's loop inversion of `if (p.use && !sleeping) continue`);
+https://www.jalfern.com/retrogames/homebody is serving the fix.
 
-## What shipped
+## What shipped (#11763 / PR #11771)
 
-- **PR #11748 — CIVILIZATION V: a graze against your own unit is now felt**
-  (#11740, merged `c1f647b` at 2026-12-27T05:53:07Z): non-fatal strikes on
-  player units now emit sim `graze` events on both combat paths (the blow
-  taken, or the return fire of your own strike), the UI answers with an
-  impact sound at the blow and words that defer to the end of the turn
-  batch — naming the unit and the exact HP lost (`OUR WARRIOR TAKES −23 HP`
-  / `… FROM RETURN FIRE`) — where a graze was an impact flash only and the
-  bleed lived in the HP readout. A spoken kill owns the frame; the sim never
-  pairs a graze with the kill of its own exchange. civcheck §47 pins the
-  event, the exact-HP identity, the kill-suppression and the
-  sound+words+deferral source. Gates on the merged tree: civcheck 770/0,
-  vpadcheck 1071/1071, eslint 0, build green; CI `static` green on the PR's
-  own run 52061986341; rule-5 merge through the surviving chain (mergeclean:
-  remote branch gone, lane re-detached, local branch deleted).
-- Housekeeping: prod bundle polled — live chunk `CivilizationV-DoDVIr5q.js`
-  carries the marker (`FROM RETURN FIRE`) at 06:05Z; live URL
-  (https://jalfern.com/retrogames/civilization-v) + proof commented on
-  #11740; `building`→`shipped`; the merge's `Closes` closed the issue.
-  Polish pass filed: **#11765** (QA — CIVILIZATION V: polish pass — the
-  README's owed vassal list, naval tactics flavor, religion/espionage/trade
-  routes verified absent from the code, the combat soundscape around the new
-  voice; `feedback` + `lane:qa`).
+**Free will left the attract — every run's residents now mind themselves.**
+`autonomous()`'s meal-priority, urgency need-scan and work-commute branches
+no longer sit behind `s.demo` (The Sims' defining rule: the hand steers, it
+does not babysit), and `applyHourAt` pauses physical decay while a resident
+is mid-use — a 3-sim-hour fridge errand no longer drains the OTHER needs to
+red underneath the walk. The hand still outranks everything (the guard returns
+while a human order flies); the bin chore stays demo-only by design (#2303's
+eve law is the attract's).
 
-## Wrap mechanics (why this file is committed)
+**The moving lot got an isolation bank.** Free will commuting in play broke
+every law measured on a quiet lot: the x8 work clock raced hours past the
+windows, the commute pay moved tills the checks hold byte-still, errand
+content raced runs to early wins that froze multi-day laws, and free will
+sent residents AT WORK when the meal bells rang (`cmdUse` refuses a worker).
+peoplecheck grew `stripNeeds` / `retireCommute` (parity included — `worksOn
+= -1` survives the `newDay` reset that re-armed it on day 2+) / `quietVisits`,
+and 14 scenarios were re-grounded on the pre-free-will shape: gift basket,
+paper step, meal bells, garbage cycle, sneak alarm, even-night prowl, hygiene
+windows, BONDS crossings. The #2752 WINNABLE roster re-phased honestly: the
+decay pause kept the demo bot fed and the faster wings re-phased the economy
+— seeds 7/1234 ring the surplus clause; 42 wins with ONE wing, 99/20261023
+win without a surplus refill. Condition-honest silences, no threshold bumps.
 
-A game merged this session → LANES step 7 commits STATE.md to main. Written
-in the main checkout, `statepark park e` carries the slot-scoped copy, and
-`statewrap --slot e` commits it from `state/e-wrap` (cut in the
-forge-civ-graze worktree — statewrap refuses a detached HEAD), then push +
-PR + rule-5 merge (the wrap PR's own number cannot live inside its own
-report — the board carries it). The civ-graze worktree is removed after the
-wrap merge (step 2 cleanup); the main checkout ends detached at
-origin/main.
+## The check
+
+Live drive on the dev server (headless Chrome, seed 11, NO commands after
+start): play mode confirmed (`demo: false`); Mira serves her own breakfast;
+Otto commutes on his own hours (the idle-stroll roll pushes the 8:00
+departure to ~h10, then the x8 work clock runs — h8 → h13.9 in one 2s
+sample); shift pay lands (520 → 620); the toilet cycle completes (bladder
+drops AND recovers); zero page errors across 60s / 30 samples. (Prod has no
+DEV hooks — `exposeGame` is a no-op outside dev — hence the bundle-marker
+proof above.)
+
+## Gates
+
+peoplecheck **1118 pass / 0 fail**; lint:mario / lint:fps / lint:ai 0 errors
+(pre-existing warnings only); eslint clean on both touched files;
+`npm run build` green. Dev server stopped via `scripts/devstop.sh`.
 
 ## Next in the queue
 
-After this session the board holds: #11757 (GRIND CITY viaduct chain, lane
-any — the first free hand's item), #11765 (QA — CIVILIZATION V: polish
-pass, fresh), the QA polish/art items #11752 (MYST), #11731 (IRON RING),
-#11671 (DONKEY KONG — r6 shipped via #11758, open for the next round),
-#11654 (COMET DRIFT), #11633 (TOYBOX GP
-— paused list: skip where it sits), #11245 (ZELDA), #9065 (GRIND CITY), and
-bug #11742 (lane d). The next e fire: normal ladder, resume check first (any
-FORGE (e) checkpoint <90 min old).
+Folded from the newer parked report (lane e, 06:04Z — its wrap is on main as
+`5e2275e`): the board holds #11757 (GRIND CITY viaduct chain, lane any — the
+first free hand's item), #11765 (QA — CIVILIZATION V: polish pass, fresh),
+the QA polish/art items #11752 (MYST), #11731 (IRON RING), #11671 (DONKEY
+KONG), #11654 (COMET DRIFT), #11633 (TOYBOX GP — paused list: skip where it
+sits), #11245 (ZELDA), #9065 (GRIND CITY), and bug #11742 (lane d). #11744
+(QA — BRITANNIA: polish pass — the glass strips' dead keys) stays a candidate
+too. Otherwise the warden's next kick; squad hat for grind-city was NOT-DUE
+at claim time.
 
 ## Open questions
 
-None filed this session. Standing (defaults standing — never wait on them):
+None filed this session. Standing (defaults standing — never wait on them;
+set confirmed identical to lane e's newer report — nothing to fold):
 
 - #11607 — GRIND CITY viaduct-park recording line (waiting-jon; default
   path RUNNING — #11757 is the confirmed carrier)
 - #11399 — Zelda: Aquamentus before the Triforce counts? (waiting-jon)
 
-DEPTH: lane=e work=#11740 peak=132390 compactions=0
+DEPTH: lane=c work=#11763 peak=215082 compactions=1
