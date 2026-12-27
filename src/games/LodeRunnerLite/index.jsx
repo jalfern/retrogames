@@ -38,6 +38,13 @@ import {
 import { LEVELS, buildLevel } from './levels.js'
 import { buildArt, CW, CH } from './art.js'
 import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
+
+// The gold glint path (#11733): the white-hot sparkle walks the nugget's
+// D-shadow facet (rows 15–18, cols 11–13 — the tile is bottom-anchored,
+// offY = CH - NUGGET.length - 1 = 12). White-on-shadow reads in BOTH blink
+// phases; on the bright frame's pale H crown it would vanish. Indexed by
+// tick + cell — deterministic scatter, the #1949 dust doctrine.
+const GOLD_GLINT = [[12, 15], [13, 15], [11, 16], [13, 17], [12, 18], [13, 18]]
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 
@@ -611,6 +618,19 @@ const LodeRunnerLiteGame = () => {
                         ctx.fillRect(x * CW + 10, y * CH, 1, 12)
                     }
                     ctx.drawImage(gold, x * CW, y * CH)
+                    // ART.md bar 1/5 — the objective is the brightest thing on
+                    // the screen: a white-hot glint walks the nugget's D-shadow
+                    // facet in BOTH blink phases (white-on-shadow reads in each;
+                    // on the bright frame's pale crown it would vanish), so the
+                    // gold never sinks into the brick it sits on. Paint-only and
+                    // deterministic like the #1949 dust: the step comes from tick
+                    // + cell index, no Math.random. White-hot like the old H/G
+                    // exception (#5209) — silhouette and every body/shadow tone
+                    // untouched, so the warm-yellow window and the replay hash
+                    // read exactly as before.
+                    const gp = GOLD_GLINT[(x * 5 + y * 3 + (g.tick >> 2)) % GOLD_GLINT.length]
+                    ctx.fillStyle = '#fff6c8'
+                    ctx.fillRect(x * CW + gp[0], y * CH + gp[1], 1, 1)
                 }
             }
             for (const gd of g.guards) {
