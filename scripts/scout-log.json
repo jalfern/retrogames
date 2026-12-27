@@ -164,9 +164,9 @@
     "note": "scout round 14 (SQUADSCOUT slot d): played as a player - attract with live motion, real-keys desktop runs seated onto cards 17-20, phone 390x844 trusted touch; zero page errors - found 2: the campus wore no surrounds (SHIPPED #11599, presentation-only block: quad-edge students, rim city, horizon city beyond rims and gate) and the baths sparseness re-asked (OPEN #11600)"
   },
   "SSX": {
-    "last": "2026-12-27T01:50:00Z",
-    "found": 3,
-    "note": "scout (SCOUT SSX round 33, #11673, slot a): desktop 1280x720 FULL (attract; select; warmup; TWO race heats ridden to the line - the second's end sheet read as a player; pause) AND phone 390x844 (RACE chip picked and lit, tap-anywhere into select, card tap, warmup + preliminary ridden on the FULL pad with real CDP touch - 33 tricks banked - cut at P4, a legitimate #11423 outcome; box-audit taken WHILE screen==='play'; landscape 844x390 pad shot during play) - zero pageerrors on every leg; found 3, built 2: (1, top gap) the attract mode chips picked AND started on one tap - the chip's synthetic keydown tripped the window's any-key-start law, contradicting #8002's own comment on the row - and nothing showed the pending mode; fixed: chips pickMode + light via pendModeUi, pick survives tap-anywhere, fresh attract entry clears the carry; proven both ways with one probe. (2) the cut path (#11423) skipped the tournament books - endHeatEnd never runs on it - so the OVER sheet printed tricks banked: 0 bails: 0 under a 33-trick ride that popped INDY AIR +948s; fixed: bankHeatBooks lifted out of endHeatEnd and called on the cut branch, ssxcheck pins it (681/681 with, 680/681 without). Struck: first phone 0-trick ride was a driver selector bug (FULL pad flip chip is sh:KeyZ, not fx:KeyZ); the landscape instructor-card-in-rider-band is a transient tutorial overlay that fades (#8002 corridor law holds); the 33px shoulder chips are round 32's declared floor. Found not built: the heat-end sheet shows three places (header this-heat / table tourney / footer cut-law) with no scope labels - internally consistent, readability seam only, left for a dedicated pass.",
+    "last": "2026-12-27T07:45:17Z",
+    "found": 2,
+    "note": "scout (SCOUT SSX round 34, #11793, slot e): desktop 1280x720 FULL (attract; select; warmup; race heat 1 ridden to the line with the interlude card read as a player; heat 2 opened + the pause book; a WHOLE freeride ride banked 10378 pts / 13 tricks with its RUN BANKED sheet) AND phone 390x844 with real CDP touch (stick sign learned by probe, JUMP/GRAB/BST chip taps, stick nudges, box-audit while screen===play) plus a field-watch leg tracking rig visibility - zero pageerrors on every leg; found 2, built 0: (1, top gap) the three pure-snow mountains' opening band put its first hit-able launch off the fall line or past a quarter of the run (ALPINE measured on two legs: 0.6/11.4/19.8s frames an empty white ribbon, the band's only kickers at x=-0.25/+0.30 off-line, first on-line feature the crevasse lip f=0.265 ~40s in; BACKCOUNTRY/TIMBER same authored shape; the park mountains open with a pipe at f=0.10-0.12 and NEON with an on-line kicker at f=0.11) - built: NONE - three attempts all met ssxcheck and were reverted (pillow f=0.069: witness auto-launch fired at v=26 and heat 2 flipped [1,1,1]->[1,2,1]; pillow f=0.10: heat 2 [1,3,1] + heatEnd contact shoves; opening kicker widened onto the fall line with the same lip: normal tournament exact but the 0.75x-economy SLACK wins and the hot-demo pins flipped). Diagnosis written in README bullet 1: the certified line already launches off the f=0.12 kicker at x=-0.25 s=241 v=30 and the winnability pins are margin-sensitive to ANY opening-band launch change, so a shipping build needs the pins rebaselined with the slack rule in view; (2, found not built) the attract reel's field bunches into a standing pile mid-slope at 7.5s - the shop window reads as a pile-up, left for a pacing pass. Struck: heat-end provisional places (round 33 bullet 3 family, still owned by that bullet); WATCH pill (#1624 prover toggle by design); phone pad clusters (#3108 full pad under #7778 budget); freeride sheet clean; crowd = #665 grandstand at the line.",
     "issues": [
       "#10689",
       "#10774",
@@ -177,7 +177,8 @@
       "#11423",
       "#11477",
       "#11631",
-      "#11673"
+      "#11673",
+      "#11793"
     ]
   },
   "Myst": {
