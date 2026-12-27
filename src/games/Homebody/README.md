@@ -1474,8 +1474,8 @@ re-pointed at bladder each turn the new laws red; restore.
   longer isolate their law (footfall silence, thaw reach, court-cooldown reach,
   the slip-chase setup) plus the #2752 win-seed re-phase — each needs
   re-grounding, a session's work of its own.
-- **CLOSED by the scout-38 toast PR (#11718): the tap-order toast never named
-  the object.** Every tap confirmation read "✓ OBJECT" — the #2253 line read
+- **CLOSED by #11718 — the tap-order toast never named the object** (scout-38
+  toast PR #11722). Every tap confirmation read "✓ OBJECT" — the #2253 line read
   `it.name` off the placed item instance, which carries no name field (the
   name lives in the catalog). It now answers by the catalog name ("✓ FRIDGE");
   peoplecheck pins the source line.
