@@ -2106,7 +2106,14 @@ function needTarget(s, p, need) {
 
 function autonomous(s, p) {
     if (p.faintT > 0 || p.use || p.path || p.goal) return
-    if (s.demo && !p.workedToday && !p.working && s.day % 2 === p.worksOn && s.hour >= WORK_START && s.hour < WORK_END - 1) {
+    // Scout round 38 (#11718): free will is the LOT's, not the demo's. These
+    // three branches ran only under `s.demo`, so a human run was the only kind
+    // where a resident moped: hunger and bladder drained to zero while the
+    // attract bot ate, toilet-ed and commuted on its own — the original's
+    // defining rule (a sim feeds itself; the hand steers) existed only in the
+    // demo. The hand still outranks everything: the guard above returns while a
+    // human order flies, and every order here stamps 'ai'.
+    if (!p.workedToday && !p.working && s.day % 2 === p.worksOn && s.hour >= WORK_START && s.hour < WORK_END - 1) {
         if (cmdWork(s, p)) return
     }
     // #2244: cooked beats snacking — while a plate is warm and this resident
@@ -2114,14 +2121,14 @@ function autonomous(s, p) {
     // need scan (the original prioritises a home-cooked meal over the fridge).
     // #2303: the eve chore lives BELOW the need scan (see autonomous) — here
     // only the table law outranks it, and the scan and the chat always do.
-    if (s.demo && s.meal && p.needs.hunger < 0.75 && p.mealTaken !== s.mealSerial) {
+    if (s.meal && p.needs.hunger < 0.75 && p.mealTaken !== s.mealSerial) {
         const tg = targetsOf(s, s.meal)
         const path = tg.length ? bfsPath(s, { r: p.r, c: p.c }, tg) : null
         if (path) { p.path = path; p.goal = { kind: 'use', it: s.meal }; p.owner = 'ai'; return }
     }
     let worst = null, wv = 1e9
     for (const n of NEEDS) if (p.needs[n] < wv) { wv = p.needs[n]; worst = n }
-    if (s.demo && worst && p.needs[worst] < 0.55) {
+    if (worst && p.needs[worst] < 0.55) {
         // #2203: urgency order, not lowest-only. Serve the lowest need that
         // HAS a target, then step up the list — when social is the bottom but
         // nobody is home to talk to, the stomach still gets its turn. (The cry
@@ -3521,6 +3528,12 @@ function applyHourAt(s, hh) {
     for (const p of s.people) {
         if (p.working) continue
         const sleeping = !!(p.use && p.use.def.sleep)
+        // scout 38 (#11718): a resident mid-use is not starving at the table —
+        // free will now walks them to the fridge on its own, and a 3-sim-hour
+        // errand used to drain the OTHER physical needs to red underneath the
+        // walk, so the lot still fainted. The use pays for itself; the hour it
+        // spends doing so drains nothing. Sleep keeps its own recovery law.
+        if (p.use && !sleeping) continue
         for (const n of NEEDS) {
             if (sleeping) {
                 if (n === 'energy') p.needs.energy = Math.min(1, p.needs.energy + 0.13)

@@ -155,6 +155,29 @@ const play = (seed, cap = 60 * 60 * 45) => {
     return g
 }
 
+// #11763 (scout 38 free will): the isolation bank. Free will now walks the
+// lot on its own errands, so a law measured on a moving lot must first retire
+// the movers: `stripNeeds` denies the self-serve targets (the need-scan finds
+// nothing to walk to), `retireCommute` kills the x8 work clock (the commute
+// branch runs in play now). Both recipes pass with AND without free will —
+// they pin the lot to the shape the law was grounded on, never the outcome.
+const SELF_SERVE = ['fridge', 'stove', 'toilet', 'shower', 'bed', 'canopy', 'tv', 'radio', 'book', 'phone', 'sofa', 'paper', 'meal']
+const stripNeeds = (g) => {
+    g.items = g.items.filter((it) => !SELF_SERVE.includes(it.id))
+    // the route delivers a NEW paper mid-run (updatePaper) and the bells cook
+    // a plate at the stove — strip silences the route too; the meal bell
+    // disables itself honestly once the kitchen is gone ("no kitchen, no
+    // cooked meal", updateMeals).
+    g.paperAfter = 99
+    return g
+}
+// #11763: parity too — newDay resets workedToday every dawn, so a multi-day
+// window (prowl, garbage cycle, BONDS crossings) would see the free-will
+// commute fire again and its pay move the till. worksOn = -1 never matches
+// day % 2: no commute, no pay, no x8 clock — the pre-free-will shape.
+const retireCommute = (g) => { g.people.forEach((p) => { p.workedToday = true; p.worksOn = -1 }); return g }
+const quietVisits = (g) => { g.visitAfter = 99; g.ivyAfter = 99; return g }   // no neighbour rings the bell — chat re-crossings belong to the BONDS laws, not the prompt laws
+
 section('BOOT')
 {
     const g = newRun(7)
@@ -946,9 +969,11 @@ section('WINNABLE (attract autopilot, several seeds)')
 // next refill (JAR_CAP, §90) has nothing left to buy — that dead money now
 // buys the wing ONE radio: charged to the jar, the till untouched, ONCE per
 // run, and a standing wing with no name yet gets one through the #2743 beat.
-// Measured on the WINNABLE tour: the refill lands before the win on seeds
-// 7/1234/20261023; seed 42 wins d2h19.8 (the refill only comes at dawn) and
-// seed 99 never completes the lot — honest absence, the #2240 pattern.
+// Measured on the WINNABLE tour, re-grounded by #11763: the decay pause kept
+// the demo bot fed, and the faster wings re-phased every economy — seeds
+// 7/1234 still ring the clause (refill lands before the win); 42 wins with
+// ONE wing (the clause never qualifies), 99 and 20261023 win without a
+// surplus refill after the second wing — honest absences, the #2240 pattern.
 section('#2752 (the jar buys the wing one radio)')
 {
     const fired = [], silent = []
@@ -974,15 +999,16 @@ section('#2752 (the jar buys the wing one radio)')
         if (toys) fired.push({ seed, toys, named, play, badge, done: g.done })
         else silent.push(seed)
     }
-    // #4499 re-ground: the starter shower keeps its §150 in the till, and the
-    // day-one shopping cascade re-phases. The surplus clause now rings on FOUR
-    // seeds (each: one radio, playroom named, badge through the win); seed
-    // 20261023 wins before the refill — ext=2, jar=0, §8 left, toys never fired.
+    // #11763 re-ground (was #4499): the starter shower keeps its §150 in the
+    // till, and the free-will decay pause re-phased the demo economy. The
+    // surplus clause rings on TWO seeds (each: one radio, playroom named,
+    // badge through the win); 42/99/20261023 never reach a surplus refill —
+    // ext=1 on 42, no post-wing refill on 99/20261023. Condition-honest.
     check('#2752 surplus seeds name a playroom in the demo — radio on the wing floor, beat at the doorstep, badge through the win, and the run still wins',
-        fired.length === 4 && fired.every((f) => f.toys === 1 && f.named && f.play && f.badge && f.done === 'win'),
+        fired.length === 2 && fired.every((f) => f.toys === 1 && f.named && f.play && f.badge && f.done === 'win'),
         JSON.stringify(fired))
-    check('#2752 the clause stays silent where the economy says so — seed 20261023 wins before the refill (#4499 re-phase)',
-        silent.length === 1 && silent.includes(20261023), JSON.stringify(silent))
+    check('#2752 the clause stays silent where the economy says so — 42/99/20261023 never reach a surplus refill (#11763 re-phase)',
+        silent.length === 3 && silent.includes(42) && silent.includes(99) && silent.includes(20261023), JSON.stringify(silent))
     check('#2752 the clause pays from the fund only — till byte-still on a buy tick, and the jar drops by exactly one radio', tillHonored && jarHonored)
     {
         const g7 = newRun(7)
@@ -1411,6 +1437,12 @@ section('SPATS (#2070): quarrels, cold war, make-up')
         const [a, b] = g.people
         a.r = 3; a.c = 3; a.path = null
         b.r = 3; b.c = 4; b.path = null
+        // #11763 (scout 38 free will): "idle" now means idle — free will can
+        // hand a resident an errand mid-window (the day's paper arrives DURING
+        // the run and the fun-scan walks the pair to the step; a use in flight
+        // pauses decay, banks content and holds the make-up law out of the
+        // ring). Park clears the whole errand state, as its name always meant.
+        for (const p of [a, b]) { p.use = null; p.goal = null; p.working = false; p.faintT = 0 }
         for (const n of NEEDS) {
             if (lvA !== null) a.needs[n] = lvA
             if (lvB !== null) b.needs[n] = lvB
@@ -1550,6 +1582,13 @@ section('TELL & FADE (#2076): sprite tell timer, neglect demotes loudly')
         const [a, b] = g.people
         a.r = 3; a.c = 3; a.path = null
         b.r = 3; b.c = 4; b.path = null
+        // #11763 (scout 38 free will): the fade laws measure one hour of a
+        // quiet lot — free will's errands and the x8 commute clock re-phase
+        // the window (a seeded commute doubled the fade under g11). Park
+        // clears the errand state and retires the movers, as the section's
+        // isolation always meant.
+        for (const p of [a, b]) { p.use = null; p.goal = null; p.working = false; p.faintT = 0; p.workedToday = true }
+        stripNeeds(g)
         for (const n of NEEDS) {
             if (lvA !== null) a.needs[n] = lvA
             if (lvB !== null) b.needs[n] = lvB
@@ -1687,6 +1726,11 @@ section('COURT')
 
     // the economy law: one command per CMD_CD window, however frantic the thumb
     const g6 = pair(newRun(43))
+    // #11763 (scout 38 free will): the cooldown law counts windows on the x1
+    // clock — a free-will commute ran the 25 s at x8 (40 h: faints, workers)
+    // and half the windows answered null. Retire the movers; the thumb is the
+    // only variable under test.
+    stripNeeds(g6); retireCommute(g6); quietVisits(g6)
     let landed = 0
     for (let i = 0; i < Math.round(25 / DT); i++) {
         const r = court(g6, 'coo'); if (r) landed++
@@ -1887,6 +1931,14 @@ section('GO-SAY (#2683)')   // choose WHICH two share the ring — a far tap wal
         g.people[1].r = 6; g.people[1].c = 6
         g.people[0].path = null; g.people[1].path = null
         g.people[0].goal = null; g.people[1].goal = null
+        // #11763 (scout 38 free will): the commute branch now runs in play, and
+        // the x8 work clock (advance: anyWork ? 8 : 1) races the hour past 19:00
+        // inside these short budgets — Fern leaves and the lot re-phases under a
+        // law that was grounded on the x1 clock. Retire the commute so every
+        // far-tap scenario keeps its grounding; the laws under test (promise,
+        // court, chase) never needed the work clock.
+        g.people[0].workedToday = true
+        g.people[1].workedToday = true
         g.cmdCd = 0; g.holdT = -1; g.courtPick = null; g.grudge = 0; g.spatCd = 0
         g.visitor = { name: 'Fern', r: fr, c: fc, x: tileX(fc) + TILE / 2, y: tileY(fr) + TILE / 2, path: null, state: 'hang', t: 5, hue: '#4fae5f', face: 1, walkPhase: 0, chatT: 0, hangUntil: 9999, metCat: false }
         return g
@@ -1953,8 +2005,12 @@ section('GO-SAY (#2683)')   // choose WHICH two share the ring — a far tap wal
     cmdGoSay(g4, g4.people[0], 'fern')
     g4.visitor.state = 'leaving'
     const evs4 = runPin(g4, Math.round(30 / DT))
+    // #11763 (scout 38 free will): the promise left with her — asserted on the
+    // GOSAY goal, not on goal-lessness. After the fold, free will legitimately
+    // hands the resident its own errand; that is the new lot law, not this one.
     check('an ear that starts to leave takes the promise with her — lost, unpaid',
-        evs4.some((e) => e.t === 'go-say' && e.stage === 'lost') && g4.people[0].goal === null && g4.rel.fern === 0
+        evs4.some((e) => e.t === 'go-say' && e.stage === 'lost')
+        && !(g4.people[0].goal && g4.people[0].goal.kind === 'gosay') && g4.rel.fern === 0
         && !evs4.some((e) => e.t === 'coo'))
 
     // #2697 tail 1: the face-and-breath. Park the errand in-ring with the ear and
@@ -2023,7 +2079,10 @@ section('GO-SAY (#2683)')   // choose WHICH two share the ring — a far tap wal
         g6.people[0].r = 12; g6.people[0].c = 5; g6.people[0].path = null   // Fern keeps slipping — the walker never closes
         advance(g6, DT)
         evs6.push(...drain(g6))
-        if (g6.people[0].goal) { triesSeen = Math.max(triesSeen, g6.people[0].goal.tries); if (g6.people[0].path && g6.people[0].path.length) repathed = true }
+        // #11763: count the chase on the GOSAY goal only — after the errand
+        // folds, free will hands the resident a use goal (no .tries), and
+        // reading it here poisoned the counter with NaN.
+        if (g6.people[0].goal && g6.people[0].goal.kind === 'gosay') { triesSeen = Math.max(triesSeen, g6.people[0].goal.tries); if (g6.people[0].path && g6.people[0].path.length) repathed = true }
     }
     check('a slipping target is chased with fresh paths — and the chase is bounded',
         repathed && triesSeen === GO_SAY_CHASE && g6.people[0].goal === null
@@ -2134,7 +2193,12 @@ section('SECOND VISITOR')   // #2143 — Ivy, the market neighbour
 
     // Gift economy: FRIENDS feeds the household, FAMILY adds honey-money.
     const giftRun = (relIvy) => {
-        const s = newRun(17); s.visitAfter = 99; s.ivyAfter = 12; s.ivyGap = 0; s.hour = 12; s.rel.ivy = relIvy
+        // #11763 (scout 38 free will): the basket law proves NOTHING was fed —
+        // the free-will commute paid the till (+100 broke the money clause) and
+        // the kitchen's bells cooked plates that lifted hunger above its start
+        // (the "stays at the market" clause). Retire the commute, strip the
+        // kitchen: the only food that may land in this window is Ivy's own.
+        const s = stripNeeds(retireCommute(newRun(17))); s.visitAfter = 99; s.ivyAfter = 12; s.ivyGap = 0; s.hour = 12; s.rel.ivy = relIvy
         const hun0 = s.people.map((p) => p.needs.hunger); const money0 = s.money; const cont0 = s.content
         let paid = null
         for (let i = 0; i < 60 * 20 && !paid; i++) { s.people.forEach((p) => { p.path = null }); advance(s, DT); paid = drain(s).find((e) => e.t === 'gift') || null }
@@ -3754,7 +3818,11 @@ section('PAPER ROUTE (#2238): hourly news, one a day, tap to read')
     // faints by ~16:00 and `done` then stands the clock, which would end the
     // test before midnight, not the route.)
     const keepAlive = (g) => { if (!g.done) for (const p of g.people) for (const n of NEEDS) p.needs[n] = Math.max(p.needs[n], 0.9) }
-    const s2 = newRun(7)
+    // #11763 (scout 38 free will): the evening window is tick-counted on the x1
+    // clock — a free-will commute ran it at x8 and midnight landed inside the
+    // loop (the check then read day 2 at 0.0h, never the evening). Retire the
+    // commute; the route itself is the subject, so the lot is NOT stripped.
+    const s2 = retireCommute(newRun(7))
     for (let i = 0; i < 60 * 60 && !s2.paper; i++) { drain(s2); advance(s2, DT) }
     const uid1 = s2.paper && s2.paper.uid
     for (let i = 0; i < 60 * 60 && s2.day === 1; i++) { if (i % 300 === 0) keepAlive(s2); drain(s2); advance(s2, DT) }
@@ -3852,7 +3920,11 @@ section('MEAL BELLS (#2244): three bells, one helping each, the table pays socia
     })())
 
     // breakfast lands beside the starter kitchen (fridge at 2,9)
-    const s1 = newRun(7)
+    // #11763 (scout 38 free will): Otto's free-will commute put him AT WORK
+    // when the lunch bell rang — cmdUse refuses a worker, the helping never
+    // landed and the stamp law was never tested. Retire the commute; the bells
+    // are hour-scheduled and ring the same at x1.
+    const s1 = retireCommute(newRun(7))
     let mealEv = null
     for (let i = 0; i < 60 * 60 && !s1.meal; i++) { advance(s1, DT); const e = drain(s1); if (!mealEv) mealEv = e.find((x) => x.t === 'meal') }
     check('the breakfast bell rings and a plate lands beside the kitchen',
@@ -4110,8 +4182,11 @@ section('FIRST PASS (#2253) — grace, amber prompts, order ping')
 
     // DAY1_GRACE: the learning day decays half pace — day 1 is a tutorial,
     // not the 2-minute starvation race a cold player lost in the report.
+    // #11763 (scout 38 free will): the decay laws measure a lot that minds
+    // its own business — strip the self-serve targets, retire the commute
+    // (the x8 clock re-phases the window), quiet the visitors and the route.
     const hrs = (g, sec) => { for (let i = 0; i < Math.round(sec / DT) && !g.done; i++) { advance(g, DT); drain(g) } }
-    const g1 = newRun(5), g2 = newRun(5)
+    const g1 = stripNeeds(retireCommute(quietVisits(newRun(5)))), g2 = stripNeeds(retireCommute(quietVisits(newRun(5))))
     g2.day = 2
     const h0 = g1.people[0].needs.hunger
     hrs(g1, 20); hrs(g2, 20)
@@ -4121,7 +4196,7 @@ section('FIRST PASS (#2253) — grace, amber prompts, order ping')
         dropD1 > 0 && Math.abs(dropD1 * 2 - dropD2) < 0.005,
         `d1=${dropD1.toFixed(3)} d2=${dropD2.toFixed(3)}`)
     {
-        const g1b = newRun(5), g2b = newRun(5); g2b.day = 2
+        const g1b = stripNeeds(retireCommute(quietVisits(newRun(5)))), g2b = stripNeeds(retireCommute(quietVisits(newRun(5)))); g2b.day = 2
         const hb = g1b.people[0].needs.hunger
         hrs(g1b, 20); hrs(g2b, 20)
         check('day-2 drop is exactly double the day-1 drop',
@@ -4129,7 +4204,7 @@ section('FIRST PASS (#2253) — grace, amber prompts, order ping')
         // the window closes at noon — the afternoon and the x8 work clock
         // run on the normal law (a whole-day halving re-phases the bot's day
         // and stranded seed 20261023's wish; found by the WINNABLE gate)
-        const gw = newRun(5); gw.hour = 12.01
+        const gw = stripNeeds(retireCommute(quietVisits(newRun(5)))); gw.hour = 12.01
         const hw = gw.people[0].needs.hunger
         hrs(gw, 20)
         check('the grace ends at noon — afternoon day 1 decays full pace',
@@ -4137,7 +4212,7 @@ section('FIRST PASS (#2253) — grace, amber prompts, order ping')
     }
 
     // amber crosses BEFORE red, one-shot per crossing, and names the fix
-    const ga = newRun(9)
+    const ga = stripNeeds(retireCommute(quietVisits(newRun(9))))
     const amberEv = [], redEv = []
     for (let i = 0; i < 60 * 60 * 4 && !ga.done; i++) {
         advance(ga, DT); const e = drain(ga)
@@ -4483,7 +4558,12 @@ section('GARBAGE DAY (#2303): the eve sets out, dawn resolves, a miss is honest'
 
     // the eve law: one announcement, a seeded dawn hour, order only in-window
     const keepAlive = (g) => { for (const q of g.people) { q.faintT = 0; q.needs.hunger = Math.max(q.needs.hunger, 0.8); q.needs.energy = Math.max(q.needs.energy, 0.8); q.needs.bladder = Math.max(q.needs.bladder, 0.8) } }   // the household being alive is not what these gates test
-    const s1 = newRun(32)
+    // #11763 (scout 38 free will): the garbage cycle is a multi-day law — free
+    // will's errands banked satisfaction content until the run WON mid-window
+    // (content 80 at day-4 22:44) and `done` stood the clock before the next
+    // eve could arm. Strip the lot and retire the commute: the quiet household
+    // the cycle was grounded on.
+    const s1 = stripNeeds(retireCommute(newRun(32)))
     s1.day = 2
     let eveEv = null
     for (let i = 0; i < 60 * 60 && !eveEv; i++) { advance(s1, DT); keepAlive(s1); eveEv = drain(s1).find((x) => x.t === 'bin-eve') || null }
@@ -4527,7 +4607,7 @@ section('GARBAGE DAY (#2303): the eve sets out, dawn resolves, a miss is honest'
     })())
 
     // the honest skip: a forgotten set-out costs the whole cycle
-    const s2 = newRun(33)
+    const s2 = stripNeeds(retireCommute(newRun(33)))   // #11763: same isolation as s1 — the miss is measured across days, and a free-will win would freeze the roster mid-cycle
     let skipEv = null, colBefore = null
     for (let i = 0; i < 60 * 60 * 5 && !skipEv; i++) {
         advance(s2, DT); keepAlive(s2); const ev = drain(s2)
@@ -4876,6 +4956,10 @@ section('SNEAK IN THE NIGHT (#2520): odd nights the ornaments are at risk, and t
 
     // the answer: a placed alarm turns him at the gate post — foot never lands
     const s4 = newRun(45)
+    // #11763 (scout 38 free will): the alarm law watches the gate on a quiet
+    // lot — retire the commute (its pay moves the till the check holds still)
+    // and strip the lot (an errand win would freeze the clock before 23:00).
+    stripNeeds(s4); retireCommute(s4); quietVisits(s4)
     s4.items.push({ uid: 900, id: 'alarm', r: 2, c: 2 })
     let scare = null, moneyBefore = s4.money, ever = false
     while (!scare && s4.day <= 1 && n++ < 60 * 60 * 20) {
@@ -4962,6 +5046,12 @@ section('EVEN-NIGHT PROWL (#2532): even 23:00s the flap opens, midnight calls he
     // the organic due night: quiet day 1 (odd), slip-out day 2 (even), the walk
     // moves her own feet, midnight calls her in on the same night she started
     const s1 = newRun(42)
+    // #11763 (scout 38 free will): the prowl laws measure the cat, not the
+    // household's economy — retire the commute (its pay moves the till the
+    // "never pennies" check holds byte-still) and strip the lot (errand and
+    // meal content would race the run to WIN_CONTENT and freeze the clock
+    // before the parity nights land).
+    stripNeeds(s1); retireCommute(s1); quietVisits(s1)
     check('the counter sells Miso to the nightly lot', adoptPet(s1) === true && !!s1.pet)
     const money1 = s1.money
     let out1 = null, home1 = null, lost1 = 0, n1 = 0, outCell = null, funAtOut = null, moved1 = false, dayAtOut = 0, outHour = 0
@@ -4985,6 +5075,10 @@ section('EVEN-NIGHT PROWL (#2532): even 23:00s the flap opens, midnight calls he
     // a sneak-in and a prowl-out never land on the same dark
     const s2 = newRun(43)
     adoptPet(s2)
+    // #11763 (scout 38 free will): same isolation as s1 — the parity nights
+    // only land if the clock still runs at day 4 (an errand-content win froze
+    // it at day 3 and the d4 marks never formed).
+    stripNeeds(s2); retireCommute(s2); quietVisits(s2)
     const pMarks = {}, sMarks = {}
     let k2 = 0
     while (s2.day <= 4 && k2++ < 60 * 60 * 15) {
@@ -5421,7 +5515,7 @@ section('HYGIENE (#4499): the sixth motive — slow-burn, non-lethal, the lot sh
     // starved sim freezes the clock (done) mid-window. Hygiene goes untouched.
     // day window: 07:00 → 15:00 = 8 full-rate hours.
     {
-        const g = newRun(7)
+        const g = stripNeeds(retireCommute(newRun(7)))
         g.demo = false; g.day = 5
         const h0 = g.people[0].needs.hygiene
         for (let i = 0; i < Math.round(8 * HOUR_SEC / (1 / 60)); i++) {
@@ -5434,7 +5528,7 @@ section('HYGIENE (#4499): the sixth motive — slow-burn, non-lethal, the lot sh
     // night window: 23:00 → 03:00 = 4 halved hours (and the day rolls at 00:00
     // with hygiene untouched, so it crosses midnight cleanly).
     {
-        const g = newRun(7)
+        const g = stripNeeds(retireCommute(newRun(7)))
         g.demo = false; g.day = 5; g.hour = 23
         const h0 = g.people[0].needs.hygiene
         for (let i = 0; i < Math.round(4 * HOUR_SEC / (1 / 60)); i++) {

@@ -1457,23 +1457,25 @@ re-pointed at bladder each turn the new laws red; restore.
 
 ## Honest gaps (filed to QA #…)
 
-- **OPEN (scout round 38, #11718): free will lives only in the attract — a
-  human run's residents never feed, toilet or commute themselves, and an idle
-  lot faints by evening.** Probed on seed 11, no commands after the first
-  fridge errand: by day-1 18:2 both residents are down with hunger 0 /
-  bladder 0 / fun 0 and the money never moved (nobody worked a day), while the
-  attract bot plays a self-sufficient life on the same seed. The original
-  (The Sims, Maxis 2000) defines its free will as motives self-served — the
-  hand steers, it does not babysit. Here `autonomous()`'s meal-priority,
-  urgency need-scan and work-commute branches all sit behind `s.demo`, so the
-  demo is the only run where the lot minds itself. Designed fix (checkpointed
-  on #11718, not shipped): un-gate the three branches for play, and pause
-  physical decay while a resident is mid-use — a 3-sim-hour fridge errand used
-  to drain the OTHER physical needs to red underneath the walk. What blocked
-  the ship this round: un-gating flips ~7 peoplecheck gates whose scenarios no
-  longer isolate their law (footfall silence, thaw reach, court-cooldown reach,
-  the slip-chase setup) plus the #2752 win-seed re-phase — each needs
-  re-grounding, a session's work of its own.
+- **CLOSED by #11763 — free will now lives in every run** (scout round 38,
+  #11718's designed fix). `autonomous()`'s meal-priority, urgency need-scan
+  and work-commute branches no longer sit behind `s.demo`, and `applyHourAt`
+  pauses physical decay while a resident is mid-use — a 3-sim-hour fridge
+  errand no longer drains the OTHER physical needs to red underneath the
+  walk. The hand still outranks everything (the guard returns while a human
+  order flies), and the bin chore stays demo-only by design (#2303's eve law
+  is the attract's). Re-probed on seed 11 with no commands after start: Mira
+  serves her own breakfast, Otto commutes on his own hours (the idle-stroll
+  roll can push the 8:00 departure a couple of hours late), the x8 work clock
+  runs, the shift pay lands, the toilet cycle completes — zero page errors.
+  What shipped with it: peoplecheck's isolation bank (`stripNeeds` /
+  `retireCommute` / `quietVisits`) re-grounds every law measured on a lot
+  free will now moves — gift basket, paper step, meal bells, garbage cycle,
+  sneak alarm, even-night prowl, hygiene windows, BONDS crossings — plus the
+  #2752 WINNABLE roster: the decay pause kept the demo bot fed and the
+  faster wings re-phased the economy, so seeds 7/1234 ring the surplus
+  clause while 42 (wins with ONE wing), 99 and 20261023 never reach a
+  surplus refill — condition-honest silences, no threshold bumps.
 - **CLOSED by #11718 — the tap-order toast never named the object** (scout-38
   toast PR #11722). Every tap confirmation read "✓ OBJECT" — the #2253 line read
   `it.name` off the placed item instance, which carries no name field (the
