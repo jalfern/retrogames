@@ -1406,7 +1406,7 @@ export default function ShortOrderShout() {
                 }
             } else {
                 legend = ['1', '2', '3', '4'].slice(0, g.seats).map((n, i) => `P${n}${i === 0 ? ' YOU' : partnerHumanRef.current && i === 1 && screenRef.current === 'play' ? ' YOU' : ' CPU'}`).join(' ')
-                ctx.fillText(IS_TOUCH ? 'PAD MOVE  A TAKE  B TOSS' : 'ARROWS MOVE SPACE TAKE B TOSS V RADIO', 150, CANVAS_H - 3)
+                ctx.fillText(IS_TOUCH ? 'PAD MOVE  FACE TAKE  FACE TOSS' : 'ARROWS MOVE SPACE TAKE B TOSS V RADIO', 150, CANVAS_H - 3)
                 // #2079 the radio exists solo too: the same MIC/VOX chips and
                 // ON-AIR light ride the offline strip (tap the mic on a phone,
                 // hold V on a keyboard), so a solo cook can key up and the
