@@ -95,6 +95,7 @@
     "pickcheck": "node scripts/pickcheck.mjs",
     "pickrush-export": "node scripts/pickrush-export.mjs",
     "tidycheck": "node scripts/tidycheck.mjs",
+    "pinballdigitscheck": "node scripts/pinballdigitscheck.mjs",
     "pinballcheck": "node scripts/pinballcheck.mjs",
     "pinballplay": "node scripts/pinballplay.mjs",
     "pinballsmith": "node scripts/pinballsmith.mjs",
