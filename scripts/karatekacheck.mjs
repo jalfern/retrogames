@@ -122,6 +122,38 @@ function strikeOnce(move, dx, range) {
     r.check('the last swing drops him — end reason hurt, phase lost', gs.end && gs.end.reason === 'hurt' && gs.player.hp === 0, `end=${JSON.stringify(gs.end)}`)
 }
 
+// ---- bodies are bodies (#12031 scout round 1) ----------------------------
+{
+    // The spacing law, literal: two living fighters never close within 16px,
+    // and the simplest player input in the game — hold right — must not be
+    // able to phase Akira through the enforcer (it could, and the two gis
+    // rendered as one fused mass on a bridge with the fall on both sides).
+    const gs = makeGame()
+    toPlay(gs)
+    let minD = Infinity
+    let crossed = false
+    for (let t = 0; t < 240 && gs.phase === 'play'; t++) {
+        step(gs, { right: true })
+        const d = Math.abs(gs.enemy.x - gs.player.x)
+        if (d < minD) minD = d
+        if (gs.player.x > gs.enemy.x) crossed = true
+    }
+    r.check('the enforcer is a body — holding right never crosses him', !crossed, `crossed=${crossed} pX=${gs.player.x.toFixed(1)} eX=${gs.enemy.x.toFixed(1)}`)
+    r.check('the fighters keep 16px of air between living bodies', minD >= 16 - 1e-9, `minD=${minD.toFixed(2)}`)
+}
+{
+    // A downed enforcer is NOT a wall: the win walk must step over the body
+    // and reach the far ledge (the clamp skips downed states on purpose).
+    const gs = makeGame()
+    toPlay(gs)
+    gs.enemy.hp = 0
+    gs.enemy.state = 'downed'
+    gs.enemy.x = 200
+    gs.player.x = 190
+    for (let t = 0; t < 200 && gs.phase === 'play'; t++) step(gs, { right: true })
+    r.check('a downed body does not block the win walk', gs.phase === 'won' || gs.player.x > 200, `phase=${gs.phase} pX=${gs.player.x.toFixed(1)}`)
+}
+
 // ---- the autopilot: the win, the ledger, determinism -------------------
 function autopilot(maxTicks = 60 * 60) {
     const gs = makeGame()

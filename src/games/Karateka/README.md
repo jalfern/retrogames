@@ -47,13 +47,49 @@ it in Node.
 - **No original assets.** The 1984 art is never copied; every sprite, glyph,
   palette and sound is ours.
 
+## Honest gaps
+
+Scout round 1 (#12031, slot d, 2026-12-27) played the stage as a player would:
+attract over the live demo (tick advances, copy cycles), a naive first-timer
+run on real keys (walked right, mashed punch, died to the enforcer at tick
+211), a skilled run (blocked the telegraphed swing, punched the recover, KO at
+tick 211, won at the far ledge at tick 330 with 1400 and zero damage taken),
+and the phone at 390x844 with CDP touch (D-PAD walk, hold-down guard, A/B/C
+taps at finger speed — all three attacks land). What a player would notice is
+missing or wrong:
+
+- **SHIPPED (#12031) — the enforcer was not a body.** Holding right, the
+  simplest input in the game, phased Akira straight through the enforcer
+  (measured minDist 1.3px in the tab) and the two gis rendered as one fused
+  mass on a bridge with the fall on both sides. Fixed with `MIN_SEP = 16`:
+  a living enforcer is a wall, a downed one is not (the win walk steps over
+  the body to the ledge). Two karatekacheck pins, fail-once proved both ways.
+- The SFX table's `banner` and `lose` voices never sound: the stage opens in
+  silence (no rising tone over THE COLLAPSING BRIDGE) and the duel ends in
+  silence after the fatal thud (no death dirge under the over card). The table
+  defines both and karatekacheck pins them; index.jsx never plays them. ART.md
+  rule 4 wants a sound on every action, death included.
+- The over card promises "TAP / PRESS ANY KEY" but any key except Enter / R /
+  Space drops to the attract screen instead of running it back — a player
+  reaching for a quick rematch lands two presses away from one.
+- A KO'd enforcer left behind hovers over the collapsed gap if the player
+  lingers after the KO: the gap keeps crumbling under the body and the body
+  never falls with the bridge (reachable by standing still ~6 s post-KO).
+
+Ruled out by play, not filed: the swing chain against a player who never
+lands a hit (turtling cannot win — the bridge eats you — and an engaging
+player never sees it); the 9-tick telegraph (readable: block-on-sight won the
+skilled run untouched); the phone pad (D-PAD + THROW/KICK/PUNCH all work at
+finger speed, no canvas overlap); the attract (live demo, cycling copy).
+
 ## Harness
 
-`node scripts/karatekacheck.mjs` — 58 checks: literal rules (facts, not the
+`node scripts/karatekacheck.mjs` — 56 checks: literal rules (facts, not the
 sim's own constants), duel behavior, block/hurt discipline, fall/loss, the
-autopilot win (366 ticks, 1400 score, hash-stable), the sound table, attract
-copy audit, the 5x5 font and headless `paintWorld`/`paintHud`, plus the 4
-mutant proofs (`--mutate`: gap rate, enforcer hp, goal, gate bonus).
+body-separation pins (#12031), the autopilot win (366 ticks, 1400 score,
+hash-stable), the sound table, attract copy audit, the 5x5 font and headless
+`paintWorld`/`paintHud`, plus the 4 mutant proofs (`--mutate`: gap rate,
+enforcer hp, goal, gate bonus).
 
 ## Known-followups (honest gaps, not apologies)
 

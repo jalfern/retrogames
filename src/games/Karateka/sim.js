@@ -25,6 +25,12 @@ export const ENEMY_X0 = 190
 export const GOAL_X = 292
 export const BRIDGE_X = 12
 export const MOVE_SPEED = 1.4
+// Bodies are bodies (#12031 scout round 1): a living enforcer is a wall, not
+// a doorway. Without this the simplest player input — hold right — phased
+// Akira through the duel and the two gis rendered as one fused mass on a
+// bridge narrow enough that the fall is on both sides. A downed enforcer is
+// NOT a wall: the win walk steps over the body to the far ledge.
+export const MIN_SEP = 16
 
 export const BANNER_TICKS = 60
 export const GAP_START = BRIDGE_X - 18
@@ -169,7 +175,13 @@ export function step(gs, input = {}) {
         } else {
             const moving = input.left || input.right
             if (moving) {
-                p.x += (input.right ? 1 : -1) * MOVE_SPEED
+                let nx = p.x + (input.right ? 1 : -1) * MOVE_SPEED
+                // the duel's spacing law: never walk into (or through) a living
+                // body — stop at MIN_SEP from its centre instead (#12031)
+                if (e.state !== 'downed' && Math.abs(nx - e.x) < MIN_SEP) {
+                    nx = e.x + (nx >= e.x ? MIN_SEP : -MIN_SEP)
+                }
+                p.x = nx
                 p.face = input.right ? 1 : -1
                 p.state = 'walk'
                 p.anim = (p.anim + 1) % 8
