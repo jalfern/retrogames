@@ -886,6 +886,20 @@ check('contract state ticks', f0.tick > 0 && typeof f0.score === 'number', `tick
         if (s.tick - t0Rest > 400) break   // ~7 world seconds to find a rest beat
         await wait(40)
     }
+    // #11832: the rest beat's hour race (×8 chore speed, ~10 sim hours) can
+    // cross the day's natural pass hour — a natural stop rings itself onto the
+    // street mid-leg and its parked body + cone sit ON the mint band before the
+    // baseline is read (fix-4: base 1268 = the natural truck, and the rig's own
+    // ring parked at the same free-will cone column, so peak never rose). Wait
+    // the street clean first; the rig's ring then retires today's stop and
+    // stamps the day, so no natural pass can contaminate the leg after it.
+    const t0Clear = (await st()).tick
+    for (let i = 0; i < 600; i++) {
+        const s = await st()
+        if (s.truckView.phase === 'off' && s.cone === null) break
+        if (s.tick - t0Clear > 1200) break   // 20 world seconds — the natural stop's full life
+        await wait(25)
+    }
     const mint0 = await mintBand()
     await page.evaluate(() => { window.__homebodyTest.money(500); window.__homebodyTest.ringTruck() })
     // #11832: the IN watch ends on the ending decision — parked (idle window:
