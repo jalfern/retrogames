@@ -1372,7 +1372,11 @@ const MarbleMadnessGame = () => {
                                 ⌸ 2P (KEYS)
                             </button>
                         </div>
-                        <p data-attract-hint className="text-center font-mono text-[11px] tracking-widest text-emerald-300/90">{WATCH_ATTRACT_HINT}</p>
+                        {/* #12065 — the hint rides a fixed y while the diorama's lit
+                            checker band sweeps behind it; emerald-on-lit-tiles read
+                            ~1.5:1. Dark backing pill (the decline chip's pattern):
+                            legible over whatever the course draws under it. */}
+                        <p data-attract-hint className="text-center font-mono text-[11px] tracking-widest text-emerald-300/90 bg-black/80 border border-emerald-500/40 rounded-full px-3 py-1 shadow-lg">{WATCH_ATTRACT_HINT}</p>
                     </div>
                 )}
                 {paused && <PauseOverlay game={GAMES.find(g => g.label === 'MARBLE MADNESS')} onResume={handleResume} />}
