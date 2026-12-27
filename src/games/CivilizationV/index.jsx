@@ -21,7 +21,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import * as THREE from 'three'
-import { CFG, T, newGame, step, stateHash, canFound, CIVS, findPath, hexDist, UNIT, BARB, atWar, neighbors, reachTiles, TECH, TECH_IDS, ERAS, hasTech, availableTechs, grantTech, IMP, IMP_IDS, RES, RES_IDS, canImprove, connectedResources, resRevealed, POLICY, POLICY_IDS, BRANCHES, happinessOf, hasPolicy, canAdopt, WONDER, WONDER_IDS, GP, GP_TYPES, canBuildWonder, gpReady, gpThreshold, gpCost, canRecruit, canUseGP, canDeclareWar, canMakePeace, canTrade, canGift, csInfo, CS_IDS, coastalCityOf, canEmbark, canLand, hullSupplied, suppliedSea, workedTileYield, workedYieldMap, canQueue, queueDeny, bldKind, bldDeny, BUILDINGS, BUILDING_IDS, BLD_PREFIX, arkKind, ARK_PARTS, arkPartsOf, arkPartsDone, eraCurve, cultureBeats, eraCrossNote, eraBoughtInfo } from './sim.js'
+import { CFG, T, newGame, step, stateHash, canFound, CIVS, findPath, hexDist, UNIT, BARB, atWar, neighbors, reachTiles, TECH, TECH_IDS, ERAS, hasTech, availableTechs, grantTech, IMP, IMP_IDS, RES, RES_IDS, canImprove, connectedResources, resRevealed, POLICY, POLICY_IDS, BRANCHES, happinessOf, hasPolicy, canAdopt, WONDER, WONDER_IDS, GP, GP_TYPES, canBuildWonder, gpReady, gpThreshold, gpCost, canRecruit, canUseGP, canDeclareWar, canMakePeace, canTrade, canGift, csInfo, applyKneelChoice, CS_IDS, coastalCityOf, canEmbark, canLand, hullSupplied, suppliedSea, workedTileYield, workedYieldMap, canQueue, queueDeny, bldKind, bldDeny, BUILDINGS, BUILDING_IDS, BLD_PREFIX, arkKind, ARK_PARTS, arkPartsOf, arkPartsDone, eraCurve, cultureBeats, eraCrossNote, eraBoughtInfo } from './sim.js'
 import { decide, RESEARCH_ORDER } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -53,6 +53,7 @@ const CivilizationVGame = () => {
     const [paused, setPaused] = useState(false)
     const [end, setEnd] = useState(null)
     const [helpOpen, setHelpOpen] = useState(false)
+    const [kneelChoice, setKneelChoice] = useState(null)   // #11765: the sword's choice at a kneeling realm
     const helpOpenRef = useRef(false)
     const [panel, setPanel] = useState(null)
     const [panelOpen, setPanelOpen] = useState(false)
@@ -191,7 +192,15 @@ const CivilizationVGame = () => {
                     say(e.civ === 0 ? `${gs.cities[e.city].name.toUpperCase()} CAPTURED!` : `${gs.cities[e.city].name.toUpperCase()} HAS FALLEN!`)
                 }
                 else if (e.type === 'civDead') { say(`${CIVS[e.civ].name} IS NO MORE`); audioController.playDeath() }
-                else if (e.type === 'civFall') { say(e.vassal ? `${CIVS[e.civ].name} SUBMITS — ${CIVS[e.by].name.toUpperCase()} HOLDS ${e.capital.toUpperCase()}, THE REALM KNEELS (TRIBUTE PAYS)` : `${CIVS[e.civ].name} LOSES ${e.capital.toUpperCase()} — THE PALACE MOVES ON`); audioController.playSweep(190, 70, 0.6, 'sawtooth', 0.12) }
+                else if (e.type === 'civFall') { say(e.annexed ? `${CIVS[e.civ].name} IS ANNEXED — ${CIVS[e.by].name.toUpperCase()} TAKES ${e.cities} CITIES AND THE TREASURY (UNREST FOLLOWS)` : e.vassal ? `${CIVS[e.civ].name} SUBMITS — ${CIVS[e.by].name.toUpperCase()} HOLDS ${e.capital.toUpperCase()}, THE REALM KNEELS (TRIBUTE PAYS)` : `${CIVS[e.civ].name} LOSES ${e.capital.toUpperCase()} — THE PALACE MOVES ON`); audioController.playSweep(190, 70, 0.6, 'sawtooth', 0.12) }
+                else if (e.type === 'kneel') {
+                    // #11765: the throne has fallen — the fate of the realm hangs on the sword.
+                    say(`${CIVS[e.civ].name.toUpperCase()} KNEELS — ${e.casus.toUpperCase()}`)
+                    audioController.playSweep(240, 120, 0.5, 'sawtooth', 0.09)
+                    if (e.by === 0 && screenRef.current === 'play') setKneelChoice({ civ: e.civ, name: CIVS[e.civ].name, capital: e.capital, casus: e.casus })
+                }
+                else if (e.type === 'liberated') { say(`${CIVS[e.civ].name.toUpperCase()} WALKS FREE — ${CIVS[e.by].name.toUpperCase()} PAYS ${e.gold} GOLD AND GAINS A FRIEND`); audioController.playSweep(330, 660, 0.45, 'triangle', 0.08) }
+                else if (e.type === 'rebel') { say(`${e.name.toUpperCase()} RISES — AN ANNEXED PROVINCE DEFECTS TO ${CIVS[e.to].name.toUpperCase()}`); shake.v = 5; audioController.playSweep(150, 90, 0.5, 'square', 0.09) }
                 else if (e.type === 'palace') { say(`${CIVS[e.civ].name} DECLARES ${e.name.toUpperCase()} THE NEW SEAT`); audioController.playSweep(360, 520, 0.35, 'triangle', 0.07) }
                 else if (e.type === 'tribute') {
                     if (e.to === 0) { say(`TRIBUTE ARRIVES — ${CIVS[e.civ].name} sends ${e.gold} gold`); audioController.playTone(880, 0.12, 'triangle', 0.07) }
@@ -389,6 +398,15 @@ const CivilizationVGame = () => {
 
         let demoSc = 0, attractN = 0
         const doSim = (inp) => { step(gs, inp); handleEvents(gs.events.splice(0)); if (gs.end && screenRef.current === 'play') finish(gs.end === 'win') }
+        // #11765 — the sword's choice: speak the fate of a kneeling realm and
+        // let the fresh events (civFall / liberated / annex) toast immediately.
+        const chooseKneel = (fate) => {
+            const kc = kneelChoice
+            setKneelChoice(null)
+            if (!kc || gs.end) return
+            applyKneelChoice(gs, kc.civ, fate)
+            handleEvents(gs.events.splice(0))
+        }
 
         const tickAttract = () => {
             if (gs.end) { const s = 1 + (demoSc++) % 4; gs = newGame(s, 0); view = reinitView(gs); attractN = 0 }
@@ -1699,6 +1717,23 @@ const CivilizationVGame = () => {
                         <div className="opacity-80 mt-1">E settles · 1–4 build · Space ends the turn · drag to pan · right-drag orbits · Home re-centers · I tracks all three races (Q welds an Ark plate).</div>
                         <div className="opacity-80 mt-1 text-rose-200/80">NAVAL SUPPLY — keep a hull within {CFG.navalSupply} sea hexes of a friendly coastal port (own, vassal, or allied city-state); far hulls wear −{CFG.navalAttrition} every turn and sink in the deep.</div>
                         <button onClick={() => setHelpOpen(false)} className="mt-2 border border-amber-300/50 rounded px-3 py-0.5 hover:bg-amber-300/10 text-amber-200">GOT IT</button>
+                    </div>
+                </div>
+            )}
+
+            {/* #11765 — the sword's choice: a realm kneels at the player's feet
+                and the fate is the player's to speak. Blocking modal (backdrop
+                catches pointers), three fates, one card — the GOT IT pattern. */}
+            {screen === 'play' && kneelChoice && (
+                <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/60 pointer-events-auto">
+                    <div className="pointer-events-auto max-w-[min(92vw,560px)] rounded-lg border border-amber-300/50 bg-black/85 px-4 py-3 font-mono text-amber-100 text-[11px] leading-5 shadow-[0_14px_50px_#000]">
+                        <b className="text-amber-300 tracking-widest">{kneelChoice.name.toUpperCase()} KNEELS</b> — {kneelChoice.capital.toUpperCase()} HAS FALLEN. {kneelChoice.casus.toUpperCase()}.
+                        <div className="opacity-80 mt-1">Speak the fate of the realm:</div>
+                        <div className="flex flex-wrap gap-2 mt-2">
+                            <button onClick={() => chooseKneel('puppet')} className="border border-amber-300/50 rounded px-3 py-1 hover:bg-amber-300/10 text-amber-200 text-left">KNEEL AS PUPPET<span className="block opacity-70">tribute pays uphill · it keeps its banner</span></button>
+                            <button onClick={() => chooseKneel('liberate')} className="border border-amber-300/50 rounded px-3 py-1 hover:bg-amber-300/10 text-amber-200 text-left">LIBERATE<span className="block opacity-70">it walks free · your gift, your friend · the seat stays your spoil</span></button>
+                            <button onClick={() => chooseKneel('annex')} className="border border-amber-300/50 rounded px-3 py-1 hover:bg-amber-300/10 text-amber-200 text-left">ANNEX<span className="block opacity-70">all its cities and treasury · unrest may defect</span></button>
+                        </div>
                     </div>
                 </div>
             )}

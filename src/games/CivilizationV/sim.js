@@ -110,6 +110,9 @@ export const CFG = {
     gpPalace: 1, gpLux: 1,            // extra engineer points at the palace, merchant points per luxury
     stoneCult: 2, librarySci: 2, gardenFood: 1, colossusGold: 1, wallDefMult: 1.5,   // wonder effects
     csGift: 25, csInfl: 30, csAlly: 60, csTribute: 40,    // city-state courts: gift cost, influence per gift, alliance threshold, sack tribute
+    vassalTribute: 1,               // #11765: tribute gold per population point of a kneeling realm, per turn
+    liberateGold: 30,               // #11765: the victor's gift that opens a liberated realm's roads
+    annexRebelChance: 0.09,         // #11765: per-turn odds an annexed, unresting province defects to a rival
     tradeGold: 3, peaceCool: 3,                             // gold per signed trade pact per turn; turns peace must hold before trade
     arkShields: 70, cultureWin: 350,       // Stage 8 victories: shields welded into the Ark (#2077 — the hull is city industry, = the sum of ARK_PARTS); lifetime culture the world still records (since polish pass #375-4 it no longer crowns)
     tourismWin: 120, wonderTour: 3,       // polish pass #375-4: the CULTURE crown is the TOURISM lead — visitors bank what there is to see
@@ -475,7 +478,9 @@ export function portsOfRealm(gs, civId) {
     const friendly = new Set([civId])
     const C = gs.civs[civId]
     if (C && C.vassal != null && gs.civs[C.vassal].alive) friendly.add(C.vassal)
+    if (C && C.liberatedBy != null && gs.civs[C.liberatedBy] && gs.civs[C.liberatedBy].alive) friendly.add(C.liberatedBy)
     for (const c of gs.civs) if (c.id !== civId && c.alive && c.vassal === civId) friendly.add(c.id)
+    for (const c of gs.civs) if (c.id !== civId && c.alive && c.liberatedBy === civId) friendly.add(c.id)
     const out = []
     for (const ct of gs.cities) {
         if (!ct.alive || ct.civ == null) continue
@@ -1067,7 +1072,7 @@ export function newGame(seed = 1, scenario = 0) {
         seed: seed + scenario * 977, scenario, tick: 0, turn: 1, phase: 'player',
         tiles: [], units: [], cities: [], camps: [], wars: {},
         fog: [], explored: [], visible: [],
-        civs: CIVS.map((c) => ({ ...c, gold: 20, science: 0, culture: 0, cultureEarned: 0, tourism: 0, happyNet: 0, alive: true, vassal: null })),
+        civs: CIVS.map((c) => ({ ...c, gold: 20, science: 0, culture: 0, cultureEarned: 0, tourism: 0, happyNet: 0, alive: true, vassal: null, fate: null, fateBy: null })),
         tech: CIVS.map(() => ({ known: {}, research: null, prog: 0 })),
         policies: CIVS.map(() => ({})),
         resKnown: CIVS.map(() => ({})),
@@ -1604,27 +1609,29 @@ function captureCity(gs, city, civ) {
         if (civ < CIVS.length) { if (civ < CS0) gs.civs[civ].gold += CFG.csTribute; gs.events.push({ type: 'csTaken', cs: old, by: civ, tribute: civ < CS0 ? CFG.csTribute : 0 }) }
         for (let x = 0; x < CS0; x++) if (gs.cs[x][old]) { gs.cs[x][old].ally = false; gs.cs[x][old].fallen = true }
     }
-    // #375 item 2 + #1777 — capital capture ≠ extinction, and it doesn't even
-    // end the realm: when a major civ's ORIGINAL capital falls to another major,
-    // the realm SUBMITS. The fallen capital joins the victor in plain colours;
-    // the rest of the realm stays its own — cities, garrisons and borders — run
-    // by its own AI as a puppet under its new overlord. The palace relocates to
-    // the largest surviving city (the original's palace-move law), a forced peace
-    // cools the front, and every turn's gold now flows uphill as tribute. A
-    // puppet never starts a war and never sends out settlers; it keeps its
-    // banner. The arcade HUD pill still tracks one honest number: ORIGINAL
+    // #375 item 2 + #1777 + #11765 — capital capture ≠ extinction, and the
+    // realm's fate is a CHOICE, not a script: when a major civ's ORIGINAL
+    // capital falls to another major, the realm KNEELS — the seat is spoken
+    // for, the palace walks to the largest surviving city, and the victor's
+    // sword decides what happens next (applyKneelChoice): the realm kneels as
+    // a PUPPET (tribute pays uphill, no war, no settlers), is LIBERATED (walks
+    // free with the victor's gift, friendly to the crown that freed it), or is
+    // ANNEXED (every city and the treasury pass to the victor — but annexed
+    // provinces carry unrest, and unrest can defect to a rival). While the
+    // choice hangs, the front stays hot and the casus belli is spoken at the
+    // kneeling. The arcade HUD pill still tracks one honest number: ORIGINAL
     // rival capitals that have fallen — three kneelings and the world is yours.
     const fellCapital = !!city.capital && old < BARB && civ < BARB && civ !== old && old !== 0
-    const origFall = fellCapital && !!city.orig && gs.civs[old].vassal == null
+    // a realm kneels only if a body remains to kneel — the last city fallen
+    // with the seat goes the honest extinction path below, never a pending sword.
+    const holds = gs.cities.some((c) => c.alive && c.civ === old && c.id !== city.id)
+    const origFall = fellCapital && !!city.orig && gs.civs[old].vassal == null && gs.civs[old].fate == null && holds
     if (fellCapital) delete city.capital
     declareWar(gs, civ, old)
     if (origFall) {
-        gs.civs[old].vassal = civ
-        const k = Math.min(old, civ) + '-' + Math.max(old, civ)
-        delete gs.wars[k]
-        gs.peaceTurn[k] = gs.turn
-        gs.events.push({ type: 'peace', a: Math.min(old, civ), b: Math.max(old, civ) })
-        gs.events.push({ type: 'civFall', civ: old, by: civ, capital: city.name, vassal: true })
+        gs.civs[old].fate = 'pending'
+        gs.civs[old].fateBy = civ
+        gs.events.push({ type: 'kneel', civ: old, by: civ, capital: city.name, casus: 'the realm still stands elsewhere — it kneels for the seat, not for the sword' })
         relocatePalace(gs, old)
     } else if (fellCapital) {
         // a seat that already moved falls too: the palace walks on, no second
@@ -1634,6 +1641,117 @@ function captureCity(gs, city, civ) {
     }
     if (civ < BARB) reveal(gs, civ, city.c, city.r, CFG.sightCity)
     checkCivDeath(gs)
+}
+
+// #11765 — the fate of a kneeling realm, spoken by the victor's sword.
+// PUPPET: the realm keeps its banner and pays tribute uphill (one gold per
+// population point — never the whole purse), never starts a war, never sends
+// out settlers. LIBERATE: the realm walks free with the victor's gift and
+// treats the liberating crown as a friend — the captured seat stays war
+// booty, so the domination count stands. ANNEX: every city and the whole
+// treasury pass to the victor, but each annexed city carries UNREST — and
+// unrest can defect to the nearest living rival crown (rebellionSweep).
+export function applyKneelChoice(gs, civ, fate) {
+    const C = gs.civs[civ]
+    if (!C || !C.alive || C.fate !== 'pending') return 'no realm waits on that choice'
+    if (fate !== 'puppet' && fate !== 'liberate' && fate !== 'annex') return 'the court knows three fates: puppet, liberate, annex'
+    const by = C.fateBy
+    const k = Math.min(civ, by) + '-' + Math.max(civ, by)
+    const seat = gs.origCapOf[civ] != null ? gs.cities[gs.origCapOf[civ]] : null
+    const seatName = seat ? seat.name : 'THE SEAT'
+    const peace = { type: 'peace', a: Math.min(civ, by), b: Math.max(civ, by), forced: true, why: 'kneeling' }
+    if (fate === 'puppet') {
+        C.vassal = by
+        C.fate = null; C.fateBy = null; C.liberatedBy = null
+        delete gs.wars[k]
+        gs.peaceTurn[k] = gs.turn
+        gs.events.push(peace)
+        gs.events.push({ type: 'civFall', civ, by, capital: seatName, vassal: true })
+        return true
+    }
+    if (fate === 'liberate') {
+        C.fate = null; C.fateBy = null
+        C.liberatedBy = by
+        delete gs.wars[k]
+        gs.peaceTurn[k] = gs.turn
+        const gift = gs.civs[by].alive ? Math.min(CFG.liberateGold, gs.civs[by].gold) : 0
+        gs.civs[by].gold -= gift
+        C.gold += gift
+        gs.events.push(peace)
+        gs.events.push({ type: 'liberated', civ, by, gold: gift, capital: seatName })
+        return true
+    }
+    // annex — the realm is erased from the map; its cities carry unrest.
+    let taken = 0
+    for (const ct of gs.cities) {
+        if (!ct.alive || ct.civ !== civ) continue
+        ct.civ = by; ct.unrest = 2; taken++
+        for (const [nc, nr] of neighbors(ct.c, ct.r)) { const tl = gs.tiles[idx(nc, nr)]; if (tl.owner === civ) tl.owner = by }
+        gs.tiles[idx(ct.c, ct.r)].owner = by
+    }
+    gs.civs[by].gold += C.gold
+    C.gold = 0
+    C.fate = null; C.fateBy = null
+    delete gs.wars[k]
+    gs.peaceTurn[k] = gs.turn
+    gs.events.push(peace)
+    gs.events.push({ type: 'civFall', civ, by, capital: seatName, annexed: true, cities: taken })
+    checkCivDeath(gs)
+    return true
+}
+
+// #11765 — AI overlords weigh the kneeling fate by strength and whim: a much
+// greater crown annexes the weak half the time; a merciful one (a fifth of
+// rolls) liberates; the rest kneel as puppets. Deterministic on (civ, turn, seed).
+function selectAIFate(gs, civ) {
+    const by = gs.civs[civ].fateBy
+    const mine = gs.cities.filter((c) => c.alive && c.civ === civ).length
+    const theirs = gs.cities.filter((c) => c.alive && c.civ === by).length
+    if (theirs >= mine * 2 && hash2(civ, gs.turn, gs.seed ^ 0xa55e) < 0.5) return 'annex'
+    if (hash2(civ, gs.turn, gs.seed ^ 0x11b3) < 0.2) return 'liberate'
+    return 'puppet'
+}
+
+// #11765 — the fates are decided at the turn's close, before the crowns move:
+// AI overlords choose; a player's unanswered choice defaults to the yoke (the
+// harness never waits on a modal). Dead realms are skipped — nothing kneels
+// below a cold throne.
+function fateSweep(gs) {
+    for (const c of gs.civs) {
+        if (!c.alive || c.fate !== 'pending') continue
+        const by = c.fateBy
+        // a crown that fell while the choice hung frees the realm by default —
+        // no sword left to hold the yoke; a player crown's unanswered choice
+        // defaults to the yoke (the harness never waits on a modal).
+        const fate = !gs.civs[by] || !gs.civs[by].alive ? 'liberate' : (by === 0 ? 'puppet' : selectAIFate(gs, c.id))
+        applyKneelChoice(gs, c.id, fate)
+    }
+}
+
+// #11765 — annexed provinces burn: each unresting city rolls to defect to the
+// nearest living rival crown (tiles and all). With no rival left to run to,
+// the uprising is crushed and the unrest settles.
+function rebellionSweep(gs) {
+    for (const ct of gs.cities) {
+        if (!ct.alive || !ct.unrest) continue
+        if (hash2(ct.id, gs.turn, gs.seed ^ 0xb001) >= CFG.annexRebelChance) continue
+        const from = ct.civ
+        let best = null, bd = 1e9
+        for (const c of gs.civs) {
+            if (!c.alive || c.barb || c.cs || c.id === from) continue
+            const cap = gs.capitalOf[c.id] != null ? gs.cities[gs.capitalOf[c.id]] : null
+            if (!cap || !cap.alive) continue
+            const d = hexDist([ct.c, ct.r], [cap.c, cap.r])
+            if (d < bd) { bd = d; best = c.id }
+        }
+        if (best == null) { ct.unrest = 0; continue }
+        ct.civ = best
+        ct.unrest = 0
+        for (const [nc, nr] of neighbors(ct.c, ct.r)) { const tl = gs.tiles[idx(nc, nr)]; if (tl.owner === from) tl.owner = best }
+        gs.tiles[idx(ct.c, ct.r)].owner = best
+        reveal(gs, best, ct.c, ct.r, CFG.sightCity)
+        gs.events.push({ type: 'rebel', city: ct.id, name: ct.name, from, to: best })
+    }
 }
 
 // The head of the snake cut off, the body walks: the surviving largest city
@@ -1732,8 +1850,10 @@ function animateUnits(gs) {
 // advance the turn.
 function endPlayerTurn(gs) {
     for (const u of gs.units) { if (u.civ === 0 && u.alive && !u.loaded) { u.path = []; u.fortified = !u.acted } }
+    fateSweep(gs)         // #11765: the sword's choice is spoken before the crowns move
     for (const civ of gs.civs) { if (!civ.player && !civ.barb && !civ.cs && civ.alive) aiTurn(gs, civ.id) }
     barbarianTurn(gs)
+    rebellionSweep(gs)    // #11765: annexed provinces may defect to a rival crown
     sweepMeetings(gs)
     for (const cs of CIVS) if (cs.cs && gs.civs[cs.id].alive) cityStateTurn(gs, cs.id)
     advanceBuilds(gs)
@@ -1914,13 +2034,18 @@ function resolveCiv(gs, civ) {
         if (!now) G.ready[t] = false
     }
     C.gold += gold; C.science += sci; C.culture += cult
-    // #1777: a kneeling realm's treasury flows uphill. Tribute is the whole
-    // purse each turn (the puppet-gold law of the original), and it stops the
-    // moment the vassal takes up arms against its overlord again.
-    if (C.vassal != null && gs.civs[C.vassal].alive && !atWar(gs, civ, C.vassal) && C.gold > 0) {
-        gs.civs[C.vassal].gold += C.gold
-        gs.events.push({ type: 'tribute', civ, to: C.vassal, gold: C.gold })
-        C.gold = 0
+    // #1777 + #11765: a kneeling realm's treasury flows uphill — but no longer
+    // the whole purse. Tribute is counted in hearths: one gold per population
+    // point of the vassal's cities, capped at what the till can bear, and it
+    // stops the moment the vassal takes up arms against its overlord again.
+    if (C.vassal != null && gs.civs[C.vassal].alive && !atWar(gs, civ, C.vassal)) {
+        const pop = gs.cities.reduce((s, ct) => s + (ct.alive && ct.civ === civ ? ct.size : 0), 0)
+        const gold = Math.min(C.gold, pop * CFG.vassalTribute)
+        if (gold > 0) {
+            gs.civs[C.vassal].gold += gold
+            gs.events.push({ type: 'tribute', civ, to: C.vassal, gold })
+            C.gold -= gold
+        }
     }
     // Polish pass #375-4: culture and tourism split. The visitor book is a
     // second, unspendable ledger: tourists come for what there IS to see —
