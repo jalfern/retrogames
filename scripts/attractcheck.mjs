@@ -289,6 +289,13 @@ const REACT_TITLES = [
         // redlined attractcheck --mutate on nightly 49438084324.
         slot: '<AttractMessage className="text-cyan-100/80" messages={MESSAGES} />',
         blinkFrom: `animate-pulse">{PRESS}</p>`,
+        // #11874 item 2: the veil is POLARITY's own top-weighted gradient — the
+        // title keeps its dark ground, the field band (61% of the canvas) clears
+        // to zero so the stage answers in attract. Pinned so the generic scrim
+        // scan can't be satisfied by an unrelated badge and the mutate run has
+        // a real anchor (the flat bg-black/55 bury is gone).
+        dimFrom: 'linear-gradient(to bottom, rgba(0,0,0,0.66) 0%, rgba(0,0,0,0.48) 40%, rgba(0,0,0,0.24) 60%, rgba(0,0,0,0.06) 76%, rgba(0,0,0,0) 88%)',
+        dimZero: 'linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 40%, rgba(0,0,0,0) 60%, rgba(0,0,0,0) 76%, rgba(0,0,0,0) 88%)',
         wrap: `    'THE CORE TAKES ONLY ITS OPPOSITE COLOR',\n`,
         leak: `    'TELEGRAPHS READ WALLS AND STORMS EARLY',\n`,
     },

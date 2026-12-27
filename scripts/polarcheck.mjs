@@ -681,7 +681,12 @@ section('attract (rule 6)')
     ok(!/<br/.test(block), 'the attract stacks no hard line breaks')
     ok((block.match(/<p\b/g) || []).length === 1, 'the attract draws exactly one <p> (the press prompt)')
     ok(/<AttractMessage\b[^>]*messages=\{MESSAGES\}/.test(block), 'rules ride the cycling <AttractMessage>')
-    ok(/bg-black\/[45]\d/.test(block), 'the attract dims the demo')
+    // #11874 item 2: the veil is a top-weighted vertical gradient, not a flat
+    // bury — the title keeps its dark ground while the veil clears to zero
+    // above the flight band (61% of the canvas) so the field answers in
+    // attract too. A flat or absent veil redlines this.
+    ok(/linear-gradient\(to bottom, rgba\(0,0,0,0\.66\)/.test(block), 'the attract veil is a top-weighted gradient')
+    ok(/rgba\(0,0,0,0\) 88%\)/.test(block), 'the attract veil clears before the field band')
 }
 if (MUT) {
     const jsxPath = new URL('../src/games/Polarity/index.jsx', import.meta.url).pathname
@@ -695,9 +700,12 @@ if (MUT) {
         ['an attract message wraps the pane', copyPath, copyOrig,
             "'TELEGRAPHS READ WALLS AND STORMS EARLY',",
             "'TELEGRAPHS READ THE WALLS AND STORMS BEFORE THEY ARRIVE — BOTH COLORS SURVIVE',"],
+        ['the attract veil goes flat and buries the field', jsxPath, jsxOrig,
+            "background: 'linear-gradient(to bottom, rgba(0,0,0,0.66) 0%, rgba(0,0,0,0.48) 40%, rgba(0,0,0,0.24) 60%, rgba(0,0,0,0.06) 76%, rgba(0,0,0,0) 88%)'",
+            "background: 'rgba(0,0,0,0.55)'"],
         ['the attract stops dimming the demo', jsxPath, jsxOrig,
-            'bg-black/55 flex flex-col',
-            'bg-transparent flex flex-col'],
+            "background: 'linear-gradient(to bottom, rgba(0,0,0,0.66) 0%, rgba(0,0,0,0.48) 40%, rgba(0,0,0,0.24) 60%, rgba(0,0,0,0.06) 76%, rgba(0,0,0,0) 88%)'",
+            "background: 'none'"],
     ]
     for (const [name, path, orig, from, to] of attractMutants) {
         if (!orig.includes(from)) { ok(false, `attract mutant anchor: ${name}`); continue }

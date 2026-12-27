@@ -391,10 +391,22 @@ const PolarityGame = () => {
             // a faint purple pool low down — layered fills, the era's flat
             // look over black, not one flat fill.
             const sky = ctx.createLinearGradient(0, 0, 0, H)
-            sky.addColorStop(0, '#0d1226')
-            sky.addColorStop(0.55, '#070a18')
-            sky.addColorStop(1, '#04050d')
+            // #11874 item 3: sky depth — the old grade sat within a few values
+            // of flat at play scale. A slightly wider grade (still night/navy,
+            // the look page's palette) plus a faint galactic haze band cutting
+            // the upper void diagonally gives the void something to grade
+            // against. Gradients are allowed for sky; the haze stays a breath
+            // of light under the stars' twinkle, never a tint.
+            sky.addColorStop(0, '#111838')
+            sky.addColorStop(0.5, '#0a0e24')
+            sky.addColorStop(1, '#05060f')
             ctx.fillStyle = sky
+            ctx.fillRect(0, 0, W, H)
+            const haze = ctx.createLinearGradient(0, H * 0.16, W * 0.9, H * 0.46)
+            haze.addColorStop(0, 'rgba(148,178,228,0)')
+            haze.addColorStop(0.5, 'rgba(148,178,228,0.055)')
+            haze.addColorStop(1, 'rgba(148,178,228,0)')
+            ctx.fillStyle = haze
             ctx.fillRect(0, 0, W, H)
             const wash = ctx.createRadialGradient(W * 0.5, 30, 4, W * 0.5, 30, 165)
             wash.addColorStop(0, 'rgba(88,110,196,0.18)')
@@ -428,7 +440,14 @@ const PolarityGame = () => {
             // #9443 rung-7 gap-1: 0.11 was a wash nobody sees — the declared
             // differentiator has to READ at a glance, so the peak lifts to 0.20
             // (still under the vignette's 0.42 edge, still a wash, not a tint).
-            const fogA = 0.2 + 0.03 * Math.sin(tk * 0.06)
+            const br = 0.5 + 0.5 * Math.sin(tk * 0.06)
+            // #11874 item 4: the breath was one 0.03 sine on a 0.20 alpha —
+            // imperceptible in a still, near-imperceptible in motion. A second,
+            // slower breath offset in phase rides the same wash, so "breathing
+            // slow" is real on the pool AND the band. Renderer-only; peak stays
+            // a wash under the vignette's 0.42 edge (#9443's law holds).
+            const br2 = 0.5 + 0.5 * Math.sin(tk * 0.021 + 2.4)
+            const fogA = 0.2 + 0.03 * br + 0.02 * br2
             // #11870 rung-7 gap-1: the ground answers the pole across the whole
             // stage. The look page promises fog that "pools under the ship, so
             // the stage answers the mechanic", but a hull-hugging ellipse reads
@@ -437,11 +456,10 @@ const PolarityGame = () => {
             // tinted half-screen), hue-lerped on the same fieldMix, breathing on
             // the same sine as the pool.
             const bandTop = 176
-            const br = 0.5 + 0.5 * Math.sin(tk * 0.06)
             const band = ctx.createLinearGradient(0, bandTop, 0, H)
             band.addColorStop(0, `rgba(${fogR},${fogG},255,0)`)
-            band.addColorStop(0.45, `rgba(${fogR},${fogG},255,${(0.07 + 0.02 * br).toFixed(3)})`)
-            band.addColorStop(1, `rgba(${fogR},${fogG},255,${(0.15 + 0.03 * br).toFixed(3)})`)
+            band.addColorStop(0.45, `rgba(${fogR},${fogG},255,${(0.07 + 0.02 * br + 0.018 * br2).toFixed(3)})`)
+            band.addColorStop(1, `rgba(${fogR},${fogG},255,${(0.15 + 0.03 * br + 0.024 * br2).toFixed(3)})`)
             ctx.fillStyle = band
             ctx.fillRect(0, bandTop, W, H - bandTop)
             // Squashed ellipse anchored in the flight band (y 196–274): the
@@ -866,8 +884,13 @@ const PolarityGame = () => {
                 The card now rides the top and bottom edges and the middle of the
                 screen is left to the live demo, so the attract shows the game off
                 (ART.md bar 6) from the first frame. */}
+            {/* #11874 item 2: the veil is a top-weighted gradient, not a flat
+                bury — the title keeps its dark ground, and the veil clears to
+                zero above the flight band (bandTop 176/288 = 61% of the canvas)
+                so the polarity field answers in attract too: the ground fog and
+                the pool under the demo hull read through, over a denser stage. */}
             {screen === 'attract' && (
-                <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-between text-center px-6 pointer-events-none" style={{ paddingTop: '8vh', paddingBottom: '36vh' }}>
+                <div className="absolute inset-0 flex flex-col items-center justify-between text-center px-6 pointer-events-none" style={{ paddingTop: '8vh', paddingBottom: '36vh', background: 'linear-gradient(to bottom, rgba(0,0,0,0.66) 0%, rgba(0,0,0,0.48) 40%, rgba(0,0,0,0.24) 60%, rgba(0,0,0,0.06) 76%, rgba(0,0,0,0) 88%)' }}>
                     <h1 className="text-3xl font-black" style={{ color: '#8fd8ff', textShadow: '3px 0 0 #c05dff, -3px 0 0 #39c2ff, 0 10px 24px #000' }}>POLARITY</h1>
                     <div className="flex flex-col items-center gap-1.5">
                         <AttractMessage className="text-cyan-100/80" messages={MESSAGES} />
