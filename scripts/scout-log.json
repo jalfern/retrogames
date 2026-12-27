@@ -758,6 +758,7 @@
     "found": 4,
     "note": "scout (SCOUT PICK RUSH round 1, #11943, slot e): played as a player - attract over the live demo race (play-only ambience door confirmed silent), full desktop contract run on real keys cleared ALL SHIFTS CLEARED 63050 with the over card + reel offer live, pause overlay, WATCH seat; fault tour on real keys: wrong-bin fuse, shattered bottle, floor drop fired at three; phone 390x844 + 844x390 with CDP touch: tap-to-start, pad surfaces clear of the canvas and of the bin band, A-face grabbed and banked. Found 4 player-visible gaps (phone A-face reads FIRE not the registry verb GRAB; QUOTA gauge counts past quota in-shift - live read 43/18; landscape crops the stage header off-screen; over card never shows your own bank) and built the top one: the mid-shift RACE chip beside the score plate (visuals raceChipRead + pickcheck RACE gates + PICK_MUT=race). Watched, not filed: a one-off R-on-over-card no-op on a 3646-tick take - two controlled repros (227- and 3646-tick banks) rolled clean, so no gate."
   },
+<<<<<<< HEAD
   "BombDefuse": {
     "last": "2026-12-27T21:30:23Z",
     "found": 5,
@@ -812,6 +813,14 @@
     "note": "scout (SCOUT INKLET round 1, #12043, slot b): played as a player — attract demo aliveness (pixel diff), a full desktop 7-level run on real mouse + Space (every level won; pause round-trip freezes the tick, undo round-trip restores ink, too-short strokes refused), and phone 390x844 with CDP touch: tap-to-start, touch stroke draws (page does not scroll), pad UNDO lifts the stroke, pad GO releases the droplet, level won; landscape 844x390 shot. Zero pageerrors everywhere. Found 3: (1) the phone pad's verbs were dead — GO and UNDO ride the onePad holder (the actzone hit-tests and never synthesizes keys for pointer-method titles) but Inklet never read the holder, so both buttons did nothing and the only release was the undiscoverable tap-on-droplet — BUILT same session: doFrameSim reads the holder's rising edge (the TidalRush idiom), edge tracked on every screen so a held button never fires stale across an interstitial, and the scout driver pins both taps on the phone leg; (2) portrait phones show the diorama as a 390x244 band with ~300px of blank paper above and below and no rotate hint — logged in the README Honest gaps, not built (one ship per session; the stage is width-capped at 8/5 and the band is app-level); (3) the in-stage hint line teaches keys on a phone with none (UNDO Z · RESET R · GO A) and RESET only draws on the full pad — pause → START FROM BEGINNING is the only phone reset — logged. Ruled out by play, not filed: touch stroke mapping (stage↔client exact), tap-on-droplet release (<36px <350ms), pause freeze, Z/R keys, win auto-advance, clear/map/shelf screens. First Inklet round.",
     "issues": [
       "#12043"
+    ]
+  },
+  "RallyCoDriver": {
+    "last": "2026-12-27T19:20:00.000Z",
+    "found": 5,
+    "note": "scout round 1 (#11980, slot c): played as a player — desktop attract + honest two-lap real-keys run (splits 132.8/130.8 s, over screen, 0 pageerrors), co-driver seat trial (C + QWE/ASD/Z calls grade in the ledger), phone 390x844 + 844x390 trusted CDP touch. found 5: the phone driver has NO pad at all (registry #4331 dropped the whole pad over the guest-only 3 — only the default FIRE A-face paints, stage undrivable); the A face reads FIRE not the game verb handbrake; off-track is silent in-run (no OFF chip, co-driver keeps calling corners while you are lost in the dark, report reveals off-seconds only after); landscape 844x390 draws the LAP/clock HUD under the PAUSE/PADS chrome; LAKE first corner load-bearing ~3 s after GO. Top two built this session (registry dpad pad + HANDBRAKE aLabel + #906 pin + vpadcheck entry swap).",
+    "issues": [
+      "#11980"
     ]
   }
 }
