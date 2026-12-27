@@ -772,7 +772,7 @@ function attractPlan(gs) {
 // human input, watchStep drives instead.
 // ---------------------------------------------------------------------------
 export function tickDonkeyKong(gs, input = null) {
-    const ev = { jump: false, jumpedBarrel: 0, passedBarrel: 0, died: false, respawn: false, captured: false, won: false, over: false, p2turn: false, attract: false, barrel: false, hammerUp: false, swing: false, hammered: 0, hammerDown: false, climbed: false, hang: false, noClimb: false, reached: false, pull: false, rivet: false, collapse: false, fire: 0, fireOut: false, extraLife: false, barrelVoices: [] }
+    const ev = { jump: false, jumpedBarrel: 0, passedBarrel: 0, died: false, respawn: false, captured: false, won: false, over: false, p2turn: false, attract: false, barrel: false, hammerUp: false, swing: false, hammered: 0, hammerDown: false, climbed: false, hang: false, noClimb: false, reached: false, pull: false, rivet: false, collapse: false, fire: 0, fireOut: false, extraLife: false, help: false, barrelVoices: [] }
     const p = gs.player
     gs.tickN++
     // #3761 — popups age at the top of the tick, so the tick that pays a
@@ -893,6 +893,15 @@ export function tickDonkeyKong(gs, input = null) {
         }
         return ev
     }
+
+    // #11776 — the HELP! call is heard, not just seen: drawPauline waves and
+    // prints HELP! on a 60-tick window (tickN % 60 < 40) for the whole live run,
+    // and the collapse and the capture scene return above — the call already
+    // stops with them. The window's onset stamps ev.help and the shell voices it
+    // with the intro's own two rising tones, so the live call and the movie's
+    // call are one family. Pure tickN law — no new gs state, no stateHash or
+    // cloneWorld ripple. The call is hers; the barrel grammar keeps the tower.
+    if (gs.tickN % 60 === 0) ev.help = true
 
     // #3786 — THE FUSE. While the board is live the bonus counter steps down
     // every BONUS_TICK ticks; the death, win and collapse animations above

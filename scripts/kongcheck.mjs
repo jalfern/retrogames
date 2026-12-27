@@ -1756,6 +1756,51 @@ console.log('alternating cabinet #9676: the turn door, the fair deck, the CPU se
         'the drive harness reads the cabinet: probe carries the books and the seat')
 }
 
+// ------------------------------------------------------------------ #11776 ----
+console.log('#11776 — the HELP! call is heard (the scout\'s one fix)')
+{
+    // The visual law (drawPauline): she calls on a 60-tick window — tickN % 60 < 40
+    // — for the whole live run, stopped by the collapse and the capture scene (both
+    // return above the stamp site). The window's onset stamps ev.help; the shell
+    // voices it with the intro's own two rising tones. Pure tickN law: no new gs
+    // state, no stateHash/cloneWorld ripple. The attract world is the cadence rig:
+    // the fuse never burns there and the demo bot is the proven route.
+    const gs = makeRun(42, { attract: true })
+    const stamps = []
+    for (let t = 0; t < 240; t++) {
+        const e = tickDonkeyKong(gs, null)
+        if (e.help) stamps.push(gs.tickN)
+    }
+    ok(stamps.length === 4 && stamps[0] === 60 && stamps[1] - stamps[0] === 60
+        && stamps[2] - stamps[1] === 60 && stamps[3] - stamps[2] === 60,
+        'the live board stamps ev.help on the call window\'s onset — 60/120/180/240 over four seconds',
+        `stamps=${stamps.join(',')}`)
+    // Suppression: every terminal door and the capture scene return before the
+    // stamp site — the call never speaks over them.
+    const gs2 = makeRun(7)
+    for (let t = 0; t < 30; t++) tickDonkeyKong(gs2, null)
+    gs2.over = true
+    ok(!tickDonkeyKong(gs2, null).help, 'the over card never stamps the call')
+    const gs3 = makeRun(7)
+    for (let t = 0; t < 30; t++) tickDonkeyKong(gs3, null)
+    gs3.collapse = 1
+    ok(!tickDonkeyKong(gs3, null).help, 'the collapse never stamps the call')
+    const gs4 = makeRun(7)
+    for (let t = 0; t < 30; t++) tickDonkeyKong(gs4, null)
+    gs4.captured = true
+    gs4.captureTimer = CAPTURE_TICKS
+    ok(!tickDonkeyKong(gs4, null).help, 'the capture scene never stamps the call')
+    // The voice: the intro's own HELP! family (660 → 880) on ev.help, at play
+    // volume — and the visual law the voice follows is unchanged.
+    ok(/if \(ev\.help\) \{/.test(IDX) && /playTone\(660, 0\.09, 'square', 0\.25\)/.test(IDX)
+        && /playTone\(880, 0\.09, 'square', 0\.25, 0\.12\)/.test(IDX),
+        'the shell voices the call with the HELP! family (the intro\'s two rising tones)')
+    ok(/gs\.tickN % 60 < 40 && gs\.collapse === 0 && !scene/.test(IDX),
+        'the voice follows the visual law — the same 60-tick window drawPauline waves to')
+    ok(/if \(gs\.tickN % 60 === 0\) ev\.help = true/.test(SIM),
+        'the sim stamps the onset — one law, tickN-derived, no new state')
+}
+
 // ------------------------------------------------------------------ mutants ----
 if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
     console.log('mutants (each MUST die)')
