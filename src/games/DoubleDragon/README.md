@@ -878,6 +878,27 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 38 (2026-12-26, scout #11688, slot b, played as a player + step-driven
+  probes) — both legs played clean end to end; no new delta. Found: 0.** Desktop
+  1280×720 on real keys: the attract self-plays over the live demo, the #2891
+  movie holds walk→grab→taken→curtain and its skip door, the site/factory/hideout
+  warps each open on their own street, all six named heads walk in off the debug
+  panel (Bolo, MACK the foreman, Vance the machinist, Willy, Linda, the twins),
+  the yard's ropes cut on KeyZ to MARIAN SAVED, the closing card tap-skips to
+  LOOP 2 with the score carried (#9299 + the loop law), and the cabinet asks
+  continue after gameover. Phone 390×844: the portrait pad's faces and d-pad keep
+  their geometry and a held touch-walk moves Billy. Zero page errors on every
+  leg. The scares were all the harness's own, closed without touching the sim:
+  the stage-1 "stall" is three bot-policy shapes (the pickup dead-zone that
+  parks the bot at |dx|≤8, a standing-combat stalemate with one goon left, and a
+  tick-520 dump of normal combat geometry — enemy `williams:attack` 14 px out
+  mid punch-cadence), and step-driven probes prove the sim's laws run under
+  `__game.step()`: the #8994 time-up clock cost Billy a life, waves trigger off
+  leadX, and the walk-over pickup collects at ≤10 px. Linda walks in with no
+  announce card by design — the announce list is the stage closers
+  (`duel|chief|foreman|vance|willy|bolo`); Linda is the armed rotation enemy
+  (#2944). The pause card opens and resumes per the run log; the screenshot
+  simply landed after the resume — harness timing, not a gap.
 - **Round 37 (2026-12-26, scout #11645, slot a, played as a player) — both
   legs played clean end to end; no new delta. Found: 0.** Desktop 1280×720 on
   real keys: the attract self-plays over the live demo (score 0→100 in three

@@ -110,9 +110,9 @@
     ]
   },
   "DoubleDragon": {
-    "last": "2026-12-26T22:38:36Z",
+    "last": "2026-12-27T02:03:22Z",
     "found": 0,
-    "note": "scout (SCOUT DOUBLE DRAGON round 37, #11645, slot a): desktop 1280x720 real keys (attract self-plays; movie HELP! beat + skip; 49s mash clears waves 1-0 to 1-5 at 6600 with the stick; STAGE CLEAR banner; pause card opens+resumes; all ten named heads off the panel's warp keys; ropes cut to MARIAN SAVED + BONUS 1000; THE END card) AND phone 390x844 trusted CDP touch (tap-start; pad faces 65px vs the 44px law, dpad 140px; held touch-walk x48->205; 20 punches score 100->500; JUMP actuates; landscape geometry holds) - zero pageerrors on every leg; found 0: the three scares were the scout's own (the driver's wrong dev key {abobo:true} vs the panel's {warp:'abobo'}, a DOM regex over the canvas-drawn HUD for the persisted hi-score, and the stage-clear wipe behind the first sweep)",
+    "note": "scout (SCOUT DOUBLE DRAGON round 38, #11688, slot b): desktop 1280x720 real keys (attract self-plays; movie beats walk->grab->taken->curtain + skip; site/factory/hideout warps; six named heads off the panel; ropes cut to MARIAN SAVED; closing card tap-skips to LOOP 2 with the score carried; gameover->continue) AND phone 390x844 trusted CDP touch (portrait pad geometry holds; held touch-walk moves Billy) - zero pageerrors on every leg; found 0: the stage-1 stall was three bot-policy shapes (the pickup dead-zone, a standing-combat stalemate, normal combat geometry at tick 520) and step-driven probes prove the sim's laws run (#8994 time-up cost Billy a life, waves trigger off leadX, walk-over pickup collects at <=10px); Linda's missing announce card is by design (the announce list is the stage closers; Linda is the armed rotation enemy #2944); the pause card opens+resumes per the log, the shot just landed after the resume",
     "issues": [
       "#11585",
       "#11493",
