@@ -150,9 +150,11 @@ const RING_R = 8 // world radius of the loop's mouth
 
 // #7599 gap 3 — three rings build THE RING three ways. The look page wants the
 // ring to be *the* thing the player remembers seeing; only RING ONE keeps the
-// slice-1 truss circle, and its pixels stay byte-identical. Shape is pure art:
-// the loop's mouth is backdrop — events, physics and the win proof never read
-// a pixel of it. Data, so bigloopcheck can pin the three ways apart.
+// slice-1 truss circle. Shape is pure art: the loop's mouth is backdrop —
+// events, physics and the win proof never read a pixel of it. Data, so
+// bigloopcheck can pin the three ways apart. (#11982 art pass: the truss
+// ring's STROKES were uplifted to the look page's >=2 px law at play scale —
+// the shape data, and the three-way pin, are untouched.)
 export const RING_SHAPES = [
     { id: 'truss', r: 1.00 },                     // RING ONE — the namesake truss circle
     { id: 'lumen', r: 1.06, rx: 1.22, ry: 0.88 }, // RING TWO — a wide, shallow ellipse of light
@@ -182,7 +184,11 @@ function drawRingStructure(ctx, st, pal, cam, t) {
         // #10848: the clamp gives the structure room to read — at 9+6w the
         // spokes and lights were sub-pixel and the ghost was a thin halo
         const r = Math.max(RING_R * p.s, 14 + 8 * w)
-        const a = 0.44 * w
+        // #11982 art pass: 0.44 capped the ghost at a whisper — at play scale
+        // the namesake read as a wire halo under the ribbon's own edge lights.
+        // The ramp rises so STRUCTURE carries the read (the glow stays under
+        // it, look page: never a gradient blob).
+        const a = 0.6 * w
         ctx.save()
         // glow first and faint — structure carries the read, never a blob
         const g = ctx.createRadialGradient(p.x, p.y, r * 0.2, p.x, p.y, r * 1.6)
@@ -214,7 +220,7 @@ function drawRingStructure(ctx, st, pal, cam, t) {
         // that drew none, so the ring floated unanchored at the horizon
         ctx.globalAlpha = a * 0.9
         ctx.strokeStyle = pal.gridGlow
-        ctx.lineWidth = Math.max(1.5, r * 0.06)
+        ctx.lineWidth = Math.max(2, r * 0.06)
         for (const sx of [-0.9, 0.9]) {
             ctx.beginPath()
             ctx.moveTo(p.x + sx * r * 1.14, p.y + r * 0.55)
@@ -227,10 +233,12 @@ function drawRingStructure(ctx, st, pal, cam, t) {
         ctx.fillStyle = pal.accent
         for (let i = 0; i < 10; i++) {
             const la = (i / 10) * Math.PI * 2
-            const b = 0.2 + 0.8 * Math.max(0, Math.cos(la - t * 0.07))
+            // #11982: brightness floor + real dot radius — a 1.5 px dot at
+            // alpha 0.2 was the invisible chase the look page promises
+            const b = 0.35 + 0.65 * Math.max(0, Math.cos(la - t * 0.07))
             ctx.globalAlpha = a * b
             ctx.beginPath()
-            ctx.arc(p.x + Math.cos(la) * r * 0.99, p.y + Math.sin(la) * r * 0.99, Math.max(1.5, r * 0.08), 0, Math.PI * 2)
+            ctx.arc(p.x + Math.cos(la) * r * 0.99, p.y + Math.sin(la) * r * 0.99, Math.max(2, r * 0.09), 0, Math.PI * 2)
             ctx.fill()
         }
         ctx.restore()
@@ -261,13 +269,15 @@ function drawRingStructure(ctx, st, pal, cam, t) {
     ctx.restore()
 }
 
-// RING ONE — the slice-1 namesake, verbatim: truss spokes between the rims,
-// a chunky outer band, a white-hot inner band, ten running lights chasing the
-// inner rim, cable stays down to the ribbon.
+// RING ONE — the slice-1 namesake: truss spokes between the rims, a chunky
+// outer band, a white-hot inner band, ten running lights chasing the inner
+// rim, cable stays down to the ribbon. #11982 art pass: every stroke honors
+// the look page's >=2 px law at the scale the rush actually shows (r≈16-20),
+// which the slice-1 floors of 1 px broke — the namesake read as a wire halo.
 function drawTrussRing(ctx, p, r, pal, t, fade) {
     // truss spokes between the rims
     ctx.strokeStyle = pal.gridGlow
-    ctx.lineWidth = Math.max(1, r * 0.03)
+    ctx.lineWidth = Math.max(2, r * 0.045)
     for (let i = 0; i < 14; i++) {
         const a = (i / 14) * Math.PI * 2 + t * 0.004
         ctx.beginPath()
@@ -280,22 +290,22 @@ function drawTrussRing(ctx, p, r, pal, t, fade) {
     ctx.lineWidth = Math.max(2, r * 0.09)
     ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.14, 0, Math.PI * 2); ctx.stroke()
     ctx.strokeStyle = '#eaffff'
-    ctx.lineWidth = Math.max(1, r * 0.045)
+    ctx.lineWidth = Math.max(2, r * 0.055)
     ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.86, 0, Math.PI * 2); ctx.stroke()
     // running lights chase around the inner rim
     ctx.fillStyle = pal.accent
     for (let i = 0; i < 10; i++) {
         const a = (i / 10) * Math.PI * 2
-        const b = 0.2 + 0.8 * Math.max(0, Math.cos(a - t * 0.07))
+        const b = 0.35 + 0.65 * Math.max(0, Math.cos(a - t * 0.07))
         ctx.globalAlpha = fade * b
         ctx.beginPath()
-        ctx.arc(p.x + Math.cos(a) * r * 0.99, p.y + Math.sin(a) * r * 0.99, Math.max(1, r * 0.05), 0, Math.PI * 2)
+        ctx.arc(p.x + Math.cos(a) * r * 0.99, p.y + Math.sin(a) * r * 0.99, Math.max(2, r * 0.07), 0, Math.PI * 2)
         ctx.fill()
     }
     // cable stays down to the ribbon
-    ctx.globalAlpha = fade * 0.6
+    ctx.globalAlpha = fade * 0.7
     ctx.strokeStyle = pal.gridGlow
-    ctx.lineWidth = 1
+    ctx.lineWidth = Math.max(2, r * 0.05)
     for (const sx of [-0.9, 0.9]) {
         ctx.beginPath()
         ctx.moveTo(p.x + sx * r * 1.14, p.y + r * 0.55)
