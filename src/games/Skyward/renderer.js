@@ -130,7 +130,10 @@ void main(){
     scene.add(new THREE.Mesh(new THREE.SphereGeometry(2400, 24, 16), skyMat))
 
     // ── sea: the sim's Gerstner table, displaced in the vertex shader ──────
-    const seaGeo = new THREE.PlaneGeometry(2200, 2200, lite ? 110 : 190, lite ? 110 : 190)
+    // #11952 — finer grid: at 11.6 m cells the 24 m swell undersampled into a
+    // checker weave across the open sea; 6.5 m cells carry it as chop. The lite
+    // path (phones, ?lite=1) stays at 110 — phone discipline, one sea.
+    const seaGeo = new THREE.PlaneGeometry(2200, 2200, lite ? 110 : 340, lite ? 110 : 340)
     seaGeo.rotateX(-Math.PI / 2)
     {
         const pos = seaGeo.attributes.position
@@ -209,6 +212,14 @@ void main(){
     float tone = 0.84 + 0.26 * smoothstep(-0.2, 1.3, slope);
     tone *= 0.88 + 0.26 * smoothstep(-1.1, 1.5, vH);
     tone *= 0.94 + 0.12 * vnoise(vW.xz * 2.3 + vec2(uTime * 0.28, uTime * 0.21));
+    // #11952 — swell groups: four pure plane waves shade as one regular lattice,
+    // so the bands ran full-width and the sea read woven. A slow two-octave
+    // envelope at ~160 m / ~60 m patches breathes the tone, so trains gather
+    // into groups and scatter the way real swell does. Fragment-only; the
+    // Gerstner table and the sim's wave skim are untouched.
+    float grp = vnoise(vW.xz * 0.0062 + vec2(uTime * 0.011, uTime * 0.007));
+    float grp2 = vnoise(vW.xz * 0.017 - vec2(uTime * 0.013, uTime * 0.009));
+    tone *= 0.80 + 0.40 * grp + 0.14 * (grp2 - 0.5);
     col *= tone;
     // sun glitter rides the perturbed normal and shimmers with the fine octave
     vec3 r = reflect(-uSun, nN);
@@ -232,7 +243,7 @@ void main(){
     // through the band, so each crest is a run of blobs, never a straight line.
     // Foam stays blue-white (not flat white) with fine-scale grain.
     float clumps = clamp(vnoise(vW.xz * 0.09 + vec2(uTime * 0.02, uTime * 0.013)) * 2.6 - 1.3, 0.0, 1.0);
-    float crest = smoothstep(4.0, 4.9, vH) * (1.0 - vShore) * clumps;
+    float crest = smoothstep(4.0, 4.9, vH) * (1.0 - vShore) * clumps * (0.30 + 0.70 * grp2);
     // #7049 — shore lace: was a ~100 m sine comb gated on the whole offshore
     // shelf, so it streaked white bands into open water. Now gated to the true
     // coast (smoothstep on vShore), narrower bands, carved by fine noise —
@@ -241,6 +252,12 @@ void main(){
     float lace = smoothstep(0.62, 0.95, vShore) * laceBand * (0.35 + 0.65 * vnoise(vW.xz * 0.30 + vec2(uTime * 0.35, 0.0)));
     vec3 foam = vec3(0.90, 0.95, 0.98) * (0.64 + 0.36 * vnoise(vW.xz * 0.55));
     col = mix(col, foam, clamp(crest + lace, 0.0, 1.0));
+    // #11952 — aerial perspective: the sea held full-saturation teal to the
+    // horizon, so the far field read as a printed plane and its weave never
+    // softened with distance. Melt it into the same sky-band colour the
+    // fresnel melt already uses, so the horizon breathes instead of tiling.
+    float haze = smoothstep(240.0, 1500.0, length(uCam - vW));
+    col = mix(col, vec3(0.62, 0.78, 0.90), haze * 0.88);
     gl_FragColor = vec4(col, 1.0);
 }`,
     })
