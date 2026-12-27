@@ -8,12 +8,12 @@
 import { TRACK, HALF_W, LAP_TIME, COUNT_TICKS, TURBO_RESPAWN, LAPS } from './sim.js'
 
 // ---------------------------------------------------------------- the looks
-// Per-circuit paint: the binding stroke, the bolt socket, the skid tint and
-// the car shadow, keyed by the sim's track id. The geometry lives in sim.js;
-// the mood lives here.
+// Per-circuit paint: the binding stroke, the bolt socket, the skid tint, the
+// car shadow, the circuit's rim light and contact shadow, keyed by the sim's
+// track id. The geometry lives in sim.js; the mood lives here.
 const LOOKS = {
-    kitchen: { bind: '#14301c', socket: 'rgba(16,42,24,0.85)', socketRing: '#0e2416', skid: '22,14,6', carShadow: 'rgba(10,20,10,0.25)', clutterShadow: 'rgba(20,10,2,0.25)' },
-    bathroom: { bind: '#0e2a30', socket: 'rgba(14,36,42,0.85)', socketRing: '#0c2228', skid: '14,20,24', carShadow: 'rgba(10,18,24,0.25)', clutterShadow: 'rgba(16,30,36,0.22)' },
+    kitchen: { bind: '#14301c', socket: 'rgba(16,42,24,0.85)', socketRing: '#0e2416', skid: '22,14,6', carShadow: 'rgba(10,20,10,0.25)', clutterShadow: 'rgba(20,10,2,0.25)', rim: 'rgba(232,186,120,0.8)', trackShadow: '32,16,4' },
+    bathroom: { bind: '#0e2a30', socket: 'rgba(14,36,42,0.85)', socketRing: '#0c2228', skid: '14,20,24', carShadow: 'rgba(10,18,24,0.25)', clutterShadow: 'rgba(16,30,36,0.22)', rim: 'rgba(186,222,230,0.8)', trackShadow: '10,24,30' },
 }
 
 // ---------------------------------------------------------------- the font
@@ -435,6 +435,34 @@ function traceTrack(ctx, track) {
 
 function drawTrack(ctx, track, look) {
     ctx.lineJoin = 'round'; ctx.lineCap = 'round'
+    // The runner is a physical strip lying on the table — it casts (#11633
+    // gap #2). Two offset strokes, wide-and-faint then tight-and-darker, give
+    // the contact shadow a soft falloff toward the lower right, matching the
+    // upper-left key light every piece of clutter already uses.
+    ctx.save()
+    ctx.translate(3, 4)
+    traceTrack(ctx, track)
+    ctx.strokeStyle = `rgba(${look.trackShadow},0.13)`
+    ctx.lineWidth = HALF_W * 2 + 13
+    ctx.stroke()
+    ctx.translate(-1, -1)
+    traceTrack(ctx, track)
+    ctx.strokeStyle = `rgba(${look.trackShadow},0.2)`
+    ctx.lineWidth = HALF_W * 2 + 9
+    ctx.stroke()
+    ctx.restore()
+    // Rim light: a bright stroke nudged up-left toward the key light, almost
+    // swallowed by the binding drawn over it — what peeks out is a thin lit
+    // bevel on the edge facing the light and nothing on the shaded side, so
+    // the dark edge keeps its line against the dark wood / mat (#11633 gap
+    // #2: contrast from the edge light, not a uniform halo).
+    ctx.save()
+    ctx.translate(-1, -1)
+    traceTrack(ctx, track)
+    ctx.strokeStyle = look.rim
+    ctx.lineWidth = HALF_W * 2 + 8.5
+    ctx.stroke()
+    ctx.restore()
     traceTrack(ctx, track)                                                    // the binding — the wall you see
     ctx.strokeStyle = look.bind
     ctx.lineWidth = HALF_W * 2 + 7
