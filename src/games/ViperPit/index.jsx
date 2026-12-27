@@ -25,12 +25,22 @@ import { createMatch, step, emptyPad, matchHash, fightersState, forceKO, propsSt
 import { ROSTER, BY_ID, LADDER, introQuotes, koQuotes, voiceNotes } from './fighters.js'
 import { createHostSelect, gateLines, awaitingPulse, attractTag, cardRim, arrivalCue } from './netselect.js'
 import { createScene, buildFighter, buildStage, createPortraitRenderer, guardShimmer, guardShatter, SHIMMER_FRAMES, SHATTER_FRAMES } from './render.js'
-import { STAGES } from './stages.js'
+import { STAGES, LADDER_ARENAS } from './stages.js'
 
 const SIM_MS = FIXED_DT
 const SEATS = 2
 const PAD_DELAY = 8
 const HASH_EVERY = 30
+
+// #11853 — the pit follows the ladder: in the 1P climb the arena is a pure
+// function of the rung (LADDER_ARENAS), so every match gets its own pit, the
+// climb escalates spatially, and a rematch on the same rung keeps the same
+// arena. Ids, not indices — the stage list may reorder, the climb may not.
+// Fail-open to the seed arena if the map ever outruns the stage list.
+const ladderArena = (rung) => {
+    const id = LADDER_ARENAS[rung]
+    return STAGES.find((s) => s.id === id) || STAGES[Math.abs(rung) % STAGES.length]
+}
 
 const wirePad = (p) => ({ l: !!p.left, r: !!p.right, u: !!p.up, d: !!p.down, lp: !!p.lp, hp: !!p.hp, lk: !!p.lk, hk: !!p.hk, bk: !!p.bk })
 const fromWire = (p) => ({ left: !!(p && p.l), right: !!(p && p.r), up: !!(p && p.u), down: !!(p && p.d), lp: !!(p && p.lp), hp: !!(p && p.hp), lk: !!(p && p.lk), hk: !!(p && p.hk), bk: !!(p && p.bk) })
@@ -337,7 +347,7 @@ const ViperPitGame = () => {
             if (blip) playWatchStop()
             if (gs) gs.fighters[0].def.cpu = false
         }
-        const startFight = (seed, m) => {
+        const startFight = (seed, m, stageAt) => {
             mode = m
             mySeat = net.active ? (net.role === 'host' ? 0 : 1) : 0
             seedCounter = (seedCounter * 1103515245 + 12345) >>> 0
@@ -351,7 +361,15 @@ const ViperPitGame = () => {
                 if (pin != null) sd0 = pin >>> 0
             }
             const sd = (sd0 === undefined ? seedCounter : sd0) >>> 0
-            stage = STAGES[sd % STAGES.length]
+            // #11853 — the pit follows the ladder: the 1P climb's arena is a
+            // pure function of the rung (every match its own pit, the rematch
+            // keeps it, the boss his own). Netplay and local 2P keep the
+            // seed arena — no ladder there, and the lobby seed keeps both
+            // peers in agreement (#1473). The DEV hook names the stage
+            // explicitly so a check can jump the cabinet to any pit.
+            stage = stageAt != null ? STAGES[stageAt % STAGES.length]
+                : m === 'cpu' ? ladderArena(ladderIdx)
+                : STAGES[sd % STAGES.length]
             const d1 = BY_ID[p1Char] || ROSTER[0]
             const d2raw = BY_ID[p2Char] || ROSTER[1]
             const human2 = m !== 'cpu'
@@ -360,6 +378,7 @@ const ViperPitGame = () => {
             comboFx = [0, 0]; comboVal = [0, 0]
             chipFx = [0, 0]; shimmerFx = [0, 0]; shatterFx = [0, 0]; koHold = null; koFxRound = 0; quote = null; quoteT = 0; quoteMax = 0; quoteSubAt = null; subFired = false; subFrames = 0; finishJustLanded = false
             finishFx = 0; finishText = ''
+            continueAt = 0; continueUntil = 0; continueBeep = -1 // #11853 a new fight never inherits an armed CONTINUE card
             padMirror[0].clear(); padMirror[1].clear()
             oursH.clear(); peerH.clear()
             nextSend = 0
@@ -1409,7 +1428,14 @@ const ViperPitGame = () => {
                 start() { startFight(7, 'cpu') },
                 koP2() { if (gs) forceKO(gs, 0) },
                 finisherReady() { if (gs) { gs.fighters[0].meter = 100; gs.fighters[1].hp = Math.min(gs.fighters[1].hp, 25) } },
-                stage(i) { startFight(i, 'cpu') },
+                stage(i) { startFight(i, 'cpu', i) },
+                // #11853 — jump the ladder to any rung (QA: the climb's arena
+                // law is checkable without playing four matches first).
+                rung(n) {
+                    ladderIdx = Math.max(0, Math.min(LADDER.length - 1, n | 0))
+                    p2Char = LADDER[ladderIdx]
+                    startFight(undefined, 'cpu')
+                },
                 // #1637 b30 watchcheck pilot drives these.
                 watching: () => watchingRef.current,
                 probe: () => (gs ? { phase: gs.phase, tick: gs.tick, screen: screenRef.current, x: gs.fighters.map((f) => +f.x.toFixed(2)), hp: gs.fighters.map((f) => Math.round(f.hp)), wins: gs.fighters.map((f) => f.wins), done: gs.phase === 'done' } : null),
@@ -1623,6 +1649,7 @@ const ViperPitGame = () => {
                     mode = players >= 2 ? 'local' : 'cpu'
                     if (mode === 'cpu') p2Char = LADDER[0]
                     continuesLeft = CONTINUE_BUDGET // #11825 a harness reset is a new run
+                    ladderIdx = 0 // #11853 a harness reset is a new run — the climb restarts at rung 1
                     startFight(seed, mode)
                     return this.state()
                 },
