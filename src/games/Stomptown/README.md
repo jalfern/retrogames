@@ -76,6 +76,15 @@ line; the planner brain is monster-agnostic and unchanged.
   pick changes color and rig only.~~ #6376: shipped — one signature rule per monster
   (GROG punch 2 hp · ZARRA meal 24 · FENRIS frenzy at hp ≤ 40). Deeper per-monster
   kits (3+ mechanics each) remain big-build-sized and a question for Jon, not a gap.
+- ~~**The giant had no hands for traffic.**~~ The signature move of the 1986
+  city-breaker — rip a car out of the street and hurl it at the armor — was
+  missing, and with no grab to teach, the attract copy stayed silent about it.
+  #12024: shipped — **HURL** (T / Z, the third pad button) grips the nearest car
+  within 96 px of the boots, hauls it overhead, and PUNCH or HURL again lofts it
+  on a flat arc: the car in flight crushes civilians, tanks and helicopters, and
+  its landing blasts traffic within 110 px. The haul rides in the giant's
+  foreground plane — the facades that eat the military's shells (#6326) never
+  eat the giant's haul. Attract now teaches the verb.
 
 ## Verify
 
