@@ -931,6 +931,12 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         const v = stickVec(cx - c.x, cy - c.y)
         if (fsKnobRef.current) fsKnobRef.current.style.transform = `translate(-50%, -50%) translate(${v.px}px, ${v.py}px)`
         setStickVec(v.x, v.y)
+        // #12027 — the legacy padState seam: the fixed stick (#420) wrote its
+        // analog to the one pad ONLY, while the padState readers (SSX, SKYWARD,
+        // the stick-method titles never migrated) watched an analog that never
+        // arrived — on a phone the stick moved the knob and steered nothing.
+        // Publish both seams exactly like the floating stick's sUpdate.
+        setStick(v.x, v.y, v.push, v.engaged)
         setDirCodes(dirsFrom(v.px, v.py))
     }
     const fsStart = (cx, cy, id) => { fsWake(); if (fsPtr.current !== null) return; fsPtr.current = id; fsUpdate(cx, cy) }
@@ -940,6 +946,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         fsPtr.current = null
         fsLast.current = null // #2057
         setStickVec(0, 0)
+        clearStick() // #12027 — the padState seam rests with the knob
         setDirCodes([])
         if (fsKnobRef.current) fsKnobRef.current.style.transform = 'translate(-50%, -50%)'
         fsReGhost() // #7239 — the stick fades back once the thumb leaves
