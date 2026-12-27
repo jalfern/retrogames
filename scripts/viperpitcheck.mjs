@@ -2183,6 +2183,28 @@ if (!MUT) {
         }
         ok(sawBreak >= 2, `real CPU play smashes the furniture (${sawBreak} props down across ${rounds || 1} bout${rounds === 1 ? '' : 's'})`)
         ok(breaksFed >= sawBreak, `every break fed the presentation pool (${breaksFed} fx for ${sawBreak} breaks)`)
+        if (!sawOrbView) {
+            // #11930 — a point-blank break is banked the same tick by the
+            // engine's meter rule (any overlapping body collects), so real
+            // play can drop orbs this gate's 250 ms polls never see — the
+            // rule is right; the observation was not. Force ONE far drop
+            // through the real damage path and watch the float it must show:
+            // an orb that lives has to spawn its view in the GL pool.
+            let forced = null
+            for (let attempt = 0; attempt < 3 && !sawOrbView; attempt++) {
+                await page.waitForFunction(() => window.__viperPitTest.state && window.__viperPitTest.state.phase === 'fight', null, { timeout: 15000 }).catch(() => { })
+                forced = await page.evaluate(() => window.__viperPitTest.loot())
+                if (!forced) { await page.evaluate(() => window.__viperPitTest.setChars('cinder', 'riv')); await page.waitForTimeout(500); continue }
+                const tF = Date.now()
+                while (Date.now() - tF < 6000 && !sawOrbView) {
+                    await page.waitForTimeout(60)
+                    const pN = await page.evaluate(() => window.__viperPitTest.props())
+                    const fxN = await page.evaluate(() => window.__viperPitTest.shieldFx())
+                    if (pN && pN.orbs.length > 0 && fxN && fxN.orbsLive > 0) sawOrbView = true
+                }
+            }
+            if (forced) console.log(`  (orb-view gate: forced far drop #${forced.id} at x=${forced.x.toFixed(2)}, ${forced.dist} from the nearest body)`)
+        }
         ok(sawOrbView, 'dropped loot floats in the GL pool (orb views spawn from engine orbs)')
     }
 
@@ -2380,8 +2402,21 @@ if (!MUT) {
         const pc = pinv.find((e) => e.vc === 'c')
         const pd = pinv.find((e) => e.vc === 'd')
         ok(!!pc && pc.key === 'KeyK' && !!pd && pd.key === 'KeyI', `phone pad carries HP (KeyK) and HK (KeyI) beside the actzone (${pc ? pc.key : '-'} / ${pd ? pd.key : '-'})`)
+        // #11930 — the engine eats attack presses while a fighter is stunned,
+        // downed or between rounds (the rule, not a flake: a press only lands
+        // from an actionable stance), so a blind tap failed this gate whenever
+        // the CPU happened to be pressuring the passive seat. Each attempt
+        // now waits for an actionable stance first, then taps for real.
         const watchMove = async (pos, want) => {
-            for (let i = 0; i < 3; i++) {
+            for (let i = 0; i < 6; i++) {
+                let ready = false
+                const tR = Date.now()
+                while (Date.now() - tR < 6000) {
+                    const s = await phone.evaluate(() => window.__viperPitTest.state)
+                    if (s && s.phase === 'fight' && s.st[0] === 'idle') { ready = true; break }
+                    await phone.waitForTimeout(60)
+                }
+                if (!ready) continue
                 await phone.touchscreen.tap(pos.x, pos.y)
                 const t0 = Date.now()
                 while (Date.now() - t0 < 900) {

@@ -227,6 +227,27 @@ function updateOrbs(m) {
     m.orbs = m.orbs.filter((o) => o.ttl > 0)
 }
 
+// #11930 — harness hook: break one prop through the REAL damage path and
+// return what dropped. A point-blank break is collected the same tick by the
+// meter rule above (any overlapping body banks the orb — BODY_HALF 0.42 over
+// an orb box of ±0.3 means anything within ~0.72 of the prop takes it), so
+// this picks the unbroken orb prop FARTHEST from every body: the drop then
+// floats long enough to be seen and proven. Returns null when no orb prop
+// stands unbroken.
+export function forceDropLoot(m, bySide = 0) {
+    if (!m.propsOn) return null
+    let best = null
+    let bestD = -1
+    for (const p of m.props) {
+        if (p.broken || !p.orb) continue
+        const d = Math.min(...m.fighters.map((f) => Math.abs(f.x - p.x)))
+        if (d > bestD) { bestD = d; best = p }
+    }
+    if (!best) return null
+    hurtProp(m, best, 99, bySide)
+    return { id: best.id, x: best.x, dist: +bestD.toFixed(2) }
+}
+
 // ---- motion inputs ---------------------------------------------------------------
 // Tokens are facing-relative so both sides read the same motions.
 function dirToken(pad, facing) {

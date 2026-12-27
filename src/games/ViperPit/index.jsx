@@ -21,7 +21,7 @@ import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { isWatchKey, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
-import { createMatch, step, emptyPad, matchHash, fightersState, forceKO, propsState, FIXED_DT } from '../../engine/fighting.js'
+import { createMatch, step, emptyPad, matchHash, fightersState, forceKO, forceDropLoot, propsState, FIXED_DT } from '../../engine/fighting.js'
 import { ROSTER, BY_ID, LADDER, introQuotes, koQuotes, voiceNotes } from './fighters.js'
 import { createHostSelect, gateLines, awaitingPulse, attractTag, cardRim, arrivalCue } from './netselect.js'
 import { createScene, buildFighter, buildStage, createPortraitRenderer, guardShimmer, guardShatter, SHIMMER_FRAMES, SHATTER_FRAMES } from './render.js'
@@ -1610,6 +1610,10 @@ const ViperPitGame = () => {
                 breakFx() { return shatterFx.map((v) => v > 0) },
                 shieldFx() { return scene ? scene.fxCount() : null },
                 props() { return gs ? propsState(gs) : null },
+                // #11930 — force an observable loot drop through the engine's
+                // real damage path (a point-blank break is banked the same
+                // tick by the meter rule; this breaks the farthest orb prop).
+                loot() { return gs ? forceDropLoot(gs, 0) : null },
                 cine() { return finishCine ? { active: true, by: finishCine.by, i: finishCine.fired, kind: finishCine.beats[finishCine.fired], beats: finishCine.beats } : { active: false, beats: null } },
                 forceFinish() { if (gs) { const d = gs.fighters[0].def.moves.qcbf; finishCine = { beats: (d && d.beats) || ['stitch', 'stitch', 'slam'], by: 0, startedAt: performance.now(), fired: -1 } } },
                 koFx() {
