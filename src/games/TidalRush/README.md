@@ -226,6 +226,21 @@ share ONE RT pixel — and six mutants (`reflplane`/`reflmat`/`refloblique`/
 `reflmix`/`reflfoam`/`reflstr`) proven red. `?lite=1` skips the RT pass
 entirely and zeroes `uReflStr`: CI/SwiftShader timing untouched, water
 byte-identical.
+Tail (#11917 gap 4): the hull keeps a memory of its motion. Every spray/wake
+pool element has a life (≤2.4 s), so at chase distance — and in any frozen
+frame after a driven leg — nothing trailed or settled after the hull: it read
+as a dark blob with a beige cap. The tail is the element that cannot expire:
+per hull, a rope of `TAIL_N` 12 world-space points whose head pins to the
+stern each sim tick and whose rest move ONLY when stretched past `TAIL_SEG`
+0.5 — the ribbon carries the hull's last ~(n−1)·SEG ≈ 5.5 units of path, so a
+pop whips it, a steer cuts the corner through it, and every transient eases
+back (the settle). It draws as one tapered foam ribbon (`makeTail`/
+`tailFrame` in `art.js`, additive like the wake, width 0.62→0.02, brightness
+fading on the same curve so the tip dissolves instead of cutting). The root
+flares with the sim's own `pop`/`absorb` windows (read-only) and the ribbon
+retracts into the hull below 4 km/h, so a slow restart regrows it from the
+stern. Pure cosmetic layer: `sim.js` byte-identical, rest/idle poses
+untouched, no pool entry, no texture bake.
 
 ## Verify
 

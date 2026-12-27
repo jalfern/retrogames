@@ -26,7 +26,7 @@ import { shapeAirSteer } from './capture.js'
 import { contractHoldsLoop } from '../../utils/gameContract'
 import { SEATS, PAD_DELAY, HASH_EVERY, HOLD_MS, WATCH_CAP, RIDE_NAMES, toWire, fromWire, assembleSeatPads, hostSeed, createEvidence, podiumRows, podWire, podRows, createHist, inflateSh } from './net.js'
 import { GP_RACES, SETTLE_CAP_S, createSeries, settleOrder, awardRace, recordRows, standingsTable, champion, seriesDone, theCut } from './series.js'
-import { makeSea, makeSky, makeBuoy, buoyDim, makeFinishGate, makeSki, makeSpray, spraySpawn, sprayClear, roostSpawn, sprayStep, sprayTint, wakeSpray, makeWake, wakePush, wakeStep, makeRain, rainSpawn, rainStep, rainClear, makeLights, pushSea, boatSpots, makeBoat, makeBellBuoy, gullSpots, makeGull, gullFrame, makeSplashRings, ringStep, makeReflection, enableReflectionLayer, REFL_STR, REFL_DISTORT, makeStuntRing, setLandSun } from './art.js'
+import { makeSea, makeSky, makeBuoy, buoyDim, makeFinishGate, makeSki, makeSpray, spraySpawn, sprayClear, roostSpawn, sprayStep, sprayTint, wakeSpray, makeWake, wakePush, wakeStep, makeTail, tailFrame, TAIL_SEG, makeRain, rainSpawn, rainStep, rainClear, makeLights, pushSea, boatSpots, makeBoat, makeBellBuoy, gullSpots, makeGull, gullFrame, makeSplashRings, ringStep, makeReflection, enableReflectionLayer, REFL_STR, REFL_DISTORT, makeStuntRing, setLandSun } from './art.js'
 
 const PRESS = 'PRESS ANY KEY OR TAP'
 
@@ -545,6 +545,15 @@ const TidalRushGame = () => {
         })
         const rain = makeRain(LITE ? 240 : 420)
         scene.add(rain.pts)
+        // #11917 gap 4 — the TAIL: one rope of world-space points per hull that
+        // cannot expire like the spray/wake pools (all ≤2.4 s life). Its head
+        // pins to the stern each sim tick, the rest trail and settle — the
+        // memory the chase cam was missing at distance. Cosmetic layer only.
+        const tails = gs.crafts.map(() => {
+            const t = makeTail()
+            scene.add(t.mesh)
+            return t
+        })
         // #3280: pooled rings for the handstand landing flash
         const rings = makeSplashRings(LITE ? 2 : 3)
         rings.rings.forEach((r) => scene.add(r.mesh))
@@ -2014,6 +2023,38 @@ const TidalRushGame = () => {
                         wakePush(wakes[c.id], sternX, c.y, sternZ, c.heading, wakeW, fm0)
                     }
                 }
+                // #11917 gap 4 — the tail rope: pin the head to the stern, let
+                // the rest trail. A point only moves when stretched past
+                // TAIL_SEG, so the ribbon carries the hull's last ~(n-1)·SEG of
+                // path and eases back after every transient — the settle the
+                // chase cam was missing. Reads c.x/c.y/heading/pop/absorb,
+                // writes nothing the sim owns (sim.js stays byte-identical).
+                const tl = tails[c.id]
+                const ty = c.y + 0.07
+                if (!tl.ready) {
+                    for (const p of tl.pts) { p.x = sternX; p.y = ty; p.z = sternZ }
+                    tl.ready = true
+                }
+                tl.pts[0].x = sternX; tl.pts[0].y = ty; tl.pts[0].z = sternZ
+                // at rest the rope retracts into the hull, so a slow restart
+                // regrows it from the stern instead of unfurling a stale ribbon
+                const retract = c.speed > 4 ? 0 : 0.25
+                for (let k = 1; k < tl.n; k++) {
+                    const a = tl.pts[k - 1], b = tl.pts[k]
+                    const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z
+                    const d = Math.hypot(dx, dy, dz)
+                    if (d > TAIL_SEG) {
+                        const s = TAIL_SEG / d
+                        b.x = a.x + dx * s; b.y = a.y + dy * s; b.z = a.z + dz * s
+                    }
+                    if (retract) { b.x += (a.x - b.x) * retract; b.y += (a.y - b.y) * retract; b.z += (a.z - b.z) * retract }
+                }
+                // flare on the sim's own transients: a pop/absorb widens the
+                // root (a burst of spray memory), the ribbon narrows as the
+                // window decays — the read of "something settles after".
+                const flare = Math.min(1.2, (c.pop || 0) + (c.absorb || 0))
+                tl.mesh.visible = c.speed > 4
+                if (tl.mesh.visible) tailFrame(tl, 0.62 * (1 + flare), Math.min(0.85, 0.3 + (c.speed - 4) * 0.09))
             })
         }
 
@@ -3037,6 +3078,8 @@ const TidalRushGame = () => {
             absorbPrev = gs.crafts.map(() => 0)
             // #6168 rung 27: a fresh race starts the hop census at zero
             airTicks = gs.crafts.map(() => 0)
+            // #11917 gap 4: a fresh race starts the tails coiled at the sterns
+            tails.forEach((t) => { t.ready = false; t.mesh.visible = false })
             // #6972 item 1: and no skip memory survives the restart
             hopSeen = gs.crafts.map(() => false)
             // #6168 rung 28: and no knot survives the restart
@@ -3850,6 +3893,8 @@ const TidalRushGame = () => {
                     absorbPrev = gs.crafts.map(() => 0)
                     // #6168 rung 27: harness reset zeroes the hop census too
                     airTicks = gs.crafts.map(() => 0)
+                    // #11917 gap 4: harness reset coils the tails as well
+                    tails.forEach((t) => { t.ready = false; t.mesh.visible = false })
                     // #6972 item 1: harness reset clears the skip memory too
                     hopSeen = gs.crafts.map(() => false)
                     // #6168 rung 28: harness reset clears the knots too

@@ -1717,6 +1717,74 @@ export function wakePush(w, x, y, z, heading, width, fm = 1) {
     if (w.pts.length > w.n) w.pts.shift()
 }
 
+// #11917 gap 4 — rider readability: the TAIL. Every spray/wake pool element
+// has a life (≤2.4 s), so at chase distance — and in ANY frozen frame after a
+// driven leg — nothing is left behind the hull: it reads as a dark blob with a
+// beige cap and no memory of its motion. The tail is the element that cannot
+// expire: a rope of world-space points whose head pins to the stern each sim
+// tick and whose rest move ONLY when stretched past TAIL_SEG. It carries the
+// hull's recent path, whips on a pop and eases back after a steer — the
+// settle the gap asked for — drawn as one tapered foam ribbon. Pure geometry:
+// no texture bake, no sim state read or written here; the physics lives in the
+// render loop's own cosmetic layer, exactly like the spray/wake spawns.
+export const TAIL_N = 12
+export const TAIL_SEG = 0.5
+
+export function makeTail(n = TAIL_N) {
+    const geo = new THREE.BufferGeometry()
+    const pos = new Float32Array(n * 2 * 3)
+    const col = new Float32Array(n * 2 * 3)
+    const idx = []
+    for (let k = 0; k < n - 1; k++) {
+        const a = k * 2
+        idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
+    geo.setIndex(idx)
+    // additive like the wake (#3337): the tail only adds light, a faded tip is
+    // a black tip the sea swallows, and there is no sort fight with the foam.
+    const mat = new THREE.MeshBasicMaterial({
+        vertexColors: true, transparent: true, depthWrite: false,
+        side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    })
+    const mesh = new THREE.Mesh(geo, mat)
+    mesh.frustumCulled = false // world-space points; a bounding sphere would lag the ribbon
+    mesh.renderOrder = 1
+    mesh.visible = false
+    const pts = Array.from({ length: n }, () => ({ x: 0, y: 0, z: 0 }))
+    return { mesh, geo, mat, pts, n, ready: false }
+}
+
+// One write per sim tick: the ribbon width tapers stern→tip and the colour
+// fades on the same curve, so the tip dissolves into the water instead of
+// ending on a cut edge. `w0` is the root half-width (the caller flares it on
+// the sim's pop/absorb transients), `alpha` the head brightness.
+export function tailFrame(t, w0, alpha) {
+    const { pts, n, geo } = t
+    const pos = geo.attributes.position.array
+    const col = geo.attributes.color.array
+    for (let k = 0; k < n; k++) {
+        const p = pts[k]
+        // side vector: horizontal, perpendicular to the local rope direction
+        const q = pts[Math.min(n - 1, k + 1)]
+        const r = pts[Math.max(0, k - 1)]
+        const dx = q.x - r.x, dz = q.z - r.z
+        const d = Math.hypot(dx, dz) || 1
+        const sx = -dz / d, sz = dx / d
+        const u = k / (n - 1)
+        const w = (w0 * (1 - u) * (1 - u * 0.55) + 0.02) * 0.5
+        const f = Math.pow(1 - u, 1.35) * alpha
+        const a = k * 6
+        pos[a] = p.x + sx * w; pos[a + 1] = p.y; pos[a + 2] = p.z + sz * w
+        pos[a + 3] = p.x - sx * w; pos[a + 4] = p.y; pos[a + 5] = p.z - sz * w
+        col[a] = 0.78 * f; col[a + 1] = 0.9 * f; col[a + 2] = 1.0 * f
+        col[a + 3] = col[a]; col[a + 4] = col[a + 1]; col[a + 5] = col[a + 2]
+    }
+    geo.attributes.position.needsUpdate = true
+    geo.attributes.color.needsUpdate = true
+}
+
 // ---- the moorings: bay scenery inside the bounds (#3159) ----------------------
 // A sunny bay is never empty water. Moored sloops and one bell buoy sit inside
 // the infield, seeded from the course seed so each bay owns its anchorage and it
