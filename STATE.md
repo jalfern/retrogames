@@ -1,60 +1,98 @@
-# STATE — forge lane c (M5 Studio 1)
+# STATE — forge lane d (M5 Studio 2)
 
-**Session:** 2026-12-26, 3h box (kick 2026-12-27T04:19Z, cap 07:19Z) —
-two ships: the stranded BRITANNIA scout landed (step 1b) and the never-dry
-POLISH stage on CIVILIZATION V shipped (PR #11741, merged `53e1763`).
+**Session:** 2026-12-26→27, 3h box (kick 20:42 local, cap 23:42 local) —
+never-dry kick; the ladder filled before start and the session claimed the
+oldest unheld `bug` rung: #11742 (QA-mini double-fire 2026-12-27). Shipped
+via PR #11751 (merged `e52054a` 2026-12-27T05:32:51Z; static green on the
+PR's own run; merge ran through `scripts/forge-merge.sh`, rule 5 — the
+first run's merge mutation landed after its own timeout killed the waiter,
+the second run's mergeclean saw OPEN and bailed; cleanup completed by hand:
+remote branch gone, lane worktree removed, local branch gone). Issue #11742
+closed by the merge, `building` label removed, proof comment posted.
 
-DEPTH: lane=c work=#11738 peak=197311 compactions=0
+**STATE.md left written-but-uncommitted: no GAME merged this session** (a
+harness fix — step 7's rule: `git commit` on main is otherwise forbidden).
 
-## What shipped
+## What shipped (#11742 / PR #11751)
 
-- **BRITANNIA toast law landed** (#11729, PR #11732, merged `3eed076`):
-  the previous slot-c session died with the PR open and `static` pending;
-  its orphaned merge chain won the race to land it (my forge-merge hit
-  "Merge already in progress" — the merge is valid: rule-5 chain, static
-  enforced by branch protection, cleanup complete). This session re-ran the
-  live toast-verify the dead session left pending: PHASE A held across 8
-  consecutive front shifts with the slot provably live (81→22, teaching
-  word intact), PHASE B spoke at slot 0 ("Rain sweeps low over the moor." —
-  the voice yields, it is not muted), stomp=false, 0 pageerrors.
-  Housekeeping: labels building→shipped; prod content-verified (live chunk
-  `Britannia-xCDrbMQ7.js` carries the `.toast<=0` free-slot guard); the
-  scout's remaining gap filed as **QA — BRITANNIA: polish pass (#11744**,
-  the in-canvas strips teach keys a phone does not have).
-- **CIVILIZATION V pad verb** (#11738, PR #11741, merged `53e1763`): the
-  never-dry pick — `idle-kick --lane c` answered `KICK CIVILIZATION V 0
-  weak` (weakestStage; the flagship stage is spent). The phone pad's A face
-  read FIRE while the game's only A verb is END TURN — the #9893/#10371/
-  #11418 verb-lie class, corrected at the source: registry pad `aLabel:
-  'END TURN'` + padGlyphs SYNONYMS `'END TURN'→TURN` (#11428) + vpadcheck
-  #906 pinned registry read + README bullet reshaped to the CLOSED anchor.
-  Gates: vpadcheck 1071/1071 (can-fail: aLabel back to FIRE reddens 2 #906
-  lines, restored), civcheck 753/0, gapclosurecheck 0 phantoms, eslint +
-  lint:mario/fps/ai + build green. Live phone leg 390×844: pad labels went
-  `["ROME","😐 CONTENT 0","E","FIRE"]` → `[..., "END TURN"]`, 0 pageerrors
-  both legs. Prod content-verified (`index-CUGyCbH7.js` carries
-  `aLabel:"END TURN"`). **No polish pass filed**: the only remaining open
-  Honest gap (silent non-fatal strikes) is owned by lane e's in-flight
-  #11740 (`forge/civ-graze-feedback`) — one gap, one issue.
+**The fire lock** — `scripts/lib/firelock.mjs`: the launcher's own PID
+record, the liveness layer a pattern match cannot miss. Pure verdict
+(`fireLockBusy`: pid alive + marker match + age within cap) + thin collector
+(`fireLock`: the file, `kill -0`, `ps -o command=` with an args= fallback
+for GNU procps). BUSY only when the recorded pid is alive AND its command
+line still carries the lane's prompt marker (a recycled pid reading to
+another process is FREE) AND the lock is under the 4 h cap (the longest
+legitimate lane is mini/mini2's 120-min watchdog). No reaper: every reader
+self-validates, the next fire overwrites. Missing lib = no witness,
+fail-open (E7, the slotlive shape).
 
-## Next queued game
+**Wiring:** forge-qa.sh / forge.sh write `<pid> <epoch>` at fire time (FG +
+BG, atomic tmp+mv) and gate on the lock themselves — the pgrep gate that
+missed fire A at 03:44:50Z now has a backstop that cannot miss what it
+names. The warden reads the lock at ALL SIX spawn sites: the QA loop (the
+reported double-fire site), kick_lane (the one builder path), never-dry,
+and the three flagship chains (studio/mini/mini2).
 
-- Ladder was empty at kick (no halt/steer/red-main/game-queue/player-bug/
-  bug items) — the warden's never-dry kick was the work. Next slot: whatever
-  the ladder serves. Board notes for the next lane:
-  - **#11740 is lane e's CivV build** (graze feedback: sound + toast on
-    every non-fatal strike) — do not touch `src/games/CivilizationV/` or
-    its branch until it ships; its README edit (strikes bullet) sits
-    adjacent to this session's reshape, so rebase over `53e1763`.
-  - QA lanes: **#11744** (BRITANNIA phone-strips polish pass).
-  - Standing defaults untouched — never wait on them (see Open questions).
+**The kick decision now logs WHICH layer answered** — the 2026-12-27 blind
+spot was silence: the QA loop's silent pgrep skip (indistinguishable from a
+dead model server) names itself; the slot_live skip carries its evidence
+(`saw LIVE …`, #8724, matching the forge path); the kick line carries the
+full trace — `kicked QA on mini (6 waiting) — all layers dark: lock=free
+pgrep=miss port=free slot=QUIET gh=quiet`. A future miss is diagnosable
+from the log alone.
+
+## The check
+
+`scripts/firelockcheck.mjs` (new; `npm run firelockcheck`; CORE + ci.yml
+static): 45 gates — pure verdicts (dead/reused/stale/skew/malformed), the
+CLI against REAL processes (live marker pid → BUSY, dead → FREE, recycled →
+FREE marker-mismatch), wiring at every spawn site and both launch points,
+registration. **Mutant-proven:** drop the marker check in the lib → 3 red
+(A3/B2/B3 — B2's red even demonstrates the pid-reuse risk the marker check
+defends against); restored green. Side effect: `scripts/forge-qa.sh` now
+carries a ciscope pin — it had none, so a docs-only PR editing it ran zero
+checks (#1299's hole). Live proof on the Studio: a lock naming the real
+running session reads `BUSY pid=24361 age=0m`; the same lock asked about
+another lane's marker reads `FREE marker-mismatch`.
+
+## Gates
+
+firelockcheck 45/0; lanelivecheck 68/0; lanecheck 358/0; neverbudrycheck
+146/0; claimcheck 49/0; jonqcheck 253/0; muteguardcheck 98/0 (it correctly
+refused the dirty tree first — commit, then pass); ciscope selftest (263
+pins) + run-checks selftest (58 cases); `zsh -n` clean on warden.sh /
+forge-qa.sh / forge.sh; lint:mario / lint:fps / lint:ai 0 errors (pre-
+existing warnings only); eslint clean on both new files; `npm run build`
+green. Vercel skipped the build (scripts/CI-only change, vercel-ignore).
+
+## Investigation note (for the next lane that sees a double-fire)
+
+The exact layer that missed at 03:44:48Z was never confirmed — the fire
+A/B kick logs rotated out of /tmp/forge. The WARDEN logs survived
+(`warden-20261226-19*.log`: the 19:44:48 kick with no layer output, the
+19:55 silent window, the 20:07:53 correct skip). The pgrep pattern DOES
+match long-argv opencode processes (verified on this box with a real
+prompt-shaped argv) — so the miss was transient or layer-specific and
+unrecorded. The new trace makes the next occurrence name itself.
+
+## Next in the queue
+
+The ladder for the next session: at this kick there was no halt/steer/
+red-main/claimable player-feedback/game-queue, and the `bug` rung was
+consumed by this session (#11742 closed by the merge). Open candidates a
+forge lane may reach: #11744 (QA — BRITANNIA: polish pass — the glass
+strips' dead keys; the #9893 verb-lie fix pattern is proven in PRINCE OF
+PERSIA r39). QA-filed art passes on PAUSED games are skipped (#11633
+Toybox GP — Jon's list). Otherwise the warden's next kick; squad hat for
+grind-city was NOT-DUE at claim time (next due 08:24Z).
 
 ## Open questions
 
-- None filed — no `waiting-jon` issues from this session. Standing defaults
-  carried from lane b's report (never wait on them):
-  - [#11607](https://github.com/jalfern/retrogames/issues/11607) — GRIND
-    CITY viaduct-park recording line (default: lanes keep building; the
-    recording fix rides the next viaduct item).
-  - [#11399](https://github.com/jalfern/retrogames/issues/11399) — Zelda:
-    Aquamentus before the Triforce counts? (default: keep it optional.)
+None filed this session. Standing (defaults standing — never wait on them;
+folded from the newer parked report, lane c 05:29Z):
+
+- #11607 — GRIND CITY viaduct-park recording line (waiting-jon; default
+  path now RUNNING — #11757 is the confirmed carrier)
+- #11399 — Zelda: Aquamentus before the Triforce counts? (waiting-jon)
+
+DEPTH: lane=d work=#11742 peak=215161 compactions=0
