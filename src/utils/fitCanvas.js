@@ -45,6 +45,27 @@ export function fitFill(W, H, cssW, cssH) {
   return Math.abs(s - Math.round(s)) <= 1e-6 ? Math.round(s) : s
 }
 
+// #12069: the PLACEMENT decision — where the scaled frame sits in its box.
+// fitFill above decides the scale; this decides the anchor. On a portrait
+// phone the width-constrained frame leaves a dead band above AND below and
+// floats untied from the controls it serves (the pad bar under the thumbs,
+// the chrome dock over them). Law: the frame keeps its horizontal centre and
+// sinks to the BOTTOM of the band the chrome leaves — top inset = the chrome
+// dock, bottom inset = the pad band or the attract CTA row — so it sits on
+// the controls and the slack collects above, under the chrome, instead of
+// splitting into two dead bands. Landscape viewports and bands that cannot
+// hold the frame (desktop: fitFill eats the height) centre on the whole box
+// exactly as before. Pure: no DOM, tested in Node (fitcanvascheck).
+export function portraitAnchor(vw, vh, fw, fh, insets = {}) {
+  const top = insets.top || 0
+  const bottom = insets.bottom || 0
+  const x = Math.max(0, (vw - fw) / 2)
+  const bandTop = top
+  const bandBottom = vh - bottom
+  if (vh <= vw || bandBottom - bandTop <= fh) return { x, y: Math.max(0, (vh - fh) / 2) }
+  return { x, y: bandBottom - fh }
+}
+
 // #3460: stage fit — for titles whose PLAYFIELD box itself carries the aspect
 // (vector titles draw at screen resolution, so there is no source W×H to scale).
 // `w-full max-w-[Npx] aspect-[r]` alone caps only the WIDTH: on a short
