@@ -56,8 +56,20 @@ const floorTones = (mat) => {
         // white). The old single dark+light pair read as flat paint once the
         // 224-wide view was letterboxed up: a speckle only survives the
         // upscale if it is the stone's OWN shade pushed far enough to cut.
-        t = [mixHex(mat.base, mat.dark, 0.22), mixHex(mat.base, mat.dark, 0.36), mixHex(mat.base, mat.dark, 0.5),
-            mixHex(mat.base, mat.dark, 0.64), mixHex(mat.base, mat.dark, 0.78),
+        // #12044: the base→dark band itself is narrow — for the fire reds
+        // every stop landed in luminance 45–60 — so at 1x the bottom of the
+        // frame read as one dark void: the near stones had joints and grain
+        // but no stone read. Value-spread pass under the same law: the
+        // rarest bucket (v<1, 10% of stones) lifts toward the wall LITE — a
+        // torch-kissed flagstone, the ceiling glints' own grammar — the middle
+        // three spread wider across base→dark (0.08–0.58), and the deepest
+        // slab sinks toward the mortar (0.3) so the joint still cuts against
+        // it. The weighted mean stays under the wall base: the floor keeps
+        // its shadow, the stones keep their separation. Hue never leaves the
+        // material; the hash, the bucket thresholds and the grain pairs
+        // (entries 6+) are untouched and follow the table.
+        t = [mixHex(mat.base, mat.lite, 0.22), mixHex(mat.base, mat.dark, 0.08), mixHex(mat.base, mat.dark, 0.34),
+            mixHex(mat.base, mat.dark, 0.58), mixHex(mat.dark, mat.mortar, 0.3),
             mixHex(mat.mortar, '#000000', 0.3)]
         for (let k = 0; k < 5; k++) {
             t.push(mixHex(t[k], '#000000', 0.62))  // pit: slab k, near-black
