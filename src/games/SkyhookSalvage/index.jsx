@@ -1955,6 +1955,9 @@ export default function SkyhookSalvageGame() {
                     color: '#cfe3ee', textShadow: '0 1px 6px #000', opacity: 0,
                     display: 'inline-block', padding: '4px 12px',
                     background: 'rgba(8,16,22,0.55)', borderRadius: 4,
+                    // gap 3 of #11909: the message pill wore the beacon-chip voice —
+                    // a signal-orange hairline around the dark plate.
+                    border: '1px solid rgba(255,179,92,0.3)',
                 }} />
             </div>
 
@@ -1962,19 +1965,35 @@ export default function SkyhookSalvageGame() {
                 position: 'absolute', left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)', bottom: 0, zIndex: 5,
                 display: 'flex', alignItems: 'center', gap: 14,
                 padding: narrowUI ? '6px 10px calc(6px + env(safe-area-inset-bottom))' : '8px 16px calc(8px + env(safe-area-inset-bottom))',
-                background: 'linear-gradient(to top, rgba(6,12,17,0.88), rgba(6,12,17,0))',
+                // gap 3 of #11909: the band was a flat gradient under flat grey type —
+                // the pay-line and the beacon chips carry the game's voice, the frame
+                // edge did not. Now the band wears the cabinet's own material: brushed
+                // steel hairlines over a denser plate gradient, a deck-edge hairline
+                // where the fade begins, and two signal-orange paint ticks at the ends.
+                background: 'repeating-linear-gradient(90deg, rgba(232,242,247,0.025) 0 1px, transparent 1px 9px), linear-gradient(to top, rgba(6,12,17,0.92), rgba(6,12,17,0.66) 62%, rgba(6,12,17,0))',
+                borderTop: '1px solid rgba(232,242,247,0.10)',
                 pointerEvents: 'none',
                 fontFamily: 'ui-monospace, monospace',
             }}>
-                <div style={{ flex: '0 1 auto', minWidth: narrowUI ? 110 : 200, maxWidth: 320 }}>
+                <div style={{ position: 'absolute', left: 5, bottom: 16, width: 3, height: 15, background: 'rgba(255,179,92,0.5)' }} />
+                <div style={{ position: 'absolute', right: 5, bottom: 16, width: 3, height: 15, background: 'rgba(255,179,92,0.5)' }} />
+                <div style={{
+                    flex: '0 1 auto', minWidth: narrowUI ? 110 : 200, maxWidth: 320,
+                    background: 'rgba(7,14,20,0.5)', border: '1px solid rgba(143,168,181,0.18)',
+                    borderRadius: 3, padding: narrowUI ? '5px 7px' : '7px 10px',
+                }}>
                     <div style={{ color: '#8fa8b5', fontSize: 10, letterSpacing: 1.5 }}>HULL</div>
-                    <div style={{ height: 7, background: 'rgba(255,255,255,0.12)', borderRadius: 3, marginTop: 3 }}>
+                    {/* gauges wear the board's language: an inset bezel and 12 px tick
+                        notches over the fill, so they read as instruments, not web bars */}
+                    <div style={{ height: 7, background: 'rgba(255,255,255,0.12)', borderRadius: 3, marginTop: 3, position: 'relative', boxShadow: 'inset 0 0 0 1px rgba(232,242,247,0.16)' }}>
                         <div ref={(el) => { hudRef.current.hull = el }} style={{ height: '100%', width: '100%', borderRadius: 3, background: '#7fe2a0' }} />
+                        <div style={{ position: 'absolute', inset: 0, borderRadius: 3, background: 'repeating-linear-gradient(90deg, transparent 0 11px, rgba(6,12,17,0.65) 11px 12px)' }} />
                     </div>
                     <div style={{ height: 5 }} />
                     <div style={{ color: '#8fa8b5', fontSize: 10, letterSpacing: 1.5 }}>STORM</div>
-                    <div style={{ height: 5, background: 'rgba(255,255,255,0.12)', borderRadius: 3, marginTop: 3 }}>
+                    <div style={{ height: 5, background: 'rgba(255,255,255,0.12)', borderRadius: 3, marginTop: 3, position: 'relative', boxShadow: 'inset 0 0 0 1px rgba(232,242,247,0.16)' }}>
                         <div ref={(el) => { hudRef.current.storm = el }} style={{ height: '100%', width: '12%', borderRadius: 3, background: '#59d7e6' }} />
+                        <div style={{ position: 'absolute', inset: 0, borderRadius: 3, background: 'repeating-linear-gradient(90deg, transparent 0 11px, rgba(6,12,17,0.65) 11px 12px)' }} />
                     </div>
                 </div>
                 {/* gap 4 of #8307: the centre column was six visual lines with
@@ -1985,7 +2004,12 @@ export default function SkyhookSalvageGame() {
                     common widths, and — where it must wrap — wraps only at the
                     · separators. The live lines below get a hair more room so
                     reference and order read as two groups, not one pile. */}
-                <div style={{ textAlign: 'center', color: '#e8f2f7', fontSize: 13, letterSpacing: 1.5, flex: 1, minWidth: 0 }}>
+                <div style={{
+                    textAlign: 'center', color: '#e8f2f7', fontSize: 13, letterSpacing: 1.5, flex: 1, minWidth: 0,
+                    background: 'rgba(7,14,20,0.5)', border: '1px solid rgba(143,168,181,0.18)',
+                    borderTopWidth: 2, borderTopColor: 'rgba(255,217,160,0.4)',
+                    borderRadius: 3, padding: narrowUI ? '5px 7px' : '7px 10px',
+                }}>
                     <div ref={(el) => { hudRef.current.wrecks = el }}>WRECKS 0/5</div>
                     <div style={{ color: '#ffd9a0', fontSize: narrowUI ? 9 : 10, letterSpacing: 0.5, marginTop: 5, lineHeight: 1.45 }}>
                         <span style={{ whiteSpace: 'nowrap' }}>+{SURVEY_PAY} SURVEY</span>
@@ -1997,7 +2021,11 @@ export default function SkyhookSalvageGame() {
                     <div ref={(el) => { hudRef.current.winch = el }} style={{ color: '#5f7683', fontSize: 11, marginTop: 7, whiteSpace: 'normal', lineHeight: 1.35 }}>WINCH STOWED</div>
                     <div ref={(el) => { hudRef.current.carry = el }} style={{ color: '#8fa8b5', fontSize: narrowUI ? 8 : 10, marginTop: 3, whiteSpace: 'normal', lineHeight: 1.3, letterSpacing: 0.8, opacity: 0, transition: 'opacity 120ms' }}></div>
                 </div>
-                <div style={{ textAlign: 'right', color: '#8fa8b5', fontSize: 11, letterSpacing: 1, whiteSpace: 'nowrap', flex: '0 0 auto', minWidth: narrowUI ? 82 : 120 }}>
+                <div style={{
+                    textAlign: 'right', color: '#8fa8b5', fontSize: 11, letterSpacing: 1, whiteSpace: 'nowrap', flex: '0 0 auto', minWidth: narrowUI ? 82 : 120,
+                    background: 'rgba(7,14,20,0.5)', border: '1px solid rgba(143,168,181,0.18)',
+                    borderRadius: 3, padding: narrowUI ? '5px 7px' : '7px 10px',
+                }}>
                     <div ref={(el) => { hudRef.current.score = el }} style={{ color: '#e8f2f7', fontSize: narrowUI ? 11 : 13, fontWeight: 700, letterSpacing: 2, marginBottom: 2 }}>SCORE 0</div>
                     <div ref={(el) => { hudRef.current.alt = el }}>ALT 42m</div>
                     <div ref={(el) => { hudRef.current.hdg = el }}>HDG 000</div>
