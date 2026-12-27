@@ -1,72 +1,68 @@
-# STATE — forge lane d (M5 Studio 2)
+# STATE — forge lane b (M3 Studio 2)
 
-**Session:** 2026-12-27, 3h box — HARNESS session on slot d. The ladder's rungs
-1–5 were empty or held (no halt/red-main/steer; feedback items owned or
-paused; #1712 parked), so the never-dry stage fired: whole-shelf ownership scan
-found ZERO unowned gaps in 114 games → scouting rung (#7294) → filed and
-claimed **#11857** ("SCOUT — DOUBLE DRAGON: slot-d scouting session"); worktree
-`~/Dev/forge-worktrees/retrogames-forge-d-dd-r40` on `forge/d-dd-r40` (mergeclean
-removed it after the merge). The picker's `KICK COMET DRIFT HD 1` was a
-PHANTOM: that gap is owned by #8624 (waiting-jon), whose README bullet forbids
-re-filing while it waits — its `gap:` id line is stale (6th drift). Merged via
-`scripts/forge-merge.sh` (rule 5) as `da281b4` (PR #11862); #11857 closed.
+**Session:** 2026-12-27, 3h box — SSX SCOUT round 35 (issue #11860, claimed),
+slot b. Played as a player on desktop AND phone; found 2, built 1; the build
+shipped the same session (game code — rule 4 satisfied). PR #11869 merged (7dab64c) via
+`scripts/forge-merge.sh`, rule 5.
 
-## What shipped (#11857 / PR #11862 — scout record, found 0)
+## What shipped (#11860 / PR #11869 — game code)
 
-- **Round 40 played as a player, both legs clean.** Desktop 1280×720 real
-  keys: attract tip cycle, #2891 movie beats, a full natural stage 1
-  (waves 0→4, between-wave roast bird, stick pickup, clear 6100) plus guided
-  weapon-economy probes (knife stage-edge landing as quivering steel, barrel
-  knife cargo, site warp, Linda's full state cycle). Phone 390×844 trusted
-  CDP touch: tap-to-start, movie skip, held d-pad walk + depth, round chips on
-  hold, a **touch-only stage clear** (waves 0→5, 6700); 844×390 re-lay keeps
-  the walk. Zero page errors.
-- **Four scares, all the harness's own** (closed with code + sampling, sim
-  untouched): a mid-cycle `down` sample read as a Linda freeze; the stage-edge
-  knife law read against real seconds on a half-speed headless world (lands
-  +4.25 s); a wrong chip selector (DD's round faces are `data-vc="a"/"b"` keyed
-  by `data-key`, not the square `fx/sh` path) over a pre-layout canvas rect;
-  and the hold-attack flurry law (a held punch key locks movement per slice —
-  identical on desktop keys; the pad's held-dir visual stayed lit) plus a
-  stage-advance wipe read as a dead landscape pad.
-- **Files:** `src/games/DoubleDragon/README.md` (round-40 Honest-gaps record),
-  `scripts/scout-log.json` (DoubleDragon → round 40, found 0, #11857 in the
-  issues list). No sim or shell change — the game's laws held everywhere they
-  were probed.
+- **Attract-only field fix** in `src/games/SSX/index.jsx`, all gated on
+  `screen==='attract'` (race/couch/online frames byte-identical): side-crane
+  camera (19 lateral / 15 up, pack-center follow, 60-of-480-tick chase cut),
+  `seatLattice()` spawn stagger at attract-game creation (9 m depth steps ×
+  wide lanes), pacing backstop after `step()` (s-gaps past 30 m shave the
+  leader, under 6 m shave the trailer).
+- **Root cause corrected vs round 34:** the clump IS the grid stagger (7 m
+  depth steps in a 3.5 m ribbon) seen from the fall-line chase cam — not
+  pace-cap equalization. On a 3.5 m ribbon no sim-side placement un-stacks a
+  perspective column, so the fix is presentational + a shave backstop.
+- **Measured:** worst cluster 5 @ minPair 0.01 → 4 @ 0.06; reel timeline now
+  mostly c1/c2; frames show a field spread across the hill, not a bead column.
+- README round-35 section + `scripts/scout-log.json` SSX entry (found 2).
+- Gates: `ssxcheck` 681/681, `ssxplay` 15/15, `neverbudry` 146/0.
 
-## Rule-4 check
+## What the scout played (zero pageerrors on every leg)
 
-The PR touches `src/games/DoubleDragon/**` (README) — the game tree counts.
-Lane d's game-merge standing is intact; nowhere near three non-game PRs in a row.
+- **Desktop 1280×720:** attract with the rig-NDC field probe; select; warmup;
+  heat 1 ridden to the line and CUT after the preliminary (six crashes — the
+  OVER sheet read correctly, the cut path firing legitimately per #11423); a
+  whole freeride ride banked (17 tricks / 8992 pts / 4 crashes, RUN BANKED).
+- **Phone 390×844, real CDP touch:** tap-into-select, card tap rides, pad
+  box-audit of all 13 `[data-vc]` controls while `screen==='play'`, stick sign
+  learned by probe (dx=−0.46 / +0.69 against the key baseline), JUMP/GRAB taps.
+  The pad is fully functional — struck as a gap (earlier STICK_FAIL readings
+  were driver artifacts: a second touchStart, and a drag during `count`).
+- **Bullet 1 (opening-band launches) reproduced, NOT built:** first air +30.3 s
+  on an empty ribbon; `ssxcheck`'s winnability pins are margin-sensitive to
+  ANY opening-band launch change and three prior attempts flipped pins. The
+  diagnosis stays open for whoever rebaselines the pins with the slack rule in
+  view — a fourth blind attempt is gambling, not a build.
 
-## Known advisory noise (do not chase)
+## Known advisory flakes / laws (do not chase)
 
-- tidycheck machine-bound skin-golden reds; viperpitcheck stochastic flakes;
-  heist nightly advisory red (forge-merge flagged it, advisory only). All
-  advisory — `static` is the sole required check and never runs them. Rule 3:
-  rerun once, move on.
+- heist nightly red (advisory); studio (m3studio-3) owns red-main diagnosis;
+  main-ok passed at merge time.
+- `parseGaps` law (#8546 family): a column-0 `N. ` line inside a README
+  Honest-gaps section counts as an OPEN gap bullet — the first merge attempt
+  went red on `neverbudrycheck` for exactly that; fix lists belong in prose
+  lead-ins (`**(1) …**`), not numbered markdown.
 
 ## Next in the queue
 
-At wrap the board holds: SSX scout (#11860, slot b), VIPER PIT polish (#11853),
-FLOOR BOSS polish (#11821), GRIND CITY viaduct (#11757, slot c — verdict-blocked
-at criticgate; next move seat-side #11246, NOT build), #11832 homebodydrive
-live-leg rigs (QA, slot e), and the COMET DRIFT HD phone-frame gap remains
-#8624's while it waits on Jon. Slot d's next fire picks via the warden's picker
-unless a halt/steer/red-main arises first.
+- SSX bullet 1 (opening-band launches, #11860's found-not-built) stays open
+  with its pin-rebaseline diagnosis — needs an owner who rebaselines the
+  `ssxcheck` winnability pins with the 0.75×-economy slack rule in view.
+- Slot b's next fire picks via the warden's picker unless a halt/steer/
+  red-main arises first.
 
 ## Open questions
 
-None filed this session. Standing (defaults stand — never wait on them):
+None filed this session. Standing (defaults standing — never wait on them):
 
-- #11607 — GRIND CITY viaduct-park recording line (waiting-jon, AWAITING;
-  default (A) rides the #11757 PR; deadline 2026-12-28)
-- #11399 — Zelda: Aquamentus before the Triforce counts? (waiting-jon, AWAITING;
-  lane:qa; deadline 2026-12-28)
+- #11607 — GRIND CITY viaduct-park recording line (waiting-jon; default (A)
+  rides the #11757 PR; deadline 2026-12-28)
+- #11399 — Zelda: Aquamentus before the Triforce counts? (waiting-jon;
+  deadline 2026-12-28)
 
-Fold check at wrap: `statepark read` answered lane a's wrap (0732ff9); its open
-questions folded above, no new ones. Optional factual note posted on #8624
-about the stale `gap:` id line in the picker (FORGE-prefixed; #8624 is not a
-`question` issue).
-
-DEPTH: lane=d work=#11857 peak=217270 compactions=1
+DEPTH: lane=b work=#11860 peak=82292 compactions=8
