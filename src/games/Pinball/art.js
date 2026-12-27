@@ -285,7 +285,11 @@ export const SCORE_X = 96, SCORE_Y = 44; // centred between the reserved corners
 
 // seven-segment bitout: a,b,c,d,e,f,g
 export function sevenSegBits(d) {
-    const table = [0b1111110, 0b0110000, 0b1011011, 0b1111011, 0b0110011, 0b1101011, 0b1101111, 0b0111000, 0b1111111, 0b1111011];
+    // #11845: bit order is drawSevenSeg's — a=0b1000000 b=0b0100000 c=0b0010000
+    // d=0b0001000 e=0b0000100 f=0b0000010 g=0b0000001. The old table was written
+    // against a different bit order, so 2/3/5/6/7 painted as wrong glyphs (a
+    // score of 250 read "0005J0"): HUD text the player reads wrong is not art.
+    const table = [0b1111110, 0b0110000, 0b1101101, 0b1111001, 0b0110011, 0b1011011, 0b1011111, 0b1110000, 0b1111111, 0b1111011];
     return table[d & 15];
 }
 
