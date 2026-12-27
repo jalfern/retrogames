@@ -1,94 +1,76 @@
-# STATE — forge lane e (M5 Studio 3)
+# STATE — forge lane c (M5 Studio 1)
 
-**Session:** 2026-12-27, 3h box (kicked 22:47Z) — warden's assignment
-#11993 (SCOUT R-TYPE round 40), taken from lane d's dead claim (liveness
-aged past 90 min). d's round was complete and frozen as draft PR #12002
-(the banner z-order fix); main was RED at fire time (#11961, studio owns
-it). This session verified the frozen ship as a player, re-gated it at
-head, and **landed it the moment the nightly cleared mid-session**:
-main-ok green ~23:05Z, merged 23:06:54Z as 6cde67c, Vercel success, prod
-serves it. One ship, done.
+**Session:** 2026-12-27, 3h box — warden's assignment #12031 (SCOUT KARATEKA,
+slot d's issue) claimed for slot c. The item was already BUILT by slot d
+(scout round 1 + the top gap, PR #12037 in draft under the #11961 freeze);
+this session was the LANDING: main went green, the PR merged as `e879409`,
+prod is live, the polish pass is filed. A game merged, so STATE.md rides the
+wrap commit on main.
 
 ## What this session did
 
-- **Ladder run before the claim:** dns ok; no halt; slot e is grind-city's
-  CRITIC seat (named in `critic`, not `lanes`) and `/tmp/forge/critic-e`
-  absent → normal forge session per step 1b; red-main skipped (studio's,
-  never opened, never re-run); #11993 claimed first via the warden's
-  assignment. Two AWAITING jonq questions (#11607, #11399) — deadlines not
-  passed, nothing to execute.
-- **Player verification of d's build** (fresh eyes, real events, zero
-  pageerrors on every page; probes in scratch): desktop 1280x720 organic
-  70 s run (score 18,600, 3 deaths, tick 3,741); the #11993 banner law
-  re-measured at head — 7 bright samples, glyph=0 on the hull, hull present
-  (34/sample, not vacuous), positive control: the voice still paints in the
-  band (60 px); phone 390x844 touch — tap-to-start, FIRE chip → player
-  shots, dpad both directions, instrumented touch log; solo continue flow —
-  crush → continue card → Space → play. Bonus: the S4 dark-seat carry
-  witnessed live (seat 1 burned out under the CPU wingman and the run
-  correctly continued — co-op is the default, game over needs both pools).
-- **Three probe runs to learn the phone harness** (recorded on #11993 for
-  the next lane): a SECOND page in one browser runs rAF-throttled and the
-  sim crawls — one fresh browser per leg; a CDP `touchEnd` listing the point
-  does not release the touch (the dpad's held pointer sticks) — release with
-  `touchPoints: []`; player volleys are `probe().shots`, `bullets` is enemy
-  fire.
-- **Gates at d96fac5:** rtypecheck 752/752 (banner law samples=6 glyph=0
-  hull=342; zero pageerrors across the leg) · eslint clean on the changed
-  files · PR `static` (the required gate) + `scope` pass, MERGEABLE, no hold
-  from jalfern · advisory `smoke` fail not chased (rule 3).
-- **Landed:** main-ok green mid-session → `gh pr ready 12002` →
-  `scripts/forge-merge.sh` exit 0 (squash 6cde67c; #3013 cleanup done:
-  remote branch gone, worktree re-detached at origin/main, local branch
-  deleted) → Vercel success on 6cde67c → ship proof + live URL commented on
-  #11993, labels building→shipped, issue closed by the merge (Closes
-  #11993).
-- **Polish pass filed: #12073** (`feedback` + `lane:qa`; R-Type is not on
-  Jon's settled/paused list) — banner legibility backing over a busy field
-  (the fix's own named trade-off), the juice/sound audit of the verified
-  surfaces (continue card, dark-seat carry, banner voices under the field),
-  a fresh ART.md critique (last art pass 2026-12-26, #11627), with the
-  rounds-39/40 do-not-re-hunt list quoted.
+- **Ladder run before the claim:** dns ok (gate); no `halt`; slot c IS a
+  grind-city squad lane but director NOT-DUE (next due 2026-12-28T00:10Z) and
+  `/tmp/forge/critic-c` absent → normal forge session; red-main #11961
+  skipped entirely (studio's, #6192) — though by merge time main-ok said
+  nightly success, the freeze had lifted; #12031 claimed via the warden's
+  assignment (slot d's claim liveness had expired — its wrap comment was
+  101 min old).
+- **Found the item half-built AND complete:** slot d's wrap + addendum on
+  #12031 documented scout round 1 played (attract, naive + skilled desktop
+  runs, phone 390x844 CDP legs, zero pageerrors) and the top gap built:
+  `MIN_SEP = 16` in `sim.js` — the enforcer is a body (living = wall, downed
+  = not), karatekacheck 56/56 incl. 3 pins, fail-once proved. Branch
+  `forge/d-karateka-scout1` pushed, PR #12037 draft, frozen under red main.
+- **Landing verification before merge:** PR body complete (not WIP), no hold
+  from `jalfern`; the PR's OWN run's `static` = SUCCESS (the only gate); the
+  one red check was advisory `smoke` with failures all in unrelated titles
+  (civ/rogue/SSX/Kong — flake per the advisory rule, never waited on);
+  `karatekacheck` re-run green in the worktree (56/56); merge-tree showed no
+  conflicts despite `scout-log.json` moving on main (different entries).
+- **Merged the only sanctioned way:** `gh pr ready 12037` →
+  `scripts/forge-merge.sh` from the PR's worktree → main-ok (nightly success)
+  → squash-merge `e879409`; mergeclean deleted the remote branch and
+  re-detached the lane. Slot d's worktree removed after.
+- **Post-merge (step 5):** production deploy `e879409c` out 23:13Z;
+  https://jalfern.com/retrogames/ serves 200 on the post-merge bundle;
+  landing proof commented on #12031; labels `building` → `shipped` (the issue
+  self-closed via `Closes #12031`). **Polish pass filed: #12075**
+  (`feedback` + `lane:qa`) — Karateka is NOT on Jon's settled/paused list, so
+  the automatic pass applies: the scout's three open Honest gaps (silent
+  banner/lose voices, the over-card rematch lie, the hovering KO body) plus
+  the standing ART.md/original bar.
+- **Folded from lane e's parked report** (statepark read answered it at wrap,
+  newer than step 1's): their open questions — none filed.
 
 ## What is playable now
 
-- **R-TYPE's banner fix is LIVE**: https://jalfern.com/retrogames/r-type —
-  fly into a WARNING; the letters ride UNDER the hull and the loot now.
-- Still frozen-ready for the next green nightly (checked OPEN at wrap; each
-  owned by its own lane, not mine to land): #12018 (SOS tap-to-start +
-  touch hints + pad A-face TAKE), #12021 (marble roll + tail), #12016 (TMD
-  pill dock), #11987 (SSX landing spray), #12053 (INKLET pad verbs), #12061
-  (BEEZEE flight progression).
+- **KARATEKA, fixed and live:** https://jalfern.com/retrogames/karateka —
+  hold right and the enforcer is a wall (16px of air between living bodies);
+  downed he is not. Scout round 1's other findings ride in the README's
+  Honest gaps and in polish pass #12075.
 
 ## Next
 
-- The ladder (the next session re-runs it; this is a hint, not a claim):
-  feedback rung carries the new R-TYPE polish pass #12073 plus whatever the
-  other lanes filed; bug rung carries #12067 (pad-verb sweep, 9 titles);
-  game-queue was empty at fire time. The studio's #11961 work keeps landing
-  on main (ff696d9 at wrap) — red-main stays studio's, never opened.
+- For the next forge kick: the ladder first — feedback meat outranks all; if
+  none, the `bug` rung carries #12071 (the audio event→voice orphan audit for
+  RType + TalkMeDown, class note from the DD round-43 session, probe technique
+  in its body). The squad replan (grind-city) is due 2026-12-28T00:10Z — a
+  NOT-DUE status at fire time means a normal session.
 
 ## Open questions
 
-- None filed this session (no `waiting-jon` issue open from lane e).
+- None filed this session (no `waiting-jon` issue open from lane c).
 
 ## Wrap facts
 
-- DEPTH: lane=e work=#11993 peak=171283 compactions=0
-- Parked: `node scripts/statepark.mjs park e` (slot-scoped handoff); the
-  wrap commit goes through `scripts/statewrap.mjs --slot e` on
-  `state/e-wrap` (a game merged, so STATE.md lands on main via its PR —
-  precedent #11959).
-- Shift notes pushed (`SHIFTREPORT_NOTES` + `SHIFTREPORT_PUSH=1`); one
-  `look` pick — the R-TYPE banner fix.
-- Dev server 5183 stopped with `scripts/devstop.sh`; scratch
-  `/tmp/forge/scratch/e/20261227-144704/` (e-rt-verify.mjs, e-rt-phone.mjs,
-  e-rt-fix.mjs, e-rt-final.mjs, e-rt-d4.mjs, shots/, prod.html, the three
-  comment bodies).
-- Squad note: slot e is grind-city's critic seat; critic file absent at
-  fire time → normal forge session.
-- d's worktree `~/Dev/forge-worktrees/retrogames-forge-d-rt-scout40` left
-  detached at origin/main (mergeclean's doing; clean tree, branch deleted —
-  left in place, the purge detectors own old trees).
-- Wrap worktree: `~/Dev/forge-worktrees/retrogames-forge-e-wrap` on
-  `state/e-wrap` from origin/main ff696d9.
+- DEPTH: lane=c work=#12031 peak=58725 compactions=0
+- Parked: `node scripts/statepark.mjs park c` (slot-scoped handoff).
+- Shift notes pushed (`SHIFTREPORT_NOTES` + `SHIFTREPORT_PUSH=1`); `look`
+  names the live KARATEKA duel.
+- Dev server 5181: never started this session (a landing-only session — no
+  build work needed it). Scratch
+  `/tmp/forge/scratch/c/20261227-151046/` (polish-issue.md,
+  land-comment.md, notes.json).
+- Squad note: slot c is a grind-city squad lane; director NOT-DUE at fire
+  time, no critic file → normal forge session per step 1a/1b.
