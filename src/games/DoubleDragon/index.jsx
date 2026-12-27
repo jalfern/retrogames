@@ -208,7 +208,13 @@ export default function DoubleDragon() {
             spinkick_b: () => { audioController.playSweep(264, 792, 0.14, 'square', 0.12); audioController.playNoise(0.04, 0.045) },
             headbutt: () => { audioController.playTone(140, 0.07, 'square', 0.14); audioController.playNoise(0.03, 0.06); shake = Math.max(shake, 2) },
             headbutt_b: () => { audioController.playTone(150, 0.07, 'square', 0.14); audioController.playNoise(0.03, 0.055); shake = Math.max(shake, 2) },
-            die: () => { audioController.playSweep(400, 60, 0.5, 'sawtooth', 0.18); shake = Math.max(shake, 6) },
+            // Scout round 43 (#12029): the blue seat's own death cry — this
+            // voice shipped in S1 under the key `die`, but the sim has always
+            // pushed `billy_die` (efd79e1), so every Billy death since day one
+            // was a rumble with no sound while the red seat's `jimmy_die`
+            // (S4, #2830) spoke. #2833's seat law wants parallel voices; the
+            // key was never renamed until this round. The shake rides with it.
+            billy_die: () => { audioController.playSweep(400, 60, 0.5, 'sawtooth', 0.18); shake = Math.max(shake, 6) },
             // S4 co-op cues: the red seat falling, a seat down but the run
             // alive, and the drop-in chime when a human takes the second dragon
             jimmy_die: () => { audioController.playSweep(360, 70, 0.45, 'sawtooth', 0.16); shake = Math.max(shake, 5) },

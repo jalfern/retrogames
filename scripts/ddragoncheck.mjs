@@ -4349,6 +4349,61 @@ console.log('p2 pad seat (#2860)')
         'no gs.bed in sim or shell; bedNow lives in the director')
 }
 
+{ // scout round 43 (#12029): the death-voice contract. S1 shipped the blue
+  // seat's cry under a stale key (`die`) while the sim pushed `billy_die`
+  // from day one — every Billy death was a rumble with no sound while S4's
+  // `jimmy_die` spoke. Three pins: the sim's side of the contract, the
+  // shell's side, and the generic net that would have caught the orphan.
+    const simSrc43 = readFileSync(SIM, 'utf8')
+    const idxSrc43 = readFileSync(join(ROOT, 'src/games/DoubleDragon/index.jsx'), 'utf8')
+
+    // the sim's side: a lethal blow on the blue seat pushes billy_die, and
+    // the seat-down that follows while the run lives on the red seat.
+    {
+        const gs = makeGame(11, { coop: true })
+        gs.billy.lives = 1; gs.billy.inv = 0; gs.billy.hp = 1
+        gs.enemies.push(mk('williams', gs.billy.x + 8, gs.billy.y, { state: 'attack', stateT: 2, attackCooldown: 0 }))
+        const seen = []
+        for (let i = 0; i < 600 && gs.billy.lives === 1; i++) { step(gs, {}); if (gs.events.length) { seen.push(...gs.events); gs.events.length = 0 } }
+        r.check('#12029 the sim\'s death-voice contract: a lethal blow on the blue seat pushes billy_die',
+            seen.includes('billy_die'), `events=${seen.join(',')}`)
+        r.check('#12029 and the seat-down that follows — the run lives on the red seat',
+            seen.includes('seat_down'), `events=${seen.join(',')}`)
+    }
+
+    // the shell's side: the sfx table names billy_die, and its body is a voice.
+    const sfxBlock = idxSrc43.slice(idxSrc43.indexOf('const sfx = {'), idxSrc43.indexOf('// #2863: one join ritual'))
+    const sfxKeys = new Set([...sfxBlock.matchAll(/^\s+([A-Za-z_][\w]*):\s*\(\)\s*=>/gm)].map((m) => m[1]))
+    r.check('#12029 the shell answers the cry — billy_die is an sfx key with a play* voice',
+        sfxKeys.has('billy_die') && /billy_die:\s*\(\)\s*=>\s*\{[^}]*(playSweep|playTone|playNoise|playFilteredNoise)/.test(sfxBlock),
+        `keys=${sfxKeys.size}`)
+
+    // the regression net: every event the sim statically pushes has a key.
+    // Comparison-side literals ('crate', 'billy', 'kick') are not events;
+    // a blue()-tagged push carries its red-seat _b twin too. 'jab' is the
+    // one unreachable literal: its ternary guard is `seat === 'jimmy'`,
+    // and blue() renames every red-seat event to '_b' — the bare name can
+    // never leave the sim (Billy's punch keeps the shared hit/hit_hard,
+    // #2857's own comment). Everything pushable must have a voice.
+    const pushed = new Set()
+    for (const m of simSrc43.matchAll(/events\.push\(([^)]*)\)/g)) {
+        const arg = m[1]
+        const isBlue = arg.includes('blue(')
+        for (const lit of arg.matchAll(/'([^']+)'/g)) {
+            const before = arg.slice(0, lit.index).trimEnd()
+            const after = arg.slice(lit.index + lit[0].length).trimStart()
+            if (before.endsWith('===') || before.endsWith('==') || before.endsWith('!==') || before.endsWith('!=')) continue
+            if (after.startsWith('?')) continue
+            pushed.add(lit[1])
+            if (isBlue) pushed.add(lit[1] + '_b')
+        }
+    }
+    const UNREACHABLE = new Set(['jab'])
+    const silent = [...pushed].filter((e) => !sfxKeys.has(e) && !UNREACHABLE.has(e))
+    r.check('#12029 no silent events — every event the sim statically pushes has an sfx voice',
+        silent.length === 0, silent.length ? `silent=${silent.join(',')}` : `${pushed.size} pushed events, all voiced (jab unreachable)`)
+}
+
 // ------------------------------------------------------------- the mutants ---
 if (MUTANT) {
     const src = readFileSync(SIM, 'utf8')

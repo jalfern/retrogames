@@ -878,6 +878,44 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 43 (2026-12-27, scout #12029, slot c, played as a player, SOUND
+  lens) — one real gap found and built: the blue seat's death cry. Found: 1.**
+  The sound surface was audited against the events the sim pushes, and the
+  audit found an orphan from S1: the sim has always pushed `billy_die` on a
+  lethal blow (`efd79e1`), but the shell's sfx table named the voice `die` —
+  nothing ever pushed that key, so every Billy death was a pad rumble with no
+  sound and no shake, while the red seat's `jimmy_die` (S4, #2830) spoke.
+  #2833's seat law wants parallel voices; the key was never renamed. Proof as
+  a player: an AudioContext-patched osc-identity probe (every oscillator's
+  frequency ramp logged, so each sound is identified by its table signature)
+  — pre-fix, Billy's death leg logged `seat_down` only while Jimmy's leg
+  logged `360→70` + `seat_down`; post-fix both legs speak (`400→60` rides the
+  rename with its shake 6), zero pageerrors. `ddragoncheck` now pins the
+  contract on both sides (the sim's lethal blow pushes `billy_die`; the
+  shell's table carries a keyed voice) plus a generic **no-silent-events**
+  net over every statically-pushed event — the net flagged a second candidate
+  (`jab`) on its first run, which turned out to be a documented unreachable
+  literal (its ternary guard is `seat === 'jimmy'`, and `blue()` renames every
+  red-seat event to `_b`; Billy's punch keeps the shared `hit`/`hit_hard`,
+  #2857's own comment). The rules matrix (rounds 38–41) and the look
+  (round 42) stay closed; the round rotates the picker.
+
+- **Round 42 (2026-12-27, scout #12029, slot c, played as a player, ART/FEEL/
+  READABILITY lens) — the look holds against the original and docs/ART.md.
+  Found: 0.** Desktop 1280×720 on real keys and the contract hook: attract over
+  the live street, a walked stage-1 leg, the Bolo closer's announce card + boss
+  bar, and the punch/grapple pose — the dragons read as distinct poses over
+  sodium-lamp blue-black asphalt, lit windows and swaying lamps. Held against
+  ART.md rule 2 the house bar is already in `art.js`: the headband rides a tail
+  and a stride sway/lean, the trailing limb follows the fist or foot on the
+  extension beat, the sprint leaves a flickering trail, and a tumble settles
+  over an 8-tick beat. Juice and the KO/wound tells are pinned by
+  `ddragoncheck`, and the night-street belt-scroller reads distinct beside the
+  shelf (rule 3). Phone 390×844: the portrait pad and held walk are round
+  40/41's law and play clean behind the rotate gate's PLAY IN PORTRAIT door.
+  Zero pageerrors on every leg. The rules matrix stays closed (rounds 38–41);
+  no new player-visible delta — the round rotates the picker.
+
 - **Round 41 (2026-12-27, scout #11922, slot a, played as a player) — the
   later surfaces and the close play, both clean. Found: 0.** Desktop 1280×720:
   the warp surfaces (site, factory, hideout) each spawn their waves once
