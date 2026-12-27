@@ -1654,7 +1654,12 @@ const PILOTS = [
             const watching = () => page.evaluate((h) => window[h].watching(), H)
             const probe = () => page.evaluate((h) => window[h].probe(), H)
             const sfx = () => page.evaluate((h) => window[h].watchSfx(), H)
-            // the dungeon boots straight into play — no attract screen
+            // #11961: e8947ea (#10198) made the tube attract-first — ANY key
+            // unmasks the already-seated dungeon and early-returns BEFORE the
+            // seat branch, so the pilot lifts the mask first, then Y seats the
+            // crawler (the old single-Y press only ever un-masked).
+            await key(page, 'Space')
+            await page.waitForTimeout(250)
             await key(page, 'KeyY')
             await seatPoll(page, H)
             rep.check('rogue: Y seats the BFS crawler', await watching())
@@ -2748,10 +2753,12 @@ for (const g of FLAGSHIP) {
     // opening, so the window only has to span the attract card's own JSX.
     // SSX's card is ~3000 chars (#8002's chip row + its comment rode in with
     // #8057); the old 1600 aged out and reds the smoke tier on every branch.
-    // 4000 keeps ~1000 chars of slack; if a card grows past the window, the
-    // fix is re-pinning this number (anchor-rot class, #7977) — not a game change.
+    // #11961: re-pin 4000 → 6000 — #11673's mode-chip row (the pending-pick
+    // lit chip and its comment) grew the card to ~4076 chars, just past the
+    // old window. If a card grows past the window, the fix is re-pinning this
+    // number (anchor-rot class, #7977) — not a game change.
     rep.check(`${g}: attract screen shows the WATCH hint`,
-        /screen === 'attract'[\s\S]{0,4000}?Y — [Ww][Aa][Tt][Cc][Hh] THE PROVEN ROUTE/i.test(src))
+        /screen === 'attract'[\s\S]{0,6000}?Y — [Ww][Aa][Tt][Cc][Hh] THE PROVEN ROUTE/i.test(src))
 }
 // #1654: the arcade family draws WATCH_ATTRACT_HINT — JSX titles in index.jsx,
 // the canvas contracts in attract.js (import + a drawn line, no orphans).
@@ -3041,8 +3048,13 @@ for (const [name, f] of Object.entries(B4_SRC)) {
         rep.check(`${name}: Y seats with blips; any driving key takes over`,
             /if \(isWatchKey\(e\)\) \{ st\.plan = !st\.plan; setWatching\(st\.plan\)/.test(S)
             && /if \(st\.plan && isTakeoverKey\(e\)\) \{ st\.plan = false; setWatching\(false\)/.test(S))
-        rep.check(`${name}: watch never lingers — released at the flag AND at every restart`,
-            /if \(st\.plan\) \{ st\.plan = false; setWatching\(false\) \}/.test(S)
+        // #11961: re-pin — #10191 (#10194) taught HD's flag to hold the seat
+        // under the cup's standings break (the watched route rides to the next
+        // leg), so the release is now `st.plan && st.screen !== 'cupbreak'`;
+        // GP keeps the bare form, so the anchor tolerates the guard between.
+        // The #1637 restart-clear comment is unchanged in both.
+        rep.check(`${name}: the flag releases the seat — every restart clears it (HD's cup break rides, #10191)`,
+            /if \(st\.plan[^{]*\{ st\.plan = false; setWatching\(false\) \}/.test(S)
             && /setWatching\(false\) \/\/ #1637: the old route ends with the old run/.test(S))
         rep.check(`${name}: attract shows the shared WATCH hint (import + drawn line)`,
             (S.match(/WATCH_ATTRACT_HINT/g) || []).length >= 2)
@@ -3345,8 +3357,11 @@ for (const [name, f] of Object.entries(B4_SRC)) {
     const entryHas27 = (p, s) => { const m = reg27.split(`path: '${p}'`)[1]; return !!m && m.split('path:')[0].includes(s) }
     rep.check('DONKEY KONG: the whole tick-rule set lives in the sim (tickDonkeyKong)',
         /export function tickDonkeyKong\(gs, input = null\)/.test(ks) && /applyEvents\(tickDonkeyKong\(gs, input\)\)/.test(kj))
+    // #11961: re-pin — #9676 gave the cabinet a CPU seat 2 (`cpuSeat ?` branch
+    // after the watching one); the seat law is unchanged, so the anchor stops
+    // at watchStep(gs) instead of demanding the old `: {}` tail.
     rep.check('DONKEY KONG: the seat drives the sim through watchStep, not a bench script',
-        /input \|\| \(gs\.watching \? watchStep\(gs\) : \{\}\)/.test(ks))
+        /input \|\| \(gs\.watching \? watchStep\(gs\)/.test(ks))
     rep.check('DONKEY KONG: the route draws no dice — rollouts fork the seeded stream, never Math.random',
         /export function watchStep\(gs\)/.test(ks) && !/\bMath\.random\b/.test(ks))
     rep.check('DONKEY KONG: doctrine gate — jump candidates only compete near a barrel (no kangarooing the tower)',
@@ -3414,8 +3429,12 @@ for (const [name, f] of Object.entries(B4_SRC)) {
     rep.check('MISSILE COMMAND: Y seats with blips; any driving key takes over',
         /isWatchKey\(e\)/.test(mj) && /isTakeoverKey\(e\)/.test(mj)
         && mj.includes('playWatchStart') && mj.includes('playWatchStop') && mj.includes('watchSfx: watchSfxLog'))
+    // #11961: re-pin — #9540 item 6 banked the raid's best ledger INSIDE the
+    // game-over block ahead of the release, and the release's comment now names
+    // the ledger; the anchor spans the block (bounded) and the new comment.
     rep.check('MISSILE COMMAND: watch never lingers — released at game over and on a fresh raid',
-        /gs\.over && !wasOver\) release\(false\)/.test(mj) && /release\(false\) \/\/ watch never lingers/.test(mj))
+        /if \(gs\.over && !wasOver\) \{[\s\S]{0,900}?release\(false\)/.test(mj)
+        && /release\(false\) \/\/ the raid ends in your hands/.test(mj))
     rep.check('MISSILE COMMAND: doctrine lives in the sim (SAFE_Y out of reach, urgent-first sort)',
         /export const SAFE_Y = 485/.test(mjs) && /sort\(\(a, b\) => b\.y - a\.y\)/.test(mjs))
     rep.check('MISSILE COMMAND: phones can seat too (pill in-run and in attract — no picker in the boot path)',
