@@ -186,9 +186,9 @@
     ]
   },
   "Myst": {
-    "last": "2026-12-27T08:00:06Z",
-    "found": 1,
-    "note": "Round 36 on the input legs: cold-load attract, real-key start, the keyboard end to end with real keys (Tab/arrows/Space/Enter/Escape, nothing synthetic) and the phone panel leg with real touchscreen taps on the dial buttons; arrival frames re-read at seven desktop nodes + two phone nodes, red-book panel beside the cabin, zero pageerrors on every page. Ruled out as designed: the art bar (library wood at plank scale, cabin light pools, book ink — round 34's tiling law holding), phone dial touch (real taps advance the dials, #10011's z-50 card holding), the books themselves (no controls by design — read-only voice panels). Found: (1) a keyboard-only player could open every panel but operate none — with a panel open the window handler took Space/Enter/Escape all as 'close' and dropped every other key, so Tab could focus a dial but Space closed the card instead of pressing it and arrows did nothing; all eight puzzle panels were pointer-only and the safe gates the blue cover, so a mouse-less player could not finish the game — while the registry legend teaches keys as the primary interface. Shipped: with a card open, arrows walk its buttons (wrapping), Space/Enter presses the focused one (handler returns early when a control inside the card holds focus — native activation), Escape or Space/Enter with nothing focused still closes; books keep the old law, pointer paths untouched, desktop pixel-identical; registry controls line names the walk. Verified: new keyboard leg in mysttapcheck (5 checks) 47/47, real-key end-to-end safe drive (dial 1-0-1), mystcheck 1264/0 unchanged (state level untouched), mystviewcheck 132/132, build clean.",
+    "last": "2026-12-27T13:56:37Z",
+    "found": 0,
+    "note": "Round 37 (#11901, slot e): both form factors played as a player — cold-load attract, naive opening (14 real clicks), the solver 156-action line under real mouse (desktop, 126 clicks) and real touch (phone, 120 taps), 18 flights each, the white-page win on both, zero pageerrors; the island stayed clean, found: 0 — the one defect (SIRRUUS trap-card headline vs SIRRUS narration) is wording, fixed as a disclosed drive-by in the PR",
     "issues": [
       "#10011",
       "#10012",
@@ -209,7 +209,8 @@
       "#11440",
       "#11573",
       "#11715",
-      "#11798"
+      "#11798",
+      "#11901"
     ]
   },
   "BigLoop": {
@@ -715,7 +716,7 @@
       "#11804"
     ]
   },
-  "FloorBoss":   {
+  "FloorBoss": {
     "last": "2026-12-27T09:45:00Z",
     "found": 4,
     "note": "scout (SCOUT FLOOR BOSS round 1, #11812, slot e): played as a player - desktop 1280x720 real keys+mouse two full shifts (fired at 3 expirations; won 1819 with rack buy, hire, order pin, five truck calls, DOWN triage, clock-in to shift 2) and phone 390x844 trusted CDP touch (tap-to-start, pad box audit while live, tap build/truck call/dpad hold, full shift won 1274) plus one landscape glance; zero pageerrors; Node measured 8 full autopilot shifts for breakdown/jam frequency. Found 4: wear strip read the count as a percent (red+full at ~20% wear - built, pinned), portrait phone canvas HUD at ~4px type (rail mirror built same session), negative till HUD read 0-24 (built), jams 0/8 shifts though the footer teaches the verb (recorded not built - rule change).",

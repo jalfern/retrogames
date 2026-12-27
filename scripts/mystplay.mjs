@@ -374,7 +374,7 @@ r.check('a fresh unpinned save redraws the island', cNew.seed !== 42 && islandMo
   for (let i = 0; i < 40; i++) { endedT = await pt.evaluate(() => window.__mystTest.probe().ending); if (endedT) break; await pt.waitForTimeout(200) }
   r.check('the red-book trap lands its fate', endedT === 'sirrus', String(endedT))
   const cardT = await pt.evaluate(() => { const h = document.querySelector('h1'); return h ? h.textContent : null })
-  r.check('the trap fate reaches the fate screen with its card', cardT === 'SIRRUUS IS FREE — AND YOU ARE NOT', String(cardT))
+  r.check('the trap fate reaches the fate screen with its card', cardT === 'SIRRUS IS FREE — AND YOU ARE NOT', String(cardT))
   await pt.keyboard.press('Space')
   await pt.waitForTimeout(600)
   const prT = await pt.evaluate(() => window.__mystTest.probe())

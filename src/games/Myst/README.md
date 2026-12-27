@@ -391,6 +391,35 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #37, #11901, slot e, 2026-12-27): found: 0
+
+Played as a player on both form factors and the island stayed clean. Desktop
+1280×720 dsf 1: cold-load attract, real-key start, a naive opening leg (14
+real mouse clicks on first-unvisited hot spots, every one answered), then the
+solver's 156-action line driven end to end with REAL mouse clicks at
+pickAt-verified points (a turn-loop for off-screen spots), landing the
+white-page win across 27 nodes with 18 book flights. Phone 390×844 dsf 1 with
+real touch: tap-to-start, the same line under touchscreen taps — 120 real
+taps, the same win. Zero pageerrors on every page. The trap leg and both bad
+endings stay the harness's (#838/#10159 laws hold); the prose arc reads clean
+from the dock to the pedestal.
+
+Ruled out on this leg, not gaps: the library's dim hub (the #9181 hearth wash
+is the sanctioned look — shelves, spines and the two book stands read at a
+glance); the garbled brother voice (by design, clears as the pages come home);
+the 90° turn and the cut-and-fade walk (the look page's still-camera law);
+the six phone travel steps my probe had to hand to the hook (its exact-centre
+pick is stricter than the #10159 thumb-rescue law round 33 measured live — a
+real thumb tap inside one radius lands); the two centre-miss boxes (dockBeach,
+backPath — terrain-scale projected bboxes whose centre pixel sits off the
+mesh; the grid points and every real click land on them).
+
+The one defect this round found is wording, so it is not a gap bullet: the
+trap card's headline spelled the brother SIRRUUS while the trap narration and
+the book panel spell him SIRRUS (the 1993 spelling). Fixed as a disclosed
+drive-by in this PR — the ending headline in `index.jsx`, `mystplay`'s card
+assertion and the three README citations now all read SIRRUS. found: 0.
+
 Scout notes (SCOUT MYST rotation #36, #11798, slot a, 2026-12-27): found: 1
 
 Played the input legs this time instead of the frames: cold-load attract,
@@ -1300,7 +1329,7 @@ starfield and caption band are #838's shipped law and fly clean.
    starfield flight and parked the fate in `pending` for the loop's tick to
    land — but the landing runs on the frame loop's LINK branch, which dropped
    the tick's events and never handed the frame to the ending screen: the
-   `SIRRUUS IS FREE — AND YOU ARE NOT` / `ACHENAR IS FREE — AND YOU ARE NOT`
+   `SIRRUS IS FREE — AND YOU ARE NOT` / `ACHENAR IS FREE — AND YOU ARE NOT`
    cards, their `SPACE / TAP — LINK TO MYST AGAIN` prompt and the `endBad`
    fall all stayed behind a screen the trap could never reach, and
    Space/Enter/tap — every one gated on the ending screen — were dead. Round
@@ -2545,7 +2574,7 @@ Age slingshots out of the field (#9903's accel law); the trap field does not
 throw you anywhere — it takes you. Over the final third of a trap flight
 (`pal.mix` set: `holdK` ramp) the star tint mix deepens toward the brother's
 ink and the core glow rises with it, so the last frame the envelope fades is
-his colour flooding the sky — crimson for SIRRUUS, cobalt for ACHENAR — the
+his colour flooding the sky — crimson for SIRRUS, cobalt for ACHENAR — the
 same flood the trap narration already describes ("crimson light floods up
 through the page"). Normal Ages are untouched (`holdK = 0` when `mix` is
 null).
@@ -2562,7 +2591,7 @@ mid-animation exactly as before.
 
 Verified: `mystplay` trap leg green on both runs (fate lands, card text
 exact, Space links back, zero pageerrors); screenshots of the final approach,
-the mid-arrival card and the settled SIRRUUS/ACHENAR cards on 5180. The
+the mid-arrival card and the settled SIRRUS/ACHENAR cards on 5180. The
 Spectator/phone/landing legs flaked on this box with a different failing set
 per run — advisory, unrelated code paths, rerun once per rule 3 and moved on.
 
