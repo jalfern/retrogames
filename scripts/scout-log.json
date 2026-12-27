@@ -115,9 +115,9 @@
     ]
   },
   "DoubleDragon": {
-    "last": "2026-12-27T15:20:00Z",
+    "last": "2026-12-27T21:05:49Z",
     "found": 0,
-    "note": "scout (SCOUT DOUBLE DRAGON round 41, #11922, slot a): desktop 1280x720 - the warp surfaces (site/factory/hideout) each spawn their waves once walked (the empty launch field is the CPU seat's clearField with waves on triggerX, not a dead surface); every boss leg (bolo, abobo, foreman, vance, willy, duel) ends cleared under the contract autopilot and the twins clear at chunk 21 (the mid-fight second pair is the LOOP 2 wave table); the close play step-driven to the tick - walk-in grab off the jab's own stagger at tick 15, knees x3 one point each (hp 12->8), the fourth punch IS the shoulder (wind then the flung man at throwDmg 2), A in the grip = suplex (lift, hang, slam at 5), a knee that ends a hp-1 man empties the grip by the grip's own law, and the slip-free's 90 ticks never raced a sequence played at rhythm (holdT 52 at the shoulder press); phone 390x844 held d-pad and round chips unchanged from round 40's law; zero pageerrors on every leg. Found 0: the scares were harness-side - the launch-empty field and the run-1 twins stalemate (autopilot attrition at 10800 ticks; the same leg clears at 12600). Linda/Jeff telegraphs unread under wave noise, not re-hunted (the windup state rides in every attacker's trace).",
+    "note": "scout (SCOUT DOUBLE DRAGON round 42, #12029, slot c, ART/FEEL/READABILITY lens): desktop 1280x720 attract + walked street + Bolo announce/boss bar + punch pose and phone 390x844 played as a player, zero pageerrors; read against the original and docs/ART.md - the rule-2 house bar is already in art.js (headband tail + stride sway/lean, trailing limb on the extension beat, sprint trail, 8-tick tumble settle), juice/KO/wound tells pinned by ddragoncheck, the sodium-lamp night-street belt-scroller reads distinct beside the shelf (rule 3), portrait pad + held walk are rounds 40/41 law; the rules matrix stays closed (rounds 38-41). Found: 0; the picker rotates.",
     "issues": [
       "#11922",
       "#11857",
@@ -152,7 +152,8 @@
       "#11012",
       "#11122",
       "#11171",
-      "#11645"
+      "#11645",
+      "#12029"
     ]
   },
   "Emberwood": {

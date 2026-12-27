@@ -878,6 +878,22 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 42 (2026-12-27, scout #12029, slot c, played as a player, ART/FEEL/
+  READABILITY lens) — the look holds against the original and docs/ART.md.
+  Found: 0.** Desktop 1280×720 on real keys and the contract hook: attract over
+  the live street, a walked stage-1 leg, the Bolo closer's announce card + boss
+  bar, and the punch/grapple pose — the dragons read as distinct poses over
+  sodium-lamp blue-black asphalt, lit windows and swaying lamps. Held against
+  ART.md rule 2 the house bar is already in `art.js`: the headband rides a tail
+  and a stride sway/lean, the trailing limb follows the fist or foot on the
+  extension beat, the sprint leaves a flickering trail, and a tumble settles
+  over an 8-tick beat. Juice and the KO/wound tells are pinned by
+  `ddragoncheck`, and the night-street belt-scroller reads distinct beside the
+  shelf (rule 3). Phone 390×844: the portrait pad and held walk are round
+  40/41's law and play clean behind the rotate gate's PLAY IN PORTRAIT door.
+  Zero pageerrors on every leg. The rules matrix stays closed (rounds 38–41);
+  no new player-visible delta — the round rotates the picker.
+
 - **Round 41 (2026-12-27, scout #11922, slot a, played as a player) — the
   later surfaces and the close play, both clean. Found: 0.** Desktop 1280×720:
   the warp surfaces (site, factory, hideout) each spawn their waves once
