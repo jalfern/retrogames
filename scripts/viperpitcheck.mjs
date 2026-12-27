@@ -2191,19 +2191,19 @@ if (!MUT) {
             // through the real damage path and watch the float it must show:
             // an orb that lives has to spawn its view in the GL pool.
             let forced = null
-            for (let attempt = 0; attempt < 2 && !forced; attempt++) {
+            for (let attempt = 0; attempt < 3 && !sawOrbView; attempt++) {
                 await page.waitForFunction(() => window.__viperPitTest.state && window.__viperPitTest.state.phase === 'fight', null, { timeout: 15000 }).catch(() => { })
                 forced = await page.evaluate(() => window.__viperPitTest.loot())
-                if (!forced) { await page.evaluate(() => window.__viperPitTest.setChars('cinder', 'riv')); await page.waitForTimeout(500) }
+                if (!forced) { await page.evaluate(() => window.__viperPitTest.setChars('cinder', 'riv')); await page.waitForTimeout(500); continue }
+                const tF = Date.now()
+                while (Date.now() - tF < 6000 && !sawOrbView) {
+                    await page.waitForTimeout(60)
+                    const pN = await page.evaluate(() => window.__viperPitTest.props())
+                    const fxN = await page.evaluate(() => window.__viperPitTest.shieldFx())
+                    if (pN && pN.orbs.length > 0 && fxN && fxN.orbsLive > 0) sawOrbView = true
+                }
             }
-            const tF = Date.now()
-            while (Date.now() - tF < 9000 && !sawOrbView) {
-                await page.waitForTimeout(60)
-                const pN = await page.evaluate(() => window.__viperPitTest.props())
-                const fxN = await page.evaluate(() => window.__viperPitTest.shieldFx())
-                if (pN && pN.orbs.length > 0 && fxN && fxN.orbsLive > 0) sawOrbView = true
-            }
-            if (forced) console.log(`  (orb-view gate: forced far drop #${forced.id} at x=${forced.x}, ${forced.dist} from the nearest body)`)
+            if (forced) console.log(`  (orb-view gate: forced far drop #${forced.id} at x=${forced.x.toFixed(2)}, ${forced.dist} from the nearest body)`)
         }
         ok(sawOrbView, 'dropped loot floats in the GL pool (orb views spawn from engine orbs)')
     }
