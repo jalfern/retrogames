@@ -2065,3 +2065,34 @@ shop card and verb footer (#11587 holds), phone chips/stick both orientations,
 attract card. Inconclusive, not filed: a `goto`-spawned leg melted 3 hearts in
 ~2 s standing inside one foe under held keys — a driver artifact, not a player
 seat, and #2491's zero-mercy law pins the exposure anyway.
+
+## Scout notes (SCOUT EMBERWOOD rotation #41, #11818, slot a, 2026-12-27): found: 0
+
+Played as a player, zero pageerrors on every leg: desktop 1280x720 real keys
+(attract over the live demo kit, town walk against the geometry, the whole
+shop-card loop — browse, held-A buys, the NO EMBERS ENOUGH refusal, the sell
+row — the keeper hug-trade at the colporter's live tile, sign reads at all four
+posts after a still, the Maw's open/closed window and its lesson signs, d1
+entry through the gate warp, the cinderling fight, the chest burst + KEY x1,
+death and the A-rise with progress kept, the pause pager, the potion C-press at
+empty and at full) and phone 390x844 + 844x390 trusted CDP touch (tap-to-start,
+stick-ring drag walk in both orientations, the ACT/BOMB/POTION chips).
+
+Found 0. Every candidate a first pass raised died by play or by code: the "dead
+actzone chip" was my own 0 ms synthetic tap (a real thumb holds ≥40 ms, and the
+desktop pillar taps land fine); the "A-hold bow line never fires" was a driver
+seat (a ≥12-tick hold fires the arrow on every platform, the spiral included);
+and the keeper is reachable by design — NPCs are non-solid to the hero
+(`blocked()` reads tiles only, never `sim.npcs`) and the `NPC_HALT` 44 px halt
+ring stops them near the hero so talk and trade keep working (the hug-trade
+proved it live; my chaser failure was the script's own axis-tap stuck on the
+tree/pond). Held from prior rounds: sign reads (#11644), shop card + verb
+footer (#11587), portrait framing (#959's declared ground), consumable counts
+(#10250), the death+rise law.
+
+Not a gap, recorded for the forge: `emberwoodcheck` (#11080) fails
+deterministically in full-suite runs (hero y=108.0 — a seat race from prior
+chrome beats) and passes in isolation (the shrine text and all four posts read
+correctly); a scarf rest-breath timing flake was seen once beside it. The check
+is advisory (`MANUAL_CHECKS` — `static` never runs it), so per rule 3 it was
+rerun once and left alone; the game's own node sim gate is 283/0.
