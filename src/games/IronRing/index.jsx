@@ -274,7 +274,7 @@ const IronRingGame = () => {
             // drains it, an empty guard CRUSHES into a punishable stagger.
             // #1785: the v2 remainder — inputStun (mashing stuns you) and
             // airThrow (a throw catches jumpers; a tap breaks the grab).
-            gs = createMatch({ seed: sd, guardCrush: true, inputStun: true, airThrow: true, p1: { ...d1, cpu: false }, p2: human2 ? { ...d2raw, cpu: false } : d2raw })
+            gs = createMatch({ seed: sd, guardCrush: true, inputStun: true, airThrow: true, perfectCall: true, p1: { ...d1, cpu: false }, p2: human2 ? { ...d2raw, cpu: false } : d2raw })
             lagHp = [gs.fighters[0].hp, gs.fighters[1].hp]
             comboFx = [0, 0]; comboVal = [0, 0]; crushFx = [0, 0]; stunFx = [0, 0]
             padMirror[0].clear(); padMirror[1].clear()
@@ -433,7 +433,7 @@ const IronRingGame = () => {
         const attractDemo = () => {
             seedCounter = (seedCounter + 0x9e3779b9) >>> 0
             const a = BY_ID.vexa, b = BY_ID.hyde
-            gs = createMatch({ seed: seedCounter | 1, guardCrush: true, inputStun: true, airThrow: true, p1: { ...a, cpu: true }, p2: { ...b, cpu: true } })
+            gs = createMatch({ seed: seedCounter | 1, guardCrush: true, inputStun: true, airThrow: true, perfectCall: true, p1: { ...a, cpu: true }, p2: { ...b, cpu: true } })
             stage = STAGES[seedCounter % STAGES.length]
             p1Char = 'vexa'; p2Char = 'hyde'
             rebuildRigs(); rebuildStage()
