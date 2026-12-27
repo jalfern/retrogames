@@ -2435,7 +2435,16 @@ export default function CometDriftHD() {
             defendName = null
             defendOnNow = false
             defendGapPx = -1
-            if (racing) {
+            // scout round 27 (#11903): the GO!/count call owns the screen
+            // centre while it flashes, and the start pack ALWAYS sits inside
+            // the defend window (60-460 px), so the first rival-defense tell
+            // used to fire on tick 0 of every race and overprint the 52 px
+            // GO! — two messages at once, against the stacking law the lesson
+            // bands (#11630) and the sky rows (#9814) already keep. The tell
+            // waits for the flash to clear: the state stays live, the panel
+            // names it from tick 40 on. Render-side only; the sim stays
+            // byte-identical and the contract rects never move.
+            if (racing && !goDrawn) {
                 const pProg = P.lap * T.len + T.pts[P.idx].s
                 let best = 1e9
                 for (const o of g.karts) {

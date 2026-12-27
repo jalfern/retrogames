@@ -217,9 +217,9 @@
     "note": "scout (#7723): square-viewport + phone shots against the cabinet; the RING ONE announcer band verified clean (dismissed), but the shell PADS pill clipped the HUD's life glyphs on short/square viewports — the top player-visible gap; fixed render-only same session (lives moved to the pill-clear center column, Zelda #4524 precedent)."
   },
   "CometDriftHD": {
-    "last": "2026-12-27T08:51:55Z",
-    "found": 0,
-    "note": "scout round 26 (QA studio, #11654): played as a player — desktop 1280x720 real keys (attract, ArrowRight course cycle, Space manual start, KeyX gas through the countdown, steer, Space drift, the ? pause 5-page pager all pages, the certified WATCH seat at +3.5 s, takeover) and phone 390x844 + 844x390 on trusted CDP touch (tap-to-start attract→race, pad mount, stick throttle v→4.3-4.6 in both orientations, A-face and PAUSE chip tap-operable; post-touchEnd v-collapse is throttle release, not a defect); zero pageerrors on every leg. Found 0: the one suspect frame — a dark unlit slab plus point-blank posts across the top of the WATCH seat — was chased across four independent repro drivers and ruled out: two scout-faithful key-sequence runs (~60 s of the certified line) caught zero dark top-band frames, and a 150-sample simple watch-route run caught exactly one flag whose nearEye census proved it the lap-callout chrome at the lap 1→2 boundary, not scene occlusion. The gantry — the only structure spanning the line — cannot render near-black since #9057 lifted its steel to 0.28 emissive (IBL-less metal reads as a black beam); the point-blank tower family is already under #10279 (band-independent footprint records, the gate never pops on the line) and #8285 (run-off eye culls). Verdict: a transient structure-pass frame from one input-jitter state. What the chase ships: two cometdrifthdcheck pins — the timing deck keeps #9057 emissive lift and the gantry materials stay inside the scenery metalness ≤ 0.05 law — so the near-black-structure-under-a-line-pass frame class reddens on regression. Do not re-chase the slab without new evidence (a census-named occluder or a second captured frame from a reproducible state).",
+    "last": "2026-12-27T13:53:12Z",
+    "found": 1,
+    "note": "scout round 27 (SCOUT #11903, slot d): played as a player — desktop 1280x720 real keys (attract dwell, the course sweep on all four circuits, Space manual start, a blind-key organic run into the wall pack, the WATCH seat riding the certified win P7->P1 to the end table, the ? pause pager), phone 390x844 trusted CDP touch (tap-to-start, pad DOM audit, stick throttle v 1.9->8.4 over 3 s, A-face tap), zero pageerrors on every leg. Found 1, BUILT same session: the race-start call collision — the start pack always sits inside the defend window (60-460 px), so the first rival-defense tell fired on tick 0 of every race and overprinted the 52 px GO!/count flash at screen centre; the tell now waits for the GO call to clear (index.jsx defend gate, cometdrifthdcheck #11903 pin + --mutate-defendgo). Ruled out by settled probes, not filed: the sandbank night attract frame was the course-swap light fade caught mid-transition (the settled race reads bright noon); the BEST row momentary low contrast over a bright trackside billboard (transient; the panel-backed rows carry the read); the rival LINK callouts (#1690 spectator language — sky rows stack clean mid-race); the phone pad, stick throttle and A-face (all live); the four courses light as the look page declares (gulch dusk, sandbank noon, corkscomb dawn, dry lake bed heat); round 26 ruled-out slab family stays ruled out.",
     "issues": [
       "#10747",
       "#10895",
@@ -229,7 +229,8 @@
       "#11463",
       "#11520",
       "#11630",
-      "#11654"
+      "#11654",
+      "#11903"
     ]
   },
   "ArmorOptional": {
