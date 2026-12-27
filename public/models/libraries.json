@@ -1,7 +1,7 @@
 {
   "schema": "retrogames-model-libraries/1",
-  "version": 2,
-  "updated": "2026-12-17",
+  "version": 3,
+  "updated": "2026-12-26",
   "policy": "Link, never mirror. The shelf (public/models/shelf.json) holds what the arcade OWNS (CC0, GLB, iPhone-sized); this index holds where to LOOK before modelling anything. Only models a game actually uses may be pulled in — converted to GLB and sized for iPhone — and every pull re-checks the license at the source. CI never downloads from these sources.",
   "gate": {
     "ship": "CC0 / public domain — may be added to the shelf directly (keep the LICENSE beside it)",
@@ -20,10 +20,18 @@
       "name": "Kenney Assets",
       "url": "https://kenney.nl/assets",
       "what": "Low-poly, flat-shaded packs: characters, cars, racing, industrial, RPG/village props, UI sprites. The retro/stylised fit — the shelf's KayKit voxel idiom sits in the same family.",
-      "kinds": ["models"],
+      "kinds": [
+        "models"
+      ],
       "license": "CC0-1.0",
       "licenseScope": "uniform (almost all packs are CC0; check the per-pack page — a few are restricted)",
-      "formats": ["glb", "gltf", "fbx", "obj", "png"],
+      "formats": [
+        "glb",
+        "gltf",
+        "fbx",
+        "obj",
+        "png"
+      ],
       "physics": false,
       "pull": "per-pack ZIP from kenney.nl contains .glb files ready to use; itch.io/npm mirrors exist too — download is a manual step outside CI (GitHub/npm-only network rule)",
       "status": "link-list — nothing fetched yet"
@@ -33,10 +41,18 @@
       "name": "Quaternius",
       "url": "https://quaternius.com/",
       "what": "CC0 low-poly: characters, animals, cars, nature, modular buildings, weapons, universal animations. Retro/stylised fit.",
-      "kinds": ["models", "motion"],
+      "kinds": [
+        "models",
+        "motion"
+      ],
       "license": "CC0-1.0",
       "licenseScope": "uniform",
-      "formats": ["glb", "gltf", "fbx", "blend"],
+      "formats": [
+        "glb",
+        "gltf",
+        "fbx",
+        "blend"
+      ],
       "physics": false,
       "pull": "per-pack ZIP from quaternius.com (or their itch.io page) contains .glb; manual step outside CI",
       "status": "link-list — nothing fetched yet"
@@ -46,10 +62,21 @@
       "name": "Poly Haven",
       "url": "https://polyhaven.com/",
       "what": "CC0 photoreal assets: models, PBR textures and sky HDRIs. The MODERN-bar fit (Comet Drift HD-style titles, sky domes).",
-      "kinds": ["models", "textures", "sky"],
+      "kinds": [
+        "models",
+        "textures",
+        "sky"
+      ],
       "license": "CC0-1.0",
       "licenseScope": "uniform",
-      "formats": ["glb", "gltf", "blend", "hdr", "exr", "png"],
+      "formats": [
+        "glb",
+        "gltf",
+        "blend",
+        "hdr",
+        "exr",
+        "png"
+      ],
       "physics": false,
       "pull": "per-asset download from polyhaven.com (choose glTF/GLB export; HDRIs come .hdr) — files are large, decimate + recompress for iPhone; manual step outside CI",
       "status": "asphalt_02 texture plate pulled 2026-12-17 → public/models/textures/asphalt_02/ (512² color/normal/rough via texturize.py)"
@@ -59,10 +86,17 @@
       "name": "Khronos glTF Sample Assets",
       "url": "https://github.com/KhronosGroup/glTF-Sample-Assets",
       "what": "The reference glTF corpus: tiny core-features models through showcase pieces, with glTF-Binary / Draco / quantized variants. For testing renderers and loaders.",
-      "kinds": ["models", "motion"],
+      "kinds": [
+        "models",
+        "motion"
+      ],
       "license": "mixed — per-asset",
       "licenseScope": "per-asset: read Models/<name>/metadata.json legal[] before shipping anything from here",
-      "formats": ["glb", "gltf", "glb-draco"],
+      "formats": [
+        "glb",
+        "gltf",
+        "glb-draco"
+      ],
       "physics": false,
       "pull": "raw.githubusercontent.com IS CI-allowed (GitHub); still check the asset's metadata.json legal[] — licenses differ per model (CC0 to SCEA)",
       "status": "boom_box pulled 2026-12-17 → shelf props/boom_box.glb (23.7 KB); shortlist below is license-verified against metadata.json"
@@ -72,10 +106,16 @@
       "name": "NVIDIA SimReady Central",
       "url": "https://huggingface.co/spaces/nvidia/simready-central",
       "what": "~2,000 OpenUSD assets: robot arms, warehouse gear, household appliances — with real mass, friction, collider and semantic data. The physics source for robot-learning games (pick-and-place, stacking, household tasks alongside the generic player slots).",
-      "kinds": ["models"],
+      "kinds": [
+        "models"
+      ],
       "license": "per-supplier",
       "licenseScope": "per-asset: the license is set by each supplier — check every asset page before it ships",
-      "formats": ["usd", "usda", "usdz"],
+      "formats": [
+        "usd",
+        "usda",
+        "usdz"
+      ],
       "physics": true,
       "physicsData": "mass, friction, colliders and semantics live in the USD layer; GLB carries no physics, so keep the USD-side record beside the converted model (in this index) so the option stays open",
       "pull": "USD→GLB conversion step required (usd-core / pxr); physics data must be transcribed to the shelf entry, not silently dropped; manual step outside CI",
@@ -86,10 +126,18 @@
       "name": "KayKit Game Assets (GitHub mirror)",
       "url": "https://github.com/KayKit-Game-Assets",
       "what": "Kay Lousberg's CC0 kit packs mirrored on GitHub: Adventurers/Skeletons character packs (animated), Dungeon Remastered, Weapons, Pirates, Sci-Fi, City Builder, Furniture, Halloween, Space Base, Restaurant, Medieval Hexagon, Prototype Bits. The shelf's own KayKit rigs came from this family — the provenance the arcade already trusts.",
-      "kinds": ["models", "motion"],
+      "kinds": [
+        "models",
+        "motion"
+      ],
       "license": "CC0-1.0",
       "licenseScope": "per-repo LICENSE.txt (custom CC0 text by Kay Lousberg) — read it at pull time; the GitHub mirror carries it beside the assets",
-      "formats": ["glb", "gltf", "fbx", "blend"],
+      "formats": [
+        "glb",
+        "gltf",
+        "fbx",
+        "blend"
+      ],
       "physics": false,
       "pull": "GitHub IS CI-allowed: clone the pack repo (or raw.githubusercontent per file); .glb files live under each repo's addons/ tree",
       "status": "firehydrant pulled 2026-12-17 → shelf props/fire_hydrant.glb (7.3 KB); seven City Builder street props pulled 2026-12-23 (#10512) → streetlight/trafficlight_A/car_sedan/car_taxi/car_hatchback/dumpster/bush_city (265.5 KB, no Draco); org verified 2026-12-16 (10 public repos, LICENSE.txt per repo)"
@@ -99,10 +147,21 @@
       "name": "AmbientCG",
       "url": "https://ambientcg.com/",
       "what": "CC0 PBR texture library (1000s of material sets: baseColor/normal/roughness/metalness/height, 1K–8K) plus HDRIs and a growing low-poly model set. The texture workhorse for surface detail on shelf props.",
-      "kinds": ["textures", "sky", "models"],
+      "kinds": [
+        "textures",
+        "sky",
+        "models"
+      ],
       "license": "CC0-1.0",
       "licenseScope": "uniform (all assets CC0)",
-      "formats": ["png", "exr", "hdr", "gltf", "fbx", "blend"],
+      "formats": [
+        "png",
+        "exr",
+        "hdr",
+        "gltf",
+        "fbx",
+        "blend"
+      ],
       "physics": false,
       "pull": "manual download outside CI (non-GitHub network rule); run textures through scripts/blender.sh texturize.py to the ≤1024 px / iPhone budget",
       "status": "link-list — nothing fetched yet"
@@ -112,10 +171,15 @@
       "name": "CGBookcase",
       "url": "https://www.cgbookcase.com/",
       "what": "CC0 seamless PBR texture packs (stone, wood, metal, fabric, ground…) — compact, game-ready sets with full map families.",
-      "kinds": ["textures"],
+      "kinds": [
+        "textures"
+      ],
       "license": "CC0-1.0",
       "licenseScope": "uniform (all assets CC0)",
-      "formats": ["png", "jpg"],
+      "formats": [
+        "png",
+        "jpg"
+      ],
       "physics": false,
       "pull": "manual download outside CI (non-GitHub network rule); resize/compress via scripts/blender.sh texturize.py",
       "status": "link-list — nothing fetched yet"
@@ -125,10 +189,20 @@
       "name": "NASA SVS / 3D Resources",
       "url": "https://svs.gsfc.nasa.gov/",
       "what": "Public-domain space imagery: solar-system surface maps and textures, star fields, Earth imagery, plus the NASA 3D Resources portal (asteroids, planets, spacecraft meshes). Terrain and sky truth for space/planet titles.",
-      "kinds": ["textures", "sky", "models"],
+      "kinds": [
+        "textures",
+        "sky",
+        "models"
+      ],
       "license": "Public domain (US Gov work)",
       "licenseScope": "uniform PD; individual images carry no restriction, but read each release page's credits note",
-      "formats": ["png", "jpg", "tif", "obj", "ply"],
+      "formats": [
+        "png",
+        "jpg",
+        "tif",
+        "obj",
+        "ply"
+      ],
       "physics": false,
       "pull": "manual download outside CI (non-GitHub network rule); meshes need decimate + GLB conversion via scripts/blender.sh optimize_glb.py",
       "status": "link-list — nothing fetched yet"
@@ -138,10 +212,16 @@
       "name": "USGS (Landsat / EarthExplorer)",
       "url": "https://www.usgs.gov/",
       "what": "Public-domain satellite imagery (Landsat) and elevation/terrain data — ground-truth textures for terrain titles, hillshade derivation, landuse colour reference.",
-      "kinds": ["textures"],
+      "kinds": [
+        "textures"
+      ],
       "license": "Public domain (US Gov work)",
       "licenseScope": "uniform PD for USGS federal data; third-party resold layers may carry their own terms",
-      "formats": ["tif", "png", "jpg"],
+      "formats": [
+        "tif",
+        "png",
+        "jpg"
+      ],
       "physics": false,
       "pull": "manual download outside CI (non-GitHub network rule); geotiff → texture via scripts/blender.sh texturize.py (crop/resize to budget)",
       "status": "link-list — nothing fetched yet"
@@ -151,10 +231,16 @@
       "name": "NOAA",
       "url": "https://www.noaa.gov/",
       "what": "Public-domain environmental imagery: cloud fields, sea-surface textures, storm/sky reference plates and visualisation data for sky domes and water shaders.",
-      "kinds": ["textures", "sky"],
+      "kinds": [
+        "textures",
+        "sky"
+      ],
       "license": "Public domain (US Gov work)",
       "licenseScope": "uniform PD; some visualisation tools note third-party data underneath",
-      "formats": ["png", "jpg"],
+      "formats": [
+        "png",
+        "jpg"
+      ],
       "physics": false,
       "pull": "manual download outside CI (non-GitHub network rule); resize via scripts/blender.sh texturize.py",
       "status": "link-list — nothing fetched yet"
@@ -164,10 +250,18 @@
       "name": "Smithsonian 3D (Open Access)",
       "url": "https://3d.si.edu/",
       "what": "CC0-licensed 3D scans and artwork models (specimens, artifacts, instruments) — museum-grade reference geometry and detail textures no kit pack covers.",
-      "kinds": ["models", "textures"],
+      "kinds": [
+        "models",
+        "textures"
+      ],
       "license": "CC0-1.0",
       "licenseScope": "Open Access collection: each object page stamps CC0 — verify the page at pull time (a few items sit outside the OA programme)",
-      "formats": ["glb", "obj", "stl", "png"],
+      "formats": [
+        "glb",
+        "obj",
+        "stl",
+        "png"
+      ],
       "physics": false,
       "pull": "manual download outside CI (non-GitHub network rule); scans are heavy — decimate hard via scripts/blender.sh optimize_glb.py",
       "status": "link-list — nothing fetched yet"
@@ -177,10 +271,15 @@
       "name": "PublicDomainPictures",
       "url": "https://www.publicdomainpictures.net/",
       "what": "Large PDM photo/illustration library — source plates for texture-from-image work (surfaces, backdrops, sky plates) where a scanned/photographic look is wanted.",
-      "kinds": ["textures"],
+      "kinds": [
+        "textures"
+      ],
       "license": "PDM",
       "licenseScope": "per-image PD stamp on each page; model-release notes on some photos — read the page at pull time",
-      "formats": ["jpg", "png"],
+      "formats": [
+        "jpg",
+        "png"
+      ],
       "physics": false,
       "pull": "manual download outside CI (non-GitHub network rule); texture prep via scripts/blender.sh texturize.py",
       "status": "link-list — nothing fetched yet"
@@ -190,13 +289,41 @@
       "name": "Poly Pizza",
       "url": "https://poly.pizza/",
       "what": "CC0 low-poly model aggregator (Kenney-family and community CC0 packs in one search) — fast lookup for a single prop without downloading a whole kit.",
-      "kinds": ["models"],
+      "kinds": [
+        "models"
+      ],
       "license": "CC0-1.0",
       "licenseScope": "aggregator: every model page carries its own CC0 stamp + source attribution — verify the page at pull time",
-      "formats": ["glb", "gltf", "fbx"],
+      "formats": [
+        "glb",
+        "gltf",
+        "fbx"
+      ],
       "physics": false,
       "pull": "manual download outside CI (non-GitHub network rule); GLB straight to optimize_glb.py for the iPhone budget",
       "status": "link-list — nothing fetched yet"
+    },
+    {
+      "id": "usdcraft-10k",
+      "name": "NVIDIA USDCraft-10K",
+      "url": "https://huggingface.co/datasets/nvidia/USDCraft-10K",
+      "what": "10,000 everyday objects in 1,000 types (SimReady family: mass, friction and PhysX joints live in the USD layer). Clean shapes in plain colours — the street-set fit, not a realistic-game fit. manifest.csv lists every object: pull single objects, never the whole set (~55 GB).",
+      "kinds": [
+        "models"
+      ],
+      "license": "Apache-2.0",
+      "licenseScope": "uniform Apache-2.0 — the ONE named exception to #8313's public-domain-only rule (Jon, 2026-12-26, #11783); licenseGate() accepts Apache-2.0 from THIS library by name and keeps every other Apache source at review",
+      "formats": [
+        "usdc",
+        "usda",
+        "usdz",
+        "json",
+        "csv"
+      ],
+      "physics": true,
+      "physicsData": "mass/friction/joint data lives in the USD layer (physx/*.usdc + meta.json); our GLB pulls are visual-only — physics dropped at conversion, recorded here so the option stays open",
+      "pull": "per-object download from huggingface.co (manifest.csv row → meta.json → physx/*.usdc); USD→GLB via scripts/blender.sh usd_to_glb.py (iterated decimate ≤3000 tris, parts joined, grounded, WEBP textures ≤512 px); manual step outside CI",
+      "status": "street set pulled 2026-12-26 (#11783): 18 objects → shelf props/; per-object ids, source URLs and the changes we made are in models[] below"
     }
   ],
   "models": [
@@ -212,7 +339,10 @@
       "sizeBytes": 2048,
       "physics": false,
       "use": "renderer/loader smoke test — the cheapest possible real GLB",
-      "verified": { "date": "2026-10-28", "method": "Models/BoxVertexColors/metadata.json on main" }
+      "verified": {
+        "date": "2026-10-28",
+        "method": "Models/BoxVertexColors/metadata.json on main"
+      }
     },
     {
       "id": "fox",
@@ -226,7 +356,10 @@
       "sizeBytes": 162816,
       "physics": false,
       "use": "rigged animated quadruped (Survey/Run/Trot/Walk clips) — creatures, test crowds",
-      "verified": { "date": "2026-10-28", "method": "Models/Fox/metadata.json on main" }
+      "verified": {
+        "date": "2026-10-28",
+        "method": "Models/Fox/metadata.json on main"
+      }
     },
     {
       "id": "cesium_man",
@@ -240,7 +373,10 @@
       "sizeBytes": 438272,
       "physics": false,
       "use": "rigged walk-cycle humanoid — animation bring-up; strip the Cesium logo (trademark) before shipping",
-      "verified": { "date": "2026-10-28", "method": "Models/CesiumMan/metadata.json on main" }
+      "verified": {
+        "date": "2026-10-28",
+        "method": "Models/CesiumMan/metadata.json on main"
+      }
     },
     {
       "id": "avocado",
@@ -256,7 +392,10 @@
       "reduce": "PBR showcase mesh — decimate to <100k tris and downscale textures before it goes near an iPhone",
       "physics": false,
       "use": "PBR/material renderer test",
-      "verified": { "date": "2026-10-28", "method": "Models/Avocado/metadata.json on main" }
+      "verified": {
+        "date": "2026-10-28",
+        "method": "Models/Avocado/metadata.json on main"
+      }
     },
     {
       "id": "boom_box",
@@ -272,7 +411,10 @@
       "reduce": "done 2026-12-17: decimated 6,036→1,509 tris, textures→256² webp, Draco → shelf props/boom_box.glb (23.7 KB)",
       "physics": false,
       "use": "modern-bar prop with working sheen/clearcoat — jukebox/city scenes",
-      "verified": { "date": "2026-12-17", "method": "Models/BoomBox/metadata.json on main — re-checked at pull time" }
+      "verified": {
+        "date": "2026-12-17",
+        "method": "Models/BoomBox/metadata.json on main — re-checked at pull time"
+      }
     },
     {
       "id": "cesium_milk_truck",
@@ -286,7 +428,10 @@
       "sizeBytes": 369664,
       "physics": false,
       "use": "skinned vehicle with animated wheels; logo caveat as Cesium Man",
-      "verified": { "date": "2026-10-28", "method": "Models/CesiumMilkTruck/metadata.json on main" }
+      "verified": {
+        "date": "2026-10-28",
+        "method": "Models/CesiumMilkTruck/metadata.json on main"
+      }
     },
     {
       "id": "duck",
@@ -300,7 +445,10 @@
       "sizeBytes": 120832,
       "physics": false,
       "use": "viewer test only — SCEA is not redistributable, the duck never enters the shelf",
-      "verified": { "date": "2026-10-28", "method": "Models/Duck/metadata.json on main" }
+      "verified": {
+        "date": "2026-10-28",
+        "method": "Models/Duck/metadata.json on main"
+      }
     },
     {
       "id": "damaged_helmet",
@@ -316,7 +464,352 @@
       "reduce": "3.7 MB PBR showcase — decimate if ever used",
       "physics": false,
       "use": "the canonical PBR renderer test; NC term means a per-use check, never a silent shelf entry",
-      "verified": { "date": "2026-10-28", "method": "Models/DamagedHelmet/metadata.json on main" }
+      "verified": {
+        "date": "2026-10-28",
+        "method": "Models/DamagedHelmet/metadata.json on main"
+      }
+    },
+    {
+      "id": "skateboard",
+      "name": "Skateboard — Street skateboard (deck, trucks, four wheels)",
+      "library": "usdcraft-10k",
+      "url": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R551_skateboard/01_street_skateboard",
+      "license": "Apache-2.0",
+      "credit": "NVIDIA (USDCraft-10K dataset, arXiv 2610.11322)",
+      "gate": "ship",
+      "format": "glb",
+      "sizeBytes": 965861,
+      "heavy": true,
+      "reduce": "done 2026-12-26 (#11783): scripts/blender.sh usd_to_glb.py --tris 3000 --ground --webp → 67760 B / 2988 tris on the shelf as props/skateboard.glb",
+      "physics": false,
+      "use": "Street skateboard (deck, trucks, four wheels)",
+      "verified": {
+        "date": "2026-12-26",
+        "method": "dataset card license:apache-2.0 + per-object com.nvidia.simready.packaging.json (\"license\": \"Apache-2.0\")"
+      }
+    },
+    {
+      "id": "hydrant_wet",
+      "name": "Fire Hydrant — Red wet-barrel fire hydrant, 75 cm",
+      "library": "usdcraft-10k",
+      "url": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/industrial_warehouse_construction_energy/R445_fire_hydrant/01_red_wet_barrel_hydrant",
+      "license": "Apache-2.0",
+      "credit": "NVIDIA (USDCraft-10K dataset, arXiv 2610.11322)",
+      "gate": "ship",
+      "format": "glb",
+      "sizeBytes": 2653543,
+      "heavy": true,
+      "reduce": "done 2026-12-26 (#11783): scripts/blender.sh usd_to_glb.py --tris 3000 --ground --webp → 69872 B / 2966 tris on the shelf as props/hydrant_wet.glb",
+      "physics": false,
+      "use": "Red wet-barrel fire hydrant, 75 cm — pumper port on +Z",
+      "verified": {
+        "date": "2026-12-26",
+        "method": "dataset card license:apache-2.0 + per-object com.nvidia.simready.packaging.json (\"license\": \"Apache-2.0\")"
+      }
+    },
+    {
+      "id": "hydrant_three_port",
+      "name": "Fire Hydrant — Red three-port fire hydrant, 90 cm",
+      "library": "usdcraft-10k",
+      "url": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/industrial_warehouse_construction_energy/R445_fire_hydrant/04_large_three_port_hydrant",
+      "license": "Apache-2.0",
+      "credit": "NVIDIA (USDCraft-10K dataset, arXiv 2610.11322)",
+      "gate": "ship",
+      "format": "glb",
+      "sizeBytes": 3891010,
+      "heavy": true,
+      "reduce": "done 2026-12-26 (#11783): scripts/blender.sh usd_to_glb.py --tris 3000 --ground --webp → 99416 B / 2997 tris on the shelf as props/hydrant_three_port.glb",
+      "physics": false,
+      "use": "Red three-port fire hydrant, 90 cm — pumper port on +Z",
+      "verified": {
+        "date": "2026-12-26",
+        "method": "dataset card license:apache-2.0 + per-object com.nvidia.simready.packaging.json (\"license\": \"Apache-2.0\")"
+      }
+    },
+    {
+      "id": "streetlamp_single",
+      "name": "Street Lamp — Single-arm street lamp, 5 m",
+      "library": "usdcraft-10k",
+      "url": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R500_street_lamp/01_single_arm_street_lamp",
+      "license": "Apache-2.0",
+      "credit": "NVIDIA (USDCraft-10K dataset, arXiv 2610.11322)",
+      "gate": "ship",
+      "format": "glb",
+      "sizeBytes": 1040739,
+      "heavy": true,
+      "reduce": "done 2026-12-26 (#11783): scripts/blender.sh usd_to_glb.py --tris 3000 --ground --webp → 60912 B / 2994 tris on the shelf as props/streetlamp_single.glb",
+      "physics": false,
+      "use": "Single-arm street lamp, 5 m — arm direction left free (KayKit streetlight precedent)",
+      "verified": {
+        "date": "2026-12-26",
+        "method": "dataset card license:apache-2.0 + per-object com.nvidia.simready.packaging.json (\"license\": \"Apache-2.0\")"
+      }
+    },
+    {
+      "id": "bench_wood",
+      "name": "Park Bench — Slatted wooden park bench, 1.8 m",
+      "library": "usdcraft-10k",
+      "url": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R496_park_bench/01_slatted_wooden_bench",
+      "license": "Apache-2.0",
+      "credit": "NVIDIA (USDCraft-10K dataset, arXiv 2610.11322)",
+      "gate": "ship",
+      "format": "glb",
+      "sizeBytes": 179297,
+      "heavy": false,
+      "reduce": "done 2026-12-26 (#11783): scripts/blender.sh usd_to_glb.py --tris 3000 --ground --webp → 91048 B / 2996 tris on the shelf as props/bench_wood.glb",
+      "physics": false,
+      "use": "Slatted wooden park bench, 1.8 m — seat front on +Z",
+      "verified": {
+        "date": "2026-12-26",
+        "method": "dataset card license:apache-2.0 + per-object com.nvidia.simready.packaging.json (\"license\": \"Apache-2.0\")"
+      }
+    },
+    {
+      "id": "bench_cast_iron",
+      "name": "Park Bench — Cast-iron-framed garden bench",
+      "library": "usdcraft-10k",
+      "url": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R496_park_bench/02_cast_iron_garden_bench",
+      "license": "Apache-2.0",
+      "credit": "NVIDIA (USDCraft-10K dataset, arXiv 2610.11322)",
+      "gate": "ship",
+      "format": "glb",
+      "sizeBytes": 1280249,
+      "heavy": true,
+      "reduce": "done 2026-12-26 (#11783): scripts/blender.sh usd_to_glb.py --tris 3000 --ground --webp → 60460 B / 2983 tris on the shelf as props/bench_cast_iron.glb",
+      "physics": false,
+      "use": "Cast-iron-framed garden bench — seat front on +Z",
+      "verified": {
+        "date": "2026-12-26",
+        "method": "dataset card license:apache-2.0 + per-object com.nvidia.simready.packaging.json (\"license\": \"Apache-2.0\")"
+      }
+    },
+    {
+      "id": "bike_rack_u",
+      "name": "Bicycle Rack — Inverted-U bicycle rack",
+      "library": "usdcraft-10k",
+      "url": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R502_bicycle_rack/01_inverted_u_bike_rack",
+      "license": "Apache-2.0",
+      "credit": "NVIDIA (USDCraft-10K dataset, arXiv 2610.11322)",
+      "gate": "ship",
+      "format": "glb",
+      "sizeBytes": 473937,
+      "heavy": false,
+      "reduce": "done 2026-12-26 (#11783): scripts/blender.sh usd_to_glb.py --tris 3000 --ground --webp → 64728 B / 3000 tris on the shelf as props/bike_rack_u.glb",
+      "physics": false,
+      "use": "Inverted-U bicycle rack",
+      "verified": {
+        "date": "2026-12-26",
+        "method": "dataset card license:apache-2.0 + per-object com.nvidia.simready.packaging.json (\"license\": \"Apache-2.0\")"
+      }
+    },
+    {
+      "id": "mailbox_domed",
+      "name": "Street Mailbox — Domed-top street mailbox, 1.1 m",
+      "library": "usdcraft-10k",
+      "url": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R498_street_mailbox/01_domed_mailbox",
+      "license": "Apache-2.0",
+      "credit": "NVIDIA (USDCraft-10K dataset, arXiv 2610.11322)",
+      "gate": "ship",
+      "format": "glb",
+      "sizeBytes": 2906932,
+      "heavy": true,
+      "reduce": "done 2026-12-26 (#11783): scripts/blender.sh usd_to_glb.py --tris 3000 --ground --webp → 84868 B / 2998 tris on the shelf as props/mailbox_domed.glb",
+      "physics": false,
+      "use": "Domed-top street mailbox, 1.1 m — slot door on +Z",
+      "verified": {
+        "date": "2026-12-26",
+        "method": "dataset card license:apache-2.0 + per-object com.nvidia.simready.packaging.json (\"license\": \"Apache-2.0\")"
+      }
+    },
+    {
+      "id": "cone_standard",
+      "name": "Traffic Cone — Standard orange traffic cone with reflective bands",
+      "library": "usdcraft-10k",
+      "url": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/industrial_warehouse_construction_energy/R437_traffic_cone/01_standard_traffic_cone",
+      "license": "Apache-2.0",
+      "credit": "NVIDIA (USDCraft-10K dataset, arXiv 2610.11322)",
+      "gate": "ship",
+      "format": "glb",
+      "sizeBytes": 797029,
+      "heavy": true,
+      "reduce": "done 2026-12-26 (#11783): scripts/blender.sh usd_to_glb.py --tris 3000 --ground --webp → 65452 B / 2996 tris on the shelf as props/cone_standard.glb",
+      "physics": false,
+      "use": "Standard orange traffic cone with reflective bands",
+      "verified": {
+        "date": "2026-12-26",
+        "method": "dataset card license:apache-2.0 + per-object com.nvidia.simready.packaging.json (\"license\": \"Apache-2.0\")"
+      }
+    },
+    {
+      "id": "trafficlight_modern",
+      "name": "Traffic Light — Modern three-light signal on a short pole",
+      "library": "usdcraft-10k",
+      "url": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R940_traffic_light/01_standard_three_light_traffic_signal_on_a_short_p",
+      "license": "Apache-2.0",
+      "credit": "NVIDIA (USDCraft-10K dataset, arXiv 2610.11322)",
+      "gate": "ship",
+      "format": "glb",
+      "sizeBytes": 939878,
+      "heavy": true,
+      "reduce": "done 2026-12-26 (#11783): scripts/blender.sh usd_to_glb.py --tris 3000 --ground --webp → 98960 B / 2997 tris on the shelf as props/trafficlight_modern.glb",
+      "physics": false,
+      "use": "Modern three-light signal on a short pole — lenses on +Z",
+      "verified": {
+        "date": "2026-12-26",
+        "method": "dataset card license:apache-2.0 + per-object com.nvidia.simready.packaging.json (\"license\": \"Apache-2.0\")"
+      }
+    },
+    {
+      "id": "trafficlight_vintage",
+      "name": "Traffic Light — Vintage three-light signal on a cast pole",
+      "library": "usdcraft-10k",
+      "url": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R940_traffic_light/05_vintage_traffic_signal_45_x_45_x_260_cm_with_a_d",
+      "license": "Apache-2.0",
+      "credit": "NVIDIA (USDCraft-10K dataset, arXiv 2610.11322)",
+      "gate": "ship",
+      "format": "glb",
+      "sizeBytes": 418296,
+      "heavy": false,
+      "reduce": "done 2026-12-26 (#11783): scripts/blender.sh usd_to_glb.py --tris 3000 --ground --webp → 70204 B / 2990 tris on the shelf as props/trafficlight_vintage.glb",
+      "physics": false,
+      "use": "Vintage three-light signal on a cast pole — lenses on +Z",
+      "verified": {
+        "date": "2026-12-26",
+        "method": "dataset card license:apache-2.0 + per-object com.nvidia.simready.packaging.json (\"license\": \"Apache-2.0\")"
+      }
+    },
+    {
+      "id": "barrier_jersey",
+      "name": "Jersey Barrier — Concrete jersey barrier, 3 m segment",
+      "library": "usdcraft-10k",
+      "url": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/industrial_warehouse_construction_energy/R432_jersey_barrier/01_standard_concrete_jersey_barrier",
+      "license": "Apache-2.0",
+      "credit": "NVIDIA (USDCraft-10K dataset, arXiv 2610.11322)",
+      "gate": "ship",
+      "format": "glb",
+      "sizeBytes": 2171380,
+      "heavy": true,
+      "reduce": "done 2026-12-26 (#11783): scripts/blender.sh usd_to_glb.py --tris 3000 --ground --webp → 3540 B / 56 tris on the shelf as props/barrier_jersey.glb",
+      "physics": false,
+      "use": "Concrete jersey barrier, 3 m segment",
+      "verified": {
+        "date": "2026-12-26",
+        "method": "dataset card license:apache-2.0 + per-object com.nvidia.simready.packaging.json (\"license\": \"Apache-2.0\")"
+      }
+    },
+    {
+      "id": "bollard_steel",
+      "name": "Bollard — Fixed steel bollard with reflective bands",
+      "library": "usdcraft-10k",
+      "url": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R501_bollard/01_fixed_steel_bollard",
+      "license": "Apache-2.0",
+      "credit": "NVIDIA (USDCraft-10K dataset, arXiv 2610.11322)",
+      "gate": "ship",
+      "format": "glb",
+      "sizeBytes": 66357,
+      "heavy": false,
+      "reduce": "done 2026-12-26 (#11783): scripts/blender.sh usd_to_glb.py --tris 3000 --ground --webp → 69236 B / 2304 tris on the shelf as props/bollard_steel.glb",
+      "physics": false,
+      "use": "Fixed steel bollard with reflective bands",
+      "verified": {
+        "date": "2026-12-26",
+        "method": "dataset card license:apache-2.0 + per-object com.nvidia.simready.packaging.json (\"license\": \"Apache-2.0\")"
+      }
+    },
+    {
+      "id": "trash_bin",
+      "name": "Public Trash Can — Cylindrical street trash bin",
+      "library": "usdcraft-10k",
+      "url": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R497_public_trash_can/01_cylindrical_street_bin",
+      "license": "Apache-2.0",
+      "credit": "NVIDIA (USDCraft-10K dataset, arXiv 2610.11322)",
+      "gate": "ship",
+      "format": "glb",
+      "sizeBytes": 5157551,
+      "heavy": true,
+      "reduce": "done 2026-12-26 (#11783): scripts/blender.sh usd_to_glb.py --tris 3000 --ground --webp → 58396 B / 3122 tris on the shelf as props/trash_bin.glb",
+      "physics": false,
+      "use": "Cylindrical street trash bin",
+      "verified": {
+        "date": "2026-12-26",
+        "method": "dataset card license:apache-2.0 + per-object com.nvidia.simready.packaging.json (\"license\": \"Apache-2.0\")"
+      }
+    },
+    {
+      "id": "parking_meter",
+      "name": "Parking Meter — Single-head parking meter on a pole",
+      "library": "usdcraft-10k",
+      "url": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R499_parking_meter/01_single_head_parking_meter",
+      "license": "Apache-2.0",
+      "credit": "NVIDIA (USDCraft-10K dataset, arXiv 2610.11322)",
+      "gate": "ship",
+      "format": "glb",
+      "sizeBytes": 1090127,
+      "heavy": true,
+      "reduce": "done 2026-12-26 (#11783): scripts/blender.sh usd_to_glb.py --tris 3000 --ground --webp → 90356 B / 2971 tris on the shelf as props/parking_meter.glb",
+      "physics": false,
+      "use": "Single-head parking meter on a pole — keypad on +Z",
+      "verified": {
+        "date": "2026-12-26",
+        "method": "dataset card license:apache-2.0 + per-object com.nvidia.simready.packaging.json (\"license\": \"Apache-2.0\")"
+      }
+    },
+    {
+      "id": "bus_stop_sign",
+      "name": "Bus Stop Sign — Single-pole bus stop sign",
+      "library": "usdcraft-10k",
+      "url": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R507_bus_stop_sign/01_single_pole_bus_stop_sign",
+      "license": "Apache-2.0",
+      "credit": "NVIDIA (USDCraft-10K dataset, arXiv 2610.11322)",
+      "gate": "ship",
+      "format": "glb",
+      "sizeBytes": 280162,
+      "heavy": false,
+      "reduce": "done 2026-12-26 (#11783): scripts/blender.sh usd_to_glb.py --tris 3000 --ground --webp → 112324 B / 2990 tris on the shelf as props/bus_stop_sign.glb",
+      "physics": false,
+      "use": "Single-pole bus stop sign — blue face on +Z",
+      "verified": {
+        "date": "2026-12-26",
+        "method": "dataset card license:apache-2.0 + per-object com.nvidia.simready.packaging.json (\"license\": \"Apache-2.0\")"
+      }
+    },
+    {
+      "id": "slide_straight",
+      "name": "Playground Slide — Straight playground slide with ladder",
+      "library": "usdcraft-10k",
+      "url": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R503_playground_slide/01_straight_slide",
+      "license": "Apache-2.0",
+      "credit": "NVIDIA (USDCraft-10K dataset, arXiv 2610.11322)",
+      "gate": "ship",
+      "format": "glb",
+      "sizeBytes": 282624,
+      "heavy": false,
+      "reduce": "done 2026-12-26 (#11783): scripts/blender.sh usd_to_glb.py --tris 3000 --ground --webp → 86076 B / 2950 tris on the shelf as props/slide_straight.glb",
+      "physics": false,
+      "use": "Straight playground slide with ladder — chute exit on +Z",
+      "verified": {
+        "date": "2026-12-26",
+        "method": "dataset card license:apache-2.0 + per-object com.nvidia.simready.packaging.json (\"license\": \"Apache-2.0\")"
+      }
+    },
+    {
+      "id": "slide_spiral",
+      "name": "Playground Slide — Spiral playground slide on a support frame",
+      "library": "usdcraft-10k",
+      "url": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R503_playground_slide/02_spiral_slide",
+      "license": "Apache-2.0",
+      "credit": "NVIDIA (USDCraft-10K dataset, arXiv 2610.11322)",
+      "gate": "ship",
+      "format": "glb",
+      "sizeBytes": 2506227,
+      "heavy": true,
+      "reduce": "done 2026-12-26 (#11783): scripts/blender.sh usd_to_glb.py --tris 3000 --ground --webp → 73364 B / 2962 tris on the shelf as props/slide_spiral.glb",
+      "physics": false,
+      "use": "Spiral playground slide on a support frame",
+      "verified": {
+        "date": "2026-12-26",
+        "method": "dataset card license:apache-2.0 + per-object com.nvidia.simready.packaging.json (\"license\": \"Apache-2.0\")"
+      }
     }
   ]
 }

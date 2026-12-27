@@ -35,7 +35,13 @@ check(shelf.units && /metre/.test(shelf.units), `units "${shelf.units}" (1u = 1m
 check(Array.isArray(shelf.entries) && shelf.entries.length >= 15, `index has ${shelf.entries && shelf.entries.length} entries`)
 
 // ---- 2. Rules.
+// #8313: the shelf is CC0/public-domain only — with ONE named exception
+// (#11783, Jon 2026-12-26): NVIDIA's USDCraft-10K dataset is Apache-2.0 and
+// may ship. The exception is BY NAME: an Apache-2.0 entry whose source does
+// not name USDCraft-10K fails here — an Apache model from any other source is
+// a build error, not a silent pass.
 const CC0 = /CC0|public domain|publicdomain/i
+const USDCRAFT = /USDCraft-10K/i
 const ids = new Set()
 const BY_GLB = {}
 
@@ -101,7 +107,10 @@ for (const e of shelf.entries) {
     }
     if (ids.has(e.id)) bad(`duplicate id "${e.id}"`)
     ids.add(e.id)
-    check(CC0.test(e.license), `${e.id}: license "${e.license}"`)
+    const apache = /Apache-2\.0/i.test(e.license)
+    check(CC0.test(e.license) || (apache && USDCRAFT.test(e.source || '')),
+        `${e.id}: license "${e.license}" (CC0, or Apache-2.0 naming USDCraft-10K — the #11783 exception)`)
+    if (apache && !USDCRAFT.test(e.source || '')) bad(`${e.id}: Apache-2.0 from a source that is not USDCraft-10K — the #11783 exception is by name`)
     const diskPath = join(ROOT, 'public', e.path)
     BY_GLB[e.id] = diskPath
     if (!existsSync(diskPath)) { bad(`${e.id}: path missing on disk (${e.path})`); continue }
@@ -128,6 +137,10 @@ for (const e of shelf.entries.filter((x) => x.category === 'scenery')) {
 // provenance files preserved on the moved models.
 check(existsSync(join(MODELS, 'characters/LICENSE.txt')), 'characters/LICENSE.txt (KayKit provenance) present')
 check(existsSync(join(MODELS, 'vehicles/README.md')), 'vehicles/README.md (buggy provenance) present')
+// #11783: the Apache-2.0 license text lives beside the models it covers.
+if (shelf.entries.some((e) => /Apache-2\.0/i.test(e.license))) {
+    check(existsSync(join(MODELS, 'props/USDCraft-10K-LICENSE.txt')), 'props/USDCraft-10K-LICENSE.txt (Apache-2.0 text, #11783) present')
+}
 
 // consumer loader wiring — the two existing games must resolve to real files.
 const ssx = readFileSync(join(ROOT, 'src/games/SSX/art.js'), 'utf8')
@@ -247,7 +260,7 @@ for (const e of shelf.entries.filter((x) => x.facing === 'radial' && x.facingVer
 }
 
 // index is internally consistent with the files on disk.
-for (const cat of ['characters', 'vehicles', 'scenery']) {
+for (const cat of ['characters', 'vehicles', 'scenery', 'props']) {
     const onDisk = existsSync(join(MODELS, cat)) ? readdirSync(join(MODELS, cat)).filter((f) => f.endsWith('.glb')).length : 0
     const inIndex = shelf.entries.filter((e) => e.category === cat).length
     check(onDisk === inIndex, `${cat}/: ${inIndex} indexed == ${onDisk} on disk`)
@@ -269,7 +282,15 @@ check(shelf.totals && Math.abs(shelf.totals.bytes - tBytes) < 8, `totals.bytes m
 // before the pull. Fidelity over threshold, same law as #8734: the props are the
 // slice's point. 98.4% used after — the NEXT pull triggers a review, not a
 // silent second ratchet.
-check(tBytes < 2.8 * 1024 * 1024, `shelf ≤ 2.8 MB (${(tBytes / 1024).toFixed(0)} KB)`)
+// Budget ratcheted 2.8 → 4.25 MB on 2026-12-26 (#11783): the USDCraft-10K street
+// set (18 props — skateboard, hydrants, street lamp, park benches, bike rack,
+// mailbox, cone, two traffic lights, jersey barrier, bollard, trash bin, parking
+// meter, bus stop sign, two slides — 1,326,972 B, decimated ≤3000 tris each,
+// no Draco) is the slice's point, Jon-approved Apache-2.0 exception and all;
+// the shelf sat at 98.4% of the old cap before the pull. Fidelity over
+// threshold, same law as #8734/#10512. 94.6% used after — the NEXT pull triggers
+// a review, not a silent third ratchet.
+check(tBytes < 4.25 * 1024 * 1024, `shelf ≤ 4.25 MB (${(tBytes / 1024).toFixed(0)} KB)`)
 
 console.log(`\nshelfcheck: ${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)

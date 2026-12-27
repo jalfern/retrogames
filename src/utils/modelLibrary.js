@@ -11,6 +11,11 @@
 //
 // Gates: 'ship' (CC0) < 'credit' (attribution) < 'review' (per-asset check)
 // < 'never' (no redistribution). A multi-license string takes the strictest.
+//
+// One NAMED exception to the public-domain-only rule (#8313, Jon 2026-12-26,
+// #11783): NVIDIA's USDCraft-10K dataset is Apache-2.0 and may ship. The
+// exception is by library name — Apache-2.0 from ANY other source stays a
+// review, and every other license keeps its rank.
 
 const base = () => (import.meta.env && import.meta.env.BASE_URL) || '/'
 
@@ -39,13 +44,21 @@ export async function library(id) {
 const RANK = { ship: 0, credit: 1, review: 2, never: 3 }
 const GATES = ['ship', 'credit', 'review', 'never']
 
-export function licenseGate(license) {
+// The named exceptions (#11783): library id -> the license strings that ship
+// from THAT library only. Jon approved USDCraft-10K's Apache-2.0 on 2026-12-26;
+// no other source gets an exception without his word.
+export const NAMED_EXCEPTIONS = {
+    'usdcraft-10k': /Apache-2\.0/i,
+}
+
+export function licenseGate(license, opts = {}) {
     const tokens = String(license || '').split(/\s*\+\s*/).map((t) => t.trim()).filter(Boolean)
     if (!tokens.length) return 'review'
     let rank = null
     for (const t of tokens) {
         let r
         if (/CC0|PDM|Public.?Domain|CC-PDDC/i.test(t)) r = RANK.ship
+        else if (NAMED_EXCEPTIONS[opts.library] && NAMED_EXCEPTIONS[opts.library].test(t)) r = RANK.ship
         else if (/NC/i.test(t)) r = RANK.review
         else if (/CC-BY/i.test(t)) r = RANK.credit
         else if (/SCEA|\bARR\b|Restricted|GPL|AGPL|BSD.?Clause.?3/i.test(t)) r = RANK.never
@@ -57,9 +70,10 @@ export function licenseGate(license) {
 }
 
 // A shortlist entry's declared gate must equal what the law computes from its
-// license string — data cannot drift from the gate.
+// license string — data cannot drift from the gate. The library rides along so
+// the named exceptions (#11783) apply by name and nothing else.
 export function gateFor(entry) {
-    return licenseGate(entry && entry.license)
+    return licenseGate(entry && entry.license, { library: entry && entry.library })
 }
 
 export async function shortlist(filter = {}) {

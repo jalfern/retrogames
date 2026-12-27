@@ -1,16 +1,16 @@
 {
   "schema": "retrogames-model-shelf/1",
   "version": 1,
-  "updated": "2026-12-23",
+  "updated": "2026-12-26",
   "units": "metres (1 unit = 1 m)",
-  "licensePolicy": "CC0 / public domain only",
+  "licensePolicy": "CC0 / public domain only — with ONE named exception (#11783, Jon 2026-12-26): NVIDIA USDCraft-10K is Apache-2.0 and may ship; Apache-2.0 from any other source still fails shelfcheck",
   "browse": "fetch /retrogames/models/shelf.json, or import src/utils/modelShelf.js and call browse()",
   "facing": "forward = local +Z, up = +Y; \"fronted\" models face +Z, \"radial\" have no meaningful front, \"rigged\" carry facing in the pose",
-  "note": "Scenery is Forge-authored CC0 in the KayKit voxel idiom — itch.io pack downloads are outside the GitHub/npm-only network rule. Rigged characters and the buggy keep their original pack provenance. Every static model declares a facing (#901); vertex-coloured kit pieces have it proven from geometry, rigged/textured pieces carry it by convention.",
+  "note": "Scenery is Forge-authored CC0 in the KayKit voxel idiom — itch.io pack downloads are outside the GitHub/npm-only network rule. Rigged characters and the buggy keep their original pack provenance. Every static model declares a facing (#901); vertex-coloured kit pieces have it proven from geometry, rigged/textured pieces carry it by convention. The street set (props, #11783) is the exception: Apache-2.0 USDCraft-10K objects, license text beside them in props/USDCraft-10K-LICENSE.txt.",
   "totals": {
-    "count": 58,
-    "bytes": 2888052,
-    "triangles": 8886,
+    "count": 76,
+    "bytes": 4215024,
+    "triangles": 59146,
     "categories": [
       "characters",
       "vehicles",
@@ -1868,6 +1868,528 @@
         "prop",
         "street",
         "city"
+      ],
+      "facing": "radial",
+      "facingVerified": false
+    },
+    {
+      "id": "skateboard",
+      "name": "Street skateboard",
+      "summary": "Street skateboard (deck, trucks, four wheels)",
+      "category": "props",
+      "pack": "NVIDIA USDCraft-10K: Skateboard",
+      "author": "NVIDIA (USDCraft-10K dataset); forge pull: decimated, joined, grounded",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R551_skateboard/01_street_skateboard",
+      "note": "Pulled 2026-12-26 from USDCraft-10K (#11783, the Apache-2.0 named exception): object ds_R551_01; changed by us — decimated 18664→2988 tris, parts joined to one static mesh, grounded, textures ≤512 px WEBP, native metre scale kept; the object's own package notice (com.nvidia.simready.packaging.json: Apache-2.0) is carried in props/USDCraft-10K-LICENSE.txt",
+      "path": "models/props/skateboard.glb",
+      "format": "glb",
+      "solid": true,
+      "rigged": false,
+      "units": "metres",
+      "sizeBytes": 67760,
+      "triangles": 2988,
+      "meters": {
+        "w": 0.8,
+        "h": 0.134,
+        "d": 0.2
+      },
+      "tags": [
+        "prop",
+        "street"
+      ],
+      "facing": "radial",
+      "facingVerified": false
+    },
+    {
+      "id": "hydrant_wet",
+      "name": "Red wet-barrel fire hydrant, 75 cm",
+      "summary": "Red wet-barrel fire hydrant, 75 cm — pumper port on +Z",
+      "category": "props",
+      "pack": "NVIDIA USDCraft-10K: Fire Hydrant",
+      "author": "NVIDIA (USDCraft-10K dataset); forge pull: decimated, joined, grounded",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/industrial_warehouse_construction_energy/R445_fire_hydrant/01_red_wet_barrel_hydrant",
+      "note": "Pulled 2026-12-26 from USDCraft-10K (#11783, the Apache-2.0 named exception): object ds_R445_01; changed by us — decimated 9824→2966 tris, parts joined to one static mesh, grounded, textures ≤512 px WEBP, native metre scale kept; the object's own package notice (com.nvidia.simready.packaging.json: Apache-2.0) is carried in props/USDCraft-10K-LICENSE.txt",
+      "path": "models/props/hydrant_wet.glb",
+      "format": "glb",
+      "solid": true,
+      "rigged": false,
+      "units": "metres",
+      "sizeBytes": 69872,
+      "triangles": 2966,
+      "meters": {
+        "w": 0.37,
+        "h": 0.75,
+        "d": 0.277
+      },
+      "tags": [
+        "prop",
+        "street"
+      ],
+      "facing": "+z",
+      "facingVerified": false
+    },
+    {
+      "id": "hydrant_three_port",
+      "name": "Red three-port fire hydrant, 90 cm",
+      "summary": "Red three-port fire hydrant, 90 cm — pumper port on +Z",
+      "category": "props",
+      "pack": "NVIDIA USDCraft-10K: Fire Hydrant",
+      "author": "NVIDIA (USDCraft-10K dataset); forge pull: decimated, joined, grounded",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/industrial_warehouse_construction_energy/R445_fire_hydrant/04_large_three_port_hydrant",
+      "note": "Pulled 2026-12-26 from USDCraft-10K (#11783, the Apache-2.0 named exception): object ds_R445_04; changed by us — decimated 35740→2997 tris, parts joined to one static mesh, grounded, textures ≤512 px WEBP, native metre scale kept; source shipped lying on its side, stood upright (--rotx 90); the object's own package notice (com.nvidia.simready.packaging.json: Apache-2.0) is carried in props/USDCraft-10K-LICENSE.txt",
+      "path": "models/props/hydrant_three_port.glb",
+      "format": "glb",
+      "solid": true,
+      "rigged": false,
+      "units": "metres",
+      "sizeBytes": 99416,
+      "triangles": 2997,
+      "meters": {
+        "w": 0.384,
+        "h": 0.9,
+        "d": 0.367
+      },
+      "tags": [
+        "prop",
+        "street"
+      ],
+      "facing": "+z",
+      "facingVerified": false
+    },
+    {
+      "id": "streetlamp_single",
+      "name": "Single-arm street lamp, 5 m",
+      "summary": "Single-arm street lamp, 5 m — arm direction left free (KayKit streetlight precedent)",
+      "category": "props",
+      "pack": "NVIDIA USDCraft-10K: Street Lamp",
+      "author": "NVIDIA (USDCraft-10K dataset); forge pull: decimated, joined, grounded",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R500_street_lamp/01_single_arm_street_lamp",
+      "note": "Pulled 2026-12-26 from USDCraft-10K (#11783, the Apache-2.0 named exception): object ds_R500_01; changed by us — decimated 13504→2994 tris, parts joined to one static mesh, grounded, textures ≤512 px WEBP, native metre scale kept; the object's own package notice (com.nvidia.simready.packaging.json: Apache-2.0) is carried in props/USDCraft-10K-LICENSE.txt",
+      "path": "models/props/streetlamp_single.glb",
+      "format": "glb",
+      "solid": true,
+      "rigged": false,
+      "units": "metres",
+      "sizeBytes": 60912,
+      "triangles": 2994,
+      "meters": {
+        "w": 1.702,
+        "h": 5,
+        "d": 0.405
+      },
+      "tags": [
+        "prop",
+        "street"
+      ],
+      "facing": "radial",
+      "facingVerified": false
+    },
+    {
+      "id": "bench_wood",
+      "name": "Slatted wooden park bench, 1.8 m",
+      "summary": "Slatted wooden park bench, 1.8 m — seat front on +Z",
+      "category": "props",
+      "pack": "NVIDIA USDCraft-10K: Park Bench",
+      "author": "NVIDIA (USDCraft-10K dataset); forge pull: decimated, joined, grounded",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R496_park_bench/01_slatted_wooden_bench",
+      "note": "Pulled 2026-12-26 from USDCraft-10K (#11783, the Apache-2.0 named exception): object ds_R496_01; changed by us — decimated 3768→2996 tris, parts joined to one static mesh, grounded, textures ≤512 px WEBP, native metre scale kept; the object's own package notice (com.nvidia.simready.packaging.json: Apache-2.0) is carried in props/USDCraft-10K-LICENSE.txt",
+      "path": "models/props/bench_wood.glb",
+      "format": "glb",
+      "solid": true,
+      "rigged": false,
+      "units": "metres",
+      "sizeBytes": 91048,
+      "triangles": 2996,
+      "meters": {
+        "w": 1.8,
+        "h": 0.849,
+        "d": 0.6
+      },
+      "tags": [
+        "prop",
+        "street"
+      ],
+      "facing": "+z",
+      "facingVerified": false
+    },
+    {
+      "id": "bench_cast_iron",
+      "name": "Cast-iron-framed garden bench",
+      "summary": "Cast-iron-framed garden bench — seat front on +Z",
+      "category": "props",
+      "pack": "NVIDIA USDCraft-10K: Park Bench",
+      "author": "NVIDIA (USDCraft-10K dataset); forge pull: decimated, joined, grounded",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R496_park_bench/02_cast_iron_garden_bench",
+      "note": "Pulled 2026-12-26 from USDCraft-10K (#11783, the Apache-2.0 named exception): object ds_R496_02; changed by us — decimated 19956→2983 tris, parts joined to one static mesh, grounded, textures ≤512 px WEBP, native metre scale kept; the object's own package notice (com.nvidia.simready.packaging.json: Apache-2.0) is carried in props/USDCraft-10K-LICENSE.txt",
+      "path": "models/props/bench_cast_iron.glb",
+      "format": "glb",
+      "solid": true,
+      "rigged": false,
+      "units": "metres",
+      "sizeBytes": 60460,
+      "triangles": 2983,
+      "meters": {
+        "w": 1.301,
+        "h": 0.9,
+        "d": 0.546
+      },
+      "tags": [
+        "prop",
+        "street"
+      ],
+      "facing": "+z",
+      "facingVerified": false
+    },
+    {
+      "id": "bike_rack_u",
+      "name": "Inverted-U bicycle rack",
+      "summary": "Inverted-U bicycle rack",
+      "category": "props",
+      "pack": "NVIDIA USDCraft-10K: Bicycle Rack",
+      "author": "NVIDIA (USDCraft-10K dataset); forge pull: decimated, joined, grounded",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R502_bicycle_rack/01_inverted_u_bike_rack",
+      "note": "Pulled 2026-12-26 from USDCraft-10K (#11783, the Apache-2.0 named exception): object ds_R502_01; changed by us — decimated 6240→3000 tris, parts joined to one static mesh, grounded, textures ≤512 px WEBP, native metre scale kept; the object's own package notice (com.nvidia.simready.packaging.json: Apache-2.0) is carried in props/USDCraft-10K-LICENSE.txt",
+      "path": "models/props/bike_rack_u.glb",
+      "format": "glb",
+      "solid": true,
+      "rigged": false,
+      "units": "metres",
+      "sizeBytes": 64728,
+      "triangles": 3000,
+      "meters": {
+        "w": 0.8,
+        "h": 0.9,
+        "d": 0.13
+      },
+      "tags": [
+        "prop",
+        "street"
+      ],
+      "facing": "radial",
+      "facingVerified": false
+    },
+    {
+      "id": "mailbox_domed",
+      "name": "Domed-top street mailbox, 1.1 m",
+      "summary": "Domed-top street mailbox, 1.1 m — slot door on +Z",
+      "category": "props",
+      "pack": "NVIDIA USDCraft-10K: Street Mailbox",
+      "author": "NVIDIA (USDCraft-10K dataset); forge pull: decimated, joined, grounded",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R498_street_mailbox/01_domed_mailbox",
+      "note": "Pulled 2026-12-26 from USDCraft-10K (#11783, the Apache-2.0 named exception): object ds_R498_01; changed by us — decimated 8302→2998 tris, parts joined to one static mesh, grounded, textures ≤512 px WEBP, native metre scale kept; source shipped lying on its side, stood upright (--rotx 90); the object's own package notice (com.nvidia.simready.packaging.json: Apache-2.0) is carried in props/USDCraft-10K-LICENSE.txt",
+      "path": "models/props/mailbox_domed.glb",
+      "format": "glb",
+      "solid": true,
+      "rigged": false,
+      "units": "metres",
+      "sizeBytes": 84868,
+      "triangles": 2998,
+      "meters": {
+        "w": 0.45,
+        "h": 1.1,
+        "d": 0.4
+      },
+      "tags": [
+        "prop",
+        "street"
+      ],
+      "facing": "+z",
+      "facingVerified": false
+    },
+    {
+      "id": "cone_standard",
+      "name": "Standard orange traffic cone with reflective bands",
+      "summary": "Standard orange traffic cone with reflective bands",
+      "category": "props",
+      "pack": "NVIDIA USDCraft-10K: Traffic Cone",
+      "author": "NVIDIA (USDCraft-10K dataset); forge pull: decimated, joined, grounded",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/industrial_warehouse_construction_energy/R437_traffic_cone/01_standard_traffic_cone",
+      "note": "Pulled 2026-12-26 from USDCraft-10K (#11783, the Apache-2.0 named exception): object ds_R437_01; changed by us — decimated 10740→2996 tris, parts joined to one static mesh, grounded, textures ≤512 px WEBP, native metre scale kept; the object's own package notice (com.nvidia.simready.packaging.json: Apache-2.0) is carried in props/USDCraft-10K-LICENSE.txt",
+      "path": "models/props/cone_standard.glb",
+      "format": "glb",
+      "solid": true,
+      "rigged": false,
+      "units": "metres",
+      "sizeBytes": 65452,
+      "triangles": 2996,
+      "meters": {
+        "w": 0.359,
+        "h": 0.7,
+        "d": 0.359
+      },
+      "tags": [
+        "prop",
+        "street"
+      ],
+      "facing": "radial",
+      "facingVerified": false
+    },
+    {
+      "id": "trafficlight_modern",
+      "name": "Modern three-light signal on a short pole",
+      "summary": "Modern three-light signal on a short pole — lenses on +Z",
+      "category": "props",
+      "pack": "NVIDIA USDCraft-10K: Traffic Light",
+      "author": "NVIDIA (USDCraft-10K dataset); forge pull: decimated, joined, grounded",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R940_traffic_light/01_standard_three_light_traffic_signal_on_a_short_p",
+      "note": "Pulled 2026-12-26 from USDCraft-10K (#11783, the Apache-2.0 named exception): object ds_R940_01; changed by us — decimated 11612→2997 tris, parts joined to one static mesh, grounded, textures ≤512 px WEBP, native metre scale kept; the object's own package notice (com.nvidia.simready.packaging.json: Apache-2.0) is carried in props/USDCraft-10K-LICENSE.txt",
+      "path": "models/props/trafficlight_modern.glb",
+      "format": "glb",
+      "solid": true,
+      "rigged": false,
+      "units": "metres",
+      "sizeBytes": 98960,
+      "triangles": 2997,
+      "meters": {
+        "w": 0.6,
+        "h": 2.8,
+        "d": 0.6
+      },
+      "tags": [
+        "prop",
+        "street"
+      ],
+      "facing": "+z",
+      "facingVerified": false
+    },
+    {
+      "id": "trafficlight_vintage",
+      "name": "Vintage three-light signal on a cast pole",
+      "summary": "Vintage three-light signal on a cast pole — lenses on +Z",
+      "category": "props",
+      "pack": "NVIDIA USDCraft-10K: Traffic Light",
+      "author": "NVIDIA (USDCraft-10K dataset); forge pull: decimated, joined, grounded",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R940_traffic_light/05_vintage_traffic_signal_45_x_45_x_260_cm_with_a_d",
+      "note": "Pulled 2026-12-26 from USDCraft-10K (#11783, the Apache-2.0 named exception): object ds_R940_05; changed by us — decimated 6750→2990 tris, parts joined to one static mesh, grounded, textures ≤512 px WEBP, native metre scale kept; the object's own package notice (com.nvidia.simready.packaging.json: Apache-2.0) is carried in props/USDCraft-10K-LICENSE.txt",
+      "path": "models/props/trafficlight_vintage.glb",
+      "format": "glb",
+      "solid": true,
+      "rigged": false,
+      "units": "metres",
+      "sizeBytes": 70204,
+      "triangles": 2990,
+      "meters": {
+        "w": 0.41,
+        "h": 2.6,
+        "d": 0.44
+      },
+      "tags": [
+        "prop",
+        "street"
+      ],
+      "facing": "+z",
+      "facingVerified": false
+    },
+    {
+      "id": "barrier_jersey",
+      "name": "Concrete jersey barrier, 3 m segment",
+      "summary": "Concrete jersey barrier, 3 m segment",
+      "category": "props",
+      "pack": "NVIDIA USDCraft-10K: Jersey Barrier",
+      "author": "NVIDIA (USDCraft-10K dataset); forge pull: decimated, joined, grounded",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/industrial_warehouse_construction_energy/R432_jersey_barrier/01_standard_concrete_jersey_barrier",
+      "note": "Pulled 2026-12-26 from USDCraft-10K (#11783, the Apache-2.0 named exception): object ds_R432_01; changed by us — decimated 56→56 tris, parts joined to one static mesh, grounded, textures ≤512 px WEBP, native metre scale kept; the object's own package notice (com.nvidia.simready.packaging.json: Apache-2.0) is carried in props/USDCraft-10K-LICENSE.txt",
+      "path": "models/props/barrier_jersey.glb",
+      "format": "glb",
+      "solid": true,
+      "rigged": false,
+      "units": "metres",
+      "sizeBytes": 3540,
+      "triangles": 56,
+      "meters": {
+        "w": 3,
+        "h": 0.8,
+        "d": 0.6
+      },
+      "tags": [
+        "prop",
+        "street"
+      ],
+      "facing": "radial",
+      "facingVerified": false
+    },
+    {
+      "id": "bollard_steel",
+      "name": "Fixed steel bollard with reflective bands",
+      "summary": "Fixed steel bollard with reflective bands",
+      "category": "props",
+      "pack": "NVIDIA USDCraft-10K: Bollard",
+      "author": "NVIDIA (USDCraft-10K dataset); forge pull: decimated, joined, grounded",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R501_bollard/01_fixed_steel_bollard",
+      "note": "Pulled 2026-12-26 from USDCraft-10K (#11783, the Apache-2.0 named exception): object ds_R501_01; changed by us — decimated 2304→2304 tris, parts joined to one static mesh, grounded, textures ≤512 px WEBP, native metre scale kept; the object's own package notice (com.nvidia.simready.packaging.json: Apache-2.0) is carried in props/USDCraft-10K-LICENSE.txt",
+      "path": "models/props/bollard_steel.glb",
+      "format": "glb",
+      "solid": true,
+      "rigged": false,
+      "units": "metres",
+      "sizeBytes": 69236,
+      "triangles": 2304,
+      "meters": {
+        "w": 0.21,
+        "h": 0.9,
+        "d": 0.21
+      },
+      "tags": [
+        "prop",
+        "street"
+      ],
+      "facing": "radial",
+      "facingVerified": false
+    },
+    {
+      "id": "trash_bin",
+      "name": "Cylindrical street trash bin",
+      "summary": "Cylindrical street trash bin",
+      "category": "props",
+      "pack": "NVIDIA USDCraft-10K: Public Trash Can",
+      "author": "NVIDIA (USDCraft-10K dataset); forge pull: decimated, joined, grounded",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R497_public_trash_can/01_cylindrical_street_bin",
+      "note": "Pulled 2026-12-26 from USDCraft-10K (#11783, the Apache-2.0 named exception): object ds_R497_01; changed by us — decimated 24688→3122 tris, parts joined to one static mesh, grounded, textures ≤512 px WEBP, native metre scale kept; the object's own package notice (com.nvidia.simready.packaging.json: Apache-2.0) is carried in props/USDCraft-10K-LICENSE.txt",
+      "path": "models/props/trash_bin.glb",
+      "format": "glb",
+      "solid": true,
+      "rigged": false,
+      "units": "metres",
+      "sizeBytes": 58396,
+      "triangles": 3122,
+      "meters": {
+        "w": 0.458,
+        "h": 0.922,
+        "d": 0.471
+      },
+      "tags": [
+        "prop",
+        "street"
+      ],
+      "facing": "radial",
+      "facingVerified": false
+    },
+    {
+      "id": "parking_meter",
+      "name": "Single-head parking meter on a pole",
+      "summary": "Single-head parking meter on a pole — keypad on +Z",
+      "category": "props",
+      "pack": "NVIDIA USDCraft-10K: Parking Meter",
+      "author": "NVIDIA (USDCraft-10K dataset); forge pull: decimated, joined, grounded",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R499_parking_meter/01_single_head_parking_meter",
+      "note": "Pulled 2026-12-26 from USDCraft-10K (#11783, the Apache-2.0 named exception): object ds_R499_01; changed by us — decimated 4831→2971 tris, parts joined to one static mesh, grounded, textures ≤512 px WEBP, native metre scale kept; the object's own package notice (com.nvidia.simready.packaging.json: Apache-2.0) is carried in props/USDCraft-10K-LICENSE.txt",
+      "path": "models/props/parking_meter.glb",
+      "format": "glb",
+      "solid": true,
+      "rigged": false,
+      "units": "metres",
+      "sizeBytes": 90356,
+      "triangles": 2971,
+      "meters": {
+        "w": 0.15,
+        "h": 1.4,
+        "d": 0.15
+      },
+      "tags": [
+        "prop",
+        "street"
+      ],
+      "facing": "+z",
+      "facingVerified": false
+    },
+    {
+      "id": "bus_stop_sign",
+      "name": "Single-pole bus stop sign",
+      "summary": "Single-pole bus stop sign — blue face on +Z",
+      "category": "props",
+      "pack": "NVIDIA USDCraft-10K: Bus Stop Sign",
+      "author": "NVIDIA (USDCraft-10K dataset); forge pull: decimated, joined, grounded",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R507_bus_stop_sign/01_single_pole_bus_stop_sign",
+      "note": "Pulled 2026-12-26 from USDCraft-10K (#11783, the Apache-2.0 named exception): object ds_R507_01; changed by us — decimated 3236→2990 tris, parts joined to one static mesh, grounded, textures ≤512 px WEBP, native metre scale kept; source shipped facing -Z, turned 180° (--rotz 180); the object's own package notice (com.nvidia.simready.packaging.json: Apache-2.0) is carried in props/USDCraft-10K-LICENSE.txt",
+      "path": "models/props/bus_stop_sign.glb",
+      "format": "glb",
+      "solid": true,
+      "rigged": false,
+      "units": "metres",
+      "sizeBytes": 112324,
+      "triangles": 2990,
+      "meters": {
+        "w": 0.4,
+        "h": 2.6,
+        "d": 0.18
+      },
+      "tags": [
+        "prop",
+        "street"
+      ],
+      "facing": "+z",
+      "facingVerified": false
+    },
+    {
+      "id": "slide_straight",
+      "name": "Straight playground slide with ladder",
+      "summary": "Straight playground slide with ladder — chute exit on +Z",
+      "category": "props",
+      "pack": "NVIDIA USDCraft-10K: Playground Slide",
+      "author": "NVIDIA (USDCraft-10K dataset); forge pull: decimated, joined, grounded",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R503_playground_slide/01_straight_slide",
+      "note": "Pulled 2026-12-26 from USDCraft-10K (#11783, the Apache-2.0 named exception): object ds_R503_01; changed by us — decimated 10194→2950 tris, parts joined to one static mesh, grounded, textures ≤512 px WEBP, native metre scale kept; the object's own package notice (com.nvidia.simready.packaging.json: Apache-2.0) is carried in props/USDCraft-10K-LICENSE.txt",
+      "path": "models/props/slide_straight.glb",
+      "format": "glb",
+      "solid": true,
+      "rigged": false,
+      "units": "metres",
+      "sizeBytes": 86076,
+      "triangles": 2950,
+      "meters": {
+        "w": 0.699,
+        "h": 1.9,
+        "d": 2.952
+      },
+      "tags": [
+        "prop",
+        "street"
+      ],
+      "facing": "+z",
+      "facingVerified": false
+    },
+    {
+      "id": "slide_spiral",
+      "name": "Spiral playground slide on a support frame",
+      "summary": "Spiral playground slide on a support frame",
+      "category": "props",
+      "pack": "NVIDIA USDCraft-10K: Playground Slide",
+      "author": "NVIDIA (USDCraft-10K dataset); forge pull: decimated, joined, grounded",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/datasets/nvidia/USDCraft-10K/tree/main/rigid/medical_outdoor_garden_transport_sports/R503_playground_slide/02_spiral_slide",
+      "note": "Pulled 2026-12-26 from USDCraft-10K (#11783, the Apache-2.0 named exception): object ds_R503_02; changed by us — decimated 15120→2962 tris, parts joined to one static mesh, grounded, textures ≤512 px WEBP, native metre scale kept; the object's own package notice (com.nvidia.simready.packaging.json: Apache-2.0) is carried in props/USDCraft-10K-LICENSE.txt",
+      "path": "models/props/slide_spiral.glb",
+      "format": "glb",
+      "solid": true,
+      "rigged": false,
+      "units": "metres",
+      "sizeBytes": 73364,
+      "triangles": 2962,
+      "meters": {
+        "w": 1.414,
+        "h": 2.2,
+        "d": 1.432
+      },
+      "tags": [
+        "prop",
+        "street"
       ],
       "facing": "radial",
       "facingVerified": false

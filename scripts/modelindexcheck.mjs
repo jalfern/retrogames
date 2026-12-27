@@ -88,7 +88,12 @@ for (const m of models) {
 }
 check(models.some((m) => m.gate === 'ship' && m.sizeBytes <= idx.iphoneBudget.bytes), 'at least one ship-ready CC0 candidate under budget')
 check(models.some((m) => m.gate === 'never'), 'at least one gate-blocked candidate (the gate must be able to refuse)')
-check(models.every((m) => m.gate !== 'ship' || /CC0/i.test(m.license)), 'no ship-grade entry without CC0 in its license')
+// #11783: ship-grade means CC0 — or the ONE named exception, Apache-2.0 from
+// the usdcraft-10k library (Jon, 2026-12-26). Apache from any other source is
+// a review, never a ship.
+check(models.every((m) => m.gate !== 'ship' || /CC0/i.test(m.license) ||
+    (m.library === 'usdcraft-10k' && /Apache-2\.0/i.test(m.license))),
+    'no ship-grade entry without CC0 (or the named usdcraft-10k Apache-2.0 exception, #11783)')
 
 // ---- 4. The gate is one law: declared verdicts recompute from shipped code.
 let drift = 0
@@ -104,6 +109,9 @@ const TT = [
     ['CC-BY-4.0 + CC-BY-NC-4.0', 'review'],
     ['LicenseRef-LegalMark-Cesium', 'review'],
     ['CC0-1.0 + LicenseRef-LegalMark-Cesium', 'review'],
+    // #11783: Apache-2.0 is strict by default — the ship verdict comes only
+    // from the named usdcraft-10k exception, never from the string alone.
+    ['Apache-2.0', 'review'], ['Apache-2.0 + CC-BY-NC-4.0', 'review'],
     ['WTFPL-ish unknown', 'review'], ['', 'review'],
 ]
 let ttBad = 0
@@ -112,6 +120,12 @@ for (const [lic, want] of TT) {
     if (got !== want) { ttBad++; bad(`licenseGate("${lic}") = ${got}, want ${want}`) }
 }
 check(ttBad === 0, `license truth table ${TT.length - ttBad}/${TT.length} (strictest component wins)`)
+
+// The named exception (#11783): Apache-2.0 ships FROM usdcraft-10k and only
+// from usdcraft-10k — the gate must be able to tell the two apart.
+check(licenseGate('Apache-2.0', { library: 'usdcraft-10k' }) === 'ship', 'named exception: Apache-2.0 from usdcraft-10k ships (#11783)')
+check(licenseGate('Apache-2.0', { library: 'kenney' }) === 'review' && licenseGate('Apache-2.0') === 'review',
+    'named exception is by name: Apache-2.0 from any other source stays a review')
 
 // ---- 5. Findable: the docs link it.
 check(existsSync(join(ROOT, 'docs/MODELS.md')), 'docs/MODELS.md exists')
@@ -143,6 +157,17 @@ check(mut3.libraries.filter((l) => licenseGate(l.license) === 'ship').length < 1
 const mut4 = JSON.parse(JSON.stringify(idx))
 for (const l of mut4.libraries) if (l.id !== 'polyhaven') l.kinds = (l.kinds || []).filter((k) => k !== 'sky')
 check(mut4.libraries.filter((l) => (l.kinds || []).includes('sky')).length < 2, 'mutant (strip sky from every source but one) breaks the kind-coverage gate')
+// #11783 mutant: an Apache candidate silently re-pointed at another library
+// must lose its ship verdict — the exception is by name, not by license string.
+const usd = (idx.models || []).find((m) => m.library === 'usdcraft-10k' && m.gate === 'ship')
+if (usd) {
+    const mut5 = JSON.parse(JSON.stringify(idx))
+    mut5.models.find((m) => m.id === usd.id).library = 'kenney'
+    check(gateFor(mut5.models.find((m) => m.id === usd.id)) !== mut5.models.find((m) => m.id === usd.id).gate,
+        'mutant (usdcraft candidate re-pointed at another library) flips ship -> review')
+} else {
+    ok('no usdcraft-10k ship candidate yet — named-exception mutant has nothing to flip (skipped)')
+}
 
 console.log(`\nmodelindexcheck: ${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)
