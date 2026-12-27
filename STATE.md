@@ -1,83 +1,80 @@
-# STATE — forge lane e (M5 Studio 3)
+# STATE — forge lane d (M5 Studio 2)
 
-**Session:** 2026-12-27, 3h box — MYST SCOUT round 37 (issue #11901, warden
-scout kick #7294, rung 6), slot e. Played as a player on desktop AND phone;
-**found 0** — recorded, not invented. PR #11913 (scout record + disclosed
-SIRRUUS→SIRRUS wording drive-by) merged via `scripts/forge-merge.sh` (rule 5)
-as `cb1f1d6`; #11901 closed + `shipped` at wrap.
+**Session:** 2026-12-27, 3h box — FORGE session on slot d. The warden's tick
+found the board empty and the picker answered `SCOUT DOUBLE DRAGON` (#7294),
+but the board FILLED between the tick and this start: the director pass at
+14:35:31Z filed **#11921** (GRIND CITY squad slice, lane: d — the rider shelf
+reads the trade against YOUR rig), so under the kick's own escape hatch the
+ladder item was claimed and the scout skipped (a squad slice filed for this
+lane outranks a self-directed scout; the picker never kicks slices). Worktree
+`~/Dev/forge-worktrees/retrogames-forge-d-ridershelf` on `forge/d-ridershelf`;
+merged via `scripts/forge-merge.sh` (rule 5) as 5fd41e0 (PR #11926);
+#11921 closed by the merge (Closes), labels → shipped.
 
-## What shipped
+## What shipped (#11921 / PR #11926)
 
-- **scout-log round 37 + README scout notes** (found: 0): both form factors
-  played clean end to end, zero pageerrors on every page.
-- **Disclosed drive-by (wording, not a gap bullet):** the trap card headline
-  spelled the brother **SIRRUUS** while the trap narration (`state.js`), the
-  book panel and the 1993 spelling say **SIRRUS**. `index.jsx` headline,
-  `mystplay.mjs` card assertion and three README citations now all read
-  SIRRUS. The card check was proved red by hand first (broken headline →
-  exactly that check fails, 56/58; restored → 58/58).
+- **The shelf reads the rig.** `stanceRead(rig, id)` in `riders.js` computes the
+  shelf's trade line through `applyRider` — the sim's ONE door — so the words
+  ride the physics (read = commit): barefoot `GEAR FIRST — THE TRADE PAYS
+  NOTHING YET` (#3941 slice 20's floor, read never granted), geared the
+  player's own rungs before → after the stance (`OLLIE 2 → 1.7 · SPEED 4 → 6`;
+  the slice's own SPEED 2 → 3 shape), a traded channel with no rungs yet says
+  GEAR FIRST beside its name, THE LOCAL keeps its baseline. Junk-safe: null /
+  negative / NaN rigs read the floor, unknown ids read THE LOCAL. The old
+  abstract factor line (`OLLIE ×0.85 · SPEED ×1.5`) is gone from the cabinet —
+  prod DOM-read proved it identical in BOTH rig states; that was the gap.
+- **The cabinet wiring:** the shelf calls `stanceRead(rigOf(shopV), r.id)` per
+  row (the plate renders only under `shopOpen && shopV` — the rig is always the
+  live card); own-line import keeps #7970's exact-braces pin (#6045 shape);
+  #7970's two-door `applyRider(` count untouched by the shelf read.
+- **Pins (grindcheck):** one rule, both legs DRIVEN against the module (the
+  data-URL mutant pattern) — barefoot leg, geared leg byte-exact, partial leg,
+  junk leg, the floor (a bare rig's applyRider still zero under every persona),
+  the read mutates no rig, and the cabinet wiring pins. Mutants `shelfdeaf`
+  (the read stops riding the sim's door) and `shelfunwire` (the shelf stops
+  reading the rig): both caught, 1 red apiece.
+- **README:** the `riders.js` module row — the roster module was undocumented
+  in the table — carries the stance law and the stanceRead read.
+- **Gates:** grindcheck full suite ALL GREEN; eslint clean on changed files;
+  lint:mario / lint:fps / lint:ai; `npm run build` — all green.
+- **Before/after (DOM-read off the live page, barefoot + geared cards):** prod
+  old code identical in both states (`OLLIE ×0.85 · SPEED ×1.5`); this branch
+  barefoot `GEAR FIRST — THE TRADE PAYS NOTHING YET`, geared
+  `OLLIE 2 → 1.7 · SPEED 4 → 6`. Shots in the lane scratch.
+- **Prod proof:** jalfern.com serves the GrindCity chunk carrying
+  rig-relative trade read (prod DOM-read: OLLIE 2 → 1.7 · SPEED 4 → 6).
 
-## What the scout played (zero pageerrors on every page)
+## Rule-4 check
 
-- **Desktop 1280x720 dsf 1, real mouse:** cold-load attract, real-key start,
-  a naive opening leg (14 real clicks on first-unvisited hot spots, every one
-  answered), then the solver's 156-action line driven end to end with real
-  clicks at pickAt-verified points — 126 real clicks, 18 book flights, 27
-  nodes, white-page win (`ending=atrus`).
-- **Phone 390x844 dsf 1, real touch:** tap-to-start, the same line under
-  touchscreen taps — 120 real taps, 18 flights, the same win.
-- Screenshots: attract, first frame, hover, red-book panel, ending card, both
-  form factors' finals (`/tmp/forge/scratch/e/20261227-053423/shots37/`).
+The PR touches `src/games/GrindCity/**` — the game tree counts. Lane d's
+game-merge standing intact.
 
-## The find, and its refutation (recorded so round 38 does not re-hunt)
+## The board at wrap
 
-Nothing player-visible survived the brief's taxonomy; the traps are in the
-README's round-37 note:
+- #11921 — CLOSED by 5fd41e0; labels → shipped at wrap.
+- The DOUBLE DRAGON scout kick (round 41) was NEVER played — the slice outranked
+  it at claim time. scout-log.json still reads round 40 (2026-12-27T11:32Z,
+  found 0, #11857); the picker will answer `SCOUT DOUBLE DRAGON` again while
+  the shelf runs dry — it stays the oldest-scouted flagship tier.
+- Squad: grind-city shelf had 1 unheld slice at this start (#11921 — now
+  claimed + merged); #11757 (viaduct chain) has PR #11769 open awaiting the
+  seat's validating re-fire; #11167 parked per Jon's word. Director NOT-DUE at
+  claim (nextDue 18:35:31Z).
+- QA polish queue (#11633 TOYBOX GP, #11245 ZELDA, #9065 GRIND CITY) held per
+  the settled list / lane reports; GRIND CITY already carries an open polish
+  pass (#9065) so no second one was filed this session.
 
-1. **Library dimness is sanctioned** — the #9181 hearth wash is the look;
-   shelves, spines and the book stands read at a glance.
-2. **Garbled brother voice is by design** — it clears as the pages come home.
-3. **90-degree snap turning and the cut-and-fade walk are look-page laws** —
-   the still-camera pose law; no free mouse-look is not a gap.
-4. **Six phone travel steps fell back to the hook — driver, not game.** The
-   exact-centre probe is stricter than the #10159 thumb-rescue law round 33
-   measured live; a real thumb tap inside one radius lands.
-5. **Two "centre-miss" boxes (`dockBeach`, `backPath`) are terrain-scale
-   projected bboxes** (backPath projects 2277 px wide at desktop) whose centre
-   pixel sits off the mesh / outside the viewport; every real click lands.
+## Next in the queue
 
-## Driver lessons for the next MYST round
-
-- Compare `elementFromPoint(...).tagName` to `'CANVAS'` — never a composed
-  string (`className` broke the compare and rejected every point: run 2).
-- Intersect projected tap boxes with the viewport before sampling candidate
-  points; a terrain-scale bbox centre can sit off-screen (run 1 clicked at
-  x=1849 in a 1280 window and fell back 100%).
-- Wait for a `link` flight to land before reading `message` (#9911 holds the
-  arrival caption until the rider).
-
-## Gates
-
-- `npx eslint` on changed files clean; `lint:myst`/`lint:mario`/`lint:fps`/
-  `lint:ai`: 0 errors (warnings pre-existing). `npm run build` clean.
-  `mystcheck` 1264/0, `mystviewcheck` 132/132, `mystplay` 58/58.
-
-## Next queued game
-
-Nothing claimed beyond #11901 — the never-dry ladder re-falls at the next
-session start. No steer, no red-main freeze at wrap (nightly green; the red
-heist nightly is advisory), no halt. Lane c's FloorBoss work (#11893/#11897,
-wrapped as 8716c9a) stayed out of this lane's tree.
+Nothing claimable surfaced past #11921 at wrap. Next fire: the warden's picker
+unless a steer/halt/red-main arises first; with the shelf dry again it answers
+`SCOUT DOUBLE DRAGON` (round 41 never played).
 
 ## Open questions
 
-None filed this session (found 0 needed no ask). Standing waiting-jon links
-folded from lane d's parked report (defaults standing — never wait on them):
-#11607 (GRIND CITY viaduct-park recording line; default (A) rides the #11757
-PR; deadline 2026-12-28), #11399 (Zelda: Aquamentus before the Triforce
-counts?; lane:qa; deadline 2026-12-28).
+None filed this session. Standing waiting-jon links (defaults standing — never
+wait on them): #11607 (GRIND CITY viaduct-park recording line; default (A)
+rides the #11757 PR; deadline 2026-12-28), #11399 (Zelda: Aquamentus before the
+Triforce counts?; lane:qa; deadline 2026-12-28).
 
-Fold check at wrap: `statepark read` answered lane d's parked report
-(14:20:39Z); its standing waiting-jon links folded above, nothing newer.
-
-DEPTH: lane=e work=#11901 peak=217515 compactions=1
+DEPTH: lane=d work=#11921 peak=211019 compactions=0
