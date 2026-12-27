@@ -582,7 +582,31 @@ const MystGame = () => {
       if (isWatchKey(e) && !gs.panelOpen && !gs.bookOpen) { startWatch(); return }
       if (watchingRef.current && isTakeoverKey(e)) stopWatch()
       if (gs.panelOpen || gs.bookOpen) {
-        if (e.key === 'Escape' || e.code === 'Space' || e.key === 'Enter') doAction({ t: gs.bookOpen ? 'closeBook' : 'closePanel' })
+        // #11798 scout round 36 — a card is not a dead end for the keyboard.
+        // The old branch took Space/Enter/Escape all as "close" and dropped
+        // every other key: Tab could focus a dial, but nothing could press it,
+        // so a keyboard-only player could open the safe and never turn it —
+        // the game could not be finished without a mouse. Now arrows walk the
+        // card's buttons, Space/Enter presses the focused one (native button
+        // activation), and Escape — or Space/Enter with no control focused —
+        // still closes. The books carry no controls, so they keep the old law.
+        if (e.key === 'Escape') { doAction({ t: gs.bookOpen ? 'closeBook' : 'closePanel' }); return }
+        const card = document.querySelector('.myst-panel')
+        const controls = card ? Array.from(card.querySelectorAll('button')) : []
+        const at = controls.indexOf(document.activeElement)
+        if (e.code === 'Space' || e.key === 'Enter') {
+          if (at >= 0) return // the focused button activates itself
+          doAction({ t: gs.bookOpen ? 'closeBook' : 'closePanel' })
+          return
+        }
+        if (controls.length && (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'ArrowUp' || e.code === 'ArrowDown')) {
+          e.preventDefault()
+          const dir = e.code === 'ArrowLeft' || e.code === 'ArrowUp' ? -1 : 1
+          const next = at < 0
+            ? (dir > 0 ? controls[0] : controls[controls.length - 1])
+            : controls[(at + dir + controls.length) % controls.length]
+          next.focus()
+        }
         return
       }
       if (gs.link) return
