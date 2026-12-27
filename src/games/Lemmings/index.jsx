@@ -72,6 +72,12 @@ const speck = (x, y) => ((x * 7349 + y * 8453) % 7) / 7
 // dark umber, ochre seam, pale dust, a gravel lens, or bare base. A band
 // tints whole tiles and seams its head row, so layers read at play scale —
 // the mass stops being one brown. Pure geology: a function of the row only.
+// #11701 art pass: at 1x the bands still landed as ~5% tone shifts — the
+// depth die-off washes a weak tint back into the base, so the spire read ONE
+// brown again. The tone step is now wide enough to survive the wash (same fix
+// class as #11691's wall face: raise the visibility threshold at play scale),
+// and a band 4+ rows deep carries a mid seam so thick layers stratify instead
+// of reading as one slab. Same umber families, same purity; draw-only.
 const DIRT_BANDS = (() => {
     let seed = 0x51ee7710 >>> 0
     const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296 }
@@ -81,12 +87,13 @@ const DIRT_BANDS = (() => {
         const thick = 2 + ((rnd() * 4) | 0)
         const roll = rnd()
         let band = null
-        if (roll < 0.26) band = { tint: 'rgba(43,24,7,0.20)', seam: '#4a2b0f' }
-        else if (roll < 0.46) band = { tint: 'rgba(158,108,48,0.16)', seam: '#8a5c2a' }
-        else if (roll < 0.60) band = { tint: 'rgba(176,130,66,0.13)', seam: '#a97c3e' }
-        else if (roll < 0.72) band = { tint: 'rgba(122,102,74,0.10)', seam: '#6b5a44', gravel: true }
+        if (roll < 0.26) band = { tint: 'rgba(43,24,7,0.36)', seam: '#4a2b0f', mid: 'rgba(74,43,15,0.55)' }
+        else if (roll < 0.46) band = { tint: 'rgba(158,108,48,0.34)', seam: '#8a5c2a', mid: 'rgba(138,92,42,0.50)' }
+        else if (roll < 0.60) band = { tint: 'rgba(176,130,66,0.38)', seam: '#a97c3e', mid: 'rgba(169,124,62,0.50)' }
+        else if (roll < 0.72) band = { tint: 'rgba(122,102,74,0.28)', seam: '#6b5a44', mid: 'rgba(107,90,68,0.50)', gravel: true }
         if (band) {
             band.head = true
+            band.midRow = thick >= 4 ? y + (thick >> 1) : -1
             for (let k = y; k < Math.min(H, y + thick); k++) {
                 out[k] = k === y ? band : { ...band, head: false }
             }
@@ -824,6 +831,9 @@ const LemGame = () => {
                         if (band) {
                             ctx.fillStyle = band.tint; ctx.fillRect(px, py, TS, TS)
                             if (band.head) { ctx.fillStyle = band.seam; ctx.fillRect(px, py, TS, 1) }
+                            // #11701: thick bands stratify — a fainter seam mid-run so a
+                            // 4-5 row layer reads as beds, not one slab at play scale.
+                            else if (band.midRow === y) { ctx.fillStyle = band.mid; ctx.fillRect(px, py, TS, 1) }
                         }
                         const dep = y - surfY[x]
                         if (dep >= 1 && dep <= 3) { ctx.fillStyle = 'rgba(196,128,54,0.10)'; ctx.fillRect(px, py, TS, TS) }
