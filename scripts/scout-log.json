@@ -75,9 +75,12 @@
     ]
   },
   "Arkanoid": {
-    "last": "2026-12-15T15:10:00Z",
-    "found": 3,
-    "note": "scout (slot d never-dry kick, #7294 rotation): attract card + a desktop run (ball, wall chewed, capsule toast) + the DOH round label + the phone legs (portrait/landscape; stick pad and FIRE on the touch path); 3 player-visible bullets — the controls' 1UP-every-10,000 promise the engine never paid (top gap, built + shipped same session, #7741), the controls list misnaming four of the seven capsules (same PR), and the still-open two-player alternating mode the old section named."
+    "last": "2026-12-27T21:48:00Z",
+    "found": 7,
+    "note": "scout (SCOUT ARKANOID round 2, #12042, slot d): attract + a full desktop real-key run (arkplay 17/17) + DOH and pause-help legs + phone 390x844 trusted-CDP touch (tap-to-start, stick drag, FIRE on the A face) + landscape reseat, zero pageerrors on every leg; 7 player-visible bullets — the laser passes through bricks and only kills enemies (top gap, built same session), the score economy is a fiftieth of the cabinet's (a perfect clear ends 21,794 so the 10,000 1UP promise only pays flawless), the ball never speeds up inside a round, B skips the round instead of opening the break-out exit, the capsule supply runs dry by round 3, a diving enemy costs a life where the cabinet's were harmless, and three small capsule rules (auto-release, slow stacking, laser cancel) are missing.",
+    "issues": [
+      "#12042"
+    ]
   },
   "TidalRush": {
     "last": "2026-12-27T10:03:20Z",

@@ -125,6 +125,42 @@ The routable list — the `Honest gaps` header `parseGaps` (idle-kick /
 never-dry picker) reads. Prose history stays above under "Known gaps /
 next ideas".
 
+- **The laser never touches the wall** (scout, slot d 2026-12-27, round 2,
+  #12042): on the 1986 cabinet the L capsule arms twin lasers that destroy
+  every brick but gold — and the divers — and that is the whole reason the
+  capsule exists. Here the bolts fly straight through the entire wall and
+  only kill enemies, which the ball already eats for points, so a player who
+  catches the round-1 L fires at the wall and nothing breaks. Top gap of the
+  round — built same session on `forge/d-ark-scout2`.
+- **The score economy is a fiftieth of the cabinet's** (scout, slot d round
+  2): bricks pay 1–13 points and capsules 20 where the original pays 50–120
+  by brick colour and 1,000 per capsule (silver 50× the stage, a DOH hit
+  1,000). Measured: a perfect zero-death clear ends at 21,794, so the shipped
+  "1UP every 10,000" promise only ever pays on a flawless run and a real
+  player's ticker climbs in ones.
+- **The ball never speeds up inside a round** (scout, slot d round 2): the
+  cabinet ramps the ball's speed as the wall is chewed and the back wall is
+  touched, and starts several stages faster or slower; here the speed is
+  fixed per round, so a long round never tightens its grip.
+- **B ends the round instead of opening a door** (scout, slot d round 2): the
+  original's Break capsule opens a break-out exit on the right side of the
+  playfield and steering the ball through it advances the stage with a 10,000
+  bonus; catching B here simply skips the round with a salvage payout — no
+  door, no aim, no bonus.
+- **The capsule supply runs dry by round 3** (scout, slot d round 2): every
+  capsule type ships exactly once across the whole game as a carved carrier
+  (the pinned zero-RNG law), where the cabinet rained repeatable capsules —
+  one at a time, 1,000 points each — through all 33 stages; after rounds 1–3
+  the powers never return, and D does not suppress drops while multiball is
+  live the way the original does.
+- **A diving enemy costs a life** (scout, slot d round 2): the cabinet's
+  wall-stage enemies are harmless interference the Vaus crashes through — only
+  DOH's spit is deadly — but here any diver that touches the paddle ends the
+  ball, a death the original never asks for.
+- **Three small capsule rules are missing** (scout, slot d round 2): a caught
+  ball never auto-releases (the cabinet lets go after a moment), S does not
+  stack (the original accumulates slow), and L does not cancel the other
+  powers (the original cancels them).
 - **CLOSED by #7892** — the HUD power tags now read live state (QA polish):
   the CATCH tag tested `gs.power.sticky` and the ball tag `gs.power.multi` —
   fields the sim never sets (the real catch power is `power.catch`; multiball
