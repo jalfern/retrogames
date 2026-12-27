@@ -812,7 +812,7 @@ const TidyBotGame = () => {
 
     return (
         <div className="relative w-full h-full flex flex-col items-center justify-center bg-black select-none">
-            <div ref={stageRef} className="relative w-full max-w-[720px] aspect-[320/240]" style={{ imageRendering: 'pixelated' }} />
+            <div ref={stageRef} className="relative aspect-[320/240]" style={{ imageRendering: 'pixelated', width: 'min(100%, 720px, calc((var(--shell-h) - 80px) * 4 / 3))' }} />
             <div className="absolute top-2 left-1/2 -translate-x-1/2 pointer-events-none font-mono text-[11px] tracking-widest" ref={setHud('toast')} style={{ color: '#ffd23f', textShadow: '0 1px 0 #000' }} />
             {/* #4134 art pass: one short centered line clear of the pads, and it clocks
                 out of attract — the rotating attract copy already teaches the verbs, and
