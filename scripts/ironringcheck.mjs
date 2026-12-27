@@ -856,6 +856,66 @@ console.log(`part A: ${pass} ok, ${fail} fail`)
     ok(land.timerW > 0 && land.bw > 0 && land.bh > 0, 'the layout carries the bar geometry the renderer shares')
 }
 
+// ---- #11731 gap 2: the meter stack clears the phone pad (pure, Node) --------------
+// The pad sits over the HUD's bottom edge in both phone orientations: a portrait
+// phone owns a bottom band (measured 212px at 390x844 — the strips sat at y 760
+// under the d-pad and the K/FIRE buttons), a landscape phone releases the band
+// (#10073) but pins the clusters to the margins (measured 844x390: d-pad x12-192,
+// K/FIRE x652-832 — the corner strips collided with both). The law: the band
+// height (--vcpad-h) lifts the whole stack above the pad in portrait; compact
+// landscape shrinks each strip and seats it in the dead-centre corridor between
+// the margin clusters; desktop keeps the classic bottom corners byte-identical.
+{
+    // Desktop 1280x720, no pad: the classic seat, to the pixel.
+    const desk = hudLayout(1280, 720, 0)
+    const deskMy = 720 * 0.9, deskMw = 1280 * 0.28
+    ok(desk.my === deskMy && desk.mw === deskMw && desk.mx0 === 1280 * 0.03
+        && desk.mx1 === 1280 - 1280 * 0.03 - deskMw,
+        `desktop keeps the classic bottom corners (my ${desk.my.toFixed(1)}, mw ${desk.mw.toFixed(1)}, mx0 ${desk.mx0.toFixed(1)}, mx1 ${desk.mx1.toFixed(1)})`)
+    ok(desk.gy === deskMy - desk.mhh - Math.max(7, 720 * 0.016) && desk.sy < desk.gy && desk.gy < desk.my,
+        'desktop keeps the classic stack offsets (stun above guard above meter)')
+
+    // Portrait 390x844 with the measured 212px band: the lift fires and the
+    // whole stack — stun top to METER legend baseline — clears the band top.
+    const band = 212
+    const port = hudLayout(390, 844, band)
+    const bandTop = 844 - band
+    ok(port.my < 844 * 0.9 && port.my > 0,
+        `portrait: the lift fires (my ${port.my.toFixed(1)} vs classic ${(844 * 0.9).toFixed(1)})`)
+    ok(port.meterY < bandTop && port.sy >= 0,
+        `portrait: the stack clears the ${band}px band (legend ${port.meterY.toFixed(1)} < band top ${bandTop}, stun top ${port.sy.toFixed(1)})`)
+    // Can-fail pin: the PRE-FIX portrait seat (classic my = H*0.9) put the
+    // stack's lowest ink at y ~788, inside the 632..844 band — the bug gap 2
+    // fixes. If this ever stops intersecting, the pin is measuring nothing.
+    const preFixInk = 844 * 0.9 + Math.max(7, 844 * 0.016) + Math.max(11, 844 * 0.018)
+    ok(preFixInk > bandTop,
+        `can-fail pin: the classic portrait seat sits under the band (ink ${preFixInk.toFixed(1)} > band top ${bandTop})`)
+
+    // Compact landscape 844x390, released band (padBand 0): each strip shrinks
+    // and seats inside the corridor between the margin clusters (law's cluster
+    // estimate H*0.5+24 = 219, measured clusters end at x192 / start at x652).
+    const land = hudLayout(844, 390, 0)
+    const cluster = 390 * 0.5 + 24
+    ok(land.mw < 844 * 0.28 && land.mw >= 72,
+        `compact landscape: each strip shrinks into the corridor (mw ${land.mw.toFixed(1)} vs classic ${(844 * 0.28).toFixed(1)}, floor 72)`)
+    ok(land.mx0 >= cluster && land.mx1 + land.mw <= 844 - cluster,
+        `compact landscape: both strips sit between the margin clusters (P1 ${land.mx0.toFixed(1)}..${(land.mx0 + land.mw).toFixed(1)}, P2 ${land.mx1.toFixed(1)}..${(land.mx1 + land.mw).toFixed(1)}, corridor ${cluster}..${(844 - cluster).toFixed(1)})`)
+    ok(land.mx1 >= land.mx0 + land.mw,
+        `compact landscape: the two strips never overlap (P1 ends ${(land.mx0 + land.mw).toFixed(1)}, P2 starts ${land.mx1.toFixed(1)})`)
+    ok(land.sy >= 0 && land.meterY <= 390,
+        `compact landscape: the stack stays on screen (stun ${land.sy.toFixed(1)}, legend ${land.meterY.toFixed(1)})`)
+    // A near-square short window: the corridor is too narrow for two strips —
+    // they seat at the same inboard edge rather than inverting the row.
+    const sq = hudLayout(500, 400, 0)
+    ok(sq.mw === 72 && sq.mx1 >= sq.mx0,
+        `a corridor too narrow seats both strips at one edge, never inverted (mw ${sq.mw}, mx0 ${sq.mx0}, mx1 ${sq.mx1})`)
+    // Compact landscape with the band HELD (#3986 overflow row withholds the
+    // #10073 release): the lift still fires on top of the corridor seat.
+    const held = hudLayout(844, 390, 120)
+    ok(held.meterY < 390 - 120 && held.mx0 >= cluster,
+        `a held band lifts the corridor seat above it (legend ${held.meterY.toFixed(1)} < ${(390 - 120).toFixed(1)})`)
+}
+
 // ---- Part A2: the online select-start gate (#1761) ------------------------------
 // The wire carries the guest's pick on its own 'pick' message; the host is the
 // launch authority. A FIGHT press that precedes the guest's pick must DEFER the
@@ -1311,6 +1371,83 @@ if (!MUT) {
         ok(px.newNames > 20, `the nameplates draw below the bars (${px.newNames} white px)`)
         ok(px.oldNames === 0, `the bar ends no longer carry the names (${px.oldNames} white px)`)
         await lpage.close()
+    }
+
+    // ---- #11731 gap 2: portrait — the meter stack clears the pad band ----
+    // The pad's stacked bar owns the bottom band (measured 212px at 390x844)
+    // and the classic strip seat (my = H*0.9) put the steel under the d-pad
+    // and the K/FIRE buttons. The renderer reads --vcpad-h off :root and the
+    // law lifts the stack; this block measures the REAL pad DOM rects against
+    // the law's strip rects, and the HUD canvas pixels against both seats.
+    {
+        const ppage = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true })
+        ppage.on('pageerror', (err) => { if (!deviceNoise(err)) errors.push(String(err)) })
+        ppage.on('console', (msg) => { if (msg.type() === 'error' && !relayNoise(msg.text(), msg.location()) && !deviceNoise(msg.text())) errors.push(msg.text()) })
+        await ppage.goto(URL, { waitUntil: 'networkidle' })
+        await ppage.waitForFunction(() => window.__ironRingTest, null, { timeout: 15000 })
+        await ppage.evaluate(() => window.__ironRingTest.start())
+        await ppage.waitForFunction(() => window.__ironRingTest.state && window.__ironRingTest.state.phase === 'fight', null, { timeout: 15000 })
+        const dom = await ppage.evaluate(() => {
+            const vcpad = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vcpad-h')) || 0
+            // the pad's touch surfaces carry data-vc (the d-pad box, the
+            // action zone, the A/B buttons); the bar is fixed at the bottom,
+            // so every visible data-vc rect below mid-screen is pad chrome
+            const pad = []
+            for (const el of document.querySelectorAll('[data-vc]')) {
+                const r = el.getBoundingClientRect()
+                if (r.width > 4 && r.height > 4 && r.top > innerHeight * 0.5 && r.bottom < innerHeight + 2) pad.push({ x: r.x, y: r.y, w: r.width, h: r.height })
+            }
+            const hud = document.querySelector('canvas[data-ironring-hud]')
+            const hr = hud.getBoundingClientRect()
+            return { vcpad, pad, ih: innerHeight, hud: { x: hr.x, y: hr.y } }
+        })
+        ok(dom.vcpad > 0, `the portrait pad publishes its band height (--vcpad-h = ${dom.vcpad}px — the signal the renderer reads)`)
+        ok(dom.pad.length >= 4, `the pad's controls are on screen (${dom.pad.length} data-vc touch surfaces below mid-screen)`)
+        const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+        // The law with the DOM's real band: the stack's ink box (stun top →
+        // legend baseline + a hair of descent) per player, in page coords.
+        const L = hudLayout(390, 844, dom.vcpad)
+        const ox = dom.hud.x, oy = dom.hud.y
+        const strip = (mx) => ({ x: ox + mx, y: oy + L.sy, w: L.mw, h: L.meterY - L.sy + 4 })
+        const s1 = strip(L.mx0), s2 = strip(L.mx1)
+        ok(dom.pad.every((p) => !hit(p, s1) && !hit(p, s2)),
+            `no pad control covers either strip (P1 y ${s1.y.toFixed(0)}..${(s1.y + s1.h).toFixed(0)}, P2 same row, band top ${(dom.ih - dom.vcpad).toFixed(0)})`)
+        ok(L.meterY + 4 < dom.ih - dom.vcpad,
+            `the stack's lowest ink clears the band top (legend ${L.meterY.toFixed(1)} vs ${(dom.ih - dom.vcpad).toFixed(1)})`)
+        // can-fail pin: the PRE-FIX seat (my = H*0.9) sat under the d-pad /
+        // K-FIRE buttons — if that rect is clear today the premise moved and
+        // the gate above proves nothing about the fix.
+        const mhh = Math.max(7, 844 * 0.016), ggap = Math.max(7, 844 * 0.016)
+        const gh = Math.max(4, 844 * 0.01), sgap = Math.max(4, 844 * 0.012), sh = Math.max(3, 844 * 0.008)
+        const oldTop = 844 * 0.9 - mhh - ggap - gh - sgap - sh
+        const oldInk = 844 * 0.9 + mhh + Math.max(11, 844 * 0.018)
+        const old1 = { x: ox + 390 * 0.03, y: oy + oldTop, w: 390 * 0.28, h: oldInk - oldTop + 4 }
+        ok(dom.pad.some((p) => hit(p, old1)),
+            `the pre-fix strip seat WAS under the pad controls (stack y ${oldTop.toFixed(0)}..${oldInk.toFixed(0)} — the bug this fix removes)`)
+        // pixel truth: the guard gauge's steel (full guard at fight start, all
+        // channels > 200) draws at the law's seat, and the old seat is empty —
+        // the HUD canvas carries nothing but HUD ink.
+        const px = await ppage.evaluate((L) => {
+            const hud = document.querySelector('canvas[data-ironring-hud]')
+            const ctx = hud.getContext('2d')
+            const dpr = hud.width / hud.getBoundingClientRect().width
+            const white = (x, y, w, h) => {
+                const d = ctx.getImageData(Math.round(x * dpr), Math.round(y * dpr), Math.round(w * dpr), Math.round(h * dpr)).data
+                let n = 0
+                for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 200 && d[i + 2] > 200) n++
+                return n
+            }
+            const mhh = Math.max(7, 844 * 0.016), ggap = Math.max(7, 844 * 0.016)
+            const gh = Math.max(4, 844 * 0.01)
+            const oldGy = 844 * 0.9 - mhh - ggap
+            return {
+                newGuard: white(390 * 0.03, L.gy, 390 * 0.28, gh) + white(390 - 390 * 0.03 - 390 * 0.28, L.gy, 390 * 0.28, gh),
+                oldGuard: white(390 * 0.03, oldGy, 390 * 0.28, gh) + white(390 - 390 * 0.03 - 390 * 0.28, oldGy, 390 * 0.28, gh),
+            }
+        }, L)
+        ok(px.newGuard > 40, `the guard steel draws at the lifted seat (${px.newGuard} white px)`)
+        ok(px.oldGuard === 0, `the old under-the-pad seat draws nothing now (${px.oldGuard} white px)`)
+        await ppage.close()
     }
 
     ok(errors.length === 0, `zero page errors (${errors.slice(0, 2).join(' | ') || 'clean'})`)
