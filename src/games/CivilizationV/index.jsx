@@ -144,6 +144,7 @@ const CivilizationVGame = () => {
         const known = (c, r) => c >= 0 && r >= 0 && c < CFG.W && r < CFG.H && gs.explored[0][r * CFG.W + c]
 
         const handleEvents = (evts) => {
+            let grazed = null   // #11740: the bleed of a player unit that lived — the words wait for the end of the batch (see below)
             for (const e of evts) {
                 if (e.type === 'found') { say(`${e.capital ? 'CAPITAL' : 'CITY'} ${gs.cities[e.city].name.toUpperCase()} FOUNDED`); audioController.playSweep(300, 720, 0.35, 'triangle', 0.09); if (e.civ === 0) { const w = view.hexToWorld(e.c, e.r); cam.tx = w.x; cam.tz = w.z; clampTgt(); setHelpOpen(false) } }
                 else if (e.type === 'grow') { say(`${gs.cities[e.city].name.toUpperCase()} GROWS TO ${e.size}`); audioController.playTone(520 + e.size * 40, 0.06, 'square', 0.05) }
@@ -156,6 +157,11 @@ const CivilizationVGame = () => {
                 else if (e.type === 'strike') {
                     if (e.ranged && known(e.from[0], e.from[1])) spawnArrow(view, gs, e.from, e.to)
                     else if (known(e.to[0], e.to[1])) spawnImpact(view, gs, e.to[0], e.to[1], false)
+                }
+                else if (e.type === 'graze') {   // #11740: a graze against a player unit that lived — heard at the blow, not just an impact flash
+                    audioController.playNoise(0.05, 0.05)
+                    audioController.playTone(e.retal ? 185 : 140, 0.06, 'square', 0.05)
+                    grazed = e
                 }
                 else if (e.type === 'siege' && known(e.at[0], e.at[1])) { spawnImpact(view, gs, e.at[0], e.at[1], true); shake.v = 5; audioController.playNoise(0.08, 0.06) }
                 else if (e.type === 'raid' && known(e.at[0], e.at[1])) { spawnImpact(view, gs, e.at[0], e.at[1], true); audioController.playNoise(0.06, 0.05) }
@@ -341,6 +347,16 @@ const CivilizationVGame = () => {
                         audioController.playSweep(262, 1046, 0.9, 'triangle', 0.1)
                     } else say(`${CIVS[e.civ].name} LAUNCHES THE ARK`)
                 }
+            }
+            // #11740: the graze speaks LAST. A barb strike lands mid-batch, and the
+            // ambient news that follows it in the same turn (AI city growth, tech,
+            // …) would otherwise erase the bleed before the eye reads a word — the
+            // toast band is last-wins, so the player-relevant news takes the band.
+            // A kill that SPOKES owns the frame instead (the death is the louder
+            // news; the sim never pairs a graze with the kill of its own exchange,
+            // but two barbs can split one batch) — the graze sound already played.
+            if (grazed && !evts.some((e) => e.type === 'kill' && ((e.civ === 0 && e.victim === BARB) || e.victim === 0))) {
+                say(grazed.retal ? `${grazed.victimKind} TAKES −${grazed.dmg} HP FROM RETURN FIRE` : `OUR ${grazed.victimKind} TAKES −${grazed.dmg} HP`)
             }
         }
 

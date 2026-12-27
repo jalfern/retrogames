@@ -2786,5 +2786,82 @@ console.log('46. zone of control — entering an enemy-adjacent tile ends the wa
     }
 }
 
+// ---- 47. graze feedback — a player unit that lived to bleed is heard (#11740) ----
+console.log('47. graze feedback — the bleed of a surviving player unit is an event, not a whisper (#11740)')
+{
+    // (a) an enemy blow against a player unit that SURVIVES the exchange speaks:
+    // the graze event names the unit, the exact HP lost and the hex it stood on.
+    {
+        const gs = newGame(5, 0)
+        const pair = twoFreeAdjacent(gs)
+        ok(!!pair, 'map offers two adjacent free tiles')
+        const [bc, br] = pair[0]
+        const [pc, pr] = pair[1]
+        const barb = spawnUnit(gs, BARB, 'WARRIOR', bc, br, { str: 12 })
+        const mine = spawnUnit(gs, 0, 'WARRIOR', pc, pr)
+        const hp0 = mine.hp
+        gs.events = []
+        barb.moves = 2
+        ok(doAttack(gs, barb, pc, pr), 'the barbarian strikes our warrior')
+        ok(mine.alive && mine.hp < hp0, 'the warrior lives to bleed')
+        const g = gs.events.find((e) => e.type === 'graze')
+        ok(!!g && g.victimKind === 'WARRIOR' && g.dmg === hp0 - mine.hp && g.at[0] === pc && g.at[1] === pr,
+            'the graze names the unit, the exact HP lost and the hex — dmg is the readout, not a copy of it')
+        ok(!g || !g.retal, 'a blow taken is not flagged as return fire')
+        ok(!gs.events.some((e) => e.type === 'kill'), 'a lived graze is not a kill')
+    }
+    // (b) return fire against a player striker that survives speaks too — the
+    // bleed from walking into a defended hex is the same news.
+    {
+        const gs = newGame(5, 0)
+        const pair = twoFreeAdjacent(gs)
+        const [ac, ar] = pair[0]
+        const [dc, dr] = pair[1]
+        const at = spawnUnit(gs, 0, 'WARRIOR', ac, ar)
+        const foe = spawnUnit(gs, BARB, 'WARRIOR', dc, dr, { str: 12 })
+        const hp0 = at.hp
+        gs.events = []
+        at.moves = 2
+        ok(doAttack(gs, at, dc, dr), 'our warrior attacks the barb')
+        ok(at.alive && at.hp < hp0 && foe.alive, 'both sides lived — the exchange was a graze, not a funeral')
+        const g = gs.events.find((e) => e.type === 'graze')
+        ok(!!g && g.retal === true && g.victimKind === 'WARRIOR' && g.dmg === hp0 - at.hp,
+            'the return-fire bleed is a retal graze carrying the exact HP')
+    }
+    // (c) a kill owns the frame: no graze shares an exchange with a death —
+    // the kill toast must never be overspoken by a second say() in one batch.
+    {
+        const gs = newGame(5, 0)
+        const pair = twoFreeAdjacent(gs)
+        const [ac, ar] = pair[0]
+        const [dc, dr] = pair[1]
+        const at = spawnUnit(gs, 0, 'WARRIOR', ac, ar)
+        const weak = spawnUnit(gs, BARB, 'WARRIOR', dc, dr, { str: 2 })
+        weak.hp = 8
+        gs.events = []
+        at.moves = 2
+        ok(doAttack(gs, at, dc, dr), 'the warrior strikes the weak barb')
+        ok(!weak.alive, 'the barb fell')
+        ok(gs.events.some((e) => e.type === 'kill'), 'the kill is toasted')
+        ok(!gs.events.some((e) => e.type === 'graze'), 'no graze overspeaks the kill toast')
+    }
+    // (d) source pins: the UI sounds the graze at the blow and its words defer to
+    // the end of the batch (ART.md rule 4; the last-wins toast band would otherwise
+    // be erased by the ambient AI news that follows a barb strike in one batch),
+    // and a spoken kill owns the frame instead. The sim emits the event.
+    {
+        const SRC = (f) => readFileSync(new URL(`../src/games/CivilizationV/${f}`, import.meta.url), 'utf8')
+        const jsxSrc = SRC('index.jsx')
+        const m = jsxSrc.match(/e\.type === 'graze'[\s\S]{0,400}?grazed = e/)
+        ok(!!m && /audioController\.playNoise/.test(m[0]) && /audioController\.playTone/.test(m[0]),
+            'the graze branch sounds the blow the moment it lands and marks it for the deferred words')
+        ok(/grazed && !evts\.some\(\(e\) => e\.type === 'kill'/.test(jsxSrc),
+            'the deferred graze say yields to a spoken kill — the death owns the frame')
+        ok(/say\(grazed\.retal \?/.test(jsxSrc) && /FROM RETURN FIRE/.test(jsxSrc),
+            'the deferred graze say carries both voices — the bleed, named with its exact HP')
+        ok(/type: 'graze'/.test(SRC('sim.js')), 'the sim emits the graze event the UI listens for')
+    }
+}
+
 console.log(`\ncivcheck: ${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

@@ -435,10 +435,19 @@ npm run lint:civ          # eslint gate for the game + its scripts
   'END TURN' resolves to the TURN glyph through padGlyphs' SYNONYMS (#11428),
   and vpadcheck's #906 pinned registry read holds the label — the #9893 /
   #10371 family, corrected at the source.
-- **Non-fatal strikes on your own units are silent** — a graze against a player
-  unit is an impact flash only: no sound and no toast, where every kill is
-  toasted and ART.md rule 4 asks a sound on every action; a player learns their
-  line is bleeding from the HP readout, not from the frame.
+- **CLOSED by #11740:** *Non-fatal strikes on your own units were silent* — a
+  graze against a player unit is now felt, not just flashed: the sim emits a
+  `graze` event for every player-side unit that lived to bleed (the blow taken,
+  or the return fire of its own strike — `retal`), and the UI answers it with an
+  impact sound at the blow and words that defer to the end of the turn batch —
+  the ambient news that follows a barb strike in the same batch (AI city growth,
+  tech) would otherwise erase the bleed from the last-wins toast band — naming
+  the unit and the exact HP lost (`OUR WARRIOR TAKES −23 HP` / `WARRIOR TAKES
+  −9 HP FROM RETURN FIRE`), where before a graze was an impact flash only and
+  the bleed lived in the HP readout. A spoken kill owns the frame instead (the
+  death is the louder news), and the sim never pairs a graze with the kill of
+  its own exchange (civcheck §47 pins the event, the exact-HP identity, the
+  kill-suppression and the sound+words+deferral source).
 
 These are the arcade's cuts, decided from Stage 1: eight stages, forty turns,
 one phone-sized board — the shape of the whole campaign.
