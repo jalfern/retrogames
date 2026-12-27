@@ -114,10 +114,11 @@
     ]
   },
   "DoubleDragon": {
-    "last": "2026-12-27T06:47:52Z",
+    "last": "2026-12-27T11:32:00Z",
     "found": 0,
-    "note": "scout (SCOUT DOUBLE DRAGON round 39, #11775, slot b): desktop 1280x720 real keys, a full natural stage 1 under a human policy (walk-in, punch cadence, KICK-mash grab escapes x3, depth shuffle on stuck score; waves 0-4 incl the Bolo closer, stick pickup, stage clear into a natural stage-2 head where the default CPU seat walks in beside Billy) plus site/factory/hideout warps and the Bolo boss bar; phone 390x844 trusted CDP touch (tap-to-start, canvas-band tap skips the movie, held d-pad walk, PUNCH/KICK/JUMP chips each fire on hold, two-finger walk+punch, landscape re-lay) - zero pageerrors on every leg across three scripts; found 0: the first chip pass missed because it probed 250ms after tap-up, past the ~270ms punch window, and the stage-2 empty-street stills are the camera pan-back to the spawn (probe reads Billy at x=24 off-camera through it; the warp head re-arms the tip strip and freezes the same window), never reproduced in six 200ms shots",
+    "note": "scout (SCOUT DOUBLE DRAGON round 40, #11857, slot d): desktop 1280x720 real keys - attract tip cycle, movie beats, a full natural stage 1 under a human policy (waves 0-4, the between-wave roast bird, stick pickup, clear 6100) plus guided weapon-economy probes (knife collect/throw/stage-edge landing as quivering steel, barrel knife cargo at +200ms, site warp dynamite table, Linda full state cycle walk-down-getup-stagger-dying); phone 390x844 trusted CDP touch (tap-to-start anywhere, canvas-band tap skips the movie, held d-pad walk + depth arm, round chips fire on hold, touch-only stage clear waves 0-5 at 6700) and the 844x390 re-lay keeps the held walk in a fresh session; zero pageerrors on every leg. Found 0: four scares all harness-side - a mid-cycle down sample read as a freeze, the stage-edge knife law read against real seconds on a half-speed headless world (lands at +4.25s), a wrong chip selector (DD's round faces are data-vc a/b keyed by data-key, not the square fx/sh path) over a pre-layout canvas rect, and the hold-attack flurry law (a held punch key locks movement per slice, identical on desktop keys; walk resumes on release) plus a stage-advance wipe read as a dead pad in landscape",
     "issues": [
+      "#11857",
       "#11585",
       "#11493",
       "#11252",
