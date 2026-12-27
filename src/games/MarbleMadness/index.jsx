@@ -92,6 +92,7 @@ const MarbleMadnessGame = () => {
     const [noGuide, setNoGuide] = React.useState(false)
     const [screen, setScreen] = React.useState('attract') // #1637 mirror of the effect's mode for the WATCH chrome
     const screenRef = useRef('attract')
+    const hudRef = useRef(null) // #12063: the HUD layout the painter last chose (DEV spy)
 
     const handleResume = () => {
         setPaused(false)
@@ -950,16 +951,52 @@ const MarbleMadnessGame = () => {
                 ctx.fillStyle = 'rgba(8,8,24,0.85)'
                 ctx.fillRect(0, 0, cw, 20)
                 ctx.font = 'bold 11px monospace'
-                ctx.textAlign = 'left'
                 ctx.fillStyle = '#8fd8c8'
-                ctx.fillText(`RACE ${gs.raceIdx + 1}/6 ${gs.race.name}`, 6, 14)
+                // #12063: re-layout, not shrink — #9520's chrome law keeps the
+                // designed 11px font. The three groups at full length need ~330
+                // design-px of span; the #9520 cabinet answers ~372 CSS px on a
+                // 390 phone, so `RACE 2/6 BEGINNER` + `TIME 116 (+56 CARRY)` +
+                // `SCORE 5600` overlapped into one garble. Measure the real
+                // strings and fall through tiers until the left/center/right
+                // spans clear by >= 8px: full, short race (`RACE n`), short time
+                // (no carry parenthetical). Desktop (512) always takes the full
+                // tier — the present layout, unchanged to the pixel.
                 const secs = Math.max(0, Math.ceil(gs.timeT / 60))
+                const hudScore = `SCORE ${gs.score}`
+                const wScore = ctx.measureText(hudScore).width
+                const carry = gs.carry ? ` (+${Math.round(gs.carry / 60)} CARRY)` : ''
+                const tiers = [
+                    [`RACE ${gs.raceIdx + 1}/6 ${gs.race.name}`, `TIME ${secs}${carry}`],
+                    [`RACE ${gs.raceIdx + 1}`, `TIME ${secs}${carry}`],
+                    [`RACE ${gs.raceIdx + 1}`, `TIME ${secs}`],
+                ]
+                let hudRace = tiers[2][0]
+                let hudTime = tiers[2][1]
+                for (const [tr, tt] of tiers) {
+                    const wr = ctx.measureText(tr).width
+                    const wt = ctx.measureText(tt).width
+                    if (6 + wr + 8 <= cw / 2 - wt / 2 && cw / 2 + wt / 2 + 8 <= cw - 60 - wScore) {
+                        hudRace = tr
+                        hudTime = tt
+                        break
+                    }
+                }
+                const wRace = ctx.measureText(hudRace).width
+                const wTime = ctx.measureText(hudTime).width
+                ctx.textAlign = 'left'
+                ctx.fillText(hudRace, 6, 14)
                 ctx.textAlign = 'center'
                 ctx.fillStyle = secs <= 10 ? (secs & 1 ? '#ff4050' : '#ffd75e') : '#ffffff'
-                ctx.fillText(`TIME ${secs}${gs.carry ? ` (+${Math.round(gs.carry / 60)} CARRY)` : ''}`, cw / 2, 14)
+                ctx.fillText(hudTime, cw / 2, 14)
                 ctx.textAlign = 'right'
                 ctx.fillStyle = '#ffffff'
-                ctx.fillText(`SCORE ${gs.score}`, cw - 60, 14)
+                ctx.fillText(hudScore, cw - 60, 14)
+                hudRef.current = {
+                    cw, font: 11,
+                    race: { text: hudRace, x0: 6, x1: 6 + wRace },
+                    time: { text: hudTime, x0: cw / 2 - wTime / 2, x1: cw / 2 + wTime / 2 },
+                    score: { text: hudScore, x0: cw - 60 - wScore, x1: cw - 60 },
+                }
                 for (let i = 0; i < gs.lives; i++) {
                     ctx.fillStyle = '#ff4050'
                     ctx.beginPath(); ctx.arc(cw - 44 + i * 11, 10, 4, 0, Math.PI * 2); ctx.fill()
@@ -1220,7 +1257,7 @@ const MarbleMadnessGame = () => {
                 { label: 'PROGNOSIS', run: () => (bfsPath(gs, Math.floor(gs.m.y), Math.floor(gs.m.x), gs.race.goal.r, gs.race.goal.c, false, 1).length || bfsPath(gs, Math.floor(gs.m.y), Math.floor(gs.m.x), gs.race.goal.r, gs.race.goal.c, false, 2).length) ? 'WINNABLE' : 'DEAD END' },
             ],
         })
-        window.__marble = { CFG, getGs: () => gs, mode: () => mode, toScreen, marblePx, musicSpy: () => audioController._musicState(), musicPeak: () => audioController._peak(), wobbleSpy: () => ({ t: wob, kb: wobbleAt(wob) }),
+        window.__marble = { CFG, getGs: () => gs, mode: () => mode, hudSpy: () => hudRef.current, toScreen, marblePx, musicSpy: () => audioController._musicState(), musicPeak: () => audioController._peak(), wobbleSpy: () => ({ t: wob, kb: wobbleAt(wob) }),
             // #9520 gap 2: the measured stage — marbleplay's phone/landscape/
             // desktop legs read the fit (box, world scale k, chrome scale cs,
             // chrome space cw×ch, anchor) straight off the live painter.
