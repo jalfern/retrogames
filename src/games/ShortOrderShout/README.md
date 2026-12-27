@@ -342,6 +342,15 @@ Mutant: neuter the fallback push => exactly those gates red.
   V RADIO' — all keyboard-only on a touch device. This session made each hint
   branch on `IS_TOUCH` to name the pad / tap equivalents. Still open: seat 2's
   partner toggle (P on keyboard) has no touch control.
+- **Scout #12003 round-1 resume (2026-12-27, slot e) — the pad A face said
+  FIRE while the game's A verb is TAKE:** the registry pad declared the A verb
+  in the B slot (`buttons[0] = TAKE/Space`) and no `aLabel`, and `faceLayout`
+  reads `aLabel` with a FIRE default — so the phone pad painted FIRE over the
+  TAKE verb while the in-canvas bottom bar (same PR) named TAKE. The same
+  misdeclaration wired the physical gamepad's B to Space (`App.jsx` reads
+  `padButton(pad).code`). Built this session: `aLabel: 'TAKE'`, `buttons`
+  reduced to the B button, and `vpadcheck`'s #906 verbs table pins
+  TAKE/TOSS. Class scan: 11 titles share the shape (filed as a sweep issue).
 
 ## WATCH (#1637 batch 22) — Y seats the proven pair
 `Y` seats `makeCpuEmitter` on every seat — the line-cook + runner pair
