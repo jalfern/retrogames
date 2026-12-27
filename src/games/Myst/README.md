@@ -426,6 +426,61 @@ phone's GPU — desktop holds 60 fps on every frame).
     131/132 — and green after; before/after arrival pairs at 1280×720 for all
     three rooms; zero pageerrors on both form factors after.
 
+Scout notes (SCOUT MYST rotation #35, #11715, slot a, 2026-12-26): found: 2
+
+Played the less-traveled surfaces this time: all eight puzzle panels opened
+and read on desktop (1280×720) — markers, star, safe, sphere, soundbook,
+spectator, switches, wheel — the three spectator/star/safe panels again on
+phone (390×844), the brothers' red-book voice panel on phone, the ending
+card on both form factors, and the book-link flight probed tick by tick.
+Five Chrome pages watched for pageerrors — zero on every one. Ruled out on
+this leg, not gaps: the link flight's *visuals* (an earlier probe caught it
+mid-swap — three synchronized probes, opacity and rects logged with every
+shot, show the intended cover → star-wheel → fade → arrival with the HUD
+intact; that "bug" was capture timing, headless screenshots stall the rAF
+loop); the unset-ring `·` dial glyph and the blurred brother voice (both
+designed); the ROTATE YOUR PHONE toast (the shared RotateHint with its
+documented PLAY IN PORTRAIT escape). The flight itself was not empty-handed:
+a real-mouse replay of the perfect line proved a pointer tap made mid-flight
+was silently dropped — gap 2.
+
+1. **On a phone the modal cards sat under the chrome stack.** A full-height
+    card — the Spectator, the brothers' voices — reached y0, and the fixed
+    chrome (ARCADE/PAUSE/PADS/mute at z-60, the WATCH pill at z-50) landed
+    ON it: the title read under PAUSE, and a tap on the card's top corner hit
+    a chrome button instead of the card — pause, the pad toggle, mute, or
+    starting the island behind the modal (the pill's tap dispatches Y, which
+    ran before the panel check). **SHIPPED (#11715, scout round 35, slot
+    a)**: below `sm` the card starts under the chrome band
+    (`pt-[calc(6rem+var(--sat,0px))] sm:pt-3` on the scrim), the WATCH pill
+    hides while a panel or book is open, and Y no longer starts WATCH from
+    an open surface. Desktop is untouched — the letterboxed stage already
+    keeps the corners clear and `sm:` holds the old centring. Verified:
+    spectator/star/red-book cards clear the band on 390×844, desktop panel
+    pairs unchanged, `mystcheck` 1249/0, `mystviewcheck` 132/132,
+    `mysttapcheck` 42/42, zero pageerrors on both form factors.
+2. **A pointer tap made during a book-link flight was silently dropped.**
+    The ~2.9 s flight (175 ticks) mutes the island behind the `gs.link`
+    guard, and every tap inside that window vanished — no message, no sound,
+    no cue. A real-mouse replay of the 156-action perfect line caught it at
+    step 21: the matchbook click inside the mechanical flight window never
+    registered, so the fireplace later answered "Cold ash and birch logs.
+    You have nothing to light them with." and the selenitic route stayed
+    dead — while step 59's redBook, tapped after landing, worked, proving
+    the game fine and the guard the gap. Last-tap-wins was not enough: two
+    taps inside one window (matchbook, then page) lost the first.
+    **SHIPPED (#11715, scout round 35, slot a)**: taps made mid-flight
+    buffer in tap order (`queuedTapRef`, on both the mouse-press and the
+    touch-release path — the press aims at the destination the node has
+    already swapped to), and the loop's landing branch fires each queued tap
+    the moment the field clears — in order, stopping if the world moved under
+    the taps (a new link, an opened book/panel, a pending fate, the ending)
+    or the spot is no longer at the node. Verified: the same replay now
+    takes the matchbook across the flight (`match:false->true` at step 22),
+    burns the cover at step 55, travels selenitic at step 56, zero
+    pageerrors; `mystcheck` 1249/0 unchanged — link timing and envelope
+    untouched.
+
 Scout notes (SCOUT MYST rotation #33, #11440, slot b, 2026-12-26): found: 1
 
 Played as a player on desktop (1280×720, real keys and real mouse) and phone
