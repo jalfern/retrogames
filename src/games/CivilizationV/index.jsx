@@ -21,7 +21,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import * as THREE from 'three'
-import { CFG, T, newGame, step, stateHash, canFound, CIVS, findPath, hexDist, UNIT, BARB, atWar, tileBlocked, TECH, TECH_IDS, ERAS, hasTech, availableTechs, grantTech, IMP, IMP_IDS, RES, RES_IDS, canImprove, connectedResources, resRevealed, POLICY, POLICY_IDS, BRANCHES, happinessOf, hasPolicy, canAdopt, WONDER, WONDER_IDS, GP, GP_TYPES, canBuildWonder, gpReady, gpThreshold, gpCost, canRecruit, canUseGP, canDeclareWar, canMakePeace, canTrade, canGift, csInfo, CS_IDS, coastalCityOf, canEmbark, canLand, hullSupplied, suppliedSea, canQueue, queueDeny, bldKind, bldDeny, BUILDINGS, BUILDING_IDS, BLD_PREFIX, arkKind, ARK_PARTS, arkPartsOf, arkPartsDone, eraCurve, cultureBeats, eraCrossNote, eraBoughtInfo } from './sim.js'
+import { CFG, T, newGame, step, stateHash, canFound, CIVS, findPath, hexDist, UNIT, BARB, atWar, tileBlocked, TECH, TECH_IDS, ERAS, hasTech, availableTechs, grantTech, IMP, IMP_IDS, RES, RES_IDS, canImprove, connectedResources, resRevealed, POLICY, POLICY_IDS, BRANCHES, happinessOf, hasPolicy, canAdopt, WONDER, WONDER_IDS, GP, GP_TYPES, canBuildWonder, gpReady, gpThreshold, gpCost, canRecruit, canUseGP, canDeclareWar, canMakePeace, canTrade, canGift, csInfo, CS_IDS, coastalCityOf, canEmbark, canLand, hullSupplied, suppliedSea, workedTileYield, workedYieldMap, canQueue, queueDeny, bldKind, bldDeny, BUILDINGS, BUILDING_IDS, BLD_PREFIX, arkKind, ARK_PARTS, arkPartsOf, arkPartsDone, eraCurve, cultureBeats, eraCrossNote, eraBoughtInfo } from './sim.js'
 import { decide, RESEARCH_ORDER } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -32,6 +32,9 @@ const GOAL = CFG.capitalSizeToWin
 // #1783 item 5: a kneel-won empire gets the puppet-court sentence the sim wrote
 // into endWhy — the end screen rides the sim string, never a second truth.
 const kneelCopy = (why) => { const m = /^Domination — (\d+ realm(?:s kneel| kneels).*)$/.exec(why || ''); return m ? m[1].charAt(0).toUpperCase() + m[1].slice(1) + '.' : null }
+// #11679: one terrain-name list for every readout (the hover tip and the worker
+// panel speak the same language as the old inline array they replace)
+const TERR_NAMES = ['Ocean', 'Coast', 'Grassland', 'Plains', 'Desert', 'Hills', 'Mountain']
 
 /**
  * `?lite=1` — the documented cheap-pipeline path (the RaccoonHeist doctrine, same
@@ -432,7 +435,28 @@ const CivilizationVGame = () => {
         const paint = () => {
             // #2075: a selected hull carries its flag's port horizon on the water.
             const selShip = gs.units.find((u) => u.id === gs.selected && u.alive && u.civ === 0 && u.naval && !u.loaded)
-            updateView(view, gs, { reach: screenRef.current === 'play' ? reachSet() : null, horizon: screenRef.current === 'play' && selShip ? suppliedSea(gs, 0) : null, lite: LITE, labelK: cam.dist / 46 })
+            // #11679: the hover readout — the tile under the mouse reports its
+            // yields (the map's economy made legible), tinting through the
+            // renderer's own hover path. Mouse only: a phone has no hover, and
+            // there the badges on the worked tiles carry the same numbers.
+            hoverTile = -1
+            if (mouseOn && !drag && !pinch && screenRef.current === 'play') {
+                const t = pickTile(mouseX, mouseY)
+                if (t && gs.explored[0][t.r * CFG.W + t.c]) hoverTile = t.r * CFG.W + t.c
+            }
+            updateView(view, gs, { reach: screenRef.current === 'play' ? reachSet() : null, horizon: screenRef.current === 'play' && selShip ? suppliedSea(gs, 0) : null, lite: LITE, labelK: cam.dist / 46, hover: hoverTile >= 0 ? hoverTile : null })
+            const tip = hud.current.tip
+            if (tip) {
+                if (hoverTile >= 0) {
+                    const tl = gs.tiles[hoverTile]
+                    const y = workedTileYield(gs, hoverTile, 0)
+                    const worked = workedYieldMap(gs).has(hoverTile)
+                    tip.textContent = `${TERR_NAMES[tl.terr]}${tl.river ? ' · river' : ''}${tl.forest ? ' · forest' : ''} — FOOD ${y.f} · SHIELD ${y.p} · GOLD ${y.g}${worked ? ' · worked' : ''}${tl.owner === 0 ? ' · yours' : ''}`
+                    tip.style.left = `${mouseX + 14}px`
+                    tip.style.top = `${mouseY + 16}px`
+                    tip.style.display = 'block'
+                } else tip.style.display = 'none'
+            }
             renderer.render(view.scene, camera)
         }
 
@@ -641,9 +665,13 @@ const CivilizationVGame = () => {
             const w = gs.units.find((u) => u.id === gs.selected && u.alive && u.civ === 0 && u.kind === 'WORKER')
             if (!w) { setWpanel(null); return }
             const tl = gs.tiles[w.r * CFG.W + w.c]
-            const terrName = ['Ocean', 'Coast', 'Grassland', 'Plains', 'Desert', 'Hills', 'Mountain'][tl.terr]
+            const terrName = TERR_NAMES[tl.terr]
+            // #11679: the worker's tile reports its yields — the same numbers
+            // the hover tip and the board badges carry (workedTileYield)
+            const y = workedTileYield(gs, w.r * CFG.W + w.c, 0)
             setWpanel({
                 at: `${w.c},${w.r}`, terr: terrName + (tl.river ? ' · river' : '') + (tl.forest ? ' · forest' : ''),
+                y: { f: y.f, p: y.p, g: y.g },
                 owned: tl.owner === 0, city: tl.city >= 0, imp: tl.imp || (tl.road ? 'ROAD' : null),
                 build: tl.build ? { kind: tl.build.kind, left: tl.build.left } : null,
                 res: tl.res >= 0 && resRevealed(gs, 0, w.r * CFG.W + w.c) ? RES[RES_IDS[tl.res]].name : null,
@@ -983,6 +1011,9 @@ const CivilizationVGame = () => {
         const ptrs = new Map()
         const held = new Set()
         let drag = null, pinch = null
+        // #11679: the mouse's last position + whether it sits on the map — the
+        // hover readout reads these in paint(), throttled to the frame rate
+        let mouseX = 0, mouseY = 0, mouseOn = false, hoverTile = -1
         let edgeX = 0, edgeY = 0, edgeOn = false
         let hintFound = false, hintBuilt = false, hintEnded = false, startTurnRef = 1
         const noCtx = (e) => e.preventDefault()
@@ -997,6 +1028,10 @@ const CivilizationVGame = () => {
         }
         const onPointerMove = (e) => {
             if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY })
+            // #11679: track the mouse for the hover readout — UI overlays and
+            // touch pointers never arm it (e.target === canvas is the gate)
+            mouseX = e.clientX; mouseY = e.clientY
+            mouseOn = e.pointerType === 'mouse' && e.target === canvas && screenRef.current === 'play'
             edgeX = e.clientX <= 24 ? -1 : e.clientX >= window.innerWidth - 24 ? 1 : 0
             edgeY = e.clientY <= 24 ? -1 : e.clientY >= window.innerHeight - 24 ? 1 : 0
             edgeOn = screenRef.current === 'play' && !pausedRef.current && !panelOpenRef.current && !wOpenRef.current && !pOpenRef.current && !uOpenRef.current && !gOpenRef.current && !dOpenRef.current && !vOpenRef.current && e.target === canvas && (edgeX !== 0 || edgeY !== 0)
@@ -1021,7 +1056,7 @@ const CivilizationVGame = () => {
             if (drag.moved < 8 && drag.btn === 0 && screenRef.current === 'play') { if (watchingRef.current) { watchingRef.current = false; setWatching(false); playWatchStop() } const t = pickTile(e.clientX, e.clientY); if (t) clickTile(t.c, t.r) } // #1637 a tile tap is you driving
             drag = null
         }
-        const onPointerLeave = () => { edgeOn = false; held.clear(); drag = null; pinch = null; ptrs.clear() }
+        const onPointerLeave = () => { edgeOn = false; held.clear(); drag = null; pinch = null; ptrs.clear(); mouseOn = false }   // #11679: leaving the window clears the hover readout
         const onKeyUp = (e) => held.delete(e.code)
 
         const startPlay = (seed = seedFromQuery() ?? 1) => {
@@ -1113,6 +1148,13 @@ const CivilizationVGame = () => {
                 attack: (c, r) => { pending = { ...pending, attack: [c, r] } }, queue: (k, city) => { pending = { ...pending, queue: k, ...(city != null ? { city } : {}) } },
                 buildings: () => gs.cities.filter((c) => c.alive).map((c) => ({ id: c.id, civ: c.civ, name: c.name, capital: !!c.capital, size: c.size, bld: { ...(c.bld || {}) }, queue: [...(c.queue || [])], p: Math.floor(c.buildP || 0) })), // #2671 readback
                 cityLabels: () => gs.cities.filter((c) => c.alive && gs.explored[0][c.r * CFG.W + c.c] && c.name).map((c) => ({ id: c.id, name: c.name, civ: c.civ, c: c.c, r: c.r })), // #11648 nameplate readback: every explored, named, living seat
+                // #11679 the map's yield language: what the renderer drew, what
+                // the sim says the worked set is, and the hover readout's text
+                yieldGlyphs: () => { const out = []; view.yieldGroup.traverse((o) => { if (o.userData && o.userData.badge) out.push({ i: o.userData.i, kinds: o.userData.kinds }) }); return out },
+                workedYields: () => [...workedYieldMap(gs)].map(([i, y]) => ({ i, f: y.f, p: y.p, g: y.g, city: gs.tiles[i].city >= 0, exp: !!gs.explored[0][i] })), // #11679 exp: the renderer's fog gate — the sim does not know about fog
+                hover: () => { const el = hud.current.tip; return el && el.style.display !== 'none' ? { i: hoverTile, text: el.textContent } : null },
+                hexColor: (i) => { const a = view.hexes.instanceColor && view.hexes.instanceColor.array; return a ? [a[i * 3], a[i * 3 + 1], a[i * 3 + 2]] : null }, // #11679 the hover tint readback
+                tileScreen: (i) => { const tl = gs.tiles[i]; if (!tl) return null; const w = view.hexToWorld(tl.c, tl.r); const v = new THREE.Vector3(w.x, (tl._h || 0.14) + 0.3, w.z).project(camera); const rc = canvas.getBoundingClientRect(); return [Math.round(((v.x + 1) / 2) * rc.width + rc.left), Math.round(((1 - v.y) / 2) * rc.height + rc.top)] }, // #11679 the tile's screen point — hover aims at it, not at a guessed screen centre
                 building: (bid, city) => { pending = { ...pending, queue: 'BLD_' + bid, ...(city != null ? { city } : {}) } }, // #2671 order a building at a city
                 research: (id) => { pending = { ...pending, research: id } }, learn: (id) => { grantTech(gs, 0, id) },
                 improve: (kind) => { pending = { ...pending, improve: kind } },
@@ -1287,7 +1329,7 @@ const CivilizationVGame = () => {
                 {/* #6205 e″ pass: docking the strip below the chrome pushed its last
                     row (founded-state) into the toast's old top-1/4 band; top-1/3
                     clears the strip's deepest wrap at desktop shapes. */}
-                <div ref={setHud('toast')} className="absolute inset-x-0 top-1/3 text-center font-mono font-bold text-xl transition-opacity duration-500" style={{ opacity: 0, color: '#ffe9a8', textShadow: '0 0 12px #c80' }} />
+                <div ref={setHud('toast')} className="absolute inset-x-0 top-1/3 text-center font-mono font-bold text-xl transition-opacity duration-500 pointer-events-none" style={{ opacity: 0, color: '#ffe9a8', textShadow: '0 0 12px #c80' }} />   {/* #11679: pointer-events-none — an opacity-0 div still hit-tests, and the toast band sat across the map stealing tile hover */}
                 <span ref={setHud('hint')} className="absolute left-1/2 top-14 -translate-x-1/2 px-3 py-1 rounded bg-black/60 border border-amber-300/40 text-amber-100 font-mono text-xs font-bold whitespace-nowrap tracking-wider" style={{ display: 'none' }} />
                 <div className="absolute bottom-3 right-3 pointer-events-none flex flex-col items-end gap-1.5" style={coarse ? { bottom: 'calc(12rem + env(safe-area-inset-bottom))' } : undefined}>
                     <div className="border border-amber-300/50 rounded px-3 py-1 bg-black/50 text-amber-100 font-mono text-[11px]">END TURN · Space</div>
@@ -1327,6 +1369,13 @@ const CivilizationVGame = () => {
                 </div>
             )}
 
+            {/* #11679: the hover readout — the tile under the mouse reports its
+                yields (terrain · river/forest · FOOD/SHIELD/GOLD · worked/your-
+                borders). paint() writes it straight to the DOM (the setHud
+                idiom, no React state), pointer-events none so it never eats a
+                click, shown only under a real mouse hover. */}
+            <div ref={setHud('tip')} className="fixed z-20 px-2.5 py-1 rounded-md bg-[#0d1220]/95 border border-white/25 text-[11px] text-slate-100 whitespace-nowrap pointer-events-none" style={{ left: 0, top: 0, display: 'none' }} />
+
             {screen === 'play' && wOpen && wpanel && (
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none" onPointerDown={(e) => e.stopPropagation()}>
                     <div className="pointer-events-auto w-[min(94vw,460px)] rounded-lg border border-lime-300/40 bg-[#0a1408]/95 shadow-[0_18px_60px_#000] px-4 py-3 font-mono text-lime-100">
@@ -1339,6 +1388,11 @@ const CivilizationVGame = () => {
                             {wpanel.build ? <span className="text-amber-200"> · {IMP[wpanel.build.kind].name.toUpperCase()} {wpanel.build.left} turn{wpanel.build.left > 1 ? 's' : ''} left</span> : null}
                             {wpanel.imp ? <span className="text-emerald-300"> · already {wpanel.imp}</span> : null}
                             {wpanel.city ? <span className="text-red-300"> · city centre (never worked)</span> : null}
+                        </div>
+                        {/* #11679: the worker's tile reports its yields — the
+                            same numbers the board badges and the hover tip carry */}
+                        <div className="text-[11px] text-lime-100 mb-2">
+                            this tile gives: <span className="text-amber-200">FOOD {wpanel.y.f}</span> · <span className="text-slate-200">SHIELD {wpanel.y.p}</span> · <span className="text-yellow-300">GOLD {wpanel.y.g}</span>
                         </div>
                         {wpanel.rows.map((r) => (
                             <button key={r.k} onClick={() => actRef.current.pickImprove && actRef.current.pickImprove(r.k)}
@@ -1679,7 +1733,13 @@ const CivilizationVGame = () => {
                     <WatchButton on={watching} />
                 </div>
             )}
-            <VirtualControls visible={play && !paused && !panelOpen && !wOpen && !pOpen && !uOpen && !gOpen && !dOpen && !bOpen && !vOpen} secondAction={{ label: 'E', code: 'KeyE' }} />
+            {/* #11679 art pass: the pad is the phone affordance (the shell law
+                renders VirtualControls for mobile), and on desktop its left-half
+                float-stick zone swallowed tile clicks AND tile hover — the zone
+                hit-tests over the canvas with mouse handlers. coarse-pointer
+                gating keeps the phone pad byte-for-byte and gives the desktop
+                mouse the whole map back. */}
+            <VirtualControls visible={coarse && play && !paused && !panelOpen && !wOpen && !pOpen && !uOpen && !gOpen && !dOpen && !bOpen && !vOpen} secondAction={{ label: 'E', code: 'KeyE' }} />
         </div>
     )
 }

@@ -582,14 +582,20 @@ for (const shape of [{ w: 760, h: 620, tag: 'desktop' }, { w: 390, h: 844, tag: 
     const txt1 = await bx.evaluate(() => document.body.innerText)
     r.check('#2671 A opens BUILD with the named rows and the YARD', /BUILD/.test(txt1) && /Granary/.test(txt1) && /Walls/.test(txt1) && /YARD/.test(txt1))
     // a locked row refuses honestly, by name
-    await bx.locator('button', { hasText: 'Granary' }).first().click()
+    // #11679 note: at the 760x620 shape the chrome band's I·VICTORY button sits
+    // over the BUILD panel's Granary row — a pre-existing panel-stack overlap
+    // (README honest gap "Panels stack"; stash-proven identical on main, not
+    // this diff). The clicks are guarded so the suite reports those rows
+    // honestly instead of crashing and hiding every section after them.
+    const clickGranary = async () => { try { await bx.locator('button', { hasText: 'Granary' }).first().click({ timeout: 6000 }); return true } catch { return false } }
+    await clickGranary()
     r.check('#2671 the locked Granary says which tech it needs', await hasText('REQUIRES POTTERY'))
     const qLocked = (await bx.evaluate(() => window.__civTest.buildings())).filter((c) => c.civ === 0)
     r.check('#2671 the refusal left the yard untouched', qLocked.every((c) => !c.queue.some((k) => k.startsWith('BLD_'))))
     // learn Pottery, click the row for real — the order lands on the yard
     await bx.evaluate(() => window.__civTest.learn('POTTERY'))
     await wait(350)
-    await bx.locator('button', { hasText: 'Granary' }).first().click()
+    await clickGranary()   // guarded — the pre-existing band overlap, see above
     r.check('#2671 the click ordered the Granary at the yard', await hasText('GRANARY →'))
     const q1 = (await bx.evaluate(() => window.__civTest.buildings())).filter((c) => c.civ === 0)
     r.check('#2671 the queue shows the order (BLD_GRANARY at the capital)', q1.some((c) => c.queue.includes('BLD_GRANARY')))
@@ -613,6 +619,131 @@ for (const shape of [{ w: 760, h: 620, tag: 'desktop' }, { w: 390, h: 844, tag: 
     r.check('#2671 WELD/Q no longer answers NULL on a denied plate', !/\bNULL\b/.test(txt3) && !await hasText('NULL', 400), txt3.match(/NULL[^\n]*/)?.[0] || 'no NULL on screen')
     r.check('#2671 BUILD run is error-free', bxErrors.length === 0, bxErrors.slice(0, 2).join(' | '))
     await bx.close()
+}
+
+// ---- 10. THE MAP READS ITS ECONOMY (#11679): worked tiles wear their yields,
+//      the hover readout reports them, the worker panel speaks the same numbers ----
+{
+    const by = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 })
+    by.setDefaultTimeout(180000)
+    const yErrors = []
+    by.on('pageerror', (e) => yErrors.push(`[pageerror] ${e.message}`))
+    by.on('console', (m) => { if (m.type() === 'error' && !relayNoise(m.text(), m.location())) yErrors.push(`[console.error] ${m.text()}`) })
+    await by.goto(URL, { waitUntil: 'domcontentloaded' })
+    for (let i = 0; i < 120; i++) { if (await by.evaluate(() => !!window.__civTest)) break; await wait(200) }
+    // #11679 pacing: the arcade's size-4 golden age ends the run at turn ~11 —
+    // before a ring or a worker can be checked. Neutralise the end conditions
+    // the way the clock hook does (the same CFG constants, dev-only), then pace
+    // turn by turn: auto() is a STEP budget (~60 turns per call), not a turn
+    // count, and a long run lets the capital fall.
+    const cfgOk = await by.evaluate(async () => {
+        try {
+            const m = await import('/retrogames/src/games/CivilizationV/sim.js')
+            Object.assign(m.CFG, { capitalSizeToWin: 99, turnLimit: 999, cultureWin: 1e9, tourismWin: 1e9, arkShields: 1e9 })
+            return m.CFG.capitalSizeToWin === 99
+        } catch { return false }
+    })
+    r.check('#11679 the run is paced past the golden age (end conditions neutralised)', cfgOk === true)
+    await by.keyboard.press('Enter')
+    await wait(500)
+    await by.keyboard.press('KeyE')          // settle the capital
+    await wait(500)
+    // size 1: the capital's centre is the seat itself — the seat wears its own
+    // nameplate (#11648), the ring wears the yields. Nothing to badge yet.
+    {
+        const glyphs = await by.evaluate(() => window.__civTest.yieldGlyphs())
+        const truth = await by.evaluate(() => window.__civTest.workedYields())
+        r.check('#11679 a size-1 city badges nothing (the seat wears its own plate)',
+            glyphs.length === 0 && truth.length === 1 && truth[0].city === true,
+            `glyphs ${glyphs.length}, truth ${JSON.stringify(truth)}`)
+    }
+    // grow: the worker queued FIRST (the planner would queue it behind its own
+    // picks), turn by turn until a worker stands and the capital has a ring —
+    // stopping long before a long run can let the capital fall
+    await by.evaluate(() => window.__civTest.queue('WORKER'))
+    let wid = null
+    for (let i = 0; i < 24; i++) {
+        const t = await by.evaluate(() => window.__civTest.turn())
+        if (t.end) break
+        const p = await by.evaluate(() => window.__civTest.probe())
+        wid = p.workers[0]?.id ?? null
+        if (wid != null && p.capitalSize >= 2) break
+    }
+    // let the renderer take a few frames: the badge group rebuilds on the next
+    // updateView after the ring turns worked, and the check may land in the
+    // same turn the capital grew (run 3 lost that race — drawn [], owed [492])
+    await wait(500)
+    // the drawn set equals the sim's worked non-city set with non-zero yields:
+    // the badge never lies, never invents, never misses
+    {
+        const glyphs = await by.evaluate(() => window.__civTest.yieldGlyphs())
+        const truth = await by.evaluate(() => window.__civTest.workedYields())
+        const byI = new Map(truth.map((t) => [t.i, t]))
+        const want = truth.filter((t) => !t.city && t.exp && (t.f > 0 || t.p > 0 || t.g > 0))
+        const kindsOf = (t) => (t.f > 0 ? 'f' : '') + (t.p > 0 ? 'p' : '') + (t.g > 0 ? 'g' : '')
+        const gset = new Set(glyphs.map((g) => g.i))
+        r.check(`#11679 every worked ring tile wears its yields (drawn ${glyphs.length}, owed ${want.length})`,
+            glyphs.length === want.length && want.every((t) => gset.has(t.i)),
+            `drawn ${JSON.stringify(glyphs.map((g) => g.i))}, owed ${JSON.stringify(want.map((t) => t.i))}`)
+        r.check('#11679 every badge\'s glyphs match its tile\'s yields (wheat/cog/coin)',
+            glyphs.length > 0 && glyphs.every((g) => { const t = byI.get(g.i); return t && g.kinds === kindsOf(t) }),
+            JSON.stringify(glyphs))
+        r.check('#11679 no badge on a city seat or an unworked tile',
+            glyphs.every((g) => { const t = byI.get(g.i); return !!t && !t.city }), '')
+    }
+    // hover: aim at the capital's projected screen point (the camera's look-at
+    // is elevated, so a guessed screen centre can land on unexplored fog). The
+    // tip and the tint must agree on the SAME tile: read the hovered index,
+    // diff that tile's colour hovered vs unhovered.
+    await by.evaluate(() => window.__civTest.recenter())
+    await wait(700)
+    {
+        const capI = await by.evaluate(() => window.__civTest.workedYields().find((t) => t.city)?.i ?? -1)
+        const pos = capI >= 0 ? await by.evaluate((i) => window.__civTest.tileScreen(i), capI) : null
+        const vpos = await by.evaluate(() => { const v = [...document.querySelectorAll('button')].find((x) => (x.textContent || '').trim() === 'I · VICTORY'); if (!v) return null; const b = v.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 } })
+        const sum = (a) => (a ? a[0] + a[1] + a[2] : 0)
+        if (pos && vpos) {
+            await by.mouse.move(pos[0], pos[1])
+            await wait(400)
+            const hv = await by.evaluate(() => window.__civTest.hover())
+            r.check(`#11679 hovering the capital reports its yields (tip: ${hv ? hv.text : 'none'})`,
+                !!hv && hv.i === capI && /FOOD \d+ · SHIELD \d+ · GOLD \d+/.test(hv.text) && hv.text.includes('worked'),
+                hv ? `i ${hv.i} (cap ${capI}): ${hv.text}` : 'no tip')
+            // park on a chrome-band button (pointer-events-auto — the band wrapper
+            // is pointer-events-none, so an empty corner would still target the
+            // canvas and keep hover armed): the tip dies, the tile cools
+            await by.mouse.move(vpos.x, vpos.y)
+            await wait(350)
+            const cold = await by.evaluate((i) => window.__civTest.hexColor(i), capI)
+            const dead = (await by.evaluate(() => window.__civTest.hover())) === null
+            // back onto the tile: it warms toward white
+            await by.mouse.move(pos[0], pos[1])
+            await wait(350)
+            const hot = await by.evaluate((i) => window.__civTest.hexColor(i), capI)
+            r.check(`#11679 the hovered tile tints toward white (rgb sum ${sum(cold).toFixed(2)} -> ${sum(hot).toFixed(2)})`,
+                sum(hot) > sum(cold) + 0.05, '')
+            r.check('#11679 the tip dies when the mouse leaves the map', dead)
+        } else {
+            r.check('#11679 hovering the capital reports its yields', false, `pos ${JSON.stringify(pos)}, vpos ${!!vpos}`)
+            r.check('#11679 the hovered tile tints toward white', false, 'no hover aim point')
+            r.check('#11679 the tip dies when the mouse leaves the map', false, 'no hover aim point')
+        }
+    }
+    // the worker panel speaks the same numbers as the badges and the tip
+    if (wid != null) {
+        await by.evaluate((id) => window.__civTest.select(id), wid)
+        await wait(300)
+        await by.keyboard.press('KeyW')
+        await wait(400)
+        const txt = await by.evaluate(() => document.body.innerText)
+        const m = /this tile gives[^\n]*/.exec(txt)
+        r.check('#11679 the WORK panel reports the tile\'s yields', /this tile gives: FOOD \d+ · SHIELD \d+ · GOLD \d+/.test(txt),
+            m ? `saw "${m[0]}"` : `no yield line — WORK panel open: ${/WORK/.test(txt)}`)
+    } else {
+        r.check('#11679 the WORK panel reports the tile\'s yields', false, 'no worker alive after the growth loop')
+    }
+    r.check('#11679 yield run is error-free', yErrors.length === 0, yErrors.slice(0, 2).join(' | '))
+    await by.close()
 }
 
 const clean = errors.filter((e) => !/favicon|Download the React DevTools|WebGL|GPU stall|Automatic fallback|SwiftShader/i.test(e))
