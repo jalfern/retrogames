@@ -22,6 +22,11 @@ const ATTRACT_MSGS = [
     'PRESS ANY KEY TO START',
 ]
 
+// #11710 scout: glass speaks the pad. The control strips name keys; on a
+// touch device those keys do not exist, so the same verbs ride the pad's
+// faces instead (same read as PauseOverlay's isTouch).
+const touchUI = typeof window !== 'undefined' && ('ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0)
+
 const DEATH_WHY = {
     spikes: 'IMPALED ON THE SPIKES',
     chomper: 'THE JAWS CLOSE ON YOU',
@@ -415,11 +420,13 @@ const PrinceOfPersiaGame = () => {
                 // transient gold strip on every fresh hang (~2 s) teaches that
                 // climb/drop/shimmy are live, the way the first-room strip does.
                 const hangHint = !!g.p.hang && hangHintT < 132
+                // #11710: on glass the strips name the pad's faces, not keys
+                // the device does not have; desktop keeps the key names.
                 const strip = hangHint
-                    ? 'CLIMB ↑  ·  DROP ↓  ·  ← → SHIMMY'
+                    ? (touchUI ? 'CLIMB ↑  ·  DROP ↓  ·  STICK SHIMMY' : 'CLIMB ↑  ·  DROP ↓  ·  ← → SHIMMY')
                     : guardEngaged
-                        ? 'X STRIKE  ·  UP BLOCK  ·  SHIFT GRAB'
-                        : '← → MOVE  ·  SPACE JUMP  ·  X STRIKE  ·  SHIFT GRAB'
+                        ? (touchUI ? '⚔ STRIKE  ·  ↑ BLOCK  ·  ✋ GRAB' : 'X STRIKE  ·  UP BLOCK  ·  SHIFT GRAB')
+                        : (touchUI ? 'STICK MOVE  ·  JUMP  ·  ⚔ STRIKE  ·  ✋ GRAB' : '← → MOVE  ·  SPACE JUMP  ·  X STRIKE  ·  SHIFT GRAB')
                 if (hangHint || firstRoom || guardEngaged) {
                     ctx.font = '9px monospace'
                     ctx.textAlign = 'center'

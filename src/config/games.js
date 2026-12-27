@@ -1516,7 +1516,7 @@ export const GAMES = [
         path: '/prince-of-persia',
         showcase: 'flagship',
         tapStart: true,
-        pad: { layout: 'stick', buttons: [{ label: '⚔', code: 'KeyX' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
+        pad: { layout: 'stick', aLabel: 'JUMP', buttons: [{ label: '⚔', code: 'KeyX' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes. #11710: the A face dispatches Space — the jump — but faceLayout defaulted its label to FIRE; fire lives nowhere in this game, so the A face reads JUMP (the #9893/#10371/#11418 law)'},
         builtBy: 'forge',
         genre: 'platform',
         added: '2026-10-15',

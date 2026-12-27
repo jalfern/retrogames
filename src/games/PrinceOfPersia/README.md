@@ -477,6 +477,21 @@ red, parity ternaries removed → 2 red; restored → 350/350.
 
 ## Honest gaps (the deep pass continues — see #316)
 
+- ~~**On the phone the game teaches keys that do not exist.** The opening strip
+  reads "← → MOVE · SPACE JUMP · X STRIKE · SHIFT GRAB", and the hang and duel
+  strips name ↑ ↓ ← → X and SHIFT — but on glass those verbs live on the stick
+  and the ✋ ⚔ faces, so a first-time phone player is told to press keys their
+  device does not have.~~ **CLOSED by #11710**: on a touch device the same three
+  strips speak the pad — STICK MOVE · JUMP · ⚔ STRIKE · ✋ GRAB, STICK SHIMMY,
+  ⚔ STRIKE · ↑ BLOCK · ✋ GRAB — while desktop keeps the key names; popcheck F4
+  pins both languages.
+- ~~**The phone's jump button is labelled FIRE.** The A face dispatches the
+  jump, but the shell defaults its label to FIRE with a flame icon — the verb
+  law wants the registry's word on the face, and other platformers already
+  carry `aLabel: 'JUMP'`; this game's pad entry never declared it, so the one
+  button you press most on glass reads as a trigger nobody has.~~ **CLOSED by
+  #11710**: the pad entry declares `aLabel: 'JUMP'`, so the A face reads JUMP
+  on glass.
 - ~~Touch: the pad has no Shift, so hang-grab on a phone leans on climbing
   with the d-pad; desktop-first, as the original was.~~ **CLOSED by #2324**:
   `VirtualControls` grew a prop-gated `thirdAction` — a third HELD button with
