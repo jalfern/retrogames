@@ -239,6 +239,48 @@ after. `tapact` (#2537 tap-to-act neutered to a plain glide) kills the four
 one-tap chore gates by name.
 
 ## Honest gaps
+
+### Scout round 1 (#11810, slot d, 2026-12-27)
+
+Played as a player on desktop 1280×720 and at phone size (portrait
+390×844 touch, landscape 844×390 touch), plus the Node win-proof on five
+seeds (all three houses, zero breaks/wrongs/spills). Zero page errors on
+every leg. Four player-visible gaps found; the top one is built in this PR.
+
+- **CLOSED by this PR — LANDSCAPE CLIPPED THE STAGE.** The stage div was
+  `w-full max-w-[720px] aspect-[320/240]`: on a 390px-tall landscape phone
+  it wanted 540px, so the top 75px (the whole HUD strip: SCORE, LEVEL,
+  clock, TIDY) and the bottom row (plants, the bottom litter) printed off
+  the screen, and the washer/fridge apertances were cut in half. The stage
+  now caps its width by shell height
+  (`min(100%, 720px, calc((var(--shell-h) - 80px) * 4 / 3))`), so the whole
+  canvas fits at true 4:3 with margins; desktop and portrait are unchanged
+  (720px stage at ≥720px-tall viewports, width-capped in portrait). Proven
+  by the new `tidycheck` short-landscape gate (red on the old stage:
+  720×540 at top −75; green on the fix: 413×310 inside the viewport).
+- **OPEN — COUNTER LITTER GHOSTS UNDER THE HUD STRIP.** `paintHud` paints
+  an opaque `rgba(16,10,8,0.78)` band over world y0–26 AFTER the world, and
+  every counter item spawns at y=20 (level 1: five of six items; level 2:
+  four; level 3: three). Their glyphs are 9–13px, so almost the whole body
+  sits under the 78% band: the player sees faint blobs behind SCORE/LEVEL/
+  clock and has to walk the counter to find what is there. A fix moves the
+  band's treatment or the items' row — both repaint the pinned frame, so
+  the skin goldens move with it (they are machine-bound FNV today: this
+  M5 Studio reads 99bd8225/d736e826 against the gpu3090 goldens
+  0a62dbd9/2eb97ac2 — red here, green there, pre-existing).
+- **OPEN — `?` IS PRINTED IN THE RULES BUT DOES NOTHING.** The registry
+  controls list closes with "'?': pause and read the chore rules", but
+  `onKeyDown` binds only Escape/Backquote to the pause door (BubbleBobble,
+  Emberwood, GardenGuard and FireCrew also take Slash/`?`). A player who
+  presses `?` gets nothing and the clock keeps running. One-line bind plus
+  a named gate.
+- **OPEN — PORTRAIT: THE STYLE PILL SITS ON THE TOSS CHIP.** The pill is
+  `absolute bottom-[1.75rem]` centered at z-60; the phone actzone's TOSS
+  face starts at x≈196 of 390 — the pill's left half covers it, and the
+  pill swallows the tap (it stops propagation), so a toss aimed at the
+  chip's left edge flips the skin instead. Move the pill clear of the
+  actzone at phone widths (or dock it above the pad band).
+
 - **CLOSED by #2250**: GLIDE TO IT — tap the floor and the bot BFS-routes
   there (`routeDir`), re-planning per door state, refused honestly when the
   spot has no road. The human is always the driver (any key/verb/tap cancels).

@@ -718,5 +718,14 @@
     "issues": [
       "#11812"
     ]
+  },
+  "TidyBot": {
+    "last": "2026-12-27T08:45:28Z",
+    "found": 4,
+    "note": "scout round 1 (#11810, slot d): played as a player - desktop 1280x720 real keys (attract, clock-in, walk/grab, pause probe) + phone portrait 390x844 trusted CDP touch (rotate card, PLAY IN PORTRAIT, canvas tap, d-pad/TOSS/FIRE chips) + phone landscape 844x390 touch; zero pageerrors; Node win-proof on five seeds (three houses, clean). Found 4: landscape phones clipped the whole HUD + bottom row (stage had no height cap) - BUILT same session: stage width capped by shell height, tidycheck short-landscape gate red-then-green; OPEN: counter litter ghosts under the 78% HUD band (y=20 spawns), '?' printed in the controls but unbound (pause is Esc/Backquote only), portrait STYLE pill sits on the TOSS chip and swallows its taps.",
+    "issues": [
+      "#1143",
+      "#11810"
+    ]
   }
 }
