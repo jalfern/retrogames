@@ -582,11 +582,11 @@ for (const shape of [{ w: 760, h: 620, tag: 'desktop' }, { w: 390, h: 844, tag: 
     const txt1 = await bx.evaluate(() => document.body.innerText)
     r.check('#2671 A opens BUILD with the named rows and the YARD', /BUILD/.test(txt1) && /Granary/.test(txt1) && /Walls/.test(txt1) && /YARD/.test(txt1))
     // a locked row refuses honestly, by name
-    // #11679 note: at the 760x620 shape the chrome band's I·VICTORY button sits
-    // over the BUILD panel's Granary row — a pre-existing panel-stack overlap
-    // (README honest gap "Panels stack"; stash-proven identical on main, not
-    // this diff). The clicks are guarded so the suite reports those rows
-    // honestly instead of crashing and hiding every section after them.
+    // #11679 note: at the 760x620 shape the chrome band's I·VICTORY button used
+    // to sit over the BUILD panel's Granary row — fixed by #11705 (panels ride
+    // at z-[60], above the chrome stack, and are exclusive). The clicks stay
+    // guarded as defense, but the overlap they were guarding is gone: a failed
+    // click here is now a real regression, not the old known gap.
     const clickGranary = async () => { try { await bx.locator('button', { hasText: 'Granary' }).first().click({ timeout: 6000 }); return true } catch { return false } }
     await clickGranary()
     r.check('#2671 the locked Granary says which tech it needs', await hasText('REQUIRES POTTERY'))
