@@ -47,7 +47,7 @@ if (MUT) {
 }
 const ENG_PATH = MUT ? '../src/engine/.mutant-fighting.mjs' : '../src/engine/fighting.js'
 const e = await import(bust(ENG_PATH))
-const { ROSTER, BY_ID, LADDER, matchupLine } = await import(bust('../src/games/IronRing/fighters.js'))
+const { ROSTER, BY_ID, LADDER, matchupLine, endingLines } = await import(bust('../src/games/IronRing/fighters.js'))
 const { STAGES } = await import(bust('../src/games/IronRing/stages.js'))
 ok(ROSTER.length >= 6, `roster has ${ROSTER.length} distinct fighters`)
 ok(LADDER.length >= 6, 'arcade ladder has 6 opponents')
@@ -68,6 +68,20 @@ ok(matchupLine('no-such-fighter', 'vexa', 'win') === '', 'unknown fighter return
     ok(varied >= 12, `matchup lines are genuinely varied (${varied} specific lines differ from their _default, of ${total} entries)`)
 }
 ok(ROSTER.some((d) => Object.values(d.win).some((l) => l && l !== d.quote)), 'at least one win line differs from the legacy single quote (feature is live, not a rename)')
+
+// ---- #11731 gap 6: every fighter carries a three-beat ending for the champion screen ----
+{
+    let allThree = true
+    for (const d of ROSTER) {
+        const lines = endingLines(d.id)
+        if (lines.length !== 3 || lines.some((l) => !l.trim())) { allThree = false; break }
+    }
+    ok(allThree, `every roster slot carries exactly three non-empty ending beats (${ROSTER.length} fighters)`)
+    const kadeBeats = endingLines('kade')
+    ok(kadeBeats.length === 3 && kadeBeats.every((l) => typeof l === 'string'), 'endingLines returns the fighter beats as strings')
+    ok(new Set(ROSTER.flatMap((d) => endingLines(d.id))).size === ROSTER.length * 3, `ending beats are unique across the roster (${new Set(ROSTER.flatMap((d) => endingLines(d.id))).size} of ${ROSTER.length * 3})`)
+    ok(endingLines('no-such-fighter').length === 0, 'endingLines of an unknown fighter is empty (no crash)')
+}
 ok(STAGES.length === 3, `three stages defined (${STAGES.length})`)
 ok(STAGES.every((s) => Array.isArray(s.midground) && s.midground.length >= 3), 'every stage has a non-empty midground (>=3 props)')
 {
@@ -1340,6 +1354,22 @@ if (!MUT) {
     ok(st.screen === 'champion', `winning the final rung crowns the player (screen ${st.screen})`)
     ok(st.quote === matchupLine(st.champion, st.p2, 'win'), `champion screen shows the player's MATCHUP win line (${st.quote})`)
     ok(st.quote !== BY_ID[st.champion].quote, `the victory line is matchup-specific, not the legacy quote (${st.quote})`)
+
+    // ---- #11731 gap 6: the champion screen plays the fighter's ending sequence ----
+    {
+        const beats = endingLines(st.champion)
+        ok(beats.length === 3, `the champion carries a three-beat ending (${st.champion}: ${beats.length} beats)`)
+        ok(st.endingBeat === 0 && st.endingTotal === 3, `the sequence starts on beat 0 as the screen appears (beat ${st.endingBeat}/${st.endingTotal})`)
+        // beats advance on their own world-time clock (BEAT_TICKS = 150 ≈ 2.5 s)
+        await page.waitForFunction(() => window.__ironRingTest.state.endingBeat >= 1, null, { timeout: 8000 })
+        // any key skips to the final beat
+        await page.keyboard.press('KeyA')
+        await page.waitForFunction(() => window.__ironRingTest.state.endingBeat === window.__ironRingTest.state.endingTotal - 1, null, { timeout: 4000 })
+        // on the final beat the exit key returns the cabinet to attract
+        await page.keyboard.press('Enter')
+        await page.waitForFunction(() => window.__ironRingTest.state.screen === 'attract', null, { timeout: 4000 })
+        ok(true, 'the ending advances on its clock, a key skips to the final beat, and the next key returns to attract')
+    }
 
     // ---- #11721: compact-landscape HUD — the clock and the names stay visible ----
     // The pad pill and the collapsed chip band are DOM over the HUD canvas;
