@@ -278,35 +278,42 @@ async function judge() {
   const absScores = { before: {}, after: {} }
   let gaps = []
   const sheets = {} // hoisted: the gap call below reads the judging sheet from it
+  const sheetSha = {} // hoisted: #11925 — the gap call reads the pre-image shas too
   const callMeta = { calls: 0, secs: 0, promptTokens: 0, completionTokens: 0, errors: 0, cached: 0 }
   const note = (r) => { callMeta.calls++; callMeta.secs = +(callMeta.secs + r.secs).toFixed(1); callMeta.promptTokens += r.promptTokens || 0; callMeta.completionTokens += r.completionTokens || 0; if (r.error) callMeta.errors++ }
 
-  // #10490: the evidence-keyed judge-answer cache. The judge is non-deterministic
-  // at temp 0 (continuous batching), so a re-fire on unchanged evidence re-rolls
-  // the dice and rotates the blocking quality — #8853's ledger DETECTS the
-  // rotation (CRITIC-STUCK) but cannot remove its cause. This cache removes the
-  // cause: every judge call is keyed by the exact bytes it was given (the sheet
-  // images + the question + the quality + the run index + the leg), so a repeat
-  // fire with identical evidence gets the SAME answers back — the same majority,
-  // the same verdict, no re-roll. The gauge becomes a pure function of the
-  // evidence. A hit is not a judge call (no tokens, no seconds, counted in
-  // meta.cached); errors are never cached. A fire whose recording MOVED composes
-  // different bytes, misses, and is judged fresh — the cache and the ledger's
-  // materiality test agree on what "changed" is. Fail-open: no --store (or
+  // #10490 + #11925: the evidence-keyed judge-answer cache. The judge is
+  // non-deterministic at temp 0 (continuous batching), so a re-fire on
+  // unchanged evidence re-rolls the dice and rotates the blocking quality —
+  // #8853's ledger DETECTS the rotation (CRITIC-STUCK) but cannot remove its
+  // cause. This cache removes the cause. #11925 cured its first hole: the key
+  // rides the evidence — each sheet's HTML pre-image sha (buildSheet's
+  // htmlSha: frames + word + geometry, a pure function of the recording),
+  // NOT the screenshot bytes. Chrome's rasterization wanders across fires
+  // (~0.4% of tile pixels on byte-identical HTML, under the ledger's 1%
+  // materiality threshold), so a cache keyed on the rendered PNG missed on
+  // every fire hours apart — 49 calls, 0 hits, twice on 3c32a3a — while the
+  // gauge rotated [board] -> [park]. The HTML pre-image is stable exactly
+  // when the evidence is: same recording + same call shape -> same key ->
+  // the SAME answers back — the same majority, the same verdict, no re-roll.
+  // A fire whose recording MOVED composes different HTML, misses, and is
+  // judged fresh — the cache and the ledger's materiality test agree on what
+  // "changed" is. A hit is not a judge call (no tokens, no seconds, counted
+  // in meta.cached); errors are never cached. Fail-open: no --store (or
   // CRITIC_JUDGE_CACHE=0) -> judge fresh, exactly as before.
   const slug = arg('store', '')
   const storeRoot = process.env.FORGE_SQUAD_STORE || join(homedir(), 'Dev', 'forge-squads')
   const cache = judgeCacheEnabled(slug) ? makeJudgeCache(storeRoot, slug) : null
-  const cacheGet = (parts, meta) => {
+  const cacheGet = (parts, meta, evidence) => {
     if (!cache) return null
-    const hit = cache.get(judgeCacheKey(parts, meta))
+    const hit = cache.get(judgeCacheKey(parts, meta, evidence))
     if (!hit) return null
     callMeta.cached++
     return { text: hit.text, secs: 0, promptTokens: 0, completionTokens: 0, error: null, cached: true }
   }
-  const cacheSet = (parts, meta, res) => {
+  const cacheSet = (parts, meta, evidence, res) => {
     if (!cache || res.error || typeof res.text !== 'string' || !res.text) return
-    cache.set(judgeCacheKey(parts, meta), { text: res.text, secs: res.secs, promptTokens: res.promptTokens, completionTokens: res.completionTokens })
+    cache.set(judgeCacheKey(parts, meta, evidence), { text: res.text, secs: res.secs, promptTokens: res.promptTokens, completionTokens: res.completionTokens })
   }
 
   {
@@ -333,12 +340,15 @@ async function judge() {
   // sheet for the absolute leg (a stray NORTH on a single-sheet score would
   // re-import the pair framing #7554 buried). `sheets` is the hoisted map —
   // the gap call below (outside this guard) reads the judging sheet from it.
+  // `sheetSha` rides the #11925 evidence key: each sheet's HTML pre-image sha
+  // (the renderer's input, stable across fires) beside its rendered path.
   const jobs = []
   for (const cam of Object.keys(frames)) {
     for (const side of ['before', 'after']) {
       for (const word of ['NORTH', 'SOUTH', '']) {
+        const key = `${cam}|${side}|${word}`
         const out = join(sheetDir, `${cam}-${side}-${word || 'abs'}.png`)
-        jobs.push(buildSheet({ frames: frames[cam][side], word, out }).then((s) => { sheets[`${cam}|${side}|${word}`] = s.path }))
+        jobs.push(buildSheet({ frames: frames[cam][side], word, out }).then((s) => { sheets[key] = s.path; sheetSha[key] = s.htmlSha }))
       }
     }
   }
@@ -417,20 +427,28 @@ async function judge() {
         // every run (#9707: strict majority across the N swapped runs);
         // runs>2 keeps alternating, and each run informs the verdict.
         const [nPath, sPath] = r % 2 === 0 ? [sBeforeN, sAfterS] : [sAfterN, sBeforeS]
+        // #11925: the same sheets by KEY — the evidence array is parallel to
+        // the call's image parts (NORTH first, then SOUTH), each entry the
+        // sheet's HTML pre-image sha.
+        const [nKey, sKey] = r % 2 === 0 ? [`${cam}|before|NORTH`, `${cam}|after|SOUTH`] : [`${cam}|after|NORTH`, `${cam}|before|SOUTH`]
         const order = r % 2 === 0 ? ['before', 'after'] : ['after', 'before']
-        pairJobs.push({ q, r, order, nPath, sPath })
+        pairJobs.push({ q, r, order, nPath, sPath, nKey, sKey })
       }
     }
     const results = await pool(pairJobs, 3, async (j) => {
       const parts = pairCallParts({ nPath: j.nPath, sPath: j.sPath, quality: j.q.name })
-      // #10490: identical evidence -> identical answers. The run index keeps the
-      // swapped runs distinct (runs 0/2 share an order but are separate samples —
-      // collapsing them would weaken the #9707 majority to a 2-group agreement).
-      const hit = cacheGet(parts, { quality: j.q.key, run: j.r, leg: 'pair' })
+      // #10490/#11925: identical evidence -> identical answers, keyed on the
+      // HTML pre-images (the renderer's input), not the screenshot bytes —
+      // Chrome's rasterization wanders across fires and must not move the
+      // gauge. The run index keeps the swapped runs distinct (runs 0/2 share
+      // an order but are separate samples — collapsing them would weaken the
+      // #9707 majority to a 2-group agreement).
+      const evidence = [sheetSha[j.nKey], sheetSha[j.sKey]]
+      const hit = cacheGet(parts, { quality: j.q.key, run: j.r, leg: 'pair' }, evidence)
       if (hit) return { ...j, ...hit, answer: parseVerdict(hit.text) }
       const res = await judgeCall({ ep, parts })
       note(res)
-      cacheSet(parts, { quality: j.q.key, run: j.r, leg: 'pair' }, res)
+      cacheSet(parts, { quality: j.q.key, run: j.r, leg: 'pair' }, evidence, res)
       return { ...j, ...res, answer: parseVerdict(res.text) }
     })
     for (const q of quals) {
@@ -449,7 +467,7 @@ async function judge() {
   const absJobs = []
   for (const q of quals) {
     for (const side of ['before', 'after']) {
-      absJobs.push({ q, side, path: sheets[`${q.camera}|${side}|`] })
+      absJobs.push({ q, side, key: `${q.camera}|${side}|`, path: sheets[`${q.camera}|${side}|`] })
     }
   }
   const absResults = await pool(absJobs, 3, async (j) => {
@@ -457,11 +475,14 @@ async function judge() {
       { type: 'image_url', image_url: { url: `data:image/png;base64,${readB64(j.path)}` } },
       { type: 'text', text: absoluteQuestion(j.q.name) },
     ]
-    const hit = cacheGet(parts, { quality: j.q.key, side: j.side, leg: 'abs' })
+    // #11925: the evidence is the sheet's HTML pre-image sha, not the rendered
+    // bytes — the same recording replays the same score whatever Chrome made.
+    const evidence = [sheetSha[j.key]]
+    const hit = cacheGet(parts, { quality: j.q.key, side: j.side, leg: 'abs' }, evidence)
     if (hit) return { ...j, ...hit, score: parseScore(hit.text) }
     const res = await judgeCall({ ep, parts, maxTokens: 600 })
     note(res)
-    cacheSet(parts, { quality: j.q.key, side: j.side, leg: 'abs' }, res)
+    cacheSet(parts, { quality: j.q.key, side: j.side, leg: 'abs' }, evidence, res)
     return { ...j, ...res, score: parseScore(res.text) }
   })
   for (const r of absResults) {
@@ -517,9 +538,13 @@ async function judge() {
         ...refSheets.map((f) => ({ type: 'image_url', image_url: { url: `data:image/png;base64,${readB64(f)}` } })),
         { type: 'text', text: 'Same run, ours and the reference sheets. Name the three biggest gaps between ours and the reference, biggest first. For each gap one line: what you see in ours, what you see in the reference, and the burned-in time (m:ss.cc) where it shows. Score how good it is, never how alike it looks.' },
       ]
-      const hit = cacheGet(parts, { leg: 'gaps' })
+      // #11925: evidence parallel to the image parts — ours by its HTML
+      // pre-image sha (renderer-independent), the frozen reference sheets by
+      // their own bytes (stable inputs: studio-infra composes them once).
+      const evidence = [sheetSha[`judging|after|`], ...refSheets.map((f) => createHash('sha256').update(readFileSync(f)).digest('hex'))]
+      const hit = cacheGet(parts, { leg: 'gaps' }, evidence)
       const res = hit || await judgeCall({ ep, parts, maxTokens: 500 })
-      if (!hit) { note(res); cacheSet(parts, { leg: 'gaps' }, res) }
+      if (!hit) { note(res); cacheSet(parts, { leg: 'gaps' }, evidence, res) }
       gaps = (res.text || '').split('\n').map((l) => l.trim()).filter((l) => /^\d+[.)]/.test(l)).slice(0, 3)
       if (!gaps.length && res.text) gaps = [res.text.split('\n').slice(0, 3).join(' ')]
     }
@@ -535,7 +560,10 @@ async function judge() {
   // #10490: a fire that reused cached answers says so IN the verdict — the
   // record and the PR comment both carry it, so Jon reads what the gauge did
   // without digging the meta. Same principle as #8294: the verdict states it.
-  if (callMeta.cached > 0) body += `\n\nnote: ${callMeta.cached} judge answers were reused from the evidence cache (#10490) — this fire's sheets are byte-identical to a prior fire's, so the verdict is that fire's, not a re-roll. The gauge does not rotate on unchanged evidence; a fire whose recording MOVED misses the cache and is judged fresh.`
+  // #11925: the note names the evidence (recordings + call shape, keyed on
+  // each sheet's HTML pre-image) — not "byte-identical sheets", which the
+  // renderer's rasterization wander makes a lie hours apart.
+  if (callMeta.cached > 0) body += `\n\nnote: ${callMeta.cached} judge answers were reused from the evidence cache (#10490/#11925) — the evidence is identical to a prior fire's (the recordings and the call shape; the key rides each sheet's HTML pre-image, not Chrome's render of it), so the verdict is that fire's, not a re-roll. The gauge does not rotate on unchanged evidence; a fire whose recording MOVED misses the cache and is judged fresh.`
 
   // #7995 item 5: the store record is filed FIRST and hashed, and the marker
   // carries the record's path + sha256 — the gate re-reads the file under

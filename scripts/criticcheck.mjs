@@ -583,6 +583,28 @@ function sectionA() {
     ok(k1 !== judgeCacheKey(moved, meta), 'a moved sheet (different bytes) -> a different key - the cache misses and the fire judges fresh')
     ok(judgeCacheKey([], {}) === judgeCacheKey([], {}), 'an empty call still keys deterministically')
 
+    // #11925: the key rides the EVIDENCE (each sheet's HTML pre-image sha —
+    // the renderer's input), not the screenshot bytes (its output). Chrome's
+    // rasterization wanders across fires (~0.4% of tile pixels on
+    // byte-identical HTML, under the ledger's 1% materiality threshold), so
+    // the byte-keyed cache missed on every fire hours apart — 49 calls, 0
+    // hits, twice on 3c32a3a — while the gauge rotated [board] -> [park].
+    // Same evidence + jittered render -> the SAME key; moved evidence -> a
+    // different key; no evidence -> the legacy byte rule, unchanged.
+    const evA = ['a'.repeat(64), 'b'.repeat(64)]
+    const kEv = judgeCacheKey(parts, meta, evA)
+    const jittered = [
+      { type: 'image_url', image_url: { url: 'data:image/png;base64,ZZZZ' } },
+      { type: 'image_url', image_url: { url: 'data:image/png;base64,YYYY' } },
+      parts[2],
+    ]
+    ok(kEv === judgeCacheKey(jittered, meta, evA), 'renderer jitter (different sheet bytes, same evidence) -> the SAME key — the cache replays, the gauge does not rotate (#11925)')
+    ok(kEv !== judgeCacheKey(parts, meta, ['a'.repeat(64), 'c'.repeat(64)]), 'a moved recording (different evidence) -> a different key — the fire judges fresh (#11925)')
+    ok(kEv !== judgeCacheKey(parts, meta, ['a'.repeat(64)]), 'a short evidence array falls back to bytes for the rest — fail-open, never a silent collision (#11925)')
+    ok(kEv !== judgeCacheKey(parts, meta, [null, 'b'.repeat(64)]), 'a missing evidence entry falls back to that image\'s bytes — fail-open to the legacy rule (#11925)')
+    ok(kEv !== judgeCacheKey(jittered, meta), 'evidence-less keying still rides the bytes — the legacy rule is unchanged for callers that pass no evidence (#11925)')
+    ok(kEv !== k1 && kEv !== judgeCacheKey(parts, { ...meta, run: 1 }, evA), 'the evidence key is its own space — no collision with the byte key or across run indexes (#11925)')
+
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'criticcheck-judgecache-'))
     const cache = makeJudgeCache(root, 'grind-city')
     ok(cache.dir === path.join(root, 'grind-city', 'judge-cache'), 'the cache lives under <store>/<slug>/judge-cache/')
@@ -609,6 +631,25 @@ function sectionA() {
       if (saved == null) delete process.env.CRITIC_JUDGE_CACHE
       else process.env.CRITIC_JUDGE_CACHE = saved
     }
+  }
+  // #11925: the wiring pins. The unit tests above prove the KEY semantics, and
+  // section D's two-fire reuse cannot prove the WIRING: its two fires run
+  // seconds apart, Chrome renders identically inside that window, so a
+  // byte-keyed cache hits there by luck — that is exactly how the bug lived
+  // (the real re-fires are hours apart and the renderer wanders ~0.4% of tile
+  // pixels over byte-identical HTML). These exact-string pins prove the judge
+  // passes each sheet's HTML pre-image sha as the evidence: strip the wiring
+  // and these go red while section D stays green.
+  {
+    const judgeSrc = fs.readFileSync(path.join(SRC, 'scripts', 'critic.mjs'), 'utf8')
+    const libSrc = fs.readFileSync(path.join(SRC, 'scripts', 'lib', 'critic.mjs'), 'utf8')
+    ok(/sheetSha\[key\] = s\.htmlSha/.test(judgeSrc), 'the composition captures each sheet\'s HTML pre-image sha beside its path (#11925)')
+    ok(/const evidence = \[sheetSha\[j\.nKey\], sheetSha\[j\.sKey\]\]/.test(judgeSrc), 'the pair leg keys on both sheets\' pre-images, parallel to the call\'s image parts (#11925)')
+    ok(/cacheGet\(parts, \{ quality: j\.q\.key, run: j\.r, leg: \'pair\' \}, evidence\)/.test(judgeSrc)
+      && /cacheSet\(parts, \{ quality: j\.q\.key, run: j\.r, leg: \'pair\' \}, evidence, res\)/.test(judgeSrc), 'the pair leg passes the evidence through BOTH cache doors (#11925)')
+    ok(/const evidence = \[sheetSha\[j\.key\]\]/.test(judgeSrc), 'the abs leg keys on the sheet\'s pre-image (#11925)')
+    ok(/const evidence = \[sheetSha\[`judging\|after\|`\], \.\.\.refSheets\.map/.test(judgeSrc), 'the gaps leg keys on ours\' pre-image + the frozen reference sheets\' bytes (#11925)')
+    ok(/htmlSha = createHash\('sha256'\)\.update\(htmlBytes\)/.test(libSrc) && /return \{ path: out, w: sheetW, h: sheetH, htmlSha \}/.test(libSrc), 'buildSheet returns the pre-image sha of the exact bytes it wrote (#11925)')
   }
 }
 
@@ -1405,13 +1446,18 @@ async function sectionD() {
     const r5 = await judgeRun('v5.json', ['--strictness', 'medium', '--run', 'flip'])
     ok(r5.status === 2 && /re-record with --runs flip/.test(r5.stderr || ''), 'a manual --run the recording does not carry dies with the fix named (#7995)')
 
-    // 5b. #10490: a repeat fire on UNCHANGED evidence renders the SAME verdict
-    //     from the evidence cache — zero new judge calls. This is the whole
-    //     point of the cache: the judge is non-deterministic at temp 0, so
-    //     without it a re-fire re-rolls the dice and rotates the blocking
+    // 5b. #10490 + #11925: a repeat fire on UNCHANGED evidence renders the
+    //     SAME verdict from the evidence cache — zero new judge calls. This is
+    //     the whole point of the cache: the judge is non-deterministic at temp
+    //     0, so without it a re-fire re-rolls the dice and rotates the blocking
     //     quality (the 2026-12-23 d828743 fires: byte-identical sheets,
-    //     [momentum] -> [look]). With it the gauge is a pure function of the
-    //     evidence: identical bytes in, identical verdict out, no re-roll.
+    //     [momentum] -> [look]; the 2026-12-27 3c32a3a fires hours apart:
+    //     Chrome's rasterization wandered ~0.4% over byte-identical HTML, the
+    //     byte-keyed cache missed on all 49 calls twice, [board] -> [park]).
+    //     #11925 keys on each sheet's HTML pre-image — the renderer's input,
+    //     a pure function of the recording — so the gauge is a pure function
+    //     of the EVIDENCE: identical recordings in, identical verdict out, no
+    //     re-roll, whatever Chrome made of the sheets.
     writeIssue('rail')
     const rA = await judgeRun('vA.json', ['--strictness', 'medium', '--reference', refDir, '--pr', '4242', '--store', 'grind-city'])
     const vA = readRec('vA.json')
@@ -1419,7 +1465,7 @@ async function sectionD() {
     const rB = await judgeRun('vB.json', ['--strictness', 'medium', '--reference', refDir, '--pr', '4242', '--store', 'grind-city'])
     const vB = readRec('vB.json')
     ok(!!vA && rA.status === 0, `the first fire renders (exit ${rA.status}) — baseline for the reuse proof${vA ? '' : ` [stderr: ${(rA.stderr || '').split('\n').filter(Boolean).slice(-6).join(' | ').slice(0, 500)}]`}`)
-    ok(!!vB && vB.verdict === vA.verdict && vB.target === vA.target, 'the repeat fire on identical evidence renders the SAME verdict — no rotation (#10490)')
+    ok(!!vB && vB.verdict === vA.verdict && vB.target === vA.target, 'the repeat fire on identical evidence renders the SAME verdict — no rotation (#10490/#11925)')
     ok(!!vB && vB.meta && vB.meta.cached > 0, `the repeat fire's answers came from the cache (meta.cached=${vB && vB.meta ? vB.meta.cached : '?'}) — the judgment is the prior fire's, earned then and reused now`)
     ok(mock.state.calls === callsAfterA, `the repeat fire spent ZERO judge calls (${mock.state.calls} before, ${mock.state.calls} after) — a cache hit is not a call`)
     ok(!!vB && /judge answers were reused from the evidence cache/.test(vB.body || ''), 'the verdict SAYS the answers were reused — Jon reads what the gauge did (#10490)')
