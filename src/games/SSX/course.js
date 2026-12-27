@@ -71,7 +71,9 @@ const SPINES = [
         chutes: [{ f0: 0.45, f1: 0.53, x: 0.85, w: 0.5 }, { f0: 0.76, f1: 0.84, x: -0.8, w: 0.5 }],
         // f = fraction of the run, x = lateral fraction of the piste
         kickers: [
-            { f: 0.12, x: -0.25, power: 2.6, w: 0.22 },
+            // #11945: the opening band's first launch rides the fall line —
+            // same lip and center, core widened so x=0 sits at full lift
+            { f: 0.12, x: -0.25, power: 2.6, w: 0.42 },
             { f: 0.185, x: 0.30, power: 3.2, w: 0.24 },
             { f: 0.40, x: -0.15, power: 2.4, w: 0.22 },
             { f: 0.49, x: 0.10, power: 3.6, w: 0.26 },
@@ -227,7 +229,8 @@ const SPINES = [
         gaps: [{ f: 0.36, w: 6, power: 4.2 }],
         chutes: [{ f0: 0.50, f1: 0.58, x: -0.85, w: 0.5 }, { f0: 0.78, f1: 0.85, x: 0.8, w: 0.5 }],
         kickers: [
-            { f: 0.14, x: -0.30, power: 2.6, w: 0.24 },
+            // #11945: opening launch on the fall line (same lip/center, wider core)
+            { f: 0.14, x: -0.30, power: 2.6, w: 0.52 },
             { f: 0.28, x: 0.25, power: 2.8, w: 0.24 },
             { f: 0.44, x: -0.20, power: 2.4, w: 0.22 },
             { f: 0.58, x: 0.30, power: 3.0, w: 0.26 },
@@ -276,7 +279,8 @@ const SPINES = [
         gaps: [{ f: 0.50, w: 5, power: 3.4 }],
         chutes: [{ f0: 0.20, f1: 0.26, x: 0.85, w: 0.45 }, { f0: 0.64, f1: 0.70, x: -0.85, w: 0.45 }],
         kickers: [
-            { f: 0.16, x: -0.30, power: 2.2, w: 0.20 },
+            // #11945: opening launch on the fall line (same lip/center, wider core)
+            { f: 0.16, x: -0.30, power: 2.2, w: 0.52 },
             { f: 0.30, x: 0.28, power: 2.4, w: 0.20 },
             { f: 0.38, x: -0.25, power: 2.2, w: 0.20 },
             { f: 0.58, x: 0.30, power: 2.6, w: 0.22 },
