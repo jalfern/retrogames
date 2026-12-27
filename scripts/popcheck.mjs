@@ -1437,6 +1437,15 @@ const FLASK_KINDS = () => ({ r: 1, '+': 1, b: 1, f: 1, u: 1 })
         && idxSrc.includes('MOVE') && idxSrc.includes('JUMP') && idxSrc.includes('STRIKE'))
     ok('F4: a guard engaging reminds you how to fight',
         idxSrc.includes('UP BLOCK') && /g\.guards\.some\(\(q\) => !q\.dead && q\.engaged\)/.test(idxSrc))
+    // #11710 scout: on glass the strips name the pad's faces, not keys the
+    // device does not have; desktop keeps the key names.
+    ok('F4: on glass the strips speak the pad, not the keys',
+        idxSrc.includes('ontouchstart')
+        && idxSrc.includes('STICK MOVE') && idxSrc.includes('STICK SHIMMY')
+        && idxSrc.includes('✋ GRAB') && idxSrc.includes('↑ BLOCK'))
+    ok('F4: the phone jump face carries the verb, not FIRE',
+        readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'config', 'games.js'), 'utf8')
+            .includes("aLabel: 'JUMP'"))
 
     // 5: the plate dips/flashes while stood on; the gate latches when it starts
     // closing behind you, with its own voice.

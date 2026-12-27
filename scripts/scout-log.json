@@ -664,5 +664,13 @@
     "issues": [
       "#11662"
     ]
+  },
+  "PrinceOfPersia": {
+    "last": "2026-12-27T02:52:00Z",
+    "found": 2,
+    "note": "scout (SCOUT PRINCE OF PERSIA round 39, #11710, slot b): played as a player - desktop 1280x720 real keys (attract self-plays under the title; Space starts the hour; walk, run-jump, sword pickup, the raise-button gate race and the chomper column; exit plate opens the door) and a DEV-skipped honest duel on L3 THE CHECKPOINT where the guard red wind-up line reads clean and the blade ends the hour under SLAIN BY THE SWORD / THE HOUR KEEPS RUNNING; phone 390x844 trusted CDP touch (tap-to-start, fixed-stick drag wakes the ghosted stick and walks the prince, face buttons present); zero pageerrors on every leg. Found 2, built both same session: (1) the in-canvas control strips name keys on every device - on glass a phone player is told SPACE / X / SHIFT / arrows which do not exist there, while the verbs live on the stick and the ✋ ⚔ faces; the three strips (opening, hang, duel) now speak the pad on touch devices and keep the key names on desktop; (2) the A face dispatches Space - the jump - but the pad entry never declared aLabel, so faceLayout defaulted it to FIRE with the flame: the #9893/#10371/#11418 verb-lie class, now aLabel: JUMP (glyph already in padGlyphs). popcheck F4 pins both. Ruled out by play: the stick is alive under a real drag (a touch at the base centre is a zero vector - the probe own fault, same as Ex round 1); the death card, duel telegraph and hourglass HUD read clean; the ghosted stick until first touch is the #7239 idle-ghost shell law, not this game.",
+    "issues": [
+      "#11710"
+    ]
   }
 }
