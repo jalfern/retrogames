@@ -19,6 +19,11 @@ toward the deep galleries.
   warm tone — and walls whose bed, wobble and lit chips hash once per joint,
   so a chamber reads as cut rock, never a punched hole or a dashed border
   (#11910). One warm hue family; the dirt/cave contrast stays absolute.
+- **The stone's side:** a boulder is mass, not a pearl — flat facet planes
+  lit from the shaft, a heavy dark rim low on the body, hash-placed grain and
+  a stepped facet seam (one hash per cell, so no two stones wear the same
+  cut). White stone with weight on the masonry field; never a glossy sphere
+  with a specular dot (#11910).
 - **What it must not look like:** DIG DUG (a flat speckled brown field — here
   every block wears its own bed and lip, so the field reads as masonry, not
   wallpaper) and CENTIPEDE (neon-on-black glow — here the only glow is the

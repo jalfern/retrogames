@@ -726,18 +726,47 @@ const DashGame = () => {
                         const cx = px + 8, cy = py + 8
                         const below = y + 1 < H ? gs.grid[(y + 1) * W + x] : STEEL
                         if (below !== EMPTY && below !== FIRE) {
-                            ctx.fillStyle = 'rgba(10,5,2,0.35)'
-                            ctx.beginPath(); ctx.ellipse(cx, py + 14, 6, 2.5, 0, 0, Math.PI * 2); ctx.fill()
+                            ctx.fillStyle = 'rgba(10,5,2,0.42)'
+                            ctx.beginPath(); ctx.ellipse(cx, py + 14.5, 6.5, 2.5, 0, 0, Math.PI * 2); ctx.fill()
                         }
-                        ctx.fillStyle = '#8a949b'; ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI * 2); ctx.fill()
-                        ctx.fillStyle = '#c6cfd5'; ctx.beginPath(); ctx.arc(cx - 0.5, cy - 0.5, 6, 0, Math.PI * 2); ctx.fill()
-                        ctx.fillStyle = '#e9eef1'; ctx.beginPath(); ctx.arc(cx - 2, cy - 2, 3.5, 0, Math.PI * 2); ctx.fill()
-                        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(cx - 2.5, cy - 2.5, 1.5, 0, Math.PI * 2); ctx.fill()
-                        const cv = Math.floor(speck(x, y) * 3)
+                        // #11910 gap 3: mass, not a pearl. The concentric rings +
+                        // white specular read as a glossy golf ball sitting on the
+                        // masonry field; the stone now wears the cave's own cut
+                        // language — flat facet planes lit from the shaft (upper-
+                        // left), a heavy dark rim low on the body, hash-placed
+                        // grain, and a stepped facet seam instead of floating crack
+                        // dashes. One hash per cell (jh) splits every seam, so no
+                        // two boulders wear the same cut. Renderer only: sim, crush
+                        // rules and levels untouched; the asleep Boulder Man stays
+                        // byte-identical to a boulder and the wake tell is unchanged.
+                        const s1 = jh(x, y), s2 = jh(x + 31, y + 17)
+                        ctx.save()
+                        ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI * 2); ctx.clip()
+                        ctx.fillStyle = '#8a949b'; ctx.fillRect(px, py, TS, TS)
+                        ctx.fillStyle = '#c6cfd5'
+                        ctx.beginPath()
+                        ctx.moveTo(px - 1, py - 1)
+                        ctx.lineTo(px + 10 + ((s1 * 3) | 0), py - 1)
+                        ctx.lineTo(px + 5 + ((s2 * 4) | 0), py + TS + 1)
+                        ctx.lineTo(px - 1, py + TS + 1)
+                        ctx.closePath(); ctx.fill()
+                        ctx.fillStyle = '#e9eef1'
+                        ctx.beginPath()
+                        ctx.moveTo(px - 1, py - 1)
+                        ctx.lineTo(px + 5 + ((s2 * 3) | 0), py - 1)
+                        ctx.lineTo(px + 1 + ((s1 * 2) | 0), py + 6 + ((s2 * 3) | 0))
+                        ctx.lineTo(px - 1, py + 8)
+                        ctx.closePath(); ctx.fill()
+                        ctx.fillStyle = '#5a646c'; ctx.fillRect(px - 1, py + 12, TS + 2, 4)
+                        ctx.fillStyle = '#78848c'
+                        ctx.fillRect(px + 2 + ((s1 * 9) | 0), py + 4 + ((s2 * 7) | 0), 1, 1)
+                        ctx.fillRect(px + 6 + ((s2 * 8) | 0), py + 8 + ((s1 * 5) | 0), 1, 1)
+                        // the body plane's edge, stepped 1px so the pixel language
+                        // stays crisp — stone structure, not a face
                         ctx.fillStyle = '#2f363c'
-                        if (cv === 0) { ctx.fillRect(cx + 1, cy, 4, 1); ctx.fillRect(cx + 4, cy + 1, 1, 3) }
-                        else if (cv === 1) { ctx.fillRect(cx - 5, cy + 2, 3, 1); ctx.fillRect(cx - 3, cy + 1, 1, 2); ctx.fillRect(cx + 1, cy + 4, 3, 1) }
-                        else { ctx.fillRect(cx - 1, cy + 1, 1, 4); ctx.fillRect(cx, cy + 4, 3, 1) }
+                        const ex0 = px + 10 + ((s1 * 3) | 0), ex1 = px + 5 + ((s2 * 4) | 0)
+                        for (let r = 0; r < TS; r++) ctx.fillRect(Math.round(ex0 + ((ex1 - ex0) * r) / TS), py + r, 1, 1)
+                        ctx.restore()
                         // #9433: the wake tell — asleep he is a boulder; awake,
                         // two dark sockets with a white glint, leaning a pixel
                         // on the man's own 4-tick cadence so he breathes instead
