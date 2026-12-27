@@ -1685,6 +1685,23 @@ export function drawGate (ctx) {
     ctx.fillRect(2027, 121, 4, 4)
 }
 
+// #12015 scout round 1: the eliminated seat was silent — a spent pool turned
+// the human's soldier into a memory while the CPU wingman played the run on
+// (the cabinet's own law ends the run only when BOTH seats are down, so the
+// run CAN continue without the human). This is the notice's truth: a pure
+// read of the seat states, painted by drawHud (the OUT chip) and the shell
+// (the one-shot banner). Presentation outside the referee: zero gs.r,
+// nothing enters stateHash (#1142).
+export function outNotice (gs) {
+    if (!gs.p.out) return null
+    return {
+        tag: 'OUT',
+        banner: gs.p2.human && !gs.p2.out
+            ? 'SEAT 1 OUT — P2 CARRIES THE RUN'
+            : 'YOUR SEAT IS OUT — THE WINGMAN CARRIES THE RUN',
+    }
+}
+
 export function drawHud (ctx, gs, hiscore, fx = null, live = false) {
     ctx.textBaseline = 'top'
     ctx.font = 'bold 8px "Courier New", monospace'
@@ -1734,6 +1751,18 @@ export function drawHud (ctx, gs, hiscore, fx = null, live = false) {
         ctx.font = 'bold 10px "Courier New", monospace'
         ctx.fillText(`x${gs.lives}`, 150, 11)
         ctx.font = 'bold 8px "Courier New", monospace'
+    }
+    // #12015: a spent pool leaves the heads row empty exactly when the seat
+    // that owned it is gone — the OUT chip takes the slot, hot-red in the
+    // LIVE-plate idiom, so the blank row reads as a fact and not a glitch.
+    if (outNotice(gs)) {
+        ctx.fillStyle = 'rgba(26,8,8,0.92)'
+        ctx.fillRect(150, 11, 30, 10)
+        ctx.strokeStyle = '#ff5a4f'
+        ctx.lineWidth = 1
+        ctx.strokeRect(150.5, 11.5, 29, 9)
+        ctx.fillStyle = '#ff5a4f'
+        ctx.fillText('OUT', 154, 12)
     }
     const wnames = { rifle: 'RIFLE', spread: 'SPREAD', machine: 'MGUN', fire: 'FIRE', laser: 'LASER' }
     const wcols = { rifle: C.ink, spread: C.capsuleLit, machine: '#7fb2ff', fire: '#ff6a2a', laser: '#ff4ad4' }

@@ -18,7 +18,7 @@ import { askVoiceConsent, acquireListenBadge } from '../../utils/voiceCapture'
 import { startSpeechListen, speechSupported } from '../../utils/speechListen'
 import { W, H, CFG, PLATFORMS, FALLS_LEDGES, makeGame, step, autopilot, stateHash, warpFalls, warpBoss, dropIn, releaseSeat, vineTheta, vineTip, loopK, arcadeLoop, LOOP_FX, loopVoice, bedFor, liftStep, applyCall, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, contPhase, contBeat, hallAdd, hallRead, whoOk, namePhase, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_HOLD, BOARD_HOLD } from './sim.js'
 import { parseCall, intentKey, intentLabel } from './voicecalls.js'
-import { drawBackground, drawFringe, drawGround, drawPlatform, drawPlayer, drawSoldier, drawTurret, drawBarrel, drawCapsule, drawCarrier, drawGunship, drawBullet, drawGrenade, drawSniper, drawGate, drawDepot, drawHud, drawCanyon, drawLedge, drawWater, drawGateStructure, drawDeathTumble, drawFireball, drawRappel, drawHeli, drawVine, drawLoopBanner, drawScorePop, drawHall, drawBarrier, drawNameAsk, POP_T, seatTagState } from './art.js'
+import { drawBackground, drawFringe, drawGround, drawPlatform, drawPlayer, drawSoldier, drawTurret, drawBarrel, drawCapsule, drawCarrier, drawGunship, drawBullet, drawGrenade, drawSniper, drawGate, drawDepot, drawHud, drawCanyon, drawLedge, drawWater, drawGateStructure, drawDeathTumble, drawFireball, drawRappel, drawHeli, drawVine, drawLoopBanner, drawScorePop, drawHall, drawBarrier, drawNameAsk, POP_T, seatTagState, outNotice } from './art.js'
 
 const SIM_MS = 1000 / 60
 
@@ -173,6 +173,9 @@ const sfx = {
     },
     pdown: () => audioController.playSweep(300, 90, 0.3, 'square', 0.07),
     p2down: () => audioController.playSweep(240, 70, 0.3, 'sawtooth', 0.07),
+    // #12015 the seat notice: two low falling notes — the seat is gone and
+    // the run now belongs to the wingman. It rides the elimination tick.
+    out: () => { [220, 165].forEach((f, i) => setTimeout(() => audioController.playTone(f, 0.12, 'square', 0.05), i * 90)) },
     // stage clear: a 4-note call answered by a bass line (ART.md bar 4 — the
     // original's fanfare is a call-and-response, not a plain triad)
     clear: () => {
@@ -354,6 +357,9 @@ export default function ContraGame () {
         // #2902 loop-presentation state (shell-only, never sim truth): the
         // banner clock, and the attract demo's one taught pass at loop 2.
         let loopFx = null
+        let outSeen = false   // #12015 the seat notice is owed once per run
+        let outFx = null
+        let outPending = null
         let demoLoop = 0, demoUntil = 0
         // #3018 the attract teaches the radio: one scripted demo shout lands
         // ~10 s into the jungle — the wingman obeys (the sim's own order law),
@@ -382,6 +388,7 @@ export default function ContraGame () {
         // score crosses the mark. Presentation only: gold plate + heads-row flash.
         let extFx = null
         const EXT_FX = 150
+        const OUT_FX = 150   // #12015 the seat notice fades on the same world clock
         const K_GLYPH = { up: '↑', down: '↓', left: '←', right: '→', b: 'B', a: 'A' }
         const konamiToken = (code) => (
             code === 'ArrowUp' ? 'up'
@@ -555,6 +562,7 @@ export default function ContraGame () {
             demoHold = 0
             loopFx = null; demoLoop = 0   // #2902: a fresh run starts at loop 1 — no banner owed
             extFx = null                  // #3041: a fresh run owes no extend salute
+            outSeen = false; outFx = null; outPending = null   // #12015: a fresh run owes no seat notice
             // #1712: a new take starts quiet — no phantom claims carried on keys
             // still held from the last run; the banked pad matches the fresh sim.
             keys2.l = keys2.r = keys2.u = keys2.d = keys2.j = keys2.f = false
@@ -1006,6 +1014,26 @@ export default function ContraGame () {
                 ctx.fillText(ktxt, 192 - kw / 2 + 8, 61)
                 ctx.restore()
             }
+            // #12015 the seat notice rides the salute band (58..74) — the one
+            // time the cabinet tells you the seat is gone and the wingman
+            // carries the run; guarded off the LOOP banner and the other
+            // salutes so three messages never stack in one band.
+            if (screen === 'play' && outFx && !loopFx && !kFx && !extFx) {
+                const fade = Math.max(0, Math.min(1, (OUT_FX - outFx.t) / 30))
+                ctx.save()
+                ctx.globalAlpha = fade
+                ctx.font = 'bold 10px "Courier New", monospace'
+                const ow = ctx.measureText(outFx.text).width + 16
+                ctx.fillStyle = 'rgba(6,10,4,0.85)'
+                ctx.fillRect(192 - ow / 2, 58, ow, 16)
+                ctx.strokeStyle = '#ff5a4f'
+                ctx.lineWidth = 1
+                ctx.strokeRect(192 - ow / 2 + 0.5, 58.5, ow - 1, 15)
+                ctx.textBaseline = 'top'
+                ctx.fillStyle = '#ffb3ab'
+                ctx.fillText(outFx.text, 192 - ow / 2 + 8, 62)
+                ctx.restore()
+            }
             // #3018 the demo banner rides the same 146..160 band — the LOOP
             // banner (80..144) never stacks on it (latched through that pass).
             if (screen === 'attract' && demoCallFx && !loopFx && !demoLoop) paintCallBanner(demoCallFx, DEMO_CALL_FX)
@@ -1163,6 +1191,12 @@ export default function ContraGame () {
                             else stepSim(harnessAuto ? autopilot(gs) : simPad())   // #3064 the harness can hand the seat to the honest brain
                             // #3037: the armed-run salute fades on world ticks
                             if (kFx) { kFx.t += 1; if (kFx.t >= K_FX) kFx = null }
+                            // #12015: the seat notice — one per run, armed the
+                            // tick the seat goes out and held until the salute
+                            // band is free (the Konami/extend salutes own it first).
+                            if (screen === 'play' && !gs.end && gs.p.out && !outSeen) { outSeen = true; outPending = outNotice(gs).banner }
+                            if (outPending && !loopFx && !kFx && !extFx) { outFx = { t: 0, text: outPending }; outPending = null; sfx.out() }
+                            if (outFx) { outFx.t += 1; if (outFx.t >= OUT_FX) outFx = null }
                             // #3041: the extend salute fades on world ticks too
                             if (extFx) { extFx.t += 1; if (extFx.t >= EXT_FX) extFx = null }
                         } else if (screen === 'attract') {
@@ -1400,6 +1434,7 @@ export default function ContraGame () {
                 seat2.length = 0
                 callFx = null
                 naming = null; boardHold = 0; signT.clear(); setSignUI(false)   // #3066 the ceremony is per-run; a harness reset starts with nothing owed
+                outSeen = false; outFx = null; outPending = null   // #12015 the notice is per-run
                 screen = 'play'
                 setMode('play')
             },
@@ -1509,6 +1544,7 @@ export default function ContraGame () {
                     bcap: gs.bcap ? { x: +gs.bcap.x.toFixed(1), y: gs.bcap.y } : null,   // #3060 so is the drift
                     barrFx: { ...barrFx },   // #3060 takes and absorbs, counted off the event stream
                     konami: { prog: kProg, fx: kFx ? { t: kFx.t } : null },   // #3037 the code typing is observable
+                    out: { p: gs.p.out, p2: gs.p2.out, fx: outFx ? { t: outFx.t, text: outFx.text } : null, pending: outPending },   // #12015 the seat notice is observable
                     cont: { left: contLeft, t: overT, armed: armedRun, phase: contPhase(overT).phase, digit: contPhase(overT).digit, beats: { ...contBeats } },   // #3042 the purse and the count are observable; #3045 so is the ceremony
                     msg: MESSAGES[Math.floor(gs.tick / 150) % MESSAGES.length],
                     touch: TOUCH,   // #2971: the touch-aware copy is observable
