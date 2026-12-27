@@ -594,6 +594,14 @@
       "#11514"
     ]
   },
+  "PrinceOfPersia": {
+    "last": "2026-12-27T08:41:16Z",
+    "found": 1,
+    "note": "scout (SCOUT PRINCE OF PERSIA round 40, #11802, slot b): played as a player - desktop 1280x720 honest L1 clear on real keys (B-gate race, the 1.6s dash past G+D, chomper crossing, plate, stairs to clear and L2), L2 triage on the __popTest probe (spawn tile, guard patrol and aggro range, pot re-arm on reload, the dying branch), and the phone leg at 390x844 on trusted CDP touch (tap-to-start, stick drag to a run at vx 2.6, JUMP held to airborne vy -4.08, the strike face's KeyX keylog, settle to rest); zero pageerrors in every leg. Found 1, built the top 1 same session: L2's opening paid you to die - the large-red flask sat on the spawn tile (auto-drink on every load, zero agency) under a green guard patrolling 1.5 tiles away that aggros from spawn, so the prince died at the doorway, respawned on the flask, and died again, while bonusMax never reset on death and max HP farmed +1 per death (a play run watched it climb 3->4->5->6 at the spawn point) - where the README says death restarts the level while the 60-minute clock keeps running, death is meant to cost, not pay. The flask moved past the guard's patrol to a deliberate pickup and the dying branch now restores the level's max-HP baseline (bonusLevelBase snapshotted at load), so a level's gift is undone by dying and carried forward by clearing; popcheck 415/415, popplay 31/31 and a sim check pin both the no-farm and the carry-forward laws. On the record: round 39's (#11710) PrinceOfPersia entry was erased from main by PR #11730's squash; this entry restores the key - round 39 found 2 / built 2 (the in-canvas control strips speak the pad on touch devices, and the A face dispatches Space). Open (minor, readability not mechanic): the sword auto-picks at level start because the sword tile is the start tile. Ruled out by play: the L1 gate race is generous but real (a 1.6s dash clears G+D without trapping); the + flask itself is the intended 1989 set - the bug is placement and death semantics, not the potion.",
+    "issues": [
+      "#11802"
+    ]
+  },
   "PrinceOfPersiaEx": {
     "last": "2026-12-26T15:54:13Z",
     "found": 4,

@@ -521,4 +521,15 @@ red, parity ternaries removed → 2 red; restored → 350/350.
   (popplay 31/31, `popcheck` §12 re-pinned at 404/404). The strike itself was
   left out of #2670's commit (message claimed the gap closed; the diff carried
   code only) — struck here for the board's sake (#2676), no behaviour change.
+- ~~**L2's opening paid you to die.** The large-red flask sat on the spawn tile,
+  so every level load auto-drank it, and a green guard patrolling 1.5 tiles away
+  aggroed at spawn — the prince died at the doorway, respawned on the flask, and
+  died again, while `bonusMax` never reset on death, so max HP farmed +1 per
+  death (a play run watched it climb 3→4→5→6 at the spawn point). Death was meant
+  to be the cost — "death restarts the level while the 60-minute clock keeps
+  running" — but here it paid.~~ **CLOSED by #11802**: the flask moved past the
+  guard's patrol to a deliberate pickup, and the dying branch now restores the
+  level's max-HP baseline (`bonusLevelBase`, recorded at load), so a level's gift
+  is undone by dying and carried forward by clearing; `popcheck` 415/415,
+  `popplay` 31/31 and a sim check pin both no-farm and carry-forward.
 
