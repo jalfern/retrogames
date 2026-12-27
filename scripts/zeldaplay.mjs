@@ -148,8 +148,25 @@ for (let i = 1; i <= Math.min(run, 4); i++) {
 s0 = await st()
 await page.keyboard.down('Shift'); await page.keyboard.press('Slash'); await page.keyboard.up('Shift')
 await page.waitForTimeout(300)
-r.check('"?" opens the pause overlay', await page.evaluate(() => document.body.innerText.includes('CONTROLS')))
-r.check('the pause overlay names the game', await page.evaluate(() => document.body.innerText.includes('ZELDA')))
+// #11961: the shared help sheet paginates on short viewports (#1099) —
+// Zelda's control rows grew (the WATCH seat line) and the PADS picker leads,
+// so at 720x700 the CONTROLS section lives on a later page. Grade what these
+// checks always meant — the overlay opened, it names the game, and its
+// CONTROLS section is reachable through the overlay's own pager — by walking
+// the pages once and collecting their text, not by assuming page 1.
+const overlayOpen = () => page.evaluate(() => !!document.querySelector('[data-help-fit]'))
+const sheet = { text: '', controlsPage: 0 }
+for (let i = 0; i < 12; i++) {
+    const t = await page.evaluate(() => document.body.innerText)
+    sheet.text += `\n${t}`
+    if (t.includes('CONTROLS')) { sheet.controlsPage = i + 1; break }
+    if (!(await page.evaluate(() => !!document.querySelector('[data-help-pager]')))) break
+    await page.keyboard.press('ArrowRight')
+    await page.waitForTimeout(120)
+}
+r.check('"?" opens the pause overlay', await overlayOpen(), 'the help sheet mounted')
+r.check('the pause overlay names the game', sheet.text.includes('ZELDA'), 'title found on one of the pages')
+r.check('the overlay\'s CONTROLS section is reachable through its pager', sheet.controlsPage > 0, sheet.controlsPage ? `found on page ${sheet.controlsPage}` : 'CONTROLS never appeared on any page')
 
 await page.keyboard.down(KEY[dir === 'up' ? 'down' : 'up'])
 await page.waitForTimeout(700)
@@ -159,7 +176,7 @@ r.check('a paused world ignores a held key', p.x === s0.x && p.y === s0.y, `(${s
 
 await page.keyboard.down('Shift'); await page.keyboard.press('Slash'); await page.keyboard.up('Shift')
 await page.waitForTimeout(300)
-r.check('"?" closes the pause overlay', !(await page.evaluate(() => document.body.innerText.includes('CONTROLS'))))
+r.check('"?" closes the pause overlay', !(await overlayOpen()), 'the help sheet unmounted')
 
 await page.keyboard.down(KEY[dir])
 let resumed = false
