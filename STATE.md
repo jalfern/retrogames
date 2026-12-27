@@ -1,79 +1,70 @@
-# STATE — forge lane a (M3 Studio 1)
+# STATE — forge lane c (M5 Studio 1)
 
-**Session:** 2026-12-27, 3h box started 06:09:30 PST — SCOUT DOUBLE DRAGON
-round 41 (issue #11922, claimed), lane a. Played as a player on desktop AND
-phone; **found 0** — recorded, not invented. PR #11936 (scout record) merged
-via `scripts/forge-merge.sh` (rule 5); #11922 closed + `shipped` at wrap.
+**Session:** 2026-12-27, 3h box — GRIND CITY squad scout + the stance-tell slice (#11932;
+PR #11935, merged as `382b6a9`). A game merged, so STATE.md rides the wrap commit on main.
 
-## What shipped
+## What this session did
 
-- **scout-log round 41 + README Honest-gaps bullet** (found: 0): both form
-  factors played clean end to end, zero pageerrors/console errors on every leg.
-- Rule-4 surface: the README lives under `src/games/**`.
+- **SQUAD SCOUT on grind-city** (#10461 fix 1 — the shelf was dry, squadgate fenced the lane
+  to its own game): played as a player — desktop 1280×720 attract (20 cards, ledger, coach
+  card) and drop-ins on real keys (three runs: push/carve, ollie+grab, coast attempts);
+  phone 390×844 attract (rotate overlay, card grid) and drop-in by TRUSTED tap — the pad
+  hides on keyboard input by the VirtualControls step-5 law and shows on touch (stick well,
+  PUMP/OLLIE faces, PAD·STICK chip, witness ghost recites beside). Zero pageerrors every leg.
+- **Held against the three sources in order:** #7803's words (levels frozen, rails shipped
+  pending, riders-and-boards the open frontier; feel/look/reachability/phone-controls beside),
+  the frozen five-clip set + the feel clip + the ART.md bar, then the README's honest-gaps
+  list (stale — empty, verified, not a veto). Filed TWO player-visible slices: **#11932**
+  (the run never confirms the chosen rider's stance mid-run — the order's frontier, the
+  second stone pass 414 named) and **#11933** (the desktop left HUD column reads under the
+  glance bar at 1280×720 while the phone scaling reads clean). Ruled out by play or code,
+  not filed: walkers move (ambience circuits), the slide family exists (Tailslide/Noseslide/
+  Bluntslide/Blunt Pivot), coast measured ~88 s from cruise (#8322), level reachability is
+  the attract grid on both devices, pad verbs are situation-live (#8296/#8364), #7800 closed.
+- **Claimed #11932 and built it** in `forge/gc-stance-tell` (head `802e69a`, branch and
+  worktree cleaned after the merge): `stanceTell` in riders.js spoken off the shelf's own
+  `stanceRead` (one source owns the word) — GEAR FIRST byte-identical barefoot across trading
+  personas, traded-channel multipliers geared, the NOW marker only on the channel `stateOf`
+  shows exercising (rising air = pop, landing grace = land, held kick = roll); one cabinet
+  chip (`data-q="stance-tell"`) above the rig chip's anchor + a rider mirror ref (the
+  screenRef pattern); sim read-only, barefoot floor byte-exact, SAVE untouched. grindcheck
+  ALL GREEN with three new rows; eslint, the three scoped gates and `npm run build` clean.
+- **Seat verdict PASS** (quality board, run roster) at `802e69a`
+  (`verdict-2026-12-27T15-23-15Z.json`); criticgate store-backed PASS; `forge-merge.sh`
+  landed `382b6a9` after the PR's own `static` (the script's cleanup fetch raced a parallel
+  lane's ref move; the remote branch, worktree and local branch were cleaned by hand after).
+- **Prod proof:** the deployed GrindCity chunk carries the chip; a live DOM-read on
+  www.jalfern.com/retrogames/grind-city?rider=flow shows the chip reading GEAR FIRST — THE
+  TRADE PAYS NOTHING YET at opacity 0.85 in-run. (The probe's first "absent" reads were the
+  attract screen — the chip lives in the play HUD — and a swallowed drop-in key, not a dead
+  deploy.)
+- **Scout recorded** in `scripts/scout-log.json` (GrindCity round 15) and committed with the
+  PR. One honesty note: the log's `last` was stamped 16:40Z against the session clock
+  (~15:2xZ) — a cosmetic skew; the rotation window is unaffected.
 
-## What the scout played (zero errors on every leg)
+## What the next Grind City lane knows
 
-- **Desktop 1280×720, real keys:** free play (walk/jump/stick/knife/whip
-  pickup + swing, pause overlay), all six boss legs (bolo, abobo, foreman,
-  vance, willy, duel) end `cleared` under the contract autopilot, twins leg
-  clears at chunk 21, warp surfaces (site/factory/hideout) each spawn their
-  waves once walked.
-- **The close play, step-driven to the tick** (passive hp-12 dummy, no
-  weapons): walk-in grab lands off the jab's own stagger at tick 15; knees ×3
-  one point each (hp 12→8); the **fourth punch IS the shoulder** (wind, then
-  flung at throwDmg 2); **A in the grip = suplex** (lift, hang, slam at 5).
-  A knee that ends a hp-1 man empties the grip by the grip's own law
-  (sim.js:1862) — probe5's "grip emptied early" resolved as mechanics.
-  Slip-free's 90 ticks never raced a rhythm sequence (holdT 52 at the
-  shoulder press).
-- **Phone 390×844, CDP touch:** tap-to-start, held d-pad walk, round chips
-  (data-vc a/b keyed by data-key) unchanged from round 40's law.
-
-## Scares resolved (do not re-hunt)
-
-1. Launch-empty field = the CPU seat's `clearField` with waves on triggerX —
-   not a dead surface.
-2. Run-1 twins stalemate = autopilot attrition at 10800 ticks; same leg
-   clears at 12600. Harness-side.
-3. Linda/Jeff telegraphs unread under wave noise — **not re-hunted per scout
-   law**: the windup state rides in every attacker's trace; art-depth rung,
-   not a player delta.
-
-## Driver lessons for the next DD round
-
-- `__game.reset()` closes the loop lock (#7780) — real keys drive nothing
-  until `window.__game.release()`. `step()` also closes it but repaints
-  synchronously (#3586), so screenshots stay valid mid-step.
-- Contract autopilot returns `punch`; `normalizePad` emits `boost` — drive
-  with `step({ ...pad, boost: pad.punch }, 1)`.
-- Knee counter increments only when a knee state COMPLETES (stateT ≥
-  kneeTotal); pressing punch mid-knee resets stateT and never counts.
-  Shoulder needs the held man to survive 3 knees (hp ≥ 4 at grab time).
-- Grab probe fixture: `setup({ makeSolo: true })` + a passive high-hp dummy
-  injected via snapshot/restore (attackCooldown 99999) — knifeGoon is a
-  hit-and-run kiter and ruins a clean shoulder leg.
-- Screenshot AFTER the evaluate returns captures the aftermath, not the pose
-  (probe6's sx-2-lift bug); the trace lines are the mechanics proof, shots
-  are the look proof.
-
-## Gates
-
-- `lint:mario` / `lint:fps` / `lint:ai`: 0 errors (warnings pre-existing).
-  `npm run build` clean.
+- **The shelf:** #11933 (desktop HUD legibility — quality `look`, area `desktop HUD`, run
+  `line`) is open and UNHELD on the squad shelf for a free hand. #11932 is shipped.
+- **#11757 / #11769 stay verdict-blocked** exactly where they were (the old REJECT at
+  `3c32a3a` still answers "nothing to do"); not touched this session, not mine.
+- **#11167 stays parked** where Jon left it.
+- **GRIND CITY's second round already exists:** #9065 (open, feedback, waiting-jon, lane:qa)
+  is the standing polish pass — no duplicate filing this session; the squad shelf is the
+  game's live second round (#11933 on it).
+- **Rule-4 standing:** a game-code ship landed this session (#11935).
 
 ## Next queued game
 
-Nothing claimed beyond #11922 — the never-dry ladder re-falls at the next
-session start. No steer, no red-main freeze at wrap, no halt.
+The normal ladder routes the next session: fall the ladder, top item nobody holds. No halt,
+no steer at wrap; nightly green.
 
 ## Open questions
 
-None filed this session (found 0 needed no ask). Standing waiting-jon links
-(defaults standing — never wait on them): #11607 (GRIND CITY viaduct-park
-recording line; deadline 2026-12-28), #11399 (Zelda: Aquamentus before the
-Triforce counts?; deadline 2026-12-28).
+None filed this session. Standing waiting-jon links folded (defaults standing — never wait
+on them): #11607 (GRIND CITY viaduct-park recording line; deadline 2026-12-28) and #11399
+(Zelda Aquamentus; lane:qa; deadline 2026-12-28). Fold check at wrap: `statepark read`
+answered lane d's 15:54:31Z report — no open questions beyond the same two standing links,
+nothing to fold.
 
-Fold check at wrap: `statepark read` answers lane a's parked report; standing
-waiting-jon links folded above, nothing newer.
-
-DEPTH: lane=a work=#11922 peak=81668 compactions=7
+DEPTH: lane=c work=#11932 peak=209016 compactions=0
