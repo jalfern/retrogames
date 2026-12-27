@@ -1457,6 +1457,33 @@ re-pointed at bladder each turn the new laws red; restore.
 
 ## Honest gaps (filed to QA #…)
 
+- **OPEN (scout round 38, #11718): free will lives only in the attract — a
+  human run's residents never feed, toilet or commute themselves, and an idle
+  lot faints by evening.** Probed on seed 11, no commands after the first
+  fridge errand: by day-1 18:2 both residents are down with hunger 0 /
+  bladder 0 / fun 0 and the money never moved (nobody worked a day), while the
+  attract bot plays a self-sufficient life on the same seed. The original
+  (The Sims, Maxis 2000) defines its free will as motives self-served — the
+  hand steers, it does not babysit. Here `autonomous()`'s meal-priority,
+  urgency need-scan and work-commute branches all sit behind `s.demo`, so the
+  demo is the only run where the lot minds itself. Designed fix (checkpointed
+  on #11718, not shipped): un-gate the three branches for play, and pause
+  physical decay while a resident is mid-use — a 3-sim-hour fridge errand used
+  to drain the OTHER physical needs to red underneath the walk. What blocked
+  the ship this round: un-gating flips ~7 peoplecheck gates whose scenarios no
+  longer isolate their law (footfall silence, thaw reach, court-cooldown reach,
+  the slip-chase setup) plus the #2752 win-seed re-phase — each needs
+  re-grounding, a session's work of its own.
+- **CLOSED by #11718 — the tap-order toast never named the object** (scout-38
+  toast PR #11722). Every tap confirmation read "✓ OBJECT" — the #2253 line read
+  `it.name` off the placed item instance, which carries no name field (the
+  name lives in the catalog). It now answers by the catalog name ("✓ FRIDGE");
+  peoplecheck pins the source line.
+- **OPEN (scout round 38): the career rank is invisible.** `s.rank` (1–3, pay
+  = 60 + rank·40 at endWork) appears nowhere — not on the panel, not in a
+  thought, not in a toast. The player sees the pay land but never the reason it
+  grows; a panel row or an endWork thought naming the rank closes it.
+
 - **CLOSED by #1806:** multiple rooms — one expansion ships: the Spare Room kit
   grows a wing on the east lawn (floor/walls/door/windows, connectivity-guarded,
   one per lot).

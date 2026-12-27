@@ -786,7 +786,7 @@ const HomebodyGame = () => {
                     cmdQueue(gs, p, { kind: 'use', it })
                     return
                 }
-                if (cmdUse(gs, p, it)) { audioController.playTone(560, 0.04, 'triangle', 0.03); say(`✓ ${it.id === 'mail' ? 'WORK' : (it.name || 'OBJECT').toUpperCase()}`); return }   // #2253: the tap answers back
+                if (cmdUse(gs, p, it)) { audioController.playTone(560, 0.04, 'triangle', 0.03); say(`✓ ${it.id === 'mail' ? 'WORK' : ((DEF[it.id] && DEF[it.id].name) || it.name || 'OBJECT').toUpperCase()}`); return }   // #2253: the tap answers back — scout 38 (#11718): by its NAME; the item instance carries no name field, so this read OBJECT on every tap until now
                 say('CANNOT REACH THAT')
                 return
             }
