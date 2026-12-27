@@ -115,6 +115,16 @@ const ViperPitGame = () => {
         // reveals a beat after the winner's taunt; `finishJustLanded` hands the
         // finisher event to koQuotes so an IN STYLE judge rides the same KO.
         let quoteSubAt = null, subFired = false, finishJustLanded = false
+        // #11825 — ladder stakes: a lost ladder match is a coin-op decision
+        // now. The verdict beat plays, then the CONTINUE card arms with a
+        // countdown (any key/tap inserts the continue — the same fight
+        // resumes on the same rung; expiry ends the run); a loss with zero
+        // continues left goes straight to GAME OVER. The budget resets with
+        // every new ladder run (fighter pick / harness reset).
+        const CONTINUE_MS = 9000
+        const CONTINUE_BUDGET = 3
+        let continuesLeft = CONTINUE_BUDGET
+        let continueAt = 0, continueUntil = 0, continueBeep = -1
         let koFxRound = -1
         let finishCine = null, cine = null
         let comboFx = [0, 0], comboVal = [0, 0]
@@ -369,6 +379,7 @@ const ViperPitGame = () => {
         const atAttract = () => {
             seatOff(false) // #1637 the cabinet returns to the player
             pickLine = null
+            continueAt = 0; continueUntil = 0; continueBeep = -1 // #11825 the cabinet never keeps an armed card
             if (net.active) { hostSelect.reset(); setSc('select'); return }
             p2Picked = false
             setSc('select')
@@ -399,6 +410,7 @@ const ViperPitGame = () => {
                 p1Char = c.id
                 ladderIdx = 0
                 p2Char = LADDER[0]
+                continuesLeft = CONTINUE_BUDGET // #11825 a new ladder run carries a full budget
             }
             startFight(undefined, mode === 'local' ? 'local' : 'cpu')
         }
@@ -430,11 +442,19 @@ const ViperPitGame = () => {
                 if (e.code === 'Space' || e.code === 'Enter') atAttract()
                 return
             }
+            if (scr === 'gameover') {
+                atAttract() // #11825 the run is over — any key returns to the cabinet
+                return
+            }
             if (desyncRef.current && (e.code === 'Space' || e.code === 'Enter')) {
                 desyncRef.current = false; setDesync(false); atAttract()
                 return
             }
             if (scr !== 'play') return
+            // #11825 — the armed CONTINUE card owns every key: any key inserts
+            // the continue (the coin-op decision); nothing drives while it
+            // counts down. Chrome keys (Esc/`/?) and pause returned earlier.
+            if (continueAt > 0) { doContinue(); return }
             // #1637 b30 WATCH: Y hands seat 1 to the fighter's own ladder-tier
             // brain (see the seat block above); any other driving key takes the
             // corner back — and then drives for real below. Chrome keys (Esc/`/?)
@@ -470,7 +490,10 @@ const ViperPitGame = () => {
         const onPointer = (ev) => {
             const scr = screenRef.current
             // #1637 b30 WATCH: a touch on the cabinet hands seat 1 back mid-bout.
-            if (scr === 'play') { seatOff(); return }
+            if (scr === 'play') {
+                if (continueAt > 0) { doContinue(); return } // #11825 tap = insert the continue
+                seatOff(); return
+            }
             if (scr === 'attract') atAttract()
             else if (scr === 'select') {
                 // #2172 tap-to-hover: tapping a card that isn't hovered walks the
@@ -488,6 +511,7 @@ const ViperPitGame = () => {
                 else atSelect()
             }
             else if (scr === 'champion') atAttract()
+            else if (scr === 'gameover') atAttract() // #11825 tap returns to the cabinet
         }
         window.addEventListener('keydown', onKeyDown)
         window.addEventListener('keyup', onKeyUp)
@@ -665,6 +689,33 @@ const ViperPitGame = () => {
         }
 
         let retryTimer = null
+        // #11825 — the coin-op decision. The verdict beat plays first (the
+        // quote stack gets its old rematch timing, then fades as the card
+        // slams in); a loss with an empty budget never sees the card — the
+        // run simply ends. Expiry and out-of-budget both land on GAME OVER.
+        const armContinue = () => {
+            continueAt = performance.now()
+            continueUntil = continueAt + CONTINUE_MS
+            continueBeep = -1
+            if (quote) quoteT = Math.min(quoteT, 40) // the verdict stack fades under the card
+            audioController.playTone(196, 0.18, 'square', 0.13)
+            audioController.playTone(147, 0.26, 'square', 0.11, 0.14)
+        }
+        const doContinue = () => {
+            if (continuesLeft <= 0) { doGameOver(); return }
+            continuesLeft--
+            continueAt = 0; continueUntil = 0; continueBeep = -1
+            // coin-in: the ladder-win arpeggio's rising thirds, quicker and drier
+            ;[0, 4, 7, 12].forEach((semi, i) => setTimeout(() => audioController.playTone(440 * Math.pow(2, semi / 12), 0.13, 'square', 0.09), i * 85))
+            startFight(undefined, 'cpu') // the same rung, the same matchup, full health
+        }
+        const doGameOver = () => {
+            continueAt = 0; continueUntil = 0; continueBeep = -1
+            audioController.playSweep(220, 55, 0.9, 'sawtooth', 0.15)
+            audioController.playTone(110, 0.5, 'square', 0.12, 0.3)
+            shake = Math.max(shake, 10)
+            setSc('gameover')
+        }
         const watchPhase = (m, prevPhase, prevRound) => {
             // dedupe by round, not by the fight→ko transition: the harness's
             // forceKO() sets the phase between ticks, so prevPhase is already
@@ -724,9 +775,15 @@ const ViperPitGame = () => {
                         setSc('champion')
                         attractDemo()
                     } else {
+                        // #11825 — the loss used to silently rematch at full
+                        // health; now the verdict beat hands over to the
+                        // stakes: the CONTINUE card (budget left) or GAME OVER
+                        // (none left).
                         audioController.playSweep(360, 100, 0.5, 'sawtooth', 0.1)
                         retryTimer = setTimeout(() => {
-                            if (screenRef.current === 'play' && gs.phase === 'done') startFight(undefined, 'cpu')
+                            if (screenRef.current !== 'play' || !gs || gs.phase !== 'done') return
+                            if (continuesLeft > 0) armContinue()
+                            else doGameOver()
                         }, 2600)
                     }
                 } else if (mode === 'local') {
@@ -749,7 +806,7 @@ const ViperPitGame = () => {
             if (koHold && (performance.now() - koHold.startedAt > KO_HOLD_MS || (gs.phase !== 'ko' && gs.phase !== 'done'))) koHold = null
             const ui = (px) => { hctx.font = `bold ${px}px "Arial Black", "Courier New", monospace` }
 
-            if (scr === 'play' || scr === 'champion') {
+            if (scr === 'play' || scr === 'champion' || scr === 'gameover') {
                 const bw = W * 0.36, bh = Math.max(14, H * 0.04), by = H * 0.05
                 for (let i = 0; i < 2; i++) {
                     const x = i === 0 ? W * 0.03 : W - W * 0.03 - bw
@@ -1178,6 +1235,52 @@ const ViperPitGame = () => {
                 hctx.fillText(`${(BY_ID[p1Char] || ROSTER[0]).name} SURVIVES THE NIGHT`, W / 2, H * 0.5)
                 hctx.fillText('PRESS ANY KEY', W / 2, H * 0.62)
             }
+            if (scr === 'play' && continueAt > 0) {
+                // #11825 — the CONTINUE card: slams in over the frozen fight
+                // (the judge's scale-down law), the countdown pops each second
+                // and climbs to gold in the last three. The verdict stack
+                // faded out as the card armed; the budget line names the
+                // coin-op decision: any key or tap inserts the continue.
+                const nowMs = performance.now()
+                const remainMs = Math.max(0, continueUntil - nowMs)
+                const remainS = Math.max(0, Math.ceil(remainMs / 1000))
+                const tIn = Math.min(1, (nowMs - continueAt) / 220)
+                const zc = 1.9 - 0.9 * tIn * tIn
+                hctx.fillStyle = 'rgba(5,4,10,0.55)'
+                hctx.fillRect(0, 0, W, H)
+                hctx.textAlign = 'center'
+                hctx.strokeStyle = 'rgba(8,5,8,0.92)'
+                hctx.lineWidth = Math.max(2, H * 0.006)
+                ui(Math.max(26, H * 0.068) * zc)
+                hctx.strokeText('CONTINUE?', W / 2, H * 0.27)
+                hctx.fillStyle = '#ff4030'
+                hctx.fillText('CONTINUE?', W / 2, H * 0.27)
+                const tickPop = 1 + 0.22 * ((remainMs % 1000) / 1000)
+                ui(Math.max(50, H * 0.16) * tickPop)
+                hctx.strokeText(String(remainS), W / 2, H * 0.47)
+                hctx.fillStyle = remainS <= 3 ? '#ffd23e' : '#fff'
+                hctx.fillText(String(remainS), W / 2, H * 0.47)
+                if (tIn >= 1) {
+                    ui(Math.max(11, H * 0.022))
+                    const bl = `${continuesLeft} CONTINUE${continuesLeft === 1 ? '' : 'S'} LEFT — ANY KEY OR TAP`
+                    hctx.strokeText(bl, W / 2, H * 0.6)
+                    hctx.fillStyle = 'rgba(255,246,232,0.92)'
+                    hctx.fillText(bl, W / 2, H * 0.6)
+                }
+            }
+            if (scr === 'gameover') {
+                // #11825 — GAME OVER mirrors the champion card: the run's end
+                // is printed as loud as its beginning, over the frozen fight.
+                hctx.fillStyle = 'rgba(5,4,10,0.6)'; hctx.fillRect(0, 0, W, H)
+                ui(Math.max(28, H * 0.07))
+                hctx.textAlign = 'center'
+                hctx.fillStyle = '#ff4030'
+                hctx.fillText('GAME OVER', W / 2, H * 0.4)
+                ui(Math.max(13, H * 0.026))
+                hctx.fillStyle = '#fff'
+                hctx.fillText(`${(BY_ID[p1Char] || ROSTER[0]).name} FALLS AT RUNG ${ladderIdx + 1} OF ${LADDER.length}`, W / 2, H * 0.5)
+                hctx.fillText('PRESS ANY KEY', W / 2, H * 0.62)
+            }
             if (paused && scr === 'play') {
                 hctx.fillStyle = 'rgba(4,3,8,0.45)'; hctx.fillRect(0, 0, W, H)
             }
@@ -1238,6 +1341,20 @@ const ViperPitGame = () => {
                         hearSwings(gs, preSwing)
                         watchPhase(gs, prevPhase, prevRound)
                     }
+                }
+            }
+            // #11825 — the CONTINUE clock: one beep per second (the last
+            // three climb to gold), pause holds the deadline, zero ends the
+            // run at GAME OVER. Wall-clock driven like the rest of the juice.
+            if (continueAt > 0 && screenRef.current === 'play') {
+                if (pausedRef.current) continueUntil += dt
+                else {
+                    const remainS = Math.max(0, Math.ceil((continueUntil - now) / 1000))
+                    if (remainS !== continueBeep) {
+                        continueBeep = remainS
+                        if (remainS > 0) audioController.playTone(remainS <= 3 ? 880 : 587, 0.07, 'square', remainS <= 3 ? 0.12 : 0.07)
+                    }
+                    if (now >= continueUntil) doGameOver()
                 }
             }
             if (shake > 0) shake *= 0.88
@@ -1470,6 +1587,21 @@ const ViperPitGame = () => {
                         midSway: stageFx.mid ? +stageFx.mid.maxSway.toFixed(4) : null,
                     }
                 },
+                // #11825 loss-stakes probes: the coin-op state as data, a
+                // forced loss, and a budget setter so the check can walk
+                // every ending (continue / expiry / out-of-budget) fast.
+                lossStakes() {
+                    return {
+                        left: continuesLeft,
+                        pending: continueAt > 0,
+                        remainMs: Math.max(0, continueUntil - performance.now()),
+                        screen: screenRef.current,
+                        phase: gs ? gs.phase : null,
+                        ladderIdx,
+                    }
+                },
+                forceLoss() { if (gs && gs.phase === 'fight') forceKO(gs, 1) },
+                setContinues(n) { continuesLeft = Math.max(0, n | 0) },
             }
             dbg = mountDbg({
                 title: 'VIPER PIT',
@@ -1479,6 +1611,7 @@ const ViperPitGame = () => {
                     { label: 'Fill P1 meter', run: () => { if (gs) gs.fighters[0].meter = 100 } },
                     { label: 'Arm finisher (P2 hurt)', run: () => { if (gs) { gs.fighters[0].meter = 100; gs.fighters[1].hp = Math.min(gs.fighters[1].hp, 25) } } },
                     { label: 'K.O. round', run: () => { if (gs) { gs.fighters[1].hp = 0; step(gs, [emptyPad(), emptyPad()]); hearEvents(gs) } } },
+                    { label: 'P1 loses the match', run: () => { if (gs && gs.phase === 'fight') forceKO(gs, 1) } },
                 ],
             })
             exposeGame({
@@ -1489,6 +1622,7 @@ const ViperPitGame = () => {
                     p2Char = players >= 2 ? 'nyx' : LADDER[0]
                     mode = players >= 2 ? 'local' : 'cpu'
                     if (mode === 'cpu') p2Char = LADDER[0]
+                    continuesLeft = CONTINUE_BUDGET // #11825 a harness reset is a new run
                     startFight(seed, mode)
                     return this.state()
                 },
