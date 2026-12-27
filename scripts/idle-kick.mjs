@@ -97,6 +97,11 @@ try {
 }
 
 const qaIssues = issues.filter((i) => i.labels.includes('feedback') || i.labels.includes('building-qa'))
+// #11856: a `waiting-jon` issue owns the gap its words name until Jon answers
+// (the safe direction of #3074 — ownership may only grow). The stages take it
+// as an OWNERS channel; ownsGap's folded game-name + handle match keeps a
+// parked issue that owns nothing from declining anything.
+const jonIssues = issues.filter((i) => i.labels.includes('waiting-jon'))
 // #2797: the builder rung must respect ONE LANE PER GAME, not just QA's holds.
 // Pre-#1258 an open `building` issue meant OUR dead builder (resume = step 1b,
 // driven by the TARGET ladder, not by this stage); with two slots it can mean
@@ -148,8 +153,8 @@ if (pendingPath) {
 const builderHeld = heldDirs(shelf, issues.filter((i) => i.labels.includes('building') || i.labels.includes('building-qa')))
 const ladder = qaMode
     ? qaIdleStage({ issues, gapsByGame, settled, squadGames })
-    : flagshipStage({ gapsByGame, qaIssues, buildingQa, settled, squadGames, allIssues: issues })
-      || weakestStage({ games: shelf, qaIssues, heldDirs: builderHeld, settled, squadGames, allIssues: issues })
+    : flagshipStage({ gapsByGame, qaIssues, jonIssues, buildingQa, settled, squadGames, allIssues: issues })
+      || weakestStage({ games: shelf, qaIssues, jonIssues, heldDirs: builderHeld, settled, squadGames, allIssues: issues })
       // #7294: the written gap list is spent — scout instead of stopping.
       // Builder mode only (see the header): the QA path keeps its NONE.
       || scoutStage({ games: shelf, heldDirs: builderHeld, settled, scoutLog, squadGames, pending })
@@ -218,8 +223,10 @@ if (!stage && settled.length) {
     const named = []
     // #8721: same id channel as the stages — the explanation must not name a
     // gap the picker already saw owned by an open issue's `gap:` id.
+    // #11856: same owners channel — a waiting-jon owner's words own the gap.
     const ownedIds = ownedGapIds(issues)
-    const unowned = (dir, name, gaps) => (gaps || []).some((x, i) => !ownsGap(qaIssues, name, x)
+    const owners = qaIssues.concat(jonIssues)
+    const unowned = (dir, name, gaps) => (gaps || []).some((x, i) => !ownsGap(owners, name, x)
         && !ownedIds.has(`${String(dir).toLowerCase()}#${i}`))
     for (const g of FLAGSHIPS) {
         if (settledState(g, settled) && unowned(FLAGSHIP_DIRS[g], g, gapsByGame[g])) named.push(g)

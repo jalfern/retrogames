@@ -31,7 +31,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { parseGaps, parseRegistry, weakestStage, heldDirs, heldGames, ownsGap, stripGapWrapping } from './lib/idle.mjs'
+import { parseGaps, parseRegistry, weakestStage, flagshipStage, qaIdleStage, heldDirs, heldGames, ownsGap, stripGapWrapping } from './lib/idle.mjs'
 import { validateAsk, titleAskBlocked, unlabeledQuestions, UNLABELED_FLAG } from './lib/jonq.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -79,6 +79,19 @@ const idleDeclinesQaPass = (t) => /QA\\s\*\[—–-\]/.test(t)
 // #3479: the import regex must carry the default-alias branch — a shelf that
 // silently drops `import XGame from '../games/X'` mis-scores never-dry.
 const idleParsesDefaults = (t) => /\(\?:\\\{\[\^\}\]\*\\\}\|\\w\+\)\\s\+from/.test(t)
+// #11856: a disproof is a WHOLE-BULLET law — the filter chain must carry the
+// `disproven` and `do not re-file/claim` clauses. The CometDriftHD phone-legs
+// bullet carried its do-not-claim record at char 2890 of a 4042-char bullet,
+// past every 400-char head window, and the picker fired `KICK COMET DRIFT HD 1`
+// on a doubly-owned gap.
+const idleDeclinesDisproof = (t) => t.includes('\\bdisproven\\b/i.test(g)')
+    && t.includes('\\bdo not re-(?:file|claim)\\b/i.test(g)')
+// #11856: the stages take a jonIssues owners channel and merge it into owners —
+// a `waiting-jon` issue owns the gap its words name until Jon answers (the
+// safe direction of #3074: ownership may only grow).
+const idleTakesJonOwners = (t) => t.includes('jonIssues = []')
+    && t.includes('qaIssues.concat(jonIssues)')
+    && t.includes('ownsGap(owners')
 const wardenNeverAsks = (t) => !/jonq\.mjs"? ask/.test(t)
 const wardenNeverDryRung = (t) => /NEVER-DRY KICK/.test(t) && /#1571/.test(t)
 const jonqRefusesDry = (t) => /DRY_QUEUE_SHAPE\.test\(/.test(t)
@@ -98,6 +111,8 @@ ok(idleExports(idleLib), 'lib/idle.mjs must export weakestStage + parseRegistry 
 ok(idleDeclinesFrozen(idleLib), "weakestStage's named count must decline `waiting-jon` feedback (#3074 — an unactionable item is not weakness)")
 ok(idleDeclinesPhantom(idleLib), "weakestStage's named count must decline idle-kick meta-issues (#3981 — a report about the kick naming its own game is not weakness)")
 ok(idleDeclinesQaPass(idleLib), "weakestStage's named count must decline QA work-item records (#2910 — QA's own `QA —` passes stay with QA, #6178; the decline is the work-item shape, so a complaint wearing the prefix still counts)")
+ok(idleDeclinesDisproof(idleLib), 'parseGaps must decline whole-bullet disproof / do-not-re-claim records (#11856 — the record sat 2890 chars deep in a 4042-char bullet, past every head window)')
+ok(idleTakesJonOwners(idleLib), 'the stages must take the jonIssues owners channel and merge it into owners (#11856 — a waiting-jon issue owns the gap its words name until Jon answers)')
 ok(wardenNeverAsks(warden), 'warden.sh files a question — the warden never asks; only sessions ask, via jonq')
 ok(wardenNeverDryRung(warden), 'warden 4b must name the never-dry kick (#1571)')
 ok(jonqRefusesDry(jonqLib), 'validateAsk must refuse dry-queue asks (DRY_QUEUE_SHAPE)')
@@ -897,6 +912,49 @@ ok(weakestStage({ games: [
 ], qaIssues: [], heldDirs: [], allIssues: [{ number: 8629, title: 'x', body: 'no id line at all' }] })?.gap === 'a',
 '#8721 boundary: an issue without a `gap:` id line owns nothing (fail open)')
 
+// ---- #11856: the waiting-jon owners channel + whole-bullet disproof --------
+// The picker fired `KICK COMET DRIFT HD 1` on slot c 2026-12-27 against a gap
+// DOUBLY owned: #8624 (`waiting-jon` — but its stale `gap: CometDriftHD#0` id
+// names ruled-out gap 0, never the phone-legs gap) AND the README's own
+// do-not-claim record, which sat at char 2890 of a 4042-char bullet — past
+// every 400-char head window. Two declines: (1) a gap whose owning issue
+// carries `waiting-jon` is owned until Jon answers; (2) a bullet recording
+// disproof/do-not-claim names nothing, wherever in the bullet the record sits.
+// The id channel and claimsClosure (sweep-only) are untouched — the #8721
+// fixtures above still pin those.
+{
+    // ownsGap needs the folded game name + a 40-char verbatim handle, so every
+    // owner fixture quotes the gap's head verbatim (the folded 40-char handle
+    // survives inside the quoted span).
+    const PHONE = 'the phone legs render a broken frame, and the phone audit cannot see it — the renderer seat stands owed'
+    const PHONE_QUOTE = PHONE.slice(0, 60)
+    const GAPS = { 'COMET DRIFT HD': [PHONE] }
+    const jonOwner = [{ number: 8624, title: 'POLISH — COMET DRIFT HD: the crest law waits on Jon',
+        body: `this issue owns the phone-frame bullet: "${PHONE_QUOTE}..." is parked until Jon answers`,
+        labels: ['waiting-jon', 'lane:games'] }]
+    ok(flagshipStage({ gapsByGame: GAPS, qaIssues: [], jonIssues: jonOwner }) === null,
+        '#11856: a waiting-jon owner (title/body channel) declines the gap its words name — no phantom `KICK COMET DRIFT HD 1`')
+    ok(flagshipStage({ gapsByGame: GAPS, qaIssues: [], jonIssues: [] })?.game === 'COMET DRIFT HD',
+        '#11856 boundary: with no owners the real open gap still kicks — the declines remove owned work and nothing else')
+    const parked = [{ number: 9000, title: 'POLISH — TIDY BOT: which palette',
+        body: 'a parked question about another game entirely', labels: ['waiting-jon', 'question'] }]
+    ok(flagshipStage({ gapsByGame: GAPS, qaIssues: [], jonIssues: parked })?.game === 'COMET DRIFT HD',
+        '#11856 boundary: a waiting-jon issue that owns nothing declines NOTHING (#3074: ownership may only grow)')
+    ok(qaIdleStage({ issues: [...jonOwner], gapsByGame: GAPS }) === null,
+        '#11856: qaIdleStage feeds the full issue list through the jon channel too')
+}
+{
+    // The whole-bullet disproof law — the record's POSITION inside the bullet
+    // must not matter (the phone-legs bullet carried it at char 2890).
+    const deep = '- **The phone audit stands.** ' + 'filler prose. '.repeat(40) + 'The mechanical work is disproven, not undone — do not re-file or re-claim this gap.'
+    ok(parseGaps('## Honest gaps\n' + deep + '\n').length === 0,
+        '#11856: a disproof record DEEP in a bullet declines — whole-bullet law, past every 400-char head window')
+    ok(parseGaps('## Honest gaps\n- **The crest scan is still owed.** No pass has walked it, and nothing rules it out.\n').length === 1,
+        '#11856 boundary: a real open gap survives — the declines remove phantoms and nothing else')
+    ok(!parseGaps(read('src/games/CometDriftHD/README.md')).some((g) => /phone legs render a broken frame/i.test(g)),
+        '#11856: CometDriftHD\'s phone-legs bullet declines on the real README — the phantom `KICK COMET DRIFT HD 1` can never re-enter')
+}
+
 // ------------------------------------------------------ jonq pure fixtures ----
 // #8424: ask now carries a plain title and a one-sentence recommendation, so
 // every fixture passes those too — each one must trip exactly the rule it
@@ -952,7 +1010,7 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
     const spec = {
         forge: [forgeMd, [rungPresent, rungAfterFlagship, stopOnFlagshipsGone, rungDemands]],
         kick: [kick, [kickWired]],
-        idleLib: [idleLib, [idleExports, idleDeclinesFrozen, idleDeclinesPhantom, idleDeclinesQaPass, idleParsesDefaults]],
+        idleLib: [idleLib, [idleExports, idleDeclinesFrozen, idleDeclinesPhantom, idleDeclinesQaPass, idleParsesDefaults, idleDeclinesDisproof, idleTakesJonOwners]],
         warden: [warden, [wardenNeverAsks, wardenNeverDryRung]],
         jonqLib: [jonqLib, [jonqRefusesDry, jonqCapsTitle, flagIsRobotShaped]],
         jonqCli: [jonqCli, [cliChecksCap, sweepFlagsUnlabeled]],
@@ -968,6 +1026,9 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['waiting-jon filter removed (#3074)', 'idleLib', (t) => t.replace("includes('waiting-jon')", "includes('never-jon')")],
         ['phantom-meta decline removed (#3981)', 'idleLib', (t) => t.replace("if (/idle-kick/i.test(q.title || '') || /\\bKICK\\s+[A-Z0-9]/.test(q.title || '')) return false", '')],
         ['QA work-item decline removed (#2910)', 'idleLib', (t) => t.replace(/if \(\/\^QA\\s\*\[—–-\][\s\S]*?return false/, '')],
+        ['disproof whole-bullet clause removed (#11856)', 'idleLib', (t) => t.replace('\\bdisproven\\b/i.test(g)', '\\brefuted\\b/i.test(g)')],
+        ['do-not-re-claim clause removed (#11856)', 'idleLib', (t) => t.replace('\\bdo not re-(?:file|claim)\\b/i.test(g)', '\\bnevermatches\\b/i.test(g)')],
+        ['jon owners channel removed (#11856)', 'idleLib', (t) => t.replaceAll('qaIssues.concat(jonIssues)', 'qaIssues')],
         ['registry drops default imports (#3479)', 'idleLib', (t) => t.replace('(?:\\{[^}]*\\}|\\w+)', '(?:\\{[^}]*\\})')],
         ['warden files questions again', 'warden', (t) => t.replace('ACTIONS+=("questions:$N")', 'node "$REPO/scripts/jonq.mjs" ask --lane games --title t --question "queue empty, what next?" --option a --option b --default a; ACTIONS+=("questions:$N")')],
         ['warden forgets the rung', 'warden', (t) => t.replace(/IDLE NEVER-DRY KICK \(#869[^)]*\)/, 'IDLE FLAGSHIP KICK (#869)')],

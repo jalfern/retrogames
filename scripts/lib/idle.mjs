@@ -378,7 +378,18 @@ export function parseGaps(md) {
         // #11394: struck means resolved even when the markup bold-wraps the
         // strike (`**~~title~~**` — the measured Dogfight receipt shape); the
         // leading-`~~` test alone missed the bold prefix.
-        && !/^\*{0,2}~~/.test(g.trim()))
+        && !/^\*{0,2}~~/.test(g.trim())
+        // #11856: a disproof is a WHOLE-BULLET law. The CometDriftHD phone-legs
+        // gap carried its do-not-claim record at char 2890 of a 4042-char
+        // bullet — past every 400-char head window above — and the picker still
+        // fired `KICK COMET DRIFT HD 1` on a doubly-owned gap (#8624 waiting-jon
+        // + the README's own disproof bullet). A bullet that records `disproven`
+        // work (the mechanical work is disproven, not undone) or an explicit
+        // `do not re-file`/`do not re-claim` names nothing, wherever in the
+        // bullet the record sits. claimsClosure (sweep-only) is untouched: the
+        // sweep must still SEE disproven bullets to drain tolerated lists.
+        && !/\bdisproven\b/i.test(g)
+        && !/\bdo not re-(?:file|claim)\b/i.test(g))
 }
 
 // The #9710 sweep's claim law (gapclosurecheck consumes it here so the picker
@@ -501,9 +512,17 @@ export function heldGames(buildingQaIssues) {
 // legal — and so is dry-because-listed). allIssues (#8721): the FULL open
 // issue list — the mechanical `gap:` id channel reads bodies regardless of
 // label, so the qaIssues filter must not hide an owner.
-export function flagshipStage({ gapsByGame = {}, qaIssues = [], buildingQa = [], settled = [], squadGames = [], allIssues = [] } = {}) {
+// jonIssues (#11856): open `waiting-jon` issues — until Jon answers, they own
+// the gap they name (the boundary of #3074: ownership may only GROW). This is
+// the title/body channel, not the id channel: #8624's stale `gap:
+// CometDriftHD#0` id names ruled-out gap 0, never the phone-legs gap 1, so the
+// id channel cannot see it — the waiting-jon issue's WORDS must. ownsGap's
+// folded game-name + handle match keeps this boundary-safe: a waiting-jon
+// issue that owns nothing matches nothing (#3074).
+export function flagshipStage({ gapsByGame = {}, qaIssues = [], jonIssues = [], buildingQa = [], settled = [], squadGames = [], allIssues = [] } = {}) {
     const held = new Set(buildingQa.map(norm))
     const ownedIds = ownedGapIds(allIssues)
+    const owners = qaIssues.concat(jonIssues)
     for (const game of FLAGSHIPS) {
         if (held.has(norm(game))) continue
         if (settledState(game, settled)) continue // #7248: Jon's list declines it
@@ -512,7 +531,7 @@ export function flagshipStage({ gapsByGame = {}, qaIssues = [], buildingQa = [],
         const dirLc = String(FLAGSHIP_DIRS[game] || game).toLowerCase()
         for (let i = 0; i < gaps.length; i++) {
             if (ownedIds.has(`${dirLc}#${i}`)) continue // #8721: an open issue's mechanical id owns this gap
-            if (!ownsGap(qaIssues, game, gaps[i])) return { game, gap: gaps[i], index: i }
+            if (!ownsGap(owners, game, gaps[i])) return { game, gap: gaps[i], index: i }
         }
     }
     return null
@@ -553,7 +572,10 @@ export function qaIdleStage({ issues = [], gapsByGame = {}, settled = [], squadG
     const held = heldGames(issues.filter((i) => lbl(i, 'building') || lbl(i, 'building-qa')))
     // #8721: the id channel reads the FULL list — an owner labeled
     // waiting-jon/lane:games is exactly who the qaIssues filter hides.
-    return flagshipStage({ gapsByGame, qaIssues, buildingQa: held, settled, squadGames, allIssues: issues })
+    // #11856: and so does the title/body channel now — a waiting-jon issue
+    // owns the gap its words name until Jon answers (ownership may only grow).
+    const jonIssues = issues.filter((i) => lbl(i, 'waiting-jon'))
+    return flagshipStage({ gapsByGame, qaIssues, jonIssues, buildingQa: held, settled, squadGames, allIssues: issues })
 }
 
 // ---- the never-dry rung (#1571) ----------------------------------------
@@ -632,6 +654,11 @@ const dirWords = (dir) => norm(String(dir).replace(/([a-z0-9])([A-Z])/g, '$1 $2'
 //   likewise do not NAMED-count (#2910 — #6178: those passes stay with QA)
 //   but still own gaps (suppression stays).
 // heldDirs: dirs another lane is inside (building / building-qa titles).
+// jonIssues (#11856): open `waiting-jon` issues — they OWN the gaps they name
+// (suppression, the safe direction of #3074: ownership may only grow) but do
+// not NAMED-count toward weakness, same as qaIssues below. The title/body
+// channel: ownsGap's folded game-name + handle match keeps a non-owner
+// waiting-jon issue from declining anything.
 // settled (#7248): parsed scripts/settled.json entries — a listed game is
 // never the weakest pick, in either state, however weak it scores (a player
 // `feedback` bug on it is still fixed through the ladder's feedback rung, not
@@ -639,9 +666,10 @@ const dirWords = (dir) => norm(String(dir).replace(/([a-z0-9])([A-Z])/g, '$1 $2'
 // the oldest UNOWNED README gap (gap null + index -1 when the game is only
 // named by feedback and its gap list is empty), or null when nothing on the
 // shelf is weak enough to matter (every score 0 — only then is STOP legal).
-export function weakestStage({ games = [], qaIssues = [], heldDirs = [], settled = [], squadGames = [], allIssues = [] } = {}) {
+export function weakestStage({ games = [], qaIssues = [], jonIssues = [], heldDirs = [], settled = [], squadGames = [], allIssues = [] } = {}) {
     const held = new Set(heldDirs.map(norm))
     const ownedIds = ownedGapIds(allIssues) // #8721: mechanical `gap:` ids own gaps, any labels
+    const owners = qaIssues.concat(jonIssues)
     let best = null
     for (const g of games) {
         if (held.has(norm(g.dir))) continue
@@ -661,9 +689,9 @@ export function weakestStage({ games = [], qaIssues = [], heldDirs = [], settled
         // grow — no suppressed gap rekindles (#3074 law).
         // #8721: + the mechanical channel — a `gap: <dir>#<n>` id line on any
         // open issue owns that index, whatever the labels say.
-        const owned = (x, i) => ownsGap(qaIssues, name, x)
-            || ownsGap(qaIssues, dirWords(g.dir), x)
-            || ownsGap(qaIssues, g.dir, x)
+        const owned = (x, i) => ownsGap(owners, name, x)
+            || ownsGap(owners, dirWords(g.dir), x)
+            || ownsGap(owners, g.dir, x)
             || ownedIds.has(`${String(g.dir).toLowerCase()}#${i}`)
         const gaps = (g.gaps || []).filter((x, i) => !owned(x, i))
         // #4142: TWO naming channels, #4146: BOTH title-only. Prose names
