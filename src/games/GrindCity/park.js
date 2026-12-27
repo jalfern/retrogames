@@ -1944,8 +1944,15 @@ export const CAMPUS2_RAILS = [
 // clear at both ends, the pour's flight crossing it airborne on the landing.
 // Appended LAST into RAILS after CAMPUS2_RAILS so every stored grind.ri index
 // rides untouched (the stage rail's own precedent).
+// #11757 — the span rail wears `lip: true` with the chain's other two (the
+// pop-arc reach, derived at VIAD3_RAILS): the chain is collinear at 6.1, and
+// the launch's end pop drops the rider 0.58 under the span's line by the time
+// the 0.4 s cooldown expires — past the symmetric ±0.52, inside the lip's
+// 0.82. The span caps no deck (the hole is under it) and the fly-under line
+// still reads launch air, which never latches (#8520) — the reach answers
+// only the arc the authored chain's own pops throw.
 export const VIAD2_RAILS = [
-    { id: 'viad-span-rail', ax: 500.6, ay: 6.1, az: 0, bx: 511.4, by: 6.1, bz: 0, kind: 'rail' },
+    { id: 'viad-span-rail', ax: 500.6, ay: 6.1, az: 0, bx: 511.4, by: 6.1, bz: 0, kind: 'rail', lip: true },
     { id: 'viad-gate-bar', ax: 527.4, ay: 0.72, az: -6, bx: 527.4, by: 0.72, bz: 6, kind: 'rail' },
 ]
 
@@ -1964,9 +1971,26 @@ export const VIAD2_RAILS = [
 // Appended LAST after STAIRLINE_RAILS so every stored grind.ri index rides
 // untouched (the index law — the viaduct's 59..60 and the stair line's 61
 // never move; the new steel is 62..63).
+// #11757 — the chain wears `lip: true` (the span rail in VIAD2_RAILS above +
+// the two shoulders here), the deck-catch reach (#3941 slice 28): the chain
+// is collinear at 6.1 — 0.7 over the deck it rides — and the symmetric apex
+// window (GRIND_DY ±0.52) broke it at both ends. Below: the rail-end pop
+// (vy 1.2) plus the 0.4 s grind cooldown drops
+// the rider 0.58 UNDER the next rail's line by the time the cooldown expires
+// (6.1 + 1.2·0.4 − ½·13.23·0.4² = 5.52) — past ±0.52, inside the lip's 0.82,
+// so every pop-arc transfer now catches and the chain links at line speed.
+// Above: a line-speed ollie's apex (6.66..6.80 at 8..10 m/s) clears the
+// 2.6 m launch rail's own ±0.52 top and the rider catches the long span
+// steel instead — the lip never raises the top (the window's upward edge is
+// GRIND_DY on every rail), it only answers the fall. Grounded honesty is
+// untouched (slice 28's own law: a rolling board still never auto-grinds —
+// the reach is for the board the arc brings), and the drop-away flight still
+// reads launch air, which never latches (#8520): the fly-under line stays
+// honest until the ridden line re-cuts. The plaza ledge's own 0.65..0.7
+// mount is the reach's authored home; the viaduct's 0.7 is the same law.
 export const VIAD3_RAILS = [
-    { id: 'viad-launch-rail', ax: 497.2, ay: 6.1, az: 0, bx: 499.8, by: 6.1, bz: 0, kind: 'rail' },
-    { id: 'viad-landing-rail', ax: 512.2, ay: 6.1, az: 0, bx: 514.8, by: 6.1, bz: 0, kind: 'rail' },
+    { id: 'viad-launch-rail', ax: 497.2, ay: 6.1, az: 0, bx: 499.8, by: 6.1, bz: 0, kind: 'rail', lip: true },
+    { id: 'viad-landing-rail', ax: 512.2, ay: 6.1, az: 0, bx: 514.8, by: 6.1, bz: 0, kind: 'rail', lip: true },
 ]
 
 // #11390 rebase resolution: STAIRLINE_RAILS keeps the append-LAST position

@@ -279,29 +279,36 @@ const RUNS = [
     { id: 'amphitheatre', feature: 'THE AMPHITHEATRE — the ladder\'s tenth park, the stepped bowl', seed: 7, stream: 'amphi', ticks: 760, markFrom: 60, stage: 16 },
     // #10977 — the breadth law rides the eleventh park: THE VIADUCT gets its
     // own run (one run in every level — the amphitheatre's own law, #8294).
-    // RE-CUT by #12107 on the PLAYED line: the old frozen stream flew the
-    // missing span UNDER the standing rail (grindTicks 0 — #11607's own
-    // measurement); the re-cut records the grind the player rides. The seat
-    // (497, 0) rolls east at the cruise floor, the ollie press lands at 19,
-    // the flight rides 19-66, the span rail LATCHES at 67 (y 6.1) and the
-    // NOSESLIDE grinds 67-100 (34 ticks, side -1), the pop clears the rail's
-    // end at 101 (x 499.82), the span flight rides 101-163 and the pocket
-    // lands clean at 164 (x 504.33). The tail is the recorder's own brain
-    // from tick 168 (fresh makeBot(0) — the deck law's waypoints): the cap
-    // climb seats at ~290, the pour launches at 306 (air 306-361 — the old
-    // pour's 56-tick signature flight), the south band rolls, a second climb
-    // + air rides 444-498, and the towpath band glides west to the last tick
-    // (still riding — no sit: the old 528 bound-sit was the OLD bot's
-    // waypoint history, and no rule-passing tail from this landing state owns
-    // it — both measured candidates end riding west). Zero tumbles, score 560
-    // (the grind + the pours pay). The mark window is a BEAT LIST (#11229):
-    // the roll-on (10), the press (19), the flight apex (44), the latch (67),
-    // the mid-grind (84), the pop (101), the span flight (130), the pocket
-    // landing (164), the cap climb (290), the pour launch (306), the pour
-    // landing (361) and the second air (470) — every tick measured ON the
-    // frozen text. The open-loop replay reproduces the frozen stream
-    // tick-for-tick (0 mismatches over 760).
-    { id: 'viaduct', feature: 'THE VIADUCT — the ladder\'s eleventh park, the second level', seed: 7, stream: 'viad', ticks: 760, marks: [10, 19, 44, 67, 84, 101, 130, 164, 290, 306, 361, 470], stage: 17 },    // #11081 — the breadth law rides the twelfth park: THE BATHS gets its
+    // The viaduct's own frozen stream (viad — makeBot(0) wearing the deck
+    // law, #10977, and the chain law, #11757), RE-CUT by #11757 against the
+    // chain-steel sim: the seat (497, 0) presses at t0 — the chain law's one
+    // press at the seat's window throws the ollie — and the RIDDEN LINE IS
+    // THE CHAIN: LATCH viad-launch-rail t23 (x 499.59, the lip's deck-catch
+    // reach takes the arc at the cruise floor 6.5), tip pop t27, pop-arc
+    // transfer over shoulder 1, LATCH viad-span-rail t52 (x 502.44), the
+    // hole's whole 10.8 m ground (94 ticks, the toll bleeds 6.11 -> 5.74),
+    // tip pop t146, second transfer, LATCH viad-landing-rail t171 (x 513.84),
+    // tip pop t182 pours onto the east deck (down to the 5.4 by t210). The
+    // east band ride POURS OFF THE DECK'S EAST END at t284 (air 284-339),
+    // the flight crossing the gate's threshold bar airborne, landing
+    // bound-clamped at 528.0 between the iron gate's pylons at t340. Zero
+    // tumbles. The tail past the landing is the bound sit the current
+    // planner's waypoints own at the park's east clamp (x clamps at 528
+    // while z creeps onto the baths' seat line) — it sits OUTSIDE the mark
+    // window, so the sheet never shows it. The mark window is a BEAT LIST
+    // (#11229's own shape): the ollie's rise (4), the launch latch (23), the
+    // first transfer (40), the span grind's three beats over the hole
+    // (64/92/120), its tip pop (146), the second transfer (160), the landing
+    // grind (176), the pour onto the deck (200), the east band ride (256)
+    // and the gate's threshold flight (300). Every tick measured ON the
+    // ridden line (the trace's own beats) — the marks seat ON the steel
+    // (#11757's ask: the critic sees the chain the player gets). Score 7169
+    // is honest: the chain pays — RAIL_LINE the second steel, TRIPLE_LINE
+    // the third (#3941's escalation) plus the ollie and the grind verbs; the
+    // combo climbs over the hole. The open-loop replay reproduces the
+    // recorded drive tick-for-tick (0 mismatches over 760).
+    { id: 'viaduct', feature: 'THE VIADUCT — the deck\'s steel catches the ridden line: launch → span → landing (#11757)', seed: 7, stream: 'viad', ticks: 760, marks: [4, 23, 40, 64, 92, 120, 146, 160, 176, 200, 256, 300], stage: 17 },
+    // #11081 — the breadth law rides the twelfth park: THE BATHS gets its
     // own run (one run in every level; the recorder carried no BATHS entry
     // until this slice, the ladder's last card never ridden in front of the
     // critic). The baths' own frozen stream (baths — makeBot(0) wearing the

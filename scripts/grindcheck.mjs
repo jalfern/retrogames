@@ -10641,11 +10641,12 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             return !wl && !sl && stateOf(w).score === 19530 && stateOf(se).score === 59869
         })(), 'the attract never touches the spot (searched pin re-grounded by slice 135 — 33594 → 32560 → 36530; the ledge clause stands)')
 
-    ok('#3941 slice 28 the law lives in one place (#8761 re-anchor — the city\'s lips ride the same gate) — sim gates the lip with `r.lip ? GRIND_DY + LIP_DOWN : GRIND_DY`, and park flags the plaza\'s `ledge` plus the city\'s three roll-on lips (`shelf-north`, `shelf-south`, `esplanade`) `lip: true` — four steel lines, one gate; the count reads the steel lines, not the prose',
+    ok('#3941 slice 28 the law lives in one place (#8761 re-anchor — the city\'s lips ride the same gate; #11757 re-ground — the viaduct\'s chain joins the census) — sim gates the lip with `r.lip ? GRIND_DY + LIP_DOWN : GRIND_DY`, and park flags the plaza\'s `ledge` plus the city\'s three roll-on lips (`shelf-north`, `shelf-south`, `esplanade`) and the viaduct\'s chain (`viad-span-rail`, `viad-launch-rail`, `viad-landing-rail` — #11757: the pop-arc reach the collinear 6.1 chain needs at both shoulders, the deck-catch mount the seat\'s ollie rides) `lip: true` — seven steel lines, one gate; the count reads the steel lines, not the prose',
         /const dyDown = r\.lip \? GRIND_DY \+ LIP_DOWN : GRIND_DY/.test(simRaw28)
         && /id: 'ledge'[^}]*\blip: true\b/.test(parkRaw28)
-        && parkRaw28.split('\n').filter((l) => /\bid: '/.test(l) && /\blip: true\b/.test(l)).length === 4
-        && (parkRaw28.match(/id: '(shelf-north|shelf-south|esplanade)'[^\n]*\blip: true\b/g) || []).length === 3)
+        && parkRaw28.split('\n').filter((l) => /\bid: '/.test(l) && /\blip: true\b/.test(l)).length === 7
+        && (parkRaw28.match(/id: '(shelf-north|shelf-south|esplanade)'[^\n]*\blip: true\b/g) || []).length === 3
+        && (parkRaw28.match(/id: '(viad-span-rail|viad-launch-rail|viad-landing-rail)'[^\n]*\blip: true\b/g) || []).length === 3)
 }
 
 // ── PUSH OFF (#3941 slice 29) — the plazas finally have a verb (#3406:
