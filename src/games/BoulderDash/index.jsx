@@ -519,16 +519,38 @@ const DashGame = () => {
                         // different hash, so a chamber reads as carved rock
                         // rather than a flat void. One warm hue; sim/rules
                         // untouched.
+                        // #11910 art pass: the cave joins the masonry language.
+                        // The #7078/#8146 chips sat at 0.09-0.12 alpha —
+                        // invisible at 1x, so chambers read as punched holes —
+                        // and their modulo offsets ((x*3+y*5)%9) landed on one
+                        // diagonal, dressing every chamber in the same dashed
+                        // marquee. Now the grain carries a weight that reads at
+                        // 1x at jh-placed offsets in three shapes (chip,
+                        // bedding sliver, pebble-with-bed), and every cave-facing
+                        // face hashes once per joint — bed weight, 1px wobble,
+                        // 2px depth, worn gap, and a lit chip that is sometimes
+                        // missing, sometimes doubled — so walls read as cut rock,
+                        // never as a UI dotted line. One warm hue family; the
+                        // dirt/cave contrast stays absolute. Renderer only.
                         const depthShade = 0.06 + (y / H) * 0.16
                         ctx.fillStyle = `rgba(10,6,3,${depthShade.toFixed(3)})`
                         ctx.fillRect(px, py, TS, TS)
-                        if (speck(x, y) > 0.66) {
-                            ctx.fillStyle = 'rgba(122,69,32,0.12)'
-                            ctx.fillRect(px + ((x * 5 + y * 3) % 10) + 2, py + ((x * 3 + y * 7) % 10) + 2, 2, 2)
+                        const g1 = jh(x + 211, y + 57), g2 = jh(x + 13, y + 211), g3 = jh(x + 307, y + 61)
+                        if (g1 < 0.38) {
+                            ctx.fillStyle = 'rgba(122,69,32,0.26)'
+                            ctx.fillRect(px + 2 + ((g2 * (TS - 5)) | 0), py + 2 + ((g3 * (TS - 5)) | 0), 2, 2)
+                        } else if (g1 < 0.60) {
+                            ctx.fillStyle = 'rgba(122,69,32,0.16)'
+                            if (g2 < 0.5) ctx.fillRect(px + 2 + ((g3 * (TS - 6)) | 0), py + 3 + ((g2 * (TS - 7)) | 0), 3, 1)
+                            else ctx.fillRect(px + 3 + ((g3 * (TS - 7)) | 0), py + 2 + ((g2 * (TS - 6)) | 0), 1, 3)
                         }
-                        if (speck(x + 71, y + 13) > 0.82) {
-                            ctx.fillStyle = 'rgba(122,69,32,0.09)'
-                            ctx.fillRect(px + ((x * 7 + y * 5) % 11) + 2, py + ((x * 3 + y * 11) % 10) + 2, 2, 2)
+                        if (jh(x + 47, y + 17) < 0.09) {
+                            // the #6529 pebble idiom in cave tones: bed + crown
+                            const gx = px + 3 + ((g2 * (TS - 8)) | 0), gy = py + 3 + ((g3 * (TS - 8)) | 0)
+                            ctx.fillStyle = 'rgba(5,3,1,0.60)'
+                            ctx.fillRect(gx, gy, 4, 3)
+                            ctx.fillStyle = 'rgba(164,104,46,0.28)'
+                            ctx.fillRect(gx, gy, 3, 1)
                         }
                         // #8146 art pass: the cave's own side of the contract.
                         // The dirt side already wears the #6866 cliff rim; the
@@ -538,27 +560,59 @@ const DashGame = () => {
                         // carved rooms — spawn, exit, and every tunnel the
                         // digger cuts — read as rooms. One warm hue family;
                         // the dirt/cave contrast stays absolute. Renderer only.
+                        // #11910: the same face() treatment the masonry seam
+                        // carries — one hash per joint, every parameter derived
+                        // from it, anchors keyed on the NEIGHBOUR cell so the
+                        // two cells sharing a seam agree.
                         const solidAt = (xx, yy) =>
                             xx >= 0 && xx < W && yy >= 0 && yy < H && gs.grid[yy * W + xx] !== EMPTY
+                        const face = (a, b) => {
+                            const j = jh(a, b)
+                            return {
+                                off: j < 0.3 ? 1 : 0,
+                                bed: 0.34 + jh(a + 9, b + 3) * 0.30,
+                                deep: jh(a + 2, b + 7) < 0.18,
+                                worn: jh(a + 13, b + 1) < 0.10,
+                                chip: jh(a + 5, b + 11) < 0.45,
+                                cw: 0.16 + jh(a + 23, b + 29) * 0.16,
+                                clen: jh(a + 31, b + 37) < 0.2 ? 3 : 2,
+                                twin: jh(a + 41, b + 43) < 0.15,
+                            }
+                        }
                         if (solidAt(x, y - 1)) {
-                            ctx.fillStyle = 'rgba(5,3,1,0.50)'; ctx.fillRect(px, py, TS, 1)
-                            if (speck(x + 31, y + 17) > 0.72) {
-                                ctx.fillStyle = 'rgba(164,104,46,0.18)'
-                                ctx.fillRect(px + ((x * 3 + y * 5) % 9) + 3, py + 1, 2, 1)
+                            const s = face(x, y - 1)
+                            ctx.fillStyle = `rgba(5,3,1,${(s.worn ? 0.08 : s.bed).toFixed(3)})`
+                            ctx.fillRect(px, py + s.off, TS, 1)
+                            if (s.deep && !s.worn) ctx.fillRect(px, py + s.off + 1, TS, 1)
+                            if (s.chip) {
+                                ctx.fillStyle = `rgba(164,104,46,${s.cw.toFixed(3)})`
+                                const cl = s.clen
+                                ctx.fillRect(px + 2 + ((jh(x + 67, y + 3) * (TS - 4 - cl)) | 0), py + s.off, cl, 1)
+                                if (s.twin) ctx.fillRect(px + 2 + ((jh(x + 71, y + 9) * (TS - 4 - cl)) | 0), py + s.off + 1, cl - 1, 1)
                             }
                         }
                         if (solidAt(x - 1, y)) {
-                            ctx.fillStyle = 'rgba(5,3,1,0.50)'; ctx.fillRect(px, py, 1, TS)
-                            if (speck(x + 13, y + 71) > 0.72) {
-                                ctx.fillStyle = 'rgba(164,104,46,0.18)'
-                                ctx.fillRect(px + 1, py + ((x * 5 + y * 3) % 9) + 3, 1, 2)
+                            const s = face(x - 1, y)
+                            ctx.fillStyle = `rgba(5,3,1,${(s.worn ? 0.08 : s.bed).toFixed(3)})`
+                            ctx.fillRect(px + s.off, py, 1, TS)
+                            if (s.deep && !s.worn) ctx.fillRect(px + s.off + 1, py, 1, TS)
+                            if (s.chip) {
+                                ctx.fillStyle = `rgba(164,104,46,${s.cw.toFixed(3)})`
+                                const cl = s.clen
+                                ctx.fillRect(px + s.off, py + 2 + ((jh(x + 3, y + 71) * (TS - 4 - cl)) | 0), 1, cl)
+                                if (s.twin) ctx.fillRect(px + s.off + 1, py + 2 + ((jh(x + 5, y + 77) * (TS - 4 - cl)) | 0), 1, cl - 1)
                             }
                         }
                         if (solidAt(x + 1, y)) {
-                            ctx.fillStyle = 'rgba(5,3,1,0.50)'; ctx.fillRect(px + TS - 1, py, 1, TS)
-                            if (speck(x + 57, y + 3) > 0.72) {
-                                ctx.fillStyle = 'rgba(164,104,46,0.18)'
-                                ctx.fillRect(px + TS - 2, py + ((x * 7 + y * 5) % 9) + 3, 1, 2)
+                            const s = face(x, y)
+                            ctx.fillStyle = `rgba(5,3,1,${(s.worn ? 0.08 : s.bed).toFixed(3)})`
+                            ctx.fillRect(px + TS - 1 - s.off, py, 1, TS)
+                            if (s.deep && !s.worn) ctx.fillRect(px + TS - 2 - s.off, py, 1, TS)
+                            if (s.chip) {
+                                ctx.fillStyle = `rgba(164,104,46,${s.cw.toFixed(3)})`
+                                const cl = s.clen
+                                ctx.fillRect(px + TS - 1 - s.off, py + 2 + ((jh(x + 11, y + 13) * (TS - 4 - cl)) | 0), 1, cl)
+                                if (s.twin) ctx.fillRect(px + TS - 2 - s.off, py + 2 + ((jh(x + 17, y + 19) * (TS - 4 - cl)) | 0), 1, cl - 1)
                             }
                         }
                         continue

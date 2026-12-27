@@ -14,6 +14,11 @@ toward the deep galleries.
   bed / lit lip pair on every interior soil edge, each seam hash-irregular
   (weight, 1px offset, occasional worn gap) so the joints read hand-cut
   (#11910). It is the cave's silhouette.
+- **The cave's side of the same language:** grain that reads at 1x — hash-
+  placed chips, bedding slivers and pebbles-with-bed in the cave's own dark
+  warm tone — and walls whose bed, wobble and lit chips hash once per joint,
+  so a chamber reads as cut rock, never a punched hole or a dashed border
+  (#11910). One warm hue family; the dirt/cave contrast stays absolute.
 - **What it must not look like:** DIG DUG (a flat speckled brown field — here
   every block wears its own bed and lip, so the field reads as masonry, not
   wallpaper) and CENTIPEDE (neon-on-black glow — here the only glow is the
