@@ -607,14 +607,38 @@ export function paint(ctx, gs, fx, now) {
     // nearest the centre lift, the field falls into the void at the edges and
     // the fog whispers under the same light. Drawn under the units, so pucks
     // keep their own clean ink.
+    // #11991 gap 1: the pool was add-only and too faint to see — a lamp nobody
+    // can see is not a lamp, and an evenly-lit grey-blue grid on black is the
+    // MINESWEEPER-family read the look page refuses. The pool is now an
+    // ellipse hugging the table with a stronger core, and a paired darkening
+    // vignette (the lamp's shadow side) sinks the rim plates into the void, so
+    // one light from above reads at a glance: bright saturated middle, falloff
+    // at the rim — "night room, one light", paid for in pixels.
+    const LX = VIEW_W / 2, LY = OY + 139
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
-    const pg = ctx.createRadialGradient(VIEW_W / 2, OY + 139, 30, VIEW_W / 2, OY + 139, 250)
-    pg.addColorStop(0, 'rgba(70,88,140,0.22)')
-    pg.addColorStop(0.6, 'rgba(46,60,104,0.10)')
+    ctx.translate(LX, LY)
+    ctx.scale(1.45, 1)
+    const pg = ctx.createRadialGradient(0, 0, 26, 0, 0, 235)
+    pg.addColorStop(0, 'rgba(84,102,158,0.34)')
+    pg.addColorStop(0.55, 'rgba(52,66,112,0.16)')
     pg.addColorStop(1, 'rgba(0,0,0,0)')
     ctx.fillStyle = pg
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H)
+    ctx.fillRect(-VIEW_W, -VIEW_H, VIEW_W * 2, VIEW_H * 2)
+    ctx.restore()
+
+    // the same lamp's shadow side: past the pool's shoulder the plates sink
+    // toward the void — the table ends where the light ends. Drawn under the
+    // units and overlays like the pool, so ink stays clean.
+    ctx.save()
+    ctx.translate(LX, LY)
+    ctx.scale(1.45, 1)
+    const vg = ctx.createRadialGradient(0, 0, 90, 0, 0, 175)
+    vg.addColorStop(0, 'rgba(4,5,12,0)')
+    vg.addColorStop(0.62, 'rgba(4,5,12,0.12)')
+    vg.addColorStop(1, 'rgba(4,5,12,0.62)')
+    ctx.fillStyle = vg
+    ctx.fillRect(-VIEW_W, -VIEW_H, VIEW_W * 2, VIEW_H * 2)
     ctx.restore()
 
     // #6944 item 2 — blood memory on the board: the ground where OUR wardens
