@@ -1234,6 +1234,32 @@ export function cityWorkedTiles(gs, city) {
     const want = Math.max(0, city.size - 1)
     return [idx(city.c, city.r), ...scored.slice(0, want).map((s) => s.i)]
 }
+// #11679: what a worked tile actually adds to its city — tileYield plus the
+// per-worked-tile tech modifier cityYield applies (AGRICULTURE on worked
+// grassland). The map's yield language reads through this one function, so
+// the badge on a tile and the city's intake never tell different stories.
+export function workedTileYield(gs, i, civ) {
+    const y = tileYield(gs, i)
+    if (gs.tiles[i].terr === T.GRASS && hasTech(gs, civ, 'AGRICULTURE')) y.f += 1
+    return y
+}
+// #11679: the tiles the player's cities actually work, each with the yields
+// it gives (workedTileYield), deduped across cities. Pure state in, data out:
+// the renderer hangs one badge per entry, the hover readout and the worker
+// panel read the same numbers, and civcheck pins the set against
+// cityWorkedTiles. Explored gating is the renderer's, not this function's.
+export function workedYieldMap(gs) {
+    const out = new Map()
+    for (const city of gs.cities) {
+        if (!city.alive || city.civ !== 0) continue
+        for (const i of cityWorkedTiles(gs, city)) {
+            if (out.has(i)) continue
+            const y = workedTileYield(gs, i, 0)
+            out.set(i, { f: y.f, p: y.p, g: y.g })
+        }
+    }
+    return out
+}
 export function cityYield(gs, city) {
     const out = { f: 0, p: 0, g: 0, sci: 0, cult: 0 }
     for (const i of cityWorkedTiles(gs, city)) {

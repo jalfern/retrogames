@@ -7,7 +7,7 @@
 // Math.random at render time (terrain jitter is a hash of the tile).
 
 import * as THREE from 'three'
-import { CFG, T, CIVS, RES, RES_IDS, resRevealed, WONDER_IDS, suppliedSea } from './sim.js'
+import { CFG, T, CIVS, RES, RES_IDS, resRevealed, WONDER_IDS, suppliedSea, workedYieldMap } from './sim.js'
 
 const SQ3 = Math.sqrt(3)
 export const HEX = 1
@@ -541,6 +541,99 @@ function buildResources(gs, civ) {
     return g
 }
 
+// #11679: yield badges — Civ V's map language is its yield icons: the tiles a
+// city works wear what they give (food / production / gold), so the economy
+// reads on the board instead of only in the HUD. Here every worked tile of the
+// player's realm floats a small dark pill at its front edge carrying code-drawn
+// glyphs — a wheat sheaf (food), a cog (production), a coin (gold) — in the
+// nameplate's plate language. Original marks drawn in code: no assets, no
+// tracing of Civ V's icon art. The seat keeps its own plate (the city group
+// owns that tile); the ring keeps the yields. Fresh canvas texture per sprite:
+// disposeObj disposes maps, and a shared cache would die with the first
+// rebuild (the nameplate law).
+const YIELD_COL = { f: '#e4c46a', p: '#a9bccc', g: '#f2c14e' }
+function yieldGlyph(cx, kind, x, y, s) {
+    cx.save()
+    cx.translate(x, y)
+    cx.lineCap = 'round'
+    if (kind === 'f') {
+        // wheat sheaf: three fanned stalks, each carrying grain pairs
+        cx.strokeStyle = YIELD_COL.f; cx.fillStyle = YIELD_COL.f; cx.lineWidth = 3
+        for (const a of [-0.32, 0, 0.32]) {
+            cx.save(); cx.rotate(a)
+            cx.beginPath(); cx.moveTo(0, s * 0.36); cx.lineTo(0, -s * 0.06); cx.stroke()
+            for (let k = 0; k < 3; k++) {
+                const gy = -s * 0.1 - k * s * 0.15
+                cx.beginPath(); cx.ellipse(-s * 0.09, gy, s * 0.07, s * 0.11, 0.5, 0, 6.283); cx.fill()
+                cx.beginPath(); cx.ellipse(s * 0.09, gy, s * 0.07, s * 0.11, -0.5, 0, 6.283); cx.fill()
+            }
+            cx.restore()
+        }
+    } else if (kind === 'p') {
+        // cog: eight teeth on a ring, hub at the centre
+        cx.strokeStyle = YIELD_COL.p; cx.fillStyle = YIELD_COL.p
+        const r = s * 0.28
+        for (let k = 0; k < 8; k++) {
+            cx.save(); cx.rotate((k / 8) * 6.283)
+            cx.fillRect(-s * 0.055, -r - s * 0.14, s * 0.11, s * 0.17)
+            cx.restore()
+        }
+        cx.lineWidth = s * 0.12
+        cx.beginPath(); cx.arc(0, 0, r, 0, 6.283); cx.stroke()
+        cx.beginPath(); cx.arc(0, 0, s * 0.09, 0, 6.283); cx.fill()
+    } else {
+        // coin: a disc with an inner ring
+        cx.fillStyle = YIELD_COL.g
+        cx.beginPath(); cx.arc(0, 0, s * 0.34, 0, 6.283); cx.fill()
+        cx.strokeStyle = 'rgba(92, 64, 12, 0.95)'; cx.lineWidth = s * 0.08
+        cx.beginPath(); cx.arc(0, 0, s * 0.19, 0, 6.283); cx.stroke()
+    }
+    cx.restore()
+}
+function yieldBadge(kinds) {
+    const n = kinds.length
+    const cv = document.createElement('canvas')
+    cv.width = 24 + n * 34; cv.height = 64
+    const cx = cv.getContext('2d')
+    // the nameplate's pill language: dark plate, faint rim — the glyphs carry the colour
+    cx.beginPath()
+    if (cx.roundRect) cx.roundRect(2, 10, cv.width - 4, 44, 13)
+    else cx.rect(2, 10, cv.width - 4, 44)
+    cx.fillStyle = 'rgba(10, 12, 18, 0.78)'
+    cx.fill()
+    cx.lineWidth = 3
+    cx.strokeStyle = 'rgba(255, 255, 255, 0.22)'
+    cx.stroke()
+    for (let k = 0; k < n; k++) yieldGlyph(cx, kinds[k], 12 + k * 34 + 17, 32, 32)
+    const tex = new THREE.CanvasTexture(cv)
+    tex.colorSpace = THREE.SRGBColorSpace
+    tex.anisotropy = 2
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }))
+    // readable minimum at map zoom — the #11648 plate law: updateView rescales by labelK
+    const sy = 0.62
+    const sx = Math.min(1.5, sy * (cv.width / cv.height))
+    sp.scale.set(sx, sy, 1)
+    sp.userData = { badge: true, sx, sy }
+    return sp
+}
+function buildYields(gs) {
+    const g = new THREE.Group()
+    for (const [i, y] of workedYieldMap(gs)) {
+        if (!gs.explored[0][i]) continue
+        const tl = gs.tiles[i]
+        if (tl.city >= 0) continue   // the seat wears its own plate
+        const kinds = (y.f > 0 ? 'f' : '') + (y.p > 0 ? 'p' : '') + (y.g > 0 ? 'g' : '')
+        if (!kinds) continue
+        const { x, z } = hexToWorld(tl.c, tl.r)
+        const sp = yieldBadge(kinds)
+        sp.position.set(x, (tl._h || 0.14) + 0.5, z + 0.5)
+        sp.userData.i = i
+        sp.userData.kinds = kinds
+        g.add(sp)
+    }
+    return g
+}
+
 export function createView(gs) {
     const scene = new THREE.Scene()
     // #4094 art pass: the void was the world's own colour — fog equal to the
@@ -660,6 +753,7 @@ export function createView(gs) {
     const roadGroup = new THREE.Group(); scene.add(roadGroup)
     const workGroup = new THREE.Group(); scene.add(workGroup)
     const resGroup = new THREE.Group(); scene.add(resGroup)
+    const yieldGroup = new THREE.Group(); scene.add(yieldGroup)   // #11679: yield badges on worked tiles
     const wonderGroup = new THREE.Group(); scene.add(wonderGroup)
 
     const unitMeshes = new Map()
@@ -701,7 +795,7 @@ export function createView(gs) {
     }
 
     return {
-        scene, hexes, cones, ribbons, cityGroup, campGroup, unitGroup, fxGroup, roadGroup, workGroup, resGroup, wonderGroup, selRing, reachPool,
+        scene, hexes, cones, ribbons, cityGroup, campGroup, unitGroup, fxGroup, roadGroup, workGroup, resGroup, yieldGroup, wonderGroup, selRing, reachPool,
         unitMeshes, unitAnim, cityMeshes, campMeshes, fxPool, arrowPool, wreckPool,
         hexToWorld, worldToHex,
     }
@@ -764,7 +858,7 @@ const HORIZONCOL = new THREE.Color(0x35b5e0)   // #2075: the port's sea-reach, f
 const WHITE = new THREE.Color(0xffffff)
 
 export function updateView(view, gs, extra = {}) {
-    const { hexes, cones, cityGroup, campGroup, unitGroup, roadGroup, workGroup, resGroup, wonderGroup } = view
+    const { hexes, cones, cityGroup, campGroup, unitGroup, roadGroup, workGroup, resGroup, yieldGroup, wonderGroup } = view
     const col = new THREE.Color()
     const animate = !extra.lite
     const sunK = (i) => { const r = Math.floor(i / CFG.W); return 0.88 + 0.12 * (1 - r / CFG.H) }   // gentle north light (#5991: floor lifted with the day grade)
@@ -939,6 +1033,23 @@ export function updateView(view, gs, extra = {}) {
     if (rsig !== view._roadSig) { view._roadSig = rsig; for (const c of [...roadGroup.children]) { disposeObj(c); roadGroup.remove(c) }; roadGroup.add(buildRoads(gs)) }
     if (wsig !== view._workSig) { view._workSig = wsig; for (const c of [...workGroup.children]) { disposeObj(c); workGroup.remove(c) }; workGroup.add(buildWorks(gs)) }
     if (xsig !== view._resSig) { view._resSig = xsig; for (const c of [...resGroup.children]) { disposeObj(c); resGroup.remove(c) }; resGroup.add(buildResources(gs, 0)) }
+    // #11679: yield badges — rebuild when the worked set, its yields, the fog or
+    // the seat ownership changes. The map IS the sig's source: set, masks,
+    // explored and city-ness all fold in, so nothing draws stale.
+    let ysig = 0
+    for (const [i, y] of workedYieldMap(gs)) {
+        ysig = (ysig * 31 + i * 7 + (y.f > 0 ? 3 : 0) + (y.p > 0 ? 5 : 0) + (y.g > 0 ? 9 : 0) + (gs.explored[0][i] ? 17 : 0) + (gs.tiles[i].city >= 0 ? 23 : 0)) | 0
+    }
+    if (ysig !== view._yieldSig) { view._yieldSig = ysig; for (const c of [...yieldGroup.children]) { disposeObj(c); yieldGroup.remove(c) } yieldGroup.add(buildYields(gs)) }
+    // the badges keep the plate law's readable minimum (#11648) — rescaled here,
+    // after the rebuild, so a fresh badge never flashes at base scale. The
+    // sprites live one group deep (buildYields returns a group, like every
+    // other builder), so walk for them: scaling the wrapper would NaN the
+    // whole pill — the clip-shot caught invisible badges the readbacks could
+    // not see (#11679 art pass).
+    view.yieldGroup.traverse((o) => {
+        if (o.userData && o.userData.badge) o.scale.set(o.userData.sx * lk, o.userData.sy * lk, 1)
+    })
 
     // Stage 6 landmarks: rebuild when the wonder board (or what you can see) changes
     let mwsig = 0

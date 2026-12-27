@@ -15,8 +15,8 @@ src/games/CivilizationV/art.js      tilted 3D hex world (three.js): relief, fog,
                                     musketeers, CS beacons, HP bars, arrows, FX
 src/games/CivilizationV/index.jsx   the shell: renderer, camera, input, HUD, research/worker/policy/
                                     wonders/legends/diplomacy/victory panels
-scripts/civcheck.mjs                Node harness (npm run civcheck) — 703 checks
-scripts/civplay.mjs                 Chrome drive with real keys (npm run civplay) — 109 checks
+scripts/civcheck.mjs                Node harness (npm run civcheck) — 721 checks
+scripts/civplay.mjs                 Chrome drive with real keys (npm run civplay) — 121 checks
 scripts/civclock.mjs                frame budget of the late game (npm run civclock)
 ```
 
@@ -228,13 +228,16 @@ yard (#2077; `I` because Y is the WATCH key, #1637) ·
 **E** settle — or EMBARK when a friendly Galleon rides alongside ·
 **J** LAND at the nearest open beach (laden Galleon) ·
 arrows orbit/tilt · wheel/pinch zoom · `?` help. `VirtualControls`:
-A = END TURN, B = settle/embark. Tapping a beach beside a laden Galleon lands
+A = END TURN, B = settle/embark — drawn on coarse-pointer devices only
+(#11679: on desktop its left-half float-stick zone hit-tested over the
+canvas and swallowed tile clicks and tile hover; the phone pad is
+byte-for-byte unchanged). Tapping a beach beside a laden Galleon lands
 the hold. The Y panel is reachable by touch (on-screen button).
 
 ## Verify
 
 ```bash
-npm run civcheck          # 703 Node checks: boot, determinism, founding, economy, combat, barbarians,
+npm run civcheck          # 721 Node checks: boot, determinism, founding, economy, combat, barbarians,
                           # cities, production, tech (§16-18, now 21 techs / 6 eras), improvements (§19-20),
                           # resources (§21-22), borders (§23), happiness (§24), policies (§25), wonders
                           # (§26), great people (§27), stage-6 integration + slack (§28), city-states §29,
@@ -376,11 +379,21 @@ npm run lint:civ          # eslint gate for the game + its scripts
   city now wears its name in its realm's colour on a floating label rebuilt
   with the city sig (fog still hides what you have not seen), read back by
   `__civTest.cityLabels` and pinned in civplay.
-- **Tile yields are invisible on the map** — Civ V's map language is its yield
-  icons (food/shield/gold on worked tiles and on hover); here owned and worked
-  tiles carry no icons at all, so the economy reads only as HUD totals and the
-  city panel, and a player choosing a settle site or a work tile plans by
-  terrain colour alone.
+- **CLOSED by #11679:** *Tile yields were invisible on the map* — Civ V's map
+  language is its yield icons (food/shield/gold on worked tiles and on hover);
+  here owned and worked tiles carried no icons at all, so the economy read only
+  as HUD totals. Now every worked non-city tile of the player's realm wears a
+  dark pill badge with code-drawn glyphs — wheat sheaf (food), cog (production),
+  coin (gold) — in the nameplate's plate language, rescaled by the #11648 plate
+  law, rebuilt on the worked-set sig, fog-gated, read back by
+  `__civTest.yieldGlyphs`/`.workedYields` (civcheck §45 pins the pure
+  `workedYieldMap` incl. the AGRICULTURE law; civplay §10 pins drawn-vs-sim and
+  the hover round-trip on real pointer events). Hovering any explored tile
+  tints it and reports terrain · river/forest · FOOD · SHIELD · GOLD ·
+  worked/your-borders in a cursor readout; the WORK panel reports the same
+  numbers for its tile. Still owed honestly: the original's city-screen yield
+  rows (no city screen exists — see the buildings bullet) and the per-turn
+  yield ticker animation.
 - **No zone of control** — `findPath` and the selection reach ring ignore enemy
   adjacency: armies walk through enemy lines, no unit can block a corridor, and
   barbarians stroll past a frontier that Civ V's ZOC would hold. The original's
@@ -390,7 +403,12 @@ npm run lint:civ          # eslint gate for the game + its scripts
   first open and the older one draws in front (POLICY hid entirely behind
   BUILD), and the Escape handler closes every panel except BUILD, so a player
   who opens BUILD early plays on with a map-covering panel Escape cannot clear
-  (the CLOSE × does).
+  (the CLOSE × does). The overlap bites the harness too: at the 760×620 shape
+  the chrome band's `I · VICTORY` button sits over the BUILD panel's Granary
+  row (repro: `granary-repro`, #11679 session — the row's centre hit-tests to
+  the band button, identical with the #11679 diff stashed, so pre-existing),
+  and civplay §9's Granary clicks are guarded so the suite reports the row
+  instead of crashing. Owed to this bullet, not #11679.
 - **The phone pad's A face reads FIRE** — this game's A verb is END TURN (there
   is no fire verb anywhere in the box), but faceLayout defaults the A label to
   FIRE (#9893 / #10371 family), so the phone's main button misnames itself;
