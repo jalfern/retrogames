@@ -1174,6 +1174,16 @@ const GrindCityGame = () => {
         // #3941 slice 63 — READ YOUR LEASE: timer for the one-shot drop-in
         // lease card (seconds; presentation-only, same lineage as the seal card)
         let leaseCallT = 0
+        // #11735 — the phone msg-lane yield: the collision box is exactly where
+        // the lease card's phone anchor (max-width 480 + coarse — the phoneHud
+        // query the card's JSX gate rides) meets the msg chip's own phone anchor
+        // (below sm = 640) AND the short-phone variant (#5918, max-height 652)
+        // is absent: min-height 653. One MediaQueryList, read per frame — the
+        // same query the slots it replaces are gated on, so the yield can never
+        // disagree with the layout. Presentation-only: the sim never hears it.
+        const MSG_YIELD_MQ = window.matchMedia
+            ? window.matchMedia('(max-width: 480px) and (pointer: coarse) and (min-height: 653px)')
+            : null
         // #3941 slice 71 — SPELL THE LEASE: while the card is up its roster
         // reveals word by word (spellN tokens shown, riding order), each new
         // token kicks its letter on the SKATE chip (kickT, decaying), and
@@ -4237,11 +4247,25 @@ const GrindCityGame = () => {
                         if (hud.leaseTag.current) hud.leaseTag.current.textContent = c63.tag
                         if (hud.leaseLine.current) hud.leaseLine.current.textContent = c63.line.split(' · ').slice(0, spellN).join(' · ')
                         cw.style.opacity = Math.min(1, leaseCallT / 0.7).toFixed(3)
+                        // #11735 — the msg lane yields while the card is lit: on a
+                        // tall phone the card rides the SAME 280px anchor as the msg
+                        // chip (#5730's slot; slice 63 took it too), so any say()
+                        // inside the card's 3.2 s window printed through it (probe:
+                        // a letter pickup over the lit card at 390×844). The yield
+                        // gives msg the callout-tracking budget the short-phone
+                        // variant already uses — it clears the card's bottom and
+                        // rides 24px under the one-line callout band, so the
+                        // shout never shares a band with either — and the
+                        // ternary's empty arm returns the lane live if the
+                        // window closes mid-card (rotation).
+                        if (hud.msg.current) hud.msg.current.style.top = (MSG_YIELD_MQ && MSG_YIELD_MQ.matches)
+                            ? 'calc(max(46% + 3.5rem, 17.5rem) + var(--sat, 0px))' : ''
                     } else {
                         cw.style.opacity = '0'
                         leaseCallT = 0
                         spellN = 0; kickT = 0; spellMovers = null
                         moversTeachT = 4   // #3941 slice 74 — the legend rides 4 s past the card
+                        if (hud.msg.current) hud.msg.current.style.top = ''   // #11735 — the lane returns when the card goes
                     }
                 }
             }

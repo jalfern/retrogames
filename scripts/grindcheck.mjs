@@ -28057,7 +28057,11 @@ const WORDS62 = {
     // rings with the water, and the DEV rippleProbe signs rings / crest /
     // swell for the browser leg.
     ok('#3941 slice 202 the cabinet wire — index.jsx imports rippleSwell from art.js, the world tick steps the rings and hands their field to the basins in the same line (the swell is never a frame behind the sticker), all three slates drop the rings with the water (ripples.reset() × 3), and the DEV rippleProbe signs rings / crest / swell',
-        n202(cabRaw202, 'buildPuddles, buildRipples, rippleSwell, splash') === 1
+        // #11558 wedged buildViadSheen into the art import between buildPuddles
+        // and buildRipples — the adjacency string died with it (#11531's shape:
+        // the pin rides the law's own claim — rippleSwell ARRIVES from art.js —
+        // not the import list's seating order).
+        (cabRaw202.match(/import \{[^}]*\brippleSwell\b[^}]*\} from '\.\/art\.js'/g) || []).length === 1
         && n202(cabRaw202, 'ripples.step(worldDt84); rippleSwell(puddleGroup, ripples.rings())') === 1
         && n202(cabRaw202, 'wearReset(wear); wearBlit(wear); puddleReset(puddles); ripples.reset()') === 3
         && n202(cabRaw202, 'rippleProbe: () => {') === 1
@@ -31834,7 +31838,12 @@ const WORDS62 = {
         && n9079(artMut9079, 'idx.push(0, 1 + (si + 1) % PUDDLE_SEGS, 1 + si)') === 1
         && n9079(artMut9079, 'const PUDDLE_RINGS = 9') === 1
         && n9079(artMut9079, 'const PUDDLE_SEGS = 44') === 1
-        && n9079(artMut9079, "geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4))") === 1
+        // #11558's buildViadSheen carries the SAME color line in its own geo
+        // block, so the bare string now counts 2 — the anchor rides the grid's
+        // own setIndex and the "#9079 — the water is LIT" comment that follows
+        // it (the sheen's tail reads "#9079's lesson", never "the water is
+        // LIT"; the two-line idiom is NORMS9079's own).
+        && n9079(artMut9079, "geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4))\n        geo.setIndex(idx)\n        // #9079 — the water is LIT") === 1
         && n9079(artMut9079, 'mesh.userData.baseY = geo.attributes.position.array.slice()') === 1
         && !/normal/i.test(pudRaw9079)
         && !/computeVertexNormals/.test(simRaw9079),
@@ -33074,6 +33083,30 @@ const WORDS62 = {
     ok('#11461 the towpath wears its life — the viaduct\'s street is law, not luck: the walkers carry FIVE two-point shuttle circuits on the sidewalk band (|z| 8.05, x within 484–526, the ids pinned — viaddrop reddens the row), the fleet carries FOUR cars with the lanes splitting direction, both pose laws are seated (the walkers on park11Height — the towpath\'s flat 0 under the deck; the cars on the shuttle law, east-bound 484→526 / west-bound 526→484), the wardrobe is hash-picked through the district\'s own salts 420/421 with NO Math.random anywhere in the block, and art.js wires all three systems (the life fields, the idle pass on the crowd, the gait law on the walkers, the shuttle law on the fleet, the traffic-swap chain continuing the fleet index) — the diorama becomes a district',
         wFive11461 && cFour11461 && seat11461 && hash11461 && wire11461,
         `walkers=${wFive11461} cars=${cFour11461} seat=${seat11461} hash=${hash11461} wire=${wire11461}`)
+}
+
+// ── #11735 — the phone msg lane yields to the lease card ──
+// On a tall phone the card's phone anchor (phoneHud: max-width 480 + coarse)
+// and the msg chip's own phone anchor (below sm) are the SAME 280px line
+// (#5730's slot; slice 63's card took it too) — any say() inside the card's
+// 3.2 s window printed through it (probe: a letter pickup over the lit card
+// at 390×844). The yield gives msg the callout-tracking budget the short-phone
+// variant (#5918) already uses while the card is lit, and returns the lane on
+// the card's exit. sim.js stays byte-identical; both JSX slots stay as they are.
+{
+    const cab11735 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const sim11735 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const n735 = (s, x) => s.split(x).length - 1
+    ok('#11735 the yield rides the cabinet\'s own window, never the sim\'s — ONE MediaQueryList for the collision box (the card\'s phone anchor ∩ the msg chip\'s phone anchor ∖ the short-phone variant: max-width 480 + coarse + min-height 653, the phoneHud query the slots are gated on), read per frame; sim.js never hears a word of it (no MSG_YIELD — the yield is a presentation-only style write in the lease driver, the card\'s own opacity lineage)',
+        n735(cab11735, 'const MSG_YIELD_MQ = window.matchMedia') === 1
+        && /const MSG_YIELD_MQ = window\.matchMedia\s*\n\s*\? window\.matchMedia\('\(max-width: 480px\) and \(pointer: coarse\) and \(min-height: 653px\)'\)\s*\n\s*: null/.test(cab11735)
+        && !/MSG_YIELD/.test(sim11735))
+    ok('#11735 the yield gives msg the callout-tracking budget and returns it live — while the card is lit the driver writes the SHORT-PHONE variant\'s own slot (calc(max(46% + 3.5rem, 17.5rem) + var(--sat, 0px)) — the #5918 budget: clears the card\'s bottom at every tall-phone height (46%·653 + 56 = 356 > 337.5) and rides 24px under the one-line callout band (46%·H + 32) — the shout never SHARES the band) exactly once, and the ternary\'s empty arm returns the lane if the window closes mid-card (rotation); the card\'s exit branch restores the empty top exactly once; both JSX slots stay byte-identical (the 17.5rem phone anchor still rides the msg chip AND the card — the yield overrides it from the style, it never rewrites the class)',
+        n735(cab11735, 'hud.msg.current.style.top = (MSG_YIELD_MQ && MSG_YIELD_MQ.matches)') === 1
+        && /if \(hud\.msg\.current\) hud\.msg\.current\.style\.top = \(MSG_YIELD_MQ && MSG_YIELD_MQ\.matches\)\s*\n\s*\? 'calc\(max\(46% \+ 3\.5rem, 17\.5rem\) \+ var\(--sat, 0px\)\)' : ''/.test(cab11735)
+        && n735(cab11735, "if (hud.msg.current) hud.msg.current.style.top = ''") === 1
+        && n735(cab11735, 'top-[calc(17.5rem+var(--sat,0px))]') === 2
+        && n735(cab11735, 'data-q="msg"') === 1)
 }
 
 // Verdict contract (#6203, #7978): these tail lines are the only signal the
