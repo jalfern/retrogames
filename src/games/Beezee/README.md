@@ -192,3 +192,30 @@ called it too harsh for a new player (#6951 item 2, answered 2026-12-14).
    SUNNHY keeps the hard 2.4 (peak ≈13). beecheck pins the fairness law:
    first-garden worst peak ≤ sprint airspeed − 0.5, and softer than the
    later garden's gain.
+- ~~No progression between flights — the second meadow was unreachable by a
+  player~~ — **CLOSED (#12055, scout round 2):** the attract demo cycled
+  CLOVER→SUNNHY via `restart(true)`, but the player path always restarted
+  garden 0 (`startPlay` → `restart(false)` → `seed % GARDENS.length` with
+  seed 0), so SUNNHY MEADOW — the game's own "hard wind for later gardens" —
+  existed only in the demo and in `?seed=` reports, and every flight a player
+  ever flew was CLOVER (#7298 asks for "a sense of progress between
+  flights"). Flights now progress: `flightNo` counts the completed runs of a
+  page load and `restart(false)` reads it — a pinned `?seed=N` still replays
+  its exact garden (#1473), and a fresh load still opens on the teaching
+  garden. The over card names the meadow the next flight flies. `beeplay`
+  pins both halves (the NEXT FLIGHT line + the second flight's garden); a
+  mutant `flightNo += 1` took both red.
+- ~~The over card's headline dropped the banked count~~ — **CLOSED (#12055,
+  same PR):** `finishRun` stored `delivered` while the headline read
+  `end.nectar` (undefined), rendering "148 pts ·  banked" with the number
+  missing (screenshot-proven in the scout run). The headline now carries the
+  count; `beeplay` pins the exact string.
+- **The phone pad's A face reads FIRE — the bee's own verb is THRUST** —
+  open (#12060): the registry `pad` entry carries no `aLabel`, so
+  faceLayout's default FIRE paints on the A button (measured at 390×844 with
+  trusted touch). Same family as #11970 (PICK RUSH: GRAB) and #11974 (TIDY
+  BOT: USE).
+- **The ledger lists nectar and score but no pollen column** — open: #81's
+  original asked for "a leader board for nectar and pollen"; pollen only
+  rides inside the score, so a run that banked pollen reads the same as one
+  that did not. Minor; the row keeps garden + nectar + pts.

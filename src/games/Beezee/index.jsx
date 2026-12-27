@@ -829,6 +829,11 @@ const BeeGame = () => {
 
         // ---------- state + loop ----------
         let gardenIdx = 0
+        // #12055 scout round 2: completed flights this page load — the player-path
+        // garden rotation. finishRun() increments it; restart(false) reads it, so
+        // the first flight of a load is the teaching garden and every flight after
+        // advances one meadow (#7298: "a sense of progress between flights").
+        let flightNo = 0
         let gs = newGame(0)
         buildWorldNodes(gs.world)
         paintUv(false)
@@ -886,10 +891,16 @@ const BeeGame = () => {
             const entry = { score: gs.score, nectar: gs.delivered, garden: gs.world.name, date: new Date().toISOString().slice(2, 10) }
             const b = [...board(), entry].sort((x, y) => y.score - x.score).slice(0, 8)
             localStorage.setItem('beezee.board', JSON.stringify(b))
+            // #12055: the over card used to read `end.nectar`, which finishRun never
+            // set — the headline rendered "148 pts ·  banked" with the count
+            // missing. The banked count IS gs.delivered; set it, and name the meadow
+            // the next flight will fly (flightNo advanced above).
+            flightNo += 1
             setEnd({
-                score: gs.score, delivered: gs.delivered,
+                score: gs.score, delivered: gs.delivered, nectar: gs.delivered,
                 cause: gs.end === 'sun' ? 'THE SUN SET' : 'STUNG DOWN',
                 cleared: gs.end === 'delivered',
+                next: GARDENS[flightNo % GARDENS.length].name,
             })
             overAtRef.current = performance.now()
             watchingRef.current = false; setWatching(false) // #1637 the run ends in your hands
@@ -904,7 +915,11 @@ const BeeGame = () => {
                 // garden 0 exactly as before, reported honestly as seed 0).
                 const pin = seedFromQuery()
                 contractSeed = pin != null ? pin >>> 0 : 0
-                gardenIdx = contractSeed % GARDENS.length
+                // #12055: an unpinned player flight PROGRESSES — flightNo counts
+                // the completed runs of this page load, so flight 1 is the teaching
+                // garden and flight 2 flies the next meadow. A pinned ?seed=N still
+                // replays its exact garden (#1473 contract untouched).
+                gardenIdx = pin != null ? contractSeed % GARDENS.length : flightNo % GARDENS.length
                 gs = newGame(gardenIdx, contractSeed)
             } else {
                 gardenIdx = (gardenIdx + 1) % GARDENS.length
@@ -1359,8 +1374,14 @@ const BeeGame = () => {
             {screen === 'over' && end && (
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-amber-50 font-mono px-6">
                     <h2 className="text-4xl font-black mb-1">{end.cause}</h2>
-                    <p className="text-lg mb-4">
+                    <p className="text-lg mb-1">
                         {end.score} pts · {end.nectar}🌼 banked{end.cleared ? ' · MEADOW CLEARED' : ''}
+                    </p>
+                    {/* #12055: the flight you just finished names the meadow the
+                        next one flies — the progression the attract demo always
+                        cycled but the player path never reached. */}
+                    <p className="text-sm font-bold tracking-widest text-amber-300/90 mb-4">
+                        NEXT FLIGHT: {end.next}
                     </p>
                     <div className="bg-black/50 border border-amber-500/40 rounded-lg p-4 w-80 max-w-full text-sm">
                         <div className="text-amber-300 font-bold mb-1 tracking-widest">NECTAR LEDGER</div>

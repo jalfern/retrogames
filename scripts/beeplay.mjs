@@ -237,6 +237,13 @@ for (let i = 0; i < 200; i++) {
     r.check('the run ENDS (stung or sunset, not a hang)', fin.screen === 'over', `screen=${fin.screen} end=${fin.end}`)
     const board = fin.board
     r.check('the nectar ledger recorded the run', Array.isArray(board) && board.length >= 1, `entries=${board?.length}`)
+    // #12055 scout round 2: the over card's headline used to read end.nectar,
+    // which finishRun never set — "148 pts ·  banked" with the count missing.
+    // The headline must carry the banked count, and it must name the meadow
+    // the NEXT flight flies (the progression the player path never reached).
+    const card = await page.evaluate(() => document.body.innerText)
+    r.check('the over card headline carries the banked count', card.includes(`${fin.score} pts · ${fin.delivered}🌼`), `want "${fin.score} pts · ${fin.delivered}🌼"`)
+    r.check('the over card names the next flight meadow', card.includes('NEXT FLIGHT: SUNNHY MEADOW'), 'no NEXT FLIGHT line')
 }
 
 // ---------------- restart ----------------
@@ -249,6 +256,10 @@ await wait(500)
 {
     const a = await probe()
     r.check('a tap starts a fresh run (clock + score reset)', a.screen === 'play' && a.t < 12 && a.score === 0, `t=${a.t.toFixed(1)} score=${a.score}`)
+    // #12055 scout round 2: the second flight of the page load flies the NEXT
+    // meadow — before this the player path restarted garden 0 every time and
+    // SUNNHY existed only in the attract demo and ?seed= reports.
+    r.check('the second flight advances to the next meadow', a.garden === 'SUNNHY MEADOW', `garden=${a.garden}`)
 }
 // press('?') sends Slash with shiftKey:false — a chord no physical keyboard
 // makes, and the game (correctly) gates '?' on shiftKey. Send the real chord.
