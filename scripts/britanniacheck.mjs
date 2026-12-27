@@ -732,8 +732,8 @@ ok(sprite('down', 1) === sprite('down', 1) && sprite('up', 2) === sprite('up', 2
         'index.jsx: the menu marks the moonlit row with a silver disc beside it')
     ok(/tonight's moon routeth hence to \$\{ROMAN\[routed\]\} of \$\{moonName\(routed\)\}/.test(src),
         'index.jsx: the caption names the same routed gate the disc marks (words cannot lie about the wheel)')
-    ok(/moonRoute: S\.gate >= 0 \? routeDest\(S\.gate, moonPhase\(S\.tick\), gates\.length\) : -1/.test(src) && /toastMsg: S\.toastMsg/.test(src),
-        'index.jsx: the harness sees tonight\'s road and the last toast (menu closed => -1)')
+    ok(/moonRoute: S\.gate >= 0 \? routeDest\(S\.gate, moonPhase\(S\.tick\), gates\.length\) : -1/.test(src) && /toastMsg: S\.toastMsg/.test(src) && /toast: S\.toast,/.test(src),
+        'index.jsx: the harness sees tonight\'s road, the last toast AND the slot countdown (menu closed => -1; #11729 free-slot law is only provable from outside if the slot is visible)')
     const caption = "tonight's moon routeth hence to VIII of Spirituality"
     ok(caption.length * 8 <= 520 - 56, `the route caption fits the 520px box (${caption.length} chars ≈ ${caption.length * 8}px at 13px monospace)`)
     ok(/GM = \{ w: 520, rowTop: 62, pitch: 36, foot: 64 \}/.test(src) &&

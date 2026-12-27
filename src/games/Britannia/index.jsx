@@ -1715,6 +1715,10 @@ const BritanniaGame = () => {
                     // a harness can prove a refusal actually taught the rule
                     moonRoute: S.gate >= 0 ? routeDest(S.gate, moonPhase(S.tick), gates.length) : -1,
                     toastMsg: S.toastMsg || '',
+                    // #11729 (scout): the slot's countdown too — the toast law
+                    // (ambient words speak only into a FREE slot) is only
+                    // provable from outside if the harness can see the slot
+                    toast: S.toast,
                     hoverRow: S.gate >= 0 ? S.hoverRow : -1,
                     gateFlavor: S.gate >= 0 ? gateFlavor(moonPhase(S.tick)) : '',
                 }
