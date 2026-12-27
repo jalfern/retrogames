@@ -139,6 +139,14 @@ const ArmorOptionalGame = () => {
                     burst(e.x, e.y - 2, '#e8e0d0', 3, 0.5)
                     shake = Math.max(shake, 1)
                     if (audible) playSfx('iconland')
+                } else if (e.t === 'soulrise') {
+                    // scout round 2 (#12051): the soul lands — pale wisps in
+                    // the moon's own colour, the one light that answers a
+                    // death, over a low murmur
+                    burst(e.x, e.y - 4, '#a8c8e0', 10, 0.6)
+                    burst(e.x, e.y - 10, '#e8f0f8', 4, 0.4)
+                    shake = Math.max(shake, 1)
+                    if (audible) playSfx('soulrise')
                 } else if (e.t === 'pop') {
                     burst(e.x, e.y - 6, '#909aa8', 10, 1.1)
                     burst(e.x, e.y - 6, '#f04040', 4, 0.8)

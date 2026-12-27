@@ -597,7 +597,23 @@ export function paintWorld(ctx, gs, tick, camX) {
 
     // the cast
     for (const s of gs.spikers) {
-        if (!s.alive) continue
+        if (!s.alive) {
+            // scout round 2 (#12051): the corpse waits for the soul — a dark
+            // wedge on the stone and one pale helm dot, darker than the night,
+            // so the rise reads as an answer and not a repaint. The sky's dead
+            // leave no corpse (the wind keeps them): their soulrise still lands.
+            if (s.reviveT > 0 && s.kind !== 'shrike' && s.kind !== 'hunter' &&
+                s.x > x0 - 16 && s.x < x1 + 16) {
+                const cx = Math.round(s.deadX - camX)
+                const cy = (s.deadY ?? CFG.GROUND_Y - 6) + 6
+                ctx.fillStyle = '#1c2230'
+                ctx.fillRect(cx - 5, cy - 3, 10, 3)
+                ctx.fillRect(cx - 3, cy - 5, 6, 2)
+                ctx.fillStyle = '#384050'
+                ctx.fillRect(cx - 1, cy - 5, 2, 2)
+            }
+            continue
+        }
         if (s.x < x0 - 16 || s.x > x1 + 16) continue
         if (s.kind === 'leaper') paintLeaper(ctx, s, camX)
         else if (s.kind === 'shrike') paintShrike(ctx, s, camX)

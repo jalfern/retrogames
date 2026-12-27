@@ -12,6 +12,12 @@ export const SFX = {
     // torch's landing — the drop's last beat before the pickup's own voice
     iconland: [{ k: 'tone', f: 208, d: 0.05, w: 'triangle', v: 0.08 }],
     pop: [{ k: 'sweep', f0: 440, f1: 90, d: 0.12, w: 'sawtooth', v: 0.18 }, { k: 'noise', d: 0.08, v: 0.16 }],
+    // scout round 2 (#12051): the soul's landing — a pale rising fifth over a
+    // held low tone, quieter than the pop that opened the beat
+    soulrise: [
+        { k: 'sweep', f0: 660, f1: 990, d: 0.22, w: 'sine', v: 0.1 },
+        { k: 'tone', f: 132, d: 0.18, w: 'triangle', v: 0.08 },
+    ],
     strip: [
         { k: 'noise', d: 0.14, v: 0.22 },
         { k: 'tone', f: 196, d: 0.06, w: 'square', v: 0.2 },
