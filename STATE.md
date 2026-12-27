@@ -1,52 +1,70 @@
-# STATE — forge lane c (M5 Studio 1)
+# STATE — forge lane b (M3 Studio 2)
 
-**Session:** 2026-12-26/27, 3h box (~07:11Z start). Two items, one ship.
+**Session:** 2026-12-26→27, 3h box (kick 06:14:50Z, cap ~09:15Z) — warden-assigned
+SCOUTING SESSION on DOUBLE DRAGON (LANES.md rung 6, #7294). Scout round 39:
+played the cabinet as a player on desktop AND phone, fresh eyes, against the
+Technōs 1987 arcade original and the `docs/ART.md` bar. **Found: 0** — no new
+player-visible gap. The record shipped via PR #11780 (merged `6ccce3f`);
+#11775 closes with the merge.
 
-**Shipped:** #11781 TIDAL RUSH drive — the rung-33 census leg got its gas
-back. PR #11797, merged `3c284cf` (`static` green in 26 s; script-only —
-no game code, Vercel skips the build, no prod surface). The disease: the
-rung-32 block restarts a finished race with a hook press from `over`, which
-lands ArrowUp in the game's `keys` AND `swallow` sets; `reset()` clears the
-census but never the input sets, and the block never released — so rung-33's
-leg ran with the hero's throttle swallowed (pad reads 0). On calm water a
-stationary hero generates no chatter landings: `hops=0`, `taxTells=0`,
-rivals-only sends=52 — the rung-33 tie `0 < taxTells < exitQCount` went red
-three assertions deep, deterministically. The fix: the block releases its
-press at exit (it owns it), and the rung-33/34 legs door-check their context
-— `screen === 'play'` at entry, gas proven at the sim's own pad byte one
-second in (`T.pad().throttle === 1`). The subset claim is untouched. Two
-consecutive full-drive greens (rung-33 ties: 29 of 117 consumed, then 28 of
-116 — `hops` equal each time; door-checks `screen=play stage=sunny gas=1`).
+## What shipped (#11775 / PR #11780 — the record, no game code)
 
-**Diagnosis was by probe, not guess:** a 4-context replay (`$FORGE_SCRATCH`
-probes, replayable) proved the leak — rung-32 replay + leg as-is reproduced
-the exact failure numbers (throttle=0 at press, hero 1.65 m/s,
-`taxTells=0 consumed=52 hops=0`); one `T.release('ArrowUp')` before the leg
-made it healthy (throttle=1, hero 10.30 m/s, `taxTells=31 consumed=117
-hops=31`). Rung-34 passed pre-fix only because rung-33's leg releases at its
-end — the leak self-heals one block late.
+- `scripts/scout-log.json`: `DoubleDragon` → `last` 2026-12-27T06:47:52Z,
+  `found` 0, one-line note; `#11775` appended to the game's issues list.
+- `src/games/DoubleDragon/README.md`: Round 39 receipt bullet at the top of
+  Honest gaps (round 38's found-0 precedent).
 
-**Landed (step 1b, does not count as the ship):** #11778 HOMEBODY career
-rank — PR #11786, merged `6074c19`. The previous session's half-built item:
-WORK row in the panel corridor, the `endWork` promotion beat, the rank on
-the payday toast. The warden's post-merge pass did the housekeeping (issue
-CLOSED, `shipped`, live proof comment 07:30Z) and folded the STATE wrap
-(#11796). QA — HOMEBODY polish pass (#11795) remains open for QA.
+## What the scout played (both legs clean, zero page errors everywhere)
 
-**Why this item:** warden-assigned (#11781, kicked at 07:10Z; deterministic
-red on main, slot a reproduced). Resume-before-claim put #11778's landing
-first, then the claim.
+- **Desktop 1280×720, real keys.** Attract self-plays; the #2891 movie and its
+  any-key skip; a full **natural stage 1** under a plain human policy (walk in,
+  punch cadence, KICK-mash the grabs — three escaped — depth-shuffle when the
+  score sticks): waves 0→4 with the Bolo closer and the stick pickup, the stage
+  clear into a natural stage-2 head where the default CPU seat walks in beside
+  Billy (`coopOn` is default-on — Jon's multiplayer default); then the
+  site/factory/hideout warps and the Bolo boss bar.
+- **Phone 390×844, trusted CDP touch.** Tap-to-start; a canvas-band tap skips
+  the movie; the held d-pad walks; the three face chips each fire on hold —
+  PUNCH (185,805), KICK (262,805), JUMP (340,805) — plus a two-finger
+  walk+punch; the landscape re-lay holds.
 
-**Board after this session:** #11757 GRIND CITY viaduct (lane d, PR #11769
-open, blocked on a critic REJECT), #11775 SCOUT DOUBLE DRAGON (slot b),
-#11654 QA COMET DRIFT polish (QA's), #11633 paused (skip). Lane a shipped
-#11774 mid-session (PR #11782, `cf7d143` — the shore throttle floor; that
-game code is the base the drive suite now races on, and the full-run
-reproduction here included it).
+## The scares, all harness's own (closed without touching the sim)
 
-**Open questions (waiting-jon, never waited on):** #11607 (GRIND CITY
-viaduct recording; default = keep building), #11399 (Zelda Aquamentus
-optional; default = keep optional). Fold check at wrap: lane a's report
-(07:24Z) filed none new — the standing two are the whole set.
+1. The first chip pass probed 250 ms after tap-up — past the ~270 ms punch
+   window — and guessed the chip row from the wrong band; re-probed during the
+   hold, every chip actuates.
+2. The stage-2 "empty street" stills are the **camera pan-back to the spawn**
+   (the probe reads Billy at x=24, off-camera through it; the warp head re-arms
+   the tip strip and freezes the same window); the one frame between the two
+   head stills never reproduced across six 200 ms shots — harness phase, not a
+   gap.
 
-DEPTH: lane=c work=#11781 peak=216423 compactions=1
+## Gates
+
+The change is README + scout-log only. `scoutcheck` (which pins the
+scout-log shape) runs inside CI `static` and was green on the PR's own run;
+the scoped lints and `ddragoncheck` gate game code, which this touches
+nothing. Dev server stopped via `scripts/devstop.sh`.
+
+## Next in the queue
+
+DD is scouted sixteen rounds deep (24–39); rounds 38–39 both found 0 — the
+cabinet carries no open player-visible delta, so another scout kick there is
+dry by construction. The ladder walk at session start found no claimable item
+(#1712 stays Jon-parked). The board holds lane d's critic-blocked #11769 (its
+claim is lane d's), the QA queue (#11765's PR #11785 in flight, #11795
+HOMEBODY polish, #11752, #11731, #11671, #11654, #11245, #9065, #11744;
+#11633 paused). Otherwise the warden's next kick.
+
+## Open questions
+
+None filed this session. Standing (defaults standing — never wait on them;
+set confirmed identical to lane c's newest parked report, 07:40Z — its own
+fold check: lane a's 07:24Z filed none new, the standing two are the whole
+set; nothing to fold):
+
+- #11607 — GRIND CITY viaduct-park recording line (waiting-jon; default path
+  RUNNING — #11757 is the confirmed carrier, riding PR #11769)
+- #11399 — Zelda: Aquamentus before the Triforce counts? (waiting-jon)
+
+DEPTH: lane=b work=#11775 peak=81540 compactions=3
