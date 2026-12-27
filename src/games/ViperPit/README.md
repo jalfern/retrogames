@@ -254,6 +254,9 @@ the #1096 options switched on.
 
 - P1: arrows · O or the GUARD button = block · J/Space/A punch-L · K punch-H ·
   U/B kick-L · I kick-H.
+- Phone: FIRE = light punch · K = light kick · HP/HK = heavy punch/kick (beside
+  FIRE/K on the glass pad, □/△ on the full pad) · GUARD = block · tap a card to
+  hover, tap again to pick.
 - P2 (local 2P): WASD + F/G/V/B, H guards.
 -   Motions: ↓→+P special (EX@50, super@100 same motion) · →↓↑+P uppercut
   (launches) · ↓←+P qcb counter · ↓←↓→+P at FULL bar FINISHING MOVE · close →+heavy THROW.
@@ -325,6 +328,33 @@ the #1096 options switched on.
   `lint:ai`) + `npm run build`.
 
 ## Honest gaps (polish-pass candidates)
+
+- **CLOSED by #11804 (scout r41, same session):** the phone fighter had no heavy
+  verbs at all — the glass pad stopped at FIRE (light punch) + K (light kick) +
+  GUARD in every pad type, so on a phone the throw rule ("close + forward +
+  heavy — throws beat guard") was unreachable, and so was the light→heavy→
+  special chain and the heavy prop damage tier, while the CPU threw at close
+  range (KRAX, the final boss, is a grappler). Fixed: HP/HK buttons beside the
+  actzone on the glass pad (third/fourth action, KeyK/KeyI) and □/△ on the full
+  diamond (registry pad slots 2/3). Pinned by `viperpitcheck`: part B taps the
+  buttons on a real 390x844 phone page (they exist with the heavy codes; the
+  taps reach the sim as `hp`/`hk`) + source gates + a strip mutant.
+- **Open — losing costs nothing:** a lost ladder match plays the match-end quote
+  and then silently restarts the same fight at full health — no CONTINUE
+  countdown, no GAME OVER, no way to leave the ladder from a loss. The 1992
+  arcade original made every loss a coin-op decision (continue countdown; zero
+  continues = game over). As shipped the ladder cannot be failed, so the climb
+  carries no stakes.
+- **Open — the pit does not follow the ladder:** the arena is seeded per fight
+  (`STAGES[seed % 3]`, re-seeded on every retry), so the five-rung climb does
+  not escalate spatially — two rungs can share one pit and a rematch after a
+  loss can swap the arena mid-climb. The original gave each match its own arena
+  and the boss his own.
+- **Open — the champion payoff is three lines:** beating the insane final boss
+  ends on the KING OF THE PIT card — title, one line, "PRESS ANY KEY" — over the
+  dimmed final pit, with no per-fighter ending beat, while every round already
+  carries judge, quote and finisher-cinematic juice. The ladder's payoff is the
+  thinnest screen in the game.
 
 - **CLOSED by #2158:** KO-card juice — the verdict no longer just appears:
   PERFECT/CLUTCH/IN STYLE **slams in** over 7 frames (2.3x scale-down, ease

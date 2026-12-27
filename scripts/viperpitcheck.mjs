@@ -591,6 +591,30 @@ if (MUT) {
     ok(!/state\(\) \{\s*\n\s*if \(!gs\)[\s\S]{0,420}phase: gs\.phase/.test(mutPhase), 'mutant: phase stripped from contract state fails the gate (harness bites)')
 }
 
+// ---- #11804 scout r41: the phone fighter keeps its heavy verbs ----------------------
+// The glass pad used to stop at the two light verbs, so a phone fighter could
+// never throw (close + forward + HEAVY — the rule that beats guard) nor chain
+// light→heavy→special, while the CPU throws at close range. HP/HK ride beside
+// the actzone (third/fourth action) and as □/△ on the full diamond (registry
+// pad slots 2/3). Part B taps them on a real phone viewport.
+{
+    const fs = await import('node:fs')
+    const gsrc = fs.readFileSync(path.join(HERE, '../src/games/ViperPit/index.jsx'), 'utf8')
+    const cfg = fs.readFileSync(path.join(HERE, '../src/config/games.js'), 'utf8')
+    const esrc = fs.readFileSync(path.join(HERE, '../src/engine/fighting.js'), 'utf8')
+    ok(/secondAction=\{\{ label: 'K', code: 'KeyZ' \}\}/.test(gsrc), 'phone pad: secondAction K still carries KeyZ')
+    ok(/thirdAction=\{\{ label: 'HP', code: 'KeyK' \}\}/.test(gsrc), 'phone pad: thirdAction HP carries KeyK (heavy punch)')
+    ok(/fourthAction=\{\{ label: 'HK', code: 'KeyI' \}\}/.test(gsrc), 'phone pad: fourthAction HK carries KeyI (heavy kick)')
+    ok(/\{ label: 'HP', code: 'KeyK', pad: 2 \}/.test(cfg), 'registry pad: HP declared in full-pad slot 2 (□)')
+    ok(/\{ label: 'HK', code: 'KeyI', pad: 3 \}/.test(cfg), 'registry pad: HK declared in full-pad slot 3 (△)')
+    ok(/const throwBtn = \(btn === 'hp' \|\| btn === 'hk'\) && fwd && mv\.throw/.test(esrc), 'engine: the throw gate reads hp/hk + forward — the buttons feed it')
+    // mutant: strip the heavy verbs from the pad — the gate must fail
+    const mutSrc = gsrc
+        .replace("thirdAction={{ label: 'HP', code: 'KeyK' }}", '')
+        .replace("fourthAction={{ label: 'HK', code: 'KeyI' }}", '')
+    ok(!/thirdAction=\{\{ label: 'HP'/.test(mutSrc) && !/fourthAction=\{\{ label: 'HK'/.test(mutSrc), 'mutant: heavy verbs stripped from the pad fail the gate (harness bites)')
+}
+
 // ---- #1106 stage-life wiring gate ---------------------------------------------------
 // The pits must live: foundry molten pulses and casts light, alley rain falls,
 // a subway train light-sweeps past. Source-level gates + a mutant proving the
@@ -934,6 +958,18 @@ if (MUT) {
 // alternate legs, bob the hips once per step, lumber wide for KRAX, take quick
 // short steps for NYX, and shuffle shorter walking out than in.
 {
+    // #9253 regression shield: buildFighter now bakes a contact-shadow blob
+    // through document.createElement('canvas'), which plain Node has none of —
+    // the gait leg stubs the two 2D calls blobTex makes so the rig math stays
+    // pinnable without a browser (poseFighter itself touches no DOM).
+    if (typeof globalThis.document === 'undefined') {
+        globalThis.document = {
+            createElement: () => ({
+                width: 0, height: 0,
+                getContext: () => ({ createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }),
+            }),
+        }
+    }
     const { buildFighter, poseFighter } = await import(bust('../src/games/ViperPit/render.js'))
     const walkSig = (id, forward) => {
         const rig = buildFighter(BY_ID[id])
@@ -2108,6 +2144,54 @@ if (!MUT) {
     const pausedVisible = await page.evaluate(() => !!document.body.innerText.match(/VIPER PIT|RESUME|PAUSED|CONTROL/i))
     ok(pausedVisible, '?/Esc opens the pause overlay')
     await page.keyboard.press('Escape')
+
+    // #11804 scout r41 — the glass pad keeps the heavy verbs: on a real phone
+    // viewport the HP/HK buttons sit beside the actzone and real taps reach the
+    // sim as heavy punch / heavy kick, the codes the engine's throw gate reads.
+    {
+        const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+        phone.on('pageerror', (err) => errors.push(String(err)))
+        phone.on('console', (msg) => { if (msg.type() === 'error' && !relayNoise(msg.text())) errors.push(msg.text()) })
+        await phone.goto(URL, { waitUntil: 'networkidle' })
+        await phone.waitForFunction(() => document.querySelector('canvas[data-viperpit-stage]') && window.__viperPitTest, null, { timeout: 15000 })
+        await phone.touchscreen.tap(195, 300)
+        await phone.waitForFunction(() => { const s = window.__viperPitTest.selectInfo(); return s && s.portraits >= 5 }, null, { timeout: 10000 })
+        const pr = await phone.evaluate(() => window.__viperPitTest.cardRects())
+        const pb = await phone.evaluate(() => { const cv = document.querySelector('canvas[data-viperpit-hud]'); const r = cv.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, cw: cv.width, ch: cv.height } })
+        const p0 = pr[0]
+        const ptx = pb.x + (p0.x + p0.w / 2) * (pb.w / pb.cw)
+        const pty = pb.y + (p0.y + p0.h / 2) * (pb.h / pb.ch)
+        await phone.touchscreen.tap(ptx, pty)
+        await phone.waitForTimeout(450)
+        await phone.touchscreen.tap(ptx, pty)
+        await phone.waitForFunction(() => window.__viperPitTest.state && window.__viperPitTest.state.phase === 'fight', null, { timeout: 12000 })
+        const pinv = await phone.evaluate(() => {
+            const out = []
+            document.querySelectorAll('[data-vc]').forEach((el) => {
+                const r = el.getBoundingClientRect()
+                if (r.width > 0) out.push({ vc: el.getAttribute('data-vc'), key: el.getAttribute('data-key'), x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) })
+            })
+            return out
+        })
+        const pc = pinv.find((e) => e.vc === 'c')
+        const pd = pinv.find((e) => e.vc === 'd')
+        ok(!!pc && pc.key === 'KeyK' && !!pd && pd.key === 'KeyI', `phone pad carries HP (KeyK) and HK (KeyI) beside the actzone (${pc ? pc.key : '-'} / ${pd ? pd.key : '-'})`)
+        const watchMove = async (pos, want) => {
+            for (let i = 0; i < 3; i++) {
+                await phone.touchscreen.tap(pos.x, pos.y)
+                const t0 = Date.now()
+                while (Date.now() - t0 < 900) {
+                    const s = await phone.evaluate(() => window.__viperPitTest.state)
+                    if (s && s.st && s.st[0] === want) return true
+                    await phone.waitForTimeout(60)
+                }
+            }
+            return false
+        }
+        ok(await watchMove(pc, 'hp'), 'a real tap on HP reaches the sim as heavy punch')
+        ok(await watchMove(pd, 'hk'), 'a real tap on HK reaches the sim as heavy kick')
+        await phone.close()
+    }
 
     ok(errors.length === 0, `zero page errors (${errors.slice(0, 2).join(' | ') || 'clean'})`)
     await browser.close()
