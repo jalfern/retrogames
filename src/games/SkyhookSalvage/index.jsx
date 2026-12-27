@@ -935,6 +935,9 @@ export default function SkyhookSalvageGame() {
             }
             cellFlick *= Math.exp(-dt * 6)
             sky.uniforms.uFlash.value = Math.max(flash, cellFlick * 0.1)
+            // #11909 gap 2: the deck drift rides the sim clock — a paused
+            // world holds its cloud mass still, like everything else
+            sky.uniforms.uTime.value = t
             // slice 7: the moon dims with the approaching systems — the disc
             // and halo in the sky shader, the light that paints the hull, the
             // ambient sky and the silver edge on every crest all follow the
