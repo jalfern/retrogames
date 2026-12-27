@@ -19,6 +19,7 @@ import { createSim, solveLevel, stateHash, W, H, DROPLET_R } from './physics.js'
 import { LEVELS } from './levels.js'
 import { newSketch, bakeSketch, clampInk, starsFor, playableReason, codeFromSketch, sketchFromCode, validateSketch, newShelfId, SHELF_KEY, SHELF_CAP, SKETCH_KINDS, SKETCH_WELL_R } from './userlevels.js'
 import { PALETTE, HAND, makePaper, drawStroke, drawSeg, drawWind, drawWell, drawDroplet, drawTrail, splatter, seedRng, wobblyPath } from './art.js'
+import { held } from '../../utils/onePad'
 
 const SIM_MS = 1000 / 60
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII']
@@ -86,6 +87,12 @@ const InkletGame = () => {
         // the live stroke under the finger
         const live = { active: false, pts: [], moved: false }
         let tapCand = null    // {x, y, at} — a tap near the droplet, may release
+        // onePad holder edges. The phone pad's GO/UNDO have no KeyboardEvent
+        // path: VirtualControls writes press('a')/press('b') into the holder
+        // for pointer-method titles (the actzone hit-tests, it never fires
+        // keys), so the rising edge here is the only place those two verbs
+        // exist on a real phone. TidalRush reads the same holder the same way.
+        const padEdge = { a: false, b: false }
 
         // contract-pad drawing state (tick(pad) is the scripted finger)
         const padState = { down: false, pts: [], aPrev: false, bPrev: false }
@@ -857,9 +864,19 @@ const InkletGame = () => {
         const doFrameSim = () => {
             runTick++
             const sc = screenRef.current
+            // pad verbs from the holder, rising edge only: a held GO releases
+            // once, lifting it and tapping again releases again — the same
+            // one-per-press feel the Space key and the droplet tap give. The
+            // edge is tracked on EVERY screen so a button held across an
+            // interstitial or a pause never fires stale on the next level.
+            const ga = held.a, gb = held.b
+            const ea = ga && !padEdge.a, eb = gb && !padEdge.b
+            padEdge.a = ga; padEdge.b = gb
             if (sc === 'attract') { tickDemo(); return }
             if (sc !== 'play') return
             if (outcome) { settleOutcome(); return }
+            if (ea) { sim.release(); handleEvents(sim.events.splice(0)) }
+            if (eb) doUndo()
             doSim()
         }
 
