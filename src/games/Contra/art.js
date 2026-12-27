@@ -9,7 +9,12 @@ import { CFG, LOOP_FX, LOOP_SKY_HOT, SOMERSAULT_TICKS, HALL_RANKS } from './sim.
 
 const C = {
     skyTop: '#04140b', skyMid: '#0b3018', skyLow: '#17512a',
-    mtnFar: '#0a2416', mtnNear: '#0e301d',
+    // #11855 art pass: the crown wall's value stack was one mass — the three
+    // foliage tones sat 4-5 per channel apart (under a perceptual step), so
+    // far / mid / near read as a single near-black field at play scale. One
+    // step darker per band: G 25 / 43 against canopy's 63, ~19 apart, all
+    // still under the sky horizon (G 81) so the silhouettes survive.
+    mtnFar: '#07190f', mtnNear: '#0c2b18',
     canopy: '#123f22', canopyLit: '#1c5c30', canopyDeep: '#0b2c17',
     // #5350 art pass: dapple tone for leaf speckle — one step above canopyLit
     // so speckle reads as light on foliage without leaving the viridian family.
@@ -471,7 +476,9 @@ export function drawBackground (ctx, cam, tick, loop = 1) {
     // sky → far mass → mid mass → canopy separates by value at a glance.
     // Same parallax speeds, same palette family, same four silhouettes, same
     // hashes: deterministic, art-only.
-    band(0.22, 126, 16, 18, 24, C.mtnFar, C.mtnNear, '#082613')
+    // #11855: the far haze target deepens with the revalue — the far mass
+    // leans darker than before, widening the far→mid step to a perceptible one.
+    band(0.22, 126, 16, 18, 24, C.mtnFar, C.mtnNear, '#04120a')
     band(0.45, 150, 11, 12, 20, C.mtnNear, C.canopy, 0)
     // canopy band with lit bumps; a few fireflies twinkle (cosmetic)
     ctx.fillStyle = C.canopy
