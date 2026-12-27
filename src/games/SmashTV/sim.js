@@ -23,6 +23,7 @@
 import {
     GW, GH, CELL, HUD_H, CW, CH, EXITS, exitsOf, ENEMIES, WEAPONS,
     TOTAL_ROOMS, genRoom, isBonus, isBoss, START, startColOf, roomGw, lcg, PRIZE_PTS,
+    POWER_PTS, FAST_FEET_TICKS, FAST_FEET_MULT, SHIELD_TICKS,
 } from './levels.js'
 import { TELEGRAPH, BOSS_DEATH_T } from './enemies.js'
 import { MURMUR_TICKS, ALERT_RADIUS, ALERT_CD } from './audio.js'
@@ -128,7 +129,7 @@ export { los }
 // byte-identical while both seats share one shape.
 function makeSeat(x, y, invuln, seed) {
     return {
-        x, y, aim: [0, -1], fireT: 0, deadT: 0, invuln, walk: 0,
+        x, y, aim: [0, -1], fireT: 0, deadT: 0, invuln, walk: 0, fastT: 0,
         score: 0, lives: CFG.lives, upTo: CFG.extraLife, weapon: 'twin', out: false, seed,
     }
 }
@@ -184,6 +185,8 @@ function loadRoom(gs, idx) {
     if (gs.slack && gs.crates.length) gs.crates.shift()
     if (energyCells) gs.items.push({ id: gs._nextId++, t: 'energy', x: cx(3), y: cy(2) })
     for (const pz of room.prizes) gs.items.push({ id: gs._nextId++, t: 'prize', v: pz.v, x: cx(pz.c), y: cy(pz.r) })
+    // the manual's other pick-ups (#11680): one power-up on the floor
+    for (const pw of room.powers) gs.items.push({ id: gs._nextId++, t: 'power', v: pw.v, x: cx(pw.c), y: cy(pw.r) })
     const inv = 0 // #2491: the arcade gives no spawn invulnerability — land exposed
     const p1 = gs.players[0]
     p1.x = landX(gs, cy(START.r), p1); p1.y = cy(START.r)
@@ -673,6 +676,16 @@ function updateItems(gs) {
             if (it.t === 'weapon') { q.weapon = it.w; gs.events.push({ type: 'pickup', t: 'weapon', w: it.w, pi: i }) }
             else if (it.t === 'energy') { gs.energy = CFG.maxEnergy; gs.events.push({ type: 'pickup', t: 'energy', pi: i }) }
             else if (it.t === 'prize') { addScore(gs, PRIZE_PTS, { kind: 'prize', v: it.v }, i); gs.events.push({ type: 'pickup', t: 'prize', v: it.v, x: it.x, y: it.y, pi: i }) }
+            else if (it.t === 'power') {
+                // the manual's other pick-ups (#11680): every grab pays the
+                // table's 5010, and the type rides on top — quick steps, the
+                // dome (the floor's only mercy, never a spawn shield), the heart.
+                addScore(gs, POWER_PTS, { kind: 'power', v: it.v }, i)
+                if (it.v === 'fast') q.fastT = FAST_FEET_TICKS
+                else if (it.v === 'shield') q.invuln = Math.max(q.invuln, SHIELD_TICKS)
+                else { q.lives++; gs.events.push({ type: '1up', pi: i }) }
+                gs.events.push({ type: 'pickup', t: 'power', v: it.v, x: it.x, y: it.y, pi: i })
+            }
             break
         }
     }
@@ -795,6 +808,7 @@ export function step(gs, inp = {}, inp2 = null) {
                 if (p.lives <= 0) { gs.end = 'over'; gs.events.push({ type: 'over' }); return gs }
                 p.x = landX(gs, cy(START.r), p); p.y = cy(START.r)
                 p.invuln = 0 // #2491: respawn lands unshielded — the arcade gives none
+                p.fastT = 0 // #11680: death strips the quick-steps burst too
                 gs.energy = CFG.maxEnergy
                 gs.events.push({ type: 'respawn', ...respawnBeat(gs, p) }) // #2507 item 2: the beat rides the event
             }
@@ -814,6 +828,7 @@ export function step(gs, inp = {}, inp2 = null) {
                 else {
                     q.x = landX(gs, cy(START.r), q); q.y = cy(START.r)
                     q.invuln = 0 // #2491: respawn lands unshielded — the arcade gives none
+                    q.fastT = 0 // #11680: death strips the quick-steps burst too
                     if (i === 0) gs.energy = CFG.maxEnergy
                     gs.events.push({ type: 'respawn', pi: i, ...respawnBeat(gs, q) }) // #2507 item 2: the beat rides the event
                 }
@@ -831,9 +846,12 @@ export function step(gs, inp = {}, inp2 = null) {
         if (q.out || q.deadT > 0) continue
         const mi = moves[i] || {}
         if (q.invuln > 0) q.invuln--
+        if (q.fastT > 0) q.fastT--
         const [mx, my] = q8(Math.sign(mi.mx || 0), Math.sign(mi.my || 0))
         if (mx || my) {
-            const k = CFG.playerSpeed * (mx && my ? 0.7071 : 1)
+            // quick steps (#11680): the fast-feet burst multiplies the walk —
+            // the seat's speed finally has a floor counterpart
+            const k = CFG.playerSpeed * (q.fastT > 0 ? FAST_FEET_MULT : 1) * (mx && my ? 0.7071 : 1)
             const nx = q.x + mx * k, ny = q.y + my * k
             if (!blockedPx(gs, nx, ny, CFG.playerR)) { q.x = nx; q.y = ny }
             else if (!blockedPx(gs, nx, q.y, CFG.playerR)) q.x = nx

@@ -465,7 +465,11 @@ smashcheck now pins replay ticks (seed 1 tick 3420 heavy#881, seed 2 tick
 duel's answer against the live board shape, and all mutant anchors match the
 current renderer text. (The prize floor re-based the seed-2 line to 62970 —
 the same route now walks over prizes, +7×5010 — and shifted the item-id
-stream, so the pinned threat ids moved with it; ticks and answers unchanged.)
+stream, so the pinned threat ids moved with it; ticks and answers unchanged.
+The power floor (#11680) shifted the stream again — one item per room at
+loadRoom — so the ids moved with the rooms entered: seed 1 in room 7 (+8)
+pins heavy#889, seed 2 in room 5 (+6) pins heavy#331, re-measured
+2026-12-27; ticks, answers and the 62970 line are untouched.)
 
 Gates: rules-section pins (spawn unshielded, entry round kills, solo + co-op
 respawn exposed, open-door landing), pilot pins above, slack pins 0–2. Four
@@ -500,6 +504,39 @@ shared-threshold source pins over planner + index, cadence constants.
 Mutants: bark deleted, flag never re-arms, weapon-blind alarm, planner
 re-hardcodes its own number, HUD goes numb — five must die.
 
+## THE MANUAL'S OTHER PICK-UPS — quick steps, the dome, the heart (#11680)
+
+Scout round 1 (#11659) cross-read the cabinet manual's pick-up table against
+the port and left three bullets behind the prize floor. They are the floor's
+power-ups now — one lies on every board (combat and bonus alike), the mix
+rotates fast/shield/life per (seed, room), deterministic like everything else
+on the board (`POWER_PTS` / `POWER_MIX` / `FAST_FEET_TICKS` / `FAST_FEET_MULT`
+/ `SHIELD_TICKS` in levels.js). Every grab pays the manual's table — 5010 —
+under its own voice:
+
+- **QUICK STEPS** (fast): a burst of quick steps — the walk gains a gear
+  (`FAST_FEET_MULT` × `CFG.playerSpeed` for `FAST_FEET_TICKS`, six seconds),
+  orange motion lines trail the seat, a sawtooth whoosh rides the grab. Death
+  strips the burst with everything else (#2491's death law).
+- **THE DOME** (shield): brief invulnerability — `SHIELD_TICKS`, five seconds,
+  a cyan dome rides the seat over the old blink. This is the manual's ONLY
+  invulnerability: #2491's zero mercy governs the spawn shields and the
+  respawn frames, never the floor — the dome is earned on the board, never
+  handed at the door.
+- **THE HEART** (extra life): the manual's 1UP prize — a pixel heart, a life
+  on the grab, and the 1UP chime the score threshold already speaks.
+
+The item-id stream moved with it (one item per room at loadRoom), so the
+lane-sound duel's pinned threat ids moved with the rooms entered — re-measured
+in the pilot section below, ticks and answers untouched (seed 2's line still
+pays exactly 62970: the byte-identical route walks over prizes, not powers).
+
+`smashcheck` pins: the scatter (one per board, the mix rotation), the pay, the
+pickup event, the removal, the per-seed determinism, the walk multiplier and
+its fade, the dome's arm/save/fade, the heart's life and chime, and
+death-strips-the-burst. Four mutants must die: the multiplier removed, the
+burst that never fades, the dome that never arms, the heart that pays no life.
+
 ## Honest gaps vs the cabinet
 - ~~THE ANNOUNCER keeps his screen-sized stage on purpose (a boss half off-screen
   reads as a bug); every other room runs the 24-column pan board.~~ CLOSED by
@@ -527,13 +564,20 @@ re-hardcodes its own number, HUD goes numb — five must die.
   re-based with it: seed 2's line climbs 27900 → 62970 (+7×5010, the same
   route now walks over prizes) and the deaf-duel mutant still forfeits its 700
   (62270, measured).
-- **No fast feet** — the cabinet's speed power-up (a burst of quick steps) has
-  no port counterpart; the seat's walk speed never changes.
-- **No shield power-up** — the cabinet's brief invulnerability pickup is
+- ~~**No fast feet** — the cabinet's speed power-up (a burst of quick steps) has
+  no port counterpart; the seat's walk speed never changes.~~ SHIPPED by
+  #11680: **QUICK STEPS** — a six-second burst multiplies the walk
+  (`FAST_FEET_MULT`), orange motion lines trail the seat, and death strips the
+  burst with everything else (above).
+- ~~**No shield power-up** — the cabinet's brief invulnerability pickup is
   missing; the port's only mercy is the respawn frames (#2491 pins them at
-  zero, so there is none at all).
-- **No extra-life pickup** — lives arrive only through the score threshold
-  (`CFG.extraLife`); the manual's extra-life prize is not on the floor.
+  zero, so there is none at all).~~ SHIPPED by #11680: **THE DOME** — five
+  seconds of earned invulnerability on the floor; #2491's spawn/respawn zero
+  stays zero, the dome is never a door mercy (above).
+- ~~**No extra-life pickup** — lives arrive only through the score threshold
+  (`CFG.extraLife`); the manual's extra-life prize is not on the floor.~~
+  SHIPPED by #11680: **THE HEART** — the manual's 1UP prize lies on the floor
+  and pays a life under the 1UP chime (above).
 
 ## #2507 item 2 — the open-door landing BEAT (QA studio)
 

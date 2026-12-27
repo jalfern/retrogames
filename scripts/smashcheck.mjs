@@ -63,7 +63,7 @@ const ok = (cond, name, detail = '') => {
     else { fails++; console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`) }
 }
 
-const { GW, GW_BIG, BIG_ROOMS, GH, CW, CELL, HUD_H, CH, EXITS, exitsOf, TOTAL_ROOMS, genRoom, START, startColOf, roomGw, isBonus, ENEMIES, WEAPONS, PRIZE_PTS, PRIZE_MIX } = await import('../src/games/SmashTV/levels.js')
+const { GW, GW_BIG, BIG_ROOMS, GH, CW, CELL, HUD_H, CH, EXITS, exitsOf, TOTAL_ROOMS, genRoom, START, startColOf, roomGw, isBonus, ENEMIES, WEAPONS, PRIZE_PTS, PRIZE_MIX, POWER_PTS, POWER_MIX, FAST_FEET_TICKS, SHIELD_TICKS } = await import('../src/games/SmashTV/levels.js')
 const { wallCell, NEON_TOP, CHROME, borderRivet } = await import('../src/games/SmashTV/walls.js')
 const { playerFrame, GUN, LAYERS, PLAYER_FRAMES, CARRIAGE, POSE, STOCK, SPREAD_FLOOR, gunPose } = await import('../src/games/SmashTV/sprite.js')
 const { ENEMY_FRAMES, TELEGRAPH, CHARGERS, CHARGE, OUTLINE, enemyFrame, bossMouth, BOSS_MOUTH_FLAP, ADD_TELEGRAPH, BOSS_DEATH_T } = await import('../src/games/SmashTV/enemies.js')
@@ -495,6 +495,84 @@ function t0lead(spawnTick, hitTick) { return hitTick - spawnTick }
     ok(!gs.items.some((it) => it.id === p0.id), 'the taken prize leaves the floor')
     const gs2 = makeGame(0)
     ok(sig(gs2) === sig0, 'the prize floor is deterministic per seed', sig0)
+}
+// power floor: the manual's other three pick-ups (#11680) — quick steps, the
+// dome, the heart; one lies on every board and the table prices it at 5010
+{
+    for (let idx = 0; idx < TOTAL_ROOMS; idx++) {
+        const r = genRoom(0, idx)
+        ok(r.powers.length === 1, `room ${idx} wears one power-up`, `${r.powers.length}`)
+        ok(r.powers[0].v === POWER_MIX[idx % POWER_MIX.length], `room ${idx} rotates the mix fast/shield/life`, r.powers[0].v)
+    }
+    const gs = makeGame(0)
+    const pw = gs.items.find((it) => it.t === 'power')
+    ok(!!pw, 'room 1 hides its power-up on the floor')
+    const sig = (g) => g.items.filter((it) => it.t === 'power').map((it) => `${it.v}@${it.x},${it.y}`).join('|')
+    const sig0 = sig(gs)
+    const before = gs.players[0].score
+    gs.player.x = pw.x; gs.player.y = pw.y
+    step(gs, {})
+    ok(gs.players[0].score === before + POWER_PTS, "a power-up pays the manual's 5010 too", `${before} -> ${gs.players[0].score}`)
+    ok(gs.events.some((e) => e.type === 'pickup' && e.t === 'power' && e.v), 'the grab speaks as a power pickup event')
+    ok(!gs.items.some((it) => it.id === pw.id), 'the taken power-up leaves the floor')
+    const gs2 = makeGame(0)
+    ok(sig(gs2) === sig0, 'the power floor is deterministic per seed', sig0)
+}
+// fast feet: the burst multiplies the walk and fades on its timer
+{
+    // the walk lane is DOWN from START (up runs into the board's own chrome
+    // after two ticks — measured, not assumed); ten held ticks, same seed
+    const walk = (fast) => {
+        const g = makeGame(0)
+        if (fast) g.player.fastT = FAST_FEET_TICKS
+        const y0 = g.player.y
+        for (let i = 0; i < 10; i++) { step(g, { my: 1 }); g.events.length = 0 }
+        return g.player.y - y0
+    }
+    const dNormal = walk(false), dFast = walk(true)
+    ok(dFast > dNormal * 1.2, 'quick steps outrun the normal walk', `${dNormal} vs ${dFast}`)
+    const gs = makeGame(0)
+    gs.player.fastT = 2
+    step(gs, {}); step(gs, {})
+    ok(gs.player.fastT === 0, 'the burst fades on its timer')
+}
+// shield: the dome arms the seat's invulnerability, saves one hit, fades
+{
+    const gs = makeGame(0)
+    const p = gs.player
+    gs.items.push({ id: 9501, t: 'power', v: 'shield', x: p.x, y: p.y })
+    step(gs, {})
+    ok(p.invuln === SHIELD_TICKS, 'the dome arms the seat', `invuln ${p.invuln}`)
+    const lives = p.lives
+    gs.ebullets.push({ id: 9502, x: p.x + 2, y: p.y, dx: 0, dy: 0, dmg: 1, kind: 'shot' })
+    step(gs, {})
+    ok(p.lives === lives && p.deadT === 0, 'the shielded seat walks through a shot')
+    const gs2 = makeGame(0)
+    gs2.player.invuln = 2
+    step(gs2, {}); step(gs2, {})
+    ok(gs2.player.invuln === 0, 'the dome fades on its timer')
+}
+// extra life: the heart pays a life and the 1UP chime rides the grab
+{
+    const gs = makeGame(0)
+    const p = gs.player
+    const lives = p.lives
+    gs.items.push({ id: 9503, t: 'power', v: 'life', x: p.x, y: p.y })
+    step(gs, {})
+    ok(p.lives === lives + 1, 'the heart pays a life', `${lives} -> ${p.lives}`)
+    ok(gs.events.some((e) => e.type === '1up'), 'the 1UP chime rides the grab')
+}
+// death strips the burst (#11680 rides #2491's death law)
+{
+    const gs = makeGame(0)
+    const p = gs.player
+    p.fastT = 100
+    gs.ebullets.push({ id: 9504, x: p.x + 2, y: p.y, dx: 0, dy: 0, dmg: 1, kind: 'shot' })
+    step(gs, {})
+    ok(p.deadT > 0, 'the shot lands — no dome, no mercy')
+    let guard = 0
+    while (p.deadT > 0 && guard++ < 500) { step(gs, {}); gs.events.length = 0 }
+    ok(p.fastT === 0, 'respawn lands without the quick-steps burst')
 }
 // LASER burns POWER and refuses when broke
 {
@@ -1217,10 +1295,15 @@ console.log('pilot')
     // studio 2026-11-17; seed 2's line is byte-identical). The prize floor
     // (#scout-r1) shifted the item-id stream (prizes take ids at loadRoom),
     // so the pinned threat ids moved with it — ticks and answers are unchanged
-    // (re-measured 2026-12-26: seed 1 heavy#881, seed 2 heavy#325).
+    // (re-measured 2026-12-26: seed 1 heavy#881, seed 2 heavy#325). The power
+    // floor (#11680) adds one item per room to the loadRoom stream, so the
+    // ids moved again with the rooms entered — seed 1 in room 7: +8, seed 2 in
+    // room 5: +6 (re-measured 2026-12-27: seed 1 heavy#889, seed 2 heavy#331;
+    // ticks and answers unchanged — the route is byte-identical, seed 2's line
+    // still pays exactly 62970).
     {
         const { q8: q8d, los: losd } = await import('../src/games/SmashTV/sim.js')
-        for (const [seed, T, tid] of [[1, 3420, 881], [2, 1775, 325]]) {
+        for (const [seed, T, tid] of [[1, 3420, 889], [2, 1775, 331]]) {
             const gs = S.makeGame(seed)
             while (!gs.end && gs.tick < T) { S.step(gs, S.decide(gs)); gs.events.length = 0 }
             const p = gs.player
@@ -1806,6 +1889,10 @@ if (process.argv.includes('--mutate')) {
         ['#2507: the dry tank goes silent (no bark at the reload edge)', "if (dryNow && !gs._dryWarn) gs.events.push({ type: 'powerLow' })", 'void 0'],
         ['#2507: the bark never re-arms after a refuel', 'gs._dryWarn = dryNow', ''],
         ['#2507: the alarm forgets which gun runs dry — free lead barks too', "const dryNow = p.weapon === 'laser' && gs.energy < CFG.dryLimit", 'const dryNow = gs.energy < CFG.dryLimit'],
+        ['#11680: quick steps never multiply the walk', 'const k = CFG.playerSpeed * (q.fastT > 0 ? FAST_FEET_MULT : 1) * (mx && my ? 0.7071 : 1)', 'const k = CFG.playerSpeed * (mx && my ? 0.7071 : 1)'],
+        ['#11680: the burst never fades', 'if (q.fastT > 0) q.fastT--', ''],
+        ['#11680: the dome never arms (the floor\'s mercy is a lie)', "else if (it.v === 'shield') q.invuln = Math.max(q.invuln, SHIELD_TICKS)", "else if (it.v === 'shield') q.invuln = Math.max(q.invuln, 0)"],
+        ['#11680: the heart pays no life', "else { q.lives++; gs.events.push({ type: '1up', pi: i }) }", 'else { void 0 }'],
     ]
     const LEVELS = 'src/games/SmashTV/levels.js'
     const LEVELS_MUTANTS = [

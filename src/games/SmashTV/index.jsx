@@ -15,7 +15,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
-import { CW, CH, HUD_H, CELL, GW, GH, exitsOf, ENEMIES, WEAPONS, TOTAL_ROOMS, PRIZE_PTS } from './levels.js'
+import { CW, CH, HUD_H, CELL, GW, GH, exitsOf, ENEMIES, WEAPONS, TOTAL_ROOMS, PRIZE_PTS, POWER_PTS } from './levels.js'
 import { makeGame, step, stateHash, CFG, comboColor, flickerPhase, FLAME_LIFE, MISSILE_LIFE } from './sim.js'
 import { plan, decidePad, padToInp } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
@@ -211,6 +211,19 @@ const SmashTVGame = () => {
                         const q = gs.players[e.pi || 0] || gs.player
                         pop(q.x, q.y - 12, `+${PRIZE_PTS}`, '#ffd23f')
                         burst(e.x ?? q.x, e.y ?? q.y, 6, '#ffd23f', 1.6)
+                    }
+                    else if (e.t === 'power') {
+                        // the manual's other pick-ups (#11680): each wears its own
+                        // voice under the +5010 floater — a whoosh for the quick
+                        // steps, a shimmer for the dome; the heart's beat is the
+                        // 1UP chime the sim's own event speaks.
+                        const col = e.v === 'fast' ? '#ffb04f' : e.v === 'shield' ? '#5dc8ff' : '#ff8787'
+                        if (e.v === 'fast') { audioController.playSweep(240, 1400, 0.14, 'sawtooth', 0.05); audioController.playSweep(1200, 2400, 0.08, 'square', 0.03) }
+                        else if (e.v === 'shield') { audioController.playSweep(520, 1040, 0.25, 'triangle', 0.07); audioController.playTone(1560, 0.12, 'sine', 0.03) }
+                        else { audioController.playSweep(880, 1320, 0.1, 'square', 0.05) }
+                        const q = gs.players[e.pi || 0] || gs.player
+                        pop(q.x, q.y - 12, `+${POWER_PTS}`, col)
+                        burst(e.x ?? q.x, e.y ?? q.y, 6, col, 1.6)
                     }
                     else { audioController.playSweep(220, 880, 0.25, 'triangle', 0.08) }
                 } else if (e.type === 'wallHit') burst(e.x, e.y, 2, '#8d99b5', 1.2)
@@ -497,6 +510,27 @@ const SmashTVGame = () => {
         const drawContestant = (idx) => {
             const p = gs.players[idx]
             if (!p || p.deadT > 0 || p.out) return
+            // the floor's mercy (#11680): while a shield grab holds, a cyan dome
+            // rides the seat — the blink below is the old invuln tell, the ring
+            // names WHAT is mercy now. Never a spawn shield (#2491 keeps those
+            // at zero); this dome is only ever earned on the floor.
+            if (p.invuln > 0) {
+                const pul = 0.5 + 0.25 * Math.sin(gs.tick / 5)
+                ctx.strokeStyle = `rgba(93,200,255,${pul.toFixed(2)})`
+                ctx.lineWidth = 1.5
+                ctx.beginPath(); ctx.arc(p.x, p.y - 2, 10, 0, Math.PI * 2); ctx.stroke()
+                ctx.lineWidth = 1
+            }
+            // quick steps (#11680): motion lines trail the seat while the burst
+            // holds — the walk finally has a faster gear to see.
+            if (p.fastT > 0) {
+                const [ax0, ay0] = p.aim
+                ctx.strokeStyle = (gs.tick >> 1) % 2 ? 'rgba(255,138,63,0.55)' : 'rgba(255,176,79,0.35)'
+                for (let s = 1; s <= 3; s++) {
+                    const bx = p.x - ax0 * (6 + s * 3), by = p.y - 2 - ay0 * (6 + s * 3)
+                    ctx.beginPath(); ctx.moveTo(bx - ay0 * 2.5, by + ax0 * 2.5); ctx.lineTo(bx + ax0 * 2.5, by - ay0 * 2.5); ctx.stroke()
+                }
+            }
             if (p.invuln > 0 && (gs.tick >> 2) % 2 === 0) return
             // LAYERS order: the body (boots lowest) renders under the gun layer
             const mv = p.walk !== (p._w0 || 0)
@@ -638,6 +672,39 @@ const SmashTVGame = () => {
                         ctx.fillStyle = '#e64980'; ctx.fillRect(it.x - 4, y - 3, 8, 7)
                         ctx.fillStyle = '#fff0f6'; ctx.fillRect(it.x - 1, y - 3, 2, 7); ctx.fillRect(it.x - 4, y - 1, 8, 2)
                         ctx.fillStyle = '#ffd23f'; ctx.fillRect(it.x - 2, y - 5, 1, 2); ctx.fillRect(it.x + 1, y - 5, 1, 2)
+                    }
+                    if ((gs.tick >> 4) % 7 === 0) { ctx.fillStyle = '#fff'; ctx.fillRect(it.x + 4, y - 5, 1, 1) }
+                } else if (it.t === 'power') {
+                    // the manual's other pick-ups (#11680): quick-step chevrons,
+                    // a shield dome, a pixel heart — one lies on every board and
+                    // the table prices it at 5010 like the prizes.
+                    const y = it.y + bob
+                    if (it.v === 'fast') {
+                        // two forward chevrons and a speed line: quick steps,
+                        // drawn in the floor's own pixel language
+                        ctx.fillStyle = '#ff8a3f'
+                        for (const cx0 of [it.x - 5, it.x - 1]) {
+                            ctx.fillRect(cx0, y - 3, 1, 1); ctx.fillRect(cx0 + 1, y - 2, 1, 1)
+                            ctx.fillRect(cx0 + 2, y - 1, 1, 2); ctx.fillRect(cx0 + 1, y + 1, 1, 1)
+                            ctx.fillRect(cx0, y + 2, 1, 1)
+                        }
+                        ctx.fillStyle = '#ffd8a8'; ctx.fillRect(it.x + 2, y - 1, 1, 2)
+                        ctx.fillStyle = '#ffb04f'; ctx.fillRect(it.x - 7, y - 2, 1, 1); ctx.fillRect(it.x - 7, y + 1, 1, 1)
+                    } else if (it.v === 'shield') {
+                        ctx.strokeStyle = '#5dc8ff'; ctx.lineWidth = 1.5
+                        ctx.beginPath(); ctx.arc(it.x, y, 5, 0, Math.PI * 2); ctx.stroke()
+                        ctx.strokeStyle = 'rgba(174,227,255,0.7)'; ctx.lineWidth = 1
+                        ctx.beginPath(); ctx.arc(it.x, y, 2.5, 0, Math.PI * 2); ctx.stroke()
+                        ctx.lineWidth = 1
+                        ctx.fillStyle = '#fff'; ctx.fillRect(it.x + 3, y - 4, 1, 1)
+                    } else {
+                        // the manual's extra-life prize: a pixel heart
+                        const hx = it.x - 3, hy = y - 3
+                        ctx.fillStyle = '#fa5252'
+                        ctx.fillRect(hx + 1, hy, 2, 1); ctx.fillRect(hx + 4, hy, 2, 1)
+                        ctx.fillRect(hx, hy + 1, 7, 2); ctx.fillRect(hx + 1, hy + 3, 5, 1)
+                        ctx.fillRect(hx + 2, hy + 4, 3, 1); ctx.fillRect(hx + 3, hy + 5, 1, 1)
+                        ctx.fillStyle = '#ffc9c9'; ctx.fillRect(hx + 1, hy + 1, 1, 1)
                     }
                     if ((gs.tick >> 4) % 7 === 0) { ctx.fillStyle = '#fff'; ctx.fillRect(it.x + 4, y - 5, 1, 1) }
                 } else {
@@ -1205,8 +1272,8 @@ const SmashTVGame = () => {
                     weapon: gs.weapon, energy: gs.energy, cleared: gs.cleared, end: gs.end,
                     hash: stateHash(gs), seat: seatMode, players: gs.players.length,
                     score2: gs.players[1] ? gs.players[1].score : 0, lives2: gs.players[1] ? gs.players[1].lives : 0,
-                    player: { x: gs.player.x, y: gs.player.y, aim: gs.player.aim, invuln: gs.player.invuln, deadT: gs.player.deadT },
-                    player2: gs.players[1] ? { x: gs.players[1].x, y: gs.players[1].y, aim: gs.players[1].aim, invuln: gs.players[1].invuln, deadT: gs.players[1].deadT, out: gs.players[1].out } : null,
+                    player: { x: gs.player.x, y: gs.player.y, aim: gs.player.aim, invuln: gs.player.invuln, deadT: gs.player.deadT, fastT: gs.player.fastT },
+                    player2: gs.players[1] ? { x: gs.players[1].x, y: gs.players[1].y, aim: gs.players[1].aim, invuln: gs.players[1].invuln, deadT: gs.players[1].deadT, out: gs.players[1].out, fastT: gs.players[1].fastT } : null,
                     enemies: gs.enemies.map((e) => ({ kind: e.kind, x: e.x, y: e.y, hp: e.hp, chg: e.chg })),
                     ebullets: gs.ebullets.length, bullets: gs.bullets.length,
                     crates: gs.crates.map((k) => k.hp), items: gs.items.filter((i) => !i.taken).map((i) => i.t),
