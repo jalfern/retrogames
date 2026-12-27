@@ -66,6 +66,10 @@ const MUT = {
     '--mutate-door-flip': { target: 'src/games/Britannia/village.js', from: "return dy >= 0 ? 's' : 'n'", to: "return dy >= 0 ? 'n' : 's'", name: 'vertical doors look away from the gate' },
     '--mutate-stone-grass': { target: 'src/games/Britannia/towns.js', from: 'export const stepVoice = (ts, tick) => ts > 0', to: 'export const stepVoice = (ts, tick) => ts > 99', name: 'plaza stone trampled back to grass' },
     '--mutate-captain-echo': { target: 'src/games/Britannia/index.jsx', from: "audioController.playTone(300, 0.09, 'square', 0.10)\n                    audioController.playTone(190, 0.16, 'square', 0.10)", to: "audioController.playSweep(96, 60, 0.14, 'square', 0.16)", name: 'the captain stealing the chapel thud back' },
+    // scout #11729: --mutate-toast-stomp lifts the free-slot guard at the sky
+    // site — ambient chatter stomps a live teaching word again (the scout leg's
+    // 'Thou enterest the town by its gate.' dying under the rain line).
+    '--mutate-toast-stomp': { target: 'src/games/Britannia/index.jsx', from: "if (S.toast <= 0) {\n                    if (sky === WX.RAIN) { S.toast = 110; S.toastMsg = 'Rain sweeps low over the moor.' }", to: "if (S.toast <= 99999) {\n                    if (sky === WX.RAIN) { S.toast = 110; S.toastMsg = 'Rain sweeps low over the moor.' }", name: 'ambient chatter stomps a live teaching word again' },
     // #2499 greetings/lamps/roofs: one greeting for all towns, a village
     // where every lamp is shuttered, and a shelf of identical flat roofs
     // each undo one of the polish laws.
@@ -1321,8 +1325,12 @@ ok(sprite('down', 1) === sprite('down', 1) && sprite('up', 2) === sprite('up', 2
     ok(/GOAL: find and ride all eight moongates/.test(src) &&
         (src.match(/GOAL: find and ride all eight moongates/g) || []).length === 2,
         'index.jsx: the goal is stated twice — fixed line on attract AND the first toast')
-    ok(/S\.toast = 300; S\.toastMsg = 'GOAL/.test(src) && /if \(!\/\^GOAL\/\.test\(S\.toastMsg \|\| ''\)\)/.test(src),
-        'index.jsx: the goal toast fires the moment play begins and a sky change cannot swallow it')
+    ok(/S\.toast = 300; S\.toastMsg = 'GOAL/.test(src),
+        'index.jsx: the goal toast fires the moment play begins')
+    ok((src.match(/if \(S\.toast <= 0\) \{/g) || []).length === 2 &&
+        /if \(sky === WX\.RAIN\) audioController\.playNoise\(0\.35, 0\.07\)/.test(src) &&
+        /if \(wind === 3\) audioController\.playSweep\(140, 320, 0\.8, 'sawtooth', 0\.08\)/.test(src),
+        'index.jsx: sky and wind keep their voice on every shift, but their WORD speaks only into a FREE toast slot (scout #11729) — GOAL (#1352) and every teaching line outrank the chatter')
 
     // day glow: the core alpha is pulse*(0.55+0.45*n)+0.28 — at noon (n=0) it
     // spans 0.445..0.72 and never the old 0.15..0.40; an anchor ring adds a
