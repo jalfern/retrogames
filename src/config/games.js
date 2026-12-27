@@ -666,6 +666,10 @@ export const GAMES = [
         component: SpyHunterGame,
         label: 'SPY HUNTER',
         theme: 'dark',
+        // #11820: the HUD strip owns the top of the canvas box — at full-bleed
+        // widths the chrome pills land on the stage chip and the score digits.
+        // #4715 law: a game that declares its band recedes the pills to a ghost.
+        topHud: true,
         builtBy: 'forge',
         genre: 'racing',
         added: '2026-10-12',
