@@ -73,11 +73,26 @@ export default function RotateHint() {
         window.addEventListener('pointerdown', onDown, true)
         return () => window.removeEventListener('pointerdown', onDown, true)
     }, [])
+    // #11752: the card lands mid-screen, exactly where a title's own modal
+    // surfaces live on a phone — a MYST puzzle panel, a brother's book card
+    // sat behind it until dismissed. A game may publish
+    // data-modal-surface="1" on <html> while one of its own modal surfaces is
+    // open; the card then holds off until it closes. The ask is for BEFORE
+    // play, and an open surface IS play. Opt-in: no other title publishes the
+    // attribute, so no other title's behavior changes.
+    const [modalOpen, setModalOpen] = useState(false)
+    useEffect(() => {
+        const read = () => setModalOpen(document.documentElement.dataset.modalSurface === '1')
+        const mo = new MutationObserver(read)
+        mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-modal-surface'] })
+        read()
+        return () => mo.disconnect()
+    }, [])
     // #1748: publish the hint state so attract screens can get out of its way —
     // the card lands dead-center, exactly where fixed-resolution titles put
     // their taglines (lemmings/myst/arena-archery text covered the dismiss
     // button). Games hide centered attract copy while this attribute is set.
-    const show = portrait && wide && !dismissed && !answered
+    const show = portrait && wide && !dismissed && !answered && !modalOpen
     useEffect(() => {
         if (show) document.documentElement.dataset.rotateHint = '1'
         else delete document.documentElement.dataset.rotateHint
