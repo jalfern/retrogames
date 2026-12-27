@@ -31,7 +31,7 @@
 import * as s from '../src/games/PickRush/sim.js'
 import { readFileSync } from 'node:fs' // §CB pins the marquee colour from the painter's source
 import { AMB_ZONES, zoneForShift, fireAt } from '../src/games/PickRush/ambience.js'
-import { BIN_VIS, makeBinVis, stepBinVis, pushBinKind, dropVoice, DROP_THUD, makeWhip, stepWhip, whipTarget, CRANE, makeCraneVis, stepCrane, FEATHER_CUE, makeFeatherCue, stepFeatherCue, TELL, catchRing, slamTell, travelTell, jawWarn, craneAim, ringClaim, RING_OK, RING_OFF, BARREL_CORE, TAKE, bestTakeWindow } from '../src/games/PickRush/visuals.js'
+import { BIN_VIS, makeBinVis, stepBinVis, pushBinKind, dropVoice, DROP_THUD, makeWhip, stepWhip, whipTarget, CRANE, makeCraneVis, stepCrane, FEATHER_CUE, makeFeatherCue, stepFeatherCue, TELL, catchRing, slamTell, travelTell, jawWarn, craneAim, ringClaim, RING_OK, RING_OFF, BARREL_CORE, TAKE, bestTakeWindow, RACE, raceChipRead } from '../src/games/PickRush/visuals.js'
 import { scriptFor } from './lib/contractGames.mjs'
 import { collectRun, planner, OUTCOME_BY_EVENT, makeReplayDriver } from './pickrush-export.mjs'
 import { validateEpisode, exportEpisodes } from '../src/utils/robot/episode.js'
@@ -47,7 +47,7 @@ const ok = (c, m) => { if (c) { pass++; console.log(`  PASS  ${m}`) } else { fai
 const section = (t) => console.log(`\n\x1b[1m${t}\x1b[0m`)
 
 if (MUT) {
-    if (!['judge', 'glass', 'roll', 'quota', 'wave', 'amb', 'vis', 'whip', 'tell', 'aim', 'rec', 'perfect', 'spoil', 'voice', 'ease', 'feather', 'brag'].includes(MUT)) { console.error(`unknown mutant ${MUT}`); process.exit(2) }
+    if (!['judge', 'glass', 'roll', 'quota', 'wave', 'amb', 'vis', 'whip', 'tell', 'aim', 'rec', 'perfect', 'spoil', 'voice', 'ease', 'feather', 'brag', 'race'].includes(MUT)) { console.error(`unknown mutant ${MUT}`); process.exit(2) }
     console.log(`\x1b[33mMUTANT ACTIVE: ${MUT}\x1b[0m`)
 }
 const applyMut = () => {
@@ -68,6 +68,7 @@ const applyMut = () => {
     if (MUT === 'ease') CRANE.trail = 0 // the gantry stops dead again — inertia dies (#2755)
     if (MUT === 'feather') FEATHER_CUE.ticks = 0 // the first-shift lesson never arms (#2755)
     if (MUT === 'brag') TAKE.span = 0 // the reel offers nothing — the brag dies (#2764)
+    if (MUT === 'race') RACE.chip = false // the race read vanishes — the floor goes back to the shared total only (#11943)
 }
 applyMut()
 
@@ -1319,6 +1320,24 @@ section('BRAG — best-moment reel (#2764)')
     ok(checked >= 18 && !lie, `BRAG-REPLAY: mid-run anchoring — ${checked} checkpoint hashes inside the window all match the take re-run from its seed${lie ? ` — lie @t${lie.tick} want ${lie.want} got ${lie.got}` : ''}`)
 }
 
+// ---------------------------------------------------------------- RACE — the race chip (#11943)
+{
+    // The marquee promises RACE THE FOREMAN, but the floor only ever showed
+    // the SHARED line total — the race itself (the per-seat banks) was
+    // invisible mid-shift. The chip reads the banks through raceChipRead
+    // (visuals.js, pure); the painter draws exactly what it returns and the
+    // Chrome leg pins the paint. `PICK_MUT=race` kills RACE.chip at its root.
+    const two = makeGame(7, 2)
+    two.arms[0].score = 88888; two.arms[1].score = 66666; two.score = 424242 // the shared total is NOT the race
+    const r = raceChipRead(two, false)
+    ok(!!r && r.you === '88888' && r.rival === '66666' && r.labelRival === 'FOREMAN' && r.lead === 22222,
+        `RACE-READ: the chip reads the per-seat banks, zero-padded, rival labelled by the seat law — ${JSON.stringify(r)}`)
+    const r2 = raceChipRead(two, true)
+    ok(!!r2 && r2.labelRival === 'P2', 'RACE-SEAT: a human seat two is labelled P2, not FOREMAN')
+    ok(raceChipRead(makeGame(7, 1), false) === null, 'RACE-SOLO: the solo line has no race — no chip')
+    ok(RACE.chip === (MUT !== 'race'), 'RACE-ON: the chip knob is live — the `race` mutant kills it at its root')
+}
+
 // ---------------------------------------------------------------- Chrome
 if (!NODE_ONLY) {
     const { openGame, launch, requireDevServer, Report } = await import('./lib/harness.mjs')
@@ -1990,6 +2009,12 @@ if (!NODE_ONLY) {
         const recLive = await page.evaluate(() => window.__pickrushTest.epRun())
         rep.check('REC-LIVE: a take started with real keys records ticks',
             recLive.recording && recLive.ticks > 30, JSON.stringify(recLive))
+        // #2764 the BRAG gates below need a take bestTakeWindow will accept —
+        // it demands >= 60 ticks (visuals law), and on a fast box the forced
+        // win can bank a ~58-tick take moments after REC-LIVE, reddening
+        // BRAG-OFFER/ROLL/CUT on timing alone. Let the recorder breathe past
+        // the law with margin first — the bank is the loop's, the wait is free.
+        await page.waitForFunction(() => window.__pickrushTest.epRun().ticks >= 90, null, { timeout: 8000 })
         // arm and win through the DEV eye; the loop clocks out the shift and banks
         await page.evaluate(() => { const gs = window.__pickrushTest.sim(); gs.correct = 99; gs.bestCombo = Math.max(gs.bestCombo, 2); gs.shift = 3; gs.shiftTick = 4199 })
         await page.waitForFunction(() => !!window.__pickrushTest.epLast(), null, { timeout: 8000 })
@@ -2030,6 +2055,11 @@ if (!NODE_ONLY) {
         rep.check('BRAG-OFFER: the over card of a banked take names a best moment inside the take',
             !!bragWin && bragWin.start >= 1 && bragWin.end > bragWin.start && bragWin.focus >= bragWin.start && bragWin.focus <= bragWin.end,
             JSON.stringify(bragWin))
+        // #2764 the over card swallows keys for its first 600 ms (the
+        // overAt guard) — on a fast box the evaluates above land inside it
+        // and R is eaten, reddening BRAG-ROLL/CUT on timing alone. Wait the
+        // guard out before pressing.
+        await page.waitForTimeout(700)
         await page.keyboard.press('KeyR')
         const bragRoll = await page.evaluate(async () => {
             const t = window.__pickrushTest
@@ -2101,6 +2131,48 @@ if (!NODE_ONLY) {
         })
         rep.check('SEAT: belt-seated pieces carry a seeded contact shadow on the tread (#6050)',
             seat.n >= 20, JSON.stringify(seat))
+
+        // #11943 scout round 1 — THE RACE READ on the floor: the chip docks
+        // beside the score plate on the bottom stripe and paints the sim's
+        // per-seat banks live (the shared total alone hid the race until the
+        // over card). Pixel proof sampled against the SAME pure read the
+        // painter draws from — raceChipRead in visuals.js.
+        const race = await page.evaluate(async () => {
+            const g = window.__game
+            g.reset(7, 2) // 2P vs the CPU foreman
+            const gs = window.__pickrushTest.sim()
+            gs.arms[0].score = 88888
+            gs.arms[1].score = 66666
+            gs.score = 424242 // the shared total is NOT what the chip shows
+            g.step([{}], 1) // the contract holds the loop — one step paints the frame
+            await new Promise((r) => setTimeout(r, 250))
+            const read = window.__pickrushTest.raceChip()
+            const c = window.__pickrushTest.canvas()
+            // bottom stripe band, right half: world y 214..230 = device 428..460
+            const d = c.getContext('2d').getImageData(Math.round(c.width / 2), 428, Math.round(c.width / 2), 32).data
+            let blue = 0, amber = 0
+            for (let p = 0; p < d.length; p += 4) {
+                const r0 = d[p], g0 = d[p + 1], b0 = d[p + 2]
+                if (Math.abs(r0 - 126) <= 24 && Math.abs(g0 - 200) <= 24 && Math.abs(b0 - 255) <= 24) blue++ // ARM_SKIN[0]
+                if (Math.abs(r0 - 255) <= 24 && Math.abs(g0 - 179) <= 24 && Math.abs(b0 - 71) <= 24) amber++ // ARM_SKIN[1]
+            }
+            return { read, blue, amber }
+        })
+        rep.check('RACE-CHIP: the read is the sim\'s own banks, rival FOREMAN (CPU seat two)',
+            !!race.read && race.read.you === '88888' && race.read.rival === '66666' && race.read.labelRival === 'FOREMAN' && race.read.lead === 22222,
+            JSON.stringify(race.read))
+        rep.check('RACE-PAINT: both seats\' rail skins burn on the stripe — the race is visible mid-shift (#11943)',
+            race.blue >= 20 && race.amber >= 20 && race.blue / race.amber > 0.5 && race.blue / race.amber < 2,
+            JSON.stringify({ blue: race.blue, amber: race.amber }))
+
+        // the seat law on the chip: a human second seat relabels the rival P2
+        await page.evaluate(() => window.__dbg.act('reset')) // DEV reboot -> attract
+        await page.keyboard.press('KeyP')
+        await page.keyboard.press('Space')
+        await page.waitForTimeout(300)
+        const seat2 = await page.evaluate(() => ({ mode: window.__pickrushTest.state().mode, chip: window.__pickrushTest.raceChip() }))
+        rep.check('RACE-SEAT: a human seat two relabels the rival P2 on the chip',
+            seat2.mode === 'play' && !!seat2.chip && seat2.chip.labelRival === 'P2', JSON.stringify(seat2))
 
         rep.check('ZERO page errors', pageErrors === 0, String(pageErrors))
     } finally {
