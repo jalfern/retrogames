@@ -21,6 +21,11 @@
   tucked chest corners, stepped angry brow, knuckle-shaded fists — the
   original reads as brown against a night sky, and the old `#c84c0c` base
   did not.
+   Pauline's head carries a one-row hairline shadow (#11671 round 3): a single
+   `SKIN_D` row where the cap meets the forehead separates the dark hair and
+   the lit face into two forms instead of one dark mass melting into a flat
+   tan blob. The corners-only jaw lesson stands — this row is the bangs’
+   shadow, above the eyes, inside the hair pillars.
 - **The one thing that gets real care:** the girder stack — every 8 px segment
   is lit edge / flange body / shadowed web / shadow line / deep bottom flange
   with a bolted joint and a rivet head, so the steel reads as structure at

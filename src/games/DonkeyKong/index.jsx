@@ -840,6 +840,13 @@ const DonkeyKongGame = () => {
             // row read as a beard at 4x).
             ctx.fillStyle = SKIN
             ctx.fillRect(gx + 1, gy, 6, 4)
+            // #11671 round 3 — the hairline (gap #3): one shadow row where the
+            // cap meets the forehead, so the dark hair and the lit face separate
+            // as two forms instead of a dark mass melting into a flat tan blob.
+            // The corners-only jaw lesson stands; this row is the bangs' shadow,
+            // not a beard — it sits above the eyes, inside the hair pillars.
+            ctx.fillStyle = SKIN_D
+            ctx.fillRect(gx + 1, gy, 6, 1)
             ctx.fillStyle = SKIN_D
             ctx.fillRect(gx + 1, gy + 3, 1, 1)
             ctx.fillRect(gx + 6, gy + 3, 1, 1)
