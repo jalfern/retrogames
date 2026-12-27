@@ -2845,14 +2845,20 @@ console.log('47. graze feedback — the bleed of a surviving player unit is an e
         ok(gs.events.some((e) => e.type === 'kill'), 'the kill is toasted')
         ok(!gs.events.some((e) => e.type === 'graze'), 'no graze overspeaks the kill toast')
     }
-    // (d) source pins: the UI answers the graze with sound AND words (ART.md rule 4),
-    // and the sim actually emits the event the UI listens for.
+    // (d) source pins: the UI sounds the graze at the blow and its words defer to
+    // the end of the batch (ART.md rule 4; the last-wins toast band would otherwise
+    // be erased by the ambient AI news that follows a barb strike in one batch),
+    // and a spoken kill owns the frame instead. The sim emits the event.
     {
         const SRC = (f) => readFileSync(new URL(`../src/games/CivilizationV/${f}`, import.meta.url), 'utf8')
         const jsxSrc = SRC('index.jsx')
-        const m = jsxSrc.match(/e\.type === 'graze'[\s\S]{0,500}?\n\s+\}/)
-        ok(!!m && /audioController\.playNoise/.test(m[0]) && /audioController\.playTone/.test(m[0]) && /say\(/.test(m[0]),
-            'the graze branch plays a sound and says the bleed — a sound on every action')
+        const m = jsxSrc.match(/e\.type === 'graze'[\s\S]{0,400}?grazed = e/)
+        ok(!!m && /audioController\.playNoise/.test(m[0]) && /audioController\.playTone/.test(m[0]),
+            'the graze branch sounds the blow the moment it lands and marks it for the deferred words')
+        ok(/grazed && !evts\.some\(\(e\) => e\.type === 'kill'/.test(jsxSrc),
+            'the deferred graze say yields to a spoken kill — the death owns the frame')
+        ok(/say\(grazed\.retal \?/.test(jsxSrc) && /FROM RETURN FIRE/.test(jsxSrc),
+            'the deferred graze say carries both voices — the bleed, named with its exact HP')
         ok(/type: 'graze'/.test(SRC('sim.js')), 'the sim emits the graze event the UI listens for')
     }
 }

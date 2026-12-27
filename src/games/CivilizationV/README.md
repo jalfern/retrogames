@@ -437,12 +437,15 @@ npm run lint:civ          # eslint gate for the game + its scripts
   graze against a player unit is now felt, not just flashed: the sim emits a
   `graze` event for every player-side unit that lived to bleed (the blow taken,
   or the return fire of its own strike — `retal`), and the UI answers it with an
-  impact sound and a toast naming the unit and the exact HP lost (`OUR WARRIOR
-  TAKES −23 HP` / `WARRIOR TAKES −9 HP FROM RETURN FIRE`), where before a graze
-  was an impact flash only and the bleed lived in the HP readout. A kill still
-  owns the frame — a graze never shares an exchange with a death, so the kill
-  toast is never overspoken by a second say() (civcheck §47 pins the event, the
-  exact-HP identity, the kill-suppression and the sound+words source).
+  impact sound at the blow and words that defer to the end of the turn batch —
+  the ambient news that follows a barb strike in the same batch (AI city growth,
+  tech) would otherwise erase the bleed from the last-wins toast band — naming
+  the unit and the exact HP lost (`OUR WARRIOR TAKES −23 HP` / `WARRIOR TAKES
+  −9 HP FROM RETURN FIRE`), where before a graze was an impact flash only and
+  the bleed lived in the HP readout. A spoken kill owns the frame instead (the
+  death is the louder news), and the sim never pairs a graze with the kill of
+  its own exchange (civcheck §47 pins the event, the exact-HP identity, the
+  kill-suppression and the sound+words+deferral source).
 
 These are the arcade's cuts, decided from Stage 1: eight stages, forty turns,
 one phone-sized board — the shape of the whole campaign.
