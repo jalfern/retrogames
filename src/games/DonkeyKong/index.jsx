@@ -1204,12 +1204,41 @@ const DonkeyKongGame = () => {
             ctx.fillStyle = '#ffffff'
             ctx.textAlign = 'right'
             const livesX = sx + GW * scale
+            // #11671 round 7 — the life icons were two flat chips (a red bar
+            // over a tan bar): no brim, no eye, no shoulders — a stranger read
+            // a colour chip, not the climber whose climb they count. Same sprite
+            // language as drawJumpman (#5688): a lit crown over a shadowed
+            // brim, a skin face with a front eye and a shadowed back column,
+            // blue overall shoulders under a lit top line, and the shared 1px
+            // warm halo so the icon separates from the night sky. Halo pass
+            // before fills, drawJumpman's order. Draw-only — the count law,
+            // the band and every anchor are untouched.
+            const IOUT = '#401404', IRED_L = '#f83838', IRED = '#e40000', IRED_D = '#a00000'
+            const ISKIN = '#e8a060', ISKIN_D = '#c07830', IBU_L = '#4848f8', IBU = '#0000cc'
+            const ibox = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h) }
             for (let i = 0; i < gs.lives; i++) {
-                // Small jumpman head icon
-                ctx.fillStyle = '#e40000'
-                ctx.fillRect(livesX - 12 * scale - i * 14 * scale, sy - 12 * scale, 8 * scale, 4 * scale)
-                ctx.fillStyle = '#e8a060'
-                ctx.fillRect(livesX - 11 * scale - i * 14 * scale, sy - 8 * scale, 6 * scale, 4 * scale)
+                const ix = livesX - 12 * scale - i * 14 * scale
+                const iy = sy - 12 * scale
+                const u = scale
+                // Halo first: one warm row above and below each row, one column
+                // either side, so the silhouette carries its own outline.
+                for (const [hx, hy, hw] of [[2, 0, 5], [2, 1, 5], [1, 2, 7], [2, 3, 5], [2, 4, 5], [2, 5, 5], [1, 6, 7], [1, 7, 7]]) {
+                    ibox(ix + (hx - 1) * u, iy + (hy - 1) * u, (hw + 2) * u, 3 * u, IOUT)
+                }
+                // Hat: lit crown over the shadowed brim.
+                ibox(ix + 2 * u, iy, 5 * u, u, IRED_L)
+                ibox(ix + 2 * u, iy + u, 5 * u, u, IRED)
+                ibox(ix + u, iy + 2 * u, 7 * u, u, IRED_D)
+                // Face: lit skin, a front eye on the facing side, shadowed
+                // back column (he faces right, like the climber on the tower).
+                ibox(ix + 2 * u, iy + 3 * u, 5 * u, u, ISKIN)
+                ibox(ix + 2 * u, iy + 4 * u, 5 * u, u, ISKIN)
+                ibox(ix + 5 * u, iy + 4 * u, 2 * u, u, '#000000')
+                ibox(ix + 2 * u, iy + 5 * u, u, u, ISKIN_D)
+                ibox(ix + 3 * u, iy + 5 * u, 4 * u, u, ISKIN)
+                // Shoulders: blue overalls under a lit top line.
+                ibox(ix + u, iy + 6 * u, 7 * u, u, IBU_L)
+                ibox(ix + u, iy + 7 * u, 7 * u, u, IBU)
             }
         }
 

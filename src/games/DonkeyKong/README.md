@@ -41,6 +41,12 @@
    twinkle instead of the whole fill — and the handle is its own wood form
    (lit edge, seat shadow, grip band, butt block), so the pickup says
    power-up at play scale instead of a white T-blob on a post.
+   The life icons read as the climber, not as colour chips (#11671 round 7):
+   each icon is a bust in the player's own sprite language — a lit red crown
+   over a shadowed brim, a skin face with a front eye and a shadowed back
+   column, blue overall shoulders under a lit top line, all inside the shared
+   1px warm halo — where the old two flat rects said "red over tan" at a
+   glance.
 - **The one thing that gets real care:** the girder stack — every 8 px segment
   is lit edge / flange body / shadowed web / shadow line / deep bottom flange
   with a bolted joint and a rivet head, so the steel reads as structure at
