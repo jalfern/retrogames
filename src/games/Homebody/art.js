@@ -198,10 +198,30 @@ const lawnGrain = (g, x, y, r, c) => {
 // the bake: dark wood trim cap, striped paper face (P.paper / P.paperStripe —
 // the wallpaper hue the old floor-side strips used), dark baseboard where the
 // floor meets the wall. Draw-only: nothing here touches the sim.
-const bakeWallTile = (g, x, y) => {
+const bakeWallTile = (g, x, y, r = 0, c = 0) => {
     g.fillStyle = P.paper; g.fillRect(x, y, TILE, TILE)
+    // #11691 art pass: the papered face read FLAT at play scale — 2 px stripes
+    // on a 7 px pitch blend into cream at 1x, leaving the lot's largest surface
+    // as its only flat fill while floor and lawn carry strong grain. The face
+    // now registers: a 3 px stripe on a 6 px pitch with a 1 px deeper step of
+    // the same hue on its right edge (the bake's shade idiom), tile-local grain
+    // flecks like lawnGrain, and a soft sheen under the cap. Declared palette
+    // stays the face (#e8d9ae over #d9c18c); the steps are shades of it.
+    // Draw-only: nothing here touches the sim.
+    let h = (Math.imul(r + 11, 374761393) + Math.imul(c + 5, 668265263)) >>> 0
+    const spin = () => { h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; return h / 4294967296 }
     g.fillStyle = P.paperStripe
-    for (let i = 4; i < TILE - 4; i += 7) g.fillRect(x + i, y + 8, 2, TILE - 12)
+    for (let i = 3; i < TILE - 4; i += 6) g.fillRect(x + i, y + 8, 3, TILE - 12)
+    g.fillStyle = 'rgba(122,98,58,0.30)'
+    for (let i = 3; i < TILE - 4; i += 6) g.fillRect(x + i + 3, y + 8, 1, TILE - 12)
+    for (let i = 0; i < 7; i++) {                          // paper grain, tile-local hash
+        const bx = x + 1 + Math.floor(spin() * (TILE - 2))
+        const by = y + 9 + Math.floor(spin() * (TILE - 13))
+        g.fillStyle = spin() < 0.5 ? 'rgba(122,98,58,0.16)' : 'rgba(255,250,228,0.30)'
+        g.fillRect(bx, by, 1, spin() < 0.3 ? 2 : 1)
+    }
+    g.fillStyle = 'rgba(255,250,228,0.14)'                 // sheen under the cap seam
+    g.fillRect(x, y + 7, TILE, 2)
     g.fillStyle = P.wall; g.fillRect(x, y, TILE, 6)       // trim cap
     g.fillStyle = P.wallLine
     g.fillRect(x, y + 6, TILE, 1)                          // cap seam
@@ -240,7 +260,7 @@ export function groundCanvas() {
                 plankGrain(g, x, y, r, c)   // #9370: the courses carry the seams now
             } else {
                 // wall: papered face between trim and baseboard (#8252 pass)
-                bakeWallTile(g, x, y)
+                bakeWallTile(g, x, y, r, c)
             }
         }
     }
@@ -272,7 +292,7 @@ function wingCanvas(geom) {
         g.fillStyle = P.floor; g.fillRect(x, y, TILE, TILE)
         plankGrain(g, x, y, r, c)   // #4035/#9370: same course language as the house floor — a new room reads native
     }
-    for (const [r, c] of geom.walls) bakeWallTile(g, tileX(c), tileY(r))
+    for (const [r, c] of geom.walls) bakeWallTile(g, tileX(c), tileY(r), r, c)
     for (const [r, c] of geom.floor) bakeFloor(tileX(c), tileY(r), r, c)
     // doorway in the shared wall: planked threshold, slab swung into the room
     {
@@ -288,7 +308,7 @@ function wingCanvas(geom) {
     // the night-lit pass lights up after dusk)
     for (const [r, c] of geom.windows) {
         const x = tileX(c), y = tileY(r)
-        bakeWallTile(g, x, y)
+        bakeWallTile(g, x, y, r, c)
         g.fillStyle = '#5f3c22'; g.fillRect(x + 4, y + 8, 20, 14)
         g.fillStyle = '#a8d4ee'; g.fillRect(x + 6, y + 10, 16, 10)
         g.fillStyle = '#5f3c22'
