@@ -1104,13 +1104,60 @@ const TidalRushGame = () => {
         }
 
         let trickPop = ''
-        const coachSay = (text) => {
+        // #11652 bullet 1 — the callout queue (WR64: one callout speaks at a
+        // time). Scout round 25 measured four texts landing at once mid-race
+        // — the miss pop, the AIR/BRAKE hint band, the sprint coach line, the
+        // penalty chip — reading as one wall over the water. The fix is the
+        // issue's first shape: a queue. The two EVENT channels (the pop row
+        // and the coach line — the texts that LAND) share one FIFO: one
+        // speaks at a time, the rest wait and release oldest-first as each
+        // retires; a gameplay pop cuts a speaking coach line short (the
+        // quieter tutorial yields its remaining airtime to the event that
+        // matters). The STATE lamps — the AIR hint band while airborne
+        // (#6785), the penalty chip while the burn is lit (#8006) — are
+        // meters, not messages; their state laws are untouched. Render-only:
+        // the sim, the laws and the hash never see a style.
+        const calloutQ = []
+        let calloutLit = '' // 'pop' | 'coach' | '' — the event channel speaking
+        const calloutShow = (channel, text) => {
             const hud = hudRef.current
-            if (!hud.coach) return
-            hud.coach.textContent = text
-            hud.coach.style.opacity = 1
-            coachFlash = 2.6
+            if (channel === 'pop') {
+                if (!hud.pop) return
+                hud.pop.textContent = text
+                hud.pop.style.opacity = 1
+                flashPop = 1
+            } else {
+                if (!hud.coach) return
+                hud.coach.textContent = text
+                hud.coach.style.opacity = 1
+                coachFlash = 2.6
+            }
+            calloutLit = channel
         }
+        const calloutSay = (channel, text) => {
+            if (calloutLit) {
+                // A gameplay pop cuts a speaking coach line short — the quieter
+                // tutorial yields its remaining airtime to the event that
+                // matters. Everything else waits its turn in the FIFO.
+                if (channel === 'pop' && calloutLit === 'coach') coachFlash = Math.min(coachFlash, 0.35)
+                else {
+                    if (calloutQ.length >= 4) calloutQ.shift() // the oldest yields on overflow
+                    calloutQ.push({ channel, text })
+                    return
+                }
+            }
+            calloutShow(channel, text)
+        }
+        const calloutRelease = () => {
+            if (calloutQ.length) {
+                const m = calloutQ.shift()
+                calloutShow(m.channel, m.text)
+            } else {
+                calloutLit = ''
+            }
+        }
+        const popSay = (text) => calloutSay('pop', text)
+        const coachSay = (text) => calloutSay('coach', text)
         // #6907 item 3: DEV-only contact-economy log — the throttled bump SFX
         // voices (carrying `capped`) and the attributed bumpLaw hits, recorded
         // as they drain (gs.events is cleared every tick, so the storm-lock leg
@@ -1134,10 +1181,10 @@ const TidalRushGame = () => {
                 // untaged ones (swell, flash, frontDone) are the bay's own voice.
                 if ('id' in e && e.id !== mine) continue
                 const hud = hudRef.current
-                if (e.type === 'pass') { sfx.pass(); flashPop = 1; if (hud.pop) { hud.pop.textContent = `CLEAN +100`; hud.pop.style.opacity = 1 } }
+                if (e.type === 'pass') { sfx.pass(); popSay('CLEAN +100') }
                 // #10585: the ring line pays on the pass-through — pop and chime
                 // ride the pass idiom; the hoop's swell-and-fade is the render side.
-                if (e.type === 'ring') { sfx.ring(); flashPop = 1; if (hud.pop) { hud.pop.textContent = `RING +${e.pts}`; hud.pop.style.opacity = 1 } }
+                if (e.type === 'ring') { sfx.ring(); popSay(`RING +${e.pts}`) }
                 // #6861 item 2: TT split ledger — this run's gate seconds, and
                 // the delta against the book's splits when it has them. Old books
                 // without splits degrade to the raw split number, never a delta.
@@ -1166,10 +1213,10 @@ const TidalRushGame = () => {
                     hud.split.style.opacity = 1
                     splitFlash = 2.2
                 }
-                if (e.type === 'miss') { sfx.miss(); flashPop = 1; trickPop = ''; if (hud.pop) { hud.pop.textContent = 'MISS — THROTTLE DOWN'; hud.pop.style.opacity = 1 } }
+                if (e.type === 'miss') { sfx.miss(); trickPop = ''; popSay('MISS — THROTTLE DOWN') }
                 // #6788 rung 36: the jump bill — the pop line names it while the
                 // penalty chip (hud.pen, fed by the same penalty the sim pays) lights.
-                if (e.type === 'jump') { sfx.jump(); flashPop = 1; trickPop = ''; if (hud.pop) { hud.pop.textContent = 'JUMPED THE GUN — CHOKE AT GO'; hud.pop.style.opacity = 1 } }
+                if (e.type === 'jump') { sfx.jump(); trickPop = ''; popSay('JUMPED THE GUN — CHOKE AT GO') }
                 // #10286 ranked gap 3: the pay tick gets the trick's own colour in
                 // the world. The splash-ring pool (the game's own additive motion
                 // language) flashes tinted at the hull on each pay, so a barrel
@@ -1180,26 +1227,25 @@ const TidalRushGame = () => {
                     const tc = gs.crafts[e.id]
                     if (tc) rings.flash(tc.x, tc.y + 0.06, tc.z, trickRing)
                 }
-                if (e.type === 'trick') { sfx.trick(); trickPop = 'TRICK! +250'; if (hud.pop) { hud.pop.textContent = trickPop; hud.pop.style.opacity = 1 } }
-                if (e.type === 'barrel') { sfx.barrel(); flashPop = 1; trickPop = 'BARREL ROLL +200'; if (hud.pop) { hud.pop.textContent = trickPop; hud.pop.style.opacity = 1 } }
-                if (e.type === 'flip') { sfx.flip(); flashPop = 1; trickPop = 'BACK FLIP +300'; if (hud.pop) { hud.pop.textContent = trickPop; hud.pop.style.opacity = 1 } if (!coachShown.flip) { coachShown.flip = true; coachSay('FIRST BACK FLIP — BRAKE ALONE IN AIR') } }
-                if (e.type === 'handstand') { sfx.handstand(); trickPop = `HANDSTAND ×${e.n} +${e.pts}`; if (hud.pop) { hud.pop.textContent = trickPop; hud.pop.style.opacity = 1 } if (!coachShown.handstand) { coachShown.handstand = true; coachSay('FIRST HANDSTAND — BRAKE + GAS TO HOLD') } }
+                if (e.type === 'trick') { sfx.trick(); trickPop = 'TRICK! +250'; popSay(trickPop) }
+                if (e.type === 'barrel') { sfx.barrel(); trickPop = 'BARREL ROLL +200'; popSay(trickPop) }
+                if (e.type === 'flip') { sfx.flip(); trickPop = 'BACK FLIP +300'; popSay(trickPop); if (!coachShown.flip) { coachShown.flip = true; coachSay('FIRST BACK FLIP — BRAKE ALONE IN AIR') } }
+                if (e.type === 'handstand') { sfx.handstand(); trickPop = `HANDSTAND ×${e.n} +${e.pts}`; popSay(trickPop); if (!coachShown.handstand) { coachShown.handstand = true; coachSay('FIRST HANDSTAND — BRAKE + GAS TO HOLD') } }
                 if (e.type === 'airbonus') {
                     // the hang-time pays — whoosh in, bank the air
                     sfx.airLand()
-                    if (hud.pop) { hud.pop.textContent = `${trickPop || 'TRICK'} · +${e.pts} AIR`; hud.pop.style.opacity = 1 }
-                    flashPop = 1
+                    popSay(`${trickPop || 'TRICK'} · +${e.pts} AIR`)
                 }
-                if (e.type === 'swell') { sfx.swell(); if (hud.pop) { hud.pop.textContent = `SQUALL INBOUND — LAP ${e.lap}`; hud.pop.style.opacity = 1 } }
+                if (e.type === 'swell') { sfx.swell(); popSay(`SQUALL INBOUND — LAP ${e.lap}`) }
                 // #7017: the cycle's closing beat — the front cleared the far
                 // side and the new sea is underneath. The bay's own voice
                 // (untagged, like swell/flash): a receding sweep answers the
                 // inbound rise, and the pop line answers swell's.
-                if (e.type === 'frontDone') { sfx.frontClear(); if (hud.pop) { hud.pop.textContent = 'SQUALL PASSED — THE NEW SEA'; hud.pop.style.opacity = 1 } }
+                if (e.type === 'frontDone') { sfx.frontClear(); popSay('SQUALL PASSED — THE NEW SEA') }
                 if (e.type === 'flash') sfx.thunder()
                 if (e.type === 'rain') {
                     sfx.rain(e.on)
-                    if (hud.pop && e.on) { hud.pop.textContent = 'IN THE SQUALL — HOLD YOUR LINE'; hud.pop.style.opacity = 1 }
+                    if (e.on) popSay('IN THE SQUALL — HOLD YOUR LINE')
                 }
                 if (e.type === 'splashes') sfx.splash()
                 // #6969: the hop speaks for itself — no HUD pop, no points; a
@@ -1215,8 +1261,7 @@ const TidalRushGame = () => {
                     // SHOVED — NO DAMAGE, so "free" reads as the rule, not a bug.
                     if (e.capped !== lastBumpCapped) {
                         lastBumpCapped = e.capped
-                        flashPop = 1
-                        if (hud.pop) { hud.pop.textContent = e.capped ? 'SHOVED — NO DAMAGE' : 'RAMMED — TOLL PAID'; hud.pop.style.opacity = 1 }
+                        popSay(e.capped ? 'SHOVED — NO DAMAGE' : 'RAMMED — TOLL PAID')
                     }
                 }
                 if (e.type === 'lap') sfx.lap()
@@ -1303,7 +1348,7 @@ const TidalRushGame = () => {
                         // #9165: the cap anchors at the CROSSING (finishT), the
                         // same booked time the sheet prints.
                         heroFinishTRef.current = finishT
-                        if (hud.pop) { hud.pop.textContent = `FINISHED P${gs.rank} — THE FIELD RACES ON`; hud.pop.style.opacity = 1 }
+                        popSay(`FINISHED P${gs.rank} — THE FIELD RACES ON`)
                     } else {
                         setMode('over')
                     }
@@ -2621,7 +2666,9 @@ const TidalRushGame = () => {
             }
             if (hud.pop) {
                 flashPop -= DT
-                if (flashPop <= 0) hud.pop.style.opacity = 0
+                // #11652: when the speaking pop retires, the next callout in
+                // the queue takes the row — one text at a time, oldest first.
+                if (flashPop <= 0) { hud.pop.style.opacity = 0; if (calloutLit === 'pop') calloutRelease() }
             }
             // #6861 item 2: the split chip reads one gate, then fades — the
             // same idiom as the pop, its own countdown so the two never fight.
@@ -2631,7 +2678,7 @@ const TidalRushGame = () => {
             }
             if (hud.coach) {
                 coachFlash -= DT
-                if (coachFlash <= 0) hud.coach.style.opacity = 0
+                if (coachFlash <= 0) { hud.coach.style.opacity = 0; if (calloutLit === 'coach') calloutRelease() }
             }
             // next-gate hint: colour chip + side arrow + second-next preview
             const gi = p.judged.findIndex((j) => j === 0)
@@ -3003,6 +3050,12 @@ const TidalRushGame = () => {
             coachFlash = 0
             coachShown.flip = false
             coachShown.handstand = false
+            // #11652: a fresh race owns its callout queue — no text from the
+            // last run replays over the new countdown
+            calloutQ.length = 0
+            calloutLit = ''
+            flashPop = 0
+            if (hudRef.current.pop) hudRef.current.pop.style.opacity = 0
             // #9229: a fresh run owns its dead-button lesson again; the glow
             // retires itself on the next draw (boostPulseLit clears the style)
             boostEmptyShown = false
@@ -3154,6 +3207,12 @@ const TidalRushGame = () => {
             coachFlash = 0
             coachShown.flip = false
             coachShown.handstand = false
+            // #11652: a fresh race owns its callout queue — no text from the
+            // last run replays over the new countdown
+            calloutQ.length = 0
+            calloutLit = ''
+            flashPop = 0
+            if (hudRef.current.pop) hudRef.current.pop.style.opacity = 0
             boostEmptyShown = false
             boostPulseUntil = -1
             setMode('attract')

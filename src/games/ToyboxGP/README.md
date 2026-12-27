@@ -1,5 +1,25 @@
 # TOYBOX GP — the toybox grand prix (#7425, slices 1–2)
 
+## The look (Rule 1 page, #11633 round 2)
+
+- **What the player should remember seeing:** toy cars racing across a real
+  household table — the clutter *is* the circuit, and every object sits on the
+  wood with a contact shadow.
+- **Technique:** flat vector shapes at screen resolution, top-down diorama;
+  one slow light sweep per room; no pixel grid, no 3D.
+- **Palette and light:** warm oak wood with a green tile runner (kitchen) vs
+  cool porcelain tile with a teal bath mat (bathroom); one key light per room
+  from the upper left (kitchen lamp, bathroom window), so every object carries
+  a lit upper-left edge and a soft shadow cast toward the lower right.
+- **The one thing that gets real care:** the tabletop itself — the clutter
+  walls, the steaming mug, the rippling tub, the duck that never races; each
+  room's light sweep makes it read as a real table, not a level.
+- **What it must not look like:** MARBLE RUSH (3D vector sunset-road racer)
+  and SUPER MARIO KART (pixel racer under a dark HUD band) — TOYBOX GP is a
+  flat top-down household diorama on a real-table palette, with no HUD band.
+- **Ours:** the cast, circuits and names are all our own; Micro Machines is
+  the feel-and-depth bar, never a model sheet.
+
 Top-down toy racing in the spirit of Micro Machines (Codemasters, 1992) —
 wholly our own cast and tracks: little cars on two household circuits, the
 kitchen table (a tile runner across the wood, the clutter walling it in) and

@@ -206,6 +206,26 @@ export function buildGround(trk = MARIO) {
         x.restore()
     }
 
+    // zippers (#11411 stage 2): the rim's boost strips — narrower and hotter
+    // than the dash panels, ember chevrons pointing forward along the wall
+    // line (the castle's lava palette, the strip's own glow). Render-only:
+    // the sim's zippers() owns the law, the texture only shows it.
+    for (const z of T.ZIPPS) {
+        x.save(); x.translate(z.x, z.y); x.rotate(z.a)
+        x.fillStyle = '#701808'
+        x.fillRect(-60, -26, 120, 52)
+        x.fillStyle = '#e06010'
+        x.fillRect(-58, -22, 116, 44)
+        x.fillStyle = '#ffa030'
+        for (let k = 0; k < 3; k++) {
+            const cx = -40 + k * 36
+            x.beginPath()
+            x.moveTo(cx, -16); x.lineTo(cx + 20, 0); x.lineTo(cx, 16); x.lineTo(cx + 7, 16); x.lineTo(cx + 27, 0); x.lineTo(cx + 7, -16)
+            x.closePath(); x.fill()
+        }
+        x.restore()
+    }
+
     // oil slicks (#11165 item 6): dark stains the road keeps — a glossy pair
     // of ellipses with a wet sheen, oriented along the track like the dash
     // panels. Render-only: the sim's slicks() owns the law, the texture only
@@ -434,6 +454,31 @@ export function buildSprites() {
             x.fillRect(11, 9, 2, 3); x.fillRect(14, 9, 2, 3)                   // buck teeth
             x.fillStyle = '#a06028'
             x.fillRect(3, 12, 3, 3); x.fillRect(20, 12, 3, 3)                  // forepaws
+        }),
+        // the Thwomp (#11411 stage 2): the keep's hammering stone — an
+        // original block in the bank's language: chipped slate in the
+        // castle's own stone roles, a heavy brow ridge, two ember eyes and a
+        // grim mouth. The shapes are ours; no cart's sprite was traced or
+        // copied (ART.md law).
+        thwomp: sprite('thwomp', 64, 64, (x) => {
+            x.fillStyle = '#584c58'
+            x.fillRect(4, 8, 56, 52)                        // the block
+            x.fillStyle = '#786878'
+            x.fillRect(4, 8, 56, 8)                         // the lit top face
+            x.fillStyle = '#403844'
+            x.fillRect(4, 52, 56, 8)                        // the shaded base
+            x.fillStyle = '#2c2630'
+            x.fillRect(4, 8, 8, 8); x.fillRect(52, 8, 8, 8) // the chipped corners
+            x.fillRect(4, 52, 8, 8); x.fillRect(52, 52, 8, 8)
+            x.fillRect(10, 22, 44, 8)                       // the brow ridge
+            x.fillStyle = '#e06010'
+            x.fillRect(14, 30, 10, 8); x.fillRect(40, 30, 10, 8)   // the ember eyes
+            x.fillStyle = '#ffa030'
+            x.fillRect(16, 32, 4, 4); x.fillRect(42, 32, 4, 4)     // their cores
+            x.fillStyle = '#2c2630'
+            x.fillRect(18, 46, 28, 6)                       // the grim mouth
+            x.fillStyle = '#786878'
+            for (let t = 0; t < 4; t++) x.fillRect(20 + t * 7, 46, 3, 3)  // the teeth glint
         }),
         shell: sprite('shell', 30, 26, (x) => {
             x.fillStyle = '#20c020'; x.beginPath(); x.ellipse(15, 13, 13, 10, 0, 0, 7); x.fill()

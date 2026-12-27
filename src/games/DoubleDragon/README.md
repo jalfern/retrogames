@@ -878,6 +878,30 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 37 (2026-12-26, scout #11645, slot a, played as a player) — both
+  legs played clean end to end; no new delta. Found: 0.** Desktop 1280×720 on
+  real keys: the attract self-plays over the live demo (score 0→100 in three
+  seconds), ArrowRight seats, the #2891 movie holds its HELP! beat and the
+  skip door, a 49 s mash loop (held-right + Z/X cadence + depth slips) clears
+  Walnuts Street waves 1-0→1-5 at score 6600 with three lives kept and the
+  stick in hand, the STAGE CLEAR banner pays BONUS 500 "TO THE BUILDING
+  SITE", the Shift+Slash pause card opens and resumes, every named head walks
+  in off the debug panel's own warp keys (abobo, bolo, vance, willy, linda,
+  jeff, the twins, mibobo, roper, the foreman), the yard's ropes cut on KeyZ
+  to MARIAN SAVED + BONUS 1000 and the closing card reads THE END / BUT
+  WALNUTS STREET RUNS ON. The hi-score rides localStorage (`double-dragon:
+  hiscore` + the eight-deep table, #1312 law). Phone 390×844 on trusted CDP
+  touch: tap-to-start, tap-skip the movie, the pad's face buttons measure
+  65×65 against the 44px trick-band law and the d-pad 140×140, a held CDP
+  touch-walk moves x 48→205, 20 PUNCH touches score 100→500, JUMP actuates
+  (state=jump), and landscape 844×390 keeps the same geometry. Zero page
+  errors on every leg. Three scares, all the scout's own: the first head
+  sweep sampled Abobo empty because the driver pressed `{abobo:true}` — the
+  panel's button is `{warp:'abobo'}`, and on the panel's own key he walks in
+  (`abobo:walk`); the "hi-score vanished on reload" was a DOM regex over a
+  canvas-drawn HUD (the table persists); and the empty heads behind the first
+  sweep were the stage-clear wipe my own warp rode mid-banner. ddragoncheck's
+  pins still stand.
 - **Round 36 (2026-12-26, scout #11585, slot b, played as a player) — both
   legs played clean; no new delta. Found: 0.** Desktop 1280×720 on real keys:
   the attract self-plays over the live demo (score 0→300) and the #2891 movie

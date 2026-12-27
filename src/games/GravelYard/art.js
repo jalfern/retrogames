@@ -90,8 +90,11 @@ function build() {
             g.fillStyle = FOOT[Math.floor(rnd() * FOOT.length)]
             g.fillRect(x, y + 1, 2, 1)
         }
-        // a handful of golden-hour glints (never a field) + shadowed hollows
-        speckle(g, TILE, TILE, 6, ['rgba(236,209,152,0.55)'], i * 57 + 7, 1, 1)
+        // shadowed hollows only. #11647 art pass: the bed's own golden-hour
+        // glints retired — six cream specks per tile put the whole yard in the
+        // same 1px light language as the sun pools, so noise competed with
+        // light and the pools stopped reading as light. Sun belongs to the
+        // pools (index.jsx lightPool); the bed keeps grain and hollows.
         speckle(g, TILE, TILE, 8, [PAL.gravelLo], i * 57 + 11, 2, 1)
         S.dirt.push(c)
     }

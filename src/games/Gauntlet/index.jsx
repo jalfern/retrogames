@@ -1353,7 +1353,12 @@ const GauntletGame = () => {
                 .finally(() => setStartBusy(false))
         }
         const onKeyDown = (ev) => {
-            if (ev.code === 'Escape' || ev.code === 'Backquote') { ev.preventDefault(); setPaused((p) => !p); return }
+            // The catalog pause dialect (#437, utils/pauseEvent.js): the chrome
+            // PAUSE button dispatches a synthetic '?', and on a phone that
+            // button is the ONLY pause surface. Gauntlet answered Escape and
+            // Backquote alone, so the PAUSE button did nothing here — scout r1
+            // (#11657). '?' now pauses exactly where Escape does.
+            if (ev.code === 'Escape' || ev.code === 'Backquote' || ev.key === '?' || (ev.shiftKey && ev.code === 'Slash')) { ev.preventDefault(); setPaused((p) => !p); return }
             if (net.role && ev.target && ev.target.tagName === 'INPUT') return
             if (net.role === 'guest' && net.phase !== 'play') return
             // #1637 WATCH: Y seats the proven maze brain in seat 1 (never online —

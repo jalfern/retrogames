@@ -2133,21 +2133,21 @@ console.log('the off-road stall lesson (#8751, Node half):')
 // lesson WINDOW — a row that moved on the 8-tick blink would strobe.
 console.log('the callout column stacking law (#9814, Node half):')
 {
-    const SPAN = { zig: [50, 66], stuck: [69, 85], wrong: [88, 104] }
+    const SPAN = { zig: [50, 66], stuck: [69, 85], wrong: [88, 104], defend: [107, 123] }
     const hit = (a, b) => a[0] < b[1] && b[0] < a[1]
     // #8051 law: a mutant rewrites scene.js AFTER the top-level import cached
     // it — grade the law the file holds NOW, not the cached copy.
     const { calloutRows } = await import(`../src/games/CometDriftHD/scene.js?callrows=${Date.now()}`)
-    for (const zig of [false, true]) for (const stuck of [false, true]) for (const wrong of [false, true]) {
-        const r = calloutRows({ zig, stuck, wrong })
+    for (const zig of [false, true]) for (const stuck of [false, true]) for (const wrong of [false, true]) for (const defend of [false, true]) {
+        const r = calloutRows({ zig, stuck, wrong, defend })
         const player = [r.player - 14, r.player]
         const rival = [r.rival - 12, r.rival]
-        const tag = `zig=${zig} stuck=${stuck} wrong=${wrong}`
+        const tag = `zig=${zig} stuck=${stuck} wrong=${wrong} defend=${defend}`
         ok(r.rival - r.player === 16, `calloutRows: the rival row rides 16u under the player's (${tag})`)
         ok(!hit(player, rival), `calloutRows: the two pay rows never share a row (${tag})`)
         if (zig) ok(!hit(player, SPAN.zig) && !hit(rival, SPAN.zig), `calloutRows: with the zig band on, neither pay row overprints it (${tag})`)
-        if (zig && !stuck && !wrong) ok(player[0] - SPAN.zig[1] === 3, `calloutRows: the first pay row stacks 3u under the zig band (${tag})`)
-        if (stuck && !wrong) {
+        if (zig && !stuck && !wrong && !defend) ok(player[0] - SPAN.zig[1] === 3, `calloutRows: the first pay row stacks 3u under the zig band (${tag})`)
+        if (stuck && !wrong && !defend) {
             ok(!hit(player, SPAN.stuck) && !hit(rival, SPAN.stuck), `calloutRows: with the stall band on, neither pay row overprints it (${tag})`)
             ok(player[0] - SPAN.stuck[1] === 3, `calloutRows: the first pay row stacks 3u under the stall band (${tag})`)
         }
@@ -2155,12 +2155,18 @@ console.log('the callout column stacking law (#9814, Node half):')
         // whenever it is lit — the pay rows clear its bottom by the same law.
         if (wrong) {
             ok(!hit(player, SPAN.wrong) && !hit(rival, SPAN.wrong), `calloutRows: with the wrong-way band on, neither pay row overprints it (${tag})`)
-            ok(player[0] - SPAN.wrong[1] === 3, `calloutRows: the first pay row stacks 3u under the wrong-way band (${tag})`)
+            if (!defend) ok(player[0] - SPAN.wrong[1] === 3, `calloutRows: the first pay row stacks 3u under the wrong-way band (${tag})`)
         }
-        if (!zig && !stuck && !wrong) ok(r.player === 66, `calloutRows: no lesson on, the pay rows hold the sky seat (66u) (${tag})`)
+        // #11630: the defend tell holds the row under the wrong-way band
+        // whenever it is lit — the pay rows clear its bottom by the same law.
+        if (defend) {
+            ok(!hit(player, SPAN.defend) && !hit(rival, SPAN.defend), `calloutRows: with the defend tell on, neither pay row overprints it (${tag})`)
+            ok(player[0] - SPAN.defend[1] === 3, `calloutRows: the first pay row stacks 3u under the defend tell (${tag})`)
+        }
+        if (!zig && !stuck && !wrong && !defend) ok(r.player === 66, `calloutRows: no lesson on, the pay rows hold the sky seat (66u) (${tag})`)
     }
     const jsx3 = readFileSync(SHARD, 'utf8')
-    ok(jsx3.includes('const callActive = () => ({ zig: g.zigHintT > 0, stuck: g.stuckHintT > 0, wrong: g.karts[0].wrongWay })'), '#9814: HD reads the lesson WINDOW for the law (the blink phase never moves a row) — #10102: the wrong-way band joins it on the sim\'s lit state')
+    ok(jsx3.includes('const callActive = () => ({ zig: g.zigHintT > 0, stuck: g.stuckHintT > 0, wrong: g.karts[0].wrongWay, defend: defendOnNow })'), '#9814: HD reads the lesson WINDOW for the law (the blink phase never moves a row) — #10102: the wrong-way band joins it on the sim\'s lit state — #11630: the defend tell joins it on its own lit state')
     ok(jsx3.includes('const SKY = skyBase(callActive())'), '#9814: the player pop draws off the law')
     ok(jsx3.includes('playerBase: skyBase(callActive())'), '#9814: the readout contract answers off the same law (#7910 one-geometry)')
     const sjs = readFileSync(resolve(HERE, '../src/games/CometDriftHD/scene.js'), 'utf8')
@@ -2354,7 +2360,7 @@ console.log('end-table race clock (#11002 — the total sums to its own splits):
 console.log('attract-clean HUD (#8047 — the title rides a clean demo race):')
 {
     const jsx = readFileSync(SHARD, 'utf8')
-    const AH = "if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; gapDrawn = false; finalDrawn = false; return }"
+    const AH = "if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; gapDrawn = false; finalDrawn = false; defendDrawn = false; defendName = null; defendOnNow = false; defendGapPx = -1; return }"
     ok(jsx.includes(AH), 'drawHud is gated on attract — no instrument panel rides the demo (the twin\'s own law)')
     const iLayout = jsx.indexOf('hudRects = layoutOf(u, W, H, TOP)')
     const iWipe = jsx.indexOf('hctx.clearRect(0, 0, W, H)')
@@ -2390,7 +2396,7 @@ console.log('course-name HUD law (#8059 — the race names its course; #10187 dr
         'the row carries the dark halo (#7914 readability law — legible over whatever sand the camera swings past)')
     ok((jsx.match(/TOP \+ 48 \* u/g) || []).length === 3 && !jsx.includes('TOP + 41 * u'),
         'the BEST row clears the course row (all three fills at 48u, no 41u remnant; the zig band stays 50u)')
-    const iAttractGate = jsx.indexOf("if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; gapDrawn = false; finalDrawn = false; return }")
+    const iAttractGate = jsx.indexOf("if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; gapDrawn = false; finalDrawn = false; defendDrawn = false; defendName = null; defendOnNow = false; defendGapPx = -1; return }")
     ok(iAttractGate > 0 && iAttractGate < iCourse,
         "the row sits behind the #8047 attract gate — the menu never sees the race's course name")
     // #10187: the end-panel drop law — the row is gated behind the end panels

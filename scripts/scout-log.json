@@ -110,9 +110,9 @@
     ]
   },
   "DoubleDragon": {
-    "last": "2026-12-26T19:23:20Z",
+    "last": "2026-12-26T22:38:36Z",
     "found": 0,
-    "note": "scout round 36 (slot b, 2026-12-26): full player walk both legs, zero page errors - desktop 1280x720 real keys (attract self-play over the live demo + movie skip, held-right walk, 24s mash to 500+ and wave 1 with the chicken, stick pickup+swing, rock hold law (punch -> weapon null, rock in pickups), pause/resume, rescue -> ending -> LOOP 2 with score carryover 1600, WASD drop-in flips Jimmy CPU->HUMAN, all ten named heads warp-sampled distinct) and phone 390x844 trusted CDP touch (tap-to-start, tap-skip movie, JUMP/KICK/PUNCH chips actuate, d-pad hold-walks portrait x 24->112.8 and landscape ->186 with ArrowRight, typecycle->fixedstick keeps walking ->273.6). Found: 0 - three scares were the scout's own: the STUCK phone d-pad was a Math.min picking a center touch point (focused dpadprobe walks both orientations); the overshoot-Marian rescue leg was the same calibration error (CPU Jimmy closed the cuts, #9299 card + LOOP 2 fired); the weapon-at-the-wrong-seat was a palette misread - the art.js header says Billy wears the BLUE headband, so the lump in the blue fighter's hand is the held rock and the second lump is the stage-1 rock pickup at x=150. #8994 clock, #8314 spin kick and the held-item HUD law all check out as built.",
+    "note": "scout (SCOUT DOUBLE DRAGON round 37, #11645, slot a): desktop 1280x720 real keys (attract self-plays; movie HELP! beat + skip; 49s mash clears waves 1-0 to 1-5 at 6600 with the stick; STAGE CLEAR banner; pause card opens+resumes; all ten named heads off the panel's warp keys; ropes cut to MARIAN SAVED + BONUS 1000; THE END card) AND phone 390x844 trusted CDP touch (tap-start; pad faces 65px vs the 44px law, dpad 140px; held touch-walk x48->205; 20 punches score 100->500; JUMP actuates; landscape geometry holds) - zero pageerrors on every leg; found 0: the three scares were the scout's own (the driver's wrong dev key {abobo:true} vs the panel's {warp:'abobo'}, a DOM regex over the canvas-drawn HUD for the persisted hi-score, and the stage-clear wipe behind the first sweep)",
     "issues": [
       "#11585",
       "#11493",
@@ -144,15 +144,16 @@
       "#10959",
       "#11012",
       "#11122",
-      "#11171"
+      "#11171",
+      "#11645"
     ]
   },
   "Emberwood": {
-    "last": "2026-12-26T19:27:58Z",
-    "found": 3,
-    "note": "scout (SCOUT EMBERWOOD round 38, #11587, slot d): played as a player - desktop 1280x720 real keys (attract + teach lines, town stroll, the shop card via the wandering shopkeep, the pause pager's four pages, shrine, wood, state-gated fight) and phone 390x844 CDP touch (tap-to-start, stick-ring drag 136,108->226,21, ACT taps); zero pageerrors. found: 3 - the dungeon mouths were flat charcoal tiles that read as shadow and hid dungeon 1 in plain sight (BUILT: a stone mouth now frames every warp tile, warm emissive cave rock per #9644, proved on the stage); the shop cursor verb was taught nowhere and the card footer + controls page now both name it (built); the WATCH pill occludes the playfield top-left on desktop. Portrait letterbox stays a shell-level note.",
+    "last": "2026-12-26T22:56:02Z",
+    "found": 1,
+    "note": "scout (SCOUT EMBERWOOD round 39, #11644, slot e): played as a player - desktop 1280x720 real keys (attract, town stroll against the geometry, shop card OPENED + two buys on held A, elder potion dialog, sign reads, wood mouth from four tiles, d1 entry through the stair warp, cinderling fight, chest burst + KEY x1, death + A-rise to the dungeon entrance with progress kept) and phone 390x844 + 844x390 trusted CDP touch (tap-to-start, stick-ring drag walk, ACT tap, landscape walk); zero pageerrors. Found 1: two of the town's four signposts ((13,3) the shrine way, (1,8) the colporter) stand on plain walkable floor while the other two wear solid I tiles, so walking up SEATS the hero on the post and the facing tile is empty floor beyond - the natural press read nothing (measured: hero (216,57) on the post, dir down, A -> null; a 140 ms face-hold walks onto it, a 90 ms tap reads from one tile back). BUILT same session: interactTarget reads the post underfoot as the last word before silence - facing tile leads (#11066), hugging keeper beats the post (mid-stroll hail gate stays green); emberwoodcheck pins both seats, proved red by removing the line by hand (558 pass / 2 fail), restored green 560/0. Ruled out by play, not filed: mouth readability at play distance (round 38 holds), chest feedback, shop card + verb footer, phone pad/chips/HUD both orientations, death+rise law. Inconclusive, not filed: bomb planted 18 px from a cinderling untouched at +0.9 s (fuse unmeasured); one muddied respawn seat contradicted by headless revive().",
     "issues": [
-      "#11587"
+      "#11644"
     ]
   },
   "GrindCity": {
@@ -207,9 +208,9 @@
     "note": "scout (#7723): square-viewport + phone shots against the cabinet; the RING ONE announcer band verified clean (dismissed), but the shell PADS pill clipped the HUD's life glyphs on short/square viewports — the top player-visible gap; fixed render-only same session (lives moved to the pill-clear center column, Zelda #4524 precedent)."
   },
   "CometDriftHD": {
-    "last": "2026-12-26T15:33:35Z",
+    "last": "2026-12-26T22:09:26Z",
     "found": 1,
-    "note": "scout round 22 (slot b, #11520): played as a player — desktop 1280x720 real keys (attract dwell with live motion, the WATCH seat through the full charge ladder + the FINAL LAP window, autopilot P7→P1 win 1:39.67, BEST 1349 persisted across reload and shown on the attract board, the BEST delta plate, all four circuits via pause→QUIT TO TITLE), phone 390x844 + 844x390 on trusted CDP touch (tap-to-start, the full-height stick band + DRIFT chip, analog partial deflection reading partial throttle, landscape reseat); zero pageerrors on every leg, and the FINAL LAP callout (round 21's build) verified live on the gold center-stage shot. Found 1: the pad's type-cycle chip ('PAD · STICK ▸') parks bottom-centre — over the player's kart — for the whole race in both phone orientations (the chase cam's kart is bottom-centre of the full-bleed canvas); logged in the README and BUILT same session as the top gap. Ruled out by play or probe, not filed: drift at speed on real keys (desktop charges the instant v clears the 4.5 gate and phone charges to 24 under the chip — run 1's crawl was the sim's speed gate, sim.js:624, not a keymap bug), the rivals' 'shuffle to the inside' defense (six deep approaches measured: cornering lateral swing swamps any pull, and the game never promises the defense to the player — the phrase lives only in a sim.js comment), the end table's rival 'LAP 4/4' rows (design law: the race ends at the player's finish), Sandbank's navy zenith (HD implements noon per scene.js + the look page; the sun was simply out of frame), the 'REX LINK x1!' toast (ambiguous), and the phone black frame (a clean full-frame witness in both orientations this round).",
+    "note": "scout round 23 (slot c, #11630): played as a player — desktop 1280x720 real keys (attract dwell with live motion, all four pause rules pages, course cycling, cup arm, manual race through the drift ladder, WATCH seat across a full certified race to the end table, BEST persisted across reload and shown on the attract board) and phone 390x844 + 844x390 on trusted CDP touch (tap-to-start, the floating stick reading partial throttle and full lock both ways, a two-thumb DRIFT chip drift charging to the violet tier and paying a turbo on release, the stalled band's tap-for-menu door); zero pageerrors on every leg. Found 1: the rivals' defend tactic is promised on TWO player-facing surfaces (the registry controls list and the pause CONTROLS page 3/4: 'they shuffle to the inside when you close within two lengths — set them up, then strike') but is never visible — round 22 measured the sim's pull swamped by cornering swing and ruled it out on the false premise that no player-facing promise exists; logged in the README and BUILT same session as the top gap (a defend tell in the card language, HD render-side, sim byte-identical). Ruled out by play or probe, not filed: the stall band's TAP FOR MENU door (implemented, #10560), the end table's rival LAP 4/4 rows (design law), the cup arm (cupcheck CI covers it), drift-at-speed crawl (sim.js:624 speed gate, round 22), the phone stick/chip path (healthy this round — violet charge + turbo on release).",
     "issues": [
       "#10747",
       "#10895",
@@ -217,7 +218,8 @@
       "#11164",
       "#11406",
       "#11463",
-      "#11520"
+      "#11520",
+      "#11630"
     ]
   },
   "ArmorOptional": {
@@ -634,6 +636,14 @@
     "note": "scout (SCOUT CIVILIZATION V round 1, #11648, slot d): played as a player - attract over the live demo (turns advanced, AI capitals rose), a full desktop run on real keys (settle, queue worker/warrior, scout east to a barb, tech pick by clicking the ARCHERY row, DECLARE WAR on Egypt through the D panel, worker improvement order FARM refused by name before Pottery then completed after, watch seat rode to an AZTEC culture win), and phone 390x844 + 844x390 with CDP touch: tap-to-start, B chip settles, A chip ends turns, pad boxes measured in both orientations. Zero pageerrors everywhere. Found 6, one BUILT same session: cities wore no names on the map (Civ V labels every seat in place; here a second city or a captured capital read as another anonymous blob) -> every explored living city now wears its name in its realm colour on a canvas nameplate rebuilt with the city sig, rescaled by camera distance so it never shrinks to a dot at map zoom, read back by __civTest.cityLabels and pinned in civplay. Five remaining logged in the README Honest gaps: tile yields invisible on the map; no zone of control (findPath and the reach ring ignore enemy adjacency); panels stack and Escape misses BUILD (POLICY hid behind BUILD in play); the phone pad A face reads FIRE though the A verb is END TURN; non-fatal strikes on player units are silent visuals. Ruled out by play, not filed: the reach tint (it exists and follows the selected unit - the teal disc is reach, not borders), the golden-age size-4 win at turn 12 (documented arcade design), border ring 2 not growing in 12 turns (culture-gated, slower than the window), the phone B/A chips (keydowns verified dispatching under real touch), and the civplay Granary click intercept in late-game states (pre-existing panel-stack family, not this diff). First CivilizationV round.",
     "issues": [
       "#11648"
+    ]
+  },
+  "Gauntlet": {
+    "last": "2026-12-26T23:41:04Z",
+    "found": 1,
+    "note": "scout (SCOUT GAUNTLET round 1, #11657, slot a): played as a player - desktop 1280x720 real-keys piloted runs (two 240 s legs: mazes 1-4 cleared on the wizard, keys/gold/score banked, arrows fired, three deaths into game-over and a clean restart) plus all 10 mazes sampled via setLevel for the art pass, and phone 390x844 trusted CDP touch (tap-to-start on the hero card, float-stick drag walks 4.5 cells up / 1.2 left, A-button sword landed a ghost hit, PAUSE and RESUME by touch). Zero pageerrors everywhere. Found 1: the chrome PAUSE button dispatches the catalog's synthetic '?' (utils/pauseEvent.js) but Gauntlet's onKeyDown answered only Escape/Backquote - the button did nothing on any surface, and on a phone, where it is the only pause affordance, the run could not be paused at all; the README's Controls line already claimed '?: pause'. BUILT same session: '?' and shift+Slash now pause exactly where Escape does; gauntletplay gained two player-surface checks (a real click on PAUSE opens the overlay, RESUME GAME closes it) - 30/30 green, and a phone touch re-probe confirms open/close. Observation, not counted: the float-stick zone paints nothing at rest (#11144's well is a per-game opt-in Gauntlet never took); on phone the select-screen hint line is the discoverability anchor.",
+    "issues": [
+      "#11657"
     ]
   }
 }

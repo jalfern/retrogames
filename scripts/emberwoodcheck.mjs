@@ -643,6 +643,33 @@ function arcScript(seed) {
     ok(signs.length >= 3, `town has ${signs.length} signposts (both entrances + shop)`)
 }
 {
+    // #11644 scout round 39: the walkable town posts read from underfoot.
+    // (13,3) and (1,8) carry plain floor in the legend, so walking up to them
+    // seats the hero ON the post and the facing tile is the empty floor beyond
+    // — the natural press used to read nothing (measured live on the page).
+    // The post underfoot answers A now, facing or no. Order laws kept: the
+    // facing tile still leads (the shop gate above proves it) and a hugging
+    // keeper still beats the post (the mid-stroll hail gate below proves it).
+    const s = createSim(7)
+    spawnRoom(s, 'ow-11', [8, 6])
+    s.hero.x = 13 * TS + 8; s.hero.y = 3 * TS + 8; s.hero.dir = 'down'; s.cool = 0
+    stepSim(s, inp({ ap: true })); stepSim(s, inp({ ar: true }))
+    ok(s.msgT > 0 && /SHRINE|NORTH/.test(s.msg || ''), `standing ON the (13,3) post reads it (${JSON.stringify((s.msg || '').slice(0, 24))})`)
+    // the colporter strolls rows 8-9: let him wander out of the 24px hug of
+    // (1,8) first — a living keeper beside the hero is the trade, not the post
+    let f = 0
+    while (f < 900) {
+        stepSim(s, inp())
+        const c = s.npcs.find(n => n.id === 'colporter')
+        if (c && c.x > 50) break
+        f++
+    }
+    s.msg = null; s.msgT = 0; s.cool = 0
+    s.hero.x = 1 * TS + 8; s.hero.y = 8 * TS + 8; s.hero.dir = 'up'; s.cool = 0
+    stepSim(s, inp({ ap: true })); stepSim(s, inp({ ar: true }))
+    ok(s.msgT > 0 && /COLPORTER/.test(s.msg || ''), `standing ON the (1,8) post reads it facing away (${JSON.stringify((s.msg || '').slice(0, 24))})`)
+}
+{
     // #7294 scout: every open screen edge is a wired exit. The town and the
     // shrine both ran their row-5 corridor to the map edge with no `e` exit —
     // a dead end that read as a road, and the town signpost promised EAST.

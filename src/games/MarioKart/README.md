@@ -337,6 +337,32 @@ panel and speed bar own the corner). Attract and menu backdrops keep the
 shipped GP demo. Test hooks: `__kartTest.mode()/setMode()`, `ttBoard()`,
 `ttNew()`; `resetSim` respects the mode.
 
+## The castle's stage 2 (#11411): zippers + Thwomps
+
+Bowser Castle 1's mechanic-heavy signatures, first half: **ZIPPERS** — the
+rim's boost strips, the dash panels' hotter cousins. A ROLLING kart inside a
+strip (arc window + a 25 px lateral half-width) fires `CFG.zipBoost` (75) —
+stronger than the panel's 55, the panel's own gate (a big boost is never
+overwritten), a parked kart untouched. An interpretation, documented: the
+strip's pull IS its boost — the original's wall-magnetism is the forward
+fire, our own; the ramp's air law waits with stage 3. **THWOMPS** — the
+keep's hammering stone: a block that hangs over the track on its own clock
+(`thwompCycle`, a PURE function of `g.tick + phase` — the renderer reads the
+same export, so a replayed attract demo slams identically) and slams: hover,
+drop in 14 ticks, rest. The tick it lands, a ROLLING kart within `thwompR`
+(40) is crushed into a spin — the slick's own law (the star aura, the leap
+and the spin ride past, a parked kart is untouched). The hammer IS the
+mechanic: the block never drags. The landing thud is the castle's own voice
+(an ambient event — the block slams whether or not a kart is under it, the
+dash precedent carries no who-gate).
+
+Placement rides OFF the certified line's envelope — the burrows' own recipe
+(the WIN gate's race measures both proven paces threading every one at
+radius + margin: the zippers at 92 px, the Thwomps at 76 px), so the pinned
+streams stand byte-identical (`38fc8e28` unmoved): the human line rides the
+rim, the proven paces never touch one. The ramp's launch-and-gap law is
+stage 3 — the issue stays open until it lands.
+
 ## Gates
 
 - `npm run kartcheck` (~4 s, Node): circuit audit, the proven autopilot win
@@ -403,7 +429,7 @@ shipped GP demo. Test hooks: `__kartTest.mode()/setMode()`, `ttBoard()`,
   CASTLE 1 stage 1 (#11411: the track rides — a hand-carved centerline under
   a night-castle palette and fire-glow sky, the lava moat crossed on two
   bridges, a colonnade of stone pillars on the banks, an E-Phrygian bed;
-  its zippers/ramps/Thwomps remain a later stage) — behind a
+  its zippers and Thwomps shipped with stage 2, the ramp's air law remains a later stage) — behind a
   course-select screen (arrows/1/2/3/4, or a phone tap on a card; the cards
   shrink to fit the 256px portrait cabinet, and the four-card plate wraps
   "BOWSER CASTLE 1" to two lines by measure). The same autopilot wins all
@@ -432,8 +458,8 @@ shipped GP demo. Test hooks: `__kartTest.mode()/setMode()`, `ttBoard()`,
   the same recipe: its four slicks sit against the freshly measured player
   and CPU lat bands (the first draft's on-line slicks trapped the
   autopilot — proven paces must thread every stain). What still waits: the
-  cup ladder's remaining courses (Bowser Castle 1's zippers/ramps/Thwomps
-  are mechanic-heavy — stage 2 of #11411), Ghost Valley's fog and Boo
+  cup ladder's remaining courses (Bowser Castle 1's zippers and Thwomps
+  shipped with stage 2 of #11411; the ramp's air law remains), Ghost Valley's fog and Boo
   sprites,
   ~~per-course sky and tunes~~ **CLOSED by #11411** (the sky palettes and
   each course's own bed — see "No course music" below), and Rainbow Road.

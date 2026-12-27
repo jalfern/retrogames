@@ -298,7 +298,7 @@ console.log('— course four: BOWSER CASTLE 1 (the same data audit) —')
     const bwTrees = BW.SCENERY.filter((sc) => sc.kind === 'tree').length
     const bwPillars = BW.SCENERY.filter((sc) => sc.kind === 'pillar').length
     check('BOWSER: the colonnade is pillars, not trees', bwTrees === 0 && bwPillars > 0, `${bwPillars} pillars, ${bwTrees} trees`)
-    check('BOWSER stage 1 carries no gophers (the mechanics are stage 2)', BW.GOPHERS.length === 0)
+    check('BOWSER carries no gophers (the burrow is MARIO’s signature)', BW.GOPHERS.length === 0)
 
     // identity laws: the fourth course is its own race, and the franchise law
     // survives the fire repaint — the road stays grey (#226) while the keep
@@ -914,6 +914,153 @@ console.log('— the gophers (#11411) —')
         const chirps = /ev\.e === 'gopheron'/.test(jsx) && /ev\.e === 'gopheroff'/.test(jsx)
         check('the renderer shows the burrower, the rider and the SHAKE call (#11411)', lurk && rider && chirps,
             `lurk ${lurk} rider ${rider} chirps ${chirps}`)
+    }
+}
+console.log('— the castle mechanics (#11411 stage 2): zippers + Thwomps —')
+{
+    // The castle's own signatures: the rim's zippers (boost strips stronger
+    // than the dash panels) and the keep's Thwomps (a deterministic slam
+    // clock that crushes a rolling kart under it). The course audit first —
+    // the same laws the burrows carry (asphalt, launch zone, grid footprint),
+    // plus the scope: the castle is the signature course, the others ship
+    // none. Placement rides OFF the certified line's envelope — the placement
+    // law below measures it on the WIN gate's own race recipe.
+    check('BOWSER CASTLE carries two zippers and two Thwomps', BOWSER.ZIPPS.length === 2 && BOWSER.THWOMPS.length === 2)
+    const st2OffRoad = (arr) => arr.filter((o) => BOWSER.surfaceAt(o.x, o.y, o.i).surf !== 'road').length
+    check('every zipper on asphalt', st2OffRoad(BOWSER.ZIPPS) === 0)
+    check('every Thwomp on asphalt', st2OffRoad(BOWSER.THWOMPS) === 0)
+    check('no zipper before the first corner’s exit (the launch zone stays clean)', BOWSER.ZIPPS.every((z) => z.s > BOWSER.len * 0.2))
+    check('no Thwomp before the first corner’s exit', BOWSER.THWOMPS.every((t) => t.s > BOWSER.len * 0.2))
+    check('no zipper inside the grid footprint (rows 60-480 behind the line)', BOWSER.ZIPPS.every((z) => z.s < BOWSER.len - 520))
+    check('no Thwomp inside the grid footprint', BOWSER.THWOMPS.every((t) => t.s < BOWSER.len - 520))
+    check('the zipper strips fit inside the road', BOWSER.ZIPPS.every((z) => Math.abs(z.lat) + CFG.zipHalf <= BOWSER.ROAD_R),
+        `ROAD_R ${BOWSER.ROAD_R}`)
+    check('MARIO CIRCUIT ships no zippers or Thwomps (the castle’s signatures)', TRACK.ZIPPS.length === 0 && TRACK.THWOMPS.length === 0)
+    check('DONUT PLAINS ships no zippers or Thwomps', DONUT.ZIPPS.length === 0 && DONUT.THWOMPS.length === 0)
+    check('GHOST VALLEY ships no zippers or Thwomps', GHOST.ZIPPS.length === 0 && GHOST.THWOMPS.length === 0)
+
+    // The crush law, seat-style like the slicks: seat the player under a
+    // Thwomp one tick before it lands and roll. The clock is set the honest
+    // way — g.tick is the sim's only time, so the proof sets it and steps.
+    // Prove-red: CFG.thwompR to 0 → every crush gate fails, restore → green.
+    const thwompSpin = (g2, name) => g2.events.some((e) => e.e === 'spin' && e.who === name && e.why === 'thwomp')
+    const seatThwomp = (g2, tw, before) => {
+        const k = g2.karts[0]
+        k.x = tw.x; k.y = tw.y; k.hint = tw.i; k.idx = tw.i; k.v = 6
+        const land = tw.period - CFG.thwompDown + CFG.thwompSlam
+        g2.tick = ((land - tw.phase - before) % tw.period + tw.period) % tw.period
+    }
+    {
+        const g2 = makeGame(1, BOWSER, 0); g2.phase = 'race'
+        seatThwomp(g2, g2.trk.THWOMPS[0], 1)
+        g2.events.length = 0
+        step(g2, { u: true })
+        check('the Thwomp crushed the rolling kart under it when it landed',
+            g2.karts[0].spinT > 0 || thwompSpin(g2, 'PLAYER'), `spinT ${g2.karts[0].spinT}`)
+    }
+    // The immunity family — the slick's own laws: star, leap ride past; a
+    // parked kart is untouched; the landing thud is the castle's own voice
+    // (it fires with no kart under it at all).
+    {
+        const g2 = makeGame(1, BOWSER, 0); g2.phase = 'race'
+        seatThwomp(g2, g2.trk.THWOMPS[0], 1); g2.karts[0].starT = 200
+        g2.events.length = 0
+        step(g2, { u: true })
+        check('the star rides over the Thwomp (the aura is a road gift)',
+            g2.karts[0].spinT === 0 && !thwompSpin(g2, 'PLAYER'), `spinT ${g2.karts[0].spinT}`)
+    }
+    {
+        const g2 = makeGame(1, BOWSER, 0); g2.phase = 'race'
+        seatThwomp(g2, g2.trk.THWOMPS[0], 1); g2.karts[0].featherT = 200
+        g2.events.length = 0
+        step(g2, { u: true })
+        check('the leap passes over the Thwomp (the peel law holds)',
+            g2.karts[0].spinT === 0 && !thwompSpin(g2, 'PLAYER'), `spinT ${g2.karts[0].spinT}`)
+    }
+    {
+        const g2 = makeGame(1, BOWSER, 0); g2.phase = 'race'
+        seatThwomp(g2, g2.trk.THWOMPS[0], 1); g2.karts[0].v = 0
+        g2.events.length = 0
+        step(g2, {})
+        check('a parked kart is untouched by the stone',
+            g2.karts[0].spinT === 0 && !thwompSpin(g2, 'PLAYER'), `spinT ${g2.karts[0].spinT}`)
+    }
+    {
+        const g2 = makeGame(1, BOWSER, 0); g2.phase = 'race'
+        const tw = g2.trk.THWOMPS[0]
+        for (const k of g2.karts) { k.x = tw.x + 900; k.y = tw.y + 900 }
+        const land = tw.period - CFG.thwompDown + CFG.thwompSlam
+        g2.tick = ((land - tw.phase - 1) % tw.period + tw.period) % tw.period
+        g2.events.length = 0
+        step(g2, { u: true })
+        check('the landing thud is the castle’s voice (it fires with no kart under it)',
+            g2.events.some((e) => e.e === 'thwompland'), 'no thud on the landing tick')
+    }
+
+    // The zipper's fire, seat-style: the player on the strip's rim rolls and
+    // the boost fires — stronger than the dash panels' 55. Prove-red:
+    // CFG.zipBoost to 50 → the "stronger than the panels" half fails.
+    const seatZip = (g2, z) => { const k = g2.karts[0]; k.x = z.x; k.y = z.y; k.hint = z.i; k.idx = z.i; k.v = 6; k.boostT = 0 }
+    const zipEv = (g2) => g2.events.some((e) => e.e === 'zip' && e.who === 'PLAYER')
+    {
+        const g2 = makeGame(1, BOWSER, 0); g2.phase = 'race'
+        seatZip(g2, g2.trk.ZIPPS[0])
+        g2.events.length = 0
+        step(g2, { u: true })
+        check('the zipper fired a boost stronger than the dash panels',
+            g2.karts[0].boostT >= CFG.zipBoost && CFG.zipBoost > 55 && zipEv(g2),
+            `boostT ${g2.karts[0].boostT} zipBoost ${CFG.zipBoost}`)
+    }
+    {
+        const g2 = makeGame(1, BOWSER, 0); g2.phase = 'race'
+        const z = g2.trk.ZIPPS[0]
+        const k = g2.karts[0]
+        // the same arc station, 90 px off the rim (the strip's half-width is
+        // 25) — on the road, but not on the strip.
+        k.x = z.x + Math.cos(z.a + Math.PI / 2) * 90; k.y = z.y + Math.sin(z.a + Math.PI /2) * 90
+        k.hint = z.i; k.idx = z.i; k.v = 6; k.boostT = 0
+        g2.events.length = 0
+        step(g2, { u: true })
+        check('a kart off the strip’s rim gets no zip', !zipEv(g2) && g2.karts[0].boostT === 0, `boostT ${g2.karts[0].boostT}`)
+    }
+
+    // The placement law (#11411 stage 2): the certified line threads every
+    // zipper and Thwomp clear of the fire/crush radius — measured by the
+    // WIN gate's own race recipe (the burrows' gate). The pins stand because
+    // the proven paces never touch one; the human line rides the rim.
+    {
+        const g4 = makeGame(1, BOWSER, 0)
+        const feats = [...g4.trk.ZIPPS, ...g4.trk.THWOMPS]
+        let t4 = 0; const mind = feats.map(() => 1e9)
+        while (!g4.end && t4 < 60 * 150) {
+            step(g4, decide(g4)); t4++
+            const P = g4.karts[0]
+            feats.forEach((o, i) => { const d = Math.hypot(P.x - o.x, P.y - o.y); if (d < mind[i]) mind[i] = d })
+            g4.events.length = 0
+        }
+        const zipClosest = Math.min(mind[0], mind[1])
+        const twClosest = Math.min(mind[2], mind[3])
+        check('the certified line threads every zipper clear of the strip (placement law)',
+            g4.end === 'win' && zipClosest > CFG.zipHalf + 20,
+            `closest ${zipClosest.toFixed(0)} px, half ${CFG.zipHalf}, end ${g4.end}`)
+        check('the certified line threads every Thwomp clear of the crush (placement law)',
+            g4.end === 'win' && twClosest > CFG.thwompR + 20,
+            `closest ${twClosest.toFixed(0)} px, R ${CFG.thwompR}, end ${g4.end}`)
+    }
+
+    // The renderer's moments (#11411 stage 2): the ember strips on the
+    // ground texture, the hovering block on the sim's own clock, the
+    // shadow's shrink with the drop, and the two voices.
+    {
+        const jsx = readFileSync(new URL('../src/games/MarioKart/index.jsx', import.meta.url), 'utf8')
+        const art = readFileSync(new URL('../src/games/MarioKart/art.js', import.meta.url), 'utf8')
+        const zipTex = /for \(const z of T\.ZIPPS\)/.test(art)
+        const twDraw = /thwompCycle\(g\.tick, tw\.phase, tw\.period\)/.test(jsx) && /img: S\.thwomp/.test(jsx)
+        const shadow = /it\.liftPx/.test(jsx)
+        const voices = /ev\.e === 'zip'/.test(jsx) && /ev\.e === 'thwompland'/.test(jsx)
+        check('the renderer shows the strips, the hovering block and the voices (#11411 stage 2)',
+            zipTex && twDraw && shadow && voices,
+            `strips ${zipTex} block ${twDraw} shadow ${shadow} voices ${voices}`)
     }
 }
 console.log('— the red shell (#11170) —')

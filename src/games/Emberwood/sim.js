@@ -483,6 +483,17 @@ export function interactTarget(sim) {
     // when the facing tile holds nothing to read, open or talk to.
     const hug = npcHugging(sim)
     if (hug) return { kind: 'npc', npc: hug }
+    // #11644 scout round 39: two town posts stand on PLAIN FLOOR — (13,3) the
+    // shrine way and (1,8) the colporter — and plain floor is walkable, so
+    // walking up to a post SEATS the hero on it and the facing tile is the
+    // empty floor beyond: the natural press read nothing (measured live: hero
+    // (216,57) on the (13,3) post, dir down, A -> null). The post underfoot
+    // answers A too: stand at a signpost and the press is the sign, facing or
+    // no. Order keeps the laws: the facing tile leads (#11066), the hug beats
+    // the post (a living keeper beside you is the trade, not the post), and
+    // the post is the last word before silence.
+    const own = (s.signs || []).find(v => v.x === tileOf(h.x) && v.y === tileOf(h.y))
+    if (own) return { kind: 'sign', sign: own }
     return null
 }
 
