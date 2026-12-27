@@ -117,6 +117,43 @@ const shadeHalf = (hex) => {
 const ROCK_BODIES = ROCK_SHADES.map(shadeHalf)
 const FLOOR_BODIES = ['#251a10', '#2b1f13', '#1f150c']
 
+// #11841 candle-light on the warm mass: the dig halo lit the rock only, so every
+// dug room read as one flat chocolate slab (ART.md bar 3 — texture, not flat
+// fills; the look page's "one light source — the colony's own dig halo"). The lip
+// bevel already catches the rim; now the rim's light SPILLS inward — Chebyshev
+// rings of floor from the rock face, ring 1 brightest, deep floor untouched — and
+// a per-tile strata speck gives the interior the grain the rock field has. Pure
+// functions of the cave layout, same law as rockHalo: same cave, same paint.
+// Warm-only: the floor stays warm-positive and rock stays warm-zero (pins hold).
+const FLOOR_LIT = ['rgba(0,0,0,0)', 'rgba(126,90,48,0.34)', 'rgba(96,68,36,0.20)']
+const floorRings = (t) => {
+    const d = new Int8Array(W * H).fill(3)
+    let front = []
+    for (let i = 0; i < W * H; i++) if (t[i] === ROCK) front.push(i)
+    for (let ring = 1; ring <= 2; ring++) {
+        const next = []
+        for (const i of front) {
+            const x = i % W, y = (i / W) | 0
+            for (let oy = -1; oy <= 1; oy++) {
+                for (let ox = -1; ox <= 1; ox++) {
+                    const nx = x + ox, ny = y + oy
+                    if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue
+                    const j = ny * W + nx
+                    if (t[j] !== ROCK && d[j] > ring) { d[j] = ring; next.push(j) }
+                }
+            }
+        }
+        front = next
+    }
+    return d
+}
+const floorSpeck = (x, y) => {
+    let h = ((y * W + x) * 2246822519) >>> 0
+    h ^= h >>> 13
+    h = (h * 3266489917) >>> 0
+    return (h ^ (h >>> 16)) >>> 0
+}
+
 // #10494 lit lip: the carved edge as a bevel, not a drawn outline. The old
 // flat 2px sliver traced one uniform tan rectangle around each room cluster at
 // play scale, and irregular boundaries lost it entirely. Every rock-facing
@@ -275,6 +312,7 @@ const OutpostGame = () => {
             bgx.font = `${CH - 6}px monospace`
             bgx.textAlign = 'center'
             const halo = rockHalo(gs.cave.t)
+            const flight = floorRings(gs.cave.t)
             // one lip side (#10494): hot face line on the boundary, warm body,
             // and a faint fade on a quarter of sides so the inner edge erodes
             // instead of tracing a machine-straight line. `u` points inward.
@@ -311,6 +349,19 @@ const OutpostGame = () => {
                     } else {
                         bgx.fillStyle = FLOOR_BODIES[grainAt(x, y) % FLOOR_BODIES.length]
                         bgx.fillRect(px, py, CW, CH)
+                        // Candle-light spill (#11841): the lip's light falls into
+                        // the room a Chebyshev ring or two, then settles dark —
+                        // plus a strata speck so the interior has the rock's grain.
+                        bgx.fillStyle = FLOOR_LIT[flight[i]]
+                        bgx.fillRect(px, py, CW, CH)
+                        const sp = floorSpeck(x, y)
+                        if (sp % 9 === 0) {
+                            bgx.fillStyle = '#3f2d19'
+                            bgx.fillRect(px + 3 + ((sp >>> 3) % (CW - 7)), py + 4 + ((sp >>> 7) % (CH - 9)), 2, 2)
+                        } else if (sp % 23 === 0) {
+                            bgx.fillStyle = '#57422a'
+                            bgx.fillRect(px + 2 + ((sp >>> 5) % (CW - 5)), py + 3 + ((sp >>> 9) % (CH - 7)), 1, 2)
+                        }
                         // Carved edge (#10494): the lit lip bevel on every
                         // side that touches rock — see LIP_HOT above.
                         if (y > 0 && gs.cave.t[i - W] === ROCK) lip(i, 0, px, py, CW, 1, 0, 1)
