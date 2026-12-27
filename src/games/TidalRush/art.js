@@ -391,9 +391,29 @@ void main() {
   vec2 azV = normalize(vec2(-v.x, -v.z) + vec2(1e-4));
   float azK = smoothstep(0.35, 0.85, dot(azV, azS));
   col += uSunCol * (spec * (mix(0.22, 0.08, 1.0 - uStorm) + 1.70 * sparkle) + sheen * mix(0.30, 0.18, 1.0 - uStorm)) * (1.0 - uStorm * 0.8) * mix(1.0, azK, 1.0 - uStorm);
+  // #11905 gap 2 — THE CREST-RING BREAKER + WINDWARD LEAN. The crest band and
+  // the teal glow under it are pure vH iso-contours: a perfect ring wrapping
+  // every plane-wave crest line, and the broad breakers (#8470's 110 m cells,
+  // #9831's 13 m cells) only DIM the rings — at chase distance the stripes
+  // still run unbroken and every ridge reads as a striped tube instead of a
+  // rolling volume (#11899's residual, the corduroy the #8470/#9831/#9920
+  // rounds kept shrinking). Two render-only moves, both inside the distance
+  // gate bk (0 inside 40 m — the near-field kicker law is untouched): (1) a
+  // wind-stretched noise (~22 m along the swell, ~9 m across) wanders the
+  // iso-contour ±0.75 m — wider than the crest band's own 0.47 m — so each
+  // ring locally dives under the threshold and breaks into arcs; (2) the crest foam leans
+  // onto the windward face (real caps sit where the wind catches the crest,
+  // the lee stays clean), so each swell reads as a rounded volume with a lit
+  // top. Intensity only — heights, the analytic gradient, the ridden table
+  // and the summit protection (the 1.15–1.90 m band the kicker reads) are
+  // untouched, and no new uniform.
+  vec2 cwD = vec2(-0.867, 0.498); // WAVES[0] travel — the axis the whitecap stretch uses
+  float cwN = gNoise(vec2(dot(vWorld.xz, cwD) * 0.045 + uT * 0.055,
+                          dot(vWorld.xz, vec2(-cwD.y, cwD.x)) * 0.115 - uT * 0.035));
+  float crestH = vH + bk * (cwN - 0.5) * 1.5;
   // crest subsurface glow — teal-green at thin crest tops, under the foam;
   // the bruised storm sea swallows it, glitter and glow both fade with weather
-  float crestGlow = smoothstep(0.62 - uStorm * 0.10, 1.30, vH) * swellBreak;
+  float crestGlow = smoothstep(0.62 - uStorm * 0.10, 1.30, crestH) * swellBreak;
   col += vec3(0.16, 0.46, 0.42) * crestGlow * 0.38 * (1.0 - uStorm * 0.65);
   // foam rides crest tops (height) with a softened band + a gentle slope term;
   // storms foam harder — crests must read white so the next kicker is visible.
@@ -408,14 +428,19 @@ void main() {
   // visible ridge face (silver snow dunes at chase distance). The wind-patch
   // field above now breaks the sheet; the kicker tops (vH above ~1.2 m) still
   // read fully white, which is the law this gate exists for.
-  float crest = smoothstep(0.95 - uStorm * 0.15, 1.42 - uStorm * 0.25, vH) * swellBreak;
+  float crest = smoothstep(0.95 - uStorm * 0.15, 1.42 - uStorm * 0.25, crestH) * swellBreak;
   float face = smoothstep(0.30, 0.60, 1.0 - n.y);
   // #9831: the crest band patches with the wind too, but the SUMMIT band keeps
   // its full read — the kicker the player has to see is the top of the next
   // swell, never its skirt. Below ~1.9 m the patch gates the crest; above it
   // the crest is untouched.
   float crestK = mix(patchK, 1.0, smoothstep(1.15, 1.90, vH));
-  float foam = clamp(crest * 0.85 * crestK + face * (0.22 + uStorm * 0.08) * (0.25 + 0.75 * patchK), 0.0, 1.0);
+  // #11905 gap 2: the windward lean — foam concentrates on the face the wind
+  // catches (normal against the swell travel), the lee face keeps its bruise;
+  // the summit band rides the SAME protection as crestK so the kicker top
+  // never dims. Skirt-only asymmetry: the ridge reads as a volume, not a tube.
+  float leanK = mix(clamp(0.24 + 0.76 * smoothstep(-0.30, 0.30, -dot(n.xz, cwD)), 0.0, 1.0), 1.0, smoothstep(1.15, 1.90, vH));
+  float foam = clamp(crest * 0.85 * crestK * leanK + face * (0.22 + uStorm * 0.08) * (0.25 + 0.75 * patchK), 0.0, 1.0);
   // #6016 — wind-ripple whitecaps: thin streaks where a chop crest rides a
   // rising swell face, so the mid-field carries surface texture instead of
   // waiting for the tallest summits to foam. Crest-only (the swell slope is
