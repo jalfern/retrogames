@@ -213,17 +213,25 @@ Found playing IRON RING as a player — desktop 1280×720 with real keys, phone
 slot e, 2026-12-27. The top gap (landscape HUD occlusion) was built and gated
 in the same session (see the Honest-gaps bullet above). The rest live here,
 deliberately NOT as "Honest gaps" bullets: this README's ladder contract is
-zero open gaps in that section (#2569), so these wait for a polish pass
-instead of re-scoring the title.
+zero open gaps in that section (#2569), so they wait for the polish pass
+(#11731) instead of re-scoring the title. Gap 2 (the meter strips under the
+pad glass) is now closed by that pass — gpu3090, 2026-12-26.
 
 1. **No PERFECT callout.** A round won at full health announces nothing —
    the engine's `koRound` always sets 'K.O.' and no 'PERFECT' string exists
    anywhere. The 1991 original shouts PERFECT on a flawless round; a probe
    won one at 100/100 hp and saw no banner at all.
-2. **The meter strips ride under the phone pad glass.** The super-meter /
-   guard / stun strips sit at H*0.9 — under the VirtualControls pad in both
-   phone orientations, the SUPER! flash and METER legend with them. A phone
-   player reads meter state through the dpad at best.
+2. **The meter strips ride under the phone pad glass.** CLOSED by #11731
+   (polish pass, gpu3090): `hudlayout.js` gained a bottom law — portrait
+   touch lifts the whole meter/guard/stun stack above the pad band (the
+   `--vcpad-h` the pad publishes), compact landscape shrinks each stack into
+   the dead-centre corridor between the margin clusters, and a landscape
+   window that keeps a reserved band gets the same lift; desktop 1280×720
+   keeps the classic H*0.9 seats byte-identically. Gates: pure law assertions
+   per viewport + a portrait browser leg that rect-tests the DOM pad surfaces
+   against the law rects, pixel-reads the guard steel at the new seat, and
+   pins the pre-fix seat (stack y 707..788, under the pad) as the can-fail
+   proof.
 3. **Motion inputs are a hard 16-tick window.** `matchMotion` (window 16,
    gap 9) gives ~0.27 s first-direction-to-button. A genre-speed fireball
    roll (150 ms per direction) whiffed into a normal or nothing on both keys

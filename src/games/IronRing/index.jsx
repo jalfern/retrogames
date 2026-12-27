@@ -592,7 +592,11 @@ const IronRingGame = () => {
                 // compact landscape the DOM chrome (top chip band + pad pill)
                 // sits on the classic seats, so the timer plate and the
                 // nameplates drop clear of it (hudlayout.js, check-pinned).
-                const L = hudLayout(W, H)
+                // #11731 gap 2: the pad's measured band height (--vcpad-h,
+                // #8920) lifts the meter stack above the phone pad — 0 when no
+                // pad is drawn (desktop) or the band is released (#10073).
+                const padBand = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vcpad-h')) || 0
+                const L = hudLayout(W, H, padBand)
                 const bw = L.bw, bh = L.bh, by = L.by
                 // #10268: near-opaque HUD band behind the top row. Stage props
                 // live right behind this band (the dojo moon bled around the
@@ -643,8 +647,11 @@ const IronRingGame = () => {
                         hctx.fillStyle = wn < f[i].wins ? '#ffd23e' : '#3a3050'
                         hctx.beginPath(); hctx.arc(i === 0 ? x + bw + star * 2 + wn * star * 2.4 : x - star * 2 - wn * star * 2.4, by + bh + star, star, 0, Math.PI * 2); hctx.fill()
                     }
-                    const mw = W * 0.28, mhh = Math.max(7, H * 0.016), my = H * 0.9
-                    const mx = i === 0 ? W * 0.03 : W - W * 0.03 - mw
+                    // #11731 gap 2: every offset of the meter stack comes from
+                    // the layout law (L), so the check and the draw can never
+                    // disagree about where the steel sits.
+                    const mw = L.mw, mhh = L.mhh, my = L.my
+                    const mx = i === 0 ? L.mx0 : L.mx1
                     hctx.fillStyle = '#141026'; hctx.fillRect(mx, my, mw, mhh)
                     hctx.fillStyle = f[i].meter >= 100 ? '#8affc0' : '#4a7aff'
                     hctx.fillRect(i === 0 ? mx : mx + mw - mw * (f[i].meter / 100), my, mw * (f[i].meter / 100), mhh)
@@ -660,7 +667,7 @@ const IronRingGame = () => {
                     // both ends).
                     ui(Math.max(9, H * 0.016))
                     hctx.textAlign = i === 0 ? 'left' : 'right'
-                    const meterY = my + mhh + Math.max(11, H * 0.018)
+                    const meterY = L.meterY
                     hctx.fillStyle = 'rgba(23,15,31,0.9)'
                     hctx.fillText('METER', (i === 0 ? mx : mx + mw) + 1, meterY + 1)
                     hctx.fillStyle = 'rgba(255,255,255,0.72)'
@@ -671,8 +678,7 @@ const IronRingGame = () => {
                     {
                         const gfrac = Math.max(0, Math.min(1, f[i].guard / 100))
                         const crushed = f[i].st === 'crush'
-                        const gy = my - mhh - Math.max(7, H * 0.016)
-                        const gh = Math.max(4, H * 0.01)
+                        const gy = L.gy, gh = L.gh
                         hctx.fillStyle = crushed ? '#2a0d12' : '#141026'
                         hctx.fillRect(mx, gy, mw, gh)
                         hctx.fillStyle = crushed ? '#ff5a3c' : (gfrac < 0.28 ? (((gs.tick >> 3) & 1) ? '#ffd23e' : '#ff5a3c') : '#c9d6de')
@@ -689,10 +695,7 @@ const IronRingGame = () => {
                     {
                         const sfrac = Math.max(0, Math.min(1, f[i].stunMeter / 100))
                         const isStunned = f[i].st === 'stunned'
-                        // the meter stacks above the guard gauge (gy/gh are
-                        // block-scoped to it, so rebuild the stack from my)
-                        const sy = my - mhh - Math.max(7, H * 0.016) - Math.max(4, H * 0.01) - Math.max(4, H * 0.012)
-                        const sh = Math.max(3, H * 0.008)
+                        const sy = L.sy, sh = L.sh
                         hctx.fillStyle = isStunned ? '#2a0d24' : '#141026'
                         hctx.fillRect(mx, sy, mw, sh)
                         hctx.fillStyle = isStunned ? '#ff5af0' : (sfrac > 0.7 ? (((gs.tick >> 3) & 1) ? '#ffd23e' : '#c76bff') : '#8a5ad0')
