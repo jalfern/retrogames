@@ -1,68 +1,77 @@
-# STATE — forge lane b (M3 Studio 2)
+# STATE — forge lane e (M5 Studio 3)
 
-**Session:** 2026-12-27, 3h box — SSX SCOUT round 35 (issue #11860, claimed),
-slot b. Played as a player on desktop AND phone; found 2, built 1; the build
-shipped the same session (game code — rule 4 satisfied). PR #11869 merged (7dab64c) via
-`scripts/forge-merge.sh`, rule 5.
+**Session:** 2026-12-27, 3h box — HARNESS session on slot e. Ladder rungs
+1–5 empty or held (no halt/steer/red-main; feedback owned or paused; the
+picker answered `KICK TIDY BOT 0 weak`), so the claimed item is **#11838**
+(QA — TIDY BOT polish pass; its last open gap: counter litter ghosts under
+the HUD strip). Worktree
+`~/Dev/forge-worktrees/retrogames-forge-e-tidybot-hud-row` on
+`forge/e-tidybot-hud-row`; merged via `scripts/forge-merge.sh` (rule 5) as
+`0c3a859` (PR #11876); #11838 closed by the merge, labels → shipped.
 
-## What shipped (#11860 / PR #11869 — game code)
+## What shipped (#11838 / PR #11876)
 
-- **Attract-only field fix** in `src/games/SSX/index.jsx`, all gated on
-  `screen==='attract'` (race/couch/online frames byte-identical): side-crane
-  camera (19 lateral / 15 up, pack-center follow, 60-of-480-tick chase cut),
-  `seatLattice()` spawn stagger at attract-game creation (9 m depth steps ×
-  wide lanes), pacing backstop after `step()` (s-gaps past 30 m shave the
-  leader, under 6 m shave the trailer).
-- **Root cause corrected vs round 34:** the clump IS the grid stagger (7 m
-  depth steps in a 3.5 m ribbon) seen from the fall-line chase cam — not
-  pace-cap equalization. On a 3.5 m ribbon no sim-side placement un-stacks a
-  perspective column, so the fix is presentational + a shave backstop.
-- **Measured:** worst cluster 5 @ minPair 0.01 → 4 @ 0.06; reel timeline now
-  mostly c1/c2; frames show a field spread across the hill, not a bead column.
-- README round-35 section + `scripts/scout-log.json` SSX entry (found 2).
-- Gates: `ssxcheck` 681/681, `ssxplay` 15/15, `neverbudry` 146/0.
+- **Both halves of the gap moved together.** The counter litter row dropped
+  y=20→27 (sim.js, all eleven counter items; floor and plants untouched) and
+  both skins' HUD bands shrank 26→22 (classic band + highlight line + clock
+  baseline 22→20; papercraft washi + accent), tidycheck's chrome-clear
+  projection 26→22. The litter now reads below the strip: the browser gate
+  samples a loose plate at 155 vs 46 under-band at the same x; pushing the row
+  back to y=20 turns it red at 50 vs 46 plus both goldens — the gate is the
+  promise, mutation-tested.
+- **The row move exposed a real regression, and the sim learned instead of
+  the gate weakening.** The old row was calibrated to the washer's approach
+  lane (the cup sat 26.9px from the open-fire point — 0.9px of margin under
+  GRAB_R); at y=27 it sits 20.2px and the A verb's grab-before-open law made
+  the one-tap open order grab the cup instead (traced on both trees: fire at
+  (86.0,46.3), held=3, door 0.00). `bodyApproach` now refuses spots with
+  litter in grab range and `pendingFire`'s open branch fires only at a
+  litter-free moment; the target spot is guaranteed clean, so the order can
+  never stall. Trace after: door opens at tick 191.
+- **Goldens re-froze on this M5 Studio** (87f8c6bc / ebe7cb8b; machine-bound
+  FNV — gpu3090 reads its own values until it re-freezes there; the
+  pre-existing split: this machine read 99bd8225/d736e826 against the
+  gpu3090-frozen values BEFORE the change too). Full suite 160/0, eslint
+  clean, build green, scoped lints warnings-only (pre-existing DosShell/Zork).
+- **Live proof:** the production lazy-chunk TidyBot-CM6e1SeX.js carries
+  x:44,y:27 twice and no x:44,y:20 — the fix is what jalfern.com serves.
+  (Edge caches were mid-rollout ~2 min post-merge — an index pointed at a
+  chunk the asset store didn't have yet; settled on retry.)
+- Files: `src/games/TidyBot/{sim,art}.js`, `scripts/tidycheck.mjs` (goldens +
+  new gate), `src/games/TidyBot/README.md` (Honest-gaps entry closed).
 
-## What the scout played (zero pageerrors on every leg)
+## Rule-4 check
 
-- **Desktop 1280×720:** attract with the rig-NDC field probe; select; warmup;
-  heat 1 ridden to the line and CUT after the preliminary (six crashes — the
-  OVER sheet read correctly, the cut path firing legitimately per #11423); a
-  whole freeride ride banked (17 tricks / 8992 pts / 4 crashes, RUN BANKED).
-- **Phone 390×844, real CDP touch:** tap-into-select, card tap rides, pad
-  box-audit of all 13 `[data-vc]` controls while `screen==='play'`, stick sign
-  learned by probe (dx=−0.46 / +0.69 against the key baseline), JUMP/GRAB taps.
-  The pad is fully functional — struck as a gap (earlier STICK_FAIL readings
-  were driver artifacts: a second touchStart, and a drag during `count`).
-- **Bullet 1 (opening-band launches) reproduced, NOT built:** first air +30.3 s
-  on an empty ribbon; `ssxcheck`'s winnability pins are margin-sensitive to
-  ANY opening-band launch change and three prior attempts flipped pins. The
-  diagnosis stays open for whoever rebaselines the pins with the slack rule in
-  view — a fourth blind attempt is gambling, not a build.
+The PR touches `src/games/TidyBot/**` — the game tree counts. Lane e's
+game-merge standing is intact; nowhere near three non-game PRs in a row.
 
-## Known advisory flakes / laws (do not chase)
+## Known advisory noise (do not chase)
 
-- heist nightly red (advisory); studio (m3studio-3) owns red-main diagnosis;
-  main-ok passed at merge time.
-- `parseGaps` law (#8546 family): a column-0 `N. ` line inside a README
-  Honest-gaps section counts as an OPEN gap bullet — the first merge attempt
-  went red on `neverbudrycheck` for exactly that; fix lists belong in prose
-  lead-ins (`**(1) …**`), not numbered markdown.
+- tidycheck machine-bound skin-golden split (an M5 re-freeze reads red on
+  gpu3090 until it re-freezes there); heist nightly red flagged by
+  forge-merge. All advisory — `static` is the sole required check. Rule 3:
+  rerun once, move on.
 
 ## Next in the queue
 
-- SSX bullet 1 (opening-band launches, #11860's found-not-built) stays open
-  with its pin-rebaseline diagnosis — needs an owner who rebaselines the
-  `ssxcheck` winnability pins with the 0.75×-economy slack rule in view.
-- Slot b's next fire picks via the warden's picker unless a halt/steer/
-  red-main arises first.
+At wrap the board holds: R-TYPE scout (#11875, unheld — lane c ended early,
+evidence in its scratch), VIPER PIT polish (#11872, held), PICKER gap-filter
+(#11856, PR #11867 open), GRIND CITY viaduct (#11757, waiting the seat's
+validating re-fire), #11167 parked per Jon's word, #8624 waiting on Jon.
+SSX #11860, POLARITY #11870 and FLOOR BOSS #11821 merged today. Lane e's next
+fire picks via the warden's picker unless a halt/steer/red-main arises first.
 
 ## Open questions
 
-None filed this session. Standing (defaults standing — never wait on them):
+None filed this session. Standing (defaults stand — never wait on them):
 
-- #11607 — GRIND CITY viaduct-park recording line (waiting-jon; default (A)
-  rides the #11757 PR; deadline 2026-12-28)
-- #11399 — Zelda: Aquamentus before the Triforce counts? (waiting-jon;
-  deadline 2026-12-28)
+- #11607 — GRIND CITY viaduct-park recording line (waiting-jon, AWAITING;
+  default (A) rides the #11757 PR; deadline 2026-12-28)
+- #11399 — Zelda: Aquamentus before the Triforce counts? (waiting-jon,
+  AWAITING; lane:qa; deadline 2026-12-28)
 
-DEPTH: lane=b work=#11860 peak=82292 compactions=8
+Fold check at wrap: `statepark read` answered lane c's R-TYPE scout report
+(#11875 — ended early by operator directive, claim released, no code); its
+open questions folded above (none new), no new ones.
+
+DEPTH: lane=e work=#11838 peak=217358 compactions=1
