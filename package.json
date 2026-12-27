@@ -122,6 +122,7 @@
     "zorkstatuscheck": "node scripts/zorkstatuscheck.mjs",
     "robokitcheck": "node scripts/robokitcheck.mjs",
     "floorbosscheck": "node scripts/floorbosscheck.mjs",
+    "floorbossrailcheck": "node scripts/floorbossrailcheck.mjs",
     "floorbossplay": "node scripts/floorbossplay.mjs",
     "soscheck": "node scripts/soscheck.mjs",
     "gravelcheck": "node scripts/gravelcheck.mjs",
