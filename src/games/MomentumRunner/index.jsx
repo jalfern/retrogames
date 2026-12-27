@@ -1498,15 +1498,32 @@ const MomentumGame = () => {
                     const h = sashHist[i], k = (n - i) / n
                     pts.push({
                         x: h.x - dx0 + 0.6,
-                        y: h.y - dy0 - 5.2 + Math.sin(tick * 0.13 + i * 0.9) * (0.5 + k * 1.7) - k * 1.2,
+                        y: h.y - dy0 - 5.2 + Math.sin(tick * 0.13 + i * 0.9) * (0.6 + k * 2.4) - k * 1.2,
                     })
                 }
-                for (let pass = 0; pass < 2; pass++) {
-                    for (let i = 1; i < pts.length; i++) {
-                        const k = i / pts.length
-                        capsule(ctx, pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y,
-                            pass === 0 ? 4.4 - k * 2.6 : 2.6 - k * 1.6,
-                            pass === 0 ? 'rgba(2,9,16,0.85)' : 'rgba(214,255,255,0.8)')
+                // smooth the history polyline (critique #1 of #11889): straight
+                // capsule segments between widely-spaced ticks ranked the ribbon
+                // like a rod; a 3-point average per joint lets it bend like cloth
+                const sm = [pts[0]]
+                for (let i = 1; i < pts.length - 1; i++) {
+                    sm.push({
+                        x: (pts[i - 1].x + pts[i].x * 2 + pts[i + 1].x) / 4,
+                        y: (pts[i - 1].y + pts[i].y * 2 + pts[i + 1].y) / 4,
+                    })
+                }
+                sm.push(pts[pts.length - 1])
+                // three tapered passes: hard dark outline, wide cloth core that
+                // fades along the length, thin bright edge. Wider than the old
+                // 2-pass thread so it reads as fabric at play zoom, and still no
+                // HERO core colour — the paint-check's unique core stays provable (#7295)
+                for (let pass = 0; pass < 3; pass++) {
+                    for (let i = 1; i < sm.length; i++) {
+                        const k = i / sm.length
+                        const w = pass === 0 ? 6.2 - k * 3.4 : pass === 1 ? 4.2 - k * 2.6 : 1.6 - k * 1.1
+                        const col = pass === 0 ? 'rgba(2,9,16,0.85)'
+                            : pass === 1 ? `rgba(150,228,255,${(0.75 - k * 0.45).toFixed(3)})`
+                                : `rgba(230,252,255,${(0.7 - k * 0.5).toFixed(3)})`
+                        capsule(ctx, sm[i - 1].x, sm[i - 1].y, sm[i].x, sm[i].y, w, col)
                     }
                 }
             }
