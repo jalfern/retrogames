@@ -538,7 +538,11 @@ const TidyBotGame = () => {
 
         const onKeyDown = (e) => {
             if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault()
-            if (e.code === 'Escape' || e.code === 'Backquote') {
+            // #11838: the rules print "'?': pause and read the chore rules", so
+            // Slash (the key that types it) joins the pause door — the same
+            // bind BubbleBobble and Emberwood take. The play gate is the named
+            // one: `?` only pauses a live shift, never attract/over.
+            if (e.code === 'Escape' || e.code === 'Backquote' || e.code === 'Slash') {
                 if (screenRef.current === 'play') { pausedRef.current = !pausedRef.current; setPaused(pausedRef.current) }
                 return
             }
@@ -824,7 +828,10 @@ const TidyBotGame = () => {
             )}
             {/* #3078 SKINS — the look toggle; classic is the default, papercraft the reimagine.
                 #4134: clocks out of attract — it printed straight across the "Y — WATCH THE
-                PROVEN ROUTE" hint line there; the rotating copy teaches T instead. */}
+                PROVEN ROUTE" hint line there; the rotating copy teaches T instead.
+                #11838: lifts by --vcpad-h (#8920's published pad band) so on a phone it
+                docks above the actzone instead of sitting on the TOSS chip and
+                swallowing its taps; unset on desktop = 0px, byte-for-byte as before. */}
             {!paused && screen !== 'attract' && (
                 <button
                     type="button"
@@ -833,7 +840,7 @@ const TidyBotGame = () => {
                     onClick={() => skinToggleRef.current()}
                     className="absolute z-[60] font-mono text-[10px] font-bold tracking-wider px-2 py-1 rounded-full border transition-colors"
                     style={{
-                        bottom: '1.75rem', left: '50%', transform: 'translateX(-50%)',
+                        bottom: 'calc(1.75rem + var(--vcpad-h, 0px))', left: '50%', transform: 'translateX(-50%)',
                         color: skinUi === 'reimagined' ? '#6b4a2a' : '#ffd9a0',
                         background: skinUi === 'reimagined' ? '#ffe36e' : 'rgba(16,10,8,0.72)',
                         borderColor: skinUi === 'reimagined' ? '#d8c284' : '#c8a06a',
