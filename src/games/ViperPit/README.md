@@ -339,12 +339,20 @@ the #1096 options switched on.
   diamond (registry pad slots 2/3). Pinned by `viperpitcheck`: part B taps the
   buttons on a real 390x844 phone page (they exist with the heavy codes; the
   taps reach the sim as `hp`/`hk`) + source gates + a strip mutant.
-- **Open — losing costs nothing:** a lost ladder match plays the match-end quote
-  and then silently restarts the same fight at full health — no CONTINUE
-  countdown, no GAME OVER, no way to leave the ladder from a loss. The 1992
-  arcade original made every loss a coin-op decision (continue countdown; zero
-  continues = game over). As shipped the ladder cannot be failed, so the climb
-  carries no stakes.
+- **CLOSED by #11825 (loss stakes):** a lost ladder match used to play the
+  match-end quote and then silently restart the same fight at full health —
+  the ladder could not be failed, so the climb carried no stakes. Now the
+  verdict beat plays and then the coin-op decision arrives: the CONTINUE card
+  slams in over the frozen fight with a 9-second countdown (one beep per
+  second, the last three climbing to gold), the run carries a budget of 3
+  continues, and any key or tap inserts one — the same fight resumes on the
+  same rung at full health. Letting the countdown run out, or losing with
+  zero continues left, ends the run at GAME OVER (the champion card's mirror:
+  name, rung, PRESS ANY KEY) and returns to the cabinet. Pinned by
+  `viperpitcheck`: source gates (the silent-rematch timer is gone) plus a
+  live walk of every ending — continue by real key, expiry by the clock,
+  out-of-budget straight to GAME OVER — on desktop and a tap-to-continue leg
+  on a real 390x844 phone page.
 - **Open — the pit does not follow the ladder:** the arena is seeded per fight
   (`STAGES[seed % 3]`, re-seeded on every retry), so the five-rung climb does
   not escalate spatially — two rungs can share one pit and a rematch after a

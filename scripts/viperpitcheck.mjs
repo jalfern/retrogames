@@ -615,6 +615,41 @@ if (MUT) {
     ok(!/thirdAction=\{\{ label: 'HP'/.test(mutSrc) && !/fourthAction=\{\{ label: 'HK'/.test(mutSrc), 'mutant: heavy verbs stripped from the pad fail the gate (harness bites)')
 }
 
+// ---- #11825 loss-stakes wiring gate --------------------------------------------------
+// A lost ladder match used to silently rematch at full health — the ladder
+// could not be failed, so the climb carried no stakes. Now the verdict beat
+// hands over to the coin-op decision: the CONTINUE card arms with a
+// 9-second countdown (any key/tap inserts the continue — the same fight
+// resumes on the same rung), and a loss with an empty budget goes straight
+// to GAME OVER. Part B walks every ending on a real page (desktop keys + a
+// phone tap leg).
+{
+    const fs = await import('node:fs')
+    const gsrc = fs.readFileSync(path.join(HERE, '../src/games/ViperPit/index.jsx'), 'utf8')
+    const gates = [
+        ['the continue budget exists (3 per run)', /const CONTINUE_BUDGET = 3/],
+        ['the countdown has its arcade length', /const CONTINUE_MS = 9000/],
+        ['a new ladder run carries a full budget', /continuesLeft = CONTINUE_BUDGET \/\/ #11825 a new ladder run carries a full budget/],
+        ['a harness reset is a new run too', /continuesLeft = CONTINUE_BUDGET \/\/ #11825 a harness reset is a new run/],
+        ['the loss arms the card, or ends the run', /if \(continuesLeft > 0\) armContinue\(\)\s*\n\s*else doGameOver\(\)/],
+        ['the card owns every key while armed', /if \(continueAt > 0\) \{ doContinue\(\); return \}/],
+        ['a tap inserts the continue on touch', /if \(continueAt > 0\) \{ doContinue\(\); return \} \/\/ #11825 tap = insert the continue/],
+        ['the countdown clock ends the run at zero', /if \(now >= continueUntil\) doGameOver\(\)/],
+        ['GAME OVER is a screen of its own', /setSc\('gameover'\)/],
+        ['the GAME OVER card prints over the frozen fight', /hctx\.fillText\('GAME OVER', W \/ 2, H \* 0\.4\)/],
+        ['the CONTINUE card prints', /hctx\.fillText\('CONTINUE\?', W \/ 2, H \* 0\.27\)/],
+        ['the budget line names the decision', /CONTINUE\$\{continuesLeft === 1 \? '' : 'S'\} LEFT — ANY KEY OR TAP/],
+        ['the probes exist for the live walk', /lossStakes\(\) \{/],
+    ]
+    for (const [label, re] of gates) ok(re.test(gsrc), `loss-stakes gate: ${label}`)
+    // the silent rematch must be gone: the done-phase cpu-loss path no longer
+    // calls startFight off a bare timer (the win-advance branch keeps its own).
+    ok(!/gs\.phase === 'done'\) startFight\(undefined, 'cpu'\)/.test(gsrc), 'loss-stakes gate: the silent-rematch timer is gone (harness bites)')
+    // mutant: disarm the card — the loss rematches silently again, gate must fail
+    const mutSrc = gsrc.replace('if (continuesLeft > 0) armContinue()', 'if (false) armContinue()')
+    ok(!/if \(continuesLeft > 0\) armContinue\(\)/.test(mutSrc), 'mutant: disarmed card fails the gate (harness bites)')
+}
+
 // ---- #1106 stage-life wiring gate ---------------------------------------------------
 // The pits must live: foundry molten pulses and casts light, alley rain falls,
 // a subway train light-sweeps past. Source-level gates + a mutant proving the
@@ -2145,6 +2180,61 @@ if (!MUT) {
     ok(pausedVisible, '?/Esc opens the pause overlay')
     await page.keyboard.press('Escape')
 
+    // #11825 — loss stakes: the CONTINUE countdown and the real GAME OVER.
+    // A fresh page walks a fresh ladder run through every ending with real
+    // input: continue by key, expiry by the clock, out-of-budget straight to
+    // GAME OVER, and the cabinet return.
+    {
+        await page.reload({ waitUntil: 'networkidle' })
+        await page.waitForFunction(() => document.querySelector('canvas[data-viperpit-stage]') && window.__viperPitTest, null, { timeout: 15000 })
+        await page.keyboard.press('Digit1') // attract -> select
+        await page.waitForTimeout(250)
+        await page.keyboard.press('Space') // pick -> ladder rung 1
+        await page.waitForFunction(() => window.__viperPitTest.state && window.__viperPitTest.state.phase === 'fight', null, { timeout: 12000 })
+        const hpStart = (await page.evaluate(() => window.__viperPitTest.state)).hp[0]
+        const ls0 = await page.evaluate(() => window.__viperPitTest.lossStakes())
+        ok(ls0.left === 3 && !ls0.pending && ls0.ladderIdx === 0, `a new ladder run carries the full continue budget (${ls0.left} left, rung ${ls0.ladderIdx + 1})`)
+        // --- continue path: lose, the card arms, a real key inserts it ---
+        await page.evaluate(() => window.__viperPitTest.setContinues(2))
+        await page.evaluate(() => window.__viperPitTest.forceLoss())
+        await page.waitForFunction(() => window.__viperPitTest.state && window.__viperPitTest.state.phase === 'done', null, { timeout: 8000 })
+        await page.waitForFunction(() => window.__viperPitTest.lossStakes().pending, null, { timeout: 6000 })
+        const ls1 = await page.evaluate(() => window.__viperPitTest.lossStakes())
+        ok(ls1.pending && ls1.left === 2 && ls1.remainMs > 6000 && ls1.remainMs <= 9000,
+            `a lost match arms the CONTINUE countdown instead of rematching (${(ls1.remainMs / 1000).toFixed(1)}s on the clock, budget ${ls1.left})`)
+        await page.keyboard.press('KeyZ') // any key = insert the continue
+        await page.waitForFunction(() => { const s = window.__viperPitTest.lossStakes(); return !s.pending && s.phase !== 'done' }, null, { timeout: 6000 })
+        const ls2 = await page.evaluate(() => window.__viperPitTest.lossStakes())
+        const st2 = await page.evaluate(() => window.__viperPitTest.state)
+        ok(ls2.left === 1 && ls2.ladderIdx === 0 && st2.hp[0] === hpStart,
+            `the key resumed the SAME rung at full health (budget ${ls2.left}, hp ${st2.hp[0]}/${hpStart})`)
+        // --- expiry path: lose, let the clock run out -> GAME OVER ---
+        await page.waitForFunction(() => window.__viperPitTest.state && window.__viperPitTest.state.phase === 'fight', null, { timeout: 12000 })
+        await page.evaluate(() => window.__viperPitTest.forceLoss())
+        await page.waitForFunction(() => window.__viperPitTest.state && window.__viperPitTest.state.phase === 'done', null, { timeout: 8000 })
+        await page.waitForFunction(() => window.__viperPitTest.lossStakes().pending, null, { timeout: 6000 })
+        await page.waitForFunction(() => window.__viperPitTest.lossStakes().screen === 'gameover', null, { timeout: 15000 })
+        const ls3 = await page.evaluate(() => window.__viperPitTest.lossStakes())
+        ok(ls3.screen === 'gameover' && ls3.left === 1 && !ls3.pending,
+            `letting the countdown run out ends the run at GAME OVER (budget kept: ${ls3.left})`)
+        await page.keyboard.press('Space') // any key -> the cabinet
+        await page.waitForFunction(() => window.__viperPitTest.lossStakes().screen === 'select', null, { timeout: 5000 })
+        ok(true, 'GAME OVER returns to the cabinet on a key')
+        // --- out-of-budget path: zero continues, a loss skips the card ---
+        await page.keyboard.press('Space') // pick -> fresh run (budget resets)
+        await page.waitForFunction(() => window.__viperPitTest.state && window.__viperPitTest.state.phase === 'fight', null, { timeout: 12000 })
+        const ls4 = await page.evaluate(() => window.__viperPitTest.lossStakes())
+        ok(ls4.left === 3 && ls4.ladderIdx === 0, `the next run starts with a full budget again (${ls4.left} left)`)
+        await page.evaluate(() => window.__viperPitTest.setContinues(0))
+        await page.evaluate(() => window.__viperPitTest.forceLoss())
+        await page.waitForFunction(() => window.__viperPitTest.lossStakes().screen === 'gameover', null, { timeout: 12000 })
+        const ls5 = await page.evaluate(() => window.__viperPitTest.lossStakes())
+        ok(!ls5.pending && ls5.screen === 'gameover' && ls5.left === 0,
+            `a loss with zero continues left never shows the card — straight to GAME OVER (budget ${ls5.left})`)
+        await page.keyboard.press('Space')
+        await page.waitForFunction(() => window.__viperPitTest.lossStakes().screen === 'select', null, { timeout: 5000 })
+    }
+
     // #11804 scout r41 — the glass pad keeps the heavy verbs: on a real phone
     // viewport the HP/HK buttons sit beside the actzone and real taps reach the
     // sim as heavy punch / heavy kick, the codes the engine's throw gate reads.
@@ -2190,6 +2280,16 @@ if (!MUT) {
         }
         ok(await watchMove(pc, 'hp'), 'a real tap on HP reaches the sim as heavy punch')
         ok(await watchMove(pd, 'hk'), 'a real tap on HK reaches the sim as heavy kick')
+        // #11825 — on the phone the CONTINUE card is a tap away: a real tap
+        // on the pit inserts the continue (the coin-op decision on glass).
+        await phone.evaluate(() => window.__viperPitTest.setContinues(1))
+        await phone.evaluate(() => window.__viperPitTest.forceLoss())
+        await phone.waitForFunction(() => window.__viperPitTest.lossStakes().pending, null, { timeout: 14000 })
+        await phone.touchscreen.tap(195, 380)
+        await phone.waitForFunction(() => { const s = window.__viperPitTest.lossStakes(); return !s.pending && s.screen === 'play' }, null, { timeout: 6000 })
+        const pLS = await phone.evaluate(() => window.__viperPitTest.lossStakes())
+        ok(pLS.left === 0 && pLS.screen === 'play' && pLS.phase !== 'done',
+            `a real tap on the phone inserted the continue (budget ${pLS.left} left, the fight resumed)`)
         await phone.close()
     }
 
