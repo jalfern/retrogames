@@ -126,6 +126,7 @@ export function createMatch(cfg) {
         guardButton: !!cfg.guardButton,
         juggle: !!cfg.juggle,
         guardCrush: !!cfg.guardCrush,
+        perfectCall: !!cfg.perfectCall,
         inputStun: !!cfg.inputStun,
         airThrow: !!cfg.airThrow,
         propsOn: !!cfg.props,
@@ -245,7 +246,11 @@ function dirToken(pad, facing) {
 
 // subsequence match over the direction history: pattern tokens must appear in
 // order, each within gap of the previous, whole thing inside the window.
-function matchMotion(hist, pattern, window = 16, gap = 9) {
+// #11731 gap 3: window 16/gap 9 gave ~0.27 s first-direction-to-button and a
+// genre-speed roll (150 ms per direction) whiffed on the boundary; 24/12 gives
+// ~0.4 s and a full 150 ms beat of slack between tokens. Shared core — both
+// fighting titles gated with the change (ironringcheck + viperpitcheck).
+function matchMotion(hist, pattern, window = 24, gap = 12) {
     if (!hist.length) return false
     const now = hist[hist.length - 1].t
     let i = 0
@@ -635,7 +640,13 @@ function canHit(lg, mv, tick) {
 
 function koRound(m, winner) {
     m.phase = 'ko'; m.phaseT = KO_FREEZE
-    m.banner = 'K.O.'; m.bannerT = KO_FREEZE
+    // #11731 gap 1 (1991 arcade law): a round taken without taking a scratch
+    // shouts PERFECT, not K.O. — opt-in per cabinet (createMatch({ perfectCall }))
+    // because VIPER PIT already presents PERFECT through its #1106 judge quotes
+    // and would double up. The finisher branch in resolveHit still gets its own
+    // FINISH! banner right after this returns — it outranks both.
+    const flawless = m.perfectCall && winner.hp >= (winner.def.hp || 100)
+    m.banner = flawless ? 'PERFECT!' : 'K.O.'; m.bannerT = KO_FREEZE
     winner.wins++
     winner.st = 'win'; winner.sf = 0; winner.move = null; winner.vx = 0
     const loser = m.fighters[winner.side === 0 ? 1 : 0]

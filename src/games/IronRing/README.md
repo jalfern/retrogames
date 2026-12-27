@@ -215,12 +215,17 @@ in the same session (see the Honest-gaps bullet above). The rest live here,
 deliberately NOT as "Honest gaps" bullets: this README's ladder contract is
 zero open gaps in that section (#2569), so they wait for the polish pass
 (#11731) instead of re-scoring the title. Gap 2 (the meter strips under the
-pad glass) is now closed by that pass — gpu3090, 2026-12-26.
+pad glass) is now closed by that pass — gpu3090, 2026-12-26 — followed by
+gaps 1 (PERFECT callout) and 3 (motion window) in the same pass.
 
-1. **No PERFECT callout.** A round won at full health announces nothing —
-   the engine's `koRound` always sets 'K.O.' and no 'PERFECT' string exists
-   anywhere. The 1991 original shouts PERFECT on a flawless round; a probe
-   won one at 100/100 hp and saw no banner at all.
+1. **No PERFECT callout.** CLOSED by #11731 (polish pass, gpu3090): the
+    engine's `createMatch` takes `perfectCall` (opt-in per cabinet — ViperPit
+    stays off, its #1106 judge quotes already present PERFECT) and `koRound`
+    shouts 'PERFECT!' when the round winner never took a scratch; FINISH!
+    keeps its unconditional override. IronRing passes the flag at both match
+    sites (real fight + attract). Gates: `ironringcheck` pins the flawless
+    forceKO ('PERFECT!'), the damaged win ('K.O.'), the flag-off regression
+    ('K.O.' at full HP) and the shell wiring.
 2. **The meter strips ride under the phone pad glass.** CLOSED by #11731
    (polish pass, gpu3090): `hudlayout.js` gained a bottom law — portrait
    touch lifts the whole meter/guard/stun stack above the pad band (the
@@ -232,10 +237,13 @@ pad glass) is now closed by that pass — gpu3090, 2026-12-26.
    against the law rects, pixel-reads the guard steel at the new seat, and
    pins the pre-fix seat (stack y 707..788, under the pad) as the can-fail
    proof.
-3. **Motion inputs are a hard 16-tick window.** `matchMotion` (window 16,
-   gap 9) gives ~0.27 s first-direction-to-button. A genre-speed fireball
-   roll (150 ms per direction) whiffed into a normal or nothing on both keys
-   and touch; a slower roll (~200 ms per direction) landed.
+3. **Motion inputs are a hard 16-tick window.** CLOSED by #11731 (polish
+   pass, gpu3090): `matchMotion` widened to window 24 / gap 12 (~0.40 s
+   first-direction-to-button); the genre-speed fireball roll (150 ms per
+   direction) now lands on both keys and touch. Gate: an `ironringcheck`
+   motion pin rolls a 27-tick QCF at 9 ticks/direction and asserts the
+   fireball spawns. The viperpitcheck golden stream was re-recorded for the
+   change (seed 11 only; seeds 3/7 bit-identical).
 4. **Three stages for a six-opponent ladder.** Each stage is fought about
    twice per run; the original gives nearly every matchup its own stage.
 5. **No stage music.** Synthesized SFX only (hits, bells, jingles) — the

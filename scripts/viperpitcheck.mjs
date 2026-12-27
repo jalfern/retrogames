@@ -385,6 +385,9 @@ if (!MUT) {
         {
             // option-off keeps IRON RING's stream bit-identical to the engine as
             // it shipped pre-#2334 (golden constants recorded against origin/main).
+            // Re-recorded for #11731 gap 3 (motion window 16/9 -> 24/12): the
+            // wider window changes the seed-11 CPU-vs-CPU stream only; seeds
+            // 3/7 are bit-identical across the change.
             const IR = await import(bust('../src/games/IronRing/fighters.js'))
             const [d1, d2] = IR.ROSTER
             const stream = (seed) => {
@@ -393,7 +396,7 @@ if (!MUT) {
                 for (let k = 0; k < 600; k++) { e.step(mm, [P({ left: k % 61 >= 44, lp: k % 29 === 0 }), P({ left: k % 61 < 22 })]); if (k === 99 || k === 299 || k === 599) h = (h * 31 + e.matchHash(mm)) | 0 }
                 return h >>> 0
             }
-            const GOLDEN = [1332719598, 1991399977, 3133682145]
+            const GOLDEN = [1332719598, 1991399977, 988557343]
             ok([3, 7, 11].map(stream).every((h, i) => h === GOLDEN[i]), 'props off = no footprint: IRON RING streams match the pre-#2334 goldens')
         }
         {

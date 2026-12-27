@@ -708,6 +708,58 @@ if (!MUT) {
     let g = 0
     while (m.phase !== 'done' && g++ < 60000) { m.fighters[1].hp = 0; e.step(m, [P(), P()]) }
     ok(m.phase === 'done' && m.winner === 0 && m.fighters[0].wins >= 2, 'match completes when rounds are won')
+
+    // ---- #11731 gap 1: the PERFECT callout (1991 arcade law) -----------------------
+    // A round taken without taking a scratch shouts PERFECT, not K.O. — but only
+    // where the cabinet opts in (perfectCall): VIPER PIT presents PERFECT through
+    // its #1106 judge quotes and must not double up, and the finisher branch in
+    // resolveHit still overrides with FINISH! right after koRound returns.
+    {
+        const mm = e.createMatch({ seed: 9, perfectCall: true, p1: human('kade'), p2: human('vexa') })
+        go(mm)
+        e.forceKO(mm, 0)
+        ok(mm.phase === 'ko' && mm.banner === 'PERFECT!' && mm.fighters[0].wins === 1,
+            `flawless round wins PERFECT! (banner ${mm.banner})`)
+    }
+    {
+        const mm = e.createMatch({ seed: 9, perfectCall: true, p1: human('kade'), p2: human('vexa') })
+        go(mm)
+        mm.fighters[0].hp = 50
+        e.forceKO(mm, 0)
+        ok(mm.banner === 'K.O.', `a round won after taking damage stays K.O. (banner ${mm.banner})`)
+    }
+    {
+        // flag off (ViperPit default): even a flawless round shouts K.O.
+        const mm = e.createMatch({ seed: 9, p1: human('kade'), p2: human('vexa') })
+        go(mm)
+        e.forceKO(mm, 0)
+        ok(mm.banner === 'K.O.', 'perfectCall off: flawless round still K.O. (ViperPit regression)')
+    }
+    {
+        // shell wiring: IRON RING opts in at both createMatch sites; VIPER PIT does not
+        const g = await import('node:fs').then((fs) => fs.readFileSync(path.join(HERE, '../src/games/IronRing/index.jsx'), 'utf8'))
+        const v = await import('node:fs').then((fs) => fs.readFileSync(path.join(HERE, '../src/games/ViperPit/index.jsx'), 'utf8'))
+        ok(/perfectCall: true/.test(g) && !/perfectCall/.test(v), 'IRON RING passes perfectCall, VIPER PIT does not')
+    }
+
+    // ---- #11731 gap 3: a 150 ms-per-direction roll must land ------------------------
+    // The motion window used to be 16 ticks / 9 gap: a real human rolling QCF at
+    // ~150 ms per direction (9 ticks each, diagonals included) whiffed, because the
+    // down entry ages out before the press. 24/12 lands it — this is the pin.
+    {
+        const mm = e.createMatch({ seed: 9, p1: human('kade'), p2: human('vexa') })
+        go(mm)
+        const roll = []
+        for (let i = 0; i < 9; i++) roll.push({ down: true })
+        for (let i = 0; i < 9; i++) roll.push({ down: true, right: true })
+        for (let i = 0; i < 9; i++) roll.push({ right: true })
+        roll.push({ right: true, lp: true }) // the press rides the last forward tick
+        let spawned = 0
+        for (const q of roll) { e.step(mm, [P(q), P()]); if (mm.projectiles.length) spawned = 1 }
+        for (let i = 0; i < 30; i++) { if (mm.projectiles.length) spawned = 1; e.step(mm, [P(), P()]) }
+        ok(spawned === 1 || mm.fighters[0].move === 'qcf',
+            `150 ms/dir QCF roll fires the special (spawned ${spawned}, move ${mm.fighters[0].move})`)
+    }
 }
 
 if (MUT) {
