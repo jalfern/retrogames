@@ -53,25 +53,36 @@ the #1096 options switched on.
   camera punch-in + a per-beat blow, the per-fighter sting landing on the final
   hit. Presentation only (wall-clock driven) — the engine and netplay hashes are
   untouched.
-- **Dark stages**: back alley at 2 a.m., the foundry, the last train — fog,
-  procedural asphalt, chain-link, neon signs, silhouetted crowds with phone
-  glow, hanging lamps with light cones, drifting embers. The pits are alive
-  (#1106 stage life): the foundry's molten pool breathes (slow pulse under a
-  fast shimmer) and casts a flickering orange light onto floor and fighters;
-  the alley runs falling rain streaks (LineSegments, wind-slanted, wrapping);
-  the subway gets an occasional train pass — a headlight PointLight sweeps
-  across the pit over ~4.5 s and the car windows flash bright with it. All
-  presentation (wall-clock driven, like the lamp flicker) — nothing feeds the
-  engine, so netplay hashes are untouched.
+- **Dark stages**: back alley at 2 a.m., the last train, the foundry, the
+  docks at low tide, and THE PIT — fog, procedural asphalt, chain-link, neon
+  signs, silhouetted crowds with phone glow, hanging lamps with light cones,
+  drifting embers. The pits are alive (#1106 stage life): the foundry's molten
+  pool breathes (slow pulse under a fast shimmer) and casts a flickering
+  orange light onto floor and fighters; the alley runs falling rain streaks
+  (LineSegments, wind-slanted, wrapping); the subway gets an occasional train
+  pass — a headlight PointLight sweeps across the pit over ~4.5 s and the car
+  windows flash bright with it. All presentation (wall-clock driven, like the
+  lamp flicker) — nothing feeds the engine, so netplay hashes are untouched.
+- **The pit follows the ladder (#11853)**: the five-rung climb escalates
+  spatially — the arena is a pure function of the rung (`LADDER_ARENAS`:
+  alley → subway → foundry → docks → THE PIT), every match its own pit, the
+  continue keeps the rematch on the same arena, and KRAX fights in his own
+  namesake cage: oil earth, chain-link side walls, a dense row of bare bulbs,
+  the hungriest crowd closest to the floor. Netplay, local 2P and the attract
+  demo keep the seed arena (#1473: the lobby seed keeps both peers in
+  agreement); the arena is presentation-only — the engine is seeded by `sd`
+  alone, hashes untouched. A harness reset restarts the climb at rung 1.
 - **Sound (#1106)**: every stage runs its own ambient bed (alley crowd murmur
-  + rain drips, foundry machinery, subway rail hum + track clacks —
-  `MUSIC.viperAlley/viperFoundry/viperSubway`, started with the fight via the
-  stage's `bed` key, stopped on unmount). Swing sounds fire at move START via
-  the st:move transition (`hearSwings`): launchers whoosh, throws grunt. The
-  hit event now carries the move key (`mv`) so a throw's SLAM lands on impact
-  (grunt at startup, slam on hit). Each finisher has a per-fighter sting on
-  the `finish` event (NYX stitch, CINDER bonfire, VESS dry-land, RIV neon
-  zap, KRAX scrap clang). K.O. adds a low-passed crowd-surge swell.
+  + rain drips, foundry machinery, subway rail hum + track clacks, docks water
+  laps + chain clacks, THE PIT's low crowd roar under the bare-bulb hum —
+  `MUSIC.viperAlley/viperFoundry/viperSubway/viperDocks/viperPit`, started with
+  the fight via the stage's `bed` key, stopped on unmount). Swing sounds fire
+  at move START via the st:move transition (`hearSwings`): launchers whoosh,
+  throws grunt. The hit event now carries the move key (`mv`) so a throw's
+  SLAM lands on impact (grunt at startup, slam on hit). Each finisher has a
+  per-fighter sting on the `finish` event (NYX stitch, CINDER bonfire, VESS
+  dry-land, RIV neon zap, KRAX scrap clang). K.O. adds a low-passed
+  crowd-surge swell.
 - **Animation depth (#1106)**: five fighters, five ways to stand. Each carries a
   `stance` profile (lean, breathe amplitude/tempo, guard geometry, leg set) —
   NYX low and bladed, CINDER upright weight-back, VESS light and bouncy on his
@@ -142,7 +153,8 @@ the #1096 options switched on.
   street ladder (NYX→KRAX easy→insane), local 2P, #1039-lobby netplay with the
   9-verb pad wire + hash-every-30, HUD canvas, FINISH flash/letterbox juice.
   DEV `__viperPitTest` also exposes `fx()` (stage-life snapshot), `stage(i)`
-  (jump to a pit by index), `sweep()` (force the train pass) and the guard-fx
+  (jump to a pit by index), `rung(n)` (jump the climb to any rung — #11853),
+  `sweep()` (force the train pass) and the guard-fx
   probes `forceBlock(i)`/`forceCrush()`, `blockFx()`, `breakFx()`,
   `shieldFx()` (live GL pool counts) and `props()` (the live #2334 furniture + loot snapshot).
 - **Select screen (#1106, card poses #2172)**: each card shows the fighter's OWN rig rendered by
@@ -353,11 +365,19 @@ the #1096 options switched on.
   live walk of every ending — continue by real key, expiry by the clock,
   out-of-budget straight to GAME OVER — on desktop and a tap-to-continue leg
   on a real 390x844 phone page.
-- **Open — the pit does not follow the ladder:** the arena is seeded per fight
-  (`STAGES[seed % 3]`, re-seeded on every retry), so the five-rung climb does
-  not escalate spatially — two rungs can share one pit and a rematch after a
-  loss can swap the arena mid-climb. The original gave each match its own arena
-  and the boss his own.
+- **CLOSED by #11853 (the pit follows the ladder):** the arena used to be
+  seeded per fight (`STAGES[seed % 3]`, re-seeded on every retry), so the
+  five-rung climb did not escalate spatially — two rungs could share one pit
+  and a rematch after a loss could swap the arena mid-climb. Now the 1P climb
+  reads its arena from the rung (`LADDER_ARENAS`: alley → subway → foundry →
+  docks → THE PIT): every match its own pit, the continue keeps the rematch on
+  the same arena, and KRAX fights in his own namesake cage. Netplay, local 2P
+  and the attract demo keep the seed arena (#1473); the arena is
+  presentation-only — the engine is seeded by `sd` alone, hashes untouched.
+  Pinned by `viperpitcheck`: data gates (one rung, one pit, boss last), wiring
+  gates, two mutants that bite, and a live walk — real rung-1 win escalates to
+  rung 2's pit, continue keeps the rematch on it, deep rungs carry the docks
+  and the cage (fx().id + bed at each step).
 - **Open — the champion payoff is three lines:** beating the insane final boss
   ends on the KING OF THE PIT card — title, one line, "PRESS ANY KEY" — over the
   dimmed final pit, with no per-fighter ending beat, while every round already
