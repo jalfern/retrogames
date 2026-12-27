@@ -149,11 +149,11 @@
     ]
   },
   "Emberwood": {
-    "last": "2026-12-26T22:56:02Z",
+    "last": "2026-12-27T03:32:00Z",
     "found": 1,
-    "note": "scout (SCOUT EMBERWOOD round 39, #11644, slot e): played as a player - desktop 1280x720 real keys (attract, town stroll against the geometry, shop card OPENED + two buys on held A, elder potion dialog, sign reads, wood mouth from four tiles, d1 entry through the stair warp, cinderling fight, chest burst + KEY x1, death + A-rise to the dungeon entrance with progress kept) and phone 390x844 + 844x390 trusted CDP touch (tap-to-start, stick-ring drag walk, ACT tap, landscape walk); zero pageerrors. Found 1: two of the town's four signposts ((13,3) the shrine way, (1,8) the colporter) stand on plain walkable floor while the other two wear solid I tiles, so walking up SEATS the hero on the post and the facing tile is empty floor beyond - the natural press read nothing (measured: hero (216,57) on the post, dir down, A -> null; a 140 ms face-hold walks onto it, a 90 ms tap reads from one tile back). BUILT same session: interactTarget reads the post underfoot as the last word before silence - facing tile leads (#11066), hugging keeper beats the post (mid-stroll hail gate stays green); emberwoodcheck pins both seats, proved red by removing the line by hand (558 pass / 2 fail), restored green 560/0. Ruled out by play, not filed: mouth readability at play distance (round 38 holds), chest feedback, shop card + verb footer, phone pad/chips/HUD both orientations, death+rise law. Inconclusive, not filed: bomb planted 18 px from a cinderling untouched at +0.9 s (fuse unmeasured); one muddied respawn seat contradicted by headless revive().",
+    "note": "scout (SCOUT EMBERWOOD round 40, #11699, slot c): played as a player - desktop 1280x720 real keys (attract, town walk + sign press, shrine-screen fight on bat/wisp/sprig/cinderling with contact damage 3->1, bow hold at 0 arrows, C at 0 potions, pause) and phone 390x844 + 844x390 trusted CDP touch (tap-to-start, stick drag, ACT/BOMB chips); zero pageerrors on five legs. Found 1: the potion verb answered an empty flask with silence while the bow and satchel answer theirs (the satchel comment states the law); C is the last silent verb, under the phone pad on-screen POTION chip. BUILT same session: stepSim says NO POTIONS LEFT on the empty-slot press, spending nothing; the full-HP sip stays silent and unspent (rule untouched); emberwoodcheck 4c pins answer + silent sip + drink, proved red by hand (562/1 at exactly that gate), restored green 563/0. Ruled out by play: portrait framing (#959 declared ground), bow empty feedback (line rides), consumable counts (#10250 HUD row), sign reads (#11644), shop card (#11587), chips/stick, attract.",
     "issues": [
-      "#11644"
+      "#11699"
     ]
   },
   "GrindCity": {

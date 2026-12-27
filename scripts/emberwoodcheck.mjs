@@ -171,6 +171,32 @@ function blastHitStop(seed) {
 }
 ok(blastHitStop(7) > 0 && blastHitStop(7) === blastHitStop(7), `a bomb blast hits stop even with nothing to kill (peak=${blastHitStop(7)})`)
 
+// ---- 4c. the potion answers its empty slot (scout round 40, #11699) ----
+// The bow answers an empty quiver ('THE BOW NEEDS ARROWS') and the satchel an
+// empty bag ('NO BOMBS IN THE SATCHEL') before the player concludes the button
+// broke; C was the last silent verb, on the pad whose POTION chip is on-screen
+// at phone size. The empty flask now answers; the full-HP sip stays the
+// player's own silent choice (the rule is untouched).
+{
+    const s = createSim(11)
+    s.items.potions = 0
+    s.hero.hp = 1 // hurt, so the empty slot is the only reason for silence
+    stepSim(s, inp({ cp: true }))
+    ok(s.msg === 'NO POTIONS LEFT' && s.items.potions === 0 && s.hero.hp === 1,
+        'an empty flask answers the C press with a line, spending nothing')
+    const s2 = createSim(11)
+    s2.items.potions = 1
+    s2.hero.hp = s2.hero.max // full: the sip is the player's own waste, rule unchanged
+    stepSim(s2, inp({ cp: true }))
+    ok(s2.items.potions === 1 && !s2.msg, 'a full-HP sip stays silent and spends nothing (the rule is untouched)')
+    const s3 = createSim(11)
+    s3.items.potions = 1
+    s3.hero.hp = 1
+    stepSim(s3, inp({ cp: true }))
+    ok(s3.hero.hp === s3.hero.max && s3.items.potions === 0 && !s3.msg,
+        'a hurt hero still drinks (hearts back, one spent, no line needed)')
+}
+
 // #1511 hit-feel (sim half): a landed slash must PUSH the enemy 5px along the
 // swing and freeze it in the hit-flash (hitT=8) — the deterministic core of
 // "knockback + flash read". hitT pins the enemy, so the push is exact.
