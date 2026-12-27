@@ -68,6 +68,9 @@ const PolarityGame = () => {
         let contractSeed = 0
         let demoAt = 0, toast = 0, toastMsg = '', shake = 0
         let fieldMix = 1 // #8559: polarity-field hue — 1 = light pole, 0 = dark; eased per paint
+        // #11870: the flip ripple — tick the carried pole last changed, and the
+        // pole at the previous paint. Renderer-only; the sim never sees either.
+        let rippleAt = -1e3, ripplePol = null
         const keys = { l: false, r: false, u: false, d: false, f: false, fTap: false, sEdge: false }
         const evLog = []
         const parts = []
@@ -426,18 +429,33 @@ const PolarityGame = () => {
             // differentiator has to READ at a glance, so the peak lifts to 0.20
             // (still under the vignette's 0.42 edge, still a wash, not a tint).
             const fogA = 0.2 + 0.03 * Math.sin(tk * 0.06)
+            // #11870 rung-7 gap-1: the ground answers the pole across the whole
+            // stage. The look page promises fog that "pools under the ship, so
+            // the stage answers the mechanic", but a hull-hugging ellipse reads
+            // as a halo in a still. A low ground-fog band runs along the flight
+            // band's horizon (upper void keeps its navy — #9443's law holds: no
+            // tinted half-screen), hue-lerped on the same fieldMix, breathing on
+            // the same sine as the pool.
+            const bandTop = 176
+            const br = 0.5 + 0.5 * Math.sin(tk * 0.06)
+            const band = ctx.createLinearGradient(0, bandTop, 0, H)
+            band.addColorStop(0, `rgba(${fogR},${fogG},255,0)`)
+            band.addColorStop(0.45, `rgba(${fogR},${fogG},255,${(0.07 + 0.02 * br).toFixed(3)})`)
+            band.addColorStop(1, `rgba(${fogR},${fogG},255,${(0.15 + 0.03 * br).toFixed(3)})`)
+            ctx.fillStyle = band
+            ctx.fillRect(0, bandTop, W, H - bandTop)
             // Squashed ellipse anchored in the flight band (y 196–274): the
-            // pool stays under the fighter's ground, the upper void keeps its
-            // navy — a tinted half-screen would flatten the stage again.
+            // pool stays under the fighter's ground; widened so band and pool
+            // read as one fog (#11870).
             ctx.save()
             ctx.translate(gs.player.x, gs.player.y + 22)
             ctx.scale(1, 0.55)
-            const fog = ctx.createRadialGradient(0, 0, 4, 0, 0, 104)
+            const fog = ctx.createRadialGradient(0, 0, 4, 0, 0, 132)
             fog.addColorStop(0, `rgba(${fogR},${fogG},255,${fogA.toFixed(3)})`)
             fog.addColorStop(0.65, `rgba(${fogR},${fogG},255,${(fogA * 0.45).toFixed(3)})`)
             fog.addColorStop(1, `rgba(${fogR},${fogG},255,0)`)
             ctx.fillStyle = fog
-            ctx.fillRect(-110, -110, 220, 220)
+            ctx.fillRect(-140, -140, 280, 280)
             // #9443 gap-1: a brighter core pool rides directly under the
             // fighter — same families, same fieldMix lerp, renderer-only — so
             // the pole state reads on the STAGE, not only in the HUD chip.
@@ -446,6 +464,20 @@ const PolarityGame = () => {
             core.addColorStop(1, `rgba(${fogR},${fogG},255,0)`)
             ctx.fillStyle = core
             ctx.fillRect(-40, -40, 80, 80)
+            // #11870: the flip ripple — when the carried pole changes, a ring
+            // runs out along the fog band for ~26 ticks, so the flip reads as an
+            // event on the stage and not only as a hue swap. Renderer-only.
+            if (ripplePol !== null && ripplePol !== gs.player.pol) rippleAt = tk
+            ripplePol = gs.player.pol
+            const rippleAge = tk - rippleAt
+            if (rippleAge >= 0 && rippleAge < 26) {
+                const rr = 18 + rippleAge * 5.5
+                ctx.strokeStyle = `rgba(${fogR},${fogG},255,${((1 - rippleAge / 26) * 0.5).toFixed(3)})`
+                ctx.lineWidth = 2
+                ctx.beginPath()
+                ctx.ellipse(0, 0, rr, rr * 0.55, 0, 0, Math.PI * 2)
+                ctx.stroke()
+            }
             ctx.restore()
             for (const st of stars) {
                 const y = (st.y0 + tk * st.sp * 0.35) % H
