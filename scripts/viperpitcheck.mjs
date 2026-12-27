@@ -2184,6 +2184,20 @@ if (!MUT) {
     // A fresh page walks a fresh ladder run through every ending with real
     // input: continue by key, expiry by the clock, out-of-budget straight to
     // GAME OVER, and the cabinet return.
+    // The match is best-of-3: the loss lands on the SECOND round KO, so the
+    // walk KOs whenever the phase is 'fight' and polls until 'done' (the
+    // engine's ko/intro freezes run ~2.8 s + ~2.5 s per cycle).
+    const loseMatch = async (pg) => {
+        for (let g = 0; g < 14; g++) {
+            const st = await pg.evaluate(() => window.__viperPitTest.state)
+            if (!st) { await pg.waitForTimeout(400); continue }
+            if (st.phase === 'done') return true
+            if (st.phase === 'fight') await pg.evaluate(() => window.__viperPitTest.forceLoss())
+            await pg.waitForTimeout(900)
+        }
+        const st = await pg.evaluate(() => window.__viperPitTest.state)
+        return !!st && st.phase === 'done'
+    }
     {
         await page.reload({ waitUntil: 'networkidle' })
         await page.waitForFunction(() => document.querySelector('canvas[data-viperpit-stage]') && window.__viperPitTest, null, { timeout: 15000 })
@@ -2194,10 +2208,9 @@ if (!MUT) {
         const hpStart = (await page.evaluate(() => window.__viperPitTest.state)).hp[0]
         const ls0 = await page.evaluate(() => window.__viperPitTest.lossStakes())
         ok(ls0.left === 3 && !ls0.pending && ls0.ladderIdx === 0, `a new ladder run carries the full continue budget (${ls0.left} left, rung ${ls0.ladderIdx + 1})`)
-        // --- continue path: lose, the card arms, a real key inserts it ---
+        // --- continue path: lose the match, the card arms, a real key inserts it ---
         await page.evaluate(() => window.__viperPitTest.setContinues(2))
-        await page.evaluate(() => window.__viperPitTest.forceLoss())
-        await page.waitForFunction(() => window.__viperPitTest.state && window.__viperPitTest.state.phase === 'done', null, { timeout: 8000 })
+        ok(await loseMatch(page), 'the ladder match ends on the second round loss (phase done)')
         await page.waitForFunction(() => window.__viperPitTest.lossStakes().pending, null, { timeout: 6000 })
         const ls1 = await page.evaluate(() => window.__viperPitTest.lossStakes())
         ok(ls1.pending && ls1.left === 2 && ls1.remainMs > 6000 && ls1.remainMs <= 9000,
@@ -2210,8 +2223,8 @@ if (!MUT) {
             `the key resumed the SAME rung at full health (budget ${ls2.left}, hp ${st2.hp[0]}/${hpStart})`)
         // --- expiry path: lose, let the clock run out -> GAME OVER ---
         await page.waitForFunction(() => window.__viperPitTest.state && window.__viperPitTest.state.phase === 'fight', null, { timeout: 12000 })
-        await page.evaluate(() => window.__viperPitTest.forceLoss())
-        await page.waitForFunction(() => window.__viperPitTest.state && window.__viperPitTest.state.phase === 'done', null, { timeout: 8000 })
+        await page.evaluate(() => window.__viperPitTest.setContinues(1))
+        ok(await loseMatch(page), 'the second lost match also reaches done')
         await page.waitForFunction(() => window.__viperPitTest.lossStakes().pending, null, { timeout: 6000 })
         await page.waitForFunction(() => window.__viperPitTest.lossStakes().screen === 'gameover', null, { timeout: 15000 })
         const ls3 = await page.evaluate(() => window.__viperPitTest.lossStakes())
@@ -2226,7 +2239,7 @@ if (!MUT) {
         const ls4 = await page.evaluate(() => window.__viperPitTest.lossStakes())
         ok(ls4.left === 3 && ls4.ladderIdx === 0, `the next run starts with a full budget again (${ls4.left} left)`)
         await page.evaluate(() => window.__viperPitTest.setContinues(0))
-        await page.evaluate(() => window.__viperPitTest.forceLoss())
+        ok(await loseMatch(page), 'the zero-budget loss also reaches done')
         await page.waitForFunction(() => window.__viperPitTest.lossStakes().screen === 'gameover', null, { timeout: 12000 })
         const ls5 = await page.evaluate(() => window.__viperPitTest.lossStakes())
         ok(!ls5.pending && ls5.screen === 'gameover' && ls5.left === 0,
@@ -2283,8 +2296,8 @@ if (!MUT) {
         // #11825 — on the phone the CONTINUE card is a tap away: a real tap
         // on the pit inserts the continue (the coin-op decision on glass).
         await phone.evaluate(() => window.__viperPitTest.setContinues(1))
-        await phone.evaluate(() => window.__viperPitTest.forceLoss())
-        await phone.waitForFunction(() => window.__viperPitTest.lossStakes().pending, null, { timeout: 14000 })
+        ok(await loseMatch(phone), 'the phone ladder match reaches done on the round losses')
+        await phone.waitForFunction(() => window.__viperPitTest.lossStakes().pending, null, { timeout: 8000 })
         await phone.touchscreen.tap(195, 380)
         await phone.waitForFunction(() => { const s = window.__viperPitTest.lossStakes(); return !s.pending && s.screen === 'play' }, null, { timeout: 6000 })
         const pLS = await phone.evaluate(() => window.__viperPitTest.lossStakes())
