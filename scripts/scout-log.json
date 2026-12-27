@@ -111,9 +111,9 @@
     ]
   },
   "DoubleDragon": {
-    "last": "2026-12-27T02:03:22Z",
+    "last": "2026-12-27T06:47:52Z",
     "found": 0,
-    "note": "scout (SCOUT DOUBLE DRAGON round 38, #11688, slot b): desktop 1280x720 real keys (attract self-plays; movie beats walk->grab->taken->curtain + skip; site/factory/hideout warps; six named heads off the panel; ropes cut to MARIAN SAVED; closing card tap-skips to LOOP 2 with the score carried; gameover->continue) AND phone 390x844 trusted CDP touch (portrait pad geometry holds; held touch-walk moves Billy) - zero pageerrors on every leg; found 0: the stage-1 stall was three bot-policy shapes (the pickup dead-zone, a standing-combat stalemate, normal combat geometry at tick 520) and step-driven probes prove the sim's laws run (#8994 time-up cost Billy a life, waves trigger off leadX, walk-over pickup collects at <=10px); Linda's missing announce card is by design (the announce list is the stage closers; Linda is the armed rotation enemy #2944); the pause card opens+resumes per the log, the shot just landed after the resume",
+    "note": "scout (SCOUT DOUBLE DRAGON round 39, #11775, slot b): desktop 1280x720 real keys, a full natural stage 1 under a human policy (walk-in, punch cadence, KICK-mash grab escapes x3, depth shuffle on stuck score; waves 0-4 incl the Bolo closer, stick pickup, stage clear into a natural stage-2 head where the default CPU seat walks in beside Billy) plus site/factory/hideout warps and the Bolo boss bar; phone 390x844 trusted CDP touch (tap-to-start, canvas-band tap skips the movie, held d-pad walk, PUNCH/KICK/JUMP chips each fire on hold, two-finger walk+punch, landscape re-lay) - zero pageerrors on every leg across three scripts; found 0: the first chip pass missed because it probed 250ms after tap-up, past the ~270ms punch window, and the stage-2 empty-street stills are the camera pan-back to the spawn (probe reads Billy at x=24 off-camera through it; the warp head re-arms the tip strip and freezes the same window), never reproduced in six 200ms shots",
     "issues": [
       "#11585",
       "#11493",
