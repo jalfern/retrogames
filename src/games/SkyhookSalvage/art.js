@@ -280,7 +280,9 @@ export function buildCloudMaterial(map, moonDimUniform) {
 }
 
 // The envelope: weathered fabric panels, weld rings, rivets, rust weeps and
-// one small stencil. Seeded — the same ship every run.
+// livery sized to survive mipping — a tail-flash panel with the big hull
+// number that reads at chase-cam distance, chevron teeth biting the belt
+// edges, and a few wide panel-seam grooves. Seeded — same ship every run.
 export function envelopeTexture() {
     return canvasTex(512, 256, (g, w, h) => {
         const rng = mulberry32(0x5EA7)
@@ -331,17 +333,49 @@ export function envelopeTexture() {
         g.fillRect(0, beltBot, w, 4)
         g.fillStyle = 'rgba(240,170,110,0.5)'
         g.fillRect(0, beltTop + 2, w, 2)
+        // chevron teeth biting into the belt edges — big charcoal notches that
+        // survive mipping where the pinstripes vanish
+        g.fillStyle = 'rgba(30,34,28,0.9)'
+        for (let x = 0; x < w; x += 32) {
+            g.beginPath(); g.moveTo(x, beltTop - 4); g.lineTo(x + 16, beltTop - 13); g.lineTo(x + 32, beltTop - 4); g.closePath(); g.fill()
+            g.beginPath(); g.moveTo(x, beltBot + 4); g.lineTo(x + 16, beltBot + 13); g.lineTo(x + 32, beltBot + 4); g.closePath(); g.fill()
+        }
+        // the tail flash: a wraparound signal-orange panel centered on the tail
+        // meridian (u = 0.75) with the hull number stenciled big in moon silver
+        // — the one marking sized to read from the chase camera 48 m behind
+        // (issue #11909, gap 1). Colors from PALETTE.orange / PALETTE.moon.
+        const flashW = 76, flashL = w * 0.75 - flashW / 2, flashT = h * 0.14, flashB = h * 0.56
+        g.fillStyle = '#2b3238'
+        g.fillRect(flashL - 5, flashT - 5, flashW + 10, flashB - flashT + 10)
+        const flash = g.createLinearGradient(0, flashT, 0, flashB)
+        flash.addColorStop(0, '#ff9a4d')
+        flash.addColorStop(0.5, '#e8752f')
+        flash.addColorStop(1, '#b85a22')
+        g.fillStyle = flash
+        g.fillRect(flashL, flashT, flashW, flashB - flashT)
+        g.textAlign = 'center'
+        g.textBaseline = 'middle'
+        g.font = 'bold 64px monospace'
+        g.lineJoin = 'round'
+        g.lineWidth = 9
+        g.strokeStyle = '#2b3238'
+        g.strokeText('07', w * 0.75, h * 0.35)
+        g.fillStyle = '#e9f2f9'
+        g.fillText('07', w * 0.75, h * 0.35)
+        g.textAlign = 'left'
+        g.textBaseline = 'alphabetic'
         // panel seams (meridians) + weld rings (latitudes) — drawn as relief:
         // a dark groove with a lit edge beside it, at a scale mip-blur cannot
-        // erase. 512 px over a 44 m hull means 64 px is ~5.5 m of fabric.
+        // erase. Fewer and wider than a real panel layout: at chase-cam
+        // distance a dense lattice mips to grey, wide grooves stay legible.
         g.strokeStyle = 'rgba(58,64,52,0.9)'
-        g.lineWidth = 4
-        for (let x = 0; x <= w; x += 64) {
+        g.lineWidth = 7
+        for (let x = 0; x <= w; x += 128) {
             g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke()
         }
         g.strokeStyle = 'rgba(196,204,186,0.45)'
-        g.lineWidth = 1.5
-        for (let x = 4; x <= w; x += 64) {
+        g.lineWidth = 2
+        for (let x = 5; x <= w; x += 128) {
             g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke()
         }
         g.strokeStyle = 'rgba(58,64,52,0.7)'
@@ -354,8 +388,8 @@ export function envelopeTexture() {
         for (let y = 35; y < h; y += 64) {
             g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke()
         }
-        // rivets along the seams — dark bead with a lit crown
-        for (let x = 0; x <= w; x += 64) {
+        // rivets along the wide seams — dark bead with a lit crown
+        for (let x = 0; x <= w; x += 128) {
             for (let y = 8; y < h; y += 24) {
                 g.fillStyle = 'rgba(58,64,52,0.9)'
                 g.beginPath(); g.arc(x, y, 2.2, 0, Math.PI * 2); g.fill()
@@ -365,7 +399,7 @@ export function envelopeTexture() {
         }
         // rust weeps from a few seams
         for (let i = 0; i < 12; i++) {
-            const x = Math.floor(rng() * 8) * 64 + (rng() < 0.5 ? 0 : 3)
+            const x = Math.floor(rng() * 4) * 128 + (rng() < 0.5 ? 0 : 5)
             const y0 = rng() * h * 0.5
             const len = 40 + rng() * 110
             const rg = g.createLinearGradient(0, y0, 0, y0 + len)
