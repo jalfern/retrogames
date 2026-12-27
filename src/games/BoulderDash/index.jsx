@@ -496,9 +496,25 @@ const DashGame = () => {
             // was, so deep galleries sit under the light instead of reading
             // as same-flat soil all the way down. Earth stays one tone family
             // and the settled #6529 rules hold — only the falloff deepens.
-            const shaftShade = 0.09 + (y / H) * 0.42   // reads as shaft depth
+            // #11910 art pass (gap #4 of the ranked critique): the falloff on
+            // its own read as a vignette — nothing in the frame said LIGHT, so
+            // the look page's "light from the shaft above" stayed invisible and
+            // deep galleries still sat at the top row's brightness by eye. The
+            // shaft now pays for its name from both ends: a warm lip-family
+            // pool (#a4682e, the declared lit-lip shade) rides the top rows —
+            // the light the shaft casts onto the soil mouth — and the depth
+            // shadow curves (t^1.7) so mid rows keep their tone while the
+            // bottom rows fall into shadow. Smooth per row, never banded: no
+            // strata, one earth family, dirt-family shades only. Renderer only.
+            const tRow = y / H
+            const shaftShade = 0.09 + Math.pow(tRow, 1.7) * 0.47
             ctx.fillStyle = `rgba(14,6,2,${shaftShade.toFixed(3)})`
             ctx.fillRect(px, py, TS, TS)
+            if (tRow < 0.42) {
+                const lift = (1 - tRow / 0.42) ** 2 * 0.16
+                ctx.fillStyle = `rgba(164,104,46,${lift.toFixed(3)})`
+                ctx.fillRect(px, py, TS, TS)
+            }
         }
 
         const paint = () => {
@@ -532,7 +548,16 @@ const DashGame = () => {
                         // missing, sometimes doubled — so walls read as cut rock,
                         // never as a UI dotted line. One warm hue family; the
                         // dirt/cave contrast stays absolute. Renderer only.
-                        const depthShade = 0.06 + (y / H) * 0.16
+                        // #11910 art pass (gap #4): the cave wash was a flat
+                        // 0.06..0.22 haze — a chamber read the same brightness
+                        // at every depth, so "deep galleries" never sat deep.
+                        // Curved and deeper (0.05 at the mouth to ~0.35 at the
+                        // floor): the wash multiplies the grain, never replaces
+                        // it, so a deep chamber now reads under its own mouth
+                        // while the dirt/cave contrast stays absolute. One warm
+                        // hue family; renderer only.
+                        const tRow = y / H
+                        const depthShade = 0.05 + Math.pow(tRow, 1.5) * 0.30
                         ctx.fillStyle = `rgba(10,6,3,${depthShade.toFixed(3)})`
                         ctx.fillRect(px, py, TS, TS)
                         const g1 = jh(x + 211, y + 57), g2 = jh(x + 13, y + 211), g3 = jh(x + 307, y + 61)

@@ -6,10 +6,11 @@ that Rockford excavates one block at a time while the shaft light falls off
 toward the deep galleries.
 
 - **Technique:** chunky 16 px screen pixels, hash-placed grain, one earth
-  family; no smoothing, no gradient outside the depth wash.
+  family; no smoothing, no gradient outside the light washes.
 - **Palette and light:** one dirt family (#8d5024 base, #5f3517 beds,
   #a4682e lips) on a near-black cave, white-stone steel frame; light from the
-  shaft above, washing out toward the bottom row.
+  shaft above — a warm lip-family pool on the top rows, a curved shadow falling
+  into the bottom rows, and caves that darken with their own depth.
 - **The one thing that gets real care:** the cut-block lattice — the dark
   bed / lit lip pair on every interior soil edge, each seam hash-irregular
   (weight, 1px offset, occasional worn gap) so the joints read hand-cut
