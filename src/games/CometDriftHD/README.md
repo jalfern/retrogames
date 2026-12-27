@@ -307,6 +307,33 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **CHASED AND RULED OUT (slot b 2026-12-27 — scout round 28, SCOUT #11937):
+   fresh player legs, found 0.** Played as a player: desktop 1280x720 on real
+   keys (attract dwell, key start, the skip-countdown test hatch, an on-course
+   drift leg at speed — charge 16→38 then the boost pays, gold spark + tan dust
+   trail reading behind the kart with the pack's tier tints ahead — the WATCH
+   seat riding the certified win P7→P1 over five laps to the end table and the
+   restart round-trip, the ? pause pager) and phone 390x844 on trusted CDP
+   touch (tap-to-start, stick throttle v 0→8.45, the DRIFT face) — zero
+   pageerrors on every leg. Five candidates chased, all ruled out on
+   player-leg evidence, none filed: (1) "the player's drift sparks read weak
+   vs the rivals'" — the leg-A observation was a probe artifact (the kart was
+   off course on sand at v 1.29 with driftT 0, no ladder to light); the clean
+   leg shows the whole signature and the #9925/#9952 families stay settled.
+   (2) "pale hairline strokes across the plateau" — rayAt names wallL/wallR at
+   those pixels: the run-off wall crest, which plateauGeo rides 0.25 u below
+   (the #530/#502 berm law), so a far crest peeks above the plateau as a thin
+   line by design — structure, not a broken frame. (3) "the defend tell fires
+   early / spams" — the steady state-band is the #11630 law and the round-27
+   fix gates its naming on the GO flash clearing (tick 40); a tell at race +3 s
+   with the pack inside the 60-460 px window is the shipped design.
+   (4) "near-black shadow-side slabs" — the #9144/#8624 settled family; this
+   round's legs caught zero dark-slab frames. (5) "the phone stick is invisible
+   until touched" — the shared VirtualControls shell pad (docs/GAME-SHELL.md
+   plumbing, not this game's look): the D-pad's up is the gas (ArrowUp), the
+   stick is the analog overlay and its throttle works. Do not re-chase any of
+   the five without new evidence — a census-named occluder, a census-named
+   spark emitter at speed, or a second captured frame.
 - **CHASED AND RULED OUT (#11654, studio 2026-12-26 — scout round 26):
   the watch-seat "black slab".** Scout round 26 played as a player — desktop
   1280x720 on real keys (attract, course cycle, countdown/GO, gas/steer/drift,

@@ -219,9 +219,9 @@
     "note": "scout (#7723): square-viewport + phone shots against the cabinet; the RING ONE announcer band verified clean (dismissed), but the shell PADS pill clipped the HUD's life glyphs on short/square viewports — the top player-visible gap; fixed render-only same session (lives moved to the pill-clear center column, Zelda #4524 precedent)."
   },
   "CometDriftHD": {
-    "last": "2026-12-27T13:53:12Z",
-    "found": 1,
-    "note": "scout round 27 (SCOUT #11903, slot d): played as a player — desktop 1280x720 real keys (attract dwell, the course sweep on all four circuits, Space manual start, a blind-key organic run into the wall pack, the WATCH seat riding the certified win P7->P1 to the end table, the ? pause pager), phone 390x844 trusted CDP touch (tap-to-start, pad DOM audit, stick throttle v 1.9->8.4 over 3 s, A-face tap), zero pageerrors on every leg. Found 1, BUILT same session: the race-start call collision — the start pack always sits inside the defend window (60-460 px), so the first rival-defense tell fired on tick 0 of every race and overprinted the 52 px GO!/count flash at screen centre; the tell now waits for the GO call to clear (index.jsx defend gate, cometdrifthdcheck #11903 pin + --mutate-defendgo). Ruled out by settled probes, not filed: the sandbank night attract frame was the course-swap light fade caught mid-transition (the settled race reads bright noon); the BEST row momentary low contrast over a bright trackside billboard (transient; the panel-backed rows carry the read); the rival LINK callouts (#1690 spectator language — sky rows stack clean mid-race); the phone pad, stick throttle and A-face (all live); the four courses light as the look page declares (gulch dusk, sandbank noon, corkscomb dawn, dry lake bed heat); round 26 ruled-out slab family stays ruled out.",
+    "last": "2026-12-27T15:55:00Z",
+    "found": 0,
+    "note": "scout round 28 (SCOUT #11937, slot b): played as a player — desktop 1280x720 real keys (attract dwell, key start, skip-countdown hatch, an on-course drift leg at speed: charge 16->38 then the boost pays with the gold spark + tan dust trail reading behind the kart, the WATCH seat riding the certified win P7->P1 to the end table + restart round-trip, the ? pause pager), phone 390x844 trusted CDP touch (tap-to-start, stick throttle v 0->8.45, DRIFT face), zero pageerrors on every leg. Found 0: five candidates chased and ruled out on player-leg evidence — weak player sparks were a probe artifact (kart off course on sand at v 1.29, driftT 0; #9925/#9952 stay settled); pale plateau strokes are rayAt-named run-off wall crests (plateau rides wallTop-0.25, the #530/#502 berm law); the early defend tell is the #11630 steady band behind the round-27 GO-flash gate; shadow-side slabs are the #9144/#8624 settled family with zero frames this round; the phone stick-until-touch is the shared VirtualControls shell pad (D-pad up is the gas). Disproof record in the README Honest-gaps; picker rotates.",
     "issues": [
       "#10747",
       "#10895",
@@ -232,7 +232,8 @@
       "#11520",
       "#11630",
       "#11654",
-      "#11903"
+      "#11903",
+      "#11937"
     ]
   },
   "ArmorOptional": {
