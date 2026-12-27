@@ -391,6 +391,51 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #36, #11798, slot a, 2026-12-27): found: 1
+
+Played the input legs this time instead of the frames: cold-load attract,
+real-key start, then the keyboard end to end with real keys (Tab, arrows,
+Space, Enter, Escape — nothing synthetic) and the phone panel leg with real
+touchscreen taps on the dial buttons. Arrival frames re-read at seven nodes
+on desktop (1280×720) and two on phone (390×844), the red-book panel beside
+the cabin; every Chrome page watched for pageerrors — zero on all of them.
+Ruled out on this leg, not gaps: the art bar (library wood at plank scale,
+the cabin's three light pools, the book panel's ink — all at the docs/ART.md
+line, round 34's tiling law holding); phone dial touch (real taps advance
+the dials, 0→1→1→1 across the three buttons — #10011's z-50 card holding);
+and the books themselves (no controls by design — the brothers' voice panels
+are read-only, pages come home as flags, so "close only" is the whole law
+there). The keyboard leg was not empty-handed: gap 1.
+
+1. **A keyboard-only player could open every panel but operate none of them.**
+     With a panel open the window's key handler took Space, Enter and Escape
+     all as "close" and dropped every other key — so Tab could focus a dial
+     button (native focus order works), but Space closed the card instead of
+     pressing it, and the arrows did nothing at all. Measured with real keys:
+     Tab → focus lands on a dial; Space → `panelOpen: null`, dial still
+     0-0-0; four arrow presses → no change. The safe, sphere, star, wheel,
+     switches, gears, markers and soundbook panels were all pointer-only, and
+     the safe gates the blue cover — the stoneship route and the white-page
+     win — so a player with no mouse could not finish the game. The legend
+     makes this worse than a missing feature: the registry teaches keys as the
+     primary interface ("◀ ▶ turn · ▲ / W step · SPACE use") and the panels'
+     own footers say "A / Enter closes", so the player has no signal that the
+     dials belong to a mouse. **SHIPPED (#11798, scout round 36, slot a)**:
+     with a card open, arrows walk its buttons (wrapping, first press takes
+     the nearest end), Space/Enter presses the focused one — the handler
+     returns early when a control inside the card holds focus, so native
+     button activation runs — and Escape, or Space/Enter with nothing focused
+     inside, still closes exactly as before. The books carry no controls and
+     keep the old law; the pointer paths (tap a dial, tap the scrim) are
+     untouched and the desktop mouse experience is pixel-identical. The
+     registry's controls line now names the walk. Verified: a new keyboard leg
+     in `mysttapcheck` (panel opens for a keyboard-only player, ArrowRight
+     walks the dials, SPACE presses the focused dial with the card staying
+     open, Enter presses the next, Escape closes even with a control focused)
+     — 47/47; a real-key end-to-end safe drive (arrows → SPACE → arrows →
+     Enter → Escape, dial 1-0-1, zero pageerrors); `mystcheck` 1264/0 — state
+     level untouched; `mystviewcheck` 132/132; build clean.
+
 Scout notes (SCOUT MYST rotation #34, #11573, slot a, 2026-12-26): found: 1
 
 Played as a player on desktop (1280×720, real keys, real mouse) and phone

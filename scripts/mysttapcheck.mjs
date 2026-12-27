@@ -322,6 +322,45 @@ if (dcone) {
     `enterRoom ${er}/${cells} cells (${Math.round((er / cells) * 100)}%) — before the face this read 870/1189 (73%)`)
   r.info('desktop cone tally', JSON.stringify(tally))
 }
+
+// ---- keyboard-only: a panel is operable, not just closable (#11798) --------
+// Scout round 36 measured the keyboard leg at the safe: with a panel open the
+// window handler took Space/Enter as "close" and dropped every other key, so
+// Tab could focus a dial but nothing could press it — a keyboard-only player
+// could open the safe and never turn it, and the game could not be finished
+// without a mouse. Arrows now walk the card's buttons, Space/Enter presses the
+// focused one, and Escape (or Space/Enter with nothing focused) still closes.
+await desk.evaluate(() => window.__mystTest.goto('cabin'))
+await desk.waitForTimeout(400)
+await desk.evaluate(() => window.__mystTest.click('safe'))
+await desk.waitForTimeout(400)
+const kstate = () => desk.evaluate(() => {
+  const s = window.__mystTest.state()
+  const card = document.querySelector('.myst-panel')
+  const controls = card ? Array.from(card.querySelectorAll('button')) : []
+  return { panel: s.panelOpen, dial: [...(s.safeDial || [])], at: controls.indexOf(document.activeElement) }
+})
+let k = await kstate()
+r.check('keyboard: the safe panel opens for a keyboard-only player', k.panel === 'safe', `panelOpen=${k.panel}`)
+await desk.keyboard.press('ArrowRight')
+await desk.waitForTimeout(150)
+k = await kstate()
+r.check('keyboard: ArrowRight walks the dials', k.at === 0, `activeElement is control #${k.at} of ${k.dial.length}`)
+await desk.keyboard.press(' ')
+await desk.waitForTimeout(200)
+k = await kstate()
+r.check('keyboard: SPACE presses the focused dial and the card stays open', k.panel === 'safe' && k.dial[0] === '1', `dial=${k.dial.join('')} panelOpen=${k.panel}`)
+await desk.keyboard.press('ArrowRight')
+await desk.waitForTimeout(150)
+await desk.keyboard.press('Enter')
+await desk.waitForTimeout(200)
+k = await kstate()
+r.check('keyboard: Enter presses the next dial', k.panel === 'safe' && k.dial[1] === '1', `dial=${k.dial.join('')}`)
+await desk.keyboard.press('Escape')
+await desk.waitForTimeout(200)
+k = await kstate()
+r.check('keyboard: Escape closes even with a control focused', k.panel === null, `panelOpen=${k.panel}`)
+
 await desk.close()
 
 r.exit(browser)
