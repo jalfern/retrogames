@@ -271,7 +271,12 @@ const IronRingGame = () => {
             // this seed replays the same stage, pace and jitter.
             const pin = seedFromQuery()
             const sd = (seed === undefined ? (pin != null ? (pin >>> 0) || 1 : seedCounter) : seed) >>> 0
-            stage = STAGES[sd % STAGES.length]
+            // #11731 gap 4: the ladder gives every rung its own home stage
+            // (the arcade convention — six rungs, six stages, deterministic
+            // per matchup). Offline CPU fights map the rung index; ?seed=N
+            // still pins the stage for replay law (#1473), online keeps the
+            // lobby seed, and attract cycles the whole set by seed.
+            stage = (m === 'cpu' && pin == null) ? STAGES[ladderIdx % STAGES.length] : STAGES[sd % STAGES.length]
             const d1 = BY_ID[p1Char] || ROSTER[0]
             const d2raw = BY_ID[p2Char] || ROSTER[1]
             const human2 = m !== 'cpu'
@@ -1082,7 +1087,7 @@ const IronRingGame = () => {
                     p1Char = 'kade'
                     p2Char = players >= 2 ? 'vexa' : LADDER[0]
                     mode = players >= 2 ? 'local' : 'cpu'
-                    if (mode === 'cpu') p2Char = LADDER[0]
+                    if (mode === 'cpu') { p2Char = LADDER[0]; ladderIdx = 0 } // #11731 gap 4: a reset restarts the ladder at rung 0 — its stage with it
                     startFight(seed, mode)
                     return this.state()
                 },
