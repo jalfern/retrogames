@@ -130,6 +130,15 @@ const MagicCarpetGame = () => {
     const pausedRef = useRef(false)
     const watchingRef = useRef(false)
     const overAtRef = useRef(0)
+    // #11682 polish: the play-mode toast must not lose its tail under the WATCH
+    // pill (DOM, top-right, z-50 over the canvas). The pill's box is measured in
+    // canvas space and reserved as a column on the toast line. bedLevelRef holds
+    // the score bed's bus fraction so the pause overlay can restore it.
+    const pillRef = useRef(null)
+    const pillDirtyRef = useRef(true)
+    const pillReserveRef = useRef(0)
+    const layoutRef = useRef(null)
+    const bedLevelRef = useRef(0.55)
     const setMode = useCallback((m) => { screenRef.current = m; setScreen(m) }, [])
 
     useEffect(() => {
@@ -202,8 +211,30 @@ const MagicCarpetGame = () => {
 
         const say = (m) => { toastMsg = m; toast = 150 }
 
+        // #11682: the score bed — the 1994 cabinet's orchestral signature as a
+        // slow runtime-synth modal bed. One track per world arc: three families
+        // cycle the fifteen arcs the way the renderer cycles its three PALs,
+        // each stretched to slow modal steps (deeper arcs a touch wider still),
+        // the bus rising with the vault and ducking under every cast cue.
+        // Audio-only — no rule, no render path touched.
+        const ARC_BEDS = ['sunset', 'breeze', 'star']
+        const ARC_STEPS = [0.24, 0.2, 0.16]
+        const bedStart = (lv) => {
+            const arc = Math.floor(lv / 3)
+            audioController.startMusic(ARC_BEDS[arc % 3])
+            audioController.setMusicStep(ARC_STEPS[arc % 3] * (1 + Math.min(arc, 12) * 0.02))
+            bedLevelRef.current = 0.55
+            audioController.setMusicLevel(bedLevelRef.current)
+        }
+        const bedRise = () => {
+            const prog = gs.quota > 0 ? Math.min(1, gs.bank / gs.quota) : 0
+            bedLevelRef.current = 0.55 + 0.45 * prog
+            audioController.setMusicLevel(bedLevelRef.current)
+        }
+
         const finish = (win) => {
             watchingRef.current = false; setWatching(false) // #1637 the run ends in your hands
+            audioController.stopMusic() // #11682 the bed ends with the run
             setEnd({ win, score: gs.score, deaths: gs.deaths, worlds: gs.levelClears + (win ? 1 : 0) })
             overAtRef.current = performance.now()
             setMode('over')
@@ -283,8 +314,10 @@ const MagicCarpetGame = () => {
                     audioController.playTone(784, 0.12, 'square', 0.07, 0.24)
                     audioController.playTone(1046, 0.3, 'square', 0.07, 0.36)
                     say(`WORLD RESTORED — ENTER ${e.name}`)
+                    bedStart(gs.level) // #11682 the next arc's bed, vault reset
                 } else if (e.type === 'cast') {
                     castsSeen++
+                    audioController.duckMusic(0.5, 0.22) // #11682 the bed steps aside so the spell peaks over it
                     if (e.hand === 'L') flashL = 14; else flashR = 14
                     const id = e.id
                     if (id === 'fireball') audioController.playSweep(640, 180, 0.16, 'sawtooth', 0.07)
@@ -943,7 +976,7 @@ const MagicCarpetGame = () => {
             ctx.fillStyle = '#0e1a38'
             for (let q = 1; q < 5; q++) ctx.fillRect(34 + (130 * q) / 5, y0 + 6, 1, 7)
             const seg = Math.min(5, Math.floor(fill * 5))
-            if (seg > prevSeg) { if (prevSeg >= 0) vaultFlash = 8; prevSeg = seg }
+            if (seg > prevSeg) { if (prevSeg >= 0) vaultFlash = 8; bedRise() /* #11682 the bed rises with the vault */; prevSeg = seg }
             else if (seg < prevSeg) prevSeg = seg
             if (vaultFlash > 0) {
                 ctx.globalAlpha = (vaultFlash / 8) * 0.8
@@ -1106,12 +1139,36 @@ const MagicCarpetGame = () => {
             // title screen. Countdown still drains so a stale toast never
             // flashes the first frame of play.
             if (toast > 0 && screenRef.current !== 'attract') {
+                // #11682: reserve the WATCH pill's column on the toast line. The
+                // pill is DOM over the canvas (top-right); when its box overlaps
+                // the toast's band in canvas space the line centres in what is
+                // left and shrinks to fit it, so no tail is ever eaten. 9px glyphs
+                // on a 24 baseline sit in canvas rows 15..26; the pill's box is
+                // re-measured only when the layout or the pill's visibility moved.
+                if (pillDirtyRef.current && layoutRef.current) {
+                    pillDirtyRef.current = false
+                    const L = layoutRef.current
+                    const pr = pillRef.current && pillRef.current.getBoundingClientRect()
+                    const wr = stageRef.current && stageRef.current.getBoundingClientRect()
+                    let reserve = 0
+                    if (pr && wr && pr.width) {
+                        const pTop = (pr.top - wr.top - L.ty) / L.sc
+                        const pH = pr.height / L.sc
+                        if (pTop < 27 && pTop + pH > 14) reserve = Math.max(0, W - (pr.left - wr.left - L.lx) / L.sc + 6)
+                    }
+                    pillReserveRef.current = reserve
+                }
                 const a = toast > 120 ? 1 : toast / 120
                 ctx.globalAlpha = a
                 ctx.fillStyle = '#ffe9a0'
+                const reserve = pillReserveRef.current
+                const avail = W - reserve - 8
+                let fs = 9
                 ctx.font = 'bold 9px monospace'
+                const tw = ctx.measureText(toastMsg).width
+                if (tw > avail && avail > 40) { fs = Math.max(6, Math.floor((9 * avail) / tw)); ctx.font = `bold ${fs}px monospace` }
                 ctx.textAlign = 'center'
-                ctx.fillText(toastMsg, W / 2, 24)
+                ctx.fillText(toastMsg, (W - reserve) / 2, 24)
                 ctx.textAlign = 'left'
                 ctx.globalAlpha = 1
             }
@@ -1334,6 +1391,7 @@ const MagicCarpetGame = () => {
             vaultFlash = 0; prevSeg = -1
             watchingRef.current = false; setWatching(false) // #1637 a new run starts in your hands
             setMode('play')
+            bedStart(lv) // #11682 the run's bed: this world's arc
             say(`WORLD ${lv + 1} — ${LEVELS[lv].name} · FILL THE VAULT`)
             audioController.playSweep(330, 660, 0.25, 'square', 0.07)
         }
@@ -1343,7 +1401,9 @@ const MagicCarpetGame = () => {
             if (code === 'Question') {
                 // #1764 item 1: at an open book, ? closes the book, not the world
                 if (gs.spellBook && screenRef.current === 'play') { bookClose(gs); return }
-                pausedRef.current = !pausedRef.current; setPaused(pausedRef.current); return
+                pausedRef.current = !pausedRef.current; setPaused(pausedRef.current)
+                audioController.setMusicLevel(pausedRef.current ? 0.18 : bedLevelRef.current) // #11682 the bed steps back while the book reads
+                return
             }
             // #1790: V is the glasses switch — it works on any screen, paused
             // included (nothing else claims KeyV, and a chart never needs 3D).
@@ -1381,7 +1441,7 @@ const MagicCarpetGame = () => {
                 if (e.code === 'ArrowRight' && !e.repeat) { selCur = cursorStep(selCur, 1); audioController.playTone(660, 0.06, 'square', 0.05); return }
                 startPlay(selCur); return
             }
-            if (sc === 'over') { if (performance.now() - overAtRef.current > 900) setMode('attract'); return }
+            if (sc === 'over') { if (performance.now() - overAtRef.current > 900) { audioController.stopMusic(); setMode('attract') } return }
             if (pausedRef.current || e.repeat) return
             // #1764 item 1: while the book is open the keyboard belongs to the
             // book — arrows page (wrap), digits jump, L/R arm the hands,
@@ -1443,7 +1503,7 @@ const MagicCarpetGame = () => {
                 if (hit === 'next') { selCur = cursorStep(selCur, 1); audioController.playTone(660, 0.06, 'square', 0.05); return }
                 startPlay(selCur); return
             }
-            if (sc === 'over') { if (performance.now() - overAtRef.current > 900) setMode('attract'); return }
+            if (sc === 'over') { if (performance.now() - overAtRef.current > 900) { audioController.stopMusic(); setMode('attract') } return }
             if (sc === 'play' && !pausedRef.current) {
                 // #1637 WATCH: a tap on the world means you want the carpet —
                 // hand back; that tap does NOT also cast (lode-runner rule: the
@@ -1487,6 +1547,10 @@ const MagicCarpetGame = () => {
             const sc = Math.min(r.width / W, r.height / H)
             const hw = Math.round(W * sc), hh = Math.round(H * sc)
             const lx = Math.round((r.width - hw) / 2), ty = Math.round((r.height - hh) / 2)
+            // #11682: keep the letterbox so the toast can reserve the WATCH
+            // pill's column in canvas space (measured lazily, see the HUD draw).
+            layoutRef.current = { sc, lx, ty }
+            pillDirtyRef.current = true
             canvas.style.width = `${hw}px`
             canvas.style.height = `${hh}px`
             canvas.style.left = `${lx}px`
@@ -1829,6 +1893,7 @@ const MagicCarpetGame = () => {
             glCanvas.removeEventListener('pointerdown', onPointer)
             canvas.removeEventListener('pointerdown', onPointer)
             glCanvas.removeEventListener('contextmenu', onCtx)
+            audioController.stopMusic() // #11682 the bed never outlives the component
             cancelAnimationFrame(raf)
             if (renderer) renderer.dispose()
             canvas.remove()
@@ -1836,7 +1901,14 @@ const MagicCarpetGame = () => {
         }
     }, [setMode])
 
-    const handleResume = useCallback(() => { setPaused(false); pausedRef.current = false }, [])
+    const handleResume = useCallback(() => {
+        setPaused(false); pausedRef.current = false
+        audioController.setMusicLevel(bedLevelRef.current) // #11682 the bed returns to the vault's level
+    }, [])
+
+    // #11682: the WATCH pill appears and disappears with screen+pause — whenever
+    // that happens the toast's reserved column must be re-measured.
+    useEffect(() => { pillDirtyRef.current = true }, [screen, paused])
     const play = screen === 'play'
 
     return (
@@ -1874,7 +1946,7 @@ const MagicCarpetGame = () => {
                 </div>
             )}
             {screen === 'play' && !paused && (
-                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                <div ref={pillRef} className="absolute z-50 pointer-events-auto" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <WatchButton on={watching} />
                 </div>
             )}
