@@ -224,6 +224,22 @@ players)` in the engine is the reference driver.
 - **CLOSED by #1306:** polish shipped the mid-game feel pass (amber cones +
   cast shadow, wet-cell 2-frame shimmer, diesel idle drone at a 48-tick
   cadence, per-seat radio voice formants, cents ticker + CLEAN SHIFT stamp).
+- **OPEN** (scout round 1, #12007): phone landscape (844×390) crops the whole
+  info layer off-screen — the stage canvas scales to width with no
+  `--shell-h` cap (567 px tall inside a 390 px shell, centered at y≈-89), so
+  the HUD bar (score, GOAL, timer, strikes, order cards, GATE), the radio
+  banner — solo's info channel — and the bottom strip (seat tags + the
+  SPACE/B legend) all sit outside the viewport while the yard plays. The
+  side-layout pad then floats over empty margin instead of framing a capped
+  stage. TidyBot's cap is the fix:
+  `calc((var(--shell-h) - 80px) * 512 / 344)` on the canvas width.
+- **OPEN** (scout round 1, #12007): the phone pad's A face reads FIRE — the
+  game's own verb is DIG (the registry pad declares
+  `buttons: [{ label: 'DIG', code: 'Space' }]`, the in-play legend says
+  SPACE WORK, the marquee says DIG), but `faceLayout` defaults the A label to
+  FIRE when `aLabel` is unset (#906 lineage #10371/#11418/#11738; twins
+  #11970 PICK RUSH / #11974 TIDY BOT). Pin `aLabel: 'DIG'` plus a vpadcheck
+  face pin.
 - #1390 polish shipped the machines' life: the digger boom swings through 4
   bite frames (S.diggerDig, indexed by `digSwingFrame(job.t)`), dust bursts
   over the pile cell on a dig bite; the dump truck bed raises through a 3-frame
