@@ -762,7 +762,12 @@ void main(){
                     // warm surface, a faint ember emissive so the interior still
                     // reads between glides (the vale's pale law, cave-shaped).
                     m.material.color.set(dark ? '#8a6a44' : snow ? '#a9cbe2' : '#d9eefb')
-                    m.material.emissive.set(dark ? '#241408' : snow ? '#12202b' : '#16252f')
+                    // #11996 scout round 43: the vale's water wore a near-black
+                    // emissive under the dusk light and the pond read as a flat
+                    // dark slab no crest could show; lifted a step toward the
+                    // dusk-blue the look page promises. The cave keeps its
+                    // torch-dark trough untouched (#10370's law).
+                    m.material.emissive.set(dark ? '#241408' : snow ? '#1a2c3a' : '#1e3547')
                     if (!waterTint) waterTint = '#' + m.material.color.getHexString()
                 }
                 if (ch === '~') {
@@ -825,7 +830,10 @@ void main(){
                                 // #10370: cave foam is torch-lit, not sun-lit — a
                                 // dimmer breathe on the same lap (draw() multiplies
                                 // this in; the sine window itself is unchanged).
-                                op: dark ? 0.35 : 1,
+                                // #11996 round 43: the vale's foam window dropped
+                                // to a fringe (see draw()), so the cave's dimmer
+                                // has to ride higher to stay a torch-lit lap.
+                                op: dark ? 0.8 : 1,
                                 ph: ((x * 7 + y * 13 + nx * 3 + ny * 5) % 12) / 12 * Math.PI * 2,
                                 // seeded slide speed + direction along the shore and a
                                 // slow cross-band undulation, so no two strips lap in
@@ -2020,13 +2028,22 @@ void main(){
             // the plateau shows the gradient's true gold (T.sheen) the way
             // T.glint's dashes do, and the dim phase stays a warm wash rather
             // than a grey haze. The edge fade still hides the sweep's wrap.
-            sheen.mesh.material.opacity = Math.max(0, (0.72 + 0.24 * Math.sin(waterTime * 0.47 + 1.3)) * edge)
+            // #11996 scout round 43: at 0.48-0.96 the glare was an opaque
+            // cream ellipse lying ON the dark water — a sandbar, not sun in
+            // it. The glide law is unchanged; the window is a pool of
+            // reflected light now, hot-cored but see-through.
+            sheen.mesh.material.opacity = Math.max(0, (0.30 + 0.16 * Math.sin(waterTime * 0.47 + 1.3)) * edge)
         }
         // #7754 pond pass: the foam bands breathe and the glints drift and
         // shimmer off waterTime — driven here (not in the wind pass) so the
         // motion survives ?lite=1, which returns below.
         for (const f of foamStrips) {
-            f.mesh.material.opacity = (0.55 + 0.3 * Math.sin(waterTime * 2.1 + f.ph)) * f.op
+            // #11996 scout round 43: the shore foam ran 0.25-0.85 white along
+            // EVERY wet edge and fused into an unbroken bright ring — the pond
+            // read as a framed slab, a picture of water instead of water in the
+            // vale. The lap law is unchanged (slide + undulation below); only
+            // the window dropped to a fringe that laps ON the bank.
+            f.mesh.material.opacity = (0.18 + 0.14 * Math.sin(waterTime * 2.1 + f.ph)) * f.op
             // #7862 foam-lap pass: the fringe slides along the shore on its own
             // seeded speed and direction, with a slow cross-band undulation —
             // the bank reads as water lapping, not a border blinking. Linear
@@ -2170,6 +2187,12 @@ void main(){
                 ph: waterTiles.slice(0, 8).map(w => +w.ph.toFixed(3)),
                 sheenX: sheen ? +sheen.mesh.position.x.toFixed(2) : null,
                 sheenOp: sheen ? +sheen.mesh.material.opacity.toFixed(3) : null,
+                // #11996 round 43: the live foam opacity the frame law paints
+                // (max over strips) — the gate's eye on the fringe, as sheenOp
+                // is on the glare.
+                foamOp: foamStrips.length
+                    ? +Math.max(...foamStrips.map(f => f.mesh.material.opacity)).toFixed(3)
+                    : null,
                 // #10370: the sun glints on this screen (the cave law suppresses
                 // them; the vale keeps nine) — same count foliage() reports.
                 glint: glintStrips.length,

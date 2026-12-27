@@ -2294,6 +2294,42 @@ if (!SKIP_BROWSER) {
             cok(cave.foam > 0, `the cave foam still laps, dimmed (foam=${cave.foam})`)
         }
 
+        // #11996 scout round 43: the shore foam ran 0.25-0.85 white along
+        // EVERY wet edge and fused into an unbroken bright ring — the town
+        // pond, the look page's named care element, read as a framed slab
+        // with a cream sandbar lying on the water. The lap and glide laws
+        // are untouched; the windows dropped to a lapping fringe and a
+        // see-through pool of reflected light, and the vale's water emissive
+        // lifted a step so the crests show under the dusk. water() now
+        // exposes the live foam opacity (foamOp) beside sheenOp. Proved
+        // failable: raise the foam window back to 0.55 + 0.3 and the vale
+        // foam leg goes red (restored after).
+        {
+            const valeW = async () => await page.evaluate(async () => {
+                window.__emberwoodTest.goto('ow-11')
+                await new Promise(r => setTimeout(r, 350))
+                return window.__emberwoodTest.water()
+            })
+            let maxFoam = 0, maxSheen = 0
+            for (let i = 0; i < 10; i++) {
+                const w = await valeW()
+                maxFoam = Math.max(maxFoam, w.foamOp ?? 0)
+                maxSheen = Math.max(maxSheen, w.sheenOp ?? 0)
+                await new Promise(r => setTimeout(r, 220))
+            }
+            cok(maxFoam > 0 && maxFoam <= 0.35,
+                `the vale foam laps as a fringe, not a frame (max foamOp=${maxFoam} over 10 samples)`)
+            cok(maxSheen > 0 && maxSheen <= 0.5,
+                `the vale glare is a pool of light, not an opaque blob (max sheenOp=${maxSheen} over 10 samples)`)
+            const cave = await page.evaluate(async () => {
+                window.__emberwoodTest.goto('d1-e0')
+                await new Promise(r => setTimeout(r, 350))
+                return window.__emberwoodTest.water()
+            })
+            cok(cave.foamOp > 0 && cave.foamOp <= 0.3,
+                `the cave foam keeps its torch-lit lap under the new window (foamOp=${cave.foamOp})`)
+        }
+
         // #829 crisp: full quality renders at device resolution, not the pinned
         // 480x288 CI buffer. Buffer must follow css*dpr (capped), the camera
         // aspect must match the buffer (no stretch), and MSAA must be live on

@@ -248,6 +248,43 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 
 ## Honest gaps (QA polish pass will own these)
 
+- **(scout 2026-12-27, #11996 round 43) The town pond — the look page's named
+  care element — read as a framed slab. — SHIPPED (#11996).** The shore foam ran
+  0.25-0.85 white along every wet edge and, strip after strip, fused into an
+  unbroken bright ring — a picture frame around the water; the sun sheen reached
+  ~0.95 opacity over already-dark water and lay on it as a cream sandbar; and
+  the vale's water emissive was near-black under the dusk light, so the crest
+  texture never showed. A player standing in town — the home screen — saw a
+  framed aquarium, not water in the vale. The lap and glide laws are untouched
+  (the foam still laps per strip on its seeded slide, the glare still glides);
+  the windows dropped to a lapping fringe (0.04-0.32) and a see-through pool of
+  reflected light (0.14-0.46), the cave's torch-lit foam rides higher on the
+  same window (`op` 0.35 → 0.8, #10370's law kept), and the vale/snowline water
+  emissive lifted a step toward the look page's dusk blue. `water()` now exposes
+  the live `foamOp` beside `sheenOp`; `emberwoodcheck` pins the vale fringe
+  ceiling (≤0.35 over 10 samples), the glare ceiling (≤0.5) and the cave torch
+  lap (≤0.3); proved red by raising the foam window back to `0.55 + 0.3`, then
+  restored.
+
+- **(scout 2026-12-27, #11996 round 43) The vale reads as night-olive, not the
+  look page's "dusk amber on green".** Every overworld screen shares one murk:
+  the grass desaturates to dark moss, the workbench margin goes near-black, and
+  the dusk-amber sun barely reaches the highlights — the roofs and the fence are
+  the only warm things on screen (town, shrine and fern hollow measured; the
+  snowline and cliffs legs were contaminated by a mid-survey death, so their
+  light is unjudged). The look page names dusk amber as the palette carrier and
+  the render does not deliver it. The fix is a lighting pass (sun colour and
+  intensity, ambient, tone), not per-screen tints — one PR, measured against
+  these three screens before and after.
+
+- **(scout 2026-12-27, #11996 round 43) The Cinder Wyrm's body is a
+  featureless blob beside its cared tail.** The 60-point spine tail renders as
+  a tapered plated arc (tailStats: 20 plates, taper 1.03 → 0.23, z-shingled
+  head→tip), but the body it grows from is a plain rounded rectangle with two
+  eyes — no scale cloak read, no ridge, no maw at play distance. The boss laws
+  are closed (#11908) but the boss's look is not: the Maw's armour-ball read
+  survived this scout's eyes, the Wyrm's did not.
+
 - **(scout 2026-12-27, #11699 round 40) The potion verb answered an empty
   flask with silence — the last dead button on the pad. — SHIPPED (#11699).**
   A and B answer their empty resources before the player concludes the button
@@ -2096,3 +2133,40 @@ chrome beats) and passes in isolation (the shrine text and all four posts read
 correctly); a scarf rest-breath timing flake was seen once beside it. The check
 is advisory (`MANUAL_CHECKS` — `static` never runs it), so per rule 3 it was
 rerun once and left alone; the game's own node sim gate is 283/0.
+
+## Scout notes (SCOUT EMBERWOOD rotation #43, #11996, slot c, 2026-12-27): found: 3
+
+Played as a player, zero pageerrors on every leg. Desktop 1280x720 real keys:
+attract over the live vale (the cycling line, the WATCH seat), Space into town,
+the north/east walk against the geometry, the water pair 1.4 s apart, the
+survey placements across shrine / fern hollow / dungeon entry / Maw lair / Wyrm
+lair / cliffs / clifftop / Ashfell, the pause overlay. Phone 390x844 + 844x390
+trusted CDP touch: tap-to-start, stick-ring drag walk in both orientations
+(hero (136,108) -> (218,26) portrait, -> (224,108) landscape), ACT chip sword,
+BOMB chip refusal `NO BOMBS IN THE SATCHEL` read at +150 ms and still at
++550 ms.
+
+Found 3, built 1: the town pond's framed-slab composition (the bullet above —
+the look page's named care element read as a picture frame with a sandbar on
+it). Logged, not built: the vale's dusk murk and the Wyrm's blob body (the two
+open bullets above).
+
+Ruled out by play, not filed: the WATCH pill on the playfield at full opacity —
+the hero was idle in every shot and #11608's fade contract returns the pill to
+full the moment he stops (walking ghosts it to 25%); the death overlay's
+readability ("ASH FALLS / TAP, OR PRESS A, TO RISE AGAIN"); the BOMB chip's
+silence — the first two tap reads returned null and a third probe with an
+fx-diff and an immediate msg read proved the chip alive (the nulls were
+tap-during-settle and read-timing artifacts, not a dead chip); the combat-juice
+leg — the duel hook's room carries live foes that killed the hero before the
+swing landed (the death overlay is in shot 17), a driver seat per #10671's
+state-gate law.
+
+Driver lessons for round 44: (1) a survey `goto` into a hostile room without a
+state gate kills the hero mid-survey — the death overlay dims every later shot
+and contaminates the light judgment; gate the fight legs or clear the room
+first; (2) the duel hook spawns the hero above a 1-hp cinderling in a room with
+two more foes and a bat — the swing leg dies of contact damage, not of the
+hook; (3) a chip tap read at +120 ms can land during the settle after a stick
+drag — read a refusal at +150 ms and again at +550 ms, and diff `fxStats()` to
+separate "eaten" from "silent".
