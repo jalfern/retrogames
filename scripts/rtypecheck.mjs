@@ -9169,6 +9169,75 @@ const browser = await launch()
     r.check('#8854 KeyY spends the purse through the shell — the bomb is live in the browser',
         b0 === 3 && b1.bombs === 2 && b1.blasts >= 1, `bombs ${b0} -> ${b1.bombs}, blasts=${b1.blasts}`)
 
+    // Scout round 40 (#11993): the banner rides UNDER the field. The WARNING
+    // voice used to be the last layer over the frame, painting through live
+    // sprites — a hull flying the centre band wore the banner's own letters on
+    // its canopy, and a FORCE capsule drifting there vanished behind them for
+    // the whole voice. Fly the hull into the band while the voice is up and
+    // count the banner's glyph colours INSIDE the hull box: the hull stays
+    // clean, the message reads against the sky instead. A strip left of the
+    // hull proves the voice is still up per sample, so an expired window can
+    // never pass the law vacuously.
+    await page.evaluate(() => window.__rTest.start())
+    await page.waitForTimeout(300)
+    await page.evaluate(() => window.__rTest.setup({ toDobk: true, inv: 999999 }))
+    let bannerPos = null
+    {
+        const t0 = Date.now()
+        const held = { u: false, d: false, r: false }
+        const setK = async (k, code, on) => { if (held[k] !== on) { held[k] = on; if (on) await page.keyboard.down(code); else await page.keyboard.up(code) } }
+        while (Date.now() - t0 < 2500) {
+            const p = await page.evaluate(() => window.__rTest.probe())
+            if (!p.p3) { await page.waitForTimeout(60); continue }
+            const sx = p.x - p.camX
+            await setK('r', 'ArrowRight', sx < 160)
+            await setK('u', 'ArrowUp', p.y > 106)
+            await setK('d', 'ArrowDown', p.y < 100)
+            if (sx > 140 && sx < 210 && p.y >= 100 && p.y <= 108) { bannerPos = p; break }
+            await page.waitForTimeout(50)
+        }
+        await setK('r', 'ArrowRight', false); await setK('u', 'ArrowUp', false); await setK('d', 'ArrowDown', false)
+    }
+    if (!bannerPos) {
+        r.skip('#11993 the banner-under-field law — the hull never reached the band inside the voice window', 'positioning')
+    } else {
+        let glyph = 0, hull = 0, samples = 0
+        const t1 = Date.now()
+        while (Date.now() - t1 < 2500 && samples < 6) {
+            const s = await page.evaluate(() => {
+                const cv = [...document.querySelectorAll('canvas')].find((c) => c.width === 320)
+                if (!cv) return null
+                const p = window.__rTest.probe()
+                if (!p.p3 || p.tick % 20 >= 12) return null
+                const g = cv.getContext('2d')
+                const sx = Math.round(p.x - p.camX), sy = Math.round(p.y)
+                const strip = g.getImageData(90, 100, 12, 8).data
+                let st = 0
+                for (let i = 0; i < strip.length; i += 4) {
+                    const r0 = strip[i], g0 = strip[i + 1], b0 = strip[i + 2]
+                    if ((r0 === 255 && g0 === 154 && b0 === 60) || (r0 === 124 && g0 === 64 && b0 === 16)) st++
+                }
+                if (st === 0) return null // the voice is down — this sample proves nothing
+                const d = g.getImageData(sx - 8, sy - 4, 16, 8).data
+                let gl = 0, hu = 0
+                for (let i = 0; i < d.length; i += 4) {
+                    const r0 = d[i], g0 = d[i + 1], b0 = d[i + 2]
+                    if ((r0 === 255 && g0 === 154 && b0 === 60) || (r0 === 124 && g0 === 64 && b0 === 16)) gl++
+                    if ((r0 > 200 && g0 > 200 && b0 > 200) || (r0 < 120 && g0 > 120 && b0 > 200)) hu++
+                }
+                return { gl, hu }
+            })
+            if (s && s.hu > 4) { glyph += s.gl; hull += s.hu; samples++ }
+            await page.waitForTimeout(90)
+        }
+        if (samples < 3) {
+            r.skip('#11993 the banner-under-field law — the bright-tick window closed before three clean samples', `samples=${samples}`)
+        } else {
+            r.check('#11993 the banner rides under the field — the WARNING voice paints no glyph pixel onto the hull it flies over',
+                glyph === 0, `samples=${samples} glyph=${glyph} hull=${hull}`)
+        }
+    }
+
     r.check('zero page errors across the whole leg', errs.length === 0, errs.join(' | ') || 'clean')
 }
 await browser.close()

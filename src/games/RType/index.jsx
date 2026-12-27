@@ -605,6 +605,15 @@ export default function RType() {
             drawBackground(ctx, gs.camX, gs.tick, gs.leg, gs.loop, gs.routeSky)
             ctx.save()
             ctx.translate(sxo, syo)
+            // Scout round 40 (#11993): the banner rides UNDER the field now. It
+            // used to be the last layer over the frame, so a WARNING or loop
+            // voice painted straight through live sprites — a FORCE capsule
+            // drifting the centre band vanished behind the letters for the
+            // whole banner, the one moment a player must read the field. Under
+            // the sprites the message stays legible against the dark sky and
+            // loot and threats are never eaten; the hull passing over a few
+            // glyphs for a beat is the cheaper sin.
+            if (screen !== 'attract') drawBanner(ctx, gs)
             if (gs.p1) drawP1(ctx, gs.p1, gs.camX, gs.tick)
             if (gs.p2) drawP2(ctx, gs.p2, gs.camX, gs.tick)
             if (gs.dobk) drawDobk(ctx, gs.dobk, gs.camX, gs.tick, gs.route) // #2911, #8508: the road's gate wears the wound's carapace
@@ -703,7 +712,6 @@ export default function RType() {
             if (screen === 'play' || screen === 'over') drawHud(ctx, gs)
             // #4060 the card floors the demo before the attract text lands on it
             if (screen === 'attract') { drawAttractPanel(ctx); drawAttract(ctx, Math.floor(gs.tick / 170), gs.tick) }
-            else drawBanner(ctx, gs)
             if (screen === 'continue') drawContinue(ctx, Math.floor(contT / 1000), gs.tick) // #7717
             if (screen === 'over') {
                 ctx.fillStyle = 'rgba(4,4,15,0.72)'
