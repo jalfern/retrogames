@@ -2296,29 +2296,6 @@ const PapersPleaseMinGame = () => {
                 text(stamp.action === 'detain' ? 'DETAINED' : stamp.verdict === 'approve' ? 'APPROVED' : 'DENIED', 0, 6, 24, stampCol, 'center')
                 ctx.restore()
             }
-            // #1891 THE STAMP SPEAKS — the booth quotes its case, and #2021
-            // keeps it on screen: the witness line and evidence clauses ride the
-            // stamp's ink AND outlive it, pinned (same colors, same zones — the
-            // EVID corridor of layout.js) through the read window, until the
-            // next applicant's papers land (the pin machine in doFrameSim).
-            // A miss keeps its red witness (what you missed); a correct deny
-            // prints its gold witness too (what you caught, and WHY). A clean
-            // admit has no witness — nothing pins.
-            if (insp) {
-                text(insp.witness, STAMP.x, 296, 12, insp.ok ? COL.gold : COL.red, 'center')
-                insp.evidence.forEach((ln, i) => text(ln, EVID.cx, EVID.y + i * EVID.line, EVID.size, insp.ok ? COL.gold : COL.red, 'center'))
-                // #1988 the seized neighbor's argue line, under the DENIED stamp
-                // (SEIZE carries its own offsets — see layout for the measured box).
-                if (insp.argue) text(insp.argue, SEIZE.x, SEIZE.y, SEIZE.size, COL.red, 'center')
-            }
-            // #11285 THE FRISK SPEAKS — the reveal pin from the booth's own
-            // voice: the witness where the citation rides, the evidence in the
-            // same quote. Gold for a catch (the bounty family), plain text for
-            // a clean head — the frisk was never a mistake, so never red.
-            if (searchPin) {
-                text(searchPin.witness, STAMP.x, 296, 12, searchPin.ok ? COL.gold : COL.text, 'center')
-                searchPin.evidence.forEach((ln, i) => text(ln, EVID.cx, EVID.y + i * EVID.line, EVID.size, searchPin.ok ? COL.gold : COL.text, 'center'))
-            }
             // #1966 THE DEDUCTION SLIP — the printed paper the original
             // slides under the door at end of day: pay earned, rent (on the
             // nights it is due), soup, heat, and the balance that has to keep
@@ -2379,6 +2356,34 @@ const PapersPleaseMinGame = () => {
                 if (banner.crowd) text('* TWO FAMILIAR FACES IN LINE *', CW / 2, banner.month ? 268 : 248, 13, COL.gold, 'center')
                 if (banner.coach) text('THE STATE PAYS FOR NAMES — THE PLATE', CW / 2, (banner.month ? 268 : 248) + (banner.crowd ? 20 : 0), 13, COL.gold, 'center')
                 if (homeOn) drawHome(ctx, gs.seed, gs.slip, a2, gs.slipTicks)
+            }
+            // #1891 THE STAMP SPEAKS — the booth quotes its case, and #2021
+            // keeps it on screen: the witness line and evidence clauses ride the
+            // stamp's ink AND outlive it, pinned (same colors, same zones — the
+            // EVID corridor of layout.js) through the read window, until the
+            // next applicant's papers land (the pin machine in doFrameSim).
+            // A miss keeps its red witness (what you missed); a correct deny
+            // prints its gold witness too (what you caught, and WHY). A clean
+            // admit has no witness — nothing pins.
+            // #6192 the citation rides ON TOP of the day banner: the banner is
+            // decor that coexists with the sim (washed wash + opaque home band
+            // over y150–298), and the citation is the player's feedback — a deny
+            // landing on a fresh morning must stay legible through the transition
+            // (#2133's lite seam reads it the instant the stamp lands).
+            if (insp) {
+                text(insp.witness, STAMP.x, 296, 12, insp.ok ? COL.gold : COL.red, 'center')
+                insp.evidence.forEach((ln, i) => text(ln, EVID.cx, EVID.y + i * EVID.line, EVID.size, insp.ok ? COL.gold : COL.red, 'center'))
+                // #1988 the seized neighbor's argue line, under the DENIED stamp
+                // (SEIZE carries its own offsets — see layout for the measured box).
+                if (insp.argue) text(insp.argue, SEIZE.x, SEIZE.y, SEIZE.size, COL.red, 'center')
+            }
+            // #11285 THE FRISK SPEAKS — the reveal pin from the booth's own
+            // voice: the witness where the citation rides, the evidence in the
+            // same quote. Gold for a catch (the bounty family), plain text for
+            // a clean head — the frisk was never a mistake, so never red.
+            if (searchPin) {
+                text(searchPin.witness, STAMP.x, 296, 12, searchPin.ok ? COL.gold : COL.text, 'center')
+                searchPin.evidence.forEach((ln, i) => text(ln, EVID.cx, EVID.y + i * EVID.line, EVID.size, searchPin.ok ? COL.gold : COL.text, 'center'))
             }
             // #11393 THE GAZE — the Ministry's rim: while the count is on the
             // record the stage wears a red frame and a held-breath dim, so the
