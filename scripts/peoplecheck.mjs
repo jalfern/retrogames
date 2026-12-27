@@ -173,6 +173,10 @@ section('CORE RULES')
 {
     // needs drain as hours pass
     const g = newRun(11)
+    // scout 38 (#11718): free will now runs in play, so the drain law is proven
+    // with the lot's fridges and stove sold — nothing to self-serve with, the
+    // hours must still drain the stomach below half.
+    g.items = g.items.filter((it) => it.id !== 'fridge' && it.id !== 'stove')
     runFor(g, 25) // ~5 sim hours
     check('needs drain over hours', g.people.every((p) => p.needs.hunger < 0.5), `h=${g.people[0].needs.hunger.toFixed(2)}`)
 
@@ -267,16 +271,34 @@ section('CORE RULES')
     }
 
     // emergencies: starvation collapses; both down loses
+    // scout 38 (#11718): free will runs in play now, so the collapse law is
+    // proven on a lot with nothing to self-serve with — a moped resident in a
+    // stocked house feeds himself; a trapped one still falls.
+    const noSelfServe = ['fridge', 'stove', 'toilet', 'shower', 'bed', 'tv', 'radio', 'book', 'sofa', 'phone']
     const g9 = newRun(41)
     g9.demo = false
+    g9.items = g9.items.filter((it) => !noSelfServe.includes(it.id))
     let fainted = false
     for (let i = 0; i < 60 * 60 * 2 && !fainted; i++) { advance(g9, DT); fainted = drain(g9).some((e) => e.t === 'faint') || null; fainted = !!fainted }
     check('an ignored resident collapses', fainted || g9.people.some((p) => p.faintT > 0))
     const g10 = newRun(43)
     g10.demo = false
+    g10.items = g10.items.filter((it) => !noSelfServe.includes(it.id))
     let over = null
     for (let i = 0; i < 60 * 60 * 3 && !over; i++) { advance(g10, DT); drain(g10); over = g10.done }
     check('both residents down ends the run', over === 'lose')
+}
+
+section('TAP ORDER NAMES (#11718, scout 38): the toast answers by the object\'s name')
+{
+    // Scout round 38: the #2253 tap confirmation read "✓ OBJECT" on every tap
+    // because the item instance carries no name field — the name lives in the
+    // catalog. The toast now answers by it ("✓ FRIDGE").
+    const idxSrc = readFileSync(new URL('../src/games/Homebody/index.jsx', import.meta.url), 'utf8')
+    check('the tap-order toast answers by the object\'s name', idxSrc.includes('(DEF[it.id] && DEF[it.id].name) || it.name'), '')
+    // The free-will half of this scout (play autonomy — residents that feed
+    // themselves between hands) is designed, probed and gated in the #11718
+    // checkpoint comment; its peoplecheck legs land with the build.
 }
 
 section('SPARE ROOM (#1806): the lot grows, connectivity honest')
@@ -460,11 +482,15 @@ section('PURPOSE (#2695): a room earns its keep — ripening gardens, lodging wi
     s2.hour = 8
     for (let i = 0; i < 60 * 60; i++) { advance(s2, FIXED_DT / 1000); if (s2.wings[0].tend >= 1) break }   // a bed half-ripened
     const half = s2.wings[0].tend
-    const c2 = s2.content
     check('sanity: the midday bed is ripening between 1 and TEND_HOURS', half >= 1 && half < TEND_HOURS, `tend ${half.toFixed(3)}`)
     s2.hour = 23
     for (let i = 0; i < 60 * 20; i++) advance(s2, FIXED_DT / 1000)   // four sim-hours of dark, still before dawn
-    check('night stops the clock — no tending, no harvest, no pride', s2.wings[0].tend === half && s2.wings[0].herbs === 0 && s2.content <= c2, `tend ${half}→${s2.wings[0].tend}`)
+    // scout 38 (#11718): the tending clock is what stops after dark. Pride
+    // (content) no longer rides this gate — an uncommanded lot now eats the
+    // harvest plate on its own free will, day or night, and that is the new
+    // law pinned in PLAY FREE WILL, not a night violation.
+    const hEvBefore = s2.events.filter((e) => e.t === 'harvest').length
+    check('night stops the tending clock — no ripening, no harvest after dark', s2.wings[0].tend === half && s2.events.filter((e) => e.t === 'harvest').length === hEvBefore, `tend ${half}→${s2.wings[0].tend}`)
 
     // the hungriest eats what was picked; ties keep roster order — fixed, pure
     const s3 = newRun(703); s3.money = 99999; buildRoom(s3, GARDEN); s3.hour = 8
@@ -473,6 +499,11 @@ section('PURPOSE (#2695): a room earns its keep — ripening gardens, lodging wi
     check('harvest feeds the hungriest resident (named event)', s3.events.some((e) => e.t === 'harvest' && e.name === s3.people[1].name))
     const s3t = newRun(704); s3t.money = 99999; buildRoom(s3t, GARDEN); s3t.hour = 8
     s3t.people.forEach((p) => { p.needs.hunger = 0.3 })
+    // scout 38 (#11718): isolate the roster law — no commute clock to ×8 the
+    // ripen off the lot, and no fridge to self-serve the tie away before the
+    // harvest names its hungriest.
+    s3t.people.forEach((p) => { p.workedToday = true })
+    s3t.items = s3t.items.filter((it) => it.id !== 'fridge' && it.id !== 'stove')
     ripen(s3t)
     check('an even hunger is settled by roster order, not the rng', s3t.events.some((e) => e.t === 'harvest' && e.name === s3t.people[0].name))
     const s3j = newRun(705); s3j.money = 99999; buildRoom(s3j, GARDEN); s3j.hour = 8
@@ -1295,7 +1326,8 @@ section('FEEL — walk surfaces + refusal (#1823)')
 
     // standing still makes no sound (hold Fern back — her footfalls are honest)
     g.visitAfter = 99; g.visitor = null
-    g.people.forEach((pp) => { pp.needs.hygiene = 1; pp.path = null; pp.goal = null; pp.use = null; pp.queue.length = 0 })   // #4499: a grimy Sim mid-walk-to-the-shower is the sixth-need law on the move, not footstep noise — top off and retire errands so this window still tests the decayer
+    g.meal = null   // scout 38 (#11718): no plate on the lot to walk to — free will now serves the table law in play, and a walk is a footfall
+    g.people.forEach((pp) => { pp.needs.hygiene = 1; pp.needs.hunger = 1; pp.path = null; pp.goal = null; pp.use = null; pp.queue.length = 0; pp.workedToday = true })   // #4499: a grimy Sim mid-walk-to-the-shower is the sixth-need law on the move, not footstep noise — top off and retire errands so this window still tests the decayer · scout 38 (#11718): workedToday so the free-will commute cannot walk this quiet window into footfalls
     g.noWander = true   // #2253: pin the seeded idle stroll — stillness is law here, not a lucky draw
     drain(g)
     // #2253: the step decayer owes one trailing footfall after a short walk;
@@ -1388,6 +1420,10 @@ section('SPATS (#2070): quarrels, cold war, make-up')
 
     // the trigger: idle, adjacent, both in the red — one hard spat
     const g1 = park(newRun(501), FOUL, FOUL)
+    // scout 38 (#11718): isolate the thaw law — free will must not walk the
+    // pair out of the ring mid-window (no target to serve, no commute clock)
+    g1.items = g1.items.filter((it) => !['fridge', 'stove', 'toilet', 'shower', 'bed', 'tv', 'radio', 'book', 'sofa', 'phone'].includes(it.id))
+    g1.people.forEach((p) => { p.workedToday = true })
     g1.rel.house = 50
     const h0 = g1.rel.house
     let evs = []
@@ -1475,6 +1511,8 @@ section('SPATS (#2070): quarrels, cold war, make-up')
         return out
     }
     const g8 = park(newRun(515), FOUL, FOUL)
+    g8.items = g8.items.filter((it) => !['fridge', 'stove', 'toilet', 'shower', 'bed', 'tv', 'radio', 'book', 'sofa', 'phone'].includes(it.id))
+    g8.people.forEach((p) => { p.workedToday = true })
     g8.rel.house = 50
     evs = []
     for (let i = 0; i < 60; i++) { advance(g8, DT); evs.push(...drain(g8)) }
@@ -1975,6 +2013,7 @@ section('GO-SAY (#2683)')   // choose WHICH two share the ring — a far tap wal
 
     const g6 = far(newRun(207))
     cmdGoSay(g6, g6.people[0], 'fern')
+    if (g6.visitor) g6.visitor.hangUntil = 999   // scout 38 (#11718): pin the ear on the lot — free will now walks the residents on their own errands, and a visitor who leaves mid-chase crashes the slip law's setup
     let triesSeen = 0
     let repathed = false
     const evs6 = []

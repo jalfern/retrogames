@@ -672,5 +672,13 @@
     "issues": [
       "#11710"
     ]
+  },
+  "Homebody": {
+    "last": "2026-12-27T05:20:00Z",
+    "found": 3,
+    "note": "scout round 38 (#11718, slot d): played as a player - attract dwell, desktop 1280x720 real keys + taps (move-in, walk, fridge order, G switch, C court, buy-mode shelf flip + card + place, speed dial FAST, a day walked to 18:2) and phone 390x844 trusted touch (tap-to-start, stick drag, hammer buy chip) + 844x390 landscape; zero pageerrors on every leg. Found 3: play free-will absent (idle lot faints by 18:2 while the attract bot self-serves the same seed - designed + probed + gated, checkpointed on #11718, NOT shipped: un-gating flips ~7 gates + the win-seed rephase), the tap-order toast never named the object (BUILT this PR: the toast answers by the catalog name), career rank invisible (open).",
+    "issues": [
+      "#11718"
+    ]
   }
 }
