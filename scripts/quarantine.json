@@ -6,7 +6,6 @@
     {"label": "grindcheck -- --mutate", "issue": 8234, "reason": "tourskip anchor missing after #8115 + shelfcols plant no-ops; the 65-min leg is unverifiable in the 2 h window — re-pin owed (#8234)"},
     {"label": "railmanualcheck", "issue": 7803, "reason": "dead-end census ratchet exceeded by park growth (23 > 14; the bill wants 0 and the ratchet never climbs) — linking/removing the dead rails is game content owned by the GRIND CITY squad goal; #11189 re-recorded the stream rows, the census row stays red until #7803 lands"},
     {"label": "watchcheck", "issue": 11961, "reason": "browser-tier flake family 2026-12-27: ssx attract WATCH hint, comet-drift-hd watch release, donkeykong seat sim, missilecommand watch release, rogue ×5 (913/922)"},
-    {"label": "zeldaplay", "issue": 11961, "reason": "pause overlay \"?\" leg, 20/21"},
     {"label": "papersplay", "issue": 11961, "reason": "#2133 seam quote pixels k=0.941, 179/180"},
     {"label": "lodeplay", "issue": 11961, "reason": "vault pad phone-target geometry ×4, 49/53"},
     {"label": "archeryplay", "issue": 11961, "reason": "fletching owner-tint pixel counts, 53/54"}
