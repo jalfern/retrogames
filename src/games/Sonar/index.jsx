@@ -374,19 +374,25 @@ const SonarGame = () => {
                     }
                 }
                 if (fr > 0) {                                     // the frontier itself
-                    // #5564: the front used to stroke a full-cell square on every
-                    // cell it lit — adjacent strokes left a dark seam, so the
-                    // wavefront read as a debug tileboard instead of a wave of
-                    // light. A radial glow centred in the cell overlaps its
-                    // neighbours into one continuous band that rides the front and
-                    // dies with the fresh shell. Knowledge-only: alpha rides the
-                    // mem age (fr), never truth.
-                    const gx = px + TS / 2, gy = py + TS / 2
-                    const g = ctx.createRadialGradient(gx, gy, 1, gx, gy, TS * 0.9)
-                    g.addColorStop(0, `rgba(140,230,255,${(0.5 * fr).toFixed(3)})`)
-                    g.addColorStop(1, 'rgba(140,230,255,0)')
-                    ctx.fillStyle = g
-                    ctx.fillRect(px - TS * 0.4, py - TS * 0.4, TS * 1.8, TS * 1.8)
+                    // #5564 killed the full-cell square STROKE (dark seams → debug
+                    // tileboard). #11695 (QA rung 7) kills its replacement too: the
+                    // per-cell radial glow summed adjacent TS*1.8 gradient boxes into
+                    // a soft, square-notched fog bank — the frame's brightest element
+                    // read as a lighting blob beside the hard pixel grain, against the
+                    // look page's own law (hard-edged pixel shapes, fillRect stamps,
+                    // no soft blur) and a third drawing language in one frame. The
+                    // shell is now three quantized full-cell alpha steps: a hard-edged
+                    // pixel banding contour that rides the front, seam-free (full-cell
+                    // fills touch edge to edge), and dies with the fresh shell. The
+                    // ping band's crest arc keeps the wave's edge. Knowledge-only:
+                    // every alpha rides fr (mem arrival age), never truth.
+                    const step = fr > 0.62 ? 2 : fr > 0.31 ? 1 : 0
+                    if (step > 0) {
+                        ctx.fillStyle = step === 2
+                            ? 'rgba(150,235,255,0.34)'
+                            : 'rgba(140,230,255,0.17)'
+                        ctx.fillRect(px, py, TS, TS)
+                    }
                 }
             }
             // #2367: the wavefront as a SHAPE. It expands from every live ping at
