@@ -458,6 +458,46 @@ export function paintField(ctx, W, H, pal = PAL, tb = null) {
         ctx.globalAlpha = 0.42; ctx.strokeStyle = '#000'; ctx.lineWidth = 7; ctx.lineCap = 'round';
         ctx.beginPath(); ctx.moveTo(tx0 - 2, ty + 7); ctx.lineTo(tx1 + 2, ty + 7); ctx.stroke();
         ctx.restore();
+        // #11851: the mid-band between bank and flippers was a dark void at a
+        // glance — the bank's busy row above, the slings' lit V below, nothing
+        // between. The classic answer (Williams bonus-X idiom): a row of lit
+        // inserts on a wire-form guide under the bank, each a lacquer-cut lamp
+        // under glass. Lane-anchored — the span comes from the bank's own data,
+        // so CABINET TWO's mirror and any smithed bank follow it; palette keys
+        // only, so every kit dresses the row itself. Visual only: no rule,
+        // control or difficulty reads from it.
+        const rowY = ty + 92;                       // below the magnet halo (y≤372)
+        const span = tx1 - tx0, n = 5, iw = 20, ih = 11;
+        // one long soft wash along the row — the lamps pooling on the lacquer
+        // together, the #6032 "lamps under glass" bar extended to this band
+        pool((tx0 + tx1) / 2, rowY + 4, span / 2 + 10, pal.laneRgb, 0.07);
+        ctx.save();
+        // wire-form guide: a shallow sag from the row's left end to its right,
+        // bowed toward the flippers — reads as a wire lane, not a floating row
+        ctx.globalAlpha = 0.34; ctx.strokeStyle = pal.lane; ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(tx0 + 2, rowY + 12);
+        ctx.quadraticCurveTo((tx0 + tx1) / 2, rowY + 26, tx1 - 2, rowY + 12);
+        ctx.stroke();
+        for (let i = 0; i < n; i++) {
+            const cx = tx0 + span * (i + 0.5) / n;
+            const bow = Math.sin(Math.PI * (i + 0.5) / n) * 6;   // gentle smile
+            const cy = rowY + bow;
+            // bezel: a dark lacquer cut with a thin chrome lip on its top edge
+            ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(0,0,0,0.5)';
+            ctx.beginPath(); ctx.roundRect(cx - iw / 2 - 1.5, cy - ih / 2 - 1.5, iw + 3, ih + 3, 5); ctx.fill();
+            ctx.globalAlpha = 0.4; ctx.strokeStyle = pal.chrome; ctx.lineWidth = 0.8;
+            ctx.beginPath(); ctx.moveTo(cx - iw / 2 + 2, cy - ih / 2 - 1.5); ctx.lineTo(cx + iw / 2 - 2, cy - ih / 2 - 1.5); ctx.stroke();
+            // lamp body: dim lane colour behind glass…
+            ctx.globalAlpha = 0.16; ctx.fillStyle = pal.lane;
+            ctx.beginPath(); ctx.roundRect(cx - iw / 2, cy - ih / 2, iw, ih, 4); ctx.fill();
+            // …and the lit core: a small bright lozenge + halo dot at centre
+            ctx.globalAlpha = 0.5; ctx.fillStyle = pal.lane;
+            ctx.beginPath(); ctx.ellipse(cx, cy, 5.5, 2.6, 0, 0, 7); ctx.fill();
+            ctx.globalAlpha = 0.85; ctx.fillStyle = pal.score;
+            ctx.beginPath(); ctx.arc(cx, cy, 1.4, 0, 7); ctx.fill();
+        }
+        ctx.restore();
     }
     if (tb.kicker) {
         const kx = tb.kicker.side > 0 ? 24 : W - 24;
