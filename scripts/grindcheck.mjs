@@ -344,7 +344,7 @@ if (MUTI > -1 && !MUT) {
         'ownonly', 'crosswrong', 'spawnflat',
         'selfcount', 'glslhole', 'peakself', 'basefeed', 'tiedstale', 'bornflat', 'staleradii', 'tieflat', 'strayinner', 'strayslot', 'fbblind', 'inkdead', 'swellwide',
         'steelpop', 'steelwobble', 'endpop', 'linelost', 'linewindow', 'linewire', 'seatmute',
-        'riderflat', 'ridersaveclobber', 'riderjunkaccept', 'riderunwire',
+        'riderflat', 'ridersaveclobber', 'riderjunkaccept', 'riderunwire', 'shelfdeaf', 'shelfunwire',
         'copingverbs', 'lot-link', 'quarry-link', 'quarry-link-south', 'commons-link', 'terminal-link',
         'fliquiet', 'floatquiet', 'civildrop', 'parkbedflat',
         'popbeat', 'gleanexit', 'deckrecoil', 'baildust']
@@ -30966,6 +30966,66 @@ const WORDS62 = {
         && cnt70(cabSrc70, 'data-q="rider-shelf"') === 1
         && cnt70(cabSrc70, 'RIDER_KEY') >= 2
         && !readFileSync(new URL('../src/games/GrindCity/shop.js', import.meta.url), 'utf8').includes('grindcity.rider.v1'))
+}
+
+// ── #11921 — THE SHELF READS THE RIG: the stance multiplies the gear rig, so
+// the shelf's trade line says what the trade does to YOUR rig at the moment of
+// choice. Barefoot (#3941 slice 20's floor — the stance grants no units) it
+// says GEAR FIRST, honestly; geared it reads the player's own rungs before →
+// after the stance, through applyRider — the sim's own ONE door — so the words
+// can never drift from the physics (read = commit). The helper grants nothing:
+// words over the shelf, the floor byte-exact. ──
+{
+    const rdRaw119 = readFileSync(new URL('../src/games/GrindCity/riders.js', import.meta.url), 'utf8')
+    const cabRaw119 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    let rdSrc119 = rdRaw119, cabSrc119 = cabRaw119
+    // shelfdeaf — the read stops riding the sim's door (the geared numbers
+    // freeze at the bare rungs); shelfunwire — the shelf stops reading the rig
+    // at all (the old abstract factor comes back). Each plant must die.
+    if (MUT === 'shelfdeaf') rdSrc119 = rdSrc119.replace('const eff = applyRider(rig, id)', 'const eff = rig')
+    if (MUT === 'shelfunwire') cabSrc119 = cabSrc119.replace('stanceRead(rigOf(shopV), r.id)', 'rigOf(shopV)')
+    // The driven pins run the MUTATED module when a plant fired (the slice-29
+    // data-URL pattern — a source pin alone proves nothing; riders.js imports
+    // nothing, so the source is the whole module).
+    const RD119 = rdSrc119 === rdRaw119 ? RIDERS_MOD : await import(
+        'data:text/javascript;base64,' + Buffer.from(rdSrc119).toString('base64'))
+    const cnt119 = (hay, needle) => hay.split(needle).length - 1
+    const bare119 = { pop: 0, roll: 0, save: 0, land: 0 }
+    const geared119 = { pop: 2, roll: 4, save: 0, land: 1 }
+
+    ok('#11921 the shelf reads the trade against YOUR rig — stanceRead(rig, id) says what the stance does to the player\'s own rungs, through applyRider (the sim\'s door, so the words ride the physics): BAREFOOT every trading persona says GEAR FIRST — THE TRADE PAYS NOTHING YET (the #3941 slice 20 floor, read never granted) and THE LOCAL keeps NO TRADE — THE BASELINE; GEARED the rungs climb byte-exact (flow on a 2-pop/4-roll rig: OLLIE 2 → 1.7 · SPEED 4 → 6 — the slice\'s own SPEED 2 → 3 shape on a 2-roll rig; bomber OLLIE 2 → 3.2 · SPEED 4 → 3.4; grinder SPEED 4 → 3.6 · LAND 1 → 1.5; a fatter rig climbs fatter: 4 → 3.4 / 8 → 12); a traded channel with no rungs yet says GEAR FIRST beside its name (OLLIE 2 → 1.7 · SPEED GEAR FIRST); junk is the floor (null/undefined/negative/NaN rigs read GEAR FIRST, an unknown id reads THE LOCAL\'s baseline) and the read mutates nothing; the cabinet wires it once (stanceRead(rigOf(shopV), r.id) exactly once under its own import line — #7970\'s brace pin untouched — #7970\'s applyRider( door count stays 2: the shelf read adds no third cabinet door), the abstract ×factor trade line is gone from the cabinet and NO TRADE — THE BASELINE lives in riders.js',
+        // barefoot leg — every trading persona says GEAR FIRST, the baseline keeps its line
+        RD119.RIDERS.filter((r) => r.id !== 'local')
+            .every((r) => RD119.stanceRead(bare119, r.id) === 'GEAR FIRST — THE TRADE PAYS NOTHING YET')
+        && RD119.stanceRead(bare119, 'local') === 'NO TRADE — THE BASELINE'
+        // geared leg — the rungs climb through applyRider, byte-exact
+        && RD119.stanceRead(geared119, 'flow') === 'OLLIE 2 → 1.7 · SPEED 4 → 6'
+        && RD119.stanceRead(geared119, 'bomber') === 'OLLIE 2 → 3.2 · SPEED 4 → 3.4'
+        && RD119.stanceRead(geared119, 'grinder') === 'SPEED 4 → 3.6 · LAND 1 → 1.5'
+        && RD119.stanceRead({ pop: 0, roll: 2, save: 0, land: 0 }, 'flow') === 'OLLIE GEAR FIRST · SPEED 2 → 3'
+        && RD119.stanceRead({ pop: 4, roll: 8, save: 1, land: 2 }, 'flow') === 'OLLIE 4 → 3.4 · SPEED 8 → 12'
+        // partial leg — a paid channel reads rungs, an unpaid one says GEAR FIRST
+        && RD119.stanceRead({ pop: 2, roll: 0, save: 0, land: 0 }, 'flow') === 'OLLIE 2 → 1.7 · SPEED GEAR FIRST'
+        // junk leg — the floor and the unknown id
+        && RD119.stanceRead(null, 'flow') === 'GEAR FIRST — THE TRADE PAYS NOTHING YET'
+        && RD119.stanceRead(undefined, 'bomber') === 'GEAR FIRST — THE TRADE PAYS NOTHING YET'
+        && RD119.stanceRead({ pop: -5, roll: NaN, land: 'x', save: 1 }, 'flow') === 'GEAR FIRST — THE TRADE PAYS NOTHING YET'
+        && RD119.stanceRead(geared119, 'nobody') === 'NO TRADE — THE BASELINE'
+        // the floor holds — the words granted nothing: a bare rig's applyRider
+        // is still zero under every persona, and the read mutated no rig
+        && RD119.RIDER_IDS.every((id) => {
+            const r = RD119.applyRider(bare119, id)
+            return r.pop === 0 && r.roll === 0 && r.land === 0 && r.save === 0
+        })
+        && (() => { const g = { pop: 2, roll: 4, save: 0, land: 1 }; RD119.stanceRead(g, 'flow'); return g.pop === 2 && g.roll === 4 && g.land === 1 })()
+        // the cabinet wiring — one call, own-line import, #7970's doors untouched
+        && cnt119(cabSrc119, 'stanceRead(rigOf(shopV), r.id)') === 1
+        && cnt119(cabSrc119, "import { stanceRead } from './riders.js'") === 1
+        && cnt119(cabSrc119, 'applyRider(') === 2
+        // the abstract factor line is gone from the cabinet; the baseline
+        // wording lives in riders.js now
+        && !cabSrc119.includes('×${r.k[k]}')
+        && cnt119(rdSrc119, 'NO TRADE — THE BASELINE') === 1)
 }
 
 // ── THE PIVOT's sig (#8097) — a rider whose difference is a verb: the manual
