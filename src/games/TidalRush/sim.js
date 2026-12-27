@@ -318,7 +318,9 @@ export const BUMP_EP_SINK = 1.5 // m/s — max sink ONE hull pays per contact ep
 // travel, so a glancing hit skips off and a head-on one is turned along the
 // shore the way water leaves a headland. Zero rng; the position clamp (and
 // with it "the bay is bounded") is untouched.
-export const WALL_GRIND = 0.10  // per tick: share of speed the bank scrubs at full head-on
+export const WALL_GRIND = 6.0   // per SECOND: share of speed the bank scrubs at full head-on (0.10/tick at the 60 Hz tick)
+export const BANK_FLOOR = 6.0   // #11774 scout r27: the throttle floor along the bank (m/s) — grind may slow a
+                                // banked hull, but gas held never sinks it to a stuck ski below this
 export const SKIM_RATE = 3.0    // rad/s the heading rolls toward the shore tangent at full head-on
 const BOOST_DRAIN = 0.30      // meter per second while sprinting
 const GATE_R = 9.0            // judgement radius around a buoy
@@ -1463,7 +1465,18 @@ function stepCraft(gs, c, pad) {
         const fx = Math.sin(c.heading), fz = Math.cos(c.heading)
         const into = fx * nx + fz * nz          // >0: the nose still points into the bank
         if (into > 0) {
-            c.speed *= 1 - WALL_GRIND * into
+            // #11774 scout r27: the grind is a RATE, not a per-tick factor — the
+            // same scrub at the 60 Hz tick, honest if DT ever moves. And the
+            // throttle floor: a hull pressed into the bank with gas held grinds
+            // down to BANK_FLOOR and no lower — a grinding hull, never a stuck
+            // ski (measured pre-fix: 1.4-4.9 m/s crawls under full throttle on
+            // both desktop keys and the phone stick). Coasting still pays the
+            // whole scrub: the floor is the engine's authority, not a wall.
+            c.speed *= Math.max(0, 1 - WALL_GRIND * into * DT)
+            // Floor keys the player's raw finger (pad), not post-penalty-cap
+            // throttle: a graze penalty (cap 0.35) must not switch off the one
+            // protection against the stuck ski.
+            if (pad.throttle > 0.5 && c.speed < BANK_FLOOR) c.speed = BANK_FLOOR
             // ellipse tangent at the contact, signed toward the current travel
             let tx = nz, tz = -nx
             if (fx * tx + fz * tz < 0) { tx = -tx; tz = -tz }

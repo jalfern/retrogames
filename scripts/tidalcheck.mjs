@@ -360,7 +360,7 @@ if (MUT) {
         wakegrain: { file: 'src/games/TidalRush/index.jsx', from: 'w.mat.uniforms.uGrain.value = LITE ? 0 : 1', to: 'w.mat.uniforms.uGrain.value = 1', note: 'LITE gate dead — CI rides the fragment grain pass again (#6168)' },
         wakerideglow: { file: 'src/games/TidalRush/art.js', from: 'const dy = ride - 0.02', to: 'const dy = ride + 0.02', note: 'the haze ribbon rides above the crests instead of under them (#6168)' },
         // rung 11 (#6168): the bank stops scrubbing — a headland you race through at full gas.
-        wallgrind0: { file: 'src/games/TidalRush/sim.js', from: 'export const WALL_GRIND = 0.10', to: 'export const WALL_GRIND = 0', note: 'headland scrub zeroed — the bank is glass' },
+        wallgrind0: { file: 'src/games/TidalRush/sim.js', from: 'export const WALL_GRIND = 6.0', to: 'export const WALL_GRIND = 0', note: 'headland scrub zeroed — the bank is glass' },
         // rung 11 (#6168): the nose never rolls along the shore — the anchor law returns.
         wallrate0: { file: 'src/games/TidalRush/sim.js', from: 'export const SKIM_RATE = 3.0', to: 'export const SKIM_RATE = 0', note: 'skim roll dead — head-on grind anchors again' },
         // rung 12 (#6168): the rim returns — the side is read at first contact
@@ -520,7 +520,7 @@ const { makeGame, step, autoPad, attractPad, stateOf, stateHash, fieldRows, rank
     FLIP_BAND, timeToWater, discHoldCommit, landingDiscipline, DISC_GAS, DISC_SETTLE_T,
     G, DT, LEAN_MAX, SLOPE_COUPLE, SCRUB, SINK_GAIN, SINK_DECAY, RX, RZ,
     buildCourse, coursePreview, GATE_JITTER, N_GATES, buildStuntRings, RING_PAY, RING_R,
-    WALL_GRIND, SKIM_RATE, SQ_EASE_R, SQ_EASE_V, SQ_EASE_F,
+    WALL_GRIND, BANK_FLOOR, SKIM_RATE, SQ_EASE_R, SQ_EASE_V, SQ_EASE_F,
     STAGE_R0, STAGE_R1, STAGE_UP, STAGE_X,
     DRIFT_W, DRIFT_R, DRIFT_K, DRIFT_B, CONV_R0, CONV_R1, CONV_K, CONV_B, JUMP_TH, JUMP_T, TT_COURSES,
     V_MAX, V_BOOST, V_THRUST, TOW_R, TOW_LAT, TOW_K, TOW_CAP, PAD_PAY, PAD_CD,
@@ -4693,10 +4693,37 @@ console.log('\n24. the hull reflection (rung 9)')
     {
         const simSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/sim.js'), 'utf8')
         ok('rung 11: scrub and roll both scale with the head-on component; the flat anchor is gone',
-            simSrc.includes('c.speed *= 1 - WALL_GRIND * into')
+            simSrc.includes('c.speed *= Math.max(0, 1 - WALL_GRIND * into * DT)')
             && simSrc.includes('SKIM_RATE * into * DT')
             && !simSrc.includes('c.speed *= 0.90'),
             'WALL_GRIND/SKIM_RATE are the whole law — nothing scrubs a glancing hit to a stop')
+    }
+
+    // F. #11774 scout r27: the throttle floor along the bank. Gas held at the
+    // shore grinds to the floor and no lower (old law: 1.4-4.9 m/s crawls under
+    // full throttle, a stuck ski); coasting at the bank still pays the whole
+    // scrub — the floor is the engine's authority, not a wall.
+    {
+        const { gs, c } = atBank(7)
+        c.x = 0; c.z = RZ + 26 + 0.4; c.heading = 0; c.speed = 17   // planted on the rim, nose out
+        let vFloor = 99
+        for (let i = 0; i < 60 * 3; i++) {
+            step(gs, GAS)
+            if (i > 30) vFloor = Math.min(vFloor, c.speed)
+        }
+        ok('scout r27: gas held at the bank grinds to the floor, never below it',
+            vFloor >= BANK_FLOOR - 0.01 && vFloor <= BANK_FLOOR + 0.5,
+            `vFloor=${vFloor.toFixed(2)} floor=${BANK_FLOOR}`)
+        const coast = { throttle: 0, steer: 0, brake: false, a: false, b: false }
+        const cb = atBank(8)                       // fresh instance, planted on the rim
+        cb.c.x = 0; cb.c.z = RZ + 26 + 0.4; cb.c.heading = 0; cb.c.speed = 17
+        let vCoast = 99
+        for (let i = 0; i < 60; i++) {
+            step(cb.gs, coast)
+            vCoast = Math.min(vCoast, cb.c.speed)
+        }
+        ok('scout r27: coasting at the bank still pays — the floor is gas-only',
+            vCoast < BANK_FLOOR - 0.5, `vCoast=${vCoast.toFixed(2)} floor=${BANK_FLOOR}`)
     }
 }
 
