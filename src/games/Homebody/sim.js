@@ -2171,7 +2171,11 @@ function autonomous(s, p) {
         if (opts.length) {
             const t = opts[Math.floor(s.rng() * opts.length)]
             const path = bfsPath(s, { r: p.r, c: p.c }, [t])
-            if (path) p.path = path
+            // #11779: the amble stamps its own will — #2470's law says an AI
+            // wander is always preemptible, and the commitment cut above keys on
+            // the owner; a stale 'human' from a finished player order must not
+            // smuggle a stroll past either law.
+            if (path) { p.path = path; p.owner = 'ai' }
         }
     }
 }
@@ -3806,6 +3810,23 @@ export function advance(s, dt) {
         // in-hand uses are never interrupted; walkAlong already asks walkable.
         if (s.demo && !p.use && p.goal && p.goal.kind === 'chat' && (p.needs.hunger <= 0.15 || p.needs.energy <= 0.15 || p.needs.bladder <= 0.15)) {
             p.path = null; p.goal = null
+        }
+
+        // #11779 item 2: the commitment cuts the stroll. The Sims keeps work a
+        // SCHEDULED commitment — the sim leaves when the shift starts, whatever
+        // idle amble it was mid-way through. Here a 7:59 wander roll could set a
+        // long detour path (seed 11: a ±2-cell target, 19 cells around the
+        // walls) and the walk-branch `continue` starved autonomous() of its work
+        // branch for the whole stroll — Otto left at ~h10, work-go at h11.27,
+        // two sim-hours of the commute window eaten. So when the window opens on
+        // a roster day, an idle wander already in flight yields: its path is cut
+        // and autonomous re-paths to the mailbox the same tick. The hand still
+        // outranks everything (#2470): a player-ordered walk (owner 'human') and
+        // every goal-driven errand (needs, meal, chat, room, gosay, queue) are
+        // never cut — only the ownerless free-will amble is.
+        if (!p.workedToday && !p.working && s.day % 2 === p.worksOn && s.hour >= WORK_START && s.hour < WORK_END - 1
+            && p.path && p.path.length && !p.goal && !p.use && p.owner !== 'human') {
+            p.path = null
         }
 
         // executing an interaction

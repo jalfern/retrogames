@@ -195,12 +195,18 @@ section('BOOT')
 section('CORE RULES')
 {
     // needs drain as hours pass
+    // #11779 rebaseline: the commute law made Otto leave on time, and the x8
+    // work clock (startWork's fastT) now carries the window further — at 25 s
+    // the world reads h18.9 with Otto's shift decay paused behind him (0.52)
+    // while Mira, home all window, is at 0.00. The drain law is unchanged:
+    // hours with nothing to self-serve still pull the stomach below half —
+    // measured over a window that covers the commute (40 s: Otto 0.22, Mira 0.00).
     const g = newRun(11)
     // scout 38 (#11718): free will now runs in play, so the drain law is proven
     // with the lot's fridges and stove sold — nothing to self-serve with, the
     // hours must still drain the stomach below half.
     g.items = g.items.filter((it) => it.id !== 'fridge' && it.id !== 'stove')
-    runFor(g, 25) // ~5 sim hours
+    runFor(g, 40) // ~8 sim hours across the commute + the x8 clock
     check('needs drain over hours', g.people.every((p) => p.needs.hunger < 0.5), `h=${g.people[0].needs.hunger.toFixed(2)}`)
 
     // point-and-command: order the fridge, hunger recovers
@@ -4294,10 +4300,16 @@ section('FIRST PASS (#2253) — grace, amber prompts, order ping')
     // the wish still lands — grace delays the hazard, it does not remove it
     const w42 = play(42)
     check('the lifetime wish still lands with grace + prompts', w42.done === 'win', `content ${w42.content} day ${w42.day}`)
-    const ign = newRun(11)
+    // #11779 rebaseline: the commute law re-phased seed 11's free-will timeline —
+    // the ignored lot now feeds itself (#11718's law: a sim feeds itself, the
+    // hand steers) and the household wins day 3 where Mira's phase-dependent d1
+    // faint used to land inside the window. The collapse law is pinned where
+    // neglect is real: the suite's own stripNeeds recipe — nothing to self-serve
+    // with — still collapses the household. Grace teaches; it never wins for you.
+    const ign = stripNeeds(newRun(11))
     let fainted = false
-    for (let i = 0; i < 60 * 60 * 4 && !fainted; i++) { advance(ign, DT); fainted = drain(ign).some((x) => x.t === 'faint') }
-    check('an ignored household still collapses — the grace teaches, it never wins the game for you', fainted)
+    for (let i = 0; i < 60 * 60 * 8 && !fainted; i++) { advance(ign, DT); fainted = drain(ign).some((x) => x.t === 'faint') }
+    check('a truly ignored household still collapses — the grace teaches, it never wins the game for you', fainted)
 
     // source pins — the wiring must not silently drop
     const fSim = readFileSync(new URL('../src/games/Homebody/sim.js', import.meta.url), 'utf8')
@@ -5704,6 +5716,51 @@ section('CAREER RANK (#11778): the ladder reads on the panel')
     check('#11778 pin: endWork promotes out loud — the bump compares before/after and pushes rankup with the NEXT shift\'s pay',
         /const rankBefore = s\.rank/.test(simSrc) && /if \(s\.rank > rankBefore\)/.test(simSrc)
         && /s\.events\.push\(\{ t: 'rankup', rank: s\.rank, pay: nextPay \}\)/.test(simSrc))
+}
+section('COMMUTE LAW (#11779): the commitment cuts the stroll')
+{
+    // seed 11 end-to-end: Otto (worksOn 1) leaves for work inside the walk
+    // window on his roster day. Pre-fix the 7:59 wander roll set a 19-cell
+    // detour and the walk-branch `continue` starved autonomous()'s work branch
+    // until the stroll ended — work-go h11.27, two sim-hours of the window
+    // eaten. The law: work-go by h9.5 (the mailbox walk is ~0.9 h).
+    const g = newRun(11)
+    let goHour = null
+    for (let i = 0; i < 60 * 60 * 3 && goHour === null; i++) {
+        advance(g, DT)
+        if (drain(g).some((e) => e.t === 'work-go' && e.name === 'Otto')) goHour = g.hour
+    }
+    check('#11779 seed 11: Otto departs by h9.5 on his roster day — the stroll no longer eats the commute window',
+        goHour !== null && goHour < 9.5, `work-go h=${goHour === null ? 'never' : goHour.toFixed(2)}`)
+
+    // the law itself, rigged: a forced wander at 7:42 is cut when the window
+    // opens on a roster day, and autonomous re-paths to the mailbox the same
+    // tick. The roll stamps its own will (#2470: an AI wander is preemptible —
+    // a stale 'human' must not smuggle a stroll past the cut or the hand).
+    const r = newRun(11)
+    const otto = r.people[0], mira = r.people[1]
+    r.hour = 7.7
+    const realRng = r.rng
+    r.rng = () => 0.002   // the p<0.006 roll fires on the first idle tick
+    advance(r, DT); drain(r)
+    check('#11779 the idle-stroll roll stamps its own will (owner ai, no goal — a pure amble)',
+        !!otto.path && !otto.goal && otto.owner === 'ai', JSON.stringify({ path: !!otto.path, goal: !!otto.goal, owner: otto.owner }))
+    r.hour = 8.05   // the window opens: day 1, Otto worksOn 1
+    advance(r, DT); drain(r)
+    check('#11779 the commitment cuts the stroll and re-paths to the mailbox the same tick',
+        !!otto.goal && otto.goal.it && otto.goal.it.id === 'mail', JSON.stringify({ path: otto.path ? otto.path.length : 0, goal: otto.goal ? otto.goal.kind : null }))
+    check('#11779 the cut is roster-scoped — Mira (worksOn 0) keeps her amble on an odd day, no mail order',
+        !(mira.goal && mira.goal.it && mira.goal.it.id === 'mail'), JSON.stringify({ goal: mira.goal ? mira.goal.kind : null, owner: mira.owner }))
+    r.rng = realRng
+
+    // the hand outranks the cut (#2470): a player-ordered walk is never cut,
+    // even with the window open on a roster day.
+    const h = newRun(11)
+    const ho = h.people[0]
+    h.hour = 8.05
+    const near = [[0, 1], [1, 0], [0, -1], [-1, 0], [0, 2], [2, 0]].map(([dr, dc]) => ({ r: ho.r + dr, c: ho.c + dc })).find((c) => walkable(h, c.r, c.c))
+    check('#11779 a player-ordered walk survives the window opening (free will never outranks the hand)',
+        !!near && cmdWalk(h, ho, near.r, near.c) && (advance(h, DT), drain(h), !!ho.path && ho.owner === 'human'), JSON.stringify({ target: near, path: ho.path ? ho.path.length : 0 }))
 }
 console.log(`\n=== peoplecheck: ${pass} pass, ${fail} fail ===`)
 
