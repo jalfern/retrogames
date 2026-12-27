@@ -983,8 +983,15 @@ const PacmanGame = () => {
                 // on a black tube (0.18/0.09 read as nothing). Stronger core and
                 // mid stop in the same phosphor family, corners still pure black:
                 // the cabinet's tube light now seats the maze at a glance.
-                fieldGlow.addColorStop(0, 'rgba(46, 46, 152, 0.32)')
-                fieldGlow.addColorStop(0.55, 'rgba(28, 28, 106, 0.17)')
+                // #11990 rung-7 pass: measured, still below perception — the
+                // inner field averaged RGB(5,5,23) against an outer ring of
+                // (2,1,6), so the tube read as void and the maze floated. The
+                // seat now carries a lit-glass plateau (core 0.55, mid 0.32 at
+                // 0.55 of the radius) in the same phosphor family: inner field
+                // measures ~RGB(9,9,34) against the outer ring's (2,2,6), walls and dots still an order of
+                // magnitude brighter, corners still pure black.
+                fieldGlow.addColorStop(0, 'rgba(60, 60, 170, 0.55)')
+                fieldGlow.addColorStop(0.55, 'rgba(36, 36, 128, 0.32)')
                 fieldGlow.addColorStop(1, 'rgba(0, 0, 0, 0)')
             }
             ctx.fillStyle = fieldGlow
