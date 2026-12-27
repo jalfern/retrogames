@@ -46,6 +46,31 @@ npm run skywardcheck -- --mutate   # proves the harness can fail
 node scripts/skywardplay.mjs       # headless Chrome: boot → play → events → zero page errors
 ```
 ## Honest gaps
+- **The phone stick steers nothing (scout round 1, #12027).** On a phone the
+  fixed stick is the only steering surface — and it is decorative: the knob
+  slides under the thumb while the plane holds its heading (measured: a full
+  left drag held 2 s of sim, heading delta 0.000 — the zone receives the
+  touch and the knob moves −56 px, the game never hears it). The fixed-stick
+  path writes its analog to the one pad only; this cabinet reads the legacy
+  padState seam the floating stick publishes and the fixed stick never did.
+  Every stick-method title that reads padState is in the same boat. The brief
+  (#3105) said stick first AND playable on an iPhone — today the phone leg
+  cannot fly.
+- **The sea ends at ±1100 m and the world becomes a void (scout round 1).**
+  Fly past the ring course's axis — or cruise any direction ~30 s — and the
+  ocean mesh runs out: no horizon, no water, a sky-coloured nothing under the
+  hull (frame proof: 1280×720 at z=1276 with the event clock still running).
+  The original's sea runs to the horizon; ours has an edge you can fly off.
+- **Miss a ring and nothing points back (scout round 1).** The course is eight
+  thin hoops over open water; the next one glows yellow but the rest are faint
+  pink circles with no ribbon, no off-screen cue, no bearing. Miss one (or the
+  last) and the player is left in empty sky with the clock running and no way
+  to re-acquire the line — the scout's straight-and-level run passed zero of
+  eight and ended lost.
+- **The sky is silent between sounds (scout round 1).** Twenty-eight titles on
+  the shelf carry an original synthesized bed; this one has engine hum, wind
+  rush, rain and banner chimes — and no music at all. Pilotwings-in-spirit
+  with no melody reads as a missing track, not as calm.
 - ~~**MOVED by #3332:** … What remains of the old bullet: no online~~ **CLOSED
   by #3429** — the room is live: `?net=host` / `?net=join&room=CODE`, up to
   4 pilots on one seeded sky, 180 s on the bell, score wins (tie on fewer
