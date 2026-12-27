@@ -337,8 +337,22 @@ void main() {
   rgrad *= rowKill;
   float ripK = 0.14 * clamp(1.0 - length(uCam - vWorld) / 150.0, 0.0, 1.0) * (1.0 - uStorm * 0.35) * swellBreak * (0.45 + 0.55 * patchK) * mix(0.55, 1.0, hotC);
   n = normalize(n + vec3(-rgrad.x, 0.0, -rgrad.y) * ripK);
+  // #11917 gap 1 — THE SHADING BREAK. The foam iso-contours break (#11905),
+  // but the diffuse lobe and the fresnel rim are pure dot-product isolines on
+  // the same plane-wave normals, so at chase distance the light/dark bands on
+  // the ridge faces still run unbroken and the swells read as striped tubes
+  // instead of rolling volumes. The wind-stretched field that dives the foam
+  // rings (cwN, read below by crestH) now drifts BOTH isolines with it: one
+  // wind field owns every break, so the shading patches land where the foam
+  // patches do. Distance-gated by bk like the crest breaker (0 inside 40 m —
+  // the near-field kicker law is untouched); intensity only — heights, the
+  // analytic gradient and the ridden table are unchanged, and no new uniform.
+  vec2 cwD = vec2(-0.867, 0.498); // WAVES[0] travel — the axis the whitecap stretch uses
+  float cwN = gNoise(vec2(dot(vWorld.xz, cwD) * 0.045 + uT * 0.055,
+                          dot(vWorld.xz, vec2(-cwD.y, cwD.x)) * 0.115 - uT * 0.035));
+  float shD = bk * (cwN - 0.5);
   vec3 v = normalize(uCam - vWorld);
-  float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
+  float fres = pow(clamp(1.0 - max(dot(n, v), 0.0) + shD * 0.30, 0.0, 1.0), 3.0);
   // #5133 — the ridden bay reads as water: flat water sits mid-jewel-tone,
   // not in the near-black deep end (the old 0.34 offset left calm water at
   // raw uDeep, and with no diffuse term below the playfield was the darkest
@@ -356,7 +370,9 @@ void main() {
   // #5133 — sunlit water: a broad diffuse lobe on the analytic normal, so
   // swells get lit and shaded faces and the sea the hull rides catches the
   // sun instead of sitting in flat albedo. Storm keeps its bruise.
-  float ndl = max(dot(n, uSun), 0.0);
+  // #11917: the same wind-field drift as the fresnel rim above — the lit/shaded
+  // terminator breaks into arcs at chase distance instead of ruling every face.
+  float ndl = max(dot(n, uSun) + shD * 0.38, 0.0);
   // #11899: the lobe's ambient floor kept shaded faces lifted, so no patch of
   // playfield held the teal; and the full-albedo ADD clipped sunlit water past
   // 1.0 in G/B, washing the near field to pale frost. Sunny now shades with a
@@ -399,7 +415,9 @@ void main() {
   // rolling volume (#11899's residual, the corduroy the #8470/#9831/#9920
   // rounds kept shrinking). Two render-only moves, both inside the distance
   // gate bk (0 inside 40 m — the near-field kicker law is untouched): (1) a
-  // wind-stretched noise (~22 m along the swell, ~9 m across) wanders the
+  // wind-stretched noise (~22 m along the swell, ~9 m across — computed above
+  // the shading terms, where #11917 shares it with the fresnel/diffuse drift)
+  // wanders the
   // iso-contour ±0.75 m — wider than the crest band's own 0.47 m — so each
   // ring locally dives under the threshold and breaks into arcs; (2) the crest foam leans
   // onto the windward face (real caps sit where the wind catches the crest,
@@ -407,9 +425,6 @@ void main() {
   // top. Intensity only — heights, the analytic gradient, the ridden table
   // and the summit protection (the 1.15–1.90 m band the kicker reads) are
   // untouched, and no new uniform.
-  vec2 cwD = vec2(-0.867, 0.498); // WAVES[0] travel — the axis the whitecap stretch uses
-  float cwN = gNoise(vec2(dot(vWorld.xz, cwD) * 0.045 + uT * 0.055,
-                          dot(vWorld.xz, vec2(-cwD.y, cwD.x)) * 0.115 - uT * 0.035));
   float crestH = vH + bk * (cwN - 0.5) * 1.5;
   // crest subsurface glow — teal-green at thin crest tops, under the foam;
   // the bruised storm sea swallows it, glitter and glow both fade with weather
