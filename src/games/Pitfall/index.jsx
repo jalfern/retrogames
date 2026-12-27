@@ -2378,25 +2378,51 @@ const PitfallGame = () => {
                 ctx.fillRect(hx - 4, hy + 4, 4, 6)
                 ctx.fillRect(hx + hw, hy + hh - 10, 4, 6)
             })
-            // Irregular canopy bottom edge — hanging leaves/vines.
-            // bgT breathes (gameTime while playing, attractTick in attract): the fringe
-            // sways with a per-column phase so the canopy reads as foliage alive in the
-            // wind, not static scenery. Draw-time only — the swingable vines are separate
-            // pendulum game objects and their hitboxes are untouched.
+            // Irregular canopy bottom edge — hanging leaf clumps, not a comb.
+            // The fringe used to be a uniform 20px-pitch valance: same-width bars at
+            // even spacing read as fabricated trim hung on a rail (#11931 critique #1).
+            // Now each clump takes its width, depth and the gap after it from a
+            // deterministic hash of its own column (sin-based, no entropy — #6502),
+            // gaps open to sky between clumps so the edge reads torn, and every third
+            // clump wears the liana's own leaf-node language (#9819 r4): a bright 10px
+            // square with a 4px dark core and a 6x4 clumped tooth, plus a darker
+            // interclump on the far side. bgT breathes (gameTime while playing,
+            // attractTick in attract): tips and nodes sway with a per-clump phase so
+            // the canopy reads as foliage alive in the wind. Draw-time only — the
+            // swingable vines are separate pendulum game objects and their hitboxes
+            // are untouched.
             const bgT = gameTime + attractTick
-            for (let cx = 0; cx < SCREEN_WIDTH; cx += 20) {
-                const hang = 8 + Math.abs(Math.sin(cx * 0.07 + roomTreeBits) * 25)
+            let cx = -4
+            let ci = 0
+            while (cx < SCREEN_WIDTH) {
+                const h1 = Math.abs(Math.sin(cx * 0.13 + roomTreeBits * 3.1))
+                const h2 = Math.abs(Math.sin(cx * 0.071 + roomTreeBits * 1.7 + 2.3))
+                const w = 8 + Math.round(h1 * 3) * 4 // clump width 8..20, stepped
+                const hang = 6 + Math.round(h2 * 4) * 7 // clump depth 6..34, stepped
                 const sway = Math.sin(bgT * 0.045 + cx * 0.31 + roomTreeBits * 1.7)
                 const shift = Math.round(sway * 2)
-                // Dark green hangings
+                // Dark green clump body
                 ctx.fillStyle = '#345C1C'
-                ctx.fillRect(cx, 128, 20, hang + 6)
-                // Clumped-leaf tooth: alternating columns hang a narrow dark point lower
-                if ((cx / 20) % 2 === 0) ctx.fillRect(cx + 7 + shift, 128 + hang + 6, 6, 4)
-                // Brighter green hangings slightly shorter, tips carried by the sway
+                ctx.fillRect(cx, 128, w, hang + 6)
+                // Brighter green face slightly shorter, tips carried by the sway
                 ctx.fillStyle = '#6C9850'
-                ctx.fillRect(cx + 2, 128, 16, hang)
-                ctx.fillRect(cx + 4 + shift, 128 + hang, 12, 3)
+                ctx.fillRect(cx + 2, 128, w - 4, hang)
+                ctx.fillRect(cx + 3 + shift, 128 + hang, w - 6, 3)
+                // Leaf node every third clump — the liana's foliage language, at the
+                // fringe tip where a stranger's eye lands first.
+                if (ci % 3 === 1) {
+                    const lx = cx + Math.round(w / 2) + shift
+                    const ly = 128 + hang + 9
+                    ctx.fillStyle = '#6C9850'
+                    ctx.fillRect(lx - 5, ly - 5, 10, 10)
+                    ctx.fillStyle = '#345C1C'
+                    ctx.fillRect(lx - 2, ly - 2, 4, 4)
+                    ctx.fillRect(lx - 3, ly + 5, 6, 4) // clumped tooth, hangs down
+                    // darker interclump on the far side of the node
+                    ctx.fillRect(lx + (shift >= 0 ? -11 : 7), ly + 1, 6, 4)
+                }
+                cx += w + Math.round(h2 * 3) * 4 // gap 0..12: sky between clumps
+                ci++
             }
             // Extra hanging vines from canopy for depth — anchored at the top,
             // bending toward a swaying tip (a hanging strand leads with its end)
