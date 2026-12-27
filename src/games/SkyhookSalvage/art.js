@@ -1321,6 +1321,11 @@ export function buildSky() {
         uFlash: { value: 0 },
         uMoonDir: { value: MOON_DIR.clone() },
         uMoonDim: { value: 0 },   // slice 7: 0..MOON_DIM_MAX — the systems' shadow on the moon
+        // #11909 gap 2: the deck clock and its wind. The drift is presentation
+        // only (the sim owns the real wind law); one direction, two speeds —
+        // the high deck and the scud band must not slide in lockstep.
+        uTime: { value: 0 },
+        uDrift: { value: new THREE.Vector2(0.034, 0.017) },
     }
     const mat = new THREE.ShaderMaterial({
         uniforms,
@@ -1340,12 +1345,48 @@ export function buildSky() {
             uniform float uFlash;
             uniform vec3 uMoonDir;
             uniform float uMoonDim;
+            uniform float uTime;
+            uniform vec2 uDrift;
             varying vec3 vDir;
 
             float hash13(vec3 p) {
                 p = fract(p * 0.1031);
                 p += dot(p, p.zyx + 31.32);
                 return fract((p.x + p.y) * p.z);
+            }
+
+            // — the deck (#11909 gap 2): cloud mass in the sky band —
+            // The chase cam tops out ~4° above horizontal, so the play frame
+            // shows only grazing rays — and a plane projected onto those rays
+            // smears: the footprint per pixel runs tens of metres horizontally
+            // against a fraction of a metre vertically (verified by debug
+            // shot: streaks and columns, never lobes). The band is painted in
+            // AZIMUTH space instead, the way skyboxes do: features sized in
+            // degrees, a bank silhouette with a lobed top edge stacking on
+            // the horizon glow, and an overhead overcast sheet with breaks
+            // above it. No projection, no aliasing, and the drift is honest
+            // wind sliding the silhouettes sideways.
+            float hash12(vec2 p) {
+                vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+                p3 += dot(p3, p3.yzx + 33.33);
+                return fract((p3.x + p3.y) * p3.z);
+            }
+            float vnoise(vec2 p) {
+                vec2 i = floor(p);
+                vec2 f = fract(p);
+                f = f * f * (3.0 - 2.0 * f);
+                return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x),
+                           mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y);
+            }
+            float fbm2(vec2 p) {
+                float s = 0.0;
+                float a = 0.55;
+                for (int i = 0; i < 4; i++) {
+                    s += a * vnoise(p);
+                    p = p * 2.17 + 19.19;
+                    a *= 0.5;
+                }
+                return s;
             }
 
             void main() {
@@ -1374,6 +1415,48 @@ export function buildSky() {
                 float disc = smoothstep(0.99940, 0.99980, md);
                 float halo = pow(mc, 220.0) * 0.55 + pow(mc, 36.0) * 0.10;
                 col += vec3(0.78, 0.85, 0.92) * (disc * 1.25 + halo) * (1.0 - uMoonDim * 0.9);
+
+                // — the deck mass (#11909 gap 2) —
+                // Two silhouettes in azimuth space: the horizon bank (a torn
+                // top edge at 2..6° elevation, stacked dark against the glow)
+                // and the overhead overcast sheet above it (breaks let the
+                // stars and the moon back through). Mixed over both so an
+                // overcast hides them; lit on the moon side and rimmed silver
+                // on the torn edge under the same moonDim law as the cell
+                // masses; the flash catches the deck from below like the real
+                // one. The drift slides the silhouettes with the wind.
+                vec3 moonN = normalize(uMoonDir);
+                float mside = dot(d, moonN) * 0.5 + 0.5;
+                float dimK = 1.0 - uMoonDim * 0.9;
+                vec3 moonC = vec3(0.78, 0.85, 0.92);
+                float wx = uDrift.x * uTime;
+                float wy = uDrift.y * uTime;
+                float az = atan(d.x, d.z);
+
+                // the bank: lobed top edge, torn interior
+                float bankTop = 0.030 + 0.080 * fbm2(vec2(az * 2.1 + wx * 2.2, 3.7));
+                float bankShape = smoothstep(bankTop, bankTop * 0.22, d.y);
+                float bankTex = fbm2(vec2(az * 4.2 + wx * 3.1, d.y * 6.0 + wy * 2.0));
+                float bankD = bankShape * (0.30 + 0.70 * smoothstep(0.32, 0.80, bankTex));
+
+                // the sheet: an overcast ceiling with breaks, fading in above
+                // the bank so the two read as one weather system
+                float sheetBrk = smoothstep(0.40, 0.80, fbm2(vec2(az * 1.15 + wx * 0.9, d.y * 2.4 + wy * 0.7)));
+                float sheetD = smoothstep(0.050, 0.150, d.y) * sheetBrk * 0.55;
+
+                float bA = bankD * 0.82;
+                float sA = sheetD;
+                // bank: a dark silhouette against the glow; sheet: a grey-blue
+                // a step above the zenith so the ceiling reads as mass
+                vec3 bankCol = vec3(0.070, 0.096, 0.122);
+                vec3 sheetCol = vec3(0.098, 0.130, 0.160);
+                col = mix(col, sheetCol * (0.72 + 0.55 * mside), sA);
+                float sFr = sA * (1.0 - sA) * 4.0;
+                col += moonC * (sFr * 0.16 * mside * mside) * dimK;
+                col = mix(col, bankCol * (0.70 + 0.60 * mside), bA);
+                float bFr = bA * (1.0 - bA) * 4.0;
+                col += moonC * (bFr * 0.26 * mside * mside) * dimK;
+                col += uFlash * vec3(0.5, 0.58, 0.68) * (bA + sA) * 0.7;
 
                 col += uFlash * vec3(0.5, 0.58, 0.68) * (0.35 + 0.65 * (1.0 - y));
                 gl_FragColor = vec4(col, 1.0);
