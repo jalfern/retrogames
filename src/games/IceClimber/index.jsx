@@ -47,6 +47,7 @@ const STAGES = [
         rock: '#3a3550', rockCap: '#cfe0ff',
         snow: '#c7d6f0', snowDeep: '#9fb2d9', crest: '#f4f9ff',
         plat: '#c9d7ef', platLip: '#7f9fd0', cutLight: '#eaf6ff',
+        moon: '#eef5ff', moonShade: '#c3d2ea',
     },
     {   // CONDOR PASS — dusk violet-rose
         sky0: '#1c0b33', sky1: '#55204f', sky2: '#a34a63',
@@ -55,6 +56,7 @@ const STAGES = [
         rock: '#45283e', rockCap: '#f0cfe0',
         snow: '#dcc3dd', snowDeep: '#b191b8', crest: '#fdeef8',
         plat: '#dcc8e2', platLip: '#a87fb8', cutLight: '#fbe9f4',
+        moon: '#ffe9f0', moonShade: '#e3bccd',
     },
     {   // THE STACK — aurora teal night
         sky0: '#041420', sky1: '#0a3a46', sky2: '#16665f',
@@ -63,6 +65,7 @@ const STAGES = [
         rock: '#2c4a44', rockCap: '#cfeee2',
         snow: '#c0e6d8', snowDeep: '#93bfb2', crest: '#eefcf5',
         plat: '#c4e4d6', platLip: '#6fb8a4', cutLight: '#e6fbf2',
+        moon: '#e6fff5', moonShade: '#bfe0d4',
     },
 ]
 // Massif shading: crest (light) -> base (deep), lerped by row. Cell-deterministic.
@@ -344,6 +347,24 @@ const IceGame = () => {
                 ctx.fillStyle = PAL.star; ctx.fillRect(x, y, 1.6, 1.6)
             }
             ctx.globalAlpha = 1
+            // #11988: the light the strata noise, shade wedges and flank tint
+            // obey finally has a source on screen — the look page's moon, upper
+            // left. Flat disc, three seeded maria in the stage's own shade tone,
+            // and a soft halo in the moon's hue fading to nothing. A sky object
+            // like the stars: drawn before the shake translate, so it rides the
+            // sky, not the camera.
+            const MX = 30, MY = 27, MR = 10
+            const halo = ctx.createRadialGradient(MX, MY, MR * 0.5, MX, MY, MR * 3.4)
+            halo.addColorStop(0, PAL.moon + '26')
+            halo.addColorStop(1, PAL.moon + '00')
+            ctx.fillStyle = halo
+            ctx.fillRect(MX - MR * 3.4, MY - MR * 3.4, MR * 6.8, MR * 6.8)
+            ctx.fillStyle = PAL.moon
+            ctx.beginPath(); ctx.arc(MX, MY, MR, 0, Math.PI * 2); ctx.fill()
+            ctx.fillStyle = PAL.moonShade
+            for (const [ox, oy, orr] of [[-0.32, -0.22, 0.3], [0.28, 0.34, 0.22], [0.42, -0.4, 0.15]]) {
+                ctx.beginPath(); ctx.arc(MX + ox * MR, MY + oy * MR, orr * MR, 0, Math.PI * 2); ctx.fill()
+            }
             ctx.save(); ctx.translate(sx, sy)
             const ridge = (pts, col) => {
                 ctx.fillStyle = col
