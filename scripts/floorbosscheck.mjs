@@ -48,6 +48,7 @@
 //   node scripts/floorbosscheck.mjs --mutate-flow      # flow paint claims two-way traffic for spurs/too-long runs, demand RED (#2622 item 3)
 //   node scripts/floorbosscheck.mjs --mutate-flowheat   # the second route on a cell stops counting — live traffic heat dies, demand RED (#2680)
 //   node scripts/floorbosscheck.mjs --mutate-duck    # carts never pull off into bays — avoidable freezes stay freezes, demand RED (#2692)
+//   node scripts/floorbosscheck.mjs --mutate-yieldcd # the duck cooldown sticks — a cart that ducked once never ducks again, demand RED (#11893)
 //   node scripts/floorbosscheck.mjs --mutate-manners # the first duck of a shift never names itself — the courtesy stays decoration, demand RED (#2700)
 //   node scripts/floorbosscheck.mjs --mutate-attract # the shop window loses its promised ducks — cold seeds come back, demand RED (#2700)
 //   node scripts/floorbosscheck.mjs --mutate-knee # the sixth law is blind — racks may stand in the swing and sever the knee net, demand RED (#2711)
@@ -117,6 +118,7 @@ const MUT_SWING = ARGS.includes('--mutate-swing')
 const MUT_FLOW = ARGS.includes('--mutate-flow')
 const MUT_FLOWHEAT = ARGS.includes('--mutate-flowheat')
 const MUT_DUCK = ARGS.includes('--mutate-duck')
+const MUT_YIELDCD = ARGS.includes('--mutate-yieldcd') // #11893: the duck cooldown sticks — the #2692 courtesy dies after the first duck
 const MUT_MANNERS = ARGS.includes('--mutate-manners') // #2700: the give-way teach never fires
 const MUT_ATTRACT = ARGS.includes('--mutate-attract') // #2700: the shop window seeds go cold again
 const MUT_KNEE = ARGS.includes('--mutate-knee') // #2711: the sixth law goes blind to the swing
@@ -136,7 +138,7 @@ const MUT_STAMP = ARGS.includes('--mutate-stamp') // #2987: the tick-stamp dies 
 const MUT_PEEK = ARGS.includes('--mutate-peek') // #2987: the press-time stamp returns — a glance that never drove the wheel poisons the take
 const MUT_RING = ARGS.includes('--mutate-ring') // #2992: a drain-applied tap rings silent — the board obeys the refusal laws but the fx ledger never names them
 const MUT_ECHO = ARGS.includes('--mutate-echo') // #2997: the solo tap rings the backlog again — a between-frame click echoes the last tick's sounds/fx line
-if (MUT_YIELD || MUT_REACH || MUT_CAP || MUT_FREIGHT || MUT_BONUS || MUT_TIERS || MUT_MILES || MUT_WEIGHT || MUT_SLOW || MUT_BANDS || MUT_LADDER || MUT_ADVANCE || MUT_BANK || MUT_RUSH || MUT_PRICE || MUT_AISLE || MUT_DUEL || MUT_LANE || MUT_CORNER || MUT_TEACH || MUT_LANE_TEACH || MUT_SWING || MUT_FLOW || MUT_FLOWHEAT || MUT_DUCK || MUT_MANNERS || MUT_ATTRACT || MUT_KNEE || MUT_KNEE_ROUTE || MUT_KNEE_TEACH || MUT_TURN || MUT_REPATH_LAND || MUT_FACE || MUT_SEED || MUT_TAIL || MUT_TAIL_LAND || MUT_COURTESY || MUT_CAREER || MUT_WHISTLE || MUT_TAPS || MUT_STAMP || MUT_PEEK || MUT_RING || MUT_ECHO) {
+if (MUT_YIELD || MUT_REACH || MUT_CAP || MUT_FREIGHT || MUT_BONUS || MUT_TIERS || MUT_MILES || MUT_WEIGHT || MUT_SLOW || MUT_BANDS || MUT_LADDER || MUT_ADVANCE || MUT_BANK || MUT_RUSH || MUT_PRICE || MUT_AISLE || MUT_DUEL || MUT_LANE || MUT_CORNER || MUT_TEACH || MUT_LANE_TEACH || MUT_SWING || MUT_FLOW || MUT_FLOWHEAT || MUT_DUCK || MUT_YIELDCD || MUT_MANNERS || MUT_ATTRACT || MUT_KNEE || MUT_KNEE_ROUTE || MUT_KNEE_TEACH || MUT_TURN || MUT_REPATH_LAND || MUT_FACE || MUT_SEED || MUT_TAIL || MUT_TAIL_LAND || MUT_COURTESY || MUT_CAREER || MUT_WHISTLE || MUT_TAPS || MUT_STAMP || MUT_PEEK || MUT_RING || MUT_ECHO) {
     const sim = new URL('../src/games/FloorBoss/sim.js', import.meta.url)
     const tgt = MUT_MANNERS || MUT_ATTRACT || MUT_WHISTLE || MUT_TAPS || MUT_STAMP || MUT_PEEK || MUT_RING || MUT_ECHO ? new URL('../src/games/FloorBoss/index.jsx', import.meta.url) // #2700: presentation laws plant in the painter; #2958: so does the take law; #2966: so does the tap-drain law; #2987: so do both stamp laws; #2992: so does the drain-ring law; #2997: so does the solo-ring law
         : MUT_CAREER ? new URL('./plaicraft-dataset.mjs', import.meta.url) // #2958: the replay seam lives in the adapter
@@ -188,6 +190,8 @@ if (MUT_YIELD || MUT_REACH || MUT_CAP || MUT_FREIGHT || MUT_BONUS || MUT_TIERS |
                                                                     ? ["if (n < LANE_LONG && open(x - 1, y) && open(x1 + 1, y)) {", 'if (true) {', 'the flow paint claims two-way traffic for dead-end spurs and ignores the length law (#2622 item 3)']
                                                                     : MUT_DUCK
                                                                     ? ['bot.wait < YIELD_WAIT', 'bot.wait < 1e9', 'carts never pull off — every bay goes unused and every avoidable freeze stays a freeze (#2692)']
+                                                                    : MUT_YIELDCD
+                                                                        ? ['if (bot.yieldCd > 0) bot.yieldCd--', 'if (false && bot.yieldCd > 0) bot.yieldCd-- // MUTANT: the cooldown sticks (#11893)', 'the duck cooldown never expires — a cart that ducked once can never duck again for the night, and the bay crush ends in a permanent bulldoze (#11893)']
                                                                     : MUT_FLOWHEAT
                                                                     ? ['counts.set(k, (counts.get(k) || 0) + 1)', 'counts.set(k, 1)', 'the second route on a cell stops counting — convergence, the heat ramp and the shared-lane read all die (#2680)']
                                                                     : MUT_MANNERS
@@ -2002,14 +2006,55 @@ console.log('— duck & pass (#2692) —')
         // 52,55(2) — first five adopted, all 5/5 wins with zero jams.
         const seeds = [1, 19, 23, 30, 32]
         let ducks = 0, jams = 0, wins = 0
+        // #11893 cooldown watch: every hold-end sets yieldCd = YIELD_CD and the
+        // law says it is a COUNTDOWN ("ticks after resuming before this cart
+        // may duck again") — each set must reach 0 within YIELD_CD+2 ticks.
+        // The stuck shape (the #11893 bug: nothing decremented it) is a
+        // violation; entries still open when the shift ends are the tail.
+        let cdSets = 0, cdExpiries = 0, cdStuck = 0, cdTail = 0
         for (const seed of seeds) {
             const g = makeGame(seed)
             const ap = createAutopilot(0)
-            while (!g.end) { step(g, [ap(g)]); jams += g.ev.filter((e) => e.type === 'jam').length }
+            const setAt = new Map() // bot id -> tick its cooldown was set (per seed: ids repeat)
+            while (!g.end) {
+                step(g, [ap(g)])
+                jams += g.ev.filter((e) => e.type === 'jam').length
+                for (const b of g.robots) {
+                    if (b.yieldCd === YIELD_CD && !setAt.has(b.id)) { setAt.set(b.id, g.tick); cdSets++ }
+                    if (setAt.has(b.id)) {
+                        if (b.yieldCd === 0) { cdExpiries++; setAt.delete(b.id) }
+                        else if (g.tick - setAt.get(b.id) > YIELD_CD + 2) { cdStuck++; setAt.delete(b.id) }
+                    }
+                }
+            }
+            cdTail += setAt.size
             ducks += g.ducks; if (g.score >= g.params.quota) wins++
         }
         ok(ducks >= 1 && jams === 0 && wins === seeds.length,
             `autopilot shifts: ${ducks} ducks, 0 jams, ${wins}/${seeds.length} wins — real traffic takes the bays and the win proof rides (#2692)`)
+        ok(cdSets > 0 && cdStuck === 0 && cdExpiries + cdTail === cdSets,
+            `every duck cooldown expires within YIELD_CD+2 ticks (${cdExpiries} expiries + ${cdTail} shift-end tails = ${cdSets} sets, ${cdStuck} stuck) — the cadence is a countdown, not a death sentence (#11893)`)
+    }
+    {
+        // #11893 the cooldown TICKS — two pins on the rig's own geometry: the
+        // shoulder query refuses a cooling cart and answers an expired one (the
+        // courtesy returns after YIELD_CD), and the real loop counts the
+        // cooldown down to 0 in YIELD_CD ticks. Before #11893 nothing
+        // decremented yieldCd, so the #2692 courtesy died per-bot after its
+        // FIRST duck of the night and the bay crush ended in a bulldoze.
+        const { g, A } = bayRig()
+        A.wait = YIELD_WAIT
+        ok(pullOff(g, A, { x: 16, y: 2 }) !== null, 'a fresh cart answers the shoulder (#2692)')
+        A.yieldCd = YIELD_CD
+        ok(pullOff(g, A, { x: 16, y: 2 }) === null, `the cooling cart refuses (yieldCd ${YIELD_CD}) — the gate binds the second duck too (#11893)`)
+        A.yieldCd = 0
+        ok(JSON.stringify(pullOff(g, A, { x: 16, y: 2 })) === '{"x":15,"y":3}', 'the expired cart answers the same shoulder again — duck & pass is a rhythm, not a one-time grace (#11893)')
+        const g2 = makeGame(7)
+        const A2 = g2.robots[0]
+        A2.yieldCd = YIELD_CD
+        let tt = 0
+        while (A2.yieldCd > 0 && tt < YIELD_CD * 3) { step(g2, [{}]); tt++ }
+        ok(A2.yieldCd === 0 && tt <= YIELD_CD + 1, `the real loop counts the cooldown down — 0 after ${tt} ticks (YIELD_CD ${YIELD_CD}), not stuck (#11893)`)
     }
     const ui = readFileSync(new URL('../src/games/FloorBoss/index.jsx', import.meta.url), 'utf8')
     ok(/paintYield\(tick\)/.test(ui) && ui.indexOf('paintRobots(tick)') < ui.indexOf('paintYield(tick)'), 'the courtesy ring paints over the cart (#2692)')
@@ -2089,13 +2134,16 @@ console.log('— the queue line (#11821) —')
     {
         // the jam law is untouched: the pair escalation still fires on two
         // stalled neighbours — and the line gives it the geometry to fire in.
-        // Both carts start ON the line's cells (cd-latched, so the courtesy
-        // duck does not scatter them); both doors are worked by synthetic carts.
+        // Both carts start ON the line's cells; the courtesy duck is latched
+        // OFF past this rig's 120-tick window (#11893: yieldCd is a real
+        // countdown now — a bare YIELD_CD latch expires at tick 24 and ducks
+        // the pair apart before the jam law can fire). Both doors are worked
+        // by synthetic carts.
         const g = makeGame(7)
         g.auto = false
         const [a, b] = g.robots
-        a.x = 15; a.y = 2; a.task = { kind: 'toArm' }; a.path = []; a.wait = 0; a.moveT = 0; a.carry = null; a.yield = null; a.yieldCd = 24
-        b.x = 16; b.y = 3; b.task = { kind: 'toArm' }; b.path = []; b.wait = 0; b.moveT = 0; b.carry = null; b.yield = null; b.yieldCd = 24
+        a.x = 15; a.y = 2; a.task = { kind: 'toArm' }; a.path = []; a.wait = 0; a.moveT = 0; a.carry = null; a.yield = null; a.yieldCd = 1e9
+        b.x = 16; b.y = 3; b.task = { kind: 'toArm' }; b.path = []; b.wait = 0; b.moveT = 0; b.carry = null; b.yield = null; b.yieldCd = 1e9
         const seat = (id, x, y, d) => ({ id, x, y, carry: null, owner: -1, task: { kind: 'toArm' }, path: [], moveT: 0, wait: 0, jam: false, pickT: 9999, broken: false, repair: 0, wear: 0, wearMax: 9999, dir: d, face: d, hist: [], stall: 0, yield: null, yieldCd: 0, ducked: 0 })
         g.robots.push(seat(90, 16, 2, 0), seat(91, 17, 1, 1)) // both doors worked — the bay is closed
         let jammed = false

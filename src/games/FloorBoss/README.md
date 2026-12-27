@@ -336,8 +336,8 @@ pad box audit while live, tap build / truck call / dpad hold, full shift won
 1274) and one landscape glance. Zero page errors on every leg. The Node side
 measured eight full autopilot shifts for breakdown and jam frequency.
 
-- **The wear strip lied about wear (scout r1, measured).** **CLOSED this
-  round:** `bot.wear` is a COUNT against `wearMax` (~260-440 cells), but
+- **The wear strip lied about wear (scout r1, measured).** **CLOSED by #11819:**
+  `bot.wear` is a COUNT against `wearMax` (~260-440 cells), but
   `paintFooter` read it as a percentage — the bands flipped amber/red at ~45/75
   counts (~15-25% wear) and the 60 px bar overran its slot past ~100 counts
   (~30%), so by mid-shift the strip stood full-red on bots nowhere near
@@ -347,7 +347,7 @@ measured eight full autopilot shifts for breakdown and jam frequency.
   75/45 percent; proof at 80%/40% wear: red at 80% of the slot, blue at 40%.
   `floorbosscheck` pins the normalization (mutant: the raw read dies the pin).
 - **On a portrait phone the whole canvas HUD is sub-4 px type (scout r1).**
-  **CLOSED this round:** the stage is width-bound — 800 game px into a 390 CSS
+  **CLOSED by #11819:** the stage is width-bound — 800 game px into a 390 CSS
   px viewport is 0.49×, so every canvas string rendered at ~4-6 CSS px:
   throughput/quota/clock, the chip prices (RACK $60 / BOT $150), the order
   cards (what an order wants and how cold it is), the wear strip, and the shift
@@ -365,7 +365,7 @@ measured eight full autopilot shifts for breakdown and jam frequency.
   still moves the cursor, desktop hidden; the mutant (activation off) dies
   three of its gates.
 - **The portrait board itself was a 0.49x strip (#11821 item 2, measured).**
-  **CLOSED this round:** the rail mirrored the NUMBERS; the FLOOR still read at
+  **CLOSED by #11821:** the rail mirrored the NUMBERS; the FLOOR still read at
   ~12.7 CSS px a tile on a phone — bots a dot, racks a ghost. The fix is a
   **portrait board camera**: on a phone-class viewport (<520 CSS px of canvas)
   the board window keeps its canvas-space frame (hazard stripes, HUD band, order
@@ -382,14 +382,14 @@ measured eight full autopilot shifts for breakdown and jam frequency.
   inverse-map names, the banked pointer stays world canvas space, camera off on
   desktop; `floorbossplay` pins camera-off at a desktop viewport.
 - **The chip prices were canvas-only on a phone (#11821 item 3).**
-  **CLOSED this round:** the rail mirrored the HUD but not the price band, so
+  **CLOSED by #11821:** the rail mirrored the HUD but not the price band, so
   what a build costs meant squinting at sub-5 px chips. The rail now carries a
   read-only price row — AUTO / RACK $60 / BOT $150, the chip strings with the
   chips' own active law (amber when armed, the chip's colour when not). The chips
   themselves stay canvas taps at their taps.js rects; the rail stays
   `pointer-events: none`. Proof: `floorbossrailcheck` — the row mirrors the chip
   strings, arms amber from a real canvas chip tap, BOT keeps its own colour.
-- **A negative till reads as "0-24" (scout r1).** **CLOSED this round:**
+- **A negative till reads as "0-24" (scout r1).** **CLOSED by #11819:**
   `String(gs.score).padStart(4, '0')` zero-fills the sign, so once spending
   outran earnings (observed at −24 on the fired sheet's own HUD) the
   THROUGHPUT number rendered `0−24`. Sign first, magnitude padded; positive
@@ -411,9 +411,13 @@ measured eight full autopilot shifts for breakdown and jam frequency.
   routing keeps the floor flowing, which is the honest state of the law — it is
   a safety valve for player-created crushes (4 bots, manual routing, late
   rungs), and the line is what makes those crushes form at the doors instead of
-  spreading across the floor. Related, reported not folded in: `yieldCd` is set at the
-  end of a yield hold but never decremented — after its first duck a cart can
-  never duck again for the night.
+  spreading across the floor. Related, reported then shipped as #11893:
+  `yieldCd` was set at the end of a yield hold but never decremented — after
+  its first duck a cart could never duck again for the night. The countdown
+  now ticks: `stepRobot` decrements it every sim tick, and `floorbosscheck`
+  pins the cadence — a cooldown-watch sweep over the duck seeds, rig pins on
+  the shoulder gate and the real loop (mutant: `--mutate-yieldcd`, the stuck
+  cooldown dies the pins).
 
 - ~~The stow arm is decorative physics~~ **CLOSED by #1872**: the servo arm
   rotates and self-stows in-reach racks when no bot is detailed to the bay
