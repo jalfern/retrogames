@@ -389,7 +389,31 @@ export function parseGaps(md) {
         // bullet the record sits. claimsClosure (sweep-only) is untouched: the
         // sweep must still SEE disproven bullets to drain tolerated lists.
         && !/\bdisproven\b/i.test(g)
-        && !/\bdo not re-(?:file|claim)\b/i.test(g))
+        && !/\bdo not re-(?:file|claim|chase)\b/i.test(g)
+        // #11965: the receipt family's ruled-out shape — the CHASED AND RULED
+        // OUT heading. CometDriftHD's round-28 receipt (slot b, 2026-12-27,
+        // SCOUT #11937 — CLOSED: "fresh player legs, found 0 … Five candidates
+        // chased, all ruled out on player-leg evidence, none filed … Do not
+        // re-chase any of the five without new evidence") and round 26's
+        // receipt (#11654 — CLOSED, the watch-seat "black slab": "Four
+        // independent repro drivers refused to reproduce it … Do not re-chase
+        // the slab without new evidence") both parsed as open gaps: the
+        // found-0 law (#10666) demands `found:` WITH the colon and the round
+        // writes `found 0`, the #11856 do-not-re-X law knows file|claim and
+        // the receipts write `re-chase`, and no law knew the heading — the
+        // receipts' own name. idle-kick answered `KICK COMET DRIFT HD 1` and
+        // the warden's tick read the phantom into slot d's never-dry prompt
+        // (2026-12-27) — a lane following it would file POLISH against
+        // ruled-out work, the #3672 failure mode. TWO bounded laws, both
+        // measured on the pair: (1) the heading at the bullet's LEAD (after
+        // an optional bold marker — the #10509 lead-scope; mid-prose the
+        // phrase is ordinary prose and survives) with a `#\d+` anchor in the
+        // 400-char head window — the #961 law stands: an unanchored heading
+        // names nothing and stays a gap, and the receipt idiom always cites
+        // its round's issue; (2) the #11856 vocabulary widens by the one
+        // measured verb `chase`. neverbudrycheck pins both laws, three
+        // boundaries and the real README.
+        && !(/^\*{0,2}CHASED AND RULED OUT\b/i.test(g.trim()) && /#\d+/.test(g.slice(0, 400))))
 }
 
 // The #9710 sweep's claim law (gapclosurecheck consumes it here so the picker

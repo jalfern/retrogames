@@ -85,7 +85,7 @@ const idleParsesDefaults = (t) => /\(\?:\\\{\[\^\}\]\*\\\}\|\\w\+\)\\s\+from/.te
 // past every 400-char head window, and the picker fired `KICK COMET DRIFT HD 1`
 // on a doubly-owned gap.
 const idleDeclinesDisproof = (t) => t.includes('\\bdisproven\\b/i.test(g)')
-    && t.includes('\\bdo not re-(?:file|claim)\\b/i.test(g)')
+    && t.includes('\\bdo not re-(?:file|claim|chase)\\b/i.test(g)')
 // #11856: the stages take a jonIssues owners channel and merge it into owners —
 // a `waiting-jon` issue owns the gap its words name until Jon answers (the
 // safe direction of #3074: ownership may only grow).
@@ -111,7 +111,7 @@ ok(idleExports(idleLib), 'lib/idle.mjs must export weakestStage + parseRegistry 
 ok(idleDeclinesFrozen(idleLib), "weakestStage's named count must decline `waiting-jon` feedback (#3074 — an unactionable item is not weakness)")
 ok(idleDeclinesPhantom(idleLib), "weakestStage's named count must decline idle-kick meta-issues (#3981 — a report about the kick naming its own game is not weakness)")
 ok(idleDeclinesQaPass(idleLib), "weakestStage's named count must decline QA work-item records (#2910 — QA's own `QA —` passes stay with QA, #6178; the decline is the work-item shape, so a complaint wearing the prefix still counts)")
-ok(idleDeclinesDisproof(idleLib), 'parseGaps must decline whole-bullet disproof / do-not-re-claim records (#11856 — the record sat 2890 chars deep in a 4042-char bullet, past every head window)')
+ok(idleDeclinesDisproof(idleLib), 'parseGaps must decline whole-bullet disproof / do-not-re-X records (#11856 — the record sat 2890 chars deep in a 4042-char bullet, past every head window; #11965 widens the verb vocabulary to file|claim|chase — the ruled-out receipts write "Do not re-chase")')
 ok(idleTakesJonOwners(idleLib), 'the stages must take the jonIssues owners channel and merge it into owners (#11856 — a waiting-jon issue owns the gap its words name until Jon answers)')
 ok(wardenNeverAsks(warden), 'warden.sh files a question — the warden never asks; only sessions ask, via jonq')
 ok(wardenNeverDryRung(warden), 'warden 4b must name the never-dry kick (#1571)')
@@ -954,6 +954,50 @@ ok(weakestStage({ games: [
     ok(!parseGaps(read('src/games/CometDriftHD/README.md')).some((g) => /phone legs render a broken frame/i.test(g)),
         '#11856: CometDriftHD\'s phone-legs bullet declines on the real README — the phantom `KICK COMET DRIFT HD 1` can never re-enter')
 }
+// ---- #11965: the ruled-out receipt — the CHASED AND RULED OUT heading --------
+// CometDriftHD's round-28 receipt (slot b, 2026-12-27, SCOUT #11937 — CLOSED)
+// heads its bullet `**CHASED AND RULED OUT (slot b 2026-12-27 — scout round
+// 28, SCOUT #11937): fresh player legs, found 0.**` and closes with "Do not
+// re-chase any of the five without new evidence"; round 26's receipt (#11654
+// — CLOSED; its own title: "the honest-gap list is empty until a scout refills
+// it") records the watch-seat "black slab" — "Four independent repro drivers
+// refused to reproduce it … Do not re-chase the slab without new evidence."
+// Both parsed as open gaps: the found-0 law (#10666) demands `found:` WITH the
+// colon and the round writes `found 0`, the #11856 do-not-re-X law knows
+// file|claim and the receipts write `re-chase`, and no law knew the heading —
+// the receipts' own name. idle-kick answered `KICK COMET DRIFT HD 1` and the
+// warden's tick read the phantom into slot d's never-dry prompt (2026-12-27)
+// — a lane following it would file POLISH against ruled-out work, the #3672
+// failure mode. Two bounded laws, both measured on the pair: the LEAD-SCOPED
+// heading (#10509 pattern) with the #961 anchor in the 400-char head window,
+// and the #11856 vocabulary widened by the one measured verb `chase`.
+{
+    ok(parseGaps('## Honest gaps\n- **CHASED AND RULED OUT (#1234, scout round 29): the watch-seat slab.** Four repro drivers refused to reproduce it; the gantry cannot render near-black — the verdict stands.\n').length === 0,
+        '#11965 law A: the LEAD-SCOPED heading declines on its own — no do-not-re-X phrase in the bullet, the heading + the #961 anchor name the receipt')
+    ok(parseGaps('## Honest gaps\n- **The slab theory.** Four drivers refused to reproduce it — do not re-chase without a census-named occluder.\n').length === 0,
+        '#11965 law B: `do not re-chase` declines on its own — no heading in the bullet, the widened #11856 vocabulary names the record')
+    ok(parseGaps('## Honest gaps\n- **CHASED AND RULED OUT (slot b 2026-12-27 — scout round 28, SCOUT #11937): fresh player legs, found 0.** Played as a player on desktop and phone — zero pageerrors on every leg. Five candidates chased, all ruled out on player-leg evidence, none filed. Do not re-chase any of the five without new evidence.\n').length === 0,
+        '#11965: the measured round-28 receipt declines — `found 0` WITHOUT the colon slips #10666, so the heading law carries it; it must not phantom-kick `KICK COMET DRIFT HD 0`')
+    ok(parseGaps('## Honest gaps\n- **CHASED AND RULED OUT (#11654, studio 2026-12-26 — scout round 26): the watch-seat "black slab".** Four independent repro drivers refused to reproduce it. Do not re-chase the slab without new evidence.\n').length === 0,
+        '#11965: the measured round-26 receipt declines under both laws — the phantom `KICK COMET DRIFT HD 1` can never re-enter')
+    ok(parseGaps('## Honest gaps\n- **The blind spot is still owed.** An earlier audit CHASED AND RULED OUT the camera theory mid-prose; this bullet is the crest scan, and it stands.\n').length === 1,
+        '#11965 boundary: the phrase MID-PROSE is ordinary prose — the lead-scoping (#10509 law) keeps the real gap')
+    ok(parseGaps('## Honest gaps\n- **CHASED AND RULED OUT (scout round 29): the heading names no issue.** The bullet cites no number anywhere, so by the anchor law it stays a gap.\n').length === 1,
+        '#11965 boundary (#961 anchor law): the heading with NO `#\\d+` in the head window names nothing — it stays an open gap; the decline must not eat honest work')
+    ok(parseGaps('## Honest gaps\n- **Do not re-open the gate question — the ruling still stands.** The number is owed.\n').length === 1,
+        '#11965 boundary: `re-open` is not in the measured vocabulary (file|claim|chase) — the bullet survives; a blanket do-not-re-X law would eat honest work')
+    ok(parseGaps('## Honest gaps\n- **The crest scan on the plateau lip is still owed.** No pass has walked it on real keys.\n').length === 1,
+        '#11965 boundary: a real open gap survives — the two laws remove phantoms and nothing else')
+}
+{
+    // The phantoms on the real README. The pins assert the phantoms' ABSENCE,
+    // not a gap count — the honest list moves as rounds ship, but a declined
+    // phantom must never re-enter.
+    ok(!parseGaps(read('src/games/CometDriftHD/README.md')).some((g) => /CHASED AND RULED OUT/i.test(g)),
+        '#11965: CometDriftHD\'s two ruled-out receipts (rounds 26 + 28) decline on the real README — the phantom `KICK COMET DRIFT HD 1` can never re-enter')
+    ok(parseGaps(read('src/games/CometDriftHD/README.md')).length === 0,
+        '#11965: the honest list is EMPTY after the declines — #11654\'s own title ("the honest-gap list is empty until a scout refills it") is the measured truth. The pin moves with the state exactly as the SSX/Centipede pins do: a scout refilling the list with a REAL bullet moves this count, and nothing phantom ever re-enters.')
+}
 
 // ------------------------------------------------------ jonq pure fixtures ----
 // #8424: ask now carries a plain title and a one-sentence recommendation, so
@@ -1018,7 +1062,7 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         table: [checksTable, [(t) => aliasWired(pkg, t)]],
     }
     const mutants = [
-        ['LANES.md rung deleted', 'forge', (t) => t.replace(/\*\*NEVER RUN DRY[\s\S]*?not a question\)\./, '(rung deleted)')],
+        ['LANES.md rung deleted', 'forge', (t) => t.replace(/\*\*NEVER RUN DRY[\s\S]*?a dry queue is not a\s+question\)\./, '(rung deleted)')],
         ['rung moved before flagship stage', 'forge', (t) => t.replace('Never idle the builder (#841)', 'NEVER RUN DRY (#1571) placeholder')],
         ['old dry STOP restored', 'forge', (t) => t + "\nOnly when every flagship's every gap is owned may you STOP — say so in STATE.md and exit.\n"],
         ['why-weakest bar removed', 'forge', (t) => t.replace(/why-weakest/g, 'nice')],
@@ -1027,7 +1071,7 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['phantom-meta decline removed (#3981)', 'idleLib', (t) => t.replace("if (/idle-kick/i.test(q.title || '') || /\\bKICK\\s+[A-Z0-9]/.test(q.title || '')) return false", '')],
         ['QA work-item decline removed (#2910)', 'idleLib', (t) => t.replace(/if \(\/\^QA\\s\*\[—–-\][\s\S]*?return false/, '')],
         ['disproof whole-bullet clause removed (#11856)', 'idleLib', (t) => t.replace('\\bdisproven\\b/i.test(g)', '\\brefuted\\b/i.test(g)')],
-        ['do-not-re-claim clause removed (#11856)', 'idleLib', (t) => t.replace('\\bdo not re-(?:file|claim)\\b/i.test(g)', '\\bnevermatches\\b/i.test(g)')],
+        ['do-not-re-X clause removed (#11856/#11965)', 'idleLib', (t) => t.replace('\\bdo not re-(?:file|claim|chase)\\b/i.test(g)', '\\bnevermatches\\b/i.test(g)')],
         ['jon owners channel removed (#11856)', 'idleLib', (t) => t.replaceAll('qaIssues.concat(jonIssues)', 'qaIssues')],
         ['registry drops default imports (#3479)', 'idleLib', (t) => t.replace('(?:\\{[^}]*\\}|\\w+)', '(?:\\{[^}]*\\})')],
         ['warden files questions again', 'warden', (t) => t.replace('ACTIONS+=("questions:$N")', 'node "$REPO/scripts/jonq.mjs" ask --lane games --title t --question "queue empty, what next?" --option a --option b --default a; ACTIONS+=("questions:$N")')],
