@@ -14,6 +14,10 @@
   the perceptual threshold at play scale, so the site read as void. Light reads
   from ABOVE on the steel (lit flange edge over shadowed web over deep bottom
   flange) and from the LEFT on the ladders.
+  The ape himself is BROWN, not neon orange (#11671 pass): deeper fur base,
+  tucked chest corners, stepped angry brow, knuckle-shaded fists — the
+  original reads as brown against a night sky, and the old `#c84c0c` base
+  did not.
 - **The one thing that gets real care:** the girder stack — every 8 px segment
   is lit edge / flange body / shadowed web / shadow line / deep bottom flange
   with a bolted joint and a rivet head, so the steel reads as structure at

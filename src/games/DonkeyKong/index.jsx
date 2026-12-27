@@ -654,18 +654,22 @@ const DonkeyKongGame = () => {
 
             // #5649 art pass — DK was a flat fill: era shading gives him a 1px
             // dark outline, two-tone fur (lit crown/near flank, deep belly/far
-            // flank) and a tan chest. Every rectangle below sits on the same
-            // anchors the sim poses read (#3598 drop, #3796 grab) — geometry
-            // unchanged, only tone.
+            // flank) and a tan chest. #11671 pass — the base fur read neon
+            // orange at play scale; the ape is brown now (deeper base, less
+            // neon lit tone), the chest lost its armor-plate corners for tucked
+            // ones + a lower shadow, the brow steps down angry at the inner
+            // ends, and every fist carries a knuckle shade. Same anchors the
+            // sim poses read (#3598 drop, #3796 grab) — geometry unchanged.
             const box = (x, y, w, h, c) => {
                 ctx.fillStyle = c
                 ctx.fillRect(dkX + x * s, dkY + y * s, w * s, h * s)
             }
-            const OUT = '#401404'   // near-black outline
-            const FUR = '#c84c0c'   // ape fur (base, unchanged)
-            const FUR_L = '#e07030' // lit crown + near flank
-            const FUR_D = '#8a3208' // belly shade + far flank
-            const SKIN = '#e8a060'  // chest + fists
+            const OUT = '#38120a'    // near-black outline
+            const FUR = '#9c4a12'    // ape fur — brown, not neon orange
+            const FUR_L = '#c06a24'  // lit crown + near flank
+            const FUR_D = '#6e3008'  // belly shade + far flank
+            const SKIN = '#e09858'   // chest + fists
+            const SKIN_D = '#b87838' // chest lower shadow + knuckles
 
             // Outlined silhouette: head, torso, legs — each with a 1px halo.
             box(5, -1, 18, 12, OUT)
@@ -680,11 +684,20 @@ const DonkeyKongGame = () => {
             box(4, 8, 3, 10, FUR_L)
             box(4, 17, 20, 3, FUR_D)
             box(21, 8, 3, 9, FUR_D)
-            // Tan chest with a lit upper edge
-            box(9, 10, 10, 6, SKIN)
-            box(9, 10, 10, 1, '#f0b878')
-            // Brow
-            box(8, 2, 12, 2, '#000000')
+            // Fur strokes on the lit near flank so it is not a flat column
+            box(5, 11, 1, 2, FUR_D)
+            box(5, 15, 1, 2, FUR_D)
+            // Tan chest: corners tucked so it reads as fur-wrapped muscle,
+            // lit upper edge, shadowed lower edge (#11671)
+            box(10, 10, 8, 6, SKIN)
+            box(9, 11, 10, 4, SKIN)
+            box(10, 10, 8, 1, '#f0b070')
+            box(9, 15, 10, 1, SKIN_D)
+            // Brow — one flat bar read as sunglasses; stepped down at the
+            // inner ends for an angry set (#11671)
+            box(8, 2, 12, 1, '#000000')
+            box(11, 3, 2, 1, '#000000')
+            box(15, 3, 2, 1, '#000000')
             // Face
             box(8, 4, 12, 5, SKIN)
             // Eyes
@@ -697,12 +710,13 @@ const DonkeyKongGame = () => {
             box(14, 6, 1, 1, OUT)
             box(12, 7, 6, 1.5, '#000000')
 
-            // Arms: fur with an outlined edge, tan fists.
+            // Arms: fur with an outlined edge, tan fists with a knuckle shade.
             const arm = (x, y, w, h, fx, fy, fw, fh) => {
                 box(x - 1, y - 1, w + 2, h + 2, OUT)
                 box(fx - 1, fy - 1, fw + 2, fh + 2, OUT)
                 box(x, y, w, h, FUR)
                 box(fx, fy, fw, fh, SKIN)
+                box(fx, fy + fh - 1, fw, 1, SKIN_D)
             }
             if (gs.dkThrowing) {
                 // Throwing pose: arms forward
