@@ -162,9 +162,9 @@
     "note": "scout round 14 (SQUADSCOUT slot d): played as a player - attract with live motion, real-keys desktop runs seated onto cards 17-20, phone 390x844 trusted touch; zero page errors - found 2: the campus wore no surrounds (SHIPPED #11599, presentation-only block: quad-edge students, rim city, horizon city beyond rims and gate) and the baths sparseness re-asked (OPEN #11600)"
   },
   "SSX": {
-    "last": "2026-12-26T21:58:00Z",
-    "found": 1,
-    "note": "scout (SCOUT SSX round 32, #11631, slot a): desktop 1280x720 FULL (attract; 8-card select; warmup; heat 1 ridden to the line P2/6 37585 pts 52 tricks; pause) AND phone 390x844 (RACE chip tap, card tap, warmup + heat 1 ridden on the FULL pad with real CDP touch, box-audit of every control) AND landscape 844x390 pad shot - zero pageerrors on every leg; found 1, built 1: the FULL pad's shoulder trick chips (PUNCH/B-FLIP/F-FLIP - three of SSX's five trick verbs, registry pad slots 4/5/6) rendered 62x28/53x28/52x28 at 390x844 against 46-47px face buttons; 44px natural floor on shChip - rendered 33px portrait under the #7778 stack budget (was 28), 42px landscape, face cluster gave ~2% to the taller row; rendered-44 would need a #7778 stack-scale exemption, deliberately not taken. Struck: the first phone 0-trick ride was a driver selector bug (the FULL pad hides the stick-arm data-ssx-trick chips; its trick chips are VirtualControls extras) - fixed driver rode heat 1 clean; the two-steering-surfaces and trick-scatter scares are the declared FULL pad, every chip measured inside the bottom pad band.",
+    "last": "2026-12-27T01:50:00Z",
+    "found": 3,
+    "note": "scout (SCOUT SSX round 33, #11673, slot a): desktop 1280x720 FULL (attract; select; warmup; TWO race heats ridden to the line - the second's end sheet read as a player; pause) AND phone 390x844 (RACE chip picked and lit, tap-anywhere into select, card tap, warmup + preliminary ridden on the FULL pad with real CDP touch - 33 tricks banked - cut at P4, a legitimate #11423 outcome; box-audit taken WHILE screen==='play'; landscape 844x390 pad shot during play) - zero pageerrors on every leg; found 3, built 2: (1, top gap) the attract mode chips picked AND started on one tap - the chip's synthetic keydown tripped the window's any-key-start law, contradicting #8002's own comment on the row - and nothing showed the pending mode; fixed: chips pickMode + light via pendModeUi, pick survives tap-anywhere, fresh attract entry clears the carry; proven both ways with one probe. (2) the cut path (#11423) skipped the tournament books - endHeatEnd never runs on it - so the OVER sheet printed tricks banked: 0 bails: 0 under a 33-trick ride that popped INDY AIR +948s; fixed: bankHeatBooks lifted out of endHeatEnd and called on the cut branch, ssxcheck pins it (681/681 with, 680/681 without). Struck: first phone 0-trick ride was a driver selector bug (FULL pad flip chip is sh:KeyZ, not fx:KeyZ); the landscape instructor-card-in-rider-band is a transient tutorial overlay that fades (#8002 corridor law holds); the 33px shoulder chips are round 32's declared floor. Found not built: the heat-end sheet shows three places (header this-heat / table tourney / footer cut-law) with no scope labels - internally consistent, readability seam only, left for a dedicated pass.",
     "issues": [
       "#10689",
       "#10774",
@@ -174,7 +174,8 @@
       "#11187",
       "#11423",
       "#11477",
-      "#11631"
+      "#11631",
+      "#11673"
     ]
   },
   "Myst": {

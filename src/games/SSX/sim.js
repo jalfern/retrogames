@@ -1126,6 +1126,10 @@ export function step(g, inp = {}, inp2 = {}) {
             if (g.cut) {
                 // #11423: the cut ends the circuit run — the sheet names the
                 // heat that cut it, the way the original sent a rider home.
+                // #11673: bank the cut heat's books first — endHeatEnd never
+                // runs on this path, and without the bank the summary reads
+                // the pre-heat totals (tricks banked: 0 after a trick heat).
+                bankHeatBooks(g)
                 g.end = 'cut'
                 g.why = `OUT OF THE CIRCUIT — P${g.cut.place} in the ${g.cut.heat === 0 ? 'PRELIMINARY' : 'SEMI-FINAL'}; the top three go through`
                 push(g, { type: 'cut', heat: g.cut.heat, place: g.cut.place })
@@ -1205,9 +1209,13 @@ export function rankLabel(g, seat = 0) {
     return `P${(g.riders[seat] || g.riders[0]).place || 1}/6`
 }
 
-function endHeatEnd(g) {
-    // #7989: the final heat's books are never loaded out — bank them here so
-    // the summary reads the tournament, and the DNF place like loadHeat does.
+// #11673 (scout r33): the books of the heat that just ended, banked into the
+// tournament totals. loadHeat banks before a rebuild; endHeatEnd banks the
+// final heat; the CUT (#11423) ends the circuit with neither a rebuild nor an
+// endHeatEnd — it must bank too, or the summary reads the pre-heat totals:
+// a 33-trick preliminary cut at P4 printed `tricks banked: 0 · bails: 0`
+// under a ride that popped INDY AIRs all the way to the line.
+function bankHeatBooks(g) {
     const p = g.riders[0]
     g.totTricks += p.tricksLanded
     g.totCrashes += p.crashes
@@ -1219,6 +1227,14 @@ function endHeatEnd(g) {
         g.totCrashes2 += q.crashes
         if (g.lastHeatPlace2) g.heatPlaces2[g.heat] ??= g.lastHeatPlace2
     }
+    return q
+}
+
+function endHeatEnd(g) {
+    // #7989: the final heat's books are never loaded out — bank them here so
+    // the summary reads the tournament, and the DNF place like loadHeat does.
+    const q = bankHeatBooks(g)
+    const p = g.riders[0]
     g.heatResults.push({ heat: g.heat, place: g.lastHeatPlace })
     // #9022: P1's place reads the CPUs only — P2 races the seat, not the
     // field. opp=-1 matches no id in solo, so the solo book is byte-identical.

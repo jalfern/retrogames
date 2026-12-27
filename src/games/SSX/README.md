@@ -807,6 +807,64 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #11673 round 33 (forge slot a, 2026-12-26) — played as a player:
+### desktop 1280×720 at FULL quality (attract reel; the select; the warmup
+### slope; TWO race heats ridden to the line — the second's end sheet read as
+### a player; the pause door) AND phone 390×844 (the RACE chip picked and lit,
+### tap-anywhere into select, card tap, warmup + the preliminary ridden on the
+### FULL pad with real CDP touch — 33 tricks banked — cut at P4, a box-audit of
+### every control taken WHILE screen==='play', and a landscape 844×390 pad shot
+### taken during play) — zero page errors on every leg. Found: 3, built: 2.
+
+**Bullet 1 (top gap), built this session — the attract mode chips picked AND
+started on one tap, and nothing showed the pick.** Found while wiring the
+phone leg: the probe's first taps, one tap on the SHOWOFF chip and the player
+was in character select with SHOWOFF pending — the chip dispatched a synthetic
+keydown and the window's any-key-start law took the dispatch as a start, so the
+chip both chose the mode and left attract in one tap, the opposite of #8002's
+own comment on this row ("the row's stopPropagation keeps a chip's tap from
+also firing the window's tap-to-start"), and nothing on the card showed which
+mode a tap-anywhere was about to start. Built: the chip writes the pick itself
+and lights on it (the lit chip IS the pending mode; desktop keeps its number
+billing on the same chip); the pick survives tap-anywhere; a fresh attract
+entry clears a carried pick, so the standing law — any-key-or-tap on a clean
+attract starts RACE — is unchanged. Proven both ways with the same probe:
+pre-fix, tap the SHOWOFF chip → select + SHOWOFF in one tap; post-fix, tap →
+stays on attract with SHOWOFF lit, tap-anywhere → select wearing the pick.
+
+**Bullet 2 (built this session) — the cut path skipped the tournament books,
+so the summary lied about the ride that just happened.** The phone leg rode
+the preliminary to the line with 33 tricks banked (INDY AIR +948 callouts all
+the way), was cut at P4 — and the OVER sheet printed `tricks banked: 0 ·
+bails: 0` under that ride. #7989 taught the summary to read the tournament
+books, but the cut branch (#11423) ends the circuit with neither a loadHeat
+rebuild nor an endHeatEnd — the one path that never banks — so the sheet read
+the pre-heat totals. Built: `bankHeatBooks` lifted out of `endHeatEnd` and
+called on the cut branch too (seat 2's column by the same law); `ssxcheck`
+pins it on the dragged-rider cut scenario — 681/681 with the bank, 680/681
+with the bank call removed (the can-fail proof).
+
+**Bullet 3 (found, not built) — the heat-end sheet puts three places on one
+card with no scope labels.** The desktop leg's second-heat end sheet: the
+header says `YOU FINISHED P5` (this heat's place), the row table banks the
+cumulative tour standings (`P4 YOU`), and the footer says `P5 DOES NOT
+ADVANCE` (the #11423 cut law's verdict). Each number is true in its own scope
+and the sheet is internally consistent — but a player reading one card gets
+three different places with nothing marking which heat, which book or which
+law each belongs to. Left for a dedicated pass: the fix is a scope label per
+quantity (THIS HEAT / TOURNEY / CUT), not a number change.
+
+Struck: the first phone run's zero-trick ride was a driver bug (the FULL pad's
+flip chip is `sh:KeyZ`, not `fx:KeyZ` — the driver never flipped); the fixed
+driver banked 33. The landscape 844×390 pad shot taken during play shows the
+instructor card + WATCH chip in the rider's band while the trick meter is
+full — a transient tutorial overlay that fades; the pad band and rider
+corridor are clear once it fades (#8002's corridor law holds), not a standing
+seam. The box-audit (taken WHILE screen==='play') found 13 `[data-vc]`
+controls: the only one above the pad band is the HUD's pad-type chip at y=12
+(by design), and the 33px shoulder chips are round 32's declared floor
+rendering under the #7778 stack budget — not re-filed.
+
 ### Scout #11631 round 32 (forge slot a, 2026-12-26) — played as a player:
 ### desktop 1280×720 at FULL quality (attract reel; the 8-card select; the
 ### warmup slope; heat 1 ridden to the line — P2/6, 37,585 pts, 52 tricks; the

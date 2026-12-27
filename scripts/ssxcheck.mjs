@@ -617,7 +617,14 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     while (g.phase === 'run' && g.tick - t0 < 80000) { g.riders[0].v = Math.min(g.riders[0].v, 2.5); step(g, {}) }
     ok('#11423 a dragged rider still crosses the line', g.phase === 'heatEnd', `phase=${g.phase}`)
     ok('#11423 the preliminary signed the cut at the line', g.cut != null && g.cut.heat === 0 && g.cut.place > 3, JSON.stringify(g.cut))
+    // #11673 (scout r33): the cut heat rode a book of its own — the drag line
+    // still landed tricks and took bails. The cut path ends the circuit with
+    // no loadHeat rebuild and no endHeatEnd, so the bank must ride the cut
+    // branch or the summary prints the pre-heat totals under a trick heat.
+    g.riders[0].tricksLanded = 5
+    g.riders[0].crashes = 2
     run(g, 400)
+    ok('#11673 the cut heat books bank into the tournament totals', g.totTricks === 5 && g.totCrashes === 2, `totTricks=${g.totTricks} totCrashes=${g.totCrashes}`)
     ok('#11423 the cut ends the tournament after the heat that cut it', g.end === 'cut' && g.heat === 0, `end=${g.end} heat=${g.heat}`)
     ok('#11423 the sheet names the heat and the law', /PRELIMINARY/.test(g.why) && /top three/.test(g.why), g.why)
     ok('#11423 only the ridden heat books a place', g.heatPlaces.length === 1 && g.heatPlaces[0] === g.cut.place)
