@@ -1208,6 +1208,14 @@ try {
                 && hreset.knotSeries.length === 0 && hreset.knotSeriesCapped === false && hreset.knotCount === 0,
             `slam=${hreset.slamSeries.length}/${hreset.slamCount} capped=${hreset.slamSeriesCapped} jolt=${hreset.joltSeries.length}/${hreset.joltCount} capped=${hreset.joltSeriesCapped} exitQ=${hreset.exitQSeries.length}/${hreset.exitQCount} capped=${hreset.exitQSeriesCapped} knot=${hreset.knotSeries.length}/${hreset.knotCount} capped=${hreset.knotSeriesCapped}`)
         await page.evaluate(() => window.__tidalTest.cap()) // restore the default cap for whatever runs after
+        // #11781: the block's restart press (from `over`, above) landed in the
+        // game's keys AND swallow sets, and reset() clears neither — only a
+        // physical keyup or T.release lifts a swallow. Left held, every leg
+        // after this block ran with the hero's gas swallowed: the pad byte
+        // read 0, the craft never left the water, and the census legs went
+        // red three assertions deep (taxTells=0). The block owns its press —
+        // release it at the exit so no later leg inherits it.
+        await page.evaluate(() => window.__tidalTest.release('ArrowUp'))
     }
 
     // #6168 rung 33 — THE exitQ RECEIPT: the third player-visible read. Slice 6's
@@ -1229,14 +1237,26 @@ try {
     {
         await page.evaluate(() => { window.__game.reset(11); window.__game.release() })
         await wait(4200) // countdown out
+        // #11781: the leg states its context at the door — the bay is racing
+        // (reset opened a race, the countdown is out) and the leg's own press
+        // reaches the sim as gas. A leaked hold (a swallowed throttle from an
+        // earlier block) fails HERE, at the cause, instead of surfacing as a
+        // census zero several assertions later. The gas read is the sim's own
+        // pad byte one second into the leg — the press, not a hope.
         const eqFull = await page.evaluate(() => {
             const T = window.__tidalTest
+            const ctx = T.probe()
             T.press('ArrowUp')
-            for (let i = 0; i < 120; i++) T.step(60) // 120 s of world time, synchronous
+            T.step(60) // 1 s of gas — then read the pad byte the sim consumed
+            const gas = T.pad().throttle
+            for (let i = 1; i < 120; i++) T.step(60) // 120 s of world time total, synchronous
             T.release('ArrowUp')
-            return T.probe().hopViz
+            return { hopViz: T.probe().hopViz, screen: ctx.screen, stage: ctx.stage, gas }
         })
-        const { exitQSeries, exitQSeriesCapped, ...eqHop } = eqFull
+        ok('the rung-33 leg opens on a racing bay with its gas through (#11781)',
+            eqFull.screen === 'play' && eqFull.gas === 1,
+            `screen=${eqFull.screen} stage=${eqFull.stage} gas=${eqFull.gas}`)
+        const { exitQSeries, exitQSeriesCapped, ...eqHop } = eqFull.hopViz
         // hand-copied from sim.js (slice 6 + rung 8 constants) — the leg's own
         // mirror, the tidalcheck §21 discipline applied to the presentation read.
         const EXIT_COMMIT = 0.55; const EXIT_LEVEL = 0.35; const EXIT_SOFT = 0.10
@@ -1283,14 +1303,24 @@ try {
     {
         await page.evaluate(() => { window.__game.reset(11); window.__game.release() })
         await wait(4200) // countdown out
+        // #11781: same door check as the rung-33 leg — the context is stated
+        // and the gas is proven at the sim's own pad byte before the census
+        // is trusted. A swallowed throttle fails here, not three assertions
+        // into the next block.
         const knotFull = await page.evaluate(() => {
             const T = window.__tidalTest
+            const ctx = T.probe()
             T.press('ArrowUp')
-            for (let i = 0; i < 120; i++) T.step(60) // 120 s of world time, synchronous
+            T.step(60) // 1 s of gas — then read the pad byte the sim consumed
+            const gas = T.pad().throttle
+            for (let i = 1; i < 120; i++) T.step(60) // 120 s of world time total, synchronous
             T.release('ArrowUp')
-            return T.probe().hopViz
+            return { hopViz: T.probe().hopViz, screen: ctx.screen, stage: ctx.stage, gas }
         })
-        const { knotSeries, knotSeriesCapped, ...knotHop } = knotFull
+        ok('the rung-34 leg opens on a racing bay with its gas through (#11781)',
+            knotFull.screen === 'play' && knotFull.gas === 1,
+            `screen=${knotFull.screen} stage=${knotFull.stage} gas=${knotFull.gas}`)
+        const { knotSeries, knotSeriesCapped, ...knotHop } = knotFull.hopViz
         // hand-copied from sim.js — the leg's own mirror, the tidalcheck §21
         // discipline applied to the presentation's knot write. If the law
         // constants ever move, this hand-copy goes red before the write side
