@@ -20,12 +20,15 @@ const page = await openGame(browser, { url: URL, hook: '__archeryTest', wait: 30
 const r = new Report('archeryplay')
 const probe = () => page.evaluate(() => window.__archeryTest.probe())
 // #2565 Fletching pixels: for every stuck shaft, count owner-colour pixels
-// around its tail — the paint point is the stuck CELL centre and the shaft
-// draws along s.ang, so the tail sits at −8 px along it (barbs at the very
-// end). Seat red #ff5d6c / cyan #4ad7ff collide with nothing in that
-// neighbourhood (stone grey-blue, shafts tan) — except the archers' own
-// bodies, so cells whose tail box overlaps a body are skipped: only barbs
-// may answer for the colour here.
+// around its tail. The draw (#9411) slides the shaft 4 px along its own
+// angle so the head lands on the stone, so the barbs sit at cell −
+// 4·(cos,sin) — the scan measures where the paint IS, not the pre-#9411
+// centred tail at −8·(cos,sin) (at steep angles the barbs fell outside
+// the 11×11 box: nightly 52112599681/52144746516, one shaft at ang
+// −1.83 read cyan=1 while shafts at 1.31 in the same frame passed). Seat red #ff5d6c / cyan #4ad7ff
+// collide with nothing in that neighbourhood (stone grey-blue, shafts tan)
+// — except the archers' own bodies, so cells whose tail box overlaps a
+// body are skipped: only barbs may answer for the colour here.
 const fletchScan = () => page.evaluate(() => {
     const c = document.querySelector('canvas[data-archery-stage]')
     const g = c.getContext('2d')
@@ -35,8 +38,12 @@ const fletchScan = () => page.evaluate(() => {
     const bods = [st.p1, st.p2].map((p) => ({ x: p.x * s, y: (p.y - 10) * s }))
     const out = []
     for (const sc of st.stuckCells) {
-        const tx = Math.round((sc.x - 8 * Math.cos(sc.ang)) * s)
-        const ty = Math.round((sc.y - 8 * Math.sin(sc.ang)) * s)
+        // the drawn tail: cell + the #9411 4 px slide, then −8 along the
+        // angle = cell − 4·(cos,sin). A hot shaft rattles ±1 px; every barb
+        // pixel stays inside the 11×11 box (origin-to-tip reach ≈4.4 px,
+        // half-box 5.5 px).
+        const tx = Math.round((sc.x - 4 * Math.cos(sc.ang)) * s)
+        const ty = Math.round((sc.y - 4 * Math.sin(sc.ang)) * s)
         if (bods.some((b) => Math.abs(tx - b.x) < 16 && Math.abs(ty - b.y) < 20)) continue
         const d = g.getImageData(Math.max(0, tx - 5), Math.max(0, ty - 5), 11, 11).data
         let red = 0, cyan = 0
