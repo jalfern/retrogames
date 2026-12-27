@@ -807,6 +807,65 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #11793 round 34 (forge slot e, 2026-12-26) — played as a player:
+### desktop 1280×720 at FULL quality (attract reel; the select; the warmup
+### slope; race heat 1 ridden to the line with the interlude card read as a
+### player; heat 2 opened and the pause door's six-page book read; a WHOLE
+### FREERIDE ride banked — 10378 pts, 13 tricks, the RUN BANKED sheet and its
+### secret-venue reward) AND phone 390×844 (tap-anywhere into select, card tap,
+### the warmup ridden on the FULL pad with real CDP touch — the stick sign
+### learned by probe, JUMP/GRAB/BST chip taps, stick nudges to steer, a box-audit
+### of every [data-vc] control taken WHILE screen==='play') plus a field-watch
+### leg tracking rig visibility over time — zero page errors on every leg.
+### Found: 2, built: 0 (the top gap's three build attempts all met `ssxcheck`;
+### the diagnosis is written in bullet 1 for the next hand).
+
+**Bullet 1 (top gap, found — three build attempts this session all met the
+gates, so the gap stays open with its diagnosis written) — the three
+pure-snow mountains'
+opening band put its first hit-able launch off the fall line or past a quarter
+of the run.** Measured on ALPINE GLADE (two full legs): frames at 0.6 s /
+11.4 s / 19.8 s show a wide smooth ribbon — no launch in view, the props
+(fences, flags, a water tower) tiny and 30 m+ out, the undulation too subtle
+to read at speed — and the band's only kickers sit at x=−0.25 / +0.30, off the
+line a straight rider holds; the first on-line feature is the crevasse lip at
+f=0.265, ~40 s in. BACKCOUNTRY BOWL (kicker f=0.14 off-line, gap lip 0.36) and
+TIMBER LINE (f=0.16 off-line, gap lip 0.50) carry the same authored shape, so
+the gap is the snow mountains' class — the park mountains open with a pipe at
+f=0.10–0.12 and NEON HEIGHTS with an on-line kicker at f=0.11. The original's
+runs opened with furniture you could hit from the gate; ours opened with a
+treadmill until the gully walls arrived. Attempts this session, all reverted
+against `ssxcheck`: (1) an added on-line opening pillow at f=0.069 (just past
+the drop-away) — the witness's auto-launch fired at v=26 mid-acceleration and
+heat 2's photo-finish flipped ([1,1,1] → [1,2,1]); (2) the pillow moved to
+f=0.10 (NEON's on-line zone) — heat 2 flipped worse ([1,3,1]) plus contact
+shoves in the heatEnd window; (3) the opening kicker widened onto the fall
+line (same lip, full-lift core covering −0.25..0; ALPINE x −0.25→−0.12 w
+0.22→0.36, BACKCOUNTRY x −0.30→−0.15 w 0.24→0.38, TIMBER x −0.30→−0.15 w
+0.20→0.34) — the normal tournament stayed exact ([1,1,1], 30 pts) but the
+0.75×-economy SLACK wins and the hot-demo pins flipped. The diagnosis for the
+next attempt: the certified line already launches off the f=0.12 kicker at
+**x=−0.25, s=241, v=30** (measured), and `ssxcheck`'s winnability pins are
+margin-sensitive to ANY opening-band launch change — a build that ships needs
+the pins rebaselined with the slack rule in view, which is a decision for the
+gap's owner, not a side effect of a feel fix.
+
+**Bullet 2 (found, not built) — the attract reel's field bunches into a
+standing pile mid-slope.** Seven and a half seconds into the attract: four CPU
+rigs inside one board-length of each other on the open slope, riding as a
+clump instead of a field — the first thing a player sees reads as a pile-up,
+not a race. The planner's pace caps (0.83–0.95 of the player top) equalize
+over the reel's length and the clump closes. Left for a pacing pass — the
+attract is the shop window.
+
+Struck: the heat-end card's provisional places for riders still on the
+mountain — round 33's bullet 3 family (scope labels), still owned by that
+bullet, not re-filed; the WATCH pill in the play HUD is the #1624 prover
+toggle by design; the phone pad's five clusters are #3108's declared full pad
+under the #7778 stack budget; the freeride sheet (RUN BANKED / mountain best /
+secret venue opened) read clean and mode-honest; the decor crowd is the #665
+grandstand bank at the line, by design.
+
 ### Scout #11673 round 33 (forge slot a, 2026-12-26) — played as a player:
 ### desktop 1280×720 at FULL quality (attract reel; the select; the warmup
 ### slope; TWO race heats ridden to the line — the second's end sheet read as
