@@ -294,6 +294,14 @@ const DonkeyKongGame = () => {
                 audioController.playNoise(0.5, 0.35)
                 audioController.playSweep(180, 45, 0.9, 'sawtooth')
             }
+            // #11776 — the HELP! call is heard: the intro's own two rising tones
+            // (the HELP! family) on the call window's onset, so the live call and
+            // the movie's call are one voice. Quieter than the movie's — the tower
+            // answers every second, and the call is hers, not the broadcast's.
+            if (ev.help) {
+                audioController.playTone(660, 0.09, 'square', 0.25)
+                audioController.playTone(880, 0.09, 'square', 0.25, 0.12)
+            }
             if (ev.over && !gs.attract && gs.watching) release(false) // the run ends in your hands (silent)
             // #9676 — P1 is out: the cabinet hands the climb to seat 2. Two
             // rising calls (the HELP! family) and the handoff flash; the CPU

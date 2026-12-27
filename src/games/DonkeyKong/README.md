@@ -93,6 +93,17 @@ npm run contractcheck        # the exposeGame contract (in contractGames)
 Ports: the browser checks read `DEV_PORT` (slot a 5173 / slot b 5178 / QA 5176).
 
 ## Honest gaps (vs the arcade original)
+- **CLOSED (#11776 — the HELP! call is heard, not just seen).** The scout's one
+  fix: `drawPauline` waves and prints HELP! on a 60-tick window (`tickN % 60 < 40`,
+  stopped by the collapse and the capture scene) for the whole live run — and the
+  call was silent: the barrels had a voice grammar (#3641), the finale its stings
+  (#3598), the movie its calls (#9507), and the name of the game itself never made
+  a sound in play. Now the window's onset stamps `ev.help` (pure `tickN` law — no
+  new state, no `stateHash`/`cloneWorld` ripple) and the shell voices it with the
+  intro's own two rising tones at play volume: the live call and the movie's call
+  are one family. kongcheck §11776 pins the cadence (60/120/180/240 over four
+  seconds of attract play), the suppression at every terminal door and the capture
+  scene, and the voice's source. (Feel/audio.)
 - **CLOSED (#9519 — the GAME OVER card answers itself).** The last
   life used to land on a frozen board and one red GAME OVER — a silent dead
   end, though any key or tap does restart. Now the card blinks PRESS ANY KEY
