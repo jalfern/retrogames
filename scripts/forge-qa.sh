@@ -129,6 +129,23 @@ if pgrep -f "opencode run.*QA MASTER on node $NODE\\." >/dev/null; then
     exit 0
 fi
 
+# #11742: the fire lock — the launcher's own PID record, the layer a pattern
+# match cannot miss. On 2026-12-27 THIS gate (pgrep) missed a live fire A
+# 24 min into its session, and the warden's identical pattern missed it too:
+# the duplicate fire ran merge machinery inside the first fire's worktree.
+# The lock is written at fire time (`<pid> <epoch>` of the session just
+# launched) and self-validates at every read (pid alive + its command line
+# still carries this node's marker + age within the cap) — no reaper, and a
+# dead or reused pid reads FREE. Merge = install (the slotlive pattern),
+# fail-open: no lib = no gate, exactly as before.
+FLK="$LOG_DIR/firelock.mjs"
+git -C "$REPO" show origin/main:scripts/lib/firelock.mjs > "$FLK" 2>/dev/null \
+    || cp "$REPO/scripts/lib/firelock.mjs" "$FLK" 2>/dev/null || true
+if [[ -s "$FLK" ]] && [[ "$(node "$FLK" --file "$LOG_DIR/fire-qa-$NODE.pid" --marker "QA MASTER on node $NODE." 2>/dev/null | tail -1)" == BUSY* ]]; then
+    echo "$(date): fire lock — a QA session on $NODE is alive (pid record), skipping (#11742)" >> "$LOG"
+    exit 0
+fi
+
 cd "$REPO" || exit 1
 
 # #907 backstop: a killed session can orphan headless Chrome under launchd.
@@ -337,6 +354,10 @@ if (( FG )); then
     echo "$(date): FOREGROUND $NODE session pid=$$ log=$LOG cap=${CAP_MIN}m" >> "$LOG"
     /opt/homebrew/bin/opencode run "${MODEL_ARGS[@]}" --auto "$PROMPT" >> "$LOG" 2>&1 &
     OC=$!
+    # #11742: the fire lock — written at fire time, read by every kick path.
+    printf '%s %s\n' "$OC" "$(date +%s)" > "$LOG_DIR/fire-qa-$NODE.pid.tmp" \
+        && mv -f "$LOG_DIR/fire-qa-$NODE.pid.tmp" "$LOG_DIR/fire-qa-$NODE.pid" \
+        && echo "$(date): fire lock <- pid $OC (#11742)" >> "$LOG"
     ( sleep $(( CAP_MIN * 60 )); kill -0 $OC 2>/dev/null || exit 0
       echo "$(date): HARD CAP ${CAP_MIN}m: saving, then stopping the session" >> "$LOG"
       save_checkpoint; kill $OC ) &
@@ -366,5 +387,9 @@ fi
 nohup /opt/homebrew/bin/opencode run "${MODEL_ARGS[@]}" --auto "$PROMPT" >> "$LOG" 2>&1 &
 BG=$!
 echo "$(date): kicked $NODE QA session pid=$BG log=$LOG" >> "$LOG"
+# #11742: the fire lock — written at fire time, read by every kick path.
+printf '%s %s\n' "$BG" "$(date +%s)" > "$LOG_DIR/fire-qa-$NODE.pid.tmp" \
+    && mv -f "$LOG_DIR/fire-qa-$NODE.pid.tmp" "$LOG_DIR/fire-qa-$NODE.pid" \
+    && echo "$(date): fire lock <- pid $BG (#11742)" >> "$LOG"
 
 exit 0

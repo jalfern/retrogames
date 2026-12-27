@@ -214,6 +214,12 @@ jobs:
         if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run claimcheck
         if: contains(fromJSON(env.KEYS), 'core')
+      # #11742: the fire lock — the launcher's PID record, the liveness layer
+      # a pattern match cannot miss (QA-mini double-fired 2026-12-27 while the
+      # pgrep/slotlive/record witnesses all read dark). Verdicts + real-process
+      # CLI + the wiring at every spawn site. Node-only, no network.
+      - run: npm run firelockcheck
+        if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run neverbudrycheck
         if: contains(fromJSON(env.KEYS), 'core')
       # #9710: the phantom-work sweep — a README bullet that claims shipped

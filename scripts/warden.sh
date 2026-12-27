@@ -261,6 +261,24 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
     SLV="$LOG_DIR/slotlive.mjs"
     git -C "$REPO" show origin/main:scripts/lib/slotlive.mjs > "$SLV" 2>/dev/null \
         || cp "$REPO/scripts/lib/slotlive.mjs" "$SLV" 2>/dev/null || true
+    # ---- 1d'. FIRE LOCK (#11742) ---------------------------------------------
+    # The launcher's own PID record — the layer a pattern match cannot miss.
+    # 2026-12-27 QA-mini double-fired: fire A was alive and had checkpointed
+    # 2 min ago when the warden kicked fire B at 03:44:48Z; every witness
+    # (pgrep pattern, port, slotlive, comment record) read dark and the kick
+    # log captured NONE of them. forge-qa.sh / forge.sh write `<pid> <epoch>`
+    # at fire time; every spawn site below reads the lock FIRST. Missing lib =
+    # no witness, fail-open (E7, the slotlive shape). The verdict's evidence
+    # rides in $FIRELOCK_SEES so the skip-kick log says what it saw (#8724).
+    FLK="$LOG_DIR/firelock.mjs"
+    git -C "$REPO" show origin/main:scripts/lib/firelock.mjs > "$FLK" 2>/dev/null \
+        || cp "$REPO/scripts/lib/firelock.mjs" "$FLK" 2>/dev/null || true
+    fire_lock_busy() {  # $1 = the lock file, $2 = the lane's prompt marker
+        FIRELOCK_SEES=""
+        [[ -s "$FLK" ]] || return 1
+        FIRELOCK_SEES="$(node "$FLK" --file "$1" --marker "$2" 2>/dev/null | tail -1)"
+        [[ "$FIRELOCK_SEES" == BUSY* ]]
+    }
     # #8724 defect 2: the holder verdict program is ONE file for both sites
     # that ask "who holds this issue, and are they still live" — the step-4
     # kick-path target-held skip (#2797) and the plan-time holder_live
@@ -1007,6 +1025,14 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
             clear_target "$s"
             return 0
         fi
+        # #11742: the fire lock — the launcher's own PID record, the layer a
+        # pattern match cannot miss (the QA-mini double-fire shape; a builder
+        # slot double-fired onto one worktree is the same #7487 collision).
+        if fire_lock_busy "$LOG_DIR/fire-$s.pid" "THE FORGE on slot $s."; then
+            log "#$n: slot $s skip-kick — fire lock: $FIRELOCK_SEES (#11742)"
+            ACTIONS+=("firelock-alive:$s")
+            return 0
+        fi
         # #5094 step 2: ONE kick path for every builder lane — pattern, log
         # and pinned dev port come from the lane table. The c/d lanes gain
         # the guards a/b always had (orphan witness #6163, holder-skip
@@ -1314,6 +1340,12 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
             # breaking on the first dry lane.
             [[ "$STAGE" == KICK* || "$STAGE" == SCOUT* || "$STAGE" == SQUADSCOUT* ]] || continue
             nd_job=$(lane_get "$nd_slot" JOB)
+            # #11742: the fire lock — same layer as kick_lane, same shape.
+            if fire_lock_busy "$LOG_DIR/fire-$nd_slot.pid" "THE FORGE on slot $nd_slot."; then
+                log "never-dry: slot $nd_slot skip-kick — fire lock: $FIRELOCK_SEES (#11742)"
+                ACTIONS+=("firelock-alive:$nd_slot")
+                continue
+            fi
             # #3419: never-dry respects the same session witnesses as kick_lane
             # — a slot quiet only because it is mid-sweep must not be re-kicked.
             if slot_live "$(lane_get "$nd_slot" PAT)" "$LOG_DIR/$(lane_get "$nd_slot" LOG)" "$LOG_DIR/$(lane_get "$nd_slot" STREAM)"; then
@@ -1490,8 +1522,26 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
             ACTIONS+=("testwindow-out:qa-$node")
             continue
         fi
+        # #11742: the fire lock FIRST — the launcher's own PID record, the
+        # layer a pattern match cannot miss. At 03:44:48Z the pgrep pattern
+        # below missed a fire that was alive, 24 min in and checkpointed
+        # 2 min ago; a lock written at fire time cannot miss what it names.
+        if fire_lock_busy "$LOG_DIR/fire-qa-$node.pid" "QA MASTER on node $node."; then
+            log "QA $node skip-kick — fire lock: $FIRELOCK_SEES (#11742)"
+            ACTIONS+=("firelock-alive:qa-$node")
+            continue
+        fi
         curl -s -m 3 "http://127.0.0.1:$port/v1/models" >/dev/null 2>&1 || continue
-        pgrep -f "opencode run.*QA MASTER on node $node\\." >/dev/null && continue
+        # #11742: the kick decision now logs WHICH layer answered — the
+        # silent pgrep skip was the 2026-12-27 blind spot (a miss read as
+        # "no session" with no witness behind the decision).
+        local QTRACE="lock=free"
+        if pgrep -f "opencode run.*QA MASTER on node $node\\." >/dev/null; then
+            log "QA $node skip-kick — pgrep names a live session (#11742: layers log now)"
+            ACTIONS+=("pgrep-alive:qa-$node")
+            continue
+        fi
+        QTRACE+=" pgrep=miss"
         # #2121: the port witness catches what pgrep cannot — a serve-hosted
         # session already driving this node's pinned DEV port.
         # #6163: unless that session is provably DEAD — orphan stop + kick,
@@ -1506,16 +1556,20 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
             fi
             orphan_stop "$dev" "QA $node"
             ACTIONS+=("orphan-stopped:qa-$node")
+            QTRACE+=" port=zombie-stopped"
+        else
+            QTRACE+=" port=free"
         fi
         # #3419: a QA session mid-`--mutant` freezes its worktree in silence —
         # pgrep (serve hosts) and the port cap miss it. Ask the node's own
         # witnesses: pid, fresh mutant stamp on the worktree named in its log,
         # recent log write. (mini's log carries no node suffix — empty TAG.)
         if slot_live "opencode run.*QA MASTER on node $node\\." "$qa_log"; then
-            log "QA $node skip-kick — session live beyond pgrep/port (#3419)"
+            log "QA $node skip-kick — session live beyond pgrep/port (#3419) — saw ${SLOT_LIVE_SEES:-LIVE}"
             ACTIONS+=("slot-alive:qa-$node")
             continue
         fi
+        QTRACE+=" slot=QUIET"
         # #1782: the comment record is the witness that survives every
         # launcher — a fresh QA (<node>): namespace comment means the node's
         # session is alive even when pgrep/port/slot_live are all dark
@@ -1533,6 +1587,7 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
             ACTIONS+=("lane-gh-live:qa-$node")
             continue
         fi
+        QTRACE+=" gh=quiet"
         # studio also earns a session for the QUEUE (#1258 whole queue): no
         # free feedback but more queued games than free builder slots — the
         # QA session takes the oldest one (LANES.md rung 4), and qa-claim.sh's
@@ -1546,7 +1601,7 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
         [[ "$node" == studio ]] && STUDIO_KICKED=1
         [[ "$node" == mini ]] && MINI_KICKED=1
         [[ "$node" == mini2 ]] && MINI2_KICKED=1
-        ACTIONS+=("qa-kicked:$node"); log "kicked QA on $node ($have waiting)"
+        ACTIONS+=("qa-kicked:$node"); log "kicked QA on $node ($have waiting) — all layers dark:$QTRACE (#11742: the decision now names every layer it consulted)"
     done
 
     # #878 — a free Studio must not idle while a flagship gap is unowned. The
@@ -1559,7 +1614,8 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
     # the builder and Studio can never be pointed at the same game (#878: one
     # lane per game, enforced in qaIdleStage).
     if [[ "$HALTED" != yes && "$ALIVE" == yes && "$QA_STUDIO_QUEUE" != 1 ]] && (( ! STUDIO_KICKED )); then
-        pgrep -f "opencode run.*QA MASTER on node studio\\." >/dev/null \
+        fire_lock_busy "$LOG_DIR/fire-qa-studio.pid" "QA MASTER on node studio." \
+            || pgrep -f "opencode run.*QA MASTER on node studio\\." >/dev/null \
             || lane_driven 5176 \
             || gh_lane_live studio "$LOG_DIR/last-qa-studio.log" \
             || ! curl -s -m 3 "http://127.0.0.1:8000/v1/models" >/dev/null 2>&1 \
@@ -1590,7 +1646,8 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
     # it, a same-tick STAGE answer stays valid, and claim time owns collisions.
     if [[ "$HALTED" != yes && "$ALIVE" == yes && "$QA_MINI_FLAGSHIP" == 1 ]] \
         && (( ! MINI_KICKED )) && (( ! STUDIO_FLAGSHIPPED )); then
-        pgrep -f "opencode run.*QA MASTER on node mini\\." >/dev/null \
+        fire_lock_busy "$LOG_DIR/fire-qa-mini.pid" "QA MASTER on node mini." \
+            || pgrep -f "opencode run.*QA MASTER on node mini\\." >/dev/null \
             || lane_driven 5174 \
             || gh_lane_live mini "$LOG_DIR/last-qa.log" \
             || ! curl -s -m 3 "http://127.0.0.1:18000/v1/models" >/dev/null 2>&1 \
@@ -1621,7 +1678,8 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
     # mode: one lane per game is enforced inside it, claim time owns collisions.
     if [[ "$HALTED" != yes && "$ALIVE" == yes && "$QA_MINI2_FLAGSHIP" == 1 ]] \
         && (( ! MINI2_KICKED )) && (( ! MINI_FLAGSHIPPED )) && (( ! STUDIO_FLAGSHIPPED )); then
-        pgrep -f "opencode run.*QA MASTER on node mini2\\." >/dev/null \
+        fire_lock_busy "$LOG_DIR/fire-qa-mini2.pid" "QA MASTER on node mini2." \
+            || pgrep -f "opencode run.*QA MASTER on node mini2\\." >/dev/null \
             || lane_driven 5179 \
             || gh_lane_live mini2 "$LOG_DIR/last-qa-mini2.log" \
             || ! curl -s -m 3 "http://127.0.0.1:18000/v1/models" >/dev/null 2>&1 \
