@@ -55,6 +55,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, statSync } from 'node:fs'
 import { join, resolve, dirname, extname, basename } from 'node:path'
 import { hostname } from 'node:os'
+import { createHash } from 'node:crypto'
 import { launchChrome } from './chromeboot.mjs'
 import { scrub } from './scrub.mjs'
 
@@ -636,6 +637,14 @@ export const fmtTick = (tick) => {
 // plus the word band the critic recipe requires: the sheet names itself by
 // the word printed on it (#7554: never by position). A sheet without labels
 // (the recorder #7780 burns time into the frames themselves) drops the strip.
+//
+// #11925: the return carries `htmlSha` — the sha256 of the composed page's
+// bytes, the renderer's INPUT. The screenshot PNG is the renderer's OUTPUT and
+// Chrome's rasterization is not a stable function across fires (~0.4% of tile
+// pixels wander between fires hours apart on byte-identical HTML — measured on
+// the 3c32a3a pair), so the judge cache keys on the HTML pre-image, which IS a
+// pure function of (frames, word, geometry): same recording -> same HTML ->
+// same key -> the cached answer replays whatever the renderer made of it.
 export async function buildSheet({ frames, word, out, labels = null, tileW = 480, cols = 4, bandH = 52, channel = 'chrome' }) {
   if (!frames?.length) throw new Error(`buildSheet: no frames for ${word}`)
   mkdirSync(dirname(resolve(out)), { recursive: true })
@@ -663,14 +672,16 @@ export async function buildSheet({ frames, word, out, labels = null, tileW = 480
   })
   parts.push('</div>')
   const htmlFile = join(dirname(resolve(out)), `sheet-${word || 'abs'}-${Date.now()}.html`)
-  writeFileSync(htmlFile, parts.join('\n'))
+  const htmlBytes = Buffer.from(parts.join('\n'), 'utf8')
+  writeFileSync(htmlFile, htmlBytes)
+  const htmlSha = createHash('sha256').update(htmlBytes).digest('hex')
   const browser = await launchChrome({ channel })
   const page = await browser.newPage({ viewport: { width: sheetW, height: sheetH }, deviceScaleFactor: 1 })
   await page.goto(`file://${htmlFile}`, { waitUntil: 'load' })
   await page.waitForTimeout(300)
   await page.screenshot({ path: out, fullPage: true })
   await browser.close()
-  return { path: out, w: sheetW, h: sheetH }
+  return { path: out, w: sheetW, h: sheetH, htmlSha }
 }
 
 async function probeAspect(file) {
