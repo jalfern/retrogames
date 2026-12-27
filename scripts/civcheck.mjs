@@ -2,7 +2,7 @@
 // boots, its core rules hold, and it can be won. No browser, no three.
 // Run: npm run civcheck. Proven red-able (mutant) by hand — see README.
 
-import { CFG, T, newGame, step, canFound, cityYield, hexDist, neighbors, stateHash, CIVS, tileAt, unitAt, spawnUnit, doAttack, BARB, atWar, declareWar, UNIT, defenseBonus, cityDefense, TECH, TECH_IDS, ERAS, hasTech, availableTechs, setResearch, canQueue, grantTech, IMP, IMP_IDS, RES, RES_IDS, canImprove, startImprove, connectedResources, resourceNetwork, resRevealed, queueDeny, roadCost, tileOwnedBy, tileYield, cityWorkedTiles, POLICY, POLICY_IDS, BRANCHES, happinessOf, hasPolicy, canAdopt, adoptPolicy, unitCost, WONDER, WONDER_IDS, GP, GP_TYPES, canBuildWonder, hasWonder, gpReady, gpThreshold, gpCost, canRecruit, recruitGP, canUseGP, spendGP, canDeclareWar, canMakePeace, makeTrade, canTrade, cityStates, csInfo, canGift, giftCS, CS_IDS, CS0, isCS, coastalTile, coastalCityOf, isWater, findPath, orderMove, tileBlocked, canEmbark, embark, canLand, land, transportFor, portsOfRealm, suppliedSea, hullSupplied, ARK_PARTS, arkPartsOf, arkPartsDone, eraCurve, cultureBeats, eraCrossNote, eraBoughtInfo, BUILDINGS, BUILDING_IDS, bldKind, bldDeny, hasBuilding, BLD_PREFIX } from '../src/games/CivilizationV/sim.js'
+import { CFG, T, newGame, step, canFound, cityYield, hexDist, neighbors, stateHash, CIVS, tileAt, unitAt, spawnUnit, doAttack, BARB, atWar, declareWar, UNIT, defenseBonus, cityDefense, TECH, TECH_IDS, ERAS, hasTech, availableTechs, setResearch, canQueue, grantTech, IMP, IMP_IDS, RES, RES_IDS, canImprove, startImprove, connectedResources, resourceNetwork, resRevealed, queueDeny, roadCost, tileOwnedBy, tileYield, cityWorkedTiles, workedTileYield, workedYieldMap, POLICY, POLICY_IDS, BRANCHES, happinessOf, hasPolicy, canAdopt, adoptPolicy, unitCost, WONDER, WONDER_IDS, GP, GP_TYPES, canBuildWonder, hasWonder, gpReady, gpThreshold, gpCost, canRecruit, recruitGP, canUseGP, spendGP, canDeclareWar, canMakePeace, makeTrade, canTrade, cityStates, csInfo, canGift, giftCS, CS_IDS, CS0, isCS, coastalTile, coastalCityOf, isWater, findPath, orderMove, tileBlocked, canEmbark, embark, canLand, land, transportFor, portsOfRealm, suppliedSea, hullSupplied, ARK_PARTS, arkPartsOf, arkPartsDone, eraCurve, cultureBeats, eraCrossNote, eraBoughtInfo, BUILDINGS, BUILDING_IDS, bldKind, bldDeny, hasBuilding, BLD_PREFIX } from '../src/games/CivilizationV/sim.js'
 import { decide, plan, RESEARCH_ORDER } from '../src/games/CivilizationV/planner.js'
 import { readFileSync } from 'fs'
 
@@ -2586,6 +2586,44 @@ console.log('44. city buildings — the lot rises (#2671)')
     ok(/!bOpen && !vOpen/.test(view), 'j). the touch pad hides while the BUILD panel is open')
 
     CFG.capitalSizeToWin = keepCap; CFG.cultureWin = keepCult; CFG.tourismWin = keepTour; CFG.turnLimit = keepTurn
+}
+
+// ---- 45. the map's yield language — worked tiles wear their numbers (#11679) ----
+console.log('45. yield glyphs — the worked set, the yields, the tech law')
+{
+    const gs = newGame(1, 0)
+    const s = gs.units.find((u) => u.civ === 0 && u.kind === 'SETTLER')
+    step(gs, { select: s.id, found: true })
+    const cap = gs.cities.find((c) => c.civ === 0)
+    // grow the capital so the ring is real (size 1 works only its centre)
+    let n = 0
+    while (!gs.end && n < 40000 && cap.size < 4) { step(gs, decide(gs)); n++ }
+    ok(cap.size >= 3, `the capital grew for the ring check (size ${cap.size})`)
+    const map = workedYieldMap(gs)
+    // the centre is always worked, and the map is the union of the worked sets
+    ok(map.has(idx(cap.c, cap.r)), 'the capital centre is in the yield map (always worked)')
+    const union = new Set()
+    for (const c of gs.cities) if (c.alive && c.civ === 0) for (const i of cityWorkedTiles(gs, c)) union.add(i)
+    eq(map.size, union.size, 'the map is exactly the deduped union of the player\'s worked tiles')
+    for (const [i, y] of map) {
+        const t = tileYield(gs, i)
+        const grassAg = gs.tiles[i].terr === T.GRASS && hasTech(gs, 0, 'AGRICULTURE')
+        ok(y.f === t.f + (grassAg ? 1 : 0) && y.p === t.p && y.g === t.g, `entry ${i} mirrors tileYield (+AGRICULTURE on worked grass)`)
+        const d = workedTileYield(gs, i, 0)
+        ok(y.f === d.f && y.p === d.p && y.g === d.g, `entry ${i} equals workedTileYield — one law, two readers`)
+    }
+    // the tech law: AGRICULTURE lifts every worked grassland tile by one food
+    grantTech(gs, 0, 'AGRICULTURE')
+    let lifted = 0
+    for (const [i, y] of workedYieldMap(gs)) {
+        if (gs.tiles[i].terr !== T.GRASS) continue
+        ok(y.f === tileYield(gs, i).f + 1, 'AGRICULTURE: worked grassland reads +1 food')
+        lifted++
+    }
+    ok(lifted > 0, 'the capital ring carries grassland to lift')
+    // no rival tiles leak in: a rival city's worked set never wears the player's badges
+    const rival = gs.cities.find((c) => c.alive && c.civ !== 0 && c.civ !== BARB)
+    if (rival) for (const i of cityWorkedTiles(gs, rival)) ok(!map.has(i), 'rival worked tiles never wear the player\'s badges')
 }
 
 console.log(`\ncivcheck: ${pass} passed, ${fail} failed`)
