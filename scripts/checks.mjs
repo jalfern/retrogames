@@ -146,7 +146,7 @@ export const SCOPES = {
   rally: { dirs: ['src/games/RallyCoDriver'], lint: [], checks: ['rallycheck', ['rallylinkcheck', true]], smoke: [] },
   // #3103: PINBALL joins the table. pinballcheck is plain Node (zero DOM,
   // literal expectations), so it runs in the browser-free static job too.
-  pinball: { dirs: ['src/games/Pinball'], lint: [], checks: ['pinballcheck'], smoke: [] },
+  pinball: { dirs: ['src/games/Pinball'], lint: [], checks: ['pinballcheck', 'pinballdigitscheck'], smoke: [] },
   // #3104: TIDAL RUSH — jet-ski slalom on the forge ocean. tidalcheck is
   // plain Node (the sim is pure); it pins the CPU↔GLSL shared-sea table too.
   tidal: { dirs: ['src/games/TidalRush'], lint: [], checks: ['tidalcheck'], smoke: [] },
