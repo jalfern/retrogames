@@ -1245,6 +1245,10 @@ export function drawMsl(ctx, q, camX) {
 export function drawCrystalBolt(ctx, q, camX) {
     const x = Math.round(q.x - camX), y = Math.round(q.y)
     const cr = q.crystal ?? 'r'
+    // scout r38 (#11790): a tail-worn bolt sails backwards — mirror the
+    // silhouette so the head leads the flight instead of trailing it
+    ctx.save()
+    if (q.dir === -1) { ctx.translate(x, y); ctx.scale(-1, 1); ctx.translate(-x, -y) }
     if (cr === 'y') {
         ctx.fillStyle = '#8a6a10'
         ctx.fillRect(x - 3, y - 2, 7, 4)
@@ -1269,6 +1273,7 @@ export function drawCrystalBolt(ctx, q, camX) {
         ctx.fillStyle = '#ffc8b8'
         ctx.fillRect(x + 3, y - 1, 2, 2)
     }
+    ctx.restore()
 }
 
 export function drawBullet(ctx, b, camX) {

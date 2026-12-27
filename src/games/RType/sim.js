@@ -3904,7 +3904,14 @@ function runWorld(gs, pad, frozen, pad2) {
             pd.fcd = (pd.fcd ?? 0) - 1
             if (pd.fcd <= 0) {
                 const cr = CRYSTAL_COLORS.includes(pd.crystal) ? pd.crystal : 'r'
-                gs.shots.push({ id: gs.nextId++, x: pd.x + 8, y: pd.y, kind: 'f', size: cr === 'y' ? 1 : 0, pierce: false, hit: [], vy: cr === 'b' ? 1.8 : 0, crystal: cr })
+                // scout r38 (#11790): the cabinet's attach law — the special
+                // weapon fires WHERE THE POD IS ATTACHED. A tail-worn shell
+                // looses its crystal BACKWARD (dir -1, born at the shell's tail
+                // edge) so the worn end answers the mob from behind, the way
+                // the 1987 cabinet lets a tail Force shoot backwards; the nose
+                // keeps feeding the forward stream.
+                const back = pd.mount === 'tail'
+                gs.shots.push({ id: gs.nextId++, x: back ? pd.x - 8 : pd.x + 8, y: pd.y, kind: 'f', size: cr === 'y' ? 1 : 0, pierce: false, hit: [], vy: cr === 'b' ? 1.8 : 0, crystal: cr, dir: back ? -1 : 0 })
                 pd.fcd = CRYSTAL.cd[cr]
                 gs.events.push('fshot')
             }
@@ -4243,7 +4250,9 @@ function runWorld(gs, pad, frozen, pad2) {
             // shell drifts with the world; what it looses rides the same
             // drift) — every other stream flies forward on its own speed
             q.x += q.vert ? 0 : q.kind === 'v' ? CFG.vulcanSpeed : q.kind === 'l' ? POD.laserSpeed
-                : q.kind === 'f' ? CRYSTAL.spd[q.crystal ?? 'r'] : CFG.waveSpeed
+                // scout r38 (#11790): a tail-worn bolt sails the other way —
+                // the cabinet's backwards shot, same speed, same rebound law
+                : q.kind === 'f' ? (q.dir === -1 ? -CRYSTAL.spd[q.crystal ?? 'r'] : CRYSTAL.spd[q.crystal ?? 'r']) : CFG.waveSpeed
             if (q.vy) {
                 q.y += q.vy // fanned bit-streams and the pod's V/K drift outward; gone when they leave the field
                 if (q.kind === 'f' && q.crystal === 'b') {
@@ -4254,7 +4263,14 @@ function runWorld(gs, pad, frozen, pad2) {
                 } else if (q.y < FIELD_TOP || q.y > FIELD_BOT || (q.vert && q.x < gs.camX - 6)) { gs.shots.splice(i, 1); continue }
             }
         }
-        if (q.x > gs.camX + W + 20) { gs.shots.splice(i, 1); continue }
+        // scout r38 (#11790): the backwards shot dies behind the camera's left
+        // edge the way every other stream dies past the right one. The line
+        // sits BELOW the worst-case birth: a hull pinned at the left clamp
+        // wears its shell off-screen (camX - 12), so its bolts are born at
+        // camX - 20 and must not die in the same tick — at the wall the
+        // backwards stream is the cabinet's own dead end, mid-screen it sails
+        // the full width and vanishes past the edge
+        if (q.x > gs.camX + W + 20 || (q.dir === -1 && q.x < gs.camX - 60)) { gs.shots.splice(i, 1); continue }
         let dead = false
 
         // vs missiles (any shot can down a hunter)
@@ -5310,7 +5326,9 @@ function runWing(gs, pad2, frozen) {
             pd.fcd = (pd.fcd ?? 0) - 1
             if (pd.fcd <= 0) {
                 const cr = CRYSTAL_COLORS.includes(pd.crystal) ? pd.crystal : 'r'
-                gs.shots.push({ id: gs.nextId++, x: pd.x + 8, y: pd.y, kind: 'f', size: cr === 'y' ? 1 : 0, pierce: false, hit: [], vy: cr === 'b' ? 1.8 : 0, crystal: cr })
+                // scout r38 (#11790): seat two's worn end answers from behind too
+                const back = pd.mount === 'tail'
+                gs.shots.push({ id: gs.nextId++, x: back ? pd.x - 8 : pd.x + 8, y: pd.y, kind: 'f', size: cr === 'y' ? 1 : 0, pierce: false, hit: [], vy: cr === 'b' ? 1.8 : 0, crystal: cr, dir: back ? -1 : 0 })
                 pd.fcd = CRYSTAL.cd[cr]
                 gs.events.push('fshot')
             }

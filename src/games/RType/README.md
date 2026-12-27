@@ -792,6 +792,44 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout round 38 (#11790, slot d, 2026-12-26): played as a player on desktop
+and phone, then held the frame against the cabinet's attach law. Desktop
+(1280x720, real keys): attract dwell over the living colony, then a 200 s
+organic chased run — PHASE 1 at 33 s, LEG 2 at 43 s, PHASE 2 at 99 s, three
+continue windows taken by real keys, score 24,550 at the run's end — plus
+the set-piece visits round 37's driver reached late (fortress, walker, the
+road's bridgehead, Dops, Bronco, Bellmite, Compiler) and an invincible
+mechanics probe reading the shot list directly. Phone (390x844, trusted CDP
+touch): the ROTATE card answering to the first tap, the d-pad zone held as
+one thumb while the FIRE chip taps, WEAR/BOMB taps, played through a real
+death to LEG 2. Zero pageerrors on both legs.
+The find: **the tail-worn Force never shot backwards.** The cabinet's law is
+that the attached Force fires its special weapon *where the pod is attached*
+— "allowing the player to shoot backwards" (shmups.wiki, R-Type). Our port
+turned the shell around (#8117) and gave the worn end a defensive plug and
+crush, but every crystal bolt still flew forward: the crawler that crawls in
+from BEHIND — #8117's own words, "the one door the nose-worn Force cannot
+answer" — could be answered by body-check alone, never by fire. The live
+proof was in the run: a backward-fire scan over every shot in flight across
+the whole 200 s leg read ZERO shots whose x ever decreased.
+Shipped: the tail-worn shell (seat one and seat two alike) now looses its
+crystal BACKWARD — `dir: -1` at birth off the tail edge, the silhouette
+mirrored so the head leads the flight, culled past the camera's left edge the
+way every stream dies past the right one. At the left clamp the worn shell
+rides off-screen, so there the backwards stream is the cabinet's own dead
+end; mid-screen it sails the full width and the mob from behind pays. Seven
+laws carry it (744 → 751): nose dir 0, WEAR flips, tail dir -1 born behind
+the hull, the bolt sails left, the backwards stream still kills a crawler,
+WEAR back restores the forward stream, and seat two's wing wears the same
+law. Mutant-checked: planting `dir: 0` turns three of them red.
+The probe's lesson, again: the first mechanics read was contaminated by a
+death (an attached pod burns with its pilot — the mount read `-`), and the
+second was a sampling artifact (a backwards bolt lives ~0.3 s, so a single
+late snapshot missed every one). The fix's own cull line was the third read:
+born at `camX - 20` against a cull at `camX - 20`, the bolt died in its own
+birth tick whenever the hull sat at the left clamp — measured, not guessed,
+and the line moved below the worst-case birth.
+
 Scout notes (SCOUT R-TYPE rotation #36, #11592, slot e, 2026-12-26): played
 as a player on two live legs and held the frame against the cabinet. Desktop
 (1280x720, real keys): a ~4 s attract dwell (tick 51→291) over the living
