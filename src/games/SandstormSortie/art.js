@@ -126,14 +126,25 @@ export function buildTerrain() {
     const noise = makeNoise(0x5a17b0)
     const rnd = mulberry32(0x5a17b1) // the scatter's own seed, beside the noise's
 
-    // dune bands, 4×4 blocks — the Genesis chunk
+    // Dune field, 4×4 blocks — the Genesis chunk. Structure first: ridges
+    // run NE–SW with the light from the NW, so every block knows which face
+    // it is (lit crest / shaded slipface) instead of averaging to static.
+    // A basin-scale drift lightens and darkens whole districts, and a second
+    // shorter ridge set keeps the flats from going sheet-music. The noise's
+    // own 29 px cells are rescaled by the coordinate divisors below.
     for (let by = 0; by < CFG.WORLD_H; by += 4) {
         for (let bx = 0; bx < CFG.WORLD_W; bx += 4) {
-            const v = noise(bx, by) * 0.82 + hash2(bx, by) * 0.18
-            let col = P.sand
-            if (v < 0.3) col = P.sandShade
-            else if (v < 0.52) col = P.sand
-            else if (v < 0.74) col = P.sandLit
+            const cx = bx + 2, cy = by + 2
+            const drift = noise(cx / 4.5, cy / 4.5)        // ~130 px districts
+            const warp = (noise(cx / 3, cy / 3) - 0.5) * 64 + (noise(cx / 1.1, cy / 1.1) - 0.5) * 12
+            const slope = -Math.sin((cx * 0.78 + cy * 0.62 + warp) / 46 * Math.PI * 2)
+            const slope2 = -Math.sin((cx * -0.45 + cy * 0.89 + warp * 0.6) / 23 * Math.PI * 2) * 0.35
+            const v = 0.5 + slope * 0.3 + slope2 * 0.12 + (drift - 0.5) * 0.42 + (hash2(bx, by) - 0.5) * 0.08
+            let col
+            if (v < 0.26) col = P.sandDeep
+            else if (v < 0.44) col = P.sandShade
+            else if (v < 0.64) col = P.sand
+            else col = P.sandLit
             ctx.fillStyle = col
             ctx.fillRect(bx, by, 4, 4)
             // grain: a speckle of deep and lit dots on some blocks
