@@ -555,14 +555,21 @@ const GalagaGame = () => {
             ctx.fillStyle = sky
             ctx.fillRect(0, 0, W, H)
             for (let i = 0; i < 3; i++) {
-                const R = 42 + i * 18
+                // Wisps are filaments, not orbs (#11702): wide-thin ellipses so two
+                // never fuse into one wash, anchors kept above the dive corridor,
+                // and the hues actually spread violet -> indigo.
+                const R = 34 + i * 10
                 const nx = ((W * 0.35 * i + tk * 0.45 * (0.4 + i * 0.35)) % (W + 2 * R)) - R
-                const ny = [64, 158, 232][i] + Math.sin(tk * 0.045 + i * 2.1) * 7
-                const col = i === 1 ? '96,88,208' : '128,84,196'
-                const grad = ctx.createRadialGradient(nx, ny, 0, nx, ny, R)
-                grad.addColorStop(0, `rgba(${col},0.17)`); grad.addColorStop(1, `rgba(${col},0)`)
+                const ny = [56, 128, 196][i] + Math.sin(tk * 0.045 + i * 2.1) * 5
+                const col = ['128,84,196', '96,88,208', '88,96,216'][i]
+                ctx.save()
+                ctx.translate(nx, ny)
+                ctx.scale(1, 0.38)
+                const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, R)
+                grad.addColorStop(0, `rgba(${col},0.11)`); grad.addColorStop(1, `rgba(${col},0)`)
                 ctx.fillStyle = grad
-                ctx.fillRect(nx - R, ny - R, 2 * R, 2 * R)
+                ctx.fillRect(-R, -R, 2 * R, 2 * R)
+                ctx.restore()
             }
             // Hard pixel points (#5515): snapped coords, tight twinkle tiers so no star
             // ever muddies to a half-lit block. #7377: the near star's shape is its
