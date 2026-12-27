@@ -208,9 +208,9 @@
     "note": "scout (#7723): square-viewport + phone shots against the cabinet; the RING ONE announcer band verified clean (dismissed), but the shell PADS pill clipped the HUD's life glyphs on short/square viewports — the top player-visible gap; fixed render-only same session (lives moved to the pill-clear center column, Zelda #4524 precedent)."
   },
   "CometDriftHD": {
-    "last": "2026-12-26T22:09:26Z",
-    "found": 1,
-    "note": "scout round 23 (slot c, #11630): played as a player — desktop 1280x720 real keys (attract dwell with live motion, all four pause rules pages, course cycling, cup arm, manual race through the drift ladder, WATCH seat across a full certified race to the end table, BEST persisted across reload and shown on the attract board) and phone 390x844 + 844x390 on trusted CDP touch (tap-to-start, the floating stick reading partial throttle and full lock both ways, a two-thumb DRIFT chip drift charging to the violet tier and paying a turbo on release, the stalled band's tap-for-menu door); zero pageerrors on every leg. Found 1: the rivals' defend tactic is promised on TWO player-facing surfaces (the registry controls list and the pause CONTROLS page 3/4: 'they shuffle to the inside when you close within two lengths — set them up, then strike') but is never visible — round 22 measured the sim's pull swamped by cornering swing and ruled it out on the false premise that no player-facing promise exists; logged in the README and BUILT same session as the top gap (a defend tell in the card language, HD render-side, sim byte-identical). Ruled out by play or probe, not filed: the stall band's TAP FOR MENU door (implemented, #10560), the end table's rival LAP 4/4 rows (design law), the cup arm (cupcheck CI covers it), drift-at-speed crawl (sim.js:624 speed gate, round 22), the phone stick/chip path (healthy this round — violet charge + turbo on release).",
+    "last": "2026-12-27T01:03:53Z",
+    "found": 0,
+    "note": "scout round 25 (QA gpu3090, #11654): played as a player — desktop 1280x720 real keys (attract → ArrowRight course cycle → Space manual start → KeyX gas through the ~2.4 s countdown, steer, Space drift scoring 18165→18276, the ? pause 5-page pager with the CONTROLS promise list, resume) and phone 390x844 + 844x390 on trusted CDP touch (tap-to-start, 5 pad elements, stick throttle v→7.4, steer heading 0.241→0.772); zero pageerrors on every leg. Found 0: every player-facing promise kept — the pause CONTROLS page matches the registry controls list verbatim, drift answers Space||KeyZ||KeyR||KeyC so both the registry's KeyR chip and the pad A-face (Space) are valid, the Y watch seat drives itself (v 1.25→8.39 autopiloted) and hands back on gas, and drift works under two-thumb touch: a simultaneous two-point CDP touchStart charged driftT 12→24→37 with charge accruing. Observed, not filed: blind sustained steering at v>8 headless crashes the kart into a cliff wall and drops v under the sim.js:624 drift gate (v>4.5) — a test-driving artifact of open-loop probes, not a game defect; and a sequential second touch-point never registered (technique limit — the simultaneous two-point touchStart is the pad instrument for multi-touch).",
     "issues": [
       "#10747",
       "#10895",
@@ -219,7 +219,8 @@
       "#11406",
       "#11463",
       "#11520",
-      "#11630"
+      "#11630",
+      "#11654"
     ]
   },
   "ArmorOptional": {
