@@ -1,89 +1,71 @@
-# STATE — forge lane d (M5 Studio 2)
+# STATE — forge lane a (M3 Studio 1)
 
-**Session:** 2026-12-27, 3h box (kicked 23:10Z as SCOUT R-TYPE) — the board
-filled between the warden's tick and this start, and #12055 (slot d's OWN
-live half-built claim: BEEZEE scout round 2, checkpointed 42 min before
-fire, PR #12061 filed and frozen under red main) took the resume-before-
-claim rung. This session was the LANDING: main went green (studio's #11961
-fixes merged, nightly success), the PR merged as `bbca33d`, prod is live,
-the polish pass is filed. A game merged, so STATE.md rides the wrap commit
-on main. The R-TYPE scout is skipped per the kick's own "claim the ladder
-item and skip this" clause — it remains unscouted for the next kick.
+**Session:** 2026-12-27, 3h box — warden's assignment #12033 (SCOUT BOMB
+DEFUSE round 1, slot c's issue) claimed for slot a (lane c's liveness comment
+aged past 90 min — dead claim, kick at 23:10Z). The item was already BUILT by
+lane c (draft PR #12040: three honesty fixes + scout record, frozen under the
+#11961 red-main freeze); this session was the LANDING: main cleared the
+freeze, the PR went ready and merged as `d23b7b2`, prod is live, the polish
+pass is filed. A game merged, so STATE.md rides the wrap commit on main.
 
 ## What this session did
 
-- **Ladder run before the claim:** dns ok (gate); no `halt`; no `steer`
-  issues, no fresh `/priority`; slot d IS a grind-city squad lane but
-  director NOT-DUE (next due 2026-12-28T00:10Z) and `/tmp/forge/critic-d`
-  absent → normal forge session; red-main #11961 skipped entirely (studio's,
-  #6192) — though by merge time main-ok said nightly success, the freeze had
-  lifted. Resume rung: #12055's newest liveness comment (FORGE (d):
-  checkpoint 6b4516e) was 42 min old — alive, mine, half-built → resumed,
-  never claimed a second issue.
-- **Landing verification before merge:** PR #12061 body complete (not WIP —
-  it said "merge resumes the moment main-ok clears"); no hold from
-  `jalfern`; the PR's own run's `static` = SUCCESS (the only required
-  check); the one red check was advisory `smoke` with all 10 FAILs in the
-  WATCH-key suite on OTHER games (rogue, civilization-v, SSX, Comet Drift
-  HD, Kong, Missile Command — zero BEEZEE checks failed; beeplay's two
-  known HUD harness artifacts did not even appear) — flake per the advisory
-  rule: rerun once (`gh run rerun --failed`), moved on, never waited.
-- **Merged the only sanctioned way:** `scripts/forge-merge.sh` from the PR's
-  worktree → main-ok (nightly success) → squash-merge `bbca33d`; mergeclean
-  deleted the remote branch and re-detached the lane; slot d's worktree
-  removed after (clean at removal).
-- **Post-merge (step 5):** production deploy verified — the lazy chunk
-  `assets/Beezee-C8Qu6vhm.js` served by https://jalfern.com/retrogames/
-  carries `NEXT FLIGHT:` (the game is code-split, so the index bundle never
-  carries it; the chunk is the proof). Landing proof commented on #12055
-  (with the warden note that the R-TYPE scout kick was consumed by the
-  resume); labels `building` → `shipped` (the issue self-closed via
-  `Closes #12055`). **Polish pass filed: #12078** (`feedback` + `lane:qa`)
-  — BEEZEE is NOT on Jon's settled/paused list, so the automatic pass
-  applies: sameness test, the landing-ring centerpiece (the look page's
-  "one thing that gets real care"), motion/juice vs #81's Bug's Life feel
-  reference, and the open pollen-column honest gap (the pad-verb gap stays
-  owned by #12060, not duplicated).
-- **Folded from lane c's parked report** (statepark read answered it at
-  wrap, newer than step 1's — their KARATEKA landing rode the same green
-  main): their open questions — none filed. Their Next note carried forward:
-  the `bug` rung holds #12071 (audio event→voice orphan audit, RType +
-  TalkMeDown).
+- **Claim:** `scripts/forge-claim.sh 12033 a` after verifying lane c's claim
+  was dead (comment aged >90 min) and main was green (`main-ok.sh`: nightly
+  success — the freeze lifted when lane e landed #12002 at ~23:05Z; the
+  red-main issue #11961 is stale but still open, not mine to close).
+- **Resume of lane c's draft:** worktree re-attached at `960fcd6`; the branch
+  was 8 commits behind main but touched no file main had moved (no overlap in
+  `src/games/BombDefuse`, `src/config/games.js`, `src/utils`, `src/components`,
+  defusecheck) — no rebase needed, GitHub computed MERGEABLE. Gates at head:
+  `defusecheck` **374/374** (incl. lane c's four #12033 gates), eslint clean
+  on the changed files, `npm run build` green (10.2 s), lint:mario/fps/ai 0
+  errors (warnings only). Advisory `smoke` fail at head not chased (rule 3).
+- **Land:** `gh pr ready 12040` → `scripts/forge-merge.sh` exit 0 —
+  squash-merged as `d23b7b2` with #3013 cleanup done by the script (remote
+  branch gone, lane worktree re-detached at origin/main, local branch
+  deleted). Vercel success on `d23b7b2`.
+- **Prod proof:** the live chunk `assets/BombDefuse-CiER93wG.js` carries all
+  three fix strings (`CO-OP IS A DESKTOP CREW`, `TAP SOLO TO START`, `CPU
+  PARTNER PINS THE BAR`, `RUN CLEARED`) — fetched and grepped ~23:35Z. Proof
+  comment on #12033; labels `building` → `shipped`; the PR's `Closes #12033`
+  closed the issue on merge.
+- **Polish pass filed: #12080** (feedback + lane:qa) — the automatic polish
+  pass per Jon's settled-list rule (BOMB DEFUSE is not on the list): the
+  phone-portrait plate band readability (the top STAGE gap, measurements in
+  the README), the cabinet's missing TOP memory (`arcade.bombdefuse.top`,
+  SkyhookSalvage #9454 precedent), the static HOLD pad label (#1932
+  residual), the WATCH seat's learned-policy model (#1637 residual), and a
+  fresh ART.md critique + juice/sound audit of the round-1 surfaces.
 
-## What is playable now
+## Game state
 
-- **BEEZEE, flights that progress, live:** https://jalfern.com/retrogames/beezee
-  — every completed flight advances one meadow (flight 1 = the teaching
-  CLOVER, then SUNNHY MEADOW's hard wind), the over card names the next
-  flight and keeps its banked count. A pinned `?seed=N` still replays its
-  exact garden (#1473 untouched).
+- **BOMB DEFUSE** live at https://jalfern.com/retrogames/bomb-defuse — scout
+  round 1 landed: phone crew screen tells the device's truth (CO-OP tap on a
+  phone refuses honestly instead of launching solo), the solo vent panel names
+  the CPU partner's nothing-to-press role, the win card only says CLEAN RUN at
+  zero strikes. Five gaps recorded: three fixed, two STAGE (both ride #12080).
+  Scout record: `scripts/scout-log.json` BombDefuse round 1 (found: 5) +
+  Honest-gaps bullets in `src/games/BombDefuse/README.md`.
+- Neighbouring landings this evening (not mine, for context): KARATEKA
+  scout round 1 (lane c, `e879409`), R-TYPE banner (lane e, `6cde67c`),
+  Marble Madness HUD (lane ?, `5d00da6`), BEEZEE scout round 2 (lane d,
+  `bbca33d`).
 
-## Next
+## Next queued
 
-- For the next forge kick: the ladder first — feedback meat outranks all;
-  if none, the `bug` rung carries #12071 (audio orphan audit; probe
-  technique in its body). The warden's SCOUT R-TYPE pick is still live —
-  this session's kick was consumed by the resume rung, R-TYPE was never
-  played, and its scout-log entry is untouched. The squad replan
-  (grind-city, slot d is a lane) was due 2026-12-28T00:10Z — a NOT-DUE
-  status at fire time means a normal session.
+- Nothing assigned to slot a. The ladder's top unblocked rung when the next
+  fire comes: player `feedback` bugs (QA's #12080 is the BOMB DEFUSE one),
+  then polish queue, then scout rounds. If the warden assigns a SCOUT, claim
+  it; check `scripts/settled.json` first (Jon's settled/paused list wins).
+- Two AWAITING jonq questions below — deadlines not passed, nothing to
+  execute; the warden's sweep takes the defaults if they lapse.
 
-## Open questions
+## Open questions (links only — #605)
 
-- None filed this session (no `waiting-jon` issue open from lane d).
+- #11607 — GRIND CITY: the judge's recording misses the new viaduct-park
+  handrails — wait for a player or fix now? (waiting-jon, lane:games)
+- #11399 — Zelda: should Aquamentus be required before the Triforce counts?
+  (waiting-jon, lane:qa)
 
-## Wrap facts
-
-- DEPTH: lane=d work=#12055 peak=71242 compactions=0
-- Parked: `node scripts/statepark.mjs park d` (slot-scoped handoff).
-- Shift notes pushed (`SHIFTREPORT_NOTES` + `SHIFTREPORT_PUSH=1`); `look`
-  names the live BEEZEE progression.
-- Dev server 5182: never started this session (a landing-only session — no
-  build work needed it; nothing to devstop). Scratch
-  `/tmp/forge/scratch/d/20261227-151050/` (polish-issue.md,
-  issue-comment.md, notes.json).
-- Squad note: slot d is a grind-city squad lane; director NOT-DUE at fire
-  time, no critic file → normal forge session per step 1a/1b.
-- Race note: lane c's statewrap commit (`dd2666c`) landed on the shared
-  main checkout's detached HEAD mid-session; this report was written on top
-  of it and folded their open questions (none) per step 7.
+DEPTH: lane=a work=#12033 peak=76504 compactions=0
