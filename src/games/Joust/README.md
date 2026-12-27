@@ -4,6 +4,25 @@ Williams' 1982 cabinet, rebuilt to the rules that made it recognisable: two
 riders on flying mounts, one lance each, and the one law — **the lower lance
 loses**. No enemy bullets, no power-ups: a joust, a troll hand, or the lava.
 
+## Look
+
+- **Remember seeing:** two riders crossing lances over a prehistoric dusk
+  arena, lava light rising from below the stone.
+- **Technique:** chunky pixel sprites at arcade resolution, every sprite
+  generated in code at runtime; no 3D, no vector.
+- **Palette and light:** indigo-to-violet night gradient with deterministic
+  stars; grey chipped-stone ledges; tan ground band; lava orange. The light
+  source is the lava below, not the sky — ridge lines and ledge feet sit in
+  its warm shade.
+- **The one thing that gets real care:** the joust — the rider-and-lance
+  silhouette at the moment the lances meet, the rule the cabinet is built
+  around.
+- **Must not look like:** the shelf's generic navy-and-stars night titles
+  (space, not dusk), and GRIND CITY's 3D neon (chipped stone and pixel, not
+  vector light).
+- **Ours:** our own pterosaur mounts, knights and arena; the named cabinet is
+  the bar for feel, never a model sheet.
+
 ## Files
 
 | File | What it is |

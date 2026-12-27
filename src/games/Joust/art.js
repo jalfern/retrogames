@@ -144,13 +144,25 @@ export function riderSprite(kind, frame) {
         px(g, cx - 4, cy - 19, 3, 1, p.plume)
         px(g, cx - 5, cy - 18, 2, 1, p.plume)
 
-        // lance, held high in front of the knight: thin white spearhead + hi shaft
-        px(g, cx + 6, cy - 30, 2, 4, '#f8f8f8')
-        px(g, cx + 6, cy - 26, 2, 18, '#e0d8c0')
-        px(g, cx + 6, cy - 26, 1, 18, '#f8f4e0')
+        // lance, held high in front of the knight: shaped as a weapon, not a
+        // hair — a leaf head (point, waist, lit left edge, shaded right edge),
+        // a socket row so the head never melts into the shaft, a two-tone round
+        // shaft and a dark butt cap below the grip. Paint only: the joust
+        // hitbox stays in sim.js, and the span matches the old hair tip-to-butt.
+        const lx = cx + 6
+        px(g, lx, cy - 32, 1, 2, '#f8f8f8')       // point
+        px(g, lx - 1, cy - 30, 3, 1, '#e8e8f0')   // waist shoulder
+        px(g, lx - 1, cy - 29, 3, 3, '#e8e8f0')   // leaf waist
+        px(g, lx - 1, cy - 29, 1, 3, '#f8f8f8')   // lit left edge
+        px(g, lx + 1, cy - 29, 1, 3, '#9898a8')   // shaded right edge
+        px(g, lx, cy - 26, 2, 1, '#585868')       // socket: head meets shaft
+        px(g, lx, cy - 25, 2, 15, '#e0d8c0')      // shaft body
+        px(g, lx, cy - 25, 1, 15, '#f8f4e0')      // lit left column
+        px(g, lx + 1, cy - 25, 1, 15, '#a89878')  // shaded right column
         // fist wrapped over the shaft at grip height (#7312)
-        px(g, cx + 6, cy - 12, 2, 2, p.knight)
-        px(g, cx + 6, cy - 12, 2, 1, p.knightHi)
+        px(g, lx, cy - 12, 2, 2, p.knight)
+        px(g, lx, cy - 12, 2, 1, p.knightHi)
+        px(g, lx, cy - 10, 2, 2, '#585868')       // butt cap below the grip
     })
 }
 
