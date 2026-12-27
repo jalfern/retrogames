@@ -1596,6 +1596,20 @@ brain gate). See the GP README for the full seat design and mutant history.
   idle-kick served the phantom kick again (the #9174 shape, second
   generation; retired the #8075/#8110 way).
 
+- **CLOSED (#11903, scout round 27, slot d 2026-12-27): the race-start call
+  collision** — the start pack always sits inside the defend window (60-460
+  px), so the first rival-defense tell fired on tick 0 of every race and
+  overprinted the 52 px GO!/count flash at screen centre: two messages at
+  once, against the stacking law the lesson bands (#11630) and the sky rows
+  (#9814) already keep. The tell now waits for the GO call to clear (40
+  ticks): the state stays live, the panel names it from tick 40 on; the sim
+  stays byte-identical and the contract rects never move. Gate:
+  cometdrifthdcheck's #11903 pin + `--mutate-defendgo` (the pre-fix build
+  WAS the mutant). Round 27 also ruled out by settled probes: the sandbank
+  "night" attract frame was the course-swap light fade caught mid-transition
+  (the settled race reads bright noon), and all four courses light as the
+  look page declares.
+
 ## Attract course selector (#794)
 
 The 2D twin's #534 lesson, ported: the title's ‹ › are real thumb-sized
