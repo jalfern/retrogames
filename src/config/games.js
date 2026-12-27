@@ -377,7 +377,7 @@ export const GAMES = [
     },
     {
         path: '/beezee',
-        pad: { layout: 'stick', buttons: [{ label: 'UV', code: 'KeyV' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
+        pad: { layout: 'stick', aLabel: 'THRUST', buttons: [{ label: 'UV', code: 'KeyV' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes. #12060: the A face dispatches Space — the bee\'s THRUST ("Space / Z / A button: Thrust, hold to fly") — but the pad declared no aLabel and faceLayout defaulted its label to FIRE; fire lives nowhere in this game, so the phone A face read a verb the game does not have (the #11970/#11974 family, lemmings aLabel ACT precedent)'},
         builtBy: 'forge',
         genre: 'adventure',
         added: '2026-10-09',

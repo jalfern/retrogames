@@ -746,6 +746,19 @@ if (MUT) {
     ok(/^\s*footer:\s*'none',/m.test(entry), 'the /beezee registry entry opts out of the shared shell footer (#6872)')
 }
 
+// #12060 (pad verb law, the #11970/#11974 family): the phone pad's A face
+// dispatched Space — the bee's THRUST — but the /beezee pad declared no
+// aLabel, and faceLayout defaults the label to FIRE when aLabel is unset:
+// the one button that flies the bee was labelled with a verb the game does
+// not have. Pin the declaration (lemmings `aLabel: 'ACT'` precedent) so the
+// A face says THRUST and FIRE never rides back over it.
+{
+    const src = readFileSync(new URL('../src/config/games.js', import.meta.url), 'utf8')
+    const entry = src.slice(src.indexOf("path: '/beezee'"), src.indexOf("path:", src.indexOf("path: '/beezee'") + 10))
+    ok(entry.includes("aLabel: 'THRUST'"), 'FACE-VERB: the /beezee registry pad declares aLabel THRUST — the A face says the game\'s own verb, not faceLayout\'s FIRE default (#12060)')
+    ok(!/label:\s*'FIRE'/.test(entry), 'FACE-VERB: no FIRE face rides the /beezee pad — fire lives nowhere in this game (#12060)')
+}
+
 // #6909 (sprint reachability, input path): every advertised sprint key must be
 // wired, and touch must carry the verb — R was dead ("Shift / R" in the
 // controls, read by nothing) and the pad had no sprint button while a 5.8 m/s
