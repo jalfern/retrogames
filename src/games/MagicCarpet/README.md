@@ -358,17 +358,25 @@ see item 5).
   every viewport), so the band anchors the bottom of the world and the pad rests
   on the frame, not on the sea. carpetcheck pins the shared rect at 1280x720 and
   390x844 (proved red by restoring the full-bleed GL by hand).
-- **The narration toast runs under the WATCH pill:** the centred `say()` line is
-  drawn on the HUD canvas, but the WATCH button is DOM on top of it, so a long
-  message ("THE COVEN RISES — 4 OTHER WIZARDS HOLD THIS WORLD") loses its tail to
-  the pill on desktop and any wide wrap — the news the game is telling you is the
-  part you cannot read. Readability; the polish pass owns it.
-- **No score layer where the original had one:** the 1994 cabinet's signature is
-  its orchestral score; here the place is carried by wind ambience and cast cues
-  alone (sim.js's documented runtime-synth analog). A player who knows the
-  original hears the absence the moment the carpet lifts; a melodic layer
-  synthesized at runtime (the house audio law) would answer it. Feel; the polish
-  pass owns it.
+- **CLOSED by #11682 (2026-12-26):** the centred `say()` line used to lose its
+  tail to the WATCH pill — the DOM button sits top-right over the canvas, and a
+  long message ("THE COVEN RISES — 4 OTHER WIZARDS HOLD THIS WORLD") ran under
+  it on desktop and any wide wrap. The toast now measures the pill's box in
+  canvas space (`pillRef` + the letterbox layout from `resize()`, re-measured
+  only when the layout or the pill's visibility moves) and reserves its column:
+  the line centres in what is left and shrinks 9px→6px to fit it, so no tail is
+  ever eaten. Proved by shot at 1280×720 (before/after) — full message clear of
+  the pill; phone (390×844) unchanged, the pill never overlaps its band there.
+- **CLOSED by #11682 (2026-12-26):** the missing score layer. The 1994
+  cabinet's signature was its orchestral score; the gap is now answered by a
+  runtime-synth modal bed (the house audio law — no assets): one track per
+  world arc (`sunset`/`breeze`/`star` cycling the fifteen arcs the way the
+  renderer cycles its three PALs), each stretched to slow modal steps
+  (`setMusicStep`, wider still in deeper arcs), the bus rising with the vault
+  (0.55→1.0 across the fill, the same seg the HUD flashes), ducking under every
+  cast cue, stepping back (0.18) while the pause book reads. Proved by probe
+  (`bedcheck`): bed starts on play with the arc's track and stretched step;
+  a cast dips the bus and it recovers.
 
 - **CLOSED by #1680:** Clone — the book reached eleven (#1668 shipped dissolve),
   but the original's later-game repertoire still missed creature-cloning.
@@ -946,3 +954,37 @@ original's full **forty-five worlds** — fifteen arcs of three atmospheres.
   have no event beat; the closest cadence line carries "FIRE BREEDS WOLVES ·
   THE VEIL HIDES YOU". A cast-capable attract demo is the remaining tail of
   this gap.
+
+## #11682 polish (2026-12-26, QA studio): THE TOAST KEEPS ITS TAIL · THE SCORE BED
+
+Two polish items, both audio/presentation — no rule, no sim change.
+
+- **The toast's reserved column.** `say()`'s centred line is canvas; the WATCH
+  pill is DOM over it. The toast now reads the pill's `getBoundingClientRect()`
+  and maps it into canvas space through the letterbox layout `resize()` stores
+  (`layoutRef = {sc, lx, ty}`); when the pill's box overlaps the toast's rows
+  (canvas rows ~15..26 under a 9px bold baseline at y=24) the toast reserves
+  `W − pillLeft + 6` and centres/shrinks in the remainder (9px down to a 6px
+  floor; `avail ≤ 40` keeps the full size rather than render a smudge). The
+  measurement is lazy and cached (`pillReserveRef`), re-armed only when the
+  layout moves or `screen`/`paused` change the pill's visibility — so the
+  60fps draw path pays nothing. Attract keeps its old full-width centre (no
+  pill there).
+- **The score bed.** `bedStart(lv)` runs on `startPlay` and on every `level`
+  event: `startMusic` picks the arc's track — `['sunset', 'breeze', 'star'][⌊lv/3⌋ % 3]`
+  — cycling the fifteen arcs the way `renderer.js` cycles its three PALs;
+  `setMusicStep(0.24/0.2/0.16 × (1 + min(arc,12)·0.02))` stretches each to slow
+  modal steps, deeper arcs wider still. `bedRise()` rides the HUD's own vault
+  seg: every seg-up sets the bus 0.55→1.0 with `setMusicLevel` (the house
+  precedent, Marble Madness #1758). Every `cast` event calls
+  `duckMusic(0.5, 0.22)` so the spell peaks over the bed and it recovers;
+  pause drops the bed to 0.18 while the book reads, resume/handleResume
+  restore `bedLevelRef.current`. `finish()`, the over→attract paths and
+  unmount call `stopMusic()` — the bed never outlives the run.
+  (`setMusicLift` is deliberately NOT used: only the ssx* tracks carry `lift`
+  arrays; the level/floor API is the portable rise.)
+- Proof: `shot.mjs` before/after at 1280×720 (the coven toast's lost tail is
+  the whole message, clear of the pill) + 390×844 unchanged; a scratch probe
+  (`bedcheck`) on the live page reads the music bus: track `sunset`, stepDur
+  0.24, scale 0.55 at start; a synthetic cast dips gain 0.088→0.082 and it
+  recovers to 0.088.
