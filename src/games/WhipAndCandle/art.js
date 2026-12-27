@@ -198,6 +198,59 @@ function paintBricks(g) {
             if (hsh < 0.06) { g.fillStyle = STONE_D; g.fillRect(x + 9, y + 4, 4, 2) }  // soot
         }
     }
+    paintArchitecture(g)
+}
+
+// the keep's composed architecture (#11984 rung-7 gap #1): the brick field was
+// one uniform wallpaper edge-to-edge — the original's halls are COMPOSED, with
+// pilasters bay-dividing the wall, a cornice and a string course capping it,
+// and a plinth dado seating the masonry on the floor. Same hue law (the three
+// course tones, no new hues), same pixel language (1px mortar joints, lit top
+// lips, shadowed feet), deterministic — drawn once into the cached bg.
+const PILASTER_XS = [8, 124, 212]
+function paintArchitecture(g) {
+    // cornice (top course) + string course above the window crowns: protruding
+    // bands a shade raised, lit top, shadowed foot, joints on the wall's rhythm
+    for (const y0 of [16, 40]) {
+        g.fillStyle = STONE_L
+        g.fillRect(0, y0, W, 8)
+        g.fillStyle = STONE_H
+        g.fillRect(0, y0, W, 1)
+        g.fillStyle = STONE_D
+        g.fillRect(0, y0 + 7, W, 1)
+        for (let x = 8; x < W; x += 16) g.fillRect(x, y0 + 1, 1, 6)
+    }
+    // plinth dado — the sunk tone seating wall on floor, lit lip on top
+    g.fillStyle = '#272c39'
+    g.fillRect(0, GROUND_Y - 8, W, 8)
+    g.fillStyle = STONE
+    g.fillRect(0, GROUND_Y - 8, W, 1)
+    g.fillStyle = STONE_D
+    for (let x = 12; x < W; x += 24) g.fillRect(x, GROUND_Y - 7, 1, 6)
+    // pilasters: lit left edge, body, shadowed right edge; course joints every
+    // 16 so the shaft reads as stacked stone, not a stripe; capital at the
+    // cornice, base at the dado — both proud of the shaft like real masonry
+    for (const px of PILASTER_XS) {
+        const top = 24, bot = GROUND_Y - 12
+        g.fillStyle = '#485061'
+        g.fillRect(px, top, 3, bot - top)
+        g.fillStyle = STONE_L
+        g.fillRect(px + 3, top, 3, bot - top)
+        g.fillStyle = '#2c3240'
+        g.fillRect(px + 6, top, 2, bot - top)
+        g.fillStyle = STONE_D
+        for (let y = top + 8; y < bot; y += 16) g.fillRect(px, y, 8, 1)
+        g.fillStyle = STONE_H
+        g.fillRect(px - 2, 12, 12, 2)
+        g.fillStyle = STONE_L
+        g.fillRect(px - 2, 14, 12, 10)
+        g.fillStyle = STONE_D
+        g.fillRect(px - 2, 22, 12, 2)
+        g.fillStyle = STONE_L
+        g.fillRect(px - 2, bot, 12, 4)
+        g.fillStyle = STONE_D
+        g.fillRect(px - 2, bot + 2, 12, 2)
+    }
 }
 
 // the floor is walked on, so it is worn: a chipped lit lip, two staggered
