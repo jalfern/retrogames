@@ -152,6 +152,11 @@ const SSXGame = () => {
     // board's mod; cycleBoard only ever walks the open pool).
     const rankIdx = RANKS.indexOf(rankFor(career.xp))
     const pendingModeRef = useRef('race')
+    // #11673 scout r33: the UI face of the pending mode — the attract chip
+    // row lights the pick so a phone player can SEE (and switch) the mode a
+    // tap-anywhere is about to start. The ref stays the one truth the start
+    // paths read; the state only ever mirrors it.
+    const [pendModeUi, setPendModeUi] = useState('race')
     const startPlayRef = useRef(null)
     const confirmSelRef = useRef(null)
     const [trickHeld, setTrickHeld] = useState(() => new Set())
@@ -167,6 +172,29 @@ const SSXGame = () => {
     const hudRef = useRef({})
     const setHud = (k) => (el) => { hudRef.current[k] = el }
     const setMode = useCallback((m) => { screenRef.current = m; setScreen(m) }, [])
+
+    // #11673 scout r33: a chip tap PICKS the mode and stops there. The old
+    // chip dispatched a synthetic keydown and let the window's any-key-start
+    // law (onDown) take the dispatch as a start — one tap on a mid-card chip
+    // both chose the mode and dragged the player off attract, the opposite of
+    // #8002's own comment on this row ("the row's stopPropagation keeps a
+    // chip's tap from also firing the window's tap-to-start"), and nothing on
+    // the card showed which mode was pending. The chip now writes the pick
+    // itself (and lights on it); the start stays tap-anywhere / any-key, and
+    // the law below keeps tap-anywhere dropping into RACE on a fresh attract.
+    const pickMode = useCallback((code) => {
+        audioController.init()
+        pendingModeRef.current = code === 'Digit2' ? 'showoff' : code === 'Digit3' ? 'freeride' : 'race'
+        setPendModeUi(pendingModeRef.current)
+        venueOnRef.current = false; setVenueOn(false) // mirror onDown's attract branch
+    }, [setVenueOn])
+    // A fresh attract is a fresh session: the standing law is any-key-or-tap
+    // starts RACE, so the entry — not the start tap — clears a carried pick.
+    useEffect(() => {
+        if (screen !== 'attract') return
+        pendingModeRef.current = 'race'
+        setPendModeUi('race')
+    }, [screen])
 
     useEffect(() => {
         const wrap = stageRef.current
@@ -2320,7 +2348,9 @@ const SSXGame = () => {
             if (sc === 'attract') {
                 if (net.active) { if (net.role === 'host') netHostStart(); return }
                 // #8002 item 4: tap-to-start opens the character select.
-                pendingModeRef.current = 'race'
+                // #11673: the pick survives this tap — a chip picked on the
+                // card is what tap-anywhere starts (it lit on the chip), and
+                // a fresh attract already cleared the pick to 'race'.
                 venueOnRef.current = false; setVenueOn(false) // #9023: race has no venue row — the toggle drops
                 selIdxRef.current = riderSelRef.current
                 setSelIdx(riderSelRef.current)
@@ -3224,13 +3254,20 @@ const SSXGame = () => {
                         3 FREERIDE). Any-key-or-tap still starts RACE — the law is
                         untouched, the modes are just finally on the card. */}
                     <div className="flex gap-2 mt-3 pointer-events-auto" onPointerDown={(e) => e.stopPropagation()}>
-                        {[['1', 'RACE', 'Space'], ['2', 'SHOWOFF', 'Digit2'], ['3', 'FREERIDE', 'Digit3']].map(([key, label, code]) => (
-                            <button key={code} type="button"
-                                className="px-3 py-1.5 rounded border border-cyan-300/40 bg-black/45 text-cyan-100 font-mono font-bold text-[11px] tracking-widest active:bg-cyan-300/25"
-                                onPointerDown={() => { if (screenRef.current === 'attract') window.dispatchEvent(new KeyboardEvent('keydown', { code })) }}>
-                                {TOUCH_PAD ? label : `${key} ${label}`}
-                            </button>
-                        ))}
+                        {[['1', 'RACE', 'Space'], ['2', 'SHOWOFF', 'Digit2'], ['3', 'FREERIDE', 'Digit3']].map(([key, label, code]) => {
+                            // #11673: the lit chip is the pending pick — a
+                            // phone player taps SHOWOFF and SEES it lit before
+                            // tap-anywhere commits; desktop keeps its number
+                            // billing on the same chip.
+                            const picked = pendModeUi === (code === 'Digit2' ? 'showoff' : code === 'Digit3' ? 'freeride' : 'race')
+                            return (
+                                <button key={code} type="button"
+                                    className={`px-3 py-1.5 rounded border font-mono font-bold text-[11px] tracking-widest active:bg-cyan-300/25 ${picked ? 'border-cyan-300 bg-cyan-300/25 text-white' : 'border-cyan-300/40 bg-black/45 text-cyan-100'}`}
+                                    onPointerDown={() => { if (screenRef.current === 'attract') pickMode(code) }}>
+                                    {TOUCH_PAD ? label : `${key} ${label}`}
+                                </button>
+                            )
+                        })}
                     </div>
                     <span className="block mt-2 text-xs text-cyan-200/50 tracking-widest">Y — WATCH THE PROVEN ROUTE</span>
                 </div>
