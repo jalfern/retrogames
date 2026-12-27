@@ -2,7 +2,7 @@
 // boots, its core rules hold, and it can be won. No browser, no three.
 // Run: npm run civcheck. Proven red-able (mutant) by hand — see README.
 
-import { CFG, T, newGame, step, canFound, cityYield, hexDist, neighbors, stateHash, CIVS, tileAt, unitAt, spawnUnit, doAttack, BARB, atWar, declareWar, makePeace, UNIT, defenseBonus, cityDefense, TECH, TECH_IDS, ERAS, hasTech, availableTechs, setResearch, canQueue, grantTech, IMP, IMP_IDS, RES, RES_IDS, canImprove, startImprove, connectedResources, resourceNetwork, resRevealed, queueDeny, roadCost, tileOwnedBy, tileYield, cityWorkedTiles, workedTileYield, workedYieldMap, POLICY, POLICY_IDS, BRANCHES, happinessOf, hasPolicy, canAdopt, adoptPolicy, unitCost, WONDER, WONDER_IDS, GP, GP_TYPES, canBuildWonder, hasWonder, gpReady, gpThreshold, gpCost, canRecruit, recruitGP, canUseGP, spendGP, canDeclareWar, canMakePeace, makeTrade, canTrade, cityStates, csInfo, canGift, giftCS, CS_IDS, CS0, isCS, coastalTile, coastalCityOf, isWater, findPath, orderMove, tileBlocked, inEnemyZoc, reachTiles, canEmbark, embark, canLand, land, transportFor, portsOfRealm, suppliedSea, hullSupplied, ARK_PARTS, arkPartsOf, arkPartsDone, eraCurve, cultureBeats, eraCrossNote, eraBoughtInfo, BUILDINGS, BUILDING_IDS, bldKind, bldDeny, hasBuilding, BLD_PREFIX } from '../src/games/CivilizationV/sim.js'
+import { CFG, T, newGame, step, canFound, cityYield, hexDist, neighbors, stateHash, CIVS, tileAt, unitAt, spawnUnit, doAttack, BARB, atWar, declareWar, makePeace, UNIT, defenseBonus, cityDefense, TECH, TECH_IDS, ERAS, hasTech, availableTechs, setResearch, canQueue, grantTech, IMP, IMP_IDS, RES, RES_IDS, canImprove, startImprove, connectedResources, resourceNetwork, resRevealed, queueDeny, roadCost, tileOwnedBy, tileYield, cityWorkedTiles, workedTileYield, workedYieldMap, POLICY, POLICY_IDS, BRANCHES, happinessOf, hasPolicy, canAdopt, adoptPolicy, unitCost, WONDER, WONDER_IDS, GP, GP_TYPES, canBuildWonder, hasWonder, gpReady, gpThreshold, gpCost, canRecruit, recruitGP, canUseGP, spendGP, canDeclareWar, canMakePeace, makeTrade, canTrade, cityStates, csInfo, applyKneelChoice, canGift, giftCS, CS_IDS, CS0, isCS, coastalTile, coastalCityOf, isWater, findPath, orderMove, tileBlocked, inEnemyZoc, reachTiles, canEmbark, embark, canLand, land, transportFor, portsOfRealm, suppliedSea, hullSupplied, ARK_PARTS, arkPartsOf, arkPartsDone, eraCurve, cultureBeats, eraCrossNote, eraBoughtInfo, BUILDINGS, BUILDING_IDS, bldKind, bldDeny, hasBuilding, BLD_PREFIX } from '../src/games/CivilizationV/sim.js'
 import { decide, plan, RESEARCH_ORDER } from '../src/games/CivilizationV/planner.js'
 import { readFileSync } from 'fs'
 
@@ -1709,9 +1709,15 @@ console.log('35. capital capture ≠ extinction — kneeling realms, original ca
     if (gs) {
         eq(victim.civ, 0, 'the original capital is taken by assault')
         eq(gs.civs[old].alive, true, '#1777: the realm SURVIVES the kneel — capital capture no longer ends the civ')
+        eq(gs.civs[old].fate, 'pending', '#11765: the knee hangs on the sword — the fate is a pending choice, not a script')
+        eq(gs.civs[old].fateBy, 0, 'the hand that took the seat holds the choice')
+        const kneelE = gs.events.find((e) => e.type === 'kneel' && e.civ === old && e.by === 0)
+        ok(!!kneelE && typeof kneelE.casus === 'string' && kneelE.casus.length > 0, '#11765: the kneeling is spoken with a casus belli')
+        ok(!gs.events.some((e) => e.type === 'civFall' && e.civ === old), 'no verdict yet — the fate waits on the sword')
+        ok(!gs.events.some((e) => e.type === 'civDead' && e.civ === old), 'the extinction path never fired — the body outlived the head')
+        eq(applyKneelChoice(gs, old, 'puppet'), true, 'the victor speaks: the realm kneels as a puppet')
         eq(gs.civs[old].vassal, 0, 'it submits to Rome, the hand that took the seat')
         ok(gs.events.some((e) => e.type === 'civFall' && e.civ === old && e.by === 0 && e.vassal === true), 'the fall is logged as a submission, not a collapse')
-        ok(!gs.events.some((e) => e.type === 'civDead' && e.civ === old), 'the extinction path never fired — the body outlived the head')
         const held = gs.cities.filter((c) => c.alive && c.civ === old)
         ok(held.length >= 1, `the puppet keeps its surviving cities (${held.length} still fly its colours)`)
         ok(!victim.capital, 'the fallen capital lost its star — plain city of the victor now')
@@ -1723,9 +1729,13 @@ console.log('35. capital capture ≠ extinction — kneeling realms, original ca
         ok(!atWar(gs, 0, old), 'a forced peace cools the front the moment the knee touches stone')
         const other = old === 1 ? 2 : 1
         ok(canDeclareWar(gs, old, 0) !== true && canDeclareWar(gs, old, other) !== true, 'a puppet never starts a war — at any table')
+        gs.civs[old].gold = 500
         step(gs, { endTurn: true })
-        ok(gs.events.some((e) => e.type === 'tribute' && e.civ === old && e.to === 0 && e.gold > 0), 'tribute arrives: the puppet purse flows uphill')
-        eq(gs.civs[old].gold, 0, 'the puppet-gold law takes the whole treasury each turn')
+        const tr = gs.events.find((e) => e.type === 'tribute' && e.civ === old && e.to === 0)
+        ok(!!tr && tr.gold > 0, 'tribute arrives: the puppet purse flows uphill')
+        const pop = gs.cities.reduce((s, ct) => s + (ct.alive && ct.civ === old ? ct.size : 0), 0)
+        ok(tr.gold <= pop * CFG.vassalTribute, '#11765: tribute is counted in hearths — one gold per population point, never the whole purse')
+        ok(gs.civs[old].gold > 0, '#11765: the till keeps its change — the whole-purse law is dead')
         const cities0 = gs.cities.filter((c) => c.alive && c.civ === old).length
         for (let i = 0; i < 8 && !gs.end; i++) step(gs, { endTurn: true })
         eq(gs.cities.filter((c) => c.alive && c.civ === old).length, cities0, 'a kneeling realm plants no colonies')
@@ -1781,6 +1791,95 @@ console.log('35. capital capture ≠ extinction — kneeling realms, original ca
         const gsO = structuredClone(gs); gsO.cities[victim.id].orig = false
         ok(stateHash(gsO) !== h0, 'the original-capital mark folds into the state hash too')
     }
+
+    // (f) #11765 — the other two fates. LIBERATE: the realm walks free with the
+    // victor's gift, no yoke, and the right to lift a sword again — while the
+    // captured seat stays the victor's spoil, so domination still counts it.
+    let gs3 = null, v3 = null, o3 = -1
+    for (const seed of [13, 14, 15, 16, 17, 18, 19, 20]) {
+        const g = newGame(seed, 0)
+        const s0 = g.units.find((u) => u.civ === 0 && u.kind === 'SETTLER')
+        step(g, { select: s0.id, found: true })
+        for (let i = 0; i < 20 && !g.end; i++) step(g, { endTurn: true })
+        const v = g.cities.find((c) => c.alive && c.civ > 0 && c.civ < BARB && c.capital && c.orig
+            && g.cities.filter((x) => x.alive && x.civ === c.civ).length >= 2 && landFreeNear(g, c.c, c.r))
+        if (v) { const oc = v.civ; if (storm(g, v)) { gs3 = g; v3 = v; o3 = oc; break } }
+    }
+    ok(!!gs3, 'a second realm kneels — the liberate proof')
+    if (gs3) {
+        eq(applyKneelChoice(gs3, o3, 'liberate'), true, 'the sword is sheathed: LIBERATE')
+        eq(gs3.civs[o3].fate, null, 'the choice is spent')
+        eq(gs3.civs[o3].vassal, null, 'the liberated realm wears no yoke')
+        eq(gs3.civs[o3].liberatedBy, 0, 'and it remembers who freed it')
+        ok(gs3.events.some((e) => e.type === 'liberated' && e.civ === o3 && e.by === 0), 'the gift is spoken in the log')
+        ok(!atWar(gs3, 0, o3), 'liberation cools the front for good')
+        ok(canDeclareWar(gs3, o3, o3 === 1 ? 2 : 1) !== 'your realm kneels — a puppet never starts a war', 'a liberated realm may lift a sword again — the yoke is off')
+        eq(gs3.cities[v3.id].civ, 0, 'the captured seat stays the victor\u2019s spoil — the domination pill still counts it')
+        // (g) the unanswered choice defaults to the yoke: a player crown that
+        // never speaks the fate kneels the realm by default — the harness never
+        // waits on a modal, and neither does the sword.
+        gs3.civs[o3].fate = 'pending'; gs3.civs[o3].fateBy = 0
+        step(gs3, { endTurn: true })
+        eq(gs3.civs[o3].vassal, 0, 'an unanswered choice defaults to the puppet — the yoke is the safe verdict')
+        eq(gs3.civs[o3].fate, null, 'the default spends the choice')
+    }
+
+    // (h) #11765 — ANNEX: the realm is erased from the map, cities, banners and
+    // treasury and all — but the provinces carry unrest, and with the unrest
+    // law turned up they burn: every annexed city defects to a rival crown.
+    let gs5 = null, v5 = null, o5 = -1
+    for (const seed of [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]) {
+        const g = newGame(seed, 0)
+        const s0 = g.units.find((u) => u.civ === 0 && u.kind === 'SETTLER')
+        step(g, { select: s0.id, found: true })
+        for (let i = 0; i < 20 && !g.end; i++) step(g, { endTurn: true })
+        const v = g.cities.find((c) => c.alive && c.civ > 0 && c.civ < BARB && c.capital && c.orig
+            && g.cities.filter((x) => x.alive && x.civ === c.civ).length >= 2 && landFreeNear(g, c.c, c.r))
+        if (v) { const oc = v.civ; if (storm(g, v)) { gs5 = g; v5 = v; o5 = oc; break } }
+    }
+    ok(!!gs5, 'a third realm kneels — the annex proof')
+    if (gs5) {
+        const nCities = gs5.cities.filter((c) => c.alive && c.civ === o5).length
+        const goldB = gs5.civs[o5].gold, gold0 = gs5.civs[0].gold
+        eq(applyKneelChoice(gs5, o5, 'annex'), true, 'the sword is drawn: ANNEX')
+        eq(gs5.civs[o5].alive, false, 'annexed, the realm is erased from the map')
+        eq(gs5.cities.filter((c) => c.alive && c.civ === o5).length, 0, 'every city and banner passes to the victor')
+        ok(gs5.events.some((e) => e.type === 'civFall' && e.civ === o5 && e.by === 0 && e.annexed === true), 'the fall is logged as an annexation')
+        const provinces = gs5.cities.filter((c) => c.alive && c.civ === 0 && c.unrest > 0)
+        ok(provinces.length >= nCities, `the provinces carry unrest — ${provinces.length} burned cities under the new crown`)
+        eq(gs5.civs[0].gold, gold0 + goldB, 'the whole treasury passes with the land — down to the last coin')
+        // the unrest law, turned up: every annexed province rolls to defect
+        const keepRebel = CFG.annexRebelChance; CFG.annexRebelChance = 1
+        step(gs5, { endTurn: true })
+        CFG.annexRebelChance = keepRebel
+        const rebels = gs5.events.filter((e) => e.type === 'rebel')
+        ok(rebels.length > 0, 'annexed provinces burn — unrest defects to a rival crown')
+        ok(rebels.every((e) => {
+            const ct = gs5.cities[e.city]
+            return ct && ct.alive && ct.civ !== 0 && ct.civ < BARB && !gs5.civs[ct.civ].cs && ct.unrest === 0
+        }), 'each defector runs to a living rival — never back to the conqueror, unrest spent')
+    }
+
+    // (i) #11765 — an AI overlord weighs the kneeling itself, and weighs it the
+    // same way twice: the fate of a realm never rides on the wall clock.
+    const aiPick = (seed) => {
+        const g = newGame(seed, 0)
+        const a = g.civs.find((c) => c.id > 0 && c.id < BARB && c.alive)
+        const b = g.civs.find((c) => c.id > 0 && c.id < BARB && c.id !== a.id && c.alive)
+        a.fate = 'pending'; a.fateBy = b.id
+        step(g, { endTurn: true })
+        return JSON.stringify([a.fate, a.vassal, a.liberatedBy, a.alive, b.alive])
+    }
+    const pick1 = aiPick(4), pick2 = aiPick(4)
+    eq(pick1, pick2, 'the AI overlord\u2019s verdict is deterministic — the same board, the same sword')
+    const p = JSON.parse(pick1)
+    ok(p[0] === null && (p[1] != null || p[2] != null || p[3] === false), 'the AI fate resolves into one of the three legal verdicts — never left hanging')
+
+    // (j) source pins — the sword is the player's, the three fates are on the card
+    const SRC = (f) => readFileSync(new URL(`../src/games/CivilizationV/${f}`, import.meta.url), 'utf8')
+    ok(/fate = 'pending'/.test(SRC('sim.js')) && /export function applyKneelChoice/.test(SRC('sim.js')), 'the knee hangs on the sword: pending fate, exported choice')
+    ok(/KNEEL AS PUPPET/.test(SRC('index.jsx')) && /LIBERATE/.test(SRC('index.jsx')) && /ANNEX/.test(SRC('index.jsx')), 'the shell offers all three fates at the kneeling')
+    ok(/type: 'rebel'/.test(SRC('sim.js')) && /annexRebelChance/.test(SRC('sim.js')), 'the unrest law is real: rebellion rolls and speaks')
 
     CFG.capitalSizeToWin = keepCap; CFG.cultureWin = keepCult; CFG.tourismWin = keepTour; CFG.turnLimit = keepTurn
 }

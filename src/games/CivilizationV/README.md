@@ -133,29 +133,44 @@ neutral sea already starves recovery there. This stage extends that real law as
 arcade rules; the gap it closes called it "supply lines", and the extension,
 not the original, is ours.
 
-**Capital capture ≠ extinction — realms KNEEL (polish #2, vassals #1777).** In
+**Capital capture ≠ extinction — realms KNEEL and the sword speaks their fate (polish #2, vassals #1777, the choice #11765).** In
 the original, razing every last unit is never how you win — the head of the
 snake is — and a beheaded realm doesn't die, it kneels. In `captureCity`, when
-a major civ's ORIGINAL capital falls to another major, the realm submits: the
-fallen capital loses its star and joins the victor in plain colours, but the
-rest of the realm stays its own — its surviving cities, garrisons and borders
-keep flying their own banner, run by their own AI as a puppet under the new
-overlord (`civ.vassal = <overlord>`, `civ.alive` stays true). The palace
-RELOCATES to the realm's largest surviving city (`relocatePalace`, the
-original's palace-move law; ties break to the older city), a forced peace cools
-the front, and the log records `civFall` with `vassal: true` alongside `peace`
-and `palace`. The yoke has three laws, all gated: **tribute** — every turn the
-puppet's whole purse flows to the overlord (`tribute` event; it stops the
-moment the vassal takes up arms again); **puppet peace** — `canDeclareWar`
-refuses any war started by a kneeling realm, at any table; **no colonies** — a
-vassal's cities never queue SETTLER (expansion is the overlord's privilege). If
-the overlord itself dies, its vassals cast off the yoke the same tick
-(`unbound`). A realm with no surviving city has nowhere to move the palace: it
-is extinguished honestly (`civDead`) — the body count path is still real, just
-rare. A NON-capital city falling changes nothing about the reign; Barbarians
-seizing a capital raze-without-vassalizing (majors-only: `civ < BARB &&
-old < BARB && old !== 0`); and a RELOCATED seat falling annexes that city and
-moves the palace again — a realm kneels once, at its first capital. This is
+a major civ's ORIGINAL capital falls to another major AND the realm still holds
+another city, the realm KNEELS: the fallen capital loses its star and joins the
+victor in plain colours, the rest of the realm stays its own — its surviving
+cities, garrisons and borders keep flying their own banner, run by their own AI
+— and its fate hangs as a PENDING choice (`civ.fate = 'pending'`,
+`civ.fateBy = <victor>`). The palace RELOCATES to the realm's largest surviving
+city (`relocatePalace`, the original's palace-move law; ties break to the older
+city), the front stays hot until the choice is spoken, and the log records a
+`kneel` event carrying the CASUS BELLI ("the realm still stands elsewhere — it
+kneels for the seat, not for the sword"). The victor's sword speaks the fate
+through `applyKneelChoice` (exported; the player's knee opens a three-way
+choice card, an AI overlord weighs strength and whim, and an unanswered player
+choice defaults to the yoke): **PUPPET** — the realm keeps its banner and pays
+tribute uphill; **LIBERATE** — the realm walks free with the victor's gift
+(`liberatedBy`, friendly to the crown that freed it, free to lift a sword
+again — the captured seat stays the victor's war spoil, so the domination pill
+still counts it); **ANNEX** — every city, banner and the whole treasury pass to
+the victor, but each annexed city carries UNREST. The yoke has three laws, all
+gated: **tribute** — every turn one gold per population point of the vassal's
+cities, capped at what the till can bear (`tribute` event; it stops the moment
+the vassal takes up arms again); **puppet peace** — `canDeclareWar` refuses any
+war started by a kneeling realm, at any table; **no colonies** — a vassal's
+cities never queue SETTLER (expansion is the overlord's privilege). Annexed
+provinces burn: each turn an unresting city rolls (`CFG.annexRebelChance`) to
+defect to the nearest living rival crown — tiles and all, `rebel` event; with
+no rival left to run to, the uprising is crushed and the unrest settles. If the
+overlord itself dies, its vassals cast off the yoke the same tick (`unbound`),
+and a kneeling realm whose crown fell unanswered walks FREE by default. A realm
+with no surviving city has nowhere to move the palace — kneeling needs a body
+to kneel — so it is extinguished honestly (`civDead`); the body count path is
+still real, just rare. A NON-capital city falling changes nothing about the
+reign; Barbarians seizing a capital raze-without-vassalizing (majors-only:
+`civ < BARB && old < BARB && old !== 0`); and a RELOCATED seat falling annexes
+that city and moves the palace again — a realm kneels once, at its first
+capital. This is
 what keeps the HUD pill honest: `X/3 rival capitals taken` counts ORIGINAL
 capitals (`gs.origCapOf` — the seats first founded), so a moved palace can
 never hide a fallen seat, and `victoryFor` domination reads the identical law
@@ -245,10 +260,11 @@ npm run civcheck          # 721 Node checks: boot, determinism, founding, econom
                           # victory order + culture ledger + race reachability §33,
                            # transports §34 (embark/land/assault/drown laws, capacity, hash fold)
                            # capital capture ≠ extinction §35 (original-capital fall KNEELS a two-city
-                           # realm: palace relocates, forced peace, whole-purse tribute, puppet no-war +
-                           # no-colony laws, unbind on overlord death; single-city realm extinguishes;
-                           # pill counts ORIGINAL capitals; three falls trip DOMINATION; determinism +
-                           # hash folds for vassal/orig marks)
+                           # realm: pending fate + casus, puppet/liberate/annex verdicts, default yoke,
+                           # palace relocates, forced peace, per-population tribute, puppet no-war +
+                           # no-colony laws, unbind on overlord death, annexed provinces defect on
+                           # unrest; single-city realm extinguishes; pill counts ORIGINAL capitals;
+                           # three falls trip DOMINATION; determinism + hash folds for vassal/orig marks)
                            # spaceship plates §36 (four named plates split the 70 ledger, one at a time per
                            # yard in ANY order, exact cost with no spill, named weld events, launch only
                            # when all four are DELIVERED, duplicate mobilise drops, rival tracks stay
@@ -306,8 +322,11 @@ npm run lint:civ          # eslint gate for the game + its scripts
     = fellCapital && !!city.orig && …` → `false`) → §35's submission, palace,
     forced-peace, tribute, puppet-war and puppet-colony checks go red (seven
     of them — without the kneel the world is back to annex-or-die); restore.
- 4b. In `sim.js` the tribute block (`&& C.gold > 0`) → `&& false` → only the
-    §35 tribute pair reddens (the yoke keeps its other laws); restore.
+ 4b. In `sim.js` the tribute block (`const gold = Math.min(C.gold, pop * CFG.vassalTribute)`)
+    → `const gold = 0` → only the §35 tribute pair reddens (the yoke keeps its
+    other laws); restore. 4c. In `sim.js` `rebellionSweep`, skip the roll
+    (`if (!ct.alive || !ct.unrest) continue` → `continue`) → §35's defect pair
+    reddens; restore.
  5. In `sim.js` `pumpCityQueue`, drop the plate delivery (`gs.arkParts[city.civ]
      |= 1 << pi` → `|= 0`) → nineteen checks go red (§32's launch, §36's ledger
      folds, §40's deliveries and mobilisations — a finished yard that never marks
@@ -330,15 +349,19 @@ npm run lint:civ          # eslint gate for the game + its scripts
 
 ## Honest gaps (what the full original has that this arcade run does not)
 
-- **CLOSED by #1777:** *Vassals are annexed, not puppets* — the realm whose
-  ORIGINAL capital falls now kneels instead of folding: it keeps its surviving
-  cities, garrisons and banner as an AI puppet, the palace relocates, tribute
-  flows to the overlord each turn, and puppets never start wars or plant
-  colonies (all gated in §35, mutant-pinned). Still owed honestly: the
-  overlord has no liberate/annex **choice** (kneeling is automatic, annexing a
-  kneeling realm still takes cities one by one by siege), tribute is a flat
-  whole-purse rather than the original's scaled per-population cut, there is no
-  rebellion chance, and no Casus-Belli flavour on the forced peace.
+- **CLOSED by #1777 + #11765:** *Vassals are annexed, not puppets — and the
+  knee is a choice, not a script* — the realm whose ORIGINAL capital falls
+  kneels with a casus-belli flourish, and the victor's sword speaks its fate:
+  PUPPET (per-population tribute — one gold per population point, never the
+  whole purse), LIBERATE (walks free with the victor's gift and a friendship),
+  or ANNEX (cities, banners and treasury pass at once — but annexed provinces
+  carry unrest and can defect to a rival crown). The player's knee opens a
+  three-way choice card; AI overlords weigh strength and whim; an unanswered
+  choice defaults to the yoke (all gated in §35, mutant-pinned). Still owed
+  honestly: the original's diplomacy-screen depth (no open-borders deal, no
+  denunciation ladder, no resolution vote at the kneeling), annexed-city
+  resistance is a flat unrest roll rather than the original's occupation
+  pressure, and liberated realms do not join the victor's wars as allies.
 - **Sea combat flavor beyond hulls** — transports cross any coast-to-coast sea
   in path range; no naval tactics stack (no ranged port bombardment from the
   water, no promotions, no line-of-battle). Supply lines CLOSED by #2065: hulls
