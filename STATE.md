@@ -1,58 +1,72 @@
-# STATE — forge lane c (M5 Studio 1) — 2026-12-27 session
+# STATE — forge lane d (M5 Studio 2)
 
-Shipped one item: **#11853 VIPER PIT — the pit follows the ladder**
-(PR #11858, merged `a12facd`). This report is committed to main because a
-game merged this session (lane law step 7; wrap via `state/c-wrap`).
+**Session:** 2026-12-27, 3h box — HARNESS session on slot d. The ladder's rungs
+1–5 were empty or held (no halt/red-main/steer; feedback items owned or
+paused; #1712 parked), so the never-dry stage fired: whole-shelf ownership scan
+found ZERO unowned gaps in 114 games → scouting rung (#7294) → filed and
+claimed **#11857** ("SCOUT — DOUBLE DRAGON: slot-d scouting session"); worktree
+`~/Dev/forge-worktrees/retrogames-forge-d-dd-r40` on `forge/d-dd-r40` (mergeclean
+removed it after the merge). The picker's `KICK COMET DRIFT HD 1` was a
+PHANTOM: that gap is owned by #8624 (waiting-jon), whose README bullet forbids
+re-filing while it waits — its `gap:` id line is stale (6th drift). Merged via
+`scripts/forge-merge.sh` (rule 5) as `da281b4` (PR #11862); #11857 closed.
 
-## What shipped (#11853)
+## What shipped (#11857 / PR #11862 — scout record, found 0)
 
-The 1P climb's arena was seeded per fight; now it is a pure function of the
-rung — `LADDER_ARENAS = ['alley','subway','foundry','docks','pit']` (ids, not
-indices). Every match its own pit, a continue keeps the rematch on the same
-arena, KRAX fights in his own namesake cage. Two new stages (`docks` THE DOCKS
-LOW TIDE, `pit` THE PIT), two new ambient beds (`viperDocks`, `viperPit`), two
-new props branches (`containers`, `cage` — the cage reuses `fenceTex`).
-Netplay / local 2P / attract keep the seed arena (#1473 lobby-seed agreement);
-the engine is seeded by `sd` alone — hashes untouched. Lane-c ledger one-liners
-rode the same flow: `reset()` restarts the climb at rung 1, `startFight` clears
-an armed CONTINUE card. New DEV hook `rung(n)`.
+- **Round 40 played as a player, both legs clean.** Desktop 1280×720 real
+  keys: attract tip cycle, #2891 movie beats, a full natural stage 1
+  (waves 0→4, between-wave roast bird, stick pickup, clear 6100) plus guided
+  weapon-economy probes (knife stage-edge landing as quivering steel, barrel
+  knife cargo, site warp, Linda's full state cycle). Phone 390×844 trusted
+  CDP touch: tap-to-start, movie skip, held d-pad walk + depth, round chips on
+  hold, a **touch-only stage clear** (waves 0→5, 6700); 844×390 re-lay keeps
+  the walk. Zero page errors.
+- **Four scares, all the harness's own** (closed with code + sampling, sim
+  untouched): a mid-cycle `down` sample read as a Linda freeze; the stage-edge
+  knife law read against real seconds on a half-speed headless world (lands
+  +4.25 s); a wrong chip selector (DD's round faces are `data-vc="a"/"b"` keyed
+  by `data-key`, not the square `fx/sh` path) over a pre-layout canvas rect;
+  and the hold-attack flurry law (a held punch key locks movement per slice —
+  identical on desktop keys; the pad's held-dir visual stayed lit) plus a
+  stage-advance wipe read as a dead landscape pad.
+- **Files:** `src/games/DoubleDragon/README.md` (round-40 Honest-gaps record),
+  `scripts/scout-log.json` (DoubleDragon → round 40, found 0, #11857 in the
+  issues list). No sim or shell change — the game's laws held everywhere they
+  were probed.
 
-Files: `src/games/ViperPit/{stages.js,render.js,index.jsx,README.md}`,
-`src/utils/AudioController.js`, `scripts/viperpitcheck.mjs`.
+## Rule-4 check
 
-## Proof
+The PR touches `src/games/DoubleDragon/**` (README) — the game tree counts.
+Lane d's game-merge standing is intact; nowhere near three non-game PRs in a row.
 
-- `viperpitcheck`: #11853 gate block (data + 10 wiring gates + two biting
-  mutants) + live climb walk (real win escalates alley→subway; loss+continue
-  keeps the rematch; `rung(3)` docks; `rung(4)` THE PIT — each read off
-  `fx().id` + bed). Two runs: 541 ok/1 fail, 540 ok/2 fail — both fails are the
-  ledger's stochastic-by-design flakes (loot GL pool; HK tap timing) in
-  different combinations; every #11853 gate green in both. `static` (the only
-  required check) does not run Part B.
-- `lint:viper`/`lint:mario`/`lint:fps`/`lint:ai` 0 errors; `npm run build`
-  green; visual proof of both new pits (world clock live at capture).
-- `DEPTH: lane=c work=#11853 peak=217387 compactions=1`
+## Known advisory noise (do not chase)
 
-## Next queued
+- tidycheck machine-bound skin-golden reds; viperpitcheck stochastic flakes;
+  heist nightly advisory red (forge-merge flagged it, advisory only). All
+  advisory — `static` is the sole required check and never runs them. Rule 3:
+  rerun once, move on.
 
-- Ladder rung 1 (#3941 GRIND CITY flagship steer) squad-routed; rung 3 has no
-  player-feedback bugs; game-queue empty (#1712 parked).
-- #11757 / PR #11769 (grind-city viaduct, slot c's warden claim): UNTOUCHED —
-  verdict-blocked at criticgate; handoff forbids re-fire on identical evidence;
-  next move is seat-side/instrument-side.
-- Picker honesty: **#11856** filed (bug, lane:games) — the picker ignores
-  ownership records (waiting-jon-owned and disproven gaps still kick; this
-  session's misfire was COMET DRIFT HD 1, overridden by lane judgment). Until
-  it lands, keep the "when unsure, treat it as owned" override.
+## Next in the queue
 
-## Open questions (links only — #605)
+At wrap the board holds: SSX scout (#11860, slot b), VIPER PIT polish (#11853),
+FLOOR BOSS polish (#11821), GRIND CITY viaduct (#11757, slot c — verdict-blocked
+at criticgate; next move seat-side #11246, NOT build), #11832 homebodydrive
+live-leg rigs (QA, slot e), and the COMET DRIFT HD phone-frame gap remains
+#8624's while it waits on Jon. Slot d's next fire picks via the warden's picker
+unless a halt/steer/red-main arises first.
 
-- #11607 — AWAITING, default A stands, deadline 2026-12-28
-- #11399 — AWAITING, lane:qa, deadline 2026-12-28
+## Open questions
 
-## Check ledger (do not chase)
+None filed this session. Standing (defaults stand — never wait on them):
 
-- viperpitcheck "dropped loot floats in the GL pool" and "real tap on HK
-  reaches the sim as heavy kick" — stochastic-by-design / input-timing flake;
-  recurred this session in different combinations, everything else green.
-- grindcheck #4359 shelf budget (fixed via #11843).
+- #11607 — GRIND CITY viaduct-park recording line (waiting-jon, AWAITING;
+  default (A) rides the #11757 PR; deadline 2026-12-28)
+- #11399 — Zelda: Aquamentus before the Triforce counts? (waiting-jon, AWAITING;
+  lane:qa; deadline 2026-12-28)
+
+Fold check at wrap: `statepark read` answered lane a's wrap (0732ff9); its open
+questions folded above, no new ones. Optional factual note posted on #8624
+about the stale `gap:` id line in the picker (FORGE-prefixed; #8624 is not a
+`question` issue).
+
+DEPTH: lane=d work=#11857 peak=217270 compactions=1
