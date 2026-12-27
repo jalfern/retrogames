@@ -554,29 +554,38 @@ const DonkeyKongGame = () => {
         const drawHammerItem = (h) => {
             if (h.taken) return
             const tw = Math.floor(gs.tickN / 20) % 2 // idle twinkle so it reads as a pickup
-            // #5994 art pass — the stage mallet was the last flat-fill sprite on
-            // the stage (bare #c88040/#e8e8e8 while DK/Pauline/Jumpman/barrels
-            // carry the halo idiom) and its T silhouette read as a signpost at
-            // play scale. Same idiom and same anchors as #5649/#5688: 1px warm
-            // near-black halo down first so no fill eats a neighbour's outline,
-            // then two-tone wood (lit front edge, grip band) and a steel head
-            // with a lit top face and a deep cheek, so the head reads as a head.
-            // Footprint unchanged — sim hitboxes and shelf geometry untouched.
+            // #11671 round 6 — the round-4 critique's gap #3: the mallet read
+            // as a white T-blob on a post, a sign, not a power-up. Same halo
+            // idiom and same anchors as #5994, but the head is now a barrel —
+            // cap and bottom rows step one pixel in at each end over a
+            // mid-gray body under a lit top face, the deep cheek and shadowed
+            // bottom keep the light reading from ABOVE, and the twinkle rides
+            // a corner glint instead of the whole fill (no flashing blob).
+            // The handle is its own wood form: lit front edge, a seat shadow
+            // where the head lands, the grip band and a butt block inside the
+            // halo — four cues that say grip, not post. Draw-only: footprint,
+            // anchors, sim hitboxes and shelf geometry untouched.
             const OUT = '#401404'
             const WOOD = '#c88040', WOOD_L = '#e8a860', WOOD_D = '#8a5020'
-            const STEEL = tw ? '#e8e8e8' : '#c0c0c0', STEEL_L = '#ffffff', STEEL_D = '#808080'
+            const STEEL = '#a8a8a8', STEEL_L = '#e0e0e0', STEEL_D = '#606060'
+            const GLINT = tw ? '#ffffff' : '#c8c8c8'
             const box = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h) }
             // Halos first: handle, then head.
             box(h.x - 2, h.y, 4, 10, OUT)
             box(h.x - 6, h.y - 4, 12, 7, OUT)
-            // Handle (wood) up from its shelf: lit front edge, deep grip band.
+            // Handle (wood): lit edge, seat shadow, grip band, butt block.
             box(h.x - 1, h.y + 1, 2, 8, WOOD)
             box(h.x - 1, h.y + 1, 1, 8, WOOD_L)
+            box(h.x - 1, h.y + 2, 2, 1, WOOD_D)
             box(h.x - 1, h.y + 5, 2, 1, WOOD_D)
-            // Steel head on top: lit face line, base body, deep trailing cheek.
-            box(h.x - 5, h.y - 3, 10, 5, STEEL)
-            box(h.x - 5, h.y - 3, 10, 1, STEEL_L)
-            box(h.x + 2, h.y - 2, 3, 4, STEEL_D)
+            box(h.x - 2, h.y + 8, 4, 1, WOOD)
+            box(h.x - 2, h.y + 8, 1, 1, WOOD_L)
+            // Head: barrel — 8-wide cap and bottom rows over the 10-wide body.
+            box(h.x - 4, h.y - 3, 8, 1, STEEL_L) // lit top face
+            box(h.x - 5, h.y - 2, 10, 3, STEEL) // body
+            box(h.x + 3, h.y - 2, 2, 3, STEEL_D) // deep right cheek
+            box(h.x - 4, h.y + 1, 8, 1, STEEL_D) // shadowed bottom row
+            box(h.x - 4, h.y - 2, 2, 1, GLINT) // corner glint, twinkles
         }
 
         const drawOilBarrel = () => {
