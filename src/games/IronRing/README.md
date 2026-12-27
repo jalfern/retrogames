@@ -127,6 +127,18 @@ trick), camera tracks the midpoint and zooms with the spacing.
 
 ## Honest gaps (polish-pass candidates)
 
+- **CLOSED by #11721 (scout round 27, slot e)** phone LANDSCAPE hid the two
+  load-bearing labels: the pad's mode pill ("PAD · D-PAD") sat exactly on the
+  round-timer plate at top centre and the collapsed ARCADE/PAUSE chip band sat
+  exactly on both fighter nameplates — the clock and the names, invisible on a
+  phone turned sideways (a portrait phone and desktop never saw it). Fixed in
+  the scout session: `hudlayout.js` is one pure layout law (compact landscape =
+  wide and short) that drops the timer plate below the top band and the
+  nameplates below the bars; every other viewport keeps the #8088 seats.
+  Gates: `ironringcheck` Node (the law per viewport) + a landscape browser leg
+  that rect-tests the DOM chrome against the layout and pixel-reads the HUD
+  canvas (digits at the new seat, old seat empty, names below the bars, bar
+  ends empty), with the pre-fix seat pinned as the can-fail proof.
 - **CLOSED by #1699** Multi-hit specials — hyde's dash is a 2/3/4-hit rush,
   melee supers reconnect (see Rules worth knowing).
 - **CLOSED by #1732** qcb — SABLE ships the **ward**: a slow (0.10), long-lived
@@ -193,3 +205,32 @@ trick), camera tracks the midpoint and zooms with the spacing.
   airThrow: true`, real fight + attract). Gates: `ironringcheck` part A —
   cabinet flags, mash-fills-stun, slow-tap regen, no-attack/still-blocks while
   stunned, wear-off + clean-hit reset, air-grab escape, determinism.
+
+## Scout findings — round 27 (#11721, open)
+
+Found playing IRON RING as a player — desktop 1280×720 with real keys, phone
+390×844 and landscape 844×390 with trusted CDP touch, plus a motion probe —
+slot e, 2026-12-27. The top gap (landscape HUD occlusion) was built and gated
+in the same session (see the Honest-gaps bullet above). The rest live here,
+deliberately NOT as "Honest gaps" bullets: this README's ladder contract is
+zero open gaps in that section (#2569), so these wait for a polish pass
+instead of re-scoring the title.
+
+1. **No PERFECT callout.** A round won at full health announces nothing —
+   the engine's `koRound` always sets 'K.O.' and no 'PERFECT' string exists
+   anywhere. The 1991 original shouts PERFECT on a flawless round; a probe
+   won one at 100/100 hp and saw no banner at all.
+2. **The meter strips ride under the phone pad glass.** The super-meter /
+   guard / stun strips sit at H*0.9 — under the VirtualControls pad in both
+   phone orientations, the SUPER! flash and METER legend with them. A phone
+   player reads meter state through the dpad at best.
+3. **Motion inputs are a hard 16-tick window.** `matchMotion` (window 16,
+   gap 9) gives ~0.27 s first-direction-to-button. A genre-speed fireball
+   roll (150 ms per direction) whiffed into a normal or nothing on both keys
+   and touch; a slower roll (~200 ms per direction) landed.
+4. **Three stages for a six-opponent ladder.** Each stage is fought about
+   twice per run; the original gives nearly every matchup its own stage.
+5. **No stage music.** Synthesized SFX only (hits, bells, jingles) — the
+   original's stage themes carry half the identity.
+6. **The ladder ends on a single champion card** (title + one matchup
+   quote); no per-fighter ending sequence.

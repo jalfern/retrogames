@@ -23,6 +23,7 @@ import { ROSTER, BY_ID, LADDER, matchupLine } from './fighters.js'
 import { createScene, buildFighter, buildStage, attachShelfProps } from './render.js'
 import { STAGES } from './stages.js'
 import { createHostSelect } from './netselect.js'
+import { hudLayout } from './hudlayout.js'
 
 const SIM_MS = FIXED_DT
 const SEATS = 2
@@ -587,7 +588,12 @@ const IronRingGame = () => {
             const ui = (px) => { hctx.font = `bold ${px}px "Courier New", monospace` }
 
             if (scr === 'play' || scr === 'champion') {
-                const bw = W * 0.36, bh = Math.max(14, H * 0.038), by = H * 0.05
+                // #11721: one layout law for the two load-bearing labels — in
+                // compact landscape the DOM chrome (top chip band + pad pill)
+                // sits on the classic seats, so the timer plate and the
+                // nameplates drop clear of it (hudlayout.js, check-pinned).
+                const L = hudLayout(W, H)
+                const bw = L.bw, bh = L.bh, by = L.by
                 // #10268: near-opaque HUD band behind the top row. Stage props
                 // live right behind this band (the dojo moon bled around the
                 // timer plate from dead-center, then around the P1 bars once
@@ -619,7 +625,7 @@ const IronRingGame = () => {
                     hctx.lineWidth = Math.max(3, H * 0.006)
                     hctx.strokeStyle = '#170f1f'
                     hctx.fillStyle = '#fff'
-                    const nameY = by + bh / 2 + Math.max(11, H * 0.024) * 0.35
+                    const nameY = L.plateY
                     hctx.strokeText(f[i].def.name, i === 0 ? x + 6 : x + bw - 6, nameY)
                     hctx.fillText(f[i].def.name, i === 0 ? x + 6 : x + bw - 6, nameY)
                     // #8088: legend for the health bar — dim LIFE at the inboard
@@ -708,9 +714,9 @@ const IronRingGame = () => {
                 ui(Math.max(22, H * 0.05))
                 hctx.textAlign = 'center'
                 hctx.fillStyle = '#0b0814'
-                hctx.fillRect(W / 2 - Math.max(30, W * 0.033), by - 4, Math.max(60, W * 0.066), bh + 8)
+                hctx.fillRect(W / 2 - L.timerW / 2, L.timerTop, L.timerW, bh + 8)
                 hctx.fillStyle = gs.timer <= 600 && gs.phase === 'fight' ? '#ff5a3c' : '#fff'
-                hctx.fillText(String(Math.max(0, Math.ceil(gs.timer / 60))).padStart(2, '0'), W / 2, by + bh)
+                hctx.fillText(String(Math.max(0, Math.ceil(gs.timer / 60))).padStart(2, '0'), W / 2, L.timerTop + bh)
                 if (bannerT > 0) {
                     bannerT--
                     ui(Math.max(34, H * 0.09))
