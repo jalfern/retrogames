@@ -328,6 +328,20 @@ Mutant: neuter the fallback push => exactly those gates red.
   water-job truth table, sip plan shape + priorities, determinism); the 8/8
   pair-win pins are unchanged by the sip. *Still open:* stage-2 spice (extra
   dishes, day/night rush) stays on QA's polish backlog.
+- **Scout #12003 (2026-12-27) — select screen has no tap-to-start:** a touch
+  player taps attract → select and is stuck: `onPointerDown` only handled
+  `attract` and `over`, never `select`, and the VirtualControls pad only mounts
+  during play. The select screen even drew 'ON TOUCH: PAD DRIVES SEAT 1',
+  implying touch could interact, but there was no way to start. Built this
+  session: seat chips are tappable (tap to pick the cook count), any other tap
+  on select starts the shift (the Space/Enter equivalent), and the select hint
+  is touch-aware ('TAP COOK TO PICK   TAP TO START').
+- **Scout #12003 (2026-12-27) — keyboard-only hint wording on touch:** the
+  over screen said 'SPACE FOR THE NEXT SHIFT', the select screen said 'ARROWS
+  PICK   SPACE START', and the bottom bar said 'ARROWS MOVE SPACE TAKE B TOSS
+  V RADIO' — all keyboard-only on a touch device. This session made each hint
+  branch on `IS_TOUCH` to name the pad / tap equivalents. Still open: seat 2's
+  partner toggle (P on keyboard) has no touch control.
 
 ## WATCH (#1637 batch 22) — Y seats the proven pair
 `Y` seats `makeCpuEmitter` on every seat — the line-cook + runner pair

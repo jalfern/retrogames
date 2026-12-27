@@ -829,5 +829,13 @@
     "issues": [
       "#12059"
     ]
+  },
+  "ShortOrderShout": {
+    "last": "2026-12-27T20:10:18Z",
+    "found": 2,
+    "note": "scout (SCOUT SHORT ORDER SHOUT round 1, #12003, slot a): played as a player - attract on real keys, full desktop run (solo 1-seat, fired path 3 strikes, over screen, over→select via Space, WATCH win-path proven score 2844 served 14), soup circuit served end-to-end (score 189 served 1), phone 390x844 with CDP touch: tap attract→select, select-stuck proof (tap on select → still select), phone keyboard-Space→play. Zero pageerrors. Found 2: (1) select screen has no tap-to-start — onPointerDown only handled attract and over, never select; touch players tap attract→select and are stuck; BUILT same session: seat-chip taps + tap-to-start + touch-aware select hint; (2) keyboard-only hint wording on touch — over screen 'SPACE FOR THE NEXT SHIFT', select 'ARROWS PICK SPACE START', bottom bar 'ARROWS MOVE SPACE TAKE B TOSS V RADIO'; BUILT same session: each branches on IS_TOUCH. Ruled out by play: melt second-patty (engine correct — a second melt ticket spawned mid-circuit, route wasn't ticket-aware; soup serve proves cook→serve path), phone pad missing (VirtualControls hides on trusted keydown — my driver used keyboard Space; a touchstart re-shows it), ROTATE YOUR PHONE card (documented shelf behavior). First ShortOrderShout round.",
+    "issues": [
+      "#12003"
+    ]
   }
 }

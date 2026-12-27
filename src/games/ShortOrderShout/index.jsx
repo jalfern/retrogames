@@ -432,6 +432,17 @@ export default function ShortOrderShout() {
                 if (inRect(p, VOX_RECT)) { voxPress = 6; toggleVoiceArm(); return }
             }
             if (sc === 'attract') { selectRef.current = 2; setScreen('select') }
+            else if (sc === 'select') {
+                // #12003 tap-to-start: seat chips pick the cook count; any other
+                // tap on select starts the shift (the Space/Enter equivalent).
+                for (let n = 1; n <= 4; n++) {
+                    const px = CANVAS_W / 2 - 60 + (n - 1) * 40
+                    if (p && p.x >= px && p.x <= px + 24 && p.y >= 86 && p.y <= 110) {
+                        selectRef.current = n; return
+                    }
+                }
+                humanStart()
+            }
             else if (sc === 'over' && performance.now() - overAtRef.current > 900) { seedRef.current = (seedRef.current + 1) >>> 0; setScreen('select') }
         }
         const onPointerUp = () => { if (micHold) { micHold = false; talkEnd() } }
@@ -1395,7 +1406,7 @@ export default function ShortOrderShout() {
                 }
             } else {
                 legend = ['1', '2', '3', '4'].slice(0, g.seats).map((n, i) => `P${n}${i === 0 ? ' YOU' : partnerHumanRef.current && i === 1 && screenRef.current === 'play' ? ' YOU' : ' CPU'}`).join(' ')
-                ctx.fillText('ARROWS MOVE SPACE TAKE B TOSS V RADIO', 150, CANVAS_H - 3)
+                ctx.fillText(IS_TOUCH ? 'PAD MOVE  A TAKE  B TOSS' : 'ARROWS MOVE SPACE TAKE B TOSS V RADIO', 150, CANVAS_H - 3)
                 // #2079 the radio exists solo too: the same MIC/VOX chips and
                 // ON-AIR light ride the offline strip (tap the mic on a phone,
                 // hold V on a keyboard), so a solo cook can key up and the
@@ -1639,12 +1650,12 @@ export default function ShortOrderShout() {
                 }
                 ctx.font = '7px "Press Start 2P", monospace'
                 ctx.fillStyle = '#c8bfa4'
-                ctx.fillText('ARROWS PICK   SPACE START', CANVAS_W / 2, 146)
+                ctx.fillText(IS_TOUCH ? 'TAP COOK TO PICK   TAP TO START' : 'ARROWS PICK   SPACE START', CANVAS_W / 2, 146)
                 ctx.fillStyle = partnerHumanRef.current ? '#58d048' : '#8a7a8a'
                 ctx.fillText(`P: SEAT 2 ${partnerHumanRef.current ? 'HUMAN (WASD F/G)' : 'CPU'}`, CANVAS_W / 2, 162)
                 if (IS_TOUCH) {
                     ctx.fillStyle = '#8a7a8a'
-                    ctx.fillText('ON TOUCH: PAD DRIVES SEAT 1 — SEAT 2 NEEDS A KEYBOARD', CANVAS_W / 2, 178)
+                    ctx.fillText('PAD DRIVES SEAT 1 — SEAT 2 NEEDS A KEYBOARD', CANVAS_W / 2, 178)
                 }
                 ctx.restore()
                 ctx.textAlign = 'left'
@@ -1661,7 +1672,7 @@ export default function ShortOrderShout() {
                 ctx.fillText(`SCORE ${g2.score}   SERVED ${g2.served}`, CANVAS_W / 2, 112)
                 ctx.fillStyle = '#c8bfa4'
                 ctx.fillText(g2.win ? 'THE REGULARS WILL BE BACK' : `QUOTA WAS ${QUOTA}`, CANVAS_W / 2, 130)
-                if (Math.floor(t / 30) % 2) { ctx.fillStyle = '#ffd54f'; ctx.fillText('SPACE FOR THE NEXT SHIFT', CANVAS_W / 2, 160) }
+                if (Math.floor(t / 30) % 2) { ctx.fillStyle = '#ffd54f'; ctx.fillText(IS_TOUCH ? 'TAP FOR THE NEXT SHIFT' : 'SPACE FOR THE NEXT SHIFT', CANVAS_W / 2, 160) }
                 ctx.textAlign = 'left'
             }
         }
