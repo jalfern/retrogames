@@ -402,6 +402,9 @@ export const MANUAL_CHECKS = [
   "scripts/evocheck.mjs",
   "scripts/filmstripcheck.mjs",
   "scripts/floorbosscheck.mjs",
+  // #11812 scout r1: the phone rail gate — browser-driven (Chrome via CDP over
+  // the dev server); advisory from the lane: npm run floorbossrailcheck.
+  "scripts/floorbossrailcheck.mjs",
   // #3650: FIREFLY MEADOW — browser-driven demo gate (Chrome via CDP over
   // file://, no dev server); advisory from the lane: npm run fireflymeadowcheck.
   "scripts/fireflymeadowcheck.mjs",

@@ -132,6 +132,7 @@ const FB_ATTRACT = [
 
 const FloorBossGame = () => {
     const stageRef = useRef(null)
+    const railRef = useRef(null) // #11812: phone rail host — DOM mirror of the canvas HUD
     const [screen, setScreen] = useState('attract')
     const [paused, setPaused] = useState(false)
     const [, setEnd] = useState(null) // #4064: value-only reads left with the wrapper prose; setEnd still flips the sheet's React render
@@ -1586,7 +1587,10 @@ const FloorBossGame = () => {
             ctx.fillStyle = '#cfe6f5'; ctx.font = 'bold 9px monospace'
             ctx.fillText('THROUGHPUT', 10, 11)
             ctx.fillStyle = '#ffffff'; ctx.font = 'bold 15px monospace'
-            ctx.fillText(String(gs.score).padStart(4, '0'), 10, 28)
+            // Scout r1 (#11812): padStart(4,'0') on a negative score renders "0-24" —
+            // the fired sheet's own HUD showed the nonsense string. Sign first, then
+            // zero-pad the magnitude; positive reads are byte-identical to before.
+            ctx.fillText(gs.score < 0 ? `-${String(-gs.score).padStart(3, '0')}` : String(gs.score).padStart(4, '0'), 10, 28)
             ctx.fillStyle = '#a8c8dc'; ctx.font = 'bold 9px monospace'
             // #2346: the bar tracks THIS shift's earnings against THIS shift's quota
             ctx.fillText(`QUOTA ${gs.params.quota}`, 72, 28)
@@ -1748,8 +1752,14 @@ const FloorBossGame = () => {
                 ctx.fillStyle = '#a8c8dc'; ctx.font = 'bold 9px monospace'
                 ctx.fillText(`BOT ${i + 1}`, x, y + 14)
                 ctx.fillStyle = '#14212c'; ctx.fillRect(x + 34, y + 7, 60, 7)
-                ctx.fillStyle = b.wear > 75 ? '#ff5a4f' : b.wear > 45 ? '#ffd23f' : '#3d9fd8'
-                ctx.fillRect(x + 34, y + 7, (60 * b.wear) / 100, 7)
+                // Scout r1 (#11812): wear is a COUNT against wearMax (~260-440 cells),
+                // not a percentage — reading it raw turned the strip red at ~20% wear
+                // and overran the 60px slot past ~30%, so the one meter the floor's
+                // triage law asks players to watch lied from a third of the shift on.
+                // Normalize once; the bands then mean what the README promises.
+                const wp = Math.max(0, Math.min(100, (b.wear / b.wearMax) * 100))
+                ctx.fillStyle = wp > 75 ? '#ff5a4f' : wp > 45 ? '#ffd23f' : '#3d9fd8'
+                ctx.fillRect(x + 34, y + 7, (60 * wp) / 100, 7)
                 ctx.fillStyle = b.broken ? '#ff5a4f' : b.jam ? '#ffd23f' : '#7ee0a0'
                 ctx.fillText(b.broken ? 'DOWN' : b.jam ? 'JAM' : b.carry ? b.carry.toUpperCase() : b.task === 'idle' ? 'IDLE' : 'MOVING', x + 100, y + 14)
             })
@@ -2095,6 +2105,59 @@ const FloorBossGame = () => {
             ctx.textAlign = 'left'
         }
 
+        // ---- Scout r1 (#11812): the phone rail — a readable DOM mirror of the
+        // canvas HUD for portrait phones, where the 800 px surface is width-bound
+        // to ~0.49x and every canvas string (till, quota, clock, chip prices,
+        // order cards with their deadlines, the wear strip, the shift sheet)
+        // lands at ~4 CSS px. Mirror only: it reads sim state and nothing else —
+        // no sim writes, no taps (pointer-events:none), no hash, no banked rows;
+        // the canvas keeps every verb and the tap law of taps.js is untouched.
+        // Hidden above 520 CSS px of canvas (desktop and landscape read fine).
+        const railHost = railRef.current
+        let railCache = ''
+        let railOn = false
+        const railGlyph = (k) => `<span style="background:#2a1c10;border:1px solid #c9971f;color:#ffd23f;padding:0 3px;margin-right:2px">${String(k).slice(0, 1).toUpperCase()}</span>`
+        const railBar = (frac, col) => `<span style="display:inline-block;width:64px;height:6px;background:#14212c;vertical-align:middle"><span style="display:block;height:6px;width:${Math.round(Math.max(0, Math.min(1, frac)) * 100)}%;background:${col}"></span></span>`
+        const syncPhoneRail = () => {
+            if (!railHost) return
+            const cw = canvas.getBoundingClientRect().width
+            const on = cw > 0 && cw < 520
+            if (on !== railOn) { railOn = on; railHost.style.display = on ? 'flex' : 'none' }
+            if (!on) return
+            let html = ''
+            if (screenRef.current === 'over') {
+                const won = gs.end === 'win'
+                const title = won ? (gs.shift === 1 ? 'QUOTA CLEARED' : `SHIFT ${gs.shift} CLEARED`) : gs.end === 'fired' ? "YOU'RE FIRED" : 'BELOW QUOTA'
+                html = `<div style="color:${won ? '#5dff8f' : '#ff5a4f'};font-size:15px">${title}</div>`
+                    + `<div style="color:#7e9cb0">${gs.endReason || ''}</div>`
+                    + `<div style="color:#fff;font-size:14px">THROUGHPUT ${gs.score}</div>`
+                    + `<div style="color:#a8c8dc">NIGHTS ${gs.cleared} · SHIPPED ${gs.shipped} · STOWS ${gs.stows} · EXPIRED ${gs.strikes}/3</div>`
+                    + `<div style="color:#a8c8dc">FREIGHT +${gs.freight} · ESCROW ${gs.escrow}</div>`
+                    + `<div style="color:#ffd23f">${won ? 'PRESS ANY KEY FOR SHIFT ' + (gs.shift + 1) + ' — QUOTA ' + (1000 + 200 * gs.shift) : 'PRESS ANY KEY'}</div>`
+            } else {
+                const left = Math.max(0, Math.ceil((SHIFT - gs.tick) / 60))
+                const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
+                const pct = (gs.score - gs.shiftBase) / gs.params.quota
+                const dots = [0, 1, 2].map((i) => `<span style="color:${i < gs.strikes ? '#ff5a4f' : '#2c3a44'}">●</span>`).join('')
+                const open = gs.orders.slice(0, 3)
+                const cards = open.map((o) => {
+                    const late = o.due - gs.tick < 540
+                    const span = o.due - (o.items.length === 1 ? 1800 : 2400)
+                    const frac = (o.due - gs.tick) / (o.due - span)
+                    return `<span style="border:1px solid ${o.prio ? '#ffd23f' : late ? '#ff5a4f' : '#2d4254'};padding:2px 4px"><span>${o.items.slice(0, 3).map(railGlyph).join('')}</span><br>${railBar(frac, late ? '#ff5a4f' : '#3d9fd8')} <span style="color:${o.prio ? '#ffd23f' : '#cfe6f5'}">${o.prio ? 'PRIORITY' : '#' + o.id}</span></span>`
+                }).join('')
+                const bots = gs.robots.slice(0, 4).map((b, i) => {
+                    const wp = (b.wear / b.wearMax) * 100
+                    const st = b.broken ? 'DOWN' : b.jam ? 'JAM' : b.carry ? b.carry.toUpperCase() : b.task === 'idle' ? 'IDLE' : 'MOVING'
+                    return `<span style="white-space:nowrap">B${i + 1} ${railBar(wp / 100, wp > 75 ? '#ff5a4f' : wp > 45 ? '#ffd23f' : '#3d9fd8')} <span style="color:${b.broken ? '#ff5a4f' : b.jam ? '#ffd23f' : '#7ee0a0'}">${st}</span></span>`
+                }).join('')
+                html = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>THR <b style="color:#fff">${gs.score}</b></span>${railBar(pct, pct >= 1 ? '#5dff8f' : '#3d9fd8')}<span style="color:#a8c8dc">Q ${gs.params.quota}</span><span>${dots}</span><span style="color:${left < 30 ? '#ff5a4f' : '#e8e0d0'}">${clock}</span><span style="color:#7d93a6">S${gs.shift}</span>${gs.escrow > 0 ? `<span style="color:#57c7ff">ESC ${gs.escrow}</span>` : ''}${rushNow(gs) ? '<span style="color:#ffd23f">RUSH ×1.5</span>' : ''}</div>`
+                    + `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span style="color:#ffd23f">ORDERS</span>${cards || '<span style="color:#7d93a6">NO OPEN ORDERS</span>'}${gs.orders.length > 3 ? `<span style="color:#7d93a6">+${gs.orders.length - 3}</span>` : ''}</div>`
+                    + `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="color:#a8c8dc">WEAR</span>${bots}</div>`
+            }
+            if (html !== railCache) { railCache = html; railHost.innerHTML = html }
+        }
+
         const paint = () => {
             const tick = gs.tick
             const sx = shake > 0 ? Math.round((Math.random() - 0.5) * shake) : 0
@@ -2138,6 +2201,7 @@ const FloorBossGame = () => {
             if (screenRef.current === 'play' && clockIn) paintClockIn()
             if (screenRef.current === 'attract') paintAttract(tick)
             if (screenRef.current === 'over') paintOver(tick)
+            syncPhoneRail() // #11812: the mirror rides the same paint clock — one truth, two surfaces
         }
 
         const loop = (now) => {
@@ -2474,6 +2538,17 @@ const FloorBossGame = () => {
 
     return (
         <div className="relative w-full h-full flex flex-col items-center justify-center bg-black select-none">
+            <div
+                ref={railRef}
+                aria-hidden="true"
+                data-fb-rail="1"
+                style={{
+                    display: 'none', width: '100%', boxSizing: 'border-box', padding: '6px 8px',
+                    gap: '5px', flexDirection: 'column', alignItems: 'flex-start',
+                    fontFamily: 'monospace', fontWeight: 700, fontSize: '12px', lineHeight: 1.35,
+                    background: 'rgba(8,12,18,0.92)', color: '#cfe6f5', pointerEvents: 'none',
+                }}
+            />
             <div ref={stageRef} className="relative w-full max-w-[800px] aspect-[800/520]">
                 {/* #2254 item 5 → #4061: the marquee and the watch line ride the canvas
                     (paintAttract). Stage-% vs outer-% placement disagreed on desktop —

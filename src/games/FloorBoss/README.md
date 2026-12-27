@@ -321,11 +321,63 @@ node scripts/floorbosscheck.mjs --mutate-stamp # the tick-stamp dies — a steer
 node scripts/floorbosscheck.mjs --mutate-peek # the press-time stamp returns — a glance that never drove poisons the take (#2987)
 node scripts/floorbosscheck.mjs --mutate-ring # the drain rings silent — a fast-tapped refusal obeys the board but never names itself (#2992)
 npm run floorbossplay           # headless Chrome, real keys/taps: start→play→end→restart, pixels track the sim; servo carry ghost + loaded-diamond pulse gates; truck waits budgeted in WORLD ticks (#1877); real-tap pad call/send + drawn-truck-is-sim-truck gates (#1911); escrow-books-at-pack + freight-paid-at-drive-off gates (#1921); violet far-post tag pixels + road-commit + tap-on-road-silence gates (#1927 — verb gates run with auto-dispatch off and settle dock+truck+road together); steel heavy-tag pixel [154,215,255] + padWeight simState eye (#1931); DUEL live drive: D enters the duel, cyan model cursor moves on its own, twin till updates, verdict banner lands (#2555); yield holds on live traffic — the dashed cyan courtesy ring sampled atomically with the yields eye (#2692)
+npm run floorbossrailcheck      # the phone rail (#11812): live + 12 px + content + honest empty state + pointer-free + canvas tap still lands under the rail on a phone-class viewport; desktop hides it; mutant-proven
 CONTRACT_ONLY=floor-boss npm run contractcheck
 node scripts/floorboss-smoke.mjs [seed]   # quick one-shift print
 ```
 
 ## Honest gaps
+
+Scout round 1 (#11812, slot e, 2026-12-27) — played as a player: desktop
+1280×720 real keys + mouse, TWO full shifts (one fired at 3 expirations, one
+won 1819 with rack buy, hire, order pin, five truck calls and a DOWN triage,
+then clocked into shift 2), phone 390×844 trusted CDP touch (tap-to-start,
+pad box audit while live, tap build / truck call / dpad hold, full shift won
+1274) and one landscape glance. Zero page errors on every leg. The Node side
+measured eight full autopilot shifts for breakdown and jam frequency.
+
+- **The wear strip lied about wear (scout r1, measured).** **CLOSED this
+  round:** `bot.wear` is a COUNT against `wearMax` (~260-440 cells), but
+  `paintFooter` read it as a percentage — the bands flipped amber/red at ~45/75
+  counts (~15-25% wear) and the 60 px bar overran its slot past ~100 counts
+  (~30%), so by mid-shift the strip stood full-red on bots nowhere near
+  stopping. The one meter the shift law ("watch the wear bars — a worn-out bot
+  stops until clicked") asks a manager to read was noise. The bar now
+  normalizes once (`wp = wear / wearMax`) and the bands mean the documented
+  75/45 percent; proof at 80%/40% wear: red at 80% of the slot, blue at 40%.
+  `floorbosscheck` pins the normalization (mutant: the raw read dies the pin).
+- **On a portrait phone the whole canvas HUD is sub-4 px type (scout r1).**
+  **CLOSED this round:** the stage is width-bound — 800 game px into a 390 CSS
+  px viewport is 0.49×, so every canvas string rendered at ~4-6 CSS px:
+  throughput/quota/clock, the chip prices (RACK $60 / BOT $150), the order
+  cards (what an order wants and how cold it is), the wear strip, and the shift
+  sheet a player just earned. Landscape (844×390) and desktop read fine; the
+  gap was portrait, the default phone hold, and it sat in the core loop — an
+  order's contents and deadline are what pinning and triage run on. The fix is
+  a **phone rail**: a DOM mirror of the canvas HUD — till + quota bar + strike
+  lamps + clock + shift + escrow + rush lamp, order cards with their glyphs and
+  deadline bars, the wear strip, and the over-sheet lines — at 12 px type in
+  the letterbox void above the canvas, live whenever the canvas is under 520
+  CSS px wide (desktop and landscape keep the canvas alone). Mirror only:
+  `pointer-events: none`, no sim writes, no banked rows, `taps.js` law
+  untouched. Proof: `floorbossrailcheck` 7/7 — live on phone-class, 12 px type,
+  content legs, honest empty state, pointer-free, a canvas tap under the rail
+  still moves the cursor, desktop hidden; the mutant (activation off) dies
+  three of its gates.
+- **A negative till reads as "0-24" (scout r1).** **CLOSED this round:**
+  `String(gs.score).padStart(4, '0')` zero-fills the sign, so once spending
+  outran earnings (observed at −24 on the fired sheet's own HUD) the
+  THROUGHPUT number rendered `0−24`. Sign first, magnitude padded; positive
+  reads are byte-identical to before.
+- **Jams are taught but almost never shown (scout r1, recorded not built).**
+  The footer and the README sell "CLICK JAM = BACK OFF", and the engine
+  escalates two bots stalled within Manhattan 2 to JAM — but eight full
+  autopilot shifts and three human runs measured **zero** jams (wear resets
+  each night, auto-routing keeps the floor flowing), so the triage verb the
+  game teaches is effectively unreachable in normal play. Recorded, not
+  built: the escalation law is documented rule; changing its trigger is a rule
+  change, not a scout fix.
+
 - ~~The stow arm is decorative physics~~ **CLOSED by #1872**: the servo arm
   rotates and self-stows in-reach racks when no bot is detailed to the bay
   (see Engine notes); full arm-on-bay *pick* from the belt is still the
