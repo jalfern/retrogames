@@ -654,6 +654,11 @@ ok(padButton({ layout: 'dpad', buttons: [] }) === null, 'padButton: no buttons -
         // faceLayout defaults the label to FIRE. Fire lives nowhere in this
         // game, so the A face must read JUMP.
         '/excitebike': { aLabel: 'JUMP' },
+        // #11738: Civ V's A face dispatches Space — END TURN, the only A verb
+        // in the box (the pause card reads "END TURN · Space") — while
+        // faceLayout defaults its label to FIRE. Fire lives nowhere in this
+        // game, so the A face must read END TURN.
+        '/civilization-v': { aLabel: 'END TURN' },
     }
     for (const [path, want] of Object.entries(verbs)) {
         const g = GAMES.find((e) => e.path === path)
