@@ -74,6 +74,71 @@ console.log('rules — fire spreads with the wind')
     ok(changed, 'wind shifts during a run')
 }
 
+console.log('rules — the cascade lives (#11953 scout: it used to die with the alarm)')
+{
+    // The handoff must IGNITE. One 1-D fuel row (cells forced, so the front
+    // has neighbours to catch), a steady east wind and an inexhaustible
+    // source: the fire must grow. With the old heat-40 handoff the dice were
+    // won but every winner cooled under the 60 bar — this gate is the
+    // mutant-on-file: revert IGNITE_HEAT below 60 and it goes red.
+    const rowLab = (seed) => {
+        const gl = makeRun(seed)
+        for (const c of gl.cell) if (c) { c.burning = false; c.heat = 0; c.out = true }
+        gl.victims.forEach((v) => { v.state = 'rescued' })
+        gl.victims[0].state = 'hidden'
+        gl.victims[0].x = 1; gl.victims[0].y = 14 // the clock cannot end the lab early
+        for (let x = 8; x <= 22; x++) gl.cell[12 * W + x] = { fuel: 9000, heat: 0, burning: false, out: false }
+        return gl
+    }
+    const mech = rowLab(3)
+    mech.wind = { dir: 0, gust: 0, next: 1e9 }
+    mech.cell[12 * W + 15] = { fuel: 9000, heat: 100, burning: true, out: false }
+    let peak = 0
+    for (let n = 0; n < 3000 && !mech.done; n++) {
+        step(mech, {})
+        if (n % 6 === 0) {
+            let b = 0
+            for (const c of mech.cell) if (c && c.burning) b++
+            peak = Math.max(peak, b)
+        }
+    }
+    ok(peak >= 3, 'an inexhaustible source in a steady wind grows its fire (the handoff ignites)', `peak ${peak}`)
+
+    // Steering on a living front: same lab, same seed, wind east vs west.
+    const front = (dir) => {
+        const gl = rowLab(3)
+        gl.wind = { dir, gust: 0, next: 1e9 }
+        gl.cell[12 * W + 15] = { fuel: 9000, heat: 100, burning: true, out: false }
+        let east = 0, west = 0
+        for (let n = 0; n < 2000 && !gl.done; n++) {
+            step(gl, {})
+            if (n % 6 === 0) for (let x = 0; x < W; x++) {
+                const c = gl.cell[12 * W + x]
+                if (c && (c.burning || c.gone)) { if (x > 15) east++; else if (x < 15) west++ }
+            }
+        }
+        return { east, west }
+    }
+    const fe = front(0)
+    const fw = front(2)
+    ok(fe.east > fe.west, 'the front runs downwind (east lab)', JSON.stringify(fe))
+    ok(fw.west > fw.east, 'against the wind the front stalls (west lab)', JSON.stringify(fw))
+
+    // Living front on the alarm's OWN fire: named seeds, no hands on anything.
+    // The fire must outlive its first cells on enough of them to be the
+    // shift's threat at all (pre-fix every seed died 3-10 s in).
+    const alive = [1, 7, 42, 99, 2026, 5, 11, 23, 77, 1234].filter((seed) => {
+        const gl = makeRun(seed)
+        let last = -1
+        for (let n = 0; n < 3600; n++) {
+            step(gl, {})
+            for (const c of gl.cell) if (c && c.burning) { last = n; break }
+        }
+        return last >= 1200
+    })
+    ok(alive.length >= 3, 'the alarm fire is still alive at 20 s on enough named seeds', `alive on ${alive.join(',')}`)
+}
+
 console.log('rules — burned floors give way')
 {
     const g = makeRun(7)
@@ -921,8 +986,19 @@ console.log('#2994 — voices in the smoke (never-dry polish)')
 
     // --- the geometry law: hidden voices only, across one floor ---
     const cg = setSources(makeRun(7), ['human', 'cpu', 'cpu'])
+    // #11953: the cascade is alive now, so the cry lab controls its own world
+    // the way the smoke lab does — quench the alarm's fire (a live front
+    // blocks the lab's walk) and park every other hidden voice out of earshot
+    // (the shifted seed can seat one inside the band and answer for the
+    // moved victim). The geometry measured here is the cry's, not the alarm's.
+    for (const c of cg.cell) if (c) { c.burning = false; c.heat = 0; c.out = true }
     let drive = 0
     while (cg.crew[0].y > 12 && drive++ < 200) step(cg, { up: true })
+    for (const v of cg.victims) {
+        if (v.state !== 'hidden') continue
+        if (inLoft(v.y) !== inLoft(cg.crew[0].y)) continue
+        if (Math.abs(v.x - cg.crew[0].x) + Math.abs(v.y - cg.crew[0].y) <= CRY_RANGE) { v.x = 1; v.y = 14 }
+    }
     const darkInReach = []
     for (let y = 5; y <= 14; y++) {
         for (let x = 1; x <= W - 2; x++) {
@@ -974,8 +1050,16 @@ console.log('#2994 — voices in the smoke (never-dry polish)')
 
     // --- step() names a new voice once per lost, for the hand on it ---
     const ng = setSources(makeRun(7), ['human', 'cpu', 'cpu'])
+    // #11953: same lab control as the geometry lab above — a live cascade and
+    // a seeded voice inside earshot would answer for the moved victim here too
+    for (const c of ng.cell) if (c) { c.burning = false; c.heat = 0; c.out = true }
     let nd = 0
     while (ng.crew[0].y > 12 && nd++ < 200) step(ng, { up: true })
+    for (const v of ng.victims) {
+        if (v.state !== 'hidden') continue
+        if (inLoft(v.y) !== inLoft(ng.crew[0].y)) continue
+        if (Math.abs(v.x - ng.crew[0].x) + Math.abs(v.y - ng.crew[0].y) <= CRY_RANGE) { v.x = 1; v.y = 14 }
+    }
     const nDark = []
     for (let y = 5; y <= 14; y++) {
         for (let x = 1; x <= W - 2; x++) {
