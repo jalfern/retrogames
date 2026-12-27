@@ -209,8 +209,40 @@ const MarbleMadnessGame = () => {
         const cam = { wx: 0, wy: 0, z: 0, init: false }
         let camIsoX = 0
         let camIsoY = 0
-        const resetCam = () => { cam.wx = gs.m.x; cam.wy = gs.m.y; cam.z = gs.m.z; cam.init = true; camZoom = ZOOM_BASE }
+        // #12008 art pass — the rolling marble. The cabinet's ball never slid:
+        // its surface swept across the face in the direction of travel and
+        // wrapped the back. Each marble keeps a painter-side roll accumulator
+        // (screen travel per frame -> phase + smoothed axis); the sim never
+        // sees any of it. The gloss stays pinned — a light source does not
+        // roll with the ball.
+        const rollOf = () => ({ a: 0, ax: 1, ay: 0, px: null, py: null })
+        const rollP = rollOf()
+        const rollR = rollOf()
+        const resetCam = () => { cam.wx = gs.m.x; cam.wy = gs.m.y; cam.z = gs.m.z; cam.init = true; camZoom = ZOOM_BASE; rollP.px = null; rollR.px = null }
         const toScreen = (x, y, z) => [ANCHOR_X + camZoom * (isoX(x, y) - camIsoX), anchorY + camZoom * (isoY(x, y, z) - camIsoY)]
+        // advance one marble's roll: phase from screen travel, axis smoothed so
+        // a reversal sweeps the surface instead of snapping it across the face
+        const stepRoll = (r, x, y) => {
+            if (r.px != null) {
+                const s0 = toScreen(r.px, r.py, 0)
+                const s1 = toScreen(x, y, 0)
+                const dx = s1[0] - s0[0]
+                const dy = s1[1] - s0[1]
+                const d = Math.hypot(dx, dy)
+                if (d > 0.02) {
+                    r.a += d
+                    const tx = dx / d
+                    const ty = dy / d
+                    r.ax += (tx - r.ax) * 0.2
+                    r.ay += (ty - r.ay) * 0.2
+                    const n = Math.hypot(r.ax, r.ay) || 1
+                    r.ax /= n
+                    r.ay /= n
+                }
+            }
+            r.px = x
+            r.py = y
+        }
         const marblePx = () => { const mm = gs.m; const s = toScreen(mm.x, mm.y, mm.z); return { x: s[0], y: s[1] - 5 * camZoom } }
         // Background depth pass (#4884 art & fidelity): the old starfield was
         // seeded `% 100`, so all seventy stars sat in a 100px band up top and
@@ -791,6 +823,7 @@ const MarbleMadnessGame = () => {
                 }
                 const mx = isoX(m.x, m.y), my = isoY(m.x, m.y, m.z) - 5
                 const blink = gs.invulnT > 0 && (gs.tick >> 2) % 2 === 0
+                stepRoll(rollP, m.x, m.y)
                 if (!blink) {
                     // item 4: after a steely knock the marble rocks (tilt) and
                     // the gloss + a dark vein orbit the spin — spin the eye sees.
@@ -805,6 +838,36 @@ const MarbleMadnessGame = () => {
                     ctx.beginPath(); ctx.arc(bx, by, 5.5, 0, Math.PI * 2); ctx.fill()
                     ctx.fillStyle = 'rgba(255,255,255,0.9)'
                     ctx.beginPath(); ctx.arc(bx - 2, by - 2.4, 1.5, 0, Math.PI * 2); ctx.fill()
+                    // #12008 art pass — the roll read: three surface marks (two
+                    // dark veins, one bright speck) cross the face along the
+                    // travel axis and wrap the back. The edge fade makes the
+                    // wrap invisible and the clip keeps nothing bleeding onto
+                    // the tile; the pinned gloss above is the light, so it
+                    // never travels. Painter-only; the sim never sees it.
+                    ctx.save()
+                    ctx.beginPath(); ctx.arc(bx, by, 4.9, 0, Math.PI * 2); ctx.clip()
+                    const qx = -rollP.ay, qy = rollP.ax
+                    for (let k = 0; k < 3; k++) {
+                        const t = (rollP.a / 48 + k / 3) % 1
+                        const fx = (t * 2 - 1) * 4.4
+                        const lane = (k - 1) * 1.6
+                        const vx = bx + rollP.ax * fx + qx * lane
+                        const vy = by + rollP.ay * fx + qy * lane
+                        const fade = Math.max(0, 1 - (fx / 4.8) * (fx / 4.8))
+                        if (fade <= 0.03) continue
+                        if (k === 2) {
+                            ctx.fillStyle = `rgba(255,235,240,${0.55 * fade})`
+                            ctx.beginPath(); ctx.arc(vx, vy, 0.9, 0, Math.PI * 2); ctx.fill()
+                        } else {
+                            ctx.strokeStyle = `rgba(110,6,20,${0.6 * fade})`
+                            ctx.lineWidth = 1.1
+                            ctx.beginPath()
+                            ctx.moveTo(vx - rollP.ax * 1.7 - qx * 0.7, vy - rollP.ay * 1.7 - qy * 0.7)
+                            ctx.lineTo(vx + rollP.ax * 1.7 + qx * 0.7, vy + rollP.ay * 1.7 + qy * 0.7)
+                            ctx.stroke()
+                        }
+                    }
+                    ctx.restore()
                     if (kb) {
                         ctx.fillStyle = 'rgba(255,255,255,0.75)'
                         ctx.beginPath(); ctx.arc(Math.cos(kb.angle) * 3, Math.sin(kb.angle) * 1.8 - 1, 1.2, 0, Math.PI * 2); ctx.fill()
@@ -828,6 +891,7 @@ const MarbleMadnessGame = () => {
                 }
                 const rx = isoX(r.x, r.y), ry = isoY(r.x, r.y, r.z) - 5
                 const rblink = r.invulnT > 0 && (gs.tick >> 2) % 2 === 0
+                stepRoll(rollR, r.x, r.y)
                 if (!rblink) {
                     const rgrad = ctx.createRadialGradient(rx - 2, ry - 2, 1, rx, ry, 6)
                     rgrad.addColorStop(0, '#d8f0ff')
@@ -837,6 +901,33 @@ const MarbleMadnessGame = () => {
                     ctx.beginPath(); ctx.arc(rx, ry, 5.5, 0, Math.PI * 2); ctx.fill()
                     ctx.fillStyle = 'rgba(255,255,255,0.9)'
                     ctx.beginPath(); ctx.arc(rx - 2, ry - 2.4, 1.5, 0, Math.PI * 2); ctx.fill()
+                    // #12008 art pass — same roll read as the player's ball, in
+                    // the rival's cold register: dark-blue veins + an ice speck
+                    // cross the face along its travel axis.
+                    ctx.save()
+                    ctx.beginPath(); ctx.arc(rx, ry, 4.9, 0, Math.PI * 2); ctx.clip()
+                    const rqx = -rollR.ay, rqy = rollR.ax
+                    for (let k = 0; k < 3; k++) {
+                        const t = (rollR.a / 48 + k / 3) % 1
+                        const fx = (t * 2 - 1) * 4.4
+                        const lane = (k - 1) * 1.6
+                        const vx = rx + rollR.ax * fx + rqx * lane
+                        const vy = ry + rollR.ay * fx + rqy * lane
+                        const fade = Math.max(0, 1 - (fx / 4.8) * (fx / 4.8))
+                        if (fade <= 0.03) continue
+                        if (k === 2) {
+                            ctx.fillStyle = `rgba(225,242,255,${0.55 * fade})`
+                            ctx.beginPath(); ctx.arc(vx, vy, 0.9, 0, Math.PI * 2); ctx.fill()
+                        } else {
+                            ctx.strokeStyle = `rgba(6,32,96,${0.6 * fade})`
+                            ctx.lineWidth = 1.1
+                            ctx.beginPath()
+                            ctx.moveTo(vx - rollR.ax * 1.7 - rqx * 0.7, vy - rollR.ay * 1.7 - rqy * 0.7)
+                            ctx.lineTo(vx + rollR.ax * 1.7 + rqx * 0.7, vy + rollR.ay * 1.7 + rqy * 0.7)
+                            ctx.stroke()
+                        }
+                    }
+                    ctx.restore()
                 }
             }
 
