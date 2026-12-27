@@ -44,6 +44,13 @@ const SHIP_CD = 5
 const COIN_ARC = 28 // #2351: ticks a paid fare spends arcing from sand to deck
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII']
 
+// #11744: the in-canvas strips used to teach keys a phone does not have. Same
+// touch idiom as DoubleDragon (#7365) — the sim stays device-blind; only the
+// legend words change. (pointer: coarse) leads, so a touchscreen laptop with
+// a keyboard keeps the keyboard legend.
+const IS_TOUCH = typeof window !== 'undefined' &&
+    ((window.matchMedia?.('(pointer: coarse)')?.matches === true) || 'ontouchstart' in window)
+
 const ATTRACT = [
     'BRITANNIA — the land of the eight virtues',
     'The map is real: walk the Britain of Ultima IV, 1985',
@@ -1368,8 +1375,13 @@ const BritanniaGame = () => {
             ctx.fillText(`PURSE ${S.gold}`, px_, baseY - 1)
             ctx.textAlign = 'right'
             ctx.fillStyle = '#6a7b9a'
-            ctx.fillText('C classic · ? help', VIEW_W - rx, baseY - 1)
-            const helpW = ctx.measureText('C classic · ? help').width
+            // #11744: C and ? are keyboard-only — the pad has no second action
+            // on glass, so the strip stays silent there. helpW still measures
+            // the string (0 on touch) so the wind label keeps its right-edge
+            // offset and simply takes the room.
+            const helpMsg = IS_TOUCH ? '' : 'C classic · ? help'
+            if (helpMsg) ctx.fillText(helpMsg, VIEW_W - rx, baseY - 1)
+            const helpW = ctx.measureText(helpMsg).width
             ctx.fillStyle = S.wx === WX.STORM ? '#e0a060' : S.wx === WX.SNOW ? '#e8f2ff' : S.wx === WX.RAIN ? '#7fb0e0' : '#9fb4d8'
             // #1853: the wind is named only when it is NOT the steady baseline —
             // a still or racing sky is what deserves the player's eye.
@@ -1439,8 +1451,11 @@ const BritanniaGame = () => {
             ctx.fillStyle = '#6a7b9a'
             ctx.font = '14px monospace'
             // "B" is not a key on this game's keyboard — cancel is Z (and Esc,
-            // which maps to start and closes the menu) (#1352)
-            ctx.fillText('arrows + SPACE choose · 1-8 jump · Z/Esc cancel', bx + 28, by + bh - 14)
+            // which maps to start and closes the menu) (#1352). On glass the
+            // strip speaks the pad instead (#11744): tapping a row selects AND
+            // rides it, tapping outside the box is the cancel — the two
+            // gestures that really exist there.
+            ctx.fillText(IS_TOUCH ? 'tap a gate to ride · tap away to stay' : 'arrows + SPACE choose · 1-8 jump · Z/Esc cancel', bx + 28, by + bh - 14)
             // the wheel in words (#1862): the marked row and this line always
             // name the same gate — the menu never points at the wrong moon
             ctx.fillStyle = '#c8d8a8'
@@ -1516,7 +1531,9 @@ const BritanniaGame = () => {
             ctx.font = '18px monospace'
             ctx.fillText('Hail, Avatar. Britannia knows thy patience.', VIEW_W / 2, VIEW_H / 2 + 10)
             ctx.fillStyle = '#ffe9a8'
-            ctx.fillText('SPACE to walk the land again', VIEW_W / 2, VIEW_H / 2 + 70)
+            // #11744: on glass any tap walks the land again — there is no
+            // SPACE key out there (onTap: attract/end taps call startGame())
+            ctx.fillText(IS_TOUCH ? 'tap to walk the land again' : 'SPACE to walk the land again', VIEW_W / 2, VIEW_H / 2 + 70)
             ctx.textAlign = 'left'
         }
 
