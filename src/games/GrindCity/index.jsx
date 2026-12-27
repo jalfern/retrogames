@@ -33,6 +33,7 @@ import { applySkyEnvironment, SKY_ENV_INTENSITY, applyLookGrade, lookKeyForStage
 import { buildChainMarkers } from './art.js'   // #10530 item 4: the chain markers — its own line so the art import's pinned braces stand (the #6045 shape)
 import { SLOTS, SHOP_KEY, SHOP_KEY_V2, SHOP_KEY_V1, SOCKS_PRICE, WALLET_CAP, freshShop, loadShop, packShop, bankGems, capLoss, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { RIDERS, RIDER_KEY, isRider, loadRider, packRider, applyRider, defaultRider } from './riders.js'   // #7970 — the rider-select half: a stance on the rig, never a new body
+import { stanceRead } from './riders.js'   // #11921 — the shelf's trade read: the stance against YOUR rig (its own line so the #7970 import pin keeps its exact braces — the #6045 shape)
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
 
 // #7780 (SQUADS 2/5) — the judging camera, landed properly from the #7554
@@ -7315,8 +7316,13 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                         <div className="grid grid-cols-1 gap-1.5 md:grid-cols-2 md:gap-x-3">
                             {RIDERS.map((r) => {
                                 const on = riderV === r.id
-                                const trade = ['pop', 'roll', 'land'].filter((k) => r.k[k] !== 1)
-                                    .map((k) => `${{ pop: 'OLLIE', roll: 'SPEED', land: 'LAND' }[k]} ×${r.k[k]}`).join(' · ') || 'NO TRADE — THE BASELINE'
+                                // #11921 — the trade reads against YOUR rig at the moment of
+                                // choice: barefoot GEAR FIRST (the stance pays nothing yet —
+                                // #3941 slice 20's floor, read never granted), geared the
+                                // player's own rungs before → after the stance, through the
+                                // sim's own door (read = commit). The plate renders only under
+                                // `shopOpen && shopV`, so the rig is always the live card.
+                                const trade = stanceRead(rigOf(shopV), r.id)
                                 // #8097 — the signature verb reads = commit: the shelf
                                 // names the rider's own ladder ceiling, the same number
                                 // the sim clamps by (sig.manualMax → ladderCap). #8220

@@ -142,6 +142,38 @@ export function applyRider(rig, id) {
     return out
 }
 
+// #11921 — THE SHELF READS THE RIG: the stance MULTIPLIES the gear rig, so the
+// shelf's trade line says what the trade does to YOUR rig at the moment of
+// choice. The abstract factor ("SPEED ×1.5") never said what it multiplies —
+// and a fresh run rides BAREFOOT (#3941 slice 20: the stance grants no wink
+// units), where every persona is byte-identical and the factor is a promise the
+// ride cannot cash. Now: barefoot the line says GEAR FIRST — the trade pays
+// nothing yet, honestly; geared it reads the player's own rungs (OLLIE 2 → 1.7
+// · SPEED 4 → 6); a traded channel with no rungs yet says GEAR FIRST beside its
+// name; THE LOCAL trades nothing and keeps its baseline line. The arithmetic is
+// applyRider's — the sim's own ONE door — so the words can never drift from the
+// physics (read = commit). The helper GRANTS nothing: words over the shelf, the
+// barefoot floor byte-exact, SAVE the helmet's.
+const READ_NAME = { pop: 'OLLIE', roll: 'SPEED', land: 'LAND' }
+const readUnits = (v) => String(Math.round(v * 100) / 100)
+
+/** The shelf's trade line for one rider against one rig: the player's own
+ *  rungs, before → after the stance. Junk-safe by law — a missing, null or
+ *  non-positive rig is the barefoot floor (GEAR FIRST), an unknown id reads
+ *  THE LOCAL's baseline line, and the numbers ride applyRider so the read and
+ *  the physics are one arithmetic. */
+export function stanceRead(rig, id) {
+    const r = riderOf(id)
+    const traded = ['pop', 'roll', 'land'].filter((k) => r.k[k] !== 1)
+    if (traded.length === 0) return 'NO TRADE — THE BASELINE'
+    const units = (k) => (Number.isFinite(rig?.[k]) && rig[k] > 0 ? rig[k] : 0)
+    if (traded.every((k) => units(k) === 0)) return 'GEAR FIRST — THE TRADE PAYS NOTHING YET'
+    const eff = applyRider(rig, id)
+    return traded.map((k) => (units(k) > 0
+        ? `${READ_NAME[k]} ${readUnits(units(k))} → ${readUnits(eff[k])}`
+        : `${READ_NAME[k]} GEAR FIRST`)).join(' · ')
+}
+
 // Persistence: the rider is its own store, not the shop card — who you ride as
 // is not what you bought. One honest string; junk falls back to THE LOCAL, the
 // same trust bar the shop door holds.
