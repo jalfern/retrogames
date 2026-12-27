@@ -878,6 +878,25 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 39 (2026-12-26, scout #11775, slot b, played as a player) — both
+  legs clean end to end; no new delta. Found: 0.** Desktop 1280×720 on real
+  keys under a plain human policy (walk in, punch cadence, KICK-mash the grabs
+  — three escaped — depth-shuffle when the score sticks): a full natural stage
+  1, waves 0→4 with the Bolo closer and the stick pickup, the stage clear into
+  a natural stage-2 head where the default CPU seat walks in beside Billy
+  (`coopOn` is default-on, Jon's multiplayer default), then the site/factory/
+  hideout warps and the Bolo boss bar. Phone 390×844 on trusted CDP touch:
+  tap-to-start, a canvas-band tap skips the #2891 movie, the held d-pad walks,
+  and the three face chips each fire on hold — PUNCH (185,805), KICK (262,805),
+  JUMP (340,805), read off the portrait shot — plus a two-finger walk+punch;
+  the landscape re-lay holds. Zero page errors on every leg across three
+  scripts. The scares were all the harness's own: the first chip pass probed
+  250 ms after tap-up — past the ~270 ms punch window — and guessed the chip
+  row from the wrong band, and the stage-2 "empty street" stills are the
+  camera pan-back to the spawn (the probe reads Billy at x=24, off-camera
+  through it; the warp head re-arms the tip strip and freezes the same window),
+  and the one frame between the two head stills never reproduced across six
+  200 ms shots — harness phase, not a gap.
 - **Round 38 (2026-12-26, scout #11688, slot b, played as a player + step-driven
   probes) — both legs played clean end to end; no new delta. Found: 0.** Desktop
   1280×720 on real keys: the attract self-plays over the live demo, the #2891
