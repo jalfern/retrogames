@@ -11,8 +11,11 @@
   step, kept dark enough that the red girders and cyan ladders keep every bit
   of contrast) and a sodium pool at the site floor the skyline and crane
   silhouette against. Revised in the #10661 art pass: the first grade sat below
-  the perceptual threshold at play scale, so the site read as void. Light reads
-  from ABOVE on the steel (lit flange edge over shadowed web over deep bottom
+  the perceptual threshold at play scale, so the site read as void. Revised
+  again in #11671 round 2: the #10661 step still landed in the bottom third,
+  so the grade's midpoint rose to 0.42 and the zenith opened a step brighter —
+  the step now crosses mid-screen, and the five top-band stars lifted one step
+  to match. Light reads from ABOVE on the steel (lit flange edge over shadowed web over deep bottom
   flange) and from the LEFT on the ladders.
   The ape himself is BROWN, not neon orange (#11671 pass): deeper fur base,
   tucked chest corners, stepped angry brow, knuckle-shaded fists — the

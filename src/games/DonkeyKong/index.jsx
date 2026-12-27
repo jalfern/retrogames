@@ -341,12 +341,14 @@ const DonkeyKongGame = () => {
         // at draw time. All tones sit within a step of black so the red girders
         // and cyan ladders keep every bit of their contrast (docs/ART.md bar 3:
         // a gradient sky, not a flat fill; original arrangement, generated in
-        // code — nothing borrowed from any cabinet's artwork).
+        // code — nothing borrowed from any cabinet's artwork). #11671 round 2:
+        // the five top-band stars lift one step (#1a2030 -> #1f2739) so they
+        // still read against the brighter zenith the raised grade opens.
         const BACKDROP_STARS = [
-            [12, 18, '#232a3d'], [34, 42, '#1a2030'], [58, 10, '#2a3147'],
-            [86, 64, '#1a2030'], [104, 28, '#232a3d'], [132, 86, '#1a2030'],
-            [150, 16, '#2a3147'], [176, 52, '#1a2030'], [198, 24, '#232a3d'],
-            [214, 70, '#1a2030'], [24, 96, '#1a2030'], [70, 110, '#161c2a'],
+            [12, 18, '#232a3d'], [34, 42, '#1f2739'], [58, 10, '#2a3147'],
+            [86, 64, '#1f2739'], [104, 28, '#232a3d'], [132, 86, '#1f2739'],
+            [150, 16, '#2a3147'], [176, 52, '#1f2739'], [198, 24, '#232a3d'],
+            [214, 70, '#1f2739'], [24, 96, '#1a2030'], [70, 110, '#161c2a'],
             [120, 120, '#161c2a'], [168, 104, '#161c2a'], [206, 130, '#161c2a'],
             [44, 140, '#141926'], [96, 150, '#141926'], [186, 160, '#141926'],
         ]
@@ -367,10 +369,16 @@ const DonkeyKongGame = () => {
             // within a hair of black, so the upscale flattened them and the sky
             // read as dead field. Still dark enough that the red girders and
             // cyan ladders keep every bit of their contrast (docs/ART.md bar 3).
+            // #11671 round 2: the #10661 step still landed in the bottom third
+            // (the sodium pool), so above the mid girders the sky read as one
+            // flat navy field at play scale. The midpoint rises to 0.42 and the
+            // zenith opens a step brighter, so the steep part of the grade now
+            // crosses mid-screen; the horizon deepens a hair to hand the frame
+            // to the pool. Draw-only — the sim never reads these tones.
             const grad = ctx.createLinearGradient(0, 0, 0, GH)
-            grad.addColorStop(0, '#111726')
-            grad.addColorStop(0.55, '#0b0f1a')
-            grad.addColorStop(1, '#070a11')
+            grad.addColorStop(0, '#151d31')
+            grad.addColorStop(0.42, '#0b101d')
+            grad.addColorStop(1, '#060910')
             ctx.fillStyle = grad
             ctx.fillRect(0, 0, GW, GH)
             for (const [sx, sy, sc] of BACKDROP_STARS) {
