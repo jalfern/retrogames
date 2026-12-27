@@ -3181,6 +3181,23 @@ console.log('— cargo glyphs (#5521, source pins) —')
     const simSrc = readFileSync(new URL('../src/games/FloorBoss/sim.js', import.meta.url), 'utf8')
     ok(!/ITEM_DRAW|glyphOutline|drawItem/.test(simSrc), 'cargo glyphs never leak into the sim (hash stays honest)')
 }
+{
+    // SCOUT r1 (#11812) — the strip's meter must tell the truth about wear.
+    // wear is a COUNT against wearMax (~260-440 cells); reading it raw turned
+    // the bands red at ~20% wear and overran the 60px slot past ~30%, so the
+    // one meter the triage law asks players to watch lied from a third of the
+    // shift on. The pins bind the bar to the normalized fraction, and the HUD
+    // till prints the sign before the zero-pad (a negative score used to read
+    // "0-24" on the fired sheet's own HUD).
+    const ui = readFileSync(new URL('../src/games/FloorBoss/index.jsx', import.meta.url), 'utf8')
+    ok(/const wp = Math\.max\(0, Math\.min\(100, \(b\.wear \/ b\.wearMax\) \* 100\)\)/.test(ui)
+        && /wp > 75 \? '#ff5a4f' : wp > 45 \? '#ffd23f' : '#3d9fd8'/.test(ui)
+        && /\(60 \* wp\) \/ 100/.test(ui)
+        && !/b\.wear > 75/.test(ui),
+        'the wear strip normalizes the count against wearMax — the bands mean the README\'s 75/45 percent (#11812)')
+    ok(/gs\.score < 0 \?/.test(ui) && /padStart\(3, '0'\)/.test(ui) && !/ctx\.fillText\(String\(gs\.score\)\.padStart\(4, '0'\), 10, 28\)/.test(ui),
+        'the HUD till prints the sign before the zero-pad — a negative score never reads as "0-24" (#11812)')
+}
 
 console.log(fails ? `\nFLOOR BOSS CHECK: ${fails} FAILED` : '\nFLOOR BOSS CHECK: all green')
 process.exit(fails ? 1 : 0)

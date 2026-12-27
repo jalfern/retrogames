@@ -1586,7 +1586,10 @@ const FloorBossGame = () => {
             ctx.fillStyle = '#cfe6f5'; ctx.font = 'bold 9px monospace'
             ctx.fillText('THROUGHPUT', 10, 11)
             ctx.fillStyle = '#ffffff'; ctx.font = 'bold 15px monospace'
-            ctx.fillText(String(gs.score).padStart(4, '0'), 10, 28)
+            // Scout r1 (#11812): padStart(4,'0') on a negative score renders "0-24" —
+            // the fired sheet's own HUD showed the nonsense string. Sign first, then
+            // zero-pad the magnitude; positive reads are byte-identical to before.
+            ctx.fillText(gs.score < 0 ? `-${String(-gs.score).padStart(3, '0')}` : String(gs.score).padStart(4, '0'), 10, 28)
             ctx.fillStyle = '#a8c8dc'; ctx.font = 'bold 9px monospace'
             // #2346: the bar tracks THIS shift's earnings against THIS shift's quota
             ctx.fillText(`QUOTA ${gs.params.quota}`, 72, 28)
@@ -1748,8 +1751,14 @@ const FloorBossGame = () => {
                 ctx.fillStyle = '#a8c8dc'; ctx.font = 'bold 9px monospace'
                 ctx.fillText(`BOT ${i + 1}`, x, y + 14)
                 ctx.fillStyle = '#14212c'; ctx.fillRect(x + 34, y + 7, 60, 7)
-                ctx.fillStyle = b.wear > 75 ? '#ff5a4f' : b.wear > 45 ? '#ffd23f' : '#3d9fd8'
-                ctx.fillRect(x + 34, y + 7, (60 * b.wear) / 100, 7)
+                // Scout r1 (#11812): wear is a COUNT against wearMax (~260-440 cells),
+                // not a percentage — reading it raw turned the strip red at ~20% wear
+                // and overran the 60px slot past ~30%, so the one meter the floor's
+                // triage law asks players to watch lied from a third of the shift on.
+                // Normalize once; the bands then mean what the README promises.
+                const wp = Math.max(0, Math.min(100, (b.wear / b.wearMax) * 100))
+                ctx.fillStyle = wp > 75 ? '#ff5a4f' : wp > 45 ? '#ffd23f' : '#3d9fd8'
+                ctx.fillRect(x + 34, y + 7, (60 * wp) / 100, 7)
                 ctx.fillStyle = b.broken ? '#ff5a4f' : b.jam ? '#ffd23f' : '#7ee0a0'
                 ctx.fillText(b.broken ? 'DOWN' : b.jam ? 'JAM' : b.carry ? b.carry.toUpperCase() : b.task === 'idle' ? 'IDLE' : 'MOVING', x + 100, y + 14)
             })
