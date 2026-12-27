@@ -480,9 +480,25 @@ const FroggerGame = () => {
             ctx.fillRect(hx + 3, hy + 3, CELL - 8, CELL - 8)
             ctx.fillStyle = 'rgba(0,0,0,0.30)'              // pond top shadow
             ctx.fillRect(hx + 3, hy + 3, CELL - 8, 2)
-            ctx.fillStyle = 'rgba(255,255,255,0.20)'        // ripples (#10717 lift)
-            ctx.fillRect(hx + 5, hy + 12, 5, 1)
-            ctx.fillRect(hx + 9, hy + 9, 4, 1)
+            // #11891 art pass — the pond wears the river's own water language:
+            // broken crest dashes in the river's rgba(160,215,255) family (the
+            // old pair of static white ticks read as grey glyphs on the dark
+            // notch at play scale), hashed per pond so the five doors are not
+            // clones. Static, because a pond has no current to drift with.
+            // Rect-only, same pixel language; draw-only, the sim never reads it.
+            const ph = hx * 7
+            for (let line = 0; line < 2; line++) {
+                const ry = hy + 7 + line * 4
+                ctx.fillStyle = line ? 'rgba(160,215,255,0.17)' : 'rgba(160,215,255,0.26)'
+                for (let s = 0; s < 2; s++) {
+                    const seg = hash2(ph + s, line * 13 + hx)
+                    const sx = hx + 4 + s * 6 + ((seg >> 5) % 2)
+                    const len = Math.min(3 + (seg % 3), hx + 15 - sx)
+                    ctx.fillRect(sx, ry, len, 1)
+                }
+            }
+            ctx.fillStyle = 'rgba(160,215,255,0.12)'        // near-edge waterline
+            ctx.fillRect(hx + 4, hy + 13, CELL - 10, 1)
         }
 
         // #4642 art pass: the original's cars carry a shaded-body language.
