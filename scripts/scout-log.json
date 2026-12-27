@@ -115,10 +115,11 @@
     ]
   },
   "DoubleDragon": {
-    "last": "2026-12-27T11:32:00Z",
+    "last": "2026-12-27T15:20:00Z",
     "found": 0,
-    "note": "scout (SCOUT DOUBLE DRAGON round 40, #11857, slot d): desktop 1280x720 real keys - attract tip cycle, movie beats, a full natural stage 1 under a human policy (waves 0-4, the between-wave roast bird, stick pickup, clear 6100) plus guided weapon-economy probes (knife collect/throw/stage-edge landing as quivering steel, barrel knife cargo at +200ms, site warp dynamite table, Linda full state cycle walk-down-getup-stagger-dying); phone 390x844 trusted CDP touch (tap-to-start anywhere, canvas-band tap skips the movie, held d-pad walk + depth arm, round chips fire on hold, touch-only stage clear waves 0-5 at 6700) and the 844x390 re-lay keeps the held walk in a fresh session; zero pageerrors on every leg. Found 0: four scares all harness-side - a mid-cycle down sample read as a freeze, the stage-edge knife law read against real seconds on a half-speed headless world (lands at +4.25s), a wrong chip selector (DD's round faces are data-vc a/b keyed by data-key, not the square fx/sh path) over a pre-layout canvas rect, and the hold-attack flurry law (a held punch key locks movement per slice, identical on desktop keys; walk resumes on release) plus a stage-advance wipe read as a dead pad in landscape",
+    "note": "scout (SCOUT DOUBLE DRAGON round 41, #11922, slot a): desktop 1280x720 - the warp surfaces (site/factory/hideout) each spawn their waves once walked (the empty launch field is the CPU seat's clearField with waves on triggerX, not a dead surface); every boss leg (bolo, abobo, foreman, vance, willy, duel) ends cleared under the contract autopilot and the twins clear at chunk 21 (the mid-fight second pair is the LOOP 2 wave table); the close play step-driven to the tick - walk-in grab off the jab's own stagger at tick 15, knees x3 one point each (hp 12->8), the fourth punch IS the shoulder (wind then the flung man at throwDmg 2), A in the grip = suplex (lift, hang, slam at 5), a knee that ends a hp-1 man empties the grip by the grip's own law, and the slip-free's 90 ticks never raced a sequence played at rhythm (holdT 52 at the shoulder press); phone 390x844 held d-pad and round chips unchanged from round 40's law; zero pageerrors on every leg. Found 0: the scares were harness-side - the launch-empty field and the run-1 twins stalemate (autopilot attrition at 10800 ticks; the same leg clears at 12600). Linda/Jeff telegraphs unread under wave noise, not re-hunted (the windup state rides in every attacker's trace).",
     "issues": [
+      "#11922",
       "#11857",
       "#11585",
       "#11493",

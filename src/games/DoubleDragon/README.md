@@ -878,6 +878,25 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 41 (2026-12-27, scout #11922, slot a, played as a player) — the
+  later surfaces and the close play, both clean. Found: 0.** Desktop 1280×720:
+  the warp surfaces (site, factory, hideout) each spawn their waves once
+  walked (amon, roper, williams — the empty field at launch is the CPU seat's
+  clearField with waves on triggerX, not a dead surface); every boss leg —
+  bolo, abobo, foreman, vance, willy, the duel — ends `cleared` under the
+  contract autopilot, and the twins leg clears at chunk 21 (the mid-fight
+  second pair is the LOOP 2 wave table, not a respawn). The close play, driven
+  to the tick through the contract: the walk-in grab lands off the jab's own
+  stagger (tick 15), knees ×3 reel the man one point each (hp 12→8), the
+  fourth punch IS the shoulder (the wind, then the flung man at throwDmg 2),
+  and A in the grip is the suplex (lift, hang, slam at 5). A knee that ends a
+  hp-1 man empties the grip by the grip's own law, and the slip-free's 90
+  ticks never raced a sequence played at rhythm (holdT 52 at the shoulder
+  press). Phone 390×844: the held d-pad and the round chips unchanged from
+  round 40's law. Zero pageerrors on every leg. Linda's and Jeff's telegraphs
+  stayed unread under wave noise — not re-hunted: the windup state rides in
+  every attacker's trace, so the read is an art-depth rung, not a player
+  delta.
 - **Round 40 (2026-12-27, scout #11857, slot d, played as a player) — both
   legs clean end to end; no new delta. Found: 0.** Desktop 1280×720 on real
   keys: attract self-plays with the tip cycling while the demo scores, the
