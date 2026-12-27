@@ -1558,7 +1558,12 @@ const ViperPitGame = () => {
     return (
         <div className="absolute inset-0 bg-[#08080e]" style={{ minHeight: '100%', left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
             <div ref={wrapRef} className="absolute inset-0" />
-            <VirtualControls visible={screen === 'play' && !paused} secondAction={{ label: 'K', code: 'KeyZ' }} />
+            {/* #11804 scout r41: the glass pad used to stop at the two light
+                verbs, so a phone fighter could never throw (close + forward +
+                HEAVY — the rule that beats guard) nor chain light→heavy→
+                special, while the CPU throws at close range. HP/HK ride beside
+                the actzone on the glass pad and as □/△ on the full diamond. */}
+            <VirtualControls visible={screen === 'play' && !paused} secondAction={{ label: 'K', code: 'KeyZ' }} thirdAction={{ label: 'HP', code: 'KeyK' }} fourthAction={{ label: 'HK', code: 'KeyI' }} />
             {/* #1637 b30 WATCH — seat 1 fights on its fighter's own ladder tier. */}
             {screen === 'play' && watching && <WatchToast className="absolute z-50" />}
             {screen === 'play' && !paused && !desync && (
