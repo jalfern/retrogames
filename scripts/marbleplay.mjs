@@ -356,11 +356,15 @@ await page6.close()
 // the tall frame, and the pad carries no FIRE face for this no-fire game
 // (the 1984 cabinet had no buttons) while the stick — the analog trackball —
 // stays. Then the short-landscape leg: the stage fits the viewport (#3460).
-const desk = await page.evaluate(() => window.__marble.layout())
+const desk = await page.evaluate(() => ({ ...window.__marble.layout(), hud: window.__marble.hudSpy() }))
 r.check('#9520 gap 2: desktop keeps its present layout — chrome space 512×384, anchor 154',
     Math.abs(desk.cw - 512) < 0.5 && Math.abs(desk.ch - 384) < 0.5 && desk.anchorY === 154 &&
     Math.abs(desk.k - desk.cs) < 1e-9,
     JSON.stringify({ cw: +desk.cw.toFixed(1), ch: +desk.ch.toFixed(1), anchorY: desk.anchorY, k: +desk.k.toFixed(3), cs: +desk.cs.toFixed(3) }))
+r.check('#12063: desktop keeps the full HUD tier — race name and the three groups unchanged, spans clear',
+    desk.hud.font === 11 && desk.hud.race.text.includes('/6') &&
+    desk.hud.race.x1 + 8 <= desk.hud.time.x0 && desk.hud.time.x1 + 8 <= desk.hud.score.x0,
+    JSON.stringify({ race: desk.hud.race.text, time: desk.hud.time.text, score: desk.hud.score.text }))
 const page4 = await openGame(browser, { url: URL, hook: '__marble', start: false, viewport: { width: 390, height: 844 } })
 page4.on('pageerror', (e) => errors.push(String(e)))
 await settle(600)
@@ -371,6 +375,7 @@ const phone = await page4.evaluate(() => {
         ...L, boxW: box.width, boxH: box.height, vw: innerWidth, vh: innerHeight,
         fire: !!document.querySelector('[data-vc="a"]'), stick: !!document.querySelector('[data-vc="stick"]'),
         spaceKey: !!document.querySelector('[data-key="Space"]'),
+        hud: window.__marble.hudSpy(),
     }
 })
 r.check('#9520 gap 2: the phone cabinet fills the portrait viewport — no letterbox (box >= 80% of viewport height, full width)',
@@ -383,6 +388,27 @@ r.check('#9520 gap 2: the canvas renders 1:1 CSS×dpr and the chrome never downs
 r.check('#9520 gap 3: the pad carries no FIRE face for this no-fire game — and the stick (the analog trackball) stays',
     !phone.fire && !phone.spaceKey && phone.stick,
     JSON.stringify({ fire: phone.fire, spaceKey: phone.spaceKey, stick: phone.stick }))
+// #12063: the garble was three fixed-span groups overlapping at ~372 CSS px —
+// prove the re-layout keeps the designed 11px font AND clears the spans.
+r.check('#12063: the phone HUD re-layouts instead of garbling — three groups clear by >= 8px, font stays at the designed 11px',
+    phone.hud.font === 11 && phone.hud.race.text && phone.hud.time.text && phone.hud.score.text &&
+    phone.hud.race.x1 + 8 <= phone.hud.time.x0 && phone.hud.time.x1 + 8 <= phone.hud.score.x0,
+    JSON.stringify({ cw: Math.round(phone.hud.cw), race: phone.hud.race.text, time: phone.hud.time.text, score: phone.hud.score.text }))
+// #12063: the garble was a LIVE-run state (`RACE 2/6 BEGINNER` + carry +
+// score) — force that pressure on the phone cabinet and prove the tiers
+// down instead of colliding: no /6, no CARRY parenthetical, spans clear.
+const phoneLive = await page4.evaluate(async () => {
+    const gs = window.__marble.getGs()
+    gs.raceIdx = 1
+    gs.carry = 56 * 60
+    gs.score = 5600
+    await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)))
+    return window.__marble.hudSpy()
+})
+r.check('#12063: the live phone HUD (race 2 + 56s carry + score) tiers down — spans clear, 11px kept',
+    phoneLive.font === 11 && !phoneLive.race.text.includes('/6') && !phoneLive.time.text.includes('CARRY') &&
+    phoneLive.race.x1 + 8 <= phoneLive.time.x0 && phoneLive.time.x1 + 8 <= phoneLive.score.x0,
+    JSON.stringify({ race: phoneLive.race.text, time: phoneLive.time.text, score: phoneLive.score.text }))
 await page4.close()
 const page5 = await openGame(browser, { url: URL, hook: '__marble', start: false, viewport: { width: 640, height: 426 } })
 page5.on('pageerror', (e) => errors.push(String(e)))
