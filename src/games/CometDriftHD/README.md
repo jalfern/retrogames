@@ -307,6 +307,34 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **CHASED AND RULED OUT (#11654, studio 2026-12-26 — scout round 26):
+  the watch-seat "black slab".** Scout round 26 played as a player — desktop
+  1280x720 on real keys (attract, course cycle, countdown/GO, gas/steer/drift,
+  the five-page pause pager, the certified WATCH seat, takeover) and phone
+  390x844 + 844x390 on trusted CDP touch (tap-to-start, pad mount, stick
+  throttle in both orientations, A face, pause chip) — zero pageerrors on
+  every leg. The one frame that read broken: a dark unlit slab plus point-blank
+  posts across the top of the WATCH seat, the game's advertised proven route.
+  Four independent repro drivers refused to reproduce it: two scout-faithful
+  key-sequence runs (28 s of the certified line together) caught zero dark
+  top-band frames, and a 150-sample simple watch-route run caught exactly one
+  flag whose `nearEye` census proved it the lap-callout chrome at the lap 1→2
+  boundary, not scene occlusion (every mesh near the eye off-screen). The
+  gantry — the only structure that spans the line — cannot render near-black:
+  #9057 lifted its steel to a 0.28 emissive because IBL-less metal reads as a
+  black beam (pixel-read 41-51). The point-blank families are already under
+  law: #10279 hangs a band-independent footprint record on each gantry tower
+  (the face culls at point-blank; the gate itself never pops on the line) and
+  #8285 culls any footprint containing a run-off eye. Verdict: a transient
+  structure-pass frame from one input-jitter state, not a reproducible
+  occlusion gap; rebuilding the cull law against it would trade the no-pop law
+  for a ghost. What the chase ships: two cometdrifthdcheck pins — the timing
+  deck keeps #9057's emissive lift and the gantry materials stay inside the
+  scenery metalness ≤ 0.05 law — so the frame class the scout saw (an unlit
+  structure face under a line pass) reddens on regression. Do not re-chase the
+  slab without new evidence: a census-named occluder, or a second captured
+  frame from a reproducible state.
+
 - **CLOSED (#11630, forge slot c 2026-12-26 — scout round 23's own build):
   the game taught a defense tactic the player could never see happen. The
   arcade controls list
