@@ -1742,11 +1742,11 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     ok('#4359 the park has two bodies — modelUrlFor sends the ghost to skater-girl and the player stays on skater-boy, and attachRider fetches per-body (never a hard-coded boy)',
         /skater-boy\.glb$/.test(GIRLMOD.modelUrlFor(false)) && /skater-girl\.glb$/.test(GIRLMOD.modelUrlFor(true))
         && /fetch\(modelUrlFor\(ghost\)\)/.test(rdRaw) && GIRLMOD.modelUrlFor(true) !== GIRLMOD.modelUrlFor(false))
-    ok('#4359 the girl is a shelf citizen within budget — CC0 Kenney Mini Skate entry whose sizeBytes match the file on disk, sha provenance in LICENSE, and the whole shelf still under 2.8 MB (ratcheted from 2.6 by #10512 — the roadside kit\'s seven CC0 props; #8734 ratcheted from 2.5)',
+    ok('#4359 the girl is a shelf citizen within budget — CC0 Kenney Mini Skate entry whose sizeBytes match the file on disk, sha provenance in LICENSE, and the whole shelf still under 4.25 MB (the shelf\'s own budget — ratcheted from 2.8 by #11783, the USDCraft-10K street set; this copy of the ratchet realigned in #11842, shelfcheck.mjs carrying the raise since; #10512 from 2.6, #8734 from 2.5)',
         !!girlEntry && girlEntry.license === 'CC0-1.0' && /Kenney: Mini Skate/.test(girlEntry.pack)
         && girlEntry.sizeBytes === girlBuf.length
         && /character-skate-girl\.glb sha256\s*e611f7d9/.test(lic15)
-        && shelf15.entries.reduce((a, e) => a + e.sizeBytes, 0) < 2.8 * 1024 * 1024)
+        && shelf15.entries.reduce((a, e) => a + e.sizeBytes, 0) < 4.25 * 1024 * 1024)
     ok('#4359 one skeleton fits both — the girl carries the same seven bones, and every clip the grammar speaks exists with the boy\'s exact key counts (weldBoots and the grab solve transfer by construction)',
         bonesOf(girlJ) === bonesOf(boyJ)
         && ['idle', 'skate', 'skate-stand', 'skate-air', 'skate-grab'].every(n => ckGirl[n] !== undefined && ckGirl[n] === ckBoy[n]))
