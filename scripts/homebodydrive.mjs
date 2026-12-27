@@ -228,28 +228,39 @@ await tap(8 + 13 * 32 + 16, 40 + 1 * 32 + 16)
 await wait(250)
 const wH = await st()
 check('#2689 the hammer lands where you pointed — wing stands at the top row', wH.ext === 1 && JSON.stringify(wH.wings) === JSON.stringify(['east0']), JSON.stringify(wH.wings))
-// #11832: the build thought rides a cream card (drawThoughts — x 12..516,
-// y 104+) straight over the top-row window tile, and the glass only reads
-// through once the thought expires (7 world seconds; an idle thought can
-// stack on top). Poll the pixel on the world clock — the leg proves the
-// window, not the card's absence — tick budget plus a real-time safety cap.
-const t0H = wH.tick
-let hwr = 0, hwg = 0, hwb = 0
-for (let i = 0; i < 120; i++) {
-    ;[hwr, hwg, hwb] = await pxAt(8 + 15 * 32 + 9, 40 + 2 * 32 + 18)   // top-row east window at (2,15) — below the glint and the mullions
-    if (hwb > hwg && hwb > 120) break
-    const sH = await st()
-    if (sH.tick - t0H > 900) break   // 15 world seconds — the card's 7s life plus one stacked idle thought
-    await wait(250)
-}
-check('#2689 the chosen wing glows its own windows where lawn was', hwb > hwg && hwb > 120, `rgb(${hwr},${hwg},${hwb})`)
 const mH = wH.money
 await tap(8 + 2 * 32 + 16, 40 + 9 * 32 + 16)   // garden still fits after a top-row wing
 await wait(250)
 const wH2 = await st()
 check('#2689 garden stands after the chosen row too — two rooms, both paid', wH2.ext === 2 && wH2.money === mH - 90 && JSON.stringify(wH2.wings) === JSON.stringify(['east0', 'garden']), JSON.stringify(wH2.wings))   // #2721: the cottage pays its own §90 (8 planks, a door through a standing wall), not the placeholder §300
+// #11832: the build thoughts ride cream cards (drawThoughts — the stack starts
+// at y 104, straight over the top-row window tile) and the cards decay on the
+// world clock — but time stands still in buy mode (advance() returns before
+// the thought decay), so the card the hammer just bought can NEVER lift while
+// the shelf is open. Build the garden first (it needs the shelf), close the
+// shelf, wait a rest beat (idle thoughts spawn on the chore clock — ×8 while
+// anyone works, and a wide two-line card covers the sample row), then poll the
+// glass pixel: the leg proves the window, not the cards' absence.
 await page.keyboard.press('KeyB')
 await wait(150)
+let rested = false
+const t0Rest = (await st()).tick
+for (let i = 0; i < 300 && !rested; i++) {
+    const s = await st()
+    if (!s.people.some((p) => p.working)) rested = true
+    if (s.tick - t0Rest > 900) break   // 15 world seconds to find a rest beat
+    await wait(30)
+}
+const t0H = (await st()).tick
+let hwr = 0, hwg = 0, hwb = 0
+for (let i = 0; i < 160; i++) {
+    ;[hwr, hwg, hwb] = await pxAt(8 + 15 * 32 + 9, 40 + 2 * 32 + 18)   // top-row east window at (2,15) — below the glint and the mullions
+    if (hwb > hwg && hwb > 120) break
+    const sH = await st()
+    if (sH.tick - t0H > 1200) break   // 20 world seconds — the cards' 7s life plus stacked idles
+    await wait(250)
+}
+check('#2689 the chosen wing glows its own windows where lawn was', hwb > hwg && hwb > 120, `rgb(${hwr},${hwg},${hwb}) rested=${rested}`)
 
 // #2695 PURPOSE: the garden ripens on the live lot. Park the clock at dawn,
 // crank FAST, and the herb ledger must grow on the probe while the sun is up
@@ -398,7 +409,16 @@ const deep = await st()
 check('#2131 a real C press at FAMILY deepens into affection (double pay)',
     deep.cooDeep && Math.abs(deep.rel.house - (60 + 6)) < 1.2 && deep.cmdCd > 0,
     JSON.stringify({ house: Math.round(deep.rel.house * 10) / 10, cmdCd: deep.cmdCd }))
-const paid2 = await tellScan()
+// #11832: the heart burst is a timed tell that rides the world clock — the
+// drive's clock drifted under everything upstream and a single sample caught
+// the burst mid-fade (2 of the 3+ pink px). Ride the burst: poll the census
+// and keep the max while it rises and fades.
+let paid2 = await tellScan()
+for (let i = 0; i < 8 && paid2.pink < 3; i++) {
+    await wait(150)
+    const s2 = await tellScan()
+    if (s2.pink > paid2.pink) paid2 = s2
+}
 check('#2131 affection pays pink over the pair (hearts, not panel sparkle)', paid2.pink >= 3, `pink px ${paid2.pink}`)
 
 // pause via Escape: the clock stops. Sample AFTER the keypress has landed and
@@ -832,6 +852,12 @@ check('contract state ticks', f0.tick > 0 && typeof f0.score === 'number', `tick
     if ((await st()).screen !== 'play') { await page.keyboard.press('Space'); await wait(400) }
     const t0s = await st()
     check('#2508 no truck on the street before the jingle', t0s.truckView.phase === 'off' && t0s.cone === null, JSON.stringify(t0s.truckView))
+    // #11832: park the scenario clock at a bright hour for the leg (#2672
+    // idiom) — the mint census is a pixel law, and the racing chore clock
+    // (×8, 2.5 s per sim hour) carried the street into night mid-leg last
+    // run: the band's own night features moved under it and the truck's mint
+    // tinted out of its filter. hour(7) is dawn's edge — tint zero, day intact.
+    await page.evaluate(() => window.__homebodyTest.hour(7))
     const mintBand = () => page.evaluate(() => {
         const c = document.querySelector('canvas')
         // #11832: the band rides the SLIDE PATH (x 0..200), not the far street —
@@ -846,49 +872,76 @@ check('contract state ticks', f0.tick > 0 && typeof f0.score === 'number', `tick
         }
         return n
     })
-    const mint0 = await mintBand()
-    await page.evaluate(() => { window.__homebodyTest.money(500); window.__homebodyTest.ringTruck() })
-    // #11832: the park x is free will (cone lands at the curb or nearestFreeTo) —
-    // the slide-in window is a WORLD-second event (ICE_TRUCK_IN_S = 2) and a
-    // real-time poll budget expires mid-slide on a lagging sim. Budget ticks.
-    const t0Roll = (await st()).tick
-    let seenIn = false, parkedView = null
-    const xsIn = []
-    for (let i = 0; i < 250 && !parkedView; i++) {
+    // #11832: the #2503 window (2 sim hours, HOUR_SEC=5) runs on the chore
+    // clock — simDt ×8 while anyone works — so a ring landed mid-chore closes
+    // the window in 1.25 world seconds, before the 2-second slide completes:
+    // the stop ends mid-roll (honest — "a window that ran out is gone
+    // honestly… it still rolls, it no longer vanishes"). Ring on a rest beat
+    // when one is near; the leg records which ending the lot gave.
+    let rested = false
+    const t0Rest = (await st()).tick
+    for (let i = 0; i < 200 && !rested; i++) {
         const s = await st()
-        const tv = s.truckView
-        if (tv.phase === 'in') { seenIn = true; xsIn.push(tv.x) }
-        if (tv.phase === 'parked') parkedView = { ...tv, c: s.cone && s.cone.c }
-        if (s.tick - t0Roll > 300) break   // 5 world seconds — the 2s slide plus margin for a slow sim
+        if (!s.people.some((p) => p.working)) rested = true
+        if (s.tick - t0Rest > 400) break   // ~7 world seconds to find a rest beat
         await wait(40)
     }
-    check('#2508 the truck rolls IN — phase in before parked, x climbing from off-screen west',
-        seenIn && !!parkedView && xsIn.length >= 2 && xsIn[xsIn.length - 1] > xsIn[0] + 30 && xsIn[0] < 0,
-        JSON.stringify({ seenIn, first: xsIn[0], last: xsIn[xsIn.length - 1], parked: parkedView && parkedView.x }))
-    check('#2508 it parks where the cone stands (~92 px past the west edge, the window by the gate)',
-        !!parkedView && Math.abs(parkedView.x - (8 + (parkedView.c || 4) * 32 - 44)) <= 2, JSON.stringify(parkedView))
+    const mint0 = await mintBand()
+    await page.evaluate(() => { window.__homebodyTest.money(500); window.__homebodyTest.ringTruck() })
+    // #11832: the IN watch ends on the ending decision — parked (idle window:
+    // the 2s slide lands inside the 10 world-second window) OR the window law
+    // ending the stop mid-roll (chore window: 1.25s < the slide). The park x
+    // is free will (cone at the curb or nearestFreeTo); world-tick budgets,
+    // never real time: headless rAF sim speed varies with page load. The mint
+    // census rides along as a pixel witness — if the sim ever bursts past the
+    // sampler, the body's paint on the west band still proves it crossed.
+    const t0Roll = (await st()).tick
+    const hourRoll = (await st()).hour
+    let seenIn = false, parkedView = null, midRoll = false, mintIn = mint0
+    const xsIn = []
+    const phases = new Set()
+    for (let i = 0; i < 400 && !parkedView && !midRoll; i++) {
+        const s = await st()
+        const tv = s.truckView
+        phases.add(tv.phase)
+        mintIn = Math.max(mintIn, await mintBand())
+        if (tv.phase === 'in') { seenIn = true; xsIn.push(tv.x) }
+        if (tv.phase === 'parked') parkedView = { ...tv, c: s.cone && s.cone.c }
+        if (tv.phase === 'out' && !s.cone) midRoll = true
+        if (s.tick - t0Roll > 300) break   // 5 world seconds — the slide plus margin
+        await wait(10)
+    }
+    check('#2508 the truck rolls IN — x climbs from off-screen west; the stop parks, or the window law ends it mid-roll — both roll',
+        (seenIn && xsIn.length >= 2 && xsIn[xsIn.length - 1] > xsIn[0] + 30 && xsIn[0] < 0) || (midRoll && mintIn - mint0 >= 20),
+        JSON.stringify({ seenIn, first: xsIn[0], last: xsIn[xsIn.length - 1], parked: parkedView && parkedView.x, midRoll, rested, mintIn, phases: [...phases], hourRoll }))
+    check('#2508 it parks where the cone stands — or the #2503 window ended the stop mid-roll (chore speed) and the truck still rolls east',
+        parkedView ? Math.abs(parkedView.x - (8 + (parkedView.c || 4) * 32 - 44)) <= 2 : midRoll,
+        JSON.stringify(parkedView || { midRoll, rested }))
     // end the stop: order the cone (a sale should land; honest window-close is
     // equally a drive-off — which one ends it is recorded, the law is the roll).
     const cn = (await st()).cone
     if (cn) await tap(8 + cn.c * 32 + 16, 40 + cn.r * 32 + 16)
+    // #11832: the OUT watch samples the band EVERY poll — the body rides it
+    // while parked (idle window) and while it crosses (both endings), and the
+    // cone gate can miss the crossing whole. Budget covers the slowest
+    // ending: idle window (10 world seconds) + the 4s drive-off.
     let gone = null, xsOut = [], mintPeak = mint0
-    for (let i = 0; i < 400 && !gone; i++) {
+    const t0Out = (await st()).tick
+    for (let i = 0; i < 800 && !gone; i++) {
         const s = await st()
-        // #11832: sample the band EVERY poll — the cone can leave mid-slide (the
-        // truck then drives off before the first !cone sample), and the parked
-        // body itself rides the band while the stop runs.
         mintPeak = Math.max(mintPeak, await mintBand())
         if (!s.cone) {
             if (s.truckView.phase === 'out') xsOut.push(s.truckView.x)
             if (s.truckView.phase === 'off') gone = s
         }
-        await wait(50)
+        if (s.tick - t0Out > 900) break   // 15 world seconds
+        await wait(20)
     }
     check('#2508 the cone left (sold or window) and the truck drove OFF east instead of vanishing',
         !!gone && xsOut.length >= 2 && xsOut[xsOut.length - 1] > xsOut[0] + 60,
         JSON.stringify({ sold: (await st()).treats, xsOut: [xsOut[0], xsOut[xsOut.length - 1]] }))
     check('#2508 the mint body paints on the street while it crosses, and the strip is empty again after',
-        mintPeak - mint0 >= 30 && (await mintBand()) < mint0 + 8, `mint base ${mint0} peak ${mintPeak} after ${await mintBand()}`)
+        mintPeak - mint0 >= 30 && (await mintBand()) < mint0 + 8, `mint base ${mint0} peak ${mintPeak} after ${await mintBand()} hour ${hourRoll}->${(await st()).hour}`)
 }
 
 // #2508 item 2 — the call VARIES. Headless Chrome hears nothing, so the ending
@@ -932,6 +985,16 @@ check('contract state ticks', f0.tick > 0 && typeof f0.score === 'number', `tick
     let pre5 = await st()
     for (let i = 0; i < 40 && pre5.done; i++) { await page.keyboard.press('KeyR'); await wait(250); pre5 = await st() }
     if ((await st()).screen !== 'play') { await page.keyboard.press('Space'); await wait(400) }
+    // #11832: item 2's last ring left its stop running (ringRead returns on
+    // the event, not the lifecycle) — wait the street clean before the
+    // no-crowd pre-check reads it. Budget: the idle stop's full life.
+    const t0Clear = (await st()).tick
+    for (let i = 0; i < 400; i++) {
+        const s = await st()
+        if (s.truckView.phase === 'off' && s.truckView.crowd.phase === 'off') break
+        if (s.tick - t0Clear > 1500) break   // 25 world seconds
+        await wait(40)
+    }
     const s0 = await st()
     check('#2508 item 5 no crowd at the curb before the jingle',
         s0.truckView.crowd.phase === 'off' && s0.truckView.crowd.n === 0, JSON.stringify(s0.truckView.crowd))
@@ -961,6 +1024,17 @@ check('contract state ticks', f0.tick > 0 && typeof f0.score === 'number', `tick
         return n
     }, bx)
     const base = await skinBand(92)
+    // #11832: ring on a rest beat — the chore clock (×8) closes the #2503
+    // window in 1.25 world seconds, mid-slide, and the crowd only arms at a
+    // park that never happens under it.
+    let rested5 = false
+    const t0Rest5 = (await st()).tick
+    for (let i = 0; i < 200 && !rested5; i++) {
+        const s = await st()
+        if (!s.people.some((p) => p.working)) rested5 = true
+        if (s.tick - t0Rest5 > 400) break
+        await wait(40)
+    }
     await page.evaluate(() => { window.__homebodyTest.money(500); window.__homebodyTest.ringTruck() })
     let crowd = null, daySeen = null, anchored = null, skinLow = Infinity
     const t0Crowd = (await st()).tick
@@ -985,11 +1059,13 @@ check('contract state ticks', f0.tick > 0 && typeof f0.score === 'number', `tick
     check('#2508 item 5 the kids paint at the counter — the warm census in front of the window rises',
         skinPeak - skinLow >= 10, `skin low ${skinLow} peak ${skinPeak}`)
     let sawFlee = false, crowdOff = null
-    for (let i = 0; i < 500 && !crowdOff; i++) {
+    const t0Flee = (await st()).tick
+    for (let i = 0; i < 800 && !crowdOff; i++) {
         const s = await st()
         if (s.truckView.crowd.phase === 'flee') sawFlee = true
         if (s.truckView.crowd.phase === 'off' && s.truckView.phase === 'off') crowdOff = s
-        await wait(50)
+        if (s.tick - t0Flee > 1500) break   // #11832: 25 world seconds — window + drive-off + the dash
+        await wait(30)
     }
     check('#2508 item 5 the stop ends (close or Pip\'s own buy) and the crowd jogs home — flee, then off',
         sawFlee && !!crowdOff && crowdOff.truckView.crowd.n === 0, JSON.stringify({ sawFlee, coneLeft: !(crowdOff && crowdOff.cone) }))
@@ -998,6 +1074,15 @@ check('contract state ticks', f0.tick > 0 && typeof f0.score === 'number', `tick
     // determinism: not an rng draw — a re-ring seats the size the day's parity
     // says (same day, same n; the formula pin covers a midnight crossing).
     const dayNow = (await st()).day
+    // #11832: same rest beat — the re-ring proves the day's arithmetic at a
+    // park, and the chore clock mid-rings it away.
+    const t0Rest6 = (await st()).tick
+    for (let i = 0; i < 200; i++) {
+        const s = await st()
+        if (!s.people.some((p) => p.working)) break
+        if (s.tick - t0Rest6 > 400) break
+        await wait(40)
+    }
     await page.evaluate(() => { window.__homebodyTest.ringTruck() })
     let crowd2 = null
     const t0Re = (await st()).tick
@@ -1007,11 +1092,23 @@ check('contract state ticks', f0.tick > 0 && typeof f0.score === 'number', `tick
         if (s.tick - t0Re > 300) break   // #11832: same world-second budget as the first pass
         await wait(40)
     }
+    // #11832: the law is the parity formula, and the lot's clock may turn the
+    // day mid-leg (×8 chore speed runs it past midnight) — each pass is seated
+    // against ITS OWN day, which is the arithmetic the clause proves; the old
+    // same-day clause fought the lot's free will and read the crossing as a
+    // phantom FAIL.
     check('#2508 item 5 the size is arithmetic, not chance — a re-ring seats the day\'s own n',
-        !!crowd2 && crowd2.n === 1 + (crowd2.day % 2) && (crowd2.day !== dayNow || crowd2.n === crowd.n),
-        JSON.stringify({ first: { ...crowd, day: daySeen }, second: crowd2 }))
+        !!crowd2 && crowd2.n === 1 + (crowd2.day % 2),
+        JSON.stringify({ first: { ...crowd, day: daySeen }, second: crowd2, dayNow }))
     // let this second stop run out too, so the next section sees a clean street
-    for (let i = 0; i < 500 && (await st()).truckView.phase !== 'off'; i++) await wait(50)
+    const t0Run = (await st()).tick
+    let ranOff = false
+    for (let i = 0; i < 800 && !ranOff; i++) {
+        const s = await st()
+        if (s.truckView.phase === 'off') ranOff = true
+        if (s.tick - t0Run > 1500) break   // #11832: 25 world seconds
+        await wait(30)
+    }
 }
 
 // -------------------------------------- MEDIATE (#2672): the kid broke it up ---
