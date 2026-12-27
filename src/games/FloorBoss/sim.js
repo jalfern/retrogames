@@ -1164,6 +1164,20 @@ function assignRack(gs, bot, rk, item) {
 
 const nearCell = (tx, ty) => (x, y) => Math.abs(x - tx) + Math.abs(y - ty) === 1
 
+// #11821 THE QUEUE LINE — the bay's approach cells: open floor at Manhattan 2
+// from the arm post, which is exactly the ring of cells beside the two doors
+// ((15,2), (16,3), (17,2), (18,1) — every distance-2 floor cell touches a
+// door; the conveyor and the wall are not floor). A toArm bot whose doors are
+// closed takes the NEAREST open queue cell and holds it instead of freezing
+// mid-floor: the queue forms at the doors, where the jam law can see it —
+// congestion that pairs up is congestion the manager can click. Pure geometry
+// + racks, fixed order, no rng; the doors, the handoff law and the escalation
+// law (#2692's duck stays as it is) are untouched.
+export const bayQueue = (gs) => (x, y) =>
+    inGrid(x, y) && map[y][x] === CELL.FLOOR
+    && !gs.racks.some((r) => r.x === x && r.y === y)
+    && Math.abs(x - ARM_CELL.x) + Math.abs(y - ARM_CELL.y) === 2
+
 function sendArm(gs, bot) {
     bot.task = { kind: 'toArm' }
     bot.path = bfs(gs, bot.x, bot.y, nearCell(ARM_CELL.x, ARM_CELL.y), bot.id) || []
@@ -1199,10 +1213,29 @@ function nudge(gs, bot) {
     return false
 }
 
-function repath(gs, bot) {
+function repath(gs, bot, noQueue = false) {
     const t = bot.task
     if (t.kind === 'toRack') bot.path = bfs(gs, bot.x, bot.y, nearCell(t.rx, t.ry), bot.id)
-    else if (t.kind === 'toArm') bot.path = bfs(gs, bot.x, bot.y, nearCell(ARM_CELL.x, ARM_CELL.y), bot.id)
+    else if (t.kind === 'toArm') {
+        bot.path = bfs(gs, bot.x, bot.y, nearCell(ARM_CELL.x, ARM_CELL.y), bot.id)
+        // #11821 QUEUE LINE: doors closed -> hold the nearest approach cell.
+        // Doubly gated, so the line is never decoration: (1) the CART must be
+        // frozen past YIELD_WAIT — a short block is the duck law's (#2692 —
+        // "congestion should duck, not freeze"), not the line's; (2) the BAY
+        // must be shut past the servo's own patience (ARM_PATIENCE) — in the
+        // normal flow the doors cycle and no cart ever leaves its floor. What
+        // is left is the states where the bay is shut for the foreseeable
+        // future (a long servo swing, a saturated floor): the queue forms at
+        // the doors, visible and clickable, and the jam law (#2692 doctrine —
+        // the escalation law is the spec) gets the pair geometry it was
+        // written for. Measured: ungated fallbacks walked carts off doors
+        // about to open and cost rung-5 autopilot wins; rung 1 stays
+        // byte-identical (#1917 zero-footprint — its freezes run ≤16 ticks).
+        // A YIELD hold repaths door-only: the shoulder means what it always
+        // meant — hold until the mouth clears — the line is for the stalled.
+        if (!bot.path && !noQueue && bot.wait >= YIELD_WAIT && gs.arm.held && gs.arm.heldT >= ARM_PATIENCE)
+            bot.path = bfs(gs, bot.x, bot.y, bayQueue(gs), bot.id)
+    }
     // #2711: the loaded legs (stow home, deliver out) plan with the body —
     // a cart carrying freight will not turn where its swing clips a rack.
     // #2738: seed from bot.face, the doctrine-correct bearing (#2711: reversing
@@ -1535,7 +1568,7 @@ function stepRobot(gs, bot) {
     // into the old law — wait, jam, the manager's click — honesty by timeout.
     if (bot.yield) {
         bot.yield.t--
-        repath(gs, bot)
+        repath(gs, bot, true) // #11821: a hold repaths door-only — the shoulder is courtesy, not a queue seat
         if (bot.path.length || bot.yield.t <= 0) { bot.yield = null; bot.yieldCd = YIELD_CD }
         return
     }

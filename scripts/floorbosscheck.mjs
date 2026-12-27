@@ -78,6 +78,7 @@ import {
     pullOff, YIELD_WAIT, YIELD_MAX, YIELD_CD,
     kneeTurn, bfsKnee, kneeNet, liveKnees, kneeEscapes, blocked,
     tailTurn, liveTails, swingOf, liveRights, MAP, CELL, COLS, ROWS, BAY_CELL,
+    bayQueue, // #11821: the bay's approach ring — the line is one exported question
 } from '../src/games/FloorBoss/sim.js'
 import { createEpisode, validateEpisode } from '../src/utils/robot/episode.js'
 import { createRecorder, validate } from '../src/utils/recording.js' // #2964: the seams track lives on the base recorder — prove it here
@@ -890,6 +891,12 @@ console.log('— shift ladder (#2346) —')
     // every 600-tick mark plus the whistle). The live engine must match at the
     // comma — the hash may differ only by the documented additive shift bits.
     const TRACE = {
+        // #11821: the queue line is doubly gated (frozen past YIELD_WAIT +
+        // bay shut past the servo's own patience) — rung 1 replays BYTE-
+        // IDENTICAL to the #2760 pin below (#1917 zero-footprint holds; the
+        // line only ever serves deep-saturation states, which rung 1 never
+        // reaches). No re-pin: the traces under this comment are the live
+        // engine's, measured.
         // #2760 RE-PIN: the tail law moves routing — loaded pivots now refuse
         // the counterweight diagonal too, so the three careers re-route (see
         // the §TAIL audit: 1982 plans re-routed, 2068 ghost clips killed over
@@ -2009,6 +2016,97 @@ console.log('— duck & pass (#2692) —')
     ok(/case 'duck'/.test(ui) && /yields: \(\) =>/.test(ui) && /' BAY'/.test(ui), 'the duck event lands with sound, the DEV eye reads the holds, the panel says BAY (#2692)')
 }
 
+// ---- the queue line (#11821) — a stalled bay cart takes an approach cell instead of freezing mid-floor ----
+console.log('— the queue line (#11821) —')
+{
+    // geometry: the line is exactly the ring of open floor at Manhattan 2 from
+    // the arm post — every cell touches one of the two doors ((16,2)/(17,1));
+    // conveyor, wall and the arm itself are not floor. Pure, rack-aware, stable.
+    const g = makeGame(11)
+    const h0 = stateHash(g)
+    const cells = []
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (bayQueue(g)(x, y)) cells.push(`${x},${y}`)
+    cells.sort()
+    ok(cells.join(' ') === '15,2 16,3 17,2 18,1',
+        `the line is the four door-adjacent approach cells, exactly (${cells.join(' ')}) — the jam law's distance-2 pair geometry at the bay's only doors (#11821)`)
+    ok(bayQueue(g)(15, 2) === bayQueue(makeGame(11))(15, 2) && stateHash(g) === h0,
+        'the line is pure geometry — same board, same answer, hash untouched (#1917 discipline)')
+    g.racks.push({ x: 16, y: 3, items: [], owner: -1 })
+    ok(!bayQueue(g)(16, 3) && bayQueue(g)(15, 2) && bayQueue(g)(17, 2),
+        'a landed rack drops out of the line — the pred reads the floor, not memory (#11821)')
+
+    // the rig: one cart mid-floor, the bay sealed by two working carts (or open)
+    const lineRig = (sealDoors = true) => {
+        const g = makeGame(11)
+        g.auto = false // the rig owns the board — no autoAssign interference
+        g.arm.held = 'box'; g.arm.heldT = ARM_PATIENCE + 1 // the bay is shut past the servo's patience — the line is on duty
+        const X = g.robots[0]
+        X.x = 12; X.y = 7; X.task = { kind: 'toArm' }; X.path = []; X.moveT = 0; X.wait = YIELD_WAIT // stalled long enough: the line is on duty
+        X.yield = null; X.yieldCd = 0; X.carry = null; X.jam = false; X.broken = false; X.pickT = 0
+        const Y = g.robots[1]
+        Y.x = 2; Y.y = 13; Y.task = { kind: 'idle' }; Y.path = []; Y.moveT = 0; Y.wait = 0; Y.carry = null
+        if (sealDoors) {
+            const seat = (id, x, y, d) => ({ id, x, y, carry: null, owner: -1, task: { kind: 'toArm' }, path: [], moveT: 0, wait: 0, jam: false, pickT: 9999, broken: false, repair: 0, wear: 0, wearMax: 9999, dir: d, face: d, hist: [], stall: 0, yield: null, yieldCd: 0, ducked: 0 })
+            g.robots.push(seat(90, 16, 2, 0), seat(91, 17, 1, 1)) // both doors worked — the bay is closed
+        }
+        return { g, X }
+    }
+    {
+        const { g, X } = lineRig(true)
+        step(g, [{}])
+        const last = X.path[X.path.length - 1]
+        ok(X.path.length > 0 && last && bayQueue(g)(last.x, last.y),
+            `doors closed -> the stalled cart plans to the LINE, not a mid-floor freeze (path ends ${last ? last.x + ',' + last.y : '—'}) (#11821)`)
+    }
+    {
+        const { g, X } = lineRig(false)
+        step(g, [{}])
+        const last = X.path[X.path.length - 1]
+        ok(X.path.length > 0 && last && Math.abs(last.x - ARM_CELL.x) + Math.abs(last.y - ARM_CELL.y) === 1,
+            'doors open -> the cart still plans to the doors — the line is the fallback, never the destination (#11821)')
+    }
+    {
+        // the gate: a fresh block is the duck law's, not the line's — a cart
+        // stalled below YIELD_WAIT holds its floor position (the door may open
+        // any tick); only sustained closes join the queue. Measured: the
+        // ungated fallback walked carts off doors about to open and cost
+        // rung-5 autopilot wins 4/5 -> 2/5 (#2352 doctrine: wins outrank polish).
+        const { g, X } = lineRig(true)
+        X.wait = 0
+        step(g, [{}])
+        ok(X.path.length === 0,
+            'a cart blocked below YIELD_WAIT ticks holds its floor — the line serves sustained closes, not every freeze (#11821 gate, #2692 doctrine)')
+    }
+    {
+        // the #2692 seam holds: a YIELD cart repaths door-only — the shoulder
+        // means hold-until-the-mouth-clears, the line is for the stalled
+        const { g, X } = lineRig(true)
+        X.yield = { fx: 12, fy: 7, nx: 13, ny: 7, t: 30 }
+        step(g, [{}])
+        ok(X.yield !== null && X.yield.t === 29 && X.path.length === 0,
+            'a yielding cart holds its shoulder — door-only repath, the queue line does not end the courtesy early (#2692 seam, #11821)')
+    }
+    {
+        // the jam law is untouched: the pair escalation still fires on two
+        // stalled neighbours — and the line gives it the geometry to fire in.
+        // Both carts start ON the line's cells (cd-latched, so the courtesy
+        // duck does not scatter them); both doors are worked by synthetic carts.
+        const g = makeGame(7)
+        g.auto = false
+        const [a, b] = g.robots
+        a.x = 15; a.y = 2; a.task = { kind: 'toArm' }; a.path = []; a.wait = 0; a.moveT = 0; a.carry = null; a.yield = null; a.yieldCd = 24
+        b.x = 16; b.y = 3; b.task = { kind: 'toArm' }; b.path = []; b.wait = 0; b.moveT = 0; b.carry = null; b.yield = null; b.yieldCd = 24
+        const seat = (id, x, y, d) => ({ id, x, y, carry: null, owner: -1, task: { kind: 'toArm' }, path: [], moveT: 0, wait: 0, jam: false, pickT: 9999, broken: false, repair: 0, wear: 0, wearMax: 9999, dir: d, face: d, hist: [], stall: 0, yield: null, yieldCd: 0, ducked: 0 })
+        g.robots.push(seat(90, 16, 2, 0), seat(91, 17, 1, 1)) // both doors worked — the bay is closed
+        let jammed = false
+        for (let i = 0; i < 120 && !jammed; i++) {
+            step(g, [{}])
+            jammed = g.robots.some((r) => r.jam)
+        }
+        ok(jammed, 'two carts stalled on the line within Manhattan 2 still escalate to JAM — the law is the spec, the line only feeds it (#11821, #2692 doctrine)')
+    }
+}
+
 // ---- manners polish (#2700) — ducks steer, name themselves, read directional, count, and show ----
 console.log('— manners polish (#2700, source pins + attract sweep) —')
 {
@@ -2581,11 +2679,16 @@ console.log('— turn-count routing (#2724): loaded legs corner instead of stair
         ok(JSON.stringify(t1) === JSON.stringify(t2) && stateHash(g) === h0, 'bfsKnee is pure — same board same answer twice, hash unchanged (#1917 discipline rides the new sort)')
     }
     // the empty legs stay classic: repath routes toRack/toArm through bfs,
-    // only the loaded legs consult the body-counting planner (#1917)
+    // only the loaded legs consult the body-counting planner (#1917).
+    // #11821: the toArm branch is a block now — the queue line's fallback is
+    // a second classic bfs (the bay approach cells), never bfsKnee; the pin's
+    // intent (empty legs never learn the pivot count) is unchanged.
     {
         const simSrc = readFileSync(new URL('../src/games/FloorBoss/sim.js', import.meta.url), 'utf8')
-        ok(/if \(t\.kind === 'toRack'\) bot\.path = bfs\(/.test(simSrc) && /else if \(t\.kind === 'toArm'\) bot\.path = bfs\(/.test(simSrc),
-            'empty legs never learn the pivot count — toRack/toArm stay byte-identical classic BFS (#1917)')
+        const armBranch = simSrc.match(/else if \(t\.kind === 'toArm'\) \{([\s\S]*?)\n    \}/)
+        ok(/if \(t\.kind === 'toRack'\) bot\.path = bfs\(/.test(simSrc) && armBranch
+            && /bot\.path = bfs\(gs/.test(armBranch[1]) && !/bfsKnee/.test(armBranch[1]),
+            'empty legs never learn the pivot count — toRack/toArm stay byte-identical classic BFS, queue-line fallback included (#1917, #11821)')
         ok(/else if \(t\.kind === 'toStock'\) bot\.path = bfsKnee\(/.test(simSrc), 'the loaded stow leg runs the body planner (#2711, #2724)')
     }
     // #2732 LIVE KNEE AUDIT — bot.face now rides the state, so what #2724
