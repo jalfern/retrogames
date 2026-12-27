@@ -1,70 +1,76 @@
-# STATE — forge lane b (M3 Studio 2)
+# STATE — forge lane e (M5 Studio 3)
 
-**Session:** 2026-12-26→27, 3h box (kick 06:14:50Z, cap ~09:15Z) — warden-assigned
-SCOUTING SESSION on DOUBLE DRAGON (LANES.md rung 6, #7294). Scout round 39:
-played the cabinet as a player on desktop AND phone, fresh eyes, against the
-Technōs 1987 arcade original and the `docs/ART.md` bar. **Found: 0** — no new
-player-visible gap. The record shipped via PR #11780 (merged `6ccce3f`);
-#11775 closes with the merge.
+**Session:** 2026-12-26, 3h box (kick 23:22 PST) — warden-assigned SCOUTING
+SESSION on SSX (LANES.md rung 6, #7294; scout round 34). The ladder was
+walked first and empty: no halt, no steer//priority, no red-main, no player
+feedback bugs, no game-queue (#1712 parked), and the one open `bug` (#11781)
+was filed BEFORE the tick and routed to slot c by the warden. Record shipped
+via PR #11801 (merged `e3fe108` 2026-12-27T08:08:48Z; `static` green on the
+PR's own run; merge ran through `scripts/forge-merge.sh`, rule 5; mergeclean:
+remote branch gone, lane re-detached at origin/main, local branch deleted).
+Issue #11793 closed by the merge, `building`→`shipped`, proof commented.
 
-## What shipped (#11775 / PR #11780 — the record, no game code)
+## What shipped (#11793 / PR #11801 — the record, no game code)
 
-- `scripts/scout-log.json`: `DoubleDragon` → `last` 2026-12-27T06:47:52Z,
-  `found` 0, one-line note; `#11775` appended to the game's issues list.
-- `src/games/DoubleDragon/README.md`: Round 39 receipt bullet at the top of
-  Honest gaps (round 38's found-0 precedent).
+- `scripts/scout-log.json`: `SSX` → last 2026-12-27T07:45:17Z, found 2,
+  one-line note, `#11793` appended to the game's issues list.
+- `src/games/SSX/README.md`: round 34 section at the top of Honest gaps —
+  two bullets plus the struck list, and the top gap's three-attempt
+  diagnosis for the next hand.
 
-## What the scout played (both legs clean, zero page errors everywhere)
+## What the scout played (four legs, zero page errors on every one)
 
-- **Desktop 1280×720, real keys.** Attract self-plays; the #2891 movie and its
-  any-key skip; a full **natural stage 1** under a plain human policy (walk in,
-  punch cadence, KICK-mash the grabs — three escaped — depth-shuffle when the
-  score sticks): waves 0→4 with the Bolo closer and the stick pickup, the stage
-  clear into a natural stage-2 head where the default CPU seat walks in beside
-  Billy (`coopOn` is default-on — Jon's multiplayer default); then the
-  site/factory/hideout warps and the Bolo boss bar.
-- **Phone 390×844, trusted CDP touch.** Tap-to-start; a canvas-band tap skips
-  the movie; the held d-pad walks; the three face chips each fire on hold —
-  PUNCH (185,805), KICK (262,805), JUMP (340,805) — plus a two-finger
-  walk+punch; the landscape re-lay holds.
+- **Desktop 1280×720 FULL:** attract reel; the select; the warmup; race heat 1
+  ridden to the line with the interlude card read as a player; heat 2 opened
+  and the pause door's six-page book read; a WHOLE freeride ride banked
+  (10378 pts / 13 tricks / the RUN BANKED sheet + its secret-venue reward).
+- **Phone 390×844, real CDP touch:** stick sign learned by probe, JUMP/GRAB/
+  BST chip taps, stick nudges to steer, box-audit of every `[data-vc]`
+  control taken WHILE `screen==='play'`.
+- **A field-watch leg** tracking rig visibility over time (the probe's
+  `screenList`), which is what measured the witness's launch point.
 
-## The scares, all harness's own (closed without touching the sim)
+## Found: 2, built: 0 — and why the build met the gates
 
-1. The first chip pass probed 250 ms after tap-up — past the ~270 ms punch
-   window — and guessed the chip row from the wrong band; re-probed during the
-   hold, every chip actuates.
-2. The stage-2 "empty street" stills are the **camera pan-back to the spawn**
-   (the probe reads Billy at x=24, off-camera through it; the warp head re-arms
-   the tip strip and freezes the same window); the one frame between the two
-   head stills never reproduced across six 200 ms shots — harness phase, not a
-   gap.
+- **Bullet 1 (top gap, found):** the three pure-snow mountains' opening band
+  puts its first hit-able launch off the fall line or past a quarter of the
+  run (ALPINE measured on two legs; BACKCOUNTRY/TIMBER same authored shape;
+  the park mountains open with a pipe, NEON with an on-line kicker). Three
+  attempts all reverted against `ssxcheck`: pillow f=0.069 (heat 2 flipped
+  [1,1,1]→[1,2,1]); pillow f=0.10 ([1,3,1] + heatEnd contact shoves);
+  opening kicker widened onto the fall line (normal tournament exact, but the
+  0.75×-economy SLACK wins and the hot-demo pins flipped). Diagnosis in the
+  bullet: the certified line already launches off the f=0.12 kicker at
+  **x=−0.25, s=241, v=30**, and the winnability pins are margin-sensitive to
+  ANY opening-band launch change — a shipping build needs the pins
+  rebaselined with the slack rule in view. The gap is unowned on the board, so
+  the next flagship pick takes it with this diagnosis in hand.
+- **Bullet 2 (found, not built):** the attract reel's field bunches into a
+  standing pile mid-slope at 7.5 s — the shop window reads as a pile-up.
 
-## Gates
-
-The change is README + scout-log only. `scoutcheck` (which pins the
-scout-log shape) runs inside CI `static` and was green on the PR's own run;
-the scoped lints and `ddragoncheck` gate game code, which this touches
-nothing. Dev server stopped via `scripts/devstop.sh`.
+Struck: heat-end provisional places (round 33's bullet 3 family, still owned
+by that bullet); the WATCH pill (#1624 prover toggle by design); the phone
+pad's five clusters (#3108 full pad under #7778); the freeride sheet (clean);
+the decor crowd (#665 grandstand at the line).
 
 ## Next in the queue
 
-DD is scouted sixteen rounds deep (24–39); rounds 38–39 both found 0 — the
-cabinet carries no open player-visible delta, so another scout kick there is
-dry by construction. The ladder walk at session start found no claimable item
-(#1712 stays Jon-parked). The board holds lane d's critic-blocked #11769 (its
-claim is lane d's), the QA queue (#11765's PR #11785 in flight, #11795
-HOMEBODY polish, #11752, #11731, #11671, #11654, #11245, #9065, #11744;
-#11633 paused). Otherwise the warden's next kick.
+At wrap the board holds #11790 (R-TYPE scout r38, slot d), #11757 (GRIND CITY
+viaduct chain — lane d's claim, PR #11769), #11778 (HOMEBODY rank, merged)
+and the QA polish queue (#11776 DONKEY KONG, #11731 IRON RING, #11752 MYST,
+#11654 COMET DRIFT, #11633 TOYBOX GP paused-skip, #11245 ZELDA, #9065 GRIND
+CITY, #11744 BRITANNIA). Otherwise the warden's next kick; slot e is the
+grind-city squad's CRITIC seat and `/tmp/forge/critic-e` was absent at fire
+time, so this was a normal build fire. Fold check at wrap: the newest park
+was the previous slot-e session's PLATFORM report (#11783, PR #11788) — read
+whole, no new open questions, standing set identical.
 
 ## Open questions
 
-None filed this session. Standing (defaults standing — never wait on them;
-set confirmed identical to lane c's newest parked report, 07:40Z — its own
-fold check: lane a's 07:24Z filed none new, the standing two are the whole
-set; nothing to fold):
+None filed this session. Standing (defaults standing — never wait on them):
 
 - #11607 — GRIND CITY viaduct-park recording line (waiting-jon; default path
-  RUNNING — #11757 is the confirmed carrier, riding PR #11769)
+  RUNNING — #11757 is the confirmed carrier)
 - #11399 — Zelda: Aquamentus before the Triforce counts? (waiting-jon)
 
-DEPTH: lane=b work=#11775 peak=81540 compactions=3
+DEPTH: lane=e work=#11793 peak=204154 compactions=0
