@@ -530,6 +530,14 @@ the same floor, and the selector rides the act, not the seed.
   invincibility is not worn). **Death reverts to the torch**: respawn clears
   every gift; broken bells stay broken through respawns (stage truth); the
   loop restart restores them.
+   **The dead answer the torch** (#12051, scout round 2): a bite leaves a
+   corpse on the stone and SOUL_TICKS (60) later the soul lands — the
+   sentry stands back up at its fall in its own kind's authored state,
+   once per act, the second bite final — but only where the knight is
+   SOUL_GAP (110 px) away, so the risen are scenery to the planner by
+   geometry (every window forward, the pass-window ±10 px) and a threat to
+   the human who lingers or doubles back. The stage keeps them through
+   respawns, as the bells' do.
 - Slice 3's laws, on top — **the escalation (law 4)**: the act restart keeps
   score, lives, the hits ledger and the monotonic run clock, and rebuilds the
   spiker set for the new tier. **The march quickens** ×(1 + 0.06·act), capped
@@ -1728,3 +1736,4 @@ npm run lint:armoroptional
   ever writes `topScore`. The CPU is the default opponent and the keyboard is
   the second human's door, per Jon's law; no touchpad follows either.
 - **SHIPPED (#8552) — the plates get a readout of their own (scout, SCOUT ARMOR OPTIONAL #7294, slot b):** law 1 makes the armor the health bar ("one hit strips it, the next hit kills; no regen — only a respawn restores the plates"), but the bottom strip carried only the spare helms, the worn gifts and the ACT counter — the knight's own plates, the most dangerous number in the game because the hit after they leave is the drop, were legible only on a 16 px sprite mid-fight, under shake, flash and the mercy blink. #8552 seats a breastplate pip on the strip beside the helms: full steel while the plates are on, an empty frame blinking the suit's red the moment they are not, so the health bar reads at a glance instead of by squinting at the knight. Display-side ink — `armorcheck` imports the sim and the planner and never sees `art.js`, so every gate and every proven march stands untouched.
+- **SHIPPED (#12051) — the dead answer the torch (scout round 2, SCOUT ARMOR OPTIONAL #7294, slot e):** the scout played the stage against the original and found the one law ours never learned: here the slain stay slain — a torch-bitten sentry fell and the stone kept it — while Ghosts 'n Goblins keeps answering the march with its dead. #12051 gives the bite an answer: the fall leaves a corpse on the stone (a dark wedge and one pale helm dot, darker than the night, so the rise reads as an answer and not a repaint; the sky's dead leave none — the wind keeps them), and SOUL_TICKS (60) later the soul lands and the sentry stands back up at its fall in its own kind's authored state — the wheel's phase and the hunter's cool re-derived from x exactly as makeGame does (law 3's shape: no roll, no rng) — over a pale wisp burst, a held low tone and a one-pixel shake. Once per act: the second bite is final, the ledger and the score untouched, the soul spends no rng. The rise only goes where the knight is SOUL_GAP (110 px) away — the corpse is a promise, never an ambush under the feet of the one who made it — and that one clause is what keeps the proven thread honest: every planner window is forward (the threat scan, the behind-threat law, the arc and shrike solves) and the measurement's pass-window is ±10 px, so the risen are scenery to the automaton by geometry, not by a skip — the zero-hit bar rides byte-identical (armorcheck 272/272; §50's five gates pin the bite clock, the waiting soul, the rise, the untouched ledger and the final second bite) while the human who lingers, doubles back or dies into a stage that keeps its truth meets the risen walking. The in-game proof: the live-sentry count answers 5 → 4 → 5 with the kills ledger held (slot-e probe, zero pageerrors; corpse and risen captured).
