@@ -343,7 +343,13 @@ void main() {
   // not in the near-black deep end (the old 0.34 offset left calm water at
   // raw uDeep, and with no diffuse term below the playfield was the darkest
   // region of the frame while the horizon band carried all the light).
-  vec3 base = mix(uDeep, uShallow, clamp(vH * 0.42 + 0.66, 0.0, 1.0));
+  // #11899 rung-7 art pass — the sunny bay keeps its declared jewel tone:
+  // flat water sat 2/3 of the way to uShallow, so with the diffuse lobe and
+  // the glitter floor on top the playfield washed to pale frost and the look
+  // page's "deep teal water" had no region left to live in. Sunny flat water
+  // now sits deeper in the mix; the storm's own tuning (0.66, then the slate
+  // flatten below) is byte-identical — mix() returns it exactly at uStorm=1.
+  vec3 base = mix(uDeep, uShallow, clamp(vH * 0.42 + mix(0.66, 0.50, 1.0 - uStorm), 0.0, 1.0));
   base = mix(base, vec3(0.13, 0.20, 0.24), uStorm * 0.55); // storm flattens the jewel tones
   vec3 sky = mix(uFogCol, vec3(0.62, 0.78, 0.92), clamp(n.y, 0.0, 1.0));
   vec3 col = mix(base, sky, fres * 0.72);
@@ -351,7 +357,12 @@ void main() {
   // swells get lit and shaded faces and the sea the hull rides catches the
   // sun instead of sitting in flat albedo. Storm keeps its bruise.
   float ndl = max(dot(n, uSun), 0.0);
-  col += base * (ndl * 0.62 + 0.38) * (1.0 - uStorm * 0.6);
+  // #11899: the lobe's ambient floor kept shaded faces lifted, so no patch of
+  // playfield held the teal; and the full-albedo ADD clipped sunlit water past
+  // 1.0 in G/B, washing the near field to pale frost. Sunny now shades with a
+  // small lobe (unlit = pure jewel, lit = sun-kissed teal, never clipped);
+  // storm keeps its old add byte-identical (the uStorm*0.6 term IS the old line).
+  col += base * (ndl * 0.62 + 0.38) * (uStorm * 0.6) + base * (ndl * 0.22 + 0.02) * (1.0 - uStorm);
   // sun glitter: tight highlight + a wide sheen so the bay sparkles at speed
   // (#5133: sheen widened 14→9 and lifted so the glitter reaches the
   // playfield, not only the grazing horizon band)
@@ -370,7 +381,16 @@ void main() {
   float gA = gNoise(gp);
   float gB = gNoise(gp * 2.6 + 7.31);
   float sparkle = smoothstep(0.42, 0.78, gA * 0.62 + gB * 0.38);
-  col += uSunCol * (spec * (0.22 + 1.70 * sparkle) + sheen * 0.30) * (1.0 - uStorm * 0.8);
+  // #11899: the sparkle points lit every facet the chop tilts toward hv, ANYWHERE
+  // in the bay — white pills sprinkled over water far off the sun path. A real
+  // low sun sparkles only along the glitter path (the water between camera and
+  // sun), so an azimuth mask contains it: view-to-point against sun azimuth.
+  // Storm's glitter already fades under its own attenuation; the mask is sunny-
+  // only and mix() returns 1.0 at uStorm=1 (storm byte-identical).
+  vec2 azS = normalize(vec2(uSun.x, uSun.z) + vec2(1e-4));
+  vec2 azV = normalize(vec2(-v.x, -v.z) + vec2(1e-4));
+  float azK = smoothstep(0.35, 0.85, dot(azV, azS));
+  col += uSunCol * (spec * (mix(0.22, 0.08, 1.0 - uStorm) + 1.70 * sparkle) + sheen * mix(0.30, 0.18, 1.0 - uStorm)) * (1.0 - uStorm * 0.8) * mix(1.0, azK, 1.0 - uStorm);
   // crest subsurface glow — teal-green at thin crest tops, under the foam;
   // the bruised storm sea swallows it, glitter and glow both fade with weather
   float crestGlow = smoothstep(0.62 - uStorm * 0.10, 1.30, vH) * swellBreak;
@@ -430,6 +450,13 @@ void main() {
   float sH = 0.5 * sin(sA) + 0.3 * sin(sB) + 0.2 * sin(sC);
   float cap = smoothstep(0.60, 0.88, sH) * smoothstep(0.15, 0.60, vH) * (0.55 - uStorm * 0.25);
   cap *= clamp(1.0 - length(uCam - vWorld) / 170.0, 0.0, 1.0) * swellBreak * (0.30 + 0.70 * patchK) * (0.40 + 0.60 * hotC); // #8470: far streaks break with the field; #9831: patches break the rows at every distance; #9920: the cold field dims them further
+  // #11899 rung-7 art pass — the sunny whitecap STREAKS read as white pills
+  // sprinkled over the whole bay at chase distance (confetti on ice), because
+  // the stretched-interference hotspots fire on water far from any hull and off
+  // any sun path. A sunny gate dims them to a patch-level read; the storm's own
+  // foam law (the kicker read) is byte-identical — mix() returns 1.0 at uStorm=1.
+  // The pinned cap line above is untouched (tidalcheck's capoff mutant owns it).
+  cap *= mix(1.0, 0.62, 1.0 - uStorm);
   foam = clamp(foam + cap, 0.0, 1.0);
   float tw = 0.85 + 0.15 * sin(vWorld.x * 7.3 + vWorld.z * 5.1 + uT * 9.0);
   // #3329 — BEAT cue: where the two crossing seas stack ABOVE both swells a
