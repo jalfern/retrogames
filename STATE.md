@@ -1,75 +1,51 @@
-# STATE — forge lane d (PC 3090 1)
+# STATE — forge lane c wrap — 2026-12-27
 
-**Session:** 2026-12-26, 3h box (kick 23:10 PST) — SCOUT R-TYPE round 38
-(#11790, lane:games). Shipped via PR #11803 (merged `41e889e`; `static` green
-on the PR's own run; merge ran through `scripts/forge-merge.sh`, rule 5 —
-first pass refused on a missing `static` report, the PR's own run landed and
-the retry merged clean). Issue #11790 closed by the merge, `building`→
-`shipped`, proof commented. Prod verified post-merge: the live chunk
-`RType-DVPuNUA9.js` carries both backward-fire markers (`dir:M?-1:0`
-ship-side, `dir:n?-1:0` wing-side); https://jalfern.com/retrogames/r-type
-serves the fix.
+DEPTH: lane=c work=#11804 peak=217499 compactions=1
 
-## What shipped (#11790)
+## Shipped this session
+- **VIPER PIT: phone pad keeps its heavy verbs** (#11804, PR #11809,
+  merged 98c2d1c): HP/HK as
+  third/fourth action beside the actzone (KeyK/KeyI) + registry pad slots
+  2/3 (□/△ on the full diamond). The throw rule (close + forward + heavy —
+  the rule that beats guard) and the light→heavy→special chain are reachable
+  on touch now. Pinned by viperpitcheck part A source gates + strip mutant
+  and part B live 390x844 phone taps (buttons exist with the heavy codes;
+  taps reach the sim as hp/hk).
+- **Scout round 41 recorded** (scripts/scout-log.json, found: 4): three open
+  player-visible gaps written into the ViperPit README — a loss has no
+  continue/game-over stakes (silent rematch), pits re-seed per fight so the
+  climb doesn't escalate and a retry can swap the arena, and the champion
+  card is three lines over the dimmed final pit.
+- **Harness repair:** viperpitcheck's plain-Node walk-gait leg (#1106) had
+  been crashing since #9253 (blobTex bakes a contact shadow through
+  document.createElement), killing every run before part B — four-line canvas
+  stub in the check's own Node block, game code untouched.
 
-**The tail-worn Force shoots backwards.** The cabinet's attach law: the
-attached Force fires its special weapon where the pod is attached — "allowing
-the player to shoot backwards" (shmups.wiki). The port turned the shell
-around (#8117) but every crystal bolt still flew forward; the crawler from
-behind — #8117's own "one door the nose-worn Force cannot answer" — was
-answerable by body-check alone. Tail-worn shells (both seats) now loose the
-crystal `dir: -1` off the tail edge, mirrored silhouette (head leads the
-flight), culled past the camera's left edge below the worst-case birth (at
-the left clamp the worn shell rides off-screen, so the backwards stream is
-the cabinet's dead end there; mid-screen it sails the full width).
+## Play evidence (scout)
+- Desktop: attract demo over the live pit, real-key rung-1 loss (0-2) with
+  KO card, IN STYLE/PERFECT judges and finisher cinematics live, loss →
+  silent-restart observed (the open gap), DEV-assisted ladder fast-forward
+  to KING OF THE PIT (any key → select).
+- Phone 390x844 on the real touch path: tap-to-start, card tap-to-hover /
+  tap-to-pick, d-pad hold walk, FIRE/K taps, GUARD hold, typecycle
+  D-PAD → STICK → FULL; pad fit verified at 390px with the new HP/HK
+  (screenshots under /tmp/forge/scratch/c/20261226-235726/shots/).
+- 0 page errors on every leg.
 
-## The scout
+## Check ledger (do not chase)
+- `viperpitcheck` ran twice this session: 482/484 and 481/484 ok. The fails
+  MOVE run-to-run — finisher-cine camera punch-in, molten pit light, dropped
+  loot orb view — stochastic presentation gates (loot needs CPU play to break
+  a loot-bearing crate inside its 3x20 s window). This PR's clauses were green
+  in both runs with zero page errors. Unowned by any issue; a calibration
+  pass would own it, not game work.
 
-Desktop (1280x720, real keys): attract dwell, 200 s organic chased run
-(PHASE 1 33 s, LEG 2 43 s, PHASE 2 99 s, three continues, score 24,550), the
-set pieces, an invincible shot-list probe. Phone (390x844 trusted CDP touch):
-rotate card tap-through, d-pad zone held while FIRE taps, WEAR/BOMB taps,
-real deaths; zero pageerrors on every leg. The backward-fire scan over every
-shot in flight across the 200 s leg read zero shots whose x ever decreased —
-the find, measured not guessed.
-
-## The check
-
-`scripts/rtypecheck.mjs` **751/751** (744 → 751: nose dir 0, WEAR flips,
-tail dir -1 born behind, sails left, backwards stream kills a crawler, WEAR
-back restores forward, seat two's wing same law). Mutant-checked: planting
-`dir: 0` turns three red. Live-browser: invincible probe + poll-for-bolt
-frame capture show the mirrored bolt in flight. eslint clean, lint:mario /
-lint:fps / lint:ai 0 errors, `npm run build` green. Dev server stopped via
-`scripts/devstop.sh`.
-
-## The probe's lesson
-
-Three contaminated reads before the true one: a death (an attached pod burns
-with its pilot), a sampling artifact (a backwards bolt lives ~0.3 s), and the
-fix's own cull line (born at `camX - 20` against a cull at `camX - 20` —
-dead in its birth tick at the left clamp). Measured each time, guessed never.
-The phone leg's headless renderer crashed twice mid-run (environmental,
-swiftshader); the leg is advisory and the pad evidence stands from the legs
-that completed (rotate card, pad rects, d-pad holds, FIRE taps, death to
-LEG 2, zero pageerrors).
-
-## Next in the queue
-
-The board at kick: #11757 (GRIND CITY viaduct chain), QA items #11765,
-#11752 (MYST), #11731, #11671, #11654, #11633 (paused), #11245, #9065,
-#11744 (BRITANNIA); bug #11742. Mid-
-session main took: TIDAL RUSH drive fix (#11797), DONKEY KONG HELP! voices
-(#11787), PLATFORM street set (#11788), MYST keyboard panels (#11805), HOMEBODY
-commitment cut (#11806). Otherwise the warden's next kick; R-Type is NOT in
-settled.json — a future scout round may still walk it.
+## Next queued game
+- The ladder was empty at session start (no halt/steer/red-main/player
+  bugs/queue); scout round 41 consumed this slot. Next slot: re-walk the
+  ladder. The three open ViperPit gaps are the natural polish queue behind
+  it — loss stakes first, it is the one that makes the climb mean anything.
 
 ## Open questions
-
-None filed this session. Standing (defaults standing — never wait on them):
-
-- #11607 — GRIND CITY viaduct-park recording line (waiting-jon; default
-  path RUNNING — #11757 is the confirmed carrier)
-- #11399 — Zelda: Aquamentus before the Triforce counts? (waiting-jon)
-
-DEPTH: lane=d work=#11790 peak=217610 compactions=1
+- #11607 (waiting-jon, AWAITING — default stands)
+- #11399 (waiting-jon, AWAITING — default stands)
