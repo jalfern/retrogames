@@ -202,7 +202,12 @@ const RaccoonHeistGame = () => {
         // silhouette floor the critique asked for: shadowed geometry keeps a hint of
         // night-blue and never reaches pure black, while the add is far under the lit
         // band so lit windows and lamp pools keep their contrast.
-        const floor = new THREE.AmbientLight(0x32404e, 0.7)
+        // #12000: the floor was still under the toe for the darkest albedos — a crate
+        // pile in moon shadow read as a hole punched in the frame, and a shadowed
+        // facade lost its brick grain to a flat fill. Lifted the ink and the gain so
+        // every shadowed face keeps its material hue; the lit band (moon 1.8 + lamp
+        // points) still dominates, so pools and windows keep their contrast.
+        const floor = new THREE.AmbientLight(0x3c4c60, 1.15)
         scene.add(floor)
 
         // Street bounce: a dim cool fill from opposite the moon, and NOT a second
