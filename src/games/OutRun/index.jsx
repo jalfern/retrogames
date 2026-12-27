@@ -372,13 +372,22 @@ const OutRunGame = () => {
                     // free — at k~0.2 a 150px palm drew as a 30px sapling and the
                     // roadside read as confetti. Verge silhouettes ride ~2.6x so
                     // near-field trees tower over the car like the cabinet's.
-                    const s = Math.max(0.15, Math.min(3.6, k * 2.6))
+                    // #11711: distance-fade the verge. The old 0.15 scale floor
+                    // stopped far silhouettes shrinking, so past ~n70 every prop
+                    // piled into a confetti mosaic at the vanishing point. They
+                    // now keep shrinking and dissolve into the horizon haze; the
+                    // near field (n<=70) is untouched. Render only — collision,
+                    // traffic and the sim never see this.
+                    const s = Math.max(0.05, Math.min(3.6, k * 2.6))
+                    const fade = n <= 70 ? 1 : n >= 160 ? 0 : 1 - (n - 70) / 90
                     const dw = img.width * s, dh = img.height * s
                     const sx = p1.x + sp.offset * p1.w - dw / 2
                     const sy = p1.y - dh
                     if (p1.y > clip + 4 && sy < clip) continue      // crest occlusion
                     if (sy > H || sy + dh < HORIZON) continue
+                    ctx.globalAlpha = fade
                     ctx.drawImage(img, sx, sy, dw, dh)
+                    ctx.globalAlpha = 1
                 }
                 for (const sp of seg.sprites) {
                     const img = sp.type === 'goal' ? SP.goal : SP.props[sp.type]
