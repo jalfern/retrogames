@@ -6838,18 +6838,24 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             28→18px line). −44px measured: column bottom 273.3 →
                             229 vs the callout's worst pop-top ≈246 at H=540 —
                             ≈17px of air; tall screens and desktop never see it. */}
-                        <div className="absolute left-3 top-[calc(8.25rem+var(--sat,0px))] min-[1200px]:top-16 space-y-1 max-sm:[@media(max-height:594px)]:space-y-0.5 max-sm:[@media(max-height:594px)]:leading-none text-xs tracking-widest text-white drop-shadow-[0_2px_2px_rgba(0,0,0,.9)]">
+                        {/* #11933 — the desktop legibility gate: at min-[1200px] the
+                            column wears a larger face (text-sm base, text-2xl letters,
+                            11-12px chips) and the chips' hard 0-blur black shadow instead
+                            of the soft 2px one, so the run's goal reads at a glance over
+                            bright concrete. Phone and tablet widths keep every byte of
+                            the old type; the anchors (left-3 / top) never move. */}
+                        <div className="absolute left-3 top-[calc(8.25rem+var(--sat,0px))] min-[1200px]:top-16 space-y-1 max-sm:[@media(max-height:594px)]:space-y-0.5 max-sm:[@media(max-height:594px)]:leading-none text-xs tracking-widest text-white drop-shadow-[0_2px_2px_rgba(0,0,0,.9)] min-[1200px]:text-sm min-[1200px]:space-y-1.5 min-[1200px]:drop-shadow-[0_2px_0_rgba(0,0,0,.95)]">
                             {/* #3941 slice 71 — the spell target: inline-block so
                                 the reveal kick (transform scale) applies; the view
                                 loop lights these boxes as the card spells. */}
                             <div ref={hud.letters} data-q="letters-chip" className="font-bold tracking-[0.2em]" style={{ opacity: 0 }}>
-                                <b className="inline-block text-lg max-sm:[@media(max-height:594px)]:leading-none">S</b>{' '}<b className="inline-block text-lg max-sm:[@media(max-height:594px)]:leading-none">K</b>{' '}<b className="inline-block text-lg max-sm:[@media(max-height:594px)]:leading-none">A</b>{' '}<b className="inline-block text-lg max-sm:[@media(max-height:594px)]:leading-none">T</b>{' '}<b className="inline-block text-lg max-sm:[@media(max-height:594px)]:leading-none">E</b>
+                                <b className="inline-block text-lg min-[1200px]:text-2xl max-sm:[@media(max-height:594px)]:leading-none">S</b>{' '}<b className="inline-block text-lg min-[1200px]:text-2xl max-sm:[@media(max-height:594px)]:leading-none">K</b>{' '}<b className="inline-block text-lg min-[1200px]:text-2xl max-sm:[@media(max-height:594px)]:leading-none">A</b>{' '}<b className="inline-block text-lg min-[1200px]:text-2xl max-sm:[@media(max-height:594px)]:leading-none">T</b>{' '}<b className="inline-block text-lg min-[1200px]:text-2xl max-sm:[@media(max-height:594px)]:leading-none">E</b>
                             </div>
-                            <div ref={hud.smove} data-q="session-spot" className="text-[10px] font-black italic tracking-[0.14em] text-[#ffd35e]/85" style={{ opacity: 0 }} />
+                            <div ref={hud.smove} data-q="session-spot" className="text-[10px] font-black italic tracking-[0.14em] text-[#ffd35e]/85 min-[1200px]:text-xs" style={{ opacity: 0 }} />
                             {/* #3941 slice 74 — MOVERS TEACH: the chip's colour
                                 language in one line, riding from the lease card
                                 through +4 s, then out of the way. */}
-                            <div ref={hud.moversT} data-q="movers-ticker" className="text-[9px] font-black tracking-[0.12em]" style={{ opacity: 0 }}>
+                            <div ref={hud.moversT} data-q="movers-ticker" className="text-[9px] font-black tracking-[0.12em] min-[1200px]:text-[11px]" style={{ opacity: 0 }}>
                                 <span className="text-[#ff8a3d]">■ MOVED</span><span className="text-white/50"> · </span><span className="text-[#7dffb0]">■ HELD</span>
                             </div>
                             <div ref={hud.gap} className="font-bold">◇ GAP OF THE DAY</div>
