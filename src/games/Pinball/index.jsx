@@ -1403,11 +1403,32 @@ const PinballGame = () => {
                 }
             }
             for (const p of gs.pucks) {
-                const bg = ctx.createRadialGradient(p.bx - 3, p.by - 4, 1, p.bx, p.by, BALL_R)
-                bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.55, '#aab8cf'); bg.addColorStop(1, '#39435a')
-                ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(p.bx, p.by, BALL_R, 0, 7); ctx.fill()
-                ctx.fillStyle = 'rgba(255,255,255,0.85)'
-                ctx.beginPath(); ctx.arc(p.bx - 3, p.by - 4, 2.2, 0, 7); ctx.fill()
+                // #11850 chrome treatment: the focal object reflects its room —
+                // cool sky band over a dark horizon waist, lit-glass bounce
+                // below, a hard specular top-left and the kit's lane light
+                // wrapping the lower rim. Render-only: no rule, control or
+                // difficulty change; the speed-graded ghost smear above
+                // (#3789) stays as the motion trail.
+                const env = ctx.createLinearGradient(p.bx, p.by - BALL_R, p.bx, p.by + BALL_R)
+                env.addColorStop(0, '#f5f9ff')
+                env.addColorStop(0.4, '#bcc9dd')
+                env.addColorStop(0.5, '#6b7891')
+                env.addColorStop(0.64, '#93a0b6')
+                env.addColorStop(1, '#c0cad9')
+                ctx.fillStyle = env; ctx.beginPath(); ctx.arc(p.bx, p.by, BALL_R, 0, 7); ctx.fill()
+                // spherical falloff — chrome reads round only with a dark rim
+                const fall = ctx.createRadialGradient(p.bx - 2, p.by - 3, BALL_R * 0.35, p.bx, p.by, BALL_R)
+                fall.addColorStop(0, 'rgba(10,14,26,0)')
+                fall.addColorStop(0.75, 'rgba(10,14,26,0.08)')
+                fall.addColorStop(1, 'rgba(8,10,20,0.35)')
+                ctx.fillStyle = fall; ctx.beginPath(); ctx.arc(p.bx, p.by, BALL_R, 0, 7); ctx.fill()
+                // kit rim light — the table's own lane glow wrapping the lower rim
+                ctx.strokeStyle = `rgba(${pal.laneRgb},0.45)`
+                ctx.lineWidth = 1.2
+                ctx.beginPath(); ctx.arc(p.bx, p.by, BALL_R - 0.7, Math.PI * 0.2, Math.PI * 0.9); ctx.stroke()
+                // one hard specular — chrome glints, pearl glows
+                ctx.fillStyle = 'rgba(255,255,255,0.95)'
+                ctx.beginPath(); ctx.arc(p.bx - 3, p.by - 4, 1.9, 0, 7); ctx.fill()
             }
 
             // glossy sheen — the reflective MODERN bar
