@@ -392,6 +392,21 @@ const SimCityMinGame = () => {
                 for (let k = 0; k < 6; k++) ctx.fillRect(px + 1 + (tileRand(x, y, 206 + k * 6) % 25), py + 1 + (tileRand(x, y, 207 + k * 6) % 25), 2, 2)
                 ctx.fillStyle = '#356331'
                 for (let k = 0; k < 6; k++) ctx.fillRect(px + 1 + (tileRand(x, y, 242 + k * 6) % 25), py + 1 + (tileRand(x, y, 243 + k * 6) % 25), 2, 2)
+                // #11685 gap 1: the three patch greens averaged to one green at
+                // play scale, so the mown/unmown promise (#10186) read as a static
+                // noise sheet. The cure is the patch's own edge, not more tone: a
+                // 2px shaded seam on every side whose neighbour patch wears a
+                // different green — water's bank-seam technique (#6046) one
+                // register quieter, so turf reads as mown plots laid side by
+                // side. Same seeded tileRand as the base fill, zero motion, no
+                // hex outside the field's own tones (the seam is a shaded alpha,
+                // the same register the plant's flank uses).
+                const pid = tileRand(x >> 2, y >> 2, 210) % 3
+                const pidR = tileRand((x >> 2) + 1, y >> 2, 210) % 3
+                const pidB = tileRand(x >> 2, (y >> 2) + 1, 210) % 3
+                ctx.fillStyle = 'rgba(10,26,12,0.22)'
+                if ((x & 3) === 3 && pidR !== pid) ctx.fillRect(px + TILE - 2, py, 2, TILE)
+                if ((y & 3) === 3 && pidB !== pid) ctx.fillRect(px, py + TILE - 2, TILE, 2)
             }
             if (c.t === T.ROAD) {
                 ctx.fillStyle = '#3b3b45'; ctx.fillRect(px, py, TILE, TILE)
