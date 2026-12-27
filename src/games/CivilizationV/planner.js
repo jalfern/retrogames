@@ -87,7 +87,7 @@ export function decide(gs) {
     const s = gs.units.find((u) => u.civ === 0 && u.alive && u.kind === 'SETTLER')
     if (!cap && s) {
         if (canFound(gs, 0, s.c, s.r, s) === true) return { select: s.id, found: true }
-        if (s.moves > 0) { const t = bestSiteNeighbor(gs, 0, s.c, s.r); if (t) return { select: s.id, move: t } }
+        if (s.moves > 0 && !s.zoc) { const t = bestSiteNeighbor(gs, 0, s.c, s.r); if (t) return { select: s.id, move: t } }   // #11707: a halted settler walks no more
     }
     if (cap) {
         // keep the lab lit: choose the next tech whenever research is idle
@@ -137,7 +137,7 @@ export function decide(gs) {
                 const tl = tileAt(gs, c, r)
                 return tl && tl.terr >= T.GRASS && tl.terr <= T.HILLS && !unitAt(gs, c, r) && !tileBlocked(gs, c, r)
             })
-            if (spot) return { select: w.id, move: spot }
+            if (spot && !w.zoc) return { select: w.id, move: spot }
         }
         // fight: any unit that can strike now, strongest target first
         const mil = gs.units.filter((u) => u.alive && !u.loaded && u.civ === 0 && u.str > 0 && u.moves > 0)
@@ -148,13 +148,13 @@ export function decide(gs) {
         // march toward the nearest objective, settlers keep expanding once safe
         for (const u of mil) {
             const o = objective(gs, u, cap)
-            if (o && u.moves > 0) { const t = stepToward(gs, u, o); if (t) return { select: u.id, move: t } }
+            if (o && u.moves > 0 && !u.zoc) { const t = stepToward(gs, u, o); if (t) return { select: u.id, move: t } }
         }
         const extra = gs.units.filter((u) => u.alive && !u.loaded && u.civ === 0 && u.kind === 'SETTLER' && u.moves > 0 && cap.size >= 2)
         for (const e of extra) {
             if (canFound(gs, 0, e.c, e.r, e) === true) return { select: e.id, found: true }
             const t = bestSiteNeighbor(gs, 0, e.c, e.r)
-            if (t) return { select: e.id, move: t }
+            if (t && !e.zoc) return { select: e.id, move: t }
         }
     }
     return { endTurn: true }

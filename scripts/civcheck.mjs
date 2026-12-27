@@ -2,7 +2,7 @@
 // boots, its core rules hold, and it can be won. No browser, no three.
 // Run: npm run civcheck. Proven red-able (mutant) by hand — see README.
 
-import { CFG, T, newGame, step, canFound, cityYield, hexDist, neighbors, stateHash, CIVS, tileAt, unitAt, spawnUnit, doAttack, BARB, atWar, declareWar, UNIT, defenseBonus, cityDefense, TECH, TECH_IDS, ERAS, hasTech, availableTechs, setResearch, canQueue, grantTech, IMP, IMP_IDS, RES, RES_IDS, canImprove, startImprove, connectedResources, resourceNetwork, resRevealed, queueDeny, roadCost, tileOwnedBy, tileYield, cityWorkedTiles, workedTileYield, workedYieldMap, POLICY, POLICY_IDS, BRANCHES, happinessOf, hasPolicy, canAdopt, adoptPolicy, unitCost, WONDER, WONDER_IDS, GP, GP_TYPES, canBuildWonder, hasWonder, gpReady, gpThreshold, gpCost, canRecruit, recruitGP, canUseGP, spendGP, canDeclareWar, canMakePeace, makeTrade, canTrade, cityStates, csInfo, canGift, giftCS, CS_IDS, CS0, isCS, coastalTile, coastalCityOf, isWater, findPath, orderMove, tileBlocked, canEmbark, embark, canLand, land, transportFor, portsOfRealm, suppliedSea, hullSupplied, ARK_PARTS, arkPartsOf, arkPartsDone, eraCurve, cultureBeats, eraCrossNote, eraBoughtInfo, BUILDINGS, BUILDING_IDS, bldKind, bldDeny, hasBuilding, BLD_PREFIX } from '../src/games/CivilizationV/sim.js'
+import { CFG, T, newGame, step, canFound, cityYield, hexDist, neighbors, stateHash, CIVS, tileAt, unitAt, spawnUnit, doAttack, BARB, atWar, declareWar, makePeace, UNIT, defenseBonus, cityDefense, TECH, TECH_IDS, ERAS, hasTech, availableTechs, setResearch, canQueue, grantTech, IMP, IMP_IDS, RES, RES_IDS, canImprove, startImprove, connectedResources, resourceNetwork, resRevealed, queueDeny, roadCost, tileOwnedBy, tileYield, cityWorkedTiles, workedTileYield, workedYieldMap, POLICY, POLICY_IDS, BRANCHES, happinessOf, hasPolicy, canAdopt, adoptPolicy, unitCost, WONDER, WONDER_IDS, GP, GP_TYPES, canBuildWonder, hasWonder, gpReady, gpThreshold, gpCost, canRecruit, recruitGP, canUseGP, spendGP, canDeclareWar, canMakePeace, makeTrade, canTrade, cityStates, csInfo, canGift, giftCS, CS_IDS, CS0, isCS, coastalTile, coastalCityOf, isWater, findPath, orderMove, tileBlocked, inEnemyZoc, reachTiles, canEmbark, embark, canLand, land, transportFor, portsOfRealm, suppliedSea, hullSupplied, ARK_PARTS, arkPartsOf, arkPartsDone, eraCurve, cultureBeats, eraCrossNote, eraBoughtInfo, BUILDINGS, BUILDING_IDS, bldKind, bldDeny, hasBuilding, BLD_PREFIX } from '../src/games/CivilizationV/sim.js'
 import { decide, plan, RESEARCH_ORDER } from '../src/games/CivilizationV/planner.js'
 import { readFileSync } from 'fs'
 
@@ -2624,6 +2624,166 @@ console.log('45. yield glyphs — the worked set, the yields, the tech law')
     // no rival tiles leak in: a rival city's worked set never wears the player's badges
     const rival = gs.cities.find((c) => c.alive && c.civ !== 0 && c.civ !== BARB)
     if (rival) for (const i of cityWorkedTiles(gs, rival)) ok(!map.has(i), 'rival worked tiles never wear the player\'s badges')
+}
+
+// ---- 46. zone of control — the frontier holds (#11707) ----
+console.log('46. zone of control — entering an enemy-adjacent tile ends the walk')
+{
+    // Sandboxed worlds: bare tiles and our own cast, so the law is judged on
+    // placement, not on map luck.
+    const sandbox = (seed) => {
+        const gs = newGame(seed, 0)
+        gs.units.length = 0
+        gs.camps.length = 0
+        for (const c of gs.cities) c.alive = false   // orphaned, not deleted: findTarget must not steal a target
+        for (const t of gs.tiles) { t.camp = -1; t.city = -1 }
+        return gs
+    }
+    const freePair = (gs) => {
+        for (const t of gs.tiles) {
+            if (!walk(t.terr) || unitAt(gs, t.c, t.r)) continue
+            for (const [c, r] of neighbors(t.c, t.r)) {
+                const q = gs.tiles[idx(c, r)]
+                if (walk(q.terr) && !unitAt(gs, c, r)) return [[t.c, t.r], [c, r]]
+            }
+        }
+        return null
+    }
+    const freeSea = (gs, away) => gs.tiles.find((t) => (t.terr === T.OCEAN || t.terr === T.COAST) && !unitAt(gs, t.c, t.r) && away.every((p) => hexDist([t.c, t.r], p) >= 2))
+
+    // (a) the law itself — an at-war enemy's adjacency pins the tile; peace,
+    //     one's own realm, a loaded hold and the other domain do not. A bare
+    //     ocean world with one straight five-hex land strip — walker, foe,
+    //     past, gap, friend — so every tile's role is by construction.
+    {
+        const gs = sandbox(1)
+        for (const t of gs.tiles) t.terr = T.OCEAN
+        const c0 = Math.floor(CFG.W / 2), r0 = Math.floor(CFG.H / 2)
+        const strip = [0, 1, 2, 3, 4].map((k) => [c0 + k, r0])
+        for (const [c, r] of strip) { const t = gs.tiles[idx(c, r)]; t.terr = T.GRASS; t.camp = -1; t.city = -1 }
+        const [mid, seat, past, gap, allyAt] = strip
+        const walker = spawnUnit(gs, 0, 'WARRIOR', mid[0], mid[1], {})
+        const foe = spawnUnit(gs, 1, 'WARRIOR', seat[0], seat[1], {})
+        const ally = spawnUnit(gs, 0, 'WARRIOR', allyAt[0], allyAt[1], {})
+        ok(hexDist(past, mid) === 2, 'the strip is straight — past sits two hexes beyond the foe')
+        ok(inEnemyZoc(gs, walker, past[0], past[1]) === false, 'peace projects no stop — the pin is an enemy rule')
+        declareWar(gs, 0, 1)
+        ok(inEnemyZoc(gs, walker, past[0], past[1]) === true, 'an at-war enemy adjacent to the tile pins it')
+        ok(inEnemyZoc(gs, walker, mid[0], mid[1]) === true, 'the walker stands in the pin — the law is about tiles, entry is what it stops')
+        // one's own realm beside the tile projects nothing: the gap is adjacent
+        // to the friend and two hexes from the foe — only the friend could pin it.
+        ok(inEnemyZoc(gs, walker, gap[0], gap[1]) === false, 'a friend\'s adjacency is not a zone of control')
+        // a loaded hold projects nothing
+        foe.loaded = 1
+        ok(inEnemyZoc(gs, walker, past[0], past[1]) === false, 'a loaded unit projects no zone of control')
+        foe.loaded = null
+        ok(inEnemyZoc(gs, walker, past[0], past[1]) === true, 'unloaded again, the pin returns')
+        // domain-matched: a beach army does not hold a ship, a fleet does not hold a road
+        const S = freeSea(gs, strip)
+        const seaPin = S && neighbors(S.c, S.r).find(([c, r]) => (gs.tiles[idx(c, r)].terr === T.OCEAN || gs.tiles[idx(c, r)].terr === T.COAST) && !unitAt(gs, c, r))
+        const S2 = S && freeSea(gs, [...strip, [S.c, S.r]])
+        ok(S && seaPin && S2, 'free water beside the enemy hull and a berth far from it exist')
+        const shipFoe = spawnUnit(gs, 1, 'GALLEY', S.c, S.r, {})
+        const shipUs = spawnUnit(gs, 0, 'GALLEY', S2.c, S2.r, {})
+        ok(inEnemyZoc(gs, walker, S.c, S.r) === false, 'a land walker ignores an enemy hull\'s pin')
+        ok(inEnemyZoc(gs, shipUs, seaPin[0], seaPin[1]) === true, 'sea against sea: an enemy hull pins the water beside it')
+        ok(inEnemyZoc(gs, shipUs, past[0], past[1]) === false, 'a hull ignores a land unit\'s pin')
+        void shipFoe
+    }
+    // barbarians are at war with everyone — their pin holds too
+    {
+        const gs = sandbox(5)
+        const [mid] = freePair(gs)
+        const walker = spawnUnit(gs, 0, 'WARRIOR', mid[0], mid[1], {})
+        const bb = neighbors(mid[0], mid[1]).find(([c, r]) => walk(gs.tiles[idx(c, r)].terr) && !unitAt(gs, c, r))
+        const barb = spawnUnit(gs, BARB, 'WARRIOR', bb[0], bb[1], { str: 7 })
+        ok(inEnemyZoc(gs, walker, mid[0], mid[1]) === true, 'a barbarian frontier pins the tile beside it — no declaration needed')
+        void barb
+    }
+
+    // (b)+(d) the corridor — a land bridge over ocean: A - X - T with the foe
+    //     at F beside X. The path law and the tint read the same walk.
+    const corridor = (seed) => {
+        const gs = sandbox(seed)
+        for (const t of gs.tiles) t.terr = T.OCEAN
+        const X = gs.tiles[Math.floor(gs.tiles.length / 2)]
+        const nb = neighbors(X.c, X.r)
+        const A = nb[0], Tl = nb[3]
+        const F = nb.find((_, i) => i !== 0 && i !== 3)
+        for (const [c, r] of [[X.c, X.r], A, Tl, F]) { const t = gs.tiles[idx(c, r)]; t.terr = T.GRASS; t.camp = -1; t.city = -1 }
+        const walker = spawnUnit(gs, 0, 'WARRIOR', A[0], A[1], {})
+        const foe = spawnUnit(gs, 1, 'WARRIOR', F[0], F[1], {})
+        declareWar(gs, 0, 1)
+        return { gs, walker, foe, A, X: [X.c, X.r], goal: Tl, F }
+    }
+    {
+        const { gs, walker, A, X, goal } = corridor(2)
+        ok(findPath(gs, walker, X[0], X[1]) !== null && findPath(gs, walker, X[0], X[1]).length === 1, 'a path may END on the pin tile — the frontier is walkable, it just stops you')
+        ok(findPath(gs, walker, goal[0], goal[1]) === null, 'the corridor behind the pin is closed — no path crosses an enemy-adjacent tile')
+        ok(orderMove(gs, walker, X[0], X[1]) === true, 'the order to stand at the frontier is accepted')
+        ok(orderMove(gs, walker, goal[0], goal[1]) === false, 'the order beyond the frontier is refused — the tint and the path agree')
+        // (d) the tint: the ring includes the pin tile and never expands through it
+        const ring = reachTiles(gs, walker)
+        ok(ring.has(idx(X[0], X[1])) && !ring.has(idx(goal[0], goal[1])), 'the reach ring shows the frontier tile and nothing behind it')
+        makePeace(gs, 0, 1)
+        ok(findPath(gs, walker, goal[0], goal[1]) !== null, 'peace reopens the corridor — the pin is an enemy rule, not terrain')
+        ok(reachTiles(gs, walker).has(idx(goal[0], goal[1])), 'in peace the ring expands through the old frontier')
+        declareWar(gs, 0, 1)
+    }
+    // (c) the walk law — order to the frontier tile, walk, halt; the halt ends
+    //     the walk but not the fight; the turn's refresh lifts it.
+    {
+        const { gs, walker, A, X } = corridor(6)
+        orderMove(gs, walker, X[0], X[1])
+        for (let k = 0; k < 12; k++) step(gs, {})
+        ok(walker.c === X[0] && walker.r === X[1], 'the unit walked to the frontier tile')
+        ok(walker.zoc === true && walker.path.length === 0, 'entering the enemy-adjacent tile ended the walk')
+        ok(walker.moves === 1, 'the moves stay spendable on the fight — "stops the unit or must be fought"')
+        ok(gs.events.some((e) => e.type === 'zocStop' && e.c === X[0] && e.r === X[1]), 'the stop is spoken as an event')
+        ok(orderMove(gs, walker, A[0], A[1]) === false, 'a halted unit takes no new order this turn')
+        ok(reachTiles(gs, walker).size === 0, 'a halted unit\'s ring is empty — the tint tells the truth')
+        makePeace(gs, 0, 1)   // the corridor's foe stands down — the lifecycle is the walker's, not the battle's
+        step(gs, { endTurn: true })
+        ok(walker.zoc === false, 'the frontier\'s hold lasts one turn — the refresh lifts it')
+    }
+    // (e) the AI keeps its half of the law — a barbarian closing on its prey
+    //     steps into the pin, halts, and still strikes.
+    {
+        const gs = sandbox(4)
+        // M: a land hub with at least four walkable doors; A its first free
+        // door, walled off from the rest — the corridor is A - M - B.
+        const M = gs.tiles.find((t) => walk(t.terr) && !unitAt(gs, t.c, t.r) && neighbors(t.c, t.r).filter(([c, r]) => walk(gs.tiles[idx(c, r)].terr) && !unitAt(gs, c, r)).length >= 4)
+        const A = neighbors(M.c, M.r).find(([c, r]) => walk(gs.tiles[idx(c, r)].terr) && !unitAt(gs, c, r))
+        for (const [c, r] of neighbors(A[0], A[1])) if (!(c === M.c && r === M.r)) gs.tiles[idx(c, r)].terr = T.MOUNTAIN
+        const B = neighbors(M.c, M.r).find(([c, r]) => walk(gs.tiles[idx(c, r)].terr) && !unitAt(gs, c, r) && hexDist([c, r], A) === 2)
+        ok(M && A && B && hexDist(A, B) === 2 && hexDist(B, [M.c, M.r]) === 1, 'the corridor A - M - B exists on this seed — two hexes apart, the middle one the pin')
+        const barb = spawnUnit(gs, BARB, 'WARRIOR', A[0], A[1], { str: 7 })
+        const prey = spawnUnit(gs, 0, 'WARRIOR', B[0], B[1], {})
+        step(gs, { endTurn: true })
+        const haltEv = gs.events.find((e) => e.type === 'zocStop' && e.civ === BARB)
+        ok(haltEv, 'the barbarian\'s closing step halted at the frontier')
+        ok(haltEv && haltEv.c === M.c && haltEv.r === M.r, 'the halt landed on the pin tile — the frontier held the approach')
+        ok(prey.hp < prey.maxHp || !prey.alive || !barb.alive, 'and it still struck — combat after a ZOC step survives the law')
+    }
+    // (f) the ring reads sim's adjacency — with one move, the ring is exactly
+    //     the true neighbours (the view's old flipped-parity copy failed this).
+    {
+        const gs = sandbox(3)
+        const [mid] = freePair(gs)
+        const walker = spawnUnit(gs, 0, 'WARRIOR', mid[0], mid[1], {})
+        walker.moves = 1
+        const ring = [...reachTiles(gs, walker)].sort((a, b) => a - b)
+        const truth = neighbors(mid[0], mid[1]).filter(([c, r]) => walk(gs.tiles[idx(c, r)].terr)).map(([c, r]) => idx(c, r)).sort((a, b) => a - b)
+        ok(ring.length === truth.length && ring.every((v, i) => v === truth[i]), 'with one move the ring is exactly the true neighbour ring')
+    }
+    // (g) the law fires in real play — a war-heavy soak must halt somebody.
+    {
+        const gs = newGame(11, 0)
+        declareWar(gs, 0, 1); declareWar(gs, 0, 2); declareWar(gs, 0, 3)
+        for (let t = 0; t < 60 && !gs.end; t++) step(gs, { endTurn: true })
+        const halts = gs.events.filter((e) => e.type === 'zocStop').length
+        ok(halts >= 1, `a 60-turn three-war soak halted ${halts} unit-steps at enemy lines — the law is not a paper rule`)
+    }
 }
 
 console.log(`\ncivcheck: ${pass} passed, ${fail} failed`)

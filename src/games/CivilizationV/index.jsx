@@ -21,7 +21,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import * as THREE from 'three'
-import { CFG, T, newGame, step, stateHash, canFound, CIVS, findPath, hexDist, UNIT, BARB, atWar, tileBlocked, TECH, TECH_IDS, ERAS, hasTech, availableTechs, grantTech, IMP, IMP_IDS, RES, RES_IDS, canImprove, connectedResources, resRevealed, POLICY, POLICY_IDS, BRANCHES, happinessOf, hasPolicy, canAdopt, WONDER, WONDER_IDS, GP, GP_TYPES, canBuildWonder, gpReady, gpThreshold, gpCost, canRecruit, canUseGP, canDeclareWar, canMakePeace, canTrade, canGift, csInfo, CS_IDS, coastalCityOf, canEmbark, canLand, hullSupplied, suppliedSea, workedTileYield, workedYieldMap, canQueue, queueDeny, bldKind, bldDeny, BUILDINGS, BUILDING_IDS, BLD_PREFIX, arkKind, ARK_PARTS, arkPartsOf, arkPartsDone, eraCurve, cultureBeats, eraCrossNote, eraBoughtInfo } from './sim.js'
+import { CFG, T, newGame, step, stateHash, canFound, CIVS, findPath, hexDist, UNIT, BARB, atWar, neighbors, reachTiles, TECH, TECH_IDS, ERAS, hasTech, availableTechs, grantTech, IMP, IMP_IDS, RES, RES_IDS, canImprove, connectedResources, resRevealed, POLICY, POLICY_IDS, BRANCHES, happinessOf, hasPolicy, canAdopt, WONDER, WONDER_IDS, GP, GP_TYPES, canBuildWonder, gpReady, gpThreshold, gpCost, canRecruit, canUseGP, canDeclareWar, canMakePeace, canTrade, canGift, csInfo, CS_IDS, coastalCityOf, canEmbark, canLand, hullSupplied, suppliedSea, workedTileYield, workedYieldMap, canQueue, queueDeny, bldKind, bldDeny, BUILDINGS, BUILDING_IDS, BLD_PREFIX, arkKind, ARK_PARTS, arkPartsOf, arkPartsDone, eraCurve, cultureBeats, eraCrossNote, eraBoughtInfo } from './sim.js'
 import { decide, RESEARCH_ORDER } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -167,6 +167,7 @@ const CivilizationVGame = () => {
                     else if (e.victim === 0) say(`${e.victimKind} LOST IN BATTLE`)
                 }
                 else if (e.type === 'cityStrike' && known(e.at[0], e.at[1])) { spawnImpact(view, gs, e.at[0], e.at[1], true); audioController.playTone(140, 0.07, 'square', 0.06) }
+                else if (e.type === 'zocStop' && e.civ === 0) { say('MOVEMENT ENDS AT ENEMY LINES'); audioController.playTone(150, 0.05, 'square', 0.04) }   // #11707: the frontier's hold, spoken
                 else if (e.type === 'barbSpawn' && known(e.c, e.r)) { spawnImpact(view, gs, e.c, e.r, false); audioController.playTone(110, 0.05, 'sawtooth', 0.03) }
                 else if (e.type === 'campRazed') {
                     spawnImpact(view, gs, e.c, e.r, true); shake.v = 6
@@ -346,34 +347,17 @@ const CivilizationVGame = () => {
         let reachRing = null, reachKey = ''
         const reachSet = () => {
             const sel = gs.units.find((u) => u.id === gs.selected && u.alive && u.civ === 0)
-            const key = `${sel ? `${sel.id}:${sel.moves}:${sel.c}:${sel.r}` : '-'}#${gs.turn}/${gs.units.length}`
+            const key = `${sel ? `${sel.id}:${sel.moves}:${sel.c}:${sel.r}:${sel.zoc ? 'z' : ''}` : '-'}#${gs.turn}/${gs.units.length}`
             if (reachRing && reachKey === key) return reachRing
-            const ring = new Set()
-            if (!sel || sel.moves <= 0) { reachRing = ring; reachKey = key; return ring }
-            ring.add(sel.r * CFG.W + sel.c)
-            let ringCur = [[sel.c, sel.r]]
-            for (let stepN = 0; stepN < sel.moves; stepN++) {
-                const next = []
-                for (const [c, r] of ringCur) for (const [nc, nr] of neigh(c, r)) {
-                    const i = nr * CFG.W + nc
-                    if (ring.has(i)) continue
-                    const tl = gs.tiles[i]
-                    if (sel.naval ? !(tl.terr === T.OCEAN || tl.terr === T.COAST) : (tl.terr < T.GRASS || tl.terr > T.HILLS)) continue
-                    if (gs.units.some((u) => u.alive && !u.loaded && u.c === nc && u.r === nr)) continue
-                    if (tileBlocked(gs, nc, nr)) continue
-                    ring.add(i); next.push([nc, nr])
-                }
-                ringCur = next
-            }
-            ring.delete(sel.r * CFG.W + sel.c)
-            reachRing = ring; reachKey = key
-            return ring
+            // #11707: the tint reads the sim's reach law — ZOC tiles are in the
+            // ring (you may stand there, stopped) and it never expands through
+            // them; the old local neighbour copy carried a flipped row parity.
+            reachRing = reachTiles(gs, sel)
+            reachKey = key
+            return reachRing
         }
         const inb = (c, r) => c >= 0 && r >= 0 && c < CFG.W && r < CFG.H
         const countArr = (a) => { let n = 0; for (let i = 0; i < a.length; i++) if (a[i]) n++; return n }
-        const NN_EVEN = [[1, 0], [1, -1], [0, -1], [-1, 0], [0, 1], [1, 1]]
-        const NN_ODD = [[1, 0], [0, -1], [-1, -1], [-1, 0], [-1, 1], [0, 1]]
-        const neigh = (c, r) => (r & 1 ? NN_ODD : NN_EVEN).map(([dc, dr]) => [c + dc, r + dr]).filter(([nc, nr]) => inb(nc, nr))
 
         const finish = (win) => {
             const why = gs.endWhy || ''
@@ -625,7 +609,7 @@ const CivilizationVGame = () => {
         const doLand = () => {
             const sel = gs.units.find((u) => u.id === gs.selected && u.alive && !u.loaded && u.civ === 0)
             if (!sel || !sel.naval || !sel.cargo || !sel.cargo.length) { say('SELECT A GALLEON WITH CARGO'); audioController.playTone(110, 0.07, 'square', 0.05); return }
-            const spots = neigh(sel.c, sel.r).filter(([c, r]) => { const tl = gs.tiles[r * CFG.W + c]; return tl.terr >= T.GRASS && tl.terr <= T.HILLS })
+            const spots = neighbors(sel.c, sel.r).filter(([c, r]) => { const tl = gs.tiles[r * CFG.W + c]; return tl.terr >= T.GRASS && tl.terr <= T.HILLS })
             const open = spots.find(([c, r]) => canLand(gs, sel, c, r) === true)
             if (open) { pending = { land: [open[0], open[1]] }; audioController.playTone(260, 0.04, 'triangle', 0.05); return }
             say('NO BEACH IN REACH'); audioController.playTone(120, 0.05, 'square', 0.04)

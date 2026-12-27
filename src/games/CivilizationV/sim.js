@@ -1356,7 +1356,7 @@ function cityName(civ, n) { return (NAMES[civ] || ['City'])[n % 4] }
 
 // ------------------------------------------------------------------ actions --
 export function orderMove(gs, unit, tc, tr) {
-    if (!unit || !unit.alive || unit.loaded || unit.moves <= 0) return false
+    if (!unit || !unit.alive || unit.loaded || unit.moves <= 0 || unit.zoc) return false
     const tl = tileAt(gs, tc, tr)
     if (!tl || !domainOK(unit, tl.terr)) return false
     if (tileBlocked(gs, tc, tr)) return false
@@ -1366,8 +1366,33 @@ export function orderMove(gs, unit, tc, tr) {
     unit.path = path
     return true
 }
+// #11707 zone of control — the original's rule that entering an enemy-adjacent
+// tile stops the unit. Every living, unloaded unit projects ZOC onto the tiles
+// adjacent to it, against realms it is at war with; cities project nothing, and
+// the pin is domain-matched: a land frontier holds land, a fleet's pin is at
+// sea (a beach army does not hold a ship). Peace projects no stop — diplomacy
+// moves borders. One law, every reader: the path, the reach tint, the walk,
+// the AI's steps.
+export function inEnemyZoc(gs, u, c, r) {
+    for (const x of gs.units) {
+        if (!x.alive || x.loaded) continue
+        if (!!x.naval !== !!u.naval) continue
+        if (!atWar(gs, u.civ, x.civ)) continue
+        if (hexDist([x.c, x.r], [c, r]) === 1) return true
+    }
+    return false
+}
+// #11707: one door for the law's stop — the unit's walk ends where it entered
+// the frontier; its moves stay spendable on the fight; the stop is spoken.
+function zocHalt(gs, u) {
+    u.zoc = true
+    u.path = []
+    gs.events.push({ type: 'zocStop', civ: u.civ, id: u.id, c: u.c, r: u.r })
+}
 // BFS shortest path over passable, unoccupied hexes (respecting unit.moves budget
 // is cosmetic here; movement spends one move per hex during animation).
+// #11707: a ZOC tile is TERMINAL — the path may end on one, never cross one
+// (entering it would end the walk; the tiles beyond are out of reach this turn).
 export function findPath(gs, unit, tc, tr) {
     const start = idx(unit.c, unit.r), goal = idx(tc, tr)
     if (start === goal) return []
@@ -1384,6 +1409,7 @@ export function findPath(gs, unit, tc, tr) {
             if (!domainOK(unit, tl.terr)) continue
             if (tl.camp >= 0 && gs.camps[tl.camp] && gs.camps[tl.camp].alive) continue
             if (unitAt(gs, nc, nr) && !(nc === tc && nr === tr)) continue
+            if (inEnemyZoc(gs, unit, nc, nr) && !(nc === tc && nr === tr)) continue
             prev[ni] = idx(c, r)
             q.push([nc, nr])
         }
@@ -1393,6 +1419,33 @@ export function findPath(gs, unit, tc, tr) {
     let cur = goal
     while (cur !== -1 && cur !== start) { path.unshift([cur % CFG.W, (cur - (cur % CFG.W)) / CFG.W]); cur = prev[cur] }
     return path
+}
+// #11707: the reach law — the tiles a unit can walk to this turn, one BFS
+// inside its move budget. The tint and the path read the same walk: ZOC tiles
+// join the ring (the unit may stand there, stopped) but the ring never expands
+// through them. Extracted from the view so the flipped-parity neighbour copy
+// cannot come back — sim's `neighbors` is the one adjacency in the box.
+export function reachTiles(gs, u) {
+    const ring = new Set()
+    if (!u || !u.alive || u.loaded || u.moves <= 0 || u.zoc) return ring
+    ring.add(idx(u.c, u.r))
+    let ringCur = [[u.c, u.r]]
+    for (let stepN = 0; stepN < u.moves; stepN++) {
+        const next = []
+        for (const [c, r] of ringCur) for (const [nc, nr] of neighbors(c, r)) {
+            const i = idx(nc, nr)
+            if (ring.has(i)) continue
+            const tl = gs.tiles[i]
+            if (!domainOK(u, tl.terr)) continue
+            if (unitAt(gs, nc, nr)) continue
+            if (tileBlocked(gs, nc, nr)) continue
+            ring.add(i)
+            if (!inEnemyZoc(gs, u, nc, nr)) next.push([nc, nr])
+        }
+        ringCur = next
+    }
+    ring.delete(idx(u.c, u.r))
+    return ring
 }
 
 export function tryFound(gs, unit) {
@@ -1637,6 +1690,10 @@ function animateUnits(gs) {
                 if (unitAt(gs, nc, nr)) { u.path = []; continue }
                 u._from = [u.c, u.r]
                 u.c = nc; u.r = nr; u.moves -= cost; u.path.shift(); u.acted = true
+                // #11707: entering an enemy-adjacent tile ends the walk — the
+                // unit stands where it entered; its moves stay spendable on the
+                // fight ("stops the unit or must be fought").
+                if (inEnemyZoc(gs, u, nc, nr)) zocHalt(gs, u)
                 gs._anim.push({ id: u.id, civ: u.civ, kind: u.kind })
                 if (u.civ === 0) reveal(gs, 0, nc, nr, u.kind === 'WARRIOR' ? CFG.sightWarrior : CFG.sightSettler)
             }
@@ -1684,6 +1741,7 @@ function endPlayerTurn(gs) {
         }
         u.acted = false
         u.moves = u.maxMoves
+        u.zoc = false   // #11707: the frontier's hold lasts one turn
         if (u.civ !== 0) u.fortified = false
     }
     gs.selected = gs.units.find((u) => u.civ === 0 && u.alive)?.id ?? -1
@@ -2050,12 +2108,14 @@ function aiTurn(gs, civ) {
     for (const u of gs.units) {
         if (!u.alive || u.loaded || u.civ !== civ) continue
         u.moves = u.maxMoves
+        u.zoc = false   // #11707: the frontier's hold lasts one turn
         if (u.kind === 'SETTLER') {
             let tries = 0
-            while (canFound(gs, civ, u.c, u.r, u) !== true && u.moves > 0 && tries++ < 4) {
-                const step = bestExpandHex(gs, civ, u.c, u.r)
+            while (canFound(gs, civ, u.c, u.r, u) !== true && u.moves > 0 && !u.zoc && tries++ < 4) {
+                const step = bestExpandHex(gs, civ, u)
                 if (!step) break
                 u.c = step[0]; u.r = step[1]; u.moves--; u.acted = true
+                if (inEnemyZoc(gs, u, u.c, u.r)) zocHalt(gs, u)   // #11707
             }
             if (canFound(gs, civ, u.c, u.r, u) === true) tryFound(gs, u)
         } else if (u.naval) {
@@ -2066,9 +2126,11 @@ function aiTurn(gs, civ) {
                 while (u.moves > 0 && guard++ < 3) {
                     const d = hexDist([u.c, u.r], tgt)
                     if (d <= 1) { doAttack(gs, u, tgt[0], tgt[1]); break }
+                    if (u.zoc) break   // #11707: the walk ended; the fight above still had its turn
                     const step = stepTowardSea(gs, u, tgt)
                     if (!step) break
                     u.c = step[0]; u.r = step[1]; u.moves--; u.acted = true
+                    if (inEnemyZoc(gs, u, u.c, u.r)) zocHalt(gs, u)   // #11707
                 }
             } else {
                 const dirs = neighbors(u.c, u.r).filter(([nc, nr]) => isWater(gs, nc, nr) && !unitAt(gs, nc, nr))
@@ -2082,13 +2144,15 @@ function aiTurn(gs, civ) {
                 while (u.moves > 0 && guard++ < 3) {
                     const d = hexDist([u.c, u.r], tgt)
                     if (d <= Math.max(1, st.range)) { doAttack(gs, u, tgt[0], tgt[1]); break }
+                    if (u.zoc) break   // #11707: the walk ended; the fight above still had its turn
                     const step = stepToward(gs, u, tgt)
                     if (!step) break
                     u.c = step[0]; u.r = step[1]; u.moves--; u.acted = true
+                    if (inEnemyZoc(gs, u, u.c, u.r)) zocHalt(gs, u)   // #11707
                 }
             } else {
-                const step = bestExpandHex(gs, civ, u.c, u.r)
-                if (step) { u.c = step[0]; u.r = step[1]; u.acted = true }
+                const step = bestExpandHex(gs, civ, u)
+                if (step) { u.c = step[0]; u.r = step[1]; u.acted = true; if (inEnemyZoc(gs, u, u.c, u.r)) zocHalt(gs, u) }   // #11707
             }
         }
     }
@@ -2107,7 +2171,7 @@ function aiTurn(gs, civ) {
                 const d = hexDist([u.c, u.r], [q.c, q.r])
                 if (d < bd) { bd = d; tgt = [q.c, q.r] }
             }
-            if (tgt) { const s = stepToward(gs, u, tgt); if (s) { u.c = s[0]; u.r = s[1]; u.moves--; u.acted = true } }
+            if (tgt) { const s = stepToward(gs, u, tgt); if (s) { u.c = s[0]; u.r = s[1]; u.moves--; u.acted = true; if (inEnemyZoc(gs, u, u.c, u.r)) zocHalt(gs, u) } }   // #11707
         }
     }
     // Stage 5: rivals adopt their own deterministic policy line when culture pays
@@ -2211,15 +2275,18 @@ function barbarianTurn(gs) {
     for (const u of barbs) {
         if (!u.alive) continue
         u.moves = u.maxMoves
+        u.zoc = false   // #11707: the frontier's hold lasts one turn
         const tgt = findTarget(gs, BARB, u, CFG.barbSeek)
         if (!tgt) continue
         let guard = 0
         while (u.moves > 0 && guard++ < 3) {
             const d = hexDist([u.c, u.r], tgt)
             if (d <= 1) { doAttack(gs, u, tgt[0], tgt[1]); break }
+            if (u.zoc) break   // #11707: the walk ended; the fight above still had its turn
             const step = stepToward(gs, u, tgt)
             if (!step) break
             u.c = step[0]; u.r = step[1]; u.moves--; u.acted = true
+            if (inEnemyZoc(gs, u, u.c, u.r)) zocHalt(gs, u)   // #11707
             pillageAt(gs, gs.tiles[idx(u.c, u.r)])
         }
         if (u.alive && hexDist([u.c, u.r], tgt) <= 1) doAttack(gs, u, tgt[0], tgt[1])
@@ -2227,16 +2294,20 @@ function barbarianTurn(gs) {
     }
 }
 function firstFreeAround(gs, c, r) { for (const [nc, nr] of neighbors(c, r)) if (landFree(gs, nc, nr)) return [nc, nr]; return [c, r] }
-function bestExpandHex(gs, civ, c, r) {
-    let best = null, bs = -1e9
-    for (const [nc, nr] of neighbors(c, r)) {
+// #11707: wanderers and settlers route around the frontier — a ZOC tile is
+// chosen only when every open door is an enemy-adjacent one (then the step
+// ends the walk where it lands).
+function bestExpandHex(gs, civ, u) {
+    let best = null, bs = -1e9, fallback = null, fbs = -1e9
+    for (const [nc, nr] of neighbors(u.c, u.r)) {
         if (!landFree(gs, nc, nr)) continue
         const tl = gs.tiles[idx(nc, nr)]
         let s = (tl.terr === T.GRASS ? 3 : tl.terr === T.PLAINS ? 2 : 0) + (tl.river ? 2 : 0) + (tl.forest ? 1 : 0)
-        s -= hexDist([nc, nr], [c, r]) * 0.1
-        if (s > bs) { bs = s; best = [nc, nr] }
+        s -= hexDist([nc, nr], [u.c, u.r]) * 0.1
+        if (inEnemyZoc(gs, u, nc, nr)) { if (s > fbs) { fbs = s; fallback = [nc, nr] } }
+        else if (s > bs) { bs = s; best = [nc, nr] }
     }
-    return best
+    return best || fallback
 }
 
 // Stage 7: a city-state is neutral until war comes — but its walls fight back.
