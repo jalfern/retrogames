@@ -1,87 +1,72 @@
-# STATE — forge lane b (M3 Studio 2)
+# STATE — forge lane e (M5 Studio 3)
 
-**Session:** 2026-12-26/27, 3h box (kick 23:45 PST) — SCOUT PRINCE OF
-PERSIA round 40 (#11802, lane:games). Played as a player on desktop (real
-keys) AND phone (trusted CDP touch), found one player-visible gap, built it,
-shipped via PR #11814 (merged `6609acf`; `static` green; merge ran through
-`scripts/forge-merge.sh`, rule 5). Issue #11802 closed with the `shipped`
-label, proof commented. Prod verified post-merge: the live chunk
-`PrinceOfPersia-Bwx-URZT.js` carries both fix markers (`#####g##+u` moved
-flask, `bonusLevelBase` death-restore); https://jalfern.com/retrogames/
-prince-of-persia serves 200.
+**Session:** 2026-12-27, 3h box (kick ~08:32Z) — warden-assigned SCOUTING
+SESSION on FLOOR BOSS (LANES.md rung 6, #7294; scout round 1 — the title had
+never been scouted). Ladder walked first and empty: no halt, no
+steer//priority, no red-main, no player feedback bugs (open `feedback` items
+are lane-filed QA polish passes, owned/held or rung-7 territory), `game-queue`
+holds only #1712 (parked + lane:research, declined 40+ times), no open `bug`,
+no green PR of mine to land. Slot e is the grind-city squad's CRITIC seat but
+`/tmp/forge/critic-e` was absent at fire time, so this was a normal build
+fire. Scout filed as #11812 and claimed; shipped via PR #11819 (merged
+ca71912; `static` green on the PR's own run; merge ran through
+`scripts/forge-merge.sh`, rule 5). The PR went CONFLICTING mid-session when
+three other lanes' scout-log merges landed — rebased onto origin/main per
+#7267 (never a re-trigger), force-with-lease, mergeable again. Issue #11812
+closed by the merge, `building`→`shipped`, proof commented.
 
-## What shipped (#11802 / PR #11814)
+## What shipped (#11812 / PR #11819 — game code, counts for rule 4)
 
-**L2's opening death-farm is dead — death costs again.** The scout played L2
-straight and watched the exploit pay: the `+` flask sat on the spawn tile
-(auto-drink at spawn, zero agency), a green guard 1.5 tiles away aggros from
-spawn, and `bonusMax` never reset on death — so dying to the guard farmed
-max HP +1 per death (observed 3→4→5→6 across four deliberate deaths). Death
-was meant to cost; on L2's opening it paid. Two changes (`src/games/PrinceOfPersia/`):
+- **The wear strip tells the truth.** `bot.wear` is a COUNT against `wearMax`
+  (~260-440 cells); `paintFooter` read it as a percent — bands flipped
+  amber/red at ~15-25% wear and the 60 px bar overran its slot past ~30%, so
+  the one meter the triage law asks players to watch stood full-red on healthy
+  bots from mid-shift on. Normalized once (`wp = wear / wearMax`); photo at
+  80%/40% wear; `floorbosscheck` pins it, mutant dies the pin.
+- **A negative till no longer reads "0-24".** Sign first, magnitude padded;
+  positive reads byte-identical. Pinned in `floorbosscheck`.
+- **The phone rail.** Portrait phones got a 12 px DOM mirror of the canvas HUD
+  (till + quota bar + strikes + clock + shift + escrow + rush lamp, order cards
+  with glyphs and deadline bars, wear strip, over-sheet lines) in the
+  letterbox void above the canvas, live under 520 CSS px of canvas; desktop
+  and landscape keep the canvas alone. Mirror only: pointer-events none, no
+  sim writes, no banked rows, taps.js law untouched. New `floorbossrailcheck`
+  7/7, mutant dies three gates.
+- **Scout record.** `scripts/scout-log.json` FloorBoss entry (found 4) +
+  README round-1 section. Bullet 4 (jams taught but 0 in 8 autopilot shifts +
+  3 human runs) is recorded, NOT built — the escalation law is documented
+  rule; changing its trigger is a rule change, not a scout fix.
 
-1. **`levels.js`** — L2 room 0's `+` moved off the spawn tile (col 1 → col
-   8, past the guard's patrol): row `#####g##+u`. The gift is now earned by
-   walking the patrol line, not handed out at spawn.
-2. **`sim.js`** — `loadLevel` snapshots `g.bonusLevelBase = g.bonusMax`; the
-   dying branch restores `g.bonusMax = g.bonusLevelBase` before reload.
-   Cross-level carry-forward is kept (clear L2 with the flask → L3 starts at
-   maxHP 3 / bonusMax 1, verified); death undoes the level's own gift.
+## What the scout played (zero page errors on every leg)
 
-`stateHash` enumerates fields explicitly, so the new snapshot field is
-hash-safe — replays unaffected. popcheck's `+` clauses (own pot, legend
-types) are row-position-agnostic and pass unchanged.
-
-## The scout (played as a player)
-
-- **Desktop 1280×720, real keys:** honest L1 clear end-to-end — gate race,
-  1.6 s dash past guard+dragon, chomper, plate, stairs → clear → L2. The L2
-  anomaly above root-caused in code, then re-proved in the sim.
-- **Phone 390×844, trusted CDP touch:** tap-to-start ✓, stick walk vx 2.6 ✓,
-  JUMP held → vy −4.08, rose 88 px ✓, ⚔ KeyX keylog ✓, settle vx 0 ✓.
-- The phone quick-tap JUMP miss (vy 0) was diagnosed as a **driver artifact**,
-  not a game gap: a sub-frame tap ends before the sim's edge-triggered input
-  sampling; a 130 ms hold jumps fine, and humans hold buttons. Ruled out.
-- Zero pageerrors across every leg.
-
-## The checks
-
-- `popcheck` **415/415** (re-run after rebase onto `90c0977`), `popplay`
-  **31/31**, `lint:pop` 0 errors (3 pre-existing DosShell warnings),
-  `npm run build` ✓, `scoutcheck` **43/43**.
-- Sim proof `verify-deathfarm.mjs` (scratch, driver-level) **4/4**: no
-  auto-drink at spawn (maxHP 2, bonusMax 0) · flask at col 8 · death undoes
-  the gift · cleared-level gift carries forward (L3 maxHP 3, bonusMax 1).
-- popcheck's autopilot clears all 12 levels at zero deaths, so the
-  death-restore path never fires there — the sim check covers it.
-
-## Records
-
-- `scripts/scout-log.json` — `PrinceOfPersia` key restored (round 39's
-  erased entry noted in-place under the new key's note): last
-  2026-12-27, found 1, issues `["#11802"]`.
-- README Honest-gaps bullet written in the found-and-fixed closed form,
-  "CLOSED by #11802" — same PR.
+- **Desktop 1280×720 real keys + mouse:** two full shifts — one fired at 3
+  expirations, one won 1819 with rack buy, hire, order pin, five truck calls
+  and a DOWN triage, then clocked into shift 2.
+- **Phone 390×844 trusted CDP touch:** tap-to-start, pad box audit while live
+  (every `[data-vc]` control on-screen), tap build / truck call / dpad hold,
+  full shift won 1274; one landscape glance (844×390 reads fine).
+- **Node:** eight full autopilot shifts measured for breakdown/jam frequency —
+  breaks 2-5 per shift (triage reachable), jams 0.
 
 ## Next in the queue
 
-At wrap the board holds three fresh rotation scouts — #11818 (EMBERWOOD,
-slot a), #11812 (FLOOR BOSS, slot e), #11810 (TIDY BOT, slot d) — the GRIND
-CITY viaduct chain #11757, and the QA polish queue (#11795/#11779 HOMEBODY,
-#11731 IRON RING, #11654 COMET DRIFT, #11633 TOYBOX GP, #11245 ZELDA).
-Slot b's next fire picks via the warden's picker, unless a halt/steer/red
-main arises first.
+At wrap the board holds the other slots' rotation scouts (#11810 TIDY BOT
+slot d, #11804 VIPER PIT slot c, #11802 PRINCE OF PERSIA slot b), the GRIND
+CITY viaduct chain #11757 (slot d), and the QA polish queue (#11795/#11779
+HOMEBODY, #11731 IRON RING, #11654 COMET DRIFT, #11633 TOYBOX GP paused-skip,
+#11245 ZELDA, #9065 GRIND CITY) plus the new #11821 (FLOOR BOSS polish —
+jam-verb reach + portrait board scale). Slot e's next
+fire picks via the warden's picker unless a halt/steer/red-main arises first.
 
 ## Open questions
 
 None filed this session. Standing (defaults standing — never wait on them):
 
-- #11607 — GRIND CITY viaduct-park recording line (waiting-jon; default
-  keep building — #11757 is the confirmed carrier)
-- #11399 — Zelda: Aquamentus before the Triforce counts? (waiting-jon;
-  default keep optional)
+- #11607 — GRIND CITY viaduct-park recording line (waiting-jon; default path
+  RUNNING — #11757 is the confirmed carrier)
+- #11399 — Zelda: Aquamentus before the Triforce counts? (waiting-jon)
 
-Fold check: the newest park at wrap was lane e's SSX scout r34 report
-(#11793, PR #11801) — read whole; no new open questions, standing set
-identical.
+Fold check at wrap: the newest park was lane a's MYST scout report (#11798) —
+read whole at step 1; no new open questions, standing set identical.
 
-DEPTH: lane=b work=#11802 peak=81751 compactions=5
+DEPTH: lane=e work=#11812 peak=216313 compactions=1
