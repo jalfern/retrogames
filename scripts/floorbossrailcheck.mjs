@@ -46,6 +46,78 @@ const browser = await launch({})
     await page.waitForTimeout(400)
     const after = await page.evaluate(() => window.__floorbossTest.sim().cursor.x)
     ok(before !== after, `a canvas tap under the rail still moves the cursor (${before} -> ${after})`)
+    // #11821 item 3: the price band mirrored — the chip strings at rail size,
+    // read-only (the chips themselves stay canvas taps at taps.js rects)
+    const spans = () => page.evaluate(() => {
+        const el = document.querySelector('[data-fb-rail]')
+        return [...el.querySelectorAll('span')].map((s) => ({ t: s.textContent, c: s.style.color }))
+    })
+    let sp = await spans()
+    const autoS = sp.find((s) => /^AUTO/.test(s.t))
+    const rackS = sp.find((s) => /^RACK \$/.test(s.t))
+    const botS = sp.find((s) => /^BOT \$/.test(s.t))
+    ok(!!autoS && !!rackS && !!botS && /RACK \$60/.test(rackS.t) && /BOT \$150/.test(botS.t),
+        'the rail mirrors the price band — AUTO / RACK $60 / BOT $150, the chip strings (#11821 item 3)')
+    // the active law mirrors too: arm the rack chip ON THE CANVAS, the mirror follows
+    const chipPt = await page.evaluate(() => {
+        const c = window.__floorbossTest.canvas().getBoundingClientRect()
+        return { x: c.x + 609 * (c.width / 800), y: c.y + 20 * (c.height / 520) } // CHIPS.rack centre
+    })
+    await page.touchscreen.tap(chipPt.x, chipPt.y)
+    // wait on the EFFECT on BOTH surfaces: the solo path applies the tap in the
+    // pointer handler (tool is set at once) but the mirror rides the NEXT paint
+    // frame, so tool alone resolves a frame early and reads stale colours
+    await page.waitForFunction(() => {
+        const el = document.querySelector('[data-fb-rail]')
+        const s = [...el.querySelectorAll('span')].find((x) => /^RACK \$/.test(x.textContent))
+        return window.__floorbossTest.sim().tool === 'rack' && s && s.style.color === 'rgb(255, 210, 63)'
+    })
+    sp = await spans()
+    const rackOn = sp.find((s) => /^RACK \$/.test(s.t))
+    const botOff = sp.find((s) => /^BOT \$/.test(s.t))
+    ok(rackOn && rackOn.c === 'rgb(255, 210, 63)' && botOff && botOff.c !== 'rgb(255, 210, 63)',
+        `the mirrored row carries the chip's active law — armed RACK goes amber, BOT keeps its own colour (got ${rackOn && rackOn.c} / ${botOff && botOff.c})`)
+    // #11821 item 2: the portrait board camera — live on a phone-class viewport,
+    // and a board tap inverse-maps through it to the cell the thumb meant
+    // let the camera settle first: the earlier cursor tap left it lerping, and
+    // a lerp in flight makes a pre-tap view() read stale by pointerdown
+    await page.waitForFunction(() => {
+        const v = window.__floorbossTest.view()
+        const p = window.__fbCamPrev
+        window.__fbCamPrev = v
+        if (!p) return false // first poll seeds the sample
+        return Math.abs(v.cx - p.cx) + Math.abs(v.cy - p.cy) < 0.05
+    }, null, { polling: 100 })
+    const v0 = await page.evaluate(() => window.__floorbossTest.view())
+    ok(!!v0 && v0.on === true && v0.z === 1.5, `the board camera is live on a phone viewport (on=${v0 && v0.on} z=${v0 && v0.z})`)
+    const pt = await page.evaluate(() => {
+        const c = window.__floorbossTest.canvas().getBoundingClientRect()
+        const v = window.__floorbossTest.view()
+        // far from the window centre: with no inverse-map the banked point would
+        // land ~70 world px off, so the legs below can't pass by coincidence
+        const cx = 100, cy = 100
+        const wx = v.cx + (cx - (10 + 676 / 2)) / v.z
+        const wy = v.cy + (cy - (44 + 390 / 2)) / v.z
+        return { cssX: c.x + cx * (c.width / 800), cssY: c.y + cy * (c.height / 520), wx, wy, gx: Math.floor((wx - 10) / 26), gy: Math.floor((wy - 44) / 26) }
+    })
+    const prevTap = await page.evaluate(() => window.__floorbossTest.lastTap())
+    await page.touchscreen.tap(pt.cssX, pt.cssY)
+    // wait on THIS tap's bank (a moved pointer + drained queue), not merely an
+    // empty queue — pending()===0 also holds before the tap is queued
+    await page.waitForFunction((prev) => {
+        const t = window.__floorbossTest.lastTap()
+        return window.__floorbossTest.pending() === 0 && t && (prev == null || t.x !== prev.x || t.y !== prev.y)
+    }, prevTap)
+    const cur = await page.evaluate(() => {
+        const s = window.__floorbossTest.sim()
+        return { x: s.cursor.x, y: s.cursor.y, tap: window.__floorbossTest.lastTap() }
+    })
+    ok(cur.x === pt.gx && cur.y === pt.gy,
+        `a board tap under the camera lands on the cell the inverse-map names (${cur.x},${cur.y} == ${pt.gx},${pt.gy})`)
+    // 0.5 world px: far under any camera-lerp residual, far over the ~70 px a
+    // missing inverse-map would put the banked point
+    ok(cur.tap && Math.abs(cur.tap.x * 800 - pt.wx) < 0.5 && Math.abs(cur.tap.y * 520 - pt.wy) < 0.5,
+        'the banked pointer stays world canvas space — the replay law holds under the camera (#11821 item 2)')
     await page.close()
 }
 {
@@ -57,6 +129,10 @@ const browser = await launch({})
         return el ? getComputedStyle(el).display : 'missing'
     })
     ok(r === 'none', `desktop hides the mirror (canvas reads at full scale) — got ${r}`)
+    // #11821 item 2: the portrait camera is a phone-class law only — desktop
+    // keeps the full-board paint (the byte-identical claim)
+    const camOff = await page.evaluate(() => window.__floorbossTest.view().on)
+    ok(camOff === false, `the board camera stays off on desktop — full-board paint untouched (got ${camOff})`)
     await page.close()
 }
 await browser.close()
