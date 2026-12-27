@@ -653,5 +653,13 @@
     "issues": [
       "#11659"
     ]
+  },
+  "MagicCarpet": {
+    "last": "2026-12-26T16:45:00Z",
+    "found": 3,
+    "note": "scout (SCOUT MAGIC CARPET round 1, #11662, slot c): played as a player - attract over the live demo (tick 92->264, world-select chevrons, WATCH seat), a full desktop run on real keys (six pearls gathered to carry 26, banked 36 at the castle, flew a grimoire and learned dissolve+shatter with the acquisition risk live, ten beats under the primary wizard's bolts at d=40 taking hp 100->52, sat low over a giant), phone 390x844 trusted CDP touch (tap-to-start, dpad holds, the X cast fizzling on an empty hand, X-slot cycling a learned spell in) and the 844x390 landscape reseat; zero pageerrors on every leg. Found 3: (1) THE ONE-FRAME LAW - the GL pass bled full-bleed while the 320x200 HUD letterboxed to the centre, so on portrait the blue-stone band floated mid-world over sea and the pad sat on undecorated water (the look page's band-at-the-bottom held only at 16:10) - BUILT same session: resize() gives the GL canvas the HUD's letterbox rect, the band anchors the world bottom at every viewport, carpetcheck pins the shared rect at 1280x720 + 390x844; (2) the centred narration toast runs under the DOM WATCH pill on desktop and wide wraps - the tail of 'THE COVEN RISES...' is unreadable; (3) no score layer - the original's orchestral signature is carried by wind ambience alone. Ruled out by play, not filed: the carpet edge + hands (the red band at the screen bottom is the carpet - it holds under camera pitch), the book refusal away from the castle, hand-slot cycling, the empty-hand fizzle, the landscape frame, the tray cost digits.",
+    "issues": [
+      "#11662"
+    ]
   }
 }

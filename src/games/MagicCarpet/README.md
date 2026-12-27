@@ -347,6 +347,29 @@ see item 5).
 
 ## Honest gaps (the polish pass owns these)
 
+- **CLOSED by #11662 scout round 1 — THE ONE-FRAME LAW:** on any wrap taller than
+  the 320×200 stage — every portrait phone, and a 40px bare strip top and bottom
+  on the desktop wrap — the GL pass bled to the wrap edges while the HUD overlay
+  letterboxed to the centre, so the blue-stone band floated mid-world over
+  full-bleed sea and the pad sat on undecorated water: the look page's "the band
+  anchors the bottom of the screen" held only at 16:10. The world window and the
+  HUD are now ONE framed stage — `resize()` gives the GL canvas the same
+  letterbox rect as the HUD overlay (`[data-mc-stage]` == `[data-mc-hud]` at
+  every viewport), so the band anchors the bottom of the world and the pad rests
+  on the frame, not on the sea. carpetcheck pins the shared rect at 1280x720 and
+  390x844 (proved red by restoring the full-bleed GL by hand).
+- **The narration toast runs under the WATCH pill:** the centred `say()` line is
+  drawn on the HUD canvas, but the WATCH button is DOM on top of it, so a long
+  message ("THE COVEN RISES — 4 OTHER WIZARDS HOLD THIS WORLD") loses its tail to
+  the pill on desktop and any wide wrap — the news the game is telling you is the
+  part you cannot read. Readability; the polish pass owns it.
+- **No score layer where the original had one:** the 1994 cabinet's signature is
+  its orchestral score; here the place is carried by wind ambience and cast cues
+  alone (sim.js's documented runtime-synth analog). A player who knows the
+  original hears the absence the moment the carpet lifts; a melodic layer
+  synthesized at runtime (the house audio law) would answer it. Feel; the polish
+  pass owns it.
+
 - **CLOSED by #1680:** Clone — the book reached eleven (#1668 shipped dissolve),
   but the original's later-game repertoire still missed creature-cloning.
   Invisibility shipped #1610, volcano #1612 item 5, shatter + raise #1639,
