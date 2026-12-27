@@ -393,3 +393,49 @@ restore → 201/201.
   thump, surge [100] one heavy thud, boom [120,60,200] the big decaying one,
   defused [30,40,30] the clean tick-out. The sound still tells the whole
   story; the buzz is the weight. Pinned by defusecheck source gates.
+- **STAGE — round 1 scout (#12033, slot c): the phone-portrait plate is a
+  223 px band and its words are 3-4 px.** At 390x844 the 640x360 face
+  letterboxes to a ~223 px strip with ~300 px of dead black above and below
+  it, so everything the plate paints at 7-8 px lands at 3-4 screen px: the
+  step name, the TARGET colour word, the coach lines, the seat chips and the
+  SYNC WINDOW label are unreadable; only the fuse LCD and the strike banner
+  carry a phone player's eye. A player on a phone is playing by squinting at
+  the clock. **Stage, not a one-liner:** the phone layout (a portrait plate
+  arrangement, or a readable HUD band in the dead space) is a multi-session
+  art pass — the fix must keep the one-shared-machine-face look page true.
+- **FIXED same session (#12033): the phone crew screen was dishonest for
+  touch.** The CO-OP tile was not a touch target — tapping it (or anywhere on
+  the select screen) silently launched SOLO with `players: 1` and no
+  feedback — and the instruction rows taught `ARROWS PICK — SPACE STARTS`
+  plus `P1 ARROWS+SPACE+B · P2 WASD+F+G` on a device with no keys at all.
+  Now a coarse-pointer device reads `TAP SOLO TO START · +CPU PARTNER` and
+  `CO-OP NEEDS TWO KEYBOARDS — DESKTOP ONLY`, the CO-OP tile sub-line says
+  `DESKTOP KEYBOARDS`, and a tap on the CO-OP tile refuses honestly (a
+  `CO-OP IS A DESKTOP CREW — THIS RUNS SOLO +CPU` note + the dud) instead of
+  launching the other crew. Desktop is untouched. Proof: defusecheck source
+  pins + a phone leg (CO-OP tap stays on select, SOLO tap starts the run).
+- **FIXED same session (#12033): the solo first-vent panel taught keys for a
+  crew that is not on the table.** `ventPanel` printed `P2 PINS THE BAR —
+  RIGHT SIDE — G KEY · KEEP IT DOWN` in SOLO, where seat 2 is the CPU partner
+  — a lesson in pressing a key nobody has. Solo rows now name the seats as
+  they are: the human's row keeps the human's keys (`YOU PIN THE BAR — B KEY
+  / HOLD PAD` / `YOU SEAT THE NEEDLE — SPACE WHEN NEEDLE CROSSES GREEN`), the
+  partner's row reads `CPU PARTNER PINS THE BAR — IT HOLDS THE BAR FOR YOU ·
+  NOTHING TO PRESS` (mirrored when the CPU seats), and the view's `· YOU`
+  tag rides seat-name rows only. CO-OP keeps the seat+key law untouched.
+  Proof: defusecheck solo-law gates (both holder sides, both seeds) + the
+  parked-vent screenshot.
+- **FIXED same session (#12033): the win card praised a strike-eaten run as
+  CLEAN.** The sub-line was unconditionally `CLEAN RUN · STRIKES n` — a
+  scouted run that ended `CLEAN RUN · STRIKES 12` with eight lit strike
+  lamps contradicting it on the same frame. Now: zero strikes earns
+  `CLEAN RUN · NO STRIKES`; any strikes get the ledger, `RUN CLEARED ·
+  STRIKES n`. Proof: defusecheck source pin + a strike-run win card.
+- **STAGE — round 1 scout (#12033, slot c): the cabinet has no memory.** No
+  TOP/HIGH SCORE anywhere and zero localStorage: every run's score evaporates
+  at restart, while the repo ships `arcade.<game>.top` in a dozen titles
+  (Joust, QBert, Tetris… and SkyhookSalvage's #9454 scout added it there for
+  exactly this reason). **Stage:** `arcade.bombdefuse.top` behind try/catch
+  (the Joust law — private mode forgets, never throws), loaded at mount and
+  live-updated when a score passes it, with a TOP line on the over-card and
+  the attract card once a record exists.
