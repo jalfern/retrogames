@@ -429,10 +429,12 @@ npm run lint:civ          # eslint gate for the game + its scripts
   makes them exclusive (opening one silently closes the rest, so no stack and no
   order ambiguity), and Escape now sweeps BUILD too. civplay §9's Granary clicks
   stay guarded as defense, but a failed click there is now a real regression.
-- **The phone pad's A face reads FIRE** — this game's A verb is END TURN (there
-  is no fire verb anywhere in the box), but faceLayout defaults the A label to
-  FIRE (#9893 / #10371 family), so the phone's main button misnames itself;
-  the registry pad carries no `aLabel` to correct it.
+- **CLOSED by #11738:** *The phone pad's A face reads FIRE* — the registry pad
+  now declares `aLabel: 'END TURN'`: the A face dispatches Space and END TURN
+  is the only A verb in the box (the pause card reads "END TURN · Space");
+  'END TURN' resolves to the TURN glyph through padGlyphs' SYNONYMS (#11428),
+  and vpadcheck's #906 pinned registry read holds the label — the #9893 /
+  #10371 family, corrected at the source.
 - **CLOSED by #11740:** *Non-fatal strikes on your own units were silent* — a
   graze against a player unit is now felt, not just flashed: the sim emits a
   `graze` event for every player-side unit that lived to bleed (the blow taken,

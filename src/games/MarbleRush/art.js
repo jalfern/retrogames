@@ -148,8 +148,16 @@ function makePuffTexture() {
         [70, 64, 24], [112, 52, 30], [152, 58, 26], [188, 70, 20],
     ]
     // 1) halo: a wide feather so the body blends into sky instead of clipping
+    // Edge guard (#11749 gap 1): a radial gradient still carries alpha > 0 at
+    // the canvas border when its reach (r*1.6) overruns 256x128 — the base-row
+    // and right lobes all do — so the sprite quad showed a hard straight cut
+    // where the canvas clipped it: rectangle seams standing in the cloud band.
+    // Clamp the reach to the nearest border so every halo fades to 0 exactly
+    // at the edge; the reach stays >= core + 6 px on every lobe, so no lobe
+    // loses its blend. Render-only, shared with the fall's mist deck.
     for (const [x, y, r] of lobes) {
-        const hg = g.createRadialGradient(x, y, r * 0.5, x, y, r * 1.6)
+        const reach = Math.min(r * 1.6, x, 256 - x, y, 128 - y)
+        const hg = g.createRadialGradient(x, y, r * 0.5, x, y, reach)
         hg.addColorStop(0, 'rgba(255,255,255,0.30)')
         hg.addColorStop(1, 'rgba(255,255,255,0)')
         g.fillStyle = hg

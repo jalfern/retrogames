@@ -17851,11 +17851,13 @@ a tap seats a card, the pad renders — zero page errors on every leg):
   horizon bank stays at x 676+. Presentation only (#11352 law): the sim never
   sees a byte, grindcheck's pin set is identical before and after; the
   before/after pair at 1280x720 (slot c scratch, 2026-12-26).
-- **OPEN (#11600): THE BATHS' sparseness, re-asked.** Round 12 (2026-12-25)
+- **SHIPPED (#11600): THE BATHS' sparseness, re-asked.** Round 12 (2026-12-25)
   named the tank's bare plain and left it unfiled; this round rode it again and
   confirmed with a frame: three cone trees, one salmon tower, a washed sky, no
   people, no rim city. The same three-fill pattern awaits it in its own
-  sun-bleached palette.
+  sun-bleached palette. Closed by #11660 (a7a92bd): the tank's rim now wears
+  its city — apron-edge shopfronts and standers on the deck, rim city and
+  horizon city beyond, in the baths' own sun-bleached palette.
 
 Scout round 11 (2026-12-24/25, slot d — SQUADSCOUT #10461: a full player
 session against the frozen five-clip set, Jon's words on #7803 and the ART.md

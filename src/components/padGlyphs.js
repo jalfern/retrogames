@@ -184,7 +184,7 @@ export const VERB_GLYPH_PATHS = {
 // #11684 scout r26: HOP leaps like JUMP — the rising arc is the shape of
 // leaving the ground (TidalRush's water verb is a hop; one meaning, one
 // silhouette, the word carries the scale).
-const SYNONYMS = { TOSS: 'THROW', FAST: 'BOOST', SPEED: 'BOOST', 'TURN R': 'ROTATE', HOP: 'JUMP' }
+const SYNONYMS = { TOSS: 'THROW', FAST: 'BOOST', SPEED: 'BOOST', 'TURN R': 'ROTATE', HOP: 'JUMP', 'END TURN': 'TURN' }
 
 // The glyph for a verb: an array of SVG path strings, or null when the verb
 // has no honest glyph (FIRE keeps its flame in VirtualControls; an unmapped
