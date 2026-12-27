@@ -1456,6 +1456,13 @@ function duckTo(gs, bot, p, rx, ry) {
 }
 
 function stepRobot(gs, bot) {
+    // #11893: the cooldown TICKS. YIELD_CD is "ticks after resuming before this
+    // cart may duck again" — set at yield hold-end, read by pullOff's gate,
+    // and until now decremented nowhere, so the #2692 courtesy died per-bot
+    // after its FIRST duck of the night. The cart bulldozed the rest of the
+    // shift; the door queue line (#11821 item 1) concentrated the crushes the
+    // duck law could no longer relieve. One tick here = one tick of law.
+    if (bot.yieldCd > 0) bot.yieldCd--
     if (bot.broken) {
         bot.repair--
         if (bot.repair <= 0) {
