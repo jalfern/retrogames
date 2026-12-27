@@ -391,6 +391,48 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #38, #11978, slot b, 2026-12-27): found: 1
+
+Played as a player on desktop (1280×720, real keys, real mouse) and phone
+(390×844, real touch): cold-load attract, real-key start, then the opening
+itself — on desktop the book was opened and read with real mouse clicks (the
+cover, then the page) and again on a fresh browser with real keys (Enter to
+start, Space to open, Space to touch), and on phone with real touchscreen taps
+on the cover and the page; every page watched for pageerrors — zero on all of
+them. The island legs stayed clean and round 37's rulings carry (the library
+dim hub, the garbled brother voice, the 90° turn and cut-and-fade walk, the
+phone travel steps, the two centre-miss boxes, the SIRRUUS spelling — none
+re-filed). The one thing the 1993 original does at the door that this start did
+not is the finding.
+
+1. **The Book of Myst opening act was missing.** The 1993 Cyan original opens
+   with a black leather book titled MYST lying in a starless dark: the reader
+   opens it, reads Atrus's inscription on the left page, sees the painted
+   island on the right, and touches the page to be pulled into the world — the
+   book IS the door. This repo's start skipped the act entirely: a caption over
+   an already-seated camera at the dock, so the first thing a player ever
+   touched was the island, never the book that carries them there, and the
+   attract tour and the registry both started cold. **SHIPPED (#11978, scout
+   round 38, slot b)**: a fresh expedition now opens on the closed book —
+   leather and gold leaf in the dark — and advances on real interaction only:
+   click/tap the cover (or Space / Enter / the up arrow / W) opens the spread,
+   click/tap the painted page (or the same keys) fades to black and seats the
+   player at the foot of the dock with the dock caption and a rising pull. The
+   act runs on its own scene, camera and hot meshes (`bookScene.js`) — the
+   island rig never learns it exists — and the island refuses every move and
+   turn while the book is open. Only a FRESH expedition meets it: a resumed
+   expedition and a `?seed=` pin skip straight to the island, `solve()` and
+   `freshState` stay bookless so the proven 156-action line and `watchResume`
+   are untouched, and `restart()` reopens the book — the book is the door every
+   time. `bookStage` rides the save, so a mid-book reload resumes on the book.
+   Verified: a prove driver (Enter → closed, real click cover → open, real
+   click page → dock, fresh-browser Space×2 → dock, zero pageerrors, both
+   stages screenshotted); `mystcheck` 1270/0 with a new pure-law block (fresh
+   state bookless, the cover opens and the hinge creaks, the island refuses
+   every move while the book is read, the touch ends the act at the dock, both
+   cues real and additive); `mystplay` 60/60; `mysttapcheck` book taps on real
+   touch; build and lint clean.
+
 Scout notes (SCOUT MYST rotation #37, #11901, slot e, 2026-12-27): found: 0
 
 Played as a player on both form factors and the island stayed clean. Desktop

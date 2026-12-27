@@ -33,7 +33,17 @@ r.check('every attract lens is live (moves on the clock)', l0.every((s, i) => s 
 await page.keyboard.press('Enter')
 await page.waitForTimeout(500)
 let p = await probe()
-r.check('Enter starts the game', p.node === 'dock', p.node)
+// #11978 — the Book of Myst opening act: Enter opens the BOOK, the 1993 way.
+// The island waits behind the cover until the reader touches the page.
+r.check('Enter opens the Book of Myst', p.bookStage === 'closed' && p.node === 'dock', `${p.bookStage}/${p.node}`)
+await page.keyboard.press('Space')
+await page.waitForTimeout(350)
+p = await probe()
+r.check('Space opens the cover', p.bookStage === 'open', `${p.bookStage}`)
+await page.keyboard.press('Space')
+await page.waitForTimeout(800)
+p = await probe()
+r.check('touching the page lands at the foot of the dock', p.bookStage === null && p.node === 'dock', `${p.bookStage}/${p.node}`)
 
 const before = await probe()
 await page.keyboard.press('ArrowRight')
@@ -62,7 +72,8 @@ r.check('eight pages placed on the way', p.placed.red === 4 && p.placed.blue ===
 await page.keyboard.press('Space')
 await page.waitForTimeout(400)
 p = await probe()
-r.check('Space restarts at the dock', p.node === 'dock' && p.ending === null, p.node)
+// #11978 — the book is the door every time: a restart reopens it.
+r.check('Space restarts at the dock — and the book is the door again', p.node === 'dock' && p.ending === null && p.bookStage === 'closed', `${p.node}/${p.bookStage}`)
 
 const shot = process.env.MYST_SHOT || '/tmp/myst.png'
 const buf = await page.evaluate(() => {
@@ -286,6 +297,14 @@ r.check('a fresh unpinned save redraws the island', cNew.seed !== 42 && islandMo
   const pr = await openGame(browser, { url: URL, hook: '__mystTest', start: true, viewport: { width: 960, height: 540 } })
   const errsR = []
   pr.on('pageerror', (e) => errsR.push(String(e)))
+  // #11978 — the plain URL opens the Book of Myst act; play through it with
+  // real keys before the walk the notebook measures. The resume reload below
+  // skips the act — the notebook remembers a reader who has already read.
+  await pr.waitForTimeout(400)
+  await pr.keyboard.press('Space')
+  await pr.waitForTimeout(300)
+  await pr.keyboard.press('Space')
+  await pr.waitForTimeout(700)
   await pr.evaluate(() => { window.__mystTest.action({ t: 'move', id: 'dockBeach' }); window.__mystTest.action({ t: 'move', id: 'toLanding' }) })
   // Wait for the throttled write itself — the sim clock (not wall time) gates
   // it, and a multi-page browser can starve a page's frames. The anchor write
@@ -326,6 +345,14 @@ r.check('a fresh unpinned save redraws the island', cNew.seed !== 42 && islandMo
 // (Proven able to fail: on the pre-fix frame all three came back byte-equal.)
 {
   const pb = await openGame(browser, { url: URL, hook: '__mystTest', start: true, viewport: { width: 960, height: 540 } })
+  // #11978 — the plain URL opens into the Book of Myst act; the book's scene
+  // is a still photograph, so clear the act (Space, Space) before sampling
+  // the landing's breath — the frozen-frame law is about the island.
+  await pb.waitForTimeout(400)
+  await pb.keyboard.press('Space')
+  await pb.waitForTimeout(300)
+  await pb.keyboard.press('Space')
+  await pb.waitForTimeout(900)
   await pb.evaluate(() => window.__mystTest.goto('landing'))
   // #10326 item 1 — the samples poll for change, they don't wait a fixed
   // 1.6 s: on a slow renderer (software GL — this lane's 3090 idles at 2–7 fps

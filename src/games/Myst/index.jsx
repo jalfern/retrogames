@@ -27,6 +27,7 @@ import { loadExpedition, storeExpedition } from './save.js'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { MESSAGES, PRESS } from './attract.js'
 import { buildWorld, atmosphere, updateTrueStars, updateWheel, updateMarkers, updateLinkStones } from './scene.js'
+import { buildBookScene } from './bookScene.js'
 import { drawVision, drawPortrait } from './visions.js'
 import { shipFloat, SHIP_ROCK } from './sea.js'
 import { drawLink, linkEnvelope, LINK_TICKS, LINK_PALETTE } from './link.js'
@@ -156,6 +157,14 @@ const MystGame = () => {
 
     const { root, hot, anim, mech } = buildWorld(NODE_IDS)
     scene.add(root)
+
+    // #11978 — the Book of Myst opening act: the book has its own scene,
+    // camera and two hot meshes, so the island rig never learns it exists.
+    // While gs.bookStage is set ('closed'/'open'), the frame loop renders the
+    // book instead of the island; the touch that ends the act fades to black
+    // (bookFlight) and lands on the dock underneath.
+    const book = buildBookScene()
+    let bookFlight = false
 
     // #1473: the URL pin arrives through the shared contract (seedFromQuery is
     // the same integer parser codes.js used); no pin = a fresh random island.
@@ -479,6 +488,11 @@ const MystGame = () => {
       syncStars()
       for (const e of r.events) {
         if (e === 'travel' || e === 'restart' || e === 'endSurface') fadeDir = 1
+        // #11978 — the book's touch ends the act under a fade: the book keeps
+        // rendering until the field is black, then the dock fades in beneath.
+        // gotoNode re-seats the camera even though the node never changed —
+        // the island sat untouched under the book for the whole act.
+        if (e === 'bookTouch') { bookFlight = true; fadeDir = 1; gotoNode(gs.node) }
         if (e.startsWith('sing:')) sing = { t0: wt, ticks: singTicks(e.slice(5)) }
         sfx(e)
       }
@@ -511,6 +525,9 @@ const MystGame = () => {
     }
     const startWatch = () => {
       if (gs.ending) return
+      // #11978 — the book act is not watchable: the watcher drives the island,
+      // and under the cover nothing on the island answers. Y waits for the dock.
+      if (gs.bookStage) return
       const w = watchRef.current
       w.pending = true
       w.budget = 120 // let a link/flight finish before judging the position
@@ -610,6 +627,17 @@ const MystGame = () => {
         return
       }
       if (gs.link) return
+      // #11978 — the Book of Myst opening act: the book is the whole world
+      // here. Space/Enter/ArrowUp/W activate it (first press opens the cover,
+      // second touches the page); the turn arrows have nothing to turn and
+      // ArrowDown has nothing to cycle.
+      if (gs.bookStage) {
+        if (e.code === 'Space' || e.key === 'Enter' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+          e.preventDefault()
+          doAction({ t: 'click', id: gs.bookStage === 'closed' ? 'mystBook' : 'mystPage' })
+        }
+        return
+      }
       switch (e.code) {
         case 'ArrowLeft': e.preventDefault(); doAction({ t: 'turn', dir: 3 }); break
         case 'ArrowRight': e.preventDefault(); doAction({ t: 'turn', dir: 1 }); break
@@ -636,6 +664,12 @@ const MystGame = () => {
       if (watchingRef.current && isTakeoverKey({ code: c })) stopWatch()
       if (gs.panelOpen || gs.bookOpen) { doAction({ t: gs.bookOpen ? 'closeBook' : 'closePanel' }); return }
       if (gs.link) return
+      // #11978 — the pad drives the book act the same way the keyboard does:
+      // A (Space) or Up activates the book; the d-pad has nothing to steer.
+      if (gs.bookStage) {
+        if (c === 'Space' || c === 'ArrowUp') doAction({ t: 'click', id: gs.bookStage === 'closed' ? 'mystBook' : 'mystPage' })
+        return
+      }
       if (c === 'ArrowLeft') doAction({ t: 'turn', dir: 3 })
       else if (c === 'ArrowRight') doAction({ t: 'turn', dir: 1 })
       else if (c === 'ArrowDown') cycleFocus()
@@ -730,7 +764,32 @@ const MystGame = () => {
       }
       return best
     }
+    // #11978 — the book act's own pick: the book's scene, the book's camera,
+    // the book's two meshes. Same letterbox→NDC math as pick(), so a tap lands
+    // where the finger sees the page on desktop and phone alike.
+    const bookPickAt = (cx, cy) => {
+      const r = canvas.getBoundingClientRect()
+      const m = containMap(VW, VH, r.width, r.height)
+      const nx = ((cx - r.left - m.ox) / (VW * m.s)) * 2 - 1
+      const ny = -((cy - r.top - m.oy) / (VH * m.s)) * 2 + 1
+      if (Math.abs(nx) > 1 || Math.abs(ny) > 1) return null // out of picture: a miss
+      pointer.x = nx
+      pointer.y = ny
+      ray.setFromCamera(pointer, book.cam)
+      book.scene.updateMatrixWorld(true) // the posed book must be current before the ray reads it
+      const hits = ray.intersectObjects(book.hots.map((h) => h.mesh), false)
+      for (const h of hits) {
+        const e = book.hots.find((x) => x.mesh === h.object)
+        if (e && !e.mesh.userData.noPick) return e.id
+      }
+      return null
+    }
+    const bookPick = (ev) => {
+      const id = bookPickAt(ev.clientX, ev.clientY)
+      return id ? { id, node: 'book' } : null
+    }
     const pick = (ev) => {
+      if (gs.bookStage) return bookPick(ev)
       const r = canvas.getBoundingClientRect()
       // #1211: object-contain letterboxes the 16:9 stage in portrait; convert
       // client coords through the bars into frame pixels, then NDC. Out-of-
@@ -746,7 +805,10 @@ const MystGame = () => {
     // spot, click on press.
     const setHover = (h) => {
       focusId = null // a real finger replaces the keyboard focus (#9314)
-      const spot = h && NODES[h.node].spots.find((s) => s.id === h.id)
+      // #11978 — the book act's spots live outside NODES; the cue names them.
+      const spot = h && (h.node === 'book'
+        ? { id: h.id, label: h.id === 'mystBook' ? 'the book' : 'the island' }
+        : NODES[h.node].spots.find((s) => s.id === h.id))
       const next = spot ? { id: spot.id, label: spot.label } : null
       hoverRef.current = next
       setHoverSpot(next)
@@ -829,11 +891,21 @@ const MystGame = () => {
       // a pinned island never resumes another island's expedition.
       const pinned = seedFromQuery()
       const saved = pinned == null ? loadExpedition() : null
+      let fresh = false
       if (saved && saved.seed === notebookSeed()) {
         gs = saved
       } else {
         gs = freshState(notebookSeed())
         storeSeed(gs.seed)
+        fresh = true
+      }
+      // #11978 — the Book of Myst opening act: a fresh expedition opens the way
+      // the 1993 original does, with the book itself — the black volume in the
+      // dark that pulls the reader to the island. A resumed expedition has
+      // already read it, and a ?seed= pin is a developer's door: both skip the
+      // act and land where the island waits.
+      if (fresh && pinned == null) {
+        gs = { ...gs, bookStage: 'closed', message: 'A black book lies in the starless dark, its cover stamped in gold leaf: MYST.' }
       }
       storeExpedition(gs) // anchor: the resumed (or fresh) expedition is the save now
       lastSaved = gs; lastSaveWt = wt
@@ -849,7 +921,9 @@ const MystGame = () => {
       doAction({ t: 'restart' })
       stopWatch()
       storeSeed(gs.seed)
-      gs.message = 'A fresh link, a fresh island — the stone is the same, the locks are new. (seed ' + gs.seed + ')'
+      // #11978 — the book is the door every time: a fresh link opens it again,
+      // the 1993 way. The seed line rides under the cover.
+      gs = { ...gs, bookStage: 'closed', message: 'A black book lies in the starless dark — a fresh link, a fresh island (seed ' + gs.seed + ').' }
       storeExpedition(gs) // #7193 — the new island is the save from the first tick
       lastSaved = gs
       sing = null; singRingRef.current = -1; setSingRing(-1)
@@ -1048,15 +1122,17 @@ const MystGame = () => {
           camera.rotation.z = 0
           shipRocked = false
         }
-        if (screenRef.current === 'play' && !gs.panelOpen && !gs.bookOpen && !gs.ride) ambience(NODES[gs.node].amb, SIM_MS / 1000, gs.node)
+        // #11978 — the book act is the starless dark: no shore wind, no Age
+        // bed under a cover that belongs to no place.
+        if (screenRef.current === 'play' && !gs.panelOpen && !gs.bookOpen && !gs.bookStage && !gs.ride) ambience(NODES[gs.node].amb, SIM_MS / 1000, gs.node)
         // #7200 item 2 — the Age's own bed rides the sim clock (the loop owns
         // timing, the storm's law): it keeps singing under an open book or
         // panel — music does not stop for paper — but never during the ride,
         // so the dark coast stays provably silent.
-        if (screenRef.current === 'play' && !gs.ride) ageBed(wt, gs.node)
+        if (screenRef.current === 'play' && !gs.ride && !gs.bookStage) ageBed(wt, gs.node)
         // #11752 gap 3 — the place's texture under the Age's bed: same gate,
         // same clock (the ride stays silent; a view with no entry stays quiet).
-        if (screenRef.current === 'play' && !gs.ride) placeBed(wt, gs.node)
+        if (screenRef.current === 'play' && !gs.ride && !gs.bookStage) placeBed(wt, gs.node)
       }
       // #7193 — the notebook remembers: the live expedition is persisted off
       // the sim clock (never a timer), throttled to one write per ~0.4 s of
@@ -1094,7 +1170,17 @@ const MystGame = () => {
           if (cv) drawVision(cv.getContext('2d'), a, wt, true, cv.width, cv.height)
         }
       }
-      renderer.render(scene, camera)
+      // #11978 — the Book of Myst opening act owns the frame while it lasts:
+      // the book's own scene and camera render in place of the island's. The
+      // touch ends the act under a fade — bookFlight keeps the book on screen
+      // until the field is black, then the dock fades in beneath it.
+      if (bookFlight && fade >= 1) bookFlight = false
+      if (screenRef.current === 'play' && (gs.bookStage || bookFlight)) {
+        book.pose(gs.bookStage || 'open')
+        renderer.render(book.scene, book.cam)
+      } else {
+        renderer.render(scene, camera)
+      }
       // #9335 — the focus ring rides the focused spot's projected centre: the
       // band cue names the spot, the ring shows WHERE it is, so the keyboard
       // player reads the cue at a glance instead of hunting the scene (the
@@ -1461,7 +1547,7 @@ const MystGame = () => {
           return { sum, lit, t: wt }
         },
         clueStars: () => { const out = []; root.traverse((o) => { if (o.userData && o.userData.clueStar != null) out[o.userData.clueStar] = o.geometry.attributes.position.count }); return out },
-        probe: () => ({ node: gs.node, nodeCount: NODE_IDS.length, flags: Object.keys(gs.flags), pages: Object.keys(gs.pages), placed: gs.placed, carry: carriedItems(gs), ending: gs.ending, ride: gs.ride, link: gs.link }),
+        probe: () => ({ node: gs.node, nodeCount: NODE_IDS.length, flags: Object.keys(gs.flags), pages: Object.keys(gs.pages), placed: gs.placed, carry: carriedItems(gs), ending: gs.ending, ride: gs.ride, link: gs.link, bookStage: gs.bookStage }),
         rocket: () => ({ ride: gs.ride, rideT: gs.rideT, h: rocketH(gs.ride, gs.rideT), dark: darkAt(gs.ride, gs.rideT) }),
         // Audit every node's framing against its caption: the camera must sit
         // OUTSIDE all solids, no single surface may fill >=80% of the view, and
@@ -1790,9 +1876,16 @@ const MystGame = () => {
         // so a phone-scale check can name the spots too thin for a thumb and
         // prove the rescue turns a near-miss into a hit.
         tapBoxes: () => {
+          // #11978 — during the book act the boxes are the book's own meshes,
+          // projected through the book's camera: the phone driver taps the
+          // cover and the page exactly as it taps the island's spots.
+          const bookMode = !!gs.bookStage
+          const cam = bookMode ? book.cam : camera
+          const spots = bookMode ? book.hots : hotList()
           root.updateMatrixWorld(true)
-          camera.updateMatrixWorld(true)
-          camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
+          if (bookMode) { book.pose(gs.bookStage); book.scene.updateMatrixWorld(true) } // pose + world matrices current before Box3 reads them
+          cam.updateMatrixWorld(true)
+          cam.matrixWorldInverse.copy(cam.matrixWorld).invert()
           const r = canvas.getBoundingClientRect()
           const m = containMap(VW, VH, r.width, r.height)
           const toClient = (v) => ({
@@ -1802,15 +1895,15 @@ const MystGame = () => {
           const box = new THREE.Box3()
           const v = new THREE.Vector3()
           const out = []
-          for (const e of hotList()) {
+          for (const e of spots) {
             box.setFromObject(e.mesh)
             let behind = 0
             const pts = []
             for (let ci = 0; ci < 8; ci++) {
               v.set(ci & 1 ? box.max.x : box.min.x, ci & 2 ? box.max.y : box.min.y, ci & 4 ? box.max.z : box.min.z)
-              v.applyMatrix4(camera.matrixWorldInverse)
+              v.applyMatrix4(cam.matrixWorldInverse)
               if (v.z > -0.05) { behind++; continue }
-              v.applyMatrix4(camera.projectionMatrix) // view → NDC (project() would re-apply the inverse)
+              v.applyMatrix4(cam.projectionMatrix) // view → NDC (project() would re-apply the inverse)
               pts.push(toClient(v))
             }
             if (!pts.length) { out.push({ id: e.id, proxy: !!e.mesh.userData.pickProxy, onScreen: false }); continue }
@@ -1886,6 +1979,9 @@ const MystGame = () => {
         // #10159 — pick by client coords: the exact math pick() runs (letterbox
         // → NDC → pickNdc with rescue on), returned as the spot id or null.
         pickAt: (cx, cy) => {
+          // #11978 — during the book act the book answers the pick, not the
+          // island behind it.
+          if (gs.bookStage) return bookPickAt(cx, cy)
           const r = canvas.getBoundingClientRect()
           const m = containMap(VW, VH, r.width, r.height)
           const nx = ((cx - r.left - m.ox) / (VW * m.s)) * 2 - 1
