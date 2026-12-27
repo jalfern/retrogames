@@ -659,6 +659,11 @@ ok(padButton({ layout: 'dpad', buttons: [] }) === null, 'padButton: no buttons -
         // faceLayout defaults its label to FIRE. Fire lives nowhere in this
         // game, so the A face must read END TURN.
         '/civilization-v': { aLabel: 'END TURN' },
+        // #12007: Gravel Yard's A face dispatches Space — DIG, the yard's own
+        // verb (the in-play legend reads SPACE WORK, the marquee says DIG) —
+        // while faceLayout defaults its label to FIRE. Fire lives nowhere in
+        // this game, so the A face must read DIG.
+        '/gravel-yard': { aLabel: 'DIG' },
     }
     for (const [path, want] of Object.entries(verbs)) {
         const g = GAMES.find((e) => e.path === path)

@@ -1776,7 +1776,7 @@ export const GAMES = [
     {
         path: '/gravel-yard',
         showcase: 'coop',
-        pad: { layout: 'dpad', buttons: [{ label: 'DIG', code: 'Space' }, { label: 'DUMP', code: 'KeyB' }], reason: 'the yard runs on one law: arrows drive where you face, DIG works the cell in front (cut gravel at the pile, load at a bay, cycle the gate at the console), DUMP lets it go (into the hopper, at the dock, and it also jogs a jammed screen) · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
+        pad: { layout: 'dpad', aLabel: 'DIG', buttons: [{ label: 'DIG', code: 'Space' }, { label: 'DUMP', code: 'KeyB' }], reason: 'the yard runs on one law: arrows drive where you face, DIG works the cell in front (cut gravel at the pile, load at a bay, cycle the gate at the console), DUMP lets it go (into the hopper, at the dock, and it also jogs a jammed screen) · full pad offered #4323 sweep. #12007: the A face dispatches Space — DIG (the in-play legend reads SPACE WORK, the marquee says DIG) — but faceLayout defaulted its label to FIRE; fire lives nowhere in this game, so the phone A face reads DIG' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         genre: 'sim',
         added: '2026-10-31',
