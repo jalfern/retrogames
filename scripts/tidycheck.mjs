@@ -1092,6 +1092,23 @@ if (!NODE_ONLY) {
         ok(arc.a2 === null && arc.n >= 2, 'the reach arc dies when the front arm takes the item')
         ok(arc.fl >= 0 && arc.flKind === 'cup', `the attract demo marks the stowed cup on its own (${arc.flKind}@${arc.fl})`)
 
+        // #11810 SCOUT r1: short landscape viewports must fit the whole stage.
+        // The old `w-full max-w-[720px] aspect-[320/240]` stage was 540px tall
+        // on a 390px-tall phone, so the HUD and the bottom row were clipped
+        // (and `max-h-full` alone stretched the canvas). Width is now capped
+        // by shell height; the canvas keeps its true 4:3 inside the viewport.
+        {
+            const short = await openGame(browser, { url: `${BASE}/tidy-bot`, hook: '__tidybotTest', viewport: { width: 844, height: 390 } })
+            await short.waitForTimeout(400)
+            const rect = await short.evaluate(() => {
+                const r = document.querySelector('canvas').getBoundingClientRect()
+                return { w: r.width, h: r.height, top: r.top, bottom: r.bottom }
+            })
+            ok(rect.top >= -1 && rect.bottom <= 391 && Math.abs(rect.w / rect.h - 4 / 3) < 0.02,
+                `short landscape fits the stage whole at 4:3 (${Math.round(rect.w)}x${Math.round(rect.h)} at top ${rect.top.toFixed(0)}, bottom ${rect.bottom.toFixed(0)})`)
+            await short.close()
+        }
+
         // #3078 SKINS — four promises:
         //   1. classic is GOLDEN-FROZEN at load: a fresh page's pinned frame
         //      hashes (perceptual signature) to the golden captured on pre-skin
