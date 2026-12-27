@@ -8,9 +8,10 @@
 //      demonstrably not black.
 //   2. THE INPUT PATH — held arrows run the runner, and the recorded
 //      command stream grows ONLY from real keypresses.
-//   1b. PHONE VAULT-SELECT (#2063) — three tappable pads on the marquee;
-//       each pad's real centre opens ITS OWN vault with real pointer events,
-//       and a tap outside the pads still starts vault 1.
+//   1b. PHONE VAULT-SELECT (#2063) — one tappable pad per vault on the
+//       marquee (the count follows the game's own LEVELS data); each pad's
+//       real centre opens ITS OWN vault with real pointer events, and a tap
+//       outside the pads still starts vault 1.
 //   1c. PHONE CHROME (#2067) — the same marquee at 375x667: floor, viewport
 //       containment, and no crowding of the WATCH pill or the caption.
 //   3. DIG → HOLE → REFILL — the dig opens a live hole diagonally below the
@@ -41,6 +42,15 @@
 //   7. THE PAGE ITSELF REPLAYS — replayCheck re-runs the recorded stream
 //      through the sim and compares state hashes mid-run.
 import { launch, requireDevServer, Report, relayNoise } from './lib/harness.mjs'
+import { LEVELS } from '../src/games/LodeRunnerLite/levels.js'
+
+// #11961: the pad count follows the game's OWN level data. THE HANG VAULT
+// (#11255, 56ff425) appended LEVELS[3] and made the game's vault select
+// follow LEVELS.length, but this check still pinned #2063's three pads —
+// the 4-pad marquee failed four geometry checks on a stale `=== 3`. The
+// game's vaultPads() hook derives from the same LEVELS, so grading against
+// it keeps the check honest in both directions (missing OR extra pads fail).
+const VAULT_N = LEVELS.length
 
 const URL = process.env.LODE_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/lode-runner`
 await requireDevServer(URL)
@@ -122,24 +132,25 @@ r.check('the demo is the witness walking (advancing tick-for-tick, across vaults
     (dB.idx * 100000 + dB.tick) > (demoA.idx * 100000 + demoA.tick),
     `vault ${demoA.idx} tick ${demoA.tick} -> vault ${dB.idx} tick ${dB.tick}`)
 
-// 1b — #2063 phone parity: the marquee carries tappable vault-select pads.
-// Grade the geometry, prove a tap OUTSIDE the pads still starts vault 1 (the
-// button guard exempts only buttons), then tap each pad's real centre with
-// real pointer events: the run must open ITS OWN vault — vault 2 and 3 are
-// reachable without a keyboard, and the pad cannot also fire tap-anywhere.
+// 1b — #2063 phone parity: the marquee carries tappable vault-select pads,
+// one per vault (VAULT_N — the game's own LEVELS count, #11961). Grade the
+// geometry, prove a tap OUTSIDE the pads still starts vault 1 (the button
+// guard exempts only buttons), then tap each pad's real centre with real
+// pointer events: the run must open ITS OWN vault — every vault is reachable
+// without a keyboard, and the pad cannot also fire tap-anywhere.
 const padGeom = await page.evaluate(() => window.__lodeTest.vaultPads())
-r.check('the marquee carries three tappable vault pads',
-    Array.isArray(padGeom) && padGeom.length === 3 && padGeom.every(Boolean),
+r.check(`the marquee carries ${VAULT_N} tappable vault pads (one per vault)`,
+    Array.isArray(padGeom) && padGeom.length === VAULT_N && padGeom.every(Boolean),
     JSON.stringify(padGeom))
 r.check('each pad reads its vault and meets the phone target floor (>=44x28)',
-    padGeom.length === 3 && padGeom.every((p, i) => p && p.label === `VAULT ${i + 1}` && p.w >= 44 && p.h >= 28),
+    padGeom.length === VAULT_N && padGeom.every((p, i) => p && p.label === `VAULT ${i + 1}` && p.w >= 44 && p.h >= 28),
     JSON.stringify(padGeom))
 await page.mouse.click(60, 660)                     // far corner of the marquee, no button there
 await wait(450)
 s = await probe()
 r.check('a tap outside the pads still starts vault 1', s && s.screen === 'play' && s.level === 0,
     JSON.stringify(s && { screen: s.screen, level: s.level }))
-for (let i = 0; i < 3; i++) {
+for (let i = 0; i < VAULT_N; i++) {
     await page.evaluate(() => window.__lodeTest.toAttract())
     await wait(300)
     const p = (await page.evaluate(() => window.__lodeTest.vaultPads()))[i]
@@ -169,10 +180,10 @@ const noCrowd = (a, b) => {
     return A.right + 4 <= B.left || B.right + 4 <= A.left || A.bottom + 4 <= B.top || B.bottom + 4 <= A.top
 }
 r.check('phone (375x667) pads stay fully inside the viewport',
-    phonePads.length === 3 && phonePads.every((p) => p && rectOf(p).left >= -1 && rectOf(p).right <= phoneChrome.vw + 1 && rectOf(p).bottom <= phoneChrome.vh + 1),
+    phonePads.length === VAULT_N && phonePads.every((p) => p && rectOf(p).left >= -1 && rectOf(p).right <= phoneChrome.vw + 1 && rectOf(p).bottom <= phoneChrome.vh + 1),
     JSON.stringify({ pads: phonePads, vw: phoneChrome.vw, vh: phoneChrome.vh }))
 r.check('phone pads keep the >=44x28 target floor (the 780px grade is not enough)',
-    phonePads.length === 3 && phonePads.every((p) => p && p.w >= 44 && p.h >= 28),
+    phonePads.length === VAULT_N && phonePads.every((p) => p && p.w >= 44 && p.h >= 28),
     JSON.stringify(phonePads))
 r.check('the phone pad row crowds neither the WATCH pill nor its caption',
     phonePads.every((p) => noCrowd(p, phoneChrome.watchPill)) && phonePads.every((p) => noCrowd(p, phoneChrome.caption)),
