@@ -1555,7 +1555,7 @@ export const GAMES = [
     {
         path: '/civilization-v',
         showcase: 'flagship',
-        pad: { layout: 'stick', buttons: [{ label: 'E', code: 'KeyE' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
+        pad: { layout: 'stick', buttons: [{ label: 'E', code: 'KeyE' }], aLabel: 'END TURN', analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes. #11738: the A face dispatches Space — END TURN, the only A verb in the box (the pause card reads "END TURN · Space") — but faceLayout defaulted its label to FIRE; fire lives nowhere in this game, so the phone A face reads END TURN'},
         builtBy: 'forge',
         genre: 'sim',
         added: '2026-10-15',
@@ -2160,7 +2160,7 @@ export const GAMES = [
         // canvas's own bottom rows — the shared footer printed across them the
         // way SmashTV/Karateka do).
         footer: 'none',
-        pad: { layout: 'stick', buttons: [], aLabel: 'FIRE', analog: false, supports: ['stick', 'full'], reason: 'the twin-stick seam on one thumb: the stick moves, ✕ fires along your last move (the SmashTV precedent) — keyboard carries the true second stick (WASD + IJKL/arrows), a gamepad\'s right stick the analog aim; full offered #4323 sweep (d-pad runs, ✕ FIRE, no verb lost)' },
+        pad: { layout: 'stick', buttons: [], aLabel: 'END TURN', analog: false, supports: ['stick', 'full'], reason: 'the twin-stick seam on one thumb: the stick moves, ✕ fires along your last move (the SmashTV precedent) — keyboard carries the true second stick (WASD + IJKL/arrows), a gamepad\'s right stick the analog aim; full offered #4323 sweep (d-pad runs, ✕ FIRE, no verb lost)' },
         builtBy: 'forge',
         genre: 'shooter',
         added: '2026-12-14',
