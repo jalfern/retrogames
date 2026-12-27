@@ -268,19 +268,19 @@ every leg. Four player-visible gaps found; the top one is built in this PR.
   the skin goldens move with it (they are machine-bound FNV today: this
   M5 Studio reads 99bd8225/d736e826 against the gpu3090 goldens
   0a62dbd9/2eb97ac2 — red here, green there, pre-existing).
-- **OPEN — `?` IS PRINTED IN THE RULES BUT DOES NOTHING.** The registry
-  controls list closes with "'?': pause and read the chore rules", but
-  `onKeyDown` binds only Escape/Backquote to the pause door (BubbleBobble,
-  Emberwood, GardenGuard and FireCrew also take Slash/`?`). A player who
-  presses `?` gets nothing and the clock keeps running. One-line bind plus
-  a named gate.
-- **OPEN — PORTRAIT: THE STYLE PILL SITS ON THE TOSS CHIP.** The pill is
-  `absolute bottom-[1.75rem]` centered at z-60; the phone actzone's TOSS
-  face starts at x≈196 of 390 — the pill's left half covers it, and the
-  pill swallows the tap (it stops propagation), so a toss aimed at the
-  chip's left edge flips the skin instead. Move the pill clear of the
-  actzone at phone widths (or dock it above the pad band).
 
+
+- **CLOSED by #11838**: `?` NOW PAUSES — the registry's "'?': pause and
+  read the chore rules" was a promise `onKeyDown` never kept; Slash (the
+  key that types it) now joins Escape/Backquote at the pause door, the
+  same bind BubbleBobble and Emberwood take, gated on a live shift.
+- **CLOSED by #11838**: THE STYLE PILL LIFTS OFF THE TOSS CHIP — the pill
+  was `absolute bottom-[1.75rem]` centered at z-60, and on a phone its
+  left half sat on the actzone's TOSS face (x≈196 of 390), stopping
+  propagation so a toss aimed at the chip's left edge flipped the skin.
+  The pill now rides `calc(1.75rem + var(--vcpad-h, 0px))` (#8920's
+  published pad band): on a phone it docks above the actzone, on desktop
+  `--vcpad-h` is unset and the offset is byte-for-byte the old 1.75rem.
 - **CLOSED by #2250**: GLIDE TO IT — tap the floor and the bot BFS-routes
   there (`routeDir`), re-planning per door state, refused honestly when the
   spot has no road. The human is always the driver (any key/verb/tap cancels).
