@@ -193,6 +193,21 @@ const FloorBossGame = () => {
         // back-in/park/drive-off wall-clock gates flaked on main for it. The
         // catch-up clamp (8 ticks/frame) keeps a stalled tab from teleporting.
         let lastPaintTick = 0
+        // #11821 item 2: the portrait board camera. On a phone-class viewport the
+        // 800 px surface is width-bound to ~0.49×, so the floor a player watches
+        // lands at ~12.7 CSS px a tile — bots a dot, racks a hint (the rail
+        // mirrors the NUMBERS; this mirrors the FLOOR). The board window keeps
+        // its canvas-space frame (hazard stripes, HUD band, order rail, footer
+        // never move) and inside it the world draws at PORTRAIT_ZOOM, the view
+        // centred on the cursor and clamped to the board. Renderer-only: no sim
+        // write, no hash, no banked row. A board tap inverse-maps through the
+        // same camera before it applies or banks, so the banked 0..1 pointer
+        // stays world canvas space and replay lands on the cell the thumb hit
+        // (taps.js law, #1712/#2966). Desktop and landscape keep the full-board
+        // view — cam.on false, every paint byte-identical.
+        const PORTRAIT_ZOOM = 1.5
+        const cam = { on: false, settled: false, z: 1, cx: 0, cy: 0 }
+        let lastTapBank = null // #11821: the last pointer the bank consumed (DEV eye on the replay law)
         const botAnim = new Map() // bot id -> { dir, turn, sway, trail }
         // #2700 manners polish — renderer-only, hashes untouched (same law as #1877):
         const duckSlide = new Map() // bot id -> { ox, oy, t0 } — a duck steps the body into the bay over one cadence, it does not blink
@@ -533,6 +548,7 @@ const FloorBossGame = () => {
                 // onePad's pointer channel is 0..1 canvas space (#420) — bank the
                 // normalized point; replay rebuilds pixels from it (deterministic).
                 tapPad = { x: tap.px / W, y: tap.py / H, down: true }
+                lastTapBank = tapPad // #11821: DEV eye — the banked point is world canvas space under the camera too
             }
             const brainOn = watchingRef.current && !gs.end
             if (brainOn) watchSteered = true // #2987: the tick that seats the autopilot pad IS the stamp — press-time never named a take alone
@@ -1919,6 +1935,17 @@ const FloorBossGame = () => {
             // #2254 item 3: the player's job was unclear — AUTO looks like it runs
             // the whole shift. For the first 15 s the floor states the division:
             // auto routes the bots, the manager handles everything else.
+            // #11821 item 2: under the portrait camera the plate would clip away
+            // whenever the cursor sits mid-board, so the plate rides the WINDOW
+            // (undo the camera for its block only — cam.on false leaves the
+            // transform identity and the desktop paint byte-identical). The pulse
+            // glow below stays in world space: it marks a bot, not the window.
+            ctx.save()
+            if (cam.on) {
+                ctx.translate(cam.cx, cam.cy)
+                ctx.scale(1 / cam.z, 1 / cam.z)
+                ctx.translate(-(GX + COLS * TILE / 2), -(GY + ROWS * TILE / 2))
+            }
             ctx.fillStyle = 'rgba(4,8,12,0.8)'
             ctx.fillRect(GX + COLS * TILE / 2 - 214, GY + 2, 428, 34)
             ctx.strokeStyle = 'rgba(255,210,63,0.5)'; ctx.lineWidth = 1
@@ -1929,6 +1956,7 @@ const FloorBossGame = () => {
             ctx.fillStyle = '#cfe6f5'; ctx.font = 'bold 9px monospace'
             ctx.fillText('FIX DOWN BOTS · CLEAR JAMS · BUY RACKS AND BOTS · TAP THE PAD TO CALL THE TRUCK', GX + COLS * TILE / 2, GY + 29)
             ctx.textAlign = 'left'
+            ctx.restore()
             const bot = gs.sel != null ? gs.robots.find((b) => b.id === gs.sel) : null
             const target = bot || gs.robots.find((b) => !b.broken)
             if (!target) return
@@ -2112,6 +2140,7 @@ const FloorBossGame = () => {
         // lands at ~4 CSS px. Mirror only: it reads sim state and nothing else —
         // no sim writes, no taps (pointer-events:none), no hash, no banked rows;
         // the canvas keeps every verb and the tap law of taps.js is untouched.
+        // #11821 item 3 adds the price band to the mirror (chip text, read-only).
         // Hidden above 520 CSS px of canvas (desktop and landscape read fine).
         const railHost = railRef.current
         let railCache = ''
@@ -2151,7 +2180,15 @@ const FloorBossGame = () => {
                     const st = b.broken ? 'DOWN' : b.jam ? 'JAM' : b.carry ? b.carry.toUpperCase() : b.task === 'idle' ? 'IDLE' : 'MOVING'
                     return `<span style="white-space:nowrap">B${i + 1} ${railBar(wp / 100, wp > 75 ? '#ff5a4f' : wp > 45 ? '#ffd23f' : '#3d9fd8')} <span style="color:${b.broken ? '#ff5a4f' : b.jam ? '#ffd23f' : '#7ee0a0'}">${st}</span></span>`
                 }).join('')
+                // #11821 item 3: the price band mirrored — the chips are tap targets
+                // at fixed canvas rects (taps.js law), so the rail cannot CARRY them,
+                // but a phone player should not have to squint at the canvas to read
+                // what a build costs. Mirror of the chip TEXT and its active law
+                // (amber when live, the chip's own colour when not); read-only —
+                // pointer-events:none above keeps every tap on the canvas.
+                const chipRail = (label, active, col) => `<span style="color:${active ? '#ffd23f' : col}">${label}</span>`
                 html = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>THR <b style="color:#fff">${gs.score}</b></span>${railBar(pct, pct >= 1 ? '#5dff8f' : '#3d9fd8')}<span style="color:#a8c8dc">Q ${gs.params.quota}</span><span>${dots}</span><span style="color:${left < 30 ? '#ff5a4f' : '#e8e0d0'}">${clock}</span><span style="color:#7d93a6">S${gs.shift}</span>${gs.escrow > 0 ? `<span style="color:#57c7ff">ESC ${gs.escrow}</span>` : ''}${rushNow(gs) ? '<span style="color:#ffd23f">RUSH ×1.5</span>' : ''}</div>`
+                    + `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${chipRail(gs.auto ? 'AUTO ✓' : 'AUTO', gs.auto, '#5dff8f')}${chipRail(`RACK $${RACK_COST}`, gs.tool === 'rack', '#e0954e')}${chipRail(`BOT $${ROBOT_COST}`, gs.tool === 'hire', '#7ec8ff')}</div>`
                     + `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span style="color:#ffd23f">ORDERS</span>${cards || '<span style="color:#7d93a6">NO OPEN ORDERS</span>'}${gs.orders.length > 3 ? `<span style="color:#7d93a6">+${gs.orders.length - 3}</span>` : ''}</div>`
                     + `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="color:#a8c8dc">WEAR</span>${bots}</div>`
             }
@@ -2168,8 +2205,25 @@ const FloorBossGame = () => {
             ctx.save(); ctx.translate(sx, sy)
             const worldDt = Math.max(1, Math.min(8, gs.tick - lastPaintTick))
             lastPaintTick = gs.tick
+            // #11821 item 2: the camera rides the paint clock — one truth, two
+            // surfaces, the same law the phone rail runs on below.
+            const camW = canvas.getBoundingClientRect().width
+            cam.on = screenRef.current === 'play' && camW > 0 && camW < 520
+            if (cam.on) {
+                cam.z = PORTRAIT_ZOOM
+                const hw = (COLS * TILE) / (2 * cam.z), hh = (ROWS * TILE) / (2 * cam.z)
+                const tx = Math.max(GX + hw, Math.min(GX + COLS * TILE - hw, PX(gs.cursor.x) + TILE / 2))
+                const ty = Math.max(GY + hh, Math.min(GY + ROWS * TILE - hh, PY(gs.cursor.y) + TILE / 2))
+                if (!cam.settled) { cam.cx = tx; cam.cy = ty; cam.settled = true }
+                else { cam.cx += (tx - cam.cx) * 0.25; cam.cy += (ty - cam.cy) * 0.25 }
+                ctx.save()
+                ctx.beginPath(); ctx.rect(GX, GY, COLS * TILE, ROWS * TILE); ctx.clip()
+                ctx.translate(GX + COLS * TILE / 2, GY + ROWS * TILE / 2)
+                ctx.scale(cam.z, cam.z)
+                ctx.translate(-cam.cx, -cam.cy)
+            } else cam.settled = false
             paintFloor()
-            paintWalls()
+            if (!cam.on) paintWalls() // #11821: under the camera the hazard frame is chrome — it hugs the viewport window at canvas scale, not the zoomed world
             paintConveyor(tick)
             paintOutbound(tick)
             paintRacks()
@@ -2193,6 +2247,7 @@ const FloorBossGame = () => {
             paintRushWash(tick)
             paintRushScan(tick)
             paintTruck(tick)
+            if (cam.on) { ctx.restore(); paintWalls() } // #11821: frame closes over the viewport window at canvas scale
             ctx.restore()
             paintHud(tick)
             paintOrders()
@@ -2270,8 +2325,19 @@ const FloorBossGame = () => {
 
         const toGrid = (ev) => {
             const r = canvas.getBoundingClientRect()
-            const px = ((ev.clientX - r.left) / r.width) * W
-            const py = ((ev.clientY - r.top) / r.height) * H
+            let px = ((ev.clientX - r.left) / r.width) * W
+            let py = ((ev.clientY - r.top) / r.height) * H
+            // #11821 item 2: under the portrait camera the board window draws the
+            // world at cam.z around (cam.cx, cam.cy) — inverse-map a board tap
+            // through the SAME camera before it applies or banks, so the cell the
+            // thumb hit is the cell the sim sees and the banked 0..1 pointer stays
+            // world canvas space (replay rebuilds it identically — taps.js law).
+            // Chrome taps (chips, order cards, footer) sit outside the window and
+            // pass through untouched, at the rects taps.js prints.
+            if (cam.on && px >= GX && px <= GX + COLS * TILE && py >= GY && py <= GY + ROWS * TILE) {
+                px = cam.cx + (px - (GX + COLS * TILE / 2)) / cam.z
+                py = cam.cy + (py - (GY + ROWS * TILE / 2)) / cam.z
+            }
             return { px, py, gx: Math.floor((px - GX) / TILE), gy: Math.floor((py - GY) / TILE) }
         }
 
@@ -2430,6 +2496,12 @@ const FloorBossGame = () => {
                 // wait, and a tap still in the queue has neither landed nor been
                 // refused yet. pending() == 0 means every queued tap has ridden its row.
                 pending: () => tapQueue.length,
+                // #11821 item 2 eyes on the portrait camera (renderer-only state):
+                // on/z/cx/cy let a harness invert a thumb position the same way the
+                // shell does and check the cell the thumb meant. lastTap is the
+                // banked pointer the replay would rebuild from.
+                view: () => ({ on: cam.on, z: cam.z, cx: cam.cx, cy: cam.cy }),
+                lastTap: () => (lastTapBank ? { ...lastTapBank } : null),
                 // #2997 eyes on the ring ledger: echoes must stay 0 however hard
                 // the thumb taps; backlogClicks proves the echo condition was met
                 ring: () => ({ echoes: ringEchoes, backlogClicks: soloBacklogClicks }),
