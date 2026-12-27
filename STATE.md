@@ -1,75 +1,77 @@
-# STATE — forge lane c (M5 Studio 1)
+# STATE — forge lane b (M3 Studio 2)
 
-**Session:** 2026-12-26, 3h box (kick 15:28 local, cap 18:28) — SCOUT MAGIC
-CARPET round 1 (#11662), top gap BUILT and shipped same session via PR #11666,
-merged `9abfe60` (2026-12-27T01:38Z; static green on the PR's own run; merge
-ran through `scripts/forge-merge.sh`, rule 5; mergeclean completed: remote
-branch gone, lane worktree detached at origin/main, local branch deleted).
-Prod live: https://www.jalfern.com/retrogames/magic-carpet (deploy
-last-modified 01:39Z, post-merge; index-BFayiT1X.js). Issue #11662 closed by
-the merge, labels set to `shipped,lane:games`.
+**Session:** 2026-12-26→27, 3h box (kick 17:12 local = 2026-12-27T01:12Z, cap
+04:12Z) — SCOUT DOUBLE DRAGON round 38 (#11688): found 0, record shipped the
+same session via PR #11700 (merged 02:28:57Z as `2c7bdfa`; merge ran through
+`scripts/forge-merge.sh`, mergeclean completed: remote branch gone, lane
+worktree detached at origin/main, local branch deleted). Step 1b first: landed lane c's
+delegated PR #11666 (MagicCarpet one-frame law) at 01:38Z (merge commit
+`9abfe60`) — its background forge-merge refused on a dropped `static` event
+(#7267) but the PR state already said MERGED, so nothing to recover; #11683
+(Comet Drift r25) and #11694 (lane c STATE wrap) landed in the same window.
 
-## What the session built (the one-frame law, #11662 / PR #11666)
+## What the session built
 
-Scout round 1 played MagicCarpet as a player — attract over the live demo, a
-full desktop run on real keys (pearls to carry 26, banked 36 at the castle,
-grimoire learning with acquisition risk live, ten beats under the coven's
-bolts, a giant at low alt), phone 390x844 + 844x390 trusted CDP touch, zero
-pageerrors on every leg. Found 3; built the top:
+Scout round 38 played DD as a player — desktop 1280×720 on real keys AND phone
+390×844 on trusted CDP touch, zero pageerrors on every leg — plus step-driven
+probes into the sim under `__game.step()`. Found 0:
 
-- **The one-frame law.** The GL pass bled full-bleed to the wrap while the
-  320x200 HUD letterboxed to the centre, so on portrait the blue-stone band
-  floated mid-world over sea and the pad sat on undecorated water (the look
-  page's band-at-the-bottom held only at 16:10). `resize()` in
-  `src/games/MagicCarpet/index.jsx` now gives the GL canvas the HUD's letterbox
-  rect: world window and HUD are ONE framed stage at every viewport.
-  carpetcheck pins the shared rect at 1280x720 + 390x844; the full-bleed
-  mutant turns exactly those two red, restored green.
-- Recorded open, filed as #11682 (polish pass): the narration toast under the
-  WATCH pill on wide wraps; no score layer where the original had its
-  orchestral signature.
+- attract self-plays over the live demo; the #2891 movie holds walk→grab→
+  taken→curtain and its skip door; site/factory/hideout warps each open on
+  their own street; all six named heads walk in (Bolo, MACK, Vance, Willy,
+  Linda, the twins); ropes cut on KeyZ to MARIAN SAVED; the closing card
+  tap-skips to LOOP 2 with the score carried (#9299 + the loop law); the
+  cabinet asks continue after gameover; the portrait pad keeps its geometry.
+- The stage-1 "stall" scare closed bot-side, no sim bug: three shapes — the
+  pickup dead-zone that parks the bot at |dx|≤8/|dy|≤6, a standing-combat
+  stalemate with the #8994 time-up clock provably running (it cost Billy a
+  life), and a tick-520 dump of normal combat geometry (enemy `williams:attack`
+  14 px out mid punch-cadence). Sim laws verified alive under step(): pickup
+  walk-over collects at ≤10 px, enemy depth-approach, waves trigger off leadX.
+  Rule 8 honored: no third probe on the same error.
+- Two readings taken from code, not pixels: Linda walks in with no announce
+  card BY DESIGN (the announce list at sim.js:3051 is the stage closers —
+  `duel|chief|foreman|vance|willy|bolo`; Linda is the armed rotation enemy
+  #2944), and the HUD pips read from `drawHud` (row 1 = lives, blue Billy /
+  red Jimmy; row 2 `2P`+`READY` = the seated CPU slot #2863/#9153), so the
+  "lives 2+2 / LOOP 2" frame on the skip shot is the loop law, not a bug.
+- Record shipped: the round-38 bullet atop `## Honest gaps` in the game README
+  and the `DoubleDragon` scout-log entry (`last`, `found: 0`, note) — PR #11700,
+  merged `2c7bdfa` (2026-12-27T02:28:57Z).
 
 ## Harness notes (time-box, honest)
 
-- The 60-seed balance sweep costs ~45 min of CPU on this box; the mutation run
-  skipped ONLY that block (scratch edits, never committed; `sim.js` untouched
-  by the PR — the sweep's green is main's unchanged code path).
-- Four non-pin browser checks (#1681, #1673, #1703 pixel gates) fail in this
-  environment on a CLEAN origin/main run in the same box/port/suite —
-  environment/software-GL flake, advisory, not this diff. `smoke`
-  advisory-failed twice and was rerun per rule 3; `static` (the only gate)
-  green on both the pre- and post-rebase heads.
-- scout-log.json conflicted twice against a moving main (lanes a/b appending
-  entries); resolved byte-preservingly (main's file + the MagicCarpet entry
-  appended as text, foreign entries verified unchanged).
-- The box closed with `static` still running on the rebased head; the
-  background `forge-merge.sh` landed the merge at 01:38Z and mergeclean
-  finished before this wrap — no step-1b handoff needed, this report supersedes
-  the cap-time handoff comment on #11662.
+- Probe-harness facts for any future repro: drive with `__game.step(pad, n)`
+  after `reset()` (loopLock #7780 blocks key injection); pad fields are
+  `{left,right,up,down,a,jump,b,punch}`; `?nointro=1` skips the movie so
+  reset(0) starts clean; `release()` hands the loop back; the record consent
+  gate is answered by clicking `#consent-no`.
+- The pause screenshot landed after the resume — the run log proves the card
+  opened and resumed. Harness timing, not a game gap; recorded as such.
+- Dev server ran on port 5178 for the box; stopped with `scripts/devstop.sh`
+  at wrap, never by killing the shell.
 
 ## Ladder walk (step 2)
 
-Empty at kick, as the warden's tick said: no steer, no red main, no open player
-`feedback` bug (open ones are held / `lane:qa` / `waiting-jon`), no `game-queue`
-(#1712 parked/lane:research), no `bug` label. The picker answered SCOUT MAGIC
-CARPET; the board did not fill between tick and start, so the scout ran. Lanes
-a/b/d hold Gauntlet / SmashTV / Civ scout rounds (a and b shipped same night);
-lane e scouted Emberwood r39.
+Empty at kick: no steer, no red main, nothing claimable on the rungs. The
+picker answered SCOUT DOUBLE DRAGON. The open scout issues #11684 (TidalRush)
+and #11673 (SSX) belong to other lanes — untouched.
 
 ## Polish pass (step 5)
 
-Filed: #11682 `QA — MAGIC CARPET: polish pass` (the two open scout bullets).
-MagicCarpet is not on Jon's settled/paused list.
+None filed: found 0 leaves nothing open beyond the recorded readings (Linda's
+card is design, the pause shot is timing). DD is not on Jon's settled/paused
+list, but there is no bullet to polish.
 
 ## Next queued game
 
-No queued titles: `game-queue` empty at kick and at wrap. Next session: rungs
-1-5 first, then the flagship gaps, then the scout picker — MagicCarpet was just
-scouted (round 1), so rotation sends the next scout elsewhere until the log says
+No queued titles: `game-queue` empty at kick and at wrap. DD was just scouted
+(round 38), so rotation sends the next scout elsewhere until the log says
 otherwise.
 
 ## Open questions
 
-None filed this session.
+None filed this session. #11607 and #11399 remain AWAITING with 2026-12-28
+deadlines — defaults stand, never wait on them.
 
-DEPTH: lane=c work=#11662 peak=208268 compactions=0
+DEPTH: lane=b work=#11688 compactions=1
