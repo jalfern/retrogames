@@ -1533,7 +1533,17 @@ function pIndex(s, p) {
 // of the resident stack and the block can never outrun the panel again.
 export function bondsTop(s) {
     const rows = residentRows(s)
-    return (rows.length ? rows[rows.length - 1].nextY : LOT_Y + 26) + 2
+    const floor = (rows.length ? rows[rows.length - 1].nextY : LOT_Y + 26) + 2
+    // #11795: the career WORK row holds a FIXED seat at H−106 (#11778), and the
+    // tallest BONDS tail — MISO under kid+JAR — runs 107 px below the block head
+    // (seat offset 96 + the 9px label). With BOTH residents' chip rows reserved
+    // the live floor reaches 272, and the MISO label would smear into the WORK
+    // row's pulse at phone scale. The head therefore yields at most the chip
+    // rows' slack (chips end 12 px above the floor; the clamped HOUSE row still
+    // clears them by 16 px) and never a resident's ink — the #4503 law keeps its
+    // purpose: the block still rides the LIVE stack, it just cannot ride into the
+    // career row. A taller tail in a future pass must move this clamp with it.
+    return Math.min(floor, H - 106 - 110)
 }
 
 // #2474: queueGlyphFor(id) — the chip glyph as a function of the event id, so

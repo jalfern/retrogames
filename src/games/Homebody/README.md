@@ -1527,10 +1527,12 @@ re-pointed at bladder each turn the new laws red; restore.
   room's toy. **CLOSED by #2752:** the demo now shows a named room — the jar's
   surplus clause (§ above) buys the wing one radio inside the winning attract
   run, and the drive's 390-px leg proves the badge ink survives the blur.
-  Honest tails left open: a room whose furniture is sold keeps its paid
-  ledgers but loses its badge — whether earnings should ever cool is
-  un-decided (#2751 asks Jon); and the third archetype
-  (a gym that strengthens? a kitchen annexe?) waits its own floor.
+  Honest tails, settled as documented defaults by the #11795 polish pass
+  (Jon's #2751 question stands open — these are the working defaults, each
+  reversible by his word): earnings never cool — a room whose furniture is
+  sold keeps its paid ledgers and loses only its badge; and the third
+  archetype (a gym that strengthens? a kitchen annexe?) stays unbuilt until
+  Jon picks one — no archetype ships on a lane's guess.
 - **CLOSED by #1814 (QA pass, partial):** the wing glows at night and the
   residents react to the build. #2076 taught the bond law on the attract
   marquee (the bonds line of that list). #2135's pass closed chat speech
