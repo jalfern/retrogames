@@ -54,8 +54,10 @@ The tap mark serves the action family (ACT, DO, USE, ITEM, AGAIN); the
 check serves the promise (✓, CONFIRM); the loop arrow serves both spellings
 of turning (ROT, ROTATE); the projectile serves both spellings of throwing
 (THROW, TOSS); the speed chevrons serve the accelerate family (BOOST,
-FAST, SPEED). Synonyms sharing a silhouette is one shape for one meaning —
-the no-shared-silhouette rule is about two DIFFERENT meanings.
+FAST, SPEED); the rising arc serves the leap family (JUMP, HOP — #11684:
+a hop leaves the ground like a jump, the word carries the scale). Synonyms
+sharing a silhouette is one shape for one meaning — the no-shared-silhouette
+rule is about two DIFFERENT meanings.
 
 ## The shelf (#11444 batch)
 
