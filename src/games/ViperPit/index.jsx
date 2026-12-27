@@ -125,6 +125,13 @@ const ViperPitGame = () => {
         // reveals a beat after the winner's taunt; `finishJustLanded` hands the
         // finisher event to koQuotes so an IN STYLE judge rides the same KO.
         let quoteSubAt = null, subFired = false, finishJustLanded = false
+        // #11872 — the champion payoff: after the ladder is won, each fallen
+        // fighter gets an exit moment (the roll call) before the KING OF THE
+        // PIT card rises. champT counts frames on the champion screen;
+        // champWinner is captured before the attract demo re-seats riv/krax.
+        const ROLL_BEAT = 54 // frames per fallen fighter (~0.9s at 60fps)
+        const ROLL_AT = ROLL_BEAT * LADDER.length
+        let champT = 0, champBeat = -1, champStung = false, champWinner = 'riv'
         // #11825 — ladder stakes: a lost ladder match is a coin-op decision
         // now. The verdict beat plays, then the CONTINUE card arms with a
         // countdown (any key/tap inserts the continue — the same fight
@@ -458,7 +465,10 @@ const ViperPitGame = () => {
                 return
             }
             if (scr === 'champion') {
-                if (e.code === 'Space' || e.code === 'Enter') atAttract()
+                // #11872 — any key first skips the roll call to the card; the
+                // card exits like GAME OVER (any key returns to the cabinet).
+                if (champT <= ROLL_AT) champT = ROLL_AT + 1
+                else atAttract()
                 return
             }
             if (scr === 'gameover') {
@@ -529,7 +539,7 @@ const ViperPitGame = () => {
                 if (hit >= 0 && hit !== cursor) hoverSelect(hit - cursor)
                 else atSelect()
             }
-            else if (scr === 'champion') atAttract()
+            else if (scr === 'champion') { if (champT <= ROLL_AT) champT = ROLL_AT + 1; else atAttract() } // #11872 tap skips the roll call, then exits like GAME OVER
             else if (scr === 'gameover') atAttract() // #11825 tap returns to the cabinet
         }
         window.addEventListener('keydown', onKeyDown)
@@ -791,6 +801,10 @@ const ViperPitGame = () => {
                     } else if (won) {
                         seatOff(false) // #1637 the ladder is won — hands off
                         ;[0, 3, 7, 10].forEach((semi, i) => setTimeout(() => audioController.playTone(440 * Math.pow(2, semi / 12), 0.2, 'sawtooth', 0.1), i * 130))
+                        // #11872 — capture the winner before the attract demo
+                        // re-seats riv/krax behind the card; arm the roll call.
+                        champWinner = p1Char
+                        champT = 0; champBeat = -1; champStung = false
                         setSc('champion')
                         attractDemo()
                     } else {
@@ -815,6 +829,7 @@ const ViperPitGame = () => {
 
         // ---- HUD ------------------------------------------------------------------------
         const hex = (n) => `#${n.toString(16).padStart(6, '0')}`
+        const rgba = (n, a) => `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a.toFixed(2)})` // #11872 accent colours with an alpha envelope
         const drawHud = (W, H) => {
             hctx.clearRect(0, 0, W, H)
             if (pickLine && pickLine.t > 0) pickLine.t--
@@ -1244,15 +1259,60 @@ const ViperPitGame = () => {
                 hctx.fillText('EACH FIGHTER OWNS A FINISHING MOVE — FULL BAR, DOWN-BACK-DOWN-FORWARD + PUNCH', W / 2, H * 0.965)
             }
             if (scr === 'champion') {
+                // #11872 — the champion payoff: the roll call first (each fallen
+                // fighter gets an exit moment on their rung — name in accent,
+                // lose line in their own voice register), then the KING OF THE
+                // PIT card rises with the winner's win line. Any key/tap skips
+                // the roll call; the card exits like GAME OVER.
+                champT++
                 hctx.fillStyle = 'rgba(5,4,10,0.6)'; hctx.fillRect(0, 0, W, H)
-                ui(Math.max(28, H * 0.07))
                 hctx.textAlign = 'center'
-                hctx.fillStyle = '#59e0c8'
-                hctx.fillText('KING OF THE PIT', W / 2, H * 0.4)
-                ui(Math.max(13, H * 0.026))
-                hctx.fillStyle = '#fff'
-                hctx.fillText(`${(BY_ID[p1Char] || ROSTER[0]).name} SURVIVES THE NIGHT`, W / 2, H * 0.5)
-                hctx.fillText('PRESS ANY KEY', W / 2, H * 0.62)
+                if (champT <= ROLL_AT) {
+                    const bi = Math.min(LADDER.length - 1, Math.floor((champT - 1) / ROLL_BEAT))
+                    const def = BY_ID[LADDER[bi]]
+                    if (bi !== champBeat) {
+                        champBeat = bi
+                        const vn = voiceNotes(def) // the fighter's own register, like the KO replies
+                        audioController.playTone(vn[0], 0.09, def.voice.wave, 0.09)
+                        setTimeout(() => audioController.playTone(vn[2], 0.13, def.voice.wave, 0.08), 110)
+                    }
+                    const bt = champT - 1 - bi * ROLL_BEAT
+                    const a = Math.max(0, Math.min(1, Math.min(bt / 10, (ROLL_BEAT - bt) / 8)))
+                    ui(Math.max(12, H * 0.024))
+                    hctx.fillStyle = `rgba(140,145,170,${(a * 0.9).toFixed(2)})`
+                    hctx.fillText(`RUNG ${bi + 1} OF ${LADDER.length}`, W / 2, H * 0.36)
+                    ui(Math.max(24, H * 0.055))
+                    hctx.fillStyle = rgba(def.color.accent, a)
+                    hctx.fillText(def.name, W / 2, H * 0.46)
+                    ui(Math.max(13, H * 0.027))
+                    hctx.fillStyle = `rgba(255,246,232,${(a * 0.92).toFixed(2)})`
+                    hctx.fillText(`"${def.lose}"`, W / 2, H * 0.55)
+                } else {
+                    const wd = BY_ID[champWinner] || ROSTER[0]
+                    if (!champStung) {
+                        champStung = true
+                        const vn = voiceNotes(wd) // the winner answers in their own register
+                        audioController.playTone(vn[0], 0.12, wd.voice.wave, 0.1)
+                        setTimeout(() => audioController.playTone(vn[1], 0.14, wd.voice.wave, 0.1), 130)
+                        setTimeout(() => audioController.playTone(vn[0] * 2, 0.22, wd.voice.wave, 0.09), 270)
+                    }
+                    const tIn = Math.min(1, (champT - ROLL_AT) / 16)
+                    const ease = 1 - Math.pow(1 - tIn, 3) // the card rises into place
+                    // the title clamps to the canvas width — 15 chars of Arial
+                    // Black overflow a 390px phone at the height-driven size
+                    ui(Math.min(Math.max(28, H * 0.07), W * 0.078))
+                    hctx.fillStyle = rgba(0x59e0c8, ease)
+                    hctx.fillText('KING OF THE PIT', W / 2, H * (0.4 + 0.06 * (1 - ease)))
+                    ui(Math.max(13, H * 0.026))
+                    hctx.fillStyle = `rgba(255,255,255,${ease.toFixed(2)})`
+                    hctx.fillText(`${wd.name} SURVIVES THE NIGHT`, W / 2, H * 0.5)
+                    ui(Math.max(12, H * 0.024))
+                    hctx.fillStyle = rgba(wd.color.accent, ease)
+                    hctx.fillText(`"${wd.win}"`, W / 2, H * 0.565)
+                    ui(Math.max(10, H * 0.019))
+                    hctx.fillStyle = `rgba(140,145,170,${(ease * 0.9).toFixed(2)})`
+                    hctx.fillText('PRESS ANY KEY', W / 2, H * 0.66)
+                }
             }
             if (scr === 'play' && continueAt > 0) {
                 // #11825 — the CONTINUE card: slams in over the frozen fight
@@ -1436,6 +1496,10 @@ const ViperPitGame = () => {
                     p2Char = LADDER[ladderIdx]
                     startFight(undefined, 'cpu')
                 },
+                // #11872 — the champion payoff beat: t counts frames on the
+                // champion screen, beat is the roll-call rung, stung says the
+                // card fired, winner is the captured fighter id.
+                champ: () => ({ t: champT, beat: champBeat, stung: champStung, winner: champWinner }),
                 // #1637 b30 watchcheck pilot drives these.
                 watching: () => watchingRef.current,
                 probe: () => (gs ? { phase: gs.phase, tick: gs.tick, screen: screenRef.current, x: gs.fighters.map((f) => +f.x.toFixed(2)), hp: gs.fighters.map((f) => Math.round(f.hp)), wins: gs.fighters.map((f) => f.wins), done: gs.phase === 'done' } : null),
