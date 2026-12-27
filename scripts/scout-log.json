@@ -41,9 +41,9 @@
     ]
   },
   "RType": {
-    "last": "2026-12-27T13:23:37.016Z",
-    "found": 0,
-    "note": "scout round 39 (#11875, slot a): played as a player on desktop 1280x720 real keys (attract dwell, ~110 s organic run: PHASE-1 33 s, fork disc 40 s, LEG 2 42 s, PHASE-2 62 s, continue taken by real key, score 25,750 with the wingman carrying) + invincible fixture tour (colony/gear/force/phase1 closed+gaping/phase2/dobk/road/crawlers/duelist) + two clean probes (bomb on a live ship, death law post-respawn) and phone 390x844 trusted CDP touch (rotate card tap-through, FIRE taps + d-pad holds, score 12,550, wingman carry); zero pageerrors on all five pages. found 0: death penalty is shipped and cabinet-exact (post-respawn read: vulcan/spd 0/bits 0/pod gone) and the bomb spends on the press (3->2) - both first reads were driver artifacts (setup-before-start no-ops; mid-cascade sampling). Bit chain + ship-side arm cycle are the look-page law; portrait letterbox the shipped fit class. Six artifacts recorded in the README so round 40 does not re-hunt them.",
+    "last": "2026-12-27T19:08:55.000Z",
+    "found": 1,
+    "note": "scout round 40 (#11993, slot d): played as a player — desktop 1280x720 real keys (attract tick 0->262, 170 s organic run: #7982 teach-curve deaths x3, #2980 dark seat + wing carry + the fare paid at the 113 s loop, 40 k 1UP, LEG 1->2->3->loop, PHASE-1/fork/PHASE-2/Dobkeratops, score 52,200, music bed across three tracks) + phone 390x844/844x390 trusted CDP touch (ROTATE card -> PLAY IN PORTRAIT, tap-to-start, dpad hold + FIRE taps, chips dumped live, BOMB spent, dark seat to LEG 2); zero pageerrors on all four pages. found 1: the stage banners were the last layer over the field — WARNING/loop voices painted their glyphs after every sprite, so a hull in the centre band wore the letters and a FORCE capsule drifted there vanished behind them; measured 35 banner-glyph px per bright sample inside the hull's 16x8 box under the old z-order, 0 after. BUILT same session: the banner rides under the field (after drawBackground, inside the shake translate); rtypecheck law counts the hull box while a strip proves the voice is up, fail-once by hand both ways. Ruled out by play, not filed: opening-pocket deaths (#7982), dark seat/carry/fare/1UP (#2980), portrait letterbox (round 39 artifact 5), static gear row (round 36 driver artifact), high score (HI row live + localStorage).",
     "issues": [
       "#9996",
       "#10002",
@@ -71,7 +71,8 @@
       "#11592",
       "#11635",
       "#11790",
-      "#11875"
+      "#11875",
+      "#11993"
     ]
   },
   "Arkanoid": {
