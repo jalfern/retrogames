@@ -633,12 +633,17 @@ export function drawDMD(ctx, view, pal = PAL) {
     ctx.lineWidth = hot ? 2 : 1.5;
     ctx.strokeRect(x - 4.5, y - 4.5, cols * dot + 9, rows * dot + 9);
     ctx.shadowBlur = 0;
-    // unlit dot grid — the glass is never fully dark; chunkier lit dots vs hairline unlit
+    // unlit dot grid — the glass is never fully dark; chunkier lit dots vs hairline unlit.
+    // #11849: the grid breathes — a slow diagonal wave swells and shrinks each unlit dot
+    // so the glass shimmers faintly instead of sitting flat and dead between messages.
     ctx.fillStyle = hot ? pal.hotGlass : pal.dmdOff;
     const uDot = dot * 0.34;
+    const shim = view.tick * 0.045;
     for (let cx = 0; cx < cols; cx++) {
         for (let ry = 0; ry < rows; ry++) {
-            ctx.fillRect(x + cx * dot + (dot - uDot) / 2, y + ry * dot + (dot - uDot) / 2, uDot, uDot);
+            const w = 0.5 + 0.5 * Math.sin(cx * 0.31 + ry * 0.62 - shim);
+            const s = uDot * (0.72 + 0.56 * w);
+            ctx.fillRect(x + cx * dot + (dot - s) / 2, y + ry * dot + (dot - s) / 2, s, s);
         }
     }
     // #9505: glass depth — a faint vertical sheen (light catch at the top edge,
@@ -650,6 +655,17 @@ export function drawDMD(ctx, view, pal = PAL) {
     sheen.addColorStop(1, 'rgba(0,0,0,0.28)');
     ctx.fillStyle = sheen;
     ctx.fillRect(x, y, cols * dot, rows * dot);
+    // #11849: idle life on the glass — a slow reflection band slides across the
+    // insert like room light catching dark LED glass, so the slab is never a
+    // dead rectangle at a glance. Pure rendering: one gradient, no sim read.
+    const gw = cols * dot;
+    const bandX = x + ((view.tick * 0.55) % (gw + 90)) - 45;
+    const band = ctx.createLinearGradient(bandX - 34, 0, bandX + 34, 0);
+    band.addColorStop(0, 'rgba(255,255,255,0)');
+    band.addColorStop(0.5, 'rgba(255,255,255,0.05)');
+    band.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = band;
+    ctx.fillRect(x, y, gw, rows * dot);
     // content
     const color = hot ? pal.hot : pal.dmd;
     let off, text;
@@ -668,6 +684,34 @@ export function drawDMD(ctx, view, pal = PAL) {
         off = cols - p * (cols + text.length * 6 + 12);
     }
     const up = text.toUpperCase();
+    // #11849: phosphor ghost — at idle the status line also drifts as a faint
+    // soft echo on its own slow clock, so a trace is always moving on the glass
+    // even in the dark ticks where the bright pass has cleared and the next line
+    // has not entered. Alpha stays far under the bright pass: depth, not noise.
+    if (!view.text) {
+        const gSpan = up.length * 6 + cols + 12;
+        const gOff = cols - ((view.tick * 0.5) % gSpan);
+        ctx.save();
+        ctx.globalAlpha = 0.12;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 5;
+        ctx.fillStyle = color;
+        for (let ci = 0; ci < up.length; ci++) {
+            const glyph = FONT[up[ci]] || FONT[' '];
+            const gx0 = Math.round(gOff) + ci * 6;
+            if (gx0 + 5 < 0 || gx0 >= cols) continue;
+            for (let c = 0; c < 5; c++) {
+                const colv = glyph[c];
+                if (!colv) continue;
+                const px = gx0 + c;
+                if (px < 0 || px >= cols) continue;
+                for (let r = 0; r < rows; r++) {
+                    if (colv & (1 << r)) ctx.fillRect(x + px * dot, y + r * dot, dot * 0.92, dot * 0.92);
+                }
+            }
+        }
+        ctx.restore();
+    }
     // hot messages pulse while they hold — alive, not a static banner
     if (hot) ctx.globalAlpha = 0.72 + 0.28 * Math.sin(view.t / 3);
     ctx.shadowColor = color; ctx.shadowBlur = (hot ? 10 : 6) + heat * 8;
