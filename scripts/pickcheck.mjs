@@ -2195,14 +2195,24 @@ if (!NODE_ONLY) {
         // #11970 the phone leg: at a real phone viewport the A face says the
         // game's own verb — the registry declares aLabel GRAB and the face
         // paints it; faceLayout's FIRE default is no longer what a player reads.
+        // The pad hides on trusted keydown and shows on touchstart (Step 5's
+        // feel law), so the leg clocks in on a real key — the START leg above
+        // already proves that path — then a real tap, exactly what a player's
+        // finger does, brings the pad back and the face is read painted.
         const phone = await openGame(browser, { url: `${BASE}/pick-rush`, hook: '__pickrushTest', viewport: { width: 390, height: 844 }, touch: true })
         phone.on('pageerror', () => { pageErrors++ })
         await phone.waitForFunction(() => window.__pickrushTest.state().tick > 30, null, { timeout: 15000 })
         await phone.keyboard.press('Space') // clock in on a real key (the pad answers touch too)
-        await phone.waitForTimeout(300)
-        const faces = await phone.evaluate(() => [...document.querySelectorAll('[data-vc="a"]')].map((el) => (el.querySelector('span') || el).textContent.trim()))
+        await phone.touchscreen.tap(195, 420) // a finger: touchstart re-shows the pad
+        await phone.waitForTimeout(400)
+        const faces = await phone.evaluate(() => ({
+            mode: window.__pickrushTest.state().mode,
+            // the div's own text: the AGlyph is an svg (no text), the label
+            // span carries aLabelLive — both pad branches read the same law
+            texts: [...document.querySelectorAll('[data-vc="a"]')].map((el) => el.textContent.trim()),
+        }))
         rep.check('FACE-LIVE: the phone pad A face reads GRAB — the game verb, not FIRE',
-            faces.length > 0 && faces.every((t) => t === 'GRAB'), JSON.stringify(faces))
+            faces.mode === 'play' && faces.texts.length > 0 && faces.texts.every((t) => t === 'GRAB'), JSON.stringify(faces))
         await phone.close()
 
         rep.check('ZERO page errors', pageErrors === 0, String(pageErrors))
