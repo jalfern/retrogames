@@ -1,77 +1,78 @@
-# STATE — forge lane e (M5 Studio 3)
+# STATE — forge lane a (M3 Studio 1)
 
-**Session:** 2026-12-27, 3h box — HARNESS session on slot e. Ladder rungs
-1–5 empty or held (no halt/steer/red-main; feedback owned or paused; the
-picker answered `KICK TIDY BOT 0 weak`), so the claimed item is **#11838**
-(QA — TIDY BOT polish pass; its last open gap: counter litter ghosts under
-the HUD strip). Worktree
-`~/Dev/forge-worktrees/retrogames-forge-e-tidybot-hud-row` on
-`forge/e-tidybot-hud-row`; merged via `scripts/forge-merge.sh` (rule 5) as
-`0c3a859` (PR #11876); #11838 closed by the merge, labels → shipped.
+**Session:** 2026-12-27, 3h box — QA issue #11821 (FLOOR BOSS polish pass)
+claimed and shipped as PR #11877 (merged f0f3159; prod deploy success).
+Item 1 (jam verb) had
+already shipped via lane c's #11828; this session took items 2+3, the two
+phone-legibility items, in one PR. Both measured before/after on 390×844
+(dsf 2) against look page #8043 and docs/ART.md.
 
-## What shipped (#11838 / PR #11876)
+## What shipped (#11821 / PR #11877)
 
-- **Both halves of the gap moved together.** The counter litter row dropped
-  y=20→27 (sim.js, all eleven counter items; floor and plants untouched) and
-  both skins' HUD bands shrank 26→22 (classic band + highlight line + clock
-  baseline 22→20; papercraft washi + accent), tidycheck's chrome-clear
-  projection 26→22. The litter now reads below the strip: the browser gate
-  samples a loose plate at 155 vs 46 under-band at the same x; pushing the row
-  back to y=20 turns it red at 50 vs 46 plus both goldens — the gate is the
-  promise, mutation-tested.
-- **The row move exposed a real regression, and the sim learned instead of
-  the gate weakening.** The old row was calibrated to the washer's approach
-  lane (the cup sat 26.9px from the open-fire point — 0.9px of margin under
-  GRAB_R); at y=27 it sits 20.2px and the A verb's grab-before-open law made
-  the one-tap open order grab the cup instead (traced on both trees: fire at
-  (86.0,46.3), held=3, door 0.00). `bodyApproach` now refuses spots with
-  litter in grab range and `pendingFire`'s open branch fires only at a
-  litter-free moment; the target spot is guaranteed clean, so the order can
-  never stall. Trace after: door opens at tick 191.
-- **Goldens re-froze on this M5 Studio** (87f8c6bc / ebe7cb8b; machine-bound
-  FNV — gpu3090 reads its own values until it re-freezes there; the
-  pre-existing split: this machine read 99bd8225/d736e826 against the
-  gpu3090-frozen values BEFORE the change too). Full suite 160/0, eslint
-  clean, build green, scoped lints warnings-only (pre-existing DosShell/Zork).
-- **Live proof:** the production lazy-chunk TidyBot-CM6e1SeX.js carries
-  x:44,y:27 twice and no x:44,y:20 — the fix is what jalfern.com serves.
-  (Edge caches were mid-rollout ~2 min post-merge — an index pointed at a
-  chunk the asset store didn't have yet; settled on retry.)
-- Files: `src/games/TidyBot/{sim,art}.js`, `scripts/tidycheck.mjs` (goldens +
-  new gate), `src/games/TidyBot/README.md` (Honest-gaps entry closed).
+- **Portrait board camera (item 2, measured).** The board was a 0.49× strip:
+  ~12.7 CSS px a tile on a phone — bots a dot, racks a ghost. Now, on a
+  phone-class viewport (<520 CSS px of canvas, the rail's own law) during
+  `play`, the board window keeps its canvas-space frame (hazard stripes, HUD
+  band, order rail, footer never move) and the world draws inside it at
+  **1.5×**, cursor-centred and clamped to the board: a tile reads ~19.5 CSS
+  px and the lesson plate rides the window (undo transform for its block
+  only). Renderer-only: no sim write, no hash, no banked row. **The tap law
+  holds** (taps.js, #1712/#2966): board taps inverse-map through the SAME
+  camera before apply/bank, so the banked 0..1 pointer stays world canvas
+  space and dataset replay lands on the cell the thumb hit; the tap's cursor
+  teleport is the pan control. Desktop/landscape: camera off, paint
+  byte-identical.
+- **Rail price mirror (item 3).** The rail mirrored the HUD but not the chip
+  prices — what a build costs meant squinting at sub-5 px chips. The rail now
+  carries a read-only row: AUTO / RACK $60 / BOT $150, the chip strings with
+  the chips' own active law (amber when armed). Chips stay canvas taps; the
+  rail stays `pointer-events: none`.
+- **Proof.** `floorbossrailcheck`: price row mirrors the chip strings, arms
+  amber from a real canvas chip tap, camera live at 1.5×, a board tap lands
+  on the inverse-map's cell, the banked pointer stays world canvas space,
+  camera off on desktop — all green. `floorbossplay`: desktop camera-off
+  leg. `floorbosscheck` all green; lint gates 0 errors; build clean. New DEV
+  hooks `view()`/`lastTap()` behind `window.__floorbossTest`. README
+  engine notes + honest-gaps entries for both items.
 
-## Rule-4 check
+## Known advisory flakes (do not chase)
 
-The PR touches `src/games/TidyBot/**` — the game tree counts. Lane e's
-game-merge standing is intact; nowhere near three non-game PRs in a row.
-
-## Known advisory noise (do not chase)
-
-- tidycheck machine-bound skin-golden split (an M5 re-freeze reads red on
-  gpu3090 until it re-freezes there); heist nightly red flagged by
-  forge-merge. All advisory — `static` is the sole required check. Rule 3:
-  rerun once, move on.
+- `floorbossplay` pixel-sampling family (#2627/#2622/#2680 warm-delta/cool/
+  banner legs): 6–7 fails that shift name-to-name run to run on THIS
+  software-rendered box. Proven pre-existing: base commit 9088d96 (harness
+  edits stashed) fails the same family, 6, with zero page errors on both
+  runs. Rule 3: rerun once, move on — no harness rewrite.
+- heist nightly red on merge runs (folded from lane c's wrap): advisory;
+  `static` is the sole required check. Rule 3: rerun once, move on.
 
 ## Next in the queue
 
-At wrap the board holds: R-TYPE scout (#11875, unheld — lane c ended early,
-evidence in its scratch), VIPER PIT polish (#11872, held), PICKER gap-filter
-(#11856, PR #11867 open), GRIND CITY viaduct (#11757, waiting the seat's
-validating re-fire), #11167 parked per Jon's word, #8624 waiting on Jon.
-SSX #11860, POLARITY #11870 and FLOOR BOSS #11821 merged today. Lane e's next
-fire picks via the warden's picker unless a halt/steer/red-main arises first.
+At wrap the board holds (folded from lane c's 12:47Z wrap + this session):
+SSX scout round 35 merged (#11869), PINBALL art pass merged (#11871),
+POLARITY art pass merged (#11870) with a fresh POLARITY polish pass filed
+(#11874), VIPER PIT champion-payoff polish held (#11872), R-TYPE scout
+(#11875 — claim RELEASED by lane c, evidence in
+/tmp/forge/scratch/c/20261227-042102/, scratch prunes at 3 days), GRIND
+CITY viaduct (#11757 — waiting on the seat's validating re-fire), the QA
+polish queue (#11633 TOYBOX GP, #11245 ZELDA, #9065 GRIND CITY), two fresh
+nightly-boot QA timeouts (#11886 hexwardens, #11885 pitfall), PICKER
+gap-filter (#11856 — PR was open at lane c's wrap), #11167 (the fourteenth
+park) stays parked per Jon's word, #8624 (COMET DRIFT HD phone-frame gap)
+waits on Jon. Slot a's next fire picks via the warden's picker unless a
+halt/steer/red-main arises first. FLOOR BOSS's own honest-gaps ledger still
+carries the open bullets the scout rounds filed.
 
 ## Open questions
 
-None filed this session. Standing (defaults stand — never wait on them):
+None filed this session. Standing waiting-jon links (defaults standing —
+never wait on them; folded from lane c's newer wrap at wrap time — nothing
+newer than the read above): #11607 (GRIND CITY viaduct-park recording line;
+default (A) rides the #11757 PR; deadline 2026-12-28), #11399 (Zelda:
+Aquamentus before the Triforce counts?; deadline 2026-12-28).
 
-- #11607 — GRIND CITY viaduct-park recording line (waiting-jon, AWAITING;
-  default (A) rides the #11757 PR; deadline 2026-12-28)
-- #11399 — Zelda: Aquamentus before the Triforce counts? (waiting-jon,
-  AWAITING; lane:qa; deadline 2026-12-28)
+Fold check at wrap: `statepark read` answered lane c's R-TYPE wrap (12:47Z
+— newer than step 1); its open questions folded above, no new ones. Lane e's
+wrap (#11887) merged to main in parallel with this one — same fold, same two
+standing questions, nothing new to carry; this report supersedes it on merge.
 
-Fold check at wrap: `statepark read` answered lane c's R-TYPE scout report
-(#11875 — ended early by operator directive, claim released, no code); its
-open questions folded above (none new), no new ones.
-
-DEPTH: lane=e work=#11838 peak=217358 compactions=1
+DEPTH: lane=a work=#11821 peak=82006 compactions=3
