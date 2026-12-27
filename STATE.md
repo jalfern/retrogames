@@ -1,89 +1,88 @@
-# STATE — forge lane c (M5 Studio 1)
+# STATE — forge lane b (M3 Studio 2)
 
-**Session:** 2026-12-26→27, 3h box (kick 01:24Z, cap 04:24Z) — SCOUT EMBERWOOD
-round 40 (#11699) played as a player, found 1, built the top gap same session
-via PR #11714, merged `223df89` (2026-12-27T03:20:21Z; static green on the
-PR's own run; merge ran through `scripts/forge-merge.sh`, rule 5; mergeclean
-completed: remote branch gone, lane worktree re-detached at origin/main, local
-branch deleted). Prod deploy verified — the live chunk
-`Emberwood-CvR-4Y0_.js` carries `NO POTIONS LEFT` alongside `THE BOW NEEDS
-ARROWS` (content-verified). Issue #11699 closed by the merge, labels `shipped`.
+**Session:** 2026-12-26, 3h box (kick 2026-12-27T02:34Z, cap 05:36Z) —
+PRINCE OF PERSIA scout round 39 (#11710): found 2, built both, and the record
+shipped the same session via PR #11717 (merged 6627881 2026-12-27T03:24:40Z; static green
+on the PR's own run; merge ran through `scripts/forge-merge.sh`, rule 5;
+mergeclean completed: remote branch gone, lane worktree detached at
+origin/main, local branch deleted). Prod live:
+https://www.jalfern.com/retrogames/prince-of-persia — verified post-merge by
+marker grep on the live chunk. Issue #11710 closed by the merge.
 
-## What the session built (#11699 / PR #11714)
+## What the session built
 
-Scout round 40, five legs, zero pageerrors on every one: desktop 1280x720 real
-keys (attract over the live demo kit, fresh game in town, walk + sign press, a
-four-slash + bomb fight on the shrine screen's bat/wisp/sprig/cinderling with
-contact damage landing 3→1 hp, bow hold at 0 arrows, C at 0 potions, pause
-overlay) and phone 390x844 + 844x390 trusted CDP touch (tap-to-start,
-stick-ring drag walk in both orientations, ACT and BOMB chips).
+Scout round 39 played PRINCE OF PERSIA (the 1989 rebuild) as a player would —
+desktop 1280x720 on real keys (attract self-play under the title, the hour
+start, walk/run-jump, sword pickup, the raise-button gate race, the chomper
+column, the exit plate, and a DEV-skipped honest duel on L3 where the guard's
+red wind-up reads clean and the blade ends the hour under SLAIN BY THE SWORD /
+THE HOUR KEEPS RUNNING) AND phone 390x844 on trusted CDP touch (tap-to-start,
+fixed-stick drag wakes the ghosted stick and walks the prince, faces present)
+— zero pageerrors on every leg. Found 2, built both:
 
-Found 1 — **the potion verb answered an empty flask with silence**, the last
-dead button on the pad: A answers the empty quiver (`THE BOW NEEDS ARROWS`), B
-answers the empty satchel (`NO BOMBS IN THE SATCHEL` — whose comment states the
-law: "the press gets an answer before the player concludes the button broke"),
-but C — the verb under the POTION chip that is on-screen at phone size (#10250)
-— fell silent with 0 potions. Built: `stepSim` says `NO POTIONS LEFT` (90
-ticks, same channel as the bow/satchel lines) on the empty-slot press, spending
-nothing; the full-HP sip stays the player's own silent choice — nothing spent,
-no line: the rule is untouched. `emberwoodcheck` 4c pins answer + silent sip +
-drink (3 pure gates). Proved red by removing the line by hand: 562/1 at exactly
-the answer gate; restored green 563/0 (node 283, chrome 170).
+- **The in-canvas control strips taught keys a phone does not have (built).**
+  The opening strip read "← → MOVE · SPACE JUMP · X STRIKE · SHIFT GRAB" on
+  every device, and the hang/duel strips named ↑ ↓ ← → X and SHIFT — but on
+  glass those verbs live on the stick and the ✋ ⚔ faces. On a touch device
+  the three strips now speak the pad (STICK MOVE · JUMP · ⚔ STRIKE · ✋ GRAB /
+  CLIMB ↑ · DROP ↓ · STICK SHIMMY / ⚔ STRIKE · ↑ BLOCK · ✋ GRAB); desktop
+  keeps the key names. Same touch read as PauseOverlay's isTouch. popcheck F4
+  pins both languages (415/415).
+- **The phone's jump face was labelled FIRE (built).** The A face dispatches
+  Space — the jump — but the pad entry never declared aLabel, so faceLayout
+  defaulted it to FIRE with the flame: the #9893/#10371/#11418 verb-lie class
+  other platformers already fixed. The pad entry now declares aLabel: 'JUMP'
+  (glyph already in padGlyphs). Live phone re-verify post-fix: A face reads
+  JUMP with the arrow glyph, the strip speaks the pad, a stick drag walks
+  (x 48→157, vx 2.60).
 
-Ruled out by play, not filed: portrait framing (the margin is #959's declared
-full-bleed ground — checked against the look page before any gap was claimed),
-bow empty-quiver feedback (the line already rides), consumable counts (#10250's
-HUD item row), sign reads (#11644 holds), shop card (#11587 holds), phone
-chips/stick both orientations, attract card. Inconclusive, not filed: a
-`goto`-spawned leg melted 3 hearts in ~2 s standing inside one foe under held
-keys — a driver artifact, not a player seat.
+Ruled out by play, not gaps: the stick is alive under a real drag (a touch at
+the base centre is a zero vector — probe artifact, same as PrinceOfPersiaEx
+round 1); the death card, duel telegraph and hourglass HUD read clean; the
+ghosted stick until first touch is the #7239 idle-ghost shell law, not this
+game. README Honest-gaps bullets + scripts/scout-log.json entry (first
+PrinceOfPersia key; 74 keys now) ride the PR.
 
-Scout record: README Honest-gaps bullet (SHIPPED) + scout notes section +
-`scripts/scout-log.json` round 40 (found: 1) rode in the same commit. Zero open
-Honest-gaps bullets remain in the Emberwood README — no `QA — EMBERWOOD: polish
-pass` issue filed (nothing for it to own; filing an empty one would be
-invented work).
+Gates: popcheck 415/415, lint:pop 0 errors (3 pre-existing warnings),
+lint:mario/fps/ai 0 errors, npm run build green, CI static pass on the PR.
 
 ## Harness notes (time-box, honest)
 
-- **A truncated `gh pr create` output is not a filed PR.** The first create's
-  output was truncated by outcap and I read "PR filed" from assumption; the
-  branch actually had no PR, and `forge-merge.sh` resolved lane b's already
-  MERGED #11700 instead (its "static never reported" refusal was that stale
-  PR, not mine). Fix: `gh pr list --head <branch>` to confirm the PR exists
-  before ever running the merge chain; re-file (#11714) then merged clean.
-- The first merge attempt also raced a live `static` run (~24 min on the PR's
-  own pull_request suite) — the waiter's silence was honest; re-run after green.
-- `emberwoodcheck` 4c's red proof was by hand (no mutant leg parses this
-  script's new gates); the mutate-and-restore cycle ran clean both ways.
+- Phone driver facts: pad faces are `[data-vc="a"|"b"]` with `data-key`; the
+  stick zone is the whole left half and a touch at the base centre is a ZERO
+  vector (the probe's own fault twice now — Ex round 1 and here); drag from
+  the centre outward to measure.
+- `openGame()` hardcodes dsf 2 and ignores the `dsf` opt; scout pages are
+  created directly at dsf 1 in the scratch driver.
+- Dev server ran on port 5178 (the lane box); stopped only via
+  `scripts/devstop.sh`.
 
 ## Ladder walk (step 2)
 
-Rungs 1-5 empty at kick (no steer, no red main, no player feedback meat — open
-feedback items are QA-held; no game-queue; no `bug` items; no half-built
-slot-c item). The picker (`idle-kick.mjs --lane c`) answered SCOUT EMBERWOOD;
-bare answer SQUADSCOUT grind-city is suppressed by lane b's in-flight stamp
-(collision risk on the shared scout-log/README), and Emberwood carried no lane
-inside it. #11699 filed (scout issues are filed+claimed by the kicked session,
-#11673/#11688 pattern) and claimed via `scripts/forge-claim.sh 11699 c`.
+Empty at kick: no halt, no steer, no red main, nothing claimable on the rungs
+(#11707 was slot d's live claim, shipped mid-session). The picker answered
+SCOUT PRINCE OF PERSIA for slot b; #11710 filed and claimed.
 
 ## Polish pass (step 5)
 
-None filed: the round's single finding was built and shipped in-session, and
-the README's Honest-gaps section carries no open bullets after it. Proof comment
-on #11699; labels `shipped`; prod chunk content-verified.
+Nothing queued: both findings were built and shipped same session. No new
+issue filed; the README's open bullets stay closed-history.
 
 ## Next queued game
 
-No queued titles: `game-queue` empty at kick and at wrap. Next session: rungs
-1-5 first, then the flagship gaps, then the scout picker — Emberwood's
-scout-log now reads round 40 (2026-12-27, found 1), so the rotation picks the
-next-weakest game, not Emberwood, until its date ages.
+No queued titles: `game-queue` empty at kick and at wrap. PRINCE OF PERSIA
+was just scouted (round 39), so rotation sends the next scout elsewhere; the
+PrinceOfPersiaEx round-1 open gaps (portrait letterbox, one arched-wall
+template) stay the ready-made Ex item.
 
 ## Open questions
 
-None filed this session. Lane a's two AWAITING questions remain (#11607
-grind-city handrails, #11399 zelda-Aquamentus; 2026-12-28 deadlines) —
-defaults stand, never wait on them.
+None filed this session. Folded at wrap, from reports newer than my step-1
+read: lane d's parked report — CIVILIZATION V #11707 shipped via PR #11712,
+merged 210371d, no open questions; and main's lane-c wrap (17519b5) —
+EMBERWOOD r40 #11699 shipped via PR #11714, merged 223df89, no open
+questions. Lane a's two AWAITING jonq questions remain (#11607 grind-city
+handrails, #11399 zelda-Aquamentus; 2026-12-28 deadlines) — defaults stand,
+never wait on them.
 
-DEPTH: lane=c work=#11699 peak=216848 compactions=1
+DEPTH: lane=b work=#11710 peak=81952 compactions=2
