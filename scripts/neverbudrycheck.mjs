@@ -997,6 +997,45 @@ ok(weakestStage({ games: [
         && prGaps.some((g) => /\*\*OPEN\*\*/.test(g)),
         '#11963: on the real PickRush README the closure record is gone AND the honest OPEN gaps survive — the picker lands on real work (the first **OPEN** bullet, index 0 after the decline), not shipped history')
 }
+// ---- #12139: the FOUND-AND-BUILT heading declaration — the nineteenth shape ----
+// DoubleDragon's Round 43 scout record (2026-12-27, scout #12029, slot c,
+// SOUND lens) heads its bullet `**Round 43 (…) — one real gap found and
+// built: the blue seat's death cry. Found: 1.**` — the heading declares its
+// find was BUILT and the colon clause names it. Every BUILT law demands a
+// `#\d+` anchor the idiom never writes (no paren, no "built from"), and the
+// found-count law (#10666) is bounded to the literal 0 (#9966's measured
+// law: a nonzero count is never a receipt) — but the nonzero `Found: 1.`
+// here completes a declaration that already says the find was built, which
+// is shipped history by the section's own title ("the whole commission
+// shipped; what's still short"). The receipt parsed as gap 0 and idle-kick
+// answered `KICK DOUBLE DRAGON 0` (observed 2026-12-28 ~05:55Z; the warden's
+// tick read the same phantom into the session prompts — the third slot-c
+// misfire after #10136/#10449, and the next kicked lane would have filed
+// POLISH against completed work). The law is HEADING-SCOPED on purpose: the
+// bold heading is the record's declaration, and `found and built` inside it
+// is build-report vocabulary; the same phrase in a bullet's PROSE merely
+// mentions a past build and stays a gap (an anywhere-scoped law would
+// phantom-reject exactly that bullet — the #10509 lead-scoping precedent).
+// Repo-wide sweep measured the blast radius at exactly the one phantom
+// (Round 29's twin idiom was already declined by the #10876 session-phrase
+// law).
+{
+    ok(parseGaps('## Honest gaps\n- **Round 43 (2026-12-27, scout #12029, slot c, played as a player, SOUND lens) — one real gap found and built: the blue seat\'s death cry. Found: 1.** The sound surface was audited against the events the sim pushes; the orphan `die` key never fired, so every Billy death was a pad rumble with no sound.\n').length === 0,
+        '#12139: the found-and-built heading declaration declines — the shipped Round 43 receipt must not phantom-kick `KICK DOUBLE DRAGON 0`')
+    ok(parseGaps('## Honest gaps\n- **The red seat\'s death cry is still owed.** Round 43 found and built the blue seat\'s, but the same orphan-key audit never walked the red seat — the gap stands.\n').length === 1,
+        '#12139 boundary: `found and built` in a bullet\'s PROSE merely mentions a past build — the open gap survives; a whole-bullet law would phantom-reject exactly this bullet')
+    ok(parseGaps('## Honest gaps\n- Round 44 found and built the cry, and the record stands as history — written without a bold heading.\n').length === 1,
+        '#12139 boundary: the law is bold-heading-scoped — the same phrase with NO heading declaration is fail-open (a non-bold record is a new shape, never a blanket decline)')
+    ok(parseGaps('## Honest gaps\n- **The crest scan on the plateau lip is still owed.** No pass has walked it on real keys.\n').length === 1,
+        '#12139 boundary: a real open gap survives — the new clause removes phantoms and nothing else')
+}
+{
+    // The phantom on the real README. The pin asserts the phantom's ABSENCE,
+    // not a gap count — the honest list moves as rounds ship, but a declined
+    // phantom must never re-enter.
+    ok(!parseGaps(read('src/games/DoubleDragon/README.md')).some((g) => /found and built/i.test(g)),
+        '#12139: DoubleDragon\'s Round 43 build receipt declines on the real README — the phantom `KICK DOUBLE DRAGON 0` can never re-enter')
+}
 
 // ------------------------------------------------------ jonq pure fixtures ----
 // #8424: ask now carries a plain title and a one-sentence recommendation, so

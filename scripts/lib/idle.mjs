@@ -55,6 +55,12 @@ const norm = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim()
 // release a held game.
 const fold = (s) => norm(s).replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim()
 
+// #12139: the bold-heading extractor — a bullet's declaration block, the
+// leading `**…**`. '' when the bullet does not lead with one, so a
+// heading-scoped law never fires on an undeclared bullet (fail-open, the
+// #961 spirit: a record that does not declare names nothing).
+const boldHeading = (g) => (String(g).match(/^\*{2}([\s\S]*?)\*{2}/) || ['', ''])[1]
+
 // Parse a game README's "## Honest gaps" section into ordered gap strings.
 // Top-level "- " bullets are gaps; indented continuation lines and sub-bullets
 // belong to the gap they follow ("oldest" = first in README order).
@@ -423,7 +429,36 @@ export function parseGaps(md) {
         // position law (whole-bullet, past head windows) is exactly the law
         // that must see it: the record sat at char ~1825, the same deep-record
         // shape #11856 was filed for. The bare word "chase" never declines.
-        && !/\bdo not re-(?:file|claim|chase)\b/i.test(g))
+        && !/\bdo not re-(?:file|claim|chase)\b/i.test(g)
+        // #12139: the FOUND-AND-BUILT heading declaration — the receipt
+        // family's nineteenth shape. DoubleDragon's Round 43 scout record
+        // (2026-12-27, scout #12029, slot c, SOUND lens) heads its bullet
+        // `**Round 43 (…) — one real gap found and built: the blue seat's
+        // death cry. Found: 1.**` — the heading declares its find was BUILT
+        // and the colon clause names it. Every BUILT law demands a `#\d+`
+        // anchor the idiom never writes (no paren, no "built from"), and the
+        // found-count law (#10666) is bounded to the literal 0 (#9966's
+        // measured law: a nonzero count is never a receipt) — but the nonzero
+        // `Found: 1.` here completes a declaration that already says the find
+        // was built, which is shipped history by the section's own title ("the
+        // whole commission shipped; what's still short"). The receipt parsed
+        // as gap 0 and idle-kick answered `KICK DOUBLE DRAGON 0` (observed
+        // 2026-12-28 ~05:55Z; the warden's tick read the same phantom into
+        // the session prompts — the third slot-c misfire after #10136/#10449,
+        // and the next kicked lane would have filed POLISH against completed
+        // work). THE LAW IS HEADING-SCOPED ON PURPOSE: the bold heading is
+        // the record's declaration and `found and built` inside it is
+        // build-report vocabulary; the same phrase in a bullet's PROSE merely
+        // mentions a past build and stays a gap (an anywhere-scoped law would
+        // phantom-reject exactly that bullet — the #10509 lead-scoping
+        // precedent), and a bullet with NO bold heading is fail-open (a
+        // non-bold record is a new shape, never a blanket decline). The #961
+        // anchor law's purpose is served by the declaration itself: the colon
+        // clause NAMES the built item, so the receipt cannot decline work it
+        // does not name. Repo-wide sweep measured the blast radius at exactly
+        // the one phantom (Round 29's twin idiom was already declined by the
+        // #10876 session-phrase law).
+        && !/\bfound and built\b/i.test(boldHeading(g)))
 }
 
 // The #9710 sweep's claim law (gapclosurecheck consumes it here so the picker
