@@ -74,7 +74,7 @@ export function snapshotGame(gs) {
         tick: gs.tick, done: gs.done, win: gs.win, lapsDone: gs.lapsDone,
         timeMs: gs.timeMs, lastLapMs: gs.lastLapMs,
         splits: gs.splits, controlMs: gs.controlMs, vis: gs.vis,
-        car: { s: c.s, lat: c.lat, v: c.v, align: c.align, off: c.off, prevS: c.prevS },
+        car: { s: c.s, lat: c.lat, v: c.v, align: c.align, off: c.off, offFor: c.offFor || 0, prevS: c.prevS },
         co: {
             kind: gs.co.kind, nextIdx: gs.co.nextIdx, called: gs.co.called,
             prevPad: gs.co.prevPad, lastCall: gs.co.lastCall, lap: gs.co.lap,

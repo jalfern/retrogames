@@ -143,7 +143,9 @@ The drawer **refuses to close** when the crate sits on the rail track
 - stick/analog or arrows/dpad: x lateral, y depth; **hold B/Shift** → y lifts.
 - A/Space: grab / release / latch handles.
 - Tap (raycast → `sim.tap(id, point)`): prop = pick; drawer/door = open;
-  point-while-holding = carry and drop there.
+  point-while-holding = carry and drop there. Tap-only ceiling is 300/400:
+  shutting the drawer or the door stays a pad action by design (A latches,
+  B/Shift lifts), so the last two goals are never tap-reachable.
 
 ## Verify commands
 - `npm run robokitcheck` — nineteen gates, all green: determinism (seed+pads =
@@ -253,6 +255,15 @@ The drawer **refuses to close** when the crate sits on the rail track
    opens — trajectories stay bit-identical), it drives local Y back toward
    world up on a knock. Every hammer tier (±0.8 N·s) now recovers and settles
    home (measured err 0.004, yoke upright); gate 16 asserts both directions.
+4. Wrist-cam on phones: the JOINT TORQUE panel advertises `C=WRIST-CAM` and
+   KeyC toggles the inset on desktop, but the inset defaults ON, a phone has
+   no keyboard — no way to hide it — and neither the registry controls nor the
+   pause card lists C anywhere. Logged, not built (a phone toggle is a
+   pad-design task; the legend row itself is truthful on desktop).
+5. Phone 390×844: the ASSEMBLY manifest strip (bottom, intentional #8817)
+   sits under the pad — the LIFT/GRIP face circles cover its rows and the
+   PAD·STICK chip covers its header line. Logged, not built (layout/chrome
+   task; the strip is not the gap, the overlap is).
 
 ## Stage 4a knock-recovery tail (#1570, slot a)
 Root cause of the basin-flip finding: cannon-es hinges carry no joint limits,
@@ -313,4 +324,39 @@ Observation, not fixed here: the WATCH autopilot (gate-6 proven on seeds
 1..12) can stall on unproven random seeds — a run on a `Date.now()` seed sat
 at score 0 through tick 2746 with the base straining. Seeding (`?seed=`)
 covers the harness; a seed-robust route is a sim-kit task, not a HUD one.
+
+## Tap-to-point, rebuilt (scout r2, #12059, slot b)
+The scout's first player pass found tap input completely dead: a tap queued a
+macro whose legs the runner consumed in the wrong order, so the arm drove the
+wrong step and never closed the gripper on anything. Root-cause fixes, all in
+`index.js` / `arm.js`:
+- `runQueue` is FIFO, and `tap()` clears a stale queue and releases a stale
+  latch before queueing — a second tap never stacks on a dead macro.
+- `lower` pops on hand depth and freezes the pose (`arm.holdHere()`); `drop`
+  presses when `arm.held || arm.lock`; a failed `latch` aborts the macro
+  instead of carrying on with an open gripper.
+- The grab macro is approach (GRAB_Y 1.15) → lower to `b.y + 0.09` → press A
+  at the OPEN gap → **lift** to `b.y + 0.21`; a prop tap while carrying is
+  drop-over-prop; place routing takes the cabinet door in three legs.
+- Carry-leg lift window: the altitude branch pops only for the first 88 ticks
+  of a carry leg, then `target.y` freezes at the cap while xz travels — the
+  hoisted crate clears the bench edge on every seed (was: budget-pop stalls
+  at the tray on seeds 0/8).
+- **Idle weld-shed**: after a grab pop the hand sags under payload and the
+  pop pose leaves the crate bottom touching the bench; the sag transient
+  presses it in and `devS` crosses `SLIP_GRIND` at ~31 ticks — a silent
+  half-second fuse that drops the prop if the player pauses before tapping
+  place. The new `lift` step kind (mirror of `lower`) ends the grab macro so
+  the prop clears the bench before the next tap; 300 ticks idle holds
+  (devS 0.0027 flat).
+- Registry: the phone A face read FIRE (faceLayout's default label) while the
+  game has no fire verb — #12067 landed the fix concurrently the same day
+  (`aLabel: 'GRAB'`; buttons[0] is the B slot — the #9893/#10371/#11418
+  family). This PR rides the merged fix; no registry diff.
+Proof: the tap-only route (open drawer → grab crate → place → open door →
+grab can → place) scores 4/6 goals — drawerOpen, crateIn, doorOpen, canIn;
+the shut goals stay pad-only by design — on 12/12 node seeds, 60/60
+tap-phase combos and a 300-tick idle weld-hold; two clean browser runs
+(score 300, tick ~2600/4200, zero pageerrors); the WATCH autopilot still
+wins 400/400 (tick 2695 on seed 7).
 

@@ -345,6 +345,7 @@ export default function RallyCoDriver() {
             banner.until = 0
             crestArmed = true
             offWas = false
+            offCall.t = -999
             overAt.t = 0
             coQueue.length = 0
             netMod.a = false
@@ -606,6 +607,7 @@ export default function RallyCoDriver() {
         let last = performance.now()
         let acc = 0
         let offWas = false
+        const offCall = { t: -999 } // co-driver call on the excursion edge (#11980)
 
         const simStep = () => {
             if (pausedRef.current) return
@@ -644,8 +646,16 @@ export default function RallyCoDriver() {
             if (!g.car.off && g.car.v > 2.4 && Math.abs(g.car.align) > 0.5 && g.tick % 4 === 0) {
                 audioController.playNoise(0.06, 0.016)
             }
-            if (g.car.off && !offWas) audioController.playNoise(0.12, 0.03)
+            if (g.car.off && !offWas) {
+                audioController.playNoise(0.12, 0.03)
+                // the co-driver names the excursion (#11980): silent gravel
+                // taught nobody — one call per 5 s window, never spammy
+                if (g.tick - offCall.t > 300) { offCall.t = g.tick; say('OFF THE ROAD — BRING IT BACK') }
+            }
             offWas = g.car.off
+            // gravel rattle while off: the shoulder is not asphalt, and the
+            // rattle is the sound of the speed bleeding away
+            if (g.car.off && g.car.v > 0.6 && g.tick % 7 === 0) audioController.playNoise(0.05, 0.014)
             // rain: a soft near-continuous hiss under the engine (preset #1407)
             if (g.weather === 'rain' && g.tick % 18 === 0) audioController.playNoise(0.15, 0.016)
             if (net.active) {
@@ -1634,6 +1644,25 @@ export default function RallyCoDriver() {
                 ctx.fillText(banner.sub, W / 2, 82)
                 ctx.textAlign = 'right'
             }
+            // off-track callout (#11980 gap 2): the gravel used to stay
+            // silent until the stage report — name the excursion while it
+            // happens, with the streak, so the cost of the drift is visible
+            // in-run (center, under the lap-banner band; existing palette)
+            if (g.car.off) {
+                const flash = (g.tick % 16) < 10
+                ctx.fillStyle = 'rgba(4,7,13,0.78)'
+                ctx.fillRect(W / 2 - 66, 96, 132, 24)
+                ctx.fillStyle = flash ? '#c23b31' : 'rgba(194,59,49,0.5)'
+                ctx.fillRect(W / 2 - 66, 96, 132, 2)
+                ctx.textAlign = 'center'
+                ctx.font = 'bold 11px monospace'
+                ctx.fillStyle = flash ? '#ff5d5d' : '#c23b31'
+                ctx.fillText('OFF-TRACK', W / 2, 106)
+                ctx.font = 'bold 9px monospace'
+                ctx.fillStyle = '#ffd27e'
+                ctx.fillText(`${((g.car.offFor || 0) / 60).toFixed(1)}s · SPEED BLED`, W / 2, 116)
+                ctx.textAlign = 'left'
+            }
             // speed
             ctx.textAlign = 'right'
             ctx.font = 'bold 14px monospace'
@@ -1863,6 +1892,7 @@ export default function RallyCoDriver() {
                 voiceStop()
                 keys.up = keys.down = keys.left = keys.right = keys.a = false
                 offWas = false
+                offCall.t = -999
                 cd.t = 0 // harness starts under the lights already green
                 spray.length = 0
                 banner.until = 0

@@ -192,6 +192,16 @@ console.log('physics:')
     for (let t = 0; t < 60 && g.car.v > OFF_CAP + 0.01; t++) tickSim(g, [{}, {}])
     ok('gravel caps the speed', g.car.v <= OFF_CAP + 0.01, `v=${g.car.v.toFixed(3)}`)
     ok('off-track is reported', g.car.off === true)
+    // the off-track streak (#11980): counts while off, resets on the ribbon,
+    // and the contract state carries it so the shell's callout is provable
+    const g2 = createSim(7, 2)
+    g2.car.lat = 40 // parked on the gravel; v=0 so nothing drifts it home
+    for (let t = 0; t < 10; t++) tickSim(g2, [{}, {}])
+    ok('off-track streak counts the ticks', g2.car.offFor === 10, `offFor=${g2.car.offFor}`)
+    ok('state carries the streak', state(g2).offFor === 10)
+    g2.car.lat = 0
+    tickSim(g2, [{}, {}])
+    ok('streak resets back on the ribbon', g2.car.off === false && g2.car.offFor === 0)
 }
 
 // ---- 5. it can be won ----------------------------------------------------------

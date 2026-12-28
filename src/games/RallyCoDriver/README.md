@@ -81,7 +81,12 @@ graded: called before LATE_WINDOW=45 → correct, inside it → late, never
   counter-steers proportionally to lat (a human keeps the line honest
   without knowing the radius).
 - off the ribbon (|lat| > ROAD_HALF=26): OFF_DRAG=0.965, speed cap
-  OFF_CAP=2.5, every tick counted for the stage report.
+  OFF_CAP=2.5, every tick counted for the stage report. The streak lives
+  on the car (`car.offFor` — ticks since the wheels left the asphalt; it
+  rides the host snapshot and is deliberately absent from `stateHash`, so
+  replays and datasets stay stable), and the shell names it in-run (#11980):
+  a flashing OFF-TRACK box with the streak seconds, one rate-limited
+  co-driver call per excursion, and a gravel rattle under the engine.
 
 ## CPU pair (attract demo, the harness's fair play, the RL seat)
 
@@ -99,9 +104,9 @@ different seed → different state.
 
 ## Harness
 
-- `npm run rallycheck` — pure Node, 152 gates: stage sanity + crest
+- `npm run rallycheck` — pure Node, 220 gates: stage sanity + crest
   honesty, co-driver honesty + ledger, note grammar, determinism,
-  off-track penalty, win gate (every curated stage), the #1365 feel signals
+  off-track penalty + streak, win gate (every curated stage), the #1365 feel signals
   (stepped-RPM gears via `gearOf`, crest `slopeAt` crossings per seed, lap
   splits that sum to the stage time), the #1407 variety signals (the
   weather presets only ever take away — fog ≤ 1, grip ≥ 1; rain flings a
