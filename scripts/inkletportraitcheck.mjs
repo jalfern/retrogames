@@ -112,11 +112,16 @@ await dp.waitForFunction(() => !!window.__game, null, { timeout: 15000 }).catch(
 await dp.waitForTimeout(600)
 await dp.keyboard.press('ArrowRight')
 await dp.waitForTimeout(600)
-const desk = await dp.evaluate(() => ({
-    strips: document.querySelectorAll('[data-furniture]').length,
-    reset: document.querySelectorAll('[data-furniture-reset]').length,
-}))
+const desk = await dp.evaluate(() => {
+    const b = document.querySelector('canvas[data-inklet-stage]').getBoundingClientRect()
+    return {
+        strips: document.querySelectorAll('[data-furniture]').length,
+        reset: document.querySelectorAll('[data-furniture-reset]').length,
+        centered: Math.abs(b.x - (innerWidth - b.width) / 2) <= 1,
+    }
+})
 ok(desk.strips === 0 && desk.reset === 0, 'desktop keeps the canvas HUD — no strips, no slip')
+ok(desk.centered, 'desktop stage stays centered in the viewport (the wrapper did not steal the root\'s centering)')
 await dp.close()
 
 ok(errors.length === 0, `zero page errors (${errors.join(' | ') || 'none'})`)

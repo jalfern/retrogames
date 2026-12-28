@@ -1315,7 +1315,10 @@ const InkletGame = () => {
     return (
         <div className="relative w-full h-full flex flex-col items-center justify-center bg-[#efe6cf] select-none">
             <div className="relative w-full">
-                <div ref={stageRef} className="relative w-full max-w-[960px] aspect-[8/5] shadow-[0_0_44px_rgba(90,70,40,0.25)]" />
+                {/* mx-auto: the wrapper is a block child of the root flex, so the
+                    capped stage needs its own centering (the root's items-center
+                    used to do it when the stage was the flex child itself) */}
+                <div ref={stageRef} className="relative mx-auto w-full max-w-[960px] aspect-[8/5] shadow-[0_0_44px_rgba(90,70,40,0.25)]" />
                 {compact && screen === 'play' && (
                     <>
                         {/* top strip: the page plate + stars, the ink meter, the toast */}
