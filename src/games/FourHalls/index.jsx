@@ -1166,7 +1166,17 @@ const FourHallsGame = () => {
             }
             text(oneUp, 12, VH + 12, 8, '#ff5d5d', 3, 'left')
             text(hi, VW - 12, VH + 11, 7, '#ffd23f', 3, 'right')
-            text(lvlName, (leftEdge + rightEdge) / 2, VH + 12, 7, '#e9f7ff', 3)
+            // #12077: the world-name plate's glow is gone. The 1x native-pixel
+            // capture proved the double-read: the same-colour shadowBlur 3 halo
+            // filled the ~1px monospace gaps with near-white and fused the 7px
+            // name into one smear (rows at glyph luminance, gaps included). The
+            // 7px floor law forbids shrinking; a dim steel seat was tried and is
+            // pixel-identical to no glow at all (the seat is invisible against
+            // the band), so the glow moves to zero and the crisp glyphs sit at
+            // the 7px bold anti-alias floor — the gaps stay dark and the name
+            // reads. The dimmer siblings (1UP/HI/LVL) keep their glows: the
+            // capture shows their gaps legible at 1x.
+            text(lvlName, (leftEdge + rightEdge) / 2, VH + 12, 7, '#e9f7ff', 0)
             for (let i = 0; i < gs.lives; i++) {
                 ctx.fillStyle = '#ff5d5d'
                 ctx.beginPath(); ctx.arc(12 + i * 11, VH + 27, 3.5, 0, Math.PI * 2); ctx.fill()
