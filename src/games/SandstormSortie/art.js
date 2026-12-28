@@ -16,13 +16,13 @@ const P = {
     rock: '#8a6a42', rockDark: '#6e5232', scrub: '#7d8a4c', scrubDark: '#5d6a38',
     concrete: '#a9a795', concreteShade: '#84826f', paint: '#6e6c58',
     drum: '#b03a2a', drumDark: '#7e2a1e', drumBlue: '#3a6ab0',
-    hull: '#5f7040', hullDark: '#465430', hullLight: '#78894f',
+    hull: '#5f7040', hullDark: '#465430', hullLight: '#78894f', hullRim: '#1c2412',
     canopy: '#26384a', glint: '#9ad0e8',
     steel: '#9a9a8a', steelDark: '#6e6e60',
     beacon: '#f03030', amber: '#f0a020',
     tracer: '#ffe89a', tracerCore: '#fffbe8',
     fire1: '#f8d048', fire2: '#f08020', fire3: '#c83838',
-    hudBg: '#101418', hudLine: '#2a3038', text: '#e8d8a8', textDim: '#9a8a62',
+    hudBg: '#101418', hudLine: '#2a3038', text: '#e8d8a8', textDim: '#c8b488',
     fuelHi: '#7ac048', fuelMid: '#e8a838', fuelLo: '#e04838',
     shadow: 'rgba(30,18,4,0.30)',
 }
@@ -333,6 +333,40 @@ export function paintWorld(ctx, s, tick, cam, terrain) {
     drawShells(ctx, s, cam)
     drawMissiles(ctx, s, cam)
     drawHeli(ctx, s, tick, cam)
+    drawDust(ctx, s, tick, cam)
+}
+
+// #11999 gap 4 — the basin breathes: wind-borne sand streaks and a few haze
+// blobs drift between the camera and the world. Screen-wrapped off the world
+// grid so a pan never snaps a mote; pure atmosphere — no sim state, no input.
+const DUST = (() => {
+    const rnd = mulberry32(20261228)
+    const out = []
+    for (let i = 0; i < 30; i++) {
+        out.push({
+            x: rnd() * (W + 40), y: rnd() * (H + 40),
+            spd: 0.5 + rnd() * 1.1, len: 5 + Math.floor(rnd() * 10),
+            a: 0.10 + rnd() * 0.10, haze: rnd() < 0.22, r: 1.5 + rnd() * 2,
+        })
+    }
+    return out
+})()
+
+function drawDust(ctx, s, tick, cam) {
+    const spanX = W + 40, spanY = H + 40
+    for (const d of DUST) {
+        const px = ((d.x + tick * d.spd - cam.x) % spanX + spanX) % spanX - 20
+        const py = ((d.y - cam.y * 0.25) % spanY + spanY) % spanY - 20
+        if (d.haze) {
+            ctx.fillStyle = `rgba(236,201,135,${(d.a * 0.6).toFixed(3)})`
+            ctx.beginPath()
+            ctx.arc(px, py, d.r, 0, Math.PI * 2)
+            ctx.fill()
+        } else {
+            ctx.fillStyle = `rgba(236,201,135,${d.a.toFixed(3)})`
+            ctx.fillRect(px, py, d.len, 1)
+        }
+    }
 }
 
 // --------------------------------------------------------- the pickets ----
@@ -757,6 +791,18 @@ function drawHeli(ctx, s, tick, cam) {
     ctx.save()
     ctx.translate(sx, sy)
     ctx.rotate(h.face + Math.PI / 2) // the ship faces its velocity
+    // #11999 gap 2 — a 1px near-black rim under every hull part, drawn first:
+    // olive-on-mid-sand melted into the basin, and the ship read as a smudge.
+    // The rim gives the silhouette a hard edge in every frame of every phase.
+    ctx.fillStyle = P.hullRim
+    ctx.fillRect(-11, -1, 5, 8)   // pod rims
+    ctx.fillRect(6, -1, 5, 8)
+    ctx.fillRect(-10, -2, 20, 5)  // wing rim
+    ctx.fillRect(-2.5, 4, 5, 15) // boom rim
+    ctx.fillRect(-5, 14, 10, 4)  // fin rim
+    ctx.beginPath()
+    ctx.ellipse(0, -1, 6.5, 10.5, 0, 0, Math.PI * 2)
+    ctx.fill()
     // stub wings + the rocket pods they carry (flavor; the cannon is the voice)
     ctx.fillStyle = P.hullDark
     ctx.fillRect(-9, -1, 18, 3)
@@ -791,7 +837,7 @@ function drawHeli(ctx, s, tick, cam) {
     ctx.fillRect(-2.4, -7.4, 2, 1)
     // the main rotor: four blades sweeping + the disc's blur
     const rot = tick * 0.52
-    ctx.strokeStyle = 'rgba(210,210,200,0.14)'
+    ctx.strokeStyle = 'rgba(210,210,200,0.07)'
     ctx.lineWidth = 15
     ctx.beginPath()
     ctx.arc(0, -1, 8.5, 0, Math.PI * 2)
@@ -805,6 +851,22 @@ function drawHeli(ctx, s, tick, cam) {
         ctx.lineTo(Math.cos(a) * 15, -1 + Math.sin(a) * 15)
     }
     ctx.stroke()
+    // #11999 gap 2 — the disc gets a crisp edge and each blade a bright trail
+    // half a radian behind it: the spinning footprint then reads as "helicopter"
+    // at a glance, not as four scratches on the sand.
+    ctx.strokeStyle = 'rgba(226,220,198,0.30)'
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.arc(0, -1, 15, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.strokeStyle = 'rgba(236,229,206,0.22)'
+    for (let i = 0; i < 4; i++) {
+        const a = rot + (i * Math.PI) / 2 - 0.55
+        ctx.beginPath()
+        ctx.moveTo(Math.cos(a) * 5, -1 + Math.sin(a) * 5)
+        ctx.lineTo(Math.cos(a) * 14.5, -1 + Math.sin(a) * 14.5)
+        ctx.stroke()
+    }
     ctx.fillStyle = P.steelDark
     ctx.fillRect(-1, -2, 2, 2) // the mast head
     ctx.restore()
