@@ -70,3 +70,10 @@ PUMP, PULL (already mapped), RISE, SELECT, TAKE, TOOL (mapped), UNDO, UV,
 ZOOM, and every letter/symbol — renders word-only. The map lives in
 `src/components/padGlyphs.js` (pure path data); FIRE keeps its flame in
 VirtualControls.
+
+## The shelf (#12060)
+
+THRUST wears wings — the bee's body capsule flanked by two wing sweeps, the
+shape of hold-to-fly. It is not BOOST's twin chevrons (speed) and not JUMP's
+arc+arrowhead (one rise): wings are sustained lift, and no two glyphs on the
+shelf share a silhouette at a glance.
