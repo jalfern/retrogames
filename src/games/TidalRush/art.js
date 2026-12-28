@@ -1352,7 +1352,7 @@ export function makeSpray(n = 700) {
 // jitter stays random, as it was before).
 export function wakeSpray(sp, x, y, z, heading, width) {
     sp.arm = -(sp.arm || 1)
-    const off = width * 0.24 * sp.arm // fresh crest sits at width·0.22 (wakeStep t=0)
+    const off = width * 0.24 * sp.arm // #11917 item 5: the crest line now opens at width·0.30 (wakeStep t=0), so the stream rides the arms' inner shoulder — still knitted to the V, inside the crest line
     const px = Math.cos(heading), pz = -Math.sin(heading)
     // #9884 — WAKE STREAM. The arm droplets used to leave the hull isotropically
     // (spraySpawn's (rand-0.5)*3.4 on both horizontals), so at chase distance each
@@ -1955,7 +1955,17 @@ export function wakeStep(w, dt, storm = 0, budget = 1, ctx = null) {
         // foam energy: fresh AND fast. `width` at emit time already carries
         // speed + boost (the cabinet passes 0.55 + speed·0.085 + boost·0.5),
         // so the trail reads how hard the hull was driven.
-        const hot = Math.min(1, 0.45 + p.width * 0.30)
+        // #11917 item 5 — the speed-heat ceiling. At race speed the emit width
+        // runs ~1.2-2.5, and the old 0.45 + width·0.30 saturated `hot` at 1.0
+        // from width ~1.83 on: every fresh crest sat at the additive clip, and
+        // with the near-field cross-section compressed to a band the whole V
+        // piled into one pale sheet (the gap's "bright pale triangle"). The
+        // slope softens (0.22) and the floor drops (0.40): a hot hull still
+        // drags a hotter trail than a slow one (#3342 speed law, ratio ~1.8),
+        // but the fresh crest keeps headroom below the clip, so the arms read
+        // as foam instead of glare. Foam law, cooling, twinkle, budget and
+        // storm headroom untouched — only the heat curve's slope and floor.
+        const hot = Math.min(1, 0.40 + p.width * 0.22)
         const foam = (1 - t) * (1 - t) * hot
         const tw = 0.82 + 0.18 * Math.sin(p.ph + p.age * 7.0) // deterministic glint — one coherent wave travelling AFT down the trail (#9848: the phase step is smooth now, so sections shear together instead of speckling into dots)
         // hue cools as the bubbles die: crests leave the stern white foam and
@@ -1963,7 +1973,17 @@ export function wakeStep(w, dt, storm = 0, budget = 1, ctx = null) {
         // water). b stays hot — cyan is the sink, never a muddy grey.
         const r = 0.95 - 0.40 * t - storm * 0.28, g = 0.98 - 0.16 * t - storm * 0.06, bb = 1.0
         // the V arms spread with age; the fresh end stays narrow and hot
-        const hw = p.width * (0.22 + 0.78 * t)
+        // #11917 item 5 — the V opens at birth. The old 0.22 birth width put
+        // the fresh cross-section at ~0.6 m across: at the shallow chase angle
+        // the seven lanes compressed into one band and the crest lines never
+        // resolved into two arms (the gap's triangle). Birth 0.30 / growth 0.70
+        // widens the near field ~35% so the arms and the dark channel between
+        // them separate on screen from the stern aft; the spread law still
+        // holds with room (#3342: arms wider at ~0.9 s than at birth, ratio
+        // ~2.4 vs the 1.8 floor), and the pinned spray offset (width·0.24)
+        // now rides the arms' inner shoulder — the droplet stream still knits
+        // to the V, it just runs inside the crest line instead of on it.
+        const hw = p.width * (0.30 + 0.70 * t)
         const px = Math.cos(p.heading), pz = -Math.sin(p.heading)
         // #6168 rung 10 — ride the swell: the surface height at THIS point now,
         // not the height it was emitted at. Troughs pool the line (fm > 1),
@@ -2005,7 +2025,13 @@ export function wakeStep(w, dt, storm = 0, budget = 1, ctx = null) {
         // the arms — restrained so the V lines stay the read. Strictly
         // light-adding: the darkening-strip artifact is gone (#3337).
         const dw = hw * 1.18
-        const ga = foam * tw * 0.05 * (1 - storm * 0.7) * budget * p.fm // the haze rides out at full storm — on whitecaps it is only pile-up (#3349), and it steps back too under convergence (#3368); the swell modulates the pile-up too (#6168)
+        // #11917 item 5 — the haze steps back. The glow ribbon "carries no
+        // shape, only pile-up" (#3349): at speed its foam-scaled alpha filled
+        // the channel between the arms and lifted the whole V toward one pale
+        // sheet. 0.05 → 0.035 keeps the disturbed-water glow (storm dim,
+        // budget step-back and the swell modulation all byte-identical in
+        // structure) but leaves the crest lines as the read.
+        const ga = foam * tw * 0.035 * (1 - storm * 0.7) * budget * p.fm // the haze rides out at full storm — on whitecaps it is only pile-up (#3349), and it steps back too under convergence (#3368); the swell modulates the pile-up too (#6168)
         const dy = ride - 0.02
         const q = i * 2
         dPos[q * 3] = p.x + px * dw; dPos[q * 3 + 1] = dy; dPos[q * 3 + 2] = p.z + pz * dw
