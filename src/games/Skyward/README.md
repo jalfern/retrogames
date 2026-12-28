@@ -46,16 +46,17 @@ npm run skywardcheck -- --mutate   # proves the harness can fail
 node scripts/skywardplay.mjs       # headless Chrome: boot → play → events → zero page errors
 ```
 ## Honest gaps
-- **The phone stick steers nothing (scout round 1, #12027).** On a phone the
-  fixed stick is the only steering surface — and it is decorative: the knob
-  slides under the thumb while the plane holds its heading (measured: a full
-  left drag held 2 s of sim, heading delta 0.000 — the zone receives the
-  touch and the knob moves −56 px, the game never hears it). The fixed-stick
-  path writes its analog to the one pad only; this cabinet reads the legacy
-  padState seam the floating stick publishes and the fixed stick never did.
-  Every stick-method title that reads padState is in the same boat. The brief
-  (#3105) said stick first AND playable on an iPhone — today the phone leg
-  cannot fly.
+- **SHIPPED (#12036) — the phone stick steers** (scout round 1, #12027): the
+  fixed stick now publishes the padState seam it never wrote — `fsUpdate`
+  sets `setStick(x, y, push, engaged)` and `fsEnd` rests it with
+  `clearStick`, exactly like the floating stick's `sUpdate` — so this
+  cabinet's `padState.x/y` read finally hears the thumb, and every
+  stick-method title that reads padState inherits the seam. The old
+  measurement is the bug's receipt, not the shelf's: a full left drag held
+  2 s of sim ran heading delta 0.000 with the knob sliding −56 px unheard.
+  Now pinned by a real CDP touch-drag leg in `skywardplay` at phone size —
+  drag left, hold, the heading must bank (>0.2 rad). Landed as `6868c83`
+  (PR #12036, prod-verified); the brief (#3105)'s phone leg flies.
 - **The sea ends at ±1100 m and the world becomes a void (scout round 1).**
   Fly past the ring course's axis — or cruise any direction ~30 s — and the
   ocean mesh runs out: no horizon, no water, a sky-coloured nothing under the
