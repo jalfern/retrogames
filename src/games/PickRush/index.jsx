@@ -16,7 +16,7 @@ import AttractMessage from '../../components/AttractMessage'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { AMB_ZONES, zoneForShift, fireAt } from './ambience'
-import { BIN_VIS, makeBinVis, stepBinVis, pushBinKind, dropVoice, makeWhip, stepWhip, whipTarget, makeCraneVis, stepCrane, makeFeatherCue, stepFeatherCue, catchRing, slamTell, travelTell, jawWarn, craneAim, ringClaim, RING_OK, RING_OFF, BARREL_CORE, bestTakeWindow, raceChipRead, quotaRead } from './visuals'
+import { BIN_VIS, makeBinVis, stepBinVis, pushBinKind, dropVoice, makeWhip, stepWhip, whipTarget, makeCraneVis, stepCrane, makeFeatherCue, stepFeatherCue, catchRing, slamTell, travelTell, jawWarn, craneAim, ringClaim, RING_OK, RING_OFF, BARREL_CORE, bestTakeWindow, raceChipRead, cardRaceRead, quotaRead } from './visuals'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -1652,11 +1652,36 @@ const PickRushGame = () => {
                 ctx.font = '9px monospace'; ctx.fillStyle = '#8fa8c0'
             }
             if (gs.players > 1) {
-                const s2 = gs.arms[1].score || 0
-                ctx.fillStyle = ARM_SKIN[1]
-                ctx.fillText(humanSeat2Ref.current
-                    ? `LINE CHIEF: ${gs.arms[0].score || 0} — TRAINEE: ${s2}`
-                    : `FOREMAN ${gs.arms[1].score || 0}`, VIEW_W / 2, 168)
+                if (humanSeat2Ref.current) {
+                    ctx.fillStyle = ARM_SKIN[1]
+                    ctx.fillText(`LINE CHIEF: ${gs.arms[0].score || 0} — TRAINEE: ${gs.arms[1].score || 0}`, VIEW_W / 2, 168)
+                } else {
+                    // #12243 — THE CARD'S RACE READ: the card named the rival's
+                    // bank and the shared total but never the player's own — the
+                    // race's outcome was unreadable here even though the chip
+                    // told it live (#11943's gap). The card now mirrors the
+                    // chip's readout: your bank in seat one's skin, the rival's
+                    // in seat two's, and the verdict the bank difference says —
+                    // white, the card's own headline ink. Painter-only:
+                    // cardRaceRead (visuals.js, pure) is the source; sim, pads
+                    // and every state hash are untouched (#1142 law), and
+                    // `PICK_MUT=race` reverts the line at its root.
+                    const read = cardRaceRead(gs)
+                    if (read) {
+                        ctx.font = 'bold 9px monospace'
+                        const segs = [
+                            ['YOU ', '#8fa8c0'], [read.you, ARM_SKIN[0]],
+                            [' · ', '#5a6b7d'], ['FOREMAN ', '#8fa8c0'], [read.rival, ARM_SKIN[1]],
+                            [' — ', '#5a6b7d'], [read.text, '#ffffff'],
+                        ]
+                        let total = 0
+                        for (const [t] of segs) total += ctx.measureText(t).width
+                        let x = VIEW_W / 2 - total / 2
+                        ctx.textAlign = 'left'
+                        for (const [t, c] of segs) { ctx.fillStyle = c; ctx.fillText(t, x, 168); x += ctx.measureText(t).width }
+                        ctx.textAlign = 'center'
+                    }
+                }
             }
             // #2734 the take was banked as a labelled Plaicraft episode — the
             // card says so: your drops, labelled by the same law that scored them.
@@ -2020,6 +2045,11 @@ const PickRushGame = () => {
                 // off: solo line or the `race` mutant), so gates check the
                 // paint against the source of truth, not against itself.
                 raceChip: () => raceChipRead(gs, humanSeat2Ref.current),
+                // #12243: the over card's race read — the SAME pure visuals law
+                // the card paints from (null when the `race` mutant reverts it
+                // at its root), so gates check the paint against the source of
+                // truth, not against itself.
+                cardRace: () => cardRaceRead(gs),
                 // #12135 gap 0: the quota gauge's read — the SAME pure visuals law
                 // the painter draws from (the `gauge` mutant restores the
                 // overflowing paint at its root), so gates check the paint against

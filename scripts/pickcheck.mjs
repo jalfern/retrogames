@@ -31,7 +31,7 @@
 import * as s from '../src/games/PickRush/sim.js'
 import { readFileSync } from 'node:fs' // §CB pins the marquee colour from the painter's source
 import { AMB_ZONES, zoneForShift, fireAt } from '../src/games/PickRush/ambience.js'
-import { BIN_VIS, makeBinVis, stepBinVis, pushBinKind, dropVoice, DROP_THUD, makeWhip, stepWhip, whipTarget, CRANE, makeCraneVis, stepCrane, FEATHER_CUE, makeFeatherCue, stepFeatherCue, TELL, catchRing, slamTell, travelTell, jawWarn, craneAim, ringClaim, RING_OK, RING_OFF, BARREL_CORE, TAKE, bestTakeWindow, RACE, raceChipRead, GAUGE, quotaRead } from '../src/games/PickRush/visuals.js'
+import { BIN_VIS, makeBinVis, stepBinVis, pushBinKind, dropVoice, DROP_THUD, makeWhip, stepWhip, whipTarget, CRANE, makeCraneVis, stepCrane, FEATHER_CUE, makeFeatherCue, stepFeatherCue, TELL, catchRing, slamTell, travelTell, jawWarn, craneAim, ringClaim, RING_OK, RING_OFF, BARREL_CORE, TAKE, bestTakeWindow, RACE, raceChipRead, cardRaceRead, GAUGE, quotaRead } from '../src/games/PickRush/visuals.js'
 import { scriptFor } from './lib/contractGames.mjs'
 import { collectRun, planner, OUTCOME_BY_EVENT, makeReplayDriver } from './pickrush-export.mjs'
 import { validateEpisode, exportEpisodes } from '../src/utils/robot/episode.js'
@@ -1339,6 +1339,32 @@ section('BRAG — best-moment reel (#2764)')
     ok(RACE.chip === (MUT !== 'race'), 'RACE-ON: the chip knob is live — the `race` mutant kills it at its root')
 }
 
+// ---------------------------------------------------------------- CARD — the over card's race read (#12243)
+{
+    // #11943's gap, the chip's mirror image: the over card named the rival's
+    // bank and the shared line total but never the player's own — the race's
+    // outcome was unreadable on the card itself. cardRaceRead (visuals.js,
+    // pure) is the law the painter draws from: both banks raw (the card's own
+    // number language), the lead, and the verdict the difference says — YOU
+    // WIN THE RACE / FOREMAN TAKES IT / DEAD HEAT. The Chrome leg pins the
+    // paint; `PICK_MUT=race` reverts the card at its root (the shared knob).
+    const two = makeGame(7, 2)
+    two.arms[0].score = 1200; two.arms[1].score = 900; two.score = 5000 // the shared total is NOT the race
+    const r = cardRaceRead(two)
+    ok(!!r && r.you === '1200' && r.rival === '900' && r.lead === 300 && r.verdict === 'you' && r.text === 'YOU WIN THE RACE',
+        `CARD-READ: the card reads your bank beside the rival's and names the verdict — ${JSON.stringify(r)}`)
+    two.arms[0].score = 700; two.arms[1].score = 950
+    const r2 = cardRaceRead(two)
+    ok(!!r2 && r2.lead === -250 && r2.verdict === 'rival' && r2.text === 'FOREMAN TAKES IT',
+        'CARD-LOSE: the rival ahead reads FOREMAN TAKES IT')
+    two.arms[0].score = 800; two.arms[1].score = 800
+    const r3 = cardRaceRead(two)
+    ok(!!r3 && r3.lead === 0 && r3.verdict === 'tie' && r3.text === 'DEAD HEAT',
+        'CARD-TIE: level banks read DEAD HEAT')
+    ok(cardRaceRead(makeGame(7, 1)) === null, 'CARD-SOLO: the solo line has no race — no card read')
+    ok(RACE.chip === (MUT !== 'race'), 'CARD-ON: the card read shares the race knob — `PICK_MUT=race` reverts it at its root')
+}
+
 // ---------------------------------------------------------------- GAUGE — the quota readout stops overflowing (#12135)
 {
     // Scout round 1 (#11943) watched a live 2P shift read "QUOTA 43/18" with
@@ -2231,6 +2257,52 @@ if (!NODE_ONLY) {
         const seat2 = await page.evaluate(() => ({ mode: window.__pickrushTest.state().mode, chip: window.__pickrushTest.raceChip() }))
         rep.check('RACE-SEAT: a human seat two relabels the rival P2 on the chip',
             seat2.mode === 'play' && !!seat2.chip && seat2.chip.labelRival === 'P2', JSON.stringify(seat2))
+
+        // #12243 — THE CARD'S RACE READ on the over card: the card named the
+        // rival's bank and the shared total but never the player's own — the
+        // race's outcome was unreadable here even though the chip told it live.
+        // Pixel proof sampled against the SAME pure read the painter draws from
+        // — cardRaceRead in visuals.js — with the verdict re-derived INLINE
+        // from the sim's banks (the label-law shape: the gate checks the paint
+        // against the sim, not against itself).
+        const card = await page.evaluate(async () => {
+            const g = window.__game
+            g.reset(7, 2) // 2P vs the CPU foreman (reset clears the human seat two)
+            const gs = window.__pickrushTest.sim()
+            gs.arms[0].score = 1200
+            gs.arms[1].score = 900
+            gs.score = 5000 // the shared total is NOT the race
+            gs.end = 'fired'
+            gs.endReason = 'CARD AUDIT'
+            g.step([{}], 1) // the contract holds the loop — finish() rides this tick
+            // the card paints on the first frame after the mode flip (the #2136
+            // lesson: wait for a real painted frame, double-rAF + settle)
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 150))))
+            const read = window.__pickrushTest.cardRace()
+            const inline = gs.arms[0].score > gs.arms[1].score ? 'YOU WIN THE RACE'
+                : gs.arms[0].score < gs.arms[1].score ? 'FOREMAN TAKES IT' : 'DEAD HEAT'
+            const c = window.__pickrushTest.canvas()
+            // race line band: world y 158..174 = device 316..348 — the detail
+            // line at 152 and the take line at 182 stay outside it
+            const d = c.getContext('2d').getImageData(0, 316, c.width, 32).data
+            let blue = 0, amber = 0, white = 0
+            for (let p = 0; p < d.length; p += 4) {
+                const r0 = d[p], g0 = d[p + 1], b0 = d[p + 2]
+                if (Math.abs(r0 - 126) <= 24 && Math.abs(g0 - 200) <= 24 && Math.abs(b0 - 255) <= 24) blue++ // ARM_SKIN[0]
+                if (Math.abs(r0 - 255) <= 24 && Math.abs(g0 - 179) <= 24 && Math.abs(b0 - 71) <= 24) amber++ // ARM_SKIN[1]
+                if (r0 >= 235 && g0 >= 235 && b0 >= 235) white++ // the verdict's headline ink
+            }
+            return { mode: window.__pickrushTest.state().mode, read, inline, blue, amber, white }
+        })
+        rep.check('CARD-READ-LIVE: the card\'s eye reads the sim\'s own banks — the verdict is the sign of the difference, written INLINE (#12243)',
+            card.mode === 'over' && !!card.read && card.read.you === '1200' && card.read.rival === '900'
+            && card.read.lead === 300 && card.read.verdict === 'you' && card.read.text === card.inline && card.read.text === 'YOU WIN THE RACE',
+            JSON.stringify(card))
+        rep.check('CARD-PAINT: both rail skins + the verdict\'s white ink paint the card\'s line — the race outcome reads on the card itself (#12243)',
+            card.blue >= 15 && card.amber >= 15 && card.white >= 30,
+            JSON.stringify({ blue: card.blue, amber: card.amber, white: card.white }))
+        // clock out of the card so the gates downstream still find a live line
+        await page.evaluate(() => window.__game.reset(7, 2))
 
         // #12135 gap 0 (scout round 1, #11943) — THE QUOTA READ on the floor:
         // past the quota the gauge RESTYLES (green `QUOTA CLEARED +n`) instead

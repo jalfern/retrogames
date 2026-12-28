@@ -336,6 +336,26 @@ export function raceChipRead(gs, seat2Human) {
     }
 }
 
+// #12243 — THE CARD'S RACE READ. The over card named the rival's bank and the
+// shared line total but never the player's own — the race's outcome was
+// unreadable on the card itself (#11943's gap: the chip told the banks live,
+// the card told only the rival's half). Pure read, no rng, no sim touch: the
+// card paints exactly what this returns, and the gates check the paint against
+// it. Shares the RACE knob with the chip, so `PICK_MUT=race` reverts the card
+// to the rival-only silence at its root — the TAKE/BIN_VIS law.
+export function cardRaceRead(gs) {
+    if (!RACE.chip || !gs || !(gs.players > 1) || !gs.arms) return null
+    const bank = (i) => (gs.arms[i] && gs.arms[i].score) || 0
+    const lead = bank(0) - bank(1)
+    return {
+        you: String(bank(0)),
+        rival: String(bank(1)),
+        lead,
+        verdict: lead > 0 ? 'you' : lead < 0 ? 'rival' : 'tie',
+        text: lead > 0 ? 'YOU WIN THE RACE' : lead < 0 ? 'FOREMAN TAKES IT' : 'DEAD HEAT',
+    }
+}
+
 // #12135 gap 0 (scout round 1, #11943) — THE QUOTA READ. The gauge used to
 // paint `QUOTA ${correct}/${q}` raw, so a shift that outpicked its quota read
 // "QUOTA 43/18" with the clock still running — the number overflowed the

@@ -238,7 +238,7 @@ named gates go red. (`vis` reddens the meters AND the #2739 interiors it feeds �
   plate idiom. Painter-only — sim, pads and every state hash untouched
   (#1142). `pickcheck` gates it: RACE-READ/SEAT/SOLO/ON in Node +
   RACE-CHIP/PAINT/SEAT pixel-and-law proofs in Chrome; `PICK_MUT=race`
-  reddens two named gates.
+  reddens the chip's gates and the #12243 card's (five Node gates by name).
 - The phone pad's A face read FIRE — the game's own verb is GRAB (scout
   round 1, #11943: the registry pad parked GRAB/Space in the B slot with no
   `aLabel`, and `faceLayout` defaults the label to FIRE when it is unset)
@@ -271,9 +271,12 @@ named gates go red. (`vis` reddens the meters AND the #2739 interiors it feeds �
   unchanged (the cap never binds there). Proof: pickcheck's two STAGE-FIT
   pins, the landscape pin mutant-proven (cap reverted → red at the cropped
   geometry, y=−42.7).
-- **OPEN** (scout round 1, #11943): the over card names the rival's bank and
-  the shared score but never your own bank — the race's outcome is unreadable
-  on the card itself (the chip shows it live, the card does not).
+- The over card named the rival's bank and the shared score but never your own
+  bank (#11943, scout round 1) — the race's outcome was unreadable on the card
+  itself (the chip shows it live, the card does not) — **CLOSED by #12243**
+  (see §The card's race read): the card's CPU line mirrors the chip's readout
+  — your bank, the rival's, and the verdict the difference says — with
+  `cardRaceRead` as its pure source.
 
 ## Wave read & rhythm (#2223 — QA polish pass)
 
@@ -510,3 +513,33 @@ The arcade pays clean rounds more (Tapper, 1983). PICK RUSH's law:
   exactly +500 (shift 2 is the miss-free stretch; both planner seats clear
   it clean). Drop counts untouched; hashes are #2742 hashes, replay-verified
   ALL.
+
+## The card's race read (#12243 — never-dry polish, the chip's mirror image)
+
+- **The gap.** Scout round 1 (#11943) left the over card naming the rival's
+  bank and the SHARED line total but never the player's own — the race's
+  outcome was unreadable on the card itself even though the #11950 chip told
+  the banks live mid-shift. The card is where a player looks to learn whether
+  they beat the foreman; it only ever told half the story.
+- **The fix (painter-only).** `cardRaceRead(gs)` in `visuals.js` — pure, no
+  rng, no sim touch — reads the sim's own per-seat banks and the verdict the
+  difference says: `YOU WIN THE RACE` / `FOREMAN TAKES IT` / `DEAD HEAT`. The
+  card's CPU line now mirrors the chip's readout: `YOU <bank> · FOREMAN
+  <bank> — <verdict>`, your bank in seat one's rail skin, the rival's in seat
+  two's, the verdict in the card's white headline ink; the labels and
+  separators ride the chip's slate idiom. The 2P line (LINE CHIEF — TRAINEE)
+  already carried both banks and is untouched. Sim, pads and every state hash
+  are untouched (#1142 law).
+- **The knob.** The read shares `RACE.chip` with the chip, so one mutant
+  reverts the whole race read at its root: `PICK_MUT=race` reddens the chip's
+  gates AND the card's — CARD-READ/LOSE/TIE in Node plus the chip's
+  RACE-READ/RACE-SEAT, five named gates, and the Chrome legs with them.
+- **Proven:** pickcheck §CARD — CARD-READ (both banks raw, lead, verdict +
+  text on a win), CARD-LOSE (FOREMAN TAKES IT), CARD-TIE (DEAD HEAT),
+  CARD-SOLO (a solo line has no race), CARD-ON (the knob is live). Chrome
+  CARD-READ-LIVE: the DEV eye reads the sim's own banks and the verdict equals
+  the sign of the difference written INLINE (the label-law shape — the gate
+  checks the paint against the sim, not against itself); CARD-PAINT samples
+  the card's line band and counts both rail skins plus the verdict's white
+  ink. The contract step rides `finish()` (the contract holds the loop — the
+  #494 shape), and the sample waits for a real painted frame (#2136).
