@@ -251,6 +251,33 @@ function paintTerrain(ctx, gs) {
     }
 }
 
+// #11991 gap 3: fog is LAND, not dead canvas (#8873) — but the lamp's shadow
+// side (the vignette, gap 1) ate that whisper at the rim: past the pool's
+// reach the crushed FOG_LAND fell within a luma or two of true void, so the
+// field's edge read as "the map ends" instead of "the light ends". The mist
+// lattice gets a second pass OVER the vignette — the same cool hue, a wash on
+// the plate body and a stroke on its seam — so unobserved ground keeps its
+// step above the void everywhere: the table's edge stays visible as mist over
+// land even where the lamp never reaches. Cached like the terrain; it
+// repaints on the same fog signature, never per frame.
+function paintMist(ctx, gs) {
+    ctx.clearRect(0, 0, VIEW_W, VIEW_H)
+    for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+            const k = key(c, r)
+            if (gs.observed[0][k] === 1) continue
+            const cx = OX + hexX(c, r)
+            const cy = OY + hexY(r) - gs.tiles[k].elev * LIFT
+            hexPath(ctx, cx, cy)
+            ctx.fillStyle = 'rgba(126,148,190,0.035)'
+            ctx.fill()
+            ctx.strokeStyle = 'rgba(126,148,190,0.1)'
+            ctx.lineWidth = 1
+            ctx.stroke()
+        }
+    }
+}
+
 // fog signature: repaint the cache only when observation or vision changes
 function terrainSig(gs) {
     let v = gs.seed * 31 + gs.turn
@@ -269,8 +296,13 @@ const ANIM = { move: 240, lunge: 300, hit: 180, counter: 220, ghost: 800, releas
 export function makeFx() {
     const cache = document.createElement('canvas')
     cache.width = VIEW_W; cache.height = VIEW_H
+    // #11991 gap 3: the mist pass — fog over land re-drawn OVER the vignette
+    // so the whisper survives the lamp's shadow side (see paintMist).
+    const mist = document.createElement('canvas')
+    mist.width = VIEW_W; mist.height = VIEW_H
     return {
         cache, tctx: cache.getContext('2d'), cacheSig: -1,
+        mist, mctx: mist.getContext('2d'), mistSig: -1,
         parts: [], pops: [], flash: new Map(),
         anim: new Map(), ghosts: [],
         grudge: new Map(),   // uid → { prey, turn, stung } — grudge-episode dedup (#6504 item 1)
@@ -607,6 +639,7 @@ function drawCard(ctx, cx, uy, lines, accent, preferBelow, avoid) {
 export function paint(ctx, gs, fx, now) {
     const sig = terrainSig(gs)
     if (fx.cacheSig !== sig) { paintTerrain(fx.tctx, gs); fx.cacheSig = sig }
+    if (fx.mistSig !== sig) { paintMist(fx.mctx, gs); fx.mistSig = sig }
 
     ctx.save()
     ctx.fillStyle = VOID
@@ -658,6 +691,12 @@ export function paint(ctx, gs, fx, now) {
     ctx.fillStyle = vg
     ctx.fillRect(-VIEW_W, -VIEW_H, VIEW_W * 2, VIEW_H * 2)
     ctx.restore()
+
+    // #11991 gap 3: the mist pass over the vignette — fog over land keeps its
+    // step above the void past the lamp's reach: the field's edge reads as
+    // "the light ends", not "the map ends". Drawn under the units and
+    // overlays like the pool and the vignette, so ink stays clean.
+    ctx.drawImage(fx.mist, 0, 0)
 
     // #6944 item 2 — blood memory on the board: the ground where OUR wardens
     // fell keeps a dark stain. gs.blood[0] is the sim's own map (the CPU's
