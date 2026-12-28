@@ -455,3 +455,43 @@ red on main while `bombcheck` stays green. Filed for the QA lane.
   static label (shared-component change, above QA pay grade). Still open from
   the issue: a TAKE/PUT battery-verb family on the mic beyond PULL IT, and
   the deeper slot-puzzle plate — both design calls, left by playtest verdict.
+- **SCOUT ROUND 1 (#12010, slot d, 2026-12-27):** played as a player across
+  every form factor — desktop 1280×720 (attract cycles over the live demo;
+  organic strike -330 fuse + STRIKE banner; organic solve; flip → the
+  EMPTY-SLOT pull refusal with its on-screen readout; typed call HEARD: CUT
+  RED; the defeat BOOM card; 2P couch WASD = W/S rule line, A/D page; WATCH
+  seats on the real Y and wins 5/5), phone 390×844 (tap-to-start, DO strike,
+  PAGE, TYPE pill mouth) and landscape 844×390. Zero page errors on every
+  leg. Three player-visible bullets; the top one is BUILT this session:
+  - **BUILT (#12010): the phone's pill pair sat ON the pad.** Measured at
+    390×844: the TYPE pill rode PAGE's left edge (169-221×775-800 vs
+    196-278×748-830) and MIC·TAP straddled the d-pad's bottom-right and
+    PAGE's bottom-left — the old "bottom-centre keeps it clear" claim is
+    false at phone widths, where the gap between the pad clusters is ~8 px.
+    A stray thumb on TYPE opens the soft keyboard, which per #2287's
+    words-are-not-hands law **swallows the pad keys mid-bomb**: a mis-tap
+    becomes a dead pad until the line is put away. The pair now docks in the
+    empty band above the pad in portrait (13.4rem / 15.9rem stack);
+    landscape keeps the bottom stack, where the pills collide with no
+    control. `tmdphonecheck` pins it with three rect-overlap gates (42
+    pass); the mutant — `bottom-3` back on the MIC pill — reads 41/1 red.
+  - **OPEN — the death moment is static.** `drawBoom`'s nine debris columns
+    are deterministic constants (`i * 37 % 40`): they appear instantly with
+    no per-tick motion and no rise, and the boom event sets no screen shake
+    (`hud.shake` is only armed on strike, tilt and pull). The run ends on a
+    flash fade and one expanding circle over black bars — ART.md's bar #5
+    asks for juice on impact and a death animation. The stillest moment in
+    the game is the one a player loses on.
+  - **OPEN — landscape play lets the overlay pad eat the playfield.** At
+    844×390 the d-pad covers the first wire lane's lower run (canvas x
+    0-~108), PAGE/DO cover the manual rail's COLOR MAP footer and the TYPE
+    pill floats over the module bay's middle. Playable — wires and rules
+    read above the overlay — but a landscape player loses the first wire
+    lane and the color legend to their own thumbs. The overlay pad is the
+    accepted mobile trade; recorded, not built.
+  - Watched-not-filed: the lit-wire halo + filament read (the suites pin it
+    and screenshot-scale eyes misread it twice); the empty-slot pull refusal
+    (#1917 law, with its on-screen readout); the WATCH solver blitting the
+    campaign in ~1.5 s of world time (the proven route, by design); the
+    attract marquee band scrimming the demo bomb (title reads clean,
+    deliberate).

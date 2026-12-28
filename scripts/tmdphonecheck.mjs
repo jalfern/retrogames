@@ -5,6 +5,9 @@
 // once, nonsense is refused with why, Escape/blur/pause put the line away —
 // and the seat pads stay COLD while typing (words are not hands: B/W/A/S/D/F/
 // Space are seat verbs, "CUT BLUE" has two of them). Zero page errors.
+// The #12010 leg pair: portrait pins the pill dock ABOVE the pad (390x844);
+// landscape pins the same pair keeping the BOTTOM stack (844x390), clear of
+// every pad control — the fix's two halves, each gate-pinned.
 //
 //   npm run dev  (DEV_PORT=5173)  &&  npm run tmdphonecheck
 import { launchChrome } from './lib/chromeboot.mjs'
@@ -94,6 +97,24 @@ ok('tap at select starts the run', (await screenOf(phone)) === 'play')
 ok('TYPE pill shows on a phone at play', (await tpill()) !== null, JSON.stringify(await typeUI(phone)))
 ok('MIC pill and TYPE pill coexist (one thumb row)', (await phone.$('[data-voice-coop]')) !== null)
 
+// #12010 scout: the pill pair used to sit ON the pad — measured at 390x844,
+// TYPE on PAGE's left edge and MIC·TAP over the d-pad's bottom-right + PAGE's
+// bottom-left. A stray TYPE tap opens the soft keyboard, which swallows pad
+// keys mid-bomb (#2287's words-are-not-hands law turns a mis-tap into a dead
+// pad). The pair now docks in the band above the pad in portrait; these gates
+// pin that no pill rect intersects a pad control rect, and that the stack sits
+// above the d-pad's top edge. Mutant (measured): `bottom-3` back on the MIC
+// pill puts it at 807-832 over PAGE 748-830 — the MIC gate goes red, 41/1;
+// the old bottom calc back on TYPE reddens the TYPE gate the same way.
+const pillRects = await phone.evaluate(() => {
+    const q = (sel) => { const el = document.querySelector(sel); if (!el) return null; const r = el.getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(r.bottom), l: Math.round(r.left), r: Math.round(r.right) } }
+    return { mic: q('[data-voice-coop]'), type: q('[data-tmd-type-btn]'), page: q('[data-key="KeyB"]'), dpad: q('[data-vc="dpad"]'), do: q('[data-key="Space"]') }
+})
+const ov = (a, b) => !!a && !!b && a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b
+ok('TYPE pill clears every pad control (#12010)', !ov(pillRects.type, pillRects.page) && !ov(pillRects.type, pillRects.dpad) && !ov(pillRects.type, pillRects.do), JSON.stringify(pillRects))
+ok('MIC pill clears every pad control (#12010)', !ov(pillRects.mic, pillRects.page) && !ov(pillRects.mic, pillRects.dpad) && !ov(pillRects.mic, pillRects.do) && !ov(pillRects.mic, pillRects.type), JSON.stringify(pillRects))
+ok('the pill stack docks above the d-pad in portrait (#12010)', !!pillRects.type && !!pillRects.dpad && pillRects.type.b <= pillRects.dpad.t + 1, JSON.stringify({ type: pillRects.type, dpad: pillRects.dpad }))
+
 // tap the pill: the line opens, the keyboard's mouth takes focus
 await tapPill(); await sleep(350)
 let cl = await callLine(phone)
@@ -177,6 +198,54 @@ ok('pause puts the typed line away', (await callLine(phone)).open === false && (
 await phone.keyboard.press('Backquote'); await sleep(300) // resume
 ok('resume brings the pill back', (await tpill()) !== null)
 
+// ---- landscape page: the bottom stack keeps the pair (#12010) ------------
+// The portrait leg pins the dock ABOVE the pad; this pins the landscape half
+// of the #12010 fix — the README's claim "landscape keeps the bottom stack,
+// where the pills collide with no control" was measured by hand and pinned by
+// nothing: a later edit to the landscape classes would leave the pair wrong
+// with every portrait gate still green. At 844x390 the pair must sit in the
+// bottom band, TYPE stacked over MIC, clear of every pad control.
+// Mutant (measured): drop TYPE's `landscape:bottom-[calc(...)]` anchor — the
+// anchorless fixed pill falls to its flow position UNDER the centre start tap,
+// the tap's click opens the CALL line, the pill vanishes: 46 pass / 3 fail.
+const land = await browser.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })
+watch(land, 'land')
+await land.addInitScript(DECLINED_CONSENT)
+await land.goto(`${URL}?touch=1`, { waitUntil: 'load' })
+await land.waitForFunction('!!window.__tmdTest', null, { timeout: 15000 })
+await sleep(900)
+// #10299's WATCH-chip intercept is a tall-portrait measurement; at 844x390 the
+// canvas centre is clean on attract AND select (measured: two centre taps reach
+// play, zero page errors). The bottom band is NOT the free point here — the
+// MIC pill docks into it at select — so the centre is landscape's documented
+// free tap, and an intercepted tap reads RED as a FAIL line like everywhere.
+const landTapStart = async () => {
+    const box = await (await land.$('canvas'))?.boundingBox()
+    if (!box) { ok('canvas present for the landscape start tap', false, 'no canvas'); return }
+    try {
+        await land.tap('canvas', { position: { x: box.width / 2, y: box.height / 2 } })
+    } catch (e) {
+        ok('landscape start tap lands off any overlay pill', false, String(e.message || e).split('\n')[0])
+    }
+}
+await landTapStart(); await sleep(300)
+ok('landscape tap at attract lands on select', (await screenOf(land)) === 'select')
+await landTapStart(); await sleep(500)
+ok('landscape reaches play', (await screenOf(land)) === 'play')
+const landRects = await land.evaluate(() => {
+    const q = (sel) => { const el = document.querySelector(sel); if (!el) return null; const r = el.getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(r.bottom), l: Math.round(r.left), r: Math.round(r.right) } }
+    return { mic: q('[data-voice-coop]'), type: q('[data-tmd-type-btn]'), page: q('[data-key="KeyB"]'), dpad: q('[data-vc="dpad"]'), do: q('[data-key="Space"]'), vh: innerHeight }
+})
+ok('landscape: both pills present', landRects.type !== null && landRects.mic !== null, JSON.stringify(landRects))
+ok('landscape: TYPE clears every pad control (#12010)', !ov(landRects.type, landRects.page) && !ov(landRects.type, landRects.dpad) && !ov(landRects.type, landRects.do), JSON.stringify(landRects))
+ok('landscape: MIC clears every pad control (#12010)', !ov(landRects.mic, landRects.page) && !ov(landRects.mic, landRects.dpad) && !ov(landRects.mic, landRects.do) && !ov(landRects.mic, landRects.type), JSON.stringify(landRects))
+// "bottom stack" = the pair's bottoms within 80px of the viewport bottom —
+// generous for a real notch's safe-area lift (--sab ~21px keeps TYPE at vh-65)
+// and tight enough that an anchor-less pill jumping the screen reads red.
+const landBand = (el) => !!el && el.b >= landRects.vh - 80
+ok('landscape: the pair keeps the bottom stack (#12010)', landBand(landRects.type) && landBand(landRects.mic), JSON.stringify({ type: landRects.type, mic: landRects.mic, vh: landRects.vh }))
+ok('landscape: TYPE stacks over MIC (one thumb row)', !!landRects.type && !!landRects.mic && landRects.type.b <= landRects.mic.t, JSON.stringify({ type: landRects.type, mic: landRects.mic }))
+
 // ---- desktop page: X stays exactly the desktop channel ----------------
 const desk = await browser.newPage({ viewport: { width: 900, height: 760 } })
 watch(desk, 'desk')
@@ -196,7 +265,7 @@ ok('desktop typing still intact', (await callLine(desk)).buf === 'set', JSON.str
 await desk.keyboard.press('KeyX'); await sleep(150)
 ok('X closes what X opened (untouched)', (await callLine(desk)).open === false)
 
-ok('zero page errors across both boxes', errs.length === 0, errs.join(' | '))
+ok('zero page errors across all three boxes', errs.length === 0, errs.join(' | '))
 
 await browser.close()
 console.log(`\ntmdphonecheck: ${pass} pass, ${fail} fail`)

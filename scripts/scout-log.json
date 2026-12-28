@@ -780,6 +780,14 @@
     "issues": [
       "#12007"
     ]
+  },
+  "TalkMeDown": {
+    "last": "2026-12-27T20:04:22.026Z",
+    "found": 3,
+    "note": "scout (SCOUT TALK ME DOWN round 1, #12010, slot d): played as a player - desktop 1280x720 (attract cycles over the live demo, organic strike -330 fuse + STRIKE banner, organic solve 485, flip with EMPTY-SLOT pull refusal + readout, typed call HEARD: CUT RED, defeat BOOM card, 2P couch WASD = W/S line A/D page, WATCH seats on the real Y and wins 5/5) + phone 390x844 (tap-to-start, DO strike, PAGE, TYPE pill mouth) + landscape 844x390; zero page errors every leg. Found 3, top BUILT same session: (1) the phone pill pair sat ON the pad - TYPE on PAGE left edge, MIC-TAP over the dpad bottom-right + PAGE bottom-left (measured rects; the pad-cluster gap is ~8px) - a stray TYPE tap opens the soft keyboard which swallows pad keys mid-bomb (#2287 law); the pair now docks in the band above the pad in portrait, landscape keeps the bottom stack; tmdphonecheck gains 3 rect-overlap gates, 42 pass, mutant bottom-3 on MIC reads 41/1; (2) OPEN: the death moment is static - drawBoom nine debris columns are deterministic constants (appear instantly, no rise) and the boom event sets no screen shake; (3) OPEN: landscape play lets the overlay pad eat the first wire lane (canvas x 0-~108) and the rail COLOR MAP footer. Watched-not-filed: lit-wire halo+filament read (suites pin it, screenshot-scale eye misread twice), empty-slot pull refusal (#1917 law + on-screen readout), WATCH solver blits the campaign in ~1.5s world time (proven route, by design), attract marquee scrim over the demo bomb (deliberate).",
+    "issues": [
+      "#12010"
+    ]
   }
 ,
 

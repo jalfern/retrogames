@@ -1408,15 +1408,21 @@ export default function TalkMeDown() {
                 </div>
             )}
             {/* #1373: tap-to-talk for seat 1 (#1287 pattern) — phones have no
-                V key, and the mic IS this game's co-op mechanic. Bottom-centre
-                keeps it clear of the d-pad (left) and A/PAGE (right). */}
+                V key, and the mic IS this game's co-op mechanic. #12010 scout:
+                "bottom-centre keeps it clear of the d-pad and A/PAGE" is false
+                at phone widths — the measured centre gap between the two pad
+                clusters is ~8 px and the pill is ~94 px, so MIC·TAP sat ON the
+                d-pad's bottom-right and PAGE's bottom-left. Portrait now docks
+                the pill pair in the empty band ABOVE the pad (between the
+                letterboxed canvas and the pad layer); landscape keeps the
+                bottom stack, where the pills collide with no control. */}
             {(TOUCH_UI || URL_TOUCH || micOn) && (screen === 'play' || screen === 'select') && !paused && (
                 <button
                     type="button"
                     data-voice-coop={micOn ? 'on' : 'off'}
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleVoice() }}
-                    className="fixed z-[62] bottom-3 left-1/2 -translate-x-1/2 font-mono text-[10px] tracking-[0.25em] px-2 py-1 border rounded"
+                    className="fixed z-[62] left-1/2 -translate-x-1/2 font-mono text-[10px] tracking-[0.25em] px-2 py-1 border rounded portrait:bottom-[13.4rem] landscape:bottom-3"
                     style={micOn
                         ? { color: '#7dffb0', borderColor: 'rgba(125,255,176,0.55)', background: 'rgba(0,0,0,0.35)', cursor: 'pointer' }
                         : { color: '#8b8b98', borderColor: 'rgba(255,255,255,0.3)', background: 'rgba(0,0,0,0.35)', cursor: 'pointer' }}
@@ -1425,17 +1431,18 @@ export default function TalkMeDown() {
                 </button>
             )}
             {/* #2287: the phone's typed mouth — X was desktop-only (#1894).
-                Sits stacked over the MIC pill so one thumb row owns both
-                channels; never rendered on a keyboard box. */}
+                Stacked over the MIC pill so one thumb row owns both channels;
+                never rendered on a keyboard box. #12010: the stack moved to the
+                band above the pad in portrait (the bottom stack overlaps PAGE
+                and the d-pad at phone widths — measured, gate-pinned). */}
             {(TOUCH_UI || URL_TOUCH) && screen === 'play' && !paused && !typeOpen && (
                 <button
                     type="button"
                     data-tmd-type-btn
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={(e) => { e.preventDefault(); e.stopPropagation(); openTypeLine() }}
-                    className="fixed z-[62] font-mono text-[10px] tracking-[0.25em] px-2 py-1 border rounded"
+                    className="fixed z-[62] left-1/2 -translate-x-1/2 font-mono text-[10px] tracking-[0.25em] px-2 py-1 border rounded portrait:bottom-[15.9rem] landscape:bottom-[calc(2.75rem+var(--sab,0px))]"
                     style={{
-                        bottom: 'calc(2.75rem + var(--sab, 0px))', left: '50%', transform: 'translateX(-50%)',
                         color: '#8b8b98', borderColor: 'rgba(255,255,255,0.3)', background: 'rgba(0,0,0,0.35)', cursor: 'pointer',
                     }}
                 >
