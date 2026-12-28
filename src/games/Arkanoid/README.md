@@ -176,9 +176,9 @@ next ideas".
   (`catchHold` 120 ticks: the ball leaves upward through the launch mechanism
   with its own `catchRelease` tell; a round-start stick still waits for the
   player, and fire still launches early), S accumulates (a re-catch extends
-  the window from its end — the old reset could not, and could even spend a
-  long window — capped at 2× the window so slow never becomes permanent, and
-  fresh after expiry), and L cancels the other powers it displaces (catch,
+  the window from its end — the old reset gave back only the window minus
+  what was left — capped at 2× the window so slow never becomes permanent,
+  and fresh after expiry), and L cancels the other powers it displaces (catch,
   expand and slow go out, the paddle shrinks with the cancel, and the per-tick
   velocity lock snaps the ball to full speed mid-flight — the cancel is real,
   not at the next bounce). Multiball's extra balls persist: balls are board
