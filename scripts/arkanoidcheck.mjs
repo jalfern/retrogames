@@ -546,6 +546,68 @@ console.log('capsule supply schedule (#12175)')
     ok(same, 'same inputs twice -> identical hash — the schedule rides no hidden counter')
 }
 
+// ------------------------------------------- the diver is interference (#12190) ----
+// Arkanoid#2 (never-dry rung, #12190): the 1986 cabinet's wall-stage enemies
+// are harmless interference the Vaus crashes through. The build's diver arm
+// carried a death that never fired (killBall is a no-op while a ball is in
+// play) but vanished the enemy on contact and skipped the tick. The fix:
+// crash-through — the enemy persists and cycles, contact is a one-shot clip
+// tell per dive, and nothing about the ball or the lives ever moves.
+console.log('the diver is interference (#12190)')
+{
+    const { makeGame, step, CFG: CF, H } = await freshSim()
+    const none = { l: false, r: false, fire: false }
+    // a ball in play, well clear of the wall and the bricks
+    const inPlay = (g) => { g.balls[0] = { x: 128, y: 160, vx: 0, vy: -1.5, stuck: false, held: 0 } }
+    // a diver sitting exactly on the Vaus, mid-dive
+    const diver = (g) => g.enemies.push({
+        x: g.paddle.x, y: CF.paddleY + 3, vx: 0, vy: 1.7, state: 'dive',
+        kind: 'sphere', patrolY: 100, diveAt: 0, dir: 1, clipped: false,
+    })
+
+    // 1. the touch ends nothing — the cabinet's interference is harmless
+    const g = makeGame(0, 1)
+    inPlay(g)
+    diver(g)
+    step(g, none)
+    ok(g.lives === 3 && g.balls.length === 1
+        && !g.events.some((e) => e.type === 'death' || e.type === 'ballLost'),
+        'a diver that touches the Vaus ends nothing — lives and ball intact, no death',
+        JSON.stringify({ lives: g.lives, balls: g.balls.length, events: g.events.map((e) => e.type) }))
+
+    // 2. the Vaus crashes through — the enemy persists and keeps diving
+    ok(g.enemies.length === 1 && g.enemies[0].state === 'dive',
+        'the enemy crashes through instead of vanishing on contact — it keeps diving',
+        JSON.stringify(g.enemies.map((e) => e.state)))
+
+    // 3. one clip tell per dive — the edge trigger holds while the enemy is
+    //    still inside the clip band (a pass-through is ~14 ticks wide)
+    ok(g.events.filter((e) => e.type === 'enemyTouch').length === 1,
+        'the clip tell fires exactly once on first contact')
+    g.events.length = 0
+    step(g, none)
+    ok(g.events.filter((e) => e.type === 'enemyTouch').length === 0,
+        'the clip tell is edge-triggered — a second overlapping tick is silent')
+
+    // 4. the exit re-arms the tell: the diver leaves the floor, re-enters,
+    //    and the next dive of the cycle clips once more
+    const g2 = makeGame(0, 1)
+    inPlay(g2)
+    diver(g2)
+    step(g2, none) // first clip
+    g2.enemies[0].y = H + 5 // past the floor
+    step(g2, none) // the exit path: state 'enter', the tell re-armed
+    ok(g2.enemies[0].state === 'enter' && g2.enemies[0].clipped === false,
+        'the exit re-arms the clip tell — the interference keeps cycling')
+    g2.events.length = 0
+    g2.enemies[0].state = 'dive' // the next dive, on the Vaus again
+    g2.enemies[0].x = g2.paddle.x
+    g2.enemies[0].y = CF.paddleY + 3
+    step(g2, none)
+    ok(g2.events.filter((e) => e.type === 'enemyTouch').length === 1,
+        'the next dive clips again — one tell per dive, for the whole cycle')
+}
+
 // ------------------------------------------------------------------ mutants ----
 if (process.argv.includes('--mutate')) {
     const attractPath = new URL('../src/games/Arkanoid/attract.js', import.meta.url).pathname
