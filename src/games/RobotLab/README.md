@@ -266,10 +266,19 @@ The drawer **refuses to close** when the crate sits on the rail track
    controls now name the toggle (`C / CAM: …`), and the pause card reads them
    (the game registers no `touchControls`), so the legend is truthful on both
    surfaces. robokitcheck gate 21 pins both halves.
-5. Phone 390×844: the ASSEMBLY manifest strip (bottom, intentional #8817)
+5. ~~Phone 390×844: the ASSEMBLY manifest strip (bottom, intentional #8817)
    sits under the pad — the LIFT/GRIP face circles cover its rows and the
    PAD·STICK chip covers its header line. Logged, not built (layout/chrome
-   task; the strip is not the gap, the overlap is).
+   task; the strip is not the gap, the overlap is).~~
+   **CLOSED by #12215**: the phone dock now lifts by `--vcpad-h` (#8920's
+   published pad band, the type chip included) —
+   `max-sm:bottom-[calc(0.5rem+var(--vcpad-h,0px))]`. The property is unset
+   wherever the pad is not drawn, so the dock falls back to the old bottom-2
+   byte-for-byte on desktop and in every phase the pad is hidden. Measured at
+   390×844: strip y724–836 under a 122 px pad (overlap) → y602–714, 8 px
+   clear of the pad's top. The same pass closed the issue's second item: the
+   JOINT TORQUE header reads `CAM=WRIST-CAM` on touch (the pad's face button,
+   #12207) and keeps `C=WRIST-CAM` where the keyboard has a C key.
 
 ## Stage 4a knock-recovery tail (#1570, slot a)
 Root cause of the basin-flip finding: cannon-es hinges carry no joint limits,
