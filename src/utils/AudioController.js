@@ -1426,6 +1426,31 @@ export const MUSIC = {
             1, 0, 0, 2, 1, 0, 0, 2, 1, 0, 0, 2, 1, 0, 0, 2,
         ],
     },
+    // SKYWARD (#12256) — the sky's melody: an ORIGINAL synthesized bed for the
+    // open-ocean flight (the header law: original work, never a transcription).
+    // F major, I–vi–IV–V (F–Dm–B♭–C) — the warmest walk on the shelf, and the
+    // point is calm: step 0.26 is a slow eighth grid (~115 BPM quarter), the
+    // lead a quarter-note arc that soars (A4–C5–F5 in bar one) then settles
+    // phrase by phrase, half the steps silent so the wind and the motor keep
+    // the air. The bass is a root+fifth pedal a bar at a time — no pump, no
+    // Perc: this is score under a flight, not a race. The loop's last note (D5)
+    // falls a fourth to the first (A4) so the repeat reads as a new phrase,
+    // not a stuck record.
+    skyward: {
+        step: 0.26,
+        lead: [
+            69, 0, 72, 0, 77, 0, 72, 0,
+            74, 0, 77, 0, 74, 0, 72, 0,
+            70, 0, 74, 0, 77, 0, 74, 0,
+            72, 0, 76, 0, 79, 0, 74, 0,
+        ],
+        bass: [
+            41, 0, 0, 0, 48, 0, 0, 0,
+            38, 0, 0, 0, 45, 0, 0, 0,
+            34, 0, 0, 0, 41, 0, 0, 0,
+            36, 0, 0, 0, 43, 0, 0, 0,
+        ],
+    },
 }
 
 class AudioController {
