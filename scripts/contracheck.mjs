@@ -26,6 +26,7 @@ import { makeGame, step, autopilot, stateHash, CFG, PLATFORMS, FALLS_LEDGES, war
 import { parseCall, intentKey } from '../src/games/Contra/voicecalls.js'
 import { drawCapsule, drawCarrier, seatTagState, TAG_WARN, SKY_BASE, MUZZLE_BASE, heatSky, heatMuzzle, outNotice } from '../src/games/Contra/art.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
+import { startRelaySim } from './lib/relaysim.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SIM = join(ROOT, 'src/games/Contra/sim.js')
@@ -4650,7 +4651,7 @@ const browser = await launch()
 
     // S4 live co-op: the blue seat is on the field from the drop, and a WASD
     // press claims it — the human takes the pad from the CPU.
-    await page.evaluate(() => { window.__game && window.__game.reset(99) })
+    await page.evaluate(() => { window.__game && window.__game.reset(99); window.__game.release() })   // #12091: reset locks the rAF loop (#7780) — the real-key driver releases it so the sim runs again
     await page.waitForTimeout(200)
     const withAlly = await page.evaluate(() => window.__contraTest.probe())
     r.check("S4 live: the blue seat rides the hero's shoulder from the drop",
@@ -4711,7 +4712,7 @@ const browser = await launch()
     // force the death path through the DEV setup hook, then restart with keys.
     // Fresh sim first: the earlier open-core leg may have already won the run
     // (screen clear end=win), so reset to a live play state before forcing death.
-    await page.evaluate(() => { window.__game && window.__game.reset(99); window.__contraTest.setup({ lives: 1, allyOut: true }) })   // #2814 shared-pool law: seat 2 stood down, the hero's last pool life must end the run deterministically
+    await page.evaluate(() => { window.__game && window.__game.reset(99); window.__game.release(); window.__contraTest.setup({ lives: 1, allyOut: true }) })   // #12091 release + #2814 shared-pool law: seat 2 stood down, the hero's last pool life must end the run deterministically
     await page.waitForTimeout(120)
     let over = null
     for (let guard = 0; guard < 40; guard++) {
@@ -4786,17 +4787,22 @@ const browser = await launch()
     await page.keyboard.up('ArrowRight')
     r.check('#2847 deck pod delivers its gun through real keys', podWeapon === 'machine', `weapon=${podWeapon}`)
 
-    // #3057 live: the payout digits stamp in the real loop. The gold band sits
-    // ABOVE the pod's own sprite line (the capsule rides the deck; the digits
-    // rise from deck-12), so the capsule can't poison the count — the baseline
-    // is sampled at the same spot while the pod still sits there.
+    // #3057 live: the payout digits stamp in the real loop. The stamp is the
+    // one thing in this band that paints EXACT popGold (#ffd23c): after the
+    // capture the pod is gone, and the world around the band paints zero
+    // exact-gold pixels (probe #12091: dark-phase baseline 0, peak 61 = the
+    // "+1000" font bit-for-bit). The old loose-filter delta-vs-baseline was a
+    // pulse-phase coin flip — the pod's lit phase alone paints 66 #ffd23c
+    // pixels, more than the digits' 61, so "delta >= 30" could not hold once
+    // the sim ran live again (#12091 run 2: base=93 peak=104 delta=11). The
+    // baseline is still sampled, but as a reported diagnostic, not the gate.
     {
         const goldBand = (cx, cy) => page.evaluate(([cx, cy]) => {
             const c = document.querySelector('canvas')
             const k = c.width / 384
             const d = c.getContext('2d').getImageData(Math.round((cx - 30) * k), Math.round((cy - 17) * k), Math.round(60 * k), Math.round(17 * k)).data
             let n = 0
-            for (let i = 0; i < d.length; i += 4) if (d[i] > 230 && d[i + 1] > 190 && d[i + 1] < 235 && d[i + 2] < 110) n++
+            for (let i = 0; i < d.length; i += 4) if (d[i] === 255 && d[i + 1] === 210 && d[i + 2] === 60) n++
             return n
         }, [cx, cy])
         await page.evaluate(() => window.__contraTest.setup({ podHere: true, podKind: 'fire', podDX: 40 }))
@@ -4814,13 +4820,13 @@ const browser = await launch()
         }
         await page.keyboard.up('ArrowRight')
         let goldPeak = 0
-        for (let guard = 0; guard < 12 && goldPeak < 20; guard++) {
+        for (let guard = 0; guard < 12 && goldPeak < 40; guard++) {
             const p = await page.evaluate(() => window.__contraTest.probe())
             goldPeak = Math.max(goldPeak, await goldBand(capX - p.cam, CFG.ground - 2))
             await page.waitForTimeout(60)
         }
-        r.check('#3057 live: a letter captured stamps its payout — gold digits rise where the pod sat (count measured against the bare-pod baseline at the same spot)',
-            captured && pod !== null && goldPeak - base >= 30, JSON.stringify({ captured, base, goldPeak }))
+        r.check('#3057 live: a letter captured stamps its payout — gold digits rise where the pod sat (exact popGold at the stamp site — "+1000" paints 61, the world paints 0)',
+            captured && pod !== null && goldPeak >= 40, JSON.stringify({ captured, base, goldPeak }))
     }
 
     // #2880 browser legs: the probe carries housing truth through the real
@@ -5111,7 +5117,7 @@ const browser = await launch()
     // #2902 attract teaches the loop: force the demo's death onto the harness
     // clock, and the attract screen runs one LOOP 2 pass with the banner before
     // handing the copy back — the mechanic advertises itself pre-clear.
-    await page.evaluate(() => { window.__game && window.__game.reset(99); window.__contraTest.setup({ lives: 0, kill: true, allyOut: true, noContinue: true }) })
+    await page.evaluate(() => { window.__game && window.__game.reset(99); window.__game.release(); window.__contraTest.setup({ lives: 0, kill: true, allyOut: true, noContinue: true }) })   // #12091 release
     let overT = null
     for (let g0 = 0; g0 < 40; g0++) {
         await page.waitForTimeout(200)
@@ -5229,12 +5235,19 @@ const browser = await launch()
     // A fresh profile on a touch phone: the first tap starts the run AND raises
     // the gate (never a phantom click on the switches — the #2971 regression).
     // YES keeps banking mid-take (LIVE plate paints); NO plays on silently.
+    //
+    // #12091: the gate only rises when the relay probe answers sessions:true,
+    // and #7491 gates that probe to real relay origins — a localhost page must
+    // opt in. The established pattern (claptestplay): the production worker on
+    // 127.0.0.1 (relaysim, R2 mock -> sessions:true), relocated via ?store=.
+    // A test browser never bills the live worker.
+    const relaySim = await startRelaySim()
     const phoneLeg = async (answer) => {
         const pp = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })
         const pErrs = []
         pp.on('pageerror', (e) => pErrs.push(e.stack || e.message))
         try {
-            await pp.goto(`${BASE}/contra?touch=1`, { waitUntil: 'load' })
+            await pp.goto(`${BASE}/contra?touch=1&store=${encodeURIComponent(relaySim.base)}`, { waitUntil: 'load' })
             await pp.waitForFunction(() => !!window.__contraTest, null, { timeout: 15000 })
             await pp.waitForTimeout(900) // let the attract sim wake so the tap lands as START
             // #4377: the stage reserves the chrome band, so the canvas sits lower
@@ -5255,12 +5268,16 @@ const browser = await launch()
                 await pp.waitForTimeout(50)
             }
             playing = await pp.evaluate(() => window.__contraTest.probe()?.screen === 'play')
+            // #12091: a missing gate must FAIL the checks below visibly, never
+            // crash the run — an uncaught click timeout took the whole suite down.
             if (answer === 'yes') {
-                await pp.click('#consent-name')
-                await pp.type('#consent-name', 'qabot')
-                await pp.click('#consent-motion')
-                await pp.click('#consent-yes')
-            } else {
+                if (gateUp) {
+                    await pp.click('#consent-name')
+                    await pp.type('#consent-name', 'qabot')
+                    await pp.click('#consent-motion')
+                    await pp.click('#consent-yes')
+                }
+            } else if (gateUp) {
                 await pp.click('#consent-no')
             }
             const recorded = await (async () => {
@@ -5299,7 +5316,13 @@ const browser = await launch()
             await pp.close()
         }
     }
-    const granted = await phoneLeg('yes')
+    let granted, declined
+    try {
+        granted = await phoneLeg('yes')
+        declined = await phoneLeg('no')
+    } finally {
+        relaySim.close()   // #12091: the sim's server handle must not outlive the leg, even on a throw
+    }
     r.check('#2971 phone: the first tap starts the run AND raises the gate',
         granted.playing && granted.gateUp, `playing=${granted.playing} gate=${granted.gateUp}`)
     r.check('#2971 phone: the tap never flips the motion switch before the player sees it',
@@ -5314,7 +5337,6 @@ const browser = await launch()
         granted.pScreen === 'play', `screen=${granted.pScreen}`)
     r.check('#2971 phone: no page errors on the granted leg', granted.pErrs.length === 0, granted.pErrs.join(' | '))
 
-    const declined = await phoneLeg('no')
     r.check('#2971 phone: the first tap starts the run AND raises the gate (declined leg)',
         declined.playing && declined.gateUp, `playing=${declined.playing} gate=${declined.gateUp}`)
     r.check('#2971 phone: NO plays on silently — nothing records',
@@ -5643,7 +5665,7 @@ const browser = await launch()
     const leg = await vp.evaluate(() => {
         const T = window.__contraTest
         T.start()
-        window.__game.reset(21, 2)
+        window.__game.reset(21, 2); window.__game.release()   // #12091: driver releases the lock reset took (#7780)
         // spy every frequency the controller binds at oscillator birth
         window.__oscLog = []
         const proto = AudioContext.prototype
@@ -5698,7 +5720,7 @@ const browser = await launch()
     const captureScript = async (up) => {
         const T = window.__contraTest
         T.start()
-        window.__game.reset(21, 1)
+        window.__game.reset(21, 1); window.__game.release()   // #12091: driver releases the lock reset took (#7780)
         return new Promise((resolve) => {
             const c = document.querySelector('canvas')
             const k = c.width / 384
@@ -5806,7 +5828,7 @@ const browser = await launch()
     const dp = await openGame(browser, { url: `${BASE}/contra`, hook: '__contraTest', start: true, wait: 300 })
     const dErrs = []
     dp.on('pageerror', (e) => dErrs.push(e.stack || e.message))
-    await dp.evaluate(() => { window.__contraTest.start(); window.__game.reset(31, 1) })
+    await dp.evaluate(() => { window.__contraTest.start(); window.__game.reset(31, 1); window.__game.release() })   // #12091 release
     await dp.waitForTimeout(150)
     const inkScript = () => {
         const pr = window.__contraTest.probe()
@@ -5919,7 +5941,7 @@ const browser = await launch()
     // stand the run just under the mark, then spend real bullets on the jungle:
     // the first kill crosses 30,000 and the cabinet owes a life.
     const s0 = await ep.evaluate(() => {
-        window.__game && window.__game.reset(99)
+        window.__game && window.__game.reset(99); window.__game.release()   // #12091 release
         const p = window.__contraTest.probe()
         window.__contraTest.setup({ score: p.nextExt - 50, lives: 2 })
         return window.__contraTest.probe()
