@@ -10,7 +10,7 @@ import { makeGame, step, stepOk, stateHash, CFG, seatRival } from '../src/games/
 import { RACES, GRID, BREAKDROP, buildHeights, FINALE_RACE, MENACE_RACE, AERIAL_RACE, MUSIC_STEPS, PAIRS, TILE_TINTS, tileTint, bedFor, musicStepFor } from '../src/games/MarbleMadness/levels.js'
 import { busLevel, leadVibrato, dynamicsFor, SWELL_BASE, VIB_MAX_CENTS } from '../src/games/MarbleMadness/dynamics.js'
 import { wobbleAt, knockVibrato, WOBBLE_TICKS, KNOCK_TURNS, KNOCK_VIB_CENTS, KNOCK_VIB_HZ } from '../src/games/MarbleMadness/wobble.js'
-import { corridorWidth, narrowness, targetZoom, goalCompass, ZOOM_BASE, PUSH_GAIN, ZOOM_SMOOTH, OPEN_WIDTH, TIGHT_WIDTH } from '../src/games/MarbleMadness/camera.js'
+import { corridorWidth, narrowness, targetZoom, goalCompass, portraitZoom, PORTRAIT_MAX, ZOOM_BASE, PUSH_GAIN, ZOOM_SMOOTH, OPEN_WIDTH, TIGHT_WIDTH } from '../src/games/MarbleMadness/camera.js'
 import { trampRest, trampVz, TRAMP } from '../src/games/MarbleMadness/trampoline.js'
 import { plan, bfsPath, decide } from '../src/games/MarbleMadness/planner.js'
 import { MUSIC, MUSIC_BUS } from '../src/utils/AudioController.js'
@@ -353,6 +353,7 @@ ok('brake budget fits physics (maxV needs >0.4 + v*6)', CFG.maxV > 0.1)
 // pins keep the seams from being silently dropped by a later refactor.
 {
     const idxSrc = readFileSync(new URL('../src/games/MarbleMadness/index.jsx', import.meta.url), 'utf8')
+    const camSrc = readFileSync(new URL('../src/games/MarbleMadness/camera.js', import.meta.url), 'utf8')
     ok('the stage is measured: resize() listens on window and renders 1:1 CSS×dpr',
         /window\.addEventListener\('resize', resize\)/.test(idxSrc) &&
         /canvas\.width = Math\.max\(1, Math\.round\(rect\.width \* dpr\)\)/.test(idxSrc) &&
@@ -366,6 +367,19 @@ ok('brake budget fits physics (maxV needs >0.4 + v*6)', CFG.maxV > 0.1)
         /cs = Math\.max\(1, k\)/.test(idxSrc))
     ok('the marble anchors at 40% of whatever frame; the anchor X stays scale-invariant',
         /anchorY = Math\.round\(\(cssH \* 0\.40\) \/ k\)/.test(idxSrc) && /const ANCHOR_X = W \/ 2/.test(idxSrc))
+    // #12064 amended this block in place (the slice-183/184/185 precedent): the
+    // fill law above is untouched; the painter adds ONE multiplier — pz, the
+    // pure portraitZoom of the frame — between camZoom and the screen. Every
+    // shape at or below PORTRAIT_START answers exactly 1, so desktop and the
+    // harness viewports keep their present pixels and the pins above stay true.
+    ok('the tall-phone push-in is pure and rides the world pass only (#12064)',
+        portraitZoom(512, 384) === 1 && portraitZoom(820, 680) === 1 && portraitZoom(390, 520) === 1 &&
+        portraitZoom(390, 780) > 1.6 && portraitZoom(390, 780) <= PORTRAIT_MAX &&
+        /pz = portraitZoom\(cssW, cssH\)/.test(idxSrc) &&
+        /ctx\.scale\(camZoom \* pz, camZoom \* pz\)/.test(idxSrc) &&
+        /anchorY \+ camZoom \* pz \* \(isoY/.test(idxSrc))
+    ok('the push-in law is pure (no rng, no audio, no Date, no DOM)',
+        !/Math\.random|Date\.now|audioController|document\./.test(camSrc))
     ok('the sky tiers are normalized seeds (stable across resizes, no re-seed jump)',
         /stars\.push\(\[\(\(i \* 173\) % 997\) \/ 997/.test(idxSrc) && /su \* cssW, sv \* cssH, 1, 1/.test(idxSrc))
 }
@@ -543,12 +557,14 @@ ok('brake budget fits physics (maxV needs >0.4 + v*6)', CFG.maxV > 0.1)
             !/goalCompass|compass/.test(readFileSync(new URL('../src/games/MarbleMadness/sim.js', import.meta.url), 'utf8')))
     }
 
-    // seams pinned in the painter
+    // seams pinned in the painter (#12064 amended both in place: the world
+    // pass now scales camZoom*pz — the tall-phone push-in — and toScreen rides
+    // the same product; the easing law above is untouched)
     ok('seam pinned: the zoom eases toward the per-cell target every frame',
         /camZoom \+= \(targetZoom\(gs\.heights, GRID, Math\.floor\(cm\.y\), Math\.floor\(cm\.x\)\) - camZoom\) \* ZOOM_SMOOTH/.test(idxSrc) &&
-        /ctx\.scale\(camZoom, camZoom\)/.test(idxSrc))
+        /ctx\.scale\(camZoom \* pz, camZoom \* pz\)/.test(idxSrc))
     ok('seam pinned: a new race resets the zoom to base; the whole view scales with camZoom',
-        /camZoom = ZOOM_BASE/.test(idxSrc) && /camZoom \* \(isoX/.test(idxSrc) && !/ctx\.scale\(ZOOM, ZOOM\)/.test(idxSrc))
+        /camZoom = ZOOM_BASE/.test(idxSrc) && /camZoom \* pz \* \(isoX/.test(idxSrc) && !/ctx\.scale\(ZOOM, ZOOM\)/.test(idxSrc))
 }
 
 // ------------- per-section trampoline (#1758 item 5, physics half) ----------

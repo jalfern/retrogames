@@ -55,6 +55,28 @@ export function targetZoom(heights, grid, r, c) {
     return ZOOM_BASE * (1 + PUSH_GAIN * narrowness(heights, grid, r, c))
 }
 
+// #12064 — the tall-phone push-in. The #9520 stage fits the design WIDTH to the
+// CSS width (k = cssW/512) and holds the marble at 40% of the frame; on a tall
+// portrait cabinet (the box fills the height, aspect capped 1:2) the iso course
+// then reads as a thin band across the middle third and the marble shrinks to a
+// glance-dot — "small game, big emptiness". The fill law stays (the box still
+// reaches the pad); the painter revises zoom WITHIN it: the taller the frame,
+// the harder the world is pushed toward the ball — less course visible, a
+// marble the phone glance can read. Pure over the frame shape only (no rng, no
+// Date, no DOM): the sim, stateHash and the attract replay never see it, and
+// every shape at or below PORTRAIT_START answers exactly 1 — desktop and the
+// harness viewports keep their present pixels.
+export const PORTRAIT_START = 1.5  // frame aspect (h/w) where the push-in begins
+export const PORTRAIT_SLOPE = 1.5  // push-in gained per unit of aspect past the start
+export const PORTRAIT_MAX = 1.8    // the hardest push the world ever takes
+
+export function portraitZoom(cssW, cssH) {
+    if (!(cssW > 0) || !(cssH > 0)) return 1
+    const over = cssH / cssW - PORTRAIT_START
+    if (over <= 0) return 1
+    return Math.min(PORTRAIT_MAX, 1 + over * PORTRAIT_SLOPE)
+}
+
 // #9437 scout round 1 — the goal compass. The cabinet's overview showed the
 // whole course at once; the push-in camera loses the goal ring off-screen at
 // race start and in every narrow section, so the player steered by feel (the
