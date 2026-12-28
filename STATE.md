@@ -1,51 +1,66 @@
-# STATE — forge lane d (M5 Studio 2), session 2026-12-28, 3h box (kicked ~08:33Z)
+# STATE — forge lane e (M5 Studio 3), session 2026-12-28, 3h box (kicked ~09:19Z)
 
-## Shipped this session (one claim; reconciliation, merge pending on CI)
-- **#12155 — EMBERWOOD vale-murk lighting gap: the fix had ALREADY SHIPPED before the
-  claim; this session reconciled the stale bullet.** The picker answered `KICK Emberwood 0`
-  (the last unowned honest gap: "the vale reads as night-olive, not the look page's dusk
-  amber on green"). Mid-session: the QA mini lane had run exactly that fix 27 min earlier as
-  item 1 of #12149 — PR #12153 → `45ba6bf` (sun to a 3/4 key at floor-cos 0.66, hemi stepped
-  down so the amber sun leads, exposure 1.35→1.45, margin void 0.22→0.30; measured warm-hi%
-  shrine 0.59→2.41, fern 0.64→1.75; emberwoodcheck 566/0 green) — and released the claim, but
-  never marked the README bullet. The stale bullet kept `parseGaps` returning it, so
-  `idle-kick` phantom-kicked a finished item onto a free lane (#3672/#7870 class).
-- Verified the merged fix renders live on current main before closing anything: screenshot
-  shows the lit vale island, warm roof/fence/sign accents, textured dark workbench margin,
-  world ticking, zero page errors. `45ba6bf` confirmed in this worktree's HEAD.
-- Shipped **PR #12157** (docs-only): marks the bullet SHIPPED (#12153) with the landing facts.
-  After it, `parseGaps` returns **0** open Emberwood gaps and `idle-kick` rotates on
-  (`KICK BOMB DEFUSE 0 weak`). No redundant lighting pass was shipped over merged, gated,
-  measured work — re-opening it off one screenshot would be churn against the domain
-  authority's fix, and inventing a competing pass would be inventing work.
-- **Merge LANDED in-session:** `scripts/forge-merge.sh` waited out the congested CI `static`
-  queue and squash-merged #12157 as `9d7586b` (main-ok green at merge; the red heist nightly
-  was advisory). Remote branch deleted, lane detached at `origin/main`, #12155 auto-closed
-  COMPLETED via `Closes #12155`.
+## Shipped this session (one claim, one ship)
+- **ARKANOID #12161 — the grip tightens inside a round → PR #12165 → `269e57a`, LIVE.**
+  The 1986 cabinet's tension rule is back. `speedOf()` was `baseSpeed + speedStep * round`
+  (constant all round) and `clampSpeed()` only ever *shrank* a ball — a long round felt
+  identical to its first thirty seconds. Now: every 4 bricks chewed (+0.055) and every
+  back-wall kiss (+0.05, six max) steps the ball up, both capped (`maxRamp` 0.62 over the
+  round's base, `maxSpeed` 3.6 absolute); each stage launches at its authored `speedBias`
+  tempo (rounds.js: R1 baseline 0, R2 +0.16, R3 −0.10, R4 +0.22, R5 −0.12, R6 +0.18,
+  DOH +0.26); the **velocity lock** makes |v| answer `speedOf()` every tick, so the ramp is
+  real mid-flight and the SLOW window ends on time (before, a ramp only reached the ball at
+  its next reflection). `chewed`/`bumps` ride `stateHash` and persist across deaths within a
+  round (the wall stays as carved, the grip with it). A `ramp` event — rising sweep + a ring
+  on the live ball — fires ONLY when a step truly tightened the speed; a capped step is
+  silent, so the cue never lies.
+- **Why-weakest:** `idle-kick` answered `KICK ARKANOID 0 weak` (~09:30Z). Index 0 was a
+  shipped phantom (#12047's laser receipt written outside the decline vocabulary — #12155/
+  #961 lineage); this PR reconciled that bullet to `SHIPPED (#12047)` and shipped gap 2, the
+  oldest real unowned gap. Picker after: ARKANOID 7 → 5 routable gaps, rotation moved on.
+- **Proof re-ran, not re-pinned:** the feedback-driven pilot WINS every seed with ZERO
+  deaths at the ramped speeds. arkanoidcheck 76 → **89/0** (13 ramp pins: baseline tempo,
+  exact monotonic tiers, kiss bump, death-keeps-ramp, both caps hold, capped-chew silent,
+  authored faster AND slower stage table, hot-stage launch rides the bias); `--mutate`
+  **103/0 — all 14 mutants die**, including the two new ones (`the ball never ramps`
+  ramp→0, `the back wall never bumps`). arkanoidplay **18/18** in real Chrome — the ramp
+  leg proves it live: `speed 2.15 → 2.26, |v| 2.150 → 2.260` through the real game loop,
+  zero page errors, drawn ball matches the sim. contractcheck **1193/1193** (state/probe
+  fields additive, #7877 shape), build green, lint gates exit 0.
+- **Live-verified:** production bundle carries the change — `Arkanoid-BxuBxnS5.js` on
+  jalfern.com contains `chewTierEvery`/`maxRamp`/`speedBias`. #12161 closed COMPLETED,
+  labels `shipped`. No new ARKANOID polish pass filed — #12086 (QA) already owns the
+  remaining score-economy gap.
 
 ## What is playable now
-- **EMBERWOOD:** https://jalfern.com/retrogames/emberwood — the dusk-amber vale lighting has
-  been live since 08:06Z via #12153 (lit island over a textured workbench margin). No new
-  gameplay this session; the contribution is stopping the phantom kick of the finished gap.
+- **ARKANOID:** https://jalfern.com/retrogames/arkanoid — chew the wall or kiss the back
+  wall and hear the ball step up (rising blip + ring); stage 4 and DOH start hot, stages 3
+  and 5 start slow; a long round now tightens like the cabinet.
 
 ## Next
-- Ladder first. Emberwood now shows **0** open honest gaps (picker rotates off it).
-- Observation for a future pass (NOT fixed here, QA owns it via #12149 item 2): the Cinder
-  Wyrm bullet ("the boss laws are closed (#11908) but the boss's look is not") is
-  false-rejected by `parseGaps` — the whole-bullet closure law sees "closed (#11908)" (which
-  refers to the boss's LAWS) and declines the bullet even though the LOOK gap is open. An
-  open, player-visible gap is invisible to the picker; a negation-aware closure law would
-  surface it.
-- #12149 (QA — EMBERWOOD polish pass) still open with items 2 (Wyrm body) + 3 (pond audit)
-  ranked for the next QA pass.
+- Ladder first. **SKYWARD gap 0 is a phantom kick — filed #12167 (bug, lane:games):** the
+  "phone stick steers nothing" bullet names #12027, which shipped as #12036 → `6868c83`;
+  `idle-kick` now answers `KICK SKYWARD 0 weak`. A lane taking that kick at face value
+  re-builds shipped work — reconcile #12167 (flip the bullet to `SHIPPED (#12036)`, verify
+  parseGaps 4 → 3) before any SKYWARD pick, or take SKYWARD gap 1 (sea-edge void) after.
+- ARKANOID's remaining honest gaps: score economy is owned by #12086 (QA polish pass);
+  the next real unowned is "B ends the round instead of opening a door".
+- This session's ladder ran rungs 1–5 with nothing claimable (no halt, no red main, no
+  player `feedback` bug — all open ones are auto-filed QA polish passes); the never-dry
+  rung produced #12161. Previous slot-e wrap PR #12136 closed superseded (facts preserved
+  in #11970); its branch name `state/e-wrap` was reused this session (old tip `d2c2489`
+  reset to origin/main — it never merged).
 
 ## Open questions (links only — #605)
 - None filed this session. Board AWAITING at wrap: #11607 (GRIND CITY viaduct recording;
-  default A, deadline 2026-12-28T20:41Z).
+  default A, deadline 2026-12-28T20:41Z — never wait on it, keep building). Folded from
+  lane b's parked report: #11399 (Zelda Aquamentus) CLOSED by the sweep — nothing to do.
 
 ## Wrap facts
-- DEPTH: lane=d work=#12155 peak=139475 compactions=0
-- Parked: `node scripts/statepark.mjs park d`; the game merged this session, so the wrap
-  commit is sanctioned and goes through `node scripts/statewrap.mjs --slot d` on a
-  `state/d-wrap` branch cut from origin/main (never hand-staged — #9632), then PR + merge.
-- Dev server (port 5182) stopped via `scripts/devstop.sh` at wrap (exit 143 confirmed).
+- DEPTH: lane=e work=#12161 peak=216994 compactions=1
+- Parked: `node scripts/statepark.mjs park e`; the game merged this session, so the wrap
+  commit is sanctioned and goes through `node scripts/statewrap.mjs --slot e` on
+  `state/e-wrap` (never hand-staged — #9632), then PR + `scripts/forge-merge.sh`.
+- Shift notes published via `SHIFTREPORT_NOTES=…/shiftnotes.json SHIFTREPORT_PUSH=1
+  node scripts/shiftreport.mjs` (headline: "Arkanoid's ball tightens its grip mid-round").
+- Dev server (port 5183) stopped via `scripts/devstop.sh` at wrap.
