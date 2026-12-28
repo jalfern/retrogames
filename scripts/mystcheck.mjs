@@ -3614,6 +3614,21 @@ console.log('MYST — the Book of Myst opening act (#11978, scout round 38)')
   // — the voice: both cues are real, and additive (the sfx map ignores unknowns)
   ok(plan('bookOpen').length >= 1 && plan('bookTouch').length >= 1,
     'the act has a voice of its own — cover creak and the pull into the page')
+  // — #12140: the open cover's inscription face is pickable like the closed
+  //   one was; a second cover click must not re-fire the swing (message reset,
+  //   creak twice over a still book).
+  const reclick = dispatch(opened.state, { t: 'click', id: 'mystBook' })
+  ok(reclick.state === opened.state && reclick.events.length === 0,
+    'an open book ignores a second touch of its cover — the swing plays once')
+  // — #12140 source pins: the cover opens by MOTION, not by teleport. The rig
+  //   is one volume with a hinged leaf that eases (update), and the loop feeds
+  //   it real time so the creak rides the swing.
+  const rig = readFileSync('src/games/Myst/bookScene.js', 'utf8')
+  ok(/coverHinge\.rotation\.z\s*=\s*Math\.PI\s*\*/.test(rig) && /export function buildBookScene[\s\S]*update\s*=/.test(rig),
+    'the cover hinges on the spine and eases open — one volume, not two swapped poses')
+  const jsxBook = readFileSync('src/games/Myst/index.jsx', 'utf8')
+  ok(/book\.pose\(gs\.bookStage \|\| 'open'\)\s*\n\s*book\.update\(dt \/ 1000\)/.test(jsxBook),
+    'the frame loop drives the hinge with real time — the creak describes motion, not a cut')
 }
 
 console.log(`\n${pass} pass, ${fail} fail`)

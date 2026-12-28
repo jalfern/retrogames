@@ -1177,6 +1177,7 @@ const MystGame = () => {
       if (bookFlight && fade >= 1) bookFlight = false
       if (screenRef.current === 'play' && (gs.bookStage || bookFlight)) {
         book.pose(gs.bookStage || 'open')
+        book.update(dt / 1000) // #12140 — the hinge swings in real time; the creak rides the motion
         renderer.render(book.scene, book.cam)
       } else {
         renderer.render(scene, camera)
@@ -1883,7 +1884,7 @@ const MystGame = () => {
           const cam = bookMode ? book.cam : camera
           const spots = bookMode ? book.hots : hotList()
           root.updateMatrixWorld(true)
-          if (bookMode) { book.pose(gs.bookStage); book.scene.updateMatrixWorld(true) } // pose + world matrices current before Box3 reads them
+          if (bookMode) { book.pose(gs.bookStage); book.update(10); book.scene.updateMatrixWorld(true) } // pose + settle the swing + world matrices current before Box3 reads them (#12140: a tap mid-swing lands where the cover WILL be)
           cam.updateMatrixWorld(true)
           cam.matrixWorldInverse.copy(cam.matrixWorld).invert()
           const r = canvas.getBoundingClientRect()
