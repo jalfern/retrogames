@@ -411,8 +411,15 @@ restore → 201/201.
   chip, the SYNC WINDOW label + value, the seat chips with chipInk's debt ink,
   and the first-vent coach card. Pointer-transparent (#1673 law), play screen
   only, and the face stays 640x360 byte-for-byte — the one-shared-machine-face
-  look page holds. **Still staged:** the vent teach panel at phone size and
-  any further portrait art pass.
+  look page holds. The second slice (#12080 gap-0) relayed the **first-vent
+  teach panel** itself: while the panel is up the strip carries
+  `E.ventPanel`'s own rows — bar + needle in the VENT chip inks (holder amber,
+  worker green), both subs at 8 px, the dismissal line — REPLACING the coach
+  card (the panel is the superset lesson, #1812 item 1), with the face's own
+  `· YOU` tag law (loop-stashed `hud.youSeat`, never a second seat law). The
+  face is untouched; the phone leg of defusedrive (390x844 touch context)
+  walks the solver to the first vent and reads the rows out of the DOM.
+  **Still staged:** any further portrait art pass.
 - **FIXED same session (#12033): the phone crew screen was dishonest for
   touch.** The CO-OP tile was not a touch target — tapping it (or anywhere on
   the select screen) silently launched SOLO with `players: 1` and no
@@ -441,11 +448,9 @@ restore → 201/201.
   lamps contradicting it on the same frame. Now: zero strikes earns
   `CLEAN RUN · NO STRIKES`; any strikes get the ledger, `RUN CLEARED ·
   STRIKES n`. Proof: defusecheck source pin + a strike-run win card.
-- **STAGE — round 1 scout (#12033, slot c): the cabinet has no memory.** No
-  TOP/HIGH SCORE anywhere and zero localStorage: every run's score evaporates
-  at restart, while the repo ships `arcade.<game>.top` in a dozen titles
-  (Joust, QBert, Tetris… and SkyhookSalvage's #9454 scout added it there for
-  exactly this reason). **Stage:** `arcade.bombdefuse.top` behind try/catch
-  (the Joust law — private mode forgets, never throws), loaded at mount and
-  live-updated when a score passes it, with a TOP line on the over-card and
-  the attract card once a record exists.
+- **CLOSED (#12138): the cabinet has memory.** `arcade.bombdefuse.top` lives
+  behind try/catch (the Joust law — private mode forgets, never throws),
+  loaded at mount and live-updated the moment a run's score passes it (a tab
+  closed mid-run still keeps the best), re-armed per run so the over-card can
+  wear NEW RECORD, with the TOP line on the over-card and the title band once
+  a record exists.

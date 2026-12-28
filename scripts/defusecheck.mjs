@@ -1369,6 +1369,23 @@ console.log('\n— #12080 polish pass gates —')
         'the relay is pointer-transparent and never touches a canvas — pure chrome in the dead space')
     ok(strip.includes('E.KIND_NAME[st.kind]') && strip.includes('E.COLORS[st.color]') && strip.includes('E.curWindow(gs)') && strip.includes('coach.card'),
         'the relay carries the five facts: step name, step verb, TARGET colour, SYNC WINDOW, coach card')
+    // #12080 gap-0 slice 2: the first-vent teach panel rides the relay too —
+    // the face's 7-9px rows are unreadable inside the phone letterbox, so the
+    // strip carries E.ventPanel's own words and REPLACES the coach card while
+    // the panel is up (the panel is the superset lesson, #1812 item 1).
+    ok(strip.includes('panel: hud.panel ? { holder: hud.panel.holder, bar: hud.panel.bar, barSub: hud.panel.barSub, needle: hud.panel.needle, needleSub: hud.panel.needleSub }') && strip.includes('youSeat: hud.youSeat'),
+        'the relay carries the panel rows + the face\'s youSeat verdict — no second seat law of its own')
+    ok(strip.includes('{snap.panel.bar}{ptag(snap.panel.holder, snap.panel.bar)}') && strip.includes('{snap.panel.needle}{ptag(1 - snap.panel.holder, snap.panel.needle)}') && strip.includes('{snap.panel.barSub}') && strip.includes('{snap.panel.needleSub}'),
+        'the panel block paints all four rows with the face\'s own `· YOU` tag law')
+    ok(strip.includes("snap.panel ? (") && strip.includes('snap.coach.card') && strip.indexOf('snap.panel ? (') < strip.indexOf('snap.coach.card'),
+        'the panel REPLACES the coach card while it is up — one lesson block, never two stacked')
+    ok(jsx.includes('hud.youSeat = youSeat'), 'the loop stashes its own youSeat verdict on the hud for the relay to read')
+    // the finished-run guards the drive's zero-error check caught: a win
+    // leaves gs.bomb === BOMBS, so curStep must never run unguarded on it.
+    ok(jsx.includes('const vstep = gs.done ? null : E.curStep(gs)'),
+        'the loop\'s pad-verb step read survives a finished run — the over screen never throws')
+    ok(jsx.includes("if (g.done) return [`run over"),
+        'DebugKit getState answers a finished run instead of throwing on curStep')
     ok(strip.includes('a.kind === E.CUT || (a.kind === E.VENT && seat !== a.holder) ? C.green : C.amber'),
         'the seat chips mirror chipInk\'s debt-ink law — SYNC amber, CUT green, VENT split holder/worker')
     ok(jsx.includes('aspectRatio: `${W} / ${H}`'), 'the face stays 640x360 — the relay sits beside it, never on it')
