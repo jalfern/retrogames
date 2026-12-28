@@ -288,7 +288,20 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   with the brightness floors, snowline cold pin and pond ceilings all green.
 
 - **(scout 2026-12-27, #11996 round 43) The Cinder Wyrm's body is a
-  featureless blob beside its cared tail.** The 60-point spine tail renders as
+  featureless blob beside its cared tail. — SHIPPED (#12149, item 2).** The
+  body now wears the tail's own care — #11080's shingle law (dark rim, a lit
+  row over a shadow row, a catch-light on the rim) in the tail's palette: a
+  nape crest of three lit spikes where the spine's keel enters, a brow ridge
+  over socketed amber eyes with a dusk catch-light in each corner, side
+  shingles wrapping the silhouette's edges, a closed maw seam with a
+  catch-light lip and two offset shingled scale-cloak rows under it; the open
+  state drops the jaw over upper/lower fangs on a cinder-lit maw (dark
+  cavity, ember ring, hot core), so the stagger window is the brightest thing
+  on screen. The first pass of this fix measured a flat band-read: mid-brown
+  scales on mid-brown base halve to mud under the dungeon light, so the
+  shipped cloak rows carry a full-width lit crown over a near-black shadow.
+  Silhouette, texture size, fight behaviour and hitboxes are untouched;
+  `emberwoodcheck` 566/0 green. The 60-point spine tail renders as
   a tapered plated arc (tailStats: 20 plates, taper 1.03 → 0.23, z-shingled
   head→tip), but the body it grows from is a plain rounded rectangle with two
   eyes — no scale cloak read, no ridge, no maw at play distance. The boss laws
