@@ -4053,4 +4053,46 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         `keepers at y=${a1.keeper.y}/${a2.keeper.y} (GROUND_Y=${CFG.GROUND_Y}); husk walls ${CFG.HUSK_WALL_W}/${CFG.HUSK_WALL_E}; beat ${JSON.stringify(a2.keeper.beat)}`)
 }
 
+// ---------- 50. scout round 2 (#12051): THE SOUL — the dead answer the torch ----------
+{
+    const gs = makeGame({ seed: 1 })
+    // pin a ground sentry in the primary torch's descent path (the §11 recipe)
+    gs.spikers[0] = { x: 140, x0: 140, x1: 140, dir: 1, alive: true, animT: 0 }
+    gs.k.x = 60; gs.k.y = 190; gs.k.onGround = true
+    step(gs, { b: true })
+    let guard = 0
+    while ((gs.torch !== null || gs.fan.length) && guard++ < 400) step(gs, {})
+    const s0 = gs.spikers[0]
+    r.check('soul: the torch bite still falls — and the soul\'s clock starts at the bite',
+        s0.alive === false && gs.kills === 1 && gs.score === 150 &&
+        s0.reviveT === CFG.SOUL_TICKS - 1 && s0.deadX === 140 && s0.deadY === CFG.GROUND_Y - 6,
+        `alive=${s0.alive} kills=${gs.kills} score=${gs.score} reviveT=${s0.reviveT} (the bite tick already spent one)`)
+    const rngBefore = gs.rng
+    // the soul waits for the knight's back: the clock runs out while the
+    // knight lingers inside SOUL_GAP and the corpse does NOT rise
+    for (let t = 0; t < CFG.SOUL_TICKS + 4; t++) step(gs, {})
+    r.check('soul: the soul waits while the knight lingers — a promise, never an ambush',
+        s0.alive === false && s0.reviveT === 0 && s0.revived === undefined,
+        `alive=${s0.alive} reviveT=${s0.reviveT} revived=${s0.revived}`)
+    // the knight moves on (east of the first pit's lip, honest ground) — the soul lands
+    gs.k.x = s0.deadX + 200
+    step(gs, {})
+    r.check('soul: the spiker stands back up at its fall — score and ledger untouched',
+        s0.alive === true && s0.revived === true && s0.x === 140 && s0.y === undefined &&
+        gs.kills === 1 && gs.score === 150 && gs.hitsTaken === 0,
+        `alive=${s0.alive} revived=${s0.revived} x=${s0.x} kills=${gs.kills} score=${gs.score} hits=${gs.hitsTaken}`)
+    r.check('soul: the soul spends no rng — the seed stream is byte-identical across the window',
+        gs.rng === rngBefore, `rng ${rngBefore} -> ${gs.rng}`)
+    // the second bite is final: the soul answers once per act
+    gs.spikers[0] = { x: 140, x0: 140, x1: 140, dir: 1, alive: true, animT: 0, revived: true }
+    gs.k.x = 60; gs.k.grace = 0
+    step(gs, { b: true })
+    guard = 0
+    while ((gs.torch !== null || gs.fan.length) && guard++ < 400) step(gs, {})
+    for (let t = 0; t < CFG.SOUL_TICKS + 4; t++) step(gs, {})
+    r.check('soul: the second bite is final — the soul answers once per act',
+        gs.spikers[0].alive === false && gs.spikers[0].revived === true,
+        `alive=${gs.spikers[0].alive} revived=${gs.spikers[0].revived}`)
+}
+
 r.exit()

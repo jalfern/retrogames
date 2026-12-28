@@ -44,6 +44,8 @@ export const CFG = {
   TORCH_VY: -1.9,    // the arc: thrown slightly up, then gravity wins
   TORCH_G: 0.155,    // torch gravity — lighter than the knight, it floats
   TORCH_LIFE: 200,   // ticks before an orphan torch expires
+  SOUL_TICKS: 60,    // scout round 2 (#12051): the soul's arrival after the bite
+  SOUL_GAP: 110,     // … and the knight's back: the rise waits until he is this far
   LIVES: 3,
   GROUND_Y: 190,     // top of the rampart walkway
   STAGE_W: 1040,     // three screens of fixed sequence + the keeper's yard
@@ -1690,6 +1692,11 @@ function advanceShot(gs, t) {
     if (!s.alive) continue
     if (Math.abs(t.x - s.x) < 9 && Math.abs(t.y - (s.y ?? CFG.GROUND_Y - 6)) < 10) {
       s.alive = false
+      // scout round 2 (#12051): the dead answer the torch — the soul's clock
+      // starts at the bite and the corpse lies until it lands
+      s.reviveT = CFG.SOUL_TICKS
+      s.deadX = s.x
+      s.deadY = s.y ?? CFG.GROUND_Y - 6
       gs.score += s.kind === 'leaper' ? CFG.LEAPER_SCORE
         : s.kind === 'shrike' ? CFG.SHRIKE_SCORE
         : s.kind === 'hunter' ? CFG.HUNTER_SCORE : CFG.SPIKER_SCORE
@@ -2181,6 +2188,32 @@ function stepHunter(gs, s) {
   }
 }
 
+// Scout round 2 (#12051): the soul's landing — the spiker stands back up at
+// its fall, in its own kind's authored state (the wheel's phase and the
+// hunter's cool re-derive from x exactly as makeGame does: law 3's shape, no
+// roll, no rng). The rise only goes where the knight has moved on (SOUL_GAP —
+// the caller's law): every planner window is forward and the measurement's
+// pass-window is ±10 px, so the proven thread never meets a risen sentry;
+// the human who lingers or doubles back does. Once per act: the second bite
+// is final, the ledger and the score untouched.
+function reviveSpiker(gs, s) {
+  s.revived = true
+  s.alive = true
+  s.reviveT = 0
+  s.x = s.deadX
+  s.animT = 0
+  if (s.kind === 'leaper') {
+    s.st = 'crouch'; s.stT = 0; s.y = CFG.GROUND_Y - 6; s.vx = 0; s.vy = 0
+  } else if (s.kind === 'shrike') {
+    s.y = CFG.SHRIKE_Y; s.wheel = (s.x * 3) % (Math.PI * 2)
+  } else if (s.kind === 'hunter') {
+    s.y = CFG.HUNTER_Y; s.wheel = (s.x * 5) % (Math.PI * 2)
+    s.st = 'cruise'; s.stT = 0; s.dvx = 0; s.cool = (s.x * 11) % CFG.HUNTER_COOL
+    s.watch = 0; s.watchX = -1
+  }
+  gs.fx.push({ t: 'soulrise', x: s.x, y: s.y ?? CFG.GROUND_Y - 6 })
+}
+
 export function step(gs, input = {}) {
   gs.tick++
   const k = gs.k
@@ -2336,7 +2369,18 @@ export function step(gs, input = {}) {
   const mult = loopMult(gs.loop)
   for (const s of gs.spikers) {
     if (gs.phase !== 'play') continue
-    if (!s.alive) continue
+    if (!s.alive) {
+      // Scout round 2 (#12051): the original's signature cruelty — the slain
+      // do not stay slain. The soul lands SOUL_TICKS after the bite, but it
+      // waits for the knight's back: the rise only goes where the knight is
+      // SOUL_GAP away, so the corpse is a promise, never an ambush under the
+      // feet of the one who made it. Once per act, never rolled.
+      if (s.reviveT > 0) s.reviveT--
+      if (s.reviveT === 0 && !s.revived && Math.abs(gs.k.x - s.deadX) > CFG.SOUL_GAP) {
+        reviveSpiker(gs, s)
+      }
+      continue
+    }
     s.animT += mult // the legs keep pace with the march — no ice-skating (law 4)
     if (s.kind === 'leaper') {
       stepLeaperBeat(gs, s) // slice 11: the bound keeps its own clock
@@ -2464,6 +2508,8 @@ export function stateHash(gs) {
   mix(t ? t.x : -999); mix(t ? t.y : -999); mix(t ? t.vx : 0); mix(t ? t.vy : 0)
   for (const s of gs.spikers) {
     mix(s.x); mix(s.alive ? 1 : 0)
+    // scout round 2: the soul's clock and the once-per-act flag are sim truth
+    mix(s.reviveT || 0); mix(s.revived ? 1 : 0)
     // slice 11: the bound's truth rides the hash — air, state, clock
     if (s.kind === 'leaper') { mix(s.y); mix(LEAP_STATE_CODES[s.st]); mix(s.stT) }
     // slice 17: the shrike's truth rides the hash too — the wheel's phase and
