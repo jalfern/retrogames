@@ -170,10 +170,21 @@ next ideas".
   untouched (it is inert under the same `killBall` semantics — a separate
   matter this gap does not claim). `arkcheck` pins the law: touch ends
   nothing, the enemy persists, one tell per dive.
-- **Three small capsule rules are missing** (scout, slot d round 2): a caught
-  ball never auto-releases (the cabinet lets go after a moment), S does not
-  stack (the original accumulates slow), and L does not cancel the other
-  powers (the original cancels them).
+- **SHIPPED (#12231) — three small capsule rules were missing** (scout, slot d
+  round 2; never-dry rung, built on `forge/ark-capsules`): the cabinet's
+  capsule manners are back — a caught ball lets go after the cabinet's moment
+  (`catchHold` 120 ticks: the ball leaves upward through the launch mechanism
+  with its own `catchRelease` tell; a round-start stick still waits for the
+  player, and fire still launches early), S accumulates (a re-catch extends
+  the window from its end — the old reset gave back only the window minus
+  what was left — capped at 2× the window so slow never becomes permanent,
+  and fresh after expiry), and L cancels the other powers it displaces (catch,
+  expand and slow go out, the paddle shrinks with the cancel, and the per-tick
+  velocity lock snaps the ball to full speed mid-flight — the cancel is real,
+  not at the next bounce). Multiball's extra balls persist: balls are board
+  state, not a toggled power (D's own suppression law counts them). `arkcheck`
+  pins the three laws — each proven to fail once by hand — and carries a
+  mutant apiece.
 - **CLOSED by #7892** — the HUD power tags now read live state (QA polish):
   the CATCH tag tested `gs.power.sticky` and the ball tag `gs.power.multi` —
   fields the sim never sets (the real catch power is `power.catch`; multiball

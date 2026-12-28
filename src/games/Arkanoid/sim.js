@@ -49,6 +49,8 @@ export const CFG = {
     capsuleSpeed: 1.1,
     capsEvery: 240,   // #12175 — the supply rains: one capsule per 4 s, lane clear
     powerTicks: 600,   // EXPAND / SLOW duration
+    slowMaxTicks: 1200, // #12231 — S accumulates to 2× powerTicks, no further
+    catchHold: 120,    // #12231 — a caught ball lets go after 2 s (the cabinet's moment)
     laserCool: 9,
     gridX0: 8,
     gridY0: 48,
@@ -194,7 +196,7 @@ function buildRound(gs) {
 }
 
 function stickNewBall(gs) {
-    gs.balls = [{ x: gs.paddle.x, y: CFG.paddleY - CFG.ballR, vx: 0, vy: 0, stuck: true, held: 0 }]
+    gs.balls = [{ x: gs.paddle.x, y: CFG.paddleY - CFG.ballR, vx: 0, vy: 0, stuck: true, held: 0, caught: 0 }]
 }
 
 function destructibles(gs) {
@@ -263,16 +265,34 @@ function killBall(gs) {
 
 function applyCapsule(gs, kind) {
     addScore(gs, { type: 'capsule', kind, value: 20 })
-    if (kind === 'L') gs.power.laser = 1
+    if (kind === 'L') {
+        // #12231 — the cabinet's laser cancels the other powers it displaces:
+        // slow and expand go out (the death-reset idiom — expandAt alone would
+        // leave the wide paddle, the width check needs a truthy deadline), and
+        // catch stops governing FUTURE catches; a ball already held stays held
+        // (law 1's clock still releases it). The velocity lock snaps the ball
+        // back to full speed the next tick, so the cancel is real mid-flight.
+        gs.power.laser = 1
+        gs.power.catch = 0
+        gs.power.slowAt = 0
+        gs.power.expandAt = 0
+        gs.paddle.w = CFG.paddleW
+    }
     else if (kind === 'C') gs.power.catch = 1
     else if (kind === 'E') gs.power.expandAt = gs.tick + CFG.powerTicks
-    else if (kind === 'S') gs.power.slowAt = gs.tick + CFG.powerTicks
+    else if (kind === 'S') {
+        // #12231 — the original accumulates slow: a re-catch extends the window
+        // from its current end (the old `tick + powerTicks` could SHORTEN a long
+        // window), capped at slowMaxTicks so slow never becomes permanent.
+        const end = Math.max(gs.power.slowAt, gs.tick)
+        gs.power.slowAt = Math.min(end + CFG.powerTicks, gs.tick + CFG.slowMaxTicks)
+    }
     else if (kind === 'D') {
         const lead = gs.balls.find((b) => !b.stuck) || gs.balls[0]
         const sp = speedOf(gs)
         while (gs.balls.length < 3 && lead) {
             const a = Math.atan2(lead.vy || -1, lead.vx || 0) + (gs.balls.length === 1 ? 0.5 : -0.5)
-            gs.balls.push({ x: lead.x, y: lead.y, vx: Math.cos(a) * sp, vy: -Math.abs(Math.sin(a) * sp), stuck: false, held: 0 })
+            gs.balls.push({ x: lead.x, y: lead.y, vx: Math.cos(a) * sp, vy: -Math.abs(Math.sin(a) * sp), stuck: false, held: 0, caught: 0 })
         }
     } else if (kind === '+') gs.lives = Math.min(CFG.maxLives, gs.lives + 1)
     else if (kind === 'B') advanceRound(gs, 'break')
@@ -436,6 +456,14 @@ export function step(gs, inp) {
             b.x = gs.paddle.x
             b.y = CFG.paddleY - CFG.ballR
             b.held++
+            // #12231 — the cabinet lets go after a moment: a CAUGHT ball
+            // auto-launches when the hold runs out (round-start sticks carry
+            // caught: 0 — the Vaus waits for those). Fire still launches early.
+            if (b.caught && b.held >= CFG.catchHold) {
+                launchBall(gs, b)
+                b.caught = 0
+                gs.events.push({ type: 'catchRelease', x: Math.round(b.x), y: Math.round(b.y) })
+            }
         }
     }
 
@@ -472,6 +500,7 @@ export function step(gs, inp) {
             if (gs.power.catch) {
                 b.stuck = true
                 b.held = 0
+                b.caught = 1 // #12231 — the hold clock: the cabinet lets go after a moment
                 b.vx = 0
                 b.vy = 0
                 b.y = CFG.paddleY - CFG.ballR

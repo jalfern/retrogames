@@ -608,6 +608,97 @@ console.log('the diver is interference (#12190)')
         'the next dive clips again — one tell per dive, for the whole cycle')
 }
 
+// ---------------------------------------- the capsule table answers (#12231) ----
+// Scout round 2's three small capsule rules, read black-box off the sim's own
+// clocks: a caught ball lets go at exactly catchHold (a round-start stick
+// never does, and fire still launches early); S accumulates from the window's
+// end — never shortening it — capped at slowMaxTicks, fresh after expiry; and
+// L cancels the other powers it displaces: slow and expand go out, the paddle
+// shrinks, and the velocity lock snaps a slow ball back to full speed
+// mid-flight. Hermetic: the rain (capsEvery) and the sky are noise for these
+// clocks — both silenced, the schedule restored for the sections that pin it.
+console.log('the capsule table answers (#12231)')
+{
+    const { makeGame, step, CFG, speedOf } = await freshSim()
+    const none = { l: false, r: false, fire: false }
+    const capsEvery0 = CFG.capsEvery
+    CFG.capsEvery = 1e9
+    const run = (gs, n) => { for (let i = 0; i < n; i++) { step(gs, none); gs.enemies.length = 0; gs.bullets.length = 0 } }
+    const catchCapsule = (gs, kind) => {
+        gs.capsules.push({ x: gs.paddle.x, y: CFG.paddleY - 3, kind })
+        step(gs, none)
+    }
+
+    // Law 1 — C lets go after the cabinet's moment.
+    const g1 = makeGame(0)
+    g1.power.catch = 1
+    g1.balls = [{ x: g1.paddle.x, y: CFG.paddleY - CFG.ballR - 1, vx: 0, vy: 1, stuck: false, held: 0, caught: 0 }]
+    for (let i = 0; i < 10 && !g1.events.some((e) => e.type === 'caught'); i++) run(g1, 1)
+    ok(g1.events.some((e) => e.type === 'caught'), 'the C capsule catches the falling ball', JSON.stringify(g1.events.map((e) => e.type)))
+    g1.events.length = 0
+    run(g1, CFG.catchHold - 1)
+    ok(g1.balls[0].stuck === true && g1.balls[0].held === CFG.catchHold - 1,
+        'the caught ball holds for catchHold - 1 ticks without letting go', `held=${g1.balls[0].held} stuck=${g1.balls[0].stuck}`)
+    run(g1, 1)
+    ok(g1.balls[0].stuck === false && g1.balls[0].vy < 0 && g1.balls[0].caught === 0,
+        'at exactly catchHold the cabinet lets go — the ball leaves upward', `stuck=${g1.balls[0].stuck} vy=${g1.balls[0].vy.toFixed(2)}`)
+    ok(g1.events.some((e) => e.type === 'catchRelease') && g1.events.some((e) => e.type === 'launch'),
+        'the release answers in its own event and rides the launch mechanism')
+    // A round-start stick is the player's to launch — it never lets go.
+    const g1b = makeGame(0)
+    ok(g1b.balls[0].stuck === true && g1b.balls[0].caught === 0, 'the round opens with the ball stuck on the Vaus')
+    run(g1b, CFG.catchHold * 2)
+    ok(g1b.balls[0].stuck === true, 'a round-start stick waits for the player — it never lets go', `stuck=${g1b.balls[0].stuck}`)
+    // Fire still launches a caught ball early (the existing edge).
+    const g1c = makeGame(0)
+    g1c.power.catch = 1
+    g1c.balls = [{ x: g1c.paddle.x, y: CFG.paddleY - CFG.ballR - 1, vx: 0, vy: 1, stuck: false, held: 0, caught: 0 }]
+    for (let i = 0; i < 10 && !g1c.events.some((e) => e.type === 'caught'); i++) run(g1c, 1)
+    step(g1c, { l: false, r: false, fire: true })
+    ok(g1c.balls[0].stuck === false, 'fire still launches a caught ball early')
+
+    // Law 2 — S accumulates: a re-catch extends from the window's end.
+    const g2 = makeGame(0)
+    catchCapsule(g2, 'S')
+    ok(g2.power.slowAt === g2.tick + CFG.powerTicks, 'the first S pays the full window', `slowAt=${g2.power.slowAt} tick=${g2.tick}`)
+    run(g2, 100) // 500 of the window remains
+    const prevEnd = g2.power.slowAt
+    catchCapsule(g2, 'S')
+    ok(g2.power.slowAt === prevEnd + CFG.powerTicks,
+        'the re-catch extends from the window end — it accumulates, the old reset would not', `slowAt=${g2.power.slowAt} prevEnd=${prevEnd}`)
+    ok(g2.power.slowAt >= prevEnd, 'a re-catch never shortens the window')
+    run(g2, 10) // remaining is past 600 — the cap is live
+    catchCapsule(g2, 'S')
+    ok(g2.power.slowAt === g2.tick + CFG.slowMaxTicks,
+        'past the cap a re-catch is spent, not extended — slow never becomes permanent', `slowAt=${g2.power.slowAt} cap=${g2.tick + CFG.slowMaxTicks}`)
+    run(g2, 1300) // the window expires
+    catchCapsule(g2, 'S')
+    ok(g2.power.slowAt === g2.tick + CFG.powerTicks,
+        'after expiry a fresh window pays — the dead end is not accumulated from', `slowAt=${g2.power.slowAt} tick=${g2.tick}`)
+
+    // Law 3 — L cancels the other powers it displaces.
+    const g3 = makeGame(0)
+    const spFull = speedOf(g3) // no powers yet — the base tempo
+    g3.balls = [{ x: 128, y: 150, vx: 0, vy: -1, stuck: false, held: 0, caught: 0 }]
+    g3.power.slowAt = g3.tick + CFG.powerTicks
+    g3.power.expandAt = g3.tick + CFG.powerTicks
+    g3.power.catch = 1
+    g3.paddle.w = CFG.paddleWExp
+    run(g3, 1)
+    const slowSpeed = Math.hypot(g3.balls[0].vx, g3.balls[0].vy)
+    ok(slowSpeed < spFull * 0.8, 'the ball flies at the slow tempo while S is up', `${slowSpeed.toFixed(2)} vs ${spFull.toFixed(2)}`)
+    catchCapsule(g3, 'L')
+    ok(g3.power.laser === 1 && g3.power.catch === 0 && g3.power.slowAt === 0 && g3.power.expandAt === 0,
+        'L cancels the other powers it displaces', JSON.stringify(g3.power))
+    ok(g3.paddle.w === CFG.paddleW, 'the paddle shrinks with the cancel', `w=${g3.paddle.w}`)
+    run(g3, 1) // the velocity lock answers the cancel on the next tick
+    const fastSpeed = Math.hypot(g3.balls[0].vx, g3.balls[0].vy)
+    ok(Math.abs(fastSpeed - spFull) < 0.01,
+        'the lock snaps the ball to full speed — the cancel is real mid-flight', `${fastSpeed.toFixed(2)} vs ${spFull.toFixed(2)}`)
+
+    CFG.capsEvery = capsEvery0
+}
+
 // ------------------------------------------------------------------ mutants ----
 if (process.argv.includes('--mutate')) {
     const attractPath = new URL('../src/games/Arkanoid/attract.js', import.meta.url).pathname
@@ -654,6 +745,9 @@ if (process.argv.includes('--mutate')) {
         ['the supply never rains (#12175)', [{ from: 'gs.capsules.push({ x: CFG.gridX0 + ((drop * 7) % COLS) * CFG.colW + CFG.colW / 2, y: CFG.ceilY + 4, kind })', to: 'if (false) gs.capsules.push({ x: CFG.gridX0 + ((drop * 7) % COLS) * CFG.colW + CFG.colW / 2, y: CFG.ceilY + 4, kind })' }, { from: "gs.events.push({ type: 'capsuleDrop', kind, scheduled: true })", to: "if (false) gs.events.push({ type: 'capsuleDrop', kind, scheduled: true })" }]],
         ['the schedule ignores multiball (#12175)', [{ from: 'gs.balls.length <= 1\n        && gs.capsules.length === 0', to: 'gs.capsules.length === 0' }]],
         ['the schedule rains during DOH (#12175)', [{ from: '!ROUNDS[gs.round].boss && gs.clearAt === 0 && gs.balls.length <= 1', to: 'gs.clearAt === 0 && gs.balls.length <= 1' }]],
+        ['the catch never lets go (#12231)', [{ from: 'if (b.caught && b.held >= CFG.catchHold) {', to: 'if (false && b.caught && b.held >= CFG.catchHold) {' }]],
+        ['S never accumulates (#12231)', [{ from: 'const end = Math.max(gs.power.slowAt, gs.tick)\n        gs.power.slowAt = Math.min(end + CFG.powerTicks, gs.tick + CFG.slowMaxTicks)', to: 'gs.power.slowAt = gs.tick + CFG.powerTicks' }]],
+        ['L never cancels the other powers (#12231)', [{ from: 'gs.power.laser = 1\n        gs.power.catch = 0\n        gs.power.slowAt = 0\n        gs.power.expandAt = 0\n        gs.paddle.w = CFG.paddleW', to: 'gs.power.laser = 1' }]],
     ]
     for (const [name, swaps] of mutants) {
         let src = original
