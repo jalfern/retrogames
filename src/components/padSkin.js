@@ -47,6 +47,20 @@ export const STICK_FADE = 'transition-opacity duration-150'
 export const RING_GHOST = 'opacity-75'
 export const KNOB_GHOST = 'opacity-40'
 
+// #12100 — the WHOLE bar ghosts, not just the stick. A landscape phone's
+// d-pad / action clusters sit ON the playfield they drive (Talk Me Down at
+// 844x390: the d-pad over the first wire lane, PAGE/DO over the rail's COLOR
+// MAP footer), so an opaque bar literally hides part of the bomb. When a game
+// opts in (idleGhost), the bar rests at this opacity — the playfield reads
+// straight through it — and wakes to FULL on the first touch, re-ghosting
+// IDLE_GHOST_MS after the last release (the stick's law, one dimmer step:
+// 0.35 keeps the clusters findable at rest while ~2/3 of the canvas light
+// passes through). Opacity-only, on the same 150ms GLASS fade; the root stays
+// pointer-events-none with the clusters opted back in, so a ghosted pad is
+// still tappable. A raw number, not a class: the bar's opacity is an inline
+// style merged with its fixed-position box.
+export const BAR_GHOST = 0.35
+
 // The law as a function: in use -> full strength exactly as before; idle ->
 // ghosted. One pair of call sites keeps ring and knob fading together.
 export const stickRingCls = (idle) => `${STICK_RING} ${STICK_FADE}${idle ? ` ${RING_GHOST}` : ''}`

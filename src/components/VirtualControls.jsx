@@ -9,7 +9,7 @@ import { actionCodeAt } from './actionHit'
 import { vpadSize } from './vpadSize'
 import { padFitScale, padRowScale, VPAD_FULL_HEIGHT_BUDGET, VPAD_STACK_HEIGHT_BUDGET, chipHome as chipHomeOf, CHIP_SIDE_TOP_MIN_PX, sideBandRelease } from './padFit'
 import { currentPadType, typesFor, setPadType, setChipDocked, PAD_TYPE_LABELS, tiltVec, tiltDeadZoned, tiltDirs } from './padTypes'
-import { GLASS, chipCls as skinChip, KNOB, STICK_RING, stickRingCls, stickKnobCls, IDLE_GHOST_MS, verbOf } from './padSkin'
+import { GLASS, chipCls as skinChip, KNOB, STICK_RING, stickRingCls, stickKnobCls, IDLE_GHOST_MS, BAR_GHOST, verbOf } from './padSkin'
 import { getPadVerbs, PADVERBS_EVENT, verbFor } from './padVerbs'
 import { CrossVisual } from './padCross'
 import { audioController } from '../utils/AudioController.js'
@@ -61,7 +61,7 @@ const SWIPE_MIN = 24
 // swallows its taps (SSX #10021 moved the chip row into the actzone's lane and
 // buried GRAB/FLIP/INV under it). A game whose pad owns the verbs passes
 // hideActions; every other game keeps the actzone exactly as before.
-const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdAction = null, fourthAction = null, fifthAction = null, sixthAction = null, hideActions = false, visible = true, diag = false, skin = null, latchedHeld = null, stickWell = false, chipTop = false }) => {
+const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdAction = null, fourthAction = null, fifthAction = null, sixthAction = null, hideActions = false, visible = true, diag = false, skin = null, latchedHeld = null, stickWell = false, chipTop = false, idleGhost = false }) => {
     const [held, setHeld] = useState(() => new Set())
     const [diagKeysState, setDiagKeysState] = useState(() => new Set())
 
@@ -416,6 +416,32 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         fsGhostTimer.current = setTimeout(() => { fsGhostTimer.current = null; setFsIdle(true) }, IDLE_GHOST_MS)
     }, [])
     useEffect(() => () => { if (fsGhostTimer.current) clearTimeout(fsGhostTimer.current) }, [])
+
+    // #12100 — the WHOLE-bar idle ghost (the landscape issue's third fix
+    // shape): when a game opts in (idleGhost), the bar rests at BAR_GHOST
+    // opacity — the playfield reads straight through it — so a landscape
+    // phone's d-pad / action clusters stop sitting ON the bomb they drive and
+    // hiding part of it. It WAKES to FULL on the first touch inside the bar
+    // and re-ghosts IDLE_GHOST_MS after the last release (the stick's #7239
+    // law, applied to the bar). Wake/release ride the bar root: the root is
+    // pointer-events-none but the clusters are pointer-events-auto, so their
+    // touches bubble up here — and opacity never touches hit-testing, so a
+    // ghosted pad stays tappable (tap-to-start and every pad verb stay
+    // honest). Opt-in: unset keeps the bar at opacity 1, every other game
+    // byte-identical.
+    const [barIdle, setBarIdle] = useState(idleGhost)
+    const barGhostTimer = useRef(null)
+    const barWake = useCallback(() => {
+        if (!idleGhost) return
+        if (barGhostTimer.current) { clearTimeout(barGhostTimer.current); barGhostTimer.current = null }
+        setBarIdle(false)
+    }, [idleGhost])
+    const barRelease = useCallback(() => {
+        if (!idleGhost) return
+        if (barGhostTimer.current) clearTimeout(barGhostTimer.current)
+        barGhostTimer.current = setTimeout(() => { barGhostTimer.current = null; setBarIdle(true) }, IDLE_GHOST_MS)
+    }, [idleGhost])
+    useEffect(() => () => { if (barGhostTimer.current) clearTimeout(barGhostTimer.current) }, [])
 
     // #439 diamond-gate stick: the base zone, the sliding knob, the hysteresis
     // memory (last dominant axis) and the last engaged direction — the latter
@@ -1580,7 +1606,11 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                 data-portrait={stackFull ? 'stack' : undefined}
                 data-full={!stackFull && tFull ? '1' : undefined}
                 className={`fixed flex ${stackFull ? 'flex-col items-stretch gap-1.5' : 'justify-between items-end'} z-50 pointer-events-none select-none`}
-                style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)', bottom: 'calc(0.5rem + env(safe-area-inset-bottom))', padding: '0 calc(0.75rem + env(safe-area-inset-right)) 0 calc(0.75rem + env(safe-area-inset-left))' }}
+                style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)', bottom: 'calc(0.5rem + env(safe-area-inset-bottom))', padding: '0 calc(0.75rem + env(safe-area-inset-right)) 0 calc(0.75rem + env(safe-area-inset-left))', ...(idleGhost ? { opacity: barIdle ? BAR_GHOST : 1, transition: 'opacity 150ms' } : null) }}
+                onTouchStart={idleGhost ? barWake : undefined}
+                onPointerDown={idleGhost ? barWake : undefined}
+                onTouchEnd={idleGhost ? barRelease : undefined}
+                onPointerUp={idleGhost ? barRelease : undefined}
                 ref={padRef}
             >
                 {/* #3939 portrait full pad: Sony rows (shoulders / circles /

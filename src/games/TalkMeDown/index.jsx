@@ -1473,7 +1473,7 @@ export default function TalkMeDown() {
                     }}
                 />
             )}
-            <VirtualControls secondAction={{ label: 'PAGE', code: 'KeyB' }} visible={screen === 'play'} />
+            <VirtualControls secondAction={{ label: 'PAGE', code: 'KeyB' }} visible={screen === 'play'} idleGhost />
         </div>
     )
 }
