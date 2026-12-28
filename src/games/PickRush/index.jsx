@@ -2090,7 +2090,17 @@ const PickRushGame = () => {
 
     return (
         <div className="relative w-full h-full flex flex-col items-center justify-center bg-black select-none">
-            <div ref={stageRef} className="relative w-full max-w-[900px] aspect-[426/240]" style={{ imageRendering: 'pixelated' }} />
+            {/* #12196 gap 0 (scout round 1, #11943): phone landscape (844×390)
+                cropped the top of the stage off-screen — the SHIFT/quota/fuses
+                header paints INSIDE the canvas, and the width-only cap made the
+                426×240 stage 476 px tall inside a 390 px shell (centered at
+                y≈−43), so the header left the viewport. The stage now carries
+                TidyBot's --shell-h cap — the family the GravelYard #12007 fix
+                named — with no chrome deduction: PickRush paints nothing outside
+                the canvas, so the whole stage fits the shell height. Landscape
+                scales the canvas to the shell; portrait and desktop keep their
+                widths (the cap never binds there). */}
+            <div ref={stageRef} className="relative aspect-[426/240]" style={{ imageRendering: 'pixelated', width: 'min(100%, 900px, calc(var(--shell-h) * 426 / 240))' }} />
             <div className="absolute top-2 left-1/2 -translate-x-1/2 pointer-events-none font-mono text-[11px] tracking-widest" ref={setHud('toast')} style={{ color: '#ffd23f', textShadow: '0 1px 0 #000' }} />
             <div className="absolute bottom-1 left-2 font-mono text-[10px] text-cyan-200/60 pointer-events-none">
                 <span ref={setHud('seats')}>P1 vs FOREMAN</span> · LINE <span ref={setHud('speedTag')}>×1.00</span>

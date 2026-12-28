@@ -259,10 +259,18 @@ named gates go red. (`vis` reddens the meters AND the #2739 interiors it feeds �
   rules are the spec — only the readout changed). pickcheck gates it:
   GAUGE-SHORT/COLD/HIT/OVER/ON in Node + GAUGE-LIVE/CTRL pixel legs in
   Chrome; `PICK_MUT=gauge` restores the overflow at its root.
-- **OPEN** (scout round 1, #11943): phone landscape (844×390) crops the top
-  of the stage off-screen — the stage div caps at `max-w-[900px]` with no
-  `--shell-h` height cap, unlike TidyBot's; the SHIFT/quota/fuses header
-  leaves the viewport in landscape.
+- **FIXED (#12196, PR #12199): phone landscape (844×390)
+  cropped the top of the stage off-screen.** The stage div capped at
+  `max-w-[900px]` with no `--shell-h` height cap, so the 426×240 stage ran
+  476 px tall inside a 390 px shell (centered at y≈−43) and the
+  SHIFT/quota/fuses header — painted inside the canvas — left the viewport.
+  The stage now carries TidyBot's cap at this game's ratio:
+  `min(100%, 900px, calc(var(--shell-h) * 426 / 240))`, with no chrome
+  deduction (PickRush paints nothing outside the canvas). Measured:
+  landscape 692×390 at y=0 — whole stage on screen; portrait and desktop
+  unchanged (the cap never binds there). Proof: pickcheck's two STAGE-FIT
+  pins, the landscape pin mutant-proven (cap reverted → red at the cropped
+  geometry, y=−42.7).
 - **OPEN** (scout round 1, #11943): the over card names the rival's bank and
   the shared score but never your own bank — the race's outcome is unreadable
   on the card itself (the chip shows it live, the card does not).
