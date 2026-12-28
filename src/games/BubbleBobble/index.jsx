@@ -333,8 +333,13 @@ const Bob = () => {
                 // only light a footstep reads from (look page)
                 ctx.fillStyle = t.platLite
                 ctx.fillRect(x, y, w, 2)
-                ctx.fillStyle = 'rgba(255,255,255,0.28)'
+                ctx.fillStyle = 'rgba(255,255,255,0.38)'
                 ctx.fillRect(x + r, y, w - 2 * r, 1)
+                // 1px dark edge under the lit lip (#12106 item 2): the house rim
+                // language — the lip reads as a lifted plane in the dim cave
+                // instead of fading into the slab body
+                ctx.fillStyle = 'rgba(0,0,0,0.32)'
+                ctx.fillRect(x + r, y + 2, w - 2 * r, 1)
                 // dark under-lip: the slab's shadowed underside
                 ctx.fillStyle = t.platDark
                 ctx.fillRect(x, y + h - 2, w, 2)
@@ -588,6 +593,14 @@ const Bob = () => {
                 ctx.beginPath(); ctx.arc(e.x, e.y, 7, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = blinkA ? '#ffd0e8' : '#ff8fc8'
                 ctx.beginPath(); ctx.arc(e.x, e.y, 6, 0, Math.PI * 2); ctx.fill()
+                // body planes (QA #12106): shadowed underside + top-light — the
+                // hero's body language, so the blob sits on the slab, not on it
+                ctx.fillStyle = shade('#ff8fc8', 0.58)
+                ctx.beginPath(); ctx.ellipse(e.x, e.y + 2.6, 4.6, 2.9, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.globalAlpha = 0.45
+                ctx.fillStyle = '#ffd0e8'
+                ctx.beginPath(); ctx.ellipse(e.x - 1.4, e.y - 2.8, 3.2, 1.9, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.globalAlpha = 1
                 ctx.fillStyle = 'rgba(255,255,255,0.7)'
                 const wf = Math.sin(gs.tick / 4) * 2
                 ctx.beginPath(); ctx.ellipse(e.x - 7, e.y - 2 + wf * 0.4, 4, 2.4, -0.5, 0, Math.PI * 2); ctx.fill()
@@ -606,6 +619,13 @@ const Bob = () => {
                 ctx.beginPath(); ctx.ellipse(e.x, e.y, 8, 5.6, 0, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = blinkA ? '#8fc8ff' : '#3f7fd0'
                 ctx.beginPath(); ctx.arc(e.x + e.dir * 7, e.y - 2, 4, 0, 0, Math.PI * 2); ctx.fill()
+                // body planes (QA #12106): shadowed underside + top-light
+                ctx.fillStyle = shade('#3f7fd0', 0.6)
+                ctx.beginPath(); ctx.ellipse(e.x, e.y + 2.2, 6.4, 3, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.globalAlpha = 0.45
+                ctx.fillStyle = '#8fc8ff'
+                ctx.beginPath(); ctx.ellipse(e.x - e.dir * 1.6, e.y - 2.6, 4, 2, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.globalAlpha = 1
                 ctx.fillStyle = '#dfe8ff'
                 ctx.fillRect(e.x + e.dir * 9 - 1, e.y - 2, 3, 1.6)
                 ctx.fillStyle = '#fff'
@@ -630,6 +650,14 @@ const Bob = () => {
                 ctx.beginPath(); ctx.ellipse(e.x, e.y + 3 + bobY * 0.4, 4.6, 3.4, 0, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = blinkA ? '#ffe3a0' : '#f2cd7a'
                 ctx.beginPath(); ctx.arc(e.x, e.y - 3.4 + bobY, 5.4, 0, Math.PI * 2); ctx.fill()
+                // body planes (QA #12106): shadow under the stubby body, top-light
+                // on the head — the hero's planes, in the toy's own tan palette
+                ctx.fillStyle = shade(blinkA ? '#f2cd7a' : '#e0954c', 0.62)
+                ctx.beginPath(); ctx.ellipse(e.x, e.y + 4 + bobY * 0.4, 4, 2.4, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.globalAlpha = 0.45
+                ctx.fillStyle = '#ffe3a0'
+                ctx.beginPath(); ctx.ellipse(e.x - e.dir * 1.2, e.y - 5.2 + bobY, 3.2, 1.9, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.globalAlpha = 1
                 ctx.fillStyle = '#fff'
                 ctx.beginPath(); ctx.arc(e.x - 2.2, e.y - 4 + bobY, 2.4, 0, Math.PI * 2); ctx.arc(e.x + 2.2, e.y - 4 + bobY, 2.4, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = '#0b0b1c'
@@ -669,6 +697,14 @@ const Bob = () => {
                 ctx.beginPath(); ctx.ellipse(e.x, e.y + bobY * 0.4, 6.4, 5.6, 0, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = belly
                 ctx.beginPath(); ctx.ellipse(e.x, e.y + 2.2 + bobY * 0.4, 4.2, 3, 0, 0, Math.PI * 2); ctx.fill()
+                // body planes (QA #12106): shadowed underside + top-light, in
+                // whichever body the switcher is wearing right now
+                ctx.fillStyle = shade(body, 0.6)
+                ctx.beginPath(); ctx.ellipse(e.x, e.y + 2.6 + bobY * 0.4, 5, 2.9, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.globalAlpha = 0.45
+                ctx.fillStyle = shade(belly, 1.08)
+                ctx.beginPath(); ctx.ellipse(e.x - e.dir * 1.4, e.y - 3 + bobY * 0.4, 3.6, 2, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.globalAlpha = 1
                 ctx.fillStyle = dark
                 ctx.fillRect(e.x - 4, e.y - 7.6 + bobY, 1.8, 3.2)
                 ctx.fillRect(e.x + 2.2, e.y - 7.6 + bobY, 1.8, 3.2)
@@ -736,6 +772,14 @@ const Bob = () => {
                 ctx.beginPath(); ctx.ellipse(e.x, e.y + 2.6 + bobY * 0.4, 6.6, 5, 0, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = blinkA ? '#ffe9a0' : '#e8c85f'
                 ctx.beginPath(); ctx.ellipse(e.x, e.y + 4.6 + bobY * 0.4, 4.4, 2.8, 0, 0, Math.PI * 2); ctx.fill()
+                // body planes (QA #12106): shadowed underside + top-light —
+                // the fish gets the slabs' language too, over its gold belly
+                ctx.fillStyle = shade('#2fa89a', 0.58)
+                ctx.beginPath(); ctx.ellipse(e.x, e.y + 4.4 + bobY * 0.4, 5, 2.4, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.globalAlpha = 0.45
+                ctx.fillStyle = '#7fe8d8'
+                ctx.beginPath(); ctx.ellipse(e.x - e.dir * 1.4, e.y - 1.2 + bobY, 3.8, 2, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.globalAlpha = 1
                 ctx.fillStyle = blinkA ? '#7fe8d8' : '#2fa89a'
                 ctx.beginPath()
                 ctx.moveTo(e.x - 3, e.y - 2 + bobY)
@@ -758,6 +802,13 @@ const Bob = () => {
             ctx.beginPath(); ctx.ellipse(e.x, e.y, 8, 7, 0, 0, Math.PI * 2); ctx.fill()
             ctx.fillStyle = blinkA ? '#8fe07f' : '#3faf5f'
             ctx.beginPath(); ctx.ellipse(e.x, e.y, 7, 6, 0, 0, Math.PI * 2); ctx.fill()
+            // body planes (QA #12106): shadowed underside + top-light
+            ctx.fillStyle = shade('#3faf5f', 0.58)
+            ctx.beginPath(); ctx.ellipse(e.x, e.y + 2.6, 5.4, 3, 0, 0, Math.PI * 2); ctx.fill()
+            ctx.globalAlpha = 0.45
+            ctx.fillStyle = '#8fe07f'
+            ctx.beginPath(); ctx.ellipse(e.x - e.dir * 1.4, e.y - 2.8, 3.6, 2, 0, 0, Math.PI * 2); ctx.fill()
+            ctx.globalAlpha = 1
             ctx.fillStyle = '#fff'
             ctx.beginPath(); ctx.arc(e.x - 2.6, e.y - 1.4, 2.4, 0, Math.PI * 2); ctx.arc(e.x + 2.6, e.y - 1.4, 2.4, 0, Math.PI * 2); ctx.fill()
             ctx.fillStyle = '#0b0b1c'
@@ -912,7 +963,11 @@ const Bob = () => {
             // the HUD band carries every readout — nothing sits on the play floor
             text(`1UP ${String(gs.score).padStart(6, '0')}`, 42, 8, 8, '#ff5d5d', 3)
             text(`HI ${String(Math.max(gs.score, board()[0]?.score || 0)).padStart(6, '0')}`, W - 42, 8, 8, '#ffd23f', 3)
-            text(`${gs.enemies.length} left`, 42, 15, 7, gs.enemies.length ? '#b9cff2' : '#5dff8f', gs.enemies.length ? 0 : 3)
+            // #12106 item 3 — the counter left the left column: the fixed ARCADE
+            // pill anchors over that corner, and "N left" there read as one
+            // clump with it. The first row's center slot was empty; the counter
+            // now sits between 1UP and HI, clear of both corner pills.
+            text(`${gs.enemies.length} left`, W / 2, 8, 7, gs.enemies.length ? '#b9cff2' : '#5dff8f', gs.enemies.length ? 0 : 3)
             text(gs.lv.name, W / 2, 15, 8, '#d6e6ff', 2)
             for (let i = 0; i < LETTERS.length; i++) {
                 ctx.fillStyle = i < gs.letterProg ? '#fff2b0' : 'rgba(255,255,255,0.32)'
