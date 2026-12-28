@@ -19,7 +19,15 @@ export const SEA_COLOR_SHALLOW = new THREE.Color(0x1e93a8)
 export const FOAM_COLOR = new THREE.Color(0xeef9ff)
 export const SKY_TOP = new THREE.Color(0x2e6fd4)
 export const SKY_HORIZON = new THREE.Color(0xcfe6ef)
-export const SUN_DIR = new THREE.Vector3(-0.55, 0.42, 0.72).normalize()
+// #11917 gap 5 — the low sun must READ: the look page is "open water and
+// horizon under a low sun", but the old dir (az −37° from +Z, elev 25°) put
+// the disk 130° off the chase axis — gate 0 pins the course tangent to +X, so
+// the sun sat BEHIND the rider and no frame ever showed it (or its glitter
+// path). New dir: az 72°, elev 14° — ~19° right of the travel axis (inside
+// the 40° half-FOV, off-centre in composition), low enough that the disk and
+// the azK-gated glitter path ride in the first chase frames. Render-side only:
+// the sea/sky/land lights all read this one vector; sim untouched.
+export const SUN_DIR = new THREE.Vector3(0.92, 0.24, 0.30).normalize()
 // STORM BAY palette: bruised sky, leaden horizon, cold flat light
 // #4125: the storm used to crush to near-black (#141a24) and read as an
 // unrendered void. Hue-rich ceiling (stormy indigo, not black) over a lit
@@ -619,7 +627,7 @@ const landFog = (mat) => {
 	vec3 fN = normalize( cross( dFdx( vWPos ), dFdy( vWPos ) ) );
 	vec3 fV = normalize( cameraPosition - vWPos );
 	if ( dot( fN, fV ) < 0.0 ) fN = -fN;
-	vec3 fL = normalize( vec3( -0.55, 0.42, 0.72 ) );
+	vec3 fL = normalize( vec3( ${SUN_DIR.x.toFixed(4)}, ${SUN_DIR.y.toFixed(4)}, ${SUN_DIR.z.toFixed(4)} ) );
 	float fNdl = dot( fN, fL );
 	float fWrap = clamp( ( fNdl + 0.5 ) / 1.5, 0.0, 1.0 );
 	fWrap *= fWrap;
