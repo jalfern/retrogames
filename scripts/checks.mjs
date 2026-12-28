@@ -220,10 +220,7 @@ export const SCOPES = {
   autobattle: { dirs: ['src/games/Autobattle'], lint: ['lint:autobattle'], checks: ['autobattlecheck'], smoke: [] },
   // #9864: TIDEBELL — maps, tide rules, replay, save and full playthroughs, Node only.
   tidebell: { dirs: ['src/games/Tidebell'], lint: [], checks: ['tidebellcheck'], smoke: [] },
-  // #12224: the portrait-furniture audit needs the dev server + a browser (the
-  // strips are DOM), so it rides the browser tier like rtypecheck — static has
-  // no dev server. The PR's scoped smoke leg is its CI-Chrome calibration.
-  inklet: { dirs: ['src/games/Inklet'], lint: [], checks: ['inkletcheck'], smoke: ['inkletportraitcheck'] },
+  inklet: { dirs: ['src/games/Inklet'], lint: [], checks: ['inkletcheck'], smoke: [] },
   // R-TYPE (#8029): the S1 readiness gate rides the browser tier — the sim core
   // is plain Node, but rtypecheck's leg needs the dev server, so it rides smoke
   // like pitfall. Promoted out of MANUAL_CHECKS after #8017 proved the leg
@@ -462,6 +459,14 @@ export const MANUAL_CHECKS = [
   "scripts/horsegeminihdcheck.mjs",
   // INK IN WATER (Qwen4, #6174) — browser-driven demo gate (needs the dev
   // server); advisory from the lane: npm run inkwaterqwen4check.
+  // #12224: INKLET portrait-furniture audit — browser-driven (the strips are
+  // DOM, the gate needs the dev server), so it is lane-advisory here per
+  // #6173: npm run inkletportraitcheck. Promotion to the nightly browser tier
+  // (a scope's smoke list) is the follow-up once one CI run has been observed
+  // — rule 5a demands that pass BEFORE a new nightly gate merges, and ci.yml's
+  // smoke job hardcodes its browser steps, so a smoke entry only ever rides
+  // the nightly: calibrate first, promote after.
+  "scripts/inkletportraitcheck.mjs",
   "scripts/inkwaterqwen4check.mjs",
   "scripts/invaderscheck.mjs",
   "scripts/ironringcheck.mjs",
