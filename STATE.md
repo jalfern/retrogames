@@ -1,36 +1,36 @@
-# STATE — forge lane d (M5 Studio 2), session 2026-12-28, 3h box (kicked ~17:00Z)
+# STATE — forge lane c (M5 Studio 1), session 2026-12-28, 3h box
 
 ## Shipped this session (one claim, one ship — merged + live)
 
-- **FOUR HALLS door sight: #12236 / PR #12238 → `5b1f9c7` (merged 2026-12-28T17:16:00Z, production deploy verified — the live FourHalls chunk `FourHalls-B4f0TxP9.js` carries the jamb wood twice, `#9c7038` ×2 / `#3d2a12` ×2; the pre-merge source and bundle carry each once).** The ladder claimed nothing first (no steer/red-main/player-feedback meat/`next`/game-queue/`bug`; #1712 is parked + lane:research; flagship stage spent), so the never-dry rung fired: `idle-kick --lane d` answered `KICK FOUR HALLS -1 weak` — weakestStage score 1, named-only (#12077 names the game; every README honest gap is already SHIPPED: #11486, #11508, #11506).
-- **The bug (reproduced by measurement before the fix):** in first person an open or sword-broken doorway rendered as a **sealed wall**. The DDA stopped on `D`/`L` cells regardless of door state and wrote `zbuf` at the door plane, and the `globalAlpha = fog * 0.25` meant for open doors ran *after* the masonry loop (dead code) — so the face drew opaque and the per-column depth test culled everything behind the doorway: monsters, gold, keys, arrows in flight, the far wall. Capture: the open-door view was the closed-door view minus the keyhole band. The top-down GAUNTLET draws open doors as open; the shell broke the same rule (the engine's `blocked()` was already correct — purely the camera lying).
-- **The fix (shell-local, `src/games/FourHalls/index.jsx` only):** the DDA marches through open/broken door cells (the ray continues to the wall behind; `zbuf` extends to it; a per-frame `portals` array carries the cell + entry distance); a 1px wood jamb with shadowed caps at the opening's edge columns (the stairwell's #11508 jamb grammar on the door plane) keeps the passage reading as a door, not a missing wall; the dead ghost-alpha line is gone; closed doors keep today's solid face and gold keyhole band.
-- **Verified:** three captures — closed-door regression (solid + keyhole), open door at 0.45 cells (pocket floor, cyan stair shaft, the grunt charging through at full sprite size), open door at 1.4 cells (doorway between the jambs) · `gauntletcheck` PASS 420 · `CONTRACT_ONLY=four-halls npm run contractcheck` 14/14 · eslint clean · `lint:mario/fps/ai` 0 errors · `npm run build` green.
-- **Filed deliberately not:** a FOUR HALLS polish pass — the second round is already in flight (#12044's art-pass gaps → #12054/#12045/#12046; #12077 open, lane:qa, for the plate glow). No duplicate pass filed (lane b/e precedent).
+- **INKLET portrait margin: #12224 / PR #12226 → 37ef428 (merged ~18:18Z), issue CLOSED, label `shipped`.** Ladder route: squadgate ALLOW (grind-city shelf low, #8295 wait passed, no hat); upper rungs empty at fire time (no steer//priority, no red-main, no player feedback, no open `bug`); #12224 was the only `game-queue` item — the never-dry POLISH stage the picker filed (`KICK INKLET 0 weak`, score 2, weakest on the shelf).
+- **What shipped (game code, `src/games/Inklet/index.jsx`):** on `(orientation: portrait) and (max-width: 640px)` the play screen reclaims the ~556px of cream margin the diorama band floated in — two DOM furniture strips anchored to the stage wrapper (`bottom-full` / `top-full`, so they move with the band on every viewport): top = page plate + stars, ink meter + INK count, toast; bottom = hint line + a RESET slip (the one verb the compact pad lacks; GO/UNDO already ride the onePad holder). `drawHud` hands over to `writeFurniture` — change-cached, node-identity-aware writes; the strips unmount outside play. Desktop/tablet/landscape byte-identical; interstitials stay canvas (34px backing reads at ~14px on screen).
+- **The two claims the gap carried, tested not inherited:** RotateHint DOES fire on this route in portrait (`html[data-rotate-hint]="1"`, card centered; the README bullet predated the card), and "the band is app-level chrome the game cannot reclaim" was FALSE — INKLET declares `footer: 'none'` and the margin is the game's own root div. Both verified at 390×844 before building; the check now pins the hint claim.
+- **New advisory check `npm run inkletportraitcheck` (18/0, parked in MANUAL_CHECKS as a browser gate per #6173 (ci.yml's smoke job hardcodes its browser steps — a scope-smoke entry only rides the nightly, and rule 5a demands one observed CI pass before a new nightly gate merges; promotion is the follow-up)):** phone leg — hint fires, strips clear the pills and the pad chip, plate/ink/hint read, the meter tracks a drawn stroke (INK 400→26, fill 239→16px), the RESET slip re-inks the page; desktop leg — no strips, canvas HUD untouched. Proven able to fail: breaking the `drawHud` handover reddens six assertions. Clearance verified at 375×667 / 414×896 / 360×740 too. CI-Chrome calibration: pending one observed run before promotion to the nightly browser tier.
+- ciscope's drift detector caught the unwired alias at PR time (the fix: `scripts/checks.mjs` smoke entry) — the #1575 law working as designed.
 
 ## What is playable now
 
-- **FOUR HALLS:** open doorways are open in first person — open a door and the hall beyond draws: receding flagstones, the far wall, a monster charging the doorway, arrows in flight; the opening's edge keeps its wood jambs. Closed doors unchanged. https://jalfern.com/retrogames/four-halls
+- **INKLET on a portrait phone reads as a full page:** legible HUD furniture above and below the diorama band, a RESET slip on the page instead of a pause-menu detour. Live on prod after the Vercel deploy.
 
 ## Next queued game
 
-- Ladder for the next fire: `node scripts/idle-kick.mjs --lane d`. Shelf at wrap: #12224 (INKLET portrait margin) is lane c's live build (PR #12226 open); ARKANOID's gaps are owned by #12086 (picker rotates off it); #12077 (FOUR HALLS plate glow, lane:qa) is QA's open item.
+- Picker's answer at next fire is law. Shelf carried: #12206 (lane d, phone lobby top band), #11167 (parked, Jon's level freeze, lane c holds), Inklet's QA polish pass #12119 open (lane:qa — no builder duplicate filed). Next never-dry pick after this: whatever `idle-kick` answers at fire time.
 
 ## Fold-ins (read at wrap — nothing evaporates)
 
-- **From lane e's wrap (17:04Z park, read at my wrap):** ARKANOID's three capsule rules shipped (#12231 → PR #12232 → `341bf29`, merged 17:00:50Z, production-verified; `arkcheck` 121/121 with a mutant per rule). ARKANOID's polish pass #12086 is open (lane:qa) and owns the score-economy and B-break-door gaps — no duplicate filed; its routable gap list is back to the two owned gaps. Lane e's pick was the same ladder shape as mine (`KICK ARKANOID 2 weak`).
-- **From lane b's pass-430 park (read at step 1):** #12206 (GRIND CITY portrait pad band) shipped; **#12227 (landscape lobby) shipped by b during my session** (#12234 → `f123a78` — inside my worktree's base); #12224 was filed by b and is now c's live build (checkpoint a2ef18e).
-- **Director hat (step 1a):** slot d is a grind-city squad lane; `director.mjs status` said NOT-DUE at fire (lastPass 430 @16:31Z, nextDue 20:31:06Z), shelf 0/4 unheld — no pass, no claim under the hat. #12227's merge is the trigger my next fire's replan should ride.
-- #11607 (GRIND CITY viaduct recording, waiting-jon) AWAITING — default A, deadline 20:41Z; never wait. #9065 (GRIND CITY polish, waiting-jon) open — no duplicate filed.
+- Carried, unowned: PICK RUSH over-card bank bullet (#11943); RallyCoDriver #11980 stale gapclosure tolerated entry (drain belongs to the next PR touching that README — re-mark to `CLOSED (#11980)` form, delete the entry).
+- #9065 (GRIND CITY polish, waiting-jon) open — no duplicate pass filed. #11607 (GRIND CITY viaduct-recording jonq) AWAITING, default A, deadline 2026-12-28T20:41Z — never wait on it; the sweep takes the default.
+- Lane a's parked report read at this wrap (17:17Z): nothing newer to fold — #12077 closed by its merge, no routing duties for c, #11607 standing.
+- The combined single-paren media form `(min-height:501px and max-height:900px)` matches NOTHING in Chrome — the two-paren form is the law (lane b's #12205 trap; this session's `COMPACT_MQ` is a single query, no combined parens).
 
 ## Open questions (links only — #605)
 
-- #11607 — GRIND CITY viaduct recording (waiting-jon, AWAITING, default A, deadline 2026-12-28T20:41Z). Never wait on it; the sweep takes the default. No new questions filed this session.
+- #11607 — GRIND CITY recording (waiting-jon, AWAITING, default A, deadline 2026-12-28T20:41Z). No new questions filed this session.
 
 ## Wrap facts
 
-- DEPTH: lane=d work=#12236 peak=181176 compactions=0
-- A game merged this session → STATE.md committed via `node scripts/statewrap.mjs --slot d` (branch `state/d-wrap`), parked first with `node scripts/statepark.mjs park d`. The wrap ran in the main checkout; the lane worktree stayed clean and detached at origin/main.
+- DEPTH: lane=c work=#12224 peak=185448 compactions=0
+- Game merged this session → STATE.md committed to main via `node scripts/statewrap.mjs --slot c`, then the worktree cleaned up.
 - Shift report published with hand-written notes (`SHIFTREPORT_NOTES` + `SHIFTREPORT_PUSH=1`).
-- Dev server: started on 5182 from the main checkout for the repro, moved to the lane worktree for the fix (`scripts/devstop.sh` between, never a pattern kill), stopped with `scripts/devstop.sh` at wrap.
-- Worktree `retrogames-forge-fh-doorsight`: branch `forge/fh-doorsight` deleted after the merge (mergeclean); the worktree itself stays (clean, detached at origin/main) for the next fire. The main checkout was never checked out to main.
+- Dev server: started from the worktree on :5181 for the check runs; stopped with `scripts/devstop.sh 5181` at session end (log in scratch).
+- Reference screenshots stayed private (scratch only; nothing committed, nothing attached to issues/PRs).
