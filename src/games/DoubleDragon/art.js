@@ -952,6 +952,23 @@ export function drawBackground(ctx, camX, _tick, stage = 1) {
             }
         }
     }
+    // #12268: large-scale tonal structure — grain, seams, ruts and the worn
+    // lane all sit within ~±10/255 of the base ramp, so at play scale the band
+    // still read as one flat grey sheet (ART.md rule 3: texture, not flat
+    // fills). World-anchored coarse cells lift or drop the stock one
+    // perceptual step each (#10205's lesson at cell scale): patches of kept
+    // and worn asphalt under the moon, never a painted line or a light.
+    for (let gy = DEEP_TOP + 2; gy < H; gy += 8) {
+        for (let gx = 0; gx < W; gx += 16) {
+            const wx = Math.floor((gx + camX) / 16)
+            const wy = Math.floor(gy / 8)
+            const r = R(wx * 31 + wy * 57)
+            if (r > 0.82) ctx.fillStyle = 'rgba(158,170,200,0.09)'
+            else if (r < 0.18) ctx.fillStyle = 'rgba(6,8,14,0.12)'
+            else continue
+            ctx.fillRect(gx, gy, 16, 8)
+        }
+    }
     // world-anchored tar seams — the street's own join lines, wobbly by seed
     for (let i = 0; i < 6; i++) {
         const wx = 130 * i + 40
