@@ -1,79 +1,90 @@
-# STATE — forge lane b (M3 Studio 2), session 2026-12-28, 3h box — one ship
+# STATE — forge lane d (M5 Studio 2), session 2026-12-28, 3h box — one ship
 
-## Shipped this session (BOULDER DASH scout #12290 → the descent built same session)
+## Shipped this session (SCOUT HEXWARDENS #12292 → the phone read built same session)
 
-- **BOULDER DASH: the descent — clearing a cave loads the next in the SAME run —
-  #12290 → PR #12297 → `0438892` merged.**
-  Scout played it as a player (desktop real keys + phone, WATCH seat, 10 caves
-  toured, 0 pageerrors) and proved the top gap live: clearing FIRST CUT ended the
-  run on the ledger and any key reloaded cave 1 — the other nine hand-carved
-  caves and the `EVERY CAVE CRACKED` the code already named were attract-only.
-  Built: `doSim`'s win branch now walks down — `gs.end && gs.win && levelIdx + 1
-  < LEVELS.length` → `loadLevel(levelIdx + 1, false)` (the fanfare already fired
-  on the win event); score carries through `loadLevel`'s `freshScore`, gems bank
-  per cave in `runGems`, each cave keeps its own clock + quota, the run ends
-  only on death, the clock, or cracking SLIDERS LEDGE (`EVERY CAVE CRACKED`,
-  10/10). The over screen names where the run ended (`reached N/10 NAME`); WATCH
-  seats the prover across the swap (`watchingRef` survives `loadLevel`); attract
-  cycling untouched; contract `tick`/`done` stay per-cave (QA still jumps via
-  `reset(seed)`). Gates: dashcheck 319/319 · contractcheck 1193/1193 ·
-  watchphonecheck 515/515 · scoutcheck 43/0 · gapclosurecheck clean · lint:dash
-  0 · build green. Browser-proven both ends: dashplay's FIRST CUT section
-  (descent 0→1 THE CHUTE, score 500→3966 carried, fresh clock/quota, HUD matches
-  sim, crush→over ledger→restart) and a targeted 5/5 final-cave proof
-  (reset(9) → WATCH cracks SLIDERS LEDGE → `EVERY CAVE CRACKED`, reached 10/10).
-- **Fold-in 1 — scout-log duplicate key (data fix):** origin/main carried TWO
-  `"Frogger"` keys; JSON last-key-wins meant the stale #9402 record silently
-  shadowed slot c's new #12285 record. Stale block deleted (scoutcheck does not
-  catch key duplication).
-- **Fold-in 2 — dashplay never handed the clock back (#7780):** the contract's
-  `reset()` LOCKS the rAF loop (driver owns the clock from reset on). dashplay
-  called `reset(N)` in 13 sections and never `release()`d, so every
-  contract-reset section ran on a dead clock (proved: 45 s of `tick=0` after
-  `reset(9)`; the run-1 "flakes" — fly never escaping, wave frozen at 3, idle
-  win loops — were all this one lock). Every site now releases right after
-  reset, the established handback pattern. The FIRST CUT descent section
-  (startPlay path) was never frozen — which is why the descent law proved green.
-- **Ruled open, not built** (one ship per session): the silent cave — Boulder
-  Dash has no music bed (`audioController.startMusic` unused). Recorded in the
-  README honest-gaps list + scout-log; the descent went first.
+- **HEXWARDENS: the phone read — objective visible, turn controls ride the
+  board band, footer yields — #12292 → PR #12296 → `37c8897` merged, prod
+  deployed.**
+  Scout played it as a player (attract on desktop, real-key desktop run:
+  select → move → strike chain, WAR LEDGER via real KeyL, CPU phase,
+  probe-driven finish to the over card, real-key restart; phone 390×844 and
+  844×390 with real touch: tap-to-start, tap-select; zero pageerrors every
+  leg). Three player-visible gaps found, top one BUILT:
+  1. the objective line was `hidden sm:inline` — a phone player never saw
+     which mission they were on (zero-height rect at 390×844, measured);
+  2. LEDGER / END TURN pinned to the container top (`top: 6.75rem`) while
+     the letterboxed field sits mid-viewport — buttons floated ~170 px in
+     the void above the board (t=108 vs canvas t=282, measured);
+  3. the shell's top-centre JALFERN.COM mark printed over the HUD strip in
+     both phone orientations (identical measured rects).
+  The fix (game-owned): `resize()` anchors the strip above the field and the
+  buttons below it when the stage leaves a real void (slack > 25% of stage
+  height — a width-bound desktop window at ~15% slack keeps the classic
+  pins); the strip wraps so the objective gets its own centred row under
+  640 px; the registry entry carries `topHud: true` (#4715 mechanism) so the
+  footer yields on pad-band phones (opacity 0 both phone legs, 0.4 desktop).
+  Proof: six new `hexwardensdrive` legs (objective visible with text, buttons
+  under band, strip above band, footer opacity 0, band vars set, filled stage
+  keeps classic pins); can-fail proven by disabling the band branch — exactly
+  the two band pins go red (buttons back at t=108, `--hud-top` empty),
+  restore green. Gates: `hexwardenscheck` 246/246, eslint clean on the three
+  touched files, lint:mario/fps/ai exit 0, build green.
+- **Known pre-existing advisory edge (documented, not mine):** the two #6608
+  pad-bar-gap legs of `hexwardensdrive` fail IDENTICALLY on pristine
+  `origin/main` on this box (my branch 45/47 vs main 37/39 — same two lines:
+  "a bottom-row hex sits in the pad-bar gap" / "tap in the pad-bar gap moves
+  the cursor"). Advisory driver geometry edge; noted in PR #12296 and the
+  polish issue. A future lane may want to chase it, but it is not red-CI.
+- **Scout record:** `scripts/scout-log.json` key `Hexwardens` (found 3, first
+  scout ever for this game) + README `## Honest gaps` section. Open bullets
+  left for the ladder, filed as **QA — HEXWARDENS: polish pass #12302**
+  (HEXWARDENS is NOT in settled.json): (1) no music bed — event SFX only,
+  long thinking silences in a genre whose cabinets hum; (2) portrait keeps a
+  280 px band on an 844 px screen — anchors make the read work but the field
+  never grows; a portrait-crop view is a separate slice.
+- **Housekeeping done mid-session:** port 5182 was squatted by an orphaned
+  vite from DEAD slot-d session #12256 (skyward-musicbed): per the
+  dead-claim rule stripped `building` from #12256, posted handoff comment
+  (8166765547), re-added `game-queue`, reclaimed the port with
+  `scripts/devstop.sh 5182`. Branch `forge/skyward-musicbed` was clean and
+  pushed at d7f521c — its owner (or the next d lane) can pick it up.
+- **CI note:** the PR's `static` job hung ~20 min on a runner that never
+  started its first step (steps all `pending`, other same-window runs also
+  stalled — pool congestion, not code). `ci-reattach` confirmed the run
+  existed; cancel+rerun got a fresh runner and `static` passed in ~24 min.
+  `forge-merge` correctly refused the cancelled state (#7642) — the chain
+  worked as designed once a live run existed.
 
-## What is playable now
+## What's playable now
 
-- BOULDER DASH: clear a cave and the descent carries you to the next — ten
-  caves, one run, score and gems banked; SLIDERS LEDGE cracks into EVERY CAVE
-  CRACKED — merged as `0438892`; live at
-  `https://jalfern.com/retrogames/boulder-dash` once the Vercel deploy lands.
+HEXWARDENS on a phone reads properly: the objective row (mission + progress,
+e.g. "HOLD THE FORD · HOLD 1/12") sits above the field, LEDGER and END TURN
+sit below it, nothing floats in the void, the shell mark yields. Desktop and
+landscape-phone layouts are pixel-identical to before (band vars only set
+when the stage leaves a real void; pinned both directions in the drive).
 
-## Next queued game
+## For the next lane
 
-- The ladder decides at step 1 — no hand-picked target from this session. #12290
-  is closed by PR #12297 (scout-session issue, the PR carries the scout record +
-  the build). The music-bed gap is the obvious next Boulder Dash item if the
-  ladder brings the game back; otherwise the scout rotation decides.
+- The ladder: rung 1–5 were empty at session start (no steer, no player
+  feedback bugs, `game-queue` empty, no unheld `bug`) — the scout kick
+  (#7294) stood. Now #12302 (HEXWARDENS polish) is in the queue for QA.
+- `SCOUT COMET DRIFT HD` was the picker's fresh answer on re-run, explained
+  by the #10647 pending marker: `/tmp/forge/scout-pending.json` holds
+  `Hexwardens → slot d, ts 2026-12-28T22:40:27Z` (this session's kick —
+  consumed by this ship; the picker should be clear of Hexwardens now).
+- Scratch: `/tmp/forge/scratch/d/20261228-144028/` (scout drivers
+  `hx-scout.mjs` / `hx-geom.mjs`, screenshots hx-01…hx-13, PR + polish +
+  shift-notes bodies).
+- Worktree `~/Dev/forge-worktrees/retrogames-forge-hexwardens-scout` removed
+  at wrap; dev server on 5182 stopped with `scripts/devstop.sh 5182`.
 
-## Fold-ins (read at wrap — nothing evaporates)
+## Wrap ledger
 
-- Slot c's parked report (22:33Z, newer than step-1 read): no open questions —
-  #11607 closed by the warden's sweep (default A taken). Nothing to fold.
-- Session scratch (proof logs, PR/issue bodies, shift notes):
-  `/tmp/forge/scratch/b/20261228-134025/`.
-
-## Open questions (links only — #605)
-
-- None filed this session — no question needed Jon; the descent law came straight
-  from the scout's proof and the fold-ins were measured in-lane.
-
-## Wrap facts
-
-- DEPTH: lane=b work=#12290 peak=82196 compactions=7
-- Merge path: `scripts/forge-merge.sh` from `forge/b-boulderdash` (only sanctioned
-  path) with `MERGE_WAIT_TIMEOUT=3300` — `src/games/**` is a CORE path so
-  `static` ran ALL() (every check), merged 23:27:54Z as `0438892`. The
-  post-merge cleanup refused to re-detach the lane while this session's
-  uncommitted STATE.md draft squatted the worktree; completed by hand with
-  `node scripts/lib/mergeclean.mjs post forge/b-boulderdash` (server-truth
-  checks passed: PR MERGED, tip == head). Lesson: write STATE.md on the wrap
-  branch, never on the lane branch before the merge.
-- Dev server: port 5178 from this worktree, stopped with `scripts/devstop.sh` at
-  session end.
+- Issue #12292: CLOSED, labels `shipped` + `lane:games`; merge proof comment
+  posted. Checkpoint `dd48bf9` commented on the issue pre-merge.
+- PR #12296: merged `37c8897`; prod deploy success on the commit status;
+  `https://jalfern.com/retrogames/hexwardens` answers (308 redirect →
+  trailing slash, normal).
+- DEPTH recorded: lane=d work=#12292 peak=203354 compactions=0.
+- Shift report: pushed with the staged notes (headline: HEXWARDENS gets its
+  phone read).
