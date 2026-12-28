@@ -3003,9 +3003,9 @@ console.log('MYST — mutants (each MUST die)')
       `  const pal = LINK_PALETTE.myst`],
     ['the keys stay live through the leap', JX,
       `      if (gs.link) return
-      switch (e.code) {`,
+      // #11978 — the Book of Myst opening act: the book is the whole world`,
       `      if (gs.linkNot) return
-      switch (e.code) {`],
+      // #11978 — the Book of Myst opening act: the book is the whole world`],
     ['a return panel cuts straight home (Selenitic loses its farewell starfield)', 'src/games/Myst/link.js',
       `  'selenitic/retSelenitic': 'myst',`,
       ``],
