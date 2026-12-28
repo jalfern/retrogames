@@ -58,7 +58,9 @@ export function makeGame() {
         tick: 0,
         phase: 'banner',
         phaseT: BANNER_TICKS,
-        events: [],
+        // the banner voice queues with the stage (#12075): the shell plays it
+        // over THE COLLAPSING BRIDGE instead of opening in silence.
+        events: [{ t: 'banner' }],
         gapX: GAP_START,
         score: 0,
         end: null,                       // { reason: 'goal' | 'hurt' | 'fell' }
@@ -78,6 +80,13 @@ export function makeGame() {
             attackCd: 55,
             eager: 0,                    // whiff debt: reads your rhythm
             anim: 0,
+            // the body goes with the bridge (#12075): once the crumbling edge
+            // passes under a downed enforcer, it falls into the gorge instead
+            // of hovering over the void. `falling` is a flag, not a state —
+            // the body is still `downed`, so the win walk stands.
+            falling: false,
+            fallY: 0,
+            fallVy: 0,
         },
     }
     return gs
@@ -99,6 +108,9 @@ function playerHitFalls(gs) {
     p.stateT = 0
     gs.phase = 'lost'
     gs.end = { reason: 'hurt' }
+    // the death dirge rings under the over card (#12075) — the duel does not
+    // end in silence after the fatal thud.
+    gs.events.push({ t: 'lost', reason: 'hurt' })
 }
 
 function playerFalls(gs) {
@@ -108,6 +120,7 @@ function playerFalls(gs) {
     p.state = 'downed'
     p.stateT = 0
     gs.events.push({ t: 'fell' })
+    gs.events.push({ t: 'lost', reason: 'fell' })
 }
 
 export function step(gs, input = {}) {
@@ -125,6 +138,13 @@ export function step(gs, input = {}) {
     // The bridge crumbles behind you — the one-minute discipline.
     gs.gapX = GAP_START + gs.tick * GAP_RATE
     if (gs.gapX >= p.x) { playerFalls(gs); return gs }
+    // The body goes with the bridge (#12075): the crumbling edge takes the
+    // deck under a downed enforcer too — the body falls, it does not hover.
+    if (e.state === 'downed' && !e.falling && gs.gapX >= e.x) {
+        e.falling = true
+        e.fallVy = 0
+        gs.events.push({ t: 'bodyfall' })
+    }
 
     // ---- the player's own state machine -------------------------------
     if (p.state === 'attack') {
@@ -195,6 +215,13 @@ export function step(gs, input = {}) {
     // ---- the enforcer --------------------------------------------------
     if (e.state === 'downed') {
         e.anim = 0
+        if (e.falling) {
+            // gravity on the body over the void — deterministic, clamped once
+            // it is gone below the frame so the hash stays stable afterwards.
+            e.fallVy += 0.34
+            e.fallY += e.fallVy
+            if (e.fallY > 80) { e.fallY = 80; e.fallVy = 0 }
+        }
     } else {
         e.stateT++
         switch (e.state) {
@@ -267,6 +294,7 @@ export function stateHash(gs) {
         tick: gs.tick, phase: gs.phase,
         px: Math.round(gs.player.x * 10), ph: gs.player.hp, ps: gs.player.state, pmk: gs.player.move,
         ex: Math.round(gs.enemy.x * 10), eh: gs.enemy.hp, es: gs.enemy.state, ee: gs.enemy.eager,
+        ef: gs.enemy.falling ? 1 : 0, efy: Math.round(gs.enemy.fallY),
         gapX: Math.round(gs.gapX * 10), score: gs.score,
     })
     let h = 2166136261

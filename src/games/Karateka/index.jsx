@@ -111,6 +111,13 @@ const KaratekaGame = () => {
                     say('THE FAR LEDGE', '#58f878')
                 } else if (e.t === 'fell') {
                     if (audible) playSfx('fall')
+                } else if (e.t === 'lost') {
+                    // the duel lost: the death dirge rings under the over card
+                    // instead of silence after the fatal thud (#12075)
+                    if (audible) playSfx('lose')
+                } else if (e.t === 'bodyfall') {
+                    // the body goes with the bridge: the crumble rumble (#12075)
+                    if (audible) playSfx('fall')
                 }
             }
         }
@@ -222,8 +229,11 @@ const KaratekaGame = () => {
             }
             if (sc === 'over') {
                 if (performance.now() - overAtRef.current < 800) return
-                if (code === 'Enter' || code === 'KeyR' || code === 'Space') { startPlay(); return }
-                setSc('attract'); return
+                // The card promises ANY KEY — so any key runs it back (#12075).
+                // Only the 800ms guard stands between the fatal press and the
+                // rematch; '?' returned above (it is the pause key, not play).
+                startPlay()
+                return
             }
             if (pausedRef.current) return
             if (code === 'ArrowLeft') keys.l = true
@@ -369,7 +379,7 @@ const KaratekaGame = () => {
                     <h2 className={`text-4xl font-black mb-2 ${finalInfo.win ? 'text-yellow-300' : 'text-red-400'}`} style={{ textShadow: '3px 3px 0 #000' }}>{finalInfo.win ? 'THE FAR LEDGE' : finalInfo.reason === 'fell' ? 'YOU FELL' : 'KNOCKED DOWN'}</h2>
                     <p className="text-lg">{String(finalInfo.score).padStart(6, '0')}</p>
                     <p className="text-sm text-cyan-300/80 mb-4">TOP {String(finalInfo.top).padStart(6, '0')} &middot; {finalInfo.win ? 'the gate is open' : finalInfo.reason === 'fell' ? 'the bridge claimed you' : 'the enforcer knocked you down'}</p>
-                    <p className="text-sm text-cyan-100/80 mb-2">ENTER / R runs it back</p>
+                    <p className="text-sm text-cyan-100/80 mb-2">ANY KEY runs it back</p>
                     <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
                 </div>
             )}

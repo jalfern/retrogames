@@ -154,6 +154,62 @@ function strikeOnce(move, dx, range) {
     r.check('a downed body does not block the win walk', gs.phase === 'won' || gs.player.x > 200, `phase=${gs.phase} pX=${gs.player.x.toFixed(1)}`)
 }
 
+// ---- the pinned voices that never sounded (#12075) -------------------------
+{
+    const gs = makeGame()
+    r.check('the stage opens with the banner voice queued — no silence over THE COLLAPSING BRIDGE',
+        gs.events.some((e) => e.t === 'banner'), `events=${JSON.stringify(gs.events)}`)
+}
+{
+    // both loss paths ring the dirge: the fall and the beatdown
+    const gs = makeGame()
+    toPlay(gs)
+    gs.player.x = 20
+    for (let i = 0; i < 200 && !gs.end; i++) step(gs, {})
+    r.check('the fall rings the death dirge — a lost event under reason fell',
+        gs.events.some((e) => e.t === 'lost' && e.reason === 'fell'), `events=${gs.events.map((e) => e.t).join(',')}`)
+}
+{
+    const gs = makeGame()
+    toPlay(gs)
+    gs.player.hp = 1
+    gs.enemy.x = gs.player.x + 30
+    gs.enemy.state = 'telegraph'
+    gs.enemy.stateT = 8
+    for (let i = 0; i < 12 && !gs.end; i++) step(gs, {})
+    r.check('the beatdown rings the death dirge — a lost event under reason hurt',
+        gs.events.some((e) => e.t === 'lost' && e.reason === 'hurt'), `events=${gs.events.map((e) => e.t).join(',')}`)
+}
+
+// ---- the body goes with the bridge (#12075) --------------------------------
+{
+    // A downed enforcer whose deck gives way falls into the gorge — the hover
+    // over the void is gone, and the body's fall does not revoke the win.
+    const gs = makeGame()
+    toPlay(gs)
+    gs.enemy.hp = 0
+    gs.enemy.state = 'downed'
+    gs.enemy.x = 200
+    gs.player.x = 260                      // the far side of the body: the win-walk landing
+    for (let t = 0; t < 100; t++) step(gs, {})
+    r.check('the body holds its deck until the gap reaches it', !gs.enemy.falling && gs.enemy.fallY === 0, `falling=${gs.enemy.falling}`)
+    let fallTick = -1
+    for (let t = 0; t < 600 && gs.phase === 'play'; t++) {
+        step(gs, {})
+        if (gs.enemy.falling && fallTick < 0) fallTick = gs.tick
+    }
+    r.check('the collapsing edge takes the deck under the body — it starts to fall',
+        fallTick > 0 && gs.enemy.falling, `fallTick=${fallTick} gapX=${gs.gapX.toFixed(1)}`)
+    r.check('the bodyfall is announced exactly once',
+        gs.events.filter((e) => e.t === 'bodyfall').length === 1, `${gs.events.filter((e) => e.t === 'bodyfall').length} bodyfall events`)
+    r.check('the fallen body sinks below the deck into the gorge', gs.enemy.fallY > 20, `fallY=${gs.enemy.fallY.toFixed(1)}`)
+    r.check('the duel lives on while the body falls — phase still play, no end',
+        gs.phase === 'play' && !gs.end, `phase=${gs.phase}`)
+    gs.player.x = GOAL_X
+    step(gs, {})
+    r.check('the far ledge is still reachable after the body falls', gs.phase === 'won' && gs.end.reason === 'goal', `phase=${gs.phase}`)
+}
+
 // ---- the autopilot: the win, the ledger, determinism -------------------
 function autopilot(maxTicks = 60 * 60) {
     const gs = makeGame()
@@ -233,6 +289,10 @@ if (process.argv.includes('--mutate')) {
         ['the enforcer defends at 2 hp', 'src/games/Karateka/sim.js', 'export const ENEMY_HP = 4', 'export const ENEMY_HP = 2'],
         ['the goal shrinks to mid-bridge', 'src/games/Karateka/sim.js', 'export const GOAL_X = 292', 'export const GOAL_X = 140'],
         ['the gate bonus vanishes', 'src/games/Karateka/sim.js', 'gs.score += 1000', 'gs.score += 0'],
+        // #12075: the three fixes must stay fixed
+        ['the KO body hovers again — the gap never takes it', 'src/games/Karateka/sim.js', 'gs.gapX >= e.x) {', 'gs.gapX >= e.x + 9999) {'],
+        ['the death dirge never rings under the over card', 'src/games/Karateka/sim.js', "gs.events.push({ t: 'lost', reason: 'hurt' })", "gs.events.push({ t: 'lostx', reason: 'hurt' })"],
+        ['the stage opens in silence — the banner voice never queues', 'src/games/Karateka/sim.js', 'events: [{ t: \'banner\' }],', 'events: [],'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
