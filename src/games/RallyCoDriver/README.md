@@ -41,6 +41,21 @@ clock. Curvature `k(s)` is smoothed (9-sample window); corners are local
 and a L/40 minimum gap, severity by magnitude thirds. Every seed has
 >= 10 corners (rallycheck pins it for 5 seeds; seeds 1..40 measured 10-15).
 
+**The start-line law (#11980):** a stage never opens on a corner's heels.
+`makeStage` re-pins the line to the MIDPOINT of the longest straight
+between consecutive corners (the wrap gap included) and rotates the sample
+grid so that point becomes s=0 — a pure re-parameterization: the ribbon,
+its curvature, its hills and the corner set are byte-identical, zero rng
+draws, the determinism law untouched. The driver gets a real run-in to
+feel the car's grip on before the co-driver's first note has to land
+(LAKE opened 35 units past the line on a sev-2 corner — the first call
+fired on tick 0; it now opens 740 units out, shelf minimum 505, and the
+co-driver is silent at GO on every seed). Lap 2 rides the same straight:
+the line sits mid-gap, half run-out from the last corner, half run-in to
+the first. rallycheck pins the law (first note >= half the longest gap
+± one sample, >= 400 units, silent at GO — 10 gates) and re-proves the
+win gate on every stage.
+
 Two detail harmonics (freq 6..9 and 10..13, small amplitude) are added to
 the three base shape harmonics (2..5) so no seed can coast under the
 corner floor — the base harmonics alone give only ~7-9 corner zones per
@@ -93,8 +108,8 @@ graded: called before LATE_WINDOW=45 → correct, inside it → late, never
 `cpuDriverPad` obeys HUMAN rules: it reads ONLY the pace card and the
 visible road (`visibleAhead` + `cornerAhead`), never the stage truth past
 the crests. rallycheck's win gate is this function: the CPU pair finishes
-two laps on seeds 7/11/23/42 (~124-145 s stage time, ~4% off-track,
-co-driver calls 100% correct).
+two laps on all five curated stages (~133-153 s stage time, <= 6% off-track
+ticks, co-driver calls 100% correct).
 
 ## Determinism
 
@@ -104,8 +119,9 @@ different seed → different state.
 
 ## Harness
 
-- `npm run rallycheck` — pure Node, 220 gates: stage sanity + crest
-  honesty, co-driver honesty + ledger, note grammar, determinism,
+- `npm run rallycheck` — pure Node, 244 gates: stage sanity + crest
+  honesty + the #11980 start-line law (line mid-longest-straight, co-driver
+  silent at GO), co-driver honesty + ledger, note grammar, determinism,
   off-track penalty + streak, win gate (every curated stage), the #1365 feel signals
   (stepped-RPM gears via `gearOf`, crest `slopeAt` crossings per seed, lap
   splits that sum to the stage time), the #1407 variety signals (the
@@ -188,8 +204,10 @@ different seed → different state.
    to 'human' and the `?seat=model` leg goes RED (a brain-driven take riding
    in as a thumb is named as the harm — #2142's laundering direction).
 - #1427 depth shipped: a checkpoint clock (one time-control mark per lap at
-  the midpoint of the stage's longest straight — `controlS` is pure geometry,
-  far from any corner, weather-stable; crossings stamp S-splits, echoed as a
+  the midpoint of the straight farthest from the start line — `controlS` is
+  pure geometry, far from any corner, weather-stable; since #11980 the line
+  itself sits mid-longest-straight, so the mark rides the next-longest
+  straight; crossings stamp S-splits, echoed as a
   `S1 IN nnn` countdown in the HUD, a banner at the mark, and `S1 · S2` lines
   on the over screen) and reflector-post variation (`postsFor`: severity-scaled
   amber mouth warns — sev 3 gets a third post, inside white exit count-markers
@@ -281,7 +299,15 @@ co-driver and `docs/ART.md`. What a player would notice:
   (bar/number/unit move together) inside the clearance. Measured after:
   inset 55.6/37 stage px at 667×375, all overlaps false, 844×390 and up
   compute inset 0 (unchanged); rallycheck §10 pins the geometry.
-- **OPEN — the first corner sits on the start line's heels.** On LAKE the
-  first note is load-bearing ~3 s after GO: no straight to feel the car's
-  grip before the co-driver's first call has to land. (Feel: the pace the
-  notes teach is the pace you crash at, learned all at once.)
+- **CLOSED (#11980) — the first corner sits on the start line's heels.** On
+  LAKE the first note was load-bearing ~3 s after GO: no straight to feel the
+  car's grip before the co-driver's first call had to land. The start-line law
+  (Track space above): the line re-pins to the midpoint of the longest
+  straight between consecutive corners and the sample grid rotates with it —
+  LAKE's first note moves 35 → 740 units (first call fires after 475 u of
+  travel), shelf minimum 505, co-driver silent at GO on all five seeds, lap 2
+  rides the same straight. Pure re-parameterization: ribbon, curvature, hills
+  and corner set byte-identical, zero rng draws. Proof: rallycheck 244/0 —
+  10 new gates pin the law (half-gap ± 1 sample, START_CLEAR 400, silent at
+  GO) and the win gate re-proves the CPU pair on every stage (133.4-153.2 s,
+  calls 100% correct).
