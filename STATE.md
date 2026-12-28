@@ -73,6 +73,15 @@ red-main freeze #11961 was the only thing holding.
 
 ## Wrap facts
 
+- **Wrap PR #12137 is OPEN at box end, held by the red-main freeze** — not by
+  anything in its diff: the last completed nightly (run 52186058585, against
+  ff696d9, a 6 h-old commit) failed `full-smoke :: nightlysmokes` at
+  05:07:43Z (tendeepplay 110/111 scan timing, ssxplay 14/15 trick economy,
+  edgecheck 4/5 steer). #12133 RED MAIN is warden-filed and studio-owned
+  (#6192); lane a skips per #5094 and does not re-run (owner-only). It
+  merges on the first green nightly — main already carries the
+  gapclosurecheck phantom fix (064376d), so the freeze clears with studio's
+  diagnosis, not with this PR.
 - DEPTH: lane=a work=#12003 peak=82196 compactions=2
 - Parked: `node scripts/statepark.mjs park a` (slot-scoped handoff).
 - Shift notes pushed (`SHIFTREPORT_NOTES` + `SHIFTREPORT_PUSH=1`); `look`
