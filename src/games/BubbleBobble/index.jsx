@@ -436,17 +436,19 @@ const Bob = () => {
             ctx.fillStyle = dark
             ctx.beginPath(); ctx.ellipse(p.x, p.y, 7.4, 8, 0, 0, Math.PI * 2); ctx.fill()
             ctx.beginPath(); ctx.arc(hx, hy, 5.6, 0, Math.PI * 2); ctx.fill()
-            // folded wing rest (grounded): a dark wedge peeking from the back
-            // of the body + a feather line
+            // folded wing rest (grounded): a mid-tone wedge peeking from the back
+            // of the body + a feather line. The wedge carries darkMid, not dark:
+            // a dark-on-dark wedge vanished into the contour and the wing read
+            // as nothing (QA #11966 — the hero's back plane was missing).
             if (!fly) {
                 const bTip = p.x - dir * 8.8
-                ctx.fillStyle = dark
+                ctx.fillStyle = darkMid
                 ctx.beginPath()
                 ctx.moveTo(p.x - dir * 4.6, p.y - 5.2)
                 ctx.lineTo(bTip, p.y + 0.8)
                 ctx.lineTo(p.x - dir * 4.4, p.y + 2.6)
                 ctx.closePath(); ctx.fill()
-                ctx.strokeStyle = darkMid
+                ctx.strokeStyle = dark
                 ctx.lineWidth = 0.9
                 ctx.beginPath()
                 ctx.moveTo(p.x - dir * 5.6, p.y - 3.2)
@@ -465,6 +467,15 @@ const Bob = () => {
             }
             ctx.fillStyle = body
             ctx.beginPath(); ctx.ellipse(p.x, p.y, 6.4, 7, 0, 0, Math.PI * 2); ctx.fill()
+            // body planes (QA #11966): the mass gets the slabs' own language —
+            // a darkMid shadowed underside and a crest top-light — so the hero
+            // is a lit body, not a flat sticker on the stage
+            ctx.fillStyle = darkMid
+            ctx.beginPath(); ctx.ellipse(p.x, p.y + 2.8, 5.9, 4.4, 0, 0, Math.PI * 2); ctx.fill()
+            ctx.fillStyle = crest
+            ctx.globalAlpha = 0.45
+            ctx.beginPath(); ctx.ellipse(p.x - dir * 1.6, p.y - 3.6, 3.4, 1.8, 0, 0, Math.PI * 2); ctx.fill()
+            ctx.globalAlpha = 1
             // snout: facing-side muzzle extension + power-colored nose tip
             const snoutStart = hx + dir * 2.6
             const snoutEnd = hx + dir * 7.4
@@ -487,9 +498,15 @@ const Bob = () => {
             ctx.fillRect(hx + (dir > 0 ? 0.4 : -1.6), hy - 2.0, 1.4, 1.6)
             ctx.fillStyle = body
             if (fly) {
+                // airborne: the flap reads as crest-light wings beating off the
+                // contour, two ticks apart
+                ctx.fillStyle = crest
                 ctx.fillRect(p.x - 7, p.y - 3 - ((gs.tick >> 2) % 2), 3, 4)
                 ctx.fillRect(p.x + 4, p.y - 3 - ((gs.tick >> 2) % 2), 3, 4)
             } else {
+                // grounded feet in the contour hue: body-hue feet vanished into
+                // the body mass they stood on (QA #11966)
+                ctx.fillStyle = dark
                 ctx.fillRect(p.x - 6, p.y + (stepF === 0 ? 5 : 6), 3, 2)
                 ctx.fillRect(p.x + 3, p.y + (stepF === 0 ? 6 : 5), 3, 2)
             }
