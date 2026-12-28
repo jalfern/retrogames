@@ -505,11 +505,20 @@ const BeeGame = () => {
         // #9579 art pass: the 40–86 m haze band ate the old soft core — a
         // brighter, tighter core and a wider distance clamp so the beacon holds
         // the look page's "read from a hundred metres out" bar at the meadow edge.
+        // #12078 art pass: the old ramp was a thin haze — alpha 0.16 by 65 % of
+        // the radius — so at 60-100 m the sprite's only visible part was its
+        // ~10 px core and the look page's centerpiece read as a dot. The band
+        // now holds a solid warm disc to ~60 % of the radius (≈2× the apparent
+        // disc at range) with a soft falloff after, so the beacon stays a
+        // beacon past the haze band without growing the scale clamp #10427
+        // measured. Near range the 0.8 m clamp still rings the corolla: the
+        // disc is smaller than the 0.65 m head plus petals at that size.
         const haloTex = keep(texFrom(64, 64, (x, w) => {
             const g = x.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2)
-            g.addColorStop(0, 'rgba(255,238,186,1)')
-            g.addColorStop(0.3, 'rgba(255,206,110,0.6)')
-            g.addColorStop(0.65, 'rgba(255,186,86,0.16)')
+            g.addColorStop(0, 'rgba(255,240,200,1)')
+            g.addColorStop(0.42, 'rgba(255,214,124,0.92)')
+            g.addColorStop(0.62, 'rgba(255,192,96,0.55)')
+            g.addColorStop(0.85, 'rgba(255,182,84,0.18)')
             g.addColorStop(1, 'rgba(255,180,80,0)')
             x.fillStyle = g
             x.fillRect(0, 0, w, w)
