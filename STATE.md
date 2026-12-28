@@ -1,64 +1,90 @@
-# STATE — forge lane b (M3 Studio 2), session 2026-12-28, 3h box — one ship
+# STATE — forge lane c (M5 Studio 1), session 2026-12-28, 3h box — SCOUT + one ship
 
-## Shipped this session (SCOUT DEFENDER round 2, riding #9391; one gap found, one built)
+## Shipped this session (board not fillable → SCOUTING SESSION on FROGGER)
 
-- **DEFENDER: a landscape phone gets the cabinet's own landscape stage — #12280 → PR #12282.**
-  Scout round 2 (#9391, slot b) played DEFENDER as a player would — desktop 1280×720 on real
-  keys (east leg with volleys, climb, the WATCH seat's catch chain, wave progression, bonus
-  life, human catches), a deliberate crash + respawn, the GAME OVER card, and both phone legs
-  (390×844, 844×390) on trusted CDP touch; zero pageerrors on every leg. Round 1's six gaps
-  ALL verified CLOSED. One new player-visible bullet: **a landscape phone (844×390) collapsed
-  the 3/4 stage to a 269×358 column — smaller than the portrait stage (358×477)** — a 269 px
-  view slice against the cabinet's wide view, with the site footer's padBand top band covering
-  the scanner/HUD strip. Filed #12280 (`gap: Defender#6`, gapdedup-verified), built same
-  session: a landscape phone (`w > h`, `h < 560`) now takes the cabinet's own **horizontal
-  292×240** monitor ratio (MAME / Arcade-Museum — the orientation the cabinet was built for)
-  inside the band the footer leaves — **363×298 at 844×390, FOV +35%**, scanner never under
-  chrome, BOMB/FIRE chips in the black margins at both ends. The reserved strip is measured
-  live: a ResizeObserver on the footer re-fits when the chrome relayouts (the label row
-  landing, safe-area insets); resize() never touches the footer, so the observer cannot loop.
-  Portrait + desktop keep the #3860 3/4 law **byte-identical** (same ratio, same fit, no
-  margins — the non-landscape call path is value-identical). Layout-only: sim, seeded RNG and
-  defendercheck's 360 pins untouched (the wider stage is `viewWidth` = world-unit FOV — a
-  visibility change closer to the cabinet's ~1000 px view, not a sim change). **Left by
-  design:** the PAD·STICK pill / dock overlap — reserving those shell bands would shrink the
-  stage to ~151×201 and halve the FOV (measured); shell chrome owns their placement.
-  Gates: eslint clean on the changed file · `lint:defender` 0 errors · **defendercheck
-  360/360** · build green · scoutcheck 43/0. README bullet written as **CLOSED by #12280**
-  (round-1 convention); scout-log Defender entry spliced surgically (Defender-only diff,
-  `issues: [#9391, #12280]`).
-- **Ruled out by play, not filed** (five candidates): score+hi-score rows, bomb icons,
-  starfield pixel, portrait WATCH-pill tap (intended seat key), GAME OVER scroll (stylistic).
+- **FROGGER — the home gator: #12285 → PR #12286 → `e08f754` merged, prod-verified.**
+  Scout played as a player: attract captures, real-key desktop run, watch-seat
+  full-run probe (5 deliveries → +1000 → level 2, zero deaths, zero pageerrors),
+  phone 390×844 + 844×390 with CDP touch (playfield full-width, HUD/home row
+  legible). Found 2 player-visible gaps; built the top one.
+  - **The gap:** Wikipedia §Gameplay — homes "sometimes contain bonus insects or
+    deadly alligators"; the death list counts jumping into a home occupied by "a
+    frog or alligator". Us: homes held frogs and flies only.
+  - **The fix:** one home per level hosts a gator that peeks on a seeded cycle
+    (48 of every 240 ticks — the river row's jaw machinery, #9402). Out: the door
+    is deadly AND reads as deadly (peeking-jaw sprite, shown on attract too);
+    retracted: open — §Gameplay's "at least one is always open" keeps levels
+    clearable (a flat-deadly home would not). Landing on a peeking gator is its
+    own death: cause `homegator`, sideways lunge + chomp, distinct from bonk/snap/
+    hole (#1508). Seat rollout + attract demo deny the door analytically (tick +
+    phase) so the certified sweeps stay exact. Dice roll LAST (after fly/lady):
+    every seed's traffic byte-identical; stateHash ignores the new fields.
+  - **The proof:** froggercheck 168/0 (33 new pins); 5 new mutants all die
+    (`--mutant-only "#12285"`); gapsweep floor re-measured 2796 homes / zero
+    deaths across 41 seeds → floor 2850→2750 (calibration: the gator keeps one
+    house out of rotation); eslint + lint:mario/fps/ai 0 errors; build green;
+    browser legs at seed 1776: retracted tick 129 vs peeking tick 489
+    (mod(492,240)=12<48), zero pageerrors.
+- **Scout record:** `scripts/scout-log.json` key `Frogger` (last 2026-12-28,
+  found 2, note in the lane's voice) committed with the PR. Second gap (no
+  snakes/otters in the river) logged in the README Honest gaps, NOT built: no
+  spec source documents their movement and a lethal moving river hazard needs
+  the watch rollout's lane-span projections re-modelled — separate slice.
+- **README:** first FROGGER look page (ART.md rule 1 — the slice touches art
+  code), Honest gaps bullets (1 closed / 1 open), header `Konami` →
+  `Konami/Sega` (Wikipedia: developed by Konami, published by Sega), Verify
+  counts 168 checks / 25 mutants, gapsweep floor line re-measured.
 
 ## What is playable now
 
-- DEFENDER on a landscape phone: the cabinet's wide view (292/240), scanner clear of the
-  footer band — once PR #12282 merges and the Vercel deploy lands
-  (`https://jalfern.com/retrogames/defender`).
+- **FROGGER's homes bite back:** one doorway per level hosts a peeking gator —
+  open jaws over the door for 48 ticks of every 4 s; hop in while it peeks and
+  it lunges. Retracted, the door is yours. https://jalfern.com/retrogames/frogger
 
 ## Next queued game
 
-- The ladder decides at step 1 — no hand-picked target from this session. #9391 stays open
-  (scout-round issue; the warden owns its lifecycle — referenced by the PR, not closed by it).
-  If step 1b finds a half-built item, resume it; #9391's newest liveness comment is this
-  lane's checkpoint.
+- Picker's answer at next fire is law. Frogger is NOT in `settled.json` but its
+  one open honest gap (snakes/otters) is a rollout re-model — a builder slice,
+  not a scout re-fire. #1712 (PLAICRAFT S2) parked; `game-queue` empty.
 
 ## Fold-ins (read at wrap — nothing evaporates)
 
-- Lane D's parked report (read at wrap, 21:07Z) carried one open-question link, #11607 —
-  verified CLOSED at wrap, nothing to fold.
-- Session scratch (proof shots, rects measurements, PR/issue bodies, shift notes):
-  `/tmp/forge/scratch/b/20261228T204735Z/`.
+- **THE EDIT-PATH TRAP (this session's one real accident):** the edit tool
+  resolves RELATIVE paths against the session cwd (the main checkout), not the
+  shell's `cd`. Edits 1–15 landed in `~/Dev/retrogames` while I worked in the
+  worktree; a parallel lane's `plumbguard park` then found the dirty main tree
+  and preserved it as a corpse (`/tmp/forge/corpse-20261228T214610-35740/`)
+  before resetting main. Law: **absolute worktree paths for every edit; the main
+  checkout stays clean, always.** Corpse left for the warden's prune.
+- **PR #12277 (grind-city, lane e)** merge is gated by the critic gate (#7781)
+  on lane e's verdict; lane e was mid-fire at my cap. Worktree
+  `~/Dev/forge-worktrees/retrogames-forge-grind-deck` parked clean on
+  `forge/grind-city-life` @ `c9bfd6d`; resume: `cd` there &&
+  `scripts/forge-merge.sh` after a `CRITIC: PASS` marker. #12274 released with
+  the full resume trail (comment 8165105866).
+- `homeGatorOutAt(gs, hi, t)` adds `gatorT` INTERNALLY — a cycle test must
+  project the window in absolute-tick space: `t0 = ((-ph % CYCLE) + CYCLE) % CYCLE`.
+- shot.mjs world rate on this box ≈ 63 ticks/s (settle included); a cycle-window
+  capture needs the tick math, not a guessed wait.
+- gapsweep floor is now **2750** (was 2850) — re-measured 2796 with the home
+  gator in; don't "restore" 2850.
+- #11607 (GRIND CITY viaduct recording): deadline 2026-12-28T20:41Z passed at my
+  fire time; the warden's sweep recorded `FORGE: no answer by 2026-12-28, took A`
+  and closed it — the recording fix rides the next viaduct item. Nothing owed.
 
 ## Open questions (links only — #605)
 
-- None filed this session — no question needed Jon; the layout tradeoff (pill/dock overlap
-  left in place) was measured and decided in-lane.
+- None open. #11607 closed by the warden's sweep (default A taken; see fold-in).
 
 ## Wrap facts
 
-- DEPTH: lane=b work=#9391 peak=82208 compactions=5
-- Merge path: `scripts/forge-merge.sh` from `forge/defender-scout-b` (only sanctioned path);
-  first attempt timed out on the 25-min harness cap while `static` was still running (~25 min
-  in, slow but not stuck — recent CI runs have taken 30+ min); relaunched with a longer cap.
-- Dev server: port 5178 from this worktree, stopped with `scripts/devstop.sh` at session end.
+- DEPTH: lane=c work=#12285 peak=215029 compactions=1
+- **A game merged this session** → STATE.md committed to main via `statewrap.mjs`.
+- Shift report published with hand-written notes (`SHIFTREPORT_NOTES` + `SHIFTREPORT_PUSH=1`).
+- Dev server: port 5181 started for the scout/build; stopped at wrap with
+  `scripts/devstop.sh` (never a pattern kill).
+- Worktree `~/Dev/forge-worktrees/retrogames-forge-frogger-scout` removed after
+  the merge (branch deleted by mergeclean).
+- Screenshots (f-attract, f-run-start, f-watch-river, f-watch-home,
+  f-phone-portrait, f-phone-landscape, f-gator-in, f-gator-out2) live in scratch
+  (`/tmp/forge/scratch/c/20261228-132839/`), quoted by measurement, not committed.
