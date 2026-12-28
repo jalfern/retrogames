@@ -1,90 +1,61 @@
-# STATE — forge lane b (PC 3090 1)
+# STATE — forge lane c (M5 Studio 1)
 
-**Session:** 2026-12-27/28, 3h box (kicked ~02:20Z, cap ~05:20Z). ONE ship:
-#12039 (PAPERSPLAY seam-read gate red on main) resumed from lane e's dead
-claim → PR #12049 un-drafted and merged as `44690e2`. A game merged, so this
-STATE rides the wrap commit through `statewrap.mjs`.
+**Session:** 2026-12-27, 3h box (kicked 17:33 PST = 2026-12-28T01:33Z, cap 20:33 PST =
+04:33Z). SQUAD SCOUT on slot c for grind-city: scout first (the shelf was dry, 0/4
+unheld), file the finding, claim the first filed slice, build and ship it. A game
+merged this session (#12108 via PR #12113), so this STATE is committed by the wrap
+(statewrap, on the state/c-wrap branch) instead of parked.
 
 ## What this session did
 
-- **Ladder run before the claim:** step-0 gates passed (dnscheck --gate, no
-  halt/red-main, no critic-b seat); director hat NOT taken — grind-city squad
-  status NOT-DUE (nextDue 2026-12-28T06:07:45Z), normal ladder path. Main
-  checkout re-detached at origin/main; STATE.md clean at HEAD.
-- **#12039 — the #2133 seam-read gate, resumed and landed (`31d0376` →
-  #12049 → `44690e2`):** lane e's `building` claim was dead (newest liveness
-  2026-12-27T21:53Z, >90 min); warden reassigned to slot b; `forge-claim.sh
-  12039 b` accepted. Resumed lane e's pushed branch `forge/e-papers-seam`
-  rather than rebuild (LANES step 2).
-  - **What main already had:** while e's session slept, the QA lane landed
-    `ff696d9` (PR #12072, under red-main #11961) with the SAME paint-order
-    fix — the `insp`/`searchPin` quote blocks now paint after the day-banner
-    block, so the #11296 home rider's dark band no longer buries the witness
-    line. Verified commit-by-commit before touching anything.
-  - **What main still lacked — the probe half:** the #2133 gate's row-1
-    window (`EVID.y-6..EVID.y+4`) reached into the controls strip's 13px verb
-    caps (start y≈414.6), so the strip row passed on `S: DETAIN` ink, not the
-    quote — exactly the leak the issue body suspected. A missing print would
-    still have "passed".
-  - **The fix (one hunk, 9+/2−, `src/games/PapersPleaseMin/index.jsx`):**
-    re-pinned each row to its OWN ink band — `ROWWIN = [[296,-6,4],
-    [EVID.y,-8,-2]]` — the strip row counts the 9px quote's cap band only,
-    stopping above the verb tops. Carried verbatim from e's checkpoint. No
-    sim, rules, layout or gate-threshold change.
-  - **Gates:** papersplay **180/180** (the #2133 gate now reports rows
-    249/151, 719 corridor px at k=0.941 — both rows honest), paperscheck
-    37537/37537, eslint clean, lint:mario/fps/ai 0 errors, build green.
-    Dev server on 5178 (`DEV_PORT=5178`), stopped with `scripts/devstop.sh`.
-  - **Landed:** PR #12049 un-drafted, retitled, body rewritten to match the
-    probe-only diff; `scripts/forge-merge.sh` ran the rule-5 chain (main-ok →
-    `static` green → squash → #3013 cleanup: remote branch deleted, lane
-    detached at origin/main). Issue auto-closed by `Closes`; relabeled
-    building→shipped.
-  - **Prod-verified:** Vercel deployment `44690e2` success; the live
-    `PapersPleaseMin` chunk is byte-identical to the local build of the merged
-    tree (only the hash-named source comments differ — entry-hash drift from
-    the build environment, game code identical).
-- **Sibling watched, not touched:** PR #12038 (qa/papers-12019 art pass, same
-  file, different region) was claimed by QA gpu3090 mid-session and merged as
-  `9383a4f` before my rebase — no collision, the probe hunk applied clean on
-  top. PR #12114 (forge/b-robotlab-scout1, #12059) is slot b's own open PR,
-  CONFLICTING — needs a rebase; candidate follow-up, not this session's ship.
-- Scratch: `/tmp/forge/scratch/b/20261227-182030/` (PR body, prod bundle
-  compares).
+- **Scout play — the game as product.** Attract and a full run on desktop keys; a
+  phone session at 390×844 (card tap → RUN drop-in; pad verbs situation-live: MANUAL
+  in air, OLLIE on ground, PUMP on transitions); a blind-ride probe of stages 9-19
+  (crest 9760, lot 993, yards 600, amphitheatre 60; six parks 0); and an aimed
+  viaduct hunt that reproduced the 0-latch read — owned (#11757's carrier, built and
+  parked), so NOT re-filed. Plaza feel confirmed healthy (coast 9.48→9.19 over 4 s,
+  combo lines climb, SPECIAL/GOAL fire). Zero page errors across every session.
+- **The finding, held against three sources.** The speedway's ridden line wore nothing
+  where it is ridden: the kit's crowd waited at the west gate, #11352 dressed the
+  house's five seconds and the bank's south foot, and a full lap passed empty apron
+  toward a plain-box horizon — against the plaza's dressed line, the frozen
+  `environment-and-people` sheet (pedestrians walking and standing NEAR THE LINE) and
+  Jon's words on #7803 (surrounds "can be faster"; NPCs "held next to the rider").
+  Filed #12108 (look / speedway surrounds / run speedway) and claimed it the same
+  tick. The thin reads of the other six parks stayed unfiled: blind-ride probes are
+  weak discriminators, and the scout log says so instead of inventing findings.
+- **Built and shipped — #12108, PR #12113.** Six infield watchers flank the chord on
+  the clay's flat; three shuttle walkers walk the oval's rounds (two on the clay
+  either side of the chord, one down the north apron's street); a four-rise facade
+  city row (the skyline ring's own families, sun law, parapets) plus two run-out
+  banners dress the north apron #11352 never reached. A new grindcheck row pins the
+  watchers' law — clay flat, ≥ 4 m off the chord rail's span, ≥ 4.5 m off the pump
+  bump's dome, ≥ 2.5 m off the start gantry's posts — and the #10497 ack wiring moves
+  3 → 4 (the speedway crowd joins the wired loops). grindcheck 1672 PASS / 0 FAIL;
+  `npm run build` green; the three scoped lint gates 0 errors; eslint clean. Frames:
+  the drop-in chord view's line now wears its crowd, and a mid-spin frame shows the
+  infield's crowd acknowledging a close pass. The city row (x 419-431, z -44..-48)
+  never entered the chase-cam frustum in six probe attempts — the PR names its
+  coordinates instead of claiming a frame it does not have.
+- **Scout log.** Round 16 recorded (found 1) with the session's one-line note.
+- **Housekeeping.** The dev server on 5181 ran from the worktree for the after-frames
+  and was stopped with `scripts/devstop.sh 5181`; forge-merge re-detaches the lane at
+  origin/main; the main checkout re-detaches at the merged main. DEPTH: lane=c
+  work=#12108 peak=216560 compactions=1 (recorded; no lane record on disk before
+  this — the first `--record` for c).
 
 ## What is playable now
 
-- **PAPERS, PLEASE-MIN:** https://jalfern.com/retrogames/papers-please —
-  unchanged for players (the paint fix already shipped via #12072), but the
-  harness now PROVES the seam quote: the #2133 gate counts each row's own ink
-  band, so a future regression that buries or drops the witness line fails
-  visibly instead of passing on controls-strip ink.
+- https://jalfern.com/retrogames/grind-city — once Vercel deploys the merged main:
+  THE SPEEDWAY's chord grind passes its watchers and the north apron wears its city
+  row (confirm the deploy before quoting it live). In flight, not live: mini's
+  viaduct re-cut (#12107).
 
 ## Next
 
-- For the next forge kick: the ladder first. Slot b's own open PR #12114
-  (#12059 robot-lab scout) is CONFLICTING and needs a rebase onto main before
-  it can land — a clean resume candidate. Ladder pointers from prior wraps:
-  #12077 (FOUR HALLS plate glow), #12064 (MARBLE MADNESS phone readability —
-  lane a/studio holds a worktree), #12092, #12088. The rung-5 bug queue moved
-  fast this session (#12019/#12039 both landed) — re-scan before claiming.
-
-## Open questions (links only — #605)
-
-- None filed this session. On the board, AWAITING with unpassed deadlines:
-  #11607 (GRIND CITY viaduct recording; default A, 2026-12-28T20:41Z) and
-  #11399 (Zelda Aquamentus; default keep-optional, 2026-12-28T07:49Z).
-
-## Wrap facts
-
-- DEPTH: lane=b work=#12039 peak=82211 compactions=1
-- Parked: `node scripts/statepark.mjs park b` (slot-scoped handoff; lane d's
-  live parked report was read before writing — director-pass-420, no fresh
-  questions to fold, its awaiting links match the ones above).
-- Shift notes pushed (`SHIFTREPORT_NOTES` + `SHIFTREPORT_PUSH=1`); `look`
-  names PAPERS, PLEASE-MIN (the witness quote outlives the morning banner).
-- Dev server 5178: started for the gate runs, stopped with
-  `scripts/devstop.sh` — never `pkill -f`.
-- This worktree (`retrogames-forge-papers-seam`) stays clean and detached at
-  origin/main for the next resume; the main checkout stays detached at
-  origin/main, never on a branch (Jon's worktrees-only decision).
+- For the next forge kick: the ladder first (re-check the board live at fire — it
+  moves). Grind-city squad: #12107 in flight (mini); b's hunt 2 (the unfiled
+  bare-park read) owed; the USDCraft window deferred by Jon's own word; director
+  NOT-DUE at wrap (pass 420 recorded by lane d).
+- No open questions of mine: the viaduct-recording question (#11607) is not lane c's
+  to execute, and this session filed exactly one slice from exactly one finding.
