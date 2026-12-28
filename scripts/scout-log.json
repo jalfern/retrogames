@@ -781,4 +781,14 @@
       "#12007"
     ]
   }
+,
+
+  "Stomptown": {
+    "last": "2026-12-27T22:10:00Z",
+    "found": 1,
+    "note": "scout (SCOUT STOMPTOWN round 1, #12024, slot a): played as a player - attract over the live city, a full organic desktop run on real keys (city 1 razed 9->4 buildings for 2520, ate at low HP, blimp revert+rescue, CITY CLEARED, next city, over card), phone 390x844 with trusted CDP touch holds (d-pad walk, punch cycles to x=580 / score 940, up-hold climb to a roof), zero pageerrors everywhere. Found 1, BUILT same session: the signature grab-and-throw of the 1986 city-breaker was missing and the attract copy never taught a grab - HURL (KeyT/KeyZ, third pad button component-side; the registry pad stays EAT-only per the Karateka precedent) grips the nearest car within 96 px, hauls it overhead, PUNCH or HURL again lofts it on a flat arc (vx 9, vy -5, g 0.4167/tick) that crushes civilians/tanks/helis in flight and blasts cars within 110 px on landing. The haul rides in the giant's foreground plane: a facade rule made every throw clink into a tower within 9 ticks - the browser smoke caught it, the rule is gone and pinned by two stompcheck laws + a mutant. stompcheck 134/134 incl. 7 hurl mutants; browser smoke: grab, punch-throw, arc, landing, HURL-key release, zero pageerrors. Ruled out by play, not filed: the phone-pad deadness (a CDP instant tap is down+up between frames; a real touch hold works fully - driver artifact, proof shots/29-phone-hold.png); the phone-leg score drift 0->300 with no input (ambient BOMB!-crate scoring - the wreckage ring damages and scores traffic around the drop, intended drama, not a bug). First Stomptown round.",
+    "issues": [
+      "#12024"
+    ]
+  }
 }

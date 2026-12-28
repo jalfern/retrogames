@@ -673,8 +673,10 @@ export function drawTank(ctx, tr, camX, t) {
 export function drawCar(ctx, c, camX, t) {
     const x = c.x - camX, y = c.y
     if (x < -120 || x > W + 120) return
-    ctx.fillStyle = 'rgba(5,3,10,0.38)'
-    ctx.beginPath(); ctx.ellipse(x, y + 4, 36, 5, 0, 0, 6.28); ctx.fill()
+    if (!c.air) {
+        ctx.fillStyle = 'rgba(5,3,10,0.38)'
+        ctx.beginPath(); ctx.ellipse(x, y + 4, 36, 5, 0, 0, 6.28); ctx.fill()
+    }
     ctx.save(); ctx.translate(x, y)
     ctx.fillStyle = '#23303f'
     ctx.beginPath()
