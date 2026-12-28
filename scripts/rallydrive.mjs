@@ -64,6 +64,11 @@ ok('tap starts the race', (await scr(page)) === 'play')
 const raw = (pg) => pg.evaluate(() => { const c = window.__rallyTest.gs().car; return { s: c.s, v: c.v } })
 const s0 = (await raw(page)).s
 await page.keyboard.down('ArrowUp')
+// the 3-2-1-GO lights hold the physics for 240 sim ticks (#1365): a fixed
+// sleep lands inside the hold and measures s 0 -> 0, so wait for GO itself —
+// v leaves 0 the tick the lights release — before the throttle gates.
+const goT = Date.now()
+while (Date.now() - goT < 12000 && (await raw(page)).v === 0) await sleep(150)
 await sleep(1200)
 const mid = await raw(page)
 ok('holding up drives forward', mid.s > s0 + 40, `s ${s0} -> ${mid.s}`)
