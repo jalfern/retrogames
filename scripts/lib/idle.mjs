@@ -478,10 +478,19 @@ export function parseGaps(md) {
 // the nearest FP. Known limitation (v1): a claim buried past char 400 slips
 // through; the tolerant list and the weekly audit are the safety net. A bare
 // "CLOSED" with no anchor names nothing by design (#961 law) and is not swept.
+// Vocabulary (#12212): closed|shipped|struck|fixed — FIXED joined the DECLINE
+// marker vocabulary in #9966 ("FIXED joins CLOSED and SHIPPED in the marker
+// vocabulary") but the sweep's claim law was never synced, so a FIXED-form
+// claim no decline law reaches ("FIXED on this branch (#N" — GravelYard's two
+// shipped-work bullets, #12007/PR #12011) survived parseGaps AND stayed
+// invisible to the sweep whose whole job is catching it: idle-kick answered
+// `KICK GRAVEL YARD 0 weak` on a game with zero open gaps. Measured at the
+// sync: +fixed newly flags exactly those two bullets across all 109 swept
+// READMEs and nothing else.
 export function claimsClosure(g) {
     const head = g.slice(0, 400)
-    return /(?:closed|shipped|struck)[^.]{0,60}#\d+/i.test(head)
-        || /#\d+\s*[,;:—-]?\s*(?:closed|shipped|struck)\b/i.test(head)
+    return /(?:closed|shipped|struck|fixed)[^.]{0,60}#\d+/i.test(head)
+        || /#\d+\s*[,;:—-]?\s*(?:closed|shipped|struck|fixed)\b/i.test(head)
 }
 
 // A gap is OWNED when an open QA issue already says it: the issue names its
