@@ -240,7 +240,7 @@ adapter rebuilds from it (otto's rain rows read rain — verified wet by THE
 engine). `ADAPTERS['rally-co-driver']`; the rally adapter-bypass mutant goes
 RED in `plaicraft:datasetcheck`.
 
-## Honest gaps (scout round 1 — 2026-12-27, slot c, #11980)
+## Honest gaps (scout round 1 — 2026-12-27, slot c, #11980; round 4 updates 2026-12-28)
 
 Played as a player: attract on desktop, an honest two-lap desktop run on real
 keys (splits 132.8 s + 130.8 s, over screen reached, zero page errors), the
@@ -248,22 +248,20 @@ co-driver seat trial (C + QWE/ASD/Z calls land in the ledger), and phone
 390×844 + 844×390 with trusted CDP touch. Held against V-RALLY's talking
 co-driver and `docs/ART.md`. What a player would notice:
 
-- **OPEN — PHONE: the driver has no hands.** The registry declared no pad
-  (#4331 dropped the whole pad over the guest-only "3"), so on a phone the
-  only touch control is the default A face: no d-pad, no throttle, no steer —
-  the stage cannot be driven at all, portrait or landscape. (Top gap; the fix
-  in this round's PR: a registry `dpad` pad, the guest "3" staying in the
-  component where #4331 put it.)
-- **OPEN — the phone A face reads FIRE.** The game's own verb for A is the
-  handbrake ("SPACE / A-button: handbrake"); the default face labels it FIRE
-  under a flame icon — a verb this game never has. (Same pin ships in this
-  round's PR: `aLabel` + the #906 verbs pin.)
-- **OPEN — off-track is silent until the report.** Leave the ribbon at night
-  and the HUD says nothing: no OFF chip, no hint of which way the road lies;
-  the co-driver — who holds the pace-book truth — keeps calling the next
-  corner hundreds of units ahead while you are lost in the dark, steering by
-  faint studs. The stage report is the first place the off-track seconds
-  appear (a 158 s off-track run reads "OFF-TRACK 158s" only after it ends).
+- **CLOSED (#11986, a08cf6e) — PHONE: the driver has no hands.** The registry
+  declared no pad (#4331 dropped the whole pad over the guest-only "3"), so on
+  a phone the only touch control was the default A face. The registry now
+  carries a `stick` pad — one thumb on the floating stick is the whole driver
+  (steer + throttle); the guest "3" stays in the component's secondAction
+  where #4331 put it. Verified in `src/config/games.js` (round 4).
+- **CLOSED (#11986, a08cf6e) — the phone A face reads FIRE.** The pad now
+  declares `aLabel: 'HANDBRAKE'` — the game's own verb for A ("SPACE /
+  A-button: handbrake"), not a FIRE face the game never has (the #11970
+  family, verified in the registry round 4).
+- **CLOSED (#12026, 332803b) — off-track is silent until the report.** The
+  HUD now carries a live OFF-TRACK callout (index.jsx, the `OFF-TRACK` draw
+  near the help row) while you are lost in the dark — the co-driver keeps
+  calling ahead, but the chip tells the driver the road has gone.
 - **CLOSED (#11980, round 3) — landscape collides the HUD with the chrome.** At
   844×390 the canvas went full-bleed (width:100% + aspect-ratio cover-crops a
   390-tall shell to 844×475) and the LAP/clock block drew under the
@@ -272,11 +270,17 @@ co-driver and `docs/ART.md`. What a player would notice:
   (551×309 at 844×390), the whole frame is visible, the right cluster clears
   the chrome column (x≥720) and the speed line returns; rallycheck §9 pins the
   geometry.
-- **OPEN — the narrowest landscape (667×375) still touches the WATCH pill.**
-  Measured with the cap in place: the stage is 524×295, the cluster's right
-  edge lands at x≈585 against the pill's left edge at 543 — the LAP tail rides
-  under the pill. A width-aware (landscape-only) cap is owed; 844×390 and up
-  are clean.
+- **CLOSED (#11980, round 4) — the narrowest landscape (667×375) touched the
+  WATCH pill and the pad A face.** Measured before the fix: the stage is
+  524×295 letterboxed at x≈71, the cluster's right edge lands at x≈585
+  against the pill's left edge at 543 — the LAP tail and the clock drew under
+  the pill, and the km/h label hid under the HANDBRAKE face. Fixed with a
+  chrome dodge instead of a smaller cap: `updateHudInset` converts each
+  chrome overlap in the letterbox margin to stage px (8px gutter, 160 clamp),
+  drawHud anchors the right column (LAP/clock/BEST/S#IN) and the speed row
+  (bar/number/unit move together) inside the clearance. Measured after:
+  inset 55.6/37 stage px at 667×375, all overlaps false, 844×390 and up
+  compute inset 0 (unchanged); rallycheck §10 pins the geometry.
 - **OPEN — the first corner sits on the start line's heels.** On LAKE the
   first note is load-bearing ~3 s after GO: no straight to feel the car's
   grip before the co-driver's first call has to land. (Feel: the pace the

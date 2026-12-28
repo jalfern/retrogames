@@ -8,7 +8,7 @@
 // CPU by default, the QWE/ASD/Z note keys on desktop, or V for spoken notes
 // (#1247 consent + #1249-style speechListen). Lobby seats are stage 2.
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import Lobby from '../../components/Lobby'
@@ -1618,15 +1618,19 @@ export default function RallyCoDriver() {
             // the docked WATCH pill y≈28–45 on the right column — the whole
             // cluster starts under them
             ctx.textAlign = 'right'
+            // #11980 round 4: the right column dodges the docked WATCH pill —
+            // on the narrowest landscape the letterbox margin is narrower than
+            // the chrome column and the LAP/clock tail drew under the pill
+            const rx = W - 10 - hudInsetRef.current.top
             ctx.font = 'bold 10px monospace'
             ctx.fillStyle = '#dcd8cc'
-            ctx.fillText(`LAP ${Math.min(g.lapsDone + 1, g.LAPS)}/${g.LAPS}`, W - 10, 58)
+            ctx.fillText(`LAP ${Math.min(g.lapsDone + 1, g.LAPS)}/${g.LAPS}`, rx, 58)
             ctx.font = 'bold 12px monospace'
-            ctx.fillText(fmtTime(st.score), W - 10, 72)
+            ctx.fillText(fmtTime(st.score), rx, 72)
             if (best.t != null) {
                 ctx.font = '9px monospace'
                 ctx.fillStyle = '#8b93a3'
-                ctx.fillText(`BEST ${fmtTime(best.t)}`, W - 10, 84)
+                ctx.fillText(`BEST ${fmtTime(best.t)}`, rx, 84)
             }
             // next time-control countdown (#1427): the honest distance to the
             // flyspeaker — road position, not hidden stage truth
@@ -1634,7 +1638,7 @@ export default function RallyCoDriver() {
                 const dCtl = Math.round(distAhead(g.stage, g.car.s, g.control))
                 ctx.font = '9px monospace'
                 ctx.fillStyle = '#6f7a8c'
-                ctx.fillText(`S${g.controlMs.length + 1} IN ${dCtl}`, W - 10, best.t != null ? 96 : 84)
+                ctx.fillText(`S${g.controlMs.length + 1} IN ${dCtl}`, rx, best.t != null ? 96 : 84)
             }
             // lap-line banner: the crossing + the split of the lap just done
             if (banner.until > g.tick) {
@@ -1671,18 +1675,22 @@ export default function RallyCoDriver() {
             }
             // speed
             ctx.textAlign = 'right'
+            // #11980 round 4: the speed row dodges the pad's A face the same way
+            // the cluster dodges the WATCH pill — the bar, the number and the
+            // unit move together so the row keeps its shape
+            const bx = W - 10 - hudInsetRef.current.bot
             ctx.font = 'bold 14px monospace'
             ctx.fillStyle = '#dcd8cc'
             const kmh = Math.round(g.car.v * KM_PER_UNIT)
-            ctx.fillText(`${kmh}`, W - 34, H - 12)
+            ctx.fillText(`${kmh}`, bx - 24, H - 12)
             ctx.font = '8px monospace'
             ctx.fillStyle = '#8b93a3'
-            ctx.fillText('km/h', W - 10, H - 12)
+            ctx.fillText('km/h', bx, H - 12)
             // speed bar
             ctx.fillStyle = 'rgba(4,7,13,0.72)'
-            ctx.fillRect(W - 108, H - 30, 64, 6)
+            ctx.fillRect(bx - 98, H - 30, 64, 6)
             ctx.fillStyle = g.car.v > VMAX * 0.85 ? '#c23b31' : '#7ec8ff'
-            ctx.fillRect(W - 107, H - 29, 62 * (g.car.v / VMAX), 4)
+            ctx.fillRect(bx - 97, H - 29, 62 * (g.car.v / VMAX), 4)
             // co-driver chip (online: the link state IS the chip, #1448)
             ctx.textAlign = 'left'
             ctx.font = '9px monospace'
@@ -1965,6 +1973,34 @@ export default function RallyCoDriver() {
         }
     }, [])
 
+    // #11980 round 4: the chrome-dodge insets (stage px). The --shell-h cap
+    // letterboxes the stage, but on the narrowest landscape (667x375) the
+    // letterbox margin is narrower than the chrome columns: the docked WATCH
+    // pill (top right) and the pad's A face (bottom right) sit over the canvas
+    // edge and the LAP/clock tail + the km/h label drew under them. measure()
+    // converts each chrome overlap into stage pixels; drawHud anchors the right
+    // column and the speed row inside the clearance. Zero when the chrome
+    // clears the canvas (844x390 and up, portrait, desktop).
+    const hudInsetRef = useRef({ top: 0, bot: 0 })
+    const updateHudInset = useCallback(() => {
+        const c = canvasRef.current
+        const wrap = wrapRef.current
+        if (!c || !wrap) return
+        const r = c.getBoundingClientRect()
+        if (!r.width) return
+        const sx = 480 / r.width
+        const sy = 270 / r.height
+        // the chrome element's band must vertically cross the HUD band it would
+        // cover, else the overlap is beside it, not under it
+        const inset = (sel, bandTop, bandBot) => {
+            const e = wrap.querySelector(sel)?.getBoundingClientRect()
+            if (!e || e.top >= r.top + bandBot * sy || e.bottom <= r.top + bandTop * sy) return 0
+            return Math.max(0, Math.min(160, (r.right - (e.left - 8)) * sx))
+        }
+        // cluster band: LAP (y58) .. S#IN (y96); speed row: bar (y240) .. km/h (y258)
+        hudInsetRef.current = { top: inset('[data-watch-toggle]', 46, 100), bot: inset('[data-vc="a"]', 238, 262) }
+    }, [])
+
     // The attract WATCH pill anchors to the measured canvas box, not the viewport:
     // the 480x270 canvas letterboxes inside the inset-0 shell, so a shell-%
     // bottom lands on the poster copy at most letterboxes (measured pill-on-start-line).
@@ -1981,13 +2017,19 @@ export default function RallyCoDriver() {
                 width: r.width,
                 bottom: p.height - (r.bottom - p.top) + 0.24 * r.height,
             })
+            updateHudInset()
         }
         measure()
         const ro = new ResizeObserver(measure)
         ro.observe(el)
         window.addEventListener('resize', measure)
         return () => { ro.disconnect(); window.removeEventListener('resize', measure) }
-    }, [])
+    }, [updateHudInset])
+
+    // #11980 round 4: the WATCH pill and the pad A face mount and unmount with
+    // the screen (play only), so the insets re-measure on those transitions
+    // too — a resize alone would leave a stale inset behind.
+    useEffect(() => { updateHudInset() }, [screen, paused, updateHudInset])
 
     return (
         <div

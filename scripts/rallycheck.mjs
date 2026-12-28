@@ -556,7 +556,7 @@ ok('model seat: the spine digest rides the same determinism law on a second seed
     const cardY = +(rx.match(/ctx\.fillRect\(6, (\d+), 118, cardH \+ 9\)/) || [])[1] || -1
     ok('pace card plate starts below the ARCADE/FEEDBACK pills (y>27)', cardY >= 30, `y=${cardY}`)
     ok('NOTES label + call rows ride inside the moved card', /fillText\('NOTES', 12, (4\d)\)/.test(rx) && /fillText\(label, 12, (4\d|5\d) \+ i \* 13\)/.test(rx))
-    const lapY = +(rx.match(/LAP \$\{[^}]*\}\/\$\{g\.LAPS\}`, W - 10, (\d+)\)/) || [])[1] || -1
+    const lapY = +(rx.match(/LAP \$\{[^}]*\}\/\$\{g\.LAPS\}`, [^,]+, (\d+)\)/) || [])[1] || -1
     ok('LAP/time cluster starts below the docked WATCH pill (y>45)', lapY >= 50, `y=${lapY}`)
     ok('progress strip rides under the card, not under the pills', /const stripY = (\d+) \+ cardH \+ 3/.test(rx) && +rx.match(/const stripY = (\d+) \+ cardH/)[1] >= 30)
     ok('first-seconds help line clears the centered footer zone (was H−10)', /fillText\(hint, W \/ 2, H - (3\d|4\d)\)/.test(rx))
@@ -619,6 +619,42 @@ ok('model seat: the spine digest rides the same determinism law on a second seed
     ok('short landscape: the speed line stays on screen', yoff + 258 * s < SH)
     ok('desktop keeps its width — the cap never bites above the fold', Math.min(900, (760 - 80) * 480 / 270) === 900)
     ok('portrait keeps its width — the cap never bites', Math.min(390, (844 - 80) * 480 / 270) === 390)
+}
+
+// ---- 10. #11980 round 4: the chrome dodge — HUD clears the WATCH pill and
+// the pad A face on the narrowest landscape (667x375). Round 3 left this as a
+// README residual; the fix measures each chrome overlap in the letterbox
+// margin and shifts the right HUD column / speed row inside the clearance, so
+// the stage keeps its --shell-h size instead of shrinking the canvas.
+{
+    const rx = readFileSync('src/games/RallyCoDriver/index.jsx', 'utf8')
+    ok('the dodge measures both chrome columns (#11980)', /hudInsetRef = useRef\(\{ top: 0, bot: 0 \}\)/.test(rx)
+        && /inset\('\[data-watch-toggle\]', 46, 100\)/.test(rx) && /inset\('\[data-vc="a"\]', 238, 262\)/.test(rx))
+    ok('the cluster anchors inside the clearance', rx.includes('W - 10 - hudInsetRef.current.top'))
+    ok('the speed row anchors inside the clearance', /const bx = W - 10 - hudInsetRef\.current\.bot/.test(rx)
+        && rx.includes("fillText('km/h', bx, H - 12)"))
+    // the inset re-measures on screen/paused transitions, not only resize —
+    // the pill and the A face mount and unmount with the screen
+    ok('the insets re-measure when the chrome mounts', /useEffect\(\(\) => \{ updateHudInset\(\) \}, \[screen, paused, updateHudInset\]\)/.test(rx))
+    // geometry recomputed, not eyeballed — same derivation as §9. The pill is
+    // deterministic: right 12px + width 112 (WatchButton PILL minWidth).
+    const SW = 667, SH = 375
+    const w = Math.min(SW, (SH - 80) * 480 / 270)
+    const h = (w * 270) / 480
+    const s = w / 480
+    const xoff = (SW - w) / 2
+    const pillLeft = SW - 12 - 112 // 543
+    const canvasRight = xoff + w
+    ok('667x375: the cluster really did sit under the pill before the dodge', xoff + 470 * s > pillLeft)
+    const inset = Math.max(0, Math.min(160, (canvasRight - (pillLeft - 8)) * (480 / w)))
+    ok('667x375: the dodge clears the pill with the 8px gutter', xoff + (470 - inset) * s <= pillLeft - 8)
+    ok('667x375: the dodged cluster stays on the stage', 470 - inset >= 380)
+    // 844x390 control: the chrome clears the canvas, the inset must compute 0
+    const SW2 = 844, SH2 = 390
+    const w2 = Math.min(SW2, (SH2 - 80) * 480 / 270)
+    const pillLeft2 = SW2 - 12 - 112 // 720
+    const inset2 = Math.max(0, Math.min(160, (((SW2 - w2) / 2 + w2) - (pillLeft2 - 8)) * (480 / w2)))
+    ok('844x390: the chrome clears the canvas — inset stays 0', inset2 === 0)
 }
 
 console.log(`\nrallycheck: ${pass} passed, ${fail} failed`)
