@@ -125,23 +125,25 @@ The routable list — the `Honest gaps` header `parseGaps` (idle-kick /
 never-dry picker) reads. Prose history stays above under "Known gaps /
 next ideas".
 
-- **The laser never touches the wall** (scout, slot d 2026-12-27, round 2,
-  #12042): on the 1986 cabinet the L capsule arms twin lasers that destroy
-  every brick but gold — and the divers — and that is the whole reason the
-  capsule exists. Here the bolts fly straight through the entire wall and
-  only kill enemies, which the ball already eats for points, so a player who
-  catches the round-1 L fires at the wall and nothing breaks. Top gap of the
-  round — built same session on `forge/d-ark-scout2`.
+- **SHIPPED (#12047) — the laser never touched the wall** (scout round 2's
+  top gap, built same session on `forge/d-ark-scout2`): the L capsule arms
+  twin lasers that destroy every brick but gold, chip silver on the ball's
+  own hp ledger and die on gold — the fortresses stay fortresses, and the
+  capsule finally has a reason to exist.
 - **The score economy is a fiftieth of the cabinet's** (scout, slot d round
   2): bricks pay 1–13 points and capsules 20 where the original pays 50–120
   by brick colour and 1,000 per capsule (silver 50× the stage, a DOH hit
   1,000). Measured: a perfect zero-death clear ends at 21,794, so the shipped
   "1UP every 10,000" promise only ever pays on a flawless run and a real
   player's ticker climbs in ones.
-- **The ball never speeds up inside a round** (scout, slot d round 2): the
-  cabinet ramps the ball's speed as the wall is chewed and the back wall is
-  touched, and starts several stages faster or slower; here the speed is
-  fixed per round, so a long round never tightens its grip.
+- **SHIPPED (#12161) — the ball never sped up inside a round**: the grip now
+  tightens like the cabinet's — every 4 bricks chewed (+0.055) and every
+  back-wall kiss (+0.05, six max) steps the ball up, both capped (maxRamp
+  0.62, maxSpeed 3.6); each stage launches at its authored `speedBias` tempo
+  (R1 the baseline … DOH +0.26), and the velocity lock makes |v| answer
+  speedOf() every tick so the ramp is real mid-flight. A 'ramp' event (rising
+  sweep + a ring on the ball) fires only when a step truly tightened the
+  speed — a capped step is silent.
 - **B ends the round instead of opening a door** (scout, slot d round 2): the
   original's Break capsule opens a break-out exit on the right side of the
   playfield and steering the ball through it advances the stage with a 10,000
