@@ -673,7 +673,9 @@ ok(padButton({ layout: 'dpad', buttons: [] }) === null, 'padButton: no buttons -
         '/iron-ring': { aLabel: 'PUNCH', bLabel: 'KICK' },
         '/viper-pit': { aLabel: 'PUNCH', bLabel: 'KICK' },
         '/pick-rush': { aLabel: 'GRAB', bLabel: 'DROP' },
-        '/tidy-bot': { aLabel: 'USE', bLabel: 'TOSS' },
+        // tidy-bot excluded: #11979 (#11974) owns it — its registry keeps USE in
+        // buttons[0] because the game passes secondAction TOSS/KeyB, which wins
+        // the B face; tidycheck.mjs pins that shape.
         '/robot-lab': { aLabel: 'GRAB', bLabel: 'LIFT' },
         '/floor-boss': { aLabel: 'PICK', bLabel: 'TOOL' },
     }
