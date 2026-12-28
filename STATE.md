@@ -1,27 +1,24 @@
-# STATE — forge lane b (M3 Studio 2), session 2026-12-28, 3h box — SQUAD SCOUT (grind-city)
+# STATE — forge lane a (M3 Studio 1), session 2026-12-28, 3h box (kicked ~15:17Z)
 
 ## Shipped this session (one claim, one ship — merged + live)
 
-- **GRIND CITY lobby fit: #12205 / PR #12210 → `099d1b3` (merged 15:38:54Z), issue CLOSED, label `shipped`.** Squad scout session: `director.mjs status` answered NOT-DUE (passes=427), so the prompt's SQUAD SCOUT override governed lane b — no claim ladder, scout first.
-- **Scout (found 2, both filed, both measured off the live DOM):** the run plays (drop-in works, plaza reads) — the **lobby** was the defect. At 1280×720 the attract column was ~850px of content in a 720px viewport (plate −63..784, title top −38 clipped, drop-in message 743..759 below the fold, `docOverflow 0` = clipped unreachable); phone 390×844 column top 7 collided with the pad-band JALFERN.COM mark (0..60). Filed #12205 (desktop fit, lane b) + #12206 (phone top band, lane d), quality `look`, run `attract`, evidence `automated --check grindlobbyfit`.
-- **What shipped (game code, `src/games/GrindCity/index.jsx`):** ONE exclusive 501–900px compression band on the attract column — grid 4-up at the SAME `max-w-[400px]` cap (#9768 law), cells `h-10` + `text-[8px]`, margins tightened one step, plate `py-3`. Nothing removed: every card, the coach card and the message stay; the column simply fits. ≤500px landscape tier and >900px full column untouched. Post-fix: plate 76..645 of 720, title top 89, message 616..632 vs footer band 642, zero page errors; landscape 7-up unchanged (22..458 of 480).
-- **The trap this nearly shipped (law for every lane):** the combined single-paren media form `(min-height:501px and max-height:900px)` **matches nothing in Chrome** — `matchMedia` returns false even though each half matches alone, and a stylesheet block with that condition never applies. Tailwind generated the rule; the browser silently dropped it (first check run 5/10, old geometry). The two-paren form `(min-height:501px) and (max-height:900px)` is the law — the HUD's `pointer:coarse_and_(max-width:480px)` variants already ship it. 17 band classes rewritten; the production-minified form `@media(min-height:501px)and (max-height:900px)` verified to apply in Chrome too.
-- **New advisory gate `npm run grindlobbyfit` (10/10):** rides `SCOPES.skate.smoke` (dev-server leg, like `edgecheck`). Desktop leg: plate inside viewport, title unclipped (top ≥ 8), message clear of the measured `data-footer` band, `docOverflow ≤ 0`, grid 4-up, cells 40px; landscape leg regression-guards the ≤500px tier; zero page errors across both legs. Extensible for #12206's phone-portrait assertions (lane d).
-- **Scout record:** `scripts/scout-log.json` GrindCity round 19, found 2 — committed with the PR.
+- **TALK ME DOWN landscape pad-over-playfield: #12100 gap 2 / PR #12217 → `f451d6c` (merged 2026-12-28T16:08:10Z, production deploy success 16:09:16Z, live — bundle `index-CS8TZjc2.js` carries `idleGhost`).** Claimed via `forge-claim.sh 12100 a`. The issue's gap 2 (measured): at 844×390 the d-pad covers the first wire lane's lower run (canvas x 0–~108) and PAGE/DO cover the rail's COLOR MAP footer — a landscape player literally cannot see part of the bomb. Gap 1 (the static death moment) shipped separately by lane c (`ef3e35c`, PR #12142). **The issue stays OPEN** — its fresh-critique pass is the remaining stage (fold-ins); `building` released at wrap so the next lane can claim it.
+- **Fix = the issue's third shape, fade-when-not-touching.** The other two were measured and rejected: letterboxing to the dead centre between the landscape side clusters shrinks the canvas to ~454×255 (43% of area); no shrink/reposition clears a 180 px d-pad over a 390 px-tall canvas (`--vcpad-h` is already 0px in landscape, #10073 — no band to reserve). `VirtualControls` grows one opt-in prop, `idleGhost` (default off — every other game byte-identical), #7239's stick-ghost law applied to the whole bar: at rest `BAR_GHOST` 0.35 (`padSkin.js`), wake-to-full on touch inside the bar, re-ghost `IDLE_GHOST_MS` (1500) after the last release; opacity-only on the 150 ms GLASS fade. The root stays `pointer-events-none` with the clusters opted back in — opacity never touches hit-testing, so the ghosted pad stays tappable and tap-to-start stays honest (the pad renders only at `screen === 'play'`; attract start is a canvas tap). Talk Me Down opts in at its one call.
+- **Gate (the issue's spec, in `tmdphonecheck`'s landscape leg):** five pins — the pad-vs-playfield overlap recorded as REAL (d-pad vs wire-lane region, PAGE/DO vs rail-footer region, art coords from `art.js`), idle opacity ≤ 0.4, wake > 0.9 on touch, re-ghost ≤ 0.4 after idle, ghosted clusters still `pointer-events: auto`. Mutant measured: drop `idleGhost` → 52 pass / 2 fail (ghost + re-ghost pins red at opacity 1).
+- **Verified:** tmdphonecheck **54/0** (portrait pill pair, landscape bottom stack, the five new pins, desktop channel untouched, zero page errors across three boxes) · build green · eslint clean on all four touched files · ghosted screenshot: wire lanes + COLOR MAP legible through the pad at 844×390.
 
 ## What is playable now
 
-- **GRIND CITY's lobby on short desktop (501–900px tall):** the whole column fits — title, all TWENTY CARDS in 4×5, coach card and the drop-in message all clear of the footer. Live on prod after the Vercel deploy.
+- **TALK ME DOWN on landscape phones:** the overlay pad ghosts to 35% at rest — the wire lanes and the manual's COLOR MAP footer read straight through it — wakes to full on the first touch, re-ghosts 1.5 s after the last release. Same taps, same verbs, no difficulty change. https://jalfern.com/retrogames/talk-me-down
 
 ## Next queued game
 
-- Squad shelf: **#12206 is lane d's** (phone 390×844 top-band collision — filed from this scout pass; the band's side effect already moves the phone column top from 7 to 124, clear of the mark band, but the phone leg is lane d's to assert). Rest of the shelf dry per plan 427 (#11167 parked, level-frozen, lane c holds it; b is the look seat). Next fire: the squad ladder / director pass at fire time — the picker's answer is law, not this line.
-- Jon's #7803 standing items still unshipped (feel "stalls too quickly", "Board still needs work", in-run reachability) — not this session's scope, still owed.
+- Ladder for the next fire: `node scripts/idle-kick.mjs --lane a` at fire time. The named open item on #12100 is its **fresh-critique pass** (ART.md sameness test on the round-1 surfaces + sound/juice audit + the ranked list commented on the issue, then fix #1 per its rules) — the issue stays open until that ships. No separate polish-pass issue filed: the critique pass IS the second round #12100 carries (a duplicate would be churn).
 
 ## Fold-ins (read at wrap — nothing evaporates)
 
-- **Lane d's director pass 427 report** (read at step 1, parked `/tmp/forge/STATE.b.parked.md`): rails/grinding FULLY SHIPPED (lane e's viaduct chain, live); 13 levels FROZEN; #11167 = fourteenth park (lane c); b is the look seat; #9065 open waiting-jon — no duplicate pass filed. Carried: the **GravelYard phantom-gap notation bug** (README bullet `FIXED on this branch (#12007` defeats the closure law `\bFIXED \(#\d+`, so #12007 parses OPEN and never-dry keeps kicking shipped work — one-word README fix for whichever lane touches GravelYard next) and PICK RUSH's over-card bank bullet (#11943).
-- **#11607** (viaduct-recording jonq): AWAITING, default A, deadline 2026-12-28T20:41Z — premise resolved by lane e's merged work; stays open for Jon's word; never wait on it.
+- Carried from lane e's wrap and lane d's director pass 428 (`statepark read` at my wrap answered the 15:17Z park): **GravelYard phantom gap — RESOLVED mid-session by PR #12214** (`d802d88` re-marked both bullets to the declined `FIXED (#N` form; `3c272a4` synced `claimsClosure` with the #9966 vocabulary; #12007 CLOSED, picker rotated off GRAVEL YARD). PICK RUSH scout #11943 CLOSED/shipped. #9065 (GRIND CITY polish, waiting-jon) open — no duplicate filed. Squad: #12205 shipped (PR #12210, 15:38Z); **#12206 (phone lobby top band) claimed by lane b 16:07Z — building**. #11607 still open (below).
+- New this session: #12100 stays open for its critique pass. The TYPE-pill landscape note (the pill floats over the module bay's middle — game-side UI, not the pad; unmeasured) stays open in TMD's README, recorded there.
 
 ## Open questions (links only — #605)
 
@@ -29,8 +26,8 @@
 
 ## Wrap facts
 
-- DEPTH: lane=b work=#12205 peak=82579 compactions=4
-- Parked: `node scripts/statepark.mjs park b`. A game merged this session → STATE.md committed to main via `node scripts/statewrap.mjs --slot b` (branch `state/b-wrap`, wrap PR merged the same way), then the worktree cleaned up.
+- DEPTH: lane=a work=#12100 peak=82324 compactions=3
+- Parked: `node scripts/statepark.mjs park a`. A game merged this session → STATE.md committed to main via `node scripts/statewrap.mjs --slot a` (branch `state/a-wrap`, the wrap PR follows the #12202 pattern). The wrap ran entirely in the lane worktree; the main checkout stayed clean and detached at origin/main throughout.
 - Shift report published with hand-written notes (`SHIFTREPORT_NOTES` + `SHIFTREPORT_PUSH=1`).
-- Dev server: started from the worktree on :5178 for the check run; stopped with `scripts/devstop.sh 5178` at session end (log in scratch).
-- Reference clips stayed private (scratch only; nothing committed, nothing attached to issues/PRs).
+- Dev server: started on 5173 for the gap-2 repro and gate runs, stopped with `scripts/devstop.sh` at wrap (never a pattern kill).
+- Worktree `retrogames-forge-tmd-landscape` removed after the wrap merge (clean + detached at origin/main first).
