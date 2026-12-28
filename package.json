@@ -444,6 +444,7 @@
     "claimcheck": "node scripts/claimcheck.mjs",
     "lanelivecheck": "node scripts/lanelivecheck.mjs",
     "firelockcheck": "node scripts/firelockcheck.mjs",
+    "sessionlivecheck": "node scripts/sessionlivecheck.mjs",
     "lanecheck": "node scripts/lanecheck.mjs",
     "statewrapcheck": "node scripts/statewrapcheck.mjs",
     "testwindowcheck": "node scripts/testwindowcheck.mjs",

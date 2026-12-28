@@ -86,6 +86,27 @@ if [[ -s "$FLK" ]] && [[ "$(node "$FLK" --file "$LOG_DIR/fire-$SLOT.pid" --marke
     exit 0
 fi
 
+# #12105: the SESSION witness — a dead CLI pid does not mean a dead session.
+# The lock above tracks the pid; the #12105 shape (slot e, 2026-12-27) is a
+# client that exits STATUS=0 while its server-side session still works — a
+# pending background shell, a resumed turn — and every pid-shaped witness went
+# dark with it, so the never-dry kick re-fired onto a live session. The
+# opencode store (~/.local/share/opencode/opencode.db) is the source of truth:
+# this lock's fire is identified by the lane marker + the lock's epoch, and
+# the fire is skipped while that session is alive (dormant-resumable inside
+# the cap is NOT dead). Merge = install, fail-open: no lib / no store / no
+# match = no gate, exactly the pre-#12105 behavior.
+SLK="$LOG_DIR/sessionlive.mjs"
+git -C "$REPO" show origin/main:scripts/lib/sessionlive.mjs > "$SLK" 2>/dev/null \
+    || cp "$REPO/scripts/lib/sessionlive.mjs" "$SLK" 2>/dev/null || true
+if [[ -s "$SLK" && -f "$LOG_DIR/fire-$SLOT.pid" ]]; then
+    FPOCH=$(awk '{print $2}' "$LOG_DIR/fire-$SLOT.pid" 2>/dev/null)
+    if [[ -n "$FPOCH" && "$(node "$SLK" --marker "THE FORGE on slot $SLOT." --epoch "$FPOCH" 2>/dev/null)" == LIVE* ]]; then
+        echo "$(date): session lock — a slot-$SLOT forge session is alive past its client (store witness), skipping (#12105)" >> "$LOG"
+        exit 0
+    fi
+fi
+
 # QA spilled into the builder's slot (forge-qa.sh builder): let that one item
 # finish; the warden starts this build on its next tick after it ends.
 if [[ "$SLOT" == a || "$SLOT" == b ]] && pgrep -f "opencode run.*QA MASTER on node builder\\." >/dev/null; then
