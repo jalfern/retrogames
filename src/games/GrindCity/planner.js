@@ -869,6 +869,24 @@ function botInner(st, bot) {
     // over the missing span. Purely additive: every other choreography and
     // every pinned line reads zero bytes of this.
     if (st.x >= 480 && st.y > 2.5 && !st.air && !st.grinding && !st.manual) {
+        // #11757 — THE CHAIN LAW: the viaduct's own steel catches the ridden
+        // line. The seat (497, 0) stands 0.2 m west of the launch rail's foot
+        // (497.2) and the chain runs collinear at 6.1 — but the deck law's
+        // roll-on flies the chain by: the cap-500 edge's drop-away launch
+        // reads LAUNCH air, which never latches (#8520), so the recorded line
+        // flew UNDER the standing steel and the player's aimed ollies had no
+        // chain to catch (pass 412: thirteen attempts, zero grinds). The law:
+        // one press at the seat's own window — grounded on the band, x
+        // 496.5..497.5 (the seat's 497, the launch foot's 0.5), z on the
+        // chain's axis — throws the ollie the mount needs; measured at the
+        // cruise floor (6.5) the arc lands the trucks on the launch steel and
+        // the chain links pop to pop (launch → span → landing on the lip's
+        // own reach, #11757's steel). Edge-triggered and window-gated: the
+        // air/grinding guards hold it off the ride and the landing reads east
+        // of the window, so it fires once per approach — a bail that rolls
+        // back west is the only re-press. Purely additive: the fly-under line
+        // stays honest for every rider who does not press.
+        if (st.x >= 496.5 && st.x <= 497.5 && Math.abs(st.z) < 1.2) pad.a = true
         const err = wrap(Math.atan2(-st.z, 12) - st.heading)
         const s = Math.max(-1, Math.min(1, err * 2.6))
         if (s > 0.12) pad.right = true
