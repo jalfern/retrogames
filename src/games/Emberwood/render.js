@@ -128,7 +128,10 @@ export function createRenderer(canvas, { lite = false, width = 480, height = 288
     renderer.shadowMap.type = THREE.PCFShadowMap
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.35
+    // #12149 dusk-amber pass: 1.35 left the workbench margin near-black and
+    // the grass at dark-moss luminance under the low sun; 1.45 lifts the whole
+    // diorama a stop so the amber grade reads on green, not just on roofs.
+    renderer.toneMappingExposure = 1.45
     const gl2 = renderer.capabilities.isWebGL2
 
     const scene = new THREE.Scene()
@@ -159,7 +162,12 @@ export function createRenderer(canvas, { lite = false, width = 480, height = 288
     const hemi = new THREE.HemisphereLight(0xd8b49a, 0x463422, 1.02)
     scene.add(hemi)
     const sun = new THREE.DirectionalLight(0xffc987, 2.5)
-    sun.position.set(FX(-80), 200, 150)
+    // #12149 dusk-amber pass: the diorama floor faces +Z (the camera side),
+    // not +Y — the old sun (y=200, z=150) hit it at cos 0.54 while the flat
+    // hemi fill out-shone it (the round-43 murk: dark-moss grass, roofs the
+    // only warm things). (y=230, z=220) lifts the floor's cos to 0.66 and
+    // keeps a 3/4 key: shadows still rake up-screen, dusk read intact.
+    sun.position.set(FX(-80), 230, 220)
     sun.target.position.set(128, 88, 0)
     if (!lite) {
         sun.castShadow = true
@@ -671,13 +679,20 @@ void main(){
             bgTex.colorSpace = THREE.SRGBColorSpace
             scene.background = bgTex
         } else {
-            scene.background = new THREE.Color(skirtTone(s, dark).ground).multiplyScalar(0.22)
+            // #12149: the void behind the margin wore 0.22 — the workbench band
+            // read near-black at the frame edge; 0.30 keeps the silhouette ring
+            // but lets the tabletop it sits on read as a surface.
+            scene.background = new THREE.Color(skirtTone(s, dark).ground).multiplyScalar(0.3)
         }
         hemi.color.set(town ? 0xf2b26e : summit ? 0xe4d0b2 : snow ? 0xcfd9e6 : 0xd8b49a)
         hemi.groundColor.set(town ? 0x5c4226 : summit ? 0x4e4438 : snow ? 0x59616e : 0x463422)
-        hemi.intensity = town ? 1.05 : summit ? 1.3 : snow ? 0.95 : dark ? 0.62 : 1.15
+        // #12149 dusk-amber pass: the fill steps down a notch per leg so the
+        // (raised, brighter) sun leads instead of sharing the frame — the murk
+        // was ambient ≈ sun on every overworld leg. Colours stay declared:
+        // town its dusk sky, the snowline its cold blue-white, dark its lantern.
+        hemi.intensity = town ? 0.95 : summit ? 1.2 : snow ? 0.9 : dark ? 0.62 : 1.0
         sun.color.set(town ? 0xff9e52 : summit ? 0xffd9a0 : snow ? 0xdde6f2 : 0xffc987)
-        sun.intensity = town ? 2.1 : summit ? 2.8 : snow ? 0.7 : dark ? 0.12 : 2.4
+        sun.intensity = town ? 2.6 : summit ? 3.1 : snow ? 0.85 : dark ? 0.12 : 3.0
         // #10504 gap 2: the look page declares "dusk amber on green", but the
         // open overworld legs read green-at-midday — warm light alone was
         // cancelled by the green palette under the noon exposure. The grade
