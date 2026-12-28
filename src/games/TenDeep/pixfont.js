@@ -70,12 +70,15 @@ export const fitPix = (text, maxW, scale = 1) => {
     return out
 }
 
-// Paint `text` at (x, y) in whole pixels. Unknown characters advance but draw
-// nothing, so a stray glyph can never corrupt the row's width contract.
+// Paint `text` at (x, y) in whole pixels. The lookup is case-insensitive —
+// the hireling pool fields both 'ORIN' and 'Yarrow', and a name must never
+// read as half blanks because the font only sets capitals. Unknown
+// characters still advance but draw nothing, so a stray glyph can never
+// corrupt the row's width contract.
 export const paintPix = (ctx, text, x, y, scale = 1, color = '#fff') => {
     ctx.fillStyle = color
     for (let i = 0; i < text.length; i++) {
-        const g = GLYPHS[text[i]]
+        const g = GLYPHS[text[i].toUpperCase()]
         if (!g) continue
         const gx = x + i * 4 * scale
         for (let r = 0; r < 5; r++) {
@@ -83,6 +86,37 @@ export const paintPix = (ctx, text, x, y, scale = 1, color = '#fff') => {
             for (let c = 0; c < 3; c++) {
                 if (row[c] === '#') ctx.fillRect(gx + c * scale, y + r * scale, scale, scale)
             }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Class marks — one 3×5 glyph per class, same grid and fill style as the
+// letters (#12172). The party strip is the only party read in combat (#1351)
+// and used to carry the class tag; the tag made room for HP numbers and left
+// the strip anonymous, so a mage and a swordsman read alike. These marks put
+// the read back without spending pixels on a third line: each is drawn in
+// the name ink, one glyph wide, left of the name. Shapes are original
+// pixfont-language silhouettes; they must stay distinguishable from one
+// another AND from A–Z/0–9 at a glance.
+// ---------------------------------------------------------------------------
+export const MARKS = {
+    FECHT:     ['.#.', '###', '.#.', '.#.', '#.#'],  // sword: pommel, wide guard, grip, splayed foot
+    MAGUS:     ['.#.', '.#.', '.##', '.#.', '###'],  // wizard's hat: leaning point, brim
+    CLERIC:    ['.##', '##.', '.#.', '.#.', '.#.'],  // crozier: hooked head, short stem
+    FOOTPAD:   ['##.', '#..', '#..', '##.', '###'],  // boot: shaft, heel, splayed toe
+    OATHBOUND: ['.##', '###', '###', '.#.', '.#.'],  // shield: tapering boss with a tail
+}
+
+/** Pixel-paint a class mark (MARKS key) from (x, y); same scale/color rules. */
+export const paintMark = (ctx, key, x, y, scale = 1, color = '#fff') => {
+    const g = MARKS[key]
+    if (!g) return
+    ctx.fillStyle = color
+    for (let r = 0; r < 5; r++) {
+        const row = g[r]
+        for (let c = 0; c < 3; c++) {
+            if (row[c] === '#') ctx.fillRect(x + c * scale, y + r * scale, scale, scale)
         }
     }
 }
