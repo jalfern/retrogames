@@ -11,12 +11,13 @@
 //     all 32 → +20,000;
 //   * the ladder cannot be reached by jumping (apex check), climbing it mid-run
 //     can be broken off sideways or downward without escaping, and the
-//     attract-mode AI can never escape (it pins Up false — a self-winning
-//     demo is a broken demo);
+//     attract-mode AI can never escape (it climbs the wall ladder when
+//     underground — the ladder's top is the jungle floor, not the way out;
+//     a self-winning demo is a broken demo);
 //   * a keypress after the win restarts a clean run, and the state hash is
 //     honest: same script twice → same hash;
 //   * any key OUT OF THE ATTRACT starts a fresh run, not the demo's mid-run
-//     (#4964: the AI's Harry is underground with the clock burning — joining
+//     (#4964: the AI's Harry is mid-run with the clock burning — joining
 //     him is not starting; every run drops new on screen 0, on the surface);
 //   * every score drain is SEEN (#4964: the readout flashes and the deduction
 //     floats where the loss happened — a raw clamp site is a silent drain, and
@@ -86,18 +87,21 @@ r.check('page errors: none', errors.length === 0, errors.slice(0, 3).join(' | ')
 
 const S = () => page.evaluate(() => window.__game.state())
 
-{ // #4936 — the attract opens in the cavern: the shelf's first frame is the
-    // feature itself, the cave pool under home with the gang mid-theater.
-    // The sample must land at the boot moment, and a wall-clock sample is not
+{ // #12278 — the attract opens where a run opens: screen 0, on the surface.
+    // The old #4936 cavern drop trapped the reel (no surfacing law + pinned
+    // Up/Down + the underground 3-hop wrap = a ~1.2s two-screen strobe with
+    // the score frozen), so the shelf card now reads the jungle floor — the
+    // same first frame a player's run gets. The sample must land at the boot
+    // moment, and a wall-clock sample is not
     // that — the page's own real-time rAF loop runs the attract at display
     // pace from mount, so by the time a sample lands the reel can have walked
     // far off screen 0 (the observed s=253 — the reel had crossed the
     // 3-screen shortcut before the sample ran). Hold every rAF callback with
     // an init script, so no free frame can advance the game before the
     // contract latch lands; re-seat the page, latch at gameTime === 0, tick
-    // the attract twice (the reposition law fires at gameTime === 1 and
-    // lands Harry in the cave pool), sample, restore the real rAF, then hand
-    // the loop back — harness-only, the game file is untouched.
+    // the attract twice (the opening is the surface start — two ticks prove
+    // the drop-in, not a cavern reposition), sample, restore the real rAF,
+    // then hand the loop back — harness-only, the game file is untouched.
     // Hold rAF the honest way: patch requestAnimationFrame AND cancelAnimationFrame
     // together, so the React cleanup of the StrictMode double-mount actually
     // drops the stale loop from the queue (a bare rAF shim can't be canceled —
@@ -146,8 +150,36 @@ const S = () => page.evaluate(() => window.__game.state())
     // The shim must not leak into the later lite=1 re-navigations at the end
     // of this file — a stale hold would freeze their canvases.
     await rafShim.dispose()
-    r.check('#4936 the attract opens underground on screen 0 (the shelf card reads the cavern)',
-        a0.screen === 0 && a0.y > 530, JSON.stringify({ s: a0.screen, y: a0.y }))
+    r.check('#12278 the attract opens on the surface of screen 0 (the shelf card reads the jungle floor)',
+        a0.screen === 0 && a0.y <= 460, JSON.stringify({ s: a0.screen, y: a0.y }))
+}
+
+{ // #12278 — the reel surfaces: an underground episode ends at the ladder.
+    // The trapped reel walked borders forever; the dance reel that replaced
+    // it grabbed and dropped the ladder at the first right key (the surface
+    // branch pinned ArrowRight mid-climb, and the ladder's step-off law took
+    // it). Both died here: a fall under must come back up.
+    const page1b = await browser.newPage()
+    await page1b.goto(GAME_URL, { waitUntil: 'networkidle' })
+    let up1b = false
+    for (let i = 0; i < 100 && !up1b; i++) {
+        try { up1b = await page1b.evaluate(() => !!window.__game) } catch { /* booting */ }
+        if (!up1b) await sleep(100)
+    }
+    const surf = await page1b.evaluate(() => {
+        const g = window.__game
+        let sawUnder = false, surfaced = false
+        for (let i = 0; i < 400; i++) {
+            g.step({})
+            const y = g.state().y
+            if (y > 530) sawUnder = true
+            else if (sawUnder && y <= 460) { surfaced = true; break }
+        }
+        return { sawUnder, surfaced }
+    })
+    r.check('#12278 the reel surfaces from a cave fall (the underground episode ends at the ladder)',
+        up1b && surf.sawUnder && surf.surfaced, JSON.stringify(surf))
+    await page1b.close()
 }
 
 // drive helper: walk to the ladder and climb until done or guard ticks run out
@@ -330,8 +362,9 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
 }
 
 { // #4964 — any key out of the attract starts a FRESH run: the demo leaves
-    // Harry underground with the clock burning, so joining him mid-run is not
-    // starting. Fresh page, drive the attract through the contract (the loop
+    // Harry mid-run with the clock burning (since #12278 that is the surface
+    // of screen 0, not the cavern), so joining him is not starting. Fresh
+    // page, drive the attract through the contract (the loop
     // latch holds it), then a REAL keypress — the human path, not a hook.
     const page3 = await browser.newPage()
     await page3.goto(GAME_URL, { waitUntil: 'networkidle' })
@@ -340,19 +373,19 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         try { up3 = await page3.evaluate(() => !!window.__game) } catch { /* booting */ }
         if (!up3) await sleep(100)
     }
-    // let the demo play its opening act: the AI drops into the cavern at tick
-    // 1 (#4936) and the clock burns a tick per second of world time.
+    // Let the demo play its opening act: the reel walks the surface of screen
+    // 0 (#12278 — the opening is the run's opening) and the clock burns a
+    // tick per second of world time.
     const a = await page3.evaluate(() => { for (let i = 0; i < 150; i++) window.__game.step({}); return window.__game.state() })
-    // #7163 amendment: the cave floor answers Space now, so the demo's Harry
-    // may be mid-hop underground. Underground reads below the cave
-    // ceiling (y > 470), not floor-locked — the surface he must NOT be on
-    // stands at exactly 450. The premise (cave layer, clock burning) is unchanged.
-    const premise = up3 && a.tick >= 140 && a.y > 470 && a.timeLeft <= 1198
+    // #12278 amendment: the premise moved with the opening. The demo's Harry
+    // is on the surface (y === 450) of screen 0 with the clock burning — the
+    // layer a fresh run starts on, not the cavern layer of the trapped reel.
+    const premise = up3 && a.tick >= 140 && a.screen === 0 && a.y === 450 && a.timeLeft <= 1198
     await page3.keyboard.press('Enter')
     await sleep(50)
     const s = await page3.evaluate(() => window.__game.state())
-    r.check('#4964 attract premise: the demo leaves Harry underground, clock burning',
-        premise, JSON.stringify({ tick: a.tick, y: a.y, tl: a.timeLeft }))
+    r.check('#4964 attract premise: the demo leaves Harry on the surface of screen 0, clock burning',
+        premise, JSON.stringify({ tick: a.tick, y: a.y, tl: a.timeLeft, s: a.screen }))
     r.check('#4964 any key starts a FRESH run (screen 0, surface y=450, score 2000, lives 3, clock full)',
         s.screen === 0 && s.y === 450 && s.score === 2000 && s.lives === 3 && s.timeLeft >= 1190 && s.tick < 30 && !s.done,
         JSON.stringify({ s: s.screen, y: s.y, sc: s.score, lv: s.lives, tl: s.timeLeft, t: s.tick }))
