@@ -777,6 +777,22 @@ export function createArm(world, mats, { base, rigid = true, mobileBase = false 
         clampTarget()
     }
 
+    // Freeze the commanded pose at the hand's CURRENT position (#12059).
+    // The tap macros' relative lift drive leaves target a few cm BELOW the
+    // hand at pop (the P-loop chases the hand down); with the queue empty
+    // the servo relaxes and the hand sinks under payload gravity — a welded
+    // crate (84 mm below the palm) drags into the bench, the grind monitor
+    // sheds the weld, and the prop lands short of the goal (measured: seeds
+    // 0-5 dropped the crate at the bench lip). The autopilot never hits this
+    // because its phases are contiguous — lift starts the tick after press.
+    arm.holdHere = () => {
+        const p = bodies.hand.position
+        arm.target.x = p.x
+        arm.target.y = p.y
+        arm.target.z = p.z
+        clampTarget()
+    }
+
     // Re-sync the continuous-yaw accumulator to the pose about to be loaded
     // (snapshot/restore and harness injection move the rig discontinuously).
     arm._yawRebase = () => { yawCont = null; lift = 0; stuckN = 0; yawDir = 0; for (const k of Object.keys(leanHold)) leanHold[k] = 0; for (const k of FUSE_NAMES) fused[k] = false }

@@ -549,6 +549,14 @@ export default function RobotLab() {
         box(WALL, 0.26, 0.30, mat.dark, -0.126, 1.03, -0.24, cabinetMesh) // right side
         box(0.28, WALL, 0.30, mat.dark, -0.26, 1.154, -0.24, cabinetMesh) // top
         scene.add(cabinetMesh)
+        // #12059: the carcass is pickable — with a payload in the hand, a tap
+        // on the cabinet INTERIOR is the only tap route that can place it in
+        // (the door panel swings clear of the opening once open). kit='door':
+        // empty-hand tap opens the door; carrying tap('door', point) is the
+        // place intent (sim.tap routes carrying+point ahead of the open
+        // macros, which would unlatch-drop the payload in front of the box).
+        cabinetMesh.userData.kit = 'door'
+        for (const p of cabinetMesh.children) p.userData.kit = 'door'
         // #7240: appliance interior light. The carcass top panels the key light
         // and the hemi sky, so an unlit payoff is no payoff — the stowed can
         // needs its own glow to read through the open front.
@@ -731,7 +739,7 @@ export default function RobotLab() {
 
         const ray = new THREE.Raycaster()
         const ndc = new THREE.Vector2()
-        const pickables = [meshes.drawer, meshes.door, meshes.handle, meshes.knob, meshes.crate, meshes.can, benchTop]
+        const pickables = [meshes.drawer, meshes.door, meshes.handle, meshes.knob, meshes.crate, meshes.can, benchTop, cabinetMesh]
         const onPointer = (ev) => {
             if (phaseRef.current !== 'play' || pausedRef.current) return
             // #1637 WATCH: a touch on the bench is the player driving — hand back first.

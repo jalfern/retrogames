@@ -813,5 +813,13 @@
     "issues": [
       "#12043"
     ]
+  },
+  "RobotLab": {
+    "last": "2026-12-28T02:12:00Z",
+    "found": 5,
+    "note": "scout (SCOUT ROBOT LAB round 1, #12059, slot b): played as a player - attract over the live demo, full desktop 1280x720 real-keys shift (stick reaches, GRIP grabs/latches, LIFT lifts, tap-to-point both props), phone 390x844 CDP touch (tap-to-start, stick drag, A-face air-grip refusal), WATCH seat + win to 400/400; zero pageerrors everywhere. Found 5: (1) tap input completely dead - the tap macro's legs ran LIFO so the arm drove the wrong step and never closed the gripper on anything - BUILT same session: runQueue FIFO + tap() clears stale queue/latch + lower pops on hand depth with holdHere + drop presses on held||lock + failed-latch aborts + grab macro approach-lower-press-lift + carry-leg 88-tick lift window + 3-leg door place routing + cabinetMesh pickable; (2) idle weld-shed - after a grab pop the hand sags under payload and the pop pose leaves the prop touching the bench, the sag transient presses it in and devS crosses SLIP_GRIND at ~31 ticks, silently dropping the prop if the player pauses before tapping place - BUILT same session: new lift step kind ends the grab macro so the prop clears the bench (300-tick idle holds, devS 0.0027); (3) phone A face read FIRE with a flame while the game has no fire verb - FOUND; #12067 landed the fix concurrently the same day (aLabel GRAB on main, buttons[0] is the B slot - the #9893/#10371/#11418 family); this PR rides the merged fix, no registry diff; (4) wrist-cam - the JOINT TORQUE panel advertises C=WRIST-CAM and KeyC toggles the inset on desktop, but the inset defaults ON, phones have no keyboard and the pause card never lists C - logged not built (pad-design task); (5) phone 390x844 - the ASSEMBLY manifest strip sits under the pad buttons - logged not built (layout/chrome task). Tap-only ceiling 300/400 documented in the README (shut goals stay pad-only by design). Proof: tap route 4/6 goals on 12/12 node seeds + 60/60 tap-phase combos + two clean browser runs (score 300, tick ~2600/4200); WATCH autopilot still wins 400/400 (tick 2695 seed 7). First RobotLab round.",
+    "issues": [
+      "#12059"
+    ]
   }
 }
