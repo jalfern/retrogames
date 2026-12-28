@@ -792,6 +792,45 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #41, #12269, slot e, 2026-12-28): played
+as a player on both form factors, then held every surface against the cabinet
+and ART.md. Desktop (1280x720, real keys): attract dwell over the living
+colony (tick 71→322, demo alive), a ~120 s organic run — the #7982
+teach-curve deaths x3 in the opening pocket, the #2980 dark seat with the
+wing carrying on, the 20 k score 1UP (20,400, lives 0→1), STAGE CLEAR
+banners, LEG 1→2→3 with the road fork, the wingman's carry read at 26,450 —
+plus a LIVE-sheet probe (invincible seat one, where the organic leg's dead
+sheet froze its own reads): the orange-cap arm cycle VULCAN→LASER→WAVE→
+VULCAN, the #9087 charge-and-price on the stream arms (charge 70 held, the
+release loosed a charged round, meter back to 0), the PHASE-1 maw's
+closed→opening→open→closing cycle with the core (hp 12) bleeding ONLY while
+gaping, and every verb answered on a living hull — BOMB (purse 3→2, the wall
+guns answering the burst), the FORCE cap docking nose, POD deploy and recall
+with the wing's own pod riding, WEAR to the tail, OPTIONS (the duelist
+entering), THROW, the M cap, the DOUBLE cap — plus the #11116 roster tour on
+the same live seat: PHASE-2, Dobkeratops (hp 14, the whip telegraph cracking,
+the snake tenant extending), the taken road's bridgehead (hp 24), the
+Compiler's telegraphed doors, Bellmite, Dops, Bronco, the finale. Phone
+(390x844 + 844x390, trusted CDP touch): tap-to-start seating onto play in
+both fits, the d-pad held on both axes, the FIRE chip tapping, all five chips
+(FIRE/POD/THROW/WEAR/BOMB) dumped live at their slots, no ROTATE card in
+landscape, and the `SEAT 2 : WASD+F` hint row correctly hidden on touch
+(art.js gates it on `!TOUCH`; the pause card's wording is touch-aware too).
+Zero pageerrors on all five pages.
+**found: 0** — nothing a player would call missing or wrong that the cabinet's
+own law does not already own; every surface walked answered. Ruled out by
+play this round, recorded so round 42 does not re-hunt: the opening pocket's
+deaths (#7982, x3 again on real keys); the dark seat, the wing carry, the
+fare and the 1UP (all #2980 law, read live); the pinned `charge:13` on an
+organic run (a DEAD-sheet artifact — the frozen sheet keeps its meter while
+the wing flies; the live probe climbs 0→70 and releases); the death-penalty
+cascade read and the `__rTest.setup` screen gate (round 39's items 1–2); the
+static gear row on an organic run (round 36's driver artifact — a run that
+never chases loot measures a player who ignores it); the high score (the HI
+row is live and localStorage-backed, round 40); and the banner backing plus
+the juice/sound audit (#12073 owns both as an open QA polish pass — not
+duplicated here).
+
 Scout notes (SCOUT R-TYPE rotation #40, #11993, slot d, 2026-12-27): played
 as a player on both form factors, then held every surface against the cabinet
 and ART.md. Desktop (1280x720, real keys): attract dwell over the living
