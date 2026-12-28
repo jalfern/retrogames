@@ -10,6 +10,7 @@ import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, s
 import { fitStage } from '../../utils/fitCanvas'
 import { SHIP_HULL, START_LIVES, makeRun, tickAsteroids, rebuildBoard, stateHash, saucerTell, SAUCER_TELL_PITCH, SAUCER_SCORE } from './sim.js'
 import { drawStrokeText, measureStrokeText } from './strokefont'
+import { attractFrame, DIM } from './attract.js'
 
 // ASTEROIDS (#1473 batch 16) — the Feb port had no score, no lives and no
 // terminal: the ship could not die and the field never refilled. Restored to
@@ -675,12 +676,19 @@ const AsteroidsGame = () => {
                 drawStrokeText(ctx, text, x, y - size, size, { alpha, color: INK_BRIGHT, align: 'center' })
             }
             if (gs.attract) {
-                // The start prompt breathes like the play-again prompt does;
-                // the title holds steady.
-                const pulse = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(gs.tickN / 18))
-                beamText("PRESS ANY KEY TO START", gs.width / 2, gs.height - 50, 20, pulse)
-                beamText("ATTRACT MODE", gs.width / 2, 50, 20)
-                beamText(`HIGH SCORE ${topScore}`, gs.width / 2, 74, 12) // #9496 — the cabinet shows the chase on the demo too
+                // Rule 6 (#365, #12198): the demo dims behind ONE cycling
+                // info line, title and blinking prompt at safe heights — the
+                // old stack (ATTRACT MODE + HIGH SCORE + prompt at once) was
+                // a harness-y wall, and the prompt sat at height-50, under
+                // the virtual pad. Layout lives in ./attract.js, the single
+                // source attractcheck audits. The #9496 high-score chase line
+                // retires from the demo to keep the one-message slot; it
+                // stays live in the play HUD and on game over.
+                ctx.fillStyle = DIM
+                ctx.fillRect(0, 0, gs.width, gs.height)
+                for (const l of attractFrame(gs.tickN, gs.width, gs.height)) {
+                    drawStrokeText(ctx, l.text, l.x, l.y - l.size / 2, l.size, { color: l.col, align: 'center' })
+                }
             }
             if (gs.over) {
                 beamText('GAME OVER', gs.width / 2, gs.height / 2 - 8, 22)

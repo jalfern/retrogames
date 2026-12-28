@@ -36,6 +36,7 @@ const MODULES = [
     { label: 'TEMPEST', file: 'src/games/Tempest/attract.js', import: '../src/games/Tempest/attract.js' },
     { label: 'OUT RUN', file: 'src/games/OutRun/attract.js', import: '../src/games/OutRun/attract.js' },
     { label: 'SMASH TV', file: 'src/games/SmashTV/attract.js', import: '../src/games/SmashTV/attract.js' },
+    { label: 'ASTEROIDS', file: 'src/games/Asteroids/attract.js', import: '../src/games/Asteroids/attract.js' },
     { label: 'FOUR HALLS', file: 'src/games/FourHalls/attract.js', import: '../src/games/FourHalls/attract.js' },
     { label: 'ADVENTURE', file: 'src/games/Adventure/attract.js', import: '../src/games/Adventure/attract.js' },
 ]
@@ -448,7 +449,7 @@ const MUTANTS = [
         `0)'`],
 ]
 
-const MUTATE_FILES = MODULES.filter((m) => /Defender|SpaceInvaders|Centipede|Gauntlet|DonkeyKong|Pitfall|MissileCommand|LunarLander|Tempest|OutRun|SmashTV/.test(m.file)).map((m) => m.file)
+const MUTATE_FILES = MODULES.filter((m) => /Defender|SpaceInvaders|Centipede|Gauntlet|DonkeyKong|Pitfall|MissileCommand|LunarLander|Tempest|OutRun|SmashTV|Asteroids/.test(m.file)).map((m) => m.file)
 
 async function auditReact({ label, jsx: jsxPath, mf, import: spec, slot, wrap, leak, blinkFrom, dimFrom, dimZero, dimMin = 40, copy = 'MESSAGES', stack }) {
     const { MESSAGES, PRESS } = await import(spec)
