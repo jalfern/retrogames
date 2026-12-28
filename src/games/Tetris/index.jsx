@@ -19,7 +19,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, recordLiveTick, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
-import { fitFill } from '../../utils/fitCanvas'
+import { fitFill, portraitAnchor } from '../../utils/fitCanvas'
 import { newGame, step, cellsOf, stateHash, PIECE_NAMES, SPAWN_X, SPAWN_Y, FIXED_DT, resting, linesRemain, mergeTop3 } from './sim.js'
 import { choosePlan, driveInput, nextDemoLevel, DEMO_LEVELS } from './planner.js'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -31,6 +31,14 @@ const SIM_MS = FIXED_DT
 const W = 256, H = 240
 const CELL = 8
 const FX = 88, FY = 48
+// #12069 — the chrome band a portrait frame must not float under: the WATCH
+// pill docks at 4.75rem + sat (76px, watchpillcheck's law) and stands 44pt
+// tall; +8 clearance. The sink rule (portraitAnchor) reads this as its top
+// inset, so keep it in step with the pill dock.
+const CHROME_BAND = 128
+// #12069 — the attract CTA row (WATCH/SETUP, 44pt) rides 10px under the
+// frame via tapGeom.fh; the anchor keeps that band + an 18px margin clear.
+const CTA_BAND = 72
 const DEMO_SEED = 20261013
 const DEMO_WARM_LOCKS = 10 // #5998 attract opens on a lived-in well, not bare
 const DEMO_WARM_TICKS = 6000
@@ -589,9 +597,31 @@ const TetrisGame = () => {
             const s = fitFill(W, H, r.width - 8, r.height - 60)
             canvas.style.width = `${W * s}px`
             canvas.style.height = `${H * s}px`
-            setTapGeom({ x: (r.width - W * s) / 2, y: (r.height - H * s) / 2, s }) // #4267
+            // #12069 — placement, not scale (fitFill above stays the #739
+            // law). A portrait phone width-constrains the frame and leaves
+            // dead bands above AND below; the frame floated untied from its
+            // controls. portraitAnchor sinks it to the bottom of the band
+            // the chrome leaves — onto the pad (play) or the CTA row
+            // (attract) — and the slack collects under the chrome instead.
+            const cs = getComputedStyle(document.documentElement)
+            const sat = parseFloat(cs.getPropertyValue('--sat')) || 0
+            const padH = parseFloat(cs.getPropertyValue('--vcpad-h')) || 0
+            const bottom = screenRef.current === 'attract' ? CTA_BAND : padH > 0 ? padH + 6 : 6
+            const a = portraitAnchor(r.width, r.height, W * s, H * s, { top: CHROME_BAND + sat, bottom })
+            canvas.style.position = 'absolute'
+            canvas.style.left = `${a.x}px`
+            canvas.style.top = `${a.y}px`
+            setTapGeom({ x: a.x, y: a.y, s, fh: H * s }) // #4267, #12069 fh: the CTA row rides the frame
         }
         window.addEventListener('resize', resize)
+
+        // #12069 — the pad bar publishes --vcpad-h on documentElement when it
+        // mounts/unmounts (screen flips, pad toggles) with no resize event;
+        // re-anchor when that attribute moves, or the frame keeps a stale
+        // band. documentElement style writes are chrome-level and rare, so
+        // this fires on pad changes, not per frame.
+        const mo = new MutationObserver(resize)
+        mo.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] })
 
         buildDemo()
         resize()
@@ -745,6 +775,7 @@ const TetrisGame = () => {
             window.removeEventListener('keyup', onUp)
             window.removeEventListener('pointerdown', onPointer)
             window.removeEventListener('resize', resize)
+            mo.disconnect() // #12069
             cancelAnimationFrame(raf)
             audioController.stopMusic()
             canvas.remove()
@@ -872,9 +903,14 @@ const TetrisGame = () => {
             )}
 
             {/* #1656 tap: start AND watch; #11482 SETUP door beside it (the
-                cart's setup was keyboard-only — a phone never saw half it). */}
+                cart's setup was keyboard-only — a phone never saw half it).
+                #12069 — the row rides the frame (tapGeom.fh) instead of a
+                free-floating 24% line: on a portrait phone the anchored
+                frame sinks onto this band, so button and well read as one
+                cluster instead of drifting apart. */}
             {screen === 'attract' && (
-                <div className="absolute inset-x-0 z-[70] flex justify-center gap-3 pointer-events-none" style={{ bottom: '24%' }}>
+                <div className="absolute inset-x-0 z-[70] flex justify-center gap-3 pointer-events-none"
+                    style={tapGeom ? { top: tapGeom.y + tapGeom.fh + 10 } : { bottom: '24%' }}>
                     <AttractWatchButton />
                     {/* #11482 — the SETUP pill fires the SAME KeyB the keyboard
                         sends (one path, no drift); stopPropagation keeps the

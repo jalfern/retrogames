@@ -6,7 +6,7 @@
 // Two mutants that die: one forgets dpr (underscales on Retina), one rounds up
 // with ceil (overflows the container and re-introduces a fractional crop).
 
-import { fitScale, fitFill, fitStage } from '../src/utils/fitCanvas.js'
+import { fitScale, fitFill, fitStage, portraitAnchor } from '../src/utils/fitCanvas.js'
 import { readFileSync } from 'node:fs'
 
 let pass = 0, fail = 0
@@ -262,6 +262,43 @@ for (const game of ['QBert', 'Tetris', 'Joust']) {
   const mutant = Math.floor(Math.min(r.width, 960) * 224 / 320)
   ok(mutant > real, `ignore-band mutant fills past the chip stack (mutant ${mutant} > real ${real}) — the bug`)
   ok(real <= r.height - padTop, `real canvas clears the chip stack (needed ${padTop}, got ${r.height - real})`)
+}
+
+// --- 23. #12069 portraitAnchor: the phone frame sinks onto its controls ---
+// The bug: a 256x240 frame in a 390x844 portrait phone fit-centered, leaving
+// ~240px dead black bands above AND below and floating untied from the pad /
+// CTA row. The anchor law: sink to the bottom of the chrome band; landscape
+// and too-short bands centre exactly as before.
+{
+  // attract phone: CTA band (72) clear under the frame -> frame sits on it
+  const a = portraitAnchor(390, 844, 382, 358, { top: 128, bottom: 72 })
+  ok(a.y === 414 && a.x === 4, `attract phone sinks onto the CTA band (got y=${a.y} x=${a.x}, want 414/4)`)
+  // play phone: pad band published (--vcpad-h + 6) -> frame sits on the pad
+  const b = portraitAnchor(390, 844, 382, 358, { top: 128, bottom: 206 })
+  ok(b.y === 280, `play phone sinks onto the pad band (got y=${b.y}, want 280)`)
+  // landscape: centre law unchanged (#10073 side pads, desktop)
+  const c = portraitAnchor(844, 390, 352, 330, { top: 128, bottom: 6 })
+  ok(c.y === 30 && c.x === 246, `landscape centres as before (got y=${c.y} x=${c.x}, want 30/246)`)
+  // portrait but the band cannot hold the frame: centre, never crop
+  const d = portraitAnchor(390, 500, 382, 358, { top: 128, bottom: 72 })
+  ok(d.y === 71, `short band centres (got y=${d.y}, want 71)`)
+  // no insets: sinks to the very bottom of the box
+  const e = portraitAnchor(390, 844, 382, 358)
+  ok(e.y === 486, `no insets -> bottom of box (got y=${e.y}, want 486)`)
+  // the mutant that keeps the old centre law dies here (the #12069 bug)
+  const centred = Math.max(0, (844 - 358) / 2)
+  ok(centred !== a.y, `centre mutant (y=${centred}) != sink law (y=${a.y}) — the bug is caught`)
+}
+
+// --- 24. #12069 source gate: TETRIS wires the anchor, the CTA row and the
+// pad-band watch together (any one strand left = the frame floats again) ---
+{
+  const src = readFileSync(new URL('../src/games/Tetris/index.jsx', import.meta.url), 'utf8')
+  ok(/portraitAnchor\(r\.width, r\.height, W \* s, H \* s/.test(src), 'TETRIS resize anchors via portraitAnchor')
+  ok(/setTapGeom\(\{ x: a\.x, y: a\.y, s, fh: H \* s \}\)/.test(src), 'TETRIS publishes the frame height through tapGeom.fh')
+  ok(/top: tapGeom\.y \+ tapGeom\.fh \+ 10/.test(src), 'TETRIS attract CTA row rides the frame (tapGeom.fh), not a free 24% line')
+  ok(/mo\.observe\(document\.documentElement, \{ attributes: true, attributeFilter: \['style'\] \}\)/.test(src), 'TETRIS re-anchors when --vcpad-h moves (MutationObserver)')
+  ok(/const CHROME_BAND = 128/.test(src) && /top: 'calc\(4\.75rem \+ var\(--sat, 0px\)\)'/.test(src), 'CHROME_BAND (76+44+8) stays in step with the WATCH pill dock')
 }
 
 // --- Summary ---
