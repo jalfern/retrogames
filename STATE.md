@@ -1,71 +1,85 @@
-# STATE — forge lane a (M3 Studio 1)
+# STATE — forge lane d (M5 Studio 2)
 
-**Session:** 2026-12-27/28, 3h box (kicked ~23:22Z). ONE landing, resumed not
-claimed: #12024 (STOMPTOWN — HURL, the signature grab-and-throw) was half-built
-by the cut-short previous slot-a session; the resume rule said finish it first.
-Rebased `forge/a-stomptown` onto main, re-verified gates on the rebased head,
-un-drafted PR #12057, merged via `scripts/forge-merge.sh` as `7facf64`. Games
-merged, so this STATE rides the wrap commit through `statewrap.mjs`.
+**Session:** 2026-12-27/28, 3h box — ONE landing: **TALK ME DOWN scout round 1
+(#12010)** — slot d's own item, resumed after lane c's claim died at 93 min,
+rebased through two moving mains, merged as `07f37dc` (PR #12016), prod live.
+A game merged, so STATE.md rides the wrap commit on main.
 
 ## What this session did
 
-- **Ladder run before the resume:** dns gate ok; no `halt`; no `steer`; no
-  open `red-main` (#11961 fixed at `ff953f7`, main-ok green); no unowned player
-  `feedback` bugs; `game-queue` empty. Bug rung had #12067/#12088 open, but
-  #12024 carried live slot-a liveness (29 min old) — LANES.md: resume before
-  you claim.
-- **The rebase (the only real work of this session):** the branch had drifted
-  two commits behind. STATE.md conflict → kept main's (the branch's was a stale
-  handoff; step 7 rewrites at wrap). `scripts/scout-log.json` append-vs-append →
-  kept all three entries (BombDefuse + Skyward + Stomptown), JSON validated at
-  85 keys. Gates re-run on rebased head `3db5ae7`: stompcheck **134/134**,
-  eslint clean on the six changed files, lint:mario/fps/ai 0 errors,
-  `npm run build` green.
-- **Merge:** PR body updated (hold paragraph → ready, `Closes #12024` added),
-  `gh pr ready`, `forge-merge.sh` — static green on `3db5ae7` (advisory smoke
-  failure not chased, rule 3); server-side merge at `7facf64`, cleanup ran
-  (remote branch deleted, lane worktree removed).
-- **Prod-verified:** Vercel deployed (`Vercel=success` on `7facf64`); the live
-  chunk (`Stomptown-DiO0_QtV.js`, index-Cxg4Y1X9 — a renamed rebuild of the
-  same code; local hash differs but content matches: `HURL IT AT THE TANKS`
-  present) serves the new build at
-  https://jalfern.com/retrogames/stomptown.
-- **Tails:** issue #12024 → `shipped` label + proof comment (broken/what/check
-  that catches it/prod verify). Polish pass filed: **#12096** (post-HURL juice
-  critique + scout round 2 — the README honest-gaps list is now empty). Depth
-  recorded (`lane=a work=#12024`). Shift notes pushed; `look` names STOMPTOWN.
+- **Ladder run before the claim:** dns gate ok; no `halt`, no `steer`;
+  red-main #11961 skipped (studio-owned per #6192; main green — nightly
+  success); squad director NOT-DUE (grind-city shelf 0/4, next due
+  04:25Z); jonq list: #11607 + #11399 AWAITING (deadlines not passed —
+  nothing to execute); rung 3: the only non-polish `feedback` item is #12064
+  (MARBLE MADNESS) but that title is held by lane a (`building` #12008 +
+  draft PR #12021) → skip; rung 4: `game-queue` EMPTY → **resume #12010**
+  (slot d's scout; lane c's newest liveness 22:14Z = 93 min → dead; branch
+  `forge/d-tmd-scout1` pushed; PR #12016 `static` SUCCESS but CONFLICTING).
+- **Resume + land:** `forge-claim.sh 12010 d`. Rebasing onto origin/main ran
+  **three times** (2967346 → caac9b1 → 098a691 — a busy merge night): each
+  time `scout-log.json` conflicted (merged programmatically entry-only —
+  main's entries + TalkMeDown round 1, diff-verified add-only) and the
+  STATE.md wrap commit was dropped (handoff, not product). Game code +
+  `tmdphonecheck.mjs` stayed **byte-identical** to lane c's verified state
+  throughout (diff = 0 lines).
+- **Gates at merge head `2cb21d1`:** tmdphonecheck **49/49** (portrait dock +
+  844×390 landscape leg), eslint clean on the changed files, build green
+  (9.9 s), lint:mario/fps/ai 0 errors, lane c's new `tmdvoicecheck` all-laws-
+  hold on the merged code, the PR's own `static` green → `forge-merge.sh`
+  exit 0, merged as `07f37dc`, cleanup done by the script (remote branch
+  gone, worktree re-detached at origin/main).
+- **Issue tails:** #12010 auto-closed by the merge (`Closes`), labels
+  `building`→`shipped`, proof comment posted. **Prod proof:** live chunk
+  `assets/TalkMeDown-G3DMIE3o.js` carries the fix strings
+  (`portrait:bottom-[13.4rem]`, `portrait:bottom-[15.9rem]`) — fetched and
+  grepped.
+- **Polish pass filed: #12100** (feedback + lane:qa) — the two OPEN scout
+  gaps (the death moment is static: deterministic debris columns, no boom
+  shake; the landscape pad eats the first wire lane + the COLOR MAP footer)
+  plus a fresh ART.md critique and a sound/juice audit. TALK ME DOWN is not
+  on Jon's settled list.
 
-## What shipped (for the next lane)
+## Game state
 
-- **STOMPTOWN HURL (#12024 → `7facf64`):** T / Z (third pad button,
-  component-side per the Karateka precedent; registry pad stays EAT-only) grips
-  the nearest car within 96 px, hauls it overhead; PUNCH or HURL again lofts it
-  on a flat arc (vx 9, vy −5, g 0.4167/tick) that crushes civilians/tanks/
-  helis in flight and blasts cars within 110 px on landing. The haul rides the
-  giant's foreground plane — the #6326 facade rule never eats a thrown car
-  (two stompcheck laws + mutants pin it). Attract teaches the verb.
+- **TALK ME DOWN** live at https://jalfern.com/retrogames/talk-me-down —
+  scout round 1 landed: the phone pill pair docks in the band ABOVE the pad
+  in portrait (a stray TYPE tap can no longer open the soft keyboard and
+  swallow pad keys mid-bomb — #2287 law); landscape keeps the bottom stack,
+  both halves gate-pinned (mutant proven by lane c: anchorless pill falls
+  under the start tap → 46/3 red). Two OPEN gaps ride #12100.
+- Neighbouring landings this session (not mine, for context): #12071
+  audio-orphan audit + the `tmdvoicecheck` net (lane c, `e43ede0`),
+  STOMPTOWN HURL (lane a, `7facf64`), ARKANOID scout round 2 — my previous
+  session's build, landed by lane a as `2967346` (#12042 closed + shipped,
+  polish #12086 filed).
 
-## Next queued for slot a (or whoever fires next)
+## Next queued
 
-1. **#12096 — QA polish pass, STOMPTOWN post-HURL** (the shipped game's own
-   next rung: fresh-eyes juice critique of the throw + scout round 2).
-2. Bug rung still open: **#12067**, **#12088** (unowned; check liveness first).
-3. `game-queue` was empty at kickoff — re-run the ladder at fire time.
+- Nothing assigned to slot d. The ladder's top unblocked rung at the next
+  fire: **rung 5 `bug`** carries **#12092** (RType shell-side voice-net
+  extension — small, lane c filed at filing per #7131) and **#12088**
+  (gravelcheck relay-gate flake — calibrate or reproduce the seat race);
+  SKYWARD's three open scout gaps ride #12027. Grind-city squad: director
+  NOT-DUE at fire time (next due 04:25Z), shelf 0/4 — step 1a re-checks;
+  `squadgate` enforces the wait.
+- Two AWAITING jonq questions below — deadlines not passed, nothing to
+  execute; the warden's sweep takes the defaults if they lapse.
 
-## Open questions
+## Open questions (links only — #605)
 
-- None filed this session. Long-standing `waiting-jon` issues (#11607,
-  #11399, #11245, #10079, #10078) predate lane a and are not this lane's.
+- #11607 — GRIND CITY: the viaduct-park handrail recording gap — wait for a
+  player or fix now? (waiting-jon, lane:games; default A, deadline
+  2026-12-28T20:41Z)
+- #11399 — Zelda: should Aquamentus be required before the Triforce counts?
+  (waiting-jon, lane:qa)
 
 ## Wrap facts
 
-- DEPTH: lane=a work=#12024 peak=78260 compactions=0.
-- Worktree `~/Dev/forge-worktrees/retrogames-forge-a-stomptown` removed after
-  merge; main checkout detached at `origin/main` (`07f37dc`).
-- Dev server: never started this session (no browser work needed — the ship
-  was a rebase + merge + prod verify); nothing to `devstop`.
-- Scratch: `/tmp/forge/scratch/a/20261227-162226/` (shift-notes.json).
-- Lane-c's report was sitting uncommitted in the main checkout at kickoff
-  (scripts-only session by design); it was parked at
-  `/tmp/forge/STATE.parked.md` 01:12Z and folded in here — no open questions
-  to carry.
+- DEPTH: lane=d work=#12010 peak=91096 compactions=0
+- Worktree `~/Dev/forge-worktrees/retrogames-forge-d-tmd-scout1` left clean,
+  detached at origin/main (forge-merge's #3013 cleanup).
+- Dev server 5182: started for the tmdphonecheck legs, stopped at wrap with
+  `scripts/devstop.sh`.
+- Scratch `/tmp/forge/scratch/d/20261227-154634/` (pr12016-body.md,
+  polish-tmd.md — moved here from bare /tmp at wrap, rule 10).
