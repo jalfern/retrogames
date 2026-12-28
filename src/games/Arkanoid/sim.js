@@ -308,6 +308,9 @@ function spawnEnemy(gs) {
         patrolY,
         diveAt: gs.tick + 130 + (gs.enemySeq % 4) * 45,
         dir: gs.enemySeq % 2 ? 1 : -1,
+        // feedback-only: the one-shot clip tell per dive (#12190). The
+        // physics and the stateHash ignore it, like `kind` above.
+        clipped: false,
     })
     gs.enemySeq++
     gs.events.push({ type: 'enemySpawn', x: gate })
@@ -619,15 +622,23 @@ export function step(gs, inp) {
                 e.x = ROUNDS[gs.round].gates[gs.enemySeq % ROUNDS[gs.round].gates.length]
                 e.vy = 1.2
                 e.diveAt = gs.tick + 140 + (gs.enemySeq % 4) * 40
+                e.clipped = false // the exit re-arms the clip tell — every dive of the cycle clips once (#12190)
                 gs.enemySeq++
             }
         }
-        // touching the Vaus is death
-        if (Math.abs(e.x - gs.paddle.x) <= gs.paddle.w / 2 + 6 && Math.abs(e.y - (CFG.paddleY + 3)) <= CFG.paddleH + 4) {
+        // Wall-stage enemies are harmless interference — the Vaus crashes
+        // through them; nothing about the ball or the lives ever moves (the
+        // 1986 cabinet's law, Arkanoid#2 / #12190). Contact is a one-shot
+        // clip tell per dive — the enemy keeps diving, exits the floor and
+        // re-enters from its gate. (The old "touching the Vaus is death"
+        // arm called killBall, which is a no-op while a ball is in play: the
+        // death never fired — it only vanished the enemy and skipped the
+        // tick. The crash-through is the fix.)
+        if (!e.clipped
+            && Math.abs(e.x - gs.paddle.x) <= gs.paddle.w / 2 + 6
+            && Math.abs(e.y - (CFG.paddleY + 3)) <= CFG.paddleH + 4) {
+            e.clipped = true
             gs.events.push({ type: 'enemyTouch' })
-            gs.enemies = gs.enemies.filter((x) => x !== e)
-            killBall(gs)
-            return gs
         }
     }
     gs.enemies = gs.enemies.filter((e) => e.state !== 'dead')
