@@ -54,6 +54,7 @@ const DefenderGame = () => {
         const canvas = canvasRef.current
         const ctx = canvas.getContext('2d')
         let animationFrameId
+        let footerRO = null
 
         // GAME CONSTANTS
         const MINIMAP_HEIGHT = 50
@@ -316,10 +317,45 @@ const DefenderGame = () => {
             // untouched.
             const parent = containerRef.current.parentElement
             if (parent) {
-                const sw = fitStage(parent.clientWidth - 32, parent.clientHeight - 32)
+                // Scout round 2 (2026-12-28): a landscape PHONE collapsed the 3/4
+                // stage to a narrow column — 269x358 at 844x390, SMALLER than the
+                // portrait stage, a 269 px view slice against the cabinet's wide
+                // view — while the site footer's padBand top band (JALFERN.COM
+                // moves above the canvas on pad phones) covered the scanner strip.
+                // The cabinet is a horizontal 292x240 monitor (MAME), so a
+                // landscape phone gets the cabinet's own ratio in the band the
+                // footer leaves: a wider stage, a wider view slice, and the HUD
+                // row never under chrome. Portrait and desktop answer exactly
+                // what #3860 gave before — same ratio, same fit, no margins.
+                const pw = parent.clientWidth
+                const ph = parent.clientHeight
+                const landscapePhone = pw > ph && ph < 560
+                const ratio = landscapePhone ? 292 / 240 : 3 / 4
+                let top = 0
+                if (landscapePhone) {
+                    const footer = document.querySelector('[data-footer="1"]')
+                    if (footer) {
+                        const fr = footer.getBoundingClientRect()
+                        const pr = parent.getBoundingClientRect()
+                        // padBand moves the footer to the top; only a band that is
+                        // actually up there (and visible) is reserved.
+                        if (fr.height > 0 && fr.top - pr.top < ph / 2 && getComputedStyle(footer).opacity !== '0') top = fr.bottom - pr.top + 8
+                    }
+                }
+                const sw = fitStage(pw - 32, ph - top - 32, ratio, 600)
                 if (sw > 0) {
                     containerRef.current.style.width = `${sw}px`
-                    containerRef.current.style.height = `${sw * 4 / 3}px`
+                    containerRef.current.style.height = `${sw / ratio}px`
+                    if (top > 0) {
+                        // flex items-center centres the MARGIN box in the content
+                        // box [16, ph-16]; these margins put the stage's top edge
+                        // exactly at the footer band instead of the viewport top.
+                        containerRef.current.style.marginTop = `${top - 16}px`
+                        containerRef.current.style.marginBottom = '16px'
+                    } else {
+                        containerRef.current.style.marginTop = ''
+                        containerRef.current.style.marginBottom = ''
+                    }
                 }
             }
             const { width, height } = containerRef.current.getBoundingClientRect()
@@ -1446,6 +1482,19 @@ const DefenderGame = () => {
             canvas.addEventListener('pointerdown', handleCanvasTap)
             canvas.focus()
 
+            // The footer band can change size after mount (the game-label row
+            // lands, safe-area insets apply) — re-fit when it does, so the
+            // reserved strip on a landscape phone always matches the chrome
+            // actually on screen. resize() never touches the footer, so this
+            // cannot loop.
+            if (typeof ResizeObserver !== 'undefined') {
+                const footer = document.querySelector('[data-footer="1"]')
+                if (footer) {
+                    footerRO = new ResizeObserver(() => resize())
+                    footerRO.observe(footer)
+                }
+            }
+
             animationFrameId = requestAnimationFrame(loop)
         }
 
@@ -1564,6 +1613,7 @@ const DefenderGame = () => {
             window.removeEventListener('resize', resize)
             canvas.removeEventListener('pointerdown', handleCanvasTap)
             cancelAnimationFrame(animationFrameId)
+            if (footerRO) footerRO.disconnect()
             if (import.meta.env.DEV && window.__defenderTest) delete window.__defenderTest
             unexposeGame()
             unexposeFeedbackState()
