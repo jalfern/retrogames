@@ -340,6 +340,7 @@ export default function ShortOrderShout() {
             if (ev.code === 'KeyV') talkEnd()
         }
         let chipRects = [] // tappable seat-tag rects from the host's last frame
+        let partnerHit = null // #12252: the SEAT 2 tag's hit box, from the select draw's last frame
         let micHold = false
         let voxPress = 0 // #1468 QA: short press-depress frame for the VOX chip
         // #2079 the radio ties the cook. Busy = your own press held or its take
@@ -440,6 +441,14 @@ export default function ShortOrderShout() {
                     if (p && p.x >= px && p.x <= px + 24 && p.y >= 86 && p.y <= 110) {
                         selectRef.current = n; return
                     }
+                }
+                // #12252: the P key's touch face — tapping the SEAT 2 tag swaps
+                // CPU/HUMAN, same law as the keyboard (host pushNetUi included).
+                if (partnerHit && inRect(p, partnerHit)) {
+                    partnerHumanRef.current = !partnerHumanRef.current
+                    if (net.active && net.role === 'host') pushNetUi()
+                    playFx({ k: 'ui' })
+                    return
                 }
                 humanStart()
             }
@@ -1651,9 +1660,19 @@ export default function ShortOrderShout() {
                 ctx.font = '7px "Press Start 2P", monospace'
                 ctx.fillStyle = '#c8bfa4'
                 ctx.fillText(IS_TOUCH ? 'TAP COOK TO PICK   TAP TO START' : 'ARROWS PICK   SPACE START', CANVAS_W / 2, 146)
+                // #12252: the SEAT 2 tag is a button — on touch it gets a frame and
+                // "TAP TO SWITCH" wording; the hit box serves mouse clicks too.
+                const pText = IS_TOUCH
+                    ? `SEAT 2: ${partnerHumanRef.current ? 'HUMAN' : 'CPU'} — TAP TO SWITCH`
+                    : `P: SEAT 2 ${partnerHumanRef.current ? 'HUMAN (WASD F/G)' : 'CPU'}`
                 ctx.fillStyle = partnerHumanRef.current ? '#58d048' : '#8a7a8a'
-                ctx.fillText(`P: SEAT 2 ${partnerHumanRef.current ? 'HUMAN (WASD F/G)' : 'CPU'}`, CANVAS_W / 2, 162)
+                ctx.fillText(pText, CANVAS_W / 2, 162)
+                const pw = ctx.measureText(pText).width
+                partnerHit = { x: CANVAS_W / 2 - pw / 2 - 4, y: 152, w: pw + 8, h: 18 }
                 if (IS_TOUCH) {
+                    ctx.strokeStyle = '#ffd54f'
+                    ctx.lineWidth = 1
+                    ctx.strokeRect(partnerHit.x + 0.5, partnerHit.y + 0.5, partnerHit.w - 1, partnerHit.h - 1)
                     ctx.fillStyle = '#8a7a8a'
                     ctx.fillText('PAD DRIVES SEAT 1 — SEAT 2 NEEDS A KEYBOARD', CANVAS_W / 2, 178)
                 }
@@ -1683,6 +1702,8 @@ export default function ShortOrderShout() {
                 state: () => simState(gsRef.current || attractRef.current || createGame(1, 2)),
                 screen: () => screenRef.current,
                 setScreen: (s) => { screenRef.current = s },
+                // #12252: is seat 2 a human partner? proof hook for the tap toggle
+                partner: () => partnerHumanRef.current,
                 start: (seed, players, human2) => startPlay(seed, players, !!human2),
                 press: (field, seat = 0) => { (seat === 0 ? keys1 : keys2)[field] = true },
                 release: (field, seat = 0) => { (seat === 0 ? keys1 : keys2)[field] = false },
