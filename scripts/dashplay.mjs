@@ -10,6 +10,10 @@
 // driver still has to send a real arrow key for it to move. It then proves the
 // descent (a cleared cave walks to the next cave in the SAME run — #12290),
 // the crush-death (the CA, not a scripted flag), and the restart.
+//
+// #7780 handback: the contract's reset() LOCKS the rAF loop (the driver owns
+// the clock from reset on), so every section releases it right after reset(N) —
+// without the handback the world freezes and the real-key legs prove nothing.
 import { launch, requireDevServer, Report, relayNoise } from './lib/harness.mjs'
 
 const URL = process.env.DASH_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/boulder-dash`
@@ -166,7 +170,7 @@ r.check('the descent CARRIES the score (a fresh run would have zeroed it)',
 
 // ---- #2374 FLY PIT juice: the comet trail and the corridor chirp are live ----
 {
-    await page.evaluate(() => window.__game && window.__game.reset && window.__game.reset(3))
+    await page.evaluate(() => { window.__game && window.__game.reset && window.__game.reset(3); window.__game && window.__game.release && window.__game.release() })
     await wait(1500)                                     // ~18 CA ticks; escape ~tick 6
     const s = await probe()
     r.check('the contract reset loaded FLY PIT', s.name === 'FLY PIT', `name=${s.name} screen=${s.screen}`)
@@ -182,7 +186,7 @@ r.check('the descent CARRIES the score (a fresh run would have zeroed it)',
 
 // ---- #2411 SLIME VAULT live: bolts shoved and wave grown with real keys ----
 {
-    await page.evaluate(() => window.__game && window.__game.reset && window.__game.reset(4))
+    await page.evaluate(() => { window.__game && window.__game.reset && window.__game.reset(4); window.__game && window.__game.release && window.__game.release() })
     await wait(700)
     const s = await probe()
     r.check('the contract reset loaded SLIME VAULT', s.name === 'SLIME VAULT' && s.screen === 'play', `name=${s.name} screen=${s.screen}`)
@@ -213,7 +217,7 @@ r.check('the descent CARRIES the score (a fresh run would have zeroed it)',
     r.check('the choke boulder got crushed under a wall (board lost it)', crushSeen, `boulders=${vaultQ.boulders}`)
     // the wave's full life-cycle on its own clock (taps outrun world ticks, so
     // expiry is watched in a fresh cave with no input — the wave never idles):
-    await page.evaluate(() => window.__game && window.__game.reset && window.__game.reset(4))
+    await page.evaluate(() => { window.__game && window.__game.reset && window.__game.reset(4); window.__game && window.__game.release && window.__game.release() })
     let peak2 = 0, expired = false
     for (let i = 0; i < 140 && !expired; i++) {
         const q = await probe()
@@ -226,7 +230,7 @@ r.check('the descent CARRIES the score (a fresh run would have zeroed it)',
 
 // ---- #2468 SLIDERS LEDGE live: the fallen wall walks its lane, under real keys ----
 {
-    await page.evaluate(() => window.__game && window.__game.reset && window.__game.reset(9))
+    await page.evaluate(() => { window.__game && window.__game.reset && window.__game.reset(9); window.__game && window.__game.release && window.__game.release() })
     await wait(700)
     const s = await probe()
     r.check('the contract reset loaded SLIDERS LEDGE', s.name === 'SLIDERS LEDGE' && s.screen === 'play', `name=${s.name} screen=${s.screen}`)
@@ -262,7 +266,7 @@ r.check('the descent CARRIES the score (a fresh run would have zeroed it)',
 
 // ---- #2428 GOO GALLERY live: all three variants drive under real keys ----
 {
-    await page.evaluate(() => window.__game && window.__game.reset && window.__game.reset(5))
+    await page.evaluate(() => { window.__game && window.__game.reset && window.__game.reset(5); window.__game && window.__game.release && window.__game.release() })
     await wait(700)
     const s = await probe()
     r.check('the contract reset loaded GOO GALLERY', s.name === 'GOO GALLERY' && s.screen === 'play', `name=${s.name} screen=${s.screen}`)
@@ -283,7 +287,7 @@ r.check('the descent CARRIES the score (a fresh run would have zeroed it)',
     r.check('the family is visibly alive — slime grew while the digger ran', gooPeak > 6, `peak slime=${gooPeak} over ${drove} presses`)
     // waves expire on their own clock in a fresh cave with no input (the tails
     // must never leave the pockets full)
-    await page.evaluate(() => window.__game && window.__game.reset && window.__game.reset(5))
+    await page.evaluate(() => { window.__game && window.__game.reset && window.__game.reset(5); window.__game && window.__game.release && window.__game.release() })
     let peak3 = 0, gone3 = false
     for (let i = 0; i < 220 && !gone3; i++) {
         const q = await probe()
@@ -296,7 +300,7 @@ r.check('the descent CARRIES the score (a fresh run would have zeroed it)',
 
 // ---- #2444 FORK BASIN live: the multi-head blob grows under real keys ----
 {
-    await page.evaluate(() => window.__game && window.__game.reset && window.__game.reset(6))
+    await page.evaluate(() => { window.__game && window.__game.reset && window.__game.reset(6); window.__game && window.__game.release && window.__game.release() })
     await wait(700)
     const s = await probe()
     r.check('the contract reset loaded FORK BASIN', s.name === 'FORK BASIN' && s.screen === 'play', `name=${s.name} screen=${s.screen}`)
@@ -319,7 +323,7 @@ r.check('the descent CARRIES the score (a fresh run would have zeroed it)',
     r.check('the fork blob is visibly alive — slime grew while the digger ran', forkPeak > 6, `peak slime=${forkPeak} over ${drove} presses`)
     r.check('…and it is MULTI-HEADED — several fronts grew at once in more than one direction', maxHeads >= 2 && maxDirs >= 2, `peak fronts=${maxHeads}, distinct headings=${maxDirs}`)
     // the blob dissolves on its own clock in a fresh cave with no input
-    await page.evaluate(() => window.__game && window.__game.reset && window.__game.reset(6))
+    await page.evaluate(() => { window.__game && window.__game.reset && window.__game.reset(6); window.__game && window.__game.release && window.__game.release() })
     let peak4 = 0, gone4 = false
     for (let i = 0; i < 260 && !gone4; i++) {
         const q = await probe()
@@ -332,7 +336,7 @@ r.check('the descent CARRIES the score (a fresh run would have zeroed it)',
 
 // ---- #2453 GOSSAMER HOLLOW live: the butterfly weaves and dips the tube ----
 {
-    await page.evaluate(() => window.__game && window.__game.reset && window.__game.reset(7))
+    await page.evaluate(() => { window.__game && window.__game.reset && window.__game.reset(7); window.__game && window.__game.release && window.__game.release() })
     await wait(700)
     const s = await probe()
     r.check('the contract reset loaded GOSSAMER HOLLOW', s.name === 'GOSSAMER HOLLOW' && s.screen === 'play', `name=${s.name} screen=${s.screen}`)
@@ -356,7 +360,7 @@ r.check('the descent CARRIES the score (a fresh run would have zeroed it)',
     r.check('the butterfly dips into the tube toward the dig lanes', dipped, 'no tube visit in 480 ticks')
     r.check('…and cannot breach the sealed lane — dust is wall to a butterfly', !breach, 'the fly reached the harvest row while it was still rock')
     // phase B: restart fresh, drive the planner route home with real keys
-    await page.evaluate(() => window.__game && window.__game.reset && window.__game.reset(7))
+    await page.evaluate(() => { window.__game && window.__game.reset && window.__game.reset(7); window.__game && window.__game.release && window.__game.release() })
     await wait(500)
     const lv0 = (await probe()).level
     for (let i = 0; i < 1600; i++) {
@@ -377,7 +381,7 @@ r.check('the descent CARRIES the score (a fresh run would have zeroed it)',
     // juice the sim cannot see must prove itself through the probe — corner
     // blips from the two-phase gait, pour thunks from the dropper, and the
     // vise lane shade + drone the moment the mirrored fronts close.
-    await page.evaluate(() => window.__game && window.__game.reset && window.__game.reset(5))
+    await page.evaluate(() => { window.__game && window.__game.reset && window.__game.reset(5); window.__game && window.__game.release && window.__game.release() })
     await wait(700)
     const g0 = await probe()
     r.check('the gallery loaded with its polish data live', g0.name === 'GOO GALLERY' && g0.screen === 'play', `name=${g0.name}`)
@@ -400,7 +404,7 @@ r.check('the descent CARRIES the score (a fresh run would have zeroed it)',
     r.check('the vise shades its closing lane and drones once shut to 4 cells',
         hot && lanes >= 1 && dronePeak >= 1, `viseHot=${hot} lanes=${lanes} drones=${dronePeak}`)
     // FORK BASIN: every fork the planner's run provokes blips and flashes.
-    await page.evaluate(() => window.__game && window.__game.reset && window.__game.reset(6))
+    await page.evaluate(() => { window.__game && window.__game.reset && window.__game.reset(6); window.__game && window.__game.release && window.__game.release() })
     await wait(500)
     const lvFork = (await probe()).level
     let forkPeak = 0, pillarSees = 0
@@ -416,7 +420,7 @@ r.check('the descent CARRIES the score (a fresh run would have zeroed it)',
     r.check('fork fingers being BORN get their blip + flash in the live cave', forkPeak >= 1, `forkBlips=${forkPeak}`)
     r.check('the wrap pillar is marked on the basin painter', pillarSees === 6, `pillar=${pillarSees}`)
     // GOSSAMER: the butterfly reads apart — cool comet trails, wings beat.
-    await page.evaluate(() => window.__game && window.__game.reset && window.__game.reset(7))
+    await page.evaluate(() => { window.__game && window.__game.reset && window.__game.reset(7); window.__game && window.__game.release && window.__game.release() })
     await wait(500)
     let coolPeak = 0, wingFlip = false, wingWas = -1, tubesSee = 0, flapP = 0
     for (let i = 0; i < 480; i++) {
