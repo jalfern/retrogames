@@ -130,6 +130,15 @@
 // one shared score 9495, the junk rig byte-identical — and the keeper
 // re-derivation is the follow-up bill. The slice-33 coast row re-cut:
 // dead-zero at 7/8, 0.116 at 10, the floor lifts the crawl (6 → 6.5).
+//
+// #11933 moved the slice-165/167 `min-[1200px]:` count law 6 → 16: the
+// desktop legibility gate adds ten type classes to the left column (the
+// column's own text-sm / space-y-1.5 / hard-ink drop-shadow, the five
+// SKATE letters' text-2xl, session-spot's text-xs, movers-ticker's
+// text-[11px]). The six geometry restores stay pinned once each, and
+// every mutant still turns red — chromeclip/leftrail drop the count to
+// 15, streakwide lifts it to 17. The titles are updated to match; the
+// count remains the whole-file proxy for "no chrome-yield byte snuck in".
 
 import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, MAXV, ROLL, COAST_TOP, COAST_RAMP, PUSH_GAIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, RIG_WIRE_KEYS, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, biteKeepOf, chainKeepOf, plantKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRANSFER_REACH, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, BALANCE_GAIN, BALANCE_FREE, BALANCE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP, GRIND_VERB_PTS, grindVerbPts } from '../src/games/GrindCity/sim.js'
 import { STAGES, LADDER, OBJ_TARGETS, numWord } from '../src/games/GrindCity/levels.js'
@@ -25495,7 +25504,7 @@ const WORDS62 = {
         && n165(cabMut165, 'left-3 top-[calc(8.25rem+var(--sat,0px))] min-[1200px]:top-16') === 1
         && n165(cabMut165, '[@media(pointer:coarse)_and_(max-width:480px)]:top-[calc(3.5rem+var(--sat,0px))]') === 1
         && railMq === 1200
-        && n165(cabMut165, 'min-[1200px]:') === 6)
+        && n165(cabMut165, 'min-[1200px]:') === 16) // #11933: ten desktop-legibility type classes ride the count (6 → 16, banner)
 
     ok('#3941 slice 165 presentation by construction — geometry is the cabinet\'s alone: sim.js carries no rail/geometry byte (no `--rail-w`, no `rail` style write — the sim keeps owning the world, the cabinet owns the frame), the chips keep their ONE data-q each (the pins above are the only surfaces slice 162/163/153/158 name), RUN_V stays 12 (a geometry slice adds no sim state the hash could see), the money chip line and the fraction declaration stay byte-identical (slice-164\'s pins still read — the seat rides inside the fraction, never on a moved surface), and the hot green stays the flash\'s: #6bff5e appears exactly once file-wide',
         !/--rail-w/.test(simRaw165)
@@ -25608,8 +25617,8 @@ const WORDS62 = {
         && n167(cabMut167, 'streakFlow = (streakFlow + pdt84 * (0.35 + 1.9 * visStreak)) % 1') === 1
         && n167(cabMut167, 'streak: Math.round(visStreak * 1000) / 1000') === 2)
 
-    ok('#3941 slice 167 geometry coexistence — slice 165 reads untouched: the field carries NO chrome-yield class (`min-[1200px]:` count stays 6 — the rays live inside the stage root, whose --rail-w inset frames them for free, so there is nothing to yield), the field is clipped (`pointer-events-none absolute inset-0 overflow-hidden` once — no ray paints over the wood at any width), sim.js carries no streak byte (the sim keeps owning the world; the field is the cabinet\'s alone), RUN_V stays 12 (a presentation slice adds no sim state the hash could see), and the hot green stays the flash\'s: #6bff5e appears exactly once file-wide (the rays are white)',
-        n167(cabMut167, 'min-[1200px]:') === 6
+    ok('#3941 slice 167 geometry coexistence — slice 165 reads untouched: the field carries NO chrome-yield class (`min-[1200px]:` count stays 16 — the six geometry restores plus #11933\'s ten desktop-legibility type classes; the rays live inside the stage root, whose --rail-w inset frames them for free, so there is nothing to yield), the field is clipped (`pointer-events-none absolute inset-0 overflow-hidden` once — no ray paints over the wood at any width), sim.js carries no streak byte (the sim keeps owning the world; the field is the cabinet\'s alone), RUN_V stays 12 (a presentation slice adds no sim state the hash could see), and the hot green stays the flash\'s: #6bff5e appears exactly once file-wide (the rays are white)',
+        n167(cabMut167, 'min-[1200px]:') === 16 // #11933: 6 → 16 (banner) — streakwide still lifts it to 17 and turns red
         && n167(cabMut167, 'pointer-events-none absolute inset-0 overflow-hidden') === 1
         && !/streak/i.test(simRaw167)
         && RUN_V === 12
