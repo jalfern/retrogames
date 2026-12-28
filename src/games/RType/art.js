@@ -3244,7 +3244,23 @@ export function drawHud(ctx, gs) {
 }
 
 export function drawBanner(ctx, gs) {
-    const center = (s, y, col, sc = 1) => drawText(ctx, s, Math.round((W - textWidth(s, sc)) / 2), y, col, sc)
+    // #12073 rung-7 pass: the main banner's glyphs get their own ground — a
+    // TEXT-WIDTH chip of the GAME OVER card's own slab (#12073 verified the
+    // bright-pass sin: over a flash, a colony glow or a hull crossing the band
+    // the 1 px-stroke letters had nothing under them). Text-width, not a
+    // full-width band: the message reads as a deliberate chip and the field
+    // stays legible outside it; the layer order is untouched (the banner still
+    // rides UNDER the field, loot never eaten). The seat-two band below already
+    // wears the full-width slab and opts out — no slab inside a slab.
+    const center = (s, y, col, sc = 1, back = true) => {
+        const w = textWidth(s, sc)
+        const x = Math.round((W - w) / 2)
+        if (back) {
+            ctx.fillStyle = 'rgba(4,4,15,0.72)'
+            ctx.fillRect(x - 3, y - 3, w + 6, 7 * sc + 6)
+        }
+        drawText(ctx, s, x, y, col, sc)
+    }
     if (gs.mode === 'clear') {
         center('STAGE CLEAR', 96, '#37d0ff', 2)
         center(String(gs.score).padStart(7, '0'), 124, '#f0f0f0')
@@ -3313,7 +3329,7 @@ export function drawBanner(ctx, gs) {
             ctx.fillStyle = 'rgba(4,4,15,0.72)' // the GAME OVER card's own slab
             ctx.fillRect(0, 112, W, 19)
             center(gs.wing.out ? 'PILOT TWO DOWN' : 'PILOT TWO JOINS THE FIGHT', 118,
-                gs.wing.out ? '#8a98b8' : '#6fa8e8')
+                gs.wing.out ? '#8a98b8' : '#6fa8e8', 1, false) // the full-width slab above IS its backing
         }
     }
 }
