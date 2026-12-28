@@ -58,8 +58,14 @@ export function join(room, id) {
     const again = room.members.find((m) => m.id === id)
     if (again) return { ok: true, slot: again.slot, peers: room.members.length, rejoin: true }
     if (room.members.length >= room.max) return { ok: false, err: 'full' }
-    room.members.push({ id, slot: room.members.length })
-    return { ok: true, slot: room.members.length - 1, peers: room.members.length }
+    // #12088: first FREE slot, not members.length — leave() splices a hole when
+    // a ghost twin's close lands after its reconnect already took a slot, and an
+    // append-only slot then handed the NEXT joiner a seat two members already
+    // held ([0,2,2] on the wire). Seats never move; holes get reused.
+    let slot = 0
+    while (room.members.some((m) => m.slot === slot)) slot++
+    room.members.push({ id, slot })
+    return { ok: true, slot, peers: room.members.length }
 }
 
 export function leave(room, id) {

@@ -245,7 +245,12 @@ export class Room extends DurableObject {
         this.cap = Math.max(1, Math.min(ROOM_CAP_MAX, this.cap))
         if (existing.length >= this.cap) return new Response('full', { status: 503 })
         const id = crypto.randomUUID()
-        const slot = existing.length
+        // #12088: first FREE slot, not existing.length — a closed socket's slot
+        // is a hole the next joiner must reuse, never collide with (the twin's
+        // append-only slot handed two members the same seat under ghost churn).
+        const taken = new Set(existing.map((s) => ((s.deserializeAttachment() || {}).slot | 0)))
+        let slot = 0
+        while (taken.has(slot)) slot++
         this.code = code
         this.rate = 0
         this.win = Date.now()

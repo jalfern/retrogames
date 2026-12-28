@@ -25,6 +25,7 @@ import {
 } from '../src/games/GravelYard/engine.js'
 import { parseOrder, orderLabel } from '../src/games/GravelYard/voiceorders.js'
 import { createLockStep } from '../src/utils/lockstep.js'
+import { newRoom, join as joinSeat, leave as leaveSeat } from '../relay/core.js'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -892,6 +893,25 @@ console.log('— win proof (CPU crew) —')
         simState(again.H.gs).hash === simState(clean.H.gs).hash,
         `${simState(again.H.gs).hash} vs ${simState(clean.H.gs).hash}`)
 }
+
+// ---------- #12088: the seat law survives ghost churn (pure Node) ----------
+    // A StrictMode ghost twin can connect before its own socket's close is
+    // processed: leave() splices the twin's slot and the room holds a HOLE.
+    // The old append-only join (slot = members.length) handed the next joiner
+    // a slot a member already held — [0,2,2] on the wire, two consoles, no
+    // truck. First-free-slot join reuses the hole; seated members never move.
+    {
+        const room = newRoom('GHOST', 3)
+        const a = joinSeat(room, 'host')
+        const b = joinSeat(room, 'g1')
+        const c = joinSeat(room, 'ghost')
+        leaveSeat(room, 'g1') // the ghost's twin closes AFTER the ghost took its slot
+        const d = joinSeat(room, 'g2')
+        const slots = room.members.map((m) => m.slot).sort((x, y) => x - y)
+        ok('#12088 ghost churn never duplicates a seat (hole reused, slots unique)',
+            a.ok && b.ok && c.ok && d.ok && new Set(room.members.map((m) => m.slot)).size === 3 && JSON.stringify(slots) === '[0,1,2]',
+            `wire [${a.slot},${b.slot},${c.slot},${d.slot}] room [${slots.join(',')}]`)
+    }
 
 // ---------- #1705 three-seat proof: the operator joins the room (pure Node) ----------
 {
