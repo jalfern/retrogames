@@ -110,7 +110,10 @@ const SkywardGame = () => {
   /* #3344 — phone widths: the longest strip banner (RUNWAY FULL STRIP +700 — PARKED,~381px natural) must clear the 92vw box as one line or it wraps into the tell band below; 16px/.1em fits it (~348px). */
   [data-h=banner]{width:92vw;font-size:16px;letter-spacing:.1em;white-space:nowrap}
   [data-h=tell]{width:92vw;top:92px;font-size:11px;letter-spacing:.14em}
-  [data-h=hint]{bottom:auto;top:58%;left:4%;transform:none;width:92%;font-size:10px;letter-spacing:.1em;line-height:1.6;text-align:center}
+  /* #12035 — the hint's 58% float landed at y329 on the 320×568 SE, its
+     bottom (358) grazing the pad's type-cycle chip (top 357). 52% keeps it
+     mid-screen on tall phones and clears the pad band even at SE height. */
+  [data-h=hint]{bottom:auto;top:52%;left:4%;transform:none;width:92%;font-size:10px;letter-spacing:.1em;line-height:1.6;text-align:center}
   [data-h=pilots]{right:10px;left:auto;top:76px;bottom:auto;font-size:10px;letter-spacing:.08em}
 }
 /* #3370 item 7 — landscape phones (844×390 and kin): the width query never
