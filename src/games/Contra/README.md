@@ -555,6 +555,20 @@ page errors.
 
 ## Honest gaps
 
+- **CLOSED by #12015**: the eliminated seat finally speaks. Scout round 1
+  (slot e) played desktop and phone and caught it live: when the shared pool
+  ran dry the hero just stopped answering — no banner, no HUD mark, no sound —
+  while the CPU wingman played the run out (the cabinet's own law ends a run
+  only when BOTH seats are down, so the blue seat alone can still CLEAR a
+  zero-bank stage). A phone player, whose only seat is the hero, became a
+  spectator with no explanation. Now, the tick the seat goes out: a hot-red
+  **OUT** chip takes the empty pips' slot in the heads row (the blank row
+  reads as a fact, not a glitch), a one-line salute reads "YOUR SEAT IS OUT —
+  THE WINGMAN CARRIES THE RUN" ("SEAT 1 OUT — P2 CARRIES THE RUN" when a human
+  seat 2 stands), and a two-note cue rides the elimination. One per run,
+  guarded off the other salutes' band; pinned by contracheck's node and
+  browser legs. See the #12015 scout note.
+
 - **CLOSED by #3064**: the gorge got its rappellers. The waterfall was a
   one-way street — the hero climbed and only what already stood on the shelves
   answered; nothing ever came DOWN the cliff. The cabinet's gorge reinforces

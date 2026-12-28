@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
 import { makeGame, step, autopilot, stateHash, CFG, PLATFORMS, FALLS_LEDGES, warpFalls, warpBoss, dropIn, releaseSeat, CARRIER_ALT, vineTip, CASCADE, VINES, loopK, sortieK, LOOP_CAP, LOOP_STEP, LOOP_LIFE_BONUS, LOOP_LIVES_MAX, LOOP_FX, loopVoice, bedFor, liftStep, arcadeLoop, applyCall, SOMERSAULT_TICKS, KONAMI, KONAMI_LIVES, konamiFeed, konamiArmed, EXT_FIRST, EXT_STEP, extMark, contPhase, CONT_READ, CONT_SECS, CONT_LIFE, contBeat, CONT_COIN, hallAdd, hallRead, HALL_CAP, whoOk, namePhase, nameCycle, nameStep, nameCommit, hallStamp, askSign, WHO_DEFAULT, NAME_LEN, NAME_SECS, NAME_HOLD, BOARD_HOLD, HALL_RANKS, JL_STATIONS } from '../src/games/Contra/sim.js'
 import { parseCall, intentKey } from '../src/games/Contra/voicecalls.js'
-import { drawCapsule, drawCarrier, seatTagState, TAG_WARN, SKY_BASE, MUZZLE_BASE, heatSky, heatMuzzle } from '../src/games/Contra/art.js'
+import { drawCapsule, drawCarrier, seatTagState, TAG_WARN, SKY_BASE, MUZZLE_BASE, heatSky, heatMuzzle, outNotice } from '../src/games/Contra/art.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -4401,6 +4401,24 @@ r.check('#2894 the heat holds — capped loops 4 and 9 still clear 12/12 — the
     }
 }
 
+// ------------------------------------------------ #12015 the seat notice ---
+// The eliminated seat was silent: a spent pool turned the human's soldier
+// into a memory while the CPU wingman played the run on. outNotice is the
+// notice's truth — a pure read, painted by drawHud (OUT chip) and the shell
+// (one-shot banner). Presentation outside the referee: zero gs.r.
+{
+    const gs = makeGame(5)
+    r.check('#12015 a live seat owes no notice', outNotice(gs) === null)
+    gs.p.out = true
+    const n1 = outNotice(gs)
+    r.check('#12015 an eliminated seat with a CPU wingman is told the wingman carries the run',
+        !!n1 && n1.banner === 'YOUR SEAT IS OUT — THE WINGMAN CARRIES THE RUN', n1 && n1.banner)
+    gs.p2.human = true
+    const n2 = outNotice(gs)
+    r.check('#12015 with a human seat 2 standing, the notice names P2 as the carrier',
+        !!n2 && n2.banner === 'SEAT 1 OUT — P2 CARRIES THE RUN', n2 && n2.banner)
+}
+
 // ------------------------------------------------------------- browser leg ---
 // ------------------------------------------------ #3041 the score extend ---
 {
@@ -6418,6 +6436,38 @@ const browser = await launch()
         n0 >= 1, `jlN=${n0}`)
     r.check('#3067 frogman live legs: zero page errors', fErrs.length === 0, fErrs.join(' | '))
     await rp.close()
+}
+
+// ------------------------------------------------ #12015 live seat notice ---
+{
+    const page = await openGame(browser, { url: `${BASE}/contra`, hook: '__contraTest', wait: 600, decline: true })
+    const errs = []
+    page.on('pageerror', (e) => errs.push(e.stack || e.message))
+    await page.keyboard.press('Space')
+    await page.waitForTimeout(400)
+    // a real elimination, ordered so the run CONTINUES (the banner's home):
+    // seat 2 goes human and stands down at spawn — idle, out of the tree
+    // line's fire — while seat 1 carries the last life and walks east into
+    // the contact. The first hit spends the pool and seat 1 goes out with
+    // seat 2 still standing, so the run does not end and the notice is owed.
+    // (A CPU wingman is a coin flip here: it can die first, and then the
+    // hero's elimination ends the run and the GAME OVER card is the notice.)
+    await page.evaluate(() => window.__contraTest.setup({ lives: 1, allyHuman: true }))
+    await page.keyboard.down('ArrowRight')
+    let out = null
+    for (let g0 = 0; g0 < 120 && !(out && out.out && out.out.p); g0++) {
+        await page.waitForTimeout(150)
+        out = await page.evaluate(() => window.__contraTest.probe())
+    }
+    await page.keyboard.up('ArrowRight')
+    const notice = out && out.out ? (out.out.pending || (out.out.fx && out.out.fx.text) || null) : null
+    r.check('#12015 a real last-life death eliminates the seat (bank empty, seat out)',
+        !!(out && out.out && out.out.p), `out=${JSON.stringify(out && out.out)}`)
+    r.check('#12015 the eliminated seat is told in one line — P2 carries the run',
+        notice === 'SEAT 1 OUT — P2 CARRIES THE RUN',
+        `pending=${out && out.out && out.out.pending} fx=${JSON.stringify(out && out.out && out.out.fx)}`)
+    r.check('#12015 seat notice leg: zero page errors', errs.length === 0, errs.join(' | '))
+    await page.close()
 }
 
 r.exit(browser)
