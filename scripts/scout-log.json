@@ -177,9 +177,9 @@
     ]
   },
   "GrindCity": {
-    "last": "2026-12-27T16:40:00Z",
-    "found": 2,
-    "note": "scout round 15 (SQUAD SCOUT slot c): played as a player - attract desktop 1280x720 + phone 390x844 (rotate overlay, 20-card grid, ledger), dropped in on desktop keys (push/carve/ollie bursts, three runs) and on phone by TRUSTED tap (the pad hides on keyboard input by #VC step-5 law and shows on touch: stick well + PUMP/OLLIE faces read, PAD\u00b7STICK chip, witness ghost recites beside) - zero page errors; held against #7803's words, the frozen five-clip set + feel clip and the ART.md bar. found 2: (1) the run never confirms the chosen rider's stance mid-run - the shelf reads the trade (#11921) but the ride itself says nothing, barefoot or geared (filed #11932, BUILT same session: stanceTell in riders.js off the shelf's own read + a NOW marker on the channel stateOf shows exercising); (2) the desktop left HUD column (word list, MOVED/HELD chips, gems row) reads under the glance bar at 1280x720 while the phone scaling reads clean (filed #11933). Ruled out by play or code, not filed: walkers move (ambience circuits), the slide family exists (Tailslide/Noseslide/Bluntslide/Blunt Pivot), coast measured ~88 s from cruise (#8322), level reachability is the attract grid on both devices, pad verbs are situation-live (#8296/#8364), #7800 closed"
+    "last": "2026-12-28T02:10:07Z",
+    "found": 1,
+    "note": "scout round 16 (SQUAD SCOUT slot c): played as a player — plaza coast and combo lines healthy, phone reachability and pad verbs live on touch, the viaduct hunt reproduced (0 latches in aimed passes — owned by #11757, not re-filed); blind-ride probe of stages 9-19 plus aimed park frames held each park against the frozen sheet. filed 1: #12108 (look) — the speedway's ridden line wore no crowd where it is ridden and the horizon read plain boxes: the kit's spectators waited at the west gate, #11352 dressed only the house's five seconds, and a full lap passed empty apron. BUILT same session: six infield watchers flanking the chord (a grindcheck row pins chord/bump/gantry clearance — near the line, never on it), three shuttle walkers on the clay and the north apron's street, a four-rise facade city row on the north apron, two run-out banners; grindcheck 1672 green; the chord view's frame now wears its crowd."
   },
   "SSX": {
     "last": "2026-12-27T18:14:35Z",
@@ -772,10 +772,8 @@
     "note": "scout (SCOUT SKYWARD round 1, #12027, slot e): played as a player — attract orbit + message cycling, a desktop session on real keys (free flight, all four events via checkout, crash/respawn, pause pages, graduation card), and both phone legs at 390x844 (tap-to-start, pad DOM, CDP touch stick drag, ring event); zero page errors; found 4 — the phone stick steers nothing (the fixed-stick analog never reaches the padState seam this cabinet reads: knob -56 px, heading delta 0.000), the sea ends at +/-1100 m into a sky-coloured void (frame proof z=1276), missed rings leave no re-acquire cue (straight-and-level passed 0 of 8 and ended lost), and no music bed at all (28 shelf titles have one). Ruled out by play, not filed: belt crash-on-entry (the in-event hint A-THRUST/B-DROP teaches it — the probe never pressed thrust); THUNDERPASS first-attempt difficulty and the fixed-ellipse cell (already honest-gap bullets); event time scoring (ring/pass pay par bonuses — the brief time/accuracy/landing holds).",
     "issues": [
       "#12027"
-
     ]
   },
-
   "Contra": {
     "last": "2026-12-27T20:17:31.000Z",
     "found": 1,
@@ -799,9 +797,7 @@
     "issues": [
       "#12010"
     ]
-  }
-,
-
+  },
   "Stomptown": {
     "last": "2026-12-27T22:10:00Z",
     "found": 1,
