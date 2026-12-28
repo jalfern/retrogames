@@ -4787,17 +4787,22 @@ const browser = await launch()
     await page.keyboard.up('ArrowRight')
     r.check('#2847 deck pod delivers its gun through real keys', podWeapon === 'machine', `weapon=${podWeapon}`)
 
-    // #3057 live: the payout digits stamp in the real loop. The gold band sits
-    // ABOVE the pod's own sprite line (the capsule rides the deck; the digits
-    // rise from deck-12), so the capsule can't poison the count — the baseline
-    // is sampled at the same spot while the pod still sits there.
+    // #3057 live: the payout digits stamp in the real loop. The stamp is the
+    // one thing in this band that paints EXACT popGold (#ffd23c): after the
+    // capture the pod is gone, and the world around the band paints zero
+    // exact-gold pixels (probe #12091: dark-phase baseline 0, peak 61 = the
+    // "+1000" font bit-for-bit). The old loose-filter delta-vs-baseline was a
+    // pulse-phase coin flip — the pod's lit phase alone paints 66 #ffd23c
+    // pixels, more than the digits' 61, so "delta >= 30" could not hold once
+    // the sim ran live again (#12091 run 2: base=93 peak=104 delta=11). The
+    // baseline is still sampled, but as a reported diagnostic, not the gate.
     {
         const goldBand = (cx, cy) => page.evaluate(([cx, cy]) => {
             const c = document.querySelector('canvas')
             const k = c.width / 384
             const d = c.getContext('2d').getImageData(Math.round((cx - 30) * k), Math.round((cy - 17) * k), Math.round(60 * k), Math.round(17 * k)).data
             let n = 0
-            for (let i = 0; i < d.length; i += 4) if (d[i] > 230 && d[i + 1] > 190 && d[i + 1] < 235 && d[i + 2] < 110) n++
+            for (let i = 0; i < d.length; i += 4) if (d[i] === 255 && d[i + 1] === 210 && d[i + 2] === 60) n++
             return n
         }, [cx, cy])
         await page.evaluate(() => window.__contraTest.setup({ podHere: true, podKind: 'fire', podDX: 40 }))
@@ -4815,13 +4820,13 @@ const browser = await launch()
         }
         await page.keyboard.up('ArrowRight')
         let goldPeak = 0
-        for (let guard = 0; guard < 12 && goldPeak < 20; guard++) {
+        for (let guard = 0; guard < 12 && goldPeak < 40; guard++) {
             const p = await page.evaluate(() => window.__contraTest.probe())
             goldPeak = Math.max(goldPeak, await goldBand(capX - p.cam, CFG.ground - 2))
             await page.waitForTimeout(60)
         }
-        r.check('#3057 live: a letter captured stamps its payout — gold digits rise where the pod sat (count measured against the bare-pod baseline at the same spot)',
-            captured && pod !== null && goldPeak - base >= 30, JSON.stringify({ captured, base, goldPeak }))
+        r.check('#3057 live: a letter captured stamps its payout — gold digits rise where the pod sat (exact popGold at the stamp site — "+1000" paints 61, the world paints 0)',
+            captured && pod !== null && goldPeak >= 40, JSON.stringify({ captured, base, goldPeak }))
     }
 
     // #2880 browser legs: the probe carries housing truth through the real
