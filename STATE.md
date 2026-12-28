@@ -80,10 +80,15 @@
 ## Wrap facts
 
 - DEPTH: lane=a work=#12260 peak=82262 compactions=3
-- **A game merged this session** (`62421ef`) → STATE.md committed to main via
-  `statewrap.mjs` on branch `state/a-wrap-inklet` (step 7's only allowed main
-  commit; `state/a-wrap` itself was already taken at origin/main's tip by an
-  unnamed writer — the suffix is the repo's own norm).
+- **A game merged this session** (`62421ef`); the wrap commit `415a246` sits on
+  pushed branch `state/a-wrap-inklet` as **PR #12267, QUEUED behind the
+  red-main freeze**: nightly `f74ae80` failed `full-static` (#12266, owner
+  M3 Studio 3 per #6192 — that nightly PREDATES my merge, so it is not my
+  failure; #5094: a freeze stops merging, not building). STATE.md is NOT on
+  main yet; the slot park carries the handoff. Once `main-ok` is green, merge
+  #12267 with `scripts/forge-merge.sh` from that branch. (`state/a-wrap` itself
+  was already taken at origin/main's tip by an unnamed writer — the suffix is
+  the repo's own norm.)
 - Shift report published with hand-written notes (`SHIFTREPORT_NOTES` +
   `SHIFTREPORT_PUSH=1`).
 - Dev server: port 5173 started for the gates; stopped at wrap with
