@@ -12,6 +12,10 @@
 // 7-up, column still fits. The #12206 leg is 390×844 touch with the RICH
 // lobby seeded (best line + shop + ledger + waiting line + card hint): the
 // plate must clear the top-band chrome chip stack, not clear it by luck.
+// The #12227 leg is 844×390 touch — the landscape phone, where the band's
+// landscape leg arms and the cold column was 437px in a 390px viewport:
+// plate inside 0..390, title unclipped, chrome cleared, grid 10-up — cold
+// AND rich (the #12206 seeding recipe).
 // Advisory from the lane: npm run grindlobbyfit.
 
 import { launch, openGame, Report } from './lib/harness.mjs'
@@ -134,7 +138,60 @@ const measure = (page) => page.evaluate(() => {
     await page.close()
 }
 
-r.check('zero page errors across all three legs', errors.length === 0, errors.join(' | '))
+{
+    // THE LANDSCAPE-PHONE LEG — 844×390 touch (#12227). The band's landscape
+    // leg arms here (coarse + landscape + ≤480h, PAD_BAND_QUERY): footer
+    // 6..52, PADS pill 44..69. The cold column was 437px — the plate sat at
+    // −23..413 with the title sliced at t=−14, buried under the chrome twice
+    // over. The landscape-phone tier (grid 10-up = 2 rows, the decorative
+    // reads out, the coach card folded to its explainer) brings the cold
+    // column to 274 and the rich lobby — seeded with the #12206 recipe — to
+    // 291, both inside the 318px box the pt-[72px] reserve leaves under the
+    // band. The 900×480 desktop-ish tier keys nothing here and stays green.
+    const page = await openGame(browser, { url: URL, hook: '__grindTest', viewport: { width: 844, height: 390 }, dsf: 1, touch: true })
+    page.on('pageerror', (e) => errors.push(e.message))
+    await page.waitForFunction(() => window.__grindTest && window.__grindTest.state, null, { timeout: 15000 })
+    await page.waitForTimeout(600)
+    const measureL = () => page.evaluate(() => {
+        const rect = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return { t: Math.round(b.top), b: Math.round(b.bottom), h: Math.round(b.height) } }
+        const q = (s) => document.querySelector(s)
+        const title = q('[data-q="attract-title"]')
+        const plate = title && title.closest('.rounded-3xl')
+        const grid = q('[data-q="stage-grid"]')
+        return {
+            vh: window.innerHeight,
+            title: rect(title), plate: rect(plate),
+            pads: rect(q('[data-nav="linkpads"]')),
+            cols: grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : 0,
+            docOverflow: document.documentElement.scrollHeight - window.innerHeight,
+        }
+    })
+    const cold = await measureL()
+    r.check('the cold landscape plate clears the chrome chip stack (#12227: was −23..413)', cold.plate && cold.pads && cold.plate.t >= cold.pads.b + 1 && cold.plate.b <= cold.vh, cold.plate && cold.pads ? `plate ${cold.plate.t}..${cold.plate.b} of ${cold.vh}, pads bottom ${cold.pads.b}` : 'MISSING')
+    r.check('the cold title is unclipped (was t=−14)', cold.title && cold.title.t >= 8, cold.title ? `top ${cold.title.t}` : 'MISSING')
+    r.check('the cold grid is the 10-up landscape-phone tier', cold.cols === 10, `${cold.cols} columns`)
+    r.check('nothing is clipped and unreachable (cold)', cold.docOverflow <= 0, `overflow ${cold.docOverflow}`)
+    // seed the rich lobby (the #12206 leg's recipe) and re-measure
+    await page.evaluate(() => {
+        window.localStorage.setItem('grindcity.best.v1', JSON.stringify({ v: 1, seed: 1, log: Array(130).fill(3), score: 98765, letters: 3, won: true }))
+        window.localStorage.setItem('grindcity.shop.v3', JSON.stringify({ v: 3, wallet: 12, socks: false, deck: 'plain', buyback: false, owned: { deck: [], helm: [], pad: [], skate: [] }, wear: { helm: 'cap', pad: 'none', skate: 'socks' } }))
+    })
+    await page.evaluate(() => window.__grindTest.start())
+    await page.waitForFunction(() => window.__grindTest.state().screen === 'play', null, { timeout: 8000 })
+    await page.evaluate(() => { window.__game.step({}, 5) })
+    await page.evaluate(() => window.__grindTest.forceSave())
+    await page.reload()
+    await page.waitForFunction(() => window.__grindTest && window.__grindTest.state, null, { timeout: 15000 })
+    await page.waitForTimeout(600)
+    const rich = await measureL()
+    r.check('the rich landscape plate clears the chrome chip stack', rich.plate && rich.pads && rich.plate.t >= rich.pads.b + 1 && rich.plate.b <= rich.vh, rich.plate && rich.pads ? `plate ${rich.plate.t}..${rich.plate.b} of ${rich.vh}, pads bottom ${rich.pads.b}` : 'MISSING')
+    r.check('the rich title is unclipped', rich.title && rich.title.t >= 8, rich.title ? `top ${rich.title.t}` : 'MISSING')
+    r.check('the rich grid stays 10-up', rich.cols === 10, `${rich.cols} columns`)
+    r.check('nothing is clipped and unreachable (rich)', rich.docOverflow <= 0, `overflow ${rich.docOverflow}`)
+    await page.close()
+}
+
+r.check('zero page errors across all four legs', errors.length === 0, errors.join(' | '))
 await browser.close()
 clearTimeout(HARD)
 r.exit()
