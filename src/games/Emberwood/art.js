@@ -844,24 +844,88 @@ export function makeTextures() {
         })(),
     }
     T.wyrm = {
+        // #12149: the body wears the care the tail already has — #11080's
+        // shingle law (dark rim, a lit row over a shadow row, a thin
+        // catch-light on the rim) in the tail's own palette: a nape crest
+        // where the spine's keel enters, a brow ridge over socketed eyes,
+        // shingled scale-cloak rows above and below a closed maw seam. The
+        // head reads as a scale-cloaked head with a jaw, not a rounded
+        // rectangle with two eyes. Silhouette and size are the old ones —
+        // fight behaviour, hitboxes and the tail chain are untouched.
         closed: (() => {
             const [c, g] = mk(24, 20)
             g.clearRect(0, 0, 24, 20)
-            g.fillStyle = '#6e3a2a'; g.beginPath(); g.ellipse(12, 11, 10, 8, 0, 0, 7); g.fill()
-            g.fillStyle = '#8f4e33'; g.beginPath(); g.ellipse(11, 9, 7, 5, 0, 0, 7); g.fill()
-            g.fillStyle = '#3a1e14'; g.fillRect(6, 12, 12, 3)
-            g.fillStyle = '#ffd27a'; g.fillRect(7, 7, 2, 2); g.fillRect(14, 7, 2, 2)
+            // nape crest: three lit spikes with their shadow sides, over a
+            // dark base the head mass rises from
+            g.fillStyle = '#24100a'; g.fillRect(6, 2, 12, 2)
+            g.fillStyle = '#cf8050'; g.fillRect(7, 0, 2, 3); g.fillRect(11, 0, 2, 4); g.fillRect(15, 0, 2, 3)
+            g.fillStyle = '#3a1e14'; g.fillRect(9, 1, 2, 2); g.fillRect(13, 2, 2, 2)
+            // head mass: the tail's dark rim, then its base brown
+            g.fillStyle = '#24100a'; g.beginPath(); g.ellipse(12, 11, 10, 8, 0, 0, 7); g.fill()
+            g.fillStyle = '#6e3a2a'; g.beginPath(); g.ellipse(12, 11, 9, 7, 0, 0, 7); g.fill()
+            // brow ridge: the keel's lit row over its shadow row
+            g.fillStyle = '#cf8050'; g.fillRect(5, 5, 14, 1)
+            g.fillStyle = '#3a1e14'; g.fillRect(5, 6, 14, 1)
+            // socketed eyes, each with a dusk catch-light in its corner
+            g.fillStyle = '#24100a'; g.fillRect(6, 7, 4, 3); g.fillRect(14, 7, 4, 3)
+            g.fillStyle = '#ffd27a'; g.fillRect(7, 8, 2, 2); g.fillRect(15, 8, 2, 2)
+            g.fillStyle = '#ffe9c9'; g.fillRect(7, 8, 1, 1); g.fillRect(15, 8, 1, 1)
+            // scale cloak: shingled rows under the maw — a full-width lit
+            // crown, a mid belly and a near-black shadow row, dark seam
+            // between rows, alternating offset so no two rows align into a
+            // band. The contrast is the point: at play distance the dungeon
+            // light halves every value, so a mid-brown scale on mid-brown
+            // base reads as mud (the first pass of #12149 measured it).
+            const cloakRow = (y, off) => {
+                for (let x = 4 + off; x <= 16; x += 4) {
+                    g.fillStyle = '#cf8050'; g.fillRect(x, y, 3, 1)
+                    g.fillStyle = '#8f4e33'; g.fillRect(x, y + 1, 3, 1)
+                    g.fillStyle = '#24100a'; g.fillRect(x, y + 2, 3, 1)
+                }
+            }
+            // side shingles: the cloak also wraps the head's edges, so the
+            // silhouette wears scale texture instead of a bare brown rim
+            for (const sx of [3, 18]) {
+                g.fillStyle = '#cf8050'; g.fillRect(sx, 9, 3, 1)
+                g.fillStyle = '#8f4e33'; g.fillRect(sx, 10, 3, 1)
+                g.fillStyle = '#24100a'; g.fillRect(sx, 11, 3, 1)
+            }
+            // the closed maw: a dark seam with the dusk's catch-light on the
+            // lip under it — the jaw is a line you can see, not an implied one
+            g.fillStyle = '#24100a'; g.fillRect(4, 11, 16, 2)
+            g.fillStyle = '#cf8050'; g.fillRect(7, 13, 10, 1)
+            cloakRow(14, 0)
+            cloakRow(17, 2)
             return c
         })(),
         open: (() => {
             const [c, g] = mk(24, 20)
             g.clearRect(0, 0, 24, 20)
-            g.fillStyle = '#6e3a2a'; g.beginPath(); g.ellipse(12, 10, 10, 7, 0, 0, 7); g.fill()
-            g.fillStyle = '#ff5a2a'; g.beginPath(); g.ellipse(12, 13, 6, 5, 0, 0, 7); g.fill()
-            g.fillStyle = '#ffd27a'; g.beginPath(); g.ellipse(12, 13, 3, 3, 0, 0, 7); g.fill()
-            g.fillStyle = '#ffe9c9'
-            for (let i = 0; i < 4; i++) g.fillRect(7 + i * 3, 9, 2, 3)
-            g.fillStyle = '#ffd27a'; g.fillRect(6, 5, 2, 2); g.fillRect(15, 5, 2, 2)
+            // same crest, brow and socketed eyes as the closed head
+            g.fillStyle = '#24100a'; g.fillRect(6, 2, 12, 2)
+            g.fillStyle = '#cf8050'; g.fillRect(7, 0, 2, 3); g.fillRect(11, 0, 2, 4); g.fillRect(15, 0, 2, 3)
+            g.fillStyle = '#3a1e14'; g.fillRect(9, 1, 2, 2); g.fillRect(13, 2, 2, 2)
+            g.fillStyle = '#24100a'; g.beginPath(); g.ellipse(12, 11, 10, 8, 0, 0, 7); g.fill()
+            g.fillStyle = '#6e3a2a'; g.beginPath(); g.ellipse(12, 11, 9, 7, 0, 0, 7); g.fill()
+            g.fillStyle = '#cf8050'; g.fillRect(5, 5, 14, 1)
+            g.fillStyle = '#3a1e14'; g.fillRect(5, 6, 14, 1)
+            g.fillStyle = '#24100a'; g.fillRect(6, 7, 4, 3); g.fillRect(14, 7, 4, 3)
+            g.fillStyle = '#ffd27a'; g.fillRect(7, 8, 2, 2); g.fillRect(15, 8, 2, 2)
+            g.fillStyle = '#ffe9c9'; g.fillRect(7, 8, 1, 1); g.fillRect(15, 8, 1, 1)
+            // side shingles: the cloak wraps the head's edges either side
+            // of the dropped jaw
+            for (const sx of [3, 18]) {
+                g.fillStyle = '#cf8050'; g.fillRect(sx, 9, 3, 1)
+                g.fillStyle = '#8f4e33'; g.fillRect(sx, 10, 3, 1)
+                g.fillStyle = '#24100a'; g.fillRect(sx, 11, 3, 1)
+            }
+            // the dropped jaw: fangs over a cinder-lit maw — dark cavity,
+            // ember ring, hot core; the stagger window a player aims at
+            g.fillStyle = '#ffe9c9'; g.fillRect(6, 10, 2, 3); g.fillRect(11, 10, 2, 3); g.fillRect(16, 10, 2, 3)
+            g.fillStyle = '#1a0c06'; g.beginPath(); g.ellipse(12, 15, 6, 4, 0, 0, 7); g.fill()
+            g.fillStyle = '#ff5a2a'; g.beginPath(); g.ellipse(12, 15, 4, 3, 0, 0, 7); g.fill()
+            g.fillStyle = '#ffd27a'; g.beginPath(); g.ellipse(12, 15, 2, 2, 0, 0, 7); g.fill()
+            g.fillStyle = '#ffe9c9'; g.fillRect(8, 17, 2, 2); g.fillRect(13, 17, 2, 2)
             return c
         })(),
         seg: (() => {
