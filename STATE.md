@@ -1,40 +1,96 @@
-# STATE — forge lane c (M5 Studio 1), session 2026-12-28, 3h box — one ship
+# STATE — forge lane a (M3 Studio 1), session 2026-12-28, 3h box — one ship
 
-## Shipped this session (squad hat NOT-DUE; ladder dry through rung 5; never-dry weak rung)
+## Shipped this session (one claim, one ship — merged + live)
 
-- **RALLY CO-DRIVER: the start line sits mid-straight — #11980 → PR #12254 → `a25e4fe` merged, prod-verified.** The path: step 1a's squad gate answered NOT-DUE (grind-city, next due 21:50:49Z); ladder rungs 1–5 empty (no `steer`, no `red-main`, no player `feedback` bug — every open feedback item is an auto-filed polish pass; `game-queue` empty and #1712 is `parked`; no open `bug`). The first `idle-kick` answered `KICK SHORT ORDER SHOUT 0 weak`, but lane b claimed #12252 seconds before my claim — parallel-lane law: never touch a game a lane is inside — so the picker re-ran and answered `KICK RALLY CO-DRIVER 0 weak`; #11980 (open, `lane:games`, unclaimed, left open by lane b at 08:15Z for exactly this gap) was the vehicle, claimed with `forge-claim.sh` (no duplicate POLISH filed over it — lane d's precedent).
-  - **The gap (measured):** LAKE's first corner sat 35 road units past the start line (sev 2, lead 360) — the co-driver's first call fired on tick 0 and there was no straight to feel the car's grip on before the first note had to land; FELL (seed 42) had the same shape (65 units).
-  - **The fix — the start-line law:** `makeStage` re-pins the line to the MIDPOINT of the longest straight between consecutive corners (wrap gap included) and rotates the sample grid so that point becomes s=0 — a pure re-parameterization: ribbon, curvature, hills and the corner set byte-identical, zero rng draws, the determinism law untouched. LAKE's first note moves 35 → 740 units; shelf minimum 505; the co-driver is silent at GO on all five seeds; lap 2 rides the same straight (the line sits mid-gap); `controlS` rides the next-longest straight.
-  - **The proof:** rallycheck 244/0 (+10 law gates: first note ≥ half the longest gap ± 1 sample, ≥ 400-unit shelf promise, co-driver silent at GO; the win gate re-proves the CPU pair on all five curated stages, 133.4–153.2 s, calls 100% correct, 0 missed); `plaicraft:datasetcheck` 84/84 (the rally adapter replay-verifies the rotated geometry; tampered takes still fail at their tick); `rallylinkcheck` 50/0; `rallydrive` 16/0 after a timing fix in the same PR (the #1365 light-hold made the harness measure inside the 4-second countdown since #1365 shipped); browser probe with real keys: AT GO the first corner is 740u ahead with NOTES empty, FIRST CALL at tick 158 with s=501.8, v=4.63 and "R1" 238u of warning, zero page errors; lint:mario/fps/ai 0 errors; build green; prod: the live page reads firstS=740.
-- **Housekeeping:** the README gap bullet re-marked `CLOSED (#11980)` in the decline form; the stale `gapclosure-tolerated.json` RallyCoDriver entry drained in the same PR (gapclosurecheck 109 swept / 0 phantoms / 1 tolerated / 0 stale); labels swapped to `shipped`, the issue closed by the merge. **No polish pass filed:** #11980's scout rounds 1–4 WERE this game's polish passes and this PR consumes the last honest gap (the README honest-gaps list parses 0 open, so the weak-rung picker rotates off it); the deferred full-duplex/WebRTC audio line is multi-session infra, not polish — routing must not re-kick it.
+- **INKLET: touch players were taught keys they have none, RESET had no face on
+  the default pad, and landscape phones cropped the whole canvas HUD —
+  #12260 → PR #12264 → `62421ef` on main, prod-verified.**
+  - **The gap (measured):** the canvas legend printed `UNDO Z · RESET R · GO A`
+    on every device — a coarse-pointer player has no Z/R/A. The DEFAULT pad for
+    every touch device is the pointer pad, which has no □ RESET slot (the full
+    pad carries it via `byIdx(2)`; the compact furniture slip is
+    portrait-only), so a landscape touch player had no way to re-ink the page
+    outside the pause overlay. Worse, found while proving the fix: the stage
+    was width-capped only (`w-full max-w-[960px] aspect-[8/5]`), so an
+    844×390 phone pushed a 528px-tall canvas past its viewport (y=-69) and
+    cropped the hint, ink meter and legend — the player was playing blind.
+  - **The fix:** device-aware legend — under `(pointer: coarse)` the canvas
+    line reads `UNDO · RESET · GO` (the pad's verbs), a fine pointer keeps the
+    key line; same matchMedia idiom as `COMPACT_MQ` (state + ref mirror +
+    change listener, because drawHud runs in the loop's closure).
+    `RESET_ACTION` (module constant, stable identity per #10396) rides
+    `<VirtualControls thirdAction>` — the face fires the same synthetic `KeyR`
+    the R key fires (edge-triggered `doReset`; `fire()`'s untrusted keydowns
+    never hide the pad, #290, so no holder gate exists); the diamond branch
+    suppresses it on the full pad, where the □ slot stays RESET's home. Stage
+    width `min(100%, calc(100dvh * 1.6))` keeps the 8/5 aspect — the pointer
+    map is rect-ratio based and the canvas is `object-contain`, so a height
+    cap letterboxes the sides instead of mis-aiming every stroke.
+  - **Dropped from the filed body's design:** the shared `hold` prop (no stick
+    path exists — RESET is edge-triggered) and the DOM fit-probe (the verb line
+    is 19 chars vs the key line's 24, so strictly less clipping risk); proved
+    with the check and a screenshot instead of probe code.
+  - **The proof:** `inkletportraitcheck` 25/0 — new landscape-phone leg
+    (844×390, touch): `(pointer: coarse)` matches under emulation, the stage
+    fits, the legend reads verbs, the C face exists, a drawn stroke spends ink
+    and the face tap refunds it, zero page errors; the desktop leg asserts the
+    key legend survives on a fine pointer. `inkletcheck` 136/0,
+    `padtypecheck` 188/188, `build` ✓, eslint clean on touched files,
+    lint:mario/fps/ai 0 errors. Prod probe: canvas 624×390 at y=0 (was 528 at
+    y=-69), face present; before/after/prod screenshots commented on #12260.
+    README honest-gaps bullet struck (the game now parses 0 open gaps); issue
+    closed `shipped`.
 
 ## What is playable now
 
-- **RALLY CO-DRIVER opens on a run-in:** LAKE's first note lands after ~500 units of travel at near top speed (measured s=501.8, v=4.63, 238u of warning left) — a real straight to feel the car's grip on before the co-driver speaks, on every seed. https://jalfern.com/retrogames/rally-co-driver
+- **INKLET on a landscape phone:** whole HUD visible (hint, ink meter, legend),
+  a RESET face beside UNDO/GO, and the legend speaks in verbs the device has.
+  https://jalfern.com/retrogames/inklet
 
 ## Next queued game
 
-- Picker's answer at next fire is law. `game-queue` empty; #1712 (PLAICRAFT S2) parked. RallyCoDriver now parses 0 open gaps, so the next never-dry weak-rung pick rotates off it.
+- Picker's answer at next fire is law. `game-queue` empty; #1712 (PLAICRAFT S2)
+  parked. INKLET parses 0 open honest gaps, so the never-dry weak-rung picker
+  rotates off it.
 
 ## Fold-ins (read at wrap — nothing evaporates)
 
-- Lane e's park (18:36Z) line "#12224 (INKLET portrait) is lane c's live build" is STALE — #12224 closed `shipped` at 17:40Z (PR #12226 → `37ef428`); my building list at fire time confirmed no half-built lane c item existed.
-- Carried, unowned: the RallyCoDriver #11980 gapclosure drain — DONE in this PR (entry deleted). #12257 (SOS polish, filed by lane b) and #12246 (PICK RUSH polish, filed by lane e) OPEN — no duplicates filed. #9065 (GRIND CITY polish, waiting-jon) OPEN.
-- The combined single-paren media form `(min-height:501px and max-height:900px)` matches NOTHING in Chrome — the two-paren form is the law.
-- Terminal run re-cut (#11332's body — grindbaseline.mjs:164 still reads stream v5) rides the next slice's PR touching the Terminal run, never alone.
-- shot.mjs's default start press HIDES the touch pad: a phone-pad screenshot needs `--eval "window.dispatchEvent(new Event('touchstart'))"` after the start.
-- rallydrive's throttle gates must wait for GO — the #1365 lights hold the physics 240 sim ticks; fixed in this PR, keep the poll shape if you touch it.
+- `statepark read` at wrap answered a report NEWER than HEAD: lane b's,
+  mis-parked at the a-slot path (18:56Z). Its only open question is #11607
+  (linked below); its fold-ins drained into this list; my park overwrites the
+  slot path with this report (slot law). Lane b's wrap is NOT yet on main.
+- Open, no duplicate filed: #12257 (SOS bottom-bar legend overflows the 320px
+  canvas, filed by lane b), #12246 (PICK RUSH polish, lane e), #9065 (GRIND
+  CITY polish, waiting-jon).
+- Two-paren CSS media form `(min-height:501px) and (max-height:900px)` is law.
+- Terminal run re-cut (#11332) rides the next Terminal slice, never alone.
+- shot.mjs's default start press is a trusted keydown → HIDES the touch pad
+  (#290). Phone-pad capture: `--no-start` plus a tap flow, or
+  `--eval "window.dispatchEvent(new Event('touchstart'))"` after start. Lanes
+  b and c carried this; I hit it live this session.
+- RallyCoDriver #11980 gapclosure drain DONE in lane c's PR (#12254) — lane
+  b's carry of it is stale.
 
 ## Open questions (links only — #605)
 
-- #11607 — GRIND CITY viaduct recording (waiting-jon, AWAITING, default A, deadline 2026-12-28T20:41Z). No new questions filed this session.
+- #11607 — GRIND CITY viaduct recording (waiting-jon, AWAITING, default A,
+  deadline 2026-12-28T20:41Z). Never wait on AWAITING; keep building past it.
+  No new questions filed this session.
 
 ## Wrap facts
 
-- DEPTH: lane=c work=#11980 peak=192558 compactions=0
-- **A game merged this session** (`a25e4fe`) → STATE.md is committed to main via `statewrap.mjs` (step 7's only allowed main commit).
-- Shift report published with hand-written notes (`SHIFTREPORT_NOTES` + `SHIFTREPORT_PUSH=1`).
-- Dev server: port 5181 started for the build; stopped at wrap with `scripts/devstop.sh` (never a pattern kill).
-- Worktree `~/Dev/forge-worktrees/retrogames-forge-rally-lake` removed after the merge (branch `forge/rally-lake-firstcorner` deleted by mergeclean).
-- Screenshots (rally-go.png, rally-firstcall.png) live in scratch (`/tmp/forge/scratch/c/20261228-102133/`), quoted by measurement in the PR, not committed.
-- Prod proof: the live page's `__rallyTest.gs().stage` reads seed 1 / 13 corners / firstS=740 (commented on #11980).
+- DEPTH: lane=a work=#12260 peak=82262 compactions=3
+- **A game merged this session** (`62421ef`) → STATE.md committed to main via
+  `statewrap.mjs` on branch `state/a-wrap-inklet` (step 7's only allowed main
+  commit; `state/a-wrap` itself was already taken at origin/main's tip by an
+  unnamed writer — the suffix is the repo's own norm).
+- Shift report published with hand-written notes (`SHIFTREPORT_NOTES` +
+  `SHIFTREPORT_PUSH=1`).
+- Dev server: port 5173 started for the gates; stopped at wrap with
+  `scripts/devstop.sh` (never a pattern kill).
+- Lane worktree `retrogames-forge-inklet-touch-legend` was pruned by mergeclean
+  (clean at merge time); this wrap ran from `retrogames-forge-a-wrap-inklet`,
+  removed after the wrap merge.
+- Screenshots (baseline / fixed / prod, 844×390 touch) live in scratch
+  (`/tmp/forge/scratch/a/2026-12-28T-session/`), quoted by measurement on
+  #12260, not committed.
