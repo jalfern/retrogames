@@ -60,6 +60,7 @@ export default function HexwardensGame() {
     const [ledgerOpen, setLedgerOpen] = useState(false)
 
     const stageRef = useRef(null)
+    const rootRef = useRef(null)
     const screenRef = useRef('attract')
     const pausedRef = useRef(false)
     const ledgerOpenRef = useRef(false)
@@ -529,6 +530,29 @@ export default function HexwardensGame() {
             const s = Math.min(r.width / VIEW_W, r.height / VIEW_H)
             canvas.style.width = `${VIEW_W * s}px`
             canvas.style.height = `${VIEW_H * s}px`
+            // #12292 scout: on a phone the field is a letterboxed band mid-
+            // viewport (480x344 fitted into 390x844 => a 280px strip), while
+            // the HUD strip and the two turn buttons were pinned to the
+            // CONTAINER top — so they floated in the void above the board and
+            // the strip collided with the shell's top-centre mark. When the
+            // canvas leaves real vertical slack, anchor the strip above the
+            // field and the buttons below it; a filled stage (desktop,
+            // landscape phone) keeps the classic pins.
+            const root = rootRef.current
+            if (root) {
+                // band = the stage leaves a REAL void (phone portrait: 564px of
+                // 844). A width-bound desktop window leaves ~15% slack and the
+                // classic pins still read attached — only a void re-anchors.
+                const band = r.height - VIEW_H * s > r.height * 0.25
+                if (band) {
+                    const top = (r.height - VIEW_H * s) / 2
+                    root.style.setProperty('--hud-top', `${Math.max(4, top - 44)}px`)
+                    root.style.setProperty('--btn-top', `${top + VIEW_H * s + 8}px`)
+                } else {
+                    root.style.removeProperty('--hud-top')
+                    root.style.removeProperty('--btn-top')
+                }
+            }
         }
         window.addEventListener('resize', resize)
         resize()
@@ -649,7 +673,7 @@ export default function HexwardensGame() {
     const play = screen === 'play'
 
     return (
-        <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none', left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
+        <div ref={rootRef} className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none', left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
             <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
 
             {/* HUD strip — direct-DOM updates, no re-render per frame. The
@@ -659,10 +683,15 @@ export default function HexwardensGame() {
                 TURN rides the strip instead of the corner (it used to land
                 on the PADS pill). */}
             <div className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
-                <div className="absolute top-2 left-3 right-3 flex items-center justify-center gap-3 text-white font-mono text-xs">
+                {/* #12292 scout: the objective line used to be `hidden sm:inline`
+                    — a phone player never saw which mission they were on or what
+                    won it. The strip now wraps (mission rides its own centred
+                    row under 640px) and rides --hud-top, which resize() pins
+                    above the letterboxed field on phones. */}
+                <div className="absolute left-3 right-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-white font-mono text-xs" style={{ top: 'var(--hud-top, 0.5rem)' }}>
                     <span ref={setHud('turn')} className="text-amber-200 font-bold">TURN 1</span>
                     <span ref={setHud('phase')} className="border border-amber-300/60 text-amber-200 px-2 py-0.5 rounded bg-black/40">YOUR TURN</span>
-                    <span ref={setHud('mission')} className="hidden sm:inline text-emerald-200/70"></span>
+                    <span ref={setHud('mission')} className="text-emerald-200/70"></span>
                     <span ref={setHud('score')} className="hidden sm:inline text-white/70">SCORE 0</span>
                     <span ref={setHud('squad')} className="hidden lg:inline text-yellow-300/80">▮▮▮▮ vs ▮▮▮▮▮</span>
                 </div>
@@ -674,7 +703,7 @@ export default function HexwardensGame() {
                         ref={endBtnRef}
                         onClick={(e) => { if (apiRef.current.endTurn) apiRef.current.endTurn(); e.currentTarget.blur() }}
                         className="absolute z-50 font-mono text-xs font-bold px-3 py-1.5 rounded border border-amber-300/70 text-amber-200 bg-black/60 pointer-events-auto"
-                        style={{ top: 'calc(6.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}
+                        style={{ top: 'var(--btn-top, calc(6.75rem + var(--sat, 0px)))', right: 'calc(0.75rem + var(--sar, 0px))' }}
                     >
                         END TURN
                     </button>
@@ -688,7 +717,7 @@ export default function HexwardensGame() {
                         ref={setHud('ledgerBtn')}
                         onClick={(e) => { if (apiRef.current.toggleLedger) apiRef.current.toggleLedger(); e.currentTarget.blur() }}
                         className="absolute z-50 font-mono text-xs font-bold px-3 py-1.5 rounded border border-amber-300/70 text-amber-200 bg-black/60 pointer-events-auto"
-                        style={{ top: 'calc(6.75rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px))' }}
+                        style={{ top: 'var(--btn-top, calc(6.75rem + var(--sat, 0px)))', left: 'calc(0.75rem + var(--sal, 0px))' }}
                     >
                         LEDGER
                     </button>
