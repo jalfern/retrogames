@@ -728,6 +728,28 @@ void main(){
         scene.add(mesh)
         return mesh
     })
+    // #12171 gap 2 — the off-screen bearing cue: a gold dart parented to the
+    // camera that points back toward the ACTIVE ring whenever it leaves the
+    // viewport (or sits behind you after a miss — a missed ring stays active
+    // forever, so the dart is the recoverable-course answer). Paint only:
+    // with the ring on screen its gold pulse stays the one cue, and the sim
+    // never sees the dart. The camera rides the scene graph, so dispose's
+    // traverse reaps it like any other mesh.
+    const cueGeo = new THREE.BufferGeometry()
+    cueGeo.setAttribute('position', new THREE.Float32BufferAttribute([
+        0, 1, 0, -0.62, -0.5, 0, 0, -0.18, 0, 0.62, -0.5, 0,
+    ], 3))
+    cueGeo.setIndex([0, 1, 2, 0, 2, 3]) // a dart: tip forward, notched tail
+    const cueMat = new THREE.MeshBasicMaterial({
+        color: 0xffd23f, transparent: true, opacity: 0, fog: false,
+        depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+    })
+    const cue = new THREE.Mesh(cueGeo, cueMat)
+    cue.renderOrder = 999
+    cue.visible = false
+    camera.add(cue)
+    const cueVec = new THREE.Vector3()
+    const cueQ = new THREE.Quaternion()
     const padBands = []
     // thunderpass gates — violet torus rings through the cell, facing along
     // the line (same orientation discipline as the bay rings)
@@ -1224,6 +1246,50 @@ void main(){
             if (active) { m.color.setHex(0xffd23f); m.opacity = 0.85 + 0.15 * Math.sin(t * 7); m.transparent = true }
             else if (doneI && g.phase === 'ring') { m.color.setHex(0x3ddc84); m.opacity = 0.8; m.transparent = true }
             else { m.color.setHex(0xff7a6a); m.opacity = 0.7; m.transparent = true }
+        }
+        // #12171 gap 2 — paint the bearing cue against THIS frame's camera
+        // (position + quaternion are fresh from the chase-cam move above, so
+        // no stale-matrix dance). Camera space runs -Z forward: project the
+        // active ring, hide the dart while the ring is inside the viewport
+        // (the gold pulse answers there), and edge-pin it along the direction
+        // otherwise — behind the camera the projection mirrors through the
+        // vanishing point, so the honest bearing is the flipped lateral.
+        cue.visible = false
+        if (g.phase === 'ring' && g.ringsPassed < g.world.rings.length) {
+            const r = g.world.rings[g.ringsPassed]
+            cueQ.copy(camera.quaternion).invert()
+            cueVec.set(r.x - camera.position.x, r.y - camera.position.y, r.z - camera.position.z).applyQuaternion(cueQ)
+            const tanV = Math.tan((camera.fov * Math.PI) / 360)
+            const D = 12
+            const halfH = tanV * D
+            let dx
+            let dy
+            if (cueVec.z < -0.05) {
+                const ndcX = cueVec.x / -cueVec.z / (tanV * camera.aspect)
+                const ndcY = cueVec.y / -cueVec.z / tanV
+                if (Math.abs(ndcX) <= 1 && Math.abs(ndcY) <= 1) cue.visible = false // on screen: the pulse is the cue
+                else { dx = ndcX * camera.aspect; dy = ndcY } // NDC dir → screen-space dir
+            } else {
+                dx = -cueVec.x // behind: mirrored projection, flipped lateral
+                dy = -cueVec.y
+            }
+            if (!cue.visible) {
+                const len = Math.hypot(dx, dy)
+                if (len > 1e-4) { // dead-axis (ring straight behind) has no honest bearing — stay hidden
+                    dx /= len
+                    dy /= len
+                    const m = 0.82 // park the dart just inside the viewport edge
+                    const s = Math.min(
+                        Math.abs(dx) > 1e-6 ? (m * halfH * camera.aspect) / Math.abs(dx) : Infinity,
+                        Math.abs(dy) > 1e-6 ? (m * halfH) / Math.abs(dy) : Infinity,
+                    )
+                    cue.position.set(dx * s, dy * s, -D)
+                    cue.rotation.z = Math.atan2(dy, dx) - Math.PI / 2 // dart geometry points +Y
+                    cue.scale.setScalar(halfH * 0.24) // reads the same fraction of frame at any fov/res
+                    cue.material.opacity = 0.68 + 0.22 * Math.sin(t * 5.5) // the ring's pulse language, one beat off
+                    cue.visible = true
+                }
+            }
         }
         // thunderpass gates: same active/passed language as the bay rings
         for (let i = 0; i < passMeshes.length; i++) {
