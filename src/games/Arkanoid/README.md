@@ -159,10 +159,17 @@ next ideas".
   clock — zero new state, the replay hash byte-for-byte what it was (#7877) —
   and the carved carriers keep their authored drops; the 1,000-point
   revaluation stays #12086's.
-- **A diving enemy costs a life** (scout, slot d round 2): the cabinet's
-  wall-stage enemies are harmless interference the Vaus crashes through — only
-  DOH's spit is deadly — but here any diver that touches the paddle ends the
-  ball, a death the original never asks for.
+- **SHIPPED (#12190) — a diving enemy costs a life** (scout, slot d round 2;
+  never-dry rung, built on `forge/d-ark-12190`): the interference is harmless
+  now — the Vaus crashes through: a diver no longer vanishes on contact, it
+  keeps diving, exits the floor and re-enters from its gate, and the contact
+  is a one-shot clip tell per dive (the existing noise, edge-triggered and
+  re-armed on the exit). Honest mechanism note: the old "death" never fired —
+  `killBall` is a no-op while a ball is in play, so the contact cost the
+  enemy, not the ball; the crash-through is the fix. The DOH spit arm is
+  untouched (it is inert under the same `killBall` semantics — a separate
+  matter this gap does not claim). `arkcheck` pins the law: touch ends
+  nothing, the enemy persists, one tell per dive.
 - **Three small capsule rules are missing** (scout, slot d round 2): a caught
   ball never auto-releases (the cabinet lets go after a moment), S does not
   stack (the original accumulates slow), and L does not cancel the other
