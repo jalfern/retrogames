@@ -499,13 +499,31 @@ red on main while `bombcheck` stays green. Filed for the QA lane.
     glows through. Gate: `npm run tmdboomcheck` (13 pins, pure Node,
     recording context); the mutant — the static column line back in — reads
     10/3 red.
-  - **OPEN — landscape play lets the overlay pad eat the playfield.** At
-    844×390 the d-pad covers the first wire lane's lower run (canvas x
-    0-~108), PAGE/DO cover the manual rail's COLOR MAP footer and the TYPE
-    pill floats over the module bay's middle. Playable — wires and rules
-    read above the overlay — but a landscape player loses the first wire
-    lane and the color legend to their own thumbs. The overlay pad is the
-    accepted mobile trade; recorded, not built.
+  - **BUILT (#12100 gap 2, forge slot a, 2026-12-28): the landscape pad
+    ghosts instead of eating the bomb.** At 844×390 the d-pad covered the
+    first wire lane's lower run (canvas x 0-~108) and PAGE/DO covered the
+    rail's COLOR MAP footer — a landscape player literally could not see part
+    of the bomb they were defusing. The issue's three fix shapes were
+    shrink/reposition, letterbox, or fade-when-not-touching; the first two
+    were measured and rejected (letterboxing to the dead centre between the
+    landscape side clusters shrinks the canvas to ~454×255, 43% of the area;
+    no reposition clears a 180 px d-pad over a 390 px-tall canvas). So the
+    pad takes the third: `VirtualControls` grows an opt-in `idleGhost` prop
+    (#7239's stick law applied to the whole bar — unset keeps every other
+    game byte-identical). At rest the bar sits at `BAR_GHOST` (0.35, `padSkin`)
+    — the playfield reads straight through — and wakes to full on the first
+    touch inside the bar, re-ghosting `IDLE_GHOST_MS` (1500) after the last
+    release. Opacity-only on the 150 ms glass fade; the root stays
+    pointer-events-none with the clusters opted back in, so the ghosted pad
+    stays tappable and tap-to-start stays honest (the pad only renders at
+    `screen === 'play'`; attract start is a canvas tap). Gate: five pins in
+    `tmdphonecheck`'s landscape leg — the pad-vs-playfield overlap is
+    recorded as real, idle opacity ≤ 0.4, wake > 0.9 on touch, re-ghost ≤
+    0.4 after idle, ghosted clusters still `pointer-events: auto`. Mutant
+    (measured): drop `idleGhost` — 52 pass / 2 fail, the ghost and re-ghost
+    pins red at opacity 1.
+    Still open from the same scout note: the TYPE pill floats over the
+    module bay's middle at landscape (game-side UI, not the pad; unmeasured).
   - Watched-not-filed: the lit-wire halo + filament read (the suites pin it
     and screenshot-scale eyes misread it twice); the empty-slot pull refusal
     (#1917 law, with its on-screen readout); the WATCH solver blitting the

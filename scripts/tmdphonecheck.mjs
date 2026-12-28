@@ -246,6 +246,43 @@ const landBand = (el) => !!el && el.b >= landRects.vh - 80
 ok('landscape: the pair keeps the bottom stack (#12010)', landBand(landRects.type) && landBand(landRects.mic), JSON.stringify({ type: landRects.type, mic: landRects.mic, vh: landRects.vh }))
 ok('landscape: TYPE stacks over MIC (one thumb row)', !!landRects.type && !!landRects.mic && landRects.type.b <= landRects.mic.t, JSON.stringify({ type: landRects.type, mic: landRects.mic }))
 
+// ---- gap 2 (#12100): the landscape pad must not eat the playfield ----------
+// At 844x390 the d-pad sits over the first wire lane's lower run (the panel's
+// left bay) and PAGE/DO over the manual rail's COLOR MAP footer — measured,
+// the bomb is literally half-hidden under the thumbs. The fix is the issue's
+// third shape: the bar GHOSTS to BAR_GHOST (0.35) while idle (#7239's law for
+// the whole bar, not just the stick) so the playfield reads through it, WAKES
+// to full on the first touch, re-ghosts after IDLE_GHOST_MS — and the ghosted
+// pad stays tappable (tap-to-start honesty). These gates pin all of it.
+// Mutant (measured): drop `idleGhost` from TalkMeDown's VirtualControls — the
+// bar rests at opacity 1 over the playfield: the ghost gate and the re-ghost
+// gate both go red (52 pass / 2 fail), the wake gate stays trivially green.
+const PAD_GHOST_MAX = 0.4 // BAR_GHOST is 0.35; slack for the 150ms fade mid-flight
+const gap = await land.evaluate(() => {
+    const c = document.querySelector('canvas')
+    const cr = c.getBoundingClientRect()
+    const sx = cr.width / 640, sy = cr.height / 360
+    const box = (x, y, w, h) => ({ l: cr.left + x * sx, t: cr.top + y * sy, r: cr.left + (x + w) * sx, b: cr.top + (y + h) * sy })
+    const q = (sel) => { const el = document.querySelector(sel); if (!el) return null; const r = el.getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(r.bottom), l: Math.round(r.left), r: Math.round(r.right) } }
+    return {
+        wireLane: box(8, 180, 112, 164),    // panel left bay, lower run (art x 8-120, y 180-344)
+        railFooter: box(416, 260, 216, 84), // rail bottom band, the COLOR MAP footer (art x 416-632, y 260-344)
+        dpad: q('[data-vc="dpad"]'), page: q('[data-key="KeyB"]'), do: q('[data-key="Space"]'),
+        barOpacity: parseFloat(getComputedStyle(document.querySelector('[data-vc="1"]')).opacity),
+    }
+})
+ok('landscape: the pad sits on the wire-lane / rail-footer playfield (the gap is real)',
+    ov(gap.dpad, gap.wireLane) || ov(gap.page, gap.railFooter) || ov(gap.do, gap.railFooter), JSON.stringify(gap))
+ok('landscape: the idle pad GHOSTS so the bomb reads through (#12100)', gap.barOpacity <= PAD_GHOST_MAX, `opacity=${gap.barOpacity}`)
+await land.tap('[data-vc="dpad"]'); await sleep(250)
+const woke = await land.evaluate(() => parseFloat(getComputedStyle(document.querySelector('[data-vc="1"]')).opacity))
+ok('landscape: the pad WAKES to full on touch (#12100)', woke > 0.9, `opacity=${woke}`)
+await sleep(1900)
+const reghost = await land.evaluate(() => parseFloat(getComputedStyle(document.querySelector('[data-vc="1"]')).opacity))
+ok('landscape: the pad re-ghosts after idle (#12100)', reghost <= PAD_GHOST_MAX, `opacity=${reghost}`)
+ok('landscape: the ghosted pad stays tappable (tap-to-start honest)',
+    await land.evaluate(() => getComputedStyle(document.querySelector('[data-vc="dpad"]')).pointerEvents) === 'auto')
+
 // ---- desktop page: X stays exactly the desktop channel ----------------
 const desk = await browser.newPage({ viewport: { width: 900, height: 760 } })
 watch(desk, 'desk')
