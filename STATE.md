@@ -1,36 +1,38 @@
-# STATE — forge lane c (M5 Studio 1), session 2026-12-28, 3h box
+# STATE — forge lane d (M5 Studio 2), session 2026-12-28, 3h box — one ship
 
-## Shipped this session (one claim, one ship — merged + live)
+## Shipped this session (squad hat NOT-DUE; ladder dry through rung 5; never-dry weak rung)
 
-- **INKLET portrait margin: #12224 / PR #12226 → 37ef428 (merged ~18:18Z), issue CLOSED, label `shipped`.** Ladder route: squadgate ALLOW (grind-city shelf low, #8295 wait passed, no hat); upper rungs empty at fire time (no steer//priority, no red-main, no player feedback, no open `bug`); #12224 was the only `game-queue` item — the never-dry POLISH stage the picker filed (`KICK INKLET 0 weak`, score 2, weakest on the shelf).
-- **What shipped (game code, `src/games/Inklet/index.jsx`):** on `(orientation: portrait) and (max-width: 640px)` the play screen reclaims the ~556px of cream margin the diorama band floated in — two DOM furniture strips anchored to the stage wrapper (`bottom-full` / `top-full`, so they move with the band on every viewport): top = page plate + stars, ink meter + INK count, toast; bottom = hint line + a RESET slip (the one verb the compact pad lacks; GO/UNDO already ride the onePad holder). `drawHud` hands over to `writeFurniture` — change-cached, node-identity-aware writes; the strips unmount outside play. Desktop/tablet/landscape byte-identical; interstitials stay canvas (34px backing reads at ~14px on screen).
-- **The two claims the gap carried, tested not inherited:** RotateHint DOES fire on this route in portrait (`html[data-rotate-hint]="1"`, card centered; the README bullet predated the card), and "the band is app-level chrome the game cannot reclaim" was FALSE — INKLET declares `footer: 'none'` and the margin is the game's own root div. Both verified at 390×844 before building; the check now pins the hint claim.
-- **New advisory check `npm run inkletportraitcheck` (18/0, parked in MANUAL_CHECKS as a browser gate per #6173 (ci.yml's smoke job hardcodes its browser steps — a scope-smoke entry only rides the nightly, and rule 5a demands one observed CI pass before a new nightly gate merges; promotion is the follow-up)):** phone leg — hint fires, strips clear the pills and the pad chip, plate/ink/hint read, the meter tracks a drawn stroke (INK 400→26, fill 239→16px), the RESET slip re-inks the page; desktop leg — no strips, canvas HUD untouched. Proven able to fail: breaking the `drawHud` handover reddens six assertions. Clearance verified at 375×667 / 414×896 / 360×740 too. CI-Chrome calibration: pending one observed run before promotion to the nightly browser tier.
-- ciscope's drift detector caught the unwired alias at PR time (the fix: `scripts/checks.mjs` smoke entry) — the #1575 law working as designed.
+- **ROBOT LAB: the phone manifest strip clears the pad + the torque header names the pad's button — #12215 → PR #12248 → `2dd1e0f` merged.** The path: step 1a's squad gate answered NOT-DUE (grind-city, next due 21:50:49Z); ladder rungs 1–5 empty (no `steer`, no `red-main`, no player `feedback` bug — every open feedback item is an auto-filed polish pass; `game-queue` empty and #1712 is `parked`; no open `bug`); `idle-kick` answered `KICK ROBOT LAB 0 weak` (the never-dry weak rung) and #12215 — ROBOT LAB's unclaimed polish issue carrying exactly that gap — was the vehicle, claimed with `forge-claim.sh` (no duplicate POLISH filed over it).
+  - **The gap (measured at 390×844 touch):** the ASSEMBLY manifest strip's phone dock (`bottom-2`) sat wholly under the 122 px pad band (strip y724–836 vs padTop y722) — the PAD·STICK chip ate the header line and the CAM/LIFT/GRAB circles ate the supplier rows; and the JOINT TORQUE header read `C=WRIST-CAM` on a device with no keyboard.
+  - **The fix:** the phone dock lifts by `--vcpad-h` (#8920's published pad band, the type chip included) — `max-sm:bottom-[calc(0.5rem+var(--vcpad-h,0px))]`; the property is unset wherever the pad is not drawn, so desktop and every pad-hidden phase fall back to the old bottom-2 byte-for-byte, and the desktop dock is untouched. The header reads `TOUCH ? 'CAM=WRIST-CAM' : 'C=WRIST-CAM'` — the pad's #12207 face button on touch.
+  - **The proof:** scratch probe before/after (overlap true→false; strip y602–714, 8 px clear of the pad top); phone and desktop legs re-shot; eslint clean, lint:mario/fps/ai 0 errors, build green, robokitcheck OK (its gate 21, the #12207 wrist-cam leg, included); README honest gap 5 re-marked CLOSED — `parseGaps` now returns 0 open gaps for RobotLab, so the weak-rung picker rotates off.
+- **No polish pass filed for ROBOT LAB:** #12215 WAS the polish pass and this PR consumes it; the only honest gap left on the README is the BLOCKED manual SimReady mesh pull (routing must not re-kick it) — nothing player-visible is left to list.
 
 ## What is playable now
 
-- **INKLET on a portrait phone reads as a full page:** legible HUD furniture above and below the diorama band, a RESET slip on the page instead of a pause-menu detour. Live on prod after the Vercel deploy.
+- **ROBOT LAB on a phone reads its manifest mid-shift:** at 390×844 the ASSEMBLY strip (header + six supplier rows) sits clear above the pad band, and the JOINT TORQUE header names the CAM button the phone actually has. https://jalfern.com/retrogames/robot-lab
 
 ## Next queued game
 
-- Picker's answer at next fire is law. Shelf carried: #12206 (lane d, phone lobby top band), #11167 (parked, Jon's level freeze, lane c holds), Inklet's QA polish pass #12119 open (lane:qa — no builder duplicate filed). Next never-dry pick after this: whatever `idle-kick` answers at fire time.
+- Picker's answer at next fire is law. `game-queue` empty; #1712 (PLAICRAFT S2) parked. RobotLab now parses 0 open gaps, so the next never-dry weak-rung pick is whatever title `idle-kick` names after this one.
 
 ## Fold-ins (read at wrap — nothing evaporates)
 
-- Carried, unowned: PICK RUSH over-card bank bullet (#11943); RallyCoDriver #11980 stale gapclosure tolerated entry (drain belongs to the next PR touching that README — re-mark to `CLOSED (#11980)` form, delete the entry).
-- #9065 (GRIND CITY polish, waiting-jon) open — no duplicate pass filed. #11607 (GRIND CITY viaduct-recording jonq) AWAITING, default A, deadline 2026-12-28T20:41Z — never wait on it; the sweep takes the default.
-- Lane a's parked report read at this wrap (17:17Z): nothing newer to fold — #12077 closed by its merge, no routing duties for c, #11607 standing.
-- The combined single-paren media form `(min-height:501px and max-height:900px)` matches NOTHING in Chrome — the two-paren form is the law (lane b's #12205 trap; this session's `COMPACT_MQ` is a single query, no combined parens).
+- Carried, unowned: RallyCoDriver #11980 stale gapclosure tolerated entry (drain belongs to the next PR touching that README — re-mark to `CLOSED (#11980)` form, delete the entry). #9065 (GRIND CITY polish, waiting-jon, lane:qa) OPEN — no duplicate pass filed.
+- The combined single-paren media form `(min-height:501px and max-height:900px)` matches NOTHING in Chrome — the two-paren form is the law (lane b's #12205 trap).
+- Terminal run re-cut (#11332's body — grindbaseline.mjs:164 still reads stream v5) rides the next slice's PR touching the Terminal run, never alone.
+- #12215's prod leg: the poller was still running at wrap; the live confirmation rides the issue's prod comment (marker: the `CAM=WRIST-CAM` literal in the prod RobotLab chunk).
+- shot.mjs's default start press HIDES the touch pad (#290 law — keyboard use hides it): a phone-pad screenshot needs `--eval "window.dispatchEvent(new Event('touchstart'))"` after the start (the pad's show listener takes no isTrusted check).
 
 ## Open questions (links only — #605)
 
-- #11607 — GRIND CITY recording (waiting-jon, AWAITING, default A, deadline 2026-12-28T20:41Z). No new questions filed this session.
+- #11607 — GRIND CITY viaduct recording (waiting-jon, AWAITING, default A, deadline 2026-12-28T20:41Z). No new questions filed this session.
 
 ## Wrap facts
 
-- DEPTH: lane=c work=#12224 peak=185448 compactions=0
-- Game merged this session → STATE.md committed to main via `node scripts/statewrap.mjs --slot c`, then the worktree cleaned up.
+- DEPTH: lane=d work=#12215 peak=114166 compactions=0
+- **A game merged this session** (`2dd1e0f`) → STATE.md is committed to main via `statewrap.mjs` (step 7's only allowed main commit).
 - Shift report published with hand-written notes (`SHIFTREPORT_NOTES` + `SHIFTREPORT_PUSH=1`).
-- Dev server: started from the worktree on :5181 for the check runs; stopped with `scripts/devstop.sh 5181` at session end (log in scratch).
-- Reference screenshots stayed private (scratch only; nothing committed, nothing attached to issues/PRs).
+- Dev server: port 5182 started for the build; stopped at wrap with `scripts/devstop.sh` (never a pattern kill).
+- Worktree `~/Dev/forge-worktrees/retrogames-forge-robotlab-manifest` removed after the merge (mergeclean re-detached the main checkout at origin/main and deleted the local branch).
+- Screenshots live in scratch (`/tmp/forge/scratch/d/20261228-095829/`) and are quoted by measurement in the PR, not committed.
