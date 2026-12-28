@@ -17,7 +17,9 @@ takeoff throws OVER.
   orange), so the rider silhouette and the pop row carry every contrast.
 - **The one thing that gets real care:** the trick poses — spin, grab and flip
   frames read at chase-cam distance, and the landing spray is sized by impact
-  (#791 slice 11). The board compresses into the deck on touchdown.
+  (#791 slice 11). The board compresses into the deck on touchdown. Every deck
+  carries a dark edge rim so the board reads as a line under the boots against
+  the white snow, and the hero trails a scarf that settles at rest (#12191).
 - **Must not look like:** GRIND CITY's grey city apron and TIDAL RUSH's water
   glass; SSX differs by white-slope contrast, the vector HUD band and the
   pop-row typography.
