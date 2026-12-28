@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import PauseOverlay from '../../components/PauseOverlay.jsx'
 import VirtualControls from '../../components/VirtualControls.jsx'
+import { setPadVerbs, clearPadVerbs } from '../../components/padVerbs'
 import Lobby from '../../components/Lobby.jsx'
 import { GAMES } from '../../config/games.js'
 import {
@@ -1882,6 +1883,18 @@ export default function BombDefuseGame() {
                     // #1812 item 7: the active-seat ask law, recomputed pure
                     // each frame — which seats still owe the step an answer.
                     hud.ask = E.seatAsk(gs)
+                    // #12080 item 3: the pad face says the situation's verb
+                    // (#8296): the canvas lesson already teaches "YOU PIN THE
+                    // BAR — B KEY / HOLD PAD", so at the holder's moment the B
+                    // face wears PIN; everywhere else the registry at-rest word
+                    // shows. The store dedupes, so a per-frame call is a
+                    // no-op until the situation changes. The pad is THIS
+                    // browser's hand: seat 0 solo/local (S1 drives seat 0),
+                    // online the seat this box drives (host 0, guest 1 —
+                    // net.js mySeat, the seat assemble() feeds our stream to).
+                    const vstep = E.curStep(gs)
+                    const padSeat = net.active && net.sync ? net.sync.mySeat : 0
+                    setPadVerbs(vstep && vstep.kind === E.VENT && vstep.holder === padSeat ? { b: 'PIN' } : null)
                     drawBombView(g, gs, now, {
                         paused: pausedRef.current,
                         // the seat is still the partner's during an in-flight
@@ -2362,6 +2375,7 @@ export default function BombDefuseGame() {
             window.removeEventListener('keydown', onKeyDown)
             window.removeEventListener('keyup', onKeyUp)
             window.removeEventListener('pointerdown', onPointer)
+            clearPadVerbs() // #12080 item 3: the pad faces fall back to the registry
             if (voice.listen) voice.listen.stop()
             if (isRecording()) endRun()
             if (net.lobby) net.lobby.close() // #1819: don't leave the relay socket open

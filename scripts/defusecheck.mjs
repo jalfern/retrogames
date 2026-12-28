@@ -1345,6 +1345,17 @@ console.log('\n— #12080 polish pass gates —')
         'both over-cards carry the TOP line')
     const band = jsx.slice(jsx.indexOf('BOTH HANDS ON THE WIRE'), jsx.indexOf('BOTH HANDS ON THE WIRE') + 450)
     ok(band.includes('topRef.current > 0'), 'the attract title band carries the record once one exists')
+    // #12080 item 3: the pad face wears the situation's verb (#8296) — PIN at
+    // the holder's VENT moment, the registry HOLD everywhere else, and the
+    // holder is THIS browser's seat (0 solo/local; mySeat online — a guest
+    // drives seat 1, so its pad must say PIN at a seat-1 vent too).
+    ok(jsx.includes("import { setPadVerbs, clearPadVerbs } from '../../components/padVerbs'"),
+        'the pad verb store is imported (#8296)')
+    ok(jsx.includes("setPadVerbs(vstep && vstep.kind === E.VENT && vstep.holder === padSeat ? { b: 'PIN' } : null)"),
+        'the B face wears PIN at the holder\'s VENT moment, registry HOLD everywhere else')
+    ok(jsx.includes('const padSeat = net.active && net.sync ? net.sync.mySeat : 0'),
+        'the holder is this browser\'s seat — mySeat online (host 0, guest 1), seat 0 solo')
+    ok(jsx.includes('clearPadVerbs() // #12080 item 3'), 'leaving the game falls the pad faces back to the registry')
 }
 
 console.log(`\ndefusecheck: ${pass}/${pass + fail} gates`)
