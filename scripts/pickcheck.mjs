@@ -1346,14 +1346,22 @@ section('BRAG — best-moment reel (#2764)')
     // verb-pinning lineage: #10371/#11418/#11738). The declaration is pinned
     // from the registry source so the face can never drift back to FIRE
     // silently; the Chrome leg reads the painted face at phone size.
+    //
+    // #12067 (PR #12095) swept the family mid-flight: buttons[0] is the B
+    // slot (padButton) and A->Space is the reserved plumbing (vpadcheck:
+    // `A (0) -> Space`), so the A verb belongs in aLabel and NEVER in
+    // buttons — parking GRAB/Space in the B slot painted FIRE over the A
+    // face while the B face wore the game's A verb. FACE-CODE below guards
+    // the swept shape: the only declared button is the B verb, and no
+    // declared button dispatches the reserved A key.
     const reg = readFileSync(new URL('../src/config/games.js', import.meta.url), 'utf8')
     const start = reg.indexOf("path: '/pick-rush'")
     const next = reg.indexOf("path: '", start + 10)
     const entry = reg.slice(start, next === -1 ? undefined : next)
     ok(start !== -1 && entry.includes("aLabel: 'GRAB'"),
         "FACE-VERB: the PICK RUSH registry pad declares aLabel GRAB — the A face says the game's own verb, not faceLayout's FIRE default (#11970)")
-    ok(entry.includes("{ label: 'GRAB', code: 'Space' }"),
-        'FACE-CODE: the GRAB verb rides the A-face code (Space) — the face label and the dispatched key are one law')
+    ok(entry.includes("{ label: 'DROP', code: 'KeyB' }") && !entry.includes("code: 'Space'"),
+        'FACE-CODE: the A verb stays out of the B slot — aLabel owns GRAB, the B slot keeps DROP/KeyB, and no declared button dispatches the reserved A key (#12067 shape, #11970 pin)')
 }
 
 // ---------------------------------------------------------------- Chrome
