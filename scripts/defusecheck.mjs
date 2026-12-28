@@ -1313,7 +1313,11 @@ console.log('\n— attract marquee camera (#1812 item 8) —')
 console.log('\n— #12033 scout round 1 gates —')
 {
     const jsx = readFileSync(join(here, '../src/games/BombDefuse/index.jsx'), 'utf8')
-    const over = jsx.slice(jsx.indexOf('ALL BOMBS DEFUSED'), jsx.indexOf('ALL BOMBS DEFUSED') + 700)
+    // the anchor is drawOver's own fillText call: since gap-0 slice 3 the
+    // phrase also rides the relay strip, and a bare indexOf would slice the
+    // wrong block.
+    const overAt = jsx.indexOf("g.fillText('ALL BOMBS DEFUSED', 320, 114)")
+    const over = jsx.slice(overAt, overAt + 700)
     ok(over.includes("gs.strikes === 0 ? 'CLEAN RUN  ·  NO STRIKES'") && over.includes('RUN CLEARED  ·  STRIKES ${gs.strikes}'),
         'the win card only says CLEAN RUN on a strike-free run — strikes get the ledger')
     ok(jsx.includes("matchMedia('(pointer: coarse)')") && jsx.includes('TAP SOLO TO START') && jsx.includes('CO-OP NEEDS TWO KEYBOARDS'),
@@ -1362,8 +1366,8 @@ console.log('\n— #12080 polish pass gates —')
     // facts the 7-8px plate type cannot carry at 3-4 screen px.
     ok(jsx.includes("(orientation: portrait) and (pointer: coarse)"),
         'the relay mounts on a phone in portrait — landscape and desktop keep the bare face')
-    ok(jsx.includes('relayOn && uiScreen === \'play\' && !paused'),
-        'the relay rides the play screen only — never paused, never the menus')
+    ok(jsx.includes('relayOn && (uiScreen === \'play\' || uiScreen === \'over\') && !paused'),
+        'the relay rides the play AND result screens — never paused, never the menus')
     const strip = jsx.slice(jsx.indexOf('function RelayStrip'), jsx.indexOf('export default function BombDefuseGame'))
     ok(strip.length > 400 && strip.includes('pointer-events-none') && !strip.includes('getContext'),
         'the relay is pointer-transparent and never touches a canvas — pure chrome in the dead space')
@@ -1379,6 +1383,17 @@ console.log('\n— #12080 polish pass gates —')
         'the panel block paints all four rows with the face\'s own `· YOU` tag law')
     ok(strip.includes("snap.panel ? (") && strip.includes('snap.coach.card') && strip.indexOf('snap.panel ? (') < strip.indexOf('snap.coach.card'),
         'the panel REPLACES the coach card while it is up — one lesson block, never two stacked')
+    // #12080 gap-0 slice 3: the RESULT CARD rides the relay too — the card
+    // that closes a run was the one screen a phone player could not read:
+    // facts() answered null on gs.done and the strip unmounted with it.
+    ok(strip.includes('if (gs.done)') && strip.includes('E.tallyFrame(values, performance.now() - overAtRef.current)'),
+        'the relay answers the result card — the tally rolls on the face\'s own clock, never a second one')
+    ok(strip.includes('ALL BOMBS DEFUSED') && strip.includes('THE CLOCK WON ON BOMB') && strip.includes('TRY AGAIN — ANY KEY') && strip.includes('WAITING FOR THE HOST…'),
+        'the relay carries the card\'s own words — both endings, the retry line, the guest\'s wait')
+    ok(strip.includes('NEW CABINET RECORD') && strip.includes("TOP ${String(snap.top).padStart(5, '0')}"),
+        'the record line is the face\'s law — NEW CABINET RECORD or TOP, from topRef/newRecRef')
+    ok(jsx.includes('topRef={topRef} newRecRef={newRecRef} overAtRef={overAtRef}'),
+        'the strip reads the record and tally-clock refs as props — the face owns them')
     ok(jsx.includes('hud.youSeat = youSeat'), 'the loop stashes its own youSeat verdict on the hud for the relay to read')
     // the finished-run guards the drive's zero-error check caught: a win
     // leaves gs.bomb === BOMBS, so curStep must never run unguarded on it.
