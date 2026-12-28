@@ -58,6 +58,32 @@ for (const seed of SEEDS) {
     ok(`seed ${seed}: hills eat the fog`, crestEaten > 0, `${crestEaten} samples`)
 }
 {
+    // the start-line law (#11980): the line sits at the MIDPOINT of the longest
+    // straight between consecutive corners, so no stage opens on a corner's
+    // heels and the co-driver's first note never fires from the start line.
+    // Pre-fix LAKE opened 35 units past the line on a sev-2 corner — the first
+    // call fired on tick 0 and the pace the notes teach was the pace you crash
+    // at, learned all at once. The law is the half-gap pin (the line cannot be
+    // nearer to a corner than half the longest gap, ± one sample of rounding);
+    // START_CLEAR is the curated shelf's straight promise (measured minimum at
+    // the fix: 505 road units).
+    const START_CLEAR = 400
+    for (const seed of SEEDS) {
+        const st = makeStage(seed)
+        const cs = st.corners.map((c) => c.s).sort((a, b) => a - b)
+        let gapBest = 0
+        for (let i = 0; i < cs.length; i++) {
+            const b = i + 1 < cs.length ? cs[i + 1] : cs[0] + st.L
+            gapBest = Math.max(gapBest, b - cs[i])
+        }
+        ok(`seed ${seed}: the start line sits mid-straight — first note >= half the longest gap`,
+            cs[0] >= gapBest / 2 - st.ds - 1e-9 && cs[0] >= START_CLEAR,
+            `first=${cs[0].toFixed(0)} halfGap=${(gapBest / 2).toFixed(0)}`)
+        ok(`seed ${seed}: the co-driver is silent at GO — the first call never fires from the line`,
+            decideCoCall(createSim(seed, 2)) === null)
+    }
+}
+{
     // curvature is the source of the notes: a sev-3 corner is sharper than sev-1
     const st = makeStage(7)
     const by = (sev) => st.corners.filter((c) => c.sev === sev).map((c) => Math.abs(kappaAt(st, c.s)))

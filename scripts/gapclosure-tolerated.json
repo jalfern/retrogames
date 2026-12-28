@@ -3,10 +3,5 @@
     "readme": "src/games/EraHop/README.md",
     "issue": 7476,
     "reason": "three inline 'STRUCK/shipped … (#7476 item N)' bullets match no closure law (2026-12-21 sweep); re-mark to ~~ form drains all three."
-  },
-  {
-    "readme": "src/games/RallyCoDriver/README.md",
-    "issue": 11980,
-    "reason": "the round-3 landscape bullet opens its paren with a unit word, not the hash — 'CLOSED (round 3, #11980)' matches no parseGaps decline law (#9710 sweep; surfaced by #11970's static on the merge ref, 2026-12-28 — e752c21 wrote it without facing the core-gated check). The writer drains it: re-mark to the CLOSED (#11980) form in the next PR touching this README, then delete this entry."
   }
 ]
