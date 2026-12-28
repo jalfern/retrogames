@@ -297,6 +297,12 @@ npm run tmdlinkcheck -- --mutate          # 4 red — the walkaway law
 npm run tmdlinkcheck -- --mutate-reseat  # 2 red — the shared players flip
 npm run tmdlinkcheck -- --mutate-freeze  # 2 red — role inversion on host loss
 npm run tmdlinkcheck -- --mutate-phone   # 1 red — the #1888 wide-bay swap undone
+npm run tmdvoicecheck   # 4 gates (#12071 event→voice contract), pure Node:
+                        # every {k:...} the title pushes has an audio.js voice
+                        # (the DD billy_die class — a silent event is a rumble
+                        # with no sound), no dynamic k: keys, every direct sfx.X
+                        # call names a real key, table size floor. Can-fail
+                        # proven by hand (delete safe() → law 1 red).
 npm run tmdlinkdrive   # 24 gates (#1880 + #1888), TWO REAL BROWSERS over a
                        # local relay (dev server needed, DRIVE_RELAY_PORT || 8792):
                        # room+QR, phone joins by code (relay roster), SPACE

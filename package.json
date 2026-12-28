@@ -156,6 +156,7 @@
     "bombdrive": "node scripts/bombdrive.mjs",
     "stompdrive": "node scripts/stompdrive.mjs",
     "tmdphonecheck": "node scripts/tmdphonecheck.mjs",
+    "tmdvoicecheck": "node scripts/tmdvoicecheck.mjs",
     "sosplay": "node scripts/sosplay.mjs",
     "rallycheck": "node scripts/rallycheck.mjs",
     "rallylinkcheck": "node scripts/rallylinkcheck.mjs",
