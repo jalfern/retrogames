@@ -377,9 +377,9 @@
     ]
   },
   "BoulderDash": {
-    "last": "2026-12-20T20:39:14Z",
-    "found": 5,
-    "note": "scout (SCOUT BOULDER DASH, #9433, #7294 rotation, slot c): played as a player — attract + demo cave, a hand-driven desktop dig run on real keys (spawn pocket, L-tunnel to the gem row, exit pocket, probe at 6 moves, 0 pageerrors), and phone legs 390x844 + 844x390 on trusted CDP touch (tap-to-start, canvas taps step one cell, floating-stick drag steers; 2 gems collected portrait, 0 pageerrors). FOUND 5: (1) the cave never hunts — the original Boulder Man absent, BUILT same session (wake/chase/crush/contact laws + CFG switches + prove-red); (2) Volman/Milo bounce-killers absent; (3) FIRST CUT dormant — cave 1 carries no boulder; (4) phone-portrait HUD collides at 390 px (score under the PAUSE chip); (5) phone-portrait letterbox dead space (~300 px, ~10 px cells, taps outside the band inert). dashplay (49-check) exceeded the box at ~28 min browser time under a load-23 machine and was stopped by this slot mid-run; the Node gates (dashcheck 270/270 baseline) plus the hand-driven legs carry the desktop proof."
+    "last": "2026-12-28T22:45:00Z",
+    "found": 2,
+    "note": "scout (SCOUT BOULDER DASH #12290, #7294 rotation, slot b): played as a player — attract + a hand-driven desktop descent on real keys (quota 5/5 in 9 presses, exit, CAVE CLEARED ledger 3962 pts, crush-death ledger, 0 pageerrors), a 10-cave rest tour via the contract reset, and a phone leg 390x844 (tap-to-start, pad chip + FIRE visible, band taps). FOUND 2: (1) the descent ended at cave 1 — caves 2-10 and EVERY CAVE CRACKED were attract-demo-only (a fresh run always loaded FIRST CUT); BUILT same session (win advances the same run, score carries via the freshScore law, ledger records deepest cave + total gems, board row truncates); (2) no music bed on an sfx-only title where 30 titles carry one (found, not built — one ship)."
   },
   "MissileCommand": {
     "last": "2026-12-21T13:30:00Z",
