@@ -602,4 +602,22 @@ console.log(failures === 0 ? 'robokitcheck: OK' : `robokitcheck: ${failures} FAI
     check('legibility #7237: mission clock + score + checklist + goal cue wired', problems.length === 0, problems.join('; '))
 }
 
+// 21. Wrist-cam phone toggle (#12207, README gap 4): the pad carries a CAM
+//     face button on the code the game already hears (KeyC) — a phone has no
+//     keyboard — and the registry legend names it, so the pause card (which
+//     reads `controls`; the game registers no `touchControls`) is truthful
+//     about the inset. Source tripwires — invisible work is undone work.
+{
+    const problems = []
+    const game = readFileSync(join(ROOT, 'src', 'games', 'RobotLab', 'index.jsx'), 'utf8')
+    if (!/ev\.code === 'KeyC'/.test(game)) problems.push('the KeyC toggle handler is gone — CAM would dispatch into nothing')
+    if (!/thirdAction=\{\{[^}]*code:\s*'KeyC'/.test(game)) problems.push('no CAM thirdAction on KeyC — a phone has no way to hide the wrist-cam inset')
+    const reg = readFileSync(join(ROOT, 'src', 'config', 'games.js'), 'utf8')
+    const at = reg.indexOf("path: '/robot-lab'")
+    const entry = at >= 0 ? reg.slice(at, reg.indexOf('path:', at + 10)) : ''
+    if (!entry) problems.push('robot-lab registry entry not found')
+    else if (!/controls:\s*\[[^\]]*C \/ CAM/.test(entry)) problems.push('registry controls do not name the C / CAM toggle')
+    check('wrist-cam phone toggle (#12207): CAM pad button + legend row ship', problems.length === 0, problems.join('; '))
+}
+
 process.exit(failures === 0 ? 0 : 1)
