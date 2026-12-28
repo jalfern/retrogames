@@ -147,9 +147,17 @@ npm run inkletcheck        # boots, rules, winnable (real sim), SLACK (budget-1 
   a RESET slip, the one verb the compact pad lacks) carry the HUD at legible
   DOM sizes while the canvas HUD — 12–19px backing type landing at ~5–8px on
   a 390px screen — hands over. Desktop, tablet and landscape unchanged.
-- The in-stage hint line teaches keys on a phone that has none ("UNDO Z ·
+- ~~The in-stage hint line teaches keys on a phone that has none ("UNDO Z ·
   RESET R · GO A"), and RESET only draws on the full pad — the compact phone
-  pad's only reset is pause → START FROM BEGINNING, a detour, not a button.
+  pad's only reset is pause → START FROM BEGINNING, a detour, not a button.~~
+  FIXED (#12260): the canvas legend is device-aware — under
+  `(pointer: coarse)` it reads the pad's verbs (`UNDO · RESET · GO`), a fine
+  pointer keeps the keys — and the pointer pad grows a RESET face beside the
+  actzone (`thirdAction`, the same `KeyR` the R key fires; the full pad's □
+  slot stays its home, VirtualControls suppresses the face under the diamond).
+  The same fix caps the stage height (`min(100%, 100dvh * 1.6)`): the
+  width-only cap pushed a 528px-tall 8/5 canvas past a landscape phone's
+  390px viewport and cropped the WHOLE canvas HUD, hint and ink meter with it.
 - ~~No level editor and no user levels: the seven dioramas are hand-built and
   the solver's recipes are the proof, not a generated content pipeline.~~
   #9798: MY SKETCHES — draw your own diorama with four nibs, place the
