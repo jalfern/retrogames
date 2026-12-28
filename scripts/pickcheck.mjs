@@ -2293,6 +2293,24 @@ if (!NODE_ONLY) {
         }))
         rep.check('FACE-LIVE: the phone pad A face reads GRAB — the game verb, not FIRE',
             faces.mode === 'play' && faces.texts.length > 0 && faces.texts.every((t) => t === 'GRAB'), JSON.stringify(faces))
+
+        // #12196 gap 0 (scout round 1, #11943): the landscape leg. Phone
+        // landscape cropped the top of the stage off-screen — the
+        // SHIFT/quota/fuses header paints INSIDE the canvas, and the width-only
+        // cap made the stage 476 px tall inside a 390 px shell (y≈−43). The
+        // TidyBot/GravelYard --shell-h cap scales the stage to the shell
+        // height: the whole canvas must fit, and portrait must keep its
+        // full-width band (the cap never binds there).
+        await phone.setViewportSize({ width: 844, height: 390 })
+        await phone.waitForTimeout(400)
+        const capLand = await phone.locator('canvas[data-pickrush-stage]').boundingBox()
+        rep.check('STAGE-FIT: phone landscape keeps the whole stage on screen (header not cropped)',
+            !!capLand && capLand.y >= 0 && capLand.y + capLand.height <= 391, JSON.stringify(capLand))
+        await phone.setViewportSize({ width: 390, height: 844 })
+        await phone.waitForTimeout(400)
+        const capPort = await phone.locator('canvas[data-pickrush-stage]').boundingBox()
+        rep.check('STAGE-FIT: portrait keeps the full-width band (the cap never binds)',
+            !!capPort && Math.abs(capPort.width - 390) < 1 && capPort.y > 0, JSON.stringify(capPort))
         await phone.close()
 
         rep.check('ZERO page errors', pageErrors === 0, String(pageErrors))
