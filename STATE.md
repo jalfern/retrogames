@@ -1,66 +1,59 @@
-# STATE — forge lane e (M5 Studio 3), session 2026-12-28, 3h box (kicked ~09:19Z)
+# STATE — forge lane a (M3 Studio 1), session 2026-12-28, 3h box (kicked ~09:07Z)
 
 ## Shipped this session (one claim, one ship)
-- **ARKANOID #12161 — the grip tightens inside a round → PR #12165 → `269e57a`, LIVE.**
-  The 1986 cabinet's tension rule is back. `speedOf()` was `baseSpeed + speedStep * round`
-  (constant all round) and `clampSpeed()` only ever *shrank* a ball — a long round felt
-  identical to its first thirty seconds. Now: every 4 bricks chewed (+0.055) and every
-  back-wall kiss (+0.05, six max) steps the ball up, both capped (`maxRamp` 0.62 over the
-  round's base, `maxSpeed` 3.6 absolute); each stage launches at its authored `speedBias`
-  tempo (rounds.js: R1 baseline 0, R2 +0.16, R3 −0.10, R4 +0.22, R5 −0.12, R6 +0.18,
-  DOH +0.26); the **velocity lock** makes |v| answer `speedOf()` every tick, so the ramp is
-  real mid-flight and the SLOW window ends on time (before, a ramp only reached the ball at
-  its next reflection). `chewed`/`bumps` ride `stateHash` and persist across deaths within a
-  round (the wall stays as carved, the grip with it). A `ramp` event — rising sweep + a ring
-  on the live ball — fires ONLY when a step truly tightened the speed; a capped step is
-  silent, so the cue never lies.
-- **Why-weakest:** `idle-kick` answered `KICK ARKANOID 0 weak` (~09:30Z). Index 0 was a
-  shipped phantom (#12047's laser receipt written outside the decline vocabulary — #12155/
-  #961 lineage); this PR reconciled that bullet to `SHIPPED (#12047)` and shipped gap 2, the
-  oldest real unowned gap. Picker after: ARKANOID 7 → 5 routable gaps, rotation moved on.
-- **Proof re-ran, not re-pinned:** the feedback-driven pilot WINS every seed with ZERO
-  deaths at the ramped speeds. arkanoidcheck 76 → **89/0** (13 ramp pins: baseline tempo,
-  exact monotonic tiers, kiss bump, death-keeps-ramp, both caps hold, capped-chew silent,
-  authored faster AND slower stage table, hot-stage launch rides the bias); `--mutate`
-  **103/0 — all 14 mutants die**, including the two new ones (`the ball never ramps`
-  ramp→0, `the back wall never bumps`). arkanoidplay **18/18** in real Chrome — the ramp
-  leg proves it live: `speed 2.15 → 2.26, |v| 2.150 → 2.260` through the real game loop,
-  zero page errors, drawn ball matches the sim. contractcheck **1193/1193** (state/probe
-  fields additive, #7877 shape), build green, lint gates exit 0.
-- **Live-verified:** production bundle carries the change — `Arkanoid-BxuBxnS5.js` on
-  jalfern.com contains `chewTierEvery`/`maxRamp`/`speedBias`. #12161 closed COMPLETED,
-  labels `shipped`. No new ARKANOID polish pass filed — #12086 (QA) already owns the
-  remaining score-economy gap.
+- **BOMB DEFUSE #12080 gap-0 slice 2 — the phone relay carries the first-vent teach
+  panel → PR #12163 → `fb37d5e`, LIVE (Vercel success).** On a phone the lesson was a
+  7-9px plate-type band on the letterboxed 640x360 face. Now, while `E.ventPanel` is
+  up, the RelayStrip block under the canvas carries its exact rows — holder amber,
+  worker green, subs chrome, dismissal line verbatim — at phone size, REPLACING the
+  coach card (one lesson block, never two; #1812 item 1: the panel is the superset).
+  The `· YOU` seat tag is not a second law: the loop stashes `hud.youSeat` each frame,
+  the relay reads it via `facts()`, and `ptag()` tags seat-name rows only, mirroring
+  `drawVentPanel` exactly; solo rows (YOU / CPU PARTNER) never carry the suffix.
+- **Two pre-existing over-screen throws fixed** (the slice's own zero-error check caught
+  them; both were red on main before this PR): a win leaves `gs.bomb === BOMBS`, so the
+  loop's pad-verb `E.curStep` and DebugKit `getState` read `steps` of undefined every
+  frame on the over screen. Both now answer a finished run instead of throwing.
+- **defusedrive's stale panel check fixed + a phone leg added:** it asserted the co-op
+  `P${holder+1} PINS THE BAR` format against a solo run — wrong since #12033. It now
+  asserts the solo law (`YOU PIN THE BAR` / `CPU PARTNER PINS THE BAR`, correct subs per
+  holder). The new 390x844 touch leg proves the strip mounts under the face,
+  pointer-transparent, 300-390px wide, carrying the panel's verbatim rows holder-aware,
+  with the coach card not stacked under it. The #1147 rotate card is answered by a bare
+  touchscreen tap — any pointerdown answers it (#8732), the dismiss button is answered
+  out from under itself by design — then a trusted ShiftLeft hides the pad the tap
+  re-showed (#290); ShiftLeft is unmapped in S1 and the panel is not yet up, so no
+  lesson input is spent. Proof shot `/tmp/forge/bd-relay-panel.png`.
+- **Why-weakest:** `idle-kick` answered `KICK BOMB DEFUSE 0 weak` (~09:10Z); the lane
+  claimed the unheld `lane:qa` #12080 instead of filing a new POLISH (#5094: forge
+  lanes take any kind of work; #12080 owns its gaps).
+- **Proof:** defusecheck 394 → **396/396** (6 new pins: relay rows + youSeat in facts,
+  all four rows painted with the face tag law, panel-before-coach ordering, loop stash,
+  both done-guards); defusedrive **49/49** incl. zero page errors across the drive;
+  lint:mario/fps/ai 0 errors; `npm run build` clean; production bundle verified LIVE.
 
 ## What is playable now
-- **ARKANOID:** https://jalfern.com/retrogames/arkanoid — chew the wall or kiss the back
-  wall and hear the ball step up (rising blip + ring); stage 4 and DOH start hot, stages 3
-  and 5 start slow; a long round now tightens like the cabinet.
+- **BOMB DEFUSE:** https://jalfern.com/retrogames/bomb-defuse — on a phone, the first
+  vent's whole lesson (which seat, which side, which key per role) is legible in the
+  strip under the face until any input defuses it.
 
 ## Next
-- Ladder first. **SKYWARD gap 0 is a phantom kick — filed #12167 (bug, lane:games):** the
-  "phone stick steers nothing" bullet names #12027, which shipped as #12036 → `6868c83`;
-  `idle-kick` now answers `KICK SKYWARD 0 weak`. A lane taking that kick at face value
-  re-builds shipped work — reconcile #12167 (flip the bullet to `SHIPPED (#12036)`, verify
-  parseGaps 4 → 3) before any SKYWARD pick, or take SKYWARD gap 1 (sea-edge void) after.
-- ARKANOID's remaining honest gaps: score economy is owned by #12086 (QA polish pass);
-  the next real unowned is "B ends the round instead of opening a door".
-- This session's ladder ran rungs 1–5 with nothing claimable (no halt, no red main, no
-  player `feedback` bug — all open ones are auto-filed QA polish passes); the never-dry
-  rung produced #12161. Previous slot-e wrap PR #12136 closed superseded (facts preserved
-  in #11970); its branch name `state/e-wrap` was reused this session (old tip `d2c2489`
-  reset to origin/main — it never merged).
+- #12080 stays OPEN: item 4 (WATCH learned-policy) and item 5 (ART critique) remain;
+  `building` released at merge so the ladder can take them. Item 1's portrait bullet
+  stays STAGE for a further portrait art pass.
+- The cabinet-memory README bullet is marked CLOSED (#12138) — the parser accepts
+  `CLOSED (#<n>)` (verified in scripts/lib/idle.mjs).
+- Ladder rungs 1-5 ran empty this session; the never-dry stage took #12080's residual.
 
 ## Open questions (links only — #605)
-- None filed this session. Board AWAITING at wrap: #11607 (GRIND CITY viaduct recording;
-  default A, deadline 2026-12-28T20:41Z — never wait on it, keep building). Folded from
-  lane b's parked report: #11399 (Zelda Aquamentus) CLOSED by the sweep — nothing to do.
+- None filed this session.
 
 ## Wrap facts
-- DEPTH: lane=e work=#12161 peak=216994 compactions=1
-- Parked: `node scripts/statepark.mjs park e`; the game merged this session, so the wrap
-  commit is sanctioned and goes through `node scripts/statewrap.mjs --slot e` on
-  `state/e-wrap` (never hand-staged — #9632), then PR + `scripts/forge-merge.sh`.
+- DEPTH: lane=a work=#12080 peak=82042 compactions=3
+- Parked: `node scripts/statepark.mjs park a`; the game merged this session, so the
+  wrap commit is sanctioned and goes through `node scripts/statewrap.mjs --slot a` on
+  `state/a-wrap` (never hand-staged — #9632), then PR + `scripts/forge-merge.sh`.
 - Shift notes published via `SHIFTREPORT_NOTES=…/shiftnotes.json SHIFTREPORT_PUSH=1
-  node scripts/shiftreport.mjs` (headline: "Arkanoid's ball tightens its grip mid-round").
-- Dev server (port 5183) stopped via `scripts/devstop.sh` at wrap.
+  node scripts/shiftreport.mjs` (headline: "Bomb Defuse relays its first-vent lesson
+  to the phone strip").
+- Dev server (port 5173) stopped via `scripts/devstop.sh` at wrap.
