@@ -10,7 +10,7 @@ import { makeGame, step, CFG, seatRival } from './sim.js'
 import { RACES, GRID, W, H, TW, TH, TZ, PAIRS, SKY_TOP, SKY_BOT, SIDE1, SIDE2, tileTint, bedFor, musicStepFor } from './levels.js'
 import { dynamicsFor } from './dynamics.js'
 import { wobbleAt, knockVibrato, WOBBLE_TICKS } from './wobble.js'
-import { ZOOM_BASE, ZOOM_SMOOTH, targetZoom, goalCompass } from './camera.js'
+import { ZOOM_BASE, ZOOM_SMOOTH, targetZoom, goalCompass, portraitZoom } from './camera.js'
 import { plan, bfsPath, press, decide } from './planner.js'
 import { padState } from '../../utils/padState'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
@@ -35,6 +35,12 @@ const isoY = (x, y, z) => OY + (x + y) * (TH / 2) - z * TZ
 // width to the CSS width, so k*ANCHOR_X is always the frame's centre); the
 // anchor Y is set by resize() — 40% of the frame whatever its shape — so a tall
 // phone cabinet sees more course instead of letterboxing it.
+// #12064: on a TALL frame that "more course" read as a thin band and a
+// glance-dot marble, so resize() also sets `pz` — portraitZoom's push-in
+// factor, 1 on every shape at or below 1.5 aspect (desktop, harness viewports)
+// and up to 1.8 on the capped 1:2 phone box. It multiplies camZoom at the world
+// pass and the anchor maths only: the section law (targetZoom) and the sim are
+// untouched, and the compass/rival markers ride toScreen, so they follow.
 let camZoom = ZOOM_BASE
 const ANCHOR_X = W / 2
 
@@ -129,6 +135,7 @@ const MarbleMadnessGame = () => {
         let ch = H
         let dpr = 1
         let anchorY = Math.round(H * 0.40)
+        let pz = 1 // #12064: the tall-phone push-in (portraitZoom of the frame)
         const resize = () => {
             const box = boxRef.current
             const parent = box?.parentElement
@@ -171,6 +178,7 @@ const MarbleMadnessGame = () => {
             cw = cssW / cs
             ch = cssH / cs
             anchorY = Math.round((cssH * 0.40) / k)
+            pz = portraitZoom(cssW, cssH) // #12064: 1 everywhere but tall portrait
         }
         window.addEventListener('resize', resize)
         resize()
@@ -211,8 +219,8 @@ const MarbleMadnessGame = () => {
         let camIsoX = 0
         let camIsoY = 0
         const resetCam = () => { cam.wx = gs.m.x; cam.wy = gs.m.y; cam.z = gs.m.z; cam.init = true; camZoom = ZOOM_BASE }
-        const toScreen = (x, y, z) => [ANCHOR_X + camZoom * (isoX(x, y) - camIsoX), anchorY + camZoom * (isoY(x, y, z) - camIsoY)]
-        const marblePx = () => { const mm = gs.m; const s = toScreen(mm.x, mm.y, mm.z); return { x: s[0], y: s[1] - 5 * camZoom } }
+        const toScreen = (x, y, z) => [ANCHOR_X + camZoom * pz * (isoX(x, y) - camIsoX), anchorY + camZoom * pz * (isoY(x, y, z) - camIsoY)]
+        const marblePx = () => { const mm = gs.m; const s = toScreen(mm.x, mm.y, mm.z); return { x: s[0], y: s[1] - 5 * camZoom * pz } }
         // Background depth pass (#4884 art & fidelity): the old starfield was
         // seeded `% 100`, so all seventy stars sat in a 100px band up top and
         // read as one diagonal clump — everything under the course was the bare
@@ -504,7 +512,7 @@ const MarbleMadnessGame = () => {
             // this cell's corridor width (painter-side; the sim never sees it).
             camZoom += (targetZoom(gs.heights, GRID, Math.floor(cm.y), Math.floor(cm.x)) - camZoom) * ZOOM_SMOOTH
             ctx.translate(ANCHOR_X, anchorY)
-            ctx.scale(camZoom, camZoom)
+            ctx.scale(camZoom * pz, camZoom * pz) // #12064: pz pushes the tall-phone world toward the ball
             ctx.translate(-camIsoX, -camIsoY)
 
             const pairIdx = gs.race.pairs % PAIRS.length
@@ -1270,7 +1278,7 @@ const MarbleMadnessGame = () => {
             // restart('p2')) and read the second marble + the seat.
             restart: (s) => startRun(s || 'solo'),
             probe: () => ({ screen: mode === 'play' ? (gs.end ? 'over' : 'play') : mode, score: gs.score, clears: gs.clears, deaths: gs.deaths, lives: gs.lives, end: gs.end, x: gs.m.x, y: gs.m.y, race: gs.raceIdx, drove: droveRef.current, seat, rival: gs.rival ? { x: gs.rival.x, y: gs.rival.y, dead: gs.rival.dead, invulnT: gs.rival.invulnT } : null }),
-            camSpy: () => { const mm = gs && gs.m; return { zoom: camZoom, target: mm ? targetZoom(gs.heights, GRID, Math.floor(mm.y), Math.floor(mm.x)) : ZOOM_BASE, cell: mm ? [Math.floor(mm.x), Math.floor(mm.y)] : null } },
+            camSpy: () => { const mm = gs && gs.m; return { zoom: camZoom, pz, target: mm ? targetZoom(gs.heights, GRID, Math.floor(mm.y), Math.floor(mm.x)) : ZOOM_BASE, cell: mm ? [Math.floor(mm.x), Math.floor(mm.y)] : null } },
             // #9520 gap 1: the death landing is painter-side — the live gate
             // reads the banner/burst/shake the events actually produced.
             deathSpy: () => ({ shake, particles: particles.length, banner: banner ? banner.text : null }) }

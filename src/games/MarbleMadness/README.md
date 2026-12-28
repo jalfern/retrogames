@@ -169,6 +169,19 @@ seven player-visible bullets below.*
   the attract replay are untouched (painter-side law). marblecheck pins the
   seams (five gates); marbleplay measures the live fit on
   phone/landscape/desktop legs.*
+- *On the tall phone the #9520 stage still read "small game, big emptiness":
+  the design width fitted to a 354px CSS width left the iso course a thin
+  diagonal band across the middle of the frame and the marble a ~13px
+  glance-dot at 390×844. Closed by #12064 (player feedback; painter-side,
+  within the #9520 fill law): `camera.js`'s pure `portraitZoom(cssW, cssH)` answers
+  exactly 1 at or below 1.5 aspect (desktop and the harness viewports keep
+  their present pixels) and pushes the world toward the ball up to ×1.8 on
+  the capped 1:2 phone box — less course visible, a marble the glance reads
+  (~26px, tiles ~2×). The factor `pz` multiplies `camZoom` at the world pass
+  and the anchor maths only (`toScreen`, `marblePx`, `ctx.scale`), so the
+  goal/rival compasses ride with it; the 40% anchor, the fill law, the
+  section law (`targetZoom`), the sim, the hashes and the attract replay are
+  untouched. marblecheck pins the law's purity and its three callsites.*
 - *The pad shows a FIRE button for a game with no fire verb: the A button
   rides the stick layout with the default FIRE label (desktop attract, phone
   play) and Space is unhandled in this game — a big red button that does
