@@ -427,14 +427,16 @@ try {
 
   /* #12256 — the sky's melody belongs to the run, proven live: the bed rides
      the cruise, dies with the pause (its block sits ABOVE the pause
-     early-return), and returns with the resume. */
+     early-return), and returns with the resume. The pause key is the suite's
+     own '?' convention (line 385's mechanism) — a real Escape press in this
+     driver destroyed the page context once (#12256's first run). */
   const musicCruise = await page.evaluate(() => window.__skywardTest.bedLive())
   ok(musicCruise.music, `the music bed rides the run (music=${musicCruise.music})`)
-  await page.keyboard.press('Escape')
+  await page.keyboard.press('Slash')
   await simSleep(0.3)
   const musicPaused = await page.evaluate(() => window.__skywardTest.bedLive())
   ok(!musicPaused.music, 'the score dies with the pause (no drone under the overlay)')
-  await page.keyboard.press('Escape')
+  await page.keyboard.press('Slash')
   await simSleep(0.3)
   const musicBack = await page.evaluate(() => window.__skywardTest.bedLive())
   ok(musicBack.music, 'the bed returns with the resume')
