@@ -1226,7 +1226,7 @@ function drawHudFrame(g, gs, opts) {
 // which stays 640x360, byte-for-byte the same machine. Content is a 150ms
 // poll of the view refs (gs/hud), never sim state; the face keeps its own
 // 60fps law untouched.
-function RelayStrip({ gsRef, hudRef, seatsRef, netRef, canvasRef }) {
+function RelayStrip({ gsRef, hudRef, seatsRef, netRef, canvasRef, topRef, newRecRef, overAtRef }) {
     const boxRef = useRef(null)
     const [snap, setSnap] = useState(null)
     useEffect(() => {
@@ -1234,7 +1234,33 @@ function RelayStrip({ gsRef, hudRef, seatsRef, netRef, canvasRef }) {
         const facts = () => {
             const gs = gsRef.current
             const hud = hudRef.current
-            if (!gs || gs.done) return null
+            if (!gs) return null
+            // #12080 gap-0 slice 3: the result card rides the relay too. The face
+            // paints the card's words at 8-9px — 3-4 screen px inside the phone
+            // letterbox — and facts() used to return null the moment gs.done
+            // flipped, so the strip vanished exactly when the run ended: the one
+            // screen a phone player could not read was the one that closed the
+            // run. The tally rolls on the face's own clock (overAtRef), so the
+            // relay's lines land with the face's dings; the retry line rides
+            // steady — the blink is the face's attention device, readability is
+            // the relay's job.
+            if (gs.done) {
+                const net = netRef.current
+                const won = !!gs.won
+                const values = won ? E.winTally(gs).map((l) => l.value) : []
+                const fr = won ? E.tallyFrame(values, performance.now() - overAtRef.current) : null
+                return {
+                    done: true,
+                    won,
+                    bomb: gs.bomb,
+                    score: gs.score,
+                    strikes: gs.strikes,
+                    top: topRef.current,
+                    newRec: newRecRef.current && gs.score > 0,
+                    tally: fr ? { lines: fr.lines.slice(), values, total: fr.total, done: fr.done } : null,
+                    retry: net.active ? (net.role === 'host' ? 'SPACE — RUN IT BACK' : 'WAITING FOR THE HOST…') : 'TRY AGAIN — ANY KEY',
+                }
+            }
             const st = E.curStep(gs)
             const net = netRef.current
             // the relay names THIS browser's seat — the same law as the pad
@@ -1274,7 +1300,7 @@ function RelayStrip({ gsRef, hudRef, seatsRef, netRef, canvasRef }) {
         tick()
         const id = setInterval(tick, 150)
         return () => { alive = false; clearInterval(id) }
-    }, [gsRef, hudRef, seatsRef, netRef, canvasRef])
+    }, [gsRef, hudRef, seatsRef, netRef, canvasRef, topRef, newRecRef, overAtRef])
     if (!snap) return null
     // the seat chips mirror chipInk's law (#1812 item 7 / #5465): steady ink —
     // SYNC amber (both owe keys), CUT green (both owe blades), VENT split
@@ -1309,6 +1335,43 @@ function RelayStrip({ gsRef, hudRef, seatsRef, netRef, canvasRef }) {
                 {rivet({ top: 3, right: 3 })}
                 {rivet({ bottom: 3, left: 3 })}
                 {rivet({ bottom: 3, right: 3 })}
+                {snap.done ? (
+                    /* #12080 gap-0 slice 3: the result card, relayed — the face's
+                       own words at phone sizes, the tally rolling on the face's
+                       clock, the record the face's refs carry. */
+                    <div style={{ position: 'relative' }}>
+                        <div style={{ color: snap.won ? C.green : C.red, fontSize: 13, textShadow: snap.won ? '0 0 6px rgba(125,255,154,0.3)' : '0 0 6px rgba(255,92,74,0.35)' }}>{snap.won ? 'ALL BOMBS DEFUSED' : 'KABOOM'}</div>
+                        <div style={{ color: C.label, fontSize: 9, marginTop: 4 }}>
+                            {snap.won ? (snap.strikes === 0 ? 'CLEAN RUN  ·  NO STRIKES' : `RUN CLEARED  ·  STRIKES ${snap.strikes}`) : `THE CLOCK WON ON BOMB ${snap.bomb + 1}`}
+                        </div>
+                        {snap.tally ? (
+                            <div style={{ marginTop: 6 }}>
+                                {snap.tally.lines.map((v, i) => (
+                                    <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 3 }}>
+                                        <span style={{ color: v === snap.tally.values[i] ? C.green : C.label, fontSize: 9 }}>{`BOMB ${i + 1}`}</span>
+                                        <span style={{ color: C.amber, fontSize: 11 }}>{String(v).padStart(5, '0')}</span>
+                                    </div>
+                                ))}
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 5 }}>
+                                    <span style={{ color: snap.tally.done ? '#fff' : C.label, fontSize: 9 }}>TOTAL</span>
+                                    {(snap.tally.total > 0 || snap.tally.done) && <span style={{ color: C.amber, fontSize: 13 }}>{String(snap.tally.total).padStart(5, '0')}</span>}
+                                </div>
+                            </div>
+                        ) : (
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 6 }}>
+                                <span style={{ color: C.label, fontSize: 9 }}>SCORE</span>
+                                <span style={{ color: C.amber, fontSize: 13 }}>{String(snap.score).padStart(5, '0')}</span>
+                            </div>
+                        )}
+                        {snap.top > 0 && (
+                            <div style={{ marginTop: 5, fontSize: 9, color: snap.newRec ? C.green : C.amber, textAlign: 'center' }}>
+                                {snap.newRec ? 'NEW CABINET RECORD' : `TOP ${String(snap.top).padStart(5, '0')}`}
+                            </div>
+                        )}
+                        <div style={{ marginTop: 6, fontSize: 9, color: '#fff', textAlign: 'center' }}>{snap.retry}</div>
+                    </div>
+                ) : (
+                    <>
                 <div style={{ position: 'relative', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
                     <span style={{ color: C.amber, fontSize: 13, textShadow: '0 0 6px rgba(255,194,62,0.35)' }}>{snap.name}</span>
                     <span style={{ color: C.label, fontSize: 9, whiteSpace: 'nowrap' }}>{`SYNC WINDOW ${snap.window}`}</span>
@@ -1348,6 +1411,8 @@ function RelayStrip({ gsRef, hudRef, seatsRef, netRef, canvasRef }) {
                             type chip on short viewports */}
                         <div style={{ color: C.green, fontSize: 11, textShadow: '0 0 6px rgba(125,255,154,0.3)' }}>{snap.coach.card}</div>
                     </div>
+                )}
+                    </>
                 )}
             </div>
         </div>
@@ -2562,9 +2627,12 @@ export default function BombDefuseGame() {
                 style={{ imageRendering: 'pixelated', aspectRatio: `${W} / ${H}` }}
             />
             {/* #12080 item 1: the phone relay — dead-space hardware that reads
-                the face's facts at phone sizes. Play only; never paused. */}
-            {relayOn && uiScreen === 'play' && !paused && (
-                <RelayStrip gsRef={gsRef} hudRef={hudRef} seatsRef={seatsRef} netRef={netRef} canvasRef={canvasRef} />
+                the face's facts at phone sizes. Play AND result; never paused.
+                #12080 gap-0 slice 3: the over screen joins, because the card
+                that closes a run was the one screen a phone player could not
+                read — the strip used to unmount exactly when gs.done flipped. */}
+            {relayOn && (uiScreen === 'play' || uiScreen === 'over') && !paused && (
+                <RelayStrip gsRef={gsRef} hudRef={hudRef} seatsRef={seatsRef} netRef={netRef} canvasRef={canvasRef} topRef={topRef} newRecRef={newRecRef} overAtRef={overAtRef} />
             )}
             {netUi && uiScreen === 'attract' && (
                 <Lobby
