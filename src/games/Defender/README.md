@@ -207,6 +207,28 @@ cannot drift apart).
 
 ## Honest gaps
 
+- **CLOSED by #12280 (2026-12-28) — a landscape phone got the narrowest,
+  most-covered playfield in the game.** Scout round 2 (#9391, slot b) measured
+  it at 844×390: the 3/4 stage collapsed to a 269×358 column — *smaller* than
+  the portrait stage (358×477) — a 269 px view slice against the cabinet's
+  wide view, with the site footer's padBand top band (JALFERN.COM moves above
+  the canvas on pad phones) covering the scanner/HUD strip. The original
+  Defender runs a horizontal 292×240 monitor (MAME / Arcade-Museum), so a
+  landscape phone is the orientation the cabinet was built for — and it got
+  the worst playfield in the game. Now a landscape phone (`w > h`, `h < 560`)
+  takes the cabinet's own 292/240 ratio inside the band the footer leaves:
+  363×298 at 844×390 — FOV +35% over the old column, the scanner band never
+  under chrome, the BOMB/FIRE chips sitting in the black margins at both
+  ends. The reserved strip is measured live — a ResizeObserver re-fits when
+  the chrome relayouts (the label row landing, safe-area insets) — so it
+  always matches the footer actually on screen, and resize() never touches
+  the footer, so the observer cannot loop. Portrait and desktop answer
+  exactly what #3860 gave before — same ratio, same fit, no margins.
+  Layout-only: sim, seeded RNG and defendercheck's 360 pins untouched; the
+  wider stage shows more world (viewWidth doubles as the world-unit FOV),
+  which is visibility fidelity, not a sim change. The PAD·STICK pill / dock
+  overlap is left by design: reserving those bands would shrink the stage to
+  ~151×201 and halve the FOV — worse than the documented overlap.
 - **CLOSED by #9391 (2026-12-20) — the hostiles shoot back.** The scout round
   found the cabinet's biggest missing rule: landers and hunting mutants fire
   projectiles at the fighter ("a ship is lost if it is hit by an enemy or its
