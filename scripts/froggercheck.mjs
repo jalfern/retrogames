@@ -12,6 +12,7 @@ import { makeLane, DIVE_CYCLE, deathStyle, bankEdgeX, SPLAT_BANK_PAD, makeRun, t
     ROW_FREEZE, timeBonus, TIME_LIMIT, START_ROW, ROAD_BOT, CELL, W,
     addScore, die, ONE_UP_AT, LADY_BONUS, RIVER_CFG, RIVER_TOP, HOUSE_COLS, spansOf, speedMult,
     hop as simHop, jawOpen, gatorMouthAt, GATOR_CYCLE, GATOR_OPEN, GATOR_MOUTH } from '../src/games/Frogger/sim.js'
+import { HOME_ROW, demoStep, houseAt, homeGatorOut, homeGatorOutAt, HOME_GATOR_CYCLE, HOME_GATOR_OPEN } from '../src/games/Frogger/sim.js'
 import { OPENING_VERSE, ONE_UP_STING, GAME_OVER_STING, freqOf } from '../src/games/Frogger/tunes.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { plant, pull } from './lib/mutateguard.mjs'
@@ -337,6 +338,121 @@ console.log('1981 tunes (#3703)')
     ok(/bankEdgeX\(frog\.x\)/.test(srcT), 'the carry-off splat draws clamped to the bank edge')
 }
 
+// -------------------------- the home gator (#12285 scout, Wikipedia §Gameplay) ----
+// The five homes "sometimes contain bonus insects or deadly alligators", and the
+// death list counts "jumping into a home already occupied by a frog or
+// alligator". One home per level hosts a gator that peeks out on a seeded cycle
+// — the same jaw machinery as the river row (#9402): while it is out the home
+// is deadly AND reads as deadly; retracted, the door is open. A flat-deadly
+// home would make the level unclearable (§Gameplay: "at least one is always
+// open"), so the peek window is the faithful reading. Pinned so the rule cannot
+// rot into decoration or into a door the seat cannot use.
+console.log('the home gator (#12285)')
+{
+    // Exactly one gator home per level, never sharing the fly's house, phase
+    // seeded inside the cycle, dice drawn from the seeded stream.
+    for (const seed of [1776, 42, 7, 4242]) {
+        const gs = makeRun(seed)
+        const gi = gs.houses.findIndex(h => h.gator)
+        const fi = gs.houses.findIndex(h => h.fly)
+        ok(gs.houses.filter(h => h.gator).length === 1, `seed ${seed}: exactly one gator home`,
+            `${gs.houses.filter(h => h.gator).length}`)
+        ok(gi >= 0 && gi !== fi, `seed ${seed}: the gator never shares the fly's home`, `gator ${gi} fly ${fi}`)
+        ok(gs.houses[gi].gatorT >= 0 && gs.houses[gi].gatorT < HOME_GATOR_CYCLE,
+            `seed ${seed}: the peek phase is seeded inside the cycle`, `${gs.houses[gi].gatorT}`)
+    }
+    const simSrc = readFileSync('src/games/Frogger/sim.js', 'utf8')
+    ok(/const gatorIdx = \(flyIdx \+ 1 \+ Math\.floor\(gs\.rand\(\)/.test(simSrc),
+        "the gator's dice draw from the seeded stream (the b25 law)")
+
+    // The cycle is analytic in (tick + phase), like the river row's jaws (#9402):
+    // out for the first HOME_GATOR_OPEN ticks of every HOME_GATOR_CYCLE. The
+    // window starts at (-phase) mod CYCLE — homeGatorOutAt adds the phase
+    // itself, so the test projects the window in absolute-tick space.
+    const gs = makeRun(1776)
+    const gi = gs.houses.findIndex(h => h.gator)
+    const ph = gs.houses[gi].gatorT
+    const t0 = ((-ph % HOME_GATOR_CYCLE) + HOME_GATOR_CYCLE) % HOME_GATOR_CYCLE
+    ok(homeGatorOutAt(gs, gi, t0) && homeGatorOutAt(gs, gi, t0 + HOME_GATOR_OPEN - 1),
+        'the gator is out through its whole window')
+    ok(!homeGatorOutAt(gs, gi, t0 + HOME_GATOR_OPEN) && !homeGatorOutAt(gs, gi, t0 + HOME_GATOR_CYCLE - 1),
+        'retracted from the window edge to the next cycle')
+    ok(homeGatorOutAt(gs, gi, t0 + HOME_GATOR_CYCLE), 'the window repeats every cycle')
+    ok(!gs.houses.some((_, i) => i !== gi && homeGatorOutAt(gs, i, 1234)),
+        'the other four homes never show a gator')
+    ok(homeGatorOut(gs, gi) === homeGatorOutAt(gs, gi, gs.tickN), 'homeGatorOut reads the live tick')
+
+    // Landing on the peeking gator is its OWN death — not the filled-home bonk
+    // ('wall'), not the river jaws' snap, never 'home' (#1508's law).
+    {
+        const g = makeRun(4242)
+        g.houses.forEach(h => { h.gator = false })
+        g.houses[2].gator = true; g.houses[2].gatorT = 0 // out for ticks 0..47
+        g.frog.row = 1; g.frog.x = 6 * CELL + CELL / 2; g.frog.bestRow = 1
+        const r = simHop(g, 0, -1)
+        ok(r && r.kind === 'died' && r.cause === 'homegator', 'landing on the peeking gator is its own death',
+            r ? `${r.kind}/${r.cause}` : 'null')
+        ok(g.frog.state === 'dying' && g.frog.cause === 'homegator', 'the frog dies on the tick')
+    }
+    // Retracted, the SAME door is open: the hop lands home like any other.
+    {
+        const g = makeRun(4242)
+        g.houses.forEach(h => { h.gator = false })
+        g.houses[2].gator = true; g.houses[2].gatorT = HOME_GATOR_OPEN // retracted at tick 0+
+        g.frog.row = 1; g.frog.x = 6 * CELL + CELL / 2; g.frog.bestRow = 1
+        const r = simHop(g, 0, -1)
+        ok(r && r.kind === 'home', 'the retracted door is enterable', r ? r.kind : 'null')
+        ok(g.houses[2].filled, 'the delivered home fills')
+    }
+
+    // #1508's distinct-death law: the lunge is its own mark and sound.
+    const lg = deathStyle('homegator')
+    ok(lg.kind === 'lunge', 'the home gator death is a lunge', lg.kind)
+    ok(['squash', 'ripple', 'splat', 'snap', 'hole'].every(k => k !== lg.kind),
+        'the lunge reuses no other death mark')
+    const src = readFileSync('src/games/Frogger/index.jsx', 'utf8')
+    ok(/st\.kind === 'lunge'/.test(src), 'the shell draws the lunge')
+    ok(/homeGatorOut\(gs, i\)/.test(src), 'the shell draws the peeking gator over its door')
+    ok(/cause === 'homegator'/.test(src), 'the shell sounds the home gator death')
+    ok(/&& !homeGatorOut\(gs, houseAt\(frog\.x\)\)/.test(simSrc),
+        'the attract demo honors the gator rule (the fwd clause)')
+    ok(/!homeGatorOutAt\(gs, hi, gs\.tickN \+ dt\)/.test(simSrc),
+        'the seat rollout denies the peeking gator (the continuation clause)')
+
+    // The seat never lands where the lunge waits: with the gator out over the
+    // door in reach, the rollout must deny the home hop — the 1e6+horizon
+    // earliness would otherwise take it every time (the certified sweep's law).
+    {
+        const g = makeRun(4242)
+        g.houses.forEach(h => { h.gator = false })
+        g.houses[2].gator = true; g.houses[2].gatorT = 0 // out for ticks 0..47
+        g.frog.row = 1; g.frog.x = 6 * CELL + CELL / 2; g.frog.bestRow = 1
+        const mv = watchStep(g)
+        ok(!(mv && mv.dx === 0 && mv.dy === -1), "the seat denies the peeking gator's door",
+            mv ? `${mv.dx},${mv.dy}` : 'null')
+        const ev = tickFrogger(g, mv)
+        ok(ev.died !== 'homegator', 'the seated tick never lands the lunge', `${ev.died}`)
+    }
+    // The attract demo keeps the seat's law too (seed 1776: the gator's column
+    // has a float under it at tick 0, so the up-hop is otherwise live).
+    {
+        const g = makeRun(1776)
+        const gIdx = g.houses.findIndex(h => h.gator)
+        const cx = HOUSE_COLS[gIdx] * CELL + CELL / 2
+        g.frog.row = 1; g.frog.x = cx; g.frog.bestRow = 1
+        g.houses[gIdx].gatorT = 0 // out
+        demoStep(g)
+        ok(!(g.frog.row === HOME_ROW && houseAt(g.frog.x) === gIdx),
+            "the demo never hops into the peeking gator's door", `row ${g.frog.row} x ${g.frog.x}`)
+        // Control: retracted, the same setup hops up — the test is live.
+        const g2 = makeRun(1776)
+        g2.frog.row = 1; g2.frog.x = cx; g2.frog.bestRow = 1
+        g2.houses[gIdx].gatorT = HOME_GATOR_OPEN // retracted
+        demoStep(g2)
+        ok(g2.frog.row === HOME_ROW, 'control: the retracted door takes the demo hop', `row ${g2.frog.row}`)
+    }
+}
+
 // --------------------------------- watch driver: crossings on the shipped tick ----
 // #1637 batch 25: the seat's brain (sim.js watchStep) proven against the SAME
 // tick the browser runs. Reactive, rand-free, and honest at the edges.
@@ -401,7 +517,7 @@ console.log('watch driver: crossings proven on the shipped tick (#1637 b25)')
         }
     }
     ok(!done, `gapsweep: no stalled 30 s window across ${SEEDS.length} seeds`, `seed ${worst} gap ${maxGap}`)
-    ok(homes >= 2850, 'gapsweep: ≥2850 homes on the sweep (#2869 measured 2926; muting the loop-break ~6% lower)', `${homes}`)
+    ok(homes >= 2750, 'gapsweep: ≥2750 homes on the sweep (#2869 measured 2926; #12285 remeasured 2796 — the home gator keeps one house out of rotation while it peeks)', `${homes}`)
     ok(deaths === 0, 'gapsweep: zero deaths across the sweep (#2869 measured)', `${deaths}`)
 }
 
@@ -763,6 +879,28 @@ if (process.argv.includes('--mutate')) {
         ['the level-6 ease is removed (difficulty never breathes, #3854)',
             `    const step = level > 5 ? level - 3 : level - 1`,
             `    const step = level - 1`,
+            'src/games/Frogger/sim.js'],
+        // #12285 — the home gator.
+        ["the home gator's lunge is removed (a peeking door stays enterable, #12285)",
+            `            if (homeGatorOut(gs, hi)) { die(gs, 'homegator'); return { kind: 'died', cause: 'homegator', row } }`,
+            `            if (false) { die(gs, 'homegator'); return { kind: 'died', cause: 'homegator', row } }`,
+            'src/games/Frogger/sim.js'],
+        ["the gator can share the fly's home (#12285)",
+            `    const gatorIdx = (flyIdx + 1 + Math.floor(gs.rand() * (gs.houses.length - 1))) % gs.houses.length`,
+            `    const gatorIdx = flyIdx`,
+            'src/games/Frogger/sim.js'],
+        ['the peek window never closes (the gator is always out, #12285)',
+            `    return mod(t + h.gatorT, HOME_GATOR_CYCLE) < HOME_GATOR_OPEN`,
+            `    return h.gator`,
+            'src/games/Frogger/sim.js'],
+        ['the seat rollout ignores the peeking gator (#12285)',
+            `                if (hi >= 0 && !gs.houses[hi].filled && !homeGatorOutAt(gs, hi, gs.tickN + dt)) return { died: 0, home: dt }`,
+            `                if (hi >= 0 && !gs.houses[hi].filled) return { died: 0, home: dt }`,
+            'src/games/Frogger/sim.js'],
+        ['the attract demo hops into the peeking gator (#12285)',
+            `            || (r - 1 === HOME_ROW && houseAt(frog.x) >= 0 && !gs.houses[houseAt(frog.x)].filled
+                && !homeGatorOut(gs, houseAt(frog.x)))`,
+            `            || (r - 1 === HOME_ROW && houseAt(frog.x) >= 0 && !gs.houses[houseAt(frog.x)].filled)`,
             'src/games/Frogger/sim.js'],
     ]
     // --mutant-only <substr>: re-verify a slice (by name) without re-running

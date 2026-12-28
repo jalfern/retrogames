@@ -10,7 +10,7 @@ import { OPENING_VERSE, ONE_UP_STING, GAME_OVER_STING, freqOf } from './tunes.js
 import {
     CELL, COLS, W, HOME_ROW, RIVER_TOP, RIVER_BOT, MEDIAN_ROW, ROAD_TOP, ROAD_BOT, START_ROW,
     TIME_LIMIT, HOP_ANIM, DIE_ANIM, DIVE_CYCLE, DIVE_UP, ROW_FREEZE, SCORE_WRAP,
-    makeRun, tickFrogger, hop as simHop, supportAt as simSupportAt, spansOf, surfaced, houseAt, deathStyle, bankEdgeX, stateHash, jawOpen,
+    makeRun, tickFrogger, hop as simHop, supportAt as simSupportAt, spansOf, surfaced, houseAt, deathStyle, bankEdgeX, stateHash, jawOpen, homeGatorOut,
 } from './sim.js'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
 // #6564 art pass — one pixel language on the frame: every canvas string draws
@@ -124,6 +124,12 @@ const FroggerGame = () => {
                 // bite noise, distinct from the water splash and the bonk.
                 audioController.playSweep(900, 240, 0.1, 'square', 0.13)
                 audioController.playNoise(0.1, 0.12)
+            } else if (cause === 'homegator') {
+                // #12285 — the home gator lunges out of its door: a lower,
+                // longer snap-chomp than the river jaws' high snap, and never
+                // the filled-home bonk (#1508's distinct-death law).
+                audioController.playSweep(620, 90, 0.16, 'square', 0.13)
+                audioController.playNoise(0.12, 0.1)
             } else if (cause === 'homegap') {
                 // #9506 — dropping into the gap between homes: a short dry
                 // drop-thud, no water splash over the grass band (#1508).
@@ -276,9 +282,10 @@ const FroggerGame = () => {
                 state: () => ({
                     attract: gs.attract, over: gs.over, score: gs.score, lives: gs.lives, level: gs.level,
                     row: gs.frog.row, x: gs.frog.x, frogState: gs.frog.state, time: gs.timeLeft,
-                    riding: gs.frog.riding, atHouse: houseAt(gs.frog.x) >= 0 && !gs.houses[houseAt(gs.frog.x)].filled,
+                    riding: gs.frog.riding, atHouse: houseAt(gs.frog.x) >= 0 && !gs.houses[houseAt(gs.frog.x)].filled && !homeGatorOut(gs, houseAt(gs.frog.x)),
                     players: gs.players, player: gs.player, scores: [...gs.scores], winner: gs.winner, freeze: gs.freeze,
                     lady: !!gs.lady, ladyLane: gs.lady ? gs.lady.lane : -1, carry: !!gs.frog.lady, oneUp: gs.oneUp,
+                    homegator: gs.houses.some((h, i) => h.gator && homeGatorOut(gs, i)),
                 }),
                 // Read-only "may I step up right now?" — the same predicates the
                 // engine applies on landing. A harness reads; only keys act.
@@ -769,6 +776,25 @@ const FroggerGame = () => {
                     ctx.fillRect(hx + CELL / 2 - 2, rowMid(HOME_ROW) - 2, 4, 3)
                     ctx.fillStyle = '#ffffff'
                     ctx.fillRect(hx + CELL / 2 - 4, rowMid(HOME_ROW) - 4, 2, 2)
+                } else if (gs.houses[i].gator && homeGatorOut(gs, i)) {
+                    // #12285 — the peeking gator: open jaws over its door in the
+                    // river row's green family — the tell a player reads before
+                    // committing to this home. Shown on attract too: the rule is
+                    // part of the board, not a hidden tax.
+                    const gx = hx + CELL / 2
+                    const gy = rowMid(HOME_ROW) + 4
+                    ctx.fillStyle = '#3fae4f'
+                    ctx.fillRect(gx - 7, gy - 10, 14, 4)
+                    ctx.fillRect(gx - 6, gy - 2, 12, 4)
+                    ctx.fillStyle = '#0c2a12'
+                    ctx.fillRect(gx - 6, gy - 6, 12, 4)
+                    ctx.fillStyle = '#e8f4e8'
+                    ctx.fillRect(gx - 5, gy - 6, 2, 2)
+                    ctx.fillRect(gx - 1, gy - 6, 2, 2)
+                    ctx.fillRect(gx + 3, gy - 6, 2, 2)
+                    ctx.fillStyle = '#0c2a12'
+                    ctx.fillRect(gx - 4, gy - 12, 2, 2)
+                    ctx.fillRect(gx + 2, gy - 12, 2, 2)
                 }
             }
 
@@ -911,6 +937,18 @@ const FroggerGame = () => {
                     ctx.fillStyle = st.color
                     ctx.fillRect(frog.x - 10, yy - g - 4, 20, 4)
                     ctx.fillRect(frog.x - 10, yy + g, 20, 4)
+                } else if (st.kind === 'lunge') {
+                    // #12285 — the home gator's jaws close SIDEWAYS around the
+                    // frog at the door: prongs from either side with white
+                    // teeth — not the river row's vertical snap, not the bonk.
+                    const yy = frog.row === 0 ? HUD_H + 6 : rowMid(frog.row)
+                    const g = 2 + 9 * (1 - p)
+                    ctx.fillStyle = st.color
+                    ctx.fillRect(frog.x - g - 6, yy - 5, g + 4, 10)
+                    ctx.fillRect(frog.x + 2, yy - 5, g + 4, 10)
+                    ctx.fillStyle = '#e8f4e8'
+                    ctx.fillRect(frog.x - g - 3, yy - 3, 2, 2)
+                    ctx.fillRect(frog.x + g + 1, yy - 3, 2, 2)
                 } else if (st.kind === 'splat') {
                     // off-board carry-off: a warm X that bursts at the bank edge
                     // — distinct from the water ring (#1508). The frog rides a log
@@ -1066,7 +1104,7 @@ const FroggerGame = () => {
             getState: () => [
                 `score ${gs.score}  level ${gs.level}  lives ${gs.lives}  time ${gs.timeLeft}  over ${gs.over}`,
                 `frog ${Math.round(gs.frog.x)},${gs.frog.row} state ${gs.frog.state} riding ${gs.frog.riding}`,
-                `houses ${gs.houses.map(h => (h.filled ? 'F' : h.fly ? 'f' : '.')).join('')}  fly bonus live ${gs.houses.some(h => h.fly)}`,
+                `houses ${gs.houses.map(h => (h.filled ? 'F' : h.fly ? 'f' : '.')).join('')}  fly bonus live ${gs.houses.some(h => h.fly)}  homegator ${gs.houses.findIndex(h => h.gator)} ${gs.houses.some((h, i) => h.gator && homeGatorOut(gs, i)) ? 'OUT' : 'in'}`,
                 `seed ${seed}  tick ${gs.tickN}  watching ${gs.watching}`,
                 `2P ${gs.players === 2}  seat P${gs.player}  scores ${gs.scores.join('/')}  winner ${gs.winner}  freeze ${gs.freeze}`,
             ],

@@ -1,4 +1,12 @@
 {
+  "Frogger": {
+    "last": "2026-12-28T22:10:00Z",
+    "found": 2,
+    "note": "scout (SCOUT FROGGER round 1, #12285, slot c): played as a player — attract over the live demo (captures at seed 1776), a desktop run on real keys plus the watch-seat full-run probe (5 deliveries → +1000 → level 2, zero deaths, zero pageerrors), and the phone 390x844 portrait + 844x390 landscape with CDP touch (playfield full-width, HUD and home row legible at both orientations). Found 2: (1) the homes held only frogs and flies — §Gameplay's 'sometimes contain bonus insects or deadly alligators' was absent and a hop into an occupied home was the only home death — BUILT same session: one home per level hosts a gator that peeks out on a seeded cycle (48 of every 240 ticks, the river row's jaw machinery, #9402), the peeking door is a distinct death (sideways lunge + chomp, #1508's law) and the seat/attract rollouts deny it analytically; the gator's dice roll last so every seed's traffic is byte-identical (32 new pins, five mutants, gapsweep floor re-measured 2796 homes / zero deaths); (2) no snakes or otters in the river — §Gameplay names them as predators but no spec source documents their movement (one notes later stages), and a lethal moving river hazard means re-modeling the watch rollout's lane-span projections; logged in the README Honest gaps, not built (one ship per session). Ruled out by play, not filed: the opposing traffic lanes (dir 1,1,-1,-1 — faithful), the scoring laws (+10/row, 50/home, 10 per unused half-second, 200 fly/lady, 1000 clear, 20k bonus frog, 5-digit rollover — all match §Scoring), the filled-home hop death (faithful wall), and the phone pad (shared plumbing; both legs captured). First Frogger round.",
+    "issues": [
+      "#12285"
+    ]
+  },
   "Karateka": {
     "last": "2026-12-27T21:35:00Z",
     "found": 4,
