@@ -264,9 +264,19 @@ co-driver and `docs/ART.md`. What a player would notice:
   corner hundreds of units ahead while you are lost in the dark, steering by
   faint studs. The stage report is the first place the off-track seconds
   appear (a 158 s off-track run reads "OFF-TRACK 158s" only after it ends).
-- **OPEN — landscape collides the HUD with the chrome.** At 844×390 the canvas
-  goes full-bleed and the LAP/clock block draws under the PAUSE/PADS buttons:
-  mid-run the lap count and the stage clock are half-hidden behind chrome.
+- **CLOSED (round 3, #11980) — landscape collides the HUD with the chrome.** At
+  844×390 the canvas went full-bleed (width:100% + aspect-ratio cover-crops a
+  390-tall shell to 844×475) and the LAP/clock block drew under the
+  PAUSE/PADS/WATCH chrome, the speed line cropped off-screen. Fixed with the
+  house --shell-h cap (TidyBot/GravelYard family): the stage letterboxes
+  (551×309 at 844×390), the whole frame is visible, the right cluster clears
+  the chrome column (x≥720) and the speed line returns; rallycheck §9 pins the
+  geometry.
+- **OPEN — the narrowest landscape (667×375) still touches the WATCH pill.**
+  Measured with the cap in place: the stage is 524×295, the cluster's right
+  edge lands at x≈585 against the pill's left edge at 543 — the LAP tail rides
+  under the pill. A width-aware (landscape-only) cap is owed; 844×390 and up
+  are clean.
 - **OPEN — the first corner sits on the start line's heels.** On LAKE the
   first note is load-bearing ~3 s after GO: no straight to feel the car's
   grip before the co-driver's first call has to land. (Feel: the pace the
