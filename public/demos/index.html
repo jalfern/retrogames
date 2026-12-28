@@ -54,6 +54,8 @@
   .m-inkling { color: #4dffb8; border-color: rgba(77, 255, 184, .45); }
   .m-qwen4 { color: #ffb347; border-color: rgba(255, 179, 71, .45); }
   .m-flash { color: #66b3ff; border-color: rgba(102, 179, 255, .45); }
+  .m-mistral { color: #ff7a4d; border-color: rgba(255, 122, 77, .45); }
+  .m-glimmer { color: #8ab4ff; border-color: rgba(138, 180, 255, .45); }
   .m-opus { color: #ffb26b; border-color: rgba(255, 178, 107, .6); }
   .more { margin-top: 26px; font-size: 9px; letter-spacing: .4em; color: var(--dim); }
   footer { margin-top: 44px; font-size: 9px; letter-spacing: .4em; color: var(--dim); text-align: center; }
@@ -828,6 +830,43 @@
     <div class="meta"><span>CANVAS 2D · SUNRISE PARALLAX · TAP-TO-BURN</span><span>2026-12-11</span></div>
   </a>
 
+  <p class="grouplabel">MODEL TEST · ROUND 5 — BAY FLIGHT
+    <span class="gl-sub">ONE BRIEF · ONE TRY EACH · THREE MODELS — QWEN4 · MISTRAL 5 NANO · MUSE GLIMMER 1.5</span></p>
+
+  <a class="card" id="bayflight-qwen4" style="margin-top:18px">
+    <div class="row">
+      <span class="name">BAY FLIGHT <span class="mchip m-qwen4" title="Qwen4 35B-A3B oQ4e (MTP) · via opencode">QWEN4</span></span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">The Golden Gate at night with the city lit up behind it, all of it mirrored in still water. Barges and
+      rooftops send up peonies, willows, palms and rings, and a finale comes round every forty seconds. Fly along the
+      cables or into a burst; the booms arrive late when they are far away. Drag to look, WASD and Q/E to fly, tap to
+      launch, M for sound.</p>
+    <div class="meta"><span>WEBGL · MIRROR WATER · SYNTHESIZED SOUND</span><span>2026-12-27</span></div>
+  </a>
+
+  <a class="card" id="bayflight-mistral" style="margin-top:18px">
+    <div class="row">
+      <span class="name">BAY FLIGHT <span class="mchip m-mistral" title="Mistral 5 Nano 95B-A7B preview oQ4e (MTP) · via opencode">MISTRAL</span></span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">A floodlit bridge, a city of lit windows and a dark bay that picks up the color of every burst. Circle the
+      towers, skim the water or cross to downtown and set off a show over the roofs. Drag to look, WASD and Q/E to fly,
+      tap or Space to launch; a stick and launch button on phones. Silent.</p>
+    <div class="meta"><span>WEBGL · FREE FLIGHT · COLORED LIGHT ON WATER</span><span>2026-12-27</span></div>
+  </a>
+
+  <a class="card" id="bayflight-glimmer" style="margin-top:18px">
+    <div class="row">
+      <span class="name">BAY FLIGHT <span class="mchip m-glimmer" title="Muse Glimmer 1.5 30B INT4 (DFlash2) · via opencode">GLIMMER</span></span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">Every burst throws its color across the whole bay: water, bridge and city change with it. A thirty-second
+      countdown runs to a midnight finale of twenty rockets, then starts again. Drag to look, WASD and Q/E to fly, tap
+      or Space to launch where you are looking. Silent.</p>
+    <div class="meta"><span>WEBGL · POINT LIGHTS · MIDNIGHT COUNTDOWN</span><span>2026-12-27</span></div>
+  </a>
+
   <p class="xmasgroup">CHRISTMAS — NIGHT FLYER
     <span class="gl-sub">SANTA &amp; THE REINDEER TEAM — ORIGINAL PAINTED NIGHT SKY · INKLING #5884</span></p>
 
@@ -962,6 +1001,9 @@
   document.getElementById('origami-qwen4').href = base + 'origami-qwen4.html'
   document.getElementById('origami-inkling').href = base + 'origami-inkling.html'
   document.getElementById('balloondawn-inkling').href = base + 'balloondawn-inkling.html'
+  document.getElementById('bayflight-qwen4').href = base + 'bayflight-qwen4.html'
+  document.getElementById('bayflight-mistral').href = base + 'bayflight-mistral.html'
+  document.getElementById('bayflight-glimmer').href = base + 'bayflight-glimmer.html'
 
   document.getElementById('gossamer').href = base + 'gossamer.html'
 </script>
@@ -1019,6 +1061,10 @@ window.DEMO_INDEX = { demos: [
   { el: 'citysketch-qwen4-webgl', builder: { tag: 'QWEN4', model: 'Qwen4 35B-A3B oQ4e (MTP)', where: 'via opencode' }, issues: [5676], span: '~1 h', assist: 'solo' },
   // model test round 4 — BALLOON DAWN (#6173): qwen4
   { el: 'balloondawn-qwen4', builder: { tag: 'QWEN4', model: 'Qwen4 35B-A3B oQ4e (MTP)', where: 'via opencode' }, issues: [6173], span: '~1 h', assist: 'solo' },
+  // model test round 5 — BAY FLIGHT: qwen4 · mistral · glimmer, one try each, published as built
+  { el: 'bayflight-qwen4', builder: { tag: 'QWEN4', model: 'Qwen4 35B-A3B oQ4e (MTP)', where: 'via opencode' }, issues: [], span: '~1 h', assist: 'solo' },
+  { el: 'bayflight-mistral', builder: { tag: 'MISTRAL', model: 'Mistral 5 Nano 95B-A7B preview oQ4e (MTP)', where: 'via opencode' }, issues: [], span: '~1 h', assist: 'solo' },
+  { el: 'bayflight-glimmer', builder: { tag: 'GLIMMER', model: 'Muse Glimmer 1.5 30B INT4 (DFlash2)', where: 'via opencode' }, issues: [], span: '~1 h', assist: 'solo' },
   { el: 'xmas-fire', builder: { tag: 'INKLING', model: 'Inkling-2-Mini-oQ4e-mtp', where: 'via opencode' }, issues: [5885], span: '~1 h', assist: 'solo' },
   // Christmas group (#5886) — theme group, not a model-test round
   { el: 'xmas-presents', builder: { tag: 'QWEN', model: 'Qwen4-35B-A3B-oQ4e-mtp', where: 'via opencode' }, issues: [5886], span: '~1 h', assist: 'solo' },

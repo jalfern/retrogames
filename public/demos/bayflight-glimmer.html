@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>San Francisco Bay — New Year's Eve</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#02040a;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#fff;-webkit-user-select:none;user-select:none;touch-action:none}
+  #c{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #hud{position:fixed;top:0;left:0;right:0;padding:calc(10px + env(safe-area-inset-top)) 14px 0;pointer-events:none;z-index:5}
+  #hud h1{margin:0;font-size:clamp(17px,3.2vw,26px);letter-spacing:.06em;text-shadow:0 2px 12px #000}
+  #hud h1 span{color:#ffb84d}
+  #hud p{margin:3px 0 0;font-size:clamp(11px,1.8vw,13px);opacity:.92;text-shadow:0 1px 8px #000;line-height:1.45}
+  #timer{margin-top:7px;display:inline-block;background:rgba(0,10,30,.55);border:1px solid rgba(255,184,77,.55);border-radius:999px;padding:4px 12px;font-weight:700;letter-spacing:.08em;font-size:clamp(12px,2vw,14px);text-shadow:none}
+  #timer b{color:#ffd98a}
+  #flash{position:fixed;top:22%;left:50%;transform:translateX(-50%);font-size:clamp(26px,6vw,52px);font-weight:900;letter-spacing:.18em;color:#ffd98a;text-shadow:0 0 24px #ff7a00,0 4px 14px #000;opacity:0;pointer-events:none;z-index:6;transition:opacity .25s}
+  #cross{position:fixed;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%);pointer-events:none;z-index:5;opacity:.9}
+  #cross:before,#cross:after{content:"";position:absolute;background:#fff;box-shadow:0 0 6px #000}
+  #cross:before{left:50%;top:0;width:2px;height:100%;transform:translateX(-50%)}
+  #cross:after{top:50%;left:0;height:2px;width:100%;transform:translateY(-50%)}
+  #cross i{position:absolute;inset:6px;border:2px solid rgba(255,255,255,.85);border-radius:50%;box-sizing:border-box}
+  #hint{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(0,10,30,.55);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:6px 14px;font-size:clamp(11px,1.8vw,13px);white-space:nowrap;pointer-events:none;z-index:5;text-align:center;max-width:94vw}
+  #pad{position:fixed;right:12px;bottom:calc(52px + env(safe-area-inset-bottom));display:none;flex-direction:column;gap:8px;z-index:6}
+  #pad button,#fireBtn{border:1px solid rgba(255,255,255,.35);background:rgba(10,20,45,.65);color:#fff;border-radius:50%;width:54px;height:54px;font-size:22px;pointer-events:auto}
+  #pad button:active,#fireBtn:active{background:rgba(255,140,0,.75)}
+  #fireBtn{position:fixed;left:14px;bottom:calc(52px + env(safe-area-inset-bottom));width:auto;height:54px;border-radius:999px;padding:0 20px;font-size:16px;font-weight:800;letter-spacing:.08em;z-index:6}
+  body.touch #pad{display:flex}
+  body.touch #hint{display:none}
+  #err{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:30px;z-index:20;background:#02040a}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <h1>SAN FRANCISCO BAY <span>★</span> NEW YEAR'S EVE</h1>
+  <p>Golden Gate Bridge &nbsp;•&nbsp; downtown skyline &nbsp;•&nbsp; bay fireworks</p>
+  <div id="timer">MIDNIGHT IN <b id="cd">0:30</b> &nbsp;•&nbsp; <span id="speed">SPEED ×1</span></div>
+</div>
+<div id="flash">★ MIDNIGHT ★</div>
+<div id="cross"><i></i></div>
+<div id="pad">
+  <button data-k="up" aria-label="Up">▲</button>
+  <button data-k="fwd" aria-label="Forward">➤</button>
+  <button data-k="down" aria-label="Down">▼</button>
+  <button data-k="back" aria-label="Back">⬅</button>
+</div>
+<button id="fireBtn">🎆 FIREWORK</button>
+<div id="hint">Drag to look &nbsp;•&nbsp; Click / tap or press <b>Space</b> to launch where you look &nbsp;•&nbsp; <b>W A S D</b> fly, <b>Q / E</b> down / up, <b>Shift</b> boost, scroll = speed</div>
+<div id="err"><div><h2>WebGL is not available</h2><p>This experience needs WebGL. Please try a newer phone or browser.</p></div></div>
+
+<script>
+'use strict';
+const canvas = document.getElementById('c');
+const gl = canvas.getContext('webgl', {antialias:true, alpha:false, powerPreference:'high-performance'})
+      || canvas.getContext('experimental-webgl');
+if (!gl) { document.getElementById('err').style.display = 'grid'; throw new Error('No WebGL'); }
+const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+if (isTouch) document.body.classList.add('touch');
+
+/* ---------- utils ---------- */
+const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t;
+let seed = 1234567;
+function rnd(){ seed=(seed*1664525+1013904223)>>>0; return seed/4294967296; }
+function rr(a,b){ return a+rnd()*(b-a); }
+const V3={
+  sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],
+  add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],
+  scale:(a,s)=>[a[0]*s,a[1]*s,a[2]*s],
+  dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
+  cross:(a,b)=>[a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]],
+  len:a=>Math.hypot(a[0],a[1],a[2]),
+  norm:a=>{const l=Math.hypot(a[0],a[1],a[2])||1; return [a[0]/l,a[1]/l,a[2]/l];}
+};
+function matPersp(fov,asp,n,f){ const t=1/Math.tan(fov/2), d=1/(n-f);
+  return new Float32Array([t/asp,0,0,0, 0,t,0,0, 0,0,(f+n)*d,-1, 0,0,2*f*n*d,0]); }
+function matLook(eye,center,up){
+  const z=V3.norm(V3.sub(eye,center)), x=V3.norm(V3.cross(up,z)), y=V3.cross(z,x);
+  return new Float32Array([x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0,
+    -V3.dot(x,eye),-V3.dot(y,eye),-V3.dot(z,eye),1]);
+}
+function matMul(a,b){ const o=new Float32Array(16);
+  for(let c=0;c<4;c++) for(let r=0;r<4;r++){ let s=0;
+    for(let k=0;k<4;k++) s+=a[k*4+r]*b[c*4+k]; o[c*4+r]=s; } return o; }
+function matTrans(x,y,z){ return new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, x,y,z,1]); }
+function matScale(s){ return new Float32Array([s,0,0,0, 0,s,0,0, 0,0,s,0, 0,0,0,1]); }
+
+/* ---------- shaders ---------- */
+function shader(type,src){ const s=gl.createShader(type); gl.shaderSource(s,src); gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s), src.slice(0,200));
+  return s; }
+function prog(vs,fs){ const p=gl.createProgram(); gl.attachShader(p,shader(gl.VERTEX_SHADER,vs));
+  gl.attachShader(p,shader(gl.FRAGMENT_SHADER,fs)); gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(p));
+  return p; }
+function attr(p,name){ return gl.getAttribLocation(p,name); }
+function uni(p,name){ return gl.getUniformLocation(p,name); }
+
+const LIGHTS_GLSL = `
+  uniform vec4 uLights[8]; uniform vec3 uLightColors[8];
+  vec3 applyLights(vec3 base, vec3 N, vec3 wp, float boost){
+    vec3 col = base * (0.24 + 0.14*max(N.y, 0.0));
+    vec3 L0 = normalize(vec3(0.4, 0.55, -0.75));
+    col += base * max(dot(N, L0), 0.0) * 0.38;
+    for(int i=0;i<8;i++){
+      vec3 d = uLights[i].xyz - wp; float dist = length(d);
+      float att = uLights[i].w / (1.0 + 0.006*dist + 0.00018*dist*dist);
+      col += uLightColors[i] * att * (0.35 + 0.85*max(dot(N, d/max(dist,0.001)), 0.0)) * boost;
+    }
+    return col;
+  }
+  float fogF(float dist){ return clamp(1.0 - exp(-dist*0.0016), 0.0, 0.88); }
+`;
+
+const STATIC_VS = `
+  precision highp float;
+  attribute vec3 aPos; attribute vec3 aNorm; attribute vec3 aCol;
+  attribute vec2 aUv; attribute float aType;
+  uniform mat4 uMVP; uniform mat4 uModel;
+  varying vec3 vN; varying vec3 vW; varying vec3 vC; varying vec2 vUv; varying float vType;
+  void main(){ vec4 wp = uModel * vec4(aPos,1.0); vW = wp.xyz; vN = normalize(mat3(uModel)*aNorm);
+    vC=aCol; vUv=aUv; vType=aType; gl_Position = uMVP * vec4(aPos,1.0); }`;
+const STATIC_FS = `
+  precision highp float;
+  varying vec3 vN; varying vec3 vW; varying vec3 vC; varying vec2 vUv; varying float vType;
+  uniform vec3 uCam; ${LIGHTS_GLSL}
+  float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx)*0.1031); p3 += dot(p3, p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
+  void main(){
+    vec3 N = normalize(vN); vec3 col = vC;
+    if(vType > 2.5){
+      vec3 lamp = vType > 3.5 ? vec3(1.4, 0.22, 0.16) : vec3(1.3, 0.9, 0.42);
+      float dist0 = length(uCam - vW);
+      gl_FragColor = vec4(mix(lamp, vec3(0.015,0.03,0.07), fogF(dist0)), 1.0);
+      return;
+    }
+    if(vType > 1.5 && vType < 2.5){ col = vec3(0.82, 0.34, 0.11); }
+    else if(vType > 0.5 && vType < 1.5){
+      vec2 cell = floor(vUv); vec2 f = fract(vUv);
+      if(f.x>0.28 && f.x<0.74 && f.y>0.30 && f.y<0.82){
+        float h = hash12(cell);
+        if(h > 0.34) col = vec3(1.25, 0.82, 0.36);        // lit window
+        else col = vec3(0.045, 0.07, 0.11);                 // dark glass
+      } else col = col*0.75;
+    }
+    vec3 lit = applyLights(col, N, vW, vType>1.5 ? 1.35 : 1.0);
+    float dist = length(uCam - vW);
+    gl_FragColor = vec4(mix(lit, vec3(0.015,0.03,0.07), fogF(dist)), 1.0);
+  }`;
+
+const WATER_VS = `
+  precision highp float;
+  attribute vec3 aPos; uniform mat4 uMVP; uniform mat4 uModel; uniform float uTime;
+  varying vec3 vW; varying vec3 vN;
+  float waveH(vec2 p, float t){
+    return 0.38*sin(p.x*0.075 + t*1.35) + 0.30*sin(p.y*0.105 - t*1.7)
+         + 0.20*sin((p.x+p.y)*0.048 + t*0.9) + 0.13*sin(p.x*0.21 - t*2.3)*sin(p.y*0.17 + t*2.0);
+  }
+  void main(){
+    vec3 p = aPos; float h = waveH(p.xz, uTime); p.y += h;
+    float e = 1.6;
+    float hx = waveH(p.xz + vec2(e,0.0), uTime) - waveH(p.xz - vec2(e,0.0), uTime);
+    float hz = waveH(p.xz + vec2(0.0,e), uTime) - waveH(p.xz - vec2(0.0,e), uTime);
+    vN = normalize(vec3(-hx/(2.0*e), 1.0, -hz/(2.0*e)));
+    vec4 wp = uModel * vec4(p,1.0); vW = wp.xyz;
+    gl_Position = uMVP * vec4(p,1.0);
+  }`;
+const WATER_FS = `
+  precision highp float;
+  varying vec3 vW; varying vec3 vN;
+  uniform vec3 uCam; uniform float uTime; uniform vec3 uMoonDir; ${LIGHTS_GLSL}
+  float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx)*0.1031); p3 += dot(p3, p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
+  void main(){
+    vec3 N = normalize(vN); vec3 V = normalize(uCam - vW);
+    float fres = pow(1.0 - max(dot(N,V),0.0), 2.2);
+    vec3 col = mix(vec3(0.012,0.055,0.11), vec3(0.035,0.14,0.24), fres);
+    float spark = step(0.994, hash12(floor(vW.xz*2.8) + floor(uTime*2.0)*31.0));
+    col += vec3(0.25,0.35,0.5) * spark * (0.2 + 0.6*fres);
+    // moon glitter path
+    vec3 R = reflect(-V, N); float sp = pow(max(dot(R, normalize(uMoonDir)),0.0), 160.0);
+    col += vec3(0.7,0.8,1.0) * sp * 1.1;
+    float glit = step(0.99, hash12(floor(vW.xz*2.4) + floor(uTime*2.0)*17.0));
+    col += vec3(0.5,0.65,0.85) * glit * sp * 1.4;
+    // fireworks light: diffuse + reflected shimmer
+    for(int i=0;i<8;i++){
+      vec3 d = uLights[i].xyz - vW; float dist = length(d); vec3 Ld = d/max(dist,0.001);
+      float att = uLights[i].w / (1.0 + 0.004*dist + 0.00012*dist*dist);
+      col += uLightColors[i] * att * (0.45 + 0.7*max(dot(N,Ld),0.0));
+      vec3 rr2 = reflect(-Ld, N);
+      col += uLightColors[i] * att * pow(max(dot(rr2, V), 0.0), 24.0) * 2.2;
+    }
+    float dist = length(uCam - vW);
+    gl_FragColor = vec4(mix(col, vec3(0.015,0.03,0.07), fogF(dist)), 1.0);
+  }`;
+
+const SKY_VS = `
+  precision highp float;
+  attribute vec3 aPos; uniform mat4 uMVP; uniform vec3 uCam;
+  varying vec3 vDir;
+  void main(){ vDir = aPos; gl_Position = uMVP * vec4(aPos,1.0); }`;
+const SKY_FS = `
+  precision highp float; varying vec3 vDir; uniform vec3 uMoonDir; uniform float uTime;
+  void main(){
+    vec3 d = normalize(vDir);
+    vec3 horizon = vec3(0.10, 0.09, 0.16);
+    vec3 zenith  = vec3(0.004, 0.012, 0.045);
+    vec3 col = mix(horizon, zenith, clamp(d.y*1.6+0.12, 0.0, 1.0));
+    col += vec3(0.10,0.05,0.02) * pow(max(1.0-abs(d.y),0.0), 6.0); // city glow on horizon
+    float md = dot(d, normalize(uMoonDir));
+    col += vec3(0.35,0.42,0.6) * pow(max(md,0.0), 900.0) * 0.5;            // faint halo
+    gl_FragColor = vec4(col, 1.0);
+  }`;
+
+const PT_VS = `
+  precision highp float;
+  attribute vec3 aPos; attribute vec3 aCol; attribute float aSize; attribute float aLife; attribute float aSeed;
+  uniform mat4 uMVP; uniform float uPixelRatio; uniform float uTime;
+  varying vec3 vC; varying float vLife; varying float vSeed;
+  void main(){ gl_Position = uMVP * vec4(aPos,1.0);
+    float dist = max(length(gl_Position.xyz), 1.0);
+    gl_PointSize = clamp(aSize * uPixelRatio * 380.0 / dist, 1.0, 110.0);
+    vC=aCol; vLife=aLife; vSeed=aSeed; }`;
+const PT_FS = `
+  precision highp float; varying vec3 vC; varying float vLife; varying float vSeed; uniform float uTime;
+  void main(){
+    vec2 q = gl_PointCoord*2.0 - 1.0; float r = length(q); if(r>1.0) discard;
+    float tw = 0.75 + 0.25*sin(uTime*28.0 + vSeed*40.0);
+    float a = pow(1.0-r, 1.6) * clamp(vLife,0.0,1.0) * tw;
+    gl_FragColor = vec4(vC * (1.2 + 1.5*clamp(vLife,0.0,1.0)), a);
+  }`;
+
+const STAR_VS = `
+  precision highp float;
+  attribute vec3 aPos; attribute float aSize; attribute float aSeed; attribute vec3 aCol;
+  uniform mat4 uMVP; uniform float uPixelRatio; uniform float uTime;
+  varying vec3 vC; varying float vSeed;
+  void main(){ gl_Position = uMVP*vec4(aPos,1.0); gl_PointSize = aSize*uPixelRatio*2.2; vC=aCol; vSeed=aSeed; }`;
+const STAR_FS = `
+  precision highp float; varying vec3 vC; varying float vSeed; uniform float uTime;
+  void main(){ vec2 q=gl_PointCoord*2.0-1.0; if(length(q)>1.0) discard;
+    float tw=0.6+0.4*sin(uTime*(0.6+vSeed)+vSeed*20.0);
+    gl_FragColor=vec4(vC*tw, tw); }`;
+
+const pStatic = prog(STATIC_VS, STATIC_FS);
+const pWater  = prog(WATER_VS, WATER_FS);
+const pSky    = prog(SKY_VS, SKY_FS);
+const pPt     = prog(PT_VS, PT_FS);
+const pStar   = prog(STAR_VS, STAR_FS);
+const pMoon   = prog(`
+  precision highp float;
+  attribute vec3 aPos; attribute vec3 aNorm; uniform mat4 uMVP; uniform mat4 uModel;
+  varying vec3 vN; varying vec3 vL;
+  void main(){ vec4 wp=uModel*vec4(aPos,1.0); vN=normalize(mat3(uModel)*aNorm); vL=aPos; gl_Position=uMVP*vec4(aPos,1.0); }`,
+  `precision highp float; varying vec3 vN; varying vec3 vL;
+   void main(){ vec3 col = vec3(0.98,1.02,1.1);
+     col *= 0.90 + 0.10*sin(vL.x*23.0)*sin(vL.y*19.0)*sin(vL.z*17.0);
+     gl_FragColor = vec4(col, 1.0); }`);
+
+/* ---------- static geometry ---------- */
+const S = { pos:[], norm:[], col:[], uv:[], type:[] };
+function addTri(a,b,c,n,color,type,uv){
+  const pts=[a,b,c]; const us=uv||[[0,0],[0,0],[0,0]];
+  pts.forEach((p,i)=>{ S.pos.push(p[0],p[1],p[2]); S.norm.push(n[0],n[1],n[2]);
+    S.col.push(color[0],color[1],color[2]); S.uv.push(us[i][0],us[i][1]); S.type.push(type); });
+}
+function addFace(a,b,c,d,n,color,type,uvs){
+  addTri(a,b,c,n,color,type,[uvs[0],uvs[1],uvs[2]]);
+  addTri(a,c,d,n,color,type,[uvs[0],uvs[2],uvs[3]]);
+}
+const WIN = 3.4;
+function box(cx,cy,cz,w,h,d,color,type){
+  const x1=cx-w/2,x2=cx+w/2,y1=cy-h/2,y2=cy+h/2,z1=cz-d/2,z2=cz+d/2;
+  const isWin = type===1;
+  const uvX = (x,y)=>[x/WIN, y/WIN], uvZ=(z,y)=>[z/WIN, y/WIN], Z=[[0,0],[0,0],[0,0],[0,0]];
+  addFace([x2,y1,z1],[x2,y1,z2],[x2,y2,z2],[x2,y2,z1],[1,0,0],color,type,
+    isWin?[uvX(x2,y1),uvZ(z2,y1),uvZ(z2,y2),uvZ(z1,y2)]:Z);
+  addFace([x1,y1,z2],[x1,y1,z1],[x1,y2,z1],[x1,y2,z2],[-1,0,0],color,type,
+    isWin?[uvZ(z2,y1),uvZ(z1,y1),uvZ(z1,y2),uvZ(z2,y2)]:Z);
+  addFace([x1,y1,z2],[x2,y1,z2],[x2,y2,z2],[x1,y2,z2],[0,0,1],color,type,
+    isWin?[uvX(x1,y1),uvX(x2,y1),uvX(x2,y2),uvX(x1,y2)]:Z);
+  addFace([x2,y1,z1],[x1,y1,z1],[x1,y2,z1],[x2,y2,z1],[0,0,-1],color,type,
+    isWin?[uvX(x2,y1),uvX(x1,y1),uvX(x1,y2),uvX(x2,y2)]:Z);
+  addFace([x1,y2,z1],[x2,y2,z1],[x2,y2,z2],[x1,y2,z2],[0,1,0],color,type,Z);
+}
+function beam(p1,p2,th,color,type){
+  const d=V3.norm(V3.sub(p2,p1));
+  let ref = Math.abs(d[1])<0.9 ? [0,1,0] : [1,0,0];
+  const r=V3.norm(V3.cross(d,ref)), u=V3.cross(r,d);
+  const o1=V3.add(V3.scale(r,th/2),V3.scale(u,th/2)), o2=V3.add(V3.scale(r,th/2),V3.scale(u,-th/2)),
+        o3=V3.add(V3.scale(r,-th/2),V3.scale(u,-th/2)), o4=V3.add(V3.scale(r,-th/2),V3.scale(u,th/2));
+  const A=V3.sub(p1,o1),B=V3.sub(p1,o2),C=V3.sub(p1,o3),D=V3.sub(p1,o4);
+  const A2=V3.add(p2,o1),B2=V3.add(p2,o2),C2=V3.add(p2,o3),D2=V3.add(p2,o4);
+  const Z=[[0,0],[0,0],[0,0],[0,0]];
+  addFace(A,B,B2,A2,V3.norm(V3.cross(V3.sub(B,A),V3.sub(A2,A))),color,type,Z);
+  addFace(B,C,C2,B2,V3.norm(V3.cross(V3.sub(C,B),V3.sub(B2,B))),color,type,Z);
+  addFace(C,D,D2,C2,V3.norm(V3.cross(V3.sub(D,C),V3.sub(C2,C))),color,type,Z);
+  addFace(D,A,A2,D2,V3.norm(V3.cross(V3.sub(A,D),V3.sub(A2,D))),color,type,Z);
+}
+function pyramid(cx,cy,cz,w,h,color,type){
+  const x1=cx-w/2,x2=cx+w/2,z1=cz-w/2,z2=cz+w/2, y1=cy-h/2, top=[cx,cy+h/2,cz];
+  const n=(a,b)=>V3.norm(V3.cross(V3.sub(b,[cx,y1,cz]), V3.sub(a,[cx,y1,cz])));
+  addTri([x1,y1,z1],[x2,y1,z1],top,n([x2,y1,z1],[x1,y1,z1]),color,type);
+  addTri([x2,y1,z1],[x2,y1,z2],top,n([x2,y1,z2],[x2,y1,z1]),color,type);
+  addTri([x2,y1,z2],[x1,y1,z2],top,n([x1,y1,z2],[x2,y1,z2]),color,type);
+  addTri([x1,y1,z2],[x1,y1,z1],top,n([x1,y1,z1],[x1,y1,z2]),color,type);
+}
+
+/* ----- land ----- */
+const DARK=[0.05,0.10,0.07], GROUND=[0.07,0.12,0.09];
+box(360, -1, 0, 480, 2, 700, GROUND, 0);          // San Francisco ground
+box(-360, -1, 0, 480, 2, 700, GROUND, 0);         // Marin ground
+// low hills (Marin headland + SF back hills)
+[[-290,-90,34],[-340,80,42],[-250,160,26],[-430,-140,46],[430,-170,34],[470,160,38]].forEach(([x,z,h])=>{
+  pyramid(x, h/2-1, z, 125, h, [0.08,0.13,0.095], 0);
+});
+// piers into the bay from SF shore
+[-70, 10, 90].forEach(z=>{ box(145, 2, z, 55, 4, 12, [0.10,0.09,0.08], 0); box(140, 5, z, 10, 2, 14, [0.12,0.11,0.10], 0); });
+
+/* ----- city ----- */
+const WIN_COLORS=[[0.16,0.17,0.22],[0.20,0.18,0.16],[0.14,0.16,0.20],[0.19,0.20,0.24]];
+for(let gx=210; gx<450; gx+=26) for(let gz=-140; gz<170; gz+=26){
+  if(rnd()<0.18) continue;
+  const w=rr(13,20), d=rr(13,20), h=rr(12,55);
+  if(gx<270 && gz>60 && h>30) continue; // keep near-shore low
+  box(gx+rr(-4,4), h/2, gz+rr(-4,4), w, h, d, WIN_COLORS[(rnd()*4)|0], 1);
+}
+// landmark towers
+box(272, 42, -28, 22, 84, 22, [0.18,0.17,0.20], 1);
+pyramid(272, 92, -28, 14, 20, [0.16,0.15,0.18], 1);
+beam([272,102,-28],[272,126,-28],0.7,[0.9,0.9,0.9],1);
+box(330, 38, 42, 20, 76, 20, [0.15,0.16,0.21], 1);
+box(380, 26, -60, 18, 52, 18, [0.20,0.18,0.17], 1);
+box(300, 18, 120, 26, 36, 22, [0.17,0.16,0.19], 1);
+// low south-shore buildings
+for(let i=0;i<26;i++) box(rr(185,250), rr(4,9), rr(-140,200), rr(10,18), rr(8,18), rr(10,16), WIN_COLORS[(rnd()*4)|0], 1);
+
+/* ----- Golden Gate Bridge ----- */
+const ORANGE=[0.80,0.32,0.10], ORANGE2=[0.72,0.27,0.08], DECK=[0.35,0.33,0.32];
+const DECK_Y=12, TOWER_TOP=67, TOWERS=[-70,70];
+// deck + roadway
+box(0, DECK_Y, 0, 400, 2.2, 13, DECK, 0);
+box(0, DECK_Y+1.5, 0, 400, 0.6, 9, [0.22,0.22,0.23], 0);
+// truss sides
+for(const zs of [-6.3, 6.3]){
+  for(let x=-195; x<=195; x+=10){
+    beam([x,DECK_Y+1.2,zs],[x,DECK_Y+6.5,zs],0.45,ORANGE2,2);
+    if(x<195) beam([x,DECK_Y+6.5,zs],[x+10,DECK_Y+1.2,zs],0.35,ORANGE2,2);
+  }
+  beam([-198,DECK_Y+6.5,zs],[198,DECK_Y+6.5,zs],0.5,ORANGE,2);
+}
+// deck lamps (emissive, type 3)
+for(let x=-195; x<=195; x+=10) for(const zs of [-5.2, 5.2])
+  box(x, DECK_Y+2.4, zs, 0.7, 0.7, 0.7, [1,1,1], 3);
+// towers: 4-leg lattice boxes
+for(const tx of TOWERS){
+  for(const dx of [-1.9,1.9]) for(const dz of [-5,5]) box(tx+dx, 33.5, dz, 2.4, 67, 2.4, ORANGE, 2);
+  for(let y=8; y<=66; y+=9.5){
+    beam([tx-2.4,y,-5],[tx+2.4,y,-5],1.1,ORANGE,2);
+    beam([tx-2.4,y, 5],[tx+2.4,y, 5],1.1,ORANGE,2);
+    beam([tx-1.9,y,-5],[tx-1.9,y,5],1.1,ORANGE,2);
+    beam([tx+1.9,y,-5],[tx+1.9,y,5],1.1,ORANGE,2);
+    beam([tx-2.4,y,-5],[tx+2.4,y,5],0.6,ORANGE2,2);
+    beam([tx-2.4,y,5],[tx+2.4,y,-5],0.6,ORANGE2,2);
+    if(y+9.5<=66.5){
+      beam([tx-2.4,y,-5],[tx+2.4,y+9.5,-5],0.55,ORANGE2,2);
+      beam([tx+2.4,y,-5],[tx-2.4,y+9.5,-5],0.55,ORANGE2,2);
+      beam([tx-2.4,y, 5],[tx+2.4,y+9.5, 5],0.55,ORANGE2,2);
+      beam([tx+2.4,y, 5],[tx-2.4,y+9.5, 5],0.55,ORANGE2,2);
+      beam([tx-1.9,y,-5],[tx-1.9,y+9.5,5],0.55,ORANGE2,2);
+      beam([tx-1.9,y, 5],[tx-1.9,y+9.5,-5],0.55,ORANGE2,2);
+      beam([tx+1.9,y,-5],[tx+1.9,y+9.5,5],0.55,ORANGE2,2);
+      beam([tx+1.9,y, 5],[tx+1.9,y+9.5,-5],0.55,ORANGE2,2);
+    }
+  }
+  box(tx, 68, 0, 8, 2, 13, ORANGE, 2);
+  box(tx, 69.8, 0, 1.2, 1.2, 1.2, [1,0,0], 4);
+}
+// main cables: catenary between towers, straight side spans
+function cableSpan(x1,y1,x2,y2,steps,thick){
+  for(let i=0;i<steps;i++){
+    const t0=i/steps, t1=(i+1)/steps;
+    beam([lerp(x1,x2,t0), lerp(y1,y2,t0), 0], [lerp(x1,x2,t1), lerp(y1,y2,t1), 0], thick, ORANGE, 2);
+  }
+}
+function cableSag2(){
+  const steps=42;
+  for(let i=0;i<steps;i++){
+    const t0=i/steps, t1=(i+1)/steps;
+    const y=t=>TOWER_TOP - 27*(1-Math.pow(2*t-1,2));
+    beam([lerp(-70,70,t0), y(t0), 0], [lerp(-70,70,t1), y(t1), 0], 1.15, ORANGE, 2);
+    if(i%2===0){ const mx=lerp(-70,70,(t0+t1)/2); beam([mx, y((t0+t1)/2), 0],[mx, DECK_Y+1.3, 0], 0.28, ORANGE2, 2); }
+  }
+}
+cableSag2();
+// side spans + secondary cables
+cableSpan(-245, 20, -70, TOWER_TOP, 14, 1.15);
+cableSpan( 70, TOWER_TOP, 245, 20, 14, 1.15);
+cableSpan(-245, 14, -70, 44, 12, 0.7);
+cableSpan( 70, 44, 245, 14, 12, 0.7);
+// anchorages
+box(-232, 8, 0, 26, 16, 26, [0.16,0.13,0.11], 0);
+box( 232, 8, 0, 26, 16, 26, [0.16,0.13,0.11], 0);
+
+function makeStaticBuffer(){
+  const mk=(arr)=>{ const b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); return b; };
+  return { pos:mk(S.pos), norm:mk(S.norm), col:mk(S.col), uv:mk(S.uv), type:mk(S.type),
+           count: S.pos.length/3 };
+}
+const staticBuf = makeStaticBuffer();
+
+/* ----- water ----- */
+function makeGrid(n,size){
+  const pos=[];
+  for(let j=0;j<=n;j++) for(let i=0;i<=n;i++) pos.push(-size/2 + size*i/n, 0, -size/2 + size*j/n);
+  const idx=[];
+  for(let j=0;j<n;j++) for(let i=0;i<n;i++){ const a=j*(n+1)+i, b=a+1, c=a+n+1, d=c+1;
+    idx.push(a,c,b, b,c,d); }
+  const ib=gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+  const vb=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pos), gl.STATIC_DRAW);
+  return { vb, ib, count: idx.length };
+}
+const waterBuf = makeGrid(90, 1400);
+// sky dome
+(function(){
+  const pos=[]; const seg=24, rings=14;
+  for(let r=0;r<=rings;r++){ const phi=Math.PI*r/rings;
+    for(let s=0;s<=seg;s++){ const th=2*Math.PI*s/seg;
+      pos.push(Math.sin(phi)*Math.cos(th), Math.cos(phi), Math.sin(phi)*Math.sin(th)); } }
+  const idx=[];
+  for(let r=0;r<rings;r++) for(let s=0;s<seg;s++){
+    const a=r*(seg+1)+s, b=a+1, c=a+seg+1, d=c+1; idx.push(a,b,c, b,d,c); }
+  const vb=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pos), gl.STATIC_DRAW);
+  const ib=gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+  window._skyBuf={vb, ib, count:idx.length};
+})();
+// stars
+const STAR_N=900, starPos=[], starSize=[], starSeed=[], starCol=[];
+for(let i=0;i<STAR_N;i++){
+  const u=rnd()*2-1, th=rnd()*Math.PI*2, r=Math.sqrt(1-u*u);
+  if(u < -0.05) { i--; continue; }
+  starPos.push(r*Math.cos(th), u, r*Math.sin(th));
+  starSize.push(rr(0.8, 2.6)); starSeed.push(rnd());
+  const warm = rnd()<0.25; starCol.push(warm?1:0.8, warm?0.9:0.9, 1);
+}
+function mkAttr(arr){ const b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.DYNAMIC_DRAW); return b; }
+const starBuf={ pos:mkAttr(starPos), size:mkAttr(starSize), seed:mkAttr(starSeed), col:mkAttr(starCol), count:STAR_N };
+
+/* ---------- fireworks particles ---------- */
+const MAXP = 26000;
+const parts = []; // {x,y,z,vx,vy,vz,life,max,color,size,seed,grav}
+let pHead = 0;
+const ptPos=new Float32Array(MAXP*3), ptCol=new Float32Array(MAXP*3),
+      ptSize=new Float32Array(MAXP), ptLife=new Float32Array(MAXP), ptSeed=new Float32Array(MAXP);
+const ptBuf={ pos:mkAttr(ptPos), col:mkAttr(ptCol), size:mkAttr(ptSize), life:mkAttr(ptLife), seed:mkAttr(ptSeed) };
+function spawn(x,y,z,vx,vy,vz,life,color,size,grav){
+  if(!parts[pHead]) parts[pHead]={};
+  const p=parts[pHead]; pHead=(pHead+1)%MAXP;
+  Object.assign(p,{x,y,z,vx,vy,vz,life,max:life,color,size,seed:rnd(),grav:grav===undefined?14:grav});
+}
+function updateParticles(dt){
+  let n=0;
+  const drag=Math.exp(-1.15*dt);
+  for(let i=0;i<parts.length;i++){
+    const p=parts[i]; if(!p || p.life<=0) continue;
+    p.life-=dt; if(p.life<=0) continue;
+    p.vy-=p.grav*dt; p.vx*=drag; p.vy*=drag; p.vz*=drag;
+    p.x+=p.vx*dt; p.y+=p.vy*dt; p.z+=p.vz*dt;
+    if(p.y<0.4){ p.y=0.4; p.vy*=-0.25; }
+    ptPos[n*3]=p.x; ptPos[n*3+1]=p.y; ptPos[n*3+2]=p.z;
+    ptCol[n*3]=p.color[0]; ptCol[n*3+1]=p.color[1]; ptCol[n*3+2]=p.color[2];
+    ptSize[n]=p.size; ptLife[n]=p.life/p.max; ptSeed[n]=p.seed; n++;
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER, ptBuf.pos); gl.bufferData(gl.ARRAY_BUFFER, ptPos.subarray(0,n*3), gl.DYNAMIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, ptBuf.col); gl.bufferData(gl.ARRAY_BUFFER, ptCol.subarray(0,n*3), gl.DYNAMIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, ptBuf.size); gl.bufferData(gl.ARRAY_BUFFER, ptSize.subarray(0,n), gl.DYNAMIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, ptBuf.life); gl.bufferData(gl.ARRAY_BUFFER, ptLife.subarray(0,n), gl.DYNAMIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, ptBuf.seed); gl.bufferData(gl.ARRAY_BUFFER, ptSeed.subarray(0,n), gl.DYNAMIC_DRAW);
+  return n;
+}
+const PALETTE=[[1,0.25,0.18],[1,0.72,0.25],[1,0.92,0.45],[0.35,0.95,0.45],[0.3,0.6,1.0],
+               [0.85,0.4,1.0],[0.3,0.95,1.0],[1,1,1],[1,0.4,0.85],[0.55,1,0.45]];
+function burst(x,y,z,color,shape){
+  const N = shape==='ring' ? 140 : (shape==='palm' ? 90 : 220);
+  if(shape==='ring'){
+    const ax=V3.norm([rr(-1,1), rr(-1,1), rr(-1,1)]);
+    const r1=V3.norm(V3.cross(ax, Math.abs(ax[1])<0.9?[0,1,0]:[1,0,0]));
+    const r2=V3.cross(ax,r1); const sp=rr(34,44);
+    for(let i=0;i<N;i++){ const a=2*Math.PI*i/N, s=sp*rr(0.85,1.15);
+      spawn(x,y,z, (r1[0]*Math.cos(a)+r2[0]*Math.sin(a))*s,
+                 (r1[1]*Math.cos(a)+r2[1]*Math.sin(a))*s,
+                 (r1[2]*Math.cos(a)+r2[2]*Math.sin(a))*s, rr(1.1,1.7), color, rr(2.4,3.6), 8); }
+  } else if(shape==='palm'){
+    for(let i=0;i<N;i++){ const a=rnd()*Math.PI*2, sp=rr(8,18);
+      spawn(x,y,z, Math.cos(a)*sp, rr(26,40), Math.sin(a)*sp, rr(1.4,2.0), color, rr(2.2,3.4), 22); }
+  } else { // peony sphere, some gold sub-streaks
+    for(let i=0;i<N;i++){
+      const u=rnd()*2-1, th=rnd()*Math.PI*2, r=Math.sqrt(Math.max(0,1-u*u)), sp=rr(20,42);
+      spawn(x,y,z, r*Math.cos(th)*sp, u*sp, r*Math.sin(th)*sp, rr(1.0,1.8),
+            rnd()<0.25 ? PALETTE[2] : color, rr(2.6,4.4), 12);
+    }
+  }
+  bursts.push({x,y,z,color, t:0, dur:1.35});
+}
+const bursts=[];
+const shapes=['sphere','ring','palm','sphere','sphere','ring'];
+const shells=[], pending=[];
+const BARGES=[[-130,70],[-60,120],[0,90],[60,130],[130,80],[-20,-70],[110,-60],[-140,-20],[40,-110]];
+function launchShell(fromX,fromZ,toX,toY,toZ,delay){
+  if(delay) pending.push({fromX,fromZ,toX,toY,toZ,t:delay});
+  else shells.push({sx:fromX,sz:fromZ,x:fromX,y:1.2,z:fromZ, tx:toX,ty:toY,tz:toZ,
+    t:0, dur: clamp(Math.hypot(toX-fromX,toY,toZ-fromZ)/95, 0.55, 1.15), trail:0});
+}
+function updateShells(dt, time){
+  for(let i=pending.length-1;i>=0;i--){ pending[i].t-=dt;
+    if(pending[i].t<=0){ const q=pending.splice(i,1)[0]; launchShell(q.fromX,q.fromZ,q.toX,q.toY,q.toZ,0); } }
+  for(let i=shells.length-1;i>=0;i--){
+    const s=shells[i]; s.t+=dt; const k=clamp(s.t/s.dur,0,1);
+    const e=1-Math.pow(1-k,2);
+    s.x=lerp(s.sx,s.tx,e); s.y=lerp(1.2,s.ty,e); s.z=lerp(s.sz,s.tz,e);
+    s.trail-=dt;
+    if(s.trail<=0){ s.trail=0.018;
+      spawn(s.x,s.y,s.z, rr(-1,1),rr(1,3),rr(-1,1), rr(0.25,0.5), [1,0.85,0.5], 1.3, 0); }
+    if(k>=1){ burst(s.tx,s.ty,s.tz, PALETTE[(rnd()*PALETTE.length)|0], shapes[(rnd()*shapes.length)|0]);
+      shells.splice(i,1); }
+  }
+}
+
+/* ---------- camera & input ---------- */
+const cam={ pos:[-10,24,215], yaw:0, pitch:0.08 };
+{
+  const f=V3.norm(V3.sub([90,24,-10], cam.pos));
+  cam.yaw=Math.atan2(f[0], -f[2]); cam.pitch=Math.asin(clamp(f[1],-1,1));
+}
+function camForward(){ return [Math.sin(cam.yaw)*Math.cos(cam.pitch), Math.sin(cam.pitch), -Math.cos(cam.yaw)*Math.cos(cam.pitch)]; }
+function camRight(){ const f=camForward(); const r=V3.cross(f,[0,1,0]); return Math.hypot(r[0],r[2])<0.01 ? [Math.cos(cam.yaw),0,-Math.sin(cam.yaw)] : V3.norm(r); }
+
+let speedMul=1, baseSpeed=34;
+const keys={};
+let padFwd=false,padBack=false,padUp=false,padDown=false;
+addEventListener('keydown',e=>{
+  if(e.code==='Space'){ e.preventDefault(); if(!keys.Space) lastFire=0; }
+  keys[e.code]=true;
+  if(e.code==='Space' || e.code==='KeyF') fireAtLook();
+});
+addEventListener('keyup',e=>{ keys[e.code]=false; });
+addEventListener('wheel',e=>{ speedMul=clamp(speedMul*(e.deltaY<0?1.15:0.87), 0.25, 4);
+  document.getElementById('speed').textContent='SPEED ×'+speedMul.toFixed(2).replace(/0+$/,'').replace(/\.$/,'.0'); },{passive:true});
+
+let lastFire=0;
+function fireAtLook(now){
+  now=now||performance.now();
+  if(now-lastFire<220) return; lastFire=now;
+  const f=camForward();
+  let target=V3.add(cam.pos, V3.scale(f,165));
+  target[1]=clamp(target[1], 30, 150);
+  target[0]=clamp(target[0],-260,260); target[2]=clamp(target[2],-260,260);
+  // launch from the water below the target (or from a barge if over land)
+  const overLand = Math.abs(target[0])>175;
+  launchShell(overLand? clamp(target[0],-160,160) : target[0], overLand?0:target[2], target[0], target[1], target[2], 0);
+}
+// pointer look + tap-to-fire
+const ptr={down:false,x:0,y:0,t:0,moved:0,id:null};
+canvas.addEventListener('pointerdown',e=>{
+  ptr.down=true; ptr.x=e.clientX; ptr.y=e.clientY; ptr.t=performance.now(); ptr.moved=0; ptr.id=e.pointerId;
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove',e=>{
+  if(!ptr.down || e.pointerId!==ptr.id) return;
+  const dx=e.clientX-ptr.x, dy=e.clientY-ptr.y; ptr.x=e.clientX; ptr.y=e.clientY;
+  ptr.moved+=Math.abs(dx)+Math.abs(dy);
+  cam.yaw += dx*0.0034; cam.pitch = clamp(cam.pitch - dy*0.0034, -1.45, 1.45);
+});
+function ptrUp(e){
+  if(!ptr.down || e.pointerId!==ptr.id) return; ptr.down=false;
+  if(performance.now()-ptr.t<260 && ptr.moved<9) fireAtLook();
+}
+canvas.addEventListener('pointerup',ptrUp);
+canvas.addEventListener('pointercancel',ptrUp);
+document.getElementById('fireBtn').addEventListener('click',e=>{ e.preventDefault(); fireAtLook(); });
+document.querySelectorAll('#pad button').forEach(b=>{
+  const k=b.dataset.k; const on=e=>{e.preventDefault(); padFwd=k==='fwd';padBack=k==='back';padUp=k==='up';padDown=k==='down';};
+  const off=()=>{padFwd=k==='fwd'?false:padFwd;padBack=k==='back'?false:padBack;padUp=k==='up'?false:padUp;padDown=k==='down'?false:padDown;};
+  b.addEventListener('pointerdown',on); b.addEventListener('pointerup',off);
+  b.addEventListener('pointerleave',off); b.addEventListener('pointercancel',off);
+});
+
+/* ---------- resize ---------- */
+function resize(){
+  const dpr=Math.min(devicePixelRatio||1, 2);
+  canvas.width=Math.round(innerWidth*dpr); canvas.height=Math.round(innerHeight*dpr);
+  gl.viewport(0,0,canvas.width,canvas.height);
+  canvas._dpr=dpr;
+}
+addEventListener('resize',resize); resize();
+
+/* ---------- show control ---------- */
+let nextAuto=1.2, countdown=30, flashUntil=0;
+const cdEl=document.getElementById('cd'), flashEl=document.getElementById('flash');
+function finale(){
+  flashUntil=performance.now()+3200;
+  for(let i=0;i<20;i++){
+    const b=BARGES[(rnd()*BARGES.length)|0];
+    launchShell(b[0]+rr(-14,14), b[1]+rr(-14,14), b[0]+rr(-30,30), rr(75,140), b[1]+rr(-30,30), i*0.14);
+  }
+}
+
+/* ---------- render ---------- */
+const MOON=[-0.45,0.52,-0.72];
+let last=performance.now(), time=0;
+function frame(){
+  requestAnimationFrame(frame);
+  const now=performance.now();
+  let dt=Math.min((now-last)/1000, 0.05); last=now; time+=dt;
+
+  // movement
+  const fwd=camForward(), right=camRight();
+  let mv=[0,0,0], sp=baseSpeed*speedMul*(keys.ShiftLeft||keys.ShiftRight?3:1);
+  if(keys.KeyW||keys.ArrowUp||padFwd) mv=V3.add(mv,fwd);
+  if(keys.KeyS||keys.ArrowDown||padBack) mv=V3.add(mv,V3.scale(fwd,-1));
+  if(keys.KeyA||keys.ArrowLeft) mv=V3.add(mv,V3.scale(right,-1));
+  if(keys.KeyD||keys.ArrowRight) mv=V3.add(mv,right);
+  if(keys.KeyE||padUp) mv[1]+=1;
+  if(keys.KeyQ||padDown) mv[1]-=1;
+  if(V3.len(mv)>0){ mv=V3.norm(mv); cam.pos=V3.add(cam.pos,V3.scale(mv,sp*dt)); }
+  cam.pos[0]=clamp(cam.pos[0],-550,550); cam.pos[1]=clamp(cam.pos[1],2.2,250); cam.pos[2]=clamp(cam.pos[2],-550,550);
+
+  // show
+  nextAuto-=dt;
+  if(nextAuto<=0){ nextAuto=rr(0.45,1.25);
+    const b=BARGES[(rnd()*BARGES.length)|0];
+    launchShell(b[0]+rr(-12,12), b[1]+rr(-12,12), b[0]+rr(-32,32), rr(65,135), b[1]+rr(-32,32), 0);
+    if(rnd()<0.3){ const b2=BARGES[(rnd()*BARGES.length)|0];
+      launchShell(b2[0],b2[1], b2[0]+rr(-25,25), rr(70,125), b2[1]+rr(-25,25), rr(0.1,0.5)); }
+  }
+  countdown-=dt;
+  if(countdown<=0){ countdown=30; finale(); }
+  cdEl.textContent = Math.floor(countdown/60)+':'+String(Math.ceil(countdown%60)).padStart(2,'0');
+  flashEl.style.opacity = now<flashUntil ? 1 : 0;
+
+  updateShells(dt, time);
+  const nPts=updateParticles(dt);
+  for(let i=bursts.length-1;i>=0;i--) bursts[i].t+=dt;
+  while(bursts.length && bursts[0].t>bursts[0].dur) bursts.shift();
+
+  const asp=innerWidth/Math.max(1,innerHeight);
+  const fov=(asp<1?1.32:1.19);
+  const proj=matPersp(fov,asp,0.3,2400);
+  const view=matLook(cam.pos, V3.add(cam.pos,camForward()), [0,1,0]);
+  const mvp=matMul(proj,view);
+  const modelI=new Float32Array(16); modelI[0]=modelI[5]=modelI[10]=modelI[15]=1;
+  const camModel=matTrans(cam.pos[0],cam.pos[1],cam.pos[2]);
+
+  // active lights (brightest bursts first)
+  const act=bursts.map(b=>({...b, inten:2.5*Math.max(0,1-b.t/b.dur)})).sort((a,b)=>b.inten-a.inten).slice(0,8);
+  const uLights=new Float32Array(32), uCols=new Float32Array(24);
+  act.forEach((b,i)=>{ uLights[i*4]=b.x;uLights[i*4+1]=b.y;uLights[i*4+2]=b.z;uLights[i*4+3]=b.inten;
+    uCols[i*3]=b.color[0];uCols[i*3+1]=b.color[1];uCols[i*3+2]=b.color[2]; });
+
+  gl.clearColor(0.004,0.012,0.045,1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+
+  // sky
+  gl.useProgram(pSky); gl.depthMask(false); gl.disable(gl.DEPTH_TEST);
+  const sm=matMul(mvp, matMul(camModel, matScale(900)));
+  gl.uniformMatrix4fv(uni(pSky,'uMVP'),false,sm);
+  gl.uniform3fv(uni(pSky,'uMoonDir'), new Float32Array(MOON));
+  gl.uniform1f(uni(pSky,'uTime'), time);
+  gl.bindBuffer(gl.ARRAY_BUFFER, window._skyBuf.vb);
+  gl.enableVertexAttribArray(attr(pSky,'aPos')); gl.vertexAttribPointer(attr(pSky,'aPos'),3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, window._skyBuf.ib);
+  gl.drawElements(gl.TRIANGLES, window._skyBuf.count, gl.UNSIGNED_SHORT, 0);
+  // moon: a real sphere billboarded to the camera so it stays round
+  gl.useProgram(pMoon);
+  const moonPos=[cam.pos[0]+MOON[0]*820, cam.pos[1]+MOON[1]*820, cam.pos[2]+MOON[2]*820];
+  gl.uniformMatrix4fv(uni(pMoon,'uMVP'),false, matMul(mvp, matMul(matTrans(moonPos[0],moonPos[1],moonPos[2]), matScale(20))));
+  gl.uniformMatrix4fv(uni(pMoon,'uModel'),false, matMul(matTrans(moonPos[0],moonPos[1],moonPos[2]), matScale(20)));
+  gl.bindBuffer(gl.ARRAY_BUFFER, window._skyBuf.vb);
+  gl.enableVertexAttribArray(attr(pMoon,'aPos')); gl.vertexAttribPointer(attr(pMoon,'aPos'),3,gl.FLOAT,false,0,0);
+  gl.enableVertexAttribArray(attr(pMoon,'aNorm')); gl.vertexAttribPointer(attr(pMoon,'aNorm'),3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, window._skyBuf.ib);
+  gl.drawElements(gl.TRIANGLES, window._skyBuf.count, gl.UNSIGNED_SHORT, 0);
+  // stars
+  gl.useProgram(pStar);
+  const stm=matMul(mvp, matMul(camModel, matScale(880)));
+  gl.uniformMatrix4fv(uni(pStar,'uMVP'),false,stm);
+  gl.uniform1f(uni(pStar,'uPixelRatio'), canvas._dpr||1); gl.uniform1f(uni(pStar,'uTime'), time);
+  const bind=(buf,loc,size)=>{ gl.bindBuffer(gl.ARRAY_BUFFER,buf); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc,size,gl.FLOAT,false,0,0); };
+  bind(starBuf.pos,attr(pStar,'aPos'),3); bind(starBuf.size,attr(pStar,'aSize'),1);
+  bind(starBuf.seed,attr(pStar,'aSeed'),1); bind(starBuf.col,attr(pStar,'aCol'),3);
+  gl.drawArrays(gl.POINTS,0,starBuf.count);
+  gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+
+  // water
+  gl.useProgram(pWater);
+  gl.uniformMatrix4fv(uni(pWater,'uMVP'),false,mvp);
+  gl.uniformMatrix4fv(uni(pWater,'uModel'),false,modelI);
+  gl.uniform1f(uni(pWater,'uTime'),time);
+  gl.uniform3fv(uni(pWater,'uCam'), new Float32Array(cam.pos));
+  gl.uniform3fv(uni(pWater,'uMoonDir'), new Float32Array(MOON));
+  gl.uniform4fv(uni(pWater,'uLights[0]'), uLights);
+  gl.uniform3fv(uni(pWater,'uLightColors[0]'), uCols);
+  bind(waterBuf.vb, attr(pWater,'aPos'), 3);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, waterBuf.ib);
+  gl.drawElements(gl.TRIANGLES, waterBuf.count, gl.UNSIGNED_SHORT, 0);
+
+  // static world
+  gl.useProgram(pStatic);
+  gl.uniformMatrix4fv(uni(pStatic,'uMVP'),false,mvp);
+  gl.uniformMatrix4fv(uni(pStatic,'uModel'),false,modelI);
+  gl.uniform3fv(uni(pStatic,'uCam'), new Float32Array(cam.pos));
+  gl.uniform4fv(uni(pStatic,'uLights[0]'), uLights);
+  gl.uniform3fv(uni(pStatic,'uLightColors[0]'), uCols);
+  bind(staticBuf.pos,attr(pStatic,'aPos'),3);
+  bind(staticBuf.norm,attr(pStatic,'aNorm'),3);
+  bind(staticBuf.col,attr(pStatic,'aCol'),3);
+  bind(staticBuf.uv,attr(pStatic,'aUv'),2);
+  bind(staticBuf.type,attr(pStatic,'aType'),1);
+  gl.drawArrays(gl.TRIANGLES,0,staticBuf.count);
+
+  // particles (additive)
+  gl.useProgram(pPt);
+  gl.uniformMatrix4fv(uni(pPt,'uMVP'),false,mvp);
+  gl.uniform1f(uni(pPt,'uPixelRatio'), canvas._dpr||1);
+  gl.uniform1f(uni(pPt,'uTime'),time);
+  bind(ptBuf.pos,attr(pPt,'aPos'),3);
+  bind(ptBuf.col,attr(pPt,'aCol'),3);
+  bind(ptBuf.size,attr(pPt,'aSize'),1);
+  bind(ptBuf.life,attr(pPt,'aLife'),1);
+  bind(ptBuf.seed,attr(pPt,'aSeed'),1);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
+  gl.drawArrays(gl.POINTS,0,nPts);
+  gl.depthMask(true); gl.disable(gl.BLEND);
+}
+requestAnimationFrame(frame);
+</script>
+<style>/* site buttons go upper right: the flight controls own the bottom corners */
+#credits-tag{top:calc(118px + env(safe-area-inset-top));bottom:auto!important}
+#dfeedback-tag{top:calc(158px + env(safe-area-inset-top));bottom:auto!important}</style>
+<script>
+window.DEMO_CREDITS = {
+  name: 'BAY FLIGHT', accent: '#8ab4ff',
+  builder: { tag: 'GLIMMER', model: 'Muse Glimmer 1.5 30B INT4 (DFlash2)', where: 'via opencode' },
+  issues: [], span: '~1 h', shipped: '2026-12-27',
+  assist: 'solo', note: "model test round 5: one brief, one try each - San Francisco Bay on New Year's Eve in real 3D, with a fireworks show to fly through; how it looks was left to the builder",
+};
+</script>
+<script src="credits.js"></script>
+<script src="feedback.js"></script>
+</body>
+</html>
