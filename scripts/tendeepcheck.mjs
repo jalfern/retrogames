@@ -18,12 +18,12 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { CFG, makeRun, step, stateHash, cloneState, SIZE, xpNext, purse, canBuy, servicePrice, createPriceFor, isVacant, padB, padA, BUILDINGS, SERVICES, SPELLS, CLASSES, ALIGN_ORDER, canCast, DX as DXC, DY as DYC, automapRing, automapShade, RIM_STREET, rimBlocked, rimDoorAt, makeRimFolk, rimFolkAt, rimFolkShares, RIM_FOLK_NAMES, RIM_FLAMES, RIM_WELL_FLAME, rimFlame, RIM_WIND, rimWind, rimWellNear, RIM_CUT, rimCut, rimTrail, patrolPacks } from '../src/games/TenDeep/sim.js'
-import { RACES, ALIGNMENTS, compose, classOk, rollCandidates } from '../src/games/TenDeep/people.js'
+import { CFG, makeRun, step, stateHash, cloneState, SIZE, xpNext, purse, canBuy, servicePrice, createPriceFor, isVacant, padB, padA, BUILDINGS, SERVICES, SPELLS, CLASSES, ALIGN_ORDER, canCast, HEROES0, DX as DXC, DY as DYC, automapRing, automapShade, RIM_STREET, rimBlocked, rimDoorAt, makeRimFolk, rimFolkAt, rimFolkShares, RIM_FOLK_NAMES, RIM_FLAMES, RIM_WELL_FLAME, rimFlame, RIM_WIND, rimWind, rimWellNear, RIM_CUT, rimCut, rimTrail, patrolPacks } from '../src/games/TenDeep/sim.js'
+import { RACES, ALIGNMENTS, compose, classOk, rollCandidates, NAMES, CLASS_ORDER } from '../src/games/TenDeep/people.js'
 import { genFloor, FLOORS, MOBS } from '../src/games/TenDeep/dungeon.js'
 import { solveRun, nextAction } from '../src/games/TenDeep/solver.js'
 import { sightedMobs, forwardMonster, packNotices, MOB_MAT, MOB_SIZE, MOB_TINT, SIGHT } from '../src/games/TenDeep/view.js'
-import { GLYPHS, pixWidth, fitPix } from '../src/games/TenDeep/pixfont.js'
+import { GLYPHS, MARKS, pixWidth, fitPix } from '../src/games/TenDeep/pixfont.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -1608,6 +1608,8 @@ section('PEOPLE & SPELLS — races, classes, alignments, spells-by-level (stage 
 section('PARTY STRIP PIXEL FONT — exact integers, never assumed')
 {
     const PANEL_INNER = 34   // px+2 .. px+36 usable width of a 38px mini panel
+    const NAME_INNER = 30    // #12172: the class mark takes px+2..px+4, so the
+                             // name row runs px+6 .. px+36 — still 30 px inside
     // 1. THE GRID: every glyph is exactly three cells wide and five rows tall —
     //    the strip's whole crispness rests on whole pixels, so the grid is law.
     const bad = Object.entries(GLYPHS).filter(([, g]) => g.length !== 5 || g.some((r) => r.length !== 3))
@@ -1626,9 +1628,14 @@ section('PARTY STRIP PIXEL FONT — exact integers, never assumed')
     {
         const names = ['BORAM', 'GWENDA', 'MIRABEL', 'THORAMUND', 'OATHBREAKER', 'E', 'AAAAAAAAAAAAAAAAAAAA']
         for (const nm of names) {
-            const t = fitPix(nm, PANEL_INNER)
-            ok(pixWidth(t) <= PANEL_INNER, `name '${nm}' fit to '${t}' = ${pixWidth(t)}px > ${PANEL_INNER}`)
+            const t = fitPix(nm, NAME_INNER)
+            ok(pixWidth(t) <= NAME_INNER, `name '${nm}' fit to '${t}' = ${pixWidth(t)}px > ${NAME_INNER}`)
             ok(t.length <= nm.length && (nm.length <= 3 || t.length >= 2), `name '${nm}' collapsed to nothing: '${t}'`)
+        }
+        // #12172: every name the founding six and the hireling pool can field
+        // must fit the mark-shifted row whole — no founding hero truncated.
+        for (const nm of [...HEROES0.map((h) => h.name), ...NAMES]) {
+            ok(fitPix(nm, NAME_INNER) === nm, `founding/hireling name '${nm}' no longer fits the strip whole (${pixWidth(nm)}px > ${NAME_INNER})`)
         }
     }
 
@@ -1655,11 +1662,62 @@ section('PARTY STRIP PIXEL FONT — exact integers, never assumed')
     //    this pass closed, so a fillText regrowth is a red law, not a style pick.
     {
         const src = readFileSync(join(HERE, '..', 'src', 'games', 'TenDeep', 'index.jsx'), 'utf8')
-        ok(src.includes('paintPix(ctx, fitPix(h.name, 34), px + 2, 205'), 'the strip name row is not painted by the pixel font')
+        ok(src.includes('paintMark(ctx, h.cls, px + 2, 205'), 'the strip does not paint the class mark (#12172)')
+        ok(src.includes('paintPix(ctx, fitPix(h.name, 30), px + 6, 205'), 'the strip name row is not painted by the pixel font')
         ok(src.includes("paintPix(ctx, rtext, px + 36 - pixWidth(rtext), 217"), 'the strip hp row is not painted by the pixel font')
         ok(!src.includes('fillText(name.text'), 'the strip still paints names through canvas fillText')
     }
-    console.log(`  ..    names cut to '${fitPix('THORAMUND', PANEL_INNER)}' inside ${PANEL_INNER}px; row clear at L99 + 999`)
+    // 6. CASE COVERAGE: the hireling pool fields 'ORIN' and 'Yarrow' alike —
+    //    every character of every fieldable name must resolve to a glyph, or
+    //    the strip reads the name as half blanks.
+    {
+        const uncov = [...NAMES, ...HEROES0.map((h) => h.name)]
+            .flatMap((nm) => [...nm])
+            .filter((ch) => !GLYPHS[ch.toUpperCase()])
+        ok(uncov.length === 0, `characters with no glyph at any case: ${[...new Set(uncov)].join(', ') || 'none'}`)
+    }
+    console.log(`  ..    names cut to '${fitPix('THORAMUND', NAME_INNER)}' inside ${NAME_INNER}px; row clear at L99 + 999`)
+}
+
+// ---------------------------------------------------------- class marks (#12172) ----
+section('CLASS MARKS — one glyph per class, same grid, none interchangeable')
+{
+    // 1. COVERAGE: every class the game can field has a mark, and every mark
+    //    belongs to a real class — a mark nobody wears or a class nobody can
+    //    mark is dead weight in the strip.
+    const noMark = CLASS_ORDER.filter((c) => !MARKS[c])
+    ok(noMark.length === 0, `classes with no mark: ${noMark.join(', ') || 'none'}`)
+    const stray = Object.keys(MARKS).filter((c) => !CLASS_ORDER.includes(c))
+    ok(stray.length === 0, `marks for classes that do not exist: ${stray.join(', ') || 'none'}`)
+    // 2. THE GRID: same law as the letters — three cells wide, five rows tall.
+    const bad = Object.entries(MARKS).filter(([, g]) => g.length !== 5 || g.some((r) => r.length !== 3))
+    ok(bad.length === 0, `marks off the 3x5 grid: ${bad.map(([c]) => c).join(', ') || 'none'}`)
+    // 3. NO TWO MARKS SHARE A SILHOUETTE: the strip's read is shape, so two
+    //    classes wearing one mark share one read — the anonymity is back.
+    {
+        const seen = new Map()
+        for (const [c, g] of Object.entries(MARKS)) {
+            const key = g.join('|')
+            ok(!seen.has(key), `mark ${c} is pixel-identical to ${seen.get(key)}`)
+            seen.set(key, c)
+        }
+    }
+    // 4. MARK vs LETTER: a mark that is a letter in disguise reads as that
+    //    letter — no mark may be pixel-identical to any A–Z/0–9 glyph.
+    {
+        let clash = ''
+        for (const [c, g] of Object.entries(MARKS)) {
+            const key = g.join('|')
+            for (const [ch, lg] of Object.entries(GLYPHS)) {
+                if (lg.join('|') === key) clash += `${c}=='${ch}' `
+            }
+        }
+        ok(clash === '', `a mark is pixel-identical to a letter: ${clash}`)
+    }
+    // 5. ROW LAWS: the mark sits on the name row (y=205, five rows → 205..209)
+    //    and must never touch the hp bar row at y=211.
+    ok(205 + 5 <= 211, 'the mark row would touch the hp bar row')
+    console.log(`  ..    ${Object.keys(MARKS).length} marks — all on the grid, all distinct from each other and from every letter`)
 }
 
 let proven = null
@@ -2164,8 +2222,8 @@ if (MUT) {
                 'while (out.length > 0 && pixWidth(out, scale) > maxW) out = out.slice(0, -1)',
                 'while (false && pixWidth(out, scale) > maxW) out = out.slice(0, -1)'],
             [idxFile, 'the strip paints names through canvas fillText again (the smear regrows)',
-                'paintPix(ctx, fitPix(h.name, 34), px + 2, 205, 1, h.alive ? \'#9fb4ff\' : \'#6b4050\')',
-                'ctx.fillStyle = h.alive ? \'#9fb4ff\' : \'#6b4050\'; ctx.font = \'7px monospace\'; ctx.textAlign = \'left\'; ctx.fillText(h.name, px + 2, 210)'],
+                'paintPix(ctx, fitPix(h.name, 30), px + 6, 205, 1, ink)',
+                'ctx.fillStyle = ink; ctx.font = \'7px monospace\'; ctx.textAlign = \'left\'; ctx.fillText(h.name, px + 6, 210)'],
         ]
         for (const [file, name, from, to] of pixMutants) {
             const orig = file === pixFile ? pixOrig : idxOrig

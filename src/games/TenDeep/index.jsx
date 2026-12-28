@@ -32,7 +32,7 @@ import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, 
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import AttractMessage from '../../components/AttractMessage'
 import { MESSAGES, PRESS } from './attract.js'
-import { paintPix, pixWidth, fitPix } from './pixfont.js'
+import { paintPix, pixWidth, fitPix, paintMark } from './pixfont.js'
 import { vpadSize } from '../../components/vpadSize'
 
 const SIM_MS = 1000 / 60
@@ -1448,7 +1448,13 @@ const TenDeepGame = () => {
                 const px = 4 + i * 42
                 ctx.fillStyle = h.alive ? '#0c1024' : '#1a0d12'
                 ctx.fillRect(px, 204, 38, 18)
-                paintPix(ctx, fitPix(h.name, 34), px + 2, 205, 1, h.alive ? '#9fb4ff' : '#6b4050')
+                // #12172: the class mark returns to the strip — a 3×5 glyph in
+                // the name ink, left of the name, so a mage no longer reads
+                // like a swordsman at a glance. Name shifts right 4 px and its
+                // fit cap drops to 30 (px+6 .. px+36, still inside the panel).
+                const ink = h.alive ? '#9fb4ff' : '#6b4050'
+                paintMark(ctx, h.cls, px + 2, 205, 1, ink)
+                paintPix(ctx, fitPix(h.name, 30), px + 6, 205, 1, ink)
                 ctx.fillStyle = '#333'; ctx.fillRect(px + 2, 211, 34, 2)
                 ctx.fillStyle = '#e5484d'; ctx.fillRect(px + 2, 211, 34 * Math.max(0, h.hp / h.maxHp), 2)
                 ctx.fillStyle = '#224'; ctx.fillRect(px + 2, 214, 34, 2)
