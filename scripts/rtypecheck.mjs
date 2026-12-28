@@ -8172,24 +8172,34 @@ if (MUTANT) {
     const simSrc8977 = readFileSync(SIM, 'utf8')
     const jsxSrc8977 = readFileSync(SHELL, 'utf8')
     const pushed8977 = new Set()
-    const re8977 = /events\.push\(/g
-    let m8977
-    while ((m8977 = re8977.exec(simSrc8977))) {
-        let depth = 1, i = m8977.index + m8977[0].length, args = ''
-        while (i < simSrc8977.length && depth > 0) {
-            const c = simSrc8977[i]
-            if (c === '(') depth++
-            else if (c === ')') { depth--; if (depth === 0) break }
-            else if (depth > 0) args += c
-            i++
+    // #12092: the net used to scan sim.js only, but the shell pushes events of
+    // its own (leg1 at stage start, the DEV-only DebugKit verbs) — a future
+    // shell-side push with no table key would ship silent past a sim-only scan
+    // (tmdvoicecheck's lesson, #12071: scan the whole game, not just the
+    // engine). The paren-balanced walk now runs over both sources; the pushed
+    // sets union.
+    const scanPushes8977 = (src) => {
+        const re8977 = /events\.push\(/g
+        let m8977
+        while ((m8977 = re8977.exec(src))) {
+            let depth = 1, i = m8977.index + m8977[0].length, args = ''
+            while (i < src.length && depth > 0) {
+                const c = src[i]
+                if (c === '(') depth++
+                else if (c === ')') { depth--; if (depth === 0) break }
+                else if (depth > 0) args += c
+                i++
+            }
+            for (const q of args.matchAll(/'([^']+)'/g)) pushed8977.add(q[1])
         }
-        for (const q of args.matchAll(/'([^']+)'/g)) pushed8977.add(q[1])
     }
+    scanPushes8977(simSrc8977)
+    scanPushes8977(jsxSrc8977)
     const iTable8977 = jsxSrc8977.indexOf('const sfx = {')
     const table8977 = jsxSrc8977.slice(iTable8977, jsxSrc8977.indexOf('\n        }', iTable8977))
     const voiced8977 = new Set([...table8977.matchAll(/'?([A-Za-z0-9_]+)'?:\s*\(\)/g)].map((x) => x[1]))
     const silent8977 = [...pushed8977].filter((ev) => !voiced8977.has(ev)).sort()
-    r.check('#8977 no silent ceremonies: every event the sim pushes has a voice in the sfx table',
+    r.check('#8977 no silent ceremonies: every event the sim or shell pushes has a voice in the sfx table',
         silent8977.length === 0 && pushed8977.size >= 90,
         silent8977.length ? `silent: ${silent8977.join(', ')}` : `${pushed8977.size} events, all voiced`)
 }
