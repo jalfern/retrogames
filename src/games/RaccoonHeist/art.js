@@ -420,7 +420,25 @@ function buildTex(key, a) {
                 // ACES rolls off past ~1 linear). Capping the mix at ~0.75 of the way
                 // to furLite keeps the grain and the markings on the lit side — the
                 // look page's night-stealth ink, not a glow blob.
+                // #12000 gap 3: a low-frequency grizzle blotch under the streaks. The
+                // long strands keep grain at 7 m, but the tile still mip-folds to one
+                // even grey slab and the body reads as a lump — the same failure the
+                // brick facade had before its 128 px patchwork (#12034). Patches of
+                // ~13 px inside the 64 px tile survive every mip level down to body
+                // scale, so the rump/chest carry tonal variation, not just a collar.
+                // Multiplicative around the base (the brick recipe's k, not a mix
+                // toward furDark/furLite: their distances from the base are 3.7:1,
+                // so a symmetric colour mix drags the whole body down a value step).
+                // Gains are sized against the facet shading, not the streaks: at 7 m
+                // the rump's triangle fan swings ~±15 luma and an albedo patch under
+                // that is invisible (measured: high-pass sd unmoved at 0.6/0.35).
+                // The dark side carries the grizzle read (−8% typical, −39% worst,
+                // 43% of the tile); the bright side a gentler gain to stay under the
+                // clip ceiling #9515 set for the lit side (+7% typical, +22% worst).
+                const blotch = (fbm(x / 13, y / 13, 233, 2) - 0.375)   // fbm(…,2) averages ~0.375
                 let col = mixC(PAL.fur, PAL.furLite, (streak - 0.5) * 1.15 + 0.22)
+                const k = 1 + blotch * (blotch < 0 ? 1.2 : 0.75)
+                col = [col[0] * k, col[1] * k, col[2] * k]
                 if (fleck > 0.7) col = mixC(col, PAL.furDark, (fleck - 0.7) * 2.4)
                 return col
             })
