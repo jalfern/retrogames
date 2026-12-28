@@ -1646,9 +1646,13 @@ export function makeCart() {
     // hatched panel reads as a wireframe grid, and the cart stops looking like the cart.
     // The basket is a low solid shell with an open top — the blanket and the delivered
     // pile stay visible inside it, but the sides read as one opaque cart body.
-    const wire = mat('cartWire', { color: 0x8f9aa4, roughness: 0.4, metalness: 0.8, envMapIntensity: 1.1 })
-    const bodyMat = mat('cartBody', { color: 0x5d6b76, roughness: 0.55, metalness: 0.65, envMapIntensity: 0.9 })
-    const rimMat = mat('cartRim', { color: 0x9fb0ba, roughness: 0.3, metalness: 0.9, envMapIntensity: 1.5 })
+    // #12000 gap 2: at 0.8–0.9 metalness the shell only mirrored the night env and read
+    // as a black lump at frame top — the objective was the darkest thing in the yard.
+    // Metalness down so moonlight and the ambient floor land as diffuse, albedo a step
+    // up; the rim stays the brightest steel because it is the cart's silhouette line.
+    const wire = mat('cartWire', { color: 0x8f9aa4, roughness: 0.4, metalness: 0.6, envMapIntensity: 1.1 })
+    const bodyMat = mat('cartBody', { color: 0x6f7e8a, roughness: 0.62, metalness: 0.4, envMapIntensity: 0.9 })
+    const rimMat = mat('cartRim', { color: 0xc0cdd5, roughness: 0.35, metalness: 0.55, envMapIntensity: 1.3 })
     // All pieces overlap so no two faces are coplanar — a hairline sliver of z-fighting
     // between base, walls and rim would make the cart shimmer at range.
     const base = new THREE.Mesh(box(1.15, 0.12, 0.78), bodyMat)
@@ -1667,7 +1671,9 @@ export function makeCart() {
     }
     // The blanket lies on the floor of the shell as the cart's market surface — the
     // delivered pile lands on top of it, poking out of the open top above the rim.
-    const blanket = new THREE.Mesh(box(0.96, 0.07, 0.60), mat('blanket', { color: 0x8c3f38, roughness: 1 }))
+    // A trace of emissive keeps the red the cart's colour anchor at frame-top range
+    // (#12000 gap 2) — the same readability trick the bulbs and halos use.
+    const blanket = new THREE.Mesh(box(0.96, 0.07, 0.60), mat('blanket', { color: 0x8c3f38, roughness: 1, emissive: 0x5f221c, emissiveIntensity: 0.5 }))
     blanket.position.y = 0.33
     g.add(blanket)
     for (const [x, z] of [[-0.44, 0.3], [0.44, 0.3], [-0.44, -0.3], [0.44, -0.3]]) {
@@ -1683,6 +1689,32 @@ export function makeCart() {
         post.position.set(s * 0.5, 0.72, -0.40); post.rotation.x = 0.3
         g.add(post)
     }
+    // #12000 gap 2: a battery work lamp clamped to the handle, aimed at the cargo bed.
+    // The getaway is the objective, and an objective that reads as a dark lump is one
+    // the eye hunts for — this gives it a point of its own to land on. Emissive bulb +
+    // additive halo, the street-lamp vocabulary, minus the point light: the rig keeps
+    // three pooled lamps and one fill, and the objective must not add a fourth (#6610).
+    const clamp = new THREE.Mesh(cyl(0.035, 0.035, 0.09, 6), mat('cartClamp', { color: 0x2a3138, roughness: 0.6, metalness: 0.5 }))
+    clamp.position.set(0.34, 0.9, -0.44)
+    g.add(clamp)
+    const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.045, 0.06, 8, 1, true), mat('cartLampShade', { color: 0x1c2228, roughness: 0.7, metalness: 0.5, side: THREE.DoubleSide }))
+    lampShade.position.set(0.34, 0.985, -0.44)
+    g.add(lampShade)
+    const cartBulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), mat('cartBulb', { color: 0x2a2118, emissive: PAL.amber, emissiveIntensity: 5, roughness: 1 }))
+    cartBulb.position.set(0.34, 0.955, -0.44)
+    g.add(cartBulb)
+    const cartHalo = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), new THREE.MeshBasicMaterial({ color: PAL.amber, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }))
+    cartHalo.position.copy(cartBulb.position)
+    g.add(cartHalo)
+    // …and the spill: a warm pool on the pavement under the cart, the puddles'
+    // radial-fade vocabulary in amber. It anchors the cart to its ground so the eye
+    // reads "this is where the job ends" from across the yard, not just "an object".
+    const glow = new THREE.Mesh(new THREE.CircleGeometry(1.35, 20), new THREE.MeshBasicMaterial({
+        map: makeTex('puddle'), color: PAL.amber, transparent: true, opacity: 0.13,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+    }))
+    glow.rotation.x = -Math.PI / 2; glow.position.y = 0.028
+    g.add(glow)
     // Shell, blanket, casters and handle become one mesh. The pile that grows inside
     // them is kept out of the bake, because delivered loot keeps landing in it.
     bakeMeshes(g)
