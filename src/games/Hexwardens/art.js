@@ -532,6 +532,19 @@ function drawUnit(ctx, gs, u, now, anim) {
     const col = u.side === 0 ? GOLD : CRIMSON
     const sel = gs.sel && gs.sel.id === u.id
 
+    // #11991 gap 4 — idle settle: the squad breathes between turns. A player
+    // pack with no live anim rides a slow ±0.8px sine (per-unit phase, so the
+    // squad never pulses in unison); the shadow stays on the plate, so the
+    // puck settles INTO its contact instead of hovering. Status ink (the
+    // selection ring, the ready chevron) stays plate-locked — it belongs to
+    // the tile, not the body. The warband stays stone: their tells are the
+    // attacker ring and the ember, not breath. Draw-only — gs is never read
+    // for state and never written; the sim hash cannot feel it.
+    let yb = y
+    if (u.side === 0 && (!anim || now - anim.t0 >= ANIM[anim.kind])) {
+        yb = y + Math.sin(now / 360 + u.id * 2.4) * 0.8
+    }
+
     ctx.save()
     if (squash > 0) {
         ctx.translate(x, y)
@@ -539,24 +552,24 @@ function drawUnit(ctx, gs, u, now, anim) {
         ctx.translate(-x, -y)
     }
 
-    // shadow + puck
+    // shadow + puck — the shadow is plate-locked (y); the body rides (yb)
     ctx.fillStyle = 'rgba(0,0,0,0.35)'
     ctx.beginPath(); ctx.ellipse(x, y + 5, 7.5, 3, 0, 0, Math.PI * 2); ctx.fill()
     ctx.globalAlpha = u.side === 0 && u.acted ? 0.5 : 1
-    ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2)
+    ctx.beginPath(); ctx.arc(x, yb, 8, 0, Math.PI * 2)
     ctx.fillStyle = col; ctx.fill()
     ctx.strokeStyle = 'rgba(5,7,15,0.7)'; ctx.lineWidth = 1.5; ctx.stroke()
-    ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2)
+    ctx.beginPath(); ctx.arc(x, yb, 6, 0, Math.PI * 2)
     ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1; ctx.stroke()
-    glyph(ctx, u.cls, x, y, col)
+    glyph(ctx, u.cls, x, yb, col)
 
     // the general's banner
     if (u.cls === 'general') {
         const wave = Math.sin(now / 280) * 1.2
         ctx.strokeStyle = '#2a2f3d'; ctx.lineWidth = 1.5
-        ctx.beginPath(); ctx.moveTo(x + 5, y - 4); ctx.lineTo(x + 5, y - 16); ctx.stroke()
+        ctx.beginPath(); ctx.moveTo(x + 5, yb - 4); ctx.lineTo(x + 5, yb - 16); ctx.stroke()
         ctx.beginPath()
-        ctx.moveTo(x + 5, y - 16); ctx.lineTo(x + 12 + wave, y - 13.5); ctx.lineTo(x + 5, y - 11)
+        ctx.moveTo(x + 5, yb - 16); ctx.lineTo(x + 12 + wave, yb - 13.5); ctx.lineTo(x + 5, yb - 11)
         ctx.closePath()
         ctx.fillStyle = col; ctx.fill()
         ctx.strokeStyle = 'rgba(5,7,15,0.7)'; ctx.lineWidth = 1; ctx.stroke()
@@ -566,9 +579,9 @@ function drawUnit(ctx, gs, u, now, anim) {
     const ratio = u.hp / u.maxHp
     const bw = 14
     ctx.fillStyle = 'rgba(5,7,15,0.85)'
-    ctx.fillRect(x - bw / 2 - 1, y - 14, bw + 2, 4)
+    ctx.fillRect(x - bw / 2 - 1, yb - 14, bw + 2, 4)
     ctx.fillStyle = ratio > 0.6 ? '#5ad462' : ratio > 0.3 ? GOLD : CRIMSON
-    ctx.fillRect(x - bw / 2, y - 13, Math.max(1, Math.round(bw * ratio)), 2)
+    ctx.fillRect(x - bw / 2, yb - 13, Math.max(1, Math.round(bw * ratio)), 2)
 
     // selection ring / ready chevron
     if (sel) {
