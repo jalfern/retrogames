@@ -2490,6 +2490,25 @@ const COMMONS_ANCHORS = [
     { kind: 'flower', x: 162, z: 0 },
     { kind: 'bench', x: 155, z: -14 },
     { kind: 'hedge', x: 162, z: -2 },
+    // #12184 — the corridor's weave: the dead zone's west flank (z −36..−14,
+    // between the apron kit's north edge and the #11330 head bench) wore
+    // nothing at all — the blank-plane view the pass-18 scout read (a haze
+    // box over the green, then bare lawn to the berm). The ridden axis
+    // (x 158, the frozen v5c line) keeps its clear flank: the dressing
+    // frames the line the way the #11330 hedge row frames the chain's — a
+    // hedge, lamp, bed, bench, hedge zig-zag down the park's west margin
+    // (all measured flat park4Height cells, a meter+ off the berm's
+    // ellipse, 3.5 m+ off the axis), plus one lamp on the open lawn east
+    // of the berm (x 173, z −14 — 4.6 m past the ellipse's edge at that
+    // z) closing the corridor's east mid-ground over the crown.
+    // Presentation-only: the sim never imports ambience (the kit law's
+    // own clause), so nothing here can touch the frozen pad.
+    { kind: 'hedge', x: 153.5, z: -33 },
+    { kind: 'lamp', x: 153, z: -29 },
+    { kind: 'flower', x: 154, z: -24 },
+    { kind: 'bench', x: 153.5, z: -20 },
+    { kind: 'hedge', x: 154, z: -17 },
+    { kind: 'lamp', x: 173, z: -14 },
 ]
 export const COMMONS_KIT = COMMONS_ANCHORS.map((a, i) => ({
     ...a,
@@ -2867,7 +2886,31 @@ export const FADE_PROPS = [
 export const HAZE_BANK = { rTop: 66, rBottom: 68, y0: 0, y1: 22 }
 // The rings as oriented boxes in their painted frame: u radial (the box's own
 // depth), v tangential (its width), seated on the floor like art.js stands them.
-export const MASS_BOXES = [...SKYLINE, ...FAR_RING, ...FAR_MASS].map((b) => ({
+//
+// ── #12184 — the park-strip cull: painted == stood == dodged ──────────────
+// The horizon rings are polar tables around the world origin (r 76–251),
+// built when the plaza was the whole world; the park mesh now runs
+// −RANGE..MESH_EAST, so their east arc stands INSIDE the skatable strip.
+// The traffic law's HOLE reads that rectangle as skatable ground, never
+// street; the cull is the same rectangle from the other side — no horizon
+// box stands on skatable ground. Eleven intruders: SKYLINE 0/1/25 (a 32 m
+// rise inside the quarry's strip), FAR_RING 0/1/32/33 and FAR_MASS
+// 0/1/42/43 across the quarry–commons strip — FAR_RING index 1 (x 166,
+// z 34) is THE COMMONS' blank slab: a 24×18 m haze wall over the green,
+// the frozen sheet's bar (clip 5: "the space between park and horizon
+// never empty") answered with a blank plane. Culled at draw time AND
+// here: the raw tables stay pure (blockSpan's traffic reads them — moot,
+// since aveClearSpan already keeps every car outside the HOLE, and all
+// eleven stand inside it), but the camera's refusal follows the paint: a
+// box nobody sees must not push the chase cam out of thin air (the rig's
+// own law is painted == dodged). HORIZON_BAND is a painted canvas
+// silhouette at r 250 — the horizon keeps framing every district.
+export function ringOnSkate(b) {
+    const x = Math.cos(b.a) * b.r, z = Math.sin(b.a) * b.r
+    const rad = Math.hypot(b.w / 2, b.dp / 2)   // the box's conservative circle
+    return x + rad > HOLE.x0 && x - rad < HOLE.x1 && z + rad > HOLE.z0 && z - rad < HOLE.z1
+}
+export const MASS_BOXES = [...SKYLINE, ...FAR_RING, ...FAR_MASS].filter((b) => !ringOnSkate(b)).map((b) => ({
     x: Math.cos(b.a) * b.r,
     z: Math.sin(b.a) * b.r,
     rot: b.a,

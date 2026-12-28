@@ -178,9 +178,9 @@
     ]
   },
   "GrindCity": {
-    "last": "2026-12-28T08:42:24Z",
-    "found": 0,
-    "note": "scout round 17 (SQUAD SCOUT slot c): Node-sim full-length audit of all 20 cards on the v5 brain pads (seed 7, bare rig, 760 ticks) + 1280x720 frames of the flagged parks (quarry/lot/yards/amphitheatre) + the attract and phone legs. The one candidate — the lot's 0 manual ticks and lowest clean score (240) — corrected to a brain line-finding artifact before filing: the v5 line takes exactly ONE landing in 760 ticks in the lot and A is already held on that tick, so the 0.34s post-landing manual grace never sees a fresh press edge; plaza's single landing has A released and catches. A player riding onto the lot's poured grid or flat apron manuals via the same global grounded law every park uses — the low brain score is the open-loop line not reaching the features, not the park refusing flow. filed 0; #12156 withdrawn (not planned). attract alive with motion; phone tap seats and the pad renders. yards/amphitheatre/viaduct stall-and-bail numbers stay named as open-loop reads, not player gaps, until a ridden line says otherwise."
+    "last": "2026-12-28T12:23:11Z",
+    "found": 1,
+    "note": "scout round 18 (SQUAD SCOUT slot b): full player pass — all 13 parks desktop 1280x720 + phone 390x844, zero pageerrors, telemetry + frames in scratch. THE COMMONS named the bare park: the dead zone's west flank wore nothing at all and a blank haze wall (FAR_RING index 1, world 166/34, 24x18 m) stood over the green — the frozen sheet's clip-5 bar ('the space between park and horizon never empty') answered with a blank plane. Root cause: the horizon rings are polar tables around the world origin built when the plaza was the whole world; their east arc stands inside the skatable strip — census 11 of 104 boxes (SKYLINE 3 incl. a 32 m rise in the quarry's strip, FAR_RING 4, FAR_MASS 4), one near-miss (FAR_RING 3, gap 3.0) stays by the bounding-circle law. filed 1: #12184 (park / commons props) — the park-strip cull plus the dead-zone weave; built and shipped same session. BATHS ruled out by play (#11600 fills it); the bare-park read was the commons' dead zone, not a missing park."
   },
   "SSX": {
     "last": "2026-12-27T18:14:35Z",
