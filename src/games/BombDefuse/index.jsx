@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import PauseOverlay from '../../components/PauseOverlay.jsx'
 import VirtualControls from '../../components/VirtualControls.jsx'
+import { setPadVerbs, clearPadVerbs } from '../../components/padVerbs'
 import Lobby from '../../components/Lobby.jsx'
 import { GAMES } from '../../config/games.js'
 import {
@@ -31,6 +32,11 @@ import { parseCall } from './voice.js'
 const FIXED_DT = 1000 / 60
 const W = 640
 const H = 360
+// #12080 item 2: the cabinet remembers — Joust's law (the SkyhookSalvage
+// #9454 precedent): the record key lives behind try/catch, because private
+// mode forgets, never throws.
+const TOP_KEY = 'arcade.bombdefuse.top'
+const loadTop = () => { try { return Number(localStorage.getItem(TOP_KEY) || 0) || 0 } catch { return 0 } }
 // #12033 scout: touch-device honesty. A coarse pointer has no arrows and no
 // Space, so the crew-size screen must not teach keys it cannot press, and its
 // CO-OP tile must refuse (Jon's rule: two players stay a desktop keyboard
@@ -1206,11 +1212,127 @@ function drawHudFrame(g, gs, opts) {
     }
 }
 
+// #12080 item 1: THE PHONE RELAY — in portrait the 640x360 face letterboxes
+// down to a ~220px band and its 7-8px plate type lands at 3-4 screen px
+// (measured in the issue): unreadable. The dead black space below the face
+// carries the same facts at phone-readable sizes, styled as cabinet hardware
+// so it reads as part of the machine, not a UI overlay (#10213/#2363
+// material bar: brushed grain, corner rivets, the case's own palette). It
+// RELAYS and nothing else: pointer-events none — it never eats a tap
+// (#1673 law for chrome over the stage) — and it never draws on the face,
+// which stays 640x360, byte-for-byte the same machine. Content is a 150ms
+// poll of the view refs (gs/hud), never sim state; the face keeps its own
+// 60fps law untouched.
+function RelayStrip({ gsRef, hudRef, seatsRef, netRef, canvasRef }) {
+    const boxRef = useRef(null)
+    const [snap, setSnap] = useState(null)
+    useEffect(() => {
+        let alive = true
+        const facts = () => {
+            const gs = gsRef.current
+            const hud = hudRef.current
+            if (!gs || gs.done) return null
+            const st = E.curStep(gs)
+            const net = netRef.current
+            // the relay names THIS browser's seat — the same law as the pad
+            // verbs (#12080 item 3): seat 0 solo/local, mySeat online.
+            const mySeat = net.active && net.sync ? net.sync.mySeat : 0
+            const a = hud.ask
+            return {
+                kind: st.kind,
+                name: E.KIND_NAME[st.kind],
+                sub: st.kind === E.SYNC ? 'BOTH KEYS, ONE WINDOW' : st.kind === E.CUT ? 'BOTH BLADES, ONE COLOR' : 'HOLD + SEAT, TOGETHER',
+                target: st.kind === E.CUT ? E.COLORS[st.color] : null,
+                tint: st.kind === E.CUT ? C.wire[st.color] : null,
+                window: E.curWindow(gs),
+                ask: a ? { kind: a.kind, holder: a.holder, owed: [!!a.ask[0], !!a.ask[1]] } : null,
+                coach: hud.coach ? { card: hud.coach.card } : null,
+                coop: seatsRef.current > 1,
+                mySeat,
+            }
+        }
+        const tick = () => {
+            if (!alive) return
+            const next = facts()
+            setSnap((prev) => (prev && next && JSON.stringify(prev) === JSON.stringify(next)) ? prev : next)
+            // hug the face's bottom edge — measured, so any viewport letterboxes right
+            const cv = canvasRef.current
+            const box = boxRef.current
+            if (cv && box && box.parentElement) {
+                box.style.top = `${cv.offsetTop + cv.offsetHeight + 10}px`
+                box.style.width = `${Math.min(cv.offsetWidth, box.parentElement.clientWidth - 12)}px`
+            }
+        }
+        tick()
+        const id = setInterval(tick, 150)
+        return () => { alive = false; clearInterval(id) }
+    }, [gsRef, hudRef, seatsRef, netRef, canvasRef])
+    if (!snap) return null
+    // the seat chips mirror chipInk's law (#1812 item 7 / #5465): steady ink —
+    // SYNC amber (both owe keys), CUT green (both owe blades), VENT split
+    // (holder amber, worker green); an answered seat falls back to label ink.
+    const chip = (seat) => {
+        const a = snap.ask
+        const owed = a ? a.owed[seat] : false
+        const ink = !owed ? C.label
+            : a.kind === E.CUT || (a.kind === E.VENT && seat !== a.holder) ? C.green : C.amber
+        const tag = seat === 1 && !snap.coop ? ' CPU' : ''
+        const you = seat === snap.mySeat ? ' YOU' : ''
+        return (
+            <span style={{ color: ink, border: `1px solid ${ink}`, borderRadius: 3, padding: '2px 5px', background: 'rgba(12,15,8,0.55)', whiteSpace: 'nowrap' }}>
+                {`P${seat + 1}${tag}${you}${owed ? ' ●' : ''}`}
+            </span>
+        )
+    }
+    const rivet = (pos) => (
+        <span style={{ position: 'absolute', width: 5, height: 5, borderRadius: '50%', background: `radial-gradient(circle at 35% 35%, ${C.steelHi}, ${C.steelLo})`, boxShadow: '0 1px 1px rgba(0,0,0,0.6)', ...pos }} />
+    )
+    return (
+        <div ref={boxRef} className="pointer-events-none absolute z-40" style={{ left: '50%', transform: 'translateX(-50%)' }}>
+            <div style={{ position: 'relative', borderRadius: 6, border: `2px solid ${C.edge}`, background: `linear-gradient(180deg, ${C.plateHi} 0%, ${C.plate} 45%, ${C.plateLo} 100%)`, boxShadow: '0 3px 10px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.10)', padding: '7px 10px 8px', fontFamily: '"Press Start 2P", monospace' }}>
+                {/* the #10213/#2363 hardware bar: brushed grain over the plate, four corner rivets */}
+                <div style={{ position: 'absolute', inset: 0, borderRadius: 4, background: 'repeating-linear-gradient(90deg, rgba(255,255,255,0.045) 0 2px, rgba(0,0,0,0.05) 2px 4px)', pointerEvents: 'none' }} />
+                {rivet({ top: 3, left: 3 })}
+                {rivet({ top: 3, right: 3 })}
+                {rivet({ bottom: 3, left: 3 })}
+                {rivet({ bottom: 3, right: 3 })}
+                <div style={{ position: 'relative', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+                    <span style={{ color: C.amber, fontSize: 13, textShadow: '0 0 6px rgba(255,194,62,0.35)' }}>{snap.name}</span>
+                    <span style={{ color: C.label, fontSize: 9, whiteSpace: 'nowrap' }}>{`SYNC WINDOW ${snap.window}`}</span>
+                </div>
+                <div style={{ position: 'relative', color: C.label, fontSize: 9, marginTop: 3 }}>{snap.sub}</div>
+                <div style={{ position: 'relative', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 6 }}>
+                    <span style={{ display: 'flex', gap: 6, fontSize: 10 }}>{chip(0)}{chip(1)}</span>
+                    {snap.target && (
+                        <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                            <span style={{ color: C.label, fontSize: 9 }}>TARGET</span>
+                            <span style={{ width: 10, height: 10, background: snap.tint, borderRadius: 2, boxShadow: `0 0 6px ${snap.tint}` }} />
+                            <span style={{ color: snap.tint, fontSize: 11 }}>{snap.target}</span>
+                        </span>
+                    )}
+                </div>
+                {snap.coach && (
+                    <div style={{ position: 'relative', marginTop: 6 }}>
+                        {/* the coach CARD only — its key-hint sub rides the pad
+                            face itself (the PIN/HOLD verb, #12080 item 3), and
+                            a second line here would reach up into the pad's
+                            type chip on short viewports */}
+                        <div style={{ color: C.green, fontSize: 11, textShadow: '0 0 6px rgba(125,255,154,0.3)' }}>{snap.coach.card}</div>
+                    </div>
+                )}
+            </div>
+        </div>
+    )
+}
+
 export default function BombDefuseGame() {
     const canvasRef = useRef(null)
     const [paused, setPaused] = useState(false)
     const [uiScreen, setUiScreen] = useState('attract')
     const [micOn, setMicOn] = useState(false)
+    // #12080 item 1: the relay lives only where the face letterboxes — a
+    // phone in portrait. Landscape and desktop keep the bare face.
+    const [relayOn, setRelayOn] = useState(false)
     const pausedRef = useRef(false)
     const screenRef = useRef('attract')
     const gsRef = useRef(null)
@@ -1228,6 +1350,10 @@ export default function BombDefuseGame() {
     const hintRef = useRef(null)
     const msgRef = useRef({ idx: 0, at: 0 })
     const overAtRef = useRef(0)
+    // #12080 item 2: the record — loaded at mount, live-updated the moment a
+    // score passes it, re-armed per run so the over-card can wear NEW RECORD.
+    const topRef = useRef(loadTop())
+    const newRecRef = useRef(false)
     // #1812 item 6: how many tally lines have already sounded their ding
     const tallyDingsRef = useRef(0)
     const voiceRef = useRef({ on: false, listen: null })
@@ -1247,6 +1373,15 @@ export default function BombDefuseGame() {
     const watchingRef = useRef(false)
 
     useEffect(() => { pausedRef.current = paused }, [paused])
+    // #12080 item 1: the relay mounts only on a phone in portrait — the one
+    // place the face letterboxes into an unreadable band.
+    useEffect(() => {
+        const mq = window.matchMedia('(orientation: portrait) and (pointer: coarse)')
+        const on = () => setRelayOn(mq.matches)
+        on()
+        mq.addEventListener('change', on)
+        return () => mq.removeEventListener('change', on)
+    }, [])
 
     const setScreen = useCallback((s) => {
         // #1812 item 6: entering the over screen starts the score-salad clock
@@ -1260,6 +1395,7 @@ export default function BombDefuseGame() {
         seatsRef.current = players
         coopRef.current = players > 1
         watchingRef.current = false; setWatching(false) // #1637: the old route ends with the old run
+        newRecRef.current = false // #12080: every run gets its own chance at the record
         hudRef.current = newHud()
         hintRef.current = null
         setScreen('play')
@@ -1872,6 +2008,18 @@ export default function BombDefuseGame() {
                     // #1812 item 7: the active-seat ask law, recomputed pure
                     // each frame — which seats still owe the step an answer.
                     hud.ask = E.seatAsk(gs)
+                    // #12080 item 3: the pad face says the situation's verb
+                    // (#8296): the canvas lesson already teaches "YOU PIN THE
+                    // BAR — B KEY / HOLD PAD", so at the holder's moment the B
+                    // face wears PIN; everywhere else the registry at-rest word
+                    // shows. The store dedupes, so a per-frame call is a
+                    // no-op until the situation changes. The pad is THIS
+                    // browser's hand: seat 0 solo/local (S1 drives seat 0),
+                    // online the seat this box drives (host 0, guest 1 —
+                    // net.js mySeat, the seat assemble() feeds our stream to).
+                    const vstep = E.curStep(gs)
+                    const padSeat = net.active && net.sync ? net.sync.mySeat : 0
+                    setPadVerbs(vstep && vstep.kind === E.VENT && vstep.holder === padSeat ? { b: 'PIN' } : null)
                     drawBombView(g, gs, now, {
                         paused: pausedRef.current,
                         // the seat is still the partner's during an in-flight
@@ -2020,6 +2168,14 @@ export default function BombDefuseGame() {
                     }
                     hud.shrap = hud.shrap.filter(s => s.life > 0 && s.y < H + 20)
                 }
+                // #12080 item 2: the record lives the moment it is passed
+                // (Joust's law) — a tab closed mid-run still keeps the best
+                // run flown; private mode forgets, never throws.
+                if (gsRef.current && gsRef.current.score > topRef.current) {
+                    topRef.current = gsRef.current.score
+                    newRecRef.current = true
+                    try { localStorage.setItem(TOP_KEY, String(gsRef.current.score)) } catch { /* private mode */ }
+                }
                 if (screenRef.current === 'over') drawOver(g, now)
             } else if (screenRef.current === 'select') {
                 drawHudFrame(g, null, { coop: false, mic: voiceRef.current.on })
@@ -2065,6 +2221,14 @@ export default function BombDefuseGame() {
                     g.shadowBlur = 0
                     g.font = '8px "Press Start 2P", monospace'; g.fillStyle = C.amber
                     g.fillText('BOTH HANDS ON THE WIRE — ALWAYS', 320, 50)
+                    // #12080 item 2: the cabinet's record rides the title band
+                    // once one exists — right edge, clear of the tagline.
+                    if (topRef.current > 0) {
+                        g.font = '7px "Press Start 2P", monospace'; g.fillStyle = C.amber
+                        g.textAlign = 'right'
+                        g.fillText(`TOP ${String(topRef.current).padStart(5, '0')}`, 512, 50)
+                        g.textAlign = 'center'
+                    }
                     g.globalAlpha = 1
                 }
                 const m = msgRef.current
@@ -2080,6 +2244,17 @@ export default function BombDefuseGame() {
             g.restore()
         }
 
+        // #12080 item 2: the TOP line — once a record exists the cabinet says
+        // so on the over-card; a run that passed it wears the green record
+        // word instead (the score on the card IS the record).
+        const drawTopLine = (g, gs, y) => {
+            if (topRef.current <= 0) return
+            g.textAlign = 'center'
+            g.font = '8px "Press Start 2P", monospace'
+            if (newRecRef.current && gs.score > 0) { g.fillStyle = C.green; g.fillText('NEW CABINET RECORD', 320, y) }
+            else { g.fillStyle = C.amber; g.fillText(`TOP ${String(topRef.current).padStart(5, '0')}`, 320, y) }
+            g.textAlign = 'left'
+        }
         const drawOver = (g, now) => {
             const gs = gsRef.current
             if (!gs) return
@@ -2095,6 +2270,7 @@ export default function BombDefuseGame() {
                 g.font = '8px "Press Start 2P", monospace'; g.fillStyle = C.label
                 g.fillText(`THE CLOCK WON ON BOMB ${gs.bomb + 1}`, 320, 176)
                 drawSegText(g, 264, 192, String(gs.score).padStart(5, '0'), 22, C.amber, true)
+                drawTopLine(g, gs, 228)
                 if (performance.now() - overAtRef.current > 700 && Math.floor(now / 460) % 2) {
                     g.font = '9px "Press Start 2P", monospace'; g.fillStyle = '#fff'
                     g.fillText(net.active
@@ -2138,6 +2314,7 @@ export default function BombDefuseGame() {
             g.fillStyle = fr.done ? '#fff' : C.label
             g.fillText('TOTAL', 150, 240)
             if (fr.total > 0 || fr.done) drawSegText(g, 405, 218, String(fr.total).padStart(5, '0'), 22, C.amber, true)
+            drawTopLine(g, gs, 224)
             if (performance.now() - overAtRef.current > 700 && Math.floor(now / 460) % 2) {
                 g.font = '9px "Press Start 2P", monospace'; g.fillStyle = '#fff'
                 g.textAlign = 'center'
@@ -2323,6 +2500,7 @@ export default function BombDefuseGame() {
             window.removeEventListener('keydown', onKeyDown)
             window.removeEventListener('keyup', onKeyUp)
             window.removeEventListener('pointerdown', onPointer)
+            clearPadVerbs() // #12080 item 3: the pad faces fall back to the registry
             if (voice.listen) voice.listen.stop()
             if (isRecording()) endRun()
             if (net.lobby) net.lobby.close() // #1819: don't leave the relay socket open
@@ -2344,6 +2522,11 @@ export default function BombDefuseGame() {
                 className="max-h-full max-w-full"
                 style={{ imageRendering: 'pixelated', aspectRatio: `${W} / ${H}` }}
             />
+            {/* #12080 item 1: the phone relay — dead-space hardware that reads
+                the face's facts at phone sizes. Play only; never paused. */}
+            {relayOn && uiScreen === 'play' && !paused && (
+                <RelayStrip gsRef={gsRef} hudRef={hudRef} seatsRef={seatsRef} netRef={netRef} canvasRef={canvasRef} />
+            )}
             {netUi && uiScreen === 'attract' && (
                 <Lobby
                     state={netUi}

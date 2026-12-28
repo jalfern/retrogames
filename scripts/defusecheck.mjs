@@ -1325,5 +1325,54 @@ console.log('\n— #12033 scout round 1 gates —')
         'the solo vent panel names the CPU partner and its nothing-to-press row')
 }
 
+console.log('\n— #12080 polish pass gates —')
+{
+    const jsx = readFileSync(join(here, '../src/games/BombDefuse/index.jsx'), 'utf8')
+    // the cabinet's memory: Joust's law — the key behind try/catch on BOTH
+    // sides, because private mode forgets, never throws
+    ok(jsx.includes("const TOP_KEY = 'arcade.bombdefuse.top'") && jsx.includes('loadTop = () => { try {') && jsx.includes('catch { return 0 }'),
+        'the record key is arcade.bombdefuse.top and its read is behind try/catch (Joust law)')
+    const live = jsx.indexOf('gsRef.current.score > topRef.current')
+    ok(live > 0 && jsx.slice(live, live + 260).includes('newRecRef.current = true') && jsx.slice(live, live + 260).includes('localStorage.setItem(TOP_KEY'),
+        'the record lives the moment the score passes it — live write in the frame loop, try/catch and all')
+    ok(jsx.includes('newRecRef.current = false'), 'every run re-arms its own chance at the record')
+    // the TOP line: hidden until a record exists, green word on the passing
+    // run, amber TOP otherwise — on both over-cards and the attract band
+    const top = jsx.slice(jsx.indexOf('const drawTopLine'), jsx.indexOf('const drawTopLine') + 700)
+    ok(top.includes('topRef.current <= 0') && top.includes('NEW CABINET RECORD') && top.includes('TOP ${'),
+        'drawTopLine: silent until a record exists, NEW CABINET RECORD on the passing run, TOP line otherwise')
+    ok(jsx.includes('drawTopLine(g, gs, 228)') && jsx.includes('drawTopLine(g, gs, 224)'),
+        'both over-cards carry the TOP line')
+    const band = jsx.slice(jsx.indexOf('BOTH HANDS ON THE WIRE'), jsx.indexOf('BOTH HANDS ON THE WIRE') + 450)
+    ok(band.includes('topRef.current > 0'), 'the attract title band carries the record once one exists')
+    // #12080 item 3: the pad face wears the situation's verb (#8296) — PIN at
+    // the holder's VENT moment, the registry HOLD everywhere else, and the
+    // holder is THIS browser's seat (0 solo/local; mySeat online — a guest
+    // drives seat 1, so its pad must say PIN at a seat-1 vent too).
+    ok(jsx.includes("import { setPadVerbs, clearPadVerbs } from '../../components/padVerbs'"),
+        'the pad verb store is imported (#8296)')
+    ok(jsx.includes("setPadVerbs(vstep && vstep.kind === E.VENT && vstep.holder === padSeat ? { b: 'PIN' } : null)"),
+        'the B face wears PIN at the holder\'s VENT moment, registry HOLD everywhere else')
+    ok(jsx.includes('const padSeat = net.active && net.sync ? net.sync.mySeat : 0'),
+        'the holder is this browser\'s seat — mySeat online (host 0, guest 1), seat 0 solo')
+    ok(jsx.includes('clearPadVerbs() // #12080 item 3'), 'leaving the game falls the pad faces back to the registry')
+    // #12080 item 1: THE PHONE RELAY — portrait-only chrome in the dead space
+    // under the letterboxed face. It mounts on a phone in portrait only, it
+    // never eats a tap, it never draws on the face, and it relays the five
+    // facts the 7-8px plate type cannot carry at 3-4 screen px.
+    ok(jsx.includes("(orientation: portrait) and (pointer: coarse)"),
+        'the relay mounts on a phone in portrait — landscape and desktop keep the bare face')
+    ok(jsx.includes('relayOn && uiScreen === \'play\' && !paused'),
+        'the relay rides the play screen only — never paused, never the menus')
+    const strip = jsx.slice(jsx.indexOf('function RelayStrip'), jsx.indexOf('export default function BombDefuseGame'))
+    ok(strip.length > 400 && strip.includes('pointer-events-none') && !strip.includes('getContext'),
+        'the relay is pointer-transparent and never touches a canvas — pure chrome in the dead space')
+    ok(strip.includes('E.KIND_NAME[st.kind]') && strip.includes('E.COLORS[st.color]') && strip.includes('E.curWindow(gs)') && strip.includes('coach.card'),
+        'the relay carries the five facts: step name, step verb, TARGET colour, SYNC WINDOW, coach card')
+    ok(strip.includes('a.kind === E.CUT || (a.kind === E.VENT && seat !== a.holder) ? C.green : C.amber'),
+        'the seat chips mirror chipInk\'s debt-ink law — SYNC amber, CUT green, VENT split holder/worker')
+    ok(jsx.includes('aspectRatio: `${W} / ${H}`'), 'the face stays 640x360 — the relay sits beside it, never on it')
+}
+
 console.log(`\ndefusecheck: ${pass}/${pass + fail} gates`)
 process.exit(fail ? 1 : 0)
