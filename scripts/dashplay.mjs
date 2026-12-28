@@ -8,7 +8,8 @@
 // page.mouse — the same events a thumb on the virtual pad dispatches. The
 // `hint()` probe says which arrow the proven planner would press next; the
 // driver still has to send a real arrow key for it to move. It then proves the
-// win, the crush-death (the CA, not a scripted flag), and the restart.
+// descent (a cleared cave walks to the next cave in the SAME run — #12290),
+// the crush-death (the CA, not a scripted flag), and the restart.
 import { launch, requireDevServer, Report, relayNoise } from './lib/harness.mjs'
 
 const URL = process.env.DASH_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/boulder-dash`
@@ -103,37 +104,41 @@ for (let i = 0; i < 1600; i++) {
     r.check('score tracked the gems (score > 0)', s.score > 0, `score=${s.score}`)
 }
 
-// ---- reach the exit, still with real arrows only ----
-let reached = null
+// ---- reach the exit, still with real arrows only; the cave CRACKS and the
+// descent walks to the next cave in the SAME run (#12290 — the old law ended
+// the run on the ledger after cave 1) ----
+const preWin = await probe()
+const startLvl = preWin.level
+let descended = null
 for (let i = 0; i < 1200; i++) {
     const s = await probe()
-    if (s.screen !== 'play') { reached = s; break }
+    if (s.screen !== 'play' || s.level !== startLvl) { descended = s; break }
     const d = await hint()
     if (d) await key(d)
     await wait(55)
 }
-reached = reached || await probe()
-r.check('the run ENDS on the ledger (exit reached, quota met)', reached.screen === 'over' && reached.win, `screen=${reached.screen} win=${reached.win} have=${reached.have}/${reached.need}`)
+descended = descended || await probe()
+r.check('clearing the cave DESCENDS — the next cave loads in the SAME run (#12290)',
+    descended.screen === 'play' && descended.level === startLvl + 1 && descended.name === 'THE CHUTE',
+    `screen=${descended.screen} level ${startLvl}->${descended.level} name=${descended.name}`)
+r.check('the descent CARRIES the score (a fresh run would have zeroed it)',
+    descended.score > 0 && descended.score >= preWin.score,
+    `score ${preWin.score} -> ${descended.score}`)
 {
     const s = await probe()
-    const dom = await page.evaluate(() => document.body.textContent.includes('DEEP DIGGERS'))
-    r.check('the scoreboard rendered the finished run', dom, `board=${(s.board || []).length}`)
+    r.check('the new cave keeps its own clock and quota', s.tick < 300 && s.have === 0 && s.need > 0, `tick=${s.tick} have=${s.have}/${s.need}`)
     const domGems = await page.evaluate(() => {
         const el = [...document.querySelectorAll('span')].find(x => /\/\d+$/.test(x.textContent.trim()) && x.className.includes('text-cyan-300'))
         return el ? el.textContent.trim() : null
     })
-    r.check('HUD GEM counter matches the sim at the end', domGems === `${s.have}/${s.need}`, `dom=${domGems} sim=${s.have}/${s.need}`)
+    r.check('HUD GEM counter matches the sim in the new cave', domGems === `${s.have}/${s.need}`, `dom=${domGems} sim=${s.have}/${s.need}`)
+    r.info('descended into', `${s.level + 1}/10 ${s.name}`)
 }
 
-// ---- restart, then get crushed for real and restart again ----
-await wait(1200)
-await key('KeyJ')
-await wait(400)
-r.check('a key returns to attract', (await probe()).screen === 'attract')
-await key('KeyK')
-await wait(300)
-r.check('another key starts a fresh play (clock reset)', (await probe()).screen === 'play' && (await probe()).tick < 400)
+// ---- the descent is live mid-run; now die for real: the ledger names where
+// the run ended, and a fresh key zeroes the carried score ----
 {
+    await wait(600)
     const cr = await crush()
     r.check('the crush rig loosened a boulder (setup only)', cr === true, `crush()=${cr}`)
     let dead = null
@@ -142,11 +147,21 @@ r.check('another key starts a fresh play (clock reset)', (await probe()).screen 
         if (s.screen === 'over' || !s.player.alive) { dead = s; break }
         await wait(120)
     }
-    r.check('a falling boulder crushed the digger (real CA death -> over screen)', dead && dead.screen === 'over', `screen=${dead && dead.screen} alive=${dead && dead.player.alive}`)
+    r.check('a falling boulder ended the descent (real CA death -> over screen)', dead && dead.screen === 'over', `screen=${dead && dead.screen} alive=${dead && dead.player.alive}`)
+    // the probe sees 'over' the instant setMode fires — give React a beat to
+    // paint the ledger before reading the DOM (#12290 descent readout)
+    await wait(400)
+    const dom = await page.evaluate(() => document.body.textContent)
+    r.check('the ledger rendered the scoreboard', dom.includes('DEEP DIGGERS'), `board=${(dead && dead.board || []).length}`)
+    r.check('the over screen names where the run ended (reached 2/10 THE CHUTE)', /reached 2\/10 THE CHUTE/.test(dom), (dom.match(/reached.*/) || ['no reached line'])[0].slice(0, 60))
     await wait(1100)
     await key('KeyL')
     await wait(300)
     r.check('a real key restarts after death', (await probe()).screen === 'attract')
+    await key('KeyK')
+    await wait(400)
+    const fresh = await probe()
+    r.check('a fresh run zeroes the carried score and gems', fresh.screen === 'play' && fresh.score === 0 && fresh.have === 0 && fresh.level === 0, `score=${fresh.score} have=${fresh.have} level=${fresh.level}`)
 }
 
 // ---- #2374 FLY PIT juice: the comet trail and the corridor chirp are live ----
@@ -172,10 +187,12 @@ r.check('another key starts a fresh play (clock reset)', (await probe()).screen 
     const s = await probe()
     r.check('the contract reset loaded SLIME VAULT', s.name === 'SLIME VAULT' && s.screen === 'play', `name=${s.name} screen=${s.screen}`)
     r.check('the vault starts bolted: 2 push walls and the choke boulder', s.bolts === 2 && s.boulders === 1, `bolts=${s.bolts} boulders=${s.boulders}`)
-    let slimePeak = 0, boltShoved = false, crushSeen = false
+    const lv0 = s.level
+    let slimePeak = 0, boltShoved = false, crushSeen = false, vaultQ = s
     for (let i = 0; i < 1600; i++) {
         const q = await probe()
-        if (q.screen !== 'play') break
+        if (q.screen !== 'play' || q.level !== lv0) break   // won -> descended (#12290)
+        vaultQ = q
         slimePeak = Math.max(slimePeak, q.slime)
         if (q.boltAt.some(([bx]) => bx > 22)) boltShoved = true
         if (q.boulders === 0) crushSeen = true
@@ -190,14 +207,10 @@ r.check('another key starts a fresh play (clock reset)', (await probe()).screen 
         for (let k = 0; k < 15 && !advanced; k++) { advanced = (await probe()).tick > q.tick; if (!advanced) await wait(20) }
     }
     const fin = await probe()
-    r.check('real arrows crack the vault — SLIME VAULT won end-to-end', fin.screen === 'over' && fin.win === true, `screen=${fin.screen} win=${fin.win} have=${fin.have}/${fin.need}`)
+    r.check('real arrows crack the vault — SLIME VAULT won and DESCENDED (#12290)', fin.screen === 'play' && fin.level === lv0 + 1 && fin.name === 'GOO GALLERY' && fin.score > 0, `screen=${fin.screen} level=${fin.level} name=${fin.name} score=${fin.score}`)
     r.check('the slime wave visibly grew…', slimePeak > 4, `peak slime=${slimePeak}`)
-    r.check('a bolt was shoved off its mark (real push through a real key)', boltShoved, `boltAt=${JSON.stringify(fin.boltAt)}`)
-    r.check('the choke boulder got crushed under a wall (board lost it)', crushSeen, `boulders=${fin.boulders}`)
-    await wait(1200)
-    await key('KeyM')
-    await wait(300)
-    r.check('the vault run restarts back to attract', (await probe()).screen === 'attract')
+    r.check('a bolt was shoved off its mark (real push through a real key)', boltShoved, `boltAt=${JSON.stringify(vaultQ.boltAt)}`)
+    r.check('the choke boulder got crushed under a wall (board lost it)', crushSeen, `boulders=${vaultQ.boulders}`)
     // the wave's full life-cycle on its own clock (taps outrun world ticks, so
     // expiry is watched in a fresh cave with no input — the wave never idles):
     await page.evaluate(() => window.__game && window.__game.reset && window.__game.reset(4))
@@ -233,6 +246,14 @@ r.check('another key starts a fresh play (clock reset)', (await probe()).screen 
     r.check('the bolt ended at the dead end, clear of the corridor mouth',
         fin.boltAt.some(([bx, by]) => bx >= 30 && by === 12) && !fin.boltAt.some(([bx, by]) => bx === 24 && by === 12),
         JSON.stringify(fin.boltAt))
+    // the last cave is the run's end (#12290): the win names the whole descent
+    // (the probe sees 'over' the instant setMode fires — give React a beat to
+    // paint the ledger before reading the DOM)
+    await wait(400)
+    const domWin = await page.evaluate(() => document.body.textContent)
+    r.check('the FINAL cave ends the run — EVERY CAVE CRACKED, descent named',
+        domWin.includes('EVERY CAVE CRACKED') && /reached 10\/10 SLIDERS LEDGE/.test(domWin),
+        (domWin.match(/reached.*/) || ['no reached line'])[0].slice(0, 60))
     await wait(1200)
     await key('KeyM')
     await wait(300)
@@ -245,10 +266,11 @@ r.check('another key starts a fresh play (clock reset)', (await probe()).screen 
     await wait(700)
     const s = await probe()
     r.check('the contract reset loaded GOO GALLERY', s.name === 'GOO GALLERY' && s.screen === 'play', `name=${s.name} screen=${s.screen}`)
+    const lv0 = s.level
     let gooPeak = 0, drove = 0
     for (let i = 0; i < 1600; i++) {
         const q = await probe()
-        if (q.screen !== 'play') break
+        if (q.screen !== 'play' || q.level !== lv0) break   // won -> descended (#12290)
         gooPeak = Math.max(gooPeak, q.slime)
         drove++
         const d = await hint()
@@ -256,13 +278,9 @@ r.check('another key starts a fresh play (clock reset)', (await probe()).screen 
         await wait(55)
     }
     const fin = await probe()
-    r.check('the planner route drives GOO GALLERY home with real keys', fin.screen === 'over' && fin.win === true && fin.have >= fin.need,
-        `screen=${fin.screen} win=${fin.win} have=${fin.have}/${fin.need}`)
+    r.check('the planner route drives GOO GALLERY home — and DESCENDS (#12290)', fin.screen === 'play' && fin.level === lv0 + 1 && fin.name === 'FORK BASIN' && fin.score > 0,
+        `screen=${fin.screen} level=${fin.level} name=${fin.name} score=${fin.score}`)
     r.check('the family is visibly alive — slime grew while the digger ran', gooPeak > 6, `peak slime=${gooPeak} over ${drove} presses`)
-    await wait(1200)
-    await key('KeyM')
-    await wait(300)
-    r.check('the gallery run restarts back to attract', (await probe()).screen === 'attract')
     // waves expire on their own clock in a fresh cave with no input (the tails
     // must never leave the pockets full)
     await page.evaluate(() => window.__game && window.__game.reset && window.__game.reset(5))
@@ -282,10 +300,11 @@ r.check('another key starts a fresh play (clock reset)', (await probe()).screen 
     await wait(700)
     const s = await probe()
     r.check('the contract reset loaded FORK BASIN', s.name === 'FORK BASIN' && s.screen === 'play', `name=${s.name} screen=${s.screen}`)
+    const lv0 = s.level
     let forkPeak = 0, maxHeads = 0, maxDirs = 0, drove = 0
     for (let i = 0; i < 1600; i++) {
         const q = await probe()
-        if (q.screen !== 'play') break
+        if (q.screen !== 'play' || q.level !== lv0) break   // won -> descended (#12290)
         forkPeak = Math.max(forkPeak, q.slime)
         maxHeads = Math.max(maxHeads, q.heads || 0)
         maxDirs = Math.max(maxDirs, (q.headDirs || []).length)
@@ -295,14 +314,10 @@ r.check('another key starts a fresh play (clock reset)', (await probe()).screen 
         await wait(55)
     }
     const fin = await probe()
-    r.check('the planner route drives FORK BASIN home with real keys', fin.screen === 'over' && fin.win === true && fin.have >= fin.need,
-        `screen=${fin.screen} win=${fin.win} have=${fin.have}/${fin.need}`)
+    r.check('the planner route drives FORK BASIN home — and DESCENDS (#12290)', fin.screen === 'play' && fin.level === lv0 + 1 && fin.name === 'GOSSAMER HOLLOW' && fin.score > 0,
+        `screen=${fin.screen} level=${fin.level} name=${fin.name} score=${fin.score}`)
     r.check('the fork blob is visibly alive — slime grew while the digger ran', forkPeak > 6, `peak slime=${forkPeak} over ${drove} presses`)
     r.check('…and it is MULTI-HEADED — several fronts grew at once in more than one direction', maxHeads >= 2 && maxDirs >= 2, `peak fronts=${maxHeads}, distinct headings=${maxDirs}`)
-    await wait(1200)
-    await key('KeyM')
-    await wait(300)
-    r.check('the basin run restarts back to attract', (await probe()).screen === 'attract')
     // the blob dissolves on its own clock in a fresh cave with no input
     await page.evaluate(() => window.__game && window.__game.reset && window.__game.reset(6))
     let peak4 = 0, gone4 = false
@@ -343,20 +358,17 @@ r.check('another key starts a fresh play (clock reset)', (await probe()).screen 
     // phase B: restart fresh, drive the planner route home with real keys
     await page.evaluate(() => window.__game && window.__game.reset && window.__game.reset(7))
     await wait(500)
+    const lv0 = (await probe()).level
     for (let i = 0; i < 1600; i++) {
         const q = await probe()
-        if (q.screen !== 'play') break
+        if (q.screen !== 'play' || q.level !== lv0) break   // won -> descended (#12290)
         const d = await hint()
         if (d) await key(d)
         await wait(55)
     }
     const fin = await probe()
-    r.check('the planner route drives GOSSAMER HOLLOW home with real keys', fin.screen === 'over' && fin.win === true && fin.have >= fin.need,
-        `screen=${fin.screen} win=${fin.win} have=${fin.have}/${fin.need}`)
-    await wait(1200)
-    await key('KeyM')
-    await wait(300)
-    r.check('the hollow run restarts back to attract', (await probe()).screen === 'attract')
+    r.check('the planner route drives GOSSAMER HOLLOW home — and DESCENDS (#12290)', fin.screen === 'play' && fin.level === lv0 + 1 && fin.name === 'SILK GULCH' && fin.score > 0,
+        `screen=${fin.screen} level=${fin.level} name=${fin.name} score=${fin.score}`)
 }
 
 // ---- #2438 AMOEBA POLISH live: the family tells, the vise drone, the cool comet ----
@@ -390,10 +402,11 @@ r.check('another key starts a fresh play (clock reset)', (await probe()).screen 
     // FORK BASIN: every fork the planner's run provokes blips and flashes.
     await page.evaluate(() => window.__game && window.__game.reset && window.__game.reset(6))
     await wait(500)
+    const lvFork = (await probe()).level
     let forkPeak = 0, pillarSees = 0
     for (let i = 0; i < 1600; i++) {
         const q = await probe()
-        if (q.screen !== 'play') break
+        if (q.screen !== 'play' || q.level !== lvFork) break   // won -> descended (#12290)
         forkPeak = Math.max(forkPeak, q.forkBlips || 0)
         pillarSees = Math.max(pillarSees, q.pillar || 0)
         const d = await hint()
