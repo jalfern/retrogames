@@ -134,7 +134,13 @@ export default function RallyCoDriver() {
         canvas.width = W
         canvas.height = H
         canvas.className = 'block'
-        canvas.style.width = '100%'
+        // #11980 round 3 (scout bullet 4): the width carries the TidyBot/
+        // GravelYard --shell-h cap, so a short landscape shell letterboxes
+        // the 480x270 stage instead of cover-cropping it — at 844x390 the
+        // whole frame is visible, the right-column HUD cluster clears the
+        // PAUSE/PADS/WATCH chrome column, and the speed line stays on screen.
+        // Portrait and desktop keep their widths (the cap never bites).
+        canvas.style.width = 'min(100%, calc((var(--shell-h) - 80px) * 480 / 270))'
         canvas.style.aspectRatio = `${W}/${H}`
         canvas.style.imageRendering = 'pixelated'
         canvas.style.touchAction = 'none'

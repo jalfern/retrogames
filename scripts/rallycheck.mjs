@@ -599,5 +599,27 @@ ok('model seat: the spine digest rides the same determinism law on a second seed
     ok('asphalt and gravel carry seeded speckle (texture, not flat fills)', /grainHash\(s, k\)/.test(dw) && /rgba\(126,110,84,0\.50\)/.test(dw) && /rgba\(210,220,235,0\.16\)/.test(dw))
 }
 
+// ---- 9. #11980 round 3: short landscape keeps the whole frame --------------
+// The canvas width carries the --shell-h cap (TidyBot #819 / GravelYard
+// family), so an 844x390 shell letterboxes the 480x270 stage instead of
+// cover-cropping it: the HUD cluster clears the right chrome column and the
+// speed line stays on screen. Geometry recomputed here, not eyeballed; the
+// narrowest-landscape WATCH-pill residual is logged in the README, not fixed.
+{
+    const rx = readFileSync('src/games/RallyCoDriver/index.jsx', 'utf8')
+    ok('the canvas width carries the --shell-h cap (#11980)', /canvas\.style\.width = 'min\(100%, calc\(\(var\(--shell-h\) - 80px\) \* 480 \/ 270\)\)'/.test(rx))
+    const SW = 844, SH = 390
+    const w = Math.min(SW, (SH - 80) * 480 / 270)
+    const h = (w * 270) / 480
+    const s = w / 480
+    const xoff = (SW - w) / 2
+    const yoff = (SH - h) / 2
+    ok('short landscape: the whole 480x270 frame fits the shell', h <= SH)
+    ok('short landscape: the right HUD cluster clears the chrome column (x>=720)', xoff + 470 * s < 720)
+    ok('short landscape: the speed line stays on screen', yoff + 258 * s < SH)
+    ok('desktop keeps its width — the cap never bites above the fold', Math.min(900, (760 - 80) * 480 / 270) === 900)
+    ok('portrait keeps its width — the cap never bites', Math.min(390, (844 - 80) * 480 / 270) === 390)
+}
+
 console.log(`\nrallycheck: ${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)
