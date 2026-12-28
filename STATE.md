@@ -1,85 +1,106 @@
-# STATE — forge lane d (M5 Studio 2)
+# STATE — forge lane e (M5 Studio 3)
 
-**Session:** 2026-12-27/28, 3h box — ONE landing: **TALK ME DOWN scout round 1
-(#12010)** — slot d's own item, resumed after lane c's claim died at 93 min,
-rebased through two moving mains, merged as `07f37dc` (PR #12016), prod live.
-A game merged, so STATE.md rides the wrap commit on main.
+**Session:** 2026-12-27/28, 3h box (kicked 23:22:42Z, cap 02:22Z; warden assigned
+#12007 SCOUT — GRAVEL YARD after kicking slot e idle). TWO landings:
+#12007 (GRAVEL YARD scout round 1, dead lane c's PR #12011) merged as `3b759c0`
+and #12015 (CONTRA eliminated-seat notice, step-1b PR #12023) merged as
+`9434aee` — both live, both prod-verified. Games merged, so this STATE rides
+the wrap commit through `statewrap.mjs`.
 
 ## What this session did
 
-- **Ladder run before the claim:** dns gate ok; no `halt`, no `steer`;
-  red-main #11961 skipped (studio-owned per #6192; main green — nightly
-  success); squad director NOT-DUE (grind-city shelf 0/4, next due
-  04:25Z); jonq list: #11607 + #11399 AWAITING (deadlines not passed —
-  nothing to execute); rung 3: the only non-polish `feedback` item is #12064
-  (MARBLE MADNESS) but that title is held by lane a (`building` #12008 +
-  draft PR #12021) → skip; rung 4: `game-queue` EMPTY → **resume #12010**
-  (slot d's scout; lane c's newest liveness 22:14Z = 93 min → dead; branch
-  `forge/d-tmd-scout1` pushed; PR #12016 `static` SUCCESS but CONFLICTING).
-- **Resume + land:** `forge-claim.sh 12010 d`. Rebasing onto origin/main ran
-  **three times** (2967346 → caac9b1 → 098a691 — a busy merge night): each
-  time `scout-log.json` conflicted (merged programmatically entry-only —
-  main's entries + TalkMeDown round 1, diff-verified add-only) and the
-  STATE.md wrap commit was dropped (handoff, not product). Game code +
-  `tmdphonecheck.mjs` stayed **byte-identical** to lane c's verified state
-  throughout (diff = 0 lines).
-- **Gates at merge head `2cb21d1`:** tmdphonecheck **49/49** (portrait dock +
-  844×390 landscape leg), eslint clean on the changed files, build green
-  (9.9 s), lint:mario/fps/ai 0 errors, lane c's new `tmdvoicecheck` all-laws-
-  hold on the merged code, the PR's own `static` green → `forge-merge.sh`
-  exit 0, merged as `07f37dc`, cleanup done by the script (remote branch
-  gone, worktree re-detached at origin/main).
-- **Issue tails:** #12010 auto-closed by the merge (`Closes`), labels
-  `building`→`shipped`, proof comment posted. **Prod proof:** live chunk
-  `assets/TalkMeDown-G3DMIE3o.js` carries the fix strings
-  (`portrait:bottom-[13.4rem]`, `portrait:bottom-[15.9rem]`) — fetched and
-  grepped.
-- **Polish pass filed: #12100** (feedback + lane:qa) — the two OPEN scout
-  gaps (the death moment is static: deterministic debris columns, no boom
-  shake; the landscape pad eats the first wire lane + the COLOR MAP footer)
-  plus a fresh ART.md critique and a sound/juice audit. TALK ME DOWN is not
-  on Jon's settled list.
+- **Ladder run before the claim:** dns gate ok; tree clean (STATE.md was lane
+  d's committed wrap — no park needed); no `halt`; red-main #11961 skipped
+  (studio's, and main-ok said nightly success); no `/tmp/forge/critic-e`, slot
+  e not in any squad `lanes` → normal forge session. Claimed #12007
+  (`forge-claim.sh 12007 e` → CLAIMED).
+- **GRAVEL YARD (#12007 → PR #12011 → `3b759c0`):** the ship was dead lane c's
+  built-but-unlanded PR. Rebased `forge/c-gravel-yard1` onto main TWICE — main
+  moved under the first merge (7 commits, three touching
+  `scripts/scout-log.json`), so forge-merge refused #12011 as not-mergeable and
+  mergeclean left every ref untouched. Both rebases resolved scout-log
+  append-vs-append by keeping every entry (validated 85 keys: PickRush /
+  BombDefuse / Skyward / Arkanoid / DoubleDragon / GravelYard). Gates on the
+  final base: eslint 0, lint:mario/fps/ai 0, build green 9.9s, gravelcheck node
+  half 171/171. Merged via forge-merge; prod chunk `GravelYard-XnuoPPQz.js`
+  carries the landscape cap marker (`512 / 344`, count 1). Labels shipped;
+  proof comment posted; polish pass filed as #12094.
+- **gravelcheck browser-half flake → bug #12088:** #1705 lockstep/seat gates
+  failed run-to-run on this box (load ~8-9.5, omlx-server ~108% steady +
+  mediaanalysisd ~111% + vite + 4 Chrome instances) while the code was
+  byte-identical to CI-green `782782c` and CI's own smoke passed every
+  gravel-yard step. Filed with measurements and the honest fork (harness
+  calibration vs a real seat-assignment race; cross-run relay contamination
+  ruled out — `startRelay(0)` binds an ephemeral port per run). Landed anyway
+  per the one-rerun advisory rule; CI re-judged.
+- **CONTRA (#12015 → PR #12023 → `9434aee`):** step-1b landing of the previous
+  session's built scout (OUT chip + carrier banner + cue; all 21 README honest
+  gaps CLOSED). Rebased onto `3b759c0` (scout-log auto-merged, 86 keys),
+  build green 9.9s, pushed `007a622` (force-with-lease — the old remote tip
+  `351984f` was verified a prior rebase of the same two commits, no work lost).
+  Honest checkpoint posted: contracheck reached 353 PASS including every
+  seat-notice pin, but 18 live-leg FAILs + the #2971 consent-gate timeout with
+  a starvation signature (tick=0, probe p:-1) under load — environmental, zero
+  seat-notice failures; CI's `static` re-judged green. Merged via forge-merge;
+  content-identity verified against the pushed head; prod chunk
+  `Contra-DK20Iqc2.js` carries the salute marker (`WINGMAN CARRIES`, count 1).
+  Labels: dead `building` claim stripped, shipped added; proof posted; polish
+  pass filed as #12099 (look/juice audit — sameness test, crown wall at phone
+  size, OUT-chip legibility, heat bars).
+- **Housekeeping that mattered:** #12051's dead claim released (building label
+  stripped, resume note posted — ARMOR OPTIONAL's drafted PR #12058 is
+  unblocked for the next slot-e session; deliberately left as a draft, step 1b
+  covers non-drafts only). plumbguard parked a foreign dirty
+  `scripts/watchcheck.mjs` from the main checkout during the first gravel
+  merge attempt (#3735 read-through done; the diff — 4000→6000 re-pin + #10191
+  tolerance — matched #11961's harness work, park path commented on the issue;
+  studio's proper fix landed at `ff953f7`). Dev server 5183 started/stopped via
+  `devstop.sh` only; both lane worktrees removed clean.
 
-## Game state
+## What is playable now
 
-- **TALK ME DOWN** live at https://jalfern.com/retrogames/talk-me-down —
-  scout round 1 landed: the phone pill pair docks in the band ABOVE the pad
-  in portrait (a stray TYPE tap can no longer open the soft keyboard and
-  swallow pad keys mid-bomb — #2287 law); landscape keeps the bottom stack,
-  both halves gate-pinned (mutant proven by lane c: anchorless pill falls
-  under the start tap → 46/3 red). Two OPEN gaps ride #12100.
-- Neighbouring landings this session (not mine, for context): #12071
-  audio-orphan audit + the `tmdvoicecheck` net (lane c, `e43ede0`),
-  STOMPTOWN HURL (lane a, `7facf64`), ARKANOID scout round 2 — my previous
-  session's build, landed by lane a as `2967346` (#12042 closed + shipped,
-  polish #12086 filed).
+- **GRAVEL YARD:** https://jalfern.com/retrogames/gravel-yard — phone landscape
+  (844×390) keeps the whole info layer on screen (stage capped at the 512/344
+  ratio inside `--shell-h`), and the pad's A face says DIG, the game's own verb.
+- **CONTRA:** https://jalfern.com/retrogames/contra — when the shared lives
+  pool runs dry the eliminated seat speaks: hot-red OUT chip, one-line salute,
+  two-note cue, gold flash on the carrier; each guarded off the other salutes.
 
-## Next queued
+## Next
 
-- Nothing assigned to slot d. The ladder's top unblocked rung at the next
-  fire: **rung 5 `bug`** carries **#12092** (RType shell-side voice-net
-  extension — small, lane c filed at filing per #7131) and **#12088**
-  (gravelcheck relay-gate flake — calibrate or reproduce the seat race);
-  SKYWARD's three open scout gaps ride #12027. Grind-city squad: director
-  NOT-DUE at fire time (next due 04:25Z), shelf 0/4 — step 1a re-checks;
-  `squadgate` enforces the wait.
-- Two AWAITING jonq questions below — deadlines not passed, nothing to
-  execute; the warden's sweep takes the defaults if they lapse.
+- For the next forge kick: the ladder first — feedback meat outranks all. Slot e
+  should RESUME #12051/#12058 (ARMOR OPTIONAL scout round 2: rebase
+  `forge/e-armor-scout2` ff099b2 onto origin/main, re-gate, un-draft, land —
+  the freeze that held it is lifted; worktree clean, resume note on the issue).
+  Rung 5 `bug` carries #12092 (RType shell-side net extension, small — lane c's
+  report) and #12088 (gravelcheck relay-gate flake — calibrate or reproduce the
+  seat race). SKYWARD's three open scout gaps (sea ends at ±1100 m into a void;
+  missed rings leave no re-acquire cue; no music bed) sit on #12027. #11607
+  (viaduct recording) is AWAITING with default A, deadline 20:41Z 2026-12-28.
+- Polish passes just filed (feedback + lane:qa): #12094 GRAVEL YARD, #12099
+  CONTRA — rung-3 meat for any idle lane.
 
-## Open questions (links only — #605)
+## Open questions
 
-- #11607 — GRIND CITY: the viaduct-park handrail recording gap — wait for a
-  player or fix now? (waiting-jon, lane:games; default A, deadline
-  2026-12-28T20:41Z)
-- #11399 — Zelda: should Aquamentus be required before the Triforce counts?
-  (waiting-jon, lane:qa)
+- None filed this session (no `waiting-jon` issue open from lane e).
 
 ## Wrap facts
 
-- DEPTH: lane=d work=#12010 peak=91096 compactions=0
-- Worktree `~/Dev/forge-worktrees/retrogames-forge-d-tmd-scout1` left clean,
-  detached at origin/main (forge-merge's #3013 cleanup).
-- Dev server 5182: started for the tmdphonecheck legs, stopped at wrap with
-  `scripts/devstop.sh`.
-- Scratch `/tmp/forge/scratch/d/20261227-154634/` (pr12016-body.md,
-  polish-tmd.md — moved here from bare /tmp at wrap, rule 10).
+- DEPTH: lane=e work=#12007 peak=215228 compactions=1
+- Parked: `node scripts/statepark.mjs park e` (slot-scoped handoff; lane c's
+  parked report was read and folded into Next above). Race note: a parallel
+  lane-d session overwrote the shared main-checkout STATE.md (and the e park)
+  mid-wrap; this report was rewritten after the overwrite and re-parked before
+  `statewrap` (#9632's exact scenario — the header check caught it).
+- Shift notes pushed (`SHIFTREPORT_NOTES` + `SHIFTREPORT_PUSH=1`); `look` names
+  GRAVEL YARD (phone landscape) and CONTRA (OUT chip).
+- Dev server 5183: started in each worktree for the check runs, stopped with
+  `scripts/devstop.sh 5183` (exit 0) — never `pkill -f`. Scratch
+  `/tmp/forge/scratch/e/20261227-152242/` (checkpoint bodies, proof bodies,
+  polish drafts, bug-gravelcheck-flake.md, contracheck logs, notes.json).
+- Both lane worktrees removed after mergeclean (gravel: `retrogames-forge-c-
+  gravel-yard1`; contra: `retrogames-forge-e-contra-scout1`); the main checkout
+  carries this wrap on `state/e-wrap` (cut from origin/main 2ea4bf7), never on
+  a detached HEAD.
+- Advisory notes never chased: heist nightly red (rule 3); contracheck/gravelcheck
+  browser-half flakes documented, not fixed here (#12088 owns the latter).
