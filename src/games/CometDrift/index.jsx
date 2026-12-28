@@ -1123,39 +1123,42 @@ export default function CometDrift() {
         // road below is never covered
         const drawHud = () => {
             const P = g.karts[0]
-            // POS badge
-            panel(2 * hs, 2 * hs, 34 * hs, 27 * hs)
-            drawText(ctx, 'POS', Math.round(5 * hs), Math.round(11 * hs), '#b08460', dsz(8))
+            // POS badge. Label rows sit one clear row under the panel's top
+            // border: at hs=1 dsz(8) rounds to a 2px scale (10px-tall caps),
+            // and the old baselines left only 9 rows above them, so POS/LAP/
+            // KM/H bled over their own panel edges into the sky (#12288).
+            panel(2 * hs, 2 * hs, 34 * hs, 30 * hs)
+            drawText(ctx, 'POS', Math.round(5 * hs), Math.round(14 * hs), '#b08460', dsz(8))
             const suff = ['ST', 'ND', 'RD', 'TH', 'TH', 'TH', 'TH'][P.place - 1]
-            drawText(ctx, `${P.place}${suff}`, Math.round(5 * hs), Math.round(25 * hs), P.place === 1 ? '#ffd840' : '#f2e6d2', dsz(17))
+            drawText(ctx, `${P.place}${suff}`, Math.round(5 * hs), Math.round(29 * hs), P.place === 1 ? '#ffd840' : '#f2e6d2', dsz(17))
             // speed + drift ladder under the badge
-            panel(2 * hs, 31 * hs, 58 * hs, 28 * hs)
-            drawText(ctx, `${Math.round(P.v * 19.5)} KM/H`, Math.round(5 * hs), Math.round(40 * hs), '#f2e6d2', dsz(9))
-            ctx.fillStyle = '#3a2430'; ctx.fillRect(Math.round(5 * hs), Math.round(44 * hs), Math.round(52 * hs), Math.round(7 * hs))
+            panel(2 * hs, 33 * hs, 58 * hs, 28 * hs)
+            drawText(ctx, `${Math.round(P.v * 19.5)} KM/H`, Math.round(5 * hs), Math.round(46 * hs), '#f2e6d2', dsz(9))
+            ctx.fillStyle = '#3a2430'; ctx.fillRect(Math.round(5 * hs), Math.round(46 * hs), Math.round(52 * hs), Math.round(7 * hs))
             const barW = Math.round(P.v / (CFG.top + TIERS[Math.max(P.boostTier, 0)].over + P.link * LINK.overAdd) * 52 * hs)
             ctx.fillStyle = P.boostT > 0 ? (P.link >= 2 && (g.tick >> 2) % 2 === 0 ? '#ffffff' : '#ffd840') : P.offroad ? '#f85820' : '#38d898'
-            ctx.fillRect(Math.round(5 * hs), Math.round(44 * hs), Math.min(Math.round(52 * hs), barW), Math.round(7 * hs))
+            ctx.fillRect(Math.round(5 * hs), Math.round(46 * hs), Math.min(Math.round(52 * hs), barW), Math.round(7 * hs))
             // the drift ladder as chevrons, blue violet gold, brighter while
             // the current tier is being held
             for (let i = 0; i < 3; i++) {
                 const held = P.driftT > 0 && tierReached(P.charge) >= i
                 const pulse = held && tierReached(P.charge) === i && (g.tick >> 2) % 2 === 0
                 ctx.fillStyle = held ? (pulse ? '#ffffff' : i === 2 ? '#ffd840' : i === 1 ? '#c088ff' : '#58c8ff') : '#3a2430'
-                const cx = Math.round((11 + i * 8) * hs); const cy = Math.round(54 * hs)
+                const cx = Math.round((11 + i * 8) * hs); const cy = Math.round(56 * hs)
                 ctx.beginPath()
                 ctx.moveTo(cx - 3 * hs, cy - 2 * hs); ctx.lineTo(cx, cy); ctx.lineTo(cx - 3 * hs, cy + 2 * hs)
                 ctx.lineTo(cx - 1.5 * hs, cy); ctx.closePath(); ctx.fill()
             }
             // #1737: the grand prix tag under the ladder chevrons while the
             // COMET CUP is armed — which leg of three this race is.
-            if (cupOn) drawText(ctx, `${CUP.name} ${Math.min(cup.raceIdx + 1, CUP_RACES)}/${CUP_RACES}`, Math.round(5 * hs), Math.round(68 * hs), '#ffd840', dsz(8))
+            if (cupOn) drawText(ctx, `${CUP.name} ${Math.min(cup.raceIdx + 1, CUP_RACES)}/${CUP_RACES}`, Math.round(5 * hs), Math.round(72 * hs), '#ffd840', dsz(8))
             // LAP plate, centre-top — tall enough to box all three rows
             // (#9668: the course-name row rode below the plate's old 26·hs
             // bottom edge, the frame's one unboxed text in a boxed HUD)
             panel(Math.round((W - 78 * hs) / 2), Math.round(2 * hs), Math.round(78 * hs), Math.round(40 * hs))
             ctx.textAlign = 'center'
-            drawText(ctx, 'LAP', Math.round(W / 2), Math.round(10 * hs), '#b08460', dsz(8), 'center')
-            drawText(ctx, `${Math.min(P.lap + 1, LAPS)}/${LAPS}  ${fmtTime(Math.max(0, g.tick - P.lapStart))}`, Math.round(W / 2), Math.round(23 * hs), '#f2e6d2', dsz(11), 'center')
+            drawText(ctx, 'LAP', Math.round(W / 2), Math.round(14 * hs), '#b08460', dsz(8), 'center')
+            drawText(ctx, `${Math.min(P.lap + 1, LAPS)}/${LAPS}  ${fmtTime(Math.max(0, g.tick - P.lapStart))}`, Math.round(W / 2), Math.round(24 * hs), '#f2e6d2', dsz(11), 'center')
             drawText(ctx, COURSE.short, Math.round(W / 2), Math.round(37 * hs), '#b08460', dsz(7), 'center')
             ctx.textAlign = 'left'
             // minimap, right — #7913: the contract rect, docked below the
