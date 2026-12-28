@@ -220,7 +220,10 @@ export const SCOPES = {
   autobattle: { dirs: ['src/games/Autobattle'], lint: ['lint:autobattle'], checks: ['autobattlecheck'], smoke: [] },
   // #9864: TIDEBELL — maps, tide rules, replay, save and full playthroughs, Node only.
   tidebell: { dirs: ['src/games/Tidebell'], lint: [], checks: ['tidebellcheck'], smoke: [] },
-  inklet: { dirs: ['src/games/Inklet'], lint: [], checks: ['inkletcheck'], smoke: [] },
+  // #12224: the portrait-furniture audit needs the dev server + a browser (the
+  // strips are DOM), so it rides the browser tier like rtypecheck — static has
+  // no dev server. The PR's scoped smoke leg is its CI-Chrome calibration.
+  inklet: { dirs: ['src/games/Inklet'], lint: [], checks: ['inkletcheck'], smoke: ['inkletportraitcheck'] },
   // R-TYPE (#8029): the S1 readiness gate rides the browser tier — the sim core
   // is plain Node, but rtypecheck's leg needs the dev server, so it rides smoke
   // like pitfall. Promoted out of MANUAL_CHECKS after #8017 proved the leg
