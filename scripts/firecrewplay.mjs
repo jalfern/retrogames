@@ -362,6 +362,10 @@ ok(tspy.human && tspy.fired && tspy.fired.kind === 'low',
 await page.evaluate(() => window.__firecrewTest.start(77, 1))
 await page.waitForFunction(() => window.__firecrewTest.screen() === 'play', { timeout: 8000 })
 await nap(400)
+// #11953 lab control: a live front sends the cpu hose up the stick (bucket
+// brigade, #1424) and would carry this leg's crew to the loft mid-measure —
+// quench the alarm the way the Node cry labs quench their own fire
+await page.evaluate(() => window.__firecrewTest.quenchFire())
 await page.keyboard.down('ArrowUp')
 const walkedIn = await page.waitForFunction(() => {
     const p = window.__firecrewTest.probe()

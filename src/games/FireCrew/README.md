@@ -43,7 +43,15 @@ see a different slice of the smoke. RETRO bar, 480x320, everything synthesized.
 ## Rules worth knowing
 
 - Fire spreads each half-tick with `0.0034 * windBias(dir)`; downwind 2.4+gust,
-  upwind 0.35. Burning cells eat fuel (gales faster); empty fuel ⇒ `gone` ⇒
+  upwind 0.35. A pushed neighbour catches at `IGNITE_HEAT` (66, over the 60
+  ignition bar): the handoff used to carry heat 40, which cooled under the bar
+  in a tick and a half, so every dice-roll the loop won handed its winner a
+  cold coal and the cascade died with the alarm's first cells (#11953). A cell
+  burns at `0.3 + gust*0.08` per chemistry tick — halved from the first pass,
+  whose 3-5 s cell life left the front at branch 1 and stalled before the wind
+  could ever steer it. Ground origins prefer a tile with fuel within reach: an
+  origin on a lone crate is a fire in a vacuum, no neighbour to catch (#11953).
+  Burning cells eat fuel (gales faster); empty fuel ⇒ `gone` ⇒
   hole. `walkable()` refuses holes unconditionally — this line once regressed
   to "tile kind only" and crews walked over the void (`firecrewcheck` owns it).
 - The hose cone in `lightAt` is capped at 6 tiles — uncapped it saw the loft
@@ -80,7 +88,7 @@ see a different slice of the smoke. RETRO bar, 480x320, everything synthesized.
 ## Verify
 
 ```bash
-npm run firecrewcheck      # Node gate: boots, rules, wins 8/10 seeds, wiring, night art, model.js senses (228)
+npm run firecrewcheck      # Node gate: boots, rules, wins 8/10 seeds, wiring, night art, model.js senses (241)
 npm run attractcheck -- --mutate   # attract rules + 6 FIRE CREW mutants die
 npm run lint:firecrew
 npm run dev -- --port 5173 --strictPort   # then /retrogames/fire-crew
@@ -94,6 +102,22 @@ routes through the wind law"); restore afterwards.
 
 ## Honest gaps (first follow-ups)
 
+- **THE FIRE NEVER SPREAD — the cascade died with the alarm** — **CLOSED by the
+  #11953 scout build (the PR that carries this bullet)**: a player measured it.
+  Five named seeds, no hands on anything: the alarm's flame was gone 3.2-10.4 s
+  into a 120 s clock on all five; the win
+  card read `CELLS SOAKED 0` with a hose held open, the vane steered nothing,
+  and no floor ever gave way — the shift's whole threat was missing. Two causes
+  in `spreadAndBurn`/`makeRun`: the dice-roll the spread loop won handed its
+  neighbour heat 40, which cooled under the 60 ignition bar before it could
+  catch (the law was dead code), and a ground origin could land on a lone crate
+  with no cell neighbour to catch at all. Built same session: `IGNITE_HEAT`
+  handoff, burn rate halved so the front lives long enough for the wind law to
+  steer it, origins prefer fuel within reach; the cascade now runs downwind and
+  stalls upwind on a living front and is still alive at 20 s on four of ten
+  named seeds. `firecrewcheck` owns it: the handoff-ignites lab, the
+  downwind-runs/upwind-stalls lab and the alive-at-20 s census all go red on a
+  one-line `IGNITE_HEAT = 40` mutant (proven on file, then restored).
 - **DISCLAIMER** — trainable production line (#1712): the adapter and wiring are
   proven on the fixture store; the PRODUCTION card keeps `fire-crew` humanTakes
   at 0 until consented phone takes land at https://jalfern.com/retrogames/fire-crew
@@ -156,6 +180,17 @@ routes through the wind law"); restore afterwards.
     — "the loss tail is darker and lingers longer" goes red.
 
 ## Shipped since the first pass
+
+- **#11953 — the cascade lives (scout round 1):** the scout played the shift and
+  measured the alarm dead on the clock — flame gone in seconds, `CELLS SOAKED 0`
+  on the win card, the vane steering nothing. `sim.js`: `IGNITE_HEAT` (66) handoff
+  so a pushed neighbour catches, burn rate `0.3 + gust*0.08` so the front lives
+  long enough for `0.0034 * windBias` to steer it, and ground origins that prefer
+  fuel within reach. The cry labs in `firecrewcheck` now quench their own fire and
+  park extra voices out of earshot (a live cascade moved seeded victims into the
+  earshot band); four new gates own the living front and all go red on a
+  one-line mutant. No control, HUD or seat law touched; replays stay byte-equal
+  within a build.
 
 - **#9591 — the floor is lumber, not tiles (art & fidelity pass):** the
   16px tile loop's self-contained L-seams made the interior read as a

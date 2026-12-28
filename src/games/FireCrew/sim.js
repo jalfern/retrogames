@@ -32,6 +32,9 @@ export const ENGINE = { x: 14, y: 17 }
 
 const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]] // E S W N
 const CALM = -1
+// What a pushed neighbour catches at: the cool branch bleeds 0.7 heat per
+// half-tick and ignites above 60, so the handoff must clear the bar (#11953).
+const IGNITE_HEAT = 66
 
 export function mulberry32(a) {
     return function () {
@@ -90,13 +93,22 @@ export function makeRun(seed) {
 
     // fire origins: 2-3 low on the ground floor, sometimes one in the loft
     const origins = []
+    // #11953: an origin on a lone crate is a fire in a vacuum — no cell
+    // neighbour to catch, so the cascade dies alone in ~4 s no matter what
+    // the wind law says. Prefer an origin with fuel within reach (the spread
+    // dice need neighbours), falling back to any FUEL tile.
+    const cellNeighbours = (x, y) => DIRS.reduce(
+        (n, d) => n + (cell[at(x + d[0], y + d[1])] && cell[at(x + d[0], y + d[1])].fuel > 0 ? 1 : 0), 0)
     const freeFloor = (y0, y1) => {
+        let fallback = null
         for (let tries = 0; tries < 200; tries++) {
             const x = 2 + Math.floor(rng() * (W - 4))
             const y = y0 + Math.floor(rng() * (y1 - y0 + 1))
-            if (tile[at(x, y)] === FUEL && !origins.some((o) => o.x === x && o.y === y)) return { x, y }
+            if (tile[at(x, y)] !== FUEL || origins.some((o) => o.x === x && o.y === y)) continue
+            if (!fallback) fallback = { x, y }
+            if (cellNeighbours(x, y) >= 2 && !origins.some((o) => o.x === x && o.y === y)) return { x, y }
         }
-        return null
+        return fallback
     }
     origins.push(freeFloor(11, 14), freeFloor(6, 9))
     if (rng() < 0.7) origins.push({ x: 1 + Math.floor(rng() * (W - 2)), y: LOFT_Y0 + 1 + Math.floor(rng() * 2) })
@@ -369,7 +381,13 @@ function spreadAndBurn(g) {
         const c = g.cell[i]
         if (!c) continue
         if (c.burning) {
-            c.fuel -= 0.6 + g.wind.gust * 0.15
+            // Burn rate: a cell used to take 0.6 + gust*0.15 per chemistry
+            // tick — fuel 60-100 meant a 3-5 s life, and at 0.0034*windBias
+            // the dice win barely once per cell: the front stalled at branch
+            // 1 and died (measured, #11953). Halved, the front lives long
+            // enough for the wind law to actually steer it; gales still burn
+            // hot (0.46/tick) and a gale front still races downwind.
+            c.fuel -= 0.3 + g.wind.gust * 0.08
             if (c.fuel <= 0) {
                 c.burning = false; c.heat = 0; c.gone = true
                 g.tile[i] = g.tile[i] === FUEL ? EMPTY : g.tile[i]
@@ -389,7 +407,14 @@ function spreadAndBurn(g) {
             if (c.heat > 60 && c.fuel > 0) c.burning = true
         }
     }
-    for (const ni of next) { g.cell[ni].heat = Math.max(g.cell[ni].heat, 40) }
+    // The handoff has to be able to IGNITE. A pushed neighbour used to take
+    // heat 40, and the cool branch below bleeds 0.7 per half-tick: 40 decays
+    // to nothing under the 60 threshold, so every dice-roll the loop won
+    // handed its winner a cold coal and the cascade died with the alarm's
+    // first cells (#11953 scout: fire was gone 3-5 s into a 120 s shift, the
+    // spread law had been dead code since the alarm was struck). IGNITE_HEAT
+    // clears the 60 bar so a pushed cell catches on the next chemistry tick.
+    for (const ni of next) { g.cell[ni].heat = Math.max(g.cell[ni].heat, IGNITE_HEAT) }
 }
 
 function doWind(g) {

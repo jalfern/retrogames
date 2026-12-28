@@ -19,7 +19,7 @@ import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, recordVoiceCmd, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, armLiveCapture, recordLiveTick, isRecording, hasAutoVoice } from '../../utils/gameContract'
 import { initAutoRecord, askConsent, beginRun, endRun, startBusy, setStartBusy } from '../../utils/autoRecord'
 import { audioController } from '../../utils/AudioController'
-import { makeRun, step, state, setSources, CLOCK, W, stepToward, inLoft, applyRadio, lightAt, windVoice, ladderCreak, windWhistle, crewTail, TANK_LOW, tankAlarm, CRY_BEATS, CRY_RANGE, helpCry, cryAt, WALL, OUT } from './sim.js'
+import { makeRun, step, state, setSources, CLOCK, W, stepToward, inLoft, applyRadio, lightAt, windVoice, ladderCreak, windWhistle, crewTail, TANK_LOW, tankAlarm, CRY_BEATS, CRY_RANGE, helpCry, cryAt, WALL, OUT, LOFT_Y0, LOFT_Y1 } from './sim.js'
 import { parseRadio } from './voiceradio.js'
 import { askVoiceConsent, createVoiceSession } from '../../utils/voiceCapture'
 import { startSpeechListen, speechSupported } from '../../utils/speechListen'
@@ -711,7 +711,14 @@ export default function FireCrew() {
                     const lost = g.victims.filter((vv) => vv.state === 'hidden' && inLoft(vv.y) === floor)
                     if (!lost.length) return { error: 'no hidden victim on this floor' }
                     const spots = []
-                    for (let y = 5; y <= 14; y++) {
+                    // #11953: the voice parks on the seat's OWN floor — a voice
+                    // never crosses the decking, so a seat the bucket brigade
+                    // carried to the loft (the cpu hose climbs a live front,
+                    // #1424) gets its earshot on the loft, not on ground rows
+                    // it can no longer hear across.
+                    const y0 = floor ? LOFT_Y0 : 5
+                    const y1 = floor ? LOFT_Y1 : 14
+                    for (let y = y0; y <= y1; y++) {
                         for (let x = 1; x <= W - 2; x++) {
                             const c = g.cell[y * W + x]
                             if (g.tile[y * W + x] === WALL || g.tile[y * W + x] === OUT) continue
@@ -748,6 +755,17 @@ export default function FireCrew() {
                         msg: g.message, msgT: g.messageT,
                         cried: g.victims.filter((vv) => vv.cried).length,
                     }
+                },
+                // #11953 — lab control for the browser gates, the same quench
+                // the Node cry labs do inline: a live cascade hands a WATCH
+                // seat's hose to the bucket brigade, which climbs the stick to
+                // the loft and takes the lab's crew out of its own floor.
+                quenchFire: () => {
+                    const g = gsRef.current
+                    if (!g) return { error: 'no run' }
+                    let n = 0
+                    for (const c of g.cell) if (c && (c.burning || c.heat > 0)) { c.burning = false; c.heat = 0; c.out = true; n++ }
+                    return { quenched: n, tick: g.tick }
                 },
             }
             mountDbg({
