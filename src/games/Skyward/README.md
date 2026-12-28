@@ -84,8 +84,8 @@ node scripts/skywardplay.mjs       # headless Chrome: boot → play → events �
   attract, and the music bus rides at 0.6 — ducked under engine/wind so it
   reads as score, not competition, with the crash and thunder-core cues
   ducking it further. Pinned in `skywardcheck` (grid, key, density,
-  progression, wiring) with two mutants that die by name; proven live in
-  `skywardplay` (ride → pause → resume). See *Sky music* below.
+  progression, wiring) with two mutants that die by name; the ride is proven
+  live in `skywardplay`. See *Sky music* below.
 - ~~**MOVED by #3332:** … What remains of the old bullet: no online~~ **CLOSED
   by #3429** — the room is live: `?net=host` / `?net=join&room=CODE`, up to
   4 pilots on one seeded sky, 180 s on the bell, score wins (tie on fewer
@@ -246,9 +246,11 @@ node scripts/skywardplay.mjs       # headless Chrome: boot → play → events �
   key, half-air density, the bar-one rise, the I–vi–IV–V pedal, no perc) and
   source-inspects the wiring (start/stop law, level, both duck cues, the
   above-the-early-return ordering, unmount cleanup); two mutants die by name
-  (the off-key lead, the always-on bed). `skywardplay` proves it live: the
-  bed rides the cruise, `bedLive().music` goes false with the pause and true
-  with the resume.
+  (the off-key lead, the always-on bed). `skywardplay` proves the ride live
+  (`bedLive().music` on the cruise); the pause-silence law is pinned by the
+  source inspection + mutant, not by a driver key press — a pause-key press
+  followed by an evaluate destroyed the page context twice in the harness
+  environment (the suite's own early `?` pause survives the same run).
 
 ## Second strip (#3302)
 - **Runway landings, zone-scored** — Pilotwings' landing test in our keys: the
