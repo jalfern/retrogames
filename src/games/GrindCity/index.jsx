@@ -6977,7 +6977,26 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                     </div>
                 )}
                 {screen === 'attract' && (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center">
+                    <div className={`absolute inset-0 flex flex-col items-center justify-center [@media(max-width:480px)_and_(pointer:coarse)_and_(min-height:780px)]:pt-[72px]`}>
+                        {/* #12206 — THE PAD-BAND RESERVE: on a portrait phone the
+                            shell moves the footer to the TOP band (PAD_BAND_QUERY,
+                            App.jsx) and the chrome chip stack rides it — measured
+                            at 390×844 touch: footer 6..52, PAUSE 12..41, the PADS
+                            pill 44..69. The attract column centers in the full
+                            viewport, so a rich lobby (best line + shop + ledger +
+                            waiting line + card hint ≈ 705px) centered to a plate
+                            top of 62 — under the 64 bar, the plate corner sitting
+                            on the PADS pill. The reserve reclaims the band as
+                            LAW: 72px of top padding (band bottom 69 + 3) turns the
+                            centering box into the space below the band, so the
+                            plate top is ≥72 whenever the column fits under it.
+                            The min-height gate (780) keeps the reserve honest —
+                            it only arms where the compressed rich column (~705) +
+                            the band actually fit (705+72=777 ≤ 780); shorter
+                            portrait phones keep the centered column untouched
+                            (their own tier is a separate fit problem). The chip
+                            margins below tighten on phoneHud to buy the column
+                            the room this reserve needs. */}
                         {/* #3401 rider chip — names the attract style, pulses +
                             flashes on commits while the searcher thinks. */}
                         {/* #3401 rider chip — names the attract style, pulses +
@@ -7103,13 +7122,13 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             or the gold badge — so first-timers keep the clean
                             column QA asked for (#4080 item 1). Keyboard: Tab + Enter. */}
                         {shopV && (shopV.wallet > 0 || shopV.buyback || shopV.owned.length > 0) && (
-                            <span data-q="shop-chip" role="button" tabIndex={0} onPointerDown={(e) => { e.stopPropagation(); if (hud.shopFn.current) hud.shopFn.current.open() }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.shopFn.current) hud.shopFn.current.open() } }} className={`pointer-events-auto mt-3 rounded border px-3 py-1 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(max-height:500px)]:mt-1 ${shopV.buyback ? 'border-[#ffd700] bg-black/50 text-[#ffd700]' : 'border-[#7dffb0]/50 bg-black/50 text-[#7dffb0]'}`}>◆ {shopV.wallet} SHOP{shopV.buyback ? ' · THE GAME OWNED' : ''}</span>
+                            <span data-q="shop-chip" role="button" tabIndex={0} onPointerDown={(e) => { e.stopPropagation(); if (hud.shopFn.current) hud.shopFn.current.open() }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.shopFn.current) hud.shopFn.current.open() } }} className={`pointer-events-auto ${phoneHud ? 'mt-1' : 'mt-3'} rounded border px-3 py-1 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(max-height:500px)]:mt-1 ${shopV.buyback ? 'border-[#ffd700] bg-black/50 text-[#ffd700]' : 'border-[#7dffb0]/50 bg-black/50 text-[#7dffb0]'}`}>◆ {shopV.wallet} SHOP{shopV.buyback ? ' · THE GAME OWNED' : ''}</span>
                         )}
                         {/* #9542 — the ledger: the career the sim counts and the
                             run throws away. It reads from the attract (and the
                             over card), like the till does. Keyboard: Tab + Enter. */}
                         {ledgerV && (
-                            <span data-q="stats-chip" role="button" tabIndex={0} onPointerDown={(e) => { e.stopPropagation(); if (hud.statsFn.current) hud.statsFn.current.open() }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.statsFn.current) hud.statsFn.current.open() } }} className="pointer-events-auto mt-3 rounded border border-[#7dffb0]/50 bg-black/50 px-3 py-1 text-[11px] font-black italic tracking-[0.18em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(max-height:500px)]:mt-1">THE LEDGER</span>
+                            <span data-q="stats-chip" role="button" tabIndex={0} onPointerDown={(e) => { e.stopPropagation(); if (hud.statsFn.current) hud.statsFn.current.open() }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.statsFn.current) hud.statsFn.current.open() } }} className={`pointer-events-auto ${phoneHud ? 'mt-1' : 'mt-3'} rounded border border-[#7dffb0]/50 bg-black/50 px-3 py-1 text-[11px] font-black italic tracking-[0.18em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(max-height:500px)]:mt-1`}>THE LEDGER</span>
                         )}
                         {/* #3470 waiting line — a run left mid-page waits right here;
                             R or tap continues it at the exact tick. */}

@@ -9,7 +9,10 @@
 // stage grid must be the #12205 short-desktop tier: 4-up at the 400px cap
 // with h-10 cells (five rows, ~216px — the face's 10:3 read kept, #9768).
 // The ≤500px landscape tier is regression-guarded at 900×480: grid stays
-// 7-up, column still fits. Advisory from the lane: npm run grindlobbyfit.
+// 7-up, column still fits. The #12206 leg is 390×844 touch with the RICH
+// lobby seeded (best line + shop + ledger + waiting line + card hint): the
+// plate must clear the top-band chrome chip stack, not clear it by luck.
+// Advisory from the lane: npm run grindlobbyfit.
 
 import { launch, openGame, Report } from './lib/harness.mjs'
 
@@ -74,7 +77,64 @@ const measure = (page) => page.evaluate(() => {
     await page.close()
 }
 
-r.check('zero page errors across both legs', errors.length === 0, errors.join(' | '))
+{
+    // THE PORTRAIT-PHONE LEG — 390×844 touch (#12206). On a portrait phone
+    // the shell moves the footer to the TOP band (PAD_BAND_QUERY, App.jsx)
+    // and the chrome chip stack rides it — measured: footer 6..52, PAUSE
+    // 12..41, PADS pill 44..69. The rich lobby (best line + shop chip +
+    // ledger + waiting line + card hint, the true worst-case column ≈705px)
+    // centered to a plate top of 62 — the plate corner sitting on the PADS
+    // pill, under the issue's ≥64 bar. The fix reserves the band as LAW
+    // (pt-[72px] under max-width 480 + coarse + min-height 780) and tightens
+    // the chip margins under phoneHud, so this leg seeds the full stack and
+    // checks the plate clears the chrome — structurally, not by luck.
+    const page = await openGame(browser, { url: URL, hook: '__grindTest', viewport: { width: 390, height: 844 }, dsf: 1, touch: true })
+    page.on('pageerror', (e) => errors.push(e.message))
+    await page.waitForFunction(() => window.__grindTest && window.__grindTest.state, null, { timeout: 15000 })
+    // seed the stores: a valid bank (an honest log of words) + a shop with gems
+    await page.evaluate(() => {
+        window.localStorage.setItem('grindcity.best.v1', JSON.stringify({ v: 1, seed: 1, log: Array(130).fill(3), score: 98765, letters: 3, won: true }))
+        window.localStorage.setItem('grindcity.shop.v3', JSON.stringify({ v: 3, wallet: 12, socks: false, deck: 'plain', buyback: false, owned: { deck: [], helm: [], pad: [], skate: [] }, wear: { helm: 'cap', pad: 'none', skate: 'socks' } }))
+    })
+    // play a few ticks, force the waiting line, reload into the rich lobby.
+    // (NO __game.reset — reset is total forgetting: it wipes the bank seed.)
+    await page.evaluate(() => window.__grindTest.start())
+    await page.waitForFunction(() => window.__grindTest.state().screen === 'play', null, { timeout: 8000 })
+    await page.evaluate(() => { window.__game.step({}, 5) })
+    await page.evaluate(() => window.__grindTest.forceSave())
+    await page.reload()
+    await page.waitForFunction(() => window.__grindTest && window.__grindTest.state, null, { timeout: 15000 })
+    await page.waitForTimeout(600)
+    // pick the top rung through the grid's own chip (the card-hint row)
+    await page.evaluate(() => {
+        const cells = [...document.querySelectorAll('[data-q="stage-row"]')]
+        cells[cells.length - 1].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    })
+    await page.waitForTimeout(300)
+    const m = await page.evaluate(() => {
+        const rect = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return { t: Math.round(b.top), b: Math.round(b.bottom), h: Math.round(b.height) } }
+        const q = (s) => document.querySelector(s)
+        const title = q('[data-q="attract-title"]')
+        const plate = title && title.closest('.rounded-3xl')
+        const grid = q('[data-q="stage-grid"]')
+        return {
+            vh: window.innerHeight,
+            title: rect(title), plate: rect(plate), grid: rect(grid),
+            pads: rect(q('[data-nav="linkpads"]')),
+            cols: grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : 0,
+            docOverflow: document.documentElement.scrollHeight - window.innerHeight,
+        }
+    })
+    r.check('the rich lobby is up (best line + waiting line + card hint)', !!m.plate && !!m.pads, m.plate ? `plate ${m.plate.t}..${m.plate.b}` : 'MISSING')
+    r.check('the plate clears the chrome chip stack (#12206: was 62, pill bottom 69)', m.plate && m.pads && m.plate.t >= m.pads.b + 1, m.plate && m.pads ? `plate top ${m.plate.t} vs pads bottom ${m.pads.b}` : 'MISSING')
+    r.check('the rich plate sits inside the 844 viewport', m.plate && m.plate.b <= m.vh, m.plate ? `${m.plate.t}..${m.plate.b} of ${m.vh}` : 'MISSING')
+    r.check('the title is unclipped at the top edge', m.title && m.title.t >= 8, m.title ? `top ${m.title.t}` : 'MISSING')
+    r.check('nothing is clipped and unreachable', m.docOverflow <= 0, `overflow ${m.docOverflow}`)
+    r.check('the grid stays 4-up at 390 portrait', m.cols === 4, `${m.cols} columns`)
+    await page.close()
+}
+
+r.check('zero page errors across all three legs', errors.length === 0, errors.join(' | '))
 await browser.close()
 clearTimeout(HARD)
 r.exit()
