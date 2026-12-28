@@ -62,12 +62,14 @@ const MUTS = {
     // #9054 L8 — gut the walk's band term: the band-hug seats settle INSIDE the
     // street wall's face and the sight line crosses it — red.
     wallclear: [['\n                    && bandClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0', '']],
-    // #9078 L9 — gut the surround/crowd cap AND the #9872 pin clamp: the lot
-    // head's body eases out through the far-city mass's face (the sheet's
-    // frame-01, ~55 ticks of pale wall) and the east head's lens seats in the
-    // haze bank's band — red. The clamp anchor is the #9872 extension: with
-    // the clamp left standing it would cut the pin back to midCap and the
-    // target-gut alone would no longer transit the mass — red needs both.
+    // #9078 L9 — gut the surround/crowd cap AND the #9872 pin clamp: the
+    // docks head's body escapes the far-city mass's face mid-ride (the lot
+    // head's frame-01 story — ~55 ticks of pale wall — moved to the docks
+    // head after the #12184 cull took the lot line's mass) and the east head's
+    // lens seats in the haze bank's band — red. The clamp anchor is the #9872
+    // extension: with the clamp left standing it would cut the pin back to
+    // midCap and the target-gut alone would no longer transit the mass — red
+    // needs both.
     masscap: [['const target = Math.min(blocked ? s : d, midCap)', 'const target = blocked ? s : d'],
         [CLAMP_LINE, '']],
     // #9078 L10 — gut the cap's crowd term: the body lands inside a figure's
@@ -920,26 +922,29 @@ ok('#4369 pins: rail keep-off ≥ bar+near+shake (+slack), depth cap sane, FOV r
 // The recorded heads lost the skater to the game's own backdrop. THE LOT head
 // (sheet frame-01): the skater rode INSIDE a far-city mass (FAR_MASS) while
 // the ideal lens sat outside it — endpoint-only blocking let the pin ease the
-// body out through the mass's face over ~55 ticks of pale wall. THE EAST head
+// body out through the mass's face over ~55 ticks of pale wall. (#12184's
+// cull later filtered every ring off the skatable strip — the lot line's mass
+// ride is gone; instance 1 re-grounded on the docks head, which still grazes
+// a surviving mass — see the row's own note.) THE EAST head
 // (sheet frame-01): the chase lens seated in the map-edge haze bank's band
 // (the mist wall at r 66-68) under the deck's own slab. L9 keeps the body out
 // of every surround with a cap that fires even when the endpoint is clear; L10
 // keeps it out of every figure column the same way. Rows per instance, and the
 // mutants (masscap, crowdclear) per law.
-const padAt9078 = (i) => {
-    const b = CHARS.indexOf(STREAMS.v5[i])
+const padAt9078 = (i, stream = 'v5') => {
+    const b = CHARS.indexOf(STREAMS[stream][i])
     const m = b < 0 ? 0 : b
     return { left: !!(m & 1), right: !!(m & 2), up: !!(m & 4), down: !!(m & 8), a: !!(m & 16), b: !!(m & 32) }
 }
 // Drive a recorded stream to `tick` with the rig riding every tick — the pin's
 // ease is history, and the sheet's frame is where the ease landed.
-function drive9078(stage, tick) {
+function drive9078(stage, tick, stream = 'v5') {
     const s = makeGame(7, 'run', stage)
     s.phase = 'play'
     const rig = makeCamRig()
     const marks = new Map()
     for (let t = 0; t <= tick; t++) {
-        if (t > 0) step(s, padAt9078(t - 1))
+        if (t > 0) step(s, padAt9078(t - 1, stream))
         const st = stateOf(s)
         const ideal = camPose(st, { mode: modeOf(st), attract: false })
         const p = { x: ideal.pos.x, y: ideal.pos.y, z: ideal.pos.z }
@@ -951,17 +956,24 @@ function drive9078(stage, tick) {
     return marks
 }
 {
-    // INSTANCE 1 — the lot head: body and skater on the SAME side of every mass
-    // face for the whole ride through the mass (inside together; a FrontSide
-    // surround culls from inside, so the lens sees the skater). Endpoint-only
-    // blocking eased the body out through the face over ~55 ticks of pale wall
-    // — the sheet's frame-01 — so the row watches the WHOLE window, not one
-    // tick: the cap is what holds the pin at CAM_MIN_D while the skater is
-    // inside, and the masscap mutant's pin escapes the face mid-window.
-    const marks = drive9078(11, 460)
+    // INSTANCE 1 — re-grounded on the DOCKS head (#12266): the #12184 cull
+    // (bc10dea) filtered every FAR_MASS ring off the skatable strip, and the
+    // LOT's v5 line rode exactly that sector — the skater now enters NO mass
+    // anywhere on stage 11 (measured: zero inside ticks across all 20 recorded
+    // streams, full length), so the lot head's witness went vacuous (worstSk
+    // 0.00). The same-side law moves to the best remaining real mass ride: the
+    // docks head's `keep` stream grazes a surviving mass for 51 straight ticks
+    // ([182,232]) — skater and body INSIDE together the whole window (worst
+    // -0.27 / -0.17), and a FrontSide surround culls from inside, so the lens
+    // sees the skater. Endpoint-only blocking eased the body out through the
+    // face on the lot head's old ride (the sheet's frame-01) — the row watches
+    // the WHOLE window, not one tick: the cap is what holds the pin at
+    // CAM_MIN_D while the skater is inside, and the masscap mutant's pin
+    // escapes the face mid-window.
+    const marks = drive9078(6, 232, 'keep')
     let crossings = 0
     let worstSk = 0, worstCam = 0
-    for (let t = 360; t <= 460; t++) {
+    for (let t = 182; t <= 232; t++) {
         const m = marks.get(t)
         const mSk = CAM.massClearance(m.sk.x, m.sk.y, m.sk.z)
         const mCam = CAM.massClearance(m.p.x, m.p.y, m.p.z)
@@ -969,9 +981,9 @@ function drive9078(stage, tick) {
         worstSk = Math.min(worstSk, mSk)
         worstCam = Math.min(worstCam, mCam)
     }
-    ok("#9078 L9 the lot head keeps the body on the skater's side of the far-city mass face for the whole ride (no face crossing — both inside, the mass culls)",
+    ok("#9078 L9 the docks head keeps the body on the skater's side of the far-city mass face for the whole ride (no face crossing — both inside, the mass culls)",
         crossings === 0 && worstSk < 0,
-        `${crossings} face crossings in [360,460], skater to ${worstSk.toFixed(2)} m, body to ${worstCam.toFixed(2)} m`)
+        `${crossings} face crossings in [182,232], skater to ${worstSk.toFixed(2)} m, body to ${worstCam.toFixed(2)} m`)
 }
 {
     // INSTANCE 2 — the east head at 329 (re-ground on the #9575 v5 re-record:
