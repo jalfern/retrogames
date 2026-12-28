@@ -201,6 +201,14 @@ export function artColumn(ctx, x, y, h, t, s = 8) {
         cycleH += (rows + 1) * s
     }
     // The column marches up 1px/tick; tile the cycle across the window [y, y+h).
+    // #12066 gap 4: the window edges are the canvas edges, and a piece tiled
+    // across them used to be sliced mid-block by the clip — the march read as
+    // pieces popping in and out of existence at the frame edge. Each cell now
+    // dissolves over EDGE_FADE px (two block rows) into the void at either end,
+    // so the column's language stays whole: it fades where the frame ends
+    // instead of being cut. Draw-only — the sim, the march rate and the tile
+    // geometry are untouched.
+    const EDGE_FADE = 2 * s
     const off = t % cycleH
     const rMax = Math.ceil(h / cycleH) + 1
     for (let r = -1; r <= rMax; r++) {
@@ -209,8 +217,13 @@ export function artColumn(ctx, x, y, h, t, s = 8) {
             if (yy >= y + h || yy + slot[j] <= y) continue
             const piece = MARQUEE_PIECES[j]
             for (const [dr, dc] of piece.cells) {
-                ctx.drawImage(blockTile(piece.id), x + dc * s, yy + dr * s, s, s)
+                const cy = yy + dr * s
+                const a = Math.min(1, (cy - y) / EDGE_FADE, (y + h - cy - s) / EDGE_FADE)
+                if (a <= 0) continue
+                ctx.globalAlpha = a
+                ctx.drawImage(blockTile(piece.id), x + dc * s, cy, s, s)
             }
+            ctx.globalAlpha = 1
         }
     }
 }
