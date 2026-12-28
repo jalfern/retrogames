@@ -2831,6 +2831,11 @@ const SuperMarioGame = () => {
             ctx.rect(x, y + 12, 1, 4); ctx.rect(x + 35, y + 12, 1, 4)
             ctx.rect(x, y + 14, 36, 2)
             ctx.fill()
+            // #12182 west-light pass on the shrub: the mass was one flat
+            // green like the dome was — a 1 px lit column inside the left
+            // edge (hump + mass) lets the same sun cross it. Purely cosmetic.
+            ctx.fillStyle = C.plantLight
+            ctx.fillRect(x + 1, y + 4, 1, 10)
             // #11086 grain-shape lift: the isolated 1px speckles of the #6109 /
             // #10950 lifts read as noise dots floating on a flat mass at play
             // scale. The ground's law packs specks into its mortar grid, so the
@@ -2877,6 +2882,25 @@ const SuperMarioGame = () => {
             }
             ctx.fillStyle = big ? '#00a800' : '#2fbf2f'
             ctx.fill()
+            // #12182 west-light pass: the dome's body was one flat fill — the
+            // lip, brow, foot and clumps gave it texture but no light
+            // direction, so the mound read as a flat sticker with dots on it
+            // while the sky gradient implied a sun the world never used. The
+            // sun now crosses it: a plantLight band inside the left silhouette
+            // edge and a plantDark band inside the right, both riding the same
+            // sqrt curve as the silhouette, so the dome lights like a volume.
+            // Same palette, same stroke language; purely cosmetic.
+            const bw = big ? 3 : 2
+            for (let i = 0; i < H; i += 2) {
+                const w = Math.round((crown + (W - crown) * Math.sqrt(i / (H - 2))) / 2) * 2
+                const ox = (W - w) >> 1
+                if (w > bw * 2 + 4) {
+                    ctx.fillStyle = C.plantLight
+                    ctx.fillRect(x + ox + 1, top + i, bw, 2)
+                    ctx.fillStyle = C.plantDark
+                    ctx.fillRect(x + ox + w - 1 - bw, top + i, bw, 2)
+                }
+            }
             ctx.beginPath()
             for (let e = 0; e < edges.length; e += 3) {
                 ctx.rect(edges[e], edges[e + 1], 1, 2)
