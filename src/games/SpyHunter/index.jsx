@@ -177,11 +177,12 @@ const SpyHunterGame = () => {
                 t: i % 3,
             })
         }
-        // asphalt patchwork (#10586): the road's own large-scale tone, in the
-        // verge's language — seeded resurfaced slabs in the charcoal family,
-        // scrolling with the world. Tones step by ~3 values off the lane tints
-        // so a patch reads as poured asphalt, not a mismatched print.
-        const RPATCH = ['#4b4b54', '#3e3e47', '#46464f']
+        // asphalt patchwork (#10586): the road's mid-scale tone, in the verge's
+        // language — seeded resurfaced slabs in the charcoal family, scrolling
+        // with the world. Raised one step and spread across the poured zones'
+        // two charcoal tones (#12005 gap 1) so a slab reads against either zone;
+        // the 1px bottom seam and right catch carry the edge on top.
+        const RPATCH = ['#50505a', '#45454e', '#3a3a43']
         const rpatches = []
         for (let i = 0; i < 8; i++) {
             rpatches.push({
@@ -470,24 +471,35 @@ const SpyHunterGame = () => {
             ctx.fillRect(ROAD_R + 6, 0, 10, H)
             ctx.fillStyle = '#173a80'
             ctx.fillRect(ROAD_R + 6, 0, 2, H)
-            // road: one asphalt family in three lanes — the tints step by two
-            // values only, so the surface reads as one poured road divided by
-            // wear, not three mismatched patches. Shoulders get a darker apron
-            // and rumble curbs on BOTH banks, so the road edge reads on the
-            // grass side too. Charcoal family (#9404 gap #1): the arcade road
-            // is dark asphalt with white markings — the old #6b family read
-            // sun-bleached and the pale dashes vanished at play scale.
+            // road: charcoal family (#9404 gap #1) — the arcade road is dark
+            // asphalt with white markings; the old #6b family read sun-bleached
+            // and the pale dashes vanished at play scale. Shoulders get a darker
+            // apron and rumble curbs on BOTH banks, so the road edge reads on
+            // the grass side too.
             ctx.fillStyle = '#45454e'
             ctx.fillRect(ROAD_L, 0, ROAD_R - ROAD_L, H)
             ctx.fillStyle = '#383840'
             ctx.fillRect(ROAD_L, 0, 3, H)
             ctx.fillRect(ROAD_R - 3, 0, 3, H)
-            ctx.fillStyle = '#484851'
-            ctx.fillRect(ROAD_L + 3, 0, 54, H)
-            ctx.fillStyle = '#44444d'
-            ctx.fillRect(ROAD_L + 58, 0, 56, H)
-            ctx.fillStyle = '#41414a'
-            ctx.fillRect(ROAD_L + 115, 0, 54, H)
+            // poured zones (#12005 gap 1): the road's large-scale tone. Full-width
+            // stretches alternate two charcoal steps (a ~12-value spread off the
+            // base), each meeting the next at a 1px dark seam with a light catch
+            // below it — the surface gets a tonal hierarchy instead of reading as
+            // one flat slab. Rows are a fixed 44px with the scroll offset kept
+            // inside the row, so they tile cleanly at any scr; the tone is seeded
+            // per world row, so a zone keeps its identity as it scrolls past.
+            // Integer rects, same pixel contract as everything here.
+            const rowOff = ((scr % 44) + 44) % 44
+            const firstRow = Math.floor((scr - rowOff) / 44)
+            for (let k = 0; k * 44 - rowOff < H + 44; k++) {
+                const ry = k * 44 - rowOff
+                ctx.fillStyle = texHash(firstRow + k, 83) < 0.5 ? '#4a4a53' : '#3e3e47'
+                ctx.fillRect(ROAD_L, ry, ROAD_R - ROAD_L, 44)
+                ctx.fillStyle = '#33333c'
+                ctx.fillRect(ROAD_L, ry, ROAD_R - ROAD_L, 1)
+                ctx.fillStyle = '#52525b'
+                ctx.fillRect(ROAD_L, ry + 1, ROAD_R - ROAD_L, 1)
+            }
             // curb-edge shading (#10586): the asphalt falls away from the
             // curbs — a deepest 1px inner rim on each apron, so the road edge
             // reads as depth instead of a stripe butting the rumble strip.
