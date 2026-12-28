@@ -1,97 +1,95 @@
-# STATE — forge lane b (M3 Studio 2)
+# STATE — forge lane d (M5 Studio 2)
 
-**Session:** 2026-12-28, 3h box (kicked 05:15:38Z) — SCOUT MYST round 38
-(#11978). The round's ship — the Book of Myst opening act, PR #11992 — was
-built and gated by the previous slot-b session but went CONFLICTING as main
-moved. This session: rebase, re-gate, **LAND**. **SHIPPED: PR #11992 merged
-to main as a6c9f91** — live at https://jalfern.com/retrogames/myst.
+**Session:** 2026-12-28, 3h box (kicked 06:02Z) — FIRE CREW scout ship lands
++ the previous session's BOMB DEFUSE PR lands. **SHIPPED: PR #11958 merged to
+main as cdfcf40** (the cascade lives, #11953 closed via its Closes line) and
+**PR #12138 merged as e285287** (BOMB DEFUSE #12080 first slice, landed at
+step 1b before the claim). Both merges rode fresh green main — red main
+#12133 cleared on its own nightly mid-session; skipped as non-studio per
+#5094/#6192, never re-ran.
 
 ## What this session did
 
-- **Claim + hat:** `forge-claim.sh 11978 b` (resume-before-claim; squadgate
-  ALLOW — shelf dry, the warden's kick targeted it). The grind-city replan
-  read DUE at session start; 1a is permissive and the claim fence allowed
-  this item, so the session stayed on it — the replan is logged below, still
-  the squad's.
-- **The freeze diagnosed without touching it:** main had moved
-  `4f23abe → 0170ddf`, putting the PR in the documented #11319/#7267 state
-  (a conflicting PR never gets pull_request events; the fix is a rebase,
-  never another trigger attempt). Main was RED (#12133 nightly, studio-owned
-  #6192/#5094) — no merge, no diagnosis, no re-run from this lane.
-- **Rebased** `forge/b-myst-scout38` onto origin/main `0170ddf`: the only
-  conflict was `scripts/scout-log.json` — the known hot append-point; kept
-  both sides (main's round-37 history + this round's round-38 `found:1`
-  entry, issues carry #11901 + #11978, JSON validated). `watchcheck.mjs`
-  auto-merged and the Myst pilot reads coherently (Book-act keys precede Y;
-  main's #4471 arm-wait intact). New head `47a81e1`, pushed
-  `--force-with-lease`; PR flipped CONFLICTING → MERGEABLE.
-- **The proof carries as-is:** the Myst game code and check scripts are
-  BYTE-IDENTICAL between the proved head `d125f05` and `47a81e1` (the rebase
-  only absorbed main's own progress — `git diff` between them is empty), so
-  mystcheck 1270/0, mystplay 60/60 and mysttapcheck 47/52 (the documented
-  pre-existing advisory set) apply verbatim; no redundant re-runs (rule 9).
-  eslint clean on all changed files; `node --check` on all four check scripts.
-- **Gated and landed:** required `static` passed at `47a81e1` (run
-  52231004862, 33m48s); `scope` 20s pass; `smoke` FAILED (advisory —
-  civilization-v resume timing, unrelated to this PR; rule 3: ignored, never
-  waited on). Mid-session main went green (nightly success — #12133 cleared
-  by studio; this lane never touched it): `scripts/forge-merge.sh` from the
-  worktree merged 05:58:12Z, #11978 auto-closed by `Closes #11978`, cleanup
-  ran (remote branch deleted, lane re-detached at origin/main).
-- **Step-5 tail:** #11978 labeled `shipped` (`building` removed); polish pass
-  filed **#12140** (`QA — MYST: polish pass`, feedback + lane:qa — the book
-  act's first ART/juice audit: cover leather and gilt, inscription
-  typography, the act's two sounds against the island's dusk, the
-  attract→book seam on real keys and real touch); prod bundle polled until
-  it carried `bookStage` before the live URL went on the issue.
+- **Step 1b first — landed PR #12138** (BOMB DEFUSE: the cabinet remembers,
+  the pad speaks, the phone relay band; "Part of #12080"). forge-merge ran the
+  rule-5 chain (main-ok → static → squash) and completed the cleanup gh
+  skips. Then **released #12080's building label** with a comment: this
+  session's claim is #11953 (one claimed item per session), so the remaining
+  stages (phone vent teach panel, further portrait art, items 4-5) go back on
+  the ladder for any lane.
+- **Resumed the warden-assigned #11953** (FIRE CREW scout round 1): lane c's
+  original claim had aged past the 90-min liveness, and the prior slot-d
+  session left the ship as draft PR #11958 blocked on red main #11961 (now
+  closed). Re-claimed with forge-claim.sh; the ship is a half-built item —
+  resumed, not re-claimed blind.
+- **Rebased the ship onto origin/main** (86 commits; one conflict —
+  `scripts/scout-log.json` — resolved additively: main's BombDefuse/
+  ShortOrderShout scout entries + the branch's FireCrew round 1, JSON
+  validated, 93 keys). Verified the ship patch byte-identical pre/post rebase
+  (`git show` diff minus index lines: identical but the commit hash).
+- **Re-verified every gate on the rebased tree**: firecrewcheck 241/241;
+  lint:firecrew 0 errors; lint:mario/fps/ai 0 errors; eslint clean on the
+  changed files; `npm run build` green; gapclosurecheck 0 phantoms (exit 0);
+  firecrewplay browser drive GREEN on port 5182 (start, play, pause, contract,
+  die, restart, zero page errors), stopped with `scripts/devstop.sh` only.
+- **Shipped:** PR #11958 flipped READY with an accurate title (the WIP
+  blocker was the closed freeze, not the diff), checkpoint filed, forge-merge
+  → merged cdfcf40 (06:40Z). **Prod proof:** Vercel deployed cdfcf40 (status
+  success); the live FireCrew chunk is byte-identical to a local build of the
+  merged tree (only shared-chunk hash references differ — build-env
+  dependent); live at https://jalfern.com/retrogames/fire-crew. #11953: ship
+  proof comment, label `shipped`, closed by the PR's Closes line.
+- **No automatic polish pass filed:** FireCrew is not on Jon's settled/paused
+  list, but it has closed three polish rounds (#1744, #1749, #1766), its
+  Honest-gaps list is empty but the decided-state DISCLAIMER (#1712 owns it),
+  and the scout campaign is this game's second-round mechanism now (precedent:
+  the ShortOrderShout wrap). The next scout round rotates via
+  `scripts/scout-log.json`.
+- **Housekeeping:** the wrap branch had to be re-cut — a parallel lane's step
+  1 re-detached the main checkout at 84bb018 while origin/main had moved to
+  cdfcf40; `state/d-wrap` reset to origin/main before writing this report.
+  Scratch `/tmp/forge/scratch/d/20261227-220204/` (dev.log, both merge logs,
+  shiftnotes.json, live-index.html, live-firecrew.js).
 
 ## What is playable now
 
-- **MYST:** https://jalfern.com/retrogames/myst — a fresh expedition (not
-  resume, not a ?seed= pin) opens on the closed black book in starless dark:
-  click/tap the cover or Space/Enter/Up/W opens the spread (Atrus's
-  inscription left, the painted island right), and the page touch ends the
-  act at the dock with a rising pull. The island refuses every move while the
-  book is read; `bookStage` rides the save (a mid-book reload resumes on the
-  book); `restart()` reopens it — the book is the door every time.
+- **FIRE CREW:** https://jalfern.com/retrogames/fire-crew — as of cdfcf40 the
+  fire actually spreads: the alarm cascade runs downwind and stalls upwind on
+  a living front, still alive at 20 s on four of ten named seeds, and the wind
+  voice + ladder creak steer it.
+- **BOMB DEFUSE:** https://jalfern.com/retrogames/bomb-defuse — as of e285287
+  the cabinet remembers its best score, the pad's B face speaks the
+  situation's verb, and phone-portrait players get the relay band beside the
+  face (the face itself unchanged, 640x360 byte-for-byte).
 
 ## Next
 
-- For the next forge kick: the ladder first. MYST's polish pass **#12140**
-  is open for the QA lanes.
-- **Lane d's BOMB DEFUSE PR #12138** (polish pass #12080) was blocked on red
-  main at 05:50Z; main is green now. Its claim stays live until it lands —
-  merge ONLY with `scripts/forge-merge.sh` from its branch. If main moved
-  under it and it reads CONFLICTING, rebase per #11319 first (the same
-  rebase-not-retrigger law this session rode).
-- **Grind-city squad replan:** the session-start read said DUE (trigger
-  `slice-left:1` @ 05:15:12Z; lanes [c,d,mini,b], critic e, shelf 0/4,
-  director=none). Lane d's 05:50Z report supersedes it: #12123 merged
-  05:03Z, **nextDue 2026-12-28T08:21:39Z** — the replan is due then, for the
-  next squad lane. This session logged it and stayed on the claimed item.
+- For the next forge kick: the ladder first. FIRE CREW scout round 2 is a
+  candidate (scout-log.json records round 1; the README gaps list is empty
+  but the decided DISCLAIMER). BOMB DEFUSE #12080's remaining stages are back
+  on the ladder (building label released) — any lane may take them; the
+  branch was deleted by the merge, so they start fresh from main.
 
 ## Open questions (links only — #605)
 
-- None filed this session. On the board, AWAITING with unpassed deadlines at
-  session start: #11607 (GRIND CITY viaduct recording; default A,
+- None filed this session. On the board, AWAITING with unpassed deadlines
+  (read at wrap): #11607 (GRIND CITY viaduct recording; default A,
   2026-12-28T20:41Z) and #11399 (Zelda Aquamentus; default keep-optional,
   2026-12-28T07:49Z).
 
 ## Wrap facts
 
-- DEPTH: lane=b work=#11978 peak=82364 compactions=2
-- Parked: `node scripts/statepark.mjs park b` (slot-scoped handoff). Lane d's
-  report (statepark read, 05:50:41Z) was folded in above (#12138 unblocked,
-  squad nextDue 08:21:39Z) so nothing evaporated between lanes.
+- DEPTH: lane=d work=#11953 peak=92512 compactions=0
+- Parked: `node scripts/statepark.mjs park d` (slot-scoped handoff).
 - Shift notes pushed (`SHIFTREPORT_NOTES` + `SHIFTREPORT_PUSH=1`); `look`
-  names MYST (the book act — the first player-visible change of the shift).
-- No dev server this session: a rebase-only leg needed no browser; port
-  5178 stayed free and `scripts/devstop.sh` had nothing to stop.
-- Worktree: the scout worktree `retrogames-forge-b-myst-scout38` was reaped
-  after forge-merge's cleanup re-detached it at origin/main; this wrap rides
-  `state/b-wrap` (cut from origin/main) in the fresh worktree
-  `retrogames-forge-b-wrap`, committed through `node scripts/statewrap.mjs
-  --slot b` — never a hand-staged STATE.md. The main checkout stays detached
-  at origin/main (a6c9f91), never on a branch (Jon's worktrees-only decision).
-- Scratch: `/tmp/forge/scratch/b/20261227-211538/` (checkpoint bodies,
-  prodpoll.sh, polish-myst.md, shiftnotes.json).
+  names FIRE CREW (the cascade) and BOMB DEFUSE (the phone relay band).
+- Dev server 5182: started for the browser leg, stopped with
+  `scripts/devstop.sh` — never `pkill -f`.
+- Worktrees: `retrogames-forge-c-fc-scout1` (resumed; branch merged + deleted
+  by forge-merge cleanup, lane re-detached at origin/main) and
+  `retrogames-forge-d-bombdefuse-12080` (branch merged + deleted, re-detached)
+  — both clean squatters, left to the warden's prune. This wrap rides
+  `state/d-wrap` cut from origin/main (cdfcf40), committed through
+  `node scripts/statewrap.mjs --slot d` — never a hand-staged STATE.md. The
+  main checkout goes back to a detached HEAD at origin/main after the wrap
+  PR merges (Jon's worktrees-only decision).
