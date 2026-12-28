@@ -135,38 +135,61 @@ void main(){
     // path (phones, ?lite=1) stays at 110 — phone discipline, one sea.
     const seaGeo = new THREE.PlaneGeometry(2200, 2200, lite ? 110 : 340, lite ? 110 : 340)
     seaGeo.rotateX(-Math.PI / 2)
-    {
-        const pos = seaGeo.attributes.position
-        const n = pos.count
-        const shore = new Float32Array(n)
-        for (let i = 0; i < n; i++) {
-            const t = world.terrainHeight(pos.getX(i), pos.getZ(i))
-            // 0 = open deep water (terrain ≈ -8, damp ≈ 1), 1 = the coast
-            // shelf (terrain ≈ 3.2 → damp → 0.25, matching the sim's 0.3).
-            // The old formula had the sign flipped: deep water read 1.0,
-            // which pinned vShore=1 across the whole open sea and made the
-            // lace/foam bands fire full-width and crests impossible.
-            shore[i] = clamp((t + 8) / 11.2, 0, 1) // 0 = deep, 1 = coast/land
+    // #12171 gap 1 — the sea must never visibly end. The plane still ends,
+    // but it now rides with the camera (snapSea below), so shore can't be a
+    // per-vertex attribute: the same vertex has to read the shore of wherever
+    // it stands in the world. Bake the shore field once into a 512² R8
+    // texture over [-512, 512]² at 2 m/texel — the island's reach is ~±400 m
+    // and terrainHeight falls to the -8 sea floor beyond, so the clamp-to-edge
+    // border texels are honest deep water.
+    // 0 = open deep water (terrain ≈ -8, damp ≈ 1), 1 = the coast
+    // shelf (terrain ≈ 3.2 → damp → 0.25, matching the sim's 0.3).
+    // The old formula had the sign flipped: deep water read 1.0,
+    // which pinned vShore=1 across the whole open sea and made the
+    // lace/foam bands fire full-width and crests impossible. (#4159)
+    const SHORE_EXTENT = 512
+    const SHORE_N = 512 // texels per axis → 2 m per texel across [-512, 512]²
+    const shoreData = new Uint8Array(SHORE_N * SHORE_N)
+    for (let iz = 0; iz < SHORE_N; iz++) {
+        const z = -SHORE_EXTENT + (iz + 0.5) * ((2 * SHORE_EXTENT) / SHORE_N)
+        for (let ix = 0; ix < SHORE_N; ix++) {
+            const x = -SHORE_EXTENT + (ix + 0.5) * ((2 * SHORE_EXTENT) / SHORE_N)
+            const t = world.terrainHeight(x, z)
+            shoreData[iz * SHORE_N + ix] = Math.round(clamp((t + 8) / 11.2, 0, 1) * 255)
         }
-        seaGeo.setAttribute('aShore', new THREE.BufferAttribute(shore, 1))
     }
+    const shoreTex = new THREE.DataTexture(shoreData, SHORE_N, SHORE_N, THREE.RedFormat)
+    shoreTex.magFilter = THREE.LinearFilter
+    shoreTex.minFilter = THREE.LinearFilter
+    shoreTex.wrapS = THREE.ClampToEdgeWrapping
+    shoreTex.wrapT = THREE.ClampToEdgeWrapping
+    shoreTex.needsUpdate = true
     const seaMat = new THREE.ShaderMaterial({
         uniforms: {
             uTime: { value: 0 }, uSun: { value: sunDir }, uCam: { value: new THREE.Vector3() },
+            // #12171 gap 1 — the plane's world-space origin (rides the camera,
+            // 1 m quantized) and the shore field it samples at world coords.
+            uOrigin: { value: new THREE.Vector2() }, uShoreMap: { value: shoreTex },
         },
         vertexShader: `
 ${world.waterGLSL()}
 uniform float uTime;
-attribute float aShore;
+uniform vec2 uOrigin;
+uniform sampler2D uShoreMap;
 varying vec3 vW; varying float vH; varying float vShore; varying vec3 vN;
 void main(){
-    vec3 p = position;
+    // #12171 gap 1 — position.xz is the local lattice; the true world coord
+    // is position.xz + uOrigin. Waves and shore read at WORLD coords, so the
+    // swell stays world-locked and the coast lace stays welded to the coast
+    // wherever the camera flies — only the lattice slides under a still sea.
+    vec2 wp = position.xz + uOrigin;
+    float shore = texture2D(uShoreMap, (wp + 512.0) / 1024.0).r;
     float h; float sx; float sz;
-    float damp = 1.0 - aShore * 0.75;
-    waveSum(p.xz, damp, uTime, h, sx, sz);
-    p.y += h;
+    float damp = 1.0 - shore * 0.75;
+    waveSum(wp, damp, uTime, h, sx, sz);
+    vec3 p = vec3(position.x, h, position.z);
     vN = normalize(vec3(-sx, 1.0, -sz));
-    vW = p; vH = h; vShore = aShore;
+    vW = vec3(wp.x, h, wp.y); vH = h; vShore = shore;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }`,
         fragmentShader: `
@@ -264,6 +287,15 @@ void main(){
     const sea = new THREE.Mesh(seaGeo, seaMat)
     sea.position.y = 0
     scene.add(sea)
+    // #12171 gap 1 — the sea follows the camera, 1 m quantized so float
+    // precision stays exact; waveSum() runs at world coords (uOrigin), so the
+    // surface never slides — only the lattice moves under a still sea. Call
+    // after the chase/orbit camera move, before the draw (both passes).
+    const snapSea = () => {
+        sea.position.x = Math.round(camera.position.x)
+        sea.position.z = Math.round(camera.position.z)
+        seaMat.uniforms.uOrigin.value.set(sea.position.x, sea.position.z)
+    }
 
     // ── terrain: the island, vertex-coloured ────────────────────────────────
     // Surface grain (#5426): the old bake was flat fills with clean contour
@@ -1370,6 +1402,7 @@ void main(){
         const fovT = g.craft === 'plane' ? 60 + clamp((g.speed - 32) * 0.45, 0, 16) : g.craft === 'glider' ? 58 : 64
         camera.fov = lerp(camera.fov, fovT, 1 - Math.pow(0.01, dt))
         camera.updateProjectionMatrix()
+        snapSea() // #12171 gap 1 — the sea rides THIS frame's camera
 
         // #3272 item 3 — the sky's dim band aims where the cell STANDS, from
         // this frame's camera (after the chase-cam move, so it matches the
@@ -1440,6 +1473,7 @@ void main(){
         // target there — same feel at 60 fps, honest convergence below it.
         camera.fov = lerp(camera.fov, portrait ? 72 : 62, 1 - Math.pow(0.3, dt))
         camera.updateProjectionMatrix()
+        snapSea() // #12171 gap 1 — the sea rides the attract camera too
         // The vista orbit existed only as camera math — nothing ever pointed a
         // draw at it, so the canvas sat empty behind the SKYWARD card on every
         // load (found in the #3300 audit). Drive the clock uniforms and draw;
@@ -1479,6 +1513,7 @@ void main(){
                 m.dispose()
             })
         })
+        shoreTex.dispose() // #12171 gap 1 — uniforms aren't reached by the traverse
         renderer.dispose()
     }
 
