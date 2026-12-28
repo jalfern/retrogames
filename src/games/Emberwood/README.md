@@ -275,7 +275,17 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   light is unjudged). The look page names dusk amber as the palette carrier and
   the render does not deliver it. The fix is a lighting pass (sun colour and
   intensity, ambient, tone), not per-screen tints — one PR, measured against
-  these three screens before and after.
+  these three screens before and after. — **SHIPPED (#12153)**: the dusk-amber
+  lighting pass (QA mini's #12149 item 1, `45ba6bf`, merged 2026-12-28T08:06Z).
+  The diorama floor faces +Z (camera side) and the old sun (y=200, z=150) hit it
+  at cos 0.54 while the flat hemi fill out-shone it — the murk was ambient ≈ sun
+  on every overworld leg. The sun is now a 3/4 key at (FX(-80), 230, 220) (floor
+  cos 0.66, shadows still rake up-screen), hemi stepped down per leg so the amber
+  sun leads (vale 3.0/1.0), exposure 1.35→1.45 and the margin void 0.22→0.30 so
+  the workbench reads as a surface under the silhouette ring. Measured 1280x720
+  @ scale 1: warm-hi% shrine 0.59→2.41, fern 0.64→1.75, town 1.28→1.47; grass
+  lum up on every leg (town 30.4→40.9, shrine 45.1→48.0); emberwoodcheck 566/0
+  with the brightness floors, snowline cold pin and pond ceilings all green.
 
 - **(scout 2026-12-27, #11996 round 43) The Cinder Wyrm's body is a
   featureless blob beside its cared tail.** The 60-point spine tail renders as
