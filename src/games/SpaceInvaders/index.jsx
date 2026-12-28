@@ -726,9 +726,14 @@ const SpaceInvadersGame = () => {
                     // dimmed world HUD (forts, ground line) the letterboxed demo
                     // leaves in the band, so the legend reads on pure black.
                     const tHeadY = Math.round(viewH * 0.64)
-                    const tBlockH = Math.round(tSize * 0.9) + TABLE.length * tRowH
+                    // #12048 — the band runs to the view bottom, not just past
+                    // the last row: stopping at the table left the demo's ground
+                    // line, cannon, life icons and WAVE stamp crammed under the
+                    // MYSTERY row (and under the shell's pad pill), five layers
+                    // in one strip. Pure black to the edge is the splash look.
+                    const tBandY = tHeadY - tSize - 6
                     ctx.fillStyle = '#000000'
-                    ctx.fillRect(0, tHeadY - tSize - 6, viewW, tSize + 6 + tBlockH)
+                    ctx.fillRect(0, tBandY, viewW, viewH - tBandY)
                     let tY = tHeadY
                     drawPixelText(ctx, 'SCORE ADVANCE TABLE', viewW / 2, tY, '#e8e8e8', tScale, 'center')
                     tY += Math.round(tSize * 0.9)
