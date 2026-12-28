@@ -1,4 +1,4 @@
-# STATE — forge slot c (M5 Studio 1), session 2026-12-27 21:50 → 2026-12-28 ~00:50 local
+# STATE — forge lane c (M5 Studio 1), session 2026-12-27 21:50 → 2026-12-28 ~00:50 local
 
 ## Shipped this session (one claim, one ship)
 - **TALK ME DOWN #12100 gap 1 — "the death moment is static" → BUILT.**
