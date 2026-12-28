@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D, STACKS7, CAPS8, STOOPS8, RING9, ARC10, POOL12, SPRING12, HALL13, DORM13, GATE13 } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
 import { LINE_AHEAD_MAX } from './sim.js' // #10530 item 4 — the chain law's own cap; its own line so the slice-149 pin's braces stand (the #6045 shape)
-import { SKYLINE, CITY_R0, SUN_POS, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, VERGE_BED, VERGE_PLANT, ROAD_LAMPS, ROADSIDE_KIT, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, PLAZA_MIDBAND_LEDGES, PLAZA_MIDBAND_KIT, MIDBAND_TRAM_HUE, midbandTramPose, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, CREST_LOOK, SPEEDWAY_LOOK, SPEEDWAY_KIT, SPEEDWAY_GRANDSTAND, AMPH_LOOK, AMPH_KIT, VIAD_LOOK, VIAD_CARS, viadWalkerPose, VIAD_WALKER_LOOKS, viadCrowdPose, VIAD_CROWD_LOOKS, viadCarPose, BATHS_LOOK, BATHS_KIT, CAMPUS_LOOK, CAMPUS_KIT, HAZE_BANK, ackInRange, ackAmp, ackBearing, ackNear } from './ambience.js'
+import { SKYLINE, CITY_R0, SUN_POS, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, VERGE_BED, VERGE_PLANT, ROAD_LAMPS, ROADSIDE_KIT, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, PLAZA_MIDBAND_LEDGES, PLAZA_MIDBAND_KIT, MIDBAND_TRAM_HUE, midbandTramPose, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, CREST_LOOK, SPEEDWAY_LOOK, SPEEDWAY_KIT, SPEEDWAY_GRANDSTAND, SPEEDWAY_CITY, SPEEDWAY_WALKERS, SPEEDWAY_WALKER_LOOKS, speedwayWalkerPose, AMPH_LOOK, AMPH_KIT, VIAD_LOOK, VIAD_CARS, viadWalkerPose, VIAD_WALKER_LOOKS, viadCrowdPose, VIAD_CROWD_LOOKS, viadCarPose, BATHS_LOOK, BATHS_KIT, CAMPUS_LOOK, CAMPUS_KIT, HAZE_BANK, ackInRange, ackAmp, ackBearing, ackNear } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -7997,6 +7997,58 @@ export function buildCity(scene) {
             }
         }
     }
+    // ── #12108 — THE SPEEDWAY'S CITY ROW: the north apron's flat, inside the
+    // bounds and clear of the corner mast, wears the city's own near mass —
+    // four rises on the skyline ring's own facade families (brick, glass,
+    // concrete), one sun-side read per rise (the disc's direction on the
+    // faces, #10512's law), parapet and one AC box each, a water tank on the
+    // tallest. The world is a strip of parks eastward and the speedway stands
+    // past the skyline ring's reach, so from the bank the horizon read was
+    // plain boxes; the environment-and-people sheet's bar is buildings WITH
+    // DEPTH between the park and the air. Every footprint corner stands at
+    // m2 >= 2.1 (past the pour's own reach at 1.7): the ground under every
+    // rise is flat 0, the seam column never feels it, the amphitheatre's
+    // furniture (x >= 432) stays clear, and the corner mast (428, -40) keeps
+    // its 3.9 m. Presentation only — the sim never imports it (the kit
+    // block's own law, #10921).
+    {
+        const rowFacades = FACADE_MAKERS.map((make) => make())
+        const rowRoof = new THREE.MeshBasicMaterial({ color: 0x767d8a })
+        const rowTank = new THREE.MeshBasicMaterial({ color: 0x8a6f52 })
+        for (const b of SPEEDWAY_CITY) {
+            const tex = rowFacades[b.style].clone()
+            tex.needsUpdate = true
+            tex.repeat.set(Math.max(1, Math.round(b.w / 5)), Math.max(2, Math.round(b.h / 5)))
+            const ft = FACADE_TINT[b.style]
+            // near range: no fog rung — the warm noon tint the kit's own
+            // masses wear, the facade family's shade multiplied over it
+            const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(0.9 * ft[0], 0.88 * ft[1], 0.86 * ft[2]) })
+            const m = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), mat)
+            m.geometry.setAttribute('color', new THREE.BufferAttribute(sunFaceColors(Math.atan2(b.z, b.x)), 3))
+            mat.vertexColors = true
+            const gy = groundHeightAt(b.x, b.z)
+            m.position.set(b.x, gy + b.h / 2, b.z)
+            m.castShadow = true
+            g.add(m)
+            // the skyline's rooftop idiom at near range: parapet on every
+            // roof, one AC box riding it, a water tank on the tallest rise
+            const para = new THREE.Mesh(new THREE.BoxGeometry(b.w * 1.06, 0.4, b.d * 1.06), rowRoof)
+            para.position.set(b.x, gy + b.h + 0.2, b.z)
+            para.castShadow = true
+            g.add(para)
+            const ac = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.8, 1.1), rowRoof)
+            ac.position.set(b.x + b.w * 0.22, gy + b.h + 0.8, b.z - b.d * 0.16)
+            g.add(ac)
+            if (b.h >= 12) {
+                const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 1.6, 8), rowTank)
+                tank.position.set(b.x - b.w * 0.2, gy + b.h + 1.2, b.z + b.d * 0.2)
+                const cap = new THREE.Mesh(new THREE.ConeGeometry(0.85, 0.5, 8), rowTank)
+                cap.position.set(b.x - b.w * 0.2, gy + b.h + 2.25, b.z + b.d * 0.2)
+                tank.castShadow = cap.castShadow = true
+                g.add(tank, cap)
+            }
+        }
+    }
     // ── #10939 — THE AMPHITHEATRE'S FURNITURE AT DUSK: the light masts ring
     // the bowl (LIT — the heads warm against the cooling sky, the one kit in
     // the game whose lamps glow: the theatre's hour), the entry banners flank
@@ -9071,7 +9123,7 @@ export function buildFigure(look) {
     }
 }
 export function buildLife(scene) {
-    const life = { walkers: [], commonsWalkers: [], cars: [], standers: [], trams: [], outCars: [], lotCrowd: [], eastCrowd: [], quarryCrowd: [], terminalCrowd: [], yardsCrowd: [], yardsWalker: [], viadCrowd: [], viadWalkers: [], viadCars: [], midTram: null }
+    const life = { walkers: [], commonsWalkers: [], cars: [], standers: [], trams: [], outCars: [], lotCrowd: [], eastCrowd: [], quarryCrowd: [], terminalCrowd: [], yardsCrowd: [], yardsWalker: [], viadCrowd: [], viadWalkers: [], viadCars: [], speedwayWalkers: [], midTram: null }
     // #8320 — one figure builder for walkers and standers: same proportions,
     // same wardrobe law, same joints; only the poses differ (stepLife).
     // #9140 — the builder lives at module scope (exported buildFigure); the
@@ -9117,6 +9169,17 @@ export function buildLife(scene) {
         // same gait law, their own circuits. Before this the commons were the
         // city's last code-figure crowd — the environment-and-people sheet
         // read one district back at chase distance.
+        pedSwaps.push({ fig, i: wi, look })
+    })
+    // #12108 — the speedway's own people on their own rounds: the line's
+    // watchers on the clay's edges and the north apron's street between the
+    // city row and the oval. The plaza's shuttle law seated on park9Height
+    // through speedwayWalkerPose; the commons' wardrobe precedent (#8727).
+    SPEEDWAY_WALKERS.forEach((w, wi) => {
+        const look = SPEEDWAY_WALKER_LOOKS[wi % SPEEDWAY_WALKER_LOOKS.length]
+        const fig = makeFigure(look)
+        scene.add(fig.g)
+        life.speedwayWalkers.push(fig)
         pedSwaps.push({ fig, i: wi, look })
     })
     // #8320 — standers at the line: the same people, standing
@@ -9489,6 +9552,33 @@ export function stepLife(life, t, react) {
         // phase-offset so the green does not march in lockstep. The pose law
         // owns the carrier's seat and heading; the rig's legs answer to the
         // mixer and no one else.
+        if (w.mixer) {
+            const dt = w._lifeT === undefined ? 0 : Math.max(0, t - w._lifeT)
+            w._lifeT = t
+            if (dt > 0) w.mixer.update(dt)
+        } else {
+            const s = Math.sin(p.phase)
+            w.thighL.rotation.x = -s * 0.55
+            w.thighR.rotation.x = s * 0.55
+            w.kneeL.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9)) * 0.8
+            w.kneeR.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9 + Math.PI)) * 0.8
+            w.shL.rotation.x = s * 0.42
+            w.shR.rotation.x = -s * 0.42
+            w.elL.rotation.x = -0.3 - Math.max(0, s) * 0.2
+            w.elR.rotation.x = -0.3 - Math.max(0, -s) * 0.2
+            w.torso.rotation.y = s * 0.09
+            w.torso.rotation.x = -0.05
+            w.head.rotation.x = 0.05
+        }
+    })
+    // #12108 — the speedway crowd walks its own rounds: the plaza's gait law
+    // seated on park9Height through speedwayWalkerPose, and the ack the
+    // green's crowd rides (#10497's idiom) — the line's people watch the
+    // rider thread past, then walk on. No cheer juice; the plaza keeps it.
+    life.speedwayWalkers.forEach((w, i) => {
+        const p = speedwayWalkerPose(i, t)
+        w.g.position.set(p.x, p.y + p.bob, p.z)
+        w.g.rotation.y = ackTurn(w, p, react, t, 1.3)
         if (w.mixer) {
             const dt = w._lifeT === undefined ? 0 : Math.max(0, t - w._lifeT)
             w._lifeT = t

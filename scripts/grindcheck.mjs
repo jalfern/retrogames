@@ -1918,7 +1918,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         const artSrcA = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
         const wiring = /function ackStep\(/.test(artSrcA) && /function ackPose\(/.test(artSrcA) && /function ackTurn\(/.test(artSrcA) &&
             (artSrcA.match(/const amp = ackStep\(w, p, react, t\)/g) || []).length >= 3 &&
-            (artSrcA.match(/w\.g\.rotation\.y = ackTurn\(w, p, react, t, 1\.3\)/g) || []).length === 3 &&
+            (artSrcA.match(/w\.g\.rotation\.y = ackTurn\(w, p, react, t, 1\.3\)/g) || []).length === 4 &&
             (artSrcA.match(/fig\.ackKind = look\.ack/g) || []).length >= 6 &&
             /w\.cheer = t/.test(artSrcA) // #7429's cheer survives untouched
         ok('#10497 the crowd acknowledges a close pass — the pure law (radius 6.5 m stamps, amplitude 1 at the stamp decaying to exactly 0 over 1.1 s, bearing figure→rider in the carrier yaw, the close-range fade monotone zero-at-point-blank to full-at-mid-range), the weight shift SETTLES at each extreme (the dwell beats a bare sine roll), the sway rides every idle law, sway-kind anchors seed every crowd, ack kinds cover every wardrobe with a real flourish share, the renderer wires the law onto the standers/crowds/walkers loops and the plaza cheer stays untouched',
@@ -6185,10 +6185,11 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // #10921 — THE SPEEDWAY KIT: the oval's furniture stands on the approach's
     // flats and OFF every ridden surface — the bank, the infield, the seat and
     // the paling's run-out all stay clear (the QUARRY_KIT note's law,
-    // measured): every anchor sits on flat ground (park9Height 0 — m2 ≥ 1.9,
-    // past the pour\'s own reach at 1.7), inside the park\'s bounds, ≥ 1.5 m
-    // off the paling\'s own span, and the kinds the renderer draws. The sim
-    // never imports it (ambience.js is data, not law).
+    // measured): every anchor sits on flat ground (park9Height 0 — the gate
+    // anchors past the pour\'s reach at m2 ≥ 1.9; #12108\'s infield watchers
+    // stand on the clay\'s flat, the row below\'s own law), inside the
+    // park\'s bounds, ≥ 1.5 m off the paling\'s own span, and the kinds the
+    // renderer draws. The sim never imports it (ambience.js is data, not law).
     {
         const simSrcS9 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
         const artRawS9 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
@@ -6205,12 +6206,39 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             if (!['lamp', 'sign', 'stand'].includes(c.kind)) drawn = false
             if (c.kind === 'stand' && !c.look) drawn = false
         }
-        ok('#10921 the speedway kit stands on the flats and OFF the ridden ground — every SPEEDWAY_KIT anchor sits inside the park\'s bounds on flat approach (park9Height 0 — m2 ≥ 1.9, past the pour\'s own reach at 1.7), ≥ 1.5 m off the paling\'s own span and off the seat, in the renderer\'s own kinds (lamp, sign, stand — the figures wear the house\'s wardrobe), and the sim never imports it (ambience.js is data, not law); the masts ring the ring dark at noon (structure, not light), the banners flank the approach and the crowd waits at the west gate — the ground\'s own dressing',
+        ok('#10921 the speedway kit stands on the flats and OFF the ridden ground — every SPEEDWAY_KIT anchor sits inside the park\'s bounds on flat ground (park9Height 0 — the gate anchors past the pour\'s reach at m2 ≥ 1.9, #12108\'s infield watchers on the clay\'s flat per the row below), ≥ 1.5 m off the paling\'s own span and off the seat, in the renderer\'s own kinds (lamp, sign, stand — the figures wear the house\'s wardrobe), and the sim never imports it (ambience.js is data, not law); the masts ring the ring dark at noon (structure, not light), the banners flank the approach and the crowd waits at the west gate and, since #12108, beside the chord itself — the ground\'s own dressing',
             inB && flat && clear && drawn && SPEEDWAY_KIT.length >= 8 &&
             !/SPEEDWAY_KIT/.test(simSrcS9) &&
             /c\.kind === 'lamp'/.test(artRawS9) && /c\.kind === 'sign'/.test(artRawS9) && /c\.kind === 'stand'/.test(artRawS9) &&
             /for \(const c of SPEEDWAY_KIT\)/.test(artRawS9),
             `inB=${inB} flat=${flat} clear=${clear} drawn=${drawn} n=${SPEEDWAY_KIT.length}`)
+    }
+
+    // #12108 — THE SPEEDWAY's LINE WATCHERS: the infield stands sit on the
+    // clay's flat (park9Height 0), near the line and never on it — ≥ 4 m off
+    // the chord rail's own span (the speedway's grind, x 408), ≥ 4.5 m off the
+    // pump bump's dome (centre 412,8 r 3.5 — the line's first pop, #11232) and
+    // ≥ 2.5 m off the start gantry's posts (406.2/409.8 at z 6, #11352's).
+    // The gate crowd's law extended to the ridden line's side: the pedestrians
+    // NEAR THE LINE the environment-and-people sheet holds, on the speedway's
+    // own ground — #11352 dressed the house's five seconds; this dresses the
+    // full lap. An anchor planted on the chord's span or inside the dome
+    // reddens this row.
+    {
+        const chord = SPEEDWAY_RAILS[1]
+        const watchers = SPEEDWAY_KIT.filter((c) => c.kind === 'stand' &&
+            ((c.x - RING9.x) / RING9.rx) ** 2 + ((c.z - RING9.z) / RING9.rz) ** 2 <= RING9.in)
+        let chordClear = true, bumpClear = true, gantryClear = true, clayFlat = true
+        for (const c of watchers) {
+            const t = Math.max(0, Math.min(1, (c.z - chord.az) / (chord.bz - chord.az)))
+            if (Math.hypot(c.x - (chord.ax + (chord.bx - chord.ax) * t), c.z - (chord.az + (chord.bz - chord.az) * t)) < 4) chordClear = false
+            if (Math.hypot(c.x - 412, c.z - 8) < 4.5) bumpClear = false
+            for (const gx of [406.2, 409.8]) if (Math.hypot(c.x - gx, c.z - 6) < 2.5) gantryClear = false
+            if (park9Height(c.x, c.z) !== 0) clayFlat = false
+        }
+        ok('#12108 the speedway\'s line watchers stand near the line, never on it — the infield stands (m2 <= 0.30) sit on the clay\'s flat (park9Height 0), >= 4 m off the chord rail\'s own span, >= 4.5 m off the pump bump\'s dome and >= 2.5 m off the start gantry\'s posts: the pedestrians NEAR THE LINE the environment-and-people sheet holds, on the speedway\'s own ridden ground — the full lap wears its crowd, not just the house\'s five seconds',
+            watchers.length >= 6 && chordClear && bumpClear && gantryClear && clayFlat,
+            `n=${watchers.length} chord=${chordClear} bump=${bumpClear} gantry=${gantryClear} flat=${clayFlat}`)
     }
 
     // #10939 — THE AMPHITHEATRE FIELD: the bowl is one analytic field like

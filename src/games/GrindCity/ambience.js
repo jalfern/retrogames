@@ -4,7 +4,7 @@
 // math for that backdrop: a skyline ring, plaza walkers and ring-road traffic.
 // Zero THREE, zero randomness (every jitter derives from the index), Node-safe —
 // grindcheck laws it directly. The sim never imports this file.
-import { parkHeight, park2Height, park3Height, park4Height, park5Height, park6Height, park7Height, park11Height, PARK2, MESH_RANGE, MESH_EAST } from './park.js'
+import { parkHeight, park2Height, park3Height, park4Height, park5Height, park6Height, park7Height, park9Height, park11Height, PARK2, MESH_RANGE, MESH_EAST } from './park.js'
 
 // deterministic hash — same tower, same world, every run
 const fr = (i, salt) => {
@@ -1845,6 +1845,27 @@ const SPEEDWAY_ANCHORS = [
     { kind: 'stand', x: 386.5, z: 30 },
     { kind: 'stand', x: 389.5, z: -36 },
     { kind: 'stand', x: 389.5, z: 36 },
+    // #12108 — the crowd beside the RIDEN line, not only at the gate: the
+    // infield's own watchers stand on the clay's flat (m2 <= 0.30) flanking
+    // the chord the drop-in faces — three west of it, three east — where the
+    // chord grind and the bank climb pass them at five to six metres. #11352
+    // dressed the house's five seconds and the bank's SOUTH foot; a full lap
+    // (the line pours down the outside and runs it again) passes this side
+    // bare. Same law as the gate crowd — flat ground (park9Height 0 at every
+    // anchor; the pump bump's dome at 412,8 r 3.5 left clear), inside the
+    // bounds, off every ridden surface: the chord (x 408, >= 5.5 m), the
+    // paling, the seat, the start gantry's posts and the cone line all stay
+    // clear, and #11352's own crowd (the bank's south foot) is untouched.
+    { kind: 'stand', x: 401.5, z: -6 },
+    { kind: 'stand', x: 401.5, z: 3 },
+    { kind: 'stand', x: 401.5, z: 11 },
+    { kind: 'stand', x: 413.5, z: -6 },
+    { kind: 'stand', x: 413.5, z: 3 },
+    { kind: 'stand', x: 413.5, z: 13 },
+    // the run-out's banners on the north apron — the side the line's pour-down
+    // and the city row face, dressed the way the gate's approach already is
+    { kind: 'sign', x: 417.5, z: -44 },
+    { kind: 'sign', x: 414.5, z: -46.5 },
 ]
 export const SPEEDWAY_KIT = SPEEDWAY_ANCHORS.map((a, i) => ({
     ...a,
@@ -1865,6 +1886,66 @@ export const SPEEDWAY_KIT = SPEEDWAY_ANCHORS.map((a, i) => ({
 // past the pour's own reach of 1.7), so the ground under it is flat 0 and the
 // seam column never feels it. Presentation only, like the kit around it.
 export const SPEEDWAY_GRANDSTAND = { x: 408, z: 45.6, ry: 0 }
+
+// #12108 — THE SPEEDWAY's city row: the north apron's flat, inside the bounds
+// and clear of the corner mast, wears the city's own near mass. The world is a
+// strip of parks eastward and the speedway stands past the skyline ring's reach
+// (the ring ends ~130 m from the plaza; the fog ends 175), so from the bank the
+// horizon read was plain boxes — the environment-and-people sheet's bar is
+// buildings WITH DEPTH between the park and the air. Four rises on the flat
+// (m2 >= 2.1 at every footprint corner, past the pour's own reach at 1.7), the
+// skyline ring's own facade families hashed per rise, one sun-side read,
+// parapet and one AC box each, a water tank on the tallest: the near city the
+// bank climb and the pour-down pass. The seam column (432) never feels it —
+// the east edge stays 1.2 m clear for the amphitheatre's own furniture.
+// Presentation only — the sim never imports it (the kit block's own law,
+// #10921).
+export const SPEEDWAY_CITY = [
+    { x: 423.0, z: -45.5, w: 4.2, d: 3.2, h: 9.0, style: 0 },
+    { x: 427.8, z: -46.2, w: 3.4, d: 2.8, h: 14.0, style: 1 },
+    { x: 420.6, z: -46.6, w: 2.8, d: 2.4, h: 6.5, style: 2 },
+    { x: 429.6, z: -45.2, w: 2.4, d: 2.6, h: 11.5, style: 0 },
+]
+
+// #12108 — the speedway's own people on their own rounds: two walkers shuttle
+// the infield's clay either side of the chord (the chord grind and the bank
+// climb pass them at five to seven metres, clear of the pump bump's dome), and
+// one walks the north apron's street between the city row and the oval — the
+// side #11352's house dressing never reached. The plaza's shuttle law seated
+// on park9Height (#8727's commons precedent): flat circuits only — every
+// sample of every path stands at park9Height 0 (infield m2 <= 0.30 outside the
+// dome; apron m2 >= 1.78, past the pour's reach at 1.7).
+export const SPEEDWAY_WALKERS = [
+    { path: [[400, -7], [400, 7]], speed: 1.2, hue: 2 },
+    { path: [[415.5, -10], [415.5, 4]], speed: 1.3, hue: 4 },
+    { path: [[418, -42], [430, -42]], speed: 1.15, hue: 0 },
+]
+
+/** Pose of speedway walker i at world time t — the plaza's shuttle law on the
+ *  oval's own circuits, seated on park9Height. Pure function of t. */
+export function speedwayWalkerPose(i, t) {
+    return shuttlePose(SPEEDWAY_WALKERS[i % SPEEDWAY_WALKERS.length], i, t, park9Height)
+}
+
+// The speedway wardrobe: the same palettes the commons' rounds wear (#8727's
+// law — the shirt from the walker's own hue, the rest hashed so the three
+// never repeat a neighbour), the oval's crowd dressed like the city's.
+export const SPEEDWAY_WALKER_LOOKS = SPEEDWAY_WALKERS.map((w, i) => {
+    const pick = (salt, arr) => arr[Math.min(arr.length - 1, Math.floor(fr(i, salt) * arr.length))]
+    return {
+        skin: pick(81, SKIN_TONES),
+        shirt: LIFE_HUES[w.hue % LIFE_HUES.length],
+        pants: pick(82, PANT_HUES),
+        shoe: pick(84, SHOE_HUES),
+        hair: pick(85, HAIR_HUES),
+        hat: pick(83, HAT_KINDS),
+        hatHue: pick(86, HAT_HUES),
+        jacket: fr(i, 87) < 0.34 ? pick(88, JACKET_HUES) : null,
+        longSleeve: fr(i, 89) < 0.5,
+        height: 0.95 + fr(i, 90) * 0.13,
+        build: 0.92 + fr(i, 91) * 0.16,
+    }
+})
 
 // #10939 — THE AMPHITHEATRE's look: the hour the city performs. Dusk on the
 // open-air theatre — a low warm sun in the west (long raking light down the
