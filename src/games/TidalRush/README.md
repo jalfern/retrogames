@@ -5770,3 +5770,32 @@ verdict, and recorded so round 29 does not re-hunt them:
   render as designed (#9279), and the over card reads at 390x844.
 
 Nothing was built this round; the ladder moves on with the field signed.
+
+## Honest gaps — scout round 29, slot a (#12276, 2026-12-28)
+
+Found 1, built 1 — the first non-zero scout round since the field was signed
+in round 28, and it was hiding in plain sight on the very first screen:
+
+- **The white panels on the attract water (BUILT).** The demo bay behind the
+  menu showed two to three hard-edged semi-transparent white rectangles
+  sliding across the water beside Kai's hull, worst at low speed (4-6 m/s)
+  where they read as glass panes, not foam. Root cause: the tail rope
+  (#11917) gated its visibility on speed alone (`c.speed > 4`), while the
+  hull (#4129 item 4) and the wake ribbon both carry the attract-solo gate
+  (`attractSolo ? i === mySeat() : true`). In the solo demo the rival hulls
+  ride the sim hidden, so their hidden hulls dragged visible foam sheets
+  around the bay. The tail is water memory OF A HULL, so it now hides when
+  its hull does — same gate as the wake. Proven by hide-compare: translating
+  each water-surface pool off-screen one at a time made exactly one panel
+  vanish per tail mesh; after the gate the worst-case frame (4.3 m/s) shows
+  one hull, one wake, clean water.
+- **Ruled out this round so round 30 does not re-hunt:** the phone "slow top
+  speed" (~6 m/s on the scout ride) is a driver artifact, not the throttle
+  curve — a straight full stick throw reads throttle 1.0 and climbs
+  4.9 -> 14.1 m/s in 3 s, and the diagonal throw the scout driver sent caps
+  near 15 m/s like desktop. Music exists and is speed-stepped
+  (`MUSIC.tidal` via `audioController.startMusic`). Round 28's signed list
+  (glitter sheet, spray trail families, pad-hide law, couch/modes/over-card)
+  stands.
+
+Nothing else was built; the panel was the whole find.

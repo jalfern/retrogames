@@ -1689,6 +1689,12 @@ const TidalRushGame = () => {
                 waveAmbT -= DT
                 if (waveAmbT <= 0) { waveAmbT = 2.2 + Math.random() * 1.1; audioController.ambNoise(0.55, 0.045) }
             }
+            // #4129 item 4: attract is a SOLO demo — the menu advertises Kai
+            // alone, so the rival hulls ride the sim but the frame never shows
+            // them (one rider, one wake, one honest chase cam). Play draws all.
+            // #12276 scout r29: hoisted above the spray/tail loop — the tail
+            // gate inside it needs the same read (it was missing; see below).
+            const attractSolo = screenRef.current === 'attract'
             // spray: carve fans, landing slaps, stitched wake behind every hull
             gs.crafts.forEach((c) => {
                 const sternX = c.x - Math.sin(c.heading) * 2.1
@@ -2053,7 +2059,12 @@ const TidalRushGame = () => {
                 // root (a burst of spray memory), the ribbon narrows as the
                 // window decays — the read of "something settles after".
                 const flare = Math.min(1.2, (c.pop || 0) + (c.absorb || 0))
-                tl.mesh.visible = c.speed > 4
+                // #12276 scout r29: the tail is water memory OF A HULL, so it
+                // hides when its hull does. The wake ribbon carries the same
+                // attract-solo gate; the tail (added later, #11917) did not —
+                // in the demo bay three invisible hulls dragged white foam
+                // sheets across the water as hard-edged panels.
+                tl.mesh.visible = c.speed > 4 && (attractSolo ? c.id === mySeat() : true)
                 if (tl.mesh.visible) tailFrame(tl, 0.62 * (1 + flare), Math.min(0.85, 0.3 + (c.speed - 4) * 0.09))
             })
         }
@@ -2230,6 +2241,8 @@ const TidalRushGame = () => {
             // #4129 item 4: attract is a SOLO demo — the menu advertises Kai
             // alone, so the rival hulls ride the sim but the frame never shows
             // them (one rider, one wake, one honest chase cam). Play draws all.
+            // (#12276: a second copy lives above the spray/tail loop — draw()
+            // is a sibling scope, it cannot see that one.)
             const attractSolo = screenRef.current === 'attract'
             gs.crafts.forEach((c, i) => {
                 const m = skiMeshes[i]
@@ -3646,6 +3659,11 @@ const TidalRushGame = () => {
                 press: (code) => { keys.add(code); if (screenRef.current !== 'play') { for (const c of keys) swallow.add(c); startRace() } },
                 release: (code) => { keys.delete(code); swallow.delete(code) },
                 setPad: (o) => Object.assign(padRef, o),
+                // #12276 scout r29: the scene handle, for gap-hunt probes that
+                // need to see what the renderer holds (DEV-only, same family as
+                // place()/fleet()/contact()). Probes only read and toggle; the
+                // sim never sees this.
+                scene: () => scene,
                 // #10249 scout r9 proof: pin the storm's lightning flash (DEV-
                 // only, same family as cap()/step()/pose()). The strike's wash
                 // lives 0.31 sim-seconds and no capture latency fits it, so a

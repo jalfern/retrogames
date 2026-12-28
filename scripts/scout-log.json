@@ -92,9 +92,9 @@
     ]
   },
   "TidalRush": {
-    "last": "2026-12-27T10:03:20Z",
-    "found": 0,
-    "note": "scout (SCOUT TIDAL RUSH round 28, #11826, slot b): played as a player - desktop 1280x720 real keys (attract, menu walk, seat, reds, GO, gas, steer, hop, boost, pause, autoDrive to the over card) plus a mode sweep (storm, TT, STUNT, BAY SERIES, couch 2P seam + P2 readout) and phone 390x844 trusted CDP touch (tap-to-start, stick throttle/brake, landscape reseat mid-race, pad stick zones + faces, autoDrive to the over card), zero pageerrors on every leg. Found 0, built 0 (zero-invention): the pale water pane / landscape speck field is the sea shader's sun-glitter + sheen on swell faces (two frames 400ms apart at the same cruise settle it - sheet view carries the pane, trough view reads clean deep blue; look-page low-sun-and-sun-glitter; rounds 6/8 signed the field), the 61 km/h spray trail is on-arm wake ticks (#11565 law) + the impact dome at the rammed hull, and droplet life is 0.55-0.85s so nothing parks on the read surface; the phone A-face HOP 'no hop' was a probe artifact - a trusted keydown for throttle hides the pad by the #8920 law, and with the pad mounted tap + 180ms hold each answer airborne + landing delta 1. Ruled out so round 29 does not re-hunt: glitter sheet, spray trail families, pad-hide law, couch/modes/over-card (all clean).",
+    "last": "2026-12-28T13:55:00Z",
+    "found": 1,
+    "note": "scout (SCOUT TIDAL RUSH round 29, #12276, slot a): played as a player - desktop 1280x720 real keys full 3-lap manual race to the over card (score 7124, pads 7, rings 0, 0 pageerrors) plus quad probes at attract low speed, and phone 390x844 trusted CDP touch (tap-to-start, stick ride gates 0->8, A-hop, landscape 844x390 reseat, over card, 0 pageerrors). Found 1, built 1: the attract bay showed 2-3 hard white semi-transparent panels on the water beside Kai - the #11917 tail rope gated visibility on speed alone while the hull (#4129) and wake ribbon carry the attract-solo gate, so the hidden rival hulls dragged visible foam sheets; the tail now hides with its hull (same gate as the wake), proven by hide-compare per pool + clean worst-case frame. Ruled out so round 30 does not re-hunt: phone top speed (driver stick-throw artifact - full stick = throttle 1.0, 4.9->14.1 m/s in 3s), music (MUSIC.tidal exists, speed-stepped); round 28 list stands.",
     "issues": [
       "#9831",
       "#9868",
@@ -123,7 +123,8 @@
       "#11634",
       "#11684",
       "#11774",
-      "#11826"
+      "#11826",
+      "#12276"
     ]
   },
   "DoubleDragon": {
