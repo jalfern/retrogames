@@ -418,9 +418,18 @@ for (const f of ['course.js', 'sim.js', 'planner.js']) {
         ok('#8240: day dome paints cirrus at 1024px; night/dusk keep the 2px column',
             /cvs\.width = wide \? 1024 : 2/.test(artSrc)
             && /if \(wide\) paintCirrus\(ctx, cvs\.width, T\)/.test(artSrc))
+        // #12189 item 3 reshaped both while keeping gap 3's intent: the limb
+        // stop moved to 0.80 with an opaque hold to 0.90 (a defined edge, not
+        // a glow), and the halo became a ring — zero alpha over the disc's
+        // span — so its additive glow stops bleaching the core flat.
         ok('#8240: sun disc carries a darker limb stop — ball of light, not white oval',
-            /dg\.addColorStop\(0\.82, limbHex\)/.test(artSrc)
-            && /const limbHex = hex\(/.test(artSrc))
+            /dg\.addColorStop\(0\.80, limbHex\)/.test(artSrc)
+            && /dg\.addColorStop\(0\.90, limbHex\)/.test(artSrc)
+            && /const limbHex = shade\(0\.70\)/.test(artSrc))
+        ok('#12189: halo is a ring — zero alpha over the disc span, peak past the limb',
+            /hg\.addColorStop\(0, 'rgba\(255,255,255,0\)'\)/.test(artSrc)
+            && /hg\.addColorStop\(0\.30, 'rgba\(255,255,255,0\)'\)/.test(artSrc)
+            && /hg\.addColorStop\(0\.46, 'rgba\(255,255,255,0\.22\)'\)/.test(artSrc))
         ok('#8240: halo + additive blending untouched — gap 3 is sky/disc only',
             /sunDisc\.add\(halo\)/.test(artSrc) && /AdditiveBlending/.test(artSrc))
     }

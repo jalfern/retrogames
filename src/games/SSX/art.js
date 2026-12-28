@@ -1438,20 +1438,29 @@ export function buildSky(course) {
     const discCvs = document.createElement('canvas')
     discCvs.width = discCvs.height = 128
     const dctx = discCvs.getContext('2d')
-    const sunHex = hex(T.sun)
     // #8240 gap 3: the white core used to run out to r=0.34 and the tint to
     // r=0.9, so at chase-cam size the disc read as a plain white oval. Smaller
     // hot core, tint through the body, one darker limb stop (0.86 of the tint)
     // so the edge falls off like a ball of light instead of a decal.
-    const limbHex = hex(((Math.round(((T.sun >> 16) & 255) * 0.86) << 16)
-        | (Math.round(((T.sun >> 8) & 255) * 0.86) << 8)
-        | Math.round((T.sun & 255) * 0.86)))
+    // #12189 item 3: still a featureless blob at 1280x720 — the day tint
+    // 0xfff3d0 is pale enough that a white core and the tint differ by a
+    // dozen levels, and the additive halo's inner glow landed on top of the
+    // core, washing both flat. Widen the separation (pure white core, tint
+    // pulled 7% down through the body, limb 26% down) and move the halo to a
+    // ring that glows around the limb instead of over the core.
+    const shade = (f) => hex(((Math.round(((T.sun >> 16) & 255) * f) << 16)
+        | (Math.round(((T.sun >> 8) & 255) * f) << 8)
+        | Math.round((T.sun & 255) * f)))
+    const limbHex = shade(0.70)
     const dg = dctx.createRadialGradient(64, 64, 0, 64, 64, 64)
     dg.addColorStop(0, 'rgba(255,255,255,1)')
-    dg.addColorStop(0.22, 'rgba(255,255,255,0.95)')
-    dg.addColorStop(0.5, sunHex)
-    dg.addColorStop(0.82, limbHex)
-    dg.addColorStop(1, `${sunHex}00`)
+    dg.addColorStop(0.26, 'rgba(255,252,240,1)')
+    dg.addColorStop(0.52, shade(0.93))
+    dg.addColorStop(0.80, limbHex)
+    // hold the limb opaque to r=0.90 and fade only the outer tenth: a disc
+    // with a defined edge reads as a ball of light, the old 16% fade read as glow
+    dg.addColorStop(0.90, limbHex)
+    dg.addColorStop(1, `${limbHex}00`)
     dctx.fillStyle = dg
     dctx.fillRect(0, 0, 128, 128)
     const discTex = new THREE.CanvasTexture(discCvs)
@@ -1468,12 +1477,21 @@ export function buildSky(course) {
     // #4406: the inner stop used to sit at r=12 — a constant-alpha core whose
     // edge kinked visibly against the disc (the hard two-tone line the critique
     // caught). Fall off from the exact centre so every solar edge is smooth.
+    // #12189 item 3: the halo is now a RING. The disc spans the halo's inner
+    // 1/3.4 (r<0.294), where the old centre-weighted glow added its brightest
+    // light straight onto the disc core and flattened the #12189 structure;
+    // the ring holds alpha 0 across that span and peaks just outside the limb,
+    // so the glow wraps the ball of light instead of bleaching it. The zero
+    // plateau ends where the slope starts at zero alpha, so there is no #4406
+    // kink to reintroduce.
     const haloCvs = document.createElement('canvas')
     haloCvs.width = haloCvs.height = 128
     const hctx = haloCvs.getContext('2d')
     const hg = hctx.createRadialGradient(64, 64, 0, 64, 64, 64)
-    hg.addColorStop(0, 'rgba(255,255,255,0.30)')
-    hg.addColorStop(0.35, 'rgba(255,255,255,0.11)')
+    hg.addColorStop(0, 'rgba(255,255,255,0)')
+    hg.addColorStop(0.30, 'rgba(255,255,255,0)')
+    hg.addColorStop(0.46, 'rgba(255,255,255,0.22)')
+    hg.addColorStop(0.75, 'rgba(255,255,255,0.06)')
     hg.addColorStop(1, 'rgba(255,255,255,0)')
     hctx.fillStyle = hg
     hctx.fillRect(0, 0, 128, 128)
@@ -1482,7 +1500,7 @@ export function buildSky(course) {
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({
         map: haloTex, color: T.sun, transparent: true,
         blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
-        opacity: course.theme === 'night' ? 0.4 : 0.8,
+        opacity: course.theme === 'night' ? 0.4 : 0.75,
     }))
     const haloR = (course.theme === 'dusk' ? 46 : 30) * 3.4
     halo.scale.set(haloR * 2, haloR * 2, 1)
