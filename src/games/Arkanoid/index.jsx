@@ -915,6 +915,7 @@ const ArkanoidGame = () => {
                     tick: gs.tick, screen: screenRef.current, score: gs.score, lives: gs.lives, round: gs.round,
                     mode: gs.mode, seat: gs.seat, benchScore: gs.bench ? gs.bench.score : null, // #7877
                     modeSel: modeSelRef.current, // #7877: the attract select, before a run seats it
+                    speed: speedOf(gs), // #12161: the grip the ball answers to right now
                     hash: stateHash(gs), paddle: gs.paddle.x,
                     ball: gs.balls[0] ? { x: gs.balls[0].x, y: gs.balls[0].y, vx: gs.balls[0].vx, vy: gs.balls[0].vy, stuck: !!gs.balls[0].stuck } : null,
                 }),

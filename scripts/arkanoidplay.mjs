@@ -43,6 +43,21 @@ await page.keyboard.press('Space')
 p = await settle((q) => q.ball && !q.ball.stuck && q.ball.vy < 0)
 r.check('SPACE launches the ball upward', !!p.ball && !p.ball.stuck && p.ball.vy < 0, JSON.stringify(p.ball))
 
+// #12161 — the grip tightens in the real loop: chew the ledger past two
+// tiers and the LIVE ball's |v| steps up through the velocity lock — the
+// ramp is not a number in a config file, it reaches the ball the player sees.
+{
+    const a = await probe()
+    await page.evaluate(() => { window.__arkTest.state().chewed = 8 })
+    await simWait(6)
+    const b = await probe()
+    const magA = Math.hypot(a.ball.vx, a.ball.vy)
+    const magB = Math.hypot(b.ball.vx, b.ball.vy)
+    r.check('the ramp is real mid-flight — two chew tiers step the LIVE ball up',
+        b.speed > a.speed + 0.09 && magB > magA + 0.09,
+        `speed ${a.speed} -> ${b.speed}, |v| ${magA.toFixed(3)} -> ${magB.toFixed(3)}`)
+}
+
 await page.keyboard.down('ArrowRight')
 const before = await probe()
 p = await settle((q) => q.paddle > before.paddle + 12)
