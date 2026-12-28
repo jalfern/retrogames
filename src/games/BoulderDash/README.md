@@ -288,6 +288,29 @@ slide resumes only on ground.
   a dead end where it spent itself against a decoy gem.
 
 ## Honest gaps
+- **SHIPPED (#12290): the descent now descends — clearing a cave walks you to
+  the next one in the same run (top gap, built this session).** The scout played
+  it as a player: FIRST CUT cleared (CAVE CLEARED, 3962 pts), any key, fresh run
+  — and the cave was still 1. FIRST CUT. The other nine hand-carved caves and
+  the `EVERY CAVE CRACKED` win the code already names were attract-demo-only; a
+  player could never reach them. BUILT: reaching the exit with the quota now
+  loads the next cave in the SAME descent — the score carries (`loadLevel`'s
+  `freshScore` law, finally wired: fresh zeroes it, a cleared cave keeps it),
+  each cave keeps its own clock and quota, and the run ends only on death, on
+  the clock, or on cracking SLIDERS LEDGE (`EVERY CAVE CRACKED`, cave 10/10).
+  The ledger records the descent's deepest cave and its total gems, the over
+  screen names where the run ended (`reached N/10 NAME`), and the board row
+  truncates instead of wrapping long cave names. WATCH seats the prover for the
+  whole descent (the plan reloads per cave). Honest simplifications, same
+  boundary as the rest of this page: death ends the descent — a per-cave retry
+  law would need an original-source read (amoeba precedent) and is not claimed
+  here — and the contract `tick`/`done` stay per-cave, the descent being the
+  React loop's law; QA still jumps caves through `reset(seed)`.
+- **OPEN (scout #12290): the cave is silent — no music bed on a shelf where 30
+  titles carry one.** The originals carried a theme; this title is sfx-only (dig
+  ticks, drop thunks, the fanfare). The shelf's own engine (`audioController
+  .startMusic`, an original chiptune bed) goes unused here. Found by the same
+  scout run; not built — one ship per session, and the descent went first.
 - **SHIPPED (#9449): the cave never hunts you — the original's Boulder Man was
   absent (top gap, built this session).** Boulder Dash's signature active
   threat is a boulder that comes alive and walks the tunnels toward Rockford;

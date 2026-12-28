@@ -86,6 +86,7 @@ const DashGame = () => {
 
         // ---------- world / loop state ----------
         let levelIdx = 0
+        let runGems = 0                             // #12290: gems banked by the descent so far
         let contractSeed = 0
         let meta = null, grid = null, gs = null
         let plan = [], raf = 0, last = 0, acc = 0
@@ -138,8 +139,13 @@ const DashGame = () => {
             levelIdx = idx % LEVELS.length
             const built = buildLevel(levelIdx)
             meta = built.meta; grid = built.grid
+            // #12290: the descent law — a cleared cave carries its score into
+            // the next one; a fresh run (or the attract demo) zeroes it. The
+            // gem total rides the same law (runGems), reset only on fresh.
+            const carry = freshScore ? 0 : (gs ? gs.score : 0)
             gs = makeGame(meta, grid)
-            if (freshScore) gs.score = 0
+            gs.score = carry
+            if (freshScore) runGems = 0
             plan = planFor(levelIdx)
             runMoves = 0; lastMoveTick = -99
             held.length = 0
@@ -254,14 +260,17 @@ const DashGame = () => {
 
         const finish = () => {
             const won = gs.win
-            const entry = { score: gs.score, gems: gs.have, level: meta.name, date: new Date().toISOString().slice(2, 10) }
+            // #12290: the ledger scores the whole descent — the deepest cave
+            // reached and every gem banked along the way, not just this cave's.
+            const total = runGems + gs.have
+            const entry = { score: gs.score, gems: total, level: meta.name, date: new Date().toISOString().slice(2, 10) }
             if (won || gs.score > 0) localStorage.setItem('boulderdash.board', JSON.stringify([...board(), entry].sort((a, b) => b.score - a.score).slice(0, 8)))
             // #2438: a flutter-named cause for the no-ignite critter — 'COOKED'
             // belongs to the firefly; the butterfly EATES you, it does not burn.
             const allFlutter = gs.flies.length > 0 && gs.flies.every((f) => f.ignites === 0)
             const causeNames = { boulder: 'BURIED', pushwall: 'FLATTENED', amoeba: 'ENGULFED', fire: 'INCINERATED', boulderman: 'HUNTED', fly: allFlutter ? 'EATEN' : 'COOKED', volman: 'RICOCHETED' }
             const cause = won ? (levelIdx >= LEVELS.length - 1 ? 'EVERY CAVE CRACKED' : 'CAVE CLEARED') : gs.end === 'time' ? 'THE CLOCK RAN OUT' : (causeNames[gs.deathCause] || 'BURIED')
-            setEnd({ score: gs.score, gems: gs.have, need: meta.need, won, cause, last: won && levelIdx >= LEVELS.length - 1 })
+            setEnd({ score: gs.score, gems: total, need: meta.need, won, cause, last: won && levelIdx >= LEVELS.length - 1, caveNo: levelIdx + 1, cave: meta.name })
             overAtRef.current = performance.now()
             // #1637 WATCH: the exit door (or the grave) ends the route — the
             // seat releases silently, like the racer's finish flag.
@@ -361,7 +370,15 @@ const DashGame = () => {
                 }
                 const ev = step(gs).events
                 handleEvents(ev)
-                if (gs.end) finish()
+                // #12290: the descent law — a cleared cave loads the next one
+                // in the SAME run (the fanfare already fired on the win event);
+                // the run ends on the grave, on the clock, or on the last cave.
+                if (gs.end) {
+                    if (gs.win && levelIdx + 1 < LEVELS.length) {
+                        runGems += gs.have
+                        loadLevel(levelIdx + 1, false)
+                    } else finish()
+                }
             }
             if (gs) trailAndCue()
         }
@@ -1476,12 +1493,17 @@ const DashGame = () => {
             {screen === 'over' && end && (
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-amber-50 font-mono px-6">
                     <h2 className="text-4xl font-black mb-1">{end.cause}</h2>
-                    <p className="text-lg mb-4">{end.score} pts · {end.gems}/{end.need} gems{end.last ? ' · EVERY CAVE CRACKED' : ''}</p>
+                    {/* #12290: the ledger scores the DESCENT — total gems banked
+                        along the way, and where the run ended (cave N/10). */}
+                    <p className="text-lg mb-1">{end.score} pts · {end.gems} gems{end.last ? ' · EVERY CAVE CRACKED' : ''}</p>
+                    <p className="text-sm text-amber-100/80 mb-4">reached {end.caveNo}/{LEVELS.length} {end.cave}</p>
                     <div className="bg-black/50 border border-amber-500/40 rounded-lg p-4 w-80 max-w-full text-sm">
                         <div className="text-cyan-300 font-bold mb-1 tracking-widest">DEEP DIGGERS</div>
                         {board().map((r, i) => (
                             <div key={i} className="flex justify-between gap-2">
-                                <span>{i + 1}. {r.level}</span><span>{r.gems} gems · {r.score}</span><span className="opacity-60">{r.date}</span>
+                                {/* #12290: a long cave name TRUNCATES — the board
+                                    is a fixed plaque, not a wrapping list. */}
+                                <span className="truncate min-w-0">{i + 1}. {r.level}</span><span className="shrink-0">{r.gems} gems · {r.score}</span><span className="opacity-60 shrink-0">{r.date}</span>
                             </div>
                         ))}
                     </div>
