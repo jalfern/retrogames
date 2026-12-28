@@ -30,6 +30,13 @@ export { ASSETS, SLOTS, assetFor, gateFor, manifestSummary, MANIFEST_REV, SIMREA
 
 export const BASE = [0, BENCH_TOP, -0.30]
 export const WIN_TICKS = 4200
+// Transit lift 1.34 clears every prop AND the carried payload: a held can
+// hangs ~120 mm below the grasp point, so its bottom sweeps ~1.22 — the
+// old 1.30 transit clipped the open door top (1.16) and ground the weld
+// out (the canIn slip on seeds 5/9/12). Door top 1.16, drawer wall 0.99.
+// Shared by the autopilot and the tap place macro (#12059): local lowers
+// happen only at the work point, straight down, never across a prop path.
+export const TRANSIT = 1.34
 
 const SUBGOALS = {
     drawerOpen: 50,
@@ -137,52 +144,308 @@ export function createRobotSim(seed = 0, opts = {}) {
 
     const tap = (id, point) => {
         noteMethod('pointer')
+        // #12059: latest intent wins. A stale sequence (e.g. a lower the servo
+        // never reached) must not block the next tap behind it at the queue head.
+        queue.length = 0
+        // #12059: ...and a new intent must not inherit the old one's LATCH.
+        // The arm links are dynamic (stage 4a): yanking the queue away while
+        // the hand is welded to a handle leaves the drag-coupling loading the
+        // servo — the next macro's go step sags a centimetres short of its
+        // target and never pops (measured: crate-grab stalled at a 34 mm
+        // residual on 5/12 seeds with the drawer latch still on). Release
+        // first; the fixture stays where it is (rails hold, the door detents).
+        if (latchNote) {
+            if (latchNote === 'door') cabinet.setHeld(false)
+            arm.drop()
+            latchNote = null
+        }
+        const flyY = Math.min(TRANSIT, arm.work.y[1])
         if (id === 'crate' || id === 'can') {
             const b = id === 'crate' ? crate : can
-            queue.push({ kind: 'go', x: b.position.x, y: b.position.y + 0.10, z: b.position.z, tol: 0.02 }, { kind: 'lower', to: b.position.y + 0.05 }, { kind: 'grab' })
+            if (arm.weld) {
+                // #12059: carrying + a prop tap = drop intent (README: carry
+                // and drop there). Drop OVER the prop, never through it — the
+                // grab macro's lower would drive the hung payload (~120 mm
+                // below the grasp) into the bench.
+                queue.push({ kind: 'go', x: b.position.x, y: flyY, yTol: 0.18, z: b.position.z, tol: 0.03 }, { kind: 'drop' })
+                return 'drop-over-prop'
+            }
+            // #12059: mirror the autopilot's proven grab shape — cross above
+            // the prop, lower straight down (its toCrate/toCan + lowerCrate/
+            // lowerCan legs), then press. NOT at TRANSIT: the empty hand only
+            // needs prop clearance (tops ≤ 0.99; 1.15 leaves the palm ~12 cm
+            // clear), and at low altitude the setTarget servo has proven 0.02
+            // xz authority — at saturated reach (~1.26 under a commanded
+            // 1.32) gravity sag stalls an open-loop go 37 mm short of any
+            // tight tol (measured, 12/12 seeds). The autopilot crosses at
+            // TRANSIT because the CARRIED payload needs fixture clearance;
+            // the carry legs below keep that altitude.
+            const GRAB_Y = 1.15
+            queue.push({ kind: 'go', x: b.position.x, y: GRAB_Y, z: b.position.z, tol: 0.03 }, { kind: 'lower', to: b.position.y + 0.09 }, { kind: 'grab', prop: b })
             return 'grab'
         }
+        // #12059: carrying + a point = place, ahead of the drawer/door open
+        // macros below — those end in unlatch -> arm.drop(), which dumped the
+        // payload in FRONT of the fixture instead of into it. README contract:
+        // "point-while-holding = carry and drop there". The open macros stay
+        // for the empty hand (the autopilot's proven order: open first, then
+        // pick, then place).
+        if (point && (arm.held || arm.weld)) {
+            // Route mirrors the autopilot's proven shape: lift to TRANSIT,
+            // cross at altitude, lower ONLY at the work point (a low straight
+            // transit dragged the payload through the bench and fixture
+            // geometry). The target is the fixture pointed at, not the raw
+            // hit: a tap on a drawer wall or cabinet side would otherwise
+            // land the payload on the rim instead of in the cavity/interior.
+            // Fly height: TRANSIT, or the work-envelope ceiling when TRANSIT
+            // exceeds reach — setTarget clamps, and a clamped axis leaves a
+            // permanent residual that the go step's 3D arrival pop would
+            // never shrink inside tol. (flyY hoisted to the tap() top.)
+            let tx = point[0]
+            let tz = point[2]
+            // Payload-clearing hand height over a bench/prop drop: the
+            // autopilot's dropCanIn/lowerCanIn altitude (BENCH_TOP + 0.145).
+            let low = Math.max(point[1] + 0.055, BENCH_TOP + 0.145)
+            if (id === 'drawer') {
+                // Autopilot toDrawer/lowerIn: tray centre, hand 1.005 — the
+                // height that drops the crate into the cavity.
+                tx = drawer.body.position.x
+                tz = drawer.body.position.z
+                low = 1.005
+            } else if (id === 'door') {
+                // Autopilot leg-3 doorway end = cabinet interior centre, and
+                // the proven dropCanIn height — a tap on the cabinet TOP
+                // (hit y 1.16) must not drop the payload from 1.215.
+                tx = -0.26
+                tz = -0.225
+                low = BENCH_TOP + 0.145
+            }
+            if (id === 'door') {
+                // Three-leg approach with the autopilot's proven constants
+                // (#1570): pull forward clear of the open door's swing zone
+                // (z 0.26), cross to the doorway x at that safe z, then push
+                // straight back in. A straight transit wedged seeds 3/10 in
+                // the column∧cabinet groove.
+                queue.push(
+                    { kind: 'go', x: arm.graspPoint()[0], y: flyY, yTol: 0.18, z: 0.26, tol: 0.03 },
+                    { kind: 'go', x: tx, y: flyY, yTol: 0.18, z: 0.26, tol: 0.03 },
+                    { kind: 'go', x: tx, y: flyY, yTol: 0.18, z: tz, tol: 0.03 },
+                    { kind: 'lower', to: low },
+                    { kind: 'drop' },
+                )
+            } else {
+                queue.push(
+                    { kind: 'go', x: tx, y: flyY, yTol: 0.18, z: tz, tol: 0.03 },
+                    { kind: 'lower', to: low },
+                    { kind: 'drop' },
+                )
+            }
+            return 'place'
+        }
         if (id === 'drawer') {
-            queue.push({ kind: 'go', x: drawer.handle.x, y: drawer.handle.y + 0.09, z: drawer.handle.z - 0.01, tol: 0.02 }, { kind: 'lower', to: drawer.handle.y + 0.03 }, { kind: 'latch' }, { kind: 'go', x: drawer.handle.x, y: drawer.handle.y + 0.03, z: drawer.handle.z + 0.34, tol: 0.03 }, { kind: 'unlatch' })
+            // #12059: pull-back trimmed to handle.z+0.20 — the old +0.34
+            // landed at z 0.428, past the work envelope ceiling (0.42): the
+            // clamp left a residual the go-arrival check had to squeeze
+            // under tol. The delta coupling only needs ~0.15 m of hand
+            // travel to drag the rail to its 0.10 max anyway. The 20-tick
+            // hold guarantees the rail (0.006/tick) clears the 0.05 open
+            // threshold before the latch releases.
+            queue.push({ kind: 'go', x: drawer.handle.x, y: drawer.handle.y + 0.09, z: drawer.handle.z - 0.01, tol: 0.02 }, { kind: 'lower', to: drawer.handle.y + 0.03 }, { kind: 'latch' }, { kind: 'go', x: drawer.handle.x, y: drawer.handle.y + 0.03, z: drawer.handle.z + 0.20, tol: 0.03 }, { kind: 'wait', ticks: 20 }, { kind: 'unlatch' })
             return 'open-drawer'
         }
         if (id === 'door') {
-            queue.push({ kind: 'go', x: cabinet.handle.x, y: cabinet.handle.y + 0.09, z: cabinet.handle.z + 0.04, tol: 0.02 }, { kind: 'lower', to: cabinet.handle.y + 0.02 }, { kind: 'latch' }, { kind: 'go', x: cabinet.handle.x + 0.06, y: cabinet.handle.y + 0.02, z: cabinet.handle.z + 0.30, tol: 0.03 }, { kind: 'unlatch' })
+            // #12059: the 44-tick hold keeps the latch on while the hinge
+            // ramp (5%/tick toward −1.45) passes the −1.1 open-detent —
+            // releasing earlier springs the door shut behind the hand.
+            queue.push({ kind: 'go', x: cabinet.handle.x, y: cabinet.handle.y + 0.09, z: cabinet.handle.z + 0.04, tol: 0.02 }, { kind: 'lower', to: cabinet.handle.y + 0.02 }, { kind: 'latch' }, { kind: 'go', x: cabinet.handle.x + 0.06, y: cabinet.handle.y + 0.02, z: cabinet.handle.z + 0.30, tol: 0.03 }, { kind: 'wait', ticks: 44 }, { kind: 'unlatch' })
             return 'open-door'
-        }
-        if (point && arm.held) {
-            queue.push({ kind: 'go', x: point[0], y: Math.max(point[1] + 0.06, BENCH_TOP + 0.10), z: point[2], tol: 0.02 }, { kind: 'lower', to: point[1] + 0.055 }, { kind: 'drop' })
-            return 'place'
         }
         if (point) queue.push({ kind: 'go', x: point[0], y: Math.max(point[1] + 0.08, BENCH_TOP + 0.10), z: point[2], tol: 0.02 })
         return 'move'
     }
 
     const runQueue = () => {
-        const step = queue[queue.length - 1]
+        // #12059: FIFO. Sequences are pushed chronologically (go → lower →
+        // grab/latch/drop); the old tail-read ran every sequence BACKWARDS —
+        // grab fired at home into the void, lower popped on its command tick,
+        // and the arm ended up hovering over the prop with the gripper shut
+        // on nothing. One tap could never land a grab; a tap-only run timed
+        // out at score 0 (the phone's primary input could not win at all).
+        const step = queue[0]
         if (!step) return
         if (step.kind === 'go') {
-            arm.setTarget(step.x, step.y, step.z)
+            // #12059: mirror the autopilot's drive phases instead of a
+            // one-shot setTarget. Its lift phases are a gain-8 P-loop on
+            // hand y (pad.b + clampv((hand − ty) × 8)) and its drive
+            // phases a gain-5 P-loop on hand xz; arm.drive integrates at
+            // 0.42 m/s. An open-loop reference sags ~40 mm short at full
+            // extension (gravity on the saturated servo chain — measured:
+            // hand stalled at (0.03, 1.26, 0.27) vs target (0.061, 1.32,
+            // 0.249), 12/12 seeds). But running BOTH loops at once orbits
+            // (servo lag + phase shift = limit cycle: hand y swung
+            // 1.11→1.28→1.05 over 80 ticks, measured) — the autopilot
+            // never orbits because its phases are SEQUENTIAL. So: altitude
+            // ticks until |dy| settles, then horizontal ticks; y sticks
+            // when the xz loop runs and vice versa. graspPoint() is an
+            // ARRAY — the original gp.x/.y/.z read undefined and no go step
+            // ever popped.
+            step.t = (step.t || 0) + 1
             const gp = arm.graspPoint()
-            if (Math.hypot(gp.x - step.x, gp.y - step.y, gp.z - step.z) < step.tol) queue.pop()
+            const dy = step.y - gp[1]
+            const dxz = Math.hypot(gp[0] - step.x, gp[2] - step.z)
+            // Carry legs (yTol set = a flyY leg) pop on xz ONLY: a sagging
+            // payload hand grows dy mid-leg, and a y-gated pop then either
+            // never fires (band 0.08: deadlocked 12/12 seeds) or — loose
+            // enough to fire (band 0.18) — starts the xz phase at hand
+            // 1.14, where the hung crate (120 mm below the palm) sweeps the
+            // drawer rim and wedges (measured: crateIn fired t=102 with the
+            // hand frozen at 1.084, queue stuck 3 deep, seed 6). Precision
+            // legs keep the per-axis pop — the 0.06 latch radius needs y
+            // authority too.
+            const carry = step.yTol !== undefined
+            // #12059: in forceXz mode the y demand is delegated to lower —
+            // pop on xz alone (the stall case below proves y is unreachable).
+            const arrived = dxz < step.tol && (carry || step.forceXz || Math.abs(dy) < step.tol)
+            // Altitude gate: 0.07 for carry legs — the autopilot's own lift
+            // gate (TRANSIT 1.34, condition hand > 1.25), payload-proven on
+            // every seed; the payload clears every rim at that altitude.
+            // Precision legs gate at their tol — there the mode switch and
+            // the pop band are the same number (measured working: the
+            // drawer/door latch legs converge under it).
+            const gate = carry ? 0.07 : step.tol
+            if (arrived || step.t > 320) {
+                // arrives; 320 ticks (~5 s) is past any legitimate leg. Pop
+                // anyway — lower/drop or the latch judges the real position;
+                // a missed latch aborts the sequence, a dropped payload
+                // lands where the hand is. Snap the reference back to the
+                // exact point: the P-loop pushes target ahead of the lagging
+                // hand (measured: target 36 mm past the point at pop), and
+                // the next step freezes that reference — the hand would drift
+                // off the work point during a lift-only lower.
+                arm.target.x = step.x
+                arm.target.y = step.y
+                arm.target.z = step.z
+                queue.shift()
+            } else if (Math.abs(dy) >= gate && !step.forceXz) {
+                // Altitude tick: lift P-loop only (autopilot L() shape).
+                // #12059: cap the commanded target at step.y ± 0.05 — the
+                // P-loop integrates target ahead of the lagging hand, and a
+                // long dy run (0.11+ at the latch approaches) sent target to
+                // the envelope ceiling (1.32) while the hand sat 0.22 below,
+                // chattering on the gate until the budget pop (measured:
+                // seeds 2/5, hand trapped under the run). Capped, the hand
+                // converges on the commanded point (sag ~0.03 < cap).
+                // #12059 (stall escape): the cap fixes the ceiling-pin but
+                // not the tray-pose deadlock — from the post-crateIn pose
+                // (hand 1.086, target 1.092+) the hand creeps up at
+                // 0.00003/tick, dy sticks above the gate, xz never runs and
+                // the 320 budget pops the hand 0.45 off the handle (measured
+                // seed 0: MIN latch distance 0.103, 3 mm outside the radius,
+                // forever). After 60 ticks with <5 mm of rise, latch into
+                // xz mode: the autopilot's own shape after crateIn — slide
+                // HORIZONTALLY at the current altitude, let lower() take the
+                // y demand (gravity assists descent). Carry legs keep the
+                // budget-pop path: sliding a hung payload sideways at low
+                // altitude sweeps it into rims (the autopilot never does
+                // that — its carry phases only run above the lift gate).
+                if (!carry) {
+                    step.win = step.win || { t: step.t, y: gp[1] }
+                    if (step.t - step.win.t >= 60) {
+                        if (Math.abs(gp[1] - step.win.y) < 0.005) step.forceXz = true
+                        step.win = { t: step.t, y: gp[1] }
+                    }
+                }
+                arm.drive({ b: true, y: clampv(-dy * 8) })
+                if (dy > 0) arm.target.y = Math.min(arm.target.y, step.y + 0.05)
+                else arm.target.y = Math.max(arm.target.y, step.y - 0.05)
+            } else {
+                // Horizontal tick: xz P-loop only (autopilot D() shape) —
+                // no y recheck: the autopilot's carry phases never re-test
+                // altitude, and re-testing chatter-locks a sagging payload
+                // hand in altitude mode forever.
+                arm.drive({ x: clampv((step.x - gp[0]) * 5), y: clampv(-(step.z - gp[2]) * 5) })
+            }
         } else if (step.kind === 'lower') {
-            arm.setTarget(arm.target.x, step.to, arm.target.z)
-            if (arm.target.y <= step.to + 0.001) queue.pop()
+            // #12059: lift-only descent (autopilot lowerCrate/lowerCan shape
+            // — pad.b, gain 8; target.x/z stay frozen so the hand holds the
+            // xz the go step converged). The old version held xz to
+            // arm.target — the orbit-pushed accumulator — which dragged the
+            // hand 78 mm off the drawer handle and failed the 0.06 latch.
+            // The pop waits for the HAND, not the command: the old
+            // setTarget popped on its own command tick and grab fired at
+            // hover height (0.10 up, at the very edge of the 0.11 radius).
+            // The 160-tick budget is the wedge escape (same reason as the
+            // go step's): a payload caught on a rim stops the descent dead.
+            step.t = (step.t || 0) + 1
+            const gp = arm.graspPoint()
+            arm.drive({ b: true, y: clampv((gp[1] - step.to) * 8) })
+            if (gp[1] <= step.to + 0.01 || step.t > 160) {
+                // #12059: freeze the commanded pose at the hand — the
+                // relative drive leaves target below the hand, and the next
+                // step (or an idle queue between macros) inheriting that
+                // reference sinks the hand under the payload's weight: the
+                // welded crate drags into the bench, the grind monitor sheds
+                // the weld, the prop lands short (measured: seeds 0-5).
+                arm.holdHere()
+                queue.shift()
+            }
         } else if (step.kind === 'grab') {
-            if (arm.gap > 0.069) arm.setGapTarget(false)
-            else { pressA(); queue.pop() }
+            // #12059: mirror the autopilot's press phase — press at the OPEN
+            // gap (its grabCrate/grabCan press with the gripper untouched;
+            // the force-closure gate is mass/friction-based, arm.js
+            // forceClosureFor, so a pre-closed gap changes nothing) and let
+            // the servo settle a few ticks before judging. The old
+            // close-then-press was unproven code on an unproven path.
+            // #12059 (window): prop guard + 100t window. The go step's
+            // budget pop can leave the hand 0.17 off the prop (seed 4: the
+            // 30t window expired while the hand was still charging); a
+            // guard-less pressA() during the charge would latch onto
+            // whatever it brushes — the crate in the open drawer sits
+            // exactly at the 0.11 tryGrab radius from the grab lane. Press
+            // only within 0.11 of the INTENDED prop; poll until the window
+            // closes. A miss leaves the hand hovering — the next tap on the
+            // prop re-runs the macro (tap-level retry, the autopilot's
+            // shape at one level up).
+            step.t = (step.t || 0) + 1
+            const gp = arm.graspPoint()
+            const p = step.prop
+            const near = p && Math.hypot(gp[0] - p.position.x, gp[1] - p.position.y, gp[2] - p.position.z) < 0.11
+            if (near && pressA()) queue.shift()
+            else if (step.t >= 100) queue.shift()
         } else if (step.kind === 'drop') {
             arm.setGapTarget(true)
-            if (arm.lock) pressA()
-            queue.pop()
+            // #12059: press when the hand carries anything — the old
+            // `arm.lock`-only check never fired for a welded crate/can, so
+            // carry-and-drop taps opened the gripper on nothing.
+            if (arm.held || arm.lock) pressA()
+            queue.shift()
         } else if (step.kind === 'latch') {
-            if (!latchHandle()) queue.pop()
-            else queue.pop()
+            // #12059: settle window — the go step's budget pop can leave the
+            // hand mid-orbit around the work point (underdamped charge,
+            // ±0.11 measured, seed 5): a one-shot latch judges a bad phase
+            // and aborts the macro. Poll every tick instead — the hand
+            // passes back through the latch radius within an orbit period.
+            // latchHandle() is side-effect-free on failure. A miss after the
+            // window still aborts the tail (the go-back/unlatch would drag
+            // an empty hand through the air).
+            step.t = (step.t || 0) + 1
+            if (latchHandle()) queue.shift()
+            else if (step.t > 160) queue.length = 0
         } else if (step.kind === 'unlatch') {
             if (latchNote === 'door') cabinet.setHeld(false)
             arm.drop()
             latchNote = null
-            queue.pop()
+            queue.shift()
+        } else if (step.kind === 'wait') {
+            // #12059: hold the latch N ticks. The open macros' work is
+            // time-coupled to the latch: the drawer rail drags at 0.006/tick
+            // (17 ticks to full travel, 9 past the 0.05 open threshold) and
+            // the door hinge ramps 5%/tick toward −1.45 (28 ticks past the
+            // −1.1 open-detent). Releasing before those counts leaves the
+            // fixture short of open — the go-pull arrival time is servo-
+            // dependent, so the hold is explicit, not hoped for.
+            step.t = (step.t || 0) + 1
+            if (step.t >= step.ticks) queue.shift()
         }
     }
 
@@ -406,14 +669,7 @@ export function createAutopilot(sim) {
     const P = (name, cond, timeout, retry) => ({ name, kind: 'press', cond, timeout, t: 0, retry })
     const W = (name, ticks, cond = () => false, retry) => ({ name, kind: 'wait', ticks, t: 0, cond, retry })
 
-    // Transit lift 1.34 clears every prop AND the carried payload: a held can
-    // hangs ~120 mm below the grasp point, so its bottom sweeps ~1.22 — the
-    // old 1.30 transit clipped the open door top (1.16) and ground the weld
-    // out (the canIn slip on seeds 5/9/12). Door top 1.16, drawer wall 0.99.; local lowers happen only at the work point, straight
-    // down, never across a prop path (the old route clipped the open door and
-    // reached handles by a static offset measured while closed — the
-    // re-latch/door starvation bug).
-    const TRANSIT = 1.34
+    // (Transit rationale lives with the hoisted TRANSIT constant, #12059.)
     const dh = () => sim.drawer.handlePos()
     const ch = () => sim.cabinet.handlePos()
 
