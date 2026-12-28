@@ -2177,8 +2177,8 @@ console.log('MYST — the Ages sing their own colour (#7200 item 2: a slow bed p
     const jx = readFileSync('src/games/Myst/index.jsx', 'utf8')
     ok(/bedFor\(view\)/.test(sd), 'the bed layer routes each view through the pure law')
     ok(/bed\.sky !== bedSky \|\| idx !== bedIdx/.test(sd), 'crossing into a new Age restarts the bed from the top')
-    ok(/!gs\.ride\) ageBed\(wt, gs\.node\)/.test(jx),
-      'the loop owns the bed\'s clock — and the ride stays silent')
+    ok(/!gs\.ride && !gs\.bookStage\) ageBed\(wt, gs\.node\)/.test(jx),
+      'the loop owns the bed\'s clock — and the ride stays silent (the book act is starless dark: no bed under the cover, #11978)')
   }
 }
 
@@ -2221,8 +2221,8 @@ console.log('MYST — the places keep their own voice (#11752 gap 3: sea at the 
     const jx = readFileSync('src/games/Myst/index.jsx', 'utf8')
     ok(/placeBedFor\(view\)/.test(sd), 'the texture layer routes each view through the pure law')
     ok(/view !== placeView \|\| idx !== placeIdx/.test(sd), 'crossing to a new place restarts its texture from the top')
-    ok(/!gs\.ride\) placeBed\(wt, gs\.node\)/.test(jx),
-      'the loop owns the texture\'s clock — and the ride stays silent')
+    ok(/!gs\.ride && !gs\.bookStage\) placeBed\(wt, gs\.node\)/.test(jx),
+      'the loop owns the texture\'s clock — and the ride stays silent (the book act wears no place voice, #11978)')
   }
 }
 
@@ -2762,7 +2762,9 @@ console.log('MYST — the expedition notebook (#7193)')
   ok(/storeExpedition\(gs\) \/\/ anchor/.test(srcJX), 'startPlay anchors the resumed (or fresh) expedition on the first tick')
   ok(/if \(gs\.ending\) setMode\('ending'\) \/\/ a reached fate survives the reload/.test(srcJX), 'a resumed fate lands on the ending screen, not the world')
   ok(/screenRef\.current !== 'attract' && gs !== lastSaved && wt - lastSaveWt >= 0\.4/.test(srcJX) && /lastSaved = gs; lastSaveWt = wt\s+storeExpedition\(gs\)/.test(srcJX), 'the loop persists the live expedition off the sim clock, throttled — and never during attract, whose tour clicks must not leak into the save')
-  ok(/gs\.message = 'A fresh link[\s\S]{0,220}storeExpedition\(gs\)/.test(srcJX), 'restart re-casts the island AND re-saves it — #1008\'s post-ending law, on the notebook')
+  // #11978 — restart re-casts through the book: the fresh link's message now
+  // rides the cover ("the book is the door every time"), and the save follows.
+  ok(/bookStage: 'closed', message: 'A black book lies in the starless dark — a fresh link[\s\S]{0,220}storeExpedition\(gs\)/.test(srcJX), 'restart re-casts the island AND re-saves it — #1008\'s post-ending law, on the notebook')
   ok(/fresh: \(seed\) => \{ gs = freshState\(seed\); storeSeed\(gs\.seed\); storeExpedition\(gs\)/.test(srcJX), 'the DEV fresh hook re-anchors the notebook — a test reset is a fresh island, full stop')
   ok(/mountSaved && mountSaved\.seed === notebookSeed\(\) \? mountSaved\.seed : notebookSeed\(\)/.test(srcJX), 'the attract rides the island the notebook remembers — the tour and the resumed expedition are the same place')
 }
@@ -3586,6 +3588,32 @@ console.log('MYST — the cabin is a dim workshop, not a stage (#8774)')
     '#8774 each source is a local pool (intensity ≤ 2.2, reach ≤ 9) — dim wood with warm pools, not one blown-out swirl')
   ok(/TX\.plank\.clone\(\)/.test(cab) && /plankWall\.repeat\.set\(3, 2\)/.test(cab),
     '#8774 the shell\u2019s grain repeats at wood scale — a cloned plank at repeat 3×2, not one stretched UV of marble')
+}
+
+console.log('MYST — the Book of Myst opening act (#11978, scout round 38)')
+{
+  // — the solver route never meets the book: a fresh state is bookless, so the
+  //   156-action proven line and watchResume's junctions are untouched.
+  const fresh = freshState(42)
+  ok(fresh.bookStage === null, 'a fresh state is bookless — the solver route never meets the book')
+  // — the act, pure: the cover opens on its own click, the page's touch ends
+  //   it at the dock, and nothing else in the world answers while it lasts.
+  const closed = { ...fresh, bookStage: 'closed' }
+  const opened = dispatch(closed, { t: 'click', id: 'mystBook' })
+  ok(opened.state.bookStage === 'open' && opened.events.includes('bookOpen'),
+    'click on the cover opens the spread — and the hinge creaks')
+  const refused = dispatch(opened.state, { t: 'move', id: 'dockBeach' })
+  ok(refused.state === opened.state && refused.events.length === 0,
+    'while the book is read the island refuses every move — the book is the whole world')
+  const turned = dispatch(opened.state, { t: 'turn', dir: 1 })
+  ok(turned.state === opened.state, 'and the turn arrows have nothing to turn')
+  const touched = dispatch(opened.state, { t: 'click', id: 'mystPage' })
+  ok(touched.state.bookStage === null && touched.state.node === 'dock' && touched.state.turn === 0
+    && touched.state.message === NODES.dock.caption && touched.events.includes('bookTouch'),
+    'the touch ends the act at the foot of the dock — caption, seat and pull all together')
+  // — the voice: both cues are real, and additive (the sfx map ignores unknowns)
+  ok(plan('bookOpen').length >= 1 && plan('bookTouch').length >= 1,
+    'the act has a voice of its own — cover creak and the pull into the page')
 }
 
 console.log(`\n${pass} pass, ${fail} fail`)

@@ -83,6 +83,11 @@ export function freshState(seed) {
     // #838 — a fate parked mid-flight: the trap's starfield flies first, and the
     // loop's tick moves this into `ending` when the field clears.
     pending: null,
+    // #11978 — the Book of Myst opening act. 'closed' → the volume in the
+    // dark; 'open' → the spread; null → the book is done, the player stands
+    // at the dock. Set by the opening branch of startPlay; freshState stays
+    // bookless so the solver route never meets it.
+    bookStage: null,
     message: 'You fall through the starless dark — and land at the foot of a wooden dock.',
     bookOpen: null,
     panelOpen: null,
@@ -125,6 +130,29 @@ export function dispatch(st, a) {
   // back out of: every input but the loop's own tick is refused until the fate
   // lands, the same law the rocket ride below runs by.
   if (st.pending && a.t !== 'tick') return { state: st, events: [] }
+
+  // #11978 — the Book of Myst opening act. While the book is being read
+  // ('closed' or 'open'), the book is the whole world: only the book itself
+  // answers. The touch sends you to the dock the same way every other
+  // arrival does — caption set here, flight and caption reveal driven by the
+  // loop watching bookStage fall to null.
+  if (st.bookStage) {
+    if (a.t === 'click' && (a.id === 'mystBook' || a.id === 'mystPage')) {
+      if (a.id === 'mystBook') {
+        s.bookStage = 'open'
+        s.message = 'The cover opens — the left page an inscription, the right page an island you know you have never seen.'
+        ev.push('bookOpen')
+      } else {
+        s.bookStage = null
+        s.node = 'dock'
+        s.turn = 0
+        s.message = NODES.dock.caption
+        ev.push('bookTouch')
+      }
+      return { state: s, events: ev }
+    }
+    return { state: st, events: [] }
+  }
 
   // Mid-ride the rocket drives you, not the player: once the switch is
   // thrown, every input but the loop's own tick is refused until the surface

@@ -1252,8 +1252,15 @@ const PILOTS = [
     {
         id: 'myst', url: `${BASE}/myst`, hook: '__mystTest',
         async run(page, rep) {
-            await key(page, 'Space')                       // attract -> dock
+            await key(page, 'Space')                       // attract -> Book of Myst (#11978)
             await page.waitForTimeout(600)
+            // #11978 — the fresh expedition opens with the Book of Myst; the
+            // watcher drives the island, so clear the act first: Space opens
+            // the cover, Space touches the page, the fade lands on the dock.
+            await key(page, 'Space')
+            await page.waitForTimeout(350)
+            await key(page, 'Space')
+            await page.waitForTimeout(900)
             await key(page, 'KeyY')
             rep.check('MYST: Y starts the watcher', await page.evaluate(() => window.__mystTest.watching()))
             // #4471 — the route is built on the FIRST sim tick after Y. On the

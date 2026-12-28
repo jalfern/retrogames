@@ -270,6 +270,18 @@ export function plan(ev) {
   if (typeof ev === 'string' && ev.startsWith('swell:')) {
     return swellCues(ev.split(':')[1])
   }
+  // #11978 — the Book of Myst opening act: the heavy cover swings open (a low
+  // slow hinge creak under the page sheet), and the touch that pulls the
+  // reader in is a fall INTO the page — a deep rising sweep under a soft
+  // rumble, the book's own version of a link's whoosh.
+  if (ev === 'bookOpen') return [
+    { type: 'sweep', f0: 160, f1: 70, dur: 0.55, wave: 'triangle', vol: 0.055 },
+    { type: 'fnoise', dur: 0.28, vol: 0.09, freq: 900 },
+  ]
+  if (ev === 'bookTouch') return [
+    { type: 'sweep', f0: 80, f1: 520, dur: 1.0, wave: 'sine', vol: 0.07 },
+    { type: 'fnoise', dur: 0.7, vol: 0.09, freq: 240 },
+  ]
   // #838 — a trap book does not carry you somewhere: it takes you IN. So the
   // trap flights answer apart from an Age leap (#1031's rising whoosh): a
   // heavier cover SLAM, a rush that FALLS instead of rising, and a low stone

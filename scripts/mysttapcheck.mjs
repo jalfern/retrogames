@@ -28,7 +28,7 @@ const page = await openGame(browser, { url: URL, hook: '__mystTest', start: true
 
 const tapBoxes = () => page.evaluate(() => window.__mystTest.tapBoxes())
 const pickAt = (x, y) => page.evaluate(([x, y]) => window.__mystTest.pickAt(x, y), [x, y])
-const state = () => page.evaluate(() => { const s = window.__mystTest.state(); return { node: s.node, turn: s.turn, panelOpen: s.panelOpen, message: s.message } })
+const state = () => page.evaluate(() => { const s = window.__mystTest.state(); return { node: s.node, turn: s.turn, panelOpen: s.panelOpen, bookStage: s.bookStage, message: s.message } })
 const box = (boxes, id) => boxes.find((b) => b.id === id && !b.proxy && b.onScreen)
 const centre = (b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 })
 
@@ -40,6 +40,33 @@ const nearMiss = (b) => {
   if (b.h / 2 + 6 <= THUMB - 8) return { x: c.x, y: c.y + b.h / 2 + 6 }
   return { x: c.x + b.w / 2 + 6, y: c.y }
 }
+
+// ---- book: the opening act (#11978) — a phone opens the Book of Myst -------
+// The 1993 way, with real fingers: a touchscreen.tap on the cover, then on
+// the page. During the act tapBoxes reports the book's own meshes through the
+// book's camera, so the taps aim at what the screen actually shows.
+let bs = await state()
+r.check('the phone opens into the Book of Myst', bs.bookStage === 'closed', `${bs.bookStage}`)
+let bb = await tapBoxes()
+const cover = box(bb.boxes, 'mystBook')
+if (r.check('book: the cover is drawn and on screen', !!cover, cover ? `${cover.w}×${cover.h} css px` : 'no box')) {
+  const c = centre(cover)
+  r.check('book: tap at the cover centre hits it', (await pickAt(c.x, c.y)) === 'mystBook')
+  await page.touchscreen.tap(c.x, c.y)
+  await page.waitForTimeout(400)
+}
+bs = await state()
+r.check('book: the tap opened the cover', bs.bookStage === 'open', `${bs.bookStage}`)
+bb = await tapBoxes()
+const pg = box(bb.boxes, 'mystPage')
+if (r.check('book: the open page is drawn and on screen', !!pg, pg ? `${pg.w}×${pg.h} css px` : 'no box')) {
+  const c = centre(pg)
+  r.check('book: tap at the page centre hits it', (await pickAt(c.x, c.y)) === 'mystPage')
+  await page.touchscreen.tap(c.x, c.y)
+  await page.waitForTimeout(900)
+}
+bs = await state()
+r.check('book: touching the page lands at the dock', bs.bookStage === null && bs.node === 'dock', `${bs.bookStage}/${bs.node}`)
 
 // ---- dock: the marker steles (#10159's named spots) ------------------------
 let tb = await tapBoxes()

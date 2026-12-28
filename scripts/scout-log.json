@@ -201,9 +201,9 @@
     ]
   },
   "Myst": {
-    "last": "2026-12-27T13:56:37Z",
-    "found": 0,
-    "note": "Round 37 (#11901, slot e): both form factors played as a player \u2014 cold-load attract, naive opening (14 real clicks), the solver 156-action line under real mouse (desktop, 126 clicks) and real touch (phone, 120 taps), 18 flights each, the white-page win on both, zero pageerrors; the island stayed clean, found: 0 \u2014 the one defect (SIRRUUS trap-card headline vs SIRRUS narration) is wording, fixed as a disclosed drive-by in the PR",
+    "last": "2026-12-27T18:45:21Z",
+    "found": 1,
+    "note": "Round 38 (#11978, slot b): played as a player on both form factors — desktop 1280×720 real keys + real mouse, phone 390×844 real touch; cold-load attract, real-key start, then the opening itself: the book opened and read with real mouse clicks (cover, then page) and again fresh-browser with real keys (Enter, Space×2), and on phone with real touchscreen taps on cover and page; zero pageerrors everywhere. Found 1: the Book of Myst opening act was missing — the 1993 original opens with a black leather book titled MYST in starless dark that the reader opens, reads Atrus's inscription, and touches the painted island to be pulled in; this repo's start was a caption over an already-seated dock camera, so the book that carries the player was never the first thing touched. BUILT same session: a fresh expedition (not resume, not a ?seed= pin) opens on the closed book and advances on real interaction only — click/tap the cover or Space/Enter/up-arrow/W opens the spread (Atrus inscription left, painted island right), click/tap the page or the same keys fades to black and seats the player at the dock with the dock caption and a rising pull; the act runs on its own scene/camera/hot meshes (bookScene.js), the island refuses every move and turn while the book is read, bookStage rides the save (a mid-book reload resumes on the book), and restart() reopens it (the book is the door every time). solve()/freshState stay bookless so the proven 156-action line and watchResume are untouched. Verified: book-prove driver (Enter->closed, real click cover->open, real click page->dock, fresh-browser Space×2->dock, 0 pageerrors, both stages screenshotted); mystcheck 1270/0 with a new pure-law block; mystplay 60/60; mysttapcheck book taps on real touch; build + lint clean. Island legs stayed clean (round 37 rulings carry, none re-filed).",
     "issues": [
       "#10011",
       "#10012",
@@ -225,7 +225,8 @@
       "#11573",
       "#11715",
       "#11798",
-      "#11901"
+      "#11901",
+      "#11978"
     ]
   },
   "BigLoop": {
