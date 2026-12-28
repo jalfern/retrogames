@@ -1086,6 +1086,9 @@ const newHud = () => ({
     // #1812 item 1: full first-vent teach panel — dismissed by any input for
     // the whole run (panelGone), re-armed only by a new run (newHud).
     panel: null, panelGone: false,
+    // #12080 gap-0 slice 2: the face's youSeat verdict (loop-stashed each
+    // frame) — the relay's panel tags read it; -1 = nobody named yet.
+    youSeat: -1,
     // #12033 scout: the select screen's refusal note (touch tap on the CO-OP
     // tile) — view state, counts down like the banner.
     selectNote: null, selectNoteT: 0,
@@ -1247,6 +1250,11 @@ function RelayStrip({ gsRef, hudRef, seatsRef, netRef, canvasRef }) {
                 window: E.curWindow(gs),
                 ask: a ? { kind: a.kind, holder: a.holder, owed: [!!a.ask[0], !!a.ask[1]] } : null,
                 coach: hud.coach ? { card: hud.coach.card } : null,
+                // #12080 gap-0 slice 2: the first-vent lesson rows — the face
+                // paints these at 7-9px (3-4 screen px inside the letterbox),
+                // so the relay carries the same law's words at phone sizes.
+                panel: hud.panel ? { holder: hud.panel.holder, bar: hud.panel.bar, barSub: hud.panel.barSub, needle: hud.panel.needle, needleSub: hud.panel.needleSub } : null,
+                youSeat: hud.youSeat,
                 coop: seatsRef.current > 1,
                 mySeat,
             }
@@ -1287,6 +1295,11 @@ function RelayStrip({ gsRef, hudRef, seatsRef, netRef, canvasRef }) {
     const rivet = (pos) => (
         <span style={{ position: 'absolute', width: 5, height: 5, borderRadius: '50%', background: `radial-gradient(circle at 35% 35%, ${C.steelHi}, ${C.steelLo})`, boxShadow: '0 1px 1px rgba(0,0,0,0.6)', ...pos }} />
     )
+    // #12080 gap-0 slice 2: the panel's `· YOU` tag, the FACE's law verbatim —
+    // drawVentPanel tags seat-name rows (P1/P2) only, and only for the seat
+    // this verdict names (hud.youSeat, loop-stashed; -1 tags nobody). Solo rows
+    // already say YOU/CPU PARTNER, so they never carry the suffix.
+    const ptag = (seat, row) => (snap.youSeat === seat && row[0] === 'P' ? ' · YOU' : '')
     return (
         <div ref={boxRef} className="pointer-events-none absolute z-40" style={{ left: '50%', transform: 'translateX(-50%)' }}>
             <div style={{ position: 'relative', borderRadius: 6, border: `2px solid ${C.edge}`, background: `linear-gradient(180deg, ${C.plateHi} 0%, ${C.plate} 45%, ${C.plateLo} 100%)`, boxShadow: '0 3px 10px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.10)', padding: '7px 10px 8px', fontFamily: '"Press Start 2P", monospace' }}>
@@ -1311,7 +1324,23 @@ function RelayStrip({ gsRef, hudRef, seatsRef, netRef, canvasRef }) {
                         </span>
                     )}
                 </div>
-                {snap.coach && (
+                {snap.panel ? (
+                    /* #12080 gap-0 slice 2: the first-vent lesson, relayed —
+                       the face paints these rows at 7-9px (3-4 screen px inside
+                       the letterbox), so the relay carries E.ventPanel's own
+                       words at phone sizes. The panel REPLACES the coach card
+                       while it is up: it is the superset lesson (#1812 item 1).
+                       Holder row amber, worker row green — the VENT chip law —
+                       subs at 8px wrap on the narrow strip. Same `· YOU` tag
+                       law as the face (ptag above). */
+                    <div style={{ position: 'relative', marginTop: 6 }}>
+                        <div style={{ color: C.amber, fontSize: 10, textShadow: '0 0 6px rgba(255,194,62,0.35)' }}>{snap.panel.bar}{ptag(snap.panel.holder, snap.panel.bar)}</div>
+                        <div style={{ color: C.chrome, fontSize: 8, marginTop: 3, lineHeight: 1.5 }}>{snap.panel.barSub}</div>
+                        <div style={{ color: C.green, fontSize: 10, textShadow: '0 0 6px rgba(125,255,154,0.3)', marginTop: 5 }}>{snap.panel.needle}{ptag(1 - snap.panel.holder, snap.panel.needle)}</div>
+                        <div style={{ color: C.chrome, fontSize: 8, marginTop: 3, lineHeight: 1.5 }}>{snap.panel.needleSub}</div>
+                        <div style={{ color: C.label, fontSize: 8, marginTop: 5 }}>{'PRESS ANY KEY TO DEFUSE THE LESSON'}</div>
+                    </div>
+                ) : snap.coach && (
                     <div style={{ position: 'relative', marginTop: 6 }}>
                         {/* the coach CARD only — its key-hint sub rides the pad
                             face itself (the PIN/HOLD verb, #12080 item 3), and
@@ -1990,6 +2019,11 @@ export default function BombDefuseGame() {
                     const youSeat = net.active
                         ? (net.sync ? (net.sync.solo() ? 0 : (net.sync.reseatTick == null ? net.sync.mySeat : -1)) : -1)
                         : (seatsRef.current === 1 ? 0 : -1)
+                    // #12080 gap-0 slice 2: the panel's `· YOU` tag law rides
+                    // the FACE's own youSeat — stashed on the hud so the phone
+                    // relay reads the same verdict drawVentPanel tags with,
+                    // never a second seat law of its own.
+                    hud.youSeat = youSeat
                     // #1812 online fold-in item 1: the link pill, law-first —
                     // netPill calls the verdict, the strip only paints it.
                     hud.pill = net.active ? E.netPill({
@@ -2017,7 +2051,9 @@ export default function BombDefuseGame() {
                     // browser's hand: seat 0 solo/local (S1 drives seat 0),
                     // online the seat this box drives (host 0, guest 1 —
                     // net.js mySeat, the seat assemble() feeds our stream to).
-                    const vstep = E.curStep(gs)
+                    // A finished run has no current step (a win leaves
+                    // gs.bomb === BOMBS) — the over screen must not throw.
+                    const vstep = gs.done ? null : E.curStep(gs)
                     const padSeat = net.active && net.sync ? net.sync.mySeat : 0
                     setPadVerbs(vstep && vstep.kind === E.VENT && vstep.holder === padSeat ? { b: 'PIN' } : null)
                     drawBombView(g, gs, now, {
@@ -2477,6 +2513,9 @@ export default function BombDefuseGame() {
                 getState: () => {
                     const g = gsRef.current
                     if (!g) return ['no game']
+                    // a finished run has no current step (gs.bomb === BOMBS on a
+                    // win) — curStep would read steps of undefined every frame
+                    if (g.done) return [`run over — ${g.won ? 'WON' : 'LOST'} · bomb ${Math.min(g.bomb + 1, E.BOMBS)}/${E.BOMBS} · score ${g.score} · strikes ${g.strikes}`]
                     const st = E.curStep(g)
                     return [
                         `bomb ${g.bomb + 1}/${E.BOMBS} step ${g.step + 1}/${g.bombs[g.bomb].steps.length} ${E.KIND_NAME[st.kind]}`,

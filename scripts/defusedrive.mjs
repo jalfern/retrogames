@@ -124,11 +124,15 @@ const ventArrived = await page.evaluate(() => {
 await sleep(150) // one real paint frame computes hud.panel from the law
 const pd = await page.evaluate(() => window.__bdTest.panel())
 r.check('the first vent raises the teach panel', ventArrived.ok && !!pd, `arrived=${ventArrived.ok} pd=${JSON.stringify(pd)}`)
-r.check('the panel is honest: it names the SIM holder with the right side and keys',
-    !!pd && ventArrived.holder === pd.holder && pd.bar === `P${pd.holder + 1} PINS THE BAR`
-    && pd.barSub.startsWith(pd.holder === 0 ? 'LEFT' : 'RIGHT')
-    && pd.barSub.includes(pd.holder === 0 ? 'HOLD PAD' : 'G KEY')
-    && pd.needleSub.includes('GREEN'), JSON.stringify(pd))
+// #12033 solo law: this is a SOLO run (start(7, 1)) — seat 2 is the CPU
+// partner, so the rows name YOU / CPU PARTNER, never P1/P2 seat numbers.
+r.check('the panel is honest: solo rows name YOU / CPU PARTNER with the real keys',
+    !!pd && ventArrived.holder === pd.holder
+    && pd.bar === (pd.holder === 0 ? 'YOU PIN THE BAR' : 'CPU PARTNER PINS THE BAR')
+    && pd.needle === (pd.holder === 0 ? 'CPU PARTNER SEATS THE NEEDLE' : 'YOU SEAT THE NEEDLE')
+    && pd.barSub.startsWith(pd.holder === 0 ? 'LEFT' : 'IT')
+    && pd.barSub.includes(pd.holder === 0 ? 'HOLD PAD' : 'NOTHING TO PRESS')
+    && pd.needleSub.includes(pd.holder === 0 ? 'NOTHING TO PRESS' : 'SPACE WHEN NEEDLE CROSSES GREEN'), JSON.stringify(pd))
 await page.keyboard.press('KeyJ') // a genuine, unmapped key — dismiss only
 await sleep(150)
 const pAfter = await page.evaluate(() => ({ panel: window.__bdTest.panel(), gone: window.__bdTest.panelGone() }))
@@ -423,6 +427,93 @@ r.check('#1932 worker lesson live: YOU SEAT + CPU pin visible + tap nudge fires 
     && coachProbe.worker.tapPulse && coachProbe.worker.outPulse && coachProbe.worker.tapped && coachProbe.worker.taught,
     JSON.stringify(coachProbe.worker))
 await page.screenshot({ path: '/tmp/forge/bd-coach.png' })
+
+// #12080 gap-0 slice 2 — THE PHONE RELAY CARRIES THE FIRST-VENT LESSON.
+// A real phone context (390x844, touch, portrait): the strip mounts under the
+// letterboxed face, the solver walks to the run's first VENT, and the panel's
+// own rows appear in the DOM at phone sizes — the face's 7-9px plate type is
+// the 3-4-screen-px band this relays. The only key pressed after the run
+// opens is ShiftLeft — before the panel rises, it is unmapped in S1 and
+// cannot dismiss a panel that is not up (it only hides the pad the tap
+// re-showed); no lesson input is ever spent while the panel is up.
+{
+    const pctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })
+    const ppage = await pctx.newPage()
+    ppage.on('pageerror', (e) => errs.push(String(e)))
+    ppage.on('console', (m) => { if (m.type() === 'error' && !/favicon|DevTools|AutoPlayback|ERR_NAME_NOT_RESOLVED/i.test(m.text())) errs.push(m.text()) })
+    await ppage.goto(URL, { waitUntil: 'load' })
+    await ppage.waitForFunction('!!window.__bdTest', null, { timeout: 30000 })
+    await ppage.keyboard.press('Space') // attract -> select
+    await sleep(300)
+    await ppage.keyboard.press('Space') // select (solo) -> start
+    await sleep(600)
+    // consent gate: fresh context = virgin storage — Escape declines ("play on")
+    if (await ppage.evaluate(() => !!document.querySelector('[data-auto-record-gate]'))) await ppage.keyboard.press('Escape')
+    await sleep(900)
+    r.check('phone: the run opens on the portrait page', (await ppage.evaluate(() => window.__bdTest.screen())) === 'play')
+    // #1147 RotateHint rides portrait + wide canvas, and ANY pointerdown on
+    // the page answers it (#8732 capture-phase law) — including the tap
+    // itself, which unmounts the card before its own dismiss button's click
+    // can land (page.tap(selector) times out on the detached element — the
+    // button is answered out from under itself by design). This leg starts
+    // with trusted KEYS, so the card a real player's start-tap already
+    // answered would sit over the live run. A bare touchscreen.tap answers
+    // it the way a real phone's tap does — and it stays honest: the panel is
+    // not up yet (the solver has not reached VENT), so no lesson input is
+    // spent. The tap's touchstart re-shows the pad (#290); a trusted
+    // ShiftLeft keydown hides it again — ShiftLeft is unmapped in S1 and the
+    // panel is not up, so nothing else moves.
+    await ppage.touchscreen.tap(195, 422)
+    await sleep(200)
+    await ppage.keyboard.press('ShiftLeft')
+    await sleep(150)
+    const pVent = await ppage.evaluate(() => {
+        for (let i = 0; i < 900; i++) {
+            window.__bdTest.solve(1)
+            const st = window.__bdTest.probeStep()
+            if (st && st.kind === 2) return { ok: true, holder: st.holder }
+        }
+        return { ok: false }
+    })
+    r.check('phone: the solver walks to the first VENT', pVent.ok, JSON.stringify(pVent))
+    await sleep(600) // one paint frame + the relay's 150ms poll
+    const relay = await ppage.evaluate(() => {
+        const strip = [...document.querySelectorAll('div')]
+            .find((d) => typeof d.className === 'string' && d.className.includes('z-40') && d.textContent.includes('PINS THE BAR'))
+        const p = window.__bdTest.panel()
+        if (!strip || !p) return null
+        const rect = strip.getBoundingClientRect()
+        const cv = document.querySelector('canvas').getBoundingClientRect()
+        return {
+            text: strip.textContent,
+            panel: p,
+            width: Math.round(rect.width),
+            below: rect.top >= cv.bottom - 1,
+            events: getComputedStyle(strip).pointerEvents,
+        }
+    })
+    r.check('phone: the relay mounts under the face and stays pointer-transparent',
+        !!relay && relay.below && relay.events === 'none' && relay.width >= 300 && relay.width <= 390,
+        relay ? `w=${relay.width} below=${relay.below} pe=${relay.events}` : 'no strip')
+    // the strip must carry E.ventPanel's OWN words, verbatim — holder-aware
+    // (a CPU-holder run says "IT HOLDS THE BAR FOR YOU", no side row)
+    r.check('phone: the relay carries the lesson rows — bar, subs, needle, dismissal',
+        !!relay && relay.text.includes(relay.panel.bar) && relay.text.includes(relay.panel.barSub)
+        && relay.text.includes(relay.panel.needle) && relay.text.includes(relay.panel.needleSub)
+        && relay.text.includes('PRESS ANY KEY TO DEFUSE THE LESSON'),
+        relay ? relay.text.slice(0, 140) : 'no strip')
+    // the panel branch owns the slot: its dismissal line is up, and the coach
+    // card ('YOU HOLD THE BAR' when the human holds) is NOT stacked under it.
+    r.check('phone: the panel REPLACES the coach card — one lesson block, never two',
+        !!relay && relay.text.includes('PRESS ANY KEY TO DEFUSE THE LESSON') && !relay.text.includes('YOU HOLD THE BAR'),
+        relay ? relay.text.slice(0, 140) : 'no strip')
+    // let the solver's last cut banner (50 ticks) expire before the proof
+    // shot — the banner rides over the panel's dim, and the shot is for the
+    // relay's readability, not the walk's tail. The panel stays up: no input.
+    await sleep(1200)
+    await ppage.screenshot({ path: '/tmp/forge/bd-relay-panel.png' })
+    await pctx.close()
+}
 
 r.check('zero page errors across the drive', errs.length === 0, errs.join(' | '))
 
