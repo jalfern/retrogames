@@ -116,6 +116,21 @@ npm run inkletcheck        # boots, rules, winnable (real sim), SLACK (budget-1 
 
 ## Honest gaps
 
+- ~~The phone pad's verbs were decoration: GO and UNDO are drawn on the
+  actzone and fire `press('a')`/`press('b')` into the onePad holder (the
+  actzone hit-tests; for pointer-method titles it never synthesizes keys), but
+  this game never read the holder — on a real phone both buttons did nothing
+  and the only release path was the undiscoverable tap-on-droplet (scout r1,
+  #12043).~~ Built same session: `doFrameSim` reads the holder's rising edge
+  (the TidalRush idiom), so GO releases the droplet and UNDO lifts the last
+  stroke, one fire per press; the scout driver pins both taps on the phone leg.
+- Portrait phones show the diorama as a 390×244 band with ~300px of blank
+  paper above and below it (the stage is width-capped at the 8/5 aspect) and
+  no rotate hint — half the screen is margin. Logged, not built: one ship per
+  session, and the band is app-level chrome the game cannot reclaim.
+- The in-stage hint line teaches keys on a phone that has none ("UNDO Z ·
+  RESET R · GO A"), and RESET only draws on the full pad — the compact phone
+  pad's only reset is pause → START FROM BEGINNING, a detour, not a button.
 - ~~No level editor and no user levels: the seven dioramas are hand-built and
   the solver's recipes are the proof, not a generated content pipeline.~~
   #9798: MY SKETCHES — draw your own diorama with four nibs, place the
