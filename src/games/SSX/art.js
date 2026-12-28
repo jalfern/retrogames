@@ -303,6 +303,19 @@ export function surfaceInfo(c, s, x) {
     const lap = (nat(s - 3, x) + nat(s + 3, x) + nat(s, x - 0.4) + nat(s, x + 0.4)) / 4 - nat(s, x)
     const hollow = smooth01(lap * 2.4)
     const crest = smooth01(-lap * 2.4)
+    // #12189 item 2: the ±3 m laplacian window vanishes on the smooth mid-ground
+    // ahead of the chase cam, so the slope between rider and horizon read as a
+    // white void — hollows/crests only ever fired on the near bumps. A wide
+    // window (±14 m along, ±1.5 lateral units) catches the broad swells those
+    // ridges ride on: hollows there darken toward the same shadow target as the
+    // drift troughs, crests lift a hair brighter. Colour only, like #844.
+    const lapW = (nat(s - 14, x) + nat(s + 14, x) + nat(s, x - 1.5) + nat(s, x + 1.5)) / 4 - nat(s, x)
+    const hollowW = smooth01(lapW * 1.6)
+    const crestW = smooth01(-lapW * 1.6)
+    // trough target: shadow with its blue excess halved — dark enough to
+    // survive the sun clip, but the open-face whiteness guard (ssxmountaincheck:
+    // b-r < 40 on the day course) only had ~1 luma of headroom before #6363
+    const dd = T.shadow[2] - 0.55 * (T.shadow[2] - T.shadow[0])
     // wind grain: crossed slow sines, never speckle
     const grain = 0.5 + 0.5 * Math.sin(s * 0.09 + x * 1.9) * Math.sin(s * 0.041 - x * 0.7 + 2.0)
     // #8240: the off-piste push used to saturate at 2.2 m — every pixel of the
@@ -322,6 +335,11 @@ export function surfaceInfo(c, s, x) {
     const sh = 0.05 + 0.7 * hollow
     rgb = rgb.map((v, k) => v * (1 - sh) + T.shadow[k] * sh * (k === 2 ? 1 + 0.12 * hollow : 1))
     rgb = rgb.map((v) => v * (1 - 0.20 * hollow) * (1 + 0.18 * crest))
+    // the wide swells carry the same motif at chase distance: troughs mix toward
+    // the blue-excess-halved shadow (dd), crests burn a hair white
+    const shW = 0.40 * hollowW
+    rgb = rgb.map((v, k) => v * (1 - shW) + (k === 2 ? dd : T.shadow[k]) * shW)
+    rgb = rgb.map((v) => v * (1 + 0.14 * crestW))
     // wind ripples (sastrugi): low-frequency cords across the face. #3900:
     // at one flat ~2 % the cords washed to near-uniform pale grey on the open
     // racing face, so amplitude now scales with flatness — open snow shows the
@@ -346,10 +364,8 @@ export function surfaceInfo(c, s, x) {
     const dw2 = Math.sin(s * 0.047 - x * 0.5)
     const drift = -0.12 * Math.max(0, -dw) ** 1.4 - 0.05 * Math.max(0, -dw2)
         + 0.035 * Math.max(0, dw) ** 1.2 + 0.015 * Math.max(0, dw2)
-    // trough target: shadow with its blue excess halved — dark enough to
-    // survive the sun clip, but the open-face whiteness guard (ssxmountaincheck:
-    // b-r < 40 on the day course) only had ~1 luma of headroom before this
-    const dd = T.shadow[2] - 0.55 * (T.shadow[2] - T.shadow[0])
+    // troughs pull toward shadow with its blue excess halved (dd above): dark
+    // enough to survive the sun clip, and inside the open-face whiteness guard
     if (drift < 0) rgb = rgb.map((v, k) => v + ((k === 2 ? dd : T.shadow[k]) - v) * -drift)
     else rgb = rgb.map((v) => v * (1 + drift))
 
