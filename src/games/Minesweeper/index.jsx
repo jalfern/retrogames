@@ -653,7 +653,10 @@ const MinesweeperGame = () => {
             ctx.fillStyle = 'rgba(4,7,16,0.40)'
             ctx.fillRect(px, py + 2, c, 2)
             ctx.fillRect(px + 2, py, 2, c)
-            ctx.fillStyle = 'rgba(126,146,196,0.20)'
+            // #12247: the catch-light band was α0.20 — at play scale it read as
+            // nothing and the sunk earth still photographed as a flat void; the
+            // declared overhead light needs its bottom-right face to land.
+            ctx.fillStyle = 'rgba(126,146,196,0.32)'
             ctx.fillRect(px, py + c - 2, c, 2)
             ctx.fillRect(px + c - 2, py, 2, c)
             // soil grain: seeded speckles off the same LCG family as the slate,
@@ -671,7 +674,10 @@ const MinesweeperGame = () => {
                 if (lx + sw > lo && lx < hi && ly + sw > lo && ly < hi) {
                     lx = u < 0.5 ? Math.max(3, lo - sw - 1) : Math.min(c - 3 - sw, hi + 1)
                 }
-                ctx.fillStyle = k % 2 === 0 ? 'rgba(4,8,18,0.55)' : 'rgba(150,170,220,0.15)'
+                // #12247: the light speckle was α0.15 — under the 120 max-channel
+                // ink threshold sweepplay pins its clue bars at, and still read
+                // as flat at play scale; 0.22 keeps the headroom (≈80 max).
+                ctx.fillStyle = k % 2 === 0 ? 'rgba(4,8,18,0.55)' : 'rgba(150,170,220,0.22)'
                 ctx.fillRect(px + lx, py + ly, sw, sw)
             }
             // mortar seam — same family as the covered tile's
