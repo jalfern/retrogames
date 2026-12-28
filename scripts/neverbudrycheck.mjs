@@ -993,9 +993,16 @@ ok(weakestStage({ games: [
     ok(parseGaps('## Honest gaps\n- **OPEN** (scout round 1, #11943): the phone pad\'s A face reads FIRE — the game\'s own verb is GRAB.\n').length === 1,
         '#11963 boundary: an OPEN scout-round record still scores — the declaration must be a CLOSURE word, the shape alone declines nothing')
     const prGaps = parseGaps(read('src/games/PickRush/README.md'))
-    ok(prGaps.every((g) => !/\(\s*#\d+[^)]*\bscout round \d+[^)]*\)\s*[—–-]\s*\*\*(?:CLOSED|FIXED|SHIPPED)\b/i.test(g))
-        && prGaps.some((g) => /\*\*OPEN\*\*/.test(g)),
-        '#11963: on the real PickRush README the closure record is gone AND the honest OPEN gaps survive — the picker lands on real work (the first **OPEN** bullet, index 0 after the decline), not shipped history')
+    // #12243 shipped PickRush's last honest OPEN gap — the real-README
+    // OPEN-survival half of this pin was measuring the shelf's STATE, not the
+    // law (the law lives in the synthetic pins above: an OPEN record survives
+    // the decline, a closure record does not). The state-independent law that
+    // remains: no closure record survives parseGaps on the real README — the
+    // picker can never land on shipped history; an exhausted honest-gap list
+    // declines the never-dry rung and the picker rotates (#7294), which is the
+    // designed behavior for an empty list, not a dead shelf.
+    ok(prGaps.every((g) => !/\(\s*#\d+[^)]*\bscout round \d+[^)]*\)\s*[—–-]\s*\*\*(?:CLOSED|FIXED|SHIPPED)\b/i.test(g)),
+        '#11963: on the real PickRush README the closure record is gone — parseGaps declines shipped history; the OPEN-survival law is pinned synthetically above (a real bullet added later still passes; another closure record fails)')
 }
 // ---- #12139: the FOUND-AND-BUILT heading declaration — the nineteenth shape ----
 // DoubleDragon's Round 43 scout record (2026-12-27, scout #12029, slot c,
