@@ -792,6 +792,13 @@ const SSXGame = () => {
                 }
                 if (e.type === 'land' && mine) {
                     const rr = g.riders[e.who ?? 0] || g.riders[0]
+                    // #791's law, the same one the sim's stompPow rides: e.impact
+                    // is the touchdown descent speed in m/s, and every "sized by
+                    // impact" read below is written for a 0..1 scale — normalize
+                    // once here. Fed raw m/s (~13-17 on a kicker drop) the burst
+                    // threw ~160 grains at up to ~60 m/s across the whole corridor:
+                    // a screen-wide bokeh field instead of a cloud at the board.
+                    const landImp = Math.min(1, e.impact / 11)
                     const snd = landingSound(slopeAt(g.course, rr.s, rr.x), rr.v)
                     audioController.playNoise(snd.dur, snd.vol)
                     if (snd.crust) audioController.playSweep(snd.swish[0], snd.swish[1], 0.06, 'triangle', 0.045)
@@ -804,7 +811,7 @@ const SSXGame = () => {
                     const fig = e.mult >= 4 ? [1, 1.25, 1.5, 2] : e.mult === 3 ? [1, 1.25, 1.5] : e.mult === 2 ? [1, 1.25] : [1]
                     fig.forEach((r, k) => audioController.playTone(f * r, 0.08, 'square', 0.075 - k * 0.008, k * 0.07))
                     if (e.bigAir) { shake = Math.max(shake, 0.35); audioController.playTone(58, 0.22, 'sine', 0.14); audioController.duckMusic(0.4, 0.4); crowdRoar(e.who, 0.8, 0.035 + Math.min(0.045, e.pts * 0.00003)) }
-                    else if (e.impact > 0.25) audioController.playTone(74, 0.16, 'sine', Math.min(0.12, 0.04 + e.impact * 0.1))
+                    else if (e.impact > 0.25) audioController.playTone(74, 0.16, 'sine', Math.min(0.12, 0.04 + landImp * 0.1))
                     // #11090: the bed's intensity follows the performance — a
                     // landing lifts the added harmony layer (more with the
                     // chain), a big air lifts it to full; it decays in the
@@ -813,9 +820,12 @@ const SSXGame = () => {
                     musicLift = e.bigAir ? 1 : Math.max(musicLift, 0.35 + 0.15 * Math.min(3, e.mult || 1))
                     // #791: the landing throws a powder burst sized by impact —
                     // a soft roller sets off a puff, a hard drop a full cloud.
+                    // (landImp is the 0..1 scale these formulas are written for —
+                    // see the normalization above; raw m/s threw the cloud across
+                    // the whole hill.)
                     if (e.impact > 0.25) {
                         const rp = slopePos(g.course, rr.s, rr.x)
-                        const nb = 4 + Math.round(e.impact * 10)
+                        const nb = 4 + Math.round(landImp * 10)
                         for (let k = 0; k < nb; k++) {
                             // #8935: the impact throws a rooster tail, not a fan —
                             // the angle spread widens with the drop (a soft roller
@@ -823,13 +833,13 @@ const SSXGame = () => {
                             // the grain rides low and fast out of the landing (the
                             // racing sheet) and half lifts high (the puff), and the
                             // lateral jitter scales with the impact.
-                            const fan = (Math.random() - 0.5) * (1.5 + e.impact * 2.4)
+                            const fan = (Math.random() - 0.5) * (1.5 + landImp * 2.4)
                             const low = k % 2 === 0
                             putSpray(
                                 rp.x + Math.cos(rp.th) * fan, rp.y + 0.12, rp.z - Math.sin(rp.th) * fan,
-                                Math.cos(rp.th) * fan * (low ? 3.2 : 1.6) + (Math.random() - 0.5) * (2.5 + e.impact * 2),
-                                low ? 0.9 + Math.random() * 1.3 : 2.2 + e.impact * 3.5 + Math.random() * 2.2,
-                                Math.sin(rp.th) * fan * (low ? 3.2 : 1.6) + (Math.random() - 0.5) * (2.5 + e.impact * 2),
+                                Math.cos(rp.th) * fan * (low ? 3.2 : 1.6) + (Math.random() - 0.5) * (2.5 + landImp * 2),
+                                low ? 0.9 + Math.random() * 1.3 : 2.2 + landImp * 3.5 + Math.random() * 2.2,
+                                Math.sin(rp.th) * fan * (low ? 3.2 : 1.6) + (Math.random() - 0.5) * (2.5 + landImp * 2),
                                 1.35,
                             )
                         }

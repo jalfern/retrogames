@@ -807,6 +807,53 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #11976 round 36 (forge slot a, 2026-12-27) — played as a player:
+### desktop 1280×720 at FULL quality (a RACE run ridden to the SEMI-FINAL and
+### CUT — OUT OF THE CIRCUIT, P4, the top three go through; a WHOLE freeride
+### ride banked — 6357 pts, 6 tricks, 0 bails, first air s=244 on the #11945
+### opening) AND phone 390×844 with the pad (tap-into-play, JEFF card, pad
+### audit on-canvas), plus spray-count probes on landing and carve including a
+### keys-released isolation leg — zero page errors on every leg. Found: 1,
+### built: 1.
+
+**Bullet 1 (found AND built this session) — the landing spray burst threw a
+screen-wide bokeh field instead of a cloud at the board.** The look page asks
+for it sized by impact — "a soft roller that banks gets a small puff, a hard
+drop a full cloud" — and the probe counts said the renderer was throwing the
+opposite: a landing lit 151–200 live spray grains at +250 ms (the 220-grain
+field near-full), and with every key released and `near: 0` riders the
+landing STILL showed 173 — the burst emitter is the sole source, not carve,
+CPU sheets or ambient. Root cause is a units mismatch between sim and
+renderer: `sim.js` pushes the land event's `impact` as raw touchdown descent
+speed in m/s (a 1.2–1.5 s hang off a kicker touches down at 13–17) and only
+`stompPow` normalizes it (`/11`), while the burst formulas are written for a
+0..1 scale. Fed raw m/s, `nb = 4 + impact·10` throws ~164 grains instead of
+≤14, the rooster-tail fan spreads ±20 m across the whole corridor instead of
+±1.95 m shoulder-wide, and the lift term hits ~60 m/s instead of ≤7.9 — with
+−6 m/s² gravity and a 0.625 s life the grains travel ~37 m and render as
+bokeh from the bottom edge to mid-slope. Carve/crash/bobble/contact use fixed
+small scales, which is why carve (36 grains) already reads as a tight cloud
+at the board. The fix is one normalization in the land block —
+`landImp = min(1, e.impact / 11)`, stompPow's own law (#791) — feeding all
+five burst formulas (count, fan, lateral jitter ×2, lift) and the 74 Hz thud
+volume, whose `min(0.12, 0.04 + impact·0.1)` had every landing pinned at the
+full cap. The fire gates (`impact > 0.25`) stay raw — WHEN a burst fires is
+unchanged — and `sizeMul = 1.35` stays (#8935's bigger softer grain is
+deliberate). Renderer-only: `sim.js` untouched, so the #791 impact pins,
+which assert the sim event, never see it. Measured after: 173 → 14 live
+grains at landing +250 ms (= nb at a hard drop), the fan ±2 m, a dense
+powder cloud sitting at the board with the rooster tail riding out, carve
+unchanged at 36; `ssxcheck` 681/681 with NO pin rebaseline, `ssxplay` 15/15,
+build and lint clean.
+
+Struck: the end sheet is mode-aware and reads correctly (an earlier misread);
+the trick-name "AIR" logs were a bot artifact — holding a grab
+takeoff→touchdown names the trick for real (INDY AIR, MUTE AIR verified on
+this session's legs); round 35's exclusions stand without new evidence
+(attract pile-up fixed, phone pad functional, heat-2 FAIL is the legitimate
+cut path #11423, count-phase cluster is START_VISTA by design), and the
+opening-band launch gap is CLOSED by #11945.
+
 ### Scout #11860 round 35 (forge slot b, 2026-12-27) — played as a player:
 ### desktop 1280×720 at FULL quality (attract reel with the rig-NDC field probe
 ### sampling every 1.4 s; the select; the warmup slope; race heat 1 ridden to the
