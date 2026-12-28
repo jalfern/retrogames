@@ -110,7 +110,7 @@ export function createSim(seed = 1, players = 2, weather = 'clear') {
         win: false,
         lapsDone: 0,
         LAPS,
-        car: { s: 0, lat: 0, v: 0, align: 0, off: false, prevS: 0 },
+        car: { s: 0, lat: 0, v: 0, align: 0, off: false, offFor: 0, prevS: 0 },
         co,
         card: [],
         stats: { called: 0, correct: 0, late: 0, missed: 0, offTicks: 0 },
@@ -242,8 +242,13 @@ export function tickSim(gs, pads) {
     car.lat = Math.max(-85, Math.min(85, car.lat))
     car.off = Math.abs(car.lat) > ROAD_HALF
     if (car.off) {
+        // the streak (#11980): ticks since the wheels left the asphalt — the
+        // shell names the excursion in-run instead of waiting for the report
+        car.offFor = (car.offFor || 0) + 1
         car.v = Math.min(car.v * OFF_DRAG, OFF_CAP)
         gs.stats.offTicks++
+    } else {
+        car.offFor = 0
     }
 
     // ---- corners passed → grade the co-driver ------------------------------
@@ -346,6 +351,7 @@ export function state(gs) {
         LAPS: gs.LAPS,
         speed: Math.round(c.v * 100) / 100,
         off: c.off,
+        offFor: c.offFor || 0,
         vis: Math.round(gs.vis),
         progress: lapProgress(gs),
         card: gs.card.map((n) => ({
