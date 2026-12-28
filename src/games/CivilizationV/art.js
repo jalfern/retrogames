@@ -856,11 +856,25 @@ const TINT_HSL = { h: 0, s: 0, l: 0 }
 const REACHCOL = new THREE.Color(0x6fe3ff)
 const HORIZONCOL = new THREE.Color(0x35b5e0)   // #2075: the port's sea-reach, faint cyan on water
 const WHITE = new THREE.Color(0xffffff)
+// #12162 art pass: the sea's breath was a ±10% luminance pulse keyed to
+// gs.tick — it never moved between turns, and at frame scale the ocean read
+// as a flat turquoise carpet under the fog haze. The swell now lives in the
+// geometry: cresting hexes lift toward the land's elevation band, so the
+// whole sea moves in slow diagonal swells. Scratch for the per-frame matrix
+// write — the tile loop may not allocate (see the sync note above), and the
+// swell only touches instance matrices, never tl._h (ships, cities and the
+// pick raycast all read the resting height).
+const SWELL_MTX = new THREE.Matrix4()
+const SWELL_POS = new THREE.Vector3()
+const SWELL_SCL = new THREE.Vector3()
+const SWELL_Q = new THREE.Quaternion()   // identity — the swell is height only
+const CRESTCOL = new THREE.Color(0x9fdcee)   // a crest catches the light, the way the hillshade does on land
 
 export function updateView(view, gs, extra = {}) {
     const { hexes, cones, cityGroup, campGroup, unitGroup, roadGroup, workGroup, resGroup, yieldGroup, wonderGroup } = view
     const col = new THREE.Color()
     const animate = !extra.lite
+    const wt = performance.now() * 0.001   // #12162: the swell's clock — art-only, the sim never reads it
     const sunK = (i) => { const r = Math.floor(i / CFG.W); return 0.88 + 0.12 * (1 - r / CFG.H) }   // gentle north light (#5991: floor lifted with the day grade)
     // #6679 art pass: per-tile seeded grain — ART.md bar #3, "texture, not flat
     // fills". The hex tops were single-colour cards; a ±8% luminance wobble per
@@ -893,12 +907,35 @@ export function updateView(view, gs, extra = {}) {
     })())
     const E = (c, r) => (c < 0 || c >= CFG.W || r < 0 || r >= CFG.H ? 0 : elev[r * CFG.W + c])
     let hz = 0   // #2075 probe: how many sea tiles carried the horizon tint last frame
+    let swellDirty = false   // #12162: any sea hex lifted this frame → re-upload instance matrices
     for (let i = 0; i < gs.tiles.length; i++) {
         const tl = gs.tiles[i]
         const base = COL[tl.terr]
         let k = sunK(i)
         const fogv = gs.explored[0][i] ? (gs.visible[0][i] ? 1 : 0.52) : 0.0   // in-sight / explored / unexplored(dim world)
-        if (animate && (tl.terr === T.OCEAN || tl.terr === T.COAST)) k *= 0.9 + 0.1 * Math.sin(gs.tick * 0.05 + (i % 7))
+        // #12162 the sea breathes — and now the breath is visible. One wave per
+        // hex, phase-shifted along a diagonal so swells travel across the ocean;
+        // it drives both the luminance pulse (the old ±10%, now continuous —
+        // keyed to gs.tick it never moved between turns) and the swell below:
+        // cresting hexes lift toward the land's elevation band, so the ocean
+        // reads as a moving surface, not a painted carpet.
+        let swellW = 0
+        if (animate && (tl.terr === T.OCEAN || tl.terr === T.COAST)) {
+            const wc = i % CFG.W, wr = (i - wc) / CFG.W
+            swellW = Math.sin(wt * 1.3 + wc * 0.45 + wr * 0.7 + ((wc + wr) & 1) * 0.5)
+            k *= 0.9 + 0.1 * swellW
+            // the swell itself: crest +amp above the resting sea, trough back
+            // at rest (asymmetric — crests read, troughs just deepen the blue).
+            // Amplitude caps at 0.12: an ocean crest reaches exactly the grass
+            // band (0.14) and never a hill; coast swells shallower.
+            const amp = tl.terr === T.OCEAN ? 0.12 : 0.06
+            const hy = H[tl.terr] + amp * (0.5 + 0.5 * swellW)
+            SWELL_POS.set(HEX * SQ3 * (wc + 0.5 * (wr & 1)), 0, HEX * 1.5 * wr)
+            SWELL_SCL.set(1, hy, 1)
+            SWELL_MTX.compose(SWELL_POS, SWELL_Q, SWELL_SCL)
+            hexes.setMatrixAt(i, SWELL_MTX)
+            swellDirty = true
+        }
         if (fogv === 0) {
             // #4096/#5549 — the unexplored world reads as a shroud, not as a
             // black mass, and not as one grey mass either: SHROUD (mixed from the
@@ -939,6 +976,10 @@ export function updateView(view, gs, extra = {}) {
             }
             col.multiplyScalar(fogv >= 1 ? 1 : 0.86)   // #5991: explored-but-dim lifted 0.72 → 0.86; the dim-vs-in-sight step stays
         }
+        // #12162 crest highlight: the top of a swell catches the light — the
+        // same move the land's hillshade makes. Explored water only: the
+        // fogged sea keeps its shroud read, the swell carries it.
+        if (swellW > 0.6 && fogv > 0) col.lerp(CRESTCOL, (swellW - 0.6) * 0.65)
         // selection reach highlight
         if (extra.reach && extra.reach.has(i) && gs.visible[0][i]) col.lerp(REACHCOL, 0.42)
         // #2075: while a hull is selected, its flag's whole port horizon sits on
@@ -949,6 +990,7 @@ export function updateView(view, gs, extra = {}) {
         hexes.setColorAt(i, col)
     }
     hexes.instanceColor.needsUpdate = true
+    if (swellDirty) hexes.instanceMatrix.needsUpdate = true   // #12162: the swell moved — upload the sea's new heights
     view._horizonPaint = hz
 
     const fr = view.forestRefs || (view.forestRefs = collectForest(view, gs))
