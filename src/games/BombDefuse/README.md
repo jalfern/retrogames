@@ -347,8 +347,11 @@ restore → 201/201.
   `TAP!` exactly on the sim's zone; the lesson latches on the first seal
   (defusecheck +22 gates incl. hash-purity, defusedrive 5 live gates with ring
   pixels). On phones the HOLD pad finally arrives with a lesson that says what
-  it is for. Remaining here: the pad label itself is still the static `HOLD`
-  verb (VirtualControls is shared); the canvas carries the teaching.
+  it is for. **CLOSED by #12080**: the pad label itself — the B face now wears
+  the situation's verb through the #8296 pad-verb store (`PIN` at the holder's
+  vent moment, the registry `HOLD` everywhere else), and the holder is THIS
+  browser's seat (seat 0 solo/local, `mySeat` online — a guest's pad says PIN
+  at a seat-1 vent too). Faces fall back to the registry on unmount.
 - **CLOSED by #2357**: the boom now breaks the BODY — chunk-of-bomb shrapnel
   physics. 4 steel-plate chunks (plate colour + highlight lip + the chassis
   rivet motif, 16-38 px — clearly heavier than the 2-5 px spark dots) spawn
@@ -400,9 +403,16 @@ restore → 201/201.
   step name, the TARGET colour word, the coach lines, the seat chips and the
   SYNC WINDOW label are unreadable; only the fuse LCD and the strike banner
   carry a phone player's eye. A player on a phone is playing by squinting at
-  the clock. **Stage, not a one-liner:** the phone layout (a portrait plate
-  arrangement, or a readable HUD band in the dead space) is a multi-session
-  art pass — the fix must keep the one-shared-machine-face look page true.
+  the clock. **Stage, not a one-liner** — but the first slice landed
+  (#12080): THE RELAY BAND. The dead space under the letterboxed face now
+  carries a portrait-only cabinet-hardware strip (RelayStrip — brushed grain,
+  corner rivets, the case's own palette) that relays the five unreadable facts
+  at phone sizes: step name + verb, the TARGET colour word with its wire-tint
+  chip, the SYNC WINDOW label + value, the seat chips with chipInk's debt ink,
+  and the first-vent coach card. Pointer-transparent (#1673 law), play screen
+  only, and the face stays 640x360 byte-for-byte — the one-shared-machine-face
+  look page holds. **Still staged:** the vent teach panel at phone size and
+  any further portrait art pass.
 - **FIXED same session (#12033): the phone crew screen was dishonest for
   touch.** The CO-OP tile was not a touch target — tapping it (or anywhere on
   the select screen) silently launched SOLO with `players: 1` and no
