@@ -110,6 +110,19 @@ function paintTerrain(ctx, gs) {
                 ctx.closePath()
                 ctx.fillStyle = seen ? shade(top, a1 === 90 ? -34 : -18) : shade(FOG_LAND, -2)
                 ctx.fill()
+                // #11991 gap 2: the wall's contact shadow — light from above
+                // cannot reach the junction where the wall meets the lower
+                // ground, so the foot sinks toward the void. The gradient runs
+                // the wall's own height (top edge → foot), darkest exactly at
+                // the seam with the lower plate, so a raised cap reads as
+                // RAISED at a glance instead of waiting for the ledger.
+                if (seen) {
+                    const wg = ctx.createLinearGradient(0, Math.min(y1, y2), 0, Math.max(y1, y2) + h)
+                    wg.addColorStop(0, 'rgba(4,6,14,0)')
+                    wg.addColorStop(1, 'rgba(4,6,14,0.5)')
+                    ctx.fillStyle = wg
+                    ctx.fill()
+                }
             }
 
             // plate top
@@ -126,18 +139,23 @@ function paintTerrain(ctx, gs) {
             // observed plate carries a lit upper rim and a shadowed lower rim.
             // The lattice itself becomes the signature, and elevation reads:
             // each raised cap outlines itself against the wall below it.
+            // #11991 gap 2: the rim contrast widens per elevation step — a
+            // cap at elev 3 wears a brighter crest and a deeper shadow bed
+            // than one at elev 1, so the height ladder is legible at play
+            // scale, not just in the strike ledger ("high ground buys the
+            // strike" reads before the player opens a number).
             if (seen) {
                 const [ux, uy] = vAt(cx, cy, 210)
                 const [vx, vy] = vAt(cx, cy, 270)
                 const [wx, wy] = vAt(cx, cy, 330)
-                ctx.strokeStyle = shade(top, 44)
+                ctx.strokeStyle = shade(top, 44 + t.elev * 9)
                 ctx.beginPath()
                 ctx.moveTo(ux, uy); ctx.lineTo(vx, vy); ctx.lineTo(wx, wy)
                 ctx.stroke()
                 const [lx, ly] = vAt(cx, cy, 30)
                 const [mx, my] = vAt(cx, cy, 90)
                 const [nx, ny] = vAt(cx, cy, 150)
-                ctx.strokeStyle = shade(top, -36)
+                ctx.strokeStyle = shade(top, -(36 + t.elev * 9))
                 ctx.beginPath()
                 ctx.moveTo(lx, ly); ctx.lineTo(mx, my); ctx.lineTo(nx, ny)
                 ctx.stroke()
