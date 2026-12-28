@@ -1,4 +1,4 @@
-// INKLET — the portrait-furniture audit (#12224). Needs `npm run dev`.
+// INKLET — the phone-furniture audit (#12224 portrait, #12260 landscape). Needs `npm run dev`.
 //
 //   npm run inkletportraitcheck
 //
@@ -19,10 +19,23 @@
 //     the RESET slip is a live pointer target at legible type;
 //   - the RESET slip re-inks the page (ink back to budget, hint returns);
 //   - zero page errors.
-//  DESKTOP leg (1280×720): no strips, no slip — the canvas HUD is untouched.
+//  LANDSCAPE PHONE leg (844×390, touch, #12260):
+//   - the stage fits the viewport: the width-only cap used to push a 528px
+//     8/5 canvas past a 390px screen and crop the WHOLE canvas HUD (hint
+//     above, ink meter + legend below the fold);
+//   - (pointer: coarse) really matches under touch emulation, and the canvas
+//     legend reads the pad's verbs (UNDO · RESET · GO), not keys a phone has
+//     none of;
+//   - the pointer pad grows a RESET face beside the actzone (the full pad's
+//     □ slot is the other home for RESET; VirtualControls suppresses the face
+//     where the diamond renders), and tapping it re-inks the page;
+//  DESKTOP leg (1280×720): no strips, no slip — the canvas HUD is untouched,
+//     and the legend keeps its key letters on a fine pointer.
 //
 // Prove-it-can-fail: comment out the `compact &&` gate in the JSX (or the
-// drawHud handover) and the phone leg goes red on the missing strips.
+// drawHud handover) and the phone leg goes red on the missing strips; drop
+// the height cap from the stage width and the landscape leg goes red on the
+// cropped canvas; drop thirdAction and the landscape leg loses its face.
 
 import { launchChrome } from './lib/chromeboot.mjs'
 
@@ -104,6 +117,44 @@ ok(inkOf(c.ink) === inkOf(a.ink), `RESET re-inks the page (${b.ink} → ${c.ink}
 ok(c.hint.length > 8, 'RESET brings the hint line back')
 await page.close()
 
+// ------------------------------------------------------ landscape phone leg --
+const lp = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true })
+lp.on('pageerror', (e) => errors.push(e.message))
+await lp.goto(url, { waitUntil: 'load' })
+await lp.waitForFunction(() => !!window.__game, null, { timeout: 15000 }).catch(() => {})
+await lp.waitForTimeout(900)
+ok(await lp.evaluate(() => matchMedia('(pointer: coarse)').matches === true), 'the landscape phone emulates a coarse pointer')
+await lp.touchscreen.tap(422, 195) // tap-to-start lands in play
+await lp.waitForTimeout(900)
+const lg = await lp.evaluate(() => {
+    const b = document.querySelector('canvas[data-inklet-stage]').getBoundingClientRect()
+    const c = document.querySelector('[data-vc="c"][data-key="KeyR"]')
+    const cr = c ? c.getBoundingClientRect() : null
+    return {
+        cw: Math.round(b.width), ch: Math.round(b.height), cy: Math.round(b.y),
+        legend: window.__inkletTest ? window.__inkletTest.legend() : null,
+        c: cr ? { x: cr.x, y: cr.y, w: cr.width, h: cr.height } : null,
+        ink: window.__inkletTest ? window.__inkletTest.probe().ink : null,
+    }
+})
+ok(lg.ch <= 391 && lg.cy >= -1, `the stage fits a landscape phone (canvas ${lg.cw}×${lg.ch} at y=${lg.cy})`)
+ok(lg.legend === 'UNDO · RESET · GO', `the coarse legend reads pad verbs, not keys ("${lg.legend}")`)
+ok(lg.c !== null, 'the pointer pad grows a RESET face beside the actzone')
+// the face re-inks the page: a drawn stroke spends ink, the tap refunds it
+const lbox = await lp.evaluate(() => { const b = document.querySelector('canvas[data-inklet-stage]').getBoundingClientRect(); return { x: b.x, y: b.y, h: b.height } })
+await lp.mouse.move(lbox.x + 80, lbox.y + lbox.h * 0.55)
+await lp.mouse.down()
+for (let i = 1; i <= 8; i++) { await lp.mouse.move(lbox.x + 80 + i * 25, lbox.y + lbox.h * 0.55 - i * 4); await lp.waitForTimeout(16) }
+await lp.mouse.up()
+await lp.waitForTimeout(400)
+const inkSpent = await lp.evaluate(() => window.__inkletTest.probe().ink)
+ok(inkSpent < lg.ink, `a drawn stroke spends ink (${lg.ink} → ${inkSpent})`)
+await lp.touchscreen.tap(lg.c.x + lg.c.w / 2, lg.c.y + lg.c.h / 2)
+await lp.waitForTimeout(400)
+const inkReset = await lp.evaluate(() => window.__inkletTest.probe().ink)
+ok(inkReset === lg.ink, `the RESET face re-inks the page (${inkSpent} → ${inkReset})`)
+await lp.close()
+
 // --------------------------------------------------------------- desktop leg --
 const dp = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 })
 dp.on('pageerror', (e) => errors.push(e.message))
@@ -118,10 +169,12 @@ const desk = await dp.evaluate(() => {
         strips: document.querySelectorAll('[data-furniture]').length,
         reset: document.querySelectorAll('[data-furniture-reset]').length,
         centered: Math.abs(b.x - (innerWidth - b.width) / 2) <= 1,
+        legend: window.__inkletTest ? window.__inkletTest.legend() : null,
     }
 })
 ok(desk.strips === 0 && desk.reset === 0, 'desktop keeps the canvas HUD — no strips, no slip')
 ok(desk.centered, 'desktop stage stays centered in the viewport (the wrapper did not steal the root\'s centering)')
+ok(desk.legend === 'UNDO Z · RESET R · GO A', `desktop keeps the key legend on a fine pointer ("${desk.legend}")`)
 await dp.close()
 
 ok(errors.length === 0, `zero page errors (${errors.join(' | ') || 'none'})`)

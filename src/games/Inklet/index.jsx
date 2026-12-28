@@ -49,6 +49,15 @@ const levelSolves = () => { if (!cachedSolves) cachedSolves = LEVELS.map((l) => 
 // furniture strips in the reclaimed margin (the canvas HUD's 12–19px type
 // lands at ~5–8px on a 390px screen — unreadable), and drawHud hands over.
 const COMPACT_MQ = '(orientation: portrait) and (max-width: 640px)'
+// #12260: touch devices. The canvas legend named keys (Z/R/A) that a phone
+// has none of; under (pointer: coarse) it reads the pad's verbs instead.
+// Mirrored to a ref because drawHud runs inside the loop's closure.
+const COARSE_MQ = '(pointer: coarse)'
+// #12260: the pointer pad's RESET face. The full pad carries □ RESET
+// (the registry's pad: 2 slot); the DEFAULT pointer pad has no slot for it,
+// so the face fires the same KeyR the R key fires (edge-triggered doReset).
+// Module scope: a stable identity, so a re-render never rebuilds the pad.
+const RESET_ACTION = { label: 'RESET', code: 'KeyR' }
 
 const InkletGame = () => {
     const stageRef = useRef(null)
@@ -67,6 +76,18 @@ const InkletGame = () => {
         const on = (e) => setCompact(e.matches)
         mq.addEventListener('change', on)
         setCompact(mq.matches)
+        return () => mq.removeEventListener('change', on)
+    }, [])
+    const [coarse, setCoarse] = useState(() =>
+        typeof window !== 'undefined' && window.matchMedia?.(COARSE_MQ).matches === true)
+    const coarseRef = useRef(coarse)
+    useEffect(() => { coarseRef.current = coarse }, [coarse])
+    useEffect(() => {
+        if (typeof window === 'undefined' || !window.matchMedia) return undefined
+        const mq = window.matchMedia(COARSE_MQ)
+        const on = (e) => setCoarse(e.matches)
+        mq.addEventListener('change', on)
+        setCoarse(mq.matches)
         return () => mq.removeEventListener('change', on)
     }, [])
     // the furniture DOM nodes (written by the loop, change-cached) and the
@@ -658,7 +679,10 @@ const InkletGame = () => {
             ctx.restore()
             text(`INK ${Math.round(sim.ink)}`, mx + mw + 12, my, 15, inkFlash > 0 ? PALETTE.vermilion : PALETTE.ink)
             if (inkFlash > 0) inkFlash--
-            text('UNDO Z · RESET R · GO A', W - 16, H - 18, 12, PALETTE.graphite, 'right')
+            // #12260: the legend names what the device HAS. A coarse pointer
+            // has no Z/R/A — the pad's faces carry the verbs (and now a RESET
+            // face), so the line reads them; a fine pointer keeps the keys.
+            text(coarseRef.current ? 'UNDO · RESET · GO' : 'UNDO Z · RESET R · GO A', W - 16, H - 18, 12, PALETTE.graphite, 'right')
             if (toast > 0) { text(toastMsg, W / 2, H - 60, 16, PALETTE.vermilion, 'center', 4); toast-- }
         }
 
@@ -1181,6 +1205,10 @@ const InkletGame = () => {
                     sketchPlay: userPlay ? userPlay.from : null,
                 }),
                 gameTime: () => sim.tick / 60,
+                // #12260: the legend line drawHud is printing right now — the
+                // device-aware branch is a ref the canvas reads, so a check
+                // asks the hook instead of OCR-ing pixels
+                legend: () => (coarseRef.current ? 'UNDO · RESET · GO' : 'UNDO Z · RESET R · GO A'),
                 // the sketch mode's own door: a QA bot drives the editor
                 // through these, never through pixels (#9798)
                 sketch: {
@@ -1317,8 +1345,19 @@ const InkletGame = () => {
             <div className="relative w-full">
                 {/* mx-auto: the wrapper is a block child of the root flex, so the
                     capped stage needs its own centering (the root's items-center
-                    used to do it when the stage was the flex child itself) */}
-                <div ref={stageRef} className="relative mx-auto w-full max-w-[960px] aspect-[8/5] shadow-[0_0_44px_rgba(90,70,40,0.25)]" />
+                    used to do it when the stage was the flex child itself).
+                    #12260: height-capped too — the width-only cap let a landscape
+                    phone (844×390) push a 528px-tall 8/5 canvas past a 390px
+                    viewport and crop the WHOLE canvas HUD (hint above, ink meter
+                    and legend below). min(100%, 100dvh * 8/5) keeps the aspect
+                    (the pointer map is rect-ratio based, so a stretched box would
+                    mis-aim every stroke) and letterboxes the sides; where the old
+                    cap already fit, the min() picks the same width as before. */}
+                <div
+                    ref={stageRef}
+                    className="relative mx-auto aspect-[8/5] shadow-[0_0_44px_rgba(90,70,40,0.25)]"
+                    style={{ width: 'min(100%, calc(100dvh * 1.6))', maxWidth: '960px' }}
+                />
                 {compact && screen === 'play' && (
                     <>
                         {/* top strip: the page plate + stars, the ink meter, the toast */}
@@ -1351,7 +1390,11 @@ const InkletGame = () => {
                     </>
                 )}
             </div>
-            <VirtualControls visible={screen === 'play' && !paused} />
+            {/* #12260: the pointer pad's RESET face beside the actzone. On the
+                full pad the diamond branch wins and the □ slot (registry pad: 2)
+                already carries RESET — VirtualControls suppresses thirdAction
+                there, so no duplicate button. */}
+            <VirtualControls visible={screen === 'play' && !paused} thirdAction={RESET_ACTION} />
             {paused && <PauseOverlay game={entry} onResume={() => setPaused(false)} />}
         </div>
     )
