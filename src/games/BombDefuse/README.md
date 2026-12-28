@@ -396,8 +396,9 @@ restore → 201/201.
   thump, surge [100] one heavy thud, boom [120,60,200] the big decaying one,
   defused [30,40,30] the clean tick-out. The sound still tells the whole
   story; the buzz is the weight. Pinned by defusecheck source gates.
-- **STAGE — round 1 scout (#12033, slot c): the phone-portrait plate is a
-  223 px band and its words are 3-4 px.** At 390x844 the 640x360 face
+- **CLOSED by #12080 (gap-0 slices 1-3) — round 1 scout (#12033, slot c): the
+  phone-portrait plate was a 223 px band and its words were 3-4 px.** At
+  390x844 the 640x360 face
   letterboxes to a ~223 px strip with ~300 px of dead black above and below
   it, so everything the plate paints at 7-8 px lands at 3-4 screen px: the
   step name, the TARGET colour word, the coach lines, the seat chips and the
@@ -418,9 +419,21 @@ restore → 201/201.
   card (the panel is the superset lesson, #1812 item 1), with the face's own
   `· YOU` tag law (loop-stashed `hud.youSeat`, never a second seat law). The
   face is untouched; the phone leg of defusedrive (390x844 touch context)
-  walks the solver to the first vent and reads the rows out of the DOM.
-  **Still staged:** any further portrait art pass.
-- **FIXED same session (#12033): the phone crew screen was dishonest for
+  walks the solver to the first vent and reads the rows out of the DOM. The
+  third slice relayed the **result card**: the strip mounts on the over
+  screen too and answers `gs.done` — KABOOM / ALL BOMBS DEFUSED in the
+  card's inks, the reason line (`THE CLOCK WON ON BOMB n` / `CLEAN RUN · NO
+  STRIKES` / `RUN CLEARED · STRIKES n`), the win tally rolling on the face's
+  own clock (`E.tallyFrame` over `overAtRef`, landed rows in the face's
+  green), TOTAL, the record line (`TOP` / `NEW CABINET RECORD` from
+  `topRef`/`newRecRef` — never a second law) and the retry line steady (the
+  blink is the face's attention device, readability the relay's job). The
+  face is untouched in all three slices; defusedrive's phone legs walk a
+  forced boom to the KABOOM card and a solver win to the salad's landing and
+  read the rows out of the DOM. The entry screens' 7-8 px marquee and
+  crew-size rows stay as they are: the RotateHint card and the tap-to-start
+  law carry a phone player through them, and no play fact lives there.
+- **SHIPPED (#12033): the phone crew screen was dishonest for
   touch.** The CO-OP tile was not a touch target — tapping it (or anywhere on
   the select screen) silently launched SOLO with `players: 1` and no
   feedback — and the instruction rows taught `ARROWS PICK — SPACE STARTS`
@@ -431,7 +444,7 @@ restore → 201/201.
   `CO-OP IS A DESKTOP CREW — THIS RUNS SOLO +CPU` note + the dud) instead of
   launching the other crew. Desktop is untouched. Proof: defusecheck source
   pins + a phone leg (CO-OP tap stays on select, SOLO tap starts the run).
-- **FIXED same session (#12033): the solo first-vent panel taught keys for a
+- **SHIPPED (#12033): the solo first-vent panel taught keys for a
   crew that is not on the table.** `ventPanel` printed `P2 PINS THE BAR —
   RIGHT SIDE — G KEY · KEEP IT DOWN` in SOLO, where seat 2 is the CPU partner
   — a lesson in pressing a key nobody has. Solo rows now name the seats as
@@ -442,7 +455,7 @@ restore → 201/201.
   tag rides seat-name rows only. CO-OP keeps the seat+key law untouched.
   Proof: defusecheck solo-law gates (both holder sides, both seeds) + the
   parked-vent screenshot.
-- **FIXED same session (#12033): the win card praised a strike-eaten run as
+- **SHIPPED (#12033): the win card praised a strike-eaten run as
   CLEAN.** The sub-line was unconditionally `CLEAN RUN · STRIKES n` — a
   scouted run that ended `CLEAN RUN · STRIKES 12` with eight lit strike
   lamps contradicting it on the same frame. Now: zero strikes earns
