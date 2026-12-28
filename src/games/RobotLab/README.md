@@ -255,11 +255,17 @@ The drawer **refuses to close** when the crate sits on the rail track
    opens — trajectories stay bit-identical), it drives local Y back toward
    world up on a knock. Every hammer tier (±0.8 N·s) now recovers and settles
    home (measured err 0.004, yoke upright); gate 16 asserts both directions.
-4. Wrist-cam on phones: the JOINT TORQUE panel advertises `C=WRIST-CAM` and
+4. ~~Wrist-cam on phones: the JOINT TORQUE panel advertises `C=WRIST-CAM` and
    KeyC toggles the inset on desktop, but the inset defaults ON, a phone has
    no keyboard — no way to hide it — and neither the registry controls nor the
-   pause card lists C anywhere. Logged, not built (a phone toggle is a
-   pad-design task; the legend row itself is truthful on desktop).
+   pause card lists C anywhere.~~ **CLOSED by #12207**: the pad carries a CAM
+   face button on the code the game already hears (`thirdAction` → `KeyC`, the
+   CapsuleChain BOMB seam), so the inset has a way off on touch — and the
+   registry declares no diamond buttons (no pad-indexed 2/3), so the C slot
+   renders beside the actzone in BOTH stick and full layouts. The registry
+   controls now name the toggle (`C / CAM: …`), and the pause card reads them
+   (the game registers no `touchControls`), so the legend is truthful on both
+   surfaces. robokitcheck gate 21 pins both halves.
 5. Phone 390×844: the ASSEMBLY manifest strip (bottom, intentional #8817)
    sits under the pad — the LIFT/GRIP face circles cover its rows and the
    PAD·STICK chip covers its header line. Logged, not built (layout/chrome

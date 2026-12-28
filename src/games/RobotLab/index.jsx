@@ -1356,7 +1356,12 @@ export default function RobotLab() {
                     <WatchButton on={watching} />
                 </div>
             )}
-            <VirtualControls visible={phase === 'play' && !paused} secondAction={{ label: 'LIFT', code: 'ShiftLeft' }} />
+            {/* #12207 (README gap 4): the wrist-cam inset defaults ON and a phone
+                has no keyboard — the CAM face button rides the code the game
+                already hears (KeyC), so the inset has a way off on touch. The
+                pad has no registry diamond (no pad-indexed buttons), so the C
+                slot renders beside the actzone in BOTH stick and full layouts. */}
+            <VirtualControls visible={phase === 'play' && !paused} secondAction={{ label: 'LIFT', code: 'ShiftLeft' }} thirdAction={{ label: 'CAM', code: 'KeyC' }} />
         </div>
     )
 }
