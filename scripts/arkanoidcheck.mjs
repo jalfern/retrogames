@@ -582,7 +582,7 @@ if (process.argv.includes('--mutate')) {
         ['silver dies on the first hit', [{ from: 'br.hp--', to: 'br.hp -= 3' }]],
         ['paddle always bounces vertical', [{ from: 'const rel = clamp((b.x - gs.paddle.x) / (gs.paddle.w / 2), -1, 1)', to: 'const rel = 0 * clamp((b.x - gs.paddle.x) / (gs.paddle.w / 2), -1, 1)' }]],
         ['DOH never leaves phase 1', [{ from: 'bo.phase++', to: 'bo.phase += 0' }]],
-        ['capsules never drop', [{ from: 'gs.capsules.push({', to: 'if (false) gs.capsules.push({' }]],
+        ['capsules never drop', [{ from: 'gs.capsules.push({', to: 'if (false) gs.capsules.push({' }, { from: 'gs.capsules.push({ x: CFG.gridX0 + ((drop * 7) % COLS) * CFG.colW + CFG.colW / 2, y: CFG.ceilY + 4, kind })', to: 'if (false) gs.capsules.push({ x: CFG.gridX0 + ((drop * 7) % COLS) * CFG.colW + CFG.colW / 2, y: CFG.ceilY + 4, kind })' }, { from: "gs.events.push({ type: 'capsuleDrop', kind, scheduled: true })", to: "if (false) gs.events.push({ type: 'capsuleDrop', kind, scheduled: true })" }]],
         ['oneUp never pays', [{ from: 'if (gs.lives < CFG.maxLives) gs.lives++', to: 'if (false && gs.lives < CFG.maxLives) gs.lives++' }]],
         ['the handoff ends the game instead of seating P2 (#7877)', [{ from: 'if (gs.mode === 2 && gs.seat === 0) {', to: 'if (false) {' }]],
         ['lasers ignore the wall (#12042)', [{ from: 'if (!hitRect(l.x, l.y, 1.5, br.x, br.y, CFG.colW, CFG.rowH)) continue', to: 'if (true) continue' }]],
