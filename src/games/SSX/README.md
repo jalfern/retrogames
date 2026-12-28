@@ -3242,3 +3242,32 @@ bumping `CHUTE_CUE.ahead` to 15 flips the first gate to 0/10. Proof frames
 (two amber tips flanking the line 44 m out) and
 `docs/shots/ssx/chute-cue-entry.png` (the gates flanking the mouth at 4.5 m,
 outside the carved line).
+
+## The wide-scatter probe (#12189 item 4 — QA, 2026-12-28)
+
+The mini-critique saw broad soft spray grains litter the whole slope ~2 s
+after GO and after a DEV `place()` ground-snap, then vanish — "does a
+genuine GO burst fan this wide? If yes, cap the fan; if no, leave it."
+
+**Probe (lane gpu3090, 2026-12-28):** real-play captures through the window
+(attract → pick → race → GO, shots at +0.3/+1/+2/+4/+7 s race time) plus a
+`place(420, 16)` ground-snap leg, each frame with a spray-field readout from
+the new `__ssxTest.spray()` DEV hook (alive grain count, world box, grains
+within 3 m of the board).
+
+**Result: the spray field is EMPTY (`alive: 0`) through the whole window and
+the whole post-place run.** The one burst it caught was the crevasse crash
+fan at s≈497 — 18 grains in a 5×4 m box around the board, exactly the
+designed localized impact (#791 territory). There is no GO burst at all:
+the `go` event only plays audio (index.jsx), the count phase freezes the
+sim, and every putSpray site is localized. Verdict: **leave it** — the
+scatter is not the spray system. What the critique likely saw is the
+sun-gated snow-sparkle surface overlay (mask-gated per theme, sun factor
+from the live sun vector, `SPARKLE_PULSE` two-layer twinkle) lighting up in
+the sunlit flat bowl near the start — the same blobs are absent down-slope
+where the surface is in shade. The sparkle-overlay "fix" already tried
+under item 4's sibling probe was reverted; this probe says the base
+behaviour is correct surface art, not a bug to cap.
+
+`__ssxTest.spray()` stays as the standing proof hook: any future "is that
+spray?" question is one readout away.

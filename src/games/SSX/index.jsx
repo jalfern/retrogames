@@ -2810,6 +2810,33 @@ const SSXGame = () => {
                 // mount per seat, so a browser leg proves the split screen's
                 // right half carries the >90 km/h cue too (seat 2 had none).
                 streaks: () => streaks.map((st) => (st ? { op: +st.line.material.opacity.toFixed(3), n: st.data.length, cam: st.cam === camera ? 1 : 2, vis: st.line.visible } : null)),
+                // #12189 item-4 probe: live spray-field readout — alive grain
+                // count, its world-space box and how many grains sit within 3 m
+                // of the player's board, so a lane can prove whether a wide
+                // scatter on the slope is the spray system or other surface art
+                // without pixel guessing.
+                spray: () => {
+                    const p0 = g.riders[0]
+                    const pp = slopePos(g.course, p0.s, p0.x)
+                    let alive = 0, near = 0
+                    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
+                    for (let i = 0; i < spray.n; i++) {
+                        if (sprayLife[i] <= 0) continue
+                        alive++
+                        const x = spray.pos[i * 3], z = spray.pos[i * 3 + 2]
+                        if (x < x0) x0 = x
+                        if (x > x1) x1 = x
+                        if (z < z0) z0 = z
+                        if (z > z1) z1 = z
+                        const dx = x - pp.x, dz = z - pp.z
+                        if (dx * dx + dz * dz < 9) near++
+                    }
+                    return {
+                        alive, near,
+                        box: alive ? [Math.round(x0), Math.round(x1), Math.round(z0), Math.round(z1)] : null,
+                        rider: [Math.round(pp.x), Math.round(pp.z)],
+                    }
+                },
                 launch: (pw = 5.4) => {
                     const r = g.riders[0]
                     // run phase only: firing mid-countdown fought the intro cam
