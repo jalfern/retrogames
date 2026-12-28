@@ -181,7 +181,10 @@ export function createRobotSim(seed = 0, opts = {}) {
             // TRANSIT because the CARRIED payload needs fixture clearance;
             // the carry legs below keep that altitude.
             const GRAB_Y = 1.15
-            queue.push({ kind: 'go', x: b.position.x, y: GRAB_Y, z: b.position.z, tol: 0.03 }, { kind: 'lower', to: b.position.y + 0.09 }, { kind: 'grab', prop: b })
+            // #12059: the macro ends with a LIFT (see the 'lift' step) — the
+            // prop must clear the bench before the player's next tap, or the
+            // idle sag transient sheds the weld (~31t fuse, measured).
+            queue.push({ kind: 'go', x: b.position.x, y: GRAB_Y, z: b.position.z, tol: 0.03 }, { kind: 'lower', to: b.position.y + 0.09 }, { kind: 'grab', prop: b }, { kind: 'lift', to: b.position.y + 0.21 })
             return 'grab'
         }
         // #12059: carrying + a point = place, ahead of the drawer/door open
@@ -326,7 +329,21 @@ export function createRobotSim(seed = 0, opts = {}) {
                 arm.target.y = step.y
                 arm.target.z = step.z
                 queue.shift()
-            } else if (Math.abs(dy) >= gate && !step.forceXz) {
+            } else if (Math.abs(dy) >= gate && !step.forceXz && (!carry || step.t <= 88)) {
+                // #12059 (carry-lift window): the autopilot's lift phases are
+                // BUDGETED — L() times out at 88 ticks and ADVANCES even when
+                // hand > 1.25 never clears (payload sag) — and its drive
+                // phases are pure xz with no altitude recheck. A carry leg
+                // that keeps demanding altitude forever starves horizontal
+                // travel: the payload hand sags 0.07-0.10 below flyY at
+                // saturation, so |dy| >= gate never clears, the xz P-loop runs
+                // at ~10-30% duty, and every canIn leg pops on the 320 budget
+                // with the hand 0.12-0.44 off (measured seed 0: pops at
+                // t=321/642/963, can dropped at x=-0.44 — 5 cm outside the
+                // interior [-0.39, -0.13]; seeds 1-7/9-11 passed on
+                // short-travel luck only). After the 88-tick window the leg
+                // runs the autopilot's D() shape: target.y frozen at the cap,
+                // the servo keeps pulling the hand up while xz travels.
                 // Altitude tick: lift P-loop only (autopilot L() shape).
                 // #12059: cap the commanded target at step.y ± 0.05 — the
                 // P-loop integrates target ahead of the lagging hand, and a
@@ -344,10 +361,11 @@ export function createRobotSim(seed = 0, opts = {}) {
                 // forever). After 60 ticks with <5 mm of rise, latch into
                 // xz mode: the autopilot's own shape after crateIn — slide
                 // HORIZONTALLY at the current altitude, let lower() take the
-                // y demand (gravity assists descent). Carry legs keep the
-                // budget-pop path: sliding a hung payload sideways at low
-                // altitude sweeps it into rims (the autopilot never does
-                // that — its carry phases only run above the lift gate).
+                // y demand (gravity assists descent). Carry legs get the
+                // 88-tick lift window above instead of this escape: at
+                // saturation their xz demand is reachable (the stall here is
+                // an unreachable-y artifact), and sliding at the sagged
+                // altitude is what the autopilot's timed-out lifts do.
                 if (!carry) {
                     step.win = step.win || { t: step.t, y: gp[1] }
                     if (step.t - step.win.t >= 60) {
@@ -386,6 +404,27 @@ export function createRobotSim(seed = 0, opts = {}) {
                 // reference sinks the hand under the payload's weight: the
                 // welded crate drags into the bench, the grind monitor sheds
                 // the weld, the prop lands short (measured: seeds 0-5).
+                arm.holdHere()
+                queue.shift()
+            }
+        } else if (step.kind === 'lift') {
+            // #12059: lift-only ascent — the mirror of 'lower' (same drive
+            // shape; pops on the HAND reaching step.to from below, budget is
+            // the same wedge escape). The grab macro ends here so the welded
+            // prop clears the bench BEFORE the player's next tap: at the press
+            // depth the prop's bottom touches the bench, and the post-grab
+            // payload-sag transient (0.075 deep, converging — measured)
+            // presses it in; the solver holds it back, devS crosses SLIP_GRIND
+            // (0.02) at ~31 ticks and sheds the weld — a silent half-second
+            // fuse that drops the prop the moment the player pauses before
+            // tapping the place target. Clear of the bench the same transient
+            // moves through air (devS stays at noise: 0.008 vs 0.024 embedded,
+            // measured) and the weld holds indefinitely. holdHere on pop
+            // freezes the pose for the idle queue, same as 'lower'.
+            step.t = (step.t || 0) + 1
+            const gp = arm.graspPoint()
+            arm.drive({ b: true, y: clampv((gp[1] - step.to) * 8) })
+            if (gp[1] >= step.to - 0.01 || step.t > 160) {
                 arm.holdHere()
                 queue.shift()
             }
