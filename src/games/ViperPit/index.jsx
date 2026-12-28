@@ -1792,7 +1792,7 @@ const ViperPitGame = () => {
                 HEAVY — the rule that beats guard) nor chain light→heavy→
                 special, while the CPU throws at close range. HP/HK ride beside
                 the actzone on the glass pad and as □/△ on the full diamond. */}
-            <VirtualControls visible={screen === 'play' && !paused} secondAction={{ label: 'K', code: 'KeyZ' }} thirdAction={{ label: 'HP', code: 'KeyK' }} fourthAction={{ label: 'HK', code: 'KeyI' }} />
+            <VirtualControls visible={screen === 'play' && !paused} secondAction={{ label: 'KICK', code: 'KeyZ' }} thirdAction={{ label: 'HP', code: 'KeyK' }} fourthAction={{ label: 'HK', code: 'KeyI' }} />
             {/* #1637 b30 WATCH — seat 1 fights on its fighter's own ladder tier. */}
             {screen === 'play' && watching && <WatchToast className="absolute z-50" />}
             {screen === 'play' && !paused && !desync && (

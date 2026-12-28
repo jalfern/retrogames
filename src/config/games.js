@@ -1594,7 +1594,7 @@ export const GAMES = [
         // bar, wave bar and scarecrow pips, attract and play). The band is the
         // game's own; the shell footer steps aside (Frogger #3436 precedent).
         footer: 'none',
-        pad: { layout: 'dpad', buttons: [{ label: '✿', code: 'Space' }, { label: '↻', code: 'KeyB' }], analog: false, supports: ['dpad', 'pointer', 'full'], reason: 'pick a card then a tile — arrows move the planter, ✿ plants/digs, ↻ cycles the hand; tap the lawn directly on touch; pointer offered #3129 — the tap verb is complete, so the pad chrome can leave the lawn entirely · full pad offered #4323 sweep' , },
+        pad: { layout: 'dpad', aLabel: 'PLANT', buttons: [{ label: '↻', code: 'KeyB' }], analog: false, supports: ['dpad', 'pointer', 'full'], reason: 'pick a card then a tile — arrows move the planter, PLANT plants/digs, ↻ cycles the hand; tap the lawn directly on touch; pointer offered #3129 — the tap verb is complete, so the pad chrome can leave the lawn entirely · full pad offered #4323 sweep · aLabel owns the A face (#12067: faceLayout reads aLabel, buttons[0] is the B slot — parking ✿ there painted FIRE)' , },
         builtBy: 'forge',
         genre: 'sim',
         added: '2026-10-23',
@@ -1612,7 +1612,7 @@ export const GAMES = [
         // the canvas paints its own title/NEXT/VS/score bands, so the footer and
         // the corner pills must ghost like every other canvas-HUD route (#4715).
         topHud: true,
-        pad: { layout: 'dpad', buttons: [{ label: 'ROT', code: 'Space' }, { label: 'DROP', code: 'KeyB' }], analog: false, reason: 'orb pair placement — slide/rotate/soft-drop/hard-drop, no analog · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
+        pad: { layout: 'dpad', aLabel: 'ROTATE', buttons: [{ label: 'DROP', code: 'KeyB' }], analog: false, reason: 'orb pair placement — slide/rotate/soft-drop/hard-drop, no analog · full pad offered #4323 sweep · aLabel owns the A face (#12067: faceLayout reads aLabel, buttons[0] is the B slot — parking ROT there painted FIRE)' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         genre: 'puzzle',
         added: '2026-10-23',
@@ -1640,7 +1640,7 @@ export const GAMES = [
 
     {
         path: '/iron-ring',
-        pad: { layout: 'dpad', buttons: [{ label: 'P', code: 'Space' }, { label: 'K', code: 'KeyZ' }], analog: false, reason: 'six verbs down to two on glass: A punches, B kicks, and one direction + button throws a special · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
+        pad: { layout: 'dpad', aLabel: 'PUNCH', buttons: [{ label: 'KICK', code: 'KeyZ' }], analog: false, reason: 'six verbs down to two on glass: A punches, B kicks, and one direction + button throws a special · full pad offered #4323 sweep · aLabel owns the A face (#12067: faceLayout reads aLabel, buttons[0] is the B slot — parking P there painted FIRE; K becomes KICK, a verb not a letter)' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         genre: 'action',
         added: '2026-10-25',
@@ -1658,7 +1658,7 @@ export const GAMES = [
         // shell footer (y≈0.91-0.95H) are two bottom-centre texts — the footer
         // paints straight over them (Frogger #3436 / garden-guard #4258 precedent).
         footer: 'none',
-        pad: { layout: 'dpad', buttons: [{ label: 'P', code: 'Space' }, { label: 'K', code: 'KeyZ' }, { label: 'HP', code: 'KeyK', pad: 2 }, { label: 'HK', code: 'KeyI', pad: 3 }], analog: false, reason: 'glass fighter: A punches, B kicks, GUARD sits beside them; specials are one direction + button after the motion · HP/HK carry the throw and the heavy chain where the glass pad puts them (C/D beside the actzone) and the full diamond (□/△) — a phone fighter without its heavy cannot answer the CPU throw (#11804 scout) · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
+        pad: { layout: 'dpad', aLabel: 'PUNCH', buttons: [{ label: 'KICK', code: 'KeyZ' }, { label: 'HP', code: 'KeyK', pad: 2 }, { label: 'HK', code: 'KeyI', pad: 3 }], analog: false, reason: 'glass fighter: A punches, B kicks, GUARD sits beside them; specials are one direction + button after the motion · HP/HK carry the throw and the heavy chain where the glass pad puts them (C/D beside the actzone) and the full diamond (□/△) — a phone fighter without its heavy cannot answer the CPU throw (#11804 scout) · full pad offered #4323 sweep · aLabel owns the A face (#12067: faceLayout reads aLabel, buttons[0] is the B slot — parking P there painted FIRE; K becomes KICK, a verb not a letter)' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         genre: 'action',
         added: '2026-10-26',
@@ -1667,7 +1667,7 @@ export const GAMES = [
         label: 'VIPER PIT',
         theme: 'dark',
         description: "An original gritty one-on-one fighter in the spirit of the 1992 arcade shock that made fighting games dangerous — its own roster, its own pits, its own moves, none of its names: best of three, light and heavy punches and kicks, and the signature difference — a dedicated GUARD button (back-walking never blocks; GUARD+DOWN catches lows), uppercuts that LAUNCH their victim into a juggle window, and a FINISHING MOVE per fighter: full bar, down-back-down-forward + punch, and if it catches a wounded foe the round ends in style (stylized, never gory). Five original fighters — NYX the silent assassin, CINDER the firebreather, VESS the inverted acrobat, RIV the last word, KRAX sold by the kilo — each with their own launch-uppercut and named finisher, over a five-pit street ladder from easy to insane, in three dark arenas (back alley at 2 a.m., the foundry, the last train) with fog, hanging lamps, chain-link and silhouetted crowds. Runs on the shared fighting core (seed + pads = identical fights, hash-checked): 1P ladder on your phone (pad + P + K + HP + HK + GUARD), local 2P on one keyboard, or viper-pit?net=host versus a friend over room codes.",
-        controls: ['Arrows: move/jump · hold GUARD (O / the on-screen GUARD button) to block · GUARD+DOWN blocks lows', 'J / SPACE / A: light punch · K: heavy punch · U / B: light kick · I: heavy kick · phone: FIRE/K the lights, HP/HK the heavies beside them, GUARD blocks', 'DOWN-FORWARD + punch: special (at full bar the same motion SUPERS)', 'FORWARD-DOWN-UP + punch: UPPERCUT — they launch · close + forward + heavy: THROW', 'DOWN-BACK-DOWN-FORWARD + punch at a FULL BAR: your FINISHING MOVE — a wounded foe is ended in style', 'Chain: light into heavy into special = combo counter · 1 STREET LADDER · 2 LOCAL 2P (P2: WASD + F G V B, H guards) · keys 3-7 quick-pick', WATCH_HELP + ' — seat 1 fights the pit at its fighter\'s own ladder tier (1P mode)', '?: pause and read the rules · online: viper-pit?net=host / ?net=join&room=CODE'],
+        controls: ['Arrows: move/jump · hold GUARD (O / the on-screen GUARD button) to block · GUARD+DOWN blocks lows', 'J / SPACE / A: light punch · K: heavy punch · U / B: light kick · I: heavy kick · phone: PUNCH/KICK the lights, HP/HK the heavies beside them, GUARD blocks', 'DOWN-FORWARD + punch: special (at full bar the same motion SUPERS)', 'FORWARD-DOWN-UP + punch: UPPERCUT — they launch · close + forward + heavy: THROW', 'DOWN-BACK-DOWN-FORWARD + punch at a FULL BAR: your FINISHING MOVE — a wounded foe is ended in style', 'Chain: light into heavy into special = combo counter · 1 STREET LADDER · 2 LOCAL 2P (P2: WASD + F G V B, H guards) · keys 3-7 quick-pick', WATCH_HELP + ' — seat 1 fights the pit at its fighter\'s own ladder tier (1P mode)', '?: pause and read the rules · online: viper-pit?net=host / ?net=join&room=CODE'],
     },
     {
         path: '/britannia',
@@ -1695,7 +1695,7 @@ export const GAMES = [
         // the WATCH prompt (same class as adventure #4479 / garden-guard #4495),
         // so the game owns its bottom band and the chrome stays elsewhere.
         footer: 'none',
-        pad: { layout: 'dpad', buttons: [{ label: 'GRAB', code: 'Space' }, { label: 'DROP', code: 'KeyB' }], analog: false, reason: 'crane work: slide the gantry, dip the claw, feather with DOWN, release with GRAB or DROP · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
+        pad: { layout: 'dpad', aLabel: 'GRAB', buttons: [{ label: 'DROP', code: 'KeyB' }], analog: false, reason: 'crane work: slide the gantry, dip the claw, feather with DOWN, release with GRAB or DROP · full pad offered #4323 sweep · aLabel owns the A face (#12067: faceLayout reads aLabel, buttons[0] is the B slot — parking GRAB there painted FIRE)' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         genre: 'puzzle',
         added: '2026-10-28',
@@ -1725,7 +1725,7 @@ export const GAMES = [
     {
         path: '/robot-lab',
         showcase: 'ai',
-        pad: { layout: 'stick', buttons: [{ label: 'GRIP', code: 'Space' }, { label: 'LIFT', code: 'ShiftLeft' }], analog: true, reason: 'drive the gripper: stick reaches, GRIP grabs/latches, LIFT flips the stick to vertical · full pad offered #4323 sweep' , supports: ['stick', 'full']},
+        pad: { layout: 'stick', aLabel: 'GRAB', buttons: [{ label: 'LIFT', code: 'ShiftLeft' }], analog: true, reason: 'drive the gripper: stick reaches, GRAB grabs/latches, LIFT flips the stick to vertical · full pad offered #4323 sweep · aLabel owns the A face (#12067: faceLayout reads aLabel, buttons[0] is the B slot — parking GRIP there painted FIRE)' , supports: ['stick', 'full']},
         builtBy: 'forge',
         genre: 'sim',
         added: '2026-10-28',
@@ -1739,7 +1739,7 @@ export const GAMES = [
     },
     {
         path: '/floor-boss',
-        pad: { layout: 'dpad', buttons: [{ label: 'PICK', code: 'Space' }, { label: 'TOOL', code: 'KeyB' }], reason: 'cursor with the dpad, PICK clicks (dispatch/repair/nudge), TOOL cycles rack/hire · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
+        pad: { layout: 'dpad', aLabel: 'PICK', buttons: [{ label: 'TOOL', code: 'KeyB' }], reason: 'cursor with the dpad, PICK clicks (dispatch/repair/nudge), TOOL cycles rack/hire · full pad offered #4323 sweep · aLabel owns the A face (#12067: faceLayout reads aLabel, buttons[0] is the B slot — parking PICK there painted FIRE)' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         genre: 'sim',
         added: '2026-10-30',

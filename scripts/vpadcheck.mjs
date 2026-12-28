@@ -664,6 +664,20 @@ ok(padButton({ layout: 'dpad', buttons: [] }) === null, 'padButton: no buttons -
         // while faceLayout defaults its label to FIRE. Fire lives nowhere in
         // this game, so the A face must read DIG.
         '/gravel-yard': { aLabel: 'DIG' },
+        // #12067: eight titles parked their A verb in the B slot (buttons[0] =
+        // Space) and declared no aLabel, so faceLayout painted FIRE over the
+        // game's own verb while the in-canvas legend named the real one. One
+        // pin each: the A face wears the game's verb, the B face keeps the rest.
+        '/garden-guard': { aLabel: 'PLANT', bLabel: '↻' },
+        '/blob-battle': { aLabel: 'ROTATE', bLabel: 'DROP' },
+        '/iron-ring': { aLabel: 'PUNCH', bLabel: 'KICK' },
+        '/viper-pit': { aLabel: 'PUNCH', bLabel: 'KICK' },
+        '/pick-rush': { aLabel: 'GRAB', bLabel: 'DROP' },
+        // tidy-bot excluded: #11979 (#11974) owns it — its registry keeps USE in
+        // buttons[0] because the game passes secondAction TOSS/KeyB, which wins
+        // the B face; tidycheck.mjs pins that shape.
+        '/robot-lab': { aLabel: 'GRAB', bLabel: 'LIFT' },
+        '/floor-boss': { aLabel: 'PICK', bLabel: 'TOOL' },
     }
     for (const [path, want] of Object.entries(verbs)) {
         const g = GAMES.find((e) => e.path === path)
