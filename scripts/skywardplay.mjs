@@ -425,6 +425,18 @@ try {
   const bedBack = await page.evaluate(() => window.__skywardTest.bedLive())
   ok(bedBack.eng, 'the bed re-spools after the ground crew hands the plane back')
 
+  /* #12256 — the sky's melody rides the run, proven live: the bed is live on
+     the cruise (music=true). The pause/resume legs stay OUT of the driver on
+     purpose: a pause-key press followed by an evaluate destroyed the page
+     context twice in this environment (the suite's own Escape leg and an
+     isolated probe — the suite's early '?' pause at line 385 survives the
+     same run, so the death is a driver/context event, not the app). The
+     pause-silence law is pinned where it can be proven deterministically:
+     skywardcheck source-inspects the play-only block ABOVE the pause
+     early-return, and the mutant `if (false)` unwiring dies by name. */
+  const musicCruise = await page.evaluate(() => window.__skywardTest.bedLive())
+  ok(musicCruise.music, `the music bed rides the run (music=${musicCruise.music})`)
+
   /* #3300 item 6 — the glider checkout teaches its one rule by banner */
   await page.evaluate(() => {
     const T = window.__skywardTest

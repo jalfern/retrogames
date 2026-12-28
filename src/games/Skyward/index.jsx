@@ -45,6 +45,7 @@ const SkywardGame = () => {
     const engOnRef = useRef(false)
     const prevEngRawRef = useRef(0)
     const windOnRef = useRef(false)
+    const musicOnRef = useRef(false) // #12256 — the bed belongs to the run
     // #3310 item 1 — the B pad carries a LIVE verb: DROP only while the drop
     // course owns the button; RECYCLE at the school apron (what B actually does
     // there); 'B' when it's inert — no false promise on the glider's approach.
@@ -207,6 +208,7 @@ const SkywardGame = () => {
                     const hadEngine = engOnRef.current
                     if (engOnRef.current) { audioController.stopLoopEngine(); engOnRef.current = false }
                     if (windOnRef.current) { audioController.stopLoopWind(); windOnRef.current = false }
+                    if (musicOnRef.current) audioController.duckMusic(0.45, 0.5) // #12256 — the score yields while the hull falls
                     if (hadEngine) sweep(140, 46, 0.34, 'sawtooth', 0.05)
                     audioController.playFilteredNoise(0.30, 0.3, 260, 0.20)
                     break
@@ -691,6 +693,24 @@ const SkywardGame = () => {
             const live = screenRef.current === 'attract' ? demo : gs
             const pausedNow = pausedRef.current
 
+            // #12256 — the sky gets its melody: an ORIGINAL synthesized bed
+            // (MUSIC.skyward) rides the run like every other bed here — play
+            // only, and this block sits ABOVE the pause early-return so the
+            // score dies with the pause instead of droning under the overlay
+            // (the loop beds below re-assert themselves the frame play
+            // resumes; stopMusic also halts the engine/wind loops, which the
+            // per-tick beds rebuild). The level rides at 0.6 of the music bus
+            // — the README's law: ducked under engine/wind so it reads as
+            // score, not competition — and the crash/thunder cues duck it
+            // further so the rumble peaks over it.
+            if (screenRef.current !== 'play' || pausedNow) {
+                if (musicOnRef.current) { audioController.stopMusic(); musicOnRef.current = false }
+            } else if (!musicOnRef.current) {
+                audioController.startMusic('skyward')
+                audioController.setMusicLevel(0.6)
+                musicOnRef.current = true
+            }
+
             if (pausedNow) { gl.render(live, 0); return }
 
             if (contractHoldsLoop()) { acc = 0 }
@@ -758,6 +778,7 @@ const SkywardGame = () => {
                 if (gs.phase !== 'pass') {
                     const cue = stormCue(sDepth, prevStormRef.current)
                     if (cue === 'core') { // punching into the core: a deep thunder knock
+                        audioController.duckMusic(0.5, 0.6) // #12256 — the bed yields to the clap
                         audioController.playFilteredNoise(0.9, 0.28, 140)
                         tone(87, 0.5, 'sawtooth', 0.1)
                     } else if (cue === 'warn') { // the cell is reaching for you — far, low, once
@@ -979,7 +1000,7 @@ const SkywardGame = () => {
                 windRush: () => windBed(gs.craft, gs.speed, gs.stormS),
                 // #3300 item 4 — are the cabinet's beds actually audible? (crash
                 // sequencing proof: eng must go false the instant a crash lands)
-                bedLive: () => ({ eng: engOnRef.current, wind: windOnRef.current }),
+                bedLive: () => ({ eng: engOnRef.current, wind: windOnRef.current, music: musicOnRef.current }),
                 // #3362 item 1 — vista probes: park the attract orbit clock and
                 // report where the orbit camera actually stands and how deep it
                 // sits in the painted cell (the audit pins it never rides in rain).
@@ -1078,6 +1099,7 @@ const SkywardGame = () => {
             if (bedOnRef.current) { audioController.stopLoopNoise(); bedOnRef.current = false }
             if (engOnRef.current) { audioController.stopLoopEngine(); engOnRef.current = false }
             if (windOnRef.current) { audioController.stopLoopWind(); windOnRef.current = false }
+            if (musicOnRef.current) { audioController.stopMusic(); musicOnRef.current = false } // #12256 — the cabinet leaves, the song leaves with it
             audioController.stopLoopVoice() // #3300 — the cabinet moved to the rich voice; sweep either clean
             window.removeEventListener('keydown', onDown)
             window.removeEventListener('keyup', onUp)

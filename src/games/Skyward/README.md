@@ -73,10 +73,19 @@ node scripts/skywardplay.mjs       # headless Chrome: boot → play → events �
   camera points the way back, pulsing in the ring's own paint language.
   Renderer-only; with the ring on screen its gold pulse stays the one cue and
   the sim never sees the dart.
-- **The sky is silent between sounds (scout round 1).** Twenty-eight titles on
+- ~~**The sky is silent between sounds (scout round 1).** Twenty-eight titles on
   the shelf carry an original synthesized bed; this one has engine hum, wind
   rush, rain and banner chimes — and no music at all. Pilotwings-in-spirit
-  with no melody reads as a missing track, not as calm.
+  with no melody reads as a missing track, not as calm.~~ **CLOSED
+  by #12256** — the sky sings: `MUSIC.skyward` is an ORIGINAL F-major bed
+  (I–vi–IV–V at step 0.26 s — a calm quarter-note arc over a root+fifth bass
+  pedal, half the steps silent so the wind keeps the air). It belongs to the
+  run like every bed here: started on play, dead under the pause, over and
+  attract, and the music bus rides at 0.6 — ducked under engine/wind so it
+  reads as score, not competition, with the crash and thunder-core cues
+  ducking it further. Pinned in `skywardcheck` (grid, key, density,
+  progression, wiring) with two mutants that die by name; the ride is proven
+  live in `skywardplay`. See *Sky music* below.
 - ~~**MOVED by #3332:** … What remains of the old bullet: no online~~ **CLOSED
   by #3429** — the room is live: `?net=host` / `?net=join&room=CODE`, up to
   4 pilots on one seeded sky, 180 s on the bell, score wins (tie on fewer
@@ -215,6 +224,33 @@ node scripts/skywardplay.mjs       # headless Chrome: boot → play → events �
   below 480px speed/alt/score/chips live in the top corners and the hint
   floats mid-screen, clear of the pad band. `skywardplay` now audits the
   overlap matrix at 390px (pinned).
+
+## Sky music (#12256)
+- **The bed belongs to the run** — `MUSIC.skyward` in `AudioController` is an
+  ORIGINAL composed bed (the header law: original work, never a transcription):
+  F major, I–vi–IV–V (F–Dm–B♭–C), step 0.26 s — a slow eighth grid ≈ 115 BPM
+  quarter — with a quarter-note lead that soars (bar one climbs A4–C5–F5) then
+  settles phrase by phrase, and a root+fifth bass pedal a bar at a time. No
+  perc: this is score under a flight, not a race. The loop's last note (D5)
+  falls a fourth to the first (A4), so the repeat reads as a new phrase.
+- **The wiring law** — the cabinet's music block sits ABOVE the frame loop's
+  pause early-return: play-only, and the score dies with the pause instead of
+  droning under the overlay (the loop beds below re-assert themselves the
+  frame play resumes; `stopMusic` also halts the engine/wind loops, which the
+  per-tick beds rebuild — the #3300 liveness law). `setMusicLevel(0.6)` keeps
+  the bus under the motor per the README's fix direction, and the two moments
+  a player should hear alone — the crash and the thunder core — `duckMusic`
+  the bed so the rumble peaks over it. `playFanfare`'s law is untouched (it
+  already stops the bed); unmount takes the song with it.
+- **Proof** — `skywardcheck` pins the table in plain Node (grid length, F-major
+  key, half-air density, the bar-one rise, the I–vi–IV–V pedal, no perc) and
+  source-inspects the wiring (start/stop law, level, both duck cues, the
+  above-the-early-return ordering, unmount cleanup); two mutants die by name
+  (the off-key lead, the always-on bed). `skywardplay` proves the ride live
+  (`bedLive().music` on the cruise); the pause-silence law is pinned by the
+  source inspection + mutant, not by a driver key press — a pause-key press
+  followed by an evaluate destroyed the page context twice in the harness
+  environment (the suite's own early `?` pause survives the same run).
 
 ## Second strip (#3302)
 - **Runway landings, zone-scored** — Pilotwings' landing test in our keys: the
