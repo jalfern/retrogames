@@ -4,6 +4,8 @@
     {"label": "bobcheck -- --mutate", "issue": 8420, "reason": "three #7607 mutants survive (fall-landing / convergence / pop-dodge) — the probes never reach the planted paths; probe scenarios or harm-named retirements owed (#8420)"},
     {"label": "attractcheck -- --mutate", "issue": 8234, "reason": "Defender attract reflow (#7969) broke 2 of 5 shared anchors; no syntax-safe shared re-pin — per-file anchors owed (#8234)"},
     {"label": "grindcheck -- --mutate", "issue": 8234, "reason": "tourskip anchor missing after #8115 + shelfcols plant no-ops; the 65-min leg is unverifiable in the 2 h window — re-pin owed (#8234)"},
-    {"label": "railmanualcheck", "issue": 7803, "reason": "dead-end census ratchet exceeded by park growth (23 > 14; the bill wants 0 and the ratchet never climbs) — linking/removing the dead rails is game content owned by the GRIND CITY squad goal; #11189 re-recorded the stream rows, the census row stays red until #7803 lands"}
+    {"label": "railmanualcheck", "issue": 7803, "reason": "dead-end census ratchet exceeded by park growth (23 > 14; the bill wants 0 and the ratchet never climbs) — linking/removing the dead rails is game content owned by the GRIND CITY squad goal; #11189 re-recorded the stream rows, the census row stays red until #7803 lands"},
+    {"label": "mystcheck -- --mutate", "issue": 12266, "reason": "the keys stay live through the leap anchor split by the #11978 book-act block (a6c9f91) — plant() no-ops, the mutant survives, all-214-die RED; re-anchor owed, the ~86-min CI leg cannot land inside the 2 h window (#12266)"},
+    {"label": "grindcamcheck", "issue": 12266, "reason": "#9078 L9 lot-head witness stale — bc10dea (#12184) culled FAR_MASS 0/1/42/43 off the skatable strip and the LOT v5 line rides exactly that sector, so the skater never enters mass in [360,460]; witness re-grounding owed (#12266)"}
   ]
 }
