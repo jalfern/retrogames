@@ -80,12 +80,23 @@ const idleDeclinesQaPass = (t) => /QA\\s\*\[—–-\]/.test(t)
 // silently drops `import XGame from '../games/X'` mis-scores never-dry.
 const idleParsesDefaults = (t) => /\(\?:\\\{\[\^\}\]\*\\\}\|\\w\+\)\\s\+from/.test(t)
 // #11856: a disproof is a WHOLE-BULLET law — the filter chain must carry the
-// `disproven` and `do not re-file/claim` clauses. The CometDriftHD phone-legs
+// `disproven` and `do not re-file/claim/chase` clauses. The CometDriftHD phone-legs
 // bullet carried its do-not-claim record at char 2890 of a 4042-char bullet,
 // past every 400-char head window, and the picker fired `KICK COMET DRIFT HD 1`
-// on a doubly-owned gap.
+// on a doubly-owned gap. #11963: the measured verb extends to `chase` (both
+// CometDriftHD disproof records say "Do not re-chase the slab"), plus the
+// head-declaration law — a bullet LEADING with `CHASED AND RULED OUT` is a
+// disproof record, not a gap (same species as **BLOCKED**/**DISCLAIMER**).
 const idleDeclinesDisproof = (t) => t.includes('\\bdisproven\\b/i.test(g)')
-    && t.includes('\\bdo not re-(?:file|claim)\\b/i.test(g)')
+    && t.includes('\\bdo not re-(?:file|claim|chase)\\b/i.test(g)')
+    && t.includes('^\\*{0,2}CHASED AND RULED OUT\\b/i.test(g.trim())')
+// #11963: the scout-round CLOSURE record — `(#N, scout round N) — **CLOSED by
+// the scout's build**` is shipped history, not a gap. PickRush's gap 0 carried
+// this exact shape (#11943 CLOSED, `shipped` label) and the picker fired
+// `KICK PICK RUSH 0 weak` on it once the disproof records declined. The law is
+// the measured idiom: a scout-round parenthetical anchor followed by a BOLD
+// closure word; `**OPEN** (scout round N, #N)` records still score.
+const idleDeclinesScoutClosure = (t) => t.includes('\\(\\s*#\\d+[^)]*\\bscout round \\d+[^)]*\\)\\s*[—–-]\\s*\\*\\*(?:CLOSED|FIXED|SHIPPED)\\b/i.test(g)')
 // #11856: the stages take a jonIssues owners channel and merge it into owners —
 // a `waiting-jon` issue owns the gap its words name until Jon answers (the
 // safe direction of #3074: ownership may only grow).
@@ -954,6 +965,38 @@ ok(weakestStage({ games: [
     ok(!parseGaps(read('src/games/CometDriftHD/README.md')).some((g) => /phone legs render a broken frame/i.test(g)),
         '#11856: CometDriftHD\'s phone-legs bullet declines on the real README — the phantom `KICK COMET DRIFT HD 1` can never re-enter')
 }
+{
+    // #11963: the disproof-record IDIOM the scout playbook writes — a bullet
+    // that LEADS with `CHASED AND RULED OUT` is a record, not a gap. Measured
+    // 2026-12-27: CometDriftHD's Honest gaps carried exactly two such records
+    // and flagshipStage fired `KICK COMET DRIFT HD 1` on a spent shelf.
+    const slab = '- **CHASED AND RULED OUT (#11654, studio 2026-12-26 — scout round 26): the watch-seat "black slab".** '
+        + 'filler prose. '.repeat(40) + 'Do not re-chase the slab without new evidence.'
+    ok(parseGaps('## Honest gaps\n' + slab + '\n').length === 0,
+        '#11963: a CHASED AND RULED OUT record declines — the head declaration is the marker, the deep do-not-re-chase law is seen whole-bullet')
+    ok(parseGaps('## Honest gaps\n- **CHASED AND RULED OUT (slot b 2026-12-27 — scout round 28, SCOUT #11937): fresh player legs, found 0.** played as a player, refuted.\n').length === 0,
+        '#11963: the idiom declines without a deep record too — the declaration leads, the parenthetical is volatile wrapping (#11306)')
+    // The #11856 verb gap, pinned on its own: `chase` joins file|claim.
+    ok(parseGaps('## Honest gaps\n- **The slab theory.** ' + 'filler prose. '.repeat(40) + 'Do not re-chase without new evidence.\n').length === 0,
+        '#11963: do-not-re-CHASE deep in a bullet declines — the #11856 verb law extended, no head declaration needed')
+    ok(parseGaps('## Honest gaps\n- The crest law was chased and ruled out as a theory, but the scan itself is still owed.\n').length === 1,
+        '#11963 boundary: a mid-bullet "chased and ruled out" phrase WITHOUT the head declaration stays a gap — the declaration must LEAD')
+    ok(parseGaps('## Honest gaps\n- The chase camera\'s crest law scans only forward — lift behind the crest.\n').length === 1,
+        '#11963 boundary: the bare word "chase" never declines — the chase camera stays a gap')
+    const cdGaps = parseGaps(read('src/games/CometDriftHD/README.md'))
+    ok(cdGaps.every((g) => !/^\*{0,2}CHASED AND RULED OUT\b/i.test(g.trim()) && !/do not re-chase/i.test(g)),
+        '#11963: no disproof record survives parseGaps on the real CometDriftHD README — the phantom kick cannot re-enter (a real bullet added later still passes; another record fails)')
+    // The scout-round CLOSURE record — the same session measured a second
+    // phantom one step behind: PickRush's gap 0.
+    ok(parseGaps('## Honest gaps\n- The race was invisible mid-shift (#11943, scout round 1) — **CLOSED by the scout\'s build**: the marquee promises RACE THE FOREMAN, but the floor only ever showed the SHARED line total.\n').length === 0,
+        '#11963: a scout-round closure record declines — (#N, scout round N) — **CLOSED by …** is shipped history; the round label is wrapping, the bold CLOSED is the declaration')
+    ok(parseGaps('## Honest gaps\n- **OPEN** (scout round 1, #11943): the phone pad\'s A face reads FIRE — the game\'s own verb is GRAB.\n').length === 1,
+        '#11963 boundary: an OPEN scout-round record still scores — the declaration must be a CLOSURE word, the shape alone declines nothing')
+    const prGaps = parseGaps(read('src/games/PickRush/README.md'))
+    ok(prGaps.every((g) => !/\(\s*#\d+[^)]*\bscout round \d+[^)]*\)\s*[—–-]\s*\*\*(?:CLOSED|FIXED|SHIPPED)\b/i.test(g))
+        && prGaps.some((g) => /\*\*OPEN\*\*/.test(g)),
+        '#11963: on the real PickRush README the closure record is gone AND the honest OPEN gaps survive — the picker lands on real work (the first **OPEN** bullet, index 0 after the decline), not shipped history')
+}
 
 // ------------------------------------------------------ jonq pure fixtures ----
 // #8424: ask now carries a plain title and a one-sentence recommendation, so
@@ -1010,7 +1053,7 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
     const spec = {
         forge: [forgeMd, [rungPresent, rungAfterFlagship, stopOnFlagshipsGone, rungDemands]],
         kick: [kick, [kickWired]],
-        idleLib: [idleLib, [idleExports, idleDeclinesFrozen, idleDeclinesPhantom, idleDeclinesQaPass, idleParsesDefaults, idleDeclinesDisproof, idleTakesJonOwners]],
+        idleLib: [idleLib, [idleExports, idleDeclinesFrozen, idleDeclinesPhantom, idleDeclinesQaPass, idleParsesDefaults, idleDeclinesDisproof, idleDeclinesScoutClosure, idleTakesJonOwners]],
         warden: [warden, [wardenNeverAsks, wardenNeverDryRung]],
         jonqLib: [jonqLib, [jonqRefusesDry, jonqCapsTitle, flagIsRobotShaped]],
         jonqCli: [jonqCli, [cliChecksCap, sweepFlagsUnlabeled]],
@@ -1027,7 +1070,9 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['phantom-meta decline removed (#3981)', 'idleLib', (t) => t.replace("if (/idle-kick/i.test(q.title || '') || /\\bKICK\\s+[A-Z0-9]/.test(q.title || '')) return false", '')],
         ['QA work-item decline removed (#2910)', 'idleLib', (t) => t.replace(/if \(\/\^QA\\s\*\[—–-\][\s\S]*?return false/, '')],
         ['disproof whole-bullet clause removed (#11856)', 'idleLib', (t) => t.replace('\\bdisproven\\b/i.test(g)', '\\brefuted\\b/i.test(g)')],
-        ['do-not-re-claim clause removed (#11856)', 'idleLib', (t) => t.replace('\\bdo not re-(?:file|claim)\\b/i.test(g)', '\\bnevermatches\\b/i.test(g)')],
+        ['do-not-re-claim clause removed (#11856)', 'idleLib', (t) => t.replace('\\bdo not re-(?:file|claim|chase)\\b/i.test(g)', '\\bnevermatches\\b/i.test(g)')],
+        ['head-declaration decline removed (#11963)', 'idleLib', (t) => t.replace('^\\*{0,2}CHASED AND RULED OUT\\b/i.test(g.trim())', '^nevermatches\\b/i.test(g.trim())')],
+        ['scout-round closure decline removed (#11963)', 'idleLib', (t) => t.replace('\\(\\s*#\\d+[^)]*\\bscout round \\d+[^)]*\\)\\s*[—–-]\\s*\\*\\*(?:CLOSED|FIXED|SHIPPED)\\b/i.test(g)', 'nevermatches.test(g)')],
         ['jon owners channel removed (#11856)', 'idleLib', (t) => t.replaceAll('qaIssues.concat(jonIssues)', 'qaIssues')],
         ['registry drops default imports (#3479)', 'idleLib', (t) => t.replace('(?:\\{[^}]*\\}|\\w+)', '(?:\\{[^}]*\\})')],
         ['warden files questions again', 'warden', (t) => t.replace('ACTIONS+=("questions:$N")', 'node "$REPO/scripts/jonq.mjs" ask --lane games --title t --question "queue empty, what next?" --option a --option b --default a; ACTIONS+=("questions:$N")')],

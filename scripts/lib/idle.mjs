@@ -374,6 +374,34 @@ export function parseGaps(md) {
         && !/no new (?:[\w-]+[ -]+){0,2}(?:gap|delta)/i.test(g)
         && !/\bfound:\s*0\s*\.?\s*\*{2}/i.test(g.slice(0, 400))
         && !/\*\*BLOCKED\*\*/.test(g) && !/\*\*DISCLAIMER\*\*/.test(g)
+        // #11963: the HEAD-DECLARATION idiom — a top-level bullet that LEADS
+        // with `CHASED AND RULED OUT` is a disproof record, not a gap: same
+        // species as **BLOCKED**/**DISCLAIMER** above, where the declaration IS
+        // the marker and the parenthetical (slot/issue refs) is volatile
+        // wrapping (#11306 — a bullet's wrapping is not its substance). The
+        // scout playbook writes this idiom, and its work is the scout round
+        // itself — already played and merged; re-chasing without new evidence
+        // is what the record exists to prevent. Evidence (2026-12-27):
+        // CometDriftHD's Honest gaps carried exactly two such records (studio
+        // round 26's black slab + slot b round 28's refuted phone legs), each
+        // with its `Do not re-chase` law at char ~1825 of ~1970 — past every
+        // 400-char head window — and flagshipStage fired `KICK COMET DRIFT HD
+        // 1` on a shelf whose honest list was spent. A mid-bullet "chased and
+        // ruled out" phrase WITHOUT the head declaration stays a gap.
+        && !/^\*{0,2}CHASED AND RULED OUT\b/i.test(g.trim())
+        // #11963: the scout-round CLOSURE record — the #7294/#9961 scout shape
+        // with a bold closure declaration: `(#N, scout round N) — **CLOSED by
+        // the scout's build**: …`. The round label + issue reference is the
+        // record's wrapping (#11306), the bold CLOSED is its declaration; the
+        // `CLOSED by #N` law above needs the agent to BE the number, and this
+        // agent is "the scout's build". Evidence (2026-12-27): PickRush's gap 0
+        // — this exact bullet, #11943 CLOSED with the `shipped` label — parsed
+        // as an open gap the moment the disproof records declined, and
+        // idle-kick answered `KICK PICK RUSH 0 weak` on shipped work. Swept
+        // repo-wide: exactly one bullet matches (the measured phantom), so the
+        // law declines nothing else. `**OPEN** (scout round N, #N)` records are
+        // NOT declined — the declaration must be a closure word.
+        && !/\(\s*#\d+[^)]*\bscout round \d+[^)]*\)\s*[—–-]\s*\*\*(?:CLOSED|FIXED|SHIPPED)\b/i.test(g)
         && !/Restored (in|by)( the)? #\d+/i.test(g)
         // #11394: struck means resolved even when the markup bold-wraps the
         // strike (`**~~title~~**` — the measured Dogfight receipt shape); the
@@ -389,7 +417,13 @@ export function parseGaps(md) {
         // bullet the record sits. claimsClosure (sweep-only) is untouched: the
         // sweep must still SEE disproven bullets to drain tolerated lists.
         && !/\bdisproven\b/i.test(g)
-        && !/\bdo not re-(?:file|claim)\b/i.test(g))
+        // #11963: the measured verb extends file|claim → file|claim|chase —
+        // both CometDriftHD disproof records say "Do not re-chase the slab
+        // without new evidence" (the scout playbook's verb), and the #11856
+        // position law (whole-bullet, past head windows) is exactly the law
+        // that must see it: the record sat at char ~1825, the same deep-record
+        // shape #11856 was filed for. The bare word "chase" never declines.
+        && !/\bdo not re-(?:file|claim|chase)\b/i.test(g))
 }
 
 // The #9710 sweep's claim law (gapclosurecheck consumes it here so the picker
