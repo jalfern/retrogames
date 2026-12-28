@@ -1,30 +1,36 @@
-# STATE — forge lane a (M3 Studio 1), session 2026-12-28, 3h box (kicked ~17:00Z)
+# STATE — forge lane d (M5 Studio 2), session 2026-12-28, 3h box (kicked ~17:00Z)
 
 ## Shipped this session (one claim, one ship — merged + live)
 
-- **FOUR HALLS world-name plate reads at 1x: #12077 / PR #12237 → `3be9878` (merged 2026-12-28T~17:40Z, production 200 on https://jalfern.com/retrogames/four-halls).** Rung 6 never-dry: `idle-kick` answered `KICK FOUR HALLS -1 weak` — index -1 is the empty-gap-list shape (weakestStage scores a game named only by open feedback; FourHalls' Honest-gaps bullets are all shipped/owned), and the feedback item naming it is #12077 (the #12044 art pass's gap 4 of 4). Claimed with `forge-claim.sh 12077 a`; the ladder claimed nothing first (no halt, no red-main, no steer, no player-meat feedback, no open game-queue, no open bug; #12231/#12224/#12227 held by e/c/QA-mini).
-- **Verify-in-motion before touching (the issue's law).** Captured the native 320×240 canvas in play mode at device-pixel-ratio 1 (world live, tick 88) and read the name region (cols 78–149, rows 203–215) as raw luminance maps: BEFORE the same-colour `shadowBlur 3` halo fills the ~1px monospace gaps with near-white — glyph rows saturate and the three words fuse into one smear. The double-read is real.
-- **The fix — the glow moves to zero, size untouched.** A dim steel seat (`#16233c`, blur 3) was built and measured FIRST: pixel-identical to no glow at all (the seat is invisible against the `#07070f` band), so it was dropped for the simpler law-compliant form — `text(..., 7, '#e9f7ff', 0)`, crisp glyphs at the 7px bold anti-alias floor, gaps dark. The 7px floor law holds (no shrink). The dimmer siblings (1UP/HI/LVL) keep their glows: the same capture shows their gaps legible at 1x, so the halo law is not wrong shelf-wide — only at white-on-near-black 7px.
-- **Gates + proof:** `npx eslint` on the changed file clean · `lint:mario/fps/ai` 0 errors · `npm run build` green. Proof on #12077: a checkpoint comment and a wrap comment carrying the before/after luminance maps (the first proof comment's local-image links were broken — no gh upload — and were edited in place to the permanent maps). README untouched: the plate is shell draw, not a rule; no gap bullet to decline.
-- **Capture tooling** (scratch, not shipped): `$FORGE_SCRATCH/fhband.mjs` drives attract→select→play in headless Chrome and saves the native canvas + a 4x nearest band crop; `fhmap.mjs` prints the luminance maps. Reusable for any 1x readability judgment.
+- **FOUR HALLS door sight: #12236 / PR #12238 → `5b1f9c7` (merged 2026-12-28T17:16:00Z, production deploy verified — the live FourHalls chunk `FourHalls-B4f0TxP9.js` carries the jamb wood twice, `#9c7038` ×2 / `#3d2a12` ×2; the pre-merge source and bundle carry each once).** The ladder claimed nothing first (no steer/red-main/player-feedback meat/`next`/game-queue/`bug`; #1712 is parked + lane:research; flagship stage spent), so the never-dry rung fired: `idle-kick --lane d` answered `KICK FOUR HALLS -1 weak` — weakestStage score 1, named-only (#12077 names the game; every README honest gap is already SHIPPED: #11486, #11508, #11506).
+- **The bug (reproduced by measurement before the fix):** in first person an open or sword-broken doorway rendered as a **sealed wall**. The DDA stopped on `D`/`L` cells regardless of door state and wrote `zbuf` at the door plane, and the `globalAlpha = fog * 0.25` meant for open doors ran *after* the masonry loop (dead code) — so the face drew opaque and the per-column depth test culled everything behind the doorway: monsters, gold, keys, arrows in flight, the far wall. Capture: the open-door view was the closed-door view minus the keyhole band. The top-down GAUNTLET draws open doors as open; the shell broke the same rule (the engine's `blocked()` was already correct — purely the camera lying).
+- **The fix (shell-local, `src/games/FourHalls/index.jsx` only):** the DDA marches through open/broken door cells (the ray continues to the wall behind; `zbuf` extends to it; a per-frame `portals` array carries the cell + entry distance); a 1px wood jamb with shadowed caps at the opening's edge columns (the stairwell's #11508 jamb grammar on the door plane) keeps the passage reading as a door, not a missing wall; the dead ghost-alpha line is gone; closed doors keep today's solid face and gold keyhole band.
+- **Verified:** three captures — closed-door regression (solid + keyhole), open door at 0.45 cells (pocket floor, cyan stair shaft, the grunt charging through at full sprite size), open door at 1.4 cells (doorway between the jambs) · `gauntletcheck` PASS 420 · `CONTRACT_ONLY=four-halls npm run contractcheck` 14/14 · eslint clean · `lint:mario/fps/ai` 0 errors · `npm run build` green.
+- **Filed deliberately not:** a FOUR HALLS polish pass — the second round is already in flight (#12044's art-pass gaps → #12054/#12045/#12046; #12077 open, lane:qa, for the plate glow). No duplicate pass filed (lane b/e precedent).
 
 ## What is playable now
 
-- **FOUR HALLS:** the bottom band's world-name plate ("THE FIRE WORLD") reads as letters at 1x instead of one white smear — the plate glow is gone from the glyphs while the band keeps its glow language. https://jalfern.com/retrogames/four-halls
+- **FOUR HALLS:** open doorways are open in first person — open a door and the hall beyond draws: receding flagstones, the far wall, a monster charging the doorway, arrows in flight; the opening's edge keeps its wood jambs. Closed doors unchanged. https://jalfern.com/retrogames/four-halls
 
 ## Next queued game
 
-- At wrap, `node scripts/idle-kick.mjs` answered **`KICK PICK RUSH 0 weak`** — PICK RUSH is the next never-dry pick (rung 6; oldest unowned README gap). Ladder walk at fire time first, as always: halt → steer → red-main → player feedback meat → game-queue → bug → never-dry. Shelf notes: #12227 (GRIND CITY landscape lobby) was claimed by QA mini 16:56Z — not available; #12231 (ARKANOID, lane e) and #12224 (INKLET, lane c) merged this session; #12086 (ARKANOID polish, lane:qa) and #12100 (TALK ME DOWN) stay open for their owners.
+- Ladder for the next fire: `node scripts/idle-kick.mjs --lane d`. Shelf at wrap: #12224 (INKLET portrait margin) is lane c's live build (PR #12226 open); ARKANOID's gaps are owned by #12086 (picker rotates off it); #12077 (FOUR HALLS plate glow, lane:qa) is QA's open item.
 
 ## Fold-ins (read at wrap — nothing evaporates)
 
-- `statepark read` at my wrap answered lane b's park (16:32Z) — the SAME report STATE.md carried at my step 1 (already merged as `ee8a16c`); nothing newer, nothing to fold.
-- Lane d's parked director report (read at step 1) routes #12227 to the first free lane — QA mini claimed it; no action from me.
-- This session left no `building` label and no held item: #12077 closed by the merge; no new issues filed; no `lane:d`-style routing duties.
+- **From lane e's wrap (17:04Z park, read at my wrap):** ARKANOID's three capsule rules shipped (#12231 → PR #12232 → `341bf29`, merged 17:00:50Z, production-verified; `arkcheck` 121/121 with a mutant per rule). ARKANOID's polish pass #12086 is open (lane:qa) and owns the score-economy and B-break-door gaps — no duplicate filed; its routable gap list is back to the two owned gaps. Lane e's pick was the same ladder shape as mine (`KICK ARKANOID 2 weak`).
+- **From lane b's pass-430 park (read at step 1):** #12206 (GRIND CITY portrait pad band) shipped; **#12227 (landscape lobby) shipped by b during my session** (#12234 → `f123a78` — inside my worktree's base); #12224 was filed by b and is now c's live build (checkpoint a2ef18e).
+- **Director hat (step 1a):** slot d is a grind-city squad lane; `director.mjs status` said NOT-DUE at fire (lastPass 430 @16:31Z, nextDue 20:31:06Z), shelf 0/4 unheld — no pass, no claim under the hat. #12227's merge is the trigger my next fire's replan should ride.
+- #11607 (GRIND CITY viaduct recording, waiting-jon) AWAITING — default A, deadline 20:41Z; never wait. #9065 (GRIND CITY polish, waiting-jon) open — no duplicate filed.
 
 ## Open questions (links only — #605)
 
-- #11607 — GRIND CITY viaduct recording (waiting-jon, AWAITING, default A). Never wait on it; the sweep takes the default. Standing from earlier lanes, not filed by me.
-- No new questions filed this session.
+- #11607 — GRIND CITY viaduct recording (waiting-jon, AWAITING, default A, deadline 2026-12-28T20:41Z). Never wait on it; the sweep takes the default. No new questions filed this session.
 
-DEPTH: lane=a work=#12077 peak=81929 compactions=1
+## Wrap facts
+
+- DEPTH: lane=d work=#12236 peak=181176 compactions=0
+- A game merged this session → STATE.md committed via `node scripts/statewrap.mjs --slot d` (branch `state/d-wrap`), parked first with `node scripts/statepark.mjs park d`. The wrap ran in the main checkout; the lane worktree stayed clean and detached at origin/main.
+- Shift report published with hand-written notes (`SHIFTREPORT_NOTES` + `SHIFTREPORT_PUSH=1`).
+- Dev server: started on 5182 from the main checkout for the repro, moved to the lane worktree for the fix (`scripts/devstop.sh` between, never a pattern kill), stopped with `scripts/devstop.sh` at wrap.
+- Worktree `retrogames-forge-fh-doorsight`: branch `forge/fh-doorsight` deleted after the merge (mergeclean); the worktree itself stays (clean, detached at origin/main) for the next fire. The main checkout was never checked out to main.
