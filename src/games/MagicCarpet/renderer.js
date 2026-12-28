@@ -297,7 +297,14 @@ void main(){
     vec3 upv = normalize(mix(uUp, uFwd, lean));
     vec3 world = aPos + uRight * (q.x - 0.5) * aSize.x + upv * (q.y - anchor) * aSize.y;
     vec3 rel = world - uCamPos;
-    vFog = aerialG(length(rel), aPos.y, uCamPos.y);
+    // #12013: the aerial law's airOf(camY) thinning switches the fog medium off
+    // exactly when a climb puts distant billboards against sky and cloud — the
+    // look page's fog ("the deeper medium the land dissolves into") must not
+    // thin away for the sprites that pop hardest out of it. A distance-only
+    // floor: far sprites dissolve at any camera altitude; near and mid range,
+    // where aerialG already exceeds the floor, nothing changes.
+    vFog = max(aerialG(length(rel), aPos.y, uCamPos.y),
+               smoothstep(${FOG_NEAR}.0, uFogD, length(rel)) * 0.88);
     vUv = vec2(aUv.x + q.x * aUv.z, aUv.y - (1.0 - q.y) * abs(aUv.w));
     vTint = aTint.rgb; vAlpha = aTint.a; vSeed = aSeed; vUp = q.y;
     gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
