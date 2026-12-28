@@ -425,6 +425,20 @@ try {
   const bedBack = await page.evaluate(() => window.__skywardTest.bedLive())
   ok(bedBack.eng, 'the bed re-spools after the ground crew hands the plane back')
 
+  /* #12256 — the sky's melody belongs to the run, proven live: the bed rides
+     the cruise, dies with the pause (its block sits ABOVE the pause
+     early-return), and returns with the resume. */
+  const musicCruise = await page.evaluate(() => window.__skywardTest.bedLive())
+  ok(musicCruise.music, `the music bed rides the run (music=${musicCruise.music})`)
+  await page.keyboard.press('Escape')
+  await simSleep(0.3)
+  const musicPaused = await page.evaluate(() => window.__skywardTest.bedLive())
+  ok(!musicPaused.music, 'the score dies with the pause (no drone under the overlay)')
+  await page.keyboard.press('Escape')
+  await simSleep(0.3)
+  const musicBack = await page.evaluate(() => window.__skywardTest.bedLive())
+  ok(musicBack.music, 'the bed returns with the resume')
+
   /* #3300 item 6 — the glider checkout teaches its one rule by banner */
   await page.evaluate(() => {
     const T = window.__skywardTest

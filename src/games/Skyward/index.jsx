@@ -1000,7 +1000,7 @@ const SkywardGame = () => {
                 windRush: () => windBed(gs.craft, gs.speed, gs.stormS),
                 // #3300 item 4 — are the cabinet's beds actually audible? (crash
                 // sequencing proof: eng must go false the instant a crash lands)
-                bedLive: () => ({ eng: engOnRef.current, wind: windOnRef.current }),
+                bedLive: () => ({ eng: engOnRef.current, wind: windOnRef.current, music: musicOnRef.current }),
                 // #3362 item 1 — vista probes: park the attract orbit clock and
                 // report where the orbit camera actually stands and how deep it
                 // sits in the painted cell (the audit pins it never rides in rain).
