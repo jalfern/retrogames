@@ -1825,9 +1825,12 @@ export const GAMES = [
     {
         path: '/rally-co-driver',
         showcase: 'coop',
-        // #4331: no registry pad — the only second action ('3'/KeyB) is guest-
-        // mode-only, written in the component; an app-level registry pad would
-        // paint a dead '3' in driver play, and a second pad would double-paint.
+        // #11980: the driver IS the thumb — #4331 dropped the WHOLE pad over
+        // the guest-only '3', which left a phone with no steer and no throttle
+        // at all (scout round 1: the stage was undrivable on phones). The
+        // registry pad carries the driver's verbs only; the guest '3'/KeyB
+        // stays in the component's secondAction, exactly where #4331 put it.
+        pad: { layout: 'stick', aLabel: 'HANDBRAKE', buttons: [], supports: ['stick', 'full'], reason: 'one thumb on the floating stick is the whole driver: up = throttle, the diagonals throttle AND steer together (the dpad tracks one pointer, so a cross could never hold throttle and a steer at once — #11980 scout), down = the foot brake, the A face the handbrake the legend names; the guest-only 3 is not here by #4331 · full pad offered #4323 sweep' },
         builtBy: 'forge',
         genre: 'racing',
         added: '2026-10-31',

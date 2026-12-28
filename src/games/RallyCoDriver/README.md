@@ -239,3 +239,35 @@ Weather is NOT seed-fixed: takes stamp `rules.weather` at seed-birth, and the
 adapter rebuilds from it (otto's rain rows read rain — verified wet by THE
 engine). `ADAPTERS['rally-co-driver']`; the rally adapter-bypass mutant goes
 RED in `plaicraft:datasetcheck`.
+
+## Honest gaps (scout round 1 — 2026-12-27, slot c, #11980)
+
+Played as a player: attract on desktop, an honest two-lap desktop run on real
+keys (splits 132.8 s + 130.8 s, over screen reached, zero page errors), the
+co-driver seat trial (C + QWE/ASD/Z calls land in the ledger), and phone
+390×844 + 844×390 with trusted CDP touch. Held against V-RALLY's talking
+co-driver and `docs/ART.md`. What a player would notice:
+
+- **OPEN — PHONE: the driver has no hands.** The registry declared no pad
+  (#4331 dropped the whole pad over the guest-only "3"), so on a phone the
+  only touch control is the default A face: no d-pad, no throttle, no steer —
+  the stage cannot be driven at all, portrait or landscape. (Top gap; the fix
+  in this round's PR: a registry `dpad` pad, the guest "3" staying in the
+  component where #4331 put it.)
+- **OPEN — the phone A face reads FIRE.** The game's own verb for A is the
+  handbrake ("SPACE / A-button: handbrake"); the default face labels it FIRE
+  under a flame icon — a verb this game never has. (Same pin ships in this
+  round's PR: `aLabel` + the #906 verbs pin.)
+- **OPEN — off-track is silent until the report.** Leave the ribbon at night
+  and the HUD says nothing: no OFF chip, no hint of which way the road lies;
+  the co-driver — who holds the pace-book truth — keeps calling the next
+  corner hundreds of units ahead while you are lost in the dark, steering by
+  faint studs. The stage report is the first place the off-track seconds
+  appear (a 158 s off-track run reads "OFF-TRACK 158s" only after it ends).
+- **OPEN — landscape collides the HUD with the chrome.** At 844×390 the canvas
+  goes full-bleed and the LAP/clock block draws under the PAUSE/PADS buttons:
+  mid-run the lap count and the stage clock are half-hidden behind chrome.
+- **OPEN — the first corner sits on the start line's heels.** On LAKE the
+  first note is load-bearing ~3 s after GO: no straight to feel the car's
+  grip before the co-driver's first call has to land. (Feel: the pace the
+  notes teach is the pace you crash at, learned all at once.)

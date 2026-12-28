@@ -814,6 +814,14 @@
       "#12043"
     ]
   },
+  "RallyCoDriver": {
+    "last": "2026-12-27T19:20:00.000Z",
+    "found": 5,
+    "note": "scout round 1 (#11980, slot c): played as a player — desktop attract + honest two-lap real-keys run (splits 132.8/130.8 s, over screen, 0 pageerrors), co-driver seat trial (C + QWE/ASD/Z calls grade in the ledger), phone 390x844 + 844x390 trusted CDP touch. found 5: the phone driver has NO pad at all (registry #4331 dropped the whole pad over the guest-only 3 — only the default FIRE A-face paints, stage undrivable); the A face reads FIRE not the game verb handbrake; off-track is silent in-run (no OFF chip, co-driver keeps calling corners while you are lost in the dark, report reveals off-seconds only after); landscape 844x390 draws the LAP/clock HUD under the PAUSE/PADS chrome; LAKE first corner load-bearing ~3 s after GO. Top two built this session (registry dpad pad + HANDBRAKE aLabel + #906 pin + vpadcheck entry swap).",
+    "issues": [
+      "#11980"
+    ]
+  },
   "RobotLab": {
     "last": "2026-12-28T02:12:00Z",
     "found": 5,
