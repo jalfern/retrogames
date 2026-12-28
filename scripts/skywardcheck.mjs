@@ -1593,6 +1593,39 @@ void runAuto
     r.info('room', `#3429 online: wire law, fold, podium, takeover, referee — pinned in plain Node (sim.js + net.js + lockstep.js, zero DOM)`)
 }
 
+// ---------------------------------------------------------------- sky music
+// #12256: the sky gets its melody — an ORIGINAL synthesized bed (MUSIC.skyward)
+// for the open-ocean flight, dispatched by index.jsx. All Node (no
+// AudioContext): the registry data is the spec, the wiring is source-inspected,
+// and an off-key or always-on mutant must go red.
+console.log('sky music (#12256 — original skyward bed):')
+{
+    const AC = await import('../src/utils/AudioController.js')
+    const { MUSIC } = AC
+    const M = MUSIC.skyward
+    r.check('MUSIC.skyward is registered (the sky has a track to start)', !!M)
+    const L = M ? M.lead.length : 0
+    r.check('lead/bass share one grid', L > 0 && L === M.bass.length, `${L} steps`)
+    r.check('the loop is a whole number of bars (4 bars @ 8 eighths = 32)', L % 16 === 0 && L === 32, `${L}`)
+    r.check('resting tempo is a calm glide (step 0.26s ≈ 115 BPM quarter)', M.step === 0.26, `step ${M.step}`)
+    const FMAJOR = new Set([5, 7, 9, 10, 0, 2, 4])
+    const notes = [...M.lead, ...M.bass].filter((n) => n > 0)
+    r.check('every note sits in F major (no out-of-key tones)', notes.every((n) => FMAJOR.has(n % 12)), notes.filter((n) => !FMAJOR.has(n % 12)).join(',') || 'none')
+    r.check('the lead carries the melody and stays airy (half the steps sound)', M.lead.some((n) => n > 0) && M.lead.filter((n) => n > 0).length === L / 2, `${M.lead.filter((n) => n > 0).length}/${L}`)
+    r.check('bar one soars (A4–C5–F5: the signature rise)', M.lead[0] === 69 && M.lead[2] === 72 && M.lead[4] === 77, `${M.lead[0]},${M.lead[2]},${M.lead[4]}`)
+    const roots = [0, 8, 16, 24].map((i) => M.bass[i] % 12)
+    r.check('the bass pedal walks I–vi–IV–V (F–Dm–B♭–C)', JSON.stringify(roots) === JSON.stringify([5, 2, 10, 0]), roots.join(','))
+    r.check('the bed is score, not a race: no perc lane', M.perc === undefined)
+    const src = readFileSync('src/games/Skyward/index.jsx', 'utf8')
+    r.check("index.jsx starts the bed on the run ('skyward' track)", src.includes("startMusic('skyward')"))
+    r.check('the bus rides at 0.6 — ducked under engine/wind (score, not competition)', src.includes('setMusicLevel(0.6)'))
+    r.check("the bed's law is play-only and pause-silent (the block ABOVE the early return)",
+        src.includes("screenRef.current !== 'play' || pausedNow")
+        && src.indexOf("screenRef.current !== 'play' || pausedNow") < src.indexOf('if (pausedNow) { gl.render(live, 0); return }'))
+    r.check('the crash and thunder-core cues duck the bed (the rumble peaks over it)', src.includes('duckMusic(0.45, 0.5)') && src.includes('duckMusic(0.5, 0.6)'))
+    r.check('unmount takes the song with it (no bed leaks past the cabinet)', src.includes('// #12256 — the cabinet leaves, the song leaves with it'))
+}
+
 if (process.argv.includes('--mutate')) {
     const MUTANTS = [
         ['the ring pass stops counting', SIMF, 'g.ringsPassed++', 'g.ringsPassed += 0'],
@@ -1618,6 +1651,8 @@ if (process.argv.includes('--mutate')) {
         ['the dim bearing aims at the cell home, not its place (#3272-3)', WORLDF, 'const q = stormPos(t)', 'const q = storm'],
         ['the sky deck sinks to the waterline (#3272-3)', WORLDF, 'const SKY_DECK_Y = 185', 'const SKY_DECK_Y = 2'],
         ['the plane engine goes silent (no bed, back to per-action beeps)', SIMF, 'raw = 0.004 + 0.030 * load', 'raw = 0 * load'],
+        ["the sky's melody leaves F major (the bed goes off-key)", 'src/utils/AudioController.js', '69, 0, 72, 0, 77, 0, 72, 0,', '68, 0, 72, 0, 77, 0, 72, 0,'],
+        ['the bed stops belonging to the run (it starts on attract and drones under the pause)', 'src/games/Skyward/index.jsx', "if (screenRef.current !== 'play' || pausedNow) {", 'if (false) {'],
         ['storm duels the engine instead of ducking it', SIMF, 'gain: +(raw * (1 - 0.5 * d)).toFixed(4),', 'gain: +(raw * (1 + 0.5 * d)).toFixed(4),'],
         ['the spool cue loses its hysteresis (chirping boarding)', SIMF, "if (b < 0.006 && a >= 0.012) return 'spool'", "if (a >= 0.012) return 'spool'"],
         ['the glider grows an engine (the bed sings on a motorless wing)', SIMF, 'raw = thrusting ? 0.026 : 0.014\n        freq = thrusting ? 128 : 92', 'raw = thrusting ? 0.026 : 0.014\n        freq = thrusting ? 128 : 92\n    } else {\n        raw = 0.020; freq = 110'],
