@@ -1305,7 +1305,14 @@ const PitfallGame = () => {
 
         const update = () => {
             if (pausedRef.current) return
-            if (gameOver) return
+            if (gameOver) {
+                // #12278 — the reel loops: a demo that dies out or times out
+                // restarts its attract instead of freezing on the game-over
+                // card. The card is a player's screen, not the shelf's — a
+                // frozen card behind the menu is a dead attract.
+                if (isAttractMode) restartRun()
+                return
+            }
 
             // #4964 — drain feedback runs every frame, death included: the
             // flash expires and the floating deductions rise and fade.
@@ -1377,39 +1384,73 @@ const PitfallGame = () => {
 
             // --- AI LOGIC (ATTRACT MODE) ---
             if (isAttractMode) {
-                // #4936 — the attract opens in the cavern: the shelf's first
-                // frame is the feature itself, gator backs rising and sinking
-                // under home, and the AI's first crossing is the cave crossing.
-                if (gameTime === 1 && currentScreen === 0 && !caverMode()) {
-                    player.x = CAVE_POOL.left - 60
-                    player.y = UNDERGROUND_Y
-                    player.vx = 0; player.vy = 0
-                    player.onGround = true; player.state = 'idle'
-                    player.vine = null; player.rideOn = null; player.onLadder = false
-                }
+                // #12278 — the reel opens where a run opens: screen 0, on the
+                // surface, clock burning. The old #4936 drop into the cavern at
+                // gameTime === 1 trapped the demo forever: the underground nav
+                // had no surfacing law and ArrowUp/Down were pinned false, so
+                // the wall-side walk ran border to border and the underground
+                // 3-screen hop wrapped 0 <-> 255-3 = 0 — a ~1.2s strobe between
+                // two scenes with the score frozen (measured: 24 screen flips
+                // in 8s, y pinned at 550 the whole time). The cavern stays a
+                // player's route (#4930); the reel earns it by falling in.
                 keys.ArrowRight = true
                 keys.ArrowLeft = false
                 keys.ArrowUp = false
                 keys.ArrowDown = false
                 keys.Space = false
 
-                const isUnderground = player.y >= UNDERGROUND_Y - 15
+                // #12278 — a climb counts as underground at every height: the
+                // surface branch pins ArrowRight, and the ladder's own step-off
+                // law (#7163, left/right while the grab holds) would throw the
+                // climber off at the first right. The old 15px gate expired
+                // mid-climb (y 550 -> 530) and the reel danced climb-off-climb-
+                // off around the foot; the climb now owns the nav to the top.
+                const isUnderground = player.y >= UNDERGROUND_Y - 15 ||
+                    (player.state === 'climb' && player.onLadder)
 
                 if (isUnderground) {
-                    // Underground: navigate in the direction not blocked by the wall
-                    // Wall on right = go left, wall on left = go right (3-screen shortcut)
-                    const goRight = undergroundWallSide === 'left'
-                    keys.ArrowRight = goRight
-                    keys.ArrowLeft = !goRight
+                    // #12278 — the reel learns the ROM's two-way ladder law
+                    // (#7163): underground, the wall ladder is the way back up.
+                    // Head for it, grab inside 15px, and hold Up through the
+                    // climb — the direction keys sleep while the climb owns
+                    // Harry, or the left/right hop-off law (#5194) drops him
+                    // back into the cave. Before this the demo had no
+                    // surfacing law at all (it walked borders forever); now a
+                    // fall through a hole ends at the ladder, the way a good
+                    // player's fall does. Ladder-less screens keep the wall-side
+                    // walk and the 3-screen shortcut.
+                    const ladder = activeObjects.find(o => o.type === 'ladder')
+                    const climbing = player.state === 'climb' && player.onLadder
+                    let forward
+                    if (climbing) {
+                        keys.ArrowUp = true
+                        keys.ArrowRight = false
+                        keys.ArrowLeft = false
+                        forward = 1
+                    } else if (ladder && player.y >= UNDERGROUND_Y - 20) {
+                        const dx = ladder.x - player.x
+                        forward = dx >= 0 ? 1 : -1
+                        keys.ArrowUp = Math.abs(dx) < 15
+                        keys.ArrowRight = !keys.ArrowUp && dx > 0
+                        keys.ArrowLeft = !keys.ArrowUp && dx < 0
+                    } else {
+                        // Underground: navigate in the direction not blocked by
+                        // the wall. Wall on right = go left, wall on left = go
+                        // right (3-screen shortcut).
+                        forward = undergroundWallSide === 'left' ? 1 : -1
+                        keys.ArrowRight = forward > 0
+                        keys.ArrowLeft = forward < 0
+                        keys.ArrowUp = false
+                    }
 
-                    // Jump over scorpions
+                    // Jump over scorpions ahead, on every underground branch
                     activeObjects.forEach(obj => {
                         if (obj.type === 'scorpion' && obj.underground) {
                             const dist = obj.x - player.x
-                            if (goRight && dist > 0 && dist < 80 && player.onGround) {
+                            if (forward > 0 && dist > 0 && dist < 80 && player.onGround) {
                                 keys.Space = true
                             }
-                            if (!goRight && dist < 0 && dist > -80 && player.onGround) {
+                            if (forward < 0 && dist < 0 && dist > -80 && player.onGround) {
                                 keys.Space = true
                             }
                         }

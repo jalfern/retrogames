@@ -521,3 +521,21 @@ And the cave (#7163), re-audited after the network retirement: a 255-screen
   luma ≥ 75 and ≥ 30 above the bare strata beside it (the old 0.35 dim
   measures 62 / +22 — prove-red by hand, the suite went 190/191 and died on
   exactly this gate).
+- ~~The attract reel was trapped: #4936 dropped the demo into the cavern at
+  gameTime === 1 and the underground nav had no surfacing law, so the shelf's
+  first frame strobed two scenes forever while the game's own hazards were
+  never shown.~~ CLOSED by #12278 (same session, the top gap): the reel
+  opens where a run opens — screen 0, on the surface, clock burning (#4964's
+  law applied to the shelf card) — and an underground episode now ends the
+  way a good player's does: the reel heads for the ROM's two-way wall ladder
+  (#7163), grabs inside 15px and holds Up through the climb with the
+  direction keys asleep (the surface branch's pinned ArrowRight met the
+  ladder's own step-off law mid-climb and threw the climber off at the
+  first right — a climb counts as underground at every height now), then
+  walks on. A demo that dies out or times out restarts its attract instead
+  of freezing on the game-over card (the card is a player's screen, not the
+  shelf's). The cavern stays a player's route (#4930); the reel earns it by
+  falling in. Measured before: 24 screen flips in 8s, y pinned at 550, the
+  score frozen at 2580 from t=0.8s, 0 deaths in 100s. pitfallcheck re-derived
+  the two premise checks and added the surfacing gate; 192/192, prove-red by
+  hand with the cavern drop re-planted.
