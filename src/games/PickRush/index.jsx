@@ -1653,8 +1653,29 @@ const PickRushGame = () => {
             }
             if (gs.players > 1) {
                 if (humanSeat2Ref.current) {
-                    ctx.fillStyle = ARM_SKIN[1]
-                    ctx.fillText(`LINE CHIEF: ${gs.arms[0].score || 0} — TRAINEE: ${gs.arms[1].score || 0}`, VIEW_W / 2, 168)
+                    // #12246 — the 2P over card gets the verdict treatment the
+                    // CPU card got in #12243: the banks read in their own seat
+                    // skins and the verdict the difference says rides the line
+                    // in headline ink — no arithmetic for the players.
+                    // Painter-only: cardRaceRead (visuals.js, pure) is the
+                    // source; sim, pads and every state hash are untouched
+                    // (#1142 law), and `PICK_MUT=race` reverts the line to its
+                    // bare shape at the same root as the CPU card's.
+                    const read = cardRaceRead(gs)
+                    ctx.font = 'bold 9px monospace'
+                    const segs = read ? [
+                        ['LINE CHIEF: ', '#8fa8c0'], [read.you, ARM_SKIN[0]],
+                        [' — TRAINEE: ', '#8fa8c0'], [read.rival, ARM_SKIN[1]],
+                        [' — ', '#5a6b7d'], [read.verdict2p, '#ffffff'],
+                    ] : [
+                        [`LINE CHIEF: ${gs.arms[0].score || 0} — TRAINEE: ${gs.arms[1].score || 0}`, ARM_SKIN[1]],
+                    ]
+                    let total = 0
+                    for (const [t] of segs) total += ctx.measureText(t).width
+                    let x = VIEW_W / 2 - total / 2
+                    ctx.textAlign = 'left'
+                    for (const [t, c] of segs) { ctx.fillStyle = c; ctx.fillText(t, x, 168); x += ctx.measureText(t).width }
+                    ctx.textAlign = 'center'
                 } else {
                     // #12243 — THE CARD'S RACE READ: the card named the rival's
                     // bank and the shared total but never the player's own — the

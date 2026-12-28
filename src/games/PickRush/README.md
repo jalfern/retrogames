@@ -543,3 +543,22 @@ The arcade pays clean rounds more (Tapper, 1983). PICK RUSH's law:
   the card's line band and counts both rail skins plus the verdict's white
   ink. The contract step rides `finish()` (the contract holds the loop — the
   #494 shape), and the sample waits for a real painted frame (#2136).
+
+## The 2P card's verdict (#12246 — the seat law's half of #12243)
+
+- **The gap.** #12243 gave the CPU over card its verdict and left the two-human
+  card as `LINE CHIEF: n — TRAINEE: m` — the players still did the arithmetic to
+  learn who won the race, the exact gap #12243 closed for the CPU seat.
+- **The fix (painter-only).** `cardRaceRead` grows one field — `verdict2p`,
+  the seat law's sign of the SAME lead: `LINE CHIEF TAKES IT` / `TRAINEE TAKES
+  IT` / `DEAD HEAT` (seat one is the LINE CHIEF, seat two the TRAINEE). The 2P
+  line now paints in the CPU card's segment idiom: labels slate, each bank in
+  its own rail skin, the verdict in white headline ink, all centred. No new
+  law, no new knob — `PICK_MUT=race` reverts the 2P line to its bare shape at
+  the same root. Sim, pads and every state hash untouched (#1142 law).
+- **Proven:** pickcheck §CARD — CARD-READ/LOSE/TIE now pin `verdict2p` on all
+  three read shapes. Chrome CARD-READ-2P: the DEV eye reads the seat-law
+  verdict re-derived INLINE from the banks (the label-law shape), and
+  CARD-PAINT-2P samples the line band for both rail skins plus the verdict's
+  white ink. The 2P leg rides the RACE-SEAT leg's live 2P-human game — a
+  contract reset would clear human seat two and paint the CPU card instead.

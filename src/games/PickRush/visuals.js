@@ -353,6 +353,11 @@ export function cardRaceRead(gs) {
         lead,
         verdict: lead > 0 ? 'you' : lead < 0 ? 'rival' : 'tie',
         text: lead > 0 ? 'YOU WIN THE RACE' : lead < 0 ? 'FOREMAN TAKES IT' : 'DEAD HEAT',
+        // #12246 — the 2P seat law: the human-vs-human card names its seats,
+        // not YOU/FOREMAN. Same pure sign of the same lead — seat one is the
+        // LINE CHIEF, seat two the TRAINEE — so the 2P over card gets the
+        // verdict treatment the CPU card got in #12243 with no new law.
+        verdict2p: lead > 0 ? 'LINE CHIEF TAKES IT' : lead < 0 ? 'TRAINEE TAKES IT' : 'DEAD HEAT',
     }
 }
 
