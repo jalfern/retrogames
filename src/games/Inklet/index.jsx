@@ -43,6 +43,13 @@ const saveShelf = (sh) => { try { localStorage.setItem(SHELF_KEY, JSON.stringify
 let cachedSolves = null
 const levelSolves = () => { if (!cachedSolves) cachedSolves = LEVELS.map((l) => solveLevel(l)); return cachedSolves }
 
+// #12224: portrait phones. The stage is width-capped at the 8/5 aspect, so an
+// upright phone letterboxes the diorama to a ~244px band in a sea of the
+// game's own cream root. Under this query the play screen grows two DOM
+// furniture strips in the reclaimed margin (the canvas HUD's 12–19px type
+// lands at ~5–8px on a 390px screen — unreadable), and drawHud hands over.
+const COMPACT_MQ = '(orientation: portrait) and (max-width: 640px)'
+
 const InkletGame = () => {
     const stageRef = useRef(null)
     const [screen, setScreen] = useState('attract')
@@ -50,6 +57,22 @@ const InkletGame = () => {
     const screenRef = useRef('attract')
     const pausedRef = useRef(false)
     const setMode = useCallback((m) => { screenRef.current = m; setScreen(m) }, [])
+    const [compact, setCompact] = useState(() =>
+        typeof window !== 'undefined' && window.matchMedia?.(COMPACT_MQ).matches === true)
+    const compactRef = useRef(compact)
+    useEffect(() => { compactRef.current = compact }, [compact])
+    useEffect(() => {
+        if (typeof window === 'undefined' || !window.matchMedia) return undefined
+        const mq = window.matchMedia(COMPACT_MQ)
+        const on = (e) => setCompact(e.matches)
+        mq.addEventListener('change', on)
+        setCompact(mq.matches)
+        return () => mq.removeEventListener('change', on)
+    }, [])
+    // the furniture DOM nodes (written by the loop, change-cached) and the
+    // loop's verbs the slips call — see writeFurniture / doReset
+    const furnRef = useRef({})
+    const actionsRef = useRef({})
 
     useEffect(() => {
         const wrap = stageRef.current
@@ -550,7 +573,57 @@ const InkletGame = () => {
             if (squash > 0) squash = Math.max(0, squash - 0.08)
         }
 
+        // ------------------------------------------------- portrait furniture ---- (#12224)
+        // The canvas HUD's twin for portrait phones: the same information,
+        // written into the DOM strips in the reclaimed margin at legible DOM
+        // sizes instead of 12–19px backing type. Change-cached (a 60 fps loop
+        // costs nothing when nothing moved) and node-identity aware: the
+        // strips unmount between screens, so a remounted node forces a rewrite
+        // even when the value matches the cache.
+        const fc = { plate: null, stars: null, ink: null, hint: null, toast: null, frac: -1, flash: null }
+        const fcReset = () => { fc.plate = null; fc.stars = null; fc.ink = null; fc.hint = null; fc.toast = null; fc.frac = -1; fc.flash = null }
+        furnRef.current.rekey = fcReset
+        const writeFurniture = () => {
+            if (toast > 0) toast--
+            if (inkFlash > 0) inkFlash--
+            const furn = furnRef.current
+            const lv = userPlay
+                ? { name: userPlay.entry ? userPlay.entry.sketch.name : 'FRESH SKETCH', hint: userPlay.level.hint, ink: userPlay.level.ink }
+                : LEVELS[li]
+            const plate = userPlay ? `${userPlay.from === 'editor' ? 'PLAYTEST' : 'SKETCH'} · ${lv.name}` : `${ROMAN[li]} · ${lv.name}`
+            if (furn.plate && fc.plate !== plate) { furn.plate.textContent = plate; fc.plate = plate }
+            const best = userPlay ? (userPlay.entry ? userPlay.entry.best : 0) : loadStars()[li]
+            const stars = best > 0 ? '★'.repeat(best) + '☆'.repeat(3 - best) : ''
+            if (furn.stars && fc.stars !== stars) { furn.stars.textContent = stars; fc.stars = stars }
+            const frac = Math.max(0, Math.min(1, sim.ink / lv.ink))
+            if (furn.meter && Math.abs(fc.frac - frac) > 0.004) {
+                furn.meter.style.width = `calc((100% - 4px) * ${frac.toFixed(3)})`
+                fc.frac = frac
+            }
+            const ink = `INK ${Math.round(sim.ink)}`
+            if (furn.ink && fc.ink !== ink) { furn.ink.textContent = ink; fc.ink = ink }
+            const flash = inkFlash > 0
+            if (fc.flash !== flash) {
+                fc.flash = flash
+                const col = flash ? PALETTE.vermilion : PALETTE.ink
+                if (furn.meterBox) furn.meterBox.style.borderColor = col
+                if (furn.meter) furn.meter.style.background = flash ? 'rgba(214,69,36,0.5)' : 'rgba(38,49,94,0.75)'
+                if (furn.ink) furn.ink.style.color = col
+            }
+            const hint = hintOn && screenRef.current === 'play' && !outcome ? lv.hint : ''
+            if (furn.hint && fc.hint !== hint) { furn.hint.textContent = hint; fc.hint = hint }
+            const t = toast > 0 ? toastMsg : ''
+            if (furn.toast && fc.toast !== t) {
+                furn.toast.textContent = t
+                furn.toast.style.display = t ? '' : 'none'
+                fc.toast = t
+            }
+        }
+
         const drawHud = () => {
+            // portrait phones wear the DOM strips instead — the canvas HUD's
+            // type is unreadable at the band's 0.406× scale (#12224)
+            if (compactRef.current) { writeFurniture(); return }
             // a playtest wears the sketch's own paper: name, hint, budget
             const lv = userPlay
                 ? { name: userPlay.entry ? userPlay.entry.sketch.name : 'FRESH SKETCH', hint: userPlay.level.hint, ink: userPlay.level.ink }
@@ -1032,6 +1105,8 @@ const InkletGame = () => {
             outcome = null; trail.length = 0; parts = []
             live.active = false; live.pts = []; hintOn = true
         }
+        // the portrait strip's RESET slip calls the same page re-ink as R (#12224)
+        actionsRef.current.reset = doReset
 
         const onKeyDown = (ev) => {
             // the sketchbook takes the keyboard first: ESC leaves it rather
@@ -1232,9 +1307,47 @@ const InkletGame = () => {
 
     const entry = GAMES.find((g) => g.label === 'INKLET')
 
+    // the strips anchor to the band (bottom-full / top-full of the stage
+    // wrapper), so they move with it on every viewport — no pixel math against
+    // the fixed pills above or the pad chip below (#12224)
+    const furnNode = (key) => (el) => { furnRef.current[key] = el; furnRef.current.rekey?.() }
+
     return (
         <div className="relative w-full h-full flex flex-col items-center justify-center bg-[#efe6cf] select-none">
-            <div ref={stageRef} className="relative w-full max-w-[960px] aspect-[8/5] shadow-[0_0_44px_rgba(90,70,40,0.25)]" />
+            <div className="relative w-full">
+                <div ref={stageRef} className="relative w-full max-w-[960px] aspect-[8/5] shadow-[0_0_44px_rgba(90,70,40,0.25)]" />
+                {compact && screen === 'play' && (
+                    <>
+                        {/* top strip: the page plate + stars, the ink meter, the toast */}
+                        <div data-furniture="top" className="pointer-events-none absolute inset-x-0 bottom-full z-10 mb-2 flex flex-col items-center gap-1 px-6 text-center" style={{ fontFamily: HAND }}>
+                            <div className="flex w-full max-w-[300px] items-baseline justify-between gap-3">
+                                <span ref={furnNode('plate')} className="text-[15px] font-bold tracking-wide" style={{ color: PALETTE.ink, transform: 'rotate(-0.5deg)' }} />
+                                <span ref={furnNode('stars')} className="text-[15px]" style={{ color: PALETTE.vermilion }} />
+                            </div>
+                            <div className="flex w-full max-w-[300px] items-center gap-2">
+                                <div ref={furnNode('meterBox')} className="relative h-[12px] flex-1 border-2" style={{ borderColor: PALETTE.ink, transform: 'rotate(0.4deg)' }}>
+                                    <div ref={furnNode('meter')} className="absolute bottom-[2px] left-[2px] top-[2px]" style={{ width: 'calc((100% - 4px) * 1)', background: 'rgba(38,49,94,0.75)' }} />
+                                </div>
+                                <span ref={furnNode('ink')} className="text-[12px] font-semibold" style={{ color: PALETTE.ink }} />
+                            </div>
+                            <span ref={furnNode('toast')} className="text-[13px] font-bold" style={{ color: PALETTE.vermilion, display: 'none' }} />
+                        </div>
+                        {/* bottom strip: the hint line and the pad's missing verb */}
+                        <div data-furniture="bottom" className="pointer-events-none absolute inset-x-0 top-full z-10 mt-2 flex flex-col items-center gap-2 px-6 text-center" style={{ fontFamily: HAND }}>
+                            <p ref={furnNode('hint')} className="max-w-[340px] text-[12.5px] leading-snug" style={{ color: PALETTE.graphite }} />
+                            <button
+                                type="button"
+                                data-furniture-reset="1"
+                                onClick={() => actionsRef.current.reset?.()}
+                                className="pointer-events-auto rounded-[6px] border-2 px-4 py-1 text-[13px] font-bold tracking-[0.18em] active:translate-y-[1px]"
+                                style={{ borderColor: PALETTE.ink, color: PALETTE.ink, background: '#faf6e8', transform: 'rotate(-0.8deg)' }}
+                            >
+                                RESET
+                            </button>
+                        </div>
+                    </>
+                )}
+            </div>
             <VirtualControls visible={screen === 'play' && !paused} />
             {paused && <PauseOverlay game={entry} onResume={() => setPaused(false)} />}
         </div>
