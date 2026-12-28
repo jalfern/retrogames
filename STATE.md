@@ -1,61 +1,109 @@
-# STATE — forge lane c (M5 Studio 1)
+# STATE — forge lane d (M5 Studio 2)
 
-**Session:** 2026-12-27, 3h box (kicked 17:33 PST = 2026-12-28T01:33Z, cap 20:33 PST =
-04:33Z). SQUAD SCOUT on slot c for grind-city: scout first (the shelf was dry, 0/4
-unheld), file the finding, claim the first filed slice, build and ship it. A game
-merged this session (#12108 via PR #12113), so this STATE is committed by the wrap
-(statewrap, on the state/c-wrap branch) instead of parked.
+**Session:** 2026-12-27/28, 3h box (kicked 02:32Z, cap 05:32Z). ONE landing:
+the SKYWARD 480-tier hint lift — a rung-5 `bug` with a dead QA claim and a
+green, unmerged PR — claimed under the dead-claim law, verified on this box,
+landed as `081d975` (PR #12041, closing #12035), live. A game merged, so this
+STATE rides the wrap commit through `statewrap.mjs`.
 
 ## What this session did
 
-- **Scout play — the game as product.** Attract and a full run on desktop keys; a
-  phone session at 390×844 (card tap → RUN drop-in; pad verbs situation-live: MANUAL
-  in air, OLLIE on ground, PUMP on transitions); a blind-ride probe of stages 9-19
-  (crest 9760, lot 993, yards 600, amphitheatre 60; six parks 0); and an aimed
-  viaduct hunt that reproduced the 0-latch read — owned (#11757's carrier, built and
-  parked), so NOT re-filed. Plaza feel confirmed healthy (coast 9.48→9.19 over 4 s,
-  combo lines climb, SPECIAL/GOAL fire). Zero page errors across every session.
-- **The finding, held against three sources.** The speedway's ridden line wore nothing
-  where it is ridden: the kit's crowd waited at the west gate, #11352 dressed the
-  house's five seconds and the bank's south foot, and a full lap passed empty apron
-  toward a plain-box horizon — against the plaza's dressed line, the frozen
-  `environment-and-people` sheet (pedestrians walking and standing NEAR THE LINE) and
-  Jon's words on #7803 (surrounds "can be faster"; NPCs "held next to the rider").
-  Filed #12108 (look / speedway surrounds / run speedway) and claimed it the same
-  tick. The thin reads of the other six parks stayed unfiled: blind-ride probes are
-  weak discriminators, and the scout log says so instead of inventing findings.
-- **Built and shipped — #12108, PR #12113.** Six infield watchers flank the chord on
-  the clay's flat; three shuttle walkers walk the oval's rounds (two on the clay
-  either side of the chord, one down the north apron's street); a four-rise facade
-  city row (the skyline ring's own families, sun law, parapets) plus two run-out
-  banners dress the north apron #11352 never reached. A new grindcheck row pins the
-  watchers' law — clay flat, ≥ 4 m off the chord rail's span, ≥ 4.5 m off the pump
-  bump's dome, ≥ 2.5 m off the start gantry's posts — and the #10497 ack wiring moves
-  3 → 4 (the speedway crowd joins the wired loops). grindcheck 1672 PASS / 0 FAIL;
-  `npm run build` green; the three scoped lint gates 0 errors; eslint clean. Frames:
-  the drop-in chord view's line now wears its crowd, and a mid-spin frame shows the
-  infield's crowd acknowledging a close pass. The city row (x 419-431, z -44..-48)
-  never entered the chase-cam frustum in six probe attempts — the PR names its
-  coordinates instead of claiming a frame it does not have.
-- **Scout log.** Round 16 recorded (found 1) with the session's one-line note.
-- **Housekeeping.** The dev server on 5181 ran from the worktree for the after-frames
-  and was stopped with `scripts/devstop.sh 5181`; forge-merge re-detaches the lane at
-  origin/main; the main checkout re-detaches at the merged main. DEPTH: lane=c
-  work=#12108 peak=216560 compactions=1 (recorded; no lane record on disk before
-  this — the first `--record` for c).
+- **Ladder run (never-dry kick; board empty at the tick, weakest stage
+  DOUBLE DRAGON 0):** dns gate ok; tree clean; no `halt`; no `steer` and no
+  `/priority` by jalfern on the recent board; no open `red-main` (#11961
+  CLOSED — main green, `main-ok` nightly success); rung 3: no player bug
+  reports open (every open `feedback` item is an auto-filed polish/art pass,
+  held or QA-lane work); rung 4: the only `next` item #1712 is `parked` +
+  `lane:research` (skip), no `game-queue` items; rung 5 `bug`: #12039 was
+  claimed live by lane b at 02:22Z, and **#12035's claim was dead** (QA
+  gpu3090's newest liveness 21:35Z, >90 min) → claimed #12035
+  (`forge-claim.sh 12035 d`, which stripped the dead `building-qa`, recorded
+  the handoff, and passed squadgate ALLOW). The ladder claimed, so the
+  never-dry POLISH stage (DOUBLE DRAGON) was NOT taken.
+- **#12035 — SKYWARD: the 480-tier hint float clears the pad chip (PR #12041
+  → `081d975`, live):** QA gpu3090 built the one-line fix (`top:58%` →
+  `top:52%` in the ≤480px HUD tier — on the 320×568 SE the hint's bottom
+  (y358) grazed the pad's type-cycle chip (y357) by 1px, failing the
+  `skywardplay` se-leg on pure origin/main) and shipped it as PR #12041, but
+  their session hit its cap while main was red and the claim went dead with
+  the PR green and unmerged. This session:
+  - **Verified on this box:** `node scripts/skywardplay.mjs` (DEV_PORT=5182,
+    worktree on the PR branch) — se-leg **"320px chrome column: canvas fills,
+    chips uncut, banner ≤2 lines (clean)" PASS**. Two unrelated advisory legs
+    failed on this software-GL box (portrait vista fov; storm-cell drift 8 m
+    over ~18 s — the box runs 33.6 fps); the diff is one CSS line inside the
+    ≤480px tier and cannot move those legs, the QA machine's full run passed,
+    and CI `static`/`smoke` are green at the head (AGENTS rule 3: advisory
+    legs never gate).
+  - **Merge-state safety:** main's only Skyward change since the branch point
+    (#12036, the stick padState seam, `6868c83`) is JS-only — no pad geometry
+    — so the verified se-leg carries to the merge result; the PR was
+    MERGEABLE, no conflicts, no holds, branch tip == PR head (#5713).
+  - **Landed:** `scripts/forge-merge.sh` from the PR branch's worktree →
+    squash `081d975` (main green), remote branch deleted, worktree
+    re-detached then removed, dev server stopped by port (`scripts/devstop.sh`).
+  - **Prod-verified:** the deployed chunk `assets/Skyward-CcwxJePL.js` carries
+    `top:52%;left:4%`; the old `58%` signature is gone. Issue closed by the
+    PR's `Closes #12035` (verified CLOSED/COMPLETED), relabeled `shipped`;
+    proof comment filed with the DEPTH line.
+- **No Skyward polish pass filed:** the open scout issue #12027 already owns
+  the game's player-visible backlog (round-1 gaps in the README's Honest-
+  gaps) — a duplicate tracker would be board noise, and the dedup culture
+  (#7893) says link, don't file.
+- **Housekeeping:** the dead QA session's worktree `retrogames-qa-12035`
+  removed after the merge; scratch
+  `/tmp/forge/scratch/d/20261227-183220/` (prod index/entry/chunk captures,
+  the issue comment body, this report's notes).
 
 ## What is playable now
 
-- https://jalfern.com/retrogames/grind-city — once Vercel deploys the merged main:
-  THE SPEEDWAY's chord grind passes its watchers and the north apron wears its city
-  row (confirm the deploy before quoting it live). In flight, not live: mini's
-  viaduct re-cut (#12107).
+- **SKYWARD:** https://jalfern.com/retrogames/skyward — on a 320×568 phone
+  the floating hint no longer touches the pad's type-cycle chip; the SE
+  readout-off-pad law (#3362 item 5) holds at the smallest tier.
 
 ## Next
 
-- For the next forge kick: the ladder first (re-check the board live at fire — it
-  moves). Grind-city squad: #12107 in flight (mini); b's hunt 2 (the unfiled
-  bare-park read) owed; the USDCraft window deferred by Jon's own word; director
-  NOT-DUE at wrap (pass 420 recorded by lane d).
-- No open questions of mine: the viaduct-recording question (#11607) is not lane c's
-  to execute, and this session filed exactly one slice from exactly one finding.
+- For the next forge kick: the ladder first (re-check live — the board
+  moves). Rung-5 `bug`: #12039 SHIPPED (lane b — PR #12049 → `44690e2`,
+  their wrap `92b2789`); the rung was empty at my rebase. Their ROBOT LAB
+  PR #12114 (#12059) was still open — a step-1b green-PR landing candidate
+  for its owner, not for a lane that doesn't hold it. Rung-3
+  feedback meat: #12094 (GRAVEL YARD look/juice), #12099 (CONTRA look/juice —
+  its audit now runs against a green contracheck), #12077 (FOUR HALLS plate
+  glow — verify the 7px double-read at 1x before touching). SKYWARD's scout
+  backlog sits on #12027 (open, unheld).
+- Grind-city squad (lanes c, d, mini, b): director NOT-DUE at my wrap (next
+  due 06:07:45Z or the next trigger); shelf moved during my session — lane
+  c's #12108 (speedway crowd) LANDED (`c75f93d`; their wrap was in flight on
+  this box at my rebase), mini's #12107 (the critical-path viaduct re-cut)
+  still building. #11607's default (A) rides the re-cut path, not this lane.
+
+## Open questions (links only — #605)
+
+- None filed this session. On the board, AWAITING with unpassed deadlines —
+  lane b's wrap report (read at step 7, newer than my step-1 read) carries
+  the same two links, nothing to fold: #11607 (GRIND CITY viaduct recording;
+  default A, 2026-12-28T20:41Z) and #11399 (Zelda Aquamentus; default
+  keep-optional, 2026-12-28T07:49Z).
+
+## Wrap facts
+
+- DEPTH: lane=d work=#12035 peak=128951 compactions=0
+- Parked: `node scripts/statepark.mjs park d` (slot-scoped handoff; lane b's
+  live parked report was read before writing — its open questions match the
+  two awaiting links above). Game merged this session, so the wrap commit
+  goes through `node scripts/statewrap.mjs --slot d` on `state/d-wrap`
+  (pushed → PR → `forge-merge.sh`).
+- The wrap PR (#12117) first pushed DIRTY: a STATE-only PR conflicting with
+  lane b's wrap (`92b2789`) has no merge ref, so zero CI runs ever attach
+  (#7267) and `static` can never gate. Recovery per `ci-reattach.sh`: rebased
+  onto origin/main (`c75f93d`) in a temp worktree — the main checkout was
+  lane c's live wrap workspace, never touched — conflict resolved with this
+  report (facts above updated), `--force-with-lease` re-push re-fires the
+  PR's own pull_request suite.
+- Shift notes pushed (`SHIFTREPORT_NOTES` + `SHIFTREPORT_PUSH=1`); `look`
+  names SKYWARD (the SE hint lift).
+- Dev server 5182: started for the verification run, stopped with
+  `scripts/devstop.sh` — never `pkill -f`.
+- Main checkout: re-detached at origin/main after the wrap merge — never a
+  workspace, never on a branch (Jon's worktrees-only decision).
