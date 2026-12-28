@@ -149,12 +149,16 @@ next ideas".
   playfield and steering the ball through it advances the stage with a 10,000
   bonus; catching B here simply skips the round with a salvage payout — no
   door, no aim, no bonus.
-- **The capsule supply runs dry by round 3** (scout, slot d round 2): every
-  capsule type ships exactly once across the whole game as a carved carrier
-  (the pinned zero-RNG law), where the cabinet rained repeatable capsules —
-  one at a time, 1,000 points each — through all 33 stages; after rounds 1–3
-  the powers never return, and D does not suppress drops while multiball is
-  live the way the original does.
+- **SHIPPED (#12175) — the capsule supply ran dry by round 3** (scout, slot d
+  round 2; never-dry rung, built on `forge/d-ark-12175`): the cabinet's rain
+  is back — every `capsEvery` sim ticks (4 s) a capsule drops with the lane
+  clear, cycling the whole table (LSDCB+E), so the powers return stage after
+  stage; one capsule in flight at a time, suppressed while multiball is up
+  (the original's D law), and silent during DOH — the boss stage carries no
+  capsules, as in the cabinet. The schedule is a pure function of the sim
+  clock — zero new state, the replay hash byte-for-byte what it was (#7877) —
+  and the carved carriers keep their authored drops; the 1,000-point
+  revaluation stays #12086's.
 - **A diving enemy costs a life** (scout, slot d round 2): the cabinet's
   wall-stage enemies are harmless interference the Vaus crashes through — only
   DOH's spit is deadly — but here any diver that touches the paddle ends the

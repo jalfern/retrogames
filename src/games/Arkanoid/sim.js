@@ -1,14 +1,16 @@
 // ARKANOID — pure simulation. (state, input) -> state, zero Math.random():
-// every capsule sits on a brick the round author placed, every enemy dive
-// picks its moment from tick arithmetic, so a run replays hash-for-hash and
-// scripts/arkanoidcheck.mjs can audit the whole game in Node.
+// every carrier capsule sits on a brick the round author placed, the supply
+// rain (#12175) and every enemy dive pick their moments from tick arithmetic,
+// so a run replays hash-for-hash and scripts/arkanoidcheck.mjs can audit the
+// whole game in Node.
 //
 // The load-bearing rules (the ones the harness pins):
 //   - paddle bounce is POSITIONAL: where the ball lands on the Vaus sets the
 //     angle; edges ~52 deg, dead center straight up. |vx| <= 0.78*speed
 //     everywhere so a reflection can never seal a horizontal forever-ball.
 //   - '#' dies in 1 hit, 's' (silver) in 3, 'g' (gold) NEVER but reflects.
-//   - every capsule type ships exactly once across the game (rounds.js).
+//   - every capsule type ships exactly once as a carved carrier (rounds.js),
+//     and the schedule rains the whole table past the carriers (#12175).
 //   - BREAK advances the round and salvages (pays out) what remains.
 //   - DOH answers only to its eyes: 3 + 5 + 7 hits, head reflects unharmed.
 //   - lasers bite the wall (#12042): a bolt kills any brick but gold, chips
@@ -45,6 +47,7 @@ export const CFG = {
     maxVxFrac: 0.78,   // reflection angle cap (~52 deg from vertical)
     minVyFrac: 0.55,   // no horizontal forever-balls
     capsuleSpeed: 1.1,
+    capsEvery: 240,   // #12175 — the supply rains: one capsule per 4 s, lane clear
     powerTicks: 600,   // EXPAND / SLOW duration
     laserCool: 9,
     gridX0: 8,
@@ -636,6 +639,26 @@ export function step(gs, inp) {
             gs.spawnT = ROUNDS[gs.round].enemyPeriod
             spawnEnemy(gs)
         }
+    }
+
+    // ---- capsule supply (#12175 / Arkanoid#2): the cabinet rained repeatable
+    // capsules through the stages — one at a time — where this build shipped
+    // every type exactly once as a carved carrier and the powers died after
+    // round 3. The rain is a pure function of the sim clock: every capsEvery
+    // ticks, when the lane is clear (no capsule in flight — the cabinet's
+    // one-at-a-time law), the round is alive (not DOH — the boss stage carries
+    // no capsules — and not the clear grace) and multiball is down (the
+    // original's D suppression), a capsule drops: kind cycling the table,
+    // column walking it with a coprime stride (7 against 15 columns) so the
+    // kind/column pairs never repeat early. Zero new state — the replay hash
+    // is byte-for-byte what it was (#7877's law) — and tick arithmetic alone
+    // proves the whole schedule.
+    if (!ROUNDS[gs.round].boss && gs.clearAt === 0 && gs.balls.length <= 1
+        && gs.capsules.length === 0 && gs.tick % CFG.capsEvery === 0) {
+        const drop = Math.floor(gs.tick / CFG.capsEvery)
+        const kind = CAPS[drop % CAPS.length]
+        gs.capsules.push({ x: CFG.gridX0 + ((drop * 7) % COLS) * CFG.colW + CFG.colW / 2, y: CFG.ceilY + 4, kind })
+        gs.events.push({ type: 'capsuleDrop', kind, scheduled: true })
     }
 
     // ---- round clear
