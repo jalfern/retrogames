@@ -479,7 +479,9 @@ function drawEnemy(ctx, e, t) {
     const x = Math.round(e.x)
     const st = e.state
     ctx.save()
-    ctx.translate(x, DECK)
+    // the body goes with the bridge (#12075): once the falling flag is set the
+    // downed pose sinks below the deck line into the gorge, out of the frame.
+    ctx.translate(x, DECK + (e.falling ? Math.round(e.fallY) : 0))
     if (e.face < 0) ctx.scale(-1, 1)
 
     if (st === 'downed') {
