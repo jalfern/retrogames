@@ -1783,6 +1783,48 @@ const tossRig = (kind, seed) => {
         !/\bCFG\.(propHoist|propThrow|propKick|bat)\b/.test(artSrcPaint.replace(/SIMCFG\./g, '')), 'source pinned')
 }
 
+{ // #12083: the telegraph bang — the committed read states mark themselves
+    // where a phone screen can see them: a white '!' dark-ringed over the
+    // crown in windup/chargewind/aim/tosswind. The whip's windup keeps its
+    // loop alone (#2944 — the loop IS the read), and a wounded man's bang
+    // stacks above the wound bank rather than over it (#9091: a detached
+    // mark over a head reads as loot). Paint only: the sim's windows and
+    // the hash are untouched.
+    const inkC = (arr) => {
+        const c = { fillStyle: '', globalAlpha: 1 }
+        c.fillRect = (x, y, w, h) => arr.push([x, y, w, h, c.fillStyle])
+        // drawShadow and friends reach for beginPath/ellipse/fill — swallow
+        // everything the recorder doesn't own, the #8511 stubCtx's law
+        return new Proxy(c, { get(t, k) { if (k in t) return t[k]; if (k === 'canvas') return { width: W, height: H }; return () => {} } })
+    }
+    const bangIn = (rects, e, y0, y1) => rects.some(([x, y, , , f]) => f === '#f4f4ec' && x >= e.x - 3 && x <= e.x + 3 && y >= y0 && y <= y1)
+    const e1 = mk('williams', 100, 160, { state: 'windup', atkKind: 'punch' })
+    const r1 = []; drawEnemy(inkC(r1), e1, 0)
+    // full hp: the bang grounds to the crown (y 160-28-7 = 125 .. 131, ring 124..132)
+    r.check('#12083: the windup bang paints over the crown — a phone sees the window',
+        bangIn(r1, e1, 124, 132) && r1.some(([x, y, , , f]) => f === '#0e131c' && x >= 96 && x <= 104 && y >= 124 && y <= 132),
+        `bang rows present: ${bangIn(r1, e1, 124, 132)}`)
+    // the whip's loop is the read: no bang over it
+    const e2 = mk('williams', 100, 160, { state: 'windup', atkKind: 'whip', hasWhip: true })
+    const r2 = []; drawEnemy(inkC(r2), e2, 0)
+    r.check('#12083: the whip windup keeps its loop alone — no second cue over the read',
+        !r2.some(([, , , , f]) => f === '#f4f4ec'), 'loop only')
+    // wounded: the bang stacks above the wound bank — the seat row starts at
+    // sy-31-1 = 128, and the bang's own white ink must never enter it
+    const e3 = mk('williams', 100, 160, { state: 'windup', atkKind: 'punch', hp: 2 })
+    const r3 = []; drawEnemy(inkC(r3), e3, 0)
+    r.check('#12083: a wounded man bang stacks above the wound bank, not over it',
+        bangIn(r3, e3, 118, 126) && !r3.some(([x, y, , , f]) => f === '#f4f4ec' && y >= 128), 'stacked')
+    // the other committed windows mark the same way; the stroll stays silent
+    const marks = ['chargewind', 'aim', 'tosswind'].every((st) => {
+        const rr = []; const ee = mk('williams', 100, 160, { state: st }); drawEnemy(inkC(rr), ee, 0)
+        return rr.some(([, , , , f]) => f === '#f4f4ec')
+    })
+    const rw = []; const ew = mk('williams', 100, 160, { state: 'walk' }); drawEnemy(inkC(rw), ew, 0)
+    r.check('#12083: chargewind/aim/tosswind mark themselves and the stroll stays silent',
+        marks && !rw.some(([, , , , f]) => f === '#f4f4ec'), `marks=${marks}`)
+}
+
 { // #10673: the grab-escape lesson paints — a grabbed seat wears MASH KICK
     // over its head, an idle seat stays silent, an off-screen seat is culled,
     // and an edge seat keeps the word whole (the clamp leg: the camera rests

@@ -2443,6 +2443,12 @@ function drawFighter(ctx, b, camX, pal, props) {
     ctx.globalAlpha = 1
 }
 
+// #12083: the committed read states — the windows in which a man owns the
+// instant before he spends it. The whip's raised loop (#2944) and Willy's
+// cocked gun (#7745) are these states' own cues; the rest read pose-only,
+// which a phone screen erases. The bang marks them all (see drawEnemy).
+const TELEGRAPHS = ['windup', 'chargewind', 'aim', 'tosswind']
+
 export function drawEnemy(ctx, e, camX) {
     const sx = Math.round(e.x - camX)
     if (sx < -50 || sx > W + 50) return
@@ -2650,6 +2656,21 @@ export function drawEnemy(ctx, e, camX) {
             ctx.fillStyle = '#ffd93c'
             ctx.fillRect(sx + (gx + 12) * e.face, gy, 2 * e.face, 2)
         }
+    }
+    // #12083: the telegraph bang — a phone screen erases a cocked arm, and
+    // the whip's loop (#2944) and Willy's cock (#7745) proved the game
+    // already carries readable-cue devices. The bang is the same lineage as
+    // the HELP! box (#2897) and the daze pixel (#8767): a legibility device
+    // keyed to the man's own state, in the game's pixel font, dark-ringed so
+    // it survives the night (labelOut's law). Grounded to the crown like the
+    // wound bank and stacking above it once a bank shows — a detached mark
+    // over a head reads as loot (#9091), a grounded one reads as the man
+    // himself. The whip's windup keeps its loop alone: the loop IS the read,
+    // and a second cue over it would be noise. Paint only — every sim timing
+    // and the hash are untouched.
+    if (TELEGRAPHS.includes(e.state) && !(e.atkKind === 'whip' && e.state === 'windup')) {
+        const base = e.hp < ENEMY_DEF[e.kind].hp ? Math.round(34 * def) : Math.round(28 * def)
+        labelOut(ctx, '!', sx - 2, sy - base - 7, '#f4f4ec', 1)
     }
     ctx.globalAlpha = 1
 }

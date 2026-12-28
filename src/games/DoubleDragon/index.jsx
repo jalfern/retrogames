@@ -1144,6 +1144,23 @@ export default function DoubleDragon() {
                     if (opts.duel) {
                         gs.enemies.push({ id: gs.nextId++, kind: 'duel', x: gs.billy.x + 90, y: gs.billy.y, face: -1, hp: CFG.duelHp, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: true, knifeUser: true, castCooldown: 40, attackCooldown: 60, inv: 0, spinHit: false })
                     }
+                    // #12083: the telegraph-hold fixture — the nearest live enemy
+                    // (a grunt spawned if the street is empty) frozen in a committed
+                    // read state, so the phone-size shot can see what the window
+                    // actually looks like. stateT runs negative, which stretches the
+                    // state's own threshold by the offset (~1s of real time per 60);
+                    // the sim's timings are untouched — a paint watch, allyGrip's
+                    // lineage. 'windup' (default) | 'aim' | 'chargewind' | 'tosswind'.
+                    if (opts.foeWindup) {
+                        const held = opts.foeWindup === true ? 'windup' : opts.foeWindup
+                        let e = gs.enemies.find((q) => q.state !== 'dying' && q.state !== 'down') || null
+                        if (!e) {
+                            e = { id: gs.nextId++, kind: 'williams', x: gs.billy.x + 44, y: gs.billy.y, face: -1, hp: 4, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, castCooldown: 0, attackCooldown: 40, inv: 0, spinHit: false }
+                            gs.enemies.push(e)
+                        }
+                        e.state = held; e.stateT = -60
+                        if (held === 'windup' && !e.atkKind) e.atkKind = e.hasWhip ? 'whip' : 'punch'
+                    }
                     if (opts.marianFree && gs.marian) { gs.marian.freed = true; gs.marian.cuts = CFG.rescueCuts; gs.rescueT = CFG.rescueCheer }
                     // S4 co-op fixtures
                     if (opts.allyHuman !== undefined && gs.jimmy) gs.jimmy.human = !!opts.allyHuman
