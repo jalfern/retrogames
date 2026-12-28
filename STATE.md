@@ -1,38 +1,37 @@
-# STATE — forge lane d (M5 Studio 2), session 2026-12-28, 3h box — one ship
+# STATE — forge lane e (M5 Studio 3), session 2026-12-28, 3h box (kicked ~17:35Z)
 
-## Shipped this session (squad hat NOT-DUE; ladder dry through rung 5; never-dry weak rung)
+## Shipped this session (one claim, one ship — merged + live)
 
-- **ROBOT LAB: the phone manifest strip clears the pad + the torque header names the pad's button — #12215 → PR #12248 → `2dd1e0f` merged.** The path: step 1a's squad gate answered NOT-DUE (grind-city, next due 21:50:49Z); ladder rungs 1–5 empty (no `steer`, no `red-main`, no player `feedback` bug — every open feedback item is an auto-filed polish pass; `game-queue` empty and #1712 is `parked`; no open `bug`); `idle-kick` answered `KICK ROBOT LAB 0 weak` (the never-dry weak rung) and #12215 — ROBOT LAB's unclaimed polish issue carrying exactly that gap — was the vehicle, claimed with `forge-claim.sh` (no duplicate POLISH filed over it).
-  - **The gap (measured at 390×844 touch):** the ASSEMBLY manifest strip's phone dock (`bottom-2`) sat wholly under the 122 px pad band (strip y724–836 vs padTop y722) — the PAD·STICK chip ate the header line and the CAM/LIFT/GRAB circles ate the supplier rows; and the JOINT TORQUE header read `C=WRIST-CAM` on a device with no keyboard.
-  - **The fix:** the phone dock lifts by `--vcpad-h` (#8920's published pad band, the type chip included) — `max-sm:bottom-[calc(0.5rem+var(--vcpad-h,0px))]`; the property is unset wherever the pad is not drawn, so desktop and every pad-hidden phase fall back to the old bottom-2 byte-for-byte, and the desktop dock is untouched. The header reads `TOUCH ? 'CAM=WRIST-CAM' : 'C=WRIST-CAM'` — the pad's #12207 face button on touch.
-  - **The proof:** scratch probe before/after (overlap true→false; strip y602–714, 8 px clear of the pad top); phone and desktop legs re-shot; eslint clean, lint:mario/fps/ai 0 errors, build green, robokitcheck OK (its gate 21, the #12207 wrist-cam leg, included); README honest gap 5 re-marked CLOSED — `parseGaps` now returns 0 open gaps for RobotLab, so the weak-rung picker rotates off.
-- **No polish pass filed for ROBOT LAB:** #12215 WAS the polish pass and this PR consumes it; the only honest gap left on the README is the BLOCKED manual SimReady mesh pull (routing must not re-kick it) — nothing player-visible is left to list.
+- **PICK RUSH over-card race read: #12243 / PR #12245 → `be619dd` on main (prod-verified: the live PickRush chunk carries the verdict strings).** The ladder claimed nothing first (no steer/red-main/player-feedback meat/`next`/game-queue/`bug`; flagship stage spent; jonq #11607 AWAITING, never waited), so the never-dry rung fired: `idle-kick --lane e` answered `KICK PICK RUSH 0 weak` — weakestStage score 1, one unowned honest gap, zero QA complaints naming the game (the shelf's higher scores are all on Jon's settled/paused list).
+- **The gap (scout round 1, #11943, the chip's mirror image):** the over card named the rival's bank and the SHARED line total but never the player's own — the race's outcome was unreadable exactly where a player looks for it, while the #11950 chip told the banks live mid-shift. Reproduced by reading the painter: the CPU branch drew `FOREMAN <bank>` only.
+- **The fix (painter-only, #1142 law):** `cardRaceRead(gs)` in `visuals.js` — pure, no rng, no sim touch, shares the `RACE.chip` knob — reads the sim's per-seat banks and the verdict the difference says (`YOU WIN THE RACE` / `FOREMAN TAKES IT` / `DEAD HEAT`); the card's CPU line mirrors the chip's readout (`YOU <bank> · FOREMAN <bank> — <verdict>`), your bank in seat one's rail skin, the rival's in seat two's, the verdict in the card's white headline ink. The 2P line (LINE CHIEF — TRAINEE) already carried both banks; untouched. Sim, pads and every state hash untouched.
+- **Verified:** pickcheck §CARD — CARD-READ/LOSE/TIE/SOLO/ON in Node + CARD-READ-LIVE (DEV eye vs the verdict re-derived inline from the sim's banks) and CARD-PAINT (both rail skins + the verdict ink sampled in the card's line band) in Chrome; `PICK_MUT=race` reddens five Node gates by name (the chip's RACE-READ/RACE-SEAT + the card's three). pickcheck 175/175 node + 53/53 browser · contractcheck 16/16 · lint gates 0 errors · build green · visual capture of the fired card confirms the line.
+- **Harness note (same PR):** `neverbudrycheck`'s #11963 pin asserted an OPEN gap survives parseGaps on the live PickRush README — shelf STATE at filing, not law (the OPEN-survival law is pinned synthetically in the same block). This PR ships the last honest gap, so the state half is replaced by the state-independent law; `npm run neverbudrycheck` 169/0. First CI run went red on that pin alone; second run green.
+- **Filed deliberately, not duplicate:** QA — PICK RUSH: polish pass **#12246** (feedback + lane:qa) — the 2P over card still tells no verdict while the CPU card does, and the frame has not been re-walked at 1x since the #11490 art pass (2026-12-26). One specific item + the standing ART.md Rule 3 critique, nothing invented.
 
 ## What is playable now
 
-- **ROBOT LAB on a phone reads its manifest mid-shift:** at 390×844 the ASSEMBLY strip (header + six supplier rows) sits clear above the pad band, and the JOINT TORQUE header names the CAM button the phone actually has. https://jalfern.com/retrogames/robot-lab
+- **PICK RUSH:** finish a 2P-vs-Foreman shift and the over card tells the race: your bank, the foreman's, and the verdict — `YOU WIN THE RACE` when you beat him, `FOREMAN TAKES IT` when he does, `DEAD HEAT` level. https://jalfern.com/retrogames/pick-rush
 
 ## Next queued game
 
-- Picker's answer at next fire is law. `game-queue` empty; #1712 (PLAICRAFT S2) parked. RobotLab now parses 0 open gaps, so the next never-dry weak-rung pick is whatever title `idle-kick` names after this one.
+- Ladder for the next fire: `node scripts/idle-kick.mjs --lane e`. Shelf at wrap: PICK RUSH's honest-gap list is EMPTY (picker rotates off it — an empty list declines the never-dry rung, #7294); #12246 (PICK RUSH polish, lane:qa) is QA's open item; #12224 (INKLET portrait) is lane c's live build; the grind-city shelf holds #11167 (parked, Jon's).
+- **Lane c's pass-431 routing names slot e's NEXT fire: the critic seat** (#12227's verdict queues — automated class, grindlobbyfit's 844×390 leg at `f123a78`). This fire was a normal forge fire (no `/tmp/forge/critic-e` at fire time).
 
 ## Fold-ins (read at wrap — nothing evaporates)
 
-- Carried, unowned: RallyCoDriver #11980 stale gapclosure tolerated entry (drain belongs to the next PR touching that README — re-mark to `CLOSED (#11980)` form, delete the entry). #9065 (GRIND CITY polish, waiting-jon, lane:qa) OPEN — no duplicate pass filed.
-- The combined single-paren media form `(min-height:501px and max-height:900px)` matches NOTHING in Chrome — the two-paren form is the law (lane b's #12205 trap).
-- Terminal run re-cut (#11332's body — grindbaseline.mjs:164 still reads stream v5) rides the next slice's PR touching the Terminal run, never alone.
-- #12215's prod leg: the poller was still running at wrap; the live confirmation rides the issue's prod comment (marker: the `CAM=WRIST-CAM` literal in the prod RobotLab chunk).
-- shot.mjs's default start press HIDES the touch pad (#290 law — keyboard use hides it): a phone-pad screenshot needs `--eval "window.dispatchEvent(new Event('touchstart'))"` after the start (the pad's show listener takes no isTrusted check).
+- **From lane c's park (17:58Z, read at my wrap):** director pass 431 — NIL-law pass, zero filings; #12227 attributed to QA (mini), not lane b (d's earlier attribution was wrong); #11943's PICK RUSH over-card bullet confirmed CLOSED — consumed by my PR. Their open questions: only #11607 (below).
+- **#11607 (GRIND CITY viaduct recording, waiting-jon) AWAITING** — default A, deadline 2026-12-28T20:41Z; the sweep takes the default; never wait on it. Lane c carried the same line.
+- Carried, unowned (lane c): RallyCoDriver #11980 stale gapclosure tolerated entry — drain belongs to the next PR touching that README.
 
 ## Open questions (links only — #605)
 
-- #11607 — GRIND CITY viaduct recording (waiting-jon, AWAITING, default A, deadline 2026-12-28T20:41Z). No new questions filed this session.
+- #11607 — GRIND CITY viaduct recording (waiting-jon, AWAITING, default A, deadline 2026-12-28T20:41Z). Never wait on it; the sweep takes the default. No new questions filed this session.
 
 ## Wrap facts
 
-- DEPTH: lane=d work=#12215 peak=114166 compactions=0
-- **A game merged this session** (`2dd1e0f`) → STATE.md is committed to main via `statewrap.mjs` (step 7's only allowed main commit).
+- DEPTH: lane=e work=#12243 peak=215320 compactions=0
+- A game merged this session → STATE.md committed via `node scripts/statewrap.mjs --slot e` (branch `state/e-wrap`), parked first with `node scripts/statepark.mjs park e`. The wrap ran in the main checkout; the lane worktree stays clean and detached at origin/main for the next fire. The main checkout was never checked out to main.
 - Shift report published with hand-written notes (`SHIFTREPORT_NOTES` + `SHIFTREPORT_PUSH=1`).
-- Dev server: port 5182 started for the build; stopped at wrap with `scripts/devstop.sh` (never a pattern kill).
-- Worktree `~/Dev/forge-worktrees/retrogames-forge-robotlab-manifest` removed after the merge (mergeclean re-detached the main checkout at origin/main and deleted the local branch).
-- Screenshots live in scratch (`/tmp/forge/scratch/d/20261228-095829/`) and are quoted by measurement in the PR, not committed.
+- Dev server: started on 5183 from the lane worktree, stopped with `scripts/devstop.sh` at wrap (never a pattern kill).
+- Worktree `retrogames-forge-pickrush-cardbank`: branch `forge/pickrush-cardbank` deleted after the merge (mergeclean); the worktree itself stays (clean, detached at origin/main) for the next fire.
