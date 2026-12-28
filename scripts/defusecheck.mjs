@@ -1325,5 +1325,27 @@ console.log('\n— #12033 scout round 1 gates —')
         'the solo vent panel names the CPU partner and its nothing-to-press row')
 }
 
+console.log('\n— #12080 polish pass gates —')
+{
+    const jsx = readFileSync(join(here, '../src/games/BombDefuse/index.jsx'), 'utf8')
+    // the cabinet's memory: Joust's law — the key behind try/catch on BOTH
+    // sides, because private mode forgets, never throws
+    ok(jsx.includes("const TOP_KEY = 'arcade.bombdefuse.top'") && jsx.includes('loadTop = () => { try {') && jsx.includes('catch { return 0 }'),
+        'the record key is arcade.bombdefuse.top and its read is behind try/catch (Joust law)')
+    const live = jsx.indexOf('gsRef.current.score > topRef.current')
+    ok(live > 0 && jsx.slice(live, live + 260).includes('newRecRef.current = true') && jsx.slice(live, live + 260).includes('localStorage.setItem(TOP_KEY'),
+        'the record lives the moment the score passes it — live write in the frame loop, try/catch and all')
+    ok(jsx.includes('newRecRef.current = false'), 'every run re-arms its own chance at the record')
+    // the TOP line: hidden until a record exists, green word on the passing
+    // run, amber TOP otherwise — on both over-cards and the attract band
+    const top = jsx.slice(jsx.indexOf('const drawTopLine'), jsx.indexOf('const drawTopLine') + 700)
+    ok(top.includes('topRef.current <= 0') && top.includes('NEW CABINET RECORD') && top.includes('TOP ${'),
+        'drawTopLine: silent until a record exists, NEW CABINET RECORD on the passing run, TOP line otherwise')
+    ok(jsx.includes('drawTopLine(g, gs, 228)') && jsx.includes('drawTopLine(g, gs, 224)'),
+        'both over-cards carry the TOP line')
+    const band = jsx.slice(jsx.indexOf('BOTH HANDS ON THE WIRE'), jsx.indexOf('BOTH HANDS ON THE WIRE') + 450)
+    ok(band.includes('topRef.current > 0'), 'the attract title band carries the record once one exists')
+}
+
 console.log(`\ndefusecheck: ${pass}/${pass + fail} gates`)
 process.exit(fail ? 1 : 0)

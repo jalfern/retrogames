@@ -31,6 +31,11 @@ import { parseCall } from './voice.js'
 const FIXED_DT = 1000 / 60
 const W = 640
 const H = 360
+// #12080 item 2: the cabinet remembers — Joust's law (the SkyhookSalvage
+// #9454 precedent): the record key lives behind try/catch, because private
+// mode forgets, never throws.
+const TOP_KEY = 'arcade.bombdefuse.top'
+const loadTop = () => { try { return Number(localStorage.getItem(TOP_KEY) || 0) || 0 } catch { return 0 } }
 // #12033 scout: touch-device honesty. A coarse pointer has no arrows and no
 // Space, so the crew-size screen must not teach keys it cannot press, and its
 // CO-OP tile must refuse (Jon's rule: two players stay a desktop keyboard
@@ -1228,6 +1233,10 @@ export default function BombDefuseGame() {
     const hintRef = useRef(null)
     const msgRef = useRef({ idx: 0, at: 0 })
     const overAtRef = useRef(0)
+    // #12080 item 2: the record — loaded at mount, live-updated the moment a
+    // score passes it, re-armed per run so the over-card can wear NEW RECORD.
+    const topRef = useRef(loadTop())
+    const newRecRef = useRef(false)
     // #1812 item 6: how many tally lines have already sounded their ding
     const tallyDingsRef = useRef(0)
     const voiceRef = useRef({ on: false, listen: null })
@@ -1260,6 +1269,7 @@ export default function BombDefuseGame() {
         seatsRef.current = players
         coopRef.current = players > 1
         watchingRef.current = false; setWatching(false) // #1637: the old route ends with the old run
+        newRecRef.current = false // #12080: every run gets its own chance at the record
         hudRef.current = newHud()
         hintRef.current = null
         setScreen('play')
@@ -2020,6 +2030,14 @@ export default function BombDefuseGame() {
                     }
                     hud.shrap = hud.shrap.filter(s => s.life > 0 && s.y < H + 20)
                 }
+                // #12080 item 2: the record lives the moment it is passed
+                // (Joust's law) — a tab closed mid-run still keeps the best
+                // run flown; private mode forgets, never throws.
+                if (gsRef.current && gsRef.current.score > topRef.current) {
+                    topRef.current = gsRef.current.score
+                    newRecRef.current = true
+                    try { localStorage.setItem(TOP_KEY, String(gsRef.current.score)) } catch { /* private mode */ }
+                }
                 if (screenRef.current === 'over') drawOver(g, now)
             } else if (screenRef.current === 'select') {
                 drawHudFrame(g, null, { coop: false, mic: voiceRef.current.on })
@@ -2065,6 +2083,14 @@ export default function BombDefuseGame() {
                     g.shadowBlur = 0
                     g.font = '8px "Press Start 2P", monospace'; g.fillStyle = C.amber
                     g.fillText('BOTH HANDS ON THE WIRE — ALWAYS', 320, 50)
+                    // #12080 item 2: the cabinet's record rides the title band
+                    // once one exists — right edge, clear of the tagline.
+                    if (topRef.current > 0) {
+                        g.font = '7px "Press Start 2P", monospace'; g.fillStyle = C.amber
+                        g.textAlign = 'right'
+                        g.fillText(`TOP ${String(topRef.current).padStart(5, '0')}`, 512, 50)
+                        g.textAlign = 'center'
+                    }
                     g.globalAlpha = 1
                 }
                 const m = msgRef.current
@@ -2080,6 +2106,17 @@ export default function BombDefuseGame() {
             g.restore()
         }
 
+        // #12080 item 2: the TOP line — once a record exists the cabinet says
+        // so on the over-card; a run that passed it wears the green record
+        // word instead (the score on the card IS the record).
+        const drawTopLine = (g, gs, y) => {
+            if (topRef.current <= 0) return
+            g.textAlign = 'center'
+            g.font = '8px "Press Start 2P", monospace'
+            if (newRecRef.current && gs.score > 0) { g.fillStyle = C.green; g.fillText('NEW CABINET RECORD', 320, y) }
+            else { g.fillStyle = C.amber; g.fillText(`TOP ${String(topRef.current).padStart(5, '0')}`, 320, y) }
+            g.textAlign = 'left'
+        }
         const drawOver = (g, now) => {
             const gs = gsRef.current
             if (!gs) return
@@ -2095,6 +2132,7 @@ export default function BombDefuseGame() {
                 g.font = '8px "Press Start 2P", monospace'; g.fillStyle = C.label
                 g.fillText(`THE CLOCK WON ON BOMB ${gs.bomb + 1}`, 320, 176)
                 drawSegText(g, 264, 192, String(gs.score).padStart(5, '0'), 22, C.amber, true)
+                drawTopLine(g, gs, 228)
                 if (performance.now() - overAtRef.current > 700 && Math.floor(now / 460) % 2) {
                     g.font = '9px "Press Start 2P", monospace'; g.fillStyle = '#fff'
                     g.fillText(net.active
@@ -2138,6 +2176,7 @@ export default function BombDefuseGame() {
             g.fillStyle = fr.done ? '#fff' : C.label
             g.fillText('TOTAL', 150, 240)
             if (fr.total > 0 || fr.done) drawSegText(g, 405, 218, String(fr.total).padStart(5, '0'), 22, C.amber, true)
+            drawTopLine(g, gs, 224)
             if (performance.now() - overAtRef.current > 700 && Math.floor(now / 460) % 2) {
                 g.font = '9px "Press Start 2P", monospace'; g.fillStyle = '#fff'
                 g.textAlign = 'center'
