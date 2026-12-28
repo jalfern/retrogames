@@ -1,9 +1,30 @@
-# FROGGER (1981, Konami)
+# FROGGER (1981, Konami/Sega)
 
 Five homes, four river lanes, five roads and a rest lane: hop, ride, dive
 turtles, beat the clock. Fly house = +200, level clear = +1000, lanes speed up
 12% per level to a 1.8× cap — with the arcade's breath: past level 5 the ramp
 eases one notch and re-climbs (#3854, §Gameplay).
+
+## Look
+
+- **What the player should remember seeing:** a green frog hopping across a
+  night city in horizontal bands — traffic streams one way, the river the
+  other, and five lit doorways at the top.
+- **Technique:** pixel sprites on a fixed 20 px grid (13 columns), flat
+  canvas shapes, no smoothing — the board reads at the original's glance,
+  never at its resolution.
+- **Palette and light:** night, board-lit: a near-black blue backdrop; the
+  bands carry the game — deep green home strip, blue river, grey road with
+  amber lane lines, green median. The frog's green and the traffic's warm
+  reds/yellows are the two colours that move.
+- **The one thing that gets real care:** the death marks — every cause draws
+  its own distinct mark at the spot (squash, snap, ripple, splat, hole,
+  lunge), so a loss always reads as what killed you.
+- **Must not look like:** SUPER MARIO BROS (side-view, bouncy, bright sky)
+  or ICE CLIMBER (vertical climb, cool palette). FROGGER is a top-down banded
+  board where every band moves sideways under a countdown.
+- **Ours:** the frog, homes and gator are our own pixel shapes — the 1981
+  cabinet is the bar for feel, never a model sheet.
 
 ## Engine notes
 - **b25 (#1637): the whole rule set lives in `sim.js`** — `makeRun`,
@@ -11,7 +32,8 @@ eases one notch and re-climbs (#3854, §Gameplay).
   pause, chrome, seat); the browser and the Node harness drive one identical
   tick, so what froggercheck proves is what ships.
 - `sim.js` holds the world-spawn dice: each floating lane's dive-phase offset
-  (`t`) and which home hosts the fly. Both draw from the injected `rand`
+  (`t`), which home hosts the fly, and which home hosts the peeking gator
+  (#12285). All draw from the injected `rand`
   (`seedRng(seed)` upstream), so a seeded world reproduces its traffic exactly
   — at every level, not just the first. The b25 watchcheck source pin
   (`no dice outside the seeded stream`) keeps a stray `Math.random` out.
@@ -36,20 +58,22 @@ eases one notch and re-climbs (#3854, §Gameplay).
 
 ## Verify
 ```
-npm run froggercheck             # 130 checks: attract rule 6 + seed replay +
+npm run froggercheck             # 168 checks: attract rule 6 + seed replay +
                                #   death distinctness + the alligator row
-                               #   (#9402) + the 40-seed driver sweep +
+                               #   (#9402) + the home gator (#12285) +
+                               #   the 40-seed driver sweep +
                                #   the #3676 duel & tell block +
                                #   the #3703 duel-seat identity pins (three) +
                                #   the 1981 tune block & carry-off splat pin
-npm run froggercheck -- --mutate # 20 mutants, all must die
+npm run froggercheck -- --mutate # 25 mutants, all must die
 npm run watchcheck -- --only frogger   # seat/handoff pilot (dev server)
 npm run feedbackcheck            # pin law + rollout floor (48)
 ```
 Driver sweep floors (seeded 40 × 120 s, watching): 40/40 seeds replay
 byte-equal, every seed banks ≥1 level, 38/40 zero-death, ≥20 homes per seed,
-≥1800 homes across the sweep; the #2869 gapsweep (49 seeds) holds zero
-deaths and ≥2850 homes with the alligator lane in the river.
+≥1800 homes across the sweep; the #2869 gapsweep (41 seeds) holds zero
+deaths and ≥2750 homes (remeasured 2796 after the #12285 home gator keeps
+one house out of rotation while it peeks).
 
 ## Honest gaps
 - ~~No 2-player alternating turns; no arcade bonus timer per row-entry sound~~
@@ -141,3 +165,25 @@ deaths and ≥2850 homes with the alligator lane in the river.
   fade), so the home rows / HUD stay readable for the whole watch. The pill
   ("◼ TAKE") is the standing on-watch indicator. Contract text, default top
   (8rem + --sat), the 94vw clamp and the chrome clearances are untouched pins.
+- ~~The homes held only frogs and flies: §Gameplay's homes "sometimes contain
+  bonus insects or **deadly alligators**", and the death list counts jumping
+  into "a home already occupied by a frog **or alligator**" — absent~~
+  **CLOSED by #12285** (scout): one home per level hosts a gator that peeks
+  out on a seeded cycle — open jaws over the door for 48 ticks of every 4 s,
+  the river row's jaw machinery (#9402). While it peeks the door is deadly
+  AND reads as deadly; retracted, the door is open (§Gameplay: "at least one
+  is always open"), so the level stays clearable. Landing on a peeking gator
+  is its own death — a sideways lunge with its own chomp, distinct from the
+  bonk, the river snap and the hole (#1508's law) — and the seat and the
+  attract demo deny the door while the gator is out (the rollout is analytic
+  in tick + phase, so the certified sweeps stay exact). The gator's dice roll
+  last, after the fly's and the lady's, so every seed's traffic is
+  byte-identical to pre-#12285. Pinned by the #12285 block (33 checks; five
+  `--mutate` mutants) and the gapsweep floor re-measured (2796 homes, zero
+  deaths).
+- **No snakes or otters in the river**: §Gameplay's "The player must avoid
+  snakes, otters, and the open mouths of alligators" — the mouths shipped
+  (#9402), but no snake or otter hazard exists. The spec sources document
+  their presence, not their movement (one notes they appear in later stages);
+  adding a lethal moving river hazard means re-modeling the watch rollout's
+  lane-span projections — a separate slice, not a same-session build.

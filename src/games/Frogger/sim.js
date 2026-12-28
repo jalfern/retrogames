@@ -28,6 +28,17 @@ export const DIVE_CYCLE = 4.5 * 60
 // same machinery as the turtles' dive (lane.t, one phase per lane).
 export const GATOR_CYCLE = 4 * 60
 export const GATOR_OPEN = 48
+// #12285 scout — the home gator. Wikipedia §Gameplay: the five homes "sometimes
+// contain bonus insects or deadly alligators", and the death list counts
+// "jumping into a home already occupied by a frog or alligator". One home per
+// level hosts a gator that peeks out on a seeded cycle — the same jaw machinery
+// as the river row (#9402): while it is out the home is deadly AND reads as
+// deadly; while it is retracted the home is open. A flat-deadly home would make
+// the level unclearable (§Gameplay: "at least one is always open and
+// available"), so the peek window is the faithful reading that keeps every
+// home reachable while the danger is real.
+export const HOME_GATOR_CYCLE = 4 * 60
+export const HOME_GATOR_OPEN = 48
 export const GATOR_MOUTH = CELL
 
 // Row map (top to bottom): 0 = homes, 1-4 = river, 5 = median,
@@ -99,6 +110,9 @@ export function deathStyle(cause) {
     if (cause === 'off') return { kind: 'splat', color: '#ff7a5c' }
     // #9402 — the jaws clamp: a green snap, distinct from squash/splat/ripple.
     if (cause === 'gator') return { kind: 'snap', color: '#3fae4f' }
+    // #12285 — the home gator lunges out of its door: a lunge, not the river
+    // row's snap and never the filled-home bonk (#1508's distinct-death law).
+    if (cause === 'homegator') return { kind: 'lunge', color: '#b7e34c' }
     // #9506 — the gap between homes is grass, not water: the frog drops into
     // the band, so its mark is a dark hole with debris — never the water
     // ripple ringing over land (#1508's distinct-death law).
@@ -182,6 +196,16 @@ export const gatorMouthAt = (gs, row, x, dt = 0, m = 1) => {
     if (!jawOpen(lane, dt)) return false
     return gatorZoneAt(gs, row, x, dt, m)
 }
+
+// #12285 — is the home gator out of its door at tick t? Analytic in
+// (t + seeded phase), like the river row's jaws, so the watch rollout and the
+// attract demo predict the peek tick-for-tick instead of meeting it.
+export const homeGatorOutAt = (gs, hi, t = gs.tickN) => {
+    const h = gs.houses[hi]
+    if (!h || !h.gator) return false
+    return mod(t + h.gatorT, HOME_GATOR_CYCLE) < HOME_GATOR_OPEN
+}
+export const homeGatorOut = (gs, hi) => homeGatorOutAt(gs, hi, gs.tickN)
 
 const laneAt = (gs, row) => (row >= RIVER_TOP && row <= RIVER_BOT)
     ? gs.riverLanes[row - RIVER_TOP]
@@ -284,7 +308,7 @@ export function buildWorld(gs) {
     gs.riverLanes = RIVER_CFG.map(c => makeLane(c, gs.rand))
     gs.roadLanes = {}
     for (const r of Object.keys(ROAD_CFG)) gs.roadLanes[r] = makeLane(ROAD_CFG[r], gs.rand)
-    gs.houses = HOUSE_COLS.map(() => ({ filled: false, fly: false }))
+    gs.houses = HOUSE_COLS.map(() => ({ filled: false, fly: false, gator: false, gatorT: 0 }))
     const flyIdx = Math.floor(gs.rand() * gs.houses.length)
     gs.houses[flyIdx].fly = true
     // #3692 — the lady frog's dice (§Gameplay "sometimes on a log"). Rolled
@@ -299,6 +323,14 @@ export function buildWorld(gs) {
         const li = logs[Math.floor(gs.rand() * logs.length)]
         gs.lady = { lane: li, idx: Math.floor(gs.rand() * gs.riverLanes[li].items.length) }
     }
+    // #12285 — the home gator's dice, rolled LAST: every offset a seed has
+    // already thrown (lane phases, the fly house, the lady's log) lands on the
+    // same value, so the certified sweeps stay byte-identical (the b25 law).
+    // Never the fly's home — §Gameplay: the homes hold "bonus insects OR
+    // deadly alligators", and the fly is already this level's bonus.
+    const gatorIdx = (flyIdx + 1 + Math.floor(gs.rand() * (gs.houses.length - 1))) % gs.houses.length
+    gs.houses[gatorIdx].gator = true
+    gs.houses[gatorIdx].gatorT = Math.floor(gs.rand() * HOME_GATOR_CYCLE)
 }
 
 // Every point the game pays goes through here: the active player's line in
@@ -443,6 +475,10 @@ export function hop(gs, dx, dy) {
     if (row === HOME_ROW) {
         const hi = houseAt(nx)
         if (hi >= 0) {
+            // #12285 — the gator out of its door is the original's "home
+            // already occupied by a frog or alligator": the lunge, not the
+            // filled-home bonk and never the river jaws' snap.
+            if (homeGatorOut(gs, hi)) { die(gs, 'homegator'); return { kind: 'died', cause: 'homegator', row } }
             const res = enterHome(gs, hi)
             // A filled home is a wall: the frog splats, so the event bag must
             // say died, not home (the home jingle over a splat broke the
@@ -505,7 +541,8 @@ export function demoStep(gs) {
         const upOpen = !!upLane && upLane.kind === 'gator' && jawOpen(upLane)
         const gatorOpen = lane.kind === 'gator' && jawOpen(lane)
         const fwd = (supportAt(gs, r - 1, frog.x) && !upOpen)
-            || (r - 1 === HOME_ROW && houseAt(frog.x) >= 0 && !gs.houses[houseAt(frog.x)].filled)
+            || (r - 1 === HOME_ROW && houseAt(frog.x) >= 0 && !gs.houses[houseAt(frog.x)].filled
+                && !homeGatorOut(gs, houseAt(frog.x)))
         if (fwd && !diving && supportAt(gs, r, frog.x + CELL)) hop(gs, 1, -1)
         else if (fwd && !diving && supportAt(gs, r, frog.x)) hop(gs, 0, -1)
         else if (gatorOpen) {
@@ -687,7 +724,10 @@ function greedyRun(gs, m, dt0, row0, x0, riding0, time0) {
             const nr = row + sd
             if (nr === HOME_ROW) {
                 const hi = houseAt(nx)
-                if (hi >= 0 && !gs.houses[hi].filled) return { died: 0, home: dt }
+                // #12285 — the peeking gator is denied by the rollout the same
+                // way the mouth zone is (#9402): analytic in tick + phase, so
+                // the seat never lands where the lunge waits.
+                if (hi >= 0 && !gs.houses[hi].filled && !homeGatorOutAt(gs, hi, gs.tickN + dt)) return { died: 0, home: dt }
                 continue
             }
             if (nr < HOME_ROW) continue
@@ -760,7 +800,7 @@ function rollout(gs, dx, dy) {
         // Home at dt 0 — the earliness bonus must match greedyRun's formula
         // (1e6 + horizon - dt) or waiting one extra tick would outrank taking
         // the house NOW, and the frog would procrastinate past every door.
-        if (hi >= 0 && !gs.houses[hi].filled) return { ok: true, value: 1e6 + WATCH_HORIZON }
+        if (hi >= 0 && !gs.houses[hi].filled && !homeGatorOut(gs, hi)) return { ok: true, value: 1e6 + WATCH_HORIZON }
         return { ok: true, value: 1 } // wall or water at the homes row = a loss
     } else if (row >= RIVER_TOP && row <= RIVER_BOT) {
         // #9402 — the seat never lands in a gator's mouth zone: supportedAtT
