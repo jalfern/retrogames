@@ -178,9 +178,9 @@
     ]
   },
   "GrindCity": {
-    "last": "2026-12-28T02:10:07Z",
-    "found": 1,
-    "note": "scout round 16 (SQUAD SCOUT slot c): played as a player — plaza coast and combo lines healthy, phone reachability and pad verbs live on touch, the viaduct hunt reproduced (0 latches in aimed passes — owned by #11757, not re-filed); blind-ride probe of stages 9-19 plus aimed park frames held each park against the frozen sheet. filed 1: #12108 (look) — the speedway's ridden line wore no crowd where it is ridden and the horizon read plain boxes: the kit's spectators waited at the west gate, #11352 dressed only the house's five seconds, and a full lap passed empty apron. BUILT same session: six infield watchers flanking the chord (a grindcheck row pins chord/bump/gantry clearance — near the line, never on it), three shuttle walkers on the clay and the north apron's street, a four-rise facade city row on the north apron, two run-out banners; grindcheck 1672 green; the chord view's frame now wears its crowd."
+    "last": "2026-12-28T08:42:24Z",
+    "found": 0,
+    "note": "scout round 17 (SQUAD SCOUT slot c): Node-sim full-length audit of all 20 cards on the v5 brain pads (seed 7, bare rig, 760 ticks) + 1280x720 frames of the flagged parks (quarry/lot/yards/amphitheatre) + the attract and phone legs. The one candidate — the lot's 0 manual ticks and lowest clean score (240) — corrected to a brain line-finding artifact before filing: the v5 line takes exactly ONE landing in 760 ticks in the lot and A is already held on that tick, so the 0.34s post-landing manual grace never sees a fresh press edge; plaza's single landing has A released and catches. A player riding onto the lot's poured grid or flat apron manuals via the same global grounded law every park uses — the low brain score is the open-loop line not reaching the features, not the park refusing flow. filed 0; #12156 withdrawn (not planned). attract alive with motion; phone tap seats and the pad renders. yards/amphitheatre/viaduct stall-and-bail numbers stay named as open-loop reads, not player gaps, until a ridden line says otherwise."
   },
   "SSX": {
     "last": "2026-12-27T18:14:35Z",

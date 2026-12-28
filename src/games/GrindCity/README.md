@@ -17817,6 +17817,25 @@ scout (the honest source of the next meat gap) is the next round.
 
 ## Honest gaps
 
+Scout round 17 (2026-12-28, slot c — SQUADSCOUT grind-city: a Node-sim
+full-length audit of all twenty cards on the game's own v5 brain pads (seed 7,
+bare rig — the same open-loop route every district card is measured with, 760
+ticks of the 120 s clock), plus 1280x720 frames of the four parks the numbers
+flagged — quarry, lot, yards, amphitheatre — read as a player reads them):
+
+The audit's one candidate — the lot's zero manual ticks and lowest clean score —
+was corrected to a brain line-finding artifact before it shipped: the v5 line
+takes exactly ONE landing in 760 ticks in the lot, and on that landing tick the
+stream's A is already held, so the post-landing manual grace (0.34 s) never sees
+a fresh press edge; plaza's single landing has A released and catches. A player
+landing on the lot's poured grid or flat apron manuals it through the same
+global grounded law every other park uses — the low brain score is the open-loop
+line not reaching the features, not the park refusing the flow. **No gap filed
+this round (found 0).** The lot stays as built; the thin-park correction remains
+worked by the worth-skating series, and the yards/amphitheatre stall-and-bail
+numbers stay named here as open-loop reads, not player gaps, until a ridden line
+says otherwise.
+
 Scout round 14 (2026-12-26, slot d — SQUADSCOUT #10461: a full player session
 beside the frozen five-clip set, Jon's words on #7803 and the ART.md bar: cold
 attract with live motion, real-keys desktop runs seated by keyboard onto cards
