@@ -1710,7 +1710,7 @@ export const GAMES = [
 
     {
         path: '/tidy-bot',
-        pad: { layout: 'dpad', buttons: [{ label: 'USE', code: 'Space' }, { label: 'TOSS', code: 'KeyB' }], analog: false, reason: 'walk the bot, USE grabs/places/opens/closes, TOSS hurls cargo, pulls a marked rack pick, or starts a shut washer · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
+        pad: { layout: 'dpad', aLabel: 'USE', buttons: [{ label: 'USE', code: 'Space' }, { label: 'TOSS', code: 'KeyB' }], analog: false, reason: 'walk the bot, USE grabs/places/opens/closes, TOSS hurls cargo, pulls a marked rack pick, or starts a shut washer · full pad offered #4323 sweep · #11974: the A face dispatched Space (USE) but faceLayout defaulted its label to FIRE — the face lied about the game\'s core verb, so the A face reads USE (#906 verb-pinning lineage #10371/#11418/#11738, twin of #11970)' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         genre: 'puzzle',
         added: '2026-10-28',
