@@ -2155,6 +2155,11 @@ export function makeHeroRider(color, modelFile = 'rogue', id = 0) {
         const board = makeBoard(color, id, id)
         roll.clear()
         roll.add(model, board)
+        // #12191: the hero's trailing element rides the roll (not a bone) and
+        // is parked on the chest by poseScarf every frame.
+        const scarf = makeScarf()
+        roll.add(scarf.group)
+        root.userData.scarf = scarf
         // #5746: the GLB rig + board attach here, AFTER index.jsx's one-time
         // rig.traverse(castShadow), so nothing cast a shadow — the snow had no
         // cast contact under the pack. Re-arm the flag on every mesh we just added.
@@ -2227,6 +2232,15 @@ export function makeBoard(color, style = 0, id = 0) {
     mesh.position.y = 0.045
     mesh.userData.num = id + 1
     mesh.userData.logo = id % 6
+    // #12191: dark edge rim — the steel-edge band of a real deck, drawn as a
+    // slightly larger copy of the same extrusion. At chase-cam distance the
+    // bright topsheet vanished into the white snow and the rider read as a
+    // blob floating over the slope; the rim's side wall gives the board a dark
+    // line under the boots from behind, and its top ring an outline from above.
+    const rimGeo = geo.clone()
+    rimGeo.scale(1.05, 1, 1.14)
+    const rim = new THREE.Mesh(rimGeo, new THREE.MeshLambertMaterial({ color: 0x141a22 }))
+    mesh.add(rim)
     // livery decal: bib number + logo shape, unlit so it reads at night/dusk (#615)
     const tex = liveryTexture(id + 1, id % 6)
     const decal = new THREE.Mesh(
@@ -2524,18 +2538,80 @@ function blendHero(hero, pose, tick) {
     }
 }
 
+// #12191: the hero's trailing/settling element — a four-segment scarf chain
+// (ART.md Rule 2: a distinct pose plus a trailing element that carries motion).
+// seg0 is parked on the chest every frame; the chain trails back along -x with
+// a flutter amplitude that scales with speed and a droop that settles the
+// ribbon toward rest when the rider slows, so the silhouette reads even when
+// the body itself is a few dozen pixels.
+function makeScarf() {
+    const mat = new THREE.MeshLambertMaterial({ color: 0xc23b4a })
+    const group = new THREE.Group()
+    const segs = []
+    let parent = group
+    for (let i = 0; i < 4; i++) {
+        const len = 0.24 - i * 0.03
+        const seg = new THREE.Group()
+        const m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.018, 0.15 - i * 0.022), mat)
+        m.position.x = -len / 2
+        seg.add(m)
+        seg.position.x = i === 0 ? 0 : -0.21
+        parent.add(seg)
+        segs.push(seg)
+        parent = seg
+    }
+    return { group, segs }
+}
+
+function poseScarf(root, r, tick) {
+    const s = root.userData.scarf
+    const hero = root.userData.hero
+    if (!s || !hero) return
+    const chest = hero.bones.chest
+    if (!chest) return
+    root.updateMatrixWorld(true)
+    chest.getWorldPosition(tmpV)
+    root.userData.roll.worldToLocal(tmpV)
+    tmpV.y += 0.22
+    tmpV.x -= 0.06
+    s.segs[0].position.copy(tmpV)
+    const v = r.v || 0
+    // flutter scales with speed; the droop settles the ribbon hanging at rest
+    const amp = 0.16 + Math.min(0.55, v * 0.014)
+    const droop = Math.max(0, 0.55 - v * 0.02)
+    for (let i = 0; i < s.segs.length; i++) {
+        s.segs[i].rotation.z = droop * (1 + i * 0.25) + Math.sin(tick * 0.09 - i * 0.8) * amp * 0.5
+        s.segs[i].rotation.y = Math.cos(tick * 0.07 - i * 0.65) * amp * 0.45
+    }
+}
+
 // pose a rig from sim state — crouch, grab, tumble, tilt
 export function poseRider(root, r, tick, override) {
     const { roll, armR, legs, hero } = root.userData
     const pose = heroPose(r, override)
+    poseScarf(root, r, tick)
     if (r.tumble > 0) {
-        roll.rotation.x = tick * 0.6
-        roll.rotation.z = Math.sin(tick * 0.9) * 1.2
+        // #12191: the bail used to spin the roll about the FOOT origin at
+        // g.tick * 0.6 rad/tick — 36 rad/s around an ankle pivot strobed the
+        // rider into a green ball with the deck windmilling out of it. The
+        // tumble now somersaults about the travel axis (z, the #904 flip axis)
+        // at ~1.8 rev/s, with a slow deck-axis wobble and twist, and the pivot
+        // compensation t = COM - R*COM keeps the spin orbiting the assembly's
+        // centre of mass: body and board stay one mass through the fall. At
+        // el = 0 the compensation is exactly zero, so entry is pop-free.
+        const el = 70 - r.tumble
+        roll.rotation.z = -el * 0.19
+        roll.rotation.x = Math.sin(el * 0.11) * 0.45
+        roll.rotation.y = el * 0.05
+        const com = 0.78
+        tmpV.set(0, com, 0).applyEuler(roll.rotation)
+        roll.position.set(-tmpV.x, com - tmpV.y, -tmpV.z)
         root.scale.y = 1
         if (hero) blendHero(hero, pose, tick)
         else { legs.scale.y = 1; armR.rotation.z = 2 }
         return
     }
+    roll.position.multiplyScalar(0.7)
     if (r.air) {
         // #904 (Jon, phone): flips are FRONT/BACK somersaults. The board is built
         // long-axis = local x, up = +y, so the nose swings into the vertical
@@ -2543,6 +2619,7 @@ export function poseRider(root, r, tick, override) {
         // rotation.x, the deck's own long axis, which tipped the board left/right
         // and read as a roll, not a flip.)
         roll.rotation.z = (r.flip * Math.PI) / 180 * (r.flip < 0 ? -1 : 1) * -1
+        roll.rotation.y = 0
         // #791 slice 12: the invert — the grabbed board rolls about its long
         // axis (x in rig space), nose past boot on positive (NIKE), tail over
         // on negative (SOLID). The hands hold the pose while the deck turns.
@@ -2561,6 +2638,7 @@ export function poseRider(root, r, tick, override) {
     // #904: a carve tips the deck onto its edge about the long axis (x); the
     // nose stays down the fall line. The somersault axis (z) rests at 0.
     roll.rotation.z = 0
+    roll.rotation.y = 0
     // #3901: a manual rides nose-up about the same somersault axis (~22°, the
     // back-flip's opening quarter direction) — weight over the tail, nose off
     // the snow. The boot weld below follows the deck, so boots stay welded.
