@@ -1094,7 +1094,12 @@ export default function RogueGame() {
         // the glyphs it narrates at every viewport.
         color: PHOS_BRIGHT, fontSize: isMobile ? 11 : Math.max(13, Math.round(13 * mapScale)),
         lineHeight: isMobile ? '18px' : `${Math.max(18, Math.round(charH))}px`,
-        overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis',
+        // #12261: the cart's voice is not cut mid-word. The line reserved 124px
+        // of right padding for the fixed WATCH pill, so the goal line (~920px of
+        // 16px Courier) ellipsized at desktop 1x and worse on a phone; the
+        // terminal line now wraps to as many rows as the voice needs. Draw-side
+        // layout only — sim, pads and the {char,color} contract untouched.
+        overflow: 'hidden', whiteSpace: 'normal', overflowWrap: 'break-word',
       }}>
         {lastMsg || '\u00A0'}
         {/* #5275 item 3 — the terminal caret: blinks while idle, re-arms on
