@@ -172,7 +172,34 @@ export function makeStage(seed) {
         dir: k[i] < 0 ? -1 : 1,
         sev: abs[i] <= t1 ? 1 : abs[i] <= t2 ? 2 : 3,
     }))
-    return { L: STAGE_L, N, x, y, h, e, k, len: STAGE_L, corners, ds }
+    // The start-line law (#11980): a stage never opens on a corner's heels.
+    // The line is re-pinned to the MIDPOINT of the longest straight between
+    // consecutive corners (the wrap gap included) and the sample grid rotates
+    // so that point becomes s=0. Pure re-parameterization: the ribbon, its
+    // curvature, its hills and the corner set are byte-identical — only WHERE
+    // the line falls moves — so the driver gets a real straight to feel the
+    // car's grip on before the co-driver's first note has to land (LAKE opened
+    // on a sev-2 corner 35 units past the line: the first call fired on tick
+    // 0, and the pace the notes teach is the pace you crash at, learned all at
+    // once). Zero rng draws, so the determinism law survives untouched;
+    // rallycheck pins the law and re-proves the win gate on every seed.
+    let gapBest = -1, midBest = 0
+    for (let i = 0; i < corners.length; i++) {
+        const a = corners[i].s
+        const b = i + 1 < corners.length ? corners[i + 1].s : corners[0].s + STAGE_L
+        if (b - a > gapBest) { gapBest = b - a; midBest = (a + b) / 2 }
+    }
+    const i0 = (((Math.round(midBest / ds) % N) + N) % N)
+    const rot = (arr) => {
+        const out = new Float64Array(N)
+        for (let i = 0; i < N; i++) out[i] = arr[(i + i0) % N]
+        return out
+    }
+    const shift = i0 * ds
+    const lined = corners
+        .map((c) => ({ dir: c.dir, sev: c.sev, s: (((c.s - shift) % STAGE_L) + STAGE_L) % STAGE_L }))
+        .sort((a, b) => a.s - b.s)
+    return { L: STAGE_L, N, x: rot(x), y: rot(y), h: rot(h), e: rot(e), k: rot(k), len: STAGE_L, corners: lined, ds }
 }
 
 // kappaAt(st, s) → signed curvature (per unit) at arc length s (interpolated)
