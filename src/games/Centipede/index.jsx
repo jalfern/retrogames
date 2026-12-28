@@ -1139,12 +1139,29 @@ const CentipedeGame = () => {
         // dark underside and a base skirt. One glyph, two jobs: the ship on
         // the floor and the small ships that are the remaining lives.
         const drawShipGlyph = (x, y, fx) => {
-            const body = '#e8e8f2', dark = '#9d9db2', lit = '#ffffff'
+            // art(#12218): the live ship and the reserve pips shared one bright
+            // silhouette, so at 1x the eye could not tell the hero from its own
+            // echoes on the earth strip. Two render-only changes: the pips wear
+            // a dimmed palette (reserves read quiet), and the live ship wears a
+            // 1px moat of the garden's dark — the silhouette one pixel fat under
+            // the white, so the cluster pops off the mid-green soil and the dark
+            // field alike (the #12209 cabin trick, in the garden's own language).
+            const live = !!fx
+            const body = live ? '#e8e8f2' : '#a7a7b6'
+            const dark = live ? '#9d9db2' : '#7b7b8c'
+            const lit = live ? '#ffffff' : '#cfcfda'
             // art(#8670): the glide — the glyph leans into travel and the
             // thrust plume rides under the skirt. The life pips call it without
             // fx and stay still, so the live ship reads apart from the pips at
             // a glance (ART.md rule 2: the hero moves, something trails).
             const lean = fx && Math.abs(fx.vx) > 0.4 ? (fx.vx > 0 ? 1 : -1) : 0
+            if (live) {
+                ctx.fillStyle = '#07120c'
+                ctx.fillRect(x + 6 + lean, y, 4, 7)        // barrel + shoulder moat
+                ctx.fillRect(x + 4 + lean, y + 4, 8, 4)    // shoulder step moat
+                ctx.fillRect(x + 2, y + 6, 12, 6)          // body + underside moat
+                ctx.fillRect(x + 1 - lean, y + 12, 14, 4)  // skirt + fin-tip moat
+            }
             ctx.fillStyle = body; ctx.fillRect(x + 7 + lean, y + 1, 2, 5)   // barrel
             ctx.fillStyle = dark; ctx.fillRect(x + 8 + lean, y + 1, 1, 5)   // barrel shade
             ctx.fillStyle = lit;  ctx.fillRect(x + 7 + lean, y, 2, 1)       // muzzle glint
@@ -1154,7 +1171,7 @@ const CentipedeGame = () => {
             // the body a face and flared skirt fins give it a stance, so at
             // phone scale the hero reads as a character, not a white cluster
             // (the plume + sparks stay the motion half, judged in play).
-            ctx.fillStyle = '#57c9a6'; ctx.fillRect(x + 6, y + 7, 4, 2) // canopy
+            ctx.fillStyle = live ? '#57c9a6' : '#3f8f76'; ctx.fillRect(x + 6, y + 7, 4, 2) // canopy
             ctx.fillStyle = lit;  ctx.fillRect(x + 6, y + 7, 2, 1)   // canopy glint
             ctx.fillStyle = dark; ctx.fillRect(x + 3, y + 11, 10, 2) // underside
             ctx.fillStyle = body; ctx.fillRect(x + 2 - lean, y + 13, 12, 2) // skirt
