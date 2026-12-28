@@ -178,9 +178,9 @@
     ]
   },
   "GrindCity": {
-    "last": "2026-12-28T12:23:11Z",
-    "found": 1,
-    "note": "scout round 18 (SQUAD SCOUT slot b): full player pass — all 13 parks desktop 1280x720 + phone 390x844, zero pageerrors, telemetry + frames in scratch. THE COMMONS named the bare park: the dead zone's west flank wore nothing at all and a blank haze wall (FAR_RING index 1, world 166/34, 24x18 m) stood over the green — the frozen sheet's clip-5 bar ('the space between park and horizon never empty') answered with a blank plane. Root cause: the horizon rings are polar tables around the world origin built when the plaza was the whole world; their east arc stands inside the skatable strip — census 11 of 104 boxes (SKYLINE 3 incl. a 32 m rise in the quarry's strip, FAR_RING 4, FAR_MASS 4), one near-miss (FAR_RING 3, gap 3.0) stays by the bounding-circle law. filed 1: #12184 (park / commons props) — the park-strip cull plus the dead-zone weave; built and shipped same session. BATHS ruled out by play (#11600 fills it); the bare-park read was the commons' dead zone, not a missing park."
+    "last": "2026-12-28T15:08:14Z",
+    "found": 2,
+    "note": "scout round 19 (SQUAD SCOUT slot b): played the run (drop-in works, plaza reads) — the LOBBY was the defect. Measured, not guessed: at 1280x720 the attract column is ~850px of content in a 720px viewport (plate -63..784, title top -38 clipped, drop-in message 743..759 below the fold, docOverflow 0 = clipped unreachable); phone 390x844 column top 7 collides with the pad-band JALFERN.COM mark (0..60). filed 2: #12205 (desktop fit, lane b — built and shipped same session: ONE exclusive 501-900px compression band, 4-up grid h-10 at the 400px cap (#9768 law), tightened margins; post-fix plate 76..645 in 720, message 632 <= footer 642, grindlobbyfit 10/10 desktop+landscape) and #12206 (phone top band, lane d — NOT built here). Trap worth keeping: the combined single-paren media form (min-height:501px and max-height:900px) matches NOTHING in Chrome — matchMedia and the stylesheet both reject it; the two-paren form (min-height:501px) and (max-height:900px) is the law (the HUD's pointer:coarse_and_(max-width:480px) already ships it)."
   },
   "SSX": {
     "last": "2026-12-27T18:14:35Z",

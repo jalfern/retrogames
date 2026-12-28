@@ -6992,16 +6992,31 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             grammar as the crown card (rounded, black/60 family);
                             the blur is what keeps a gold card from reading as ink
                             on the title. */}
-                        <div className="flex max-w-[94vw] flex-col items-center rounded-3xl border border-white/10 bg-black/50 px-2 py-5 backdrop-blur-[2px] sm:px-10 sm:py-6 [@media(max-height:500px)]:py-2">
-                        <div data-q="attract-title" className="text-6xl [@media(max-height:500px)]:text-4xl font-black italic tracking-tight text-[#ffd35e] drop-shadow-[0_4px_0_rgba(0,0,0,.9)]">GRIND CITY</div>
-                        <div className="mt-1 text-sm tracking-[0.5em] text-white/80 [@media(max-height:500px)]:mt-0.5 [@media(max-height:500px)]:text-[11px]">{numWord(PARKS.length)} PARKS · {numWord(STAGES.length)} LINES</div>
+                        {/* #12205 — THE SHORT-VIEWPORT TIER: the column is ~850px
+                            of content (title, tagline, mode row, the 20-card grid,
+                            coach card, message) and at 1280×720 — the harness cut
+                            and a very common laptop — it overflowed a 720px
+                            viewport: the title clipped at the top edge, the
+                            drop-in message below the fold, clipped unreachable
+                            (docOverflow 0). One exclusive band, 501–900px tall
+                            (the ≤500px landscape tier above is untouched; above
+                            900 the full column fits), compresses one step: grid
+                            4-up with h-10 cells, tightened margins, py-3 plate.
+                            Nothing is removed — every card, the coach card and
+                            the message stay; the column simply fits. The arbitrary
+                            media variant lands after sm: in the cascade, the same
+                            order this plate's sm:py-6 + max-height:500px py-2
+                            pair already ships on. */}
+                        <div className="flex max-w-[94vw] flex-col items-center rounded-3xl border border-white/10 bg-black/50 px-2 py-5 backdrop-blur-[2px] sm:px-10 sm:py-6 [@media(min-height:501px)_and_(max-height:900px)]:py-3 [@media(max-height:500px)]:py-2">
+                        <div data-q="attract-title" className="text-6xl [@media(min-height:501px)_and_(max-height:900px)]:text-5xl [@media(max-height:500px)]:text-4xl font-black italic tracking-tight text-[#ffd35e] drop-shadow-[0_4px_0_rgba(0,0,0,.9)]">GRIND CITY</div>
+                        <div className="mt-1 text-sm tracking-[0.5em] text-white/80 [@media(min-height:501px)_and_(max-height:900px)]:mt-0.5 [@media(max-height:500px)]:mt-0.5 [@media(max-height:500px)]:text-[11px]">{numWord(PARKS.length)} PARKS · {numWord(STAGES.length)} LINES</div>
                         {best && (
-                            <div className={`mt-3 max-w-[88vw] text-center text-sm font-bold tracking-[0.25em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(max-height:500px)]:mt-1 ${best.won ? 'text-[#ffd35e]' : 'text-white/85'}`}>
+                            <div className={`mt-3 max-w-[88vw] text-center text-sm font-bold tracking-[0.25em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(min-height:501px)_and_(max-height:900px)]:mt-1 [@media(max-height:500px)]:mt-1 ${best.won ? 'text-[#ffd35e]' : 'text-white/85'}`}>
                                 {allTime ? 'ALL-TIME BEST LINE' : 'BEST LINE'} {best.score} PTS · {best.letters}/5{best.won ? ' ★ GOALS' : ''}
                             </div>
                         )}
                         {sharedPts != null && (
-                            <div className="mt-2 text-sm font-black italic tracking-[0.25em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(max-height:500px)]:mt-0.5 [@media(max-height:500px)]:text-xs">SHARED LINE · {sharedPts} PTS</div>
+                            <div className="mt-2 text-sm font-black italic tracking-[0.25em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(min-height:501px)_and_(max-height:900px)]:mt-1 [@media(max-height:500px)]:mt-0.5 [@media(max-height:500px)]:text-xs">SHARED LINE · {sharedPts} PTS</div>
                         )}
                         {/* #8321 — the mode buttons ARE the phone's drop-in: tap
                             RUN n / FREE SKATE and the seat's card rides in that
@@ -7013,7 +7028,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             none — the shop chip and resume line opt in the same
                             way), and Enter/Space on a focused chip rides the
                             shop chip's own keyboard arm. */}
-                        <div className="mt-6 sm:mt-8 flex gap-3 text-sm font-bold tracking-widest [@media(max-height:500px)]:mt-2">
+                        <div className="mt-6 sm:mt-8 flex gap-3 text-sm font-bold tracking-widest [@media(min-height:501px)_and_(max-height:900px)]:mt-4 [@media(max-height:500px)]:mt-2">
                             <button type="button" data-q="mode-run" onPointerDown={(e) => { e.stopPropagation(); if (hud.dropInFn.current) hud.dropInFn.current('run') }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.dropInFn.current) hud.dropInFn.current('run') } }} className={`pointer-events-auto rounded border px-3 py-1 ${mode === 'run' ? 'border-[#ffd35e] text-[#ffd35e]' : 'border-white/30 text-white/40'}`}>◀ RUN {stageSel + 1}</button>
                             <button type="button" data-q="mode-free" onPointerDown={(e) => { e.stopPropagation(); if (hud.dropInFn.current) hud.dropInFn.current('free') }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.dropInFn.current) hud.dropInFn.current('free') } }} className={`pointer-events-auto rounded border px-3 py-1 ${mode === 'free' ? 'border-[#ffd35e] text-[#ffd35e]' : 'border-white/30 text-white/40'}`}>FREE SKATE ▶</button>
                         </div>
@@ -7031,7 +7046,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             narrow screens — but the GRID stays, because the
                             grid is the answer to "I don't know if I can jump
                             to other levels". */}
-                        <div data-q="stage-select" className={`mt-3 text-center text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(max-height:500px)]:mt-1 ${stageUnlocked > 0 ? 'text-[#ffd35e]' : 'text-white/70'} ${coachCard ? ' max-sm:hidden' : ''}`}>
+                        <div data-q="stage-select" className={`mt-3 text-center text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(min-height:501px)_and_(max-height:900px)]:mt-1 [@media(max-height:500px)]:mt-1 ${stageUnlocked > 0 ? 'text-[#ffd35e]' : 'text-white/70'} ${coachCard ? ' max-sm:hidden' : ''}`}>
                             {/* #3941 slice 169 — a complete ladder wears the ★. */}
                             ▲▼ {ladderDone ? '★ ' : ''}
                             {/* #5697 slice 170 — THE FINAL CARD's lobby face: the
@@ -7099,7 +7114,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                         {/* #3470 waiting line — a run left mid-page waits right here;
                             R or tap continues it at the exact tick. */}
                         {pendingV && (
-                            <span data-q="resume-line" onPointerDown={(e) => { e.stopPropagation(); if (hud.resumeFn.current) hud.resumeFn.current() }} className="pointer-events-auto mt-3 rounded border border-[#7dffb0]/60 bg-black/50 px-3 py-1 text-sm font-black italic tracking-[0.12em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] animate-pulse sm:tracking-[0.2em] [@media(max-height:500px)]:mt-1">YOUR RUN WAITS · {pendingV.sim.score} PTS — R / TAP</span>
+                            <span data-q="resume-line" onPointerDown={(e) => { e.stopPropagation(); if (hud.resumeFn.current) hud.resumeFn.current() }} className="pointer-events-auto mt-3 rounded border border-[#7dffb0]/60 bg-black/50 px-3 py-1 text-sm font-black italic tracking-[0.12em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] animate-pulse sm:tracking-[0.2em] [@media(min-height:501px)_and_(max-height:900px)]:mt-1 [@media(max-height:500px)]:mt-1">YOUR RUN WAITS · {pendingV.sim.score} PTS — R / TAP</span>
                         )}
                         {/* #3941 slice 11 (#3964 finding 4): a visitor who has
                             never dropped in gets the line explained in one card —
@@ -7124,13 +7139,17 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             wears its park's FACE (faces.js) plus the card's
                             own short name up front: the THPS-picker law — the
                             player chooses by look, not by number. */}
-                        <div data-q="stage-grid-hint" className="mt-3 max-w-[92vw] text-center text-[10px] font-black tracking-[0.16em] text-white/70 drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(max-height:500px)]:mt-1">{numWord(STAGES.length)} CARDS · {numWord(PARKS.length)} PARKS — TAP A CARD TO PICK IT</div>
+                        <div data-q="stage-grid-hint" className="mt-3 max-w-[92vw] text-center text-[10px] font-black tracking-[0.16em] text-white/70 drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(min-height:501px)_and_(max-height:900px)]:mt-1 [@media(max-height:500px)]:mt-1">{numWord(STAGES.length)} CARDS · {numWord(PARKS.length)} PARKS — TAP A CARD TO PICK IT</div>
                         {/* #9768 — the grid is width-capped so a face keeps its
                             native 10:3 read at every viewport: the phone's
                             3-up picker and the landscape 7-up row set the
                             cell size, and a wide desktop window centers the
-                            same row instead of stretching the vignettes. */}
-                        <div data-q="stage-grid" className="mx-auto mt-2 grid w-full max-w-[400px] grid-cols-3 gap-1.5 [@media(max-height:500px)]:mt-1 [@media(max-height:500px)]:max-w-[720px] [@media(max-height:500px)]:grid-cols-7 [@media(max-height:500px)]:gap-1">
+                            same row instead of stretching the vignettes.
+                            #12205 — the short-desktop band (501–900px tall)
+                            sets a 4-up row at the same 400px cap: 97px cells,
+                            the closest the cap comes to the face's native
+                            10:3, five rows instead of seven. */}
+                        <div data-q="stage-grid" className="mx-auto mt-2 grid w-full max-w-[400px] grid-cols-3 gap-1.5 [@media(min-height:501px)_and_(max-height:900px)]:mt-1 [@media(min-height:501px)_and_(max-height:900px)]:grid-cols-4 [@media(min-height:501px)_and_(max-height:900px)]:gap-1 [@media(max-height:500px)]:mt-1 [@media(max-height:500px)]:max-w-[720px] [@media(max-height:500px)]:grid-cols-7 [@media(max-height:500px)]:gap-1">
                             {STAGES.map((_, i) => {
                                 const cap = LADDER.some((b) => b.capstone === i)
                                 const sel = stageSel === i
@@ -7138,7 +7157,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                                     <button key={i} type="button" data-q="stage-row"
                                         onPointerDown={(e) => { e.stopPropagation(); if (hud.pickStageFn.current) hud.pickStageFn.current(i) }}
                                         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.pickStageFn.current) hud.pickStageFn.current(i) } }}
-                                        className={`pointer-events-auto flex h-12 w-full flex-col overflow-hidden rounded border pb-0.5 text-[9px] font-black tracking-[0.06em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(max-height:500px)]:h-10 [@media(max-height:500px)]:text-[8px] ${sel ? 'border-[#ffd35e] bg-[#ffd35e]/20 text-[#ffd35e]' : cap ? 'border-[#ffd700]/60 text-[#ffd700]/90' : 'border-white/25 text-white/60'}`}>
+                                        className={`pointer-events-auto flex h-12 w-full flex-col overflow-hidden rounded border pb-0.5 text-[9px] font-black tracking-[0.06em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(min-height:501px)_and_(max-height:900px)]:h-10 [@media(min-height:501px)_and_(max-height:900px)]:text-[8px] [@media(max-height:500px)]:h-10 [@media(max-height:500px)]:text-[8px] ${sel ? 'border-[#ffd35e] bg-[#ffd35e]/20 text-[#ffd35e]' : cap ? 'border-[#ffd700]/60 text-[#ffd700]/90' : 'border-white/25 text-white/60'}`}>
                                         <StageFace i={i} />
                                         <span data-q="stage-name" className="truncate px-0.5 text-center leading-[1.15]">{cap ? `👑 ${STAGES[i].short}` : STAGES[i].short}</span>
                                     </button>
@@ -7147,7 +7166,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                         </div>
                         <div ref={hud.tourHide} data-q="attract-tourhide" className="flex flex-col items-center transition-opacity duration-700">
                         {coachCard && (
-                            <div data-q="coach-card" className="mt-3 rounded border border-[#7dffb0]/40 bg-black/50 px-4 py-2 text-center [@media(max-height:500px)]:mt-1 [@media(max-height:500px)]:py-1">
+                            <div data-q="coach-card" className="mt-3 rounded border border-[#7dffb0]/40 bg-black/50 px-4 py-2 text-center [@media(min-height:501px)_and_(max-height:900px)]:mt-1 [@media(min-height:501px)_and_(max-height:900px)]:py-1 [@media(max-height:500px)]:mt-1 [@media(max-height:500px)]:py-1">
                                 <div className="text-[11px] font-black italic tracking-[0.18em] text-[#7dffb0]">FIRST LINE?</div>
                                 <div data-q="coach-lead" className="mt-1 max-w-[88vw] text-[10px] tracking-[0.12em] text-white/85 [@media(max-height:500px)]:mt-0.5">{demoV.done ? 'SEEN IT ALL — NOW DROP IN' : 'WATCH THE LOCAL — LAND CLEAN TO BANK'}</div>
                                 {/* #3941 slice 159 (#5556 gap #6) — the walk-by
@@ -7168,7 +7187,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                                 )}
                             </div>
                         )}
-                        <div className="mt-5 sm:mt-10 [@media(max-height:500px)]:mt-2"><AttractMessage messages={[...MESSAGES, ...(ladderDone ? [LADDER_DONE_MSG] : []), PRESS]} /></div>
+                        <div className="mt-5 sm:mt-10 [@media(min-height:501px)_and_(max-height:900px)]:mt-2 [@media(max-height:500px)]:mt-2"><AttractMessage messages={[...MESSAGES, ...(ladderDone ? [LADDER_DONE_MSG] : []), PRESS]} /></div>
                         </div>
                         </div>
                     </div>
