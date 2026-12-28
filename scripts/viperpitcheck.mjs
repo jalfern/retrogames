@@ -602,7 +602,7 @@ if (MUT) {
     const gsrc = fs.readFileSync(path.join(HERE, '../src/games/ViperPit/index.jsx'), 'utf8')
     const cfg = fs.readFileSync(path.join(HERE, '../src/config/games.js'), 'utf8')
     const esrc = fs.readFileSync(path.join(HERE, '../src/engine/fighting.js'), 'utf8')
-    ok(/secondAction=\{\{ label: 'K', code: 'KeyZ' \}\}/.test(gsrc), 'phone pad: secondAction K still carries KeyZ')
+    ok(/secondAction=\{\{ label: 'KICK', code: 'KeyZ' \}\}/.test(gsrc), 'phone pad: secondAction KICK still carries KeyZ (#12067 verb-ified the B face)')
     ok(/thirdAction=\{\{ label: 'HP', code: 'KeyK' \}\}/.test(gsrc), 'phone pad: thirdAction HP carries KeyK (heavy punch)')
     ok(/fourthAction=\{\{ label: 'HK', code: 'KeyI' \}\}/.test(gsrc), 'phone pad: fourthAction HK carries KeyI (heavy kick)')
     ok(/\{ label: 'HP', code: 'KeyK', pad: 2 \}/.test(cfg), 'registry pad: HP declared in full-pad slot 2 (□)')

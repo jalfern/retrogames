@@ -109,6 +109,12 @@ export const VERB_GLYPH_PATHS = {
         'M8.5 2.5 H15.5 V5.1 H8.5 Z',
         'M10.9 5.1 H13.1 V13.5 H10.9 Z M7.9 13.5 H16.1 L15 19.6 Q12 22.2 9 19.6 Z',
     ],
+    // the sprout: a stem with two leaves — the garden's own plant verb (#12067)
+    PLANT: [
+        'M11.3 21.5 V9.5 H12.7 V21.5 Z',
+        'M11.3 14.8 Q4 15 3.2 7.8 Q10.6 8.2 11.3 14.8 Z',
+        'M12.7 12.8 Q20 13 20.8 5.8 Q13.4 6.2 12.7 12.8 Z',
+    ],
     // the hose opens: a water drop
     SOAK: ['M12 2.5 Q17.6 10.2 17.6 14.6 A5.6 5.6 0 0 1 6.4 14.6 Q6.4 10.2 12 2.5 Z'],
     // the bike: two wheel rings around one frame triangle
@@ -192,7 +198,7 @@ export const VERB_GLYPH_PATHS = {
 // #11684 scout r26: HOP leaps like JUMP — the rising arc is the shape of
 // leaving the ground (TidalRush's water verb is a hop; one meaning, one
 // silhouette, the word carries the scale).
-const SYNONYMS = { TOSS: 'THROW', FAST: 'BOOST', SPEED: 'BOOST', 'TURN R': 'ROTATE', HOP: 'JUMP', 'END TURN': 'TURN' }
+const SYNONYMS = { TOSS: 'THROW', FAST: 'BOOST', SPEED: 'BOOST', 'TURN R': 'ROTATE', HOP: 'JUMP', 'END TURN': 'TURN', PICK: 'GRAB' }
 
 // The glyph for a verb: an array of SVG path strings, or null when the verb
 // has no honest glyph (FIRE keeps its flame in VirtualControls; an unmapped
