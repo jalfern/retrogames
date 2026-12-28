@@ -16,6 +16,13 @@ import { CORE, SCOPES } from './checks.mjs';
 import { parseQuarantine, invalidQuarantine, isQuarantined } from './lib/quarantine.mjs';
 
 const argv = process.argv.slice(2);
+// #12130: `run-checks | head` closes our stdout mid-replay; the next write
+// would throw EPIPE and kill the series, orphaning the spawned check — a
+// --mutate leg then keeps mutating a worktree nobody is watching (.mutant-
+// running). Swallow write errors so the parent lives to reap every child;
+// the output just goes nowhere.
+process.stdout.on('error', () => {});
+process.stderr.on('error', () => {});
 const smokeMode = argv.includes('--smoke');
 const planMode = argv.includes('--plan');
 const selftestMode = argv.includes('--selftest');
@@ -30,6 +37,35 @@ function flagValue(name) {
   return { present: false, value: null };
 }
 const onlyFlag = flagValue('--only');
+
+// #12130: validate argv before anything dispatches. An unknown flag (a typo,
+// or --help) used to fall through to the normal-mode loop at the bottom of
+// this file — a mutants-ON replay that plants mutants in the caller's
+// worktree and freezes it (#2047). Help prints usage and exits 0; anything
+// unknown prints the offending flag and exits 2 without running a check.
+const USAGE = `usage: node scripts/run-checks.mjs [flags]
+  (no flag)     full nightly replay of scripts/checks.mjs, mutants ON — never pipe to head (#12130)
+  --plan        print the resolved plan, run nothing (combine with --only "a,b")
+  --selftest    assert the table logic, run nothing (the CI static job runs it pre-install)
+  --smoke       replay the browser tier instead of the static tier
+  --only "a,b"  replay just those static-tier labels (the red-main fast path, #6271)`;
+const KNOWN_FLAGS = new Set(['--plan', '--selftest', '--smoke', '--only']);
+function argvIssue(args) {
+  if (args.some((a) => a === '--help' || a === '-h')) return { help: true };
+  for (const a of args) {
+    if (!a.startsWith('-')) continue; // --only's value is positional; only flags are checked
+    const name = a.includes('=') ? a.slice(0, a.indexOf('=')) : a;
+    if (!KNOWN_FLAGS.has(name)) return { unknown: a };
+  }
+  return null;
+}
+const argvBad = argvIssue(argv);
+if (argvBad?.help) { console.log(USAGE); process.exit(0); }
+if (argvBad) {
+  console.error(`unknown flag "${argvBad.unknown}" — nothing ran; run-checks.mjs accepts --plan, --selftest, --smoke and --only "a,b" (a bare invocation is the mutants-ON nightly)`);
+  console.error(USAGE);
+  process.exit(2);
+}
 
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const failed = [];
@@ -156,6 +192,16 @@ if (selftestMode) {
     'resolveOnly keeps the one valid label of a mixed request');
   ok(bad.errors.length === 2 && bad.errors.some((e) => e.includes('nopecheck')) && bad.errors.some((e) => e.includes('vpadboot')),
     'unknown and smoke labels are both rejected, each with its reason');
+  // #12130 argv guard: help and unknown flags are caught before dispatch,
+  // so a typo can never fall through to the mutants-ON nightly replay.
+  ok(argvIssue(['--plan']) === null && argvIssue(['--selftest', '--smoke']) === null
+    && argvIssue(['--only', 'lint:ai']) === null && argvIssue(['--only=x=y']) === null,
+    'argvIssue accepts every known flag form, including --only with its value');
+  ok(argvIssue(['--help']).help === true && argvIssue(['-h', '--plan']).help === true,
+    'argvIssue treats --help and -h as help, wherever they sit');
+  const unk = argvIssue(['--smoke', '--nope=1']);
+  ok(unk !== null && !unk.help && unk.unknown === '--nope=1',
+    'argvIssue names the first unknown flag, the =-form included');
   // #8091 wiring audit: every "alias -- --mutate" leg must run a script that
   // actually parses --mutate. The 17 scripts that spoke only --mutant would
   // have silently run the plain suite under this table (DD's pill-blind
