@@ -230,6 +230,9 @@ const ArkanoidGame = () => {
                 // no-op, not a restart.
                 else if (e.type === 'launch') { audioController.playSweep(360, 620, 0.12, 'square', 0.05); if (screenRef.current === 'play') audioController.startMusic('arkanoid') }
                 else if (e.type === 'caught') { audioController.playTone(180, 0.08, 'triangle', 0.05) }
+                // #12231 — the catch's moment runs out: a soft down-sweep, the
+                // ball leaving on its own (launch's answer above is the up-sweep).
+                else if (e.type === 'catchRelease') { audioController.playSweep(520, 300, 0.09, 'triangle', 0.04) }
                 else if (e.type === 'capsuleDrop') { audioController.playTone(700, 0.05, 'triangle', 0.05) }
                 else if (e.type === 'ballLost') { audioController.playSweep(320, 140, 0.2, 'square', 0.06) }
                 else if (e.type === 'enemySpawn') { audioController.playSweep(820, 240, 0.18, 'sawtooth', 0.04) }
