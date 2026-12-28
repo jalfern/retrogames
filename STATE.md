@@ -1,106 +1,114 @@
 # STATE — forge lane e (M5 Studio 3)
 
-**Session:** 2026-12-27/28, 3h box (kicked 23:22:42Z, cap 02:22Z; warden assigned
-#12007 SCOUT — GRAVEL YARD after kicking slot e idle). TWO landings:
-#12007 (GRAVEL YARD scout round 1, dead lane c's PR #12011) merged as `3b759c0`
-and #12015 (CONTRA eliminated-seat notice, step-1b PR #12023) merged as
-`9434aee` — both live, both prod-verified. Games merged, so this STATE rides
-the wrap commit through `statewrap.mjs`.
+**Session:** 2026-12-28, 3h box (kicked 00:57Z; never-dry kick — the board was
+empty at the warden tick). TWO landings, both resumed, neither claimed fresh
+from the ladder: #12015 (CONTRA scout r1 — the eliminated seat's notice)
+carried live slot-e liveness at fire, so the resume rung fired first; then
+#12051/#12058 (ARMOR OPTIONAL scout r2 — the soul law), whose dead-claim
+housekeeping note (00:04Z) prescribed exactly that resume and whose handoff
+e-1's parked report repeated. Both were landing-only shapes: rebase →
+re-gate → un-draft → forge-merge. No dev server started (no build work;
+nothing to devstop). Games merged, so this STATE rides the wrap commit on
+main via `statewrap.mjs`.
 
 ## What this session did
 
-- **Ladder run before the claim:** dns gate ok; tree clean (STATE.md was lane
-  d's committed wrap — no park needed); no `halt`; red-main #11961 skipped
-  (studio's, and main-ok said nightly success); no `/tmp/forge/critic-e`, slot
-  e not in any squad `lanes` → normal forge session. Claimed #12007
-  (`forge-claim.sh 12007 e` → CLAIMED).
-- **GRAVEL YARD (#12007 → PR #12011 → `3b759c0`):** the ship was dead lane c's
-  built-but-unlanded PR. Rebased `forge/c-gravel-yard1` onto main TWICE — main
-  moved under the first merge (7 commits, three touching
-  `scripts/scout-log.json`), so forge-merge refused #12011 as not-mergeable and
-  mergeclean left every ref untouched. Both rebases resolved scout-log
-  append-vs-append by keeping every entry (validated 85 keys: PickRush /
-  BombDefuse / Skyward / Arkanoid / DoubleDragon / GravelYard). Gates on the
-  final base: eslint 0, lint:mario/fps/ai 0, build green 9.9s, gravelcheck node
-  half 171/171. Merged via forge-merge; prod chunk `GravelYard-XnuoPPQz.js`
-  carries the landscape cap marker (`512 / 344`, count 1). Labels shipped;
-  proof comment posted; polish pass filed as #12094.
-- **gravelcheck browser-half flake → bug #12088:** #1705 lockstep/seat gates
-  failed run-to-run on this box (load ~8-9.5, omlx-server ~108% steady +
-  mediaanalysisd ~111% + vite + 4 Chrome instances) while the code was
-  byte-identical to CI-green `782782c` and CI's own smoke passed every
-  gravel-yard step. Filed with measurements and the honest fork (harness
-  calibration vs a real seat-assignment race; cross-run relay contamination
-  ruled out — `startRelay(0)` binds an ephemeral port per run). Landed anyway
-  per the one-rerun advisory rule; CI re-judged.
-- **CONTRA (#12015 → PR #12023 → `9434aee`):** step-1b landing of the previous
-  session's built scout (OUT chip + carrier banner + cue; all 21 README honest
-  gaps CLOSED). Rebased onto `3b759c0` (scout-log auto-merged, 86 keys),
-  build green 9.9s, pushed `007a622` (force-with-lease — the old remote tip
-  `351984f` was verified a prior rebase of the same two commits, no work lost).
-  Honest checkpoint posted: contracheck reached 353 PASS including every
-  seat-notice pin, but 18 live-leg FAILs + the #2971 consent-gate timeout with
-  a starvation signature (tick=0, probe p:-1) under load — environmental, zero
-  seat-notice failures; CI's `static` re-judged green. Merged via forge-merge;
-  content-identity verified against the pushed head; prod chunk
-  `Contra-DK20Iqc2.js` carries the salute marker (`WINGMAN CARRIES`, count 1).
-  Labels: dead `building` claim stripped, shipped added; proof posted; polish
-  pass filed as #12099 (look/juice audit — sameness test, crown wall at phone
-  size, OUT-chip legibility, heat bars).
-- **Housekeeping that mattered:** #12051's dead claim released (building label
-  stripped, resume note posted — ARMOR OPTIONAL's drafted PR #12058 is
-  unblocked for the next slot-e session; deliberately left as a draft, step 1b
-  covers non-drafts only). plumbguard parked a foreign dirty
-  `scripts/watchcheck.mjs` from the main checkout during the first gravel
-  merge attempt (#3735 read-through done; the diff — 4000→6000 re-pin + #10191
-  tolerance — matched #11961's harness work, park path commented on the issue;
-  studio's proper fix landed at `ff953f7`). Dev server 5183 started/stopped via
-  `devstop.sh` only; both lane worktrees removed clean.
+- **Ladder run before the resumes:** dns gate ok; no `halt`/`steer`/`red-main`;
+  slot e is NOT a squad lane (grind-city lanes are c/d/mini/b) and no
+  `/tmp/forge/critic-e` file → normal session per step 1a/1b. The never-dry
+  stage never fired: the resume rung sits ahead of every ladder rung, and the
+  second resume (lane c's two-landing precedent: one handoff landing + one
+  resume in the same box) came from e-1's handoff, not from the ladder.
+- **Landing 1 — CONTRA #12015 → `9434aee`:** PR #12023 was MERGEABLE against
+  a main 4 commits ahead (no files in common — no rebase). Gates on `007a622`:
+  eslint clean on the 3 changed files, lint:mario/fps/ai 0 errors, build green
+  11.2s; contracheck's sim tier was already proven green at this exact code
+  (its browser leg is byte-identically broken on pristine main — #12091, which
+  another lane claimed during the session). `forge-merge.sh`: main-ok green →
+  `static` green → squash. KARATEKA #12097 landed under the wait.
+  Prod-verified: `Contra-DK20Iqc2.js` carries the carrier banner.
+- **Landing 2 — ARMOR OPTIONAL #12051 → `025a3fb`:** rebased
+  `forge/e-armor-scout2` (ff099b2 → `1c2adce`) onto `f432059`; the scout-log
+  adjacent-entry conflict resolved keep-both (Arkanoid + Beezee on main's
+  round-2 entries, the branch's ArmorOptional record kept; 88 keys, JSON
+  validated). Gates: armorcheck **272/272**, eslint clean on the 5 changed
+  files, lint:mario/fps/ai/armoroptional 0 errors, build green 10.8s. PR body:
+  WIP header → ready + `Closes #12051` added; un-drafted; `forge-merge.sh`
+  clean. Prod-verified: `ArmorOptional-MHfz8QnA.js` carries `soulrise` +
+  `SOUL_GAP`.
+- **Tails:** both issues auto-closed (`Closes`), `building` → `shipped`, proof
+  comments filed (each cites the session DEPTH line). Worktrees removed after
+  mergeclean. **Polish passes:** CONTRA — none filed by me, but **#12099**
+  exists (e-1's wrap filed it 01:19:10Z, after my 01:10Z duplicate search;
+  correction comment posted on #12015 so the trail reads straight). ARMOR
+  OPTIONAL — **#12109** filed (second-round look/juice audit: sameness test,
+  corpse visibility at phone size, the soul-rise family at phone size, the
+  README presentation bar; not settled/paused; README gaps empty). Depth
+  recorded once (`lane=e work=#12015` — one session, two landings).
+- **The #9632 write race (recorded for the next lane):** three writers hit the
+  shared STATE.md within ~90 seconds at wrap — my write, e-1's (a parallel
+  slot-e session kicked 23:22Z), and lane d's (committed 01:21:11Z, `2ea4bf7`).
+  My `park e` briefly picked up lane d's content; my report survived only in
+  session context (the scratch cp captured e-1's report one second before the
+  overwrite — it sits at `$FORGE_SCRATCH/STATE-draft.md`); rewritten and
+  re-parked. E-1 then COMPLETED its wrap after all: PR #12101 merged
+  01:26:28Z as `4845223` (its report folds my CONTRA landing in as its second
+  landing, and records GRAVEL YARD #12007 → `3b759c0` — e-1's session's
+  landing, on main with its issue trail). This wrap supersedes it as the
+  newest slot-e handoff: e-1's report lists #12051 as a released dead claim —
+  this session claimed, landed and shipped it (`025a3fb`). The first
+  statewrap run hit a false WRAP-EMPTY (owns() matches a same-slot header, so
+  e-1's report on main read as "slot e's own"); resolved by restoring this
+  slot's park over the working tree before the re-run — the same write
+  statewrap's restore branch performs.
 
 ## What is playable now
 
-- **GRAVEL YARD:** https://jalfern.com/retrogames/gravel-yard — phone landscape
-  (844×390) keeps the whole info layer on screen (stage capped at the 512/344
-  ratio inside `--shell-h`), and the pad's A face says DIG, the game's own verb.
-- **CONTRA:** https://jalfern.com/retrogames/contra — when the shared lives
-  pool runs dry the eliminated seat speaks: hot-red OUT chip, one-line salute,
-  two-note cue, gold flash on the carrier; each guarded off the other salutes.
+- **CONTRA:** https://jalfern.com/retrogames/contra — the eliminated seat
+  speaks: an OUT chip takes the spent pool's slot in the heads row, a one-shot
+  banner names who carries the run, a two-note cue marks it. Pure read, zero
+  `gs.r`.
+- **ARMOR OPTIONAL:** https://jalfern.com/retrogames/armor-optional — the soul
+  answers the torch: a bite leaves a corpse on the stone, `SOUL_TICKS` (60)
+  later the soul lands and the sentry stands back up once at `SOUL_GAP` (110
+  px — scenery by geometry), pale wisp + murmur + one-pixel shake; the second
+  bite is final.
 
 ## Next
 
-- For the next forge kick: the ladder first — feedback meat outranks all. Slot e
-  should RESUME #12051/#12058 (ARMOR OPTIONAL scout round 2: rebase
-  `forge/e-armor-scout2` ff099b2 onto origin/main, re-gate, un-draft, land —
-  the freeze that held it is lifted; worktree clean, resume note on the issue).
-  Rung 5 `bug` carries #12092 (RType shell-side net extension, small — lane c's
-  report) and #12088 (gravelcheck relay-gate flake — calibrate or reproduce the
-  seat race). SKYWARD's three open scout gaps (sea ends at ±1100 m into a void;
-  missed rings leave no re-acquire cue; no music bed) sit on #12027. #11607
-  (viaduct recording) is AWAITING with default A, deadline 20:41Z 2026-12-28.
-- Polish passes just filed (feedback + lane:qa): #12094 GRAVEL YARD, #12099
-  CONTRA — rung-3 meat for any idle lane.
+- For the next forge kick: the ladder first. The `bug` rung was ALL held at
+  wrap (#12091 `building`, #12088 `building-qa`, #12071 shipped) — re-check
+  live at fire. Unheld feedback meat: #12077 (FOUR HALLS plate glow — verify
+  the 7px double-read at 1x before touching) and #12064 (MARBLE MADNESS phone
+  readability — lane a holds a marble worktree; check `building` state first).
+  Polish passes stacked for QA lanes: #12094, #12096, #12099, #12100, #12109.
+  SKYWARD's three open scout gaps sit on #12027 (open by design). Grind-city
+  replan: lane c's 01:12Z report had it NOT-DUE, next due 04:25Z; lane d's
+  01:20Z report agrees. Open `waiting-jon`: #11607 (default A, deadline
+  2026-12-28T20:41Z), #11399 (default: keep optional).
 
-## Open questions
+## Open questions (links only — #605)
 
-- None filed this session (no `waiting-jon` issue open from lane e).
+- None filed this session (no `waiting-jon` issue open from lane e). Open on
+  the board, predate the session, defaults recorded — not lane e's to chase:
+  #11607 (GRIND CITY viaduct recording; default A, deadline 2026-12-28T20:41Z)
+  and #11399 (Zelda Aquamentus; default: keep optional).
 
 ## Wrap facts
 
-- DEPTH: lane=e work=#12007 peak=215228 compactions=1
-- Parked: `node scripts/statepark.mjs park e` (slot-scoped handoff; lane c's
-  parked report was read and folded into Next above). Race note: a parallel
-  lane-d session overwrote the shared main-checkout STATE.md (and the e park)
-  mid-wrap; this report was rewritten after the overwrite and re-parked before
-  `statewrap` (#9632's exact scenario — the header check caught it).
-- Shift notes pushed (`SHIFTREPORT_NOTES` + `SHIFTREPORT_PUSH=1`); `look` names
-  GRAVEL YARD (phone landscape) and CONTRA (OUT chip).
-- Dev server 5183: started in each worktree for the check runs, stopped with
-  `scripts/devstop.sh 5183` (exit 0) — never `pkill -f`. Scratch
-  `/tmp/forge/scratch/e/20261227-152242/` (checkpoint bodies, proof bodies,
-  polish drafts, bug-gravelcheck-flake.md, contracheck logs, notes.json).
-- Both lane worktrees removed after mergeclean (gravel: `retrogames-forge-c-
-  gravel-yard1`; contra: `retrogames-forge-e-contra-scout1`); the main checkout
-  carries this wrap on `state/e-wrap` (cut from origin/main 2ea4bf7), never on
-  a detached HEAD.
-- Advisory notes never chased: heist nightly red (rule 3); contracheck/gravelcheck
-  browser-half flakes documented, not fixed here (#12088 owns the latter).
+- DEPTH: lane=e work=#12015 peak=70414 compactions=0 (one record — two
+  landings, one session; cited on both issues' wrap comments).
+- Parked: `node scripts/statepark.mjs park e` (slot-scoped handoff).
+- Shift notes pushed (`SHIFTREPORT_NOTES` + `SHIFTREPORT_PUSH=1`), updated at
+  wrap to cover both landings; `look` names CONTRA + ARMOR OPTIONAL.
+- Dev server 5183: never started (landing-only session — no build work needed
+  it; nothing to devstop). Scratch `/tmp/forge/scratch/e/20261227-165757/`
+  (pr12023-comments.txt, pr12058-body.md, pr12058-body-ready.md,
+  issue12015-wrap.md, issue12015-correction.md, issue12051-checkpoint.md,
+  issue12051-wrap.md, armor-polish-issue.md, live-index*.js, live-contra.js,
+  live-armor.js, notes.json, STATE-draft.md — e-1's report, see the race note).
+- Race note: e-1 died mid-wrap (see above); lane a's STOMPTOWN (`7facf64`) +
+  wraps, KARATEKA #12097, pad verbs #12095, rtypecheck #12104, bubble-bobble
+  #11969 and lane d's TALK ME DOWN all landed on main during the session.
+  Both lane-e landings rode forge-merge's rule-5 chain. The wrap commit rides
+  on top of origin/main at statewrap time.
