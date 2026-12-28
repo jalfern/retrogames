@@ -461,6 +461,91 @@ console.log('silent player-facing moments')
     }
 }
 
+// --------------------------------------------- capsule supply rains (#12175) ----
+// Arkanoid#2 (never-dry rung, #12175): the cabinet rained repeatable capsules
+// — one at a time — through the stages; here every type shipped exactly once
+// as a carved carrier and the powers never returned after round 3. The fix is
+// a schedule: every CFG.capsEvery sim ticks, with the lane clear, the round
+// alive (not DOH, not the clear grace) and multiball down, a capsule drops —
+// kind cycling the table, column walking it with a coprime stride. Pure sim
+// clock: zero new state, so the replay hash is byte-for-byte what it was
+// (#7877's law) and the schedule is provable from tick arithmetic alone.
+console.log('capsule supply schedule (#12175)')
+{
+    const { makeGame, step, stateHash, CFG: CF } = await freshSim()
+    const none = { l: false, r: false, fire: false }
+    // 1. the rain is real and rides the sim clock: no input at all, the lane
+    //    stays clear, one scheduled capsule drops per capsEvery boundary
+    const g = makeGame(0, 1)
+    const drops = []
+    for (let i = 0; i < CF.capsEvery * 3 + 10; i++) {
+        step(g, none)
+        for (const e of g.events.splice(0)) if (e.type === 'capsuleDrop' && e.scheduled) drops.push({ tick: g.tick, kind: e.kind })
+    }
+    ok(drops.length === 3 && drops.every((d, i) => d.tick === (i + 1) * CF.capsEvery),
+        'the schedule rains on the sim clock — three drops in three periods, each on its capsEvery boundary, zero new state',
+        JSON.stringify(drops))
+    const table = 'LSDCB+E'.split('')
+    ok(drops.length === 3 && drops.every((d) => d.kind === table[Math.floor(d.tick / CF.capsEvery) % table.length]),
+        'the kind cycles the capsule table by boundary — the supply never runs dry',
+        JSON.stringify(drops.map((d) => d.kind)))
+    // 2. one at a time: a capsule in flight holds the lane — the boundary
+    //    passes silent, the next one rains once the lane clears
+    const g2 = makeGame(0, 1)
+    for (let i = 0; i < CF.capsEvery - 1; i++) step(g2, none) // tick 239 — one tick before the boundary
+    g2.capsules.push({ x: 128, y: 100, kind: 'L' }) // a capsule in flight holds the lane
+    let laneDrop = false
+    for (let i = 0; i < 3; i++) { step(g2, none); laneDrop ||= g2.events.some((e) => e.type === 'capsuleDrop' && e.scheduled); g2.events.length = 0 }
+    ok(!laneDrop, 'a capsule in flight holds the lane — the boundary passes silent (one at a time)')
+    g2.capsules.length = 0 // the lane clears
+    let nextDrop = false
+    for (let i = 0; i < CF.capsEvery + 2; i++) { step(g2, none); nextDrop ||= g2.events.some((e) => e.type === 'capsuleDrop' && e.scheduled); g2.events.length = 0 }
+    ok(nextDrop, 'once the lane clears the next boundary rains again')
+    // 3. the original's D law: while multiball is up the rain is suppressed
+    const g3 = makeGame(0, 1)
+    g3.balls.push({ x: 60, y: 120, vx: 0, vy: 0, stuck: false, held: 0 }) // multiball up (D's effect)
+    for (let i = 0; i < CF.capsEvery + 2; i++) step(g3, none) // through tick 242 — past one boundary
+    ok(!g3.events.some((e) => e.type === 'capsuleDrop' && e.scheduled),
+        'multiball suppresses the rain — the original\'s D law')
+    g3.balls.splice(1, 1) // multiball down
+    g3.events.length = 0
+    let resumed = false
+    for (let i = 0; i < CF.capsEvery + 2; i++) { step(g3, none); resumed ||= g3.events.some((e) => e.type === 'capsuleDrop' && e.scheduled); g3.events.length = 0 }
+    ok(resumed, 'the rain resumes once multiball is down')
+    // 4. DOH's fight carries no rain — the cabinet's boss stage has no capsules
+    const g4 = makeGame(0, 1)
+    g4.round = 6 // the boss gate reads the round table; no built board needed to prove the silence
+    for (let i = 0; i < CF.capsEvery * 2 + 2; i++) step(g4, none)
+    ok(!g4.events.some((e) => e.type === 'capsuleDrop' && e.scheduled),
+        'DOH carries no rain — the boss stage stays the boss stage')
+    // 5. the gap's core: round 4 authors ZERO carriers — yet the rain continues
+    ok(ROUNDS[3].rows.join('').split('').every((ch) => !'LSDCB+E'.includes(ch)),
+        'round 4 authors zero carriers — the premise of the dry spell')
+    const g6 = makeGame(0, 1)
+    g6.round = 3 // past the dry point; the schedule reads no round term but DOH's
+    let r4Drop = null
+    for (let i = 0; i < CF.capsEvery + 2; i++) {
+        step(g6, none)
+        const e = g6.events.find((ev) => ev.type === 'capsuleDrop' && ev.scheduled)
+        if (e) { r4Drop = { tick: g6.tick, kind: e.kind }; break }
+        g6.events.length = 0
+    }
+    ok(!!r4Drop && r4Drop.tick === CF.capsEvery,
+        'the supply does not run dry — round 4 rains at its first boundary with no carrier in the wall',
+        JSON.stringify(r4Drop))
+    // 6. determinism: the schedule rides the sim clock and no hidden counter —
+    //    two identical runs hash equal every step, capsules in flight included
+    const dA = makeGame(3, 1)
+    const dB = makeGame(3, 1)
+    let same = true
+    for (let i = 0; i < CF.capsEvery * 2 + 2; i++) {
+        step(dA, none)
+        step(dB, none)
+        if (stateHash(dA) !== stateHash(dB)) same = false
+    }
+    ok(same, 'same inputs twice -> identical hash — the schedule rides no hidden counter')
+}
+
 // ------------------------------------------------------------------ mutants ----
 if (process.argv.includes('--mutate')) {
     const attractPath = new URL('../src/games/Arkanoid/attract.js', import.meta.url).pathname
