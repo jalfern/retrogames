@@ -78,7 +78,7 @@
 
 ## Wrap facts
 
-- DEPTH: lane=c work=#12285 (record at wrap).
+- DEPTH: lane=c work=#12285 peak=215029 compactions=1
 - **A game merged this session** → STATE.md committed to main via `statewrap.mjs`.
 - Shift report published with hand-written notes (`SHIFTREPORT_NOTES` + `SHIFTREPORT_PUSH=1`).
 - Dev server: port 5181 started for the scout/build; stopped at wrap with
