@@ -38,7 +38,7 @@ try { ({ chromium } = require('playwright-core')) } catch {
 
 const PORT = process.argv.includes('--port') ? process.argv[process.argv.indexOf('--port') + 1] : '9381'
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-const DEMOS = ['bayflight-qwen4', 'bayflight-mistral', 'bayflight-glimmer', 'ocean', 'shore', 'campfire', 'mountains', 'storm', 'reef', 'planet', 'planet-qwen4', 'blackhole', 'neonrain', 'volcano', 'deepglass', 'stickwalk', 'physicswalk', 'learnedwalk', 'horse', 'horse-gemini', 'furlong', 'fox-gemini', 'fox', 'horse-gemini-hd', 'starry-night', 'koi', 'fireflymeadow', 'tidepool', 'lanternriver', 'orrery', 'snowglobe', 'bonsai', 'nightmarket', 'aurora', 'cranes', 'koi-neon', 'tidepool-qwen4', 'murmuration', 'watchmovement', 'watchmovement-oneshot', 'pelican-boardwalk', 'xmas-santa', 'citywalk-qwen4', 'citywalk-flash', 'citywalk-inkling', 'citysketch-inkling', 'citysketch-flash', 'citysketch-qwen4', 'citysketch-qwen4-webgl', 'xmas-fire', 'xmas-presents', 'xmas-treats', 'balloondawn-inkling', 'snowviaduct-inkling', 'inkwater-inkling', 'inkwater-qwen4', 'balloondawn-qwen4', 'snowviaduct-qwen4', 'origami-qwen4', 'origami-inkling', 'gossamer', 'deeptime']
+const DEMOS = ['clownfish-opus', 'clownfish-mistral', 'clownfish-qwen4', 'livingreef-mistral', 'livingreef-qwen4', 'bayflight-qwen4', 'bayflight-mistral', 'bayflight-glimmer', 'ocean', 'shore', 'campfire', 'mountains', 'storm', 'reef', 'planet', 'planet-qwen4', 'blackhole', 'neonrain', 'volcano', 'deepglass', 'stickwalk', 'physicswalk', 'learnedwalk', 'horse', 'horse-gemini', 'furlong', 'fox-gemini', 'fox', 'horse-gemini-hd', 'starry-night', 'koi', 'fireflymeadow', 'tidepool', 'lanternriver', 'orrery', 'snowglobe', 'bonsai', 'nightmarket', 'aurora', 'cranes', 'koi-neon', 'tidepool-qwen4', 'murmuration', 'watchmovement', 'watchmovement-oneshot', 'pelican-boardwalk', 'xmas-santa', 'citywalk-qwen4', 'citywalk-flash', 'citywalk-inkling', 'citysketch-inkling', 'citysketch-flash', 'citysketch-qwen4', 'citysketch-qwen4-webgl', 'xmas-fire', 'xmas-presents', 'xmas-treats', 'balloondawn-inkling', 'snowviaduct-inkling', 'inkwater-inkling', 'inkwater-qwen4', 'balloondawn-qwen4', 'snowviaduct-qwen4', 'origami-qwen4', 'origami-inkling', 'gossamer', 'deeptime']
 const LAB_PAGES = ['weightsurgery']
 
 const results = []
@@ -157,10 +157,11 @@ function staticLayer() {
         at('citysketch-inkling') > at('citywalk-flash') &&
         at('citysketch-flash') - at('citysketch-inkling') <= 2)
       const labels = [...idxHtml.matchAll(/<p class="grouplabel">([\s\S]*?)<\/p>/g)].map(m => m[1])
-      ok('index: model-test group labels present and named (rounds 1-5)',
-        labels.length === 5 && /ROUND 1 — CITY WALK/.test(labels[0]) &&
+      ok('index: model-test group labels present and named (rounds 1-7)',
+        labels.length === 7 && /ROUND 1 — CITY WALK/.test(labels[0]) &&
         /ROUND 2 — CITY SKETCH/.test(labels[1]) && /ROUND 3 — CITY SKETCH/.test(labels[2]) &&
-        /ROUND 4 — BALLOON DAWN/.test(labels[3]) && /ROUND 5 — BAY FLIGHT/.test(labels[4]))
+        /ROUND 4 — BALLOON DAWN/.test(labels[3]) && /ROUND 5 — BAY FLIGHT/.test(labels[4]) &&
+        /ROUND 6 — CLOWNFISH/.test(labels[5]) && /ROUND 7 — LIVING REEF/.test(labels[6]))
       const block = (id) => {
         const m = idxHtml.match(new RegExp('<a class="card" id="' + id + '"[\\s\\S]*?</a>'))
         return m ? m[0] : ''
