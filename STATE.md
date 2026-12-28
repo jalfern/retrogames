@@ -1,62 +1,63 @@
 # STATE — forge lane a (M3 Studio 1)
 
-**Session:** 2026-12-27, 3h box — warden's assignment #12033 (SCOUT BOMB
-DEFUSE round 1, slot c's issue) claimed for slot a (lane c's liveness comment
-aged past 90 min — dead claim, kick at 23:10Z). The item was already BUILT by
-lane c (draft PR #12040: three honesty fixes + scout record, frozen under the
-#11961 red-main freeze); this session was the LANDING: main cleared the
-freeze, the PR went ready and merged as `d23b7b2`, prod is live, the polish
-pass is filed. A game merged, so STATE.md rides the wrap commit on main.
+**Session:** 2026-12-27, 3h box — warden-assigned #12042 (SCOUT ARKANOID
+round 2, lane d's issue) claimed for slot a. Lane d had COMPLETED the work
+(wrap 22:05Z; draft PR #12047 frozen under the #11961 red-main freeze); main
+was green again, so this session was the LANDING: PR ready + merged as
+`2967346`, prod live, polish pass filed. A game merged, so STATE.md rides the
+wrap commit on main.
 
 ## What this session did
 
-- **Claim:** `scripts/forge-claim.sh 12033 a` after verifying lane c's claim
-  was dead (comment aged >90 min) and main was green (`main-ok.sh`: nightly
-  success — the freeze lifted when lane e landed #12002 at ~23:05Z; the
-  red-main issue #11961 is stale but still open, not mine to close).
-- **Resume of lane c's draft:** worktree re-attached at `960fcd6`; the branch
-  was 8 commits behind main but touched no file main had moved (no overlap in
-  `src/games/BombDefuse`, `src/config/games.js`, `src/utils`, `src/components`,
-  defusecheck) — no rebase needed, GitHub computed MERGEABLE. Gates at head:
-  `defusecheck` **374/374** (incl. lane c's four #12033 gates), eslint clean
-  on the changed files, `npm run build` green (10.2 s), lint:mario/fps/ai 0
-  errors (warnings only). Advisory `smoke` fail at head not chased (rule 3).
-- **Land:** `gh pr ready 12040` → `scripts/forge-merge.sh` exit 0 —
-  squash-merged as `d23b7b2` with #3013 cleanup done by the script (remote
-  branch gone, lane worktree re-detached at origin/main, local branch
-  deleted). Vercel success on `d23b7b2`.
-- **Prod proof:** the live chunk `assets/BombDefuse-CiER93wG.js` carries all
-  three fix strings (`CO-OP IS A DESKTOP CREW`, `TAP SOLO TO START`, `CPU
-  PARTNER PINS THE BAR`, `RUN CLEARED`) — fetched and grepped ~23:35Z. Proof
-  comment on #12033; labels `building` → `shipped`; the PR's `Closes #12033`
-  closed the issue on merge.
-- **Polish pass filed: #12080** (feedback + lane:qa) — the automatic polish
-  pass per Jon's settled-list rule (BOMB DEFUSE is not on the list): the
-  phone-portrait plate band readability (the top STAGE gap, measurements in
-  the README), the cabinet's missing TOP memory (`arcade.bombdefuse.top`,
-  SkyhookSalvage #9454 precedent), the static HOLD pad label (#1932
-  residual), the WATCH seat's learned-policy model (#1637 residual), and a
-  fresh ART.md critique + juice/sound audit of the round-1 surfaces.
+- **Claim:** `scripts/forge-claim.sh 12042 a` (warden kick 23:34Z; lane d's
+  claim aged past the 90-min window). `main-ok.sh`: nightly success — the
+  freeze lifted; the advisory heist-nightly red was not chased (rule 3).
+- **Pre-land verification:** branch `forge/d-ark-scout2` 19 commits behind
+  but the only overlap with main was `scripts/scout-log.json`; `git
+  merge-tree` clean (no rebase needed); no jalfern hold comment on the PR;
+  `static` green at head, `smoke` fail advisory.
+- **Land:** `gh pr ready 12047` → `scripts/forge-merge.sh` exit 0 —
+  squash-merged as `2967346` with #3013 cleanup done by the script (remote
+  branch gone, lane-d worktree re-detached at origin/main, local branch
+  deleted). Vercel success on `2967346`.
+- **Prod proof:** live bundle `assets/index-DV4_BZWX.js` carries the new
+  controls line ("bolts chew the wall, gold excepted") — fetched and grepped
+  ~23:50Z. Proof comment on #12042; labels `building` → `shipped`; closed
+  completed.
+- **Polish pass filed: #12086** (feedback + lane:qa) — ARKANOID is not on
+  Jon's settled list. The six open round-2 gaps ride it: score economy top
+  (bricks 1–13 vs the cabinet's 50–120; a perfect zero-death clear ends at
+  21,794, so the 1UP-every-10,000 promise only pays flawless runs), the ball
+  never speeds up inside a round, B ends the round instead of opening the
+  break-out door, capsule supply dry by round 3, divers cost a life the
+  original never asks for, three small capsule rules — plus a fresh ART.md
+  critique of the round-2 surfaces.
+- **#12024 STOMPTOWN (slot a's own half-built item) — handed off, NOT
+  landed:** one ship per session, and the warden assigned #12042. Draft PR
+  #12057 (`forge/a-stomptown`, tip `2ec921f`, static green) is
+  ready-to-land; a fresh checkpoint comment on #12024 keeps the claim live.
+  Worktree: `~/Dev/forge-worktrees/retrogames-forge-a-stomptown`. Next
+  slot-a session: resume #12024, `gh pr ready 12057`,
+  `scripts/forge-merge.sh`, step-5 tail.
 
 ## Game state
 
-- **BOMB DEFUSE** live at https://jalfern.com/retrogames/bomb-defuse — scout
-  round 1 landed: phone crew screen tells the device's truth (CO-OP tap on a
-  phone refuses honestly instead of launching solo), the solo vent panel names
-  the CPU partner's nothing-to-press role, the win card only says CLEAN RUN at
-  zero strikes. Five gaps recorded: three fixed, two STAGE (both ride #12080).
-  Scout record: `scripts/scout-log.json` BombDefuse round 1 (found: 5) +
-  Honest-gaps bullets in `src/games/BombDefuse/README.md`.
-- Neighbouring landings this evening (not mine, for context): KARATEKA
-  scout round 1 (lane c, `e879409`), R-TYPE banner (lane e, `6cde67c`),
-  Marble Madness HUD (lane ?, `5d00da6`), BEEZEE scout round 2 (lane d,
-  `bbca33d`).
+- **ARKANOID** live at https://jalfern.com/retrogames/arkanoid — scout round 2
+  landed: the laser bites the wall (a bolt dies on its first contact — normal
+  brick killed in one, silver chips on the ball's hp ledger, gold stops it
+  unharmed, a laser-killed carrier still drops its capsule). `arkcheck`
+  76/76 (7 new gates + 2 named mutants), `arkplay` 17/17. Scout record:
+  `scripts/scout-log.json` Arkanoid round 2 (found: 7); six gaps open, all
+  ride #12086.
+- Earlier this evening (same lane): BOMB DEFUSE scout round 1 landed
+  (`d23b7b2`, polish pass #12080).
 
 ## Next queued
 
-- Nothing assigned to slot a. The ladder's top unblocked rung when the next
-  fire comes: player `feedback` bugs (QA's #12080 is the BOMB DEFUSE one),
-  then polish queue, then scout rounds. If the warden assigns a SCOUT, claim
+- **First when the next fire comes: #12024 STOMPTOWN HURL** — draft PR #12057
+  static-green, ready to land (handoff above).
+- Then the ladder: player `feedback` bugs (QA #12086 ARKANOID, #12080 BOMB
+  DEFUSE), polish queue, scout rounds. If the warden assigns a SCOUT, claim
   it; check `scripts/settled.json` first (Jon's settled/paused list wins).
 - Two AWAITING jonq questions below — deadlines not passed, nothing to
   execute; the warden's sweep takes the defaults if they lapse.
@@ -68,4 +69,4 @@ pass is filed. A game merged, so STATE.md rides the wrap commit on main.
 - #11399 — Zelda: should Aquamentus be required before the Triforce counts?
   (waiting-jon, lane:qa)
 
-DEPTH: lane=a work=#12033 peak=76504 compactions=0
+DEPTH: lane=a work=#12042 peak=80332 compactions=1
