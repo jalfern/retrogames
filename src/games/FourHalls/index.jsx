@@ -164,16 +164,32 @@ const COIN_PILE = {
         '  kkkkkk   ',
     ],
 }
+// #12045: the house rim language (#10317, Gauntlet/art.js punch()) applied to
+// the shell's own bake: a filled pixel touching transparent background is
+// shaded one step darker (RIM_K halving, same constant), so the locally
+// baked pile carries an outline against the hall the way every overhead
+// sprite has. art.js keeps its private copy (singleton, #9785 law) — this is
+// the same idea, not a shared export.
+const RIM_K = 0.5
+const rimHex = (hex) => {
+    const n = parseInt(hex.slice(1), 16)
+    return `rgb(${Math.round(((n >> 16) & 255) * RIM_K)},${Math.round(((n >> 8) & 255) * RIM_K)},${Math.round((n & 255) * RIM_K)})`
+}
 const bakeSprite = (def, white = false) => {
     const h = def.rows.length, w = def.rows[0].length
     const cv = document.createElement('canvas')
     cv.width = w; cv.height = h
     const c = cv.getContext('2d')
+    const at = (yy, xx) => (def.rows[yy] ? def.rows[yy][xx] : undefined) ?? ' '
     for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
             const ch = def.rows[y][x]
             if (ch === ' ') continue
-            c.fillStyle = white ? '#ffffff' : def.pal[ch]
+            const col = white ? '#ffffff' : def.pal[ch]
+            // white mode stays pure white (flash frames); the rim is for the
+            // palette bake the corridor actually sees
+            const edge = !white && (at(y, x - 1) === ' ' || at(y, x + 1) === ' ' || at(y - 1, x) === ' ' || at(y + 1, x) === ' ')
+            c.fillStyle = edge ? rimHex(col) : col
             c.fillRect(x, y, 1, 1)
         }
     }
@@ -842,6 +858,27 @@ const FourHallsGame = () => {
             const g = c.getContext('2d')
             g.imageSmoothingEnabled = true
             g.drawImage(img, 0, 0, c.width, c.height)
+            // #12045: the area-averaging that saves the silhouette also
+            // averages away its edge — at corridor distance a dark item on a
+            // dark wall read as a featureless blob. One 4-neighbour pass over
+            // the averaged frame re-draws a 1px dark outline (same RIM_K
+            // halving as the bake rims), so the smoothed mass keeps a border
+            // that separates it from the hall. Far LOD only; near draws the
+            // baked sprite as-is.
+            const d = g.getImageData(0, 0, c.width, c.height)
+            const a = d.data, w = c.width, h = c.height
+            const orig = new Uint8ClampedArray(a)
+            const clear = (i) => i < 0 || i >= orig.length || orig[i + 3] < 24
+            for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+                const i = (y * w + x) * 4
+                if (orig[i + 3] < 24) continue
+                const edge = clear(i - 4) || clear(i + 4) || clear(i - w * 4) || clear(i + w * 4)
+                if (!edge) continue
+                a[i] = orig[i] * RIM_K
+                a[i + 1] = orig[i + 1] * RIM_K
+                a[i + 2] = orig[i + 2] * RIM_K
+            }
+            g.putImageData(d, 0, 0)
             farCache.set(img, c)
             return c
         }
