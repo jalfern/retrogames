@@ -224,6 +224,27 @@ players)` in the engine is the reference driver.
 - **CLOSED by #1306:** polish shipped the mid-game feel pass (amber cones +
   cast shadow, wet-cell 2-frame shimmer, diesel idle drone at a 48-tick
   cadence, per-seat radio voice formants, cents ticker + CLEAN SHIFT stamp).
+- **FIXED on this branch (#12007, PR #12011 — lands when the freeze
+  clears): phone landscape (844×390) cropped the whole info layer
+  off-screen.** The stage canvas scaled to width with no `--shell-h` cap
+  (567 px tall inside a 390 px shell, centered at y≈-89), so the HUD bar,
+  the radio banner — solo's info channel — and the bottom strip all sat
+  outside the viewport while the yard played. The canvas width now carries
+  TidyBot's cap at this game's ratio: `min(100%, 960px,
+  calc((var(--shell-h) - 80px) * 512 / 344))`. Measured: landscape
+  461×310 at y=40 — HUD, banner and strip on screen, the pad framing the
+  stage on the black margins; portrait unchanged; desktop −0.7 %. Proof:
+  gravelcheck's two #12007 fit pins, the landscape pin mutant-proven (the
+  cap reverted → red at the cropped geometry).
+- **FIXED same session (#12007 resume): the phone pad's A face read FIRE
+  where the verb is DIG.** The registry pad declares
+  `buttons: [{ label: 'DIG', code: 'Space' }]`, the in-play legend says
+  SPACE WORK and the marquee says DIG — but `faceLayout` defaults the A
+  label to FIRE when `aLabel` is unset (#906 lineage #10371/#11418/#11738;
+  twins #11970 PICK RUSH / #11974 TIDY BOT). The pad now pins
+  `aLabel: 'DIG'` and the vpadcheck #906 verb table pins the face
+  (`/gravel-yard` entry: registry aLabel + faceLayout showA/aLabel). The B
+  face is untouched — DUMP (JOG on seat 2) rides the game's `secondAction`.
 - #1390 polish shipped the machines' life: the digger boom swings through 4
   bite frames (S.diggerDig, indexed by `digSwingFrame(job.t)`), dust bursts
   over the pile cell on a dig bite; the dump truck bed raises through a 3-frame

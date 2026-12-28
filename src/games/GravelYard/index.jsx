@@ -1463,9 +1463,21 @@ export default function GravelYard() {
 
     return (
         <div className="relative flex flex-col items-center justify-center w-full h-full bg-black select-none">
+            {/* #12007 scout round 1: the width-only cap letterboxed landscape
+                into a 567px canvas inside a 390px shell — the HUD bar, the
+                radio banner (solo's info channel) and the bottom strip all sat
+                outside the viewport while the yard played. TidyBot's --shell-h
+                cap (the fix lane e named for the family) scales the stage to
+                the shell height too: landscape keeps the whole info layer and
+                the side-layout pad frames the capped stage instead of floating
+                over empty margin. Portrait and desktop keep their widths. */}
             <canvas
                 ref={canvasRef}
-                style={{ imageRendering: 'pixelated', width: 'min(100%, 960px)', touchAction: 'none' }}
+                style={{
+                    imageRendering: 'pixelated',
+                    width: 'min(100%, 960px, calc((var(--shell-h) - 80px) * 512 / 344))',
+                    touchAction: 'none',
+                }}
                 aria-label="Gravel Yard"
             />
             {paused && game && <PauseOverlay game={game} onResume={() => setPaused(false)} />}

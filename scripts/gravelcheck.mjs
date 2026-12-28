@@ -1240,6 +1240,24 @@ if (!process.env.GY_SKIP_BROWSER) {
         await page.waitForFunction(() => window.__gyTest.screen() === 'play', null, { timeout: 5000 })
         ok('#1726 a second tap starts the shift from select (no keyboard needed)',
             await page.evaluate(() => window.__gyTest.screen() === 'play'))
+
+        // ---------- #12007: the landscape stage cap ----------
+        // The width-only cap letterboxed landscape into a 567px canvas inside a
+        // 390px shell — the HUD bar, the radio banner and the bottom strip all
+        // sat outside the viewport while the yard played. The --shell-h cap
+        // (TidyBot's idiom) scales the stage to the shell height too: landscape
+        // keeps the whole info layer, and portrait keeps its full-width band.
+        console.log('— #12007: landscape keeps the info layer on screen —')
+        await page.setViewportSize({ width: 844, height: 390 })
+        await page.waitForTimeout(400)
+        const capLand = await page.locator('canvas').boundingBox()
+        ok('#12007 landscape canvas fits the shell (HUD + banner not cropped)',
+            capLand.y >= 0 && capLand.y + capLand.height <= 391, JSON.stringify(capLand))
+        await page.setViewportSize({ width: 390, height: 844 })
+        await page.waitForTimeout(400)
+        const capPort = await page.locator('canvas').boundingBox()
+        ok('#12007 portrait keeps the full-width band (the cap never binds)',
+            Math.abs(capPort.width - 390) < 1 && capPort.y > 0, JSON.stringify(capPort))
     } finally {
         await browser.close()
     }
