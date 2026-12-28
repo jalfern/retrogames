@@ -31,6 +31,16 @@ export const CFG = {
     ballR: 3,
     baseSpeed: 2.15,
     speedStep: 0.12,
+    // #12161 — the cabinet's grip tightens inside a round: every
+    // chewTierEvery bricks destroyed and every back-wall kiss steps the ball
+    // up, both capped (maxRamp over the round's base, maxSpeed absolute), and
+    // each round's authored speedBias (rounds.js) sets where the stage starts.
+    chewTierEvery: 4,
+    chewStep: 0.055,
+    bumpStep: 0.05,
+    maxBumps: 6,
+    maxRamp: 0.62,
+    maxSpeed: 3.6,
     slowFactor: 0.62,
     maxVxFrac: 0.78,   // reflection angle cap (~52 deg from vertical)
     minVyFrac: 0.55,   // no horizontal forever-balls
@@ -92,6 +102,8 @@ export function makeGame(seed = 0, mode = 1) {
         enemySeq: 0,
         spawnT: 0,
         dry: 0,
+        chewed: 0,   // #12161 — bricks destroyed this round: the chew ramp's ledger
+        bumps: 0,    // #12161 — back-wall kisses this round: the bump ramp's ledger
         clearAt: 0,
         end: null,
         events: [],
@@ -100,9 +112,37 @@ export function makeGame(seed = 0, mode = 1) {
     return gs
 }
 
-function speedOf(gs) {
-    const base = CFG.baseSpeed + CFG.speedStep * gs.round
-    return gs.power.slowAt > gs.tick ? base * CFG.slowFactor : base
+// #12161 — the speed the ball answers to right now. The cabinet's grip
+// tightens inside a round: every chewTierEvery bricks destroyed steps it up,
+// every back-wall kiss steps it up, both capped (maxRamp over the round's
+// base); maxSpeed is the absolute ceiling; the round's authored speedBias
+// (rounds.js) sets where the stage starts. The SLOW window scales whatever
+// the current speed is. Exported: the QA state hook and the check read it.
+export function speedOf(gs) {
+    const R = ROUNDS[gs.round]
+    const base = CFG.baseSpeed + CFG.speedStep * gs.round + (R.speedBias || 0)
+    const tiers = Math.floor((gs.chewed || 0) / CFG.chewTierEvery)
+    const ramp = Math.min(tiers * CFG.chewStep + Math.min(gs.bumps || 0, CFG.maxBumps) * CFG.bumpStep, CFG.maxRamp)
+    const sp = Math.min(base + ramp, CFG.maxSpeed)
+    return gs.power.slowAt > gs.tick ? sp * CFG.slowFactor : sp
+}
+
+// #12161 — the ramp steps a ledger and answers with an event ONLY when the
+// step actually tightened the grip: a capped step is silent, so the cue never
+// lies. chewed rides every brick the ball or a laser kills; bumps every kiss
+// of the back wall.
+function chewSpeed(gs) {
+    const before = speedOf(gs)
+    gs.chewed = (gs.chewed || 0) + 1
+    const after = speedOf(gs)
+    if (after > before) gs.events.push({ type: 'ramp', kind: 'chew', sp: after })
+}
+
+function bumpSpeed(gs) {
+    const before = speedOf(gs)
+    gs.bumps = (gs.bumps || 0) + 1
+    const after = speedOf(gs)
+    if (after > before) gs.events.push({ type: 'ramp', kind: 'wall', sp: after })
 }
 
 function buildRound(gs) {
@@ -131,6 +171,8 @@ function buildRound(gs) {
     gs.spawnT = Math.floor(R.enemyPeriod / 2)
     gs.clearAt = 0
     gs.pvel = 0
+    gs.chewed = 0 // #12161 — a fresh wall, a fresh grip (a death inside the
+    gs.bumps = 0  // round keeps both: the wall stays as carved, the ramp with it)
     gs.power.expandAt = 0
     gs.power.slowAt = 0
     gs.paddle.w = CFG.paddleW
@@ -415,6 +457,7 @@ export function step(gs, inp) {
             if (gs.dry >= 10) b.vx = (gs.dry % 2 ? 1 : -1) * (0.30 + (gs.dry % 5) * 0.1) * sp
             else if (Math.abs(b.vx) < 0.08 * sp) b.vx = (gs.tick % 2 ? 1 : -1) * 0.12 * sp
             gs.events.push({ type: 'ceiling' })
+            bumpSpeed(gs) // #12161 — the back wall answers a kiss with a tighter grip
         }
 
         // paddle
@@ -454,11 +497,22 @@ export function step(gs, inp) {
             br.alive = false
             gs.dry = 0
             addScore(gs, { type: 'brick', value: CFG.roundScores[gs.round] * (br.kind === 'silver' ? 3 : 1), kind: br.kind, x: br.x + CFG.colW / 2, y: br.y + CFG.rowH / 2 })
+            chewSpeed(gs) // #12161 — the wall being chewed tightens the grip
             if (br.capsule) {
                 gs.capsules.push({ x: br.x + CFG.colW / 2, y: br.y + CFG.rowH, kind: br.capsule })
                 gs.events.push({ type: 'capsuleDrop', kind: br.capsule })
             }
             break
+        }
+
+        // #12161 — the speed lock: |v| answers speedOf() every tick, so the
+        // chew/back-wall ramp is real mid-flight and the SLOW window ends on
+        // time. clampSpeed() only ever shrank — a ramped speed used to reach
+        // the ball at its next reflection, and a slow expiry lingered until a
+        // paddle hit. The cabinet's grip tightens both ways.
+        {
+            const s = Math.sqrt(b.vx * b.vx + b.vy * b.vy)
+            if (s > 1e-9) { const k = sp / s; b.vx *= k; b.vy *= k }
         }
 
         // enemies (the ball eats them and never slows)
@@ -507,6 +561,7 @@ export function step(gs, inp) {
             if (br.hp > 0) { gs.events.push({ type: 'silverHit', x: br.x, y: br.y }); l.y = -99; break }
             br.alive = false
             addScore(gs, { type: 'brick', value: CFG.roundScores[gs.round] * (br.kind === 'silver' ? 3 : 1), kind: br.kind, x: br.x + CFG.colW / 2, y: br.y + CFG.rowH / 2 })
+            chewSpeed(gs) // #12161 — a laser-killed brick chews the wall too
             if (br.capsule) {
                 gs.capsules.push({ x: br.x + CFG.colW / 2, y: br.y + CFG.rowH, kind: br.capsule })
                 gs.events.push({ type: 'capsuleDrop', kind: br.capsule })
@@ -611,7 +666,9 @@ export function stateHash(gs) {
         ...gs.enemies.map((e) => `${e.state}${e.x.toFixed(2)},${e.y.toFixed(2)}`),
         ...gs.bullets.map((u) => `${u.x.toFixed(2)},${u.y.toFixed(2)}`),
         gs.boss ? `p${gs.boss.phase}:${gs.boss.eyes.filter((e) => e.alive).length}@${gs.boss.x.toFixed(2)}` : '-',
-        gs.power.laser, gs.power.catch, gs.power.expandAt, gs.power.slowAt, gs.end || '-',
+        gs.power.laser, gs.power.catch, gs.power.expandAt, gs.power.slowAt,
+        (gs.chewed || 0), (gs.bumps || 0), // #12161 — the ramp is state: a replay that does not hash it can diverge
+        gs.end || '-',
     ]
     // #7877: the two ledgers ride the hash only in mode 2 — a 1P run hashes
     // byte-for-byte what it hashed before two players existed.

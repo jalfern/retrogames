@@ -169,6 +169,94 @@ console.log('laser vs bricks (#12042 scout round 2)')
     ok(gs.events.some((e) => e.type === 'goldHit') && gs.events.some((e) => e.type === 'silverHit'), 'the clank and the chip both answer in events')
 }
 
+// --------------------------------------------- the grip tightens (#12161) ----
+// The cabinet's ball ramps as the wall is chewed and the back wall is kissed,
+// stages start at authored tempos, and the speed never runs away. Black-box:
+// the velocity lock makes |v| answer speedOf() every tick, so the ball's own
+// speed is the probe — chew bricks, watch tiers step; kiss the back wall,
+// watch a bump; push the ledgers past the caps, watch them hold.
+console.log('ball-speed ramp (#12161)')
+{
+    const { makeGame, step, CFG, H } = await freshSim()
+    const RS = ROUNDS // static round data — the top-level import, not the sim's
+    const mag = (b) => Math.sqrt(b.vx * b.vx + b.vy * b.vy)
+    const board = (gs) => {
+        gs.bricks = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ id: i, col: i, row: 0, x: 60 + i * 16, y: 100, kind: 'normal', hp: 1, alive: true, capsule: null }))
+    }
+    const chewOne = (gs, b) => {
+        const br = gs.bricks.find((x) => x.alive)
+        b.stuck = false
+        b.x = br.x + 8; b.y = br.y + CFG.rowH + 1; b.vx = 0; b.vy = -2
+        step(gs, {})
+    }
+    const freeTick = (gs, b) => { b.stuck = false; b.x = 128; b.y = 150; b.vx = 0; b.vy = -2; step(gs, {}) }
+
+    // the opening stage is the baseline tempo
+    const gs = makeGame(0)
+    board(gs)
+    const b = gs.balls[0]
+    freeTick(gs, b)
+    const sp0 = mag(b)
+    ok(Math.abs(sp0 - CFG.baseSpeed) < 1e-6, 'round 1 runs at the base speed — the opening stage is the baseline', `sp=${sp0}`)
+
+    // four bricks chewed -> one tier up, and the cue fires
+    gs.events.length = 0
+    for (let i = 0; i < 4; i++) chewOne(gs, b)
+    ok(gs.bricks.slice(0, 4).every((x) => !x.alive), 'the chew probe really chewed four bricks')
+    ok(gs.events.some((e) => e.type === 'ramp' && e.kind === 'chew'), 'the tier step answers with a chew ramp event', JSON.stringify(gs.events.filter((e) => e.type === 'ramp')))
+    freeTick(gs, b)
+    ok(Math.abs(mag(b) - (sp0 + CFG.chewStep)) < 1e-6, 'four bricks chewed step the speed exactly one tier', `sp=${mag(b)} want ${sp0 + CFG.chewStep}`)
+
+    // four more -> a second tier: the ramp is monotonic
+    for (let i = 0; i < 4; i++) chewOne(gs, b)
+    freeTick(gs, b)
+    ok(Math.abs(mag(b) - (sp0 + 2 * CFG.chewStep)) < 1e-6, 'eight bricks chewed step two tiers — the ramp is monotonic', `sp=${mag(b)}`)
+
+    // the back wall answers a kiss with a bump
+    const gs2 = makeGame(0)
+    const b2 = gs2.balls[0]
+    b2.stuck = false; b2.x = 128; b2.y = CFG.ceilY + CFG.ballR + 1; b2.vx = 0; b2.vy = -2
+    step(gs2, {})
+    ok(gs2.events.some((e) => e.type === 'ramp' && e.kind === 'wall'), 'the back-wall kiss answers with a wall ramp event')
+    freeTick(gs2, b2)
+    ok(Math.abs(mag(b2) - (CFG.baseSpeed + CFG.bumpStep)) < 1e-6, 'one kiss steps the speed one bump', `sp=${mag(b2)}`)
+
+    // a death inside the round keeps the ramp — the wall stays as carved
+    const gs4 = makeGame(0)
+    gs4.chewed = 8; gs4.bumps = 2
+    gs4.lives = 2
+    gs4.balls = [{ x: 20, y: H + 20, vx: 0, vy: 2, stuck: false, held: 0 }]
+    step(gs4, { l: false, r: false, fire: false })
+    ok(gs4.lives === 1 && gs4.chewed === 8 && gs4.bumps === 2 && gs4.balls.length === 1 && gs4.balls[0].stuck,
+        'a death inside the round keeps the ramp — the wall stays as carved, the grip with it', `lives=${gs4.lives} chewed=${gs4.chewed} bumps=${gs4.bumps}`)
+
+    // the caps hold — the grip never runs away, and a capped step is silent
+    const gs3 = makeGame(0)
+    gs3.chewed = 400; gs3.bumps = 99
+    const b3 = gs3.balls[0]
+    freeTick(gs3, b3)
+    const want = Math.min(CFG.baseSpeed + CFG.maxRamp, CFG.maxSpeed)
+    ok(Math.abs(mag(b3) - want) < 1e-6, 'past both caps the speed holds exactly at the ramp ceiling', `sp=${mag(b3)} want ${want}`)
+    gs3.events.length = 0
+    board(gs3)
+    chewOne(gs3, b3)
+    ok(!gs3.events.some((e) => e.type === 'ramp'), 'a chew past the cap is silent — the cue never lies', JSON.stringify(gs3.events.filter((e) => e.type === 'ramp')))
+
+    // stages do not all start at the same tempo — the authored bias rides the round
+    const biases = RS.map((R) => R.speedBias || 0)
+    ok(new Set(biases).size > 1 && biases.some((x) => x > 0) && biases.some((x) => x < 0), 'the stage table authors faster AND slower starts', JSON.stringify(biases))
+    const launchSp = (round) => {
+        const g = makeGame(0)
+        g.round = round
+        g.paddle.x = 128
+        step(g, { fire: true })
+        return mag(g.balls[0])
+    }
+    const hot = RS.findIndex((R) => (R.speedBias || 0) > 0)
+    ok(Math.abs(launchSp(0) - CFG.baseSpeed) < 1e-6 && Math.abs(launchSp(hot) - (CFG.baseSpeed + CFG.speedStep * hot + RS[hot].speedBias)) < 1e-6,
+        'a hot stage launches at its authored tempo — the bias rides speedOf', `r0=${launchSp(0)} r${hot}=${launchSp(hot)}`)
+}
+
 // --------------------------------------------------------------- 1UP promise ----
 console.log('1UP promise (#7741)')
 {
@@ -366,6 +454,7 @@ console.log('silent player-facing moments')
         salvage: /e\.type === 'salvage'[^\n]*audioController\.playTone/,
         clear: /e\.type === 'clear'[^\n]*audioController\.playSweep/,
         win: /e\.type === 'win'[^\n]*audioController\.playFanfare/,
+        ramp: /e\.type === 'ramp'[^\n]*audioController\.playSweep/, // #12161 — the grip tightening is heard
     }
     for (const [type, re] of Object.entries(arms)) {
         ok(re.test(src), `the renderer answers ${type} — handleEvents has an arm`)
@@ -413,6 +502,8 @@ if (process.argv.includes('--mutate')) {
         ['the handoff ends the game instead of seating P2 (#7877)', [{ from: 'if (gs.mode === 2 && gs.seat === 0) {', to: 'if (false) {' }]],
         ['lasers ignore the wall (#12042)', [{ from: 'if (!hitRect(l.x, l.y, 1.5, br.x, br.y, CFG.colW, CFG.rowH)) continue', to: 'if (true) continue' }]],
         ['laser bolts pass through silver (#12042)', [{ from: "if (br.hp > 0) { gs.events.push({ type: 'silverHit', x: br.x, y: br.y }); l.y = -99; break }", to: "if (br.hp > 0) { gs.events.push({ type: 'silverHit', x: br.x, y: br.y }); break }" }]],
+        ['the ball never ramps (#12161)', [{ from: 'const ramp = Math.min(tiers * CFG.chewStep + Math.min(gs.bumps || 0, CFG.maxBumps) * CFG.bumpStep, CFG.maxRamp)', to: 'const ramp = 0' }]],
+        ['the back wall never bumps (#12161)', [{ from: 'function bumpSpeed(gs) {\n    const before = speedOf(gs)', to: 'function bumpSpeed(gs) {\n    return; const before = speedOf(gs)' }]],
     ]
     for (const [name, swaps] of mutants) {
         let src = original
