@@ -632,6 +632,12 @@ export const MANUAL_CHECKS = [
   // Chrome page, so it runs on the lanes' boxes, not on CI runners
   // (same park as cometdrifthdphonecheck; run it via `npm run tmdphonecheck`).
   "scripts/tmdphonecheck.mjs",
+  // #12071: the event→voice contract net (every pushed {k:...} has an
+  // audio.js voice; every direct sfx.X call names a real key). Pure Node,
+  // but TALK ME DOWN has no scope in SCOPES — it parks with the title's
+  // manual family like tmdlinkcheck above; promote by giving TMD a scope
+  // and moving this file into its `checks`.
+  "scripts/tmdvoicecheck.mjs",
   "scripts/touchselectcheck.mjs",
   "scripts/viperpitcheck.mjs",
   "scripts/voicecheck.mjs",
