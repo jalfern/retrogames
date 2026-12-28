@@ -219,11 +219,21 @@ export function drawLander(ctx, g, cam, camX, camY, thrusting, tick) {
     ctx.moveTo(-7, -1); ctx.lineTo(-4.5, 5); ctx.lineTo(4.5, 5); ctx.lineTo(7, -1); ctx.lineTo(4, -3); ctx.lineTo(-4, -3); ctx.closePath()
     ctx.fill(); ctx.stroke()
     ctx.shadowBlur = 0
-    // cabin window with a dark rim so it reads against the gold at half-zoom
+    // cabin window with a dark rim so it reads against the gold at half-zoom.
+    // #12204 art pass — at the default s=0.5 the 0.9u rim scaled to 0.45px and
+    // vanished, leaving a borderless 3x1px sliver: the one color that tells the
+    // pilot which way the nose points was gone at play scale. A FILL survives
+    // the half-zoom scale where a thin stroke does not, so the window now carries
+    // a cyan halo (the facing dot's presence against the gold bloom) and a dark
+    // backing shape a touch larger than the window (the border that survives).
+    // Visual only: same window, same colors, no rule or size moves.
+    ctx.beginPath(); ctx.arc(0, 2.8, 3.4, 0, Math.PI * 2)
+    ctx.fillStyle = 'rgba(125,227,255,0.30)'
+    ctx.fill()
+    ctx.fillStyle = '#0e2733'
+    ctx.beginPath(); ctx.moveTo(-4.1, 0.9); ctx.lineTo(-2.5, 4.7); ctx.lineTo(2.5, 4.7); ctx.lineTo(4.1, 0.9); ctx.closePath(); ctx.fill()
     ctx.fillStyle = '#7de3ff'
-    ctx.strokeStyle = '#0e2733'
-    ctx.lineWidth = 0.9
-    ctx.beginPath(); ctx.moveTo(-3, 1.5); ctx.lineTo(-1.8, 4); ctx.lineTo(1.8, 4); ctx.lineTo(3, 1.5); ctx.closePath(); ctx.fill(); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(-3, 1.5); ctx.lineTo(-1.8, 4); ctx.lineTo(1.8, 4); ctx.lineTo(3, 1.5); ctx.closePath(); ctx.fill()
     // nozzle: a filled bell, not two hairlines — a shape survives at 4px
     ctx.fillStyle = '#5d6678'
     ctx.strokeStyle = '#cdd5e4'
@@ -237,8 +247,8 @@ export function drawLander(ctx, g, cam, camX, camY, thrusting, tick) {
         ctx.moveTo(5, -2); ctx.lineTo(9.5, -10); ctx.lineTo(12, -10)
         ctx.stroke()
     }
-    ctx.strokeStyle = '#232a3a'; ctx.lineWidth = 4.2; legs()
-    ctx.strokeStyle = '#eef2fb'; ctx.lineWidth = 2.0; legs()
+    ctx.strokeStyle = '#232a3a'; ctx.lineWidth = 5.0; legs()
+    ctx.strokeStyle = '#eef2fb'; ctx.lineWidth = 2.8; legs()
     // main engine flame — a bright teardrop: wide head, tapering to a tip,
     // two-frame flicker. Wide enough to read at half-zoom and above.
     if (thrusting) {
