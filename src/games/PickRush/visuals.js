@@ -7,7 +7,7 @@
 // BIN_VIS is a mutable object, not bare consts: pickcheck's `vis`/`whip`
 // mutants freeze one law each the way the amb mutant collapses an era.
 
-import { barrelUpright, KINDS, BINS, BIN_TOP, BELT_END, GRAV, BREAK_VY, GRAB_DX, ATTEMPT_TIP, CLAW_SPEED, BARREL_R, beltV } from './sim.js'
+import { barrelUpright, KINDS, BINS, BIN_TOP, BELT_END, GRAV, BREAK_VY, GRAB_DX, ATTEMPT_TIP, CLAW_SPEED, BARREL_R, beltV, SHIFTS } from './sim.js'
 
 export const BIN_VIS = {
     cap: 12,      // pieces a bin visibly holds before the lamp thunks and wraps
@@ -334,4 +334,26 @@ export function raceChipRead(gs, seat2Human) {
         labelRival: seat2Human ? 'P2' : 'FOREMAN',
         lead: bank(0) - bank(1),
     }
+}
+
+// #12135 gap 0 (scout round 1, #11943) — THE QUOTA READ. The gauge used to
+// paint `QUOTA ${correct}/${q}` raw, so a shift that outpicked its quota read
+// "QUOTA 43/18" with the clock still running — the number overflowed the
+// promise it was measuring. Past the quota the read RESTYLES instead of
+// overflowing: `QUOTA CLEARED` at the mark, `QUOTA CLEARED +n` once surplus
+// picks bank — the surplus stays readable, the target never contradicts
+// itself. Pure read, no rng, no sim touch (the SHIFTS table is the quota's
+// own source — the paint can never drift from what the whistle judges);
+// index.jsx paints exactly what this returns and the gates check the paint
+// against it. Mutable like RACE/TAKE so the `gauge` mutant restores the
+// overflowing paint at its root.
+export const GAUGE = { restyle: true }
+
+export function quotaRead(gs) {
+    const q = SHIFTS[Math.min(gs.shift, SHIFTS.length - 1)].quota
+    const over = gs.correct - q
+    // the amber one-pick tell keeps its exact old law (q - correct === 1)
+    const near = !gs.end && gs.correct > 0 && over === -1
+    if (!GAUGE.restyle || over < 0) return { text: `QUOTA ${gs.correct}/${q}`, near, cleared: false, over }
+    return { text: over === 0 ? 'QUOTA CLEARED' : `QUOTA CLEARED +${over}`, near: false, cleared: true, over }
 }
