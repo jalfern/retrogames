@@ -478,12 +478,17 @@ await page.screenshot({ path: '/tmp/forge/bd-coach.png' })
     r.check('phone: the solver walks to the first VENT', pVent.ok, JSON.stringify(pVent))
     await sleep(600) // one paint frame + the relay's 150ms poll
     const relay = await ppage.evaluate(() => {
-        const strip = [...document.querySelectorAll('div')]
-            .find((d) => typeof d.className === 'string' && d.className.includes('z-40') && d.textContent.includes('PINS THE BAR'))
+        // the finder reads the panel's OWN bar line, not a hardcoded verb: the
+        // solo panel says `YOU PIN THE BAR` when the human holds and `CPU
+        // PARTNER PINS THE BAR` when the partner does — a fixed string missed
+        // half the seeds (#12080 gap-0 slice 3 found it flaking).
         const p = window.__bdTest.panel()
-        if (!strip || !p) return null
-        const rect = strip.getBoundingClientRect()
+        if (!p) return null
+        const strip = [...document.querySelectorAll('div')]
+            .find((d) => typeof d.className === 'string' && d.className.includes('z-40') && d.textContent.includes(p.bar))
+        const rect = strip ? strip.getBoundingClientRect() : null
         const cv = document.querySelector('canvas').getBoundingClientRect()
+        if (!strip) return null
         return {
             text: strip.textContent,
             panel: p,
@@ -512,6 +517,94 @@ await page.screenshot({ path: '/tmp/forge/bd-coach.png' })
     // relay's readability, not the walk's tail. The panel stays up: no input.
     await sleep(1200)
     await ppage.screenshot({ path: '/tmp/forge/bd-relay-panel.png' })
+    await pctx.close()
+}
+
+// #12080 gap-0 slice 3 — THE PHONE RELAY CARRIES THE RESULT CARD.
+// The card that closes a run was the one screen a phone player could not
+// read: facts() used to answer null the moment gs.done flipped and the
+// strip mounted play-only, so the KABOOM / win-tally words (8-9px on the
+// face, 3-4 screen px inside the letterbox) vanished with the strip. This
+// leg walks both endings at 390x844: a forced boom to the KABOOM card,
+// then a retry + solver win to the tally salad's landing.
+{
+    const pctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })
+    const ppage = await pctx.newPage()
+    ppage.on('pageerror', (e) => errs.push(String(e)))
+    ppage.on('console', (m) => { if (m.type() === 'error' && !/favicon|DevTools|AutoPlayback|ERR_NAME_NOT_RESOLVED/i.test(m.text())) errs.push(m.text()) })
+    await ppage.goto(URL, { waitUntil: 'load' })
+    await ppage.waitForFunction('!!window.__bdTest', null, { timeout: 30000 })
+    await ppage.keyboard.press('Space') // attract -> select
+    await sleep(300)
+    await ppage.keyboard.press('Space') // select (solo) -> start
+    await sleep(600)
+    // consent gate: fresh context = virgin storage — Escape declines ("play on")
+    if (await ppage.evaluate(() => !!document.querySelector('[data-auto-record-gate]'))) await ppage.keyboard.press('Escape')
+    await sleep(900)
+    // RotateHint answers any pointerdown (#8732 capture-phase law) — the bare
+    // tap is the phone's way, same as the slice-2 leg above.
+    await ppage.touchscreen.tap(195, 422)
+    await sleep(200)
+    await ppage.keyboard.press('ShiftLeft')
+    await sleep(150)
+    // ---- LOSS: force the fuse, step to the KABOOM card
+    await ppage.evaluate(() => window.__bdTest.boomNow())
+    const loss = await ppage.evaluate(() => {
+        for (let i = 0; i < 900; i++) {
+            window.__bdTest.step(1)
+            const s = window.__bdTest.state()
+            if (s && s.done) return s
+        }
+        return null
+    })
+    r.check('phone: the forced boom ends the run on the loss card', !!loss && loss.done && !loss.won, JSON.stringify(loss))
+    await sleep(500) // the loop flips play -> over
+    await sleep(700) // the card's 700 ms lockout + a blink frame
+    const kaboom = await ppage.evaluate(() => {
+        const strip = [...document.querySelectorAll('div')]
+            .find((d) => typeof d.className === 'string' && d.className.includes('z-40') && d.textContent.includes('KABOOM'))
+        if (!strip) return null
+        const rect = strip.getBoundingClientRect()
+        const cv = document.querySelector('canvas').getBoundingClientRect()
+        return { text: strip.textContent, below: rect.top >= cv.bottom - 1, events: getComputedStyle(strip).pointerEvents }
+    })
+    r.check('phone: the relay mounts under the face on the OVER screen, pointer-transparent',
+        !!kaboom && kaboom.below && kaboom.events === 'none', kaboom ? `below=${kaboom.below} pe=${kaboom.events}` : 'no strip')
+    r.check('phone: the KABOOM card relays — title, the bomb that ate the clock, score, retry',
+        !!kaboom && kaboom.text.includes('KABOOM') && kaboom.text.includes(`THE CLOCK WON ON BOMB ${loss.bomb + 1}`)
+        && kaboom.text.includes(String(loss.score).padStart(5, '0')) && kaboom.text.includes('TRY AGAIN — ANY KEY'),
+        kaboom ? kaboom.text.slice(0, 140) : 'no strip')
+    await ppage.screenshot({ path: '/tmp/forge/bd-relay-kaboom.png' })
+    // ---- WIN: retry with an unmapped key, solve to the salad's landing
+    await ppage.keyboard.press('KeyZ')
+    await sleep(900)
+    const win = await ppage.evaluate(() => {
+        for (let i = 0; i < 30000; i++) {
+            window.__bdTest.solve(1)
+            const s = window.__bdTest.state()
+            if (s && s.done) return s
+        }
+        return null
+    })
+    r.check('phone: the solver walks the retry to a win', !!win && win.done && win.won, JSON.stringify(win))
+    await sleep(400)
+    await sleep(3300) // the salad rolls: 3 lines * 620 + 780 total = 2640 ms
+    const tally = await ppage.evaluate(() => window.__bdTest.tally())
+    const won = await ppage.evaluate(() => {
+        const strip = [...document.querySelectorAll('div')]
+            .find((d) => typeof d.className === 'string' && d.className.includes('z-40') && d.textContent.includes('ALL BOMBS DEFUSED'))
+        if (!strip) return null
+        return { text: strip.textContent }
+    })
+    const ledger = await ppage.evaluate(() => window.__bdTest.winTally().map((l) => String(l.value).padStart(5, '0')))
+    r.check('phone: the win card relays — title, the honest reason line, TOTAL',
+        !!won && won.text.includes('ALL BOMBS DEFUSED') && (won.text.includes('CLEAN RUN') || won.text.includes('RUN CLEARED'))
+        && won.text.includes('TOTAL') && won.text.includes(String(tally.total).padStart(5, '0')),
+        won ? won.text.slice(0, 160) : 'no strip')
+    r.check('phone: every landed tally row relays the ledger value — BOMB 1..3',
+        !!won && ledger.length === 3 && ledger.every((v) => won.text.includes(v)) && won.text.includes('BOMB 1') && won.text.includes('BOMB 3'),
+        won ? `ledger=${ledger.join(',')} text=${won.text.slice(0, 120)}` : 'no strip')
+    await ppage.screenshot({ path: '/tmp/forge/bd-relay-win.png' })
     await pctx.close()
 }
 
