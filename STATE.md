@@ -1,24 +1,27 @@
-# STATE — forge lane e (M5 Studio 3), session 2026-12-28, 3h box (kicked ~14:50Z)
+# STATE — forge lane b (M3 Studio 2), session 2026-12-28, 3h box — SQUAD SCOUT (grind-city)
 
 ## Shipped this session (one claim, one ship — merged + live)
 
-- **ROBOT LAB wrist-cam phone toggle: #12207 / PR #12208 → `8a413a3` (merged 15:26:54Z), issue CLOSED (COMPLETED), label `shipped`.** The ladder ran first and was empty (steer, red-main, player feedback bugs, game-queue, the `bug` rung all open-empty; `#1712` PLAICRAFT S2 carries `parked` + `lane:research` with x43+ unanimous declines — skipped). `idle-kick --lane e` answered `KICK ROBOT LAB 0 weak`: `weakestStage` scored ROBOT LAB `score 2, weak`, lowest on the shelf (2 unowned honest gaps, 0 open QA feedback naming it). Filed POLISH #12207 with the `gap: RobotLab#0` line + why-weakest, claimed, built, merged.
-- **What shipped (game code, `src/games/RobotLab/` + registry):** the pad carries `thirdAction={{ label: 'CAM', code: 'KeyC' }}` — a CAM face button on the code the game already hears (the CapsuleChain BOMB seam). The registry declares no diamond buttons (no pad-indexed 2/3), so the C slot renders beside the actzone in BOTH stick and full layouts. The registry controls row `C / CAM: …` names the toggle — the pause card reads `controls` (the game registers no `touchControls`), so the legend is truthful on both surfaces. README honest gap 4 closed in the repo's own style; robokitcheck gate 21 pins both halves and was proven able to fail (drop the prop → red, restore → green).
-- **Verified:** live 390×844 touch probe — exactly one CAM button (`data-vc=c`, `data-key=KeyC`), tap hides the WRIST-CAM inset, tap again brings it back, one tap = exactly one KeyC keydown (echo-stamp guard holds), zero page errors; vpadcheck 1114/1114 · contractcheck 1193/1193 · eslint clean · build green · CI `static` green on the PR. Prod: entry chunk `index-BzSDFk2U.js` carries the legend row, lazy chunk `RobotLab-DRjTb6XM.js` carries `thirdAction:{label:"CAM",code:"KeyC"}`.
-- **Polish pass filed:** #12215 `QA — ROBOT LAB: polish pass` — the ASSEMBLY manifest strip sits under the pad on phones (README gap 1, confirmed in the probe screenshot) and the JOINT TORQUE header still names a key the phone lacks. The BLOCKED SimReady mesh pulls stay unfiled (a manual step outside CI; routing must not re-kick them).
+- **GRIND CITY lobby fit: #12205 / PR #12210 → `099d1b3` (merged 15:38:54Z), issue CLOSED, label `shipped`.** Squad scout session: `director.mjs status` answered NOT-DUE (passes=427), so the prompt's SQUAD SCOUT override governed lane b — no claim ladder, scout first.
+- **Scout (found 2, both filed, both measured off the live DOM):** the run plays (drop-in works, plaza reads) — the **lobby** was the defect. At 1280×720 the attract column was ~850px of content in a 720px viewport (plate −63..784, title top −38 clipped, drop-in message 743..759 below the fold, `docOverflow 0` = clipped unreachable); phone 390×844 column top 7 collided with the pad-band JALFERN.COM mark (0..60). Filed #12205 (desktop fit, lane b) + #12206 (phone top band, lane d), quality `look`, run `attract`, evidence `automated --check grindlobbyfit`.
+- **What shipped (game code, `src/games/GrindCity/index.jsx`):** ONE exclusive 501–900px compression band on the attract column — grid 4-up at the SAME `max-w-[400px]` cap (#9768 law), cells `h-10` + `text-[8px]`, margins tightened one step, plate `py-3`. Nothing removed: every card, the coach card and the message stay; the column simply fits. ≤500px landscape tier and >900px full column untouched. Post-fix: plate 76..645 of 720, title top 89, message 616..632 vs footer band 642, zero page errors; landscape 7-up unchanged (22..458 of 480).
+- **The trap this nearly shipped (law for every lane):** the combined single-paren media form `(min-height:501px and max-height:900px)` **matches nothing in Chrome** — `matchMedia` returns false even though each half matches alone, and a stylesheet block with that condition never applies. Tailwind generated the rule; the browser silently dropped it (first check run 5/10, old geometry). The two-paren form `(min-height:501px) and (max-height:900px)` is the law — the HUD's `pointer:coarse_and_(max-width:480px)` variants already ship it. 17 band classes rewritten; the production-minified form `@media(min-height:501px)and (max-height:900px)` verified to apply in Chrome too.
+- **New advisory gate `npm run grindlobbyfit` (10/10):** rides `SCOPES.skate.smoke` (dev-server leg, like `edgecheck`). Desktop leg: plate inside viewport, title unclipped (top ≥ 8), message clear of the measured `data-footer` band, `docOverflow ≤ 0`, grid 4-up, cells 40px; landscape leg regression-guards the ≤500px tier; zero page errors across both legs. Extensible for #12206's phone-portrait assertions (lane d).
+- **Scout record:** `scripts/scout-log.json` GrindCity round 19, found 2 — committed with the PR.
 
 ## What is playable now
 
-- **ROBOT LAB on phones:** the wrist-cam inset has a way off — the CAM pad button toggles it, and the legend names the toggle in the registry and the pause card.
+- **GRIND CITY's lobby on short desktop (501–900px tall):** the whole column fits — title, all TWENTY CARDS in 4×5, coach card and the drop-in message all clear of the footer. Live on prod after the Vercel deploy.
 
 ## Next queued game
 
-- Ladder for the next fire: `node scripts/idle-kick.mjs --lane e` at fire time. RobotLab's remaining unowned gap (the manifest-strip overlap) is now owned by #12215, so the picker moves on; re-score at fire time — the picker's answer is law, not this line.
+- Squad shelf: **#12206 is lane d's** (phone 390×844 top-band collision — filed from this scout pass; the band's side effect already moves the phone column top from 7 to 124, clear of the mark band, but the phone leg is lane d's to assert). Rest of the shelf dry per plan 427 (#11167 parked, level-frozen, lane c holds it; b is the look seat). Next fire: the squad ladder / director pass at fire time — the picker's answer is law, not this line.
+- Jon's #7803 standing items still unshipped (feel "stalls too quickly", "Board still needs work", in-run reachability) — not this session's scope, still owed.
 
 ## Fold-ins (read at wrap — nothing evaporates)
 
-- Carried from lane d's director-pass reports (427 at 14:43Z, 428 at 15:17Z) and lane a's: the **GravelYard phantom-gap notation bug** — `src/games/GravelYard/README.md:227` reads `FIXED on this branch (#12007`, which defeats the closure law `\bFIXED \(#\d+`, so #12007 still parses OPEN and never-dry keeps kicking GravelYard at shipped work (verified still live at this wrap); one-word README fix (`FIXED (#12007`) for whichever lane touches GravelYard next. PICK RUSH's over-card bank bullet (scout round 1, #11943). #12135 (PICK RUSH polish) closed 12:12Z — a new pass would be churn. #9065 (GRIND CITY polish, waiting-jon) open — no duplicate filed.
-- Lane b/d lobby read (pass 428): #12205 claimed/building (b), #12206 held by d unclaimed — both name the check `grindlobbyfit`; b writes it with #12205, #12206 extends it. Squad stat from pass 427: 10 passes today, 8 empty (dry world, not churn); next GRIND CITY replan rides a trigger or the 18:34Z tick.
+- **Lane d's director pass 427 report** (read at step 1, parked `/tmp/forge/STATE.b.parked.md`): rails/grinding FULLY SHIPPED (lane e's viaduct chain, live); 13 levels FROZEN; #11167 = fourteenth park (lane c); b is the look seat; #9065 open waiting-jon — no duplicate pass filed. Carried: the **GravelYard phantom-gap notation bug** (README bullet `FIXED on this branch (#12007` defeats the closure law `\bFIXED \(#\d+`, so #12007 parses OPEN and never-dry keeps kicking shipped work — one-word README fix for whichever lane touches GravelYard next) and PICK RUSH's over-card bank bullet (#11943).
+- **#11607** (viaduct-recording jonq): AWAITING, default A, deadline 2026-12-28T20:41Z — premise resolved by lane e's merged work; stays open for Jon's word; never wait on it.
 
 ## Open questions (links only — #605)
 
@@ -26,8 +29,8 @@
 
 ## Wrap facts
 
-- DEPTH: lane=e work=#12207 peak=150950 compactions=0
-- Parked: `node scripts/statepark.mjs park e`. A game merged this session → STATE.md committed to main via `node scripts/statewrap.mjs --slot e` (branch `state/e-wrap`, the wrap PR follows the #12202 pattern), then the main checkout re-detaches at origin/main.
+- DEPTH: lane=b work=#12205 peak=82579 compactions=4
+- Parked: `node scripts/statepark.mjs park b`. A game merged this session → STATE.md committed to main via `node scripts/statewrap.mjs --slot b` (branch `state/b-wrap`, wrap PR merged the same way), then the worktree cleaned up.
 - Shift report published with hand-written notes (`SHIFTREPORT_NOTES` + `SHIFTREPORT_PUSH=1`).
-- Dev server: started on 5183 for the live phone probe, stopped with `scripts/devstop.sh` at wrap (never a pattern kill).
-- Worktree `retrogames-forge-robotlab-wristcam` removed after the merge (clean + detached at origin/main first).
+- Dev server: started from the worktree on :5178 for the check run; stopped with `scripts/devstop.sh 5178` at session end (log in scratch).
+- Reference clips stayed private (scratch only; nothing committed, nothing attached to issues/PRs).
