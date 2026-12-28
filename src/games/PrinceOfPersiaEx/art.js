@@ -759,6 +759,29 @@ function drawTorches(ctx, g, camX, opts) {
         glow.addColorStop(1, `rgba(${g1},0)`)
         ctx.fillStyle = glow
         ctx.fillRect(x - R, y - 8 - R, R * 2, R * 2)
+        // #12025: the pool lands. The halo above stops at the flame, so the
+        // great face and the floor stayed flat navy at play scale and the
+        // court read unlit (ART.md bar 3 — texture, not flat fills; the look
+        // page's "torch pools the trembling light"). Two draw-only washes
+        // carry the same breathe phase: a wide ambient over the stone, and a
+        // pool on the floor line under the torch so the light lands where the
+        // prince walks.
+        const fy = (g.H - 1) * T
+        const R2 = opts.lite ? R * 1.6 : R * 2.1
+        const wash = ctx.createRadialGradient(x, y - 8, 6, x, y - 8, R2)
+        wash.addColorStop(0, `rgba(${g0},${(0.10 * breathe * dim).toFixed(3)})`)
+        wash.addColorStop(0.55, `rgba(${g1},${(0.045 * breathe * dim).toFixed(3)})`)
+        wash.addColorStop(1, `rgba(${g1},0)`)
+        ctx.fillStyle = wash
+        ctx.fillRect(x - R2, y - 8 - R2, R2 * 2, R2 * 2)
+        if (!opts.lite && fy - y > T) {
+            const pool = ctx.createRadialGradient(x, fy, 2, x, fy, T * 2.6)
+            pool.addColorStop(0, `rgba(${g0},${(0.13 * breathe * dim).toFixed(3)})`)
+            pool.addColorStop(0.6, `rgba(${g1},${(0.05 * breathe * dim).toFixed(3)})`)
+            pool.addColorStop(1, `rgba(${g1},0)`)
+            ctx.fillStyle = pool
+            ctx.fillRect(x - T * 2.6, fy - T * 2.6, T * 5.2, T * 5.2)
+        }
         flame(ctx, x, y - 4, royal ? 1.25 : 1.15, g.tick, i)
         // sparks rise and fade — deterministic; embers under the fury
         if (!opts.lite) {
