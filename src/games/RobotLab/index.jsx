@@ -1232,10 +1232,15 @@ export default function RobotLab() {
             )}
             {/* #8817 art pass: at bottom-2 the provenance strip printed through
                 the app's bottom-center footer (text over text). Docked above the
-                footer band on desktop; phones keep the old dock because the pad
-                band owns the bottom there anyway. */}
+                footer band on desktop. #12215: phones did NOT keep the old dock
+                for free — the pad band owns the bottom there and ate the rows
+                (measured 390x844: strip y724-836 under a 122px pad). The phone
+                dock now lifts by --vcpad-h (#8920's published pad band, chip
+                included): unset/0px means no pad drawn, so the dock falls back
+                to the old bottom-2 byte-for-byte on desktop and in every phase
+                the pad is hidden. */}
             {phase !== 'attract' && (
-                <div className="pointer-events-none absolute bottom-[7.5rem] max-sm:bottom-2 select-none rounded-md bg-[#0a0f18]/70 px-2 py-1 font-mono text-[9px] leading-[13px] text-slate-400" style={{ left: railInset ? railInset + 12 : 12 }}>
+                <div className="pointer-events-none absolute bottom-[7.5rem] max-sm:bottom-[calc(0.5rem+var(--vcpad-h,0px))] select-none rounded-md bg-[#0a0f18]/70 px-2 py-1 font-mono text-[9px] leading-[13px] text-slate-400" style={{ left: railInset ? railInset + 12 : 12 }}>
                     <div className="text-slate-500">ASSEMBLY · {MANIFEST_REV} · SIMREADY LINK-LIST, NOTHING MIRRORED</div>
                     {ASSEMBLY.map((a) => (
                         <div key={a.slot}>
@@ -1247,7 +1252,10 @@ export default function RobotLab() {
             )}
             {phase !== 'attract' && tq && (
                 <div className="pointer-events-none absolute select-none rounded-md bg-[#0a0f18]/70 px-3 py-2 font-mono text-[9px] leading-[13px] text-slate-400" style={{ top: 'calc(13rem + var(--sat, 0px))', left: railInset ? railInset + 12 : 12 }}>
-                    <div className="text-slate-500">JOINT TORQUE · τ/τmax · C=WRIST-CAM</div>
+                    {/* #12215: the header named the keyboard key (C) on phones,
+                        where no keyboard exists — the pad's CAM face button
+                        (#12207) is the control the phone actually has. */}
+                    <div className="text-slate-500">JOINT TORQUE · τ/τmax · {TOUCH ? 'CAM=WRIST-CAM' : 'C=WRIST-CAM'}</div>
                     {JOINT_ROWS.map(([k, lbl]) => {
                         const v = tq.t[k]
                         const hot = Math.abs(v) >= 99
