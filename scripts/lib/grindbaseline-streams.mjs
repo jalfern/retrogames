@@ -297,40 +297,37 @@ export const STREAMS = {
   //       code-derived blocker (PR #8921's table; #8351 owns the second round).
   coping: 'hBBBBAAAAAASAEEEEEEEEEEEEEEEEEEEEEEABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAhBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAggggggggggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // len 420
   // viad = #10977 THE VIADUCT's own run (the breadth law's eleventh park),
-  //       RE-CUT by #11229 against the standing-steel sim (makeBot(0) at seed
-  //       7 on the viaduct stage (17), frozen headless against the shipped sim
-  //       wearing the DECK LAW (planner.js #10977: while the rider is on the
-  //       viaduct's raised ground — x ≥ 480, the seam column, and y > 2.5, the
-  //       deck/climb/caps never the towpath — the bot holds the line: aims at
-  //       the centreline twelve metres ahead and pushes the flat; in the air
-  //       the law is silent). Measured route, zero tumbles: the seat (497, 0)
-  //       rolls east at the cruise floor, launches off cap 500 at t=39 (v
-  //       7.89), FLIES THE MISSING SPAN UNDER THE STANDING SPAN RAIL (air
-  //       39-95 — the rail's 6.1 rides above the arc's 5.4 start; a player
-  //       ollies onto it and grinds the gap the combo climbs over instead),
-  //       lands clean on the towpath in the pocket at 508.73, rolls up onto
-  //       the standing cap 512 (the pocket's own law — never a trap), rides
-  //       the east band (the law converges z onto the centreline), POURS OFF
-  //       THE DECK'S EAST END at t=287 (air 287-343) — the flight crossing the
-  //       gate's threshold bar airborne — and lands bound-clamped at 528.0 on
-  //       t=343 between the iron gate's pylons. The tail past the landing is
-  //       the bound sit the current planner's waypoints own at the park's east
-  //       clamp (measured: x clamps at 528 while z creeps onto the baths' seat
-  //       line; traced with the gate's pylons and the bar removed in turn —
-  //       neither changes it) — it sits outside the mark window and the sheet
-  //       never shows it. The open-loop replay reproduces the recorded drive
-  //       tick-for-tick (0 mismatches over 760). Score 0 is honest: the line
-  //       rides clean — no ollie, so the drops pay no rise above launch
-  //       (MEGA_RISE reads the apex). What the run proves is the breadth law —
-  //       the park's ground, the deck line, the standing steel and its flights
-  //       ride in front of the critic, and the STAGE 18/19 · VIADUCT chip + the
-  //       card's tour (WEST GRAB / POUR ×3 / DROP MEGA ×2) ride the HUD. The
-  //       mark window (markFrom 30, spacing 28 — ticks 30..338) seats the
-  //       frames ON the measured ridden line: the deck roll-on (30), the span
-  //       flight (58-86), the pocket + the cap climb (114-142), the east band
-  //       ride (170-254), the pour's onset (282) and its launch + flight
-  //       (310-338) — every tick measured, zero sit ticks.
-  viad: 'gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBhhhhhhCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCiiCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCBBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAACAAAAAAAAAACAAAAAAAAAACAAAAAAAAAAACAAAAAAAAAAACAAAAAAAAAAAAACAAAAAAAAAAAAAACAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // len 760
+  //       RE-CUT by #12107 on the PLAYED line: the old frozen stream flew the
+  //       missing span UNDER the standing rail (grindTicks 0 — #11607's own
+  //       measurement); the re-cut records the grind the player rides. The
+  //       line is the hunt's measured route re-derived on the current sim
+  //       (seed 7, stage 17; closed-loop ≡ open-loop to ~0.08 m): the seat
+  //       (497, 0) rolls east at the cruise floor, the ollie press lands at
+  //       tick 19 (the first tick x >= 499), the flight rides 19-66, the
+  //       span rail LATCHES at 67 (y 6.1) and the NOSESLIDE grinds 67-100
+  //       (34 ticks, side -1), the pop clears the rail's end at 101 (x
+  //       499.82), the span flight rides 101-163 and the pocket lands clean
+  //       at 164 (x 504.33, sp 5.81). The tail is the recorder's OWN brain
+  //       from tick 168 (fresh makeBot(0) — the deck law's waypoints, not the
+  //       old tail's): the cap climb seats at ~290, the pour launches at 306
+  //       (air 306-361 — the old pour's 56-tick signature flight), the south
+  //       band rolls, a second climb + air rides 444-498, and the towpath
+  //       band glides west to the last tick (x 478.56, z -16.57, sp 6.52 —
+  //       still riding, no sit: the old tail's 528 bound-sit was the OLD
+  //       bot's waypoint history, and no rule-passing tail from this landing
+  //       state owns it — both measured candidates end riding west). Zero
+  //       tumbles. Score 560 (the grind + the pours pay; the chain is paid —
+  //       cp 0 at the end). The open-loop replay reproduces the frozen text
+  //       tick-for-tick (len 760; latch 67 / side -1 / grind 34 / pop 101 /
+  //       land 164 / tail airs [306,361] [444,498]). What the run proves is
+  //       the breadth law AND the steel: the deck line, the standing span
+  //       rail and its NOSESLIDE ride in front of the critic, and the STAGE
+  //       18/19 · VIADUCT chip + the card's tour ride the HUD. The mark
+  //       window is a BEAT LIST (#11229): the roll-on (10), the press (19),
+  //       the flight apex (44), the latch (67), the mid-grind (84), the pop
+  //       (101), the span flight (130), the pocket landing (164), the cap
+  //       climb (290), the pour launch (306), the pour landing (361) and the
+  //       second air (470) — every tick measured ON the frozen text.  viad: 'ACCCCCCCCCCCCCCCCCCSCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAgggggghhCCCCCCCCCCCCCCCCCCCCCCCiiiCCCCBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBhhhhhhhBBBBCCCCCCCCCCCCCCCCCCCCiiCCCCCCBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBB', // len 760
   // baths = #11081 THE BATHS's own run (the breadth law's twelfth park):
   //       makeBot(0) at seed 7 on the baths stage (18), frozen headless
   //       against the shipped sim wearing the RIM LAW (planner.js #11081:
