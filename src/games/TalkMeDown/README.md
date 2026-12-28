@@ -303,6 +303,14 @@ npm run tmdvoicecheck   # 4 gates (#12071 event→voice contract), pure Node:
                         # with no sound), no dynamic k: keys, every direct sfx.X
                         # call names a real key, table size floor. Can-fail
                         # proven by hand (delete safe() → law 1 red).
+npm run tmdboomcheck   # 13 gates (#12100 death moment), pure Node over a
+                       # recording context: drawBoom's columns rise (monotone,
+                       # reach the original skyline at tick 20), shear apart
+                       # on canvas, debris chips arc in the boom oranges, the
+                       # draw is deterministic per tick; the boom event arms
+                       # hud.shake and the shake decays on the over screen.
+                       # Can-fail proven by hand (static column line back in
+                       # → 3 red).
 npm run tmdlinkdrive   # 24 gates (#1880 + #1888), TWO REAL BROWSERS over a
                        # local relay (dev server needed, DRIVE_RELAY_PORT || 8792):
                        # room+QR, phone joins by code (relay roster), SPACE
@@ -475,13 +483,22 @@ red on main while `bombcheck` stays green. Filed for the QA lane.
     landscape keeps the bottom stack, where the pills collide with no
     control. `tmdphonecheck` pins it with three rect-overlap gates (42
     pass); the mutant — `bottom-3` back on the MIC pill — reads 41/1 red.
-  - **OPEN — the death moment is static.** `drawBoom`'s nine debris columns
-    are deterministic constants (`i * 37 % 40`): they appear instantly with
-    no per-tick motion and no rise, and the boom event sets no screen shake
-    (`hud.shake` is only armed on strike, tilt and pull). The run ends on a
-    flash fade and one expanding circle over black bars — ART.md's bar #5
-    asks for juice on impact and a death animation. The stillest moment in
-    the game is the one a player loses on.
+  - **BUILT (#12100, forge slot c, 2026-12-27): the death moment moves.** The
+    nine columns were deterministic constants (`i * 37 % 40`): they appeared
+    instantly with no per-tick motion and no rise, and the boom event set no
+    screen shake (`hud.shake` was only armed on strike, tilt and pull) — the
+    run ended on a flash fade and one expanding circle over black bars, the
+    stillest moment in the game being the one a player loses on (ART.md's
+    bar #5). Now `drawBoom` is a pure function of tick: the columns RISE into
+    the original skyline over 14 ticks (ease-out, monotone), then shear
+    apart per tick (odd columns right, even left, always on canvas), and two
+    debris chips arc off each crown in the boom's own oranges — no state of
+    its own, no `Math.random` in the draw. The `boom` event arms `hud.shake`
+    (12, decaying 0.5/tick inside the play+over branch), and the over screen
+    draws inside that shake translate, so the blast shakes the block it
+    glows through. Gate: `npm run tmdboomcheck` (13 pins, pure Node,
+    recording context); the mutant — the static column line back in — reads
+    10/3 red.
   - **OPEN — landscape play lets the overlay pad eat the playfield.** At
     844×390 the d-pad covers the first wire lane's lower run (canvas x
     0-~108), PAGE/DO cover the manual rail's COLOR MAP footer and the TYPE

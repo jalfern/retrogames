@@ -148,6 +148,7 @@
     "defusecheck": "node scripts/defusecheck.mjs",
     "defuselinkcheck": "node scripts/defuselinkcheck.mjs",
     "tmdlinkcheck": "node scripts/tmdlinkcheck.mjs",
+    "tmdboomcheck": "node scripts/tmdboomcheck.mjs",
     "defuselinkdrive": "node scripts/defuselinkdrive.mjs",
     "tmdlinkdrive": "node scripts/tmdlinkdrive.mjs",
     "defusedrive": "node scripts/defusedrive.mjs",
