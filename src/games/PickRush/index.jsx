@@ -16,7 +16,7 @@ import AttractMessage from '../../components/AttractMessage'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { AMB_ZONES, zoneForShift, fireAt } from './ambience'
-import { BIN_VIS, makeBinVis, stepBinVis, pushBinKind, dropVoice, makeWhip, stepWhip, whipTarget, makeCraneVis, stepCrane, makeFeatherCue, stepFeatherCue, catchRing, slamTell, travelTell, jawWarn, craneAim, ringClaim, RING_OK, RING_OFF, BARREL_CORE, bestTakeWindow, raceChipRead } from './visuals'
+import { BIN_VIS, makeBinVis, stepBinVis, pushBinKind, dropVoice, makeWhip, stepWhip, whipTarget, makeCraneVis, stepCrane, makeFeatherCue, stepFeatherCue, catchRing, slamTell, travelTell, jawWarn, craneAim, ringClaim, RING_OK, RING_OFF, BARREL_CORE, bestTakeWindow, raceChipRead, quotaRead } from './visuals'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -1420,12 +1420,16 @@ const PickRushGame = () => {
             ctx.fillStyle = '#2b3947'; ctx.fillRect(VIEW_W / 2 - 60, 12, 120, 4)
             ctx.fillStyle = left < 0.18 ? (tick % 20 < 10 ? '#ff5a4f' : '#7c2f28') : '#5dff8f'
             ctx.fillRect(VIEW_W / 2 - 60, 12, 120 * Math.max(0, left), 4)
-            // quota gauge — amber pulse when one pick stands between here and the whistle
-            const q = SHIFTS[Math.min(gs.shift, SHIFTS.length - 1)].quota
-            const near = !gs.end && gs.correct > 0 && q - gs.correct === 1
-            ctx.fillStyle = near && tick % 16 < 8 ? '#ffd23f' : '#8fa8c0'
-            ctx.font = `bold ${near ? 9 : 8}px monospace`
-            ctx.fillText(`QUOTA ${gs.correct}/${q}`, VIEW_W / 2, 24)
+            // quota gauge — amber pulse when one pick stands between here and the whistle;
+            // #12135 gap 0 (scout round 1, #11943): past the quota the read RESTYLES
+            // (`QUOTA CLEARED`, then `QUOTA CLEARED +n` as surplus banks) in the
+            // clock's green instead of overflowing the target with a "QUOTA 43/18".
+            // Painter-only: quotaRead is the same pure law the gates pin — sim,
+            // cadence and semantics unchanged, the shift still runs to its whistle.
+            const g = quotaRead(gs)
+            ctx.fillStyle = g.cleared ? '#5dff8f' : (g.near && tick % 16 < 8 ? '#ffd23f' : '#8fa8c0')
+            ctx.font = `bold ${g.near ? 9 : 8}px monospace`
+            ctx.fillText(g.text, VIEW_W / 2, 24)
             // #4042 — the fuse box docks CENTRE below QUOTA, not in the top-right
             // corner: the docked WATCH pill hangs over exactly that viewport column
             // at mid-size windows and buried the FUSES label there (the LL #3566
@@ -1855,6 +1859,7 @@ const PickRushGame = () => {
             quota: SHIFTS[Math.min(gs.shift, SHIFTS.length - 1)].quota,
             correct: gs.correct,
             quotaNear: !gs.end && gs.correct > 0 && SHIFTS[Math.min(gs.shift, SHIFTS.length - 1)].quota - gs.correct === 1,
+            quotaOver: gs.correct - SHIFTS[Math.min(gs.shift, SHIFTS.length - 1)].quota, // #12135 gap 0: surplus past the quota (<0 = still short)
             combo: gs.combo,
             fusesLeft: FUSES - gs.warnings,
             beltV: Math.round(1.05 * SHIFTS[Math.min(gs.shift, SHIFTS.length - 1)].speed * 1000) / 1000,
@@ -2015,6 +2020,11 @@ const PickRushGame = () => {
                 // off: solo line or the `race` mutant), so gates check the
                 // paint against the source of truth, not against itself.
                 raceChip: () => raceChipRead(gs, humanSeat2Ref.current),
+                // #12135 gap 0: the quota gauge's read — the SAME pure visuals law
+                // the painter draws from (the `gauge` mutant restores the
+                // overflowing paint at its root), so gates check the paint against
+                // the source of truth, not against itself.
+                quotaGauge: () => quotaRead(gs),
                 // #2734 episode eyes: the live recorder's tally, and the last
                 // banked file (full recording + episode block) for gates that
                 // validate and recount labels against the sim's own events.

@@ -251,7 +251,14 @@ named gates go red. (`vis` reddens the meters AND the #2739 interiors it feeds �
   leg FACE-LIVE reads GRAB on the painted A face at 390×844.
 - **OPEN** (scout round 1, #11943): the QUOTA gauge counts past its quota in
   shift — a live 2P run read "QUOTA 43/18" with the shift still running; the
-  gauge should cap at (or restyled past) the number, not overflow it.
+  gauge should cap at (or restyled past) the number, not overflow it. —
+  **CLOSED by #12135** (`visuals.js:quotaRead`, pure): past the quota the
+  gauge restyles instead of overflowing — `QUOTA CLEARED` at the mark,
+  `QUOTA CLEARED +n` as surplus banks, in the clock's green. The amber
+  one-pick pulse and the shift-runs-to-its-whistle law are unchanged (the
+  rules are the spec — only the readout changed). pickcheck gates it:
+  GAUGE-SHORT/COLD/HIT/OVER/ON in Node + GAUGE-LIVE/CTRL pixel legs in
+  Chrome; `PICK_MUT=gauge` restores the overflow at its root.
 - **OPEN** (scout round 1, #11943): phone landscape (844×390) crops the top
   of the stage off-screen — the stage div caps at `max-w-[900px]` with no
   `--shell-h` height cap, unlike TidyBot's; the SHIFT/quota/fuses header

@@ -31,7 +31,7 @@
 import * as s from '../src/games/PickRush/sim.js'
 import { readFileSync } from 'node:fs' // §CB pins the marquee colour from the painter's source
 import { AMB_ZONES, zoneForShift, fireAt } from '../src/games/PickRush/ambience.js'
-import { BIN_VIS, makeBinVis, stepBinVis, pushBinKind, dropVoice, DROP_THUD, makeWhip, stepWhip, whipTarget, CRANE, makeCraneVis, stepCrane, FEATHER_CUE, makeFeatherCue, stepFeatherCue, TELL, catchRing, slamTell, travelTell, jawWarn, craneAim, ringClaim, RING_OK, RING_OFF, BARREL_CORE, TAKE, bestTakeWindow, RACE, raceChipRead } from '../src/games/PickRush/visuals.js'
+import { BIN_VIS, makeBinVis, stepBinVis, pushBinKind, dropVoice, DROP_THUD, makeWhip, stepWhip, whipTarget, CRANE, makeCraneVis, stepCrane, FEATHER_CUE, makeFeatherCue, stepFeatherCue, TELL, catchRing, slamTell, travelTell, jawWarn, craneAim, ringClaim, RING_OK, RING_OFF, BARREL_CORE, TAKE, bestTakeWindow, RACE, raceChipRead, GAUGE, quotaRead } from '../src/games/PickRush/visuals.js'
 import { scriptFor } from './lib/contractGames.mjs'
 import { collectRun, planner, OUTCOME_BY_EVENT, makeReplayDriver } from './pickrush-export.mjs'
 import { validateEpisode, exportEpisodes } from '../src/utils/robot/episode.js'
@@ -47,7 +47,7 @@ const ok = (c, m) => { if (c) { pass++; console.log(`  PASS  ${m}`) } else { fai
 const section = (t) => console.log(`\n\x1b[1m${t}\x1b[0m`)
 
 if (MUT) {
-    if (!['judge', 'glass', 'roll', 'quota', 'wave', 'amb', 'vis', 'whip', 'tell', 'aim', 'rec', 'perfect', 'spoil', 'voice', 'ease', 'feather', 'brag', 'race'].includes(MUT)) { console.error(`unknown mutant ${MUT}`); process.exit(2) }
+    if (!['judge', 'glass', 'roll', 'quota', 'wave', 'amb', 'vis', 'whip', 'tell', 'aim', 'rec', 'perfect', 'spoil', 'voice', 'ease', 'feather', 'brag', 'race', 'gauge'].includes(MUT)) { console.error(`unknown mutant ${MUT}`); process.exit(2) }
     console.log(`\x1b[33mMUTANT ACTIVE: ${MUT}\x1b[0m`)
 }
 const applyMut = () => {
@@ -69,6 +69,7 @@ const applyMut = () => {
     if (MUT === 'feather') FEATHER_CUE.ticks = 0 // the first-shift lesson never arms (#2755)
     if (MUT === 'brag') TAKE.span = 0 // the reel offers nothing — the brag dies (#2764)
     if (MUT === 'race') RACE.chip = false // the race read vanishes — the floor goes back to the shared total only (#11943)
+    if (MUT === 'gauge') GAUGE.restyle = false // the quota read overflows again — "QUOTA 43/18" comes back (#12135)
 }
 applyMut()
 
@@ -1338,6 +1339,37 @@ section('BRAG — best-moment reel (#2764)')
     ok(RACE.chip === (MUT !== 'race'), 'RACE-ON: the chip knob is live — the `race` mutant kills it at its root')
 }
 
+// ---------------------------------------------------------------- GAUGE — the quota readout stops overflowing (#12135)
+{
+    // Scout round 1 (#11943) watched a live 2P shift read "QUOTA 43/18" with
+    // the clock still running — the gauge counted past its quota and overflowed
+    // the promise it was measuring. quotaRead (visuals.js, pure) is the law
+    // the painter draws from: under quota it reads x/q with the amber one-pick
+    // pulse, AT quota it says CLEARED, past it the surplus rides as +n — the
+    // raw fraction never paints once the quota is met. The shift still runs to
+    // its whistle (the rules are the spec); only the readout changed.
+    // `PICK_MUT=gauge` restores the overflow at its root.
+    const gs = makeGame(7, 1)
+    const q = SHIFTS[0].quota
+    gs.correct = q - 1
+    const short = quotaRead(gs)
+    ok(!short.cleared && short.near && short.over === -1 && short.text === `QUOTA ${q - 1}/${q}`,
+        `GAUGE-SHORT: one pick short reads ${short.text} with the amber pulse (${JSON.stringify(short)})`)
+    gs.correct = q - 5
+    const cold = quotaRead(gs)
+    ok(!cold.cleared && !cold.near && cold.text === `QUOTA ${q - 5}/${q}`,
+        `GAUGE-COLD: five short reads ${cold.text} — no pulse, no restyle (${JSON.stringify(cold)})`)
+    gs.correct = q
+    const hit = quotaRead(gs)
+    ok(hit.cleared && hit.over === 0 && hit.text === 'QUOTA CLEARED' && !hit.near,
+        `GAUGE-HIT: at the quota the gauge says CLEARED, not ${q}/${q} forever (${hit.text})`)
+    gs.correct = q + 25
+    const over = quotaRead(gs)
+    ok(over.cleared && over.over === 25 && over.text === 'QUOTA CLEARED +25' && !over.near,
+        `GAUGE-OVER: 25 surplus picks read +25 — the 43/18 overflow shape never paints (${over.text})`)
+    ok(GAUGE.restyle === (MUT !== 'gauge'), 'GAUGE-ON: the restyle knob is live — the `gauge` mutant restores the overflow at its root')
+}
+
 // ---------------------------------------------------------------- FACE — the A face says the game's verb (#11970)
 {
     // The phone pad's A face dispatched Space (GRAB) but the registry pad
@@ -2199,6 +2231,46 @@ if (!NODE_ONLY) {
         const seat2 = await page.evaluate(() => ({ mode: window.__pickrushTest.state().mode, chip: window.__pickrushTest.raceChip() }))
         rep.check('RACE-SEAT: a human seat two relabels the rival P2 on the chip',
             seat2.mode === 'play' && !!seat2.chip && seat2.chip.labelRival === 'P2', JSON.stringify(seat2))
+
+        // #12135 gap 0 (scout round 1, #11943) — THE QUOTA READ on the floor:
+        // past the quota the gauge RESTYLES (green `QUOTA CLEARED +n`) instead
+        // of overflowing the target with a "QUOTA 43/18" while the clock runs.
+        // Pixel proof sampled against the SAME pure read the painter draws from
+        // — quotaRead in visuals.js — with an under-quota control that must
+        // stay the old slate x/q.
+        const gauge = await page.evaluate(async () => {
+            const g = window.__game
+            const gs = window.__pickrushTest.sim()
+            const q = 18 // SHIFTS[0].quota — the table the whistle judges against
+            const band = (c) => {
+                // gauge text row: world y ~18..26 = device 36..52, centred span
+                // (the green shift clock bar ends at device 32 — outside the band)
+                const d = c.getContext('2d').getImageData(Math.round(c.width / 2) - 100, 36, 200, 16).data
+                let green = 0, slate = 0
+                for (let p = 0; p < d.length; p += 4) {
+                    const r0 = d[p], g0 = d[p + 1], b0 = d[p + 2]
+                    if (Math.abs(r0 - 93) <= 24 && Math.abs(g0 - 255) <= 24 && Math.abs(b0 - 143) <= 24) green++ // #5dff8f cleared
+                    if (Math.abs(r0 - 143) <= 24 && Math.abs(g0 - 168) <= 24 && Math.abs(b0 - 192) <= 24) slate++ // #8fa8c0 short
+                }
+                return { green, slate }
+            }
+            const c = window.__pickrushTest.canvas()
+            gs.correct = q + 25
+            g.step([{}], 1) // the contract holds the loop — one step paints the frame
+            await new Promise((r) => setTimeout(r, 250))
+            const hit = { read: window.__pickrushTest.quotaGauge(), ...band(c) }
+            gs.correct = q - 5
+            g.step([{}], 1)
+            await new Promise((r) => setTimeout(r, 250))
+            const cold = { read: window.__pickrushTest.quotaGauge(), ...band(c) }
+            return { q, hit, cold }
+        })
+        rep.check('GAUGE-LIVE: past the quota the gauge reads CLEARED +25 in green — the 43/18 overflow never paints (#12135)',
+            !!gauge.hit.read && gauge.hit.read.cleared && gauge.hit.read.text === 'QUOTA CLEARED +25' && gauge.hit.green >= 20,
+            JSON.stringify(gauge.hit))
+        rep.check('GAUGE-CTRL: under quota the gauge stays the old slate x/q — no restyle, no false CLEARED',
+            !!gauge.cold.read && !gauge.cold.read.cleared && gauge.cold.read.text === 'QUOTA 13/18' && gauge.cold.green <= 6 && gauge.cold.slate >= 20,
+            JSON.stringify(gauge.cold))
 
         // #11970 the phone leg: at a real phone viewport the A face says the
         // game's own verb — the registry declares aLabel GRAB and the face
