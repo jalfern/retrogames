@@ -612,6 +612,10 @@ const FourHallsGame = () => {
 
             const dirX = Math.cos(h.a), dirY = Math.sin(h.a)
             const planeX = -dirY * FOV, planeY = dirX * FOV
+            // #12236: per-column door portals — the open/broken door cell a ray
+            // marched through, with the entry distance at its near face. Filled
+            // by the DDA below, read by the jamb pass after the loop.
+            const portals = new Array(VW).fill(null)
             for (let x = 0; x < VW; x++) {
                 const cam = 2 * x / VW - 1
                 const rdx = dirX + planeX * cam, rdy = dirY + planeY * cam
@@ -620,12 +624,24 @@ const FourHallsGame = () => {
                 let stepX, stepY, sdX, sdY
                 if (rdx < 0) { stepX = -1; sdX = (h.x - mapX) * ddx } else { stepX = 1; sdX = (mapX + 1 - h.x) * ddx }
                 if (rdy < 0) { stepY = -1; sdY = (h.y - mapY) * ddy } else { stepY = 1; sdY = (mapY + 1 - h.y) * ddy }
-                let side = 0, hit = 0, ch = '.', guard = 0
+                let side = 0, hit = 0, ch = '.', guard = 0, portal = null
                 while (!hit && guard++ < 48) {
                     if (sdX < sdY) { sdX += ddx; mapX += stepX; side = 0 } else { sdY += ddy; mapY += stepY; side = 1 }
                     ch = cell(mapX + 0.5, mapY + 0.5)
+                    if (ch === 'D' || ch === 'L') {
+                        // #12236: an open or sword-broken door is a passage, not a
+                        // wall — the ray marches through it and the room beyond
+                        // draws (far wall, monsters, gold, arrows in flight), and
+                        // zbuf extends to that wall so nothing behind the doorway
+                        // is depth-culled any more. The cell + entry distance ride
+                        // the column for the jamb pass. Closed doors keep today's
+                        // solid face and keyhole band, exactly as the cabinet.
+                        const d = doorAt(gs, mapX, mapY)
+                        if (d && (d.open || d.broken)) { portal = { x: mapX, y: mapY, d: Math.max(0.05, side === 0 ? sdX - ddx : sdY - ddy) }; continue }
+                    }
                     if ('#DLXBT'.includes(ch)) hit = 1
                 }
+                portals[x] = portal
                 const dist = Math.max(0.05, side === 0 ? sdX - ddx : sdY - ddy)
                 zbuf[x] = dist
                 const lh = Math.min(VH * 2, VH / dist)
@@ -702,15 +718,15 @@ const FourHallsGame = () => {
                     ctx.globalAlpha = fog
                     ctx.fillRect(x, jy + jh, 1, 1)
                 }
-                if (ch === 'D' || ch === 'L') {
-                    const d = doorAt(gs, mapX, mapY)
-                    const open = d && (d.open || d.broken)
-                    if (open) { ctx.globalAlpha = fog * 0.25 }
-                    if (ch === 'L' && !open) {
-                        ctx.fillStyle = '#ffd23f'
-                        ctx.globalAlpha = fog
-                        ctx.fillRect(x - 0, y0 + lh * 0.42, 1, lh * 0.12)
-                    }
+                if (ch === 'L') {
+                    // #12236: open/broken doors no longer hit the DDA — the ray
+                    // marches through — so a face that reaches here is closed:
+                    // the old `open` ghost-alpha line ran after the masonry and
+                    // never touched the face (dead code). The keyhole band is
+                    // the only closed-door mark, as the cabinet reads it.
+                    ctx.fillStyle = '#ffd23f'
+                    ctx.globalAlpha = fog
+                    ctx.fillRect(x - 0, y0 + lh * 0.42, 1, lh * 0.12)
                 }
                 if (ch === 'X') {
                     // #11508: the stairwell shaft. The tile is solid to the DDA
@@ -768,6 +784,30 @@ const FourHallsGame = () => {
                 }
                 ctx.globalAlpha = 1
             }
+            // #12236: the doorway's jambs. A portal column whose neighbour is
+            // stone or a different door cell stands at the opening's edge: a 1px
+            // wood post at the door plane's own projected height — the stairwell's
+            // #11508 jamb grammar on the door plane, same palette, same fog law,
+            // deterministic per frame — so the passage still reads as a door and
+            // not as a missing wall.
+            for (let x = 0; x < VW; x++) {
+                const p = portals[x]
+                if (!p) continue
+                const same = (q) => q && q.x === p.x && q.y === p.y
+                if (same(portals[x - 1]) && same(portals[x + 1])) continue // inside the opening
+                const plh = Math.min(VH * 2, VH / p.d)
+                const py0 = (VH - plh) / 2
+                const pfog = Math.max(0.12, 1 - p.d / 11)
+                ctx.fillStyle = '#9c7038'
+                ctx.globalAlpha = pfog
+                ctx.fillRect(x, py0, 1, plh)
+                // shadowed caps where the post meets floor and vault
+                ctx.fillStyle = '#3d2a12'
+                ctx.globalAlpha = pfog * 0.9
+                ctx.fillRect(x, py0, 1, Math.max(1, plh * 0.06))
+                ctx.fillRect(x, py0 + plh * 0.94, 1, Math.max(1, plh * 0.06))
+            }
+            ctx.globalAlpha = 1
         }
 
         // #6690: torch sconces — the Fire World burns with fire. Wall-mounted
