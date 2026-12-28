@@ -507,6 +507,39 @@ try {
     `#3331 new strings fit at 390px and the gauge sits below the corner chrome (${JSON.stringify(audit.strs)})`)
   await shot('skyward-phone-hud.png')
 
+  /* #12027 — the phone stick must STEER: a real CDP touch drag on the fixed
+     stick well banks the hull. The fixed-stick path once published its analog
+     to the one pad only, and the padState readers (this cabinet among them)
+     watched the knob slide −56 px while the heading held — the phone leg of a
+     stick-first game could not fly. Drag left, hold, read the heading. */
+  {
+    const cdp = await page.context().newCDPSession(page)
+    const tch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', {
+      type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, radiusX: 12, radiusY: 12, force: 1, id: 7 }],
+    })
+    await page.touchscreen.tap(195, 300) // wake the pad (device law: keys hide it)
+    await page.waitForTimeout(250)
+    const zone = await page.evaluate(() => {
+      const el = document.querySelector('[data-vc="fixedstick"]')
+      if (!el) return null
+      const r = el.getBoundingClientRect()
+      return { cx: r.left + r.width / 2, cy: r.top + r.height / 2 }
+    })
+    ok(!!zone, 'the phone pad shows its fixed stick (#12027)')
+    if (zone) {
+      const h0 = (await page.evaluate(() => window.__skywardTest.state())).heading
+      await tch('touchStart', zone.cx, zone.cy)
+      await page.waitForTimeout(90)
+      await tch('touchMove', zone.cx - 60, zone.cy)
+      await simSleep(1.5)
+      const h1 = (await page.evaluate(() => window.__skywardTest.state())).heading
+      await tch('touchEnd', zone.cx - 60, zone.cy)
+      await cdp.detach()
+      ok(Math.abs(h1 - h0) > 0.2,
+        `the phone stick steers: a left drag banks the hull (heading ${h0.toFixed(2)} -> ${h1.toFixed(2)})`)
+    }
+  }
+
   /* #3310 item 3 — the longest words the strip ever says, at phone width:
      `RUNWAY FULL STRIP +700` (the zone banner) and the spot-phase law line
      must stay inside the viewport, off the pad band, and off each other. */

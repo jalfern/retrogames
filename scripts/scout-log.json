@@ -764,5 +764,14 @@
     "issues": [
       "#12033"
     ]
+  },
+
+  "Skyward": {
+    "last": "2026-12-27T21:50:00Z",
+    "found": 4,
+    "note": "scout (SCOUT SKYWARD round 1, #12027, slot e): played as a player — attract orbit + message cycling, a desktop session on real keys (free flight, all four events via checkout, crash/respawn, pause pages, graduation card), and both phone legs at 390x844 (tap-to-start, pad DOM, CDP touch stick drag, ring event); zero page errors; found 4 — the phone stick steers nothing (the fixed-stick analog never reaches the padState seam this cabinet reads: knob -56 px, heading delta 0.000), the sea ends at +/-1100 m into a sky-coloured void (frame proof z=1276), missed rings leave no re-acquire cue (straight-and-level passed 0 of 8 and ended lost), and no music bed at all (28 shelf titles have one). Ruled out by play, not filed: belt crash-on-entry (the in-event hint A-THRUST/B-DROP teaches it — the probe never pressed thrust); THUNDERPASS first-attempt difficulty and the fixed-ellipse cell (already honest-gap bullets); event time scoring (ring/pass pay par bonuses — the brief time/accuracy/landing holds).",
+    "issues": [
+      "#12027"
+    ]
   }
 }
