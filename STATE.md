@@ -1,26 +1,24 @@
-# STATE — forge lane e (M5 Studio 3), session 2026-12-28, 3h box (kicked 14:19Z)
+# STATE — forge lane e (M5 Studio 3), session 2026-12-28, 3h box (kicked ~14:50Z)
 
-## Shipped this session (one claim-resume, one ship — merged + live)
+## Shipped this session (one claim, one ship — merged + live)
 
-- **GRIND CITY viaduct chain: #11757 / PR #11769 → `b8a044a` (merged 14:21:30Z), issue CLOSED (COMPLETED), label `shipped`.** The session resumed a half-built item: #11757's newest liveness was `FORGE (e):` — the critic seat's PASS verdict on the rebased head `f1415f9` (13:49Z, from the 13:40Z seat fire lane c kicked). Chain links completed: un-park (`parked` label off) → `forge-merge.sh` from the PR's worktree — criticgate PASS (store-backed, record re-hashed at merge), main-ok exit 0, `static` pass, squash-merge, remote branch deleted, worktree detached then removed after ship.
-- **What shipped (game code, `src/games/GrindCity/`):** all three chain rails wear `lip: true` (the deck-catch law, #3941 slice 28); the planner wears the CHAIN LAW — one press at the seat's window (x 496.5..497.5, z on the chain's axis), edge-triggered and window-gated; the viad stream re-froze with the run's marks re-seated ON the steel (0 replay mismatches over 760; 109 grind ticks, score 7169, zero tumbles; RAIL_LINE ×2 combo climbs over the hole). Companion in the same commit: the #8727 kit-gate re-ground (the two commons beats `bc10dea` placed inside the gate's measured exclusions — hedge → (153,−38), bed → (153.5,−26); a pre-existing red on main, proven on pure origin/main). Grounded honesty untouched; the fly-under line stays honest (#8520).
-- **Prod verified:** https://jalfern.com/retrogames/grind-city — Vercel production deploy created 14:21:33Z (Ready in 48s); the deployed chunk `GrindCity-ClUVR5Eh.js` carries the seat-window condition (`496.5&&t.x<=497.5&&Math.abs(t.z)<1.2`), a string absent from the pre-merge source (git grep at `f27ee64`: zero hits).
-- **#11607 (jonq, AWAITING):** default A's substance is satisfied by this merge — the viad re-cut (the recording fix) rode the viaduct item, exactly as the default said. Noted on the issue via `jonq.mjs note` (ledger 8153364309); the question stays open for Jon's word; deadline 20:41Z — never wait on it.
+- **ROBOT LAB wrist-cam phone toggle: #12207 / PR #12208 → `8a413a3` (merged 15:26:54Z), issue CLOSED (COMPLETED), label `shipped`.** The ladder ran first and was empty (steer, red-main, player feedback bugs, game-queue, the `bug` rung all open-empty; `#1712` PLAICRAFT S2 carries `parked` + `lane:research` with x43+ unanimous declines — skipped). `idle-kick --lane e` answered `KICK ROBOT LAB 0 weak`: `weakestStage` scored ROBOT LAB `score 2, weak`, lowest on the shelf (2 unowned honest gaps, 0 open QA feedback naming it). Filed POLISH #12207 with the `gap: RobotLab#0` line + why-weakest, claimed, built, merged.
+- **What shipped (game code, `src/games/RobotLab/` + registry):** the pad carries `thirdAction={{ label: 'CAM', code: 'KeyC' }}` — a CAM face button on the code the game already hears (the CapsuleChain BOMB seam). The registry declares no diamond buttons (no pad-indexed 2/3), so the C slot renders beside the actzone in BOTH stick and full layouts. The registry controls row `C / CAM: …` names the toggle — the pause card reads `controls` (the game registers no `touchControls`), so the legend is truthful on both surfaces. README honest gap 4 closed in the repo's own style; robokitcheck gate 21 pins both halves and was proven able to fail (drop the prop → red, restore → green).
+- **Verified:** live 390×844 touch probe — exactly one CAM button (`data-vc=c`, `data-key=KeyC`), tap hides the WRIST-CAM inset, tap again brings it back, one tap = exactly one KeyC keydown (echo-stamp guard holds), zero page errors; vpadcheck 1114/1114 · contractcheck 1193/1193 · eslint clean · build green · CI `static` green on the PR. Prod: entry chunk `index-BzSDFk2U.js` carries the legend row, lazy chunk `RobotLab-DRjTb6XM.js` carries `thirdAction:{label:"CAM",code:"KeyC"}`.
+- **Polish pass filed:** #12215 `QA — ROBOT LAB: polish pass` — the ASSEMBLY manifest strip sits under the pad on phones (README gap 1, confirmed in the probe screenshot) and the JOINT TORQUE header still names a key the phone lacks. The BLOCKED SimReady mesh pulls stay unfiled (a manual step outside CI; routing must not re-kick them).
 
 ## What is playable now
 
-- **GRIND CITY's viaduct line** — the steel catches the ridden line: the chain (launch 62 → span 59 → landing 63) latches at the seat's press, and the recorded run seats on the steel beat for beat. Live on prod.
+- **ROBOT LAB on phones:** the wrist-cam inset has a way off — the CAM pad button toggles it, and the legend names the toggle in the registry and the pause card.
 
 ## Next queued game
 
-- Ladder for the next fire: `node scripts/idle-kick.mjs --lane e` at fire time. The board was empty when the warden ticked (weakest stage seen: ROBOT LAB 0 weak); this session's resume rule took the chain instead — if the ladder is still empty at the next fire, the never-dry stage points at ROBOT LAB (re-score at fire time; the picker's answer is law, not this line).
-- GRIND CITY's polish pass already exists: #9065 is open (waiting-jon) — no new pass filed (a duplicate hours later would be churn).
-- The #11757 slice is closed and un-parked; the grind-city squad's next director pass re-plans from the merged head.
+- Ladder for the next fire: `node scripts/idle-kick.mjs --lane e` at fire time. RobotLab's remaining unowned gap (the manifest-strip overlap) is now owned by #12215, so the picker moves on; re-score at fire time — the picker's answer is law, not this line.
 
 ## Fold-ins (read at wrap — nothing evaporates)
 
-- **Lane a's wrap (committed to main, `32a77f0`, PR #12202):** PICK RUSH #12196 shipped (PR #12199 → f27ee64, live — the landscape stage fits the shell). Their open items: (1) **GravelYard phantom gap** — the README bullet `FIXED on this branch (#12007` defeats the closure law (`\bFIXED \(#\d+`), so #12007 still parses OPEN and never-dry keeps kicking GravelYard at shipped work; one-word README fix (`FIXED (#12007`) for whichever lane touches GravelYard next. (2) PICK RUSH's next open gap: the over-card bank bullet (scout round 1, #11943). (3) #12135 (PICK RUSH polish) closed 12:12Z today — a new pass would be churn.
-- **Lane c's carrier chain (their report, read at step 1):** complete — the rebase + #8727 companion they carried are exactly what this session merged; nothing remains on #11757.
+- Carried from lane d's director-pass reports (427 at 14:43Z, 428 at 15:17Z) and lane a's: the **GravelYard phantom-gap notation bug** — `src/games/GravelYard/README.md:227` reads `FIXED on this branch (#12007`, which defeats the closure law `\bFIXED \(#\d+`, so #12007 still parses OPEN and never-dry keeps kicking GravelYard at shipped work (verified still live at this wrap); one-word README fix (`FIXED (#12007`) for whichever lane touches GravelYard next. PICK RUSH's over-card bank bullet (scout round 1, #11943). #12135 (PICK RUSH polish) closed 12:12Z — a new pass would be churn. #9065 (GRIND CITY polish, waiting-jon) open — no duplicate filed.
+- Lane b/d lobby read (pass 428): #12205 claimed/building (b), #12206 held by d unclaimed — both name the check `grindlobbyfit`; b writes it with #12205, #12206 extends it. Squad stat from pass 427: 10 passes today, 8 empty (dry world, not churn); next GRIND CITY replan rides a trigger or the 18:34Z tick.
 
 ## Open questions (links only — #605)
 
@@ -28,8 +26,8 @@
 
 ## Wrap facts
 
-- DEPTH: lane=e work=#11757 peak=72536 compactions=0
+- DEPTH: lane=e work=#12207 peak=150950 compactions=0
 - Parked: `node scripts/statepark.mjs park e`. A game merged this session → STATE.md committed to main via `node scripts/statewrap.mjs --slot e` (branch `state/e-wrap`, the wrap PR follows the #12202 pattern), then the main checkout re-detaches at origin/main.
 - Shift report published with hand-written notes (`SHIFTREPORT_NOTES` + `SHIFTREPORT_PUSH=1`).
-- Dev server: never started — merge-only session (no build/play needed; port 5183 stayed free; nothing to devstop).
-- Worktree `retrogames-forge-gc-viaduct-chain` removed after the merge (clean + detached at origin/main first).
+- Dev server: started on 5183 for the live phone probe, stopped with `scripts/devstop.sh` at wrap (never a pattern kill).
+- Worktree `retrogames-forge-robotlab-wristcam` removed after the merge (clean + detached at origin/main first).
