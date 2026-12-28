@@ -648,6 +648,9 @@ ok(padButton({ layout: 'dpad', buttons: [] }) === null, 'padButton: no buttons -
         // while faceLayout defaults the label to FIRE — fire lives on the RUN
         // face (KeyX), so the A face must read JUMP.
         '/mario-classic': { aLabel: 'JUMP', bLabel: 'RUN' },
+        // #12003 round-1 resume: the A face said FIRE while the game's A verb is
+        // TAKE — faceLayout reads aLabel, buttons[0] is the B slot.
+        '/short-order-shout': { aLabel: 'TAKE', bLabel: 'TOSS' },
         // #11418: Excitebike's A face dispatches Space — the game's own legend
         // (index.jsx: "◀ ▶ LINES · ▼ BRAKE · A JUMP") reads JUMP — while
         // faceLayout defaults the label to FIRE. Fire lives nowhere in this

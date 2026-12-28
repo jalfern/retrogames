@@ -264,7 +264,7 @@ co-driver and `docs/ART.md`. What a player would notice:
   corner hundreds of units ahead while you are lost in the dark, steering by
   faint studs. The stage report is the first place the off-track seconds
   appear (a 158 s off-track run reads "OFF-TRACK 158s" only after it ends).
-- **CLOSED (round 3, #11980) — landscape collides the HUD with the chrome.** At
+- **CLOSED (#11980, round 3) — landscape collides the HUD with the chrome.** At
   844×390 the canvas went full-bleed (width:100% + aspect-ratio cover-crops a
   390-tall shell to 844×475) and the LAP/clock block drew under the
   PAUSE/PADS/WATCH chrome, the speed line cropped off-screen. Fixed with the

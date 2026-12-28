@@ -829,5 +829,13 @@
     "issues": [
       "#12059"
     ]
+  },
+  "ShortOrderShout": {
+    "last": "2026-12-27T22:40:15Z",
+    "found": 3,
+    "note": "scout (SCOUT SHORT ORDER SHOUT round 1, #12003, slot a): played as a player - attract on real keys, full desktop run (solo 1-seat, fired path 3 strikes, over screen, over→select via Space, WATCH win-path proven score 2844 served 14), soup circuit served end-to-end (score 189 served 1), phone 390x844 with CDP touch: tap attract→select, select-stuck proof (tap on select → still select), phone keyboard-Space→play. Zero pageerrors. Found 2: (1) select screen has no tap-to-start — onPointerDown only handled attract and over, never select; touch players tap attract→select and are stuck; BUILT same session: seat-chip taps + tap-to-start + touch-aware select hint; (2) keyboard-only hint wording on touch — over screen 'SPACE FOR THE NEXT SHIFT', select 'ARROWS PICK SPACE START', bottom bar 'ARROWS MOVE SPACE TAKE B TOSS V RADIO'; BUILT same session: each branches on IS_TOUCH. Ruled out by play: melt second-patty (engine correct — a second melt ticket spawned mid-circuit, route wasn't ticket-aware; soup serve proves cook→serve path), phone pad missing (VirtualControls hides on trusted keydown — my driver used keyboard Space; a touchstart re-shows it), ROTATE YOUR PHONE card (documented shelf behavior). First ShortOrderShout round. Round-1 resume (slot e, #12003): verified both builds with a 390x844 CDP-touch probe (9/9: chip taps move the highlight pixel-verified, tap-to-start reaches play with the tapped cook count, over->select tap, zero pageerrors) and found+built a third: the pad A face said FIRE while the game's A verb is TAKE (registry parked the A verb in the B slot and declared no aLabel; faceLayout defaults aLabel to FIRE) - aLabel:'TAKE' + buttons reduced to the B button + vpadcheck verbs pin; the same misdeclaration wired physical gamepad B to Space (App.jsx reads padButton(pad).code). Class scan: 11 titles share the shape (sweep issue filed).",
+    "issues": [
+      "#12003"
+    ]
   }
 }

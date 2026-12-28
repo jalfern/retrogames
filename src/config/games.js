@@ -1754,7 +1754,7 @@ export const GAMES = [
     {
         path: '/short-order-shout',
         showcase: 'coop',
-        pad: { layout: 'dpad', buttons: [{ label: 'TAKE', code: 'Space' }, { label: 'TOSS', code: 'KeyB' }], reason: 'kitchen work on a grid: arrows walk, TAKE grabs/uses/stirs/serves at whatever you face, TOSS flings ingredients and dishes over the counter · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
+        pad: { layout: 'dpad', aLabel: 'TAKE', buttons: [{ label: 'TOSS', code: 'KeyB' }], reason: 'kitchen work on a grid: arrows walk, TAKE grabs/uses/stirs/serves at whatever you face, TOSS flings ingredients and dishes over the counter · full pad offered #4323 sweep · aLabel owns the A face (#12003: faceLayout reads aLabel, buttons[0] is the B slot — parking TAKE there painted FIRE)' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         genre: 'sim',
         added: '2026-10-31',
