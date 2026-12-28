@@ -224,9 +224,9 @@ players)` in the engine is the reference driver.
 - **CLOSED by #1306:** polish shipped the mid-game feel pass (amber cones +
   cast shadow, wet-cell 2-frame shimmer, diesel idle drone at a 48-tick
   cadence, per-seat radio voice formants, cents ticker + CLEAN SHIFT stamp).
-- **FIXED on this branch (#12007, PR #12011 — lands when the freeze
-  clears): phone landscape (844×390) cropped the whole info layer
-  off-screen.** The stage canvas scaled to width with no `--shell-h` cap
+- **FIXED (#12007, PR #12011 — merged): phone landscape (844×390)
+  cropped the whole info layer off-screen.** The stage canvas scaled to
+  width with no `--shell-h` cap
   (567 px tall inside a 390 px shell, centered at y≈-89), so the HUD bar,
   the radio banner — solo's info channel — and the bottom strip all sat
   outside the viewport while the yard played. The canvas width now carries
@@ -236,7 +236,7 @@ players)` in the engine is the reference driver.
   stage on the black margins; portrait unchanged; desktop −0.7 %. Proof:
   gravelcheck's two #12007 fit pins, the landscape pin mutant-proven (the
   cap reverted → red at the cropped geometry).
-- **FIXED same session (#12007 resume): the phone pad's A face read FIRE
+- **FIXED (#12007 resume, same session): the phone pad's A face read FIRE
   where the verb is DIG.** The registry pad declares
   `buttons: [{ label: 'DIG', code: 'Space' }]`, the in-play legend says
   SPACE WORK and the marquee says DIG — but `faceLayout` defaults the A

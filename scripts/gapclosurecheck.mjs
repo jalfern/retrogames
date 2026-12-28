@@ -6,7 +6,9 @@
 // text matches one of the CLOSED-by laws (CLOSED by #N, CLOSED (#N,
 // SHIPPED (#N, (#N, shipped) — #9961, named-unit closures, Restored,
 // BLOCKED/DISCLAIMER, ~~). The claim law (lib/idle.mjs claimsClosure, shared
-// so fixtures pin it) counts a claim word + issue anchor in EITHER order.
+// so fixtures pin it) counts a claim word (closed|shipped|struck|fixed —
+// #12212 synced FIXED in with #9966's decline vocabulary) + issue anchor in
+// EITHER order.
 // A bullet that CLAIMS shipped work but matches no law — "Closed by the
 // goal compass (#9437)" (#9705: words between "by" and the hash) or the
 // em-dash form "**CLOSED — Flea motion (#9554)**" — survives as an OPEN
@@ -67,6 +69,16 @@ if (!claimsClosure(REWRITTEN)) fixtureFail.push('the rewritten form must satisfy
 if (fixtureGaps(BARE).length !== 1) fixtureFail.push('bare CLOSED: prose must NOT be declined — a bare CLOSED with no anchor names nothing by design (#961); the durable fix is the rewrite, not a looser law (#10037)')
 if (claimsClosure(BARE)) fixtureFail.push('bare prose must stay unswept (no anchor anywhere in the bullet for the claim law to catch) — known limitation; the tolerated list is for anchored claims only (EraHop #7476)')
 if (fixtureGaps(RUNOFF).length !== 0) fixtureFail.push('the CLOSED (#10009, …) run-off form must be declined by parseGaps (#10037 defect 2)')
+// #12212: the GravelYard phantom class — a FIXED claim no decline law reaches
+// ("FIXED on this branch (#N" — words between FIXED and the paren) survives
+// parseGaps, and the sweep must SEE the claim: FIXED joined the decline
+// marker vocabulary in #9966, claimsClosure follows (#12212 synced it). The
+// re-marked form is the drain — it must decline.
+const FIXEDBRANCH = '**FIXED on this branch (#12007, PR #12011 — lands when the freeze clears): phone landscape cropped the whole info layer off-screen.**'
+const FIXEDREMARKED = '**FIXED (#12007, PR #12011 — merged): phone landscape cropped the whole info layer off-screen.**'
+if (fixtureGaps(FIXEDBRANCH).length !== 1) fixtureFail.push('the FIXED-on-this-branch form must survive parseGaps (no decline law reaches it) — that survival is the phantom class')
+if (!claimsClosure(FIXEDBRANCH)) fixtureFail.push('claimsClosure must see the FIXED claim — the sweep blind to #9966\'s own marker vocabulary let the GravelYard phantom kick for days (#12212)')
+if (fixtureGaps(FIXEDREMARKED).length !== 0) fixtureFail.push('the re-marked FIXED (#N form must be declined by parseGaps — the drain')
 if (fixtureFail.length) {
     for (const f of fixtureFail) console.error('gapclosurecheck fixture:', f)
     process.exit(1)
