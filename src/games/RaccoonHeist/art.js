@@ -252,7 +252,13 @@ function buildTex(key, a) {
                 // plus soot patches — and the mip mean is no longer one flat tan.
                 const course = (hash2(row, 3, 23) - 0.5) * 0.30
                 const patch = (fbm(x / 80, y / 80, 71, 3) - 0.5) * 0.40
-                const k = 1 + course + patch
+                // #12000: half-tile patchwork. Course drift and soot patches both live
+                // above the mip fold at chase distance, so an 11 m facade averaged to
+                // one flat tan fill. A tone block per 128px quadrant of the tile
+                // survives every mip down to tile scale: the facade keeps a patchwork
+                // read at play scale instead of a flat gradient.
+                const tile = (hash2(Math.floor(x / 128), Math.floor(y / 128), 31) - 0.5) * 0.26
+                const k = 1 + course + patch + tile
                 const damp = Math.max(0, n - 0.55) * 0.45
                 const r = base[0] * k * (1 - damp * 0.3)
                 const g = base[1] * k * (1 - damp * 0.3)
@@ -381,8 +387,12 @@ function buildTex(key, a) {
             paint(c, (x, y) => {
                 const ring = fbm(x / 3, y / 26, 71, 3)
                 const plank = (y % 32) < 2 ? 1 : 0
-                const base = mixC(PAL.wood, 0x3c2a1c, ring * 0.8)
-                return plank ? [26, 20, 16, 255] : base
+                // #12000: albedo floor. Crate/pallet timber sat under the ACES toe in
+                // moon shadow, so a crate pile read as a hole punched in the frame
+                // instead of stacked wood. Lifted both ends of the ring mix and the
+                // plank seam: shadowed crates keep their hue, seams stay grain.
+                const base = mixC(0x8f6a44, 0x5d452c, ring * 0.8)
+                return plank ? [46, 36, 28, 255] : base
             })
             return wrap(c, { rx: a[0] || 1, ry: a[1] || 1 })
         }
