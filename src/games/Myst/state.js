@@ -139,6 +139,10 @@ export function dispatch(st, a) {
   if (st.bookStage) {
     if (a.t === 'click' && (a.id === 'mystBook' || a.id === 'mystPage')) {
       if (a.id === 'mystBook') {
+        // #12140 — the open cover's inscription face is pickable like the
+        // closed one was; a second click must NOT re-fire the swing (the
+        // message would reset and the creak play twice over a still book).
+        if (st.bookStage === 'open') return { state: st, events: [] }
         s.bookStage = 'open'
         s.message = 'The cover opens — the left page an inscription, the right page an island you know you have never seen.'
         ev.push('bookOpen')
