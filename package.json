@@ -191,6 +191,7 @@
     "lemcheck": "node scripts/lemcheck.mjs",
     "tidebellcheck": "node scripts/tidebellcheck.mjs",
     "inkletcheck": "node scripts/inkletcheck.mjs",
+    "inkletportraitcheck": "node scripts/inkletportraitcheck.mjs",
     "zeldacheck": "node scripts/zeldacheck.mjs",
     "emberwoodcheck": "node scripts/emberwoodcheck.mjs",
     "zeldaplay": "node scripts/zeldaplay.mjs",

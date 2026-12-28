@@ -100,6 +100,17 @@ lo-fi default Rule 1 exists against.
   shared `drawUserStroke` helper the editor uses — what the nib drew is
   exactly what the playtest shows. Attract grows a second tab (MY SKETCHES ·
   K); ESC in a sketch playtest leaves it (campaign play keeps its pause).
+- Portrait furniture (#12224): under `(orientation: portrait) and
+  (max-width: 640px)` `drawHud` hands over to `writeFurniture`, which writes
+  the same information into two DOM strips anchored to the stage wrapper
+  (`bottom-full` / `top-full`, so they move with the band on every viewport):
+  the plate + stars row, the ink meter with its INK count, the toast, the hint
+  line and the RESET slip (calls `doReset` through `actionsRef` — the pad's
+  GO/UNDO already ride the onePad holder). Writes are change-cached and
+  node-identity aware (the strips unmount outside play; a remount re-keys the
+  cache). `npm run inkletportraitcheck` proves both legs: the phone strips,
+  the meter tracking a drawn stroke, the slip re-inking the page, and the
+  desktop canvas HUD untouched.
 - Contract: `exposeGame({ id: 'inklet', buttons, reset, tick, state, canvas })`,
   method `pointer`; `unexposeGame()` on cleanup. `reset()` loads a campaign
   level and clears any playtest. `window.__inkletTest.sketch` drives the whole
@@ -124,10 +135,18 @@ npm run inkletcheck        # boots, rules, winnable (real sim), SLACK (budget-1 
   #12043).~~ Built same session: `doFrameSim` reads the holder's rising edge
   (the TidalRush idiom), so GO releases the droplet and UNDO lifts the last
   stroke, one fire per press; the scout driver pins both taps on the phone leg.
-- Portrait phones show the diorama as a 390×244 band with ~300px of blank
+- ~~Portrait phones show the diorama as a 390×244 band with ~300px of blank
   paper above and below it (the stage is width-capped at the 8/5 aspect) and
   no rotate hint — half the screen is margin. Logged, not built: one ship per
-  session, and the band is app-level chrome the game cannot reclaim.
+  session, and the band is app-level chrome the game cannot reclaim.~~
+  FIXED (#12224): the rotate hint already fired on this route (the bullet
+  predates the card — verified, not assumed), and "cannot reclaim" was false:
+  the margin is the game's OWN root div (INKLET declares `footer: 'none'`).
+  Portrait phones now reclaim it — two DOM furniture strips anchored to the
+  band (top: page plate + stars, ink meter, toast; bottom: the hint line and
+  a RESET slip, the one verb the compact pad lacks) carry the HUD at legible
+  DOM sizes while the canvas HUD — 12–19px backing type landing at ~5–8px on
+  a 390px screen — hands over. Desktop, tablet and landscape unchanged.
 - The in-stage hint line teaches keys on a phone that has none ("UNDO Z ·
   RESET R · GO A"), and RESET only draws on the full pad — the compact phone
   pad's only reset is pause → START FROM BEGINNING, a detour, not a button.

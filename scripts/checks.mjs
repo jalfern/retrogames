@@ -459,6 +459,14 @@ export const MANUAL_CHECKS = [
   "scripts/horsegeminihdcheck.mjs",
   // INK IN WATER (Qwen4, #6174) — browser-driven demo gate (needs the dev
   // server); advisory from the lane: npm run inkwaterqwen4check.
+  // #12224: INKLET portrait-furniture audit — browser-driven (the strips are
+  // DOM, the gate needs the dev server), so it is lane-advisory here per
+  // #6173: npm run inkletportraitcheck. Promotion to the nightly browser tier
+  // (a scope's smoke list) is the follow-up once one CI run has been observed
+  // — rule 5a demands that pass BEFORE a new nightly gate merges, and ci.yml's
+  // smoke job hardcodes its browser steps, so a smoke entry only ever rides
+  // the nightly: calibrate first, promote after.
+  "scripts/inkletportraitcheck.mjs",
   "scripts/inkwaterqwen4check.mjs",
   "scripts/invaderscheck.mjs",
   "scripts/ironringcheck.mjs",
