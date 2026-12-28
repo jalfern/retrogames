@@ -2224,6 +2224,14 @@ export function makeBoard(color, style = 0, id = 0) {
         if (y < 0.012) mixc.copy(cB)
         else if (a > 0.8) mixc.copy(cTip)
         else mixc.copy(paint(x, a))
+        // #12189: the chase cam lives behind the rider, so the deck's tail is
+        // the surface it sees — and a bright tail vanished into the snow (the
+        // board read as a white sliver under the boots). Sink the tail third
+        // toward the rim black: a dark line under and behind the rear boot at
+        // every style and every rider hue, and a direction cue from above.
+        if (y >= 0.012 && x < -0.42) {
+            mixc.lerp(cB, Math.min(1, (-0.42 - x) / 0.5) * 0.85)
+        }
         col[i * 3] = mixc.r; col[i * 3 + 1] = mixc.g; col[i * 3 + 2] = mixc.b
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
@@ -2238,7 +2246,10 @@ export function makeBoard(color, style = 0, id = 0) {
     // blob floating over the slope; the rim's side wall gives the board a dark
     // line under the boots from behind, and its top ring an outline from above.
     const rimGeo = geo.clone()
-    rimGeo.scale(1.05, 1, 1.14)
+    // #12189: widened from 1.05/1.14 — at chase-cam distance the old margin was
+    // a hairline (~1 px) and the dark ring never read; this keeps the outline
+    // visible around the whole deck from behind and above.
+    rimGeo.scale(1.06, 1, 1.38)
     const rim = new THREE.Mesh(rimGeo, new THREE.MeshLambertMaterial({ color: 0x141a22 }))
     mesh.add(rim)
     // livery decal: bib number + logo shape, unlit so it reads at night/dusk (#615)
@@ -2550,12 +2561,15 @@ function makeScarf() {
     const segs = []
     let parent = group
     for (let i = 0; i < 4; i++) {
-        const len = 0.24 - i * 0.03
+        // #12189: the old ribbon was 1.8 cm thick and sub-pixel at chase
+        // distance — the promised trailing element never read. ~5 cm / 20 cm
+        // is a real scarf gauge and still a streak, not a sail.
+        const len = 0.26 - i * 0.03
         const seg = new THREE.Group()
-        const m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.018, 0.15 - i * 0.022), mat)
+        const m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.045, 0.2 - i * 0.024), mat)
         m.position.x = -len / 2
         seg.add(m)
-        seg.position.x = i === 0 ? 0 : -0.21
+        seg.position.x = i === 0 ? 0 : -0.22
         parent.add(seg)
         segs.push(seg)
         parent = seg
