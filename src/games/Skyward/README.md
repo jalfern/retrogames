@@ -62,12 +62,17 @@ node scripts/skywardplay.mjs       # headless Chrome: boot → play → events �
   ocean mesh runs out: no horizon, no water, a sky-coloured nothing under the
   hull (frame proof: 1280×720 at z=1276 with the event clock still running).
   The original's sea runs to the horizon; ours has an edge you can fly off.
-- **Miss a ring and nothing points back (scout round 1).** The course is eight
+- ~~**Miss a ring and nothing points back (scout round 1).** The course is eight
   thin hoops over open water; the next one glows yellow but the rest are faint
   pink circles with no ribbon, no off-screen cue, no bearing. Miss one (or the
   last) and the player is left in empty sky with the clock running and no way
   to re-acquire the line — the scout's straight-and-level run passed zero of
-  eight and ended lost.
+  eight and ended lost.~~ **CLOSED by #12171 gap 2** — an off-screen bearing
+  cue: when the active ring leaves the viewport (or sits behind you after a
+  miss — a missed ring stays active forever), a gold dart parented to the
+  camera points the way back, pulsing in the ring's own paint language.
+  Renderer-only; with the ring on screen its gold pulse stays the one cue and
+  the sim never sees the dart.
 - **The sky is silent between sounds (scout round 1).** Twenty-eight titles on
   the shelf carry an original synthesized bed; this one has engine hum, wind
   rush, rain and banner chimes — and no music at all. Pilotwings-in-spirit
