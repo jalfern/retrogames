@@ -432,6 +432,20 @@ const ArenaArcheryGame = () => {
                 const th = 14 + hash2(ti, 9) * 18
                 bgx.fillRect(cx, horizon - th + 5, tw, th)
                 for (let tx = cx + 3; tx < cx + tw - 5; tx += 7) bgx.fillRect(tx, horizon - th + 2, 4, 3)
+                // #12012 art pass — the NEAR ridge was a void: #161b32 with no
+                // rim read as a hole across the lower third, not architecture.
+                // Same silhouette logic as the stone bevels (light from above):
+                // a moonlit rim step on every crenel top and bump, plus one
+                // hashed lifted tone inside the mass so it reads as built
+                // stone at play scale. Still the darkest layer — depth holds.
+                bgx.fillStyle = '#39426a'
+                bgx.fillRect(cx, horizon - th + 5, tw, 1)
+                for (let tx = cx + 3; tx < cx + tw - 5; tx += 7) bgx.fillRect(tx, horizon - th + 1, 4, 1)
+                if (hash2(ti, 53) > 0.4) {
+                    bgx.fillStyle = '#1d2440'
+                    bgx.fillRect(cx + 2, horizon - th + 8, tw - 4, 3)
+                }
+                bgx.fillStyle = '#161b32'
                 if (hash2(ti, 29) > 0.55) {
                     bgx.fillStyle = 'rgba(255, 190, 110, 0.55)'
                     bgx.fillRect(cx + 3 + ((hash2(ti, 31) * (tw - 8)) | 0),
@@ -513,9 +527,12 @@ const ArenaArcheryGame = () => {
                     }
                     // boundary bevels — cap where light falls, shade under
                     if (!solidAt(x, y - 1)) {
-                        bgx.fillStyle = '#66739a'
+                        // #12012 art pass — the cap-lit lip read one step below
+                        // the body tone at play scale; lifted one step in the
+                        // same cool blue-grey family so the above-light reads.
+                        bgx.fillStyle = '#707da6'
                         bgx.fillRect(px, py, CW, 3)
-                        bgx.fillStyle = '#7d8bb0'
+                        bgx.fillStyle = '#8b99c0'
                         bgx.fillRect(px, py, CW, 1)
                     }
                     if (!solidAt(x, y + 1)) {
@@ -563,7 +580,9 @@ const ArenaArcheryGame = () => {
             const sconce = (sx, sy) => {
                 // #10923: stepped warm pool (5 tiers, checker-dithered seams) —
                 // the light sits ON the masonry as pixels, not pasted over it.
-                bgx.drawImage(poolSprite('255,170,80', 34, 0.16), sx - 34, sy - 34)
+                // #12012: 0.16 was sub-threshold at play scale — the pool read
+                // as a faint ring, not light ON the masonry (#8509's law).
+                bgx.drawImage(poolSprite('255,170,80', 34, 0.26), sx - 34, sy - 34)
                 bgx.fillStyle = '#23283c'
                 bgx.fillRect(sx - 2, sy + 2, 5, 6)
                 bgx.fillStyle = '#3a3f58'
@@ -571,12 +590,15 @@ const ArenaArcheryGame = () => {
             }
             for (const [sx, sy] of TORCH_PTS) sconce(sx, sy)
 
-            // warm floor glow — light pools on the lowest air row
-            const fg = bgx.createLinearGradient(0, PXH - 80, 0, PXH - 24)
-            fg.addColorStop(0, 'rgba(255, 180, 90, 0)')
-            fg.addColorStop(1, 'rgba(255, 180, 90, 0.12)')
-            bgx.fillStyle = fg
-            bgx.fillRect(0, PXH - 80, PXW, 56)
+            // #12012 art pass — the floor glow was a smooth airbrush gradient
+            // hanging in the AIR: the one stroke language #10923 retired ("the
+            // light is pixel too — stepped dithered pools replace the airbrush
+            // radials"). Now four stepped dithered pools sit ON the floor
+            // stone, one under each sconce column, so the torch warmth lands
+            // where the duel is played instead of stopping at the side walls.
+            for (const [sx] of TORCH_PTS) {
+                bgx.drawImage(poolSprite('255, 170, 80', 26, 0.22, 4, 2), (sx - 26) | 0, (PXH - CW - 22) | 0)
+            }
 
             // vignette — corners darken, the arena stays centered
             const vg = bgx.createRadialGradient(PXW / 2, PXH * 0.45, PXH * 0.32, PXW / 2, PXH * 0.45, PXW * 0.74)
