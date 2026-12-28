@@ -1356,6 +1356,22 @@ console.log('\n— #12080 polish pass gates —')
     ok(jsx.includes('const padSeat = net.active && net.sync ? net.sync.mySeat : 0'),
         'the holder is this browser\'s seat — mySeat online (host 0, guest 1), seat 0 solo')
     ok(jsx.includes('clearPadVerbs() // #12080 item 3'), 'leaving the game falls the pad faces back to the registry')
+    // #12080 item 1: THE PHONE RELAY — portrait-only chrome in the dead space
+    // under the letterboxed face. It mounts on a phone in portrait only, it
+    // never eats a tap, it never draws on the face, and it relays the five
+    // facts the 7-8px plate type cannot carry at 3-4 screen px.
+    ok(jsx.includes("(orientation: portrait) and (pointer: coarse)"),
+        'the relay mounts on a phone in portrait — landscape and desktop keep the bare face')
+    ok(jsx.includes('relayOn && uiScreen === \'play\' && !paused'),
+        'the relay rides the play screen only — never paused, never the menus')
+    const strip = jsx.slice(jsx.indexOf('function RelayStrip'), jsx.indexOf('export default function BombDefuseGame'))
+    ok(strip.length > 400 && strip.includes('pointer-events-none') && !strip.includes('getContext'),
+        'the relay is pointer-transparent and never touches a canvas — pure chrome in the dead space')
+    ok(strip.includes('E.KIND_NAME[st.kind]') && strip.includes('E.COLORS[st.color]') && strip.includes('E.curWindow(gs)') && strip.includes('coach.card'),
+        'the relay carries the five facts: step name, step verb, TARGET colour, SYNC WINDOW, coach card')
+    ok(strip.includes('a.kind === E.CUT || (a.kind === E.VENT && seat !== a.holder) ? C.green : C.amber'),
+        'the seat chips mirror chipInk\'s debt-ink law — SYNC amber, CUT green, VENT split holder/worker')
+    ok(jsx.includes('aspectRatio: `${W} / ${H}`'), 'the face stays 640x360 — the relay sits beside it, never on it')
 }
 
 console.log(`\ndefusecheck: ${pass}/${pass + fail} gates`)
