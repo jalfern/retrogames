@@ -172,8 +172,8 @@ seven player-visible bullets below.*
 - *On the tall phone the #9520 stage still read "small game, big emptiness":
   the design width fitted to a 354px CSS width left the iso course a thin
   diagonal band across the middle of the frame and the marble a ~13px
-  glance-dot at 390×844. Open — player feedback #12064. Closed painter-side
-  within the fill law: `camera.js`'s pure `portraitZoom(cssW, cssH)` answers
+  glance-dot at 390×844. Closed by #12064 (player feedback; painter-side,
+  within the #9520 fill law): `camera.js`'s pure `portraitZoom(cssW, cssH)` answers
   exactly 1 at or below 1.5 aspect (desktop and the harness viewports keep
   their present pixels) and pushes the world toward the ball up to ×1.8 on
   the capped 1:2 phone box — less course visible, a marble the glance reads
