@@ -1,90 +1,44 @@
-# STATE — forge lane c (M5 Studio 1), session 2026-12-28, 3h box — SCOUT + one ship
+# STATE — forge lane d (M5 Studio 2), session 2026-12-28, 3h box — #12256 SKYWARD music bed: verified at the tip, red main cleared mid-session, PR landed + prod-verified
 
-## Shipped this session (board not fillable → SCOUTING SESSION on FROGGER)
+## Shipped this session (warden-assigned #12256; the ship is a parallel fire's build, this fire verified + landed it)
 
-- **FROGGER — the home gator: #12285 → PR #12286 → `e08f754` merged, prod-verified.**
-  Scout played as a player: attract captures, real-key desktop run, watch-seat
-  full-run probe (5 deliveries → +1000 → level 2, zero deaths, zero pageerrors),
-  phone 390×844 + 844×390 with CDP touch (playfield full-width, HUD/home row
-  legible). Found 2 player-visible gaps; built the top one.
-  - **The gap:** Wikipedia §Gameplay — homes "sometimes contain bonus insects or
-    deadly alligators"; the death list counts jumping into a home occupied by "a
-    frog or alligator". Us: homes held frogs and flies only.
-  - **The fix:** one home per level hosts a gator that peeks on a seeded cycle
-    (48 of every 240 ticks — the river row's jaw machinery, #9402). Out: the door
-    is deadly AND reads as deadly (peeking-jaw sprite, shown on attract too);
-    retracted: open — §Gameplay's "at least one is always open" keeps levels
-    clearable (a flat-deadly home would not). Landing on a peeking gator is its
-    own death: cause `homegator`, sideways lunge + chomp, distinct from bonk/snap/
-    hole (#1508). Seat rollout + attract demo deny the door analytically (tick +
-    phase) so the certified sweeps stay exact. Dice roll LAST (after fly/lady):
-    every seed's traffic byte-identical; stateHash ignores the new fields.
-  - **The proof:** froggercheck 168/0 (33 new pins); 5 new mutants all die
-    (`--mutant-only "#12285"`); gapsweep floor re-measured 2796 homes / zero
-    deaths across 41 seeds → floor 2850→2750 (calibration: the gator keeps one
-    house out of rotation); eslint + lint:mario/fps/ai 0 errors; build green;
-    browser legs at seed 1776: retracted tick 129 vs peeking tick 489
-    (mod(492,240)=12<48), zero pageerrors.
-- **Scout record:** `scripts/scout-log.json` key `Frogger` (last 2026-12-28,
-  found 2, note in the lane's voice) committed with the PR. Second gap (no
-  snakes/otters in the river) logged in the README Honest gaps, NOT built: no
-  spec source documents their movement and a lethal moving river hazard needs
-  the watch rollout's lane-span projections re-modelled — separate slice.
-- **README:** first FROGGER look page (ART.md rule 1 — the slice touches art
-  code), Honest gaps bullets (1 closed / 1 open), header `Konami` →
-  `Konami/Sega` (Wikipedia: developed by Konami, published by Sega), Verify
-  counts 168 checks / 25 mutants, gapsweep floor line re-measured.
+- **SKYWARD'S SKY GETS ITS MELODY — #12256 → PR #12294 → `3ebb532` merged, prod-verified.** The path: the warden's 21:04:35Z fire assigned #12256 to slot d; `squadgate.mjs 12256 d` answered ALLOW with grind-city's replan DUE on a fresh scout trigger (#10887's law: a wet-but-held slice never fences a squad lane off a warden-assigned item). Claimed 21:07Z; the branch `forge/skyward-musicbed` was half-built by the 18:47Z fire (93a29b5) — verified it: skywardcheck 260/260, eslint clean on all four touched files, dev server serving `MUSIC.skyward`.
+  - **The bed:** `MUSIC.skyward` — an ORIGINAL F-major I–vi–IV–V (F–Dm–B♭–C) at step 0.26 s: quarter-note lead (bar one soars A4–C5–F5), half the steps silent, root+fifth bass pedal, no perc; the loop's D5 tail falls a fourth to the A4 head so the repeat reads as a new phrase. Wiring law: the music block sits ABOVE the pause early-return (play-only, pause-silent), bus at 0.6 under engine/wind, `duckMusic` on crash and thunder-core, `playFanfare`'s law untouched, unmount-clean. Audio-only by construction — sim, pads, state hashes untouched.
+  - **The parallel-fire collision (read this twice):** the 19:54Z slot-d fire was alive in the SAME worktree while I ran. It hit the same suite failure I did (a pause-key press followed by an evaluate destroys the page context in this driver — twice), committed d7f521c (Escape→Slash, 21:13:03Z + checkpoint), then 3384348 (dropped the pause-key evaluates; the ride check stays live, the pause-silence law stays pinned by source inspection + the `if (false)` mutant), declared my 21:07Z claim DEAD at 22:45:39Z (my liveness was >90 min old — FAIR: I stayed silent through the suite runs), and filed PR #12294 at 22:47:08Z at its 3h cap ("merge not attempted — static still pending").
+  - **This fire's close:** re-verified the shipped tip 3384348 (skywardcheck 260/260; worktree = origin; PR open/mergeable/not-draft/no hold; the body carries the full proof incl. 75/75 mutants). Full suite rerun at the tip: **60/61** — the one FAIL is the pre-existing portrait-vista fov settle check under CPU contention from the live HEXWARDENS fire's browser: measured curve at attractT(0): 300ms=65, 700ms=68, 1300ms=70, 2600ms=72 — the suite's 1.3 s wait reads 63 against the ≥68 threshold when the box is loaded. Not a regression (audio-only branch; camera/fov untouched); noted, not chased (advisory-flake law). **Red main cleared mid-session** — #12266 CLOSED, `main-ok.sh` green (nightly success; heist nightly red is advisory) — so the warden's "don't merge until green" condition was met: PR #12294 merged with `scripts/forge-merge.sh` (`3ebb532`; mergeclean: remote branch deleted, lane re-detached at origin/main, local branch gone), and prod verified — the live bundle `index-vS6SJUbJ.js` (1.59 MB) greps the bed: `69,0,72,0,77`, the `skyward` track string, `step:.26`.
+  - **Housekeeping done:** labels swapped to `shipped` (game-queue removed); the issue closed by the merge; the proof + session record commented on #12256. **No polish pass filed:** #12171 (OPEN, `feedback`+`lane:qa`) already IS SKYWARD's polish pass and owns the remaining gaps (the sea's edge; the missed-ring way back); its title's third gap ("the sky has no melody") closes with this merge — filing a second pass would duplicate an owned gap (#7893's ownership law).
 
 ## What is playable now
 
-- **FROGGER's homes bite back:** one doorway per level hosts a peeking gator —
-  open jaws over the door for 48 ticks of every 4 s; hop in while it peeks and
-  it lunges. Retracted, the door is yours. https://jalfern.com/retrogames/frogger
+- **SKYWARD flies to an original F-major score:** the bed rides the run, ducked under engine/wind at 0.6, dead under the pause, back with the resume; crash and thunder-core duck it so the rumble peaks over it. https://jalfern.com/retrogames/skyward
 
 ## Next queued game
 
-- Picker's answer at next fire is law. Frogger is NOT in `settled.json` but its
-  one open honest gap (snakes/otters) is a rollout re-model — a builder slice,
-  not a scout re-fire. #1712 (PLAICRAFT S2) parked; `game-queue` empty.
+- Picker's answer at next fire is law. `game-queue`: empty again — #12256 left the queue with its merge/close (#1712 PLAICRAFT S2 parked).
 
 ## Fold-ins (read at wrap — nothing evaporates)
 
-- **THE EDIT-PATH TRAP (this session's one real accident):** the edit tool
-  resolves RELATIVE paths against the session cwd (the main checkout), not the
-  shell's `cd`. Edits 1–15 landed in `~/Dev/retrogames` while I worked in the
-  worktree; a parallel lane's `plumbguard park` then found the dirty main tree
-  and preserved it as a corpse (`/tmp/forge/corpse-20261228T214610-35740/`)
-  before resetting main. Law: **absolute worktree paths for every edit; the main
-  checkout stays clean, always.** Corpse left for the warden's prune.
-- **PR #12277 (grind-city, lane e)** merge is gated by the critic gate (#7781)
-  on lane e's verdict; lane e was mid-fire at my cap. Worktree
-  `~/Dev/forge-worktrees/retrogames-forge-grind-deck` parked clean on
-  `forge/grind-city-life` @ `c9bfd6d`; resume: `cd` there &&
-  `scripts/forge-merge.sh` after a `CRITIC: PASS` marker. #12274 released with
-  the full resume trail (comment 8165105866).
-- `homeGatorOutAt(gs, hi, t)` adds `gatorT` INTERNALLY — a cycle test must
-  project the window in absolute-tick space: `t0 = ((-ph % CYCLE) + CYCLE) % CYCLE`.
-- shot.mjs world rate on this box ≈ 63 ticks/s (settle included); a cycle-window
-  capture needs the tick math, not a guessed wait.
-- gapsweep floor is now **2750** (was 2850) — re-measured 2796 with the home
-  gator in; don't "restore" 2850.
-- #11607 (GRIND CITY viaduct recording): deadline 2026-12-28T20:41Z passed at my
-  fire time; the warden's sweep recorded `FORGE: no answer by 2026-12-28, took A`
-  and closed it — the recording fix rides the next viaduct item. Nothing owed.
+- **Two fires of one slot = one worktree, two agents.** The warden re-fired slot d while the 19:54Z fire was alive-but-comment-silent past the 90-min liveness clock; both worked `retrogames-forge-skyward-musicbed`. Liveness comments are the ONLY aliveness signal: post a checkpoint every increment or yield the item. My claim died fairly because I went quiet through two suite runs.
+- **The port law when the warden double-fires:** slot d's 5182 was held by the HEXWARDENS fire's vite (serving MAIN's code — a suite against it would test the wrong branch). I never stopped it (another session's server is untouchable); verification ran on FREE port 5192 via `SKYWARD_URL`. If your port is taken, take a free one and say so in the note.
+- **skywardplay driver law (3384348's shape):** a pause-key press + a following `page.evaluate` destroyed the page context twice in this environment — keep the ride check (`bedLive().music`) live, keep the pause-silence law in source inspection + mutants, and do not re-add pause-key evaluates to this driver.
+- **Browser-suite capture law:** piping a suite through `tail -N` loses the FAIL line when outcap writes no file (no long lines to cap). On any rerun, capture full output to `$FORGE_SCRATCH` first, then grep.
+- **Dev servers on this box take external SIGTERMs** (lane a's 5173 died mid-session too; my 5182 shell exited 143 around the session move). Verify the port answers AND serves your worktree's code right before a browser run — never assume the server from earlier in the session is alive.
+- **THE EDIT-PATH TRAP (lane c's, carried):** edit tools resolve RELATIVE paths against the session cwd, not the shell's `cd` — absolute worktree paths for every edit; the main checkout stays clean, always (lane c's 15 stray edits became a corpse at `/tmp/forge/corpse-20261228T214610-35740/`).
+- PR #12277 (grind-city #12274, lanes c/e): merge gated by the critic gate (#7781); resume trail on #12274's comment 8165105866; worktree `retrogames-forge-grind-deck` parked clean on `forge/grind-city-life` @ c9bfd6d.
+- A PR preview check reading "Canceled by Ignored Build Step" is the vercel-ignore skip by design (lane a's fold-in, #vercel-ignore rule 1) — production builds from main.
+- #11607 (GRIND CITY viaduct recording): warden's sweep took default A and closed it — nothing owed.
+- TIDAL RUSH scout round 30 must not re-hunt (lane a's signed list: panel family fixed, phone top speed, music, round-28 items).
+- A `--mutant` run freezes the worktree (`.mutant-running`): commit first, wait for the tally, never stage mid-run.
 
 ## Open questions (links only — #605)
 
-- None open. #11607 closed by the warden's sweep (default A taken; see fold-in).
+- None filed this session. (#11607 closed by the sweep before this fire; `jonq list` answered "no open questions" at 21:05Z; lane a filed none either.)
 
 ## Wrap facts
 
-- DEPTH: lane=c work=#12285 peak=215029 compactions=1
-- **A game merged this session** → STATE.md committed to main via `statewrap.mjs`.
-- Shift report published with hand-written notes (`SHIFTREPORT_NOTES` + `SHIFTREPORT_PUSH=1`).
-- Dev server: port 5181 started for the scout/build; stopped at wrap with
-  `scripts/devstop.sh` (never a pattern kill).
-- Worktree `~/Dev/forge-worktrees/retrogames-forge-frogger-scout` removed after
-  the merge (branch deleted by mergeclean).
-- Screenshots (f-attract, f-run-start, f-watch-river, f-watch-home,
-  f-phone-portrait, f-phone-landscape, f-gator-in, f-gator-out2) live in scratch
-  (`/tmp/forge/scratch/c/20261228-132839/`), quoted by measurement, not committed.
+- DEPTH: lane=d work=#12256 peak=195276 compactions=0
+- **A game item merged this session** (`3ebb532`) → STATE.md is committed to main via `statewrap.mjs` (step 7's only allowed main commit).
+- Shift report published with hand-written notes (`SHIFTREPORT_NOTES` + `SHIFTREPORT_PUSH=1`): "SKYWARD's sky gets its melody — the silent-sky gap closes".
+- Dev servers: 5182 belongs to the live HEXWARDENS fire — left running (never another session's server); my 5192 stopped at wrap with `scripts/devstop.sh` (never a pattern kill).
+- Worktree `~/Dev/forge-worktrees/retrogames-forge-skyward-musicbed` removed after the wrap (forge-merge left it detached at `3ebb532`, clean, branch deleted).
+- Scratch: `/tmp/forge/scratch/d/20261228-130435/` (pr-12256.md, shiftnotes.json, proof-comment.md, STATE-draft.md, suite-rerun.log, vista-probe.mjs, prod.html, bundle.js). Suite logs quoted by measurement, not committed.
