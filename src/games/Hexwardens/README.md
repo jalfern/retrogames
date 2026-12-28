@@ -26,6 +26,53 @@ enemy general), **ford** (survive 12 turns against the general-less
 marauders), **shrine** (escort the CART to a fixed exit). Lose the squad —
 or the cart, on escort — or stall past 60 turns to lose.
 
+## Honest gaps (scout round 1 — #12292, 2026-12-28)
+
+Played as a player: attract on desktop, a real-key desktop run (select →
+move → strike chain, ledger, CPU phase, probe-driven finish to the over
+card), phone 390×844 and 844×390 with real touch (tap-to-start, tap-select).
+Zero pageerrors on every leg. Held against the GBA-tactics bar in `docs/ART.md`.
+
+- **CLOSED by this PR — the phone-portrait read.** Three things a phone player
+  hit at once: the objective line was `hidden sm:inline`, so a phone player
+  never saw which mission they were on or what won it (measured: zero-height
+  rect at 390×844); LEDGER / END TURN were pinned to the container top
+  (`top: 6.75rem`) while the letterboxed field sits mid-viewport, so both
+  buttons floated in the void ~170 px above the board (measured t=108 vs
+  canvas t=282); and the shell's top-centre JALFERN.COM mark printed over the
+  HUD strip in both phone orientations (measured: identical rects). The fix:
+  `resize()` anchors the strip above the field and the buttons below it when
+  the stage leaves a real void (slack > 25% of stage height — a width-bound
+  desktop window keeps the classic pins), the strip wraps so the objective
+  gets its own centred row under 640 px, and the registry entry opts the shell
+  footer out (`topHud: true`, the #4715 mechanism). Proof: six new
+  `hexwardensdrive` legs (objective visible with its text, buttons under the
+  band, strip above the band, footer opacity 0, band vars set, filled stage
+  keeps the classic pins); can-fail proven by disabling the band branch — the
+  two band pins go red (buttons back at t=108, no `--hud-top`) and restore
+  green. NOTE: the two #6608 pad-bar-gap pins fail identically on pristine
+  `origin/main` on this box — a pre-existing advisory geometry edge, not this
+  PR's (drive 45/47 here vs 37/39 on main, same two lines).
+- **OPEN — the field is silent between sounds.** No music bed: only event SFX
+  (select, step, strike, fell). A turn-based tactics game hands the player
+  long thinking silences, and every cabinet in the genre hums under the field;
+  on this shelf 28 titles carry a bed. Feel gap — a seeded ambient loop under
+  the player phase, thinning on the CPU phase, is the shape.
+- **OPEN — portrait keeps a band, never a field.** At 390 wide the 480×344
+  view is a 280 px strip on an 844 px screen; the anchors above make the read
+  work (objective above, buttons below) but the board itself never grows. A
+  portrait-crop view (taller field crop, or a rotated table) is a separate
+  slice — it touches the view law, not just the chrome.
+
+Ruled out by play, not filed: the strike preview (the deal/take card rides the
+enemy plate whenever a warden is selected and the law can compute the trade),
+the reachable-hex highlight and the selected unit's stat card, the WAR LEDGER
+(opened with a real KeyL, law-string banners, no overflow), fog and last-seen
+memory (enemies surface only on sight), the over card and real-key restart,
+the phone tap path (tap-to-start, tap-select, the #6608 gap route), attract
+(CPU-vs-CPU live demo). Score staying 0 in self-play is by design — score is
+the human player's strike reward (`sim.js`: side-0 attacks only).
+
 ## Engine notes
 
 - **`sim.js` is pure** — zero DOM, zero `Math.random`. Board generation is

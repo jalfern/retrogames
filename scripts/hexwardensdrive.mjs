@@ -313,6 +313,55 @@ try {
     } else ok('tap in the pad-bar gap moves the cursor to the hex under it', false, 'no gap hex')
     ok('touch page boots clean', terr.length === 0, terr.join(';'))
 
+    // #12292 scout leg — the phone-portrait board band. On a 390x844 page the
+    // 480x344 field is a letterboxed band mid-viewport, and the HUD strip /
+    // turn buttons were pinned to the CONTAINER top: the objective line was
+    // `hidden sm:inline` (a phone player never saw the mission), the buttons
+    // floated in the void above the board, and the shell's top-centre mark
+    // printed over the strip. The fix anchors strip+buttons to the band and
+    // opts the footer out (topHud). Four pins, seed-independent:
+    const ppage = await openGame(browser, { url: `${BASE}/hexwardens?lite=1`, hook: '__hexwardensTest', touch: true, viewport: { width: 390, height: 844 } })
+    const perr = []
+    ppage.on('pageerror', (e) => perr.push(e.message))
+    await ppage.waitForFunction('window.__hexwardensTest && window.__hexwardensTest.ready', { timeout: 20000 })
+    await wait(400)
+    await ppage.touchscreen.tap(195, 420)
+    await wait(500)
+    const geo = await ppage.evaluate(() => {
+        const r = (el) => { const b = el.getBoundingClientRect(); return { t: b.top, b: b.bottom, h: b.height } }
+        const canvas = document.querySelector('canvas')
+        const root = canvas.closest('div.fixed') || document.body
+        const mission = [...document.querySelectorAll('span')].find((s) => /·/.test(s.textContent || '') && /AMBUSH|FORD|SHRINE|HOLD|SLAY|ESCORT/i.test(s.textContent || ''))
+        const led = [...document.querySelectorAll('button')].find((b) => /LEDGER/.test(b.textContent || ''))
+        const turn = [...document.querySelectorAll('span')].find((s) => /^TURN \d/.test(s.textContent || ''))
+        const foot = document.querySelector('[data-footer]')
+        return {
+            st: window.__hexwardensTest.state().st,
+            canvas: r(canvas),
+            mission: mission ? r(mission) : null,
+            missionText: mission ? (mission.textContent || '').trim() : '',
+            led: led ? r(led) : null,
+            turn: turn ? r(turn) : null,
+            footOpacity: foot ? getComputedStyle(foot).opacity : 'none',
+            hudVar: getComputedStyle(root).getPropertyValue('--hud-top').trim(),
+        }
+    })
+    ok('phone page reaches play', geo.st === 'play', `st=${geo.st}`)
+    ok('the objective line is visible on a phone', !!geo.mission && geo.mission.h > 0 && /AMBUSH|FORD|SHRINE|HOLD|SLAY|ESCORT/i.test(geo.missionText), `text="${geo.missionText}" h=${geo.mission ? geo.mission.h : 0}`)
+    ok('phone: turn buttons ride under the board band, not the void', !!geo.led && geo.led.t >= geo.canvas.b - 2 && geo.led.t <= geo.canvas.b + 48, `led.t=${geo.led ? geo.led.t : '-'} canvas.b=${geo.canvas.b}`)
+    ok('phone: HUD strip rides above the board band', !!geo.turn && geo.turn.b <= geo.canvas.t + 4, `turn.b=${geo.turn ? geo.turn.b : '-'} canvas.t=${geo.canvas.t}`)
+    ok('phone: the shell footer yields (topHud)', geo.footOpacity === '0', `opacity=${geo.footOpacity}`)
+    ok('phone: resize() set the band anchors', geo.hudVar !== '', `--hud-top="${geo.hudVar}"`)
+    ok('phone leg boots clean', perr.length === 0, perr.join(';'))
+    // the fill-mode direction: a filled stage keeps the classic pins (no vars)
+    const fill = await page.evaluate(() => {
+        const canvas = document.querySelector('canvas')
+        const root = canvas.closest('div.fixed') || document.body
+        return { hudVar: getComputedStyle(root).getPropertyValue('--hud-top').trim(), canvasH: canvas.getBoundingClientRect().height, stageH: root.getBoundingClientRect().height }
+    })
+    ok('filled stage keeps the classic pins (no band vars)', fill.hudVar === '', `hudVar="${fill.hudVar}" canvasH=${fill.canvasH} stageH=${fill.stageH}`)
+    await ppage.close()
+
     // #6553 item 3 — the WAR LEDGER (rung 15): a real KeyL opens it, the
     // banners are law strings only, countdown tags carry the TOLL/HOT shape,
     // and nothing escapes the panel horizontally — tags wrap BETWEEN spans
