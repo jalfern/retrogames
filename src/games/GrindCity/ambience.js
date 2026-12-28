@@ -2501,11 +2501,21 @@ const COMMONS_ANCHORS = [
     // ellipse, 3.5 m+ off the axis), plus one lamp on the open lawn east
     // of the berm (x 173, z −14 — 4.6 m past the ellipse's edge at that
     // z) closing the corridor's east mid-ground over the crown.
+    // #8727 re-ground (slot c, the #11757 carrier rebase): the gate's
+    // measured law is the seat's 6 m drop-in shoulder and the berm's 1.15
+    // rim — not the axis and the raw ellipse. The two beats that stood
+    // inside them moved into the legal pockets: the hedge to (153, −38),
+    // below the shoulder (6.40 m out, the south beat's only pocket — the
+    // shoulder eats z −38..−30 at the margin), the bed to (153.5, −26),
+    // west of the rim (m2 1.274, a meter+ past 1.15). The zig-zag's beats,
+    // the band, the flat-cell law (park4Height 0.00 across the whole strip,
+    // measured) and the 3.5 m+ axis clearance all stand — the sim never
+    // imports ambience, so the frozen pad is untouched by the move.
     // Presentation-only: the sim never imports ambience (the kit law's
     // own clause), so nothing here can touch the frozen pad.
-    { kind: 'hedge', x: 153.5, z: -33 },
+    { kind: 'hedge', x: 153, z: -38 },
     { kind: 'lamp', x: 153, z: -29 },
-    { kind: 'flower', x: 154, z: -24 },
+    { kind: 'flower', x: 153.5, z: -26 },
     { kind: 'bench', x: 153.5, z: -20 },
     { kind: 'hedge', x: 154, z: -17 },
     { kind: 'lamp', x: 173, z: -14 },
