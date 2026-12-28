@@ -18,7 +18,7 @@ import { GAMES } from '../../config/games'
 import { audioController, MUSIC } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
-import { W, H, CFG, makeGame, step, stateHash } from './sim.js'
+import { W, H, CFG, makeGame, step, stateHash, speedOf } from './sim.js'
 import { plan, decide } from './planner.js' // decide = #1637 WATCH: the paddle pilot, live
 import { ROUNDS } from './rounds.js'
 import { attractFrame } from './attract.js'
@@ -258,6 +258,13 @@ const ArkanoidGame = () => {
                 else if (e.type === 'bossThud') audioController.playTone(160, 0.06, 'square', 0.05)
                 else if (e.type === 'bossDead') { say('DOH IS NO MORE!'); audioController.playSweep(200, 1400, 0.8, 'square', 0.1); shake = 10 }
                 else if (e.type === 'go') audioController.playTone(520, 0.12, 'square', 0.05)
+                // #12161 — the grip tightening: a rising blip brighter than the
+                // brick's own tone, plus a ring on the ball. The ramp is the
+                // round's tension — the player should hear it, not just feel it
+                // at the paddle. The sim fires this ONLY when the step truly
+                // tightened the speed (a capped step is silent), so the cue
+                // never lies.
+                else if (e.type === 'ramp') { audioController.playSweep(500, 900, 0.14, 'square', 0.05); const rb = gs.balls.find((x) => !x.stuck); if (rb) rings.push({ x: rb.x, y: rb.y, t: 0 }) }
                 else if (e.type === 'paddle' || e.type === 'ceiling') {
                     // impact ring + low blip at the contact point — the sim events carry
                     // no coords, and the ball is within a tick of the bounce, close enough
@@ -936,6 +943,7 @@ const ArkanoidGame = () => {
                     tick: gs.tick, score: gs.score, done: gs.end !== null,
                     seed: gs.seed, lives: gs.lives, round: gs.round,
                     mode: gs.mode, seat: gs.seat, // #7877 — additive; the contract reads tick/score/done/hash
+                    speed: speedOf(gs), // #12161 — additive, like mode/seat: the QA drivers can read the grip
                     paddle: gs.paddle.x, hash: stateHash(gs),
                 }),
                 canvas: () => canvas,
