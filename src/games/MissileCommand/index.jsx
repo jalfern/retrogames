@@ -880,6 +880,16 @@ const MissileCommandGame = () => {
                     // smudge next to a city, and the base is half the screen's
                     // identity. Same anchors, same spawn point (silo.y =
                     // GROUND_Y - 20), paint-only per the #5749 law.
+                    // #12235 — the plinth: every town wears a base slab, the
+                    // battery wore nothing, so its half of the identity band sat
+                    // lighter than the towns it guards. A 4px slab with a top
+                    // highlight seats the triangle on the line like the towns
+                    // do. Paint-only: silhouette, footprint, hit anchors and
+                    // the spawn point are untouched.
+                    ctx.fillStyle = '#43454d'
+                    ctx.fillRect(s.x - 32, GROUND_Y - 4, 64, 4)
+                    ctx.fillStyle = '#6a6d78'
+                    ctx.fillRect(s.x - 32, GROUND_Y - 4, 64, 1)
                     ctx.beginPath()
                     ctx.moveTo(s.x - 28, GROUND_Y)
                     ctx.lineTo(s.x, GROUND_Y - 40)
@@ -907,10 +917,18 @@ const MissileCommandGame = () => {
                     ctx.moveTo(s.x, GROUND_Y - 40)
                     ctx.lineTo(s.x + 28, GROUND_Y)
                     ctx.stroke()
+                    // #12235 art pass — the chute gains a lit frame: side walls
+                    // in the ridge grey around the dark bore, so the origin of
+                    // every white ABM trail reads at the 0.71 letterbox instead
+                    // of vanishing into the pyramid. Paint-only; the bore still
+                    // covers the spawn point (silo.y = GROUND_Y - 20).
                     ctx.fillStyle = '#101018' // launch chute at the spawn point
-                    ctx.fillRect(s.x - 3, GROUND_Y - 23, 6, 7)
+                    ctx.fillRect(s.x - 4, GROUND_Y - 24, 8, 8)
+                    ctx.fillStyle = '#8b8f9c' // side walls frame the bore
+                    ctx.fillRect(s.x - 5, GROUND_Y - 24, 1, 7)
+                    ctx.fillRect(s.x + 4, GROUND_Y - 24, 1, 7)
                     ctx.fillStyle = '#e8eaf2' // the chute lip catches the sky
-                    ctx.fillRect(s.x - 4, GROUND_Y - 24, 8, 1)
+                    ctx.fillRect(s.x - 5, GROUND_Y - 25, 10, 1)
                     ctx.fillStyle = '#aaaaaa'
 
                     // #7318 — the magazine: the pips seat in a dark inset at
@@ -919,16 +937,27 @@ const MissileCommandGame = () => {
                     // under the two full rows; paint-only, the sim counts
                     // s.ammo and never sees these pixels. #9203: the rack grew
                     // with the pyramid (30x16 inset, 5px pips).
+                    // #12235 — stock, not a checkerboard: at the 0.71 letterbox
+                    // ten plain white squares blurred into a film-strip band, the
+                    // loudest pixel group on the battery. Each pip is now a 3x5
+                    // missile sliver (2px white body + 1px shade column) at a 6px
+                    // pitch, so the rack reads as standing missiles; the inset
+                    // rim light seats it in the pyramid.
                     ctx.fillStyle = '#101018'
                     ctx.fillRect(s.x - 15, GROUND_Y - 16, 30, 16)
-                    ctx.fillStyle = '#ffffff'
+                    ctx.fillStyle = '#2a2c33' // inset rim light
+                    ctx.fillRect(s.x - 15, GROUND_Y - 16, 30, 1)
                     for (let i2 = 0; i2 < s.ammo; i2++) {
                         let row = 0
                         let col = i2
                         if (i2 > 3) { row = 1; col = i2 - 4 }
                         if (i2 > 7) { row = 2; col = i2 - 8 }
-                        const px = row === 2 ? s.x - 6 + col * 8 : s.x - 14 + col * 7
-                        ctx.fillRect(px, GROUND_Y - 15 + (row * 5), 5, 5)
+                        const px = row === 2 ? s.x - 5 + col * 6 : s.x - 11 + col * 6
+                        const py = GROUND_Y - 15 + (row * 5)
+                        ctx.fillStyle = '#ffffff'
+                        ctx.fillRect(px, py, 2, 5)
+                        ctx.fillStyle = '#8b8f9c' // shade column: volume per sliver
+                        ctx.fillRect(px + 2, py, 1, 5)
                     }
                     ctx.fillStyle = '#aaaaaa'
 
