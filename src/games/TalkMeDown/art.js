@@ -961,8 +961,27 @@ export function drawFlag(g, r, stamp, tick) {
 export function drawBoom(g, tick) {
     const p = Math.min(1, tick / 40)
     g.fillStyle = `rgba(255,120,40,${0.5 * (1 - p)})`; g.fillRect(0, 0, W, H)
+    // #12100 gap 1: the stillest moment in the game moves. The nine columns
+    // RISE into place over ~14 ticks (ease-out), then shear apart per tick,
+    // and two debris chips arc off each crown and fall — deterministic per
+    // (i, tick), same palette, same rect language, no state of its own.
+    const rise = 1 - Math.pow(1 - Math.min(1, tick / 14), 3)
+    const shear = Math.max(0, tick - 14) * 0.6
     g.fillStyle = '#0c0a10'
-    for (let i = 0; i < 9; i++) g.fillRect(i * 74 + 6, H - 60 - ((i * 37) % 40), 54, 60 + ((i * 37) % 40))
+    for (let i = 0; i < 9; i++) {
+        const h = (60 + ((i * 37) % 40)) * (0.35 + 0.65 * rise)
+        const x = i * 74 + 6 + (i % 2 ? shear : -shear)
+        g.fillRect(x, H - h, 54, h)
+        const vx = ((i * 53) % 17) - 8
+        const vy = 3 + ((i * 29) % 5)
+        const cx = x + 25 + vx * tick * 0.5
+        const cy = H - h - 6 - vy * tick + 0.11 * tick * tick
+        if (tick > 2 && cy > 4 && cy < H) {
+            g.fillStyle = i % 3 ? 'rgba(255,120,40,0.9)' : 'rgba(255,90,30,0.9)'
+            g.fillRect(cx, cy, 4, 4)
+            g.fillStyle = '#0c0a10'
+        }
+    }
     g.fillStyle = `rgba(255,90,30,${0.7 * (1 - p)})`
     g.beginPath(); g.arc(W / 2, H / 2 - 20, 60 + tick, 0, 7); g.fill()
 }

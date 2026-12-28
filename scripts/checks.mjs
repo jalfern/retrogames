@@ -628,6 +628,10 @@ export const MANUAL_CHECKS = [
   "scripts/lanternrivercheck.mjs",
   "scripts/tidycheck.mjs",
   "scripts/tmdlinkcheck.mjs",
+  // #12100 gap 1: the death moment moves — drawBoom's columns rise, shear and
+  // shed debris deterministically, and the boom event arms the shake. Pure
+  // Node (recording context), no dev server.
+  "scripts/tmdboomcheck.mjs",
   // #2287: phone-viewport drive — needs the dev server + a touch-capable
   // Chrome page, so it runs on the lanes' boxes, not on CI runners
   // (same park as cometdrifthdphonecheck; run it via `npm run tmdphonecheck`).

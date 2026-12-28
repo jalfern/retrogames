@@ -362,7 +362,7 @@ export default function TalkMeDown() {
             const gs = gsRef.current
             if (gs && !gs.done) hud.curtain = { n: gs.bombsCleared + 1, t: 62 }
         }
-        if (f.k === 'boom') hud.boomTick = 1
+        if (f.k === 'boom') { hud.boomTick = 1; hud.shake = Math.max(hud.shake, 12) } // #12100 gap 1: the death blast shakes the block it glows through
         if (f.k === 'flip') {
             hud.shake = Math.max(hud.shake, 6) // #1797: a chunky tilt
             if (f.to === 1) flipLeadRef.current = 96 // #1915: the back advertises its verb
