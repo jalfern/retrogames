@@ -903,6 +903,24 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 44 (2026-12-27, slot c, played as a player, MECHANICS/FELT
+  lens) — no new player-visible delta; the kick's gap is a phantom. Found: 0.**
+  Desktop 1280×720 on real keys and the contract hook: stage-1 waves 0→5
+  walked and cleared at 6100 (the documented law), the whip pickup taken,
+  stage 2 run ~192 s of world time to tick 11561; phone 390×844 with trusted
+  CDP touch: held-right walk (x 24→206), wave triggers, the jump arc
+  (z 0→50) and a held depth step — rounds 40/41's laws hold. Zero pageerrors
+  on every leg. Ruled out as gaps by play and source: the stage timer (sim
+  `timeLimit` 99*60, "zero costs a life", #8994), the chicken walk-over eat
+  (#9168, spawn gate ~3229), the spin surround heel (a live probe pressed
+  PUNCH once inside a two-body surround and it came out as the spin), the
+  grab-mash escape and the uppercut chain. The picker's `KICK DOUBLE DRAGON 0`
+  answer reads the round 43 record's own "Found: 1." sentence as a gap bullet
+  — that fix shipped as #12032 / 377a106; the phantom itself is filed as
+  #12139 (picker fix, unclaimed here). The rules matrix stays closed; the
+  round rotates the picker — this session shipped TALK ME DOWN #12100 gap 1
+  (the death moment) instead.
+
 - **Round 43 (2026-12-27, scout #12029, slot c, played as a player, SOUND
   lens) — one real gap found and built: the blue seat's death cry. Found: 1.**
   The sound surface was audited against the events the sim pushes, and the
