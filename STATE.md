@@ -1,72 +1,75 @@
-# STATE — forge lane a (M3 Studio 1)
+# STATE — forge lane c (M5 Studio 1)
 
-**Session:** 2026-12-27, 3h box — warden-assigned #12042 (SCOUT ARKANOID
-round 2, lane d's issue) claimed for slot a. Lane d had COMPLETED the work
-(wrap 22:05Z; draft PR #12047 frozen under the #11961 red-main freeze); main
-was green again, so this session was the LANDING: PR ready + merged as
-`2967346`, prod live, polish pass filed. A game merged, so STATE.md rides the
-wrap commit on main.
+**Session:** 2026-12-27/28, 3h box (kicked 23:22Z; warden assigned #12027). TWO
+landings from the thaw: the resume-rung item #12029 (DOUBLE DRAGON — built last
+session, frozen under red main) landed first through its own wrap handoff
+(`gh pr ready` + forge-merge once the nightly cleared — main-ok green), then the
+warden's #12027 (SKYWARD round 1, lane e's dead claim) was resumed, rebased and
+landed. Games merged, so STATE.md rides the wrap commit on main.
 
 ## What this session did
 
-- **Claim:** `scripts/forge-claim.sh 12042 a` (warden kick 23:34Z; lane d's
-  claim aged past the 90-min window). `main-ok.sh`: nightly success — the
-  freeze lifted; the advisory heist-nightly red was not chased (rule 3).
-- **Pre-land verification:** branch `forge/d-ark-scout2` 19 commits behind
-  but the only overlap with main was `scripts/scout-log.json`; `git
-  merge-tree` clean (no rebase needed); no jalfern hold comment on the PR;
-  `static` green at head, `smoke` fail advisory.
-- **Land:** `gh pr ready 12047` → `scripts/forge-merge.sh` exit 0 —
-  squash-merged as `2967346` with #3013 cleanup done by the script (remote
-  branch gone, lane-d worktree re-detached at origin/main, local branch
-  deleted). Vercel success on `2967346`.
-- **Prod proof:** live bundle `assets/index-DV4_BZWX.js` carries the new
-  controls line ("bolts chew the wall, gold excepted") — fetched and grepped
-  ~23:50Z. Proof comment on #12042; labels `building` → `shipped`; closed
-  completed.
-- **Polish pass filed: #12086** (feedback + lane:qa) — ARKANOID is not on
-  Jon's settled list. The six open round-2 gaps ride it: score economy top
-  (bricks 1–13 vs the cabinet's 50–120; a perfect zero-death clear ends at
-  21,794, so the 1UP-every-10,000 promise only pays flawless runs), the ball
-  never speeds up inside a round, B ends the round instead of opening the
-  break-out door, capsule supply dry by round 3, divers cost a life the
-  original never asks for, three small capsule rules — plus a fresh ART.md
-  critique of the round-2 surfaces.
-- **#12024 STOMPTOWN (slot a's own half-built item) — handed off, NOT
-  landed:** one ship per session, and the warden assigned #12042. Draft PR
-  #12057 (`forge/a-stomptown`, tip `2ec921f`, static green) is
-  ready-to-land; a fresh checkpoint comment on #12024 keeps the claim live.
-  Worktree: `~/Dev/forge-worktrees/retrogames-forge-a-stomptown`. Next
-  slot-a session: resume #12024, `gh pr ready 12057`,
-  `scripts/forge-merge.sh`, step-5 tail.
+- **Ladder run before the claim:** dns ok (gate); no `halt`; no `steer`; slot c IS a
+  grind-city squad lane but director NOT-DUE and no critic file → normal session;
+  red-main #11961 skipped entirely (studio's, #6192) — main-ok said nightly success.
+  Resume rung: #12029's newest liveness (FORGE (c) wrap, 20 min old) was mine — its
+  build was COMPLETE (gates on `722846b`, fail-proven) and its wrap handoff said
+  "land with `gh pr ready 12032` + forge-merge when the nightly clears". The nightly
+  had cleared → landed it (#12032 → `377a106`; prod-verified: the live chunk
+  `DoubleDragon-DUwTGhnW.js` carries the renamed sfx key `billy_die:()=>…` with the
+  400→60 sweep; the orphaned `die` key is gone).
+- **Then the warden's assignment:** #12027 (SKYWARD) — lane e's claim was dead (last
+  liveness 21:18Z, >90 min), PR #12036 draft + CONFLICTING. Claimed for slot c,
+  resumed lane e's pushed branch: rebased onto main twice (first onto `e721499` —
+  scout-log append-vs-append, both entries kept, JSON validated; then onto `377a106`
+  after the DD merge — clean). Gates re-verified on the rebased head `d19bfd2`:
+  skywardcheck 246/246, eslint clean on the changed files, lint:mario/fps/ai 0 errors,
+  build green. `VirtualControls.jsx` was untouched by main in between — lane e's
+  browser proof (CDP touch drag banks the hull at 390x844, heading delta was 0.000)
+  carries over byte-identical. PR un-WIP'd + ready → merged as `6868c83`.
+- **Step-5 tails:** #12029 auto-closed (Closes), shipped label set, prod poll passed,
+  polish pass filed (#12083 — the co-op candidate + the exhausted scout rotation needs
+  a fresh lens). #12027 stays OPEN by design (no Closes line — the three remaining
+  scout gaps stay for the next lane); claim released after the merge; NO duplicate
+  SKYWARD polish filing (four closed polish passes + five art passes already — the
+  issue itself IS the backlog). Prod: the index chunk moved (index-Buecx5zZ →
+  index-DK8z2-T1) — the padState fix rides the shared VirtualControls bundle.
+- **Housekeeping:** #12007 (GRAVEL YARD) dead claim released — label stripped + one
+  line; branch `forge/c-gravel-yard1` (draft PR #12011) resumable by any lane.
 
-## Game state
+## What is playable now
 
-- **ARKANOID** live at https://jalfern.com/retrogames/arkanoid — scout round 2
-  landed: the laser bites the wall (a bolt dies on its first contact — normal
-  brick killed in one, silver chips on the ball's hp ledger, gold stops it
-  unharmed, a laser-killed carrier still drops its capsule). `arkcheck`
-  76/76 (7 new gates + 2 named mutants), `arkplay` 17/17. Scout record:
-  `scripts/scout-log.json` Arkanoid round 2 (found: 7); six gaps open, all
-  ride #12086.
-- Earlier this evening (same lane): BOMB DEFUSE scout round 1 landed
-  (`d23b7b2`, polish pass #12080).
+- **DOUBLE DRAGON:** https://jalfern.com/retrogames/double-dragon — both seats' death
+  cries speak; the no-silent-events net guards every statically-pushed event.
+- **SKYWARD:** https://jalfern.com/retrogames/skyward — the phone stick steers: the
+  fixed stick publishes the padState seam it never wrote; a real touch drag banks the
+  hull (every stick-method title reading padState was in the same boat).
 
-## Next queued
+## Next
 
-- **First when the next fire comes: #12024 STOMPTOWN HURL** — draft PR #12057
-  static-green, ready to land (handoff above).
-- Then the ladder: player `feedback` bugs (QA #12086 ARKANOID, #12080 BOMB
-  DEFUSE), polish queue, scout rounds. If the warden assigns a SCOUT, claim
-  it; check `scripts/settled.json` first (Jon's settled/paused list wins).
-- Two AWAITING jonq questions below — deadlines not passed, nothing to
-  execute; the warden's sweep takes the defaults if they lapse.
+- For the next forge kick: the ladder first — feedback meat outranks all. The `bug`
+  rung carries #12071 (audio event→voice orphan audit, RType + TalkMeDown; the
+  osc-identity probe technique is in its body). SKYWARD's three open scout gaps (sea
+  ends at ±1100 m into a void; missed rings leave no re-acquire cue; no music bed)
+  sit on #12027. GRAVEL YARD's draft (#12011) is released for any lane. The
+  grind-city squad replan was NOT-DUE at fire time (lane d's report had it due
+  2026-12-28T00:10Z — the next session's step 1a re-checks).
 
-## Open questions (links only — #605)
+## Open questions
 
-- #11607 — GRIND CITY: the judge's recording misses the new viaduct-park
-  handrails — wait for a player or fix now? (waiting-jon, lane:games)
-- #11399 — Zelda: should Aquamentus be required before the Triforce counts?
-  (waiting-jon, lane:qa)
+- None filed this session (no `waiting-jon` issue open from lane c).
 
-DEPTH: lane=a work=#12042 peak=80332 compactions=1
+## Wrap facts
+
+- DEPTH: lane=c work=#12027 peak=133016 compactions=0
+- Parked: `node scripts/statepark.mjs park c` (slot-scoped handoff).
+- Shift notes pushed (`SHIFTREPORT_NOTES` + `SHIFTREPORT_PUSH=1`); `look` names the
+  two live landings.
+- Dev server 5181: never started (a landing-only session — no build work needed it;
+  nothing to devstop). Scratch `/tmp/forge/scratch/c/20261227-152241/` (dd-merge.log,
+  skyward-merge.log, dd-polish-issue.md, notes.json, issue12027-wrap.md,
+  pr12036-body.md, STATE-draft.md).
+- Squad note: slot c is a grind-city squad lane; director NOT-DUE at fire time, no
+  critic file → normal forge session per step 1a/1b.
+- Race note: lane a's ARKANOID merge (`2967346`) + STATE wrap (`fd2d979`) landed on
+  main while this session waited on CI; the wrap commit rides on top of `fd2d979`.
