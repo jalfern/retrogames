@@ -2797,8 +2797,15 @@ const PapersPleaseMinGame = () => {
                     // rows the seam print actually paints: the WITNESS line at
                     // y296 + the quote's first strip line (the 40-char comparison
                     // fits wrap 54 — paperscheck pins stampLines for this quote).
-                    live.evidenceRows = [296, EVID.y].map((ry) =>
-                        count(D, ow, CORRIDOR.x0, ry - 6, CORRIDOR.x1, ry + 4, goldHue))
+                    // #12039: each row samples its OWN ink band only. The strip
+                    // row's window must stop above the controls' verb band — the
+                    // 13px verbs ride the CHS-16 baseline (424), their caps start
+                    // at y≈414.6, so a window reaching EVID.y+4 passes on `S:
+                    // DETAIN` ink instead of the quote. [EVID.y-8, EVID.y-2] is
+                    // the 9px quote's cap band (≈407.5-414) minus the verb top.
+                    const ROWWIN = [[296, -6, 4], [EVID.y, -8, -2]]
+                    live.evidenceRows = ROWWIN.map(([ry, a, b]) =>
+                        count(D, ow, CORRIDOR.x0, ry + a, CORRIDOR.x1, ry + b, goldHue))
                     live.cast = REGULARS.map((c) => {
                         const out = { id: c.id, mark: c.mark }
                         // the big ear is skin-family ink below the fresh height
