@@ -589,6 +589,9 @@ if (process.argv.includes('--mutate')) {
         ['laser bolts pass through silver (#12042)', [{ from: "if (br.hp > 0) { gs.events.push({ type: 'silverHit', x: br.x, y: br.y }); l.y = -99; break }", to: "if (br.hp > 0) { gs.events.push({ type: 'silverHit', x: br.x, y: br.y }); break }" }]],
         ['the ball never ramps (#12161)', [{ from: 'const ramp = Math.min(tiers * CFG.chewStep + Math.min(gs.bumps || 0, CFG.maxBumps) * CFG.bumpStep, CFG.maxRamp)', to: 'const ramp = 0' }]],
         ['the back wall never bumps (#12161)', [{ from: 'function bumpSpeed(gs) {\n    const before = speedOf(gs)', to: 'function bumpSpeed(gs) {\n    return; const before = speedOf(gs)' }]],
+        ['the supply never rains (#12175)', [{ from: 'gs.capsules.push({ x: CFG.gridX0 + ((drop * 7) % COLS) * CFG.colW + CFG.colW / 2, y: CFG.ceilY + 4, kind })', to: 'if (false) gs.capsules.push({ x: CFG.gridX0 + ((drop * 7) % COLS) * CFG.colW + CFG.colW / 2, y: CFG.ceilY + 4, kind })' }, { from: "gs.events.push({ type: 'capsuleDrop', kind, scheduled: true })", to: "if (false) gs.events.push({ type: 'capsuleDrop', kind, scheduled: true })" }]],
+        ['the schedule ignores multiball (#12175)', [{ from: 'gs.balls.length <= 1\n        && gs.capsules.length === 0', to: 'gs.capsules.length === 0' }]],
+        ['the schedule rains during DOH (#12175)', [{ from: '!ROUNDS[gs.round].boss && gs.clearAt === 0 && gs.balls.length <= 1', to: 'gs.clearAt === 0 && gs.balls.length <= 1' }]],
     ]
     for (const [name, swaps] of mutants) {
         let src = original
