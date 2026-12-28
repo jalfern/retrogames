@@ -228,8 +228,8 @@ named gates go red. (`vis` reddens the meters AND the #2739 interiors it feeds �
   slips*, and the slam column says *this fall shatters* until feathered
   green. (Adjacent CLOSED by #2690, see §Rival intent & ring ownership:
   what the foreman crane is diving on now reads on the rails.)
-- The race was invisible mid-shift (#11943, scout round 1) — **CLOSED by the
-  scout's build**: the marquee promises RACE THE FOREMAN, but the floor only
+- The race was invisible mid-shift (#11943, scout round 1) — **CLOSED
+  (#11950) by the scout's build**: the marquee promises RACE THE FOREMAN, but the floor only
   ever showed the SHARED line total; the per-seat banks — the race itself —
   first appeared on the over card, and there only the rival's half. A chip
   now docks beside the score plate on the bottom stripe and reads the sim's
@@ -239,10 +239,16 @@ named gates go red. (`vis` reddens the meters AND the #2739 interiors it feeds �
   (#1142). `pickcheck` gates it: RACE-READ/SEAT/SOLO/ON in Node +
   RACE-CHIP/PAINT/SEAT pixel-and-law proofs in Chrome; `PICK_MUT=race`
   reddens two named gates.
-- **OPEN** (scout round 1, #11943): the phone pad's A face reads FIRE — the
-  game's own verb is GRAB (the registry pad declares it; `faceLayout`
-  defaults the label to FIRE when `aLabel` is unset). The #906 verb-pinning
-  lineage (#10371/#11418/#11738) has not reached pick-rush yet.
+- The phone pad's A face read FIRE — the game's own verb is GRAB (scout
+  round 1, #11943: the registry pad parked GRAB/Space in the B slot with no
+  `aLabel`, and `faceLayout` defaults the label to FIRE when it is unset)
+  — **CLOSED by #11970**: the registry declaration rides the concurrent
+  #12067 sweep (PR #12095: `aLabel` owns the A face, the B slot keeps
+  DROP/KeyB — the #906 verb-pinning lineage #10371/#11418/#11738 reaches
+  pick-rush); `pickcheck` FACE-VERB pins `aLabel: 'GRAB'` from the registry
+  source, FACE-CODE guards the swept shape (the A verb never re-parks in the
+  B slot, no declared button dispatches the reserved A key), and the Chrome
+  leg FACE-LIVE reads GRAB on the painted A face at 390×844.
 - **OPEN** (scout round 1, #11943): the QUOTA gauge counts past its quota in
   shift — a live 2P run read "QUOTA 43/18" with the shift still running; the
   gauge should cap at (or restyled past) the number, not overflow it.

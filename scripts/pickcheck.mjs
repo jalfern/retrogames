@@ -1338,6 +1338,32 @@ section('BRAG — best-moment reel (#2764)')
     ok(RACE.chip === (MUT !== 'race'), 'RACE-ON: the chip knob is live — the `race` mutant kills it at its root')
 }
 
+// ---------------------------------------------------------------- FACE — the A face says the game's verb (#11970)
+{
+    // The phone pad's A face dispatched Space (GRAB) but the registry pad
+    // declared no aLabel, and faceLayout defaults the label to FIRE when
+    // aLabel is unset — the face lied about the game's core verb (the #906
+    // verb-pinning lineage: #10371/#11418/#11738). The declaration is pinned
+    // from the registry source so the face can never drift back to FIRE
+    // silently; the Chrome leg reads the painted face at phone size.
+    //
+    // #12067 (PR #12095) swept the family mid-flight: buttons[0] is the B
+    // slot (padButton) and A->Space is the reserved plumbing (vpadcheck:
+    // `A (0) -> Space`), so the A verb belongs in aLabel and NEVER in
+    // buttons — parking GRAB/Space in the B slot painted FIRE over the A
+    // face while the B face wore the game's A verb. FACE-CODE below guards
+    // the swept shape: the only declared button is the B verb, and no
+    // declared button dispatches the reserved A key.
+    const reg = readFileSync(new URL('../src/config/games.js', import.meta.url), 'utf8')
+    const start = reg.indexOf("path: '/pick-rush'")
+    const next = reg.indexOf("path: '", start + 10)
+    const entry = reg.slice(start, next === -1 ? undefined : next)
+    ok(start !== -1 && entry.includes("aLabel: 'GRAB'"),
+        "FACE-VERB: the PICK RUSH registry pad declares aLabel GRAB — the A face says the game's own verb, not faceLayout's FIRE default (#11970)")
+    ok(entry.includes("{ label: 'DROP', code: 'KeyB' }") && !entry.includes("code: 'Space'"),
+        'FACE-CODE: the A verb stays out of the B slot — aLabel owns GRAB, the B slot keeps DROP/KeyB, and no declared button dispatches the reserved A key (#12067 shape, #11970 pin)')
+}
+
 // ---------------------------------------------------------------- Chrome
 if (!NODE_ONLY) {
     const { openGame, launch, requireDevServer, Report } = await import('./lib/harness.mjs')
@@ -2173,6 +2199,29 @@ if (!NODE_ONLY) {
         const seat2 = await page.evaluate(() => ({ mode: window.__pickrushTest.state().mode, chip: window.__pickrushTest.raceChip() }))
         rep.check('RACE-SEAT: a human seat two relabels the rival P2 on the chip',
             seat2.mode === 'play' && !!seat2.chip && seat2.chip.labelRival === 'P2', JSON.stringify(seat2))
+
+        // #11970 the phone leg: at a real phone viewport the A face says the
+        // game's own verb — the registry declares aLabel GRAB and the face
+        // paints it; faceLayout's FIRE default is no longer what a player reads.
+        // The pad hides on trusted keydown and shows on touchstart (Step 5's
+        // feel law), so the leg clocks in on a real key — the START leg above
+        // already proves that path — then a real tap, exactly what a player's
+        // finger does, brings the pad back and the face is read painted.
+        const phone = await openGame(browser, { url: `${BASE}/pick-rush`, hook: '__pickrushTest', viewport: { width: 390, height: 844 }, touch: true })
+        phone.on('pageerror', () => { pageErrors++ })
+        await phone.waitForFunction(() => window.__pickrushTest.state().tick > 30, null, { timeout: 15000 })
+        await phone.keyboard.press('Space') // clock in on a real key (the pad answers touch too)
+        await phone.touchscreen.tap(195, 420) // a finger: touchstart re-shows the pad
+        await phone.waitForTimeout(400)
+        const faces = await phone.evaluate(() => ({
+            mode: window.__pickrushTest.state().mode,
+            // the div's own text: the AGlyph is an svg (no text), the label
+            // span carries aLabelLive — both pad branches read the same law
+            texts: [...document.querySelectorAll('[data-vc="a"]')].map((el) => el.textContent.trim()),
+        }))
+        rep.check('FACE-LIVE: the phone pad A face reads GRAB — the game verb, not FIRE',
+            faces.mode === 'play' && faces.texts.length > 0 && faces.texts.every((t) => t === 'GRAB'), JSON.stringify(faces))
+        await phone.close()
 
         rep.check('ZERO page errors', pageErrors === 0, String(pageErrors))
     } finally {
