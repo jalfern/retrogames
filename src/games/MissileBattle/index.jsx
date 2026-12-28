@@ -1348,9 +1348,12 @@ const MissileBattleGame = () => {
                 <div className="absolute flex items-center gap-3 text-white font-mono text-xs" style={{ top: 'calc(4.9rem + var(--sat, 0px))', left: `calc(0.75rem + var(--sal, 0px) + ${hudPad}px)`, right: `calc(0.75rem + var(--sar, 0px) + ${hudPad}px)` }}>
                     <span ref={setHud('wave')} className="border border-red-300/60 text-red-200 px-2 py-0.5 rounded bg-black/40">1/3</span>
                     <span className="text-cyan-200">CITIES <b ref={setHud('cities')}>6</b></span>
-                    <span ref={setHud('ammo')} className="text-violet-200/90 whitespace-nowrap">10 10 10</span>
+                    {/* #12004 — the arcade labeled every counter: the tube row
+                        wears the scoring screen's own word (TUBES ×5) and the
+                        hi-score its HI, so neither number floats unlabeled. */}
+                    <span className="text-violet-200/60 whitespace-nowrap">TUBES <span ref={setHud('ammo')} className="text-violet-200/90">10 10 10</span></span>
                     <span className="ml-auto text-xl font-bold whitespace-nowrap" style={{ textShadow: '0 2px 5px #000' }}><span ref={setHud('score')}>000000</span></span>
-                    <span className="text-yellow-200/70"><span ref={setHud('hiscore')}>000000</span></span>
+                    <span className="text-yellow-200/70 whitespace-nowrap"><span className="text-[10px] tracking-widest text-yellow-200/50">HI </span><span ref={setHud('hiscore')}>000000</span></span>
                 </div>
                 <div ref={setHud('toast')} className="absolute inset-x-0 top-1/3 text-center text-amber-100 font-mono font-bold text-xl transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 12px #f60' }} />
                 {/* #2510 item 3: the machine signs its shift — a small tag by
