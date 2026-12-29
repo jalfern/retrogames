@@ -1027,7 +1027,7 @@ export const GAMES = [
     },
     {
         path: '/frogger',
-        pad: { layout: 'stick', buttons: [], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
+        pad: { layout: 'stick', buttons: [], aLabel: 'HOP', analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes. #12436: the A face dispatches Space — every verb in this game is a hop — but the pad declared no aLabel and faceLayout defaulted its label to FIRE; the phone A face read a verb the game does not have (#11970/#11974/#12060 family)'},
         // #3436: the bottom-centre JALFERN.COM mark floats on the canvas' bottom bank (the
         // canvas HUD already carries the title) — canvas-HUD-as-title opt-out, Britannia precedent (#1221).
         footer: 'none',
