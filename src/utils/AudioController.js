@@ -1451,6 +1451,23 @@ export const MUSIC = {
             36, 0, 0, 0, 43, 0, 0, 0,
         ],
     },
+    // HEXWARDENS (#12302 gap 1) — an original bed for the lamp-lit table,
+    // composed for this build. A slow D-minor chant: one lead note every few
+    // steps over a root+fifth bass, half the grid silent — turn-based tactics
+    // hands the player long thinking silences, and the bed hums under them
+    // instead of filling them. The game thins it to 0.5 while the CPU thinks
+    // (setMusicLevel) and steps back to 0.15 while the pause book reads.
+    hexwardens: {
+        step: 0.24,
+        lead: [
+            69, 0, 0, 0, 72, 0, 0, 0, 74, 0, 0, 72, 69, 0, 67, 0,
+            65, 0, 0, 67, 0, 69, 0, 0, 67, 0, 65, 0, 62, 0, 0, 0,
+        ],
+        bass: [
+            38, 0, 0, 0, 45, 0, 0, 0, 38, 0, 0, 0, 43, 0, 0, 0,
+            41, 0, 0, 0, 38, 0, 0, 0, 43, 0, 0, 0, 38, 0, 0, 0,
+        ],
+    },
 }
 
 class AudioController {
