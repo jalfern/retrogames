@@ -969,6 +969,21 @@ export function drawBackground(ctx, camX, _tick, stage = 1) {
             ctx.fillRect(gx, gy, 16, 8)
         }
     }
+    // #12268 gap 2: the band is moon-only — #7189 kept the street lamps dead,
+    // so nothing gave the asphalt a light direction at play scale. A faint cool
+    // sheen aligned to the moon's screen column (the sky cache is fixed: the
+    // moon sits at x=258) lays one perceptual step of moonlight (#10205) down
+    // the street — screen-anchored, falling off with distance from that column.
+    // Cool palette only: no warm pool, no painted line, the lamps stay dead.
+    // 2px columns keep the band's pixel language.
+    for (let gx = 0; gx < W; gx += 2) {
+        const d = Math.abs(gx + 1 - 258)
+        if (d > 150) continue
+        const a = 0.065 * (1 - d / 150)
+        if (a < 0.012) continue
+        ctx.fillStyle = `rgba(150,168,205,${a.toFixed(3)})`
+        ctx.fillRect(gx, DEEP_TOP + 2, 2, H - DEEP_TOP - 2)
+    }
     // world-anchored tar seams — the street's own join lines, wobbly by seed
     for (let i = 0; i < 6; i++) {
         const wx = 130 * i + 40
