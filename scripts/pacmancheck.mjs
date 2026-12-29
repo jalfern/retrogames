@@ -13,7 +13,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { MAP, COLS, ROWS, CORNER_PX, makePacman, stepPlayer, tileOpen, validMoves, bfsDir, safeMove, stepGhost, cloneMap, scaredSkin, SCARED_FLASH_AT, SCARED_BLINK, POWER_TICKS, makeFruitTracker, stepFruit, FRUIT_TICKS, FRUIT_AT, FRUIT_POS, FRUIT_BLINK, SPEED_STAGES, speedStage, watchHorizon, pacSpeedForScore, ghostSlowsAt, FRUIT_TABLE, fruitForRound, energizerTicks, TUNNEL_ROW, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, RUMBLE_PULSE, makeSiren, stepSiren, sirenMode, sirenEaten, sirenPulseEvery, sirenFreq, TOTAL_PELLETS, frighten, makeGhostChain, ghostChainEat, ghostChainReset, GHOST_CHAIN, WAVE_TABLE, makeWaveTimer, stepWave, resetWave, waveMode, SCATTER_CORNERS, GHOST_EAT_TONES, ghostEatTone, DARE_EVERY, DARE_TICKS, makeAttractDriver, resetAttractDriver, attractStep, EXTRA_LIFE_SCORE, EXTRA_LIFE_TONES, makeExtraLife, stepExtraLife, resetExtraLife, makeAlternate, alternateJoin, resetAlternate, alternateDeath, ALTERNATE_LIVES, ELROY_ROUND1_DOTS, ELROY_FLOOR_DOTS, ELROY_FACTOR, elroyThreshold, elroyActive } from '../src/games/Pacman/move.js'
+import { MAP, COLS, ROWS, CORNER_PX, makePacman, stepPlayer, tileOpen, validMoves, bfsDir, safeMove, stepGhost, cloneMap, scaredSkin, SCARED_FLASH_AT, SCARED_BLINK, POWER_TICKS, makeFruitTracker, stepFruit, FRUIT_TICKS, FRUIT_AT, FRUIT_POS, FRUIT_BLINK, SPEED_STAGES, speedStage, watchHorizon, pacSpeedForScore, ghostSlowsAt, FRUIT_TABLE, fruitForRound, energizerTicks, TUNNEL_ROW, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, RUMBLE_PULSE, makeSiren, stepSiren, sirenMode, sirenEaten, sirenPulseEvery, sirenFreq, TOTAL_PELLETS, frighten, makeGhostChain, ghostChainEat, ghostChainReset, GHOST_CHAIN, WAVE_TABLE, makeWaveTimer, stepWave, resetWave, waveMode, SCATTER_CORNERS, GHOST_EAT_TONES, ghostEatTone, DARE_EVERY, DARE_TICKS, makeAttractDriver, resetAttractDriver, attractStep, EXTRA_LIFE_SCORE, EXTRA_LIFE_TONES, makeExtraLife, stepExtraLife, resetExtraLife, makeAlternate, alternateJoin, resetAlternate, alternateDeath, ALTERNATE_LIVES, ELROY_ROUND1_DOTS, ELROY_FLOOR_DOTS, ELROY_FACTOR, elroyThreshold, elroyActive, chaseTarget, CLYDE_NERVE_TILES } from '../src/games/Pacman/move.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -501,6 +501,55 @@ console.log('progression: score stages, tunnel crawl, round-keyed fruit, energiz
         'a scared Blinky never surges — fright beats the hunt law', `${elroyRun('blinky', 24, 0, 'scared')}`)
     ok(ELROY_ROUND1_DOTS < TOTAL_PELLETS - 70,
         'the surge can never fire below the 700-point identity floor', `${ELROY_ROUND1_DOTS} < ${TOTAL_PELLETS - 70}`)
+}
+
+// -------------------------------------------------- the four hunts (#12380) ----
+// Scout round 2: the cabinet's chase branch is four laws, not one coin. Blinky
+// paths at Pac's tile; Pinky four ahead of the heading; INKY ambushes by the
+// vector rule — Blinky's tile mirrored through the tile two ahead of Pac, the
+// cut-across a veteran reads as his personality; CLYDE has nerve only at range
+// (chase beyond the radius, his own corner inside). Pure target legs, the
+// wiring leg, and the dice-free leg (the coin draw left the seed stream).
+console.log('chase laws: the four hunt targets (#12380 scout round 2)')
+{
+    const pac = (x, y, dir = V.right) => ({ x, y, dir: { ...dir }, progress: 0 })
+    const t = (type, pacman, ghosts, gx = 5, gy = 5) =>
+        chaseTarget({ id: 1, x: gx, y: gy, type, penTimer: 0 }, { map: cloneMap(), pacman, ghosts })
+    ok(CLYDE_NERVE_TILES === 8, "clyde's nerve radius is the pinned 8 tiles", `${CLYDE_NERVE_TILES}`)
+    const bl = t('blinky', pac(10, 10))
+    ok(bl.x === 10 && bl.y === 10, "blinky paths at Pac's tile", `${bl.x},${bl.y}`)
+    const pk = t('pinky', pac(10, 10))
+    ok(pk.x === 14 && pk.y === 10, 'pinky paths four tiles ahead of the heading', `${pk.x},${pk.y}`)
+    ok(t('pinky', pac(26, 10)).x === COLS - 1, "pinky's lead clamps at the wall", `${t('pinky', pac(26, 10)).x}`)
+    const ik = t('inky', pac(10, 10), [{ type: 'blinky', x: 10, y: 12 }])
+    ok(ik.x === 14 && ik.y === 8, 'inky ambushes: Blinky mirrored through the tile two ahead', `${ik.x},${ik.y}`)
+    const ik2 = t('inky', pac(10, 10), [{ type: 'blinky', x: 14, y: 10 }])
+    ok(ik2.x === 10 && ik2.y === 10, 'the mirror moves with Blinky (red on pac: the target folds onto pac)', `${ik2.x},${ik2.y}`)
+    const ik3 = t('inky', pac(10, 10))
+    ok(ik3.x === 10 && ik3.y === 10, "a hand-built gs without ghosts falls back to Pac's tile (replay traces stay pure)", `${ik3.x},${ik3.y}`)
+    const cf = t('clyde', pac(6, 2), undefined, 20, 20)
+    ok(cf.x === 6 && cf.y === 2, 'clyde hunts at range — beyond the nerve radius he paths at Pac', `${cf.x},${cf.y}`)
+    const cn = t('clyde', pac(6, 2), undefined, 7, 3)
+    ok(cn.x === SCATTER_CORNERS.clyde.x && cn.y === SCATTER_CORNERS.clyde.y, 'clyde loses nerve inside the radius and falls to his own corner', `${cn.x},${cn.y}`)
+    const cb = t('clyde', pac(6, 2), undefined, 14, 2)
+    ok(cb.x === SCATTER_CORNERS.clyde.x && cb.y === SCATTER_CORNERS.clyde.y, 'exactly the radius is NOT far (the law is > 8)', `${cb.x},${cb.y}`)
+    // wiring: the chase branch routes through chaseTarget — inky from rest on
+    // open ground takes the BFS first step to the pure target
+    const map = cloneMap()
+    const gs = { map, pacman: { x: 10, y: 23, dir: { x: -1, y: 0 }, progress: 0 }, ghosts: [{ type: 'blinky', x: 10, y: 20 }] }
+    const g = { id: 3, x: 12, y: 23, color: '#00ffff', path: [], progress: 0, speed: 0.07, state: 'chase', type: 'inky', penTimer: 0, nextDir: null }
+    stepGhost(g, gs, seedRng(12380), {})
+    const expect = bfsDir(map, 12, 23, 'pos', chaseTarget(g, gs), { x: 10, y: 23 })
+    ok(!!g.nextDir && !!expect && g.nextDir.x === expect.x && g.nextDir.y === expect.y,
+        "stepGhost routes inky's chase through chaseTarget", `next=(${g.nextDir?.x},${g.nextDir?.y}) expect=(${expect?.x},${expect?.y})`)
+    // dice-free: the coin draw left the stream — a chase decision draws nothing
+    let draws = 0
+    const g2 = { id: 3, x: 12, y: 23, color: '#00ffff', path: [], progress: 0, speed: 0.07, state: 'chase', type: 'inky', penTimer: 0, nextDir: null }
+    stepGhost(g2, gs, () => { draws++; return 0.9 }, {})
+    ok(draws === 0, 'the chase decision draws no dice — the coin left the seed stream', `${draws}`)
+    // the component feeds the vector its Blinky (the waveTr precedent)
+    const ixc = readFileSync('src/games/Pacman/index.jsx', 'utf8')
+    ok(/gs\.ghosts = ghosts/.test(ixc), 'the component sets gs.ghosts for inky\'s vector (#12380)')
 
     // tunnel crawl: the mouths (row 14 x ≤ 9 / x ≥ 18) halve the base speed;
     // the ghost-house span of the same row does NOT
@@ -646,6 +695,7 @@ console.log('watch: panic horizon scales with the ladder (#3679)')
                 resetPos(pacman, ghosts)
                 continue
             }
+            gs.ghosts = ghosts // #12380: the component feeds inky's vector every tick — mirror it
             ghosts.forEach(g => stepGhost(g, gs, rand, { eat: () => {}, hit: () => { hits++; resetPos(pacman, ghosts) } }))
         }
         return hits
@@ -1366,6 +1416,13 @@ if (process.argv.includes('--mutate')) {
         ['the elroy threshold never tightens (#9546)', F,
             `return Math.max(ELROY_FLOOR_DOTS, ELROY_ROUND1_DOTS - (r - 1))`,
             `return ELROY_ROUND1_DOTS`],
+        // #12380 — the four hunts
+        ["inky's mirror flips sign (#12380)", F,
+            `return { x: clamp(2 * ax - bx, 0, COLS - 1), y: clamp(2 * ay - by, 0, ROWS - 1) }`,
+            `return { x: clamp(2 * ax + bx, 0, COLS - 1), y: clamp(2 * ay + by, 0, ROWS - 1) }`],
+        ['clyde never loses nerve (#12380)', F,
+            `const far = Math.hypot(g.x - pacman.x, g.y - pacman.y) > CLYDE_NERVE_TILES`,
+            `const far = true`],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
