@@ -216,6 +216,36 @@ npm run lint:asteroids
   state holds what JSON can't copy, the blessed omission: the seeded stream rides
   `gs.rngState` and mid-rollout JSON round-trips would fork dice the live world
   never rolled.
+- **OPEN (#12331 scout, BUILT same session):** hyperspace was a free escape —
+  ours teleported anywhere and armed ~0.75 s of arrival grace. The machine's
+  jump was a GAMBLE (6502 disassembly, rev 4): a 0-31 roll, 24-31 (25%) fails
+  and destroys the ship; a second roll (0-7 doubled +4, so 4-18) fails too when
+  it is below the rock count on screen — the gamble grows with the crowd; a
+  successful jump waits for a spawn point with no rock in its vicinity and away
+  from the edges. No grace existed. See "#12331 — the hyperspace gamble".
+- **OPEN (#12331 scout):** the wave law is ours, not the machine's — wave 1
+  opened with 6 rocks and added +1 per wave (capped 11). The cabinet opened
+  with **4** large rocks and added **+2** per wave, also capped at 11 (the
+  field allowed up to 27 rocks on screen, splits included). A player comparing
+  fields sees our opening minute denser and our ramp slower than the machine's.
+- **OPEN (#12331 scout):** saucer arrivals are a 50/50 coin flip at every
+  score, and the large saucer aims its spray at the ship. The machine gated the
+  threat curve by progress: the large saucer shot RANDOMLY, small saucers grew
+  more frequent as the game progressed, and past 35,000 points the small one
+  turned accurate — the aimed killer was the late-game threat, not the opening
+  minute's. (#3553's learning curve is per-saucer AGE; the machine's was the
+  SCORE.)
+- **OPEN (#12331 scout):** saucers pass through rocks untouched. On the machine
+  a saucer destroyed by colliding with an asteroid was a real event — the
+  shared field could clear an alarm for free, and a crowded field was cover.
+- **OPEN (#12331 scout):** deaths are dot puffs — 2 px warm squares plus a ring
+  bloom. The cabinet's explosions were VECTOR SHRAPNEL: short line fragments
+  flung outward and spinning (four distinct patterns in ROM, one re-used by
+  Battlezone). The ship's own breakup was the machine's signature death read;
+  ours reads as a puff.
+- **OPEN (#12331 scout):** the GAME OVER card draws over the live, still-drifting
+  rock field with no backing — played live, "HIGH SCORE 1470" sat half-hidden
+  behind rock outlines. The terminal three lines need to read on any field.
 - **CLOSED by #9383:** the ram law — on the 1979 cabinet a hull-to-rock
   collision broke the rock too (split chain + table + bloom, like a shot);
   ours took the life and left the rock untouched (played live: three drops on
