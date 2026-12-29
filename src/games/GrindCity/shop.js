@@ -63,7 +63,9 @@ export const GEAR = [
     // (the sliver's dark-on-dark merge), and the street curl starts earlier
     // and rises taller so the tail face + ply band present a board signature
     // above the wheel line to the rear lens (the side view already read).
-    { id: 'plain', name: 'PLAIN PLAZA', cost: 0, deck: 0x18b9a5, tape: 0x31363f, wheels: 0xf7d948, metal: 0, glow: 0, shape: { len: 0.80, halfW: 0.103, kick: 0.062, kickAt: 0.64, nose: 'round', tail: 'round', wheelR: 0.028, truckX: 0.245, graphic: 'roundel' } },
+    // The #8592 law keeps twelve distinct kicks: 0.060 slots between canary's
+    // 0.058 and nightbus's 0.062 — the legibility curl, the ladder intact.
+    { id: 'plain', name: 'PLAIN PLAZA', cost: 0, deck: 0x18b9a5, tape: 0x31363f, wheels: 0xf7d948, metal: 0, glow: 0, shape: { len: 0.80, halfW: 0.103, kick: 0.060, kickAt: 0.64, nose: 'round', tail: 'round', wheelR: 0.028, truckX: 0.245, graphic: 'roundel' } },
     { id: 'neon', voice: 'NIGHT GLOW', name: 'NEON LINE', cost: 6, deck: 0x7dffb0, tape: 0x102018, wheels: 0x36e0ff, metal: 0, glow: 0x0d2f22, st: { roll: 1 }, shape: { len: 0.85, halfW: 0.094, kick: 0.034, kickAt: 0.76, nose: 'point', tail: 'point', wheelR: 0.025, truckX: 0.260, graphic: 'line' } },
     { id: 'maple', voice: 'RAW WOOD', name: 'MAPLE DISTRICT', cost: 8, deck: 0xc98f52, tape: 0x241a10, wheels: 0xf1f1f1, metal: 0.05, glow: 0, st: { pop: 1, roll: 1 }, shape: { len: 0.78, halfW: 0.099, kick: 0.050, kickAt: 0.70, nose: 'round', tail: 'round', wheelR: 0.028, truckX: 0.240, graphic: 'grain' } },
     { id: 'canary', voice: 'PURE POPPERS', name: 'CROOKED CANARY', cost: 10, deck: 0xffd35e, tape: 0x2a2410, wheels: 0xffffff, metal: 0.1, glow: 0, st: { pop: 3 }, shape: { len: 0.73, halfW: 0.112, kick: 0.058, kickAt: 0.64, nose: 'round', tail: 'round', wheelR: 0.031, truckX: 0.228, graphic: 'wing' } },
