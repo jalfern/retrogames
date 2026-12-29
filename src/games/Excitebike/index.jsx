@@ -714,6 +714,18 @@ const ExcitebikeGame = () => {
                 }
                 ctx.fillStyle = PAL.edge
                 ctx.fillRect(sx, gy, 2, 3)
+                // #12391 gap 2: the lip was a uniform cream stripe — the one
+                // line the eye lives on, carrying no per-world grain. The top
+                // row stays pure PAL.edge (hill/dirt separation + track-line
+                // read); rows 2-3 take sparse notches at flat two-step shades,
+                // world-pinned by dh(wx) so the grain rides the terrain and
+                // never shimmers (#4350). Seed 29 is unused elsewhere here.
+                for (let r = 0; r < 2; r++) {
+                    if (dh(wx * 2 + r, 29) < 0.25) {
+                        ctx.fillStyle = sh(PAL.edge, r === 0 ? 0.86 : 0.76)
+                        ctx.fillRect(sx, gy + 1 + r, 2, 1)
+                    }
+                }
                 // surface dashes roll with the ground for a sense of speed
                 if ((Math.floor(wx / 14) % 2) === 0) { ctx.fillStyle = PAL.dirt2; ctx.fillRect(sx, gy + 5, 2, 3) }
             }
