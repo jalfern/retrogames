@@ -1635,19 +1635,58 @@ const PapersPleaseMinGame = () => {
             // #1891 the header prints the month NAME (the original's wall):
             text(`DAY ${day.n}   ${dshow(day.date)}`, 12, 24, 15, COL.gold)
             let yy = WALL.top
-            text('RULEBOOK TODAY:', WALL.x, yy, WALL.size, COL.text); yy += WALL.labelLine
+            // #12404 THE RULEBOOK RIDES ITS OWN SHEET — every other document in
+            // the booth is printed paper (the wanted sheet's kraft plate #4756,
+            // the speech bubble, the slip); the day's laws alone were light ink
+            // floating on the wallpaper, so the wall's most important text read
+            // as UI chrome. Now the rules print on a cool manifest sheet pinned
+            // above the wanted notice: same shadow/edge/pin discipline as the
+            // plate, but a steel pin (the WANTED sheet owns the red enamel) and
+            // dark ink on paper instead of light ink on coal. Paint-only: no row
+            // moves (wallRows still starts at WALL.top + labelLine and the fit
+            // law is untouched), the sim never reads it, fully deterministic.
+            // Clearances: the sheet top (30) clears the DAY header's descenders
+            // (~28) by 2px; the label rides at baseline 40 so its caps clear the
+            // sheet edge by 2px; the sheet bottom (listsY - 11) clears the ENTRY
+            // LIST caps (listsY - 8) by 3px, and the 2px wall seam between it and
+            // the wanted plate's top (listsY - 9) reads as two sheets pinned at
+            // different heights, not one torn sheet.
+            const rows = wallRows(day, day.rules.map((r) => RULES[r].text))
+            {
+                const sy = 30, sw = 238, sh = rows.listsY - 11 - sy
+                ctx.fillStyle = 'rgba(0,0,0,0.30)'
+                ctx.fillRect(7, sy + 2, sw, sh)
+                ctx.fillStyle = '#b6bed2'
+                ctx.fillRect(6, sy, sw, sh)
+                ctx.strokeStyle = '#5a6484'
+                ctx.lineWidth = 1
+                ctx.strokeRect(6.5, sy + 0.5, sw - 1, sh - 1)
+                ctx.fillStyle = '#7c86a4'
+                ctx.fillRect(12, sy + 15, sw - 12, 1)
+                const px = 6 + sw / 2, py = sy + 5
+                ctx.fillStyle = 'rgba(0,0,0,0.35)'
+                ctx.beginPath(); ctx.arc(px + 1, py + 1, 3, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = '#2e3448'
+                ctx.beginPath(); ctx.arc(px, py, 3, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = '#8b96b4'
+                ctx.beginPath(); ctx.arc(px - 0.5, py - 0.5, 2.4, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = '#c6cde0'
+                ctx.fillRect(px - 2, py - 2, 1, 1)
+                ctx.fillStyle = '#1a1e2e'
+                ctx.fillRect(px + 1, py + 1, 1, 1)
+            }
+            text('RULEBOOK TODAY:', WALL.x, 40, WALL.size, '#1e2440'); yy += WALL.labelLine
             for (const r of day.rules) {
                 const t = RULES[r].text
                 const words = t.split(' ')
                 let line = ''
                 for (const w of words) {
-                    if ((line + w).length > WALL.ruleWrap) { text(line, WALL.x + 2, yy, WALL.ruleSize, '#b0b9d6'); yy += WALL.ruleLine; line = '' }
+                    if ((line + w).length > WALL.ruleWrap) { text(line, WALL.x + 2, yy, WALL.ruleSize, '#252c4a'); yy += WALL.ruleLine; line = '' }
                     line += w + ' '
                 }
-                text(line, WALL.x + 2, yy, WALL.ruleSize, '#b0b9d6'); yy += WALL.ruleLine
+                text(line, WALL.x + 2, yy, WALL.ruleSize, '#252c4a'); yy += WALL.ruleLine
                 yy += WALL.ruleGap
             }
-            const rows = wallRows(day, day.rules.map((r) => RULES[r].text))
             // #4756 THE NOTICE PINNED UP — the wanted sheet rides a kraft
             // plate with a drop shadow, a printed header rule and two red
             // enamel pins; everything below (label, rows, mug) prints ON it,
