@@ -428,16 +428,16 @@ export function fruitEatTones(kind) {
 // ---------------------------------------------------------------------------
 // ROUND CLEAR + INTERMISSION BRIEF (#3667 item 1) — when the last pellet and
 // energizer go, the town FREEZES (a maze flash, the arcade's between-screen
-// beat), and after rounds 1 and 2 it screens a wordless comic short first:
-// our Pac runs down Blinky, hops the tripped ghost, and coasts off while the
-// chaser rights himself and gives chase again. Everything is scripted by WORLD
-// ticks — dice-free, so the seed stream rides through untouched and `?seed=N`
-// replays include the brief. The actors are our own drawn glyphs; no original
-// artwork is copied.
+// beat), then screens a wordless comic short: our Pac runs down Blinky, hops
+// the tripped ghost, and coasts off while the chaser rights himself and gives
+// chase again. The arcade ran a story screen after EVERY level, and so do we
+// (#12400: the old r1-r2 cutoff was the gap — the short now rides the whole
+// run). Everything is scripted by WORLD ticks — dice-free, so the seed stream
+// rides through untouched and `?seed=N` replays include the brief. The actors
+// are our own drawn glyphs; no original artwork is copied.
 // ---------------------------------------------------------------------------
 export const CLEAR_FREEZE = 90                 // maze flash before the lift (~1.5 s)
 export const BRIEF_TICKS = 360                 // one intermission short (~6 s)
-const BRIEF_AFTER_ROUND = 2                    // the shorts sit after r1 and r2 only
 
 export function mazeCleared(map) {
     for (let r = 0; r < ROWS; r++) {
@@ -449,7 +449,10 @@ export function mazeCleared(map) {
 }
 
 export function briefForRound(round) {
-    return round <= BRIEF_AFTER_ROUND
+    // Every round earns the short — the arcade's story screen ran after every
+    // level, not just the first two (#12400). The round stays in the signature:
+    // the call site reads it, and a future panel cycle would key off it.
+    return round >= 1
 }
 
 // Scene frame — pure, deterministic, u clamped to 0..1. All coords are

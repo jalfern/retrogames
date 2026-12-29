@@ -71,8 +71,8 @@ other axis; a 180 is instant; turns start up to 4px early).
   `pacmandrive`'s popup leg proves a kill posts one in a real browser.
 - **Round lift & briefs (#3667):** a cleared maze is now LIVE — the tick the
   last pellet/energizer goes (`mazeCleared`, dots AND power) the world enters
-  `freeze` (90t wall flash), then after rounds 1-2 (the arcade's two shorts,
-  `briefForRound`) screens `intermissionFrame(t)`: our Pac runs down Blinky,
+  `freeze` (90t wall flash), then — after EVERY round, like the arcade's story
+  screens (#12400) — `briefForRound` screens `intermissionFrame(t)`: our Pac runs down Blinky,
   arcs over the tripped ghost (hop peaks mid-leap), and coasts ahead while he
   rights himself — scripted by WORLD ticks, dice-free, so the seed stream rides
   through and `?seed=N` replays include the brief. The attract demo rides the

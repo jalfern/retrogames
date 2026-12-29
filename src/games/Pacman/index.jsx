@@ -89,8 +89,9 @@ const PacmanGame = () => {
         // (the speed ladder rides the score). Human start resets to 1; a
         // cleared maze advances it.
         let round = 1
-        // #3667 item 1: round-clear phases — 'freeze' (maze flash) then, after
-        // rounds 1 and 2, 'brief' (the chase short) before the ladder climbs.
+        // #3667 item 1: round-clear phases — 'freeze' (maze flash) then, every
+        // round (#12400 — the arcade's story screen ran after every level),
+        // 'brief' (the chase short) before the ladder climbs.
         let phase = ''
         let phaseT = 0
         // #7832: the capture beat — set on a catch, played out in update()
