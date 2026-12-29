@@ -332,7 +332,7 @@ export function postsFor(st) {
 //   - lateral offset never inside ROAD_HALF + SHOULDER + GROUND_CLEAR, so
 //     nothing ever lands on asphalt or gravel (rallycheck pins the clearance)
 //   - fields: s, side, off, w, h, tone (0=scrub 1=dirt 2=shadow)
-export const GROUND_DS = 26
+export const GROUND_DS = 18
 export const GROUND_CLEAR = 10
 export function groundFor(st) {
     const out = []
@@ -345,7 +345,11 @@ export function groundFor(st) {
     const maxOff = minOff + 190
     for (let s = 0; s < st.L; s += GROUND_DS) {
         for (const side of [-1, 1]) {
-            const n = ghash(s, side) < 0.62 ? 1 : ghash(s + 3, side) < 0.3 ? 2 : 0
+            // #12358 art pass: at DS=26 the visible window held ~9 blotches and
+            // the field read as void (ART.md bar 3). Denser buckets, higher
+            // fill odds — DS=18 stays under the rallycheck bound (st.L/8, with
+            // seed variance) and the clearance law below is untouched.
+            const n = ghash(s, side) < 0.8 ? 1 : ghash(s + 3, side) < 0.5 ? 2 : 0
             for (let k = 0; k < n; k++) {
                 const r1 = ghash(s + k * 7, side * 5 + 1)
                 const r2 = ghash(s + k * 11, side * 5 + 2)
@@ -355,7 +359,7 @@ export function groundFor(st) {
                     side,
                     off: minOff + r2 * (maxOff - minOff),
                     w: 5 + r3 * 11,
-                    h: 2 + r1 * 3.5,
+                    h: 3 + r1 * 4,
                     tone: Math.floor(r2 * 3) % 3,
                 })
             }
