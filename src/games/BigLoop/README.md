@@ -190,6 +190,34 @@ Pad: d-pad + FIRE.
   `bigloopcheck` pins (quiet above threshold, announce on the crossing, one-shot,
   killing blow skips it, ×0.62 cadence) and two mutants that must die.
 
+### Scout round 2 — 2026-12-29, lane b, #12340
+
+Played as a player end to end (attract, desktop run, landscape phone run, loop
+apex and boss via the contract): the ring, the roll, the boss and the sky all
+read; three player-visible gaps are new ground.
+
+- **OPEN (#12340 gap 1)** The cabinet is silent but its blips: BIG LOOP ships
+  twelve sfx voices and **no music bed at all**. Space Harrier's signature is
+  its soundtrack — the bed is what drives the rush — and the shelf's own law is
+  that every title declares its audio: `AudioController` already carries the
+  `MUSIC` bed table, the music bus and the duck/level seams, and a dozen-plus
+  titles wire `startMusic` per phase. Riding three rings at full speed in
+  silence reads as a broken cabinet, not a quiet one. **Top gap — built this
+  session.**
+- **OPEN (#12340 gap 2)** Kills have no visual at all: a foe vanishes on the
+  tick its hp reaches zero — no burst, no flash, no shake; the only feedback is
+  `sfxKill`. `drawSpur` even takes a `flash` parameter that `drawWorld` never
+  passes. ART.md rule 5 (juice: flashes, particles, shake on impact) is unmet
+  on the most frequent impact in the game — every kill. Space Harrier's foes
+  burst into fragments; a hulk dying at full speed here simply stops existing
+  mid-frame.
+- **OPEN (#12340 gap 3)** At a committed strafe the rider leaves the ribbon:
+  the ribbon is drawn on the rail's curve while DART's screen position is rail
+  plus strafe offset, so at the x limit the bike flies over the void beside the
+  track. The look page calls the ribbon "the rail that carries you"; a rider
+  visibly off it reads as having fallen off, when the sim says nothing
+  happened.
+
 ## Harness notes
 
 - `bigloopcheck --mutate` needs a committed tree (mutateguard, #2047/#2049).
