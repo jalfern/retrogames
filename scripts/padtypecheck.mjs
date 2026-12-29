@@ -164,6 +164,15 @@ ok(Object.keys(PAD_TYPE_LABELS).length === PAD_TYPES.length, 'every type has a l
     }
     ok(/type: 'full', supports: \['stick', 'tilt', 'full'\]/.test(blockOf('/ssx')), 'SSX pilots the full pad (TILT offered #3129 audit)')
     ok(/supports: \['stick', 'tilt', 'full'\]/.test(blockOf('/marble-madness')), 'MARBLE MADNESS pilots tilt (#4323 adds FULL)')
+    // #12402 — the declaration that rides the #9537 law: MARBLE MADNESS paints
+    // its own 20px HUD band (race · time · score, #1758 item 3 / ART.md rule 6)
+    // at the canvas top at every width, and the #9520 fill law height-fills the
+    // stage on padBand phones (landscape 844×390: canvas y 18..372) straight up
+    // under the JALFERN.COM mark the Layout pins to the top band — measured 34px
+    // of text-over-text on the HUD band and the sky. The route declares topHud
+    // so the watermark yields there (#7040 law extended by #9537); drop the
+    // declaration and the overlap returns.
+    ok(/topHud: true/.test(blockOf('/marble-madness')), 'MARBLE MADNESS declares topHud — it owns the canvas HUD band, so the footer yields on padBand phones and the landscape stage reads clear (#12402)')
     ok(/supports: \['dpad', 'stick', 'full'\]/.test(blockOf('/pacman')), 'PAC-MAN pilots the switch (#4323 adds FULL)')
     // #3118 rollout grants — supports WITHOUT type: the default stays derived,
     // so an untouched game renders its shipped pad byte-for-byte. R-TYPE's
