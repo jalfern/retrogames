@@ -25,6 +25,12 @@ flea answers anyone foolish enough to fire into empty sky.
   the garden lights itself from within, caps included. The halo wears stepped
   bands with checker-dithered seams (#11123): lamp-light in the frame's pixel
   language, a tight ring so clover neighbours stay separate lamps, not bokeh.
+- **The caps are toadstools, not dots (#12222 gap 2):** the silhouette leads,
+  the halo no longer does. A lip overhangs the cap body a pixel a side — a lit
+  top row over a dark underside row — one shade step falls where the lip
+  shadows the stem, and the stem flares at its base into the garden, so a cap
+  plants in the field instead of floating over it. The halo keeps its law: the
+  garden lights itself from within; the shape leads it.
 - **The chain reads as a body, not a bar (#11138):** every segment carries a
   light-from-above ladder at 1x — a lite crest on the dome, a checker-dithered
   seam into the mid body, a dark under-shadow band at the floor — and the leg
