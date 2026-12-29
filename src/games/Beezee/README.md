@@ -210,12 +210,20 @@ called it too harsh for a new player (#6951 item 2, answered 2026-12-14).
   `end.nectar` (undefined), rendering "148 pts ·  banked" with the number
   missing (screenshot-proven in the scout run). The headline now carries the
   count; `beeplay` pins the exact string.
-- **The phone pad's A face reads FIRE — the bee's own verb is THRUST** —
-  open (#12060): the registry `pad` entry carries no `aLabel`, so
-  faceLayout's default FIRE paints on the A button (measured at 390×844 with
-  trusted touch). Same family as #11970 (PICK RUSH: GRAB) and #11974 (TIDY
-  BOT: USE).
-- **The ledger lists nectar and score but no pollen column** — open: #81's
-  original asked for "a leader board for nectar and pollen"; pollen only
-  rides inside the score, so a run that banked pollen reads the same as one
-  that did not. Minor; the row keeps garden + nectar + pts.
+- ~~The phone pad's A face reads FIRE — the bee's own verb is THRUST~~ —
+  **CLOSED (#12060):** the registry `pad` entry carries `aLabel: 'THRUST'`
+  and the A face wears the #11428 wing glyph (PR #12084 → `caac9b1`, prod
+  bundle verified; beecheck FACE-VERB + vpadcheck pin it). The bullet rode
+  stale until the #12306 hygiene pass — a strikethrough/CLOSED marker is the
+  only thing the gap parser honours, so an unmarked shipped bullet keeps
+  answering as open work.
+- ~~The ledger lists nectar and score but no pollen column~~ — **CLOSED
+  (#12306):** #81's "a leader board for nectar and pollen". The sim counts
+  what the hive banks (`pollenDelivered` beside `delivered` — the score
+  formula untouched), `finishRun` stores it per run, and the over card's
+  headline ("148 pts · 4🌼 · 4✿ banked") and the ledger row both carry the
+  ✿ column, the HUD's own glyph. Rows recorded before the column claim no
+  pollen — honesty about history. `beecheck` pins the count (spilled ≠
+  banked; a second load ADDS), `beeplay` pins the render (new row ✿,
+  seeded old-format row none); breaking the counter line took the beecheck
+  pins red (165/167).
