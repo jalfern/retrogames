@@ -2539,7 +2539,7 @@ const TidalRushGame = () => {
                 // height and change nothing.
                 : Math.max(
                     Math.min(Math.max(waveY + 2.6, p.y + 2.4), p.y + 3.1) - Math.min(0.35, Math.max(0, p.slope || 0) * 1.2),
-                    worstSea + 2.4,
+                    worstSea + 3.2,
                 )
             if (!camInit) { camPos.set(tx, ty, tz); camInit = true }
             camTy = ty // #12432: the probe reads the target, not the eased eye
@@ -2587,7 +2587,7 @@ const TidalRushGame = () => {
                 }
                 const ty2 = Math.max(
                     Math.min(Math.max(waveY2 + 2.6, q.y + 2.4), q.y + 3.1) - Math.min(0.35, Math.max(0, q.slope || 0) * 1.2),
-                    worstSea2 + 2.4,
+                    worstSea2 + 3.2,
                 )
                 if (!camInit2) { camPos2.set(cx2, ty2, cz2); camInit2 = true }
                 const k2 = 1 - Math.exp(-4.2 * camDt)

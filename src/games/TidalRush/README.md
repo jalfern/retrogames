@@ -5856,7 +5856,7 @@ portrait and landscape reseats, the over card).
   worst water along the eye→hull span (a crest hugging the hull hides the
   hull just as dead as one at mid-span — tidalcamcheck found both). The
   law: the eye's water contribution capped relative to the hull, and the
-  eye lifted over the worst water station along the span (+2.4), both
+  eye lifted over the worst water station along the span (+3.2), both
   chase eyes; attract's high-sky composition untouched. Pinned by
   `tidalcamcheck`'s sight ray (the game's own sea ray-marched from the eye
   to the hull top, clearance ≥ 0 at cruise over a seeded race, the beat
