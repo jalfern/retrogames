@@ -214,6 +214,16 @@ r.check('nectar was banked at the hive', banked > 0, `banked=${banked}`)
     r.check('HUD score matches the sim ledger', +domScore === s.score, `dom=${domScore} sim=${s.score}`)
 }
 
+// #12306: seed one OLD-format ledger row (no pollen field — what a pre-column
+// browser carries in localStorage) so the honest-history guard renders beside
+// the new column: the old row claims no ✿, the run's row does. Fixture, not
+// gameplay — the bee still flies every metre on real keys.
+await page.evaluate(() => {
+    const b = JSON.parse(localStorage.getItem('beezee.board') || '[]')
+    b.push({ score: 999, nectar: 7, garden: 'OLD MEADOW', date: '20-01-01' })
+    localStorage.setItem('beezee.board', JSON.stringify(b))
+})
+
 // ---------------- dying: bait the gecko ----------------
 r.info('baiting the gecko', 'hovering slow under a predator is how bees learn; deterministic toll')
 for (let i = 0; i < 200; i++) {
@@ -242,8 +252,21 @@ for (let i = 0; i < 200; i++) {
     // The headline must carry the banked count, and it must name the meadow
     // the NEXT flight flies (the progression the player path never reached).
     const card = await page.evaluate(() => document.body.innerText)
-    r.check('the over card headline carries the banked count', card.includes(`${fin.score} pts · ${fin.delivered}🌼`), `want "${fin.score} pts · ${fin.delivered}🌼"`)
+    r.check('the over card headline carries the banked count', card.includes(`${fin.score} pts · ${fin.delivered}🌼 · ${fin.pollenDelivered}✿`), `want "${fin.score} pts · ${fin.delivered}🌼 · ${fin.pollenDelivered}✿"`)
     r.check('the over card names the next flight meadow', card.includes('NEXT FLIGHT: SUNNHY MEADOW'), 'no NEXT FLIGHT line')
+    // #12306: the ledger row carries the run's banked pollen — #81's board asked
+    // for nectar AND pollen; before this a run that banked pollen read the same
+    // as one that did not. Data half: the stored row. Render half: the box text.
+    const row = fin.board.find(x => x.garden === fin.garden && x.score === fin.score)
+    r.check('the ledger stored the run\u2019s banked pollen', row && row.pollen === fin.pollenDelivered,
+        `row=${JSON.stringify(row)} want pollen=${fin.pollenDelivered}`)
+    const ledger = await page.evaluate(() => {
+        const h = [...document.querySelectorAll('div')].find(d => d.children.length === 0 && d.textContent === 'NECTAR LEDGER')
+        return h && h.parentElement ? h.parentElement.innerText.replace(/\s+/g, ' ') : ''
+    })
+    r.check('the ledger renders ✿ on the new row and none on the old-format row',
+        ledger.includes('OLD MEADOW 7🌼 999') && ledger.includes(`${fin.pollenDelivered}✿`),
+        `ledger="${ledger.slice(0, 160)}"`)
 }
 
 // ---------------- restart ----------------
