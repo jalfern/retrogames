@@ -930,7 +930,7 @@ console.log('round clear, intermission briefs, fruit cues & stage tell (#3667)')
 
     // the arcade plays the two comic shorts after rounds 1 and 2 — only those
     ok(briefForRound(1) && briefForRound(2), 'rounds 1 and 2 earn the intermission brief')
-    ok(!briefForRound(3) && !briefForRound(14), 'round 3+ lifts without a brief')
+    ok(briefForRound(3) && briefForRound(14), 'every round earns the short — the arcade ran a story screen after every level (#12400)')
 
     // scene machine — deterministic, monotone, clamped
     const f0 = intermissionFrame(0)
@@ -974,7 +974,7 @@ console.log('round clear, intermission briefs, fruit cues & stage tell (#3667)')
     // component wiring: the live loop runs the phase machine and the cues
     const src2 = readFileSync('src/games/Pacman/index.jsx', 'utf8')
     ok(/if \(mazeCleared\(map\)\) \{/.test(src2), 'the live loop notices a clear the tick it happens')
-    ok(/phase = 'freeze'/.test(src2) && /briefForRound\(round\)/.test(src2), 'a clear lifts through freeze, and rounds 1-2 route to the brief')
+    ok(/phase = 'freeze'/.test(src2) && /briefForRound\(round\)/.test(src2), 'a clear lifts through freeze, and every round routes to the brief (#12400)')
     ok(/phase === 'brief' && phaseT >= BRIEF_TICKS/.test(src2) && /intermissionFrame\(phaseT\)/.test(src2),
         'the brief runs on world ticks and paints the scripted frame')
     ok(/if \(phase\) \{[\s\S]{0,700}?return\s*\n\s*\}/.test(src2), 'the world does not step while a phase runs')
@@ -1437,9 +1437,9 @@ if (process.argv.includes('--mutate')) {
         ['#3667: maze clear ignores energizers', 'src/games/Pacman/move.js',
             `if (map[r][c] === 2 || map[r][c] === 3) return false`,
             `if (map[r][c] === 2) return false`],
-        ['#3667: the brief plays after every round', 'src/games/Pacman/move.js',
-            `return round <= BRIEF_AFTER_ROUND`,
-            `return true`],
+        ['#12400: the shorts stop after round 2 again', 'src/games/Pacman/move.js',
+            `return round >= 1`,
+            `return round <= 2`],
         ['#3667: the hop is flattened — Pac never clears Blinky', 'src/games/Pacman/move.js',
             `if (u >= 0.5 && u < 0.68) hop = Math.sin(((u - 0.5) / 0.18) * Math.PI)`,
             `if (u >= 0.5 && u < 0.68) hop = 0`],
