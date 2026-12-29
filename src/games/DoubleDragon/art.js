@@ -1732,6 +1732,9 @@ export const castPx = (wx) => (castOn ? castAt(wx, castTick, castCam) : 0) // ex
 
 // ------------------------------------------------------------- the fighters ---
 const SKIN = '#d8a06a', SKIN_D = '#b57d46'
+// #12268 gap 5: the house hair family (the whip woman's own dark) — one hair
+// language for the file, so the brothers' head reads as head-under-band.
+const HAIR = '#2a1c14'
 // #8511: pose timings only — the prop/bat tables live on the sim's SIMCFG;
 // a pose-local read of them once blanked the whole paint mid-carry.
 const CFG = { punchOn: 4, kickOn: 6 }
@@ -1739,9 +1742,12 @@ const PAL = {
     // #10154 (scout round 13): the brothers wear the cabinet's own colors —
     // the 1987 arcade has Billy (P1) in blue and Jimmy (P2) in red; the board
     // had them swapped, and every seat ink below follows the band.
-    billy: { head: '#e8e8ec', body: '#dcdce4', trim: '#2f5fd0', legs: '#4d5a7d', shoes: '#5a3a24', band: '#2f5fd0' },
+    // #12268 gap 5: the face carries the house SKIN, not a second white — the
+    // old '#e8e8ec' head was the same family as the white tank, so at 1x the
+    // silhouette top was white-on-white and the seat band carried everything.
+    billy: { head: SKIN, body: '#dcdce4', trim: '#2f5fd0', legs: '#4d5a7d', shoes: '#5a3a24', band: '#2f5fd0' },
     // Jimmy (S4 red seat): same skin, red everything else — 1987 arcade palette
-    jimmy: { head: '#e8e8ec', body: '#dcdce4', trim: '#c8302f', legs: '#4d5a7d', shoes: '#5a3a24', band: '#c8302f' },
+    jimmy: { head: SKIN, body: '#dcdce4', trim: '#c8302f', legs: '#4d5a7d', shoes: '#5a3a24', band: '#c8302f' },
     williams: { head: '#d8d8dc', body: '#2f8f74', trim: '#1d6b52', legs: '#3a3f52', shoes: '#22262f', band: '#2f8f74', bulk: 1 },
     amon: { head: '#8a5a34', body: '#8a5a34', trim: '#5f3d22', legs: '#2c2f3c', shoes: '#1c1e26', band: null },
     abobo: { head: '#6a4a2c', body: '#2e3138', trim: '#1c1e24', legs: '#17191f', shoes: '#0e0f13', band: null },
@@ -1965,6 +1971,11 @@ function fighter(ctx, sx, sy, face, pose, t, pal, s = 1, lean = 0) {
     ctx.fillStyle = shade(pal.head, -42)
     ctx.fillRect(headX, headY + u(8) - 2, headW, 2)
     if (pal === PAL.billy || pal === PAL.jimmy) { R(-4 + hx, -30 + bob, 8, 2, pal.band); R(-7 + hx, -29 + bob, 3, 2, pal.band) } // headband + tail (both dragons)
+    // #12268 gap 5: hair under the band — a fringe row and the back of the head
+    // in the house hair family, so the head reads as a head under the band and
+    // the skin face steps off the white tank at 1x. Draw-only paint; the
+    // ddragoncheck head witness tracks the face hex, the strut rule is untouched.
+    if (pal === PAL.billy || pal === PAL.jimmy) { R(-4 + hx, -28 + bob, 8, 1, HAIR); R(-4 + hx, -27 + bob, 2, 4, HAIR) }
     if (pal === PAL.williams) { R(-5 + hx, -31 + bob, 10, 3, pal.band); R(2 + hx, -30 + bob, 4, 2, '#1d6b52') } // cap + brim
     if (pal === PAL.duel) {
         R(-5 + hx, -31 + bob, 10, 3, pal.band); R(2 + hx, -30 + bob, 5, 2, '#174a38')   // cap + longer brim

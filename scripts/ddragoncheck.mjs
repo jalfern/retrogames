@@ -6908,7 +6908,7 @@ const defuseConsent = async (page) => {
         proto.fillRect = function (x, y, w, h) {
             const cs = String(this.fillStyle)
             if (cs === '#ffffff' && y >= 19 && y + h <= 26 && x >= 254 && x + w <= 266) window.__tagWhite++
-            if (cs === '#e8e8ec' && w === 8 && h === 8 && y > 40 && window.__seatX !== undefined && x >= window.__seatX - 14 && x <= window.__seatX + 2) window.__headMin = Math.min(window.__headMin, x)
+            if (cs === '#d8a06a' && w === 8 && h === 8 && y > 40 && window.__seatX !== undefined && x >= window.__seatX - 14 && x <= window.__seatX + 2) window.__headMin = Math.min(window.__headMin, x)
             return ofill.apply(this, arguments)
         }
         const oscale = proto.scale
