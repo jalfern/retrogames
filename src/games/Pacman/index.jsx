@@ -932,6 +932,20 @@ const PacmanGame = () => {
             ctx.fillStyle = '#04061c'
             ctx.fillRect(0, 0, w, h)
             const f = intermissionFrame(phaseT, intermissionVariant(round))
+            // #12434 gap 1 (scout read, gpu3090): the road was a strip floating
+            // in a void — the sky above and the ground below the road line were
+            // the same flat navy, so the actors read as marionettes on a ribbon.
+            // Seat the scene in the #6000 language: a faint cool phosphor-family
+            // horizon glow rises to the road (drawn before the night sky so the
+            // stars stay crisp), and below the road lip the ground falls a tone
+            // darker under a curb edge. Draw-side only — the frame data
+            // (intermissionFrame) and its pins are untouched.
+            const glowTop = h * 0.54 - 140
+            const glow = ctx.createLinearGradient(0, glowTop, 0, h * 0.54 - 30)
+            glow.addColorStop(0, 'rgba(33,33,255,0)')
+            glow.addColorStop(1, 'rgba(33,33,255,0.10)')
+            ctx.fillStyle = glow
+            ctx.fillRect(0, glowTop, w, h * 0.54 - 30 - glowTop)
             if (f.night) { // #12429 panel 1: a night run — fixed sky, no dice
                 ctx.fillStyle = '#cdd6ff'
                 for (const [sx, sy] of [[0.12, 0.10], [0.30, 0.17], [0.52, 0.08], [0.70, 0.15], [0.90, 0.10]]) {
@@ -952,6 +966,12 @@ const PacmanGame = () => {
             ctx.fillRect(0, roadY - 30, w, 60)
             ctx.fillStyle = '#42527a'
             for (let dx = 8; dx < w; dx += 36) ctx.fillRect(dx, roadY + 26, 18, 2)
+            // the ground below the lip: a tone darker than the sky, curb-lit so
+            // the road rests on a surface (the void read is gone at both scales)
+            ctx.fillStyle = '#020409'
+            ctx.fillRect(0, roadY + 30, w, h - roadY - 30)
+            ctx.fillStyle = 'rgba(66,82,122,0.45)'
+            ctx.fillRect(0, roadY + 30, w, 2)
             if (f.pellet) { // #12429 panel 2: the energizer waits mid-road, pulsing
                 const px = w * 0.5
                 const py = roadY - 10
