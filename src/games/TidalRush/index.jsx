@@ -580,6 +580,10 @@ const TidalRushGame = () => {
         }
 
         const camPos = new THREE.Vector3(0, 6, -20)
+        // #12432: the framed eye TARGET of the last render frame (pre-ease) —
+        // render-only state the DEV hullNdc probe reads so the framing law's
+        // pin measures the law, not the ease lag chasing it.
+        let camTy = 0
         // #9279 couch two-player — the second eye's own eased position.
         const camPos2 = new THREE.Vector3(0, 6, -20)
         let camInit2 = false
@@ -2496,6 +2500,23 @@ const TidalRushGame = () => {
             const behind = 9.2 - Math.min(2, p.speed * 0.06)
             const cx = p.x - fx * behind, cz = p.z - fz * behind
             const waveY = mixHeight(cx, cz, t, gs.seaCur, gs.seaTarget, frontW(cx, cz, gs.front))
+            // #12432: the water at the MIDPOINT of the eye→hull span — the
+            // crest that hides the hull lives between the eye and the hull,
+            // not at the eye's own station. The framing law below keeps the
+            // eye over it so the swell's back face never eats the read
+            // surface (scout r31 beats at 65-72 km/h: water wall, no hull).
+            const midX = (cx + p.x) * 0.5, midZ = (cz + p.z) * 0.5
+            const waveMid = mixHeight(midX, midZ, t, gs.seaCur, gs.seaTarget, frontW(midX, midZ, gs.front))
+            // #12432: the worst water along the eye→hull span, not just mid —
+            // a crest hugging the hull hides the hull just as dead as one at
+            // mid-span (tidalcamcheck found both). The eye is lifted over the
+            // worst station so the sight ray to the hull top clears the sea.
+            let worstSea = waveMid
+            for (const f of [0.3, 0.45, 0.6, 0.75, 0.9]) {
+                const sx = cx + (p.x - cx) * f, sz = cz + (p.z - cz) * f
+                const w = mixHeight(sx, sz, t, gs.seaCur, gs.seaTarget, frontW(sx, sz, gs.front))
+                if (w > worstSea) worstSea = w
+            }
             const tx = cx
             const tz = cz
             const ty = attractMode
@@ -2508,8 +2529,20 @@ const TidalRushGame = () => {
                 // the issue with the diagnostic.
                 // #6301 item 2: on a climb the eye dips (bounded, one-sided) so
                 // the nose-up pitch reads as the hull grinding up the face.
-                : Math.max(waveY + 2.6, p.y + 2.4) - Math.min(0.35, Math.max(0, p.slope || 0) * 1.2)
+                // #12432: two laws over the composed height — the eye's water
+                // contribution is CAPPED relative to the hull (un-capped
+                // waveY+2.6 rode a crest at the eye's station while the hull
+                // sat in the trough beyond), and the eye is LIFTED over the
+                // mid-span crest (waveMid + EYE_OVER_MID) so the intervening
+                // swell's back face never hides the hull from the whole read
+                // surface. Flat water: both terms sit under the composed
+                // height and change nothing.
+                : Math.max(
+                    Math.min(Math.max(waveY + 2.6, p.y + 2.4), p.y + 3.1) - Math.min(0.35, Math.max(0, p.slope || 0) * 1.2),
+                    worstSea + 3.2,
+                )
             if (!camInit) { camPos.set(tx, ty, tz); camInit = true }
+            camTy = ty // #12432: the probe reads the target, not the eased eye
             // Ease in SIM time — the ticks this frame ran (frameTicks × DT), not
             // one DT per render frame. Identical feel at 60 fps (k ≈ 0.067); a
             // slow phone now converges at the same sim rate instead of lagging
@@ -2544,7 +2577,18 @@ const TidalRushGame = () => {
                 const behind2 = 9.2 - Math.min(2, q.speed * 0.06)
                 const cx2 = q.x - fx2 * behind2, cz2 = q.z - fz2 * behind2
                 const waveY2 = mixHeight(cx2, cz2, t, gs.seaCur, gs.seaTarget, frontW(cx2, cz2, gs.front))
-                const ty2 = Math.max(waveY2 + 2.6, q.y + 2.4) - Math.min(0.35, Math.max(0, q.slope || 0) * 1.2)
+                // #12432: the same worst-of-span lift as the first eye — the
+                // couch camera rides the same law over the same swells.
+                let worstSea2 = waveY2
+                for (const f of [0.3, 0.45, 0.6, 0.75, 0.9]) {
+                    const sx2 = cx2 + (q.x - cx2) * f, sz2 = cz2 + (q.z - cz2) * f
+                    const w2 = mixHeight(sx2, sz2, t, gs.seaCur, gs.seaTarget, frontW(sx2, sz2, gs.front))
+                    if (w2 > worstSea2) worstSea2 = w2
+                }
+                const ty2 = Math.max(
+                    Math.min(Math.max(waveY2 + 2.6, q.y + 2.4), q.y + 3.1) - Math.min(0.35, Math.max(0, q.slope || 0) * 1.2),
+                    worstSea2 + 3.2,
+                )
                 if (!camInit2) { camPos2.set(cx2, ty2, cz2); camInit2 = true }
                 const k2 = 1 - Math.exp(-4.2 * camDt)
                 camPos2.x += (cx2 - camPos2.x) * k2
@@ -3723,6 +3767,50 @@ const TidalRushGame = () => {
                 // question needs rival distances over a lap; same family as
                 // place()/contact() (no hash surface touched).
                 fleet: () => gs.crafts.map((c, i) => ({ i, x: c.x, z: c.z, speed: c.speed, rank: rankAt(gs, c.id) })),
+                // #12432 scout r31: DEV-only framing read — the hero hull's
+                // screen position under the LIVE chase cam (ndc, y up), plus
+                // the eye/hull height delta that drives it. The camera-framing
+                // law's pins measure this instead of guessing from pixels;
+                // same probe family as fleet()/place() (read-only, no hash
+                // surface touched).
+                hullNdc: () => {
+                    const c = gs.crafts[mySeat()]
+                    const v = new THREE.Vector3(c.x, c.y + 0.75, c.z)
+                    v.project(camera)
+                    const fx = Math.sin(c.heading), fz = Math.cos(c.heading)
+                    const behind = 9.2 - Math.min(2, c.speed * 0.06)
+                    const ex = c.x - fx * behind, ez = c.z - fz * behind
+                    const midX = (ex + c.x) * 0.5, midZ = (ez + c.z) * 0.5
+                    return {
+                        x: v.x, y: v.y, z: v.z, hullY: c.y, speed: c.speed, eyeY: camPos.y, camY: camera.position.y,
+                        waveEye: mixHeight(ex, ez, gs.t, gs.seaCur, gs.seaTarget, frontW(ex, ez, gs.front)),
+                        waveMid: mixHeight(midX, midZ, gs.t, gs.seaCur, gs.seaTarget, frontW(midX, midZ, gs.front)),
+                        camTy,
+                    }
+                },
+                // #12432: DEV-only sight ray — the worst clearance (m) between
+                // the straight line eye→hull-top and the analytic sea the
+                // hull rides, ray-marched over 23 interior points with the
+                // game's own mixHeight. worst < 0 means a water face stands
+                // between the eye and the hull: the hull is hidden. The
+                // framing law's pin measures THIS, not a proxy (#12432: the
+                // scout's beats read as a water wall, and no height threshold
+                // on the span waters predicted them).
+                sight: () => {
+                    const c = gs.crafts[mySeat()]
+                    const eye = camera.position
+                    const tgtY = c.y + 1.2
+                    let worst = Infinity
+                    for (let i = 1; i < 24; i++) {
+                        const f = i / 24
+                        const x = eye.x + (c.x - eye.x) * f
+                        const z = eye.z + (c.z - eye.z) * f
+                        const y = eye.y + (tgtY - eye.y) * f
+                        const d = y - mixHeight(x, z, gs.t, gs.seaCur, gs.seaTarget, frontW(x, z, gs.front))
+                        if (d < worst) worst = d
+                    }
+                    return { worst, speed: c.speed, tick: gs.tick, hullY: c.y, waveEye: mixHeight(eye.x, eye.z, gs.t, gs.seaCur, gs.seaTarget, frontW(eye.x, eye.z, gs.front)) }
+                },
                 // #6907 item 3: DEV-only contact-economy read — the per-pair
                 // episode ledger (gs.bumpEp, key i*16+j; hero-rival pair = 1)
                 // and the recorded bump/bumpLaw voices (rolling buffer + total).

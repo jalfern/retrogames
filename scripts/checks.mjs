@@ -608,6 +608,10 @@ export const MANUAL_CHECKS = [
   // button + ESC/`, pause sheet CONTINUE / QUIT TO BAY; browser-driven,
   // needs the dev server); advisory from the lane: npm run tidalbaycheck.
   "scripts/tidalbaycheck.mjs",
+  // #12432: TIDAL RUSH — the chase-cam framing law (sight ray eye→hull-top
+  // clears the sea at cruise; browser-driven, needs the dev server);
+  // advisory from the lane: npm run tidalcamcheck.
+  "scripts/tidalcamcheck.mjs",
   // #9346: TIDAL RUSH — the couch-split seam audit (centre band + countdown
   // ride the left eye in the split; browser-driven, needs the dev server);
   // advisory from the lane: npm run tidalcouchcheck.

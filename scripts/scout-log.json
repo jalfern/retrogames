@@ -102,9 +102,9 @@
     ]
   },
   "TidalRush": {
-    "last": "2026-12-29T11:40:00Z",
+    "last": "2026-12-29T18:50:00Z",
     "found": 2,
-    "note": "scout (SCOUT TIDAL RUSH round 30, #12374, slot c): played as a player - desktop 1280x720 real keys (attract menu walk through all four modes and both bays, full 3-lap SUNNY race to the over card - BAY CHAMPION 1:15.9/7653 - pause sheet, a STORM BAY race) plus the tidaldrive sweep (DRIVE GREEN: boot, menu verbs, TT books and DNF, the series legs) and phone 390x844 trusted touch (tap-to-start, pad faces, portrait+landscape reseats, over card); zero pageerrors on every leg. Found 2, built 1: the rival hull riding the chase cam jammed the frame - a hull passing THROUGH the camera (pack scrums at cruise, the settle at the line) drew as a giant sliced mass filling 15-20% of the frame, because #6790's cull fades hulls only when in front of the eye AND low in the frame and a hull behind the camera plane fails the clip-volume test (project()'s z leaves [-1,1]) so it stayed solid; the behind plane (camera-space z via the cull's own one-frame-lagged matrixWorldInverse) now feeds the same 4.5-7 m damping cull - the hold leg reads the rig visible:false/opacity 0.01 with a clean frame and disabling the test by hand brings the mass back (fail-once). OPEN for round 31: at cruise over a crest the chase cam frames the hero's own hull out of the bottom of the frame (one captured frame: two wake lines, no hull, no spray). Ruled out: the GO banner at 11 s world time (real-time fade vs autoDrive fast-forward artifact), the unidentified over-card backdrop furniture (no name, no filing), the mid-distance rival's wake sheet at the frame edge (composed chase view).",
+    "note": "scout (SCOUT TIDAL RUSH round 31, #12432, slot e): played as a player - desktop 1280x720 (complete attract over a live auto-driving demo, real-keys start+throttle leg, autoDrive cruise frames at 55-64 km/h through lap 2), phone 390x844 trusted touch (tap-to-start, pad faces, portrait + 844x390 landscape reseat) and a STORM BAY squall run at rain=1; zero pageerrors on every leg. Confirmed round 30 OPEN bullet and widened the regime - one of four cruise frames showed no hull and no spray anywhere on the read surface, two framed the hull as a speck behind a water wall, while 13 km/h framed it large - BUILT same session: chase-cam framing law (eye water contribution capped vs the hull + eye lifted over the worst water station along the eye-to-hull span, both chase eyes, attract composition untouched), pinned by tidalcamcheck sight ray (the game sea ray-marched eye to hull top, clearance >= 0 at cruise, beat regime non-vacuous); fail-once: original eye law by hand red at worst -0.00 t1218. Two new bullets filed in the FIRST Honest gaps section for the picker (wake ribbon flat paper-sheet up close; crack through the headland domes). Ruled out: GO-banner artifact (round 30), seeded lightning absence, spray dash (the #7470 column law), phone pad/HUD/landscape, attract menu.",
     "issues": [
       "#9831",
       "#9868",
@@ -135,7 +135,8 @@
       "#11774",
       "#11826",
       "#12276",
-      "#12374"
+      "#12374",
+      "#12432"
     ]
   },
   "DoubleDragon": {

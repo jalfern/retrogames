@@ -3583,6 +3583,17 @@ TIME TRIAL boot; five headless pages, zero page errors). Player-visible only.
    BRAKE/BOOST/SPIN sit as solid discs — a first-time thumb hunts for where
    steering lives. The chip names it and the wire is proven (#6777), but the
    zone itself never asks to be found. Readability, not mechanics.
+3. **The wake ribbon reads as a flat paper sheet up close.** At the start —
+   and whenever the hull rides near the camera — the wake's triangle strip
+   draws as a hard-edged flat white wedge with straight geometric edges
+   (scout r31 phone leg, 390×844 at GO): a paper sheet laid on the surface,
+   not churned water; the ribbon's per-pixel foam grain (#6168 rung 10) does
+   not read at that range. Scale the grain with proximity or break the edge
+   in a later pass. Readability, not mechanics.
+4. **A crack runs through the headland domes.** The seeded ridged relief
+   leaves a V-notch seam at the crown of some ring domes — visible at
+   1280×720 in cruise frames, and the bay's landmarks read cracked (scout
+   r31). Smooth the crown seam in a later pass. Readability, not mechanics.
 
 ## Honest gaps
 
@@ -5831,17 +5842,27 @@ portrait and landscape reseats, the over card).
   the behind test by hand brings the mass back in the same leg (fail-once,
   the mass at the frame edge); `tidalcheck` and the build stay green;
   `tidaldrive`'s sweep green.
-- **OPEN — at speed over a crest the chase cam frames the hero's OWN hull
-  out of the bottom of the frame.** At cruise (52-53 km/h) over a swell the
-  eye rides the crest's `waveY + 2.6` while the hull sits in the trough
-  below it: for a beat the hull leaves the bottom of the frame and the
-  player steers by wake lines alone — one captured frame of the scout race
-  (0:24.5, P2/3) shows two wake lines running off the frame edge with no
-  hull and no spray anywhere on the read surface. WR64 keeps the ski in
-  frame through the same water. The fix is a camera-framing law (clamp the
-  eye's crest contribution, or bias the lookAt so the hull's ndcY stays
-  above the edge) — round 31's; not built this session, the jam mass was
-  the player's first notice.
+- **SHIPPED (#12432, slot e round 31) — at speed over a crest the chase cam
+  framed the hero's OWN hull out of the read surface.** At cruise (52-53
+  km/h) over a swell the eye rode the crest's `waveY + 2.6` while the hull
+  sat in the trough below it: for a beat the hull left the read surface and
+  the player steered by wake lines alone. Round 31 re-confirmed it and
+  widened the regime — of four cruise frames at 55-64 km/h, ONE showed no
+  hull and no spray anywhere (water wall, wake streak at the frame edge)
+  and TWO framed the hull as a small speck high in the frame with the back
+  of a swell eating the bottom 40-50%; at 13 km/h the same camera framed
+  the hull large and readable, so the failure is the cruise-over-swell
+  regime. The pixels named the occluder: not the eye's station but the
+  worst water along the eye→hull span (a crest hugging the hull hides the
+  hull just as dead as one at mid-span — tidalcamcheck found both). The
+  law: the eye's water contribution capped relative to the hull, and the
+  eye lifted over the worst water station along the span (+3.2), both
+  chase eyes; attract's high-sky composition untouched. Pinned by
+  `tidalcamcheck`'s sight ray (the game's own sea ray-marched from the eye
+  to the hull top, clearance ≥ 0 at cruise over a seeded race, the beat
+  regime asserted non-vacuous); fail-once: the original eye law by hand
+  turns the leg red (worst -0.00 at t1218). Before/after: the water-wall
+  beat frames the hull centre-frame with wake and spray.
 
 Ruled out this round so round 31 does not re-hunt them:
 
@@ -5861,3 +5882,39 @@ Ruled out this round so round 31 does not re-hunt them:
 
 The jam mass was the whole build; the hull-out-of-frame beat is the list's
 one OPEN bullet for round 31.
+
+## Honest gaps — scout round 31, slot e (#12432, 2026-12-29)
+
+Played as a player, every leg with zero pageerrors: desktop 1280x720 (the
+attract menu complete over a live auto-driving demo; a real-keys start and
+throttle leg; autoDrive cruise frames at 55-64 km/h through lap 2; the
+over-card shape), phone 390x844 trusted touch (tap-to-start, the pad's
+stick + BRAKE/BOOST/HOP faces, portrait and the 844x390 landscape reseat),
+and a STORM BAY squall run at rain=1.
+
+- **SHIPPED (#12432) — the chase cam lost the hull at cruise.** Round 30's
+  OPEN bullet, re-confirmed and widened: one of four cruise frames showed
+  no hull and no spray anywhere on the read surface, two more framed the
+  hull as a speck high in the frame behind a water wall; at 13 km/h the
+  same camera framed it large. The fix is the camera-framing law in the
+  chase-cam block (eye water contribution capped vs the hull + the eye
+  lifted over the worst water station along the eye→hull span, both chase
+  eyes), pinned by `npm run tidalcamcheck`'s sight ray with a fail-once.
+  The two new player-visible bullets this round ride in the FIRST Honest
+  gaps section above (the picker reads that section — the round-14
+  housekeeping note names the boundary), so they stay kickable:
+  the wake ribbon's flat paper-sheet read up close, and the crack through
+  the headland domes.
+
+Ruled out this round so round 32 does not re-hunt them:
+
+- The GO banner / unlit countdown dots at 11 s of world time — round 30's
+  harness artifact (real-time fade vs autoDrive fast-forward), not a game
+  fault.
+- Storm lightning: seeded, and none inside this round's capture window —
+  absence of one flash is not a gap.
+- The spray droplets' white-dash read at distance: the #7470 droplet
+  column law shipping as written; the dash IS the column.
+- The phone pad, HUD and the landscape reseat: clean at 390x844 and
+  844x390; the stick zone, faces and toasts all read.
+- The attract menu and its bay/mode/rider chips: complete and live.

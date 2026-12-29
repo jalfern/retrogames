@@ -62,6 +62,7 @@
     "koicheck": "node scripts/koicheck.mjs",
     "tidalcheck": "node scripts/tidalcheck.mjs",
     "tidalbaycheck": "node scripts/tidalbaycheck.mjs",
+    "tidalcamcheck": "node scripts/tidalcamcheck.mjs",
     "tidalcouchcheck": "node scripts/tidalcouchcheck.mjs",
     "tidalcapture": "node scripts/tidalcapture.mjs",
     "tidalcuecheck": "node scripts/tidalcuecheck.mjs",
