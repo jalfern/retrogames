@@ -230,7 +230,7 @@ false` turns the split and small gates red; restored green at 149/0.
 ## Verify
 ```
 npm run asteroidscheck            # determinism + 1979 law + wiring + driver sweep + seat/saucer/hyper/look/panic/learning/kiting/ram rules (163 gates)
-npm run asteroidscheck -- --mutant  # 34 mutants (6 b16 + 7 b26 driver + 6 saucer/heartbeat + 5 hyperspace + 3 look polish + 2 panic reserve + 2 learning curve + 2 kiting dance + 1 ram law), all must die
+npm run asteroidscheck -- --mutant  # 40 mutants (8 core/wiring + 7 b26 driver + 6 saucer/heartbeat + 5 hyperspace + 3 look polish + 2 panic reserve + 2 learning curve + 4 kiting/bounty + 3 saucer-tell), all must die — recounted from the MUTANTS array (#12331; the line had gone stale at 32 while #9496/#3568 landed)
 ASTEROID_SWEEP=fast npm run asteroidscheck  # 12-seed × 60 s sweep (what the mutant children run)
 npm run watchcheck -- --only asteroids      # live seat: seat/blips/takeover/re-seat
 npm run lint:asteroids
