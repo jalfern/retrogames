@@ -185,7 +185,7 @@ const StomptownGame = () => {
                     case 'hit': if (audible) sfx.hit(); burst(gs ? gs.player.x : W / 2, gs ? gs.player.y - 70 : H / 2, 10, '#ff5470', 0.8); shake = Math.max(shake, 8); break
                     case 'kill': if (audible) sfx.hit(); burst(e.x, GROUND - 30, 8, '#d9b27a', 0.6); break
                     case 'eat': if (audible) sfx.eat(); shake = Math.max(shake, 5); for (let i = 0; i < 12; i++) parts.push({ x: e.x, y: e.y, vx: rand(-100, 100), vy: rand(-160, -40), g: 320, t: 0, life: rand(0.3, 0.7), r: rand(3, 6), col: pick(['#3a2a1a', '#5a4a2a', '#2a1a3e', '#8ad97a']) }); break
-                    case 'boom': if (audible) sfx.boom(); fire(e.x, e.y, e.s); break
+                    case 'boom': if (audible) sfx.boom(); fire(e.x, e.y, e.s); shake = Math.max(shake, Math.round(5 + e.s * 8)); break
                     case 'jump': if (audible) sfx.jump(); break
                     case 'land': dust(e.x, e.y, 6); break
                     case 'stomp': if (audible) sfx.stomp(); shake = Math.max(shake, 13); dust(e.x, GROUND, 10); break
