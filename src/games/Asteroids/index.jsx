@@ -757,6 +757,24 @@ const AsteroidsGame = () => {
                 }
             }
             if (gs.over) {
+                // #12448 — the card gets a backing. The terminal lines used to be
+                // struck straight over the live, still-drifting field: a rock
+                // outline passing behind "HIGH SCORE" halved the read (the #12331
+                // scout's live frame). Attract already dims behind its one message
+                // (#365); the card takes the same treatment locally — one dark
+                // plate sized to the widest terminal line, laid down first, so the
+                // beams land on a quiet patch and read on ANY field. The plate is
+                // stable while the restart prompt blinks. Draw-time only: no sim
+                // field, no dice, no hash.
+                const overLines = [
+                    ['GAME OVER', 22],
+                    [`FINAL SCORE ${gs.score}`, 14],
+                    [`HIGH SCORE ${topScore}`, 12],
+                    ['PRESS ANY KEY TO PLAY AGAIN', 12],
+                ]
+                const plateW = Math.min(Math.max(...overLines.map(([t, s]) => measureStrokeText(t, s))) + 36, gs.width - 12)
+                ctx.fillStyle = DIM
+                ctx.fillRect(gs.width / 2 - plateW / 2, gs.height / 2 - 42, plateW, 110)
                 beamText('GAME OVER', gs.width / 2, gs.height / 2 - 8, 22)
                 beamText(`FINAL SCORE ${gs.score}`, gs.width / 2, gs.height / 2 + 14, 14)
                 beamText(`HIGH SCORE ${topScore}`, gs.width / 2, gs.height / 2 + 34, 12) // #9496 — FINAL == HIGH means a new record
