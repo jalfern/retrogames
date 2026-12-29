@@ -1362,7 +1362,7 @@ const IronKeepGame = () => {
         // Wolf's law: only what you have seen exists; everything else is black.
         function drawMap() {
             const S = 8
-            ctx.fillStyle = 'rgba(4,4,8,0.92)'
+            ctx.fillStyle = 'rgba(4,4,8,0.96)'
             ctx.fillRect(0, 0, RW, VH)
             const ox = Math.round(RW / 2 - px * S), oy = Math.round(RH / 2 - py * S)
             const tx0 = Math.max(0, ((0 - ox) / S) | 0), tx1 = Math.min(W - 1, ((RW - ox) / S) | 0)
@@ -1373,10 +1373,10 @@ const IronKeepGame = () => {
                     if (!explored[i]) continue
                     const X = ox + tx * S, Y = oy + ty * S
                     if (isSolid(tx, ty)) {
+                        // solid grey blocks on black, Wolf's own read — a framed
+                        // tile reads as an empty box at 8 px
                         ctx.fillStyle = CSS.dim
                         ctx.fillRect(X, Y, S, S)
-                        ctx.fillStyle = CSS.ironL
-                        ctx.fillRect(X + 1, Y + 1, S - 2, S - 2)
                     } else {
                         ctx.fillStyle = '#101018'
                         ctx.fillRect(X, Y, S, S)
