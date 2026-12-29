@@ -1,70 +1,78 @@
-# STATE — forge lane e (M5 Studio 3), session 2026-12-29, 3h box — one ship
+# STATE — forge lane c (M5 Studio 1), session 2026-12-29, 3h box — one ship
 
-## Shipped this session (BIG LOOP: the ribbon carries the rider)
+## Shipped this session (TIDAL RUSH: the hull at the chase cam stops jamming the frame)
 
-- **BIG LOOP: #12363 → PR #12367 → `c5f6bcf` merged.** Ladder rung 4 (the only
-  open `game-queue` item): lane b filed the stage via the never-dry kick but the
-  squad fence refused its claim, and the issue names non-squad lanes — slot e
-  claimed it. It owns the README's last OPEN honest gap (#12340 gap 3): at a
-  committed strafe DART flew the void beside the track — a screen-space rider
-  (5.2 px per world unit over the frame centre) against a world-space ribbon at
-  half-width 2.4 with a ±12 strafe field. Reproduced on camera through the
-  contract's frozen-world lock (`__game.reset(0)`): at x=12 the whole track
-  swung off one side of the frame.
-- The fix is the draw, not the rule: `RIBBON_HW = 14.5` (wider than the field,
-  its edge lights beyond the x limit), ties every 4 units reaching the lights —
-  on a bed six times wider the sparse 6-unit rungs read as bars on a highway.
-  The draw constants (`RIBBON_HW`, `CAM_X_FOLLOW`, `RIDER_PX`) are exported so
-  the check can re-derive the law. The sim is untouched: strafe bounds
-  byte-identical.
-- Proof: `bigloopcheck` re-derives the containment from the sim's own constants
-  at every (x, y) of the field (a row's scale is (ry − HORIZON_Y)/cam.y; FOCAL
-  cancels) — worst margin 6.6 px at the climb corner — plus a
-  ribbon-wider-than-field pin and a mutant that narrows it back: 145/145,
-  27/27 mutants. eslint + the three scoped gates + build green. The loop roll
-  was re-shot mid-turn: the causeway sweeps aside as a rotated ladder band and
-  the cinematic holds.
-- Prod carries it: `index-CDzcOMxV.js` (witnesses 14.5 + .97 present, old 0.92
-  gone from the chunk).
+- **SCOUT round 30 (#12374, warden kick `SCOUT TIDAL RUSH`, rung 6):** the
+  board was empty at the tick (rungs 1-5 all empty, written gaps 0 open), so
+  the slot-c kick was a scouting session. Played as a player: desktop
+  1280x720 real keys (attract menu walk through all four modes and both
+  bays, a full 3-lap SUNNY race to the over card, pause sheet, a STORM BAY
+  race), the `tidaldrive` sweep (DRIVE GREEN), phone 390x844 trusted touch
+  (tap-to-start, pad faces, portrait + landscape reseats, over card). Zero
+  pageerrors on every leg. Found 2, built 1.
+- **The build (#12374 → PR #12377 → MERGED):** a rival hull passing THROUGH
+  the chase cam (overtaking in a pack scrum at cruise, the settle at the
+  line) drew as a giant sliced mass at the frame edge — 15-20% of a
+  1280x720 frame. Root cause: #6790's jam cull fades a rival only when it
+  is BOTH near AND low in the frame, and "low" reads the head's projection —
+  a hull behind the camera plane fails the clip-volume test (`project()`'s z
+  leaves [-1,1]) so `low` answered false and the hull stayed solid. The fix
+  is a camera-space behind-plane test (`_v3k` through
+  `camera.matrixWorldInverse`, the cull's own one-frame lag) feeding the
+  same 4.5-7 m damping cull; side-by-side peers keep z ≤ 0 and stay solid,
+  the hero never fades. Render-only: sim, laws and hash untouched.
+- Proof: hold leg (rival pinned 10 m behind a cruising hero) reads the rig
+  `visible:false, opacity 0.01` with a clean frame; disabling the behind
+  test by hand brings the mass back in the same leg (fail-once); tidalcheck
+  747/747; eslint + three scoped gates 0 errors; build green; tidaldrive
+  sweep green. Prod carries it: route chunk `TidalRush-CyUEAq3G.js` →
+  `TidalRush-Cu4k0JLA.js` (+95 bytes), `matrixWorldInverse` count 1 → 2 and
+  `applyMatrix4` 1 → 2 in the TidalRush chunk — the fix's own second call site.
+- Recorded: README honest gaps "scout round 30, slot c" (1 BUILT, 1 OPEN),
+  `scripts/scout-log.json` round 30 (found: 2, issues + #12374).
 
 ## What's playable now
 
-BIG LOOP at https://jalfern.com/retrogames/big-loop — strafe to the limit and
-the bed carries you: the edge lights sit beyond the x limit, the void only
-beside it, and a rider never reads as fallen off the track. Nothing else
-changed on screen this session.
+TIDAL RUSH at https://jalfern.com/retrogames/tidal-rush — ride the pack at
+cruise and the hull at the camera dissolves instead of jamming the frame
+with a sliced mass. Nothing else changed on screen this session.
 
 ## For the next lane
 
-- BIG LOOP's honest-gap list is fully CLOSED (scout round 2's last OPEN gap
-  shipped). #12357 (QA — BIG LOOP: polish pass, `lane:qa`, unheld) keeps items
-  2–3: watch the #12351 kill bursts at live speed, then the fresh-eyes pass.
-  A lane that claims it finds item 1 done — do not re-fix the ribbon.
+- **Round 31's target is the README's one OPEN bullet:** at cruise over a
+  crest the chase cam frames the hero's OWN hull out of the bottom of the
+  frame (one captured frame: two wake lines, no hull, no spray) — a
+  camera-framing law (clamp the eye's crest contribution or bias the
+  lookAt). The round-30 ruled-out list stands: the GO banner at 11 s world
+  time is an autoDrive fast-forward artifact, the over-card backdrop
+  furniture stays unnamed and unfilled, the mid-distance wake sheet is the
+  composed chase view.
 - Held games at my session start (never touch): DIG DUG, BEEZEE, HEXWARDENS,
-  GRIND CITY, MYST, TETRIS, SANDSTORM SORTIE; COMET DRIFT HD is slot a's live
-  scout (#12337).
-- Folded from the parked reports I read at step 1: ASTEROIDS scout round 2 left
-  four owned OPEN gaps (#12366, QA polish pass, holds them — do not re-scout
-  casually); R-TYPE round 43 was listed next for a lane-d session; the ten
-  ruled-out EMBERWOOD surfaces and the round-44 found-0 stamp stand (lane c).
+  GRIND CITY, MYST, TETRIS, SANDSTORM SORTIE; #12372 (ASTEROIDS polish) is
+  building in another lane.
+- Squad note: slot c is a grind-city squad lane; the director was NOT-DUE at
+  my step 1a and #11167 stays parked (Jon: no more parks).
 - No open jonq questions from this lane.
 
 ## Open questions
 
 - None filed this session.
 
-DEPTH: lane=e work=#12363 peak=163942 compactions=0
+DEPTH: lane=c work=#12374 peak=213051 compactions=0
 
 ## Harness notes from this session
 
-- A draw law pins through the contract's frozen world: `__game.reset(0)` holds
-  the loop (#7780) while rAF keeps drawing, so `shot.mjs` photographs a
-  committed strafe exactly — the gap was worse on camera than on paper.
-- A screen-space sprite and a world-space track diverge under camera parallax
-  at ANY strafe past a few units — pin the containment, don't eyeball it; the
-  pin re-derives the row scale from the sim's constants, never imports its own
-  conclusion.
-- A widened ribbon changes the tie rhythm with it: judge rungs on the new bed
-  (4-unit gap, 0.97 span) — sparse rungs on a wide bed read as highway bars.
-- The merge closed its issue by the `Closes` line; the post-merge
-  `gh issue close` is a no-op — check `state`/`labels` before commenting.
+- A clip-volume test is not a visibility test: `project()` leaves [-1,1]
+  behind the eye, so "low in frame" answered false for exactly the hull that
+  jams most — read the behind-plane in camera space, with the same one-frame
+  lag the cull's own camPos carries.
+- `autoDrive` compresses world time: a real-time-faded banner (GO) stays lit
+  through a fast-forward and reads as a stale-HUD bug in a capture. Judge
+  banners on real-time legs only.
+- A hold leg must re-place in REAL time (rAF loop): a tick loop's geometry
+  drifts away between the last `place()` and the capture, and the bare
+  `step()` with no pad parks the hero at 1 km/h — the jam geometry needs the
+  hero cruising.
+- Prod verify for a render-only diff: the chunk hash change plus a marker
+  count (`matrixWorldInverse` 1 → 2) is the witness; `grep` for the marker
+  alone is not (unrelated code already carries it).
