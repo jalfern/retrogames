@@ -3243,32 +3243,23 @@ export function drawHud(ctx, gs) {
     }
 }
 
-export function drawBanner(ctx, gs) {
-    // #12073 rung-7 pass: the main banner's glyphs get their own ground — a
-    // TEXT-WIDTH chip of the GAME OVER card's own slab (#12073 verified the
-    // bright-pass sin: over a flash, a colony glow or a hull crossing the band
-    // the 1 px-stroke letters had nothing under them). Text-width, not a
-    // full-width band: the message reads as a deliberate chip and the field
-    // stays legible outside it; the layer order is untouched (the banner still
-    // rides UNDER the field, loot never eaten). The seat-two band below already
-    // wears the full-width slab and opts out — no slab inside a slab.
-    const center = (s, y, col, sc = 1, back = true) => {
-        const w = textWidth(s, sc)
-        const x = Math.round((W - w) / 2)
-        if (back) {
-            ctx.fillStyle = 'rgba(4,4,15,0.72)'
-            ctx.fillRect(x - 3, y - 3, w + 6, 7 * sc + 6)
-        }
-        drawText(ctx, s, x, y, col, sc)
-    }
+// #12329 scout round 42: the main banner's lines, decided once. The under-pass
+// (drawBanner) and the over-pass (bannerGroundOver) must never disagree about
+// which voice is up, where it sits, or which colour it wears this tick — one
+// decision, two passes over the same frame.
+export function mainBannerCenter(gs) {
     if (gs.mode === 'clear') {
-        center('STAGE CLEAR', 96, '#37d0ff', 2)
-        center(String(gs.score).padStart(7, '0'), 124, '#f0f0f0')
-    } else if (gs.loop > 0 && gs.tick - gs.loopAt < 130) {
+        return [
+            { s: 'STAGE CLEAR', y: 96, col: '#37d0ff', sc: 2 },
+            { s: String(gs.score).padStart(7, '0'), y: 124, col: '#f0f0f0', sc: 1 },
+        ]
+    }
+    if (gs.loop > 0 && gs.tick - gs.loopAt < 130) {
         // #7360 the loop's voice: the fleet closes ranks — announced like every
         // other stage beat, one message at a time.
-        center(`LOOP ${gs.loop} : THE FLEET CLOSES RANKS`, 100, '#ff9a3c')
-    } else if (gs.dobk && gs.dobk.beyond && gs.tick - gs.dobk.at < 170) {
+        return [{ s: `LOOP ${gs.loop} : THE FLEET CLOSES RANKS`, y: 100, col: '#ff9a3c', sc: 1 }]
+    }
+    if (gs.dobk && gs.dobk.beyond && gs.tick - gs.dobk.at < 170) {
         // #9199 the mass beyond the gate announces itself in its own colour —
         // the road's gate was violet; what grows behind it burns hotter.
         // #10652 the blink's dim phase used to sit on the mass's own flesh
@@ -3278,29 +3269,65 @@ export function drawBanner(ctx, gs) {
         // vanishing. The dim phase rides the mass's rivet grammar instead —
         // magenta clear of the hide bands — so the blink pulses without ever
         // dropping the line.
-        center('BEYOND THE GATE : THE WOUND', 100, gs.tick % 20 < 12 ? '#ff30a0' : '#a82878')
-    } else if (gs.dobk && gs.tick - gs.dobk.at < 170) {
+        return [{ s: 'BEYOND THE GATE : THE WOUND', y: 100, col: gs.tick % 20 < 12 ? '#ff30a0' : '#a82878', sc: 1 }]
+    }
+    if (gs.dobk && gs.tick - gs.dobk.at < 170) {
         // #8508: on the taken road the warning names the road's own gate —
         // violet, not ember; the walker is the same grammar, the road is not
-        center(gs.route === 1 ? "WARNING : THE ROAD'S GATE" : 'WARNING : DOBKERATOPS', 100,
-            gs.route === 1 ? (gs.tick % 20 < 12 ? '#c07aff' : '#5c3080') : (gs.tick % 20 < 12 ? '#ff9a3c' : '#7c4010'))
-    } else if (gs.leg === 3 && gs.routeSky === 1 && gs.tick - gs.legAt < 130) {
+        return [{
+            s: gs.route === 1 ? "WARNING : THE ROAD'S GATE" : 'WARNING : DOBKERATOPS', y: 100,
+            col: gs.route === 1 ? (gs.tick % 20 < 12 ? '#c07aff' : '#5c3080') : (gs.tick % 20 < 12 ? '#ff9a3c' : '#7c4010'),
+            sc: 1,
+        }]
+    }
+    if (gs.leg === 3 && gs.routeSky === 1 && gs.tick - gs.legAt < 130) {
         // #8508 the road's own bridgehead voice: the taken road announces
         // itself, in the road's own colour
-        center("THE ROAD'S BRIDGEHEAD", 100, '#c07aff')
-    } else if (gs.leg === 3 && gs.tick - gs.legAt < 130) {
-        center('STAGE 2 : THE BRIDGEHEAD', 100, '#9ac93c')
-    } else if (gs.p2 && gs.tick - gs.p2.at < 150) {
-        center('PHASE 2 : TWIN CORES', 100, gs.tick % 20 < 12 ? '#ff5a6a' : '#802030')
-    } else if (gs.leg === 2 && gs.routeSky === 1 && gs.tick - gs.legAt < 130) {
+        return [{ s: "THE ROAD'S BRIDGEHEAD", y: 100, col: '#c07aff', sc: 1 }]
+    }
+    if (gs.leg === 3 && gs.tick - gs.legAt < 130) {
+        return [{ s: 'STAGE 2 : THE BRIDGEHEAD', y: 100, col: '#9ac93c', sc: 1 }]
+    }
+    if (gs.p2 && gs.tick - gs.p2.at < 150) {
+        return [{ s: 'PHASE 2 : TWIN CORES', y: 100, col: gs.tick % 20 < 12 ? '#ff5a6a' : '#802030', sc: 1 }]
+    }
+    if (gs.leg === 2 && gs.routeSky === 1 && gs.tick - gs.legAt < 130) {
         // #8493 the road's own voice: once the disc is taken the leg opens on
         // the hidden road's name, not the straight road's
-        center('THE ROAD BENDS : HIDDEN ROAD', 100, '#c07aff')
-    } else if (gs.leg === 2 && gs.tick - gs.legAt < 130) {
-        center('THE CONVOY RESUMES', 100, '#9ac93c')
-    } else if (gs.tick < 140 && gs.mode === 'play') {
-        center('STAGE 1  OUTER SPACE', 100, '#9ac93c')
+        return [{ s: 'THE ROAD BENDS : HIDDEN ROAD', y: 100, col: '#c07aff', sc: 1 }]
     }
+    if (gs.leg === 2 && gs.tick - gs.legAt < 130) {
+        return [{ s: 'THE CONVOY RESUMES', y: 100, col: '#9ac93c', sc: 1 }]
+    }
+    if (gs.tick < 140 && gs.mode === 'play') {
+        return [{ s: 'STAGE 1  OUTER SPACE', y: 100, col: '#9ac93c', sc: 1 }]
+    }
+    return []
+}
+
+// The banner's own chip + glyphs, one line — the under-pass and the over-pass
+// both speak through here, so a redraw can never drift from the original.
+function bannerLine(ctx, s, y, col, sc = 1, back = true) {
+    const w = textWidth(s, sc)
+    const x = Math.round((W - w) / 2)
+    if (back) {
+        ctx.fillStyle = 'rgba(4,4,15,0.72)'
+        ctx.fillRect(x - 3, y - 3, w + 6, 7 * sc + 6)
+    }
+    drawText(ctx, s, x, y, col, sc)
+}
+
+export function drawBanner(ctx, gs) {
+    // #12073 rung-7 pass: the main banner's glyphs get their own ground — a
+    // TEXT-WIDTH chip of the GAME OVER card's own slab (#12073 verified the
+    // bright-pass sin: over a flash, a colony glow or a hull crossing the band
+    // the 1 px-stroke letters had nothing under them). Text-width, not a
+    // full-width band: the message reads as a deliberate chip and the field
+    // stays legible outside it; the layer order is untouched (the banner still
+    // rides UNDER the field, loot never eaten). The seat-two band below already
+    // wears the full-width slab and opts out — no slab inside a slab.
+    const center = (s, y, col, sc = 1, back = true) => bannerLine(ctx, s, y, col, sc, back)
+    for (const l of mainBannerCenter(gs)) center(l.s, l.y, l.col, l.sc)
     // seat two banners (S4) take one message at a time, the cadence the attract
     // card already holds (docs/ART.md): they yield to whichever main banner owns
     // the screen and take the slot after it, never stacked over it (y=118 keeps
@@ -3331,6 +3358,34 @@ export function drawBanner(ctx, gs) {
             center(gs.wing.out ? 'PILOT TWO DOWN' : 'PILOT TWO JOINS THE FIGHT', 118,
                 gs.wing.out ? '#8a98b8' : '#6fa8e8', 1, false) // the full-width slab above IS its backing
         }
+    }
+}
+
+// #12329 scout round 42: the over-pass. A gate banner announces a mass that
+// stands on the right of the screen — the WARNING's tail used to end one pixel
+// before the hull face for the whole voice (measured on the unfixed build:
+// glyph columns stopped at x=187, the planted face held x=188, and the chip
+// ran to x=240). Round 40's law (#11993 — the banner rides UNDER the field, so
+// loot and crossing hulls are never eaten) survives everywhere else: this
+// redraw is clipped to the announcing mass's own rect, so the message reads
+// over its subject, and nowhere near that rect does a sprite stop painting
+// over the glyphs. Called inside the field's shake translate, after the last
+// sprite, so the redraw rides the same frame as the mass it names.
+export function bannerGroundOver(ctx, gs) {
+    if (gs.mode === 'clear') return // STAGE CLEAR owns its own ceremony frame
+    const lines = mainBannerCenter(gs)
+    if (!lines.length) return
+    const faces = []
+    if (gs.dobk) faces.push(Math.round(gs.dobk.x - gs.camX) - 2) // the gate's own hull — walker, gate or wound
+    if (gs.p2 && gs.tick - gs.p2.at < 150) faces.push(Math.round(gs.p2.x - gs.camX) - 6) // the fortress wall
+    for (const fx of faces) {
+        if (fx >= W) continue
+        ctx.save()
+        ctx.beginPath()
+        ctx.rect(Math.max(fx, 0), 94, W, 19) // the main line's chip band (y 97..110) with margin
+        ctx.clip()
+        for (const l of lines) bannerLine(ctx, l.s, l.y, l.col, l.sc)
+        ctx.restore()
     }
 }
 

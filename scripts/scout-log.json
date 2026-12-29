@@ -57,9 +57,9 @@
     ]
   },
   "RType": {
-    "last": "2026-12-28T20:18:10Z",
-    "found": 0,
-    "note": "scout round 41 (#12269, slot e): played as a player — desktop 1280x720 real keys (attract tick 71->322 alive, ~120 s organic run: #7982 opening-pocket deaths x3, #2980 dark seat + wing carry + the 20 k 1UP at 20,400, STAGE CLEAR banners, LEG 1->2->3 with the road fork, the wing read at 26,450) + a live-sheet invincible probe (orange-cap arm cycle VULCAN->LASER->WAVE->VULCAN, the #9087 charge-and-price: 70 held, the release loosed a charged round, meter to 0; the PHASE-1 maw closed->opening->open->closing with core hp 12 bleeding ONLY while gaping; every verb on a living hull — BOMB purse 3->2 with the wall guns answering, FORCE docking nose, POD deploy/recall with the wing pod riding, WEAR tail, OPTIONS duelist enter, THROW, M cap, DOUBLE cap) + the #11116 roster tour on the live seat (PHASE-2, Dobkeratops hp 14 + whip telegraph + snake tenant, road bridgehead hp 24, Compiler doors, Bellmite, Dops, Bronco, finale) + phone 390x844/844x390 trusted CDP touch (tap-to-start both fits, dpad held both axes, FIRE taps, the five chips FIRE/POD/THROW/WEAR/BOMB dumped live, no ROTATE card in landscape, the SEAT 2 WASD hint gated on !TOUCH); zero pageerrors on all five pages. found 0: every surface walked answered — nothing player-visible missing vs the cabinet; ruled out by play, not filed: opening-pocket deaths (#7982), dark seat/carry/fare/1UP (#2980), the pinned charge:13 on an organic run (dead-sheet artifact — the live probe climbs 0->70 and releases), the death-penalty cascade read + the __rTest.setup screen gate (round 39 items 1–2), static gear row (round 36 artifact), high score (HI row live, round 40), banner backing + juice/sound audit (#12073 owns, not duplicated).",
+    "last": "2026-12-29T04:28:32Z",
+    "found": 1,
+    "note": "scout round 42 (#12329, slot d): played as a player — desktop 1280x720 real keys (attract over the living colony, ~90 s organic run: #7982 opening-pocket deaths x3, wing carry at lives 0, PHASE-1 closed 12->gape, LEG 1->2 at 42 s, fortress cores 8/8->0/0, LEG 2->3 at 87 s, score 25,750) + a clean per-entry tour on reloaded seats (colony, PHASE-1 maw open, PHASE-2 vents, Dobkeratops walk/whip/snake, road bridgehead, Dops, Bellmite, Compiler, Bronco, the wound beyond the gate) + tick-delta feel on a fresh leg 1 (2.1 px/tick h, 2.0 v, constant — the cabinet's own stick, no acceleration to mistake for lag) + phone 390x844/844x390 trusted CDP touch (tap-to-start both fits, dpad held both axes, FIRE taps, 12 rounds each); zero pageerrors on all legs. found 1: the gate banners announced themselves into the mass they name — WARNING : DOBKERATOPS spans x 80..240, the planted walker's face holds x=188, and the banner rides UNDER the field (#11993), so the name lost its last third for the whole 170-tick voice (measured: ember glyph columns stopped at x=187, one pixel before the face, tailGlyphs=0 over four bright samples). Shipped: bannerGroundOver over-pass — the active main banner redrawn clipped to the announcing mass's own rect (walker/gate/wound hull, PHASE-2 fortress wall), after the last sprite inside the shake translate; #11993's under-field law survives everywhere else (its law re-ran green, glyph=0 over the hull box); the lines moved to one decision (mainBannerCenter) so the two passes cannot disagree. Law: rtypecheck samples the tail past the face, strip-gated like #11993's, and requires glyph pixels across the planted hull; fail-once both ways (0 -> 372), suite 753/753. Ruled out by play, not re-hunted: stick feel (constant-velocity, the cabinet's own law), HUD under full gear load (round 29's no-fusion law holds on a live seat), phone fits (#9183/#9238 certified), banner backing + juice/sound audit (#12073 owns both, not duplicated).",
     "issues": [
       "#9996",
       "#10002",
@@ -89,7 +89,8 @@
       "#11790",
       "#11875",
       "#11993",
-      "#12269"
+      "#12269",
+      "#12329"
     ]
   },
   "Arkanoid": {
