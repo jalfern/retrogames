@@ -975,13 +975,47 @@ const PacmanGame = () => {
             if (f.pellet) { // #12429 panel 2: the energizer waits mid-road, pulsing
                 const px = w * 0.5
                 const py = roadY - 10
-                ctx.fillStyle = `rgba(255,255,170,${0.22 + 0.28 * f.pelletPulse})`
+                // #12434 gap 2: the halo used to be a flat alpha disc — a hard-
+                // edged, desaturated ring on the dark road (the "gray donut"
+                // read, both scales). The maze energizer (#6000) already carries
+                // the family: a radial falloff with the mid stop OUTSIDE the
+                // crisp core, so the visible annulus is light, not a disc. Same
+                // law here, and the pulse now owns the light: a warm pool spills
+                // over the road it sits on — the look page says the maze is the
+                // light source, so the pulsing energizer is the brightest thing
+                // in its panel. Draw-only: pelletPulse and every pin untouched.
+                const pulse = f.pelletPulse
+                // the pool: wide, soft, warm — light falling on the road band
+                const pool = ctx.createRadialGradient(px, py + 6, 2, px, py + 6, 36 + pulse * 8)
+                pool.addColorStop(0, `rgba(255, 244, 160, ${0.16 + 0.12 * pulse})`)
+                pool.addColorStop(0.6, `rgba(255, 230, 120, ${0.07 + 0.06 * pulse})`)
+                pool.addColorStop(1, 'rgba(255, 230, 120, 0)')
+                ctx.fillStyle = pool
                 ctx.beginPath()
-                ctx.arc(px, py, 11 + f.pelletPulse * 3, 0, Math.PI * 2)
+                ctx.ellipse(px, py + 8, 42 + pulse * 10, 15, 0, 0, Math.PI * 2)
                 ctx.fill()
+                // the halo: radial falloff, mid stop outside the core circle
+                const hr = 15 + pulse * 5
+                const a = 0.42 + 0.3 * pulse
+                const halo = ctx.createRadialGradient(px, py, 1, px, py, hr)
+                halo.addColorStop(0, `rgba(255, 255, 205, ${a})`)
+                halo.addColorStop(0.55, `rgba(255, 250, 150, ${a * 0.5})`)
+                halo.addColorStop(1, 'rgba(255, 250, 150, 0)')
+                ctx.fillStyle = halo
+                ctx.beginPath()
+                ctx.arc(px, py, hr, 0, Math.PI * 2)
+                ctx.fill()
+                // the crisp core — the energizer's identity disc, yellow as the
+                // cabinet's power pellet
                 ctx.fillStyle = '#ffff00'
                 ctx.beginPath()
-                ctx.arc(px, py, 5.5 + f.pelletPulse * 2, 0, Math.PI * 2)
+                ctx.arc(px, py, 5.5 + pulse * 2, 0, Math.PI * 2)
+                ctx.fill()
+                // the hot kernel: a white centre so the core reads as a light
+                // source, not a flat disc
+                ctx.fillStyle = `rgba(255, 255, 240, ${0.7 + 0.3 * pulse})`
+                ctx.beginPath()
+                ctx.arc(px, py, 2.2 + pulse * 0.8, 0, Math.PI * 2)
                 ctx.fill()
             }
             const bx = f.blinkyX * w
