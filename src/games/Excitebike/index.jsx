@@ -895,7 +895,11 @@ const ExcitebikeGame = () => {
             ctx.fillStyle = jerseyHi; ctx.fillRect(tx, ty, 5, 1)
             ctx.fillStyle = jerseyLo; ctx.fillRect(tx, ty + 7, 5, 1)
             ctx.fillStyle = p.hel; ctx.fillRect(hx, hy, 5, 4)
-            ctx.fillStyle = sh(p.hel, 0.72); ctx.fillRect(hx, hy + 3, 5, 1)
+            // #12391 gap 3: the jaw step carries the helmet/jersey split — at
+            // 0.72 it was only a shade of the shell, so at play scale the head
+            // merged into the torso (and the scarf cluster). 0.45 keeps the
+            // flat two-step ramp grammar but reads as a dark jaw line.
+            ctx.fillStyle = sh(p.hel, 0.45); ctx.fillRect(hx, hy + 3, 5, 1)
             ctx.fillStyle = '#101010'; ctx.fillRect(hx + 3, hy + 1, 2, 1)   // visor
             ctx.fillStyle = '#e8c090'; ctx.fillRect(tx + 4, ty + 2, 3, 2)   // arm to the bars
             ctx.fillStyle = p.trim; ctx.fillRect(tx + 6, ty + 3, 2, 2)      // glove
@@ -936,6 +940,7 @@ const ExcitebikeGame = () => {
             ctx.fillStyle = sh(p.body, 0.6); ctx.fillRect(-2, -7, 5, 8)
             ctx.fillStyle = p.body; ctx.fillRect(-2, -7, 5, 1)
             ctx.fillStyle = p.hel; ctx.fillRect(-1, -11, 5, 4)
+            ctx.fillStyle = sh(p.hel, 0.45); ctx.fillRect(-1, -8, 5, 1)     // #12391 jaw split, same as drawBike
             ctx.fillStyle = '#101010'; ctx.fillRect(2, -10, 2, 1)
             ctx.fillStyle = '#e8c090'; ctx.fillRect(2, -4, 3, 2)
             ctx.fillStyle = '#181818'; ctx.fillRect(-2, 1, 2, 5); ctx.fillRect(1, 1, 2, 5)
