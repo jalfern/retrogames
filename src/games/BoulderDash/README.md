@@ -306,11 +306,24 @@ slide resumes only on ground.
   law would need an original-source read (amoeba precedent) and is not claimed
   here — and the contract `tick`/`done` stay per-cave, the descent being the
   React loop's law; QA still jumps caves through `reset(seed)`.
-- **OPEN (scout #12290): the cave is silent — no music bed on a shelf where 30
-  titles carry one.** The originals carried a theme; this title is sfx-only (dig
-  ticks, drop thunks, the fanfare). The shelf's own engine (`audioController
-  .startMusic`, an original chiptune bed) goes unused here. Found by the same
-  scout run; not built — one ship per session, and the descent went first.
+- **SHIPPED (#12310): the cave is no longer silent — an original chiptune bed
+  rides the run.** The scout (#12290) found the shelf's sfx-only holdout: 30
+  titles carry a music bed, this one had dig ticks, drop thunks and the
+  fanfare and nothing under them. BUILT: `MUSIC.boulderDash` — an ORIGINAL
+  E-minor drive composed for this build (the header law: never a transcription;
+  i VI III V7 — Em C G B7 — an eighth-note pump over a root+fifth bass at step
+  0.14, the pace of a dig with a clock behind it; the B7 bar's D# is the
+  cave's whisper, resolving home every loop) wired through the shelf's own
+  `audioController.startMusic` engine. The laws it keeps: play-only like the
+  rest of the shelf, at 0.6 of the music bus so it reads as score under the
+  dig's dense sfx, not competition; the bed dies with the pause (the frame
+  block sits above the pause branch) and with the cabinet (cleanup stops it);
+  the fanfare owns its second — the win handler holds the bed back 1.1 s so
+  the cave-clear jingle is never talked over, then the next cave's pump steps
+  in (one bed across the whole descent, #12290's law); the grave ends the song
+  (`playDeath` stops it, the ref follows); autoplay unlocks on the first
+  key/tap like every title — attract stays sfx-only. Audio-only: no render
+  cost, LITE-safe by construction.
 - **SHIPPED (#9449): the cave never hunts you — the original's Boulder Man was
   absent (top gap, built this session).** Boulder Dash's signature active
   threat is a boulder that comes alive and walks the tunnels toward Rockford;

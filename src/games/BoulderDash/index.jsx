@@ -65,6 +65,13 @@ const DashGame = () => {
     const overAtRef = useRef(0)
     const [watching, setWatching] = useState(false) // #1637 WATCH: mirrors the seat flag for the chrome
     const watchingRef = useRef(false)
+    // #12310 — the cave's song: musicOnRef tracks the bed THIS component
+    // started (playFanfare/playDeath stop it behind our back, so the win/die
+    // handlers clear it too — a stale true would silence the next cave);
+    // musicHoldRef keeps the fanfare's tail audible before the next cave's
+    // bed steps in.
+    const musicOnRef = useRef(false)
+    const musicHoldRef = useRef(0)
 
     const setMode = useCallback((m) => { screenRef.current = m; setScreen(m) }, [])
     const hudRef = useRef({})
@@ -252,8 +259,8 @@ const DashGame = () => {
                 }
                 else if (e.type === 'dissolve') audioController.playSweep(1200, 300, 0.18, 'sawtooth', 0.05)
                 else if (e.type === 'locked') audioController.playTone(160, 0.08, 'sawtooth', 0.06)
-                else if (e.type === 'die') audioController.playDeath()
-                else if (e.type === 'win') audioController.playFanfare()
+                else if (e.type === 'die') { audioController.playDeath(); musicOnRef.current = false } // #12310: the grave ends the song — playDeath already stopped the bed, the ref follows
+                else if (e.type === 'win') { audioController.playFanfare(); musicOnRef.current = false; musicHoldRef.current = performance.now() + 1100 } // #12310: the fanfare owns its second; the next cave's bed steps in after the tail (the last cave ends on 'over', where the frame loop takes it down anyway)
                 else if (e.type === 'time') audioController.playSweep(320, 80, 0.5, 'square', 0.09)
             }
         }
@@ -388,6 +395,22 @@ const DashGame = () => {
             if (!last) last = ts
             const ft = Math.min(ts - last, 250)
             last = ts
+            // #12310 — the cave gets its song: an ORIGINAL synthesized bed
+            // (MUSIC.boulderDash, the E-minor dig pump) rides the run like every
+            // other bed here — play only, and this block sits ABOVE the pause
+            // branch so the score dies with the pause instead of droning under
+            // the overlay. The hold keeps the fanfare's tail (cave cleared)
+            // audible before the next cave's bed steps in; the level rides at
+            // 0.6 of the music bus so it reads as score under the dig's dense
+            // sfx, not competition.
+            const nowMs = performance.now()
+            if (screenRef.current !== 'play' || pausedRef.current || nowMs < musicHoldRef.current) {
+                if (musicOnRef.current) { audioController.stopMusic(); musicOnRef.current = false }
+            } else if (!musicOnRef.current) {
+                audioController.startMusic('boulderDash')
+                audioController.setMusicLevel(0.6)
+                musicOnRef.current = true
+            }
             if (!pausedRef.current) {
                 if (contractHoldsLoop()) { acc = 0 }
                 else { acc += ft; while (acc >= CA_MS) { doSim(); acc -= CA_MS } }
@@ -1410,6 +1433,7 @@ const DashGame = () => {
             window.removeEventListener('pointerdown', onPointer)
             window.removeEventListener('resize', resize)
             stageRO?.disconnect()
+            if (musicOnRef.current) { audioController.stopMusic(); musicOnRef.current = false } // #12310 — the cabinet leaves, the song leaves with it
             cancelAnimationFrame(raf)
             canvas.remove()
         }
