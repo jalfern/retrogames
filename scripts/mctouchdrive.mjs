@@ -23,11 +23,16 @@
 //    10. holding Space never machine-guns — a held button is ONE press
 //        (#9540 item 4: the arcade's discrete-press law; browser auto-repeat
 //        re-delivers keydown with repeat=true and the handler swallows them)
-//   zero pageerrors on both pages.
+//   landscape 844x390 / 667x375 (#12464 gap 1, the band-fit):
+//     11. the 4:3 board fits the shell and clears the footer band on top and
+//         the pad bar on the bottom — no more 60 px crop, no chrome over the
+//         SCORE row — and stays a playable size, not a stamp
+//   zero pageerrors on every page.
 //
 // Prove-red: neuter touchRecently() (the shield) and legs 3/4/6 go red; drop
 // the justStarted() guard and leg 7 goes red; drop the e.repeat guard and
-// leg 10 goes red (12 repeat keydowns each spend an interceptor).
+// leg 10 goes red (12 repeat keydowns each spend an interceptor); drop the
+// .mc-stage landscape cap and leg 11 goes red (the board crops back).
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
 
 const BASE = `http://localhost:${process.env.DEV_PORT || 5181}/retrogames/missilecommand`
@@ -215,5 +220,52 @@ const clientOf = (page) => async (gx, gy) => page.evaluate(({ gx, gy }) => {
     await page.close()
 }
 
-rep.check('zero pageerrors on both pages', errors.length === 0, errors.slice(0, 3).join(' | '))
+// ---------------- landscape stage-fit (#12464 gap 1) ----------------
+{
+    // The stage scaled to width with no height cap, so a phone-landscape shell
+    // cropped the 4:3 board 60 px (canvas t:-28 b:422 at 844x390) and the shell
+    // footer band printed over the SCORE row. The --shell-h cap (#12007
+    // GravelYard / #12483 IronKeep family) seats the board in the free band the
+    // chrome leaves: inside the viewport, clear of the footer band on top and
+    // the pad bar on the bottom, and still a playable size. Portrait and desktop
+    // keep their shelf (the media query never binds there).
+    // Prove-red: drop the landscape media query (or the --shell-h term) and the
+    // board crops back to t:-28 b:422 — the fit and chrome-dodge pins go red.
+    for (const vp of [{ width: 844, height: 390 }, { width: 667, height: 375 }]) {
+        const page = await browser.newPage({ viewport: vp, deviceScaleFactor: 1, hasTouch: true, isMobile: true })
+        page.setDefaultTimeout(180000)
+        watch(page)
+        await page.goto(BASE, { waitUntil: 'domcontentloaded' })
+        await sleep(1200)
+        // a tap opens the raid — the pad only renders in play, and the fit is
+        // graded against the pad bar it has to clear
+        await page.evaluate(() => {
+            const c = document.querySelector('canvas')
+            const b = c.getBoundingClientRect()
+            c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: b.x + b.width / 2, clientY: Math.max(b.y, 0) + 40 }))
+        })
+        await sleep(600)
+        const box = await page.locator('canvas').boundingBox()
+        const chrome = await page.evaluate(() => {
+            const r = (s) => { const el = document.querySelector(s); if (!el) return null; const b = el.getBoundingClientRect(); return { y: b.y, b: b.bottom } }
+            return { footer: r('[data-footer="1"]'), pad: r('[data-vc="1"]') }
+        })
+        const tag = `${vp.width}x${vp.height}`
+        rep.check(`#12464 landscape ${tag}: the board fits the shell, not cropped`,
+            box !== null && box.y >= -0.5 && box.y + box.height <= vp.height + 0.5,
+            box ? `${Math.round(box.width)}x${Math.round(box.height)} y=${Math.round(box.y)} b=${Math.round(box.y + box.height)}` : 'no box')
+        rep.check(`#12464 landscape ${tag}: the board clears the footer band`,
+            box !== null && chrome.footer !== null && box.y >= chrome.footer.b - 0.5,
+            box && chrome.footer ? `board.y=${Math.round(box.y)} footer.b=${Math.round(chrome.footer.b)}` : 'missing chrome')
+        rep.check(`#12464 landscape ${tag}: the board clears the pad bar`,
+            box !== null && chrome.pad !== null && box.y + box.height <= chrome.pad.y + 0.5,
+            box && chrome.pad ? `board.b=${Math.round(box.y + box.height)} pad.y=${Math.round(chrome.pad.y)}` : 'missing chrome')
+        rep.check(`#12464 landscape ${tag}: the board is a playable size, not a stamp`,
+            box !== null && box.width >= 280 && box.height >= 200,
+            box ? `${Math.round(box.width)}x${Math.round(box.height)}` : 'no box')
+        await page.close()
+    }
+}
+
+rep.check('zero pageerrors on every page', errors.length === 0, errors.slice(0, 3).join(' | '))
 rep.exit(browser)

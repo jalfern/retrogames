@@ -1708,8 +1708,25 @@ const MissileCommandGame = () => {
     }, [])
 
     return (
-        <div className="fixed inset-0 bg-black flex items-center justify-center p-4">
-            <div ref={containerRef} className="relative w-full max-w-[600px] aspect-[4/3] border-2 border-neutral-800 rounded-lg overflow-hidden shadow-2xl shadow-neutral-900 bg-black">
+        <div className="mc-shell fixed inset-0 bg-black flex items-center justify-center p-4">
+            {/* #12464 gap 1: the landscape band-fit (#12007 GravelYard / #12483
+                IronKeep family). The stage scaled to width with no height cap,
+                so a phone-landscape shell cropped the 4:3 board 60 px (canvas
+                t:-28 b:422 at 844x390) and the shell footer band printed over
+                the SCORE row. Measured, not guessed: the landscape chrome is the
+                footer band on top (y 6..52) and the pad bar on the bottom (a
+                98 px band off the viewport floor at both 844x390 and 667x375),
+                so the reserve drops to ~10rem there and the shell padding seats
+                the board in the free band between them. Portrait and desktop
+                keep the plain 600 px shelf (the cap never binds). */}
+            <style>{`
+                .mc-stage { width: min(600px, 100%); }
+                @media (max-height: 540px) and (orientation: landscape) {
+                    .mc-stage { width: min(600px, 100%, calc((var(--shell-h) - 10rem) * 4 / 3)); }
+                    .mc-shell { padding-top: 3.5rem; padding-bottom: 6.5rem; }
+                }
+            `}</style>
+            <div ref={containerRef} className="mc-stage relative aspect-[4/3] border-2 border-neutral-800 rounded-lg overflow-hidden shadow-2xl shadow-neutral-900 bg-black">
                 <canvas ref={canvasRef} className="block w-full h-full cursor-none" />
                 {paused && <PauseOverlay game={GAMES.find(g => g.label === 'MISSILE COMMAND')} onResume={handleResume} />}
                 {/* #1654: the discoverable WATCH line, before the first Y press.

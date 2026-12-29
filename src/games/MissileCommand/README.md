@@ -422,7 +422,7 @@ npm run attractcheck              # attract screen rule 6
   24-seed sweep must re-prove cities-standing with splitters in the sky.
   A wave-gated splitter would invent an arcade parameter the BLOCKED
   game-number-table precedent forbids. One slice, not one bullet.
-- **OPEN (scout round 2, #12449)** Landscape phones crop the stage: at
+- ~~**OPEN (scout round 2, #12449)** Landscape phones crop the stage: at
   844x390 the canvas measures t:-28 b:422 — 60 px of the 4:3 board outside
   the viewport. The player loses the top of the SCORE row to the screen
   edge, and the shell's JALFERN.COM mark and the MISSILE COMMAND title
@@ -430,7 +430,16 @@ npm run attractcheck              # attract screen rule 6
   portrait read (390x844) is clean — chrome band above the board, HUD
   whole — so this is the landscape band-fit, the #12007 GravelYard family
   (the stage scales to width with no height cap inside the band the chrome
-  leaves), measured here with rects on a trusted CDP page.
+  leaves), measured here with rects on a trusted CDP page.~~ CLOSED by this
+  ship, BUILT the same session it was filed (#12464 gap 1): the stage width
+  moves into a scoped `.mc-stage` class — under a 540px-tall landscape shell
+  the chrome reserve drops to the measured band (~10rem: the footer band on
+  top, y 6..52, and the pad bar a 98px band off the viewport floor at both
+  844x390 and 667x375) and the shell padding seats the board in the free
+  band between them. 307x230 at 844x390, 287x215 at 667x375 — fully inside
+  the shell and clear of both chrome bands; desktop and portrait unchanged
+  (the cap never binds there). `mctouchdrive` pins both landscape sizes.
+  The #12007 GravelYard / #12483 IronKeep band-fit family.
 - **SHIPPED (#12449, scout round 2)** A banked bonus city never saved the
   raid. The arcade's game-over law is conditional — Wikipedia §Gameplay:
   "The game inevitably ends once all six cities are destroyed and the
