@@ -226,25 +226,42 @@ function addScore(gs, pts) {
     if (earned > gs.bonusLives) { gs.lives += earned - gs.bonusLives; gs.bonusLives = earned }
 }
 
-// Saucers (#2001): enter from a random edge, cross and wrap, and fire at the
-// ship — the large one sprays (±0.55 rad of error, erratic course changes),
-// the small one flies the arcade's sine weave. Attract mode gets the sight but
-// never the fire. Dice all ride the run's stream, so ?seed=N replays every
-// alarm's arrival, size, path and shot.
+// Saucers (#2001): enter from a random edge, cross and wrap, and fire — the
+// large one fires RANDOMLY (erratic course changes, no aim at all), the small
+// one flies the arcade's sine weave and shoots at the ship. Attract mode gets
+// the sight but never the fire. Dice all ride the run's stream, so ?seed=N
+// replays every alarm's arrival, size, path and shot.
 //
-// #3553 — the machine's LEARNING CURVE. The small saucer does not arrive
-// sharp-shooting: its aim error starts at the large UFO's spray width and
-// eases to the shipped ±0.15 floor after AIM_LEARN ticks of survival (the
-// saucer's own age from spawn — 900-tick life minus remaining life, so no
-// new field and no extra dice: the same single rnd() per shot just scales by
-// the eased width). Player-visible law: leaving a small saucer alive is the
-// mistake — fresh ones spray, veterans land pinpoint shots, so killing the
-// saucers fast is the optimal play, as on the 1979 cabinet.
-export const SAUCER_AIM = { big: 1.1, start: 1.1, floor: 0.3, learn: 600 }
+// #3553 — the machine's LEARNING CURVE (below the score gate). The small
+// saucer does not arrive sharp-shooting: its aim error starts at the rookie
+// spray width and eases to the shipped ±0.15 floor after AIM_LEARN ticks of
+// survival (the saucer's own age from spawn — 900-tick life minus remaining
+// life, so no new field and no extra dice: the same single rnd() per shot just
+// scales by the eased width). Player-visible law: leaving a small saucer alive
+// is the mistake — fresh ones spray, veterans land pinpoint shots, so killing
+// the saucers fast is the optimal play, as on the 1979 cabinet.
+//
+// #12372 — the machine's SCORE-gated threat curve. The cabinet did not gate
+// the threat by saucer age alone: the LARGE saucer fired randomly at every
+// score (it is a nuisance and a score target, never the aimed killer), the
+// small saucer's share of arrivals GREW with the score (a quarter of alarms
+// early, half at mid game, three quarters past the gate), and past 35,000
+// points the small saucer turned ACCURATE — born sharp, no learn-up. The
+// aimed killer was the late-game threat, not the opening minute's.
+export const SAUCER_AIM = { start: 1.1, floor: 0.3, learn: 600, accurate: 0.05 }
+export const SAUCER_SCORE_GATE = 35000
+// The small saucer's share of arrivals at a given score: 25% → 50% → 75%.
+// One die at the spawn line draws the size off this curve (stream-honest).
+export function saucerSmallChance(score) {
+    return score >= SAUCER_SCORE_GATE ? 0.75 : score >= 10000 ? 0.5 : 0.25
+}
 const SAUCER_LIFE = 900
-// Full aim-error width of one saucer's shot, in radians (±half of it).
-export function saucerAimWidth(s) {
-    if (s.big) return SAUCER_AIM.big
+// Full aim-error width of one small saucer's shot, in radians (±half of it).
+// The large saucer never aims — it fires at a random bearing — so it has no
+// width here. Past the score gate the small saucer is born at the accurate
+// floor (#12372); below it the #3553 age ease applies verbatim.
+export function saucerAimWidth(s, score) {
+    if (score >= SAUCER_SCORE_GATE) return SAUCER_AIM.accurate
     const age = SAUCER_LIFE - s.life
     const k = age >= SAUCER_AIM.learn ? 0 : 1 - age / SAUCER_AIM.learn
     return SAUCER_AIM.floor + (SAUCER_AIM.start - SAUCER_AIM.floor) * k
@@ -254,17 +271,19 @@ export function saucerAimWidth(s) {
 // and the sound say it: maturity maps the live aim width onto 0 (rookie, sprays
 // wide) → 1 (its shots now land within the ±0.15 floor). The shell rides this
 // number: the shot sfx climbs with it, and the vector hull is overplotted (the
-// intensity trick the real vector beam used) so a veteran glows hotter. Pure
-// function of age — the large saucer reads 0 at any age — so it changes nothing
-// about where bullets go.
+// intensity trick the real vector beam used) so a veteran glows hotter. Below
+// the gate it is a pure function of age; past the gate the sniper reads hot
+// from frame one (#12372) — the large saucer reads 0 at any age — so it changes
+// nothing about where bullets go.
 export const SAUCER_TELL_PITCH = { base: 300, climb: 260 }
-export function saucerTell(s) {
+export function saucerTell(s, score) {
     if (s.big) return 0
-    return (SAUCER_AIM.start - saucerAimWidth(s)) / (SAUCER_AIM.start - SAUCER_AIM.floor)
+    if (score >= SAUCER_SCORE_GATE) return 1
+    return Math.min(1, (SAUCER_LIFE - s.life) / SAUCER_AIM.learn)
 }
 function tickSaucers(gs, ev) {
     if (gs.asteroids.length > 0 && gs.tickN >= gs.nextSaucerAt) {
-        const big = rnd(gs) < 0.5
+        const big = rnd(gs) >= saucerSmallChance(gs.score) // #12372: the small saucer's share of alarms grows with the score
         const fromLeft = rnd(gs) < 0.5
         const r = SAUCER_RADIUS[big ? 'big' : 'small']
         gs.saucers.push({
@@ -298,8 +317,13 @@ function tickSaucers(gs, ev) {
         if (s.x > gs.width + r) s.x = -r
         s.cooldown--
         if (s.cooldown <= 0 && !gs.attract && shipAlive(gs)) {
-            let ang = Math.atan2(gs.ship.y - s.y, gs.ship.x - s.x)
-            ang += (rnd(gs) - 0.5) * saucerAimWidth(s) // #3553: small UFO eases wide→dead-on with age
+            let ang
+            if (s.big) {
+                ang = rnd(gs) * Math.PI * 2 // #12372: the large saucer fires RANDOMLY — the machine's law, never aimed
+            } else {
+                ang = Math.atan2(gs.ship.y - s.y, gs.ship.x - s.x)
+                ang += (rnd(gs) - 0.5) * saucerAimWidth(s, gs.score) // #3553: eases wide→dead-on with age; #12372: born accurate past the score gate
+            }
             gs.bullets.push({
                 x: s.x, y: s.y,
                 vx: Math.cos(ang) * SAUCER_BULLET_SPEED,
@@ -307,7 +331,7 @@ function tickSaucers(gs, ev) {
                 life: 140, hostile: true, owner: s.big ? 'big' : 'small',
             })
             s.cooldown = s.big ? 80 + Math.floor(rnd(gs) * 40) : 45 + Math.floor(rnd(gs) * 25)
-            ev.saucerShot = { size: s.big ? 'big' : 'small', m: saucerTell(s) } // #3568: the shot carries its own maturity
+            ev.saucerShot = { size: s.big ? 'big' : 'small', m: saucerTell(s, gs.score) } // #3568: the shot carries its own maturity
         }
     }
 }
