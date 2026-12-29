@@ -63,6 +63,12 @@ export function drawBackground(ctx, t) {
     for (let x = -10; x < W; x += 46) {
         const h0 = 22 + rnd(x, 3) * 16
         ctx.beginPath(); ctx.arc(x + (t * 0), GLY + 4, h0, Math.PI, 0); ctx.fill()
+        // low-sun shoulder: every crown carries a warm right-hand rim in the
+        // sliver of sky the tray leaves visible, so the treeline reads lit from
+        // the sun corner even at play scale (#12488)
+        ctx.fillStyle = 'rgba(255,186,100,0.38)'
+        ctx.beginPath(); ctx.arc(x + 5, GLY + 5, h0 * 0.8, Math.PI * 1.35, Math.PI * 2); ctx.fill()
+        ctx.fillStyle = '#4f7a34'
     }
 }
 
@@ -252,10 +258,21 @@ export function drawLawn(ctx, _g) {
     // the dusk wash over the sod: warm rake from the sun corner (upper right),
     // through neutral, to a cool shadow fill at the far corner (lower left)
     const wash = ctx.createLinearGradient(apronX, GLY, GLX, GLY + lawnH)
-    wash.addColorStop(0, 'rgba(255,186,100,0.22)')
-    wash.addColorStop(0.5, 'rgba(255,186,100,0)')
-    wash.addColorStop(1, 'rgba(38,48,96,0.24)')
+    // #12488: the alphas were below the perception threshold at play scale —
+    // the field read as neutral noon while the card portraits promised dusk.
+    // Raised to where the hour actually registers on the sod.
+    wash.addColorStop(0, 'rgba(255,186,100,0.34)')
+    wash.addColorStop(0.55, 'rgba(255,186,100,0.04)')
+    wash.addColorStop(1, 'rgba(38,48,96,0.34)')
     ctx.fillStyle = wash
+    ctx.fillRect(GLX, GLY, lawnW, lawnH)
+    // the low sun pools light in its own corner: a radial warm pool over the
+    // sun-side third of the sod, so the rake reads as directional light and not
+    // as a flat tint (#12488)
+    const pool = ctx.createRadialGradient(apronX, GLY, 40, apronX, GLY, 480)
+    pool.addColorStop(0, 'rgba(255,196,110,0.26)')
+    pool.addColorStop(1, 'rgba(255,196,110,0)')
+    ctx.fillStyle = pool
     ctx.fillRect(GLX, GLY, lawnW, lawnH)
     // sun-side rim: the low sun catches the top and right edges of the cut sod
     ctx.fillStyle = 'rgba(255,214,140,0.45)'
@@ -733,8 +750,10 @@ export function drawPlant(ctx, p, t) {
     const def = PLANTS[p.type]
     // dusk light (#9237): the sun rakes from the upper right, so every defender
     // throws a long cool shadow toward the lower left, pooled around the mound
-    ctx.fillStyle = 'rgba(30,42,74,0.26)'
-    ctx.beginPath(); ctx.ellipse(cx - 13, cy + 26, 33, 8.5, -0.32, 0, 7); ctx.fill()
+    // #12488: lengthened and deepened with the wash — a long shadow only sells
+    // the low sun if the eye can actually see it at play scale
+    ctx.fillStyle = 'rgba(30,42,74,0.36)'
+    ctx.beginPath(); ctx.ellipse(cx - 16, cy + 26, 38, 9.5, -0.32, 0, 7); ctx.fill()
     // soil mound
     ctx.fillStyle = 'rgba(70,45,25,0.35)'; ctx.beginPath(); ctx.ellipse(cx, cy + 22, 26, 9, 0, 0, 7); ctx.fill()
     const sway = Math.sin((t * 2 + p.anim)) * 1.5
