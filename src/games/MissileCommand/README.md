@@ -286,7 +286,7 @@ npm run missilecmdcheck             # 227 checks: raid replay, sweep 24 seeds wa
                                   #   wave, own magazines, kill pays score2, seat-agnostic sim), wiring
                                   #   (#9540: lastBonus exact to the point, ledger delta = the
                                   #   printed bonus, card/wave/over/dud-click wiring pinned)
-npm run missilecmdcheck -- --mutant # 53 mutants, all must die
+npm run missilecmdcheck -- --mutant # 57 mutants, all must die
 npm run mcbatterydrive            # live browser three-button drive (13 checks): FAST pad
                                   #   declared, KeyB spends ONLY the center magazine, keys
                                   #   1/2/3 launch their battery from a foreign sector and
