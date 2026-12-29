@@ -1833,6 +1833,12 @@ const CentipedeGame = () => {
                 playerY: Math.round(state.player.y),
             }),
             canvas: () => canvas,
+            // #3586 — one sync repaint per step(): the contract runs the sim but
+            // rAF cannot run mid-evaluate, so without this the canvas stays on
+            // the last loop frame and no contract-driven capture can see the
+            // art (#12222 gap-4 capture diagnosis, 2026-12-29; the GrindCity
+            // pattern). Draw-only: no sim state touched.
+            draw: () => { draw() },
             // snapshot/restore omitted: rand closure is not JSON-serializable (#391).
         })
 
