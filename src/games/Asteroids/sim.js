@@ -41,7 +41,10 @@ export const INVULN_TICKS = 120   // ~2 s blinking invulnerability (arcade grace
 // cooldown; the arrival lands with mercy (the original ran a crash lottery;
 // this machine gives you the blink and the grace instead).
 export const HYPER_COOLDOWN = 60  // no re-jump for ~1 s (held button cannot spam)
-export const HYPER_INVULN = 45    // ~0.75 s of arrival grace
+export const HYPER_FAIL_AT = 24   // the machine's first die: rolls 24-31 of 0-31 kill
+export const HYPER_EDGE = 48      // the machine never spawned a jump near the edges
+export const HYPER_SAFE = 64      // no rock within this radius of the spawn point
+export const HYPER_SPAWN_TRIES = 24 // bounded seeded retries for a safe spawn
 export const HYPER_BLINK = 15     // hidden while rematerialising (~0.25 s)
 export const BONUS_LIFE_EVERY = 10000
 export const FIRE_COOLDOWN = 15
@@ -348,7 +351,7 @@ function attractDemo(gs, ev) {
 // while watching with no human input, watchStep drives instead.
 // ---------------------------------------------------------------------------
 export function tickAsteroids(gs, input = null) {
-    const ev = { shot: false, pitch: 0, smashed: 0, died: false, respawn: false, wave: 0, over: false, saucerSpawn: false, saucerShot: false, saucerKilled: null, hyper: false, flash: [] }
+    const ev = { shot: false, pitch: 0, smashed: 0, died: false, respawn: false, wave: 0, over: false, saucerSpawn: false, saucerShot: false, saucerKilled: null, hyper: false, hyperFail: false, flash: [] }
     gs.tickN++
     if (gs.over) { ev.over = true; return ev }
 
@@ -382,18 +385,49 @@ export function tickAsteroids(gs, input = null) {
                 }
             }
             if (act.fire && gs.ship.cooldown <= 0) fire(gs, ev)
-            // Hyperspace (#2001) — vanish, rematerialise at a SEEDED random
-            // point (same seed, same panic), throttle zeroed, then the blink
-            // and the arrival grace above. The driver never presses it.
+            // Hyperspace (#2001, #12331) — the machine's GAMBLE, not a free
+            // escape. 6502 disassembly (rev 4 ROM): a 0-31 roll, 24-31 (25%)
+            // fails and the ship is destroyed; that same value reduced to 0-7,
+            // doubled and increased by 4 (so 4-18) fails too when it is below
+            // the rock count on screen — the gamble grows with the crowd. A
+            // jump that survives both dice waits for a spawn point with no
+            // rock in its vicinity and away from the edges, zeroes the
+            // throttle and gets NO grace: the 1979 cabinet had none. #2001
+            // shipped arrival mercy as a deliberate departure; #12331 restored
+            // the machine's law (Jon: fidelity beats provability). The dice
+            // ride the run's stream, so ?seed=N replays every panic — and the
+            // WATCH driver's rollout sees the very roll the seat will make.
             if (act.hyper && gs.tickN >= gs.hyperReadyAt) {
-                gs.ship.x = rnd(gs) * gs.width
-                gs.ship.y = rnd(gs) * gs.height
-                gs.ship.vx = 0
-                gs.ship.vy = 0
                 gs.hyperReadyAt = gs.tickN + HYPER_COOLDOWN
-                gs.hyperUntil = gs.tickN + HYPER_BLINK
-                gs.invulnUntil = gs.tickN + HYPER_INVULN
-                ev.hyper = true
+                const roll = Math.floor(rnd(gs) * 32)
+                const crowd = (roll & 7) * 2 + 4
+                if (roll >= HYPER_FAIL_AT || crowd < gs.asteroids.length) {
+                    killShip(gs, ev) // the jump fails: the ship is destroyed
+                    ev.hyperFail = true
+                } else {
+                    // Safe spawn: bounded seeded retries until a rock-free
+                    // point away from the edges; a saturated field falls back
+                    // to the last candidate rather than spinning forever.
+                    let x = gs.width / 2
+                    let y = gs.height / 2
+                    for (let tries = 0; tries < HYPER_SPAWN_TRIES; tries++) {
+                        x = HYPER_EDGE + rnd(gs) * (gs.width - HYPER_EDGE * 2)
+                        y = HYPER_EDGE + rnd(gs) * (gs.height - HYPER_EDGE * 2)
+                        let clear = true
+                        for (const a of gs.asteroids) {
+                            const dx = a.x - x
+                            const dy = a.y - y
+                            if (dx * dx + dy * dy < HYPER_SAFE * HYPER_SAFE) { clear = false; break }
+                        }
+                        if (clear) break
+                    }
+                    gs.ship.x = x
+                    gs.ship.y = y
+                    gs.ship.vx = 0
+                    gs.ship.vy = 0
+                    gs.hyperUntil = gs.tickN + HYPER_BLINK
+                    ev.hyper = true
+                }
             }
         }
     }
