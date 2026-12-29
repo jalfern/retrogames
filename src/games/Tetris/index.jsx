@@ -76,6 +76,7 @@ const TetrisGame = () => {
     const screenRef = useRef('attract')
     const pausedRef = useRef(false)
     const overAtRef = useRef(0)
+    const finalRef = useRef(null) // #12066 gap 5: mirror of finalInfo for the canvas paint
     const lastLevelRef = useRef(0)
     // #4265 GAME TYPE / LEVEL / HEIGHT — the cartridge's setup flow, opened
     // with B from the attract. Defaults (A, 0, 0) replay the old any-key game.
@@ -184,7 +185,8 @@ const TetrisGame = () => {
                 try { localStorage.setItem('arcade.tetris.top', String(topScore)) } catch { /* private mode */ }
             }
             overAtRef.current = performance.now()
-            setFinalInfo({ score: s.score, lines: s.lines, level: s.level, top: topScore, mode: s.mode, complete: s.complete === true })
+            finalRef.current = { score: s.score, lines: s.lines, level: s.level, top: topScore, mode: s.mode, complete: s.complete === true }
+            setFinalInfo(finalRef.current)
             // #9489: a score that beats the wall's third place (or fills an
             // empty one, and never zero) opens the three-letter entry; the
             // confirm-and-restart key then saves and runs it back in one press.
@@ -209,6 +211,7 @@ const TetrisGame = () => {
             gs = newGame(level, (pin != null ? pin : seed === undefined ? seedCounter : seed) >>> 0, lastOptsRef.current)
             lockFlash = { cells: null, t: 0 }
             wasResting = false
+            finalRef.current = null
             setFinalInfo(null)
             setSc('play')
             // #11482 stage 3 — MUSIC TYPE: MUSIC-OFF never raises a bed (and
@@ -398,6 +401,28 @@ const TetrisGame = () => {
             }
         }
 
+        // #12066 gap 5: the over screen was the one screen not in the cart's
+        // language — a DOM sans-serif overlay sitting on the canvas while
+        // attract, play and every menu screen speak the 3x5 font. The ledger
+        // is painted in that font now: a veil over the frozen well, the
+        // headline in the cart red, the run's ledger, and the blink hint.
+        // Draw-only: the restart flow, the 800 ms over-guard and the #9489
+        // name-entry form (DOM tap targets) are untouched.
+        const paintOver = () => {
+            const f = finalRef.current
+            if (!f) return
+            ctx.fillStyle = 'rgba(0,0,0,0.78)'
+            ctx.fillRect(0, 0, W, H)
+            const mid = (str, sc) => (W - textW(str, sc)) / 2
+            const line = (str, y, color, sc = 1) => text5(ctx, str, mid(str, sc), y, color, sc)
+            line('GAME OVER', 78, '#f80000', 2)
+            line(`${String(f.score).padStart(6, '0')} - ${f.lines} LINES - LV ${String(f.level).padStart(2, '0')}`, 102, '#f8f8f8')
+            if (f.complete) line('B-TYPE CLEARED - BONUS PAID', 114, '#00b800')
+            line(`TOP ${String(f.top).padStart(6, '0')}`, 126, '#00e8f8')
+            line(`ENTER / R - LEVEL ${String(lastLevelRef.current).padStart(2, '0')}${lastOptsRef.current.mode === 'B' ? ` H${lastOptsRef.current.height}` : ''}`, 138, '#787878')
+            if (Math.floor(performance.now() / 450) % 2 === 0) line('TAP / PRESS ANY KEY', 164, '#f8f8f8')
+        }
+
         const paint = () => {
             if (screenRef.current === 'type' || screenRef.current === 'music' || screenRef.current === 'level') { paintMenu(); return }
             ctx.fillStyle = '#000'
@@ -412,6 +437,7 @@ const TetrisGame = () => {
             text5(ctx, '20 ROWS  7 PIECES  NO MERCY', FX, 34, '#787878', 1)
             paintField(s)
             paintPanel(s)
+            if (screenRef.current === 'over') paintOver() // #12066 gap 5
             if (toast > 0) {
                 ctx.fillStyle = `rgba(248,216,0,${Math.min(1, toast / 30)})`
                 text5(ctx, toastMsg, FX + (10 * CELL - textW(toastMsg, 2)) / 2, FY + 70, `rgba(248,216,0,${Math.min(1, toast / 30)})`, 2)
@@ -1013,18 +1039,9 @@ const TetrisGame = () => {
                 </div>
             )}
 
-            {screen === 'over' && finalInfo && (
-                <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-cyan-100 font-mono px-6">
-                    <h2 className="text-4xl font-black mb-2 text-red-400" style={{ textShadow: '3px 3px 0 #000' }}>GAME OVER</h2>
-                    <p className="text-lg">{String(finalInfo.score).padStart(6, '0')} &middot; {finalInfo.lines} lines &middot; level {String(finalInfo.level).padStart(2, '0')}</p>
-                    {finalInfo.complete && (
-                        <p className="text-sm text-emerald-300 mb-1">B-TYPE CLEARED - 25 LINES, CLEAR BONUS PAID</p>
-                    )}
-                    <p className="text-sm text-cyan-300/80 mb-4">TOP {String(finalInfo.top).padStart(6, '0')}</p>
-                    <p className="text-sm text-cyan-100/80 mb-2">ENTER / R runs it back at level {lastLevelRef.current}{lastOptsRef.current.mode === 'B' ? ` (B-TYPE H${lastOptsRef.current.height})` : ''}</p>
-                    <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
-                </div>
-            )}
+            {/* #12066 gap 5: the over ledger is canvas-painted now (paintOver) —
+                the one screen that was DOM sans-serif speaks the cart font.
+                The #9489 name-entry form below keeps its DOM tap targets. */}
 
             {/* #9489 TOP SCORE — the cart's three-letter initials table, DOM in
                 the over block only (the attract slice law keeps its own copy
