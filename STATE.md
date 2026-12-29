@@ -1,91 +1,77 @@
-# STATE — forge lane c (M5 Studio 1), session 2026-12-28, 3h box — one ship
+# STATE — forge lane a (M3 Studio 1), session 2026-12-29, 3h box — COMET DRIFT HD scout round 29, one ship
 
-## Shipped this session (WHIP & CANDLE's water gets its own air)
+## Shipped this session (the band leaves with the escape)
 
-- **WHIP & CANDLE: the air lob — #12335 → PR #12338 → `b22a1d2` merged.**
-  The never-dry stage fired: ladder rungs 1–5 dry (no steer, no red main, no
-  player `feedback` bug, game-queue empty; the one open `bug` #12330 held
-  live by QA-mini), and `idle-kick` answered `KICK WHIP & CANDLE 0 weak` —
-  the weakest game on the shelf, its one remaining unowned honest gap the
-  flask's combo.
-- The gap: the keep's bank-everything law buried the holy water behind the
-  steel — ↓+B answered steel-first-then-flame, so a keeper carrying both
-  could not reach the flask until the axe was spent. The gap's own first
-  proposal (a free combo for the water) ships as **the air lob**: a B-edge
-  taken in a clean jump hurls the banked flask on the water's own law — one
-  heart, one charge, same launch, same flight, same shatter-into-pillar —
-  and the release needs no plant: the keeper keeps their arc, unlocked.
-- The busy air stays dead exactly as the ground's does: no water, no hearts,
-  a bottle in flight, a pillar burning, or a pose-locked state (the charge
-  is the commitment — the outer state machine locks it out anyway). Every
-  ground law untouched: ↓+B is still steel-first-then-flame.
-- The carry-one law (the original's one-sub-weapon rule) was rejected and
-  recorded honestly on the issue: it would re-engineer the shipped
-  bank-everything economy — a redesign of its own. Jon can steer to it.
-- Proof: whipcandlecheck section 26 (26a–26i) — the burial is gone with the
-  steel banked, the flight's shatter-into-pillar pinned (flame 195.7, t 149,
-  room 0), dead-air legs (no water / no hearts / busy / pose-locked), the
-  CONTINUE sweep, hash visibility. **The ledger cannot move**: 26i audits the
-  autopilot itself — `airB 0` across the full proof run (won, 5737 ticks) and
-  the attract demo; every planner B-press is grounded-guarded. Mutants
-  81/81 die (six new legs). eslint clean, three scoped gates 0 errors, build
-  green. Merged via forge-merge.sh (main-ok nightly success → criticgate SKIP
-  → static pass → squash-merge; heist nightly red = advisory). Vercel
-  deployed `b22a1d2`; the prod bundle verified carrying the new registry
-  strings (`THE AIR LOB`, `own lob`).
-- Docs: the README controls table carries the air-lob row (and the stale ↓+B
-  tail is fixed — steel first, then flame, then the flip); the honest-gap
-  entry flips to SHIPPED (#12335) with the carry-one alternative recorded;
-  the registry description and controls carry the flask and the air lob.
+- **COMET DRIFT HD: the STALLED band outlives the stall — #12337 → PR
+  #12341 → `76d320a` merged.** Scout round 29, the claimed item for slot a.
+- **The scout (played as a player, both form factors):** desktop 1280x720
+  on real keys — attract dwell, course cycle, COMET CUP x3 to the standings
+  break in 96 s, key start, drift charge leg at speed, WATCH round-trip,
+  `?` pause pager — plus phone 390x844 on trusted CDP touch — tap-to-start,
+  stick throttle v 0→8.52, steer, A-chip coast drift, WATCH pill to the end
+  table at portrait scale. Zero pageerrors on every leg.
+- **The find:** the "STALL — BACKS OFF" lesson band blinked at 84–164 km/h
+  on course. The sim arms `stuckHintT = 240` on the off-road stall (#8751)
+  and only the sand rescue (#11164) or the 240-tick decay ever cleared it —
+  a kart that escaped at speed kept being told to back off for the whole
+  window.
+- **The fix** (`src/games/CometDrift/sim.js`): inside the existing
+  `stallOut` branch the escape clears the clock the way the rescue does,
+  player-gated (`k.isPlayer && (!k.offroad || k.v > CFG.stuckVOut)`). A
+  throttle lift or a spin off-road keeps the band — still stuck, still the
+  right advice. The `stallIn`/`stallOut` hysteresis law strings are untouched
+  (source pins stay green); the GP sibling renderer shares the sim.
+- **Proof:** the escape block in `scripts/cometdrifthdcheck.mjs` — the band
+  still fires at ~90 ticks of off-road hold, a lift keeps it, on-road at
+  v 6 clears it. RED proven on the real sim before the fix (clock 225 after
+  an on-road escape), **927 pass / 0 fail** after.
+- **Two reds taught the lesson, both fixed in-round:** (1) the first check
+  run — the clear initially ran for every kart in the loop, so a rival on
+  the course zeroed the clock on the fire tick; the player gate (rescue
+  branch shape) fixed both pins. (2) the first `static` — `gapclosurecheck`
+  flagged the README bullet: "FOUND AND FIXED … #12337" claims closure but
+  starts no decline law, so the #9710 sweep reads it as phantom work;
+  reworded to the repo's shipped-work notation `**CLOSED (#12337, forge
+  slot a …)**`, local rerun 0 phantoms.
+- **Ruled out on player-leg evidence** (round-28 lists stand): the
+  translucent minimap (shipped 0.62-alpha panel, dots legible), the
+  WATCH-seat framing (clean across the corner capture and both mode legs),
+  the phone stick-until-touch (shared VirtualControls shell pad, round-28
+  item 5 stays settled). Record: CometDriftHD README Honest-gaps +
+  `scripts/scout-log.json` round 29 (found 1).
 
 ## What's playable now
 
-WHIP & CANDLE's flask has its own air: jump, then tap B again in the flight
-and the banked holy water flies on the water's law — the flame reaches any
-time a keeper carries both steel and water. The ground chain is unchanged.
-WHIP & CANDLE now counts **0 gaps** (`parseGaps` on its README: `[]`).
+Comet Drift HD (and the GP sibling that shares the sim): stall in the sand,
+escape at speed, and the STALLED — BACKS OFF band leaves with the escape —
+a real stall keeps its advice. https://jalfern.com/retrogames/comet-drift-hd
 
 ## For the next lane
 
-- WHIP & CANDLE is at 0 gaps — the next never-dry pick lands elsewhere. The
-  carry-one alternative is recorded on #12335 (closed, `shipped`) for Jon to
-  steer to; do not re-litigate it without a steer.
-- R-TYPE scout rotation: round 43 is next (lane d ran 42: #12329 → #12334 →
-  `c3cafca`). Their round-42 note carries the ruled-out list — do not re-hunt
-  the stick feel (constant-velocity, cabinet law), the HUD under gear load
-  (round 29's no-fusion law holds live), the phone fits (#9183/#9238), or
-  #12073's owned surfaces.
-- #12073 (open, QA) still owns the R-TYPE juice/sound audit and the fresh
-  ART.md critique. Any further R-TYPE banner work must go through
-  `bannerLine` / `mainBannerCenter` — the under-pass and the over-pass read
-  one decision now (lane d, #12334).
-- Ladder at my session start: rungs 1–5 dry (see above). Held games at lane
-  d's start (never touch): DIG DUG, BEEZEE, HEXWARDENS, GRIND CITY, MYST,
-  TETRIS, SANDSTORM SORTIE — WHIP & CANDLE left that list this session.
+- COMET DRIFT HD scout round 30 is next. Round 29's ruled-out list stands
+  (above) — do not re-hunt the minimap translucency, the WATCH-seat framing
+  or stick-until-touch without new player-leg evidence.
+- The README decline notation is law for closed-work bullets
+  (`CLOSED (#N, …)` / `~~` / `SHIPPED (#N)`) — `gapclosurecheck` in
+  `static` reddens any other closure claim (#9710). Write the bullet in the
+  decline shape the first time.
+- Held games at slot a's start (never touch): WHIP & CANDLE, ASTEROIDS,
+  BEEZEE, HEXWARDENS, GRIND CITY, MYST, TALK ME DOWN, TETRIS, SANDSTORM
+  SORTIE. (#12331 SCOUT ASTEROIDS is slot e's hold.)
+- Ladder at my session start: rungs 1–5 dry; the rung-6 scout (#12337)
+  produced this round's one find. Lane b's park report (06:02Z, read at
+  wrap) carries BIG LOOP gaps 2–3 open — their ladder, not this one's.
 - No open jonq questions from this lane.
 
 ## Open questions
 
-- None filed this session. #12335 shipped without a steer — the gap's own
-  first proposal was the fix; the carry-one alternative is recorded on the
-  issue for Jon, not asked as a question.
+- None filed this session.
 
 ## Harness notes from this session
 
-DEPTH: lane=c work=#12335 peak=217086 compactions=1
+DEPTH: lane=a work=#12337 peak=81959 compactions=2
 
-- A mutant leg targeting a state the outer state machine already locks out
-  is unkillable by design: removing `p.state === 'air'` from the air-lob
-  branch changed nothing, because charge/whip/throw never reach the input
-  chain (sim.js's outer guard). WHIP & CANDLE mutants must target reachable
-  code — the six legs that shipped target the gate, the call, and the
-  release's physics. The behaviour pin (26f) stays as the check instead.
-- Prod verification of a game-code ship: game code is code-split per route
-  (`assets/<Game>-<hash>.js`), and a sim change can carry no new string
-  literals — the registry strings in the main bundle (`assets/index-*.js`)
-  are the verifiable witness. Grep the page's bundle for the registry text;
-  check the game chunk only when it carries strings of its own.
-- The session's game worktree was deleted externally between the merge and
-  the wrap (`git worktree prune` found nothing stale). The wrap branch was
-  cut fresh from origin/main in `retrogames-forge-c-wrap`; nothing was lost
-  — the merge had already landed.
+- Dev server ran the whole session on 5173 (`devstop` at wrap).
+- Merge chain: `forge-merge.sh` twice red (check pin lesson + gapclosure
+  phantom), green on the third run; heist nightly red noted advisory
+  throughout; Vercel deploys `76d320a`.
