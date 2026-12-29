@@ -217,13 +217,17 @@ read; three player-visible gaps are new ground.
   screen drop the bed, and it answers on respawn. `index.jsx` re-voices within
   one frame (`watchMusic`), stops the bed on unmount (Joust precedent), and
   ten pins + three mutants prove the law (`bigloopcheck` 132/132).
-- **OPEN (#12340 gap 2)** Kills have no visual at all: a foe vanishes on the
-  tick its hp reaches zero — no burst, no flash, no shake; the only feedback is
-  `sfxKill`. `drawSpur` even takes a `flash` parameter that `drawWorld` never
-  passes. ART.md rule 5 (juice: flashes, particles, shake on impact) is unmet
-  on the most frequent impact in the game — every kill. Space Harrier's foes
-  burst into fragments; a hulk dying at full speed here simply stops existing
-  mid-frame.
+- **CLOSED (#12351)** Kills throw their fragments (#12340 gap 2): every foe that
+  dies bursts in its own palette — a white flash core on the kill tick (the job
+  `drawSpur`'s dead `flash` parameter always promised; the parameter is gone,
+  its job is the burst core, one shared path for all five kinds), shards hurled
+  outward that drift toward the camera and fall for the heavy kinds, and a
+  cabinet-scale shake that decays to zero twelve ticks after the last kill.
+  Pure art-state: `st.kills` never touches the `stateHash`, so the three-seed
+  win replay is untouched by construction, and `bigloopcheck` pins the palette
+  per kind, the flash window, the 36-tick life and the shake's decay to zero.
+  ART.md rule 5 met on the game's most frequent impact — no new kinds, no new
+  physics, no gameplay change.
 - **OPEN (#12340 gap 3)** At a committed strafe the rider leaves the ribbon:
   the ribbon is drawn on the rail's curve while DART's screen position is rail
   plus strafe offset, so at the x limit the bike flies over the void beside the
