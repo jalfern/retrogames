@@ -58,6 +58,17 @@ export const SAUCER_SCORE = 125
 // saucer pin) replay byte-identical.
 export const SMART_FIRST_WAVE = 7
 export const SMART_SCORE = 25 // arcade bills it as an ICBM-class warhead; VCS Table 1's 125 cruise slot already belongs to the ferry craft
+// Scoring multiplier (#12470) — Wikipedia §Gameplay: "The scoring multiplier
+// begins at 1x and advances by 1x after every second level, to a maximum of
+// 6x; this multiplier affects both target and bonus values." Waves 1-2 pay
+// 1x, 3-4 pay 2x, …, 11+ pay the 6x cap. Targets (the 25s and the 125) and
+// the wave-clear bonus all ride it; the 10k bonus-city threshold does not
+// move — the multiplier only fills the bank at the cabinet's pacing. The
+// waves 1..2 legs run at 1x, so every early-wave byte pin replays untouched.
+export const MULTIPLIER_MAX = 6
+export function waveMultiplier(wave) {
+    return Math.min(MULTIPLIER_MAX, 1 + Math.floor((Math.max(1, wave) - 1) / 2))
+}
 export const CENTER_SILO_X = 400 // the battery of the "much greater speed"
 export const CENTER_ABM_SPEED = 28
 export const SMART_DETECT_R = 60 // a live blast inside this line is sensed
@@ -217,11 +228,13 @@ export function startWave(gs, opts = {}) {
 }
 
 function nextWave(gs) {
+    const cleared = gs.wave // #12470 — the bonus pays at the wave JUST defended's multiplier
     gs.wave++
     gs.state = 'waveEnd'
     let bonus = 0
     gs.cities.forEach((c) => { if (c.alive) bonus += 100 })
     gs.silos.forEach((s) => { if (s.alive) bonus += s.ammo * 50; s.ammo = 10 })
+    bonus *= waveMultiplier(cleared) // #12470 — Wikipedia §Gameplay: the multiplier affects bonus values too
     gs.lastBonus = bonus // #9540 — the card shows what the ledger pays
     addScore(gs, bonus)
     gs.waveBreak = WAVE_BREAK_TICKS // world seconds, never setTimeout (#1525)
@@ -637,7 +650,7 @@ export function tickMc(gs, cmd = null) {
                     return
                 }
                 m.dead = true
-                addScore(gs, 25) // #3630 slice 2: the kill pays the seat that took it
+                addScore(gs, 25 * waveMultiplier(gs.wave)) // #3630 slice 2: the kill pays the seat that took it — #12470: at the wave's multiplier
                 // #3707 crowd-kill audio: the arcade billed 25 at once for every
                 // missile a single explosion downed — our ring stayed silent
                 // however many it swept. One 'multikill' per kill beyond the
@@ -659,7 +672,7 @@ export function tickMc(gs, cmd = null) {
             const dy = s.y - e.y
             if (Math.sqrt(dx * dx + dy * dy) < e.radius + SAUCER_HIT_R) {
                 s.dead = true
-                addScore(gs, SAUCER_SCORE) // #3630 slice 2: the 125 pays the live seat
+                addScore(gs, SAUCER_SCORE * waveMultiplier(gs.wave)) // #3630 slice 2: the 125 pays the live seat — #12470: at the wave's multiplier
                 gs.events.push('saucerkill')
                 saucerWrecks.push([s.x, s.y])
                 // #3638 kill juice — a white flash plus six debris ticks, the

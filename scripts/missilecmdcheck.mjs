@@ -24,7 +24,7 @@ import {
     attractSmart, ATTRACT_SMART_EVERY,
     SAUCER_FIRST_WAVE, SAUCER_SCORE,
     SMART_FIRST_WAVE, SMART_SCORE, CENTER_SILO_X, CENTER_ABM_SPEED, ABM_SPEED,
-    clusterMode, addScore, CITY_EVERY, REVIVE_FX_TICKS,
+    clusterMode, addScore, CITY_EVERY, REVIVE_FX_TICKS, waveMultiplier, MULTIPLIER_MAX,
 } from '../src/games/MissileCommand/sim.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { plant, pull } from './lib/mutateguard.mjs'
@@ -109,6 +109,65 @@ const trace = (seed, ticks) => {
         'makeRun rebuilds the whole board (6 cities, 3×10 ammo, wave 1, score 0)')
 }
 
+// --------------------------------------------- scoring multiplier (#12470) ---------
+// Wikipedia §Gameplay: "The scoring multiplier begins at 1x and advances by
+// 1x after every second level, to a maximum of 6x; this multiplier affects
+// both target and bonus values." The table is the law; the staged kills and
+// clears prove the law reaches the ledger at every payment site. The 10k
+// bonus-city threshold does NOT move — the multiplier only fills the bank at
+// the cabinet's pacing (#3753's bank pins grade that law untouched), and the
+// waves 1..2 legs run at 1x (their byte pins sit in the saucer section).
+console.log('scoring multiplier (#12470): the table, the kills, the bonus')
+{
+    const table = []
+    for (let w = 1; w <= 14; w++) table.push(waveMultiplier(w))
+    ok(JSON.stringify(table) === JSON.stringify([1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 6, 6]),
+        'the multiplier advances 1x after every second level to the 6x cap (waves 1..14)',
+        table.join(','))
+    ok(waveMultiplier(0) === 1 && waveMultiplier(-3) === 1, 'a zero or negative wave clamps to 1x (never below the floor)')
+    ok(waveMultiplier(30) === MULTIPLIER_MAX, 'the cap holds forever past wave 11')
+
+    // target site: a staged warhead kill pays 25 × the live wave's multiplier
+    // (the same path a smart bomb's 25 rides — one law, every warhead).
+    const killAt = (wave) => {
+        const g = makeRun(31337)
+        g.wave = wave
+        g.spawning = false; g.missilesLeftInWave = 0
+        g.saucersLeftInWave = 0; g.smartLeftInWave = 0; g.saucers = []
+        g.warheads = [{ id: 1, x: 400, y: 300, startX: 400, startY: 0, targetX: 400, targetY: 550, speed: 1.7, color: '#f00', coverUntil: 0 }]
+        g.blasts = [{ x: 400, y: 300, radius: 10, growing: false, color: '#fff' }]
+        const s0 = g.score
+        let guard = 0
+        while (g.warheads.length && guard++ < 60) tickMc(g, null)
+        return g.score - s0
+    }
+    ok(killAt(1) === 25, 'a wave-1 intercept pays the flat 25 (1x)')
+    ok(killAt(3) === 50, 'a wave-3 intercept pays 50 (2x)')
+    ok(killAt(6) === 75, 'a wave-6 intercept pays 75 (3x)')
+
+    // bonus site: a drained sky clears the wave, and the card's number is the
+    // CLEARED wave's multiplier — the wave just defended, not the next one
+    // (a wave-2 clear pays 1x even though wave 3, the wave that follows, pays 2x).
+    const clearAt = (wave) => {
+        const g = makeRun(31338)
+        g.wave = wave
+        g.spawning = false; g.warheads = []; g.blasts = []; g.saucers = []
+        g.saucersLeftInWave = 0; g.smartLeftInWave = 0; g.missilesLeftInWave = 0
+        const cities = citiesAlive(g)
+        const ammo = g.silos.filter((s) => s.alive).reduce((n, s) => n + s.ammo, 0)
+        const before = g.score
+        let guard = 0
+        while (g.state !== 'waveEnd' && guard++ < 10) tickMc(g, null)
+        return { paid: g.score - before, flat: 100 * cities + 50 * ammo, last: g.lastBonus }
+    }
+    const c2 = clearAt(2)
+    ok(c2.paid === c2.flat && c2.last === c2.flat,
+        'a wave-2 clear pays the flat bonus (1x — the cleared wave, not the 2x wave that follows)')
+    const c3 = clearAt(3)
+    ok(c3.paid === c3.flat * 2 && c3.last === c3.flat * 2,
+        'a wave-3 clear pays the bonus × 2 (the multiplier reaches the bonus value)')
+}
+
 // ------------------------------------------------------- the proof sweep ---------
 console.log('the gunner: waves 1..5 clean across the seeded sweep (the WATCH route)')
 {
@@ -191,12 +250,16 @@ console.log('doctrine pins: intercept HIGH, urgent first, cover-then-retry')
 // the 125-point kill, and the wave-clear hold).
 console.log('saucers (#3629): the wave gate holds byte-exact')
 {
-    const t5 = (seed) => {
+    // #12470 — the ledger now rides the wave multiplier, so these hashes are
+    // the MULTIPLIER-ERA truth (waves 1..2 pay 1x and their legs are pinned
+    // separately below; waves 3..5 moved with the rule, by construction).
+    // The `stop` parameter grades the 1x legs on the same mix.
+    const t5 = (seed, stop = PROVEN_WAVES) => {
         const gs = makeRun(seed)
         let h = 2166136261
         const mix = (n) => { h ^= Math.round(n * 1000) + 0x7fffffff; h = Math.imul(h, 16777619) }
         let guard = 0
-        while (gs.wave <= PROVEN_WAVES && !gs.over && guard++ < 40000) {
+        while (gs.wave <= stop && !gs.over && guard++ < 40000) {
             const cmd = gunnerStep(gs)
             tickMc(gs, cmd)
             mix(gs.tick); mix(gs.score); mix(gs.wave)
@@ -208,13 +271,24 @@ console.log('saucers (#3629): the wave gate holds byte-exact')
         }
         return h >>> 0
     }
-    const PINNED = { 7922: 1284933163, 15841: 2147471376, 31660: 1756787345 }
+    const PINNED = { 7922: 3576349315, 15841: 1178491400, 31660: 2512529945 }
     let drift = 0
     for (const [seed, want] of Object.entries(PINNED)) {
         const got = t5(Number(seed))
         if (got !== want) { drift++; console.log(`  drift seed ${seed}: ${got} != ${want}`) }
     }
-    ok(drift === 0, 'waves 1..5 traces pin byte-identical to the pre-saucer sim (3 seeds)', `${drift} drifted`)
+    ok(drift === 0, 'waves 1..5 traces pin byte-identical to the multiplier-era ledger (3 seeds)', `${drift} drifted`)
+    // #12470 — the 1x legs: waves 1..2 pay 1x, so their trace is byte-identical
+    // to the PRE-multiplier sim. These constants were recorded from the sim
+    // before the multiplier landed; a regression that moves an early-wave
+    // score goes red HERE, not only inside the waves 1..5 hash.
+    const PINNED_1X = { 7922: 3675794798, 15841: 3218247624, 31660: 712395643 }
+    let drift1x = 0
+    for (const [seed, want] of Object.entries(PINNED_1X)) {
+        const got = t5(Number(seed), 2)
+        if (got !== want) { drift1x++; console.log(`  drift-1x seed ${seed}: ${got} != ${want}`) }
+    }
+    ok(drift1x === 0, 'the waves 1..2 legs (1x) replay byte-identical to the pre-multiplier sim (3 seeds)', `${drift1x} drifted`)
     ok(SAUCER_FIRST_WAVE === 6, 'the ferry gate sits at wave 6 (Atari 1981 manual §6)', `${SAUCER_FIRST_WAVE}`)
     // structural: nothing saucer-shaped exists below the gate, on every wave
     let early = 0
@@ -270,7 +344,8 @@ console.log('saucers (#3629): entry, launches, the 125 kill, the wave hold')
     gs.blasts = [{ x: 400, y: 160, radius: 5, growing: true, color: '#fff' }]
     const s0 = gs.score
     tickMc(gs, null)
-    ok(gs.saucers.length === 0 && gs.score - s0 === SAUCER_SCORE, 'a fireball that touches the hull burns it for 125')
+    ok(gs.saucers.length === 0 && gs.score - s0 === SAUCER_SCORE * waveMultiplier(SAUCER_FIRST_WAVE),
+        `a fireball that touches the hull burns it for 125×${waveMultiplier(SAUCER_FIRST_WAVE)} at wave 6 (#12470)`)
     ok(gs.blasts.some((b) => b.x === 400 && b.y === 160), 'the kill leaves its own wreck fireball')
     // the wave cannot clear while a ferry is owed, and does once it has crossed
     const g2 = makeRun(78)
@@ -498,8 +573,8 @@ console.log('smart bombs (#3630): entry, evade, the center-only kill, the wave h
     g4.blasts = [{ x: 300, y: 300, radius: 10, growing: true, center: true, color: '#fff' }]
     const s1 = g4.score
     tickMc(g4, null)
-    ok(g4.warheads.length === 0 && g4.score - s1 === SMART_SCORE && g4.events.includes('smartkill'),
-        `a center-battery fireball kills it for ${SMART_SCORE} (arcade ICBM-class tax)`)
+    ok(g4.warheads.length === 0 && g4.score - s1 === SMART_SCORE * waveMultiplier(SMART_FIRST_WAVE) && g4.events.includes('smartkill'),
+        `a center-battery fireball kills it for ${SMART_SCORE}×${waveMultiplier(SMART_FIRST_WAVE)} at wave 7 (arcade ICBM-class tax, #12470)`)
     ok(g4.blasts.some((b) => b.center), 'the kill leaves its own wreck fireball')
     // §6 detect & evade: an incoming, seen ABM pushes the bomb off its line
     const g5 = mk(79)
@@ -1325,8 +1400,16 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
             `if (gs.wave >= SAUCER_FIRST_WAVE) {`,
             `if (gs.wave >= 1) {`],
         ['a burned ferry pays warhead points (125 becomes 25)', S,
-            `addScore(gs, SAUCER_SCORE) // #3630 slice 2: the 125 pays the live seat`,
-            `addScore(gs, 25) // mutant: the 125 slot shrinks`],
+            // #12470 re-anchor: the saucer line gained the wave multiplier —
+            // the mutant shrinks the SLOT, the multiplier law stays planted.
+            `addScore(gs, SAUCER_SCORE * waveMultiplier(gs.wave)) // #3630 slice 2: the 125 pays the live seat — #12470: at the wave's multiplier`,
+            `addScore(gs, 25 * waveMultiplier(gs.wave)) // mutant: the 125 slot shrinks`],
+        ['#12470: the multiplier ignores the wave (every kill pays flat)', S,
+            `return Math.min(MULTIPLIER_MAX, 1 + Math.floor((Math.max(1, wave) - 1) / 2))`,
+            `return 1`],
+        ['#12470: the bonus rides the NEXT wave\'s multiplier (the cleared wave is forgotten)', S,
+            `bonus *= waveMultiplier(cleared)`,
+            `bonus *= waveMultiplier(gs.wave)`],
         ['the wave clears regardless of owed ferries (spawned-after-clear ghost)', S,
             `gs.saucers.length === 0 && gs.saucersLeftInWave === 0`,
             `true`],
