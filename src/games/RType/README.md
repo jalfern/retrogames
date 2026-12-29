@@ -792,6 +792,55 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #43, #12457, slot a, 2026-12-29): played
+as a player on both form factors and the whole campaign, then held every
+surface against the cabinet and ART.md. Desktop (1280x720, real keys): attract
+dwell, a ~90 s organic run (the #7982 teach-curve deaths x3 in the opening
+pocket, PHASE-1 closed 12→gape, LEG 1→2 at 51.6 s, PHASE-2 cores 8/8→0/0,
+continue x2, the 20 k score 1UP, final 29,000), then a live-sheet tour that
+answered every boss, verb and fx on a living hull. Phone (390x844 + 844x390,
+trusted CDP touch): both fits certified (#9183/#9238), the pad chips dumped
+live — BOMB spent 3→2→1, the POD deployed and recalled, the THROW launched.
+Four legs were new this round. The campaign arc, end to end on one fixture
+seat (toBellmite + dobkDie): the ending rose at fin 32, the card held at fin
+126, the ride home ran, and the cabinet returned to attract at fin 991 — the
+FINALE constants (180 clear + 360 home + 360 card + 90 hold) hold exactly.
+The duelist's full ritual on a coopOff seat: it hunted at the 110 stand-off
+firing aimed darts every ~110 ticks, wound up at e.t 260, dashed, and swept
+off the screen — zero rng, exactly as written. The '?' ops card: a
+hardware-shaped Question keydown froze the sim with the card up, and Enter
+did not resume — by design, the card closes on '?' or the Resume button. And
+a real-keys Dobkeratops fight with no invincibility: vulcan taps brought the
+walker 26→0 in ~5 s while the snake tenant came out (snakeExt 0.3→1→0); zero
+deaths, zero pageerrors on every leg.
+
+Three anomalies were chased to ground this round and all three closed as
+probe artifacts — each with a confirming probe, recorded so no later round
+re-hunts them. (1) The duelist "vanished" mid-hunt at ~2 s, well before its
+commitAt 260: the CPU wingman shot it down. setup() without coopOff leaves
+the demo seat's wing on duty — wing live, ten vulcan rounds in flight with no
+keys held — and the score paid +300, DUEL.score, at the exact sample the
+hunter disappeared. DUEL.hp is 2 ("soft, but two vulcan pays — it is a
+fighter, not chaff"), and a fighter that can be shot down is the design; the
+coopOff seat runs the whole ritual untouched. (2) The ship drifted right at
+exactly scroll speed with no keys held: the left-edge clamp caught it —
+measured, screen 15→5→2 pinned while world x tracked camX tick for tick. The
+crush law (crushX 4: "this close to the left edge and the world kills you")
+would fell a real player parked there; the fixture's invincibility is the only
+thing standing between that seat and the crush. (3) '?' did not freeze the
+sim: the driver's press('?') is a Shift+Slash keydown without e.shiftKey, so
+the handler never saw a Question — a hardware-shaped dispatch freezes, the
+card reads, and the resume law holds.
+
+**found: 0** — every surface walked answered; nothing player-visible missing
+vs the cabinet. Ruled out by play this round, recorded so round 44 does not
+re-hunt: the stick feel (constant-velocity — round 42), the HUD under full
+gear load (round 29's no-fusion law), the phone fits (#9183/#9238 certified,
+both legs seated and firing clean again), the banner backing plus the
+juice/sound audit (#12073 owns both — not duplicated), the teach-curve deaths
+(#7982), the dark seat/carry/1UP (#2980), the continue window (#7717), the
+HI row (round 40), and the gate-banner tail (round 42, shipped).
+
 Scout notes (SCOUT R-TYPE rotation #42, #12329, slot d, 2026-12-29): played
 as a player on both form factors, then held every surface against the cabinet
 and ART.md. Desktop (1280x720, real keys): attract dwell over the living
