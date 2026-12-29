@@ -782,7 +782,8 @@ not from its siblings:
 | ↓ + A | **dagger** — spends one heart: 1 damage, flat flight (no arc). With a blessed quiver (the clock room's payout) it spends a charge instead and throws a **three-dagger volley**; at 0 hearts this is the **crouch-whip** — you charge from the squat without standing, and the release sweeps **low**: it takes floor-standing foes but misses the candle and the crown (the standing whip is still the answer to high targets) |
 | ↑ + A | **hurl the banked cross** (the Iron Knight drops it) — one heart and one of its three charges per volley; turned at the wall, it comes home. At the stair strip it mounts the stair (the strip's law comes first) |
 | ↑ + B (grounded, watch charge, hearts left) | **raise the stopwatch** (the east-gallery sconce pays it) — one heart and one of its three charges: the world holds ~5 world-seconds (living foes and axes hang, both clocks freeze; the Sovereign and his bolts do not). One freeze at a time; the keeper keeps his own time |
-| ↓ + B (grounded, axe banked, hearts left, none in flight) | **hurl the banked axe** (the Iron Knight drops it nine px west of the cross) — one heart and one of its three charges per volley: an arcing steel the walls kill silently and the ground takes (it sticks, then is gone). The dagger's own law — the clock room's gilded candles break for +150, the skeleton pays a hurt, the robed body rings clang while the bare crown pays. The glass never slows it, the watch never holds it. With no axe banked or one already flying, ↓ + B is the flip, then the jump |
+| ↓ + B (grounded, axe banked, hearts left, none in flight) | **hurl the banked axe** (the Iron Knight drops it nine px west of the cross) — one heart and one of its three charges per volley: an arcing steel the walls kill silently and the ground takes (it sticks, then is gone). The dagger's own law — the clock room's gilded candles break for +150, the skeleton pays a hurt, the robed body rings clang while the bare crown pays. The glass never slows it, the watch never holds it. With no axe banked or one already flying, ↓ + B is the **water's lob** (steel first, then flame — one heart and one flask charge); with neither answering, the flip, then the jump |
+| B (airborne, flask banked, hearts left, one flask + one pillar clear) | **the air lob — the water's own air** (#12335): B taken in a clean jump hurls the banked holy water on the water's own law — the same flat, fast bottle, the same shatter into a pillar of blessed fire. The release needs no plant: the keeper keeps their arc, unlocked. With no water banked, the air busy, or the keeper pose-locked (the charge is the commitment), B in the air stays dead, as it was. The ground chain is untouched: ↓ + B is still steel-first-then-flame |
 | X / B (grounded, charge in hand) | **flip the hourglass** — spends a banked charge: no jump, the hall runs at half rate for ~7 world-seconds (clock included) |
 | X / B (grounded, empty hand) | jump — onto the ledge where the bonewright stands; the glass never eats the jump |
 | ? | pause + rules |
@@ -902,13 +903,23 @@ This is six rooms, not the keep. What Castlevania has that this slice does
   first); the walk-over restores 4 blood, half the eight-beat bar, and pays
   no score — blood is the keep's answer, the coin's answer stays score.
   CONTINUE sweeps the floor; the streak survives the death, like the score.
-- **Open — the flask's combo is not its own.** The original's sub-weapon
-  roster (dagger, cross, axe, holy water, stopwatch) is complete here, but
-  the keep's bank-everything law buries the water behind the steel: ↓+B
-  throws the axe first ("steel first, then flame" is the sim's own comment),
-  so a keeper carrying both cannot reach the flask until the axe is spent.
-  The original carries one sub-weapon at a time and never faces the choice;
-  a free combo for the water (or a carry-one law) is the open question.
+- **SHIPPED (#12335) — the flask's combo is not its own.** The original's
+  sub-weapon roster (dagger, cross, axe, holy water, stopwatch) is complete
+  here, but the keep's bank-everything law buried the water behind the
+  steel: ↓+B threw the axe first ("steel first, then flame"), so a keeper
+  carrying both could not reach the flask until the axe was spent. The
+  water's own air is the fix: a B-edge taken in a clean jump hurls the
+  banked flask on the water's law — one heart and one charge, the same flat
+  fast bottle, the same shatter-into-pillar — and the release needs no
+  plant, so the keeper keeps their arc, unlocked. The exclusivity holds in
+  the air as on the ground (one flask in flight, one pillar burning), the
+  pose-locked air stays dead (the charge is the commitment), and the ground
+  chain is untouched: ↓+B is still steel-first-then-flame. The autopilot's
+  B-presses are all grounded-guarded — whipcandlecheck section 26 proves
+  airB 0 across the ledger run and the demo — so the pinned ledgers never
+  move. The carry-one law (the original's one-sub-weapon rule) stays
+  recorded as the alternative: it would re-engineer the bank-everything
+  economy, a redesign of its own, and Jon can steer to it.
 
 Every gap above is a deliberate slice boundary or a scout's finding, not an
 oversight; the issue thread (#7415) and #12312 track them for later slices.
