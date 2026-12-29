@@ -419,7 +419,7 @@ export function drawBackground (ctx, cam, tick, loop = 1) {
                 ctx.fillStyle = silC
                 ctx.beginPath(); ctx.arc(x + 2, y + 2, r, 0, 7); ctx.fill()
             }
-            // #7596: leaf notches on the lit rim — 1px bites in the deep tone,
+            // #7596: leaf notches on the lit rim — 2px bites in the deep tone (#12099 r2: 1px sampled away at phone scale),
             // hash-placed on the drawn silhouette (round/spiky rim, columnar
             // left edge); the fan palm's frond edges are already thin
             if (kind !== 1) {
@@ -428,19 +428,24 @@ export function drawBackground (ctx, cam, tick, loop = 1) {
                     ctx.fillStyle = deep
                     if (kind === 3) {
                         const cw2 = Math.max(3, Math.floor(r * 0.7))
-                        ctx.fillRect(x - Math.floor(cw2 / 2), base - 2 - Math.floor(r * 1.5) + Math.floor(hn * r * 1.5), 1, 2)
+                        ctx.fillRect(x - Math.floor(cw2 / 2), base - 2 - Math.floor(r * 1.5) + Math.floor(hn * r * 1.5), 2, 2)
                     } else {
-                        ctx.fillRect(x - r + Math.floor(hn * r * 1.6), y - r + Math.floor(hn * r * 0.9), 1, 2)
+                        ctx.fillRect(x - r + Math.floor(hn * r * 1.6), y - r + Math.floor(hn * r * 0.9), 2, 2)
                     }
                 }
             }
             // #7610 gap 3: dapple reads as moonlight only on one axis — the
             // lit dash rides the top-left rim and its shade twin lands on the
             // bottom-right rim, so every dappled crown shows its light side.
-            if (kind !== 1 && kind !== 3 && ((i * 48271) >>> 0) % 4 === 0) {
+            // #12099 round 2: the foliage marks were 1px bites and 2x1 dashes —
+            // at phone scale (canvas nearest-upscaled ~1.4x) they sampled away and
+            // the crown wall read as smooth arch blobs. The bites are now 2x2 and
+            // the lit rim dash 3x1 at one-in-three, so the wall keeps its foliage
+            // texture at 390x844 / 844x390 as well as at desktop play scale.
+            if (kind !== 1 && kind !== 3 && ((i * 48271) >>> 0) % 3 === 0) {
                 ctx.fillStyle = C.dapLit
-                ctx.fillRect(x - Math.floor(r * 0.8), y - Math.floor(r * 0.4), 2, 1)
-                ctx.fillRect(x - Math.floor(r * 0.4), y - Math.floor(r * 0.8), 2, 1)
+                ctx.fillRect(x - Math.floor(r * 0.8), y - Math.floor(r * 0.4), 3, 1)
+                ctx.fillRect(x - Math.floor(r * 0.4), y - Math.floor(r * 0.8), 3, 1)
                 ctx.fillStyle = deep
                 ctx.fillRect(x + Math.floor(r * 0.4), y + Math.floor(r * 0.6), 2, 1)
             }
