@@ -278,7 +278,7 @@ export default function GravelYard() {
     const selectRef = useRef(1)
     const keys1Ref = useRef({})
     const keys2Ref = useRef({})
-    const hudRef = useRef({ toast: '', toastT: 0, radio: null, radioT: 0, shake: 0, flash: 0, popT: 0, popCents: 0, popLossT: 0, popLossC: 0, boardShake: 0, stampT: 0, jamFlash: 0, tipT: 0, pinT: 0, puffs: [], plumes: [] })
+    const hudRef = useRef({ toast: '', toastT: 0, radio: null, radioT: 0, shake: 0, flash: 0, popT: 0, popCents: 0, popLossT: 0, popLossC: 0, boardShake: 0, stampT: 0, jamFlash: 0, tipT: 0, pinT: 0, jogT: 0, puffs: [], plumes: [] })
     const overAtRef = useRef(0)
     const seedRef = useRef(1)
     const modelSeatRef = useRef(null)
@@ -398,6 +398,11 @@ export default function GravelYard() {
             if (f.k === 'radio') { hud.radio = { who: f.who, text: f.text }; hud.radioT = 170 }
             if (f.k === 'orderDone') { hud.popT = 26; hud.popCents = f.cents || 0 }
             if (f.k === 'jam') { hud.shake = 26; hud.jamFlash = 30 }
+            // #12094: the jog remedy had sound only — a real jam hit now kicks
+            // the deck visibly (stones bounce + dust off the screen feet), so
+            // the fix reads with the sound off. Draw-only; jog fx only fires
+            // when a jam actually exists (engine jog() denies otherwise).
+            if (f.k === 'jog') { hud.jogT = 22; hud.shake = Math.max(hud.shake, 6) }
             if (f.k === 'spill') { hud.shake = 16; if (f.cost) { hud.popLossT = 26; hud.popLossC = f.cost } } // #6349: the charge rides the spill fx
             if (f.k === 'refuse') hud.shake = 16
             if (f.k === 'refuse') hud.boardShake = 22 // the order board rattles on a strike
@@ -801,6 +806,7 @@ export default function GravelYard() {
             if (hud.jamFlash > 0) hud.jamFlash--
             if (hud.tipT > 0) hud.tipT--
             if (hud.pinT > 0) hud.pinT--
+            if (hud.jogT > 0) hud.jogT--
             const vCtl = voiceRef.current
             if (vCtl.okT > 0) vCtl.okT--
             for (const p of hud.puffs) p.t--
@@ -916,6 +922,24 @@ export default function GravelYard() {
                     ctx.globalAlpha = 0.5 - age / 60
                     ctx.fillStyle = '#9a9a9a'
                     ctx.beginPath(); ctx.arc(plantX + 12 + k + Math.floor(age / 4), plantY - 2 - age, 2 + age / 8, 0, Math.PI * 2); ctx.fill()
+                }
+                ctx.globalAlpha = 1
+            }
+            // #12094: jog kick — the shaker takes a hit: deck stones bounce out
+            // of phase and dust pops off the screen feet. Same 1px pixel language
+            // as the running-deck stones and the jam smoke; ~0.37 s.
+            if (hud.jogT > 0) {
+                for (let i = 0; i < 5; i++) {
+                    const ph = [1, 3, 2, 0, 1][(Math.floor(hud.jogT / 2) + i) % 5]
+                    ctx.fillStyle = i % 2 ? PAL_DECK_A : PAL_DECK_B
+                    ctx.fillRect(plantX + 10 + i * 15, plantY + 2 - ph, 2, 2)
+                }
+                for (let i = 0; i < 2; i++) {
+                    const age = 22 - hud.jogT + i * 5 // 0..22, staggered
+                    if (age < 0) continue
+                    ctx.globalAlpha = Math.max(0, 0.45 - age / 48)
+                    ctx.fillStyle = '#b9a58a'
+                    ctx.beginPath(); ctx.arc(plantX + (i ? 88 : 6) + (i ? age / 3 : -age / 4), baseY - 6 - age, 1.5 + age / 10, 0, Math.PI * 2); ctx.fill()
                 }
                 ctx.globalAlpha = 1
             }
