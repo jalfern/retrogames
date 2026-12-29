@@ -670,7 +670,7 @@ export function drawTank(ctx, tr, camX, t) {
     ctx.restore()
 }
 
-export function drawCar(ctx, c, camX, t) {
+export function drawCar(ctx, c, camX, t, marked) {
     const x = c.x - camX, y = c.y
     if (x < -120 || x > W + 120) return
     if (!c.air) {
@@ -684,6 +684,13 @@ export function drawCar(ctx, c, camX, t) {
     ctx.fillStyle = '#23303f'
     ctx.beginPath()
     ctx.moveTo(-32, -6); ctx.lineTo(-28, -22); ctx.lineTo(-6, -24); ctx.lineTo(4, -34); ctx.lineTo(26, -34); ctx.lineTo(32, -18); ctx.lineTo(34, -6); ctx.closePath(); ctx.fill()
+    if (marked) {
+        // #12411: the in-range tell — a faint brighten on the body outline,
+        // the same blue as the grab burst and the ground ring under it
+        ctx.strokeStyle = 'rgba(159,212,255,0.6)'
+        ctx.lineWidth = 1.5
+        ctx.stroke()
+    }
     ctx.fillStyle = '#0d1219'
     ctx.beginPath(); ctx.arc(-18, -4, 9, 0, 6.28); ctx.arc(18, -4, 9, 0, 6.28); ctx.fill()
     ctx.fillStyle = '#9fd4ff'; ctx.fillRect(-20, -22, 12, 8); ctx.fillRect(6, -32, 14, 8)
@@ -693,6 +700,28 @@ export function drawCar(ctx, c, camX, t) {
     ctx.fillStyle = '#ffe9b0'; ctx.fillRect(dir * 30, -24, 4, 5)
     const flash = Math.sin(t * 14) > 0
     ctx.fillStyle = flash ? '#ff4444' : '#4488ff'; ctx.beginPath(); ctx.arc(0, -38, 5, 0, 6.28); ctx.fill()
+    ctx.restore()
+}
+
+// The in-range tell (#12411): a thin pulsing ground ring under the car HURL
+// would take right now — drawn once per frame from the shell's own car pass,
+// like the debris trail (#12407), no second particle path. The blue is the
+// grab burst's (#9fd4ff): the ring pre-announces exactly what the burst
+// confirms. It breathes at 1 Hz so the motion carries it at phone-landscape
+// scale, where a static thin line would vanish into the paving.
+export function drawGrabRing(ctx, c, camX, t) {
+    const x = c.x - camX, y = c.y + 5
+    if (x < -120 || x > W + 120) return
+    const pu = 0.5 + 0.5 * Math.sin(t * 6.28)
+    const rx = 42 + pu * 8            // 42..50 — the car (half-width 34) sits inside
+    const ry = rx * 0.22
+    ctx.save()
+    ctx.strokeStyle = `rgba(159,212,255,${(0.16 + pu * 0.1).toFixed(3)})`
+    ctx.lineWidth = 5
+    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 6.28); ctx.stroke()
+    ctx.strokeStyle = `rgba(159,212,255,${(0.55 + pu * 0.35).toFixed(3)})`
+    ctx.lineWidth = 2
+    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 6.28); ctx.stroke()
     ctx.restore()
 }
 

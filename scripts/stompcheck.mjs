@@ -16,7 +16,7 @@
 import {
     makeGame, step, stateHash, buildingsLeft, cityName, damagePlayer, buildCity,
     MONSTERS, MONSTER_KEYS, MONSTER_RULES,
-    W, GROUND, DAYS,
+    W, GROUND, DAYS, grabbableCar,
 } from '../src/games/Stomptown/sim.js'
 import { plan } from '../src/games/Stomptown/planner.js'
 import { MESSAGES, PRESS } from '../src/games/Stomptown/attract.js'
@@ -684,6 +684,56 @@ const flatten = (gs) => {
     r.check('HURL with no traffic in reach grabs nothing — the grip is 96px, not the block',
         !gs0.player.held && gs0.cars.length === 1)
 
+    // #12411: the in-range tell — the shell marks exactly the car HURL would
+    // take, and hides whenever the press would not grip. The predicate is the
+    // reach rule's one source of truth (grabCar takes it; the shell draws it),
+    // so the law is pinned on the predicate itself: the nearest car in reach,
+    // marked iff on the ground and not climbing, stunned, hauling, mid-revert
+    // or ended — with the 96px grip strict (a car at exactly 96px is traffic).
+    const gsm = makeGame({ seed: 6 })
+    disarm(gsm)
+    gsm.civilians.length = 0
+    for (const b of gsm.buildings) if (b.x + b.w > 200 && b.x < 800) b.alive = false
+    if (!gsm.buildings.some((b) => b.alive)) gsm.buildings[gsm.buildings.length - 1].alive = true
+    const pm = gsm.player
+    pm.x = 400; pm.y = GROUND; pm.onGround = true; pm.invuln = 1e9; pm.facing = 1
+    gsm.cars.push({ x: 490, y: GROUND, vx: 0, hp: 2, reload: 1e9, wob: 0 })
+    gsm.cars.push({ x: 470, y: GROUND, vx: 0, hp: 2, reload: 1e9, wob: 0 })
+    const marked = grabbableCar(gsm)
+    r.check('the tell marks the NEAREST car in reach — 470 before 490',
+        marked === gsm.cars[1] && marked.x === 470, `marked=${marked ? marked.x : 'null'}`)
+    // the grip is strict: exactly 96px is traffic, one pixel inside is a target
+    gsm.cars.length = 0
+    gsm.cars.push({ x: 496, y: GROUND, vx: 0, hp: 2, reload: 1e9, wob: 0 })
+    r.check('a car at exactly 96px wears no ring — the grip is strict',
+        grabbableCar(gsm) === null, `marked=${grabbableCar(gsm) ? 'yes' : 'no'}`)
+    gsm.cars[0].x = 495
+    r.check('one pixel inside the grip the ring appears',
+        grabbableCar(gsm) === gsm.cars[0], `marked=${grabbableCar(gsm) ? grabbableCar(gsm).x : 'null'}`)
+    // the tell hides in every state the press would not grip — each guard is
+    // load-bearing; the mutant that drops one dies on its own line
+    const hide = (name, apply) => {
+        const keep = { stunT: pm.stunT, climb: pm.climb, onGround: pm.onGround, held: pm.held, reverting: pm.reverting, end: gsm.end }
+        apply()
+        r.check(`the tell hides ${name} — the press would not grip`,
+            grabbableCar(gsm) === null, `marked=${grabbableCar(gsm) ? 'yes' : 'no'}`)
+        pm.stunT = keep.stunT; pm.climb = keep.climb; pm.onGround = keep.onGround
+        pm.held = keep.held; pm.reverting = keep.reverting; gsm.end = keep.end
+    }
+    hide('mid-stun', () => { pm.stunT = 30 })
+    hide('mid-climb', () => { pm.climb = gsm.buildings.find((b) => b.alive) })
+    hide('airborne', () => { pm.onGround = false })
+    hide('hauling', () => { pm.held = gsm.cars[0] })
+    hide('mid-revert', () => { pm.reverting = true })
+    hide('after the tour ends', () => { gsm.end = 'won' })
+    // end to end: the marked car IS the car the press takes — the tell never
+    // points at a grip the rule would refuse
+    play(gsm)
+    const marked2 = grabbableCar(gsm)
+    play(gsm, { throw: true })
+    r.check('the marked car IS the one HURL takes — the tell previews the grip',
+        !!marked2 && pm.held === marked2, `held=${pm.held ? pm.held.x : '-'} marked=${marked2 ? marked2.x : 'null'}`)
+
     // the arc is anti-armor: a thrown car deals a stomp's 2 to a tank deck in
     // flight, and a second haul finishes it for the tank's 400
     const gs2 = makeGame({ seed: 6 })
@@ -1236,6 +1286,9 @@ if (process.argv.includes('--mutate')) {
         // the signature haul: each mutant kills one law of grab-and-hurl
         ['thrown cars forget gravity', SIMF, 'pr.vy += HURL_G', 'pr.vy += 0'],
         ['the grip reaches across the whole city', SIMF, 'if (d < GRAB_R && d < bd) { best = c; bd = d }', 'if (d < 100000 && d < bd) { best = c; bd = d }'],
+        // the in-range tell (#12411): the predicate IS the rule — drop a guard
+        // and the tell points at a car the press would not take
+        ['the tell points at a car mid-stun', SIMF, 'if (p.held || p.climb || !p.onGround || p.stunT > 0 || p.reverting || gs.end) return null', 'if (p.held || p.climb || !p.onGround || p.reverting || gs.end) return null'],
         ['punching while hauling still swings a fist', SIMF, 'if (p.held) throwHeld(gs)   // a raised car IS the punch — it flies instead', 'if (false) throwHeld(gs)'],
         ['the arc flies over the crowd unhit', SIMF, 'if (Math.abs(c.x - pr.x) < 36 && Math.abs(c.y - 34 - pr.y) < 54) {', 'if (Math.abs(c.x - pr.x) < 0 && Math.abs(c.y - 34 - pr.y) < 54) {'],
         ['the landing blast spares the traffic', SIMF, 'if (Math.abs(c.x - pr.x) < 110) {', 'if (Math.abs(c.x - pr.x) < 0) {'],

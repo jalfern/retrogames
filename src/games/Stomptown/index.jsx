@@ -13,10 +13,10 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 
-import { W, H, GROUND, FIXED_DT, MONSTERS, MONSTER_KEYS, HP_MAX, cityName, buildingsLeft, makeGame, step, stateHash, damagePlayer, windowRect } from './sim.js'
+import { W, H, GROUND, FIXED_DT, MONSTERS, MONSTER_KEYS, HP_MAX, cityName, buildingsLeft, makeGame, step, stateHash, damagePlayer, windowRect, grabbableCar } from './sim.js'
 import { plan } from './planner.js'
 import { MESSAGES, PRESS } from './attract.js'
-import { pal, buildSkyline, makeStars, makeClouds, drawSky, drawSkylineRow, drawGround, drawBuildings, drawRubble, drawCivilian, drawTank, drawCar, drawHeli, drawHuman, drawBlimp, drawMonster, drawBullets, drawHud } from './art.js'
+import { pal, buildSkyline, makeStars, makeClouds, drawSky, drawSkylineRow, drawGround, drawBuildings, drawRubble, drawCivilian, drawTank, drawCar, drawGrabRing, drawHeli, drawHuman, drawBlimp, drawMonster, drawBullets, drawHud } from './art.js'
 
 const rand = (a, b) => a + Math.random() * (b - a)
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)]
@@ -250,7 +250,13 @@ const StomptownGame = () => {
             drawGround(ctx, g)
             drawRubble(ctx, g)
             drawBuildings(ctx, g, (a, b) => rand(a, b))
-            for (const c of g.cars) drawCar(ctx, c, g.camX, t)
+            // #12411: the in-range tell — the shell marks exactly the car HURL
+            // would take right now (sim's one reach rule), under the car and on
+            // its outline. The ring is drawn before the car pass so the car
+            // sits inside it; both hide whenever the press would not grip.
+            const mark = grabbableCar(g)
+            if (mark) drawGrabRing(ctx, mark, g.camX, t)
+            for (const c of g.cars) drawCar(ctx, c, g.camX, t, c === mark)
             for (const tr of g.tanks) drawTank(ctx, tr, g.camX, t)
             for (const c of g.civilians) drawCivilian(ctx, c, g.camX, t)
             const p = g.player
