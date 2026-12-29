@@ -897,7 +897,10 @@ const BeeGame = () => {
         }
 
         const finishRun = () => {
-            const entry = { score: gs.score, nectar: gs.delivered, garden: gs.world.name, date: new Date().toISOString().slice(2, 10) }
+            // #12306: the entry carries the banked pollen beside the nectar —
+            // #81's board asked for "a leader board for nectar and pollen", and
+            // pollen only ever rode inside the score before this.
+            const entry = { score: gs.score, nectar: gs.delivered, pollen: gs.pollenDelivered, garden: gs.world.name, date: new Date().toISOString().slice(2, 10) }
             const b = [...board(), entry].sort((x, y) => y.score - x.score).slice(0, 8)
             localStorage.setItem('beezee.board', JSON.stringify(b))
             // #12055: the over card used to read `end.nectar`, which finishRun never
@@ -907,6 +910,7 @@ const BeeGame = () => {
             flightNo += 1
             setEnd({
                 score: gs.score, delivered: gs.delivered, nectar: gs.delivered,
+                pollen: gs.pollenDelivered, // #12306: the headline's ✿ column
                 cause: gs.end === 'sun' ? 'THE SUN SET' : 'STUNG DOWN',
                 cleared: gs.end === 'delivered',
                 next: GARDENS[flightNo % GARDENS.length].name,
@@ -1207,7 +1211,7 @@ const BeeGame = () => {
                     }
                     return {
                         screen: screenRef.current, t: gs.t, day: CFG.day, score: gs.score,
-                        delivered: gs.delivered, health: gs.health, end: gs.end, garden: gs.world.name,
+                        delivered: gs.delivered, pollenDelivered: gs.pollenDelivered, health: gs.health, end: gs.end, garden: gs.world.name,
                         x: b.x, y: b.y, z: b.z, yaw: b.yaw, pitch: b.pitch,
                         vx: b.vx, vy: b.vy, vz: b.vz, uv: gs.uv, nectar: b.nectar, pollen: b.pollen,
                         stuck: b.stuck, scare: gs.scare, wind: [wx, wz],
@@ -1384,7 +1388,9 @@ const BeeGame = () => {
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-amber-50 font-mono px-6">
                     <h2 className="text-4xl font-black mb-1">{end.cause}</h2>
                     <p className="text-lg mb-1">
-                        {end.score} pts · {end.nectar}🌼 banked{end.cleared ? ' · MEADOW CLEARED' : ''}
+                        {/* #12306: the ✿ column — the run's banked pollen, the load's
+                            other half (#81's board asked for nectar AND pollen). */}
+                        {end.score} pts · {end.nectar}🌼 · {end.pollen}✿ banked{end.cleared ? ' · MEADOW CLEARED' : ''}
                     </p>
                     {/* #12055: the flight you just finished names the meadow the
                         next one flies — the progression the attract demo always
@@ -1397,7 +1403,11 @@ const BeeGame = () => {
                         {board().map((r, i) => (
                             <div key={i} className="flex justify-between gap-2">
                                 <span>{i + 1}. {r.garden}</span>
-                                <span>{r.nectar}🌼 {r.score}</span>
+                                {/* #12306: rows recorded before the column existed carry
+                                    no pollen field — their pollen was never counted, so
+                                    none is claimed (honesty about history); new rows
+                                    always do, and the ✿ is the HUD's own glyph. */}
+                                <span>{r.nectar}🌼 {typeof r.pollen === 'number' ? `${r.pollen}✿ ` : ''}{r.score}</span>
                                 <span className="opacity-60">{r.date}</span>
                             </div>
                         ))}

@@ -515,6 +515,8 @@ const stingAt = (g, bx, by, bz, load) => {
         ok(spills && spills.length === 1 && spills[0].lost === 3 && spills[0].pollen === 3,
             `the spill tell did not carry the whole load (${JSON.stringify(spills)})`)
         ok(g.health === CFG.health - 1, 'the sting did not cost a heart')
+        ok(g.pollenDelivered === 0,
+            `a spilled load was counted as banked (${g.pollenDelivered}) — the counter only counts what reached the hive (#12306)`)
     }
 
     // (2) symmetry: one flower buys one nectar AND one pollen — and a sting on
@@ -552,6 +554,16 @@ const stingAt = (g, bx, by, bz, load) => {
         ok(g.score - before === want,
             `delivery banked ${g.score - before} for 2 nectar + 2 pollen — expected ${want}`)
         ok(b.nectar === 0 && b.pollen === 0, 'delivery left the load behind')
+        // #12306: the ledger column tracks the load — the count the over card
+        // and the board row show (#81's "a leader board for nectar and pollen").
+        ok(g.pollenDelivered === 2,
+            `the hive counted ${g.pollenDelivered} banked pollen for a 2-pollen delivery — expected 2 (#12306)`)
+        // and it accumulates: a second, different load ADDS — the counter is a
+        // ledger, not a last-write-wins field.
+        b.nectar = 1; b.pollen = 3
+        step(g, {})
+        ok(g.delivered === 3 && g.pollenDelivered === 5,
+            `two deliveries banked ${g.delivered}🌼 / ${g.pollenDelivered}✿ — expected 3 / 5 (#12306)`)
     }
 }
 
