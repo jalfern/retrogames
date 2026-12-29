@@ -18,7 +18,7 @@ import {
 import { plan } from '../src/games/QBert/planner.js'
 import { sfxFor, VOICED, SILENT } from '../src/games/QBert/sound.js'
 import { MUSIC } from '../src/utils/AudioController.js'
-import { COILS, coilX, coilY, discHalfW, discRy, DISC_FRAMES, DISC_RY, ballScale, BALL_FRAMES, BALL_R, COILY_BALL_R, COILY_BALL_W, bertFrame, BERT_GEO, BERT_LAND_TICKS, bertTuft, CUBE_SIDE, sideMargin, tunnelArch, TUNNEL_RAMP, BONUS_PLINTH, bonusGroundY, baseSeatY, BASE_RAMP } from '../src/games/QBert/art.js'
+import { COILS, coilX, coilY, discHalfW, discRy, DISC_FRAMES, DISC_RY, ballScale, BALL_FRAMES, BALL_R, COILY_BALL_R, COILY_BALL_W, bertFrame, BERT_GEO, BERT_LAND_TICKS, bertTuft, CUBE_SIDE, sideMargin, tunnelArch, TUNNEL_RAMP, BONUS_PLINTH, bonusGroundY, baseSeatY, BASE_RAMP, BASE_SILL, tunnelFootRect } from '../src/games/QBert/art.js'
 import { PAINTERS, VAULT_FLOOR_Y } from '../src/games/QBert/reimagined.js'
 import { Report } from './lib/harness.mjs'
 import { MESSAGES, PRESS } from '../src/games/QBert/attract.js'
@@ -814,6 +814,15 @@ const HW_ = 12
     r.check('the tunnel ramp is four strictly-climbing steps >= 8 lum apart (a flat-black shaft goes red)',
         TUNNEL_RAMP.length >= 4 && rl.every((v, i) => i === 0 || v - rl[i - 1] >= 8),
         rl.map((v) => v.toFixed(1)).join(','))
+    // #12445: the mouths must seat on the floor line — a foot that stops short
+    // (or vanishes) puts the slabs back to floating panels in the sky
+    r.check('both tunnel feet run slab sill -> floor line with a positive width (#12445)',
+        [-1, 1].every((sd) => {
+            const f = tunnelFootRect(sd)
+            return f.y0 === (sd < 0 ? TUNNEL.left.y1 : TUNNEL.right.y1)
+                && f.y1 === BASE_SILL && f.x1 > f.x0 && f.x0 - 3 >= 0 && f.x1 + 3 < W
+        }),
+        `L=${JSON.stringify(tunnelFootRect(-1))} R=${JSON.stringify(tunnelFootRect(1))}`)
 }
 
 // ------------------------------------------------ round modes + the round ----

@@ -89,6 +89,7 @@ export const CLASSIC_PAINTER = {
     runnerSprite: (kind, frame) => CLASSIC_RUNNER(kind, frame),
     slickSprite: () => CLASSIC_SLICK(),
     tunnelSprite: (side) => CLASSIC_TUNNEL(side),
+    tunnelFoot: (ctx, side) => CLASSIC_TUNNEL_FOOT(ctx, side),
     bonusFieldSprite: () => classicBonusField(),
     critterSprite: (tier, frame) => classicCritter(tier, frame),
     bonusStage: (ctx, w, h) => CLASSIC_STAGE(ctx, w, h),
@@ -106,6 +107,7 @@ import {
     cubeSprite as CLASSIC_CUBE, bertSprite as CLASSIC_BERT, ballSprite as CLASSIC_BALL,
     discSprite as CLASSIC_DISC, coilySprite as CLASSIC_COILY, runnerSprite as CLASSIC_RUNNER,
     slickSprite as CLASSIC_SLICK, tunnelSprite as CLASSIC_TUNNEL, paintBg as CLASSIC_BG,
+    tunnelFoot as CLASSIC_TUNNEL_FOOT,
     lifeGlyph as CLASSIC_GLYPH, bonusStage as CLASSIC_STAGE,
     pyramidBase as CLASSIC_BASE, coilyBallSprite as CLASSIC_COILY_BALL,
 } from './art.js'
@@ -564,6 +566,9 @@ export const REIMAGINED = {
     runnerSprite,
     slickSprite,
     tunnelSprite,
+    // the vault floor already seats the reimagined scene; the foot columns are
+    // the classic skin's grounding (#12445 gap 1), so here the key is a no-op
+    tunnelFoot: () => {},
     bonusFieldSprite,
     critterSprite,
     bonusStage,
