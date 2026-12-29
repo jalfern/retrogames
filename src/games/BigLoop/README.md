@@ -239,6 +239,13 @@ read; three player-visible gaps are new ground.
   per kind, the flash window, the 36-tick life and the shake's decay to zero.
   ART.md rule 5 met on the game's most frequent impact — no new kinds, no new
   physics, no gameplay change.
+  Re-watched at live speed in #12357 (QA, studio): five kinds dying in sequence
+  on a real 60 fps cabinet frame — three natural, wisp and anvil as real bullet
+  kills on a cleared field — with the 16-burst cap holding as distinct colored
+  pops under an 18-way injection, flash cores reading as bright pops rather than
+  grey blobs, and a mid-loop kill during the ring roll rotating with the world
+  while the HUD stays upright. The watch list (one blob, grey core,
+  shake-vs-roll) all reads clean: no new gap.
 - **CLOSED (#12363)** At a committed strafe the rider left the ribbon: DART is
   drawn in screen space (5.2 px per world unit over the frame centre) while the
   ribbon was projected in world space at a half-width of 2.4 against a ±12
