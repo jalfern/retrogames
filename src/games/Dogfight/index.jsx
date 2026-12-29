@@ -879,32 +879,106 @@ const DogfightGame = () => {
             return s
         })
 
-        // tracers: one Points cloud per faction, recycled from the sim's bullets
+        // tracers: one Points cloud + one streak cloud per faction, recycled
+        // from the sim's bullets. The art pass (#12375) found the old form —
+        // an attenuated 2.4px point per bullet — invisible at the chase cam:
+        // sub-pixel dots that additive gold washed out against the dawn sky,
+        // so the look page's "streams that arc with the sight picture" never
+        // arrived. Each bullet now drags a billboarded streak along its own
+        // velocity (14 m at the 400 m/s muzzle, ~0.6 m wide so it survives
+        // distance) and carries a screen-constant head bead. WebGL lines are
+        // 1px and died on the horizon, hence quads, not LineSegments.
         const MAXB = 160
+        const TRAIL_T = 0.035 // s of trail — the streak a tracer leaves in the eye
+        const TRAIL_W = 0.55 // half-width in m — the streak's body at distance (~2px at a 300 m merge)
         const mkTracers = (color) => {
             const geo = keep(new THREE.BufferGeometry())
             const pos = new Float32Array(MAXB * 3)
             geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
             const pts = new THREE.Points(geo, keep(new THREE.PointsMaterial({
-                size: 2.4, map: keep(sparkTex()), transparent: true, depthWrite: false,
+                size: 8, map: keep(sparkTex()), transparent: true, depthWrite: false,
+                sizeAttenuation: false,
                 blending: THREE.AdditiveBlending, color, fog: false, // light source: the aerial haze must not dull the streams that show where bandits are
             })))
             pts.frustumCulled = false
             scene.add(pts)
-            return { geo, pos, pts }
+            const qgeo = keep(new THREE.BufferGeometry())
+            const qpos = new Float32Array(MAXB * 12)
+            qgeo.setAttribute('position', new THREE.BufferAttribute(qpos, 3))
+            const qidx = new Uint16Array(MAXB * 6)
+            for (let i = 0; i < MAXB; i++) {
+                const v = i * 4
+                qidx[i * 6] = v; qidx[i * 6 + 1] = v + 1; qidx[i * 6 + 2] = v + 2
+                qidx[i * 6 + 3] = v; qidx[i * 6 + 4] = v + 2; qidx[i * 6 + 5] = v + 3
+            }
+            qgeo.setIndex(new THREE.BufferAttribute(qidx, 1))
+            const quads = new THREE.Mesh(qgeo, keep(new THREE.MeshBasicMaterial({
+                // solid gold body, not additive: a stream aimed away from the
+                // cam crosses the pale horizon band, where additive washes to
+                // nothing — the body must carry its own colour, the head bead
+                // (additive spark) carries the glow.
+                transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide,
+                color, fog: false,
+            })))
+            quads.frustumCulled = false
+            scene.add(quads)
+            return { geo, pos, qgeo, qpos, pts, quads }
         }
         const T0 = mkTracers(0xffd76a)
         const T1 = mkTracers(0xff5a3c)
+        const _axis = new THREE.Vector3(), _view = new THREE.Vector3(), _side = new THREE.Vector3(), _mid = new THREE.Vector3()
         const paintTracers = (t, bullets, faction) => {
             let n = 0
             for (const b of bullets) {
                 if (b.faction !== faction || n >= MAXB) continue
-                t.pos[n * 3] = b.x; t.pos[n * 3 + 1] = b.y; t.pos[n * 3 + 2] = b.z
+                const i3 = n * 3, i12 = n * 12
+                t.pos[i3] = b.x; t.pos[i3 + 1] = b.y; t.pos[i3 + 2] = b.z
+                // head at the bullet, tail dragged back along the velocity;
+                // the quad faces the camera so the streak keeps its width
+                const tx = b.x - b.vx * TRAIL_T, ty = b.y - b.vy * TRAIL_T, tz = b.z - b.vz * TRAIL_T
+                _axis.set(tx - b.x, ty - b.y, tz - b.z).normalize()
+                _mid.set((b.x + tx) / 2, (b.y + ty) / 2, (b.z + tz) / 2)
+                _view.copy(camera.position).sub(_mid)
+                _side.crossVectors(_axis, _view)
+                // edge-on stream (fired straight along the view): the cross
+                // product collapses, so fall back to a horizontal side — the
+                // bead chain still reads, but the body keeps some width
+                if (_side.lengthSq() < 1e-6) { _side.set(-_axis.z, 0, _axis.x); if (_side.lengthSq() < 1e-6) _side.set(1, 0, 0) }
+                _side.normalize().multiplyScalar(TRAIL_W)
+                const o = i12
+                t.qpos[o] = b.x + _side.x; t.qpos[o + 1] = b.y + _side.y; t.qpos[o + 2] = b.z + _side.z
+                t.qpos[o + 3] = b.x - _side.x; t.qpos[o + 4] = b.y - _side.y; t.qpos[o + 5] = b.z - _side.z
+                t.qpos[o + 6] = tx - _side.x; t.qpos[o + 7] = ty - _side.y; t.qpos[o + 8] = tz - _side.z
+                t.qpos[o + 9] = tx + _side.x; t.qpos[o + 10] = ty + _side.y; t.qpos[o + 11] = tz + _side.z
                 n++
             }
-            for (let i = n; i < MAXB; i++) t.pos[i * 3 + 1] = -9999
+            for (let i = n; i < MAXB; i++) {
+                t.pos[i * 3 + 1] = -9999
+                const o = i * 12
+                for (let k = 0; k < 4; k++) { t.qpos[o + k * 3] = 0; t.qpos[o + k * 3 + 1] = -9999; t.qpos[o + k * 3 + 2] = 0 }
+            }
             t.geo.attributes.position.needsUpdate = true
+            t.qgeo.attributes.position.needsUpdate = true
             t.pts.visible = n > 0
+            t.quads.visible = n > 0
+        }
+
+        // muzzle bloom: the stream's other half of the look page's promise —
+        // a spark at the muzzle on every shot, gold for the scout, red for
+        // the bandits, gone in two frames. Spawned from the shot event's own
+        // bullet, so the flash sits where the stream begins.
+        const flashes = []
+        const FLASH_MAX = 24
+        const flashTex = keep(sparkTex())
+        const spawnFlash = (x, y, z, color) => {
+            if (flashes.length >= FLASH_MAX) return
+            const s = new THREE.Sprite(new THREE.SpriteMaterial({
+                map: flashTex, transparent: true, depthWrite: false,
+                blending: THREE.AdditiveBlending, color, opacity: 0.95,
+            }))
+            s.position.set(x, y, z); s.scale.set(2.6, 2.6, 1)
+            scene.add(s)
+            flashes.push({ s, t: 0 })
         }
 
         const booms = []
@@ -935,6 +1009,12 @@ const DogfightGame = () => {
         const handleEvents = (evts) => {
             for (const e of evts) {
                 if (e.type === 'shot') {
+                    // the bloom sits on the bullet the shot just made — the
+                    // stream's origin, wherever the cone put the muzzle
+                    for (let i = gs.bullets.length - 1; i >= 0; i--) {
+                        const b = gs.bullets[i]
+                        if (b.owner === e.who) { spawnFlash(b.x, b.y, b.z, e.who === 0 ? 0xffd76a : 0xff5a3c); break }
+                    }
                     if (e.who === 0) {
                         // the report tells the truth about the barrel: a hot
                         // Vickers cracks thin and high, discipline stays deep
@@ -1175,6 +1255,15 @@ const DogfightGame = () => {
                 b.s.scale.set(4 + k * 40, 4 + k * 40, 1)
                 b.s.material.opacity = Math.max(0, 1 - k)
                 if (k >= 1) { scene.remove(b.s); booms.splice(i, 1) }
+            }
+            // muzzle blooms: two frames of spark at the muzzle, then gone
+            for (let i = flashes.length - 1; i >= 0; i--) {
+                const b = flashes[i]
+                b.t += ft / 1000
+                const k = b.t / 0.09
+                b.s.scale.set(2.6 + k * 1.6, 2.6 + k * 1.6, 1)
+                b.s.material.opacity = Math.max(0, 0.95 * (1 - k))
+                if (k >= 1) { scene.remove(b.s); b.s.material.dispose(); flashes.splice(i, 1) }
             }
 
             engineAcc += ft
@@ -1481,6 +1570,7 @@ const DogfightGame = () => {
             canvas.removeEventListener('pointerdown', onStagePointer)
             cancelAnimationFrame(raf)
             for (const b of booms) scene.remove(b.s)
+            for (const b of flashes) { scene.remove(b.s); b.s.material.dispose() }
             for (const b of puffs) { scene.remove(b.s); b.s.material.dispose() }
             scene.remove(glow); glow.material.dispose()
             disposables.forEach((d) => { if (d.dispose) d.dispose() })

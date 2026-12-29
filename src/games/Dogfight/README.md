@@ -156,6 +156,15 @@ untouched: a tell, never a rule.
 
 ## Honest gaps
 
+- **CLOSED (#12375, QA lane studio 2026-12-29 — art & fidelity pass): the
+  tracers never arrived.** The streams were one attenuated 2.4px point per
+  bullet — sub-pixel at chase distance, and additive gold on the pale dawn
+  horizon washed to nothing: a 12-round burst showed zero visible tracers.
+  Each bullet now drags a camera-facing solid-gold streak (a billboarded
+  quad along its own velocity, 14 m at the muzzle, with an edge-on fallback
+  — WebGL's fixed 1px lines died on the horizon, hence quads) and carries a
+  screen-constant head bead; every shot blooms a two-frame spark where the
+  stream begins. Draw-only: `sim.js` untouched.
 - **CLOSED (#10051, QA studio 2026-12-22 — art & fidelity pass): the airframe
   now wears the dawn.** The fields are painted BY the dawn palette (#7994);
   the airframe was the last lit object left, and the 15° key gives a lit
