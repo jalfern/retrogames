@@ -539,11 +539,18 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     // round-2 score-arc bullet, `Closed by #12384`, is declined) and pins
     // the new honest state: exactly the two open bullets remain, and none
     // of them is the shipped score arc.
+    // AMENDED 2026-12-29 (slot b, #12405): both round-2 bullets shipped and
+    // were closed by the book in the same PR — the landscape chrome by
+    // #12402 (PR #12403, `08d2432`, closed late: the bullet sat unclosed and
+    // phantom-kicked MarbleMadness#0 for a cycle) and the GOAL-label clip by
+    // #12405 (the glyph margin law). The `=== 2` state is gone; the honest
+    // state is EMPTY again — every scout-round bullet has shipped and the
+    // original law (a shipped bullet never phantom-kicks) is what this pin
+    // now holds.
     const gaps = parseGaps(read('src/games/MarbleMadness/README.md'))
-    ok(gaps.length === 2
-        && gaps.every((g) => /Landscape chrome overlap|goal-distance label/i.test(g))
-        && !gaps.some((g) => /HIGH SCORE|score arc/i.test(g)),
-        '#9705: parseGaps(MarbleMadness README) — shipped bullets decline (the round-2 score arc, Closed by #12384) and only the two honest open bullets of scout round #2 remain (amended from === 0, #12384)')
+    ok(gaps.length === 0
+        && !read('src/games/MarbleMadness/README.md').match(/Open —\s*\n?\s*scout round #2\.(?!\s*Closed)/),
+        '#9705: parseGaps(MarbleMadness README) — shipped bullets decline (score arc #12384, landscape #12402, goal label #12405) and the list is EMPTY: no phantom gap remains to kick (amended from === 2, #12405)')
 }
 {
     // #9718: the phantom that re-kicked CENTIPEDE gap 0 every tick. The
