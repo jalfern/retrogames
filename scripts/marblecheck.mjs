@@ -551,6 +551,34 @@ ok('brake budget fits physics (maxV needs >0.4 + v*6)', CFG.maxV > 0.1)
             }
             return true
         })())
+        // #12405 gap 1 amended this block in place: the glyph margin law. The
+        // chevron stays where goalCompass puts it; the label's glyphs clamp into
+        // the rival's margin box (#9520 gap 6 law, same constants). The sweep
+        // proves the law is load-bearing: the unclamped box clips in the
+        // camera-lag regime (marble off centre mid-roll, portrait), the clamped
+        // one never does.
+        ok('goal label glyphs clamp into the margin box; the lag regime is real', (() => {
+            const HW = 21.6, ASC = 7, DESC = 2
+            const vw = { w: 390, h: 700, top: 20, margin: 14, slack: 14 }
+            let clippedRaw = 0, clippedFixed = 0
+            for (const fx of [0.2, 0.4, 0.6, 0.8]) for (const fy of [0.45, 0.6, 0.75]) {
+                const mx = 390 * fx, my = 700 * fy
+                for (let a = 0; a < 360; a += 15) for (const dist of [40, 90, 180, 360, 720]) {
+                    const c = goalCompass(mx + Math.cos(a * Math.PI / 180) * dist,
+                        my + Math.sin(a * Math.PI / 180) * dist, mx, my, vw)
+                    if (!c) continue
+                    const rx = c.x - Math.cos(c.angle) * 17, ry = c.y - Math.sin(c.angle) * 17 + 3
+                    const cx = Math.max(26, Math.min(390 - 26, rx)), cy = Math.max(30, Math.min(700 - 8, ry))
+                    const box = (x, y) => x - HW < -1e-9 || x + HW > 390 + 1e-9 || y - ASC < -1e-9 || y + DESC > 700 + 1e-9
+                    if (box(rx, ry)) clippedRaw++
+                    if (box(cx, cy)) clippedFixed++
+                }
+            }
+            return clippedRaw > 0 && clippedFixed === 0
+        })(), 'the unclamped label must clip somewhere in the lag regime, the clamped one never')
+        ok('goal label margin law pinned in the painter',
+            /Math\.max\(26, Math\.min\(cw - 26, comp\.x - Math\.cos\(comp\.angle\) \* 17\)/.test(idxSrc) &&
+            /Math\.max\(30, Math\.min\(ch - 8, comp\.y - Math\.sin\(comp\.angle\) \* 17 \+ 3\)/.test(idxSrc))
         // #9520 gap 2 amended this pin in place: the compass points ride the
         // design->chrome conversion (×k, ÷cs — exactly 1 on desktop), so the
         // seam call carries the conversion; the law (painter draws it in screen

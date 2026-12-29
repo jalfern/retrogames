@@ -332,11 +332,20 @@ landscape. Four player-visible bullets below.*
 - *Landscape chrome overlap: on a 844×390 phone the site header (JALFERN.COM
   / MARBLE MADNESS, measured at y 6..52) paints over the top of the game
   canvas (measured y 18..372) — the title sits on the HUD band and the sky.
-  Portrait (canvas y 66) is clear. Open — scout round #2.*
+  Portrait (canvas y 66) is clear. Open — scout round #2. Closed by #12402
+  (PR #12403, `08d2432`): the `topHud` declaration in the registry lets the
+  chrome reserve the band, so the header paints above the canvas on every
+  leg.*
 - *The goal-distance label clips off-board: with the ring near the left edge
   in portrait the compass's tile count ("GOAL 27") is drawn unclamped at the
   ring's screen position and half the glyphs run off the canvas. Open —
-  scout round #2.*
+  scout round #2. Closed by #12405: the glyph margin law — the tile-count
+  label clamps into the rival label's margin box (#9520 gap 6 constants),
+  chevron and ring positions stay honest. Scan truth: with the marble
+  frame-centred the inward offset is self-protecting (0 clips); the real
+  clip band opens in the camera-lag regime (marble off centre mid-roll,
+  steep goal bearing, portrait) — up to 3.5px of the glyph box, 56 of 8153
+  scanned positions. Pinned in `marblecheck`.*
 
 ## Art pass — palette identity (#6137)
 

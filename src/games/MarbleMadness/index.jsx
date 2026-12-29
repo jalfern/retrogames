@@ -1022,8 +1022,16 @@ const MarbleMadnessGame = () => {
                     ctx.restore()
                     // distance in tiles, gold on dark, inboard of the chevron
                     const dist = Math.max(1, Math.round(Math.hypot(gc.c + 0.5 - gs.m.x, gc.r + 0.5 - gs.m.y)))
-                    const tx = comp.x - Math.cos(comp.angle) * 17
-                    const ty = comp.y - Math.sin(comp.angle) * 17 + 3
+                    // #12405 gap 1: the glyph margin law — the rival label has
+                    // always carried it (#9520 gap 6), the goal's did not. The
+                    // static geometry is self-protecting with the marble
+                    // frame-centred, but the camera-lag regime (marble off
+                    // centre mid-roll, steep goal bearing, portrait) clamps the
+                    // chevron at an edge and the inboard label pushed the glyph
+                    // box off-canvas (scan: up to 3.5px at 390x700). The ring
+                    // and chevron stay honest; only the glyphs get the margin.
+                    const tx = Math.max(26, Math.min(cw - 26, comp.x - Math.cos(comp.angle) * 17))
+                    const ty = Math.max(30, Math.min(ch - 8, comp.y - Math.sin(comp.angle) * 17 + 3))
                     ctx.font = 'bold 9px monospace'
                     ctx.textAlign = 'center'
                     ctx.fillStyle = 'rgba(6,8,24,0.85)'
