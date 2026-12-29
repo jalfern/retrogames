@@ -8,7 +8,7 @@
 //   pilot    : planner clears every seed to `win` with zero deaths, and wins
 //              again with one forced death injected (lives-1 slack)
 //   determinism : same seed twice -> identical final state hash
-// `-- --mutate` re-plants six fixed bugs; each MUST be caught.
+// `-- --mutate` re-plants the fixed bugs below; each MUST be caught.
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
@@ -727,6 +727,105 @@ console.log('the capsule table answers (#12231)')
     CFG.capsEvery = capsEvery0
 }
 
+// --------------------------------------------- the Break door (#12317) ----
+// Scout round 2's gap: B ended the round instead of opening a door. The
+// cabinet's law, read black-box off the sim: the catch cuts an opening in
+// the right wall at the round's own height, a ball steered through it ends
+// the stage with the 10,000 bonus on top of the salvage, the wall is still
+// the wall everywhere else, a death keeps the door, any ball ends the
+// stage, and the band rides the hash. Hermetic: the rain is silenced so
+// these tests read no scheduled capsule.
+console.log('the Break door (#12317)')
+{
+    const { CFG, W, H, makeGame, step, stateHash } = await freshSim()
+    const none = { l: false, r: false, fire: false }
+    const capsEvery0 = CFG.capsEvery
+    CFG.capsEvery = 1e9 // the rain is noise for these tests
+    const catchB = (gs) => { gs.capsules.push({ x: gs.paddle.x, y: CFG.paddleY - 3, kind: 'B' }); step(gs, none) }
+    const oneBrick = (gs) => { gs.bricks = [{ id: 0, col: 0, row: 0, x: 60, y: 100, kind: 'normal', hp: 1, alive: true, capsule: null }] }
+    const atWall = (gs, y, vx = 2.5) => { gs.balls = [{ x: W - CFG.wallX - CFG.ballR - 1, y, vx, vy: 0, stuck: false, held: 0, caught: 0 }] }
+
+    // 1. the catch opens the door — the round does NOT end on the catch
+    const g1 = makeGame(0)
+    g1.round = 1
+    catchB(g1)
+    ok(!!g1.door && g1.door.y1 - g1.door.y0 === CFG.doorH, 'catching B cuts the break door in the right wall', JSON.stringify(g1.door))
+    ok(g1.door && g1.door.y0 >= 72 && g1.door.y1 <= 183, 'the band hangs clear of the ceiling, the floor lip and the Vaus', JSON.stringify(g1.door))
+    ok(g1.round === 1 && !g1.events.some((e) => e.type === 'round'), 'the door opens — the round does not end on the catch', `round=${g1.round}`)
+    ok(g1.events.some((e) => e.type === 'doorOpen'), 'the opening answers with a doorOpen event')
+
+    // 2. a second B while the door is up: the 1,000 pays, the door stays put
+    const y0a = g1.door.y0
+    const s1 = g1.score
+    catchB(g1)
+    ok(g1.door.y0 === y0a && g1.score === s1 + CFG.capsuleScore, 'a re-catch pays its 1,000 and leaves the door where it is', `paid=${g1.score - s1}`)
+
+    // 3. the ball steered through the door ends the stage with the bonus
+    const g2 = makeGame(0)
+    g2.round = 1
+    catchB(g2)
+    oneBrick(g2) // salvage has something to pay
+    atWall(g2, (g2.door.y0 + g2.door.y1) / 2)
+    const s2 = g2.score
+    let exited = false
+    for (let i = 0; i < 40 && !exited; i++) { step(g2, none); exited = g2.round === 2 }
+    ok(exited, 'a ball steered through the door advances the stage', `round=${g2.round}`)
+    ok(g2.events.some((e) => e.type === 'doorExit'), 'the exit answers with a doorExit event')
+    ok(g2.score >= s2 + CFG.doorBonus, 'the stage ends with the cabinet\'s 10,000 bonus', `paid=${g2.score - s2}`)
+    ok(g2.events.some((e) => e.type === 'salvage'), 'salvage pays what remains — the early end keeps #12086\'s law')
+    ok(g2.door === null, 'the next wall seals behind it — the door is spent')
+    ok(g2.balls.length === 1 && g2.balls[0].stuck, 'the new stage opens with the ball on the Vaus')
+
+    // 4. outside the band the wall is still the wall
+    const g3 = makeGame(0)
+    g3.round = 1
+    catchB(g3)
+    atWall(g3, g3.door.y0 - 12)
+    for (let i = 0; i < 6; i++) step(g3, none)
+    ok(g3.balls[0] && g3.balls[0].vx < 0 && !g3.balls[0].thruDoor && g3.round === 1,
+        'outside the band the ball bounces — the door is an opening, not a leak',
+        JSON.stringify(g3.balls[0] && { vx: g3.balls[0].vx, thru: !!g3.balls[0].thruDoor }))
+
+    // 5. a death inside the round keeps the door — the stage stays as carved
+    const g4 = makeGame(0)
+    catchB(g4)
+    const y04 = g4.door.y0
+    g4.balls = [{ x: 128, y: H + 10, vx: 0, vy: 2, stuck: false, held: 0, caught: 0 }]
+    step(g4, none)
+    ok(g4.lives === 2 && g4.door && g4.door.y0 === y04,
+        'a death keeps the door open — the stage stays as the player left it',
+        `lives=${g4.lives} door=${JSON.stringify(g4.door)}`)
+
+    // 6. multiball: any ball through the exit ends the STAGE
+    const g5 = makeGame(0)
+    g5.round = 1
+    catchB(g5)
+    oneBrick(g5)
+    g5.balls = [
+        { x: W - CFG.wallX - CFG.ballR - 1, y: (g5.door.y0 + g5.door.y1) / 2, vx: 2.5, vy: 0, stuck: false, held: 0, caught: 0 },
+        { x: 60, y: 160, vx: 0, vy: -1.5, stuck: false, held: 0, caught: 0 },
+    ]
+    for (let i = 0; i < 40 && g5.round === 1; i++) step(g5, none)
+    ok(g5.round === 2 && g5.balls.length === 1 && g5.balls[0].stuck,
+        'the second ball does not hold the stage — the exit ends the round for all',
+        `round=${g5.round} balls=${g5.balls.length}`)
+
+    // 7. the door rides the hash — a replay that ignores it can diverge
+    const g6 = makeGame(0)
+    const g7 = makeGame(0)
+    catchB(g6)
+    ok(stateHash(g6) !== stateHash(g7), 'the open door rides the state hash')
+    const dA = makeGame(5), dB = makeGame(5)
+    catchB(dA); catchB(dB)
+    dA.balls = [{ x: 128, y: 150, vx: 1, vy: -2, stuck: false, held: 0, caught: 0 }]
+    dB.balls = [{ x: 128, y: 150, vx: 1, vy: -2, stuck: false, held: 0, caught: 0 }]
+    let same = true
+    for (let i = 0; i < 30; i++) { step(dA, none); step(dB, none); if (stateHash(dA) !== stateHash(dB)) same = false }
+    ok(same, 'same inputs twice with the door up -> identical hash')
+
+    CFG.capsEvery = capsEvery0
+}
+
 // ------------------------------------------------------------------ mutants ----
 if (process.argv.includes('--mutate')) {
     const attractPath = new URL('../src/games/Arkanoid/attract.js', import.meta.url).pathname
@@ -776,6 +875,9 @@ if (process.argv.includes('--mutate')) {
         ['the catch never lets go (#12231)', [{ from: 'if (b.caught && b.held >= CFG.catchHold) {', to: 'if (false && b.caught && b.held >= CFG.catchHold) {' }]],
         ['S never accumulates (#12231)', [{ from: 'const end = Math.max(gs.power.slowAt, gs.tick)\n        gs.power.slowAt = Math.min(end + CFG.powerTicks, gs.tick + CFG.slowMaxTicks)', to: 'gs.power.slowAt = gs.tick + CFG.powerTicks' }]],
         ['L never cancels the other powers (#12231)', [{ from: 'gs.power.laser = 1\n        gs.power.catch = 0\n        gs.power.slowAt = 0\n        gs.power.expandAt = 0\n        gs.paddle.w = CFG.paddleW', to: 'gs.power.laser = 1' }]],
+        ['the Break door never opens (#12317)', [{ from: 'function openDoor(gs) {\n    if (gs.door) return', to: 'function openDoor(gs) {\n    return; if (gs.door) return' }]],
+        ['the ball bounces off the open door (#12317)', [{ from: 'if (gs.door && b.vx > 0 && b.y >= gs.door.y0 && b.y <= gs.door.y1) {', to: 'if (false) {' }]],
+        ['the door exit pays nothing (#12317)', [{ from: "addScore(gs, { type: 'door', value: CFG.doorBonus })", to: "addScore(gs, { type: 'door', value: 0 })" }]],
     ]
     for (const [name, swaps] of mutants) {
         let src = original
