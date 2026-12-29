@@ -273,26 +273,28 @@ npm run feedbackcheck          # pin law + rollout floor (48)
   ~3 s (`OVER_HOLD`) then `returnToAttract()` hands the machine back to the demo
   — fresh map, fresh attract driver, re-armed 1UP. The old random self-restart
   (which resumed the SAME run with the score intact) is gone.
-- **OPEN — Inky and Clyde share one coin-flip brain; the cabinet's two
-  signature hunt laws are missing.** Scout round 2 (#12380, slot e, 2026-12-29):
-  the chase branch hands both the same `rand() > 0.5` coin — direct chase or
-  random wander — while the 1980 cabinet gives each his own law (Wikipedia
-  "Pac-Man" §Gameplay; the Dossier's four personalities): INKY (cyan) ambushes
-  by the vector rule — his target is Blinky's tile mirrored through the tile
-  two ahead of Pac-Man, so he cuts ACROSS the hero instead of trailing him —
-  and CLYDE (orange) has nerve only at range: he paths at Pac while more than
-  8 tiles off and falls back to his own bottom-left corner inside 8, the
-  push-and-pull a veteran reads as his personality. A player comparing the two
-  machines sees two of the four hunters behave as one wander-or-chase ghost:
-  Inky never flanks and Clyde never loses nerve at point-blank. The fix is the
-  chase-target law in `move.js` (pure, dice-free — the coin draw leaves the
-  seed stream); the exact nerve radius stays this repo's pinned spec.
-- **OPEN — the pen opens on a timer alone; the cabinet's dot gates are
-  missing.** Same scout: `penTimer` alone releases Pinky/Inky/Clyde, while the
-  cabinet's level-1 law gates the first three by dots eaten (Pinky 0, Inky 30,
-  Clyde 60) with a stall timer behind them (the published table; the Dossier
-  carries it). Player-visible: the opening rhythm — a fast eater meets the same
-  ghost count as a slow one, and the house's staged release the cabinet players
-  feel never arrives. The dot counter already exists (`fruitTr.pellets`); the
-  gate law is the missing piece. Exact per-level tables stay UNVERIFIED in-repo
-  (the #3661 pinned-spec stance).
+- ~~**OPEN — Inky and Clyde share one coin-flip brain; the cabinet's two
+  signature hunt laws are missing.**~~ Shipped by #12383 (scout round 2's own
+  session, gaps filed by #12380): the four hunts are in `move.js`
+  `chaseTarget` — blinky paths at Pac's tile; pinky at the tile four ahead of
+  the heading; INKY ambushes by the vector rule (Blinky's tile mirrored through
+  the tile two ahead of Pac — the cut-across); CLYDE has nerve only at range
+  (`CLYDE_NERVE_TILES = 8`: paths at Pac beyond, his own bottom-left corner
+  inside). Pure and dice-free — the coin draw left the seed stream;
+  `pacmancheck` pins the four targets, the `gs.ghosts` wiring and two mutants.
+  (The bullet sat in Honest gaps without its CLOSED marker after the merge and
+  re-kicked free lanes at shipped work — the #5087 class; the marker is the fix.)
+- ~~**OPEN — the pen opens on a timer alone; the cabinet's dot gates are
+  missing.**~~ Shipped by #12396: `PEN_DOT_GATES` (Pinky 0, Inky 30, Clyde 60 —
+  the published level-1 table) releases the house's first three by dots eaten
+  (`gs.dotsEaten`, component-fed from `fruitTr.pellets` the #12380 channel),
+  with `PEN_STALL_TICKS` (120/360/600 — the repo's old per-ghost house timers)
+  behind each gate as the anti-stall backstop: the budget counts only while no
+  dot is eaten and restarts on every dot, so total silence paces exactly as the
+  old absolute clock did while an active eater gets the cabinet's staged
+  release. Eaten-ghost re-entry stays ungated (the cabinet regenerates eyes on
+  a fixed timer); the factory and the respawn re-arm the gates; dots ride
+  through lives (#1517), so a passed gate stays passed for the round; deeper
+  rounds keep the level-1 gates (per-level tables UNVERIFIED in-repo, the
+  #3661 pinned-spec stance). Pure and dice-free — `pacmancheck` pins the
+  gates, the stall backstop, the re-entry path and three mutants.
