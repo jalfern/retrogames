@@ -207,17 +207,22 @@ card, the WATCH seat clearing a level (five homes, the TAKE pill), and both
 phone legs (390x844 + 844x390) on CDP touch — tap-to-start landed on both;
 zero page errors on every leg. Two player-visible misses, both on the phone:
 
-- **The phone A-face reads FIRE on a hopping game**: the only visible pad
+- ~~**The phone A-face reads FIRE on a hopping game**: the only visible pad
   control is a red disc with a flame and the word FIRE — a verb this game does
   not have; every action is a hop (the A face dispatches Space, which hops).
   The registry pad declares no `aLabel`, so faceLayout defaults the label to
   FIRE (the #11970/#11974/#12060 family: SuperMario, Beezee and the rest
   declare their own verb; Frogger never did). A player reaches for an attack
-  button in a game with no attack.
-- **The floating stick is invisible at rest on the night board**: in stick
+  button in a game with no attack.~~
+  **CLOSED by #12437**: the registry pad declares `aLabel: 'HOP'` — the phone
+  A face reads the game's only verb — and froggercheck pins it.
+- ~~**The floating stick is invisible at rest on the night board**: in stick
   mode the steering zone (the left half of a phone screen) draws nothing until
   a thumb lands — on this near-black blue board there is no ring, knob or well
   to find before the first touch, so a first-time phone player sees one FIRE
   disc and no steering surface at all (#11129/#11301 family: `stickWell`
   floors the zone for dark palettes; Dogfight, Excitebike, GrindCity,
-  LunarLander and SSX all pass it, Frogger never did).
+  LunarLander and SSX all pass it, Frogger never did).~~
+  **CLOSED by #12437**: `VirtualControls` takes `stickWell` (the opt-in floor
+  for dark palettes) and froggercheck pins it — the steering surface is
+  findable before the first thumb lands.
