@@ -851,6 +851,26 @@ console.log('\n--- automap ---')
     await call('freeze', false)
 }
 
+// 14. The landscape stage (#12483 round 3): the 15rem chrome reserve was tuned
+//     for the portrait pad stack, so a phone-landscape shell letterboxed the
+//     keep into a 197x150 stamp — status bar unreadable, dead margin either
+//     side, the shell title sitting on its frame. The stage must own the shell
+//     it sits in: reserve drops to the measured landscape pad band (~10.5rem)
+//     under a 540px-tall landscape shell, and the chrome dodge keeps the shell
+//     header off the frame. Portrait and desktop keep the 15rem line.
+console.log('\n--- landscape stage ---')
+{
+    const lpage = await openGame(browser, { url, hook: '__keepTest', viewport: { width: 844, height: 390 } })
+    await lpage.waitForTimeout(400)
+    const box = await lpage.locator('canvas').boundingBox()
+    r.check('the landscape stage fills the shell, not a stamp',
+        box !== null && box.width >= 280 && box.height >= 200,
+        box ? `${Math.round(box.width)}x${Math.round(box.height)}` : 'no box')
+    r.check('the landscape stage dodges the shell header', box !== null && box.y >= 50,
+        box ? `y=${Math.round(box.y)}` : 'no box')
+    await lpage.close()
+}
+
 await r.check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 await page.screenshot({ path: 'scripts/.shots/keep-play.png' })
 

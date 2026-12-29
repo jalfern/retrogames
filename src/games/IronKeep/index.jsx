@@ -1752,11 +1752,25 @@ const IronKeepGame = () => {
     }, [])
 
     return (
-        <div className="fixed inset-0 bg-black flex items-center justify-center p-4 pb-28">
+        <div className="ik-shell fixed inset-0 bg-black flex items-center justify-center p-4 pb-28">
+            {/* #12483 round 3: the 15rem chrome reserve is tuned for the portrait
+                pad stack. On a short landscape shell (phone landscape, <=540px
+                tall) it ate the whole band and letterboxed the keep into a
+                197x150 stamp — status bar unreadable, dead margin either side.
+                Measured, not guessed (GravelYard #12007 family): the landscape
+                pad band is ~10.5rem, so the reserve drops to the band there.
+                Portrait and desktop keep the 15rem line. */}
+            <style>{`
+                .ik-stage { width: min(880px, 94vw, calc((var(--shell-h) - 15rem) * 4 / 3)); }
+                @media (max-height: 540px) and (orientation: landscape) {
+                    .ik-stage { width: min(880px, 94vw, calc((var(--shell-h) - 10.5rem) * 4 / 3)); }
+                    .ik-shell { padding-top: 3.5rem; }
+                }
+            `}</style>
             <div
                 ref={containerRef}
-                className="relative border-2 border-neutral-800 rounded-lg overflow-hidden shadow-2xl shadow-neutral-900 bg-black cursor-crosshair"
-                style={{ width: 'min(880px, 94vw, calc((var(--shell-h) - 15rem) * 4 / 3))', aspectRatio: '4 / 3' }}
+                className="ik-stage relative border-2 border-neutral-800 rounded-lg overflow-hidden shadow-2xl shadow-neutral-900 bg-black cursor-crosshair"
+                style={{ aspectRatio: '4 / 3' }}
             >
                 <canvas
                     ref={canvasRef}
