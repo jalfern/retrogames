@@ -1738,7 +1738,12 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
         git -C "$REPO" show origin/main:scripts/lib/scratch-prune.mjs > "$SPJ" 2>/dev/null \
             || cp "$REPO/scripts/lib/scratch-prune.mjs" "$SPJ" 2>/dev/null || true
         if [[ -s "$SPJ" ]]; then
-            SPTN=$EPOCHSECONDS
+            # zsh has no EPOCHSECONDS (a bash 5+ variable): a bare read under
+            # set -u is fatal and killed the whole tick here — taking the
+            # follow-up pulse and log retention down with it — for 12 days
+            # (#12346). The fallback is the same epoch seconds, nounset-safe
+            # in both shells; bash keeps the faster builtin.
+            SPTN=${EPOCHSECONDS:-$(date +%s)}
             SPLAST=0
             [[ -f "$LOG_DIR/scratch-prune.last" ]] && SPLAST=$(cat "$LOG_DIR/scratch-prune.last" 2>/dev/null || echo 0)
             [[ "$SPLAST" == <-> ]] || SPLAST=0
