@@ -245,11 +245,28 @@ waves pays 100 per living city and 50 per spare missile, then reloads.
     top edge and the hot-seat WAVE row drops below the corner band. Paint-only
     (the #7318 magazine law): the sim never sees these pixels, missilecmdcheck
     is untouched by it, and a desktop box renders bit-identical (hudScale = 1).
+  - **Scoring multiplier (#12470).** Wikipedia §Gameplay: "The scoring
+    multiplier begins at 1x and advances by 1x after every second level, to a
+    maximum of 6x; this multiplier affects both target and bonus values."
+    `waveMultiplier(wave)` = min(6, 1 + floor((wave-1)/2)) rides all three
+    payment sites — the 25 warhead tax (every warhead, smart bombs included),
+    the 125 ferry, and the wave-clear bonus at the CLEARED wave's multiplier
+    (the wave just defended, not the next: a wave-2 clear pays 1x even though
+    wave 3 pays 2x). The 10k bonus-city threshold does not move — the
+    multiplier only fills the bank at the cabinet's pacing (#3753's law
+    untouched, its bank pins replay as before). Waves 1..2 run at 1x, so
+    their byte pins replay pre-multiplier-identical behind a dedicated
+    PINNED_1X guard; waves 3..5 moved with the rule and the waves 1..5
+    ledger was re-baselined in the same PR — the gap's "wide pin ripple by
+    construction", paid in full, never hidden.
 
 ## Verify
 ```
-npm run missilecmdcheck             # 197 checks: raid replay, sweep 24 seeds waves 1-5 clean,
-                                  #   doctrine pins (safe altitude, urgency, cover), saucers
+npm run missilecmdcheck             # 227 checks: raid replay, sweep 24 seeds waves 1-5 clean,
+                                  #   scoring multiplier (#12470: the 1x→6x table, staged
+                                  #   kills at waves 1/3/6, cleared-wave bonus pins, the
+                                  #   waves 1..2 legs byte-identical to the pre-multiplier
+                                  #   sim), doctrine pins (safe altitude, urgency, cover), saucers
                                   #   (byte-exact gate, entry/launch/kill/hold), deep doctrine
                                   #   A/B waves 6-10, #3711 deep-wave cluster (deficit gate
                                   #   waves 1-7 negative / 9-12 positive, knot unit: hold +
@@ -423,16 +440,23 @@ npm run attractcheck              # attract screen rule 6
   town rises over 40 ticks and is not yet a target, the wave goes on, and
   THE END waits for a board with no credit left. Below 10k earned the
   credit never exists, so every waves 1..5 proof replays byte-identical.
-- **OPEN (scout round 2, #12449)** The scoring multiplier is missing.
-  Wikipedia §Gameplay: "The scoring multiplier begins at 1x and advances
-  by 1x after every second level, to a maximum of 6x; this multiplier
-  affects both target and bonus values." Here every kill pays its flat
-  table value forever: a deep raid earns a fraction of the cabinet's score
-  curve, the bonus cities arrive later than the original's pacing, and the
-  score-attack economy the competitive record was built on (Twin Galaxies
-  scores in the millions) has no multiplier behind it. Wide pin ripple by
-  construction — every score trace from wave 3 up moves — so it is its own
-  slice with a re-baselined ledger, not a bolt-on.
+- **SHIPPED (#12470)** The scoring multiplier is missing. Wikipedia
+  §Gameplay: "The scoring multiplier begins at 1x and advances by 1x after
+  every second level, to a maximum of 6x; this multiplier affects both target
+  and bonus values." Every kill used to pay its flat table value forever: a
+  deep raid earned a fraction of the cabinet's score curve and the bonus
+  cities arrived later than the original's pacing. Now `waveMultiplier(wave)`
+  = min(6, 1 + floor((wave-1)/2)) rides every payment site — the 25 warhead
+  tax, the 125 ferry, and the wave-clear bonus at the CLEARED wave's
+  multiplier — while the 10k bonus-city threshold stands, so the bank fills
+  at the cabinet's pacing and the score-attack economy finally has the
+  multiplier behind it. Waves 1..2 run at 1x and replay byte-identical (the
+  PINNED_1X guard records their pre-change hashes); waves 3..5 moved with
+  the rule and the waves 1..5 ledger was re-baselined in the same PR — the
+  "wide pin ripple by construction" this bullet scoped, paid in full.
+  missilecmdcheck grew the multiplier table, staged kills at waves 1/3/6,
+  cleared-wave bonus pins and two new mutants (flat multiplier; the bonus
+  riding the next wave's multiplier).
 - **OPEN (scout round 2, #12449)** THE END has no initials ceremony and no
   high-score table to earn. The arcade's conclusion is skipped "if the
   player makes the high score list and the game prompts the player to
