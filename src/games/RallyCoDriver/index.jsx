@@ -1055,8 +1055,16 @@ export default function RallyCoDriver() {
                 for (const b of grounds) {
                     let d = b.s - car.s
                     d = ((d % STAGE_L) + STAGE_L + STAGE_L / 2) % STAGE_L - STAGE_L / 2
-                    if (d < -TAIL_FADE_NEAR || d >= vis) continue
-                    const a = fogAlpha(d, vis)
+                    // #12358 art pass round 2: the ribbon's tail law (#6713) cut
+                    // ground mottling at TAIL_FADE_NEAR, so the whole field
+                    // behind the car was void and the seam left only ~10
+                    // blotches ahead. The tail law governs the ROAD; the ground
+                    // gets its own longer clock, dissolving by its own tail so
+                    // the plane stays dark but never empty (look page).
+                    const GROUND_TAIL = 90
+                    if (d < -GROUND_TAIL || d >= vis) continue
+                    let a = fogAlpha(d, vis)
+                    if (d < 0) a *= Math.max(0, (d + GROUND_TAIL) / GROUND_TAIL)
                     if (a <= 0.05) continue
                     // world position: the road's centerline at distance d (the
                     // same outward normal the verge grain hangs off), pushed off
@@ -1071,7 +1079,13 @@ export default function RallyCoDriver() {
                     // scrub sat one level under the ground fill, so the plane
                     // read as void. Cool-green scrub / warm dirt separate in
                     // hue from the olive ground at a readable alpha.
-                    ctx.globalAlpha = a * (b.tone === 2 ? 0.28 : 0.55)
+                    // #12358 art pass: the probe (#12358) showed ~10 blotches
+                    // per frame drawn at alpha 0.78 with hue deltas of 12-25 —
+                    // on-screen but under the perception floor. Raise both the
+                    // key and the alpha; the dusk law holds (no channel above
+                    // 0x3b, the field stays near-black).
+                    ctx.globalAlpha = a * (b.tone === 2 ? 0.5 : 0.95)
+                    ctx.fillStyle = b.tone === 0 ? '#25311e' : b.tone === 1 ? '#3b3220' : '#070a0f'
                     ctx.fillStyle = b.tone === 0 ? '#1d2818' : b.tone === 1 ? '#2e2617' : '#070a0f'
                     ctx.beginPath()
                     ctx.ellipse(sx, sy, Math.max(1, b.w * SC), Math.max(1, b.h * SC * 0.55), 0, 0, Math.PI * 2)
@@ -1084,7 +1098,9 @@ export default function RallyCoDriver() {
             // or dirt patch per side per sample, pinned to road distance so it
             // scrolls with the world and never shimmers (ART.md bar 3). Fades on
             // the same fog/tail curve as the road, so the rough dissolves with it.
-            for (let i = 0; i < visIdx; i += 2) {
+            // #12358 art pass: every sample (not every other) at a readable
+            // alpha — the verge was grain-in-name-only at play scale.
+            for (let i = 0; i < visIdx; i += 1) {
                 const a = fogAlpha(pts[i].d, vis)
                 if (a <= 0.05) continue
                 const s = car.s + pts[i].d
@@ -1094,7 +1110,7 @@ export default function RallyCoDriver() {
                     const off = ROAD_HALF + SHOULDER + 3 + h * 26
                     const [sx, sy] = worldToScreen(ctx, cam.x, cam.y,
                         pts[i].cx + pts[i].ux * side * off, pts[i].cy + pts[i].uy * side * off)
-                    ctx.globalAlpha = a * (0.10 + h2 * 0.12) * seamFade(sy)
+                    ctx.globalAlpha = a * (0.16 + h2 * 0.16) * seamFade(sy)
                     ctx.fillStyle = h2 > 0.62 ? 'rgba(74,62,44,1)' : 'rgba(88,102,64,1)'
                     ctx.fillRect(sx, sy, h2 > 0.62 ? 2 : 1, 1)
                 }
