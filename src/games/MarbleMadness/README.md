@@ -1,5 +1,27 @@
 # MARBLE MADNESS — engine notes (Atari, 1984)
 
+## Look page (#12301, ART.md Rule 1 — written before this game's next art slice)
+
+- **What the player should remember seeing:** one silver checkered island
+  hovering in a near-black blue void, a single marble rolling with real
+  inertia toward a gold ring while hazards own the corridors.
+- **Technique:** isometric pixel diamonds at design resolution (grained tops,
+  gradient cliff skirts), hazard props as stroked vector shapes with contact
+  shadows; chrome (HUD, banners, cards) at screen resolution.
+- **Palette and light:** polished silver/gunmetal checker tops, electric-blue
+  cliff skirts, near-black blue void with a depth glow pooling under the
+  island. Key light from the screen's upper left (NW): the LEFT skirt face
+  takes the lit table, the RIGHT face the shaded one — the island has volume,
+  not a flat blue sheet.
+- **The one thing that gets real care:** the marble — roll rotation with an
+  orbiting gloss and dark vein, knock wobble, contact shadow. It is the only
+  thing the player watches all race.
+- **What it must not look like:** MARBLE RUSH (sunset 3D road under a cloud
+  sky) and GRIND CITY (3D city card ledger) — neither floats an iso island in
+  a void; our backdrop is the void itself, no sky scenery, no city.
+- **Ours:** island geometry, hazard rendering and palette are this build's own;
+  the 1984 cabinet is the bar for feel, never a model sheet.
+
 Isometric trackball classic: an inertial marble, six races against a carrying
 clock, and the full hazard roster. All physics is deterministic and lives in
 `sim.js`; nothing in this game uses `Math.random()` at world level.

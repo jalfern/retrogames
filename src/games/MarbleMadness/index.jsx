@@ -561,13 +561,23 @@ const MarbleMadnessGame = () => {
                     const zw = c > 0 ? gs.heights[r][c - 1] : -1
                     const dS = z - (zr >= 0 ? Math.min(zr, z) : minZ)
                     const dE = z - (zc >= 0 ? Math.min(zc, z) : minZ)
+                    // #12301 art pass — the island finally has a key light. The
+                    // skirt tables were assigned key-from-upper-RIGHT (the bright
+                    // electric table on the east/right face), against the shelf's
+                    // NW-light language (sandstorm's NW ridges, emberwood's sun):
+                    // every face read evenly self-lit, a flat blue sheet. Now the
+                    // LIGHT table (SIDE1_*, electric) sits on the screen-LEFT
+                    // (south) face and the SHADE table (SIDE2_*, deep blue) on the
+                    // RIGHT (east) face — same hues, same cabinet identity, but the
+                    // island carries volume and a light direction. Painter-side
+                    // only: the sim never sees the skirts.
                     if (dS > 0) {
                         const yT = Math.min(isoY(c, r + 1, z), isoY(c + 1, r + 1, z))
                         const yB = Math.max(isoY(c, r + 1, z - dS), isoY(c + 1, r + 1, z - dS))
                         const sg = ctx.createLinearGradient(0, yT, 0, yB)
-                        sg.addColorStop(0, SIDE2_HI)
-                        sg.addColorStop(0.45, SIDE2_MID)
-                        sg.addColorStop(1, SIDE2_LO)
+                        sg.addColorStop(0, SIDE1_HI)
+                        sg.addColorStop(0.45, SIDE1_MID)
+                        sg.addColorStop(1, SIDE1_LO)
                         ctx.fillStyle = sg
                         ctx.beginPath()
                         ctx.moveTo(isoX(c, r + 1), isoY(c, r + 1, z))
@@ -583,9 +593,9 @@ const MarbleMadnessGame = () => {
                         const yT = Math.min(isoY(c + 1, r, z), isoY(c + 1, r + 1, z))
                         const yB = Math.max(isoY(c + 1, r, z - dE), isoY(c + 1, r + 1, z - dE))
                         const sg = ctx.createLinearGradient(0, yT, 0, yB)
-                        sg.addColorStop(0, SIDE1_HI)
-                        sg.addColorStop(0.45, SIDE1_MID)
-                        sg.addColorStop(1, SIDE1_LO)
+                        sg.addColorStop(0, SIDE2_HI)
+                        sg.addColorStop(0.45, SIDE2_MID)
+                        sg.addColorStop(1, SIDE2_LO)
                         ctx.fillStyle = sg
                         ctx.beginPath()
                         ctx.moveTo(isoX(c + 1, r), isoY(c + 1, r, z))
