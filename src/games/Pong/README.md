@@ -252,6 +252,34 @@ untouched; the chip is chrome, not a rule. A fat-finger costs one re-tap,
 because the terminal it reaches is honest, not fatal.
 
 ## Honest gaps
+- **CLOSED by #12378 — a mid-match window shrink could fabricate a point; the
+  table now re-stages with the window** (scout round 2, slot d, 2026-12-29).
+  The resize handler only updated the table dimensions and left the ball and
+  paddles in OLD-table coordinates, so a shrink under a right-bound ball
+  scored on the very next tick: measured live, the ball at x=282 of the
+  546-wide desktop table, window narrowed to a 276-wide table — the score
+  moved 0–1 → 1–1 within 50 ms and the ball never moved (`b.x > gs.width`
+  scores; the ball had crossed nothing). The ball could also strand past the
+  new floor and the paddles outside the new table. The fix is a proportional
+  re-stage — fx/fy scale the ball and paddles, because the relative position
+  IS the match's own and the sim law is untouched — with the paddles clamped
+  into the new table and the comet dropped (its points live in old
+  coordinates). pongcheck §resize pins the law; pongdrive leg 11 rides a real
+  window resize (catch mid-flight → shrink → no point, ball inside the new
+  table, re-stage proportional) and its mutant gutted the re-stage.
+- **CLOSED by #12378 — the phosphor comet vanished in the fastest phase of
+  long rallies; trail.js now walks the fast steps** (scout round 2, slot d,
+  2026-12-29). The comet's law had a wound: ANY single step over 30 px
+  dropped the whole trail, and the 1.05× return acceleration is uncapped.
+  Measured on the shipping tables (12 seeds per tier, watch-step left seat vs
+  the tier tracker): NORMAL and HARD top out at |dx| 28.2 across desktop /
+  phone / landscape, but landscape TWO with a skilled right seat reaches 34.2
+  on a 44-return rally — the signature motion dressing popped out exactly at
+  the rally's climax and reappeared at the point. The cure is subdivision:
+  `trail.js` walks a >30 px step in ≤30 px substeps, so the comet stays
+  CONNECTED at any speed this table can produce; teleports (serve, reset) and
+  a held ball (#11622's fusion law) still drop it — the law, not a threshold,
+  owns this. pongcheck §trail (nine rows) + two mutants.
 - **CLOSED by #9036 — the pad bar's FIRE face button was a dead verb in play;
   the face now hides** (scout #9014, slot c, 2026-12-19). The shell's default
   A face rides every pad

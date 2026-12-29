@@ -9,6 +9,7 @@ import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, s
 import { serveBall, tickPong, watchStep, BASE_SPEED, PADDLE_HEIGHT, BALL_SIZE, DIFFS, RANGES } from './sim.js'
 import { rallyVoice, serveEcho, wallVoice, scoreThud, detentVoice } from './voice.js'
 import { blockLineFit, drawBlockLine, drawBlockScore, drawBlockTitle, scorePairCx, titleFit } from './numerals.js'
+import { pushTrail } from './trail.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 
 // PONG (#1473 batch 16) — the Feb port had no terminal, no restart and dice
@@ -141,6 +142,7 @@ const PongGame = () => {
             state.ball = serveBall(state.rand, state.width, state.height)
             state.servePending = true // fresh ball in play — its first return is the serve
             serveFlash = 36
+            ballTrail = [] // #12378 — the re-place is a teleport: the comet restarts clean
             // #3532 — cabinet power-on: paddles center at match start, and a
             // score never moves them (the port's scatter dice are gone).
             state.left.y = (state.height - PADDLE_HEIGHT) / 2
@@ -179,8 +181,28 @@ const PongGame = () => {
                 canvas.style.width = `${width}px`
                 canvas.style.height = `${height}px`
                 ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+                // #12378 — the table re-stages with the window. Before, a
+                // resize left the ball and paddles in OLD-table coordinates,
+                // so a shrink could score a point on a ball that never crossed
+                // the old edge (measured on the live table: ball at x=282 of a
+                // 516-wide table, window narrowed to 276 -> the score moved
+                // before the ball moved; the ball could also strand outside the
+                // new floor). Re-place proportionally — relative position is
+                // the match's own, the sim law is untouched — clamp the paddles
+                // and drop the comet (its points live in old coordinates).
+                const oldW = state.width
+                const oldH = state.height
                 state.width = width
                 state.height = height
+                if (oldW > 0 && oldH > 0 && (width !== oldW || height !== oldH)) {
+                    const fx = width / oldW
+                    const fy = height / oldH
+                    state.ball.x *= fx
+                    state.ball.y *= fy
+                    state.left.y = Math.max(0, Math.min(height - PADDLE_HEIGHT, state.left.y * fy))
+                    state.right.y = Math.max(0, Math.min(height - PADDLE_HEIGHT, state.right.y * fy))
+                    ballTrail = []
+                }
 
                 // Only reset ball if it's off screen or initialized at 0,0
                 if (state.ball.x === 0 && state.ball.y === 0) {
@@ -322,7 +344,10 @@ const PongGame = () => {
                 const th = scoreThud()
                 sfx('thud', th)
                 audioController.playNoise(th.noise.dur, th.noise.vol)
-                if (!ev.winner) serveFlash = 36 // the new ball answers with the ring too
+                if (!ev.winner) {
+                    serveFlash = 36 // the new ball answers with the ring too
+                    ballTrail = [] // #12378 — the sim re-served: the comet restarts clean
+                }
             }
             // #3565 — the RANGE target landed: the honest terminal at play
             // time. The seat releases with the match (watch contract), the
@@ -432,17 +457,13 @@ const PongGame = () => {
             {
                 const bx = state.ball.x + 4
                 const by = state.ball.y + 4
-                // A teleport (fresh serve, reset, match restart) must never
-                // smear a line across the table — drop the trail, redraw it.
-                // #11622-art — a held ball (serve pending) drops the trail too:
-                // the persistence cone below stacks per frame, and twelve frames
-                // of the SAME point would fuse into a blob around the speck.
-                const last = ballTrail[ballTrail.length - 1]
-                const moved = last ? Math.hypot(bx - last.x, by - last.y) : 0
-                if (!last || moved > 30) ballTrail = []
-                else if (moved < 0.75) ballTrail = []
-                ballTrail.push({ x: bx, y: by })
-                if (ballTrail.length > 12) ballTrail.shift()
+                // #12378 — the comet law lives in trail.js: a fast step is
+                // WALKED in <=30 px substeps instead of dropping the trail, so
+                // the comet survives the uncapped acceleration's fastest phase
+                // (measured: HARD |dx| to 41.6, TWO 39.6). Teleports (serve,
+                // reset) and a held ball (#11622: the persistence cone would
+                // fuse) still drop it — the law, not a threshold, owns this.
+                pushTrail(ballTrail, bx, by)
                 // #11622-art — phosphor persistence: the tube's afterglow cone.
                 // Each past position decays in size AND luminance toward the
                 // tail (small dim speck at the end of the rally, near-ball-wide
@@ -751,6 +772,10 @@ const PongGame = () => {
                     leftY: Math.round(state.left.y),
                     rightY: Math.round(state.right.y),
                     dl: Math.round(Math.abs(state.left.y + PADDLE_HEIGHT / 2 - (state.ball.y + 4))),
+                    // #12378 — the horizontal speed is the fast phase's own tell
+                    // (the comet leg catches |dx| > 30 from the probe, not from
+                    // two polls straddling a teleport).
+                    dx: Math.round(state.ball.dx),
                     diff: DIFFS[diff],
                     range: String(RANGES[rangeIdx]), // #3565 — the attract pick in force
                     // #3529 — the touch-quit leg needs the UI screen without

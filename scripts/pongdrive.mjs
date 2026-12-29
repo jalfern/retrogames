@@ -394,6 +394,49 @@ try {
     r.check('leg 10 centre-tap ride completed without timeout', false, String(e))
 }
 
+// ---- leg 11 (#12378): the table re-stages with the window ----
+// A mid-rally shrink used to keep the ball in OLD-table coordinates: a ball
+// at x=282 of the 516-wide desktop table scored the instant the window
+// narrowed under it (measured pre-fix: 0-1 -> 1-1 within 50 ms, ball never
+// moved). The re-stage must be proportional — the relative position is the
+// match's own — and the score must not move on a shrink alone.
+try {
+    p = await open(`${BASE}?seed=911`)
+    await p.keyboard.press('Enter')
+    const live = await until(p, async () => { const q = await probe(p); return q.screen === 'play' ? q : null }, 3000, 'match starts')
+    // catch the ball mid-right-flight: rising x inside [260, 420] of the old table
+    let prev = null
+    let at = null
+    for (let i = 0; i < 400 && !at; i++) {
+        const q = await probe(p)
+        if (q.screen !== 'play') break
+        if (prev !== null && q.dx > 0 && q.ballX >= 260 && q.ballX <= 420) at = q
+        prev = q.ballX
+        await p.waitForTimeout(16)
+    }
+    if (!at) throw new Error('never caught the ball mid-right-flight')
+    const oldW = await p.evaluate(() => document.querySelector('canvas').getBoundingClientRect().width)
+    await p.setViewportSize({ width: 500, height: 400 })
+    // sample EARLY (50 ms = ~3 ticks): the re-stage is exact, and the ball has
+    // barely moved — the proportional check needs the small drift window
+    await p.waitForTimeout(50)
+    const early = await probe(p)
+    const newW = await p.evaluate(() => document.querySelector('canvas').getBoundingClientRect().width)
+    r.check('#12378: the ball re-stages inside the new table (never stranded past the edge)',
+        early.ballX >= 0 && early.ballX <= newW + 1, `ballX ${early.ballX} vs new width ${Math.round(newW)}`)
+    r.check('#12378: the re-stage is proportional (the ball moved with the table, dx intact)',
+        Math.abs(early.ballX - at.ballX * (newW / oldW)) < 60, `x ${at.ballX} -> ${early.ballX}, table ${Math.round(oldW)} -> ${Math.round(newW)}`)
+    // the phantom point fired within 1-2 ticks pre-fix; 300 ms total is far
+    // inside any organic point (an idle paddle concedes over seconds)
+    await p.waitForTimeout(250)
+    const after = await probe(p)
+    r.check('#12378: a mid-flight shrink fabricates no point',
+        after.score + after.opp === at.score + at.opp, `caught ${at.score}-${at.opp} at x=${at.ballX}, after ${after.score}-${after.opp}`)
+    await p.close()
+} catch (e) {
+    r.check('leg 11 resize ride completed without timeout', false, String(e))
+}
+
 r.check('zero page errors across the ride', errors.length === 0, errors.join(' | '))
 
 // ---- chip mutants (#3529): each MUST die ----
@@ -414,6 +457,9 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['#3536: the rally pitch is pinned flat (strike law inaudible)', `rallyVoice(state.ball.dy, state.ball.dx, state.diff)`, `rallyVoice(0, 4, state.diff)`],
         ['#3576: the cap beat never arms (the card lands the same frame)', `flashTicks = 36`, `flashTicks = 0`],
         ['#3576: the dial turn plays no detent pip', `sfx('detent', detentVoice())`, `if (false) sfx('detent', detentVoice())`],
+        ['#12378: the resize re-stage is gutted (old-table coordinates again)',
+            `if (oldW > 0 && oldH > 0 && (width !== oldW || height !== oldH)) {`,
+            `if (false) {`],
     ]
     let died = 0
     for (const [name, from, to] of MUTANTS) {
