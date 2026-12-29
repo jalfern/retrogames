@@ -19,6 +19,25 @@ import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../..
 // All physics/rules live in sim.js (pure, deterministic); this file is painter
 // + HUD + input. Attract mode replays a scripted winning run of all six races.
 
+// #12384 scout round 2: the cabinet's NVRAM law — a run is worth beating.
+// The 1984 machine kept its high score in non-volatile RAM and named it on the
+// attract card; this port answered a reload with an empty localStorage and
+// SCORE 0 after an 813900 campaign, so no run ever meant anything. Pure
+// persistence, painter-side: the sim and the state hashes never see it. The
+// gate (who may write) lives at the end beat in the loop — the attract demo
+// and a pure WATCH seat are not player runs.
+const HI_KEY = 'marble.hiscore'
+const loadHi = () => {
+    try {
+        const n = parseInt(localStorage.getItem(HI_KEY) || '0', 10)
+        return Number.isFinite(n) && n > 0 ? n : 0
+    } catch { return 0 }
+}
+const saveHi = (n) => {
+    if (n <= loadHi()) return false
+    try { localStorage.setItem(HI_KEY, String(n)); return true } catch { return false }
+}
+
 const OX = W / 2
 const OY = 118
 
@@ -194,6 +213,12 @@ const MarbleMadnessGame = () => {
         // #1637 mirror the mode for the shared WATCH chrome (toast/pill/hint)
         const screenState = (m) => { if (screenRef.current !== m) { screenRef.current = m; setScreen(m) } }
         let gs = null
+        // #12384: the cabinet's NVRAM, mirrored painter-side. hiScore is the
+        // persisted record; hiNew flags THIS run's card flash; hiSaved gates
+        // the end-beat write to once per run (startRun re-arms both).
+        let hiScore = loadHi()
+        let hiNew = false
+        let hiSaved = false
         let script = null
         let scriptT = 0
         let unmountDbg = null
@@ -385,6 +410,7 @@ const MarbleMadnessGame = () => {
             mode = 'play'
             screenState('play')
             watchingRef.current = false; setWatching(false) // #1637 a new run starts in your hands
+            hiNew = false; hiSaved = false // #12384 the NVRAM write re-arms for the new run
             // #9520 gap 5: a fresh bench seats again. #9520 gap 6: except a
             // rival run — no proven tick-0 route exists once a second marble
             // races you, so the bench starts "driven" and Y declines honestly.
@@ -1129,9 +1155,9 @@ const MarbleMadnessGame = () => {
                 // the 20px HUD band — #1758 item 3, ART.md rule 6) and rides the
                 // frame's centre on a tall cabinet, so the pin below reads the
                 // same law at any shape.
-                const cardTop = Math.max(60, Math.round(ch / 2 - 132))
+                const cardTop = Math.max(60, Math.round(ch / 2 - 142))
                 ctx.fillStyle = 'rgba(5,5,20,0.55)'
-                ctx.fillRect(0, cardTop, cw, 136)
+                ctx.fillRect(0, cardTop, cw, 156)
                 ctx.textAlign = 'center'
                 ctx.font = 'bold 34px monospace'
                 ctx.fillStyle = '#ff4050'
@@ -1143,28 +1169,55 @@ const MarbleMadnessGame = () => {
                 ctx.fillText('MARBLE', cw / 2, cardTop + 42)
                 ctx.fillStyle = '#fff'
                 ctx.fillText('MADNESS', cw / 2, cardTop + 76)
+                // #12384: the 1984 cabinet named its NVRAM high score right
+                // under the title — the port's score arc had nowhere to point.
+                ctx.font = 'bold 13px monospace'
+                ctx.fillStyle = '#ffd75e'
+                ctx.fillText(`HIGH SCORE ${hiScore}`, cw / 2, cardTop + 98)
                 if ((gs.tick >> 5) % 2 === 0) {
                     ctx.font = 'bold 13px monospace'
                     ctx.fillStyle = '#ffffff'
-                    ctx.fillText('PRESS ANY KEY TO START', cw / 2, cardTop + 106)
+                    ctx.fillText('PRESS ANY KEY TO START', cw / 2, cardTop + 120)
                 }
                 ctx.font = '10px monospace'
                 ctx.fillStyle = '#a8c8e8'
-                ctx.fillText('ATTRACT MODE — DEMO PILOT RUNS THE SIX RACES', cw / 2, cardTop + 126)
+                ctx.fillText('ATTRACT MODE — DEMO PILOT RUNS THE SIX RACES', cw / 2, cardTop + 140)
             }
 
-            if (gs.end === 'over') {
+            // #12384: one end card for both ends — the score arc's end,
+            // compared against the cabinet's NVRAM. GAME OVER (red) and the
+            // new COURSE COMPLETE! card (gold) share the law: FINAL SCORE,
+            // HIGH SCORE, the record flash, PRESS ANY KEY.
+            const endCard = (title, color) => {
                 ctx.fillStyle = 'rgba(5,5,20,0.7)'
-                ctx.fillRect(0, ch / 2 - 44, cw, 88)
+                ctx.fillRect(0, ch / 2 - 64, cw, 128)
                 ctx.textAlign = 'center'
                 ctx.font = 'bold 26px monospace'
-                ctx.fillStyle = '#ff4050'
-                ctx.fillText('GAME OVER', cw / 2, ch / 2 - 10)
+                ctx.fillStyle = color
+                ctx.fillText(title, cw / 2, ch / 2 - 38)
                 ctx.font = 'bold 12px monospace'
                 ctx.fillStyle = '#ffffff'
-                ctx.fillText(`FINAL SCORE ${gs.score}`, cw / 2, ch / 2 + 12)
-                if ((gs.tick >> 5) % 2 === 0) ctx.fillText('PRESS ANY KEY TO TRY AGAIN', cw / 2, ch / 2 + 32)
+                ctx.fillText(`FINAL SCORE ${gs.score}`, cw / 2, ch / 2 - 12)
+                ctx.fillStyle = '#ffd75e'
+                ctx.fillText(`HIGH SCORE ${hiScore}`, cw / 2, ch / 2 + 6)
+                if (hiNew && (gs.tick >> 4) % 2 === 0) {
+                    ctx.font = 'bold 13px monospace'
+                    ctx.fillStyle = '#ffd75e'
+                    ctx.fillText('NEW HIGH SCORE!', cw / 2, ch / 2 + 26)
+                }
+                if ((gs.tick >> 5) % 2 === 0) {
+                    ctx.font = 'bold 12px monospace'
+                    ctx.fillStyle = '#ffffff'
+                    ctx.fillText(gs.end === 'win' ? 'PRESS ANY KEY' : 'PRESS ANY KEY TO TRY AGAIN',
+                        cw / 2, ch / 2 + (hiNew ? 46 : 28))
+                }
             }
+
+            if (gs.end === 'over') endCard('GAME OVER', '#ff4050')
+            // #12384: the campaign's last beat is a card, not a fading banner —
+            // the COURSE COMPLETE! banner (4 s) yields to it, then it persists
+            // until any key seats a new run.
+            if (gs.end === 'win' && (!banner || banner.t <= 0)) endCard('COURSE COMPLETE!', '#ffd75e')
             ctx.restore() // #9520 gap 2: close the chrome pass
         }
 
@@ -1224,6 +1277,17 @@ const MarbleMadnessGame = () => {
                         ri = { ...gi, rival: { left: keysP2.left, right: keysP2.right, up: keysP2.up, down: keysP2.down } }
                     }
                     step(gs, ri)
+                    // #12384: the cabinet's NVRAM law, written at the end beat —
+                    // once per run, and only for player runs. The gate reads
+                    // watchingRef BEFORE the #1637 clear below: a pure WATCH
+                    // seat is the proven route (the same campaign every time,
+                    // never a player's score) and never writes; the attract
+                    // demo never reaches this branch. saveHi() keeps the
+                    // record unless this run beat it.
+                    if (gs.end && !hiSaved) {
+                        hiSaved = true
+                        if (!watchingRef.current) { hiNew = saveHi(gs.score); if (hiNew) hiScore = gs.score }
+                    }
                     if (gs.end && watchingRef.current) {
                         watchingRef.current = false; setWatching(false) // #1637 the run ends in your hands
                     }
@@ -1382,7 +1446,10 @@ const MarbleMadnessGame = () => {
             camSpy: () => { const mm = gs && gs.m; return { zoom: camZoom, pz, target: mm ? targetZoom(gs.heights, GRID, Math.floor(mm.y), Math.floor(mm.x)) : ZOOM_BASE, cell: mm ? [Math.floor(mm.x), Math.floor(mm.y)] : null } },
             // #9520 gap 1: the death landing is painter-side — the live gate
             // reads the banner/burst/shake the events actually produced.
-            deathSpy: () => ({ shake, particles: particles.length, banner: banner ? banner.text : null }) }
+            deathSpy: () => ({ shake, particles: particles.length, banner: banner ? banner.text : null }),
+            // #12384: the NVRAM mirror — QA reads the record + this-run flash
+            // without touching localStorage directly.
+            hiscore: () => ({ hi: hiScore, isNew: hiNew }) }
 
         // #1473 seedpin: report the run seed every build (hazard waves are pure
         // tick functions; seed travels with the state for exact replays).
