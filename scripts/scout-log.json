@@ -190,9 +190,9 @@
     ]
   },
   "GrindCity": {
-    "last": "2026-12-28T21:03:39Z",
+    "last": "2026-12-29T14:38:58Z",
     "found": 1,
-    "note": "scout round 20 (SQUAD SCOUT slot c): played attract + full runs desktop 1280x720 and phone 390x844 against the frozen set. Board axis examined and COVERED — #7800 proportions, #4315 underside, #8592 silhouettes, #10492 ply sleeve, #8726 worn grip — slice #12273 closed with the evidence, found 0 there. Fresh find filed and BUILT (#12274): the city life never enters the skated band — walker circuits hug the walls (#10866 walks the band edge) and six cars leave the plaza view band empty at most capture moments (crossings 5.4/18.7/19.6/25.1/28/49.6 s). Data-only fix: one walker circuit across the run-out corridor (29 s of every 60 s inside park.js's box, x -0.8..14.9 / z -24.4..-12.5) and one car phase putting traffic on the -z shopfront band at t=10 (s(t)=(t*10+248) mod 464 crosses ringPt(348)). ambience.js is pure data — the sim never imports it."
+    "note": "scout round 21 (SQUAD SCOUT slot c, #12417): played as a player — cold attract, a full manual run on desktop 1280x720 real keys (pump the drop-in, cruise, ollie + indy grab, manual, chained bank to 3866), phone 390x844 with trusted touch (tap-to-start, pad taps, rode at 8.08 m/s) and a landscape leg; zero pageerrors on every leg; frames held against the frozen set (environment-and-people is the look bar). Found 1: the horizon band and the far rings (r 185-251) rendered as ONE grey-blue washed to <=92% haze with flat sky-ladder fills — the ride-direction backdrop read as fog where the reference keeps its far city colored through its haze. Filed and built same session: FAR_CITY_HUES families per profile (dissolve per rung, haze caps 0.78/0.75) + crown roof-edge light + hashed window dots on the near two rungs — presentation-only, the sim never sees a byte; evidence = deterministic pose pair at tick 133 plus band-region colour numbers (meanWarm 19.27->20.84, meanSat 0.2232->0.2299; hueBuckets 4->17 on the ridden cruise frame). Named residual, not filed: the standees idle poses (next scout shelf); the ground monochrome is the wear law axis."
   },
   "SSX": {
     "last": "2026-12-27T18:14:35Z",
