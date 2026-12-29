@@ -625,6 +625,18 @@ const ExcitebikeGame = () => {
                         ctx.fillStyle = shade
                         ctx.fillRect(sx, hy + 13 + (Math.abs(wx | 0) % 6), 2, 2)
                     }
+                    // body rows: between the shade band and the ground lip the
+                    // hill body was the frame's last flat cutout (#12391 gap 1) —
+                    // two deeper world-pinned clod rows in the dirt's own grammar
+                    // so the wash carries cartridge shade at every depth
+                    if (dh(wx + par * 500, 19) < 0.13) {
+                        ctx.fillStyle = shade
+                        ctx.fillRect(sx, hy + 22 + (Math.abs(wx | 0) % 7), 2, 2)
+                    }
+                    if (dh(wx + par * 500, 23) < 0.09) {
+                        ctx.fillStyle = 'rgba(0,0,0,0.10)'
+                        ctx.fillRect(sx, hy + 31 + (Math.abs(wx | 0) % 5), 3, 2)
+                    }
                     ctx.fillStyle = col
                 }
             }
