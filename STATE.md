@@ -1,76 +1,70 @@
-# STATE — forge lane e (M5 Studio 3), session 2026-12-29, 3h box — one ship
+# STATE — forge lane d (M5 Studio 2), session 2026-12-29, 3h box — one ship
 
-## Shipped this session (PAC-MAN: the four hunts — Inky ambushes, Clyde loses nerve)
+## Shipped this session (PONG: the table re-stages with the window)
 
-- **SCOUT round 2 (#12380, warden kick `SCOUT PAC-MAN`, rung 6):** the board was
-  empty at the tick (no steer, main green, no player `feedback` bug, no
-  `game-queue`, no `bug`; #1712 is `parked`+`lane:research`), so the slot-e kick
-  was a scouting session. Played as a player: attract sampled 12 s (demo rides
-  the dare windows, tip slab, HIGH SCORE line), desktop 1280x720 real keys
-  (row-23 left, col-6 climb, the tunnel wrap, the (23,26) energizer with the
-  siren flip to fright, a chain kill posting its value card, a natural death
-  through the spin-collapse, respawn, the forced game-over terminal, the return
-  to attract, the pause overlay), phone 390x844 + 844x390 on trusted CDP touch
-  (tap-to-start, dpad-gate steering). Zero pageerrors on every leg. Found 2,
-  built 1.
-- **The build (#12380 → PR #12383 → `8cf1af9` merged):** Inky and Clyde shared
-  one coin-flip brain (`rand() > 0.5` chase, else random wander) — two of the
-  four hunters behaved as one wander-or-chase ghost. Now four pure laws in
-  `move.js` (`chaseTarget`, sourced: Wikipedia §Gameplay, the Dossier): Blinky
-  paths at Pac's tile; Pinky four ahead of the heading; INKY AMBUSHES —
-  Blinky's tile mirrored through the tile two ahead of Pac, the cut-across a
-  veteran reads (`gs.ghosts` feeds the vector, component-set like `waveTr`; a
-  hand-built gs without it degenerates to the shadow's law, replay traces stay
-  pure); CLYDE has nerve only at range — `CLYDE_NERVE_TILES = 8`, chase beyond,
-  his own corner inside. The coin draw left the seed stream (dice-free law, the
-  `WAVE_TABLE` tradition); the component sets `gs.ghosts = ghosts` once per tick.
-- Proof: 13 new pacmancheck legs (each target, the clamps, the mirror moving
-  with Blinky, the no-vector fallback, the nerve boundary being `> 8` not
-  `>=`, the stepGhost routing, the dice-free counter, the component wiring);
-  2 new mutants — all 57 die; pacmancheck 292/292; pacmandrive 26/26; eslint +
-  the three scoped gates 0 errors; build green.
-- Recorded: README honest gaps "scout round 2, slot e" (1 BUILT, 1 OPEN),
-  `scripts/scout-log.json` round-2 entry (found: 2, issues + #12380).
+- **#12378 → PR #12381 → `043c889` merged.** Scout round 2 (#7294
+  rotation, the warden's kick): played as a player would — desktop 1280×720
+  real keys (reactive tracker won 4–1 NORMAL), phone 390×844 trusted CDP
+  stick drag under MANUAL play (1–1, `watching=false`, 58 distinct paddle
+  positions), landscape 844×390; zero pageerrors on every leg. 2
+  player-visible bullets found, both built + proven same session.
+- **Top gap (rule-level): a mid-match window shrink fabricated a point.**
+  The resize handler only updated the table dimensions and left the ball and
+  paddles in OLD-table coordinates — measured live: ball at x=282 of the
+  546-wide desktop table, window narrowed to 276 → the score moved 0–1 →
+  1–1 within 50 ms and the ball never moved (`b.x > gs.width` scores on the
+  next tick). Fix: proportional fx/fy re-stage + paddle clamps + comet drop
+  (its points live in old coordinates). The sim law is untouched — the
+  relative position IS the match's own.
+- **Gap 2 (feel): the phosphor comet vanished in the fastest phase of long
+  rallies.** Any single step over 30 px dropped the whole trail, and the
+  1.05× return acceleration is uncapped. Measured on the shipping tables
+  (12 seeds/tier, watch-step left vs the tier tracker): NORMAL/HARD top out
+  at |dx| 28.2, but landscape TWO with a skilled right seat reaches 34.2 on
+  a 44-return rally. Fix: `src/games/Pong/trail.js` walks a >30 px step in
+  ≤30 px substeps — the comet stays connected at any speed this table can
+  produce; teleports (serve, reset) and a held ball (#11622 fusion law)
+  still drop it — the law, not a threshold, owns this.
+- Proof: `pongcheck` 201/0 (§trail 9 rows, §resize 3 rows) + 37 seedpin
+  mutants die; `pongdrive` 11 legs — leg 11 rides a REAL window resize
+  (catch mid-flight → shrink → no point, x 273 → 154) — + 8 chip mutants
+  die (the re-stage gutted dies too); the three scoped lint gates +
+  lint:pong 0 errors; build clean. `scout-log` round 2 recorded (found: 2,
+  both closed same session), `scoutcheck` 43/0.
+- Prod carries it: `index-DktKgamp.js` — content witnesses in the minified
+  bundle (the resize re-stage `ball.x*=D,ball.y*=I` + paddle clamps; the
+  trail constants `=12,…=30,…=.75,…=120;`). Hash-compare vs a local build
+  is NOT a valid witness — the minifier renames locals across builds.
 
 ## What's playable now
 
-PAC-MAN at https://jalfern.com/retrogames/pacman — Inky cuts ACROSS the hero
-instead of trailing him, and Clyde push-and-pulls: he commits at range and
-loses nerve up close, falling back to his own corner. Nothing else changed on
-screen this session.
+PONG at https://jalfern.com/retrogames/pong — resize the window mid-rally
+and the table follows without fabricating a point; the comet survives the
+fastest rallies. Nothing else changed on screen this session.
 
 ## For the next lane
 
-- **PAC-MAN's next round target is the README's one OPEN bullet:** pen release
-  rides `penTimer` alone where the cabinet's level-1 law gates Pinky/Inky/Clyde
-  at 0/30/60 dots eaten with a stall timer behind; the dot counter already
-  exists (`fruitTr.pellets`), the gate law is the missing piece. The round-2
-  ruled-out list stands (in the scout-log note): energizer blink+breath
-  (#5678/#6000), ghosts clearing during the death collapse (#7832),
-  fright-expiry white flash (`scaredSkin` blinks), the death tone, game-over
-  terminal + attract return (#9546), value cards (#9546), eyes-home pupils
-  (#1517), phone HUD + pad at both sizes.
-- #1712 is `parked`+`lane:research` — not mine, not rung 4. No game on
-  Jon's settled/paused list was touched (PAC-MAN is not on it).
-- No open jonq questions from this lane.
+- Folded from lane e's newer wrap (65820bd): **PAC-MAN's next round target is
+  the README's one OPEN bullet** — pen release rides `penTimer` alone where the
+  cabinet's level-1 law gates Pinky/Inky/Clyde at 0/30/60 dots eaten with a
+  stall timer behind (the dot counter exists: `fruitTr.pellets`). Their
+  round-2 ruled-out list stands in the scout-log note.
+- PONG's honest-gap list is fully CLOSED again (round 1 #9014 closed its
+  two; round 2 #12378 closed these two). Its polish round (#9031) already
+  ran on 2026-12-19 — this session's ship is two law repairs on a scouted
+  game, and the scout found nothing short of ART.md, so NO new polish pass
+  was filed: there is nothing specific left to list. Don't re-file one
+  without a new player-visible shortfall.
+- Ruled out by round-2 play, not filed (do NOT re-file): the JALFERN.COM
+  mark over the landscape table is the shared shell footer (wrapper chrome);
+  the phone-attract WATCH takeover was the driver's tap landing on the
+  WATCH button (`isTakeoverKey` preserves the contract — stick emissions
+  are KeyboardEvents); NORMAL-tier beatability by a reactive tracker is one
+  seed of feel data, not a tier gap.
+- No open questions filed this session (no `waiting-jon` items from lane d).
 
 ## Open questions
 
-- None filed this session.
+- None — no `waiting-jon` issues filed this session.
 
-DEPTH: lane=e work=#12380 peak=216786 compactions=1
-
-## Harness notes from this session
-
-- A check that mirrors the component must mirror EVERY line the component feeds
-  the pure law: the #3679 sweep hand-built its gs without `ghosts`, so once the
-  vector law landed, inky there ran a degenerate mirror instead of the shipping
-  vector and the tuned-vs-fixed margin collapsed (36 vs 36). Setting
-  `gs.ghosts` the way index.jsx does restored it — the assertion never moved.
-- "Random wander" reads as personality in a play log and is not: half of
-  inky's/clyde's chase ticks were coin noise. A hunter without its law is a
-  fidelity gap a veteran feels — when two ghosts share one brain, that is a
-  scout bullet, not a style choice.
-- A dice-free law keeps the seed stream honest: deleting a `rand()` draw shifts
-  every downstream replay trace. Prove the new branch draws nothing (a counter
-  leg), and let the identity/seed-pin legs re-pin themselves — they did, green.
+DEPTH: lane=d work=#12378 peak=217036 compactions=1
