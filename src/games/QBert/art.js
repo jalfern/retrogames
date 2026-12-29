@@ -746,6 +746,52 @@ export function tunnelSprite(side) {
     })
 }
 
+// #12445 (art pass): the mouths floated. The plinth (#9075) grounds the
+// pyramid with a value ladder, a sill and a warm contact pool — but under both
+// portal slabs (left sill y=174, right y=144) there was empty sky down to the
+// floor line, so at play scale each slab read as a free-standing translucent
+// panel hung in the night, the bright lavender bevel outlining the float.
+// The foot is a stone column in the frame's own family: the plinth's descending
+// ladder, the slab's checker dither, seam grooves on the plinth's cadence, a
+// flared foot, a sill row and the same warm contact kiss the plinth's pool
+// wears — so the portal seats INTO the cabinet's floor structure instead of
+// hovering above it. Paint-only: the sim owns TUNNEL, the play field never
+// moves. tunnelFootRect is the pure geometry, pinned in qbertcheck like the
+// arch and the ramp.
+export function tunnelFootRect(side) {
+    const t = side < 0 ? TUNNEL.left : TUNNEL.right
+    return { x0: t.x0 + 2, x1: t.x1 - 2, y0: t.y1, y1: BASE_SILL }
+}
+export function tunnelFoot(ctx, side) {
+    const { x0, x1, y0, y1 } = tunnelFootRect(side)
+    const [, , , stone, lo] = BASE_RAMP
+    // column: frame-stone body with the slab's dither, one step down the
+    // plinth's ladder in the lower third so the foot sits in shadow the way
+    // the plinth's foot does; seam grooves every 7 rows on the plinth's cadence
+    for (let y = y0; y < y1 - 2; y++) {
+        const col = (y - y0) / (y1 - y0) > 0.66 ? lo : stone
+        const dith = col === lo ? '#2a2248' : '#503f80'
+        for (let x = x0; x <= x1; x++) px(ctx, x, y, 1, 1, col)
+        for (let x = x0 + (y & 1); x <= x1; x += 2) px(ctx, x, y, 1, 1, dith)
+        if ((y - y0) % 7 === 3) for (let x = x0; x <= x1; x++) px(ctx, x, y, 1, 1, '#262040')
+    }
+    // flared foot + sill row: the column spreads to the slab's own width at the
+    // floor, then the plinth's dark sill closes it
+    for (let y = y1 - 2; y < y1; y++) {
+        for (let x = x0 - 2; x <= x1 + 2; x++) px(ctx, x, y, 1, 1, lo)
+        for (let x = x0 - 2 + (y & 1); x <= x1 + 2; x += 2) px(ctx, x, y, 1, 1, '#2a2248')
+    }
+    px(ctx, x0 - 3, y1, x1 - x0 + 7, 1, '#262040')
+    // the contact pool in the floor light, the plinth's own recipe: a tight
+    // warm-dark kiss at the sill, then warm rebounds of the glow fading out —
+    // the shadow reads as light on the floor, not grey haze over it
+    for (let y = y1 + 1; y <= y1 + 3; y++)
+        for (let x = x0 - 6 + (y & 1); x <= x1 + 6; x += 2) px(ctx, x, y, 1, 1, 'rgba(30,12,10,0.32)')
+    for (const [dy0, dy1, a] of [[4, 9, 0.18], [10, 15, 0.1], [16, 19, 0.05]])
+        for (let y = y1 + dy0; y <= y1 + dy1; y++)
+            for (let x = x0 - 4 + (y & 1); x <= x1 + 4; x += 2) px(ctx, x, y, 1, 1, `rgba(248,128,0,${a})`)
+}
+
 const FONT = {
     '0': ['111', '101', '101', '101', '111'], '1': ['010', '110', '010', '010', '111'],
     '2': ['111', '001', '111', '100', '111'], '3': ['111', '001', '111', '001', '111'],

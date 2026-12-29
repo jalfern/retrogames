@@ -183,7 +183,11 @@ const QBertGame = () => {
             PA.paintBg(ctx, W, H, t)
             // the bonus green-field replaces the whole pyramid view (#6941)
             if (s.phase === 'bonus') { paintBonus(s); return }
+            // the mouths seat on the floor line (#12445 gap 1): foot columns
+            // first, slabs over them so the sill closes the seam
+            PA.tunnelFoot(ctx, -1)
             ctx.drawImage(PA.tunnelSprite(-1), TUNNEL.left.x0, TUNNEL.left.y0)
+            PA.tunnelFoot(ctx, 1)
             ctx.drawImage(PA.tunnelSprite(1), TUNNEL.right.x0, TUNNEL.right.y0)
             // the pyramid's grounded base (#9075 gap 3): plinth + contact
             // shadow under the bottom row, so the cubes seat INTO it below

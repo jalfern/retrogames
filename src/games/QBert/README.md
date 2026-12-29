@@ -27,7 +27,11 @@ the player actually gets, in plain Node.
 - **Ours:** Q*BERT is the named classic and the feel bar, never a model
   sheet; every pixel is original code-drawn art — our pyramid, plinths,
   tunnel mouths and the `?style=reimagined` obsidian-scout skin. No cabinet
-  sprite data anywhere.
+  sprite data anywhere. The mouths seat on stone foot columns that run slab
+  sill → floor line in the plinth's own value ladder, with the plinth's warm
+  contact pool, so the portals sit INTO the cabinet's floor structure instead
+  of floating as panels (#12445); `tunnelFootRect` is the pure geometry,
+  pinned in qbertcheck.
 
 ## File boundaries
 
