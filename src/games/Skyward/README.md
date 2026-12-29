@@ -57,11 +57,15 @@ node scripts/skywardplay.mjs       # headless Chrome: boot → play → events �
   Now pinned by a real CDP touch-drag leg in `skywardplay` at phone size —
   drag left, hold, the heading must bank (>0.2 rad). Landed as `6868c83`
   (PR #12036, prod-verified); the brief (#3105)'s phone leg flies.
-- **The sea ends at ±1100 m and the world becomes a void (scout round 1).**
+- ~~**The sea ends at ±1100 m and the world becomes a void (scout round 1).**
   Fly past the ring course's axis — or cruise any direction ~30 s — and the
   ocean mesh runs out: no horizon, no water, a sky-coloured nothing under the
   hull (frame proof: 1280×720 at z=1276 with the event clock still running).
-  The original's sea runs to the horizon; ours has an edge you can fly off.
+  The original's sea runs to the horizon; ours has an edge you can fly off.~~
+  **CLOSED by #12171 gap 1** (`d8a171a`, PR #12180) — the sea never ends: the
+  water plane rides the camera (1 m-quantized, so the mesh never crawls), while
+  waves and shore sample at world coords via `uOrigin` plus a 512² R8 shore
+  texture over [-512, 512] — the horizon is the horizon now, from any bearing.
 - ~~**Miss a ring and nothing points back (scout round 1).** The course is eight
   thin hoops over open water; the next one glows yellow but the rest are faint
   pink circles with no ribbon, no off-screen cue, no bearing. Miss one (or the
