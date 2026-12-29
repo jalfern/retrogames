@@ -14,7 +14,16 @@ const CAP = 6 // cap height in grid units, y down
 export const STROKE_GLYPHS = {
     ' ': [],
     '+': [[[2, 1], [2, 5]], [[0.5, 3], [3.5, 3]]],
+    // Comma — a short tail hanging under the baseline (#12452: "10,000").
+    // The beam's wide overplot turns the bend into a head with a tail.
+    ',': [[[2.4, 4.6], [1.5, 6.2], [2.0, 7.1]]],
+    // Colon — two beam blobs on the center line, high and low (#12452:
+    // "SHIFT: HYPERSPACE JUMP"). Short segments read as dots under the burn.
+    ':': [[[2, 1.7], [2, 2.5]], [[2, 4.1], [2, 4.9]]],
     A: [[[0, 6], [2, 0], [4, 6]], [[1, 3.5], [3, 3.5]]],
+    // B — two beveled bowls off the spine (the D family's cut corners), the
+    // lower bowl a shade wider so the letter reads B and not a barred box (#12452).
+    B: [[[0, 6], [0, 0], [2.8, 0], [4, 1.2], [4, 2.2], [2.9, 3.2], [0, 3.2]], [[0, 3.2], [3.1, 3.2], [4, 4.1], [4, 5.1], [3, 6], [0, 6]]],
     C: [[[4, 0], [0, 0], [0, 6], [4, 6]]],
     D: [[[0, 6], [0, 0], [3, 0], [4, 1.5], [4, 4.5], [3, 6], [0, 6]]],
     E: [[[4, 0], [0, 0], [0, 6], [4, 6]], [[0, 3], [3, 3]]],
@@ -22,6 +31,9 @@ export const STROKE_GLYPHS = {
     G: [[[4, 0], [0, 0], [0, 6], [4, 6], [4, 3.2], [2.2, 3.2]]],
     H: [[[0, 0], [0, 6]], [[4, 0], [4, 6]], [[0, 3], [4, 3]]],
     I: [[[1, 0], [3, 0]], [[2, 0], [2, 6]], [[1, 6], [3, 6]]],
+    // J — the stem rides the right edge and hooks under to the left, the only
+    // descender-letter the field strikes (#12452: "JUMP").
+    J: [[[4, 0], [4, 4.8], [2.8, 6], [1.1, 6], [0, 4.9]]],
     K: [[[0, 0], [0, 6]], [[4, 0], [0, 3.2]], [[0, 3.2], [4, 6]]],
     L: [[[0, 0], [0, 6], [4, 6]]],
     M: [[[0, 6], [0, 0], [2, 2.4], [4, 0], [4, 6]]],
@@ -34,6 +46,9 @@ export const STROKE_GLYPHS = {
     U: [[[0, 0], [0, 4.8], [1.2, 6], [2.8, 6], [4, 4.8], [4, 0]]],
     V: [[[0, 0], [2, 6], [4, 0]]],
     W: [[[0, 0], [1, 6], [2, 2.2], [3, 6], [4, 0]]],
+    // X — the two full diagonals, crossing at the waist like K's arm (#12452:
+    // "EXTRA", "FIRE BACK", "HYPERSPACE").
+    X: [[[0, 0], [4, 6]], [[4, 0], [0, 6]]],
     Y: [[[0, 0], [2, 3], [4, 0]], [[2, 3], [2, 6]]],
     0: [[[1, 0], [3, 0], [4, 1.2], [4, 4.8], [3, 6], [1, 6], [0, 4.8], [0, 1.2], [1, 0]], [[0.8, 4.8], [3.2, 1.2]]],
     1: [[[1, 1.4], [2, 0], [2, 6]]],
