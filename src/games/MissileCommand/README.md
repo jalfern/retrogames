@@ -311,6 +311,10 @@ npm run mcsaucerdrive             # live browser ferry drive (11 checks): gate n
 npm run mcsmartdrive              # live browser smart-bomb drive: gate negative, speed split
                                   #   through the probe, probe↔core pixels, real mouse blind
                                   #   kill for 25, watch holds the wave (needs the dev server)
+npm run mcnamesdrive              # live browser THE END ceremony drive: real over edge opens
+                                  #   the ask, wheel keys + wrap, SPACE signs + persists, any
+                                  #   key hands back, the count commits AAA on its own (needs
+                                  #   the dev server)
 npm run watchcheck -- --only missilecommand  # live browser pilot (needs the dev server)
 npm run feedbackcheck             # pin law + rollout floor (48)
 npm run attractcheck              # attract screen rule 6
@@ -457,14 +461,27 @@ npm run attractcheck              # attract screen rule 6
   missilecmdcheck grew the multiplier table, staged kills at waves 1/3/6,
   cleared-wave bonus pins and two new mutants (flat multiplier; the bonus
   riding the next wave's multiplier).
-- **OPEN (scout round 2, #12449)** THE END has no initials ceremony and no
-  high-score table to earn. The arcade's conclusion is skipped "if the
-  player makes the high score list and the game prompts the player to
-  enter their initials" (Wikipedia §Gameplay) — the AAA-letter ritual is
-  part of the death's meaning on a cabinet whose table everyone can see.
-  Here the run's best is a private localStorage line (BEST on the card,
-  #9540 item 6) with no table and no initials step; the house has the
-  ceremony elsewhere (Contra's NAME YOUR RANK, #12015) to borrow from.
+- **CLOSED (#12480)** THE END had no initials ceremony and no high-score
+  table to earn — the arcade's conclusion was skipped entirely. The run's
+  best was a private localStorage line (BEST on the card, #9540 item 6)
+  with no table and no initials step. Now the raid ends in a ceremony: a
+  run that makes the cabinet's table (eight rows, `missilecommand.board`,
+  its own key beside the personal best — equality makes the list, an empty
+  table asks every run) is prompted ENTER YOUR INITIALS on the over card —
+  three slots, ←/→ move the slot, ↑/↓ cycle the letter (A↔Z wraps), a–z
+  type it, SPACE signs; the pad's arrows and A drive the same wheel. A
+  nine-world-second count commits the era default AAA if the player walks
+  away (the finite-count law, Contra's NAME YOUR RANK #3066 pattern — its
+  lineage, never its art). The signature lands in the table (ties keep the
+  name that stood there first), the signed HIGH SCORES board reads for four
+  world seconds with the signer's row blinking, then any key hands back to
+  the card. All of it lives shell-side: pure helpers in sim.js consume zero
+  gs.r and take no clock, the count rides the world clock in `update()`
+  (never setTimeout), and the sim's byte pins replay untouched. Pinned by
+  missilecmdcheck's #12480 section (22 checks: constants, the letter law,
+  the wheel's wrap, the ask law, purity of the signing, the tie rule, the
+  rank read, five shell-wiring pins) plus two new mutants (equality no
+  longer makes the list; the wheel stops wrapping downward).
 - **CLOSED (#9664)** The over card never says what the raid scored — a
   score-attack game whose death ceremony hides the score. Solo THE END
   carried only the record (BEST / blinking NEW BEST, #9540 item 6) and the

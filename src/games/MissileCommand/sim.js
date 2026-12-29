@@ -201,6 +201,52 @@ export function addScore(gs, n) {
 // The 2P board reads the winner at THE END (0 = draw).
 export const winner = (gs) => (gs.score > gs.score2 ? 1 : gs.score2 > gs.score ? 2 : 0)
 
+// ---- #12480 THE END ceremony — the board and the AAA ritual ----------------
+// The arcade's conclusion is a ceremony, not a card: the raid ends, and if the
+// run made the high-score list the cabinet prompts for three initials over a
+// table everyone at the cabinet can see (Wikipedia §Gameplay — the source this
+// README already cites). Contra's NAME YOUR RANK (#3066) claimed this house's
+// lineage; MISSILE COMMAND gets its own. All of it lives OUTSIDE the referee,
+// same law as #3066: nothing here enters gs, these helpers consume zero gs.r
+// and take no clock (the shell ticks the count), so every seeded trace and
+// byte pin replays untouched.
+export const TABLE_LEN = 8        // the cabinet's table: eight rows, everyone can read them
+export const NAME_LEN = 3         // the AAA-letter ritual — three initials, no more
+export const NAME_SECS = 9        // #3042's single-digit idiom — the ask has a finite count
+export const NAME_HOLD = NAME_SECS * 60 // world ticks the ask stands before it commits itself
+export const BOARD_HOLD = 240     // the signed board reads for four world seconds, then hands back
+export const NAME_DEFAULT = 'AAA' // the era default, commit-able as-is
+
+export const initialsOk = (s) => typeof s === 'string' && s.length === NAME_LEN && /^[A-Z]{3}$/.test(s)
+
+// The wheel's one move: 'A' up is 'B', 'Z' up wraps to 'A' — the pad's U/D and
+// the keyboard's cycle share this single step, so the letter law has one voice.
+export const cycleLetter = (ch, dir) => {
+    const i = ((ch.charCodeAt(0) - 65) + (dir > 0 ? 1 : 25)) % 26
+    return String.fromCharCode(65 + i)
+}
+
+// The arcade's ask law: a run makes the list when the table is not full (an
+// empty cabinet lists everyone — the first raid is always asked) or when it
+// outscores the table's last row. Equality makes it — the cabinet's own rule.
+export const qualifies = (table, score) =>
+    table.length < TABLE_LEN || (Number.isFinite(score) && score >= table[table.length - 1].score)
+
+// The signing: pure — a new sorted table, top TABLE_LEN. Ties keep the old
+// entry above the new one (stable sort, the new row appended last), the way a
+// cabinet never rewrites a name that stood there first.
+export const insertScore = (table, initials, score) => {
+    if (!initialsOk(initials) || !Number.isFinite(score)) return table
+    return [...table, { initials, score }]
+        .sort((a, b) => b.score - a.score)
+        .slice(0, TABLE_LEN)
+}
+
+// Where the signature landed (-1 when a tie pushed it off the table's edge —
+// the board still reads, the row just does not blink).
+export const rankOf = (table, initials, score) =>
+    table.findIndex((e) => e.initials === initials && e.score === score)
+
 export function startWave(gs, opts = {}) {
     gs.missilesLeftInWave = 10 + gs.wave * 2
     // #3629: the cruise salvo rolls only at or past the gate — below

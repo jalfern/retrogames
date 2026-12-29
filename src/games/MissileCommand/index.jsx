@@ -6,7 +6,7 @@ import WatchButton, { WatchToast, AttractWatchButton } from '../../components/Wa
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import { GAMES } from '../../config/games'
 import { attractFrame, DIM } from './attract.js'
-import { makeRun, tickMc, gunnerStep, fireAt, fireBattery, startWave, citiesAlive, attractFerry, attractSmart, winner, addScore, runBest, CITY_EVERY, REVIVE_FX_TICKS, SCREEN_WIDTH, SCREEN_HEIGHT, GROUND_Y } from './sim.js'
+import { makeRun, tickMc, gunnerStep, fireAt, fireBattery, startWave, citiesAlive, attractFerry, attractSmart, winner, addScore, runBest, CITY_EVERY, REVIVE_FX_TICKS, SCREEN_WIDTH, SCREEN_HEIGHT, GROUND_Y, TABLE_LEN, NAME_LEN, NAME_HOLD, BOARD_HOLD, NAME_DEFAULT, initialsOk, cycleLetter, qualifies, insertScore, rankOf } from './sim.js'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 
@@ -274,6 +274,16 @@ const MissileCommandGame = () => {
     // (the TidyBot convention — try/catch, private mode just keeps it in-run).
     const bestRef = useRef(0)
     const newBestRef = useRef(false) // this raid just set it — the card says so
+    // #12480 — THE END ceremony, shell-side like Contra's NAME YOUR RANK (#3066):
+    // the board and the AAA ritual never enter gs — no dice, no clock, the sim's
+    // byte pins untouched. boardRef is the cabinet's table (top TABLE_LEN, sorted,
+    // persisted on its own key); nameRef is the standing ask ({ letters, slot,
+    // ticks }); signedRef is the signed board reading; askedRef keeps ONE ask
+    // per raid — the cabinet does not ask twice for the same run.
+    const boardRef = useRef([])
+    const nameRef = useRef(null)
+    const signedRef = useRef(null)
+    const askedRef = useRef(false)
 
     // Resume callback
     const handleResume = () => {
@@ -294,6 +304,16 @@ const MissileCommandGame = () => {
         let gs = makeRun(Math.floor(Math.random() * 1000000))
         // #9540 item 6 — load the banked personal best once on mount.
         try { bestRef.current = Number(localStorage.getItem('missilecommand.best')) || 0 } catch { bestRef.current = 0 }
+        // #12480 — the cabinet's table loads with the book: validated entries
+        // only (private mode, an old shape, or a hand-edited key fall back to
+        // an empty board — the ask still stands, the table just starts fresh).
+        try {
+            const raw = JSON.parse(localStorage.getItem('missilecommand.board') || '[]')
+            boardRef.current = (Array.isArray(raw) ? raw : [])
+                .filter((e) => e && initialsOk(e.initials) && Number.isFinite(e.score))
+                .sort((a, b) => b.score - a.score)
+                .slice(0, TABLE_LEN)
+        } catch { boardRef.current = [] }
         let attractTick = 0
         let armUntil = 0 // mouse-arming grace after a seat: pill taps (and the
                          // compat mousemove a touch leaves behind) must not
@@ -461,6 +481,27 @@ const MissileCommandGame = () => {
             fireAt(gs, gs.crosshair.x, gs.crosshair.y)
         }
 
+        // #12480 — the signing: the run's best ledger enters the cabinet's table
+        // and persists beside the personal best (same try/catch discipline —
+        // private mode keeps the board in-session only). The count's zero and
+        // the A button both land here; the signed board reads, then the card.
+        const commitName = () => {
+            const n = nameRef.current
+            if (!n) return
+            const initials = n.letters.join('')
+            const score = runBest(gs)
+            const table = insertScore(boardRef.current, initials, score)
+            boardRef.current = table
+            try { localStorage.setItem('missilecommand.board', JSON.stringify(table)) } catch { /* private mode — the board still reads this session */ }
+            signedRef.current = { table, mine: rankOf(table, initials, score), ticks: 0 }
+            nameRef.current = null
+            // the signature climbs — the payout voice family (the wave chime's
+            // own rise; nothing else in the palette climbs gently, so signing
+            // never reads as a threat arrival)
+            audioController.playSweep(330, 494, 0.12, 'triangle', 0.09)
+            audioController.playTone(659, 0.12, 'triangle', 0.08, 0.12)
+        }
+
         // fresh raid: new seed (?seed=N wins), whole board rebuilt — called on
         // every human start, key, click or tap (#1473). #3630 slice 2: `mode`
         // picks the hot-seat (true = two-player alternating, manual §6); null
@@ -470,6 +511,9 @@ const MissileCommandGame = () => {
             const is2P = mode === null ? gs.twoP === true : mode === true
             gs = makeRun(seedFromQuery(window.location.search) ?? Math.floor(Math.random() * 1000000), { twoPlayer: is2P })
             newBestRef.current = false // #9540 item 6 — a fresh raid starts without the callout
+            askedRef.current = false // #12480 — a fresh raid may earn its own ask
+            nameRef.current = null
+            signedRef.current = null
             startedAt = performance.now() // the starting gesture never fires (#9407)
             attractUiRef.current = false
             setAttractUi(false)
@@ -503,6 +547,30 @@ const MissileCommandGame = () => {
                 return
             }
             if (pausedRef.current) return
+            // #12480 — the ceremony owns the keyboard while it stands: the ask
+            // eats every key (its own count commits it — the cabinet's finite-
+            // count law, #3066's pattern), the signed board eats any key back
+            // to the card. Nothing below reads during either — not the mode
+            // keys, not the watch key, not the fire.
+            if (nameRef.current) {
+                e.preventDefault()
+                const n = nameRef.current
+                if (e.code === 'ArrowLeft') n.slot = (n.slot + NAME_LEN - 1) % NAME_LEN
+                else if (e.code === 'ArrowRight') n.slot = (n.slot + 1) % NAME_LEN
+                else if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
+                    n.letters[n.slot] = cycleLetter(n.letters[n.slot], e.code === 'ArrowUp' ? 1 : -1)
+                    audioController.playTone(880, 0.03, 'triangle', 0.06) // the wheel's dry tick
+                } else if (e.code === 'KeyB') { /* the pad's B button (FAST) —
+                    swallowed mid-ceremony; the wheel reaches B with ArrowUp */ }
+                else if (/^Key[A-Z]$/.test(e.code)) {
+                    n.letters[n.slot] = e.code.slice(3) // desktop: type the letter, advance the slot
+                    n.slot = (n.slot + 1) % NAME_LEN
+                    audioController.playTone(880, 0.03, 'triangle', 0.06)
+                } else if (e.code === 'Backspace') n.slot = (n.slot + NAME_LEN - 1) % NAME_LEN
+                else if (e.code === 'Space' || e.code === 'Enter') commitName()
+                return
+            }
+            if (signedRef.current) { e.preventDefault(); signedRef.current = null; return }
             // #3630 slice 2: the mode keys — `2` opens a two-player alternating
             // game, `1` returns to solo (Defender #3533 convention). Any other
             // start keeps the mode of the game you just left (startRun(null)).
@@ -590,6 +658,12 @@ const MissileCommandGame = () => {
         // ---------- one fixed tick ----------
         const update = () => {
             if (pausedRef.current) return
+            // #12480 — the ceremony runs on the world clock, never setTimeout:
+            // the ask's count ticks down whether or not the sim is still moving
+            // (it isn't — THE END froze the board), and the signed board's hold
+            // expires the same way. Fixed-timestep law: world seconds, not wall.
+            if (nameRef.current && ++nameRef.current.ticks >= NAME_HOLD) commitName()
+            if (signedRef.current && ++signedRef.current.ticks >= BOARD_HOLD) signedRef.current = null
             // #3630 slice 2: seat 2's own actuation — the human aims with WASD
             // and fires with F on their wave; the CPU seat drives the certified
             // gunner. Off-duty, the seat stays silent (p2Fire is swallowed).
@@ -747,6 +821,15 @@ const MissileCommandGame = () => {
                     try { localStorage.setItem('missilecommand.best', String(run)) } catch { /* private mode — the card still counts the run */ }
                 }
                 release(false) // the raid ends in your hands (#9540: the 'over' event above speaks for it)
+                // #12480 — the cabinet asks: a run that made the high-score list
+                // is prompted for its initials (Wikipedia §Gameplay — the arcade's
+                // conclusion ritual). One ask per raid; the count commits itself
+                // if the player walks away (the finite-count law, #3066's pattern).
+                if (!askedRef.current && qualifies(boardRef.current, run)) {
+                    askedRef.current = true
+                    nameRef.current = { letters: [...NAME_DEFAULT], slot: 0, ticks: 0 }
+                    audioController.playTone(523, 0.08, 'triangle', 0.09) // the ask's soft call
+                }
             }
         }
 
@@ -1361,11 +1444,70 @@ const MissileCommandGame = () => {
                     ctx.fillStyle = '#999999'
                     ctx.fillText(`BEST: ${bestRef.current}`, SCREEN_WIDTH / 2, bestY)
                 }
-                // #3689: the winner screen invites a rematch — the mode keys
-                // are otherwise only in the attract cycle and PauseOverlay.
-                ctx.font = '18px monospace'
+                // #12480 — the ask stands where the rematch hint was: the
+                // ceremony owns the keyboard now, so "any key — rematch" would
+                // be a lie. Three slots in the card's own voice — white letters,
+                // the active slot blinking yellow (the NEW BEST blink's own
+                // cadence), a count that falls in world seconds. The pad's
+                // arrows and A drive the same wheel (VirtualControls dispatches
+                // Arrow codes + Space), so the phone gets the full ritual.
+                if (nameRef.current) {
+                    const n = nameRef.current
+                    ctx.font = '22px monospace'
+                    ctx.fillStyle = '#ffffff'
+                    ctx.fillText('ENTER YOUR INITIALS', SCREEN_WIDTH / 2, hintY)
+                    const blink = Math.floor(gs.tick / 15) % 2 === 0
+                    const slotW = 56
+                    const x0 = SCREEN_WIDTH / 2 - slotW * 1.5
+                    for (let i = 0; i < NAME_LEN; i++) {
+                        const x = x0 + i * slotW
+                        ctx.strokeStyle = i === n.slot ? (blink ? '#ffff00' : '#808000') : '#444444'
+                        ctx.strokeRect(x - 22, hintY + 16, 44, 52)
+                        ctx.font = '36px monospace'
+                        ctx.fillStyle = i === n.slot ? (blink ? '#ffff00' : '#ffffff') : '#ffffff'
+                        ctx.fillText(n.letters[i], x, hintY + 56)
+                    }
+                    const secs = Math.max(0, Math.ceil((NAME_HOLD - n.ticks) / 60))
+                    ctx.font = '18px monospace'
+                    ctx.fillStyle = secs <= 3 ? (blink ? '#ff4040' : '#ffffff') : '#999999'
+                    ctx.fillText(`NAME IN ${secs}`, SCREEN_WIDTH / 2, hintY + 96)
+                    ctx.font = '14px monospace'
+                    ctx.fillStyle = '#999999'
+                    ctx.fillText('← → slot    ↑ ↓ letter    SPACE sign', SCREEN_WIDTH / 2, hintY + 126)
+                } else {
+                    // #3689: the winner screen invites a rematch — the mode keys
+                    // are otherwise only in the attract cycle and PauseOverlay.
+                    ctx.font = '18px monospace'
+                    ctx.fillStyle = '#999999'
+                    ctx.fillText('any key — rematch    1 solo    2 hot-seat', SCREEN_WIDTH / 2, hintY)
+                }
+            }
+
+            // #12480 — the signed board: the table everyone at the cabinet can
+            // see. It takes the whole screen (the card behind it waits), the
+            // signer's row blinks yellow, and any key (or the hold) hands the
+            // board back. Zero-padded scores like the corners (#3689).
+            if (signedRef.current && !attractUiRef.current) {
+                const s = signedRef.current
+                ctx.fillStyle = '#000000'
+                ctx.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT)
+                ctx.font = '36px monospace'
+                ctx.fillStyle = '#ffffff'
+                ctx.fillText('HIGH SCORES', SCREEN_WIDTH / 2, 90)
+                ctx.font = '24px monospace'
+                s.table.forEach((e, i) => {
+                    const mine = i === s.mine
+                    ctx.fillStyle = mine ? (Math.floor(gs.tick / 15) % 2 === 0 ? '#ffff00' : '#ffffff') : '#999999'
+                    ctx.fillText(`${String(i + 1).padStart(2, ' ')}.  ${e.initials}  ${String(e.score).padStart(6, '0')}`, SCREEN_WIDTH / 2, 150 + i * 38)
+                })
+                if (s.mine >= 0) {
+                    ctx.font = '18px monospace'
+                    ctx.fillStyle = '#00ff00'
+                    ctx.fillText('THANKS — SIGNED', SCREEN_WIDTH / 2, 150 + s.table.length * 38 + 16)
+                }
+                ctx.font = '16px monospace'
                 ctx.fillStyle = '#999999'
-                ctx.fillText('any key — rematch    1 solo    2 hot-seat', SCREEN_WIDTH / 2, hintY)
+                ctx.fillText('any key — back', SCREEN_WIDTH / 2, SCREEN_HEIGHT - 24)
             }
 
             // #3630 slice 2: a joining human gets named on the board once —
@@ -1473,6 +1615,12 @@ const MissileCommandGame = () => {
                     // #3630 slice 2: the hot-seat view for the drive script.
                     twoP: gs.twoP, turn: gs.turn, p1: gs.score, p2: gs.score2, p2cpu: gs.p2cpu,
                     winner: gs.over ? winner(gs) : null,
+                    // #12480 — the ceremony seen from outside: the standing ask
+                    // (letters, slot, world ticks), the signed board (rank, rows),
+                    // and the cabinet's table itself.
+                    ask: nameRef.current ? { letters: nameRef.current.letters.join(''), slot: nameRef.current.slot, ticks: nameRef.current.ticks } : null,
+                    signed: signedRef.current ? { mine: signedRef.current.mine, rows: signedRef.current.table.length } : null,
+                    board: boardRef.current,
                     state: gs.state,
                     crosshair: [Math.round(gs.crosshair.x), Math.round(gs.crosshair.y)],
                     // #3707 — the knot hold seen from the outside: which warheads
@@ -1509,6 +1657,16 @@ const MissileCommandGame = () => {
                     gs.saucers.length = 0; gs.saucersLeftInWave = 0
                     gs.smartLeftInWave = 0
                     return true
+                },
+                // #12480: the ceremony lift — a fireball over every city, and the
+                // sim's OWN game-over law (#12449) fires on the next target pass.
+                // No gs.over hack: the shell sees the real edge, so the drive
+                // proves the ask opens off the genuine THE END, not off a flag.
+                forceOver: () => {
+                    for (const c of gs.cities) {
+                        if (c.alive) gs.blasts.push({ x: c.x, y: c.y, radius: 6, growing: false, center: false, color: '#ffffff' })
+                    }
+                    return citiesAlive(gs)
                 },
                 // harness fallback for the seat (the pilot presses Y like a player)
                 seat: () => { if (!gs.watch) { seat(); } return gs.watch },
