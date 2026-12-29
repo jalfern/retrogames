@@ -1102,37 +1102,55 @@ function drive9078(stage, tick, stream = 'v5') {
     // the cap holds off (just past the cap the column blocks, just before it
     // clear). The capcutgut mutant's pin eases through the band — red on s > cap
     // and on the body inside the column.
+    //
+    // #12365 — the anchor is the figure's POSITION, not its table index. The
+    // figure table has grown since this row shipped (the L10 crowd #9078, the
+    // corridor walkers #12274), and the old index-18 slot slid onto a different
+    // figure: the scenario silently re-targeted at geometry nowhere near
+    // (-12.0, 45.5) and the cap collapsed on the SKATER's own column instead of
+    // the figure's. A table move must now ROUTE this row: anchor gone → the row
+    // fails cleanly, named — it never crashes and never silently re-targets.
+    // Re-measured on the re-anchored figure (walker [21] at (-12.0, 45.5), the
+    // table's own pose law): it is the ONLY block on the whole swept line — the
+    // worst non-crowd term is the ground margin, +0.03 m clear of the +0.9
+    // keep-out (rails 22.8, props 27.5, bands 4.6) — the line sweeps into its
+    // column at t≈30, and the deepest collapse is 8.85 m.
     const crowdT = crowdKeepOff(300 * dt)
-    const c = crowdT[18] // the figure at (-12.0, 45.5) — measured: the ONLY block on the whole swept line (worst non-crowd clearance 0.79 m)
-    const cy = c.y
-    const P = { x: c.x, y: cy + 1.2, z: c.z - 8 } // the ideal, fixed; the line rides the column band between the ground margin (+0.9) and the column top (+1.8)
-    const rigT = makeCamRig()
-    let sOverCap = false, bodyInCol = false, cutFired = false, minDepth = 0, initClear = false, initCapEqD = false, deep = null
-    for (let t = 0; t <= 100; t++) {
-        const sk = { x: c.x + 3 - 0.06 * t, y: cy + 1.2, z: c.z + 4 } // translates toward the figure's axis; the line sweeps into the column at ~t 29
-        const p = { x: P.x, y: P.y, z: P.z } // place() mutates pos — a fresh ideal each tick
-        const r = rigT.place(p, sk, dt, 300)
-        if (t === 0) { initClear = r.blocked === false; initCapEqD = Math.abs(r.cap - r.d) < 1e-9 } // the line starts CLEAR and uncapped — the pin settles at the full distance
-        if (r.s > r.cap + 1e-6) sOverCap = true // the placed distance never passes the cap
-        if (CAM.crowdClearance(p.x, p.y, p.z, crowdT) < -1e-6) bodyInCol = true // the body never seats inside a figure's column
-        if (r.capCut) cutFired = true
-        const depth = r.d - r.cap
-        if (depth > minDepth) { minDepth = depth; deep = { sk, r } } // the deepest collapse — the line through the figure's axis
+    const c = crowdT.find((f) => Math.abs(f.x + 12) < 0.01 && Math.abs(f.z - 45.5) < 0.01)
+    if (!c) {
+        ok('#9872 the pin never lags past a cap — a column collapsing under a settled pin CUTS it to the cap (the body never transits the figure\'s band)',
+            false, 'the anchor figure at (-12.0, 45.5) left the crowd table — re-measure and re-anchor the row (#12365)')
+    } else {
+        const cy = c.y
+        const P = { x: c.x, y: cy + 1.2, z: c.z - 8 } // the ideal, fixed; the line rides the column band between the ground margin (+0.9) and the column top (+1.8)
+        const rigT = makeCamRig()
+        let sOverCap = false, bodyInCol = false, cutFired = false, minDepth = 0, initClear = false, initCapEqD = false, deep = null
+        for (let t = 0; t <= 100; t++) {
+            const sk = { x: c.x + 3 - 0.06 * t, y: cy + 1.2, z: c.z + 4 } // translates toward the figure's axis; the line sweeps into the column at ~t 30
+            const p = { x: P.x, y: P.y, z: P.z } // place() mutates pos — a fresh ideal each tick
+            const r = rigT.place(p, sk, dt, 300)
+            if (t === 0) { initClear = r.blocked === false; initCapEqD = Math.abs(r.cap - r.d) < 1e-9 } // the line starts CLEAR and uncapped — the pin settles at the full distance
+            if (r.s > r.cap + 1e-6) sOverCap = true // the placed distance never passes the cap
+            if (CAM.crowdClearance(p.x, p.y, p.z, crowdT) < -1e-6) bodyInCol = true // the body never seats inside a figure's column
+            if (r.capCut) cutFired = true
+            const depth = r.d - r.cap
+            if (depth > minDepth) { minDepth = depth; deep = { sk, r } } // the deepest collapse — the line through the figure's axis
+        }
+        // the figure is what the cap holds off: 0.6 m past the cap (inside the chord)
+        // the column blocks; 0.1 m before it (outside) the line is clear. Guarded —
+        // a mutant that removes the cap entirely (crowdclear) leaves no collapse to
+        // measure, and the row must FAIL cleanly (minDepth < 1), not crash on a null.
+        let figBlocks = false
+        if (deep) {
+            const u = { x: (P.x - deep.sk.x) / deep.r.d, y: (P.y - deep.sk.y) / deep.r.d, z: (P.z - deep.sk.z) / deep.r.d }
+            const px = (t) => deep.sk.x + u.x * t, py = (t) => deep.sk.y + u.y * t, pz = (t) => deep.sk.z + u.z * t
+            figBlocks = CAM.crowdClearance(px(deep.r.cap + 0.6), py(deep.r.cap + 0.6), pz(deep.r.cap + 0.6), crowdT) < 0
+                && CAM.crowdClearance(px(deep.r.cap - 0.1), py(deep.r.cap - 0.1), pz(deep.r.cap - 0.1), crowdT) >= 0
+        }
+        ok('#9872 the pin never lags past a cap — a column collapsing under a settled pin CUTS it to the cap (the body never transits the figure\'s band)',
+            initClear && initCapEqD && !sOverCap && !bodyInCol && cutFired && minDepth >= 1 && figBlocks,
+            `init clear+uncapped (${initClear}/${initCapEqD}), s>cap ${sOverCap ? 'BREACH' : 'never'}, body-in-column ${bodyInCol ? 'YES' : 'never'}, cut ${cutFired ? 'fired' : 'NEVER'}, collapse ${minDepth.toFixed(2)} m, figure is the cap ${figBlocks}`)
     }
-    // the figure is what the cap holds off: 0.6 m past the cap (inside the chord)
-    // the column blocks; 0.1 m before it (outside) the line is clear. Guarded —
-    // a mutant that removes the cap entirely (crowdclear) leaves no collapse to
-    // measure, and the row must FAIL cleanly (minDepth < 1), not crash on a null.
-    let figBlocks = false
-    if (deep) {
-        const u = { x: (P.x - deep.sk.x) / deep.r.d, y: (P.y - deep.sk.y) / deep.r.d, z: (P.z - deep.sk.z) / deep.r.d }
-        const px = (t) => deep.sk.x + u.x * t, py = (t) => deep.sk.y + u.y * t, pz = (t) => deep.sk.z + u.z * t
-        figBlocks = CAM.crowdClearance(px(deep.r.cap + 0.6), py(deep.r.cap + 0.6), pz(deep.r.cap + 0.6), crowdT) < 0
-            && CAM.crowdClearance(px(deep.r.cap - 0.1), py(deep.r.cap - 0.1), pz(deep.r.cap - 0.1), crowdT) >= 0
-    }
-    ok('#9872 the pin never lags past a cap — a column collapsing under a settled pin CUTS it to the cap (the body never transits the figure\'s band)',
-        initClear && initCapEqD && !sOverCap && !bodyInCol && cutFired && minDepth >= 1 && figBlocks,
-        `init clear+uncapped (${initClear}/${initCapEqD}), s>cap ${sOverCap ? 'BREACH' : 'never'}, body-in-column ${bodyInCol ? 'YES' : 'never'}, cut ${cutFired ? 'fired' : 'NEVER'}, collapse ${minDepth.toFixed(2)} m, figure is the cap ${figBlocks}`)
 }
 
 // ── #10454 L11 — THE FOREGROUND FADES, on the judged runs' own frozen ticks ──
