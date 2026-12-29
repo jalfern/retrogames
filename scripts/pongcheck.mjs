@@ -30,6 +30,7 @@ import { serveBall, strikeSpin, SPIN_K, DY_MIN, stepBall, predictLand, tickPong,
 import { rallyVoice, serveEcho, wallVoice, scoreThud, detentVoice } from '../src/games/Pong/voice.js'
 import { digitSegments, digitRects, titleRects, titleFit, drawBlockScore, scorePairCx, scoreWidth } from '../src/games/Pong/numerals.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
+import { pushTrail, TRAIL_MAX, TRAIL_STEP, TRAIL_HELD, TRAIL_TELEPORT } from '../src/games/Pong/trail.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
 let fails = 0, passes = 0
@@ -781,6 +782,58 @@ console.log('range: the selectable max-score knob (#3565)')
     }
 }
 
+// -------------------------------------------------- the comet law (#12378) ----
+console.log('trail (the phosphor comet)')
+{
+    const gap = (t) => {
+        let m = 0
+        for (let i = 1; i < t.length; i++) m = Math.max(m, Math.hypot(t[i].x - t[i - 1].x, t[i].y - t[i - 1].y))
+        return m
+    }
+    // The measured fastest phases of the longest rallies (12 seeds per tier,
+    // watch-step left vs the tier tracker): HARD |dx| 41.6, TWO+driver 39.6,
+    // NORMAL tops out at 18.1. The comet must stay CONNECTED at all of them —
+    // the wound was a 30 px step dropping the whole trail mid-rally.
+    for (const [step, label] of [[41.6, 'HARD measured max'], [39.6, 'TWO measured max'], [45, 'defensive ceiling']]) {
+        const t = []
+        pushTrail(t, 100, 100)
+        pushTrail(t, 100 + step, 100 + step * 0.05)
+        ok(gap(t) <= TRAIL_STEP + 1e-9 && t[t.length - 1].x === 100 + step && t[t.length - 1].y === 100 + step * 0.05,
+            `a ${step} px step keeps the comet connected and head-exact (${label})`, `maxGap ${gap(t).toFixed(2)}`)
+    }
+    {
+        // a slow step is the motion itself — resampling it would thicken the comet
+        const t = []
+        pushTrail(t, 100, 100)
+        pushTrail(t, 105, 100)
+        pushTrail(t, 110, 100)
+        ok(t.length === 3 && gap(t) === 5, 'a 5 px step is not subdivided (spacing is the motion)')
+    }
+    {
+        const t = []
+        pushTrail(t, 100, 100)
+        pushTrail(t, 100.4, 100.2)
+        ok(t.length === 1, `a held ball drops the trail (#11622 fusion law, <${TRAIL_HELD})`)
+    }
+    {
+        const t = []
+        pushTrail(t, 100, 100)
+        pushTrail(t, 400, 400)
+        ok(t.length === 1 && TRAIL_TELEPORT < 500, `a teleport drops the trail (serve/reset never smear, >${TRAIL_TELEPORT})`)
+    }
+    {
+        const t = []
+        for (let i = 0; i < 30; i++) pushTrail(t, 100 + i * 5, 100)
+        ok(t.length === TRAIL_MAX, `the comet caps at ${TRAIL_MAX} samples`)
+    }
+    {
+        const idx = readFileSync('src/games/Pong/index.jsx', 'utf8')
+        ok(/pushTrail\(ballTrail, bx, by\)/.test(idx), 'the draw rides the trail law (pushTrail, not an inline threshold)')
+        ok(/ballTrail = \[\] \/\/ #12378 — the re-place is a teleport/.test(idx) && /ballTrail = \[\] \/\/ #12378 — the sim re-served/.test(idx),
+            'the two teleport sites drop the comet explicitly (resetBall, the scored re-serve)')
+    }
+}
+
 // ------------------------------------------------------------------ mutants ----
 if (process.argv.includes('--mutant')) {
     console.log('mutants (each MUST die)')
@@ -788,7 +841,14 @@ if (process.argv.includes('--mutant')) {
     const S = 'src/games/Pong/sim.js'
     const V = 'src/games/Pong/voice.js'
     const N = 'src/games/Pong/numerals.js'
+    const T = 'src/games/Pong/trail.js'
     const MUTANTS = [
+        ['comet subdivision gutted (fast steps drop the trail again, #12378)', T,
+            'if (moved > TRAIL_STEP) {',
+            'if (moved > TRAIL_STEP * 1e6) {'],
+        ['teleport drop gutted (a serve smears the table, #12378)', T,
+            'if (moved < TRAIL_HELD || moved > TRAIL_TELEPORT) {',
+            'if (moved < TRAIL_HELD) {'],
         ['human start ignores ?seed (pin removed)', I,
             `seed = seedFromQuery(window.location.search) ?? Math.floor(Math.random() * 1000000)`,
             `seed = Math.floor(Math.random() * 1000000)`],
