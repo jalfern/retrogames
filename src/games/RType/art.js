@@ -641,6 +641,26 @@ const OPENING_SILHOUETTES = (() => {
     }
     return items
 })()
+// #12073 gap 3 (the fresh-eyes critique): the lane's own horizon. The mounds
+// carried tissue at the floor and the vein-ribs at the ceiling, the motes and
+// the washes carried light — but the middle third of the lane, where the
+// pilot's eye lives, was dots over gradient: the flattest surface on the
+// shelf (ART.md Rule 3, texture not flat fills). A distant ridge chain at
+// 0.14x — slower than the mid-ground's 0.24x, so it reads as farther — gives
+// the lane a horizon behind the action. Same atmospheric-perspective law as
+// the #11436 preview: dark marrow against the sky, no warm rim and no lit
+// core, so nothing here can be mistaken for collision geometry (#2938).
+const MIDRIDGE = (() => {
+    const r = mulberry(0x12073)
+    const items = []
+    let x = 0
+    while (x < 640) {
+        const w = 44 + r() * 52
+        items.push({ x, w, h: 8 + r() * 12, spire: r() > 0.72, sh: 10 + r() * 10 })
+        x += w + 26 + r() * 60
+    }
+    return items
+})()
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`
 
 export function drawBackground(ctx, camX, tick, leg = 1, loop = 0, routeSky = 0) {
@@ -777,6 +797,29 @@ export function drawBackground(ctx, camX, tick, leg = 1, loop = 0, routeSky = 0)
             }
         }
         ctx.globalAlpha = 1
+    }
+    // #12073 gap 3: the lane's horizon — the distant ridge chain rides under
+    // the mote tiers (it occludes them, the way the mid-ground will) and above
+    // nothing else: the mounds and the ribs stay nearer, the ridge is farther.
+    if (leg === 1) {
+        const off = (camX * 0.14 + tick * 0.004) % 640
+        for (const m of MIDRIDGE) {
+            for (let k = -1; k <= 1; k++) {
+                const bx = Math.round(m.x - off + k * 640)
+                if (bx + m.w < 0 || bx > W) continue
+                const mw = Math.round(m.w)
+                const mh = Math.round(m.h)
+                const by = 132 - mh
+                ctx.fillStyle = '#0c0604'
+                ctx.fillRect(bx, by, mw, mh)
+                ctx.fillStyle = '#171009'
+                ctx.fillRect(bx + 3, by, mw - 6, 1)
+                if (m.spire) {
+                    ctx.fillStyle = '#0c0604'
+                    ctx.fillRect(bx + Math.round(mw / 2), by - Math.round(m.sh), 5, Math.round(m.sh))
+                }
+            }
+        }
     }
     // #8404 leg 1's mid-ground: marrow mounds rising off the field floor and
     // vein-ribs hanging from the ceiling — a true middle layer between the
