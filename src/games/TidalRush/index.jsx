@@ -586,6 +586,7 @@ const TidalRushGame = () => {
         const _v3a = new THREE.Vector3()
         const _v3b = new THREE.Vector3()
         const _v3j = new THREE.Vector3() // #6790: rival-head → NDC for the jam cull
+        const _v3k = new THREE.Vector3() // #12374: rival-head → CAMERA space, the behind-plane test
         const _euler = new THREE.Euler()
         const _up = new THREE.Vector3(0, 1, 0)
         const _down = new THREE.Vector3(0, -1, 0)
@@ -2263,9 +2264,25 @@ const TidalRushGame = () => {
                 // camera matrices (one frame of lag, ~16 ms).
                 if (i !== mySeat()) {
                     const jd = Math.hypot(c.x - camPos.x, c.y + 0.8 - camPos.y, c.z - camPos.z)
+                    // #12374 scout r30: the behind-plane test. three.js cameras
+                    // look down -Z, so a camera-space z > 0 is BEHIND the eye.
+                    // A hull that overtook and is passing through the chase cam
+                    // (pack scrums at cruise, the settle at the line) sits
+                    // behind that plane: its projection leaves the clip volume,
+                    // the low-band read below answers false and the hull stays
+                    // solid — its bow slices the near plane and fills the
+                    // frame's edge with a giant unidentifiable mass (measured:
+                    // a rival 10 m behind the hero at 52 km/h takes ~15% of a
+                    // 1280x720 frame; the same mass dresses the over-card
+                    // backdrop). Behind the eye reads as jammed: same near/low
+                    // cull, same 4.5-7 m damping band, so a peel-away never
+                    // pops. Side-by-side peers keep their camera-space z <= 0
+                    // and stay solid (#6790's law is untouched for them).
+                    _v3k.set(c.x, c.y + 1.5, c.z).applyMatrix4(camera.matrixWorldInverse)
+                    const behind = _v3k.z > 0
                     _v3j.set(c.x, c.y + 1.5, c.z).project(camera)
-                    const low = _v3j.z >= -1 && _v3j.z <= 1 && _v3j.y <= -0.15 && _v3j.y >= -1 && Math.abs(_v3j.x) <= 1
-                    const want = low ? Math.max(0, Math.min(1, (jd - 4.5) / 2.5)) : 1
+                    const low = !behind && _v3j.z >= -1 && _v3j.z <= 1 && _v3j.y <= -0.15 && _v3j.y >= -1 && Math.abs(_v3j.x) <= 1
+                    const want = (low || behind) ? Math.max(0, Math.min(1, (jd - 4.5) / 2.5)) : 1
                     m.jamFade += (want - m.jamFade) * (1 - Math.exp(-10 * DT))
                     if (m.jamFade < 0.999) {
                         m.jamSolid = false
