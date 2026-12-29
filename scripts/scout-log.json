@@ -57,9 +57,9 @@
     ]
   },
   "RType": {
-    "last": "2026-12-27T19:08:55.000Z",
-    "found": 1,
-    "note": "scout round 40 (#11993, slot d): played as a player \u2014 desktop 1280x720 real keys (attract tick 0->262, 170 s organic run: #7982 teach-curve deaths x3, #2980 dark seat + wing carry + the fare paid at the 113 s loop, 40 k 1UP, LEG 1->2->3->loop, PHASE-1/fork/PHASE-2/Dobkeratops, score 52,200, music bed across three tracks) + phone 390x844/844x390 trusted CDP touch (ROTATE card -> PLAY IN PORTRAIT, tap-to-start, dpad hold + FIRE taps, chips dumped live, BOMB spent, dark seat to LEG 2); zero pageerrors on all four pages. found 1: the stage banners were the last layer over the field \u2014 WARNING/loop voices painted their glyphs after every sprite, so a hull in the centre band wore the letters and a FORCE capsule drifted there vanished behind them; measured 35 banner-glyph px per bright sample inside the hull's 16x8 box under the old z-order, 0 after. BUILT same session: the banner rides under the field (after drawBackground, inside the shake translate); rtypecheck law counts the hull box while a strip proves the voice is up, fail-once by hand both ways. Ruled out by play, not filed: opening-pocket deaths (#7982), dark seat/carry/fare/1UP (#2980), portrait letterbox (round 39 artifact 5), static gear row (round 36 driver artifact), high score (HI row live + localStorage).",
+    "last": "2026-12-28T20:18:10Z",
+    "found": 0,
+    "note": "scout round 41 (#12269, slot e): played as a player — desktop 1280x720 real keys (attract tick 71->322 alive, ~120 s organic run: #7982 opening-pocket deaths x3, #2980 dark seat + wing carry + the 20 k 1UP at 20,400, STAGE CLEAR banners, LEG 1->2->3 with the road fork, the wing read at 26,450) + a live-sheet invincible probe (orange-cap arm cycle VULCAN->LASER->WAVE->VULCAN, the #9087 charge-and-price: 70 held, the release loosed a charged round, meter to 0; the PHASE-1 maw closed->opening->open->closing with core hp 12 bleeding ONLY while gaping; every verb on a living hull — BOMB purse 3->2 with the wall guns answering, FORCE docking nose, POD deploy/recall with the wing pod riding, WEAR tail, OPTIONS duelist enter, THROW, M cap, DOUBLE cap) + the #11116 roster tour on the live seat (PHASE-2, Dobkeratops hp 14 + whip telegraph + snake tenant, road bridgehead hp 24, Compiler doors, Bellmite, Dops, Bronco, finale) + phone 390x844/844x390 trusted CDP touch (tap-to-start both fits, dpad held both axes, FIRE taps, the five chips FIRE/POD/THROW/WEAR/BOMB dumped live, no ROTATE card in landscape, the SEAT 2 WASD hint gated on !TOUCH); zero pageerrors on all five pages. found 0: every surface walked answered — nothing player-visible missing vs the cabinet; ruled out by play, not filed: opening-pocket deaths (#7982), dark seat/carry/fare/1UP (#2980), the pinned charge:13 on an organic run (dead-sheet artifact — the live probe climbs 0->70 and releases), the death-penalty cascade read + the __rTest.setup screen gate (round 39 items 1–2), static gear row (round 36 artifact), high score (HI row live, round 40), banner backing + juice/sound audit (#12073 owns, not duplicated).",
     "issues": [
       "#9996",
       "#10002",
@@ -88,7 +88,8 @@
       "#11635",
       "#11790",
       "#11875",
-      "#11993"
+      "#11993",
+      "#12269"
     ]
   },
   "Arkanoid": {
