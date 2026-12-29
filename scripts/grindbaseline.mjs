@@ -692,19 +692,25 @@ const DRIVE = ({ seed, ticks, marks, pat, chars, covered, thr }) => {
 //
 // #12423: the GAME camera's sheet is NOT a contact sheet — it is a native-resolution
 // horizon-band window. The band change (#12417/#12418) is a hue/saturation shift across
-// the horizon ring; at contact-sheet scale the whole 1240px frame is squeezed into a
-// 331px tile, so the band is a ~35px strip and the shift is invisible on the critic's
-// pair leg (measured on verdicts/cc5d7f7: 0.539% overall diff, max per-row hueBucket
-// delta 1 — the change could not be read). Cropping the band's native pixels at exactly
-// 480x331 — the composed tile size — makes buildSheet render it 1:1 (exact capture
-// pixels), so the hue families and window dots are readable. The band is a geometric
-// constant (fixed ring radii r 76-251, fixed game camera, no framing URL param), so a
-// FIXED window centered on the measured band strip (native y 264-396 at the 1240px
-// reference height) is fair on both pair sides and stays a pure function of the frame.
+// the horizon ring, concentrated in the building clusters; at contact-sheet scale the
+// whole 1240px frame is squeezed into a 331px tile, so the band is a ~35px strip and the
+// shift is invisible on the critic's pair leg (measured on verdicts/cc5d7f7: 0.539%
+// overall diff, max per-row hueBucket delta 1 — the change could not be read). Cropping
+// the band's native pixels at exactly 480x331 — the composed tile size — makes buildSheet
+// render it 1:1 (exact capture pixels), so the hue families and window dots are readable.
+// Two anchors, both FIXED and pure functions of the frame (fair on both pair sides; no
+// framing URL param exists):
+//   • y — the band is a geometric constant (fixed ring radii, fixed game camera). The
+//     measured PRE→POST change sits at native y[320,474]; the window rows [165,496)
+//     contain it entirely (330/1240 * fh centres the strip).
+//   • x — the change is NOT x-centred: the subject occludes the middle (native x[600,999]
+//     is zero-diff). It lives in the building clusters, whose strongest 480px span is
+//     native x[1320,1800). Anchoring sx there frames the changed region; an x-centred
+//     window would capture only 5.9% of the change.
 // The JUDGE camera keeps the 4x3 grid: its qualities (animation/board/tricks/effects)
 // ride the full frames and the band is background there.
 // NB: SHEET is stringified into the page by page.evaluate — it must stay self-contained
-// (no module-scope free variables), so the band centre is an inline literal, not a const.
+// (no module-scope free variables), so the anchors are inline literals, not consts.
 const SHEET = ({ frames, ticksAt, pads, trace, chars, cam }) => {
     const load = (src) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src })
     return (async () => {
@@ -713,8 +719,8 @@ const SHEET = ({ frames, ticksAt, pads, trace, chars, cam }) => {
             const im = await load(frames[Math.floor(frames.length / 2)])
             const fw = im.naturalWidth, fh = im.naturalHeight
             const cropW = 480, cropH = 331   // == the composed tile: renders 1:1, no resample
-            const sx = Math.max(0, Math.round((fw - cropW) / 2))
-            const sy = Math.max(0, Math.min(fh - cropH, Math.round((330 / 1240) * fh - cropH / 2)))  // 330/1240 = band strip centre (y 264-396)
+            const sx = Math.min(fw - cropW, Math.round((1320 / 1800) * fw))  // strongest 480px building-cluster span (native x[1320,1800)); subject occludes the centre
+            const sy = Math.max(0, Math.min(fh - cropH, Math.round((330 / 1240) * fh - cropH / 2)))  // band strip centre; measured change y[320,474] sits inside window rows [165,496)
             const cv = document.createElement('canvas'); cv.width = cropW; cv.height = cropH
             cv.getContext('2d').drawImage(im, sx, sy, cropW, cropH, 0, 0, cropW, cropH)
             return cv.toDataURL('image/png')
