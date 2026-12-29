@@ -688,6 +688,21 @@ export function chaseTarget(g, gs) {
     return { x: px, y: py } // blinky — the shadow, on Pac's tile
 }
 
+// #12396 — THE PEN'S DOT GATES. The cabinet's level-1 law (the published
+// table; the Dossier carries it): the house's first three are released by
+// dots eaten — Pinky at 0, Inky at 30, Clyde at 60 — with a stall budget
+// behind each gate so a passive player still empties the house. The budgets
+// reuse the repo's pre-#12396 per-ghost house timers (120/360/600 ticks of
+// eating NOTHING), so total silence paces exactly as the old absolute clock
+// did. Eaten-ghost re-entry is NOT gated: the cabinet regenerates eyes on a
+// fixed timer and this repo's re-entry path keeps `penTimer = 120`. Dots ride
+// through lives (this repo's death semantics — #1517), so a passed gate stays
+// passed for the round; deeper rounds keep the level-1 gates (per-level
+// tables UNVERIFIED in-repo, the #3661 pinned-spec stance). Pure and
+// dice-free: the gate law draws no rand, the seed stream is intact.
+export const PEN_DOT_GATES = { pinky: 0, inky: 30, clyde: 60 }
+export const PEN_STALL_TICKS = { pinky: 120, inky: 360, clyde: 600 }
+
 // ---------------------------------------------------------------------------
 // GHOST AI — #1473 seedpin batch 15. The whole ghost brain lives here as pure
 // functions: the map, pacman and the ghosts arrive through gs, every die roll
@@ -829,8 +844,24 @@ export function attractStep(gs, ghosts, driver, rand) {
 export function stepGhost(g, gs, rand, hooks = {}) {
     const { map, pacman } = gs
     if (g.state === 'pen') {
-        g.penTimer--
-        if (g.penTimer <= 0) {
+        // #12396: the cabinet's dot gates — a round-start ghost (penGate) is
+        // released by dots eaten, with the stall budget behind it (a passive
+        // player still empties the house); a ghost that re-entered as eyes
+        // keeps the fixed timer, ungated, as the cabinet regenerates them.
+        const gate = g.penGate ? PEN_DOT_GATES[g.type] : undefined
+        let released
+        if (gate !== undefined) {
+            const dots = gs.dotsEaten || 0
+            if (dots > (g.penSawDots || 0)) g.penStall = 0
+            else g.penStall = (g.penStall || 0) + 1
+            g.penSawDots = dots
+            released = dots >= gate || g.penStall >= (PEN_STALL_TICKS[g.type] || 0)
+            if (released) g.penGate = false
+        } else {
+            g.penTimer--
+            released = g.penTimer <= 0
+        }
+        if (released) {
             g.state = 'exiting'
         } else {
             if (g.progress === 0) {

@@ -76,10 +76,10 @@ const PacmanGame = () => {
         gs.waveTr = waveTr // stepGhost reads the wave mode off gs (pure in ./move)
 
         let ghosts = [
-            { id: 1, x: 13, y: 11, color: '#ff0000', path: [], progress: 0, speed: 0.08, state: 'chase', type: 'blinky', penTimer: 0 },
-            { id: 2, x: 13, y: 14, color: '#ffb8ff', path: [], progress: 0, speed: 0.075, state: 'pen', type: 'pinky', penTimer: 120 },
-            { id: 3, x: 12, y: 14, color: '#00ffff', path: [], progress: 0, speed: 0.07, state: 'pen', type: 'inky', penTimer: 360 },
-            { id: 4, x: 15, y: 14, color: '#ffb852', path: [], progress: 0, speed: 0.06, state: 'pen', type: 'clyde', penTimer: 600 }
+            { id: 1, x: 13, y: 11, color: '#ff0000', path: [], progress: 0, speed: 0.08, state: 'chase', type: 'blinky', penTimer: 0, penGate: false },
+            { id: 2, x: 13, y: 14, color: '#ffb8ff', path: [], progress: 0, speed: 0.075, state: 'pen', type: 'pinky', penTimer: 120, penGate: true },
+            { id: 3, x: 12, y: 14, color: '#00ffff', path: [], progress: 0, speed: 0.07, state: 'pen', type: 'inky', penTimer: 360, penGate: true },
+            { id: 4, x: 15, y: 14, color: '#ffb852', path: [], progress: 0, speed: 0.06, state: 'pen', type: 'clyde', penTimer: 600, penGate: true }
         ]
 
         let gameOver = false
@@ -123,10 +123,14 @@ const PacmanGame = () => {
 
         const resetPositions = () => {
             Object.assign(pacman, makePacman())
-            ghosts[0].x = 13; ghosts[0].y = 11; ghosts[0].state = 'chase'; ghosts[0].progress = 0; ghosts[0].penTimer = 0;
-            ghosts[1].x = 13; ghosts[1].y = 14; ghosts[1].state = 'pen'; ghosts[1].progress = 0; ghosts[1].penTimer = 120;
-            ghosts[2].x = 12; ghosts[2].y = 14; ghosts[2].state = 'pen'; ghosts[2].progress = 0; ghosts[2].penTimer = 360;
-            ghosts[3].x = 15; ghosts[3].y = 14; ghosts[3].state = 'pen'; ghosts[3].progress = 0; ghosts[3].penTimer = 600;
+            ghosts[0].x = 13; ghosts[0].y = 11; ghosts[0].state = 'chase'; ghosts[0].progress = 0; ghosts[0].penTimer = 0; ghosts[0].penGate = false;
+            // #12396: the respawn re-arms the house's dot gates — the cabinet
+            // re-stages the release with every life (dots ride through, so a
+            // passed gate stays passed for the round). The stall trackers
+            // restart with the fresh ride.
+            ghosts[1].x = 13; ghosts[1].y = 14; ghosts[1].state = 'pen'; ghosts[1].progress = 0; ghosts[1].penTimer = 120; ghosts[1].penGate = true; ghosts[1].penStall = 0; ghosts[1].penSawDots = 0;
+            ghosts[2].x = 12; ghosts[2].y = 14; ghosts[2].state = 'pen'; ghosts[2].progress = 0; ghosts[2].penTimer = 360; ghosts[2].penGate = true; ghosts[2].penStall = 0; ghosts[2].penSawDots = 0;
+            ghosts[3].x = 15; ghosts[3].y = 14; ghosts[3].state = 'pen'; ghosts[3].progress = 0; ghosts[3].penTimer = 600; ghosts[3].penGate = true; ghosts[3].penStall = 0; ghosts[3].penSawDots = 0;
             // #5087: death (and restart, and the new-round path through
             // resetLevel) clears the ghost chain — the arcade counter starts
             // over with the respawn; only a fresh pellet re-arms the ladder.
@@ -367,6 +371,10 @@ const PacmanGame = () => {
             // off gs — component-set like the waveTr, so hand-built replay
             // traces stay pure (a gs without ghosts falls back to Pac's tile).
             gs.ghosts = ghosts
+            // #12396: the pen's dot gates read the round's eaten-dot counter
+            // off gs — the same component-set channel (a hand-built gs without
+            // it reads zero dots, and the stall budgets still empty the house).
+            gs.dotsEaten = fruitTr.pellets
             ghosts.forEach(g => {
                 stepGhost(g, gs, rand, {
                     eat: () => {
