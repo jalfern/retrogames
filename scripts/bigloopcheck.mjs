@@ -16,11 +16,11 @@ import {
     makeRun, tickBigLoop, stateHash, zoneEvents, rollAt, loopYAt,
     bossHead, bossSegment, bossPath, ZONES, STEER,
     VIEW_W, VIEW_H, X_LIMIT, Y_MIN, Y_MAX, FLY_SPEED, FIRE_EVERY, MAX_BULLETS, INVULN_TICKS,
-    SPREAD_TICKS, SPREAD_VX, CONTINUES, CONT_WINDOW, HORIZON_Y,
+    SPREAD_TICKS, SPREAD_VX, CONTINUES, CONT_WINDOW, HORIZON_Y, BURST_TICKS, BURST_SHAKE_DECAY,
 } from '../src/games/BigLoop/sim.js'
 import { plan } from '../src/games/BigLoop/planner.js'
 import { MESSAGES, PRESS } from '../src/games/BigLoop/attract.js'
-import { RING_SHAPES, drawSky, PALETTES } from '../src/games/BigLoop/art.js'
+import { RING_SHAPES, drawSky, PALETTES, drawKillBursts, killShake } from '../src/games/BigLoop/art.js'
 import * as SFX from '../src/games/BigLoop/sounds.js'
 import { bedFor, BEDS } from '../src/games/BigLoop/music.js'
 import { MUSIC } from '../src/utils/AudioController.js'
@@ -494,6 +494,77 @@ r.check('enemy fire is committed straight lines — no velocity ever changes', s
     const b = makeRun(0, 0)
     b.spread = 100
     r.check('stateHash is sensitive to the spread counter', stateHash(a) !== stateHash(b))
+}
+
+// ---- the kill burst (#12351): every kill throws its fragments -----------------
+// ART.md rule 5 on the game's most frequent impact. The burst is art-state:
+// the sim owns st.kills, the stateHash never sees it (the #7711 enrage-latch
+// precedent), so the three-seed win replay above is untouched by construction —
+// these pins prove the juice exists and the law holds.
+{
+    r.check('the burst lifetime is 36 ticks and the shake decays in 12',
+        BURST_TICKS === 36 && BURST_SHAKE_DECAY === 12, `${BURST_TICKS}/${BURST_SHAKE_DECAY}`)
+
+    // A kill spawns burst state tagged with the foe's kind — the damage law's
+    // own first foe (spur@160, seed 0) killed by a parked shot, score intact.
+    const st = makeRun(0, 0)
+    st.phase = 'rail'
+    st.invuln = 99999
+    st.d = 157
+    tickBigLoop(st, { x: 0, y: 0, shoot: false }) // spawnAhead brings spur@160 in
+    const foe = st.enemies.find((e) => e.kind === 'spur')
+    foe.hp = 1                                     // one shot left in it
+    st.bullets.push({ d: foe.d - 0.5, x: foe.x, y: foe.y, vx: 0, vy: 0 })
+    const score0 = st.score
+    tickBigLoop(st, { x: 0, y: 0, shoot: false })
+    r.check('a kill spawns a burst tagged with the foe kind, score intact',
+        st.kills.length === 1 && st.kills[0].kind === 'spur' && st.kills[0].age === 0 && st.score === score0 + 100,
+        `kills=${st.kills.length} kind=${st.kills[0] ? st.kills[0].kind : '-'} score=${st.score}`)
+
+    // The burst lives exactly BURST_TICKS ticks, then the world is clean again.
+    for (let i = 0; i < BURST_TICKS - 1; i++) tickBigLoop(st, { x: 0, y: 0, shoot: false })
+    const alive = st.kills.length === 1
+    tickBigLoop(st, { x: 0, y: 0, shoot: false })
+    r.check(`the burst lives exactly ${BURST_TICKS} ticks`, alive && st.kills.length === 0, `alive=${alive} left=${st.kills.length}`)
+
+    // The burst is art-state: the hash never sees it.
+    const ha = makeRun(0, 7)
+    const hb = makeRun(0, 7)
+    hb.kills.push({ kind: 'hulk', x: 2, y: 3, z: 30, age: 4 })
+    r.check('the kill burst never touches the stateHash', stateHash(ha) === stateHash(hb), `${stateHash(ha)} vs ${stateHash(hb)}`)
+
+    // Every kind throws its fragments in its own palette; the white flash core
+    // fires on the kill tick and is gone five ticks later — the job drawSpur's
+    // dead `flash` parameter always promised, now one shared path, all kinds.
+    const rec = (kills) => {
+        const fills = []
+        const ctx = {
+            globalAlpha: 1, fillStyle: '',
+            save() {}, restore() {}, beginPath() {}, closePath() {},
+            moveTo() {}, lineTo() {}, rect() {}, arc() {},
+            fill() { fills.push(this.fillStyle) },
+            fillRect() { fills.push(this.fillStyle) },
+        }
+        drawKillBursts(ctx, { kills }, { x: 0, y: 6 })
+        return fills
+    }
+    const palettes = [['spur', '#ff4d6d'], ['hulk', '#7161ef'], ['wisp', '#54ff9f'], ['anvil', '#5a3421'], ['pillar', '#6b5a9e']]
+    for (const [kind, color] of palettes) {
+        const shards = rec([{ kind, x: 1, y: 2.2, z: 20, age: 10 }]) // past the core, shards live
+        r.check(`the ${kind} burst throws ${color} fragments`, shards.includes(color), shards.join(',') || 'nothing')
+    }
+    const fresh = rec([{ kind: 'spur', x: 1, y: 2.2, z: 20, age: 0 }])
+    const aged = rec([{ kind: 'spur', x: 1, y: 2.2, z: 20, age: 6 }])
+    r.check('the kill tick flashes white, the core is gone by tick 6',
+        fresh.includes('#fff') && !aged.includes('#fff'), `fresh=${fresh.includes('#fff')} aged=${aged.includes('#fff')}`)
+
+    // The cabinet shake: a fresh kill rattles the world layer, and it is
+    // exactly zero once the decay window passes — the rail never leaves frame.
+    r.check('the cabinet shake decays to zero within its window',
+        killShake({ kills: [{ age: 0 }] }) > 0 &&
+        killShake({ kills: [{ age: BURST_SHAKE_DECAY }] }) === 0 &&
+        killShake({ kills: [] }) === 0,
+        `fresh=${killShake({ kills: [{ age: 0 }] })} old=${killShake({ kills: [{ age: BURST_SHAKE_DECAY }] })}`)
 }
 
 // ---- zone-specific foes (#7593): each ring past ONE fields its own -----------

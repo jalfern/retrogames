@@ -26,6 +26,8 @@ export const CONT_WINDOW = 300    // ticks the window stays open after the last 
 export const INVULN_TICKS = 96
 export const SPREAD_TICKS = 720   // the orb's gift: 12 s at 60 ticks/s
 export const SPREAD_VX = 2.2      // wing-shot lateral speed (units/s)
+export const BURST_TICKS = 36       // a kill burst's whole life, in ticks (#12351)
+export const BURST_SHAKE_DECAY = 12 // ticks for the kill shake to reach zero (#12351)
 
 // Steering model — one source of truth: the sim integrates it, the planner
 // forward-simulates it. Steady-state speed = ax/60/(1-damp) ≈ 1.0 u/tick
@@ -227,6 +229,7 @@ export function makeRun(zoneIdx = 0, seed = 0) {
         contT: 0,                  // ticks left in the open continue window
         msg: '',                  // transient banner ("SKYRING +500", "THE LONG!")
         msgT: 0,
+        kills: [],                // kill bursts — art-state only, never hashed (#12351)
     }
 }
 
@@ -288,6 +291,10 @@ export function tickBigLoop(st, input) {
     if (st.anvilSfx > 0) st.anvilSfx--
     if (st.enrageSfx > 0) st.enrageSfx--
     if (st.enrageFlash > 0) st.enrageFlash--
+    if (st.kills.length) {
+        for (const k of st.kills) k.age++
+        st.kills = st.kills.filter(k => k.age < BURST_TICKS)
+    }
     if (st.spread > 0) st.spread--
     if (st.invuln > 0) st.invuln--
 
@@ -478,6 +485,9 @@ export function tickBigLoop(st, input) {
                     e.dead = true
                     st.score += e.kind === 'anvil' ? 400 : e.kind === 'hulk' ? 250 : e.kind === 'wisp' ? 150 : 100
                     st.killSfx = 8
+                    // the burst (#12351): art-state only — the hash never sees it
+                    st.kills.push({ kind: e.kind, x: e.x, y: e.y, z: e.d - st.d, age: 0 })
+                    if (st.kills.length > 16) st.kills.splice(0, st.kills.length - 16)
                 }
                 break
             }

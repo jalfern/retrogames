@@ -9,7 +9,7 @@
 // whole world layer around screen center; the rider and HUD stay fixed, like
 // the cabinet's overlay.
 
-import { VIEW_W as W, VIEW_H as H, HORIZON_Y, FOCAL, CAM_HEIGHT, ZONES, SPREAD_TICKS, FIRE_EVERY, bossHead, bossSegment } from './sim.js'
+import { VIEW_W as W, VIEW_H as H, HORIZON_Y, FOCAL, CAM_HEIGHT, ZONES, SPREAD_TICKS, FIRE_EVERY, BURST_TICKS, BURST_SHAKE_DECAY, bossHead, bossSegment } from './sim.js'
 
 // One palette per ring — slice 1 ships RING ONE; the engine already carries
 // the others so zone hops are data, not new code.
@@ -430,16 +430,16 @@ function drawIronRing(ctx, p, r, pal, t, fade) {
 
 // --- sprites ----------------------------------------------------------------
 
-function drawSpur(ctx, p, t, flash) {
+function drawSpur(ctx, p, t) {
     // fast homing drone: diamond body, flapping fins, one glowing eye
     const s = p.s * 1.1
     const flap = Math.floor(t / 6) % 2 ? 1 : -1
     ctx.save(); ctx.translate(p.x, p.y)
-    if (flash) { ctx.fillStyle = '#fff' } else { ctx.fillStyle = '#ff4d6d' }
+    ctx.fillStyle = '#ff4d6d'
     ctx.beginPath()
     ctx.moveTo(0, -s * 0.9); ctx.lineTo(s * 0.7, 0); ctx.lineTo(0, s * 0.7); ctx.lineTo(-s * 0.7, 0)
     ctx.closePath(); ctx.fill()
-    ctx.fillStyle = flash ? '#fff' : '#8e1230'
+    ctx.fillStyle = '#8e1230'
     ctx.fillRect(-s * 1.15, -s * 0.15 + flap * s * 0.12, s * 0.5, s * 0.3)
     ctx.fillRect(s * 0.65, -s * 0.15 - flap * s * 0.12, s * 0.5, s * 0.3)
     ctx.fillStyle = '#ffe066'
@@ -551,6 +551,89 @@ function drawPillar(ctx, pBot, pTop, s) {
         ctx.beginPath(); ctx.moveTo(pTop.x - wTop * 1.4, yy); ctx.lineTo(pTop.x + wTop * 1.4, yy + 2); ctx.stroke()
     }
     ctx.restore()
+}
+
+// --- the kill burst (#12351) --------------------------------------------------
+// Every foe that dies throws its fragments in its own palette: a white flash
+// core on the kill tick (the job drawSpur's dead `flash` parameter always
+// promised — now one shared path for all five kinds), then shards hurled
+// outward that drift toward the camera and fade; the heavy kinds fall. Pure
+// art-state: the sim owns st.kills, the stateHash never sees it.
+
+const BURST_FLASH_TICKS = 5
+
+const BURST_SHAPES = {
+    spur:   { color: '#ff4d6d', n: 6, shape: 'diamond' }, // the drone's own red
+    hulk:   { color: '#7161ef', n: 6, shape: 'hex' },     // the weaver's hull
+    wisp:   { color: '#54ff9f', n: 5, shape: 'dot' },     // Ring Two's halo light
+    anvil:  { color: '#5a3421', n: 5, shape: 'chunk' },   // forged iron plate
+    pillar: { color: '#6b5a9e', n: 5, shape: 'chip' },    // the column's strata
+}
+
+export function drawKillBursts(ctx, st, cam) {
+    for (const k of st.kills) {
+        const def = BURST_SHAPES[k.kind]
+        if (!def) continue
+        const u = k.age / BURST_TICKS
+        // the flash core: the kill tick's white pop — gone in five ticks
+        if (k.age < BURST_FLASH_TICKS) {
+            const p = proj(k.x, k.y, Math.max(2.5, k.z), cam)
+            const fu = k.age / BURST_FLASH_TICKS
+            ctx.save()
+            ctx.globalAlpha = (1 - fu) * 0.9
+            ctx.fillStyle = '#fff'
+            ctx.beginPath()
+            ctx.arc(p.x, p.y, Math.max(0.5, p.s * (0.3 + fu * 0.5)), 0, Math.PI * 2)
+            ctx.fill()
+            ctx.restore()
+        }
+        // the shards: hurled outward, heavy kinds falling, all fading out
+        ctx.save()
+        ctx.globalAlpha = Math.max(0, 1 - u * u)
+        ctx.fillStyle = def.color
+        for (let i = 0; i < def.n; i++) {
+            const ang = i * 2.399963 + k.x * 0.7 + k.z * 0.31
+            const spd = 5.5 + (i % 3) * 2.2
+            const dist = spd * u * 1.5
+            const heavy = k.kind === 'anvil' || k.kind === 'pillar'
+            const fx = k.x + Math.cos(ang) * dist
+            const fy = k.y + Math.sin(ang) * dist * 0.55 + (heavy ? u * u * 6 : 0)
+            const fz = Math.max(2.5, k.z - u * 5) // drift toward the camera
+            const p = proj(fx, fy, fz, cam)
+            if (p.x < -20 || p.x > W + 20) continue
+            const s = Math.max(0.5, p.s * 0.2 * (1 - u * 0.55))
+            ctx.beginPath()
+            if (def.shape === 'diamond') {
+                ctx.moveTo(p.x, p.y - s); ctx.lineTo(p.x + s * 0.7, p.y)
+                ctx.lineTo(p.x, p.y + s); ctx.lineTo(p.x - s * 0.7, p.y)
+            } else if (def.shape === 'hex') {
+                for (let v = 0; v < 6; v++) {
+                    const a = v * Math.PI / 3
+                    const vx = p.x + Math.cos(a) * s, vy = p.y + Math.sin(a) * s
+                    v ? ctx.lineTo(vx, vy) : ctx.moveTo(vx, vy)
+                }
+            } else if (def.shape === 'dot') {
+                ctx.arc(p.x, p.y, s * 0.8, 0, Math.PI * 2)
+            } else if (def.shape === 'chunk') {
+                ctx.rect(p.x - s, p.y - s * 0.6, s * 2, s * 1.2)
+            } else {
+                ctx.moveTo(p.x - s, p.y + s * 0.5); ctx.lineTo(p.x, p.y - s)
+                ctx.lineTo(p.x + s, p.y + s * 0.6)
+            }
+            ctx.closePath()
+            ctx.fill()
+        }
+        ctx.restore()
+    }
+}
+
+// The cabinet shake on kill (#12351): subtle by law — the strongest fresh
+// burst drifts the world layer ~2 px, and the shake is exactly zero twelve
+// ticks after the last kill. The rail never leaves the frame.
+export function killShake(st) {
+    let amp = 0
+    for (const k of st.kills) amp += Math.max(0, 1 - k.age / BURST_SHAKE_DECAY)
+    return Math.min(2.2, amp * 0.9)
 }
 
 function drawRing(ctx, p, t) {
@@ -861,6 +944,9 @@ export function drawWorld(ctx, st, t, bank) {
         ctx.rotate(st.roll)
         ctx.translate(-W / 2, -H / 2)
     }
+    // the kill shake rattles the world layer — rider and HUD ride above it
+    const shake = killShake(st)
+    if (shake > 0) ctx.translate(Math.sin(t * 2.9) * shake, Math.cos(t * 3.7) * shake * 0.6)
     drawSky(ctx, pal, st, t)
     drawGround(ctx, pal, st, cam)
     drawRingStructure(ctx, st, pal, cam, t)
@@ -876,7 +962,7 @@ export function drawWorld(ctx, st, t, bank) {
     for (const { e, rel } of visible) {
         const p = proj(e.x, e.y, rel, cam)
         if (p.x < -60 || p.x > W + 60) continue
-        if (e.kind === 'spur') drawSpur(ctx, p, t + e.phase * 10, false)
+        if (e.kind === 'spur') drawSpur(ctx, p, t + e.phase * 10)
         else if (e.kind === 'hulk') drawHulk(ctx, p, t, e.fire < 14)
         else if (e.kind === 'wisp') drawWisp(ctx, p, t + e.phase * 10, e.fire < 14)
         else if (e.kind === 'anvil') drawAnvil(ctx, p, t, e.fire < 14)
@@ -898,6 +984,7 @@ export function drawWorld(ctx, st, t, bank) {
         drawBullet(ctx, proj(eb.x, eb.y, rel, cam), true)
     }
 
+    drawKillBursts(ctx, st, cam)
     if (st.phase === 'boss') drawBoss(ctx, st, cam, t)
     drawSpeedLines(ctx, st, t)
     ctx.restore()
