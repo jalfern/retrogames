@@ -306,6 +306,38 @@ policy-permanent (AudioController header).*
   lives in. `setMusicVibrato` is opt-in on the engine: notes without it keep the
   exact old graph.*
 
+*Scout round #2 (#12384, 2026-12-29, slot a) — played as a player would:
+attract demo live under the card, a real-key desktop run, all six races
+teleport-sampled through to COURSE COMPLETE at 813900, death → GAME OVER →
+reload, and a phone leg (tap-to-start + drag-steer) in portrait AND
+landscape. Four player-visible bullets below.*
+
+- *The machine forgets: the score arc ends in a void. SCORE climbs (6000 →
+  813900 across the sampled campaign), GAME OVER prints FINAL SCORE — and
+  then a reload answers with `localStorage keys=[]` and SCORE 0. The 1984
+  cabinet kept its high score in non-volatile RAM and showed it on the
+  attract card; this port shows no HIGH anywhere and keeps nothing, so no
+  run is ever worth beating. Open — scout round #2. Closed by #12384 (this
+  session's ship): the cabinet's NVRAM law — `marble.hiscore` persists, the
+  attract card names it, GAME OVER and the new COURSE COMPLETE card compare
+  the final score against it and flash NEW HIGH SCORE! on a record. WATCH
+  seats and the attract demo never write it (they are not player runs).*
+- *The run has no ending: COURSE COMPLETE! is a four-second banner over a
+  frozen course and nothing else — no card, no final-score summary, no
+  high-score context, and the GAME OVER card's FINAL SCORE has nothing to
+  compare against. The campaign's last beat is a banner that fades into an
+  idle board. Open — scout round #2. Closed by #12384 with the ship above:
+  on `end === 'win'` the banner yields to a persistent card — COURSE
+  COMPLETE!, FINAL SCORE, HIGH SCORE (+ the record flash), PRESS ANY KEY.*
+- *Landscape chrome overlap: on a 844×390 phone the site header (JALFERN.COM
+  / MARBLE MADNESS, measured at y 6..52) paints over the top of the game
+  canvas (measured y 18..372) — the title sits on the HUD band and the sky.
+  Portrait (canvas y 66) is clear. Open — scout round #2.*
+- *The goal-distance label clips off-board: with the ring near the left edge
+  in portrait the compass's tile count ("GOAL 27") is drawn unclamped at the
+  ring's screen position and half the glyphs run off the canvas. Open —
+  scout round #2.*
+
 ## Art pass — palette identity (#6137)
 
 The course palette was the original implementation's pastels (#264) and was never
