@@ -5,7 +5,7 @@ import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { attractFrame, DIM } from './attract.js'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
-import { CELL_SIZE, START_LIVES, INVULN_TICKS, scoreForSegment, MUSHROOM_POINTS, MUSHROOM_HEALTH, EXTRA_LIFE_EVERY, MAX_BULLETS, extraLifeAward, mushroomField, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, waveColumnLength, waveDetachedHeads, detachedSpd, munchCue, reviveGarden, REVIVE_POINTS, spiderDevours, scorpionStings, biteFlash, stingFlash, CHOMP_FRAMES, crawlClamp, crawlFloor, poisonSegment, POISON_DIVE_SPEED, SIDE_HEAD_CAP, SIDE_HEAD_JITTER, sideHeadEvery, sideHeadSpec } from './sim.js'
+import { CELL_SIZE, LOGICAL_W, LOGICAL_H, fieldTop, fieldBottom, START_LIVES, INVULN_TICKS, scoreForSegment, MUSHROOM_POINTS, MUSHROOM_HEALTH, EXTRA_LIFE_EVERY, MAX_BULLETS, extraLifeAward, mushroomField, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, waveColumnLength, waveDetachedHeads, detachedSpd, munchCue, reviveGarden, REVIVE_POINTS, spiderDevours, scorpionStings, biteFlash, stingFlash, CHOMP_FRAMES, crawlClamp, crawlFloor, poisonSegment, POISON_DIVE_SPEED, SIDE_HEAD_CAP, SIDE_HEAD_JITTER, sideHeadEvery, sideHeadSpec } from './sim.js'
 
 // CENTIPEDE (#1473 batch 16) — the Feb port's score was dead, one touch was
 // instant hard-reset, cut bodies never grew heads, and the mushroom field
@@ -29,16 +29,27 @@ const CentipedeGame = () => {
 
     useEffect(() => {
         const canvas = canvasRef.current
-        const ctx = canvas.getContext('2d')
+        // #12222 gap 1 — the cabinet's logical frame: the sim draws at the
+        // arcade's resolution (224x288, 14x18 cells of 16 px) into this
+        // offscreen, and draw()'s final blit integer-scales it onto the
+        // device canvas, letterboxed — the shelf's pixel-title pattern
+        // (SPACE INVADERS 224x256, GALAGA 224x288). Device px exist only in
+        // the blit; every draw call below stays in logical px.
+        const view = document.createElement('canvas')
+        view.width = LOGICAL_W
+        view.height = LOGICAL_H
+        const ctx = view.getContext('2d')
+        const outCtx = canvas.getContext('2d')
         // art(#11147): the frame's pixel language survives phone dpr. The cap
-        // halos are pre-rendered 26x26 canvases; under a dpr 2/3 transform a
-        // smoothing drawImage bilinearly upscales them — #11123's stepped
-        // bands and checker-dithered seams blur into bokeh and clover
-        // neighbours fuse into one mass at phone scale. Nearest-neighbor keeps
-        // every dpr drawing the same chunky lattice the fillRect sprites
-        // carry. The backdrop cache is built at dpr resolution and blitted
-        // 1:1 in device px, so it never resamples and sees no change.
+        // halos are pre-rendered 26x26 canvases; a smoothing drawImage
+        // bilinearly upscales them — #11123's stepped bands and
+        // checker-dithered seams blur into bokeh and clover neighbours fuse
+        // into one mass at phone scale. Nearest-neighbor keeps every scale
+        // drawing the same chunky lattice the fillRect sprites carry. The
+        // backdrop cache is built at logical resolution and blitted 1:1 into
+        // the frame; the presentation blit carries the dpr, nearest-neighbor.
         ctx.imageSmoothingEnabled = false
+        outCtx.imageSmoothingEnabled = false
         let animationFrameId
 
         // Game Constants
@@ -119,7 +130,11 @@ const CentipedeGame = () => {
         }
         const spawnScorpion = () => {
             const fromLeft = rand() < 0.5
-            const y0 = Math.round((70 + rand() * (state.height - 240)) / CELL_SIZE) * CELL_SIZE
+            // #12222 gap 1 — the garden band at the cabinet resolution: the
+            // old 70 + (height-240) streak was tuned to the container-pixel
+            // field; at 224x288 it would cross the top third only. The streak
+            // now crosses the cap garden and never the pad.
+            const y0 = Math.round((64 + rand() * (state.height - 128)) / CELL_SIZE) * CELL_SIZE
             state.scorpion = {
                 x: fromLeft ? -16 : state.width,
                 y: y0,
@@ -150,8 +165,9 @@ const CentipedeGame = () => {
         // lane, never the zapper strip, never stacked on an existing cap).
         const rainMushrooms = (n) => {
             const cols = Math.floor(state.width / CELL_SIZE)
-            const top = Math.ceil(50 / CELL_SIZE)
-            const bottom = Math.floor((state.height - 150) / CELL_SIZE)
+            // #12222 gap 1 — the field law's own bands (one source, sim.js).
+            const top = fieldTop()
+            const bottom = fieldBottom(state.height)
             for (let i = 0; i < n; i++) {
                 for (let tries = 0; tries < 8; tries++) {
                     const x = Math.floor(rand() * cols) * CELL_SIZE
@@ -316,13 +332,16 @@ const CentipedeGame = () => {
             if (containerRef.current && canvas) {
                 const { width, height } = containerRef.current.getBoundingClientRect()
                 const dpr = window.devicePixelRatio || 1
-                canvas.width = width * dpr
-                canvas.height = height * dpr
+                canvas.width = Math.max(1, Math.round(width * dpr))
+                canvas.height = Math.max(1, Math.round(height * dpr))
                 canvas.style.width = `${width}px`
                 canvas.style.height = `${height}px`
-                ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-                state.width = width
-                state.height = height
+                // #12222 gap 1 — the sim lives at the cabinet's logical
+                // resolution; the container only decides the presentation
+                // scale (draw()'s blit). No transform on the offscreen: it is
+                // 1x by definition.
+                state.width = LOGICAL_W
+                state.height = LOGICAL_H
                 if (!initialized) {
                     init()
                     initialized = true
@@ -500,8 +519,11 @@ const CentipedeGame = () => {
                 if (keys.ArrowUp) state.player.y -= PLAYER_SPEED
                 if (keys.ArrowDown) state.player.y += PLAYER_SPEED
 
-                // Clamp Player to bottom area
-                const safeZone = state.height - 150
+                // Clamp Player to bottom area — #12222 gap 1: the pad strip at
+                // the cabinet resolution is 64 px (the field law's bottom band
+                // and the crawl-floor corridor live above it); the old 150 px
+                // was a container-pixel figure.
+                const safeZone = state.height - 64
                 if (state.player.y < safeZone) state.player.y = safeZone
                 if (state.player.y > state.height - 16) state.player.y = state.height - 16
                 if (state.player.x < 0) state.player.x = 0
@@ -856,7 +878,10 @@ const CentipedeGame = () => {
                 s.x += s.vx
                 s.y += s.vy
                 if (s.y < 60) { s.y = 60; s.vy = 1 }
-                if (s.y > state.height - 180) { s.y = state.height - 180; s.vy = -1 }
+                // #12222 gap 1 — the streak's floor is the garden's bottom
+                // (the pad strip starts at height-64), not height-180 (a
+                // container-pixel figure that at 288 px left the top third).
+                if (s.y > state.height - 64) { s.y = state.height - 64; s.vy = -1 }
                 // Venom trail: every full cap under the streak turns red.
                 state.mushrooms.forEach((m) => {
                     if (Math.abs(m.x - s.x) < 10 && Math.abs(m.y - s.y) < 10 && poisonMushroom(m)) {
@@ -899,8 +924,9 @@ const CentipedeGame = () => {
                 f.y += f.vy
                 const row = Math.floor(f.y / CELL_SIZE)
                 if (row !== prevRow && state.mushrooms.length <= TRAIL_FEW && rand() < TRAIL_DICE) {
-                    const top = Math.ceil(50 / CELL_SIZE)
-                    const bottom = Math.floor((state.height - 150) / CELL_SIZE)
+                    // #12222 gap 1 — the field law's own bands (sim.js).
+                    const top = fieldTop()
+                    const bottom = fieldBottom(state.height)
                     if (row >= top && row < bottom &&
                         !state.mushrooms.some((m) => m.x === f.x && m.y === row * CELL_SIZE)) {
                         state.mushrooms.push({ x: f.x, y: row * CELL_SIZE, health: MUSHROOM_HEALTH })
@@ -1378,11 +1404,13 @@ const CentipedeGame = () => {
 
         const draw = () => {
             // Bg — #5928: the garden's ground, not a void (render-only)
-            const dpr = window.devicePixelRatio || 1
-            const bgKey = `${state.width}x${state.height}x${dpr}`
+            // #12222 gap 1: built at the logical frame (1x) — the presentation
+            // blit carries the dpr, nearest-neighbor, so the cache never
+            // resamples inside the frame either.
+            const bgKey = `${state.width}x${state.height}`
             if (bgCache.key !== bgKey) {
                 bgCache.key = bgKey
-                bgCache.canvas = buildBackdrop(state.width, state.height, dpr)
+                bgCache.canvas = buildBackdrop(state.width, state.height, 1)
             }
             ctx.drawImage(bgCache.canvas, 0, 0, state.width, state.height)
 
@@ -1645,6 +1673,19 @@ const CentipedeGame = () => {
                 }
                 ctx.textAlign = 'start'
             }
+
+            // #12222 gap 1 — present: integer-scale the logical frame onto the
+            // device canvas, centered, letterboxed in the arcade's black. The
+            // only place device px exist; nearest-neighbor keeps the pixel
+            // lattice at every dpr (the #11147 law, carried by the blit).
+            outCtx.setTransform(1, 0, 0, 1, 0, 0)
+            outCtx.imageSmoothingEnabled = false
+            outCtx.fillStyle = '#000000'
+            outCtx.fillRect(0, 0, canvas.width, canvas.height)
+            const scale = Math.max(1, Math.floor(Math.min(canvas.width / LOGICAL_W, canvas.height / LOGICAL_H)))
+            const ox = Math.floor((canvas.width - LOGICAL_W * scale) / 2)
+            const oy = Math.floor((canvas.height - LOGICAL_H * scale) / 2)
+            outCtx.drawImage(view, 0, 0, LOGICAL_W, LOGICAL_H, ox, oy, LOGICAL_W * scale, LOGICAL_H * scale)
         }
 
         let lastTime = 0
@@ -1760,13 +1801,17 @@ const CentipedeGame = () => {
                 // the audit window never overlaps the zapper's strip.
                 devour: () => {
                     const sTop = Math.round(state.height * 0.3)
-                    const seg = state.centipedes.find((c) => !c.head && c.y >= sTop && c.y <= state.height - 200)
+                    // #12222 gap 1 — the audit window's floor is the garden's
+                    // bottom (height-64); height-200 was a container-pixel
+                    // figure that at 288 px left a 2 px window.
+                    const seg = state.centipedes.find((c) => !c.head && c.y >= sTop && c.y <= state.height - 64)
                     if (!seg) return false
                     state.spider = { x: seg.x, y: seg.y, vx: 0, vy: 0, health: 3, seekAt: tickN + 100000 }
                     return true
                 },
                 stingSeg: () => {
-                    const seg = state.centipedes.find((c) => !c.fast && c.y >= 60 && c.y <= state.height - 180)
+                    // #12222 gap 1 — the garden band at the cabinet resolution.
+                    const seg = state.centipedes.find((c) => !c.fast && c.y >= 60 && c.y <= state.height - 64)
                     if (!seg) return false
                     state.scorpion = { x: seg.x, y: seg.y, vx: 4, vy: 0, wobble: 0 }
                     return true

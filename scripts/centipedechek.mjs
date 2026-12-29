@@ -12,7 +12,7 @@
 
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { mushroomField, scoreForSegment, MUSHROOM_POINTS, MUSHROOM_HEALTH, EXTRA_LIFE_EVERY, MAX_BULLETS, extraLifeAward, CELL_SIZE, START_LIVES, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, SPEED_CAP, LADDER_BASE, LADDER_RUNG, DETACHED_SPEED_UP, waveColumnLength, waveDetachedHeads, detachedSpd, munchCue, MUNCH_FLOOR, MUNCH_CEIL, MUNCH_MIN_EVERY, MUNCH_MAX_EVERY, reviveGarden, REVIVE_POINTS, SPIDER_BITE, STING_REACH, spiderDevours, scorpionStings, BITE_FLASH, STING_FLASH, CHOMP_FRAMES, biteFlash, stingFlash, crawlFloor, crawlClamp, poisonSegment, POISON_DIVE_SPEED, SIDE_HEAD_CAP, SIDE_HEAD_ROWS, SIDE_HEAD_JITTER, sideHeadEvery, sideHeadSpec } from '../src/games/Centipede/sim.js'
+import { mushroomField, fieldTop, fieldBottom, LOGICAL_W, LOGICAL_H, scoreForSegment, MUSHROOM_POINTS, MUSHROOM_HEALTH, EXTRA_LIFE_EVERY, MAX_BULLETS, extraLifeAward, CELL_SIZE, START_LIVES, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, SPEED_CAP, LADDER_BASE, LADDER_RUNG, DETACHED_SPEED_UP, waveColumnLength, waveDetachedHeads, detachedSpd, munchCue, MUNCH_FLOOR, MUNCH_CEIL, MUNCH_MIN_EVERY, MUNCH_MAX_EVERY, reviveGarden, REVIVE_POINTS, SPIDER_BITE, STING_REACH, spiderDevours, scorpionStings, BITE_FLASH, STING_FLASH, CHOMP_FRAMES, biteFlash, stingFlash, crawlFloor, crawlClamp, poisonSegment, POISON_DIVE_SPEED, SIDE_HEAD_CAP, SIDE_HEAD_ROWS, SIDE_HEAD_JITTER, sideHeadEvery, sideHeadSpec } from '../src/games/Centipede/sim.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -30,18 +30,26 @@ console.log('seeded field: the mushroom garden replays')
     ok(field(4242) === field(4242), 'same seed → identical 40-mushroom field')
     ok(field(4242) !== field(4243), 'different seed → different field')
     let bad = 0
-    const playerTop = 640 - 150 // the zapper's strip (index.jsx safe zone)
+    // #12222 gap 1 — the bands are the field law's own (#12222 re-proportioned
+    // from the old 50/150 container-pixel figures): row 3 clears the marquee
+    // and the spawn lane; the pad strip is 64 px at the cabinet resolution.
+    const topRow = fieldTop()
+    const playerTop = 640 - 64 // the zapper's strip (index.jsx safe zone)
+    const bottomRow = fieldBottom(640)
     for (let s = 1; s <= 12; s++) {
         for (const m of mushroomField(seedRng(s * 7919), 480, 640)) {
             if (m.x % CELL_SIZE !== 0) bad++
             if (!(m.x >= 0 && m.x < 480)) bad++
-            if (m.y < 50) bad++ // top band (the centipede's spawn lane) stays clear
+            if (m.y < topRow * CELL_SIZE) bad++ // top band (the centipede's spawn lane) stays clear
+            if (m.y / CELL_SIZE >= bottomRow) bad++ // the field law's bottom band stays clear
             if (m.y + CELL_SIZE > playerTop) bad++ // the zapper's strip stays clear
             if (m.health !== MUSHROOM_HEALTH) bad++
         }
     }
     ok(bad === 0, 'field sits on the grid, above the zapper strip, below the spawn band (12 seeds)', `${bad}`)
     ok(mushroomField(seedRng(1), 64, 96).length === 40, 'field size is the port baseline (40)')
+    ok(LOGICAL_W === 224 && LOGICAL_H === 288, 'the cabinet frame is 224x288 — 14x18 cells of 16 (#12222 gap 1)')
+    ok(fieldTop() === 3 && fieldBottom(288) === 14 && fieldBottom(640) === 36, 'the field bands are the cabinet law: row 3 over row 14 at 224x288 (#12222 gap 1)')
     ok(seedFromQuery('?seed=777') === 777, '?seed=N parses for the pin')
 }
 
