@@ -266,7 +266,7 @@ ok('brake budget fits physics (maxV needs >0.4 + v*6)', CFG.maxV > 0.1)
         MUSIC_STEPS[AERIAL_RACE] === MA.step)
     ok('bed starts where the run starts (pins target the scheduling assignment)',
         /const bed = bedFor\(ev\.race\)/.test(idxSrc) && /startMusic\(bed\)/.test(idxSrc) &&
-        /startRun[\s\S]{0,1600}startMusic\(bedFor\(0\)\)/.test(idxSrc) && // #9520 gap 5 widened 700->900 (honest seat gate); gap 6 widened to 1600 (seat/banner lines in startRun)
+        /startRun[\s\S]{0,1700}startMusic\(bedFor\(0\)\)/.test(idxSrc) && // #9520 gap 5 widened 700->900 (honest seat gate); gap 6 widened to 1600 (seat/banner lines in startRun); #12384 widened to 1700 (the NVRAM re-arm line in startRun)
         /setMusicStep\(musicStepFor\(ev\.race\)\)/.test(idxSrc))
     ok('silence is wired (over/win stop the bed; unmount never leaves it running; hits duck)',
         /case 'over': audioController\.stopMusic\(\)/.test(idxSrc) &&
@@ -336,9 +336,12 @@ ok('brake budget fits physics (maxV needs >0.4 + v*6)', CFG.maxV > 0.1)
     // the chrome pass draws in chrome units (cw×ch) and the attract card rides
     // the frame centre on a tall cabinet — the LAW is unchanged: cardTop is
     // Math.max(60, …), so the card clears the 20px HUD band at ANY frame shape.
+    // #12384 amended it again in place: the card grew 136->156 to name the
+    // NVRAM high score under the title; the offset followed (132->142) so the
+    // card keeps the SAME centre (ch/2 - 64) — the law is untouched.
     ok('the attract card sits clear of the 20px HUD band (text never over the HUD)',
-        /const cardTop = Math\.max\(60, Math\.round\(ch \/ 2 - 132\)\)/.test(idxSrc) &&
-        /ctx\.fillRect\(0, cardTop, cw, 136\)/.test(idxSrc))
+        /const cardTop = Math\.max\(60, Math\.round\(ch \/ 2 - 142\)\)/.test(idxSrc) &&
+        /ctx\.fillRect\(0, cardTop, cw, 156\)/.test(idxSrc))
 }
 
 // ------------------------- phone cabinet (#9520 gap 2) ----------------------
