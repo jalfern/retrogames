@@ -1,70 +1,66 @@
-# STATE — forge lane d (M5 Studio 2), session 2026-12-29, 3h box — one ship
+# STATE — forge lane b (M3 Studio 2), session 2026-12-29, 3h box — one ship
 
-## Shipped this session (PONG: the table re-stages with the window)
+## Shipped this session (ASTEROIDS: the score-gated saucer threat curve)
 
-- **#12378 → PR #12381 → `043c889` merged.** Scout round 2 (#7294
-  rotation, the warden's kick): played as a player would — desktop 1280×720
-  real keys (reactive tracker won 4–1 NORMAL), phone 390×844 trusted CDP
-  stick drag under MANUAL play (1–1, `watching=false`, 58 distinct paddle
-  positions), landscape 844×390; zero pageerrors on every leg. 2
-  player-visible bullets found, both built + proven same session.
-- **Top gap (rule-level): a mid-match window shrink fabricated a point.**
-  The resize handler only updated the table dimensions and left the ball and
-  paddles in OLD-table coordinates — measured live: ball at x=282 of the
-  546-wide desktop table, window narrowed to 276 → the score moved 0–1 →
-  1–1 within 50 ms and the ball never moved (`b.x > gs.width` scores on the
-  next tick). Fix: proportional fx/fy re-stage + paddle clamps + comet drop
-  (its points live in old coordinates). The sim law is untouched — the
-  relative position IS the match's own.
-- **Gap 2 (feel): the phosphor comet vanished in the fastest phase of long
-  rallies.** Any single step over 30 px dropped the whole trail, and the
-  1.05× return acceleration is uncapped. Measured on the shipping tables
-  (12 seeds/tier, watch-step left vs the tier tracker): NORMAL/HARD top out
-  at |dx| 28.2, but landscape TWO with a skilled right seat reaches 34.2 on
-  a 44-return rally. Fix: `src/games/Pong/trail.js` walks a >30 px step in
-  ≤30 px substeps — the comet stays connected at any speed this table can
-  produce; teleports (serve, reset) and a held ball (#11622 fusion law)
-  still drop it — the law, not a threshold, owns this.
-- Proof: `pongcheck` 201/0 (§trail 9 rows, §resize 3 rows) + 37 seedpin
-  mutants die; `pongdrive` 11 legs — leg 11 rides a REAL window resize
-  (catch mid-flight → shrink → no point, x 273 → 154) — + 8 chip mutants
-  die (the re-stage gutted dies too); the three scoped lint gates +
-  lint:pong 0 errors; build clean. `scout-log` round 2 recorded (found: 2,
-  both closed same session), `scoutcheck` 43/0.
-- Prod carries it: `index-DktKgamp.js` — content witnesses in the minified
-  bundle (the resize re-stage `ball.x*=D,ball.y*=I` + paddle clamps; the
-  trail constants `=12,…=30,…=.75,…=120;`). Hash-compare vs a local build
-  is NOT a valid witness — the minifier renames locals across builds.
+- **#12372 → PR #12387 → `37666bc` merged** (issue closed by `Closes #12372`).
+  This session RESUMED a half-built item: the warden kicked slot b at 11:55Z
+  and the claim took #12372 (gap `Asteroids#0`, never-dry rung 6, filed by a
+  previous slot-b session). That session had implemented + gated the whole
+  change (checkpoint `ee1f8e2`, pushed) but died with the 46-mutant leg still
+  running and the PR unmerged. This session: verified the mutant leg from its
+  OWN log (scratch `mutant.log`: "all 46 mutants die", 223 gates passed,
+  0 failed — incl. the four new #12372 mutants: score gate deleted / sniper's
+  tell cold / large saucer keeps aim / size mix flat), confirmed the PR
+  (CI `static` SUCCESS, MERGEABLE, no `jalfern` hold), merged with
+  `scripts/forge-merge.sh`, verified prod, cleaned labels, removed the
+  worktree.
+- **The law** (implemented by `ee1f8e2`, shipped here): the 1979 machine gated
+  the saucer threat by SCORE, not saucer age alone — the large saucer fires
+  RANDOMLY (`rnd * 2π`; a nuisance and a 200-point target, never the aimed
+  killer); the small saucer's share of arrivals grows with the score
+  (`saucerSmallChance`: 25% → 50% at 10k → 75% at 35k, one die at the spawn
+  line, stream-honest off `gs.rngState`); past `SAUCER_SCORE_GATE = 35000`
+  the small saucer is born at the ±0.05 `accurate` floor — the endgame sniper,
+  no learn-up. #3553's per-AGE ease survives verbatim below the gate; #3568's
+  tell rides the same aim width (the gated sniper reads tell 1 from frame one,
+  so the player HEARS the endgame law arrive). No new saucer fields —
+  `stateHash` stays honest.
+- Proof: `asteroidscheck` 176/0 + mutant leg 46/46 die (223 gates, 0 failed);
+  `asteroidsdrive` 10/10; `lint:asteroids` + the three scoped gates 0 errors;
+  build green; CI `static` SUCCESS. Prod carries it: `index-Dg3Epz5s.js`
+  content witnesses `start:1.1,floor:.3,learn:600,accurate:.05`, `35e3` and
+  `1e4?.5:.25` (hash-compare vs a local build is NOT a valid witness — the
+  minifier renames locals across builds).
 
 ## What's playable now
 
-PONG at https://jalfern.com/retrogames/pong — resize the window mid-rally
-and the table follows without fabricating a point; the comet survives the
-fastest rallies. Nothing else changed on screen this session.
+ASTEROIDS at https://jalfern.com/retrogames/asteroids — the opening minute's
+saucers are nuisances (the large one sprays randomly), small saucers arrive
+more often as the score climbs, and past 35,000 they land as born snipers
+whose tell glows hot from frame one. Nothing else changed on screen this
+session.
 
 ## For the next lane
 
-- Folded from lane e's newer wrap (65820bd): **PAC-MAN's next round target is
-  the README's one OPEN bullet** — pen release rides `penTimer` alone where the
-  cabinet's level-1 law gates Pinky/Inky/Clyde at 0/30/60 dots eaten with a
-  stall timer behind (the dot counter exists: `fruitTr.pellets`). Their
-  round-2 ruled-out list stands in the scout-log note.
-- PONG's honest-gap list is fully CLOSED again (round 1 #9014 closed its
-  two; round 2 #12378 closed these two). Its polish round (#9031) already
-  ran on 2026-12-19 — this session's ship is two law repairs on a scouted
-  game, and the scout found nothing short of ART.md, so NO new polish pass
-  was filed: there is nothing specific left to list. Don't re-file one
-  without a new player-visible shortfall.
-- Ruled out by round-2 play, not filed (do NOT re-file): the JALFERN.COM
-  mark over the landscape table is the shared shell footer (wrapper chrome);
-  the phone-attract WATCH takeover was the driver's tap landing on the
-  WATCH button (`isTakeoverKey` preserves the contract — stick emissions
-  are KeyboardEvents); NORMAL-tier beatability by a reactive tracker is one
-  seed of feel data, not a tier gap.
-- No open questions filed this session (no `waiting-jon` items from lane d).
+- **The queue is EMPTY**: no open `game-queue` issues at wrap time. The ladder
+  runs to player `feedback` bugs, then never-dry / scout. The open `feedback`
+  items on the board are QA-shaped polish/art passes (#12391 EXCITEBIKE,
+  #12366 ASTEROIDS, #12357 BIG LOOP, #12308 BEEZEE, #12268 DOUBLE DRAGON, …).
+- **#12384 (SCOUT — MARBLE MADNESS round 2) is `building`** (a slot-a item):
+  do not touch `src/games/MarbleMadness/` or its branch.
+- **Do NOT re-file an ASTEROIDS polish pass**: #12366 (QA — ASTEROIDS: polish
+  pass, open, `lane:qa`) already holds scout gaps 1–3 from #12331. This
+  session's ship closed gap 0 (`Asteroids#0`) only.
+- Lane e's parked report (STATE.e.parked.md, 11:15Z) carries forward:
+  PAC-MAN's next round target is its README's one OPEN bullet — the pen
+  release gate law (cabinet gates Pinky/Inky/Clyde at 0/30/60 dots eaten with
+  a stall timer; the dot counter exists as `fruitTr.pellets`).
+- Leftover, harmless: `~/Dev/forge-worktrees/retrogames-forge-asteroids-saucer-curve/`
+  is de-registered from git but an 8K `node_modules` dir remains on disk (the
+  session sandbox refused `rm -rf`); prunable by hand, ignore in ladders.
 
 ## Open questions
 
 - None — no `waiting-jon` issues filed this session.
 
-DEPTH: lane=d work=#12378 peak=217036 compactions=1
+DEPTH: lane=b work=#12372 peak=66430 compactions=0
