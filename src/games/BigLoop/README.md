@@ -18,6 +18,10 @@
 - **The one thing that gets real care:** THE RING — truss spokes, cable stays
   down to the ribbon, running lights chasing the inner rim, growing until it
   fills the sky as you enter the loop.
+- **The ribbon carries you (#12363):** the track is the whole strafe field and
+  then some — at any strafe the bike rides the bed, its edge lights beyond the
+  x limit, the void only beside it. A rider never reads as fallen off the
+  track, because he never is.
 - **The rider's pose set (#7564):** DART's body carries the state — cruise
   grips, bank tiers reach with the inner arm, fire braces with a two-frame
   muzzle flash, the hurt flinch throws the arms up, the loop dive tucks low,
@@ -80,7 +84,7 @@ ticks in range) and **ANVILs** (RING THREE: anchored bombardment platforms, hp
 centre shot by global-tick parity). Attract demo IS the planner's full flight,
 loop included.
 
-## The laws (all provable — `npm run bigloopcheck`, 132/132)
+## The laws (all provable — `npm run bigloopcheck`, 145/145)
 
 - **Committed fire.** Every enemy shot is a straight line committed at launch
   (`fireAimed`) — the check watches each bullet's velocity tick after tick:
@@ -118,6 +122,13 @@ loop included.
   silence — the bed answering on respawn is the promise the run goes on. All
   six beds are pinned well-formed in the MUSIC table (equal-length voices,
   MIDI notes, kick/hat only); three mutants die.
+- **The ribbon carries the rider (#12363).** The ribbon is drawn wider than the
+  strafe field (`RIBBON_HW` 14.5 against ±12), because DART's screen-space
+  offset out-runs the world's parallax at a committed strafe; the check
+  re-derives the containment from the sim's own constants and pins it at every
+  (x, y) of the field, the ribbon stays wider than the field, and the mutant
+  that narrows it back dies. The strafe bounds are byte-identical — the draw
+  changed, not the rule.
 
 ## Files
 
@@ -228,13 +239,26 @@ read; three player-visible gaps are new ground.
   per kind, the flash window, the 36-tick life and the shake's decay to zero.
   ART.md rule 5 met on the game's most frequent impact — no new kinds, no new
   physics, no gameplay change.
-- **OPEN (#12340 gap 3)** At a committed strafe the rider leaves the ribbon:
-  the ribbon is drawn on the rail's curve while DART's screen position is rail
-  plus strafe offset, so at the x limit the bike flies over the void beside the
-  track. The look page calls the ribbon "the rail that carries you"; a rider
-  visibly off it reads as having fallen off, when the sim says nothing
-  happened.
+- **CLOSED (#12363)** At a committed strafe the rider left the ribbon: DART is
+  drawn in screen space (5.2 px per world unit over the frame centre) while the
+  ribbon was projected in world space at a half-width of 2.4 against a ±12
+  strafe field — so at the x limit the track swung off one side of the frame
+  and the bike flew the void beside it, reading as a fall the sim never dealt.
+  The ribbon is now the surface the bike rides on everywhere: `RIBBON_HW = 14.5`
+  (wider than the field, its edge lights sitting beyond the x limit), ties
+  every 4 units reaching the lights, and the draw constants exported
+  (`RIBBON_HW`, `CAM_X_FOLLOW`, `RIDER_PX`) so `bigloopcheck` re-derives the
+  law from the sim's own constants: the rider's screen x is between the
+  ribbon's projected edges at every (x, y) of the field (worst margin 6.6 px at
+  the climb corner), the ribbon is wider than the field, and a mutant that
+  narrows it back dies. The sim's strafe bounds are byte-identical — this is
+  the draw, not the rule.
 
 ## Harness notes
 
 - `bigloopcheck --mutate` needs a committed tree (mutateguard, #2047/#2049).
+- A draw law pins through the contract's frozen world: `window.__game.reset(0)`
+  holds the loop (#7780) while rAF keeps drawing, so `shot.mjs` photographs a
+  committed strafe exactly. The ribbon law (#12363) was reproduced and
+  re-shot that way, before and after — the gap was worse on camera than on
+  paper: at x=12 the whole track swung off one side of the frame.
