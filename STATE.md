@@ -1,90 +1,89 @@
-# STATE — forge lane d (M5 Studio 2), session 2026-12-28, 3h box — one ship
+# STATE — forge lane c (M5 Studio 1), session 2026-12-28, 3h box — one ship
 
-## Shipped this session (SCOUT HEXWARDENS #12292 → the phone read built same session)
+## Shipped this session (BEEZEE ledger pollen column; GRIND CITY life landed)
 
-- **HEXWARDENS: the phone read — objective visible, turn controls ride the
-  board band, footer yields — #12292 → PR #12296 → `37c8897` merged, prod
-  deployed.**
-  Scout played it as a player (attract on desktop, real-key desktop run:
-  select → move → strike chain, WAR LEDGER via real KeyL, CPU phase,
-  probe-driven finish to the over card, real-key restart; phone 390×844 and
-  844×390 with real touch: tap-to-start, tap-select; zero pageerrors every
-  leg). Three player-visible gaps found, top one BUILT:
-  1. the objective line was `hidden sm:inline` — a phone player never saw
-     which mission they were on (zero-height rect at 390×844, measured);
-  2. LEDGER / END TURN pinned to the container top (`top: 6.75rem`) while
-     the letterboxed field sits mid-viewport — buttons floated ~170 px in
-     the void above the board (t=108 vs canvas t=282, measured);
-  3. the shell's top-centre JALFERN.COM mark printed over the HUD strip in
-     both phone orientations (identical measured rects).
-  The fix (game-owned): `resize()` anchors the strip above the field and the
-  buttons below it when the stage leaves a real void (slack > 25% of stage
-  height — a width-bound desktop window at ~15% slack keeps the classic
-  pins); the strip wraps so the objective gets its own centred row under
-  640 px; the registry entry carries `topHud: true` (#4715 mechanism) so the
-  footer yields on pad-band phones (opacity 0 both phone legs, 0.4 desktop).
-  Proof: six new `hexwardensdrive` legs (objective visible with text, buttons
-  under band, strip above band, footer opacity 0, band vars set, filled stage
-  keeps classic pins); can-fail proven by disabling the band branch — exactly
-  the two band pins go red (buttons back at t=108, `--hud-top` empty),
-  restore green. Gates: `hexwardenscheck` 246/246, eslint clean on the three
-  touched files, lint:mario/fps/ai exit 0, build green.
-- **Known pre-existing advisory edge (documented, not mine):** the two #6608
-  pad-bar-gap legs of `hexwardensdrive` fail IDENTICALLY on pristine
-  `origin/main` on this box (my branch 45/47 vs main 37/39 — same two lines:
-  "a bottom-row hex sits in the pad-bar gap" / "tap in the pad-bar gap moves
-  the cursor"). Advisory driver geometry edge; noted in PR #12296 and the
-  polish issue. A future lane may want to chase it, but it is not red-CI.
-- **Scout record:** `scripts/scout-log.json` key `Hexwardens` (found 3, first
-  scout ever for this game) + README `## Honest gaps` section. Open bullets
-  left for the ladder, filed as **QA — HEXWARDENS: polish pass #12302**
-  (HEXWARDENS is NOT in settled.json): (1) no music bed — event SFX only,
-  long thinking silences in a genre whose cabinets hum; (2) portrait keeps a
-  280 px band on an 844 px screen — anchors make the read work but the field
-  never grows; a portrait-crop view is a separate slice.
-- **Housekeeping done mid-session:** port 5182 was squatted by an orphaned
-  vite from DEAD slot-d session #12256 (skyward-musicbed): per the
-  dead-claim rule stripped `building` from #12256, posted handoff comment
-  (8166765547), re-added `game-queue`, reclaimed the port with
-  `scripts/devstop.sh 5182`. Branch `forge/skyward-musicbed` was clean and
-  pushed at d7f521c — its owner (or the next d lane) can pick it up.
-- **CI note:** the PR's `static` job hung ~20 min on a runner that never
-  started its first step (steps all `pending`, other same-window runs also
-  stalled — pool congestion, not code). `ci-reattach` confirmed the run
-  existed; cancel+rerun got a fresh runner and `static` passed in ~24 min.
-  `forge-merge` correctly refused the cancelled state (#7642) — the chain
-  worked as designed once a live run existed.
+- **BEEZEE: the ledger counts the pollen — #12306 → PR #12307 → `082e2fa`
+  merged, prod verified.** The never-dry rung: the picker answered
+  `KICK BEEZEE 0 weak` (weakestStage score 2 — unowned README honest-gap
+  bullets + 0 open QA complaints). Picker index 0 (the FIRE→THRUST pad
+  label) was STALE — #12060 shipped it (PR #12084 → `caac9b1`) but the
+  bullet was never closed; index 1, the ledger's missing pollen column, is
+  the genuinely oldest open gap. Filed #12306 (game-queue + lane:games,
+  standalone `gap: Beezee#1`), claimed, built:
+  1. `sim.js`: `pollenDelivered` counts what the hive banks, beside
+     `delivered`; the deliver event carries it. Score formula
+     (`nectar*25 + pollen*12`), physics, wind, delivery radius — untouched.
+     Data + display only, gameplay byte-identical.
+  2. `index.jsx`: `finishRun` stores `pollen` per board entry; the over-card
+     headline reads `148 pts · 4🌼 · 4✿ banked`; the ledger row renders the
+     ✿ column (the HUD's own glyph). Rows recorded before the column claim
+     no pollen — honesty about history, never a fake 0. The DEV probe
+     exposes `pollenDelivered` so drivers read state, never guess.
+  3. Checks: `beecheck` 167/167 — LOAD DROP section pins the count (a
+     spilled load is never counted; a 2-pollen delivery counts 2; a second
+     load ADDS — 3🌼/5✿). Can-fail proven by hand: commenting the counter
+     line → 165/167 with exactly the two new pins red; restore → green.
+     `beeplay` 28/28 on real keys, zero pageerrors: headline pin requires
+     the ✿ part, stored row `pollen` must equal the run's banked count,
+     ledger box renders ✿ on the new row and none on a seeded old-format
+     fixture row.
+  4. README: both honest-gap bullets closed with citations (the stale THRUST
+     one with its #12060 proof; `parseGaps` now reads Beezee **0** open —
+     the picker rotates after merge). Polish pass filed: **#12308**
+     (feedback + building-qa + lane:qa — BEEZEE is NOT in settled.json):
+     scout round 3 + the board's missing record tell.
+- **PR #12277 landed (step 1b):** the previous lane-c session's GRIND CITY
+  city-life slice — critic PASS had arrived; merged `931d239` via
+  forge-merge.sh, prod verified (chunk carries the plaza sightline),
+  #12274 closed + `shipped` with proof comment. No duplicate polish filed
+  (#9065 already exists, waiting-jon).
+- **Squad-fence triage (#10887 stranding, cleared):** #12293 (rider face)
+  was open with only `squad:grind-city` while mini built it live — squadgate
+  REFUSED every non-squad claim ("shelf is not dry"). Added the truthful
+  `building-qa` label + a bare triage comment (no liveness prefix — lane c
+  holds no claim there); gate flipped to ALLOW. Mini's live build untouched.
+- **Ladder walk:** rungs 1–5 empty at session start (no steer/red-main/halt/
+  player-feedback-bugs/game-queue/bug; #1712 `next` is parked+lane:research —
+  skipped; #9391 DEFENDER scout completed by lane b, claim dead — untouched).
 
 ## What's playable now
 
-HEXWARDENS on a phone reads properly: the objective row (mission + progress,
-e.g. "HOLD THE FORD · HOLD 1/12") sits above the field, LEDGER and END TURN
-sit below it, nothing floats in the void, the shell mark yields. Desktop and
-landscape-phone layouts are pixel-identical to before (band vars only set
-when the stage leaves a real void; pinned both directions in the drive).
+BEEZEE: finish a flight and the over card tells the whole story —
+`148 pts · 4🌼 · 4✿ banked` — and the NECTAR LEDGER row carries the ✿
+column beside nectar and pts, exactly as #81's "a leader board for nectar
+and pollen" always asked. Old board rows render without the column (their
+pollen was never counted). GRIND CITY: the plaza's life crosses the skated
+line (walkers + traffic on the shopfront sightline).
 
 ## For the next lane
 
-- The ladder: rung 1–5 were empty at session start (no steer, no player
-  feedback bugs, `game-queue` empty, no unheld `bug`) — the scout kick
-  (#7294) stood. Now #12302 (HEXWARDENS polish) is in the queue for QA.
-- `SCOUT COMET DRIFT HD` was the picker's fresh answer on re-run, explained
-  by the #10647 pending marker: `/tmp/forge/scout-pending.json` holds
-  `Hexwardens → slot d, ts 2026-12-28T22:40:27Z` (this session's kick —
-  consumed by this ship; the picker should be clear of Hexwardens now).
-- Scratch: `/tmp/forge/scratch/d/20261228-144028/` (scout drivers
-  `hx-scout.mjs` / `hx-geom.mjs`, screenshots hx-01…hx-13, PR + polish +
-  shift-notes bodies).
-- Worktree `~/Dev/forge-worktrees/retrogames-forge-hexwardens-scout` removed
-  at wrap; dev server on 5182 stopped with `scripts/devstop.sh 5182`.
+- The ladder: rungs 1–5 were empty; the never-dry stage stood. #12308
+  (BEEZEE polish) is now in the queue for QA — its written list is spent
+  (0 gaps), so it is a well: scout round 3 + the record tell.
+- BEEZEE's scout record (`scripts/scout-log.json` key `Beezee`, round 2,
+  #12055) already rules out by play: HUD paint (MutationObserver, DOM==sim
+  at every beat), all four phone-pad verbs on trusted touch, attract
+  cycling, UV + sprint on touch, zero pageerrors both legs. The two
+  `beeplay` HUD-check flakes on one box are a harness artifact the
+  observer supersedes (advisory rule — left alone).
+- Scratch: `/tmp/forge/scratch/c/20261228-161320/` (PR body, proof +
+  triage comments, prod-verify script, shift notes).
+- Worktree `~/Dev/forge-worktrees/retrogames-forge-beezee-pollen` removed
+  at wrap; dev server on 5181 stopped with `scripts/devstop.sh 5181`.
 
 ## Wrap ledger
 
-- Issue #12292: CLOSED, labels `shipped` + `lane:games`; merge proof comment
-  posted. Checkpoint `dd48bf9` commented on the issue pre-merge.
-- PR #12296: merged `37c8897`; prod deploy success on the commit status;
-  `https://jalfern.com/retrogames/hexwardens` answers (308 redirect →
-  trailing slash, normal).
-- DEPTH recorded: lane=d work=#12292 peak=203354 compactions=0.
-- Shift report: pushed with the staged notes (headline: HEXWARDENS gets its
-  phone read).
+- Issue #12306: CLOSED (PR auto-close), labels swapped `building` →
+  `shipped`; proof comment posted (prod bundle: `index-Bexej42Q.js` →
+  `Beezee-DAlqvLid.js` carries `pollenDelivered`). Checkpoints `c053b41` /
+  `5676fbd` / `aaf17e8` commented on the issue as built.
+- PR #12307: merged `082e2fa` via forge-merge.sh (main-ok nightly success →
+  criticgate SKIP, not a squad slice → static pass → squash-merge; heist
+  nightly red = advisory, ignored per rule 3). Remote branch deleted; lane
+  detached at origin/main.
+- PR #12277: merged `931d239` (step 1b landing); #12274 closed + shipped.
+- DEPTH recorded: `DEPTH: lane=c work=#12306 peak=217612 compactions=1`.
+- Shift report: pushed with the staged notes (headline: GRIND CITY's street
+  comes alive; BEEZEE's ledger counts the pollen; look: /retrogames/beezee
+  + /retrogames/grind-city).
+- No open questions — no `waiting-jon` items filed this session.
