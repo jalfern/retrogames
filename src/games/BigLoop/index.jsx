@@ -19,6 +19,8 @@ import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { makeRun, tickBigLoop, stateHash, ZONES, VIEW_W as W, VIEW_H as H } from './sim.js'
 import { plan } from './planner.js'
 import { drawWorld, drawTitle, drawContinue } from './art.js'
+import { bedFor } from './music.js'
+import { audioController } from '../../utils/AudioController'
 import { sfxShoot, sfxKill, sfxHurt, sfxRing, sfxPower, sfxLoop, sfxBoss, sfxClear, sfxGameover, sfxWisp, sfxAnvil, sfxEnrage } from './sounds.js'
 
 const SIM_MS = 1000 / 60
@@ -57,6 +59,7 @@ const BigLoopGame = () => {
         let raf = 0, last = 0, acc = 0
         let keys = { l: false, r: false, u: false, d: false, fire: false }
         let bank = 0
+        let bed = '' // the music bed now playing ('' = silence) — #12340 gap 1
         let topScore = 0
         try { topScore = Number(localStorage.getItem('arcade.bigloop.top') || 0) || 0 } catch { /* private mode */ }
         // sfx edge-watch: the sim counts, the shell speaks
@@ -128,6 +131,19 @@ const BigLoopGame = () => {
             demo.phase = 'rail'
         }
 
+        // the bed seam (#12340 gap 1): the moment decides the bed via music.js
+        // (bedFor), and the bed only ever changes when the moment does — the
+        // same shape as every wired title on the shelf. Called every frame, so
+        // phase flips (boss, dead, clear, over) re-voice within one frame.
+        const watchMusic = () => {
+            const st = screenRef.current === 'attract' ? demo : gs
+            const want = bedFor({ screen: screenRef.current, phase: st ? st.phase : 'attract', zone: st ? st.zoneIdx : 0 }) || null
+            if (want === bed) return
+            bed = want
+            if (want) audioController.startMusic(want)
+            else audioController.stopMusic()
+        }
+
         const paint = () => {
             ctx.fillStyle = '#000'
             ctx.fillRect(0, 0, W, H)
@@ -162,6 +178,7 @@ const BigLoopGame = () => {
                     }
                 }
             }
+            watchMusic()
             paint()
         }
 
@@ -299,6 +316,7 @@ const BigLoopGame = () => {
 
         return () => {
             unexposeFeedbackState()
+            audioController.stopMusic()
             if (import.meta.env.DEV) {
                 unmountDbg()
                 if (window.__bigloopTest) delete window.__bigloopTest

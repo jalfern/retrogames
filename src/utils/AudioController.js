@@ -1490,6 +1490,90 @@ export const MUSIC = {
             35, 0, 42, 0, 35, 0, 42, 0,
         ],
     },
+    // BIG LOOP (#12340 gap 1) — four ORIGINAL beds composed for this build,
+    // one per ring plus a title bed and a boss bed; the header law holds, so
+    // these are our own melodies in the shared idiom, not transcriptions.
+    // The rail beds are the rush: a fast eighth-note pump over an octave
+    // bass with a four-on-the-floor kick, each ring re-voiced a third higher
+    // in character (G minor drive → C minor chase → E minor surge) so RING
+    // THREE does not sound like RING ONE at a higher score. THE LONG gets a
+    // heavier half-time bed with a tritone grind under it. The seam is
+    // src/games/BigLoop/music.js (bedFor), the same shape as every wired title.
+    loopTitle: {
+        step: 0.13,
+        lead: [
+            74, 0, 0, 72, 0, 74, 0, 79, 81, 0, 0, 79, 0, 76, 0, 72,
+            74, 0, 0, 72, 0, 74, 0, 79, 78, 0, 76, 0, 74, 0, 71, 0,
+        ],
+        bass: [
+            50, 0, 0, 0, 45, 0, 0, 0, 43, 0, 0, 0, 48, 0, 0, 0,
+            50, 0, 0, 0, 45, 0, 0, 0, 41, 0, 0, 0, 43, 0, 0, 0,
+        ],
+        perc: [
+            1, 0, 0, 2, 0, 0, 1, 0, 1, 0, 0, 2, 0, 0, 1, 2,
+            1, 0, 0, 2, 0, 0, 1, 0, 1, 0, 0, 2, 0, 0, 1, 2,
+        ],
+    },
+    loopRing1: {
+        step: 0.1,
+        lead: [
+            67, 0, 70, 0, 74, 0, 70, 0, 67, 0, 70, 0, 75, 0, 74, 0,
+            65, 0, 69, 0, 72, 0, 69, 0, 67, 0, 70, 0, 74, 0, 77, 0,
+        ],
+        bass: [
+            43, 43, 0, 55, 43, 0, 50, 0, 41, 41, 0, 53, 41, 0, 46, 0,
+            45, 45, 0, 57, 45, 0, 52, 0, 43, 43, 0, 55, 43, 0, 50, 0,
+        ],
+        perc: [
+            1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 2,
+            1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 2,
+        ],
+    },
+    loopRing2: {
+        step: 0.095,
+        lead: [
+            72, 0, 75, 0, 79, 0, 75, 0, 72, 0, 79, 0, 82, 0, 79, 0,
+            70, 0, 74, 0, 77, 0, 74, 0, 70, 0, 77, 0, 81, 0, 77, 0,
+        ],
+        bass: [
+            48, 48, 0, 60, 48, 0, 55, 0, 46, 46, 0, 58, 46, 0, 53, 0,
+            45, 45, 0, 57, 45, 0, 52, 0, 43, 43, 0, 55, 43, 0, 50, 0,
+        ],
+        perc: [
+            1, 0, 2, 0, 1, 2, 1, 0, 1, 0, 2, 0, 1, 2, 1, 2,
+            1, 0, 2, 0, 1, 2, 1, 0, 1, 0, 2, 0, 1, 2, 1, 2,
+        ],
+    },
+    loopRing3: {
+        step: 0.09,
+        lead: [
+            76, 0, 79, 0, 83, 0, 79, 0, 76, 0, 83, 0, 86, 0, 83, 0,
+            74, 0, 77, 0, 81, 0, 77, 0, 74, 0, 81, 0, 84, 0, 81, 0,
+        ],
+        bass: [
+            40, 40, 0, 52, 40, 0, 47, 0, 40, 40, 0, 52, 40, 0, 47, 0,
+            45, 45, 0, 57, 45, 0, 52, 0, 43, 43, 0, 55, 43, 0, 50, 0,
+        ],
+        perc: [
+            1, 0, 2, 2, 1, 0, 2, 0, 1, 0, 2, 2, 1, 2, 1, 2,
+            1, 0, 2, 2, 1, 0, 2, 0, 1, 0, 2, 2, 1, 2, 1, 2,
+        ],
+    },
+    loopLong: {
+        step: 0.14,
+        lead: [
+            63, 0, 62, 0, 63, 0, 68, 0, 63, 0, 62, 0, 63, 0, 70, 0,
+            63, 0, 62, 0, 63, 0, 68, 0, 61, 0, 62, 0, 63, 0, 0, 0,
+        ],
+        bass: [
+            39, 0, 0, 39, 0, 0, 38, 0, 39, 0, 0, 39, 0, 0, 44, 0,
+            39, 0, 0, 39, 0, 0, 38, 0, 37, 0, 38, 0, 39, 0, 0, 0,
+        ],
+        perc: [
+            1, 0, 0, 0, 1, 0, 0, 2, 1, 0, 0, 0, 1, 0, 2, 0,
+            1, 0, 0, 0, 1, 0, 0, 2, 1, 0, 0, 0, 1, 2, 1, 2,
+        ],
+    },
 }
 
 class AudioController {
