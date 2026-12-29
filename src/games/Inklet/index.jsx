@@ -313,9 +313,11 @@ const InkletGame = () => {
             if (outcome) return
             handleEvents(sim.step())
             // the wet trail: a stain every few ticks while moving, fades into
-            // paper — sparse enough that blots read as discrete stains, not a
+            // paper — close enough that the wet trace behind the droplet reads
+            // as one settling line (drawTrail capsules consecutive blots), and
+            // sparse enough that the dry washes stay discrete stains, not a
             // stacked grey wash (overlapping translucent ellipses sum alphas)
-            if (sim.tick % 10 === 0 && Math.hypot(sim.vx, sim.vy) > 40) {
+            if (sim.tick % 4 === 0 && Math.hypot(sim.vx, sim.vy) > 40) {
                 trail.push({ x: sim.x, y: sim.y + sim.r * 0.6, r: 3 + Math.random() * 3, rot: Math.random() * 3, life: 130 })
                 if (trail.length > 90) trail.splice(0, trail.length - 90)
             }
