@@ -190,7 +190,9 @@ const AsteroidsGame = () => {
         // up like the blooms and fading, sized by the bounty (big = 13, small = 17).
         const bounties = []
         // e″ (#6189) — ART.md bar 5 impact answer: a screen-shake envelope and
-        // hull debris for the death. Both live draw-side and decay on sim ticks
+        // hull debris for the death; #12425 grew the debris into vector
+        // shrapnel — every explosion (ship, rock, saucer) throws spinning line
+        // fragments. Both live draw-side and decay on sim ticks
         // (the blooms' own contract), so a paused or contract-held board never
         // melts its own juice, and no sim field, dice or seed moves.
         let shake = 0
@@ -213,25 +215,81 @@ const AsteroidsGame = () => {
             shake *= 0.86
             if (shake < 0.05) shake = 0
             for (const f of ev.flash) flashes.push({ x: f.x, y: f.y, r: f.r, life: 1 })
+            // #12425 — vector shrapnel: every explosion throws short line
+            // fragments flung outward and spinning — the cabinet's death read
+            // (#12331 scout: four distinct patterns in ROM, one re-used by
+            // Battlezone). Four reads by what died: the ship's two-ring hull
+            // breakup (the machine's signature), the large rock's long
+            // starburst, the small rock's fast confetti, and the saucer's rim
+            // burst — most fragments ride the disc's plane, every one spins
+            // the disc's way. Draw-side only: one lcg per tick keyed off the
+            // run seed (the debris law below), no sim field, dice or seed moves.
+            const jr = debrisRng(gs.tickN)
+            for (const f of ev.flash) {
+                if (f.kind === 'ship') {
+                    // The signature breakup: an inner ring of fast short shards
+                    // and an outer ring of slow long hull strokes, counter-phased.
+                    for (let ring = 0; ring < 2; ring++) {
+                        const n = ring === 0 ? 5 : 7
+                        for (let i = 0; i < n; i++) {
+                            const ang = (i / n) * Math.PI * 2 + ring * 0.45 + jr() * 0.35
+                            const sp = ring === 0 ? 2.1 + jr() * 1.5 : 1.0 + jr() * 1.1
+                            debris.push({
+                                x: f.x, y: f.y,
+                                vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+                                ang: jr() * Math.PI, spin: (jr() - 0.5) * (ring === 0 ? 0.44 : 0.22),
+                                len: ring === 0 ? 4 + jr() * 4 : 7 + jr() * 7,
+                                life: 1,
+                            })
+                        }
+                    }
+                } else if (f.kind === 'saucer') {
+                    // The rim burst: the disc comes apart along its plane —
+                    // most fragments ride the rim line, a couple kick vertical.
+                    const n = f.r >= 30 ? 8 : 6
+                    const spinDir = jr() < 0.5 ? 1 : -1
+                    for (let i = 0; i < n; i++) {
+                        const rim = i % 3 !== 2
+                        const ang = rim
+                            ? (i % 2 === 0 ? 0 : Math.PI) + (jr() - 0.5) * 1.0
+                            : (jr() < 0.5 ? Math.PI / 2 : -Math.PI / 2) + (jr() - 0.5) * 0.6
+                        const sp = 1.5 + jr() * 1.4
+                        debris.push({
+                            x: f.x, y: f.y,
+                            vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+                            ang: jr() * Math.PI, spin: spinDir * (0.2 + jr() * 0.22),
+                            len: 5 + jr() * 5, life: 1,
+                        })
+                    }
+                } else {
+                    // The rock starburst: radial, count and length scale with
+                    // the rock (r = size * 1.5 → 60 / 30 / 15). Large = long
+                    // slow strokes, small = short fast confetti.
+                    const tier = f.r >= 45 ? 2 : f.r >= 22 ? 1 : 0
+                    const n = [4, 6, 9][tier]
+                    for (let i = 0; i < n; i++) {
+                        const ang = (i / n) * Math.PI * 2 + jr() * 0.6
+                        const spd = [2.3, 1.8, 1.3][tier] + jr() * 1.4
+                        debris.push({
+                            x: f.x, y: f.y,
+                            vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+                            ang: jr() * Math.PI, spin: (jr() - 0.5) * 0.38,
+                            len: [3 + jr() * 3, 5 + jr() * 5, 8 + jr() * 8][tier],
+                            life: 1,
+                        })
+                    }
+                }
+            }
             if (ev.shot) audioController.playSweep(900 - ev.pitch * 250, 260, 0.09, 'sawtooth', 0.1)
             if (ev.smashed) { audioController.playNoise(0.1, 0.1); shake = Math.max(shake, 2.2) }
             if (ev.died) {
                 audioController.playNoise(0.4, 0.4)
-                // e″ (#6189) — the hull breaks: line fragments fly off the death
-                // point and the whole field takes the hit, the cabinet's answer
-                // to a ship that used to simply vanish.
+                // e″ (#6189) — the whole field takes the hit, the cabinet's
+                // answer to a ship that used to simply vanish. #12425 — the
+                // hull breakup itself is the shrapnel loop's ship pattern: the
+                // death flash carries kind 'ship', so the two-ring fragments
+                // fly from the shrapnel loop, not from here.
                 shake = Math.max(shake, 8.5)
-                const jr = debrisRng(gs.tickN)
-                for (let i = 0; i < 8; i++) {
-                    const ang = (i / 8) * Math.PI * 2 + jr() * 0.5
-                    const sp = 1.2 + jr() * 1.6
-                    debris.push({
-                        x: gs.ship.x, y: gs.ship.y,
-                        vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
-                        ang: jr() * Math.PI, spin: (jr() - 0.5) * 0.3,
-                        len: 5 + jr() * 6, life: 1,
-                    })
-                }
             }
             if (ev.wave) audioController.playSweep(300, 900, 0.5, 'sine')
             if (ev.saucerSpawn) audioController.playSweep(180, 640, 0.45, 'square', 0.06)
@@ -586,9 +644,10 @@ const AsteroidsGame = () => {
             }
             ctx.globalAlpha = 1
 
-            // Death debris (e″ #6189) — hull line fragments on the same beam
-            // burn as everything else on the field: wide faint overplot, then
-            // the bright core. They ride the shake wrap with the world.
+            // Death shrapnel (#6189 e″, #12425) — every explosion's line
+            // fragments on the same beam burn as everything else on the field:
+            // wide faint overplot, then the bright core. They ride the shake
+            // wrap with the world.
             for (const d of debris) {
                 ctx.save()
                 ctx.translate(d.x, d.y)

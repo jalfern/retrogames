@@ -1202,6 +1202,24 @@ console.log('bounty digits + who-is-flying tell (#3730): the bounty pays visibly
         'the digits actually draw')
 }
 
+// #12425 — vector shrapnel: every explosion throws spinning line fragments;
+// four reads by what died, the ship's two-ring breakup the signature.
+console.log('vector shrapnel: the four death reads')
+{
+    const srcIndex = readFileSync('src/games/Asteroids/index.jsx', 'utf8')
+    const srcSim = readFileSync('src/games/Asteroids/sim.js', 'utf8')
+    ok(/kind: 'ship'/.test(srcSim),
+        'the ship death flash is tagged so the shell can tell the breakup from a rock bloom')
+    ok(/for \(const f of ev\.flash\) \{\s*\n\s*if \(f\.kind === 'ship'\)[\s\S]{0,900}?ring < 2/.test(srcIndex),
+        "the ship breakup is two rings of hull fragments — the machine's signature death read")
+    ok(/f\.r >= 45 \? 2 : f\.r >= 22 \? 1 : 0/.test(srcIndex) && /\[4, 6, 9\]\[tier\]/.test(srcIndex),
+        'rock shrapnel scales with the rock: small confetti, large starburst')
+    ok(/f\.kind === 'saucer'[\s\S]{0,1400}?spin: spinDir \*/.test(srcIndex),
+        "the saucer rim burst spins the disc's way, not at random")
+    ok(/for \(const d of debris\) \{\s*\n\s*ctx\.save\(\)[\s\S]{0,400}?lineTo\(d\.len \/ 2, 0\)/.test(srcIndex),
+        'the fragments draw as spinning line segments — shrapnel, not a puff')
+}
+
 // ------------------------------------------------------------------ mutants ----
 if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
     console.log('mutants (each MUST die)')
@@ -1415,6 +1433,27 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['#12366 the field pays the bounty visibly (the crash pops the digits)', I,
             `                if (ev.saucerKilled) {`,
             `                if (true) {`],
+        // #12425 vector-shrapnel mutants — the four death reads must stay.
+        ['#12425 the ship flash loses its tag (breakup indistinguishable from a rock bloom)', S,
+            `r: SHIP_SIZE * 2, kind: 'ship' })`,
+            `r: SHIP_SIZE * 2 })`],
+        ['#12425 the shrapnel never flies (loop deleted)', I,
+            `            for (const f of ev.flash) {
+                if (f.kind === 'ship') {`,
+            `            if (false) {
+                if (f.kind === 'ship') {`],
+        ['#12425 the ship breakup collapses to one ring (the signature lost)', I,
+            `for (let ring = 0; ring < 2; ring++) {`,
+            `for (let ring = 0; ring < 1; ring++) {`],
+        ['#12425 rock shrapnel stops scaling (one burst for every rock)', I,
+            `const n = [4, 6, 9][tier]`,
+            `const n = [6, 6, 6][tier]`],
+        ['#12425 the saucer rim spins at random (the disc read lost)', I,
+            `spin: spinDir * (0.2 + jr() * 0.22),`,
+            `spin: (jr() - 0.5) * 0.38,`],
+        ['#12425 the fragments draw as dots (the shrapnel renderer puffed)', I,
+            `ctx.lineTo(d.len / 2, 0)`,
+            `ctx.arc(0, 0, 1, 0, Math.PI * 2)`],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

@@ -347,10 +347,39 @@ AHEAD to the fold — the gun meets it on the first tick and the rock dies by
 fire — while the phantom fold reads 560 px BEHIND and never fires. Fail-once
 proved: planting the mutant's `span*4` thresholds turns both seam legs red.
 
+## #12425 — vector shrapnel
+
+The scout round (#12331) read deaths as dot puffs: 2 px warm squares and a ring
+bloom, where the cabinet threw **vector shrapnel** — short line fragments flung
+outward and spinning, four distinct patterns in ROM (one re-used by Battlezone).
+The ship's own breakup was the machine's signature death read; ours read as a
+puff.
+
+Every explosion now throws spinning line fragments, four reads by what died (the
+#6189 hull-debris system grew from hull-only to every death):
+
+- **the ship** — the signature breakup: an inner ring of five fast short shards
+  and an outer ring of seven slow long hull strokes, counter-phased.
+- **the large rock** — a nine-stroke starburst, long and slow.
+- **the small rock** — four short fast confetti strokes (medium: six).
+- **the saucer** — the rim burst: the disc comes apart along its plane, most
+  fragments riding the rim line, every one spinning the disc's way.
+
+The fragments draw on the field's own beam language (wide faint overplot, then
+the bright core) and ride the shake wrap. The sim's 2 px dot puffs stay as
+embers *under* the vectors — the shrapnel is the read, the dots are the dust.
+No sim field, dice or seed moves: the shrapnel's jitter rides the draw-side lcg
+keyed off the run seed + death tick (the #6189 debris law), and the only sim
+change is the ship death flash carrying `kind: 'ship'` so the shell can tell the
+signature breakup from a rock bloom. The four reads are pinned in
+asteroidscheck (§vector shrapnel) with fail-once mutants — tag deleted, loop
+deleted, one ring, tier collapse, random spin, dots-instead-of-lines — each
+must die.
+
 ## Verify
 ```
-npm run asteroidscheck            # determinism + 1979 law + wiring + driver sweep + seat/saucer/hyper/look/panic/learning/kiting/ram rules (169 gates)
-npm run asteroidscheck -- --mutant  # 42 mutants (8 core/wiring + 7 b26 driver + 6 saucer/heartbeat + 5 hyperspace + 3 look polish + 2 panic reserve + 2 learning curve + 4 kiting/bounty + 3 saucer-tell + 2 wave law), all must die — recounted from the MUTANTS array (#12350; #12331 had recounted it at 40)
+npm run asteroidscheck            # determinism + 1979 law + wiring + driver sweep + seat/saucer/hyper/look/panic/learning/kiting/ram/shrapnel rules (190 gates)
+npm run asteroidscheck -- --mutant  # 55 mutants — recounted from the MUTANTS array (#12425; the #12350 breakdown below is stale at 42) — all must die. The 6 newest guard the shrapnel reads: tag deleted, loop deleted, one ring, tier collapse, random spin, dots-instead-of-lines
 ASTEROID_SWEEP=fast npm run asteroidscheck  # 12-seed × 60 s sweep (what the mutant children run)
 npm run watchcheck -- --only asteroids      # live seat: seat/blips/takeover/re-seat
 npm run lint:asteroids
@@ -394,11 +423,12 @@ npm run lint:asteroids
   field clears an alarm for free, a crowded field is cover), the rock is
   untouched, and the bounty stays the gun's. See "#12366 — the shared-field
   law" above.
-- **OPEN (#12331 scout):** deaths are dot puffs — 2 px warm squares plus a ring
+- **CLOSED by #12425:** deaths were dot puffs — 2 px warm squares plus a ring
   bloom. The cabinet's explosions were VECTOR SHRAPNEL: short line fragments
   flung outward and spinning (four distinct patterns in ROM, one re-used by
-  Battlezone). The ship's own breakup was the machine's signature death read;
-  ours reads as a puff.
+  Battlezone). The ship's own breakup was the machine's signature death read.
+  Restored — every explosion throws spinning line fragments, four reads by what
+  died; see "#12425 — vector shrapnel" above.
 - **OPEN (#12331 scout):** the GAME OVER card draws over the live, still-drifting
   rock field with no backing — played live, "HIGH SCORE 1470" sat half-hidden
   behind rock outlines. The terminal three lines need to read on any field.

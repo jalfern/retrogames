@@ -208,7 +208,7 @@ function fire(gs, ev) {
 
 function killShip(gs, ev) {
     spawnParticles(gs, gs.ship.x, gs.ship.y, 14)
-    ev.flash.push({ x: gs.ship.x, y: gs.ship.y, r: SHIP_SIZE * 2 }) // #2001 — the death blooms
+    ev.flash.push({ x: gs.ship.x, y: gs.ship.y, r: SHIP_SIZE * 2, kind: 'ship' }) // #2001 — the death blooms; #12425 — the kind tags the signature breakup so the shell's shrapnel loop does not double-burst it
     gs.lives--
     ev.died = true
     if (gs.lives <= 0) {
