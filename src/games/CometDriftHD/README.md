@@ -307,6 +307,24 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **CLOSED (#12337, forge slot a 2026-12-29 — scout round 29's own find
+   and fix): the STALLED band outlives the stall.** Player legs (desktop 1280x720 on
+   real keys, phone 390x844 on trusted CDP touch, zero pageerrors on every
+   leg) caught the "STALL — BACKS OFF" lesson band blinking while the speedo
+   read 84-164 km/h on course. The sim arms `stuckHintT = 240` on the
+   off-road stall (#8751) and only the sand rescue (#11164) or the 240-tick
+   decay ever cleared it, so a kart that escaped at speed kept being told to
+   back off for the whole window. Fixed in `CometDrift/sim.js`: the escape
+   clears the clock the way the rescue does (`!offroad || v > stuckVOut`),
+   while a throttle lift or a spin off-road keeps the band — still stuck,
+   still the right advice. Proof: the escape block in
+   `scripts/cometdrifthdcheck.mjs` (fires at ~90 ticks, lift keeps the band,
+   on-road at v 6 clears it). The rest of the round found 0: the translucent
+   minimap is the shipped 0.62-alpha panel with legible dots, the WATCH seat
+   tracked its rival clean across the corner capture and both mode legs'
+   watch runs (desktop COMET CUP to the standings break, phone end table at
+   portrait scale), and the phone stick-until-touch is the shared
+   VirtualControls shell pad (round 28, item 5, stays settled).
 - **CHASED AND RULED OUT (slot b 2026-12-27 — scout round 28, SCOUT #11937):
    fresh player legs, found 0.** Played as a player: desktop 1280x720 on real
    keys (attract dwell, key start, the skip-countdown test hatch, an on-course

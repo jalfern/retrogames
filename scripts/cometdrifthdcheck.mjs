@@ -2100,6 +2100,36 @@ console.log('the off-road stall lesson (#8751, Node half):')
     ok(g.rescueCd > 0, `#11164: the cooldown arms (${g.rescueCd} > 0) — a second stall cannot chain-rescue`)
 }
 {
+    // scout round 29 (#12337, slot a): the band leaves when the kart leaves
+    // the stall state. A player leg caught the "BACKS OFF" lesson blinking at
+    // 164 km/h ON the road — the 240-tick window ignored the sim's own exit
+    // condition (#11164 hysteresis). The rescue law already clears the clock
+    // ("its job is done"); the escape clears it the same way. A throttle lift
+    // or a spin off-road keeps the band: still stuck, still the right advice.
+    const g = makeGame(7)
+    g.phase = 'race'; g.count = 0
+    for (let i = 1; i < g.karts.length; i++) g.karts[i].finished = true
+    const P = g.karts[0]
+    const p = TRACK.pts[40]
+    const lat = TRACK.ROAD_R + (wallLatAt(40, 1) - TRACK.ROAD_R) * 0.6 // inside the sand band
+    const pinAt = (v, onRoad) => {
+        const l = onRoad ? 0 : lat
+        P.x = p.x + Math.cos(p.a + Math.PI / 2) * l
+        P.y = p.y + Math.sin(p.a + Math.PI / 2) * l
+        P.a = p.a; P.idx = 40; P.hint = 40; P.v = v
+    }
+    let fired = -1
+    for (let i = 0; i < 200 && fired < 0; i++) {
+        pinAt(0, false); step(g, { u: true }); g.events.splice(0)
+        if (g.stuckHint === 1) fired = i
+    }
+    ok(fired >= 85 && fired <= 100, `the lesson still fires at ~90 ticks of off-road hold (tick ${fired})`)
+    for (let i = 0; i < 10; i++) { pinAt(0, false); step(g, { u: false }); g.events.splice(0) }
+    ok(g.stuckHintT > 0, `a throttle lift off-road keeps the band (clock ${g.stuckHintT}) — still stuck, still the right advice`)
+    for (let i = 0; i < 5; i++) { pinAt(6, true); step(g, { u: true }); g.events.splice(0) }
+    ok(g.stuckHintT === 0, `the escape clears the band like the rescue does (clock ${g.stuckHintT}) — no "BACKS OFF" at speed`)
+}
+{
     // source pins: the law, the countdown, and HD's band draw + blip + probe
     const vsrc = readFileSync(SIM, 'utf8')
     ok(vsrc.includes('const stallIn = k.isPlayer && k.offroad && thr > 0 && k.spinT === 0 && k.v < CFG.stuckVIn'), '#8751/#11164: the stall law reads the sim state (offroad, speed, throttle) with the crawl hysteresis')
