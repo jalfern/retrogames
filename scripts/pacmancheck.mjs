@@ -13,7 +13,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { MAP, COLS, ROWS, CORNER_PX, makePacman, stepPlayer, tileOpen, validMoves, bfsDir, safeMove, stepGhost, cloneMap, scaredSkin, SCARED_FLASH_AT, SCARED_BLINK, POWER_TICKS, makeFruitTracker, stepFruit, FRUIT_TICKS, FRUIT_AT, FRUIT_POS, FRUIT_BLINK, SPEED_STAGES, speedStage, watchHorizon, pacSpeedForScore, ghostSlowsAt, FRUIT_TABLE, fruitForRound, energizerTicks, TUNNEL_ROW, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, RUMBLE_PULSE, makeSiren, stepSiren, sirenMode, sirenEaten, sirenPulseEvery, sirenFreq, TOTAL_PELLETS, frighten, makeGhostChain, ghostChainEat, ghostChainReset, GHOST_CHAIN, WAVE_TABLE, makeWaveTimer, stepWave, resetWave, waveMode, SCATTER_CORNERS, GHOST_EAT_TONES, ghostEatTone, DARE_EVERY, DARE_TICKS, makeAttractDriver, resetAttractDriver, attractStep, EXTRA_LIFE_SCORE, EXTRA_LIFE_TONES, makeExtraLife, stepExtraLife, resetExtraLife, makeAlternate, alternateJoin, resetAlternate, alternateDeath, ALTERNATE_LIVES, ELROY_ROUND1_DOTS, ELROY_FLOOR_DOTS, ELROY_FACTOR, elroyThreshold, elroyActive, chaseTarget, CLYDE_NERVE_TILES } from '../src/games/Pacman/move.js'
+import { MAP, COLS, ROWS, CORNER_PX, makePacman, stepPlayer, tileOpen, validMoves, bfsDir, safeMove, stepGhost, cloneMap, scaredSkin, SCARED_FLASH_AT, SCARED_BLINK, POWER_TICKS, makeFruitTracker, stepFruit, FRUIT_TICKS, FRUIT_AT, FRUIT_POS, FRUIT_BLINK, SPEED_STAGES, speedStage, watchHorizon, pacSpeedForScore, ghostSlowsAt, FRUIT_TABLE, fruitForRound, energizerTicks, TUNNEL_ROW, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, RUMBLE_PULSE, makeSiren, stepSiren, sirenMode, sirenEaten, sirenPulseEvery, sirenFreq, TOTAL_PELLETS, frighten, makeGhostChain, ghostChainEat, ghostChainReset, GHOST_CHAIN, WAVE_TABLE, makeWaveTimer, stepWave, resetWave, waveMode, SCATTER_CORNERS, GHOST_EAT_TONES, ghostEatTone, DARE_EVERY, DARE_TICKS, makeAttractDriver, resetAttractDriver, attractStep, EXTRA_LIFE_SCORE, EXTRA_LIFE_TONES, makeExtraLife, stepExtraLife, resetExtraLife, makeAlternate, alternateJoin, resetAlternate, alternateDeath, ALTERNATE_LIVES, ELROY_ROUND1_DOTS, ELROY_FLOOR_DOTS, ELROY_FACTOR, elroyThreshold, elroyActive, chaseTarget, CLYDE_NERVE_TILES, PEN_DOT_GATES, PEN_STALL_TICKS } from '../src/games/Pacman/move.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -631,6 +631,95 @@ console.log('chase laws: the four hunt targets (#12380 scout round 2)')
         'game over holds then returns to attract — the random self-restart dead end is gone')
     ok(/HIGH SCORE: \$\{topScore\}/.test(src) && /HIGH SCORE \$\{topScore\}/.test(src) && /NEW RECORD!/.test(src),
         'the HUD, the attract card and the terminal screens all carry the chase')
+}
+
+// --------------------------------------------- the pen's dot gates (#12396) ----
+// The cabinet's level-1 law: the house's first three are released by dots
+// eaten (Pinky 0, Inky 30, Clyde 60), with a stall budget behind each gate —
+// the budgets reuse the pre-#12396 per-ghost house timers, so total silence
+// paces exactly as the old absolute clock did. Eaten-ghost re-entry stays
+// ungated. Pure: the gate law draws no dice, the seed stream is intact.
+console.log("pen gates: dots eaten release the house, the stall budget behind (#12396)")
+{
+    ok(PEN_DOT_GATES.pinky === 0 && PEN_DOT_GATES.inky === 30 && PEN_DOT_GATES.clyde === 60,
+        'the published level-1 gates: Pinky 0, Inky 30, Clyde 60', JSON.stringify(PEN_DOT_GATES))
+    ok(PEN_STALL_TICKS.pinky === 120 && PEN_STALL_TICKS.inky === 360 && PEN_STALL_TICKS.clyde === 600,
+        "the stall budgets reuse the repo's per-ghost house timers", JSON.stringify(PEN_STALL_TICKS))
+    const mkPen = (type, x) => ({
+        id: 2, x, y: 14, color: '#fff', path: [], progress: 0, speed: 0.075,
+        state: 'pen', type, penTimer: 9999, penGate: true, nextDir: null
+    })
+    const gsOf = (dots) => ({ map: cloneMap(), pacman: { ...makePacman(), x: 1, y: 4 }, ghosts: [], dotsEaten: dots })
+    let draws = 0
+    const quietRand = () => { draws++; return 0.5 }
+
+    // the gate law: Pinky's gate is 0 — the house opens with the round; Inky
+    // holds at zero dots and leaves at 30; Clyde holds at 30 and leaves at 60
+    draws = 0
+    const gPinky = mkPen('pinky', 13)
+    const gInky = mkPen('inky', 12)
+    const gClyde = mkPen('clyde', 15)
+    const gs0 = gsOf(0)
+    stepGhost(gPinky, gs0, quietRand, {})
+    ok(gPinky.state === 'exiting' && gPinky.penGate === false, "Pinky's gate is 0 — released on the round's first tick", gPinky.state)
+    stepGhost(gInky, gs0, quietRand, {})
+    ok(gInky.state === 'pen', 'Inky stays home at zero dots (an absolute clock would have been ticking)', gInky.state)
+    gs0.dotsEaten = 30
+    stepGhost(gInky, gs0, quietRand, {})
+    ok(gInky.state === 'exiting' && gInky.penGate === false, '30 dots eaten releases Inky — the gate, not the timer', gInky.state)
+    stepGhost(gClyde, gs0, quietRand, {})
+    ok(gClyde.state === 'pen', 'Clyde stays home at 30 dots — his gate is 60', gClyde.state)
+    gs0.dotsEaten = 60
+    stepGhost(gClyde, gs0, quietRand, {})
+    ok(gClyde.state === 'exiting', '60 dots eaten releases Clyde', gClyde.state)
+    ok(draws === 0, 'the gate law draws no dice — the seed stream is intact', `${draws}`)
+
+    // the stall backstop: a passive player still empties the house — total
+    // silence releases Inky on exactly the old 360-tick pacing
+    const gSilent = mkPen('inky', 12)
+    const gsSilent = gsOf(0)
+    let silentAt = -1
+    for (let t = 1; t <= 400 && gSilent.state === 'pen'; t++) {
+        stepGhost(gSilent, gsSilent, quietRand, {})
+        if (gSilent.state !== 'pen') silentAt = t
+    }
+    ok(silentAt === 360, 'total silence releases Inky on its 360-tick stall budget — the old absolute pacing', `${silentAt}`)
+
+    // the stall timer is a BACKSTOP, not an absolute clock: eating restarts it
+    const gNibble = mkPen('inky', 12)
+    const gsNibble = gsOf(0)
+    for (let t = 0; t < 300; t++) stepGhost(gNibble, gsNibble, quietRand, {})
+    gsNibble.dotsEaten = 5 // the player eats one dot
+    stepGhost(gNibble, gsNibble, quietRand, {})
+    ok(gNibble.state === 'pen' && gNibble.penStall === 0, 'a dot eaten mid-stall restarts the budget (gate not met — stays home)', `stall=${gNibble.penStall}`)
+    for (let t = 0; t < 300; t++) stepGhost(gNibble, gsNibble, quietRand, {})
+    ok(gNibble.state === 'pen', 'the budget restarted — 300+300 mixed ticks do NOT release (an absolute clock would have)', gNibble.state)
+
+    // eaten-ghost re-entry is NOT gated — the cabinet regenerates eyes on the
+    // fixed timer (the pre-#12396 path, byte-identical)
+    const gEyes = { id: 1, x: 13, y: 14, color: '#ff0000', path: [], progress: 0, speed: 0.08, state: 'pen', type: 'clyde', penTimer: 5, nextDir: null }
+    const gsNone = gsOf(0) // zero dots — a gated Clyde would hold forever
+    for (let t = 0; t < 5; t++) stepGhost(gEyes, gsNone, quietRand, {})
+    ok(gEyes.state !== 'pen', 're-entered eyes leave on the fixed timer, ungated', gEyes.state)
+
+    // the fallback: a hand-built gs without dotsEaten reads zero dots — the
+    // gates hold and the stall budgets still empty the house, so seed-pinned
+    // replays keep their pacing (the gs.ghosts precedent of #12380)
+    const gBare = mkPen('clyde', 15)
+    const gsBare = { map: cloneMap(), pacman: { ...makePacman() }, ghosts: [] }
+    let bareAt = -1
+    for (let t = 1; t <= 650 && gBare.state === 'pen'; t++) {
+        stepGhost(gBare, gsBare, quietRand, {})
+        if (gBare.state !== 'pen') bareAt = t
+    }
+    ok(bareAt === 600, "no dotsEaten on gs reads as zero — Clyde's 600-tick budget still empties the house", `${bareAt}`)
+
+    // wiring: the component feeds the counter every tick, and BOTH the factory
+    // and the respawn arm the gates (the gs.ghosts precedent of #12380)
+    const pxc = readFileSync('src/games/Pacman/index.jsx', 'utf8')
+    ok(/gs\.dotsEaten = fruitTr\.pellets/.test(pxc), 'the component feeds gs.dotsEaten from fruitTr.pellets (#12396)')
+    ok((pxc.match(/penGate: true/g) || []).length === 3, "the factory arms the house's three gates")
+    ok((pxc.match(/penGate = true/g) || []).length === 3, 'the respawn re-arms the three gates')
 }
 
 // ------------------------------------------------------- watch (#3679) ----
@@ -1423,6 +1512,16 @@ if (process.argv.includes('--mutate')) {
         ['clyde never loses nerve (#12380)', F,
             `const far = Math.hypot(g.x - pacman.x, g.y - pacman.y) > CLYDE_NERVE_TILES`,
             `const far = true`],
+        // #12396 — the pen's dot gates
+        ['the pen gates never open on dots (#12396)', F,
+            `released = dots >= gate || g.penStall >= (PEN_STALL_TICKS[g.type] || 0)`,
+            `released = g.penStall >= (PEN_STALL_TICKS[g.type] || 0)`],
+        ['the stall budget never restarts on a dot (#12396)', F,
+            `if (dots > (g.penSawDots || 0)) g.penStall = 0`,
+            `if (false) g.penStall = 0`],
+        ['the stall backstop is gone (#12396)', F,
+            `released = dots >= gate || g.penStall >= (PEN_STALL_TICKS[g.type] || 0)`,
+            `released = dots >= gate`],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
