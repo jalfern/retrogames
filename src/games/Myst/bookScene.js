@@ -134,7 +134,12 @@ function pageTexture () {
   // coast with a hand-inked echo line, soundings hatched seaward of every
   // other anchor, contour-ring hills with a wash under them, a stippled
   // lagoon shore, a compass rose and a scale bar.
-  const INK = '#6b4a2a'
+  // #12140 round 2: the chart's ink has to survive the render, not just the
+  // code. At play scale the old sepia (alpha 0.35-0.6, 1-1.5 px) washed out
+  // under the dusk light and the page read as a doodle again — the exact
+  // failure #12326 fixed on paper. Darker ink, heavier strokes, and a stipple
+  // big enough to see: the voice of a measured coast, audible.
+  const INK = '#4b3016'
   const smooth = (pts) => {
     // closed smooth polyline: quadratic through anchor midpoints
     const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
@@ -162,17 +167,19 @@ function pageTexture () {
   smooth(shore)
   g.stroke()
   g.save()
-  g.translate(2, 2.5)
-  g.strokeStyle = 'rgba(107,74,42,0.35)'
-  g.lineWidth = 1.5
+  // #12140 round 2: a 2 px offset sat under the 3 px shore once the page was
+  // mip-filtered to play scale — the echo only reads if it clears the line
+  g.translate(3.5, 4)
+  g.strokeStyle = 'rgba(75,48,22,0.6)'
+  g.lineWidth = 2
   g.beginPath()
   smooth(shore)
   g.stroke()
   g.restore()
   // soundings: short seaward ticks off every other anchor (the chart's voice
   // that the line is a measured coast, not a shape)
-  g.strokeStyle = 'rgba(107,74,42,0.5)'
-  g.lineWidth = 1.5
+  g.strokeStyle = 'rgba(75,48,22,0.75)'
+  g.lineWidth = 2
   for (let i = 0; i < shore.length; i += 2) {
     const [px, py] = shore[i]
     const dx = px - cx
@@ -189,14 +196,14 @@ function pageTexture () {
   // on the page, the way a charted island carries its high ground
   const hill = (hx, hy, r, rings) => {
     const wash = g.createRadialGradient(hx, hy, 0, hx, hy, r * 1.5)
-    wash.addColorStop(0, 'rgba(107,74,42,0.10)')
-    wash.addColorStop(1, 'rgba(107,74,42,0)')
+    wash.addColorStop(0, 'rgba(75,48,22,0.16)')
+    wash.addColorStop(1, 'rgba(75,48,22,0)')
     g.fillStyle = wash
     g.fillRect(hx - r * 1.5, hy - r * 1.5, r * 3, r * 3)
-    g.strokeStyle = 'rgba(107,74,42,0.55)'
+    g.strokeStyle = 'rgba(75,48,22,0.8)'
     for (let k = 0; k < rings; k += 1) {
       const rr = r * (1 - k * 0.26)
-      g.lineWidth = k === 0 ? 1.5 : 1
+      g.lineWidth = k === 0 ? 2 : 1.5
       g.beginPath()
       const pts = []
       for (let s = 0; s < 8; s += 1) {
@@ -221,11 +228,17 @@ function pageTexture () {
   g.beginPath()
   smooth(lagoon)
   g.stroke()
-  g.fillStyle = 'rgba(107,74,42,0.45)'
+  // stipple: two dots per shore anchor, offset outward — a visible stippled
+  // shore, not sub-pixel dust the mip filter eats
+  g.fillStyle = 'rgba(75,48,22,0.65)'
   for (let i = 0; i < lagoon.length; i += 1) {
     const [lx, ly] = lagoon[i]
+    const [nx0, ny0] = lagoon[(i + 1) % lagoon.length]
     g.beginPath()
-    g.arc(lx + 3, ly + 4, 1.4, 0, Math.PI * 2)
+    g.arc(lx + 3, ly + 4, 2.2, 0, Math.PI * 2)
+    g.fill()
+    g.beginPath()
+    g.arc((lx + nx0) / 2 + 2, (ly + ny0) / 2 + 5, 1.6, 0, Math.PI * 2)
     g.fill()
   }
   // compass rose: eight spokes, the long four heavier, a tick for north
@@ -268,7 +281,7 @@ function pageTexture () {
   g.fillStyle = INK
   g.fillRect(120, 120, 272, 5)
   g.fillRect(150, 150, 212, 3)
-  g.fillStyle = 'rgba(107,74,42,0.6)'
+  g.fillStyle = 'rgba(75,48,22,0.75)'
   for (let i = 0; i < 6; i += 1) {
     const w = 200 - i * 18
     g.fillRect((512 - w) / 2, 560 + i * 20, w, 3)
