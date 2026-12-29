@@ -32748,10 +32748,13 @@ const WORDS62 = {
         `join=${nT4(artMutT4, 'swapStreetProps(trafficSwaps)')} pushes=${nT4(artMutT4, 'trafficSwaps.push')} dy=${nT4(artMutT4, 'dy: -0.3')} dropLaw=${nT4(artMutT4, 'if (dy) clone.position.y = dy')} simClean=${!/carPose|outCarPose|OUT_LANES|CARS/.test(simRawT4)}`)
 
     // the runtime row — the fleet the swap registers answers its own law: the
-    // ring wears six, every pose rides at the y 0.32 the −0.30 dy drops onto
-    // the band's 0.02 plane (the arithmetic the wire row's anchor promises,
-    // four clocks deep per car), and the outer shuttles keep the same y — the
-    // whole fleet wears bodies at the road's own height
+    // ring wears its fleet (six cars at slice 4, grown by design since —
+    // #12274 added the seventh; the count is a FLOOR, never a pin, so the row
+    // cannot stale when a car is added), every pose rides at the y 0.32 the
+    // −0.30 dy drops onto the band's 0.02 plane (the arithmetic the wire row's
+    // anchor promises, four clocks deep per car — the clock count DERIVED from
+    // CARS.length), and the outer shuttles keep the same y — the whole fleet
+    // wears bodies at the road's own height
     const ctxT4 = new Proxy({}, {
         get: (t, p) => (p in t ? t[p] : (..._a) => ({ addColorStop() {} })),
         set: (t, p, v) => { t[p] = v; return true },
@@ -32775,10 +32778,10 @@ const WORDS62 = {
         outT4++
         if (Math.abs(AMBT4.outCarPose(j, 44.5).y + DY_T4 - BAND_T4) < 1e-9) outSeatedT4++
     }
-    ok('#10512 slice 4 runtime — the fleet the swap registers answers its own law: the ring wears six cars, every pose rides at the y 0.32 the −0.30 dy drops onto the band\'s 0.02 plane (0.32 − 0.30 = 0.02 — the wheels seated, four clocks deep per car), and the outer shuttles keep the same y — the whole fleet wears bodies at the road\'s own height',
-        AMBT4.CARS.length === 6
+    ok('#10512 slice 4 runtime — the fleet the swap registers answers its own law: the ring wears its fleet (six cars at slice 4, grown by design since — #12274 added the seventh; the count is a floor, never a pin), every pose rides at the y 0.32 the −0.30 dy drops onto the band\'s 0.02 plane (0.32 − 0.30 = 0.02 — the wheels seated, four clocks deep per car, the clock count derived from CARS.length so the row cannot stale when a car is added), and the outer shuttles keep the same y — the whole fleet wears bodies at the road\'s own height',
+        AMBT4.CARS.length >= 6
         && seatedT4 === clocksT4
-        && clocksT4 === 24
+        && clocksT4 === AMBT4.CARS.length * 4
         && outT4 >= 6
         && outSeatedT4 === outT4,
         `fleet=${AMBT4.CARS.length} seated=${seatedT4}/${clocksT4} outer=${outT4} outerSeated=${outSeatedT4}`)
