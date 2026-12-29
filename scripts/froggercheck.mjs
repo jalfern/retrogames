@@ -119,6 +119,28 @@ console.log('seed pin: the seeded traffic replays')
         !/Math\.random\(\) \* gs\.houses\.length/.test(simSrc), 'b25: the lifted world still draws every die from the seeded stream')
 }
 
+// ------------------------------------------ the phone pad says the game's verbs (#12436) ----
+// Scout round 2: on a phone the pad IS the control surface, and this board is
+// a near-black night. The A face dispatched Space — every verb in this game is
+// a hop — but the registry pad declared no aLabel, so faceLayout defaulted the
+// label to FIRE (the #11970/#11974/#12060 family): the one button a phone
+// player sees advertised an attack in a game with no attack. And the floating
+// stick's zone draws nothing at rest, invisible on this palette until a thumb
+// lands (#11129/#11301 family) — the shell now floors it with stickWell.
+console.log('the phone pad says the game\'s own verbs and shows its stick')
+{
+    const reg = readFileSync('src/config/games.js', 'utf8')
+    const i = reg.indexOf("path: '/frogger'")
+    const entry = reg.slice(i, reg.indexOf('path:', i + 10))
+    ok(entry.includes("aLabel: 'HOP'"),
+        'FACE-VERB: the /frogger registry pad declares aLabel HOP — the A face says the game\'s own verb, not faceLayout\'s FIRE default (#12436)')
+    ok(!/label:\s*'FIRE'/.test(entry),
+        'FACE-VERB: no FIRE face rides the /frogger pad — fire lives nowhere in this game (#12436)')
+    const shell = readFileSync('src/games/Frogger/index.jsx', 'utf8')
+    ok(/<VirtualControls[^>]*stickWell/.test(shell),
+        'STICK-WELL: the shell floors the invisible stick zone on the night board (#12436, #11129/#11301 family)')
+}
+
 // ------------------------------------------ off-board death is distinct (#1508) ----
 // ART.md feel: going OFF the board must not read as a water splash. deathStyle()
 // is the pure decision the renderer + audio branch on, so this is provable in

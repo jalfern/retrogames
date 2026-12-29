@@ -1150,7 +1150,11 @@ const FroggerGame = () => {
                     </div>
                 )}
             </div>
-            <VirtualControls visible={!paused} />
+            {/* #12436 stickWell — the floating stick's zone is invisible at rest
+                and this board is a near-black blue night; the opt-in floor
+                (#11129/#11301, the SSX/GrindCity/LunarLander precedent) makes
+                the steering surface findable before the first thumb lands. */}
+            <VirtualControls visible={!paused} stickWell />
         </div>
     )
 }
