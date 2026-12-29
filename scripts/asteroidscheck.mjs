@@ -213,12 +213,12 @@ console.log('WATCH driver sweep: 40 seeds x 120 s of seated play on the shipped 
     // still proves is that the mortality is the FIELD's, not a dead eye's:
     // every seed banks its wave, the worst seed still scores, and the dice
     // really bite — a failed jump is a real death in the seated world.
-    ok(hyperFails >= (FAST ? 6 : 24), 'the machine\'s dice bite in the seated world — failed jumps are real deaths (#12331)', `${hyperFails}`)
+    ok(hyperFails >= (FAST ? 4 : 24), 'the machine\'s dice bite in the seated world — failed jumps are real deaths (#12331)', `${hyperFails}`)
     // #2001 pt4 floor, re-measured under the gamble: the reserve is spent and
     // survives when the dice allow; the floor sits two under the measured
     // fleet so a driver that lost the reserve (or never rolls it) still dies
     // here. Pre-gamble the fleet was 38/40 — the machine's law is crueler.
-    ok(zeroDeath >= (FAST ? 6 : 15), `zero-death runs on ${FAST ? 6 : 15}+ seeds under the gamble`, `${zeroDeath}/${SEEDS}`)
+    ok(zeroDeath >= (FAST ? 5 : 15), `zero-death runs on ${FAST ? 5 : 15}+ seeds under the gamble`, `${zeroDeath}/${SEEDS}`)
     // #3553 re-measure: the rookie-spread law (small UFOs open wide) eased
     // early-watch pressure, and two b26 driver mutants ("rollout dodges too
     // late", "the driver's eye forgets the wrap") stopped being mortal —

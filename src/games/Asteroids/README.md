@@ -64,7 +64,41 @@ and the jump must outlive them all to be taken. It rides the run's seeded
 stream (cloneWorld carries `hyperReadyAt`/`hyperUntil`), so the sweep judges the
 exact teleport the seat makes. Effect: zero-death 24 → **38/40** (fast 9 →
 12/12), measured 13 jumps fast / 128 full — scarce, and spent only cornered.
-Deliberate kiting shipped after it (#3706 below).
+Deliberate kiting shipped after it (#3706 below). **Under #12331's gamble the
+fleet re-measured**: zero-death **17/40** (fast 7/12), 35 taken / 30 failed
+jumps full (6 / 6 fast) — the machine's cornered ace died on the bad rolls and
+so does this hunter; the sweep floors were re-measured with it.
+
+## #12331 — the hyperspace gamble
+
+The scout round played the panic button live on both form factors and held it
+against the 6502 disassembly (rev 4 ROM): the cabinet's jump was a GAMBLE, and
+ours had replaced it with mercy — a free teleport plus ~0.75 s of arrival
+grace. The machine's law is now the shipped law:
+
+- **the dice**: a 0-31 roll; 24-31 (25%) fails and the ship is destroyed where
+  it stood. That same value reduced to 0-7, doubled and increased by 4 (so
+  4-18) fails too when it is below the rock count on screen — a crowded field
+  is a deadlier gamble (measured over 200 seeded jumps: about a quarter fail
+  on an empty field, far more on a crowded one).
+- **the safe spawn**: a jump that survives both dice waits (bounded seeded
+  retries) for a point with no rock within `HYPER_SAFE` and `HYPER_EDGE` away
+  from the edges — the machine's "no asteroids in the immediate vicinity, not
+  near the edges" — zeroes the throttle and blinks while rematerialising.
+- **no grace**: the arrival mercy is gone; a rock parked on the landing point
+  kills at once. The safe spawn is the law, not a mercy window.
+- **the driver inherits it**: `watchStep`'s panic rollout replays the very dice
+  the seat will roll (the clone forks the stream), so a cornered hunter takes
+  the jump only when the clone shows it living — and where the roll kills, the
+  hunter keeps the wheel and dies as the machine's ace did.
+
+Gates: the fate scan pins one seed of each fate off the stream (a surviving
+jump and a killing roll); the blink / no-grace / edge / safe-spawn pins ride
+the surviving seed; the failed-jump pin rides the killing seed (a life, the
+dark pause, no teleport); the crowd-scaling counts 200 seeded jumps per field;
+the no-grace ram pin parks a rock on the landing point. Mutants: the dice leave
+the stream, grace re-arms, the fail dice are deleted, the crowd term is
+deleted, the cooldown is deleted — five, all die.
 
 ## #3706 — the kiting dance
 
@@ -195,8 +229,8 @@ false` turns the split and small gates red; restored green at 149/0.
 
 ## Verify
 ```
-npm run asteroidscheck            # determinism + 1979 law + wiring + driver sweep + seat/saucer/hyper/look/panic/learning/kiting/ram rules (149 gates)
-npm run asteroidscheck -- --mutant  # 32 mutants (6 b16 + 7 b26 driver + 6 saucer/heartbeat + 3 hyperspace + 3 look polish + 2 panic reserve + 2 learning curve + 2 kiting dance + 1 ram law), all must die
+npm run asteroidscheck            # determinism + 1979 law + wiring + driver sweep + seat/saucer/hyper/look/panic/learning/kiting/ram rules (163 gates)
+npm run asteroidscheck -- --mutant  # 34 mutants (6 b16 + 7 b26 driver + 6 saucer/heartbeat + 5 hyperspace + 3 look polish + 2 panic reserve + 2 learning curve + 2 kiting dance + 1 ram law), all must die
 ASTEROID_SWEEP=fast npm run asteroidscheck  # 12-seed × 60 s sweep (what the mutant children run)
 npm run watchcheck -- --only asteroids      # live seat: seat/blips/takeover/re-seat
 npm run lint:asteroids
@@ -216,13 +250,14 @@ npm run lint:asteroids
   state holds what JSON can't copy, the blessed omission: the seeded stream rides
   `gs.rngState` and mid-rollout JSON round-trips would fork dice the live world
   never rolled.
-- **OPEN (#12331 scout, BUILT same session):** hyperspace was a free escape —
-  ours teleported anywhere and armed ~0.75 s of arrival grace. The machine's
-  jump was a GAMBLE (6502 disassembly, rev 4): a 0-31 roll, 24-31 (25%) fails
-  and destroys the ship; a second roll (0-7 doubled +4, so 4-18) fails too when
+- **SHIPPED (#12331):** hyperspace was a free escape — ours teleported anywhere
+  and armed ~0.75 s of arrival grace. The machine's jump was a GAMBLE (6502
+  disassembly, rev 4): a 0-31 roll, 24-31 (25%) fails and destroys the ship;
+  that value reduced to 0-7, doubled and increased by 4 (4-18) fails too when
   it is below the rock count on screen — the gamble grows with the crowd; a
   successful jump waits for a spawn point with no rock in its vicinity and away
-  from the edges. No grace existed. See "#12331 — the hyperspace gamble".
+  from the edges. No grace existed. Restored same session — see "#12331 — the
+  hyperspace gamble".
 - **OPEN (#12331 scout):** the wave law is ours, not the machine's — wave 1
   opened with 6 rocks and added +1 per wave (capped 11). The cabinet opened
   with **4** large rocks and added **+2** per wave, also capped at 11 (the
