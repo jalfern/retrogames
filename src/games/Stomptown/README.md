@@ -94,21 +94,28 @@ line; the planner brain is monster-agnostic and unchanged.
   already existed. The arc's rules are untouched: same vx/vy/gravity, same
   crush radii, same landing blast — the seven new stompcheck legs pin the spin
   and the trail.
-- **Nothing marks the grabbable car.** The grab is instant within 96 px and the
+- ~~**Nothing marks the grabbable car.** The grab is instant within 96 px and the
   only tell is the 6-particle burst after the press — invisible at
   phone-landscape scale, and portrait phones get the rotate gate anyway, so
   landscape is the phone surface. An in-range glow or ring is scout-round-2
-  work (#12096).
+  work (#12096).~~ #12411: shipped — **the in-range tell**: a thin pulsing
+  ground ring in the grab burst's blue (#9fd4ff) under the nearest car inside
+  the 96 px grip, plus a faint brighten on that car's outline. Both are drawn
+  from `grabbableCar()` — sim's one reach-rule source, which `grabCar` itself
+  takes — so the tell marks exactly the car HURL would take and hides in every
+  state the press would not grip (stun, climb, airborne, hauling, mid-revert,
+  ended). Look-only: the rule, the radii and the grab are untouched.
 
 ## Verify
 
 ```bash
-npm run stompcheck            # 141 Node checks: rules, the stomp + stand-off, cover, panic-flee, rescue locality,
+npm run stompcheck            # 151 Node checks: rules, the stomp + stand-off, cover, panic-flee, rescue locality,
                               # loot statistics, the sky fight (dive → strafe band → up-punch kill → climb),
                               # the roster rules (punch-count per monster, meal 24, frenzy walk/climb at the
                               # hp-40 boundary), the hurl's tumble (spin with the throw, trail beats),
+                              # the in-range tell (marked iff the press would grip, 96px strict),
                               # pilot tour win, determinism, attract-copy + ownership pins
-node scripts/stompcheck.mjs --mutate   # 38 mutants, all must die
+node scripts/stompcheck.mjs --mutate   # 39 mutants, all must die
 npm run dev -- --port 5173 --strictPort
 # → /retrogames/stomptown
 ```

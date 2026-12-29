@@ -395,14 +395,28 @@ function doPunch(gs) {
 // The 1986 signature move: the giant picks a car up and THROWS it. HURL grabs
 // the nearest traffic within reach; HURL or PUNCH again releases it on a flat
 // arc that crushes whatever it lands on. Ground-only grab, any-state release.
-function grabCar(gs) {
+//
+// grabbableCar() is the reach rule's one source of truth (#12411): grabCar()
+// takes exactly the car it returns, and the shell marks exactly that car with
+// the in-range tell — so the tell cannot drift from the rule it previews. The
+// state guards mirror the input path: a stunned giant's pad is zeroed, a
+// mid-revert one returns before input, a hauling one throws instead of grips,
+// and a climbing, airborne or ended giant never reaches the grab at all.
+export function grabbableCar(gs) {
     const p = gs.player
+    if (p.held || p.climb || !p.onGround || p.stunT > 0 || p.reverting || gs.end) return null
     let best = null, bd = 1e9
     for (const c of gs.cars) {
         if (c.dead) continue
         const d = Math.abs(c.x - p.x)
         if (d < GRAB_R && d < bd) { best = c; bd = d }
     }
+    return best
+}
+
+function grabCar(gs) {
+    const p = gs.player
+    const best = grabbableCar(gs)
     if (!best) return false
     gs.cars.splice(gs.cars.indexOf(best), 1)
     p.held = best
