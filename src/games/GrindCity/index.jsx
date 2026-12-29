@@ -33,6 +33,7 @@ import { applySkyEnvironment, SKY_ENV_INTENSITY, applyLookGrade, lookKeyForStage
 import { buildChainMarkers } from './art.js'   // #10530 item 4: the chain markers — its own line so the art import's pinned braces stand (the #6045 shape)
 import { SLOTS, SHOP_KEY, SHOP_KEY_V2, SHOP_KEY_V1, SOCKS_PRICE, WALLET_CAP, freshShop, loadShop, packShop, bankGems, capLoss, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { RIDERS, RIDER_KEY, isRider, loadRider, packRider, applyRider, defaultRider } from './riders.js'   // #7970 — the rider-select half: a stance on the rig, never a new body
+import { riderLook } from './riders.js'   // #12293 — the persona's four hues tint the select rows (a second line on purpose: the #7970 pin holds the roster import byte-identical)
 import { stanceRead } from './riders.js'   // #11921 — the shelf's trade read: the stance against YOUR rig (its own line so the #7970 import pin keeps its exact braces — the #6045 shape)
 import { stanceTell } from './riders.js'   // #11932 — the run's own stance tell: the same read the shelf speaks, plus the channel paying NOW (its own line, the #6045 shape)
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
@@ -7403,6 +7404,13 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                         <div className="grid grid-cols-1 gap-1.5 md:grid-cols-2 md:gap-x-3">
                             {RIDERS.map((r) => {
                                 const on = riderV === r.id
+                                // #12293 — the row wears the rider's face: a small
+                                // code-drawn glyph in the persona's own four hues
+                                // (skin / shirt / sleeve / pants), the same kit the
+                                // park rig wears (#12293's paint watch reads
+                                // RIDER_LOOK — read = commit, the row cannot lie).
+                                const look = riderLook(r.id)
+                                const hex = (n) => `#${n.toString(16).padStart(6, '0')}`
                                 // #11921 — the trade reads against YOUR rig at the moment of
                                 // choice: barefoot GEAR FIRST (the stance pays nothing yet —
                                 // #3941 slice 20's floor, read never granted), geared the
@@ -7438,9 +7446,19 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                                     : r.sig?.plantKeep ? ' · PLANTS KEEP MORE SPEED' : ''
                                 return (
                                     <div key={r.id} data-rider={r.id} className={`gc-press flex items-center justify-between gap-3 rounded border px-3 py-1.5 ${on ? 'border-[#ffd35e]/70 bg-[#ffd35e]/10' : 'border-white/15 bg-black/40'}`}>
-                                        <div className="min-w-0">
-                                            <div className={`truncate text-xs font-black italic tracking-[0.16em] ${on ? 'text-[#ffd35e]' : 'text-white'}`}>{r.name}</div>
-                                            <div className="text-[9px] tracking-[0.14em] text-white/40">{r.tag.toUpperCase()} · {trade}{sig}</div>
+                                        <div className="flex min-w-0 items-center gap-2">
+                                            <svg width="16" height="20" viewBox="0 0 16 20" aria-hidden="true" className="shrink-0" data-q="rider-chip">
+                                                <circle cx="8" cy="3.6" r="3.2" fill={hex(look.skin)} />
+                                                <rect x="2.2" y="7.6" width="2.4" height="5.6" rx="1.2" fill={hex(look.sleeve)} />
+                                                <rect x="11.4" y="7.6" width="2.4" height="5.6" rx="1.2" fill={hex(look.sleeve)} />
+                                                <rect x="4.8" y="7.2" width="6.4" height="6.4" rx="1.8" fill={hex(look.shirt)} />
+                                                <rect x="5.2" y="13.4" width="2.6" height="5.6" rx="1.2" fill={hex(look.pants)} />
+                                                <rect x="8.2" y="13.4" width="2.6" height="5.6" rx="1.2" fill={hex(look.pants)} />
+                                            </svg>
+                                            <div className="min-w-0">
+                                                <div className={`truncate text-xs font-black italic tracking-[0.16em] ${on ? 'text-[#ffd35e]' : 'text-white'}`}>{r.name}</div>
+                                                <div className="text-[9px] tracking-[0.14em] text-white/40">{r.tag.toUpperCase()} · {trade}{sig}</div>
+                                            </div>
                                         </div>
                                         <span role="button" tabIndex={0} onPointerDown={(e) => { e.stopPropagation(); hud.shopFn.current.rider(r.id) }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); hud.shopFn.current.rider(r.id) } }} className={`shrink-0 rounded border px-2 py-1 text-[10px] font-black italic tracking-[0.14em] ${on ? 'border-[#ffd35e] text-[#ffd35e]' : 'border-[#7dffb0]/60 text-[#7dffb0]'}`}>{on ? 'RIDING' : 'RIDE'}</span>
                                     </div>

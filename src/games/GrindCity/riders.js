@@ -107,6 +107,35 @@ export const RIDERS = [
 export const RIDER_IDS = RIDERS.map((r) => r.id)
 export const defaultRider = 'local'
 
+// #12293 — THE RIDER'S FACE ON THE TILL. The roster differentiated by feel and
+// the park showed none of it: every persona rode one look (the hunt's read —
+// the till lists nine personas, the park knows one). This is the look's FIRST
+// HALF: four ORIGINAL hues per persona (shirt / sleeve / pants / skin),
+// code-generated, worn by the rider-select rows as a small drawn glyph — the
+// kit the park rig is meant to wear. The in-park channels are the NEXT slice
+// (the hunt's stone 3): the hues live here first so the row and the rig can
+// never drift. DATA ONLY: the stance math never reads it — applyRider,
+// stanceRead and stanceTell stay byte-identical, and a rig without the paint
+// rides its atlas colors.
+// The hues are the persona's voice in color: the Bomber wears safety orange
+// over black, the Flowrider teal, the Keeper deep green — each kit distinct at
+// chase distance, none borrowed from any other game's characters (docs/ART.md).
+export const RIDER_LOOK = {
+    local: { shirt: 0x8a8f98, sleeve: 0x565b64, pants: 0x3e424b, skin: 0xe8b48c },
+    bomber: { shirt: 0xff7a29, sleeve: 0x23262e, pants: 0x2b2e36, skin: 0xd99a6c },
+    flow: { shirt: 0x29c8b4, sleeve: 0x0f6e63, pants: 0x14343c, skin: 0xe8b48c },
+    grinder: { shirt: 0x7ba23f, sleeve: 0x3f5a1e, pants: 0x33402a, skin: 0xc98d5f },
+    pivot: { shirt: 0x9a6cff, sleeve: 0x4a2f86, pants: 0x261c3e, skin: 0xe8b48c },
+    linker: { shirt: 0xffc23d, sleeve: 0x8a5a12, pants: 0x3a2c14, skin: 0xd99a6c },
+    buffer: { shirt: 0xe0483a, sleeve: 0x5a1a14, pants: 0x2a2e36, skin: 0xe8b48c },
+    keeper: { shirt: 0x2e8b57, sleeve: 0x14422a, pants: 0x1e2a22, skin: 0xc98d5f },
+    planter: { shirt: 0xd9704a, sleeve: 0x7a3a22, pants: 0x34281e, skin: 0xe8b48c },
+}
+
+/** The persona's look by id — junk and the unknown ride THE LOCAL's kit, the
+ *  same trust bar as riderOf. */
+export const riderLook = (id) => RIDER_LOOK[id] || RIDER_LOOK[defaultRider]
+
 /** Is this a rider on the roster? */
 export const isRider = (id) => RIDER_IDS.includes(id)
 
