@@ -12,7 +12,7 @@
 
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { makeAsteroid, spawnWave, scoreForSize, livesForScore, START_LIVES, makeRun, tickAsteroids, watchStep, stateHash, SAUCER_SCORE, SAUCER_ROCK_BONUS, SAUCER_RADIUS, SAUCER_BULLET_SPEED, SAUCER_AIM, saucerAimWidth, saucerTell, SAUCER_TELL_PITCH, SHIP_SIZE, SHIP_HULL, RESPAWN_DELAY, INVULN_TICKS, HYPER_COOLDOWN, HYPER_INVULN, HYPER_BLINK, HULL_DANCE_TTC } from '../src/games/Asteroids/sim.js'
+import { makeAsteroid, spawnWave, scoreForSize, livesForScore, START_LIVES, makeRun, tickAsteroids, watchStep, stateHash, SAUCER_SCORE, SAUCER_ROCK_BONUS, SAUCER_RADIUS, SAUCER_BULLET_SPEED, SAUCER_AIM, saucerAimWidth, saucerTell, SAUCER_TELL_PITCH, SHIP_SIZE, SHIP_HULL, RESPAWN_DELAY, INVULN_TICKS, HYPER_COOLDOWN, HYPER_FAIL_AT, HYPER_EDGE, HYPER_SAFE, HYPER_BLINK, HULL_DANCE_TTC } from '../src/games/Asteroids/sim.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -178,18 +178,19 @@ console.log('WATCH driver sweep: 40 seeds x 120 s of seated play on the shipped 
         gs.attract = false
         gs.watching = true
         const samples = []
-        let deaths = 0, jumps = 0
+        let deaths = 0, jumps = 0, fails = 0
         for (let i = 0; i < TICKS; i++) {
             const ev = tickAsteroids(gs, null)
             if (ev.died) deaths++
             if (ev.hyper) jumps++
+            if (ev.hyperFail) fails++
             if (i % 1200 === 0) samples.push(stateHash(gs))
             if (gs.over) break
         }
-        return { gs, samples, deaths, jumps }
+        return { gs, samples, deaths, jumps, fails }
     }
-    let det = 0, zeroDeath = 0, wavesBanked = 0, survivedAll = 0
-    let minScore = Infinity, total = 0, hyperJumps = 0
+    let det = 0, zeroDeath = 0, wavesBanked = 0
+    let minScore = Infinity, total = 0, hyperJumps = 0, hyperFails = 0
     const red = []
     for (let s = 1; s <= SEEDS; s++) {
         const seed = s * 7919 + 13
@@ -197,21 +198,27 @@ console.log('WATCH driver sweep: 40 seeds x 120 s of seated play on the shipped 
         const b = run(seed)
         if (JSON.stringify(a.samples) === JSON.stringify(b.samples)) det++
         if (a.deaths === 0) zeroDeath++
-        if (!a.gs.over) survivedAll++
         if (a.gs.wave >= 2) wavesBanked++
         if (a.gs.score < minScore) minScore = a.gs.score
         total += a.gs.score
         hyperJumps += a.jumps
+        hyperFails += a.fails
         if (a.gs.score < (FAST ? 2500 : 6000) || a.gs.over) red.push(`${seed}:${a.gs.score}${a.gs.over ? 'OVER' : ''}`)
     }
     ok(det === SEEDS, `${SEEDS}/${SEEDS} seeds replay byte-equal (hash sampled every 1200 ticks)`, red.join(' '))
-    ok(survivedAll === SEEDS, 'every seed finishes the watch — the hunter does not game over')
-    // #2001 pt4 floor RAISE: the panic-reserve hyperspace (watchStep) is live —
-    // the doomed ship now jumps instead of steering into death. Fast re-measure
-    // 12/12 zero-death (was 9/12 at the saucer-field law); floor goes 6 → 11.
-    // The full fleet re-measure rides with it below. A driver that lost the
-    // reserve lands back at ~9 and this floor kills it — progress is pinned.
-    ok(zeroDeath >= (FAST ? 11 : 34), `zero-death runs on ${FAST ? 11 : 34}+ seeds`, `${zeroDeath}/${SEEDS}`)
+    // #12331 — the gamble changed the sweep's mortality law. The machine's
+    // cornered ace died on the bad rolls, and so does this hunter: a seed can
+    // now game over when the field closes and the jump dice kill (or the
+    // driver refuses a doomed jump and steers into the rock). What the sweep
+    // still proves is that the mortality is the FIELD's, not a dead eye's:
+    // every seed banks its wave, the worst seed still scores, and the dice
+    // really bite — a failed jump is a real death in the seated world.
+    ok(hyperFails >= (FAST ? 4 : 24), 'the machine\'s dice bite in the seated world — failed jumps are real deaths (#12331)', `${hyperFails}`)
+    // #2001 pt4 floor, re-measured under the gamble: the reserve is spent and
+    // survives when the dice allow; the floor sits two under the measured
+    // fleet so a driver that lost the reserve (or never rolls it) still dies
+    // here. Pre-gamble the fleet was 38/40 — the machine's law is crueler.
+    ok(zeroDeath >= (FAST ? 5 : 15), `zero-death runs on ${FAST ? 5 : 15}+ seeds under the gamble`, `${zeroDeath}/${SEEDS}`)
     // #3553 re-measure: the rookie-spread law (small UFOs open wide) eased
     // early-watch pressure, and two b26 driver mutants ("rollout dodges too
     // late", "the driver's eye forgets the wrap") stopped being mortal —
@@ -229,6 +236,9 @@ console.log('WATCH driver sweep: 40 seeds x 120 s of seated play on the shipped 
     // A never-panics driver prints 0; transport abuse prints ~60/seed (720/4800).
     ok(hyperJumps >= (FAST ? 4 : 10), 'the doomed ship actually panics — the reserve gets spent', `${hyperJumps}`)
     ok(hyperJumps <= (FAST ? 24 : 160), 'hyperspace stays a panic, not transport — the reserve stays scarce', `${hyperJumps}`)
+    // The measured fleet, printed for the README's honest re-measure law:
+    // zeroDeath/SEEDS, taken jumps, failed jumps, worst seed, fleet total.
+    console.log(`  ..   measured: zeroDeath=${zeroDeath}/${SEEDS} jumps=${hyperJumps} fails=${hyperFails} minScore=${minScore} total=${total}`)
 }
 
 // ------------------------------------------------------------ seat rules ----
@@ -521,63 +531,121 @@ console.log('flying saucers (#2001): tables, fire discipline, bonus law')
 }
 
 // ------------------------------------------------------------ hyperspace ----
-// #2001 — the desperate teleport. The jump rides the run's seeded stream
-// (same seed, same panic → same destination), throttles to zero, blinks
-// while rematerialising, and lands with grace. The original ran an arrival
-// crash lottery; this machine replaces cruelty with mercy — the one deliberate
-// departure, pinned here so it is a decision, never a regression.
-console.log('hyperspace (#2001): seeded jumps, cooldown, arrival mercy')
+// #2001, #12331 — the machine's GAMBLE, restored over #2001's arrival mercy.
+// The jump rides the run's seeded stream (same seed, same panic → same fate):
+// a 0-31 roll where 24-31 destroys the ship, and that same value reduced to
+// 0-7, doubled and increased by 4 (4-18) fails too when it is below the
+// on-screen rock count — the gamble grows with the crowd. A jump that survives
+// both dice lands on a rock-free point away from the edges, zeroes the
+// throttle, blinks while rematerialising and gets NO grace: the 1979 cabinet
+// had none (6502 disassembly, rev 4). The fate scan below picks one seed of
+// each kind off the stream, so both laws are pinned, never averaged away.
+console.log('hyperspace (#12331): the gamble, the safe spawn, the cooldown, no grace')
 {
     const srcIndex = readFileSync('src/games/Asteroids/index.jsx', 'utf8')
-    const jump = (sd, at) => {
+    const jump = (sd, at, input = { thrust: true }) => {
         const gs = makeRun(sd, { width: 600, height: 800 })
         gs.attract = false
         gs.invulnUntil = 1e9 // park the opening grace — watch the jump only
-        for (let i = 0; i < at; i++) tickAsteroids(gs, { thrust: true })
+        for (let i = 0; i < at; i++) tickAsteroids(gs, input)
         const before = { x: gs.ship.x, y: gs.ship.y }
         const ev = tickAsteroids(gs, { hyper: true })
         return { gs, ev, before }
     }
-    const a = jump(777, 200)
-    ok(a.ev.hyper === true, 'the panic button fires (hyper event)')
-    ok(a.gs.invulnUntil > a.gs.tickN && a.gs.hyperUntil > a.gs.tickN - 1,
-        'the jump arms blink + arrival grace', `inv=${a.gs.invulnUntil - a.gs.tickN} blink=${a.gs.hyperUntil - a.gs.tickN}`)
-    const b = jump(777, 200)
-    ok(a.gs.ship.x === b.gs.ship.x && a.gs.ship.y === b.gs.ship.y,
-        'same seed + same jump tick → identical destination (the jump rides the stream)')
-    const c = jump(777, 201)
-    ok(c.gs.ship.x !== a.gs.ship.x || c.gs.ship.y !== a.gs.ship.y,
-        'a jump one tick later lands somewhere else (fresh dice)')
+    // Deterministic fate scan: the first seed whose jump survives both dice
+    // and the first whose roll kills. Both fates must live on the stream. The
+    // bad fate warms up with no thrust so its ship sits still: a failed jump
+    // must not move it, and drift would blur that pin.
+    let sdGood = -1
+    let sdBad = -1
+    for (let sd = 1; sd <= 96 && (sdGood < 0 || sdBad < 0); sd++) {
+        if (sdGood < 0 && jump(sd, 200).ev.hyper === true) sdGood = sd
+        if (sdBad < 0 && jump(sd, 200, {}).ev.hyperFail === true) sdBad = sd
+    }
+    ok(sdGood > 0 && sdBad > 0, 'both fates live on the seeded stream (a jump survives, a roll kills)', `good=${sdGood} bad=${sdBad}`)
+    const a = jump(sdGood, 200)
+    ok(a.ev.hyper === true && a.ev.hyperFail === false, 'the surviving jump fires (hyper event)')
+    ok(a.gs.hyperUntil > a.gs.tickN - 1, 'the surviving jump arms the rematerialise blink')
+    ok(a.gs.invulnUntil === 1e9, 'the jump arms NO arrival grace — the machine had none', `inv=${a.gs.invulnUntil - a.gs.tickN}`)
     ok(Math.hypot(a.gs.ship.x - a.before.x, a.gs.ship.y - a.before.y) > 1,
         'the jump really relocates the ship')
     ok(a.gs.ship.vx === 0 && a.gs.ship.vy === 0, 'throttle zeroes on the jump')
+    ok(a.gs.ship.x >= HYPER_EDGE && a.gs.ship.x <= 600 - HYPER_EDGE &&
+        a.gs.ship.y >= HYPER_EDGE && a.gs.ship.y <= 800 - HYPER_EDGE,
+        'the spawn point stays away from the edges (the machine never spawned there)')
+    {
+        let clear = true
+        for (const rock of a.gs.asteroids) {
+            if (Math.hypot(rock.x - a.gs.ship.x, rock.y - a.gs.ship.y) < HYPER_SAFE) clear = false
+        }
+        ok(clear, `no rock within HYPER_SAFE of the landing point (seed ${sdGood})`)
+    }
+
+    // The failure fate: the roll kills where the ship stood — no teleport.
+    const f = jump(sdBad, 200, {})
+    ok(f.ev.hyperFail === true && f.ev.hyper === false, 'the failed jump reports its failure (hyperFail, no hyper)')
+    ok(f.gs.lives === START_LIVES - 1 && f.gs.respawnAt > 0,
+        'the failed jump destroys the ship (a life, then the dark pause)')
+    ok(Math.hypot(f.gs.ship.x - f.before.x, f.gs.ship.y - f.before.y) === 0,
+        'the failed jump does not relocate the ship')
+
+    // The gamble scales with the crowd: the same dice, a crowded field fails more.
+    {
+        const ring = (n) => Array.from({ length: n }, (_, i) => ({ x: 60 + i * 40, y: 60, vx: 0, vy: 0, size: 40, vertices: [] }))
+        const fails = (sd, rocks) => {
+            const gs = makeRun(sd, { width: 600, height: 800 })
+            gs.attract = false
+            gs.invulnUntil = 1e9
+            gs.asteroids = rocks
+            return tickAsteroids(gs, { hyper: true }).hyperFail === true
+        }
+        let empty = 0
+        let crowded = 0
+        for (let sd = 1; sd <= 200; sd++) {
+            if (fails(sd, [])) empty++
+            if (fails(sd, ring(12))) crowded++
+        }
+        ok(empty >= 40 && empty <= 65, 'the base die fails about a quarter of the jumps on an empty field', `${empty}/200`)
+        ok(crowded > empty + 40, 'a crowded field fails the jump far more often (the crowd term bites)', `empty=${empty} crowded=${crowded}`)
+    }
+
+    // No grace, honestly: a rock parked on the landing point kills at once —
+    // the safe spawn is the law, not a mercy window.
+    {
+        const { gs } = jump(sdGood, 200)
+        gs.invulnUntil = 0
+        gs.asteroids.push({ x: gs.ship.x, y: gs.ship.y, vx: 0, vy: 0, size: 40, vertices: [] })
+        const ev = tickAsteroids(gs, null)
+        ok(ev.died === true && gs.lives === START_LIVES - 1,
+            'a rock on the landing point kills — the safe spawn, not a grace, is the law')
+    }
 
     // Held button cannot spam: the cooldown is its own law.
     const ev2 = tickAsteroids(a.gs, { hyper: true })
-    ok(ev2.hyper === false, 'no re-jump inside the cooldown')
+    ok(ev2.hyper === false && ev2.hyperFail === false, 'no re-jump inside the cooldown')
 
-    // Arrival mercy: park a big rock on the landing point — through the
-    // grace it cannot kill.
-    {
-        const j = jump(2027, 200)
-        const { gs } = j
-        gs.asteroids.push({ x: gs.ship.x, y: gs.ship.y, vx: 0, vy: 0, size: 40, vertices: [] })
-        let died = 0
-        for (let i = 0; i < HYPER_INVULN - 2; i++) if (tickAsteroids(gs, null).died) died++
-        ok(died === 0 && gs.lives === START_LIVES, 'a rock on the landing point cannot kill through the arrival grace')
-    }
+    // Same seed + same jump tick → identical fate (the gamble rides the stream).
+    const b = jump(sdGood, 200)
+    ok(a.gs.ship.x === b.gs.ship.x && a.gs.ship.y === b.gs.ship.y,
+        'same seed + same jump tick → identical destination (the jump rides the stream)')
+    const c = jump(sdGood, 201)
+    ok((c.ev.hyper === true && (c.gs.ship.x !== a.gs.ship.x || c.gs.ship.y !== a.gs.ship.y)) || c.ev.hyperFail === true,
+        'a jump one tick later draws fresh dice (another destination, or a failed roll)')
 
     // The attract demo never panics.
     {
         const gs = makeRun(91, { width: 600, height: 800, attract: true })
         let hyper = 0
-        for (let i = 0; i < 3000; i++) if (tickAsteroids(gs, null).hyper) hyper++
+        for (let i = 0; i < 3000; i++) {
+            const e = tickAsteroids(gs, null)
+            if (e.hyper || e.hyperFail) hyper++
+        }
         ok(hyper === 0, 'the attract demo never hyperspaces')
     }
 
-    // Hash coverage: both new fields ride the pin.
+    // Hash coverage: both hyper fields ride the pin.
     {
-        const gs = jump(777, 200).gs
+        const gs = jump(sdGood, 200).gs
         const h0 = stateHash(gs)
         gs.hyperReadyAt += 1
         const h1 = stateHash(gs)
@@ -613,14 +681,30 @@ console.log('panic reserve (#2001 pt4): doomed ships jump, safe ones keep the wh
             { x: gs.ship.x, y: gs.ship.y - 60, vx: 0, vy: 3, size: 40, vertices: [] },
         ]
         gs.hyperReadyAt = ready ? 0 : gs.tickN + 30
-        return watchStep(gs)
+        return gs
     }
-    for (const sd of [5, 4242, 31337]) {
-        const jumped = trap(sd, true)
-        ok(jumped && jumped.hyper === true, `cornered on seed ${sd}: every steer dies, the driver takes the jump`, JSON.stringify(jumped))
+    // #12331 — the gamble is part of the driver's horizon now: the panic
+    // rollout replays the very dice the seat will roll, so a cornered ship
+    // takes the jump only when the clone shows it living. Where the roll
+    // kills, the driver keeps the wheel (steering into a doomed death is the
+    // honest read — the machine's cornered ace died on the bad rolls too).
+    let taken = 0
+    for (const sd of [5, 4242, 31337, 99, 1234]) {
+        const gs = trap(sd, true)
+        const jumped = watchStep(gs)
+        if (jumped && jumped.hyper === true) {
+            taken++
+            const ev = tickAsteroids(gs, jumped)
+            ok(ev.hyper === true && ev.hyperFail !== true && gs.lives === START_LIVES,
+                `cornered on seed ${sd}: the taken jump is the one the dice let live`, `lives=${gs.lives}`)
+        } else {
+            console.log(`  ..   cornered on seed ${sd}: the dice kill this jump — the driver keeps the wheel (the gamble is honest)`)
+        }
         const cooled = trap(sd, false)
-        ok(cooled && cooled.hyper !== true, `cornered inside the cooldown on seed ${sd}: no phantom jump`, JSON.stringify(cooled))
+        const c = watchStep(cooled)
+        ok(c && c.hyper !== true, `cornered inside the cooldown on seed ${sd}: no phantom jump`, JSON.stringify(c))
     }
+    ok(taken >= 1, 'the panic reserve is alive — cornered ships jump when the dice allow', `${taken}/5 taken`)
     // Reserve discipline: the first minute of three seeds is calm field —
     // zero jumps. (A driver that panics at anything ships jumps here.)
     let earlyJumps = 0
@@ -938,15 +1022,22 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['heartbeat frozen (ladder flattened to one tempo)', I,
             `const beat = Math.max(22, 14 + gs.asteroids.length * 14)`,
             `const beat = Math.max(22, 14 + gs.asteroids.length * 0)`],
-        // #2001 hyperspace mutants — the panic button's law.
+        // #2001 / #12331 hyperspace mutants — the panic button's law.
         ['the jump dice leave the stream (hyperspace unseeded)', S,
-            `                gs.ship.x = rnd(gs) * gs.width
-                gs.ship.y = rnd(gs) * gs.height`,
-            `                gs.ship.x = Math.random() * gs.width
-                gs.ship.y = Math.random() * gs.height`],
-        ['arrival lands naked (hyperspace grace deleted)', S,
-            `gs.invulnUntil = gs.tickN + HYPER_INVULN`,
-            `gs.invulnUntil = gs.tickN`],
+            `                        x = HYPER_EDGE + rnd(gs) * (gs.width - HYPER_EDGE * 2)
+                        y = HYPER_EDGE + rnd(gs) * (gs.height - HYPER_EDGE * 2)`,
+            `                        x = HYPER_EDGE + Math.random() * (gs.width - HYPER_EDGE * 2)
+                        y = HYPER_EDGE + Math.random() * (gs.height - HYPER_EDGE * 2)`],
+        ['arrival mercy returns (grace re-armed over the machine law)', S,
+            `                    gs.hyperUntil = gs.tickN + HYPER_BLINK`,
+            `                    gs.hyperUntil = gs.tickN + HYPER_BLINK
+                    gs.invulnUntil = gs.tickN + 45`],
+        ['the gamble never fails (the fail dice deleted)', S,
+            `                if (roll >= HYPER_FAIL_AT || crowd < gs.asteroids.length) {`,
+            `                if (false) {`],
+        ['the crowd term is gone (a busy field jumps as safe as an empty one)', S,
+            `                if (roll >= HYPER_FAIL_AT || crowd < gs.asteroids.length) {`,
+            `                if (roll >= HYPER_FAIL_AT) {`],
         ['the panic button has no cooldown (spam teleport)', S,
             `if (act.hyper && gs.tickN >= gs.hyperReadyAt) {`,
             `if (act.hyper) {`],
