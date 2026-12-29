@@ -450,17 +450,38 @@ export function mazeCleared(map) {
 
 export function briefForRound(round) {
     // Every round earns the short — the arcade's story screen ran after every
-    // level, not just the first two (#12400). The round stays in the signature:
-    // the call site reads it, and a future panel cycle would key off it.
+    // level, not just the first two (#12400). The round keys the panel cycle
+    // (#12429): intermissionVariant(round) picks which short rides the clear.
     return round >= 1
+}
+
+// ---------------------------------------------------------------------------
+// #12429: the panel cycle. The arcade ran roughly ten different story screens
+// between levels so the run never repeated the same panel; ours keys THREE
+// panels off the round — ((round - 1) % 3): round 1 keeps the classic hop
+// (the first-run identity), then the stumble and the power reversal ride in
+// rotation. Every panel is a pure tick-scripted frame set — WORLD ticks only,
+// dice-free, so ?seed=N replays include the panel and pacmancheck can pin
+// every beat. intermissionFrame(t) with no variant IS the classic hop,
+// byte-identical — the identity floor the pre-#12429 pins read.
+// ---------------------------------------------------------------------------
+export function intermissionVariant(round) {
+    return ((round - 1) % 3 + 3) % 3
 }
 
 // Scene frame — pure, deterministic, u clamped to 0..1. All coords are
 // fractions of the draw box (the component maps them to the maze canvas).
-// Beats: chase (Blinky outruns and fades), leap (Pac arcs over the tumbling
-// ghost at hop=1), run (Pac ahead; Blinky up and chasing — an endless gag).
-export function intermissionFrame(t) {
+// Panel 0 beats: chase (Blinky outruns and fades), leap (Pac arcs over the
+// tumbling ghost at hop=1), run (Pac ahead; Blinky up and chasing — endless).
+// Panel 1 beats: sprint, stumble (Blinky trips flat early, Pac leaps over
+// him), limp (Blinky crawls after while Pac coasts off) — a night run.
+// Panel 2 beats: taunt (Pac strolls to mid-road), charge (Blinky charges him
+// blind), flee (Blinky eats the energizer in his path, turns blue and panics
+// right while Pac gives chase).
+export function intermissionFrame(t, variant = 0) {
     const u = Math.min(1, Math.max(0, t / BRIEF_TICKS))
+    if (variant === 1) return stumbleFrame(u, t)
+    if (variant === 2) return reversalFrame(u)
     let blinkyX
     if (u < 0.45) blinkyX = 0.18 + (u / 0.45) * 0.46
     else if (u < 0.68) blinkyX = 0.64
@@ -475,6 +496,48 @@ export function intermissionFrame(t) {
     const phase = u < 0.5 ? 'chase' : u < 0.68 ? 'leap' : 'run'
     const stars = blinkyTilt === 1 && Math.floor(t / 8) % 2 === 0 // tick-twinkle, no dice
     return { pacX, hop, blinkyX, blinkyTilt, stars, phase }
+}
+
+// Panel 1 — the stumble & limp. Pure: u and t only, no dice.
+function stumbleFrame(u, t) {
+    let blinkyX
+    let blinkyTilt = 0
+    if (u < 0.30) blinkyX = 0.18 + (u / 0.30) * 0.52 // sprint ahead
+    else if (u < 0.55) { blinkyX = 0.70; blinkyTilt = 1 } // trips, flat on his side
+    else if (u < 0.62) blinkyX = 0.70 + ((u - 0.55) / 0.07) * 0.08 // rights himself
+    else blinkyX = 0.78 + ((u - 0.62) / 0.38) * 0.10 // the limp crawl
+    let pacX
+    let hop = 0
+    if (u < 0.42) pacX = 0.04 + (u / 0.42) * 0.51
+    else if (u < 0.58) { // the leap over the stumbling ghost
+        const k = (u - 0.42) / 0.16
+        pacX = 0.55 + k * 0.25
+        hop = Math.sin(k * Math.PI)
+    } else pacX = 0.80 + ((u - 0.58) / 0.42) * 0.15 // coast off
+    const phase = u < 0.30 ? 'sprint' : u < 0.55 ? 'stumble' : 'limp'
+    const stars = blinkyTilt === 1 && Math.floor(t / 8) % 2 === 0 // tick-twinkle, no dice
+    return { pacX, hop, blinkyX, blinkyTilt, stars, phase, night: 1, ghostDir: 1 }
+}
+
+// Panel 2 — the power reversal. Pure: u only, no dice.
+function reversalFrame(u) {
+    const pellet = u < 0.50 ? 1 : 0 // the energizer waits until mid-short
+    const pelletPulse = 0.5 + 0.5 * Math.sin((u * BRIEF_TICKS) / 6) // pulsed off CLAMPED time — the tail clamp stays identical
+    let blinkyX
+    let scared = 0
+    if (u < 0.50) blinkyX = 0.95 - (u / 0.50) * 0.43 // charge left, blind
+    else { scared = 1; blinkyX = 0.52 + ((u - 0.50) / 0.50) * 0.46 } // panic right
+    let pacX
+    let hop = 0
+    if (u < 0.38) pacX = 0.06 + (u / 0.38) * 0.29 // the stroll to mid-road
+    else if (u < 0.54) { // the hop over the pellet — airborne as Blinky reaches it
+        const k = (u - 0.38) / 0.16
+        pacX = 0.35 + k * 0.27
+        hop = Math.sin(k * Math.PI)
+    } else pacX = 0.62 + ((u - 0.54) / 0.46) * 0.24 // give chase
+    const phase = u < 0.38 ? 'taunt' : u < 0.50 ? 'charge' : 'flee'
+    const ghostDir = u < 0.50 ? -1 : 1
+    return { pacX, hop, blinkyX, blinkyTilt: 0, stars: 0, phase, scared, pellet, pelletPulse, ghostDir }
 }
 
 
