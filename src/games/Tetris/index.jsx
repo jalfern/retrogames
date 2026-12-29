@@ -594,7 +594,18 @@ const TetrisGame = () => {
         const resize = () => {
             const r = wrap.getBoundingClientRect()
             if (!r.width || !r.height) return
-            const s = fitFill(W, H, r.width - 8, r.height - 60)
+            let s = fitFill(W, H, r.width - 8, r.height - 60)
+            // #12066 gap — crisp device pixels: fitFill's fractional scale (the
+            // #739 fill law) rounds the cart's 1px menu strokes unevenly — at
+            // 2.75x a 1px stroke lands on 2 or 3 device px and the 3x5 font's
+            // 1px gaps smear into ghosts. Snap down to the largest scale whose
+            // source pixel is a WHOLE number of device px (k/dpr), so every
+            // logical pixel lands on whole device pixels — the fitScale
+            // crispness law, applied to this single-canvas path. dpr 2-3 phones
+            // keep ~90-97% of the fill; a dpr-1 desktop takes the integer
+            // scale the machine itself would run at.
+            const dpr = window.devicePixelRatio || 1
+            s = Math.max(1, Math.floor(s * dpr + 1e-6) / dpr)
             canvas.style.width = `${W * s}px`
             canvas.style.height = `${H * s}px`
             // #12069 — placement, not scale (fitFill above stays the #739
