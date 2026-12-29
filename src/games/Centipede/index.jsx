@@ -991,11 +991,19 @@ const CentipedeGame = () => {
             // art(#10089): the halo first — the cap reads as a light source
             // planted in the dark garden, not a sticker on a void.
             ctx.drawImage(capGlow(c.cap), capX + Math.round(capW / 2) - GLOW_R, capY + 3 - GLOW_R)
-            // stem (cream, shaded on the right) — the venom never climbs the stem.
+            // stem (#12222 gap 2) — a toadstool stem, not a toothpick: one
+            // shade step where the cap's lip shadows it, a cream shaft shaded
+            // on the right, and a base that flares into the garden so the
+            // silhouette plants the cap instead of floating it. The venom
+            // never climbs the stem.
+            ctx.fillStyle = '#a68e5c'
+            ctx.fillRect(stemX, stemY + 1, 4, 1)
             ctx.fillStyle = '#ecdcac'
-            ctx.fillRect(stemX, stemY, 4, 4)
+            ctx.fillRect(stemX, stemY + 2, 4, 1)
+            ctx.fillRect(stemX - 1, stemY + 3, 6, 2)
             ctx.fillStyle = '#c8b17f'
-            ctx.fillRect(stemX + 3, stemY, 1, 4)
+            ctx.fillRect(stemX + 3, stemY + 2, 1, 1)
+            ctx.fillRect(stemX + 4, stemY + 3, 1, 2)
             // #3633 — the venom crawl: poisoned caps fill column-by-column
             // from the left tip (a drip trails the frontier), then settle in
             // a red that glints. Render-only — the hit law is untouched.
@@ -1007,11 +1015,15 @@ const CentipedeGame = () => {
                 dark: shimmer ? '#a3111a' : '#d4242a',
                 lite: shimmer ? '#ffb3b3' : '#ffffff',
             } : c
-            // cap underside shade + body + stepped dome
-            ctx.fillStyle = c.dark
-            ctx.fillRect(capX, capY + capH - 2, capW, 2)
+            // cap-lip overhang (#12222 gap 2): the brim reaches a pixel past
+            // the body on each side — a lit top row over a dark underside row
+            // — so the cap reads as a toadstool's lip, not a dome on a stick.
             ctx.fillStyle = c.cap
-            ctx.fillRect(capX, capY + 1, capW, capH - 2)
+            ctx.fillRect(capX - 1, capY + capH - 2, capW + 2, 1)
+            ctx.fillStyle = c.dark
+            ctx.fillRect(capX - 1, capY + capH - 1, capW + 2, 1)
+            ctx.fillStyle = c.cap
+            ctx.fillRect(capX, capY + 1, capW, capH - 3)
             ctx.fillRect(capX + 2, capY, capW - 4, 2)
             // top-left highlight
             ctx.fillStyle = c.lite
@@ -1025,10 +1037,12 @@ const CentipedeGame = () => {
             if (m.poison) {
                 if (crawl >= 1) {
                     // settled: whole cap in venom, with a bright glint sweeping the cap
-                    ctx.fillStyle = venom.dark
-                    ctx.fillRect(capX, capY + capH - 2, capW, 2)
                     ctx.fillStyle = venom.cap
-                    ctx.fillRect(capX, capY + 1, capW, capH - 2)
+                    ctx.fillRect(capX - 1, capY + capH - 2, capW + 2, 1)
+                    ctx.fillStyle = venom.dark
+                    ctx.fillRect(capX - 1, capY + capH - 1, capW + 2, 1)
+                    ctx.fillStyle = venom.cap
+                    ctx.fillRect(capX, capY + 1, capW, capH - 3)
                     ctx.fillRect(capX + 2, capY, capW - 4, 2)
                     ctx.fillStyle = venom.lite
                     ctx.fillRect(capX + 2, capY + 1, 2, 2)
@@ -1046,18 +1060,34 @@ const CentipedeGame = () => {
                     const through = frontier - fullCols // 0..1 how far into the boundary column
                     for (let col = 0; col < fullCols; col++) {
                         const colX = capX + col * 2
-                        ctx.fillStyle = venom.dark
-                        ctx.fillRect(colX, capY + capH - 2, 2, 2)
                         ctx.fillStyle = venom.cap
-                        ctx.fillRect(colX, capY + 1, 2, capH - 2)
+                        ctx.fillRect(colX, capY + 1, 2, capH - 3)
+                        ctx.fillRect(colX, capY + capH - 2, 2, 1) // lip top
+                        ctx.fillStyle = venom.dark
+                        ctx.fillRect(colX, capY + capH - 1, 2, 1) // lip underside
                         ctx.fillRect(colX + 2, capY, 2, 2) // dome inset keeps the step
                     }
+                    // the brim's overhang pixels ride the frontier: the left
+                    // one as soon as the first column turns, the right one once
+                    // the last column does
+                    if (fullCols >= 1) {
+                        ctx.fillStyle = venom.cap
+                        ctx.fillRect(capX - 1, capY + capH - 2, 1, 1)
+                        ctx.fillStyle = venom.dark
+                        ctx.fillRect(capX - 1, capY + capH - 1, 1, 1)
+                    }
+                    if (fullCols >= cols) {
+                        ctx.fillStyle = venom.cap
+                        ctx.fillRect(capX + capW, capY + capH - 2, 1, 1)
+                        ctx.fillStyle = venom.dark
+                        ctx.fillRect(capX + capW, capY + capH - 1, 1, 1)
+                    }
                     const bx = capX + boundary * 2
-                    const bodyH = Math.max(1, Math.round((capH - 2) * (0.4 + 0.6 * through)))
+                    const bodyH = Math.max(1, Math.round((capH - 3) * (0.4 + 0.6 * through)))
                     ctx.fillStyle = venom.cap
-                    ctx.fillRect(bx, capY + 2, 2, bodyH)
+                    ctx.fillRect(bx, capY + 1, 2, bodyH)
                     ctx.fillStyle = venom.dark
-                    ctx.fillRect(bx, capY + capH - 2, 2, 2)
+                    ctx.fillRect(bx, capY + capH - 2, 2, 2) // the frontier's brim reads dark
                     // the drip trailing the frontier — venom off the cap's edge
                     const drip = 1 + Math.round(through * 2)
                     ctx.fillRect(bx + 1, capY + capH, 1, drip)
