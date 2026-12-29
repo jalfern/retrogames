@@ -11,6 +11,7 @@
 // until rig.hero is set, art.js poses the boxes exactly as before.
 import * as THREE from 'three'
 import { GEAR } from './shop.js'   // #8592 — the deck group reads the ladder's shapes; the paint-watch couples them to the shop's paint at render time
+import { riderLook } from './riders.js'   // #12293 — the persona's four hues; the stance math never reads them
 
 // #4359 item 5 — two bodies from Mini Skate ride the park: the player keeps
 // the boy, the ghost (the park's own record, the rival on the mini-map) wears
@@ -944,6 +945,78 @@ export function syncBoardPaint(rig) {
     buildBoardShape(rig, row.shape, false)
 }
 
+// ── #12293 — persona paint: the park shows the persona ─────────────────────
+// The roster differentiates by feel (this file's header law) and the park
+// showed none of it: the till lists nine personas, the park knows one rider.
+// The look half rides the EXISTING rig — no new mesh, no new GLB (docs/MODELS.md
+// holds the line): the body-mesh is ONE skinned mesh, so its part split is read
+// off the skin weights at attach time — the dominant joint per vertex IS the
+// honest part (torso = shirt, leg bones = pants, arm bones = sleeves) — painted
+// as vertex colors on a cloned material. The clone drops the map: the atlas
+// cells under those buckets are flat color blocks, and vertex color × a
+// saturated map is mud. The head-mesh keeps its map (the face is baked into
+// it) and wears the persona's skin hue as a plain material tint — the same door
+// applyWear opens on m.pad. The ghost never wears a persona (#4359: its cyan
+// glass is the rival's read, not the player's), and Node never sees any of it:
+// the GLB does not load there (wornGripMat's own door — grindcheck's fake hero
+// has no personaPaint and syncPersonaPaint returns on the missing key).
+const PERSONA_BUCKET = { torso: 0, 'leg-left': 1, 'leg-right': 1, 'arm-left': 2, 'arm-right': 2 }
+
+function buildPersonaPaint(rig, gltf) {
+    let body = null
+    let head = null
+    gltf.scene.traverse((o) => {
+        if (!o.isSkinnedMesh) return
+        if (o.name === 'body-mesh') body = o
+        else if (o.name === 'head-mesh') head = o
+    })
+    if (!body || !head || !body.skeleton || !body.geometry.attributes.skinIndex) return
+    const names = body.skeleton.bones.map((b) => b.name)
+    const si = body.geometry.attributes.skinIndex
+    const sw = body.geometry.attributes.skinWeight
+    const bucket = new Uint8Array(si.count)
+    for (let i = 0; i < si.count; i++) {
+        let best = 0
+        let bw = -1
+        for (let k = 0; k < 4; k++) {
+            const w = sw.getComponent(i, k)
+            if (w > bw) { bw = w; best = si.getComponent(i, k) }
+        }
+        const b = PERSONA_BUCKET[names[best]]
+        bucket[i] = b === undefined ? 0 : b   // an unweighted vertex rides the shirt, never a hole
+    }
+    const bodyMat = body.material.clone()
+    bodyMat.map = null
+    bodyMat.vertexColors = true
+    bodyMat.needsUpdate = true
+    body.material = bodyMat
+    const headMat = head.material.clone()
+    head.material = headMat
+    const colors = new THREE.BufferAttribute(new Float32Array(si.count * 3), 3)
+    body.geometry.setAttribute('color', colors)
+    rig.personaPaint = { bucket, colors, bodyMat, headMat, hex: -1 }
+}
+
+/** #12293 — the paint watch, in the board's own pattern (#8592): one id compare
+ *  per frame, a repaint only when the persona actually swaps. The hues ride the
+ *  skin-weight buckets; the skin hue tints the head's own material. */
+export function syncPersonaPaint(rig, id) {
+    const pp = rig?.personaPaint
+    if (!pp) return
+    const look = riderLook(id)
+    const hex = (((look.shirt << 24) | (look.sleeve << 16) | (look.pants << 8) | look.skin) >>> 0)
+    if (pp.hex === hex) return
+    pp.hex = hex
+    const c = new THREE.Color()
+    for (let i = 0; i < pp.bucket.length; i++) {
+        const b = pp.bucket[i]
+        c.setHex(b === 1 ? look.pants : b === 2 ? look.sleeve : look.shirt)
+        pp.colors.setXYZ(i, c.r, c.g, c.b)
+    }
+    pp.colors.needsUpdate = true
+    pp.headMat.color.setHex(look.skin)
+}
+
 // ── gear that rides the bones ──────────────────────────────────────────────
 // Exported for grindcheck (#4359): the helmet skirt and the welded-shoe list
 // are provable on a fake hero — the GLB never loads in Node.
@@ -1083,6 +1156,17 @@ export function attachRider(rig, { ghost = false } = {}) {
         rig.helmG.visible = false
         rig.capTop.visible = false
         rig.brim.visible = false
+        // #12293 — the persona's four channels ride the same rig: buckets
+        // off the skin weights, built once, repainted by the frame's watch.
+        // THE ORDER IS THE FIX: this runs BEFORE the ink shells exist, because
+        // the shells are src.clone() — same names, same tree — and the paint
+        // traverse is last-wins. Painted after the shells (the first attempt)
+        // it swapped the SHELLS' ink materials instead of the real meshes':
+        // the probe read personaPaint true on the shell clones while the render
+        // kept the atlas kit (the read=commit violation #12293's first leg hit).
+        // Shells clone the geometry after the color attribute exists; their
+        // edgeInkMat is vertexColors:false, so the attribute rides harmless.
+        if (!ghost) buildPersonaPaint(rig, gltf)
         // #7715 item 1 slice 2 — the ink shells (see edgeInkMat above): one
         // BackSide hull per skinned body mesh, sharing the original's skeleton
         // so it deforms bone-for-bone. Collected before any add so the traverse

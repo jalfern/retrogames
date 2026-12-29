@@ -146,7 +146,7 @@ const census = (raw) => {
 const WHISPER_T = 1.4
 import { makeCamRig, camClearance, camPose, camPinch, camBank, FOV_PIN, FOV_RIDE, rideJuice, corridorHits, makeFadeState, FADE_MID } from './camrig.js'
 import { FADE_PROPS, SUN_POS } from './ambience.js' // #10454 L11 — the corridor's column table (drawn dims, one source); #10512 slice 2 — one sun, one source
-import { attachRider } from './rider.js'
+import { attachRider, syncPersonaPaint } from './rider.js'
 
 const FIXED_DT = 1000 / 60
 const DT = FIXED_DT / 1000
@@ -5312,6 +5312,12 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                 const tellVis = say != null && (screenRef.current === 'play' || screenRef.current === 'replay')
                 hud.stanceTell.current.style.opacity = tellVis ? '0.85' : '0'
             }
+            // #12293 — the persona paint rides the SAME frame mirror: the choice
+            // the tell speaks is the choice that tints the rig. One id compare
+            // per frame; the repaint fires only on an actual swap (rider.js's
+            // paint watch, the board's own pattern). The sim is read, never
+            // written; the ghost and the Node path never wear a persona.
+            syncPersonaPaint(rig, riderTellRef.current)
             // special meter tell (#3941 slice 4): the ONE chip, three honest voices —
             // segments show the charge itself, READY repeats the sim's own flag, and
             // the gold countdown is the exact clock the ×2 pays by (read = commit).
