@@ -650,6 +650,44 @@ export const SCATTER_CORNERS = {
     clyde: { x: 1, y: ROWS - 2 },
 }
 
+// #12380 scout round 2 — CLYDE'S NERVE. The cabinet's pokey one is a
+// push-and-pull, not a hunter: he paths at Pac while FAR and falls back to his
+// own scatter corner inside the radius (the Dossier's four personalities).
+// The radius is this repo's pinned spec, dice-free like the wave table.
+export const CLYDE_NERVE_TILES = 8
+
+// #12380 scout round 2 — THE FOUR HUNTS. The chase branch is four laws, not
+// one coin: blinky paths at Pac's tile; pinky at the tile four ahead of him;
+// INKY AMBUSHES by the vector rule — Blinky's tile mirrored through the tile
+// two ahead of Pac, the cut-across a veteran reads as his personality; CLYDE
+// has nerve only at range (chase beyond CLYDE_NERVE_TILES, his own corner
+// inside). Sourced: Wikipedia "Pac-Man" §Gameplay; the Dossier's personalities.
+// Pure and dice-free — the old inky/clyde coin draw leaves the seed stream.
+// gs.ghosts is component-set (the waveTr precedent of #5095): a hand-built gs
+// without it falls back to Pac's tile for inky, so replay traces stay pure.
+export function chaseTarget(g, gs) {
+    const { pacman } = gs
+    const px = Math.round(pacman.x), py = Math.round(pacman.y)
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+    if (g.type === 'pinky') {
+        return { x: clamp(px + pacman.dir.x * 4, 0, COLS - 1), y: clamp(py + pacman.dir.y * 4, 0, ROWS - 1) }
+    }
+    if (g.type === 'inky') {
+        const bl = gs.ghosts ? gs.ghosts.find((q) => q.type === 'blinky') : null
+        if (!bl) return { x: px, y: py } // no vector on the board: the shadow's own law
+        const bx = Math.round(bl.x)
+        const by = Math.round(bl.y)
+        const ax = clamp(px + pacman.dir.x * 2, 0, COLS - 1)
+        const ay = clamp(py + pacman.dir.y * 2, 0, ROWS - 1)
+        return { x: clamp(2 * ax - bx, 0, COLS - 1), y: clamp(2 * ay - by, 0, ROWS - 1) }
+    }
+    if (g.type === 'clyde') {
+        const far = Math.hypot(g.x - pacman.x, g.y - pacman.y) > CLYDE_NERVE_TILES
+        return far ? { x: px, y: py } : { x: SCATTER_CORNERS.clyde.x, y: SCATTER_CORNERS.clyde.y }
+    }
+    return { x: px, y: py } // blinky — the shadow, on Pac's tile
+}
+
 // ---------------------------------------------------------------------------
 // GHOST AI — #1473 seedpin batch 15. The whole ghost brain lives here as pure
 // functions: the map, pacman and the ghosts arrive through gs, every die roll
@@ -853,20 +891,12 @@ export function stepGhost(g, gs, rand, hooks = {}) {
             // touches them); with no waveTr on gs the chase behaviours below are
             // the whole law, byte-identical to the pre-#5095 brain.
             move = bfsDir(map, rx, ry, 'pos', SCATTER_CORNERS[g.type], pacPos)
-        } else if (g.type === 'blinky') {
-            move = bfsDir(map, rx, ry, 'pacman', null, pacPos)
-        } else if (g.type === 'pinky') {
-            const tx = Math.max(0, Math.min(COLS - 1, Math.round(pacman.x + pacman.dir.x * 4)))
-            const ty = Math.max(0, Math.min(ROWS - 1, Math.round(pacman.y + pacman.dir.y * 4)))
-            move = bfsDir(map, rx, ry, 'pos', { x: tx, y: ty }, pacPos)
-            if (!move) move = bfsDir(map, rx, ry, 'pacman', null, pacPos)
         } else {
-            if (rand() > 0.5) {
-                move = bfsDir(map, rx, ry, 'pacman', null, pacPos)
-            } else {
-                const moves = validMoves(map, rx, ry)
-                if (moves.length > 0) move = moves[Math.floor(rand() * moves.length)]
-            }
+            // #12380 scout round 2: the four hunts — one pure target law per
+            // personality (chaseTarget), no coin. The fallback keeps the old
+            // law for a target tile no path reaches.
+            move = bfsDir(map, rx, ry, 'pos', chaseTarget(g, gs), pacPos)
+            if (!move) move = bfsDir(map, rx, ry, 'pacman', null, pacPos)
         }
         if (move) g.nextDir = move
         else {

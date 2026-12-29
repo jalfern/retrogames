@@ -363,6 +363,10 @@ const PacmanGame = () => {
             // #5095: the wave clock advances ONCE per world tick (never per
             // ghost), so the scatter/chase phase is exact.
             stepWave(waveTr)
+            // #12380 scout round 2: inky's vector ambush reads Blinky's tile
+            // off gs — component-set like the waveTr, so hand-built replay
+            // traces stay pure (a gs without ghosts falls back to Pac's tile).
+            gs.ghosts = ghosts
             ghosts.forEach(g => {
                 stepGhost(g, gs, rand, {
                     eat: () => {
