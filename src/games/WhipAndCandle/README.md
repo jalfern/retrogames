@@ -394,6 +394,32 @@ not from its siblings:
   top above — reads as descent into a keep and ascent above it: the keep goes
   both ways.
 
+### The roost addendum — the Gate Hall's first wing (#12312, revises the page, reason: the keep's first foe from above)
+
+- **Charcoal over grey — the keep's only foe that comes from above.** Every
+  foe before this one walks the floor or rides a road; the bat HANGS. Its
+  body is charcoal (`#33333e`) under grey membrane (`#5a5a6c`, shadow
+  `#42424e`) — flesh and wing, never the heads' pale marble (the top's stone
+  law stays above), never curse-violet (the iron's law stays in the Vigil),
+  never flame amber. One red eye (`#d04848`) — the only red on the hall's
+  floor, and it reads at a distance: the coil is the tell.
+- **Perched, it is a hanging teardrop.** Ear tufts over folded wings, a
+  shoulder-and-head block, hanging feet — and it breathes on the torch sine
+  (`sin(tick*0.05)`), the same sway the hall's light carries. The stillness
+  IS the read: a perched bat does nothing until the lash cracks under it.
+- **In the air, the membrane flaps on its own clock** (`sin(t*0.5)` — one
+  wing up as the other folds): dive, hover and climb share the one wing
+  language, so the swoop reads as one creature at three speeds. The gather
+  is slow (52 ticks) — the wings beat over a coil that never moved; the
+  patience is the law's, made visible.
+- **The dead swoop tumbles** — listed by its own fall
+  (`rotate((GROUND_Y - y)*0.12)`), wings folded — and lands as a fading pile
+  of wing-dust (membrane shadow over body), the skeleton's crumble language
+  translated for wings.
+- **It must not look like** the cursed heads (pale marble architecture of
+  the top — the bat is charcoal flesh of the Gate Hall), nor a bird (no beak,
+  no hop — the hang, the fold and the flap are the bat's own three poses).
+
 ## Engine notes
 
 - **256×240**, drawn at the original's resolution with
@@ -403,7 +429,7 @@ not from its siblings:
 - **Pure sim** (`sim.js`): deterministic, no `Math.random`, fixed timestep
   (`FIXED_DT = 1000/60`). Every rule is audited by
   `scripts/whipcandlecheck.mjs` (`npm run whipcandlecheck`, Node-only), and
-  `--mutate` plants sixty-one sim mutants the audits must kill.
+  `--mutate` plants sixty-four sim mutants the audits must kill.
 - **The wall law is absolute** — the keeper is clamped to the hall's band
   (`WALL_L + 7` … `WALL_R − 7`) on every path that moves him: the walk, the
   air and the hurt stagger alike. A blow never carries him through stone or
@@ -450,6 +476,27 @@ not from its siblings:
   on his own floor and a **high arc** (`KNIGHT_ARC_HIGH`) at one above him —
   the gallery is not safe, it is only safer. Neither throws point-blank; the
   arc needs room, and that stance is what the autopilot's charge gate reads.
+- **The roost's law (#12312)** — the Gate Hall's bat is the keep's first foe
+  that comes from above, and the first that reads the lash: perched at
+  (`BAT_PERCH` 120, 88) over the open floor, it wakes ONLY on a release of
+  the lash under its own column (`BAT_TRIGGER_X` 16, cooldown spent) — a
+  walking keeper never wakes it, and a lash from outside the column reads
+  nothing. The **dive** (`BAT_DIVE_TICKS` 52) gathers down the wake column to
+  the lash's own band (`BAT_BAND_Y` = head height) on a slow k² ease — slow
+  enough that a slash released on the wake never lands on the body — and the
+  **bite counts only on a COMMITTED keeper** (idle, crouch, charge, whip,
+  throw): a keeper walking out of the column walks out clean, which is the
+  read the screech gives. The **hover** (`BAT_HOVER_TICKS` 24) is the cut-down
+  window — the body circles at the band, no contact, and the lash's band or
+  the dagger's low line fells it (one heart's worth of wing: +250, the kill,
+  a coin where it falls like any fall). The **climb** (`BAT_CLIMB_TICKS` 30)
+  carries it home; the cooldown (`BAT_COOLDOWN` 240) is the roost's rest. The
+  watch holds the swoop dead still and the glass halves it (the hall's own
+  laws — the swoop is in the hall). Death resets the roost on its own feet
+  (the cooldown cleans) and a kill stands. The proof autopilot never wakes
+  it — its fight column (x≈88) stands 32 px from the roost, outside the
+  trigger — so the 3850 ledger never moves; the witness is whipcandlecheck's
+  roost audit and two mutants (the wake never fires; the hover never holds).
 - **The Ashen Sovereign — the king's two forms, one law: the crown is the
   only weak point.** Steel on the robed body rings (clang, no toll); the
   crown pays
@@ -669,7 +716,7 @@ not from its siblings:
   Sovereign + 200 in two fallen coins), three lives left, the throne room
   untouched — the demo and
   the winnability proof are the same run, reproducible tick for tick.
-- **Sensitivity**: the check's mutant leg plants fifty-two sim bugs and
+- **Sensitivity**: the check's mutant leg plants sixty-four sim bugs and
   demands the audits fail — eight on the halls (the descent never swaps, a
   heart banks from any hall, the crumble never ends, lives are infinite, the
   candle never breaks, the dagger never spends hearts, the flip never spends
@@ -819,6 +866,33 @@ This is six rooms, not the keep. What Castlevania has that this slice does
   (the look page's own framing). The way back is a door. No plan enters — the
   3850/5600 ledgers never move (the clock room's and corridor's precedent,
   tripled). The witness is whipcandlecheck section 24.
+- **PARTIALLY closed by #12312** — the halls' one-foe law, and the swoop:
+  the original's halls swarm — bats hang from the ceiling and dive when the
+  lash cracks, zombies climb out of the walls, panthers bound across the
+  floor. This keep gave every hall exactly one foe, and nothing ever swooped.
+  Stage 1 ships the Gate Hall's roost: a bat hangs over the open floor at
+  (120, 88) and wakes ONLY on a lash released under its own column — it
+  gathers down the wake column to the lash's band over 52 slow ticks (the
+  bite counts only on a committed keeper; a walking keeper walks out clean),
+  hovers 24 ticks as the cut-down window (the lash or the dagger's low line
+  fells it: +250 and a coin where it falls), and climbs home on a 240-tick
+  cooldown. The watch holds it, the glass halves it; death wakes it on its
+  own feet and a kill stands. The proof autopilot never wakes it — its fight
+  column stands 32 px from the roost — so the 3850 ledger never moves. What
+  stays open: the other halls still carry one foe each, and the original's
+  swarm (zombies, panthers, the ceiling's full roost) has no counterpart
+  anywhere in the keep.
+- **Open — the keep's wounds never heal.** The original's halls drop food
+  from their fallen — meat and its kind restore the keeper's health. This
+  keep has no drop of the sort: hearts are ammo (the heart bullet above),
+  and blood resets only on death — the longest run is the most worn.
+- **Open — the flask's combo is not its own.** The original's sub-weapon
+  roster (dagger, cross, axe, holy water, stopwatch) is complete here, but
+  the keep's bank-everything law buries the water behind the steel: ↓+B
+  throws the axe first ("steel first, then flame" is the sim's own comment),
+  so a keeper carrying both cannot reach the flask until the axe is spent.
+  The original carries one sub-weapon at a time and never faces the choice;
+  a free combo for the water (or a carry-one law) is the open question.
 
-Every gap above is a deliberate slice boundary, not an oversight; the issue
-thread (#7415) tracks them for later slices.
+Every gap above is a deliberate slice boundary or a scout's finding, not an
+oversight; the issue thread (#7415) and #12312 track them for later slices.

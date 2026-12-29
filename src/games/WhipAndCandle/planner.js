@@ -124,6 +124,12 @@ function dodge(p, gs, inp) {
 // Axes already in the air are rule 0's, not this function's.
 function chargeSafe(gs, p, foe, cfg) {
     if (foe.state === 'dead' || foe.hp <= 0) return true
+    // the roost is airborne (#12312): a charge started into a swoop releases
+    // into the climb — wait it out on the feet, the bite law's own patience.
+    // Room-0 only: the roost is the Gate Hall's, and outside it the hall law
+    // holds the swoop where it was left.
+    const bat = gs.room === 0 ? gs.bat : null
+    if (bat && bat.hp > 0 && (bat.state === 'dive' || bat.state === 'hover' || bat.state === 'climb')) return false
     if (foe.state === 'hurt') return true                    // it cannot act for 14-16 ticks
     const adx = Math.abs(foe.x - p.x)
     const sameLevel = Math.abs(p.y - foe.y) < BITE_LEVEL     // the bite law's gate
@@ -159,6 +165,12 @@ function planGate(gs, inp) {
     const s = gs.skeleton
 
     if (dodge(p, gs, inp)) return inp
+
+    // the swoop (#12312) needs no footwork of its own: the bite only counts
+    // on a COMMITTED keeper (idle, crouch, charge, whip, throw), and the
+    // charge gate below holds the keeper off the committed states while the
+    // swoop is in the air — the walk that answers the coil is the walk the
+    // hall's own plans already give.
 
     // the candle
     if (gs.candle.alive) {

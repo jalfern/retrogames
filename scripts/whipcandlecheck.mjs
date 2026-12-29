@@ -20,7 +20,10 @@ import { makeGame, step, stateHash, continueRun, hitBoss, SPAWN_X, SKEL_HP,
     CLOCK_TICKS, CLOCK_REFUND, CLOCK_CANDLE_SCORE, CLOCK_CLEAR_SCORE, CLOCK_CLEAR_TIME,
     // the corridor (#8135) — constants position the audit; every expectation
     // below is a LITERAL number, so a changed constant cannot slip through
-    BONE_DOOR_X, ROOM4_SPAWN_X, ROOM4_EXIT_X, CORRIDOR_PILLAR_XS, CORRIDOR_FOE_X } from '../src/games/WhipAndCandle/sim.js'
+    BONE_DOOR_X, ROOM4_SPAWN_X, ROOM4_EXIT_X, CORRIDOR_PILLAR_XS, CORRIDOR_FOE_X,
+    // the roost (#12312) — constants position the audit; the pins below are
+    // literals, so a changed constant cannot slip through
+    BAT_PERCH, BAT_BAND_Y, BAT_DIVE_TICKS, BAT_HOVER_TICKS, BAT_SCORE } from '../src/games/WhipAndCandle/sim.js'
 import { plan } from '../src/games/WhipAndCandle/planner.js'
 import { makeBanners, pushBanner, tickBanners, clearBanners } from '../src/games/WhipAndCandle/banners.js'
 import { MUSIC } from '../src/utils/AudioController.js'
@@ -3312,12 +3315,116 @@ const run = (gs, inputFn, ticks) => {
         well('gorgonhit') && well('gorgondead') && well('apexclear'))
 }
 
+// ── the roost (#12312): the swoop answers the lash, the hover is the cut-down ──
+{
+    // fresh world: the roost hangs, and a WALKING keeper never wakes it.
+    // The bonewright is down for the audit — the pins below are the ROOST's
+    // own laws, and a bite from the hall's other foe is not one of them.
+    const gs = makeGame()
+    gs.skeleton.hp = 0; gs.skeleton.state = 'dead'
+    ok('the roost hangs over the open floor — the perch law',
+        gs.bat.state === 'perch' && gs.bat.x === 120 && gs.bat.y === 88,
+        `state ${gs.bat.state}, x ${gs.bat.x}, y ${gs.bat.y}`)
+    for (let i = 0; i < 120; i++) step(gs, { right: true })
+    ok('a walking keeper never wakes the roost — the coil is the tell',
+        gs.bat.state === 'perch', `state ${gs.bat.state}, x ${Math.round(gs.player.x)}`)
+    // the lash from OUTSIDE the column reads nothing — the coil answers the
+    // keeper under its own wing, not the hall at large
+    for (let i = 0; i < 10; i++) step(gs, { right: true })   // x 145, 25 px off
+    step(gs, { a: true }); step(gs, { a: true })
+    step(gs, {})
+    ok('the lash from outside the column reads nothing — the coil holds',
+        gs.bat.state === 'perch', `state ${gs.bat.state}, x ${Math.round(gs.player.x)}`)
+    // the release UNDER the roost cracks the lash — the swoop answers
+    const gb = makeGame()
+    gb.skeleton.hp = 0; gb.skeleton.state = 'dead'
+    for (let i = 0; i < 102; i++) step(gb, { right: true })  // x 119.8, under the wing
+    step(gb, { a: true }); step(gb, { a: true })
+    step(gb, {})
+    ok('the release under the roost wakes it — the dive',
+        gb.bat.state === 'dive', `state ${gb.bat.state}, x ${Math.round(gb.player.x)}`)
+    // the gather: the body descends the trigger column to the lash's own band
+    for (let i = 0; i < 52; i++) step(gb, {})
+    ok('the gather lands the body in the lash\'s own band — y 190',
+        Math.abs(gb.bat.y - 190) < 4, `y ${gb.bat.y.toFixed(1)}`)
+    ok('the swoop\'s body is the bite — the column keeper takes it',
+        gb.player.hp === 7, `hp ${gb.player.hp}`)
+    // the hover is the cut-down window — its own world, keeper unharmed so
+    // the bite cannot cancel the coil: charge from mid-gather, release INTO
+    // the band (the gather's last beats + the hover + the climb's first):
+    // the window is thirty-four ticks wide, exactly one full charge
+    const g5 = makeGame()
+    g5.skeleton.hp = 0; g5.skeleton.state = 'dead'
+    g5.player.inv = 9999
+    for (let i = 0; i < 110; i++) step(g5, { right: true })   // under the roost
+    step(g5, { a: true }); step(g5, { a: true })
+    step(g5, {})                                  // the release wakes the roost
+    for (let i = 0; i < 14; i++) step(g5, {})
+    for (let i = 0; i < 34; i++) step(g5, { a: true })
+    step(g5, {})                                  // full charge releases into the band
+    for (let i = 0; i < 12; i++) step(g5, {})
+    ok('the hover is the cut-down window — the lash fells the swoop',
+        g5.bat.hp === 0 && g5.bat.state === 'fall', `hp ${g5.bat.hp}, state ${g5.bat.state}`)
+    ok('the cut-down pays its wage — 250 and the kill',
+        g5.score === 250 && g5.stats.kills === 1, `score ${g5.score}, kills ${g5.stats.kills}`)
+    // the landing tick, not a minute later: the coin is the fallen's pay and
+    // banks on the walk-over — the keeper stands on the column, so the pin
+    // reads the coin the tick it is pushed (the coin law runs before the
+    // swoop's fall in the step's own order)
+    for (let i = 0; i < 40 && g5.bat.state !== 'gone'; i++) step(g5, {})
+    ok('the cut-down swoop falls, lands and pays — the coin waits in room 0',
+        g5.bat.state === 'gone' && g5.coins.length === 1 && g5.coins[0].room === 0,
+        `state ${g5.bat.state}, coins ${g5.coins.length}`)
+    // the freeze laws: the watch holds the living swoop dead still; the glass
+    // halves it (the hall's own half-rate law — the swoop is in the hall)
+    const g2 = makeGame()
+    g2.bat.state = 'dive'; g2.bat.t = 10; g2.stopT = 20
+    const y0 = g2.bat.y, t0 = g2.bat.t
+    for (let i = 0; i < 4; i++) step(g2, {})
+    ok('the watch holds the swoop mid-air — the living law',
+        g2.bat.y === y0 && g2.bat.t === t0, `y ${g2.bat.y}, t ${g2.bat.t}`)
+    const g2b = makeGame()
+    g2b.bat.state = 'dive'; g2b.bat.t = 10; g2b.slowT = 8
+    const t1 = g2b.bat.t
+    for (let i = 0; i < 4; i++) step(g2b, {})
+    ok('the glass halves the swoop — half rate, never stopped',
+        g2b.bat.t === t1 + 2, `t ${g2b.bat.t} from ${t1}`)
+    // the death reset: the roost wakes on its own feet — and a kill stands.
+    // The fall runs its beats before the respawn cleans the room.
+    const g3 = makeGame()
+    g3.bat.cd = 100
+    g3.timeLeft = 1
+    for (let i = 0; i < 150; i++) step(g3, {})
+    ok('the roost wakes on its own feet after a death — the cooldown cleans',
+        g3.bat.state === 'perch' && g3.bat.cd === 0, `state ${g3.bat.state}, cd ${g3.bat.cd}`)
+    const g4 = makeGame()
+    g4.bat.hp = 0; g4.bat.state = 'gone'
+    g4.timeLeft = 1
+    for (let i = 0; i < 150; i++) step(g4, {})
+    ok('a kill stands — the fallen swoop stays down',
+        g4.bat.state === 'gone', `state ${g4.bat.state}`)
+    // the shell's and the roost's voices are well-formed
+    const well2 = (id) => Array.isArray(SFX[id]) && SFX[id].length > 0 && SFX[id].every((v) =>
+        (v.k === 'tone' && v.f > 0 && v.d > 0 && v.v > 0)
+        || (v.k === 'sweep' && v.f0 > 0 && v.f1 > 0 && v.d > 0 && v.v > 0)
+        || (v.k === 'noise' && v.d > 0 && v.v > 0))
+    ok('the roost\'s two voices are well-formed', well2('batdive') && well2('batdead'))
+    const shell2 = readFileSync('src/games/WhipAndCandle/index.jsx', 'utf8')
+    ok('the shell answers the swoop — the wake screech and the cut-down',
+        shell2.includes("e.t === 'batdive'") && shell2.includes("e.t === 'batdead'"))
+}
+
 // ---------------------------------------------------------------- mutants: prove the checks can fail
 // NOTE: plant() refuses a dirty tree (#2047/#2049) — run --mutate only from a
 // committed state.
 if (process.argv.includes('--mutate')) {
     const CHILD = 'scripts/whipcandlecheck.mjs'
     const MUTANTS = [
+        ['the roost never wakes — the swoop law dies', 'src/games/WhipAndCandle/sim.js',
+            "if (b.cd <= 0 && p.state === 'whip' && p.whipT <= 2 && Math.abs(p.x - b.x) <= BAT_TRIGGER_X) {",
+            "if (false && b.cd <= 0 && p.state === 'whip' && p.whipT <= 2 && Math.abs(p.x - b.x) <= BAT_TRIGGER_X) {"],
+        ['the hover never holds — the cut-down window dies', 'src/games/WhipAndCandle/sim.js',
+            'export const BAT_HOVER_TICKS = 24', 'export const BAT_HOVER_TICKS = 4'],
         ['the descent never swaps the hall', 'src/games/WhipAndCandle/sim.js', 'gs.room = gs.trans.to', 'gs.room = 0'],
         ['a heart banks from any hall', 'src/games/WhipAndCandle/sim.js', 'h.room === gs.room', 'true'],
         ['the crumble never ends the run', 'src/games/WhipAndCandle/sim.js', 'foe.deadT >= cfg.dead + WIN_HOLD', 'foe.deadT >= 999999'],

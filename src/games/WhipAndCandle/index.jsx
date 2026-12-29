@@ -451,6 +451,15 @@ const WhipAndCandleGame = () => {
                     rumble(300, 1)
                     say('BONEWRIGHT DOWN', '#e8e0c8')
                     if (audible) playSfx('skeldead')
+                } else if (e.t === 'batdive') {
+                    // the roost wakes (#12312): the screech is the tell — the
+                    // swoop gathers where the lash cracked, so the ear leads
+                    if (audible) playSfx('batdive')
+                } else if (e.t === 'batdead') {
+                    // the swoop cut down: wing-dust where it landed
+                    burst(s.bat.x, s.bat.y - 6, '#5a5a6c', 10)
+                    shake = 6
+                    if (audible) playSfx('batdead')
                 } else if (e.t === 'knightdead') {
                     burst(s.knight.x, s.knight.y - 12, '#b8b8c8', 16)
                     burst(s.knight.x, s.knight.y - 12, '#787888', 10)

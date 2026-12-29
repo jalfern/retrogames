@@ -44,6 +44,23 @@ export const CANDLE = { x: 86, y: 176 }          // the floating candle
 export const SPAWN_X = 28                        // the Vigil-keeper's door
 export const SKEL_X = 196                        // where the bonewright stands
 
+// The roost (#12312 scout round 1) — the original's swooping bat, new to the
+// keep's halls. It reads the RELEASE of the lash: a keeper who cracks the whip
+// near the roost wakes it, and the swoop gathers down the keeper's own column.
+// The lash's window has already closed by the time the body arrives, so the
+// swoop is a dodge-or-cut-down beat, never a free hit on a charging keeper;
+// the hover is the cut-down window (the band is the whip's own band). A walking
+// keeper never wakes it — the coil is the tell.
+export const BAT_PERCH = { x: 120, y: 88 }       // the roost: ceiling over the open floor
+export const BAT_HP = 1
+export const BAT_TRIGGER_X = 16                  // the roost reads the lash only under its own column
+export const BAT_DIVE_TICKS = 52                 // roost → band: the swoop's own clock
+export const BAT_HOVER_TICKS = 24                // the band hold — the cut-down window
+export const BAT_CLIMB_TICKS = 30
+export const BAT_COOLDOWN = 240                  // the roost rests between swoops
+export const BAT_BAND_Y = GROUND_Y - 18          // head height: the lash's own band
+export const BAT_SCORE = 250
+
 // The body.
 export const PLAYER_HP = 8
 export const LIVES = 3
@@ -454,6 +471,11 @@ export function makeGame() {
             hp: SKEL_HP, state: 'walk', stateT: 0, cooldown: 40,
             deadT: 0, anim: 0,
         },
+        bat: {                              // the roost (#12312): perch|dive|hover|climb|fall|gone
+            state: 'perch', x: BAT_PERCH.x, y: BAT_PERCH.y,
+            x0: BAT_PERCH.x, tx: BAT_PERCH.x, dir: 1,
+            hp: BAT_HP, t: 0, cd: 0, vy: 0, deadT: 0,
+        },
         knight: {
             x: KNIGHT_SPAWN_X, y: GROUND_Y, facing: -1,
             hp: KNIGHT_HP, state: 'walk', stateT: 0, cooldown: 60,
@@ -612,6 +634,13 @@ function respawn(gs) {
             foe.x = gs.room === 1 ? KNIGHT_SPAWN_X : SKEL_X
             foe.y = GROUND_Y; foe.facing = -1
             foe.hp = cfg.hp; foe.state = 'walk'; foe.stateT = 0; foe.cooldown = 40; foe.deadT = 0
+        }
+        // the roost wakes on its own feet — a kill stands (the corridor's law),
+        // and the swoop's cooldown starts clean with the body
+        if (gs.room === 0 && gs.bat.hp > 0 && gs.bat.state !== 'gone') {
+            const b = gs.bat
+            b.state = 'perch'; b.x = b.x0 = b.tx = BAT_PERCH.x; b.y = BAT_PERCH.y
+            b.dir = 1; b.t = 0; b.cd = 0; b.vy = 0
         }
     }
     gs.axes = []
@@ -989,6 +1018,13 @@ export function step(gs, input = {}) {
         if (n && n.alive && overlaps(r.x0, r.x1, r.y0, r.y1, n.x - 8, n.x + 8, n.y - 8, n.y + 8)) {
             breakNiche(gs)
         }
+        // the swoop in the band answers the lash (#12312): the hover is the
+        // cut-down window, and the climb passes through it on the way home
+        const bat = gs.room === 0 ? gs.bat : null
+        if (bat && bat.hp > 0 && bat.state !== 'perch' && bat.state !== 'gone' &&
+            overlaps(r.x0, r.x1, r.y0, r.y1, bat.x - 7, bat.x + 7, bat.y - 7, bat.y + 7)) {
+            hitBat(gs)
+        }
         // the bone pillar door at the Gate Hall's west wall: any lash tier
         // breaks it — the corridor's door (the gilded block's own law)
         if (gs.room === 0 && gs.boneDoor.alive &&
@@ -1330,7 +1366,12 @@ function stepFoes(gs) {
     // (the dead do not rise), and the Sovereign never holds — the source's
     // boss law.
     const held = stopHold(gs)
-    if (gs.room === 0) { if (!held || gs.skeleton.state === 'dead') stepFoe(gs, gs.skeleton, FOES.skel) }
+    if (gs.room === 0) {
+        if (!held || gs.skeleton.state === 'dead') stepFoe(gs, gs.skeleton, FOES.skel)
+        // the roost is living: the watch holds it mid-swoop; a crumble already
+        // begun keeps falling (the dead do not rise — the skeleton's own law)
+        if (!held || gs.bat.hp <= 0 || gs.bat.state === 'gone') stepBat(gs)
+    }
     else if (gs.room === 1) { if (!held || gs.knight.state === 'dead') stepFoe(gs, gs.knight, FOES.knight) }
     else if (gs.room === 2) stepBoss(gs)
     else if (gs.room === 4) { if (!held || gs.corridorFoe.state === 'dead') stepFoe(gs, gs.corridorFoe, FOES.skel) }
@@ -1338,6 +1379,77 @@ function stepFoes(gs) {
     // keeps falling — the dead do not rise), the Sovereign's exemption is the
     // Sovereign's
     else if (gs.room === 5) { for (const g of gs.gorgons) { if (!held || g.state === 'dead') stepGorgon(gs, g) } }
+}
+
+// The roost's law (#12312): perch reads the RELEASE of the lash near the
+// roost; dive gathers down the trigger's column to the lash's own band;
+// hover is the cut-down window (the body circles, no bite); climb returns;
+// the dead fall where they stand and pay like any fall. The gather is slow
+// enough (BAT_DIVE_TICKS) that a slash released on the wake never lands on
+// the body — the swoop answers the lash, it does not punish it.
+export function stepBat(gs) {
+    const b = gs.bat
+    const p = gs.player
+    if (b.state === 'gone') { b.deadT++; return }
+    if (b.hp <= 0) {
+        // the cut-down swoop: it falls, it lands, it pays the keep's wage
+        b.vy += 0.35
+        b.y += b.vy
+        if (b.y >= GROUND_Y - 4) {
+            b.y = GROUND_Y - 4
+            b.state = 'gone'; b.deadT = 0
+            gs.coins.push({ x: b.x, y: b.y, vy: -1.2, landed: false, restY: GROUND_Y - 5, room: 0 })
+        }
+        return
+    }
+    if (b.state === 'perch') {
+        if (b.cd > 0) b.cd--
+        if (b.cd <= 0 && p.state === 'whip' && p.whipT <= 2 && Math.abs(p.x - b.x) <= BAT_TRIGGER_X) {
+            b.state = 'dive'; b.t = 0
+            b.x0 = b.x; b.tx = p.x
+            b.dir = Math.sign(p.x - b.x) || 1
+            gs.events.push({ t: 'batdive' })
+        }
+        return
+    }
+    if (b.state === 'dive') {
+        b.t++
+        const k = b.t / BAT_DIVE_TICKS
+        b.y = BAT_PERCH.y + (BAT_BAND_Y - BAT_PERCH.y) * k * k
+        b.x = b.x0 + (b.tx - b.x0) * k + Math.sin(b.t * 0.3) * 5
+        b.x = Math.max(WALL_L + 8, Math.min(WALL_R - 8, b.x))
+        // the body is the bite — on the gather only, and only against a
+        // COMMITTED keeper (the coil's own beats: idle, crouch, charge, whip,
+        // throw). A keeper walking out of the column walks out clean: the
+        // swoop takes the standing keeper, which is the read the screech
+        // gives — fifty-two ticks of gathering over a coil that never moved.
+        const committed = p.state === 'idle' || p.state === 'crouch' ||
+            p.state === 'charge' || p.state === 'whip' || p.state === 'throw'
+        if (p.inv <= 0 && p.state !== 'dead' && committed &&
+            overlaps(b.x - 6, b.x + 6, b.y - 6, b.y + 6, p.x - 8, p.x + 8, p.y - 31, p.y + 2)) {
+            gs._lastSrcX = b.x
+            hurtPlayer(gs, 'touch')
+        }
+        if (b.t >= BAT_DIVE_TICKS) { b.state = 'hover'; b.t = 0 }
+        return
+    }
+    if (b.state === 'hover') {
+        b.t++
+        b.y = BAT_BAND_Y + Math.sin(b.t * 0.45) * 3
+        if (b.t >= BAT_HOVER_TICKS) { b.state = 'climb'; b.t = 0 }
+        return
+    }
+    if (b.state === 'climb') {
+        b.t++
+        const k = b.t / BAT_CLIMB_TICKS
+        b.y = BAT_BAND_Y + (BAT_PERCH.y - BAT_BAND_Y) * k
+        b.x += (BAT_PERCH.x - b.x) * 0.15
+        if (b.t >= BAT_CLIMB_TICKS) {
+            b.state = 'perch'; b.x = b.x0 = b.tx = BAT_PERCH.x; b.y = BAT_PERCH.y
+            b.t = 0; b.cd = BAT_COOLDOWN
+        }
+        return
+    }
 }
 
 // The cursed heads — the original's flying-head law, new to the keep. Each
@@ -1895,6 +2007,14 @@ function stepDaggers(gs) {
             keep.push(d)
             continue
         }
+        // the swoop in the band answers steel too (#12312): the dagger's low
+        // line reaches the hover — a dagger spent on the wing is a dagger gone
+        const bat0 = gs.room === 0 ? gs.bat : null
+        if (bat0 && bat0.hp > 0 && bat0.state !== 'perch' && bat0.state !== 'gone' &&
+            overlaps(d.x - 4, d.x + 4, d.y - 3, d.y + 3, bat0.x - 7, bat0.x + 7, bat0.y - 7, bat0.y + 7)) {
+            hitBat(gs)
+            continue
+        }
         if (foe.hp > 0 && foe.state !== 'dead' &&
             overlaps(d.x - 4, d.x + 4, d.y - 3, d.y + 3, foe.x - 8, foe.x + 8, foe.y - 28, foe.y)) {
             hitFoe(gs, foe, cfg, d.vx > 0 ? 1 : -1)
@@ -2379,6 +2499,22 @@ function stepFlames(gs) {
 
 // One point of damage, from whip or dagger alike — the knockback is the
 // striker's direction, the toll the same.
+// The swoop takes one hit of any steel that reaches it (#12312): the lash's
+// band or the dagger's low line. One heart's worth of wing — it falls where
+// it stands and pays the keep's wage like any fall.
+function hitBat(gs) {
+    const b = gs.bat
+    b.hp--
+    if (b.hp <= 0) {
+        b.state = 'fall'; b.vy = -1.2; b.deadT = 0
+        gs.score += BAT_SCORE
+        gs.stats.kills++
+        gs.events.push({ t: 'batdead' })
+    } else {
+        gs.events.push({ t: 'hurt' })
+    }
+}
+
 function hitFoe(gs, foe, cfg, dir) {
     foe.hp--
     foe.state = 'hurt'
@@ -2575,6 +2711,13 @@ export function continueRun(gs) {
             foe.y = GROUND_Y; foe.facing = -1
             foe.hp = cfg.hp; foe.state = 'walk'; foe.stateT = 0; foe.cooldown = 40; foe.deadT = 0
         }
+        // the roost wakes on its own feet — a kill stands (the corridor's law),
+        // and the swoop's cooldown starts clean with the body
+        if (gs.room === 0 && gs.bat.hp > 0 && gs.bat.state !== 'gone') {
+            const b = gs.bat
+            b.state = 'perch'; b.x = b.x0 = b.tx = BAT_PERCH.x; b.y = BAT_PERCH.y
+            b.dir = 1; b.t = 0; b.cd = 0; b.vy = 0
+        }
     }
     gs.axes = []
     gs.daggers = []
@@ -2625,6 +2768,8 @@ export function stateHash(gs) {
     put(p.hp); put(p.inv); put(p.state.length); put(p.charge); put(p.whipT); put(p.whipTier)
     const s = gs.skeleton
     put(s.x); put(s.facing); put(s.hp); put(s.state.length); put(s.stateT); put(s.cooldown); put(s.deadT)
+    const bt = gs.bat
+    put(bt.state.length); put(Math.round(bt.x)); put(Math.round(bt.y)); put(bt.hp); put(bt.cd); put(bt.t)
     const k = gs.knight
     put(k.x); put(k.facing); put(k.hp); put(k.state.length); put(k.stateT); put(k.cooldown); put(k.deadT)
     const bs = gs.boss

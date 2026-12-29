@@ -1527,6 +1527,68 @@ function drawKeeper(g, p, tick) {
 
 // ── the bonewright ─────────────────────────────────────────────────────────
 // 14w x 26h, feet at (x, y). facing via transform.
+// The roost's wing (#12312): a charcoal body over grey membrane and one red
+// eye that reads at a distance — the keep's only foe that comes from above.
+// Perched it is a hanging teardrop that breathes on the torch sine; in the
+// air the membrane flaps on its own clock; the dead swoop tumbles and leaves
+// a fading pile of wing-dust where it landed.
+function drawBat(g, b, tick) {
+    const BODY = '#33333e', MEM = '#5a5a6c', MEM_D = '#42424e', EYE = '#d04848'
+    g.save()
+    g.translate(Math.round(b.x), Math.round(b.y))
+    if (b.state === 'gone') {
+        const k = Math.min(1, b.deadT / 40)
+        g.globalAlpha = 1 - k
+        g.fillStyle = MEM_D
+        g.fillRect(-6, -2, 12, 2)
+        g.fillStyle = BODY
+        g.fillRect(-3, -4, 6, 2)
+        g.globalAlpha = 1
+        g.restore()
+        return
+    }
+    if (b.state === 'fall') {
+        g.rotate((GROUND_Y - b.y) * 0.12)
+        g.fillStyle = MEM_D
+        g.fillRect(-5, -4, 10, 8)
+        g.fillStyle = BODY
+        g.fillRect(-3, -6, 6, 6)
+        g.restore()
+        return
+    }
+    if (b.state === 'perch') {
+        const sway = Math.sin(tick * 0.05)
+        g.fillStyle = MEM
+        g.fillRect(-5 + sway, -11, 2, 3); g.fillRect(3 + sway, -11, 2, 3)   // ear tufts
+        g.fillStyle = MEM_D
+        g.fillRect(-4 + sway, -8, 8, 12)                                    // folded wings
+        g.fillStyle = BODY
+        g.fillRect(-3 + sway, -10, 6, 5)                                    // shoulders + head
+        g.fillStyle = MEM
+        g.fillRect(-2 + sway, -2, 4, 5)                                     // hanging feet
+        g.fillStyle = EYE
+        g.fillRect(-1 + sway, -8, 2, 2)                                     // the eye that reads
+        g.restore()
+        return
+    }
+    // dive | hover | climb: the membrane on its own flap clock
+    const wy = Math.round(Math.sin(b.t * 0.5) * 4)
+    g.fillStyle = MEM
+    g.fillRect(-10, -4 + wy, 7, 6)
+    g.fillRect(3, -4 - wy, 7, 6)
+    g.fillStyle = MEM_D
+    g.fillRect(-12, -2 + wy, 4, 4)
+    g.fillRect(8, -2 - wy, 4, 4)
+    g.fillStyle = BODY
+    g.fillRect(-3, -4, 6, 8)
+    g.fillRect(-2, -7, 4, 3)
+    g.fillStyle = EYE
+    g.fillRect(-2, -6, 2, 2); g.fillRect(1, -6, 2, 2)
+    g.fillStyle = MEM_D
+    g.fillRect(-2, 4, 2, 2); g.fillRect(1, 4, 2, 2)
+    g.restore()
+}
+
 function drawSkel(g, s, tick) {
     g.save()
     g.translate(Math.round(s.x), Math.round(s.y))
@@ -2964,6 +3026,7 @@ export function paintWorld(ctx, gs, tick) {
             drawNiche(ctx, gs, tick)
             drawCandle(ctx, gs.candle, tick)
             drawSkel(ctx, gs.skeleton, tick)
+            drawBat(ctx, gs.bat, tick)
         }
     }
     if (gs.heart) drawHeart(ctx, gs.heart, tick)
