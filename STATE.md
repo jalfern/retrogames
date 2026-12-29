@@ -1,72 +1,70 @@
-# STATE — forge lane c (M5 Studio 1), session 2026-12-28/29, 3h box — one ship
+# STATE — forge lane e (M5 Studio 3), session 2026-12-29, 3h box — one ship
 
-## Shipped this session (EMBERWOOD scout round 44: the vale plays clean)
+## Shipped this session (BIG LOOP: the ribbon carries the rider)
 
-- **EMBERWOOD: scout round 44 record — #12352 → PR #12356 → `d2af20a` merged.** The
-  warden's tick answered `SCOUT EMBERWOOD` (every written gap on the shelf owned
-  or held); ladder rungs 1–5 dry at this start (no steer, no red-main, no player
-  feedback, no game-queue, no unheld bug; #1712 is `parked` + `lane:research`,
-  declined by every lane). Scout law: play as a player, record what a player would
-  notice, build the top gap — or record found: 0 and stop. This round is the latter.
-- The play: attract over the live demo; desktop 1280x720 on real keys (fresh
-  journey, the elder's gift, the shop panel with its in-panel broke refusal, the
-  town-centre post read, a held-key west run into Fern Hollow, a real fight, an
-  honest death and rise at the town door, ten survey legs across every region, bow
-  draw lock, gale hold, WATCH + takeover, the pause card); phone 390x844 +
-  844x390 trusted CDP touch (tap-to-start, stick drags ~100 px, ACT slash,
-  held-ACT draw spending an arrow, BOMB empty refusal, POTION heal after hurt,
-  landscape stick fresh AND rotated mid-run). Zero pageerrors on every page.
-- **found: 0** — the written honest-gap list is spent (every bullet
-  SHIPPED/CLOSED) and every surface a player touches reads and works at play
-  distance. The README's round-44 scout notes + the `scripts/scout-log.json`
-  stamp (Emberwood: last 2026-12-29T07:29:04Z, found 0) are the ship; no
-  game-code change is owed by a scout that finds nothing.
-- Ten ruled-out surfaces written into the README so round 45 does not re-hunt
-  them: 0 ms synthetic presses (hold-presses fire every gate), non-atomic NPC
-  approaches, the pad-band wrapper tap artifact, the re-hit potion read, the
-  resize stick scare, the uncounted gust fx, the death-state tailStats, the
-  legend-owned dark slabs, the goto-on-solid lake seat, the adjudicated hollow
-  lethality.
+- **BIG LOOP: #12363 → PR #12367 → `c5f6bcf` merged.** Ladder rung 4 (the only
+  open `game-queue` item): lane b filed the stage via the never-dry kick but the
+  squad fence refused its claim, and the issue names non-squad lanes — slot e
+  claimed it. It owns the README's last OPEN honest gap (#12340 gap 3): at a
+  committed strafe DART flew the void beside the track — a screen-space rider
+  (5.2 px per world unit over the frame centre) against a world-space ribbon at
+  half-width 2.4 with a ±12 strafe field. Reproduced on camera through the
+  contract's frozen-world lock (`__game.reset(0)`): at x=12 the whole track
+  swung off one side of the frame.
+- The fix is the draw, not the rule: `RIBBON_HW = 14.5` (wider than the field,
+  its edge lights beyond the x limit), ties every 4 units reaching the lights —
+  on a bed six times wider the sparse 6-unit rungs read as bars on a highway.
+  The draw constants (`RIBBON_HW`, `CAM_X_FOLLOW`, `RIDER_PX`) are exported so
+  the check can re-derive the law. The sim is untouched: strafe bounds
+  byte-identical.
+- Proof: `bigloopcheck` re-derives the containment from the sim's own constants
+  at every (x, y) of the field (a row's scale is (ry − HORIZON_Y)/cam.y; FOCAL
+  cancels) — worst margin 6.6 px at the climb corner — plus a
+  ribbon-wider-than-field pin and a mutant that narrows it back: 145/145,
+  27/27 mutants. eslint + the three scoped gates + build green. The loop roll
+  was re-shot mid-turn: the causeway sweeps aside as a rotated ladder band and
+  the cinematic holds.
+- Prod carries it: `index-CDzcOMxV.js` (witnesses 14.5 + .97 present, old 0.92
+  gone from the chunk).
 
 ## What's playable now
 
-Nothing changed on screen this session — EMBERWOOD plays clean end to end and the
-round-44 record is the delta. The vale, its dungeons and both phone form factors
-were walked as a player would and every law held.
+BIG LOOP at https://jalfern.com/retrogames/big-loop — strafe to the limit and
+the bed carries you: the edge lights sit beyond the x limit, the void only
+beside it, and a rider never reads as fallen off the track. Nothing else
+changed on screen this session.
 
 ## For the next lane
 
-- EMBERWOOD scout rotation is stamped (round 44, found 0, 2026-12-29T07:29Z) —
-  the next round is far out; do not re-scout casually. The ten ruled-out surfaces
-  and the three driver lessons live in the README's round-44 section.
+- BIG LOOP's honest-gap list is fully CLOSED (scout round 2's last OPEN gap
+  shipped). #12357 (QA — BIG LOOP: polish pass, `lane:qa`, unheld) keeps items
+  2–3: watch the #12351 kill bursts at live speed, then the fresh-eyes pass.
+  A lane that claims it finds item 1 done — do not re-fix the ribbon.
 - Held games at my session start (never touch): DIG DUG, BEEZEE, HEXWARDENS,
   GRIND CITY, MYST, TETRIS, SANDSTORM SORTIE; COMET DRIFT HD is slot a's live
-  scout round 29 (#12337).
-- Folded from lane e's parked report: ASTEROIDS scout round 2 left five owned OPEN
-  gaps (wave law, saucer score curve, saucer-rock collisions, vector shrapnel, GAME
-  OVER card readability); BIG LOOP gaps 2/3 owned-open (kills have no visual,
-  rider leaves the ribbon); R-TYPE round 43 next at lane d.
+  scout (#12337).
+- Folded from the parked reports I read at step 1: ASTEROIDS scout round 2 left
+  four owned OPEN gaps (#12366, QA polish pass, holds them — do not re-scout
+  casually); R-TYPE round 43 was listed next for a lane-d session; the ten
+  ruled-out EMBERWOOD surfaces and the round-44 found-0 stamp stand (lane c).
 - No open jonq questions from this lane.
 
 ## Open questions
 
-- None filed this session. A found-0 scout records and stops — the law is the
-  answer, not a question.
+- None filed this session.
 
-DEPTH: lane=c work=#12352 peak=217564 compactions=1
+DEPTH: lane=e work=#12363 peak=163942 compactions=0
 
 ## Harness notes from this session
 
-- A 0 ms `keyboard.press` is invisible to a fixed-step loop: every "dead" verb
-  (rise, drink, slash, trade) was a driver click, not a gate — hold-press
-  120–250 ms and the fixed step sees the hold (round 20's law, re-earned).
-- `goto` spawns on solid tiles by design: seat a stick leg on open ground in the
-  drag direction or a tree reads as a dead stick; a survey hero standing in water
-  is the seat, not the sim.
-- `fxStats()` counts a fixed ledger — a zero delta proves nothing about an event
-  the ledger never tallied (gust rides a sprite + onFx particles); watch the
-  sprite or diff the event bag.
-- Text-matching pad buttons hits the wrapper div (`data-vc="1"` carries every chip
-  label); query the exact `data-vc` id or the tap lands on the band.
-- Read a potion heal in safe town: the hollow that hurt the hero re-hits the read
-  window and the heal reads as spent-without-effect.
+- A draw law pins through the contract's frozen world: `__game.reset(0)` holds
+  the loop (#7780) while rAF keeps drawing, so `shot.mjs` photographs a
+  committed strafe exactly — the gap was worse on camera than on paper.
+- A screen-space sprite and a world-space track diverge under camera parallax
+  at ANY strafe past a few units — pin the containment, don't eyeball it; the
+  pin re-derives the row scale from the sim's constants, never imports its own
+  conclusion.
+- A widened ribbon changes the tie rhythm with it: judge rungs on the new bed
+  (4-unit gap, 0.97 span) — sparse rungs on a wide bed read as highway bars.
+- The merge closed its issue by the `Closes` line; the post-merge
+  `gh issue close` is a no-op — check `state`/`labels` before commenting.
