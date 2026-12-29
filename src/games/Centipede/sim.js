@@ -7,6 +7,20 @@
 // table in plain Node: body 10, head 100, mushroom 1 (atari 1981).
 
 export const CELL_SIZE = 16
+
+// #12222 gap 1 — THE CABINET'S LOGICAL RESOLUTION. The arcade Centipede is a
+// vertical cabinet: a 224 px playfield — 14 cells of 16, the low end of the
+// issue's 14-16 band and the shelf's Atari family (GALAGA 224x288, SPACE
+// INVADERS 224x256) — over an 18-row (288 px) garden. Before this law the sim
+// ran in the container's CSS pixels (~37 cells across at desktop), so every
+// sprite read at half the cabinet's proportional size beside the shelf's
+// integer-scaled pixel titles. The frame is fixed now: index.jsx draws it at
+// 1x into an offscreen canvas and integer-scales the blit — the pixel-title
+// pattern — and the field bands, spawn bands and pace constants below are
+// proportioned to this frame, never to the container.
+export const LOGICAL_W = 224
+export const LOGICAL_H = 288
+
 export const START_LIVES = 3
 export const INVULN_TICKS = 90   // ~1.5 s blinking grace after a respawn
 
@@ -63,14 +77,18 @@ export const FLEA_COOLDOWN = 240
 // moves, and the arcade tightens the screw as it descends — the click rises
 // in pitch and shortens its interval the nearer the column's front comes to
 // the zapper. All arithmetic, no dice, no wall clock: a distance in px maps
-// to { freq Hz, every ticks }. 240 px is the dread horizon; past it the
-// clack idles at the floor, at contact it screams at the ceiling.
+// to { freq Hz, every ticks }. The dread horizon is the cabinet garden's
+// depth (#12222 gap 1): 192 px — twelve rows, top cap row to pad. The old
+// 240 was tuned to the container-pixel field (~37 cells across); at
+// 224x288 the clack would never leave the floor. Past the horizon it idles
+// at the floor, at contact it screams at the ceiling.
+export const MUNCH_HORIZON = 192
 export const MUNCH_MIN_EVERY = 3    // ~20 clicks/s at the muzzle
 export const MUNCH_MAX_EVERY = 9    // ~6.7 clicks/s across the garden
 export const MUNCH_FLOOR = 220
 export const MUNCH_CEIL = 1500
 export const munchCue = (distance) => {
-    const t = 1 - Math.min(1, Math.max(0, distance) / 240) // 0 far → 1 contact
+    const t = 1 - Math.min(1, Math.max(0, distance) / MUNCH_HORIZON) // 0 far → 1 contact
     return {
         freq: Math.round(MUNCH_FLOOR + t * (MUNCH_CEIL - MUNCH_FLOOR)),
         every: Math.round(MUNCH_MAX_EVERY - t * (MUNCH_MAX_EVERY - MUNCH_MIN_EVERY)),
@@ -157,10 +175,21 @@ const CLOVERS = 3                       // 2x2 blocks — the arcade's clover
 const HEDGES = 2                        // level runs — the arcade's hedge
 const HEDGE_LEN = 5
 
+// The field bands at the cabinet resolution (#12222 gap 1, #1524's law
+// re-proportioned): row 3 clears the marquee (32 px) and the spawn lane the
+// column enters through; the bottom clears the zapper's pad strip — the
+// player zone (safeZone height-64, crawl floor height-48) the field never
+// plants in. The old 50/150 px bands were tuned to the container-pixel
+// field; at 224x288 they swallowed the garden whole. The same 40 caps now
+// seat in a 14x11 garden (~26% coverage): the arcade's crowding, not
+// confetti — density followed the resolution, the count did not.
+export const fieldTop = () => Math.ceil(48 / CELL_SIZE)
+export const fieldBottom = (height) => Math.floor((height - 64) / CELL_SIZE)
+
 export function mushroomField(rand, width, height) {
     const cols = Math.floor(width / CELL_SIZE)
-    const top = Math.ceil(50 / CELL_SIZE)                    // clear the spawn band
-    const bottom = Math.floor((height - 150) / CELL_SIZE)    // clear the zapper strip
+    const top = fieldTop()
+    const bottom = fieldBottom(height)
     const span = Math.max(1, bottom - top)
     const field = []
     const taken = new Set()
