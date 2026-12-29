@@ -963,6 +963,17 @@ console.log('kiting dance (#3706): hull past the margin is bounty, the bank pays
     ok(HULL_DANCE_TTC === 45, 'the hull margin is the rock-law reuse (45 ticks), not a new law', `${HULL_DANCE_TTC}`)
     ok(/ttc < HULL_DANCE_TTC && ttc < tThreat/.test(SIM),
         'scan gates the hull threat at the dance margin — the gun is tracked as bullets')
+    // #12366 re-pin — the rock law's own horizon, pinned at its source. The
+    // sweep's mortality floors were this law's proxy, and the shared-field law
+    // flattened them: saucers now crash into rocks, the seated field is safer,
+    // and the late-dodge eye ("threat window collapsed to two ticks") coasts
+    // through the fast fleet again — measured under the mutant: zeroDeath
+    // 6/12 over the floor of 5, wavesBanked 12/12, minScore 4780. No threshold
+    // separates clean from buggy anymore, so the law gets the direct pin #12350
+    // pioneered for the wrap-blind eye: the floors stay, as backup — not as
+    // the whole defence.
+    ok(/if \(ttc < 45 && ttc < tThreat\) \{ tThreat = ttc; threat = a \}/.test(SIM),
+        'the rock law\'s horizon is the literal 45 — the eye sees a field rock a dodge away (#12366 re-pin)')
     ok(/if \(ev\.saucerKilled\) bounty \+= SAUCER_SCORE\[ev\.saucerKilled\] \* 1\.2/.test(SIM),
         'the rollout ledger pays the machine table (200/1000 × 1.2 onto the rocks\' ledger)')
 
