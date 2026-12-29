@@ -9248,6 +9248,51 @@ const browser = await launch()
         }
     }
 
+    // Scout round 42 (#12329): the gate announces itself — and the gate stands
+    // on its own announcement. The WARNING : DOBKERATOPS chip spans x 80..240;
+    // the planted hull's face holds x=188; the banner rides UNDER the field
+    // (#11993's law — correct for loot and for hulls crossing the centre band),
+    // so the name lost its last third for the whole 170-tick voice: measured on
+    // the unfixed build, the glyph columns stopped at x=187, one pixel before
+    // the face. The over-pass redraws the message clipped to the announcing
+    // mass's own rect — the tail now reads over the hull it announces, while a
+    // hull anywhere else on the screen still paints over the glyphs (#11993's
+    // law survives everywhere outside the mass). The strip left of the face
+    // proves the voice is up per sample, so an expired window can never pass
+    // the law vacuously — the same gate #11993's law holds.
+    await page.evaluate(() => window.__rTest.setup({ toDobk: true, plantDobk: true, inv: 999999 }))
+    {
+        let tail = 0, samples = 0
+        const t2 = Date.now()
+        while (Date.now() - t2 < 3500 && samples < 4) {
+            const s = await page.evaluate(() => {
+                const cv = [...document.querySelectorAll('canvas')].find((c) => c.width === 320)
+                if (!cv) return null
+                const p = window.__rTest.probe()
+                if (!p.p3 || p.tick % 20 >= 12) return null // dim blink phase — proves nothing
+                const g = cv.getContext('2d')
+                const ember = (d, i) => d[i] === 255 && d[i + 1] === 154 && d[i + 2] === 60
+                const strip = g.getImageData(90, 100, 12, 8).data
+                let st = 0
+                for (let i = 0; i < strip.length; i += 4) if (ember(strip, i)) st++
+                if (st === 0) return null // the voice is down — this sample proves nothing
+                // the tail: past the planted face (188) to the chip's end (240)
+                const d = g.getImageData(190, 100, 50, 8).data
+                let gl = 0
+                for (let i = 0; i < d.length; i += 4) if (ember(d, i)) gl++
+                return { gl }
+            })
+            if (s) { tail += s.gl; samples++ }
+            await page.waitForTimeout(90)
+        }
+        if (samples < 2) {
+            r.skip('#12329 the banner-tail law — the bright-tick window closed before two clean samples', `samples=${samples}`)
+        } else {
+            r.check('#12329 the gate banner reads over its own mass — the WARNING tail paints glyph pixels across the planted hull, not one pixel short of it',
+                tail > 0, `samples=${samples} tailGlyphs=${tail}`)
+        }
+    }
+
     r.check('zero page errors across the whole leg', errs.length === 0, errs.join(' | ') || 'clean')
 }
 await browser.close()

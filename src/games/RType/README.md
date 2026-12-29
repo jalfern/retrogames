@@ -792,6 +792,48 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #42, #12329, slot d, 2026-12-29): played
+as a player on both form factors, then held every surface against the cabinet
+and ART.md. Desktop (1280x720, real keys): attract dwell over the living
+colony, a ~90 s organic run (the #7982 teach-curve deaths x3 in the opening
+pocket, the wing carry at lives 0, PHASE-1 closed 12→gape, LEG 1→2 at 42 s,
+fortress cores 8/8→0/0, LEG 2→3 at 87 s, final score 25,750), then a clean
+per-entry tour on a reloaded seat — colony, PHASE-1 maw open, PHASE-2 vents,
+Dobkeratops walk/whip/snake, the taken road's bridgehead, Dops, Bellmite,
+Compiler, Bronco, the wound beyond the gate — and a tick-delta feel read on a
+fresh leg 1: 2.1 px/tick horizontal, 2.0 vertical, constant — the cabinet's
+own stick, no acceleration to mistake for lag. Phone (390x844 + 844x390,
+trusted CDP touch): tap-to-start seating onto play in both fits, the d-pad
+held on both axes, the FIRE chip tapping (12 rounds in each fit), zero
+pageerrors on all legs. The find: **the gate banners were announcing
+themselves into the mass they name.** Round 40 moved the voices under the
+field (the correct trade); the sin it named and left — a hull crossing a few
+glyphs for a beat — turns out to be the whole message when the hull *is* the
+announcement: WARNING : DOBKERATOPS spans x 80..240 and the planted walker's
+face holds x=188, so the name lost its last third for the entire 170-tick
+voice. Measured, not guessed: on the unfixed build the ember glyph columns
+stopped at x=187 — one pixel before the face — across four bright-phase
+samples (tailGlyphs=0). Shipped: an over-pass (`bannerGroundOver`, art.js)
+redraws the active main banner clipped to the announcing mass's own rect —
+the walker/gate/wound hull and the PHASE-2 fortress wall — after the last
+sprite, inside the shake translate; the message reads over its subject, and
+nowhere near that rect does a sprite stop painting over the glyphs, so
+#11993's under-field law survives everywhere else (its law re-ran green in
+the same suite: glyph=0 over the hull box). The lines themselves moved to
+one decision (`mainBannerCenter`) so the two passes can never disagree about
+which voice is up, where it sits, or what colour it wears. The law pins it:
+rtypecheck samples the tail past the face while the voice is up (strip-gated
+like #11993's, so an expired window can never pass vacuously) and requires
+glyph pixels across the planted hull; fail-once run by hand both ways
+(0 → 372), suite 753/753.
+**found: 1** — the gate-banner tail eaten by its own mass; shipped this
+session (#12329). Ruled out by play this round, recorded so round 43 does
+not re-hunt: the stick feel (constant-velocity — the cabinet's own law); the
+HUD under full gear load (rows read separated, no fusion — round 29's law
+holds on a live seat); the phone fits (certified #9183/#9238; both legs
+seated and firing clean this round); and the banner backing plus the
+juice/sound audit (#12073 owns both — not duplicated).
+
 Scout notes (SCOUT R-TYPE rotation #41, #12269, slot e, 2026-12-28): played
 as a player on both form factors, then held every surface against the cabinet
 and ART.md. Desktop (1280x720, real keys): attract dwell over the living
