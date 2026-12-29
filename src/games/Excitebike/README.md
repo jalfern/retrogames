@@ -7,6 +7,29 @@ the mud or sink**. Everything (terrain, bikes, HUD dials, engine notes) is
 synthesized at runtime; the attract demo is the autopilot's own proven run
 replayed tick-for-tick through the same `step()` the harness audits.
 
+## Look (ART.md Rule 1)
+
+- **Bar:** RETRO — no MODERN issue is filed for this title.
+- **Palette:** sky `#3f6fd8 → PAL.sky → #a8c8f8 → #d8e8ff` vertical gradient;
+  pixel sun `#ffcf5a / #ffe08a / #fff3c0` with dithered rings and 2x2 corona
+  stubs; clouds `#ffffff` over a `#c8d8f0` belly; hills far hazed green into
+  near cartridge green (`PAL.hillFar / hillNear`) with lit rims and a stepped
+  shade band; dirt `PAL.dirt → #7a4a1a` with `rgba(96,52,16,…)` strata and
+  `#8a6a40` pebbles; lip `PAL.edge` cream; bike red frame, yellow wheels,
+  rider white helmet over red jacket.
+- **Pixel language:** 2px columns for every fill; stepped discs and dithered
+  seams for round forms (no anti-aliased circles); no glow or gradient inside
+  sprites — gradients belong to the sky and to dirt depth only.
+- **Depth grammar:** sky and sun screen-pinned (objects at infinity), clouds
+  0.15, far hills 0.3, near hills 0.55, ground 1.0; riders depth-sorted so the
+  near bike overlaps the far one (#2457).
+- **Grain law:** every grain, stratum and clod is world-pinned by one
+  deterministic hash `dh()` (#4350) so nothing swims with the camera.
+- **HUD:** rank chip / LAP / HIGH pod top-left, MPH dial + SPEED/HEAT bars
+  top-right; pixel font, one dark plate per cluster.
+- **Sameness (Rule 3):** original design from the side-view motocross family
+  grammar — no copied sprites, no tracing; the contact sheet is the test.
+
 ## Design (issue #176)
 
 Core loop: pick one of six carved circuits at the splash, then hold gas
