@@ -42,6 +42,16 @@ flea answers anyone foolish enough to fire into empty sky.
   stride wave travels down the chain instead of hiding under the neighbour's
   body. The corner highlight vanished at cabinet scale; the ladder is what the
   eye lands on.
+- **The menagerie reads as characters, not specks (#12222 gap 4):** at 1x the
+  scorpion is a plated carapace on the light ladder — dark underside, mid
+  body, lit crest, two dark seams splitting the abdomen — with its tail
+  curled over the back in three lit joints and the stinger hooked forward
+  with a wet tip, and claws that open and snap on the gait clock so the
+  reach reads as grip; the flea dives head-first: an arched hump back over a
+  lit crest, jaw and teal eye leading the drop, antennae feeling ahead, one
+  folded spring leg per side extending on the hop clock with a one-pixel bob
+  so the fall pulses. Render-only — both stay inside the 16px cell the
+  collision code tests.
 - **The one thing that gets real care:** the zapper's glide (ART.md rule 2) —
   it leans into travel, a thrust plume flickers under the skirt while moving,
   spent sparks settle and fade after the motion ends; the life pips stay
