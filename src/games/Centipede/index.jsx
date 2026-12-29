@@ -1149,45 +1149,102 @@ const CentipedeGame = () => {
                 ctx.fillRect(s.x + 9, s.y + 12, 1, 2)
             }
         }
+        // art(#12222 gap 4): the menagerie reads as CHARACTERS at 1x, not
+        // specks. Both sprites keep the garden's pixel language — the
+        // light-from-above ladder (lit crest over mid body over dark
+        // underside), chunky 2px masses, gait on the wall-clock frame like
+        // the chain's legs — and stay inside the 16px cell the collision
+        // code tests. Render-only: no sim field, no die, no hitbox moved.
         const drawScorpion = (s) => {
             const flip = s.vx < 0
-            const px = (o) => (flip ? 15 - o : o) // face the travel direction
-            ctx.fillStyle = '#f0a02e'
-            ctx.fillRect(s.x + 4, s.y + 6, 8, 4)   // body
-            ctx.fillStyle = '#ffd98f'
-            ctx.fillRect(s.x + 5, s.y + 6, 5, 1)   // back shine
-            // tail: curls up over the back, stinger forward
-            const tailX = flip ? 3 : 12
-            ctx.fillStyle = '#f0a02e'
-            ctx.fillRect(s.x + tailX, s.y + 3, 2, 4)
-            ctx.fillRect(s.x + (flip ? 1 : 13), s.y + 1, 2, 2)
-            ctx.fillStyle = '#ff5c8a' // stinger tip
-            ctx.fillRect(s.x + (flip ? 2 : 12), s.y, 2, 2)
-            // claws reach ahead
-            ctx.fillStyle = '#f0a02e'
-            const clawX = flip ? -2 : 14
-            ctx.fillRect(s.x + clawX, s.y + 5, 3, 2)
-            ctx.fillRect(s.x + clawX + (flip ? -1 : 2), s.y + 8, 3, 2)
-            // legs
-            ctx.strokeStyle = '#b56d10'
+            // mirror an offset into cell coords so the whole bug faces travel
+            const rx = (o, w = 1) => (flip ? s.x + 16 - o - w : s.x + o)
             const step = Math.floor(state.frame / 4) % 2 === 0
-            for (let i = 0; i < 3; i++) {
-                const ly = s.y + 7 + i
-                ctx.beginPath(); ctx.moveTo(s.x + px(5 + i * 2), ly); ctx.lineTo(s.x + px(4 + i * 2) - (step ? 1 : 0), ly + 3); ctx.stroke()
+            const snap = step ? 0 : 1 // claw notch: open on one parity, shut on the next
+            // legs — four near-side walkers on the gait clock, dark as the
+            // carapace's underside so they hang under the body, not through it
+            ctx.strokeStyle = '#b56d10'
+            for (let i = 0; i < 4; i++) {
+                const lx = rx(5 + i * 2)
+                const reach = (i + (step ? 1 : 0)) % 2 === 0 ? 1 : -1
+                ctx.beginPath(); ctx.moveTo(lx, s.y + 9); ctx.lineTo(lx + reach, s.y + 12); ctx.stroke()
             }
+            // carapace — the ladder: dark underside row, mid body, lit crest,
+            // and two dark seams splitting the abdomen into plates
+            ctx.fillStyle = '#b56d10'
+            ctx.fillRect(rx(4, 8), s.y + 9, 8, 1)
+            ctx.fillStyle = '#f0a02e'
+            ctx.fillRect(rx(4, 8), s.y + 6, 8, 3)
+            ctx.fillStyle = '#ffd98f'
+            ctx.fillRect(rx(5, 5), s.y + 6, 5, 1)
+            ctx.fillStyle = '#b56d10'
+            ctx.fillRect(rx(7), s.y + 7, 1, 2)
+            ctx.fillRect(rx(10), s.y + 7, 1, 2)
+            // tail — three joints rising off the rear and curling forward over
+            // the back, each knuckle wearing a lit top row; the stinger hooks
+            // down ahead with a wet tip, venom still on it
+            ctx.fillStyle = '#f0a02e'
+            ctx.fillRect(rx(2, 2), s.y + 4, 2, 3)
+            ctx.fillRect(rx(2, 2), s.y + 2, 2, 2)
+            ctx.fillStyle = '#ffd98f'
+            ctx.fillRect(rx(2, 2), s.y + 2, 2, 1)
+            ctx.fillStyle = '#f0a02e'
+            ctx.fillRect(rx(5, 3), s.y + 1, 3, 2)
+            ctx.fillStyle = '#ffd98f'
+            ctx.fillRect(rx(5, 3), s.y + 1, 3, 1)
+            ctx.fillStyle = '#ff5c8a'
+            ctx.fillRect(rx(7, 2), s.y + 2, 2, 2)
+            ctx.fillStyle = '#ff9db4'
+            ctx.fillRect(rx(8), s.y + 4, 1, 1)
+            // claws — a wrist and two fingers with a notch between: the gap
+            // opens and shuts on the gait clock so the reach reads as grip
+            ctx.fillStyle = '#f0a02e'
+            ctx.fillRect(rx(12, 2), s.y + 6, 2, 2)
+            ctx.fillRect(rx(14, 3), s.y + 5, 3, 1)
+            ctx.fillRect(rx(14, 3), s.y + 6 + snap, 3, 1)
+            ctx.fillStyle = '#b56d10'
+            ctx.fillRect(rx(13), s.y + 6, 1, 2)
         }
         const drawFlea = (f) => {
             const hop = Math.floor(state.frame / 5) % 2 === 0
-            ctx.fillStyle = '#5c6bff' // the arcade's tiny blue menace
-            ctx.fillRect(f.x + 5, f.y + 4, 6, 5)
+            // art(#12222 gap 4): the sky's answer reads as a DIVER at 1x — an
+            // arched hump back on the light ladder over a head-down pose, the
+            // teal eye leading the drop, antennae feeling ahead, and one
+            // folded spring leg per side that extends on the hop clock with a
+            // one-pixel bob so the fall pulses. The fall itself is the sim's;
+            // the pose is decor on the same wall-clock frame.
+            const y = f.y + (hop ? 0 : 1)
+            // spring legs — femur kicked back from the hip, tibia snapping
+            // down; folded under the body on one parity, extended on the next
+            ctx.fillStyle = '#5c6bff'
+            ctx.fillRect(f.x + 2, y + 5, 2, hop ? 3 : 2)
+            ctx.fillRect(f.x + 12, y + 5, 2, hop ? 3 : 2)
+            ctx.fillStyle = '#3a46b8'
+            ctx.fillRect(f.x + 3, y + (hop ? 8 : 7), 1, hop ? 3 : 4)
+            ctx.fillRect(f.x + 12, y + (hop ? 8 : 7), 1, hop ? 3 : 4)
+            // hump back — peak, lit crest, mid body, dark underside, seam
+            ctx.fillStyle = '#5c6bff'
+            ctx.fillRect(f.x + 6, y + 2, 4, 2)
             ctx.fillStyle = '#a6b4ff'
-            ctx.fillRect(f.x + 6, f.y + 4, 3, 2)
-            ctx.fillStyle = '#2fd6c3' // eyes
-            ctx.fillRect(f.x + 9, f.y + 5, 1, 1)
-            // spring legs fold and snap as it drives down the garden
-            ctx.strokeStyle = '#5c6bff'
-            ctx.beginPath(); ctx.moveTo(f.x + 6, f.y + 9); ctx.lineTo(f.x + (hop ? 3 : 5), f.y + (hop ? 13 : 11)); ctx.stroke()
-            ctx.beginPath(); ctx.moveTo(f.x + 10, f.y + 9); ctx.lineTo(f.x + (hop ? 13 : 11), f.y + (hop ? 13 : 11)); ctx.stroke()
+            ctx.fillRect(f.x + 5, y + 3, 6, 1)
+            ctx.fillStyle = '#5c6bff'
+            ctx.fillRect(f.x + 4, y + 4, 8, 3)
+            ctx.fillStyle = '#3a46b8'
+            ctx.fillRect(f.x + 5, y + 7, 6, 1)
+            ctx.fillRect(f.x + 8, y + 4, 1, 3)
+            // head-down: jaw, the teal eye leading the drop, antennae ahead
+            ctx.fillStyle = '#5c6bff'
+            ctx.fillRect(f.x + 6, y + 8, 4, 2)
+            ctx.fillStyle = '#3a46b8'
+            ctx.fillRect(f.x + 6, y + 9, 4, 1)
+            ctx.fillStyle = '#2fd6c3'
+            ctx.fillRect(f.x + 9, y + 8, 1, 1)
+            ctx.fillRect(f.x + 5, y + 10, 1, 1)
+            ctx.fillRect(f.x + 10, y + 10, 1, 1)
+            // front legs tucked at the thorax
+            ctx.strokeStyle = '#3a46b8'
+            ctx.beginPath(); ctx.moveTo(f.x + 5, y + 7); ctx.lineTo(f.x + 4, y + 9); ctx.stroke()
+            ctx.beginPath(); ctx.moveTo(f.x + 10, y + 7); ctx.lineTo(f.x + 11, y + 9); ctx.stroke()
         }
 
         // #5191 — the turret: the arcade's player role in the garden's own
@@ -1377,23 +1434,38 @@ const CentipedeGame = () => {
                     for (let x = 0; x < w; x += 6) g.fillRect(x + (i % 2) * 3, y, 3, 1)
                 }
             }
-            // grass: blades with mass, clustered into tufts (art #11147). The
-            // old row was a 1px hairline every 2px — uniform, weightless, a
-            // comb at play distance. Each blade is now 2px wide with a lit
-            // crest (light-from-above, the chain's #11138 ladder), heights
-            // quantised to 2..5 steps that drift along the frame so blades
-            // group into tufts with soil showing between, and tall blades
-            // light across the full tip.
-            for (let x = 0; x < w; x += 2) {
-                if (rnd() < 0.18) continue // tuft gap: a sliver of soil shows
-                const drift = Math.sin(x * 0.05) * 1.5 + rnd() * 2
-                const bh = Math.max(2, Math.min(5, 2 + Math.round(drift)))
-                const by = h - groundH - bh
-                g.fillStyle = '#1e4527'
-                g.fillRect(x, by, 2, bh)
-                g.fillStyle = '#2a5c35'
-                g.fillRect(x, by, 1, 1) // lit crest
-                if (bh >= 4) g.fillRect(x + 1, by, 1, 1)
+            // grass: the blade wall reads at 1x (#12222 gap 3). The #11147
+            // fringe was 2..5px of near-soil green standing above the rim —
+            // a comb whose body matched the topsoil value, so the strip read
+            // as flat bands with dashed furrows and the tufts never formed.
+            // Now the turf is tufted the way the look page promises: seeded
+            // tufts 8..16px wide with 5..9px of bare soil between, each an
+            // arch of 2px blades (edges 4px, crest 9px, whole-step heights)
+            // standing on the horizon, every blade a light-from-above
+            // ladder — dark base into the soil line, mid body a step above
+            // the topsoil, one lit tip row — so the band's top edge is a
+            // jagged crest line the eye lands on at any scale. Tones stay
+            // below sprite luminance and below the doubled rim: turf, never
+            // target. Render-only: the backdrop cache never sees the sim.
+            let gx = 0
+            while (gx < w) {
+                const tw = 8 + Math.floor(rnd() * 9) // tuft width 8..16
+                const n = Math.floor(tw / 2)
+                for (let b = 0; b < n; b++) {
+                    const x = gx + b * 2
+                    if (x >= w) break
+                    const t = n === 1 ? 1 : b / (n - 1) // 0..1 across the tuft
+                    const arch = Math.sin(t * Math.PI) // 0 at the edges, 1 at the crest
+                    const bh = 4 + Math.round(arch * 4 + rnd()) // 4..9, quantised
+                    const by = h - groundH - bh
+                    g.fillStyle = '#16301c'
+                    g.fillRect(x, by + bh - 2, 2, 2) // dark base into the soil
+                    g.fillStyle = '#245232'
+                    g.fillRect(x, by + 1, 2, bh - 3) // mid body
+                    g.fillStyle = '#3c7a4a'
+                    g.fillRect(x, by, 2, 1) // lit tip row
+                }
+                gx += tw + 5 + Math.floor(rnd() * 5) // bare soil between tufts
             }
             g.fillStyle = 'rgba(96, 190, 156, 0.5)'
             g.fillRect(0, h - groundH - 1, w, 1)
@@ -1761,6 +1833,12 @@ const CentipedeGame = () => {
                 playerY: Math.round(state.player.y),
             }),
             canvas: () => canvas,
+            // #3586 — one sync repaint per step(): the contract runs the sim but
+            // rAF cannot run mid-evaluate, so without this the canvas stays on
+            // the last loop frame and no contract-driven capture can see the
+            // art (#12222 gap-4 capture diagnosis, 2026-12-29; the GrindCity
+            // pattern). Draw-only: no sim state touched.
+            draw: () => { draw() },
             // snapshot/restore omitted: rand closure is not JSON-serializable (#391).
         })
 

@@ -18,9 +18,13 @@ flea answers anyone foolish enough to fire into empty sky.
   strip under the pad — a readable ground plane, not a whisper: the earth wears
   three strata, topsoil catching the light over mid soil over a darkest foot,
   the seams dithered in 1px checks and worked furrows cutting the mid band
-  (#11147), seeded clods keep the grain, and the turf is a wall of 2px blades
-  at quantised 2–5px heights with lit crests, clustered into tufts with soil
-  showing between (#11147); a doubled lit rim marks the horizon (#10121);
+  (#11147), seeded clods keep the grain, and the turf is a tufted blade wall
+  (#12222 gap 3): seeded tufts 8–16px wide with 5–9px of bare soil between,
+  each an arch of 2px blades at quantised 4–9px heights (edges low, crest
+  high), every blade a light-from-above ladder — dark base into the soil,
+  mid body a step above the topsoil, one lit tip row — so the horizon wears
+  a jagged crest line instead of a flat fringe; a doubled lit rim still
+  marks the horizon behind the tufts (#10121);
   spore dither and stalk silhouettes give the mid-field depth. Every cap hangs its own lamp-glow halo in its hue (#10089 art pass) —
   the garden lights itself from within, caps included. The halo wears stepped
   bands with checker-dithered seams (#11123): lamp-light in the frame's pixel
@@ -38,6 +42,16 @@ flea answers anyone foolish enough to fire into empty sky.
   stride wave travels down the chain instead of hiding under the neighbour's
   body. The corner highlight vanished at cabinet scale; the ladder is what the
   eye lands on.
+- **The menagerie reads as characters, not specks (#12222 gap 4):** at 1x the
+  scorpion is a plated carapace on the light ladder — dark underside, mid
+  body, lit crest, two dark seams splitting the abdomen — with its tail
+  curled over the back in three lit joints and the stinger hooked forward
+  with a wet tip, and claws that open and snap on the gait clock so the
+  reach reads as grip; the flea dives head-first: an arched hump back over a
+  lit crest, jaw and teal eye leading the drop, antennae feeling ahead, one
+  folded spring leg per side extending on the hop clock with a one-pixel bob
+  so the fall pulses. Render-only — both stay inside the 16px cell the
+  collision code tests.
 - **The one thing that gets real care:** the zapper's glide (ART.md rule 2) —
   it leans into travel, a thrust plume flickers under the skirt while moving,
   spent sparks settle and fade after the motion ends; the life pips stay
