@@ -275,24 +275,32 @@ export function applyPassRule({ pairVerdicts, absScores, target, strictness = 'm
 // SAME fire's two readings of the SAME evidence. #8522 blocks a merge ONLY
 // when something a player sees got WORSE, and the pair leg's 'before' is that
 // reading (#7995 item 6: applyPassRule never reads absScores — the pair leg
-// decides). But when the same fire's absolute leg scores the quality HIGHER
-// on the after recording, the two readings directly contradict each other:
-// "went WORSE" is then not proven, and an unproven block is exactly the stuck
-// gauge #8853 exists to stop (Jon on #8855: "we have to be careful about
-// getting stuck blocking something and letting the workers keep trying and
-// failing"). The #11769 record is the instance: all four swapped board runs
-// answered BEFORE on camera-angle reasoning while the same verdict's absolute
-// leg scored board 1->5 — the instrument arguing with itself, and the merge
-// blocked on the argument.
+// decides). But when the same fire's absolute leg does NOT score the quality
+// lower on the after recording — it scores it HIGHER, or EQUAL — the two
+// readings do not cohere: "went WORSE" is then not proven, and an unproven
+// block is exactly the stuck gauge #8853 exists to stop (Jon on #8855: "we
+// have to be careful about getting stuck blocking something and letting the
+// workers keep trying and failing"). The #11769 record is the instance: all
+// four swapped board runs answered BEFORE on camera-angle reasoning while the
+// same verdict's absolute leg scored board 1->5 — the instrument arguing with
+// itself, and the merge blocked on the argument. #12330 widened this to the
+// EQUAL case: PR #12313 (slice #12293) REJECTed twice on pair-leg reads the
+// hue-only diff cannot produce, the second at an effects 1->1 absolute against
+// a pair BEFORE — one reading saw a regression, the other saw no change, and
+// the merge blocked on the split.
 //
 // The #8828 family's answer applies: incoherent signals downgrade to `same`
 // with the contradiction on the record — never block on incoherence. This is
 // a coherence gate, NOT the absolute leg overriding the pair leg: the pair
-// leg still decides whenever the legs agree, and only a DIRECT opposition
-// cancels — a missing score, an equal score, or a same-direction score never
-// downgrades (the conservative read stands; honest skip, never assumed). The
-// raw pair read rides the record (rawSide) and the run texts stay in pairRuns:
-// the contradiction is shown on the face of the verdict, never hidden.
+// leg still decides whenever the legs agree, and only an incoherent pair
+// cancels — a missing score, or a same-direction score (the absolute leg ALSO
+// scores the quality lower, so both readings say WORSE), never downgrades (the
+// conservative read stands where the legs agree; honest skip, never assumed).
+// An equal score now joins the direct opposition as incoherent (#12330): the
+// absolute leg saw no change, so "worse" is one leg of a split reading, not
+// proven (#8522). The raw pair read rides the record (rawSide) and the run
+// texts stay in pairRuns: the contradiction is shown on the face of the
+// verdict, never hidden.
 // applyPassRule is untouched — it still never reads absScores; the downgrade
 // happens here, on the pair verdicts, before the rule runs.
 export function legContradictions(pairVerdicts, absScores) {
@@ -301,8 +309,8 @@ export function legContradictions(pairVerdicts, absScores) {
     if (!v || v.side !== 'before') continue
     const b = absScores?.before?.[q]
     const a = absScores?.after?.[q]
-    if (b == null || a == null || a <= b) continue
-    out[q] = `pair leg said BEFORE better, but the absolute leg on the same fire scored ${q} ${b}->${a} — the two readings of the same evidence directly contradict; "went WORSE" is unproven and only proven-worse blocks (#8522) — reads same (#11246)`
+    if (b == null || a == null || a < b) continue
+    out[q] = `pair leg said BEFORE better, but the absolute leg on the same fire scored ${q} ${b}->${a} — it did not score the quality lower, so the two readings of the same evidence contradict; "went WORSE" is unproven and only proven-worse blocks (#8522) — reads same (#11246, widened #12330)`
   }
   return out
 }
