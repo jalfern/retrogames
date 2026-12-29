@@ -128,31 +128,150 @@ function pageTexture () {
     g.fillStyle = gr
     g.fillRect(x - r, y - r, r * 2, r * 2)
   }
-  // the island's chart: coastlines in sepia ink
-  g.strokeStyle = '#6b4a2a'
+  // the island's chart: a charted shore, not a doodle (#12140 audit — the
+  // open spread is the view the player reads longest; the old single wobbly
+  // loop read as a lollipop). Sepia ink on old paper: a smooth multi-anchor
+  // coast with a hand-inked echo line, soundings hatched seaward of every
+  // other anchor, contour-ring hills with a wash under them, a stippled
+  // lagoon shore, a compass rose and a scale bar.
+  const INK = '#6b4a2a'
+  const smooth = (pts) => {
+    // closed smooth polyline: quadratic through anchor midpoints
+    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+    const n = pts.length
+    g.moveTo(...mid(pts[n - 1], pts[0]))
+    for (let i = 0; i < n; i += 1) {
+      const p = pts[i]
+      const m = mid(p, pts[(i + 1) % n])
+      g.quadraticCurveTo(p[0], p[1], m[0], m[1])
+    }
+    g.closePath()
+  }
+  const shore = [
+    [152, 428], [140, 382], [148, 336], [172, 300], [206, 276], [243, 264],
+    [272, 268], [296, 258], [330, 268], [362, 290], [386, 320], [398, 356],
+    [392, 396], [368, 432], [334, 458], [296, 472], [262, 468], [232, 480],
+    [196, 470], [168, 452],
+  ]
+  const cx = shore.reduce((s, p) => s + p[0], 0) / shore.length
+  const cy = shore.reduce((s, p) => s + p[1], 0) / shore.length
+  // the shore: ink line, then a faint offset echo a second pass would leave
+  g.strokeStyle = INK
   g.lineWidth = 3
-  g.beginPath() // main island silhouette, one closed wandering line
-  g.moveTo(150, 430)
-  g.bezierCurveTo(120, 350, 160, 280, 230, 260)
-  g.bezierCurveTo(300, 240, 380, 270, 400, 340)
-  g.bezierCurveTo(420, 410, 370, 470, 300, 480)
-  g.bezierCurveTo(230, 490, 175, 480, 150, 430)
+  g.beginPath()
+  smooth(shore)
   g.stroke()
+  g.save()
+  g.translate(2, 2.5)
+  g.strokeStyle = 'rgba(107,74,42,0.35)'
+  g.lineWidth = 1.5
+  g.beginPath()
+  smooth(shore)
+  g.stroke()
+  g.restore()
+  // soundings: short seaward ticks off every other anchor (the chart's voice
+  // that the line is a measured coast, not a shape)
+  g.strokeStyle = 'rgba(107,74,42,0.5)'
+  g.lineWidth = 1.5
+  for (let i = 0; i < shore.length; i += 2) {
+    const [px, py] = shore[i]
+    const dx = px - cx
+    const dy = py - cy
+    const len = Math.hypot(dx, dy) || 1
+    const nx = dx / len
+    const ny = dy / len
+    g.beginPath()
+    g.moveTo(px + nx * 5, py + ny * 5)
+    g.lineTo(px + nx * (13 + (i % 4)), py + ny * (13 + (i % 4)))
+    g.stroke()
+  }
+  // hills: three contour-ring clusters with a soft wash under each — relief
+  // on the page, the way a charted island carries its high ground
+  const hill = (hx, hy, r, rings) => {
+    const wash = g.createRadialGradient(hx, hy, 0, hx, hy, r * 1.5)
+    wash.addColorStop(0, 'rgba(107,74,42,0.10)')
+    wash.addColorStop(1, 'rgba(107,74,42,0)')
+    g.fillStyle = wash
+    g.fillRect(hx - r * 1.5, hy - r * 1.5, r * 3, r * 3)
+    g.strokeStyle = 'rgba(107,74,42,0.55)'
+    for (let k = 0; k < rings; k += 1) {
+      const rr = r * (1 - k * 0.26)
+      g.lineWidth = k === 0 ? 1.5 : 1
+      g.beginPath()
+      const pts = []
+      for (let s = 0; s < 8; s += 1) {
+        const a = (s / 8) * Math.PI * 2
+        const wob = 0.82 + 0.3 * Math.sin(s * 2.7 + k * 1.9 + hx)
+        pts.push([hx + Math.cos(a) * rr * wob, hy + Math.sin(a) * rr * wob * 0.72])
+      }
+      smooth(pts)
+      g.stroke()
+    }
+  }
+  hill(232, 330, 34, 3)
+  hill(306, 322, 26, 3)
+  hill(214, 396, 18, 2)
+  // the lagoon: an inner water with a stippled shore
+  const lagoon = [
+    [246, 430], [262, 414], [288, 410], [310, 420], [316, 440],
+    [304, 456], [278, 460], [254, 450],
+  ]
+  g.strokeStyle = INK
   g.lineWidth = 2
-  g.beginPath() // the inner lagoon
-  g.moveTo(240, 360)
-  g.bezierCurveTo(260, 330, 320, 330, 330, 370)
-  g.bezierCurveTo(340, 410, 290, 430, 260, 410)
-  g.bezierCurveTo(240, 395, 235, 375, 240, 360)
+  g.beginPath()
+  smooth(lagoon)
   g.stroke()
+  g.fillStyle = 'rgba(107,74,42,0.45)'
+  for (let i = 0; i < lagoon.length; i += 1) {
+    const [lx, ly] = lagoon[i]
+    g.beginPath()
+    g.arc(lx + 3, ly + 4, 1.4, 0, Math.PI * 2)
+    g.fill()
+  }
+  // compass rose: eight spokes, the long four heavier, a tick for north
+  g.strokeStyle = INK
+  const rx = 396
+  const ry = 168
+  g.lineWidth = 1.5
+  g.beginPath()
+  g.arc(rx, ry, 24, 0, Math.PI * 2)
+  g.stroke()
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * Math.PI * 2 - Math.PI / 2
+    const long = i % 2 === 0
+    g.lineWidth = long ? 2 : 1
+    g.beginPath()
+    g.moveTo(rx + Math.cos(a) * (long ? 4 : 8), ry + Math.sin(a) * (long ? 4 : 8))
+    g.lineTo(rx + Math.cos(a) * (long ? 24 : 16), ry + Math.sin(a) * (long ? 24 : 16))
+    g.stroke()
+  }
+  g.fillStyle = INK
+  g.beginPath()
+  g.arc(rx, ry, 2.5, 0, Math.PI * 2)
+  g.fill()
+  // scale bar: a ruled line with three ticks, bottom-left of the chart
+  g.strokeStyle = INK
+  g.lineWidth = 2
+  g.beginPath()
+  g.moveTo(96, 512)
+  g.lineTo(216, 512)
+  g.stroke()
+  g.lineWidth = 1.5
+  for (let i = 0; i <= 3; i += 1) {
+    const tx = 96 + i * 40
+    g.beginPath()
+    g.moveTo(tx, 506)
+    g.lineTo(tx, 518)
+    g.stroke()
+  }
   // ruled header + margin notes
-  g.fillStyle = '#6b4a2a'
+  g.fillStyle = INK
   g.fillRect(120, 120, 272, 5)
   g.fillRect(150, 150, 212, 3)
   g.fillStyle = 'rgba(107,74,42,0.6)'
   for (let i = 0; i < 6; i += 1) {
     const w = 200 - i * 18
-    g.fillRect((512 - w) / 2, 540 + i * 22, w, 3)
+    g.fillRect((512 - w) / 2, 560 + i * 20, w, 3)
   }
   const t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
