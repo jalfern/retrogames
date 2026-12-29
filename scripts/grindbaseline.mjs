@@ -161,7 +161,10 @@ const RUNS = [
     // the HUD — and with #9105's dome coverage law the hall's open side wears
     // the house sky in every tile the sheet shoots. The mark window seats on the
     // measured span when the baseline re-records (the east legs' law);
-    // ?stage=12 seats the rung on the harness reset (index.jsx).
+    // ?stage=12 seats the rung on the harness reset (index.jsx). #12461: the run's
+    // game-cam sheet is a native-res deck-band window (SHEET), not the horizon-band
+    // window — inside the hall the horizon anchor frames empty sky and the deck reads
+    // at 0 px; the deck band (subject+deck centre 895,790 at the mid frame) is framed.
     { id: 'terminal', feature: 'THE TERMINAL — the ladder\'s sixth park, the city\'s transit hall', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 12 },
     // #9160 — THE COMMONS: the fourth park's own run (the breadth law — one run
     // in every level; the recorder carried no COMMONS entry until this slice,
@@ -709,9 +712,21 @@ const DRIVE = ({ seed, ticks, marks, pat, chars, covered, thr }) => {
 //     window would capture only 5.9% of the change.
 // The JUDGE camera keeps the 4x3 grid: its qualities (animation/board/tricks/effects)
 // ride the full frames and the band is background there.
+//
+// #12461: the anchors above are the OUTDOOR horizon band. The TERMINAL run rides the
+// transit hall, and there the horizon anchor frames empty hall sky: measured on the
+// 3dc67fe recording the window x[1320,1800) y[165,496) captures 0 px of the subject's
+// deck (native x[815,975) y[670,910) at the mid frame — cap to wheels), so the deck
+// legibility discipline (#12370/#12376, "the deck reads out of its own shadow at chase
+// scale") cannot be judged on the recorded run. The terminal run therefore anchors its
+// game-cam window on the deck band instead: the subject+deck centre (895,790), window
+// x[655,1135) y[625,956) — cap, deck, wheels and the deck's own shadow inside with
+// ~47 px of margin top and bottom. Both anchors stay FIXED literals, pure functions of
+// the frame (fair on both pair sides; the sim hash is identical across sessions, so the
+// mid-frame geometry is too).
 // NB: SHEET is stringified into the page by page.evaluate — it must stay self-contained
 // (no module-scope free variables), so the anchors are inline literals, not consts.
-const SHEET = ({ frames, ticksAt, pads, trace, chars, cam }) => {
+const SHEET = ({ frames, ticksAt, pads, trace, chars, cam, run }) => {
     const load = (src) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src })
     return (async () => {
         if (cam === 'game') {
@@ -719,8 +734,9 @@ const SHEET = ({ frames, ticksAt, pads, trace, chars, cam }) => {
             const im = await load(frames[Math.floor(frames.length / 2)])
             const fw = im.naturalWidth, fh = im.naturalHeight
             const cropW = 480, cropH = 331   // == the composed tile: renders 1:1, no resample
-            const sx = Math.min(fw - cropW, Math.round((1320 / 1800) * fw))  // strongest 480px building-cluster span (native x[1320,1800)); subject occludes the centre
-            const sy = Math.max(0, Math.min(fh - cropH, Math.round((330 / 1240) * fh - cropH / 2)))  // band strip centre; measured change y[320,474] sits inside window rows [165,496)
+            // #12461: terminal anchors on the deck band, every other run on the horizon band
+            const sx = Math.min(fw - cropW, Math.round((run === 'terminal' ? 655 : 1320) / 1800 * fw))  // terminal: subject+deck centre x 895; else strongest 480px building-cluster span (native x[1320,1800)); subject occludes the centre
+            const sy = Math.max(0, Math.min(fh - cropH, Math.round(((run === 'terminal' ? 790 : 330) / 1240) * fh - cropH / 2)))  // terminal: deck-band centre y 790, window rows [625,956); else band strip centre, measured change y[320,474] inside rows [165,496)
             const cv = document.createElement('canvas'); cv.width = cropW; cv.height = cropH
             cv.getContext('2d').drawImage(im, sx, sy, cropW, cropH, 0, 0, cropW, cropH)
             return cv.toDataURL('image/png')
@@ -884,7 +900,7 @@ try {
                     if (!out.metaId || out.metaId !== 'grind-city') throw new Error(`page did not mount grind-city (got ${out.metaId})`)
                     const d = join(outDir, `run-${run.id}-${cam}`)
                     mkdirSync(d, { recursive: true })
-                    const sheet = await page.evaluate(SHEET, { frames: out.frames, ticksAt: out.ticksAt, pads: out.pads, trace: out.trace, chars: CHARS, cam })
+                    const sheet = await page.evaluate(SHEET, { frames: out.frames, ticksAt: out.ticksAt, pads: out.pads, trace: out.trace, chars: CHARS, cam, run: run.id })
                     writeFileSync(join(d, 'sheet.png'), Buffer.from(sheet.split(',')[1], 'base64'))
                     out.frames.forEach((f, i) => writeFileSync(join(d, `frame-${String(i).padStart(2, '0')}.png`), Buffer.from(f.split(',')[1], 'base64')))
                     writeFileSync(join(d, 'pads.txt'), out.pads)
