@@ -269,9 +269,19 @@ Gates: the opening/ramp/cap pins (4, 6, 10, 11 at waves 1/2/4/5, 11 at wave
 the ramp halves to +1 with the opening intact; both die. Mutant count 42,
 recounted from the array.
 
+**One proxy lost its bite — and got a direct pin.** The mutant re-run measured
+**41/42**: "the driver's eye forgets the wrap" (phantom distances at the seam)
+survived — the cabinet's thinner opening gave the blind eye room to bank a full
+wave set on the fast fleet, where the port law's denser field had killed it by
+mortality. The sweep floors are quality *proxies*; this law got a direct pin
+instead (§seam fold in asteroidscheck): a rock 40 px across the wrap is 40 px
+AHEAD to the fold — the gun meets it on the first tick and the rock dies by
+fire — while the phantom fold reads 560 px BEHIND and never fires. Fail-once
+proved: planting the mutant's `span*4` thresholds turns both seam legs red.
+
 ## Verify
 ```
-npm run asteroidscheck            # determinism + 1979 law + wiring + driver sweep + seat/saucer/hyper/look/panic/learning/kiting/ram rules (167 gates)
+npm run asteroidscheck            # determinism + 1979 law + wiring + driver sweep + seat/saucer/hyper/look/panic/learning/kiting/ram rules (169 gates)
 npm run asteroidscheck -- --mutant  # 42 mutants (8 core/wiring + 7 b26 driver + 6 saucer/heartbeat + 5 hyperspace + 3 look polish + 2 panic reserve + 2 learning curve + 4 kiting/bounty + 3 saucer-tell + 2 wave law), all must die — recounted from the MUTANTS array (#12350; #12331 had recounted it at 40)
 ASTEROID_SWEEP=fast npm run asteroidscheck  # 12-seed × 60 s sweep (what the mutant children run)
 npm run watchcheck -- --only asteroids      # live seat: seat/blips/takeover/re-seat

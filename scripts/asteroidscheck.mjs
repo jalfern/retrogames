@@ -238,6 +238,11 @@ console.log('WATCH driver sweep: 40 seeds x 120 s of seated play on the shipped 
     // full sweep's own law (SEEDS/SEEDS, already required at 40): a banked
     // wave IS the driver's quality signal, and seeded luck that hides a dead
     // eye is exactly what this sweep exists to refuse.
+    // #12350: the cabinet's thinner opening weakened this proxy AGAIN — the
+    // wrap-blind eye survived the fast fleet (measured 41/42: the room let a
+    // dead eye coast to a full wave set). The fold rule now carries a direct
+    // pin as well (§seam fold below); these floors stay, as backup — not as
+    // the whole defence.
     ok(wavesBanked >= SEEDS, 'every seed banks at least one full wave', `${wavesBanked}/${SEEDS}`)
     ok(minScore >= (FAST ? 2500 : 6000), `worst seed still scores ${FAST ? 2500 : 6000}+ under the watch`, `${minScore}`)
     ok(total >= (FAST ? SEEDS * 2500 : 300000), 'the fleet banks its combined floor (score is real progress, not coasting)', `${total}`)
@@ -738,6 +743,48 @@ console.log('panic reserve (#2001 pt4): doomed ships jump, safe ones keep the wh
     }
     ok(earlyJumps === 0, 'the reserve is never spent early — calm fields keep the wheel', `${earlyJumps}`)
 }
+
+// ------------------------------------------------------------- seam fold ----
+// #12350 — the eye folds the seam. The sweep's mortality floors are proxies
+// for driver quality, and the cabinet's thinner opening weakened one of them:
+// the wrap-blind eye ("phantom distances at the seam") now banks a full wave
+// set on the fast fleet — measured 41/42, that leg survived the sweep. The
+// law gets a direct pin instead: the whole field wraps — so does the eye. A
+// rock 40 px across the wrap is 40 px AHEAD to the fold, and the gun meets
+// it on the first tick; the phantom fold (span*4 thresholds) reads 560 px
+// BEHIND, never fires, and the rock lives. Both legs pinned across five
+// seats; kill window 240 (measured 68–109 on these seats, 185 worst of 24).
+const seamWorld = (sd) => {
+    const gs = makeRun(sd, { width: 600, height: 800 })
+    gs.attract = false
+    gs.watching = true
+    gs.invulnUntil = 0
+    gs.saucers = []
+    gs.nextSaucerAt = 100000 // pinned: no second hull inside the window
+    gs.ship.x = 590
+    gs.ship.y = 400
+    gs.asteroids = [
+        { x: 60, y: 60, vx: 0, vy: 0, size: 40, vertices: [] },  // spectator, far away
+        { x: 30, y: 400, vx: 0, vy: 0, size: 40, vertices: [] }, // 40 px across the seam
+    ]
+    return gs
+}
+let seamMet = 0
+let seamKilled = 0
+for (const sd of [11, 44, 55, 7, 2026]) {
+    const gs = seamWorld(sd)
+    const first = watchStep(gs)
+    if (first && first.fire === true) seamMet++
+    for (let t = 0; t < 240 && !gs.over; t++) {
+        tickAsteroids(gs, watchStep(gs) || { left: false, right: false, thrust: false, fire: false })
+        if (gs.score > 0) break // the first kill ends the witness
+    }
+    // score > 0 = a rock died by fire (only the gun kills rocks here); 3 =
+    // it was the seam rock — large, split to 2 mediums + the spectator.
+    if (gs.score > 0 && gs.asteroids.length === 3) seamKilled++
+}
+ok(seamMet === 5, 'the eye folds the seam — a rock 40 px across the wrap is met with the gun on the first tick', `${seamMet}/5 seats fire`)
+ok(seamKilled === 5, 'the gun MEETS it — the seam rock dies by fire across the wrap; the phantom eye never fires', `${seamKilled}/5 seats kill`)
 
 // ---------------------------------------------------------- kiting dance ----
 // #3706 — the machine pays 200/1000 for the saucers, and the arcade's answer
