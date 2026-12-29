@@ -40,6 +40,20 @@ export const GATOR_OPEN = 48
 export const HOME_GATOR_CYCLE = 4 * 60
 export const HOME_GATOR_OPEN = 48
 export const GATOR_MOUTH = CELL
+// #12443 — snakes and otters: the last two names on Wikipedia §Gameplay's
+// death list ("The player must avoid snakes, otters, and the open mouths of
+// alligators"). The snake sweeps RIVER_BOT in the lane's drift direction on a
+// seeded phase; the otter surfaces at a fixed spot on RIVER_TOP on the home
+// gator's peek cycle. Both are analytic in (lane.t + dt) — zero new dice
+// rolls, so #9402's buildWorld draw order and stateHash stay untouched — and
+// both ride the existing log lanes, so every river row stays crossable while
+// the danger is real.
+export const SNAKE_CYCLE = 4 * 60
+export const SNAKE_ACTIVE = 60
+export const SNAKE_LEN = 2 * CELL
+export const SNAKE_SPEED = (W + SNAKE_LEN) / SNAKE_ACTIVE // 5 px/tick: the sweep clears the board inside SNAKE_ACTIVE
+export const OTTER_X = W / 2
+export const OTTER_R = CELL
 
 // Row map (top to bottom): 0 = homes, 1-4 = river, 5 = median,
 // 6-10 = road (8 is the rest lane), 11 = start.
@@ -117,6 +131,12 @@ export function deathStyle(cause) {
     // the band, so its mark is a dark hole with debris — never the water
     // ripple ringing over land (#1508's distinct-death law).
     if (cause === 'homegap') return { kind: 'hole', color: '#79c96f' }
+    // #12443 — the snake's coil and the otter's chomp: the last two names on
+    // Wikipedia §Gameplay's death list get their own marks (#1508's
+    // distinct-death law) — a jade coil no other death wears, an otter brown
+    // no mark has ever used.
+    if (cause === 'snake') return { kind: 'coil', color: '#2fd4a7' }
+    if (cause === 'otter') return { kind: 'chomp', color: '#b06a3b' }
     return { kind: 'ripple', color: 'rgba(160,210,255,0.9)' } // water / default
 }
 
@@ -207,6 +227,47 @@ export const homeGatorOutAt = (gs, hi, t = gs.tickN) => {
 }
 export const homeGatorOut = (gs, hi) => homeGatorOutAt(gs, hi, gs.tickN)
 
+// #12443 — the snake and the otter, the analytic twins of the gator machinery
+// above. The snake (RIVER_BOT's lane — the first river row a crossing frog
+// meets) sweeps the whole lane in the lane's drift direction: active for
+// SNAKE_ACTIVE ticks out of every SNAKE_CYCLE on the lane's seeded phase,
+// entering at the trailing board edge and leaving at the leading one —
+// SNAKE_SPEED px/tick so the sweep clears the board exactly inside the active
+// window. The otter (RIVER_TOP's lane — the last row before the homes)
+// surfaces at a fixed spot (OTTER_X) on the home gator's peek cycle
+// (HOME_GATOR_CYCLE/OPEN): out is deadly, in is water like any other gap. Both
+// are pure functions of (seeded lane.t + dt): zero new dice rolls, so #9402's
+// buildWorld draw order and stateHash stay untouched, and both host lanes keep
+// their logs, so every river row stays crossable between hazards.
+export const snakeActiveAt = (gs, dt = 0) =>
+    mod(gs.riverLanes[RIVER_BOT - RIVER_TOP].t + dt, SNAKE_CYCLE) < SNAKE_ACTIVE
+// Left edge of the 2-cell body: dir > 0 enters at -SNAKE_LEN and sweeps to W;
+// dir < 0 enters at W and sweeps to -SNAKE_LEN (the same 5 px/tick either way).
+export const snakeXAt = (gs, dt = 0) => {
+    const lane = gs.riverLanes[RIVER_BOT - RIVER_TOP]
+    const ph = mod(lane.t + dt, SNAKE_CYCLE)
+    return lane.dir > 0 ? -SNAKE_LEN + ph * SNAKE_SPEED : W - ph * SNAKE_SPEED
+}
+export const otterOutAt = (gs, dt = 0) =>
+    mod(gs.riverLanes[0].t + dt, HOME_GATOR_CYCLE) < HOME_GATOR_OPEN
+// Lethal bands — the seat-refusal twins of gatorMouthAt/gatorZoneAt. The
+// shipped tick kills on ±2 (a human may still take the risk and ride the edge,
+// exactly like a closed gator mouth); supportAt/supportedAtT refuse a wider ±5
+// (the same-tick-drift margin, #9402) via the margin argument m. dt projects
+// the HAZARD (sweep position / peek phase); the caller owns the frog's own
+// drift, exactly like gatorMouthAt.
+export const snakeZoneAt = (gs, row, x, dt = 0, m = 2) => {
+    if (row !== RIVER_BOT) return false
+    if (!snakeActiveAt(gs, dt)) return false
+    const sx = snakeXAt(gs, dt)
+    return x >= sx - m && x <= sx + SNAKE_LEN + m
+}
+export const otterZoneAt = (gs, row, x, dt = 0, m = 2) => {
+    if (row !== RIVER_TOP) return false
+    if (!otterOutAt(gs, dt)) return false
+    return Math.abs(x - OTTER_X) < OTTER_R + m
+}
+
 const laneAt = (gs, row) => (row >= RIVER_TOP && row <= RIVER_BOT)
     ? gs.riverLanes[row - RIVER_TOP]
     : (gs.roadLanes[row] || null)
@@ -223,6 +284,10 @@ export function supportAt(gs, row, x) {
     if (!surfaced(lane)) return false
     // #9402 — an open gator mouth is water, not a back: no support there.
     if (lane.kind === 'gator' && gatorMouthAt(gs, row, x)) return false
+    // #12443 — the snake's sweep and the otter's spot are water too, at the
+    // wider seat margin so the planner never aims at an edge it can't take.
+    if (snakeZoneAt(gs, row, x, 0, 5)) return false
+    if (otterZoneAt(gs, row, x, 0, 5)) return false
     return spansOf(lane).some(s => x >= s.x - 4 && x <= s.x + s.w + 4)
 }
 
@@ -493,6 +558,11 @@ export function hop(gs, dx, dy) {
     } else if (row >= RIVER_TOP && row <= RIVER_BOT) {
         // #9402 — landing in an open mouth is the jaws' death, not a splash.
         if (gatorMouthAt(gs, row, nx)) { die(gs, 'gator'); return { kind: 'died', cause: 'gator', row } }
+        // #12443 — landing in the snake's sweep or onto the surfaced otter is
+        // its own death, checked before support so the mark is the hazard, not
+        // the water behind the gap.
+        if (snakeZoneAt(gs, row, nx)) { die(gs, 'snake'); return { kind: 'died', cause: 'snake', row } }
+        if (otterZoneAt(gs, row, nx)) { die(gs, 'otter'); return { kind: 'died', cause: 'otter', row } }
         if (supportAt(gs, row, nx)) frog.riding = row - RIVER_TOP
         else { die(gs, 'water'); return { kind: 'died', cause: 'water', row } }
     }
@@ -540,6 +610,9 @@ export function demoStep(gs) {
         const upLane = r - 1 >= RIVER_TOP && r - 1 <= RIVER_BOT ? gs.riverLanes[r - 1 - RIVER_TOP] : null
         const upOpen = !!upLane && upLane.kind === 'gator' && jawOpen(upLane)
         const gatorOpen = lane.kind === 'gator' && jawOpen(lane)
+        // #12443 — the snake's sweep on this row, or the otter surfaced near it.
+        const snakeSweeping = r === RIVER_BOT && snakeActiveAt(gs)
+        const otterSurfaced = r === RIVER_TOP && otterOutAt(gs) && Math.abs(frog.x - OTTER_X) < 3 * CELL
         const fwd = (supportAt(gs, r - 1, frog.x) && !upOpen)
             || (r - 1 === HOME_ROW && houseAt(frog.x) >= 0 && !gs.houses[houseAt(frog.x)].filled
                 && !homeGatorOut(gs, houseAt(frog.x)))
@@ -547,6 +620,13 @@ export function demoStep(gs) {
         else if (fwd && !diving && supportAt(gs, r, frog.x)) hop(gs, 0, -1)
         else if (gatorOpen) {
             const d = gs.rand() < 0.5 ? -1 : 1
+            if (supportAt(gs, r, frog.x + d * CELL) && frog.x + d * CELL > CELL && frog.x + d * CELL < W - CELL) hop(gs, d, 0)
+        } else if (snakeSweeping || otterSurfaced) {
+            // #12443 — the same struggle as the open jaws: run AHEAD of the
+            // sweep (the lane's own drift direction), leave the otter's spot
+            // BEHIND; one cell of clear log per hop while the row above stays
+            // blocked. Dying trapped is honest — the original's hazards did.
+            const d = snakeSweeping ? lane.dir : (frog.x < OTTER_X ? -1 : 1)
             if (supportAt(gs, r, frog.x + d * CELL) && frog.x + d * CELL > CELL && frog.x + d * CELL < W - CELL) hop(gs, d, 0)
         } else if (diving) {
             const d = gs.rand() < 0.5 ? -1 : 1
@@ -613,6 +693,10 @@ const supportedAtT = (gs, row, x, dt, m) => {
         }
         return false
     }
+    // #12443 — the snake's sweep and the otter's spot never support for the
+    // seat either, at the same ±5 same-tick-drift margin as the jaws above.
+    if (snakeZoneAt(gs, row, x, dt, 5)) return false
+    if (otterZoneAt(gs, row, x, dt, 5)) return false
     for (const it of lane.items) {
         const sx = spanAt(lane, it, dt, m)
         if (x >= sx - 4 && x <= sx + it.w * CELL + 4) return true
@@ -703,6 +787,10 @@ function greedyRun(gs, m, dt0, row0, x0, riding0, time0) {
             if (lane.dive && mod(lane.t + dt, DIVE_CYCLE) >= DIVE_UP) return { died: dt, home: 0, bestDist: bestD }
             // #9402 — the jaws catch a rider the drift carries into the mouth.
             if (lane.kind === 'gator' && gatorMouthAt(gs, row, x, dt, m)) return { died: dt, home: 0, bestDist: bestD }
+            // #12443 — the same for the sweep and the spot: a rider carried
+            // into them dies exactly like a rider carried into the jaws.
+            if (snakeZoneAt(gs, row, x, dt, m)) return { died: dt, home: 0, bestDist: bestD }
+            if (otterZoneAt(gs, row, x, dt, m)) return { died: dt, home: 0, bestDist: bestD }
         }
         if (crushedAtT(gs, row, x, dt, m)) return { died: dt, home: 0, bestDist: bestD }
         if (x < CELL * 0.4 || x > W - CELL * 0.4) return { died: dt, home: 0, bestDist: bestD }
@@ -831,6 +919,9 @@ function rollout(gs, dx, dy) {
             if (lane.dive && mod(lane.t + dt, DIVE_CYCLE) >= DIVE_UP) { survived = dt; break }
             // #9402 — the carried ride ends in the jaws if the mouth opens on it.
             if (lane.kind === 'gator' && gatorMouthAt(gs, RIVER_TOP + r.riding, xx, dt, m)) { survived = dt; break }
+            // #12443 — and ends the same way on the sweep or the spot.
+            if (snakeZoneAt(gs, RIVER_TOP + r.riding, xx, dt, m)) { survived = dt; break }
+            if (otterZoneAt(gs, RIVER_TOP + r.riding, xx, dt, m)) { survived = dt; break }
             if (xx < CELL * 0.4 || xx > W - CELL * 0.4) { survived = dt; break }
         }
     }
@@ -934,6 +1025,10 @@ export function tickFrogger(gs, humanHop = null) {
             // #9402 — the ride drifts the frog into the jaws: standing in an
             // open mouth kills exactly like landing in one.
             else if (lane.kind === 'gator' && gatorMouthAt(gs, frog.row, frog.x)) { die(gs, 'gator'); ev.died = 'gator' }
+            // #12443 — the drift carries the rider into the sweep or the spot
+            // the same way: every river death cause gets its own honest event.
+            else if (snakeZoneAt(gs, frog.row, frog.x)) { die(gs, 'snake'); ev.died = 'snake' }
+            else if (otterZoneAt(gs, frog.row, frog.x)) { die(gs, 'otter'); ev.died = 'otter' }
         }
         if (frog.state === 'alive') {
             if (crushAt(gs, frog.row, frog.x)) { die(gs, 'car'); ev.died = 'car' }
