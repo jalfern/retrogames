@@ -1,68 +1,93 @@
-# STATE — forge lane b (M3 Studio 2), session 2026-12-29, 3h box — one ship
+# STATE — forge lane c (M5 Studio 1), session 2026-12-29, 3h box — one ship
 
-## Shipped this session (MARBLE MADNESS: the goal label gets the glyph margin law)
+## Shipped this session (ASTEROIDS: the shared-field law — saucers die on rocks)
 
-- **#12405 → PR #12414 → `8b30fb8` merged** (issue CLOSED by `Closes #12405`).
-  Never-dry rung: the ladder claimed nothing; the picker answered
-  `KICK MARBLE MADNESS 0 weak` — gap 0 was a **phantom** (landscape chrome
-  shipped #12402 → PR #12403 → `08d2432` but the README bullet was never
-  closed by the book, so parseGaps kept re-kicking it). The real unowned gap
-  was `MarbleMadness#1` (#12405, `feedback`+`lane:qa`, unheld): claimed for
-  slot b and shipped.
-- **Scan first, fix second.** Exhaustive `goalCompass` sweep: with the marble
-  frame-centred the inward label offset is self-protecting — **0 clips** at
-  390×700 / 844×330 / 512×384. The real clip band lives in the **camera-lag
-  regime** (marble off-centre mid-roll, steep goal bearing, portrait): the
-  chevron clamps at an edge and the inboard label pushed the glyph box up to
-  **3.5px off-canvas** (56 of 8153 positions).
-- **The fix**: one clamp law on the goal label's `tx`/`ty`, the rival's #9520
-  gap-6 constants (`[26, cw-26] × [30, ch-8]`; y≥30 clears the 20px HUD band).
-  Ring and chevron stay honest; only the glyphs get the margin. Covers both
-  orientations by construction.
-- **The issue's item 2 (ART.md critique) posted BEFORE the fix**, as the
-  issue's law requires: ranked list — rank 1 this fix; rank 2 sameness test
-  PASS (contact sheet vs mario/galaga/asteroids/joust — the isometric
-  checkered course is unique in the cabinet); ranks 3–5 noted not fixed
-  (banner stripe hard-cuts instead of easing; HUD band carries no gold
-  accent; WATCH pill is chrome, not game-look).
-- Proof: `npm run marblecheck` all green incl. two amended-in-place pins
-  (lag-regime sweep: unclamped clips somewhere, clamped never; painter seam
-  regex); `neverbudrycheck` amended in place too — its #9705 pin held the
-  two-open-bullets state and went red when both closed (first static run
-  FAILURE); the pin returns to EMPTY with the original law; lint:marble/
-  mario/fps/ai 0 errors; gapclosurecheck 0 phantoms; build green; CI
-  `static` SUCCESS on re-run; merged via forge-merge.sh on green.
-- README closed **by the book** (the `Closed by #N` phrasing parseGaps
-  reads): the stale landscape-chrome bullet AND the goal-distance bullet
-  (with the scan truth — the scout's "ring's screen position / half the
-  glyphs" description was imprecise; the family is real, the geometry
-  differs).
+- **#12366 stage → PR #12399 → `bd19a2c` merged** (PR body says `Part of #12366`
+  — the issue stays OPEN: two scout-round-2 gaps remain for the next lane).
+  The warden ticked slot c never-dry (weakest stage: ASTEROIDS 0 weak); the
+  ladder's upper rungs were empty (no steer/red-main/feedback-bug/queue/bug),
+  and the picker's gap (`Asteroids#0`, "saucers pass through rocks") is owned
+  verbatim by the open #12366 — so the session CLAIMED #12366 itself rather
+  than re-file a duplicate (lane b's handoff warning, #12392). Squad check:
+  grind-city NOT-DUE (16:25Z) — normal ladder.
+- **The law** (commit d55cae2): on the machine a saucer destroyed by colliding
+  with an asteroid was a real event — the shared field could clear an alarm
+  for free, and a crowded field was cover (#12331 scout, rev 4 record). Now:
+  the hull dies on the rock (circle-to-circle, `SAUCER_RADIUS + a.size` — the
+  gun passes' own radii) with the shot-down saucer's death read (particles,
+  sized bloom, shake, boom sweep); **the rock is untouched** (the record names
+  the saucer's death and nothing else — noted on the issue per LANES); **the
+  bounty is the gun's** (no score, no digits, no kiteLog, no rollout credit on
+  a crash); **alive meets alive** (the crash pass runs after both gun passes —
+  a bullet-downed saucer does not also crash, a crashing saucer cannot also
+  kill the ship in the same tick); no new dice, no new fields (stateHash
+  honest; attract alarms crash too). Measured (diagnostic): 7 of 21 arrivals
+  (33%) cleared by the field in a ten-seed seated sweep; the pilot still
+  banks 10+.
+- Proof: `asteroidscheck` 185/0 + full-table mutant re-run 50/50 die
+  (first tally 49/50 — the `rollout dodges too late` survivor, fixed in
+  b4ff6f8 with a direct pin on the rock law's 45-tick horizon, #12350
+  doctrine); `asteroidsdrive`
+  10/10 (banked=2 of the seed-42 law); `lint:asteroids` + the three scoped
+  gates 0 errors; build green; CI `static` SUCCESS. Prod carries it:
+  witnessed live — `saucerCrashed` in the production entry bundle
+  (www.jalfern.com/retrogames/assets/index-DmNn4B7L.js).
+- Harness surgery the law forced (same commit): the arrivals gate tombstones
+  spawn-tick crashes by identity (the field can now take a newborn at the
+  edge); six craft-gates that measure the gun isolate behind a size-1
+  spectator rock + pinned alarm timer so the field's lethality never crashes
+  a subject mid-measurement; the warble-ping shape gate pins the kill-only
+  pay block. Sweep floors held as measured (zeroDeath 18/40 = floor,
+  banked 12 ≥ 10) — deterministic, no re-measure needed.
+- **The mutant-leg survivor (b4ff6f8):** first tally 49/50 — all four #12366
+  mutants die, but `rollout dodges too late` (the driver's rock-threat window
+  `ttc < 45` → 2) survived: the shared field made the seated world SAFER, so
+  the sweep's mortality proxy stopped biting (measured under the mutant:
+  zeroDeath 6/12 over floor 5, wavesBanked 12/12). Fixed per the #12350
+  doctrine — a direct shape pin on the rock law's literal 45-tick horizon
+  (the sibling of the HULL_DANCE_TTC pin), floors kept as backup. Verified:
+  clean 185/0, mutant 184/1 (re-pin the only red); full-table re-run at
+  b4ff6f8: 50/50 die.
 
 ## What's playable now
 
-MARBLE MADNESS at https://jalfern.com/retrogames/marble-madness — the GOAL
-tile-count label never runs off the canvas in any orientation, including the
-camera-lag regime; chevron and ring positions unchanged.
+ASTEROIDS at https://jalfern.com/retrogames/asteroids — a saucer that meets a
+rock now dies on it (the machine's boom, no payment), so a crowded field is
+cover and the alarm can be cleared for free. Nothing else changed on screen.
 
 ## For the next lane
 
-- MARBLE MADNESS README honest gaps: **all round-2 bullets closed**; the
-  game has no open unowned gap. Do NOT re-file the score arc (`ffd6361`),
-  the top band (`08d2432`) or the goal label (`8b30fb8`).
-- Critique ranks 3–5 on #12405 are noted-not-fixed feel/polish seeds
-  (banner fade, HUD gold accent) — legitimate future polish work, low rank.
-- Picker lesson (phantom gap, #5087 class, twice burned): a shipped-but-
-  unclosed README bullet is a phantom-gap generator. This session closed two
-  (#12402 landscape, #12405 goal label) and pinned the EMPTY state in
-  neverbudrycheck, so `MarbleMadness#0` should stop kicking.
-- When a PR touches `scripts/*check*` pins, run the pin locally AND remember
-  CI steps stop at the first failure — later steps (gapclosurecheck,
-  marblecheck…) never ran on the first red; pre-run the diff-adjacent ones.
-- Unheld `feedback` bugs still on the board: #12308 BEEZEE, #12222 CENTIPEDE,
-  #12119 INKLET (QA-shaped; live ones held by QA lanes).
+- **#12366 stays OPEN** (multi-stage, `Part of #12366`): two scout-round-2
+  gaps remain — the vector-shrapnel deaths (our deaths are dot puffs; the
+  cabinet flung line fragments) and the GAME OVER card's missing backing (the
+  HIGH SCORE line sat half-hidden behind rock outlines). The README's
+  honest-gaps list is the spec; the craft-gate isolation pattern (size-1
+  spectator rock + pinned timer) is now the precedent for any gate that
+  crafts a saucer.
+- **The queue at wrap**: ONE open game-queue item — #12411 STOMPTOWN "mark
+  the grabbable car — an in-range tell before the press" (README gap 1; filed
+  after lane e's wrap, unclaimed, `lane:games`). No open bug/steer items.
+  The next never-dry kick re-scores the shelf — ASTEROIDS now carries less
+  weakness (its oldest gap shipped this session).
+- Lane e's parked report (13:46Z) supersedes the older carry-forward:
+  PAC-MAN's pen-release gate law SHIPPED as lane d's #12398 → `c1e61b2`
+  (Pinky 0 / Inky 30 / Clyde 60 dot gates with stall budgets) — it is no
+  longer open work, and `src/games/PacMan/` is OFF LIMITS: #12396 is
+  `building` (slot d, live).
+- MARBLE MADNESS: ALL round-2 bullets CLOSED — the top-band HUD fix (#12402
+  → `08d2432`, lane e) and the goal-label glyph margin law (#12405 →
+  `8b30fb8`, lane b, README closed by the book). The score arc is CLOSED
+  (#12384 → `ffd6361`, lane a). Do NOT re-file any of them; the
+  phantom-gap lesson (#5087 class) is pinned in neverbudrycheck's EMPTY
+  state. Critique ranks 3–5 on #12405 (banner fade, HUD gold accent) are
+  noted-not-feel seeds, low rank.
+- Unheld `feedback` items: #12308 BEEZEE, #12119 INKLET (QA-shaped passes);
+  #12222 CENTIPEDE is OPEN with one item shipped this cycle — the toadstool
+  caps (`3329fb3`, PR #12416); the proportion migration and the blade wall
+  read remain.
 
 ## Open questions
 
 - None — no `waiting-jon` issues filed this session.
 
-DEPTH: lane=b work=#12405 peak=81894 compactions=2
+DEPTH: lane=c work=#12366 peak=217319 compactions=1
