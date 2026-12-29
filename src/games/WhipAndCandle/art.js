@@ -85,6 +85,12 @@ const HORN = '#181226'       // the horns — darker than the robe's shadow
 const GOLD = '#f8c848'      // the keep's coin
 const GOLD_D = '#a07020'    // struck metal in shadow — the coin's rim
 
+// the fallen's meat (#12323): the wage law's turn — every fourth coin-wage
+// becomes a roast instead. Red of the chop, shadow of its underside, the
+// bone still in it the corridor's own bone-white.
+const MEAT = '#a85030'      // the chop's red
+const MEAT_D = '#602818'    // the shadow side of the chop
+
 // ── our own 5x5 font (every game owns its glyphs; these are ours) ─────────
 const FONT_ROWS = {
     A: '01110 10001 11111 10001 10001', B: '11110 10001 11110 10001 11110',
@@ -2550,6 +2556,30 @@ function drawCoin(g, d, tick) {
     g.fillRect(x - 1, y - 5, 1, 2)            // the catch-light on the face
 }
 
+// The fallen's meat (#12323): the wage law's turn — every fourth coin-wage
+// the keep pays becomes a roast instead. A chop of red meat with the bone
+// still in it, resting on the floor like any drop, breathing a warm glow
+// once it lands. No gold anywhere: this is blood's color, not the keep's.
+function drawMeat(g, d, tick) {
+    const x = Math.round(d.x)
+    const y = Math.round(d.landed ? d.restY : d.y) + (d.landed ? Math.round(Math.sin(tick * 0.12) * 1.5) : 0)
+    if (d.landed) {
+        g.globalAlpha = 0.12 + 0.06 * Math.sin(tick * 0.12)
+        g.fillStyle = MEAT
+        g.fillRect(x - 6, y - 10, 12, 13)
+        g.globalAlpha = 1
+    }
+    g.fillStyle = MEAT_D                      // the shadow side of the chop
+    g.fillRect(x - 5, y - 5, 10, 5)
+    g.fillStyle = MEAT                        // the red of the meat
+    g.fillRect(x - 5, y - 8, 8, 5)
+    g.fillStyle = '#c87850'                   // the sear's catch-light
+    g.fillRect(x - 4, y - 8, 3, 1)
+    g.fillStyle = BONE                        // the bone still in the chop
+    g.fillRect(x + 3, y - 10, 2, 6)
+    g.fillRect(x + 2, y - 11, 4, 2)
+}
+
 // The ancestral bell: the bonewright's own toll — bone-white, the corridor's
 // color, with the keep's gold clapper at its heart. One per run; it hangs in
 // the air where the wright fell, like any drop.
@@ -3038,6 +3068,7 @@ export function paintWorld(ctx, gs, tick) {
     if (gs.msdrop) drawMsdrop(ctx, gs.msdrop, tick)
     for (const c of gs.coins) drawCoin(ctx, c, tick)
     if (gs.bell) drawBell(ctx, gs.bell, tick)
+    if (gs.meatdrop) drawMeat(ctx, gs.meatdrop, tick)
     if (gs.ringdrop) drawRingdrop(ctx, gs.ringdrop, tick)
     drawAxes(ctx, gs)
     drawDaggers(ctx, gs)
