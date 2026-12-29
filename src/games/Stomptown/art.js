@@ -678,6 +678,9 @@ export function drawCar(ctx, c, camX, t) {
         ctx.beginPath(); ctx.ellipse(x, y + 4, 36, 5, 0, 0, 6.28); ctx.fill()
     }
     ctx.save(); ctx.translate(x, y)
+    // the thrown car tumbles end over end (#12407); traffic and the haul
+    // overhead carry no rot and stay level
+    if (c.rot) ctx.rotate(c.rot)
     ctx.fillStyle = '#23303f'
     ctx.beginPath()
     ctx.moveTo(-32, -6); ctx.lineTo(-28, -22); ctx.lineTo(-6, -24); ctx.lineTo(4, -34); ctx.lineTo(26, -34); ctx.lineTo(32, -18); ctx.lineTo(34, -6); ctx.closePath(); ctx.fill()

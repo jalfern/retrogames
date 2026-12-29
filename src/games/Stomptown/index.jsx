@@ -180,6 +180,9 @@ const StomptownGame = () => {
                     case 'pickup': if (audible) sfx.pickup(); break
                     case 'grab': if (audible) sfx.grab(); burst(e.x, e.y, 6, '#9fd4ff', 0.4); break
                     case 'hurl': if (audible) sfx.hurl(); shake = Math.max(shake, 5); break
+                    // the tumble sheds its trim along the arc (#12407): chunks of
+                    // body, glass and lamp fly off the stolen metal and bounce
+                    case 'trail': for (let i = 0; i < 2; i++) debris.push({ x: e.x + rand(-16, 16), y: e.y + rand(-12, 12), vx: -e.vx * 60 * rand(0.08, 0.24) + rand(-50, 50), vy: rand(-70, 20), g: 900, r: rand(2, 5), rot: rand(0, 6.28), vr: rand(-9, 9), bounces: 0, life: rand(0.7, 1.5), t: 0, col: pick(['#23303f', '#31465c', '#9fd4ff', '#ffe9b0']) }); break
                     case 'bomb': if (audible) sfx.bomb(); shake = Math.max(shake, 16); flash = Math.max(flash, 7); fire(e.x, GROUND - 140, 1.4); break
                     case 'stun': if (audible) sfx.stun(); flash = Math.max(flash, 4); break
                     case 'hit': if (audible) sfx.hit(); burst(gs ? gs.player.x : W / 2, gs ? gs.player.y - 70 : H / 2, 10, '#ff5470', 0.8); shake = Math.max(shake, 8); break
@@ -258,7 +261,7 @@ const StomptownGame = () => {
                 drawMonster(ctx, g, t)
             }
             if (p.held) drawCar(ctx, { ...p.held, air: true }, g.camX, t)
-            for (const pr of g.projectiles) drawCar(ctx, { x: pr.x, y: pr.y, vx: pr.vx, air: true }, g.camX, t)
+            for (const pr of g.projectiles) drawCar(ctx, { x: pr.x, y: pr.y, vx: pr.vx, rot: pr.rot, air: true }, g.camX, t)
             if (g.blimpOut) drawBlimp(ctx, g.blimpOut, g.camX, t, null)
             for (const h of g.helicopters) drawHeli(ctx, h, g.camX, t)
             drawBullets(ctx, g)

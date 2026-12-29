@@ -58,6 +58,7 @@ const GRAB_R = 96                // HURL reach: a car this close to the boots is
 const HURL_VX = 540 / 60         // thrown-car speed (px/tick) — it outruns the crowd
 const HURL_VY = -300 / 60        // thrown-car loft: a flat arc, not a moon shot
 const HURL_G = 1500 / 3600       // thrown-car gravity — heavier than the giant's own jump
+const HURL_SPIN = 0.24           // thrown-car tumble (rad/tick): end over end, WITH the throw (#12407)
 
 // The hunter sinks (#6362): a chopper's loft band (y 70–160) sits 464–554 px
 // above the street — no street-level attack can reach it, so the sky was
@@ -415,7 +416,8 @@ function throwHeld(gs) {
     const c = p.held
     p.held = null
     if (!c) return
-    gs.projectiles.push({ x: p.x + p.facing * 30, y: p.y - 128, vx: p.facing * HURL_VX, vy: HURL_VY, t: 0 })
+    // the release sets the tumble: a car thrown forward flips forward (#12407)
+    gs.projectiles.push({ x: p.x + p.facing * 30, y: p.y - 128, vx: p.facing * HURL_VX, vy: HURL_VY, t: 0, rot: 0, vr: p.facing * HURL_SPIN })
     gs.events.push({ t: 'hurl', x: p.x + p.facing * 30, y: p.y - 128 })
 }
 
@@ -791,6 +793,10 @@ export function step(gs, pad) {
         pr.x += pr.vx
         pr.y += pr.vy
         pr.t++
+        // the tumble integrates through the whole flight, and every third tick
+        // the arc marks itself so the shell can shed trim off the stolen metal
+        pr.rot += pr.vr
+        if (pr.t % 3 === 0) gs.events.push({ t: 'trail', x: pr.x, y: pr.y, vx: pr.vx, vy: pr.vy })
         let dead = pr.t > 300 || pr.x < 20 || pr.x > gs.cityLen - 20
         for (const c of gs.civilians) {
             if (c.corpse || c.eaten) continue
