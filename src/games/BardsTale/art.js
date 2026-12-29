@@ -191,7 +191,14 @@ export function drawDungeon(ctx, st, t) {
             // #5263: on grazing faces the per-block bias and per-brick jitter
             // stripe-read between neighbouring blocks; wear them down there too
             const wear = facing > 0.5 ? 1 : 0.4
-            const blockBias = (grainHash(mapX, mapY, side) - 0.5) * 0.10 * wear
+            // #12360: wear 0.4 still stripe-read — on a grazing face every screen
+            // column is its own block, so the residual bias + per-brick jitter
+            // dash into the diagonal scratch ribbon the near wall wore. Zero both
+            // there; a per-course alternating shade carries the masonry read
+            // instead — clean bands converging with the perspective, no mortar
+            // gap, so the #8013 seamless sloped-face treatment holds.
+            const detail = facing > 0.5 ? 1 : 0
+            const blockBias = (grainHash(mapX, mapY, side) - 0.5) * 0.10 * wear * detail
             for (let c = 0; c <= courses; c++) {
                 const y0 = top + capH + Math.round(c * courseStep)
                 const y1 = top + capH + Math.round((c + 1) * courseStep)
@@ -215,7 +222,8 @@ export function drawDungeon(ctx, st, t) {
                 // face; scale it with the same wear as the jitter so grazing
                 // walls shade smoothly instead of banding.
                 const tint = lit * (0.88 + (c / (courses + 1)) * 0.3 * wear + blockBias
-                    + (grainHash(mapX * 2 + bi, mapY + 7 * c, side + 13) - 0.5) * 0.16 * wear)
+                    + (grainHash(mapX * 2 + bi, mapY + 7 * c, side + 13) - 0.5) * 0.16 * wear * detail
+                    + (c & 1) * 0.08 * (1 - detail))
                 ctx.fillStyle = shade(face, tint)
                 ctx.fillRect(x, y0, w, bh)
                 // #5513: vertical mortar joint on the one column where the brick
