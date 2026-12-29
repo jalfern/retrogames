@@ -429,9 +429,17 @@ npm run lint:asteroids
   Battlezone). The ship's own breakup was the machine's signature death read.
   Restored — every explosion throws spinning line fragments, four reads by what
   died; see "#12425 — vector shrapnel" above.
-- **OPEN (#12331 scout):** the GAME OVER card draws over the live, still-drifting
+- ~~**OPEN (#12331 scout):** the GAME OVER card draws over the live, still-drifting
   rock field with no backing — played live, "HIGH SCORE 1470" sat half-hidden
-  behind rock outlines. The terminal three lines need to read on any field.
+  behind rock outlines. The terminal three lines need to read on any field.~~
+  **CLOSED by #12448** (never-dry): the card lays one dark plate behind the
+  beams before the first stroke — sized to the widest terminal line plus pad,
+  centred on the card box, stable while the restart prompt blinks — in the
+  field's own dim (#365's attract treatment, local instead of full-screen), so
+  the beams land on a quiet patch and read on ANY field. Draw-time only: no sim
+  field, no dice, no hash — the driver sweeps stay byte-equal. Pinned by the
+  #12448 block (plate under the beams, widest-line width, the field's dim) and
+  a `--mutate` mutant re-plants the missing backing.
 - **CLOSED by #9383:** the ram law — on the 1979 cabinet a hull-to-rock
   collision broke the rock too (split chain + table + bloom, like a shot);
   ours took the life and left the rock untouched (played live: three drops on

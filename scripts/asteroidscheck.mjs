@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { makeAsteroid, spawnWave, scoreForSize, livesForScore, START_LIVES, makeRun, tickAsteroids, watchStep, stateHash, SAUCER_SCORE, SAUCER_ROCK_BONUS, SAUCER_RADIUS, SAUCER_BULLET_SPEED, SAUCER_AIM, SAUCER_SCORE_GATE, saucerSmallChance, saucerAimWidth, saucerTell, SAUCER_TELL_PITCH, SHIP_SIZE, SHIP_HULL, RESPAWN_DELAY, INVULN_TICKS, HYPER_COOLDOWN, HYPER_FAIL_AT, HYPER_EDGE, HYPER_SAFE, HYPER_BLINK, HULL_DANCE_TTC } from '../src/games/Asteroids/sim.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
+import { STROKE_GLYPHS } from '../src/games/Asteroids/strokefont.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
 const SIM = readFileSync('src/games/Asteroids/sim.js', 'utf8')
@@ -1220,11 +1221,38 @@ console.log('vector shrapnel: the four death reads')
         'the fragments draw as spinning line segments — shrapnel, not a puff')
 }
 
+// #12448 — the GAME OVER card reads on any field: the terminal block lays one
+// dark plate behind the beams, sized to the widest terminal line, BEFORE the
+// first beam is struck. The scout's live frame had "HIGH SCORE" half-hidden
+// behind rock outlines; the plate is the backing that was missing.
+console.log('the game-over card has a backing (#12448)')
+{
+    const srcIndex = readFileSync('src/games/Asteroids/index.jsx', 'utf8')
+    const overBlock = (srcIndex.match(/if \(gs\.over\) \{[\s\S]*?\n            \}/) || [''])[0]
+    ok(overBlock.length > 0, 'the terminal block is findable')
+    ok(/ctx\.fillStyle = DIM/.test(overBlock),
+        'the card backs itself with the field\'s own dim — one tint, not a new paint')
+    ok(/Math\.max\(\.\.\.overLines\.map\(\(\[t, s\]\) => measureStrokeText\(t, s\)\)\)/.test(overBlock),
+        'the plate spans the widest terminal line, plus pad')
+    ok(/ctx\.fillRect\(gs\.width \/ 2 - plateW \/ 2, gs\.height \/ 2 - 42, plateW, 110\)/.test(overBlock),
+        'the plate is centred on the card box — stable while the prompt blinks')
+    ok(/fillRect[\s\S]{0,120}?beamText\('GAME OVER'/.test(overBlock),
+        'the plate lands BEFORE the first beam — backing under the letters')
+    // And the lines must SPELL themselves: the stroke font is a partial grid
+    // (#7617) and "HIGH SCORE" shipped with its H missing — the line struck as
+    // a blank before IG on every field, backing or not. Every character of the
+    // four terminal strings must have a glyph.
+    const terminal = ['GAME OVER', 'FINAL SCORE 0', 'HIGH SCORE 0', 'PRESS ANY KEY TO PLAY AGAIN']
+    const missing = [...new Set(terminal.join('').toUpperCase())].filter((ch) => !STROKE_GLYPHS[ch])
+    ok(missing.length === 0, 'the terminal lines can spell themselves — every character has a stroke glyph', missing.join(''))
+}
+
 // ------------------------------------------------------------------ mutants ----
 if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
     console.log('mutants (each MUST die)')
     const I = 'src/games/Asteroids/index.jsx'
     const S = 'src/games/Asteroids/sim.js'
+    const F = 'src/games/Asteroids/strokefont.js'
     const MUTANTS = [
         ['human start ignores ?seed (pin removed)', I,
             `seed = seedFromQuery(window.location.search) ?? Math.floor(Math.random() * 1000000)`,
@@ -1454,6 +1482,17 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['#12425 the fragments draw as dots (the shrapnel renderer puffed)', I,
             `ctx.lineTo(d.len / 2, 0)`,
             `ctx.arc(0, 0, 1, 0, Math.PI * 2)`],
+        // #12448 — the card's backing: strip the plate and the terminal lines go
+        // back to competing with the drifting field (the #12448 pins must die).
+        ['#12448 the game-over card loses its backing (the plate deleted)', I,
+            `ctx.fillStyle = DIM
+                ctx.fillRect(gs.width / 2 - plateW / 2, gs.height / 2 - 42, plateW, 110)`,
+            `ctx.fillStyle = DIM`],
+        // #12448 — the font must keep the H: without it "HIGH SCORE" strikes as
+        // a blank before IG on every field, backing or not.
+        ['#12448 the stroke font forgets the H (HIGH SCORE reads as a blank)', F,
+            `    H: [[[0, 0], [0, 6]], [[4, 0], [4, 6]], [[0, 3], [4, 3]]],`,
+            ``],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
