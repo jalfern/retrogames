@@ -651,6 +651,7 @@ export const FAR_RING = Array.from({ length: 34 }, (_, i) => {
         dp: 8 + fr(i, 107) * 10,
         h: 9 + Math.pow(fr(i, 109), 1.4) * 30,
         tone: fr(i, 111),
+        hue: fr(i, 113),               // #12417 — which far-city family the mass wears
     }
 })
 
@@ -688,6 +689,7 @@ export const FAR_MASS = Array.from({ length: 44 }, (_, i) => {
         dp: 10 + fr(i, 147) * 12,
         h: 5 + Math.pow(fr(i, 149), 1.5) * 17,
         tone: fr(i, 151),
+        hue: fr(i, 153),               // #12417 — which far-city family the mass wears
     }
 })
 
@@ -715,8 +717,19 @@ export const HORIZON_BAND = Array.from({ length: 84 }, (_, i) => {
         step: h > 20 ? 2 : h > 10 ? 1 : 0,   // the tall core on the near rung
         mast: h > 20 && fr(i, 197) < 0.3,    // masts crown the tall fifth
         setback: fr(i, 199),                 // 0..1 — the crown's step-back
+        hue: fr(i, 201),                     // #12417 — which far-city family the profile wears
     }
 })
+
+// ── squad slice #12417 — THE FAR CITY'S HUE FAMILIES ────────────────────────
+// The reference's far city keeps its hue through the haze; ours was one
+// grey-blue at every depth (FAR_RING/FAR_MASS lerped to <=92% haze, the
+// painted band flat from the sky ladder). Five muted families — brick,
+// sandstone, steel, glass, stone — for the far rings and the band's profiles:
+// aerial perspective still mixes them toward the sky ladder per rung (art.js
+// owns the mix and the dissolve), so the families stay muted at source and
+// dissolve with distance. Pure data: one hash, zero randomness, Node-safe.
+export const FAR_CITY_HUES = ['#8a6a52', '#a3907a', '#7e8a96', '#8fa3ac', '#8c8578']
 
 // ── #8729 inc 3 — traffic beyond the ring road ──────────────────────────────
 // The ring road's six cars own the plaza's edge; the baked grid past it was

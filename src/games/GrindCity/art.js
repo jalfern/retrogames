@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D, STACKS7, CAPS8, STOOPS8, RING9, ARC10, POOL12, SPRING12, HALL13, DORM13, GATE13 } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
 import { LINE_AHEAD_MAX } from './sim.js' // #10530 item 4 — the chain law's own cap; its own line so the slice-149 pin's braces stand (the #6045 shape)
-import { SKYLINE, CITY_R0, SUN_POS, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, VERGE_BED, VERGE_PLANT, ROAD_LAMPS, ROADSIDE_KIT, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, PLAZA_MIDBAND_LEDGES, PLAZA_MIDBAND_KIT, MIDBAND_TRAM_HUE, midbandTramPose, FAR_RING, FAR_MASS, ringOnSkate, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, CREST_LOOK, SPEEDWAY_LOOK, SPEEDWAY_KIT, SPEEDWAY_GRANDSTAND, SPEEDWAY_CITY, SPEEDWAY_WALKERS, SPEEDWAY_WALKER_LOOKS, speedwayWalkerPose, AMPH_LOOK, AMPH_KIT, VIAD_LOOK, VIAD_CARS, viadWalkerPose, VIAD_WALKER_LOOKS, viadCrowdPose, VIAD_CROWD_LOOKS, viadCarPose, BATHS_LOOK, BATHS_KIT, CAMPUS_LOOK, CAMPUS_KIT, HAZE_BANK, ackInRange, ackAmp, ackBearing, ackNear } from './ambience.js'
+import { SKYLINE, CITY_R0, SUN_POS, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, VERGE_BED, VERGE_PLANT, ROAD_LAMPS, ROADSIDE_KIT, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, PLAZA_CORRIDOR_KIT, PLAZA_MIDBAND_LEDGES, PLAZA_MIDBAND_KIT, MIDBAND_TRAM_HUE, midbandTramPose, FAR_RING, FAR_MASS, ringOnSkate, HORIZON_BAND, HORIZON_STEPS, FAR_CITY_HUES, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_CROWD, yardsCrowdPose, YARDS_CROWD_LOOKS, YARDS_WALKER, yardsWalkerPose, YARDS_WALKER_LOOKS, YARDS_LOOK, YARDS_KIT, CREST_LOOK, SPEEDWAY_LOOK, SPEEDWAY_KIT, SPEEDWAY_GRANDSTAND, SPEEDWAY_CITY, SPEEDWAY_WALKERS, SPEEDWAY_WALKER_LOOKS, speedwayWalkerPose, AMPH_LOOK, AMPH_KIT, VIAD_LOOK, VIAD_CARS, viadWalkerPose, VIAD_WALKER_LOOKS, viadCrowdPose, VIAD_CROWD_LOOKS, viadCarPose, BATHS_LOOK, BATHS_KIT, CAMPUS_LOOK, CAMPUS_KIT, HAZE_BANK, ackInRange, ackAmp, ackBearing, ackNear } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -2211,17 +2211,36 @@ function horizonTones() {
     return [mix(hz, dk, 0.45), mix(hz, dk, 0.68), mix(hz, dk, 0.88)]
 }
 
+// #12417 — the band's aerial dissolve per rung: the far rung (step 0) keeps
+// the least of its family, the near core (step 2) the most. #8729's law holds:
+// tones read stops by index only — the hue is the profile's own family, the
+// dissolve the rung's.
+const HORIZON_DISSOLVE = [0.78, 0.64, 0.5]
+
 function paintHorizon(cv) {
     const g = cv.getContext('2d')
     const { w: W, h: H } = HORIZON_PX
     g.clearRect(0, 0, W, H)
     const tones = horizonTones()
+    const fams = FAR_CITY_HUES.map((h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)])
     const circ = 2 * Math.PI * HORIZON_R
     for (let step = 0; step < HORIZON_STEPS; step++) {
-        const [r, gg, b] = tones[step]
-        g.fillStyle = `rgb(${r},${gg},${b})`
+        const base = tones[step]
+        const keep = 1 - HORIZON_DISSOLVE[step]
         for (const s of HORIZON_BAND) {
             if (s.step !== step) continue
+            const fam = fams[Math.floor(s.hue * fams.length) % fams.length]
+            const [r, gg, b] = base.map((v, i) => Math.round(v + (fam[i] - v) * keep))
+            const body = `rgb(${r},${gg},${b})`
+            g.fillStyle = body
+            // #12417 — the crown's roof edge and the window dots: one bright
+            // line on the family's own light and a hashed grid inside the body
+            // on the near two rungs — the rim city's golden-hour window
+            // language at band scale, so the roofline reads at distance (the
+            // reference's far city keeps its rooflines through the haze).
+            const edge = 'rgba(255,240,214,0.22)'
+            const win = step === 2 ? 'rgba(255,214,150,0.34)' : step === 1 ? 'rgba(255,214,150,0.2)' : null
+            const wseed = (s.a * 997) | 0
             const x = (s.a / (Math.PI * 2)) * W
             const wp = Math.max(2, (s.w / circ) * W)
             const hp = (s.h / HORIZON_H) * H
@@ -2236,6 +2255,18 @@ function paintHorizon(cv) {
                 const ch = hp * (0.16 + s.setback * 0.22)
                 g.fillRect(x + dx - cw / 2, top - ch, cw, ch)
                 if (s.mast) g.fillRect(x + dx - 1, top - ch - 7, 2, 7)
+                g.fillStyle = edge
+                g.fillRect(x + dx - cw / 2, top - ch, cw, 1)
+                g.fillStyle = body
+                if (win && hp >= 10) {
+                    g.fillStyle = win
+                    for (let wy = top + 2; wy < H - 1; wy += 3) {
+                        for (let wx = Math.ceil(x + dx - wp / 2); wx < x + dx + wp / 2 - 1; wx += 3) {
+                            if (((wx * 3 + wy * 5 + wseed) % 7) < 3) g.fillRect(wx, wy, 1, 1)
+                        }
+                    }
+                    g.fillStyle = body
+                }
             }
         }
     }
@@ -8864,10 +8895,16 @@ export function buildCity(scene) {
     // Flat boxes past the first ring, colour lerped into the haze band by
     // distance — depth without detail, the fog does the rest.
     const hazeCol = new THREE.Color(0xa9b4bc)
+    // #12417 — the ring wears a family, not one grey: the aerial lerp still
+    // dissolves each mass into the haze, but the cap came down (0.9 → 0.78)
+    // so the family's hue survives the mix at play scale — the reference's far
+    // city keeps its colour through its haze; a grey wash reads as fog.
+    const farHueCols = FAR_CITY_HUES.map((h) => new THREE.Color(h))
     FAR_RING.forEach((b) => {
         if (ringOnSkate(b)) return // #12184 — the park-strip cull (the commons' blank slab is FAR_RING index 1)
         const d = (b.r - 152) / 26
-        const col = new THREE.Color(0x8d99a4).lerp(hazeCol, Math.min(0.9, 0.35 + d * 0.5 + b.tone * 0.1))
+        const col = farHueCols[Math.floor(b.hue * farHueCols.length) % farHueCols.length].clone()
+            .lerp(hazeCol, Math.min(0.78, 0.3 + d * 0.42 + b.tone * 0.1))
         const m = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.dp),
             new THREE.MeshBasicMaterial({ color: col }))
         m.position.set(Math.cos(b.a) * b.r, b.h / 2, Math.sin(b.a) * b.r)
@@ -8883,7 +8920,10 @@ export function buildCity(scene) {
     FAR_MASS.forEach((b) => {
         if (ringOnSkate(b)) return // #12184 — the park-strip cull
         const d = (b.r - 178) / 73
-        const col = new THREE.Color(0x93a0ab).lerp(hazeFar, Math.min(0.92, 0.45 + d * 0.5 + b.tone * 0.08))
+        // #12417 — same law as the far ring: the family dissolves into the
+        // haze with distance, but the cap (0.92 → 0.75) leaves the hue on it.
+        const col = farHueCols[Math.floor(b.hue * farHueCols.length) % farHueCols.length].clone()
+            .lerp(hazeFar, Math.min(0.75, 0.35 + d * 0.36 + b.tone * 0.08))
         const m = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.dp),
             new THREE.MeshBasicMaterial({ color: col }))
         m.position.set(Math.cos(b.a) * b.r, b.h / 2, Math.sin(b.a) * b.r)
