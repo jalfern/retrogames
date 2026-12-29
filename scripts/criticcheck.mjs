@@ -421,7 +421,7 @@ function sectionA() {
   ok(legContradictions(rec11246.pair, rec11246.abs).board, '#11246: pair before + absolute 1->5 contradicts — the block is unproven')
   ok(/1->5/.test(legContradictions(rec11246.pair, rec11246.abs).board), '#11246: the contradiction note carries the scores')
   ok(!legContradictions({ board: { side: 'before' } }, { before: { board: 5 }, after: { board: 1 } }).board, '#11246: pair before + absolute 5->1 agree — the block stands')
-  ok(!legContradictions({ board: { side: 'before' } }, { before: { board: 3 }, after: { board: 3 } }).board, '#11246: equal absolute scores are not direct opposition — the block stands (conservative)')
+  ok(legContradictions({ board: { side: 'before' } }, { before: { board: 3 }, after: { board: 3 } }).board, '#12330: pair before + absolute 3->3 (equal) contradict — the absolute leg saw no change, so "worse" is unproven and the block downgrades (#8522)')
   ok(!legContradictions({ board: { side: 'before' } }, { before: {}, after: {} }).board, '#11246: missing absolute scores — honest skip, the block stands')
   ok(!legContradictions({ board: { side: 'after' } }, rec11246.abs).board, '#11246: pair "after" never blocks — nothing to contradict')
   ok(!legContradictions({ board: { side: 'cant' } }, rec11246.abs).board, '#11246: pair "cant" never blocks — nothing to contradict')
@@ -436,6 +436,16 @@ function sectionA() {
   const fv11246 = formatVerdict({ verdict: 'PASS', pairVerdicts: dg11246, absScores: rec11246.abs, target: 'tricks and combos', strictness: 'low', routeChanged: false, gaps: null, meta: null, targetCant: false, lowWhy: '', run: 'viaduct', barNote: '' })
   ok(/board: same \(1->5\)/.test(fv11246) && /contradict/.test(fv11246), '#11769: formatVerdict shows the contradiction on the face of the verdict')
   ok(namedVerdictWord({ pairVerdicts: dg11246, absScores: rec11246.abs, target: 'board', routeChanged: false }) === 'SAME', '#11769: the downgraded quality\'s word reads SAME — the contradiction is not a WORSE')
+  // #12330: the efd9108 instance end to end — a hue-only diff REJECTed on
+  // effects with the absolute leg at 1->1 (equal) against a pair BEFORE. The
+  // equal score now downgrades the unproven block: the merge unblocks.
+  const eq12330 = { effects: { side: 'before' } }
+  const eqDown12330 = applyLegCoherence(eq12330, { before: { effects: 1 }, after: { effects: 1 } })
+  ok(eqDown12330.length === 1 && eqDown12330[0] === 'effects', '#12330: applyLegCoherence downgrades the equal-score (1->1) block — the efd9108 instance')
+  ok(eq12330.effects.side === 'same' && eq12330.effects.rawSide === 'before' && /contradict/.test(eq12330.effects.note), '#12330: the equal-score demotion keeps the raw pair read and the story on the record')
+  ok(applyPassRule({ pairVerdicts: eq12330, target: 'feedback effects', strictness: 'low' }).pass, '#12330: the demoted equal-score record PASSes — an unproven block no longer holds the merge')
+  // the legs agreeing WORSE is never downgraded — the conservative read stands
+  ok(!legContradictions({ effects: { side: 'before' } }, { before: { effects: 5 }, after: { effects: 2 } }).effects, '#12330: pair before + absolute 5->2 (same direction WORSE) — the legs agree, the block stands')
   // Pass rules (#8522, Jon 2026-12-17 — "that rule is clearly too strict.
   // Relax it."): the critic advises more than it blocks. It blocks ONLY when
   // a quality got WORSE (side 'before'); BETTER, SAME and "can't tell" pass
