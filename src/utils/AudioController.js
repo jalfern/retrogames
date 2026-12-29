@@ -1468,6 +1468,28 @@ export const MUSIC = {
             41, 0, 0, 0, 38, 0, 0, 0, 43, 0, 0, 0, 38, 0, 0, 0,
         ],
     },
+    // BOULDER DASH (#12310 gap 0) — an ORIGINAL bed composed for this build
+    // (the header law: never a transcription). A dark E-minor drive — i VI III
+    // V7 (Em C G B7) — an eighth-note pump over a root+fifth bass at step
+    // 0.14, the pace of a dig with a clock behind it. The B7 bar's D# is the
+    // cave's whisper: it resolves home at every loop (B4 → E4, a fifth down),
+    // and the game holds the bed back for the fanfare's tail so the cave-clear
+    // jingle owns its second before the next cave's pump steps in.
+    boulderDash: {
+        step: 0.14,
+        lead: [
+            64, 0, 67, 0, 71, 0, 74, 0,
+            72, 0, 76, 0, 72, 0, 67, 0,
+            67, 0, 71, 0, 74, 0, 71, 0,
+            69, 0, 71, 0, 75, 0, 71, 0,
+        ],
+        bass: [
+            40, 0, 47, 0, 40, 0, 47, 0,
+            36, 0, 43, 0, 36, 0, 43, 0,
+            43, 0, 50, 0, 43, 0, 50, 0,
+            35, 0, 42, 0, 35, 0, 42, 0,
+        ],
+    },
 }
 
 class AudioController {
