@@ -327,6 +327,51 @@ A-button fire, look-drag, shell PAUSE). Zero page errors on every leg.
   player's own shot; fpscheck §12 proves both halves on a fresh page with
   real CDP touch.
 
+## Honest gaps — scout round 2 (2026-12-29, slot c, #12456)
+
+Played as a player against Wolfenstein 3D (id, 1992) + `docs/ART.md`: attract
+dwell (the diorama lives — 5 of 10 sleepers moved over 4 s), a real-keys Hall I
+run (courtyard grunt killed for 6 bolts + 100, the (3,13) seam pocket opened on
+a bump, gold key taken, the gold gate turned on the key, exit → HALL CLEARED →
+Hall II), Halls II/III on staged warps (the Warden's gate-smash watched live,
+the quiet iron-key route), a staged death (life spent, hall re-entered at full
+health — the YOU DIED card is the game-over card, by design), and both phone
+legs on CDP touch. Zero pageerrors on every leg. Four player-visible gaps,
+none of them round-1 bullets or Known gaps:
+
+- **TOP — no automap, BUILT same session.** Wolf3D's map is the signature of
+  playing a key-gated maze: explored walls, doors coloured by lock, the keys
+  as dots, the exit marked, your arrow in the middle. This keep is exactly
+  that maze — three halls, gold and iron locks, secret pockets — and there is
+  no way to recall where you have been; players backtrack corridors on memory
+  alone. Shipped: `M` or `Tab` opens a top-down map of the tiles you have
+  actually seen (a LOS-disc reveal per sim step, so open doorways light the
+  room beyond), walls in iron, floors in black, locked doors in their lock's
+  colour, taken-or-not keys and the exit as marks, your arrow spinning with
+  you. The phone pad carries a MAP face beside RUN.
+- **The phone pad's B face reads the letter B, not its verb.** The registry
+  face dispatches `ShiftLeft` — run, per the controls line "Shift / B: Run" —
+  but the face is engraved `B`, the #11970/#11974 verb-law family (Frogger's
+  HOP, Rally's HANDBRAKE precedents). Shipped: the face reads RUN.
+- **The floating stick's zone is invisible at rest on the phone.** The board
+  is near-black iron and nothing marks where the stick lives until a thumb
+  lands on it — the #11129/#11301/#12436 family (SSX/GrindCity/LunarLander/
+  Frogger precedent). Shipped: `stickWell` floors the float zone with the
+  house radial so the steering surface is findable before the first touch.
+- **Enemies wake in silence.** A guard that sees you round a corner, or one
+  woken by a comrade's pain, charges with no audio telegraph at all — Wolf's
+  guards shout their alert. The only wake sound in the keep was the Warden's
+  say-line. Shipped: an idle→active wake cries an alert scaled by distance
+  from the player (the boss keeps his own line), so an ambush from off-screen
+  announces itself.
+
+Ruled out by play: the death card (game-over only — a spent life re-enters the
+hall at full health, the arcade life law), the clear card's bonus tally and
+the win card (round-1 verified, re-seen here), the point-blank 16×24 grunt
+(Known gap, deliberate), attract silence (the AudioContext cannot unlock
+before the first input, which is also the start input), locked-gate refusal
+without the key (re-seen: the gate holds and the message stays).
+
 ## Known gaps / next steps
 
 - **No vertical look.** Eye height is fixed at 0.5 tiles (Wolf's own limitation);
