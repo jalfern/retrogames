@@ -125,6 +125,15 @@ function sky(ctx) {
     g.beginPath(); g.arc(258, 34, 11, 0, Math.PI * 2); g.fill()
     g.fillStyle = '#d6d0b0'
     g.fillRect(252, 28, 3, 3); g.fillRect(261, 38, 2, 2); g.fillRect(256, 40, 2, 2)
+    // #12268 gap 4: the 2P seat tag's bottom rows ride this limb (tag 254,19
+    // over arc 258,34 r11) — flat cream under the tag read as a pasted-on
+    // collision. One perceptual step of limb shade in the crater's own tone,
+    // hugging the top-right arc: the tag now sits on shaded structure. The
+    // tag's column law (#9153) and the y=14 out-seat READY keep their cells —
+    // nothing moves but the sky.
+    g.strokeStyle = '#d6d0b0'
+    g.lineWidth = 2
+    g.beginPath(); g.arc(258, 34, 10, -Math.PI * 0.62, -Math.PI * 0.06); g.stroke()
     skyCache = c
     ctx.drawImage(c, 0, 0)
 }
