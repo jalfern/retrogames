@@ -1415,7 +1415,24 @@ export default function ShortOrderShout() {
                 }
             } else {
                 legend = ['1', '2', '3', '4'].slice(0, g.seats).map((n, i) => `P${n}${i === 0 ? ' YOU' : partnerHumanRef.current && i === 1 && screenRef.current === 'play' ? ' YOU' : ' CPU'}`).join(' ')
-                ctx.fillText(IS_TOUCH ? 'PAD MOVE  FACE TAKE  FACE TOSS' : 'ARROWS MOVE SPACE TAKE B TOSS V RADIO', 150, CANVAS_H - 3)
+                // #12257: the legend right-aligns into the chip-free band —
+                // the MIC/VOX thumb chips ride this row from VOX_RECT.x and
+                // the seat tags own the left edge, so a fixed x=150 start ran
+                // the tail under the chips (#12257 clip). Measure and place
+                // between them; if the line cannot fit (a wider pixel font
+                // ever loads), split it across the strip's two rows instead.
+                const legRight = VOX_RECT.x - 6
+                const legTxt = IS_TOUCH ? 'PAD MOVE  FACE TAKE  FACE TOSS' : 'ARROWS MOVE SPACE TAKE B TOSS V RADIO'
+                const legW = ctx.measureText(legTxt).width
+                if (legW + ctx.measureText(legend).width + 12 <= legRight) {
+                    ctx.fillText(legTxt, legRight - legW, CANVAS_H - 3)
+                } else {
+                    const legR1 = IS_TOUCH ? 'PAD MOVE  FACE TAKE' : 'ARROWS MOVE  SPACE TAKE'
+                    const legR2 = IS_TOUCH ? 'FACE TOSS' : 'B TOSS  V RADIO'
+                    ctx.fillText(legR1, legRight - ctx.measureText(legR1).width, CANVAS_H - 3)
+                    // row 2 is the radio-status row: yield to it when lit
+                    if (!radioBusy() && !net.voice.enabled) ctx.fillText(legR2, legRight - ctx.measureText(legR2).width, CANVAS_H - 11)
+                }
                 // #2079 the radio exists solo too: the same MIC/VOX chips and
                 // ON-AIR light ride the offline strip (tap the mic on a phone,
                 // hold V on a keyboard), so a solo cook can key up and the
