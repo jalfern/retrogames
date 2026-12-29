@@ -13,7 +13,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { MAP, COLS, ROWS, CORNER_PX, makePacman, stepPlayer, tileOpen, validMoves, bfsDir, safeMove, stepGhost, cloneMap, scaredSkin, SCARED_FLASH_AT, SCARED_BLINK, POWER_TICKS, makeFruitTracker, stepFruit, FRUIT_TICKS, FRUIT_AT, FRUIT_POS, FRUIT_BLINK, SPEED_STAGES, speedStage, watchHorizon, pacSpeedForScore, ghostSlowsAt, FRUIT_TABLE, fruitForRound, energizerTicks, TUNNEL_ROW, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, RUMBLE_PULSE, makeSiren, stepSiren, sirenMode, sirenEaten, sirenPulseEvery, sirenFreq, TOTAL_PELLETS, frighten, makeGhostChain, ghostChainEat, ghostChainReset, GHOST_CHAIN, WAVE_TABLE, makeWaveTimer, stepWave, resetWave, waveMode, SCATTER_CORNERS, GHOST_EAT_TONES, ghostEatTone, DARE_EVERY, DARE_TICKS, makeAttractDriver, resetAttractDriver, attractStep, EXTRA_LIFE_SCORE, EXTRA_LIFE_TONES, makeExtraLife, stepExtraLife, resetExtraLife, makeAlternate, alternateJoin, resetAlternate, alternateDeath, ALTERNATE_LIVES, ELROY_ROUND1_DOTS, ELROY_FLOOR_DOTS, ELROY_FACTOR, elroyThreshold, elroyActive, chaseTarget, CLYDE_NERVE_TILES, PEN_DOT_GATES, PEN_STALL_TICKS } from '../src/games/Pacman/move.js'
+import { MAP, COLS, ROWS, CORNER_PX, makePacman, stepPlayer, tileOpen, validMoves, bfsDir, safeMove, stepGhost, cloneMap, scaredSkin, SCARED_FLASH_AT, SCARED_BLINK, POWER_TICKS, makeFruitTracker, stepFruit, FRUIT_TICKS, FRUIT_AT, FRUIT_POS, FRUIT_BLINK, SPEED_STAGES, speedStage, watchHorizon, pacSpeedForScore, ghostSlowsAt, FRUIT_TABLE, fruitForRound, energizerTicks, TUNNEL_ROW, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, intermissionVariant, fruitEatTones, makeTunnelRumble, stepTunnelRumble, RUMBLE_PULSE, makeSiren, stepSiren, sirenMode, sirenEaten, sirenPulseEvery, sirenFreq, TOTAL_PELLETS, frighten, makeGhostChain, ghostChainEat, ghostChainReset, GHOST_CHAIN, WAVE_TABLE, makeWaveTimer, stepWave, resetWave, waveMode, SCATTER_CORNERS, GHOST_EAT_TONES, ghostEatTone, DARE_EVERY, DARE_TICKS, makeAttractDriver, resetAttractDriver, attractStep, EXTRA_LIFE_SCORE, EXTRA_LIFE_TONES, makeExtraLife, stepExtraLife, resetExtraLife, makeAlternate, alternateJoin, resetAlternate, alternateDeath, ALTERNATE_LIVES, ELROY_ROUND1_DOTS, ELROY_FLOOR_DOTS, ELROY_FACTOR, elroyThreshold, elroyActive, chaseTarget, CLYDE_NERVE_TILES, PEN_DOT_GATES, PEN_STALL_TICKS } from '../src/games/Pacman/move.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -955,6 +955,45 @@ console.log('round clear, intermission briefs, fruit cues & stage tell (#3667)')
     ok(intermissionFrame(Math.round(BRIEF_TICKS * 0.55)).blinkyTilt === 1, 'Blinky is flat on his side mid-leap')
     ok(intermissionFrame(Math.round(BRIEF_TICKS * 0.8)).blinkyTilt === 0, 'Blinky is up and chasing again by the end')
 
+    // #12429: the panel cycle — three pure frame sets rotating by the round,
+    // the classic hop kept as round 1's identity and the default argument.
+    ok(intermissionVariant(1) === 0 && intermissionVariant(2) === 1 && intermissionVariant(3) === 2 &&
+        intermissionVariant(4) === 0 && intermissionVariant(10) === 0,
+        'the panel keys off the round ((round-1)%3): round 1 keeps the classic hop')
+    ok(JSON.stringify(intermissionFrame(200)) === JSON.stringify(intermissionFrame(200, 0)),
+        'no variant argument IS the classic hop — byte-identical (identity floor)')
+    for (const v of [0, 1, 2]) {
+        ok(JSON.stringify(intermissionFrame(137, v)) === JSON.stringify(intermissionFrame(137, v)),
+            `panel ${v} is deterministic at one tick`)
+        ok(JSON.stringify(intermissionFrame(BRIEF_TICKS + 99, v)) === JSON.stringify(intermissionFrame(BRIEF_TICKS, v)),
+            `panel ${v} clamps at the tail`)
+        ok(JSON.stringify(intermissionFrame(-77, v)) === JSON.stringify(intermissionFrame(0, v)),
+            `panel ${v} clamps at the head`)
+        const seen = new Set()
+        let peak = 0
+        let inside = true
+        for (let t = 0; t <= BRIEF_TICKS; t += 5) seen.add(intermissionFrame(t, v).phase)
+        for (let t = 0; t <= BRIEF_TICKS; t += 3) peak = Math.max(peak, intermissionFrame(t, v).hop)
+        for (let t = 0; t <= BRIEF_TICKS; t += 11) {
+            const fr = intermissionFrame(t, v)
+            if (!(fr.pacX >= 0 && fr.pacX <= 1 && fr.blinkyX >= 0 && fr.blinkyX <= 1 && fr.hop >= 0 && fr.hop <= 1)) inside = false
+        }
+        ok(seen.size === 3, `panel ${v} visits all three beats`, [...seen].join('/'))
+        ok(peak > 0.9, `panel ${v} carries a real leap`, peak.toFixed(2))
+        ok(inside, `panel ${v} keeps every actor inside the draw box`)
+    }
+    const mid = [0, 1, 2].map(v => JSON.stringify(intermissionFrame(180, v)))
+    ok(mid[0] !== mid[1] && mid[1] !== mid[2] && mid[0] !== mid[2],
+        'the three panels never read the same at mid-short — the run never repeats a panel')
+    ok(intermissionFrame(100, 1).night === 1 && intermissionFrame(100, 0).night === undefined &&
+        intermissionFrame(100, 2).night === undefined, 'only the night panel wears the night sky')
+    ok(intermissionFrame(100, 2).pellet === 1 && intermissionFrame(300, 2).pellet === 0 &&
+        intermissionFrame(100, 0).pellet === undefined, 'the energizer waits, then Blinky eats it at mid-short')
+    ok(intermissionFrame(300, 2).scared === 1 && intermissionFrame(100, 2).scared === 0 &&
+        intermissionFrame(300, 0).scared === undefined, 'the eaten ghost turns and panics (panel 2 only)')
+    ok(intermissionFrame(100, 2).ghostDir === -1 && intermissionFrame(300, 2).ghostDir === 1,
+        'the charger faces left, the panic faces right')
+
     // fruit cues: cherry keeps the EXACT old two-tone; value only grows the cue
     ok(fruitEatTones('cherry').join(',') === '1200,1600', 'the round-1 cherry keeps the classic two-tone (identity)')
     const ladderKinds = ['cherry', 'strawberry', 'peach', 'galaxian', 'bell', 'key']
@@ -975,8 +1014,8 @@ console.log('round clear, intermission briefs, fruit cues & stage tell (#3667)')
     const src2 = readFileSync('src/games/Pacman/index.jsx', 'utf8')
     ok(/if \(mazeCleared\(map\)\) \{/.test(src2), 'the live loop notices a clear the tick it happens')
     ok(/phase = 'freeze'/.test(src2) && /briefForRound\(round\)/.test(src2), 'a clear lifts through freeze, and every round routes to the brief (#12400)')
-    ok(/phase === 'brief' && phaseT >= BRIEF_TICKS/.test(src2) && /intermissionFrame\(phaseT\)/.test(src2),
-        'the brief runs on world ticks and paints the scripted frame')
+    ok(/phase === 'brief' && phaseT >= BRIEF_TICKS/.test(src2) && /intermissionFrame\(phaseT, intermissionVariant\(round\)\)/.test(src2),
+        'the brief runs on world ticks and paints the round-keyed panel (#12429)')
     ok(/if \(phase\) \{[\s\S]{0,700}?return\s*\n\s*\}/.test(src2), 'the world does not step while a phase runs')
     ok(/eat: \(kind\) => \{[\s\S]{0,240}fruitEatTones\(kind\)/.test(src2), 'the live fruit cue is driven by the eaten kind')
     ok(/if \(stNow > lastStage\) \{\s*\n\s*stageFlash = 30/.test(src2), 'a stage climb pulses the HUD (a tell, not just audio)')

@@ -4,7 +4,7 @@ import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { press, release, currentPad } from '../../utils/onePad'
-import { MAP, COLS, ROWS, CELL_SIZE, FRUIT_POS, makePacman, stepPlayer, stepGhost, scaredSkin, makeFruitTracker, stepFruit, FRUIT_BLINK, fruitForRound, speedStage, energizerTicks, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, makeSiren, stepSiren, TOTAL_PELLETS, frighten, makeGhostChain, ghostChainEat, ghostChainReset, ghostEatTone, makeWaveTimer, stepWave, resetWave, waveMode, makeAttractDriver, resetAttractDriver, attractStep, makeExtraLife, stepExtraLife, resetExtraLife, EXTRA_LIFE_TONES, makeAlternate, alternateJoin, resetAlternate, alternateDeath, ALTERNATE_LIVES } from './move'
+import { MAP, COLS, ROWS, CELL_SIZE, FRUIT_POS, makePacman, stepPlayer, stepGhost, scaredSkin, makeFruitTracker, stepFruit, FRUIT_BLINK, fruitForRound, speedStage, energizerTicks, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, intermissionVariant, fruitEatTones, makeTunnelRumble, stepTunnelRumble, makeSiren, stepSiren, TOTAL_PELLETS, frighten, makeGhostChain, ghostChainEat, ghostChainReset, ghostEatTone, makeWaveTimer, stepWave, resetWave, waveMode, makeAttractDriver, resetAttractDriver, attractStep, makeExtraLife, stepExtraLife, resetExtraLife, EXTRA_LIFE_TONES, makeAlternate, alternateJoin, resetAlternate, alternateDeath, ALTERNATE_LIVES } from './move'
 import { attractFrame, DIM, DOCK } from './attract.js'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
@@ -923,19 +923,47 @@ const PacmanGame = () => {
         }
 
         // #3667 item 1: the intermission short — OUR Pac runs down OUR Blinky
-        // on an open road, hops the tripped ghost and coasts off while he gets
-        // up and chases again. Frame data is intermissionFrame(phaseT): pure,
-        // tick-scripted, dice-free. Original art — our own glyphs, no original
-        // sprites; the gag is wordless except one caption.
+        // on an open road. #12429: the panel cycles by the round —
+        // intermissionFrame(phaseT, intermissionVariant(round)): pure,
+        // tick-scripted, dice-free, so the run never repeats the same short.
+        // Original art — our own glyphs, no original sprites; the gag is
+        // wordless except one caption.
         const drawBrief = (ctx, w, h) => {
             ctx.fillStyle = '#04061c'
             ctx.fillRect(0, 0, w, h)
+            const f = intermissionFrame(phaseT, intermissionVariant(round))
+            if (f.night) { // #12429 panel 1: a night run — fixed sky, no dice
+                ctx.fillStyle = '#cdd6ff'
+                for (const [sx, sy] of [[0.12, 0.10], [0.30, 0.17], [0.52, 0.08], [0.70, 0.15], [0.90, 0.10]]) {
+                    ctx.fillRect(sx * w - 1, sy * h - 3, 2, 6)
+                    ctx.fillRect(sx * w - 3, sy * h - 1, 6, 2)
+                }
+                ctx.fillStyle = '#e8ecff' // crescent: a lit disc, the sky bites out of it
+                ctx.beginPath()
+                ctx.arc(w * 0.82, h * 0.15, 13, 0, Math.PI * 2)
+                ctx.fill()
+                ctx.fillStyle = '#04061c'
+                ctx.beginPath()
+                ctx.arc(w * 0.82 + 6, h * 0.15 - 4, 11, 0, Math.PI * 2)
+                ctx.fill()
+            }
             const roadY = h * 0.54
             ctx.fillStyle = '#101a33'
             ctx.fillRect(0, roadY - 30, w, 60)
             ctx.fillStyle = '#42527a'
             for (let dx = 8; dx < w; dx += 36) ctx.fillRect(dx, roadY + 26, 18, 2)
-            const f = intermissionFrame(phaseT)
+            if (f.pellet) { // #12429 panel 2: the energizer waits mid-road, pulsing
+                const px = w * 0.5
+                const py = roadY - 10
+                ctx.fillStyle = `rgba(255,255,170,${0.22 + 0.28 * f.pelletPulse})`
+                ctx.beginPath()
+                ctx.arc(px, py, 11 + f.pelletPulse * 3, 0, Math.PI * 2)
+                ctx.fill()
+                ctx.fillStyle = '#ffff00'
+                ctx.beginPath()
+                ctx.arc(px, py, 5.5 + f.pelletPulse * 2, 0, Math.PI * 2)
+                ctx.fill()
+            }
             const bx = f.blinkyX * w
             // shadow + Pac first so the ghost reads on top during the leap-back
             ctx.fillStyle = `rgba(255,255,255,${0.10 + 0.12 * (1 - f.hop)})`
@@ -953,7 +981,8 @@ const PacmanGame = () => {
             ctx.translate(bx, roadY - 10 - (f.blinkyTilt ? 3 : 0))
             if (f.blinkyTilt) ctx.rotate(Math.PI / 2.4) // tripped — tumbling sideways
             ctx.scale(2.4, 2.4)
-            drawGhost(ctx, -CELL_SIZE / 2, -CELL_SIZE / 2, '#ff0000', 'chase', { x: 1, y: 0 }, 0)
+            drawGhost(ctx, -CELL_SIZE / 2, -CELL_SIZE / 2, '#ff0000',
+                f.scared ? 'scared' : 'chase', { x: f.ghostDir || 1, y: 0 }, f.scared ? 999 : 0)
             ctx.restore()
             if (f.stars) { // tick-twinkled dazed stars, dice-free
                 ctx.fillStyle = '#ffd54a'
