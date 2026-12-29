@@ -240,17 +240,24 @@ const AsteroidsGame = () => {
                 audioController.playSweep(1400, 120, 0.12, 'square', 0.08)
                 audioController.playSweep(120, 1400, 0.18, 'sine', 0.08)
             }
-            if (ev.saucerKilled) {
-                kiteLog.push(ev.saucerKilled) // #3706 DEV witness: the seat's banked bounties, for asteroidsdrive
+            if (ev.saucerKilled || ev.saucerCrashed) {
+                // #12366 — the shared field: a saucer that meets a rock dies on
+                // it. The boom and the shake are the field's; the bounty is the
+                // gun's — a crashed saucer pays nobody, so no digits and no
+                // kiteLog entry (the seat's ledger banks what the gun earned).
+                const size = ev.saucerKilled || ev.saucerCrashed
+                if (ev.saucerKilled) kiteLog.push(size) // #3706 DEV witness: the seat's banked bounties, for asteroidsdrive
                 shake = Math.max(shake, 3.5) // e″ (#6189) — the drum takes the hit too
                 audioController.playNoise(0.3, 0.3)
-                audioController.playSweep(ev.saucerKilled === 'small' ? 700 : 400, 120, 0.25, 'square', 0.12)
-                // #3730 — the bounty pays visibly: the digits at the kill point,
-                // and a ping layered on the boom at the saucer's own warble pitch.
-                const bounty = SAUCER_SCORE[ev.saucerKilled]
-                const bloom = ev.flash.find(f => f.kind === 'saucer') || { x: gs.ship.x, y: gs.ship.y }
-                bounties.push({ x: bloom.x, y: bloom.y - 6, text: `+${bounty}`, life: 1, size: bounty >= 1000 ? 17 : 13 })
-                audioController.playTone(ev.saucerKilled === 'small' ? 560 : 470, ev.saucerKilled === 'small' ? 0.15 : 0.09, 'square', ev.saucerKilled === 'small' ? 0.16 : 0.1) // the two-tone hover warble, layered on the sweep
+                audioController.playSweep(size === 'small' ? 700 : 400, 120, 0.25, 'square', 0.12)
+                if (ev.saucerKilled) {
+                    // #3730 — the bounty pays visibly: the digits at the kill point,
+                    // and a ping layered on the boom at the saucer's own warble pitch.
+                    const bounty = SAUCER_SCORE[size]
+                    const bloom = ev.flash.find(f => f.kind === 'saucer') || { x: gs.ship.x, y: gs.ship.y }
+                    bounties.push({ x: bloom.x, y: bloom.y - 6, text: `+${bounty}`, life: 1, size: bounty >= 1000 ? 17 : 13 })
+                    audioController.playTone(size === 'small' ? 560 : 470, size === 'small' ? 0.15 : 0.09, 'square', size === 'small' ? 0.16 : 0.1) // the two-tone hover warble, layered on the sweep
+                }
             }
             if (!gs.attract && !gs.over) {
                 heartTick++

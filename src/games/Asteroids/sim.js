@@ -376,7 +376,7 @@ function attractDemo(gs, ev) {
 // while watching with no human input, watchStep drives instead.
 // ---------------------------------------------------------------------------
 export function tickAsteroids(gs, input = null) {
-    const ev = { shot: false, pitch: 0, smashed: 0, died: false, respawn: false, wave: 0, over: false, saucerSpawn: false, saucerShot: false, saucerKilled: null, hyper: false, hyperFail: false, flash: [] }
+    const ev = { shot: false, pitch: 0, smashed: 0, died: false, respawn: false, wave: 0, over: false, saucerSpawn: false, saucerShot: false, saucerKilled: null, saucerCrashed: null, hyper: false, hyperFail: false, flash: [] }
     gs.tickN++
     if (gs.over) { ev.over = true; return ev }
 
@@ -548,6 +548,32 @@ export function tickAsteroids(gs, input = null) {
             }
         })
     })
+
+    // Collisions: saucers vs rocks — the machine's shared-field law (#12366).
+    // On the cabinet a saucer destroyed by colliding with an asteroid was a
+    // real event: the shared field could clear an alarm for free, and a
+    // crowded field was cover (#12331 scout, read off the rev 4 disassembly).
+    // Circle-to-circle on the same radii the gun passes use; the saucer dies
+    // and the rock is untouched — the scout's record names the saucer's death
+    // and nothing else. The bounty is the gun's, never the field's: a crashed
+    // saucer pays nobody. Alive meets alive — a saucer a bullet downed this
+    // tick does not also crash, and a rock a bullet broke is resolving.
+    for (const s of gs.saucers) {
+        if (s.dead) continue
+        const r = SAUCER_RADIUS[s.big ? 'big' : 'small']
+        for (const a of gs.asteroids) {
+            if (a.hit) continue
+            const dx = s.x - a.x
+            const dy = s.y - a.y
+            if (Math.sqrt(dx * dx + dy * dy) < r + a.size) {
+                s.dead = true
+                spawnParticles(gs, s.x, s.y, 12)
+                ev.flash.push({ x: s.x, y: s.y, r: r * 1.8, kind: 'saucer' })
+                ev.saucerCrashed = s.big ? 'big' : 'small'
+                break
+            }
+        }
+    }
 
     // Clean up hit asteroids and downed saucers
     gs.asteroids = gs.asteroids.filter(a => !a.hit)

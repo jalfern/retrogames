@@ -157,6 +157,8 @@ rookies spray, veterans pin (#3553 below), and past 35,000 it is born
 accurate (#12372 below).
 Saucer bullets fly at 4 (outrunnable), kill the ship on hit,
 hull contact kills — and the respawn grace covers all three death paths.
+The field answers back too: a saucer that meets a rock dies on it (#12366
+below — the shared-field law).
 
 Scoring is the machine's table: **200 large / 1000 small** for the saucers,
 and a saucer's own bullet smashing a rock pays the **bonus** instead of the
@@ -224,6 +226,47 @@ of the score-4 tie at registry #3); line 0 of the honest-gaps list ("no
 rock-vs-rock") is an adjudication — the machine had none — so the oldest real
 gap was this one. The WATCH driver keeps its shipped floors (re-measured at
 this head in the full sweep).
+
+## #12366 — the shared-field law
+
+The scout's rev 4 record named it: on the machine a saucer destroyed by
+colliding with an asteroid was a real event — the shared field could clear an
+alarm for free, and a crowded field was cover. Our saucers flew through rocks
+untouched, so the field never answered the gun. Now it does:
+
+- **the hull dies on the rock** — circle-to-circle on the same radii the gun
+  passes use (`SAUCER_RADIUS + a.size`; big 22 + 40, small 12 + 40): the
+  first overlap in the tick kills the saucer, with the shot-down saucer's own
+  death read — the 12-particle spray, the sized `saucer` bloom, the screen
+  shake, the size's boom sweep.
+- **the rock is untouched** — the scout's disassembly record names the
+  saucer's death and nothing else: no split, no table, the rock exactly where
+  it was. (A later round that reads the rock breaking too would be a new law
+  with its own proof — not this one.)
+- **the bounty is the gun's** — a crashed saucer pays nobody: no score, no
+  popup digits, no kiteLog entry, no rollout credit. "Clear an alarm for free"
+  means the field clears it; the 200/1000 stays what the player's shots earn.
+- **alive meets alive** — the crash pass runs after both gun passes and before
+  cleanup: a saucer a bullet downed this tick does not also crash (the gun's
+  kill stands alone), and a rock a bullet broke is already resolving. A
+  saucer that crashes cannot also kill the ship in the same tick — it leaves
+  the field with the crash.
+- **no new dice, no new fields** — the crash is pure geometry; its particles
+  ride the run's stream like any kill's, and `stateHash` keeps its shape.
+  Attract alarms crash too — the field law is not a ship law, and a spawn can
+  even insta-crash into an edge rock (the arrivals gate tombstones those).
+
+Gated in `asteroidscheck`: the small saucer crossing a rock dies on it (rock
+intact, score frozen, the saucer's own sized bloom), the large saucer crashes
+on the same law at its own radius, and a downed saucer does not also crash
+(the gun's kill stands alone). The craft-gates that measure the gun (the
+#3553/#12372 aim curves, the tell ladder) now isolate behind a size-1
+spectator rock and a pinned alarm timer, so the field's new lethality never
+crashes a subject mid-measurement. Four mutants: **the saucer flies through
+rocks** (shared field deleted), **the crash pays the bounty** (the field
+collects what the gun earned), **the crash breaks the rock too** (the record
+over-read), and **the field pays the bounty visibly** (the crash pops the
+digits).
 
 ## Sound ladder (#2001)
 Runtime-synthesized, all through `audioController`: the arcade's two-tone
@@ -346,9 +389,11 @@ npm run lint:asteroids
   off `saucerSmallChance`), and past 35,000 the small saucer is born accurate
   (±0.05) with its tell hot from frame one. #3553's per-age ease survives
   verbatim below the gate. See "#12372 — the score-gated threat curve" above.
-- **OPEN (#12331 scout):** saucers pass through rocks untouched. On the machine
-  a saucer destroyed by colliding with an asteroid was a real event — the
-  shared field could clear an alarm for free, and a crowded field was cover.
+- **SHIPPED (#12366):** saucers passed through rocks untouched — the machine's
+  shared-field law is restored: a saucer that meets a rock dies on it (the
+  field clears an alarm for free, a crowded field is cover), the rock is
+  untouched, and the bounty stays the gun's. See "#12366 — the shared-field
+  law" above.
 - **OPEN (#12331 scout):** deaths are dot puffs — 2 px warm squares plus a ring
   bloom. The cabinet's explosions were VECTOR SHRAPNEL: short line fragments
   flung outward and spinning (four distinct patterns in ROM, one re-used by

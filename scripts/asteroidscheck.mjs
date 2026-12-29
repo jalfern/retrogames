@@ -315,8 +315,14 @@ console.log('flying saucers (#2001): tables, fire discipline, bonus law')
         gs.invulnUntil = 1e9 // watch the schedule, not the opening collision
         const log = []
         for (let i = 0; i < 4000; i++) {
+            // #12366: the field answers back now — a spawn can insta-crash into
+            // an edge rock and leave within the tick. Find the new hull by
+            // identity; tombstone the entry when the field already took it.
+            // The schedule (tick, size) fired either way.
+            const before = new Set(gs.saucers)
             const ev = tickAsteroids(gs, null)
-            if (ev.saucerSpawn) log.push(`${gs.tickN}:${ev.saucerSpawn === 'big' ? 'B' : 's'}:${Math.round(gs.saucers.at(-1).x)}:${Math.round(gs.saucers.at(-1).y)}`)
+            const s = gs.saucers.find(sv => !before.has(sv))
+            if (ev.saucerSpawn) log.push(`${gs.tickN}:${ev.saucerSpawn === 'big' ? 'B' : 's'}:${s ? Math.round(s.x) : 'x'}:${s ? Math.round(s.y) : 'x'}`)
             if (gs.over) break
         }
         return log.join(';')
@@ -354,6 +360,11 @@ console.log('flying saucers (#2001): tables, fire discipline, bonus law')
     {
         const gs = makeRun(1234, { width: 600, height: 800 })
         gs.attract = false
+        // #12366 isolation: a size-1 spectator rock far from the hull keeps the
+        // field alive (no wave refill) without crashing the subject or taking a
+        // stray shot; the alarm timer is pinned — the hull is the only subject.
+        gs.asteroids = [{ x: 60, y: 60, vx: 0, vy: 0, size: 1, vertices: [] }]
+        gs.nextSaucerAt = 100000
         gs.saucers.push({ big: false, x: 300, y: 200, vx: 2.7, vy: 0, phase: 0, amp: 1.2, cooldown: 1, life: 900 })
         let worst = 0, shots = 0
         for (let i = 0; i < 400 && shots < 6; i++) {
@@ -378,6 +389,9 @@ console.log('flying saucers (#2001): tables, fire discipline, bonus law')
     {
         const gs = makeRun(1234, { width: 600, height: 800 })
         gs.attract = false
+        // #12366 isolation: spectator rock + pinned timer (see the rookie gate).
+        gs.asteroids = [{ x: 60, y: 60, vx: 0, vy: 0, size: 1, vertices: [] }]
+        gs.nextSaucerAt = 100000
         gs.saucers.push({ big: false, x: 300, y: 200, vx: 2.7, vy: 0, phase: 0, amp: 1.2, cooldown: 1, life: 900 - SAUCER_AIM.learn })
         let worst = 0, shots = 0
         for (let i = 0; i < 400 && shots < 4; i++) {
@@ -451,6 +465,9 @@ console.log('flying saucers (#2001): tables, fire discipline, bonus law')
             const g = makeRun(1234, { width: 600, height: 800 })
             g.attract = false
             g.score = score
+            // #12366 isolation: spectator rock + pinned timer (rookie gate).
+            g.asteroids = [{ x: 60, y: 60, vx: 0, vy: 0, size: 1, vertices: [] }]
+            g.nextSaucerAt = 100000
             g.saucers.push({ big: false, x: 300, y: 200, vx: 2.7, vy: 0, phase: 0, amp: 1.2, cooldown: 1, life: life0 })
             for (let i = 0; i < 50; i++) {
                 g.saucers[0].x = 300; g.saucers[0].y = 200
@@ -479,6 +496,11 @@ console.log('flying saucers (#2001): tables, fire discipline, bonus law')
         const gs = makeRun(2024, { width: 600, height: 800 })
         gs.attract = false
         gs.invulnUntil = 1e9
+        // #12366 isolation: spectator rock + pinned timer (rookie gate) — the
+        // random spray must never take the field down and re-seed rocks under
+        // the pinned hull mid-measurement.
+        gs.asteroids = [{ x: 60, y: 60, vx: 0, vy: 0, size: 1, vertices: [] }]
+        gs.nextSaucerAt = 100000
         gs.saucers.push({ big: true, x: 300, y: 200, vx: 0, vy: 0, phase: 0, amp: 0, cooldown: 1, life: 900 })
         let sx = 0, sy = 0, shots = 0
         for (let i = 0; i < 3200 && shots < 24; i++) {
@@ -507,6 +529,9 @@ console.log('flying saucers (#2001): tables, fire discipline, bonus law')
         gs.attract = false
         gs.invulnUntil = 1e9
         gs.score = 40000
+        // #12366 isolation: spectator rock + pinned timer (rookie gate).
+        gs.asteroids = [{ x: 60, y: 60, vx: 0, vy: 0, size: 1, vertices: [] }]
+        gs.nextSaucerAt = 100000
         gs.saucers.push({ big: false, x: 300, y: 200, vx: 2.7, vy: 0, phase: 0, amp: 1.2, cooldown: 1, life: 900 })
         let worst = 0, shots = 0
         for (let i = 0; i < 400 && shots < 4; i++) {
@@ -565,6 +590,67 @@ console.log('flying saucers (#2001): tables, fire discipline, bonus law')
             'a 200-point UFO kill across 10,000 buys the extra life', `score=${gs2.score} lives=${gs2.lives}`)
     }
 
+    // #12366 — the shared-field law: a saucer that meets a rock dies on it.
+    // The machine's field could clear an alarm for free and a crowded field
+    // was cover (#12331 scout, rev 4 record). The bounty stays the gun's and
+    // the rock is untouched — the record names the saucer's death, nothing else.
+    {
+        const crashWorld = (seed, big) => {
+            const gs = makeRun(seed, { width: 600, height: 800 })
+            gs.attract = false
+            gs.invulnUntil = 1e9 // isolate: the hull laws are not under test here
+            gs.asteroids = [{ x: 300, y: 400, vx: 0, vy: 0, size: 40, vertices: [] }]
+            gs.saucers = [{
+                big, x: 180, y: 400, vx: big ? 2.0 : 2.7, vy: 0, phase: 0,
+                amp: 0, cooldown: 999, life: 900, // gun cold: one law under test
+            }]
+            gs.nextSaucerAt = 100000 // one alarm pinned: the premise is this hull
+            return gs
+        }
+        {
+            const gs = crashWorld(91, false)
+            let crashed = null, crashEv = null, ticks = -1
+            for (let t = 0; t < 120 && gs.saucers.length > 0; t++) {
+                const ev = tickAsteroids(gs, null)
+                if (ev.saucerCrashed) { crashed = ev.saucerCrashed; crashEv = ev; ticks = t }
+            }
+            ok(crashed === 'small', 'a small saucer crossing a rock dies on it (the shared-field law)', `crashed=${crashed} ticks=${ticks}`)
+            ok(gs.saucers.length === 0, 'the crashed saucer leaves the field')
+            ok(gs.asteroids.length === 1 && gs.asteroids[0].size === 40,
+                "the rock is untouched — the record names the saucer's death and nothing else",
+                `rocks=${gs.asteroids.length}`)
+            ok(gs.score === 0, "a crashed saucer pays nobody — the bounty is the gun's", `score=${gs.score}`)
+            ok(crashEv && crashEv.flash.length === 1 && crashEv.flash[0].kind === 'saucer' &&
+                crashEv.flash[0].r === SAUCER_RADIUS.small * 1.8,
+                'the crash blooms like a shot-down saucer (the same sized flash)')
+        }
+        {
+            const gs = crashWorld(92, true)
+            let crashed = null
+            for (let t = 0; t < 120 && gs.saucers.length > 0; t++) {
+                const ev = tickAsteroids(gs, null)
+                if (ev.saucerCrashed) crashed = ev.saucerCrashed
+            }
+            ok(crashed === 'big', 'the large saucer dies on the rock too — circle-to-circle on its own radius', `crashed=${crashed}`)
+            ok(gs.asteroids.length === 1 && gs.score === 0, 'and pays nobody, breaking nothing')
+        }
+        {
+            // Alive meets alive: the gun's kill stands alone — a saucer downed
+            // on the tick it overlaps a rock does not also crash into it.
+            const gs = makeRun(93, { width: 600, height: 800 })
+            gs.attract = false
+            gs.invulnUntil = 1e9
+            gs.asteroids = [{ x: 300, y: 400, vx: 0, vy: 0, size: 40, vertices: [] }]
+            gs.saucers = [{ big: false, x: 300, y: 400, vx: 2.7, vy: 0, phase: 0, amp: 0, cooldown: 999, life: 900 }]
+            gs.nextSaucerAt = 100000
+            gs.bullets.push({ x: 295, y: 400, vx: 3, vy: 0, life: 50 })
+            const ev = tickAsteroids(gs, null)
+            ok(ev.saucerKilled === 'small' && !ev.saucerCrashed && gs.saucers.length === 0,
+                "the gun's kill stands alone — a downed saucer does not also crash",
+                `killed=${ev.saucerKilled} crashed=${ev.saucerCrashed}`)
+        }
+    }
+
     // The alien kills, grace covers it: hostile bullet through the invulnerability
     // window is mercy; after the grace it takes the ship.
     {
@@ -581,6 +667,10 @@ console.log('flying saucers (#2001): tables, fire discipline, bonus law')
         // Body contact kills too.
         const gs3 = makeRun(919, { width: 600, height: 800 })
         gs3.attract = false
+        // #12366 isolation: the hull-on-hull law is the test — a spectator rock
+        // far from both hulls keeps an organic rock from crashing the saucer
+        // (or ramming the ship) out from under the gate.
+        gs3.asteroids = [{ x: 60, y: 60, vx: 0, vy: 0, size: 1, vertices: [] }]
         gs3.saucers.push({ big: true, x: gs3.ship.x, y: gs3.ship.y, vx: 2, vy: 0, phase: 0, amp: 0, cooldown: 999, life: 900 })
         ok(tickAsteroids(gs3, null).died, 'a saucer hull on the ship is a hit')
     }
@@ -603,11 +693,12 @@ console.log('flying saucers (#2001): tables, fire discipline, bonus law')
         ok(stateHash(a) !== stateHash(b), 'stateHash covers saucers on the field')
     }
 
-    // Shell wiring: all three alarm events make sound, the heartbeat ladder
+    // Shell wiring: all four alarm events make sound (spawn, shot, kill, and
+    // the field's crash #12366), the heartbeat ladder
     // and the per-size throb are wired, the hulls draw as wire-frame ellipses, and
     // the QA state reports the alarm count.
     ok(/ev\.saucerSpawn\) audioController\./.test(srcIndex) && /ev\.saucerShot\) audioController\./.test(srcIndex) &&
-        /ev\.saucerKilled\) \{/.test(srcIndex), 'all three saucer events make sound')
+        /ev\.saucerKilled \|\| ev\.saucerCrashed\) \{/.test(srcIndex), 'all saucer events make sound — spawn, shot, kill, and the field\'s crash (#12366)')
     ok(/const beat = Math\.max\(22, 14 \+ gs\.asteroids\.length \* 14\)/.test(srcIndex),
         'heartbeat tempo is the rock-count ladder (fewer rocks = faster pulse)')
     ok(/throbAt\.get\(s\)/.test(srcIndex) && /throbAt\.set\(s, t\)/.test(srcIndex),
@@ -872,6 +963,17 @@ console.log('kiting dance (#3706): hull past the margin is bounty, the bank pays
     ok(HULL_DANCE_TTC === 45, 'the hull margin is the rock-law reuse (45 ticks), not a new law', `${HULL_DANCE_TTC}`)
     ok(/ttc < HULL_DANCE_TTC && ttc < tThreat/.test(SIM),
         'scan gates the hull threat at the dance margin — the gun is tracked as bullets')
+    // #12366 re-pin — the rock law's own horizon, pinned at its source. The
+    // sweep's mortality floors were this law's proxy, and the shared-field law
+    // flattened them: saucers now crash into rocks, the seated field is safer,
+    // and the late-dodge eye ("threat window collapsed to two ticks") coasts
+    // through the fast fleet again — measured under the mutant: zeroDeath
+    // 6/12 over the floor of 5, wavesBanked 12/12, minScore 4780. No threshold
+    // separates clean from buggy anymore, so the law gets the direct pin #12350
+    // pioneered for the wrap-blind eye: the floors stay, as backup — not as
+    // the whole defence.
+    ok(/if \(ttc < 45 && ttc < tThreat\) \{ tThreat = ttc; threat = a \}/.test(SIM),
+        'the rock law\'s horizon is the literal 45 — the eye sees a field rock a dodge away (#12366 re-pin)')
     ok(/if \(ev\.saucerKilled\) bounty \+= SAUCER_SCORE\[ev\.saucerKilled\] \* 1\.2/.test(SIM),
         'the rollout ledger pays the machine table (200/1000 × 1.2 onto the rocks\' ledger)')
 
@@ -1090,8 +1192,8 @@ console.log('bounty digits + who-is-flying tell (#3730): the bounty pays visibly
         'the popup finds the saucer bloom by kind, not by radius')
     ok(/bounties\.push\(\{ x: bloom\.x, y: bloom\.y - 6, text: `\+\$\{bounty\}`, life: 1, size: bounty >= 1000 \? 17 : 13 \}\)/.test(srcIndex),
         'the bounty digits pop at the kill point, sized by bounty')
-    ok(/audioController\.playTone\(ev\.saucerKilled === 'small' \? 560 : 470/.test(srcIndex),
-        'the kill layered a ping at the saucer\'s own warble pitch')
+    ok(/if \(ev\.saucerKilled\) \{[\s\S]*?audioController\.playTone\(size === 'small' \? 560 : 470/.test(srcIndex),
+        'the kill layered a ping at the saucer\'s own warble pitch — inside the kill-only pay block (#12366: the crash never pings)')
     ok(/ctx\.arc\(21, py \+ 12, 3\.5/.test(srcIndex),
         'the who-is-flying pill has its own dot')
     ok(/const label = auto \? 'ON AUTO' : 'MANUAL'/.test(srcIndex),
@@ -1295,6 +1397,24 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['the wave ramp halves to +1 (the 4-rock opening intact)', S,
             `const count = Math.min(2 + 2 * wave, 11)`,
             `const count = Math.min(3 + wave, 11)`],
+        // #12366 shared-field mutants — the field's law must stay: the hull
+        // dies on the rock, the rock survives, and the bounty stays the gun's.
+        ['#12366 the saucer flies through rocks (shared field deleted)', S,
+            `            if (Math.sqrt(dx * dx + dy * dy) < r + a.size) {`,
+            `            if (Math.sqrt(dx * dx + dy * dy) < -1) {`],
+        ['#12366 the crash pays the bounty (the field collects what the gun earned)', S,
+            `                ev.saucerCrashed = s.big ? 'big' : 'small'`,
+            `                ev.saucerCrashed = s.big ? 'big' : 'small'
+                addScore(gs, SAUCER_SCORE[s.big ? 'big' : 'small'])`],
+        ['#12366 the crash breaks the rock too (the record over-read)', S,
+            `            if (Math.sqrt(dx * dx + dy * dy) < r + a.size) {
+                s.dead = true`,
+            `            if (Math.sqrt(dx * dx + dy * dy) < r + a.size) {
+                s.dead = true
+                a.hit = true`],
+        ['#12366 the field pays the bounty visibly (the crash pops the digits)', I,
+            `                if (ev.saucerKilled) {`,
+            `                if (true) {`],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
