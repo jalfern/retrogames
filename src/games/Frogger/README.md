@@ -181,12 +181,21 @@ one house out of rotation while it peeks).
   byte-identical to pre-#12285. Pinned by the #12285 block (33 checks; five
   `--mutate` mutants) and the gapsweep floor re-measured (2796 homes, zero
   deaths).
-- **No snakes or otters in the river**: §Gameplay's "The player must avoid
+- ~~**No snakes or otters in the river**: §Gameplay's "The player must avoid
   snakes, otters, and the open mouths of alligators" — the mouths shipped
-  (#9402), but no snake or otter hazard exists. The spec sources document
-  their presence, not their movement (one notes they appear in later stages);
-  adding a lethal moving river hazard means re-modeling the watch rollout's
-  lane-span projections — a separate slice, not a same-session build.
+  (#9402), but no snake or otter hazard exists.~~
+  **CLOSED by #12443** (QA): both hazards now live, host-on-lane so #9402's
+  four-lane law holds — a snake sweeps the fast log lane (RIVER_BOT) on a
+  240-tick cycle, striking for 60 of them at 5 px/tick across the whole board;
+  an otter surfaces on the slow log lane (RIVER_TOP) at mid-board on the home
+  gator's 48-of-240 peek rhythm. Both derive their phase from the seeded
+  `lane.t` — zero new dice rolls, `stateHash` byte-identical — and both host
+  lanes keep their logs, so every river row stays crossable between hazards.
+  Contact is lethal twice over: a hop into the sweep or onto the spot dies on
+  the landing, and the ride drifts the rider in for an honest `ev.died`
+  (#3676). Each wears its own mark — a jade coil, an otter-brown chomp, no
+  other death's (#1508) — with its own hiss-snap and gulp-thump. Pinned by
+  the #12443 block (28 checks).
 
 ### Scout round 2 (slot c, 2026-12-29)
 

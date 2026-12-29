@@ -10,8 +10,10 @@ import { spawnSync } from 'node:child_process'
 import { attractFrame, INFO_MSGS, HOLD, PRESS, FOOTER, DIM, HUD, estWidth } from '../src/games/Frogger/attract.js'
 import { makeLane, DIVE_CYCLE, deathStyle, bankEdgeX, SPLAT_BANK_PAD, makeRun, tickFrogger, watchStep,
     ROW_FREEZE, timeBonus, TIME_LIMIT, START_ROW, ROAD_BOT, CELL, W,
-    addScore, die, ONE_UP_AT, LADY_BONUS, RIVER_CFG, RIVER_TOP, HOUSE_COLS, spansOf, speedMult,
-    hop as simHop, jawOpen, gatorMouthAt, GATOR_CYCLE, GATOR_OPEN, GATOR_MOUTH } from '../src/games/Frogger/sim.js'
+    addScore, die, ONE_UP_AT, LADY_BONUS, RIVER_CFG, RIVER_TOP, RIVER_BOT, HOUSE_COLS, spansOf, speedMult,
+    hop as simHop, jawOpen, gatorMouthAt, GATOR_CYCLE, GATOR_OPEN, GATOR_MOUTH, MEDIAN_ROW, supportAt,
+    snakeActiveAt, snakeXAt, otterOutAt, snakeZoneAt, otterZoneAt,
+    SNAKE_CYCLE, SNAKE_ACTIVE, SNAKE_LEN, SNAKE_SPEED, OTTER_X, OTTER_R } from '../src/games/Frogger/sim.js'
 import { HOME_ROW, demoStep, houseAt, homeGatorOut, homeGatorOutAt, HOME_GATOR_CYCLE, HOME_GATOR_OPEN } from '../src/games/Frogger/sim.js'
 import { OPENING_VERSE, ONE_UP_STING, GAME_OVER_STING, freqOf } from '../src/games/Frogger/tunes.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
@@ -263,6 +265,128 @@ console.log('the alligator row (#9402)')
     ok(/st\.kind === 'snap'/.test(src), 'the shell draws the snap')
     ok(/cause === 'gator'/.test(src), 'the shell sounds the gator death')
     ok(/jawOpen/.test(src), 'the shell draws the jaws open/closed from jawOpen')
+}
+
+// ---------------- the river's last two names: snakes and otters (#12443) ----
+// Wikipedia §Gameplay's river is "logs, turtles, and alligators" — and the
+// original's death list adds the snake and the otter. #9402's four-lane law:
+// the river stays four lanes, so both hazards HOST on existing lanes (the
+// snake sweeps the fast log lane, the otter surfaces on the slow log lane)
+// and every seeded phase draw keeps its place in the stream — no fifth lane,
+// no disturbed dice order, both host lanes keep their logs so every river row
+// stays crossable between hazards.
+console.log('snakes and otters in the river (#12443)')
+{
+    // The four-lane law, held: hazards are host-on-lane, never lane kinds.
+    ok(RIVER_CFG.length === 4, 'the river is still four lanes', `${RIVER_CFG.length}`)
+    ok(RIVER_CFG.every(c => ['log', 'turtle', 'gator'].includes(c.kind)),
+        'no river lane became a hazard kind', RIVER_CFG.map(c => c.kind).join(' '))
+
+    const gs = makeRun(31)
+    const snakeLane = RIVER_BOT - RIVER_TOP
+    // Snake: a periodic sweep on the fast lane — exactly SNAKE_ACTIVE of every
+    // SNAKE_CYCLE ticks, the same peek rhythm the home gator peeks on.
+    let strikes = 0
+    for (let t = 0; t < SNAKE_CYCLE; t++) {
+        gs.riverLanes[snakeLane].t = t
+        if (snakeActiveAt(gs)) strikes++
+    }
+    ok(strikes === SNAKE_ACTIVE, 'the snake strikes exactly one window per cycle',
+        `${strikes}/${SNAKE_CYCLE}`)
+    // Otter: surfaces on the slow lane on the home gator's peek rhythm.
+    let peeks = 0
+    for (let t = 0; t < HOME_GATOR_CYCLE; t++) {
+        gs.riverLanes[0].t = t
+        if (otterOutAt(gs)) peeks++
+    }
+    ok(peeks === HOME_GATOR_OPEN, 'the otter surfaces exactly one peek per cycle',
+        `${peeks}/${HOME_GATOR_CYCLE}`)
+
+    // Sweep geometry: enters at the board edge, clears it by the window's end,
+    // SNAKE_SPEED px per tick — the phase derives from the seeded lane.t, so
+    // this holds per seed without a single new dice roll.
+    gs.riverLanes[snakeLane].t = 0
+    ok(snakeXAt(gs) === W, 'the sweep enters at the board edge')
+    ok(snakeXAt(gs, SNAKE_ACTIVE) === -SNAKE_LEN, 'the sweep clears the board by the window end')
+    ok(Math.abs(snakeXAt(gs) - snakeXAt(gs, 1)) === SNAKE_SPEED, 'the sweep runs SNAKE_SPEED px/tick')
+
+    // Row scope, hazards live (a gated "false" would pass vacuously): the
+    // snake only lives on the fast lane, the otter only on the slow one.
+    gs.riverLanes[snakeLane].t = 40  // sweep at x=60, body [60,100]
+    gs.riverLanes[0].t = 10          // otter out, spot at 130
+    ok([RIVER_TOP, RIVER_TOP + 1, RIVER_TOP + 2, MEDIAN_ROW].every(
+        r => !snakeZoneAt(gs, r, OTTER_X, 0, 50)), 'the snake zone is row-scoped to the fast lane')
+    ok([RIVER_BOT, RIVER_BOT - 1, MEDIAN_ROW, START_ROW].every(
+        r => !otterZoneAt(gs, r, OTTER_X, 0, 50)), 'the otter zone is row-scoped to the slow lane')
+
+    // Gating: idle hazard, safe ground — the exit tick is already safe.
+    gs.riverLanes[snakeLane].t = SNAKE_ACTIVE
+    ok(!snakeZoneAt(gs, RIVER_BOT, 0, 0, 50), 'the snake exit tick is already safe')
+    gs.riverLanes[0].t = HOME_GATOR_OPEN
+    ok(!otterZoneAt(gs, RIVER_TOP, OTTER_X, 0, 50), 'the hidden otter spot is safe ground')
+
+    // Two margins, one convention (the gator mouth's): lethal at ±2 — a human
+    // may still take the risk and ride the edge — seat support refuses the
+    // wider ±5, so the planner never aims at an edge it can't take.
+    gs.riverLanes[snakeLane].t = 40  // sweep at x=60, body [60,100], lethal [58,102]
+    ok(!snakeZoneAt(gs, RIVER_BOT, 56, 0, 2), 'the lethal sweep spares the edge rider')
+    ok(!supportAt(gs, RIVER_BOT, 56), 'the seat refuses the sweep edge at the wider margin')
+    ok(snakeZoneAt(gs, RIVER_BOT, 64, 0, 2) && !supportAt(gs, RIVER_BOT, 64),
+        'the sweep core kills and refuses alike')
+    gs.riverLanes[0].t = 10          // otter out, spot 130, lethal (108,152)
+    ok(!otterZoneAt(gs, RIVER_TOP, OTTER_X + OTTER_R + 3, 0, 2), 'the lethal spot spares the edge rider')
+    ok(!supportAt(gs, RIVER_TOP, OTTER_X + OTTER_R + 3), 'the seat refuses the otter edge at the wider margin')
+
+    // Landings die to the hazard, not the water behind the gap (#3676 honesty).
+    gs.riverLanes[snakeLane].t = 40
+    gs.frog.row = MEDIAN_ROW; gs.frog.x = 64; gs.frog.state = 'alive'
+    let r = simHop(gs, 0, -1)
+    ok(r && r.kind === 'died' && r.cause === 'snake', 'hopping into the sweep is the snake', r && r.cause)
+    gs.riverLanes[0].t = 10
+    gs.frog.row = RIVER_TOP + 1; gs.frog.x = OTTER_X; gs.frog.state = 'alive'
+    r = simHop(gs, 0, -1)
+    ok(r && r.kind === 'died' && r.cause === 'otter', 'hopping onto the otter is the otter', r && r.cause)
+
+    // The ride drifts the rider in, same as the gator mouth (#9402): the tick
+    // event stays honest — the sweep and the spot each name their own death.
+    // lane.t is set one tick behind: tickFrogger advances the lanes BEFORE the
+    // rider check, so the phase the check sees is setup + 1.
+    const g2 = makeRun(31)
+    g2.attract = false; g2.freeze = 0
+    g2.frog.row = RIVER_BOT; g2.frog.x = 64; g2.frog.riding = snakeLane
+    g2.frog.animT = 0; g2.riverLanes[snakeLane].t = 39 // tick 1 → phase 40: sweep [58,102]
+    let ev = tickFrogger(g2)
+    ok(ev.died === 'snake', 'the drift carries the rider into the sweep — honest snake event', ev.died)
+    const g3 = makeRun(31)
+    g3.attract = false; g3.freeze = 0
+    g3.frog.row = RIVER_TOP; g3.frog.x = 78; g3.frog.riding = 0
+    g3.frog.animT = 0; g3.riverLanes[0].t = 186 // the peek lands as the rightward drift arrives
+    let cause = null
+    for (let i = 0; i < 120 && !cause; i++) {
+        const e = tickFrogger(g3)
+        if (e.died) cause = e.died
+    }
+    ok(cause === 'otter', 'the drift carries the rider onto the otter — honest otter event', cause)
+
+    // #1508's distinct-death law: the coil and the chomp wear no other mark.
+    const coil = deathStyle('snake')
+    const chomp = deathStyle('otter')
+    ok(coil.kind === 'coil' && chomp.kind === 'chomp', 'the snake coils, the otter chomps',
+        `${coil.kind}/${chomp.kind}`)
+    const others = ['car', 'time', 'off', 'gator', 'homegator', 'homegap'].map(deathStyle)
+    ok(others.every(s => s.kind !== coil.kind && s.kind !== chomp.kind),
+        'the coil and chomp reuse no other death mark')
+    ok(!others.some(s => s.color === coil.color) && !others.some(s => s.color === chomp.color),
+        'the coil and chomp wear colors no mark has worn')
+
+    // The shell draws both and sounds both — the pixels can't rot away.
+    const src = readFileSync('src/games/Frogger/index.jsx', 'utf8')
+    ok(/st\.kind === 'coil'/.test(src), 'the shell draws the coil')
+    ok(/st\.kind === 'chomp'/.test(src), 'the shell draws the chomp')
+    ok(/cause === 'snake'/.test(src), 'the shell sounds the snake death')
+    ok(/cause === 'otter'/.test(src), 'the shell sounds the otter death')
+    ok(/snakeActiveAt\(gs\)/.test(src) && /otterOutAt\(gs\)/.test(src),
+        'the shell draws the hazards from the sim predicates')
 }
 
 // ---------------- difficulty eases after level 5 (#3854, Wikipedia §Gameplay) ----

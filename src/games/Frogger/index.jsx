@@ -11,6 +11,7 @@ import {
     CELL, COLS, W, HOME_ROW, RIVER_TOP, RIVER_BOT, MEDIAN_ROW, ROAD_TOP, ROAD_BOT, START_ROW,
     TIME_LIMIT, HOP_ANIM, DIE_ANIM, DIVE_CYCLE, DIVE_UP, ROW_FREEZE, SCORE_WRAP,
     makeRun, tickFrogger, hop as simHop, supportAt as simSupportAt, spansOf, surfaced, houseAt, deathStyle, bankEdgeX, stateHash, jawOpen, homeGatorOut,
+    snakeActiveAt, snakeXAt, otterOutAt, SNAKE_LEN, OTTER_X, OTTER_R,
 } from './sim.js'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
 // #6564 art pass — one pixel language on the frame: every canvas string draws
@@ -134,6 +135,16 @@ const FroggerGame = () => {
                 // #9506 — dropping into the gap between homes: a short dry
                 // drop-thud, no water splash over the grass band (#1508).
                 audioController.playSweep(220, 55, 0.16, 'square', 0.13)
+            } else if (cause === 'snake') {
+                // #12443 — the snake's bite: a fast dry hiss-snap, higher and
+                // shorter than the jaws' snap, no water splash (#1508).
+                audioController.playSweep(1200, 500, 0.07, 'square', 0.12)
+                audioController.playNoise(0.06, 0.1)
+            } else if (cause === 'otter') {
+                // #12443 — the otter's chomp: a low wet gulp-thump, deeper than
+                // any snap on the board, with a short splash of its own.
+                audioController.playSweep(300, 70, 0.14, 'sawtooth', 0.13)
+                audioController.playNoise(0.1, 0.09)
             } else {
                 audioController.playSweep(320, 60, 0.35, 'sawtooth', 0.15)
                 audioController.playNoise(0.25, 0.15)
@@ -757,6 +768,70 @@ const FroggerGame = () => {
             }
         }
 
+        // #12443 — the two river hazards, in the same rect language as
+        // drawGator: body/rim/shade bands, a waterline shadow, one eye. The
+        // snake is the lane's own drift (a sweep, not furniture); the otter is
+        // a fixed spot that surfaces on the home-gator's peek cycle — out is
+        // deadly, in is water like any other gap.
+        const drawSnake = (x, y, dir, tick) => {
+            const body = '#2fd4a7'
+            const rim = '#7defc9'
+            const shade = '#159a77'
+            const wave = Math.floor(tick / 8) % 2
+            // body: four coils along the 2-cell span, undulating on a swim cycle
+            for (let i = 0; i < 4; i++) {
+                const cx = x + i * (SNAKE_LEN / 4)
+                const cy = y - 6 + ((i + wave) % 2 ? 2 : 0)
+                ctx.fillStyle = body
+                ctx.fillRect(cx, cy, SNAKE_LEN / 4 - 1, 6)
+                ctx.fillStyle = rim
+                ctx.fillRect(cx, cy, SNAKE_LEN / 4 - 1, 2)
+                ctx.fillStyle = shade
+                ctx.fillRect(cx, cy + 4, SNAKE_LEN / 4 - 1, 2)
+            }
+            // head at the leading edge, eye on top
+            const headX = dir > 0 ? x + SNAKE_LEN - 7 : x
+            ctx.fillStyle = body
+            ctx.fillRect(headX, y - 8, 7, 7)
+            ctx.fillStyle = rim
+            ctx.fillRect(headX, y - 8, 7, 2)
+            ctx.fillStyle = '#0b2a12'
+            ctx.fillRect(dir > 0 ? headX + 4 : headX + 1, y - 7, 2, 2)
+            // waterline shade, the log's own
+            ctx.fillStyle = 'rgba(0,0,0,0.3)'
+            ctx.fillRect(x + 1, y - 1, SNAKE_LEN - 2, 2)
+        }
+        const drawOtter = (x, y, tick) => {
+            const body = '#b06a3b'
+            const rim = '#d98d54'
+            const shade = '#7a4526'
+            const wave = Math.floor(tick / 10) % 2
+            // body: a hunched back at the waterline
+            ctx.fillStyle = body
+            ctx.fillRect(x - 9, y - 6 + wave, 18, 6)
+            ctx.fillStyle = rim
+            ctx.fillRect(x - 9, y - 6 + wave, 18, 2)
+            // head above the water: ears, eyes, nose
+            ctx.fillStyle = body
+            ctx.fillRect(x - 5, y - 12 + wave, 10, 7)
+            ctx.fillStyle = rim
+            ctx.fillRect(x - 5, y - 12 + wave, 10, 2)
+            ctx.fillStyle = shade
+            ctx.fillRect(x - 6, y - 13 + wave, 2, 2)
+            ctx.fillRect(x + 4, y - 13 + wave, 2, 2)
+            ctx.fillStyle = '#ffe14d'
+            ctx.fillRect(x - 3, y - 10 + wave, 2, 2)
+            ctx.fillRect(x + 1, y - 10 + wave, 2, 2)
+            ctx.fillStyle = '#0b2a12'
+            ctx.fillRect(x - 1, y - 7 + wave, 2, 2)
+            // waterline shade + a ripple ring at the spot
+            ctx.fillStyle = 'rgba(0,0,0,0.3)'
+            ctx.fillRect(x - 10, y - 1, 20, 2)
+            ctx.fillStyle = 'rgba(160,215,255,0.26)'
+            ctx.fillRect(x - 13, y + 1, 3, 1)
+            ctx.fillRect(x + 10, y + 1, 3, 1)
+        }
+
         const draw = () => {
             const frog = gs.frog
             ctx.fillStyle = '#000000'
@@ -836,6 +911,14 @@ const FroggerGame = () => {
                     else drawTurtles(s.x, s.w, y + CELL / 2, surfaced(lane), lane.dir, gs.tickN,
                         lane.dive && surfaced(lane) && DIVE_UP - (lane.t % DIVE_CYCLE) < 45)
                 })
+                // #12443 — the hazards ride their host lanes: the snake's
+                // sweep across the bottom river row, the otter's spot on the
+                // top row. Drawn over the logs (both share the lane's water);
+                // analytic phases, so a frame is repeatable off tickN alone.
+                if (i === RIVER_BOT - RIVER_TOP && snakeActiveAt(gs))
+                    drawSnake(snakeXAt(gs), y + CELL / 2, lane.dir, gs.tickN)
+                if (i === 0 && otterOutAt(gs))
+                    drawOtter(OTTER_X, y + CELL / 2, gs.tickN)
                 // #3692 — the lady frog rides her log (drawn on top of it; the
                 // player's frog may overlap her, as on the cabinet).
                 if (gs.lady && gs.lady.lane === i) {
@@ -975,6 +1058,36 @@ const FroggerGame = () => {
                         ctx.fillRect(frog.x + Math.cos(a) * (6 + 10 * p) - 1,
                             yy + Math.sin(a) * (4 + 6 * p) - 1, 2, 2)
                     }
+                } else if (st.kind === 'coil') {
+                    // #12443 — the snake's coils close around the frog: jade
+                    // rings tightening to the bite spot — not the river row's
+                    // snap, not the water ring (#1508's distinct-death law).
+                    const yy = frog.row === 0 ? HUD_H + 6 : rowMid(frog.row)
+                    const r1 = 12 - 8 * p
+                    ctx.strokeStyle = st.color
+                    ctx.beginPath()
+                    ctx.arc(frog.x, yy, r1, 0, Math.PI * 2)
+                    ctx.stroke()
+                    ctx.beginPath()
+                    ctx.arc(frog.x, yy, Math.max(1, r1 - 4), 0, Math.PI * 2)
+                    ctx.stroke()
+                    ctx.fillStyle = '#0b2a12'
+                    ctx.fillRect(frog.x - 2, yy - 2, 4, 4)
+                } else if (st.kind === 'chomp') {
+                    // #12443 — the otter's chomp: brown jaws with teeth close
+                    // vertically at the spot — deeper and toothier than the
+                    // gators' prongs, and never the home gator's sideways
+                    // lunge nor the river row's snap (#1508).
+                    const yy = frog.row === 0 ? HUD_H + 6 : rowMid(frog.row)
+                    const g = 2 + 9 * (1 - p)
+                    ctx.fillStyle = st.color
+                    ctx.fillRect(frog.x - 8, yy - g - 5, 16, 5)
+                    ctx.fillRect(frog.x - 8, yy + g, 16, 5)
+                    ctx.fillStyle = '#e8f4e8'
+                    ctx.fillRect(frog.x - 6, yy - g - 1, 2, 2)
+                    ctx.fillRect(frog.x + 4, yy - g - 1, 2, 2)
+                    ctx.fillRect(frog.x - 6, yy + g - 1, 2, 2)
+                    ctx.fillRect(frog.x + 4, yy + g - 1, 2, 2)
                 } else {
                     ctx.strokeStyle = st.color
                     ctx.beginPath()
