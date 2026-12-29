@@ -378,9 +378,71 @@ const DigDugGame = () => {
         const drawPlayer = () => {
             const p = gs.player
             if (p.deadT > 0) {
+                // Death beat (ART.md rule 2 — hurt is a pose, not a poof; the
+                // old single ring read as a stray blob in the sky band): the
+                // digger staggers with the pump wrenched overhead, the wrench
+                // drops and bounces, the suit folds to the knees and the dome
+                // tips off, then shards and the flash ring settle. Everything
+                // reads from deadT; the sim only counts it down (the 'death'
+                // event owns the shake and the cry).
                 const t = (90 - p.deadT) / 90
-                ctx.fillStyle = '#e9f7ff'
-                ctx.beginPath(); ctx.arc(p.x, p.y, 8 + t * 10, 0, Math.PI * 2); ctx.globalAlpha = 1 - t; ctx.fill(); ctx.globalAlpha = 1
+                if (t < 0.34) {
+                    // stagger: two-tone flash on a 4-tick cadence, 1px sway,
+                    // pump gun wrenched up over the dome
+                    const fl = (gs.tick >> 2) % 2 === 0
+                    const sw = fl ? 1 : -1
+                    ctx.fillStyle = fl ? '#ffffff' : '#2a5fd0'
+                    ctx.fillRect(p.x - 4 + sw, p.y - 3, 8, 8)
+                    ctx.fillStyle = fl ? '#ffffff' : '#e9f7ff'
+                    ctx.beginPath(); ctx.arc(p.x + sw, p.y - 4, 5, Math.PI, 0); ctx.fill()
+                    ctx.fillRect(p.x - 5 + sw, p.y - 4, 10, 2)
+                    ctx.fillStyle = '#0b0b1c'
+                    ctx.fillRect(p.x + (sw > 0 ? 1 : -3) + sw, p.y - 3, 2, 2)
+                    ctx.fillStyle = '#9fb0d0'
+                    ctx.fillRect(p.x + 3 + sw, p.y - 12, 2, 7)
+                    ctx.fillStyle = '#e9f7ff'
+                    ctx.fillRect(p.x + 2 + sw, p.y - 14, 4, 2)
+                } else {
+                    // fold: the suit sinks to the knees, the dome tips off to
+                    // the side and keeps its eye slit
+                    const fold = Math.min(1, (t - 0.34) / 0.22)
+                    const h = 8 - fold * 5
+                    ctx.fillStyle = '#2a5fd0'
+                    ctx.fillRect(p.x - 4, p.y + 5 - h, 8, h)
+                    ctx.fillStyle = '#e9f7ff'
+                    ctx.beginPath(); ctx.arc(p.x - 7, p.y + 3, 4, Math.PI * 0.5, Math.PI * 1.5); ctx.fill()
+                    ctx.fillStyle = '#0b0b1c'
+                    ctx.fillRect(p.x - 8, p.y + 2, 2, 2)
+                }
+                // the wrenched pump falls and bounces once where it lands
+                if (t >= 0.34) {
+                    const ft = (t - 0.34) / 0.66
+                    const fy = Math.min(p.y + 4, p.y - 12 + ft * ft * 64)
+                    const bounce = ft > 0.55 && ft < 0.75 ? -Math.sin(((ft - 0.55) / 0.2) * Math.PI) * 3 : 0
+                    ctx.fillStyle = '#9fb0d0'
+                    ctx.fillRect(p.x + 6, fy + bounce, 2, 5)
+                    ctx.fillStyle = '#e9f7ff'
+                    ctx.fillRect(p.x + 5, fy + bounce + 4, 4, 2)
+                }
+                // shards: six deterministic specks of suit, dome and sash fly
+                // out and settle (ART.md rule 2 — settles after the motion)
+                if (t > 0.5) {
+                    const st = (t - 0.5) / 0.5
+                    for (let i = 0; i < 6; i++) {
+                        const ang = i * 1.047 + 0.5
+                        const d = st * 18
+                        ctx.globalAlpha = 1 - st
+                        ctx.fillStyle = ['#2a5fd0', '#e9f7ff', '#ffd23f'][i % 3]
+                        ctx.fillRect(p.x + Math.cos(ang) * d - 1, p.y + Math.sin(ang) * d * 0.5 + st * st * 14 - 1, 2, 2)
+                        ctx.globalAlpha = 1
+                    }
+                }
+                // the flash ring closes the beat instead of being the whole of it
+                if (t > 0.55) {
+                    const rt = (t - 0.55) / 0.45
+                    ctx.fillStyle = '#e9f7ff'
+                    ctx.beginPath(); ctx.arc(p.x, p.y, 6 + rt * 14, 0, Math.PI * 2); ctx.globalAlpha = (1 - rt) * 0.8; ctx.fill(); ctx.globalAlpha = 1
+                }
                 return
             }
             // Digging is the whole game (ART.md rule 2 — everything that moves

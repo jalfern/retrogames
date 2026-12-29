@@ -11,6 +11,11 @@
   indigo sky (`#06061a→#241e4c`) with a pixel moon; the earth carries the game
   in four warm strata under a grass horizon; cave walls stay near-black
   (`#171126`) so carved tunnels read as light in the mass.
+- **Hurt is a pose:** the digger's death is a stagger-flash with the pump
+  wrenched overhead, the wrench dropping and bouncing, the suit folding to the
+  knees with the dome tipped off, and shards settling before the flash ring
+  closes the beat (ART.md rule 2's hurt pose; the old single ring read as a
+  stray blob in the sky band).
 - **One thing that gets real care:** the dirt itself — hash-grained speckles,
   strata seams and filleted tunnel walls so every dug cell continues the
   earth's grain instead of tiling a wallpaper.
