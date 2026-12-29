@@ -238,6 +238,15 @@ const ArkanoidGame = () => {
                 else if (e.type === 'enemySpawn') { audioController.playSweep(820, 240, 0.18, 'sawtooth', 0.04) }
                 else if (e.type === 'enemyTouch') { audioController.playNoise(0.12, 0.07) }
                 else if (e.type === 'salvage') { audioController.playTone(520, 0.07, 'triangle', 0.05) }
+                // #12317 — the Break door: B opens the exit (a rising sweep +
+                // a ring stamped on the doorway), and the ball leaving through
+                // it answers with the breakout sting — brighter and louder than
+                // the round change's own sweep, because the 10,000 rides with
+                // it. The toast lives on the 'round' event below (the same
+                // tick would otherwise overwrite it).
+                else if (e.type === 'doorOpen') { say('BREAK DOOR OPEN'); audioController.playSweep(300, 760, 0.3, 'square', 0.06); rings.push({ x: W - CFG.wallX, y: (e.y0 + e.y1) / 2, t: 0 }) }
+                else if (e.type === 'doorExit') { audioController.playSweep(520, 1560, 0.35, 'square', 0.08); shake = 5; burst(W - CFG.wallX, e.y, 10, '#5dc8ff') }
+                else if (e.type === 'door') { audioController.playTone(880, 0.09, 'triangle', 0.06) }
                 else if (e.type === 'clear') { audioController.playSweep(520, 1040, 0.28, 'square', 0.07) }
                 else if (e.type === 'win') { audioController.playFanfare() }
                 else if (e.type === 'capsule') { say(`CAPSULE ${e.kind === '+' ? 'EXTRA LIFE' : e.kind}`); audioController.playSweep(440, 880, 0.25, 'square', 0.07) }
@@ -254,7 +263,7 @@ const ArkanoidGame = () => {
                 // (setMusicStep on a stopped bed parks pendingStep, which
                 // stopMusic does NOT clear — a staged step would leak into the
                 // next startMusic of ANY track).
-                else if (e.type === 'round') { say(`${ROUNDS[gs.round].name}`); audioController.playSweep(330, 660, 0.3, 'square', 0.07); if (screenRef.current === 'play') audioController.setMusicStep(bedStepForRound(gs.round)) }
+                else if (e.type === 'round') { say(e.by === 'door' ? `BREAK-OUT! ${ROUNDS[gs.round].name}` : `${ROUNDS[gs.round].name}`); audioController.playSweep(330, 660, 0.3, 'square', 0.07); if (screenRef.current === 'play') audioController.setMusicStep(bedStepForRound(gs.round)) }
                 else if (e.type === 'bossEye') { audioController.playNoise(0.07, 0.07); burst(e.x, e.y, 8, '#ff5d5d'); shake = 3 }
                 else if (e.type === 'bossPhase') { say('DOH FLINCHES!'); audioController.playSweep(220, 660, 0.5, 'sawtooth', 0.08) }
                 else if (e.type === 'bossShoot') audioController.playTone(300, 0.05, 'sawtooth', 0.04)
@@ -683,6 +692,29 @@ const ArkanoidGame = () => {
             ctx.fillRect(CFG.wallX, FLOOR_Y + 7, 2, 2)
             ctx.fillRect(W - CFG.wallX - 2, FLOOR_Y + 7, 2, 2)
 
+            // #12317 — the Break door: while the B exit is up the right wall
+            // carries an opening — a void through the column, lit jambs in the
+            // wall's own cap colour, and a pixel arrow pointing out that
+            // pulses with the tick (render-only; the sim's band is the law).
+            // Drawn after the floor haze so the doorway stays crisp, and the
+            // ball draws over it — the flight out reads as the ball leaving.
+            if (gs.door) {
+                const dy0 = gs.door.y0, dy1 = gs.door.y1
+                ctx.fillStyle = '#04080e'
+                ctx.fillRect(W - CFG.wallX, dy0, CFG.wallX, dy1 - dy0)
+                ctx.fillStyle = 'rgba(0,0,0,0.5)'
+                ctx.fillRect(W - CFG.wallX, dy0, CFG.wallX, 1)
+                ctx.fillRect(W - CFG.wallX, dy1 - 1, CFG.wallX, 1)
+                ctx.fillStyle = '#82375b'
+                ctx.fillRect(W - CFG.wallX - 1, dy0 - 2, CFG.wallX + 1, 2)
+                ctx.fillRect(W - CFG.wallX - 1, dy1, CFG.wallX + 1, 2)
+                const pulse = 0.4 + 0.35 * ((gs.tick % 36) / 36)
+                ctx.fillStyle = `rgba(93,200,255,${pulse.toFixed(3)})`
+                const cy = (dy0 + dy1) >> 1
+                const hs = [14, 10, 6, 2] // a pixel arrow: four columns of falling height, pointing out
+                for (let i = 0; i < 4; i++) ctx.fillRect(W - CFG.wallX + 1 + i, cy - (hs[i] >> 1), 1, hs[i])
+            }
+
             // Dust motes (#7674 gap 5) — the void breathes: a slow drift with a
             // slight bob, wrapping at the walls. Far layer dimmer and slower so
             // the field has depth without a single busy pixel. Frozen by pause
@@ -919,6 +951,7 @@ const ArkanoidGame = () => {
                     mode: gs.mode, seat: gs.seat, benchScore: gs.bench ? gs.bench.score : null, // #7877
                     modeSel: modeSelRef.current, // #7877: the attract select, before a run seats it
                     speed: speedOf(gs), // #12161: the grip the ball answers to right now
+                    door: gs.door ? gs.door.y0 : null, // #12317: the Break exit's band top, or null
                     hash: stateHash(gs), paddle: gs.paddle.x,
                     ball: gs.balls[0] ? { x: gs.balls[0].x, y: gs.balls[0].y, vx: gs.balls[0].vx, vy: gs.balls[0].vy, stuck: !!gs.balls[0].stuck } : null,
                 }),
@@ -948,6 +981,7 @@ const ArkanoidGame = () => {
                     seed: gs.seed, lives: gs.lives, round: gs.round,
                     mode: gs.mode, seat: gs.seat, // #7877 — additive; the contract reads tick/score/done/hash
                     speed: speedOf(gs), // #12161 — additive, like mode/seat: the QA drivers can read the grip
+                    door: gs.door ? gs.door.y0 : null, // #12317 — additive: the QA drivers can read the open exit
                     paddle: gs.paddle.x, hash: stateHash(gs),
                 }),
                 canvas: () => canvas,

@@ -11,7 +11,9 @@
 //   - '#' dies in 1 hit, 's' (silver) in 3, 'g' (gold) NEVER but reflects.
 //   - every capsule type ships exactly once as a carved carrier (rounds.js),
 //     and the schedule rains the whole table past the carriers (#12175).
-//   - BREAK advances the round and salvages (pays out) what remains.
+//   - BREAK opens the door (#12317): the B capsule cuts a break-out exit in
+//     the right wall; a ball steered through it ends the round with the
+//     cabinet's 10,000 bonus and the salvage every early end pays.
 //   - DOH answers only to its eyes: 3 + 5 + 7 hits, head reflects unharmed.
 //   - lasers bite the wall (#12042): a bolt kills any brick but gold, chips
 //     silver on the ball's own hp ledger and dies on gold — the fortresses
@@ -65,6 +67,12 @@ export const CFG = {
     bossHitScore: 1000,
     capsuleScore: 1000,
     clearBonus: 300,
+    // #12317 — the cabinet's Break law: B opens a break-out door in the right
+    // wall; the ball steered through it ends the round with the 10,000 bonus
+    // on top of the salvage. The opening is doorH tall and hangs at the
+    // round's own height (doorBand below) — pure arithmetic, zero random.
+    doorBonus: 10000,
+    doorH: 24,
     bossEyeR: 6,
     bossHalfW: 40,
     bossH: 40,
@@ -105,6 +113,7 @@ export function makeGame(seed = 0, mode = 1) {
         balls: [],
         bricks: [],
         capsules: [],
+        door: null,  // #12317 — the Break exit: {y0, y1} in the right wall, or null
         lasers: [],
         bullets: [],
         enemies: [],
@@ -180,6 +189,7 @@ function buildRound(gs) {
     gs.lasers = []
     gs.bullets = []
     gs.enemies = []
+    gs.door = null   // #12317 — a fresh wall seals: the exit belongs to the round that earned it
     gs.spawnT = Math.floor(R.enemyPeriod / 2)
     gs.clearAt = 0
     gs.pvel = 0
@@ -310,7 +320,23 @@ function applyCapsule(gs, kind) {
             gs.balls.push({ x: lead.x, y: lead.y, vx: Math.cos(a) * sp, vy: -Math.abs(Math.sin(a) * sp), stuck: false, held: 0, caught: 0 })
         }
     } else if (kind === '+') gs.lives = Math.min(CFG.maxLives, gs.lives + 1)
-    else if (kind === 'B') advanceRound(gs, 'break')
+    else if (kind === 'B') openDoor(gs)
+}
+
+// #12317 — the cabinet's Break law: B does not end the round, it opens the
+// exit. The door hangs at the round's own height — pure arithmetic, the
+// sim's zero-random law — and stays until a ball leaves through it or the
+// round ends (a death inside the round keeps it: the stage stays as the
+// player left it, like the carved wall and its ledgers). A second B while
+// the door is up pays its 1,000 (above) and leaves the door where it is.
+// The band [y0, y0+doorH] lives inside [72, 183] — clear of the ceiling,
+// the floor lip and the Vaus, so the opening is always a shot the paddle
+// can set up and never a hole at the paddle's own plane.
+function openDoor(gs) {
+    if (gs.door) return
+    const y0 = 72 + ((gs.round * 41) % 88)
+    gs.door = { y0, y1: y0 + CFG.doorH }
+    gs.events.push({ type: 'doorOpen', y0: gs.door.y0, y1: gs.door.y1 })
 }
 
 function salvage(gs) {
@@ -500,11 +526,21 @@ export function step(gs, inp) {
             clampSpeed(b, sp)
         }
         if (b.x + CFG.ballR > W - CFG.wallX) {
-            b.x = W - CFG.wallX - CFG.ballR
-            b.vx = -Math.abs(b.vx)
-            if (gs.dry >= 10) b.vx = -(0.30 + (gs.dry % 5) * 0.1) * sp
-            clampSpeed(b, sp)
+            // #12317 — the Break door: a ball arriving at the wall INSIDE the
+            // open band commits to the exit and flies through the channel;
+            // everywhere else the wall is the wall.
+            if (gs.door && b.vx > 0 && b.y >= gs.door.y0 && b.y <= gs.door.y1) {
+                b.thruDoor = true
+            } else {
+                b.x = W - CFG.wallX - CFG.ballR
+                b.vx = -Math.abs(b.vx)
+                if (gs.dry >= 10) b.vx = -(0.30 + (gs.dry % 5) * 0.1) * sp
+                clampSpeed(b, sp)
+            }
         }
+        // inside the doorway — nothing else touches the ball this tick: it is
+        // leaving, and the exit is processed once it is fully past the edge.
+        if (b.thruDoor) continue
         if (b.y - CFG.ballR < CFG.ceilY) {
             b.y = CFG.ceilY + CFG.ballR
             b.vy = Math.abs(b.vy)
@@ -578,6 +614,19 @@ export function step(gs, inp) {
 
         if (gs.boss) stepBoss(gs, sp)
         if (gs.end === 'win') return gs
+    }
+
+    // ---- the Break door (#12317): a ball that left through the exit ends
+    // the round — the cabinet's 10,000 bonus on top of the salvage every
+    // early end pays for what remains (#12086's law). Any ball does it: the
+    // exit ends the STAGE, multiball included. buildRound seals the next
+    // wall behind it.
+    const exitBall = gs.balls.find((b) => b.thruDoor && b.x - CFG.ballR > W)
+    if (exitBall) {
+        gs.events.push({ type: 'doorExit', y: Math.round(exitBall.y) })
+        addScore(gs, { type: 'door', value: CFG.doorBonus })
+        advanceRound(gs, 'door')
+        return gs
     }
 
     // ---- balls that fell past the floor
@@ -743,13 +792,14 @@ export function stateHash(gs) {
         gs.tick, gs.round, gs.lives, gs.score, gs.oneUpAt,
         Math.round(gs.paddle.x * 100), gs.paddle.w,
         gs.balls.length,
-        ...gs.balls.map((b) => `${b.x.toFixed(2)},${b.y.toFixed(2)},${b.vx.toFixed(4)},${b.vy.toFixed(4)},${b.stuck ? 1 : 0}`),
+        ...gs.balls.map((b) => `${b.x.toFixed(2)},${b.y.toFixed(2)},${b.vx.toFixed(4)},${b.vy.toFixed(4)},${b.stuck ? 1 : 0}${b.thruDoor ? 'T' : ''}`),
         gs.bricks.filter((b) => b.alive).length, gs.bricks.reduce((s, b) => s + (b.alive ? b.hp : 0), 0),
         ...gs.capsules.map((c) => `${c.kind}${c.y.toFixed(2)}`),
         ...gs.enemies.map((e) => `${e.state}${e.x.toFixed(2)},${e.y.toFixed(2)}`),
         ...gs.bullets.map((u) => `${u.x.toFixed(2)},${u.y.toFixed(2)}`),
         gs.boss ? `p${gs.boss.phase}:${gs.boss.eyes.filter((e) => e.alive).length}@${gs.boss.x.toFixed(2)}` : '-',
         gs.power.laser, gs.power.catch, gs.power.expandAt, gs.power.slowAt,
+        gs.door ? `d${gs.door.y0}` : '-', // #12317 — the exit is state: a replay that does not hash it can diverge
         (gs.chewed || 0), (gs.bumps || 0), // #12161 — the ramp is state: a replay that does not hash it can diverge
         gs.end || '-',
     ]

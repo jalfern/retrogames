@@ -61,6 +61,20 @@ boss with fifteen eyes. 256x224, everything drawn and synthesised at runtime.
 - **Ball loss is explicit**: a ball below the floor is filtered out of
   `gs.balls` after the movement loop; forgetting that (as v1 did) left a
   dead ball falling forever and the round never ended.
+- **The Break door is an opening, not a leak (#12317)**: the B capsule cuts
+  a `doorH`-tall exit in the right wall at the round's own height
+  (`72 + (round * 41) % 88` — pure arithmetic, zero random, and the band
+  lives inside [72, 183]: clear of the ceiling, the floor lip and the
+  Vaus). A ball arriving at the wall INSIDE the band commits (`thruDoor`)
+  and flies through the channel — nothing else touches it mid-flight — and
+  once fully past the edge the round ends: `doorExit`, the 10,000
+  `doorBonus`, then the salvage every early end pays (#12086's law). Any
+  ball does it; multiball included — the exit ends the STAGE. The door
+  survives a death inside the round (the stage stays as the player left
+  it, like the carved wall) and `buildRound` seals it behind every new
+  wall. A second B while the door is up pays its 1,000 and leaves the door
+  where it is. The band rides `stateHash` — a replay that does not hash
+  the exit can diverge (#12161's law).
 - **DOH's eyes live on the underside of the head**: a circle-vs-circle test
   against eyes inset in the hit-rect can never fire (the body bounce is always
   first) — an eye pops when the ball's contact x on the face lands within
@@ -98,7 +112,7 @@ boss with fifteen eyes. 256x224, everything drawn and synthesised at runtime.
 
 ```bash
 npm run arkcheck              # Node: geometry, rules, ledger, pilot, mutants
-npm run arkcheck -- --mutate  # 6 fixed bugs replanted — each must be caught
+npm run arkcheck -- --mutate  # the fixed bugs replanted — each must be caught
 npm run arkplay               # Chrome, real keys only (needs `npm run dev`)
 ```
 
@@ -149,11 +163,17 @@ next ideas".
   speedOf() every tick so the ramp is real mid-flight. A 'ramp' event (rising
   sweep + a ring on the ball) fires only when a step truly tightened the
   speed — a capped step is silent.
-- **B ends the round instead of opening a door** (scout, slot d round 2): the
-  original's Break capsule opens a break-out exit on the right side of the
-  playfield and steering the ball through it advances the stage with a 10,000
-  bonus; catching B here simply skips the round with a salvage payout — no
-  door, no aim, no bonus.
+- **SHIPPED (#12317) — B ended the round instead of opening a door**
+  (scout, slot d round 2; never-dry rung, built on `forge/arkanoid-breakdoor`):
+  the cabinet's Break law is back — catching B cuts a break-out exit in the
+  right wall (a 24 px opening at the round's own height) and steering the
+  ball through it ends the stage with the 10,000 bonus on top of the
+  salvage every early end pays. The wall is still the wall everywhere else;
+  the door holds until a ball leaves through it or the round ends (a death
+  inside the round keeps it — the stage stays as the player left it), and a
+  second B pays its 1,000 and leaves the door where it is. The band, the
+  pass-through, the bonus, the seal and the hash presence are pinned by
+  `arkanoidcheck`.
 - **SHIPPED (#12175) — the capsule supply ran dry by round 3** (scout, slot d
   round 2; never-dry rung, built on `forge/d-ark-12175`): the cabinet's rain
   is back — every `capsEvery` sim ticks (4 s) a capsule drops with the lane
