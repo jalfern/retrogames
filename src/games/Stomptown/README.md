@@ -85,9 +85,15 @@ line; the planner brain is monster-agnostic and unchanged.
   its landing blasts traffic within 110 px. The haul rides in the giant's
   foreground plane — the facades that eat the military's shells (#6326) never
   eat the giant's haul. Attract now teaches the verb.
-- **The hurl flight is a still life.** The thrown car arcs as an upright,
+- ~~**The hurl flight is a still life.** The thrown car arcs as an upright,
   unrotated sprite with no debris trail — the "arc of stolen metal" reads as a
-  sticker sliding across the dusk. Spin + trail is scout-round-2 work (#12096).
+  sticker sliding across the dusk.~~ #12407: shipped — the release sets a
+  tumble (spin WITH the throw, 0.24 rad/tick), the sim integrates it through
+  the whole flight and marks the arc every third tick; the shell sheds chunks
+  of body, glass and lamp off the stolen metal through the debris channel that
+  already existed. The arc's rules are untouched: same vx/vy/gravity, same
+  crush radii, same landing blast — the seven new stompcheck legs pin the spin
+  and the trail.
 - **Nothing marks the grabbable car.** The grab is instant within 96 px and the
   only tell is the 6-particle burst after the press — invisible at
   phone-landscape scale, and portrait phones get the rotate gate anyway, so
@@ -97,11 +103,12 @@ line; the planner brain is monster-agnostic and unchanged.
 ## Verify
 
 ```bash
-npm run stompcheck            # 134 Node checks: rules, the stomp + stand-off, cover, panic-flee, rescue locality,
+npm run stompcheck            # 141 Node checks: rules, the stomp + stand-off, cover, panic-flee, rescue locality,
                               # loot statistics, the sky fight (dive → strafe band → up-punch kill → climb),
                               # the roster rules (punch-count per monster, meal 24, frenzy walk/climb at the
-                              # hp-40 boundary), pilot tour win, determinism, attract-copy + ownership pins
-node scripts/stompcheck.mjs --mutate   # 26 mutants, all must die
+                              # hp-40 boundary), the hurl's tumble (spin with the throw, trail beats),
+                              # pilot tour win, determinism, attract-copy + ownership pins
+node scripts/stompcheck.mjs --mutate   # 38 mutants, all must die
 npm run dev -- --port 5173 --strictPort
 # → /retrogames/stomptown
 ```

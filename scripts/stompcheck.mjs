@@ -851,6 +851,68 @@ const flatten = (gs) => {
         !gs7.player.held && gs7.player.reverting)
 }
 
+// ---------------------------------- the flight is not a still life, #12407 ----
+// The 1986 read: stolen metal IN MOTION — the car tumbled end over end and
+// shed debris on its arc. The release now sets the tumble (with the throw),
+// the sim integrates it every tick and marks the arc every third tick, and the
+// consumer draws the rotation and sheds chunks through the EXISTING debris
+// channel. No rule of the arc changed: same vx/vy/gravity, same crush radii,
+// same landing blast — only the flight stopped being a still life.
+{
+    const gs9 = makeGame({ seed: 6 })
+    disarm(gs9)
+    gs9.civilians.length = 0
+    for (const b of gs9.buildings) if (b.x + b.w > 200 && b.x < 900) b.alive = false
+    if (!gs9.buildings.some((b) => b.alive)) gs9.buildings[gs9.buildings.length - 1].alive = true
+    const p9 = gs9.player
+    p9.x = 400; p9.y = GROUND; p9.onGround = true; p9.invuln = 1e9; p9.facing = 1
+    gs9.cars.push({ x: 470, y: GROUND, vx: 0, hp: 2, reload: 1e9, wob: 0 })
+    play(gs9)
+    play(gs9, { throw: true })       // grab the traffic at the boots
+    play(gs9, {})                    // the follow lifts it overhead
+    r.check('the haul rides overhead level — the tumble starts at the release, not the grip',
+        !!p9.held && p9.held.rot === undefined, `held=${p9.held ? 'yes' : 'no'}`)
+    play(gs9, { throw: true })       // release — the arc begins
+    clearEv(gs9)
+    const pr9 = gs9.projectiles[0]
+    r.check('the release sets the tumble — spin with the throw, one car one arc',
+        gs9.projectiles.length === 1 && pr9.vr !== 0 && Math.sign(pr9.vr) === Math.sign(pr9.vx),
+        `proj=${gs9.projectiles.length} vx=${pr9 ? pr9.vx : '-'} vr=${pr9 ? pr9.vr : '-'}`)
+    const rotAtRelease = pr9 ? pr9.rot : NaN
+    let trailEv = 0
+    for (let i = 0; i < 8; i++) {
+        play(gs9)
+        for (const e of clearEv(gs9)) if (e.t === 'trail') trailEv++
+    }
+    r.check('the tumble integrates through the flight — rot advances by vr every tick',
+        gs9.projectiles.length === 1 && Math.abs(pr9.rot - (rotAtRelease + pr9.vr * 8)) < 1e-9,
+        `rot=${pr9 ? pr9.rot.toFixed(3) : '-'} want=${(rotAtRelease + pr9.vr * 8).toFixed(3)}`)
+    r.check('the arc marks itself every third tick — the trail follows the flight',
+        trailEv === 3, `trail=${trailEv}`)
+    // and the spin follows the throw, not the clock: a left-facing haul flips
+    // the other way
+    gs9.cars.push({ x: 330, y: GROUND, vx: 0, hp: 2, reload: 1e9, wob: 0 })
+    p9.facing = -1
+    play(gs9, { throw: true })       // grab the traffic behind
+    play(gs9, {})
+    play(gs9, { throw: true })       // release left
+    const pr9L = gs9.projectiles.find((pr) => pr.vx < 0)
+    r.check('a left-facing throw tumbles the other way — spin follows the throw',
+        !!pr9L && pr9L.vr < 0 && Math.sign(pr9L.vr) === Math.sign(pr9L.vx),
+        `vx=${pr9L ? pr9L.vx : '-'} vr=${pr9L ? pr9L.vr : '-'}`)
+
+    // the consumer: the flight draws its tumble, and the trail sheds through
+    // the debris channel that already exists — no second particle path grows
+    const jx9 = readFileSync(JX, 'utf8')
+    const prDraw = (jx9.match(/for \(const pr of g\.projectiles\) drawCar\([^\n]*/) || [])[0]
+    r.check('the flight draws the tumble — the projectile passes its rot to the car sprite',
+        prDraw !== undefined && /rot:\s*pr\.rot/.test(prDraw), prDraw || 'no projectile drawCar call')
+    const trailCase = (jx9.match(/case 'trail':([^\n]*)/) || [])[1]
+    r.check('the trail sheds chunks through the debris channel (one channel, not two)',
+        trailCase !== undefined && /debris\.push\(/.test(trailCase) && !/parts\.push\(/.test(trailCase),
+        trailCase !== undefined ? trailCase.trim().slice(0, 60) : "no case 'trail' in index.jsx")
+}
+
 // ---------------------------------------------------------- the sky fight ----
 {
     // #6362: the hunter sinks. The loft band (y 70–160) sat 464–554 px above
@@ -1179,6 +1241,11 @@ if (process.argv.includes('--mutate')) {
         ['the landing blast spares the traffic', SIMF, 'if (Math.abs(c.x - pr.x) < 110) {', 'if (Math.abs(c.x - pr.x) < 0) {'],
         ['the shrinking giant keeps its haul', SIMF, 'p.held = null   // the shrinking giant drops whatever it was hauling', 'p.held = p.held'],
         ['the facades eat the haul again', SIMF, "        // facades eat the military's shells (#6326), not the giant's haul.", "        if (!dead) { const wall = buildingAt(gs, pr.x, pr.y); if (wall >= 0) { damageBuilding(gs, gs.buildings[wall]); dead = true } }\n        // facades eat the military's shells (#6326), not the giant's haul."],
+        // the flight is not a still life (#12407): each mutant kills one law
+        ['the thrown car flies upright again', SIMF, 'pr.rot += pr.vr', 'pr.rot += 0'],
+        ['the arc marks itself on the wrong beat', SIMF, 'if (pr.t % 3 === 0) gs.events.push({ t: \'trail\'', 'if (pr.t % 4 === 0) gs.events.push({ t: \'trail\''],
+        ['the tumble is drawn upright again', JX, 'rot: pr.rot, air: true', 'air: true'],
+        ['the trail grows a second particle channel', JX, "case 'trail': for (let i = 0; i < 2; i++) debris.push(", "case 'trail': for (let i = 0; i < 2; i++) parts.push("],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
