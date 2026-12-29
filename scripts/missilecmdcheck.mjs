@@ -25,6 +25,7 @@ import {
     SAUCER_FIRST_WAVE, SAUCER_SCORE,
     SMART_FIRST_WAVE, SMART_SCORE, CENTER_SILO_X, CENTER_ABM_SPEED, ABM_SPEED,
     clusterMode, addScore, CITY_EVERY, REVIVE_FX_TICKS, waveMultiplier, MULTIPLIER_MAX,
+    TABLE_LEN, NAME_LEN, NAME_SECS, NAME_HOLD, BOARD_HOLD, NAME_DEFAULT, initialsOk, cycleLetter, qualifies, insertScore, rankOf,
 } from '../src/games/MissileCommand/sim.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { plant, pull } from './lib/mutateguard.mjs'
@@ -1564,6 +1565,13 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['#3760: the named shot arms on P1\'s wave (duty guard gone)', I,
             `if (gs.turn === 2 && !gs.p2cpu && !gs.over && !attractUiRef.current) {`,
             `if (!gs.over && !attractUiRef.current) {`],
+        // #12480 — the cabinet's ask law
+        ['#12480: equality no longer makes the list (the cabinet\'s own rule broken)', S,
+            `table.length < TABLE_LEN || (Number.isFinite(score) && score >= table[table.length - 1].score)`,
+            `table.length < TABLE_LEN || (Number.isFinite(score) && score > table[table.length - 1].score)`],
+        ['#12480: the wheel stops wrapping downward (A down stays A, not Z)', S,
+            `const i = ((ch.charCodeAt(0) - 65) + (dir > 0 ? 1 : 25)) % 26`,
+            `const i = ((ch.charCodeAt(0) - 65) + (dir > 0 ? 1 : 26)) % 26`],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
@@ -1705,6 +1713,81 @@ console.log('#9540: city/silo loss events + juice; the personal best')
     const sx = readFileSync('src/games/MissileCommand/index.jsx', 'utf8')
     ok(/ev === 'cityloss'/.test(sx) && /ev === 'siloloss'/.test(sx), 'both loss events have voices in the shell')
     ok(/missilecommand\.best/.test(sx) && /runBest\(gs\)/.test(sx), 'the personal best is banked to localStorage through runBest')
+}
+
+// --------------------------- #12480 THE END ceremony: the ask and the table ---------------------------
+{
+    console.log('#12480: the cabinet asks — initials ceremony + high-score table')
+
+    // The ritual's shape is law: eight rows, three initials, nine seconds, the
+    // era default. Contra's NAME YOUR RANK (#3066) claimed this house's lineage;
+    // MISSILE COMMAND gets its own constants, and the count rides world ticks.
+    ok(TABLE_LEN === 8 && NAME_LEN === 3 && NAME_SECS === 9 && NAME_DEFAULT === 'AAA',
+        'the ceremony constants: eight rows, three initials, nine seconds, AAA default')
+    ok(NAME_HOLD === NAME_SECS * 60 && BOARD_HOLD === 240,
+        'the count rides world ticks — NAME_HOLD is NAME_SECS at 60 Hz, the board reads four seconds')
+
+    // initialsOk — the letter law: exactly three, uppercase only.
+    ok(initialsOk('AAA') && initialsOk('JON') && initialsOk('ZOO'), 'three uppercase initials pass')
+    ok(!initialsOk('aa') && !initialsOk('AB') && !initialsOk('ABCD') && !initialsOk('A1A')
+        && !initialsOk('') && !initialsOk(null) && !initialsOk(123),
+        'lowercase, wrong length, digits, null — all refused')
+
+    // cycleLetter — the wheel's one move, wrapping both directions.
+    ok(cycleLetter('A', 1) === 'B' && cycleLetter('Z', 1) === 'A'
+        && cycleLetter('A', -1) === 'Z' && cycleLetter('B', -1) === 'A',
+        'the wheel wraps A→B and Z→A up, A→Z down')
+
+    // qualifies — the cabinet's ask law. An empty table asks everyone (the
+    // first raid is always asked); a full table asks on EQUALITY — the
+    // cabinet's own rule, not a coin flip.
+    const full = []
+    for (let i = 0; i < TABLE_LEN; i++) full.push({ initials: 'AAA', score: (TABLE_LEN - i) * 100 })
+    ok(qualifies([], 0) && qualifies([], 12345), 'an empty cabinet asks every run — the first raid is always asked')
+    ok(qualifies(full, full[TABLE_LEN - 1].score), 'equality makes the list — the cabinet\'s own rule')
+    ok(qualifies(full, full[TABLE_LEN - 1].score + 1), 'a higher score makes the list')
+    ok(!qualifies(full, full[TABLE_LEN - 1].score - 1), 'below the last row, the raid is not asked')
+    ok(!qualifies(full, NaN) && !qualifies(full, Infinity), 'a non-finite score never asks on a full table')
+
+    // insertScore — the signing is PURE: a new sorted table, top TABLE_LEN,
+    // ties keep the old entry above the new one, and the input is never touched.
+    const t0 = [{ initials: 'ANA', score: 500 }, { initials: 'BOB', score: 300 }]
+    const t1 = insertScore(t0, 'CAL', 400)
+    ok(t1 !== t0 && t0.length === 2 && t0[0].initials === 'ANA', 'the signing is pure — the input table is never touched')
+    ok(t1.length === 3 && t1[1].initials === 'CAL' && t1[2].initials === 'BOB', 'the new row lands in score order')
+    const t2 = insertScore(t1, 'DAN', 400)
+    ok(t2[1].initials === 'CAL' && t2[2].initials === 'DAN', 'a tie keeps the name that stood there first')
+    const big = []
+    for (let i = 0; i < TABLE_LEN + 3; i++) big.push({ initials: 'ZZZ', score: i })
+    ok(insertScore(big, 'AAA', 99999).length === TABLE_LEN, 'the table caps at TABLE_LEN')
+    ok(insertScore(t0, 'nope', 400) === t0 && insertScore(t0, 'CAL', NaN) === t0,
+        'a bad signature or score returns the table untouched')
+
+    // rankOf — where the signature landed (-1 when a tie pushed it off).
+    ok(rankOf(t1, 'CAL', 400) === 1 && rankOf(t1, 'ANA', 500) === 0, 'the rank reads the landed row')
+    const capped = insertScore(big, 'AAA', 3) // 3 sits below the 8th row (4) — pushed off
+    ok(rankOf(capped, 'AAA', 3) === -1, 'a tie pushed off the edge reads -1 — the board still reads, the row does not blink')
+
+    // The shell wires the ceremony: the ask opens at the REAL over edge (once
+    // per raid), the count rides the world clock, the signing persists beside
+    // the book on its own key.
+    const sx = readFileSync('src/games/MissileCommand/index.jsx', 'utf8')
+    ok(/missilecommand\.board/.test(sx) && /insertScore\(boardRef\.current, initials, score\)/.test(sx),
+        'the signing persists to its own key through insertScore')
+    ok(/qualifies\(boardRef\.current, run\)/.test(sx) && /askedRef\.current = true/.test(sx),
+        'the ask opens at the over edge, once per raid, off the run\'s ledger')
+    ok(/nameRef\.current\.ticks >= NAME_HOLD/.test(sx) && /signedRef\.current\.ticks >= BOARD_HOLD/.test(sx),
+        'the count and the board hold ride the world clock in update()')
+    ok(!/setTimeout/.test(sx.replace(/\/\/[^\n]*/g, '')),
+        'no wall-clock timer anywhere in the shell — the ceremony runs on world seconds')
+    // The ceremony block stands ahead of the mode keys and the any-key catch-all
+    // (lastIndexOf: the same catch-all line lives in the click/tap handlers too;
+    // the keydown one is the last).
+    const iAsk = sx.indexOf('if (nameRef.current) {')
+    const iMode = sx.indexOf("e.code === 'Digit2'")
+    const iCatch = sx.lastIndexOf('if (gs.over) { startRun(); return }')
+    ok(iAsk > 0 && iAsk < iMode && iMode < iCatch,
+        'the ceremony owns the keyboard ahead of the mode keys and the rematch catch-all')
 }
 
 console.log(`\n${passes} passed, ${fails} failed`)
