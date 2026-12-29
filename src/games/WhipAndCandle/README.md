@@ -450,7 +450,9 @@ not from its siblings:
   again. The flags reset on every full-reset path, and the autopilot never
   crouch-whips — the ledger hash is untouched.
 - **The heart is ammo, not a heal** — banked hearts are score and the keep's
-  economy; HP only ever goes down until a life is spent. ↓+A spends one of
+  economy; HP only ever goes down, a life is spent, or meat restores it
+  (#12323: every fourth coin-wage turns to meat — the walk-over pays 4
+  blood, half the bar, never score). ↓+A spends one of
   them as a thrown dagger (1 damage, flat at `DAGGER_VX`, one hall deep). A
   drop is room-
   locked: a heart left behind waits in its hall (`h.room === gs.room`), the
@@ -693,7 +695,14 @@ not from its siblings:
   walk-over, score never ammo; the corridor's bonewright pays the
   **ancestral bell** in place of a coin — `BELL_SCORE` (1000), pure score
   (the keep's law); the Sovereign drops his **ring** as the veil burns — no
-  score, the ring IS the prize (the niche's law). Drops obey the shared
+  score, the ring IS the prize (the niche's law). And every fourth
+  coin-wage the keep pays turns to **meat** instead (#12323): the streak
+  (`gs.wages`) counts the coin it would have paid — the bell, the ring and
+  the bat's empty night pay no wage — and the meat restores `MEAT_HEAL` (4)
+  blood on the walk-over, half the eight-beat bar, never score: the
+  original's food drops, this keep's answer. Meat falls 27 px west of the
+  payer (clamped to the walls), one slot — a second meat overwrites the
+  first. Drops obey the shared
   law — they fall where the source stood, wait in their own room, bank on
   the walk-over, and CONTINUE sweeps the floor — with one exception the
   morning star set: the **worn ring** stays. The ring is the original's
@@ -701,7 +710,8 @@ not from its siblings:
   blood (`ringblock`, the second pays the hp — eight hp, sixteen beats),
   the count resetting on respawn and CONTINUE, and a re-veiled king drops
   nothing for a keeper who already wears it. The witness is
-  whipcandlecheck section 20 (20a–20g) and four economy mutants.
+  whipcandlecheck section 20 (20a–20g), section 25 (25a–25h), and nine
+  economy mutants.
 - **Lives, then the end — and the end offers CONTINUE**: a death spends a
   life and resets the hall you died in (a kill you already banked stays
   banked); at the last life the over screen counts nine seconds and
@@ -882,10 +892,16 @@ This is six rooms, not the keep. What Castlevania has that this slice does
   stays open: the other halls still carry one foe each, and the original's
   swarm (zombies, panthers, the ceiling's full roost) has no counterpart
   anywhere in the keep.
-- **Open — the keep's wounds never heal.** The original's halls drop food
-  from their fallen — meat and its kind restore the keeper's health. This
-  keep has no drop of the sort: hearts are ammo (the heart bullet above),
-  and blood resets only on death — the longest run is the most worn.
+- **SHIPPED (#12323) — the keep's wounds never heal.** The original's halls
+  drop food from their fallen — meat and its kind restore the keeper's
+  health. This keep does too now: every fourth coin-wage the keep pays turns
+  to meat instead of coin — the streak counts the coin it would have paid,
+  so the bell, the ring and the bat's empty night pay no wage. The meat
+  falls 27 px west of the foe that paid for it (clamped to the walls,
+  room-locked like every drop, one slot — a second meat overwrites the
+  first); the walk-over restores 4 blood, half the eight-beat bar, and pays
+  no score — blood is the keep's answer, the coin's answer stays score.
+  CONTINUE sweeps the floor; the streak survives the death, like the score.
 - **Open — the flask's combo is not its own.** The original's sub-weapon
   roster (dagger, cross, axe, holy water, stopwatch) is complete here, but
   the keep's bank-everything law buries the water behind the steel: ↓+B

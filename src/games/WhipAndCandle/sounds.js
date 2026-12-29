@@ -273,6 +273,13 @@ export const SFX = {
         { k: 'tone', f: 1319, d: 0.05, w: 'square', v: 0.06 },
         { k: 'tone', f: 1760, d: 0.09, w: 'square', v: 0.06 },
     ],
+    // the meat banked (#12323): a heavy bite under a warm rise — blood
+    // returning to the keeper, not the coin's struck chime
+    meat: [
+        { k: 'noise', d: 0.06, v: 0.09 },
+        { k: 'tone', f: 294, d: 0.08, w: 'triangle', v: 0.08 },
+        { k: 'tone', f: 440, d: 0.14, w: 'triangle', v: 0.08 },
+    ],
     // the ancestral bell: the corridor's toll — a deep strike under its
     // overtone, bone's own voice made heavy (#8127 item 3)
     bell: [

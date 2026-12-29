@@ -325,6 +325,13 @@ const WhipAndCandleGame = () => {
                     // Frequent by design; a burst and a chime, no words. (#8127)
                     burst(s.player.x, s.player.y - 16, '#f8c848', 8)
                     if (audible) playSfx('coin')
+                } else if (e.t === 'meat') {
+                    // the fallen's meat (#12323): the wage law's turn — blood
+                    // returns to the keeper, never score. A warm burst, words,
+                    // and a bite under a rise.
+                    burst(s.player.x, s.player.y - 16, '#c87850', 10)
+                    say("THE MEAT — THE KEEPER'S BLOOD RESTORED", '#c87850')
+                    if (audible) playSfx('meat')
                 } else if (e.t === 'bell') {
                     // the ancestral bell: the corridor's toll, worth ten
                     // coins — one per run, and the keeper hears it ring. (#8127)

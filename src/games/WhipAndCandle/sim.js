@@ -291,6 +291,13 @@ export const BURN_EVERY = 30               // one toll per foe per burn window
 // CONTINUE sweeps the floor (the worn ring stays, like the morning star).
 export const COIN_SCORE = 100
 export const BELL_SCORE = 1000
+// The original's halls drop food from their fallen: meat and its kind restore
+// the keeper's blood (#12323). This keep's law: every MEAT_EVERY-th coin-wage
+// the keep pays turns to meat instead — the wage law holds (the streak counts
+// the coin pays), but the streak's coin becomes a roast the keeper can bank
+// for blood. MEAT_HEAL is half the bar: a full meal, never a full cure.
+export const MEAT_EVERY = 4                    // every 4th coin-wage is meat
+export const MEAT_HEAL = 4                     // the meat restores 4 blood (half the bar)
 
 // ── Slice 5: THE HOURGLASS ──────────────────────────────────────────────────
 // The original's law: the hourglass slows time. A cracked sconce on the Gate
@@ -534,6 +541,8 @@ export function makeGame() {
         axedrop: null,                   // { x, y, vy, restY, landed, room } while it exists
         hwdrop: null,                    // { x, y, vy, restY, landed, room } while it exists
         coins: [],                       // [{ x, y, vy, restY, landed, room }] — the fallen's pay
+        meatdrop: null,                  // { x, y, vy, restY, landed, room } — every 4th wage turns to meat (#12323)
+        wages: 0,                        // coin-wages the keep has paid — the streak the meat law counts (#12323)
         bell: null,                      // { x, y, vy, restY, landed, room } — the bonewright's toll
         ringdrop: null,                  // { x, y, vy, restY, landed, room } — the Sovereign's ring
         slowT: 0,                        // ticks of slowed hall left; 0 = normal time
@@ -549,7 +558,7 @@ export function makeGame() {
         trans: null,                      // { t, to } mid-descent; null otherwise
         events: [],                       // drained by the shell for SFX/paint
         prevA: false, prevB: false, prevUp: false,
-        stats: { t1: 0, t2: 0, t3: 0, hearts: 0, kills: 0, thrown: 0, flips: 0, crosses: 0, stops: 0, axes: 0, coins: 0, holy: 0 },
+        stats: { t1: 0, t2: 0, t3: 0, hearts: 0, kills: 0, thrown: 0, flips: 0, crosses: 0, stops: 0, axes: 0, coins: 0, holy: 0, meat: 0 },
         _hitSet: null,
     }
 }
@@ -1246,6 +1255,26 @@ export function step(gs, input = {}) {
         }
     }
 
+    // the meat — every MEAT_EVERY-th coin-wage the keep pays turns to meat
+    // (#12323): the original's halls drop food from their fallen, and this
+    // keep's keepers heal on it. It waits in the room it fell in like any
+    // drop and banks on the walk-over: blood, never score. MEAT_HEAL is half
+    // the bar — a full meal, never a full cure.
+    if (gs.meatdrop) {
+        const d = gs.meatdrop
+        if (!d.landed) {
+            d.vy += 0.2
+            d.y += d.vy
+            if (d.y >= d.restY) { d.y = d.restY; d.landed = true; d.vy = 0 }
+        }
+        if (d.landed && d.room === gs.room && Math.abs(p.x - d.x) < 11 && Math.abs(p.y - d.y) < 24) {
+            gs.meatdrop = null
+            gs.stats.meat++
+            p.hp = Math.min(PLAYER_HP, p.hp + MEAT_HEAL)
+            gs.events.push({ t: 'meat' })
+        }
+    }
+
     // the ancestral bell — the bonewright's own toll, worth ten coins. Once
     // per run; it waits in the corridor like any drop, and banks on the
     // walk-over. No ammo, no bank: the bell is pure score (the keep's law).
@@ -1505,8 +1534,16 @@ function hitGorgon(gs, g, dir) {
         // the head fell, not on a hall's absent foe
         gs.events.push({ t: 'gorgondead', x: g.x, y: g.y })
         // the keep pays its fallen: the coin falls where the head fell, to the
-        // floor it lands (the shared drop law — room 5, banked on the walk-over)
-        gs.coins.push({ x: g.x, y: g.y, vy: -1.2, landed: false, restY: GROUND_Y - 5, room: 5 })
+        // floor it lands (the shared drop law — room 5, banked on the walk-over).
+        // The wage law's own turn: every MEAT_EVERY-th coin-wage the keep pays
+        // becomes meat instead, twenty-seven px west of where the head fell (#12323).
+        gs.wages++
+        if (gs.wages % MEAT_EVERY === 0) {
+            const mx = Math.max(WALL_L + 10, Math.min(WALL_R - 10, g.x - 27))
+            gs.meatdrop = { x: mx, y: g.y, vy: -1.2, landed: false, restY: GROUND_Y - 5, room: 5 }
+        } else {
+            gs.coins.push({ x: g.x, y: g.y, vy: -1.2, landed: false, restY: GROUND_Y - 5, room: 5 })
+        }
     } else {
         g.state = 'hurt'
         g.stateT = 0
@@ -2548,15 +2585,24 @@ function hitFoe(gs, foe, cfg, dir) {
         // The keep pays its fallen: the coin drops east of the knight's steel
         // (the axe lies west, the cross where he fell) so no two prizes stack.
         // The corridor's bonewright pays a greater toll — the ancestral bell,
-        // once per run, in place of a coin.
+        // once per run, in place of a coin. And the wage law's own turn: every
+        // MEAT_EVERY-th coin-wage the keep pays becomes meat instead, landing
+        // west of the steel row (flask -18, axe -9, cross 0, coin +9, meat
+        // -27) — the streak counts the coin it would have paid (#12323).
         if (cfg.coinDrop) {
             if (gs.room === 4) {
                 if (!gs.bell) {
                     gs.bell = { x: foe.x, y: foe.y, vy: -1.2, landed: false, restY: GROUND_Y - 5, room: 4 }
                 }
             } else {
-                const cx = foe.x + (cfg.axeDrop ? 9 : 0)
-                gs.coins.push({ x: cx, y: foe.y, vy: -1.2, landed: false, restY: GROUND_Y - 5, room: gs.room })
+                gs.wages++
+                if (gs.wages % MEAT_EVERY === 0) {
+                    const mx = Math.max(WALL_L + 10, Math.min(WALL_R - 10, foe.x - 27))
+                    gs.meatdrop = { x: mx, y: foe.y, vy: -1.2, landed: false, restY: GROUND_Y - 5, room: gs.room }
+                } else {
+                    const cx = foe.x + (cfg.axeDrop ? 9 : 0)
+                    gs.coins.push({ x: cx, y: foe.y, vy: -1.2, landed: false, restY: GROUND_Y - 5, room: gs.room })
+                }
             }
         }
     }
@@ -2739,13 +2785,16 @@ export function continueRun(gs) {
     gs.stopdrop = null
     gs.axedrop = null
     gs.hwdrop = null
-    // the economy obeys the same drop law: the coins, the bell and the ring
-    // lying where you fell are gone with the death. The worn ring breaks the
-    // law like the morning star — p.ring is never reset, and a re-veiled king
-    // drops it again only for a keeper who never found it.
+    // the economy obeys the same drop law: the coins, the bell, the ring and
+    // the meat lying where you fell are gone with the death. The worn ring
+    // breaks the law like the morning star — p.ring is never reset, and a
+    // re-veiled king drops it again only for a keeper who never found it.
+    // The wage streak (gs.wages) outlives the death and the CONTINUE alike:
+    // the keep's law counts the whole run, like the score.
     gs.coins = []
     gs.bell = null
     gs.ringdrop = null
+    gs.meatdrop = null
     // the morning star breaks the drop law, on purpose: the candles stay
     // broken for the run, so a star left on the gallery must not vanish with
     // the death — it waits where it landed, and p.ms is never reset either.
@@ -2806,6 +2855,9 @@ export function stateHash(gs) {
     put(gs.bell ? gs.bell.y : -1)
     put(gs.ringdrop ? (gs.ringdrop.x + (gs.ringdrop.landed ? 1000 : 0)) : -1)
     put(gs.ringdrop ? gs.ringdrop.y : -1)
+    put(gs.meatdrop ? (gs.meatdrop.x + (gs.meatdrop.landed ? 1000 : 0)) : -1)
+    put(gs.meatdrop ? gs.meatdrop.y : -1)
+    put(gs.wages)
     put(gs.coins.length)
     for (const c of gs.coins) { put(c.x); put(c.y) }
     put(gs.stopT)
@@ -2828,6 +2880,6 @@ export function stateHash(gs) {
     put(gs.clockBlock.alive ? 1 : 0)
     put(gs.clock.done ? 1 : 0); put(gs.clock.left); put(gs.clock.broken)
     for (const tc of gs.clock.candles) put(tc.alive ? 1 : 0)
-    put(gs.stats.t1); put(gs.stats.t2); put(gs.stats.t3); put(gs.stats.hearts); put(gs.stats.kills); put(gs.stats.thrown); put(gs.stats.flips); put(gs.stats.crosses); put(gs.stats.stops); put(gs.stats.axes); put(gs.stats.coins); put(gs.stats.holy)
+    put(gs.stats.t1); put(gs.stats.t2); put(gs.stats.t3); put(gs.stats.hearts); put(gs.stats.kills); put(gs.stats.thrown); put(gs.stats.flips); put(gs.stats.crosses); put(gs.stats.stops); put(gs.stats.axes); put(gs.stats.coins); put(gs.stats.holy); put(gs.stats.meat)
     return h >>> 0
 }

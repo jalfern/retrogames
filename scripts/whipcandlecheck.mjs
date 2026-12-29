@@ -120,6 +120,9 @@ const run = (gs, inputFn, ticks) => {
     ok('score ledger is exactly 3850', gs.score === 3850, `score ${gs.score}`)
     ok('the run banked both fallen coins', gs.stats.coins === 2 && gs.coins.length === 0,
         `coins ×${gs.stats.coins}, floor ${gs.coins.length}`)
+    ok('the wage law never turned during the ledger run — two wages, no meat',
+        gs.wages === 2 && gs.stats.meat === 0 && gs.meatdrop === null,
+        `wages ${gs.wages}, meat ×${gs.stats.meat}, floor ${!!gs.meatdrop}`)
     ok('the demo used the FULL charge', gs.stats.t3 >= 1, `t3 ×${gs.stats.t3}`)
     ok('the hourglass the run found was spent', gs.stats.flips >= 1, `flips ×${gs.stats.flips}`)
     ok('no lives were lost', gs.lives === 3, `lives ${gs.lives}`)
@@ -3313,6 +3316,10 @@ const run = (gs, inputFn, ticks) => {
         || (v.k === 'noise' && v.d > 0 && v.v > 0))
     ok('the top\'s three voices are well-formed',
         well('gorgonhit') && well('gorgondead') && well('apexclear'))
+    // the meat's own voice (#12323): the shell answers the walk-over, and the
+    // well holds a formed call — blood restored is never a silent meal
+    ok('the shell answers the meat — the walk-over speaks, the call is well-formed',
+        shell.includes("e.t === 'meat'") && shell.includes("playSfx('meat')") && well('meat'))
 }
 
 // ── the roost (#12312): the swoop answers the lash, the hover is the cut-down ──
@@ -3423,6 +3430,188 @@ const run = (gs, inputFn, ticks) => {
     const shell2 = readFileSync('src/games/WhipAndCandle/index.jsx', 'utf8')
     ok('the shell answers the swoop — the wake screech and the cut-down',
         shell2.includes("e.t === 'batdive'") && shell2.includes("e.t === 'batdead'"))
+}
+
+// ---------------------------------------------------------------- 25. the wage law — every fourth wage turns to meat (#12323)
+{
+    // The keep's economy has a second law: the wage streak. Every fourth
+    // coin-wage the keep pays turns to meat instead — the original's halls
+    // drop food from their fallen, and this keeper heals on it. The streak
+    // counts the coin each wage would have paid: the bell (the corridor), the
+    // ring (the throne) and the bat's own coin pay no wage at all. Meat is
+    // blood, never score: half the bar on the walk-over, capped at full,
+    // waiting in the hall it fell in like any drop. Literal numbers throughout.
+
+    // 25a. the streak's turn — the fourth wage is meat, not coin
+    {
+        const gs = makeGame()
+        gs.room = 0
+        gs.bat.hp = 0; gs.bat.state = 'gone'         // the roost stays down — the window is quiet
+        gs.wages = 3                                 // the next wage turns
+        gs.skeleton.hp = 1; gs.skeleton.cooldown = 9999   // pinned out of throwing
+        // the keeper stands EAST of the skeleton, facing west: the meat lands
+        // 27 px WEST of the fall — the one side the kill stance never covers.
+        // (Stand west of the foe and the meat lands 7 px from the keeper's own
+        // feet, inside the walk-over window, and is eaten on the spawn tick —
+        // the coin's +0 offset never had this problem.)
+        gs.player.x = gs.skeleton.x + 20                  // inside the tap's 26, clear of contact
+        gs.player.y = GROUND_Y; gs.player.onGround = true
+        gs.player.state = 'idle'; gs.player.facing = -1
+        for (let i = 0; i < 3; i++) step(gs, { a: true })  // the tap's slash
+        step(gs, { a: false })                             // the kill
+        for (let i = 0; i < 40 && gs.skeleton.hp > 0; i++) step(gs, {})
+        ok('the fourth wage turns to meat — the streak counts the coin it would have paid',
+            gs.skeleton.hp === 0 && gs.wages === 4 && !!gs.meatdrop && gs.coins.length === 0 &&
+            gs.meatdrop.room === 0 && Math.abs(gs.meatdrop.x - (gs.skeleton.x - 27)) < 0.01,
+            `meat x ${gs.meatdrop && gs.meatdrop.x.toFixed(2)}, foe x ${gs.skeleton.x.toFixed(2)}, wages ${gs.wages}`)
+        for (let i = 0; i < 30; i++) { step(gs, {}); gs.events.length = 0 }
+        ok('the meat lands on the floor law — the same rest as every drop',
+            gs.meatdrop.landed && gs.meatdrop.y === 203 && gs.meatdrop.restY === 203,
+            `landed ${gs.meatdrop.landed}, y ${gs.meatdrop.y}`)
+        // the walk-over: blood, never score
+        gs.player.hp = 3
+        gs.player.x = gs.meatdrop.x
+        const evs = []
+        for (let i = 0; i < 5; i++) { step(gs, {}); for (const e of gs.events) evs.push(e.t); gs.events.length = 0 }
+        ok('the walk-over restores blood — four of the eight, half the bar',
+            gs.player.hp === 7 && gs.stats.meat === 1 && gs.meatdrop === null && evs.includes('meat'),
+            `hp ${gs.player.hp}, meat ×${gs.stats.meat}, evs [${evs}]`)
+        ok('the meat is blood, never score — the fall\'s 500 stands alone',
+            gs.score === 500, `score ${gs.score}`)
+    }
+
+    // 25b. the cap — a full bar eats but is not filled further
+    {
+        const gs = makeGame()
+        gs.room = 0
+        gs.bat.hp = 0; gs.bat.state = 'gone'
+        gs.wages = 3
+        gs.skeleton.hp = 1; gs.skeleton.cooldown = 9999
+        gs.player.x = gs.skeleton.x + 20                  // east of the fall — clear of the meat's −27
+        gs.player.y = GROUND_Y; gs.player.onGround = true
+        gs.player.state = 'idle'; gs.player.facing = -1
+        for (let i = 0; i < 3; i++) step(gs, { a: true })
+        step(gs, { a: false })
+        for (let i = 0; i < 40 && gs.skeleton.hp > 0; i++) step(gs, {})
+        for (let i = 0; i < 30; i++) { step(gs, {}); gs.events.length = 0 }
+        gs.player.hp = 8                                 // the full bar
+        gs.player.x = gs.meatdrop.x
+        for (let i = 0; i < 5; i++) { step(gs, {}); gs.events.length = 0 }
+        ok('the full bar eats the meat and keeps its fullness',
+            gs.player.hp === 8 && gs.stats.meat === 1 && gs.meatdrop === null,
+            `hp ${gs.player.hp}, meat ×${gs.stats.meat}`)
+    }
+
+    // 25c. the streak's patience — the fifth wage pays a coin
+    {
+        const gs = makeGame()
+        gs.room = 0
+        gs.wages = 4                                 // the next wage is the fifth
+        gs.skeleton.hp = 1; gs.skeleton.cooldown = 9999
+        gs.player.x = gs.skeleton.x - 20
+        gs.player.y = GROUND_Y; gs.player.onGround = true
+        gs.player.state = 'idle'; gs.player.facing = 1
+        for (let i = 0; i < 3; i++) step(gs, { a: true })
+        step(gs, { a: false })
+        for (let i = 0; i < 40 && gs.skeleton.hp > 0; i++) step(gs, {})
+        ok('the fifth wage pays a coin — the turn comes only every fourth',
+            gs.wages === 5 && gs.meatdrop === null && gs.coins.length === 1 &&
+            Math.abs(gs.coins[0].x - gs.skeleton.x) < 0.01,
+            `wages ${gs.wages}, meat ${!!gs.meatdrop}, coins ${gs.coins.length}`)
+    }
+
+    // 25d. the room lock — the meat waits in the hall it fell in
+    {
+        const gs = makeGame()
+        gs.room = 1
+        gs.knight.cooldown = 9999                    // keep the hall quiet
+        gs.meatdrop = { x: 60, y: 203, vy: 0, landed: true, restY: 203, room: 0 }
+        gs.player.x = 60; gs.player.y = GROUND_Y; gs.player.onGround = true
+        gs.player.hp = 3
+        for (let i = 0; i < 30; i++) { step(gs, {}); gs.events.length = 0 }
+        ok('the meat waits in its own hall', gs.meatdrop !== null && gs.player.hp === 3,
+            `meat ${!!gs.meatdrop}, hp ${gs.player.hp}`)
+        gs.room = 0
+        for (let i = 0; i < 5; i++) { step(gs, {}); gs.events.length = 0 }
+        ok('back in its hall the walk-over feeds — blood at last',
+            gs.player.hp === 7 && gs.meatdrop === null && gs.stats.meat === 1,
+            `hp ${gs.player.hp}, meat ×${gs.stats.meat}`)
+    }
+
+    // 25e. CONTINUE — the floor is swept, the streak is kept (like the score)
+    {
+        const gs = makeGame()
+        gs.wages = 4
+        gs.stats.meat = 1
+        gs.meatdrop = { x: 120, y: 203, vy: 0, landed: true, restY: 203, room: 0 }
+        gs.phase = 'lost'; gs.end = { reason: 'time' }
+        const cont = continueRun(gs)
+        ok('CONTINUE sweeps the meat away — and the streak survives the death',
+            cont && gs.meatdrop === null && gs.wages === 4 && gs.stats.meat === 1,
+            `cont ${cont}, meat ${!!gs.meatdrop}, wages ${gs.wages}`)
+    }
+
+    // 25f. the hash sees the streak and the meat
+    {
+        const ha = makeGame()
+        const hb = makeGame(); hb.wages = 1
+        ok('the state hash sees the wage streak', stateHash(ha) !== stateHash(hb),
+            `${stateHash(ha)} vs ${stateHash(hb)}`)
+        const hc = makeGame()
+        hc.meatdrop = { x: 100, y: 203, vy: 0, landed: true, restY: 203, room: 0 }
+        ok('the state hash sees the meat on the floor', stateHash(ha) !== stateHash(hc),
+            `${stateHash(ha)} vs ${stateHash(hc)}`)
+        const hd = makeGame(); hd.stats.meat = 1
+        ok('the state hash sees the meal banked', stateHash(ha) !== stateHash(hd),
+            `${stateHash(ha)} vs ${stateHash(hd)}`)
+    }
+
+    // 25g. the knight's turn — the fourth wage lands west of the whole steel row
+    {
+        const gs = makeGame()
+        gs.room = 1
+        gs.hearts = 3
+        gs.wages = 3
+        gs.player.x = 100; gs.player.facing = 1
+        gs.knight.x = 130; gs.knight.hp = 1; gs.knight.cooldown = 9999
+        for (let i = 0; i < 40; i++) step(gs, { a: true })   // the full charge
+        step(gs, { a: false })                               // the kill
+        gs.player.x = 60          // out of every pickup window before the drops land
+        for (let i = 0; i < 30; i++) { step(gs, {}); gs.events.length = 0 }
+        const kx = gs.knight.x
+        ok('the knight\'s fourth wage — the meat at the steel row\'s far west, −27, never stacked',
+            gs.knight.hp === 0 && gs.wages === 4 && gs.coins.length === 0 &&
+            !!gs.meatdrop && gs.meatdrop.landed && gs.meatdrop.room === 1 &&
+            gs.meatdrop.y === 203 && Math.abs(gs.meatdrop.x - (kx - 27)) < 0.01 &&
+            !!gs.axedrop && Math.abs(gs.axedrop.x - (kx - 9)) < 0.01 &&
+            !!gs.crossdrop && Math.abs(gs.crossdrop.x - kx) < 0.01 &&
+            !!gs.hwdrop && Math.abs(gs.hwdrop.x - (kx - 18)) < 0.01,
+            `meat ${gs.meatdrop && gs.meatdrop.x.toFixed(2)}, knight x ${kx.toFixed(2)}`)
+    }
+
+    // 25h. the top's turn — the head's wage obeys the same law
+    {
+        const gs = makeGame()
+        gs.room = 5
+        for (const ac of gs.apex.candles) ac.alive = false
+        const p = gs.player, g = gs.gorgons[0]
+        p.x = 60; p.y = GROUND_Y; p.onGround = true; p.facing = 1; p.state = 'idle'; p.stateT = 0
+        gs.gorgons[1].x = 234; gs.gorgons[1].dir = -1
+        gs.hearts = 5
+        gs.wages = 3
+        // the head on its road, one toll from the fall: the staged dagger
+        // geometry the scratch trace proved (phase 2.0, y≈182 near x≈98)
+        g.x = 100; g.phase = 2.0; g.dir = -1; g.hp = 1; g.state = 'drift'
+        g.y = 165 + 30 * Math.sin(2.0 + g.x * 0.05)
+        step(gs, { down: true, a: true })
+        step(gs, { down: false, a: false })
+        for (let i = 0; i < 60 && g.state !== 'dead'; i++) step(gs, {})
+        ok('the head\'s fourth wage — the meat falls where the head fell, −27 west',
+            g.state === 'dead' && gs.wages === 4 && gs.score === 200 && gs.coins.length === 0 &&
+            !!gs.meatdrop && gs.meatdrop.room === 5 &&
+            Math.abs(gs.meatdrop.x - (g.x - 27)) < 0.01,
+            `meat ${gs.meatdrop && gs.meatdrop.x.toFixed(2)}, head x ${g.x.toFixed(2)}, wages ${gs.wages}`)
+    }
 }
 
 // ---------------------------------------------------------------- mutants: prove the checks can fail
@@ -3587,6 +3776,20 @@ if (process.argv.includes('--mutate')) {
             '    g.y = GORGON_Y + GORGON_AMP * Math.sin(g.phase + g.x * GORGON_K + Math.random())\n    const p = gs.player'],
         ['the cathedral top keeps the shared bed', 'src/games/WhipAndCandle/sounds.js',
             "5: 'summit'", "5: 'underground'"],
+        // the wage law's own turn (#12323)
+        ['the head\'s wage never turns to meat', 'src/games/WhipAndCandle/sim.js',
+            'if (gs.wages % MEAT_EVERY === 0) {\n            const mx = Math.max(WALL_L + 10, Math.min(WALL_R - 10, g.x - 27))',
+            'if (false) {\n            const mx = Math.max(WALL_L + 10, Math.min(WALL_R - 10, g.x - 27))'],
+        ['the hall\'s wage never turns to meat either', 'src/games/WhipAndCandle/sim.js',
+            'if (gs.wages % MEAT_EVERY === 0) {\n                    const mx = Math.max(WALL_L + 10, Math.min(WALL_R - 10, foe.x - 27))',
+            'if (false) {\n                    const mx = Math.max(WALL_L + 10, Math.min(WALL_R - 10, foe.x - 27))'],
+        ['the meat never restores blood', 'src/games/WhipAndCandle/sim.js',
+            'p.hp = Math.min(PLAYER_HP, p.hp + MEAT_HEAL)', 'p.hp = Math.min(PLAYER_HP, p.hp)'],
+        ['the meat pays the coin\'s score', 'src/games/WhipAndCandle/sim.js',
+            'gs.stats.meat++', 'gs.stats.meat++; gs.score += COIN_SCORE'],
+        ['the meat survives CONTINUE — the floor is never swept', 'src/games/WhipAndCandle/sim.js',
+            '    gs.coins = []\n    gs.bell = null\n    gs.ringdrop = null\n    gs.meatdrop = null',
+            '    gs.coins = []\n    gs.bell = null\n    gs.ringdrop = null'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
