@@ -2193,3 +2193,63 @@ two more foes and a bat — the swing leg dies of contact damage, not of the
 hook; (3) a chip tap read at +120 ms can land during the settle after a stick
 drag — read a refusal at +150 ms and again at +550 ms, and diff `fxStats()` to
 separate "eaten" from "silent".
+
+## Scout notes (SCOUT EMBERWOOD rotation #44, #12352, slot c, 2026-12-28): found: 0
+
+Played as a player would, end to end, zero pageerrors on every page. Desktop
+1280x720 on real keys: attract over the live demo (the seven teaching lines
+cycle, the bot hero walks the vale), a fresh journey in town, the elder's first
+audience ("THE ELDER PRESSES A SMOULDERING POTION INTO YOUR HAND"), the shop
+panel opened from an atomic seat (five rows, the broke buy answered
+"NOT ENOUGH EMBERS" in-panel, B leaves), the town-centre post read from one
+tile back, an organic held-key west run ow-11 -> ow-01, a real fight in Fern
+Hollow (five foes on the roster; the slash kills a sprig; the vale takes the
+hero once and the card's A rises him at the town door), survey legs across
+shrine / fern hollow / BRAMBLE HOLLOW I / THE MAW / the Wyrm lair / the cliffs
+/ the clifftop / ASHFELL / HOLLOW SPIRE II / the Hollow King's lair, the bow's
+draw ring locking at the twelfth tick, the gale hold, the WATCH seat and its
+takeover, the pause card. Phone 390x844 with trusted CDP touch: tap-to-start,
+the stick drag walks ~100 px, the ACT chip slashes (sword fx), a held ACT draws
+and the release spends an arrow (#10396's law), the BOMB chip answers
+"NO BOMBS IN THE SATCHEL" with an empty satchel, the POTION chip heals a hurt
+hero and spends the flask. 844x390 fresh and rotated mid-run: the stick walks
+~99 px both ways. **found: 0** — the written list is spent and every surface a
+player touches reads and works at play distance.
+
+Ruled out by play, not filed (round 45 does not re-hunt them):
+
+1. A 0 ms synthetic press is invisible to the fixed step — every "dead" verb
+   (rise, drink, slash, trade) fired on a 120-250 ms hold; the nulls were the
+   driver's clicks, not the game's gates (round 20's law, re-confirmed).
+2. Non-atomic NPC approaches — the keeper and the elder stroll; an atomic seat
+   plus a faced hold-press opens the shop, fires the gift and reads the post
+   on real keys (round 21's law, re-confirmed).
+3. The phone BOMB/POTION "silence" — the first probes text-matched the pad-band
+   wrapper div, not the chip; exact `data-vc` taps fire the refusal and the
+   heal. The potion "spent without healing" was the hero re-hit in Fern Hollow
+   inside the read window; hurt-in-the-hollow, drink-in-town heals 1 / spends 1.
+4. The landscape stick after a mid-session resize — fresh-landscape and
+   rotate-mid-run both walk ~99 px; the one 2.9 px read was a `goto` seated the
+   hero one tile west of a solid tree, not a dead stick.
+5. A zero gale fx-delta — `fxCounts` never tallied `gust`; the gust rides a
+   projectile sprite and an `onFx('gust')` particle burst (render.js), so the
+   ledger was the wrong witness.
+6. `tailStats` 0 at the Wyrm lair — a death-state artifact; a live hero reads
+   20 plates, taper 1.03 -> 0.23, z-shingled head to tip.
+7. The dark room's flat slabs — the chest-seat brown rectangle is a lit wall
+   top face inside the lantern pool (round 17's note 2, the legend owns it) and
+   the town's black-with-orange-rails block is the fence furniture; neither is
+   a treasure or a trap misread at play distance, and neither is filed on one
+   frame.
+8. The hero standing in Fern Hollow's lower lake — a survey `goto` spawns on
+   solid tiles by design; `blocked()` owns the water for every moving thing.
+9. Fern Hollow's lethality to a fresh kit — adjudicated rounds 17/21 as design
+   plus driver seat; death is cheap (rise at the town door, progress kept).
+10. The shop's dim gate, the death card's copy, the WATCH pill's fade, the
+    portrait workbench ring and the pause card's scrim all hold as shipped.
+
+Driver lessons for round 45: (1) seat the hero on a tile with open ground in
+the drag direction before a stick leg — a solid tile east reads as a dead
+stick; (2) read a potion heal in safe town, never in the hollow the hero was
+hurt in; (3) a fx-delta only proves events the ledger counts — diff the event
+bag's own keys or watch the sprite, not `fxStats()`.
