@@ -53,11 +53,17 @@ Zero pageerrors on every leg. Held against the GBA-tactics bar in `docs/ART.md`.
   green. NOTE: the two #6608 pad-bar-gap pins fail identically on pristine
   `origin/main` on this box — a pre-existing advisory geometry edge, not this
   PR's (drive 45/47 here vs 37/39 on main, same two lines).
-- **OPEN — the field is silent between sounds.** No music bed: only event SFX
-  (select, step, strike, fell). A turn-based tactics game hands the player
-  long thinking silences, and every cabinet in the genre hums under the field;
-  on this shelf 28 titles carry a bed. Feel gap — a seeded ambient loop under
-  the player phase, thinning on the CPU phase, is the shape.
+- **CLOSED by this PR — the field is silent between sounds.** No music bed:
+  only event SFX (select, step, strike, fell). A turn-based tactics game hands
+  the player long thinking silences, and every cabinet in the genre hums under
+  the field; on this shelf 28 titles carried a bed. The fix: an original
+  D-minor chant bed (`MUSIC.hexwardens`, step 0.24 — one lead note every few
+  steps over a root+fifth bass, half the grid silent) starts with the run,
+  thins to 0.5 while the CPU thinks (`turn` event → `setMusicLevel`), fills
+  back for the player's turn, steps back to 0.15 while the pause book reads
+  (#3047's law), and retires with the field (win, loss, or unmount). Gesture-
+  unlocked by construction — the bed only starts from `startPlay`, which fires
+  on a key/tap.
 - **OPEN — portrait keeps a band, never a field.** At 390 wide the 480×344
   view is a 280 px strip on an 844 px screen; the anchors above make the read
   work (objective above, buttons below) but the board itself never grows. A

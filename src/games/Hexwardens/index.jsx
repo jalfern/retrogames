@@ -64,13 +64,14 @@ export default function HexwardensGame() {
     const screenRef = useRef('attract')
     const pausedRef = useRef(false)
     const ledgerOpenRef = useRef(false)
+    const bedLevelRef = useRef(1)   // #12302: the bed's play-phase level (1 player, 0.5 CPU-thought); pause rides on top
     const overAtRef = useRef(0)
     const endBtnRef = useRef(null)
     const apiRef = useRef({})
     const hudRef = useRef({})
     const setHud = (k) => (el) => { hudRef.current[k] = el }
 
-    const handleResume = useCallback(() => { setPaused(false); pausedRef.current = false }, [])
+    const handleResume = useCallback(() => { setPaused(false); pausedRef.current = false; audioController.setMusicLevel(bedLevelRef.current) }, [])
 
     useEffect(() => {
         const stage = stageRef.current
@@ -307,10 +308,14 @@ export default function HexwardensGame() {
             lastBanner = null; flashBanner = false   // #6553: a new game never stings on first read
             setMode('play')
             audioController.playSweep(330, 523, 0.16, 'triangle', 0.07)
+            audioController.startMusic('hexwardens')   // #12302: the bed hums under the thinking silence
+            bedLevelRef.current = 1
+            audioController.setMusicLevel(1)
         }
 
         const endGame = () => {
             overAtRef.current = performance.now()
+            audioController.stopMusic()   // #12302: the bed retires with the field
             setEnd({
                 result: gs.end, score: gs.score, turn: gs.turn,
                 mission: gs.mission ? gs.mission.name : '',
@@ -366,6 +371,10 @@ export default function HexwardensGame() {
                 } else if (ev.type === 'turn') {
                     if (ev.side === 0) audioController.playSweep(330, 494, 0.14, 'triangle', 0.055)
                     else audioController.playSweep(220, 165, 0.16, 'triangle', 0.055)
+                    // #12302: the bed thins while the CPU thinks and fills back
+                    // for the player's turn — the hum follows whose table it is.
+                    bedLevelRef.current = ev.side === 1 ? 0.5 : 1
+                    if (!pausedRef.current) audioController.setMusicLevel(bedLevelRef.current)
                 } else if (ev.type === 'heal') {
                     audioController.playSweep(520, 784, 0.12, 'sine', 0.04)
                 } else if (ev.type === 'denied') {
@@ -463,6 +472,8 @@ export default function HexwardensGame() {
             if (code === 'Question' || code === 'KeyP') {
                 pausedRef.current = !pausedRef.current
                 setPaused(pausedRef.current)
+                // #12302: the bed steps back while the help reads (#3047's law)
+                audioController.setMusicLevel(pausedRef.current ? 0.15 : bedLevelRef.current)
                 return
             }
             if (KEY_SET.has(e.code)) e.preventDefault()
@@ -666,6 +677,7 @@ export default function HexwardensGame() {
             canvas.removeEventListener('pointerdown', onCanvasPointer)
             window.removeEventListener('resize', resize)
             cancelAnimationFrame(raf)
+            audioController.stopMusic()   // #12302: a leaving table leaves its hum behind
             canvas.remove()
         }
     }, [])
