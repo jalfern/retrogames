@@ -148,7 +148,11 @@ for (const [W, H, cssW, cssH, dpr] of [[256, 224, 390, 844, 3], [100, 100, 100, 
 for (const game of ['QBert', 'Tetris', 'Joust']) {
   const src = readFileSync(new URL(`../src/games/${game}/index.jsx`, import.meta.url), 'utf8')
   ok(/from '\.\.\/\.\.\/utils\/fitCanvas'/.test(src), `${game} imports fitCanvas`)
-  ok(/const s = fitFill\(W, H, r\.width - 8, r\.height - 60\)/.test(src), `${game} resize uses fitFill`)
+  // #12334: the declaration keyword is not the law — #12066 re-declared
+  // Tetris's scale as `let` so the crisp-device-pixel snap could reassign it
+  // (s = Math.max(1, Math.floor(s * dpr + 1e-6) / dpr)). The law is the fill
+  // box itself: the #739 call, const or let.
+  ok(/=\s*fitFill\(W, H, r\.width - 8, r\.height - 60\)/.test(src), `${game} resize uses fitFill`)
   ok(!/Math\.floor\(Math\.min\(\(r\.width/.test(src), `${game} has no leftover integer-floor resize (the #739 bug)`)
 }
 
