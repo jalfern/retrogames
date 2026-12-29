@@ -56,7 +56,14 @@ export const CFG = {
     gridY0: 48,
     colW: 16,
     rowH: 8,
-    roundScores: [1, 3, 5, 7, 9, 11, 13],
+    // #12086 — the cabinet's colour ladder: a brick pays by its row's hue, the
+    // six values the original arcade pays, indexed to match ROWCOL in index.jsx
+    // (red 100, orange 60, yellow 50, green 90, cyan 70, violet 120). Silver
+    // pays 50 × the stage number, a DOH body hit 1,000, a caught capsule 1,000.
+    brickScores: [100, 60, 50, 90, 70, 120],
+    silverBase: 50,
+    bossHitScore: 1000,
+    capsuleScore: 1000,
     clearBonus: 300,
     bossEyeR: 6,
     bossHalfW: 40,
@@ -203,6 +210,12 @@ function destructibles(gs) {
     return gs.bricks.filter((b) => b.alive && b.kind !== 'gold').length
 }
 
+// #12086 — one law for every brick kill: silver pays 50 × the stage number
+// (the cabinet's stage-scaled silver), everything else pays its row's colour.
+function brickValue(gs, br) {
+    return br.kind === 'silver' ? CFG.silverBase * (gs.round + 1) : CFG.brickScores[br.row % CFG.brickScores.length]
+}
+
 function launchBall(gs, b) {
     const sp = speedOf(gs)
     const rel = clamp(gs.pvel * 0.35 / sp, -CFG.maxVxFrac, CFG.maxVxFrac)
@@ -264,7 +277,9 @@ function killBall(gs) {
 }
 
 function applyCapsule(gs, kind) {
-    addScore(gs, { type: 'capsule', kind, value: 20 })
+    // #12086 — the cabinet pays 1,000 for a caught pill; at 20 the capsule was
+    // worth less than half a brick and the L/S/B/F powers were free options.
+    addScore(gs, { type: 'capsule', kind, value: CFG.capsuleScore })
     if (kind === 'L') {
         // #12231 — the cabinet's laser cancels the other powers it displaces:
         // slow and expand go out (the death-reset idiom — expandAt alone would
@@ -299,7 +314,9 @@ function applyCapsule(gs, kind) {
 }
 
 function salvage(gs) {
-    const v = ROUNDS[gs.round].boss ? 0 : destructibles(gs) * CFG.roundScores[gs.round]
+    // #12086 — salvage pays each remaining brick its own colour value, never a
+    // flat round rate (the cabinet's economy has no flat rate either).
+    const v = ROUNDS[gs.round].boss ? 0 : gs.bricks.reduce((sum, b) => sum + (b.alive && b.kind !== 'gold' ? brickValue(gs, b) : 0), 0)
     if (v > 0) addScore(gs, { type: 'salvage', value: v, n: destructibles(gs) })
 }
 
@@ -419,6 +436,9 @@ function stepBoss(gs, sp) {
             } else {
                 gs.dry++
                 gs.events.push({ type: 'bossThud' })
+                // #12086 — the cabinet pays 1,000 for a hit on DOH itself; the
+                // eyes keep their own 100 and the phase clear its 500.
+                addScore(gs, { type: 'bossHit', value: CFG.bossHitScore })
             }
         }
     }
@@ -531,7 +551,7 @@ export function step(gs, inp) {
             if (br.hp > 0) { gs.dry = 0; gs.events.push({ type: 'silverHit', x: br.x, y: br.y }); break }
             br.alive = false
             gs.dry = 0
-            addScore(gs, { type: 'brick', value: CFG.roundScores[gs.round] * (br.kind === 'silver' ? 3 : 1), kind: br.kind, x: br.x + CFG.colW / 2, y: br.y + CFG.rowH / 2 })
+            addScore(gs, { type: 'brick', value: brickValue(gs, br), kind: br.kind, x: br.x + CFG.colW / 2, y: br.y + CFG.rowH / 2 })
             chewSpeed(gs) // #12161 — the wall being chewed tightens the grip
             if (br.capsule) {
                 gs.capsules.push({ x: br.x + CFG.colW / 2, y: br.y + CFG.rowH, kind: br.capsule })
@@ -595,7 +615,7 @@ export function step(gs, inp) {
             br.hp--
             if (br.hp > 0) { gs.events.push({ type: 'silverHit', x: br.x, y: br.y }); l.y = -99; break }
             br.alive = false
-            addScore(gs, { type: 'brick', value: CFG.roundScores[gs.round] * (br.kind === 'silver' ? 3 : 1), kind: br.kind, x: br.x + CFG.colW / 2, y: br.y + CFG.rowH / 2 })
+            addScore(gs, { type: 'brick', value: brickValue(gs, br), kind: br.kind, x: br.x + CFG.colW / 2, y: br.y + CFG.rowH / 2 })
             chewSpeed(gs) // #12161 — a laser-killed brick chews the wall too
             if (br.capsule) {
                 gs.capsules.push({ x: br.x + CFG.colW / 2, y: br.y + CFG.rowH, kind: br.capsule })
