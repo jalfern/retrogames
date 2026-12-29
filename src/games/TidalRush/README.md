@@ -5799,3 +5799,65 @@ in round 28, and it was hiding in plain sight on the very first screen:
   stands.
 
 Nothing else was built; the panel was the whole find.
+
+## Honest gaps — scout round 30, slot c (#12374, 2026-12-29)
+
+Played as a player, every leg with zero pageerrors: desktop 1280x720 on real
+keys (the attract menu walk ◀ ▶ ▲ ▼ through all four modes and both bays, a
+full 3-lap SUNNY race ridden to the over card — BAY CHAMPION, 1:15.9, 7653 —
+the pause sheet, a STORM BAY race), the `tidaldrive` sweep (DRIVE GREEN:
+boot, menu verbs, TT books and DNF, the series legs), and phone 390x844
+trusted touch (tap-to-start, the pad's stick + BRAKE/BOOST/HOP faces,
+portrait and landscape reseats, the over card).
+
+- **SHIPPED (#12374) — the rival hull riding the chase cam jammed the
+  frame.** A hull that overtook and was passing THROUGH the camera (pack
+  scrums at cruise, the settle at the line) drew as a giant unidentifiable
+  mass at the frame edge — a sliced hull sphere, cone and rider block
+  filling 15-20% of a 1280x720 frame while the player steered past it.
+  Root cause: #6790's jam cull fades a rival only when it is BOTH near AND
+  low in the frame, and "low" reads the head's projection — a hull behind
+  the camera plane fails the clip-volume test (`project()`'s z leaves
+  [-1,1]), so `low` answered false and the hull stayed solid with its bow
+  slicing the near plane. The same mass dressed one over-card backdrop
+  (rivals coasting into the eye as the field settles). Fix: the behind
+  plane is a camera-space test (`_v3k` through `camera.matrixWorldInverse`,
+  the cull's own one-frame lag); behind the eye reads as jammed and feeds
+  the SAME 4.5-7 m damping cull, so a peel-away never pops. Side-by-side
+  peers keep their camera-space z ≤ 0 and stay solid — #6790's law is
+  untouched for them, and the hero's own hull never fades. Proof: the hold
+  leg (a rival pinned 10 m behind a cruising hero, re-placed every frame)
+  reads the rig `visible:false, opacity 0.01` with a clean frame; disabling
+  the behind test by hand brings the mass back in the same leg (fail-once,
+  the mass at the frame edge); `tidalcheck` and the build stay green;
+  `tidaldrive`'s sweep green.
+- **OPEN — at speed over a crest the chase cam frames the hero's OWN hull
+  out of the bottom of the frame.** At cruise (52-53 km/h) over a swell the
+  eye rides the crest's `waveY + 2.6` while the hull sits in the trough
+  below it: for a beat the hull leaves the bottom of the frame and the
+  player steers by wake lines alone — one captured frame of the scout race
+  (0:24.5, P2/3) shows two wake lines running off the frame edge with no
+  hull and no spray anywhere on the read surface. WR64 keeps the ski in
+  frame through the same water. The fix is a camera-framing law (clamp the
+  eye's crest contribution, or bias the lookAt so the hull's ndcY stays
+  above the edge) — round 31's; not built this session, the jam mass was
+  the player's first notice.
+
+Ruled out this round so round 31 does not re-hunt them:
+
+- **The GO banner and unlit countdown dots still lit at 11 s of world
+  time.** A harness artifact: the banner fades on a real-time clock and
+  `autoDrive` compresses ten world-seconds into ~0.2 real-seconds, so the
+  fade had not run at capture. The real-time legs hide it (the early-race
+  frame at tick 204 shows no banner). Not a game fault.
+- **The grey panel and black column in one over-card backdrop.** Unnamed,
+  so unfilled: the jam-mass family is the suspect (rivals settling into
+  the eye), but the finish dump at a second over found only hull parts
+  within 18 m, and nothing was filed without a name.
+- **The white wake sheet at the frame edge beside a mid-distance rival.**
+  The composed chase view's own ribbon family (the same sheet reads behind
+  the hull at mid-race), not a jam: it sits with its hull, at distance.
+- Storm bay, STUNT, the couch/mode sweep and both phone legs: clean.
+
+The jam mass was the whole build; the hull-out-of-frame beat is the list's
+one OPEN bullet for round 31.
