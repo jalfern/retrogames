@@ -1456,8 +1456,15 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
             `if (t.alive) {`],
         // #3760 — seat 2's three-button triangle
         ['#3760: seat 2\'s named battery is deaf (the latch never fires)', I,
-            `if (p2Batt !== null) fireBattery(gs, p2Batt, gs.crosshair.x, gs.crosshair.y)`,
-            `if (false) fireBattery(gs, p2Batt, gs.crosshair.x, gs.crosshair.y)`],
+            // #3698 lesson, re-anchored (#12449 scout found the drift): the
+            // #9540 dud-click reshaped this line — the call moved INSIDE the
+            // condition — and the old anchor went missing, a local red nobody
+            // saw (mutants don't run in CI). `false &&` short-circuits the
+            // call: the latch never fires the battery, exactly the old bug.
+            `if (p2Batt !== null && !fireBattery(gs, p2Batt, gs.crosshair.x, gs.crosshair.y)
+                        && gs.state === 'playing') dud()`,
+            `if (false && !fireBattery(gs, p2Batt, gs.crosshair.x, gs.crosshair.y)
+                        && gs.state === 'playing') dud()`],
         ['#3760: the named shot keeps firing (edge latch gone — one press drains the magazine)', I,
             `p2Fire = false
                 p2Batt = null`,
