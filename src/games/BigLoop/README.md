@@ -80,7 +80,7 @@ ticks in range) and **ANVILs** (RING THREE: anchored bombardment platforms, hp
 centre shot by global-tick parity). Attract demo IS the planner's full flight,
 loop included.
 
-## The laws (all provable — `npm run bigloopcheck`, 122/122)
+## The laws (all provable — `npm run bigloopcheck`, 132/132)
 
 - **Committed fire.** Every enemy shot is a straight line committed at launch
   (`fireAimed`) — the check watches each bullet's velocity tick after tick:
@@ -112,6 +112,12 @@ loop included.
   alternating pincer / centre). Kind presence per zone is pinned across
   seeds 0/7/9/42; both mutants (`the wisp holds still`, `the anvil's shells
   run hot`) die.
+- **The bed law (#12340 gap 1).** `bedFor` is pure: attract rides the title
+  bed, each ring has its own (three distinct melodies, zone clamped), THE LONG
+  gets the boss bed, and the fall / the continue ask / the over screen drop to
+  silence — the bed answering on respawn is the promise the run goes on. All
+  six beds are pinned well-formed in the MUSIC table (equal-length voices,
+  MIDI notes, kick/hat only); three mutants die.
 
 ## Files
 
@@ -120,6 +126,8 @@ loop included.
 - `planner.js` — the autopilot brain; also the attract demo. Pure, deterministic.
 - `art.js` — palettes + all drawing (`drawWorld`, `drawTitle`).
 - `sounds.js` — twelve synthesized voices through `audioController`.
+- `music.js` — the bed seam: `bedFor({screen, phase, zone})` picks the track
+  (#12340 gap 1); the beds themselves live in `AudioController`'s MUSIC table.
 - `attract.js` — attract messages.
 - `index.jsx` — the shell: accumulator loop, keys (arrows + Space/X/Z),
   VirtualControls, PauseOverlay, `exposeGame` (id `big-loop`, snapshot/restore),
@@ -196,14 +204,19 @@ Played as a player end to end (attract, desktop run, landscape phone run, loop
 apex and boss via the contract): the ring, the roll, the boss and the sky all
 read; three player-visible gaps are new ground.
 
-- **OPEN (#12340 gap 1)** The cabinet is silent but its blips: BIG LOOP ships
-  twelve sfx voices and **no music bed at all**. Space Harrier's signature is
-  its soundtrack — the bed is what drives the rush — and the shelf's own law is
-  that every title declares its audio: `AudioController` already carries the
-  `MUSIC` bed table, the music bus and the duck/level seams, and a dozen-plus
-  titles wire `startMusic` per phase. Riding three rings at full speed in
-  silence reads as a broken cabinet, not a quiet one. **Top gap — built this
-  session.**
+- **CLOSED (#12340 gap 1, built same session)** The cabinet is no longer
+  silent but its blips: BIG LOOP shipped twelve sfx voices and **no music bed
+  at all** — and Space Harrier's signature is its soundtrack, the bed is what
+  drives the rush. Six ORIGINAL beds now live in `AudioController`'s MUSIC
+  table (header law: composed for this build, no transcription): a title bed,
+  three distinct ring beds (G-minor drive → C-minor chase → E-minor surge, so
+  RING THREE does not sound like RING ONE at a higher score) and a heavier
+  half-time boss bed for THE LONG. The seam is `music.js` (`bedFor` — pure,
+  pinnable): the attract rides the title bed, each ring re-voices per zone,
+  and silence is a beat — the death tumble, the continue ask and the over
+  screen drop the bed, and it answers on respawn. `index.jsx` re-voices within
+  one frame (`watchMusic`), stops the bed on unmount (Joust precedent), and
+  ten pins + three mutants prove the law (`bigloopcheck` 132/132).
 - **OPEN (#12340 gap 2)** Kills have no visual at all: a foe vanishes on the
   tick its hp reaches zero — no burst, no flash, no shake; the only feedback is
   `sfxKill`. `drawSpur` even takes a `flash` parameter that `drawWorld` never

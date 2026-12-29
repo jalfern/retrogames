@@ -22,6 +22,8 @@ import { plan } from '../src/games/BigLoop/planner.js'
 import { MESSAGES, PRESS } from '../src/games/BigLoop/attract.js'
 import { RING_SHAPES, drawSky, PALETTES } from '../src/games/BigLoop/art.js'
 import * as SFX from '../src/games/BigLoop/sounds.js'
+import { bedFor, BEDS } from '../src/games/BigLoop/music.js'
+import { MUSIC } from '../src/utils/AudioController.js'
 import { Report } from './lib/harness.mjs'
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
@@ -741,6 +743,60 @@ r.check('enemy fire is committed straight lines — no velocity ever changes', s
         `y=1 is ${at(1)}, y=${HORIZON_Y - 3} is ${at(HORIZON_Y - 3)}; want ${sky[0]} / ${sky[sky.length - 1]}`)
 }
 
+// ---- the music law: which bed the moment deserves (#12340 gap 1) -------------
+// bedFor is pure (music.js) and the beds live in AudioController's MUSIC table
+// — both provable in plain Node, the same way audiocheck imports the controller.
+// The laws: the ring re-voices per zone, THE LONG gets the boss bed, silence
+// is a beat (dead / continue / over drop the bed), and the clear flash keeps
+// the ring bed — one breath into the next ring.
+{
+    const attract = bedFor({ screen: 'attract', phase: 'rail', zone: 0 })
+    r.check('the attract rides the title bed', attract === 'loopTitle', String(attract))
+    const ringBeds = [0, 1, 2].map((zone) => bedFor({ screen: 'play', phase: 'rail', zone }))
+    r.check('each ring has its own bed — RING THREE does not sound like RING ONE',
+        ringBeds.join(',') === 'loopRing1,loopRing2,loopRing3' && new Set(ringBeds).size === 3,
+        ringBeds.join(','))
+    r.check('the zone clamps — no bed outside the table',
+        bedFor({ screen: 'play', phase: 'rail', zone: 7 }) === 'loopRing3' && bedFor({ screen: 'play', phase: 'rail', zone: -3 }) === 'loopRing1',
+        `${bedFor({ screen: 'play', phase: 'rail', zone: 7 })}/${bedFor({ screen: 'play', phase: 'rail', zone: -3 })}`)
+    r.check('THE LONG gets the boss bed', bedFor({ screen: 'play', phase: 'boss', zone: 2 }) === 'loopLong',
+        String(bedFor({ screen: 'play', phase: 'boss', zone: 2 })))
+    const quiet = ['dead', 'gameover', 'won'].map((phase) => bedFor({ screen: 'play', phase, zone: 1 }))
+    r.check('silence is a beat — the fall, the ask and the over screen drop the bed',
+        quiet.every((b) => b === null), quiet.join(','))
+    r.check('the over screen is silent whatever the phase', bedFor({ screen: 'over', phase: 'rail', zone: 0 }) === null,
+        String(bedFor({ screen: 'over', phase: 'rail', zone: 0 })))
+    r.check('the clear flash keeps the ring bed — one breath into the next ring',
+        bedFor({ screen: 'play', phase: 'clear', zone: 0 }) === 'loopRing1',
+        String(bedFor({ screen: 'play', phase: 'clear', zone: 0 })))
+
+    // the beds themselves: every declared bed exists, is well-formed, and the
+    // grid is the shelf's — equal-length voices, finite positive steps, MIDI
+    // notes, perc only kick/hat. A bed that schedules NaN is an audiocheck bug;
+    // a bed that is missing is a silent cabinet.
+    const declared = [BEDS.title, ...BEDS.rings, BEDS.boss]
+    const missing = declared.filter((t) => !MUSIC[t])
+    r.check('all six declared beds exist in the MUSIC table', missing.length === 0, missing.join(',') || 'all present')
+    const bad = []
+    for (const name of declared) {
+        const P = MUSIC[name]
+        if (!P) continue
+        const okStep = Number.isFinite(P.step) && P.step > 0.05 && P.step < 0.3
+        const len = Array.isArray(P.lead) ? P.lead.length : 0
+        const sameLen = Array.isArray(P.bass) && P.bass.length === len && (!P.perc || P.perc.length === len)
+        const notes = [...P.lead, ...(P.bass || []), ...(P.mid || [])]
+            .every((n) => n === 0 || (Number.isInteger(n) && n >= 24 && n <= 96))
+        const percOk = !P.perc || P.perc.every((v) => v === 0 || v === 1 || v === 2)
+        if (!(okStep && len >= 16 && sameLen && notes && percOk)) bad.push(`${name}(step=${P.step},len=${len})`)
+    }
+    r.check('every bed is well-formed — step, equal-length voices, MIDI notes, kick/hat only',
+        bad.length === 0, bad.join(' ') || 'all clean')
+    // the three ring beds must not be the same melody at different speeds
+    const ringSrc = BEDS.rings.map((t) => MUSIC[t] && MUSIC[t].lead.join(','))
+    r.check('the ring beds are distinct melodies, not one at three tempos',
+        new Set(ringSrc).size === 3, `${new Set(ringSrc).size}/3 distinct`)
+}
+
 // ---- mutants: prove the checks can fail --------------------------------------
 // NOTE: plant() refuses a dirty tree (#2047/#2049) — run --mutate only from a
 // committed state.
@@ -770,6 +826,9 @@ if (process.argv.includes('--mutate')) {
         ['RING TWO forgets its ellipse', 'src/games/BigLoop/art.js', 'rx: 1.22, ry: 0.88', 'rx: 1, ry: 0.88'],
         ['RING THREE forgets its hexagon', 'src/games/BigLoop/art.js', 'sides: 6', 'sides: 4'],
         ['RING ONE rescales the namesake', 'src/games/BigLoop/art.js', "{ id: 'truss', r: 1.00 }", "{ id: 'truss', r: 1.10 }"],
+        ['the boss bed never fires', 'src/games/BigLoop/music.js', "if (phase === 'boss') return BEDS.boss", "if (false) return BEDS.boss"],
+        ['every ring sounds like RING ONE', 'src/games/BigLoop/music.js', "rings: ['loopRing1', 'loopRing2', 'loopRing3']", "rings: ['loopRing1', 'loopRing1', 'loopRing1']"],
+        ['the fall is never silent', 'src/games/BigLoop/music.js', "if (phase === 'dead' || phase === 'gameover' || phase === 'won') return null", "if (false) return null"],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
