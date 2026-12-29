@@ -7,8 +7,9 @@
 // per run (the ?judgecam=1 side-on lens for animation/board/tricks/effects,
 // the game camera for camera/park/look/momentum), 12 frames per run at 0.5 s
 // spacing (a run may carry its own `spacing` — the campus run carries 20,
-// #11273) with the time burned per tile and one 4x3 contact sheet per run per
-// camera. Recordings live OUTSIDE the repo (default
+// #11273) with the time burned per tile and one sheet per run per camera (the
+// judge cam gets the 4x3 contact sheet; the game cam gets a native-resolution
+// horizon-band window, #12423). Recordings live OUTSIDE the repo (default
 // ~/Dev/forge-squads/grind-city/baseline/<sha>/), never committed.
 // --flags A B compares two recorded dirs and writes per-run same-route /
 // route-changed flags from the position trace + per-mark sim hash (#7780's
@@ -688,9 +689,42 @@ const DRIVE = ({ seed, ticks, marks, pat, chars, covered, thr }) => {
 // glyph per tick, 'now' at the bright right end. Deterministic: a pure function of
 // (pads, ticksAt, trace) — the same commit's sheet stays byte-identical across
 // sessions (grindbaselinecheck's sheet law reads it).
-const SHEET = ({ frames, ticksAt, pads, trace, chars }) => {
+//
+// #12423: the GAME camera's sheet is NOT a contact sheet — it is a native-resolution
+// horizon-band window. The band change (#12417/#12418) is a hue/saturation shift across
+// the horizon ring, concentrated in the building clusters; at contact-sheet scale the
+// whole 1240px frame is squeezed into a 331px tile, so the band is a ~35px strip and the
+// shift is invisible on the critic's pair leg (measured on verdicts/cc5d7f7: 0.539%
+// overall diff, max per-row hueBucket delta 1 — the change could not be read). Cropping
+// the band's native pixels at exactly 480x331 — the composed tile size — makes buildSheet
+// render it 1:1 (exact capture pixels), so the hue families and window dots are readable.
+// Two anchors, both FIXED and pure functions of the frame (fair on both pair sides; no
+// framing URL param exists):
+//   • y — the band is a geometric constant (fixed ring radii, fixed game camera). The
+//     measured PRE→POST change sits at native y[320,474]; the window rows [165,496)
+//     contain it entirely (330/1240 * fh centres the strip).
+//   • x — the change is NOT x-centred: the subject occludes the middle (native x[600,999]
+//     is zero-diff). It lives in the building clusters, whose strongest 480px span is
+//     native x[1320,1800). Anchoring sx there frames the changed region; an x-centred
+//     window would capture only 5.9% of the change.
+// The JUDGE camera keeps the 4x3 grid: its qualities (animation/board/tricks/effects)
+// ride the full frames and the band is background there.
+// NB: SHEET is stringified into the page by page.evaluate — it must stay self-contained
+// (no module-scope free variables), so the anchors are inline literals, not consts.
+const SHEET = ({ frames, ticksAt, pads, trace, chars, cam }) => {
     const load = (src) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src })
     return (async () => {
+        if (cam === 'game') {
+            // mid frame — the band is static background, any frame reads the same
+            const im = await load(frames[Math.floor(frames.length / 2)])
+            const fw = im.naturalWidth, fh = im.naturalHeight
+            const cropW = 480, cropH = 331   // == the composed tile: renders 1:1, no resample
+            const sx = Math.min(fw - cropW, Math.round((1320 / 1800) * fw))  // strongest 480px building-cluster span (native x[1320,1800)); subject occludes the centre
+            const sy = Math.max(0, Math.min(fh - cropH, Math.round((330 / 1240) * fh - cropH / 2)))  // band strip centre; measured change y[320,474] sits inside window rows [165,496)
+            const cv = document.createElement('canvas'); cv.width = cropW; cv.height = cropH
+            cv.getContext('2d').drawImage(im, sx, sy, cropW, cropH, 0, 0, cropW, cropH)
+            return cv.toDataURL('image/png')
+        }
         const imgs = await Promise.all(frames.map(load))
         const fw = imgs[0].naturalWidth, fh = imgs[0].naturalHeight
         const tileW = 480, tileH = Math.round(fh * (tileW / fw)), labelH = 46, gap = 4, cols = 4, rows = 3
@@ -850,7 +884,7 @@ try {
                     if (!out.metaId || out.metaId !== 'grind-city') throw new Error(`page did not mount grind-city (got ${out.metaId})`)
                     const d = join(outDir, `run-${run.id}-${cam}`)
                     mkdirSync(d, { recursive: true })
-                    const sheet = await page.evaluate(SHEET, { frames: out.frames, ticksAt: out.ticksAt, pads: out.pads, trace: out.trace, chars: CHARS })
+                    const sheet = await page.evaluate(SHEET, { frames: out.frames, ticksAt: out.ticksAt, pads: out.pads, trace: out.trace, chars: CHARS, cam })
                     writeFileSync(join(d, 'sheet.png'), Buffer.from(sheet.split(',')[1], 'base64'))
                     out.frames.forEach((f, i) => writeFileSync(join(d, `frame-${String(i).padStart(2, '0')}.png`), Buffer.from(f.split(',')[1], 'base64')))
                     writeFileSync(join(d, 'pads.txt'), out.pads)
