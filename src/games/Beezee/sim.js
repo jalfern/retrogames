@@ -217,6 +217,10 @@ export function newGame(gardenIdx = 0, seedShift = 0) {
         end: null,                       // 'sun' | 'stung' | 'delivered' | 'over'
         score: 0,
         delivered: 0,
+        pollenDelivered: 0,              // #12306: banked pollen counted beside nectar —
+                                         // it only ever rode inside the score (#81's board
+                                         // asked for nectar AND pollen), so a run that
+                                         // banked pollen read the same as one that did not.
         bee: { x: 0, y: 1.3, z: 5.5, yaw: Math.PI, pitch: 0, vx: 0, vy: 0, vz: 0, stuck: 0, grace: 0, nectar: 0, pollen: 0, wiggle: 0, wiggleDir: 0 },
         uv: false,
         gust: 0,                        // squall envelope this tick (#6939 — shell reads it)
@@ -420,7 +424,8 @@ export function step(g, input = {}) {
         const pts = b.nectar * CFG.nestValue + b.pollen * CFG.pollenValue
         g.score += pts
         g.delivered += b.nectar
-        g.events.push({ type: 'deliver', points: pts, nectar: b.nectar })
+        g.pollenDelivered += b.pollen // #12306: the count the ledger row shows
+        g.events.push({ type: 'deliver', points: pts, nectar: b.nectar, pollen: b.pollen })
         b.nectar = 0
         b.pollen = 0
     }
