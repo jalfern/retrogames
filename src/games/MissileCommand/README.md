@@ -383,6 +383,64 @@ npm run attractcheck              # attract screen rule 6
   #3760, documents only the three-button law), and the fidelity law forbids
   inventing arcade angles (the game-number-table BLOCKED precedent above). If
   a sourced chart ever lands on the shelf, model the arcs and retire this line.
+- **OPEN (scout round 2, #12449)** The base hail never splits. Wikipedia
+  §Gameplay — the source this README already cites for the smart bombs —
+  describes the opening barrage: "an endless hail of ballistic missiles,
+  some of which split like multiple independently targetable reentry
+  vehicles", and splitting is NOT among the "new weapons … introduced in
+  later levels" (smart bombs, ferries): it rides the hail from wave 1. The
+  repo's own research agrees — MissileBattle's planner (#2379) grades the
+  arcade answering "mothers BEFORE the split". Here every warhead is one
+  body to its grave: the saturation signature of the cabinet (a trail that
+  forks mid-air into siblings heading for different towns, forcing the
+  player to re-solve under fire) is missing. HONEST SCOPE, so the next lane
+  inherits it cleanly: an ungated splitter is faithful but multi-session —
+  it moves the waves 1..5 traces the check pins against pre-saucer
+  constants, the WATCH gunner needs split-ETA urgency ported from #2379
+  (a sibling is a new body its cover law re-solves a tick late), and the
+  24-seed sweep must re-prove cities-standing with splitters in the sky.
+  A wave-gated splitter would invent an arcade parameter the BLOCKED
+  game-number-table precedent forbids. One slice, not one bullet.
+- **OPEN (scout round 2, #12449)** Landscape phones crop the stage: at
+  844x390 the canvas measures t:-28 b:422 — 60 px of the 4:3 board outside
+  the viewport. The player loses the top of the SCORE row to the screen
+  edge, and the shell's JALFERN.COM mark and the MISSILE COMMAND title
+  print over each other on the sky where the chrome band should sit. The
+  portrait read (390x844) is clean — chrome band above the board, HUD
+  whole — so this is the landscape band-fit, the #12007 GravelYard family
+  (the stage scales to width with no height cap inside the band the chrome
+  leaves), measured here with rects on a trusted CDP page.
+- **SHIPPED (#12449, scout round 2)** A banked bonus city never saved the
+  raid. The arcade's game-over law is conditional — Wikipedia §Gameplay:
+  "The game inevitably ends once all six cities are destroyed and the
+  player neither has any in reserve nor earns one during the current
+  level" — and the bonus cities "can be kept in reserve and are
+  automatically deployed as needed". Here the sixth city's fall ended the
+  run even with a credit banked at 10k: THE END fired with the reserve
+  still unread, and the credit only ever redrew at a wave break. Now the
+  total-loss check spends one reserve at the hole first (the #3753 picker
+  on its dedicated dice stream, the cyan rise-in tell, CITY RESTORED): the
+  town rises over 40 ticks and is not yet a target, the wave goes on, and
+  THE END waits for a board with no credit left. Below 10k earned the
+  credit never exists, so every waves 1..5 proof replays byte-identical.
+- **OPEN (scout round 2, #12449)** The scoring multiplier is missing.
+  Wikipedia §Gameplay: "The scoring multiplier begins at 1x and advances
+  by 1x after every second level, to a maximum of 6x; this multiplier
+  affects both target and bonus values." Here every kill pays its flat
+  table value forever: a deep raid earns a fraction of the cabinet's score
+  curve, the bonus cities arrive later than the original's pacing, and the
+  score-attack economy the competitive record was built on (Twin Galaxies
+  scores in the millions) has no multiplier behind it. Wide pin ripple by
+  construction — every score trace from wave 3 up moves — so it is its own
+  slice with a re-baselined ledger, not a bolt-on.
+- **OPEN (scout round 2, #12449)** THE END has no initials ceremony and no
+  high-score table to earn. The arcade's conclusion is skipped "if the
+  player makes the high score list and the game prompts the player to
+  enter their initials" (Wikipedia §Gameplay) — the AAA-letter ritual is
+  part of the death's meaning on a cabinet whose table everyone can see.
+  Here the run's best is a private localStorage line (BEST on the card,
+  #9540 item 6) with no table and no initials step; the house has the
+  ceremony elsewhere (Contra's NAME YOUR RANK, #12015) to borrow from.
 - **CLOSED (#9664)** The over card never says what the raid scored — a
   score-attack game whose death ceremony hides the score. Solo THE END
   carried only the record (BEST / blinking NEW BEST, #9540 item 6) and the
