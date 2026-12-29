@@ -17,8 +17,9 @@ rocks, don't touch them.
   rock too; ramming was never a pure loss). The ship returns dark after ~1 s
   with ~2 s of blinking invulnerability. 0 lives = GAME OVER (`done: true`),
   any key/click/tap restarts (`startRun`).
-- Wave clear refills the field: wave 1 opens with the port baseline 6 rocks,
-  +1 per wave, capped at 11.
+- Wave clear refills the field: the cabinet's own law (#12350) — wave 1 opens
+  with **4** large rocks, **+2** per wave, capped at 11; past the cap the
+  field grows by splits alone.
 - Momentum physics: thrust along the nose, friction 0.99, wrap everywhere.
 
 ## Seeding (#1473 batch 16)
@@ -61,13 +62,19 @@ The arcade ace kept hyperspace for the desperate moment, never as transport —
 so the driver does too. `watchStep` considers the jump ONLY when every steering
 candidate comes back dead inside the horizon (value below the survival floor),
 and the jump must outlive them all to be taken. It rides the run's seeded
-stream (cloneWorld carries `hyperReadyAt`/`hyperUntil`), so the sweep judges the
-exact teleport the seat makes. Effect: zero-death 24 → **38/40** (fast 9 →
-12/12), measured 13 jumps fast / 128 full — scarce, and spent only cornered.
+stream (cloneWorld carries `hyperReadyAt`/`hyperUntil` and DERIVES the clone's
+own stream from it — #12350 corrected the record: not the seat's raw state),
+so the sweep judges the machine's dice law on a cloned world; the seat's exact
+teleport stays the machine's own roll. Effect: zero-death 24 → **38/40** (fast
+9 → 12/12), measured 13 jumps fast / 128 full — scarce, and spent only
+cornered.
 Deliberate kiting shipped after it (#3706 below). **Under #12331's gamble the
 fleet re-measured**: zero-death **17/40** (fast 7/12), 35 taken / 30 failed
 jumps full (6 / 6 fast) — the machine's cornered ace died on the bad rolls and
-so does this hunter; the sweep floors were re-measured with it.
+so does this hunter; the sweep floors were re-measured with it. **#12350
+re-measured under the cabinet's wave law**: zero-death **20/40** (fast 7/12),
+44 jumps taken / 17 failed full (2 / 4 fast) — the thinner opening corners the
+ace less often, and the floors moved with the law.
 
 ## #12331 — the hyperspace gamble
 
@@ -87,10 +94,13 @@ grace. The machine's law is now the shipped law:
   near the edges" — zeroes the throttle and blinks while rematerialising.
 - **no grace**: the arrival mercy is gone; a rock parked on the landing point
   kills at once. The safe spawn is the law, not a mercy window.
-- **the driver inherits it**: `watchStep`'s panic rollout replays the very dice
-  the seat will roll (the clone forks the stream), so a cornered hunter takes
-  the jump only when the clone shows it living — and where the roll kills, the
-  hunter keeps the wheel and dies as the machine's ace did.
+- **the driver inherits it**: `watchStep`'s panic rollout replays the
+  machine's dice law on the clone's DERIVED stream (#12350 corrected the
+  record — cloneWorld hashes the state, it does not fork the seat's), so a
+  cornered hunter takes the jump only when the clone's roll shows it living;
+  the seat's own roll is an independent draw of the same dice — the gamble is
+  real for the hunter too — and where the clone's roll kills, the hunter keeps
+  the wheel and dies as the machine's ace did.
 
 Gates: the fate scan pins one seed of each fate off the stream (a surviving
 jump and a killing roll); the blink / no-grace / edge / safe-spawn pins ride
@@ -124,11 +134,16 @@ outran it — a bounty docked. Two dice-free moves open the dance:
   the weave, answer the gun, bank the 1000. Rocks and bullets keep the
   verbatim flee law; the panic reserve still catches a point-blank hull.
 
-Measured, ten seeds × 2400 ticks seated: **14 saucer kills, zero deaths**
-(the docked law banked 5 on the same seeds). Gated in asteroidscheck §kiting
+Measured, ten seeds × 2400 ticks seated: **14 saucer kills** (the docked law
+banked 5 on the same seeds); **#12350 re-measured: banked 14, 2 field deaths
+of ten** under the cabinet's denser-sooner ramp — the dance is dice-free and
+buys no candidate into death, so the bound moved with the law (two over the
+measured fleet). Gated in asteroidscheck §kiting
 (14 gates: margin reuse, ledger + threat source pins, three banked-bounty
-seeds, the fleet bank ≥10 with zero suicide, the cornered hull still buys the
-jump, the rock flee never fires) plus two mutants — bounty docked again, old
+seeds on a pinned kite world — a spectator rock parks the wave law out of the
+premise — the fleet bank ≥10 with field-level deaths, the cornered hull buys
+the jump across nine seats, the rock flee never fires) plus two mutants —
+bounty docked again, old
 75 margin restored — both die.
 
 ## Flying saucers (#2001)
@@ -227,10 +242,47 @@ gate's world now sets `invulnUntil = 1e9` — its ship sat on the rock it was
 testing, and the ram law honestly touches it now. Prove-red: `rammed.hit =
 false` turns the split and small gates red; restored green at 149/0.
 
+## #12350 — the wave law
+
+The scout round (#12331) held the field against the cabinet: our wave law was
+the port's invention, not the machine's. The machine's law is now the shipped
+law:
+
+- **the opening**: wave 1 spawns **4** large rocks — the port opened 6, and a
+  player comparing fields saw our opening minute denser than the cabinet's.
+- **the ramp**: each wave adds **+2** rocks (the port added +1), capped at 11 —
+  the cap bites at wave 5, not 6; past the cap the field grows by splits alone
+  (the machine's field reached 27 rocks on screen with splits included).
+- **the law is a stream law**: the spawn draws one silhouette per rock off the
+  run's mulberry32 stream, so a law change shifts every seeded stream after it
+  — `?seed=N` still replays every field, but the fields themselves are new.
+  Everything pinned to absolute stream positions was re-derived from data: the
+  fate scan re-finds its seeds (it always did), the sweep floors re-measured
+  (the thinner opening bought the hunter room — zero-death 20/40, failed jumps
+  17, jumps 44), the dance's kite worlds park a spectator rock so the wave law
+  can no longer mask them, and the cornered-trap gate's taken-jump claim became
+  fate accounting (the clone's derived stream vs the seat's own roll — one of
+  the machine's two fates, each costing exactly what it should).
+
+Gates: the opening/ramp/cap pins (4, 6, 10, 11 at waves 1/2/4/5, 11 at wave
+10) with fail-once mutants — the law reverts to the port baseline (6, +1) and
+the ramp halves to +1 with the opening intact; both die. Mutant count 42,
+recounted from the array.
+
+**One proxy lost its bite — and got a direct pin.** The mutant re-run measured
+**41/42**: "the driver's eye forgets the wrap" (phantom distances at the seam)
+survived — the cabinet's thinner opening gave the blind eye room to bank a full
+wave set on the fast fleet, where the port law's denser field had killed it by
+mortality. The sweep floors are quality *proxies*; this law got a direct pin
+instead (§seam fold in asteroidscheck): a rock 40 px across the wrap is 40 px
+AHEAD to the fold — the gun meets it on the first tick and the rock dies by
+fire — while the phantom fold reads 560 px BEHIND and never fires. Fail-once
+proved: planting the mutant's `span*4` thresholds turns both seam legs red.
+
 ## Verify
 ```
-npm run asteroidscheck            # determinism + 1979 law + wiring + driver sweep + seat/saucer/hyper/look/panic/learning/kiting/ram rules (163 gates)
-npm run asteroidscheck -- --mutant  # 40 mutants (8 core/wiring + 7 b26 driver + 6 saucer/heartbeat + 5 hyperspace + 3 look polish + 2 panic reserve + 2 learning curve + 4 kiting/bounty + 3 saucer-tell), all must die — recounted from the MUTANTS array (#12331; the line had gone stale at 32 while #9496/#3568 landed)
+npm run asteroidscheck            # determinism + 1979 law + wiring + driver sweep + seat/saucer/hyper/look/panic/learning/kiting/ram rules (169 gates)
+npm run asteroidscheck -- --mutant  # 42 mutants (8 core/wiring + 7 b26 driver + 6 saucer/heartbeat + 5 hyperspace + 3 look polish + 2 panic reserve + 2 learning curve + 4 kiting/bounty + 3 saucer-tell + 2 wave law), all must die — recounted from the MUTANTS array (#12350; #12331 had recounted it at 40)
 ASTEROID_SWEEP=fast npm run asteroidscheck  # 12-seed × 60 s sweep (what the mutant children run)
 npm run watchcheck -- --only asteroids      # live seat: seat/blips/takeover/re-seat
 npm run lint:asteroids
@@ -258,11 +310,11 @@ npm run lint:asteroids
   successful jump waits for a spawn point with no rock in its vicinity and away
   from the edges. No grace existed. Restored same session — see "#12331 — the
   hyperspace gamble".
-- **OPEN (#12331 scout):** the wave law is ours, not the machine's — wave 1
+- **CLOSED by #12350:** the wave law was ours, not the machine's — wave 1
   opened with 6 rocks and added +1 per wave (capped 11). The cabinet opened
   with **4** large rocks and added **+2** per wave, also capped at 11 (the
-  field allowed up to 27 rocks on screen, splits included). A player comparing
-  fields sees our opening minute denser and our ramp slower than the machine's.
+  field allowed up to 27 rocks on screen, splits included). Restored — the
+  opening is 4, the ramp +2, the cap 11; see "#12350 — the wave law" below.
 - **OPEN (#12331 scout):** saucer arrivals are a 50/50 coin flip at every
   score, and the large saucer aims its spray at the ship. The machine gated the
   threat curve by progress: the large saucer shot RANDOMLY, small saucers grew

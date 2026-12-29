@@ -27,7 +27,7 @@ await page.keyboard.press('Space')
 await sleep(400)
 {
     const a = await probe()
-    rep.check('Space starts a live run on the pinned seed', !a.attract && !a.over && a.rocks >= 6, `rocks=${a.rocks} wave=${a.wave}`)
+    rep.check('Space starts a live run on the pinned seed', !a.attract && !a.over && a.rocks === 4, `rocks=${a.rocks} wave=${a.wave}`)
 }
 
 // ---- take the WATCH seat ----
@@ -89,7 +89,7 @@ await sleep(200)
     await sleep(400)
     const fresh = await probe()
     rep.check('any key restarts — score, wave and field come back clean',
-        !fresh.over && fresh.wave === 1 && fresh.score === 0 && fresh.rocks >= 6,
+        !fresh.over && fresh.wave === 1 && fresh.score === 0 && fresh.rocks === 4,
         `w${fresh.wave} s${fresh.score} rocks=${fresh.rocks}`)
 }
 

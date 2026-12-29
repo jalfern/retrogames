@@ -105,11 +105,12 @@ export function makeAsteroid(rand, x, y, size, width, height) {
     }
 }
 
-// Wave field: the port opened with 6 large rocks; each wave adds one more,
-// capped at 11 so late waves stay survivable.
+// Wave field: the cabinet's own law (#12350) — wave 1 opened with 4 large
+// rocks and each wave added +2 more, capped at 11; past the cap the field
+// grows by splits alone.
 export function spawnWave(rand, wave, width, height) {
     const rocks = []
-    const count = Math.min(5 + wave, 11)
+    const count = Math.min(2 + 2 * wave, 11)
     for (let i = 0; i < count; i++) rocks.push(makeAsteroid(rand, null, null, 40, width, height))
     return rocks
 }
@@ -620,6 +621,13 @@ const wrapDelta = (d, span) => {
 function cloneWorld(gs) {
     return {
         seed: gs.seed,
+        // The clone's stream is DERIVED from (rngState, tickN, seed) — an
+        // independent draw of the machine's law, NOT the seat's own stream
+        // (#12350 corrected the record: #12331's notes called this a fork).
+        // The hunter's panic rollout therefore gambles on the same dice the
+        // seat will roll but not the same roll — which is exactly why the
+        // sweep's failed jumps are real deaths: the seat's fate stays the
+        // machine's, never the predictor's.
         rngState: ((gs.rngState ^ Math.imul(gs.tickN + 1, 2654435761)) ^ Math.imul(gs.seed, 40503)) | 0,
         width: gs.width,
         height: gs.height,

@@ -51,7 +51,12 @@ console.log('seeded field: shape, velocity, position replay')
     }
     ok(bad === 0, 'seeded rocks land in range with 8-11 silhouette points (12 seeds × 200)', `${bad}`)
     const w = spawnWave(seedRng(99), 1, 600, 800)
-    ok(w.length === 6, 'wave 1 opens with the port baseline of 6 rocks', `${w.length}`)
+    ok(w.length === 4, 'wave 1 opens with the cabinet baseline of 4 rocks (#12350)', `${w.length}`)
+    // #12350: the ramp is the machine's +2 per wave, and the cap bites one
+    // wave earlier than the old port law — 4, 6, 8, 10, 11 (cap), 11 …
+    ok(spawnWave(seedRng(99), 2, 600, 800).length === 6, 'the ramp is +2 per wave — wave 2 holds 6 rocks (#12350)')
+    ok(spawnWave(seedRng(99), 4, 600, 800).length === 10, 'wave 4 still climbs — 10 rocks (#12350)')
+    ok(spawnWave(seedRng(99), 5, 600, 800).length === 11, 'the cap bites at wave 5 — 11 rocks (#12350)')
     ok(spawnWave(seedRng(99), 10, 600, 800).length === 11, 'late waves cap at 11 rocks')
     ok(seedFromQuery('?seed=777') === 777, '?seed=N parses for the pin')
 }
@@ -213,12 +218,18 @@ console.log('WATCH driver sweep: 40 seeds x 120 s of seated play on the shipped 
     // still proves is that the mortality is the FIELD's, not a dead eye's:
     // every seed banks its wave, the worst seed still scores, and the dice
     // really bite — a failed jump is a real death in the seated world.
-    ok(hyperFails >= (FAST ? 4 : 24), 'the machine\'s dice bite in the seated world — failed jumps are real deaths (#12331)', `${hyperFails}`)
+    // #12350 re-measured under the cabinet's wave law: the thinner opening
+    // (4 rocks, +2 per wave) thins the crowds the gamble grows with — the
+    // fleet's failed jumps measured 17 (the port law's measured 30), and the
+    // floor follows the law, not the memory.
+    ok(hyperFails >= (FAST ? 2 : 10), 'the machine\'s dice bite in the seated world — failed jumps are real deaths (#12331)', `${hyperFails}`)
     // #2001 pt4 floor, re-measured under the gamble: the reserve is spent and
     // survives when the dice allow; the floor sits two under the measured
     // fleet so a driver that lost the reserve (or never rolls it) still dies
     // here. Pre-gamble the fleet was 38/40 — the machine's law is crueler.
-    ok(zeroDeath >= (FAST ? 5 : 15), `zero-death runs on ${FAST ? 5 : 15}+ seeds under the gamble`, `${zeroDeath}/${SEEDS}`)
+    // #12350 re-measured: zero-death 20/40 (fast 7/12) under the cabinet's
+    // thinner opening — the floors sit two under the measured fleets.
+    ok(zeroDeath >= (FAST ? 5 : 18), `zero-death runs on ${FAST ? 5 : 18}+ seeds under the gamble`, `${zeroDeath}/${SEEDS}`)
     // #3553 re-measure: the rookie-spread law (small UFOs open wide) eased
     // early-watch pressure, and two b26 driver mutants ("rollout dodges too
     // late", "the driver's eye forgets the wrap") stopped being mortal —
@@ -227,14 +238,20 @@ console.log('WATCH driver sweep: 40 seeds x 120 s of seated play on the shipped 
     // full sweep's own law (SEEDS/SEEDS, already required at 40): a banked
     // wave IS the driver's quality signal, and seeded luck that hides a dead
     // eye is exactly what this sweep exists to refuse.
+    // #12350: the cabinet's thinner opening weakened this proxy AGAIN — the
+    // wrap-blind eye survived the fast fleet (measured 41/42: the room let a
+    // dead eye coast to a full wave set). The fold rule now carries a direct
+    // pin as well (§seam fold below); these floors stay, as backup — not as
+    // the whole defence.
     ok(wavesBanked >= SEEDS, 'every seed banks at least one full wave', `${wavesBanked}/${SEEDS}`)
     ok(minScore >= (FAST ? 2500 : 6000), `worst seed still scores ${FAST ? 2500 : 6000}+ under the watch`, `${minScore}`)
     ok(total >= (FAST ? SEEDS * 2500 : 300000), 'the fleet banks its combined floor (score is real progress, not coasting)', `${total}`)
-    // The reserve is SPENT when cornered and STAYS scarce otherwise: measured
-    // 13 jumps fast / 128 full (the long tail — waves grow to 11 rocks and the
-    // tight field corners the ace repeatedly, still only ~3 jumps per seed).
-    // A never-panics driver prints 0; transport abuse prints ~60/seed (720/4800).
-    ok(hyperJumps >= (FAST ? 4 : 10), 'the doomed ship actually panics — the reserve gets spent', `${hyperJumps}`)
+    // The reserve is SPENT when cornered and STAYS scarce otherwise:
+    // #12350 measured 2 jumps fast / 44 full — the thinner opening corners
+    // the ace less often (~1 jump per seed; the port law's 128-full long
+    // tail was the denser field). A never-panics driver prints 0; transport
+    // abuse prints ~60/seed (720/4800).
+    ok(hyperJumps >= (FAST ? 1 : 10), 'the doomed ship actually panics — the reserve gets spent', `${hyperJumps}`)
     ok(hyperJumps <= (FAST ? 24 : 160), 'hyperspace stays a panic, not transport — the reserve stays scarce', `${hyperJumps}`)
     // The measured fleet, printed for the README's honest re-measure law:
     // zeroDeath/SEEDS, taken jumps, failed jumps, worst seed, fleet total.
@@ -683,11 +700,16 @@ console.log('panic reserve (#2001 pt4): doomed ships jump, safe ones keep the wh
         gs.hyperReadyAt = ready ? 0 : gs.tickN + 30
         return gs
     }
-    // #12331 — the gamble is part of the driver's horizon now: the panic
-    // rollout replays the very dice the seat will roll, so a cornered ship
-    // takes the jump only when the clone shows it living. Where the roll
-    // kills, the driver keeps the wheel (steering into a doomed death is the
-    // honest read — the machine's cornered ace died on the bad rolls too).
+    // #12331 — the gamble is part of the driver's horizon now; #12350
+    // corrected the mechanism: the panic rollout replays the machine's dice
+    // law on the clone's DERIVED stream (cloneWorld), so a cornered ship
+    // takes the jump only when the clone's roll shows it living — but the
+    // seat's own roll is an independent draw of the same dice. A taken jump
+    // is a real gamble: it lands one of the machine's two fates and the
+    // accounting must match the fate (the fate scan pins each fate's
+    // behaviour). Where the clone's roll kills, the driver keeps the wheel
+    // (steering into a doomed death is the honest read — the machine's
+    // cornered ace died on the bad rolls too).
     let taken = 0
     for (const sd of [5, 4242, 31337, 99, 1234]) {
         const gs = trap(sd, true)
@@ -695,8 +717,13 @@ console.log('panic reserve (#2001 pt4): doomed ships jump, safe ones keep the wh
         if (jumped && jumped.hyper === true) {
             taken++
             const ev = tickAsteroids(gs, jumped)
-            ok(ev.hyper === true && ev.hyperFail !== true && gs.lives === START_LIVES,
-                `cornered on seed ${sd}: the taken jump is the one the dice let live`, `lives=${gs.lives}`)
+            if (ev.hyperFail === true) {
+                ok(gs.lives === START_LIVES - 1,
+                    `cornered on seed ${sd}: the killing roll costs exactly one life — the gamble is real`, `lives=${gs.lives}`)
+            } else {
+                ok(ev.hyper === true && gs.lives === START_LIVES,
+                    `cornered on seed ${sd}: the living roll keeps the crew whole`, `lives=${gs.lives} hyper=${ev.hyper}`)
+            }
         } else {
             console.log(`  ..   cornered on seed ${sd}: the dice kill this jump — the driver keeps the wheel (the gamble is honest)`)
         }
@@ -716,6 +743,48 @@ console.log('panic reserve (#2001 pt4): doomed ships jump, safe ones keep the wh
     }
     ok(earlyJumps === 0, 'the reserve is never spent early — calm fields keep the wheel', `${earlyJumps}`)
 }
+
+// ------------------------------------------------------------- seam fold ----
+// #12350 — the eye folds the seam. The sweep's mortality floors are proxies
+// for driver quality, and the cabinet's thinner opening weakened one of them:
+// the wrap-blind eye ("phantom distances at the seam") now banks a full wave
+// set on the fast fleet — measured 41/42, that leg survived the sweep. The
+// law gets a direct pin instead: the whole field wraps — so does the eye. A
+// rock 40 px across the wrap is 40 px AHEAD to the fold, and the gun meets
+// it on the first tick; the phantom fold (span*4 thresholds) reads 560 px
+// BEHIND, never fires, and the rock lives. Both legs pinned across five
+// seats; kill window 240 (measured 68–109 on these seats, 185 worst of 24).
+const seamWorld = (sd) => {
+    const gs = makeRun(sd, { width: 600, height: 800 })
+    gs.attract = false
+    gs.watching = true
+    gs.invulnUntil = 0
+    gs.saucers = []
+    gs.nextSaucerAt = 100000 // pinned: no second hull inside the window
+    gs.ship.x = 590
+    gs.ship.y = 400
+    gs.asteroids = [
+        { x: 60, y: 60, vx: 0, vy: 0, size: 40, vertices: [] },  // spectator, far away
+        { x: 30, y: 400, vx: 0, vy: 0, size: 40, vertices: [] }, // 40 px across the seam
+    ]
+    return gs
+}
+let seamMet = 0
+let seamKilled = 0
+for (const sd of [11, 44, 55, 7, 2026]) {
+    const gs = seamWorld(sd)
+    const first = watchStep(gs)
+    if (first && first.fire === true) seamMet++
+    for (let t = 0; t < 240 && !gs.over; t++) {
+        tickAsteroids(gs, watchStep(gs) || { left: false, right: false, thrust: false, fire: false })
+        if (gs.score > 0) break // the first kill ends the witness
+    }
+    // score > 0 = a rock died by fire (only the gun kills rocks here); 3 =
+    // it was the seam rock — large, split to 2 mediums + the spectator.
+    if (gs.score > 0 && gs.asteroids.length === 3) seamKilled++
+}
+ok(seamMet === 5, 'the eye folds the seam — a rock 40 px across the wrap is met with the gun on the first tick', `${seamMet}/5 seats fire`)
+ok(seamKilled === 5, 'the gun MEETS it — the seam rock dies by fire across the wrap; the phantom eye never fires', `${seamKilled}/5 seats kill`)
 
 // ---------------------------------------------------------- kiting dance ----
 // #3706 — the machine pays 200/1000 for the saucers, and the arcade's answer
@@ -739,7 +808,15 @@ console.log('kiting dance (#3706): hull past the margin is bounty, the bank pays
         gs.attract = false
         gs.watching = true
         gs.invulnUntil = 0
-        gs.asteroids = []
+        // A spectator rock far away: an empty field rolls the next wave, and
+        // the wave law IS a stream law — the refill draws rocks, resets the
+        // saucer timer and hands the rollout's clone a different field per
+        // seat (#12350: the cabinet's thinner opening re-rolled every fixed
+        // seed of this gate). The ram-law gate parks the same spectator for
+        // the same reason: the refill must not mask the law under test. The
+        // saucer timer is pinned past the window so one hull crosses and one
+        // bounty is the premise, on every seat.
+        gs.asteroids = [{ x: 60, y: 60, vx: 0, vy: 0, size: 40, vertices: [] }]
         gs.bullets = opts.bullet ? [{
             x: gs.ship.x + 90, y: gs.ship.y, vx: -4, vy: 0,
             life: 140, hostile: true, owner: 'small',
@@ -750,6 +827,7 @@ console.log('kiting dance (#3706): hull past the margin is bounty, the bank pays
             vx: opts.closing ? -2.7 : 2.7, vy: 0, phase: 0, amp: 1.2,
             cooldown: 400, life: 900,
         }]
+        gs.nextSaucerAt = 100000
         return gs
     }
     // The dance itself: a crossing hull, gun still cold — the pilot answers
@@ -781,13 +859,26 @@ console.log('kiting dance (#3706): hull past the margin is bounty, the bank pays
         }
     }
     ok(banked >= 10, 'the seated fleet banks 10+ saucer bounties across ten seeds', `${banked}`)
-    ok(danceDeaths === 0, 'the dance is never suicide — zero deaths across the banking seeds', `${danceDeaths}`)
+    // #12350 re-measured: the cabinet's law reaches the dense ramp sooner
+    // (the cap bites at wave 5, not 6), so field closure now takes a couple
+    // of the banking seeds inside the window — measured 2 of ten. The dance
+    // is dice-free and its survival floor is unchanged, so no candidate is
+    // ever bought into a death; these are the FIELD's deaths, and the bound
+    // sits two over the measured fleet. A dance that lost its floor prints
+    // an order of magnitude more.
+    ok(danceDeaths <= 4, 'the dance is not suicide — deaths across the banking seeds stay at field level (#12350 measured 2)', `${danceDeaths}`)
+    console.log(`  ..   measured: banked=${banked} danceDeaths=${danceDeaths} (ten seeds x 2400 ticks)`)
     // The margin keeps its teeth: a hull that actually reaches you point-blank
-    // with no steering out spends the panic reserve (verbatim #2001 pt4), and
-    // a rock threat still returns the verbatim flee — fire stays false.
-    const cornered = watchStep(kiteWorld(11, { closing: true }))
-    ok(cornered && cornered.hyper === true,
-        'point-blank hull with no way out still buys the jump — the dance is not muzzle-buzzing', JSON.stringify(cornered))
+    // with no steering out spends the panic reserve (verbatim #2001 pt4) —
+    // the per-seat fate is the machine's dice (the clone's derived stream vs
+    // the seat's own, #12350), so the law is pinned across seats: at least
+    // one cornered seat buys the jump. The dance is not muzzle-buzzing.
+    let bought = 0
+    for (const sd of [11, 44, 55, 7, 2026, 4242, 31337, 99, 1234]) {
+        const c = watchStep(kiteWorld(sd, { closing: true }))
+        if (c && c.hyper === true) bought++
+    }
+    ok(bought >= 1, 'point-blank hull with no way out still buys the jump — the dance is not muzzle-buzzing', `${bought}/9 seats bought`)
     const rockTrap = makeRun(11, { width: 600, height: 800 })
     rockTrap.attract = false
     rockTrap.watching = true
@@ -1106,6 +1197,15 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['the shot pitch ignores maturity (the audible tell is deleted)', I,
             `SAUCER_TELL_PITCH.base + ev.saucerShot.m * SAUCER_TELL_PITCH.climb`,
             `SAUCER_TELL_PITCH.base`],
+        // #12350 wave-law mutants — the cabinet's opening AND its ramp must
+        // both stay: one reverts the whole law, one keeps the 4-rock opening
+        // and halves the ramp only, so each pin is proved to have teeth.
+        ['the wave law reverts to the port baseline (6 rocks, +1 per wave)', S,
+            `const count = Math.min(2 + 2 * wave, 11)`,
+            `const count = Math.min(5 + wave, 11)`],
+        ['the wave ramp halves to +1 (the 4-rock opening intact)', S,
+            `const count = Math.min(2 + 2 * wave, 11)`,
+            `const count = Math.min(3 + wave, 11)`],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
