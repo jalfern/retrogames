@@ -117,11 +117,14 @@ export const defaultRider = 'local'
 // never drift. DATA ONLY: the stance math never reads it — applyRider,
 // stanceRead and stanceTell stay byte-identical, and a rig without the paint
 // rides its atlas colors.
-// The hues are the persona's voice in color: the Bomber wears safety orange
-// over black, the Flowrider teal, the Keeper deep green — each kit distinct at
-// chase distance, none borrowed from any other game's characters (docs/ART.md).
+// The hues are the persona's voice in color: the Local wears indigo denim — the
+// city is your board — the Bomber safety orange over black, the Flowrider teal,
+// the Keeper deep green: each kit distinct at chase distance, none borrowed from
+// any other game's characters (docs/ART.md). THE LOCAL is the baseline, so its
+// kit is grounded, not loud — but denim reads as a CHOSEN kit at play scale,
+// never the flat grey an unpainted rider would wear (#12293's park half).
 export const RIDER_LOOK = {
-    local: { shirt: 0x8a8f98, sleeve: 0x565b64, pants: 0x3e424b, skin: 0xe8b48c },
+    local: { shirt: 0x4f76b0, sleeve: 0x36517c, pants: 0x2f4166, skin: 0xe8b48c },
     bomber: { shirt: 0xff7a29, sleeve: 0x23262e, pants: 0x2b2e36, skin: 0xd99a6c },
     flow: { shirt: 0x29c8b4, sleeve: 0x0f6e63, pants: 0x14343c, skin: 0xe8b48c },
     grinder: { shirt: 0x7ba23f, sleeve: 0x3f5a1e, pants: 0x33402a, skin: 0xc98d5f },
