@@ -532,9 +532,18 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     // (#3672 law) — and this pin holds the declined state: every scout-round
     // bullet has shipped (#9437 compass + the six #9520 closures), so the
     // list is EMPTY and nothing phantom remains to kick.
+    // AMENDED 2026-12-29 (slot a, #12384): scout round #2 re-opened the
+    // section with two genuinely open bullets (the landscape header overlap
+    // and the GOAL-label clip) — the `=== 0` invariant is stale. The pin
+    // keeps its original law (a shipped bullet never phantom-kicks: the
+    // round-2 score-arc bullet, `Closed by #12384`, is declined) and pins
+    // the new honest state: exactly the two open bullets remain, and none
+    // of them is the shipped score arc.
     const gaps = parseGaps(read('src/games/MarbleMadness/README.md'))
-    ok(gaps.length === 0,
-        '#9705: parseGaps(MarbleMadness README) === 0 — a shipped bullet whose closure text matches no CLOSED-by law must not phantom-kick the never-dry stage')
+    ok(gaps.length === 2
+        && gaps.every((g) => /Landscape chrome overlap|goal-distance label/i.test(g))
+        && !gaps.some((g) => /HIGH SCORE|score arc/i.test(g)),
+        '#9705: parseGaps(MarbleMadness README) — shipped bullets decline (the round-2 score arc, Closed by #12384) and only the two honest open bullets of scout round #2 remain (amended from === 0, #12384)')
 }
 {
     // #9718: the phantom that re-kicked CENTIPEDE gap 0 every tick. The
