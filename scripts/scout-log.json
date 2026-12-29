@@ -247,9 +247,9 @@
     "note": "scout (#12340): played as a player — attract, desktop run, landscape phone run, loop apex and boss via the contract. Ring/roll/boss/sky read clean; three new player-visible gaps: no music bed at all (top gap, built same session), kills have no visual feedback (foe vanishes, ART.md rule 5 juice unmet), rider leaves the ribbon at committed strafe. Recorded in the game README scout-round-2 section."
   },
   "CometDriftHD": {
-    "last": "2026-12-27T15:55:00Z",
-    "found": 0,
-    "note": "scout round 28 (SCOUT #11937, slot b): played as a player — desktop 1280x720 real keys (attract dwell, key start, skip-countdown hatch, an on-course drift leg at speed: charge 16->38 then the boost pays with the gold spark + tan dust trail reading behind the kart, the WATCH seat riding the certified win P7->P1 to the end table + restart round-trip, the ? pause pager), phone 390x844 trusted CDP touch (tap-to-start, stick throttle v 0->8.45, DRIFT face), zero pageerrors on every leg. Found 0: five candidates chased and ruled out on player-leg evidence — weak player sparks were a probe artifact (kart off course on sand at v 1.29, driftT 0; #9925/#9952 stay settled); pale plateau strokes are rayAt-named run-off wall crests (plateau rides wallTop-0.25, the #530/#502 berm law); the early defend tell is the #11630 steady band behind the round-27 GO-flash gate; shadow-side slabs are the #9144/#8624 settled family with zero frames this round; the phone stick-until-touch is the shared VirtualControls shell pad (D-pad up is the gas). Disproof record in the README Honest-gaps; picker rotates.",
+    "last": "2026-12-29T05:18:42Z",
+    "found": 1,
+    "note": "scout round 29 (SCOUT #12337, slot a): played as a player — desktop 1280x720 real keys (attract dwell, course cycle, COMET CUP x3 to the standings break in 96 s, key start, drift charge leg at speed, WATCH seat, ? pause pager) and phone 390x844 trusted CDP touch (tap-to-start, stick throttle v 0->8.52, steer, A-chip coast drift, WATCH pill to the end table at portrait scale), zero pageerrors on every leg. Found 1: the STALLED lesson band blinked at 84-164 km/h on course — the sim armed stuckHintT=240 on the off-road stall (#8751) and only the sand rescue (#11164) or the 240-tick decay cleared it, so an escaped kart kept getting BACKS OFF; fixed in CometDrift/sim.js (the escape clears the clock like the rescue; a throttle lift or spin off-road keeps it) with the escape block in cometdrifthdcheck.mjs (RED pre-fix: clock 225 after an on-road escape, 0 post-fix). Ruled out on player-leg evidence: the translucent minimap (shipped 0.62-alpha panel, dots legible), the WATCH-seat edge-ride (seat tracked its rival clean across the corner capture and both mode legs watch runs), the phone stick-until-touch (shared VirtualControls shell pad, round-28 item 5 stays settled). Disproof record in the README Honest-gaps.",
     "issues": [
       "#10747",
       "#10895",
@@ -261,7 +261,8 @@
       "#11630",
       "#11654",
       "#11903",
-      "#11937"
+      "#11937",
+      "#12337"
     ]
   },
   "ArmorOptional": {

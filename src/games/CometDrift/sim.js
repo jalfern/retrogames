@@ -752,6 +752,13 @@ function drive(g, k, inp) {
         } else if (stallOut) {
             k.stuckT = 0
             k.rescueT = 0
+            // #12337 scout round 29: the escape clears the band like the
+            // rescue does. The lesson is advice for a stuck kart; one back
+            // on the road above the crawl band no longer needs "BACKS OFF"
+            // (a leg caught it blinking at 164 km/h on course). A throttle
+            // lift or a spin off-road keeps the band: still stuck, still the
+            // right advice.
+            if (k.isPlayer && (!k.offroad || k.v > CFG.stuckVOut)) g.stuckHintT = 0
         }
     }
     if (k.bumpCd > 0) k.bumpCd--
