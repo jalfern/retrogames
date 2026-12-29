@@ -12,7 +12,7 @@
 
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { makeAsteroid, spawnWave, scoreForSize, livesForScore, START_LIVES, makeRun, tickAsteroids, watchStep, stateHash, SAUCER_SCORE, SAUCER_ROCK_BONUS, SAUCER_RADIUS, SAUCER_BULLET_SPEED, SAUCER_AIM, saucerAimWidth, saucerTell, SAUCER_TELL_PITCH, SHIP_SIZE, SHIP_HULL, RESPAWN_DELAY, INVULN_TICKS, HYPER_COOLDOWN, HYPER_FAIL_AT, HYPER_EDGE, HYPER_SAFE, HYPER_BLINK, HULL_DANCE_TTC } from '../src/games/Asteroids/sim.js'
+import { makeAsteroid, spawnWave, scoreForSize, livesForScore, START_LIVES, makeRun, tickAsteroids, watchStep, stateHash, SAUCER_SCORE, SAUCER_ROCK_BONUS, SAUCER_RADIUS, SAUCER_BULLET_SPEED, SAUCER_AIM, SAUCER_SCORE_GATE, saucerSmallChance, saucerAimWidth, saucerTell, SAUCER_TELL_PITCH, SHIP_SIZE, SHIP_HULL, RESPAWN_DELAY, INVULN_TICKS, HYPER_COOLDOWN, HYPER_FAIL_AT, HYPER_EDGE, HYPER_SAFE, HYPER_BLINK, HULL_DANCE_TTC } from '../src/games/Asteroids/sim.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -348,9 +348,9 @@ console.log('flying saucers (#2001): tables, fire discipline, bonus law')
         ok(saw > 0 && hostile === 0, 'attract mode shows saucers but never fires or dies', `saw=${saw} hostile=${hostile}`)
     }
 
-    // #3553 — the LEARNING CURVE. A fresh small saucer sprays (the large
-    // UFO's old width); the same saucer after its learn horizon flies the
-    // shipped ±0.15 floor, and in between the error eases monotonically.
+    // #3553 — the LEARNING CURVE (below the #12372 score gate). A fresh small
+    // saucer sprays (the rookie width); the same saucer after its learn horizon
+    // flies the shipped ±0.15 floor, and in between the error eases monotonically.
     {
         const gs = makeRun(1234, { width: 600, height: 800 })
         gs.attract = false
@@ -370,7 +370,7 @@ console.log('flying saucers (#2001): tables, fire discipline, bonus law')
             }
         }
         ok(shots >= 4 && worst > 0.15 + 1e-9, 'a rookie small UFO sprays wider than the old ±0.15 (6 shots, worst)', `shots=${shots} worst=${worst}`)
-        ok(worst <= SAUCER_AIM.start / 2 + 1e-9, 'the rookie spray stays inside the large-UFO ±0.55', `${worst}`)
+        ok(worst <= SAUCER_AIM.start / 2 + 1e-9, 'the rookie spray stays inside the ±0.55 rookie width', `${worst}`)
     }
 
     // Mature = the shipped law verbatim: after AIM.learn ticks the same
@@ -397,44 +397,60 @@ console.log('flying saucers (#2001): tables, fire discipline, bonus law')
     }
 
     // The ease is monotone and reaches the floor — the exported law itself
-    // (no dice, pure age): width(start)=start, width(learn)=floor, never a
-    // step up in between; the large UFO never eases.
+    // (no dice, pure age, below the gate): width(start)=start, width(learn)=
+    // floor, never a step up in between.
     {
-        let prev = saucerAimWidth({ big: false, life: 900 })
+        let prev = saucerAimWidth({ big: false, life: 900 }, 0)
         ok(prev === SAUCER_AIM.start, 'a brand-new small UFO carries the full rookie width', `${prev}`)
         let mono = true
         for (let life = 899; life >= 900 - SAUCER_AIM.learn; life--) {
-            const w = saucerAimWidth({ big: false, life })
+            const w = saucerAimWidth({ big: false, life }, 0)
             if (w > prev + 1e-12) mono = false
             prev = w
         }
         ok(mono, 'the spread only ever tightens — the ease is monotone')
-        ok(saucerAimWidth({ big: false, life: 900 - SAUCER_AIM.learn }) === SAUCER_AIM.floor, 'the ease lands exactly on the shipped ±0.15 floor')
-        ok(saucerAimWidth({ big: false, life: 0 }) === SAUCER_AIM.floor, 'the floor holds for the rest of its life')
-        ok(saucerAimWidth({ big: true, life: 900 }) === SAUCER_AIM.big && saucerAimWidth({ big: true, life: 1 }) === SAUCER_AIM.big,
-            'the large UFO sprays the same at any age — no curve on the big one')
+        ok(saucerAimWidth({ big: false, life: 900 - SAUCER_AIM.learn }, 0) === SAUCER_AIM.floor, 'the ease lands exactly on the shipped ±0.15 floor')
+        ok(saucerAimWidth({ big: false, life: 0 }, 0) === SAUCER_AIM.floor, 'the floor holds for the rest of its life')
+        // #12372 — the SCORE gate. Past it the small saucer is born at the
+        // accurate floor (no learn-up — the machine's endgame law); one point
+        // under it the rookie ease still applies. And the small saucer's share
+        // of arrivals climbs 25% → 50% → 75% with the score, off one die.
+        ok(saucerAimWidth({ big: false, life: 900 }, SAUCER_SCORE_GATE) === SAUCER_AIM.accurate,
+            'past 35,000 a brand-new small UFO is born at the accurate floor', `${saucerAimWidth({ big: false, life: 900 }, SAUCER_SCORE_GATE)}`)
+        ok(saucerAimWidth({ big: false, life: 900 }, SAUCER_SCORE_GATE - 1) === SAUCER_AIM.start,
+            'one point under the gate it is still a rookie')
+        ok(saucerSmallChance(0) === 0.25 && saucerSmallChance(9999) === 0.25 &&
+            saucerSmallChance(10000) === 0.5 && saucerSmallChance(34999) === 0.5 &&
+            saucerSmallChance(35000) === 0.75,
+            'the small saucer’s share of alarms climbs 25% → 50% → 75% with the score')
+        ok(/const big = rnd\(gs\) >= saucerSmallChance\(gs\.score\)/.test(SIM),
+            'the arrival size draws one die off the score curve (stream-honest)')
     }
 
     // #3568 — the TELL. The ease above must be SEEABLE and HEARABLE: maturity
     // warms 0 (rookie, sprays wide) → 1 (shots land on the ±0.15 floor), the
     // large saucer never matures, and every shot event carries its maturity so
     // the shell's pitch and the hull's glow can only ever follow the curve.
+    // #12372: past the score gate the sniper reads hot from frame one.
     {
-        ok(saucerTell({ big: false, life: 900 }) === 0, 'a brand-new small UFO reads rookie (tell 0)')
-        ok(saucerTell({ big: false, life: 900 - SAUCER_AIM.learn }) === 1 && saucerTell({ big: false, life: 0 }) === 1,
+        ok(saucerTell({ big: false, life: 900 }, 0) === 0, 'a brand-new small UFO reads rookie (tell 0)')
+        ok(saucerTell({ big: false, life: 900 - SAUCER_AIM.learn }, 0) === 1 && saucerTell({ big: false, life: 0 }, 0) === 1,
             'after the learn horizon the tell reads veteran (1)')
-        let prevT = saucerTell({ big: false, life: 900 }), monoT = true
+        let prevT = saucerTell({ big: false, life: 900 }, 0), monoT = true
         for (let life = 899; life >= 0; life--) {
-            const t = saucerTell({ big: false, life })
+            const t = saucerTell({ big: false, life }, 0)
             if (t < prevT - 1e-12 || t > 1 + 1e-12) monoT = false
             prevT = t
         }
         ok(monoT, 'the tell only ever warms, and never past veteran')
-        ok(saucerTell({ big: true, life: 900 }) === 0 && saucerTell({ big: true, life: 1 }) === 0,
+        ok(saucerTell({ big: true, life: 900 }, 0) === 0 && saucerTell({ big: true, life: 1 }, 0) === 0,
             'the large saucer never matures — no tell on the big one')
-        const shotM = (life0) => {
+        ok(saucerTell({ big: false, life: 900 }, SAUCER_SCORE_GATE) === 1 && saucerTell({ big: false, life: 0 }, SAUCER_SCORE_GATE) === 1,
+            'past the gate the sniper reads veteran at any age (#12372)')
+        const shotM = (life0, score = 0) => {
             const g = makeRun(1234, { width: 600, height: 800 })
             g.attract = false
+            g.score = score
             g.saucers.push({ big: false, x: 300, y: 200, vx: 2.7, vy: 0, phase: 0, amp: 1.2, cooldown: 1, life: life0 })
             for (let i = 0; i < 50; i++) {
                 g.saucers[0].x = 300; g.saucers[0].y = 200
@@ -446,12 +462,68 @@ console.log('flying saucers (#2001): tables, fire discipline, bonus law')
         const mRookie = shotM(900), mVet = shotM(900 - SAUCER_AIM.learn)
         ok(mRookie !== null && mRookie < 0.02, 'a rookie shot event carries tell≈0', `${mRookie}`)
         ok(mVet === 1, 'a veteran shot event carries tell=1 — the pitch maxes as the aim bottoms out', `${mVet}`)
+        ok(shotM(900, 40000) === 1, 'a gated sniper’s first shot event carries tell=1 — the sfx maxes from the first alarm', `${shotM(900, 40000)}`)
         ok(SAUCER_TELL_PITCH.base === 300 && SAUCER_TELL_PITCH.base + SAUCER_TELL_PITCH.climb === 560,
             'the shot ladder spans 300→560 Hz (the rookie note up to the veteran’s)')
         ok(/ev\.saucerShot\) audioController\.playTone\(SAUCER_TELL_PITCH\.base \+ ev\.saucerShot\.m \* SAUCER_TELL_PITCH\.climb/.test(srcIndex),
             'the shell pitches the shot sfx by the event’s maturity')
-        ok(/const m = saucerTell\(s\)/.test(srcIndex) && /pass === 1 \? m \* 0\.55 : m \* 0\.45/.test(srcIndex),
+        ok(/const m = saucerTell\(s, gs\.score\)/.test(srcIndex) && /pass === 1 \? m \* 0\.55 : m \* 0\.45/.test(srcIndex),
             'the shell overplots the hull by maturity (the veteran glows hotter, the rookie never dims)')
+    }
+
+    // #12372 — the large saucer fires RANDOMLY (the machine's law): 24 shots
+    // from a pinned hull, the mean resultant of (shot − true bearing) collapses
+    // to ~0 for a random spray — an aimed gun would sit at ~1. The large saucer
+    // is the nuisance and the score target, never the aimed killer.
+    {
+        const gs = makeRun(2024, { width: 600, height: 800 })
+        gs.attract = false
+        gs.invulnUntil = 1e9
+        gs.saucers.push({ big: true, x: 300, y: 200, vx: 0, vy: 0, phase: 0, amp: 0, cooldown: 1, life: 900 })
+        let sx = 0, sy = 0, shots = 0
+        for (let i = 0; i < 3200 && shots < 24; i++) {
+            gs.saucers[0].x = 300; gs.saucers[0].y = 200; gs.saucers[0].life = 900
+            const ev = tickAsteroids(gs, null)
+            if (ev.saucerShot) {
+                const b = gs.bullets.filter(bb => bb.hostile).at(-1)
+                if (!b) continue
+                const trueBear = Math.atan2(gs.ship.y - b.y, gs.ship.x - b.x)
+                let d = Math.atan2(b.vy, b.vx) - trueBear
+                while (d > Math.PI) d -= Math.PI * 2
+                while (d < -Math.PI) d += Math.PI * 2
+                sx += Math.cos(d); sy += Math.sin(d)
+                shots++
+            }
+        }
+        const resultant = Math.sqrt(sx * sx + sy * sy) / shots
+        ok(shots >= 20 && resultant < 0.5, 'the large saucer fires randomly — its shots do not cluster on the ship', `shots=${shots} resultant=${resultant.toFixed(3)}`)
+    }
+
+    // #12372 — past the gate the small saucer is born accurate: a fresh alarm
+    // at 40,000 lands inside ±accurate/2 from its very first shot (bearing
+    // measured off the bullet's own muzzle, so the pin offset cannot flatter).
+    {
+        const gs = makeRun(1234, { width: 600, height: 800 })
+        gs.attract = false
+        gs.invulnUntil = 1e9
+        gs.score = 40000
+        gs.saucers.push({ big: false, x: 300, y: 200, vx: 2.7, vy: 0, phase: 0, amp: 1.2, cooldown: 1, life: 900 })
+        let worst = 0, shots = 0
+        for (let i = 0; i < 400 && shots < 4; i++) {
+            gs.saucers[0].x = 300; gs.saucers[0].y = 200
+            const ev = tickAsteroids(gs, null)
+            if (ev.saucerShot) {
+                const b = gs.bullets.filter(bb => bb.hostile).at(-1)
+                if (!b) continue
+                const trueBear = Math.atan2(gs.ship.y - b.y, gs.ship.x - b.x)
+                let d = Math.atan2(b.vy, b.vx) - trueBear
+                while (d > Math.PI) d -= Math.PI * 2
+                while (d < -Math.PI) d += Math.PI * 2
+                worst = Math.max(worst, Math.abs(d))
+                shots++
+            }
+        }
+        ok(shots >= 4 && worst <= SAUCER_AIM.accurate / 2 + 1e-9, 'past 35,000 a fresh small UFO is accurate from frame one', `shots=${shots} worst=${worst}`)
     }
 
     // Bonus law: a saucer bullet splitting a large rock pays 5000 (small UFO)
@@ -1159,8 +1231,8 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         best = { left: false, right: false, thrust: false, fire: false, hyper: true }
     }`],
         ['#3553 learning deleted — small UFO locks back to the ±0.15 floor', S,
-            `ang += (rnd(gs) - 0.5) * saucerAimWidth(s) // #3553: small UFO eases wide→dead-on with age`,
-            `ang += (rnd(gs) - 0.5) * (s.big ? SAUCER_AIM.big : SAUCER_AIM.floor)`],
+            `ang += (rnd(gs) - 0.5) * saucerAimWidth(s, gs.score) // #3553: eases wide→dead-on with age; #12372: born accurate past the score gate`,
+            `ang += (rnd(gs) - 0.5) * SAUCER_AIM.floor`],
         ['#3553 ease never reaches the floor', S,
             `const k = age >= SAUCER_AIM.learn ? 0 : 1 - age / SAUCER_AIM.learn`,
             `const k = 1 - age / (SAUCER_AIM.learn * 2)`],
@@ -1179,21 +1251,38 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
             `const label = auto ? 'FLYING' : 'STUCK'`],
         // #3568 tell mutants — the curve must stay visible and audible.
         ['the tell never warms (the curve goes invisible again)', S,
-            `export function saucerTell(s) {
+            `export function saucerTell(s, score) {
     if (s.big) return 0
-    return (SAUCER_AIM.start - saucerAimWidth(s)) / (SAUCER_AIM.start - SAUCER_AIM.floor)
+    if (score >= SAUCER_SCORE_GATE) return 1
+    return Math.min(1, (SAUCER_LIFE - s.life) / SAUCER_AIM.learn)
 }`,
-            `export function saucerTell(s) {
+            `export function saucerTell(s, score) {
     return 0
 }`],
         ['the tell lies (every saucer arrives veteran)', S,
-            `export function saucerTell(s) {
+            `export function saucerTell(s, score) {
     if (s.big) return 0
-    return (SAUCER_AIM.start - saucerAimWidth(s)) / (SAUCER_AIM.start - SAUCER_AIM.floor)
+    if (score >= SAUCER_SCORE_GATE) return 1
+    return Math.min(1, (SAUCER_LIFE - s.life) / SAUCER_AIM.learn)
 }`,
-            `export function saucerTell(s) {
+            `export function saucerTell(s, score) {
     return 1
 }`],
+        // #12372 score-gated threat-curve mutants — all legs must stay: the
+        // accuracy gate, the sniper's frame-one tell, the large saucer's random
+        // fire, and the score curve on the arrival size.
+        ['#12372 the score gate deleted — the small saucer never turns accurate', S,
+            `if (score >= SAUCER_SCORE_GATE) return SAUCER_AIM.accurate`,
+            `if (score >= SAUCER_SCORE_GATE * 2) return SAUCER_AIM.accurate`],
+        ['#12372 the sniper’s tell goes cold (the frame-one heat deleted)', S,
+            `if (score >= SAUCER_SCORE_GATE) return 1`,
+            `if (score >= SAUCER_SCORE_GATE) return 0`],
+        ['#12372 the large saucer keeps its aim (random fire deleted)', S,
+            `ang = rnd(gs) * Math.PI * 2 // #12372: the large saucer fires RANDOMLY — the machine's law, never aimed`,
+            `ang = Math.atan2(gs.ship.y - s.y, gs.ship.x - s.x)`],
+        ['#12372 the size mix goes flat again (the score curve deleted)', S,
+            `const big = rnd(gs) >= saucerSmallChance(gs.score) // #12372: the small saucer's share of alarms grows with the score`,
+            `const big = rnd(gs) < 0.5`],
         ['the shot pitch ignores maturity (the audible tell is deleted)', I,
             `SAUCER_TELL_PITCH.base + ev.saucerShot.m * SAUCER_TELL_PITCH.climb`,
             `SAUCER_TELL_PITCH.base`],

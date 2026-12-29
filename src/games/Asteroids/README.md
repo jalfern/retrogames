@@ -150,9 +150,11 @@ bounty docked again, old
 The 1979 machine's signature threat. Alarms arrive every 8–14 s while rocks
 are on the field (first after ~18 s), entering from a random edge and wrapping.
 The **large saucer** (r 22, speed 2.0) drifts with erratic course changes and
-**sprays** — its shots carry ±0.55 rad of error. The **small saucer**
-(r 12, speed 2.7) flies the arcade's sine weave and fires nearly dead-on
-(±0.15 rad) — once it has learned (#3553 below: rookies spray, veterans pin).
+**fires randomly** (#12372 below — never aimed at the ship; it is a nuisance
+and a score target, never the aimed killer). The **small saucer**
+(r 12, speed 2.7) flies the arcade's sine weave and shoots at the ship —
+rookies spray, veterans pin (#3553 below), and past 35,000 it is born
+accurate (#12372 below).
 Saucer bullets fly at 4 (outrunnable), kill the ship on hit,
 hull contact kills — and the respawn grace covers all three death paths.
 
@@ -168,31 +170,54 @@ every alarm); the stateHash covers saucers, and the WATCH driver treats hulls
 and hostile fire as threats and discounts a saucer's range by 120 px when
 choosing what to hunt — the 1000-point kill is worth closing on.
 
-## #3553 — the small saucer learning curve
+## #3553 — the small saucer learning curve (below the gate)
 
 On the machine the small saucer's aim was not a constant: it started loose and
 tightened the longer that saucer survived, so leaving one alive was the
-mistake. `SAUCER_AIM` (`sim.js`) now models it: the small UFO's shot error is
-full width **1.1 rad** (the large UFO's spray, ±0.55) at spawn and eases
+mistake. `SAUCER_AIM` (`sim.js`) models it **below the #12372 score gate**:
+the small UFO's shot error is full width **1.1 rad** at spawn and eases
 **monotonically** to the shipped ±0.15 floor over `learn = 600` ticks (10 s of
-its 15 s life); after the horizon it stays at the floor, i.e. exactly the
-pre-#3553 shooter. The age rides the saucer's own `life` countdown, so:
+its 15 s life); after the horizon it stays at the floor. The age rides the
+saucer's own `life` countdown, so:
 
 - **no new field and no extra dice** — the shot line still makes its single
   `rnd()` call per shot; the draw is just scaled by the eased width, and the
   dice stream stays aligned with every pre-#3553 seed at spawn/arrival;
-- the large UFO never eases (`saucerAimWidth` short-circuits it);
-- mature small-saucer shots are the verbatim ±0.15 law — the old pin, moved
-  one notch later in a saucer's life, never weakened.
+- past the gate the ease is replaced whole-cloth by the accurate floor
+  (#12372 below) — no learn-up for the endgame sniper;
+- the large saucer never aims at all (#12372): it fires at a random bearing.
 
-Gated in `asteroidscheck`: eight gates — rookie spray observed >±0.15 across
-six shots on the pinned seed, bounded by ±0.55; mature (age ≥ learn) lands
-within ±0.15 across four shots (the old dead-on law, now the *floor*);
-brand-new width = start; monotone tighten across the whole ease; floor reached
-exactly at `learn`; floor holds to `life → 0`; large UFO constant at both life
-ends. Plus two mutants: **learning deleted** (locked to the floor — kills the
-rookie gate) and **ease never reaches the floor** (halved rate — kills the
-mature pin).
+Gated in `asteroidscheck`: the rookie spray observed >±0.15 across six shots
+on the pinned seed, the width law exactly at `learn`, the monotone span, the
+floor holding to `life → 0`. Two mutants: **learning deleted** (locked to the
+floor — kills the rookie gate) and **ease never reaches the floor** (halved
+rate — kills the mature pin).
+
+## #12372 — the score-gated threat curve
+
+The cabinet gated the threat by **score**, not by saucer age alone (#3553's
+curve is per-saucer age; the machine's was the score):
+
+- **the large saucer fires randomly** — `ang = rnd * 2π`, never at the ship.
+  It is a nuisance and a 200-point target, never the aimed killer.
+- **the small saucer's share of arrivals grows with the score**:
+  `saucerSmallChance` = 25% below 10,000, 50% to 34,999, 75% at ≥35,000. One
+  die at the spawn line draws the size off the curve (stream-honest).
+- **past 35,000 the small saucer is born accurate**: `saucerAimWidth` returns
+  the ±0.05 `accurate` floor from its first shot — the aimed killer was the
+  late-game threat, not the opening minute's.
+- **the tell keeps #3568 coherent**: the gated sniper reads tell 1 from frame
+  one (the hull glows hot and the shot sfx starts at the top of the ladder),
+  so the player *hears* the endgame law arrive.
+
+Gated in `asteroidscheck`: the gate boundary (born accurate at 35,000, rookie
+one point under), the 25 → 50 → 75% tiers, the spawn die's source shape, a
+24-shot mean resultant < 0.5 for the large saucer's random fire (an aimed gun
+sits at ~1), a fresh alarm at 40,000 landing inside ±accurate/2 from its very
+first shot, and the tell gates (the sniper reads veteran at any age; its first
+shot event carries m=1). Four mutants guard the curve: **gate deleted** (never
+accurate), **sniper's tell goes cold**, **large saucer keeps its aim**, and
+**size mix goes flat** (the old 50/50 coin flip returns).
 
 #3553's never-dry note: the pick was ASTEROIDS (weakestStage score 4, oldest
 of the score-4 tie at registry #3); line 0 of the honest-gaps list ("no
@@ -315,13 +340,12 @@ npm run lint:asteroids
   with **4** large rocks and added **+2** per wave, also capped at 11 (the
   field allowed up to 27 rocks on screen, splits included). Restored — the
   opening is 4, the ramp +2, the cap 11; see "#12350 — the wave law" below.
-- **OPEN (#12331 scout):** saucer arrivals are a 50/50 coin flip at every
-  score, and the large saucer aims its spray at the ship. The machine gated the
-  threat curve by progress: the large saucer shot RANDOMLY, small saucers grew
-  more frequent as the game progressed, and past 35,000 points the small one
-  turned accurate — the aimed killer was the late-game threat, not the opening
-  minute's. (#3553's learning curve is per-saucer AGE; the machine's was the
-  SCORE.)
+- **SHIPPED (#12372):** the machine's score-gated threat curve is restored —
+  the large saucer fires RANDOMLY at every score (never aimed), the small
+  saucer's share of arrivals grows 25% → 50% → 75% with the score (one die
+  off `saucerSmallChance`), and past 35,000 the small saucer is born accurate
+  (±0.05) with its tell hot from frame one. #3553's per-age ease survives
+  verbatim below the gate. See "#12372 — the score-gated threat curve" above.
 - **OPEN (#12331 scout):** saucers pass through rocks untouched. On the machine
   a saucer destroyed by colliding with an asteroid was a real event — the
   shared field could clear an alarm for free, and a crowded field was cover.

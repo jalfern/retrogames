@@ -494,7 +494,7 @@ const AsteroidsGame = () => {
                 // aim tightens the hull is re-struck in place (overplot — how the
                 // real vector beam got brighter), so the veteran glows hotter.
                 // The frame never dims below the shipped look.
-                const m = saucerTell(s)
+                const m = saucerTell(s, gs.score)
                 ctx.save()
                 ctx.strokeStyle = INK
                 ctx.lineWidth = 1.5 // #8632 — etched line, not tube (burn doctrine)
@@ -714,7 +714,7 @@ const AsteroidsGame = () => {
                 probe: () => ({
                     tick: gs.tickN, score: gs.score, wave: gs.wave, lives: gs.lives,
                     rocks: gs.asteroids.length, saucers: gs.saucers.length,
-                    saucerTells: gs.saucers.map(s => ({ big: s.big, m: +saucerTell(s).toFixed(3) })), // #3568 — QA reads the maturity tell off the frame
+                    saucerTells: gs.saucers.map(s => ({ big: s.big, m: +saucerTell(s, gs.score).toFixed(3) })), // #3568 — QA reads the maturity tell off the frame
                     shipX: Math.round(gs.ship.x), shipY: Math.round(gs.ship.y),
                     alive: gs.respawnAt < 0,
                     attract: gs.attract, over: gs.over,
