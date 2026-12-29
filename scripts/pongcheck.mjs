@@ -834,6 +834,26 @@ console.log('trail (the phosphor comet)')
     }
 }
 
+// ------------------------------------------------ the resize law (#12378) ----
+console.log('resize (the table re-stages with the window)')
+{
+    const idx = readFileSync('src/games/Pong/index.jsx', 'utf8')
+    // Pre-fix the resize kept ball/paddles in OLD-table coordinates: a shrink
+    // under a right-bound ball scored on the next tick (measured: x=282 of a
+    // 516-wide table, narrowed to 276 -> the point moved before the ball did;
+    // pongdrive leg 11 rides the real window). The re-stage must be
+    // proportional — relative position is the match's own — and the comet
+    // (old-coordinate points) must drop.
+    ok(/state\.ball\.x \*= fx/.test(idx) && /state\.ball\.y \*= fy/.test(idx),
+        'the resize re-stages the ball proportionally (never old-table coordinates)')
+    ok(/state\.left\.y = Math\.max\(0, Math\.min\(height - PADDLE_HEIGHT, state\.left\.y \* fy\)\)/.test(idx)
+        && /state\.right\.y = Math\.max\(0, Math\.min\(height - PADDLE_HEIGHT, state\.right\.y \* fy\)\)/.test(idx),
+        'the resize clamps both paddles into the new table')
+    ok(/const oldW = state\.width/.test(idx) && /const oldH = state\.height/.test(idx)
+        && /const fx = width \/ oldW/.test(idx) && /const fy = height \/ oldH/.test(idx),
+        'the re-stage scales by the table\u2019s own ratio (fx, fy)')
+}
+
 // ------------------------------------------------------------------ mutants ----
 if (process.argv.includes('--mutant')) {
     console.log('mutants (each MUST die)')

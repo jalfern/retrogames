@@ -181,8 +181,28 @@ const PongGame = () => {
                 canvas.style.width = `${width}px`
                 canvas.style.height = `${height}px`
                 ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+                // #12378 — the table re-stages with the window. Before, a
+                // resize left the ball and paddles in OLD-table coordinates,
+                // so a shrink could score a point on a ball that never crossed
+                // the old edge (measured on the live table: ball at x=282 of a
+                // 516-wide table, window narrowed to 276 -> the score moved
+                // before the ball moved; the ball could also strand outside the
+                // new floor). Re-place proportionally — relative position is
+                // the match's own, the sim law is untouched — clamp the paddles
+                // and drop the comet (its points live in old coordinates).
+                const oldW = state.width
+                const oldH = state.height
                 state.width = width
                 state.height = height
+                if (oldW > 0 && oldH > 0 && (width !== oldW || height !== oldH)) {
+                    const fx = width / oldW
+                    const fy = height / oldH
+                    state.ball.x *= fx
+                    state.ball.y *= fy
+                    state.left.y = Math.max(0, Math.min(height - PADDLE_HEIGHT, state.left.y * fy))
+                    state.right.y = Math.max(0, Math.min(height - PADDLE_HEIGHT, state.right.y * fy))
+                    ballTrail = []
+                }
 
                 // Only reset ball if it's off screen or initialized at 0,0
                 if (state.ball.x === 0 && state.ball.y === 0) {
@@ -752,6 +772,10 @@ const PongGame = () => {
                     leftY: Math.round(state.left.y),
                     rightY: Math.round(state.right.y),
                     dl: Math.round(Math.abs(state.left.y + PADDLE_HEIGHT / 2 - (state.ball.y + 4))),
+                    // #12378 — the horizontal speed is the fast phase's own tell
+                    // (the comet leg catches |dx| > 30 from the probe, not from
+                    // two polls straddling a teleport).
+                    dx: Math.round(state.ball.dx),
                     diff: DIFFS[diff],
                     range: String(RANGES[rangeIdx]), // #3565 — the attract pick in force
                     // #3529 — the touch-quit leg needs the UI screen without
