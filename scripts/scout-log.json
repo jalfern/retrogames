@@ -466,11 +466,12 @@
     ]
   },
   "IronKeep": {
-    "last": "2026-12-29T19:32:01Z",
-    "found": 4,
-    "note": "scout (SCOUT IRONKEEP round 2, #12456, slot c): played as a player — attract dwell (diorama lives, 5/10 sleepers moved in 4s), a real-keys Hall I run (grunt killed 6 bolts+100, the (3,13) seam pocket opened on a bump, gold key taken, gold gate turned on the key, exit → HALL CLEARED → Hall II), Halls II/III on staged warps (Warden gate-smash live, quiet iron-key route), a staged death (life spent, hall re-entered at full hp — the YOU DIED card is game-over only), both phone legs on CDP touch (tap-to-start clean at 20/20, stick travel+turn, A fire, look-drag, shell PAUSE); zero pageerrors on every leg. Held against Wolfenstein 3D (id, 1992) + docs/ART.md: found 4 — (1) TOP, built same session: no automap (Wolf's map is the signature of a key-gated maze; here explored walls/locked-door colours/key dots/exit/arrow are all absent); (2) the phone pad B face reads the letter B not its verb RUN (#11970 verb-law family); (3) the floating stick zone is invisible at rest on the near-black board (#11129/#11301/#12436 family); (4) enemies wake in silence (no alert cry on LOS or pain-propagated wake; Wolf's guards shout). Ruled out by play: death card (game-over only, arcade life law), clear/win cards (round-1 re-seen), point-blank 16x24 sprites (Known gap), attract silence (autoplay law), locked-gate refusal (re-seen).",
+    "last": "2026-12-29T23:25:00Z",
+    "found": 3,
+    "note": "scout (SCOUT IRONKEEP round 3, #12483, slot e): fresh-eyes player round — desktop 1280x720 real keys (attract dwell with diorama motion, courtyard grunt fight, (3,13) seam bump-open + pocket bolts, automap mid-run, armoury errand cut short by grunt fire, staged warps Halls II/III + Warden gate-smash, staged death + life re-entry, pause), phone 390x844 + 844x390 CDP touch (tap-to-start clean at 20/20 bolts, stick walk+turn, A fire, MAP/RUN/FIRE faces, look-drag); zero pageerrors on every leg. Held against Wolfenstein 3D (id, 1992) + docs/ART.md: found 3 — (1) TOP, built same session: phone-landscape shell letterboxed the stage into a 197x150 stamp (the 15rem chrome reserve is the portrait pad stack; measured landscape band ~10.5rem) — reserve drops to the band under a 540px-tall landscape shell + shell-header dodge, 292x218 at 844x390, fpscheck pins both halves; (2) open: phone automap close hint reads M / TAB on a device with neither; (3) open: desktop automap panel is a ~40%-width centred inset where Wolf's map owns the frame. Also closed the two round-2 phantom bullets (automap, wake cries — shipped #12458 same session) in README notation so the never-dry kick stops misrouting them. Ruled out by play: locked-gate refusal message + sfx, seam pocket, wake cries, death card, stick well at rest, tap-to-start not eating the tap.",
     "issues": [
-      "#12456"
+      "#12456",
+      "#12483"
     ]
   },
   "Polarity": {

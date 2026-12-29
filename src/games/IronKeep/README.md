@@ -194,13 +194,23 @@ sealed hall saw its Warden woken by phantom gunfire three rooms away.)
 
 `VirtualControls` is `position: fixed` across the bottom of the viewport, so a
 full-height canvas gets its status bar eaten by the thumb pad. IronKeep sizes its
-frame with CSS `min()` instead of `max-w` + `aspect`:
+frame with CSS `min()` instead of `max-w` + `aspect`, in a scoped `<style>`
+block (class `.ik-stage`) so a media query can retune the reserve:
 
-```jsx
-style={{ width: 'min(880px, 94vw, calc((var(--shell-h) - 15rem) * 4 / 3))', aspectRatio: '4 / 3' }}
+```css
+.ik-stage { width: min(880px, 94vw, calc((var(--shell-h) - 15rem) * 4 / 3)); }
+@media (max-height: 540px) and (orientation: landscape) {
+    .ik-stage { width: min(880px, 94vw, calc((var(--shell-h) - 10.5rem) * 4 / 3)); }
+    .ik-shell { padding-top: 3.5rem; }
+}
 ```
 
-which is the only way to keep a fixed aspect ratio *and* reserve room for the pad.
+which is the only way to keep a fixed aspect ratio *and* reserve room for the
+pad. The 15rem reserve is the portrait pad stack; a short landscape shell's pad
+band measures ~10.5rem, so the media query drops the reserve to the band and
+dodges the shell header there (#12483 round 3 — before it, phone landscape
+letterboxed the keep into a 197x150 stamp). `fpscheck` pins both halves at
+844x390.
 `VirtualControls` also grew an optional `visible` prop (default `true`, so no other
 game changes) so the pad withdraws on the title and death screens — and `fpscheck`
 asserts it, the same rule `mariocheck` enforces for Mario.
@@ -339,16 +349,16 @@ health — the YOU DIED card is the game-over card, by design), and both phone
 legs on CDP touch. Zero pageerrors on every leg. Four player-visible gaps,
 none of them round-1 bullets or Known gaps:
 
-- **TOP — no automap, BUILT same session.** Wolf3D's map is the signature of
-  playing a key-gated maze: explored walls, doors coloured by lock, the keys
-  as dots, the exit marked, your arrow in the middle. This keep is exactly
-  that maze — three halls, gold and iron locks, secret pockets — and there is
-  no way to recall where you have been; players backtrack corridors on memory
-  alone. Shipped: `M` or `Tab` opens a top-down map of the tiles you have
-  actually seen (a LOS-disc reveal per sim step, so open doorways light the
-  room beyond), walls in iron, floors in black, locked doors in their lock's
-  colour, taken-or-not keys and the exit as marks, your arrow spinning with
-  you. The phone pad carries a MAP face beside RUN.
+- ~~**TOP — no automap.** Wolf3D's map is the signature of playing a key-gated
+  maze: explored walls, doors coloured by lock, the keys as dots, the exit
+  marked, your arrow in the middle. This keep is exactly that maze — three
+  halls, gold and iron locks, secret pockets — and there is no way to recall
+  where you have been; players backtrack corridors on memory alone.~~ CLOSED by
+  #12458, BUILT the same session it was filed: `M` or `Tab` opens a top-down map
+  of the tiles you have actually seen (a LOS-disc reveal per sim step, so open
+  doorways light the room beyond), walls in iron, floors in black, locked doors
+  in their lock's colour, taken-or-not keys and the exit as marks, your arrow
+  spinning with you. The phone pad carries a MAP face beside RUN.
 - **The phone pad's B face reads the letter B, not its verb.** The registry
   face dispatches `ShiftLeft` — run, per the controls line "Shift / B: Run" —
   but the face is engraved `B`, the #11970/#11974 verb-law family (Frogger's
@@ -358,12 +368,12 @@ none of them round-1 bullets or Known gaps:
   lands on it — the #11129/#11301/#12436 family (SSX/GrindCity/LunarLander/
   Frogger precedent). Shipped: `stickWell` floors the float zone with the
   house radial so the steering surface is findable before the first touch.
-- **Enemies wake in silence.** A guard that sees you round a corner, or one
+- ~~**Enemies wake in silence.** A guard that sees you round a corner, or one
   woken by a comrade's pain, charges with no audio telegraph at all — Wolf's
   guards shout their alert. The only wake sound in the keep was the Warden's
-  say-line. Shipped: an idle→active wake cries an alert scaled by distance
-  from the player (the boss keeps his own line), so an ambush from off-screen
-  announces itself.
+  say-line.~~ CLOSED by #12458, BUILT the same session it was filed: an
+  idle→active wake cries an alert scaled by distance from the player (the boss
+  keeps his own line), so an ambush from off-screen announces itself.
 
 Ruled out by play: the death card (game-over only — a spent life re-enters the
 hall at full health, the arcade life law), the clear card's bonus tally and
@@ -371,6 +381,39 @@ the win card (round-1 verified, re-seen here), the point-blank 16×24 grunt
 (Known gap, deliberate), attract silence (the AudioContext cannot unlock
 before the first input, which is also the start input), locked-gate refusal
 without the key (re-seen: the gate holds and the message stays).
+
+## Honest gaps — scout round 3 (2026-12-29, slot e, #12483)
+
+Fresh-eyes player round on desktop (1280x720, real keys) and phone (390x844 +
+844x390, CDP touch): attract dwell, a courtyard grunt fight, the (3,13) seam
+bump-opened, the automap mid-run, the armoury errand cut short by grunt fire
+(the keep is lethal, as designed), staged warps to Halls II/III and the
+Warden's gate-smash, a staged death, tap-to-start at full bolts, stick walk/
+turn, the MAP/RUN/FIRE faces, look-drag. Zero pageerrors on every leg. Three
+player-visible findings:
+
+- ~~**TOP — the phone-landscape shell letterboxed the keep into a stamp.** At
+  844x390 the 15rem chrome reserve (tuned for the portrait pad stack) left the
+  stage a 197x150 CSS-px stamp: status bar unreadable, dead margin either
+  side, the shell title sitting on its frame.~~ CLOSED by #12483, BUILT the
+  same session it was found: the stage reserve drops to the measured landscape
+  pad band (~10.5rem) under a 540px-tall landscape shell and dodges the shell
+  header there — 292x218 at 844x390, portrait and desktop unchanged.
+  `fpscheck` pins both halves.
+- **The phone automap's close hint is keyboard-only.** The map header reads
+  "M / TAB: CLOSE" on a touch device that has no M and no Tab; the MAP face on
+  the pad is the only verb that closes it, and the hint never names it. Open:
+  the hint should read the pad's verb on coarse pointers.
+- **The automap panel is a small centred inset on desktop.** Wolf3D's map owns
+  the frame; this one draws at ~40% of the width with the playfield dimmed
+  behind. Readable, but a player recalling a three-hall maze wants the whole
+  frame. Open: grow the map panel toward the frame on wide viewports.
+
+Ruled out by play: locked-gate refusal ("THE GOLD KEY IS LACKING" + the locked
+sfx, re-seen at the gatehouse gold door), the seam pocket's bolts, the wake
+cries (six in the courtyard fight, the boss's line in Hall III), the death
+card and life re-entry, the stick well at rest on the iron board, tap-to-start
+not eating the tap (20/20 bolts after start).
 
 ## Known gaps / next steps
 
