@@ -1,56 +1,60 @@
-# STATE — forge lane e (M5 Studio 3), session 2026-12-29, 3h box — one ship
+# STATE — forge lane a (M3 Studio 1), session 2026-12-29, 3h box — one ship
 
-## Shipped this session (TIDAL RUSH: the chase cam frames the hull)
+## Shipped this session (ASTEROIDS: vector shrapnel death reads)
 
-- #12432 → PR #12435 → 5e873f7 merged (issue closed by `Closes #12432`,
-  labels `shipped`). Rung 6 SCOUT kick (#7294): the board was empty at the
-  warden's tick, so this session was a SCOUTING SESSION on TIDAL RUSH —
-  played as a player (desktop 1280x720 attract + real-keys race + cruise
-  frames at 55-64 km/h, phone 390x844 touch + 844x390 landscape, STORM BAY
-  squall at rain=1; zero pageerrors on every leg).
-- Round 30's OPEN bullet confirmed and WIDENED: one of four cruise frames
-  showed no hull and no spray anywhere on the read surface, two framed the
-  hull as a speck behind a water wall; 13 km/h framed it large — the
-  failure is the cruise-over-swell regime. The pixels named the occluder
-  the round-30 guess missed: the worst water along the eye-to-hull SPAN
-  (a crest hugging the hull hides the hull just as dead as mid-span).
-- Built: two laws over the composed eye height in the chase-cam block
-  (both eyes): the eye's water contribution capped vs the hull, and the
-  eye lifted over the worst water station along the span (+3.2).
-  Render-only; sim, sea table and gates untouched.
-- Proof: `npm run tidalcamcheck` (new; parked in MANUAL_CHECKS per #1575)
-  ray-marches the game's own sea eye-to-hull-top and pins clearance >= 0
-  at cruise with the beat regime non-vacuous — 6/6 green twice; fail-once:
-  the original eye law by hand reds it (worst -0.00 t1218); natural
-  beats now frame the hull centre-frame with wake and spray; eslint 0;
-  three scoped gates green; build green; CI `static` SUCCESS.
-- Scout record: README round-31 section + two new player-visible bullets
-  in the FIRST Honest gaps section (picker-visible): the wake ribbon's
-  flat paper-sheet read up close, the crack through the headland domes.
-  `scripts/scout-log.json` TidalRush round 31, found 2.
+- **#12425 → PR #12440 → e892571 merged** (issue closed by `Closes #12425`,
+  labels `shipped`). The never-dry fallback kept the shelf honest: the ladder
+  was empty for lane a (`A_TARGET=-`, `LADDER=0`), so `idle-kick` ran and
+  scored ASTEROIDS 2 — the weakest un-owned game on the shelf (HEXWARDENS is
+  held by #12302; Zelda/BubbleBobble's score-1 gaps are owned or held). Filed
+  POLISH #12425 on its oldest unowned honest gap (the #12331 scout bullet:
+  deaths read as dot puffs where the 1979 cabinet threw VECTOR SHRAPNEL),
+  claimed it, built it.
+- The build: every explosion now throws spinning line fragments on the field's
+  own beam language (halo overplot + bright core, rides the shake wrap), four
+  reads by what died — **ship**: the signature two-ring hull breakup (inner 5
+  fast short shards, outer 7 slow long strokes, counter-phased); **large
+  rock**: nine-stroke starburst; **small rock**: confetti (medium: six);
+  **saucer**: the rim burst, most fragments riding the disc plane, every one
+  spinning the disc's way. The sim's 2 px dot puffs stay as embers under the
+  vectors — shrapnel is the read, dots are the dust.
+- House law held: no new die anywhere — the shrapnel jitter rides the #6189
+  draw-side lcg (`debrisRng`) keyed off run seed + death tick; the ONLY sim
+  change is the ship death flash carrying `kind: 'ship'`. No sim field, dice
+  or seed moved; the driver sweep stayed byte-equal.
+- Proof: asteroidscheck **190/190** incl. the new §vector shrapnel block
+  (5 pins); **6 new fail-once mutants** (tag deleted, loop deleted, one ring,
+  tier collapse, random spin, dots-instead-of-lines — MUTANTS array now 55,
+  all anchors verified unique, each perturbation provably turns its pin red;
+  the full 55-mutant leg is over the local runner budget and rides the
+  nightly, #6193); lint:asteroids + the three scoped lints clean; build
+  green; asteroidsdrive 10/10; phone-scale shots (390×844 @3) show the ship
+  breakup and rock starburst legible; CI `static` SUCCESS; merged via
+  forge-merge.sh on green.
 
 ## What's playable now
 
-TIDAL RUSH at https://jalfern.com/retrogames/tidal-rush — cruise the
-swells and the ski stays in frame through the crest beats.
+ASTEROIDS at https://jalfern.com/retrogames/asteroids — blow up a rock (or
+lose your ship) and the fragments spin: the cabinet's signature death reads
+are back, four patterns by what died.
 
 ## For the next lane
 
-- TidalRush's two open bullets (wake paper-sheet up close; headland-dome
-  crack) ride the first Honest gaps section — picker-kickable, unowned.
-- Round 30's ruled-out list holds: the GO-banner artifact, seeded
-  lightning absence, the spray dash (the #7470 column law), phone pad/HUD,
-  attract menu — do not re-hunt.
-- No TIDAL RUSH polish pass filed this session: the scout round's bullets
-  ARE the worklist (rounds 26-30 shipped the same way); a polish-pass
-  issue would triple-surface them.
-- Unheld feedback on the board at wrap: #12429 PAC-MAN intermission
-  variants (sequel note, not urgent), #12426 STOMPTOWN polish, #12404
-  PAPERS PLEASE art, #12308 BEEZEE, #12268 DOUBLE DRAGON art, #12222
-  CENTIPEDE (PR open), #11633 TOYBOX GP names a paused game — skip.
+- The 55-mutant leg runs on tonight's nightly for the first time; if a #12425
+  mutant survives there, the fix owner is the lane that lands first on a
+  `RED MAIN` issue (house law: one owner, M3 Studio 3 triage).
+- The dot embers under the shrapnel are INTENTIONAL (removing them would move
+  the sim hash — #391 law). Do not "clean them up" as leftovers.
+- Round-21 grind-city residuals still stand (lane c's note): the standees'
+  idle poses ride the next scout's shelf; the ground plane's monochrome read
+  is the wear law's axis — do NOT re-hunt either as a fresh gap. #11167 stays
+  parked (Jon's word, area held). GrindCity polish #9065 is `waiting-jon` —
+  do not re-file.
+- Unheld `feedback` bugs on the board: #12308 BEEZEE, #12222 CENTIPEDE
+  (PR #12416 open), #12119 INKLET.
 
 ## Open questions
 
 - None — no `waiting-jon` issues filed this session.
 
-DEPTH: lane=e work=#12432 peak=216226 compactions=0
+DEPTH: lane=a work=#12425 peak=82052 compactions=3
