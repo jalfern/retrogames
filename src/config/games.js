@@ -1332,6 +1332,18 @@ export const GAMES = [
         component: MarbleMadnessGame,
         label: 'MARBLE MADNESS',
         theme: 'dark',
+        // #12402 (scout round #2 gap 0): the game owns the top band. The
+        // canvas's own 20px HUD row (race · time · score — #1758 item 3,
+        // ART.md rule 6) paints there at every width, and on padBand phones
+        // the #9520 fill law height-fills the stage (landscape 844×390:
+        // canvas y 18..372) straight up under the JALFERN.COM mark the
+        // Layout pins to the top band (#885/#11499) — measured 34px of
+        // text-over-text on the HUD band and the sky. The #9537 law is the
+        // answer for a game that owns its band: the watermark has no home
+        // there and fades (#7040), and the corner chrome ghosts (#4715)
+        // instead of sitting over the HUD corners. Desktop keeps the
+        // bottom-center footer — padBand false, the law does not fire.
+        topHud: true,
         description: 'Atari\'s 1984 trackball classic, rebuilt honest: an isometric checkered course and a marble with real inertia — arrows are FORCE, not velocity, so everything you do drifts. Six races (Practice, Beginner, Intermediate, Aerial, Silly with its reversed gravity, Ultimate) against a countdown whose LEFTOVER time carries into the next race and banks as score by race weight. Wipe out: roll off an edge, fall a hard drop, get caught by the black steelie\'s knock, the acid slinkies, the marble munchers\' jaws, the swinging hammers, or the wave floor that hurls you — and you lose a life and restart the race. A green slinky is a free bounce if you can steer onto it. 50 seconds left at the end banks a 5,000 bonus; 50k buys a 1UP.',
         controls: ['Arrows: push the marble (inertia — anticipate)', 'On phones: the floating stick IS the trackball — anchor it anywhere on the left half, push soft for a tap, hard for a shove', 'Reach the gold ring before the clock dies — leftover time carries and scores', 'Falls and hazards cost a life, not the run — the clock is the real enemy', '? pauses', WATCH_HELP + ' — the autopilot that ran all six races steers the marble'],
     },
