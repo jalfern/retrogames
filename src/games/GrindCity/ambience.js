@@ -154,6 +154,12 @@ export const WALKERS = [
     // laws as the rounds above: bounds ±48, seated on parkHeight, doubling back.
     { path: [[-10, -7.5], [-40, -7.5]], speed: 1.3, hue: 2 },
     { path: [[-22, -5], [-22, -27]], speed: 1.15, hue: 4 },
+    // #12274 (scout round 20, lane c) — the round above walks the band's EDGE;
+    // this one walks through the band the line actually rides: the drop-in
+    // run-out corridor (park.js's own box, x -0.8..14.9 / z -24.4..-12.5), so
+    // the pedestrian the rider passes is on the skated ground, not on the rim.
+    // East-west across the corridor's mouth, doubling back on the same laws.
+    { path: [[-14, -18], [18, -18]], speed: 1.25, hue: 5 },
 ]
 
 const segLen = (p) => Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1])
@@ -200,6 +206,16 @@ export const CARS = [
     { lane: -1, speed: 10.5, phase: 90, hue: 3 },
     { lane: -1, speed: 13, phase: 210, hue: 4 },
     { lane: -1, speed: 9, phase: 330, hue: 5 },
+    // #12274 (scout round 20, lane c) — the sixth sheet's bar is traffic IN the
+    // sightline, and six cars on a 464 m clock leave the plaza's view band empty
+    // at most capture moments (measured: crossings of the -z band at 5.4, 18.7,
+    // 19.6, 25.1, 28, 49.6 s — 13 s and 21 s holes where the line looks). This
+    // phase puts a car on the -z shopfront band — the band the run-out corridor
+    // looks straight down — at the run's opening: s(t) = (t*10 + 248) mod 464
+    // crosses ringPt(348) ≈ (0.6, -58) at t=10, the window a scout capture of
+    // the opening line lands in (measured: the empty band at t=10.05 is the
+    // frame that motivated this slice).
+    { lane: 1, speed: 10, phase: 248, hue: 2 },
 ]
 
 /** Pose of car j at world time t: position on the ring road (lane offsets the
