@@ -37,6 +37,19 @@ export const PALETTES = [
     },
 ]
 
+// --- the ribbon's law (#12363) ------------------------------------------------
+// THE RIBBON is the surface DART rides on, so it spans the whole strafe field
+// and then some: the rider is drawn in SCREEN space (RIDER_PX per world unit
+// over the frame centre) while the ribbon is projected in world space with the
+// camera following CAM_X_FOLLOW of the strafe — at a committed strafe the two
+// diverge, and a ribbon only as wide as X_LIMIT would leave the bike over the
+// void beside the track. bigloopcheck re-derives the half-width the law needs
+// from the sim's own constants and pins that the drawn ribbon carries the
+// rider at every (x, y) of the field.
+export const RIBBON_HW = 14.5    // ribbon half-width, world units
+export const CAM_X_FOLLOW = 0.6  // lateral camera follow (camOf + haze parallax)
+export const RIDER_PX = { x: 5.2, y: 4.5, base: 36 } // DART's screen-space mapping
+
 // --- projection ------------------------------------------------------------
 
 function proj(wx, wy, depth, cam) {
@@ -46,7 +59,7 @@ function proj(wx, wy, depth, cam) {
 
 function camOf(st) {
     const pathY = st.loopT >= 0 ? (1 - Math.cos(st.loopT * Math.PI * 2)) * 9 : 0
-    return { x: st.x * 0.6, y: pathY + CAM_HEIGHT + (st.y - 3) * 0.3 }
+    return { x: st.x * CAM_X_FOLLOW, y: pathY + CAM_HEIGHT + (st.y - 3) * 0.3 }
 }
 
 // --- sky, sun, ground ------------------------------------------------------
@@ -89,7 +102,7 @@ export function drawSky(ctx, pal, st, t) {
     ctx.globalAlpha = 1
 }
 
-function cam0x(st) { return st.x * 0.6 }
+function cam0x(st) { return st.x * CAM_X_FOLLOW }
 
 function drawGround(ctx, pal, st, cam) {
     // ground body below the horizon
@@ -106,7 +119,7 @@ function drawGround(ctx, pal, st, cam) {
     // THE RIBBON — the rail itself: a track suspended over the void, ties
     // rushing at the camera. No floor grid: this game rides a line, not a
     // plane (#7548 rule 3 — the grid belonged to the shared synthwave look).
-    const HW = 2.4 // ribbon half-width, world units
+    const HW = RIBBON_HW // ribbon half-width, world units — the field, and then some (#12363)
     const dNear = 2.2, dFar = 240
     const nL = proj(-HW, 0, dNear, cam), fL = proj(-HW, 0, dFar, cam)
     const fR = proj(HW, 0, dFar, cam), nR = proj(HW, 0, dNear, cam)
@@ -119,14 +132,16 @@ function drawGround(ctx, pal, st, cam) {
     ctx.fillStyle = rg
     ctx.fill()
     ctx.globalAlpha = 1
-    // ties rushing past — the rush made visible, one every 6 units of rail
-    const tieGap = 6
+    // ties rushing past — the rush made visible, one every 4 units of rail
+    // (the bed is the whole strafe field wide now, #12363: sparse 6-unit
+    // rungs read as bars on a highway, not a causeway)
+    const tieGap = 4
     const scroll = st.d % tieGap
     ctx.strokeStyle = pal.accent
-    for (let k = 0; k < 42; k++) {
+    for (let k = 0; k < 63; k++) {
         const depth = k * tieGap - scroll + 1.5
         if (depth < dNear) continue
-        const a = proj(-HW * 0.92, 0, depth, cam), b = proj(HW * 0.92, 0, depth, cam)
+        const a = proj(-HW * 0.97, 0, depth, cam), b = proj(HW * 0.97, 0, depth, cam)
         if (a.y > H + 4) continue
         ctx.globalAlpha = Math.max(0.1, 0.85 - depth / 240)
         ctx.lineWidth = Math.min(12, Math.max(1, 0.38 * FOCAL / depth))
@@ -800,8 +815,8 @@ function drawRider(ctx, st, t, bank) {
     // the invuln after it — so the hit reads as one frame and the i-frames
     // read as the classic blink. The death tumble never blinks.
     if (!dead && !flashing && st.invuln > 0 && Math.floor(t / 4) % 2) return
-    const rx = W / 2 + st.x * 5.2
-    const ry = H - 36 - (st.y - 3) * 4.5
+    const rx = W / 2 + st.x * RIDER_PX.x
+    const ry = H - RIDER_PX.base - (st.y - 3) * RIDER_PX.y
 
     // THE POSE SET (#7564): discrete frames keyed to the sim's real states,
     // stepped not slid — the PRINCE bar (#7548 rule 2). This game has no

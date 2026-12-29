@@ -17,10 +17,11 @@ import {
     bossHead, bossSegment, bossPath, ZONES, STEER,
     VIEW_W, VIEW_H, X_LIMIT, Y_MIN, Y_MAX, FLY_SPEED, FIRE_EVERY, MAX_BULLETS, INVULN_TICKS,
     SPREAD_TICKS, SPREAD_VX, CONTINUES, CONT_WINDOW, HORIZON_Y, BURST_TICKS, BURST_SHAKE_DECAY,
+    CAM_HEIGHT,
 } from '../src/games/BigLoop/sim.js'
 import { plan } from '../src/games/BigLoop/planner.js'
 import { MESSAGES, PRESS } from '../src/games/BigLoop/attract.js'
-import { RING_SHAPES, drawSky, PALETTES, drawKillBursts, killShake } from '../src/games/BigLoop/art.js'
+import { RING_SHAPES, drawSky, PALETTES, drawKillBursts, killShake, RIBBON_HW, CAM_X_FOLLOW, RIDER_PX } from '../src/games/BigLoop/art.js'
 import * as SFX from '../src/games/BigLoop/sounds.js'
 import { bedFor, BEDS } from '../src/games/BigLoop/music.js'
 import { MUSIC } from '../src/utils/AudioController.js'
@@ -814,6 +815,41 @@ r.check('enemy fire is committed straight lines — no velocity ever changes', s
         `y=1 is ${at(1)}, y=${HORIZON_Y - 3} is ${at(HORIZON_Y - 3)}; want ${sky[0]} / ${sky[sky.length - 1]}`)
 }
 
+// ---- the ribbon carries the rider (#12363) ------------------------------------
+// DART is drawn in SCREEN space — RIDER_PX per world unit over the frame
+// centre — while the ribbon is projected in world space with the camera
+// following CAM_X_FOLLOW of the strafe. At a committed strafe the two diverge:
+// the ribbon's edge slides away from the rider's offset, and a ribbon only as
+// wide as the field would leave the bike over the void beside the track (the
+// scout's #12340 gap 3, reproduced at x=12: the track swung off one side of
+// the frame and DART flew the void). The law: the ribbon is drawn wider than
+// the field, so at EVERY (x, y) of the strafe field the rider's screen x sits
+// between the ribbon's projected edges at the rider's screen row. First
+// principles from the sim's own constants: a screen row's scale is
+// (ry - HORIZON_Y) / cam.y (FOCAL cancels), and in flight cam.y = CAM_HEIGHT
+// + (y - 3) * 0.3. The check never imports its own conclusion.
+{
+    const camY = (y) => CAM_HEIGHT + (y - 3) * 0.3
+    const riderRow = (y) => VIEW_H - RIDER_PX.base - (y - 3) * RIDER_PX.y
+    let worst = Infinity, worstAt = '', carries = true
+    for (let x = -X_LIMIT; x <= X_LIMIT + 1e-9; x += 0.5) {
+        for (let y = Y_MIN; y <= Y_MAX + 1e-9; y += 0.2) {
+            const s = (riderRow(y) - HORIZON_Y) / camY(y)
+            const rx = VIEW_W / 2 + x * RIDER_PX.x
+            const edgeR = VIEW_W / 2 + (RIBBON_HW - CAM_X_FOLLOW * x) * s
+            const edgeL = VIEW_W / 2 + (-RIBBON_HW - CAM_X_FOLLOW * x) * s
+            const margin = Math.min(rx - edgeL, edgeR - rx)
+            if (margin < worst) { worst = margin; worstAt = `x=${x.toFixed(1)} y=${y.toFixed(1)}` }
+            if (margin < 0) carries = false
+        }
+    }
+    r.check('the ribbon carries the rider at every (x, y) of the strafe field (#12363)',
+        carries && worst > 0,
+        `worst margin ${worst.toFixed(1)} px at ${worstAt}; half-width ${RIBBON_HW}, field ±${X_LIMIT}`)
+    r.check('the ribbon is wider than the strafe field — its edge lights sit beyond the x limit (#12363)',
+        RIBBON_HW > X_LIMIT, `${RIBBON_HW} vs X_LIMIT ${X_LIMIT}`)
+}
+
 // ---- the music law: which bed the moment deserves (#12340 gap 1) -------------
 // bedFor is pure (music.js) and the beds live in AudioController's MUSIC table
 // — both provable in plain Node, the same way audiocheck imports the controller.
@@ -900,6 +936,7 @@ if (process.argv.includes('--mutate')) {
         ['the boss bed never fires', 'src/games/BigLoop/music.js', "if (phase === 'boss') return BEDS.boss", "if (false) return BEDS.boss"],
         ['every ring sounds like RING ONE', 'src/games/BigLoop/music.js', "rings: ['loopRing1', 'loopRing2', 'loopRing3']", "rings: ['loopRing1', 'loopRing1', 'loopRing1']"],
         ['the fall is never silent', 'src/games/BigLoop/music.js', "if (phase === 'dead' || phase === 'gameover' || phase === 'won') return null", "if (false) return null"],
+        ['the ribbon narrows back under the field', 'src/games/BigLoop/art.js', 'export const RIBBON_HW = 14.5', 'export const RIBBON_HW = 2.4'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
