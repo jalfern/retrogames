@@ -3614,6 +3614,186 @@ const run = (gs, inputFn, ticks) => {
     }
 }
 
+// ---------------------------------------------------------------- 26. the water's own air — the air lob (#12335)
+// The flask's combo was not its own: ↓+B answered steel-first-then-flame, so
+// a keeper carrying both could not reach the water until the axe was spent.
+// The water's own air: a B-edge taken in a clean jump lobs the banked flask
+// on the water's law — one heart, one charge, one bottle, the same flight and
+// the same shatter-into-pillar — and the release needs no plant: the keeper
+// keeps their arc, unlocked. The ground chain is untouched (22c still proves
+// steel-first), and the autopilot's B-presses are all grounded-guarded, so
+// the pinned ledger cannot move. Literal numbers throughout.
+{
+    // the shared setup: the Vigil floor, the bonewright down, the sconce's
+    // candle lit but far above the flight lane — a keeper at x=60 facing east
+    const airSetup = () => {
+        const g = makeGame()
+        g.hearts = 3
+        g.hw = 2
+        g.axe = 3
+        g.glass = 0
+        g.player.x = 60; g.player.facing = 1
+        g.skeleton.hp = 0; g.skeleton.state = 'dead'; g.skeleton.deadT = 0
+        return g
+    }
+    // jump, fly eight ticks, take the B-edge in the air
+    const airLob = (g) => {
+        step(g, { b: true, right: true })                    // B on the ground is the jump
+        for (let i = 0; i < 8; i++) step(g, { b: false, right: true })
+        step(g, { b: true, right: true })                    // B in the flight — the water's own air
+    }
+
+    // 26a. the burial is gone — the axe banked beside the water, the air lob
+    // answers the WATER and leaves the steel alone: one heart, one charge,
+    // one bottle on the water's launch, the keeper's arc untouched
+    {
+        const g = airSetup()
+        airLob(g)
+        ok('the air lob answers the water with the steel banked — the burial is gone',
+            g.hearts === 2 && g.hw === 1 && g.stats.holy === 1 &&
+            g.axe === 3 && g.paxes.length === 0 &&
+            g.bottles.length === 1 &&
+            Math.abs(g.bottles[0].x - 78.7) < 0.01 && Math.abs(g.bottles[0].y - 140.9) < 0.01 &&
+            Math.abs(g.bottles[0].vy + 2.23) < 1e-9 && g.bottles[0].spin === 0.3 &&
+            g.player.state === 'air' && Math.abs(g.player.vx - 0.9) < 1e-9 &&
+            g.events.map((e) => e.t).join(',') === 'jump,hw',
+            `hearts ${g.hearts}, hw ${g.hw}, axe ${g.axe}, bottle ${JSON.stringify(g.bottles[0])}, ` +
+            `state ${g.player.state}, vx ${g.player.vx}`)
+    }
+
+    // 26b. the flight is the water's own — the ground takes it, the glass
+    // breaks into the pillar, same tick, in its own hall
+    {
+        const g = airSetup()
+        airLob(g)
+        let shatterSeen = false
+        for (let i = 1; g.bottles.length && i < 100; i++) {
+            step(g, {})
+            for (const e of g.events) if (e.t === 'shatter') shatterSeen = true
+            g.events.length = 0
+        }
+        ok('the air lob flies the water\'s law — the ground takes it, the pillar kindles',
+            g.bottles.length === 0 && shatterSeen && g.flames.length === 1 &&
+            g.flames[0].room === 0 && g.flames[0].t === 149 &&
+            Math.abs(g.flames[0].x - 195.7) < 0.01,
+            `flame ${JSON.stringify(g.flames[0])}`)
+    }
+
+    // 26c. no water, no lob — the air stays dead, as it was
+    {
+        const g = airSetup()
+        g.hw = 0
+        step(g, { b: true })
+        for (let i = 0; i < 8; i++) step(g, { b: false })
+        step(g, { b: true })
+        ok('no banked flask, no lob — the air stays dead',
+            g.bottles.length === 0 && g.hearts === 3 && g.hw === 0 && g.stats.holy === 0 &&
+            g.player.state === 'air',
+            `bottles ${g.bottles.length}, hearts ${g.hearts}, state ${g.player.state}`)
+    }
+
+    // 26d. no hearts, no lob — the quiver's law holds in the air
+    {
+        const g = airSetup()
+        g.hearts = 0
+        step(g, { b: true })
+        for (let i = 0; i < 8; i++) step(g, { b: false })
+        step(g, { b: true })
+        ok('no hearts, no lob — the air stays dead',
+            g.bottles.length === 0 && g.hearts === 0 && g.hw === 2 && g.player.state === 'air',
+            `bottles ${g.bottles.length}, hw ${g.hw}`)
+    }
+
+    // 26e. the exclusivity holds in the air — one flask in flight, one pillar
+    // burning: the busy air stays dead, as the ground's does
+    {
+        const g = airSetup()
+        g.bottles.push({ x: 100, y: 150, vx: 0, vy: 0, spin: 0 })
+        step(g, { b: true })
+        for (let i = 0; i < 8; i++) step(g, { b: false })
+        step(g, { b: true })
+        ok('a flask already in flight denies the lob — the exclusivity holds in the air',
+            g.bottles.length === 1 && g.hearts === 3 && g.hw === 2,
+            `bottles ${g.bottles.length}, hearts ${g.hearts}`)
+    }
+    {
+        const g = airSetup()
+        g.flames.push({ x: 100, t: 150, room: 0 })
+        step(g, { b: true })
+        for (let i = 0; i < 8; i++) step(g, { b: false })
+        step(g, { b: true })
+        ok('a pillar burning denies the lob — the exclusivity holds in the air',
+            g.bottles.length === 0 && g.hearts === 3 && g.hw === 2 && g.flames.length === 1,
+            `bottles ${g.bottles.length}, hearts ${g.hearts}, flames ${g.flames.length}`)
+    }
+
+    // 26f. the pose-locked air is dead — A in the flight is the charge, and
+    // the charge is the commitment: B inside the held charge answers nothing,
+    // as it never did
+    {
+        const g = airSetup()
+        step(g, { b: true })                       // the jump
+        step(g, { a: true })                       // A in the flight — the air charge
+        step(g, { a: true, b: true })              // B inside the held charge — dead
+        ok('the pose-locked air stays dead — the charge is the commitment',
+            g.player.state === 'charge' &&
+            g.bottles.length === 0 && g.hearts === 3 && g.hw === 2,
+            `state ${g.player.state}, bottles ${g.bottles.length}`)
+    }
+
+    // 26g. CONTINUE sweeps the flying flask like any steel — the banked water
+    // carries on, the floor is swept
+    {
+        const g = airSetup()
+        airLob(g)
+        g.phase = 'lost'; g.end = { reason: 'slain' }
+        const cont = continueRun(g)
+        ok('CONTINUE sweeps the flying flask — the banked water carries on',
+            cont === true && g.bottles.length === 0 && g.flames.length === 0 && g.hw === 1,
+            `continued ${cont}, bottles ${g.bottles.length}, hw ${g.hw}`)
+    }
+
+    // 26h. the hash sees the lob — the jump and the flight are both in the
+    // hash like every state's
+    {
+        const g = airSetup()
+        const before = stateHash(g)
+        step(g, { b: true })
+        for (let i = 0; i < 8; i++) step(g, { b: false })
+        const mid = stateHash(g)
+        step(g, { b: true })
+        ok('the air lob moves the state hash — the flight is seen',
+            mid !== before && stateHash(g) !== mid,
+            `hash ${before} -> ${mid} -> ${stateHash(g)}`)
+    }
+
+    // 26i. the autopilot never presses B in the air — the air lob is dead
+    // input to the proof and the demo alike, so the pinned ledger cannot move
+    {
+        const audit = (variant, cap) => {
+            const g = makeGame()
+            let airB = 0
+            let ticks = 0
+            while (!g.end && ticks < cap) {
+                const inp = plan(g, variant)
+                if (inp.b && !g.player.onGround) airB++
+                step(g, inp)
+                g.events.length = 0
+                ticks++
+            }
+            return { airB, ticks, won: g.phase === 'won' }
+        }
+        const proof = audit(undefined, 9000)
+        ok('the proof autopilot never presses B in the air — the ledger run is untouched',
+            proof.airB === 0 && proof.won,
+            `airB ${proof.airB}, ticks ${proof.ticks}, won ${proof.won}`)
+        const demo = audit(1, 9000)
+        ok('the attract demo never presses B in the air either',
+            demo.airB === 0,
+            `airB ${demo.airB}, ticks ${demo.ticks}`)
+    }
+}
+
 // ---------------------------------------------------------------- mutants: prove the checks can fail
 // NOTE: plant() refuses a dirty tree (#2047/#2049) — run --mutate only from a
 // committed state.
@@ -3790,6 +3970,21 @@ if (process.argv.includes('--mutate')) {
         ['the meat survives CONTINUE — the floor is never swept', 'src/games/WhipAndCandle/sim.js',
             '    gs.coins = []\n    gs.bell = null\n    gs.ringdrop = null\n    gs.meatdrop = null',
             '    gs.coins = []\n    gs.bell = null\n    gs.ringdrop = null'],
+        // the water's own air (#12335)
+        ['the air lob fires without a banked flask', 'src/games/WhipAndCandle/sim.js',
+            "p.state === 'air' && gs.hw > 0 && gs.hearts > 0",
+            "p.state === 'air' && gs.hearts > 0"],
+        ['the air lob answers a pose-locked keeper — the charge is no longer the commitment', 'src/games/WhipAndCandle/sim.js',
+            "p.state === 'air' && gs.hw > 0", 'gs.hw > 0'],
+        ["the air lob zeroes the keeper's arc — the plant follows it into the air", 'src/games/WhipAndCandle/sim.js',
+            'function throwHolyWaterAir(gs) {\n    gs.hearts--',
+            'function throwHolyWaterAir(gs) {\n    gs.player.vx = 0\n    gs.hearts--'],
+        ['the air lob locks the pose in flight', 'src/games/WhipAndCandle/sim.js',
+            'function throwHolyWaterAir(gs) {\n    gs.hearts--',
+            'function throwHolyWaterAir(gs) {\n    gs.player.state = \'throw\'\n    gs.hearts--'],
+        ['the busy air never denies — the exclusivity dies in the air', 'src/games/WhipAndCandle/sim.js',
+            'gs.bottles.length === 0 && gs.flames.length === 0) {\n            // the water\'s own air',
+            'gs.bottles.length === 0) {\n            // the water\'s own air'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

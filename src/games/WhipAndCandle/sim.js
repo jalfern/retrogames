@@ -275,6 +275,10 @@ export const PAXE_GRAV = 0.15
 // break, and the ground's own touch, shatters the glass into a pillar of
 // blessed fire: one point per foe per window, for FLAME_TICKS. One flask in
 // the air, one pillar burning — the keeper's steel answers to no clock.
+// And B taken in the flight is the water's OWN AIR (#12335): the same lob
+// from the air — the burial behind the steel is gone, a keeper carrying both
+// reaches the flame at any time. The release needs no plant (there is no
+// floor to plant on): the keeper keeps their arc, unlocked.
 export const HW_CHARGES = 2
 export const HW_VX = 2.6                   // faster than the axe's own lob
 export const HW_VY = -2.4                  // and flatter — a skip, not an arc
@@ -932,7 +936,8 @@ export function step(gs, input = {}) {
             if (input.up && gs.stop > 0 && gs.hearts > 0 && gs.stopT === 0) raiseStopwatch(gs)
             else if (input.down && gs.axe > 0 && gs.hearts > 0 && gs.paxes.length === 0) throwAxe(gs)
             // steel first, then flame: the axe's branch answers before the
-            // water's — and the water needs its own air (one flask, one pillar)
+            // water's — and the water needs its own air (one flask, one
+            // pillar): the B-edge taken in flight is the air lob (#12335)
             else if (input.down && gs.hw > 0 && gs.hearts > 0 && gs.bottles.length === 0 && gs.flames.length === 0) throwHolyWater(gs)
             else if (gs.glass > 0) {
                 gs.glass--
@@ -946,6 +951,18 @@ export function step(gs, input = {}) {
                 p.state = 'air'
                 gs.events.push({ t: 'jump' })
             }
+        }
+        else if (bEdge && !p.onGround && p.state === 'air' && gs.hw > 0 && gs.hearts > 0 &&
+            gs.bottles.length === 0 && gs.flames.length === 0) {
+            // the water's own air (#12335): B taken in a clean jump is the
+            // flask's combo — the ground chain owns the standing hand, and
+            // the air was dead input. One heart, one charge, one bottle on
+            // the water's own law; the release needs no plant (there is no
+            // floor to plant on), so the keeper keeps their arc — no vx
+            // zeroing, no pose lock. No water, no hearts, a bottle already
+            // flying, a pillar burning, or a pose-locked state: the air
+            // stays dead, as it was.
+            throwHolyWaterAir(gs)
         }
         else if (p.onGround && input.down) { p.state = 'crouch'; p.vx = 0 }
 
@@ -2344,6 +2361,23 @@ function throwHolyWater(gs) {
     p.state = 'throw'
     p.stateT = 0
     p.vx = 0
+    gs.bottles.push({ x: p.x + p.facing * 8, y: p.y - 26, vx: p.facing * HW_VX, vy: HW_VY, spin: 0 })
+    gs.events.push({ t: 'hw' })
+}
+
+// The air lob (#12335) — the water's own air. A B-edge taken in a clean jump
+// with the flask banked hurls it on the water's own law: same launch, same
+// flight, same answers, same shatter-into-pillar — one heart and one charge,
+// exactly like the ground lob. The difference is the plant: the ground throw
+// locks the body ("you plant and hurl"); there is no floor to plant on in the
+// air, so the release leaves the keeper's arc untouched — no vx zeroing, no
+// pose lock, the flight carries on. The water's exclusivity holds in the air
+// as on the ground: one flask in flight, one pillar burning.
+function throwHolyWaterAir(gs) {
+    gs.hearts--
+    gs.hw--
+    gs.stats.holy++
+    const p = gs.player
     gs.bottles.push({ x: p.x + p.facing * 8, y: p.y - 26, vx: p.facing * HW_VX, vy: HW_VY, spin: 0 })
     gs.events.push({ t: 'hw' })
 }
