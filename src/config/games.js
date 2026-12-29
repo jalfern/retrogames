@@ -345,7 +345,7 @@ export const GAMES = [
     },
     {
         path: '/ironkeep',
-        pad: { layout: 'stick', buttons: [{ label: 'B', code: 'ShiftLeft' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
+        pad: { layout: 'stick', buttons: [{ label: 'RUN', code: 'ShiftLeft' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes. #12456: the B face read the letter B while dispatching ShiftLeft = run (the #11970/#11974 verb-law family, Frogger HOP precedent) -> RUN; the automap rides the game-side thirdAction MAP face (the stick layout renders only pad.buttons[0] as B)'},
         builtBy: 'qwen',
         genre: 'shooter',
         added: '2026-09-13',
@@ -353,7 +353,7 @@ export const GAMES = [
         label: 'IRONKEEP',
         theme: 'dark',
         description: 'A first-person dungeon shooter on a hand-written raycaster, in the spirit of Wolfenstein 3D. Three halls of a cursed keep stand between you and the open gate — crossbow bolts, repeater, and an occult lancer, against legionaries, hounds, occultists and the Warden. Every texture, sprite and note is generated at runtime; there are no assets.',
-        controls: ['Arrow Keys / W: Move, Left/Right turn', 'A/D or Mouse: Strafe / look', 'Space / Click: Loose a bolt', 'Shift / B: Run', 'E: Open doors (gold + iron keys)', '1 2 3 / Q: Change weapon', '?: Pause and read the controls']
+        controls: ['Arrow Keys / W: Move, Left/Right turn', 'A/D or Mouse: Strafe / look', 'Space / Click: Loose a bolt', 'Shift / B: Run', 'E: Open doors (gold + iron keys)', 'M / Tab: Map of the keep', '1 2 3 / Q: Change weapon', '?: Pause and read the controls']
     },
     {
         path: '/raccoon-heist',

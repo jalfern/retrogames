@@ -148,6 +148,11 @@ const IronKeepGame = () => {
         let cool = 0, kick = 0, flash = 0, gateFlash = 0, shake = 0, hurtT = 0, dieT = 0, clearT = 0
         let bob = 0, bobAmp = 0, flick = 0, clock = 0, msgT = 0, msg = ''
         let frameMs = 0, frameN = 0, frameMax = 0
+        // Automap (#12456): the tiles the player has actually seen, revealed by a
+        // per-step LOS disc — Wolf3D's map is the recall surface for a key-gated
+        // maze, and this keep is that maze. mapOpen rides M/Tab (and the phone
+        // MAP face); cries counts the wake shouts so the harness can pin them.
+        let explored = null, mapOpen = false, cries = 0, mapHeld = false
         let frozen = false               // harness: stop the loop, drive update() by hand
         // #1473: every entropy source in this engine flows through rng(seed) — guard
         // cooldowns, shot spread, crits, prop bob, flicker. Base 1337 keeps the old
@@ -187,6 +192,13 @@ const IronKeepGame = () => {
             if (e.awake || e.state === 'dead') return
             e.awake = true; e.state = 'active'; e.t = 0
             if (e.kind === 'boss') { bossAliveRef.current = true; audioController.startMusic('siege'); say('THE WARDEN WAKES') }
+            else {
+                // #12456: Wolf's guards shout their alert; a wake with no sound is
+                // an ambush with no tell. Distance-scaled, so a far hall stays quiet
+                // and the cry you hear is the one bearing on you.
+                const d = Math.hypot(e.x - px, e.y - py)
+                if (d < 14) { cries++; sfx('alert', Math.max(0.25, 1.1 - d / 14)) }
+            }
         }
 
         let eid = 0                    // stable ids so the harness can track one enemy
@@ -195,6 +207,8 @@ const IronKeepGame = () => {
             const L = LEVELS[li]
             W = L.w; HH = L.h
             grid = L.rows.slice()
+            explored = new Uint8Array(W * HH)   // #12456: the map remembers per hall
+            mapOpen = false
             doors = L.doors.map(d => ({ ...d, open: 0, target: 0 }))
             doorAt.clear()
             for (const d of doors) doorAt.set(d.y * W + d.x, d)
@@ -337,6 +351,40 @@ const IronKeepGame = () => {
             return true
         }
 
+        // Automap reveal (#12456): every sim step marks the tiles inside a
+        // sighting disc around the player. Open tiles need clear sight to their
+        // centre; solid tiles mark on their FACE (the probe stops 0.6 short of
+        // the centre, so a wall you are looking at lights up without the ray
+        // ever entering it). Open doorways therefore light the room beyond,
+        // which is exactly how Wolf's map behaves once you push a door.
+        function revealMap() {
+            const R = 3.4
+            const x0 = Math.max(0, (px - R) | 0), x1 = Math.min(W - 1, (px + R) | 0)
+            const y0 = Math.max(0, (py - R) | 0), y1 = Math.min(HH - 1, (py + R) | 0)
+            for (let ty = y0; ty <= y1; ty++) {
+                for (let tx = x0; tx <= x1; tx++) {
+                    const i = ty * W + tx
+                    if (explored[i]) continue
+                    const cx = tx + 0.5, cy = ty + 0.5
+                    const d = Math.hypot(cx - px, cy - py)
+                    if (d > R) continue
+                    if (isSolid(tx, ty)) {
+                        const k = d > 0.6 ? (d - 0.6) / d : 0
+                        if (los(px, py, px + (cx - px) * k, py + (cy - py) * k)) explored[i] = 1
+                    } else if (los(px, py, cx, cy)) explored[i] = 1
+                }
+            }
+        }
+
+        function exploredCounts() {
+            let t = 0, w = 0
+            if (!explored) return { t: 0, w: 0 }
+            for (let i = 0; i < explored.length; i++) {
+                if (explored[i]) { t++; if (isSolid(i % W, (i / W) | 0)) w++ }
+            }
+            return { t, w }
+        }
+
         // Distance to the first solid tile along a ray (DDA), for hitscan + sparks.
         function castDist(ox, oy, dx, dy, max) {
             let mapX = ox | 0, mapY = oy | 0
@@ -409,6 +457,9 @@ const IronKeepGame = () => {
                 case 'kill': a.playSweep(300, 70, 0.3, 'sawtooth', 0.16 * vol); a.playNoise(0.22, 0.14 * vol); break
                 case 'pain': a.playSweep(260, 80, 0.28, 'sawtooth', 0.22 * vol); break
                 case 'bite': a.playSweep(180, 60, 0.16, 'square', 0.2 * vol); a.playNoise(0.1, 0.16 * vol); break
+                // #12456: the wake shout — a two-tone challenge cry, the guard's
+                // "alert" in Wolf's register (square wave, falling second tone).
+                case 'alert': a.playTone(760, 0.07, 'square', 0.1 * vol); a.playSweep(700, 380, 0.14, 'square', 0.09 * vol); break
                 case 'door': a.playSweep(90, 190, 0.45, 'triangle', 0.14 * vol); a.playNoise(0.3, 0.05 * vol); break
                 case 'locked': a.playTone(120, 0.16, 'square', 0.16 * vol); a.playTone(90, 0.2, 'square', 0.12 * vol); break
                 case 'batter': a.playSweep(58, 44, 0.55, 'square', 0.14 * vol); a.playNoise(0.14, 0.04 * vol); break
@@ -655,6 +706,7 @@ const IronKeepGame = () => {
             // Warden across sealed gates and drained bolts while nobody was tapping.
             input.queued = false
             if (input.use) { input.use = false; tryDoors(px, py) }
+            revealMap()
 
             // exit
             const ahead = at((px + dx * 0.55) | 0, (py + dy * 0.55) | 0)
@@ -1221,6 +1273,7 @@ const IronKeepGame = () => {
 
             drawStatus()
             drawScreens()
+            if (mapOpen && mode === 'play') drawMap()
 
             // Mirror the engine's screen into React so the gamepad can hide itself on
             // the title / death screens (one compare per frame, no per-frame re-render).
@@ -1303,6 +1356,68 @@ const IronKeepGame = () => {
         }
 
         // ------------------------------------------------------------- screens
+        // Automap (#12456): the recall surface over the whole frame — explored
+        // walls in iron-light on black floor, doors in their lock's colour, the
+        // un-taken keys and the exit as marks, the player's arrow at the centre.
+        // Wolf's law: only what you have seen exists; everything else is black.
+        function drawMap() {
+            const S = 8
+            ctx.fillStyle = 'rgba(4,4,8,0.96)'
+            ctx.fillRect(0, 0, RW, VH)
+            const ox = Math.round(RW / 2 - px * S), oy = Math.round(RH / 2 - py * S)
+            const tx0 = Math.max(0, ((0 - ox) / S) | 0), tx1 = Math.min(W - 1, ((RW - ox) / S) | 0)
+            const ty0 = Math.max(0, ((0 - oy) / S) | 0), ty1 = Math.min(HH - 1, ((VH - oy) / S) | 0)
+            for (let ty = ty0; ty <= ty1; ty++) {
+                for (let tx = tx0; tx <= tx1; tx++) {
+                    const i = ty * W + tx
+                    if (!explored[i]) continue
+                    const X = ox + tx * S, Y = oy + ty * S
+                    if (isSolid(tx, ty)) {
+                        // solid grey blocks on black, Wolf's own read — a framed
+                        // tile reads as an empty box at 8 px
+                        ctx.fillStyle = CSS.dim
+                        ctx.fillRect(X, Y, S, S)
+                    } else {
+                        ctx.fillStyle = '#101018'
+                        ctx.fillRect(X, Y, S, S)
+                    }
+                }
+            }
+            // doors: the lock's colour; a smashed gate reads splintered brown
+            for (const d of doors) {
+                if (!explored[d.y * W + d.x]) continue
+                ctx.fillStyle = d.broken ? '#6b4a2b'
+                    : d.lock === 'G' ? CSS.gold
+                    : d.lock === 'L' ? CSS.red
+                    : d.open > 0.5 ? CSS.green : CSS.ironL
+                ctx.fillRect(ox + d.x * S + 1, oy + d.y * S + 1, S - 2, S - 2)
+            }
+            // marks: the keys still un-taken, and the hall's exit
+            for (const p of props) {
+                if (p.gone || (p.kind !== 'keyGold' && p.kind !== 'keyIron')) continue
+                if (!explored[(p.y | 0) * W + (p.x | 0)]) continue
+                ctx.fillStyle = p.kind === 'keyGold' ? CSS.goldL : '#c9ccd8'
+                ctx.fillRect(ox + p.x * S - 2, oy + p.y * S - 2, 4, 4)
+            }
+            const ex = LEVELS[li].exit
+            if (explored[ex[1] * W + ex[0]]) {
+                ctx.fillStyle = CSS.green
+                ctx.fillRect(ox + ex[0] * S + 2, oy + ex[1] * S + 2, S - 4, S - 4)
+            }
+            // the player: a white arrow riding the view angle
+            ctx.save()
+            ctx.translate(RW / 2, RH / 2)
+            ctx.rotate(pang)
+            ctx.fillStyle = CSS.white
+            ctx.beginPath()
+            ctx.moveTo(6, 0); ctx.lineTo(-4, -4); ctx.lineTo(-4, 4); ctx.closePath()
+            ctx.fill()
+            ctx.restore()
+            const close = 'M / TAB: CLOSE'
+            drawText(ctx, LEVELS[li].name, 6, 6, { scale: 1, color: CSS.dim })
+            drawText(ctx, close, RW - 6 - textWidth(close, 1), 6, { scale: 1, color: CSS.dim })
+        }
+
         function drawScreens() {
             if (mode === 'attract') {
                 // A live backdrop over the attract overlay: keep the dim light enough
@@ -1370,6 +1485,7 @@ const IronKeepGame = () => {
             ArrowLeft: 'turnL', KeyA: 'strafeL', ArrowRight: 'turnR', KeyD: 'strafeR',
             Space: 'fire', KeyE: 'use', Enter: 'fire', ControlLeft: 'fire',
             ShiftLeft: 'run', ShiftRight: 'run',
+            Tab: 'map', KeyM: 'map',   // #12456: Wolf's map keys; M also rides the phone pad
         }
         function applyKey(code, down) {
             const a = KEYMAP[code]
@@ -1389,6 +1505,12 @@ const IronKeepGame = () => {
             }
             else if (a === 'use') { if (down) input.use = true }  // edge; update() consumes
             else if (a === 'run') input.run = down
+            else if (a === 'map') {
+                // #12456: edge on the held latch — keydown repeats must not flap
+                // the map open and shut while the key is down.
+                if (down) { if (!mapHeld) { mapHeld = true; if (mode === 'play') mapOpen = !mapOpen } }
+                else mapHeld = false
+            }
         }
 
         const MODS = ['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight', 'CapsLock']
@@ -1436,7 +1558,7 @@ const IronKeepGame = () => {
                 for (let i = 1; i <= 3; i++) { const n = (weapon + i) % 3; if (owned[n]) { weapon = n; break } }
             }
             applyKey(e.code, true)
-            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault()
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) e.preventDefault()
         }
         const onKeyUp = (e) => applyKey(e.code, false)
 
@@ -1507,6 +1629,8 @@ const IronKeepGame = () => {
                     kills, killTotal, doors: doors.map(d => ({ x: d.x, y: d.y, open: +d.open.toFixed(2), lock: d.lock, broken: !!d.broken })),
                     secrets: secrets.size, secretsOpen: secretOpen.size,
                     wallAhead: at((px + Math.cos(pang) * 0.6) | 0, (py + Math.sin(pang) * 0.6) | 0),
+                    // #12456: the automap's own bookkeeping, for the §map pins
+                    mapOpen, cries, explored: exploredCounts().t, exploredWalls: exploredCounts().w,
                     frameMs: +frameMs.toFixed(2), frameMax: +frameMax.toFixed(2),
                     msg, msgT: +msgT.toFixed(2), fog: LEVELS[li].fog,
                     music: audioController._musicState?.() ?? null,
@@ -1641,8 +1765,14 @@ const IronKeepGame = () => {
                 />
                 {paused && <PauseOverlay game={GAMES.find(g => g.label === 'IRONKEEP')} onResume={handleResume} />}
             </div>
+            {/* #12456 stickWell — the board is near-black iron and the floating
+                stick's zone is invisible at rest; the opt-in floor (#11129/
+                #11301/#12436, the SSX/GrindCity/LunarLander/Frogger precedent)
+                makes the steering surface findable before the first thumb. */}
             <VirtualControls
                 visible={screen === 'play' || screen === 'clear'}
+                stickWell
+                thirdAction={{ label: 'MAP', code: 'KeyM' }}
             />
         </div>
     )

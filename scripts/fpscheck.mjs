@@ -316,6 +316,14 @@ const pmode = await ppage.evaluate(() => window.__keepTest.state().mode)
 await r.check('a bare tap starts the phone run', pmode === 'play', `mode=${pmode}`)
 const padPhone = await ppage.locator('[data-vc="a"]').count()
 await r.check('gamepad shown during play', padPhone > 0, `A buttons on the phone page: ${padPhone}`)
+// #12456 face-verb law: the registry pad's two buttons read their verbs (RUN,
+// MAP), never the letter they replace — the #11970/#11974 family, Frogger HOP
+// precedent. The old pad declared label 'B' over ShiftLeft = run.
+const bFace = (await ppage.locator('[data-vc="b"]').allTextContents()).map(t => t.trim())
+const cFace = (await ppage.locator('[data-vc="c"]').allTextContents()).map(t => t.trim())
+await r.check('the phone pad faces read their verbs, not letters',
+    bFace.includes('RUN') && cFace.includes('MAP') && !bFace.includes('B'),
+    `B={${bFace.join(',')}} MAP={${cFace.join(',')}}`)
 await ppage.context().close()
 
 // Audio: same spirit as audcheck — the analyser tap must show signal. Sampled as a
@@ -771,6 +779,76 @@ await fresh()
     await page.waitForTimeout(300)
     ts = await st()
     await r.check('the next tap fires', ts.ammo === 19, `ammo=${ts.ammo}`)
+}
+
+// 13. The automap (#12456): Wolf3D's recall surface for a key-gated maze.
+//     Closed and blank on a fresh run; M and Tab toggle it (edge-latched, so a
+//     held key cannot flap it); walking reveals floor AND wall faces through
+//     the per-step LOS disc; the open map holds the frame budget; and a
+//     sleeper that sees the player cries its alert (the wake-cry counter).
+console.log('\n--- automap ---')
+{
+    // Static half first (Frogger #12436 precedent): the shell floors the stick
+    // well, and the registry pad says the game's own verbs.
+    const { readFileSync } = await import('node:fs')
+    const shell = readFileSync(new URL('../src/games/IronKeep/index.jsx', import.meta.url), 'utf8')
+    r.check('STICK-WELL: the shell floors the invisible stick zone on the iron board',
+        /<VirtualControls[^>]*stickWell/.test(shell), '#12456, #11129/#11301/#12436 family')
+    const reg = readFileSync(new URL('../src/config/games.js', import.meta.url), 'utf8')
+    const ri = reg.indexOf("path: '/ironkeep'")
+    const entry = reg.slice(ri, reg.indexOf('path:', ri + 10))
+    r.check('FACE-VERB: the /ironkeep pad reads RUN and never the letter B; MAP rides the game-side face',
+        entry.includes("label: 'RUN'") && !/label:\s*'B'/.test(entry)
+        && /thirdAction=\{\{ label: 'MAP', code: 'KeyM' \}\}/.test(shell),
+        '#12456, #11970/#11974 family (the stick layout renders only pad.buttons[0] as B)')
+    await fresh()
+    let ms = await st()
+    await r.check('the map starts closed and blank', ms.mode === 'attract' && ms.mapOpen === false && ms.explored === 0,
+        `mode=${ms.mode} mapOpen=${ms.mapOpen} explored=${ms.explored}`)
+    await page.keyboard.press('ArrowRight')
+    await page.waitForTimeout(400)
+    await page.keyboard.press('KeyM')
+    await page.waitForTimeout(150)
+    await r.check('M opens the map', (await st()).mapOpen === true)
+    await page.keyboard.press('Tab')
+    await page.waitForTimeout(150)
+    await r.check('Tab closes it again', (await st()).mapOpen === false)
+    await page.keyboard.down('ArrowUp')
+    await page.waitForTimeout(900)
+    await page.keyboard.up('ArrowUp')
+    await page.waitForTimeout(250)
+    ms = await st()
+    await r.check('walking reveals the keep — floor and wall faces', ms.explored > 20 && ms.exploredWalls > 0,
+        `explored=${ms.explored} walls=${ms.exploredWalls}`)
+    await page.keyboard.press('KeyM')
+    await page.waitForTimeout(500)
+    ms = await st()
+    await r.check('the open map holds the frame budget', ms.mapOpen && ms.frameMs < 12,
+        `mapOpen=${ms.mapOpen} frameMs=${ms.frameMs}`)
+    await page.keyboard.press('KeyM')
+    await page.waitForTimeout(150)
+    // wake-cry, controlled scene: one sleeper, one clear line of sight.
+    await call('freeze', true)
+    await call('clearEnemies')
+    const s0 = await st()
+    let spot = null
+    for (const [dx, dy, a] of [[3, 0, 0], [-3, 0, Math.PI], [0, 3, Math.PI / 2], [0, -3, -Math.PI / 2]]) {
+        const x = s0.x + dx, y = s0.y + dy
+        if (await call('solidAt', x, y)) continue
+        if (!(await call('los', s0.x, s0.y, x, y))) continue
+        spot = [x, y, a]
+        break
+    }
+    const c0 = (await st()).cries
+    if (spot) {
+        await call('warp', s0.x, s0.y, spot[2])
+        await call('spawn', 'grunt', spot[0], spot[1])
+    }
+    await call('step', 20)
+    const c1 = (await st()).cries
+    await r.check('a sleeper that sees the player cries its alert', spot !== null && c1 === c0 + 1,
+        `spot=${spot ? 'yes' : 'no'} cries ${c0} -> ${c1}`)
+    await call('freeze', false)
 }
 
 await r.check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
