@@ -1515,6 +1515,47 @@ const PapersPleaseMinGame = () => {
                 form(296, 262, 22, 12, '#a79f7c', '#cdc5a0', '#7c7458')
                 form(322, 234, 20, 10, '#8a8163', '#aea587', '#645c44')
                 form(262, 264, 18, 10, '#8a8163', '#aea587', '#645c44')
+                // #12404 gap #2 — the floor pocket between the form rack and
+                // the carbon stack was the room's last dead band: wainscot
+                // fill with nothing standing in it, while the counter, the
+                // rack, the stack and the basket all carry modeled weight. A
+                // low bench now grounds the pocket in the room's own stroke
+                // language — a seat plank wearing the trim rail's lit-edge
+                // line (#7747), a plank seam, two legs into a contact shadow
+                // on the baseboard. Painted before the carbon stack and the
+                // basket (it overlaps neither), and clear of every graded
+                // rect: the bubble field ends y=336, the slip probe rect
+                // starts x=452, the witness ends y=298, EVID starts y=404,
+                // the document rect ends y=274. Static paint — replay frames
+                // stay byte-identical.
+                {
+                    // contact shadow into the baseboard
+                    ctx.fillStyle = 'rgba(0,0,0,0.28)'
+                    ctx.fillRect(350, 386, 100, 6)
+                    // legs: darkest wood, one lit edge each
+                    ctx.fillStyle = '#10141f'
+                    ctx.fillRect(356, 364, 8, 26)
+                    ctx.fillRect(436, 364, 8, 26)
+                    ctx.fillStyle = 'rgba(122,136,172,0.14)'
+                    ctx.fillRect(356, 364, 1, 26)
+                    ctx.fillRect(436, 364, 1, 26)
+                    // stretcher between the legs
+                    ctx.fillStyle = '#141824'
+                    ctx.fillRect(364, 378, 72, 4)
+                    // seat: the trim rail's lit-edge language, horizontal
+                    ctx.fillStyle = '#1d2331'
+                    ctx.fillRect(352, 352, 96, 12)
+                    ctx.strokeStyle = 'rgba(122,136,172,0.45)'
+                    ctx.beginPath(); ctx.moveTo(352, 352.5); ctx.lineTo(448, 352.5); ctx.stroke()
+                    ctx.strokeStyle = 'rgba(0,0,0,0.30)'
+                    ctx.beginPath(); ctx.moveTo(352, 364.5); ctx.lineTo(448, 364.5); ctx.stroke()
+                    // plank seam down the seat face
+                    ctx.strokeStyle = 'rgba(0,0,0,0.22)'
+                    ctx.beginPath(); ctx.moveTo(353, 358.5); ctx.lineTo(447, 358.5); ctx.stroke()
+                    // dark rim
+                    ctx.strokeStyle = 'rgba(0,0,0,0.40)'
+                    ctx.strokeRect(352.5, 352.5, 95, 11)
+                }
                 // carbon stack: yesterday's forms, squared off
                 ctx.fillStyle = 'rgba(0,0,0,0.30)'
                 ctx.fillRect(474, 394, 88, 4)
