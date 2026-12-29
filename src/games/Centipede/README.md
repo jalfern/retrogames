@@ -18,9 +18,13 @@ flea answers anyone foolish enough to fire into empty sky.
   strip under the pad — a readable ground plane, not a whisper: the earth wears
   three strata, topsoil catching the light over mid soil over a darkest foot,
   the seams dithered in 1px checks and worked furrows cutting the mid band
-  (#11147), seeded clods keep the grain, and the turf is a wall of 2px blades
-  at quantised 2–5px heights with lit crests, clustered into tufts with soil
-  showing between (#11147); a doubled lit rim marks the horizon (#10121);
+  (#11147), seeded clods keep the grain, and the turf is a tufted blade wall
+  (#12222 gap 3): seeded tufts 8–16px wide with 5–9px of bare soil between,
+  each an arch of 2px blades at quantised 4–9px heights (edges low, crest
+  high), every blade a light-from-above ladder — dark base into the soil,
+  mid body a step above the topsoil, one lit tip row — so the horizon wears
+  a jagged crest line instead of a flat fringe; a doubled lit rim still
+  marks the horizon behind the tufts (#10121);
   spore dither and stalk silhouettes give the mid-field depth. Every cap hangs its own lamp-glow halo in its hue (#10089 art pass) —
   the garden lights itself from within, caps included. The halo wears stepped
   bands with checker-dithered seams (#11123): lamp-light in the frame's pixel

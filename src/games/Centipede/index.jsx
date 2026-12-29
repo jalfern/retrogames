@@ -1377,23 +1377,38 @@ const CentipedeGame = () => {
                     for (let x = 0; x < w; x += 6) g.fillRect(x + (i % 2) * 3, y, 3, 1)
                 }
             }
-            // grass: blades with mass, clustered into tufts (art #11147). The
-            // old row was a 1px hairline every 2px — uniform, weightless, a
-            // comb at play distance. Each blade is now 2px wide with a lit
-            // crest (light-from-above, the chain's #11138 ladder), heights
-            // quantised to 2..5 steps that drift along the frame so blades
-            // group into tufts with soil showing between, and tall blades
-            // light across the full tip.
-            for (let x = 0; x < w; x += 2) {
-                if (rnd() < 0.18) continue // tuft gap: a sliver of soil shows
-                const drift = Math.sin(x * 0.05) * 1.5 + rnd() * 2
-                const bh = Math.max(2, Math.min(5, 2 + Math.round(drift)))
-                const by = h - groundH - bh
-                g.fillStyle = '#1e4527'
-                g.fillRect(x, by, 2, bh)
-                g.fillStyle = '#2a5c35'
-                g.fillRect(x, by, 1, 1) // lit crest
-                if (bh >= 4) g.fillRect(x + 1, by, 1, 1)
+            // grass: the blade wall reads at 1x (#12222 gap 3). The #11147
+            // fringe was 2..5px of near-soil green standing above the rim —
+            // a comb whose body matched the topsoil value, so the strip read
+            // as flat bands with dashed furrows and the tufts never formed.
+            // Now the turf is tufted the way the look page promises: seeded
+            // tufts 8..16px wide with 5..9px of bare soil between, each an
+            // arch of 2px blades (edges 4px, crest 9px, whole-step heights)
+            // standing on the horizon, every blade a light-from-above
+            // ladder — dark base into the soil line, mid body a step above
+            // the topsoil, one lit tip row — so the band's top edge is a
+            // jagged crest line the eye lands on at any scale. Tones stay
+            // below sprite luminance and below the doubled rim: turf, never
+            // target. Render-only: the backdrop cache never sees the sim.
+            let gx = 0
+            while (gx < w) {
+                const tw = 8 + Math.floor(rnd() * 9) // tuft width 8..16
+                const n = Math.floor(tw / 2)
+                for (let b = 0; b < n; b++) {
+                    const x = gx + b * 2
+                    if (x >= w) break
+                    const t = n === 1 ? 1 : b / (n - 1) // 0..1 across the tuft
+                    const arch = Math.sin(t * Math.PI) // 0 at the edges, 1 at the crest
+                    const bh = 4 + Math.round(arch * 4 + rnd()) // 4..9, quantised
+                    const by = h - groundH - bh
+                    g.fillStyle = '#16301c'
+                    g.fillRect(x, by + bh - 2, 2, 2) // dark base into the soil
+                    g.fillStyle = '#245232'
+                    g.fillRect(x, by + 1, 2, bh - 3) // mid body
+                    g.fillStyle = '#3c7a4a'
+                    g.fillRect(x, by, 2, 1) // lit tip row
+                }
+                gx += tw + 5 + Math.floor(rnd() * 5) // bare soil between tufts
             }
             g.fillStyle = 'rgba(96, 190, 156, 0.5)'
             g.fillRect(0, h - groundH - 1, w, 1)
