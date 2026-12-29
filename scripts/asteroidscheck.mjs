@@ -16,6 +16,10 @@ import { makeAsteroid, spawnWave, scoreForSize, livesForScore, START_LIVES, make
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { STROKE_GLYPHS } from '../src/games/Asteroids/strokefont.js'
 import { plant, pull } from './lib/mutateguard.mjs'
+// #12452 — the attract glyph-coverage pin reads the font and the attract list
+// directly (namespace import: #12451 imports STROKE_GLYPHS by name beside it).
+import * as strokefont from '../src/games/Asteroids/strokefont.js'
+import { INFO_MSGS, PRESS } from '../src/games/Asteroids/attract.js'
 
 const SIM = readFileSync('src/games/Asteroids/sim.js', 'utf8')
 
@@ -1203,6 +1207,31 @@ console.log('bounty digits + who-is-flying tell (#3730): the bounty pays visibly
         'the digits actually draw')
 }
 
+// #12452 — the attract taglines strike whole: the stroke font is a partial
+// grid (#7617) and five of its characters were never cut — "BIG SAUCERS FIRE
+// BACK" struck as "IG SAUCERS FIRE ACK", "10,000" lost its X and comma,
+// "SHIFT: HYPERSPACE JUMP" lost its colon and J. Every string the field
+// strikes must spell itself; the attract list is the biggest block of letters
+// on the field, so it leads the coverage pin.
+console.log('the attract taglines strike whole (#12452)')
+{
+    const G = strokefont.STROKE_GLYPHS
+    const drawn = [...INFO_MSGS, PRESS,
+        'GAME OVER', 'FINAL SCORE 0', 'HIGH SCORE 0', 'PRESS ANY KEY TO PLAY AGAIN',
+        'SCORE 0', 'TOP 0', 'WAVE 0', 'ON AUTO', 'MANUAL', '+0123456789']
+    const missing = [...new Set(drawn.join('').toUpperCase())]
+        .filter((ch) => ch !== ' ' && !G[ch])
+    ok(missing.length === 0,
+        'every struck string spells itself — no blank in the taglines, HUD or terminal', missing.join(''))
+    for (const ch of ['B', 'X', 'J', ',', ':']) {
+        ok(Array.isArray(G[ch]) && G[ch].length > 0,
+            `the '${ch}' glyph is cut on the beam grid`)
+    }
+    // Draw-time only — the font must never ride the sim (no hash, no dice).
+    ok(!/strokefont|STROKE_GLYPHS/.test(SIM),
+        'the stroke font stays out of the sim — draw-time only, no hash')
+}
+
 // #12425 — vector shrapnel: every explosion throws spinning line fragments;
 // four reads by what died, the ship's two-ring breakup the signature.
 console.log('vector shrapnel: the four death reads')
@@ -1257,6 +1286,13 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['human start ignores ?seed (pin removed)', I,
             `seed = seedFromQuery(window.location.search) ?? Math.floor(Math.random() * 1000000)`,
             `seed = Math.floor(Math.random() * 1000000)`],
+        // #12452 — the B glyph deleted: the taglines strike with blanks again
+        // and the coverage pin must die. The font path is inlined — #12451
+        // binds it as F beside this array; no shared const to collide on.
+        ['#12452 the B glyph is deleted (the taglines blank out)', 'src/games/Asteroids/strokefont.js',
+            `    B: [[[0, 6], [0, 0], [2.8, 0], [4, 1.2], [4, 2.2], [2.9, 3.2], [0, 3.2]], [[0, 3.2], [3.1, 3.2], [4, 4.1], [4, 5.1], [3, 6], [0, 6]]],
+`,
+            ``],
         ['production report drops the seed', I,
             `exposeFeedbackState(() => ({
             tick: gs.tickN, score: gs.score, done: gs.over, seed: gs.seed, lives: gs.lives, wave: gs.wave,`,

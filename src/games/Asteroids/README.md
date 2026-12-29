@@ -376,10 +376,37 @@ asteroidscheck (§vector shrapnel) with fail-once mutants — tag deleted, loop
 deleted, one ring, tier collapse, random spin, dots-instead-of-lines — each
 must die.
 
+## #12452 — the attract taglines strike whole
+
+The stroke font (#7617) is a partial grid, and five of its characters were
+never cut: **B, X, J, comma, colon**. The attract taglines are the biggest
+block of letters on the field, so they showed it first — "BIG SAUCERS FIRE
+BACK" struck as "IG SAUCERS FIRE ACK", "EXTRA LIFE EVERY 10,000" lost its X
+and comma, "SHIFT: HYPERSPACE JUMP" lost its colon and J. A blank is not a
+dim letter: `drawStrokeText` falls back to the space glyph, so the missing
+characters vanished mid-word.
+
+The five are now cut on the same 4x6 beam grid as everything else — B carries
+the D family's beveled bowls (lower bowl a shade wider, so it reads B and not
+a barred box), X is the two full diagonals crossing at the waist, J is the
+only hook-under letter, the comma hangs a tail under the baseline, and the
+colon is two beam blobs on the center line. Draw-time only: no sim field, no
+dice, no hash moves (pinned — the font must never ride `sim.js`).
+
+The coverage pin (§attract taglines strike whole in asteroidscheck) reads
+`INFO_MSGS`/`PRESS` from `attract.js` and every terminal/HUD string the shell
+strikes, and fails on any character without a glyph. **H rides along**: #12451
+landed first and cut it with the GAME OVER card backing, so the pin enforces
+all six — no exceptions.
+
+Gates: seven new (coverage of every struck string, the five glyph cuts exist,
+the font stays out of the sim) + one fail-once mutant ("the B glyph is
+deleted" — the taglines blank out again, the coverage pin dies).
+
 ## Verify
 ```
-npm run asteroidscheck            # determinism + 1979 law + wiring + driver sweep + seat/saucer/hyper/look/panic/learning/kiting/ram/shrapnel rules (190 gates)
-npm run asteroidscheck -- --mutant  # 55 mutants — recounted from the MUTANTS array (#12425; the #12350 breakdown below is stale at 42) — all must die. The 6 newest guard the shrapnel reads: tag deleted, loop deleted, one ring, tier collapse, random spin, dots-instead-of-lines
+npm run asteroidscheck            # determinism + 1979 law + wiring + driver sweep + seat/saucer/hyper/look/panic/learning/kiting/ram/shrapnel/tagline rules (203 gates)
+npm run asteroidscheck -- --mutant  # 59 mutants — recounted from the MUTANTS array (#12452; the #12425 breakdown below is stale) — all must die. The newest guards the tagline reads: the B glyph deleted, the coverage pin dies
 ASTEROID_SWEEP=fast npm run asteroidscheck  # 12-seed × 60 s sweep (what the mutant children run)
 npm run watchcheck -- --only asteroids      # live seat: seat/blips/takeover/re-seat
 npm run lint:asteroids
@@ -429,6 +456,12 @@ npm run lint:asteroids
   Battlezone). The ship's own breakup was the machine's signature death read.
   Restored — every explosion throws spinning line fragments, four reads by what
   died; see "#12425 — vector shrapnel" above.
+- **CLOSED by #12452:** the stroke font was missing B, X, J, comma and colon —
+  the attract taglines struck with blanks ("IG SAUCERS FIRE ACK"). The five
+  glyphs are cut on the same beam grid and a coverage pin holds every struck
+  string (attract, terminal, HUD) to spelling itself — H included: #12451
+  landed first and cut it, so the pin enforces all six. See
+  "#12452 — the attract taglines strike whole" above.
 - ~~**OPEN (#12331 scout):** the GAME OVER card draws over the live, still-drifting
   rock field with no backing — played live, "HIGH SCORE 1470" sat half-hidden
   behind rock outlines. The terminal three lines need to read on any field.~~
