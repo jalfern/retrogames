@@ -47,6 +47,16 @@ export const SFX = {
         { k: 'noise', d: 0.16, v: 0.12 },
         { k: 'sweep', f0: 320, f1: 70, d: 0.22, w: 'triangle', v: 0.08 },
     ],
+    // the roost wakes (#12312): a tear of wings over a falling screech
+    batdive: [
+        { k: 'noise', d: 0.09, v: 0.07 },
+        { k: 'sweep', f0: 900, f1: 240, d: 0.18, w: 'sawtooth', v: 0.05 },
+    ],
+    // the swoop cut down: wings fold into a dry flutter under a thud
+    batdead: [
+        { k: 'noise', d: 0.12, v: 0.09 },
+        { k: 'sweep', f0: 260, f1: 60, d: 0.16, w: 'triangle', v: 0.07 },
+    ],
     // bone takes the whip — the door or a pillar cracks (#8135): a dry snap
     // under a settling thud. Bone's own voice: no glass, no gold, no ring —
     // the architecture of the corridor, larger than the bonewright's crack
