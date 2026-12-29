@@ -3349,6 +3349,17 @@ const run = (gs, inputFn, ticks) => {
         Math.abs(gb.bat.y - 190) < 4, `y ${gb.bat.y.toFixed(1)}`)
     ok('the swoop\'s body is the bite — the column keeper takes it',
         gb.player.hp === 7, `hp ${gb.player.hp}`)
+    // the hover holds its window: the body circles the band, no bite, for
+    // the full cut-down window — twenty beats in it still circles, one beat
+    // past the window the climb carries it home
+    for (let i = 0; i < 20; i++) step(gb, {})
+    ok('the hover holds the band — twenty beats in, still circling',
+        gb.bat.state === 'hover', `state ${gb.bat.state}, t ${gb.bat.t}`)
+    ok('the circle is the band — y holds head height',
+        Math.abs(gb.bat.y - 190) < 4, `y ${gb.bat.y.toFixed(1)}`)
+    for (let i = 0; i < 5; i++) step(gb, {})
+    ok('one beat past the window the climb carries it home',
+        gb.bat.state === 'climb', `state ${gb.bat.state}, t ${gb.bat.t}`)
     // the hover is the cut-down window — its own world, keeper unharmed so
     // the bite cannot cancel the coil: charge from mid-gather, release INTO
     // the band (the gather's last beats + the hover + the climb's first):
