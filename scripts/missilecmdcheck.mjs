@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import {
     chooseEnemySpawn, makeRun, tickMc, gunnerStep, citiesAlive, fireAt, fireBattery, startWave, winner, runBest,
-    SCREEN_WIDTH, SAFE_Y, WAVE_BREAK_TICKS, PROVEN_WAVES, attractFerry, ATTRACT_FERRY_EVERY,
+    SCREEN_WIDTH, SAFE_Y, WAVE_BREAK_TICKS, PROVEN_WAVES, GROUND_Y, attractFerry, ATTRACT_FERRY_EVERY,
     attractSmart, ATTRACT_SMART_EVERY,
     SAUCER_FIRST_WAVE, SAUCER_SCORE,
     SMART_FIRST_WAVE, SMART_SCORE, CENTER_SILO_X, CENTER_ABM_SPEED, ABM_SPEED,
@@ -1227,6 +1227,67 @@ console.log('bonus city (#3753): bank, arcade order, dedicated stream')
         'banked raids replay byte-equal from the seed (cityRand is seeded too)', `${JSON.stringify(p1)} vs ${JSON.stringify(p2)}`)
 }
 
+// ------------------------------------------------ #12449 reserve at the hole -----
+console.log('bonus city (#12449): total loss spends a banked reserve before THE END')
+{
+    // the arcade's conditional game-over (Wikipedia §Gameplay): the run ends
+    // "once all six cities are destroyed and the player neither has any in
+    // reserve nor earns one during the current level". Craft the last city
+    // falling to a fireball, with the bank open or closed.
+    const lastFall = (banked) => {
+        const gs = makeRun(1244)
+        if (banked) addScore(gs, CITY_EVERY) // one credit banked over a full board
+        gs.cities.forEach((c, i) => { c.alive = i >= 5 }) // five holes, one standing
+        gs.spawning = false
+        gs.missilesLeftInWave = 0
+        gs.warheads = []
+        gs.blasts = [{ x: gs.cities[5].x, y: GROUND_Y, radius: 20, growing: false, color: '#fff' }]
+        let rolls = 0
+        const real = gs.rand
+        gs.rand = () => { rolls++; return real() }
+        tickMc(gs, null)
+        gs.rand = real
+        return { gs, rolls }
+    }
+    const aRun = lastFall(true)
+    const a = aRun.gs
+    ok(!a.over && a.state === 'playing',
+        'a banked credit spends at the hole — THE END waits for a board with no reserve', `${a.over}/${a.state}`)
+    ok(aRun.rolls === 0,
+        'the spend rides the dedicated stream — gs.rand never shifts', `${aRun.rolls} rolls`)
+    ok(citiesAlive(a) === 1 && a.revivePending === 0,
+        'the spend redraws exactly one town and empties the bank', `c${citiesAlive(a)} bank ${a.revivePending}`)
+    ok(a.reviveFx.length === 1 && a.events.includes('revive'),
+        'the spend carries the rise-in tell and its voice', `fx ${a.reviveFx.length} ev ${JSON.stringify(a.events)}`)
+    const b = lastFall(false).gs
+    ok(b.over && b.state === 'gameOver',
+        'with no credit banked the sixth city still ends the run', `${b.over}/${b.state}`)
+
+    // the rising town is not yet a target or a casualty: a fireball on the
+    // town passes through the rise-in instead of re-killing the credit, and
+    // the wave goes on.
+    const town = a.cities.find((c) => c.alive)
+    a.blasts = [{ x: town.x, y: GROUND_Y, radius: 20, growing: false, color: '#fff' }]
+    a.spawning = true
+    a.missilesLeftInWave = 50 // the wave stays open — nothing else can end it
+    tickMc(a, null)
+    ok(citiesAlive(a) === 1 && !a.over && a.state === 'playing',
+        'a fireball on the town passes through the rise-in — the credit is not re-killed',
+        `c${citiesAlive(a)} ${a.state}`)
+
+    // once the tell expires the town is targetable again — and with the bank
+    // spent, its fall ends the run for good.
+    a.reviveFx.forEach((f) => { f.t = 1 })
+    a.blasts = []
+    tickMc(a, null) // the tell expires on this tick's decay
+    ok(a.reviveFx.length === 0, 'the rise-in tell expires on the sim clock', `${a.reviveFx.length}`)
+    a.blasts = [{ x: town.x, y: GROUND_Y, radius: 20, growing: false, color: '#fff' }]
+    tickMc(a, null)
+    ok(a.over && a.state === 'gameOver' && citiesAlive(a) === 0,
+        'after the window the town falls and THE END comes — no credit left',
+        `${a.over}/${citiesAlive(a)}`)
+}
+
 if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
     console.log('mutants (each MUST die)')
     const I = 'src/games/MissileCommand/index.jsx'
@@ -1383,6 +1444,16 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['#3753: the rise-in tell never draws (the windfall is invisible)', S,
             `gs.reviveFx.push({ x: c.x, t: REVIVE_FX_TICKS })`,
             `/* mutant: no tell */`],
+        // #12449 — the reserve-at-the-hole law (the anchor's second line keeps
+        // it off the #3753 wave-break twin above)
+        ['#12449: the reserve never spends at the hole (THE END fires over a banked credit)', S,
+            `if (gs.revivePending > 0) {
+                            const c = gs.cities[Math.floor(gs.cityRand() * gs.cities.length)]`,
+            `if (false && gs.revivePending > 0) {
+                            const c = gs.cities[Math.floor(gs.cityRand() * gs.cities.length)]`],
+        ['#12449: the rising town is still a casualty (the credit re-kills on the spot)', S,
+            `if (t.alive && !isRising(gs, t)) {`,
+            `if (t.alive) {`],
         // #3760 — seat 2's three-button triangle
         ['#3760: seat 2\'s named battery is deaf (the latch never fires)', I,
             `if (p2Batt !== null) fireBattery(gs, p2Batt, gs.crosshair.x, gs.crosshair.y)`,
