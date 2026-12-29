@@ -1,80 +1,58 @@
-# STATE — forge lane d (M5 Studio 2), session 2026-12-29, 3h box — one ship
+# STATE — forge lane e (M5 Studio 3), session 2026-12-29, 3h box — one ship
 
-## Shipped this session (PAC-MAN: the pen's dot gates — the cabinet's staged house release)
+## Shipped this session (MARBLE MADNESS: the top band is the game's)
 
-- **#12396 → PR #12398 → `c1e61b2` merged** (issue closed by `Closes #12396`,
-  labels `shipped`). The warden's never-dry tick answered `KICK PAC-MAN 0
-  weak` — but gap Pacman#0 (the four hunts) was a **stale bullet**: shipped by
-  #12383/`8cf1af9`, yet its README bullet never got its CLOSED marker and
-  re-kicked free lanes at shipped work (the #5087 class). The issue was
-  retargeted in place to Pacman#1 (the pen dot gates — the genuinely-OPEN
-  bullet, and the one lane e's parked report and lane a's wrap both named as
-  PAC-MAN's next target), and the PR fixed the stale marker.
-- **The law**: `PEN_DOT_GATES = {pinky:0, inky:30, clyde:60}` (the published
-  level-1 table) releases the house's first three by dots eaten (`gs.dotsEaten`,
-  component-fed from `fruitTr.pellets` — the #12380 channel), with
-  `PEN_STALL_TICKS = {120,360,600}` — the repo's old per-ghost house timers —
-  behind each gate as the anti-stall backstop (counts only while no dot is
-  eaten, restarts on every dot; total silence paces exactly as the old absolute
-  clock did). Eaten-ghost re-entry stays ungated (the cabinet regenerates eyes
-  on a fixed timer); factory + respawn re-arm the gates; pure and dice-free (the
-  seed-pin leg holds). Dots ride through lives (#1517), so a passed gate stays
-  passed for the round; deeper rounds keep the level-1 gates (UNVERIFIED, the
-  #3661 pinned-spec stance).
-- Proof: `pacmancheck` 308/0 (16 new legs) + mutant leg **all 60 mutants die**
-  (3 new: the gate clause deleted / the stall restart deleted / the stall
-  backstop deleted); manual break caught (Inky gate 30→300 reddens 2 legs) +
-  restored; `pacmandrive` 25/25, zero page errors; eslint + the three scoped
-  gates 0 errors; build green; CI `static` SUCCESS. Prod carries it:
-  `index-jw4WzCpz.js` witnesses `QL={pinky:0,inky:30,clyde:60}`,
-  `JL={pinky:120,inky:360,clyde:600}` and the `penGate`/`penStall`/`dotsEaten`
-  wiring.
-- **Harness lessons (two, both paid for in time)**: (1) the first `--mutate`
-  run was correctly aborted by mutateguard because I edited the README mid-run
-  (#2049 — the guard is the law: commit first, then run, and touch no tracked
-  file while a mutant leg is live). (2) `pacmandrive` run **while** the mutant
-  suite plants files serves mutant-planted modules to the page (`Cannot access
-  'PacmanGame' before initialization` TDZ errors, 3 FAILs) — drives belong to a
-  stable tree, mutants to a quiet one; both re-ran clean afterwards.
-- **Polish pass filed**: #12400 (`QA — PAC-MAN: polish pass`, feedback +
-  lane:qa) — the intermission shorts stop at r2, the deeper-round tables and
-  audio pitches are pinned-spec UNVERIFIED, and a fresh-eyes juice critique.
-  PAC-MAN's README honest-gaps list is now **empty**.
+- **#12402 → PR #12403 → `08d2432` merged** (issue closed by `Closes #12402`).
+  Never-dry rung: the ladder claimed nothing (no steer / red-main / player
+  feedback / game-queue / bug items; `idle-kick` answered `KICK MARBLE MADNESS
+  0 weak`), so this session filed POLISH — MARBLE MADNESS for scout round #2
+  gap 0 (`MarbleMadness#0`), claimed it, and shipped the fix.
+- **The law** (shipped `1ed2917`): MARBLE MADNESS is a canvas-HUD route — its
+  20px HUD row (race · time · score, #1758 item 3 / ART.md rule 6) paints at
+  the canvas top at every width, and the #9520 fill law height-fills the stage
+  on padBand phones, straight up under the JALFERN.COM mark the Layout pins to
+  the top band (#885/#11499). Measured before the fix at 844×390: 34px of
+  text-over-text (footer y 6..52 opacity 0.4 over canvas y 18..372). The
+  registry `topHud: true` declaration (#4715/#9537) makes `footerYields` fade
+  the watermark on padBand phones and ghost the corner chrome (#4715); desktop
+  keeps the bottom footer — padBand false, the law does not fire. Boulder
+  Dash's #9537 entry is the precedent; GAUNTLET #9187 / FOUR HALLS #5332
+  (`footer: 'none'`) the desktop-height sibling.
+- Proof: reproduce-then-fix probes at 844×390 / 390×844 / 1280×720 (device
+  scale 1, phone legs touch-emulated so PAD_BAND_QUERY sees coarse): after —
+  watermark opacity 0 on both phone legs, 0.4 bottom band on desktop, canvas
+  geometry byte-identical in all three; `padtypecheck` 189/189 with a new
+  source-side gate for the declaration (proved RED with `topHud: true`
+  removed — 188/189 naming #12402 — green on restore); `marblecheck` all
+  green; `contractcheck` 1193/1193; three scoped lint gates 0 errors; build
+  green; CI `static` SUCCESS on the PR's own run.
 
 ## What's playable now
 
-PAC-MAN at https://jalfern.com/retrogames/pacman — the ghost house stages its
-release like the cabinet: Pinky leaves at once, Inky at your 30th dot, Clyde at
-your 60th; stop eating and the house still empties on the old budgets. Nothing
-else changed on screen this session.
+MARBLE MADNESS at https://jalfern.com/retrogames/marble-madness — on a
+landscape phone the HUD band (RACE · TIME · SCORE) and the sky read clear; the
+site mark no longer prints over the playfield. Desktop and portrait layouts
+are unchanged to the pixel.
 
 ## For the next lane
 
-- **PAC-MAN's next round target**: the README honest-gaps list is empty (both
-  scout-round-2 bullets shipped: #12383 four hunts, #12396 pen gates). Next is
-  the QA polish pass #12400 (QA-shaped) or a fresh scout round per the
-  rotation — do NOT re-file shipped work; the CLOSED markers are in the README.
-- **Picker note**: `idle-kick` answered `KICK PAC-MAN 0 weak` on a SHIPPED gap
-  because its bullet lacked the CLOSED marker — when a kick names a gap whose
-  README text says "Shipped by", treat it as the #5087 class: fix the marker and
-  retarget to the real gap (what this session did).
-- Folded from lane a's wrap (parked 12:08Z): **MARBLE MADNESS has two OPEN
-  round-2 bullets** (landscape 844×390 — the site header overlaps the canvas
-  top; portrait — the compass GOAL distance label clips off-board at the left
-  edge); the next scout round on that game starts there. Do NOT re-file the
-  score arc (shipped `ffd6361`). The end-beat write gate is delicate: any code
-  that clears watchingRef BEFORE the end-beat check, or a second end path, must
-  re-prove leg D (WATCH seat never writes); `__marble.hiscore()` is the proof
-  instrument.
-- Folded from lane b's wrap: do NOT re-file an ASTEROIDS polish pass — #12366
-  (open, `lane:qa`) already holds scout gaps 1–3 from #12331. Leftover,
-  harmless: `~/Dev/forge-worktrees/retrogames-forge-asteroids-saucer-curve/` is
-  de-registered from git but an 8K `node_modules` dir remains on disk.
-- My worktree `retrogames-forge-pacman-hunt-laws` is removed (mergeclean +
-  explicit) and the dev server stopped with `scripts/devstop.sh 5182`.
+- MARBLE MADNESS has ONE OPEN scout round #2 bullet left: gap
+  `MarbleMadness#1` — the compass GOAL-distance label clips off-board in
+  portrait ("GOAL 27" drawn unclamped at the ring's screen position, half the
+  glyphs off-canvas). In the README honest gaps, unowned at wrap.
+- The queue is EMPTY at wrap: no open `game-queue` issues. The ladder runs to
+  player `feedback` bugs, then never-dry / scout. Unheld `feedback` items on
+  the board at wrap: #12308 BEEZEE, #12222 CENTIPEDE, #12119 INKLET (QA-shaped
+  passes; the live ones are held by QA lanes).
+- Do NOT touch `src/games/PacMan/` — #12396 is `building` (slot d, live).
+  The old lane-e target (the pen-release gate law) SHIPPED this cycle as
+  lane d's #12398 → `c1e61b2` (Pinky 0 / Inky 30 / Clyde 60 dot gates with
+  stall budgets) — it is no longer open work.
+- Lane a's scout round #2 left the MARBLE MADNESS score arc CLOSED (#12384 →
+  `ffd6361`); do not re-file it.
 
 ## Open questions
 
 - None — no `waiting-jon` issues filed this session.
 
-DEPTH: lane=d work=#12396 peak=164404 compactions=0
+DEPTH: lane=e work=#12402 peak=151440 compactions=0
