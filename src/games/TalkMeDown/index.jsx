@@ -940,17 +940,27 @@ export default function TalkMeDown() {
                 // silhouette the marquee band so the name always reads clean.
                 // #3978: the band grew to 82 px — the rotating tip line lives
                 // INSIDE it now, so it never prints over the GLYPH tiles.
+                // #12100: the band moved onto the rack header strip (rel y 4..68,
+                // over the timer/serial/strikes row, modules untouched) and was
+                // narrowed to the rack panel (x 20..396). At the old mid-canvas
+                // spot the HTML copy chip (bottom-anchored, pb-24) covered the
+                // name on short canvas boxes — only "T…" and "ONE SE…" peeked at
+                // its edge. The chip top clears y 68 on every realistic viewport
+                // (desktop box ≈ ART 220 settled), so marquee and copy stack
+                // never share a band again. The old full-width band (x 124..496)
+                // also spilled its silhouette over the manual page's left column;
+                // at the old y the chip hid that, at the new y it showed.
                 g.fillStyle = 'rgba(6,4,10,0.72)'
-                g.fillRect(124, 104, 372, 82)
+                g.fillRect(20, 4, 376, 64)
                 g.fillStyle = '#3a1f2a'
-                g.fillRect(124, 104, 372, 1); g.fillRect(124, 185, 372, 1)
+                g.fillRect(20, 4, 376, 1); g.fillRect(20, 67, 376, 1)
                 g.font = '24px "Press Start 2P", monospace'; g.fillStyle = '#ffd23e'
-                g.fillText('TALK ME DOWN', 150, 130)
+                g.fillText('TALK ME DOWN', 208 - g.measureText('TALK ME DOWN').width / 2, 30)
                 g.font = '8px "Press Start 2P", monospace'; g.fillStyle = '#ff6a5e'
-                g.fillText('ONE SEES THE BOMB  ·  ONE HOLDS THE MANUAL', 132, 156)
+                g.fillText('ONE SEES THE BOMB  ·  ONE HOLDS THE MANUAL', 208 - g.measureText('ONE SEES THE BOMB  ·  ONE HOLDS THE MANUAL').width / 2, 44)
                 if (now - msgAtRef.current > 2600) { msgAtRef.current = now; msgIdxRef.current = (msgIdxRef.current + 1) % ATTRACT_MSGS.length }
                 g.font = '9px "Press Start 2P", monospace'; g.fillStyle = '#7dffb0'
-                g.fillText(ATTRACT_MSGS[msgIdxRef.current], (ART.W - ATTRACT_MSGS[msgIdxRef.current].length * 9) / 2, 178)
+                g.fillText(ATTRACT_MSGS[msgIdxRef.current], 208 - g.measureText(ATTRACT_MSGS[msgIdxRef.current]).width / 2, 60)
                 // The blinking start cue lives in the HTML copy stack below —
                 // one message layer, never canvas + HTML stacked on the same band.
             } else if (screenRef.current === 'select') {
