@@ -609,7 +609,19 @@ export function paintWorld(ctx, gs, tick, camX) {
                 ctx.fillStyle = '#1c2230'
                 ctx.fillRect(cx - 5, cy - 3, 10, 3)
                 ctx.fillRect(cx - 3, cy - 5, 6, 2)
-                ctx.fillStyle = '#384050'
+                // the moon's answer on the dead (#12109): the body stays darker
+                // than the night, but its top faces catch the cold source — a
+                // 1 px moon-grey rim on the wedge's crown and shoulders (the cap
+                // already carries this seam grey as moonlight), and the helm dot
+                // lifted to the soul's own pale, the wisp colour the rise arrives
+                // in. The promise is then perceptible at play scale AND at phone
+                // scale, and the risen sentry still reads as an answer: its living
+                // ink (paintLeaper/paintSpiker) is nothing like this wedge.
+                ctx.fillStyle = '#687080'
+                ctx.fillRect(cx - 3, cy - 5, 6, 1)
+                ctx.fillRect(cx - 5, cy - 3, 2, 1)
+                ctx.fillRect(cx + 3, cy - 3, 2, 1)
+                ctx.fillStyle = '#a8c8e0'
                 ctx.fillRect(cx - 1, cy - 5, 2, 2)
             }
             continue
