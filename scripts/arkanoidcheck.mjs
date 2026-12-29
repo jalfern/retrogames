@@ -91,6 +91,7 @@ console.log('rules')
     const gs2 = makeGame(0)
     build(gs2, 1)
     const silver = gs2.bricks.find((x) => x.kind === 'silver')
+    const silverScore0 = gs2.score
     let hits = 0
     for (let i = 0; i < 4000 && silver.alive && hits < 3; i++) {
         gs2.balls[0].stuck = false
@@ -100,6 +101,9 @@ console.log('rules')
         gs2.events.splice(0)
     }
     ok(hits === 2 && !silver.alive, 'silver takes exactly 3 contacts (2 clanks + kill)', `hits=${hits}`)
+    // #12086 — the cabinet's silver law: the kill pays 50 × the stage number
+    // (round 1 here), and only the kill pays — the two clanks stay silent.
+    ok(gs2.score - silverScore0 === CFG.silverBase * 2, 'the silver kill pays 50 × the stage and nothing before it', `paid=${gs2.score - silverScore0}`)
 
     const gs3 = makeGame(0)
     build(gs3, 2)
@@ -161,12 +165,36 @@ console.log('laser vs bricks (#12042 scout round 2)')
     const score0 = gs.score
     for (let i = 0; i < 14 && gs.lasers.length; i++) step(gs, { l: false, r: false, fire: false })
     ok(gs.bricks[0].alive === false, 'a bolt kills a normal brick in one contact', `alive=${gs.bricks[0].alive}`)
-    ok(gs.score === score0 + 2 * CFG.roundScores[0], 'the two kills pay the round brick score', `score=${gs.score - score0}`)
+    ok(gs.score === score0 + 2 * CFG.brickScores[0], 'the two row-0 kills pay the colour ladder (red 100 each)', `score=${gs.score - score0}`)
     ok(gs.bricks[1].hp === 2 && gs.bricks[1].alive, 'a bolt chips silver on the ball ledger (3 -> 2)', `hp=${gs.bricks[1].hp}`)
     ok(gs.bricks[2].alive === true, 'gold stops the bolt unharmed', `alive=${gs.bricks[2].alive}`)
     ok(gs.bricks[3].alive === false && gs.capsules.some((c) => c.kind === 'L'), 'a laser-killed carrier still drops its capsule', JSON.stringify(gs.capsules.map((c) => c.kind)))
     ok(gs.lasers.length === 0, 'every bolt dies on its first contact', `left=${gs.lasers.length}`)
     ok(gs.events.some((e) => e.type === 'goldHit') && gs.events.some((e) => e.type === 'silverHit'), 'the clank and the chip both answer in events')
+}
+
+// --------------------------------------------- score economy (#12086) ----
+// The cabinet's ledger, read off two contacts: a caught pill pays 1,000 and a
+// hit on DOH's hull pays 1,000. (The colour law is pinned by the laser test
+// above; the silver law by the rules block; the eye/phase/win rates by the
+// boss ledger below.)
+console.log('score economy (#12086)')
+{
+    const { CFG, makeGame, step } = await freshSim()
+    const gsc = makeGame(0)
+    gsc.capsules = [{ x: gsc.paddle.x, y: CFG.paddleY, kind: 'S' }]
+    const c0 = gsc.score
+    step(gsc, {})
+    ok(gsc.score === c0 + CFG.capsuleScore && gsc.capsules.length === 0, 'a caught capsule pays 1,000', `paid=${gsc.score - c0}`)
+
+    const gsb = makeGame(0)
+    gsb.round = 6
+    gsb.bricks = []
+    gsb.balls = [{ x: 164, y: 24, vx: 0, vy: -2, stuck: false, held: 0, caught: 0 }]
+    gsb.boss = { swayT: 0, x: 128, y: CFG.bossY, phase: 0, eyes: CFG.bossPhases[0].map((dx) => ({ dx, alive: true })), shootT: 1e9, spawnT: 1e9 }
+    const b0 = gsb.score
+    step(gsb, {})
+    ok(gsb.score === b0 + CFG.bossHitScore && gsb.events.some((e) => e.type === 'bossThud'), 'a hit on the DOH hull pays 1,000', `paid=${gsb.score - b0}`)
 }
 
 // --------------------------------------------- the grip tightens (#12161) ----

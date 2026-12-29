@@ -130,12 +130,17 @@ next ideas".
   twin lasers that destroy every brick but gold, chip silver on the ball's
   own hp ledger and die on gold — the fortresses stay fortresses, and the
   capsule finally has a reason to exist.
-- **The score economy is a fiftieth of the cabinet's** (scout, slot d round
-  2): bricks pay 1–13 points and capsules 20 where the original pays 50–120
-  by brick colour and 1,000 per capsule (silver 50× the stage, a DOH hit
-  1,000). Measured: a perfect zero-death clear ends at 21,794, so the shipped
-  "1UP every 10,000" promise only ever pays on a flawless run and a real
-  player's ticker climbs in ones.
+- **SHIPPED (#12086) — the score economy was a fiftieth of the cabinet's**
+  (scout, slot d round 2): bricks now pay the cabinet's colour ladder — red
+  100, orange 60, yellow 50, green 90, cyan 70, violet 120 — silver kills pay
+  50 × the stage and only the kill (the clanks stay silent), caught capsules
+  pay 1,000, and a hit on DOH's hull pays 1,000 (eyes 100, phase 500, win
+  2,000 unchanged). Salvage sums each remaining brick's own colour value
+  instead of a flat round rate. Measured: the perfect zero-death pilot clear
+  ends at **75,000** (was 21,794) and mints **7** lives along the way, so the
+  "1UP every 10,000" promise pays repeatedly inside a real run, not only on a
+  flawless finish. The colour, silver and capsule laws are pinned by
+  `arkanoidcheck` assertions.
 - **SHIPPED (#12161) — the ball never sped up inside a round**: the grip now
   tightens like the cabinet's — every 4 bricks chewed (+0.055) and every
   back-wall kiss (+0.05, six max) steps the ball up, both capped (maxRamp
