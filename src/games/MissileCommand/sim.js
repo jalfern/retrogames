@@ -93,6 +93,15 @@ const SILO_X = [40, 400, 760]
 export const CITY_EVERY = 10000
 export const REVIVE_FX_TICKS = 40
 
+// #12449 — a town still rising over its restore tell is not yet a target or
+// a casualty: the fireball that emptied the board passes through the rise-in
+// instead of re-killing the credit on the spot. Keyed off the live reviveFx
+// (#3753's tell): wave-break redraws push it inside the 180-tick break and it
+// decays in 40, so no wave ever opens with a rising town and every existing
+// trace is untouched. SILO_X never collides with CITY_X — the same test is
+// silent for batteries.
+const isRising = (gs, t) => gs.reviveFx.some((f) => f.x === t.x)
+
 // ------------------------------------------------------------------ world ----
 // #3630 slice 2 — two-player alternating play (Atari 1981 manual §6, games
 // 18–34): players take the board one wave at a time, both scores are shown,
@@ -472,7 +481,7 @@ export function tickMc(gs, cmd = null) {
         if (gs.smartLeftInWave > 0) {
             gs.smartTimer--
             if (gs.smartTimer <= 0) {
-                const targets = [...gs.cities, ...gs.silos].filter((t) => t.alive)
+                const targets = [...gs.cities, ...gs.silos].filter((t) => t.alive && !isRising(gs, t))
                 if (targets.length > 0) {
                     const pick = chooseEnemySpawn(gs.rand, targets)
                     gs.warheads.push({
@@ -500,7 +509,7 @@ export function tickMc(gs, cmd = null) {
             gs.spawnTimer--
             if (gs.spawnTimer <= 0) {
                 if (gs.missilesLeftInWave > 0) {
-                    const targets = [...gs.cities, ...gs.silos].filter((t) => t.alive)
+                    const targets = [...gs.cities, ...gs.silos].filter((t) => t.alive && !isRising(gs, t))
                     if (targets.length > 0) {
                         const pick = chooseEnemySpawn(gs.rand, targets)
                         gs.warheads.push({
@@ -573,7 +582,7 @@ export function tickMc(gs, cmd = null) {
         s.frame = Math.floor(gs.tick / 8) % 4 // 4-frame hover cycle (#ART.md bar 2)
         s.fireTimer--
         if (s.fireTimer <= 0 && s.x > 40 && s.x < SCREEN_WIDTH - 40) {
-            const targets = [...gs.cities, ...gs.silos].filter((t) => t.alive)
+            const targets = [...gs.cities, ...gs.silos].filter((t) => t.alive && !isRising(gs, t))
             if (targets.length > 0) {
                 const pick = targets[Math.floor(gs.rand() * targets.length)]
                 gs.warheads.push({
@@ -670,7 +679,9 @@ export function tickMc(gs, cmd = null) {
             }
         })
         ;[...gs.cities, ...gs.silos].forEach((t) => {
-            if (t.alive) {
+            // #12449 — a rising town is not yet a casualty (the fireball that
+            // emptied the board passes through the rise-in; the isRising law).
+            if (t.alive && !isRising(gs, t)) {
                 const dx = t.x - e.x
                 const dy = t.y - e.y
                 if (Math.sqrt(dx * dx + dy * dy) < e.radius) {
@@ -699,9 +710,32 @@ export function tickMc(gs, cmd = null) {
                         })
                     }
                     if (gs.cities.every((c) => !c.alive)) {
-                        gs.over = true
-                        gs.state = 'gameOver'
-                        gs.events.push('over')
+                        // #12449 — the arcade's conditional game-over law
+                        // (Wikipedia §Gameplay, the source this README already
+                        // cites): the run ends "once all six cities are destroyed
+                        // and the player neither has any in reserve nor earns one
+                        // during the current level" — and bonus cities "can be
+                        // kept in reserve and are automatically deployed as
+                        // needed". A banked credit (the #3753 ledger) now spends
+                        // AT THE HOLE instead of waiting for a wave break that
+                        // never comes: the pick rides gs.cityRand (gs.rand never
+                        // shifts — the dedicated-stream law holds), the town
+                        // rises over the same 40-tick tell and is not yet a
+                        // target, the wave goes on, and THE END waits for a
+                        // board with no credit left. Below the 10k threshold
+                        // revivePending never exists, so every waves 1..5 proof
+                        // replays byte-identical.
+                        if (gs.revivePending > 0) {
+                            const c = gs.cities[Math.floor(gs.cityRand() * gs.cities.length)]
+                            c.alive = true
+                            gs.revivePending--
+                            gs.reviveFx.push({ x: c.x, t: REVIVE_FX_TICKS })
+                            gs.events.push('revive')
+                        } else {
+                            gs.over = true
+                            gs.state = 'gameOver'
+                            gs.events.push('over')
+                        }
                     }
                 }
             }
