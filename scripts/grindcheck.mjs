@@ -356,7 +356,7 @@ if (MUTI > -1 && !MUT) {
         'riderflat', 'ridersaveclobber', 'riderjunkaccept', 'riderunwire', 'shelfdeaf', 'shelfunwire',
         'copingverbs', 'lot-link', 'quarry-link', 'quarry-link-south', 'commons-link', 'terminal-link',
         'fliquiet', 'floatquiet', 'civildrop', 'parkbedflat',
-        'popbeat', 'gleanexit', 'deckrecoil', 'baildust']
+        'popbeat', 'gleanexit', 'deckrecoil', 'baildust', 'rigstale']
     const survived = []
     const crashed = []
     const anchored = []
@@ -32078,6 +32078,135 @@ const WORDS62 = {
     const share9105 = void9105 / DIRS9105.length
     ok('#9105 the terminal-view row — the frozen repro view (seat card 12, teleport (264,0), push east; pose + 15 band rays frozen from the repro camera) ray-sampled against the shipped scene graph and the source-carried dome radius (BackSide as shipped; the ray budget rides the dome — far = R + 64, the budget follows the dome wherever it grows): the band\'s black-pixel share = void rays / 15, the raycaster the pixel sampler (a ray meeting nothing renders the clear colour) — shipped 0.000 (every ray meets the dome: the open side wears the house gradient to the horizon), and the mutant proves the tooth (domeoff: the pose stands outside the sphere and 12 of the 15 rays escape — share 0.800 > the 0.05 bar; the three that remain meet the shrunk sphere\'s far face within the mutant\'s own budget, measured)',
         share9105 < 0.05, `voidShare=${share9105.toFixed(3)} (${void9105}/${DIRS9105.length}) R=${R9105}`)
+}
+
+// ── #12544 — THE CAMPUS'S STATIC VIEWS WEAR THE RIG'S SKY, NOT THE ORIGIN'S ────
+// #11160 (Jon, 2026-12-25) — the #9105 wire above proves the TERMINAL's chase
+// view; its open follow-up asks the question the chase proof cannot: a view
+// whose camera is not the chase cam — the attract tour crane, the death recap
+// flight, the #3325 free-cam orbit — sits wherever the lens puts it, and at
+// the campus (the first park east of x 576: the hall's rails ride x 594..612,
+// the gate stands at 616, the line rides out the far side to the east bound)
+// the camera's distance from the origin reaches ~624 m, past the 592 m dome
+// (SKY_DOME_R). If the rig goes stale there, the open face renders as the
+// clear colour — the black band between beam and floor, #9105's own shape.
+// The proof: #9105's runtime shape (frozen pose + 15 band rays, the raycaster
+// the pixel sampler) extended to the campus static-view poses under EACH
+// camera mode, the dome's centre carried by the source's own rig contract —
+// updateSkyRig's `rig.position.copy(camera.position)` (#8858/#9146's every-
+// mode claim) seats the dome ON the lens, so the shipped scene covers every
+// mode at ANY distance from the origin. Prove-red: MUT=rigstale retires the
+// copy — the rig goes stale at the origin — and the campus poses, outside the
+// origin sphere, escape to the clear colour on the band's east face. The fix
+// shape #11160 names (extend the rig to every mode, NEVER raise R past the
+// silhouette shell's 600 — #11149) is what the static row pins; the runtime
+// row answers the slice: found-0 closes it honestly, a named void opens the
+// fix.
+{
+    const artRaw12544 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const idxRaw12544 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const simRaw12544 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    // the plant: retire the rig's copy — the dome stays at the origin while
+    // the lens rides east (the exact staleness #11160 asks about)
+    const artMut12544 = MUT === 'rigstale'
+        ? artRaw12544.replace('rig.position.copy(camera.position)', 'rig.position.set(0, 0, 0)')
+        : artRaw12544
+    const n12544 = (s, sub) => s.split(sub).length - 1
+    const R12544_OF = (s) => { const m = s.match(/export const SKY_DOME_R = (\d+)/); return m ? Number(m[1]) : NaN }
+    const R12544 = R12544_OF(artMut12544)
+    // the static row — the mechanism, pinned single-sited: the rig copies the
+    // lens (one contract, one call site), the call sits before the draw (the
+    // rig is fresh at every rendered frame — every mode rides the one loop),
+    // the dome stays inside the silhouette shell (R < 600, #11149), sim clean
+    const callIdx12544 = idxRaw12544.indexOf('updateSkyRig(camera)')
+    const drawIdx12544 = idxRaw12544.indexOf('renderer.render(scene, camera)')
+    ok('#12544 the campus static-view coverage mechanism — THE RIG RIDES THE LENS, single-sited: updateSkyRig exists once and copies camera.position onto the rig (the dome seats ON the lens, so EVERY camera mode — chase, orbit, attract, death recap — is covered at ANY distance from the origin), index.jsx calls it exactly once and BEFORE renderer.render (one player-visible render path, the rig fresh at every drawn frame), the dome stays inside the silhouette shell (R < 600 — #11149: raising it unmasks the far-background band) and the sim hears none of it; prove-red: MUT=rigstale retires the copy — the rig goes stale at the origin and this row reddens (the count falls to zero)',
+        n12544(artMut12544, 'export function updateSkyRig(camera)') === 1
+        && n12544(artMut12544, 'rig.position.copy(camera.position)') === 1
+        && n12544(artMut12544, 'new THREE.SphereGeometry(SKY_DOME_R, 24, 12)') === 1
+        && R12544 < 600
+        && n12544(idxRaw12544, 'updateSkyRig(camera)') === 1
+        && callIdx12544 > -1 && drawIdx12544 > callIdx12544
+        && !/SKY_DOME_R|updateSkyRig/.test(simRaw12544),
+        `rigCopy=${n12544(artMut12544, 'rig.position.copy(camera.position)')} callsite=${n12544(idxRaw12544, 'updateSkyRig(camera)')} beforeDraw=${callIdx12544 > -1 && drawIdx12544 > callIdx12544} R=${R12544} cap=600 simClean=${!/SKY_DOME_R|updateSkyRig/.test(simRaw12544)}`)
+
+    // the runtime row — the campus static-view poses under each camera mode:
+    // the rider at the east bound (620, 0, -8), the gate line's own exit, and
+    // each mode's lens frozen from its shipped placement — chase 8 m behind
+    // (#9105's own chase-rig margin), the #3325 orbit at its due-east worst
+    // case (rider + 4.8 ring, +2.0 — the issue's ~624 m), the tour crane and
+    // the recap flight at the campus-east vantage over the hall (their stops
+    // are seed-generated along the ridden line; ANY pose east of x 592 is
+    // outside the origin sphere, which is the question the row answers). The
+    // dome's centre is carried by the mutated source's own contract: the copy
+    // line live seats it on the lens (shipped: every ray meets the dome under
+    // all four modes, share 0.000); retired (rigstale) the dome stands at the
+    // origin and the east-fanned band — the campus's open face, away from the
+    // origin — escapes to the clear colour, over the 0.05 bar. buildPark
+    // bakes its concrete texture through a canvas, so the check stands in a
+    // fake document for the build (the #9105 idiom) and restores it.
+    const ctx12544 = new Proxy({}, {
+        get: (t, p) => (p in t ? t[p] : (..._a) => ({ addColorStop() {} })),
+        set: (t, p, v) => { t[p] = v; return true },
+    })
+    const prevDoc12544 = globalThis.document
+    Object.defineProperty(globalThis, 'document', {
+        value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx12544 }), createElementNS: () => ({ addEventListener() {}, removeEventListener() {} }) },
+        configurable: true, writable: true,
+    })
+    const THREE12544 = await import('three')
+    const AA12544 = await import('../src/games/GrindCity/art.js')
+    const scene12544 = new THREE12544.Scene()
+    AA12544.buildPark(scene12544)
+    const rigFollows12544 = n12544(artMut12544, 'rig.position.copy(camera.position)') === 1
+    // the four frozen camera poses at the campus east bound (x 604..624.8 —
+    // every one past the 592 circle; chase/orbit from the shipped camera
+    // code, the crane/recap vantages over the hall the tour's campus stop rides)
+    const POSES12544 = [
+        ['chase', 612, 2.6, -8],      // rider (620,0,-8) heading east, lens 8 m behind
+        ['orbit', 624.8, 2.0, -8],    // #3325: rider + 4.8 ring due east, +2.0 — the ~624 m
+        ['attract', 604, 16, -8],     // tour crane, vantage over the hall (x 594..612)
+        ['recap', 608, 14, -8],       // death recap flight, same grammar, over the gate approach
+    ]
+    // the band's open face: #9105's 15-ray fan (5 columns x 3 rows) transposed
+    // to face EAST — the campus's open face is the side away from the origin,
+    // where a stale rig wears the clear colour between beam and floor
+    const DIRS12544 = [
+        [0.786924, 0.126572, 0.603929], [0.787819, 0.079934, 0.610698], [0.786928, 0.032164, 0.616206],
+        [0.887622, 0.142777, 0.437883], [0.891372, 0.090445, 0.444157], [0.892633, 0.036486, 0.449305],
+        [0.964977, 0.155228, 0.211481], [0.971608, 0.098592, 0.215077], [0.975123, 0.03986, 0.218051],
+        [0.985852, 0.158595, -0.054259], [0.993372, 0.100806, -0.055221], [0.997597, 0.040781, -0.056017],
+        [0.905889, 0.145742, -0.397648], [0.910266, 0.092379, -0.403587], [0.912011, 0.037285, -0.408468],
+    ]
+    const rc12544 = new THREE12544.Raycaster()
+    let void12544 = 0
+    let rays12544 = 0
+    for (const [mode, px, py, pz] of POSES12544) {
+        // the dome's centre: the source-carried rig contract — on the lens when
+        // the copy line is live, at the origin when rigstale retires it
+        const dome = new THREE12544.Mesh(
+            new THREE12544.SphereGeometry(R12544, 24, 12),
+            new THREE12544.MeshBasicMaterial({ side: THREE12544.BackSide }))
+        if (rigFollows12544) dome.position.set(px, py, pz)   // stale (rigstale): the dome never left the origin
+        scene12544.add(dome)
+        scene12544.updateMatrixWorld(true)
+        for (const d of DIRS12544) {
+            rc12544.set(new THREE12544.Vector3(px, py, pz),
+                new THREE12544.Vector3(d[0], d[1], d[2]).normalize())
+            // the budget rides the dome: far = R + 64 (the #9105 idiom — the
+            // faceted sphere reads a hair under its radius; the budget follows
+            // the dome wherever it grows and shrinks with the mutant's)
+            rc12544.far = R12544 + 64
+            if (rc12544.intersectObjects(scene12544.children, true).length === 0) void12544++
+            rays12544++
+        }
+        scene12544.remove(dome)
+    }
+    if (prevDoc12544 === undefined) { try { delete globalThis.document } catch { /* keep */ } }
+    else Object.defineProperty(globalThis, 'document', { value: prevDoc12544, configurable: true, writable: true })
+    const share12544 = void12544 / rays12544
+    ok('#12544 the campus static-view row — the frozen campus-east poses under EACH camera mode (chase 8 m behind the rider at the gate line\'s exit, the #3325 orbit at its due-east worst case, the tour crane and the death recap flight at the campus-east vantage — every pose past the 592 circle, the first the campus can expose) ray-sampled against the shipped scene graph, the dome\'s centre carried by the source\'s own rig contract (the copy line live seats it ON the lens — shipped: all 60 rays meet the dome under all four modes, share 0.000; rigstale retires the copy, the dome stands at the origin and the east-fanned band escapes to the clear colour, over the 0.05 bar): the band\'s black-pixel share = void rays / 60, the raycaster the pixel sampler (a ray meeting nothing renders the clear colour)',
+        share12544 < 0.05, `voidShare=${share12544.toFixed(3)} (${void12544}/${rays12544}) R=${R12544} rigFollows=${rigFollows12544} modes=${POSES12544.length}`)
 }
 
 // #9140 — THE FIT-OUT LAW: the terminal's dressing is distributed along the
