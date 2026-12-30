@@ -1857,6 +1857,12 @@ export const GAMES = [
     },
     {
         path: '/bomb-defuse',
+        // #12080 item 5: the face object-contains into the whole frame and its
+        // bottom HUD band (SCORE / SYNC WINDOW / P2 CPU) owns the bottom — the
+        // site footer painted over it once the board went full-bleed at desktop
+        // (TEN-DEEP #1351 / MYST precedent: a route whose own bottom surface is
+        // the footer's collision opts out).
+        footer: 'none',
         showcase: 'coop',
         pad: { layout: 'dpad', aLabel: 'ACT', buttons: [{ label: 'HOLD', code: 'KeyB' }], reason: 'every step asks for two things at once: the d-pad aims the cutter arm, ACT turns the key / snips / seats the needle, HOLD pins the stabilizer bar · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',

@@ -1289,12 +1289,17 @@ function RelayStrip({ gsRef, hudRef, seatsRef, netRef, canvasRef, topRef, newRec
             if (!alive) return
             const next = facts()
             setSnap((prev) => (prev && next && JSON.stringify(prev) === JSON.stringify(next)) ? prev : next)
-            // hug the face's bottom edge — measured, so any viewport letterboxes right
+            // hug the face's bottom edge — measured, so any viewport letterboxes right.
+            // #12080 item 5: the face object-contains into its element box, and the
+            // element is the whole band now — hug the CONTAINED bitmap's bottom edge
+            // (and width), not the element's, or the strip lands below the fold.
             const cv = canvasRef.current
             const box = boxRef.current
             if (cv && box && box.parentElement) {
-                box.style.top = `${cv.offsetTop + cv.offsetHeight + 10}px`
-                box.style.width = `${Math.min(cv.offsetWidth, box.parentElement.clientWidth - 12)}px`
+                const s = Math.min(cv.offsetWidth / W, cv.offsetHeight / H)
+                const faceBottom = cv.offsetTop + (cv.offsetHeight - H * s) / 2 + H * s
+                box.style.top = `${faceBottom + 10}px`
+                box.style.width = `${Math.min(W * s, box.parentElement.clientWidth - 12)}px`
             }
         }
         tick()
@@ -1893,8 +1898,15 @@ export default function BombDefuseGame() {
             if (!c) return false
             const r = c.getBoundingClientRect()
             if (!r.width || !r.height) return false
-            const x = ((ev.clientX - r.left) / r.width) * W
-            const y = ((ev.clientY - r.top) / r.height) * H
+            // #12080 item 5: the face object-contains into the element box, so
+            // the element rect is not the bitmap's box — map through the
+            // contained bitmap's own origin and scale (same math the draw
+            // transform inverts).
+            const s = Math.min(r.width / W, r.height / H)
+            const ox = r.left + (r.width - W * s) / 2
+            const oy = r.top + (r.height - H * s) / 2
+            const x = (ev.clientX - ox) / s
+            const y = (ev.clientY - oy) / s
             return x >= 360 && x <= 472 && y >= 140 && y <= 206
         }
         // #12033 scout: the touch refusal for the CO-OP crew tile — an honest
@@ -2621,10 +2633,16 @@ export default function BombDefuseGame() {
 
     return (
         <div className="relative flex h-full w-full items-center justify-center bg-black">
+            {/* #12080 item 5: the face object-contains into the whole band the
+                shell leaves, the house fit (#12007 family) — at 1280x720 that
+                is an exact 2x integer step, crisp under `pixelated`, where the
+                old max-h/max-w left the 640x360 plate a postage stamp in a
+                black void. Backing store stays 640x360: same machine, bigger
+                room. */}
             <canvas
                 ref={canvasRef}
-                className="max-h-full max-w-full"
-                style={{ imageRendering: 'pixelated', aspectRatio: `${W} / ${H}` }}
+                className="block h-full w-full object-contain"
+                style={{ imageRendering: 'pixelated' }}
             />
             {/* #12080 item 1: the phone relay — dead-space hardware that reads
                 the face's facts at phone sizes. Play AND result; never paused.
