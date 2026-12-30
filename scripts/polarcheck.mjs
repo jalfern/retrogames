@@ -17,7 +17,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { makeGame, step, decide, volleyOK, survives, freeze, thaw, CFG, stateHash, L, D } from '../src/games/Polarity/sim.js'
 import { REGISTRY, resolvePath, MAX_STEP, W } from '../src/games/Polarity/paths.js'
 import { WAVES } from '../src/games/Polarity/waves.js'
-import { dartHull } from '../src/games/Polarity/hulls.js'
+import { dartHull, spearHull } from '../src/games/Polarity/hulls.js'
 import { plan } from '../src/games/Polarity/planner.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -596,6 +596,107 @@ if (MUT) {
             pull(path)
         }
     }
+}
+
+// ------------------------------------------------------------------ spear ----
+// #12551 bullet 2: the third hostile kind — column artillery with its own
+// hull and telegraph. The pins: stage 0's roster stays pristine (the
+// determinism fixtures replay it tick-for-tick), the lock freezes the pilot
+// position at charge start and the bolt flies at THAT spot even after the
+// pilot moves, the volley gate defers the charge (never cancels it), and
+// the spear dies to opposite-color fire so stages still clear.
+section('SPEAR FLEET (#12551: lock-on artillery — telegraph, aimed bolt, gate defer, killable)')
+{
+    ok(!makeGame(0).enemies.some((e) => e.kind === 'spear'),
+        'stage 0 roster is pristine — the determinism fixtures replay it exactly')
+    const g = makeGame(1)
+    const sps = g.enemies.filter((e) => e.kind === 'spear')
+    ok(sps.length === 2 && makeGame(2).enemies.filter((e) => e.kind === 'spear').length === 2,
+        'stages 1 and 2 each field the spear battery')
+    ok(CFG.hp.spear === 3 && CFG.score.spear > CFG.score.dart,
+        'the spear is a heavy kill — 3 hp, more than a dart pays')
+    ok(CFG.spearCharge >= 30 && CFG.spearV < CFG.bulletV && CFG.spearV >= 2,
+        'the telegraph is long enough to read and the bolt is watchable artillery — slower than the player gun, still a threat')
+
+    // surgical rig: force the first spear onto its rail, ready to charge
+    for (let t = 0; t < 200 && g.phase !== 'play'; t++) step(g, {})
+    const sp = sps[0]
+    sps[1].state = 'dead' // only ONE spear lives — the bolt we find is sp's
+    sp.state = 'hold'; sp.path = null; sp.nextShot = 0; sp.chargeT = 0
+    const opp = sp.color === L ? D : L
+
+    // gate CLOSED at charge start: no lock, no bolt — the spear defers
+    g.events.length = 0
+    for (let t = 0; t < CFG.flipGap + 2; t++) {
+        g.lastVolley = { color: opp, tick: g.tick } // pinned shut every tick
+        step(g, {})
+    }
+    ok(!g.events.some((e) => e.type === 'spearCharge' || (e.type === 'efire' && e.kind === 'spear')),
+        'a gated spear defers its charge — no lock and no bolt while the gap is closed')
+
+    // gate OPEN: the lock freezes the pilot position, and the pilot MOVES —
+    // the bolt must still fly at the OLD spot
+    const px = g.player.x, py = g.player.y
+    g.events.length = 0
+    g.lastVolley = null
+    step(g, {})
+    const lock = g.events.find((e) => e.type === 'spearCharge')
+    ok(!!lock, 'an ungated ready spear charges — the telegraph starts')
+    ok(lock && lock.aimX === px && lock.aimY === py, 'the lock freezes the pilot position at charge start')
+    ok(sp.chargeT > 0 && sp.chargeT <= CFG.spearCharge, 'the charge counts down from the telegraph length')
+    g.player.x = px > 112 ? px - 44 : px + 44 // step away DURING the charge
+
+    let bolt = null
+    for (let t = 0; t < CFG.spearCharge + 8 && !bolt; t++) {
+        step(g, {})
+        bolt = g.enemyShots.find((b) => b.kind === 'spear') || bolt
+    }
+    ok(!!bolt, 'the charged spear fires its aimed bolt')
+    if (bolt) {
+        const ox = sp.x, oy = sp.y + 9 // the bolt leaves from the lance tip
+        const bs = Math.hypot(bolt.vx, bolt.vy) || 1
+        // toward the LOCK: cross product of bolt direction and aim vector ~ 0
+        const ax = lock.aimX - ox, ay = lock.aimY - oy
+        const as = Math.hypot(ax, ay) || 1
+        const crossLock = Math.abs((bolt.vx / bs) * (ay / as) - (bolt.vy / bs) * (ax / as))
+        ok(crossLock < 1e-6, 'the bolt flies exactly at the locked position')
+        // NOT at where the pilot is now: the pilot stepped 44px, the angle must differ
+        const nx = g.player.x - ox, ny = g.player.y - oy
+        const ns = Math.hypot(nx, ny) || 1
+        const crossNow = Math.abs((bolt.vx / bs) * (ny / ns) - (bolt.vy / bs) * (nx / ns))
+        ok(crossNow > 0.05, 'movement IS the answer — the bolt misses the pilot who stepped')
+    }
+
+    // killable: opposite-color fire puts the spear down, and the kill pays
+    g.player.invuln = 999 // the surgical rig survives its own crossfire
+    const scoreBefore = g.score
+    let hits = 0
+    for (let k = 0; k < CFG.hp.spear && sp.state !== 'dead'; k++) {
+        g.shots.push({ x: sp.x, y: sp.y, vx: 0, vy: -1, color: opp })
+        step(g, {})
+        hits++
+    }
+    ok(sp.state === 'dead', 'the spear dies to opposite-color fire — stages can still clear')
+    ok(g.score > scoreBefore, 'the spear kill pays a score')
+
+    // hull: the fleet's third silhouette — a TALL lance, not a wing
+    const span = (pts) => {
+        const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1])
+        return [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)]
+    }
+    const [sw, shH] = span(spearHull().outline)
+    const [, ldH] = span(dartHull('L', 0).outline)
+    const [, dmH] = span(dartHull('D', 0).outline)
+    ok(shH > ldH && shH > dmH && shH >= 20 && sw >= 14,
+        'the spear hull is the tallest silhouette of the fleet — barbs flare, tip leads down')
+    const tip = spearHull().outline.reduce((a, p) => (p[1] > a[1] ? p : a))
+    ok(Math.abs(tip[0]) <= 2, 'the spear tip leads straight down — the point the bolt leaves from')
+
+    // renderer: spears are painted as spears, with the lock-line telegraph
+    const jsx = readFileSync(new URL('../src/games/Polarity/index.jsx', import.meta.url), 'utf8')
+    ok(/drawSpear\(e, tk\)/.test(jsx), 'the renderer dispatches spears to the spear painter — not the dart default')
+    ok(/e\.chargeT > 0/.test(jsx) && /setLineDash\(\[3, 5\]\)/.test(jsx),
+        'the charge telegraph draws a dashed lock line from tip to aim')
 }
 
 // ------------------------------------------------------------------ mutations ----

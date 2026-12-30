@@ -32,7 +32,9 @@ function predictX(gs, e, flight) {
         const u = Math.min(1, (e.uT + flight) / e.path.ticks)
         return e.path.fn(u)[0]
     }
-    if (e.kind === 'weaver' || e.kind === 'core') return e.x
+    // #12551: spears hold dead-still on the high rail (no sway, no drift) —
+    // predict as a fixed point like weavers/core
+    if (e.kind === 'weaver' || e.kind === 'core' || e.kind === 'spear') return e.x
     return e.x + CFG.swayAmp * (Math.sin((gs.pt + flight) / CFG.swayPeriod * Math.PI * 2) - Math.sin(gs.pt / CFG.swayPeriod * Math.PI * 2))
 }
 

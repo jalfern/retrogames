@@ -87,6 +87,17 @@ export const REGISTRY = {
         ticks: 120, end: 'slot',
         build: (c) => [[W + 26, c.y + 12], [W - 42, c.y + 16], [c.x, c.y]],
     },
+    // #12551: spears DROP onto the high rail from above and STOP — the same
+    // fixed-x contract as the weavers, but the approach is vertical so the
+    // silhouette (a descending spike) reads differently from the rail slide
+    entrySpearL: {
+        ticks: 120, end: 'slot',
+        build: (c) => [[c.x - 26, -26], [c.x - 8, c.y - 38], [c.x, c.y]],
+    },
+    entrySpearR: {
+        ticks: 120, end: 'slot',
+        build: (c) => [[c.x + 26, -26], [c.x + 8, c.y - 38], [c.x, c.y]],
+    },
 }
 
 function catmull(p, u) {
