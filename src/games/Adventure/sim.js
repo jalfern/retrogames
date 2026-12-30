@@ -364,10 +364,35 @@ const ITEM_TEMPLATES = [
 ]
 
 const DRAGON_TEMPLATES = [
-    { id: 'yorgle', name: 'Yorgle', room: R.BLUE_LAB_1, x: 80, y: 60, color: COLORS.yellow, speed: 0.6, fleesFrom: 'goldKey' },
-    { id: 'grundle', name: 'Grundle', room: R.RED_LAB_2, x: 80, y: 90, color: COLORS.green, speed: 0.8, fleesFrom: null },
-    { id: 'rhindle', name: 'Rhindle', room: R.DRAGON_LAIR, x: 80, y: 80, color: COLORS.red, speed: 1.0, fleesFrom: null },
+    // #12494: the manual's BAD MAGIC posts — "Grundle, the Green Dragon,
+    // guards the Magnet, the Bridge, and the Black Key. Rhindle, the Red
+    // Dragon, guards the White Key." And Yorgle guards the Enchanted Chalice
+    // "when not guarding" him he roams: his post is the chalice, dynamic.
+    { id: 'yorgle', name: 'Yorgle', room: R.BLUE_LAB_1, x: 80, y: 60, color: COLORS.yellow, speed: 0.6, fleesFrom: 'goldKey', guards: ['chalice'] },
+    { id: 'grundle', name: 'Grundle', room: R.RED_LAB_2, x: 80, y: 90, color: COLORS.green, speed: 0.8, fleesFrom: null, guards: ['magnet', 'bridge', 'blackKey'] },
+    { id: 'rhindle', name: 'Rhindle', room: R.DRAGON_LAIR, x: 80, y: 80, color: COLORS.red, speed: 1.0, fleesFrom: null, guards: ['whiteKey', 'chalice'] },
 ]
+
+// The guard law (manual): "The term *guard* means that the dragon never
+// leaves a room containing that object" — and the cart's movement routine
+// stops an entity on its target's coordinates, so a guardian sits on top of
+// its object (#12494). Floor only: an object in the hand, in the bat's claws
+// or riding a caught bat is not in the room, so the bat, the magnet and the
+// hand all still move the world and release the anchor.
+const guardTarget = (sim, dragon) => {
+    if (!dragon.guards) return null
+    let best = null
+    let bd = Infinity
+    for (const it of sim.items) {
+        if (it.carried || it.room !== dragon.room) continue
+        if (!dragon.guards.includes(it.kind || it.id)) continue
+        const dx = it.x - dragon.x
+        const dy = it.y - dragon.y
+        const dd = dx * dx + dy * dy
+        if (dd < bd) { bd = dd; best = it }
+    }
+    return best
+}
 
 const rectsOverlap = (ax, ay, aw, ah, bx, by, bw, bh) => {
     return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by
@@ -578,6 +603,7 @@ export function createSim(rand, variant = DEFAULT_VARIANT) {
         const seamFollow = (to, dir) => {
             for (const d of sim.dragons) {
                 if (!d.alive || d.room !== from || !d.mouthOpen) continue
+                if (guardTarget(sim, d)) continue // #12494: a guardian never follows through the seam
                 if (dir === 'up' || dir === 'down') {
                     if (d.x >= GAP_L + GAP_W || d.x + DRAGON_BOX <= GAP_L) continue
                     d.room = to
@@ -898,6 +924,31 @@ export function createSim(rand, variant = DEFAULT_VARIANT) {
                 const nx = dragon.x + dragon.wx * wSpeed
                 const ny = dragon.y + dragon.wy * wSpeed
                 const rox = dragon.x, roy = dragon.y
+                // #12494 — the guard law: a dragon with one of its guarded
+                // objects lying on the floor of its room never leaves that
+                // room, and the cart's movement routine parks the guardian on
+                // top of its object. The course dice above are still rolled
+                // every tick (the seeded stream stays where it was); the
+                // heading is simply the object's, and the seam code below
+                // never runs while the object lies.
+                const guard = guardTarget(sim, dragon)
+                if (guard) {
+                    const gx = guard.x + guard.w / 2 - DRAGON_BOX / 2
+                    const gy = guard.y + guard.h / 2 - DRAGON_BOX / 2
+                    const gdx = gx - dragon.x
+                    const gdy = gy - dragon.y
+                    const gd = Math.sqrt(gdx * gdx + gdy * gdy)
+                    if (gd > 3) {
+                        const gnx = dragon.x + (gdx / gd) * wSpeed
+                        const gny = dragon.y + (gdy / gd) * wSpeed
+                        if (!collidesWithWalls(dRoom, gnx, dragon.y, DRAGON_BOX, DRAGON_BOX)) dragon.x = gnx
+                        if (!collidesWithWalls(dRoom, dragon.x, gny, DRAGON_BOX, DRAGON_BOX)) dragon.y = gny
+                    }
+                    dragon.mouthOpen = false
+                    dragon.hx = dragon.x - rox
+                    dragon.hy = dragon.y - roy
+                    continue // the guard law keeps the dragon in its room
+                }
                 if (!collidesWithWalls(dRoom, nx, dragon.y, DRAGON_BOX, DRAGON_BOX)) dragon.x = nx
                 if (!collidesWithWalls(dRoom, dragon.x, ny, DRAGON_BOX, DRAGON_BOX)) dragon.y = ny
                 dragon.mouthOpen = false

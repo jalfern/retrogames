@@ -1089,6 +1089,7 @@ export const GAMES = [
             { text: 'Carry the bridge straight through any wall — it stays set and keeps the way open.' },
             { text: 'The magnet pulls loose items toward you as you walk.' },
             { text: 'The bat steals items — touch it to catch it; a caught bat rides with you and Space lets it go. It can also carry dragons off.' },
+            { text: 'Dragons guard: one never leaves a room holding the object it guards — drop one there to pin it, or slip past while it watches.' },
             { text: 'Eaten by a dragon? R rises you in the SAME world; any other key starts a new one.' },
         ]
     },
