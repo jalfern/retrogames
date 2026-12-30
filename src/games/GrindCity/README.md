@@ -17852,13 +17852,25 @@ ART.md rules):
   the spell and the chain. That is an economy decision for the director/Jon,
   not a lane fix: the gate was reverted, the pins byte-identical, the
   measurement and the question on #12654's record.
-- **OPEN: the viaduct line opens on a wall.** THE VIADUCT LINE's drop-in seats
-  the rider ~2 m from cap 512's cut face facing it — the card's first ~1.5 s
-  is a point-blank blank grey wall (frame r23-03, scout scratch), and the look
-  page's signature (the arch rhythm, the deck line riding high, the white lid)
-  is absent from the opening view; every other park's drop-in opens on its
-  line. Seat/heading territory with grindcheck pins on it — named here so the
-  next rotation measures it rather than guessing.
+- **CLOSED (#12660): the viaduct line now opens on its line.** The old seat
+  (497, 0) stood on the launch rail's cut face: the card's first ~1.5 s was a
+  point-blank blank grey wall (frame r23-03) and the look page's signature —
+  the arch rhythm, the deck line riding high, the white lid — was absent from
+  the opening view. The seat law's teeth allowed the move with measured
+  justification, so PARK11_SEAT re-seated to the HEAD of the west band
+  (491.5, 0) — `park11Height` reads exactly 5.4 there (the ramp term's window
+  ends at x < 491, cap-494's pier fade starts at x > 492.2, the west band
+  {490, 500} is flat over it) and the `MUT=viadflat` tooth still reddens.
+  Heading was never the lever (heading-only cannot fix the vertical framing):
+  the opening frame now reads the ridden line as its centre — the chain down
+  the middle, the deck riding high, the white lid over it. The frozen `viad`
+  stream was RE-RECORDED headless against the new sheet (open-loop pads die
+  with the seat move; #11757's RE-CUT's own honest path): same three rails,
+  same 94-tick span grind, same tolls, zero tumbles, score 7169 unchanged.
+  The chain law (#11757) is rail-relative and untouched — its window
+  (x 496.5..497.5) fires once as the seat's roll-on crosses the west edge
+  (measured t47, x 496.59). The #8161 contract does not move: the card drops
+  on the viaduct's own ground and rides to its own edge.
 
 Scout round 17 (2026-12-28, slot c — SQUADSCOUT grind-city: a Node-sim
 full-length audit of all twenty cards on the game's own v5 brain pads (seed 7,

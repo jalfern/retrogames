@@ -4042,16 +4042,25 @@ export const PARK9_SEAT = { x: 404, z: -14 }
 export const PARK10_BOUND = PARK10.x1
 export const PARK10_SEAT = { x: 444, z: 0 }
 // #10977 — THE VIADUCT's gate: its own east edge is its bound, and its seat
-// is the deck's own flat (497, 0 — the raised band between the first two pier
-// beats: x 497 stands east of the climb's crest and west of the cap at 500,
-// so no pier term or ramp term reaches it, and the deck's top is the ground
-// under it), facing +x the climb heading — the FIRST park whose drop-in
-// starts on a SECOND LEVEL: the rider drops on the deck's high line and rolls
-// east past the cap shelves, over the missing span and off the deck's east
-// end onto the towpath. The amphitheatre's seat never moves: byte-identical
-// by construction.
+// is the deck's own flat, facing +x the climb heading — the FIRST park whose
+// drop-in starts on a SECOND LEVEL: the rider drops on the deck's high line
+// and rolls east past the cap shelves, over the missing span and off the
+// deck's east end onto the towpath. The amphitheatre's seat never moves:
+// byte-identical by construction.
+// #12660 — the seat moves to the HEAD of the west band (491.5, 0), measured
+// on the drop-in itself (?stage=17, seed 7, the rayAt probe): the old seat
+// (497) opened on a dead slab — the launch rail's west end stood 0.2 m ahead
+// of the sheet at chest height and the frame's centre was the missing span's
+// far shoulder — while the look page's line (the arch rhythm receding pier
+// after pier, the deck riding high, the white lid) sat below the sightline.
+// At 491.5 the sheet stands where the climb's crest hands to the deck: east
+// of the ramp term's window (x < 491) and west of the cap at 494's fade
+// (x 492.2), so the deck's band alone is the ground under it (the viadflat
+// tooth survives) and the opening view looks down the whole line — the first
+// cap beat 1.3 m out, the launch rail and the missing span mid-frame, the
+// gate at the axis head against the white lid.
 export const PARK11_BOUND = PARK11.x1
-export const PARK11_SEAT = { x: 497, z: 0 }
+export const PARK11_SEAT = { x: 491.5, z: 0 }
 // #11081 — THE BATHS's gate: its own east edge is its bound, and its seat is
 // the concourse's own flat on the tank's north-lip apron (530, −9 — 2 m east
 // of the seam column, 4 m west of the rim rail's start: the pool's west wall
