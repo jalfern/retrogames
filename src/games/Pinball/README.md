@@ -443,12 +443,27 @@ npm run dev -- --port 5173 --strictPort      # then /retrogames/pinball
 
 ## Honest gaps
 
-- **OPEN — phone portrait: the pad-type chip parks on the table.** The
-  "PAD · D-PAD" toggle sits at stage y≈633 at 390x844 — over the slingshot /
-  chevron band — and stays there for the whole run (opacity 1 measured 20 s
-  in): permanent chrome across the playfield's middle. The chip's home is the
-  shell component (`VirtualControls` `typecycle`), so dodging it off the table
-  is a shelf-level decision, not a table one.
+- **CLOSED by #12648 (slot a):** phone portrait parked the pad-type chip on
+  the table — the "PAD · D-PAD" toggle sat at y≈633 at 390x844 over the
+  bottom band's slingshot / drain mouth, and the chip is glass: a tap meant
+  for the table cycled the controller type mid-run. Measured root cause:
+  #12495's fit seats the table ~5px above the pad's GLASS, but the chip's
+  #7019 'bar' band needs barH+10..32 above the viewport bottom — and no
+  chrome home existed to fall back to (canvas.y=1, the top band is the table
+  arch; the canvas is full-width, no side letterbox; 5px of slack above the
+  bar). The fix reserves the chip's lane instead of chasing a home: the
+  shelf already publishes it — `--vcpad-h` (#8920) rides the chip's top edge
+  (#4323) — so on a portrait PHONE the table reserves the published band
+  rather than the control scan alone (`chipLaneReserve`, padFit.js; gated on
+  portrait + coarse pointer, capped at 45% of the column so a short phone
+  never yields it; the band is a function of the bar/chip layout, never of
+  the canvas, so it cannot oscillate). Landscape and desktop keep the scan
+  byte-for-byte. Proof: measured 390x844 — canvas bottom 651→632, chip
+  clears (y 633..654 vs canvas bottom 632); 375x667, 360x740 and 430x932
+  clear likewise (chip tops 1px below each canvas bottom); 844x390 landscape
+  byte-identical pre/post (canvas 305,0,234,390, chip in the side letterbox);
+  padtypecheck's #12648 block pins the pure law on the measured geometry and
+  the wiring on both ends (publish side + reserve side).
 - **CLOSED by #12504 (mid-band round 2):** the pocket either side of the
   chevron cluster and the strip over the drain mouth were still wide empty
   indigo at a glance after #11851's insert row — the era's cabinets keep those

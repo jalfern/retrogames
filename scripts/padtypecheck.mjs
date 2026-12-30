@@ -26,7 +26,7 @@ import { readFileSync } from 'node:fs'
 import { build } from 'esbuild'
 import { validPad } from '../src/components/gamepadMap.js'
 import { dirsFrom, STICK_TRAVEL } from '../src/components/virtualDir.js'
-import { chipDocked, CHIP_DOCK_BAND, CHIP_DOCK_TOP_PX, chipHome, CHIP_TOP_BAND_MIN_PX, CHIP_SIDE_MIN_PX, CHIP_SIDE_TOP_MIN_PX, CHIP_SIDE_CHIP_H, footerYields } from '../src/components/padFit.js'
+import { chipDocked, CHIP_DOCK_BAND, CHIP_DOCK_TOP_PX, chipHome, CHIP_TOP_BAND_MIN_PX, CHIP_SIDE_MIN_PX, CHIP_SIDE_TOP_MIN_PX, CHIP_SIDE_CHIP_H, footerYields, chipLaneReserve, CHIP_LANE_MAX } from '../src/components/padFit.js'
 import {
     STICK_RING, KNOB, IDLE_GHOST_MS, STICK_FADE, RING_GHOST, KNOB_GHOST,
     stickRingCls, stickKnobCls,
@@ -379,6 +379,29 @@ ok(Object.keys(PAD_TYPE_LABELS).length === PAD_TYPES.length, 'every type has a l
     ok(/data-vc="typecycle"[\s\S]{0,1600}?translate: 'none'/.test(vc), "the side home clears Tailwind v4's native-translate centering explicitly — transform:none alone leaves the chip half off-screen (#8880)")
     ok(vc.includes("querySelector('canvas')") && vc.includes('env(safe-area-inset-left'), 'the chip-home law measures its stage: the canvas rect + the safe-area insets (#8880)')
     ok(vc.includes("setChipDocked(chipHome === 'top' && chipShown)"), 'only the top home competes for the footer band — a side-letterbox chip never touches it (#8880 refines #7040)')
+    // #12648 — the chip-lane reserve. PINBALL at 390x844 measured the type
+    // chip at y 633..654 over a canvas bottom of 651: the #12495 reserve
+    // seats the table above the pad's GLASS, but the chip rides fixed ABOVE
+    // that glass and the scan never sees it — the chip parked on the drain
+    // mouth, and the chip is glass (a table tap cycled the controls). No
+    // chrome home existed (canvas.y=1, full-width canvas), so the table
+    // yields: on a portrait PHONE the reserve takes the shelf's published
+    // band (--vcpad-h, which #4323x#8920 already lifts over the chip's top
+    // edge) instead of the scan alone. Pinned as arithmetic on the measured
+    // geometry, then the wiring on both ends.
+    ok(chipLaneReserve(46, 211, true, true, 844) === 211, '390x844 PINBALL: the glass-only scan (46px) yields to the published chip band (211px = viewport - chip top) — the drain mouth clears (#12648)')
+    ok(chipLaneReserve(46, 900, true, true, 844) === 844 * CHIP_LANE_MAX, 'a band taller than the cap is clipped: the table never yields more than CHIP_LANE_MAX of the column (#12648)')
+    ok(chipLaneReserve(300, 211, true, true, 844) === 300, 'a scan already taller than the band stands — the law only ever lifts, never shrinks (#12648)')
+    ok(chipLaneReserve(46, 211, false, true, 390) === 46, 'landscape keeps the scan byte-for-byte — the chip lives in the side letterbox there, off the canvas (#12648)')
+    ok(chipLaneReserve(46, 211, true, false, 844) === 46, 'a fine pointer keeps the scan — the chip lane is a phone-thumb problem (#12648)')
+    ok(chipLaneReserve(46, 0, true, true, 844) === 46 && chipLaneReserve(46, NaN, true, true, 844) === 46, 'no band published (desktop, pad unmounted, pre-publish frame): the scan stands — the law never makes a reserve out of nothing (#12648)')
+    ok(chipLaneReserve(46, 211, true, true, 0) === 46, 'column height unknown: the scan stands (#12648)')
+    ok(CHIP_LANE_MAX > 0.35 && CHIP_LANE_MAX < 0.5, 'the chip lane may lift past the glass-only 0.35 cap but never takes half the column (#12648)')
+    const pb = readFileSync(new URL('../src/games/Pinball/index.jsx', import.meta.url), 'utf8')
+    ok(/import \{ chipLaneReserve \} from '\.\.\/\.\.\/components\/padFit\.js'/.test(pb), 'PINBALL reserves through the pure law — no inline arithmetic (#12648)')
+    ok(pb.includes("getPropertyValue('--vcpad-h')") && /chipLaneReserve\(reserve, band, window\.innerHeight > window\.innerWidth,\s*window\.matchMedia\('\(pointer: coarse\)'\)\.matches, pr\.height\)/.test(pb), 'the fit() reserve reads the published band and gates it on portrait + coarse (#12648)')
+    ok(/settleRaf = requestAnimationFrame\(fit\)/.test(pb) && pb.includes('cancelAnimationFrame(settleRaf)') && pb.includes("removeEventListener('resize', onResize)"), 'the settle-frame re-fit is tracked and cancelled on unmount like fitRaf — --vcpad-h republishes one rAF later (#8920), a rotation must not fit against the old band (#12648)')
+    ok(/sr\.height > 0 && sr\.top > window\.innerHeight \* 0\.5 && sr\.top < top/.test(vc), 'the publish side already rides the chip: a fixed sibling in the lower half pulls the band up over it (#4323 x #8920, pinned for #12648)')
     // #7040 — the footer-yield law: the JALFERN.COM footer owns the TOP band
     // on padBand phones; the #7019-docked chip competes there on short
     // landscape (480×320-class). Decoration yields to function — and only
