@@ -7,6 +7,13 @@
 
 export const LAYOUT = {
     panelReserve: 178,                     // px docked ABOVE the canvas while playing (#3132: off the pad zone)
+    // Scout round 3 (#12503): the tall dock above is sized for a phone PORTRAIT
+    // and a desktop — on a LANDSCAPE phone (~390px tall) it eats 46% of the
+    // screen and the fit's integer backing scale then halves the board to
+    // 192x108 CSS while the sides stand empty. A short viewport gets a compact
+    // dock instead (panel 64, HUD 112, reserve 144): the stage keeps >= 216px
+    // and the board holds full scale, 384x216 CSS.
+    dockShort: { panelTop: 64, hudTop: 112, reserve: 144 },
     badge: { climber: '#ffd83d', digger: '#9ad6ff' },
     hud: { pre: 'IN PLAY ', mid: ' · LOST ' },
 }
