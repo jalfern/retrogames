@@ -89,6 +89,16 @@ function sprite(key, w, h, draw) {
     return c
 }
 
+// #12566: the hex-returning twin of shade() — the sky tables pack hex, so
+// the cloud ramp (lit crown / body / shaded belly) needs a hex out.
+export function shadeHex(hex, k) {
+    const n = parseInt(hex.slice(1), 16)
+    const r = Math.min(255, Math.round(((n >> 16) & 255) * k))
+    const g = Math.min(255, Math.round(((n >> 8) & 255) * k))
+    const b = Math.min(255, Math.round((n & 255) * k))
+    return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)
+}
+
 function shade(hex, k) {
     const n = parseInt(hex.slice(1), 16)
     const r = Math.min(255, Math.round(((n >> 16) & 255) * k))
@@ -290,10 +300,47 @@ export function buildSky() {
         const t = (i / 512) * Math.PI * 2
         mtn[i] = 26 + 14 * Math.abs(Math.sin(t * 3 + 1)) + 10 * Math.abs(Math.sin(t * 7 + 2)) + 6 * Math.abs(Math.sin(t * 13))
     }
+    // #12566: the clouds were a binary sine-interference mask in ONE flat
+    // tone — torn-paper cutouts with no volume (ART.md bar 3: "skies have
+    // gradients"). Now six puffy banks of round lobes (deterministic LCG,
+    // wrap-aware so the 256 seam stays invisible) carry a 3-level shade
+    // mask: 1 = lit crown, 2 = body, 3 = shaded belly, so every bank reads
+    // as a volume under the noon sun instead of a white sticker. Render-
+    // only: the sim never sees the sky, the pinned stream is untouched.
     const cloud = new Uint8Array(60 * 256)
-    for (let y = 0; y < 60; y++) for (let xx = 0; xx < 256; xx++) {
-        const v = Math.sin(xx * 0.10 + y * 0.04) + Math.sin(xx * 0.047 - y * 0.11 + 2) + Math.sin(xx * 0.021 + y * 0.18)
-        cloud[y * 256 + xx] = y >= 6 && y <= 52 && v > 1.0 ? 1 : 0
+    let cseed = 20261229
+    const crnd = () => ((cseed = (Math.imul(cseed, 1103515245) + 12345) & 0x7fffffff) / 0x7fffffff)
+    const BANKS = [[30, 4], [120, 3], [210, 4]]
+    for (const [bcx, n] of BANKS) {
+        for (let l = 0; l < n; l++) {
+            const lx = bcx + (l - (n - 1) / 2) * 12 + crnd() * 5 - 2.5
+            const ly = 18 + crnd() * 10 - (l % 2) * 6
+            const rx = 8 + crnd() * 6
+            const ry = 5 + crnd() * 4
+            for (let y = 0; y < 60; y++) for (let xx = 0; xx < 256; xx++) {
+                let dx = xx - lx
+                if (dx > 128) dx -= 256; else if (dx < -128) dx += 256
+                const dy = y - ly
+                if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) > 1) continue
+                cloud[y * 256 + xx] = 2
+            }
+        }
+    }
+    // crown and belly: per column, the top 3 px of every covered run take
+    // the lit tone and the bottom 3 the shade — the SNES volume idiom.
+    for (let xx = 0; xx < 256; xx++) {
+        let run = -1
+        for (let y = 0; y <= 60; y++) {
+            const on = y < 60 && cloud[y * 256 + xx] > 0
+            if (on && run < 0) run = y
+            if (!on && run >= 0) {
+                for (let k = run; k < y; k++) {
+                    if (k < run + 3) cloud[k * 256 + xx] = 1
+                    else if (k >= y - 3) cloud[k * 256 + xx] = 3
+                }
+                run = -1
+            }
+        }
     }
     // the grandstand skyline: a few far stands rising from the horizon line,
     // parallax with the camera heading (sampled in index.jsx against the same

@@ -363,6 +363,21 @@ streams stand byte-identical (`38fc8e28` unmoved): the human line rides the
 rim, the proven paces never touch one. The ramp's launch-and-gap law is
 stage 3 — the issue stays open until it lands.
 
+## The cloud banks (#12566)
+
+The sky's clouds were a binary sine-interference mask in ONE flat tone —
+torn-paper cutouts with no volume, the one place ART.md bar 3 ("skies have
+gradients") still showed at a glance. `buildSky` now raises three puffy
+banks of round lobes (deterministic LCG, wrap-aware across the 256 seam so
+the scroll never shows a join) onto a 3-level shade mask: 1 = lit crown,
+2 = body, 3 = shaded belly; per column the top 3 px of every covered run
+take the crown and the bottom 3 the belly — the SNES volume idiom. The
+renderer samples the ramp (`cloudHi` / `cloud` / `cloudLo`, derived per
+course from that course's own `sky.cloud` through the new `shadeHex`), so
+Ghost Valley's moonlit haze and Bowser Castle's ember clouds keep their
+own tone. Render-only: the sim never sees the sky and the pinned stream
+stays byte-identical.
+
 ## Gates
 
 - `npm run kartcheck` (~4 s, Node): circuit audit, the proven autopilot win

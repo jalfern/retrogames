@@ -9,7 +9,7 @@ import { decide } from './planner'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { COURSES, TX, TY } from './track.js'
-import { buildGround, buildSky, buildSprites, KART, pack, SNES } from './art.js'
+import { buildGround, buildSky, buildSprites, KART, pack, shadeHex, SNES } from './art.js'
 import { steerPedals, smoothSteer, STEER_PIPELINE } from '../../utils/padState'
 import { rumble } from '../../components/gamepadMap'
 import { currentPad } from '../../utils/onePad'
@@ -218,7 +218,7 @@ export default function MarioKart() {
             gradTop: pack(trk.sky.gradTop), gradBot: pack(trk.sky.gradBot),
             mtnRim: pack(trk.sky.mtnRim), mtnA: pack(trk.sky.mtnA), mtnB: pack(trk.sky.mtnB),
             mtnC: pack(trk.sky.mtnC), mtnD: pack(trk.sky.mtnD), mtnBase: pack(trk.sky.mtnBase),
-            cloud: pack(trk.sky.cloud),
+            cloud: pack(trk.sky.cloud), cloudHi: pack(shadeHex(trk.sky.cloud, 1.16)), cloudLo: pack(shadeHex(trk.sky.cloud, 0.8)),
             standRoof: pack(trk.sky.standRoof), standTrim: pack(trk.sky.standTrim),
             standBeam: pack(trk.sky.standBeam), standGold: pack(trk.sky.standGold),
             standBlue: pack(trk.sky.standBlue), standSkin: pack(trk.sky.standSkin),
@@ -482,7 +482,11 @@ export default function MarioKart() {
                             : spal.mtnD
                         continue
                     }
-                    if (y < 60 && sky.cloud[((y * 256) + ((x + cA) & 255)) | 0]) { px[o++] = spal.cloud; continue }
+                    // #12566: the cloud mask carries 3 shade levels now (lit
+                    // crown / body / shaded belly) — the bank reads as a
+                    // volume, not a flat white sticker.
+                    const cv = y < 60 ? sky.cloud[((y * 256) + ((x + cA) & 255)) | 0] : 0
+                    if (cv) { px[o++] = cv === 1 ? spal.cloudHi : cv === 3 ? spal.cloudLo : spal.cloud; continue }
                     px[o++] = row
                 }
             }
