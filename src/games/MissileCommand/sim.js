@@ -26,6 +26,18 @@ export const SCREEN_HEIGHT = 600
 export const GROUND_Y = 550
 export const ABM_SPEED = 15
 export const WARHEAD_SPEED_BASE = 1
+// #12464 gap 1 — the MIRV splitter. Wikipedia §Gameplay (the source this
+// README already cites) describes the opening barrage as "an endless hail of
+// ballistic missiles, some of which split like multiple independently
+// targetable reentry vehicles" — and splitting is NOT a later-level weapon:
+// it rides the hail from wave 1. UNGATED on purpose: a wave gate would invent
+// an arcade parameter the BLOCKED game-number-table precedent forbids.
+// SPLIT_Y is the fork altitude ("a trail that forks mid-air"); SPLIT_CHANCE
+// is our modelling of "some" — the die rides gs.splitRand, its OWN stream, so
+// gs.rand never shifts (#3753 cityRand law) and the armed law adds bodies
+// without moving a single legacy trace.
+export const SPLIT_Y = 250
+export const SPLIT_CHANCE = 0.3
 export const BLAST_RADIUS_MAX = 40
 export const BLAST_SPEED = 1
 export const WAVE_BREAK_TICKS = 180 // the original 3 s pause, on the sim clock (#1525)
@@ -145,6 +157,16 @@ export function makeRun(seed, opts = {}) {
         revivePending: 0,
         reviveFx: [],
         cityRand: seedRng(((seed >>> 0) ^ 0xB0C4) || 1),
+        // #12464 gap 1 — the hail splitter's own dice stream and its arming
+        // flag. The seam is #3630's doctrine law inverted for a time-boxed
+        // slice: the sim's bare makeRun (every legacy trace, the 24-seed
+        // sweep, the graded runs in missilecmdcheck) stays bit-exact against
+        // the pre-split sim without touching one pin; the game's startRun
+        // arms the hail, so the law the player meets is the cabinet's —
+        // splitting rides wave 1, ungated. Slice 2 re-proves the armed law at
+        // sweep scale (WATCH split-ETA urgency + cities-standing).
+        splitHail: opts.splitHail === true,
+        splitRand: seedRng(((seed >>> 0) ^ 0x5E47) || 1),
         silos: SILO_X.map((x) => ({ x, y: GROUND_Y - 20, ammo: 10, alive: true })),
         abms: [],
         warheads: [],
@@ -571,7 +593,7 @@ export function tickMc(gs, cmd = null) {
                     const targets = [...gs.cities, ...gs.silos].filter((t) => t.alive && !isRising(gs, t))
                     if (targets.length > 0) {
                         const pick = chooseEnemySpawn(gs.rand, targets)
-                        gs.warheads.push({
+                        const hail = {
                             id: gs.nextId++,
                             x: pick.x, y: 0,
                             startX: pick.startX, startY: 0,
@@ -580,7 +602,14 @@ export function tickMc(gs, cmd = null) {
                             speed: WARHEAD_SPEED_BASE + gs.wave * 0.1,
                             color: '#ff0000',
                             coverUntil: 0, // driver bookkeeping, inert without it
-                        })
+                        }
+                        // #12464 gap 1 — the mother roll: "some of which split"
+                        // (Wikipedia §Gameplay). The die rides gs.splitRand and
+                        // is only rolled when the run is armed, so an unarmed
+                        // sky never reads the stream at all (#3630 noSmart law:
+                        // not just the arrivals but the DIE too).
+                        if (gs.splitHail && gs.splitRand() < SPLIT_CHANCE) hail.mother = true
+                        gs.warheads.push(hail)
                         gs.missilesLeftInWave--
                         gs.spawnTimer = Math.max(10, 100 - gs.wave * 5)
                     }
@@ -620,6 +649,32 @@ export function tickMc(gs, cmd = null) {
 
     gs.warheads.forEach((m) => {
         if (m.smart) { stepSmartBomb(gs, m); return } // #3630 — it reads the sky, not just its target
+        // #12464 gap 1 — the fork: an armed mother crosses SPLIT_Y and
+        // releases her sibling ONCE (m.split). The mother keeps her town; the
+        // sibling takes a DIFFERENT live target off gs.splitRand — MIRV,
+        // independently targetable — at the mother's speed, her trail starting
+        // at the fork point, so the sky reads "a trail that forks mid-air into
+        // siblings heading for different towns" (the saturation signature).
+        // No different target alive: the mother flies on alone, no dice read.
+        // A sibling is an ordinary warhead — blast, impact and the gunner's
+        // lowest-first law cover it with no new rule (the cover law re-solves
+        // it a tick late; the split-ETA urgency port is slice 2).
+        if (m.mother && !m.split && m.y >= SPLIT_Y) {
+            m.split = true
+            const others = [...gs.cities, ...gs.silos]
+                .filter((t) => t.alive && !isRising(gs, t) && (t.x !== m.targetX || t.y !== m.targetY))
+            if (others.length > 0) {
+                const pick = others[Math.floor(gs.splitRand() * others.length)]
+                gs.warheads.push({
+                    id: gs.nextId++,
+                    x: m.x, y: m.y, startX: m.x, startY: m.y,
+                    targetX: pick.x, targetY: pick.y,
+                    speed: m.speed,
+                    color: '#ff0000',
+                    coverUntil: 0,
+                })
+            }
+        }
         const dx = m.targetX - m.x
         const dy = m.targetY - m.y
         const dist = Math.sqrt(dx * dx + dy * dy)

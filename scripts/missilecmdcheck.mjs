@@ -25,6 +25,7 @@ import {
     SAUCER_FIRST_WAVE, SAUCER_SCORE,
     SMART_FIRST_WAVE, SMART_SCORE, CENTER_SILO_X, CENTER_ABM_SPEED, ABM_SPEED,
     clusterMode, addScore, CITY_EVERY, REVIVE_FX_TICKS, waveMultiplier, MULTIPLIER_MAX,
+    SPLIT_Y,
     TABLE_LEN, NAME_LEN, NAME_SECS, NAME_HOLD, BOARD_HOLD, NAME_DEFAULT, initialsOk, cycleLetter, qualifies, insertScore, rankOf,
 } from '../src/games/MissileCommand/sim.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
@@ -1105,8 +1106,8 @@ console.log('component wiring: pin, report, restart, seat')
     const seedDraws = src.match(/Math\.random\(\) \* 1000000/g) || []
     ok(dice.length === 2 && seedDraws.length === 2,
         'no die leaves the seeded stream (only the two seed generations)', `${dice.length}/${seedDraws.length}`)
-    ok(/makeRun\(seedFromQuery\(window\.location\.search\) \?\? Math\.floor\(Math\.random\(\) \* 1000000\), \{ twoPlayer: is2P \}\)/.test(src),
-        'startRun regenerates the seed through makeRun and honors ?seed=N (#3630 slice 2: plus the mode flag)')
+    ok(/makeRun\(seedFromQuery\(window\.location\.search\) \?\? Math\.floor\(Math\.random\(\) \* 1000000\), \{ twoPlayer: is2P, splitHail: true \}/.test(src),
+        'startRun regenerates the seed through makeRun and honors ?seed=N (#3630 slice 2: plus the mode flag; #12464 gap 1: the hail armed)')
     // the PRODUCTION report, specifically — not any seed literal (the DEV probe
     // carries one too; a whole-file grep let a dropped report-seed survive).
     const rep = src.match(/exposeFeedbackState\(\(\) => \(\{[\s\S]*?\}\)\)/)
@@ -1788,6 +1789,45 @@ console.log('#9540: city/silo loss events + juice; the personal best')
     const iCatch = sx.lastIndexOf('if (gs.over) { startRun(); return }')
     ok(iAsk > 0 && iAsk < iMode && iMode < iCatch,
         'the ceremony owns the keyboard ahead of the mode keys and the rematch catch-all')
+}
+
+// ------------------------------------------------- #12464 gap 1 — the MIRV splitter ---------
+console.log('the hail splits: an armed mother forks mid-air into an independently-targeted sibling')
+{
+    // The armed run (what startRun ships): the mother roll rides gs.splitRand,
+    // its own stream — gs.rand never shifts, so the graded pins above replay
+    // bit-exact on the unarmed seam.
+    const gs = makeRun(4242, { splitHail: true })
+    let mother = null, sibling = null
+    for (let t = 0; t < 2400 && sibling === null; t++) {
+        tickMc(gs, null) // no driver: the gunner shoots mothers down high — the law is watched bare (fork ~t276, far before any over edge)
+        mother = mother ?? gs.warheads.find((m) => m.mother && !m.dead && !m.split)
+        if (mother != null && mother.split === true) {
+            sibling = gs.warheads.find((m) => !m.smart && m.id !== mother.id && m.startY >= SPLIT_Y &&
+                (m.targetX !== mother.targetX || m.targetY !== mother.targetY))
+        }
+    }
+    ok(mother != null, 'the armed hail carries mothers — the "some of which split" roll (Wikipedia §Gameplay)')
+    ok(mother != null && mother.split === true && sibling != null,
+        'a mother forks at SPLIT_Y into a sibling headed for a DIFFERENT town (MIRV)')
+    ok(sibling != null && sibling.speed === mother.speed && sibling.startY >= SPLIT_Y,
+        "the sibling inherits the mother's speed and starts at the fork point — the trail forks mid-air")
+    // One fork per body: the sibling is no mother of its own (the chain law).
+    ok(sibling != null && sibling.mother !== true, 'the sibling does not chain-split — one fork per original body')
+    // The sibling is an ordinary warhead: the impact law consumes it (the dead
+    // are filtered out of the sky each tick — gone from the list IS the burial).
+    let consumed = false
+    for (let t = 0; t < 1200 && !consumed; t++) { tickMc(gs, null); consumed = sibling != null && !gs.warheads.some((m) => m.id === sibling.id) }
+    ok(consumed, 'the sibling is consumed by the ordinary impact law — no immortal body')
+    // The doctrine seam: the bare makeRun never reads the stream and never
+    // spawns a mother — every legacy trace and the sweep stay bit-exact.
+    const un = makeRun(4242)
+    let unarmedSeen = false
+    for (let t = 0; t < 2400; t++) {
+        tickMc(un, gunnerStep(un))
+        if (un.warheads.some((m) => m.mother === true || m.split === true)) unarmedSeen = true
+    }
+    ok(!unarmedSeen, 'the unarmed seam never reads the split stream — legacy traces stay bit-exact (#3630 law)')
 }
 
 console.log(`\n${passes} passed, ${fails} failed`)
