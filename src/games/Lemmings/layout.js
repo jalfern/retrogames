@@ -14,6 +14,15 @@ export const LAYOUT = {
     // dock instead (panel 64, HUD 112, reserve 144): the stage keeps >= 216px
     // and the board holds full scale, 384x216 CSS.
     dockShort: { panelTop: 64, hudTop: 112, reserve: 144 },
+    // #12512 (scout round 3 gap, #12503): the panel's content measures 466px
+    // wide (NUKE + six skill chips + the SPEED DIAL group + PAUSE + FF), so on
+    // a phone PORTRAIT the tail runs off the right edge behind an
+    // `overflow-x-auto` scroll — PAUSE and FF invisible until the swipe is
+    // discovered. Below 480px the panel wraps to two rows (skills above,
+    // dial/PAUSE/FF below) and the dock yields the second row's height, so the
+    // HUD row and the stage never fight the wrap. 38 = one 36px row + the 2px
+    // row gap (measured, panel-probe #12512).
+    panelWrapExtra: 38,
     badge: { climber: '#ffd83d', digger: '#9ad6ff' },
     hud: { pre: 'IN PLAY ', mid: ' · LOST ' },
 }
