@@ -737,8 +737,21 @@ const TetrisGame = () => {
             const cs = getComputedStyle(document.documentElement)
             const sat = parseFloat(cs.getPropertyValue('--sat')) || 0
             const padH = parseFloat(cs.getPropertyValue('--vcpad-h')) || 0
+            const bandTop = CHROME_BAND + sat
             const bottom = screenRef.current === 'attract' ? CTA_BAND : padH > 0 ? padH + 6 : 6
-            const a = portraitAnchor(r.width, r.height, W * s, H * s, { top: CHROME_BAND + sat, bottom })
+            let a = portraitAnchor(r.width, r.height, W * s, H * s, { top: bandTop, bottom })
+            // #12066 gap 4 — the pad-less tie. The sink law presumes a bottom
+            // control to sit ON: the pad (play) or the CTA row (attract).
+            // Over/menu/pause field none — bottom collapses to 6 and the sink
+            // parks the frame at the box floor with the dead band ABOVE it
+            // (measured, over view 390x844@1: 256x240 frame at y=598 under a
+            // 128 band — ~470px of black between chrome and frame). Where no
+            // bottom band exists the frame HANGS from the band top instead:
+            // it ties to the chrome dock above, the slack collects below.
+            // Call-site only — portraitAnchor stays the shared #12069 law
+            // (#12321 precedent: fitcanvascheck pins it, games shape insets).
+            const sinks = r.height > r.width && r.height - bottom - bandTop > H * s
+            if (sinks && bottom <= 6 && a.y - bandTop > 2) a = { x: a.x, y: bandTop }
             canvas.style.position = 'absolute'
             canvas.style.left = `${a.x}px`
             canvas.style.top = `${a.y}px`
