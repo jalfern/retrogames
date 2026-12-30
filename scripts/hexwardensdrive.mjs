@@ -7,7 +7,7 @@
 //
 // Usage: npm run hexwardensdrive   (needs `npm run dev` on DEV_PORT)
 import { openGame, launch } from './lib/harness.mjs'
-import { makeGame, reachable, hexDist, CLASSES, COLS, MISSIONS } from '../src/games/Hexwardens/sim.js'
+import { makeGame, reachable, hexDist, CLASSES, COLS, ROWS, MISSIONS } from '../src/games/Hexwardens/sim.js'
 
 const BASE = `http://localhost:${process.env.DEV_PORT || 5173}/retrogames`
 const browser = await launch()
@@ -39,14 +39,21 @@ const walk = async (page, from, to) => {
 }
 
 // view-space hex → client coords through the canvas rect (the pointer path's
-// own mapping: x = (client - rect.left) * VIEW_W / rect.width)
+// own mapping: x = (client - rect.left) * VIEW_W / rect.width). Two view
+// laws (#12642): landscape is the classic 480x344 fit; the portrait crop
+// maps through the live camera — logical → internal px → client, the exact
+// inverse of tapBoardAt.
 const clientOf = async (page, hex) => {
     const view = await tapHex(page, hex)
-    const rect = await page.evaluate(() => {
+    const geo = await page.evaluate(() => {
         const r = document.querySelector('canvas').getBoundingClientRect()
         return { left: r.left, top: r.top, width: r.width, height: r.height }
     })
-    return { x: rect.left + (view.x * rect.width) / 480, y: rect.top + (view.y * rect.height) / 344 }
+    const cam = await page.evaluate(() => window.__hexwardensTest.view())
+    if (!cam) return { x: geo.left + (view.x * geo.width) / 480, y: geo.top + (view.y * geo.height) / 344 }
+    const ix = cam.w / 2 + (view.x - cam.x) * cam.zoom
+    const iy = cam.h / 2 + (view.y - cam.y) * cam.zoom
+    return { x: geo.left + (ix * geo.width) / cam.w, y: geo.top + (iy * geo.height) / cam.h }
 }
 
 // a gs-shaped reader over the LIVE page state: terrain is static per seed, so
@@ -353,6 +360,54 @@ try {
     ok('phone: the shell footer yields (topHud)', geo.footOpacity === '0', `opacity=${geo.footOpacity}`)
     ok('phone: resize() set the band anchors', geo.hudVar !== '', `--hud-top="${geo.hudVar}"`)
     ok('phone leg boots clean', perr.length === 0, perr.join(';'))
+
+    // #12642 leg — the portrait field crop. The band era letterboxed the
+    // 480x344 field into a 280px strip on 844px of glass and the board never
+    // grew (gap hexwardens#0); the crop view renders a portrait canvas at
+    // ~2x hex scale with a camera that follows the cursor. Pins: the board
+    // grew, the camera is live, and a REAL tap lands on the hex the eye sees
+    // THROUGH the camera (the tapBoardAt inversion, proven end to end).
+    await wait(1200)   // the camera settles on the cursor before we measure it
+    const crop = await ppage.evaluate(() => {
+        const cv = document.querySelector('canvas')
+        const r = cv.getBoundingClientRect()
+        return { dispW: r.width, dispH: r.height, intW: cv.width, intH: cv.height, cam: window.__hexwardensTest.view() }
+    })
+    ok('phone: the field is a portrait crop, not a band', crop.dispH > 420 && crop.intH > 480, `dispH=${crop.dispH} intH=${crop.intH}`)
+    ok('phone: the crop camera is live', !!crop.cam && crop.cam.zoom >= 1.5 && crop.cam.h === crop.intH, JSON.stringify(crop.cam))
+    const cropTarget = await ppage.evaluate(({ cols, rows }) => {
+        const H = window.__hexwardensTest
+        const cam = H.view()
+        if (!cam) return null
+        const cv = document.querySelector('canvas')
+        const r = cv.getBoundingClientRect()
+        const occ = new Set(H.units().filter((u) => u.alive).map((u) => `${u.c},${u.r}`))
+        for (let rr = 0; rr < rows; rr++) for (let cc = 0; cc < cols; cc++) {
+            if (occ.has(`${cc},${rr}`)) continue
+            const v = H.hexXY(cc, rr)
+            if (!v) continue
+            const ix = cam.w / 2 + (v.x - cam.x) * cam.zoom
+            const iy = cam.h / 2 + (v.y - cam.y) * cam.zoom
+            const x = r.left + (ix * r.width) / cam.w
+            const y = r.top + (iy * r.height) / cam.h
+            // comfortably inside the canvas, and the canvas owns the point
+            // (no chrome, no pad bar) — the tap must reach tapBoardAt itself
+            if (x < r.left + 30 || x > r.right - 30 || y < r.top + 30 || y > r.bottom - 30) continue
+            const el = document.elementFromPoint(x, y)
+            if (!el || el.tagName !== 'CANVAS') continue
+            return { c: cc, r: rr, x, y }
+        }
+        return null
+    }, { cols: COLS, rows: ROWS })
+    ok('phone: an unoccupied hex sits on the crop canvas', !!cropTarget, cropTarget ? `${cropTarget.c},${cropTarget.r}` : 'none reachable')
+    if (cropTarget) {
+        await ppage.touchscreen.tap(cropTarget.x, cropTarget.y)
+        await wait(250)
+        const cur = await ppage.evaluate(() => window.__hexwardensTest.cursor())
+        ok('phone: a tap lands on the hex the eye sees, through the camera',
+            !!cur && cur.c === cropTarget.c && cur.r === cropTarget.r,
+            `cursor=${cur ? cur.c + ',' + cur.r : '-'} want=${cropTarget.c},${cropTarget.r}`)
+    } else ok('phone: a tap lands on the hex the eye sees, through the camera', false, 'no target hex')
     // the fill-mode direction: a filled stage keeps the classic pins (no vars)
     const fill = await page.evaluate(() => {
         const canvas = document.querySelector('canvas')
