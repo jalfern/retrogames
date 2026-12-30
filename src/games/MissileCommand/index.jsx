@@ -509,7 +509,7 @@ const MissileCommandGame = () => {
         // a 2P game (Defender #3533 convention).
         const startRun = (mode = null) => {
             const is2P = mode === null ? gs.twoP === true : mode === true
-            gs = makeRun(seedFromQuery(window.location.search) ?? Math.floor(Math.random() * 1000000), { twoPlayer: is2P })
+            gs = makeRun(seedFromQuery(window.location.search) ?? Math.floor(Math.random() * 1000000), { twoPlayer: is2P, splitHail: true }) // #12464 gap 1 — the cabinet's hail, armed from wave 1 (ungated); the sim's bare makeRun stays the doctrine seam
             newBestRef.current = false // #9540 item 6 — a fresh raid starts without the callout
             askedRef.current = false // #12480 — a fresh raid may earn its own ask
             nameRef.current = null
