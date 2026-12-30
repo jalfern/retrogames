@@ -65,6 +65,19 @@ export const WAVES = [
         ],
         walls: [
             { t: 600, color: 'D', gap: 60 }, { t: 624, color: 'D', gap: 60 },
+            // #12551 stage arc — THE GAUNTLET: the storm front's dark pair
+            // walks into a corridor. Five more DARK walls at 32t, the gap
+            // sliding +24px per volley (the feet cover 74px per volley at a
+            // sprint — the lane is rideable with a real margin): a moving
+            // set piece the pilot crosses on foot, announced on its
+            // telegraph, exiting at the right edge into the stage's breath
+            // before the LIGHT wall. Same-colour walls keep the pair rule
+            // (<= 40t) and never touch the opposite-colour contract.
+            { t: 656, color: 'D', gap: 84, name: 'THE GAUNTLET' },
+            { t: 688, color: 'D', gap: 108 },
+            { t: 720, color: 'D', gap: 132 },
+            { t: 752, color: 'D', gap: 156 },
+            { t: 784, color: 'D', gap: 180 },
             { t: 1120, color: 'L', gap: 160 }, { t: 1144, color: 'L', gap: 160 },
             { t: 1640, color: 'D', gap: 112 }, { t: 1664, color: 'D', gap: 112 },
             { t: 2160, color: 'L', gap: 60 }, { t: 2184, color: 'L', gap: 60 },

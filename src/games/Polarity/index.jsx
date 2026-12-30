@@ -125,6 +125,9 @@ const PolarityGame = () => {
                 else if (e.type === 'nova') { say('FLUX NOVA!'); audioController.playSweep(180, 1300, 0.5, 'sawtooth', 0.1); shake = 9 }
                 else if (e.type === 'warn') { tele.push({ ...e, t: CFG.warnT }); audioController.playTone(e.hazard === 'storm' ? 150 : 120, 0.12, 'sawtooth', 0.04) }
                 else if (e.type === 'wall') { say(`${e.color === 'L' ? 'LIGHT' : 'DARK'} WALL — GAP ${e.gap > 112 ? 'RIGHT' : 'LEFT'}`); audioController.playNoise(0.1, 0.07) }
+                // #12551 stage arc: the gauntlet's name toast frames the act;
+                // the per-wall toasts below carry its rhythm from there on.
+                else if (e.type === 'setpiece') { say(e.name); audioController.playSweep(140, 720, 0.42, 'sawtooth', 0.05); shake = 3 }
                 else if (e.type === 'storm') { say('FLUX STORM'); audioController.playNoise(0.16, 0.06) }
                 // #8621: the quota tail left the toast — the CORE strip carries
                 // the remaining counts persistently now, and a raw landed-count

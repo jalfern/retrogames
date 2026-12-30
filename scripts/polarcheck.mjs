@@ -492,12 +492,59 @@ for (const [i, w] of WAVES.entries()) {
     const wall = WAVES[1].walls.find((wl) => wl.color === L)
     g.enemies = []
     g.enemyShots = []
+    // #12551: the gauntlet's dark corridor fires between here and the L wall
+    // (waves.js stage 1). This fixture tests the L WALL ALONE — the corridor
+    // leaves the board so the fixture keeps testing what it always tested.
+    g.walls = g.walls.filter((wl) => wl.color === L)
+    g.wallIdx = 0
     for (let t = 0; t < wall.t - 2 - g.pt; t++) step(g, {})
     g.player.x = wall.gap > 112 ? 20 : W - 20
     g.player.pol = D
     g.player.invuln = 0
     const sprint = survives(g, wall.gap > 112 ? CFG.pSpeed : -CFG.pSpeed, D, 145)
     ok(sprint, `wall t=${wall.t}: a full sprint from x=${g.player.x.toFixed(0)} to gap ${wall.gap} was NOT survivable (pol D) — the telegraph lied`)
+}
+{
+    // #12551 stage arc — THE GAUNTLET: stage 1's mid-stage set piece. The
+    // storm front's dark pair walks into a corridor of same-colour walls
+    // whose gap SLIDES across the board — a moving lane, not a pair. The
+    // pins: the corridor exists (>= 5 consecutive same-colour walls at the
+    // pair rhythm, gaps sliding monotonically >= 96px in total, every step
+    // a real slide), every step is rideable on foot with margin, and the
+    // act announces itself exactly once, on its warn telegraph.
+    const w = WAVES[1]
+    let cor = null
+    for (let i = 0; i < w.walls.length; i++) {
+        const run = [w.walls[i]]
+        for (let k = i + 1; k < w.walls.length && w.walls[k].color === run[0].color && w.walls[k].t - w.walls[k - 1].t <= 40; k++) run.push(w.walls[k])
+        const gaps = run.map((wl) => wl.gap)
+        const up = gaps.every((g, k) => k === 0 || g >= gaps[k - 1])
+        const down = gaps.every((g, k) => k === 0 || g <= gaps[k - 1])
+        const strict = run.slice(1).every((wl, k) => Math.abs(wl.gap - run[k].gap) >= 16)
+        const slide = Math.abs(gaps[gaps.length - 1] - gaps[0])
+        if (run.length >= 5 && (up || down) && strict && slide >= 96 && (!cor || run.length > cor.length)) cor = run
+    }
+    ok(cor, 'stage 1 has no gauntlet — the mid-stage set piece (a corridor whose gap slides) is gone')
+    if (cor) {
+        for (let k = 1; k < cor.length; k++) {
+            const a = cor[k - 1], b = cor[k]
+            const need = Math.abs(b.gap - a.gap) / CFG.pSpeed
+            ok(b.t - a.t - need >= 8, `gauntlet step t=${b.t}: the gap slides ${Math.abs(b.gap - a.gap)}px in ${b.t - a.t}t — the feet need ${need.toFixed(0)}t and the margin is under 8t`)
+        }
+        const named = cor.filter((wl) => wl.name)
+        ok(named.length === 1, `the corridor carries ${named.length} named walls — exactly one (the act's first NEW wall) must announce itself`)
+        // the announcement is real and singular: one setpiece event per stage,
+        // riding the corridor's warn telegraph (the player dies on the way —
+        // the script fires regardless, which is the point of a script)
+        const g = makeGame(1)
+        let count = 0
+        for (let t = 0; t < 900; t++) {
+            step(g, {})
+            count += g.events.filter((e) => e.type === 'setpiece').length
+            g.events.length = 0
+        }
+        ok(count === 1, `the gauntlet announced ${count}x in 900 ticks — it must announce once, on its telegraph`)
+    }
 }
 
 // ---------------------------------------------------------------- determinism ----

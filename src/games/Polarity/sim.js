@@ -346,6 +346,10 @@ export function step(gs, input = {}) {
     while (gs.wallIdx < gs.walls.length && gs.pt >= gs.walls[gs.wallIdx].t - CFG.warnT && !gs.walls[gs.wallIdx].warned) {
         gs.walls[gs.wallIdx].warned = true
         ev(gs, { type: 'warn', hazard: 'wall', color: gs.walls[gs.wallIdx].color, gap: gs.walls[gs.wallIdx].gap })
+        // #12551 stage arc: a scripted set piece (THE GAUNTLET) announces on
+        // its own warn telegraph — the name rides the wall script, so the
+        // act needs no new sim state and freeze/thaw never sees a new field.
+        if (gs.walls[gs.wallIdx].name) ev(gs, { type: 'setpiece', name: gs.walls[gs.wallIdx].name })
     }
     while (gs.wallIdx < gs.walls.length && gs.pt >= gs.walls[gs.wallIdx].t) {
         const wl = gs.walls[gs.wallIdx++]
