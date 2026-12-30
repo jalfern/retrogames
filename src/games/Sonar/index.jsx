@@ -496,10 +496,21 @@ const SonarGame = () => {
             const sig = ventSignal(gs)
             if (sig) {
                 const vx = cx(gs.vent) * TS, vy = cy(gs.vent) * TS
+                // #12677 gap 3: the swirl was the smallest mark in the frame — a
+                // bare teal arc on teal water sinks into the base fill. Pearl/eel
+                // glyph vocabulary: a dark rim ring (the file's water-shadow ink,
+                // same family as the rock grooves) gives every state a silhouette,
+                // and the fresh ripple gains a second structural step — an inner
+                // counter-sweep ring — so "sound just confirmed the exit" reads at
+                // a glance. Still one 16px cell, same teal, hard edges.
+                ctx.strokeStyle = 'rgba(2,8,16,0.8)'; ctx.lineWidth = 3.5
+                ctx.beginPath(); ctx.arc(vx + 8, vy + 8, 5, 0, Math.PI * 2); ctx.stroke()
                 if (sig === 2) {
                     const a = 0.5 + 0.4 * Math.sin(t / 4)
                     ctx.strokeStyle = `rgba(90,240,200,${a.toFixed(2)})`; ctx.lineWidth = 2
                     ctx.beginPath(); ctx.arc(vx + 8, vy + 8, 5 + (t % 12) * 0.4, 0, Math.PI * 1.6); ctx.stroke()
+                    ctx.strokeStyle = `rgba(90,240,200,${(a * 0.9).toFixed(2)})`; ctx.lineWidth = 1
+                    ctx.beginPath(); ctx.arc(vx + 8, vy + 8, 2.5, Math.PI, Math.PI * 2.2); ctx.stroke()
                     ctx.fillStyle = 'rgba(90,240,200,0.8)'
                 } else {
                     ctx.strokeStyle = 'rgba(90,240,200,0.22)'; ctx.lineWidth = 1
