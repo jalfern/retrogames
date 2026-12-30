@@ -570,6 +570,18 @@ bodies.
   acknowledgement decays at the figure's own stamp. And never the original's
   characters: the genre is the bar for feel, the packs are CC0 originals, and
   every figure is our own crowd (docs/ART.md).
+- **The line wears its people (#12634, scout round 22's read, slot d):** the
+  skated band held against the fifth sheet named one residual — past the
+  corridor mouth and #9513's early margins, the mid-plaza band (z ≈ 12..45)
+  wore no one until the rim, while the reference keeps pedestrians at the curb
+  of the line for its whole band. Six curb standers now sit on the ridden
+  corridor's own sides (lane x≈6, lateral ~6 m, so the acknowledgement law
+  reads side-on as the rider passes) and two walker circuits walk ALONGSIDE
+  the line — never across the ridden ground: a walker has no ack law, so a
+  circuit crossing the lane puts a pedestrian the rider passes through at
+  point-blank in the chase camera, which reads as a glitch. Placement tables
+  only (`STANDERS` + `WALKERS`): the idle/ack laws and the looks are
+  byte-for-byte, and the sim never sees a byte.
 
 ## Layout of the code
 
