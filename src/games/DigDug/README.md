@@ -119,10 +119,11 @@ penetrates dirt** (see mechanics note 3 above — the jet runs the full row and
 a dirt wall is no longer cover; `dugcheck` pins both the kill-through-dirt
 and the held-rock cover). Still open, player-visible, filed as follow-ups:
 
-- **A buried ghost cannot hurt you.** In the arcade the eyes-only form still
-  kills on contact (the NES port softened this); here contact with a ghost
-  only matters for harpoon rules, so digging a ghost into the air row is
-  free cover to walk through (#12614).
+- ~~**A buried ghost cannot hurt you.**~~ **Fixed in #12614**: in the 1982
+  cabinet the eyes-only form still kills on contact (the NES port softened
+  this), and so does this one — `dugcheck` pins both the contact kill and the
+  far-away harmless case, and the pilot treats ghosts as lethal. Ghosts stay
+  un-harpoonable and cannot breathe flame, as in the arcade.
 - **Escaping the last enemy costs nothing.** The original deducts points when
   you let the last enemy escape the stage; here it re-enters after 90 ticks
   with no penalty (#12615).
