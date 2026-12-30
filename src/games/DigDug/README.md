@@ -61,9 +61,12 @@ player actually gets, in plain Node.
 2. **Rocks fall only when their support column empties**, crush everything
    they pass (`300 * (layer+1) * n` each), and veggies sprout only after the
    SECOND dropped rock.
-3. **Fygar fire runs straight down an open row**; leaving the row dodges it.
-   The last survivor re-inflates, drops the harpoon and flees to the top
-   corner.
+3. **Fygar fire runs straight down the row and PENETRATES dirt** (the
+   original's documented rule: "his flames can penetrate solid dirt",
+   arcade-history.com) — dirt is not cover; only leaving the row or hiding
+   behind a HELD rock works. The jet also reaches down the full row
+   (`fireMax` = field width, was a truncated 96px stub). The last survivor
+   re-inflates, drops the harpoon and flees to the top corner.
 4. **Spawns never stack.** Two live enemies on one tile read as a single
    blob (the round-2 double Fygar sat stacked ~70 ticks before splitting).
    A spawn therefore rotates to the nearest clear air column and retries next
@@ -107,6 +110,25 @@ player actually gets, in plain Node.
   melodies (per the no-assets rule).
 - The pilot is the demo, not a promise about player deaths: a fresh human
   game starts with 3 lives and the classic's death/restart loop.
+
+## Round-2 scout (#12611) — still open
+
+Played as a player would on desktop and at phone size (390×844) against the
+1982 Namco original and `docs/ART.md`. Fixed this round: **Fygar's fire now
+penetrates dirt** (see mechanics note 3 above — the jet runs the full row and
+a dirt wall is no longer cover; `dugcheck` pins both the kill-through-dirt
+and the held-rock cover). Still open, player-visible, filed as follow-ups:
+
+- **A buried ghost cannot hurt you.** In the arcade the eyes-only form still
+  kills on contact (the NES port softened this); here contact with a ghost
+  only matters for harpoon rules, so digging a ghost into the air row is
+  free cover to walk through (#12614).
+- **Escaping the last enemy costs nothing.** The original deducts points when
+  you let the last enemy escape the stage; here it re-enters after 90 ticks
+  with no penalty (#12615).
+- **Fygar gives no wind-up before breathing.** Later versions have the
+  dragon flare its spines before exhaling; here the jet starts with no tell,
+  so the dodge is reaction-only (#12616).
 
 ## Attract band (art pass, #4207)
 

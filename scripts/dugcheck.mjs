@@ -4,8 +4,9 @@
 //   rules    : pump chain pops at stage 4 with depth-scaled pay (fygar deep =
 //              1200), inflation shoves and deflates, ghosts cannot be hooked,
 //              rock support -> fall -> crush pays 300*(layer+1)*n, veggies only
-//              after TWO rocks, Fygar fire kills on-row and misses after a row
-//              dodge, the last survivor re-inflates and flees upward
+//              after TWO rocks, Fygar fire penetrates dirt down the row (a
+//              held rock is the only cover), kills on-row and misses after a
+//              row dodge, the last survivor re-inflates and flees upward
 //   ledger   : final score == sum of every scored event, pilot run included
 //   pilot    : every spawn rotation (seeds 0-8) clears all three rounds with
 //              zero deaths — the dodge is a forward rollout of the real sim,
@@ -231,6 +232,44 @@ function rig(p, o, row, pcol, ocol) {
         g2.events.length = 0
     }
     ok(!died2 && rowOf(g2.player.y) > 2, 'digging out of the row dodges the fire', `row=${rowOf(g2.player.y)}`)
+}
+{
+    // #12611: the jet PENETRATES dirt — a player hidden behind a dirt wall in
+    // the same row still dies; a held rock in the row is the only cover.
+    const wall = (gs, f) => {
+        rig(gs, f, 9, 9, 4) // player col 9, fygar col 4 — then wall cols 5-8
+        for (let c = 5; c <= 8; c++) gs.dirt[9][c] = true
+        f.breathT = 2
+        // pin the rest of the roster far away: only the fire is under test
+        for (const e of gs.enemies) if (e !== f && e.state !== 'gone') { e.x = cx(1); e.y = cy(AIR_TOP); e.path = [] }
+    }
+    const gs = makeGame(0)
+    const f = gs.enemies.find((x) => x.kind === 'fygar')
+    wall(gs, f)
+    let died = false
+    for (let i = 0; i < 120; i++) {
+        f.x = gs.player.x - 80; f.y = gs.player.y; f.ghost = false
+        for (const e of gs.enemies) if (e !== f) { e.x = cx(1); e.y = cy(AIR_TOP) }
+        step(gs, {})
+        if (gs.events.some((ev) => ev.type === 'death')) { died = true; break }
+        gs.events.length = 0
+    }
+    ok(died, 'Fygar fire penetrates a dirt wall in the row (#12611)')
+    const g2 = makeGame(0)
+    const f2 = g2.enemies.find((x) => x.kind === 'fygar')
+    wall(g2, f2)
+    const k = g2.rocks.find((x) => x.state === 'held')
+    k.row = 9; k.col = 7; k.x = cx(7); k.y = cy(9) // a held boulder between fygar and player
+    for (let r = DIRT_TOP; r < 9; r++) g2.dirt[r][7] = true // keep it supported -> held
+    let died2 = false
+    for (let i = 0; i < 120; i++) {
+        f2.x = g2.player.x - 80; f2.y = g2.player.y; f2.ghost = false
+        for (const e of g2.enemies) if (e !== f2) { e.x = cx(1); e.y = cy(AIR_TOP) }
+        step(g2, {})
+        if (g2.events.some((ev) => ev.type === 'death')) { died2 = true; break }
+        g2.events.length = 0
+    }
+    ok(!died2 && k.state === 'held', 'a held rock in the row stops the jet (#12611)', `k=${k.state}`)
 }
 {
     const gs = makeGame(0)
