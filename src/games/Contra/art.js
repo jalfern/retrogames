@@ -348,7 +348,7 @@ export function drawBackground (ctx, cam, tick, loop = 1) {
     // VALUE, a hashed one-in-seven leaves sky gaps instead of a continuous arc
     // line, and the lit rims carry leaf notches so the wall reads as foliage at
     // native scale. Same parallax speeds, same palette family, deterministic.
-    const band = (speed, base, rMin, rVar, step, sil, lit, haz) => {
+    const band = (speed, base, rMin, rVar, step, sil, lit, haz, tex) => {
         const off = cam * speed
         // #6100 art pass: a deeper tone for the shade side of the crown wall —
         // without it the bands read as flat fills with a rim, not foliage.
@@ -364,6 +364,29 @@ export function drawBackground (ctx, cam, tick, loop = 1) {
         const litC = haz ? mixHex(lit, haz, 0.16) : lit
         ctx.fillStyle = silC
         ctx.fillRect(0, base - 2, 384, 198 - base)
+        // #12099 r3 art pass (gap 1): the fill course under a band's crown line
+        // was a flat painted rect — the middle of the frame read as a dark void
+        // between the far haze and the canopy. When `tex`, a hashed leaf-bite
+        // stipple (the #12099 r2 notch idiom, 2x2 deep bites + one-in-five a
+        // lit dash) scrolls with the band across [base+1, 174), so the shade
+        // under the crowns reads as foliage depth instead of paint.
+        if (tex) {
+            const bite = mixHex(silC, '#03100a', 0.42)
+            const dash = mixHex(silC, '#9fd48a', 0.10)
+            for (let t = 0; t < 52; t++) {
+                const g1 = (((t * 67867 + base * 131) >>> 0) % 997) / 997
+                const g2 = (((t * 130071 + base * 197) >>> 0) % 997) / 997
+                let tx = (Math.floor(g1 * 384) - Math.floor(off)) % 384
+                if (tx < 0) tx += 384
+                const ty = base + 1 + Math.floor(g2 * (174 - base))
+                ctx.fillStyle = bite
+                ctx.fillRect(tx, ty, 2, 2)
+                if (t % 5 === 0) {
+                    ctx.fillStyle = dash
+                    ctx.fillRect(tx + 2, ty, 3, 1)
+                }
+            }
+        }
         for (let i = Math.floor(off / step) - 1; i * step - off < 410; i++) {
             const h1 = (((i * 7919) >>> 0) % 997) / 997
             const h2 = (((i * 104729) >>> 0) % 997) / 997
@@ -484,7 +507,10 @@ export function drawBackground (ctx, cam, tick, loop = 1) {
     // #11855: the far haze target deepens with the revalue — the far mass
     // leans darker than before, widening the far→mid step to a perceptible one.
     band(0.22, 126, 16, 18, 24, C.mtnFar, C.mtnNear, '#04120a')
-    band(0.45, 150, 11, 12, 20, C.mtnNear, C.canopy, 0)
+    // #12099 r3: the mid crowns run bigger and denser (step 20 -> 16, r 13-27)
+    // so the row closes into a scalloped foliage line instead of loose blobs
+    // over flat fill, and `tex` stipples the shade course beneath it.
+    band(0.45, 150, 13, 14, 16, C.mtnNear, C.canopy, 0, 1)
     // canopy band with lit bumps; a few fireflies twinkle (cosmetic)
     ctx.fillStyle = C.canopy
     ctx.fillRect(0, 176, 384, 20)
