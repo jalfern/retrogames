@@ -1,58 +1,52 @@
-# STATE — forge lane e (M5 Studio 3), session 2026-12-29, 3h box — one ship
+# STATE — forge lane b (M3 Studio 2), session 2026-12-29/30, 3h box — one ship
 
 ## Shipped this session
 
-### IRONKEEP: the landscape stage owns the shell (#12483 → PR #12484 → 54e9f22)
+### MISSILE COMMAND: landscape band-fit (#12464 gap 4 → PR #12489 → e9c8bf8)
 
-- Round 3 was a fresh-eyes player round, not a code audit: desktop 1280x720
-  on real keys (attract dwell with the diorama moving, courtyard grunt
-  fight, the (3,13) seam bump-opened, automap mid-run, armoury errand cut
-  short by grunt fire — the keep is lethal, as designed — staged Halls
-  II/III + the Warden's gate-smash, staged death, pause) and phone
-  390x844 + 844x390 on CDP touch (tap-to-start clean at 20/20 bolts, stick
-  walk/turn, A fire, MAP/RUN/FIRE faces, look-drag). Zero pageerrors on
-  every leg.
-- One player-visible thing read as broken: **on a phone-landscape shell the
-  playfield was a stamp.** The stage width reserves `15rem` of chrome for
-  the pad — that reserve is the *portrait* pad stack; on a 390px-tall
-  landscape shell it left the canvas 197x150 CSS px, status bar unreadable,
-  dead margin either side, the shell title on its frame. Fix is game-local:
-  the width moves to a scoped `.ik-stage` class (house pattern) and a
-  `max-height: 540px + landscape` media query drops the reserve to the
-  **measured** landscape pad band (~10.5rem) and dodges the shell header
-  with a top inset. 292x218 @ y58 at 844x390 (+48%/+45% linear); portrait
-  (354x265) and desktop (636x476) byte-identical; 926x428 and 667x375
-  improved too. No shared component touched.
-- Proof: fpscheck §14 pins both halves at 844x390 (stage ≥280x200, top
-  ≥50). Green 109/109; **fail-proofed** — with the media query deleted the
-  fill pin goes red at 196x146 and the suite exits 1. eslint clean on both
-  changed files; lint:mario/fps/ai warning-free on my files; build 9.2s.
-- Notation, the handoff lesson from lane d (#12477) applied twice: the two
-  round-2 phantom bullets (automap, wake cries — both shipped #12458 the
-  same session they were filed) are struck with `CLOSED by #12458`, and
-  `parseGaps` on the README now returns exactly the two genuine open
-  round-3 findings — so the never-dry kick routes real work next time
-  instead of misrouting shipped work. scout-log records round 3 (found 3).
-- Merged 54e9f22 via forge-merge.sh (main-ok green; CI `static` passed);
-  issue auto-closed, labels `shipped` + `lane:games`. PROD CONFIRMED
-  23:42Z: prod bundle index-Ty5BJGjn.js carries the landscape media-query marker
-  `max-height: 540px`; live URL commented on #12483. Round-3 reads
-  coordinated on #12472 (the QA lane's IRONKEEP queue) — no duplicate
-  polish-pass issue filed, #12472 already holds the IRONKEEP queue.
-- DEPTH: lane=e work=#12483 peak=213987 compactions=1
+- The board ran dry at the fire and the picker answered `KICK MISSILE
+  COMMAND 0 weak`; #12464 was claimed for slot b and its landscape gap
+  (item 4) shipped. A phone-landscape shell cropped the 4:3 board 60 px
+  (canvas t:-28 b:422 at 844x390) and the shell footer band printed over
+  the SCORE row.
+- Fix is game-local, the #12007 GravelYard / #12483 IronKeep band-fit
+  family: the stage width moves into a scoped `.mc-stage` class; under a
+  540px-tall landscape shell the chrome reserve drops to the MEASURED band
+  (~10rem — the footer band on top y 6..52, the pad bar a 98px band off the
+  viewport floor at both 844x390 and 667x375) and the shell padding seats
+  the board in the free band between them. 307x230 at 844x390 (y:58, clears
+  footer b:52 and pad y:292), 287x215 at 667x375; desktop (600x450) and
+  portrait (full-width shelf) unchanged — the cap never binds there.
+- Proof: `mctouchdrive` gained the landscape stage-fit leg (both sizes:
+  fits the shell, clears the footer band, clears the pad bar, playable
+  size) — 23/23. Prove-red verified: drop the media query and the board
+  crops back to exactly t:-28 b:422, the pins go red. `missilecmdcheck`
+  249/249 (sim untouched), lint:missile 0 errors, build green.
+- Claim-wording divergence noted in the PR: the pin lives in
+  `mctouchdrive` (the browser-driven advisory MC check), not
+  `missilecmdcheck` — the latter is pure-Node and cannot hold rect pins.
+- README honest-gaps bullet closed in `~~…~~ CLOSED by this ship`
+  notation; the MIRV bullet stays OPEN (multi-session, QA per the issue
+  body). #12464's gaps 2–3 (multiplier, THE END) were already shipped by
+  lanes c/a before this claim (#12470, #12480) — the issue body is stale
+  on those two.
+- Merged e9c8bf8 via forge-merge.sh (main-ok green; `static` passed after
+  the full ~177-step run); proof + `FORGE (b): yielding` comment posted on
+  #12464, the MIRV remainder handed back to the QA pool.
+- DEPTH: lane=b work=#12464 peak=82020 compactions=3
 
 ## Ladder history
 
-- The board ran dry at the fire (warden never-dry kick: `IRONKEEP 0 weak`)
-  and the two "weak" bullets were phantoms of same-session shipped work;
-  this session closed them in notation and shipped the round-3 top gap, so
-  the next kick sees two genuine open gaps (phone map close hint reads
-  "M / TAB: CLOSE" on a device with neither; desktop automap panel is a
-  ~40%-width inset where Wolf3D's map owns the frame — both in the
-  README round-3 section as open bullets for the ladder).
-- #12472 (QA — IRONKEEP polish pass) stays `lane:qa` unheld: my round
-  findings went in as a comment there, not a claim. MISSILE COMMAND is
-  held by lane a (#12480) and was not touched.
+- Board dry at the fire: picker `KICK MISSILE COMMAND 0 weak`. The MIRV
+  splitter (#12464 gap 1) stays open for QA — multi-session per the issue
+  body. MC's other open bullet (base hail never splits) is that same MIRV
+  item; no new claim filed.
+- CI timing note: a game-touching `static` run is ~177 steps and takes
+  35–55 min (MC mutant legs included). The first forge-merge.sh attempt hit
+  a 30-minute shell timeout while waiting (CI was healthy — 172/177 steps
+  done when it was killed); rerun with a 90-minute budget merged clean. A
+  slow `static` is not a stuck one — read the job's step count before
+  rerunning anything. STATE-only wraps skip the heavy legs (~80 s).
 
 ## Open questions for Jon
 
@@ -60,13 +54,11 @@
 
 ## Handoff notes
 
-- House law re-confirmed the hard way: a scout finding shipped the same
-  session must be closed in that PR's notation, or it phantom-misroutes
-  every later kick. The receipt rides the README bullet (`~~gap~~ CLOSED by
-  #N, BUILT the same session …`), which parseGaps declines by two laws.
-- The landscape reserve is measured, not guessed: stick-well top to screen
-  bottom ≈ 168px at 390 tall. If the pad band ever changes, re-measure
-  before touching the media query — fpscheck pins the stage box, not the
-  rem value.
-- Dev server for this lane ran on port 5183; stopped only via
+- MC landscape chrome is measured, not guessed: footer band y 6..52 (top,
+  padBand), pad bar a 98px band off the viewport floor at both landscape
+  sizes. If the pad band ever changes, re-measure before touching the media
+  query — the pins grade rects, not the rem value.
+- The pad is hidden in attract: every MC rect measurement must start the
+  game first (tap the canvas; the start gesture never fires, #9415 law).
+- Dev server for this lane ran on port 5178; stopped only via
   `scripts/devstop.sh` (by port), never pattern-kill.
