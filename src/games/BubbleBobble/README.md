@@ -660,13 +660,17 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
    `<theme> <absolute>` (`CAVE 20`, `SEA FLOOR 31`) and the entry banner
    `LEVEL <n> — <theme>` (`LEVEL 20 — CAVE`), so every surface carries the
    true cave number exactly once and the theme still names the palette.
-6. **The LEVEL n CLEAR toast lands inside the ITEM SHOP card.** The shop is
-   entered on the level-clear beat, and the clear toast (priority 6, ~110
-   ticks) rides in the canvas centre column — exactly where the shop card
-   prints its header, COINS row and first item. On the first shop visit the
-   player reads "ITEM SHOP / COINS 2 / LEVEL 1 CLEAR / SPEED …" as one
-   column (scout round 3, cave-1 shop leg). Open: the toast and the card
-   need their own bands, or the shop card waits the toast out.
+6. **The LEVEL n CLEAR toast lands inside the ITEM SHOP card — CLOSED by
+   #12546:** the shop is entered on the level-clear beat, and the clear toast
+   (priority 6, ~110 ticks) rode in the canvas centre column — exactly where
+   the shop card prints its header, COINS row and first item; under the
+   card's 0.88 scrim the leftover toast read as a ghost column inside
+   "ITEM SHOP / COINS / …" (scout round 3, cave-1 shop leg). The toast now
+   draws after the card, and inside the shop it takes its own band under the
+   footer line (`H - 8`, size 7, glow 3 — clear of "NEXT CAVE IN" at
+   `H - 22`), at full strength; outside the shop it keeps the centre-column
+   spot and still sits under the attract scrim (ART.md rule 6). Draw-side
+   only — the sim, the countdown and the purchase window are untouched.
 7. **Reserve life pips sit on the cave floor inside the play field — CLOSED
    by #12553:** the pip row drew at the bottom-left ON the floor row, in the
    field, beside the actors — at a glance a row of small green blobs standing
