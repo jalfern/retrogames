@@ -597,9 +597,13 @@ export function paintField(ctx, W, H, pal = PAL, tb = null) {
         const y = 220 + i * 44;
         ctx.beginPath(); ctx.moveTo(v.laneCx - 8, y); ctx.lineTo(v.laneCx, y + 12); ctx.lineTo(v.laneCx + 8, y); ctx.stroke();
     }
-    // "LOCK TOWER" nameplate glow above the capture mouth
-    ctx.globalAlpha = 0.72; ctx.fillStyle = pal.hot;
-    ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center';
+    // "LOCK TOWER" nameplate above the capture mouth. #12504: the 8 px glow
+    // read as decoration at 1x desktop and phone dsf2 — now a dark insert
+    // card carries 11 px hot type, the era's printed-insert idiom.
+    ctx.globalAlpha = 0.82; ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(v.laneCx - 16, 411, 32, 16);
+    ctx.globalAlpha = 0.9; ctx.fillStyle = pal.hot;
+    ctx.font = 'bold 11px monospace'; ctx.textAlign = 'center';
     ctx.fillText('LOCK', v.laneCx, 424);
     ctx.restore();
     // orbit channel — rails up the flank with climbing chevrons ("this lane
@@ -616,11 +620,15 @@ export function paintField(ctx, W, H, pal = PAL, tb = null) {
     for (const yy of [156, 192, 318, 352, 386]) {
         ctx.beginPath(); ctx.moveTo(v.railCx - 9, yy); ctx.lineTo(v.railCx, yy - 11); ctx.lineTo(v.railCx + 9, yy); ctx.stroke();
     }
-    // vertical nameplate — "O R B I T" down the middle of the channel
-    ctx.globalAlpha = 0.58; ctx.fillStyle = pal.lane;
-    ctx.font = 'bold 9px monospace'; ctx.textAlign = 'center';
+    // vertical nameplate — "O R B I T" down the middle of the channel.
+    // #12504: 9 px at 0.58 read as decoration; the word now rides a dark
+    // insert strip at 11 px / 0.88 — legible at 1x desktop and phone dsf2.
+    ctx.globalAlpha = 0.6; ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.fillRect(v.railCx - 9, 214, 18, 76);
+    ctx.globalAlpha = 0.88; ctx.fillStyle = pal.lane;
+    ctx.font = 'bold 11px monospace'; ctx.textAlign = 'center';
     const lbl = 'ORBIT';
-    for (let i = 0; i < lbl.length; i++) ctx.fillText(lbl[i], v.railCx, 250 + i * 13);
+    for (let i = 0; i < lbl.length; i++) ctx.fillText(lbl[i], v.railCx, 229 + i * 14);
     ctx.restore();
     // JET LANE bed (#3438 item 1) — the flank ramp reads as a RAISED lane, not
     // two rings on felt: a bed wash, side mouldings (dark shadow + lane-colour

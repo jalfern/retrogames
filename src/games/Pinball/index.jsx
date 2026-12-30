@@ -1378,11 +1378,17 @@ const PinballGame = () => {
                     : 'rgba(148,163,184,0.35)'
                 ctx.beginPath(); ctx.arc(kbCx, kbCy, 4.5, 0, 7); ctx.fill()
                 // #3451: per-side label — white on fire/arm, amber when live,
-                // dim chrome once spent (the once-per-side law reads at a glance)
+                // dim chrome once spent (the once-per-side law reads at a glance).
+                // #12504: the label rode at 8 px with no backing and read as
+                // decoration; a dark insert card now carries 10 px type (the
+                // ring's glow is cut first so the card stays a card).
+                ctx.shadowBlur = 0
+                ctx.fillStyle = 'rgba(0,0,0,0.55)'
+                ctx.fillRect(kbCx - 15, kbCy + 8, 30, 13)
                 ctx.fillStyle = kbLit || arm > 0 ? '#ffffff'
                     : kbArmed ? `rgba(${pal.laneRgb},0.85)`
-                    : 'rgba(148,163,184,0.55)'
-                ctx.font = 'bold 8px monospace'
+                    : 'rgba(148,163,184,0.7)'
+                ctx.font = 'bold 10px monospace'
                 ctx.textAlign = 'center'
                 ctx.fillText(label, kbCx, kbCy + 17)
                 ctx.restore()
