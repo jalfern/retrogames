@@ -404,7 +404,7 @@ npm run attractcheck              # attract screen rule 6
   #3760, documents only the three-button law), and the fidelity law forbids
   inventing arcade angles (the game-number-table BLOCKED precedent above). If
   a sourced chart ever lands on the shelf, model the arcs and retire this line.
-- **OPEN (scout round 2, #12449)** The base hail never splits. Wikipedia
+- ~~**OPEN (scout round 2, #12449)** The base hail never splits. Wikipedia
   §Gameplay — the source this README already cites for the smart bombs —
   describes the opening barrage: "an endless hail of ballistic missiles,
   some of which split like multiple independently targetable reentry
@@ -421,7 +421,22 @@ npm run attractcheck              # attract screen rule 6
   (a sibling is a new body its cover law re-solves a tick late), and the
   24-seed sweep must re-prove cities-standing with splitters in the sky.
   A wave-gated splitter would invent an arcade parameter the BLOCKED
-  game-number-table precedent forbids. One slice, not one bullet.
+  game-number-table precedent forbids. One slice, not one bullet.~~
+  CLOSED — built across two slices (#12464 gap 1). Slice 1 (PR #12508,
+  merged `9f38d3d`): the ungated MIRV law — mothers roll off their OWN
+  `gs.splitRand` stream (the unarmed seam never reads it, so every legacy
+  trace and the unarmed sweep replay byte-identical), and an armed mother
+  forks at SPLIT_Y=250 into a sibling headed for a DIFFERENT live town at
+  her speed, the trail starting at the fork point; no chain-splitting, no
+  wave gate (the BLOCKED precedent). Slice 2 (this ship): the #2379
+  split-ETA urgency port — the gunner's clock is the sooner of ground-ETA
+  and split-ETA while an unarmed mother is above the fork line (an unarmed
+  sky holds no mothers, so the lowest-first order is untouched and the
+  byte pins hold); the 24-seed sweep re-proven ARMED (every seed clears
+  waves 1..5 with 6 cities AND 3 silos — 553 mothers answered before the
+  split, 0 forks under the expert gunner); and the fork's juice — an
+  expanding white flash at the fork point plus a dry double-crack voice,
+  both original and render-only. `missilecmdcheck` 255 → 262.
 - ~~**OPEN (scout round 2, #12449)** Landscape phones crop the stage: at
   844x390 the canvas measures t:-28 b:422 — 60 px of the 4:3 board outside
   the viewport. The player loses the top of the SCORE row to the screen
