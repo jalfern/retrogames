@@ -78,6 +78,10 @@ const IronKeepGame = () => {
     const [paused, setPaused] = React.useState(false)
     const [screen, setScreen] = React.useState('attract')
     const screenRef = useRef('attract')
+    // #12498: Wolf3D's map owns the frame — the open map grows the stage on
+    // wide viewports; mirrored from the engine's mapOpen like screen/mode.
+    const [mapFrame, setMapFrame] = React.useState(false)
+    const mapFrameRef = useRef(false)
     const pausedRef = useRef(false)
     const bossAliveRef = useRef(false)
 
@@ -1295,6 +1299,12 @@ const IronKeepGame = () => {
                 screenRef.current = mode
                 setScreen(mode)
             }
+            // #12498: the same guarded mirror for the map — the stage grows
+            // with the open map on wide viewports (the map owns the frame).
+            if (mapFrameRef.current !== mapOpen) {
+                mapFrameRef.current = mapOpen
+                setMapFrame(mapOpen)
+            }
         }
 
         // ------------------------------------------------------------- status
@@ -1783,10 +1793,19 @@ const IronKeepGame = () => {
                     .ik-stage { width: min(880px, 94vw, calc((var(--shell-h) - 10.5rem) * 4 / 3)); }
                     .ik-shell { padding-top: 3.5rem; }
                 }
+                /* #12498: Wolf3D's map owns the frame — while the map is open on a
+                   wide viewport the 880px cap and the 15rem chrome reserve step
+                   aside and the stage fits the frame: 8rem is the shell's own
+                   vertical padding (1rem top + 7rem bottom), so the grown stage
+                   never touches the pad band. Phones stay out (844px landscape,
+                   390px portrait keep the measured reserves — #12483/#12456). */
+                @media (min-width: 900px) {
+                    .ik-stage.ik-mapframe { width: min(96vw, calc((var(--shell-h) - 8rem) * 4 / 3)); }
+                }
             `}</style>
             <div
                 ref={containerRef}
-                className="ik-stage relative border-2 border-neutral-800 rounded-lg overflow-hidden shadow-2xl shadow-neutral-900 bg-black cursor-crosshair"
+                className={`ik-stage relative border-2 border-neutral-800 rounded-lg overflow-hidden shadow-2xl shadow-neutral-900 bg-black cursor-crosshair${mapFrame ? ' ik-mapframe' : ''}`}
                 style={{ aspectRatio: '4 / 3' }}
             >
                 <canvas
