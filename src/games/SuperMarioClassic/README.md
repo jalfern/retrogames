@@ -9,7 +9,8 @@ castle) and takes art passes like any other title (#6686, #7876, #8827, #9736).
 
 - **What the player should remember seeing:** a 256x240 NES window — banded
   blue sky with dithered seams, a brick ground band, and a small red-capped
-  runner stomping goombas under a black HUD band of pixel glyphs.
+  runner stomping goombas between a black HUD band of pixel glyphs above and a
+  black bottom band carrying the museum chip (#12559).
 - **Technique:** code pixel sprites at the original's resolution — 16px tiles,
   1px/2px rect strokes, stepped-lobe scenery unions, a 5x7 glyph font for every
   string. Never ripped art; the named classic is the bar for feel, never a
@@ -48,6 +49,13 @@ castle) and takes art passes like any other title (#6686, #7876, #8827, #9736).
   the registry entry, `VirtualControls` with the stick pad + jump/run faces
   and `tapStart`, footer opted out (`footer: 'none'`, #6684), top HUD band
   (`topHud: true`, #4715) so the in-canvas band owns its corners.
+- Bottom band (#12559 art pass): the museum chip ("ORIGINAL ONE-SHOT BUILD ·
+  PRESS ? FOR MENU") draws in-canvas as a 10px black band at the canvas foot in
+  every state — one centred line of the 5x7 glyph font — replacing the fixed
+  DOM strip (`fixed inset-x-0 bottom-2`, black/40) that veiled the ground band
+  on desktop and floated off the letterbox on phone. The sibling's #5492
+  pattern this entry's registry comment already declares; the ground's sunlit
+  course stays fully above the band.
 - Fire form (#10349): the item table gains flower slots (1-1 cols 22 row 5 and
   78, 1-2 cols 18 and 104; a flower block hands a small Mario the mushroom
   instead — the cart's rule). Fire Mario swaps hat and shirt to white and the
