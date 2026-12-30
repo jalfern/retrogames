@@ -18,6 +18,17 @@ const MAP_W = HEX * Math.sqrt(3) * (COLS + 0.5)
 const OX = (VIEW_W - MAP_W) / 2
 const OY = 38
 
+// #12642 — the map's own band in view space (row-0 plate top with its lift,
+// row-11 plate bottom with its skirt). The portrait crop view derives its
+// canvas height and camera clamps from THIS, so a change to the map
+// constants moves the view law with it instead of stranding the camera.
+export const MAP_EXTENT = {
+    x0: OX,
+    x1: OX + MAP_W,
+    y0: OY + hexY(0) - HEX - LIFT * 3,
+    y1: OY + hexY(ROWS - 1) + HEX + LIFT * 3,
+}
+
 const VOID = '#070a13'
 const FOG = '#05070f'
 // #8873 fix 1: unobserved ground is fog over LAND, not dead canvas — one step
@@ -388,9 +399,11 @@ export function consumeEvents(fx, gs, now) {
         } else if (ev.type === 'denied') {
             // #6944 item 5 — the ground refused: a dry red pop where the tap
             // landed, so a confirm outside reach reads as an answer, not a
-            // dropped click. Clamped in from the board edge so it stays whole.
+            // dropped click. Clamped in from the board edge so it stays whole
+            // (#12642: the visible crop's edge in portrait — CLAMP is the
+            // full view in landscape, the same law).
             const [tc, tr] = ev.at
-            const tx = Math.max(44, Math.min(VIEW_W - 44, OX + hexX(tc, tr)))
+            const tx = Math.max(CLAMP.x0 + 44, Math.min(CLAMP.x1 - 44, OX + hexX(tc, tr)))
             const ty = OY + hexY(tr) - gs.tiles[key(tc, tr)].elev * LIFT
             fx.pops.push({ x: tx, y: ty - 12, text: 'OUT OF REACH', color: '#e5484d', t0: now, life: 520 })
             burst(fx, tx, ty, now, '#e5484d', 4, 200)
@@ -617,21 +630,27 @@ function drawGhost(ctx, g, x, y, t) {
 // `avoid` is a plate already on screen (the selected warden's file): when the
 // first choice would bury it, the card takes the other side — two plates must
 // not read as one smudge. Returns the rect it claimed.
+// #12642 — the rect a card clamps to: the visible crop in portrait, the full
+// view in landscape. paint() sets it every frame; the landscape default keeps
+// the exact old constants (view rect, top guard 40 = the HUD strip), so the
+// classic path is byte-for-byte unchanged.
+let CLAMP = { x0: 0, y0: 0, x1: VIEW_W, y1: VIEW_H, top: 40 }
+
 function drawCard(ctx, cx, uy, lines, accent, preferBelow, avoid) {
     ctx.font = 'bold 8px monospace'
     let w = 0
     for (const l of lines) w = Math.max(w, ctx.measureText(l.text).width)
     const bw = Math.ceil(w) + 10
     const bh = lines.length * 10 + 6
-    const x = Math.max(2, Math.min(VIEW_W - bw - 2, Math.round(cx - bw / 2)))
+    const x = Math.max(CLAMP.x0 + 2, Math.min(CLAMP.x1 - bw - 2, Math.round(cx - bw / 2)))
     let y = preferBelow ? Math.round(uy) + 18 : Math.round(uy) - 20 - bh
-    if (y < 40) y = Math.round(uy) + 18   // the top strip belongs to the HUD
-    if (y + bh > VIEW_H - 4) y = VIEW_H - bh - 4
+    if (y < CLAMP.top) y = Math.round(uy) + 18   // the top strip belongs to the HUD
+    if (y + bh > CLAMP.y1 - 4) y = CLAMP.y1 - bh - 4
     if (avoid && x < avoid.x + avoid.w && x + bw > avoid.x &&
         y < avoid.y + avoid.h && y + bh > avoid.y) {
         y = preferBelow ? Math.round(uy) - 20 - bh : Math.round(uy) + 18
-        if (y < 40) y = 40
-        if (y + bh > VIEW_H - 4) y = VIEW_H - bh - 4
+        if (y < CLAMP.top) y = CLAMP.top
+        if (y + bh > CLAMP.y1 - 4) y = CLAMP.y1 - bh - 4
     }
     ctx.fillStyle = 'rgba(5,7,15,0.88)'
     ctx.fillRect(x, y, bw, bh)
@@ -649,14 +668,33 @@ function drawCard(ctx, cx, uy, lines, accent, preferBelow, avoid) {
     return { x, y, w: bw, h: bh }
 }
 
-export function paint(ctx, gs, fx, now) {
+// #12642 — `view` is the portrait crop's camera: { w, h, zoom, x, y } in
+// canvas px, x/y the camera center in logical view space. null (every
+// landscape stage) is the identity — the classic 480x344 path, byte for
+// byte. The scene draws in logical space; one transform maps the crop.
+export function paint(ctx, gs, fx, now, view) {
     const sig = terrainSig(gs)
     if (fx.cacheSig !== sig) { paintTerrain(fx.tctx, gs); fx.cacheSig = sig }
     if (fx.mistSig !== sig) { paintMist(fx.mctx, gs); fx.mistSig = sig }
 
+    const vw = view ? view.w : VIEW_W
+    const vh = view ? view.h : VIEW_H
+    const z = view && view.zoom ? view.zoom : 1
+    const cx = view ? view.x : VIEW_W / 2
+    const cy = view ? view.y : VIEW_H / 2
+    // the visible logical rect — cards clamp to WHAT THE EYE SEEES, not to a
+    // frame the crop may not show. Landscape keeps the old constants exactly.
+    CLAMP = view
+        ? {
+            x0: cx - vw / (2 * z), x1: cx + vw / (2 * z),
+            y0: cy - vh / (2 * z), y1: cy + vh / (2 * z),
+            top: cy - vh / (2 * z) + 4,   // no in-canvas HUD strip in the crop
+        }
+        : { x0: 0, y0: 0, x1: VIEW_W, y1: VIEW_H, top: 40 }
+
     ctx.save()
     ctx.fillStyle = VOID
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H)
+    ctx.fillRect(0, 0, vw, vh)
 
     let sx = 0, sy = 0
     if (now < fx.shakeUntil) {
@@ -664,6 +702,10 @@ export function paint(ctx, gs, fx, now) {
         sx = Math.sin(now * 0.9) * fx.shake * k
         sy = Math.cos(now * 1.3) * fx.shake * 0.6 * k
     }
+    ctx.save()
+    ctx.translate(vw / 2, vh / 2)
+    ctx.scale(z, z)
+    ctx.translate(-cx, -cy)
     ctx.translate(sx, sy)
     ctx.drawImage(fx.cache, 0, 0)
 
@@ -1026,17 +1068,21 @@ export function paint(ctx, gs, fx, now) {
         return true
     })
 
+    ctx.restore()   // camera
+
     // #6944 item 2 — the last-turn receipt rides the board's bottom shelf
     // until the next strike or fall replaces it: the enemy turn's one-line
     // log, readable at a glance instead of reconstructed from memory.
+    // #12642: screen space now — the canvas's own bottom shelf, shake-
+    // compensated so the landscape receipt keeps its exact old pixels.
     if (fx.lastLog) {
         ctx.font = 'bold 8px monospace'
         ctx.textAlign = 'center'
         ctx.strokeStyle = 'rgba(0,0,0,0.75)'
         ctx.lineWidth = 2.5
-        ctx.strokeText(fx.lastLog.text, VIEW_W / 2, VIEW_H - 6)
+        ctx.strokeText(fx.lastLog.text, vw / 2 + sx, vh - 6 + sy)
         ctx.fillStyle = fx.lastLog.side === 1 ? 'rgba(229,72,77,0.9)' : 'rgba(255,210,62,0.85)'
-        ctx.fillText(fx.lastLog.text, VIEW_W / 2, VIEW_H - 6)
+        ctx.fillText(fx.lastLog.text, vw / 2 + sx, vh - 6 + sy)
     }
 
     ctx.restore()

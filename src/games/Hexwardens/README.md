@@ -64,11 +64,23 @@ Zero pageerrors on every leg. Held against the GBA-tactics bar in `docs/ART.md`.
   (#3047's law), and retires with the field (win, loss, or unmount). Gesture-
   unlocked by construction — the bed only starts from `startPlay`, which fires
   on a key/tap.
-- **OPEN — portrait keeps a band, never a field.** At 390 wide the 480×344
-  view is a 280 px strip on an 844 px screen; the anchors above make the read
-  work (objective above, buttons below) but the board itself never grows. A
-  portrait-crop view (taller field crop, or a rotated table) is a separate
-  slice — it touches the view law, not just the chrome.
+- **CLOSED by #12642 — the portrait field crop.** At 390 wide the 480×344
+  view was a 280 px strip on an 844 px screen; the anchors made the read work
+  but the board never grew. The fix takes the gap's "taller field crop" shape
+  (not the rotated table — rotation would lay the board's text-first ink
+  sideways: unit cards, trade previews, damage pops, the receipt): a portrait
+  stage now renders a PORTRAIT canvas (480×643) showing a zoom-2 crop of the
+  field — hexes ~2× the band's scale, the board 280 px → ~522 px tall on
+  390×844 — with a camera that auto-follows the cursor (clamped to the map
+  band, no vertical pan: the crop shows the full map height) and punches in on
+  move/attack events so fights are seen, not just receipted. Taps invert
+  through the camera (`tapBoardAt` is the one inversion point; the #6608 tap
+  pipeline is untouched), cards clamp to the VISIBLE crop, and every landscape
+  stage keeps the classic 480×344 law byte-for-byte. Proof: three new
+  `hexwardensdrive` legs (board grown past the band at 390×844, camera live,
+  a real tap lands on the hex the eye sees through the camera) + can-fail
+  proven by disabling the crop law (the pins go red at dispH=279.5); the
+  #12292 band pins stay green off the same anchors.
 
 Ruled out by play, not filed: the strike preview (the deal/take card rides the
 enemy plate whenever a warden is selected and the law can compute the trade),
@@ -138,6 +150,22 @@ the human player's strike reward (`sim.js`: side-0 attacks only).
   shrink. `hexwardensdrive.mjs` scans the grid bottom-row-first for a hex whose
   centre routes through the gap and asserts the cursor jumps to it (seed-
   independent).
+
+- **Two view laws (#12642).** Landscape keeps the classic one: a 480×344
+  canvas fitted to the stage, letterboxed, #12292's band anchors when the
+  stage leaves a real void. A portrait stage (h/w > 1.15) gets the CROP law:
+  a portrait canvas (`480×VIEW_H_P`, derived from `MAP_EXTENT` so a map-
+  constant change moves the view with it) painting a zoom-2 crop of the field
+  through one camera transform in `paint(ctx, gs, fx, now, view)` — `view` is
+  null in landscape, the identity there, byte-for-byte the old path. The
+  camera (index.jsx state, view-side only — `sim.js` never sees a byte)
+  follows the cursor clamped to the map band and visits move/attack events
+  before settling back; `tapBoardAt` is the single inversion point
+  (client → internal → logical), `hexCenter`/`hitTest` stay logical, cards
+  clamp to the VISIBLE crop via `CLAMP`, and the battle receipt is screen-
+  space (shake-compensated) so it reads on the canvas's own bottom shelf.
+  `window.__hexwardensTest.view()` exposes the live camera (DEV-only) so the
+  drive legs map hexes to client coords through it.
 
 ### Slice 2 — the CPU hunts
 

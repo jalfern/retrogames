@@ -25,10 +25,22 @@ import {
     ledgerRows, cornered, bleeds, tolls,
     COLS, ROWS, CLASSES,
 } from './sim.js'
-import { VIEW_W, VIEW_H, makeFx, consumeEvents, paint, hitTest, hexCenter } from './art.js'
+import { VIEW_W, VIEW_H, MAP_EXTENT, makeFx, consumeEvents, paint, hitTest, hexCenter } from './art.js'
 
 const SIM_MS = 1000 / 60
 const DEMO_BEAT = 26          // ticks between self-play unit actions in attract
+// #12642 — the portrait field crop. A phone-portrait stage is too narrow for
+// the 480x344 table to read: it letterboxes into a 280px band on 844px of
+// glass and the board never grows (gap hexwardens#0). The crop view renders
+// a PORTRAIT canvas (480 x VIEW_H_P) showing a zoomed crop of the field —
+// hexes ~2x the band's scale — with a camera that auto-follows the cursor
+// and punches in on battle events. Every landscape stage keeps the classic
+// view law byte-for-byte (view = null). sim.js never sees a byte: the
+// camera is view-side state only.
+const PORTRAIT_ASPECT = 1.15  // stage h/w above this = portrait crop
+const PORTRAIT_ZOOM = 2       // hex scale inside the crop
+const VIEW_H_P = Math.round((MAP_EXTENT.y1 - MAP_EXTENT.y0) * PORTRAIT_ZOOM + 40)
+const MAP_CY = (MAP_EXTENT.y0 + MAP_EXTENT.y1) / 2   // the crop shows the full map height: no vertical pan
 // The mission HUD line: name + live progress against the objective law.
 const missionProgress = (g) => {
     const o = g.mission && g.mission.objective
@@ -91,6 +103,29 @@ export default function HexwardensGame() {
         let demoBeat = 0, demoWait = 0
         const held = new Set()   // pad names: left/right/up/down/a/b
         let raf = 0, last = 0, acc = 0
+        // #12642 — the crop camera. crop flips in resize(); cam is the eased
+        // center in logical view space (y is fixed — the crop shows the full
+        // map height); camAction is the last battle's hex, visited before the
+        // camera settles back to the cursor.
+        let crop = false
+        let cam = { x: VIEW_W / 2, y: MAP_CY }
+        let camAction = null
+        const camRange = () => {
+            const visW = VIEW_W / PORTRAIT_ZOOM
+            const lo = MAP_EXTENT.x0 + visW / 2, hi = MAP_EXTENT.x1 - visW / 2
+            return hi > lo ? [lo, hi] : [(MAP_EXTENT.x0 + MAP_EXTENT.x1) / 2, (MAP_EXTENT.x0 + MAP_EXTENT.x1) / 2]
+        }
+        // a move or a strike puts the camera's visit list one hex ahead: the
+        // player sees the fight happen, not just its receipt.
+        const markAction = (g, events) => {
+            if (!crop) return
+            for (const ev of events) {
+                if (ev.type !== 'move' && ev.type !== 'attack') continue
+                const at = ev.to || ev.at
+                if (!at) continue
+                camAction = { x: hexCenter(g, at[0], at[1]).x, t: performance.now() }
+            }
+        }
 
         const setMode = (s) => { screenRef.current = s; setScreen(s) }
 
@@ -406,6 +441,7 @@ export default function HexwardensGame() {
                 if (++demoBeat >= DEMO_BEAT) {
                     demoBeat = 0
                     autoStep(demoG)
+                    markAction(demoG, demoG.events)   // #12642: the attract camera visits the fight
                     demoG.events.length = 0
                 }
                 return
@@ -423,6 +459,7 @@ export default function HexwardensGame() {
                 audioController.playTone(880, 0.02, 'square', 0.022)
             }
             eventSounds(gs.events)
+            markAction(gs, gs.events)   // #12642: before the drain — the camera hears the same events
             consumeEvents(fx, gs, performance.now())
             if (gs.end) endGame()
         }
@@ -462,7 +499,21 @@ export default function HexwardensGame() {
             }
             const sc = screenRef.current
             const g = sc === 'attract' ? demoG : gs
-            if (g) paint(ctx, g, sc === 'attract' ? demoFx : fx, ts)
+            // #12642 — the crop camera: it visits the last battle, then
+            // settles onto the cursor, eased. Landscape has no camera — the
+            // classic view law paints with view = null, byte for byte.
+            let view = null
+            if (crop && g) {
+                const [lo, hi] = camRange()
+                let tx
+                if (camAction && ts - camAction.t < 1500) tx = camAction.x
+                else tx = hexCenter(g, g.cursor.c, g.cursor.r).x
+                tx = Math.max(lo, Math.min(hi, tx))
+                cam.x += (tx - cam.x) * Math.min(1, ft / 260)
+                cam.y = MAP_CY
+                view = { w: VIEW_W, h: VIEW_H_P, zoom: PORTRAIT_ZOOM, x: cam.x, y: cam.y }
+            }
+            if (g) paint(ctx, g, sc === 'attract' ? demoFx : fx, ts, view)
             syncHud()
             syncLedger()
         }
@@ -497,13 +548,20 @@ export default function HexwardensGame() {
         const tapBoardAt = (clientX, clientY) => {
             if (screenRef.current !== 'play' || pausedRef.current || !gs || gs.end) return
             const rect = canvas.getBoundingClientRect()
+            // #12642: canvas.height is the internal height in BOTH view laws
+            // (480x344 classic, 480xVIEW_H_P crop) — the mapping is the same
+            // shape, and the crop then inverts through the camera so a tap
+            // lands on the hex the eye sees, not the hex the frame would.
             const x = ((clientX - rect.left) * VIEW_W) / rect.width
-            const y = ((clientY - rect.top) * VIEW_H) / rect.height
-            const hex = hitTest(gs, x, y)
+            const y = ((clientY - rect.top) * canvas.height) / rect.height
+            const lx = crop ? (x - VIEW_W / 2) / PORTRAIT_ZOOM + cam.x : x
+            const ly = crop ? (y - VIEW_H_P / 2) / PORTRAIT_ZOOM + cam.y : y
+            const hex = hitTest(gs, lx, ly)
             if (hex) {
                 audioController.playTone(520, 0.03, 'square', 0.035)
                 tapAt(gs, hex.c, hex.r)
                 eventSounds(gs.events)
+                markAction(gs, gs.events)   // #12642: a tap-driven fight visits the camera too
                 consumeEvents(fx, gs, performance.now())
                 if (gs.end) endGame()
             }
@@ -538,9 +596,23 @@ export default function HexwardensGame() {
         const resize = () => {
             const r = stage.getBoundingClientRect()
             if (!r.width || !r.height) return
-            const s = Math.min(r.width / VIEW_W, r.height / VIEW_H)
+            // #12642 — portrait gets the crop view law: a portrait canvas
+            // (480 x VIEW_H_P) showing a zoomed crop of the field, top-aligned
+            // under the HUD strip with the turn buttons right below it (the
+            // pad bar keeps the bottom band; #6608's gap route still owns taps
+            // over the field's last row). Every other stage keeps the classic
+            // law: fit 480x344, letterbox band, #12292 anchors.
+            crop = r.height > r.width * PORTRAIT_ASPECT
+            const vh = crop ? VIEW_H_P : VIEW_H
+            if (canvas.width !== VIEW_W || canvas.height !== vh) {
+                canvas.width = VIEW_W
+                canvas.height = vh
+            }
+            const s = crop
+                ? Math.min(r.width / VIEW_W, (r.height - 92) / vh)   // 48 top strip + 44 buttons
+                : Math.min(r.width / VIEW_W, r.height / vh)
             canvas.style.width = `${VIEW_W * s}px`
-            canvas.style.height = `${VIEW_H * s}px`
+            canvas.style.height = `${vh * s}px`
             // #12292 scout: on a phone the field is a letterboxed band mid-
             // viewport (480x344 fitted into 390x844 => a 280px strip), while
             // the HUD strip and the two turn buttons were pinned to the
@@ -550,19 +622,27 @@ export default function HexwardensGame() {
             // field and the buttons below it; a filled stage (desktop,
             // landscape phone) keeps the classic pins.
             const root = rootRef.current
-            if (root) {
-                // band = the stage leaves a REAL void (phone portrait: 564px of
-                // 844). A width-bound desktop window leaves ~15% slack and the
-                // classic pins still read attached — only a void re-anchors.
-                const band = r.height - VIEW_H * s > r.height * 0.25
-                if (band) {
-                    const top = (r.height - VIEW_H * s) / 2
-                    root.style.setProperty('--hud-top', `${Math.max(4, top - 44)}px`)
-                    root.style.setProperty('--btn-top', `${top + VIEW_H * s + 8}px`)
-                } else {
-                    root.style.removeProperty('--hud-top')
-                    root.style.removeProperty('--btn-top')
-                }
+            if (!root) return
+            if (crop) {
+                stage.style.alignItems = 'flex-start'
+                stage.style.paddingTop = '48px'
+                root.style.setProperty('--hud-top', '8px')
+                root.style.setProperty('--btn-top', `${48 + vh * s + 8}px`)
+                return
+            }
+            stage.style.alignItems = ''
+            stage.style.paddingTop = ''
+            // band = the stage leaves a REAL void (phone portrait: 564px of
+            // 844). A width-bound desktop window leaves ~15% slack and the
+            // classic pins still read attached — only a void re-anchors.
+            const band = r.height - vh * s > r.height * 0.25
+            if (band) {
+                const top = (r.height - vh * s) / 2
+                root.style.setProperty('--hud-top', `${Math.max(4, top - 44)}px`)
+                root.style.setProperty('--btn-top', `${top + vh * s + 8}px`)
+            } else {
+                root.style.removeProperty('--hud-top')
+                root.style.removeProperty('--btn-top')
             }
         }
         window.addEventListener('resize', resize)
@@ -611,6 +691,10 @@ export default function HexwardensGame() {
                 cursor: () => (gs ? { c: gs.cursor.c, r: gs.cursor.r } : null),
                 sel: () => (gs && gs.sel ? { id: gs.sel.id, moved: gs.sel.moved } : null),
                 hexXY: (c, r) => (gs ? hexCenter(gs, c, r) : null),
+                // #12642: the live crop camera (null in landscape) — the drive
+                // legs map hexes to client coords through it, the same math
+                // tapBoardAt inverts. DEV-only.
+                view: () => (crop ? { w: VIEW_W, h: VIEW_H_P, zoom: PORTRAIT_ZOOM, x: cam.x, y: cam.y } : null),
                 auto: (maxTurns = 200) => {
                     if (!gs || gs.end) return 'no live run'
                     let n = 0
