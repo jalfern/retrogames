@@ -21,7 +21,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { W, H, CFG, L, makeGame, step, stateHash } from './sim.js'
-import { dartHull } from './hulls.js'
+import { dartHull, spearHull } from './hulls.js'
 import { plan, policy } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -132,6 +132,9 @@ const PolarityGame = () => {
                 else if (e.type === 'shell') { say(`SHELL ${e.color === 'L' ? 'LIGHT' : 'DARK'} — fire ${e.color === 'L' ? 'DARK' : 'LIGHT'}`) }
                 else if (e.type === 'ring') audioController.playSweep(400, 200, 0.2, 'square', 0.05)
                 else if (e.type === 'dive') audioController.playSweep(660, 220, 0.3, 'sawtooth', 0.04)
+                // #12551: the spear's lock — a rising whine that matches the
+                // charge orb; when it completes the efire tone lands as the release
+                else if (e.type === 'spearCharge') audioController.playSweep(180, 820, 0.42, 'sawtooth', 0.03)
                 else if (e.type === 'death') { audioController.playDeath(); shake = 8; if (e.chainLost) say('CHAIN BROKEN') }
                 else if (e.type === 'timeout') { say('CLOCK DEAD — PAY THE FIGHTER, RUN IT AGAIN'); audioController.playSweep(300, 80, 0.5, 'square', 0.08) }
                 else if (e.type === 'stage') say(`STAGE ${gs.wave + 1}`)
@@ -210,9 +213,11 @@ const PolarityGame = () => {
         // dark is a wide low manta, so the formation reads by SHAPE first and
         // colour confirms. Same clock, same families, same hitboxes (the sim
         // never sees the painter).
-        const drawDart = (x, y, c, f) => {
+        const drawDart = (x, y, c, f, hull) => {
             const P = FACET[c]
-            const H2 = dartHull(c, f)
+            // #12551: the hull can be handed in (the spear paints the same
+            // facets over its own lance geometry) — darts keep dartHull.
+            const H2 = hull || dartHull(c, f)
             const trace = (pts, close = true) => {
                 ctx.beginPath()
                 for (let i = 0; i < pts.length; i++) {
@@ -286,6 +291,42 @@ const PolarityGame = () => {
             ctx.fillRect(x - 1, y + 7, 2, 3)
             ctx.fillStyle = f % 12 < 6 ? P.glow : P.base // engine glow under the tail flame
             ctx.fillRect(x - 1, y + 10, 2, 2)
+        }
+        // #12551: the spear — the fleet's artillery. A static lance on the
+        // high rail: the hull never flaps (it is not a wing), its animation
+        // is the CHARGE. A locked aim line runs from the lance tip to where
+        // the pilot WAS when the charge started, and an orb grows at the
+        // tip as the count falls. The line never tracks: MOVE and it points
+        // at empty space — that is the whole dodge, telegraphed 43 ticks
+        // ahead. Same facet language and palette families as the darts.
+        const drawSpear = (e, f) => {
+            drawDart(e.x, e.y, e.color, f, spearHull(e.color))
+            const P = FACET[e.color]
+            const tx = e.x, ty = e.y + 12 // the lance tip, where the bolt leaves
+            if (e.chargeT > 0) {
+                const prog = 1 - e.chargeT / CFG.spearCharge // 0 → 1 over the charge
+                // lock line: dashed, crawling toward the aim, brighter as
+                // the charge completes — a wire being drawn, not a beam
+                ctx.save()
+                ctx.strokeStyle = e.color === 'L' ? `rgba(159,232,255,${0.22 + 0.5 * prog})` : `rgba(232,121,255,${0.22 + 0.5 * prog})`
+                ctx.lineWidth = 1
+                ctx.setLineDash([3, 5])
+                ctx.lineDashOffset = -f * 0.9
+                ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(e.aimX, e.aimY); ctx.stroke()
+                ctx.restore()
+                // charge orb at the tip: grows with the count, white-hot at
+                // the end — the last ticks read as "it is ABOUT to leave"
+                const r = 1.5 + 3 * prog * prog
+                ctx.fillStyle = e.color === 'L' ? `rgba(159,232,255,${0.25 + 0.35 * prog})` : `rgba(232,121,255,${0.25 + 0.35 * prog})`
+                ctx.beginPath(); ctx.arc(tx, ty, r + 2, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = P.glow
+                ctx.beginPath(); ctx.arc(tx, ty, r, 0, Math.PI * 2); ctx.fill()
+                if (prog > 0.8) { ctx.fillStyle = '#ffffff'; ctx.fillRect(tx - 1, ty - 1, 2, 2) }
+            } else if (e.state === 'hold') {
+                // loaded between volleys: a faint pip at the tip says ready
+                ctx.fillStyle = f % 16 < 8 ? P.glow : P.base
+                ctx.fillRect(tx - 1, ty - 1, 2, 2)
+            }
         }
         const drawCore = (e, f) => {
             const { x, y } = e
@@ -549,6 +590,7 @@ const PolarityGame = () => {
                 if (e.state === 'dead' || e.state === 'wait') continue
                 if (e.kind === 'core') { drawCore(e, tk); continue }
                 if (e.kind === 'weaver') drawWeaver(e.x, e.y, e.color, tk)
+                else if (e.kind === 'spear') drawSpear(e, tk) // #12551: the lance — not a dart
                 else drawDart(e.x, e.y, e.color, tk)
             }
             // #5183 art pass: bolts and orbs were flat fillRects, so the polarity
@@ -595,6 +637,24 @@ const PolarityGame = () => {
             }
             for (const b of gs.enemyShots) {
                 const L = b.color === 'L'
+                if (b.kind === 'spear') {
+                    // #12551: the spear's bolt is a heavy aimed lance — a
+                    // shaft along the travel axis with a hot head, drawn
+                    // slower than the darter's drop: artillery you can watch
+                    // cross the room. Rotated rect on the velocity axis.
+                    const ang = Math.atan2(b.vy, b.vx)
+                    ctx.save()
+                    ctx.translate(b.x, b.y)
+                    ctx.rotate(ang)
+                    ctx.fillStyle = L ? 'rgba(150,210,255,0.20)' : 'rgba(240,140,255,0.20)'
+                    ctx.fillRect(-10, -2, 16, 4) // sheath halo trailing the flight
+                    ctx.fillStyle = L ? '#aee0ff' : '#ff83e8'
+                    ctx.fillRect(-7, -1, 11, 2) // shaft
+                    ctx.fillStyle = L ? '#eaf8ff' : '#ffd9fb'
+                    ctx.fillRect(3, -1, 3, 2) // hot head, leading
+                    ctx.restore()
+                    continue
+                }
                 const sp = Math.hypot(b.vx, b.vy) || 1
                 const ux = b.vx / sp, uy = b.vy / sp
                 const col = L ? '#aee0ff' : '#ff83e8'

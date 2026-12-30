@@ -22,7 +22,7 @@
 
 import { resolvePath, wrapPath } from './paths.js'
 import { W, H, MAX_STEP } from './paths.js'
-import { WAVES, buildStage, colX, rowY, WEAVER_Y, CORE } from './waves.js'
+import { WAVES, buildStage, colX, rowY, WEAVER_Y, SPEAR_Y, CORE } from './waves.js'
 
 export { W, H, MAX_STEP }
 
@@ -57,15 +57,22 @@ export const CFG = {
     shellPeriod: 75,
     coreNeed: 5,
     weaverShot: 96,
+    // #12551: the spear — column artillery on the high rail. It locks its aim
+    // onto the pilot's position at charge start and fires at where the pilot
+    // WAS: the answer is a step, not a read. spearCharge ticks of telegraph,
+    // spearShot between volleys, spearV is a bolt you can watch cross the room.
+    spearCharge: 43,
+    spearShot: 150,
+    spearV: 2.6,
     swayAmp: 6,
     swayPeriod: 150,
     diveBase: 130,
     divePerKill: 2,
     divePerWave: 8,
     diveMin: 45,
-    r: { dart: 7, weaver: 8, core: 15, player: 5 },
-    hp: { dart: 1, weaver: 2 },
-    score: { dart: 50, weaver: 90, core: 1200, absorb: 5, novaBall: 3 },
+    r: { dart: 7, weaver: 8, spear: 9, core: 15, player: 5 },
+    hp: { dart: 1, weaver: 2, spear: 3 },
+    score: { dart: 50, weaver: 90, spear: 140, core: 1200, absorb: 5, novaBall: 3 },
     scoreDive: { dart: 100 },
     chainMultCap: 8,         // the chain multiplier stops climbing here (the original caps too)
     // #12548 scout round 2: the two guns. LIGHT homes (Ikaruga's missiles),
@@ -99,7 +106,9 @@ export function volleyOK(gs, color) {
 }
 
 function fire(gs, x, y, vx, vy, color, kind) {
-    gs.enemyShots.push({ x, y, vx, vy, color })
+    // #12551: kind rides the shot itself (not just the event) so the painter
+    // can give the spear's aimed bolt its own lance silhouette
+    gs.enemyShots.push({ x, y, vx, vy, color, kind })
     gs.lastVolley = { color, tick: gs.tick }
     ev(gs, { type: 'efire', color, x, y, kind })
 }
@@ -141,6 +150,10 @@ function startStage(gs, w) {
             path: p, uT: 0, fired: false,
             nextShot: gs.pt + CFG.weaverShot - 24 + (e.col % 4) * 12,
             alt: e.color,
+            // #12551: every enemy carries the spear's charge fields from
+            // birth (zeros for every other kind) — one uniform shape for
+            // freeze/thaw's arrays and the state hash
+            chargeT: 0, aimX: 0, aimY: 0,
         }
     })
     if (gs.core) gs.enemies.push(gs.core)
@@ -172,6 +185,16 @@ export function decide(gs, e) {
         if (e.state !== 'hold' || gs.pt < e.nextShot) return null
         if (!volleyOK(gs, e.alt)) return null
         return { type: 'rail', color: e.alt }
+    }
+    if (e.kind === 'spear') {
+        // #12551: column artillery. A ready spear locks its aim onto the
+        // pilot's position and starts the charge; the lock never tracks
+        // again — MOVEMENT is the answer. The gate is asked at charge start
+        // AND again at fire time (the enemies loop defers, never cancels:
+        // a blocked spear re-charges the moment the gate opens).
+        if (e.state !== 'hold' || e.chargeT > 0 || gs.pt < e.nextShot) return null
+        if (!volleyOK(gs, e.color)) return null
+        return { type: 'spearCharge' }
     }
     if (e.kind === 'core') {
         if (gs.pt >= e.nextRing && volleyOK(gs, e.shell)) return { type: 'ring', color: e.shell }
@@ -207,6 +230,17 @@ function commit(gs, e, act) {
     if (act.type === 'drop') {
         fire(gs, e.x, e.y + 8, 0, CFG.dropV, act.color, 'dart')
         e.fired = true
+        return
+    }
+    if (act.type === 'spearCharge') {
+        // #12551: lock ONCE — the aim is the pilot's position at charge
+        // start and never updates again. nextShot is spent at FIRE time
+        // (the enemies loop), not here: a gate-deferred shot must still
+        // read as "ready" when the gate opens.
+        e.chargeT = CFG.spearCharge
+        e.aimX = gs.player.x
+        e.aimY = gs.player.y
+        ev(gs, { type: 'spearCharge', x: e.x, y: e.y, aimX: e.aimX, aimY: e.aimY, color: e.color })
         return
     }
     if (act.type === 'ring') {
@@ -397,8 +431,11 @@ export function step(gs, input = {}) {
             if (u >= 1) {
                 if (e.path.end === 'slot') {
                     e.state = 'hold'
-                    e.x = e.kind === 'weaver' ? e.x0 || colX(e.col) : colX(e.col) + sway(gs)
-                    e.y = e.kind === 'weaver' ? WEAVER_Y : rowY(e.row)
+                    // #12551: spears hold the high rail dead-still at the
+                    // column — no sway, no darter row (rowY(3) would drop them
+                    // into the darter formation)
+                    e.x = e.kind === 'weaver' ? e.x0 || colX(e.col) : colX(e.col) + (e.kind === 'spear' ? 0 : sway(gs))
+                    e.y = e.kind === 'weaver' ? WEAVER_Y : e.kind === 'spear' ? SPEAR_Y : rowY(e.row)
                 } else {
                     e.state = 'return'
                     e.path = resolvePath('rejoin', { x: e.x, y: e.y, slot: { x: colX(e.col), y: rowY(e.row) }, dir: 1 })
@@ -415,6 +452,24 @@ export function step(gs, input = {}) {
             const dd = Math.hypot(tx - e.x, ty - e.y)
             if (dd > 3.2) { const k = 3 / dd; e.x += (tx - e.x) * k; e.y += (ty - e.y) * k }
             else { e.x = tx; e.y = ty }
+        }
+        if (e.state === 'hold' && e.kind === 'spear') {
+            // #12551: the charge counts down HERE (commit armed it), and the
+            // bolt leaves at zero — with the volley gate re-checked. A blocked
+            // spear DEFERS (charge stays 0, nextShot unspent) and re-charges
+            // the moment the gate opens. Movement never touches the aim:
+            // x/y are pinned to the column on the rail, forever.
+            e.x = colX(e.col); e.y = SPEAR_Y
+            if (e.chargeT > 0) e.chargeT--
+            if (e.chargeT === 0 && gs.pt >= e.nextShot && volleyOK(gs, e.color)) {
+                // the aim is computed from the TIP (where the bolt leaves),
+                // not the hull centre — the drawn lock line, the bolt path
+                // and this pin all share one origin
+                const dx = e.aimX - e.x, dy = e.aimY - (e.y + 9)
+                const d = Math.hypot(dx, dy) || 1
+                fire(gs, e.x, e.y + 9, (dx / d) * CFG.spearV, (dy / d) * CFG.spearV, e.color, 'spear')
+                e.nextShot = gs.pt + CFG.spearShot
+            }
         }
     }
 
@@ -557,7 +612,7 @@ export function freeze(gs) {
             gs.wave, gs.phase === 'play' ? 1 : 0,
             gs.chainN, gs.chainColor === L ? 0 : gs.chainColor === D ? 1 : 2],
         p: [gs.player.x, gs.player.y, gs.player.cool, PSTATE[gs.player.state], gs.player.invuln, gs.player.deadT, gs.player.pol === L ? 0 : 1],
-        e: gs.enemies.map((e) => [e.x, e.y, e.uT, SIDX.indexOf(e.state), e.fired ? 1 : 0, e.nextShot || 0, e.alt === L ? 0 : 1, e.nextRing || 0, e.nextFan || 0, e.gap || 0, e.quota ? e.quota.L : 0, e.quota ? e.quota.D : 0, e.hp, e.shell === L ? 0 : 1]),
+        e: gs.enemies.map((e) => [e.x, e.y, e.uT, SIDX.indexOf(e.state), e.fired ? 1 : 0, e.nextShot || 0, e.alt === L ? 0 : 1, e.nextRing || 0, e.nextFan || 0, e.gap || 0, e.quota ? e.quota.L : 0, e.quota ? e.quota.D : 0, e.hp, e.shell === L ? 0 : 1, e.chargeT || 0, e.aimX || 0, e.aimY || 0]),
         s: gs.shots.map((b) => ({ ...b, hitIds: b.hitIds ? [...b.hitIds] : null })),
         b: gs.enemyShots.map((b) => ({ ...b })),
         st: gs.storms.map((s) => ({ ...s })),
@@ -584,9 +639,12 @@ export function thaw(gs, f) {
     for (const [i, e] of gs.enemies.entries()) {
         const a = f.e[i]
         e.x = a[0]; e.y = a[1]; e.uT = a[2]; e.state = SIDX[a[3]]; e.fired = !!a[4]
-        if (e.kind === 'weaver') e.nextShot = a[5]
+        if (e.kind === 'weaver' || e.kind === 'spear') e.nextShot = a[5]
         if (e.alt) e.alt = a[6] === 0 ? L : D
         e.hp = a[12]
+        // #12551: spear charge fields round-trip RAW (no rounding — freeze
+        // stores x/y raw; a rounded aim would break exact scan/restore)
+        e.chargeT = a[14] || 0; e.aimX = a[15] || 0; e.aimY = a[16] || 0
         if (e.kind === 'core') {
             e.nextRing = a[7]; e.nextFan = a[8]; e.gap = a[9]
             e.quota.L = a[10]; e.quota.D = a[11]
@@ -641,7 +699,11 @@ export function stateHash(gs) {
         gs.wallIdx, gs.stormIdx, gs.chainN, gs.chainColor === L ? 0 : gs.chainColor === D ? 1 : 2]
     for (const e of gs.enemies) {
         nums.push(SIDX.indexOf(e.state), Math.round(e.x * 8), Math.round(e.y * 8), e.hp,
-            e.kind === 'core' ? e.quota.L * 8 + e.quota.D : 0, e.kind === 'core' ? (e.shell === L ? 1 : 0) : 0)
+            e.kind === 'core' ? e.quota.L * 8 + e.quota.D : 0, e.kind === 'core' ? (e.shell === L ? 1 : 0) : 0,
+            // #12551: the spear's lock is part of the world's honesty — a
+            // frozen scan that forgot chargeT/aim would hash the same world
+            // with a different future
+            e.kind === 'spear' ? Math.round(e.chargeT * 1000) + (e.aimX | 0) * 17 + (e.aimY | 0) * 31 : 0)
     }
     for (const b of gs.shots) nums.push(Math.round(b.x * 8), Math.round(b.y * 8), b.color === L ? 0 : 1)
     for (const b of gs.enemyShots) nums.push(Math.round(b.x * 8), Math.round(b.y * 8), b.color === L ? 0 : 1)

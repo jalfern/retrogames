@@ -60,3 +60,27 @@ export function dartHull(color, f) {
         ? lightDelta(6 + (f % 16 < 8 ? 0 : 1)) // light: the narrow two-frame spread
         : darkManta(w)
 }
+
+// Spear hull (#12551) — the fleet's artillery is a LANCE, not a wing: a tall
+// vertical shaft with flared barbs near the head, a long tip leading down
+// (toward the player), tail fins at the back. It never flaps — the spear's
+// animation is the charge (the renderer's lock-line + orb), so the hull is
+// static across frames. The footprint gate reads it as its own shape:
+// tallest hull of the fleet, narrow waist, widest across the barb row.
+export function spearHull() {
+    return {
+        outline: [
+            [0, 12], [2, 6], [2, 2], [7, 4], [8, 0], [3, -2], [2, -6],
+            [4, -9], [0, -7], [-4, -9], [-2, -6], [-3, -2],
+            [-8, 0], [-7, 4], [-2, 2], [-2, 6],
+        ],
+        shadeHalf: [[0, 12], [2, 6], [2, 2], [7, 4], [8, 0], [3, -2], [2, -6], [4, -9], [0, -7], [0, 0]],
+        litHalf: [[0, 12], [0, 0], [0, -7], [-4, -9], [-2, -6], [-3, -2], [-8, 0], [-7, 4], [-2, 2], [-2, 6]],
+        rim: [[-7, 4], [-2, 2], [0, 12], [2, 2], [7, 4]], // the leading lance edges
+        gShade: [[0, -4], [5, 1]],
+        gLit: [[0, -4], [-5, 1]],
+        canopy: [-1, -3, 2, 3],
+        glint: [-1, -3],
+        plume: [-1, -12, 2, 3],
+    }
+}

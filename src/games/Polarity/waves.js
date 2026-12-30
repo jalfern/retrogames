@@ -16,6 +16,8 @@ export const COLS = 8
 export const colX = (c) => 28 + c * 24            // 28..196, centre 112
 export const rowY = (r) => 96 + r * 26             // darter rows
 export const WEAVER_Y = 54
+export const SPEAR_Y = 75                          // #12551: the spear lane — between the
+                                                   // weaver gun lane and the darter rows
 export const CORE = { x: 112, y: 64 }
 
 // fixed spawn column of every stage — storms aim at it
@@ -23,6 +25,13 @@ export const SPAWN_X = 112
 
 const dart = (c, r, color) => ({ kind: 'dart', col: c, row: r, color })
 const wea = (c, color) => ({ kind: 'weaver', col: c, row: 0, color })
+// #12551 bullet 2: the spear is the fleet's artillery — it holds the high
+// rail (SPEAR_Y) and locks its aim before each bolt, so the third hostile
+// kind answers with MOVEMENT, not with a rail rhythm. row 3 keeps its entry
+// in its own startTick group: the darters and weavers arrive first, the
+// spears drop in behind them. Stage 0 stays untouched — the determinism
+// pin and the fairness fixtures replay it exactly as before.
+const spea = (c, color) => ({ kind: 'spear', col: c, row: 3, color })
 
 export const WAVES = [
     {
@@ -52,6 +61,7 @@ export const WAVES = [
             wea(1, 'L'), wea(4, 'D'), wea(7, 'L'),
             dart(2, 0, 'D'), dart(5, 0, 'L'),
             dart(1, 1, 'L'), dart(3, 1, 'D'), dart(6, 1, 'D'), dart(4, 2, 'L'),
+            spea(0, 'L'), spea(5, 'D'),
         ],
         walls: [
             { t: 600, color: 'D', gap: 60 }, { t: 624, color: 'D', gap: 60 },
@@ -72,6 +82,7 @@ export const WAVES = [
             { kind: 'core', col: 0, row: 0, color: 'L' },
             wea(2, 'D'), wea(6, 'L'),
             dart(1, 1, 'L'), dart(3, 1, 'D'), dart(5, 1, 'L'), dart(7, 1, 'D'),
+            spea(0, 'D'), spea(5, 'L'),
         ],
         walls: [
             { t: 600, color: 'D', gap: 40 }, { t: 624, color: 'D', gap: 40 },
@@ -89,6 +100,7 @@ export const WAVES = [
 
 export const entryName = (e) => {
     if (e.kind === 'weaver') return e.col % 2 ? 'entryWeaverR' : 'entryWeaverL'
+    if (e.kind === 'spear') return e.col % 2 ? 'entrySpearR' : 'entrySpearL'
     return e.col % 2 ? 'entryDartR' : 'entryDartL'
 }
 
@@ -101,7 +113,7 @@ export function buildStage(w) {
     return list.filter((e) => e.kind !== 'core').map((e, i) => ({
         ...e,
         id: `${w}-${i}`,
-        y: e.kind === 'weaver' ? WEAVER_Y : rowY(e.row),
+        y: e.kind === 'weaver' ? WEAVER_Y : e.kind === 'spear' ? SPEAR_Y : rowY(e.row),
         startTick: 8 + byRow.indexOf(e.row) * 40 + (i % 8) * 7,
         entry: entryName(e),
     }))
