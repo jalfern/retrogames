@@ -307,6 +307,35 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **CHASED AND RULED OUT (slot b 2026-12-29 — scout round 30, SCOUT #12555):
+   fresh player legs, found 0.** Played as a player: desktop 1280x720 on real
+   keys (attract dwell, ‹ › course cycle GULCH↔SANDBANK with the preview loop,
+   C arm/disarm of the COMET CUP pill, key start, throttle spin-up 0.75→2.93,
+   drift activation with the charge tier, the off-road stall teaching band, the
+   ? five-page pause pager, the WATCH seat winning GULCH P7→P1 over four laps
+   to the GULCH CHAMPION end table with splits and standings, and the
+   end-table→title→race restart round-trip) and phone 390x844 on trusted CDP
+   touch (tap-to-start, float stick gas held through the countdown
+   v 0.75→3.01, steer, the DRIFT chip lighting driftT and the charge tier) —
+   zero pageerrors on every leg. Five candidates chased, all ruled out on
+   player-leg evidence, none filed: (1) "the cyan ring pinned to screen centre
+   over the attract" — the #502 course-preview loop drawn on the HUD canvas
+   (hiding the HUD canvas removes it; the round-29 translucent-minimap family,
+   settled). (2) "the midday-blue sky" — SANDBANK SPEED BOWL's shipped
+   palette:'noon' (#493); shot.mjs's default ArrowRight start key cycles the
+   course on the attract, a probe trap — GULCH is dusk in every leg.
+   (3) "throttle dead after the key start" — the attract branch of `kd` returns
+   before `keys[e.code]=true`, so a synthetic single press never arms the gas;
+   the OS key-repeat re-arms within ~0.5 s of the 3 s countdown and the phone
+   analog pad holds through GO — invisible to a player. (4) "the DRIFT chip
+   renders `data-key="Space"` while the registry says KeyR" — both keys drive
+   drift per the controls line; the chip's data-key is the pad's, not a
+   contract break. (5) "the phone kart stalls at v≈0" — the probe's blind steer
+   left the course; the shipped teaching (OFF-ROAD! TAP-TAP THE STEER,
+   STALLED — TAP FOR MENU) handled it, and round 29's escape-clears-the-band
+   fix (#12337) covers the real bug in that family. Do not re-chase any of the
+   five without new evidence — a HUD-canvas isolate, a palette check, or a
+   second captured frame.
 - **CLOSED (#12337, forge slot a 2026-12-29 — scout round 29's own find
    and fix): the STALLED band outlives the stall.** Player legs (desktop 1280x720 on
    real keys, phone 390x844 on trusted CDP touch, zero pageerrors on every

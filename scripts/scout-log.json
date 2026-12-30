@@ -252,9 +252,9 @@
     "note": "scout (#12340): played as a player — attract, desktop run, landscape phone run, loop apex and boss via the contract. Ring/roll/boss/sky read clean; three new player-visible gaps: no music bed at all (top gap, built same session), kills have no visual feedback (foe vanishes, ART.md rule 5 juice unmet), rider leaves the ribbon at committed strafe. Recorded in the game README scout-round-2 section."
   },
   "CometDriftHD": {
-    "last": "2026-12-29T05:18:42Z",
-    "found": 1,
-    "note": "scout round 29 (SCOUT #12337, slot a): played as a player — desktop 1280x720 real keys (attract dwell, course cycle, COMET CUP x3 to the standings break in 96 s, key start, drift charge leg at speed, WATCH seat, ? pause pager) and phone 390x844 trusted CDP touch (tap-to-start, stick throttle v 0->8.52, steer, A-chip coast drift, WATCH pill to the end table at portrait scale), zero pageerrors on every leg. Found 1: the STALLED lesson band blinked at 84-164 km/h on course — the sim armed stuckHintT=240 on the off-road stall (#8751) and only the sand rescue (#11164) or the 240-tick decay cleared it, so an escaped kart kept getting BACKS OFF; fixed in CometDrift/sim.js (the escape clears the clock like the rescue; a throttle lift or spin off-road keeps it) with the escape block in cometdrifthdcheck.mjs (RED pre-fix: clock 225 after an on-road escape, 0 post-fix). Ruled out on player-leg evidence: the translucent minimap (shipped 0.62-alpha panel, dots legible), the WATCH-seat edge-ride (seat tracked its rival clean across the corner capture and both mode legs watch runs), the phone stick-until-touch (shared VirtualControls shell pad, round-28 item 5 stays settled). Disproof record in the README Honest-gaps.",
+    "last": "2026-12-29T06:55:00Z",
+    "found": 0,
+    "note": "scout round 30 (SCOUT #12555, slot b): played as a player — desktop 1280x720 real keys (attract dwell, < > course cycle, CUP arm pill, key start, drift charge leg, off-road stall teaching, ? five-page pause pager, WATCH seat P7->P1 over four laps to the GULCH CHAMPION end table, end-table->title->race restart round-trip) and phone 390x844 trusted CDP touch (tap-to-start, stick gas held through the countdown v 0.75->3.01, steer, DRIFT chip drift+charge), zero pageerrors on every leg. Found 0: five candidates chased and ruled out on player-leg evidence — the centre ring is the #502 HUD course-preview loop (HUD-canvas isolate), the noon sky is SANDBANK's shipped palette:'noon' (#493; shot.mjs ArrowRight attract trap), the dead first throttle is the attract-branch key law (OS key-repeat re-arms pre-GO, phone pad holds through GO), the DRIFT chip Space vs registry KeyR both drive drift, the phone v~0 stalls were probe blind-steer off-course handled by the shipped teaching (round 29's #12337 fix covers the family). Ruled-out list in the README Honest-gaps bullet; do not re-chase without new evidence.",
     "issues": [
       "#10747",
       "#10895",
@@ -267,7 +267,8 @@
       "#11654",
       "#11903",
       "#11937",
-      "#12337"
+      "#12337",
+      "#12555"
     ]
   },
   "ArmorOptional": {
