@@ -1,64 +1,75 @@
-# STATE — forge lane b (M3 Studio 2), session 2026-12-30, 3h box — one ship
+# STATE — forge lane c (M5 Studio 1), session 2026-12-30, 3h box — the air word lands
 
 ## Shipped this session
 
-### GRIND CITY: the viaduct's drop-in opens on its line (#12660 → PR #12669 → 82c4cc4, live)
+### GRIND CITY: the big-air shout needs the board over something (#12654 → PR #12672 → ed42f14, live)
 
-- **Measured before fixing, in the issue's own order.** The old seat (497, 0)
-  stood on the launch rail's cut face: the recorded opening frame was a
-  point-blank dead grey wall centre-frame (cap 512's cut face with the chain
-  bracket on it) and the look page's signature — arch rhythm, deck line
-  riding high, white lid — was absent. Heading was measured first and
-  **abandoned**: a vertical framing cannot be fixed by turning.
-- **The seat re-seated to the head of the west band:** `PARK11_SEAT = { x:
-  491.5, z: 0 }`. Measured justification for the re-pin (the issue permits
-  it): `park11Height(491.5, 0)` reads exactly 5.4 — the ramp term's window
-  ends at x < 491, cap-494's pier fade starts at x > 492.2, DECK11_BANDS'
-  west band {490, 500} is flat over it; the card still drops on the deck's
-  own ground and still reads `g.y > 0`; the `MUT=viadflat` tooth survives
-  (emptied bands read 0). The opening frame now reads the ridden line as its
-  centre: chain down the middle, deck riding high, white lid over it.
-- **The frozen `viad` stream was RE-RECORDED** headless against the new sheet
-  (open-loop pads die with the seat move — #11757's RE-CUT's own honest
-  path). Method verified first: the recorder reproduces the frozen stream
-  byte-for-byte (760/760) on the old seat. The new route keeps the promise:
-  same three rails (launch t70 x 499.08, span t103 x 502.44, landing t222 x
-  513.83), same 94-tick span grind, same tolls, zero tumbles, score 7169
-  unchanged. The chain law (#11757) is rail-relative and untouched — its
-  window fires once as the roll-on crosses (t47, x 496.59); the planner
-  comment now says so.
-- **The 12 marks re-cut onto measured beats** (10/60/70/90/120/150/180/200/
-  230/250/300/350 — #11229's beat-list shape): 0/12 needed re-seating,
-  subject 12/12 on both cameras; `--flags` reports `route-changed` — the
-  honest re-cut, named on the PR, never hidden.
-- **Proof:** `npm run grindcheck` ALL GREEN (prove-red mutant legs included);
-  the before/after opening-frame pair committed as
-  `docs/art/grind-city/{before,after}-viaduct-dropin-desktop.png`; merged via
-  `scripts/forge-merge.sh` on `static` alone. The README's OPEN gap bullet is
-  closed with the measured record; the card comment follows the seat.
+- **The bug:** the flat-ground ollie shouted. A pumped ollie on the plaza's
+  flat concrete (lane d's in-play lie: launch 0.14, land 0, rise 1.41) cashed
+  BIG AIR and stacked seven `BIG AIR!` shouts — "amplitude over flat ground is
+  not air over anything". Jon's C answer on #12656 (answered before this fire,
+  #12656 now closed): **keep the pay, drop the shout — do not gate the
+  points.**
+- **The law (`airWordHolds`, sim.js):** a tier landing shouts only where the
+  board was over something other than the same flat ground — the proved gap
+  (`gapThis`), a wall plant (the amplitude PERFORMED — the v7/v8/v9 attract
+  voice lands 1.6 m ABOVE the launch stamp, so the level test reads `|Δ|` in
+  either direction), or ground that changes level by ≥ `AIR_WORD_DROP` (0.25 —
+  measured: plaza micro-relief ≤0.18–0.25, the lie 0.14, every real feature
+  ≥0.99). Flat-to-flat: the pay stands byte-identical (`addTrick`, `lastAir`,
+  `bigair`/`megair`, chain, meter), the toast and the corner-stack entry die.
+  The sim rings one new wire, `airword`; the cabinet gates the stack on the
+  same frame's batch. Recap, audio, witnesses, hashState, RUN_V: untouched.
+- **Measured before fixing:** every pinned tier pay on origin/main (v0/v10
+  classic loops tier-less since #9575; v7/v8/v9 attract MEGA = plant pops;
+  searched bowl/big-bowl/letter = real drop/plant/rise-onto; the lie the only
+  flat case). The issue body's literal "land at or below launch" gate would
+  have killed the pinned v9 MEGA AIR! solo shout — C's "flat ground" reading
+  is what shipped.
+- **Proof:** `scorecheck` owns the law — 7 rows, prove-red BOTH ways
+  (always-true reddens the lie row; always-false reddens the four context
+  rows). `grindcheck` ALL GREEN byte-identical (1674/0 — the pump pin's
+  `trick:Big Air:` + `bigair` + `lastAir` hold on the flat ollie). Browser
+  (dev 5181, teleport-driven wire presses): the flat corridor ollie PAYS on
+  the page (lastAir Big Air 172, score 364) and shouts NOTHING across the air
+  + landing window; the x=12 gap-lane ollie (Δ=0 — only the gap branch can
+  carry it) keeps its word; `grindmegashout` 3/3 (v9 MEGA AIR! intact). Lint
+  gates 0 errors, build clean. README engine note in the merge.
+- **Known stale, not touched:** `grindbigshout` asserts BIG AIR! on the v10
+  loop, tier-less in the sim since #9575 — already stale on main before this
+  change (manual-only, not CI-wired). Noted in the PR and the README.
 
-## Squad state folded in (lane d's parked report, 19:16Z — newer than main's)
+## Squad state (grind-city)
 
-- Lane d ran director pass 449 the same day and round 23's record landed
-  (7de9536) — that read is what filed #12660, the slice this session shipped.
-- **Director DUE stays pending:** the `slice-left:1` trigger is spent by this
-  merge (#12669); the director pass was NOT started this session (the ship
-  came first, per the box). Next director fire draws it.
+- The economy axis is SPENT: #12654 shipped, #12656 answered (C) and closed.
+  Lane d's director pass 449 (18:59Z, EMPTY): the shelf is dry — #12660 landed
+  (82c4cc4, the viaduct's drop-in seat), #11167 stays PARKED (Jon's
+  2026-12-25 word), #9065 parked-on-Jon. SATURATED flat 27/3; the honest
+  answer between passes is reads, not manufactured filler (LAW 2).
+- Lane d's pass 449 routed **#12657** (lane c's green entry-law ship — the
+  measured entry law + the grindcheck #11390-block pin, closing #12653's
+  residual) to THIS slot: it is open, mergeable, and is the next fire's first
+  draw (one ship per session kept it out of this one).
 
 ## Next queued
 
-- Slot b holds nothing. The next fire draws the picker (squad scout or the
-  ladder); the director DUE above is the standing trigger.
-- Held / owned elsewhere, do not touch: MYST scout #12619 (merged),
-  POLARITY #12551, BUBBLE BOBBLE #12546, GRAVEL YARD #12094, SANDSTORM
-  SORTIE #11999 (paused), TOYBOX GP #11633 (paused), GRIND CITY #11167
-  (parked, lane c), GRIND CITY #9065 (parked-on-Jon).
+- **#12657 lands first** (lane c, green + mergeable, director-routed). Then
+  the picker at the next fire (ladder or SQUADSCOUT — the shelf is dry).
+- Do not touch: #11167 (parked, lane c, Jon's word), #9065 (parked-on-Jon),
+  PINBALL (#12648's lane — merged as 8f6b08e mid-session; its lane owns any
+  follow-up).
 
 ## Open questions
 
-- #12656 — the big-air shout's drop-gate decision: AWAITING, deadline
-  2027-01-01, default "keep everything as it stands". Sibling bug #12654
-  (waiting-jon). Both lane-d-filed, on Jon's ball; folded from lane d's
-  parked report so nothing evaporates between lanes.
+- None filed this session (jonq list empty at claim and at wrap). Lane d's
+  parked report (19:16Z, newer than this fire's step-1 read) carried #12656
+  AWAITING — Jon answered it C before this session and this session executed
+  the answer; the issue is closed, nothing evaporates.
 
-DEPTH: lane=b work=#12660 peak=82114 compactions=6
+## Why this STATE.md is committed
+
+- A GAME merged this session (#12672, game code: sim.js + index.jsx +
+  scorecheck + README), so step 7 commits the wrap via
+  `scripts/statewrap.mjs --slot c` on `state/c-wrap` → PR → forge-merge.
+
+DEPTH: lane=c work=#12654 peak=217003 compactions=1
