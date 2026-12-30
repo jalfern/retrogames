@@ -646,8 +646,8 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
    this run (the scout's blind keys died the run first) and the phone stick
    is the floating anchor by design, so neither is filed.
 
-5. **The cave's own HUD called cave 20 "CAVE 10" — CLOSED (scout round 3,
-   #12538, slot e, 2026-12-30):** the canvas HUD line and the level banner
+5. **The cave's own HUD called cave 20 "CAVE 10" — CLOSED by #12538 (scout
+   round 3, slot e, 2026-12-30):** the canvas HUD line and the level banner
    printed `lv.name`, the theme-block name with the position inside the
    theme (`CAVE 10` on the twentieth cave, `PRECIPICE 01` on the first) —
    while the shell HUD and the level counter carry the absolute cave
