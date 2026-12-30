@@ -1062,19 +1062,64 @@ function dungeonWall(ctx, c0, torchPx = []) {
         ctx.arc(ax + rad, spring, rad, Math.PI, 0)
         ctx.rect(ax, spring, aw, sill - spring)
         ctx.fill()
-        ctx.strokeStyle = 'rgba(190,195,222,0.32)'
-        ctx.lineWidth = 1
-        for (let a = 0; a <= 6; a++) {
-            const th = Math.PI + (a / 6) * Math.PI
-            ctx.beginPath()
-            ctx.moveTo(ax + rad + Math.cos(th) * (rad - 4), spring + Math.sin(th) * (rad - 4))
-            ctx.lineTo(ax + rad + Math.cos(th) * (rad - 1), spring + Math.sin(th) * (rad - 1))
-            ctx.stroke()
-        }
+        // #12524 gap 1: the recess was a dark fill under a 1px outline and the
+        // "voussoirs" were 3px marks — the arch read as a drawn shape, not
+        // masonry. Now the recess carries an inner shadow (depth) and a real
+        // voussoired ring: wedge stones from the recess edge to a projecting
+        // ring face, dark joints between, a lit crown keystone, imposts where
+        // the curve springs. Values ride the pier/cornice range (#9434) so the
+        // ring stands off the brick field at play exposure. Render only.
+        ctx.strokeStyle = 'rgba(2,3,8,0.45)'
+        ctx.lineWidth = 3
         ctx.beginPath()
-        ctx.moveTo(ax - 0.5, spring); ctx.lineTo(ax - 0.5, sill)
-        ctx.moveTo(ax + aw + 0.5, spring); ctx.lineTo(ax + aw + 0.5, sill)
+        ctx.arc(ax + rad, spring, rad - 2, Math.PI, 0)
         ctx.stroke()
+        ctx.fillStyle = 'rgba(2,3,8,0.38)'
+        ctx.fillRect(ax + 1, spring, 3, sill - spring)
+        ctx.fillRect(ax + aw - 4, spring, 3, sill - spring)
+        const NV = 9
+        const keystone = 4
+        for (let a = 0; a < NV; a++) {
+            const g = 0.045
+            const th0 = Math.PI + (a / NV) * Math.PI + g
+            const th1 = Math.PI + ((a + 1) / NV) * Math.PI - g
+            const key = a === keystone
+            const ro = rad + (key ? 9 : 6)
+            const jh = hash(c * 3.3 + a * 1.7)
+            ctx.beginPath()
+            ctx.arc(ax + rad, spring, rad - 1, th0, th1)
+            ctx.arc(ax + rad, spring, ro, th1, th0, true)
+            ctx.closePath()
+            ctx.fillStyle = key
+                ? 'rgba(163,164,202,0.42)'
+                : `rgba(150,152,192,${(0.26 + jh * 0.10).toFixed(3)})`
+            ctx.fill()
+            ctx.strokeStyle = 'rgba(5,5,12,0.50)'
+            ctx.lineWidth = 1
+            ctx.beginPath()
+            ctx.moveTo(ax + rad + Math.cos(th0) * (rad - 1), spring + Math.sin(th0) * (rad - 1))
+            ctx.lineTo(ax + rad + Math.cos(th0) * ro, spring + Math.sin(th0) * ro)
+            ctx.moveTo(ax + rad + Math.cos(th1) * (rad - 1), spring + Math.sin(th1) * (rad - 1))
+            ctx.lineTo(ax + rad + Math.cos(th1) * ro, spring + Math.sin(th1) * ro)
+            ctx.stroke()
+            // lit outer face on the key light (up-left): the left half of the ring
+            if (a <= 4) {
+                ctx.strokeStyle = 'rgba(206,208,238,0.30)'
+                ctx.beginPath()
+                ctx.arc(ax + rad, spring, ro - 0.5, th0 + 0.02, th1 - 0.02)
+                ctx.stroke()
+            }
+        }
+        // imposts: the springing line lands on stone, not on air
+        ctx.fillStyle = 'rgba(158,158,196,0.36)'
+        ctx.fillRect(ax - 4, spring - 2, 6, 5)
+        ctx.fillRect(ax + aw - 2, spring - 2, 6, 5)
+        ctx.fillStyle = 'rgba(206,208,238,0.40)'
+        ctx.fillRect(ax - 4, spring - 2, 6, 1)
+        ctx.fillRect(ax + aw - 2, spring - 2, 6, 1)
+        ctx.fillStyle = 'rgba(5,5,12,0.45)'
+        ctx.fillRect(ax - 4, spring + 3, 6, 1)
+        ctx.fillRect(ax + aw - 2, spring + 3, 6, 1)
         // a lit sill lip so the niche lands on the wall instead of floating
         ctx.fillStyle = 'rgba(150,155,185,0.24)'
         ctx.fillRect(ax - 3, sill + 1, aw + 6, 2)
