@@ -457,16 +457,17 @@ export function briefForRound(round) {
 
 // ---------------------------------------------------------------------------
 // #12429: the panel cycle. The arcade ran roughly ten different story screens
-// between levels so the run never repeated the same panel; ours keys THREE
-// panels off the round — ((round - 1) % 3): round 1 keeps the classic hop
-// (the first-run identity), then the stumble and the power reversal ride in
-// rotation. Every panel is a pure tick-scripted frame set — WORLD ticks only,
-// dice-free, so ?seed=N replays include the panel and pacmancheck can pin
-// every beat. intermissionFrame(t) with no variant IS the classic hop,
-// byte-identical — the identity floor the pre-#12429 pins read.
+// between levels so the run never repeated the same panel; ours keys FOUR
+// panels off the round — ((round - 1) % 4): round 1 keeps the classic hop
+// (the first-run identity), then the stumble, the power reversal and the
+// text story screen (#12434 gap 1, scout-named) ride in rotation. Every
+// panel is a pure tick-scripted frame set — WORLD ticks only, dice-free, so
+// ?seed=N replays include the panel and pacmancheck can pin every beat.
+// intermissionFrame(t) with no variant IS the classic hop, byte-identical —
+// the identity floor the pre-#12429 pins read.
 // ---------------------------------------------------------------------------
 export function intermissionVariant(round) {
-    return ((round - 1) % 3 + 3) % 3
+    return ((round - 1) % 4 + 4) % 4
 }
 
 // Scene frame — pure, deterministic, u clamped to 0..1. All coords are
@@ -478,10 +479,14 @@ export function intermissionVariant(round) {
 // Panel 2 beats: taunt (Pac strolls to mid-road), charge (Blinky charges him
 // blind), flee (Blinky eats the energizer in his path, turns blue and panics
 // right while Pac gives chase).
+// Panel 3 (#12434 gap 1): the text story screen — the era's cabinets led with
+// type between levels. Four lines in the run's own voice, revealed on the
+// world clock; the actors rest and the type IS the panel. Pure: u only.
 export function intermissionFrame(t, variant = 0) {
     const u = Math.min(1, Math.max(0, t / BRIEF_TICKS))
     if (variant === 1) return stumbleFrame(u, t)
     if (variant === 2) return reversalFrame(u)
+    if (variant === 3) return storyFrame(u)
     let blinkyX
     if (u < 0.45) blinkyX = 0.18 + (u / 0.45) * 0.46
     else if (u < 0.68) blinkyX = 0.64
@@ -538,6 +543,17 @@ function reversalFrame(u) {
     const phase = u < 0.38 ? 'taunt' : u < 0.50 ? 'charge' : 'flee'
     const ghostDir = u < 0.50 ? -1 : 1
     return { pacX, hop, blinkyX, blinkyTilt: 0, stars: 0, phase, scared, pellet, pelletPulse, ghostDir }
+}
+
+// Panel 3 — the text story screen (#12434 gap 1). Pure: u only, no dice.
+// The story count reveals the four lines in order (a line per quarter of the
+// short); the actors keep in-box coords so the generic frame pins hold, but
+// the draw pass lets the type carry the panel — no road, no leap.
+function storyFrame(u) {
+    const story = u < 0.25 ? 1 : u < 0.5 ? 2 : u < 0.75 ? 3 : 4
+    const pacX = 0.10 + u * 0.24
+    const blinkyX = pacX + 0.42
+    return { pacX, hop: 0, blinkyX, blinkyTilt: 0, stars: 0, phase: 'story', story, ghostDir: 1 }
 }
 
 

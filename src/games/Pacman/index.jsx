@@ -926,8 +926,10 @@ const PacmanGame = () => {
         // on an open road. #12429: the panel cycles by the round —
         // intermissionFrame(phaseT, intermissionVariant(round)): pure,
         // tick-scripted, dice-free, so the run never repeats the same short.
-        // Original art — our own glyphs, no original sprites; the gag is
-        // wordless except one caption.
+        // #12434 gap 1: the cycle carries a fourth panel — the text story
+        // screen the era led with. Original art — our own glyphs and our own
+        // words, no original sprites or story text; the shorts are wordless
+        // except one caption.
         const drawBrief = (ctx, w, h) => {
             ctx.fillStyle = '#04061c'
             ctx.fillRect(0, 0, w, h)
@@ -946,6 +948,32 @@ const PacmanGame = () => {
             glow.addColorStop(1, 'rgba(33,33,255,0.10)')
             ctx.fillStyle = glow
             ctx.fillRect(0, glowTop, w, h * 0.54 - 30 - glowTop)
+            if (f.story) { // #12434 gap 1 (scout-named top gap): the text story
+                // screen — the era's cabinets led with type between levels, and
+                // the palette already carries it. Four lines in the run's own
+                // voice (never the cabinet's story text), each revealed on the
+                // world clock a quarter of the short in; the type IS the panel —
+                // no road, no actors, no bottom caption (the title carries it).
+                // Draw-only: storyFrame is pure and its pins own the law.
+                const lines = [
+                    `ROUND ${round} CLEARED`,
+                    'THE MAZE COOLS UNDER ITS LIGHTS.',
+                    'THE CHASERS DREAM OF THE ROAD.',
+                    `ROUND ${round + 1} RUNS FASTER.`,
+                ]
+                ctx.textAlign = 'center'
+                ctx.textBaseline = 'middle'
+                for (let i = 0; i < f.story; i++) {
+                    const age = phaseT - i * (BRIEF_TICKS / 4) // tick age since the line's reveal
+                    const a = Math.min(1, Math.max(0, age / 14)) // 14-tick fade, world clock
+                    ctx.globalAlpha = a
+                    ctx.fillStyle = i === 0 ? '#cdd6ff' : '#9aa4b2'
+                    ctx.font = i === 0 ? '16px monospace' : '12px monospace'
+                    ctx.fillText(lines[i], w / 2, h * (i === 0 ? 0.32 : 0.44 + (i - 1) * 0.08))
+                }
+                ctx.globalAlpha = 1
+                return
+            }
             if (f.night) { // #12429 panel 1: a night run — fixed sky, no dice
                 ctx.fillStyle = '#cdd6ff'
                 for (const [sx, sy] of [[0.12, 0.10], [0.30, 0.17], [0.52, 0.08], [0.70, 0.15], [0.90, 0.10]]) {
