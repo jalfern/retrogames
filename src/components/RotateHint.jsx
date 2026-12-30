@@ -109,12 +109,18 @@ export default function RotateHint() {
                     <path d="M13 2.5c4 .4 7 3.2 8.4 7" strokeLinecap="round" strokeDasharray="2 3" />
                 </svg>
                 <p className="font-mono text-[11px] tracking-[0.3em] text-white">ROTATE YOUR PHONE</p>
+                {/* #12599: the way out names the ACTION, not the state. The card
+                    only ever shows on a portrait device, so "PLAY IN PORTRAIT"
+                    read as an instruction to enter a mode the viewer is already
+                    in — and beside the ROTATE ask it contradicted itself on the
+                    one device it shows on. "PLAY ANYWAY" declines the ask without
+                    claiming the letterboxed view is a mode anyone chooses. */}
                 <button
                     data-nav="rotate-dismiss"
                     onClick={() => setDismissed(true)}
                     className="pointer-events-auto font-mono text-[10px] tracking-[0.2em] text-white/60 border border-white/25 rounded-md px-2.5 py-1 hover:opacity-100"
                 >
-                    PLAY IN PORTRAIT
+                    PLAY ANYWAY
                 </button>
             </div>
         </div>
