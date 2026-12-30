@@ -4,6 +4,27 @@ Jon's #2795 commission ("both flagships starting with double dragon"), the compl
 Technōs 1987 arcade belt-scroller. Issue: #2807 (S1..S4 — this issue's four stages
 are all shipped). A run now opens the way the arcade did: the kidnapping movie (#2891).
 
+## The look (Rule 1 page — written at the #12691 billboard slice)
+
+- **What the player should remember:** a night suburb brawl under sodium lamps —
+  and the billboard building where the fight climbs a ladder to the roof.
+- **Technique:** native 320x224 pixel sprites; every backdrop band is code-drawn
+  (parallax houses, sagging wires, asphalt grain, lamp pools) — no assets anywhere.
+- **Palette and light:** navy night sky over grey asphalt; sodium-orange lamp
+  pools are the only warm light; moon and stars above. Night because Walnuts
+  Street is after dark in the cabinet, and the lamps are what a street fight
+  reads against.
+- **The one thing that gets real care:** the fighter pose bank — one
+  parameterised body per palette and pose, every state a drawn frame (walk,
+  jump, hurt, down, grab, climb). The billboard slice adds the brick facade,
+  the sign and the ladder the two-level fight stands on.
+- **What it must not look like:** CONTRA (a jungle run-and-gun — it shoots, it
+  has no depth lanes) and SUPER MARIO BROS (bright daylight platforming);
+  DOUBLE DRAGON differs by being a night melee brawler whose dodge is the depth
+  axis and whose stages can stack two fight levels.
+- **Ours:** the pixel bodies, the suburb and the sign are our own design; the
+  1987 cabinet is the bar for feel and depth, never a model sheet.
+
 ## Layout
 
 - `sim.js` — the whole game, DOM-free: waves, enemy FSM (enter/walk/windup/
