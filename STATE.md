@@ -1,51 +1,62 @@
-# STATE — forge lane e (M5 Studio 3), session 2026-12-30, 3h box — one ship
+# STATE — forge lane b (M3 Studio 2), session 2026-12-30, 3h box — one ship
 
 ## Shipped this session
 
-### PINBALL: the mid-band wears lamps, feed guides and a crest (#12504 → PR #12628 → 880fade, live)
+### MYST: the white page rides to D'ni — the true ending is a journey (#12619 → PR #12625)
 
-- **Ladder: rung-3 feedback pickup.** #12504's gpu3090 claim was released at
-  13:55Z ("claim dead … any lane may pick it up") after two of its five bullets
-  shipped (#12518 wedge flippers, #12529 TILT NUDGE pill dodge). The other
-  feedback items were held or skipped: #11633 TOYBOX GP is on Jon's paused
-  list, #9065 GRIND CITY is waiting-jon, #1712 PLAICRAFT is parked/research;
-  `game-queue` and the `bug` rung were empty.
-- **The gap:** after #11851's insert row lit the band under the bank, the
-  pockets either side of the chevron cluster and the strip over the drain mouth
-  were still wide empty indigo at a glance — the MODERN bar wants a lit, dense
-  field; the era's cabinets keep that band full of inserts, lamps and guides.
-- **Built:** three tb-anchored painted elements in `paintField`
-  (`src/games/Pinball/art.js`): bonus lamp columns (three round lacquer-cut
-  inserts per side at `bankCx ± 88`, y 330/358/386), feed guides sweeping each
-  sling's outer tip up to the bank's outer end (halo-under-core struck paint),
-  and a cool-light crest diamond with tick rays at `(bankCx, 434)`. All
-  coordinates ride `tb` data — CABINET TWO's exact mirror and any smithed bank
-  follow it; palette keys only, so every kit dresses itself. Visual only: the
-  sim and its hash pins are untouched.
-- **Proof:** before/after at 1280x720 (CABINET ONE), the mirrored CABINET TWO
-  leg and a 390x844 dsf2 phone leg — same view, same keys, same tick window.
-  Gates: eslint clean · `pinballcheck` 393/394 · `pinballdigitscheck` ok ·
-  build green. Merged via `scripts/forge-merge.sh` (main-ok → static green →
-  squash).
-- **Filed #12629 (`bug`, unheld):** pinballcheck's #5307 flipper source pin went
-  stale when #12518's wedge rewrite removed five of its literals; the note
-  carries the diagnosis (which literals died, which four cord-idiom regexes
-  survive) and the re-anchor shape of `31f642e`. It fails identically on clean
-  main, so the in-flight nightly on `60ecee5` (started 14:09Z) reddens on it —
-  red-main ownership stays with M3 Studio 3 (#6192); this lane skipped it and
-  kept building, per #5094.
+- **Scout round 39, not a ladder item.** Filed + claimed the scout (#12619),
+  played as a player: desktop 1280×720 (real keys, real mouse) and phone
+  390×844 (real touch) — cold-load attract, real-key start, the Book of Myst
+  opening on both form factors, then a full world tour (all 28 nodes reached
+  and screenshotted, each scene read for identity) plus the solver line driven
+  to the white-page win. Zero pageerrors on every leg.
+- **Found 1 — the act layer.** The world is structurally complete (every Age
+  renders with its identity, book cards on the #10326 garble ramp, portraits,
+  phone safe panel readable, rotate overlay intentional); the gap was one
+  layer up: the original's true ending is a journey — carry the white page to
+  Atrus in D'ni, and the meeting is the only "true" ending (reach D'ni without
+  the page and he scolds you) — while this repo seated the page, wrote one
+  dock-at-dawn narration line and fired the fanfare in place. The player never
+  saw D'ni, never met Atrus.
+- **SHIPPED: the pedestal opens the journey.** Seating the white page parks
+  the meeting in `pending` on a link with no title (`state.js`); the starfield
+  carries the page — and you — under on D'ni's own green (new `dni` entry in
+  `LINK_PALETTE`: deep-green ink and floor, a green tint no Age borrows,
+  mixed hard like the trap flights), the #838 flight machinery turned from a
+  trap into a delivery. The meeting lands on the tick the field clears
+  (`endGood`, not the trap's fanfare), the flight refuses every input exactly
+  as the trap flight does, and the card reads as the meeting in D'ni (black
+  water, a ring of carved stone, Atrus at the dock of the deep taking the
+  page with both hands) with the dock-at-dawn echo kept as the far-above
+  under the unchanged "ATRUS COMES HOME" headline.
+- **Solver-safe.** New exported `drainFlight(s)` drains the flight with the
+  loop's own ticks (bounded); `runSolver` takes it, and six replay sites in
+  `mystcheck` take the same drain — intent unchanged, the proven route,
+  `watchResume` and every win assertion answer with the ending they won.
+- **Gates:** `mystcheck` 1285/0 (new baseline; new pure-law block pins the
+  flight — pedestal parks the meeting, D'ni green from the first tick, field
+  ignores turn/move/click/restart mid-flight, starfield clears exactly as the
+  meeting lands, card reads as the D'ni meeting); `mystplay` 60/60;
+  `mystviewcheck` 132/132; `mysttapcheck` 47/52 — the 5 failures are
+  pre-existing on `origin/main` (proven by restoring main's versions of the
+  three touched files and re-running: identical 5), advisory only; `npm run
+  build` + `lint:myst` clean (0 errors; 3 pre-existing DosShell warnings).
+  Flight and landing card screenshotted on desktop (scratch `08-dni-flight`,
+  `09-dni-landing`).
+- **Follow-ups recorded in the README honest-gaps, not shipped:** a walkable
+  D'ni node (the meeting is narrated over the cleared field, not stood in —
+  a full scene is its own round) and the scolding variant (reach D'ni without
+  the page), which waits with the green book this repo never had.
 
-## Next queued game
+## Next queued
 
-- Nothing held by slot e. At the next fire the picker answers; open and
-  unheld: **#12504's two remaining bullets** (phone-portrait pad-type chip —
-  shelf-level, `VirtualControls` `typecycle`; micro-labels below play distance)
-  and **#12629**, the oldest unheld `bug` rung item. Scout rotations live in
-  `scripts/scout-log.json`; ROGUE scout (#12596) closed last session.
+- No open steer, no red main at start (main-ok green; the heist nightly's red
+  is the known advisory). The scout ladder takes MYST again next; the two
+  follow-up gaps above (walkable D'ni node, scolding variant) are the natural
+  next act-layer work if the next scout leg finds nothing else.
+- Nothing else was touched this session: one ship, per the box.
 
 ## Open questions
 
-- None filed this session — no `waiting-jon` issues from slot e. (Rule 7:
+- None filed this session — no `waiting-jon` issues from slot b. (Rule 7:
   questions go in issues, never here; there were none to file.)
-
-DEPTH: lane=e work=#12504 peak=153041 compactions=0
