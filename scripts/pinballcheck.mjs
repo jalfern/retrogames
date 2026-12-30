@@ -2622,10 +2622,10 @@ const wrap = (gs) => {
     const idxSrc = readFileSync(new URL('../src/games/Pinball/index.jsx', import.meta.url), 'utf8')
     // #7652 (art pass): guide marks struck as halo + bright core — the alphas
     // below are the core pass; every value stays above the #4342 ghost floor.
-    r.check('#4342 lane guides clear the ghost floor at phone scale — halo+core marks, rails 0.62, chevrons 0.62, nameplate 0.58, power-chevron core 0.5 (art.js)',
+    r.check('#4342 lane guides clear the ghost floor at phone scale — halo+core marks, rails 0.62, chevrons 0.62, nameplate 0.88, power-chevron core 0.5 (art.js)',
         /ctx\.globalAlpha = 0\.62; ctx\.strokeStyle = pal\.lane; ctx\.lineWidth = 2\.5;/.test(artSrc) &&
         /ctx\.globalAlpha = 0\.62; ctx\.lineWidth = 2\.5;/.test(artSrc) &&
-        /ctx\.globalAlpha = 0\.58; ctx\.fillStyle = pal\.lane;/.test(artSrc) &&
+        /ctx\.globalAlpha = 0\.88; ctx\.fillStyle = pal\.lane;/.test(artSrc) &&
         /ctx\.globalAlpha = 0\.09; ctx\.lineWidth = 8;/.test(artSrc) &&
         /ctx\.globalAlpha = 0\.5; ctx\.lineWidth = 2\.5;/.test(artSrc) &&
         /ctx\.globalAlpha = 0\.6; ctx\.strokeStyle = pal\.lane; ctx\.lineWidth = 2;/.test(artSrc))

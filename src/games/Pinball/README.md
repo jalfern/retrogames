@@ -488,6 +488,17 @@ npm run dev -- --port 5173 --strictPort      # then /retrogames/pinball
   or the dodge doubles back. Proof: 844x390 touch capture puts the pill at
   x≈176-297 in the left dead margin with the canvas (x≈305-539) clear; 390x844
   keeps its former perch byte-for-byte.
+- **CLOSED by #12504 (micro-labels):** `KB L`/`KB R`, `LOCK` and the vertical
+  `ORBIT` rail text rode at 7-9 px with no backing — at 1x desktop and phone
+  dsf2 they read as decoration, not as the device tells they are. Each now
+  rides a dark insert card (the era's printed-insert idiom) at legible size:
+  `LOCK` 11 px hot above the capture mouth, `ORBIT` 11 px / 0.88 on a strip
+  down the channel middle (clear of the chevron tips), the KB lamp labels
+  10 px on a card the ring glow is cut first so the card stays a card.
+  Palette keys only; visual only — no rule, control or difficulty reads them.
+  Proof: before/after captures at 1280x720 dsf1 and 390x844 dsf2;
+  pinballcheck 394/394 (the #4342 nameplate pin moved 0.58 to 0.88 with the
+  art, still above the ghost floor).
 - **CLOSED by #12495 (scout round 2):** phone portrait wore the pad's glass on
   the table's bottom band — the left flipper, the left outlane and the drain
   mouth sat behind the moulded cross, so a ball draining left vanished behind
