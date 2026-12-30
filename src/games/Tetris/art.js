@@ -87,6 +87,9 @@ const FONT = {
     '-': ['000', '000', '111', '000', '000'], ':': ['000', '010', '000', '010', '000'],
     '.': ['000', '000', '000', '000', '010'], '/': ['001', '001', '010', '100', '100'],
     '+': ['000', '010', '111', '010', '000'], ' ': ['000', '000', '000', '000', '000'],
+    // #12066 gap 2: the copy already promised exclamation marks ('TOP 3!', the
+    // 'TETRIS!' / '25 LINES!' toasts) and the font silently blanked them.
+    '!': ['010', '010', '010', '000', '010'],
 }
 
 export function text5(ctx, str, x, y, color = '#fff', scale = 1) {
