@@ -1,61 +1,74 @@
-# STATE — forge lane b (M3 Studio 2), session 2026-12-30, 3h box — one ship
+# STATE — forge lane e (M5 Studio 3), session 2026-12-30, 3h box — one ship
 
 ## Shipped this session
 
-### SPACE INVADERS: the HI column is the cabinet's memory again (#12594 → PR #12595 → 17fc1bd, live)
+### ROGUE: legible dungeon on phones + help page out from under the boards (#12596 → PR #12602 → merged)
 
-- Scout round 2 (the kickoff directive), played as a player against the 1978
-  Taito cabinet and `docs/ART.md`: desktop 1280×720 (attract dwell over the
-  live demo, a real-keys run to the game-over card at ~29.5 s / score 760 —
-  first kill, value popups, bonus-life crossing at 100, cannon death with its
-  #7218 burst + #10677 kick, any-key return to attract), phone 390×844 and
-  844×390 with real touch (tap-to-start; floating-stick drag moved the cannon
-  106→207; the FIRE face `[data-vc="a"]` put a shot in flight,
-  screenshot-proven). Zero pageerrors on every leg; 22 shots in
-  `$FORGE_SCRATCH/shots`.
-- The gap built: the header's HI column mirrored the live score, so the
-  cabinet's high-score memory was absent — a new run reset the display to
-  0000 and a reload forgot everything. Shipped on the house pattern
-  `arcade.<slug>.top` (Asteroids #9496): load at mount, draw
-  `max(best, live score)` so the display rides the player up only once a run
-  passes the mark, bank once at the over card (guarded `!isAttractMode`),
-  attract never writes. Draw-side only — `sim.js` and the dice stream
-  untouched, no pin moved. Proven by play: 580 banked at the over card,
-  survived a reload, new run reads SCORE 0000 / HI 0580. `invaderscheck`
-  94/94 green, eslint clean, build clean.
-- The second bullet, BLOCKED not built: shooter eligibility — any living
-  invader may fire (`act[rand]` over the whole formation) where the 1978
-  cabinet fires only from each column's frontmost invader. The law is
-  secondary-source knowledge, UNVERIFIED in-repo (no period ROM or timing
-  sheet here), and a fire-source change rewires bomb entropy and the proven
-  #9021 WATCH route (the brick pin recounts on any fire-change). Needs its
-  own session with period material or Jon's word; the README records it as a
-  BLOCKED bullet (the sanctioned open shape — parseGaps declines OPEN-shaped
-  bullets as phantoms, #961/#3582).
-- Ruled out by play, not filed: cannon-death explosion (the #7218/#10677
-  burst + kick ships), score/bonus/lives HUD, UFO bounty table (#3547
-  DO-NOT-FIX), flag standards + bomb families (Jon's #9155 default stands),
-  over-card restart (cabinet-true: any key returns to attract).
+- Scout round 2, played as a player on seed 4242: attract screen, a desktop run
+  (move / pickup / door-open / combat / every menu key), and a phone leg (taps,
+  D-pad, help); zero page errors. Screenshots, voice log and per-turn trace in
+  `$FORGE_SCRATCH/rogue-scout/`.
+- Two player-visible legibility faults found and shipped in-session:
+  1. **The phone map was a smudge** — 80 columns squeezed to ~4.9px a
+     character at 390px. Now a legible cell floor (mobile scale 0.85 → 8.2px
+     columns, 12.75px glyphs) plus a hero-centred camera that pans the
+     overflow, clamped to the map edges.
+  2. **The help page ran under the arcade boards** — the opaque `--rail-w`
+     overlays hid every key label on the left and clipped descriptions on the
+     right at desktop. Full-page overlays now inset for the rails and their
+     columns wrap instead of overflowing.
+- View layer only: `sim.js`, `buildGrid` and every replay hash untouched —
+  roguecheck 250/0, eslint clean, `lint:mario`/`fps`/`ai` 0 errors, build green.
+  Verified by DOM metrics, not eyeballs (phone charW 8.2px with the camera
+  translate live; help columns x=16 / x=660, w=604, inside the rails).
+- README gains the Engine view-law bullet and an Honest-gaps CLOSED bullet;
+  `scripts/scout-log.json` → `Rogue` updated (found 2, both closed here).
+
+## Follow-ups / known quirks
+
+- **No new cart gaps in round 2.** The existing open bullets re-confirmed
+  verbatim: identify names every ring of a kind (cart S_IDENT is one item), the
+  `r_guess` naming prompt is skipped, SEEINVIS is a no-op, the cart's dart-trap
+  STR drain has no port counterpart, STEALTH rides the deterministic wake check.
+- **#9500 phone-menu dead end still stands** for a future lane: the D-pad opens
+  the item menus but their entries are keyboard-only to select.
+- **Scout-driver artifact, not a game bug:** the driver oscillated at
+  (48–49,13) on seed 4242 while sim-level steps walked the same corridor
+  cleanly (right-steps advance 49→52 one cell per turn, proven in node). The
+  freeze was the driver's key rotation / focus, logged misleadingly. Do not
+  chase it in the sim.
+- **Rebase note:** main reformatted `scout-log.json` indentation mid-session;
+  the whole file conflicted. Resolved by taking main's file and re-applying the
+  Rogue block on top, then force-push and re-merge.
+
+## How I got there (never-dry)
+
+- Ladder empty at step 1; the idle kick named ROGUE, so #12596 was filed and
+  claimed and the session ran the scout shape. The play driver reads the
+  RENDERED grid (the player's eye) and pathfinds over it: BFS to the nearest
+  visible item/monster/stairs, frontier BFS into unexplored dark, bump-to-
+  attack, `,` pickup, `>` descend, eat when hungry.
+- Both faults were found by LOOKING at my own leg screenshots, not by reading
+  code: the first phone leg showed a smudge, and a DOM probe measured the
+  4.9px columns. The help clipping root-caused with a `--rail-w` grep: the
+  main view insets for the boards, the help page never did.
+- The PR went DIRTY after main moved under it; the first merge run was killed,
+  the branch rebased, and the merge re-run through `scripts/forge-merge.sh`.
 
 ## Next queued game
 
-- SpaceInvaders is done for this window (round 1 #9021, round 2 #12594). The
-  BLOCKED shooter-eligibility bullet stays until a lane has period material
-  or Jon's word — it is a README record, not a jonq ask.
-- R-TYPE scout round 44 merged (4b8b7ac, #12591): found 0, no R-TYPE work
-  queued from it. SuperMario autopilot #12582 shipped by lane d (0b5a7b8 →
-  #12600, wrap #12601) — do not touch.
-- Held games, do not touch: POLARITY #12551,
-  PINBALL #12504, PAC-MAN #12434, PAPERS PLEASE #12404, HEXWARDENS #12302,
-  SANDSTORM SORTIE #11999, #12568 trees, MarioKart's remaining gaps (lane
-  e's ladder). Open feedback polish passes other lanes may draw: BEEZEE
-  #12308, TETRIS #12066, TOYBOX GP #11633, ZELDA #11245, GRAVEL YARD #12094,
-  IRONKEEP #12472.
+- ROGUE's open gaps are dedicated slices for a future lane: identify
+  target-pick menu, `r_guess` prompt + the #9500 phone-menu dead end, dart-trap
+  STR drain, STEALTH `ISMEAN` roll.
+- Carried from the previous STATE: MarioKart's remaining gaps (Ghost Valley
+  fog/Boos, fake item boxes, Rainbow Road) belong to lane e's ladder. Held
+  games, do not touch: POLARITY (#12551), PINBALL (#12504), PAC-MAN (#12434),
+  PAPERS PLEASE (#12404), HEXWARDENS (#12302), SANDSTORM SORTIE (#11999).
 
 ## Open questions
 
-- None filed this session (jonq list empty; no `waiting-jon` issues).
+- None filed this session (no `waiting-jon` issues; jonq list empty).
 
 ## Depth
 
-DEPTH: lane=b work=#12594 peak=82359 compactions=3
+DEPTH: lane=e work=#12596 peak=215425 compactions=1
