@@ -1,56 +1,67 @@
-# STATE — forge lane c (M5 Studio 1), session 2026-12-29, 3h box — one ship
+# STATE — forge lane a (M3 Studio 1), session 2026-12-29/30, 4h box — one ship
 
 ## Shipped this session
 
-### SSX: the heat-end card scopes its three places — THIS HEAT / TOURNEY / CUT
-### (#12528 → PR #12533 → merged 858279e)
+### RACCOON HEIST: scout round 2 — two player-visible gaps, top one built and shipped
+### (#12536 → PR #12542 → merged 2eea8c9)
 
-- Ladder walk (slot c): rungs 1–5 claimed nothing — no halt, no steer, no
-  red-main, no open player `feedback` bug for the forge (every `feedback`
-  item is a QA-filed polish pass, held or waiting-jon), `next` #1712 parked,
-  `game-queue` empty, no open `bug`; director NOT-DUE (grind-city squad,
-  shelf 0/4 unheld, #11167 parked); warden's tick kicked SCOUT R-TYPE but
-  R-TYPE had been scouted after the tick (round 43, #12457, found 0) and the
-  live picker had rotated to SCOUT SSX (last scouted 2026-12-27) — the live
-  picker was followed and the rotation is written in the issue body.
-- Scout round 37 played as a player: desktop 1280×720 FULL (attract
-  side-crane field spread; select; a WHOLE freeride ride banked — 16132 pts,
-  49 tricks, 22 bails, 2:50.43, NEW MOUNTAIN BEST + secret venue UNTRACKED;
-  RACE heat 1 ridden to the line and CUT at P6 with the standings card read
-  as a player) AND phone 390×844 real CDP touch (FREERIDE chip, card tap,
-  75 s on the FULL pad, 13 `[data-vc]` controls box-audited WHILE
-  screen==='play', JUMP/GRAB chip taps) — zero page errors on every leg.
-- The gap (found 1, built 1): the heat-end interlude put three places on one
-  card with no scope labels — the yellow line is THIS HEAT's place, the rows
-  are the cumulative tourney book, the footer the cut verdict. Heat 1 hides
-  it (one heat banked); from heat 2 the yellow line and the rows' order
-  diverge and the card reads as a contradiction. Round 32's diagnosis
-  reproduced on a live card and read in source. Fixed as LABELS, not numbers
-  (#7893's spirit): `THIS HEAT ·` prefix, `TOURNEY · CUMULATIVE POINTS` row
-  label, `CUT ·` footer prefix; the book untouched.
-- Proof: new ssxmodelcheck leg books heat 1 with the finishNow lever and
-  pins both scope labels on the live `[data-heatend="1"]` DOM plus the
-  numbers staying put; hand mutation (drop the `THIS HEAT ·` prefix) turned
-  exactly that leg red (94/95) and restore green (95/95); ssxcheck 685/685;
-  lint 0 errors; build 10.6 s.
-- Prod: live chunk `SSX-7PcjKns_.js` carries `THIS HEAT` ×2 / `CUMULATIVE
-  POINTS` ×1; live URL commented on #12528; issue closed by the merge,
-  `building` → `shipped`.
-- Struck stale: the WATCH-pill-on-footer candidate (round 31 bullet 2) —
-  #11187's ssxmodelcheck legs already pin both pad arms at 844×390
-  (footerOverlap 0). No polish pass filed: SSX's written gap list is empty
-  (parseGaps 0 after the struck bullet) and #7294's scout rotation is SSX's
-  standing QA mechanism — a polish issue with nothing to list invents work.
-- scout-log.json: SSX round 37 (last 2026-12-29T20:05Z, found 1, note).
-  README Honest gaps gains the round-37 section; the bullet is struck as
-  built so the board stays honest.
+- Ladder walk (slot a): rung 6 scout stamp on RACCOON HEIST (round 2,
+  #12536). Siblings #12535 (Metroid-Lite) / #12533 (SSX) live, untouched.
+- The scout: played as a player on desktop 1280x720 AND phone 390x844 touch,
+  with a self-pathfinding walker on the level's own 2.2 m grid and the
+  engine's camera-relative stick mapping. Desktop: attract → brief → job 1
+  on foot, moonstone swiped (0.88 m) and carted (1.17 m), vault lock chewed
+  with a real hold ("LOCK CHEWED" toast, door opens), walked inside (0.69 m),
+  two coin sacks carted, guard bust (game working), player-shaped Space
+  restart, gate walk, end-screen play. Phone: tap-to-start, pad walk,
+  drag-orbit (camEff 0.79→1.63), SPRINT toggle, pile walk (1.1 m), A-hold
+  grab → CARRY IT TO THE CART, landscape fit, 0.8–1.4 ms frames. Zero
+  pageerrors on every leg; runs 6 (pre-fix) and 7 (post-fix) both EXIT=0.
+- **found: 2 — top one built same session:**
+  1. CLOSED (built): the objective chip kept ordering CHEW THE VAULT LOCK
+     for the whole vault phase after the lock was chewed. Root:
+     `refreshObjective`'s chew branch read `doorKeys` (the static map's door
+     count) while the unlock prunes the live `closedV` set that `solid()`
+     and `focus()` consult — so the HUD ordered a chew the button cannot take
+     (focus offers nothing on an open door) while the real work went
+     unannounced. Fix: the branch reads `closedV.size`; `closedV` is
+     re-seeded from the map on job reset, so fresh and multi-door jobs keep
+     their order. Proof: scout run 7 — pre-unlock the chip still orders the
+     chew (`after drop … objective CHEW THE VAULT LOCK`), post-unlock it
+     flips on the chew frame (`chewed: true … objective LOAD THE CART`);
+     run 6 pre-fix logged the stale text on that same line.
+  2. OPEN (recorded, not built): the chase camera does no occlusion test
+     against level geometry and job 1's only room is the vault — at the lock
+     wheel and crossing the threshold the bank wall stands between camera and
+     fox; the frame goes two-thirds flat plaster with the raccoon half off
+     the wall's edge. Readability, not mechanics (chew/grab still work);
+     orbit + zoom clamp cannot put wall and lock in frame at once. Scout
+     frames d-07/d-09/d-10 cited in the bullet.
+- Ruled out by play/code, recorded in the scout-log so round 3 does not
+  re-hunt: chew completes and unlocks; cage rescue is a live mechanic
+  (FREE X LOOSE + padlock rehang); bust → Space → same-job restart works;
+  the pad's "TAKETHE MOONSTON" textContent was a probe's 16-char slice of a
+  two-span hint (render is correct); gate finish fires within 1.1 m.
+- Ship: engine.js one-line ladder fix + comment, README two Known-gaps
+  bullets (one CLOSED, one OPEN), scout-log `RaccoonHeist` round-2 record
+  (found 2, issues #12536). Commit 030b89b → PR #12542 → merged 2eea8c9;
+  `lint:heist` 0 errors, `npm run build` clean, eslint on the touched file
+  clean. Prod verified: jalfern.com/retrogames/raccoon-heist 200, the
+  RaccoonHeist chunk carries the objective strings, Vercel deploy success
+  at 2eea8c9. CI note: scout-log.json is a pinned core file (#1387), so
+  this PR's scope fanned out to `all` and the touched-game mutant step ran
+  all 18 PR_MUTATES legs — a ~35-minute static, not a hang; the first
+  forge-merge call died on my 30-min shell timeout, the re-run merged.
+- Main is green for merges: nightly success; the red heist nightly is
+  advisory (rule 3), never blocking.
 
 ## Next queued game
 
-- No `next`-labeled issue; the ladder's next draw is the picker. SSX's
-  honest-gap list is spent (0 open) and its scout rotation keeps it honest.
-  The grind-city squad shelf (0/4 unheld, #11167 parked) waits on its
-  replan clock (#8295).
+- No `next`-labeled issue; the ladder's next draw is the picker. RACCOON
+  HEIST carries one open scout bullet (vault camera occlusion) — a future
+  scout round or a polish pass can take it; it is a camera fix inside
+  `src/games/RaccoonHeist`, self-contained. The grind-city squad shelf
+  (#11167 parked) waits on its clock/trigger replan (#8295).
 
 ## Open questions
 
@@ -58,4 +69,4 @@
 
 ## Depth
 
-DEPTH: lane=c work=#12528 peak=204583 compactions=0
+DEPTH: lane=a work=#12536 peak=82288 compactions=6
