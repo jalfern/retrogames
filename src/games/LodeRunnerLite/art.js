@@ -563,9 +563,10 @@ function rebuildTiles(shade, brick) {
 // the gilded fixtures. Deterministic course/joint math, no Math.random.
 // #7762: the first dressing's faces were 60/58/50 — two points apart, so the
 // hall still read as a void at play scale. The ladder now spans the whole ≤60
-// window: course faces run 60→39 (lighter reads closer, deeper reads further),
-// joints 24–29, and every block carries a catch-light top edge (+5), a shadow
-// bottom (−7) and right (−4) edge, so laid courses and block relief survive
+// window: course faces run 60→22 (lighter reads closer, deeper reads further),
+// joints 12–16, and every block carries a catch-light top edge (+9, clamped at
+// 60), a shadow bottom (−11) and right (−7) edge, so laid courses and block
+// relief survive the upscale at a glance (#12597: the old Δ4 ramp read flat)
 // the upscale. Two rules keep it honest with the pixel graders: EVERY pixel
 // stays ≤ the navy's luminance sum (#0a0e24 = 60), so no bright-filtered read
 // of a fixture (grey, aqua, warm) can ever pick the wall up; and the hue stays
@@ -583,14 +584,17 @@ function vaultWallTile() {
         const nb = Math.max(0, Math.min(b + d, 60 - r - g))
         return '#' + ((r << 16) | (g << 8) | nb).toString(16).padStart(6, '0')
     }
-    // face ladder per course — three tones each, seeded per block below
+    // face ladder per course — three tones each, seeded per block below.
+    // The ramp is wide (Δ8-9 inside a course, Δ6 between): at sums this dark a
+    // Δ4 step is invisible at 1x, and the laid courses must read at a glance
+    // (the #12597 critique's top gap — the hall was one dead navy field).
     const FACES = [
-        ['#0a0e24', '#090d21', '#080c1e'],   // course A: 60 / 55 / 50
-        ['#080d20', '#070c1e', '#070a1c'],   // course B: 53 / 49 / 45
-        ['#070b1e', '#070a1a', '#050919'],   // course C: 47 / 43 / 39
+        ['#0a0e24', '#090d1e', '#080c18'],   // course A: 60 / 52 / 44
+        ['#080c1a', '#070b16', '#070a11'],   // course B: 46 / 40 / 34
+        ['#060a10', '#06090c', '#050809'],   // course C: 32 / 27 / 22
     ]
-    const JOINT_H = '#050711'   // 29 — bed joints between courses
-    const JOINT_V = '#04060e'   // 24 — head joints, the shadowed side seams
+    const JOINT_H = '#030508'   // 16 — bed joints between courses
+    const JOINT_V = '#020406'   // 12 — head joints, the shadowed side seams
     const COURSES = [
         { y: 0,  h: 7, joints: [6, 13] },
         { y: 8,  h: 7, joints: [3, 10, 17] },
@@ -609,11 +613,11 @@ function vaultWallTile() {
         spans(course.joints).forEach(([x0, x1], bi) => {
             const face = FACES[ci][(bi + ci) % 3]
             rect(x, x0, course.y, x1 - x0 + 1, course.h, face)
-            rect(x, x0, course.y, x1 - x0 + 1, 1, sh(face, 5))          // catch-light top
-            rect(x, x0, course.y + course.h - 1, x1 - x0 + 1, 1, sh(face, -7))  // shadow bed
-            rect(x, x1, course.y, 1, course.h, sh(face, -4))            // shadow side
-            if (pit(x0, course.y)) rect(x, x0 + 2, course.y + 3, 1, 1, sh(face, -12))
-            if (pit(x1 - 3, course.y + 2)) rect(x, x1 - 3, course.y + course.h - 3, 1, 1, sh(face, -10))
+            rect(x, x0, course.y, x1 - x0 + 1, 1, sh(face, 9))           // catch-light top
+            rect(x, x0, course.y + course.h - 1, x1 - x0 + 1, 1, sh(face, -11)) // shadow bed
+            rect(x, x1, course.y, 1, course.h, sh(face, -7))             // shadow side
+            if (pit(x0, course.y)) rect(x, x0 + 2, course.y + 3, 1, 1, sh(face, -18))
+            if (pit(x1 - 3, course.y + 2)) rect(x, x1 - 3, course.y + course.h - 3, 1, 1, sh(face, -15))
         })
         for (const j of course.joints) rect(x, j, course.y, 1, course.h, JOINT_V)
     })
@@ -621,9 +625,9 @@ function vaultWallTile() {
     rect(x, 0, 15, CW, 1, JOINT_H)
     // grit on the bed joints — faint lighter-than-mortar pixels, still ≤ the
     // face and below the navy's sum: mid-course tone, never brighter than the face
-    rect(x, 3, 7, 1, 1, '#060812')
-    rect(x, 11, 15, 1, 1, '#060812')
-    rect(x, 16, 7, 1, 1, '#070a16')
+    rect(x, 3, 7, 1, 1, '#070a14')
+    rect(x, 11, 15, 1, 1, '#060910')
+    rect(x, 16, 7, 1, 1, '#040609')
     return c
 }
 
