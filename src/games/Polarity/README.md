@@ -103,14 +103,17 @@ change.
   with full 5-slot housings — a spent colour reads as empty sockets.
   Renderer-only: `sim.js` untouched, `polarcheck` green, the strip legged on
   desktop 1280×720 and the 390×844 phone viewport.
-- **OPEN (#12548, forge slot d 2026-12-30, scout round 2):** the HALL OF
-  FAME on the game-over screen records WINNING runs only (`index.jsx`:
+- **CLOSED (#12551, forge slot b 2026-12-30, gap Polarity#0):** the HALL OF
+  FAME on the game-over screen recorded WINNING runs only (`index.jsx`:
   `if (win) localStorage.setItem('polarity.board', …)`) — every run that
-  ends in GAME OVER vanishes, so a player's first game-over shows an empty
-  hall and the score they just played is lost. The HUD's hiscore readout
-  even promises persistence (`max(gs.score, …board())`), which the end
-  screen then contradicts. Player-visible score persistence on the game's
-  own end screen; not wrapper copy — the board is the game's.
+  ended in GAME OVER vanished, so a player's first game-over showed an empty
+  hall while the HUD's hiscore readout promised persistence. Shipped:
+  `finish()` records EVERY ended run (`recordRun(score, win)`, wins tagged
+  `w:1`), storage keeps the full sorted list capped at 200 (was slice-to-8
+  at write), and the end screen shows BEST 8 by default with an ALL RUNS
+  toggle (scrollable, `max-h-44`) once the board outgrows eight. Old saves
+  read unchanged (missing `w` renders as a loss row). Renderer + storage
+  only: `sim.js` untouched.
 - **CLOSED (#10796, forge slot b 2026-12-24, scout round 1):** the
   "NOVA READY — FLIP" hint hovered on screen from wave 1 at charge 0/10 —
   the pulse is a running CSS animation (`animate-pulse`) on the same element

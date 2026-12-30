@@ -39,6 +39,7 @@ const PolarityGame = () => {
     const [screen, setScreen] = useState('attract')
     const [paused, setPaused] = useState(false)
     const [end, setEnd] = useState(null)
+    const [showAllRuns, setShowAllRuns] = useState(false) // #12551: end-screen ALL RUNS toggle
     const screenRef = useRef('attract')
     const pausedRef = useRef(false)
     const overAtRef = useRef(0)
@@ -138,10 +139,23 @@ const PolarityGame = () => {
             }
         }
 
+        // #12551 (gap Polarity#0): EVERY ended run goes on the board, wins and
+        // losses alike — the HUD's hiscore readout promises persistence, and a
+        // first GAME OVER showing an empty hall contradicted it. Storage keeps
+        // the full sorted list (cap 200); the end screen shows BEST 8 by
+        // default with an ALL RUNS toggle for the rest.
+        const recordRun = (score, win) => {
+            try {
+                localStorage.setItem('polarity.board', JSON.stringify(
+                    [...board(), { score, w: win ? 1 : 0, date: new Date().toISOString().slice(2, 10) }]
+                        .sort((a, b) => b.score - a.score).slice(0, 200)))
+            } catch { /* storage full or blocked — the run is simply not remembered */ }
+        }
+
         const finish = (win) => {
             const sc = gs.score
             setEnd({ win, score: sc })
-            if (win) localStorage.setItem('polarity.board', JSON.stringify([...board(), { score: sc, date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
+            recordRun(sc, win) // #12551: wins AND game-overs reach the board
             overAtRef.current = performance.now()
             setMode('over')
         }
@@ -930,10 +944,22 @@ const PolarityGame = () => {
                     <h2 className={`text-4xl font-black mb-1 ${end.win ? 'text-yellow-300' : 'text-red-400'}`}>{end.win ? 'REACTOR CRACKED' : 'GAME OVER'}</h2>
                     <p className="text-lg mb-4">{end.score} pts{end.win ? ' — both colors drained' : ''}</p>
                     <div className="bg-black/50 border border-cyan-400/40 rounded-lg p-4 w-80 max-w-full text-sm">
-                        <div className="text-cyan-300 font-bold mb-1 tracking-widest">HALL OF FAME</div>
-                        {board().map((r, i) => (
-                            <div key={i} className="flex justify-between gap-2"><span>{i + 1}.</span><span>{r.date}</span><span>{r.score}</span></div>
-                        ))}
+                        <div className="flex items-baseline justify-between gap-2 mb-1">
+                            <div className="text-cyan-300 font-bold tracking-widest">HALL OF FAME</div>
+                            {/* #12551 (gap Polarity#0): every ended run is recorded, so the
+                                hall can outgrow BEST 8 — the toggle reads the full list. */}
+                            {board().length > 8 && (
+                                <button type="button" onClick={(e) => { e.stopPropagation(); setShowAllRuns((v) => !v) }}
+                                    className="text-[10px] tracking-widest text-cyan-400/80 hover:text-cyan-200 px-1">
+                                    {showAllRuns ? 'BEST 8' : `ALL RUNS ${board().length}`}
+                                </button>
+                            )}
+                        </div>
+                        <div className="max-h-44 overflow-y-auto">
+                            {(showAllRuns ? board() : board().slice(0, 8)).map((r, i) => (
+                                <div key={i} className="flex justify-between gap-2"><span>{i + 1}.</span><span>{r.w ? 'W ' : ''}{r.date}</span><span>{r.score}</span></div>
+                            ))}
+                        </div>
                     </div>
                     <p className="mt-5 animate-pulse font-bold">TAP / PRESS ANY KEY</p>
                 </div>
