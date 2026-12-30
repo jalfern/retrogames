@@ -29,6 +29,16 @@ const TILE = 28
 const PXW = W * TILE
 const PXH = H * TILE
 
+// #12706: the pad is a TOUCH aid, and on a pointer:fine desktop it sat on the
+// game — the D-pad covered the map's lower-left cells and TOOL/FIRE hid the
+// LEVEE/DOZE prices on the tool strip. Desktop play is keyboard-first (arrows,
+// Space, T, [ ]) and the map itself takes clicks (tap-to-place), so the pad
+// adds nothing there; CometDriftHD's `&& TOUCH` gate is the same law, and the
+// harness phone driver (hasTouch → pointer:coarse) still mounts it (harness.mjs
+// openGame comment). Touch phones keep the pad byte-for-byte.
+const TOUCH = typeof window !== 'undefined' &&
+    ((window.matchMedia?.('(pointer: coarse)')?.matches === true) || 'ontouchstart' in window)
+
 const TOOLCOLS = ['#9aa0ad', '#ffd23e', '#57c95e', '#4aa3ff', '#d07a3a', '#3fae6b', '#ff5d5d', '#b3905e', '#c8b89a']
 const TOOLNAMES = ['ROAD', 'PLANT', 'RES', 'COM', 'IND', 'PARK', 'FIRE', 'LEVEE', 'DOZE']
 const TOOLTIPS = [CFG.cost.road, CFG.cost.plant, CFG.cost.res, CFG.cost.com, CFG.cost.ind, CFG.cost.park, CFG.cost.fire, CFG.cost.levee, CFG.cost.doze]
@@ -1241,7 +1251,7 @@ const SimCityMinGame = () => {
                     <WatchButton on={watching} />
                 </div>
             )}
-            <VirtualControls visible={play && !paused} />
+            <VirtualControls visible={play && !paused && TOUCH} />
         </div>
     )
 }

@@ -171,7 +171,12 @@ the budget allows.
 ## Controls & harness
 
 Cursor + tool + tap-to-place; `Space` taps the inbox; arrows pan/move the
-cursor; `'?'` pauses. VirtualControls dispatch the standard arrow/Space set.
+cursor; `'?'` pauses. VirtualControls dispatch the standard arrow/Space set —
+and mount only on touch (#12706: on a pointer:fine desktop the pad sat on the
+map corner and the tool strip, hiding the LEVEE/DOZE prices; desktop play is
+keyboard-first and the map takes clicks, so the pad is withheld there, the
+same `&& TOUCH` gate CometDriftHD uses; the harness phone driver still mounts
+it).
 DEV hooks (`window.__scTest`): `probe` (with `cellAt(x,y)` — tile, lvl,
 burn, scar, flood — `smolder`, the live watch list of seeds, and `forecast`,
 the marked cells: `[seedX, seedY, strikeX, strikeY]`, -1 for a null strike), `start`, `hash`, `setTool`,
