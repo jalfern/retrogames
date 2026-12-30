@@ -83,6 +83,14 @@ const GalagaGame = () => {
         // None is hull-white (#f4f4ff stays reserved for the life ships, #5912).
         const STAR_TIERS = ['170,180,245', '235,238,255', '255,204,120', '255,132,120']
         const tierOf = (r) => (r < 0.45 ? 0 : r < 0.70 ? 1 : r < 0.88 ? 2 : 3)
+        // Nebula filament arms (#12696 art pass): per wisp, three seeded angle pairs
+        // carrying 1px pixel dots — the sky's identity is filaments over a wash, not
+        // one flat smudge. Cool band only (violet -> indigo, never warm); render-only.
+        const WISP_FIL = [
+            [0.4, 1.5, 2.2, 3.1, 3.9, 4.6],
+            [0.9, 2.0, 1.8, 2.9, 4.2, 5.0],
+            [0.2, 1.2, 2.6, 3.6, 4.4, 5.4],
+        ]
         // Integer-snapped origins (#5515): fractional fillRect coords antialias in the
         // 224x288 backing store, and the upscale smeared every star into a notched block.
         for (let i = 0; i < 34; i++) stars.push({ x: Math.round(Math.random() * (W - 1)), y: Math.round(Math.random() * (H - 1)), sp: 0.05 + Math.random() * 0.09, size: 1, phase: Math.random() * Math.PI * 2, near: false, tier: tierOf(Math.random()) })
@@ -546,9 +554,11 @@ const GalagaGame = () => {
             const sy = shake > 0 ? (Math.random() - 0.5) * shake : 0
             if (shake > 0) shake *= 0.85; if (shake < 0.4) shake = 0
             if (bonusFlash > 0) bonusFlash--
-            // Sky: deep vertical gradient on the void, three faint nebula wisps drifting
+            // Sky: deep vertical gradient on the void, three nebula wisps drifting
             // slowly (violet/indigo — never warm, so the bee palette and the galactplay
             // pixel probes stay untouched), then the two star layers twinkling.
+            // #12696: each wisp is a bright core over a mid stop plus three 1px
+            // filament arms — at the old 0.11 peak the whole sky read as empty void.
             const tk = gs.tick
             const sky = ctx.createLinearGradient(0, 0, 0, H)
             sky.addColorStop(0, '#0d0828'); sky.addColorStop(0.6, '#070420'); sky.addColorStop(1, '#040309')
@@ -566,10 +576,23 @@ const GalagaGame = () => {
                 ctx.translate(nx, ny)
                 ctx.scale(1, 0.38)
                 const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, R)
-                grad.addColorStop(0, `rgba(${col},0.11)`); grad.addColorStop(1, `rgba(${col},0)`)
+                grad.addColorStop(0, `rgba(${col},0.26)`); grad.addColorStop(0.55, `rgba(${col},0.11)`); grad.addColorStop(1, `rgba(${col},0)`)
                 ctx.fillStyle = grad
                 ctx.fillRect(-R, -R, 2 * R, 2 * R)
                 ctx.restore()
+                // Filament arms: 1px pixel dots along seeded arcs inside the wisp,
+                // shimmering on a slow per-arm phase (tick-derived — no randomness).
+                for (let f = 0; f < 3; f++) {
+                    const a0 = WISP_FIL[i][f * 2], a1 = WISP_FIL[i][f * 2 + 1]
+                    const shimmer = 0.14 + 0.08 * Math.sin(tk * 0.03 + f * 1.7 + i * 2.3)
+                    ctx.fillStyle = `rgba(${col},${shimmer.toFixed(3)})`
+                    for (let s = 0; s <= 14; s++) {
+                        const u = s / 14
+                        const ang = a0 + (a1 - a0) * u
+                        const rr = R * (0.3 + 0.55 * u)
+                        ctx.fillRect(Math.round(nx + Math.cos(ang) * rr), Math.round(ny + Math.sin(ang) * rr * 0.38), 1, 1)
+                    }
+                }
             }
             // Hard pixel points (#5515): snapped coords, tight twinkle tiers so no star
             // ever muddies to a half-lit block. #7377: the near star's shape is its
