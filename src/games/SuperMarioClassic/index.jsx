@@ -1881,6 +1881,17 @@ const SuperMarioGame = () => {
             drawText(String(Math.max(0, timer)).padStart(3, '0'), 244, 19, C.white, 1, 'right')
         }
 
+        // The bottom band owns the bottom (#12559, the sibling's #5492 pattern
+        // this entry's registry comment already declares): the museum chip
+        // speaks the band language in-canvas — one centred line of the same 5x7
+        // glyphs — instead of a fixed DOM strip that veiled the ground band on
+        // desktop and floated off the letterbox on phone. Drawn in every state.
+        const drawBottomBand = () => {
+            ctx.fillStyle = '#000'
+            ctx.fillRect(0, VIEW_H - 10, VIEW_W, 10)
+            drawText('ORIGINAL ONE-SHOT BUILD  PRESS ? FOR MENU', VIEW_W / 2, VIEW_H - 9, C.white, 1, 'center')
+        }
+
         const centerText = (lines) => {
             let h = (lines.length - 1) * 8
             for (const ln of lines) h += (ln.sc || 1) * 7
@@ -2018,6 +2029,7 @@ const SuperMarioGame = () => {
 
             // HUD
             if (state === 'play' || state === 'descend' || state === 'levelclear' || state === 'dying') drawHUD()
+            drawBottomBand()
 
             // overlays
             if (state === 'attract') {
@@ -2168,9 +2180,6 @@ const SuperMarioGame = () => {
             <div ref={containerRef} className="relative w-full max-w-[760px] aspect-[16/15] border-2 border-neutral-800 rounded-lg overflow-hidden shadow-2xl shadow-neutral-900 bg-[#5c94fc]">
                 <canvas ref={canvasRef} className="block w-full h-full" />
                 {paused && <PauseOverlay game={GAMES.find(g => g.label === 'SUPER MARIO BROS (ORIGINAL)')} onResume={handleResume} />}
-                <div className="pointer-events-none fixed inset-x-0 bottom-2 text-center text-[10px] tracking-widest text-white/80 bg-black/40 px-2 py-1 rounded font-mono">
-                    ORIGINAL ONE-SHOT BUILD &nbsp;·&nbsp; PRESS ? FOR MENU
-                </div>
             </div>
             <VirtualControls />
         </div>
