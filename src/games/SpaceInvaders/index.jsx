@@ -683,6 +683,10 @@ const SpaceInvadersGame = () => {
             drawWorld()
 
             if (isAttractMode) {
+                // #12665 — veil lifted 0.55 → 0.35 (see attract.js): the demo
+                // fleet now reads at near-arcade luminance instead of being
+                // washed into mud on the storefront screen. Text separation is
+                // carried by the per-line prose wells below, not by the wash.
                 ctx.fillStyle = DIM
                 ctx.fillRect(viewOX, viewOY, GW * viewScale, GH * viewScale)
                 if (done(world)) {

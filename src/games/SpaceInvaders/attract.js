@@ -17,7 +17,11 @@ export const INFO_MSGS = [
 ]
 
 export const PRESS = 'PRESS ANY KEY TO START'
-export const DIM = 'rgba(0,0,0,0.55)'
+// #12665 — veil lifted 0.55 → 0.35 (the #6678 / #5589 move) so the demo
+// fleet reads at near-arcade luminance; the shared attractcheck floor is 0.3
+// ("the demo dims behind the text"), and the per-line prose wells in
+// index.jsx carry the rest of the text separation.
+export const DIM = 'rgba(0,0,0,0.35)'
 
 // #6549 — the canvas speaks one pixel language: lines carry a 5x7 font size
 // (a whole multiple of GLYPH_H) and estWidth reports the stamped width, so
