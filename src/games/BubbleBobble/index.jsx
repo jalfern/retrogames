@@ -978,9 +978,17 @@ const Bob = () => {
             // solo run the whole row is Bob's green — blue pips with no blue
             // dragon on screen read as a second seat. Two seats keep the
             // green/blue echo, which at least names both dragons in play.
+            // #12553 — the row left the cave floor: on the floor row beside the
+            // actors, a row of green blobs read as enemies or pickups, and the
+            // band's own law is "the HUD band carries every readout — nothing
+            // sits on the play floor". The row now sits in the band's left
+            // column under the 1UP score — the classic lives slot — starting
+            // clear of the cave's left wall (x 0..8) and fully inside row 0
+            // (y 12 ± 3.4 = 8.6..15.4), where no actor reaches: dragons clamp
+            // at y 24, enemies at 28, bubbles at 34.
             for (let i = 0; i < gs.lives; i++) {
                 ctx.fillStyle = gs.playersN > 1 && i > 0 ? '#4f9fef' : '#4fd24f'
-                ctx.beginPath(); ctx.arc(9 + i * 10, H - 7, 3.4, 0, Math.PI * 2); ctx.fill()
+                ctx.beginPath(); ctx.arc(13 + i * 10, 12, 3.4, 0, Math.PI * 2); ctx.fill()
             }
             if (toast > 0) { text(toastMsg, W / 2, H / 2 - 26, 10, '#e9f7ff', 6); toast-- }
 

@@ -667,12 +667,14 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
    player reads "ITEM SHOP / COINS 2 / LEVEL 1 CLEAR / SPEED …" as one
    column (scout round 3, cave-1 shop leg). Open: the toast and the card
    need their own bands, or the shop card waits the toast out.
-7. **Reserve life pips sit on the cave floor inside the play field.** The
-   pip row draws at the bottom-left ON the floor row, in the field, beside
-   the actors — at a glance a row of small green blobs standing on the cave
-   floor reads as enemies or pickups, not as lives (scout round 3, every
-   leg's bottom-left corner). Open: the pips belong under the field or in
-   the HUD band, where nothing walks.
+7. **Reserve life pips sit on the cave floor inside the play field — CLOSED
+   by #12553:** the pip row drew at the bottom-left ON the floor row, in the
+   field, beside the actors — at a glance a row of small green blobs standing
+   on the cave floor read as enemies or pickups, not as lives (scout round 3,
+   every leg's bottom-left corner). The row now lives in the HUD band's left
+   column under the 1UP score — the classic lives slot — fully inside row 0
+   where no actor reaches (dragons clamp at y 24, enemies 28, bubbles 34);
+   the #9484 seat-color law is unchanged.
 8. **The roster is five families plus the boss; the original's other
    families are absent.** Zenchan / pulppul / tongling / monsta / gouyu
    cover walkers, a floater, a jumper, the switcher and the water exception;
