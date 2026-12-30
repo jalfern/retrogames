@@ -3439,6 +3439,17 @@ const GrindCityGame = () => {
             if (hold84 && ticks84 === 0 && pdt84 === 0 && tickEvents.length === 0 && key84 === lastKey84) return
             lastKey84 = key84
 
+            // #12654 — the tier word's permission rides the landing's own wire:
+            // the sim emits `airword` on a tier landing ONLY where the board was
+            // over something (a proved gap, a performed plant, or ground that
+            // changed level under it). The pay is never gated — the points, the
+            // tape and the audio ride the `trick:` wire untouched — but the
+            // corner stack's BIG AIR!/MEGA AIR! entries read this frame's batch:
+            // a flat-to-flat ollie banks its air in silence. One pre-scan, one
+            // read: the wire and the trick ride the SAME drain, so the batch is
+            // the landing's whole voice.
+            const airWordLit = tickEvents.includes('airword')
+
             // sounds (the replay runs silent — classic)
             for (const e of tickEvents) {
                 // #7715 polish — the rim end pop (THE LONG LINE, #7703) drops the
@@ -3635,7 +3646,16 @@ const GrindCityGame = () => {
                             // transform — MANUAL! is already the chip's bare word.
                             let entryName = `${fname.toUpperCase()}!`
                             if (/^Manual\d{3}$/.test(fname)) entryName = `MANUAL ${fname.slice(6)}!`
-                            trickStack.push({ name: entryName, pop: STACK_POP })
+                            // #12654 — the TIER words stand only where the board was
+                            // over something: the sim pays every amplitude (Jon's C on
+                            // #12656 — the settled momentum economy keeps its pins),
+                            // but the shout rides the `airword` wire — a proved gap, a
+                            // performed plant, or ground that changed level under the
+                            // board. A flat-to-flat ollie banks its BIG AIR in silence;
+                            // every other name on the tail is untouched.
+                            if ((fname !== 'Big Air' && fname !== 'Mega Air') || airWordLit) {
+                                trickStack.push({ name: entryName, pop: STACK_POP })
+                            }
                         }
                     }
                 }

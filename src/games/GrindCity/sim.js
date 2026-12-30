@@ -938,6 +938,24 @@ export function bigAir(rise) {
     return { tier, pts: TRICK_PTS[tier] + Math.round(BIG_PER_M * (rise - BIG_RISE)) }
 }
 
+// #12654 — THE WORD NEEDS THE BOARD OVER SOMETHING. The pay is the terrain's
+// (slice 1's momentum economy, settled by Jon's C answer on #12656: the flat
+// pumped ollie KEEPS its points — every pinned row holds); the WORD is the
+// board's: an amplitude shouts only where the air was over something other
+// than the same flat ground. Three contexts hold it — the hole crossed as
+// today (#10960's proved gap), a wall plant (the amplitude PERFORMED, bought
+// with the climb — the same performed-context precedent), or the ground under
+// the board changing level by at least AIR_WORD_DROP in EITHER direction (a
+// drop it fell into, or a landing on a deck/band/rim above the launch — the
+// viaduct's band-top plant pops measured +1.6, the bowl pop −0.99). The
+// plaza's micro-relief rides ≤0.18–0.25 and the flat ollie lie measured
+// 0.14, so 0.25 separates noise from terrain. Flat-to-flat: the pay stands,
+// the shout dies — "amplitude over flat ground is not air over anything".
+export const AIR_WORD_DROP = 0.25
+export function airWordHolds(launchY, landY, planted, gapCrossed) {
+    return gapCrossed === true || planted === true || Math.abs(launchY - landY) >= AIR_WORD_DROP
+}
+
 // deterministic mulberry32 stored as an integer counter in state
 function rnd(s) {
     s.rng = (s.rng + 0x6d2b79f5) >>> 0
@@ -1568,12 +1586,22 @@ function land(s) {
     // touchdown — pump speed pays, rides the chain like any other trick.
     // The pay uses the same 2-decimal rise the HUD chip shows (manual-chip
     // law #3233): what the player reads is exactly what the sim commits.
+    // #12654 — the PAY is the terrain's, the WORD is the board's: the points,
+    // the lastAir stamp and the bigair/megair events are byte-identical on
+    // every landing (the settled momentum economy keeps its pins), but the
+    // shout — the toast AND the cabinet's corner-stack callout, which reads
+    // the `airword` wire this tick emits — stands only where the board was
+    // over something: the proved gap, a performed plant, or ground that
+    // changed level under the board (airWordHolds above). Flat-to-flat pays
+    // and says nothing.
     const amp = bigAir(Math.round((s.airTop - s.launchY) * 100) / 100)
     if (amp) {
+        const airWord = airWordHolds(s.launchY, s.y, at !== null && at.plant === true, gapThis)
         const paid = addTrick(s, amp.tier, amp.pts)
         s.lastAir = { tier: amp.tier, pts: paid, rise: Math.round((s.airTop - s.launchY) * 100) / 100 }
-        say(s, `${amp.tier.toUpperCase()} +${paid}`)
+        if (airWord) say(s, `${amp.tier.toUpperCase()} +${paid}`)
         ev(s, amp.tier === 'Mega Air' ? 'megair' : 'bigair')
+        if (airWord) ev(s, 'airword')
         // CHALLENGE #1 closes on a PAID air whose same landing cleared the
         // gap; CHALLENGE #3 on any MEGA — in this park the only honest 1.9 m
         // launch is the roof-deck crest (grindcheck pins the bot lines throw

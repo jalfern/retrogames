@@ -17,7 +17,7 @@
 // Run: npm run scorecheck
 // Prove-red: drop `&& gapThrown` from the gap resolution in sim.js — the
 // zero-input row reddens (the coast banks again); restore.
-import { makeGame, step, SCORE_GOAL } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, SCORE_GOAL, airWordHolds, AIR_WORD_DROP } from '../src/games/GrindCity/sim.js'
 import { readFileSync } from 'node:fs'
 
 const dt = 1 / 60
@@ -99,6 +99,107 @@ function drive(seed, ticks, padAt) {
     ok('#10960 the gap gate reads the drop-away launch mark — terrain never banks the line',
         /hold: false, launch: true \}/.test(src) && /const gapThrown = !!\(at && !at\.launch\)/.test(src),
         'launch mark + gate both present')
+}
+
+// ── 6. #12654 THE AIR WORD NEEDS THE BOARD OVER SOMETHING ───────────────────
+// Scout round 23's measured lie: a pumped ollie on flat concrete (launch 0.14,
+// land 0, rise 1.41) cashes BIG AIR and stacks seven shouts on the viaduct's
+// south band — "amplitude over flat ground is not air over anything". Jon's C
+// answer on #12656 settled the shape: the PAY stays (the settled momentum
+// economy of #3941 slice 1 keeps every pinned byte — the trick wire, the
+// lastAir stamp, the bigair/megair events, the chain and the meter) and only
+// the WORD is gated. The word — the toast AND the cabinet's corner-stack
+// callout, which reads the `airword` wire — stands on three contexts
+// (airWordHolds): the proved gap crossed as today, a wall plant (the
+// amplitude PERFORMED, bought with the climb — #10960's own precedent; this
+// is the v7/v8/v9 attract voice, measured landing 1.6 m ABOVE the launch
+// stamp, so the level test reads |Δ| in either direction), or the ground
+// under the board changing level by ≥ AIR_WORD_DROP. Flat-to-flat: the pay
+// stands, the shout dies.
+// Prove-red: make airWordHolds return true always — the lie row reddens (the
+// flat ollie shouts again); return false always — the four context rows
+// redden (the viaduct's band-top MEGA goes mute). Restore.
+{
+    ok('#12654 the word law: flat-to-flat holds nothing; a drop, a rise-onto, a plant and a gap each hold the word',
+        airWordHolds(0, 0, false, false) === false &&
+        airWordHolds(0.14, 0, false, false) === false &&   // the lie's own measured Δ
+        airWordHolds(0, 0.9, false, false) === true &&     // a drop it fell into
+        airWordHolds(0.33, 1.92, false, false) === true && // the band-top plant pop (v9's voice)
+        airWordHolds(0, 0, true, false) === true &&        // the performed plant
+        airWordHolds(0, 0, false, true) === true &&        // the proved gap
+        AIR_WORD_DROP === 0.25,
+        `AIR_WORD_DROP=${AIR_WORD_DROP}`)
+
+    // One driver for every leg: seed 5, the flat plaza corridor (-4,6)
+    // heading -x (parkHeight 0.00 to x=-18 — measured), speed 10. The lie is
+    // a REAL ollie press; the context legs are the megajump pin's own
+    // synthetic shape (the drop-away site "expressed as it would leave it").
+    const airLeg = (mode) => {
+        const s = makeGame(5, 'run'); s.phase = 'play'
+        s.x = -4; s.z = 6; s.y = 0; s.heading = Math.PI; s.vy = 0; s.speed = 10
+        const evs = []
+        let msgAtLand = null, gapDone = false
+        for (let k = 1; k <= 400; k++) {
+            if (k === 1) {
+                if (mode === 'lie') { /* the press below throws the ollie */ }
+                else if (mode === 'drop') { s.air = true; s.y = 2.0; s.vy = 6.2; s.launchY = 2.0; s.airTop = 2.0; s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0 }; s.airVXZ = 10 }
+                else if (mode === 'rise-onto') { s.x = -4; s.z = 6; s.heading = Math.PI / 2; s.air = true; s.vy = 7.3; s.launchY = s.y; s.airTop = s.y; s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0 }; s.airVXZ = s.speed }
+                else if (mode === 'plant') { s.air = true; s.vy = 6.2; s.launchY = 0; s.airTop = 0; s.airTrick = { t: 0.5, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0, plant: true, plantPts: 120 }; s.airVXZ = 10 }
+                else if (mode === 'gap') { s.x = 4; s.z = 5; s.y = 0; s.heading = Math.PI / 2; s.air = true; s.vy = 6.2; s.launchY = 0; s.airTop = 0; s.airTrick = { t: 0.5, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0 }; s.airVXZ = 10 }
+            }
+            step(s, mode === 'lie' && k === 1 ? { a: true } : {})
+            const tierTick = s.events.some(e => /^trick:(Big|Mega) Air:/.test(e))
+            if (tierTick && msgAtLand === null) msgAtLand = s.msg
+            gapDone = gapDone || s.gapDone
+            evs.push(...s.events.splice(0, s.events.length))
+            if (!s.air && k > 5 && (evs.some(e => e.startsWith('bank:')) || evs.includes('bail'))) break
+        }
+        return {
+            evs, msgAtLand, gapDone, score: s.score,
+            tier: evs.find(e => /^trick:(Big|Mega) Air:\d+$/.test(e)) || null,
+            banked: evs.some(e => e.startsWith('bank:')),
+            lastAir: s.lastAir,
+        }
+    }
+
+    const lie = airLeg('lie')
+    ok('#12654 the flat-ground ollie pays and shouts NOTHING — the settled economy keeps its byte (wire, lastAir, bigair, bank) while the airword wire and the tier toast stay dead',
+        lie.tier === 'trick:Big Air:172' && lie.lastAir !== null && lie.lastAir.tier === 'Big Air' &&
+        lie.evs.includes('bigair') && lie.banked && lie.score > 0 &&
+        !lie.evs.includes('airword') && !/^(BIG|MEGA) AIR \+/.test(lie.msgAtLand || ''),
+        `tier=${lie.tier} last=${JSON.stringify(lie.lastAir)} msg="${lie.msgAtLand}" score=${lie.score}`)
+
+    const drop = airLeg('drop')
+    ok('#12654 a drop air keeps its word — the board fell into ground it launched above (the kicker-lip/deck-edge class)',
+        drop.evs.includes('airword') && drop.tier === 'trick:Big Air:172' && /^BIG AIR \+\d+$/.test(drop.msgAtLand || ''),
+        `tier=${drop.tier} msg="${drop.msgAtLand}"`)
+
+    const onto = airLeg('rise-onto')
+    ok('#12654 a rise-onto air keeps its word — the band-top plant pop lands ABOVE the launch stamp (the v8/v9 attract voice, |Δ| 1.6 measured)',
+        onto.evs.includes('airword') && onto.tier === 'trick:Mega Air:293' && /^MEGA AIR \+\d+$/.test(onto.msgAtLand || ''),
+        `tier=${onto.tier} msg="${onto.msgAtLand}"`)
+
+    const plant = airLeg('plant')
+    ok('#12654 a performed plant keeps its word on flat ground — the amplitude was bought with the climb (#10960\'s performed-context precedent; the v7 voice)',
+        plant.evs.includes('airword') && plant.tier === 'trick:Big Air:172' && plant.evs.includes('plant:paid'),
+        `tier=${plant.tier} plantPaid=${plant.evs.includes('plant:paid')}`)
+
+    const gap = airLeg('gap')
+    ok('#12654 a proved gap keeps its word — the hole crossed as today, Δ=0 so ONLY the gap branch can carry it',
+        gap.evs.includes('airword') && gap.evs.includes('gap') && gap.gapDone && gap.tier === 'trick:Big Air:172',
+        `tier=${gap.tier} gapDone=${gap.gapDone}`)
+
+    // The wiring, read from the sources (#10960 row 5's own precedent): the
+    // sim computes the context at the pay site and rings the wire; the
+    // cabinet gates the tier entries on the frame's batch.
+    const simSrc = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cabSrc = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    ok('#12654 the wiring reads the sources — land() gates the toast and rings `airword` on the context, the cabinet gates the tier stack entries on the same frame\'s wire',
+        /const airWord = airWordHolds\(s\.launchY, s\.y, at !== null && at\.plant === true, gapThis\)/.test(simSrc) &&
+        /if \(airWord\) ev\(s, 'airword'\)/.test(simSrc) &&
+        /const airWordLit = tickEvents\.includes\('airword'\)/.test(cabSrc) &&
+        /\(fname !== 'Big Air' && fname !== 'Mega Air'\) \|\| airWordLit/.test(cabSrc),
+        'sim gate + wire + cabinet gate all present')
 }
 
 console.log(fails === 0 ? '\nscorecheck: ALL GREEN' : `\nscorecheck: ${fails} FAILURES`)
