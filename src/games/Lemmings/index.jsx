@@ -1210,6 +1210,25 @@ const LemGame = () => {
                 const crouch = L.state === 'dig' ? 1 : 0
                 ctx.fillStyle = LEM_COLORS.body
                 ctx.fillRect(px + 1, py + 3 + bob + (flat ? 1 : 0) + crouch, 5, flat ? 2 : 3 - crouch)
+                // #12679 the waddle: arms swing opposite the feet on the stride
+                // (lead arm lifts on ph1, trail arm drops on ph3, tucked on the
+                // even frames), and a faller throws both arms out. Frame count
+                // was never the gap — a walk with still arms reads as a sliding
+                // dot at play scale; the original's crowd swings its arms.
+                if (walking && !flat) {
+                    // arms hug the body columns (px / px+6, adjacent to the
+                    // px+1..px+5 torso) and swing VERTICALLY — shoulder row on
+                    // the lift, hip row on the drop — or they read as floating
+                    // pixels at play scale
+                    const F = d > 0 ? px + 6 : px, B = d > 0 ? px : px + 6
+                    const fRow = ph === 1 ? 3 : ph === 3 ? 5 : 4
+                    const bRow = ph === 1 ? 5 : ph === 3 ? 3 : 4
+                    ctx.fillRect(F, py + bob + fRow, 1, 2)
+                    ctx.fillRect(B, py + bob + bRow, 1, 2)
+                } else if (L.state === 'fall') {
+                    ctx.fillStyle = LEM_COLORS.body
+                    ctx.fillRect(px, py + 3, 1, 3); ctx.fillRect(px + 6, py + 3, 1, 3)
+                }
                 ctx.fillStyle = LEM_COLORS.pants
                 if (flat) {
                     ctx.fillRect(px, py + 6, 2, 1); ctx.fillRect(px + 5, py + 6, 2, 1)  // knees splayed on touchdown
