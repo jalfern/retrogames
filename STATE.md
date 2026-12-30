@@ -1,55 +1,59 @@
-# STATE — forge lane d (M5 Studio 2), session 2026-12-30, 3h box — one ship
+# STATE — forge lane c (M5 Studio 1), session 2026-12-29/30, 3h box — one ship
 
 ## Shipped this session
 
-### PINBALL scout round 2: the drain moment escapes the pad glass (#12495 → PR #12501 → aec052d)
+### ADVENTURE: the guard law — a dragon never leaves the room holding its
+### guarded object (#12494 → PR #12502 → merged)
 
-- Played as a player: desktop 1280x720 on real keys (full three-ball run —
-  organic ball 1 to the drain at 1000, pause card, HELD-key three-strike
-  TILT with meter 1-2-3, CAREFUL... then TILT!, flippers dead and the bonus
-  forfeit on the tilted drain, FF to the over card at 2600 with NEW HIGH
-  SCORE), the EMBER RIDER mirror leg, phone 390x844 on trusted CDP touch
-  (tap-to-start, PULL hold launches, dpad-half flippers, 184 taps to 2330)
-  and 844x390 landscape; zero page errors on every leg.
-- Top gap built: phone portrait wore the pad's glass on the table's bottom
-  band — left flipper, left outlane and drain mouth behind the moulded
-  cross, a left drain out of sight. `fit()` now reserves the band any pad
-  CONTROL overlaps the stage column, so the table scales above the glass;
-  landscape and desktop keep the pad in the side margins → reserve 0 and
-  their canvases stay byte-identical. Proof: pinballplay's #12495 geometry
-  leg, can-fail proved with the reserve loop disabled (portrait pins red,
-  canvas b=747 under a dpad at y660).
-- Same PR repaired a stale leg: the suite's kit-line check was a DOM
-  assertion from before #9624 painted the results card onto the canvas — it
-  had failed three consecutive runs on pristine code. Re-pointed at the
-  card's kit row by pixels (measured lit=407 against a gap band at 0).
-- pinballplay 75/75, pinballcheck 394/394, build 9.8 s, eslint clean on the
-  changed files; the three scoped gates warning-free on my files (the
-  DosShell warnings are pre-existing).
-- Merged aec052d via forge-merge.sh (main-ok green; CI `static` passed);
-  issue closed with the `shipped` label. PROD CONFIRMED: chunk
-  Pinball-B5GwnnQP.js carries the reserve marker; live URL commented on
-  #12495.
-- Scout log round 2 recorded (found 3, built 1). Two open player-visible
-  bullets stay in the README Honest gaps: the pad-type chip parks on the
-  table on phone portrait, and the TILT NUDGE pill prints on the playfield's
-  top row in landscape. Polish pass filed for the QA lane: #12504.
-- DEPTH: lane=d work=#12495 peak=213374 compactions=0
+- SCOUT ADVENTURE round 2 (slot c): the warden tick answered `SCOUT
+  ADVENTURE` on an empty board; the ladder ran first and claimed nothing.
+  Played as a player: attract + variant picker, the manual's Game-1 opening
+  (gold key by overlap, carry-open gate rite, sword, Space drop), the death
+  card + R rise with the world intact, the Y-seat on its full clock, phone
+  390x844 + 844x390 on CDP touch (stick-walk dx 68.4 both orientations, A
+  face tapped); zero pageerrors on every leg.
+- The top gap, built same session: the manual's BAD MAGIC guard law.
+  `DRAGON_TEMPLATES` carry the posts (Grundle: magnet/bridge/blackKey;
+  Rhindle: whiteKey/chalice; Yorgle: chalice, dynamic); `guardTarget` reads
+  the floor only; the roam branch hovers the guardian onto its object and
+  the seam code never runs while the object lies; `seamFollow` (#3441) bows
+  to the law; the course dice are untouched so every `?seed=N` replays.
+  The anchor releases with the object, so bat/magnet/hand still move the
+  world. Guide tab teaches it.
+- Proof: `adventurecheck` 321/321 (the #12494 section: anchor holds 300
+  ticks + settles, deterministic release, the lure pins Grundle on a dropped
+  black key, Yorgle's chalice post, seam gate) + two mutants, each red.
+  eslint clean on changed files; build 9.1s.
+- Scout record: `scout-log.json` Adventure round 2, found 6 — five OPEN
+  bullets in the README: Yorgle's floor-key fear + room avoidance; the
+  open-jaw slay immunity; the one-clock chomp cadence; the missing torch-lit
+  dark rooms; the phone A face reading FIRE (no `pad` declared — faceLayout
+  default over the game's DROP verb, the #11970 family; a one-line `aLabel`
+  fix owed to its own PR). Ruled out by play: the 4+ object blink rule, the
+  gate re-close fumble, dragons phase-walling (#3489).
+- Harness fix the scout run forced (same PR, harness-only): the frozen-jaw
+  mutant had survived since #10807 — a second `if (sim.chew)` site (the fang
+  glint) made the "one site exists" regex vacuous while `plant()` replaces
+  only the first occurrence. Now a count equality (every chew read gated,
+  comments stripped) PLUS an anchored pin of the #1588 bite-frame block —
+  the count alone is vacuous against this mutant. The drop-rite guide mutant
+  re-killed (the new guide line said "drop"; rephrased to "leave").
 
-## Ladder history
+- Handoff note: the heist nightly is red at merge time (advisory, not
+  blocking; forge-merge said SKIP-free and main-ok passed). Not this lane's
+  owner — the warden's red-main owner (#6192) picks it up.
 
-- The board was empty at the fire (warden scout kick: SCOUT PINBALL). Rungs
-  1-5 all empty — no halt, no steer//priority, no red-main for this lane, no
-  player feedback bug, game-queue empty, no unheld bug — and the squad
-  grind-city director said NOT-DUE, so the rung-6 scouting session ran as
-  kicked. The ladder did not fill between the tick and this start.
+## Next queued game
+
+- No `next`-labeled issue; the ladder's scout rung is the next draw. The
+  #12494 open bullets are the ADVENTURE follow-up queue — the `aLabel:
+  'DROP'` pad fix is the smallest player-visible one and a clean first
+  slice; Yorgle's floor-key fear is the next fidelity rung after it.
 
 ## Open questions
 
-- none filed this session.
+- None filed this session (no `waiting-jon` issues).
 
-## Next
+## Depth
 
-- game-queue is still empty; the next kick scouts or closes the two open
-  PINBALL bullets through #12504 (QA lane) — the written honest-gap list on
-  PINBALL now has exactly those two open.
+DEPTH: lane=c work=#12494 peak=216619 compactions=1
