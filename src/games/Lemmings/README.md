@@ -204,12 +204,20 @@ mutation.
   original's water is static; draining ponds are a Lemmings 2 mechanic.
   What the original DID have, ponds everywhere, shipped in #3859; flowing
   water is out of scope by fidelity, not an open gap.
-- **GAP (scout round 3, #12503)**: the SURVIVOR LEDGER dates are stamped in
-  UTC (`toISOString` slice), so west of Greenwich the ledger shows TOMORROW's
-  date for a run played today. Cosmetic, but a ledger is a player's record —
-  it should read in the player's day.
 
 ## Closed
+
+- #12520 (scout round 3, #12503) — **THE SURVIVOR LEDGER READ TOMORROW**. The
+  ledger stamped each run's day with `toISOString().slice(2, 10)` — UTC
+  fields — so a player west of Greenwich who finished a run after 17:00 local
+  got the NEXT UTC day on the record (and east of Greenwich, yesterday). The
+  stamp is now the player's own calendar day (`sim.js ledgerDate()`, local
+  fields, same `YY-MM-DD` display). Pinned by lemcheck: the stamp runs in
+  child processes pinned to America/New_York and Asia/Tokyo at instants where
+  the UTC day has already rolled (the child reports its UTC offset, so a host
+  that ignores TZ fails loudly), plus a format pin and a shell-source pin —
+  proved red by mutation (the UTC slice reads `26-12-30` west / `26-12-29`
+  east at the pinned instants).
 
 - #12516 (scout round 3, #12503) — **PORTRAIT PHONE: the HUD row fought
   itself**. One flex row carried the level name, the clock bar, the

@@ -23,7 +23,7 @@ import { makeFitCanvas } from '../../utils/fitCanvas'
 import { LEVELS, buildLevel } from './levels.js'
 import { LAYOUT } from './layout.js'
 import { PRESS, MESSAGES, certifyDemoFloat } from './attract.js'
-import { makeGame, step, solve, assign, nearestLemming, stateHash, setDial, dialEvery, nukeAll, SKILLS, SKILL_NAME, SKILL_KEY, CFG, W, H, DIRT, STEEL, WATER, PLANK, FIXED_DT, defaultSkill } from './sim.js'
+import { makeGame, step, solve, assign, nearestLemming, stateHash, setDial, dialEvery, nukeAll, SKILLS, SKILL_NAME, SKILL_KEY, CFG, W, H, DIRT, STEEL, WATER, PLANK, FIXED_DT, defaultSkill, ledgerDate } from './sim.js'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 
@@ -477,7 +477,7 @@ const LemGame = () => {
             watchScript = null                                  // #1637 the run ends in your hands
             watchingRef.current = false; setWatching(false)
             const won = gs.win
-            const entry = { score: gs.score, out: gs.exited, level: meta.name, date: new Date().toISOString().slice(2, 10) }
+            const entry = { score: gs.score, out: gs.exited, level: meta.name, date: ledgerDate() }   // #12520: the player's own day, not UTC
             if (won || gs.exited > 0) localStorage.setItem('lemmings.board', JSON.stringify([...board(), entry].sort((a, b) => b.score - a.score).slice(0, 8)))
             setEnd({
                 score: gs.score, out: gs.exited, need: meta.need, won,

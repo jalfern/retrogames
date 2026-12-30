@@ -26,6 +26,8 @@ import * as sim from '../src/games/Lemmings/sim.js'
 import * as padMod from '../src/utils/onePad.js'
 import { MUSIC } from '../src/utils/AudioController.js'
 import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { pathToFileURL } from 'node:url'
 
 const args = process.argv.slice(2)
 const MUT = args.includes('--mutate')
@@ -2250,6 +2252,44 @@ section('#4001: NUKE ALL — the original\u2019s red panic button')
         ok(/nukeAll\(gs\)/.test(src), '#4001: the button stopped calling sim.nukeAll — it is painted but disconnected')
         ok(/nukes: gs\.nukes/.test(src), '#4001: the nuke count left the live state — QA cannot see the button')
     }
+}
+
+section('#12520: the SURVIVOR LEDGER — the date is the player\'s own day, not UTC')
+{
+    // The ledger stamps a run's day at finish(). The old stamp sliced
+    // `toISOString()` — UTC fields — so west of Greenwich a run played today
+    // read TOMORROW on the ledger (and east of Greenwich, yesterday). Run the
+    // pure stamp in child processes pinned to both sides of Greenwich, at
+    // instants where the UTC day has already rolled, and pin the shell source
+    // to the local stamp. The child also reports its UTC offset, so a host
+    // that ignores TZ fails loudly instead of passing on the system zone.
+    const stampIn = (tz, iso) => {
+        const url = pathToFileURL('src/games/Lemmings/sim.js').href
+        const out = execFileSync(process.execPath, ['--input-type=module', '-e',
+            `import { ledgerDate } from ${JSON.stringify(url)}\nconst d = new Date(${JSON.stringify(iso)})\nconsole.log(d.getTimezoneOffset() + '|' + ledgerDate(d))`],
+            { encoding: 'utf8', env: { ...process.env, TZ: tz } }).trim()
+        const [off, stamp] = out.split('|')
+        return { off: +off, stamp }
+    }
+    // 1. west of Greenwich (UTC-5, December): 00:30Z on the 30th is 19:30 on
+    //    the 29th for the player — the ledger must read the 29th. The UTC
+    //    slice stamped the 30th: tomorrow's date for today's run.
+    const west = stampIn('America/New_York', '2026-12-30T00:30:00Z')
+    ok(west.off === 300, '#12520: the child did not honor TZ=America/New_York — this check would pass on the host zone')
+    ok(west.stamp === '26-12-29', `#12520: west of Greenwich the ledger read ${west.stamp}, not the player's day 26-12-29 (a UTC slice stamps tomorrow)`)
+    // 2. east of Greenwich (UTC+9): 16:00Z on the 29th is 01:00 on the 30th —
+    //    the mirror bug: the UTC slice stamped the 29th, yesterday for the player.
+    const east = stampIn('Asia/Tokyo', '2026-12-29T16:00:00Z')
+    ok(east.off === -540, '#12520: the child did not honor TZ=Asia/Tokyo — this check would pass on the host zone')
+    ok(east.stamp === '26-12-30', `#12520: east of Greenwich the ledger read ${east.stamp}, not the player's day 26-12-30 (a UTC slice stamps yesterday)`)
+    // 3. the display format is untouched: YY-MM-DD, zero-padded, in UTC too.
+    const utc = stampIn('UTC', '2026-01-05T03:04:05Z')
+    ok(utc.off === 0, '#12520: the child did not honor TZ=UTC')
+    ok(utc.stamp === '26-01-05', `#12520: the ledger format drifted — ${utc.stamp}, expected 26-01-05`)
+    // 4. the shell stamps through the helper and the UTC slice is gone.
+    const src = readFileSync('src/games/Lemmings/index.jsx', 'utf8')
+    ok(/date: ledgerDate\(\)/.test(src), '#12520: the ledger entry stopped stamping through ledgerDate() — the UTC day is back')
+    ok(!/toISOString\(\)\.slice\(2, 10\)/.test(src), '#12520: a toISOString slice is stamping the ledger again — UTC day, wrong for the player')
 }
 
 console.log(`\nlemcheck: ${pass}/${pass + fails.length} checks passed${fails.length ? `  — ${fails.length} FAILED` : '  — OK'}`)
