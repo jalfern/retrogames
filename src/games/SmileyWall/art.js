@@ -67,9 +67,20 @@ function neon(ctx, col, w, path) {
     ctx.strokeStyle = col
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
-    ctx.globalAlpha = 0.22
-    ctx.lineWidth = w * 3.4
+    // Phosphor bloom: three additive halo passes so overlapping beams
+    // accumulate light like a real vector monitor, then an opaque core on
+    // top so the hue stays crisp instead of blowing out to white.
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.globalAlpha = 0.05
+    ctx.lineWidth = w * 6
     ctx.stroke(path)
+    ctx.globalAlpha = 0.12
+    ctx.lineWidth = w * 2.8
+    ctx.stroke(path)
+    ctx.globalAlpha = 0.35
+    ctx.lineWidth = w * 1.7
+    ctx.stroke(path)
+    ctx.globalCompositeOperation = 'source-over'
     ctx.globalAlpha = 1
     ctx.lineWidth = w
     ctx.stroke(path)
