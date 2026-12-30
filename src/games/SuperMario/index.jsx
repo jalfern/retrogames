@@ -889,12 +889,28 @@ const SuperMarioGame = () => {
                 // bridge moves his leash with it.
                 const bowser = e.type === 'bowser'
                 const pool = bowser ? (def.lava || []).find(([a, b]) => e.c >= a && e.c <= b) : null
+                const h = bowser ? 24 : skyEnemy(e.type) ? 24 : (isBill(e.type) ? 14 : (tallEnemy(e.type) ? 24 : 16))
+                // #12577: the platform-aware spawn lift. 1-3 fields its pit-chain
+                // enemies ON the chain's columns — but the ground line under those
+                // columns is the pit, and a ground-level spawn falls through it the
+                // moment the camera wakes it: the player watches an enemy appear at
+                // the screen edge and drop into a hole it never touched. A walking
+                // ground enemy whose spawn column has no surface at the ground line
+                // stands on the chain's lowest deck instead. Ground-solid columns
+                // spawn exactly as before — the certified routes never see the lift —
+                // and the airborne types, plants, bowser and shells keep their own
+                // spawn laws. solidAt refuses SEMI/HIDDEN (#6134 discipline), so a
+                // deck the enemy physics cannot see is never a lift target.
+                let y = bowser ? (13 * TILE) - 24 : skyEnemy(e.type) ? (e.r ?? 5) * TILE : (isBill(e.type) ? (13 * TILE) - 20 : (13 * TILE) - h)
+                if (!bowser && !skyEnemy(e.type) && !isBill(e.type) && !solidAt(e.c, 13)) {
+                    for (let r = 12; r >= 3; r--) if (solidAt(e.c, r)) { y = r * TILE - h; break }
+                }
                 return {
                     type: e.type,
                     x: e.c * TILE,
-                    y: bowser ? (13 * TILE) - 24 : skyEnemy(e.type) ? (e.r ?? 5) * TILE : (isBill(e.type) ? (13 * TILE) - 20 : (13 * TILE) - (tallEnemy(e.type) ? 24 : 16)),
+                    y,
                     w: bowser ? 24 : isBill(e.type) ? 16 : 14,
-                    h: bowser ? 24 : skyEnemy(e.type) ? 24 : (isBill(e.type) ? 14 : (tallEnemy(e.type) ? 24 : 16)),
+                    h,
                     vx: bowser ? -0.4 : skyEnemy(e.type) ? 0 : (isBill(e.type) ? -1.2 : -0.6),
                     vy: 0, alive: true, shell: false, still: false, anim: 0, squash: 0, flip: false, grace: 0,
                     baseY: skyEnemy(e.type) ? (e.r ?? 5) * TILE : 0, t: 0, dropT: 132,
