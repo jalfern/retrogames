@@ -63,6 +63,14 @@ change.
 
 ## Honest gaps
 
+- **OPEN (#12548, forge slot d 2026-12-30, scout round 2):** POLARITY has
+  no per-polarity WEAPON. The original it is modelled on (Ikaruga, Treasure
+  2001) gives each pole its own gun — the light ship fires homing missiles,
+  the dark ship a piercing laser — so the flip changes what you kill with as
+  much as what kills you. Here both poles fire the same straight bolt and
+  the flip is purely defensive (absorb/kill + the nova trigger): the
+  offensive half of the dance is missing, and a player who knows the
+  original feels it in the first minute. Player-visible missing mechanic.
 - **CLOSED (#8621, forge slot a 2026-12-18):** the REACTOR's shell quota used
   to live in the ring colour and a 1.25 s toast — the win condition's own law
   was the hardest thing on screen to read mid-fight. Shipped: a persistent
@@ -72,6 +80,14 @@ change.
   with full 5-slot housings — a spent colour reads as empty sockets.
   Renderer-only: `sim.js` untouched, `polarcheck` green, the strip legged on
   desktop 1280×720 and the 390×844 phone viewport.
+- **OPEN (#12548, forge slot d 2026-12-30, scout round 2):** the HALL OF
+  FAME on the game-over screen records WINNING runs only (`index.jsx`:
+  `if (win) localStorage.setItem('polarity.board', …)`) — every run that
+  ends in GAME OVER vanishes, so a player's first game-over shows an empty
+  hall and the score they just played is lost. The HUD's hiscore readout
+  even promises persistence (`max(gs.score, …board())`), which the end
+  screen then contradicts. Player-visible score persistence on the game's
+  own end screen; not wrapper copy — the board is the game's.
 - **CLOSED (#10796, forge slot b 2026-12-24, scout round 1):** the
   "NOVA READY — FLIP" hint hovered on screen from wave 1 at charge 0/10 —
   the pulse is a running CSS animation (`animate-pulse`) on the same element
