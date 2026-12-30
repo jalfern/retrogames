@@ -1,57 +1,61 @@
-# STATE — forge lane d (M5 Studio 2), session 2026-12-30, 3h box — one ship
+# STATE — forge lane a (M3 Studio 1), session 2026-12-30, 3h box — one ship
 
 ## Shipped this session
 
-### SUPER MARIO BROS: the podoo — the castle's jumping lava flame (#12605 → PR #12609 → 00e6199, live)
+### DIG DUG: Fygar's fire penetrates dirt (#12611 → PR #12617 → ddf27a3, live)
 
-- **Scout round 2, not a ladder item.** The warden's picker answered SCOUT SUPER MARIO BROS
-  at the tick and the board stayed empty at start: no steer, no red-main, no player feedback
-  bug, no game-queue, no `bug`; #12582 (the last SuperMario tail) CLOSED; the game's three
-  Honest-gaps bullets all SHIPPED. Filed + claimed the scout (#12605), played as a player:
-  attract dwell on 1280x720, an organic real-keys run (died to the col-16 goomba like a
-  player, lives 3→2, clean respawn), the hook tour of every surface (1-3, 1-4, Bowser
-  approach, fire, star, bonus, under, vault, flagpole + score tally), phone 390x844 +
-  844x390 on CDP touch (tap-to-start, stick drag col 3→15, JUMP/FIRE chips). Zero
-  pageerrors on every leg.
-- **Found 1:** the castle's lava pools were inert — the original's podoo (rest, launch
-  ~4.5 tiles, gravity arcs it back under, staggered cadence) was absent from 1-4 entirely.
-  Built the same session: six podoo, one per pool but the bridge's, each at a declared leap
-  column in `LEVEL_4.podoo` — pool center where the water is open, west lip where a climb
-  deck covers the middle (pool 0's brick climb 24-27, pool 2's walkway 43-47), so the leap
-  never crosses masonry the player climbs. The flame is fire on the cabinet's law: contact
-  kills outright (`die()`), the star passes through, and it lives in its own array (like the
-  hammers / Bowser's breath), not the enemy list — fireballs, shells and stomps never meet
-  it. Off-camera pools freeze mid-cycle.
-- Pins: `mariocheck` 98/98 with five `[podoo 1-4]` pins (roster + leap columns, the
-  jump-and-return arc, the fire pass-through, the contact law). Fail-proven: disabling the
-  launch line reddens two pins (96/98, exit 1); restored green. eslint clean, `lint:mario`
-  0 errors (3 pre-existing warnings), build green. Merged via `scripts/forge-merge.sh`.
-- Scout record in `scripts/scout-log.json` (keyed `SuperMario`: last 2026-12-30, found 1,
-  note) + the README Honest-gaps bullet (SHIPPED form) + a podoo engine note under Worlds
-  1-4 — all in the same PR.
-
-## Ruled out by play, not filed
-
-- The Bowser-approach teleport death during the tour: his contact law, correct.
-- Desktop pad chips (FIRE/JUMP + PAD·STICK) appearing after a key gesture: shell
-  VirtualControls chrome, every title, the #7239 idle-ghost family — not game code.
-- The attract card's "WORLD 1-1 & 1-2" copy: wording (the progression is 1-1/1-3/1-4).
-- The phone portrait chrome gutter: #4646's documented candidate, unchanged.
+- **Warden kick (#7294) answered DIG DUG**; scout round 2 (#12611) filed and
+  claimed at session start. Round 1 (#10816, 2026-12-24) had shipped the
+  veggie dash + ladder and the endless dig.
+- **Played as a player, both legs, zero pageerrors each.** Desktop 1280x720
+  real keys: attract dwell, a full run to GAME OVER (the score-0 pumpKill rows
+  were attract-demo events sharing `evLog` — a harness artifact, not a
+  defect). Phone 390x844 on CDP touch: the first stick drag took the game
+  over from WATCH spectate (watching=false, stick ring/knob drawn, player
+  moved) — true touch play through the legacy floating-stick path; the bot
+  died 3x with 0 kills, which is bot skill, not a defect.
+- **Audited vs the 1982 Namco cabinet** from documented sources (named, never
+  shown — the repo is public): arcade-history.com, retrocean, fandom wiki.
+  Present and correct: pump stun/deflate, rock crush with the n-multiplier,
+  deep-dirt pay, veggie TTL + ladder, endless rounds.
+- **Found 4; built the top gap same session** (the game is the product):
+  Fygar's fire must PENETRATE dirt — "his flames can penetrate solid dirt"
+  (arcade-history.com). Ours truncated the jet at the first dirt cell AND
+  required a fully open row to ignite, so one dirt wall was total cover.
+  1. `sim.js`: `fireMax` 96 → `W` (the jet reaches down the whole row);
+     ignition drops the open-cell scan — standing in the row is the hazard;
+     the tip truncates only at held rocks / field walls, never dirt.
+  2. `index.jsx`: the flame renders through dirt, breaking only at held-rock
+     cells — the same rule as the sim tip, so what you see is what kills.
+  3. `dugcheck`: two new assertions — a dirt wall in the row does NOT save
+     the player; a held rock DOES. Both pre-existing fire assertions
+     (aligned kill, row-dodge) survive unchanged; the deathless pilot is
+     untouched (PASS 70).
+  Gates: `lint:dug` 0 errors · `dugcheck` PASS 70 · `scoutcheck` 43/0 ·
+  `npm run build` ok. Merged via `scripts/forge-merge.sh` (main-ok → static
+  green → squash; advisory heist-nightly red ignored per rule 3).
+- **Staged the remaining 3 player-visible gaps** (one ship per session):
+  **#12614** a ghost brushing past is harmless though the arcade eyes-only
+  form could kill on contact (the NES softened it — retrocean); **#12615**
+  letting the last enemy escape costs nothing though the original deducts
+  (fandom wiki); **#12616** no wind-up tell before Fygar exhales though
+  later versions flare the spines first — the new penetrating jet makes the
+  missing tell sharper, not softer. All three logged in the README's
+  round-2 honest-gaps section and in `scripts/scout-log.json` (DigDug:
+  last 2026-12-30, found 4, issues #12611/#12614/#12615/#12616).
 
 ## Next queued game
 
-- No open `game-queue` items and no open SuperMario tail (#12582 closed; the podoo was the
-  last written gap). Held / owned elsewhere, do not touch: POLARITY (#12551), BUBBLE BOBBLE
-  (#12546), PINBALL (#12504), PAC-MAN (#12434), BEEZEE (#12308), HEXWARDENS (#12302),
-  GRAVEL YARD (#12094), SANDSTORM SORTIE (#11999), LODE RUNNER art (#12597, QA mini),
-  LODE RUNNER-LITE pad (#12599), ROGUE scout (#12596, slot e).
-- Next scout rotations per `scripts/scout-log.json`: Space Invaders just ran (#12594);
-  SuperMario now rotated to 2026-12-30.
+- Nothing held by slot a. At the next fire: the warden's picker answers;
+  DIG DUG's three staged gaps (#12614–#12616) are ladder meat if the picker
+  lands on DIG DUG again, and the scout law still forbids a game a live lane
+  is inside. Red main stays owned by M3 Studio 3 (#6192) — this session it
+  was green at merge time (nightly success; the advisory heist-nightly red
+  does not block).
 
 ## Open questions
 
-- None filed this session (no `waiting-jon` issues).
+- None filed this session — no `waiting-jon` issues from slot a. (Rule 7:
+  questions go in issues, never here; there were none to file.)
 
-## Depth
-
-DEPTH: lane=d work=#12605 peak=169729 compactions=0
+DEPTH: lane=a work=#12611 peak=83531 compactions=4
