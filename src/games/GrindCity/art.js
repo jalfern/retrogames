@@ -550,6 +550,148 @@ function makeConcreteTexture() {
     return tex
 }
 
+// #12129 — THE CONCRETE TRIPTYCH. One park, three grounds, one switch:
+//   A  the painted tile above (makeConcreteTexture) — the shipped default,
+//      untouched: canvas speckle + joints multiplied by the vertex colours.
+//   B  a real CC0 plate (Poly Haven concrete_floor_02, see its README) —
+//      colour + tangent normal, the same multiply law, so the park's tints
+//      and wear trails ride it exactly as they ride A.
+//   C  procedural world-space detail in the fragment shader — no texture
+//      bytes and no tile seam, the detail is noise in world metres.
+// B and C are DEV-only: the shipped lens never pays for B's megabyte or C's
+// shader compile, and the player default stays the painted tile (the issue's
+// own law). The wear law is vertex colours, so all three keep it; the joint
+// grid is the park's own 4 m, so all three keep it.
+const CONCRETE_PLATE = `${(import.meta.env && import.meta.env.BASE_URL) || '/'}models/textures/concrete_floor_02/concrete_floor_02`
+
+function loadConcretePlate() {
+    return new Promise((resolve, reject) => {
+        const L = new THREE.TextureLoader()
+        L.load(`${CONCRETE_PLATE}_color.jpg`, (col) => {
+            col.wrapS = col.wrapT = THREE.RepeatWrapping
+            col.colorSpace = THREE.SRGBColorSpace
+            col.anisotropy = 8   // WebGLTextures clamps to the device max at upload
+            L.load(`${CONCRETE_PLATE}_normal.png`, (nrm) => {
+                nrm.wrapS = nrm.wrapT = THREE.RepeatWrapping
+                nrm.anisotropy = 8
+                resolve({ col, nrm })
+            }, undefined, reject)
+        }, undefined, reject)
+    })
+}
+
+// #12129 version C — procedural concrete: damp mottle at ~3 m, weathering at
+// ~0.6 m, aggregate speckle at 90 cells/m, hairline cracks on one noise
+// field's zero crossings, and the park's 4 m expansion joints. Every fine
+// layer fades with view distance: a 90-cell speckle under a sub-pixel
+// footprint aliases into crawling glitter (the shimmer law), so past ~7 m the
+// speckle and cracks die and the mottle carries the far read alone. The
+// detail is neutral-bright like A's canvas — it multiplies the vertex
+// colours and must not darken the park.
+function makeProceduralConcrete() {
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.02, side: THREE.DoubleSide })
+    mat.customProgramCacheKey = () => 'grindcity-concrete-c'
+    mat.onBeforeCompile = (sh) => {
+        sh.vertexShader = sh.vertexShader
+            .replace('#include <common>', '#include <common>\nvarying vec3 vWPosC;')
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPosC = (modelMatrix * vec4(position, 1.0)).xyz;')
+        sh.fragmentShader = sh.fragmentShader
+            .replace('#include <common>', `#include <common>
+varying vec3 vWPosC;
+float cHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float cNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(cHash(i), cHash(i + vec2(1.0, 0.0)), f.x), mix(cHash(i + vec2(0.0, 1.0)), cHash(i + vec2(1.0, 1.0)), f.x), f.y); }
+float cFbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * cNoise(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }
+vec3 concreteDetail(vec2 w, float dist) {
+    float fine = 1.0 - smoothstep(7.0, 22.0, dist);
+    // Base 0.50: the painted tile's canvas averages ~0.8 linear once its mottle
+    // and speckle are in; a 1.0 base measured ~1.8x brighter than A in-frame
+    // (each scale solved from measured frames, not algebra — the sky's additive
+    // specular compresses the albedo ratio toward 1).
+    // Every layer is multiplicative (the canvas draws its speckle/cracks/joints
+    // as alpha OVER the base, not as additive light), and the joint lands at
+    // ~0.22 linear at the centre line — A's measured border-joint darkness.
+    float d = 0.50;
+    float m1 = cFbm(w * 0.33), m2 = cFbm(w * 1.7 + 40.0);
+    d *= 1.0 + (m1 - 0.5) * 0.13 + (m2 - 0.5) * 0.06 * fine;
+    float cell = cHash(floor(w * 90.0));
+    d *= 1.0 + (step(0.86, cell) * 0.15 - step(cell, 0.10) * 0.09) * fine;
+    float cr = abs(cNoise(w * 2.6 + 9.7) - 0.5);
+    d *= 1.0 - (1.0 - smoothstep(0.0, 0.025, cr)) * 0.30 * fine;
+    // max, not min: a line runs where EITHER axis is at a border — min only
+    // reached 0.5 at tile corners, so the grid drew as invisible corner dots.
+    vec2 g = abs(fract(w / 4.0) - 0.5);
+    d *= 1.0 - smoothstep(0.482, 0.5, max(g.x, g.y)) * 0.78;
+    return vec3(d);
+}
+`)
+            .replace('#include <map_fragment>', `
+    diffuseColor.rgb *= concreteDetail(vWPosC.xz, length(vViewPosition));
+`)
+    }
+    return mat
+}
+
+// The switch lives on the mesh (the wearCols pattern, slice 197): the mesh's
+// own material swaps in place, so the park never rebuilds and the wear
+// composite keeps writing the same colour attribute underneath.
+function makeConcreteTriptych(mesh, matA) {
+    if (!(import.meta.env && import.meta.env.DEV)) return { set: () => 'A', version: () => 'A' }
+    let matB = null, matC = null, bPromise = null, cur = 'A'
+    const ensureB = () => bPromise || (bPromise = loadConcretePlate().then(({ col, nrm }) => {
+        matB = new THREE.MeshStandardMaterial({
+            map: col, normalMap: nrm, normalScale: new THREE.Vector2(0.6, 0.6),
+            vertexColors: true, roughness: 0.92, metalness: 0.02, side: THREE.DoubleSide,
+        })
+        // The plate is graded in engine: concrete_floor_02 shoots mid-dark and
+        // olive, and the multiply law (map × vertex colour) would drag the whole
+        // park to mud. The lift colour brings the plate's luminance back to the
+        // sun-baked neutral the painted tile carries, so the comparison is grain
+        // vs grain, not bright vs dark. The grain itself stays the plate's.
+        // The channels were solved in LINEAR space from measured frame pixels
+        // (the multiplier acts pre-lighting; grading in encoded space under-
+        // corrected the olive twice): the plate's own warmth needs a cool cast
+        // here to land on the painted tile's hue.
+        matB.color.setRGB(2.05, 2.24, 2.68)
+        // The plate is a seamless photo — no slab borders of its own — so the
+        // park's 4 m expansion joints ride it in the shader, the same law and
+        // the same strength as C's (and A's canvas joints: ~0.22 linear at the
+        // centre line). Without it B is the only version whose grid vanishes.
+        matB.customProgramCacheKey = () => 'grindcity-concrete-b'
+        matB.onBeforeCompile = (sh) => {
+            sh.vertexShader = sh.vertexShader
+                .replace('#include <common>', '#include <common>\nvarying vec3 vWPosB;')
+                .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPosB = (modelMatrix * vec4(position, 1.0)).xyz;')
+            sh.fragmentShader = sh.fragmentShader
+                .replace('#include <common>', '#include <common>\nvarying vec3 vWPosB;')
+                .replace('#include <map_fragment>', `#include <map_fragment>
+    vec2 gB = abs(fract(vWPosB.xz / 4.0) - 0.5);
+    diffuseColor.rgb *= 1.0 - smoothstep(0.482, 0.5, max(gB.x, gB.y)) * 0.78;
+`)
+        }
+        return matB
+    }).catch(() => null))   // a failed fetch keeps the painted tile (the #10512 law)
+    return {
+        set: (v) => {
+            if (v === 'B') {
+                cur = 'B'
+                ensureB().then((m) => { if (cur === 'B' && m) mesh.material = m })
+                return 'B'
+            }
+            if (v === 'C') {
+                cur = 'C'
+                if (!matC) matC = makeProceduralConcrete()
+                mesh.material = matC
+                return 'C'
+            }
+            cur = 'A'
+            mesh.material = matA
+            return 'A'
+        },
+        version: () => cur,
+    }
+}
+
 // ── #5655 slice 166 — the lived-in ground ───────────────────────────────────
 // The plaza was a flat tan plane with sparse joints: no trail under the rails,
 // no wear where the line is ridden, no paint at its feet. Three code-drawn
@@ -2056,6 +2198,9 @@ export function buildPark(scene) {
     const mat = new THREE.MeshStandardMaterial({ map: concreteTex, bumpMap: concreteTex, bumpScale: 0.5, vertexColors: true, roughness: 0.92, metalness: 0.02, side: THREE.DoubleSide })
     const mesh = new THREE.Mesh(geo, mat)
     mesh.receiveShadow = true
+    // #12129 — the triptych's switch rides on the mesh (the wearCols pattern):
+    // DEV-only, the shipped material above stays the default.
+    mesh.userData.concrete = makeConcreteTriptych(mesh, mat)
     // #3941 slice 197 — both concrete palettes ride on the mesh so the DEV
     // knob (and the A/B proof) can swap vertex colors in place.
     // #3941 slice 199 — `run` is the most-ridden twin the composite lerps

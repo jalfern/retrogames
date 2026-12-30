@@ -2460,6 +2460,11 @@ const GrindCityGame = () => {
         // stay barefoot — winks are of the run, not of the tape.
         let runRig = { pop: 0, roll: 0, save: 0, land: 0 }
         const camPos = new THREE.Vector3(6, 4, -38)
+        // #12129 — the triptych's pin: one pose, three concretes. The still's
+        // camera must be the SAME camera in all three shots, so __grindTest.pinCam
+        // freezes the lens here; the solid-body solve below still rules, so the
+        // pin reads the park's own floor law, never a float. DEV-only.
+        let camPin = null
         const camLook = new THREE.Vector3()
         // #4316 — the camera is a solid body (see camrig.js). DEV knob
         // ?camrig=0 bypasses the pass so a before/after strip runs old-vs-new
@@ -4916,6 +4921,9 @@ const GrindCityGame = () => {
                 camPos.lerp(new THREE.Vector3(ideal.pos.x, ideal.pos.y, ideal.pos.z), kE)
                 camLook.lerp(new THREE.Vector3(ideal.look.x, ideal.look.y, ideal.look.z), kE * 1.5 > 1 ? 1 : kE * 1.5)
             }
+            // #12129 — the still's pin is applied AFTER the place solve, right
+            // before camera.position.copy (see there): an earlier pin crept off
+            // while the rig's ease dragged the lens toward the chase.
             let pinch = 0
             if (CAM_SOLID) {
                 // Slice 72: during the preview the SUBJECT is the station the
@@ -4927,6 +4935,16 @@ const GrindCityGame = () => {
                 // table at the sim's own tick, the world seconds stepLife drives
                 // the meshes with, so the column it refuses is the column shown.
                 pinch = camPinch(camRig.place(camPos, skTmp, worldDt84, vst.tick))   // eased slide + rise, never under
+            }
+            // #12129 — the still's pin, LAST word on position: camRig.place above
+            // eases the lens toward the chase law over seconds, so a pin set
+            // before it creeps off (a side-by-side taken late caught the lens
+            // dragged inside a ramp's embankment — black frames). Re-set here,
+            // after the place solve and before the floor clamp: the pin beats
+            // the chase, the keep-off floor law and the park box still rule.
+            if (camPin) {
+                camPos.set(camPin.p[0], camPin.p[1], camPin.p[2])
+                camLook.set(camPin.l[0], camPin.l[1], camPin.l[2])
             }
             camera.position.copy(camPos)
             if (!orbit && sim.camShake > 0.01) {
@@ -5836,6 +5854,14 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                 // off/on to prove the metals actually reflect the sky (a pixel
                 // delta, not a vibe). Off = intensity 0, on = the shipped value.
                 skyenv: (on) => { scene.environmentIntensity = on ? SKY_ENV_INTENSITY : 0 },
+                // #12129 — the concrete triptych: A painted tile / B real plate /
+                // C procedural shader, swapped in place on the park mesh. DEV-only.
+                concrete: (v) => parkMesh.userData.concrete.set(v),
+                concreteVersion: () => parkMesh.userData.concrete.version(),
+                // #12129 — the still's pin: pinCam({ p: [x,y,z], l: [x,y,z] })
+                // freezes the lens for the side-by-side; pinCam(null) hands it
+                // back to the rig. DEV-only like everything on this hook.
+                pinCam: (p) => { camPin = p },
                 // #3941 slice 197 — surface-wear A/B: swap the park's vertex
                 // colors between the live composite (shipped default) and the
                 // clean twin (pre-197 concrete). The browser leg measures the
@@ -6504,6 +6530,10 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                     { label: 'rig', run: () => { runRig = { pop: 8, save: 1, land: 4, roll: 4 }; applyRig(sim, runRig) } },
                     { label: 'barefoot', run: () => { runRig = { pop: 0, roll: 0, save: 0, land: 0 }; applyRig(sim, runRig) } },
                     { label: 'switch', run: () => { sim.sw = !sim.sw } },
+                    // #12129 — the concrete triptych's live switch (DEV panel only).
+                    { label: 'concrete A', run: () => parkMesh.userData.concrete.set('A') },
+                    { label: 'concrete B', run: () => parkMesh.userData.concrete.set('B') },
+                    { label: 'concrete C', run: () => parkMesh.userData.concrete.set('C') },
                 ],
             })
             exposeGame({
