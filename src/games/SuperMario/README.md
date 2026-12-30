@@ -546,17 +546,25 @@ a wall), bump+collect (jump → `cell` 7→5, `powerups()` shows `oneup`, chase 
   route is deterministic at any `?seed=` (measured identical traces across three seeds).
   Remaining: 1-4's col-31 firebar kills the autopilot at col 33 (measured, fresh-entry runs
   too) — a phase/timing gate is the next lever toward whole-game certification.
-- **The autopilot's 1-3 leg is red again — the spawn lift put an enemy on the route
-  (#12582, measured 2026-12-30).** #12577's platform-aware spawn lift stands the col-66
-  goomba *on* deck [65,67,9] (it used to fall through pit [64,70] at spawn); the
-  terrain-only autopilot's `simJump`/`trapAt` cannot see the deck — its hop/burn windows
-  are |feetΔ| < 20/26px and the deck sits 64px above the ground line — so its landing
-  prediction at cols 65–67 says "solid" and Mario lands on the goomba: gameover at col
-  64, 3/7 pits witnessed. `autopilotcheck` is 13/16 (the 1-1 legs are byte-identical;
-  this supersedes the 16/16 note above, measured before the lift existed). Advisory
-  only — MANUAL_CHECK, not CI — and #12582 owns the fix (a deck-aware landing-threat
-  rule shaped like #2111's air brake). The route is still hand-crossable: the goomba
-  walks off the deck's left edge in ~0.5s and the pit takes it.
+- **The spawn lift's deck enemies are crossed — a deck-aware landing threat and a deck-lip
+  air brake (#12582, fixed 2026-12-30).** #12577's platform-aware spawn lift stands the
+  pit-chain foes *on* the decks (the col-66 goomba on [65,67,9] used to fall through pit
+  [64,70]); the terrain-only `simJump`/`trapAt` cannot see a deck 64px above the ground
+  line, so the landing prediction said "solid" and Mario landed on the foe — gameover at
+  col 64, 3/7 pits. The fix is deck-aware and route-local, with no enemy-law change
+  (fidelity beats provability): `arcVerdict` projects the deck foes onto each jump arc, the
+  lip peek parks Mario short of a threatened lip until the walker drops off the deck's left
+  edge into the pit on its own law, and an early take-off crosses from behind the lip while
+  the deck is still occupied. Pits 6/7 then died differently — a fall off the brick island
+  *onto the lip* at run speed slides into the hole before the edge rule can act — so #2111's
+  air brake gained a deck-lip verdict: `predictFall` reports the landing cell, and a fall
+  touching the lip of a deck pit (ground solid, front edge over a hole carrying a platform
+  chain at rows 7-10) scores as "lands on nothing", with the brake *held to touchdown* (a
+  per-tick verdict released the instant the slowed line looked safe and the default run
+  rebuilt speed onto the lip anyway). The rows 7-10 band is the 1-1 guard — its only overhead
+  structure over a pit is the row-5 brick run — so the certified legs stay byte-identical
+  (verified: the 978-tick 1-1 sim trace is identical to pre-fix). `autopilotcheck` is 16/16
+  again: all seven pits witnessed, zero deaths, 1-3 flagpole.
 - **The col-20 koopa still falls into pit 1 (known quirk, #12577 left it alone).** Col
   20 is the one-column gap between chain decks [17,19,9] and [21,23,8] — no surface
   under it, so the spawn lift has nothing to grab, and the koopa drops into the void

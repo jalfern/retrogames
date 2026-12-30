@@ -1227,6 +1227,9 @@ const SuperMarioGame = () => {
         let apHold = 0
         let apBack = 0   // #2111: >0 = reversing to find a take-off the trajectory sim likes
         let apBackDist = 0 // #2111: px reversed this episode; release only after real runway
+        let apWait = 0   // #12582: >0 = parked short of a threatened lip, waiting for the deck to clear
+        let apWaitX = 0  // #12582: the lip's first firing x the wait re-checks its arcs from
+        let apAirBrake = 0 // #12582: >0 = holding the air brake to touchdown on a deck-pit lip fall
         // DEV-only per-tick autopilot trace (#2111): a 40ms poll cannot see what happens
         // inside a fall, and the col-35 pit-2 death needs the brake verdicts frame by
         // frame. Rows: [tick, levelId, x, y, vx, vy, onGround, wantJump, braking,
@@ -1288,7 +1291,141 @@ const SuperMarioGame = () => {
                 }
                 return false
             }
-            if (apBack > 0) {
+            // #12582: deck-threat rule. Enemies are consulted ONLY when the terrain
+            // verdict already says "land on a platform" (land.r < 13) — the same shape
+            // as #2111's air brake: a safe verdict is never doubted, and no enemy law
+            // changes. arcVerdict replays simJump's exact math tick by tick while
+            // advancing the deck's walking foes by their own laws (enemyCollide:
+            // gravity, floor snap, wall bounce, the camera activation gate), and
+            // reports whether Mario's box intersects one anywhere along the arc —
+            // the pit-[64,70] death was a RISING side collision, so the landing
+            // frame alone is not enough. Ground landings return hit=false
+            // unconditionally: the certified 1-1 legs stay byte-identical.
+            const arcVerdict = (hold, x0) => {
+                const sx = x0 === undefined ? m.x : x0
+                const land = simJump(hold, x0)
+                if (!land || land.r >= 13) return { land, hit: false }
+                // snapshot the deck walkers: alive, not flipped/squashed, goomba or
+                // koopa — the two types that field 1-3's pit chains. Foes the camera
+                // has not woken yet stay frozen, exactly as the update() loop's gate
+                // skips them, until the arc's own camera reaches them.
+                const foes = enemies
+                    .filter(e => e.alive && !e.flip && !e.squash && (e.type === 'goomba' || e.type === 'koopa'))
+                    .map(e => ({
+                        x: e.x, y: e.y, w: e.w, h: e.h, vx: e.vx, vy: e.vy,
+                        act: e.x <= Math.max(0, sx - VIEW_W * 0.42) + VIEW_W + 16,
+                    }))
+                if (!foes.length) return { land, hit: false }
+                let x = sx, y = m.y, vx = m.vx, vy = JUMP_VEL - Math.abs(vx) * 0.18
+                if (vy >= 0) return { land, hit: false }
+                for (let t = 0; t < 140; t++) {
+                    vy = Math.min(vy + (t <= hold ? GRAVITY_HOLD : GRAVITY), MAX_FALL)
+                    vx = Math.min(vx + RUN_ACCEL, RUN_MAX)
+                    x += vx
+                    {
+                        const top = Math.floor(y / TILE), bot = Math.floor((y + m.h - 1) / TILE)
+                        const c = Math.floor((x + m.w) / TILE)
+                        for (let r = top; r <= bot; r++) if (solidAt(c, r)) { x = c * TILE - m.w; vx = 0; break }
+                    }
+                    y += vy
+                    const l = Math.floor(x / TILE), rt = Math.floor((x + m.w - 1) / TILE)
+                    let landed = false
+                    if (vy > 0) {
+                        const r = Math.floor((y + m.h) / TILE)
+                        for (let c = l; c <= rt; c++) if (solidAt(c, r)) { y = r * TILE - m.h; landed = true; break }
+                    } else {
+                        const r = Math.floor(y / TILE)
+                        for (let c = l; c <= rt; c++) if (solidAt(c, r)) { y = (r + 1) * TILE; vy = 0; break }
+                    }
+                    // foes advance by enemyCollide's laws; Mario's box is tested
+                    // against them in the same order the update() loop does
+                    // (mario moves, foes tick, overlap).
+                    const camX = Math.max(0, x - VIEW_W * 0.42)
+                    for (const e of foes) {
+                        if (!e.act) { if (e.x <= camX + VIEW_W + 16) e.act = true; else continue }
+                        e.vy = Math.min(e.vy + GRAVITY, MAX_FALL)
+                        e.y += e.vy
+                        const er = Math.floor((e.y + e.h) / TILE)
+                        const el = Math.floor(e.x / TILE), eR = Math.floor((e.x + e.w - 1) / TILE)
+                        for (let c = el; c <= eR; c++) if (solidAt(c, er)) { e.y = er * TILE - e.h; e.vy = 0; break }
+                        e.x += e.vx
+                        const mid = Math.floor((e.y + e.h / 2) / TILE)
+                        if (e.vx > 0) { const c = Math.floor((e.x + e.w) / TILE); if (solidAt(c, mid)) { e.x = c * TILE - e.w; e.vx *= -1 } }
+                        else if (e.vx < 0) { const c = Math.floor(e.x / TILE); if (solidAt(c, mid)) { e.x = (c + 1) * TILE; e.vx *= -1 } }
+                        if (overlap({ x, y, w: m.w, h: m.h }, e)) return { land, hit: true }
+                    }
+                    if (landed || y > VIEW_H + 40) return { land, hit: false }
+                }
+                return { land, hit: false }
+            }
+            // #12582: is every arc from x0 threatened — terrain trap OR a deck walker's
+            // box on the line? The lip peek and the wait's re-check share this verdict.
+            const lipThreatened = (x0) => {
+                for (const hold of [16, 4, 0]) {
+                    const v = arcVerdict(hold, x0)
+                    if (!trapAt(v.land) && !v.hit) return false
+                }
+                return true
+            }
+            // #12582: deck wait — the lip peek. A threatened landing cannot be handled AT
+            // the lip: braking from run speed coasts ~20px (FRICTION 0.86 from 3.3) and the
+            // lip leaves ~16px of runway, so any stop-and-wait there coasts Mario off into
+            // the pit (the apBack retreat shares the flaw — latent, because no certified lip
+            // ever needed it). So peek 2-3 cols AHEAD of the lip: if every arc from the
+            // lip's first firing x lands on a platform an enemy occupies, coast to a stop
+            // with runway in hand and wait — the deck walker walks off the deck into the pit
+            // on its own law (#12577's lift put it there; no enemy law changes), and the
+            // re-approach jumps the cleared deck. The engage guard keeps the coast inside
+            // the runway; a clear arc (pit 2's and 3's geometries pass beside their foes)
+            // never engages, so certified crossings keep their timing.
+            if (m.onGround && !apBack && !apWait && apHold <= 0) {
+                let pitC = 0
+                for (let k = 2; k <= 3; k++) if (!groundAt(frontCol + k)) { pitC = frontCol + k; break }
+                if (pitC && groundAt(frontCol + 1)) {
+                    const lipX = (pitC - 1) * TILE - m.w - 1   // first x the edge rule fires at
+                    const stopX = pitC * TILE - m.w - 1        // last x whose feet still scan solid
+                    const coast = Math.max(0, m.vx) * FRICTION / (1 - FRICTION) + 2
+                    if (m.x + coast <= stopX && lipThreatened(lipX)) {
+                        // #12582 v4: a deck walker aboard the chain makes every arc
+                        // FROM THE LIP hit it (a rising side collision — measured at
+                        // pit 5, all of hold 16/4/0 clip the koopa aboard deck 1). But
+                        // the walker is only a wall while it is aboard the deck's right
+                        // half; an arc started a few px BEHIND the lip rises over it and
+                        // lands on the chain. Take that EARLY take-off at speed instead
+                        // of parking: the park bleeds the very speed the chain crossing
+                        // needs (FRICTION coasts 3.3->0 in ~20px), and the parked
+                        // re-approach is the #12582 livelock. The early arc is judged by
+                        // the same enemy-aware arcVerdict, and only a PLATFORM landing
+                        // (land.r<13, clear of every foe) counts — a ground landing here
+                        // is the pit, so it never satisfies the test and the wait below
+                        // still catches a chain with no early arc. 1-1 never reaches this
+                        // branch: its lips have no platform landing with a deck walker on
+                        // it, so lipThreatened stays false there and the certified legs
+                        // are untouched.
+                        let took = false
+                        for (const hold of [16, 4, 0]) {
+                            const v = arcVerdict(hold, m.x)
+                            if (v.land && v.land.r < 13 && !trapAt(v.land) && !v.hit) { wantJump = true; jumpHold = hold; took = true; break }
+                        }
+                        if (!took) {
+                            apWait = 90; apWaitX = lipX
+                            keys.right = false; keys.left = false; keys.run = false
+                        }
+                    }
+                }
+            }
+            if (apWait > 0) {
+                apWait--
+                // keys off: FRICTION coasts Mario to a stop, then he holds position
+                keys.right = false; keys.left = false; keys.run = false
+                if (m.onGround) {
+                    // re-check the lip's arcs every tick; release the moment one is clear
+                    const rx = Math.max(m.x, apWaitX)
+                    if (!lipThreatened(rx)) apWait = 0
+                } else {
+                    apWait = 0                   // airborne — nothing to wait from
+                }
+            } else if (apBack > 0) {
                 apBack--
                 apBackDist += Math.max(0, -m.vx)
                 // #2111: reverse until there is real runway BEHIND (>=24px moved back), then
@@ -1300,17 +1437,31 @@ const SuperMarioGame = () => {
                 else { keys.right = false; keys.left = false; keys.run = false }
                 if (apBackDist >= 24 && Math.abs(m.vx) <= 0.2) { apBack = 0; apBackDist = 0 }
             } else if (m.onGround && !groundAt(frontCol + 1)) {
-                if (!trapAt(simJump(16))) wantJump = true
-                else if (!trapAt(simJump(4))) { wantJump = true; jumpHold = 4 }
-                else if (!trapAt(simJump(0))) { wantJump = true; jumpHold = 0 }
-                else { apBack = 90; apBackDist = 0 }
+                // #12582: a platform landing counts as safe only when no deck walker's
+                // box intersects the arc (arcVerdict). Pit [64,70]'s three arcs all land
+                // on deck [65,67,9], where #12577's lift parks the col-66 goomba. The
+                // lip peek above parks Mario short of the lip while the foe is aboard —
+                // it walks off the deck into the pit on its own law — so this else is the
+                // defensive fallback (threat appeared after the peek window closed); no
+                // enemy law changes (fidelity beats provability).
+                const v16 = arcVerdict(16)
+                if (!trapAt(v16.land) && !v16.hit) wantJump = true
+                else {
+                    const v4 = arcVerdict(4)
+                    if (!trapAt(v4.land) && !v4.hit) { wantJump = true; jumpHold = 4 }
+                    else {
+                        const v0 = arcVerdict(0)
+                        if (!trapAt(v0.land) && !v0.hit) { wantJump = true; jumpHold = 0 }
+                        else { apBack = 90; apBackDist = 0 }
+                    }
+                }
             }
             // pipes / walls directly ahead
-            if (!apBack && (solidAt(frontCol + 1, feetRow - 1) || solidAt(frontCol + 1, feetRow - 2))) wantJump = true
+            if (!apBack && !apWait && (solidAt(frontCol + 1, feetRow - 1) || solidAt(frontCol + 1, feetRow - 2))) wantJump = true
             // Early take-off (#2111): pit ahead under floating steps, jumping from HERE
             // survives, but from the lip it would not — commit before the lip, where the
             // arc can rise past the steps' underside instead of into it.
-            if (m.onGround && apHold <= 0 && !wantJump && !apBack) {
+            if (m.onGround && apHold <= 0 && !wantJump && !apBack && !apWait) {
                 let gapAhead = 0, gapCol = 0
                 for (let k = 1; k <= 3; k++) if (!groundAt(frontCol + k)) { gapAhead = k; gapCol = frontCol + k; break }
                 if (gapAhead) {
@@ -1402,6 +1553,10 @@ const SuperMarioGame = () => {
             // braked line lands on something. When the prediction is already safe the
             // whole block is a no-op, which is what keeps the certified 1-1 line
             // byte-identical — every 1-1 pit lands solid today.
+            // predictFall mirrors collideY's scan exactly (same row selection, same
+            // span, same gravity) and now reports WHERE the line touches down — the
+            // { c, r } cell or null for the void — so the caller can judge the landing,
+            // not merely its existence (#12582).
             const predictFall = (brake) => {
                 let x = m.x, y = m.y, vx = m.vx, vy = m.vy
                 for (let t = 0; t < 120; t++) {
@@ -1412,20 +1567,50 @@ const SuperMarioGame = () => {
                     const r = Math.floor((y + m.h) / TILE)
                     const c0 = Math.floor(x / TILE)
                     const c1 = Math.floor((x + m.w - 1) / TILE)
-                    for (let c = c0; c <= c1; c++) if (solidAt(c, r)) return true
-                    if (y > VIEW_H + 40) return false      // same kill plane as the sim
+                    for (let c = c0; c <= c1; c++) if (solidAt(c, r)) return { c, r }
+                    if (y > VIEW_H + 40) return null       // same kill plane as the sim
                 }
-                return false
+                return null
             }
+            // #12582: is the landing the LIP of a deck pit — ground-level solid whose front
+            // edge is over a hole carrying a platform chain (rows 7-10)? A lip touch-down at
+            // run speed is a slide-in death, not a landing: measured at pit 6, a fall off
+            // island [110,116] touches the lip at col 121 with frontCol 122, and the apBack
+            // retreat cannot reverse 3.3px/tick in the ~11px of lip left, so he slides into
+            // the pit. Deck-aware guard: only a hole with a platform chain counts, so a plain
+            // 1-1 gap — whose only overhead structure is the row-5 brick run over pit [86,88],
+            // outside the scanned band — never matches and the certified 1-1 legs stay
+            // byte-identical.
+            const isDeckLip = (land) => {
+                if (!land || land.r < 13) return false     // void, or touched a deck: not a lip
+                if (groundAt(land.c + 1)) return false     // solid ahead: a real landing
+                for (let k = 1; k <= 12; k++) {            // front over a hole — deck pit?
+                    const cc = land.c + k
+                    if (groundAt(cc)) break                // past the hole
+                    for (let r = 7; r <= 10; r++) if (solidAt(cc, r)) return true
+                }
+                return false                               // a plain gap: not the deck pattern
+            }
+            // A fall is FATAL when it is not a landing at all: the void, or a deck-pit lip.
+            const fatalLanding = (land) => !land || isDeckLip(land)
             let pfNoBrake = 1, pfBrake = 1
             if (!m.onGround && m.vy > 0 && !backing) {
-                pfNoBrake = predictFall(false) ? 1 : 0
-                pfBrake = pfNoBrake ? 1 : (predictFall(true) ? 1 : 0)
+                const landNB = predictFall(false)
+                pfNoBrake = fatalLanding(landNB) ? 0 : 1
+                pfBrake = pfNoBrake ? 1 : (fatalLanding(predictFall(true)) ? 0 : 1)
+                // #12582: HOLD a deck-lip brake to touchdown. Re-deciding per tick releases it
+                // the moment the slowed line looks safe (a lower vx lands a col earlier), and
+                // the default run then rebuilds speed before touchdown — measured at pit 6 the
+                // brake ran six ticks, released at vx 2.46, and Mario re-accelerated to 3.30
+                // onto the lip anyway. The hold is scoped to the deck-lip case, so the #2111
+                // air brake (void falls) keeps its per-tick verdict.
+                if (pfNoBrake === 0 && pfBrake === 1 && isDeckLip(landNB)) apAirBrake = 1
             }
             const braking = pfNoBrake === 0 && pfBrake === 1
-            if (braking) {
+            if (braking || apAirBrake > 0) {
                 keys.right = false; keys.left = true
             }
+            if (m.onGround) apAirBrake = 0                 // touched down: the ground lip logic owns it now
 
             if (m.power !== 'fire') {
                 // seek power-ups: bump the ? block DIRECTLY OVERHEAD. Not the one a tile
@@ -1481,13 +1666,19 @@ const SuperMarioGame = () => {
                 }
             }
 
-            if (wantJump && m.onGround && apHold <= 0 && !apBack) { m.jumpPressed = true; keys.jump = true; apHold = jumpHold }
+            if (wantJump && m.onGround && apHold <= 0 && !apBack && !apWait) { m.jumpPressed = true; keys.jump = true; apHold = jumpHold }
             else if (apHold > 0) { keys.jump = true; apHold-- }
             else keys.jump = false
 
             if (import.meta.env.DEV && apTrace.length < 30000) {
+                // #12582: columns 12-18 (appended, indices 0-11 frozen for the #2111
+                // readers) carry the lip state machine — wait/back countdowns, the jump
+                // hold, the key flags and the front column — so a probe can see WHY a
+                // verdict fired tick by tick, not just the Mario/enemy geometry.
                 apTrace.push([tick, level.id, +m.x.toFixed(1), +m.y.toFixed(1), +m.vx.toFixed(2), +m.vy.toFixed(2),
-                    m.onGround ? 1 : 0, wantJump ? 1 : 0, braking ? 1 : 0, keys.jump ? 1 : 0, pfNoBrake, pfBrake])
+                    m.onGround ? 1 : 0, wantJump ? 1 : 0, braking ? 1 : 0, keys.jump ? 1 : 0, pfNoBrake, pfBrake,
+                    apWait, apBack, apHold, jumpHold,
+                    keys.right ? 1 : 0, keys.left ? 1 : 0, frontCol])
             }
         }
 
@@ -3964,6 +4155,9 @@ const SuperMarioGame = () => {
                 // #2139: the live key-holds, so the nightly flagpole-release gate can
                 // prove handback is CLEAN — a held run button must never leak into 1-3.
                 held: () => ({ left: keys.left, right: keys.right, run: keys.run, down: keys.down, jump: keys.jump }),
+                // #12582: the autopilot's pit-lip state machine (deck wait / retreat /
+                // jump hold), so a probe can see WHY a verdict fired, not just what.
+                apState: () => ({ wait: apWait, back: apBack, hold: apHold, waitX: apWaitX }),
                 evolve: () => startEvolve(),
                 evoTrain: (g) => evoTrain(g || 5),
                 evoBest: () => bestEverWeights ? Array.from(bestEverWeights) : null,
