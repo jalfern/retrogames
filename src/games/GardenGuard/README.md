@@ -4,6 +4,26 @@ An original lane-defense game in the lineage of a certain 2009 lawn classic
 (PC, PopCap) — but its own IP: an autumn orchard raided by goblin **GRUNCH**,
 currency is **acorns**, defenders are critters, every sprite is drawn in code.
 
+## Look (Rule 1 look page, #12488)
+
+- **What the player should remember seeing:** a low autumn sun raking cut-sod
+  checkerboard at dusk — warm on the sun corner, cool shadow on the far corner —
+  with every defender throwing a long shadow toward the cottage.
+- **Technique:** vector shapes at screen resolution, all generated in code; no
+  pixel grid.
+- **Palette and light:** warm dusk (`#ffd9a0` → `#ef8f52` sky, low sun upper
+  right) over orchard greens (`#5b8a2e` / `#77a844`). One light source; every
+  surface rakes with it, including the card portraits.
+- **The one thing that gets real care:** the dusk light story — sky gradient,
+  sun-corner pool, treeline shoulders and the defenders' long shadows all agree
+  on one sun. #12488 raised the wash alphas, the pool, the shoulders and the
+  shadows to where the hour registers at play scale; below threshold they read
+  as noon.
+- **Must not look like:** GALAGA (neon night over a void) and BOULDER DASH
+  (flat daylight brick). Differs: a warm dusk hour over living sod.
+- **Ours:** the autumn orchard, acorn currency, GRUNCH and the critter
+  defenders are this game's own; the named 2009 classic is the feel bar only.
+
 ## Files
 - `sim.js` — the pure, deterministic simulation (no DOM): grid, acorn economy,
   card cooldowns, defenders/enemies/projectiles, scarecrow-mowers, the wave
