@@ -707,20 +707,29 @@ export function paintSky(ctx, W, H, groundY, t) {
     // Dusk gradient: deep navy at the top, indigo mid, warm ember at the
     // horizon line — the gradient has to READ across the void, not just darken
     // toward the ground.
+    // The ember ramp has to land ABOVE the far crest (topBase - 1.25 * 34 ≈
+    // groundY - 55): every warm stop at or below groundY - 30 was painted and
+    // then filled over by the ridge columns, so the dusk read as the shelf's
+    // generic navy-and-stars night sky — the one look the look page forbids
+    // (#12574). Stops ride the horizon line the ridges actually expose.
     const grd = ctx.createLinearGradient(0, 0, 0, groundY)
     grd.addColorStop(0, '#11113e')
     grd.addColorStop(0.34, '#2a2768')
-    grd.addColorStop(0.58, '#42306e')
-    grd.addColorStop(0.8, '#63406e')
-    grd.addColorStop(1, '#8a4e54')
+    grd.addColorStop(0.55, '#42306e')
+    grd.addColorStop(0.68, '#63406e')
+    grd.addColorStop(0.82, '#8a4e54')
+    grd.addColorStop(1, '#a25a4e')
     ctx.fillStyle = grd
     ctx.fillRect(0, 0, W, groundY)
-    // a soft warm glow hugging the horizon line, behind the ridges
-    const glow = ctx.createLinearGradient(0, groundY - 30, 0, groundY)
+    // a soft warm glow hugging the horizon line, behind the ridges: tall
+    // enough that its top sits over the far crest, so the haze reads in the
+    // sky gap the silhouettes leave, not only under them
+    const glow = ctx.createLinearGradient(0, groundY - 44, 0, groundY)
     glow.addColorStop(0, 'rgba(252,170,80,0)')
+    glow.addColorStop(0.5, 'rgba(252,174,84,0.22)')
     glow.addColorStop(1, 'rgba(252,178,88,0.45)')
     ctx.fillStyle = glow
-    ctx.fillRect(0, groundY - 30, W, 30)
+    ctx.fillRect(0, groundY - 44, W, 44)
     // stars: the three depth tiers, fixed positions; twinkle steps
     // brightness between the tier's two tones by phase + time — never size,
     // never hide-and-show. The deep tier keeps the void from reading empty
@@ -788,9 +797,13 @@ export function paintSky(ctx, W, H, groundY, t) {
     // Hue sits at blue-violet (~258°), not mauve (~282°): P1's mount magenta
     // (~276°) flew into the old band and vanished against it (#8388). Value
     // and warm rim unchanged — aerial perspective still holds.
-    far('#615089', '#71609a', 'rgba(252,178,88,0.30)', 31337, groundY - 12, 1.25)
-    ridge('#241c50', '#2e2560', '#1b1440', 'rgba(252,178,88,0.40)', 7919, groundY - 10, 1)
-    ridge('#2e2258', '#392b6a', '#251b48', 'rgba(252,178,88,0.26)', 104729, groundY - 6, 0.62)
+    // Rims carry the horizon light now that the ember ramp reads above the
+    // crests (#12574): a 1 px catch-line at 0.4 alpha vanished against the
+    // violet, so the near ranges take a stronger catch and the far one keeps
+    // its haze-softened 0.4.
+    far('#615089', '#71609a', 'rgba(252,178,88,0.40)', 31337, groundY - 12, 1.25)
+    ridge('#241c50', '#2e2560', '#1b1440', 'rgba(252,178,88,0.52)', 7919, groundY - 10, 1)
+    ridge('#2e2258', '#392b6a', '#251b48', 'rgba(252,178,88,0.34)', 104729, groundY - 6, 0.62)
 }
 
 export function paintLava(ctx, x0, x1, top, H, t) {
