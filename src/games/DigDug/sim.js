@@ -16,9 +16,10 @@
 //   - when only ONE enemy is left alive it flees: pumped state resets, the
 //     harpoon pops off, and it heads for the nearest top corner to exit and
 //     re-enter.
-//   - death: touched by a solid enemy, caught in Fygar fire (the jet runs down
-//     the row and PENETRATES dirt — the original's documented rule; only
-//     leaving the row or a held rock in the row stops it), or crushed by a rock.
+//   - death: touched by an enemy — the 1982 cabinet kills on contact even in
+//     eyes-only form (#12614) — caught in Fygar fire (the jet runs down the
+//     row and PENETRATES dirt — the original's documented rule; only leaving
+//     the row or a held rock in the row stops it), or crushed by a rock.
 
 import {
     CELL, COLS, ROWS, W, H, HUD_ROW, AIR_TOP, AIR_BOT, DIRT_TOP, DIRT_BOT,
@@ -357,8 +358,10 @@ function updateEnemies(gs) {
         }
         e.ghost = isDirt(gs, rowOf(e.y), colOf(e.x))
 
-        // touching a solid, uninflated, unhooked enemy kills the player
-        if (!e.ghost && !e.attached && e.state === 'walk' && Math.abs(e.x - p.x) < CFG.killR && Math.abs(e.y - p.y) < CFG.killR + 2) {
+        // touching an enemy kills the player — the 1982 cabinet kills on
+        // contact even eyes-only (#12614; the NES port softened this, the
+        // arcade did not). A hooked enemy is being pumped, not attacking.
+        if (!e.attached && Math.abs(e.x - p.x) < CFG.killR && Math.abs(e.y - p.y) < CFG.killR + 2) {
             killPlayer(gs, 'touch')
             return
         }

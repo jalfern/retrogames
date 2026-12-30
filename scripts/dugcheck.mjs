@@ -3,7 +3,8 @@
 //              support cell and veggie spot is reachable by digging
 //   rules    : pump chain pops at stage 4 with depth-scaled pay (fygar deep =
 //              1200), inflation shoves and deflates, ghosts cannot be hooked,
-//              rock support -> fall -> crush pays 300*(layer+1)*n, veggies only
+//              ghosts kill on contact even eyes-only (#12614), rock support
+//              -> fall -> crush pays 300*(layer+1)*n, veggies only
 //              after TWO rocks, Fygar fire penetrates dirt down the row (a
 //              held rock is the only cover), kills on-row and misses after a
 //              row dodge, the last survivor re-inflates and flees upward
@@ -172,6 +173,43 @@ function rig(p, o, row, pcol, ocol) {
     let hooked = false
     for (let i = 0; i < 40; i++) { step(gs, { fire: i % 6 === 0 }); if (gs.harpoon && gs.harpoon.attached) hooked = true; gs.events.length = 0 }
     ok(!hooked, 'a buried ghost cannot be hooked')
+}
+{
+    // #12614: the 1982 cabinet kills on contact even eyes-only — the NES port
+    // softened this, the arcade did not. The ghost stays buried down its whole
+    // approach (dirt restored under the path) so the flag never flips.
+    const gs = makeGame(0)
+    const e = gs.enemies[0]
+    rig(gs, e, 9, 5, 7)
+    gs.dirt[9][6] = true; gs.dirt[9][7] = true
+    e.ghost = true
+    gs.enemies = [e]
+    let deaths = 0, how = ''
+    for (let i = 0; i < 120 && deaths === 0; i++) {
+        step(gs, {})
+        for (const ev of gs.events) if (ev.type === 'death') { deaths++; how = ev.how }
+        gs.events.length = 0
+    }
+    ok(deaths === 1 && how === 'touch' && gs.lives === 2,
+        'a buried ghost kills on contact (the 1982 rule)', `deaths=${deaths} how=${how} lives=${gs.lives}`)
+}
+{
+    // the rule is contact, not proximity: the same ghost far down the row is
+    // harmless while it walks toward you
+    const gs = makeGame(0)
+    const e = gs.enemies[0]
+    rig(gs, e, 9, 5, 7)
+    gs.enemies = [e]
+    e.x = cx(19)
+    gs.dirt[9][19] = true; e.ghost = true
+    let deaths = 0
+    for (let i = 0; i < 30; i++) {
+        step(gs, {})
+        for (const ev of gs.events) if (ev.type === 'death') deaths++
+        gs.events.length = 0
+    }
+    ok(deaths === 0 && gs.lives === 3 && !gs.end,
+        'a ghost far away does not kill — the rule is contact', `deaths=${deaths} lives=${gs.lives}`)
 }
 {
     const gs = makeGame(0)

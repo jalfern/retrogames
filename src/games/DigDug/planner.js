@@ -17,10 +17,11 @@
 // cloning the world and rolling it forward ROLLOUT ticks under the real
 // step() with that move held (plus the pilot's own firing policy). Anything
 // that can kill the player — a hunter rounding the tunnel corner, Fygar fire
-// down the row, a rock on the column — shows up in the rollout because it is
-// the game, not a model of it. The hand-drawn threat rings of v1 lost to the
-// real box on six of nine spawn rotations: the flood-scored dodger walked the
-// pilot into the other hunter's path because it only saw dirt.
+// down the row, a rock on the column, an eyes-only ghost (#12614) — shows up
+// in the rollout because it is the game, not a model of it. The hand-drawn
+// threat rings of v1 lost to the real box on six of nine spawn rotations: the
+// flood-scored dodger walked the pilot into the other hunter's path because
+// it only saw dirt.
 
 import { makeGame, step } from './sim.js'
 import { CELL, COLS, AIR_TOP, DIRT_BOT, layerOf } from './levels.js'
@@ -83,6 +84,10 @@ export function decide(gs) {
     const pr = rowOf(p.y), pc = colOf(p.x)
     const live = gs.enemies.filter((e) => e.state !== 'gone')
     const solid = live.filter((e) => !e.ghost)
+    // everything that kills on touch (#12614): ghosts included — the 1982
+    // cabinet kills eyes-only contact too, so the rollouts and dodges must
+    // treat a buried ghost like a hunter (only a hooked enemy is safe)
+    const lethal = live.filter((e) => !e.attached)
 
     // The pilot's firing policy, re-applied inside a rollout: pump the hooked
     // enemy on the real tick cadence, otherwise shoot the nearest aligned foe.
@@ -127,7 +132,7 @@ export function decide(gs) {
         if (att) s += 20 + att.stage * 25
         let nd = Infinity
         for (const e of c.enemies) {
-            if (e.state === 'gone' || e.ghost || (att && e.id === att.id)) continue
+            if (e.state === 'gone' || (att && e.id === att.id)) continue
             nd = Math.min(nd, Math.hypot(e.x - p.x, e.y - p.y))
         }
         s -= Math.max(0, 60 - nd) * 2
@@ -157,7 +162,7 @@ export function decide(gs) {
         const dr = inp.down ? 1 : inp.up ? -1 : 0
         const dc = inp.right ? 1 : inp.left ? -1 : 0
         if (!dr && !dc) return
-        const threatened = solid.some((e) => Math.hypot(e.x - p.x, e.y - p.y) < 72) ||
+        const threatened = lethal.some((e) => Math.hypot(e.x - p.x, e.y - p.y) < 72) ||
             solid.some((e) => e.kind === 'fygar' && !e.ghost && rowOf(e.y) === pr && Math.abs(e.x - p.x) < 120)
         if (threatened && rollout([dr, dc]).died) {
             inp.left = false; inp.right = false; inp.up = false; inp.down = false
@@ -174,7 +179,7 @@ export function decide(gs) {
     if (h && h.state === 'hold') {
         const e = gs.enemies.find((x) => x.id === h.attached)
         if (e) {
-            const other = solid.find((o) => o.id !== e.id && o.stage === 0 && Math.hypot(o.x - p.x, o.y - p.y) < 52)
+            const other = lethal.find((o) => o.id !== e.id && o.stage === 0 && Math.hypot(o.x - p.x, o.y - p.y) < 52)
             if (other) press(bestMove())
             if (gs.tick % 4 === 0) inp.fire = true
             return inp
@@ -219,7 +224,7 @@ export function decide(gs) {
         return inp
     }
 
-    // 4) approach nearest live enemy without ever stepping onto a solid one
+    // 4) approach nearest live enemy without ever stepping onto a lethal one
     if (!live.length) return inp
     let nearest = live[0], best = Infinity
     for (const e of live) {
@@ -228,7 +233,7 @@ export function decide(gs) {
     }
     const stepTo = bestStep(gs, pr, pc, [[rowOf(nearest.y), colOf(nearest.x)]])
     if (!stepTo) return inp
-    const occupied = solid.some((e) => rowOf(e.y) === stepTo.r && colOf(e.x) === stepTo.c)
+    const occupied = lethal.some((e) => rowOf(e.y) === stepTo.r && colOf(e.x) === stepTo.c)
     if (occupied) {
         if (stepTo.r !== pr) {
             if (pc > 0 && openCell(gs, pr, pc - 1)) inp.left = true
