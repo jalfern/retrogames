@@ -948,6 +948,28 @@ const PacmanGame = () => {
             glow.addColorStop(1, 'rgba(33,33,255,0.10)')
             ctx.fillStyle = glow
             ctx.fillRect(0, glowTop, w, h * 0.54 - 30 - glowTop)
+            // #12627 item 1: the fixed sky rides EVERY panel — one night across
+            // the whole cycle. The night panel's crescent + star crosses read
+            // intentional, but the hop, reversal and story panels sat under bare
+            // voids / type-on-field, so one panel was decorated and the rest
+            // read unfinished (#12434's scout #4). Hoisted out of the f.night
+            // branch, drawn after the horizon glow (stars stay crisp) and before
+            // every branch, so the story's type lands on the same night as the
+            // runs. Draw-only: intermissionFrame and its pins are untouched —
+            // the frame data carries no sky; the draw owns it.
+            ctx.fillStyle = '#cdd6ff'
+            for (const [sx, sy] of [[0.12, 0.10], [0.30, 0.17], [0.52, 0.08], [0.70, 0.15], [0.90, 0.10]]) {
+                ctx.fillRect(sx * w - 1, sy * h - 3, 2, 6)
+                ctx.fillRect(sx * w - 3, sy * h - 1, 6, 2)
+            }
+            ctx.fillStyle = '#e8ecff' // crescent: a lit disc, the sky bites out of it
+            ctx.beginPath()
+            ctx.arc(w * 0.82, h * 0.15, 13, 0, Math.PI * 2)
+            ctx.fill()
+            ctx.fillStyle = '#04061c'
+            ctx.beginPath()
+            ctx.arc(w * 0.82 + 6, h * 0.15 - 4, 11, 0, Math.PI * 2)
+            ctx.fill()
             if (f.story) { // #12434 gap 1 (scout-named top gap): the text story
                 // screen — the era's cabinets led with type between levels, and
                 // the palette already carries it. Four lines in the run's own
@@ -973,21 +995,6 @@ const PacmanGame = () => {
                 }
                 ctx.globalAlpha = 1
                 return
-            }
-            if (f.night) { // #12429 panel 1: a night run — fixed sky, no dice
-                ctx.fillStyle = '#cdd6ff'
-                for (const [sx, sy] of [[0.12, 0.10], [0.30, 0.17], [0.52, 0.08], [0.70, 0.15], [0.90, 0.10]]) {
-                    ctx.fillRect(sx * w - 1, sy * h - 3, 2, 6)
-                    ctx.fillRect(sx * w - 3, sy * h - 1, 6, 2)
-                }
-                ctx.fillStyle = '#e8ecff' // crescent: a lit disc, the sky bites out of it
-                ctx.beginPath()
-                ctx.arc(w * 0.82, h * 0.15, 13, 0, Math.PI * 2)
-                ctx.fill()
-                ctx.fillStyle = '#04061c'
-                ctx.beginPath()
-                ctx.arc(w * 0.82 + 6, h * 0.15 - 4, 11, 0, Math.PI * 2)
-                ctx.fill()
             }
             const roadY = h * 0.54
             ctx.fillStyle = '#101a33'
