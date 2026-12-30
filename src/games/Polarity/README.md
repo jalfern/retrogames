@@ -34,6 +34,14 @@ the win condition.
 - `sim.js` — the whole game as pure `step(state, input)`; every hostile thing
   is `'L'` (light) or `'D'` (dark); zero `Math.random()` in the sim, so the
   harness audits it in plain Node (`npm run polarcheck`).
+- **The two guns (#12548, scout round 2):** a player shot carries a `kind` —
+  `homing` (LIGHT: an arc capped per tick by `CFG.homingTurn` toward the
+  nearest hostile this shot may kill within `CFG.homingRange`; straight past
+  that) or `pierce` (DARK: a lance that passes through what it kills, once
+  per enemy via per-shot `hitIds`, leaving only at the screen edge). No
+  `kind` = the straight bolt every original pin assumes. `volleyOK` is
+  wall-aware: an enemy volley yields to a scripted opposite-colour wall
+  landing inside the flip gap — the wall's tick is script, the enemy waits.
 - `paths.js`, `waves.js`, `planner.js` — wave scripts, flight paths and the
   autopilot; the attract mode replays the proven run through the real `step()`.
 - `hulls.js` — the dart silhouettes (#8613): one geometry source of truth the
@@ -63,14 +71,29 @@ change.
 
 ## Honest gaps
 
-- **OPEN (#12548, forge slot d 2026-12-30, scout round 2):** POLARITY has
+- **CLOSED (#12548, forge slot d 2026-12-30, scout round 2):** POLARITY had
   no per-polarity WEAPON. The original it is modelled on (Ikaruga, Treasure
   2001) gives each pole its own gun — the light ship fires homing missiles,
   the dark ship a piercing laser — so the flip changes what you kill with as
-  much as what kills you. Here both poles fire the same straight bolt and
-  the flip is purely defensive (absorb/kill + the nova trigger): the
-  offensive half of the dance is missing, and a player who knows the
-  original feels it in the first minute. Player-visible missing mechanic.
+  much as what kills you; here both poles fired the same straight bolt and
+  the flip was purely defensive. Shipped: the pole picks the gun — LIGHT
+  shots home (a capped arc per tick toward the nearest hostile this shot may
+  kill, `CFG.homingTurn`/`homingRange`; past its range it flies straight),
+  DARK shots pierce (a lance that passes through what it kills, once per
+  enemy via per-shot `hitIds`, and only leaves at the screen edge). A shot
+  with no `kind` is still the old straight bolt, so every pre-#12548 pin
+  keeps meaning what it meant. Renderer paints the difference: missiles are
+  orbs with a trail along their travel axis, lances are columns of light
+  with a hot head. Two contract repairs rode with it, both found by the
+  suite going red: the autopilot's skeleton scoring let center-hover beat
+  walking to a lone edge weaver (+30 goal bonus vs a -|miss| walk penalty),
+  and `volleyOK` now yields to a scripted opposite-colour wall landing
+  inside the gap (wall ticks are fixed script; the enemy volley waits).
+  Proof: polarcheck 188/188 with four new pins (homing curves, lance takes
+  two stacked enemies and survives its first kill — both red before the sim
+  change — plus homing-dies-on-kill and one-hit-per-lance-per-enemy
+  guards), polarplay 27/27, the autopilot still clears the hive with 3
+  lives and zero timeouts, `lint:polar` 0 errors, build clean.
 - **CLOSED (#8621, forge slot a 2026-12-18):** the REACTOR's shell quota used
   to live in the ring colour and a 1.25 s toast — the win condition's own law
   was the hardest thing on screen to read mid-fight. Shipped: a persistent

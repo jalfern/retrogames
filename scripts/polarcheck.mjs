@@ -256,6 +256,68 @@ section('COLOR RULES (absorb / kill / pass-through / shell / nova, end to end)')
     ok(meD.state === 'dead' || meD.hp < CFG.hp[meD.kind], 'an L shot did not hurt a D enemy')
 }
 {
+    // #12548 scout round 2: the flip changes the OFFENSE too. Ikaruga's two
+    // guns — light homes, dark pierces — are the law here. A shot with no
+    // `kind` is the original straight bolt, so every pin above (which pushes
+    // bare shots) keeps meaning what it meant before.
+    // A test hostile parked mid-air: state 'entry' with a path whose fn is
+    // constant, so the enemy never drifts (a 'hold' dart would sway toward
+    // its column and a 'hold' weaver would answer volleyOK).
+    const mk = (g, color, x, y, kind = 'dart') => {
+        const e = { id: `w-${color}-${x}-${y}`, kind, color, col: 0, row: 1, hp: CFG.hp[kind], state: 'entry', x, y, uT: 0, seq: `W-${color}-${x}-${y}`, path: { ticks: 1e9, fn: () => [x, y], end: 'slot' }, fired: false }
+        g.enemies = [e]
+        g.nextDiveAt = 1e9
+        g.player.invuln = 1e9
+        return e
+    }
+    // 1. homing: an L bolt fired straight curves onto an off-axis D enemy
+    {
+        const g = makeGame(0)
+        for (let t = 0; t < 300 && g.phase !== 'play'; t++) step(g, {})
+        const tgt = mk(g, D, 150, 140)
+        g.shots.push({ x: 112, y: 220, color: L, kind: 'homing', vx: 0, vy: -CFG.bulletV })
+        for (let t = 0; t < 40 && g.shots.length; t++) step(g, {})
+        ok(tgt.state === 'dead' || tgt.hp < CFG.hp[tgt.kind], 'a homing L shot never curved onto its off-axis target')
+    }
+    // 2. pierce: a D lance takes TWO stacked enemies and survives the first kill
+    {
+        const g = makeGame(0)
+        for (let t = 0; t < 300 && g.phase !== 'play'; t++) step(g, {})
+        const a = mk(g, L, 112, 150)
+        const b = { id: 'w2', kind: 'dart', color: L, col: 0, row: 1, hp: CFG.hp.dart, state: 'entry', x: 112, y: 110, uT: 0, seq: 'W2', path: { ticks: 1e9, fn: () => [112, 110], end: 'slot' }, fired: false }
+        g.enemies.push(b)
+        g.player.invuln = 1e9
+        g.shots.push({ x: 112, y: 220, color: D, kind: 'pierce', vx: 0, vy: -CFG.bulletV })
+        let survivedFirst = false
+        for (let t = 0; t < 40; t++) {
+            step(g, {})
+            if (a.state === 'dead' && !survivedFirst) { survivedFirst = g.shots.length > 0; if (survivedFirst) break }
+        }
+        ok(survivedFirst, 'the piercing lance died on its first kill — it is a bolt, not a lance')
+        for (let t = 0; t < 20 && g.shots.length; t++) step(g, {})
+        ok(b.state === 'dead' || b.hp < CFG.hp.dart, 'the lance stopped at the first enemy and never reached the second')
+    }
+    // 3. homing is curve, not pierce: it still dies on its kill
+    {
+        const g = makeGame(0)
+        for (let t = 0; t < 300 && g.phase !== 'play'; t++) step(g, {})
+        const tgt = mk(g, D, 120, 140)
+        g.shots.push({ x: 112, y: 220, color: L, kind: 'homing', vx: 0, vy: -CFG.bulletV })
+        for (let t = 0; t < 40 && g.shots.length; t++) step(g, {})
+        ok(!g.shots.length, 'a homing L shot pierced its kill — homing curves, it does not pierce')
+    }
+    // 4. one hit per lance per enemy: a 2-hp weaver in the overlap window
+    //    loses exactly one hp (a lance without hit memory would rake it)
+    {
+        const g = makeGame(0)
+        for (let t = 0; t < 300 && g.phase !== 'play'; t++) step(g, {})
+        const wv = mk(g, L, 112, 150, 'weaver')
+        g.shots.push({ x: 112, y: 220, color: D, kind: 'pierce', vx: 0, vy: -CFG.bulletV })
+        for (let t = 0; t < 40 && g.shots.length; t++) step(g, {})
+        ok(wv.state !== 'dead' && wv.hp === CFG.hp.weaver - 1, `the lance raked the weaver (hp ${wv.hp}, state ${wv.state}) — pierce needs per-lance hit memory`)
+    }
+}
+{
     const g = makeGame(2)
     for (let t = 0; t < 300 && g.phase !== 'play'; t++) step(g, {})
     const core = g.core
