@@ -545,10 +545,16 @@ const BardsTaleGame = () => {
                     heroes 1–3 under the dpad, landscape 1–2 and 6, desktop hero
                     1. The bar docks under the top HUD row instead: one row of
                     six on wide/landscape screens, two rows of three in phone
-                    portrait, right-[8.25rem] reserving the chrome stack on
-                    phones (where a text row under a button is a fit failure). */}
+                    portrait. The phone reserve keeps the bar off the pad
+                    clusters: portrait holds right-[8.25rem] (the "1"/linkpad
+                    buttons own the right band from y≈44 — a text row under a
+                    button is a fit failure); landscape releases it (#12564):
+                    the #11596 letterbox dock shrinks the view to ~446px, where
+                    the reserve squeezed six columns to 48px — under the #5078
+                    floor — while the clusters sit at x≥720 and mute/pause fit
+                    the top band, so the bar takes the full view width. */}
                 <div data-hud="party" className={`absolute left-2 top-[2.4rem] grid gap-1 font-mono text-[9px] text-white ${phone
-                    ? `right-[8.25rem] ${short ? 'grid-cols-6' : 'top-[3.6rem] grid-cols-3'}`
+                    ? (short ? 'right-2 grid-cols-6' : 'right-[8.25rem] top-[3.6rem] grid-cols-3')
                     : 'right-2 grid-cols-6'}`}>
                     {(ui.party || []).map((h) => (
                         <div key={h.name} className={`rounded px-1 py-0.5 border ${h.alive ? 'bg-black/50 border-white/15' : 'bg-red-950/50 border-red-500/30 line-through opacity-70'}`}>
