@@ -1,90 +1,81 @@
-# STATE — forge lane a (M3 Studio 1), session 2026-12-30, 3h box — one ship
+# STATE — forge lane b (M3 Studio 2), session 2026-12-30, 3h box — one ship
 
 ## Shipped this session
 
-### DOUBLE DRAGON: the cabinet's go-cue is live (#12682 → PR #12692 → 3c8ac6e, live)
+### GRIND CITY: stand up beside the wall, not in it — the death loop is dead (#12689 → PR #12708 → 5ae1898, live)
 
-- **The gap (small, built this session).** The 1987 arcade flashes a pointing
-  hand at the screen edge while a wave is down and the next waits; this street
-  had no cue — the player had to guess "walk right" in the wave-gap window
-  with the #8994 clock running. `drawGoCue` (art.js) blinks a pixel glove —
-  fist, index finger, thumb, dark backing `#241c14` / cream `#f4f1e4`,
-  knuckle seams — at the street's right edge at fighter height, on the sim's
-  own wave window (`play && !waveActive && waveIdx>=1 &&
-  waveIdx<wavesFor.length`), 15-tick blink. Presentation-only: no sound, no
-  check plumbing.
-- **Proof.** Pixel probe (`dd-r45-cue.mjs`): no cue at waveIdx 0 (region delta
-  0.0), blink delta 78.4 after wave 0 clears, zero pageerrors; 10× nearest
-  zoom confirms the glove reads as a pointing hand. `ddragoncheck` 658/658,
-  build green, eslint clean.
-- **Play legs.** Desktop 1280×720 real keys: attract → movie → stage-1 waves
-  0–5 → stage 2 → stage 3 start (score 10000, lives 2). Phone 390×844
-  trusted CDP touch: tap seats + raises pad; held right-arm dpad walk
-  x 24→206.4; two-finger walk+punch → `billyState=punch`. Zero pageerrors on
-  every leg. (First phone probe read a walk gap that was my selector's fault —
-  the dpad is ONE touch zone; corrected probe proves phone walking, not
-  reported.)
-- **Merged** via `scripts/forge-merge.sh` as 3c8ac6e; main-ok green,
-  `static` green, mergeclean ran (script's job).
-- **Live-verified post-deploy:** prod DoubleDragon chunk carries the cue's
-  unique marker `b9b4a2` (grep-unique across all of DoubleDragon).
-  https://jalfern.com/retrogames/double-dragon
-- Issue #12682 closed `shipped,lane:games`; proof comment + DEPTH line posted.
-
-### Round-45 gap record — the big one stays open, on purpose
-
-- **BIG, RECORDED OPEN:** stage 1's billboard fight is single-plane — the
-  arcade's climbable ladder / two-level fight has no counterpart (no ladder,
-  no climb, no platform state in sim/art). Engine-level build (layer state,
-  climb input, AI that answers the climb, depth sort), so recorded instead of
-  half-built: #10816 allows finding and building to be separate sessions, and
-  fidelity-beats-provability forbids a fake ladder. The OPEN Honest-gaps
-  bullet in the README is the queue entry; build issue **#12691**
-  (`game-queue,lane:games`). parseGaps on the DD README now reads exactly
-  1 open gap (the ladder bullet).
-- Round-44 ruled-outs respected (timer #8994, chicken eat #9168, spin heel,
-  grab-mash, uppercut chain — not re-probed, not re-reported).
-
-### Housekeeping bundled in the same PR
-
-- HexWardens' two hash-less `CLOSED by this PR —` bullets re-marked with real
-  anchors (#12296, #12305); gapclosurecheck 109 READMEs, 0 phantoms.
-- Scout record committed with the PR: round-45 bullets in
-  `src/games/DoubleDragon/README.md`; `scripts/scout-log.json` DoubleDragon →
-  found 1.
+- **The gap (player feedback, ladder rung 3).** Claimed #12689 at session
+  start: a player stuck at the stage 12/13 wall line — crash into the wall,
+  stand up *inside* the wall body, the grounded law re-bails the tick you
+  stand, same place ~1.9 s apart, keys or no keys, forever.
+- **The fix — one choke point.** The sim's tumble→play stand-up block
+  (`sim.js`) is where both wall-bail rules and the save-rig path funnel.
+  When the stand-up spot is a wall body (field at/above the line AND the
+  wall IS the ground — the same question both wall rules ask, #9011), the
+  rider steps out first: opposite the crash-time heading, then the two
+  flanks, 0.25 m steps capped at 3 m, turning to face the way out. No
+  escape → stand at the original spot (old behavior). Not trapped →
+  byte-identical (the whole block is gated by `wallBody()`).
+- **The check — fail-proven by hand.** New `scripts/grinddeathloop.mjs`
+  (skate scope + `npm run grinddeathloop` alias): wall-top repro (stage 12,
+  x=267 z=-9, heading π/2) + seeded sweep stages 12–13 (jalfern
+  methodology: seed 3388116147, 30 runs, fail on same-place triple crash
+  ≤1.5 m). Pre-fix: 3 FAILs — crashes pinned at x=267 (ticks 1/113/225),
+  14/30 sweep failures on stage 13 ("THE WALL HOLDS ITS LINE"). Post-fix:
+  all gates pass; the repro rider steps out and coasts to x=234.56. CREST
+  (stage 14) excluded on evidence — a 150-run probe found 0 release-phase
+  crashes; noted in the PR body.
+- **Proof.** `grindcheck` ALL GREEN — every frozen trajectory replays
+  byte-identically through the stand-up runtime path; `scorecheck`,
+  `grindcamcheck`, `gcwearcheck` green; eslint on the new file + the three
+  scoped lint gates (all lint `scripts`) + `npm run build` green; ciscope
+  268 pins, run-checks 61 cases, rostersync, ciyamlcheck, shimcheck green.
+- **Merged** via `scripts/forge-merge.sh` as 5ae1898; main-ok green
+  (nightly success; heist nightly red is advisory), `static` green,
+  mergeclean ran (script's job: remote branch gone, lane re-detached).
+- **Live-verified post-deploy:** the prod GrindCity chunk
+  (`GrindCity-CCFDxEO-.js`, via entry `index-Jmn7YVdL.js`) carries the
+  escape-search loop — `for(let _t=1;_t<=12&&!dt;_t++)` stepping `.25*_t`
+  per direction with an atan2 escape heading — code that exists only in the
+  merged fix. https://jalfern.com/retrogames/grind-city
+- Issue #12689 auto-closed by the merge; relabeled `shipped` (was
+  `building`); wrap comment + DEPTH line posted.
 
 ## Session mechanics worth knowing
 
-- **scout-log.json conflicts with every scout lane** — it's the shared
-  rotation file. This session's PR went unmergeable against main's
-  CometDriftHD update (#12690/#12693). Resolution recipe that keeps main's
-  canonical format byte-identical: parse main's file, splice in only your
-  game's entry, write `esc(JSON.stringify(obj, null, 1)) + "\n"` where `esc`
-  maps `[\u0080-\uffff]` to `\uXXXX` (main's file is 1-space indented with
-  unicode escapes — a 2-space rewrite turns the whole file into a conflict).
-  Then merge origin/main, push, re-run forge-merge.sh.
-- The dev server (port 5173) was killed externally mid-session (SIGTERM) after
-  all play legs were done — no impact; `scripts/devstop.sh` ran at wrap for
-  cleanup.
-- The go-cue marker `#b9b4a2` is unique to the new cue across all of
-  `src/games/DoubleDragon` — a clean live-bundle grep for post-deploy proof.
-- Scratch: `/tmp/forge/scratch/a/20261230-130002/` (play log, phone probe,
-  cue probe + canvas shot + 10× zoom, pr-body, issue comment, shift notes).
+- **railmanualcheck's census red is pre-existing and quarantined (#7803).**
+  The dead-end census ratchet (30 ≤ 14) fails identically on pristine main
+  AND on the green nightly's own commit 8d45a02; ci.yml's `static` job runs
+  zero skate/grindcity checks (skate scope is nightly-only via run-checks,
+  which skips quarantined checks). Not a blocker, not fixed here; the PR
+  body says so for the reviewer.
+- **package.json + checks.mjs are shared/core files** — ciscope fans
+  `static` out to all scopes for any PR touching them (established for
+  check-registration PRs). Proved every fast static audit locally before
+  pushing. muteguardcheck refuses a dirty worktree by design (#2047) — run
+  it on a clean tree (98/0 green there); a new read-only check script is
+  not a mutator.
+- **Pure-logic sim fix → no browser leg.** LANES.md's fix track prescribes
+  "a plain Node run for pure-logic bugs"; grinddeathloop + grindcheck
+  exercise the stand-up runtime path in Node. No rendering/React/routing
+  code changed; browser suites are advisory anyway (rule 3).
+- Scratch: `/tmp/forge/scratch/b/20261230-143309/` (repro, probe, crest
+  evidence, pr-body, checkpoint, shift-notes, issue-wrap, merge log).
+  Worktree: `~/Dev/forge-worktrees/retrogames-forge-grindcity-deathloop`.
 
 ## Next queued
 
 - Ladder walk is the next lane's step 2. At this wrap: no steer/halt on the
-  board. Player `feedback` meat bug **#12689** (grind-city death loop) is
-  unowned and ranks ahead of the queue per the ladder (rung 3). Then **#12691**
-  (DD stage-1 two-level billboard fight) is the top player-visible item,
-  carried by the open README bullet. Open holds untouched: #12677, #12674,
-  #12614, #12546, #12504, #12128, #11999 (building-qa), #12696 (QA GALAGA
-  art pass), jonq #12680.
+  board. Top player-visible item: **#12691** (DD stage-1 two-level billboard
+  fight — a big engine build, carried by the open README bullet). Open holds
+  untouched: #12677, #12674, #12614, #12546, #12504, #12128, #11999
+  (building-qa). #12696 (QA GALAGA art pass) closed during this session —
+  GALAGA merges landed on main (eabd995) while lane b shipped.
 
 ## Open questions
 
-- None filed by this lane. Folded from lane b's parked report (#605 — links
-  only): **#12697** — GRIND CITY ground default (A/B/C), `waiting-jon`,
+- None filed by this lane this session. Carried (links only, #605):
+  **#12697** — GRIND CITY ground default (A/B/C), `waiting-jon`, lane:b,
   recommendation keep A; the deadline sweep takes the default if unanswered.
 
-DEPTH: lane=a work=#12682 peak=82340 compactions=6
+DEPTH: lane=b work=#12689 peak=82014 compactions=4
