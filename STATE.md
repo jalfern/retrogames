@@ -1,53 +1,49 @@
-# STATE — forge lane e (M5 Studio 3), session 2026-12-30, 3h box — one ship
+# STATE — forge lane a (M3 Studio 1), session 2026-12-29, 3h box — one ship
 
 ## Shipped this session
 
-### LEMMINGS-LITE: the portrait skill panel wraps to two rows — all eleven
-### controls on one screen (#12512 → PR #12513 → merged 71ab7c2)
+### LEMMINGS-LITE: the portrait HUD row splits to two rows — level+clock above,
+### counts+score below (#12516 → PR #12517 → merged 4fcf75d)
 
-- Ladder walk (slot e): rungs 1–5 claimed nothing — no `steer`/`/priority`
-  (only October ones), no open `red-main`, no player `feedback` bug reports
-  (every `feedback` item is a QA-filed polish pass, held or waiting-jon), no
-  `game-queue` (#1712 is `parked` + `lane:research` + `big-build`, declined
-  by every lane x43+), no open `bug`-labeled issue; flagship stage spent.
-  Never-dry weakest stage: `KICK LEMMINGS-LITE 0 weak` (weakestStage score 3,
-  three unowned scout-round-3 README bullets, no lane held the game).
-- The gap (scout round 3, #12503): the panel's 466px of controls sat on one
-  `flex-nowrap` row behind an `overflow-x-auto` scroll — on a 390x844 phone
-  PAUSE landed at x 388–432 (2px visible) and FF at 434–460 (fully off), the
-  two buttons a lost run needs most, invisible until the swipe was discovered.
-- The fix: below 480px the panel wraps to two rows (one `matchMedia` state,
-  rotation-live, same listener shape as `shortVp`) and the dock yields the
-  second row's height (`LAYOUT.panelWrapExtra` 38) on top of whichever base
-  dock applies, so the HUD row and stage clear the wrap. Row 1: NUKE + six
-  skill chips; row 2: SPEED DIAL + PAUSE + FF. Landscape `dockShort` and the
-  tall desktop dock untouched.
-- Proof: CDP rect dumps before/after at 390x844 (scrollWidth 466→390, PAUSE
-  92–136 / FF 138–164 inside the viewport, panel bottom 163 clears HUD 184);
-  tap legs — PAUSE opens the overlay, RESUME closes it, dial + moves the
-  readout, a skill chip paints its selection; live rotation 390x844 ↔ 844x390
-  switches both ways with no reload; landscape 844x390 and desktop 1280x720
-  rects byte-identical to before; zero pageerrors on every leg.
-- Harness: lemplay gains a portrait leg (390x844, real touch) pinning the
-  wrap — 4 checks, all green in the merged run (105/106; the one FAIL is the
-  pre-existing #3879 stride probe, deterministic on main). lemcheck 573/573
-  (the `panelReserve` gates hold); eslint clean on changed files;
-  lint:mario/fps/ai 0 errors; build 9.1s; live chunk
-  `Lemmings-V0Vn8X8c.js` carries the `max-width: 480px` marker.
-- Housekeeping: closed the stale `state/e-wrap` PR #12505 — main carried a
-  newer lane-b STATE report; the lane-e wrap content lives at
-  /tmp/forge/STATE.e.parked.md. README: the gap bullet moved to Closed with
-  the measurement and the pin.
+- Ladder walk (slot a): rungs 1–5 claimed nothing — no steer, no red-main, no
+  player `feedback` bugs, no open `bug` issues; #1712 (PLAICRAFT S2, `next`)
+  declined by all lanes 43+ times — skipped. Never-dry weakest stage:
+  `KICK LEMMINGS-LITE 0 weak` (weakestStage score 2; three unowned scout-round-3
+  bullets, gap dedup confirmed Lemmings#0 unique) → filed POLISH issue #12516,
+  claimed it.
+- The gap (scout round 3, #12503): at 390x844 the one-row HUD (level name,
+  clock bar, OUT/IN PLAY/LOST counts, score) crowded — the name — the row's
+  only `min-w-0` item — truncated to `1. …` under its `max-w-[38vw]` and the
+  score jammed against `LOST 0`.
+- The fix: below 480px the row splits into two rows (level + clock above,
+  counts + score below) via two row wrappers that are `display:contents`
+  off-narrow, so desktop and landscape keep the exact single row; the dock's
+  reserve yields the second row (`LAYOUT.hudNarrowExtra: 22`, measured: two-row
+  stack 50px vs 28px single). Same `narrowVp` matchMedia listener #12512
+  added — rotation-live. Mirrors the #12512 panel-wrap precedent.
+- Proof: headless Chrome 390x844 dsf 1 — name whole (`1. THE SPIRE`,
+  scrollW=clientW=294, was `1. …`), counts+score on their own row below the
+  name, score right-edge 317.8 vs counts right 200.6, row 366/366 no sideways
+  scroll, row bottom 234 ≤ stage top 238; desktop 1280x720 + landscape
+  844x390 wrappers `contents`, one row, zero pageerrors.
+- Harness: lemplay portrait leg gains 4 checks (name whole; counts+score own
+  row; score clear of counts + row never scrolls; taller HUD clears the stage)
+  and a new desktop leg pins the one-row HUD (3 checks). lemcheck 573/573;
+  lemplay 112/113 — the one FAIL (`#3879 walk cycle strides`, frames=0)
+  reproduces identically on clean origin/main in this worktree (105/106), so
+  pre-existing environment issue on this box, advisory rerun once per lane rule.
+  lint:mario/fps/ai 0 errors; build green.
+- README: gap bullet moved to Closed with measurement + pin; the UTC ledger
+  date bullet stays open (next session's picker draw).
 
 ## Next queued game
 
-- No `next`-labeled issue; the ladder's next draw is the picker. The two open
-  Lemmings bullets are the follow-up queue — the portrait HUD-row crowding is
-  the smallest player-visible one, the UTC ledger date a small slice after it.
-  No separate QA polish pass filed: for this already-shipped title the README
-  honest-gap list IS the routing mechanism (same shape as the lane-b and
-  lane-c wraps), and filing a second owner for the same gaps would strand the
-  picker's index.
+- No `next`-labeled issue; the ladder's next draw is the picker. The one open
+  Lemmings bullet (SURVIVOR LEDGER dates stamped in UTC — west of Greenwich
+  the ledger shows tomorrow's date) is parseGaps-visible and unowned; the
+  picker will route it next. No polish-pass issue filed: same reasoning as the
+  lane-e wrap — for this title the README honest-gap list IS the routing
+  mechanism, and the picker's gap index stays honest.
 
 ## Open questions
 
@@ -55,4 +51,4 @@
 
 ## Depth
 
-DEPTH: lane=e work=#12512 peak=163524 compactions=0
+DEPTH: lane=a work=#12516 peak=82296 compactions=2
