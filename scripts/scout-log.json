@@ -195,9 +195,10 @@
   ]
  },
  "GrindCity": {
-  "last": "2026-12-30T17:52:12Z",
-  "found": 2,
-  "note": "scout round 23 (SQUAD SCOUT slot d, NEED 16's test bed): a full player session \u2014 desktop 1280x720 real keys through a complete 2:00 RUN on THE VIADUCT LINE (lobby seat, RUN, pump held, ollie+grab cadence), phone 390x844 trusted touch (tap card, tap RUN, pad held/tapped), the attract legs; zero pageerrors on every leg. Found 2, shipped 0 game code: (1) the flat pumped ollie cashes BIG AIR +400 and stacks the callout (measured: rise 1.41, launch 0.14, land 0; in play seven BIG AIRs to a 12000 final) \u2014 the drop-context gate built for it reddened 48 grindcheck rows because momentum-pays flat BIG AIR is #3941 slice 1 settled law (pinned into MEGA-funds-meter, spell stacking, the chain): an economy decision for the director/Jon, filed as #12654 with the measurement, gate reverted, pins byte-identical. (2) THE VIADUCT LINE drop-in seats the rider ~2 m from cap 512's cut face facing it \u2014 the card's first ~1.5 s is a point-blank blank wall, the look page's arch rhythm and high deck absent from the opening view; seat/heading territory with pins on it, left open for the next rotation."
+  "last": "2026-12-30T21:35:00Z",
+  "found": 0,
+  "note": "scout (SCOUT grind-city round 24, slot d - the rotation #12660's fate unblocked): played as a player - cold attract, full 2:00 RUNs on THE YARDS and THE AMPHITHEATRE on real keys with a per-park coast probe, phone 390x844 trusted touch; zero pageerrors on every leg. Found 0: the ridden line closes round 17's open-loop yards/amphi stall-and-bail note as an artifact (YARDS speedMean 10.9, coast 11.02->10.25 over 6 s, full pump recovery in 4 s, 1 stall window, 0 bails, score 15010; AMPHI 10.9 mean, 0 stalls, 0 bails, 10460; both drop-ins open on their own line), and the phone probes refuted the dead-verb read (A tap -> air=true in 300 ms; PUMP = the pad's B-face at 82x82; the score-0 leg was the driver's wrong pump selector plus ollie-only taps on flat, which reach no air tier under the settled economy). Moment faces (padVerbsFor), the economy honesty (#12672) and the grind-line bar (#11390/#12653/#12657) all verified shipped by read. The README round-24 entry carries the numbers.",
+  "issues": []
  },
  "SSX": {
   "last": "2026-12-30T07:04:20Z",

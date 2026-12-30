@@ -17829,6 +17829,49 @@ scout (the honest source of the next meat gap) is the next round.
 
 ## Honest gaps
 
+Scout round 24 (2026-12-30, slot d — SQUADSCOUT grind-city: the ridden line
+against round 17's open-loop note and the rotation #12660's fate unblocked):
+
+- **What this round rode.** A full player session: cold attract on desktop
+  1280x720; a full 2:00 RUN with real keys on **THE YARDS** and **THE
+  AMPHITHEATRE** — the two parks whose stall-and-bail numbers round 17 left
+  as open-loop reads "until a ridden line says otherwise" — pump held,
+  ollie+grab cadence, steer nudges, and a per-park coast probe for Jon's
+  #7803 feel item; the phone leg at 390x844 with trusted touch (tap the
+  card, tap RUN, A-face taps); zero pageerrors on every leg.
+- **FOUND 0 — the ridden line says the thin parks hold.** YARDS: speedMean
+  10.9 m/s, coast 11.02 → 10.63 (3 s) → 10.25 (6 s) with the pump released
+  and full recovery in 4 s of re-pump, one stall window, zero LINE LOST,
+  score 15010, done at the full 2:00. AMPHITHEATRE: speedMean 10.9, zero
+  stall windows, zero bails, score 10460. Both drop-ins open on the park's
+  own line — YARDS on the seat stack looking down the container maze and the
+  gantry, AMPHITHEATRE on its own apron — so the #12660 class is absent
+  here. Round 17's open-loop stall-and-bail note **closes as an artifact**:
+  the same class as the lot's zero-manual read (the naive line not reaching
+  the features), and this round's own zero-grind / zero-manual ticks are
+  that artifact too (the held-A landing-grace class plus a line that never
+  seeks steel), not parks refusing the flow.
+- **The phone leg verified what earlier rounds only rendered.** The A-face
+  tap fires the ollie (air=true 300 ms after a trusted tap); the PUMP chip
+  is the pad's B face at 82x82, over the 44 px trick-band floor; the
+  boundary tell fires on the phone ("THE EDGE — STEER OFF"). The score-0
+  coasting leg that opened this probe was the driver's own fault — a wrong
+  pump selector (`data-vc="sh"` where the stick-layout pad declares the
+  shoulder as `data-vc="b"`) plus ollie-only taps on flat, which reach no
+  air tier and pay nothing under the settled economy (#12656 C: the pay is
+  the terrain's, the word is the board's) — not dead verbs; the pad DOM dump
+  and the air probe refuted it in one pass.
+- **Looked at, found nothing on.** The moment faces ship (coach.js's
+  `padVerbsFor`: air → GRAB + FLIP/DOUBLE, the fall window → MANUAL, rail →
+  GRIND, steep wall → PLANT, flat crawl → PUSH — Jon's #7803 item 4 closed
+  at source); the economy's honesty ships (#12672: the ledger recites the
+  pay, the flat-ground shout dies — this round's callout box shows exactly
+  that shape); the grind-line bar is consumed (#11390's stair line, #12653
+  refuted by measurement, #12657 pending lane c); the lobby's picker seats
+  all twenty cards by tap; attract runs live; the look/crowd axis stays
+  closed by reads (#12634, #12417, round 22) and this round files nothing
+  against it.
+
 Scout round 23 (2026-12-30, slot d — SQUADSCOUT grind-city, NEED 16's test
 bed: a full player session — desktop 1280x720 real keys through a complete
 2:00 RUN on THE VIADUCT LINE (lobby seat, RUN, pump held, ollie+grab cadence,
