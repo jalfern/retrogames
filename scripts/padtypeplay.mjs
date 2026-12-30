@@ -31,6 +31,9 @@
 //   MINESWEEPER  #3129 pointer grant live: pause row offers POINTER, the
 //                directional pad drops away, and canvas taps drive the game
 //                (quick tap digs, press-and-hold flags).
+//   PINBALL      #12648 chip lane live (#12674): at 390x844 the type chip
+//                clears the table (chip top >= canvas bottom + 1px) and a
+//                real tap on it still cycles the controller type.
 // Needs `npm run dev` (DEV_PORT, default 5173). Screenshots land in qa-art/.
 import { launch } from './lib/harness.mjs'
 import { Report } from './lib/harness.mjs'
@@ -39,9 +42,9 @@ const BASE = `http://localhost:${process.env.DEV_PORT || '5178'}/retrogames`
 const r = new Report('padtypeplay')
 const browser = await launch()
 
-async function mkPage(path) {
+async function mkPage(path, vp = { width: 430, height: 932 }) {
     const page = await browser.newPage({
-        viewport: { width: 430, height: 932 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true,
+        viewport: vp, deviceScaleFactor: 2, hasTouch: true, isMobile: true,
     })
     page.setDefaultTimeout(30000)
     const errors = []
@@ -56,9 +59,10 @@ async function mkPage(path) {
     await page.goto(BASE + path, { waitUntil: 'load' })
     await page.waitForSelector('canvas', { timeout: 20000 })
     await page.waitForTimeout(700)
-    // generic start ladder
+    // generic start ladder — centre of the canvas zone (same point as the
+    // old hardcoded 215,320 on the 430x932 default, scaled for other viewports)
     for (let i = 0; i < 4; i++) {
-        await page.touchscreen.tap(215, 320)
+        await page.touchscreen.tap(Math.round(vp.width / 2), Math.round(vp.height * 0.343))
         await page.waitForTimeout(500)
         const vcs = await page.evaluate(() => [...document.querySelectorAll('[data-vc]')].map((d) => d.getAttribute('data-vc')))
         if (vcs.length > 1) break
@@ -489,6 +493,49 @@ const clickLast = async (page, sel) => page.evaluate((s) => {
     r.check('pinball-tilt: return + lean the other way pays again', st3.nudge === st1.nudge + 1, `nudge ${st2.nudge}→${st3.nudge}`)
     r.check('pinball-tilt: zero page errors', errors.length === 0, errors.join(' | ').slice(0, 300))
     await page.screenshot({ path: 'qa-art/padtype-pinball-tilt.png' })
+    await page.close()
+}
+
+// --- PINBALL #12648 chip lane live (#12674): at 390x844 the type chip
+// clears the table, and a real tap on it still cycles the controller type.
+// The pure law (padtypecheck) pins the arithmetic; this is the browser loop:
+// a real Chrome page at phone size, real taps, measured rects. ---
+{
+    const { page, errors } = await mkPage('/pinball', { width: 390, height: 844 })
+    const chipSel = '[data-vc="typecycle"]'
+    const chipUp = await page.waitForSelector(chipSel, { timeout: 15000 }).then(() => true).catch(() => false)
+    r.check('pinball-chip: the type chip is mounted at 390x844 (PINBALL offers a real choice)', chipUp)
+    // The chip-home law re-measures when the canvas re-lays-out, and
+    // --vcpad-h republishes one rAF later — the #12648 settle re-fit lands
+    // the band; let it settle, then measure both rects in CSS px.
+    await page.waitForTimeout(900)
+    const geo = await page.evaluate(() => {
+        const rect = (el) => { const b = el.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right } }
+        const chip = document.querySelector('[data-vc="typecycle"]')
+        const can = document.querySelector('canvas')
+        return { chip: rect(chip), canvas: rect(can), label: chip.textContent.trim(), store: localStorage.getItem('retrogames:padtype:/pinball') }
+    })
+    const clearance = geo.chip.top - geo.canvas.bottom
+    r.check('pinball-chip: the chip clears the canvas — chip top >= canvas bottom + 1px (#12648 live)',
+        clearance >= 1, `chip.top=${geo.chip.top.toFixed(1)} canvas.bottom=${geo.canvas.bottom.toFixed(1)} clearance=${clearance.toFixed(1)}px`)
+    r.check('pinball-chip: the chip rect does not intersect the canvas rect',
+        geo.chip.top >= geo.canvas.bottom || geo.chip.bottom <= geo.canvas.top ||
+        geo.chip.left >= geo.canvas.right || geo.chip.right <= geo.canvas.left,
+        `chip=${JSON.stringify(geo.chip)} canvas=${JSON.stringify(geo.canvas)}`)
+    // A real tap on the chip cycles the controller type — the chip is a
+    // control, not decoration; the lane fix must not have made it glass.
+    const tapped = await tapEl(page, chipSel)
+    await page.waitForTimeout(400)
+    const after = await page.evaluate(() => ({
+        label: document.querySelector('[data-vc="typecycle"]')?.textContent.trim() ?? null,
+        store: localStorage.getItem('retrogames:padtype:/pinball'),
+    }))
+    r.check('pinball-chip: a real tap cycles the controller type (label + store change)',
+        tapped && after.label !== null && after.label !== geo.label && after.store !== geo.store,
+        `"${geo.label}" -> "${after.label}" store ${geo.store} -> ${after.store}`)
+    r.check('pinball-chip: zero page errors', errors.length === 0, errors.join(' | ').slice(0, 300))
+    await page.screenshot({ path: 'qa-art/padtype-pinball-chiplane.png' })
+    await page.evaluate(() => localStorage.removeItem('retrogames:padtype:/pinball'))
     await page.close()
 }
 
