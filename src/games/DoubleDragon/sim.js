@@ -25,6 +25,19 @@ export const DEEP_BOT = 206   // near edge of the street band
 export const STAGE_W = 960     // three screens to the clear
 export const PROPS_DEPTH = DEEP_BOT + 4 // foreground props sit nearer than the fight band
 
+// #12691: the stage-1 billboard building — the arcade's two-level fight. The
+// facade at FACADE_Y splits the street band: behind it a 26px alley, in front
+// the 48px sidewalk; the building footprint itself is solid street ground.
+// The roof is the SAME footprint lifted by ROOF_Z via the z channel (screen y
+// = y − z), walkable band DEEP_TOP..FACADE_Y−4. The ladder at LADDER_X is the
+// only way down; the roof edges are solid.
+export const ROOF_X0 = 560
+export const ROOF_X1 = 760
+export const FACADE_Y = 158    // facade line: street y ≥ FACADE_Y is in front of the wall
+export const ROOF_Z = 44       // the lift from street to roof (z channel)
+export const LADDER_X = 566    // the wood's center line (left edge of the footprint)
+export const LADDER_TOL = 5    // grab tolerance around the wood
+
 export const CFG = {
     walkSpeed: 1.2,
     deepSpeed: 0.9,
@@ -515,7 +528,10 @@ export const WAVES = [
     { triggerX: 340, spawns: [{ kind: 'amon', side: 'right', stick: true }, { kind: 'amon', side: 'left' }] },
     // #2944: the later waves carry steel that BITES — Walnuts' third wave
     // answers with the arcade's whip man beside the giant.
-    { triggerX: 560, spawns: [{ kind: 'abobo', side: 'right' }, { kind: 'williams', side: 'left' }, { kind: 'williams', side: 'right', whip: true }] },
+    // #12691: the billboard wave — the arcade's two-level fight. The bat
+    // Williams is the ONLY climber: he answers a climb up the ladder (and
+    // only he can). The whip man stays on the street.
+    { triggerX: 560, spawns: [{ kind: 'abobo', side: 'right' }, { kind: 'williams', side: 'left', bat: true }, { kind: 'williams', side: 'right', whip: true }] },
     // #11139 item 3: the arcade's Bolo walks in "with his flank of goons" —
     // the flank arrives as its OWN wave body just short of the announced
     // duel, the way the cabinet walked the mob up the street ahead of the
@@ -621,6 +637,11 @@ function makeFighter(tag) {
         tag,
         x: tag === 'billy' ? 24 : 40, y: (DEEP_TOP + DEEP_BOT) / 2 | 0, face: 1, // #10252: P1 left of P2, the 1987 cabinet's own order
         z: 0, zv: 0, vx: 0, // #11139 item 1: vx rides the giant-family rag-doll toss's flight only
+        // #12691: the two-level truth — lvl 0 street / 1 roof, onLadder while
+        // on the wood, climb 0..1 up the ladder. A fighter KEEPS his pre-grab
+        // lvl while climbing (the street's level gates still read him; the
+        // roof's bat reads "target on another level" and answers the climb).
+        lvl: 0, onLadder: false, climb: 0,
         state: 'idle',    // idle|walk|jump|punch|kick|spin|throw|whip|bat|hoist|carry|heave|kickprop|grab|knee|shoulder|uppercut|elbow|grabbed|dying|tossed|tumble (#11139)
         stateT: 0, anim: 0,
         attackHit: null,  // set of enemy ids hit by the current swing
@@ -798,7 +819,17 @@ export function spawnEnemy(gs, kind, side, stick) {
         lash: 0,                            // #2944: crack-flash ticks on a whip bite (juice)
         wob: 0,                             // #2857: stagger wobble juice (never hashed)
         kb: 0,                              // #2935: knockback velocity, px/t (sim truth)
+        // #12691: the two-level truth (lvl 0 street / 1 roof, onLadder, climb
+        // 0..1, z the lift the wood carries) and the issued bat — the wave
+        // table's `bat` flag makes THIS Williams the only climber on the
+        // street. Enemies have no fall physics: the wood snaps them, it never
+        // drops them.
+        hasBat: false, lvl: 0, onLadder: false, climb: 0, z: 0,
     }
+    // #12691: stage-1 spawn clamp — a wave body that would land INSIDE the
+    // billboard's footprint behind the facade gets walked out to the sidewalk
+    // (the building is solid street ground; the roof is a separate plane).
+    if (gs.stage === 1 && e.x >= ROOF_X0 && e.x <= ROOF_X1 && e.y < FACADE_Y) e.y = FACADE_Y + 8
     gs.enemies.push(e)
     return e
 }
@@ -857,27 +888,44 @@ export function makeTable(stage = 1) {
     return [{ x: 150, y: mid, kind: 'rock', bob: 0 }]
 }
 
-export function blocked(gs, x, y, radius = 0) {
+// #12691: the building law is STAGE-1 ONLY (the billboard walk); the other
+// chapters keep the bare barrel law. Street (lvl 0): the building footprint
+// behind the facade is masonry — solid ground, walked around (the alley
+// beside it and the sidewalk in front stay open). Roof (lvl 1): the plane is
+// the footprint's walkable top and everything off it is open air; street
+// furniture never reaches the roof, so the plane skips the barrel check whole.
+export function blocked(gs, x, y, radius = 0, lvl = 0) {
+    if (gs.stage === 1) {
+        if (lvl === 1) {
+            return x < ROOF_X0 + 4 || x > ROOF_X1 - 4 || y < DEEP_TOP || y > FACADE_Y - 4
+        }
+        if (x >= ROOF_X0 - radius && x <= ROOF_X1 + radius && y < FACADE_Y) return true
+    }
     return gs.barrels.some((bar) => Math.abs(bar.x - x) <= 10 + radius && Math.abs(bar.y - y) <= 11 + radius)
 }
+
+// the walkable depth band for a body's level (#12691): the roof plane stops
+// at the facade's lip; the street runs to DEEP_BOT.
+const bandBot = (lvl) => ((lvl || 0) === 1 ? FACADE_Y - 4 : DEEP_BOT)
 
 // axis-separated move so a snagged x never eats the y (and vice versa).
 // If a wanted x-step is denied by a prop, k-slip depth to the nearest open
 // lane — real thugs walk AROUND the barrels, they do not lean on them.
 function moveEntity(gs, ent, dx, dy, radius = 0) {
+    const lvl = ent.lvl || 0   // #12691: the roof plane walks its own band
     let movedX = false
-    if (dx && !blocked(gs, ent.x + dx, ent.y, radius)) { ent.x += dx; movedX = true }
-    if (dy && !blocked(gs, ent.x, ent.y + dy, radius)) ent.y += dy
+    if (dx && !blocked(gs, ent.x + dx, ent.y, radius, lvl)) { ent.x += dx; movedX = true }
+    if (dy && !blocked(gs, ent.x, ent.y + dy, radius, lvl)) ent.y += dy
     if (dx && !movedX) {
         // k-slip: the wanted x was refused — open the depth axis toward the
         // direction the body ALREADY wanted (dy). Down-first k-slip fought
         // depthSlip's up-pull over a crate corner and froze both dragons and a
         // Williams in a tug-of-war for 57,000 ticks (the S4 co-op seed-2 stall).
         for (let k = 2; k <= 32; k++) {
-            const dn = clamp(ent.y + k, DEEP_TOP, DEEP_BOT), up = clamp(ent.y - k, DEEP_TOP, DEEP_BOT)
+            const dn = clamp(ent.y + k, DEEP_TOP, bandBot(lvl)), up = clamp(ent.y - k, DEEP_TOP, bandBot(lvl))
             const first = dy < 0 ? [up, dn] : [dn, up]
-            if (first[0] !== ent.y && !blocked(gs, ent.x, first[0], radius)) { ent.y = first[0]; return }
-            if (first[1] !== ent.y && !blocked(gs, ent.x, first[1], radius)) { ent.y = first[1]; return }
+            if (first[0] !== ent.y && !blocked(gs, ent.x, first[0], radius, lvl)) { ent.y = first[0]; return }
+            if (first[1] !== ent.y && !blocked(gs, ent.x, first[1], radius, lvl)) { ent.y = first[1]; return }
         }
     }
 }
@@ -886,12 +934,16 @@ function moveEntity(gs, ent, dx, dy, radius = 0) {
 // blocked (every single-step destination is still inside). Slide the depth
 // axis outward to the nearest open lane — nobody freezes on a barrel.
 function stuckFree(gs, ent, radius = 0) {
-    if (!blocked(gs, ent.x, ent.y, radius)) return
+    const lvl = ent.lvl || 0   // #12691
+    if (!blocked(gs, ent.x, ent.y, radius, lvl)) return
     for (let k = 1; k <= 32; k++) {
         const dn = ent.y + k, up = ent.y - k
-        if (dn <= DEEP_BOT && !blocked(gs, ent.x, dn, radius)) { ent.y = dn; return }
-        if (up >= DEEP_TOP && !blocked(gs, ent.x, up, radius)) { ent.y = up; return }
+        if (dn <= bandBot(lvl) && !blocked(gs, ent.x, dn, radius, lvl)) { ent.y = dn; return }
+        if (up >= DEEP_TOP && !blocked(gs, ent.x, up, radius, lvl)) { ent.y = up; return }
     }
+    // #12691: a roof body is never shoved off the plane — the fallback pushes
+    // it toward the plane's middle instead of the street's ±12.
+    if (lvl === 1) { ent.x = ent.x <= (ROOF_X0 + ROOF_X1) / 2 ? ROOF_X0 + 12 : ROOF_X1 - 12; return }
     ent.x += ent.x <= gs.camX + W / 2 ? -12 : 12
 }
 
@@ -902,22 +954,26 @@ function stuckFree(gs, ent, radius = 0) {
 // at DEEP_BOT under barrel 3 — the Abobo freeze); k-slip out if ±0.9 can't
 // clear the band at this x at all. Seeds 1..24 pin every shape of this.
 function depthSlip(gs, ent, radius = 0) {
+    // #12691: barrel-driven slip is a street law — the roof plane has no
+    // furniture to slip around, and its edges are solid by definition.
+    if ((ent.lvl || 0) === 1) return
     if (gs.barrels.length === 0) return
+    const lvl = ent.lvl || 0
     const bar = gs.barrels.reduce((a, q) => (Math.abs(q.x - ent.x) < Math.abs(a.x - ent.x) ? q : a), gs.barrels[0])
     let dir = ent.dodge || (ent.y >= bar.y ? CFG.deepSpeed : -CFG.deepSpeed)
-    let ny = clamp(ent.y + dir, DEEP_TOP, DEEP_BOT)
-    if (ny === ent.y || blocked(gs, ent.x, ny, radius)) {
+    let ny = clamp(ent.y + dir, DEEP_TOP, bandBot(lvl))
+    if (ny === ent.y || blocked(gs, ent.x, ny, radius, lvl)) {
         const f = -dir
-        const fy = clamp(ent.y + f, DEEP_TOP, DEEP_BOT)
-        if (fy !== ny && !blocked(gs, ent.x, fy, radius)) { dir = f; ny = fy }
+        const fy = clamp(ent.y + f, DEEP_TOP, bandBot(lvl))
+        if (fy !== ny && !blocked(gs, ent.x, fy, radius, lvl)) { dir = f; ny = fy }
     }
     ent.dodge = ny !== ent.y ? dir : 0
-    if (ny !== ent.y && !blocked(gs, ent.x, ny, radius)) ent.y = ny
+    if (ny !== ent.y && !blocked(gs, ent.x, ny, radius, lvl)) ent.y = ny
     if (ent.dodge === 0) {
         for (let k = 2; k <= 32; k++) {
-            const dn = clamp(ent.y + k, DEEP_TOP, DEEP_BOT), up = clamp(ent.y - k, DEEP_TOP, DEEP_BOT)
-            if (dn !== ent.y && !blocked(gs, ent.x, dn, radius)) { ent.y = dn; ent.dodge = CFG.deepSpeed; break }
-            if (up !== ent.y && !blocked(gs, ent.x, up, radius)) { ent.y = up; ent.dodge = -CFG.deepSpeed; break }
+            const dn = clamp(ent.y + k, DEEP_TOP, bandBot(lvl)), up = clamp(ent.y - k, DEEP_TOP, bandBot(lvl))
+            if (dn !== ent.y && !blocked(gs, ent.x, dn, radius, lvl)) { ent.y = dn; ent.dodge = CFG.deepSpeed; break }
+            if (up !== ent.y && !blocked(gs, ent.x, up, radius, lvl)) { ent.y = up; ent.dodge = -CFG.deepSpeed; break }
         }
     }
 }
@@ -3045,6 +3101,7 @@ export function step(gs, pad = {}, pad2 = {}) {
             const e = spawnEnemy(gs, s.kind, s.side, s.stick)
             if (s.knife) { e.hasKnife = true; e.knifeUser = true }   // #2948: steel that was issued can be fetched
             if (s.whip) e.hasWhip = true   // #2944: the rotation walks in armed
+            if (s.bat) e.hasBat = true     // #12691: the bat Williams — the only climber
             // #2825 item 4: the boss wave announces itself — WILLIAMS rides the
             // banner while he holds his pose at the frame edge, then the duel.
             // #7354: the champion announces himself the same way on the street.
