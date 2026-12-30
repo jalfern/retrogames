@@ -160,6 +160,18 @@ export const WALKERS = [
     // the pedestrian the rider passes is on the skated ground, not on the rim.
     // East-west across the corridor's mouth, doubling back on the same laws.
     { path: [[-14, -18], [18, -18]], speed: 1.25, hue: 5 },
+    // #12634 (scout round 22, lane d) — the read's movement half: past the
+    // mouth and #9513's early margins, the band's mid-plaza (z ≈ 12..45)
+    // wears no walker until the rim. Two circuits on the proven laws (bounds
+    // ±48, seated on parkHeight, two-point shuttles, doubling back), and both
+    // WALK ALONGSIDE the line like the reference bar's sidewalk pedestrians —
+    // never across the ridden ground: a walker has no ack law (#10497's is the
+    // standers'), so a circuit crossing the lane puts a pedestrian the rider
+    // passes through at point-blank in the chase camera, which reads as a
+    // glitch. East one walks the east curb's shoulder, west one the west
+    // curb's, so the rider passes moving pedestrians mid-plaza.
+    { path: [[16, 8], [16, 32]], speed: 1.3, hue: 2 },
+    { path: [[-2, 10], [-2, 34]], speed: 1.2, hue: 4 },
 ]
 
 const segLen = (p) => Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1])
@@ -850,6 +862,20 @@ export const STANDERS = [
     { x: 30, z: -40, ry: Math.PI * 0.2, kind: 'phone' },
     { x: -46, z: 8, ry: Math.PI / 2, kind: 'lean' },
     { x: 46, z: 12, ry: -Math.PI / 2, kind: 'watch' },
+    // #12634 (scout round 22, lane d) — the read: past the corridor mouth the
+    // skated band's near/mid street level carries no one until the rim, while
+    // the reference bar (environment-and-people.png) keeps pedestrians at the
+    // curb of the line for its whole band. Curb standers on the ridden
+    // corridor's own sides — lane x≈6, lateral ~6 m so the #10497 ack law
+    // reads side-on as the rider passes — kinds spread like the rim's, seated
+    // by parkHeight like every stander. Placement only: the idle/ack laws and
+    // the looks stay byte-for-byte; the sim never sees a byte.
+    { x: 12.5, z: 20, ry: -Math.PI / 2 + 0.08, kind: 'watch' },
+    { x: 12.5, z: 30, ry: -Math.PI / 2 - 0.06, kind: 'lean' },
+    { x: 12.5, z: 40, ry: -Math.PI / 2 + 0.12, kind: 'phone' },
+    { x: 0.5, z: 24, ry: Math.PI / 2 - 0.1, kind: 'sway' },
+    { x: 0.5, z: 34, ry: Math.PI / 2 + 0.06, kind: 'sway' },
+    { x: 0.5, z: 42, ry: Math.PI / 2 - 0.04, kind: 'watch' },
     { x: 12, z: 44, ry: Math.PI, kind: 'phone' },
     { x: -16, z: 44, ry: Math.PI * 1.05, kind: 'lean' },
     // #9042 — the band's own two: a watcher and a phone-thumb beside the new
