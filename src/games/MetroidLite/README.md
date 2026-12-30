@@ -120,13 +120,26 @@ that never started), re-seats on a new road, and releases.
   used to cost only breath) and a third crawler in the relic hall. The flow
   machine refuses spike landings, so the zero-hit win route is re-earned by
   construction around them — metroidcheck replays it, 54/54.
+- ~~The cave has no survivability upgrade: energy is a flat 4 pips forever —
+  the HUD never grows, and every beacon touch and every death recharges to the
+  same 4, so the teeth and the shaft ahead cost the same breath as room A.
+  Metroid's core answer to that is the Energy Tank: pick it up and the ceiling
+  itself rises, permanently, for the run.~~
+  #12531 (scout round 2): the ENERGY TANK is in — one canister on the room-C
+  shelf the climb already walks; taking it lifts `maxEnergy` by 2 and refills
+  to it, and every later beacon and respawn recharges to the new ceiling. It
+  is a reward, not a door: it lives outside `world.items`, so the gate chain's
+  "every upgrade collected" promise and the zero-hit win are untouched.
+  metroidcheck's TANK section pins the growth, the beacon and death refills
+  and the demo route taking it — proven able to fail (64/64).
 
 ## Verify
 
 ```bash
-npm run metroidcheck      # 54 checks: sim purity, the script's zero-hit win,
+npm run metroidcheck      # 64 checks: sim purity, the script's zero-hit win,
                           # parallax factor law, gadget rules, beacon saves,
-                          # the jump's voice (#9616), the late-game swarm (#9620)
+                          # the jump's voice (#9616), the late-game swarm (#9620),
+                          # the energy tank's ceiling (#12531)
 npm run metroidplay       # browser drive: real keys, predicted star pixels
 npm run watchcheck -- --only metroid   # the WATCH pilot + batch-23 source pins
 npm run lint:metroid
