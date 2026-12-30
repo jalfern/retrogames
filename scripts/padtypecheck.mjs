@@ -204,8 +204,15 @@ ok(Object.keys(PAD_TYPE_LABELS).length === PAD_TYPES.length, 'every type has a l
         // #3948 docked the panel further down under the shared chrome: 0.5rem
         // became a fixed 80px, and the stage reserve became a px calc. The audit
         // is unchanged — panel top-anchored with the inset, reserve rides it.
-        ok(/top: 'calc\(80px \+ env\(safe-area-inset-top\)\)'/.test(lem), 'LEMMINGS panel docks at the top edge (#3132, #3948 chrome dock)')
-        ok(/top: play \? `calc\(\$\{LAYOUT\.panelReserve\}px \+ env\(safe-area-inset-top\)\)` : 0/.test(lem), 'LEMMINGS stage reserve moved with the panel (#3132, #3948 chrome dock)')
+        // #12647: 5d66636 (#12507, with #12512/#12516) made the dock values
+        // DATA — LAYOUT.dockShort on short viewports, panelWrapExtra /
+        // hudNarrowExtra on narrow ones — so the two literals moved from the
+        // inline `80px` / `LAYOUT.panelReserve` to the dock's own `${dock.panelTop}px`
+        // / `${dock.reserve}px`. The re-anchored regexes are dock-form-only: a
+        // chrome move back to the bottom edge drops the `top:` anchor (and the
+        // inset) and still dies here — the audit's law is unchanged.
+        ok(/top: `calc\(\$\{dock\.panelTop\}px \+ env\(safe-area-inset-top\)\)`/.test(lem), 'LEMMINGS panel docks at the top edge (#3132, #3948 chrome dock; #12507 dock data)')
+        ok(/top: play \? `calc\(\$\{dock\.reserve\}px \+ env\(safe-area-inset-top\)\)` : 0/.test(lem), 'LEMMINGS stage reserve moved with the panel (#3132, #3948 chrome dock; #12507 dock data)')
         const verbs = ["label: 'BLOCK', code: 'Digit1'", "code: 'Digit2', pad: 2", "code: 'Digit3', pad: 3", "code: 'Digit4', pad: 5"]
         ok(verbs.every((v) => blockOf('/lemmings').includes(v)), 'LEMMINGS full diamond carries BLOCK/BOMB/CLIMB + R DIG (#3132)')
         ok(/reads: \['pointer', 'a', 'b'\]/.test(blockOf('/lemmings')), 'LEMMINGS pad shows ✕ ACT + ○ BLOCK in full (#3132)')
