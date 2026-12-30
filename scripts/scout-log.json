@@ -310,11 +310,11 @@
   ]
  },
  "Rogue": {
-  "last": "2026-12-21T08:30:00Z",
+  "last": "2026-12-30T03:52:00Z",
   "found": 2,
-  "note": "Build scout for #9500 (polish pass). Sized gap 1 at play distance first (the issue's ask): over 300 seeds x dlvl 1-10, 4.89% of item placements are rings and 0.85 co-located pair-cells per dungeon — a player meets one ring in ~53% of floors; the replacement-law change is player-visible but sparse, ship it with an honest README note, not fanfare. Two gaps found: (1) PHONE ITEM-USE IS A DEAD END — the d-pad opens quaff/read/wear_ring/eat/drop menus, but every menu screen's only pointer handler is onPointerDown={closeMenu} (#9475's tap-anywhere-cancels) and the pad unmounts while a menu is open, so a phone player can never select an entry; item use is keyboard-only today. (2) gap 2's skipped r_guess naming prompt sits behind that same dead-end menu chain — phone-visible the moment item use works. Gap 5 (flee greedy vs room-routing) is NOT player-noticeable in short corridors — leave for a dedicated routing PR. Prior scout (#9414) kept its findings: rings already half-shipped; stone-map names are ASCII-art, not meaning.",
+  "note": "Scout round 2 (#12596), played as a player: attract + desktop run + phone leg on seed 4242, menus and both pads exercised. Two player-visible legibility faults found AND shipped in-session: (1) the phone map squeezed 80 columns to ~4.9px a character — now a legible cell floor (0.85 scale) with a hero-centred camera panning the overflow; (2) the help page ran under the opaque arcade boards — every key label hidden left, descriptions clipped right — now inset by --rail-w with wrapping columns. Both view-layer only; sim/buildGrid/replay hashes untouched (roguecheck 250/0). No new cart gaps: the open bullets (identify targets all rings of a kind, skipped r_guess prompt, SEEINVIS no-op, dart-trap STR drain, STEALTH) re-confirmed verbatim; the #9500 phone-menu dead end still stands for a future lane.",
   "issues": [
-   "#9500"
+   "#12596"
   ]
  },
  "MissileBattle": {
