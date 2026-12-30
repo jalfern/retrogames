@@ -3305,7 +3305,13 @@ const SSXGame = () => {
                     <div data-heatend="1" className="absolute inset-0 flex items-center justify-center">
                         <div className="bg-black/75 border border-cyan-300/40 rounded-lg px-6 py-4 text-center font-mono text-cyan-50 min-w-64">
                             <div className="text-[10px] tracking-[0.3em] text-cyan-300/80 mb-1">HEAT {heatEndUi.heat + 1}/{HEATS} — STANDINGS</div>
-                            <div className="text-sm font-bold text-yellow-300 mb-2">YOU FINISHED P{heatEndUi.place} · +{PLACE_PTS[Math.min(5, heatEndUi.place - 1)]} PTS · {fmtTime(heatEndUi.t / 60)}</div>
+                            {/* #12528: the card carries three places in three scopes — the
+                                yellow line is THIS HEAT's place, the rows below are the
+                                cumulative tourney book, the footer is the cut law's verdict.
+                                One card, one reader, three numbers that agree only inside
+                                their own scope: each quantity names its scope now. */}
+                            <div className="text-sm font-bold text-yellow-300 mb-2">THIS HEAT · YOU FINISHED P{heatEndUi.place} · +{PLACE_PTS[Math.min(5, heatEndUi.place - 1)]} PTS · {fmtTime(heatEndUi.t / 60)}</div>
+                            <div className="text-[9px] tracking-widest text-cyan-200/50 mb-1">TOURNEY · CUMULATIVE POINTS</div>
                             {heatEndUi.rows.map((row, i) => (
                                 <div key={row.name} className={`flex items-baseline gap-2 text-xs leading-5 ${row.you ? 'text-yellow-300 font-bold' : 'text-cyan-100'}`}>
                                     <span className="w-5 text-right opacity-60">P{i + 1}</span>
@@ -3313,7 +3319,7 @@ const SSXGame = () => {
                                     <span className="ml-auto tabular-nums">{row.pts}</span>
                                 </div>
                             ))}
-                            <div className="mt-2 text-[9px] tracking-widest text-cyan-200/50">{heatEndUi.cut ? `OUT OF THE CIRCUIT — P${heatEndUi.cut.place} DOES NOT ADVANCE` : heatEndUi.heat + 1 >= HEATS ? 'THE FIELD RIDES OUT — TOURNEY DECIDES' : 'NEXT HEAT LOADING…'}</div>
+                            <div className="mt-2 text-[9px] tracking-widest text-cyan-200/50">{heatEndUi.cut ? `CUT · OUT OF THE CIRCUIT — P${heatEndUi.cut.place} DOES NOT ADVANCE` : heatEndUi.heat + 1 >= HEATS ? 'THE FIELD RIDES OUT — TOURNEY DECIDES' : 'NEXT HEAT LOADING…'}</div>
                         </div>
                     </div>
                 )}

@@ -779,6 +779,38 @@ r.check('the landscape select column scrolls instead of clipping its header (#10
     await pillArm('touchpad=1&padtype=tilt', 'TILT')
 }
 
+// ---- #12528: the heat-end card scopes its three places ----
+// Scout round 37 (#12528, slot c): the interlude card carried THREE places in
+// three scopes with nothing marking which quantity belonged where — the yellow
+// line is THIS HEAT's place, the rows are the cumulative tourney book, the
+// footer is the cut law's verdict. In heat 1 the scopes agree by accident
+// (one heat banked); from heat 2 the yellow line and the rows' order diverge
+// and one card reads as a contradiction. The fix is labels, not numbers
+// (#7893's spirit): this leg books a heat with the finishNow lever, reads the
+// live interlude DOM and pins the scopes — plus the numbers staying put.
+{
+    const p7 = await browser.newPage({ viewport: { width: 900, height: 640 } })
+    p7.on('pageerror', () => { pageErrors++ })
+    await p7.goto(URL, { waitUntil: 'load' })
+    await p7.waitForFunction(() => !!window.__ssxTest, null, { timeout: 15000 })
+    await p7.keyboard.press('ArrowRight') // attract -> select (#8002 item 4)
+    for (let i = 0; i < 40; i++) { if ((await p7.evaluate(() => window.__ssxTest.probe().screen)) === 'select') break; await p7.waitForTimeout(150) }
+    await p7.keyboard.press('Space') // confirm -> RACE; first race of a session opens on the warmup
+    await p7.waitForFunction(() => { const q = window.__ssxTest.probe(); return q.screen === 'play' && q.phase === 'run' }, null, { timeout: 30000 })
+    // the practice line books the warmup and chains the session's first heat (#8002 item 5)
+    await p7.evaluate(() => window.__ssxTest.finishNow())
+    await p7.waitForFunction(() => { const q = window.__ssxTest.probe(); return q.mode === 'race' && q.phase === 'run' && q.heat === 0 }, null, { timeout: 40000 })
+    await p7.evaluate(() => window.__ssxTest.finishNow())
+    await p7.waitForFunction(() => !!document.querySelector('[data-heatend="1"]'), null, { timeout: 30000 })
+    const txt = await p7.evaluate(() => document.querySelector('[data-heatend="1"]').innerText)
+    const rows = await p7.evaluate(() => [...document.querySelectorAll('[data-heatend="1"] .tabular-nums')].map((el) => Number(el.textContent)))
+    r.check('#12528 the heat-end card names each place\'s scope — THIS HEAT on the yellow line, TOURNEY on the rows',
+        /THIS HEAT · YOU FINISHED P\d/.test(txt) && /TOURNEY · CUMULATIVE POINTS/.test(txt), txt.replace(/\n/g, ' | ').slice(0, 200))
+    r.check('#12528 the scopes are labels, not numbers — the YOU row still banks the heat\'s 10 pts and the footer reads NEXT HEAT LOADING',
+        rows[0] === 10 && /NEXT HEAT LOADING/.test(txt), JSON.stringify({ rows, tail: txt.split('\n').pop() }))
+    await p7.close()
+}
+
 r.check('zero page errors', pageErrors === 0, String(pageErrors))
 await page.close()
 await page2.close()
