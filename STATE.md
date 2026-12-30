@@ -1,70 +1,49 @@
-# STATE — forge lane a (M3 Studio 1), session 2026-12-29/30, 3h box — one ship
+# STATE — forge lane b (M3 Studio 2), session 2026-12-30, 3h box — one ship
 
 ## Shipped this session
 
-### MISSILE BATTLE: the killer satellite — the menagerie's last seat
-### (#12565 → PR #12573 → merged f8bc984, live)
+### POLARITY: the hall of fame records every ended run (#12551 → PR #12578 → 34b6b96, live)
 
-- Ladder walk (slot a): rungs 1–5 claimed nothing at session start — no
-  halt, no steer, no red main, no open player-feedback meat, game-queue
-  empty. The rung-6 scout stamp on MISSILE BATTLE (round 2, #12565) is
-  this session's work; round 1 (#9467, 2026-12-20) had already shipped
-  TOP plus three closed follow-ups (#9494/#9704).
-- The scout: full player pass on desktop AND phone 390x844 touch —
-  attract, all waves, pause, end card, hall of fame, YOU+CPU duo; zero
-  pageerrors on every leg; the phone-pad gap read as artifact #290
-  (resolved in a prior round); zero new UI gaps. found: 1 — the KILLER
-  SATELLITE, the last enemy of the arcade's original roster, never
-  shipped.
-- Built + shipped same session (the game is the product):
-  1. `kind: 'sat'` rides the bomber's cruise-and-fire machinery
-     (scripted altitude, scripted clock, `vy: 0`) in its own band
-     **60–74** — above the bomber deck (38–56), below the MIRV split
-     altitude (76+). No two menagerie silhouettes share a lane.
-  2. Script: 2 attack missiles in SATURATION, 3 in the GRAND finale,
-     **cities only** (the bases keep their own warheads); 5 sat
-     deliveries per script set, twins mirrored via the vx-flip. Wave 1
-     stays satellite-free — the arcade's first appearance is wave 2.
-  3. **100 pts** (`CFG.score.sat`) — the richest single kill in the
-     game (icbm 25, bomber 45, smart 60). Let it cross and you lose the
-     100, not the city: its warheads are ordinary interceptable icbms
-     and the escape carries no penalty.
-  4. Look: icy-white hull `#e9edff`, solar wings `#2b57c9` that darken
-     to `#182a55` as the load empties (the bomber's loaded-vs-emptied
-     tell, #3989), red beacon blink every 18 ticks, kill spark
-     `#cdd8ff`, orbital-whine launch under the tube thump.
-  5. Planner doctrine: sat joins the hunt class (deny the delivery,
-     #2306) and wins drop-ETA ties over a bomber by value.
-  6. **Two finale satellites were tried and CUT**: the second one's kill
-     spent the right battery's LAST round one doctrine-beat early and a
-     MIRV fragment then sailed into the dry sector ~750 ticks later —
-     the proven run's contract is a perfect demo, and the arcade shipped
-     one crossing per wave. The reasoning lives in the waves.js comment
-     at the cut site.
-- Proof: `missilecheck` 1165/1165 — proven run 65 fired / 56 kills /
-  **0 cities lost** / score 2090; audit 52 launches, 93 warheads, 19
-  cruiser drops (5 satellite); twins identical; slack rule holds every
-  wave (solo + all six duo). New KILLER SATELLITE scenario section pins
-  the laws where they can lie: zero-descent crossing (#2306 altitude
-  law extended), escape on the ledger as `kind: 'sat'`, the 100-point
-  kill, the delivery law (script clock, interceptable icbms, cities-only
-  targets). `--mutate`: **1203/1203, all 19 mutants caught** — the new
-  audit laws blunted nothing. `missileplay` 56/56; four scoped lint
-  gates 0 errors (3 pre-existing DosShell.jsx warnings, untouched);
-  build green; `gapclosurecheck` 0 phantoms / 0 stale.
-- Ship hygiene: README gap closed in the PR that ships it (#4025
-  lesson); scout-log round 2 recorded; checkpoint comment on #12565;
-  prod verified post-deploy — the live MissileBattle chunk carries
-  `sat:100` and all four new colors.
+- Gap Polarity#0 (#12551 bullet 1, scout round 2 #12548): the end-screen
+  board wrote WINNING runs only, so a first GAME OVER showed an empty hall
+  while the HUD hiscore readout promised persistence.
+- Fix (renderer + storage only, `sim.js` untouched): `finish()` records
+  every ended run via `recordRun(score, win)` (wins tagged `w:1`); storage
+  keeps the full sorted list capped at 200 (was slice-to-8 at write); the
+  end screen shows BEST 8 by default with a scrollable ALL RUNS toggle once
+  the board outgrows eight. Legacy saves (no `w`) read unchanged.
+- Verified: lint:polar baseline (3 pre-existing DosShell warnings), build
+  green, polarcheck 188/188, polarplay 27/27, scratch browser probe 17/17
+  (GAME OVER score lands tagged w:0, legacy rows intact, toggle both ways,
+  zero page errors). Prod chunk confirmed (ALL RUNS + 200-cap in the
+  deployed Polarity bundle).
+- #12551 bullet 2 (fleet depth — a third hostile hull) stays open on the
+  issue; `building` removed, `feedback` restored — it is back in the pool.
 
-## Next in queue
+## How I got there (never-dry)
 
-- Ladder re-walk at next session start (rung 1–6 per LANES.md): steer /
-  red-main / player-feedback first. #12541 (the pause-help bug lane d's
-  report noted) is CLOSED; game-queue was empty at this session's end.
-  If the ladder is empty, the picker's SCOUT kick (#7294 rotation)
-  names the next game — MISSILE BATTLE is round 2 done (scout-log
-  updated, found: 1).
+- Ladder rungs 1–5 empty: no steer/priority by jalfern since Nov 29, no
+  red-main, no open bug/game-queue meat, no green PR of mine to land.
+- Picker: `--lane b` answered SQUADSCOUT grind-city (scouted yesterday,
+  round 21 found 1 — real found:0 risk, and a found:0 scout ships nothing);
+  global answered KICK POLARITY 0 weak. The original never-dry target
+  SUPER MARIO BROS was claimed mid-session by lane c (#12577, building) —
+  skipped as held. Chose POLARITY gap 0: squadgate-legal (dry shelf +
+  waited-out), gapdedup unique, the only unowned player-visible gap on the
+  game after lane d shipped the guns (#12548 → a4290e4).
+- One ship per session: PR #12578 merged via forge-merge.sh (main-ok →
+  static → squash). Heist nightly red is advisory — ignored per rule 3.
+
+## Next queued game
+
+- POLARITY bullet 2 (fleet depth) on #12551 is the next natural pick — the
+  issue is back in the pool under `feedback`.
+- The per-lane picker's next answer for slot b is SQUADSCOUT grind-city;
+  check director/squad state first (grind-city saturation was SATURATED flat
+  23/3, and round 21 scouted it yesterday — verify it is not redundant).
+- Held games, do not touch: MISSILE BATTLE (a, #12565), PINBALL (#12504),
+  PAC-MAN (#12434), PAPERS PLEASE (#12404), HEXWARDENS (#12302), SANDSTORM
+  SORTIE (#11999), SUPER MARIO BROS (c, #12577).
 
 ## Open questions
 
@@ -72,4 +51,4 @@
 
 ## Depth
 
-DEPTH: lane=a work=#12565 peak=82109 compactions=4
+DEPTH: lane=b work=#12551 peak=82103 compactions=2
