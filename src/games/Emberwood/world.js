@@ -506,7 +506,7 @@ export const SCREENS = {
         'vaaavvvvvaaaaaav',
         'vvvaaaaaaaaaaaav',
         'vaaaaaaaaavvvaav',
-        'vaaaaaaaaavvvaCv',
+        'vaaaaaaaaavvvCav',
         'vaaaaaaaaaaaaaav',
         'vvvvvvvvavvvvvvv',], {
         dark: true, spawn: [8, 10], req: 'emberTaken',
@@ -557,7 +557,7 @@ export const SCREENS = {
         '#...#..........#',
         '#..~~~.........#',
         '#..............#',
-        '#.....##...C...#',
+        '#.....##.....C.#',
         '#..............#',
         '################',
     ], {

@@ -248,6 +248,16 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 
 ## Honest gaps (QA polish pass will own these)
 
+- **(scout 2026-12-30, #12623 round 46) The crack chars in ASHFELL ASCENT and
+  HOLLOW SPIRE II sat one tile off their meta cracks — SHIPPED (#12632).** The
+  bombable crack box drew on a walkable floor tile and the hero walked straight
+  through the rendered crack, while an orphan solid rock stood on the tile the
+  map row marked `C` (ow-20 (14,8), d3-e1 (11,8)) and the real crack had no
+  char, hence no solidity. Every other room in the vale pairs its map char with
+  its meta crack; these two did not. The rows now read `vaaaaaaaaavvvCav` and
+  `#.....##.....C.#`; a probe proved the crack tile solid-until-opened,
+  walkable-once-open and the orphan tile open floor.
+
 - **(scout 2026-12-27, #11996 round 43) The town pond — the look page's named
   care element — read as a framed slab. — SHIPPED (#11996).** The shore foam ran
   0.25-0.85 white along every wet edge and, strip after strip, fused into an
@@ -2303,3 +2313,68 @@ never the (6,2) post's own seat; (2) read the swipe arc within 12 frames of
 the slash or gate on `simState().arc` immediately; (3) wait past 1.5 s before
 pressing the death card; (4) check the pager's own text, not CONTROLS, when
 proving the pause card.
+
+## Scout notes (SCOUT EMBERWOOD rotation #46, #12623, slot c, 2026-12-30): found: 1
+
+Played as a player on desktop 1280x720 real keys and phone 390x844 + 844x390
+trusted CDP touch; zero pageerrors on every leg. Surfaces: the shop buy-through
+from the keeper hug with the live purse (embers 200 -> 180 -> 150, a potion and
+four bombs into the pack); the chest and key-door law from exact seats; the bow
+draw ring locking at the twelfth tick and the release spending an arrow on both
+legs; bomb cracks in ASHFELL ASCENT and HOLLOW SPIRE II; the ASHFELL warp into
+HOLLOW SPIRE I; the goal and bossHint signs read from their own seats; the
+tuskroot telegraph cycle (st=6 charge, then rest=31) and an arrow kill; the
+wind-rune sw-g1 fired by a gust opening dr3-1; the vent hazard in HOLLOW SPIRE
+III — one tile from an open vent, past the entry grace, two hearts gone in
+2.6 s; autosave on a screen move and the KeyL continue after a reload (embers
+77 restored to ow-10); the pause pager pages 2-4 at portrait height with RESUME
+pinned on every page; the phone verbs (stick drag dy=0 with the dir exact, ACT
+hold-draw locking the cue and spending an arrow on a fresh page, the BOMB chip,
+the POTION refusal "NO POTIONS LEFT" then a full drink at 1/3); death and the
+rise at the dungeon entrance; in THE HOLLOW KING the sword clank, the
+mantle-holds line and the first mantle strip (3 -> 2) landed, and the
+cinderhawk took sword bites while uncharged.
+
+The one gap, fixed by this PR: **the crack chars in ASHFELL ASCENT and HOLLOW
+SPIRE II sat one tile off their meta cracks.** The bombable crack box drew on a
+walkable floor tile — the hero walked straight through the rendered crack — and
+an orphan solid rock stood on the tile the map row marked `C` (ow-20 at (14,8),
+d3-e1 at (11,8)), while the real crack had no char and so no solidity. Every
+other room in the vale pairs its map char with its meta crack; these two did
+not. The rows now read `vaaaaaaaaavvvCav` and `#.....##.....C.#`, and a probe
+proved the law on both seats: the crack tile is solid until its meta crack
+opens, walkable once it opens, and the orphan tile is open floor.
+
+Ruled out for round 47 (new, not on round 45's list):
+
+1. The ACT arc reading null mid-hold — the slash fires on the RELEASE edge
+   (mid-hold null on a 70 ms tap and a 300 ms hold alike; arc frames 4-5 after
+   release). The phone ACT tap and every late read of the family are this law.
+2. An open door transitions on the step-on; a closed door spends its press
+   first (the key door eats a key and opens on the press, the walk-through
+   transitions) — pressing then reading the screen reads the wrong side.
+3. The crack's ember reveal is a scatter pickup, not an instant grant — the
+   same seat read 0 at +1.1 s on one run and 30 on another; sweep the scatter.
+4. The vent breath is lethal at one tile past the grace — the hazard law holds,
+   and the entry grace re-arms on spawn and on continue.
+5. The lit-floor lattice in the dark spire rooms is the lit floor texture, not
+   a debug lattice or a hazard tile.
+6. The pager carries four pages at portrait height, not five; › no-ops on the
+   last page and RESUME stays pinned.
+7. The Hollow King mantle chain is half-proven: the teach reads land from the
+   player side (steel clanks with "CINDER MANTLE — LOOSE THE WIND TO STRIP IT";
+   a gust at the mantled king answers "THE MANTLE HOLDS — SEAL THE SPORE
+   VENTS FIRST"), both lair vents seal by gust, and the first gust strips
+   3 -> 2. The chain to the bare core and the Dawn Heart chest was not
+   completed: after the first strip the king drifts off the gust's column (the
+   gust seat must follow his x, not only his y) and the hero dies every ~4
+   rounds at close range. The cinderhawk took its first sword bites on the same
+   read (hp 9 -> 7 while uncharged).
+
+Driver lessons for round 47: (1) a seated phase inside an enemy's walk line
+eats contact damage — keep alive (rise plus a drink) between beats, or seat
+three tiles out and fight at arrow range; (2) a door gate must walk through
+before it reads the screen; (3) read `progress.*` (chests, doors, switches,
+ventsOff), never `msg` — messages expire in under a second; (4) goto-seat every
+interaction, then face and press at 180 ms; (5) a crack seat is the open tile
+above the map `C`, faced down.
