@@ -1042,7 +1042,13 @@ console.log('round clear, intermission briefs, fruit cues & stage tell (#3667)')
     ok(/if \(phase\) \{[\s\S]{0,700}?return\s*\n\s*\}/.test(src2), 'the world does not step while a phase runs')
     ok(/eat: \(kind\) => \{[\s\S]{0,240}fruitEatTones\(kind\)/.test(src2), 'the live fruit cue is driven by the eaten kind')
     ok(/if \(stNow > lastStage\) \{\s*\n\s*stageFlash = 30/.test(src2), 'a stage climb pulses the HUD (a tell, not just audio)')
-    ok(/if \(!isAttractMode\) \{[\s\S]{0,600}?SCORE: \$\{gs\.score\}/.test(src2), 'attract never paints the live HUD (#4190)')
+    // #12667: the tell rides where the eye is — the SCORE row and the maze
+    // edge — not only the bottom ROUND row the player is not watching.
+    ok(/stageFlash > 0 \? '#ffe14a' : '#ffffff'/.test(src2) && /hudY - 6 - \(stageFlash > 0 \? 2 : 0\)/.test(src2),
+        'the SCORE row carries the stage-lift tell where the eye is (#12667)')
+    ok(/if \(stageFlash > 0 && !isAttractMode\) \{/.test(src2) && /rgba\(255, 225, 74, \$\{\(0\.85 \* stageFlash\) \/ 30\}\)/.test(src2),
+        'the maze edge frames the stage lift, decaying over the flash, never on attract (#12667)')
+    ok(/if \(!isAttractMode\) \{[\s\S]{0,900}?SCORE: \$\{gs\.score\}/.test(src2), 'attract never paints the live HUD (#4190)')
     ok(/lastStage = 0; stageFlash = 0/.test(src2), 'a human start clears the tell state')
 }
 

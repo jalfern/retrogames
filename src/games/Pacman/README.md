@@ -81,8 +81,11 @@ other axis; a 180 is instant; turns start up to 4px early).
   `FRUIT_TONES` gives every kind
   its own rising arpeggio (cherry keeps the EXACT old two-tone — identity;
   note count and top pitch only climb with the value); `stepFruit` now hands
-  the eat hook the kind. A `speedStage` climb fires one sweep + a HUD ROUND
-  pulse (`stageFlash`, 30t) so the ladder is legible mid-play. `__pacTest`
+  the eat hook the kind. A `speedStage` climb fires one sweep + the
+  `stageFlash` tell (30t): the bottom ROUND pulse plus — #12667, where the
+  eye actually is — the SCORE row turning tell-yellow with a 2 px pop and a
+  decaying tell-yellow trace framing the maze edge, so the ladder is legible
+  mid-play. `__pacTest`
   reports `phase/phaseT`; DebugKit gains a Clear-maze cheat.
 - **Tunnel-crawl audio (#3677 item 1):** the half-speed law now has a voice.
   `stepTunnelRumble` (pure, in `move.js`) fires on the tick a ghost ENTERS the
