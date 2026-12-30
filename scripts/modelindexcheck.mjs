@@ -153,7 +153,7 @@ mut2.libraries = mut2.libraries.filter((l) => l.id !== 'polyhaven')
 check(!REQUIRED.every((id) => mut2.libraries.map((l) => l.id).includes(id)), 'mutant (drop a required library) breaks the five-library gate')
 const mut3 = JSON.parse(JSON.stringify(idx))
 mut3.libraries.find((l) => l.id === 'kaykit').license = 'ARR'
-check(mut3.libraries.filter((l) => licenseGate(l.license) === 'ship').length < 12, 'mutant (relicense a CC0 source to ARR) breaks the twelve-source gate')
+check(mut3.libraries.filter((l) => licenseGate(l.license) === 'ship').length < 13, 'mutant (relicense a CC0 source to ARR) breaks the thirteen-source gate')
 const mut4 = JSON.parse(JSON.stringify(idx))
 for (const l of mut4.libraries) if (l.id !== 'polyhaven') l.kinds = (l.kinds || []).filter((k) => k !== 'sky')
 check(mut4.libraries.filter((l) => (l.kinds || []).includes('sky')).length < 2, 'mutant (strip sky from every source but one) breaks the kind-coverage gate')

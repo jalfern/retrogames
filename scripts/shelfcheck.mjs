@@ -292,5 +292,24 @@ check(shelf.totals && Math.abs(shelf.totals.bytes - tBytes) < 8, `totals.bytes m
 // a review, not a silent third ratchet.
 check(tBytes < 4.25 * 1024 * 1024, `shelf ≤ 4.25 MB (${(tBytes / 1024).toFixed(0)} KB)`)
 
+// ---- 7. Surfaces (#12128): every plate under public/models/textures/ is a
+// library pull, and a pull records its provenance beside the maps. The shelf's
+// law is CC0/public-domain only, so a surface with no recorded licence — or a
+// recorded licence that is not CC0/public domain — fails here, exactly as a
+// non-CC0 GLB fails in section 2. asphalt_02 sets the shape: a README
+// "Provenance:" block carrying a source URL and the licence verified at source.
+const TEXTURES = join(MODELS, 'textures')
+const plates = existsSync(TEXTURES)
+    ? readdirSync(TEXTURES, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)
+    : []
+check(plates.length >= 1, `${plates.length} surface plate(s) on the shelf`)
+for (const plate of plates) {
+    const readme = join(TEXTURES, plate, 'README.md')
+    if (!existsSync(readme)) { bad(`${plate}: no README.md — a surface with no recorded licence`); continue }
+    const txt = readFileSync(readme, 'utf8')
+    check(/source:\s*<?https?:\/\/[^\s>]+>?/i.test(txt), `${plate}: README records its source URL`)
+    check(CC0.test(txt), `${plate}: recorded licence is CC0 / public domain`)
+}
+
 console.log(`\nshelfcheck: ${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)

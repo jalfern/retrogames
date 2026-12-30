@@ -1,7 +1,7 @@
 {
   "schema": "retrogames-model-libraries/1",
-  "version": 3,
-  "updated": "2026-12-26",
+  "version": 4,
+  "updated": "2026-12-30",
   "policy": "Link, never mirror. The shelf (public/models/shelf.json) holds what the arcade OWNS (CC0, GLB, iPhone-sized); this index holds where to LOOK before modelling anything. Only models a game actually uses may be pulled in — converted to GLB and sized for iPhone — and every pull re-checks the license at the source. CI never downloads from these sources.",
   "gate": {
     "ship": "CC0 / public domain — may be added to the shelf directly (keep the LICENSE beside it)",
@@ -183,6 +183,45 @@
       "physics": false,
       "pull": "manual download outside CI (non-GitHub network rule); resize/compress via scripts/blender.sh texturize.py",
       "status": "link-list — nothing fetched yet"
+    },
+    {
+      "id": "sharetextures",
+      "name": "ShareTextures",
+      "url": "https://www.sharetextures.com/",
+      "what": "1700+ tileable PBR textures (wood, plaster, metal, fabric, road, abstract) up to 4K, plus a small 3D model set. MatSynth lists 622 materials of sharetextures origin.",
+      "kinds": [
+        "textures",
+        "models"
+      ],
+      "license": "Custom CC0 + Restricted redistribution",
+      "licenseScope": "per-site, read at source 2026-12-30 (sharetextures.com/p/license): free for personal/educational/commercial use, modification allowed, no attribution required — BUT no asset redistribution on other websites, in plugins, or as part of collections without written permission, and no automated downloads/hotlinking. MatSynth's origin label says CC0; the source page's custom-CC0 restrictions win. The shelf MIRRORS assets into a public repo — that is redistribution — so a ShareTextures plate cannot ship to the shelf without their written permission. licenseGate() reads the Restriction token as never until that permission lands; the licenseScope is the reason.",
+      "formats": [
+        "png",
+        "jpg",
+        "webp",
+        "glb"
+      ],
+      "physics": false,
+      "pull": "manual download outside CI (the site also bans automated downloads); resize/compress via scripts/blender.sh texturize.py — but do not commit the result to the repo without written permission (see licenseScope)",
+      "status": "licence read 2026-12-30 (#12128 step 1): custom CC0 with a redistribution ban — NOT a shelf source until written permission lands; MatSynth's 622 'CC0' sharetextures rows are excluded by this read"
+    },
+    {
+      "id": "texturecan",
+      "name": "TextureCan",
+      "url": "https://www.texturecan.com/",
+      "what": "650+ tileable PBR textures (bricks, concrete, ground, marble, metal, paper, plants, plastic, rock, tiles, wood) with sphere/preview renders per material. MatSynth lists 519 materials of texturecan origin.",
+      "kinds": [
+        "textures"
+      ],
+      "license": "CC0-1.0",
+      "licenseScope": "uniform, read at source 2026-12-30 (texturecan.com/terms/): all PBR textures, graphics and photos are CC0 1.0 Universal — free, royalty-free, any purpose including commercial, no attribution, redistribution with your projects and 3D assets allowed. Their disclaimer: brand names/logos/copyrighted graphics inside a material are the user's responsibility — check each plate for branded artwork before it ships (the site's 'All rights reserved' footer is boilerplate; the terms page governs the assets).",
+      "formats": [
+        "png",
+        "jpg"
+      ],
+      "physics": false,
+      "pull": "manual download outside CI (non-GitHub network rule); the per-material detail page offers the map set; resize/compress via scripts/blender.sh texturize.py",
+      "status": "licence read 2026-12-30 (#12128 step 1): clean CC0 — shelf source; nothing fetched yet"
     },
     {
       "id": "nasa",
