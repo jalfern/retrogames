@@ -138,7 +138,7 @@ const Bob = () => {
                 else if (e.type === 'bossKill') { say('BOSS DOWN +' + e.pts, 6); audioController.playSweep(220, 1400, 0.5, 'square', 0.1); shake = 10 }
                 else if (e.type === 'doorOpen') { say('DOOR OPEN!'); audioController.playSweep(520, 1040, 0.3, 'triangle', 0.07) }
                 else if (e.type === 'levelClear') { say(`LEVEL ${e.level} CLEAR`, 6); audioController.playSweep(330, 990, 0.4, 'square', 0.08) }
-                else if (e.type === 'level') say(`LEVEL ${e.level} — ${e.name}`, 6)
+                else if (e.type === 'level') say(`LEVEL ${e.level} — ${gs.lv.theme.name}`, 6)
                 else if (e.type === 'death') { say('OOPS!', 6); audioController.playDeath(); shake = 8; const dp = gs.players.find((p) => p.deadT > 0); if (dp) { burst(dp.x, dp.y, 12, '#ffd0d0'); ring(dp.x, dp.y, '#ffffff') } }
                 else if (e.type === '1up') { say('1UP!', 6); audioController.playSweep(440, 1760, 0.5, 'square', 0.08) }
                 else if (e.type === 'win') { say('YOU RESCUED EVERYONE!', 6); audioController.playSweep(220, 1760, 0.9, 'square', 0.1); shake = 10 }
@@ -968,7 +968,7 @@ const Bob = () => {
             // clump with it. The first row's center slot was empty; the counter
             // now sits between 1UP and HI, clear of both corner pills.
             text(`${gs.enemies.length} left`, W / 2, 8, 7, gs.enemies.length ? '#b9cff2' : '#5dff8f', gs.enemies.length ? 0 : 3)
-            text(gs.lv.name, W / 2, 15, 8, '#d6e6ff', 2)
+            text(`${gs.lv.theme.name} ${gs.lv.number}`, W / 2, 15, 8, '#d6e6ff', 2)
             for (let i = 0; i < LETTERS.length; i++) {
                 ctx.fillStyle = i < gs.letterProg ? '#fff2b0' : 'rgba(255,255,255,0.32)'
                 ctx.font = 'bold 7px monospace'; ctx.textAlign = 'center'

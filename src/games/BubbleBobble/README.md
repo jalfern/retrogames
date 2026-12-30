@@ -646,6 +646,44 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
    this run (the scout's blind keys died the run first) and the phone stick
    is the floating anchor by design, so neither is filed.
 
+5. **The cave's own HUD called cave 20 "CAVE 10" — CLOSED by #12538 (scout
+   round 3, slot e, 2026-12-30):** the canvas HUD line and the level banner
+   printed `lv.name`, the theme-block name with the position inside the
+   theme (`CAVE 10` on the twentieth cave, `PRECIPICE 01` on the first) —
+   while the shell HUD and the level counter carry the absolute cave
+   (`LV 20`, `LEVEL 20`). From cave 11 on the game's own HUD number is
+   always lower than the true cave: a player who has cleared nineteen caves
+   is told they are on cave 10, and the entry banner reads "LEVEL 20 —
+   CAVE 10", two numbers for one cave on one screen. Found by the round-3
+   scout's cave-20 leg (the boss cave's own HUD). Fixed on the display side
+   only — the data keeps both fields: the HUD line now prints
+   `<theme> <absolute>` (`CAVE 20`, `SEA FLOOR 31`) and the entry banner
+   `LEVEL <n> — <theme>` (`LEVEL 20 — CAVE`), so every surface carries the
+   true cave number exactly once and the theme still names the palette.
+6. **The LEVEL n CLEAR toast lands inside the ITEM SHOP card.** The shop is
+   entered on the level-clear beat, and the clear toast (priority 6, ~110
+   ticks) rides in the canvas centre column — exactly where the shop card
+   prints its header, COINS row and first item. On the first shop visit the
+   player reads "ITEM SHOP / COINS 2 / LEVEL 1 CLEAR / SPEED …" as one
+   column (scout round 3, cave-1 shop leg). Open: the toast and the card
+   need their own bands, or the shop card waits the toast out.
+7. **Reserve life pips sit on the cave floor inside the play field.** The
+   pip row draws at the bottom-left ON the floor row, in the field, beside
+   the actors — at a glance a row of small green blobs standing on the cave
+   floor reads as enemies or pickups, not as lives (scout round 3, every
+   leg's bottom-left corner). Open: the pips belong under the field or in
+   the HUD band, where nothing walks.
+8. **The roster is five families plus the boss; the original's other
+   families are absent.** Zenchan / pulppul / tongling / monsta / gouyu
+   cover walkers, a floater, a jumper, the switcher and the water exception;
+   the 1986 original also fields wall-phasing ghosts, a stationary
+   shot-spitter and a secret bonus enemy — movement classes this cave has
+   no answer to. Open, and flagged for Jon under the homage law (gap 1):
+   kinds are homages, never transcriptions, and the ROM roster stays
+   untranscribed by lane law. A phasing family also breaks the planner's
+   row-projected contact bands, so it is a census-shaped build, not a
+   one-line pool entry.
+
 ## Verify
 
 ```bash
