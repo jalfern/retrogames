@@ -1344,40 +1344,71 @@ const PinballGame = () => {
                 ctx.restore()
             }
 
-            // flippers — #5307: the blade wears the sling's tube body plus a
-            // neon-rope cord, not a flat capsule: dark outer edge, chrome core,
-            // shaded far side, lit near edge, glowing cord on the facing side.
-            // Same material language as the slings (#4342) — one stroke idiom
-            // across the frame. Display only; the sweep and the kick are sim.
+            // flippers — #5307: the blade wears the sling's material language
+            // (dark outer edge, chrome core, shaded far side, lit near edge,
+            // glowing cord on the facing side). #12504: the blade tapers
+            // pivot-to-tip into the era's paddle silhouette — a wide boss
+            // narrowing to a rounded nose — instead of a constant-width capsule,
+            // so the flip angle reads at a glance. Same idiom as the slings
+            // (#4342). Display only; the sweep and the kick are sim.
             const f = tb.flippers
             ;['L', 'R'].forEach((side) => {
                 const px = side === 'L' ? f.L.px : f.R.px
                 const a = gs.ang[side] * Math.PI / 180
-                const tx = px + Math.cos(a) * f.len, ty = f.pivotY + Math.sin(a) * f.len
-                let ux = -Math.sin(a), uy = Math.cos(a)
+                const dx = Math.cos(a), dy = Math.sin(a)
+                let ux = -dy, uy = dx
                 if (uy > 0) { ux = -ux; uy = -uy }   // lit edge rides the up-facing side
+                const cross = dx * uy - dy * ux     // which way the nose arc winds
+                const w0 = f.halfW * 1.5, w1 = f.halfW * 0.62
+                // nose centre sits one nose-radius short of the tip so the cap
+                // ends exactly at the old collision tip
+                const bx = px + dx * (f.len - w1), by = f.pivotY + dy * (f.len - w1)
+                const th = Math.atan2(uy, ux), thp = Math.atan2(-uy, -ux)
+                const wedge = () => {
+                    ctx.beginPath()
+                    ctx.moveTo(px + ux * w0, f.pivotY + uy * w0)
+                    ctx.lineTo(bx + ux * w1, by + uy * w1)
+                    ctx.arc(bx, by, w1, th, th + Math.PI, cross > 0)
+                    ctx.lineTo(px - ux * w0, f.pivotY - uy * w0)
+                    ctx.arc(px, f.pivotY, w0, thp, thp + Math.PI, cross > 0)
+                    ctx.closePath()
+                }
+                const sweep = gs.angV[side] !== 0
                 ctx.save()
-                ctx.lineCap = 'round'
-                ctx.shadowColor = pal.glow; ctx.shadowBlur = gs.angV[side] !== 0 ? 12 : 4
-                ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = f.halfW * 2 + 2
-                ctx.beginPath(); ctx.moveTo(px, f.pivotY); ctx.lineTo(tx, ty); ctx.stroke()
+                ctx.shadowColor = pal.glow; ctx.shadowBlur = sweep ? 12 : 4
+                wedge()
+                ctx.fillStyle = gs.tilt ? '#5a6478' : pal.chrome
+                ctx.fill()
                 ctx.shadowBlur = 0
-                ctx.strokeStyle = gs.tilt ? '#5a6478' : pal.chrome; ctx.lineWidth = f.halfW * 2
-                ctx.beginPath(); ctx.moveTo(px, f.pivotY); ctx.lineTo(tx, ty); ctx.stroke()
-                ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = f.halfW * 0.9
-                ctx.beginPath(); ctx.moveTo(px - ux * f.halfW * 0.5, f.pivotY - uy * f.halfW * 0.5); ctx.lineTo(tx - ux * f.halfW * 0.5, ty - uy * f.halfW * 0.5); ctx.stroke()
+                // shaded far side into a lit near core — one gradient across
+                // the blade, so the taper reads as a moulded paddle, not a rod
+                const bg = ctx.createLinearGradient(px + ux * w0, f.pivotY + uy * w0, px - ux * w0, f.pivotY - uy * w0)
+                bg.addColorStop(0, 'rgba(255,255,255,0.30)')
+                bg.addColorStop(0.45, 'rgba(255,255,255,0)')
+                bg.addColorStop(1, 'rgba(0,0,0,0.40)')
+                wedge()
+                ctx.fillStyle = bg
+                ctx.fill()
+                ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1.4
+                ctx.stroke()
+                // lit near edge — the line the eye tracks through the sweep
                 ctx.strokeStyle = gs.tilt ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.6
-                ctx.beginPath(); ctx.moveTo(px + ux * f.halfW * 0.55, f.pivotY + uy * f.halfW * 0.55); ctx.lineTo(tx + ux * f.halfW * 0.55, ty + uy * f.halfW * 0.55); ctx.stroke()
+                ctx.beginPath()
+                ctx.moveTo(px + ux * w0, f.pivotY + uy * w0)
+                ctx.lineTo(bx + ux * w1, by + uy * w1)
+                ctx.arc(bx, by, w1, th, th + Math.PI, cross > 0)
+                ctx.stroke()
                 // neon-rope cord — the blade's own lit rubber, brighter mid-sweep.
                 // #8676 rung 7: the lane guide's lit-rubber law reaches the flipper
                 // too — a soft under-glow band under a thicker core, so the cord
                 // reads as lit rope at rest, not the 1.1 px ghost hairline.
-                const sweep = gs.angV[side] !== 0
+                const c0x = px + ux * w0 * 0.72, c0y = f.pivotY + uy * w0 * 0.72
+                const c1x = bx + ux * w1 * 0.72, c1y = by + uy * w1 * 0.72
                 ctx.strokeStyle = gs.tilt ? 'rgba(90,100,120,1)' : pal.glow
                 ctx.globalAlpha = gs.tilt ? 0.14 : (sweep ? 0.38 : 0.2); ctx.lineWidth = 3.6
-                ctx.beginPath(); ctx.moveTo(px + ux * f.halfW * 0.9, f.pivotY + uy * f.halfW * 0.9); ctx.lineTo(tx + ux * f.halfW * 0.9, ty + uy * f.halfW * 0.9); ctx.stroke()
+                ctx.beginPath(); ctx.moveTo(c0x, c0y); ctx.lineTo(c1x, c1y); ctx.stroke()
                 ctx.globalAlpha = gs.tilt ? 0.35 : (sweep ? 0.85 : 0.6); ctx.lineWidth = sweep ? 1.9 : 1.6
-                ctx.beginPath(); ctx.moveTo(px + ux * f.halfW * 0.9, f.pivotY + uy * f.halfW * 0.9); ctx.lineTo(tx + ux * f.halfW * 0.9, ty + uy * f.halfW * 0.9); ctx.stroke()
+                ctx.beginPath(); ctx.moveTo(c0x, c0y); ctx.lineTo(c1x, c1y); ctx.stroke()
                 ctx.globalAlpha = 1
                 // pivot cap: steel ring over the wood boss
                 ctx.fillStyle = pal.woodHi; ctx.beginPath(); ctx.arc(px, f.pivotY, 5, 0, 7); ctx.fill()
