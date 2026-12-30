@@ -854,7 +854,31 @@ export default function GravelYard() {
                     } else if (k === 'pile') {
                         const c = g.pile.find((pc) => pc.x === x && pc.y === y)
                         const u = c ? c.units : 0
-                        ctx.drawImage(c && c.wet ? (Math.floor(t / 8) % 2 ? S.pile.wetB[u] : S.pile.wet[u]) : S.pile.dry[u], px, py)
+                        // #12094 item 2: the two-frame 1-bit glisten swap blinks, and
+                        // at phone scale a blink is noise, not wet. Frame A stays as the
+                        // seam's base texture (its #10416-raised glints keep the wet read
+                        // at desktop 1x); the BLINK is gone and a sheen now TRAVELS in its
+                        // place — a specular head with a dark anchor slides down the
+                        // sunlit (west/left) cone face once every 1.2 s, staggered per
+                        // column so the seam shimmers as a wave, not a flicker. Pile-owned
+                        // light, transient and local: inside the #11647 ruling (the bed
+                        // keeps its grain; the pools keep the standing light). Draw-only.
+                        ctx.drawImage(c && c.wet ? S.pile.wet[u] : S.pile.dry[u], px, py)
+                        if (c && c.wet && u > 0) {
+                            const cyc = (t + x * 9) % 72
+                            if (cyc < 26) {
+                                const hgt = 4 + u * 6
+                                const q = cyc / 26
+                                const gx = Math.round(px + 16 - 14 * q)
+                                const gy = Math.round(py + 30 - hgt + hgt * q)
+                                ctx.fillStyle = 'rgba(24,14,6,0.5)'
+                                ctx.fillRect(gx + 1, gy + 2, 2, 1)
+                                ctx.fillStyle = 'rgba(214,236,248,0.75)'
+                                ctx.fillRect(gx, gy, 2, 2)
+                                ctx.fillStyle = 'rgba(214,236,248,0.4)'
+                                ctx.fillRect(gx + 2, gy - 2, 1, 1)
+                            }
+                        }
                     } else if (k === 'hopper' || k === 'console') {
                         ovBlit(x, y, px, py) // face cells belong to the plant sprite
                     } else ovBlit(x, y, px, py)
@@ -949,14 +973,30 @@ export default function GravelYard() {
                 for (let i = 0; i < 8; i++) {
                     const isC = i < pl.c && pl.c >= pl.f
                     if (i >= Math.max(pl.c, pl.f)) break
-                    const q = Math.min(1, p * 1.4 - i * 0.07)
-                    if (q <= 0) continue
                     const bayC = isC ? BAY.coarse : BAY.fines
                     const [sx2, sy2] = [plantX + 90, plantY + (isC ? 26 : 42)]
                     const [tx2, ty2] = cellPx(bayC[0], bayC[1])
+                    // #12094 item 2: the 2x2 grade-colored dot died at phone scale —
+                    // fines #c8a878 IS the dirt bed color and coarse #8d7a60 sits in
+                    // the shadow tones, so at 0.76x the whole plume read as nothing.
+                    // Same 8-arc language, but each grain is now an outlined pellet in
+                    // the yard's own pixel grammar: a full 1px dark outline (the gauge
+                    // convention's shade side, wrapped all the way round so the grain
+                    // separates from bed AND sky), the grade core, and a 1px sunlit
+                    // specular top-left. The arc rides higher (10 -> 14) so the sweep
+                    // reads as a plume, not a smear, inside a ~360px band. Stride 0.045
+                    // (was 0.07) keeps the grains touching at mid-arc so the sweep reads
+                    // as a stream, not a dotted line. Draw-only: same ticks, same cap.
+                    const q = Math.min(1, p * 1.4 - i * 0.045)
+                    if (q <= 0) continue
+                    const ax = Math.round(sx2 + (tx2 + 14 - sx2) * q)
+                    const ay = Math.round(sy2 + (ty2 + 14 - sy2) * q - Math.sin(q * Math.PI) * 14)
+                    ctx.fillStyle = isC ? '#3a2c1c' : '#5c4830'
+                    ctx.fillRect(ax - 1, ay - 1, 5, 5)
                     ctx.fillStyle = isC ? '#8d7a60' : '#c8a878'
-                    ctx.fillRect(Math.round(sx2 + (tx2 + 14 - sx2) * q),
-                        Math.round(sy2 + (ty2 + 14 - sy2) * q - Math.sin(q * Math.PI) * 10), 2, 2)
+                    ctx.fillRect(ax, ay, 3, 3)
+                    ctx.fillStyle = isC ? '#d8c49a' : '#f4e0b4'
+                    ctx.fillRect(ax, ay, 1, 1)
                 }
             }
             // #7026 art pass: gauge bezel. The plant gauges were flat #120c08
