@@ -198,9 +198,9 @@
     "note": "scout round 21 (SQUAD SCOUT slot c, #12417): played as a player — cold attract, a full manual run on desktop 1280x720 real keys (pump the drop-in, cruise, ollie + indy grab, manual, chained bank to 3866), phone 390x844 with trusted touch (tap-to-start, pad taps, rode at 8.08 m/s) and a landscape leg; zero pageerrors on every leg; frames held against the frozen set (environment-and-people is the look bar). Found 1: the horizon band and the far rings (r 185-251) rendered as ONE grey-blue washed to <=92% haze with flat sky-ladder fills — the ride-direction backdrop read as fog where the reference keeps its far city colored through its haze. Filed and built same session: FAR_CITY_HUES families per profile (dissolve per rung, haze caps 0.78/0.75) + crown roof-edge light + hashed window dots on the near two rungs — presentation-only, the sim never sees a byte; evidence = deterministic pose pair at tick 133 plus band-region colour numbers (meanWarm 19.27->20.84, meanSat 0.2232->0.2299; hueBuckets 4->17 on the ridden cruise frame). Named residual, not filed: the standees idle poses (next scout shelf); the ground monochrome is the wear law axis."
   },
   "SSX": {
-    "last": "2026-12-27T18:14:35Z",
+    "last": "2026-12-29T20:05:00Z",
     "found": 1,
-    "note": "scout (SCOUT SSX round 36, #11976, slot a): desktop 1280x720 FULL (a race run ridden to the SEMI-FINAL and CUT - OUT OF THE CIRCUIT, P4, the top three go through; a whole freeride ride banked 6357 pts / 6 tricks / 0 bails, first air s=244 on the #11945 opening) AND phone 390x844 with the pad (tap-into-play, JEFF card, pad audit on-canvas) plus spray-count probes on landing and carve incl. a keys-released isolation leg - zero pageerrors every leg; found 1, built 1: the landing spray burst threw a screen-wide bokeh field instead of a cloud at the board - sim pushes impact = max(0,-vy) in m/s (kicker drops land 13-17) but the renderer burst formulas are written for a 0..1 scale (only stompPow normalizes /11): nb=4+impact*10 threw ~164 of the 220-grain field, fan +-20 m across the corridor, lift ~60 m/s against -6 m/s2 gravity and a 0.625 s life (~37 m flights), thud cap pinned every landing at full 0.12; keys-released + near:0 landing still 173 grains proved the burst emitter the sole source (carve = 36, reads tight); fixed renderer-only in index.jsx: landImp = min(1, e.impact/11) - stompPow's own law (#791) - feeds all five burst formulas and the thud volume, fire-gates stay raw (WHEN a burst fires unchanged), sizeMul 1.35 untouched (#8935 deliberate); measured 173 -> 14 grains at landing +250 ms, fan +-2 m, cloud at the board, carve unchanged; ssxcheck 681/681 NO pin rebaseline (the #791 pins assert the sim event, untouched), ssxplay 15/15, build+lint clean; struck: end sheet is mode-aware (earlier misread), trick-name AIR logs a bot artifact (held-grab takeoff->touchdown names INDY AIR/MUTE AIR for real), round-35 exclusions stand without new evidence",
+    "note": "scout (SCOUT SSX round 37, #12528, slot c): played as a player — desktop 1280x720 FULL (attract side-crane spread; select; a WHOLE freeride ride banked 16132 pts / 49 tricks / 22 bails / 2:50.43 with NEW MOUNTAIN BEST + secret venue UNTRACKED; RACE heat 1 ridden to the line and CUT at P6 with the standings card read as a player) AND phone 390x844 real CDP touch (FREERIDE chip, card tap, 75 s on the FULL pad, 13 [data-vc] controls box-audited WHILE screen==='play', JUMP/GRAB taps banking) — zero pageerrors every leg; found 1, built 1: the heat-end interlude's three places (THIS HEAT yellow line / cumulative TOURNEY rows / CUT footer) carried no scope labels — divergence proven from heat 2 by source read; fixed as labels not numbers, pinned by a new ssxmodelcheck leg + hand mutation; WATCH-pill-footer candidate STRUCK stale (#11187's leg pins both pad arms)",
     "issues": [
       "#10689",
       "#10774",
@@ -213,7 +213,8 @@
       "#11631",
       "#11673",
       "#11793",
-      "#11976"
+      "#11976",
+      "#12528"
     ]
   },
   "Myst": {

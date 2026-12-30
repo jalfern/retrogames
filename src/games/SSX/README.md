@@ -809,6 +809,35 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #12528 round 37 (forge slot c, 2026-12-29) — played as a player:
+### desktop 1280×720 at FULL quality (attract reel with the side-crane field
+### spread and the cycling message row; the select; a WHOLE freeride ride banked
+### — 16132 pts, 49 tricks, 22 bails, 2:50.43, NEW MOUNTAIN BEST and the secret
+### venue UNTRACKED opened; RACE heat 1 ridden to the line and CUT at P6 with
+### the standings card read as a player) AND phone 390×844 with real CDP touch
+### (the FREERIDE chip lit, card tap into the ride, 75 s on the FULL pad with a
+### box-audit of all 13 [data-vc] controls WHILE screen==='play' and JUMP/GRAB
+### chip taps banking) — zero page errors on every leg. Found: 1, built: 1.
+
+- ~~**Bullet 1 (top gap, found AND built this session) — the heat-end
+  interlude put three places on one card with no scope labels.** The card's
+  yellow line is THIS HEAT's place (`heatEndUi.place`), its rows are the
+  cumulative tourney book (`g.standings` + provisionals for the DNFs) and its
+  footer is the cut law's verdict — three quantities in three scopes with
+  nothing marking which is which. Round 32 logged the diagnosis; this session
+  reproduced it on a live heat-1 card and read the source: in heat 1 the three
+  agree by accident (one heat banked, so provisional points equal the book),
+  but from heat 2 the yellow line and the rows' order diverge and one card
+  reads as a contradiction — a player cannot tell which number answers "how
+  did I do?". Built as labels, not numbers (#7893's spirit — round 32's own
+  fix proposal): the yellow line opens `THIS HEAT ·`, a `TOURNEY · CUMULATIVE
+  POINTS` label sits over the rows, and the cut verdict opens `CUT ·`. Proof:
+  a new ssxmodelcheck leg books heat 1 with the finishNow lever, reads the live
+  `[data-heatend="1"]` DOM and pins both labels plus the numbers staying put
+  (the YOU row still banks the heat's 10 pts, the footer still reads NEXT HEAT
+  LOADING); hand mutation (drop the `THIS HEAT ·` prefix) turns the leg red,
+  restore turns it green.~~ #12528: BUILT this session.
+
 ### Scout #11976 round 36 (forge slot a, 2026-12-27) — played as a player:
 ### desktop 1280×720 at FULL quality (a RACE run ridden to the SEMI-FINAL and
 ### CUT — OUT OF THE CIRCUIT, P4, the top three go through; a WHOLE freeride
