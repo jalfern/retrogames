@@ -195,9 +195,9 @@
   ]
  },
  "GrindCity": {
-  "last": "2026-12-30T16:05:00Z",
-  "found": 1,
-  "note": "scout round 22 (SQUAD SCOUT slot d, #12634, NEED 13's read): played the SKATED LINE as a player \u2014 desktop 1280x720 real keys (drop-in pump, cruise z -6.7->48 at ~6.5 m/s, ollie + indy grab) and phone 390x844 trusted touch (tap-to-start, pad pumps, A tap); zero pageerrors on every leg. Held the band against environment-and-people.png: found 1 \u2014 past the corridor mouth and #9513's early margins the mid-plaza band (z ~12..45) wears no one until the rim (before: 3 band-box standers, all rim; 5 walker circuits grazing the box edge) while the reference keeps pedestrians at the curb of the line for its whole band. Filed + built same session (#12634): six curb standers on the ridden corridor's sides (lane x~6 lateral ~6 m so #10497's ack reads side-on) + two walker circuits walking ALONGSIDE the line \u2014 never across the ridden ground (a crossing circuit put a point-blank pedestrian in the chase camera; walkers have no ack law); placement tables only, the sim never sees a byte; evidence = before/after band sheets on the flat run + band-box counts 3->9 standers, 5->7 walkers; grindcheck ALL GREEN (1674 PASS)."
+  "last": "2026-12-30T17:52:12Z",
+  "found": 2,
+  "note": "scout round 23 (SQUAD SCOUT slot d, NEED 16's test bed): a full player session \u2014 desktop 1280x720 real keys through a complete 2:00 RUN on THE VIADUCT LINE (lobby seat, RUN, pump held, ollie+grab cadence), phone 390x844 trusted touch (tap card, tap RUN, pad held/tapped), the attract legs; zero pageerrors on every leg. Found 2, shipped 0 game code: (1) the flat pumped ollie cashes BIG AIR +400 and stacks the callout (measured: rise 1.41, launch 0.14, land 0; in play seven BIG AIRs to a 12000 final) \u2014 the drop-context gate built for it reddened 48 grindcheck rows because momentum-pays flat BIG AIR is #3941 slice 1 settled law (pinned into MEGA-funds-meter, spell stacking, the chain): an economy decision for the director/Jon, filed as #12654 with the measurement, gate reverted, pins byte-identical. (2) THE VIADUCT LINE drop-in seats the rider ~2 m from cap 512's cut face facing it \u2014 the card's first ~1.5 s is a point-blank blank wall, the look page's arch rhythm and high deck absent from the opening view; seat/heading territory with pins on it, left open for the next rotation."
  },
  "SSX": {
   "last": "2026-12-30T07:04:20Z",

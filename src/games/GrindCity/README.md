@@ -17829,6 +17829,37 @@ scout (the honest source of the next meat gap) is the next round.
 
 ## Honest gaps
 
+Scout round 23 (2026-12-30, slot d — SQUADSCOUT grind-city, NEED 16's test
+bed: a full player session — desktop 1280x720 real keys through a complete
+2:00 RUN on THE VIADUCT LINE (lobby seat, RUN, pump held, ollie+grab cadence,
+steer nudges), phone 390x844 trusted touch (tap the card, tap RUN, the pad's
+PUMP held and the A face tapped), the attract legs; zero pageerrors on every
+leg — read against THPS (PS1, 1999), the bar this cabinet declares, and the
+ART.md rules):
+
+- **MEASURED, FIX BLOCKED BY SETTLED LAW (#12654): the flat-ground ollie
+  shouts BIG AIR +400.** `sim.js`'s air pay is apex-only (`bigAir(airTop -
+  launchY)`, BIG_RISE 1.30, no landing context): a pumped ollie on flat
+  concrete (launch 0.14, land 0, rise 1.41) cashes a Big Air tier, shouts the
+  callout and banks through the chain — in play the desktop leg stacked seven
+  `BIG AIR!` callouts and +400 x2 links on flat ground to a 12000 final, while
+  the original pays nothing for an ollie on flat. The drop-context gate built
+  for it (landing at/below launch by 0.25, or a proved gap — #10960's own law
+  extended) reddened **48 grindcheck rows**, and the rows that moved name why:
+  "a pumped ollie pays BIG AIR into the chain — rise=1.40", "crest launch
+  reaches MEGA AIR", "MEGA funds the meter", "the spell STACKS on switch" —
+  momentum-pays flat BIG AIR is #3941 slice 1's economy, pinned into the meter,
+  the spell and the chain. That is an economy decision for the director/Jon,
+  not a lane fix: the gate was reverted, the pins byte-identical, the
+  measurement and the question on #12654's record.
+- **OPEN: the viaduct line opens on a wall.** THE VIADUCT LINE's drop-in seats
+  the rider ~2 m from cap 512's cut face facing it — the card's first ~1.5 s
+  is a point-blank blank grey wall (frame r23-03, scout scratch), and the look
+  page's signature (the arch rhythm, the deck line riding high, the white lid)
+  is absent from the opening view; every other park's drop-in opens on its
+  line. Seat/heading territory with grindcheck pins on it — named here so the
+  next rotation measures it rather than guessing.
+
 Scout round 17 (2026-12-28, slot c — SQUADSCOUT grind-city: a Node-sim
 full-length audit of all twenty cards on the game's own v5 brain pads (seed 7,
 bare rig — the same open-loop route every district card is measured with, 760
