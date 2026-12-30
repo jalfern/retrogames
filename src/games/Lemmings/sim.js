@@ -267,6 +267,13 @@ export function stateHash(g) {
     return hash(s)
 }
 
+// #12520 (Lemmings#0): the SURVIVOR LEDGER is the player's record — stamp the
+// run's day in the player's OWN zone. The old `toISOString().slice(2, 10)`
+// stamped the UTC day, so west of Greenwich a run played today read TOMORROW's
+// date on the ledger. Local calendar fields, same YY-MM-DD display.
+export const ledgerDate = (d = new Date()) =>
+    `${String(d.getFullYear() % 100).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
 export function makeGame(level, grid) {
     return {
         level,
