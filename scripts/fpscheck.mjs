@@ -809,7 +809,12 @@ console.log('\n--- automap ---')
     await page.waitForTimeout(400)
     await page.keyboard.press('KeyM')
     await page.waitForTimeout(150)
-    await r.check('M opens the map', (await st()).mapOpen === true)
+    let mop = await st()
+    await r.check('M opens the map', mop.mapOpen === true)
+    // #12492: the fine-pointer half — a desktop with M and Tab keeps the
+    // keyboard hint; the phone half below proves the coarse-pointer twin.
+    await r.check('the desktop header keeps the keyboard hint', mop.mapHint === 'M / TAB: CLOSE',
+        `hint=${mop.mapHint}`)
     await page.keyboard.press('Tab')
     await page.waitForTimeout(150)
     await r.check('Tab closes it again', (await st()).mapOpen === false)
@@ -849,6 +854,25 @@ console.log('\n--- automap ---')
     await r.check('a sleeper that sees the player cries its alert', spot !== null && c1 === c0 + 1,
         `spot=${spot ? 'yes' : 'no'} cries ${c0} -> ${c1}`)
     await call('freeze', false)
+    // #12492: the phone half. A coarse-pointer device has no M and no Tab —
+    // the pad's MAP face is the only verb that closes the map, so the header
+    // must name it. Fresh touch page (no keyboard ever): bare tap starts the
+    // run, the MAP face opens it, and the line the player reads is MAP: CLOSE.
+    const hpage = await openGame(browser, { url, hook: '__keepTest', touch: true, start: false, viewport: { width: 390, height: 844 } })
+    const hBox = await hpage.locator('canvas').boundingBox()
+    await hpage.touchscreen.tap(hBox.x + hBox.width / 2, hBox.y + hBox.height / 2)
+    await hpage.waitForTimeout(500)
+    // The floating stick well (z-40, left half) covers the face diamond's left
+    // edge at 390x844 — a real thumb lands on the exposed right side, so the
+    // tap goes there by coordinate, not at the element centre.
+    const mapFace = await hpage.locator('[data-vc="c"]').first().boundingBox()
+    await hpage.touchscreen.tap(mapFace.x + mapFace.width - 12, mapFace.y + mapFace.height / 2)
+    await hpage.waitForTimeout(250)
+    const hs = await hpage.evaluate(() => window.__keepTest.state())
+    await r.check('the phone map header reads the pad verb, not M / TAB',
+        hs.mode === 'play' && hs.mapOpen === true && hs.mapHint === 'MAP: CLOSE',
+        `mode=${hs.mode} mapOpen=${hs.mapOpen} hint=${hs.mapHint}`)
+    await hpage.context().close()
 }
 
 // 14. The landscape stage (#12483 round 3): the 15rem chrome reserve was tuned
