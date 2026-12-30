@@ -809,6 +809,53 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #12685 round 39 (forge slot d, 2026-12-30) — played as a player:
+### desktop 1280×720 at FULL quality (the attract reel riding itself — tick
+### 156→526 with the message row cycling; the select's eight seats, board rack
+### and lock ladder; a WHOLE freeride ride banked — 11461.5 pts, 14 tricks, 4
+### bails, 1:15.46, NEW MOUNTAIN BEST and the secret venue UNTRACKED opened; a
+### full race tournament on real keys — warmup chained, heats P2/P3/P1 with
+### PIPE AIR +2132 on BIG AIR BASIN, the scoped interlude card live, the
+### tournament lost 22/25 to a competitive field; showoff cleared 37177 vs the
+### house 8000 earning SIG and the PIPE DREAM venue) AND phone 390×844 with
+### real CDP touch (the FREERIDE chip lighting, tap-anywhere and card tap
+### riding, all 13 [data-vc] controls in view while playing, the pause card
+### opening and closing, the landscape ride live; the FULL pad's faces measured
+### ON THEIR OWN DISCS by data-key — the GRAB face's 70 ms TAP and 250 ms hold
+### each latching INDY at 61 fps, the B-FLIP and F-FLIP shoulders driving the
+### flip ledger to 112° and 234° under a hold, the INVERT face rolling a
+### latched grab on the full first flight; all three steer surfaces ramping
+### the press while held — canvas drag 0.94, fixed stick 0.8, STICK-arm game
+### stick 1.0; the PADS pill cycling mid-run to the STICK arm and its chips
+### banking; the venue row, board rack, couch 2P and the WATCH seat with its
+### real-key takeover) — zero page errors on every leg. Found: 0.
+
+The written list stays spent. Ruled out by measurement or by shipped law, not
+filed: the fixed stick "not steering" and the GRAB face "dead" on the FULL pad
+(both probe artifacts — the steer checks read the tilt axis, which a touch
+never drives, and the face taps matched the facediamond CONTAINER, whose
+innerText slices to 14 chars and whose centre is the empty grid cell; on the
+real discs the #10597 pulse law banks at any frame rate, and a face touch
+reaches its disc by bubbling — the innermost element at the INVERT disc's
+centre is the label SPAN, the handler rides the disc, and the roll proves
+the hit); the flip faces "0→0" (a single
+after-read straddles the landing — the ledger resets when the flip banks;
+continuous sampling shows the ramp); the INVERT face "dead" (the ollie's first
+flight ends at a one-tick touchdown and a crest/lip re-launch — the sim's
+launch laws reset the trick ledger, #791/#9829 law — and the probe's tap +
+poll consumed exactly that window; on the full first flight the face rolls,
+42° on all three attempts, and the desktop trusted-key combo rolls 105–140°
+three times); the venue row "missing" on RACE (#9023 — race has no row by
+design, and the row is a tappable data-venue button on the modes that have
+one, phone-reachable); the showoff clock at 0 (the countdown is live —
+ceil(showoffLeft) — the note caught the end moment); the locked-seat confirm
+refusal ("the lock is the tease"); MANUAL unreachable on phone (the d-pad's
+down and the stick's back tilt are the scrub #3901's manual law reads); the
+PUNCH face dead (the whiff is unobservable solo — punchPass needs a rival in
+range — and the face shares GRAB's exBind→pulse mechanism); and leg C's
+"stick well absent" (the fresh-phone pad is the FULL PAD by registry
+declaration, #3108 — the well rides as data-vc=fixedstick). Round 40 rotates.
+
 ### Scout #12558 round 38 (forge slot e, 2026-12-30) — played as a player:
 ### desktop 1280×720 at FULL quality (the attract reel with the demo riding
 ### itself — tick 0→509 and the message row cycling; the select with the eight
