@@ -990,8 +990,6 @@ const Bob = () => {
                 ctx.fillStyle = gs.playersN > 1 && i > 0 ? '#4f9fef' : '#4fd24f'
                 ctx.beginPath(); ctx.arc(13 + i * 10, 12, 3.4, 0, Math.PI * 2); ctx.fill()
             }
-            if (toast > 0) { text(toastMsg, W / 2, H / 2 - 26, 10, '#e9f7ff', 6); toast-- }
-
             // The item shop (#7378 bullet 1): a full-screen panel between
             // caves. The sim owns the countdown and auto-advances — this is
             // a window onto gs, never a second clock.
@@ -1016,6 +1014,21 @@ const Bob = () => {
                 }
                 text('UP/DOWN SELECT   A BUY', W / 2, H - 36, 7, '#8fa3c8', 0)
                 text(`NEXT CAVE IN ${Math.max(0, Math.ceil(gs.phaseT / 60))}`, W / 2, H - 22, 7, '#5a6a8c', 0)
+            }
+
+            // #12546 — the toast never shares pixels with the shop card. The
+            // card owns the centre column (header, COINS, items, footer), and
+            // the clear/shop toasts used to ride the canvas centre at the
+            // card's own rows — under the 0.88 scrim they read as a ghost
+            // column inside "ITEM SHOP / COINS / …" (README gap 6). The toast
+            // now draws AFTER the card, and inside the shop it takes its own
+            // band under the footer line, at full strength. Outside the shop
+            // it keeps the centre-column spot — and still sits under the
+            // attract scrim (ART.md rule 6: gameplay text never over attract).
+            if (toast > 0) {
+                if (gs.levelPhase === 'shop') text(toastMsg, W / 2, H - 8, 7, '#e9f7ff', 3)
+                else text(toastMsg, W / 2, H / 2 - 26, 10, '#e9f7ff', 6)
+                toast--
             }
 
             const sc = screenRef.current
