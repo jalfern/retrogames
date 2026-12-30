@@ -46,7 +46,7 @@ import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameCont
 // tick + cell — deterministic scatter, the #1949 dust doctrine.
 const GOLD_GLINT = [[12, 15], [13, 15], [11, 16], [13, 17], [12, 18], [13, 18]]
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
-import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
+import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
 
 const SIM_MS = 1000 / 15
 const PXW = W * CW
@@ -800,7 +800,7 @@ const LodeRunnerLiteGame = () => {
                             const r = el.getBoundingClientRect()
                             return { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height) }
                         }
-                        return { vw: window.innerWidth, vh: window.innerHeight, watchPill: q('[data-watch-attract]'), caption: q('[data-lode-caption]') }
+                        return { vw: window.innerWidth, vh: window.innerHeight, watchPill: q('[data-watch-attract]') }
                     },
                     evLog: evLog.slice(-140),
                 }),
@@ -964,7 +964,13 @@ const LodeRunnerLiteGame = () => {
                         <h1 className="text-4xl font-black" style={{ color: '#ffd23e', textShadow: '3px 0 0 #b06a3f, -3px 0 0 #4ad7ff, 0 10px 24px #000' }}>LODE RUNNER-LITE</h1>
                         <p className="text-white font-mono font-bold mt-6 animate-pulse">{PRESS}</p>
                         <AttractMessage className="text-amber-100/80 mt-2 px-8" messages={MESSAGES} />
-                        <span className="block mt-4 text-amber-200/70 font-mono font-bold tracking-wider">{WATCH_ATTRACT_HINT}</span>
+                        {/* #12597 gap 3 (ART.md rule 6): the watch hint rode here as
+                            a static span STACKED over the cycle — it rides MESSAGES
+                            now (attract.js), and the vault caption below the pads is
+                            retired: the tappable pads, the press prompt and the
+                            '1 · 2 · 3 PICK A VAULT' cycle line already say it. One
+                            message at a time, cycling; the pads and the WATCH pill
+                            are controls, not copy. */}
                         {/* #2063: phone parity for the keyboard's 1/2/3 vault skip —
                             pads withdraw on menus, so the marquee carries its own
                             tappable select. Each pad dispatches the SAME Digit key
@@ -986,7 +992,6 @@ const LodeRunnerLiteGame = () => {
                                 >VAULT {i + 1}</button>
                             ))}
                         </div>
-                        <span data-lode-caption="1" className="block mt-2 text-amber-200/60 font-mono text-xs">pick a vault &middot; keys 1 2 3 &middot; tap anywhere starts vault 1</span>
                     </div>
                 </>
             )}

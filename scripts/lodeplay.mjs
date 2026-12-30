@@ -13,7 +13,8 @@
 //       real centre opens ITS OWN vault with real pointer events, and a tap
 //       outside the pads still starts vault 1.
 //   1c. PHONE CHROME (#2067) — the same marquee at 375x667: floor, viewport
-//       containment, and no crowding of the WATCH pill or the caption.
+//       containment, and no crowding of the WATCH pill (the marquee caption
+//       retired in #12597 gap 3 — the watch hint rides the attract cycle).
 //   3. DIG → HOLE → REFILL — the dig opens a live hole diagonally below the
 //      runner; the sim's fuse grows the brick back after the ~5 s hold.
 //   3b. THE PAINT — terrain is runtime pixel art: warm mortar brick reads
@@ -167,7 +168,8 @@ await wait(300)
 // 1c — #2067 PHONE chrome: the same marquee at a 375x667 phone (the size
 // #2063 shipped blind). The pad row must keep its >=44x28 hit floor, stay
 // fully inside the viewport, and not crowd the attract WATCH pill (bottom
-// 24%) or its own caption — watchpillcheck's clearance precedent. Then one
+// 24%) — watchpillcheck's clearance precedent (the marquee caption retired
+// in #12597 gap 3, so the pill is the law's one anchor). Then one
 // real tap on pad 2 must still open vault 2: the select survives the squeeze.
 await page.setViewportSize({ width: 375, height: 667 })
 await wait(400)
@@ -185,9 +187,12 @@ r.check('phone (375x667) pads stay fully inside the viewport',
 r.check('phone pads keep the >=44x28 target floor (the 780px grade is not enough)',
     phonePads.length === VAULT_N && phonePads.every((p) => p && p.w >= 44 && p.h >= 28),
     JSON.stringify(phonePads))
-r.check('the phone pad row crowds neither the WATCH pill nor its caption',
-    phonePads.every((p) => noCrowd(p, phoneChrome.watchPill)) && phonePads.every((p) => noCrowd(p, phoneChrome.caption)),
-    JSON.stringify({ pill: phoneChrome.watchPill, caption: phoneChrome.caption, pads: phonePads }))
+// #12597 gap 3 retired the marquee caption span (the watch hint rides the
+// cycle; the caption was redundant with the pads + press prompt), so the
+// crowding law keeps its one live anchor: the WATCH pill at bottom 24%.
+r.check('the phone pad row does not crowd the WATCH pill',
+    phonePads.every((p) => noCrowd(p, phoneChrome.watchPill)),
+    JSON.stringify({ pill: phoneChrome.watchPill, pads: phonePads }))
 const p2 = phonePads[1]
 if (p2) await page.mouse.click(p2.cx, p2.cy)
 await wait(450)

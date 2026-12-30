@@ -187,6 +187,11 @@ const REACT_TITLES = [
         dimFrom: 'from-black/75',   // veil became a gradient in #3881 (old solid /55 default rotted)
         slot: '<AttractMessage className="text-amber-100/80 mt-2 px-8" messages={MESSAGES} />',
         blinkFrom: `animate-pulse">{PRESS}</p>`,
+        // #12597 gap 3: the watch hint rode as a static span STACKED over the
+        // cycle and a caption span under the pads — #6055's SimCityMin disease.
+        // The hint rides MESSAGES now; forbid the token so the stack cannot return
+        // (the <p> census misses a block <span>).
+        stack: 'WATCH_ATTRACT_HINT',
         wrap: `    'TAKE EVERY GOLD FOR THE LADDER',\n`,
         leak: `    '1 · 2 · 3 PICK A VAULT',\n`,
     },
