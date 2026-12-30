@@ -582,8 +582,10 @@ export const STAGES = [
         // — the eleventh park and the first that is a SECOND LEVEL: the deck
         // band rides 5.4 over the towpath, the game's first true elevated
         // line. The line is the deck itself: the hot drop-in lands on the
-        // deck's own flat (PARK11_SEAT — the first drop-in that starts above
-        // the ground), the rider rolls east past the pier-cap shelves (every
+        // deck's own flat at the head of the west band (PARK11_SEAT — the
+        // first drop-in that starts above the ground; #12660 seated it there
+        // so the opening view looks down the line), the rider rolls east past
+        // the pier-cap shelves (every
         // cap a ledge the line can hang on), flies the missing span (the gap
         // through the line — a drop the combo counter climbs over), lands the
         // standing cap and pours off the deck's east end onto the towpath.

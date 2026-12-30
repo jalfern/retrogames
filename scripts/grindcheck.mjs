@@ -5826,7 +5826,14 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         // #10977 — the viaduct's card drops on the deck's own ground: the
         // west band's flat (5.4, the deck's top — the first drop-in that
         // starts ABOVE the ground, the park's own second level) east of the
-        // theatre's edge, riding park11Height through the seam.
+        // theatre's edge, riding park11Height through the seam. #12660 re-
+        // seated the sheet to the HEAD of the band (491.5): measured on the
+        // drop-in, the old seat (497) opened on the launch rail point-blank
+        // and the span's far shoulder as a dead slab, the look page's line
+        // absent from the opening view; at the head the band is still the
+        // only ground under the sheet (the ramp term's window ends at 491,
+        // the cap at 494's fade starts at 492.2) so the viadflat tooth above
+        // still reddens this row.
         const viadSeatOK = [17].every(i => {
             const g = makeGame(5, 'run', i)
             return g.x === PARK11_SEAT.x && g.z === PARK11_SEAT.z &&
@@ -5925,7 +5932,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             /export const PARK10_BOUND = PARK10\.x1/.test(parkSrcGate) &&
             /export const PARK10_SEAT = \{ x: 444, z: 0 \}/.test(parkSrcGate) &&
             /export const PARK11_BOUND = PARK11\.x1/.test(parkSrcGate) &&
-            /export const PARK11_SEAT = \{ x: 497, z: 0 \}/.test(parkSrcGate) &&
+            /export const PARK11_SEAT = \{ x: 491\.5, z: 0 \}/.test(parkSrcGate) &&
             /export const PARK12_BOUND = PARK12\.x1/.test(parkSrcGate) &&
             /export const PARK12_SEAT = \{ x: 530, z: -9 \}/.test(parkSrcGate) &&
             /export const PARK13_BOUND = PARK13\.x1/.test(parkSrcGate) &&

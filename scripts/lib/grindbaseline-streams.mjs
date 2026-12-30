@@ -297,39 +297,52 @@ export const STREAMS = {
   //       code-derived blocker (PR #8921's table; #8351 owns the second round).
   coping: 'hBBBBAAAAAASAEEEEEEEEEEEEEEEEEEEEEEABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAhBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAggggggggggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // len 420
   // viad = #10977 THE VIADUCT's own run (the breadth law's eleventh park),
-  //       RE-CUT by #11757 against the chain-steel sim (makeBot(0) at seed
-  //       7 on the viaduct stage (17), frozen headless against the shipped
-  //       sim wearing the DECK LAW (planner.js #10977: hold the centreline
+  //       RE-CUT by #11757 against the chain-steel sim and RE-RECORDED by
+  //       #12660 after the seat re-seat (makeBot(0) at seed 7 on the
+  //       viaduct stage (17), frozen headless against the shipped sim
+  //       wearing the DECK LAW (planner.js #10977: hold the centreline
   //       twelve metres ahead while on the viaduct's raised ground — x ≥ 480,
-  //       y > 2.5) and the CHAIN LAW (#11757: one press at the seat's own
-  //       window — grounded on the band, x 496.5..497.5, z on the chain's
-  //       axis — throws the ollie the mount needs). Measured route, zero
-  //       tumbles: the seat (497, 0) presses at t0 and the ollie rises over
-  //       the launch foot, LATCHES viad-launch-rail at t23 (x 499.59 — the
-  //       lip's deck-catch reach takes the arc at the cruise floor), the tip
-  //       pop at t27 (vy 1.20) throws the pop-arc transfer over shoulder 1,
-  //       LATCHES viad-span-rail at t52 (x 502.44) and grinds the hole's
-  //       whole 10.8 m (94 ticks, the toll bleeds 6.11 -> 5.74), the tip pop
-  //       at t146 links the second transfer, LATCHES viad-landing-rail at
-  //       t171 (x 513.84), and the tip pop at t182 pours onto the east deck
-  //       (down to the 5.4 by t210). The east band ride (the law converges z
-  //       onto the centreline, v back to 6.5) POURS OFF THE DECK'S EAST END
-  //       at t284 (air 284-339) — the flight crossing the gate's threshold
-  //       bar (0.72) airborne at x 527.4 — and lands bound-clamped at 528.0
-  //       (PARK11_BOUND) at t340. The tail past the landing is the bound sit
-  //       the current planner's waypoints own at the park's east clamp (x
-  //       clamps at 528 while z creeps onto the baths' seat line) — it sits
-  //       outside the mark window and the sheet never shows it. The open-loop
-  //       replay reproduces the recorded drive tick-for-tick (0 mismatches
-  //       over 760). Score 7169 is honest: the chain pays — RAIL_LINE the
-  //       second steel, TRIPLE_LINE the third (#3941's escalation, the chain
-  //       IS steel), plus the ollie and the grind verbs; the combo climbs.
-  //       What the run proves is #11757's promise: the deck's steel catches
-  //       the ridden line — the chain forms over the hole and the marks seat
-  //       ON the steel. The fly-under line stays honest for every rider who
-  //       does not press (the drop-away launch reads launch air, which never
-  //       latches — #8520).
-  viad: 'wBBBBBBBBBBBBBBBBBBBBBBBAAAABBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAACAACAAACAACAAACAACAAACAACAACAAACAACAAACAACAAACAACAACAAACAACAAACAACAACAAACAACABBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAACAAAAAAAAACAAAAAAAAACAAAAAAAAAACAAAAAAAAAACAAAAAAAAAAACAAAAAAAAAAACAAAAAAAAAAAAAACAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // len 760
+  //       y > 2.5) and the CHAIN LAW (#11757: one press at the window —
+  //       grounded on the band, x 496.5..497.5, z on the chain's axis —
+  //       throws the ollie the mount needs). #12660 moved the sheet to the
+  //       HEAD of the west band (491.5, 0) so the drop-in opens on the
+  //       line; the chain law is rail-relative and untouched — the seat's
+  //       roll-on crosses the window's west edge at the cruise floor and
+  //       the press fires once (measured t47, x 496.59). The old pads were
+  //       open-loop text recorded at the OLD seat (497): the seat move
+  //       changes the route under them, so the stream was re-recorded
+  //       headless against the new sheet (#11757's RE-CUT's own honest
+  //       path). Measured route, zero tumbles: the seat (491.5, 0) drops in
+  //       at 3, is pushed to the cruise floor (6.50) and rolls east; the
+  //       ollie rises over the launch foot (air 47-70, x 496.59 -> 499.08),
+  //       LATCHES viad-launch-rail at t70 (x 499.08 — the lip's deck-catch
+  //       reach takes the arc at the cruise floor), the tip pop at t78
+  //       (vy 1.20) throws the pop-arc transfer over shoulder 1 (air
+  //       78-103), LATCHES viad-span-rail at t103 (x 502.44) and grinds
+  //       the hole's whole length (94 ticks, the toll bleeds 6.11 -> 5.74),
+  //       the tip pop at t197 links the second transfer (air 197-222),
+  //       LATCHES viad-landing-rail at t222 (x 513.83), and the lip pop at
+  //       t233 pours onto the east deck (down to the 5.4 by t259). The east
+  //       band ride (the law converges z onto the centreline, v back to
+  //       6.5) POURS OFF THE DECK'S EAST END at t334 (air 334-390) — the
+  //       flight crossing the gate's threshold bar (0.72) airborne at x
+  //       527.4 (t351, y 4.95) — and lands bound-clamped at 528.0
+  //       (PARK11_BOUND) at t390. The tail past the landing is the bound
+  //       sit the current planner's waypoints own at the park's east clamp
+  //       (x clamps at 528 while z creeps onto the baths' seat line, 0 ->
+  //       -9.02 over the sit) — it sits outside the mark window and the
+  //       sheet never shows it. The open-loop replay reproduces the
+  //       recorded drive tick-for-tick (0 mismatches over 760). Score
+  //       7169 is honest — the SAME as the pre-re-seat route (#11757's own
+  //       recording): the chain pays the same — RAIL_LINE the second
+  //       steel, TRIPLE_LINE the third (#3941's escalation, the chain IS
+  //       steel), plus the ollie and the grind verbs; the combo climbs.
+  //       What the run proves is #11757's promise kept on #12660's sheet:
+  //       the deck's steel catches the ridden line — the chain forms over
+  //       the hole and the marks seat ON the steel. The fly-under line
+  //       stays honest for every rider who does not press (the drop-away
+  //       launch reads launch air, which never latches — #8520).
+  viad: 'gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQBBBBBBBBBBBBBBBBBBBBBBBAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAACAACAAACAACAAACAACAAACAACAACAAACAACAAACAACAAACAACAACAAACAACAAACAACAACAAACAACABBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAACAAAAAAAAACAAAAAAAAAACAAAAAAAAACAAAAAAAAAACAAAAAAAAAAACAAAAAAAAAAACAAAAAAAAAAAAAACAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // len 760
   // baths = #11081 THE BATHS's own run (the breadth law's twelfth park):
   //       makeBot(0) at seed 7 on the baths stage (18), frozen headless
   //       against the shipped sim wearing the RIM LAW (planner.js #11081:
