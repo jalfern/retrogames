@@ -17,7 +17,8 @@ export const INFO_MSGS = [
 ]
 
 export const PRESS = 'PRESS ANY KEY TO START'
-export const DIM = 'rgba(0,0,0,0.55)'
+// #12665 — DIM retired: the attract draws the demo at full arcade luminance;
+// the per-line prose wells in index.jsx carry the text separation a veil used to.
 
 // #6549 — the canvas speaks one pixel language: lines carry a 5x7 font size
 // (a whole multiple of GLYPH_H) and estWidth reports the stamped width, so

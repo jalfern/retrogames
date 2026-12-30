@@ -5,7 +5,7 @@ import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
-import { attractFrame, DIM, INFO_MSGS, estWidth } from './attract.js'
+import { attractFrame, INFO_MSGS, estWidth } from './attract.js'
 import { drawPixelText, pixelTextWidth, GLYPH_H } from './font.js'
 import { GW, GH, PLAYER_W, PLAYER_H, PLAYER_Y, INVADER_W, INVADER_H, BULLET_W, BULLET_H, UFO_Y, BUNKER_Y, BUNKER_ROWS, BUNKER_BRICKS, ROW_SCORE, COLS, waveRows, bunkerBricks, makeWorld, step, hash, done, activeCount, watchRoute, ufoBounty } from './sim.js'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -683,8 +683,10 @@ const SpaceInvadersGame = () => {
             drawWorld()
 
             if (isAttractMode) {
-                ctx.fillStyle = DIM
-                ctx.fillRect(viewOX, viewOY, GW * viewScale, GH * viewScale)
+                // #12665 — no global veil over the demo: the arcade's attract ran
+                // its demo at full luminance, and a 0.55 black wash crushed the
+                // fleet into mud on the game's storefront screen. Text separation
+                // is carried by the per-line prose wells below, not by a wash.
                 if (done(world)) {
                     // #1906 — the attract losing moment (ART.md attract law): the
                     // demo's own GAME OVER beat, held ~2.5 s by attractOver.
