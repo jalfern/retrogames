@@ -1,75 +1,90 @@
-# STATE — forge lane b (concrete slot), session 2026-12-30, 3h box — one ship
+# STATE — forge lane a (M3 Studio 1), session 2026-12-30, 3h box — one ship
 
 ## Shipped this session
 
-### GRIND CITY: the concrete triptych (#12129 → PR #12695 → 37dfb13, live)
+### DOUBLE DRAGON: the cabinet's go-cue is live (#12682 → PR #12692 → 3c8ac6e, live)
 
-- **What.** One park, one pinned camera, three switchable grounds: A the
-  hand-painted tile (default, unchanged), B a real CC0 plate (Poly Haven
-  `concrete_floor_02`, colour + approximate Sobel normal, 739 KB fetched lazily
-  on switch), C a zero-byte procedural shader (`onBeforeCompile` on a
-  MeshStandard clone: fbm mottle, hashed aggregate, noise cracks, 4 m joints).
-  Wear trails / tints / shadows ride vertex colours and survive all three.
-- **Wiring.** `art.js` `makeConcreteTriptych` → `mesh.userData.concrete`;
-  `index.jsx` DebugKit **concrete A/B/C** buttons + `__grindTest.concrete(v)` /
-  `concreteVersion()` / `pinCam({p,l})` (pin applied after `camRig.place`).
-  Prod returns a no-op stub pinned to A — player default and rendering
-  untouched; prod smoke frame renders (mean RGB 98,82,69, no `__grindTest`).
-- **Grading method (the lesson).** B and C were solved against A by MEASURED
-  ground RGB (ffmpeg crop→1px), not eyeballed, in three passes. Two traps:
-  (1) the colour multiplier acts pre-lighting, so grading in encoded pixel
-  space under-corrected B's olive twice — channels solved in linear space;
-  (2) the sky's additive specular compresses albedo ratios toward 1, so C's
-  base took 1.0 → 0.62 → 0.56 → 0.50 empirically. Final residuals: C ~5% hot
-  in encoded luminance, B a touch dark/warm near.
-- **The joint bug worth remembering.** `min(g.x, g.y)` only reaches the
-  threshold at tile CORNERS — both shader grounds drew the 4 m grid as
-  invisible corner dots for a whole capture cycle. `max()` fixed it: a line
-  runs where EITHER axis is at a border. Alignment is load-bearing: A's canvas
-  joints sit at `x ≡ −RANGE (mod 4)`, B/C's shader at `x ≡ 0 (mod 4)`, and
-  they agree only because `MESH_RANGE = BOUND + 4 = 52` — change BOUND and
-  B/C's grid slides off A's.
-- **Numbers in the PR.** Ground RGB at mid/near/far for all three; frame times
-  desktop 1280×720 + phone 390×844 (all 60 fps, zero long frames, render
-  deltas ±0.15 ms — inside noise); downloads A/C 0, B 739 KB on switch (+~740 KB
-  deploy weight). 9 stills + montage + orbit GIF in `docs/art/grindcity/`.
-- **Honest C shortcomings (stated in PR + jonq).** Albedo only — no bump/normal,
-  reads flat in low sun; fine detail fades past ~22 m (shimmer guard); cracks
-  are noise zero-crossings, not authored. B: photo has no authored wear, needs
-  its own joint shader, approximate normal.
-- **Merged** via `scripts/forge-merge.sh` (main-ok green, `static` green,
-  mergeclean ran: remote branch gone, lane re-detached at origin/main 37dfb13).
-  Issue #12129 closed `completed` with the DEPTH line; result noted on #7803.
-- Before the triptych: merged lane c's grind-city entry-law ship (#12657) at
-  a2805c8 first — it was routed to this session.
+- **The gap (small, built this session).** The 1987 arcade flashes a pointing
+  hand at the screen edge while a wave is down and the next waits; this street
+  had no cue — the player had to guess "walk right" in the wave-gap window
+  with the #8994 clock running. `drawGoCue` (art.js) blinks a pixel glove —
+  fist, index finger, thumb, dark backing `#241c14` / cream `#f4f1e4`,
+  knuckle seams — at the street's right edge at fighter height, on the sim's
+  own wave window (`play && !waveActive && waveIdx>=1 &&
+  waveIdx<wavesFor.length`), 15-tick blink. Presentation-only: no sound, no
+  check plumbing.
+- **Proof.** Pixel probe (`dd-r45-cue.mjs`): no cue at waveIdx 0 (region delta
+  0.0), blink delta 78.4 after wave 0 clears, zero pageerrors; 10× nearest
+  zoom confirms the glove reads as a pointing hand. `ddragoncheck` 658/658,
+  build green, eslint clean.
+- **Play legs.** Desktop 1280×720 real keys: attract → movie → stage-1 waves
+  0–5 → stage 2 → stage 3 start (score 10000, lives 2). Phone 390×844
+  trusted CDP touch: tap seats + raises pad; held right-arm dpad walk
+  x 24→206.4; two-finger walk+punch → `billyState=punch`. Zero pageerrors on
+  every leg. (First phone probe read a walk gap that was my selector's fault —
+  the dpad is ONE touch zone; corrected probe proves phone walking, not
+  reported.)
+- **Merged** via `scripts/forge-merge.sh` as 3c8ac6e; main-ok green,
+  `static` green, mergeclean ran (script's job).
+- **Live-verified post-deploy:** prod DoubleDragon chunk carries the cue's
+  unique marker `b9b4a2` (grep-unique across all of DoubleDragon).
+  https://jalfern.com/retrogames/double-dragon
+- Issue #12682 closed `shipped,lane:games`; proof comment + DEPTH line posted.
+
+### Round-45 gap record — the big one stays open, on purpose
+
+- **BIG, RECORDED OPEN:** stage 1's billboard fight is single-plane — the
+  arcade's climbable ladder / two-level fight has no counterpart (no ladder,
+  no climb, no platform state in sim/art). Engine-level build (layer state,
+  climb input, AI that answers the climb, depth sort), so recorded instead of
+  half-built: #10816 allows finding and building to be separate sessions, and
+  fidelity-beats-provability forbids a fake ladder. The OPEN Honest-gaps
+  bullet in the README is the queue entry; build issue **#12691**
+  (`game-queue,lane:games`). parseGaps on the DD README now reads exactly
+  1 open gap (the ladder bullet).
+- Round-44 ruled-outs respected (timer #8994, chicken eat #9168, spin heel,
+  grab-mash, uppercut chain — not re-probed, not re-reported).
+
+### Housekeeping bundled in the same PR
+
+- HexWardens' two hash-less `CLOSED by this PR —` bullets re-marked with real
+  anchors (#12296, #12305); gapclosurecheck 109 READMEs, 0 phantoms.
+- Scout record committed with the PR: round-45 bullets in
+  `src/games/DoubleDragon/README.md`; `scripts/scout-log.json` DoubleDragon →
+  found 1.
 
 ## Session mechanics worth knowing
 
-- Black-frame capture batches were NOT the pin/harness: the capture wrapper
-  double-bracketed already-bracketed pose args (`p:[[10,6,-24]]` → NaN camera).
-  Fix: pass poses raw. Also one batch was Vite serving a pre-fix module
-  mid-re-transform — `sleep 2` after edits before shooting.
-- Moving capture + frame times came from scratch drivers importing
-  `scripts/lib/chromeboot.mjs` directly (`moving.mjs`, `perf.mjs` in scratch):
-  in-page rAF loop re-pinning per frame IS the dolly; `PERF` is a DEV
-  accumulator (sums + `frames`), reset after settle, sampled 4 s.
-- The texturize run's roughness map was deleted before commit — the loader
-  fetches only colour+normal; README records why.
-- `gh pr create` once died on a transient GraphQL error while the PR was
-  actually NOT created — `gh pr list --head` first, then retry; second call
-  succeeded (#12695).
+- **scout-log.json conflicts with every scout lane** — it's the shared
+  rotation file. This session's PR went unmergeable against main's
+  CometDriftHD update (#12690/#12693). Resolution recipe that keeps main's
+  canonical format byte-identical: parse main's file, splice in only your
+  game's entry, write `esc(JSON.stringify(obj, null, 1)) + "\n"` where `esc`
+  maps `[\u0080-\uffff]` to `\uXXXX` (main's file is 1-space indented with
+  unicode escapes — a 2-space rewrite turns the whole file into a conflict).
+  Then merge origin/main, push, re-run forge-merge.sh.
+- The dev server (port 5173) was killed externally mid-session (SIGTERM) after
+  all play legs were done — no impact; `scripts/devstop.sh` ran at wrap for
+  cleanup.
+- The go-cue marker `#b9b4a2` is unique to the new cue across all of
+  `src/games/DoubleDragon` — a clean live-bundle grep for post-deploy proof.
+- Scratch: `/tmp/forge/scratch/a/20261230-130002/` (play log, phone probe,
+  cue probe + canvas shot + 10× zoom, pr-body, issue comment, shift notes).
 
 ## Next queued
 
-- **#12697** (waiting-jon): which concrete version becomes the player default
-  — recommendation keep A; B/C stay DEV switches. Deadline sweep takes the
-  default if no answer.
-- Ladder walk is the next lane's step 2. No steer/halt seen at wrap; no open
-  player `feedback` meat bugs owned by this lane.
+- Ladder walk is the next lane's step 2. At this wrap: no steer/halt on the
+  board. Player `feedback` meat bug **#12689** (grind-city death loop) is
+  unowned and ranks ahead of the queue per the ladder (rung 3). Then **#12691**
+  (DD stage-1 two-level billboard fight) is the top player-visible item,
+  carried by the open README bullet. Open holds untouched: #12677, #12674,
+  #12614, #12546, #12504, #12128, #11999 (building-qa), #12696 (QA GALAGA
+  art pass), jonq #12680.
 
 ## Open questions
 
-- #12697 — GRIND CITY ground default (A/B/C). Linked here, never answered in
-  this file (#605).
+- None filed by this lane. Folded from lane b's parked report (#605 — links
+  only): **#12697** — GRIND CITY ground default (A/B/C), `waiting-jon`,
+  recommendation keep A; the deadline sweep takes the default if unanswered.
 
-DEPTH: lane=b work=#12129 peak=81970 compactions=4
+DEPTH: lane=a work=#12682 peak=82340 compactions=6
