@@ -22,7 +22,7 @@ import {
 import { PRESS, MESSAGES } from './attract.js'
 import {
     makeGame, step, autoStep, endTurnNow, tapAt, stateHash, hexDist, key,
-    ledgerRows, cornered, bleeds, tolls,
+    ledgerRows, cornered, bleeds, tolls, unitAt,
     COLS, ROWS, CLASSES,
 } from './sim.js'
 import { VIEW_W, VIEW_H, MAP_EXTENT, makeFx, consumeEvents, paint, hitTest, hexCenter } from './art.js'
@@ -542,10 +542,29 @@ export default function HexwardensGame() {
             if (verb) held.add(verb)
         }
         const onUp = (e) => { const verb = KEYMAP[e.code]; if (verb) held.delete(verb) }
+        // #12302 — the touch strike is foreseen, not committed blind. A phone
+        // tap has no hover, so the desktop law (the cursor rides the deal/take
+        // plate, A commits) had no phone twin: one tap on an in-range enemy
+        // committed the fight unseen and a mis-tap was an irreversible trade in
+        // fog. Touch now ARMS the strike — the first tap on an in-range enemy
+        // only rides the cursor there (the preview plate reads under it); a
+        // second tap on the SAME hex commits. Mouse and keys keep the one-step
+        // law byte-for-byte: hover, or a held cursor, precedes their click.
+        const strikeArm = { c: -1, r: -1 }
+        const wouldStrike = (c, r) => {
+            if (!gs || !gs.sel) return false
+            const me = gs.units.find((x) => x.id === gs.sel.id)
+            if (!me || !me.alive) return false
+            const u = unitAt(gs, c, r)
+            if (!u || !u.alive || u.side !== 1) return false
+            const [lo, hi] = CLASSES[me.cls].rng
+            const d = hexDist(me.c, me.r, u.c, u.r)
+            return d >= lo && d <= hi
+        }
         // #6608: the one board-tap pipeline. The canvas handler and the window
         // gap-route below both funnel through here, so a tap behaves the same
         // wherever it lands (same hit-test, sound, events, end-check).
-        const tapBoardAt = (clientX, clientY) => {
+        const tapBoardAt = (clientX, clientY, pointerType) => {
             if (screenRef.current !== 'play' || pausedRef.current || !gs || gs.end) return
             const rect = canvas.getBoundingClientRect()
             // #12642: canvas.height is the internal height in BOTH view laws
@@ -559,6 +578,16 @@ export default function HexwardensGame() {
             const hex = hitTest(gs, lx, ly)
             if (hex) {
                 audioController.playTone(520, 0.03, 'square', 0.035)
+                // #12302: a touch tap on an in-range enemy arms first — the
+                // cursor rides there and the deal/take plate reads, no commit;
+                // the second tap on the same hex is the strike.
+                if (pointerType === 'touch' && wouldStrike(hex.c, hex.r) &&
+                    !(strikeArm.c === hex.c && strikeArm.r === hex.r)) {
+                    gs.cursor.c = hex.c; gs.cursor.r = hex.r
+                    strikeArm.c = hex.c; strikeArm.r = hex.r
+                    return
+                }
+                strikeArm.c = -1; strikeArm.r = -1
                 tapAt(gs, hex.c, hex.r)
                 eventSounds(gs.events)
                 markAction(gs, gs.events)   // #12642: a tap-driven fight visits the camera too
@@ -582,11 +611,11 @@ export default function HexwardensGame() {
             if (sc === 'play') {
                 const t = e.target
                 if (t && t.closest && t.closest('[data-vc]')?.dataset.vc === '1') {
-                    tapBoardAt(e.clientX, e.clientY)
+                    tapBoardAt(e.clientX, e.clientY, e.pointerType)
                 }
             }
         }
-        const onCanvasPointer = (e) => { tapBoardAt(e.clientX, e.clientY) }
+        const onCanvasPointer = (e) => { tapBoardAt(e.clientX, e.clientY, e.pointerType) }
 
         window.addEventListener('keydown', onDown)
         window.addEventListener('keyup', onUp)
@@ -691,6 +720,10 @@ export default function HexwardensGame() {
                 cursor: () => (gs ? { c: gs.cursor.c, r: gs.cursor.r } : null),
                 sel: () => (gs && gs.sel ? { id: gs.sel.id, moved: gs.sel.moved } : null),
                 hexXY: (c, r) => (gs ? hexCenter(gs, c, r) : null),
+                // #12302: the sim's own range law on the harness surface — the
+                // foresee leg finds an adjacent pair by the same distance the
+                // strike law uses, not by pixel guesses. DEV-only.
+                hexDist: (c1, r1, c2, r2) => hexDist(c1, r1, c2, r2),
                 // #12642: the live crop camera (null in landscape) — the drive
                 // legs map hexes to client coords through it, the same math
                 // tapBoardAt inverts. DEV-only.

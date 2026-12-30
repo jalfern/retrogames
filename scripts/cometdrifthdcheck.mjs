@@ -2641,7 +2641,7 @@ console.log('race music (#1001 — original comet bed):')
 console.log('per-course skin + engine register (#502 items 1+6):')
 {
     const CT = await import('file://' + SCENE + '?t=' + (Date.now() + 7))
-    const { COURSE_TINTS, tintFor, SKY_STOPS, buildMesas: bm } = CT
+    const { COURSE_TINTS, tintFor, SKY_STOPS, ENV_WASHES, buildMesas: bm } = CT
     const AT = await import('file://' + AUDIO + '?t=' + (Date.now() + 8))
     const { engineRegister } = AT
     const ids = Object.keys(COURSE_TINTS)
@@ -2665,6 +2665,18 @@ console.log('per-course skin + engine register (#502 items 1+6):')
     ok(new Set(ids.map((id) => COURSE_TINTS[id].floor)).size === ids.length, 'every course gets its own sand floor')
     ok(new Set(ids.map((id) => COURSE_TINTS[id].sky.join())).size === ids.length, 'every course gets its own dome gradient')
     ok(tintFor('corkscomb') === COURSE_TINTS.dusk && tintFor(undefined) === COURSE_TINTS.dusk, 'unknown palettes fall back to dusk — the Gulch skin never breaks')
+    // #12690 scout round 31: DRY LAKE BED's declared palette was never in the
+    // table — tintFor('heat') fell back to dusk and the lake bed raced as a
+    // third sunset. Coverage is law: every circuit's declared palette carries
+    // its own tint AND its own env wash, so a missing palette reddens here at
+    // birth instead of shipping a clone sky.
+    ok(COURSES.every((c) => !!COURSE_TINTS[c.palette]), 'every circuit palette has its own HD tint — no silent dusk fallback (#12690 lake-bed clone)')
+    ok(COURSES.every((c) => !!ENV_WASHES[c.palette]), 'every circuit palette carries its own env wash (#511 law) — the liveries never mirror another sunset')
+    const H = tintFor('heat')
+    ok(H !== COURSE_TINTS.dusk && H.sunElev > N.sunElev, `the lake bed rides the highest, whitest sun — glare, not another dusk (${H.sunElev} vs noon ${N.sunElev})`)
+    ok(lumOf(H.floor) > lumOf(D.floor) && lumOf(H.plateau) > lumOf(D.plateau), 'the lake bed floor and plateau bleach out under the heat sun')
+    ok(rgbOf(H.fog)[2] >= rgbOf(H.fog)[0], 'heat fog runs pale-blue, not ember')
+    ok(H.starGain < W.starGain, 'the glare hides the stars')
     ok(bm(0x123456).children.every((m) => m.material.color.getHex() === 0x123456), 'buildMesas paints the ring with the course mesa colour')
     ok(bm().children[0].material.color.getHex() === 0x4e222c, 'buildMesas still defaults to the shipped dusk rock')
     ok(engineRegister('dusk') === 1, 'the Gulch keeps its shipped engine pitch (register 1)')
@@ -2776,7 +2788,7 @@ console.log('per-course env wash (#511 item 2 — liveries reflect their own lig
     ok(rgbOf(hor(W))[0] > rgbOf(hor(W))[2], 'dawn horizon is warm rose-amber, not blue')
     ok(lumOf(hor(N)) > lumOf(hor(W)) && lumOf(hor(W)) > lumOf(hor(D)), `the wash horizon brightens dusk -> dawn -> noon (${lumOf(hor(D)).toFixed(0)} -> ${lumOf(hor(W)).toFixed(0)} -> ${lumOf(hor(N)).toFixed(0)})`)
     ok(N.sunY < W.sunY && W.sunY < D.sunY, `the reflected sun climbs with the light (canvas y ${D.sunY} -> ${W.sunY} -> ${N.sunY})`)
-    ok(new Set(ids.map((id) => ENV_WASHES[id].stops.map((s) => s[0]).join())).size === ids.length, 'every course reflects its own sky, not one shared gradient')
+    ok(new Set(ids.map((id) => ENV_WASHES[id]?.stops.map((s) => s[0]).join() || 'MISSING')).size === ids.length, 'every course reflects its own sky, not one shared gradient')
     ok(envWashFor('nope') === ENV_WASHES.dusk, 'unknown palettes fall back to the dusk wash')
     const SRC7 = readFileSync(SHARD, 'utf8')
     ok(SRC7.includes('paintEnv(COURSE.palette)') && SRC7.includes('envMap.needsUpdate = true'), 'index.jsx repaints the env canvas and bumps the texture on course tint')

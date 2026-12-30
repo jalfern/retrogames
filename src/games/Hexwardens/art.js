@@ -1097,14 +1097,34 @@ export function paint(ctx, gs, fx, now, view) {
     // log, readable at a glance instead of reconstructed from memory.
     // #12642: screen space now — the canvas's own bottom shelf, shake-
     // compensated so the landscape receipt keeps its exact old pixels.
+    // #12687: the phone bar reads it at the plates' class — the crop's zoom
+    // doubles the 8px logical type (≈13 CSS px on a 390-wide phone, the
+    // landing #12302's plates cleared), and a line longer than the shelf
+    // wraps at its ' · ' joints the way the objective line wraps under
+    // 640px. Landscape keeps z = 1, so its receipt is byte-for-byte the old
+    // single 8px line.
     if (fx.lastLog) {
-        ctx.font = 'bold 8px monospace'
+        const fs = 8 * z
+        ctx.font = `bold ${fs}px monospace`
         ctx.textAlign = 'center'
         ctx.strokeStyle = 'rgba(0,0,0,0.75)'
-        ctx.lineWidth = 2.5
-        ctx.strokeText(fx.lastLog.text, vw / 2 + sx, vh - 6 + sy)
+        ctx.lineWidth = 2.5 * z
+        const maxW = vw - 24
+        const lines = []
+        let cur = ''
+        for (const seg of fx.lastLog.text.split(' · ')) {
+            const next = cur ? `${cur} · ${seg}` : seg
+            if (cur && ctx.measureText(next).width > maxW) { lines.push(cur); cur = seg }
+            else cur = next
+        }
+        lines.push(cur)
+        const lineH = fs + 4
         ctx.fillStyle = fx.lastLog.side === 1 ? 'rgba(229,72,77,0.9)' : 'rgba(255,210,62,0.85)'
-        ctx.fillText(fx.lastLog.text, vw / 2 + sx, vh - 6 + sy)
+        lines.forEach((ln, i) => {
+            const y = vh - 6 - (lines.length - 1 - i) * lineH + sy
+            ctx.strokeText(ln, vw / 2 + sx, y)
+            ctx.fillText(ln, vw / 2 + sx, y)
+        })
     }
 
     ctx.restore()

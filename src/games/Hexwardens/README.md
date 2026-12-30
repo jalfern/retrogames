@@ -93,6 +93,19 @@ Zero pageerrors on every leg. Held against the GBA-tactics bar in `docs/ART.md`.
   a real tap lands on the hex the eye sees through the camera) + can-fail
   proven by disabling the crop law (the pins go red at dispH=279.5); the
   #12292 band pins stay green off the same anchors.
+- **CLOSED (#12302) — the touch strike committed unseen.** A phone tap has no
+  hover, so the desktop law (the cursor rides the deal/take plate, A commits)
+  had no phone twin: ONE tap on an in-range enemy committed the fight unseen,
+  and a mis-tap was an irreversible trade in fog. The fix: touch ARMS the
+  strike — the first tap on an in-range enemy only rides the cursor there (the
+  preview plate reads under it); a second tap on the same hex commits. Mouse
+  and keys keep the one-step law byte-for-byte: hover, or a held cursor,
+  precedes their click. Proof: five `hexwardensdrive` foresee pins on real
+  touchscreen taps (seed-7 turn-6 adjacency found by the sim's own range law
+  through the DEV `hexDist` hook; select; first tap does not strike; the cursor
+  rides to the enemy; second tap commits) — can-fail proven by disabling the
+  arm branch: the no-strike pin reddens (hp 14->7 on the first tap) and
+  restores green.
 
 Ruled out by play, not filed: the strike preview (the deal/take card rides the
 enemy plate whenever a warden is selected and the law can compute the trade),
@@ -162,6 +175,16 @@ the human player's strike reward (`sim.js`: side-0 attacks only).
   shrink. `hexwardensdrive.mjs` scans the grid bottom-row-first for a hex whose
   centre routes through the gap and asserts the cursor jumps to it (seed-
   independent).
+- **Touch strike foreseen (#12302)** — `tapBoardAt` takes the pointer type. A
+  `touch` tap on an enemy the selected warden can strike from where it stands
+  (`wouldStrike`: side 1, alive, hexDist within the warden's RNG) ARMS instead
+  of committing: the cursor rides to that hex and the deal/take plate reads;
+  `strikeArm` remembers it, and a second tap on the SAME hex falls through to
+  `tapAt` and strikes. Any other tap clears the arm. Mouse, pen and keys keep
+  the one-step law — their click follows a hover the way A follows a held
+  cursor. The arm lives in the input layer only: `tapAt` and the sim law are
+  untouched, and the DEV `hexDist` hook lets the drive find adjacency by the
+  sim's own range law instead of pixel guesses.
 
 - **Two view laws (#12642).** Landscape keeps the classic one: a 480×344
   canvas fitted to the stage, letterboxed, #12292's band anchors when the

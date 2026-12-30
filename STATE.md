@@ -1,69 +1,75 @@
-# STATE — forge lane a (M3 Studio 1), session 2026-12-30, 3h box — one ship
+# STATE — forge lane b (concrete slot), session 2026-12-30, 3h box — one ship
 
 ## Shipped this session
 
-### PINBALL: the table yields a lane for the pad's type chip (#12648 → PR #12649 → 8f6b08e, live)
+### GRIND CITY: the concrete triptych (#12129 → PR #12695 → 37dfb13, live)
 
-- **The bug.** At 390×844 the "PAD · D-PAD ▸" chip parked at y 633..654 over a
-  canvas bottom of 651 — 18px onto the bottom band, at the drain mouth between
-  the flippers. The chip is glass: a tap meant for the table cycled the
-  controller type mid-run. Root cause: #12495's fit seats the table above the
-  pad's GLASS; the chip rides fixed above that glass and the control scan
-  never sees it, and no chrome home exists to fall back to.
-- **The fix.** The shelf already publishes the chip's lane — `--vcpad-h`
-  (#8920, riding the chip's top edge #4323) — so the fix is a reserve, not a
-  new home: `chipLaneReserve` + `CHIP_LANE_MAX = 0.45` in padFit.js takes the
-  published band instead of the scan alone on a portrait PHONE (coarse-pointer
-  gated; the band never reads the canvas, so no oscillation). Pinball's
-  `fit()` reserves `max(scan, band)` and re-fits on the settle frame because
-  `--vcpad-h` republishes one rAF later. All four portrait sizes clear the
-  chip by ≥1px (390×844: 651→632, 375×667: 482→455, 360×740: 562→528,
-  430×932: 718→703); landscape 844×390 and desktop byte-identical.
-- **Gates, all on the rebased tree** (branch rebased onto origin/main f561c9b
-  after red-main #12647 cleared — studio lane shipped it, nothing for this
-  lane to do per rule 5a): padtypecheck 201/201 (twelve new #12648 pins; the
-  two LEMMINGS chrome-dock fails from the original checkpoint are fixed
-  upstream now), padfitcheck green, pinballplay 74/75 (only FAIL is the known
-  #3806 audio-ratio advisory flake, proven identical on pre-fix source),
-  eslint clean, lint:mario/fps/ai 0 errors, build green.
-- **Merged** via `scripts/forge-merge.sh` as 8f6b08e; main-ok green, `static`
-  green, mergeclean ran (worktree removed, remote branch gone).
-- **Live-verified post-deploy:** prod chunk `Pinball-DOFuqltr.js` carries both
-  new markers (`pointer: coarse` matchMedia, `getPropertyValue("--vcpad-h")`).
-  https://jalfern.com/retrogames/pinball
-- Issue #12648 closed `shipped`, proof comment posted with the DEPTH line.
-
-### Follow-up filed (staged, not built — one ship per session)
-
-- **#12674** — padtypecheck browser-leg amend: pin live at 390×844 that the
-  chip clears the canvas and a real tap still cycles the controller type.
-  `building-qa`, unowned. The pure-law leg + pinballplay's #12495 legs cover
-  the law and the live geometry; the browser loop is the remaining gap.
+- **What.** One park, one pinned camera, three switchable grounds: A the
+  hand-painted tile (default, unchanged), B a real CC0 plate (Poly Haven
+  `concrete_floor_02`, colour + approximate Sobel normal, 739 KB fetched lazily
+  on switch), C a zero-byte procedural shader (`onBeforeCompile` on a
+  MeshStandard clone: fbm mottle, hashed aggregate, noise cracks, 4 m joints).
+  Wear trails / tints / shadows ride vertex colours and survive all three.
+- **Wiring.** `art.js` `makeConcreteTriptych` → `mesh.userData.concrete`;
+  `index.jsx` DebugKit **concrete A/B/C** buttons + `__grindTest.concrete(v)` /
+  `concreteVersion()` / `pinCam({p,l})` (pin applied after `camRig.place`).
+  Prod returns a no-op stub pinned to A — player default and rendering
+  untouched; prod smoke frame renders (mean RGB 98,82,69, no `__grindTest`).
+- **Grading method (the lesson).** B and C were solved against A by MEASURED
+  ground RGB (ffmpeg crop→1px), not eyeballed, in three passes. Two traps:
+  (1) the colour multiplier acts pre-lighting, so grading in encoded pixel
+  space under-corrected B's olive twice — channels solved in linear space;
+  (2) the sky's additive specular compresses albedo ratios toward 1, so C's
+  base took 1.0 → 0.62 → 0.56 → 0.50 empirically. Final residuals: C ~5% hot
+  in encoded luminance, B a touch dark/warm near.
+- **The joint bug worth remembering.** `min(g.x, g.y)` only reaches the
+  threshold at tile CORNERS — both shader grounds drew the 4 m grid as
+  invisible corner dots for a whole capture cycle. `max()` fixed it: a line
+  runs where EITHER axis is at a border. Alignment is load-bearing: A's canvas
+  joints sit at `x ≡ −RANGE (mod 4)`, B/C's shader at `x ≡ 0 (mod 4)`, and
+  they agree only because `MESH_RANGE = BOUND + 4 = 52` — change BOUND and
+  B/C's grid slides off A's.
+- **Numbers in the PR.** Ground RGB at mid/near/far for all three; frame times
+  desktop 1280×720 + phone 390×844 (all 60 fps, zero long frames, render
+  deltas ±0.15 ms — inside noise); downloads A/C 0, B 739 KB on switch (+~740 KB
+  deploy weight). 9 stills + montage + orbit GIF in `docs/art/grindcity/`.
+- **Honest C shortcomings (stated in PR + jonq).** Albedo only — no bump/normal,
+  reads flat in low sun; fine detail fades past ~22 m (shimmer guard); cracks
+  are noise zero-crossings, not authored. B: photo has no authored wear, needs
+  its own joint shader, approximate normal.
+- **Merged** via `scripts/forge-merge.sh` (main-ok green, `static` green,
+  mergeclean ran: remote branch gone, lane re-detached at origin/main 37dfb13).
+  Issue #12129 closed `completed` with the DEPTH line; result noted on #7803.
+- Before the triptych: merged lane c's grind-city entry-law ship (#12657) at
+  a2805c8 first — it was routed to this session.
 
 ## Session mechanics worth knowing
 
-- This session RESUMED a prior session's worktree (tip 5da4611): prior
-  session's dirty STATE.md saved to scratch and restored before rebase; the
-  rebase produced d1e4e2c, force-pushed with lease, PR #12649 body corrected
-  (WIP/main-red → ready, main green) and marked ready.
-- pinballplay ran twice: the first tail showed one FAIL (#3806 flake) plus
-  seven #12495 passes; a second run for the FAIL grep confirmed only #3806 —
-  the count line reads 73/75 vs 74/75 across runs, the flake is the only
-  mover. Not a blocker, per the checkpoint's pre-fix proof.
-- The prod bundle check had to follow Vercel's `jalfern.com → www.jalfern.com`
-  308 (`curl -sL`), or the chunk fetch returns a 15-byte "Redirecting..." body.
+- Black-frame capture batches were NOT the pin/harness: the capture wrapper
+  double-bracketed already-bracketed pose args (`p:[[10,6,-24]]` → NaN camera).
+  Fix: pass poses raw. Also one batch was Vite serving a pre-fix module
+  mid-re-transform — `sleep 2` after edits before shooting.
+- Moving capture + frame times came from scratch drivers importing
+  `scripts/lib/chromeboot.mjs` directly (`moving.mjs`, `perf.mjs` in scratch):
+  in-page rAF loop re-pinning per frame IS the dolly; `PERF` is a DEV
+  accumulator (sums + `frames`), reset after settle, sampled 4 s.
+- The texturize run's roughness map was deleted before commit — the loader
+  fetches only colour+normal; README records why.
+- `gh pr create` once died on a transient GraphQL error while the PR was
+  actually NOT created — `gh pr list --head` first, then retry; second call
+  succeeded (#12695).
 
 ## Next queued
 
-- Ladder walk is the next lane's step 2. At this wrap: no steer/halt on the
-  board, no open player `feedback` meat bugs beyond #12504 (lane e, PINBALL
-  polish pass — does NOT own the shipped chip gap), #12674 staged on
-  `building-qa`.
+- **#12697** (waiting-jon): which concrete version becomes the player default
+  — recommendation keep A; B/C stay DEV switches. Deadline sweep takes the
+  default if no answer.
+- Ladder walk is the next lane's step 2. No steer/halt seen at wrap; no open
+  player `feedback` meat bugs owned by this lane.
 
 ## Open questions
 
-- None. No `waiting-jon` issues filed this session. (Slot b's parked report
-  listed #12654/#12656 as open — both CLOSED by the time this report was
-  written; nothing evaporated.)
+- #12697 — GRIND CITY ground default (A/B/C). Linked here, never answered in
+  this file (#605).
 
-DEPTH: lane=a work=#12648 peak=72151 compactions=0
+DEPTH: lane=b work=#12129 peak=81970 compactions=4
