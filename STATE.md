@@ -1,69 +1,72 @@
-# STATE — forge lane a (M3 Studio 1), session 2026-12-30, 3h box — one ship
+# STATE — forge lane e (M5 Studio 3), session 2026-12-30, 3h box — one ship
 
 ## Shipped this session
 
-### PINBALL: the table yields a lane for the pad's type chip (#12648 → PR #12649 → 8f6b08e, live)
+### HEXWARDENS: the touch strike is foreseen — a phone tap arms before it
+### commits (#12302 → PR #12686 → 4db78f7, live)
 
-- **The bug.** At 390×844 the "PAD · D-PAD ▸" chip parked at y 633..654 over a
-  canvas bottom of 651 — 18px onto the bottom band, at the drain mouth between
-  the flippers. The chip is glass: a tap meant for the table cycled the
-  controller type mid-run. Root cause: #12495's fit seats the table above the
-  pad's GLASS; the chip rides fixed above that glass and the control scan
-  never sees it, and no chrome home exists to fall back to.
-- **The fix.** The shelf already publishes the chip's lane — `--vcpad-h`
-  (#8920, riding the chip's top edge #4323) — so the fix is a reserve, not a
-  new home: `chipLaneReserve` + `CHIP_LANE_MAX = 0.45` in padFit.js takes the
-  published band instead of the scan alone on a portrait PHONE (coarse-pointer
-  gated; the band never reads the canvas, so no oscillation). Pinball's
-  `fit()` reserves `max(scan, band)` and re-fits on the settle frame because
-  `--vcpad-h` republishes one rAF later. All four portrait sizes clear the
-  chip by ≥1px (390×844: 651→632, 375×667: 482→455, 360×740: 562→528,
-  430×932: 718→703); landscape 844×390 and desktop byte-identical.
-- **Gates, all on the rebased tree** (branch rebased onto origin/main f561c9b
-  after red-main #12647 cleared — studio lane shipped it, nothing for this
-  lane to do per rule 5a): padtypecheck 201/201 (twelve new #12648 pins; the
-  two LEMMINGS chrome-dock fails from the original checkpoint are fixed
-  upstream now), padfitcheck green, pinballplay 74/75 (only FAIL is the known
-  #3806 audio-ratio advisory flake, proven identical on pre-fix source),
-  eslint clean, lint:mario/fps/ai 0 errors, build green.
-- **Merged** via `scripts/forge-merge.sh` as 8f6b08e; main-ok green, `static`
-  green, mergeclean ran (worktree removed, remote branch gone).
-- **Live-verified post-deploy:** prod chunk `Pinball-DOFuqltr.js` carries both
-  new markers (`pointer: coarse` matchMedia, `getPropertyValue("--vcpad-h")`).
-  https://jalfern.com/retrogames/pinball
-- Issue #12648 closed `shipped`, proof comment posted with the DEPTH line.
+- **The bug.** A phone tap has no hover: the desktop law (cursor rides the
+  deal/take plate, A commits) had no phone twin — ONE tap on an in-range enemy
+  committed the fight unseen; a mis-tap was an irreversible trade in fog.
+- **The fix.** `tapBoardAt` takes the pointer type; a `touch` tap on an enemy
+  the selected warden can strike from where it stands (`wouldStrike`) only
+  rides the cursor there (`strikeArm`) and the preview plate reads; a second
+  tap on the SAME hex falls through to `tapAt` and commits. Mouse/pen/keys keep
+  the one-step law. Input layer only — `tapAt` and the sim law untouched; a DEV
+  `hexDist` hook lets the drive find adjacency by the sim's own range law.
+- **Proof.** hexwardensdrive 54/56 — five new foresee pins on real touchscreen
+  taps (seed-7 turn-6 adjacency; select; first tap does not strike hp 14→14;
+  cursor rides to the enemy; second tap commits hp 14→7). Can-fail: disabling
+  the arm branch reddens the no-strike pin, restore green. The two FAILs are
+  the documented #6608 pad-bar-gap advisory legs (fail identically on pristine
+  main on this box). hexwardenscheck 252/252, eslint clean, lint:mario/fps/ai
+  0 errors, build green. Merged via `scripts/forge-merge.sh`; mergeclean ran.
+- **Plate re-walk** (the issue's remaining item): verified at dsf 1 inside the
+  zoom-2 portrait crop — the unit card and enemy plate read at 1x (they ride
+  the crop's zoom, ~13 CSS px on a 390-wide phone). Shots in scratch.
+- **Ride-along (harness hygiene).** Two round-1 bullets said `CLOSED by this
+  PR` with no anchor, so parseGaps' #961 anchor law declined them and
+  idle-kick phantom-kicked `HEXWARDENS 0 weak` (the #3672/#3813/#9961 shape —
+  a lane following the kick files POLISH against completed work). They now
+  carry #12296/#12305; `parseGaps(Hexwardens)` reads 0. The new foresee bullet
+  is anchored at filing time for the same reason.
+- Issue #12302 closed `shipped` (the merge carried `Closes`); proof comment
+  posted on the issue.
 
-### Follow-up filed (staged, not built — one ship per session)
+### Filed / housekeeping
 
-- **#12674** — padtypecheck browser-leg amend: pin live at 390×844 that the
-  chip clears the canvas and a real tap still cycles the controller type.
-  `building-qa`, unowned. The pure-law leg + pinballplay's #12495 legs cover
-  the law and the live geometry; the browser loop is the remaining gap.
+- **#12687** — QA — HEXWARDENS: polish pass — the law banner's strike line at
+  the phone bar (~9 CSS px on 390×844; the same class the plates just
+  cleared). `feedback`, unowned.
+- **#12646** closed superseded (prior slot-e wrap, CONFLICTING; its branch
+  `state/e-wrap` keeps the stale report verbatim for recovery).
+- Prod poll was mid-rollout at wrap time: marker is the `pointerType` count in
+  the Hexwardens chunk (old 1, new 2) — the hook block is DEV-only, so
+  `hexDist` is NOT a prod marker. Live-URL comment follows the rollout.
 
 ## Session mechanics worth knowing
 
-- This session RESUMED a prior session's worktree (tip 5da4611): prior
-  session's dirty STATE.md saved to scratch and restored before rebase; the
-  rebase produced d1e4e2c, force-pushed with lease, PR #12649 body corrected
-  (WIP/main-red → ready, main green) and marked ready.
-- pinballplay ran twice: the first tail showed one FAIL (#3806 flake) plus
-  seven #12495 passes; a second run for the FAIL grep confirmed only #3806 —
-  the count line reads 73/75 vs 74/75 across runs, the flake is the only
-  mover. Not a blocker, per the checkpoint's pre-fix proof.
-- The prod bundle check had to follow Vercel's `jalfern.com → www.jalfern.com`
-  308 (`curl -sL`), or the chunk fetch returns a 15-byte "Redirecting..." body.
+- The picker answered `KICK HEXWARDENS 0 weak` — a PHANTOM: all four round-1
+  bullets were shipped, two lacked anchors. Verified shipped in code before
+  acting (music bed: `MUSIC.hexwardens`; phone read: `--hud-top`/`topHud`),
+  then claimed the open released polish pass #12302 instead of filing a
+  duplicate POLISH, and walked the game (desktop + phone shots) to find the
+  real player-visible gap: the touch strike committing unseen.
+- The pad missing from hook-driven shots is #290 law (the pad hides until the
+  first real touch) — not a gap; a real touch draws it.
+- The drive's #6608 gap leg survives the arming law (it asserts the cursor
+  jump only), so no drive pin needed amending.
 
 ## Next queued
 
-- Ladder walk is the next lane's step 2. At this wrap: no steer/halt on the
-  board, no open player `feedback` meat bugs beyond #12504 (lane e, PINBALL
-  polish pass — does NOT own the shipped chip gap), #12674 staged on
-  `building-qa`.
+- Ladder walk is the next lane's step 2. At this wrap: no steer/halt/red-main;
+  the feedback rung holds only QA-owned or paused items; queue and bug rungs
+  empty; HEXWARDENS' honest list reads 0 gaps, so idle-kick now answers the
+  next real thing (likely SCOUT or the next-weakest title).
 
 ## Open questions
 
-- None. No `waiting-jon` issues filed this session. (Slot b's parked report
-  listed #12654/#12656 as open — both CLOSED by the time this report was
-  written; nothing evaporated.)
+- None. #12680 (lane:qa) was AWAITING at start — skipped per law, kept
+  building.
 
-DEPTH: lane=a work=#12648 peak=72151 compactions=0
+DEPTH: lane=e work=#12302 peak=153626 compactions=0
