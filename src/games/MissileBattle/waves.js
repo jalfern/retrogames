@@ -7,6 +7,9 @@
 //   { t, kind:'icbm',   x0, ti, spd, split?:{ y, n, spd } }
 //   { t, kind:'smart',  x0, ti, spd, amp }
 //   { t, kind:'bomber', y,  x0, vx,  drops:[{ t, ti }] }
+//   { t, kind:'sat',    y,  x0, vx,  drops:[{ t, ti }] }   // killer satellite (#12565):
+//                                                          // same cruise-and-fire law as
+//                                                          // the bomber, its own score
 // ti indexes TARGETS (6 cities then 3 bases). spd = flight ticks to ground.
 
 export const CITIES = [54, 82, 110, 146, 174, 202]
@@ -50,6 +53,14 @@ export const WAVES = [
             { t: 280, kind: 'icbm', x0: 128, ti: 2, spd: 270 },
             { t: 360, kind: 'icbm', x0: 180, ti: 4, spd: 265, split: { y: 82, n: 3, spd: 220 } },
             { t: 440, kind: 'icbm', x0: 66, ti: 1, spd: 260 },
+            // #12565 — the arcade's menagerie was one silhouette short here.
+            // The KILLER SATELLITE first appears in wave 2: it crosses at
+            // mid-altitude and fires attack missiles at the cities (100 pts,
+            // the richest target in the game). It rides the bomber's
+            // cruise-and-fire law — scripted altitude, scripted clock — and
+            // escapes off-map with no penalty: let it cross and you lose the
+            // 100, not the city (its drops are ordinary interceptable icbms).
+            { t: 460, kind: 'sat', y: 66, x0: 274, vx: -0.5, drops: [{ t: 100, ti: 4 }, { t: 260, ti: 1 }] },
             { t: 520, kind: 'icbm', x0: 92, ti: 2, spd: 258, split: { y: 94, n: 2, spd: 216 } },
             { t: 600, kind: 'bomber', y: 56, x0: 274, vx: -0.6, drops: [{ t: 140, ti: 4 }, { t: 300, ti: 3 }, { t: 460, ti: 7 }] },
             { t: 690, kind: 'icbm', x0: 250, ti: 8, spd: 250 },
@@ -79,6 +90,18 @@ export const WAVES = [
             // ICBM splitter band (the shed is late, like the original) and the
             // children converge on the parent's city through spawnChild.
             { t: 110, kind: 'smart', x0: 240, ti: 5, spd: 252, amp: 11, split: { y: 118, n: 2, spd: 150 } },
+            // #12565 — the finale's satellite. The arcade's menagerie addition
+            // is ONE crossing per wave (it first appears in wave 2), and the
+            // GRAND is where the sky is meant to feel full — smart, splitters,
+            // bomber and now the satellite, all at once. Same cruise-and-fire
+            // law as the bomber, three deliveries, cities only (bases keep
+            // their own warheads). TWO satellites here were tried and removed:
+            // the second one's kill spent the right battery's LAST round one
+            // doctrine-beat early, and a MIRV fragment then sailed into the
+            // dry sector 750 ticks later — the proven run's contract is a
+            // perfect demo, and the finale keeps its satellite the way the
+            // arcade shipped it: one crossing, one 100-point prize.
+            { t: 150, kind: 'sat', y: 64, x0: -18, vx: 0.48, drops: [{ t: 120, ti: 0 }, { t: 290, ti: 2 }, { t: 460, ti: 4 }] },
             { t: 180, kind: 'icbm', x0: 120, ti: 2, spd: 248, split: { y: 84, n: 3, spd: 210 } },
             { t: 250, kind: 'bomber', y: 38, x0: -18, vx: 0.72, drops: [{ t: 110, ti: 1 }, { t: 240, ti: 2 }, { t: 370, ti: 3 }, { t: 500, ti: 4 }] },
             { t: 320, kind: 'icbm', x0: 66, ti: 1, spd: 244 },
@@ -108,8 +131,9 @@ export const WAVES = [
 // two scripts per barrage — so each defender mans exactly one script of every
 // class, both ride the same ascending ladder, and the war still ends on a
 // GRAND. Each twin is the mirror ghost of its original: every column flips
-// (x0 → 256 − x0, the scripts' mirror pairs sum to 256) and bombers cruise
-// the other way, while targets, speeds, splits and the drumbeat are identical.
+// (x0 → 256 − x0, the scripts' mirror pairs sum to 256) and cruisers (bombers
+// and satellites, #12565) fly the other way, while targets, speeds, splits and
+// the drumbeat are identical.
 // After the sector retarget the two scripts fold to the SAME warhead multiset
 // per sector city and the same arc balance the solo economy was tuned against
 // — fairness by construction, not by luck. Solo still plays WAVES; this array
@@ -122,7 +146,7 @@ const mirror = (w) => ({
         // a true mirror flips the weave too — the same sine phase would drift
         // both seats the same way and break the symmetry the fairness rests on
         ...(e.amp ? { amp: -e.amp } : {}),
-        ...(e.kind === 'bomber' ? { vx: -e.vx } : {}),
+        ...(e.kind === 'bomber' || e.kind === 'sat' ? { vx: -e.vx } : {}),
         ...(e.split ? { split: { ...e.split } } : {}),
         ...(e.drops ? { drops: e.drops.map((d) => ({ ...d })) } : {}),
     })),

@@ -5,8 +5,9 @@
 // exact enemy motion law (including the smart bomb's weave), batteries chosen
 // to keep their ammo balances even — that balance is what the slack rule
 // (one fewer interceptor in EVERY battery) grades. When the sky holds no
-// unanswered work it hunts loaded bombers — a pre-drop kill cancels every
-// drop they still carry (issue #2306).
+// unanswered work it hunts loaded cruisers — bombers and killer satellites
+// (#12565) — a pre-drop kill cancels every drop they still carry (issue
+// #2306; the satellite rides the same deny-the-delivery law).
 
 import { CFG, seatOwnsBase } from './sim.js'
 import { step } from './sim.js'
@@ -14,7 +15,7 @@ import { step } from './sim.js'
 export const MAX_TAU = 340
 
 export function decide(g, held) {
-    const live = g.enemies.filter((e) => e.kind !== 'bomber')
+    const live = g.enemies.filter((e) => e.kind !== 'bomber' && e.kind !== 'sat')
     const inBlast = (e) => g.blasts.some((b) => {
         const dx = e.x - b.x, dy = e.y - b.y
         return dx * dx + dy * dy <= b.r * b.r
@@ -37,11 +38,11 @@ export function decide(g, held) {
         if (!pick || eta(e) < eta(pick)) pick = e
     }
     if (!pick) {
-        // The sky holds no work that must be answered THIS tick — hunt bombers
-        // ON PURPOSE. A bomber is the best target on screen: one round on it
-        // cancels every drop it still carries (2-4 future intercepts in these
-        // scripts), so the pre-drop kill denies the delivery instead of
-        // chasing the fall. The old branch gated on a fixed `ammo >= 7`
+        // The sky holds no work that must be answered THIS tick — hunt loaded
+        // cruisers ON PURPOSE. A bomber or satellite is the best target on
+        // screen: one round on it cancels every drop it still carries (2-4
+        // future intercepts in these scripts), so the pre-drop kill denies the
+        // delivery instead of chasing the fall. The old branch gated on a fixed `ammo >= 7`
         // surplus that almost never held while bombers flew; the honest
         // reserve counts the threats still open on screen — warheads not yet
         // dying in a blast and not yet reserved by a shot in the air, each
@@ -52,11 +53,13 @@ export function decide(g, held) {
         const ammo = g.bases.reduce((n, b, i) => n + (b.alive && seatOwnsBase(g, i) ? b.ammo : 0), 0)
         if (ammo <= reserve) return {}
         const dropETA = (e) => Math.min(...e.drops.filter((d) => !d.done).map((d) => d.t - (g.playT - e.spawnAt)))
-        const bombs = g.enemies.filter((e) => e.kind === 'bomber' && e.alive &&
+        const bombs = g.enemies.filter((e) => (e.kind === 'bomber' || e.kind === 'sat') && e.alive &&
             e.drops.some((d) => !d.done) && !(held.get(e.id) > g.tick))
         if (!bombs.length) return {}
-        // the one whose next drop is soonest first — cancel the most imminent delivery
-        pick = bombs.slice().sort((a, b) => dropETA(a) - dropETA(b) || a.id - b.id)[0]
+        // the one whose next drop is soonest first — cancel the most imminent
+        // delivery; a satellite (#12565) wins ties over a bomber by its 100
+        pick = bombs.slice().sort((a, b) =>
+            dropETA(a) - dropETA(b) || ((a.kind === 'sat') !== (b.kind === 'sat') ? (a.kind === 'sat' ? -1 : 1) : a.id - b.id))[0]
     }
     if (!pick) return {}
     const e = pick

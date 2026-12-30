@@ -41,7 +41,7 @@ attack waves."*
 
 | file | job |
 |---|---|
-| `waves.js` | the attack scripts: `{t, kind, x0, ti, spd, split}` entries. Three barrages: FIRST SALVO, SATURATION (two bombers + the first weaver), GRAND BARRAGE (weavers that shed MIRVs; two `jinks: 2` veterans). No random exists in this file. |
+| `waves.js` | the attack scripts: `{t, kind, x0, ti, spd, split}` entries. Three barrages: FIRST SALVO, SATURATION (two bombers + the first weaver + the first killer satellite), GRAND BARRAGE (weavers that shed MIRVs; two `jinks: 2` veterans; the finale's satellite). No random exists in this file. |
 | `sim.js` | pure `step(state, input)`. Batteries with coverage arcs, interceptors that fly to a point, a blast that expands and **chains**, MIRV siblings that converge on their parent's city with a speed spread so their arrivals stagger into each other's chain blast. Cities rebuild between waves (classic), which is what makes every wave a closed, re-solvable puzzle. |
 | `planner.js` | the autopilot: least-ground-ETA first — but a warhead with an unspent split is answered by its SPLIT-ETA (mothers die before they multiply, #2379), intercept scanned tick-by-tick against the *exact* enemy motion law (the weaver's sine and its committed jink), batteries picked least-loaded so every tube keeps its slack. |
 | `index.jsx` | shell + renderer at 1:1 pixel-per-sim-unit, the `__mbTest` hook, DebugKit with a PROGNOSIS that re-solves **the live mutated board** (not just wave tops). |
@@ -288,3 +288,28 @@ This PR ships the ground (item 1) only; one feature per PR — the other two
   ritual; `missileplay` pins it on a dark run — entry opens, the stick cycles,
   Space ×3 files `ZAA` and lights the row — plus a non-qualifying-skip leg on
   a stocked table).
+- The menagerie was one silhouette short of the arcade's: the **KILLER
+  SATELLITE** — the last enemy of the original roster — never shipped. The
+  arcade introduces it in wave 2; it crosses at mid-level altitude and fires
+  attack missiles at the cities, worth 100 points, the richest single kill in
+  the game. — **CLOSED by #12565 (scout round 2, shipped same session):** the
+  satellite rides the bomber's cruise-and-fire law (`kind: 'sat'` — scripted
+  altitude, scripted clock, `vy: 0`), in its own band: **60–74**, above the
+  bomber deck (38–56) and below the MIRV split altitude (76+), so no two
+  menagerie silhouettes ever share a lane. Two attack missiles in SATURATION,
+  three in the GRAND finale, **cities only** — the bases keep their own
+  warheads. Let it cross and you lose the 100, not the city: its warheads are
+  ordinary interceptable icbms and the escape carries no penalty. The look is
+  its own — icy-white hull, solar wings that darken as the load empties (the
+  loaded-vs-emptied tell the bomber already earns, #3989), a red beacon that
+  blinks every 18 ticks, and an orbital-whine launch under the tube thump.
+  The planner answers it with doctrine: the satellite joins the hunt class
+  (deny the delivery, #2306) and wins drop-ETA ties over a bomber by value.
+  Gates: the WAVE SCRIPT AUDIT pins the laws at the source (no satellite in
+  wave 1 — the arcade's first appearance; the 60–74 band; cities-only drops;
+  5 satellite deliveries per script set, twins included) and the KILLER
+  SATELLITE section pins them at the scenario level (the #2306 altitude law
+  extended — zero descent across a full crossing, escape on the ledger as
+  `kind: 'sat'`, the 100-point kill, the delivery law). Two satellites in the
+  finale were tried and cut: the proven run's contract is a perfect demo, and
+  the arcade shipped one crossing per wave.
