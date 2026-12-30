@@ -307,6 +307,28 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **CLOSED (#12690, forge slot c 2026-12-30 — scout round 31's own find
+   and fix): the lake bed raced under the wrong weather.** The selector's
+   fourth circuit declares `palette: 'heat'` (track.js), the 2D twin carries
+   a heat palette (skyTop #3a6ca8 -> skyMid #9cc4e0 -> skyLow #f2ead2) and
+   the #530 ambience law has its own heat voice — but HD's COURSE_TINTS /
+   ENV_WASHES never carried heat, so `tintFor('heat')` silently fell back to
+   dusk: DRY LAKE BED ran as a third sunset clone. Player legs caught it on
+   both surfaces: the attract grid and a full-speed race leg (WATCH seat,
+   164 km/h) read the Gulch's ember horizon under a navy zenith while the
+   course's own data said glare. Fixed in `CometDriftHD/scene.js`: a heat
+   tint + env wash off the twin's ramp — a high white sun (elev 0.68, above
+   noon), pale thin fog, bleached floor/plateau/mesa, starless — and the
+   coverage law in `cometdrifthdcheck`: every circuit's declared palette
+   must carry its own tint AND env wash, never a silent fallback, plus heat
+   identity pins (highest sun, bleached floor, pale fog, starless) that
+   redden on regression. Fail-once proved by hand: renaming the heat key
+   reddens the coverage and identity pins; restore greens. Ruled out by play
+   the same round: the dawn course reading dark on the attract grid — the
+   race leg reads kerbs, ruts, karts and strata clean at speed, and the
+   plum-to-amber ramp is the twin's own dawn sky, so no #8227 lift was
+   added (that void is a 7°-sun failure the 16° dawn sun does not
+   reproduce).
 - **CHASED AND RULED OUT (slot b 2026-12-29 — scout round 30, SCOUT #12555):
    fresh player legs, found 0.** Played as a player: desktop 1280x720 on real
    keys (attract dwell, ‹ › course cycle GULCH↔SANDBANK with the preview loop,

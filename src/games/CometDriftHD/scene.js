@@ -282,6 +282,24 @@ export const COURSE_TINTS = {
         starGain: 0.45, sunWash: 0xffecd0,
         sky: ['#221a3e', '#40284c', '#6c3a5c', '#a04c64', '#e08858', '#ffb070', '#8a5048', '#38243a'],
     },
+    heat: {
+        // #12690 scout round 31: DRY LAKE BED's declared palette was never in
+        // this table, so tintFor('heat') silently fell back to dusk and the
+        // lake bed raced as a third sunset while its own track data, the 2D
+        // twin's heat palette (skyTop #3a6ca8 -> skyMid #9cc4e0 -> skyLow
+        // #f2ead2) and the #530 heat ambience all said glare. The twin's ramp
+        // is the identity: a high white sun over a bleached lake bed, pale
+        // haze, no stars. The #8227 lift is not needed here — the sun rides
+        // above noon height, so horizontal surfaces take it head-on.
+        fog: 0xc2d4e2, fogD: 0.0042,
+        sun: 0xfff6dc, sunI: 4.3, sunElev: 0.68,
+        hemiSky: 0xbcd8ee, hemiGround: 0x8a7050, hemiI: 2.3,
+        amb: 0xbcccd8, ambI: 1.2,
+        fill: 0xe6eef6, fillI: 0.5,
+        mesa: 0xb09070, floor: 0xdcc094, plateau: 0xf0dcb4, hills: 0xc4a888,
+        starGain: 0.04, sunWash: 0xfff8e4,
+        sky: ['#2e5f9c', '#4a7cb4', '#74a0cc', '#a8c8e0', '#f2ead2', '#e6d4b0', '#c0a070', '#8a6a48'],
+    },
 }
 export const SKY_STOPS = [0, 0.28, 0.38, 0.44, 0.49, 0.53, 0.62, 1]
 export const tintFor = (id) => COURSE_TINTS[id] || COURSE_TINTS.dusk
@@ -306,6 +324,12 @@ export const ENV_WASHES = {
     dawn: {
         stops: [['#221a3e', 0], ['#6c3a5c', 0.36], ['#ffb070', 0.46], ['#b08468', 0.56], ['#38243a', 1]],
         sun: ['#ffecd0', '#ffb070'], sunX: 88, sunY: 20, sunR: 22,
+    },
+    heat: {
+        // #12690: the lake bed's liveries must mirror its own glare sky, not
+        // another sunset (#511's law: every palette carries the full wash).
+        stops: [['#2e5f9c', 0], ['#74a0cc', 0.36], ['#f2ead2', 0.46], ['#c0a070', 0.56], ['#8a6a48', 1]],
+        sun: ['#fffdf0', '#ffe9b0'], sunX: 88, sunY: 8, sunR: 26,
     },
 }
 export const envWashFor = (id) => ENV_WASHES[id] || ENV_WASHES.dusk

@@ -257,9 +257,9 @@
   "note": "scout (#12340): played as a player \u2014 attract, desktop run, landscape phone run, loop apex and boss via the contract. Ring/roll/boss/sky read clean; three new player-visible gaps: no music bed at all (top gap, built same session), kills have no visual feedback (foe vanishes, ART.md rule 5 juice unmet), rider leaves the ribbon at committed strafe. Recorded in the game README scout-round-2 section."
  },
  "CometDriftHD": {
-  "last": "2026-12-29T06:55:00Z",
-  "found": 0,
-  "note": "scout round 30 (SCOUT #12555, slot b): played as a player \u2014 desktop 1280x720 real keys (attract dwell, < > course cycle, CUP arm pill, key start, drift charge leg, off-road stall teaching, ? five-page pause pager, WATCH seat P7->P1 over four laps to the GULCH CHAMPION end table, end-table->title->race restart round-trip) and phone 390x844 trusted CDP touch (tap-to-start, stick gas held through the countdown v 0.75->3.01, steer, DRIFT chip drift+charge), zero pageerrors on every leg. Found 0: five candidates chased and ruled out on player-leg evidence \u2014 the centre ring is the #502 HUD course-preview loop (HUD-canvas isolate), the noon sky is SANDBANK's shipped palette:'noon' (#493; shot.mjs ArrowRight attract trap), the dead first throttle is the attract-branch key law (OS key-repeat re-arms pre-GO, phone pad holds through GO), the DRIFT chip Space vs registry KeyR both drive drift, the phone v~0 stalls were probe blind-steer off-course handled by the shipped teaching (round 29's #12337 fix covers the family). Ruled-out list in the README Honest-gaps bullet; do not re-chase without new evidence.",
+  "last": "2026-12-30T23:05:00Z",
+  "found": 1,
+  "note": "scout round 31 (SCOUT #12690, slot c): played as a player \u2014 desktop 1280x720 real keys (attract dwell with the demo tick advancing 187 ticks/3s, the selector walked all four circuits gulch->sandbank->corkscomb->drylake->wrap with a shot of each, a manual race start + throttle spin-up + blind steer off-road into the teaching band, then the WATCH seat's certified win P7->P1 over 4 laps in 98 s to the end table and the end-table->attract round trip) and phone 390x844 trusted CDP touch (tap-to-start, float-stick gas held to v 8.4, the DRIFT chip tap), plus full-speed race legs on corkscomb and drylake (v 8.6 / 8.55) \u2014 zero pageerrors on every leg. Found 1: DRY LAKE BED's declared palette:'heat' never existed in HD's COURSE_TINTS/ENV_WASHES, so tintFor('heat') silently fell back to dusk and the lake bed raced as a third sunset while its own track data, the 2D twin's heat palette and the #530 heat ambience all said glare \u2014 BUILT same session: a heat tint + env wash off the twin's ramp (high white sun elev 0.68, pale thin fog, bleached floor/plateau/mesa, starless) + the coverage law in cometdrifthdcheck (every circuit palette carries its own tint AND env wash, never a silent fallback) + heat identity pins; fail-once proved by hand (renaming the heat key reddened six pins, restore greens). Ruled out by play: the dawn course reading dark on the attract grid \u2014 the race leg reads kerbs/ruts/karts/strata clean at 165 km/h and the plum-to-amber ramp is the twin's own dawn sky (#8227's void is a 7-degree-sun failure the 16-degree dawn sun does not reproduce). Round 31 for this title.",
   "issues": [
    "#10747",
    "#10895",
@@ -273,7 +273,8 @@
    "#11903",
    "#11937",
    "#12337",
-   "#12555"
+   "#12555",
+   "#12690"
   ]
  },
  "ArmorOptional": {
