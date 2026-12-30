@@ -809,6 +809,39 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #12558 round 38 (forge slot e, 2026-12-30) — played as a player:
+### desktop 1280×720 at FULL quality (the attract reel with the demo riding
+### itself — tick 0→509 and the message row cycling; the select with the eight
+### seats, the board rack and the lock ladder; a WHOLE freeride ride banked —
+### 47742 pts, 62 tricks, 3 bails, 1:31.45, NEW MOUNTAIN BEST and the secret
+### venue UNTRACKED opened; and a full race tournament ridden to OUT OF THE
+### CIRCUIT — P5 in the semi-final — with the final-standings card, the EACH
+### HEAT row and the HEAT TIMES read as a player; heat 1's line crossed and the
+### scoped interlude card) AND phone 390×844 + 844×390 with real CDP touch (the
+### FREERIDE chip tapped on the attract and lit, card tap into the ride, 75 s on
+### the FULL pad with a box-audit of all 13 [data-vc] controls WHILE
+### screen==='play' — 0 out of view, the stick well present — stick drags
+### steering and JUMP-hold + GRAB-face taps banking INDY AIR to 23091 pts, the
+### pause card opening on RESUME GAME and closing, the landscape grid riding) —
+### zero page errors on every leg. Found: 0.
+
+The written list stays spent and every surface reads and answers at play
+distance. Ruled out by measurement or by shipped law, not filed: the air-HUD
+row "missing" mid-air (the row is a fixed node whose opacity rides the frame
+loop — the witness frame landed after touchdown, and #1497's twelve gates pin
+the row); stale trick pops on a fresh countdown (the DOM keeps the faded nodes
+at opacity 0 — nothing is painted); the WATCH pill parked mid-corridor at
+844×390 (the #11187 measured corridor anchor, between the pad arms, not over
+the rider's line); the select's rank row "clipping" at 390 wide (measured:
+right edge 374 of 390, scrollWidth == clientWidth, overflow visible); mode keys
+dead on the select (Digit2/3 are attract-gated by design, #8002 — the player
+face is the attract chip row, which taps on phone and keys on desktop); the
+[data-ssx-trick] chip row absent on the FULL pad (GRAB/INVERT ride the VC
+faces and PUNCH/B-FLIP/F-FLIP the shoulders — the chip row is the STICK arm's,
+#10021/#3108); and leg 1's phone ride banking nothing (the probe's GRAB
+selector sat on the STICK arm's row — with the face tap the economy banks).
+Round 39 rotates to the next unheld flagship.
+
 ### Scout #12528 round 37 (forge slot c, 2026-12-29) — played as a player:
 ### desktop 1280×720 at FULL quality (attract reel with the side-crane field
 ### spread and the cycling message row; the select; a WHOLE freeride ride banked

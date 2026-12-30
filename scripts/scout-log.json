@@ -198,9 +198,9 @@
     "note": "scout round 21 (SQUAD SCOUT slot c, #12417): played as a player — cold attract, a full manual run on desktop 1280x720 real keys (pump the drop-in, cruise, ollie + indy grab, manual, chained bank to 3866), phone 390x844 with trusted touch (tap-to-start, pad taps, rode at 8.08 m/s) and a landscape leg; zero pageerrors on every leg; frames held against the frozen set (environment-and-people is the look bar). Found 1: the horizon band and the far rings (r 185-251) rendered as ONE grey-blue washed to <=92% haze with flat sky-ladder fills — the ride-direction backdrop read as fog where the reference keeps its far city colored through its haze. Filed and built same session: FAR_CITY_HUES families per profile (dissolve per rung, haze caps 0.78/0.75) + crown roof-edge light + hashed window dots on the near two rungs — presentation-only, the sim never sees a byte; evidence = deterministic pose pair at tick 133 plus band-region colour numbers (meanWarm 19.27->20.84, meanSat 0.2232->0.2299; hueBuckets 4->17 on the ridden cruise frame). Named residual, not filed: the standees idle poses (next scout shelf); the ground monochrome is the wear law axis."
   },
   "SSX": {
-    "last": "2026-12-29T20:05:00Z",
-    "found": 1,
-    "note": "scout (SCOUT SSX round 37, #12528, slot c): played as a player — desktop 1280x720 FULL (attract side-crane spread; select; a WHOLE freeride ride banked 16132 pts / 49 tricks / 22 bails / 2:50.43 with NEW MOUNTAIN BEST + secret venue UNTRACKED; RACE heat 1 ridden to the line and CUT at P6 with the standings card read as a player) AND phone 390x844 real CDP touch (FREERIDE chip, card tap, 75 s on the FULL pad, 13 [data-vc] controls box-audited WHILE screen==='play', JUMP/GRAB taps banking) — zero pageerrors every leg; found 1, built 1: the heat-end interlude's three places (THIS HEAT yellow line / cumulative TOURNEY rows / CUT footer) carried no scope labels — divergence proven from heat 2 by source read; fixed as labels not numbers, pinned by a new ssxmodelcheck leg + hand mutation; WATCH-pill-footer candidate STRUCK stale (#11187's leg pins both pad arms)",
+    "last": "2026-12-30T07:04:20Z",
+    "found": 0,
+    "note": "scout (SCOUT SSX round 38, #12558, slot e): played as a player - desktop 1280x720 FULL (attract demo live tick 0->509 with the message row cycling; select with eight seats, board rack and lock ladder; a WHOLE freeride ride banked 47742 pts / 62 tricks / 3 bails / 1:31.45 with NEW MOUNTAIN BEST + secret venue UNTRACKED; a full race tournament ridden to OUT OF THE CIRCUIT P5 in the SEMI-FINAL with the final-standings card, EACH HEAT row and HEAT TIMES read; heat 1's line crossed and the scoped interlude) AND phone 390x844 + 844x390 real CDP touch (FREERIDE chip tapped on the attract and lit, card tap rides, 75 s on the FULL pad with a box-audit of all 13 [data-vc] controls WHILE screen==='play' - 0 out of view, stick well present - stick drags steer and JUMP-hold + GRAB-face taps bank INDY AIR to 23091 pts, pause card opens on RESUME GAME and closes, landscape grid rides); zero pageerrors on every leg. found: 0 - the written list is spent and every surface reads and answers at play distance. Ruled out by measurement or shipped law: the air-HUD row 'missing' mid-air (fixed node, opacity rides the frame loop; #1497's twelve gates); stale trick pops on a fresh countdown (opacity-0 DOM nodes, nothing painted); the WATCH pill mid-corridor at 844x390 (the #11187 measured corridor anchor); the select rank row 'clipping' at 390 (right edge 374 of 390, scrollWidth == clientWidth); Digit2/3 dead on select (attract-gated by design, #8002 - the chip row is the player face); [data-ssx-trick] absent on the FULL pad (GRAB/INVERT ride VC faces, #10021/#3108); leg-1 phone ride banking nothing (probe selector sat on the STICK arm's row). Round 39 rotates.",
     "issues": [
       "#10689",
       "#10774",
@@ -214,7 +214,8 @@
       "#11673",
       "#11793",
       "#11976",
-      "#12528"
+      "#12528",
+      "#12558"
     ]
   },
   "Myst": {
