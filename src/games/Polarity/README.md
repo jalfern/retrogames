@@ -44,6 +44,13 @@ the win condition.
   landing inside the flip gap — the wall's tick is script, the enemy waits.
 - `paths.js`, `waves.js`, `planner.js` — wave scripts, flight paths and the
   autopilot; the attract mode replays the proven run through the real `step()`.
+  **Stage arc (#12551):** stage 1 (STORMFRONT) carries a mid-stage set piece —
+  THE GAUNTLET: five extra DARK walls at 32t from t=656 whose gap slides
+  +24px per volley (84→180), so the descending rows form a moving slalom the
+  pilot crosses on foot while the storm front breathes around it. The act
+  announces itself once, on its warn telegraph, via a `setpiece` event riding
+  the first named wall — the name lives in the wall script, so freeze/thaw and
+  `stateHash` never see a new field.
 - `hulls.js` — the dart silhouettes (#8613): one geometry source of truth the
   renderer paints and the polarcheck footprint gate rasterises, so the light
   delta and the dark manta can never drift back into one shared shape.
