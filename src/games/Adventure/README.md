@@ -591,3 +591,56 @@ revives on the card, start post, world preserved loot-for-loot, opened gate
 stays opened, the dropped bridge pickable again — plus one mutant (the drop
 flag never resets, which strands the carried item) that must turn the suite
 red.
+
+- **CLOSED by #12494 — built in the same scout session: the dragons never
+  guarded.** The manual's BAD MAGIC names each dragon's post — "Grundle, the
+  Green Dragon, guards the Magnet, the Bridge, and the Black Key. Rhindle, the
+  Red Dragon, guards the White Key" — and Yorgle guards the Enchanted Chalice
+  when he stumbles across it; the law of guarding is "the dragon never leaves
+  a room containing that object", and the cart's movement routine parks a
+  guardian on top of its object. This port's dragons roamed regardless: an
+  object lying in a dragon's room drew nothing, and the manual's two
+  strategies — lure a guarded object into a dragon's room to pin him there,
+  or run through a room a dragon guards — did not exist. The law now ships
+  (`guardTarget` in `sim.js`, the roam-branch hover and the seam-follow gate):
+  a live dragon with a guarded object on the floor of its room stays in that
+  room and settles onto the object; the anchor releases the moment the object
+  leaves the floor or the room, so the bat, the magnet and the hand all still
+  move the world; the course dice are untouched, so every `?seed=N` stream
+  still replays. Gated in `adventurecheck`: the #12494 section (anchor holds
+  300 ticks and settles onto the object; the deterministic release; the lure
+  pins Grundle on a dropped black key; Yorgle's dynamic chalice post; the
+  seam-follow gate) plus two mutants — each turns the suite red.
+- **OPEN (scout round, #12494): Yorgle fears the gold key only in your hand.**
+  The manual's GOOD MAGIC: "In all games, Yorgie, the Yellow Dragon, is afraid
+  of the Gold Key and will run from it. He will also stay away from whatever
+  room or area of the Kingdom in which it may be." The port's fear reads the
+  hand only (`sim.carrying === dragon.fleesFrom`): drop the gold key on the
+  floor and Yorgle walks over it; wander into its room and he camps there.
+  The key should repel him where it lies, and keep him out of its room.
+- **OPEN (scout round, #12494): the sword kills through an open jaw.** The
+  manual's Dragon Dealing: a dragon "cannot be killed, however, when his jaws
+  are open." The port's slay fires at blade range with the mouth open or shut
+  (`sim.carrying === 'sword' && dist < 14`), so the cart's timing rule — stab
+  between chomps — never matters. (#9665 made slay-first deliberate so a
+  cornered dragon still dies; this bullet names the rule the port dropped, not
+  a re-litigation of the flee law.)
+- **OPEN (scout round, #12494): every dragon chomps on one clock.** The manual
+  casts the three as different beasts: Yorgle "really delays before closing his
+  jaws", Grundle's jaws "react and chomp much more quickly", Rhindle chomps
+  fastest of all. The port gives all three the same mouth law (open within 30
+  of the hunted dot) — the hesitation that makes Yorgle the least dangerous
+  dragon is absent.
+- **OPEN (scout round, #12494): the Kingdom has no dark rooms.** The original's
+  Skill Levels 2/3 carry the Catacombs and the Grey Dungeon — rooms you "see
+  only a part way" in, a torch-radius around the dot, the original's most
+  dangerous terrain. The port's rooms are all fully lit: the limited-visibility
+  room, the Kingdom's signature hazard, is missing.
+- **OPEN (scout round, #12494): the phone A face reads FIRE — a verb
+  ADVENTURE does not have.** The registry entry declares no `pad`, so
+  faceLayout's FIRE default rides over the game's own verb: the A face
+  dispatches Space ("Drop Item / Release Bat"), yet the face wears the flame
+  and the word FIRE (shot: the portrait play leg). The #11970/#11974/#12060
+  family (the HOP, JUMP and THRUST precedents): the registry pad should
+  declare `aLabel: 'DROP'` beside the RISE chip's seat. Not built this
+  session — one ship per session, and the guard law was the top gap.

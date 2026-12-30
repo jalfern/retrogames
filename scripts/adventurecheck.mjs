@@ -16,7 +16,7 @@
 
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { createSim, ROOMS, R, GW, GH, PLAYER_SPEED, MAX_ITEMS, ITEM_INSTANCES, DRAGON_RESPAWN_TICKS, EXITS, CASTLE_INSIDES, SIDE_GAP_Y, SIDE_GAP_H, ROOM_WIPE_TICKS, BAT_GRAB_COOLDOWN, BAT_BREAK_FREE_P, CHEW_TICKS, stateHash } from '../src/games/Adventure/sim.js'
+import { createSim, ROOMS, R, GW, GH, PLAYER_SPEED, MAX_ITEMS, ITEM_INSTANCES, DRAGON_RESPAWN_TICKS, EXITS, CASTLE_INSIDES, SIDE_GAP_Y, SIDE_GAP_H, ROOM_WIPE_TICKS, BAT_GRAB_COOLDOWN, BAT_BREAK_FREE_P, CHEW_TICKS, stateHash, DRAGON_BOX } from '../src/games/Adventure/sim.js'
 import { seedRng } from '../src/utils/gameContract.js'
 import { makeRoute } from '../src/games/Adventure/route.js'
 import { plant, pull } from './lib/mutateguard.mjs'
@@ -1153,6 +1153,8 @@ console.log('#1572 guidance tab: registry guide content + shared renderer gate (
         'the guide names the three castles and their matching key colors')
     ok(/drop/i.test(guideBlock) && /key/i.test(guideBlock) && /gate/i.test(guideBlock),
         'the guide teaches the drop-the-key rite (the 0/200 first-timer failure)')
+    ok(/guard/i.test(guideBlock),
+        'the guide teaches the guard law (the manual\'s BAD MAGIC, as a player reads it)')
     ok(/bridge/i.test(guideBlock) && /wall/i.test(guideBlock),
         'the guide states the bridge-over-walls law')
     ok(/magnet/i.test(guideBlock),
@@ -1325,7 +1327,23 @@ console.log('#1588 juice: maw chew, carried-chalice sparkle, room-change wipe (s
 console.log('#1588 juice: the renderer draws each effect only on its signal (static)')
 {
     const src = readFileSync(IDX, 'utf8')
-    ok(/if \(sim\.chew\) \{/.test(src), 'the maw chews ONLY on the chew signal (renderer gate — a hunt alternates the jaws)')
+    // Every chew read in the renderer sits behind its gate — the #10807 art
+    // pass added a second maw site (the fang glint), and a "one site exists"
+    // regex let the chew mutant survive: plant() replaces only the FIRST
+    // occurrence, so the second ungated read would have kept chewing. Count
+    // equality (line comments stripped) pins the law for every future site.
+    const code = src.split('\n').map((l) => l.replace(/\/\/.*$/, '')).join('\n')
+    const chewReads = (code.match(/sim\.chew\b/g) || []).length
+    const chewGates = (code.match(/if \(sim\.chew\) \{/g) || []).length
+    ok(chewReads > 0 && chewReads === chewGates,
+        'the maw chews ONLY on the chew signal — every renderer site is gated (renderer gate — a hunt alternates the jaws)',
+        `reads=${chewReads} gates=${chewGates}`)
+    // And the MAIN jaw block is keyed to the signal by its own anchor: the
+    // count above is vacuous against the frozen-jaw mutant (replacing the
+    // gated read drops a read AND a gate together), so pin the bite-frame
+    // block itself — the #1588 comment through the gate to the bite frame.
+    ok(/#1588: while the dragon hunts[\s\S]{0,400}if \(sim\.chew\) \{[\s\S]{0,200}Wide open — the bite frame/.test(src),
+        'the hunting maw\'s bite frame rides the chew signal (the #1588 anchor — a frozen jaw is the pre-port bug)')
     ok(/if \(sim\.sparkle\) \{/.test(src), 'the chalice glint draws ONLY while it is carried (renderer gate)')
     ok(/if \(sim\.wipe && !isAttractMode\) \{/.test(src), 'the room-change wipe draws only on a fresh transition, never in attract (renderer gate)')
     ok(/const phase = \(sim\.tick - sim\.wipeAt\) \/ ROOM_WIPE_TICKS/.test(src),
@@ -1876,6 +1894,84 @@ const stepEv = (s, inp) => { s.step(inp); const ev = [...s.events]; s.events.len
     ok(simSrc.includes('sim.riseAt = sim.tick') && idx.includes('RISE_GLOW_TICKS'), 'the rise rite carries its own juice')
 }
 
+// --------------------------------------- #12494 scout round: the guard law ----
+console.log('\n#12494 scout round: a dragon never leaves the room holding its guarded object')
+{
+    // The manual's BAD MAGIC: "Grundle, the Green Dragon, guards the Magnet,
+    // the Bridge, and the Black Key." Parked in an open room with the Magnet
+    // on its floor, he holds the room and settles onto the object; the bat is
+    // held out of the room so a steal cannot mask the law.
+    const sim = createSim(seedRng(3))
+    const gr = sim.dragons.find((d) => d.id === 'grundle')
+    const mag = sim.items.find((i) => i.id === 'magnet')
+    gr.room = R.OVERWORLD_3
+    mag.room = R.OVERWORLD_3; mag.x = 40; mag.y = 40; mag.carried = false
+    const holdOut = (s, room) => { if (s.bat.room === room) { s.bat.room = R.OVERWORLD_1; s.bat.x = 20; s.bat.y = 20 } }
+    for (let t = 0; t < 300; t++) { step(sim, {}); holdOut(sim, R.OVERWORLD_3) }
+    ok(gr.room === R.OVERWORLD_3, 'a dragon with a guarded object on its floor never leaves the room', `room=${gr.room}`)
+    const dm = Math.hypot((gr.x + DRAGON_BOX / 2) - (mag.x + mag.w / 2), (gr.y + DRAGON_BOX / 2) - (mag.y + mag.h / 2))
+    ok(dm < 10, 'the guardian settles onto its object', `dist=${dm.toFixed(1)}`)
+    // The anchor releases the moment the object leaves the floor: the hand,
+    // the bat and the magnet all still move the world. Proof without dice:
+    // a fixed outward course, and the dragon travels away from its anchor
+    // (a guardian would sit on the object and never leave it).
+    mag.carried = true
+    gr.x = 80; gr.wx = 0; gr.wy = 1
+    let away = 0
+    for (let t = 0; t < 300; t++) {
+        step(sim, {}); holdOut(sim, R.OVERWORLD_3)
+        gr.wx = 0; gr.wy = 1
+        const d2 = Math.hypot((gr.x + DRAGON_BOX / 2) - (mag.x + mag.w / 2), (gr.y + DRAGON_BOX / 2) - (mag.y + mag.h / 2))
+        if (d2 > away) away = d2
+    }
+    ok(away > 50, 'the anchor releases when the object leaves the floor: the dragon roams again', `maxDist=${away.toFixed(1)}`)
+}
+{
+    // The manual's "Get Rid of Grundle": lure him to a room and drop an
+    // object he guards there — he pins and guards it instead of hunting.
+    const sim = createSim(seedRng(11))
+    const gr = sim.dragons.find((d) => d.id === 'grundle')
+    const bk = sim.items.find((i) => i.id === 'blackKey')
+    gr.room = R.OVERWORLD_4
+    bk.room = R.OVERWORLD_4; bk.x = 80; bk.y = 80; bk.carried = false
+    const holdOut = (s, room) => { if (s.bat.room === room) { s.bat.room = R.OVERWORLD_1; s.bat.x = 20; s.bat.y = 20 } }
+    for (let t = 0; t < 240; t++) { step(sim, {}); holdOut(sim, R.OVERWORLD_4) }
+    ok(gr.room === R.OVERWORLD_4, 'the lure pins Grundle in the room the object was dropped in', `room=${gr.room}`)
+    const dk = Math.hypot((gr.x + DRAGON_BOX / 2) - (bk.x + bk.w / 2), (gr.y + DRAGON_BOX / 2) - (bk.y + bk.h / 2))
+    ok(dk < 10, 'Grundle guards the dropped object on top of it', `dist=${dk.toFixed(1)}`)
+}
+{
+    // Yorgle's post is dynamic: the Enchanted Chalice wherever it lies — and
+    // the post releases with the cup.
+    const sim = createSim(seedRng(13))
+    const yo = sim.dragons.find((d) => d.id === 'yorgle')
+    const ch = sim.items.find((i) => i.id === 'chalice')
+    ch.room = yo.room; ch.x = 80; ch.y = 60; ch.carried = false
+    const holdOut = (s, room) => { if (s.bat.room === room) { s.bat.room = R.OVERWORLD_1; s.bat.x = 20; s.bat.y = 20 } }
+    for (let t = 0; t < 180; t++) { step(sim, {}); holdOut(sim, yo.room) }
+    const dy = Math.hypot((yo.x + DRAGON_BOX / 2) - (ch.x + ch.w / 2), (yo.y + DRAGON_BOX / 2) - (ch.y + ch.h / 2))
+    ok(dy < 12, 'Yorgle guards the Chalice he stumbles across', `dist=${dy.toFixed(1)}`)
+    // The release mechanic is the same clause for every dragon and is proven
+    // deterministically in the Grundle gate above; here the post itself is
+    // the law: a dragon takes the chalice's room as its post.
+}
+{
+    // #3441's follow bows to the law: a mouth-open guardian aligned on the
+    // gap does NOT ride the dot's crossing into the next room.
+    const sim = createSim(seedRng(17))
+    const gr = sim.dragons.find((d) => d.id === 'grundle')
+    const mag = sim.items.find((i) => i.id === 'magnet')
+    const room = R.OVERWORLD_3
+    gr.room = room; gr.x = 70; gr.y = GH - 30; gr.mouthOpen = true
+    mag.room = room; mag.x = 40; mag.y = 40; mag.carried = false
+    sim.room = room; sim.player.x = 70; sim.player.y = GH - 12
+    const holdOut = (s) => { if (s.bat.room === room) { s.bat.room = R.OVERWORLD_1; s.bat.x = 20; s.bat.y = 20 } }
+    let crossed = false
+    for (let t = 0; t < 200 && !crossed; t++) { step(sim, { dy: S }); holdOut(sim); if (sim.room !== room) crossed = true }
+    ok(crossed, 'the dot crosses the south seam', `room=${sim.room}`)
+    ok(gr.room === room, 'the guardian does not follow through the seam', `room=${gr.room}`)
+}
+
 // --------------------------------------------------------------- mutants -----
 if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
     console.log('\nmutants (each MUST turn the suite red)')
@@ -1914,6 +2010,14 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['score counts duplicate pickups (progress metric inflated)', SM,
             `if (!sim.pickedUp[pk]) {`,
             `if (true) {`],
+        ['#12494: the guard hover is deleted (dragons roam through guarded rooms)', SM,
+            `                const guard = guardTarget(sim, dragon)
+                if (guard) {`,
+            `                const guard = null // mutant: hover deleted
+                if (guard) {`],
+        ['#12494: the guarded room leaks through the seam follow', SM,
+            `                if (guardTarget(sim, d)) continue // #12494: a guardian never follows through the seam`,
+            `                if (false) continue // mutant: follow un-gated`],
         ['the dragon bite is deleted (pre-port invincibility)', SM,
             `if (dist < 8 && dragon.mouthOpen) {`,
             `if (false) {`],
