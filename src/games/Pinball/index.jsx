@@ -499,13 +499,40 @@ const PinballGame = () => {
         const fit = () => {
             const par = cvs.parentElement
             if (!par) return
-            const aw = par.clientWidth, ah = par.clientHeight
+            // #12495 scout: the virtual pad is a viewport-fixed overlay, and on a
+            // portrait phone its glass lands on the table's bottom band — the
+            // left flipper, the left outlane and the drain mouth, the moment a
+            // player most wants to watch (a ball draining left vanished behind
+            // the moulded cross). Reserve the band any pad CONTROL overlaps the
+            // stage column so the table scales ABOVE the glass instead of under
+            // it. Landscape and desktop keep their pad in the side margins —
+            // those overlap the column not at all and reserve nothing, so their
+            // canvases stay byte-identical. The pad-type chip is a toggle, not
+            // a control surface; it rides its own honest-gap bullet.
+            const pr = par.getBoundingClientRect()
+            const colW = Math.min(pr.width, pr.height * (W / H))
+            const cx0 = pr.x + (pr.width - colW) / 2
+            const cx1 = cx0 + colW
+            let reserve = 0
+            for (const el of document.querySelectorAll('[data-vc="dpad"], [data-vc="actzone"], [data-vc="fx"], [data-vc="sh"]')) {
+                const r = el.getBoundingClientRect()
+                if (r.width === 0 || r.right < cx0 || r.left > cx1) continue
+                reserve = Math.max(reserve, pr.bottom - r.top + 8)
+            }
+            reserve = Math.min(reserve, pr.height * 0.35)
+            par.style.paddingBottom = `${Math.round(reserve)}px`
+            const aw = par.clientWidth
+            const ah = pr.height - reserve
             const s = Math.min(aw / W, ah / H)
             cvs.style.width = `${Math.floor(W * s)}px`
             cvs.style.height = `${Math.floor(H * s)}px`
         }
         fit()
         window.addEventListener('resize', fit)
+        // the pad mounts with the screen it serves; a late mount changes the
+        // overlap without a window resize, so re-fit once the first frame has
+        // laid the pad out.
+        const fitRaf = requestAnimationFrame(fit)
 
         const padNow = () => keysRef.current
 
@@ -2334,6 +2361,7 @@ const PinballGame = () => {
 
         return () => {
             cancelAnimationFrame(raf)
+            cancelAnimationFrame(fitRaf)
             window.removeEventListener('resize', fit)
             window.removeEventListener('keydown', onKeyDown)
             window.removeEventListener('keyup', onKeyUp)

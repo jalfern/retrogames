@@ -251,8 +251,17 @@ try {
     // die and restart: fast-forward drains via the DEV step rig, real key restarts
     const over = await ffToOver(page);
     ok('the game ends after the balls run out', over.done && over.screen === 'over', `screen=${over.screen}`)
-    const kitLine = await page.evaluate(() => document.body.innerText.includes('KIT MIDNIGHT'))
-    ok('the results screen wears the kit line (#3237)', kitLine)
+    // #9624 moved the results card onto the painted glass, so the kit line is
+    // canvas paint, not DOM text: pin the card's kit row by pixels (table-space
+    // band y 321..333, centred — baseline 332 in paintGameOverCard).
+    const kitLit = await page.evaluate(() => {
+        const c = document.querySelector('canvas')
+        const d = c.getContext('2d').getImageData(66, 321, 228, 12).data
+        let lit = 0
+        for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 240) lit++
+        return lit
+    })
+    ok('the results screen wears the kit line (#3237 — painted glass since #9624)', kitLit > 20, `lit=${kitLit}`)
     await page.keyboard.press('Space')
     await wait(400)
     const restart = await page.evaluate(() => window.__pinballTest.state())
@@ -660,6 +669,37 @@ try {
         chaseLit >= 8 && chaseSweep >= 8, `lit=${chaseLit} sweep=${chaseSweep} ctrl=${chaseCtrl}`)
     ok('#3806 the grapple writes into the 160–340 carry band live — ≥2× the pre-drop baseline (the phone hears the rescue)',
         gpFrames > 3 && gpPost >= 2 * gpPre, `pre=${gpPre.toExponential(2)} post=${gpPost.toExponential(2)} frames=${gpFrames}`)
+
+    // #12495 scout leg — the pad glass must not land on the table's bottom
+    // band. Portrait reserves the band under the pad controls (the drain
+    // moment stays watchable); landscape and desktop keep the pad in the side
+    // margins, overlap the stage column not at all, and reserve nothing.
+    {
+        const geom = async (vp, touch) => {
+            const p = await browser.newPage({ viewport: vp, deviceScaleFactor: 1, hasTouch: touch, isMobile: touch })
+            await p.goto(`${BASE}/pinball`, { waitUntil: 'domcontentloaded' })
+            await p.waitForFunction(() => !!window.__pinballTest, null, { timeout: 30000 })
+            await wait(900)
+            const g = await p.evaluate(() => {
+                const r = (sel) => { const el = document.querySelector(sel); if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.x, y: b.y, right: b.right, bottom: b.bottom, w: b.width, h: b.height } }
+                const par = document.querySelector('canvas').parentElement
+                return { canvas: r('canvas'), dpad: r('[data-vc="dpad"]'), act: r('[data-vc="actzone"]'), padBottom: parseFloat(getComputedStyle(par).paddingBottom) || 0 }
+            })
+            await p.close()
+            return g
+        }
+        const apart = (c, el) => !el || c.right <= el.x || el.right <= c.x || c.bottom <= el.y || el.bottom <= c.y
+        const port = await geom({ width: 390, height: 844 }, true)
+        ok('#12495 portrait: the pad glass clears the table — no pad control overlaps the canvas rect',
+            apart(port.canvas, port.dpad) && apart(port.canvas, port.act),
+            `canvas b=${Math.round(port.canvas.bottom)} dpad y=${Math.round(port.dpad?.y ?? -1)} act y=${Math.round(port.act?.y ?? -1)}`)
+        ok('#12495 portrait: the reserve is real — a band was reserved under the pad', port.padBottom > 0, `reserve=${Math.round(port.padBottom)}`)
+        const land = await geom({ width: 844, height: 390 }, true)
+        ok('#12495 landscape: pad lives in the side margins — nothing reserved, canvas fills the shell height',
+            land.padBottom === 0 && Math.round(land.canvas.h) === 390, `reserve=${Math.round(land.padBottom)} h=${Math.round(land.canvas.h)}`)
+        const desk = await geom({ width: 1280, height: 720 }, false)
+        ok('#12495 desktop: pad in the margins — nothing reserved', desk.padBottom === 0, `reserve=${Math.round(desk.padBottom)}`)
+    }
 
     ok('zero page errors through the whole drive', errors.length === 0, errors.join(';'))
 } finally {
