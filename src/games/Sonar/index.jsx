@@ -394,6 +394,35 @@ const SonarGame = () => {
                     ctx.fillRect(px + 2 + Math.floor(sp2 * (TS - 7)), py + 2 + Math.floor(sp3 * (TS - 7)), 3, 2)
                     ctx.fillStyle = `rgba(0,11,20,${(0.14 + sp * 0.12).toFixed(3)})`
                     ctx.fillRect(px + 2 + Math.floor(sp3 * (TS - 6)), py + 3 + Math.floor(sp2 * (TS - 8)), 2, 2)
+                    // #12668 gap 5 (ART.md bar 3 "texture, not flat fills"): the tonal
+                    // drift above rides the base fill and the two silt specks sit at
+                    // α ≈ 0.14–0.26 — once a room settles (base α ≈ 0.16–0.25) both
+                    // compress to ~2 green bytes, so large rooms read as ONE flat
+                    // mid-teal field at a glance beside the fractured rock (#12662).
+                    // The lesson #5971 taught the rock faces applies here: structure
+                    // must carry its OWN alpha floor, not ride the base's. Two stamps,
+                    // both knowledge-only (per-cell constants, no truth) and inside the
+                    // existing silt palette — no new hues:
+                    //  - a room-scale depth patch: two interfering sinusoids over board
+                    //    coords (no axis, no 4x4 grid) lift or sink a full-cell tonal
+                    //    step at its own small floor — water with depth, not poster;
+                    //  - a settled silt wisp: a seeded 1px step-run on a seeded subset,
+                    //    dark at its own floor — sediment hanging in the water column.
+                    const drift = Math.sin(x * 0.55 + y * 0.23) * 0.6 + Math.sin(x * 0.19 - y * 0.43) * 0.4
+                    if (drift > 0.12) {
+                        ctx.fillStyle = `rgba(70,150,190,${(0.06 + drift * 0.05).toFixed(3)})`
+                        ctx.fillRect(px, py, TS, TS)
+                    } else if (drift < -0.12) {
+                        ctx.fillStyle = `rgba(0,7,14,${(0.06 - drift * 0.05).toFixed(3)})`
+                        ctx.fillRect(px, py, TS, TS)
+                    }
+                    if (sp2 > 0.55) {
+                        const wx = px + 2 + Math.floor(sp * (TS - 9))
+                        const wy = py + 3 + Math.floor(sp3 * (TS - 7))
+                        const run = 2 + Math.floor(sp * 3)
+                        ctx.fillStyle = `rgba(0,9,17,${Math.min(0.34, 0.16 + inten * 0.3 + fr * 0.2).toFixed(3)})`
+                        for (let s = 0; s < run; s++) ctx.fillRect(wx + s, wy + (s === run - 1 && sp3 > 0.75 ? 1 : 0), 1, 1)
+                    }
                     if (fr > 0) {
                         ctx.fillStyle = `rgba(80,170,210,${(fr * 0.2 + sp * 0.05).toFixed(3)})`
                         ctx.fillRect(px + 3 + Math.floor(sp2 * (TS - 8)), py + 4 + Math.floor(sp3 * (TS - 9)), 2, 1)
