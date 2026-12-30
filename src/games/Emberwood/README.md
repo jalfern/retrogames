@@ -248,6 +248,16 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 
 ## Honest gaps (QA polish pass will own these)
 
+- **(scout 2026-12-30, #12623 round 46) The crack chars in ASHFELL ASCENT and
+  HOLLOW SPIRE II sat one tile off their meta cracks — SHIPPED (#12632).** The
+  bombable crack box drew on a walkable floor tile and the hero walked straight
+  through the rendered crack, while an orphan solid rock stood on the tile the
+  map row marked `C` (ow-20 (14,8), d3-e1 (11,8)) and the real crack had no
+  char, hence no solidity. Every other room in the vale pairs its map char with
+  its meta crack; these two did not. The rows now read `vaaaaaaaaavvvCav` and
+  `#.....##.....C.#`; a probe proved the crack tile solid-until-opened,
+  walkable-once-open and the orphan tile open floor.
+
 - **(scout 2026-12-27, #11996 round 43) The town pond — the look page's named
   care element — read as a framed slab. — SHIPPED (#11996).** The shore foam ran
   0.25-0.85 white along every wet edge and, strip after strip, fused into an
@@ -2321,7 +2331,9 @@ III — one tile from an open vent, past the entry grace, two hearts gone in
 pinned on every page; the phone verbs (stick drag dy=0 with the dir exact, ACT
 hold-draw locking the cue and spending an arrow on a fresh page, the BOMB chip,
 the POTION refusal "NO POTIONS LEFT" then a full drink at 1/3); death and the
-rise at the dungeon entrance.
+rise at the dungeon entrance; in THE HOLLOW KING the sword clank, the
+mantle-holds line and the first mantle strip (3 -> 2) landed, and the
+cinderhawk took sword bites while uncharged.
 
 The one gap, fixed by this PR: **the crack chars in ASHFELL ASCENT and HOLLOW
 SPIRE II sat one tile off their meta cracks.** The bombable crack box drew on a
@@ -2349,11 +2361,15 @@ Ruled out for round 47 (new, not on round 45's list):
    a debug lattice or a hazard tile.
 6. The pager carries four pages at portrait height, not five; › no-ops on the
    last page and RESUME stays pinned.
-7. The Hollow King mantle chain and the cinderhawk fight were not reached by a
-   living hero this rotation — the seated scouting phases ate contact damage
-   and the death card swallowed the next press. The laws read in sim.js (the
-   mantle strips a layer only while every vent in the room is sealed; steel
-   clanks off a charging hawk) but this session did not play-prove them.
+7. The Hollow King mantle chain is half-proven: the teach reads land from the
+   player side (steel clanks with "CINDER MANTLE — LOOSE THE WIND TO STRIP IT";
+   a gust at the mantled king answers "THE MANTLE HOLDS — SEAL THE SPORE
+   VENTS FIRST"), both lair vents seal by gust, and the first gust strips
+   3 -> 2. The chain to the bare core and the Dawn Heart chest was not
+   completed: after the first strip the king drifts off the gust's column (the
+   gust seat must follow his x, not only his y) and the hero dies every ~4
+   rounds at close range. The cinderhawk took its first sword bites on the same
+   read (hp 9 -> 7 while uncharged).
 
 Driver lessons for round 47: (1) a seated phase inside an enemy's walk line
 eats contact damage — keep alive (rise plus a drink) between beats, or seat
