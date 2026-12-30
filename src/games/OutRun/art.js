@@ -152,6 +152,12 @@ export function buildSprites() {
             rr(x, w * 0.26, h * 0.56, 7, h * 0.44, '#5a5a62'); rr(x, w * 0.68, h * 0.56, 7, h * 0.44, '#5a5a62')
             x.fillStyle = '#23232a'; x.fillRect(2, 2, w - 4, h * 0.56)         // dark frame
             x.fillStyle = '#f4b41a'; x.fillRect(6, 6, w - 12, h * 0.56 - 8)   // yellow field
+            // two shaded courses on the field (#12622): a sunlit top band and a
+            // shadowed bottom band give the face a material read without adding
+            // distance noise — the #8494 bold-glyph law keeps the logo dominant
+            const fy = 6, fh = h * 0.56 - 8
+            x.fillStyle = 'rgba(255,255,255,0.16)'; x.fillRect(6, fy, w - 12, fh * 0.26)
+            x.fillStyle = 'rgba(0,0,0,0.14)'; x.fillRect(6, fy + fh * 0.72, w - 12, fh * 0.28)
             x.fillStyle = '#d8402f'; x.beginPath(); x.arc(w / 2, 6 + (h * 0.56 - 8) / 2, h * 0.17, 0, Math.PI * 2); x.fill()
             x.fillStyle = shade('#d8402f', -0.25); x.beginPath(); x.arc(w / 2, 6 + (h * 0.56 - 8) / 2, h * 0.17, 0.2, Math.PI - 0.2); x.fill()
         }),

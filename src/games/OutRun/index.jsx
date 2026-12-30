@@ -189,10 +189,15 @@ const OutRunGame = () => {
             const jitter = grand()
             ctx.fillStyle = jitter < 0.5 ? `rgba(255,255,220,${0.03 + jitter * 0.09})` : `rgba(0,0,0,${0.03 + jitter * 0.09})`
             ctx.fillRect(-10, yFar, W + 20, spanY + 1)
-            const count = Math.max(2, Math.min(12, Math.round(spanY / 3)))
             const sizeHint = spanY > 12 ? Math.min(4, 2 + Math.floor(spanY / 8)) : 1
             const xLo = side === 'l' ? -8 : Math.min(xNearE, xFarE) + 2
             const xHi = side === 'l' ? Math.max(xNearE, xFarE) - 2 : W + 8
+            // Grain density scales with the strip's area, not just its height
+            // (#12622): the old count keyed only on spanY, so a near verge —
+            // hundreds of px wide, the first thing the eye lands on — wore a
+            // dozen 1px speckles over a flat field (rule 3: ground has grain).
+            // Far strips keep the old sparse count: small spanX, small spanY.
+            const count = Math.max(2, Math.min(48, Math.round(spanY / 3) + Math.round((xHi - xLo) / 22)))
             if (xHi - xLo > 4 && spanY > 1) {
                 for (let k = 0; k < count; k++) {
                     const y = yFar + grand() * spanY
