@@ -415,11 +415,31 @@ const TetrisGame = () => {
             ctx.fillRect(0, 0, W, H)
             const mid = (str, sc) => (W - textW(str, sc)) / 2
             const line = (str, y, color, sc = 1) => text5(ctx, str, mid(str, sc), y, color, sc)
-            line('GAME OVER', 78, '#f80000', 2)
-            line(`${String(f.score).padStart(6, '0')} - ${f.lines} LINES - LV ${String(f.level).padStart(2, '0')}`, 102, '#f8f8f8')
-            if (f.complete) line('B-TYPE CLEARED - BONUS PAID', 114, '#00b800')
-            line(`TOP ${String(f.top).padStart(6, '0')}`, 126, '#00e8f8')
-            line(`ENTER / R - LEVEL ${String(lastLevelRef.current).padStart(2, '0')}${lastOptsRef.current.mode === 'B' ? ` H${lastOptsRef.current.height}` : ''}`, 138, '#787878')
+            // #12066 gap 3: the ledger sat straight over the busy dimmed well —
+            // grid lines and filled cells bled through the rows at phone
+            // exposure. One solid plate (cart language: a single rect) behind
+            // the headline and rows keeps the frozen well visible around it
+            // while the text reads clean. The blink hint stays outside the
+            // plate, over the veil. The rows are one array so the plate can
+            // never drift from what gets drawn (incl. the B-TYPE row).
+            const rows = [
+                ['GAME OVER', 78, '#f80000', 2],
+                [`${String(f.score).padStart(6, '0')} - ${f.lines} LINES - LV ${String(f.level).padStart(2, '0')}`, 102, '#f8f8f8', 1],
+                ...(f.complete ? [['B-TYPE CLEARED - BONUS PAID', 114, '#00b800', 1]] : []),
+                [`TOP ${String(f.top).padStart(6, '0')}`, 126, '#00e8f8', 1],
+                [`ENTER / R - LEVEL ${String(lastLevelRef.current).padStart(2, '0')}${lastOptsRef.current.mode === 'B' ? ` H${lastOptsRef.current.height}` : ''}`, 138, '#787878', 1],
+            ]
+            const wide = Math.max(...rows.map(([s, , , sc]) => textW(s, sc)))
+            ctx.fillStyle = '#000'
+            ctx.fillRect(Math.round((W - wide) / 2) - 8, 72, wide + 16, 77)
+            // The plate's band crosses the side panel (X=176), so the panel is
+            // repainted here at the veil's dim factor (1 - 0.78) — same read as
+            // everywhere else, and the HUD no longer gets eaten by the plate.
+            ctx.save()
+            ctx.globalAlpha = 0.22
+            paintPanel(gs)
+            ctx.restore()
+            for (const [s, y, color, sc] of rows) line(s, y, color, sc)
             if (Math.floor(performance.now() / 450) % 2 === 0) line('TAP / PRESS ANY KEY', 164, '#f8f8f8')
         }
 
@@ -436,8 +456,10 @@ const TetrisGame = () => {
             text5(ctx, 'TETRIS', FX + (10 * CELL - textW('TETRIS', 3)) / 2, 12, '#00e8f8', 3)
             text5(ctx, '20 ROWS  7 PIECES  NO MERCY', FX, 34, '#787878', 1)
             paintField(s)
-            paintPanel(s)
+            // #12066 gap 3: on the over screen paintOver paints the panel
+            // itself (after the ledger plate), at the veil's dim factor.
             if (screenRef.current === 'over') paintOver() // #12066 gap 5
+            else paintPanel(s)
             if (toast > 0) {
                 ctx.fillStyle = `rgba(248,216,0,${Math.min(1, toast / 30)})`
                 text5(ctx, toastMsg, FX + (10 * CELL - textW(toastMsg, 2)) / 2, FY + 70, `rgba(248,216,0,${Math.min(1, toast / 30)})`, 2)
