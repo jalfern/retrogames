@@ -421,6 +421,33 @@ nearby watcher's `los / align / cover / light / rate / det`.
   cream 0xc9c2b0, streak mix capped at ~0.75): under a lamp the fur now reads as marked
   ink with grain on the lit side, and the pale belly keeps its form instead of glowing.
   Before/after in the #9515 wrap comment; `heistcheck` 310/0 holds.
+- ~~**The HUD keeps ordering you to chew a lock that is already chewed**: the moment the
+  first vault lock falls, the toast says "LOCK CHEWED. In we go." — and the job line above
+  it still reads CHEW THE VAULT LOCK, and stays that way for the whole vault phase. One set
+  is the cause: `refreshObjective` picks its chew branch from `doorKeys`, the static map's
+  door count, while the unlock removes the door from `closedV` — the live set `solid()` and
+  `focus()` actually consult. The rescue at the bottom of `act()` does call
+  `refreshObjective()`, but the ladder re-derives the same stale order from the static set,
+  so chip and sim disagree for the entire vault phase: the HUD orders a chew the button
+  cannot take (focus offers nothing on an open door — it chews air) while the real work
+  (walking in, swiping the piles behind) goes unannounced.~~ **CLOSED by #12536** (scout,
+  slot a): the chew branch now reads `closedV.size`, the live locked-door set — re-seeded
+  from the map on job reset, so a fresh job still orders the chew, and a multi-door job
+  keeps ordering it until the last door falls. The scout driver re-played the whole flow
+  after the fix: chew completes, the toast fires, and on the same frame the rescue calls
+  `refreshObjective()` the chip flips to LOAD THE CART; hold a pile and it reads CARRY IT
+  TO THE CART, deliver the last and the gate line takes over.
+- **The chase camera has no room inside the vault**: the lock alcove and its doorway are
+  job 1's only interior, and they are also the only place the camera has no room to sit.
+  The chase cam holds its distance behind the raccoon and never tests the level for
+  occlusion — fine in a yard, fatal in a room — so standing at the lock wheel and again
+  crossing the threshold puts the bank wall between camera and fox: the frame goes
+  two-thirds flat plaster with the raccoon and the lock wheel half off the wall's edge
+  (scout frames at the lock, at the open door, inside the vault). Orbit and the 4.5–13 m
+  zoom clamp do not put the wall behind the camera and the lock in frame at the same time.
+  The chew and the grab still work — this is readability, not mechanics — but the two most
+  tension-filled minutes of the job (a lock under a torch sweep, a loot run through a
+  doorway) are the two moments the player cannot see.
 
 ## Raccoon Heist
 
