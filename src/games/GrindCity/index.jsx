@@ -6991,16 +6991,24 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             footer 6..52, PADS pill 44..69) and the cold column is
                             437px (rich 463) — the plate sat at −23..413, title
                             sliced at t=−14, twice over buried. The fix is the
-                            column losing its weight, not the band: this tier keys
-                            on the band's OWN query so the pt-[72px] reserve above
-                            and the compressions below arm together — grid 10-up
+                            column losing its weight, not the band: grid 10-up
                             (20 cards = 2 rows, −40px), the decorative reads out
                             (tagline, best/shared lines, the ▲▼ select + park reads,
                             the blurb, the card hints, the grid hint, the coach
                             card's hunt+tally rows), py-1. Measured: cold 289,
                             rich 302 — both inside the 318px box under the band.
-                            The ≤500h desktop-ish tier (900×480, non-coarse) keys
-                            nothing here: it stays 7-up and centered. */}
+                            #12563 — the ELEMENT compressions key on the band's
+                            geometry alone (landscape + ≤480h, pointer dropped):
+                            the #1099 audit tests VIEWPORTS, not pointers, and a
+                            fine-pointer 844×390 window (a resized desktop window,
+                            the sweep's own context) got none of the compressions
+                            and clipped the same 437px column — RUN 01… @388..404.
+                            The pt-[72px] reserve ABOVE stays coarse-only: it
+                            reserves the touch footer band, which a mouse window
+                            does not have. Consequence: every short landscape
+                            viewport (the 900×480 desktop-ish band included) now
+                            rides the compressed lobby — one tier, no pointer
+                            split, nothing clips. */}
                         {/* #12206 — THE PAD-BAND RESERVE: on a portrait phone the
                             shell moves the footer to the TOP band (PAD_BAND_QUERY,
                             App.jsx) and the chrome chip stack rides it — measured
@@ -7049,16 +7057,16 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             media variant lands after sm: in the cascade, the same
                             order this plate's sm:py-6 + max-height:500px py-2
                             pair already ships on. */}
-                        <div className="flex max-w-[94vw] flex-col items-center rounded-3xl border border-white/10 bg-black/50 px-2 py-5 backdrop-blur-[2px] sm:px-10 sm:py-6 [@media(min-height:501px)_and_(max-height:900px)]:py-3 [@media(max-height:500px)]:py-2 [@media(pointer:coarse)_and_(orientation:landscape)_and_(max-height:480px)]:py-1">
+                        <div className="flex max-w-[94vw] flex-col items-center rounded-3xl border border-white/10 bg-black/50 px-2 py-5 backdrop-blur-[2px] sm:px-10 sm:py-6 [@media(min-height:501px)_and_(max-height:900px)]:py-3 [@media(max-height:500px)]:py-2 [@media(orientation:landscape)_and_(max-height:480px)]:py-1">
                         <div data-q="attract-title" className="text-6xl [@media(min-height:501px)_and_(max-height:900px)]:text-5xl [@media(max-height:500px)]:text-4xl font-black italic tracking-tight text-[#ffd35e] drop-shadow-[0_4px_0_rgba(0,0,0,.9)]">GRIND CITY</div>
-                        <div className="mt-1 text-sm tracking-[0.5em] text-white/80 [@media(min-height:501px)_and_(max-height:900px)]:mt-0.5 [@media(max-height:500px)]:mt-0.5 [@media(max-height:500px)]:text-[11px] [@media(pointer:coarse)_and_(orientation:landscape)_and_(max-height:480px)]:hidden">{numWord(PARKS.length)} PARKS · {numWord(STAGES.length)} LINES</div>
+                        <div className="mt-1 text-sm tracking-[0.5em] text-white/80 [@media(min-height:501px)_and_(max-height:900px)]:mt-0.5 [@media(max-height:500px)]:mt-0.5 [@media(max-height:500px)]:text-[11px] [@media(orientation:landscape)_and_(max-height:480px)]:hidden">{numWord(PARKS.length)} PARKS · {numWord(STAGES.length)} LINES</div>
                         {best && (
-                            <div className={`mt-3 max-w-[88vw] text-center text-sm font-bold tracking-[0.25em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(min-height:501px)_and_(max-height:900px)]:mt-1 [@media(max-height:500px)]:mt-1 [@media(pointer:coarse)_and_(orientation:landscape)_and_(max-height:480px)]:hidden ${best.won ? 'text-[#ffd35e]' : 'text-white/85'}`}>
+                            <div className={`mt-3 max-w-[88vw] text-center text-sm font-bold tracking-[0.25em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(min-height:501px)_and_(max-height:900px)]:mt-1 [@media(max-height:500px)]:mt-1 [@media(orientation:landscape)_and_(max-height:480px)]:hidden ${best.won ? 'text-[#ffd35e]' : 'text-white/85'}`}>
                                 {allTime ? 'ALL-TIME BEST LINE' : 'BEST LINE'} {best.score} PTS · {best.letters}/5{best.won ? ' ★ GOALS' : ''}
                             </div>
                         )}
                         {sharedPts != null && (
-                            <div className="mt-2 text-sm font-black italic tracking-[0.25em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(min-height:501px)_and_(max-height:900px)]:mt-1 [@media(max-height:500px)]:mt-0.5 [@media(max-height:500px)]:text-xs [@media(pointer:coarse)_and_(orientation:landscape)_and_(max-height:480px)]:hidden">SHARED LINE · {sharedPts} PTS</div>
+                            <div className="mt-2 text-sm font-black italic tracking-[0.25em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(min-height:501px)_and_(max-height:900px)]:mt-1 [@media(max-height:500px)]:mt-0.5 [@media(max-height:500px)]:text-xs [@media(orientation:landscape)_and_(max-height:480px)]:hidden">SHARED LINE · {sharedPts} PTS</div>
                         )}
                         {/* #8321 — the mode buttons ARE the phone's drop-in: tap
                             RUN n / FREE SKATE and the seat's card rides in that
@@ -7088,7 +7096,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             narrow screens — but the GRID stays, because the
                             grid is the answer to "I don't know if I can jump
                             to other levels". */}
-                        <div data-q="stage-select" className={`mt-3 text-center text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(min-height:501px)_and_(max-height:900px)]:mt-1 [@media(max-height:500px)]:mt-1 [@media(pointer:coarse)_and_(orientation:landscape)_and_(max-height:480px)]:hidden ${stageUnlocked > 0 ? 'text-[#ffd35e]' : 'text-white/70'} ${coachCard ? ' max-sm:hidden' : ''}`}>
+                        <div data-q="stage-select" className={`mt-3 text-center text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(min-height:501px)_and_(max-height:900px)]:mt-1 [@media(max-height:500px)]:mt-1 [@media(orientation:landscape)_and_(max-height:480px)]:hidden ${stageUnlocked > 0 ? 'text-[#ffd35e]' : 'text-white/70'} ${coachCard ? ' max-sm:hidden' : ''}`}>
                             {/* #3941 slice 169 — a complete ladder wears the ★. */}
                             ▲▼ {ladderDone ? '★ ' : ''}
                             {/* #5697 slice 170 — THE FINAL CARD's lobby face: the
@@ -7110,7 +7118,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             const park = PARKS.find((p) => p.id === br.park)
                             const cards = br.cards.length
                             return (
-                                <div data-q="stage-park" className={`mt-1 max-w-[88vw] text-center text-[9px] tracking-[0.14em] text-white/35 [@media(max-height:500px)]:mt-0.5 [@media(pointer:coarse)_and_(orientation:landscape)_and_(max-height:480px)]:hidden ${coachCard ? 'max-sm:hidden' : ''}`}>
+                                <div data-q="stage-park" className={`mt-1 max-w-[88vw] text-center text-[9px] tracking-[0.14em] text-white/35 [@media(max-height:500px)]:mt-0.5 [@media(orientation:landscape)_and_(max-height:480px)]:hidden ${coachCard ? 'max-sm:hidden' : ''}`}>
                                     {`${park ? park.name : br.park} · BRANCH ${br.branch + 1} OF ${LADDER.length} · ${cards} ${cards === 1 ? 'CARD' : 'CARDS'}`}
                                 </div>
                             )
@@ -7119,7 +7127,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             false "CROWN THE X TOUR TO UNLOCK Y" line is gone
                             with the gate it served. */}
                         {!coachCard && (
-                            <div data-q="stage-blurb" className="mt-1 max-w-[88vw] text-center text-[10px] tracking-[0.14em] text-white/45 [@media(pointer:coarse)_and_(orientation:landscape)_and_(max-height:480px)]:hidden">
+                            <div data-q="stage-blurb" className="mt-1 max-w-[88vw] text-center text-[10px] tracking-[0.14em] text-white/45 [@media(orientation:landscape)_and_(max-height:480px)]:hidden">
                                 {STAGES[stageSel].blurb}
                             </div>
                         )}
@@ -7132,12 +7140,12 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             // descent actually rests on: the name, then the
                             // tour's own shorts. No hardcoded card any more —
                             // the EAST branch's first card reads as itself.
-                            <div data-q="card-hint" className="mt-1 max-w-[88vw] text-center text-[10px] font-black tracking-[0.14em] text-[#ffd700]/85 [@media(pointer:coarse)_and_(orientation:landscape)_and_(max-height:480px)]:hidden">{`${STAGES[stageSel].name} · ${STAGES[stageSel].objs.map(o => o.short).join(' · ')}`}</div>
+                            <div data-q="card-hint" className="mt-1 max-w-[88vw] text-center text-[10px] font-black tracking-[0.14em] text-[#ffd700]/85 [@media(orientation:landscape)_and_(max-height:480px)]:hidden">{`${STAGES[stageSel].name} · ${STAGES[stageSel].objs.map(o => o.short).join(' · ')}`}</div>
                         )}
                         {/* #3941 slice 169 — the top rung's sub-hint was empty;
                             a complete ladder speaks there instead. */}
                         {!coachCard && stageSel === STAGES.length - 1 && ladderDone && (
-                            <div data-q="ladder-hint" className="mt-1 max-w-[88vw] text-center text-[10px] font-black tracking-[0.14em] text-[#ffd35e] [@media(pointer:coarse)_and_(orientation:landscape)_and_(max-height:480px)]:hidden">EVERY RUNG CROWNED — THE PARK IS YOURS</div>
+                            <div data-q="ladder-hint" className="mt-1 max-w-[88vw] text-center text-[10px] font-black tracking-[0.14em] text-[#ffd35e] [@media(orientation:landscape)_and_(max-height:480px)]:hidden">EVERY RUNG CROWNED — THE PARK IS YOURS</div>
                         )}
                         {/* #3941 slice 16 — the till: gems outlive the run and the
                             shop opens from here (and from the over card). It shows
@@ -7181,7 +7189,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             wears its park's FACE (faces.js) plus the card's
                             own short name up front: the THPS-picker law — the
                             player chooses by look, not by number. */}
-                        <div data-q="stage-grid-hint" className="mt-3 max-w-[92vw] text-center text-[10px] font-black tracking-[0.16em] text-white/70 drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(min-height:501px)_and_(max-height:900px)]:mt-1 [@media(max-height:500px)]:mt-1 [@media(pointer:coarse)_and_(orientation:landscape)_and_(max-height:480px)]:hidden">{numWord(STAGES.length)} CARDS · {numWord(PARKS.length)} PARKS — TAP A CARD TO PICK IT</div>
+                        <div data-q="stage-grid-hint" className="mt-3 max-w-[92vw] text-center text-[10px] font-black tracking-[0.16em] text-white/70 drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(min-height:501px)_and_(max-height:900px)]:mt-1 [@media(max-height:500px)]:mt-1 [@media(orientation:landscape)_and_(max-height:480px)]:hidden">{numWord(STAGES.length)} CARDS · {numWord(PARKS.length)} PARKS — TAP A CARD TO PICK IT</div>
                         {/* #9768 — the grid is width-capped so a face keeps its
                             native 10:3 read at every viewport: the phone's
                             3-up picker and the landscape 7-up row set the
@@ -7191,7 +7199,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             sets a 4-up row at the same 400px cap: 97px cells,
                             the closest the cap comes to the face's native
                             10:3, five rows instead of seven. */}
-                        <div data-q="stage-grid" className="mx-auto mt-2 grid w-full max-w-[400px] grid-cols-3 gap-1.5 [@media(min-height:501px)_and_(max-height:900px)]:mt-1 [@media(min-height:501px)_and_(max-height:900px)]:grid-cols-4 [@media(min-height:501px)_and_(max-height:900px)]:gap-1 [@media(max-height:500px)]:mt-1 [@media(max-height:500px)]:max-w-[720px] [@media(max-height:500px)]:grid-cols-7 [@media(max-height:500px)]:gap-1 [@media(pointer:coarse)_and_(orientation:landscape)_and_(max-height:480px)]:grid-cols-10">
+                        <div data-q="stage-grid" className="mx-auto mt-2 grid w-full max-w-[400px] grid-cols-3 gap-1.5 [@media(min-height:501px)_and_(max-height:900px)]:mt-1 [@media(min-height:501px)_and_(max-height:900px)]:grid-cols-4 [@media(min-height:501px)_and_(max-height:900px)]:gap-1 [@media(max-height:500px)]:mt-1 [@media(max-height:500px)]:max-w-[720px] [@media(max-height:500px)]:grid-cols-7 [@media(max-height:500px)]:gap-1 [@media(orientation:landscape)_and_(max-height:480px)]:grid-cols-10">
                             {STAGES.map((_, i) => {
                                 const cap = LADDER.some((b) => b.capstone === i)
                                 const sel = stageSel === i
@@ -7215,8 +7223,8 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                                     nudge: the FIRST LINE? card also names the
                                     hunt's prize, so a visitor learns the deck
                                     edge exists before the board ever bites. */}
-                                <div data-q="coach-hunt" className="mt-1 text-[10px] font-black tracking-[0.12em] text-[#ff8a3d] [@media(max-height:500px)]:mt-0.5 [@media(pointer:coarse)_and_(orientation:landscape)_and_(max-height:480px)]:hidden">THE DECKEDGE · ITS LIP PAYS 1.9× — HUNT IT</div>
-                                <div data-q="coach-tally" className="mt-1 text-[10px] font-black tracking-[0.14em] [@media(max-height:500px)]:mt-0.5 [@media(pointer:coarse)_and_(orientation:landscape)_and_(max-height:480px)]:hidden">
+                                <div data-q="coach-hunt" className="mt-1 text-[10px] font-black tracking-[0.12em] text-[#ff8a3d] [@media(max-height:500px)]:mt-0.5 [@media(orientation:landscape)_and_(max-height:480px)]:hidden">THE DECKEDGE · ITS LIP PAYS 1.9× — HUNT IT</div>
+                                <div data-q="coach-tally" className="mt-1 text-[10px] font-black tracking-[0.14em] [@media(max-height:500px)]:mt-0.5 [@media(orientation:landscape)_and_(max-height:480px)]:hidden">
                                     {DEMO_BEATS.map((id, i) => (
                                         <span key={id}>
                                             {i > 0 && <span className="text-white/25"> · </span>}
@@ -7229,7 +7237,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                                 )}
                             </div>
                         )}
-                        <div className="mt-5 sm:mt-10 [@media(min-height:501px)_and_(max-height:900px)]:mt-2 [@media(max-height:500px)]:mt-2 [@media(pointer:coarse)_and_(orientation:landscape)_and_(max-height:480px)]:mt-1"><AttractMessage messages={[...MESSAGES, ...(ladderDone ? [LADDER_DONE_MSG] : []), PRESS]} /></div>
+                        <div className="mt-5 sm:mt-10 [@media(min-height:501px)_and_(max-height:900px)]:mt-2 [@media(max-height:500px)]:mt-2 [@media(orientation:landscape)_and_(max-height:480px)]:mt-1"><AttractMessage messages={[...MESSAGES, ...(ladderDone ? [LADDER_DONE_MSG] : []), PRESS]} /></div>
                         </div>
                         </div>
                     </div>
