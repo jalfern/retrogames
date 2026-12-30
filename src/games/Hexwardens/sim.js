@@ -365,6 +365,37 @@ export function targetsFrom(gs, u, c, r) {
     })())
 }
 
+// #12663 — the enemy danger zone: the hexes a VISIBLE warband warden can act on
+// this turn — every tile it can stand on (its move reach, plus the tile it
+// stands on) and every tile it can swing from each of those. The player phase
+// tints them so a move can be planned around enemy reach instead of walking
+// into a counter blind. Fog-honest: only wardens side 0 can see contribute (a
+// ghost in the fog paints nothing). Pure, zero rng — the render reads it, the
+// pins pin it, and nothing about the win rules, the stats or the CPU moves.
+export function dangerZone(gs) {
+    const out = new Set()
+    for (const e of gs.units) {
+        if (!e.alive || e.side === 0) continue
+        if (!visibleTo(gs, 0, e.c, e.r)) continue
+        const [lo, hi] = CLASSES[e.cls].rng
+        const spots = new Set(reachable(gs, e).keys())
+        spots.add(key(e.c, e.r))
+        for (const k of spots) {
+            out.add(k)
+            const c = k % COLS, r = (k / COLS) | 0
+            for (let dc = -hi; dc <= hi; dc++) {
+                for (let dr = -hi; dr <= hi; dr++) {
+                    const nc = c + dc, nr = r + dr
+                    if (!inBounds(nc, nr)) continue
+                    const d = hexDist(c, r, nc, nr)
+                    if (d >= lo && d <= hi) out.add(key(nc, nr))
+                }
+            }
+        }
+    }
+    return out
+}
+
 // #6944 item 3 — the strike preview, in the sim's OWN arithmetic: the two
 // numbers a hovered target would trade. From the unit's current hex when its
 // range covers the target (the exact trade pressing A now delivers); when the
