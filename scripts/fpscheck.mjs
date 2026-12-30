@@ -801,6 +801,12 @@ console.log('\n--- automap ---')
         entry.includes("label: 'RUN'") && !/label:\s*'B'/.test(entry)
         && /thirdAction=\{\{ label: 'MAP', code: 'KeyM' \}\}/.test(shell),
         '#12456, #11970/#11974 family (the stick layout renders only pad.buttons[0] as B)')
+    // #12498: the map frame is a wide-viewport law — the growth rule is
+    // gated, so the 844px landscape (#12483) and 390px portrait (#12456)
+    // stages keep their measured reserves.
+    r.check('MAP-FRAME: the stage growth is gated to wide viewports — phones keep the reserve',
+        /@media \(min-width: 900px\)\s*\{\s*\.ik-stage\.ik-mapframe/.test(shell),
+        'the map owns the frame on desktop only; phones stay as shipped')
     await fresh()
     let ms = await st()
     await r.check('the map starts closed and blank', ms.mode === 'attract' && ms.mapOpen === false && ms.explored === 0,
@@ -830,8 +836,19 @@ console.log('\n--- automap ---')
     ms = await st()
     await r.check('the open map holds the frame budget', ms.mapOpen && ms.frameMs < 12,
         `mapOpen=${ms.mapOpen} frameMs=${ms.frameMs}`)
+    // #12498: the desktop map owns the frame — the open map grows the stage
+    // toward the frame (Wolf3D's map fills the screen), and closing it hands
+    // the stage back. Measured on the real page, not guessed.
+    const openBox = await page.locator('canvas').boundingBox()
+    await r.check('the desktop map grows the stage toward the frame',
+        openBox !== null && openBox.width >= 720,
+        openBox ? `${Math.round(openBox.width)}x${Math.round(openBox.height)}` : 'no box')
     await page.keyboard.press('KeyM')
     await page.waitForTimeout(150)
+    const closedBox = await page.locator('canvas').boundingBox()
+    await r.check('…and the closed map hands the stage back',
+        closedBox !== null && closedBox.width < openBox.width - 60,
+        closedBox ? `${Math.round(closedBox.width)}x${Math.round(closedBox.height)}` : 'no box')
     // wake-cry, controlled scene: one sleeper, one clear line of sight.
     await call('freeze', true)
     await call('clearEnemies')
@@ -872,6 +889,14 @@ console.log('\n--- automap ---')
     await r.check('the phone map header reads the pad verb, not M / TAB',
         hs.mode === 'play' && hs.mapOpen === true && hs.mapHint === 'MAP: CLOSE',
         `mode=${hs.mode} mapOpen=${hs.mapOpen} hint=${hs.mapHint}`)
+    // #12498: the phone stage does NOT grow with the map — the map frame is
+    // a wide-viewport law; the 390px portrait keeps the 15rem reserve, so
+    // the pad band stays honest across the toggle.
+    const hOpenBox = await hpage.locator('canvas').boundingBox()
+    await r.check('the phone map does not grow the stage — the reserve stays',
+        hBox !== null && hOpenBox !== null
+        && Math.abs(hOpenBox.width - hBox.width) <= 2 && Math.abs(hOpenBox.height - hBox.height) <= 2,
+        hBox && hOpenBox ? `${Math.round(hBox.width)}→${Math.round(hOpenBox.width)} CSS px` : 'no box')
     await hpage.context().close()
 }
 

@@ -409,10 +409,21 @@ player-visible findings:
   mid-run gets the honest line), M / TAB: CLOSE on fine ones. `fpscheck` pins
   both halves on real pages: the desktop M-open keeps the keyboard hint, and the
   390x844 touch page opens the map by its MAP face and reads MAP: CLOSE.
-- **The automap panel is a small centred inset on desktop.** Wolf3D's map owns
+- ~~**The automap panel is a small centred inset on desktop.** Wolf3D's map owns
   the frame; this one draws at ~40% of the width with the playfield dimmed
   behind. Readable, but a player recalling a three-hall maze wants the whole
-  frame. Open: grow the map panel toward the frame on wide viewports.
+  frame.~~ CLOSED by #12498, BUILT the same session it was claimed: on wide
+  viewports (min-width 900px — the 844px landscape and 390px portrait phones
+  stay out) the open map grows the stage to `min(96vw, (var(--shell-h) − 8rem)
+  × 4/3)`; 8rem is the shell's own vertical padding, so the grown stage fits
+  the frame without touching the pad band, and the 880px cap plus the 15rem
+  chrome reserve step aside only while the map is open (1280×720: 640→785px
+  wide; closing it hands the stage back). The canvas is already CSS-scaled
+  with `imageRendering: pixelated`, so Wolf's blocky map read grows with it.
+  Gameplay unchanged — the sim runs while the map is open, Wolf's own law.
+  `fpscheck` pins both halves on real pages: the desktop canvas box grows with
+  the map and returns, the phone stage does not move across the toggle, and
+  the growth rule is gated to wide viewports.
 
 Ruled out by play: locked-gate refusal ("THE GOLD KEY IS LACKING" + the locked
 sfx, re-seen at the gatehouse gold door), the seam pocket's bolts, the wake
