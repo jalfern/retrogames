@@ -3,7 +3,7 @@
 // trap you, and the white page brings Atrus home. Node-only, no browser.
 
 import { NODES, AGE_LIST, viewSpots, CONE_DEG } from '../src/games/Myst/nodes.js'
-import { freshState, dispatch, solveScript, runSolver, watchResume, isWin, STONE_SIZES, SUN_MOON, RIDE, STAR_SHAPES, WHEEL_SPOKES, WHEEL_BITE, WHEEL_RINGS, WHEEL_NOTCH, WHEEL_POINTS, spectatorViews, portraitViews, carriedItems } from '../src/games/Myst/state.js'
+import { freshState, dispatch, solveScript, runSolver, drainFlight, watchResume, isWin, STONE_SIZES, SUN_MOON, RIDE, STAR_SHAPES, WHEEL_SPOKES, WHEEL_BITE, WHEEL_RINGS, WHEEL_NOTCH, WHEEL_POINTS, spectatorViews, portraitViews, carriedItems } from '../src/games/Myst/state.js'
 import { drawVision, drawPortrait, PORTRAIT_TEAR0 } from '../src/games/Myst/visions.js'
 import { LINK_TICKS, linkingBook, linkEnvelope, linkTint, linkStars, linkDust, drawLink, linkAccel, linkSeam, LINK_PALETTE, TRAP_LINK } from '../src/games/Myst/link.js'
 import { deriveCodes, safeWords, seedFromSearch, notebookSeed, storeSeed, loadSeed, NUMBER_WORDS } from '../src/games/Myst/codes.js'
@@ -480,6 +480,28 @@ console.log('MYST — pages, books, endings')
   trap('blueBook', 'achenar')
   ok(dispatch({ ...w, ending: null, pending: null, flags: { ...w.flags, whitePage: true }, node: 'library' }, { t: 'click', id: 'redBook' }).events.includes('link:trapRed'), 'the trap schedules its own linking sound')
   ok(dispatch(mid, { t: 'restart' }).state.node === 'dock', 'restart returns to the dock')
+  // #12619 — the good ending flies too: in the 1993 original the true ending
+  // is a journey — the white page is carried to Atrus in D'ni. Seating it
+  // parks the meeting in `pending` on a D'ni-green field, and the meeting
+  // lands on the tick the field clears: the #838 machinery, turned from a
+  // pull into a delivery.
+  const gp = { ...w, ending: null, pending: null, flags: { ...w.flags, whitePage: true }, node: 'library' }
+  const gr = dispatch(gp, { t: 'click', id: 'pedestal' })
+  ok(!gr.state.ending && gr.state.pending === 'atrus', 'the pedestal parks the meeting — the page is taken, not seated-and-done')
+  ok(gr.state.link === 'dni' && gr.state.linkT === LINK_TICKS, "the flight wears D'ni's own green from the first tick")
+  ok(gr.events.includes('link:dni'), 'the flight schedules its own linking sound')
+  ok(!!LINK_PALETTE.dni && JSON.stringify(linkTint('dni')) !== JSON.stringify(linkTint('selenitic')), "D'ni's light is no Age's borrowed green")
+  for (const a of [{ t: 'turn', dir: 1 }, { t: 'move', id: 'outLibrary' }, { t: 'click', id: 'redBook' }, { t: 'restart' }]) {
+    const rr = dispatch(gr.state, a)
+    ok(rr.state === gr.state && rr.events.length === 0, `the D'ni flight ignores ${a.t} — the page is already under`)
+  }
+  let gf = gr.state
+  for (let i = 0; i < LINK_TICKS - 1; i++) gf = dispatch(gf, { t: 'tick' }).state
+  ok(gf.ending === null && gf.pending === 'atrus' && gf.linkT === 1, 'the green field still flies one tick before the meeting')
+  const gend = dispatch(gf, { t: 'tick' })
+  ok(gend.state.ending === 'atrus' && gend.state.pending === null && gend.state.link === null, 'the starfield clears exactly as the meeting lands')
+  ok(gend.events.includes('endGood') && !gend.events.includes('endBad'), "the meeting announces itself with the good fanfare, not the trap's")
+  ok(gend.state.message.includes("D'ni") && gend.state.message.includes('Atrus'), "the card reads as the meeting in D'ni, not a dockside narration")
 }
 { // no page is unreachable given its doors
   const needed = { pageMechanicalRed: 'switchPanel' }
@@ -521,6 +543,7 @@ console.log('MYST — the carry rule: one page at a time (#7967)')
     worst = Math.max(worst, Object.keys(s.pages).length)
   }
   ok(worst === 1, 'the route never holds more than one page at a time', `worst hand ${worst}`)
+  s = drainFlight(s) // #12619 — the good ending flies before it lands
   ok(isWin(s) && s.placed.red === 4 && s.placed.blue === 4, 'and still returns all eight pages and brings Atrus home')
 }
 
@@ -647,6 +670,7 @@ console.log('MYST — the walkable Mechanical gets played, not skipped')
   }
   ok(['mechWalk', 'mechCar', 'mechTop', 'mechRoom'].every((n) => visited.has(n)), 'the winning route walks every new Mechanical view')
   ok(s.flags.spectatorSeen && s.flags.mechLatchD && s.flags.mechLatchE, 'the solver used the Spectator and both latches')
+  s = drainFlight(s) // #12619 — the good ending flies before it lands
   ok(isWin(s), 'and still brings Atrus home')
 }
 
@@ -661,6 +685,7 @@ console.log('MYST — the walkable Selenitic gets played, not skipped')
   }
   ok(['selSound', 'selThrone', 'selGate', 'selTop'].every((n) => visited.has(n)), 'the winning route walks every new Selenitic view')
   ok(s.flags.selPath && s.flags.selAlign && s.flags.gearSelenitic, 'the solver rang the stones, aligned sun and moon, and took the gear')
+  s = drainFlight(s) // #12619 — the good ending flies before it lands
   ok(isWin(s), 'and the detour still brings Atrus home')
 }
 
@@ -677,6 +702,7 @@ console.log('MYST — the walkable Channelwood gets played, not skipped')
   ok(s.flags.chanFlood && s.flags.pageRed_channelwood && s.flags.pageBlue_channelwood, 'the solver flooded the channels and took both pages')
   ok(s.flags.wheelBite && s.flags.gearChannelwood, 'the winning route also bites the star-wheel and lifts its gear')
   ok(s.flags.wheelOpen && JSON.stringify(s.wheelDial) === JSON.stringify(s.codes.wheel), 'the solver read the drum and stood the wheel true')
+  s = drainFlight(s) // #12619 — the good ending flies before it lands
   ok(isWin(s), 'and the detour still brings Atrus home')
 }
 
@@ -707,6 +733,7 @@ console.log('MYST — the walkable Stoneship gets played, not skipped')
   }
   ok(['stoneDeck', 'stoneObservatory'].every((n) => visited.has(n)), 'the winning route walks every new Stoneship view')
   ok(s.flags.obsNote && s.flags.pageRed_stoneship && s.flags.pageBlue_stoneship, 'the solver boarded the ship, read the ridge note, and took both pages')
+  s = drainFlight(s) // #12619 — the good ending flies before it lands
   ok(isWin(s), 'and the detour still brings Atrus home')
 }
 
@@ -3399,6 +3426,7 @@ console.log('MYST — mutants (each MUST die)')
   ok(r && r.suffix.length === full.length - 40, '#1624 mid-route the junction resumes at the step you stand')
   let t = s
   for (const a of r.suffix) t = dispatch(t, a).state
+  t = drainFlight(t) // #12619 — the suffix ends on the pedestal's flight to D'ni
   ok(isWin(t), '#1624 replaying the suffix from the junction still brings Atrus home')
   const dev = dispatch(freshState(seed), { t: 'dial', pad: 'safe', i: 0, v: 5 }).state
   ok(watchResume(dev) === null, '#1624 a state off the proven line gets no guide — no fake demos')

@@ -221,9 +221,9 @@
   ]
  },
  "Myst": {
-  "last": "2026-12-27T18:45:21Z",
+  "last": "2026-12-30T14:05:32Z",
   "found": 1,
-  "note": "Round 38 (#11978, slot b): played as a player on both form factors — desktop 1280×720 real keys + real mouse, phone 390×844 real touch; cold-load attract, real-key start, then the opening itself: the book opened and read with real mouse clicks (cover, then page) and again fresh-browser with real keys (Enter, Space×2), and on phone with real touchscreen taps on cover and page; zero pageerrors everywhere. Found 1: the Book of Myst opening act was missing — the 1993 original opens with a black leather book titled MYST in starless dark that the reader opens, reads Atrus's inscription, and touches the painted island to be pulled in; this repo's start was a caption over an already-seated dock camera, so the book that carries the player was never the first thing touched. BUILT same session: a fresh expedition (not resume, not a ?seed= pin) opens on the closed book and advances on real interaction only — click/tap the cover or Space/Enter/up-arrow/W opens the spread (Atrus inscription left, painted island right), click/tap the page or the same keys fades to black and seats the player at the dock with the dock caption and a rising pull; the act runs on its own scene/camera/hot meshes (bookScene.js), the island refuses every move and turn while the book is read, bookStage rides the save (a mid-book reload resumes on the book), and restart() reopens it (the book is the door every time). solve()/freshState stay bookless so the proven 156-action line and watchResume are untouched. Verified: book-prove driver (Enter->closed, real click cover->open, real click page->dock, fresh-browser Space×2->dock, 0 pageerrors, both stages screenshotted); mystcheck 1270/0 with a new pure-law block; mystplay 60/60; mysttapcheck book taps on real touch; build + lint clean. Island legs stayed clean (round 37 rulings carry, none re-filed).",
+  "note": "Round 39 (#12619, slot b): played as a player on both form factors — desktop 1280×720 real keys + real mouse, phone 390×844 real touch; cold-load attract, real-key start, the book opening on both, then a full 28-node world tour (every scene screenshotted and read for identity) plus the solver line driven to the white-page win; zero pageerrors everywhere. Found 1: the true ending was a narration line, not a journey — the 1993 original carries the white page to Atrus in D'ni and the meeting is the only 'true' ending (reach D'ni without the page and he scolds you), while this repo seated the page, wrote one dock-at-dawn line and fired the fanfare in place, so the player never saw D'ni or met Atrus. BUILT same session: the pedestal now opens the journey — seating the white page parks the meeting in `pending` on a link with no title and the starfield carries it under on D'ni's own green (new `dni` entry in LINK_PALETTE: deep-green ink/floor, a green tint no Age borrows, mixed hard like the trap flights), the #838 flight machinery turned from a trap into a delivery; the meeting lands on the tick the field clears and the card reads as the meeting in D'ni (black water, a ring of carved stone, Atrus at the dock of the deep taking the page with both hands) with the dock-at-dawn echo kept under the unchanged 'ATRUS COMES HOME' headline; the flight refuses every input like the trap flight, lands on endGood, and runSolver drains it with the loop's own ticks so the proven route, watchResume and every win assertion answer with the ending they won. Verified: mystcheck 1285/0 with a new pure-law block (the pedestal parks the meeting, the flight wears D'ni green from the first tick, the field ignores turn/move/click/restart mid-flight, the starfield clears exactly as the meeting lands, the card reads as the D'ni meeting); mystplay 60/60; flight + landing card screenshotted; build + lint clean. OPEN follow-ups: a walkable D'ni node, and the scolding variant (reach D'ni without the page), which waits with the green book this repo never had.",
   "issues": [
    "#10011",
    "#10012",
@@ -246,7 +246,8 @@
    "#11715",
    "#11798",
    "#11901",
-   "#11978"
+   "#11978",
+   "#12619"
   ]
  },
  "BigLoop": {
