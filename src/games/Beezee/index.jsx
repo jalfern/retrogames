@@ -427,7 +427,11 @@ const BeeGame = () => {
         // dome at a slow rate, tinted by the same day → dusk → UV ramp as the dome
         // (fog:false, like the sun and dome — atmosphere, not meadow). World clock
         // only; read-only; keep() registers every material and texture with cleanup.
-        const cloudTex = keep(texFrom(256, 128, (x, w, h) => {
+        // #12308 scout r3: the lobes lived on a 256x128 canvas and got stretched
+        // across billboards 15-40 deg wide, so every puff fused into one grey
+        // smear over the pastel dome. Double the canvas: the lobe edges resolve
+        // at the angular size they actually cover.
+        const cloudTex = keep(texFrom(512, 256, (x, w, h) => {
             // Lobes sized so the top edge stays inside the canvas — the sun sat
             // at the top of its disc and the old lobes clipped there, which read
             // as a grey slab. Radii 38-56 px, centers 51-87 px vertically.
@@ -455,14 +459,18 @@ const BeeGame = () => {
         }))
         // Deliberately small, far and slow: atmosphere, not scenery. Radii sit
         // well inside the 220-m dome so no cloud ever slips past the horizon.
+        // #12308 scout r3: halved the angular size (92-116 m at 104-168 m read
+        // as 15-40 deg slabs — two of them touching made the grey smear the
+        // attract opened on), lifted each clear of the horizon band and pulled
+        // the opacity down so the pastel dome shows between puffs.
         const cloudDefs = [
-            { r: 150, y: 62, base: 0.4, speed: 0.014, sx: 92, sy: 46, a: 0.72 },
-            { r: 132, y: 38, base: 1.8, speed: 0.020, sx: 64, sy: 32, a: 0.80 },
-            { r: 168, y: 80, base: 3.0, speed: 0.010, sx: 116, sy: 58, a: 0.52 },
-            { r: 118, y: 54, base: 4.4, speed: 0.025, sx: 52, sy: 26, a: 0.84 },
-            { r: 150, y: 30, base: 5.6, speed: 0.017, sx: 78, sy: 38, a: 0.72 },
-            { r: 104, y: 70, base: 2.5, speed: 0.028, sx: 44, sy: 22, a: 0.78 },
-            { r: 140, y: 50, base: 5.0, speed: 0.012, sx: 88, sy: 44, a: 0.60 },
+            { r: 150, y: 80, base: 0.4, speed: 0.014, sx: 50, sy: 25, a: 0.55 },
+            { r: 132, y: 56, base: 1.8, speed: 0.020, sx: 35, sy: 18, a: 0.62 },
+            { r: 168, y: 98, base: 3.0, speed: 0.010, sx: 63, sy: 32, a: 0.40 },
+            { r: 118, y: 72, base: 4.4, speed: 0.025, sx: 28, sy: 14, a: 0.66 },
+            { r: 150, y: 48, base: 5.6, speed: 0.017, sx: 43, sy: 21, a: 0.55 },
+            { r: 104, y: 88, base: 2.5, speed: 0.028, sx: 24, sy: 12, a: 0.60 },
+            { r: 140, y: 68, base: 5.0, speed: 0.012, sx: 48, sy: 24, a: 0.46 },
         ]
         const clouds = []
         for (const d of cloudDefs) {
