@@ -1228,13 +1228,31 @@ const PacmanGame = () => {
                 // the last fifth of their world-clock life. Draw-side only.
                 if (popups.length) {
                     ctx.save()
-                    ctx.font = '10px monospace'
                     ctx.textAlign = 'center'
                     ctx.textBaseline = 'middle'
-                    ctx.fillStyle = '#8fd4ff'
                     for (const p of popups) {
+                        // #12627 bullet 2: the card wears its plate. The night
+                        // base as a dark chip with a pale-phosphor rim, the
+                        // digits one size up so they survive phone scale, and a
+                        // spawn pop on the world clock — the eat's flash (ART.md
+                        // bar 5), the chip's texture (bar 3). Draw-side only;
+                        // the sim never sees a byte.
+                        const age = POPUP_TICKS - p.t
+                        const pop = age < 8 ? 1 + (8 - age) * 0.05 : 1
+                        ctx.save()
+                        ctx.translate(p.x, p.y)
+                        ctx.scale(pop, pop)
                         ctx.globalAlpha = p.t > 20 ? 1 : p.t / 20
-                        ctx.fillText(p.text, p.x, p.y)
+                        ctx.font = '12px monospace'
+                        const w = ctx.measureText(p.text).width
+                        ctx.fillStyle = 'rgba(4, 6, 28, 0.9)'
+                        ctx.fillRect(-w / 2 - 5, -8, w + 10, 16)
+                        ctx.strokeStyle = 'rgba(143, 212, 255, 0.55)'
+                        ctx.lineWidth = 1
+                        ctx.strokeRect(-w / 2 - 4.5, -7.5, w + 9, 15)
+                        ctx.fillStyle = '#cfe9ff'
+                        ctx.fillText(p.text, 0, 0.5)
+                        ctx.restore()
                     }
                     ctx.restore()
                 }
