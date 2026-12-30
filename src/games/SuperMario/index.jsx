@@ -659,6 +659,14 @@ const LEVEL_4 = buildLevel({
         { c: 104, r: 7, len: 4, spd: -0.030, phase: 0.6 },
         { c: 128, r: 6, len: 3, spd: 0.028, phase: 1.8 },
     ],
+    // #12605 (scout round 2): the podoo leap columns — the original's castle
+    // jumps its lava flames out of every pool but the bridge's (the axe span is
+    // Bowser's floor; the original's bridge lava is inert). One flame per pool,
+    // at the declared column: the pool's center where the water is open, the
+    // west lip where a climb deck covers the middle (pool 0's brick climb
+    // 24-27, pool 2's high walkway 43-47) — the flame never leaps through
+    // masonry the player climbs, and the open-water hop still meets it.
+    podoo: [22, 42, 68, 92, 114, 136],
     build(a) {
         a.ground(0, 175)
         for (const [c1, c2] of [[22, 25], [42, 46], [66, 70], [90, 94], [112, 116], [134, 138], [141, 154]])
@@ -837,6 +845,7 @@ const SuperMarioGame = () => {
         let coinsArr = []
         let shrooms = []
         let bars = []          // firebars (castle): rotating flame arms, see LEVEL_4
+        let podoo = []         // #12605: podoo (castle): lava flames that jump, see LEVEL_4
         let lifts = []         // #9943: lifts (1-3): one-way ferry decks, see LEVEL_3
         let fireballs = []
         let hammers = []       // #10001: the hammer bros' thrown hammers — projectiles, not enemies
@@ -957,6 +966,23 @@ const SuperMarioGame = () => {
             bars = (def.firebars || []).map(f => ({
                 x: f.c * TILE + TILE / 2, y: f.r * TILE + TILE / 2,
                 len: f.len || 3, ang: f.phase || 0, spd: f.spd || 0.03, c: f.c, r: f.r,
+            }))
+            // #12605: podoo — the castle's jumping lava flame (the original's
+            // castle hazard, NES 1985). Pure geometry like the firebars: one
+            // flame per declared pool, at its declared leap column, launched
+            // from the lava surface (13*TILE, the same line the lava is drawn
+            // on), gravity
+            // arcs it back under, the pool rests, then it jumps again. The
+            // pools are staggered by index so the castle never pulses in sync.
+            // Off-camera pools freeze mid-cycle (the house off-camera law, the
+            // bills' own). The flame is not an enemy: it lives in its own array
+            // like the hammers and the breath, so fireballs, shells and stomps
+            // never meet it — only Mario's body does, and only when the star
+            // is not carrying him through.
+            podoo = (def.podoo || []).map((c, i) => ({
+                x: c * TILE + TILE / 2, ph: i,
+                y: 13 * TILE, vy: 0, up: false, anim: i * 1.7,
+                wait: 40 + i * 37,
             }))
             fireballs = []
             hammers = []
@@ -2595,6 +2621,36 @@ const SuperMarioGame = () => {
                 }
             }
 
+            // ---- Podoo (#12605) ----
+            // The lava flame that jumps: the pool rests, the flame launches from
+            // the lava surface, gravity arcs it back under (~4.5 tiles up, the
+            // original's leap), the pool rests again on a staggered cadence.
+            // Off-camera pools freeze mid-cycle. The flame is fire: like every
+            // other flame in the cabinet it kills outright (die(), not hurt() —
+            // no power-up saves you from the fire, as in the original), the star
+            // passes through it, and nothing Mario throws can touch it: it is not
+            // in the enemy list, so fireballs, shells and stomps never meet it.
+            for (const p of podoo) {
+                p.anim += 0.25
+                if (p.x < cameraX - 32 || p.x > cameraX + VIEW_W + 32) continue
+                if (!p.up) {
+                    if (--p.wait <= 0) { p.up = true; p.vy = -4.7; p.y = 13 * TILE }
+                    continue
+                }
+                p.vy = Math.min(p.vy + 0.15, 6)
+                p.y += p.vy
+                if (p.y >= 13 * TILE && p.vy > 0) {
+                    p.up = false; p.y = 13 * TILE
+                    p.wait = 90 + (p.ph % 3) * 30
+                    spark(p.x, 13 * TILE + 2, ['#ff5000', '#ffb000'], 6, 2.0)
+                    continue
+                }
+                if (state === 'play' && mario.star <= 0 && overlap(mario, { x: p.x - 5, y: p.y - 12, w: 10, h: 14 })) {
+                    spark(p.x, p.y, ['#fff0a0', '#ff8000', '#ff2000'], 12, 2.6)
+                    die()
+                }
+            }
+
             // ---- Enemies ----
             if (mario.onGround) stompChain = 0 // #9893: the chain dies with the landing
             for (const e of enemies) {
@@ -3901,6 +3957,25 @@ const SuperMarioGame = () => {
                 }
             }
 
+            // Podoo (#12605): the jumping lava flame — the cabinet's fire palette
+            // (the same reds/oranges/cream as the firebar balls and the lava), a
+            // two-frame flicker on the frame counter, the original's two dark
+            // eyes, and a wick of flame trailing under the body. Sunk flames are
+            // hidden: the pool's own fire covers the surface.
+            for (const p of podoo) {
+                const sx = p.x - cam
+                if (sx < -24 || sx > VIEW_W + 24) continue
+                if (p.y >= 13 * TILE + 4) continue
+                const sy = p.y
+                const f = Math.floor(p.anim) % 2
+                const wob = f ? 1 : -1
+                ctx.fillStyle = '#ff2000'; ctx.fillRect(sx - 5, sy - 12, 10, 12)
+                ctx.fillStyle = f ? '#ff8000' : '#ffb000'; ctx.fillRect(sx - 4, sy - 11 + wob, 8, 9)
+                ctx.fillStyle = '#fff0a0'; ctx.fillRect(sx - 2, sy - 8, 4, 5)
+                ctx.fillStyle = '#ff5000'; ctx.fillRect(sx - 3 + wob, sy, 6, 4)
+                ctx.fillStyle = '#400000'; ctx.fillRect(sx - 3, sy - 10, 2, 3); ctx.fillRect(sx + 1, sy - 10, 2, 3)
+            }
+
             if (level.castleCol) { const sx = level.castleCol * TILE - cam; if (sx > -80 && sx < VIEW_W + 40) { ctx.save(); ctx.translate(-cam, 0); drawCastle(); ctx.restore() } }
 
             // warp pipe hint (bobbing down-arrow above the gold pipe)
@@ -4227,6 +4302,11 @@ const SuperMarioGame = () => {
                 enterVault: () => { if (state === 'intro') state = 'play'; enterVault() },
                 warpUp: () => { warpUp() },
                 isDetour: () => !!(level && (level.bonus || level.detour)),
+                // #12605: the podoo roster + a forced launch, so a check can
+                // prove the jump arc, the rest cadence and the contact law
+                // without waiting on a staggered pool phase.
+                podoos: () => podoo.map(p => ({ x: Math.round(p.x), y: Math.round(p.y), up: p.up, wait: p.wait })),
+                podooLaunch: (i) => { const p = podoo[i]; if (p) { p.up = true; p.vy = -4.7; p.y = 13 * TILE } },
                 plants: () => enemies.filter(e => e.type === 'plant').map(e => ({
                     col: Math.round(e.x / TILE), pipeCol: e.pipeCol, x: Math.round(e.x), w: e.w,
                     pipeTop: e.pipeTop, out: +e.out.toFixed(3),

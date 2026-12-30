@@ -412,6 +412,20 @@ kill**. `scripts/bowsercheck.mjs` (19 assertions through the `boss()` / `firebal
 `levelInfo()` DEV hooks) proves every one of them — fail-proven: making Bowser
 fire-vulnerable turns the score pin red (0 → 200) and the check exits non-zero.
 
+### Podoo — the jumping lava flame (#12605)
+
+The castle's other fire: one flame per declared pool (`LEVEL_4.podoo`, a column list —
+pool center where the water is open, west lip where a climb deck covers the middle, so the
+leap never crosses masonry the player climbs). The cycle is rest → launch (`vy = -4.7` from
+the lava surface `13*TILE`, the line the lava is drawn on) → gravity `+0.15`/tick arcs it
+back under (~4.5 tiles up, the original's leap) → a staggered rest (`90 + (ph % 3) * 30`
+ticks, pools offset by index so the castle never pulses in sync). Off-camera pools freeze
+mid-cycle. It is **not an enemy**: its own array like the hammers and Bowser's breath, so
+fireballs, shells and stomps never meet it; contact is the cabinet's flame law — `die()`,
+not `hurt()`, star passes through. Drawn in the cabinet fire palette with a two-frame
+flicker and the original's two dark eyes; sunk flames hide under the pool's own fire.
+DEV hooks `podoos()` / `podooLaunch(i)` feed the five `[podoo 1-4]` `mariocheck` pins.
+
 ## Harness
 
 | Command | Asserts |
@@ -738,3 +752,18 @@ unused. What is still missing, player-visible:
   original's laws, the axe at col 155 as the one kill. Engine notes in **Worlds 1-3 and
   1-4** above; `npm run bowsercheck` is the regression. The warp zones before the bridge
   shipped in two halves: the maze rooms (#10113) and the pipe to the coin vault (#10133).
+- **SHIPPED (#12605) — the podoo, the castle's jumping lava flame.** Scout round 2 played the
+  cabinet as a player and found the castle's pools inert: the original (NES 1985) jumps lava
+  flames out of its pools — rest, launch ~4.5 tiles up, gravity arcs it back under, rest on a
+  staggered cadence — and 1-4's lava was static death pits with no flame over them. Six flames
+  now leap, one per pool but the bridge's (the axe span is Bowser's floor; the original's
+  bridge lava is inert), each at a declared leap column: the pool's center where the water is
+  open, the west lip where a climb deck covers the middle (pool 0's brick climb 24-27, pool
+  2's walkway 43-47) so the flame never leaps through masonry the player climbs. The flame is
+  fire on the cabinet's law: contact kills outright (`die()`, not `hurt()` — no power-up saves
+  you from the fire, as in the original), the star passes through, and nothing Mario throws can
+  touch it — it lives in its own array like the hammers and Bowser's breath, not in the enemy
+  list, so fireballs, shells and stomps never meet it. Off-camera pools freeze mid-cycle (the
+  bills' own law). Proof: `npm run mariocheck` carries five `[podoo 1-4]` pins — the roster and
+  leap columns, the jump-and-return arc, the fire pass-through and the contact law — fail-proven
+  by disabling the launch (96/98, two pins red) and restored.
