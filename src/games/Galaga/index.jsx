@@ -191,8 +191,13 @@ const GalagaGame = () => {
                     const cy = wy + (tip ? 2 : 0)
                     ctx.fillStyle = '#241208'                    // rim all around
                     ctx.fillRect(cx, cy, 1, tall)
-                    if (tall > 2) {
-                        ctx.fillStyle = j === 0 ? '#ffe27a' : '#ffd23f' // sheen at the root only
+                    if (tall > 2 && j === 0) {
+                        // #12702: sheen on the ROOT column only. The old two-tone
+                        // sheen ran down every non-tip column, so a wide beat put
+                        // three gold columns per wing and the pair melted into the
+                        // body at the phone's non-integer 1.7x. One gold flash at
+                        // the root reads as a winged ship, not a gold bar.
+                        ctx.fillStyle = '#ffe27a'
                         ctx.fillRect(cx, cy + 1, 1, tall - 2)
                     }
                 }
@@ -215,19 +220,23 @@ const GalagaGame = () => {
             ctx.fillRect(x - 2, y - 4, 4, 2)
             ctx.fillStyle = '#ffd23f'
             ctx.fillRect(x - 2, y - 4, 2, 1)                     // thorax sheen
-            // Abdomen — alternating orange bands over dark gaps, red danger tail
-            // (same tail language the boss carries), dark tip last.
-            ctx.fillStyle = '#ff8f1f'
+            // Abdomen — #12702: every warm tier is isolated by a dark row above
+            // and below. The old stack sat an orange band flush against the
+            // thorax face — three warm rows in a row — and the phone's 1.7x
+            // melt read them as one gold bar. Now: dark collar, bright band,
+            // dark, orange band, dark, and the red stinger last (the danger
+            // note ends the sprite, the way the boss's tail does).
+            ctx.fillStyle = '#0d0703'
             ctx.fillRect(x - 2, y - 2, 4, 1)
-            ctx.fillStyle = '#0d0703'
-            ctx.fillRect(x - 2, y - 1, 4, 1)
             ctx.fillStyle = '#ffb347'
+            ctx.fillRect(x - 2, y - 1, 4, 1)
+            ctx.fillStyle = '#0d0703'
             ctx.fillRect(x - 2, y, 4, 1)
-            ctx.fillStyle = '#0d0703'
+            ctx.fillStyle = '#ff8f1f'
             ctx.fillRect(x - 2, y + 1, 4, 1)
-            ctx.fillStyle = '#ff5d5d'
-            ctx.fillRect(x - 1, y + 2, 2, 1)
             ctx.fillStyle = '#0d0703'
+            ctx.fillRect(x - 1, y + 2, 2, 1)
+            ctx.fillStyle = '#ff5d5d'
             ctx.fillRect(x - 1, y + 3, 2, 1)
         }
         // #3384 shared fleet stroke language: the bee's rim→face→sheen plate,

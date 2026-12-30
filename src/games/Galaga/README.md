@@ -10,7 +10,10 @@ The arcade's scripted-swarm shooter (route `/galaga`). 224×288, fixed 60 Hz,
   violet nebula sky, and one white fighter that leaves a fading exhaust plume
   and a hull-smear when it strafes.
 - **Technique:** integer-pixel `fillRect` sprites at 224×288, no smoothing;
-  flat bodies with 1 px sheen tiers, never gradients on sprites.
+  flat bodies with 1 px sheen tiers, never gradients on sprites. Every warm
+  bee tier is separated by dark rows above and below, and wing sheen lives on
+  the root column only — adjacent warm rows melt into one gold bar at the
+  phone's non-integer ~1.7x upscale (#12702).
 - **Palette and light:** deep-space void `#0d0828→#040309` with violet/indigo
   nebula wisps (never warm — the bee palette and pixel probes own the warm
   band). Carriers: hull white `#f4f4ff`, bee gold/orange, thruster cyan
