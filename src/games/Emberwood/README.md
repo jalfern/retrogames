@@ -2253,3 +2253,53 @@ the drag direction before a stick leg — a solid tile east reads as a dead
 stick; (2) read a potion heal in safe town, never in the hollow the hero was
 hurt in; (3) a fx-delta only proves events the ledger counts — diff the event
 bag's own keys or watch the sprite, not `fxStats()`.
+
+## Scout notes (SCOUT EMBERWOOD rotation #45, #12526, slot d, 2026-12-30): found: 0
+
+Played as a player would, zero pageerrors on every page. Desktop 1280x720 on
+real keys: attract over the live demo (the tagline cycles, the world clock
+advances), a fresh journey in town, an east/north town walk, the (6,2) post
+read from its own seat, a wander into ow-10 and a real four-species fight
+(bat, wisp, sprig, cinderling) that took hearts and ended in an honest death;
+the ASH FALLS card once the 90-tick rise window passed ("TAP, OR PRESS A, TO
+RISE AGAIN") and the rise at the dungeon entrance; the pause pager (page 1/5,
+swipe or the arrows); the shop card from the keeper's hug seat (five rows, the
+cursor verb in the footer, "NOT ENOUGH EMBERS" on a broke buy, B leaves); and
+a dungeon-room read of BRAMBLE HOLLOW I (lantern pool, torch posts, the push
+block, the door, three foes). Phone 390x844 and 844x390 with trusted CDP
+touch: tap-to-start on both, the stick probed two ways — a still touch 60/-90
+px off the well centre drifts the hero 0 px, and a centred 100 px drag walks
+dx 99 / dy 0 — and the BOMB and POTION chips answering their refusal lines on
+a real tap. **found: 0** — the written list is spent and every surface a
+player touches reads and answers at play distance.
+
+Ruled out by play, not filed (round 46 does not re-hunt them):
+
+1. The death card's "no respawn" — the rise window: the card exists only
+   after 90 ticks (#9311); before it the death burst and the empty hearts are
+   the tell, a press inside the window is ignored by design, and a press after
+   it rises (hp 3, at the current dungeon's entrance).
+2. The PAUSE chip's "dead card" — the pager opens on page 1/5 (RESUME GAME);
+   CONTROLS is a later page, and Escape/Slash/Backquote each toggle once (two
+   presses read as open-then-close).
+3. The shop's "hint instead of card" — the probe sat ON the (6,2) sign post's
+   own seat, and #11644's own-post law reads the post underfoot; the keeper's
+   hug from (5,2) facing up (facing tile empty, 22.6 px < 24 px) opens the
+   card on real keys.
+4. The ACT chip's "arc null" — the probe read 400 ms after the tap and the arc
+   lives 12 frames; the chips' touch path is proven by the BOMB/POTION
+   refusals firing on the same taps.
+5. A diagonal stick walk on a straight drag — a collision slide along a solid
+   tile, not the stick vector: the still off-centre touch drifts 0 px and the
+   centred drag is pure east (round 44's seat lesson, re-confirmed).
+6. The portrait island band and the landscape fitted box — shipped verdicts
+   (#11628 item 3 with #959's full-bleed law; #9183/#11203's landscape fit),
+   not re-hunted.
+7. The 0 ms press lesson again: every verb that read "dead" on a synthetic
+   click fired on a 90-250 ms hold.
+
+Driver lessons for round 46: (1) the shop seat is (5,2) or (7,2) facing up —
+never the (6,2) post's own seat; (2) read the swipe arc within 12 frames of
+the slash or gate on `simState().arc` immediately; (3) wait past 1.5 s before
+pressing the death card; (4) check the pager's own text, not CONTROLS, when
+proving the pause card.
