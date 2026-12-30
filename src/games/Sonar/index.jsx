@@ -333,18 +333,44 @@ const SonarGame = () => {
                     // loud as the sound that lit the cell, and the draw path
                     // still sees no live truth.
                     const groove = Math.min(0.5, 0.22 + inten * 0.5 + fr * 0.3)
+                    // #3693's strata were horizontal 1px courses, and beside the
+                    // full-width lips below they read at a glance as brick coursing —
+                    // masonry, not the sea cave the look page promises. Same two seeded
+                    // grooves, now FRACTURED: each steps diagonally in 1px chips at a
+                    // seeded slope, so the face reads as split stone. No straight course
+                    // survives; every alpha still rides the same inten/fr knowledge terms.
                     for (let g = 0; g < 2; g++) {
-                        const gy = py + 3 + Math.floor(speck(x + g * 13, y * 3 + 11) * (TS - 7))
-                        const gx = px + 1 + Math.floor(speck(y + g * 7, x + 5) * (TS - 9))
-                        const gl = 4 + Math.floor(speck(x * 5 + g, y + 2) * (TS - 8))
+                        const slope = speck(x + g * 13, y * 3 + 11) > 0.5 ? 1 : -1
+                        const gy0 = py + 4 + Math.floor(speck(x + g * 13, y * 3 + 11) * (TS - 9))
+                        const gx0 = px + 2 + Math.floor(speck(y + g * 7, x + 5) * (TS - 8))
+                        const run = 3 + Math.floor(speck(x * 5 + g, y + 2) * 3)
                         ctx.fillStyle = `rgba(4,10,20,${groove.toFixed(3)})`
-                        ctx.fillRect(gx, gy, gl, 1)
+                        for (let s = 0; s < run; s++) ctx.fillRect(gx0 + s, gy0 + s * slope, 1, 1)
                     }
+                    // One erosion pocket per face: a seeded dark bite (2x1, with a 1x1
+                    // step when the hash runs deep) — a hollow the water chewed out.
+                    const ex = px + 2 + Math.floor(sp * (TS - 6))
+                    const ey = py + 2 + Math.floor(sp3 * (TS - 6))
+                    ctx.fillStyle = `rgba(2,8,16,${Math.min(0.5, 0.16 + inten * 0.34 + fr * 0.2).toFixed(3)})`
+                    ctx.fillRect(ex, ey, 2, 1)
+                    if (sp2 > 0.7) ctx.fillRect(ex + 1, ey + 1, 1, 1)
                     if (sp2 > 0.45) {
+                        // The lips break too: a seeded partial segment with a 1px step
+                        // at its end (top rim light) and a gap mid-run (bottom shade) —
+                        // relief on split stone, never a course line across the band.
+                        const lx = px + 1 + Math.floor(sp3 * 3)
+                        const w2 = TS - 2 - (lx - px)
+                        const lm = Math.max(3, w2 - 6)
                         ctx.fillStyle = `rgba(150,210,240,${(0.10 + inten * 0.30 + fr * 0.35).toFixed(3)})`
-                        ctx.fillRect(px + 1 + Math.floor(sp3 * 4), py + 1, TS - 2 - Math.floor(sp * 5), 1)
+                        ctx.fillRect(lx, py + 1, lm, 1)
+                        ctx.fillRect(lx + lm, py + 2, Math.min(3, w2 - lm), 1)
+                        const bx = px + 1 + Math.floor(sp * 3)
+                        const wb = TS - 2 - (bx - px)
+                        const la = Math.max(3, Math.floor(wb * 0.55))
+                        const lb = wb - la - 2
                         ctx.fillStyle = `rgba(2,6,12,${Math.min(0.55, 0.18 + inten * 0.4 + fr * 0.3).toFixed(3)})`
-                        ctx.fillRect(px + Math.floor(sp * 5), py + TS - 2, TS - Math.floor(sp * 6), 2)
+                        ctx.fillRect(bx, py + TS - 2, la, 2)
+                        if (lb >= 2) ctx.fillRect(bx + la + 2, py + TS - 2, lb, 2)
                     }
                 } else {
                     // #3713 item 4: open water was ONE flat fill — beside the grained
