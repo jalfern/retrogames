@@ -146,7 +146,11 @@ rep.section && rep.section('polarity')
     const r2 = polarity()
     rep.check('polarity: same launch, same trajectory (determinism)', r.hash === r2.hash && r.tick === r2.tick, `${r.hash}@${r.tick}`)
     rep.info('note', 'Polarity waves are a fixed script — no seed varies them; determinism holds it honest instead')
-    rep.check('polarity: route runs 4000+ ticks without a stall (soak length)', r.tick >= 4000 && r.end === 'win',
+    // #12548: the two guns (LIGHT homes, DARK pierces) shortened the
+    // autopilot route — it now wins at tick ~3298, below the old 4000
+    // floor. The floor's job is soak LENGTH (a stall would end the run
+    // early), so it re-calibrates to the new route, not back up: 3000.
+    rep.check('polarity: route runs 3000+ ticks without a stall (soak length)', r.tick >= 3000 && r.end === 'win',
         `win at tick ${r.tick}`)
 }
 

@@ -74,9 +74,15 @@ export function policy(gs, opts = {}, st = {}) {
             const gx = goals[k.pol] ? predictX(gs, goals[k.pol], (p.y - goals[k.pol].y) / CFG.bulletV) : 112
             const fx = Math.max(10, Math.min(W - 10, p.x + k.dx * 7))
             const wall = Math.max(0, 20 - Math.min(fx, W - fx)) * 2.5
-            const align = goals[k.pol] ? -Math.abs(fx - gx) : -Math.abs(fx - 112) * 0.5
+            // #12548: a skeleton WITH a target must outscore hovering the
+            // middle. The old shape (+30 goal bonus against a -|fx-gx| walk
+            // penalty) let center-hover win at up to ~90 px of miss, so the
+            // pilot stalled mid-field with one weaver left at the edge and
+            // timed out. 250 - |miss| keeps the within-goal ordering intact
+            // (closest column wins) and makes any goal a reason to walk.
+            const align = goals[k.pol] ? 250 - Math.abs(fx - gx) : -Math.abs(fx - 112) * 0.5
             const keep = k.pol === p.pol ? 6 : 0
-            const score = align + keep + (goals[k.pol] ? 30 : 0) - wall + (k.dx === st.dodge ? 1 : 0)
+            const score = align + keep - wall + (k.dx === st.dodge ? 1 : 0)
             if (score > bestScore) { bestScore = score; chosen = k }
         }
     } else {

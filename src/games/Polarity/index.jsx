@@ -545,14 +545,39 @@ const PolarityGame = () => {
             const orbPulse = (0.16 + 0.08 * Math.sin(tk * 0.3)).toFixed(3)
             for (const b of gs.shots) {
                 const L = b.color === 'L'
-                ctx.fillStyle = L ? 'rgba(120,200,255,0.20)' : 'rgba(235,130,255,0.20)'
-                ctx.fillRect(b.x - 3, b.y - 8, 6, 16) // halo
-                ctx.fillStyle = L ? 'rgba(150,215,255,0.45)' : 'rgba(240,150,255,0.45)'
-                ctx.fillRect(b.x - 1, b.y + 2, 2, 7) // trail — bolts fly up
-                ctx.fillStyle = L ? '#dff4ff' : '#f08aff'
-                ctx.fillRect(b.x - 1, b.y - 5, 2, 7) // body (unchanged geometry)
-                ctx.fillStyle = '#ffffff'
-                ctx.fillRect(b.x - 1, b.y - 5, 2, 3) // hot tip
+                if (b.kind === 'pierce') {
+                    // #12548: the dark gun is a LANCE — a column of light with a
+                    // hot head, so a piercing shot reads as a beam cutting the
+                    // column. Layered fills, same pixel language as the bolt.
+                    ctx.fillStyle = L ? 'rgba(120,200,255,0.14)' : 'rgba(235,130,255,0.14)'
+                    ctx.fillRect(b.x - 2, b.y - 12, 4, 26) // sheath
+                    ctx.fillStyle = L ? 'rgba(150,215,255,0.40)' : 'rgba(240,150,255,0.40)'
+                    ctx.fillRect(b.x - 1, b.y - 9, 2, 20) // column
+                    ctx.fillStyle = '#ffffff'
+                    ctx.fillRect(b.x - 1, b.y - 9, 2, 4) // head
+                } else if (b.kind === 'homing') {
+                    // #12548: the light gun is a MISSILE — orb plus a fading
+                    // trail along its travel axis, so the curve reads as a curve.
+                    const sp = Math.hypot(b.vx, b.vy) || 1
+                    const ux = b.vx / sp, uy = b.vy / sp
+                    ctx.fillStyle = L ? 'rgba(120,200,255,0.20)' : 'rgba(235,130,255,0.20)'
+                    ctx.fillRect(b.x - 3, b.y - 4, 6, 8) // halo
+                    ctx.fillStyle = L ? 'rgba(150,215,255,0.40)' : 'rgba(240,150,255,0.40)'
+                    for (let i = 1; i <= 3; i++) ctx.fillRect(b.x - ux * i * 3 - 1, b.y - uy * i * 3 - 1, 2, 2)
+                    ctx.fillStyle = L ? '#dff4ff' : '#f08aff'
+                    ctx.fillRect(b.x - 2, b.y - 3, 4, 6) // body
+                    ctx.fillStyle = '#ffffff'
+                    ctx.fillRect(b.x - 1, b.y - 3, 2, 2) // hot tip
+                } else {
+                    ctx.fillStyle = L ? 'rgba(120,200,255,0.20)' : 'rgba(235,130,255,0.20)'
+                    ctx.fillRect(b.x - 3, b.y - 8, 6, 16) // halo
+                    ctx.fillStyle = L ? 'rgba(150,215,255,0.45)' : 'rgba(240,150,255,0.45)'
+                    ctx.fillRect(b.x - 1, b.y + 2, 2, 7) // trail — bolts fly up
+                    ctx.fillStyle = L ? '#dff4ff' : '#f08aff'
+                    ctx.fillRect(b.x - 1, b.y - 5, 2, 7) // body (unchanged geometry)
+                    ctx.fillStyle = '#ffffff'
+                    ctx.fillRect(b.x - 1, b.y - 5, 2, 3) // hot tip
+                }
             }
             for (const b of gs.enemyShots) {
                 const L = b.color === 'L'

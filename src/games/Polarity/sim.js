@@ -68,6 +68,10 @@ export const CFG = {
     score: { dart: 50, weaver: 90, core: 1200, absorb: 5, novaBall: 3 },
     scoreDive: { dart: 100 },
     chainMultCap: 8,         // the chain multiplier stops climbing here (the original caps too)
+    // #12548 scout round 2: the two guns. LIGHT homes (Ikaruga's missiles),
+    // DARK pierces (its laser). A shot with no kind is the straight bolt.
+    homingTurn: 0.16,        // radians of curve per tick — a lazy arc, not a magnet
+    homingRange: 110,        // the arc only starts once a killable hostile is this close
     // load-bearing switches (each has a mutant in polarcheck --mutate)
     flipAbsorb: true,       // same-color bullets are absorbed, not lethal
     shotColorMatters: true, // your shots only kill the opposite color
@@ -81,7 +85,17 @@ const ev = (gs, e) => { if (!gs.noscan) { e.tick = gs.tick; gs.events.push(e) } 
 // the engine's promise: opposite-colour volleys need flipGap ticks of air
 export function volleyOK(gs, color) {
     const lv = gs.lastVolley
-    return !lv || lv.color === color || gs.tick - lv.tick >= CFG.flipGap
+    if (lv && lv.color !== color && gs.tick - lv.tick < CFG.flipGap) return false
+    // #12548: scripted walls are volleys too. Their ticks are fixed script
+    // (the fairness scan replays them exactly), so the ENEMY volley yields
+    // when an opposite-colour wall lands inside the gap — the wall never
+    // moves, the dart/rail/core waits its turn.
+    for (let i = gs.wallIdx; i < gs.walls.length; i++) {
+        const w = gs.walls[i]
+        if (w.t - gs.pt > CFG.flipGap) break
+        if (w.color !== color && w.t >= gs.pt && w.t - gs.pt <= CFG.flipGap) return false
+    }
+    return true
 }
 
 function fire(gs, x, y, vx, vy, color, kind) {
@@ -351,7 +365,12 @@ export function step(gs, input = {}) {
             }
         }
         if (input.f && p.cool <= 0 && gs.shots.length < CFG.maxShots) {
-            gs.shots.push({ x: p.x, y: p.y - 10, color: p.pol })
+            // #12548: the pole picks the gun — LIGHT homes, DARK pierces
+            gs.shots.push({
+                x: p.x, y: p.y - 10, color: p.pol,
+                kind: p.pol === L ? 'homing' : 'pierce',
+                vx: 0, vy: -CFG.bulletV, hitIds: null,
+            })
             p.cool = CFG.fireCool
             ev(gs, { type: 'fire', x: p.x, y: p.y, color: p.pol })
         }
@@ -415,7 +434,32 @@ export function step(gs, input = {}) {
     }
 
     // ---- bullets ----
-    for (const b of gs.shots) b.y -= CFG.bulletV
+    // #12548: a homing shot steers toward the nearest hostile THIS shot may
+    // kill (opposite colour; at the core, a shell that would block it). The
+    // arc is capped per tick, so a shot past its range flies straight — the
+    // gun changes the shot's path, never its speed. No kind = straight bolt.
+    for (const b of gs.shots) {
+        if (b.kind === 'homing') {
+            let tx = 0, ty = 0, bd = CFG.homingRange, found = false
+            for (const e of gs.enemies) {
+                if (!alive(e) || e.state === 'wait') continue
+                if (e.kind === 'core' ? b.color === e.shell : e.color === b.color) continue
+                const d = Math.hypot(e.x - b.x, e.y - b.y)
+                if (d < bd) { bd = d; tx = e.x; ty = e.y; found = true }
+            }
+            if (found) {
+                let cur = Math.atan2(b.vy, b.vx)
+                let dA = Math.atan2(ty - b.y, tx - b.x) - cur
+                while (dA > Math.PI) dA -= Math.PI * 2
+                while (dA < -Math.PI) dA += Math.PI * 2
+                cur += Math.max(-CFG.homingTurn, Math.min(CFG.homingTurn, dA))
+                b.vx = Math.cos(cur) * CFG.bulletV
+                b.vy = Math.sin(cur) * CFG.bulletV
+            }
+        }
+        b.x += b.vx || 0
+        b.y += b.vy != null ? b.vy : -CFG.bulletV
+    }
     gs.shots = gs.shots.filter((b) => b.y > -12)
     for (const b of gs.enemyShots) { b.x += b.vx; b.y += b.vy }
     gs.enemyShots = gs.enemyShots.filter((b) => b.y < H + 14 && b.y > -20 && b.x > -14 && b.x < W + 14)
@@ -427,7 +471,13 @@ export function step(gs, input = {}) {
             // where the SHELL decides, not the body tint
             if (CFG.shotColorMatters && e.kind !== 'core' && b.color === e.color) continue
             if (Math.hypot(b.x - e.x, b.y - e.y) < CFG.r[e.kind] + 2) {
-                b.hit = true
+                // #12548: a lance passes through what it kills — but only once
+                // per enemy (hitIds), so one pass rakes the column, never a body
+                if (b.kind === 'pierce') {
+                    if (!b.hitIds) b.hitIds = [e.id]
+                    else if (b.hitIds.includes(e.id)) continue
+                    else b.hitIds.push(e.id)
+                } else b.hit = true
                 if (e.kind === 'core') {
                     if (b.color === e.shell) ev(gs, { type: 'blocked', x: b.x, y: b.y })
                     else {
@@ -440,7 +490,7 @@ export function step(gs, input = {}) {
                     if (e.hp <= 0) killEnemy(gs, e)
                     else ev(gs, { type: 'hit', id: e.id, x: b.x, y: b.y })
                 }
-                break
+                if (b.kind !== 'pierce') break
             }
         }
     }
@@ -508,7 +558,7 @@ export function freeze(gs) {
             gs.chainN, gs.chainColor === L ? 0 : gs.chainColor === D ? 1 : 2],
         p: [gs.player.x, gs.player.y, gs.player.cool, PSTATE[gs.player.state], gs.player.invuln, gs.player.deadT, gs.player.pol === L ? 0 : 1],
         e: gs.enemies.map((e) => [e.x, e.y, e.uT, SIDX.indexOf(e.state), e.fired ? 1 : 0, e.nextShot || 0, e.alt === L ? 0 : 1, e.nextRing || 0, e.nextFan || 0, e.gap || 0, e.quota ? e.quota.L : 0, e.quota ? e.quota.D : 0, e.hp, e.shell === L ? 0 : 1]),
-        s: gs.shots.map((b) => ({ ...b })),
+        s: gs.shots.map((b) => ({ ...b, hitIds: b.hitIds ? [...b.hitIds] : null })),
         b: gs.enemyShots.map((b) => ({ ...b })),
         st: gs.storms.map((s) => ({ ...s })),
         ws: gs.walls.map((wl) => (wl.warned ? 1 : 0)),
@@ -543,7 +593,7 @@ export function thaw(gs, f) {
             e.shell = a[13] === 0 ? L : D
         }
     }
-    gs.shots = f.s.map((b) => ({ ...b }))
+    gs.shots = f.s.map((b) => ({ ...b, hitIds: b.hitIds ? [...b.hitIds] : null }))
     gs.enemyShots = f.b.map((b) => ({ ...b }))
     gs.storms = f.st.map((s) => ({ ...s }))
     for (const [i, wl] of gs.walls.entries()) wl.warned = !!f.ws[i]
