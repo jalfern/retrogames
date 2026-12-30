@@ -16,8 +16,9 @@
 //   - when only ONE enemy is left alive it flees: pumped state resets, the
 //     harpoon pops off, and it heads for the nearest top corner to exit and
 //     re-enter.
-//   - death: touched by a solid enemy, caught in Fygar fire (straight down an
-//     open tunnel only — leaving the row dodges it), or crushed by a rock.
+//   - death: touched by a solid enemy, caught in Fygar fire (the jet runs down
+//     the row and PENETRATES dirt — the original's documented rule; only
+//     leaving the row or a held rock in the row stops it), or crushed by a rock.
 
 import {
     CELL, COLS, ROWS, W, H, HUD_ROW, AIR_TOP, AIR_BOT, DIRT_TOP, DIRT_BOT,
@@ -34,7 +35,7 @@ export const CFG = {
     harpoonLen: 44, harpoonSpeed: 6, harpoonCool: 3,
     pumpStages: 4, deflateTicks: 90, shove: 0.7,
     killR: 9,
-    fireSpeed: 3, fireMax: 96, fireTail: 22,
+    fireSpeed: 3, fireMax: W, fireTail: 22, // the jet reaches down the whole row: it penetrates dirt
     rockWarn: 40, rockAccel: 0.12, rockMaxV: 3.2,
     respawn: 240, cornerExit: 30,
     deathFreeze: 90, roundPause: 120,
@@ -362,14 +363,16 @@ function updateEnemies(gs) {
             return
         }
 
-        // Fygar fire: straight down a fully open tunnel row
+        // Fygar fire: down the row, THROUGH the dirt — the original's jet
+        // penetrates solid dirt (arcade-history: "his flames can penetrate
+        // solid dirt"), so a dirt wall is not cover; only a held rock is.
         if (e.kind === 'fygar' && !e.ghost && !e.flee) {
             if (e.fireT > 0) {
                 e.fireT--
                 e.fireLen = Math.min(CFG.fireMax, e.fireLen + CFG.fireSpeed)
                 const tipc = colOf(e.x + e.fireDir * e.fireLen)
-                if (tipc < 0 || tipc >= COLS || gs.dirt[er][clamp(tipc, 0, COLS - 1)] || isRockCell(gs, er, tipc)) e.fireT = Math.min(e.fireT, 6)
-                if (rowOf(p.y) === er && Math.sign(p.x - e.x) === e.fireDir && Math.abs(p.x - e.x) <= e.fireLen && openCell(gs, er, colOf(p.x))) {
+                if (tipc < 0 || tipc >= COLS || isRockCell(gs, er, clamp(tipc, 0, COLS - 1))) e.fireT = Math.min(e.fireT, 6)
+                if (rowOf(p.y) === er && Math.sign(p.x - e.x) === e.fireDir && Math.abs(p.x - e.x) <= e.fireLen) {
                     killPlayer(gs, 'fire')
                     return
                 }
@@ -378,13 +381,11 @@ function updateEnemies(gs) {
                 e.breathT--
                 const sameRow = rowOf(p.y) === er
                 const dir = Math.sign(p.x - e.x)
-                let clear = sameRow && dir !== 0 && Math.abs(p.x - e.x) < CFG.fireMax
-                if (clear) {
-                    for (let c = ec + dir; dir > 0 ? c < colOf(p.x) : c > colOf(p.x); c += dir) {
-                        if (!openCell(gs, er, c)) { clear = false; break }
-                    }
-                    if (!openCell(gs, er, colOf(p.x))) clear = false
-                }
+                // dirt no longer gates the breath: standing in the row is the
+                // hazard (the original's defence is to leave the row, not to
+                // hide behind a wall). A held rock in the row still blocks the
+                // jet mid-flight, so cover behind a rock works.
+                const clear = sameRow && dir !== 0 && Math.abs(p.x - e.x) < CFG.fireMax
                 if (clear && e.breathT <= 0) {
                     e.fireT = Math.ceil(Math.abs(p.x - e.x) / CFG.fireSpeed) + CFG.fireTail
                     e.fireDir = dir; e.fireLen = 0

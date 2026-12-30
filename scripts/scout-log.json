@@ -514,14 +514,15 @@
   ]
  },
  "DigDug": {
-  "last": "2026-12-24T21:00:00Z",
-  "found": 2,
-  "note": "scout (SCOUT round 2, #10816, slot a — first round for this title): played as a player - desktop 900x760 real keys (attract, round start, dig/harpoon/pump chain, rock columns, ghost window, game over on real keys; zero pageerrors), plus a headless replay of the autopilot proven run through the real sim (plan(0): won, 30 pumpKills, 0 rock events - the win path never touches the bonus layer), screenshots read against the look page. Audited vs the 1982 arcade original from documented sources (Internet Archive arcade_digdug, arcade-history.com, MobyGames): pump chain, ghost mode, rock drops/crush, fygar fire, flee re-entry, 3 lives all present. Found 2, both BIG: bonus veggies never expire and carry a flat single-tier ladder (original: reach them before they disappear; 200-8000 point table, pineapple from round 17) -> built same session #10870 (TTL + ladder + blink + expiry sound, dugcheck bonus-layer block); the dig ends at round 3 (original loops forever, waves of four after 12, pace up after 36) -> staged #10871. Zero small finds: the README deviation list (air-row spawns, no 2P, synth music) already confesses the rest.",
-  "issues": [
-   "#10816",
-   "#10870",
-   "#10871"
-  ]
+   "last": "2026-12-30T12:55:00Z",
+   "found": 4,
+   "note": "scout (SCOUT round 2, #12611, slot a): played as a player - desktop 1280x720 real keys (attract dwell, full run to GAME OVER, zero pageerrors; the score-0 run was a harness-bot artifact, attract-demo events share evLog) plus a phone leg 390x844 with CDP stick drags (first drag took over from WATCH spectate, stick ring/knob drawn, true touch play; zero errors; the bot died 3x with 0 kills - bot skill, not a defect), screenshots read against the look page. Audited vs the 1982 arcade original from documented sources (arcade-history.com, retrocean, fandom wiki): pump stun/deflate, rock crush with n-multiplier, deep-dirt pay, veggie TTL+ladder, endless rounds all present. Found 4: fygar fire truncated at the first dirt cell and ignition required a fully open row, so one dirt wall was total cover (original: 'his flames can penetrate solid dirt' - arcade-history) -> built same session, #12611 (fireMax = full row, ignition drops the open-cell scan, jet tip stops only at held rocks, renderer burns through dirt; dugcheck pins kill-through-dirt + held-rock cover and both pre-existing fire assertions survive); a ghost brushing past is harmless though the arcade eyes-only form could kill on contact (the NES softened it - retrocean) -> staged #12614; letting the last enemy escape costs no points though the original deducts (fandom wiki) -> staged #12615; no wind-up tell before Fygar exhales though later versions flare the spines first (arcade-history) -> staged #12616.",
+   "issues": [
+    "#12611",
+    "#12614",
+    "#12615",
+    "#12616"
+   ]
  },
  "Joust": {
   "last": "2026-12-25T00:40:00Z",

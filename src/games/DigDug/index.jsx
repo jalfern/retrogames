@@ -571,9 +571,13 @@ const DigDugGame = () => {
                 }
                 if (e.fireT > 0) {
                     const dir = e.fireDir || 1
+                    const frow = Math.floor((e.y - FIELD_Y0) / CELL)
                     for (let i = 0; i < e.fireLen; i += 3) {
                         const fx = e.x + dir * (r + i)
-                        if (gs.dirt[Math.floor((e.y - FIELD_Y0) / CELL)] && gs.dirt[Math.floor((e.y - FIELD_Y0) / CELL)][Math.floor(fx / CELL)]) break
+                        const fc = Math.floor(fx / CELL)
+                        // the jet burns THROUGH dirt (sim rule #12611); only a
+                        // held rock in the row stops it, same as the sim tip.
+                        if (gs.rocks.some((k) => k.state === 'held' && k.row === frow && k.col === fc)) break
                         const g = i / Math.max(1, e.fireLen)
                         ctx.fillStyle = g < 0.5 ? '#ffd23f' : '#ff5d2f'
                         ctx.globalAlpha = 1 - g * 0.6
