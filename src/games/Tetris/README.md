@@ -185,4 +185,6 @@ every leg. Four things a player would notice:
   in one press, Escape discards to attract. The wall is the best three names,
   stored in localStorage (`arcade.tetris.top3`, names truncated to six
   letters); the legacy single high score (`arcade.tetris.top`) migrates in as
-  `AAA`. Surviving a power-off is a deviation the cart never had.
+  `AAA`. Surviving a power-off is a deviation the cart never had. The form is
+   canvas-painted in the cart font (#12066 gap 2, `paintEntry` / `ENTRY_GEO`);
+   the DOM layer keeps only the transparent tap targets (#4267's menu law).

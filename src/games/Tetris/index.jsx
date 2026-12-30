@@ -43,6 +43,23 @@ const DEMO_SEED = 20261013
 const DEMO_WARM_LOCKS = 10 // #5998 attract opens on a lived-in well, not bare
 const DEMO_WARM_TICKS = 6000
 
+// #12066 gap 2 — the TOP 3! entry form's geometry, written once: paintEntry
+// draws it and the transparent tap layer (#4267's menu law) hits it. Canvas px
+// on the 256x240 frame. The slot taps are the drawn boxes padded to fat
+// targets (#4267's law) without overlapping their neighbours; the OK tap is
+// fatter still. Keep both layers in step from this one table.
+const ENTRY_GEO = {
+    plate: { x: 68, y: 40, w: 120, h: 126 },
+    headY: 48,
+    scoreY: 64,
+    rowY: [84, 94, 104],
+    slots: [{ x: 83, y: 118, w: 18, h: 18 }, { x: 119, y: 118, w: 18, h: 18 }, { x: 155, y: 118, w: 18, h: 18 }],
+    ok: { x: 108, y: 148, w: 40, h: 16 },
+    hintY: 178,
+    slotTaps: [{ x: 76, y: 111, w: 32, h: 32 }, { x: 112, y: 111, w: 32, h: 32 }, { x: 148, y: 111, w: 32, h: 32 }],
+    okTap: { x: 100, y: 144, w: 56, h: 28 },
+}
+
 // #9489 — the cart's TOP SCORE table: the best three runs, names up to six
 // letters (mergeTop3 truncates). The legacy 'arcade.tetris.top' single high
 // score migrates in as 'AAA' so an old wall still shows; both keys coexist.
@@ -407,12 +424,67 @@ const TetrisGame = () => {
         // is painted in that font now: a veil over the frozen well, the
         // headline in the cart red, the run's ledger, and the blink hint.
         // Draw-only: the restart flow, the 800 ms over-guard and the #9489
-        // name-entry form (DOM tap targets) are untouched.
+        // name-entry handlers (cycleLetter / confirmEntry) are untouched.
+        // #12066 gap 2 — the TOP 3! entry form was the last DOM sans-serif
+        // screen (bg-black/85 + font-mono + Tailwind letter buttons) sitting
+        // over the canvas while attract, play and every menu speak the 3x5
+        // font. It is painted in the cart's language now: one plate (gap 3's
+        // law), headline and score at scale 2, the live merged table, three
+        // letter slots with the cart's blinking cursor box, the OK button in
+        // cart green, the hint on the veil. The DOM layer keeps only the
+        // transparent tap targets (#4267's menu law), so taps and keys share
+        // the same handlers and the data-q hooks stay for the harness.
+        const paintEntry = (en) => {
+            const g = ENTRY_GEO
+            const mid = (str, sc) => Math.round((W - textW(str, sc)) / 2)
+            ctx.fillStyle = '#000'
+            ctx.fillRect(g.plate.x, g.plate.y, g.plate.w, g.plate.h)
+            // The plate's band crosses the side panel (X=176): repaint it at
+            // the veil's dim factor — the same law the ledger plate uses.
+            ctx.save()
+            ctx.globalAlpha = 0.22
+            paintPanel(gs)
+            ctx.restore()
+            text5(ctx, 'TOP 3!', mid('TOP 3!', 2), g.headY, '#f8d800', 2)
+            const score = String(en.score).padStart(6, '0')
+            text5(ctx, score, mid(score, 2), g.scoreY, '#f8f8f8', 2)
+            // The table merges the live initials (the DOM form did the same):
+            // the row being typed highlights, the wall stays dim.
+            const name = en.name.join('')
+            mergeTop3(top3Ref.current, name, en.score).slice(0, 3).forEach((row, i) => {
+                const cur = row.name === name && row.score === en.score
+                const s = `${i + 1}. ${row.name.padEnd(3, '.')} ${String(row.score).padStart(6, '0')}`
+                text5(ctx, s, mid(s, 1), g.rowY[i], cur ? '#f8d800' : '#787878', 1)
+            })
+            const blink = Math.floor(performance.now() / 450) % 2 === 0
+            en.name.forEach((ch, i) => {
+                const b = g.slots[i]
+                const cur = i === en.idx
+                // 1px box borders — fillRect, the cart's line language; the
+                // selected slot's box blinks on the cart's 450 ms cursor phase.
+                ctx.fillStyle = cur ? (blink ? '#f8d800' : '#787878') : '#787878'
+                ctx.fillRect(b.x, b.y, b.w, 1)
+                ctx.fillRect(b.x, b.y + b.h - 1, b.w, 1)
+                ctx.fillRect(b.x, b.y, 1, b.h)
+                ctx.fillRect(b.x + b.w - 1, b.y, 1, b.h)
+                text5(ctx, ch, b.x + (b.w - textW(ch, 2)) / 2, b.y + (b.h - 10) / 2, cur ? '#f8d800' : '#f8f8f8', 2)
+            })
+            ctx.fillStyle = '#00b800'
+            ctx.fillRect(g.ok.x, g.ok.y, g.ok.w, 1)
+            ctx.fillRect(g.ok.x, g.ok.y + g.ok.h - 1, g.ok.w, 1)
+            ctx.fillRect(g.ok.x, g.ok.y, 1, g.ok.h)
+            ctx.fillRect(g.ok.x + g.ok.w - 1, g.ok.y, 1, g.ok.h)
+            text5(ctx, 'OK', g.ok.x + (g.ok.w - textW('OK', 2)) / 2, g.ok.y + (g.ok.h - 10) / 2, '#00b800', 2)
+            const hint = 'TAP LETTERS TO CHANGE - OK SAVES AND RESTARTS'
+            text5(ctx, hint, mid(hint, 1), g.hintY, '#787878', 1)
+        }
+
         const paintOver = () => {
             const f = finalRef.current
             if (!f) return
             ctx.fillStyle = 'rgba(0,0,0,0.78)'
             ctx.fillRect(0, 0, W, H)
+            if (entryRef.current) { paintEntry(entryRef.current); return } // #12066 gap 2
             const mid = (str, sc) => (W - textW(str, sc)) / 2
             const line = (str, y, color, sc = 1) => text5(ctx, str, mid(str, sc), y, color, sc)
             // #12066 gap 3: the ledger sat straight over the busy dimmed well —
@@ -1061,38 +1133,26 @@ const TetrisGame = () => {
                 </div>
             )}
 
-            {/* #12066 gap 5: the over ledger is canvas-painted now (paintOver) —
-                the one screen that was DOM sans-serif speaks the cart font.
-                The #9489 name-entry form below keeps its DOM tap targets. */}
-
-            {/* #9489 TOP SCORE — the cart's three-letter initials table, DOM in
-                the over block only (the attract slice law keeps its own copy
-                budget). Letters type, arrows move/cycle, Enter/R/Space or OK
-                confirm-and-restart in one press; Escape discards to attract. */}
-            {screen === 'over' && finalInfo && entry && (
-                <div className="absolute inset-0 z-[70] bg-black/85 flex flex-col items-center justify-center text-cyan-100 font-mono px-6" style={{ touchAction: 'manipulation' }}>
-                    <h2 className="text-3xl font-black mb-1 text-yellow-300" style={{ textShadow: '3px 3px 0 #000' }}>TOP 3!</h2>
-                    <p className="text-lg mb-2">{String(entry.score).padStart(6, '0')}</p>
-                    <div className="text-xs mb-3 space-y-0.5 text-center">
-                        {mergeTop3(top3, entry.name.join(''), entry.score).map((row, i) => (
-                            <div key={i} className={row.name === entry.name.join('') && row.score === entry.score ? 'text-yellow-300 font-bold' : 'text-cyan-300/70'}>
-                                {i + 1}. {row.name.padEnd(3, '.')} {String(row.score).padStart(6, '0')}
-                            </div>
-                        ))}
-                    </div>
-                    <div className="flex gap-3 mb-3">
-                        {entry.name.map((ch, i) => (
-                            <button key={i} type="button" data-q={`letter-${i}`} aria-label={`Letter ${i + 1}: ${ch}`}
-                                onPointerDown={(e) => { e.stopPropagation(); cycleLetter(i, 1) }}
-                                className={`w-12 h-14 text-3xl font-black border-2 ${i === entry.idx ? 'border-yellow-300 text-yellow-300' : 'border-cyan-300/40'}`}>
-                                {ch}
-                            </button>
-                        ))}
-                    </div>
+            {/* #12066 gap 5: the over ledger is canvas-painted now (paintOver).
+                #12066 gap 2: the #9489 TOP SCORE form joined it — the cart's
+                three-letter initials table is painted in the 3x5 font (see
+                paintEntry / ENTRY_GEO). What is left here is the #4267 menu
+                law: the same fat tap targets, made transparent, so the two
+                layers read as one screen. Letters cycle, OK saves and restarts;
+                keys keep the #9489 handlers (arrows move, Enter/R/Space confirm,
+                Escape discards to attract). */}
+            {screen === 'over' && finalInfo && entry && tapGeom && (
+                <div className="absolute inset-0 z-[70]" style={{ touchAction: 'manipulation' }}>
+                    {entry.name.map((ch, i) => (
+                        <button key={i} type="button" data-q={`letter-${i}`} aria-label={`Letter ${i + 1}: ${ch}`}
+                            onPointerDown={(e) => { e.stopPropagation(); cycleLetter(i, 1) }}
+                            style={tapRect(ENTRY_GEO.slotTaps[i].x, ENTRY_GEO.slotTaps[i].y, ENTRY_GEO.slotTaps[i].w, ENTRY_GEO.slotTaps[i].h)}
+                            className="absolute bg-transparent" />
+                    ))}
                     <button type="button" data-q="name-ok" aria-label="Save name and restart"
                         onPointerDown={(e) => { e.stopPropagation(); confirmEntry() }}
-                        className="px-8 py-2 border-2 border-emerald-300 text-emerald-300 font-bold mb-2">OK</button>
-                    <p className="text-[10px] text-cyan-100/60">TAP LETTERS TO CHANGE - OK SAVES AND RESTARTS</p>
+                        style={tapRect(ENTRY_GEO.okTap.x, ENTRY_GEO.okTap.y, ENTRY_GEO.okTap.w, ENTRY_GEO.okTap.h)}
+                        className="absolute bg-transparent" />
                 </div>
             )}
 
