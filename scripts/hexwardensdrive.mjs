@@ -318,6 +318,81 @@ try {
             !!cur1 && cur1.c === gap.c && cur1.r === gap.r,
             `cursor ${cur0 ? cur0.c + ',' + cur0.r : '-'} -> ${cur1 ? cur1.c + ',' + cur1.r : '-'} want ${gap.c},${gap.r}`)
     } else ok('tap in the pad-bar gap moves the cursor to the hex under it', false, 'no gap hex')
+
+    // #12302 leg — the touch strike is foreseen, not committed blind. A phone
+    // tap has no hover: before this law ONE tap on an in-range enemy committed
+    // the fight unseen and a mis-tap was an irreversible trade in fog. Now the
+    // first touch tap on an in-range enemy only rides the cursor there (the
+    // deal/take plate reads under it); a second tap on the same hex commits.
+    // Seed 7 turn 6 puts an unacted warden beside a live warband unit; every
+    // tap below is a REAL touchscreen tap through the #6608 funnel.
+    await tpage.evaluate(async () => {
+        const H = window.__hexwardensTest
+        H.start(7)
+        await new Promise((r) => setTimeout(r, 900))
+        for (let k = 0; k < 5; k++) { H.endTurn(); await H.simSleep(5) }
+    })
+    let fpair = null
+    for (let k = 0; k < 3 && !fpair; k++) {
+        fpair = await tpage.evaluate(() => {
+            const H = window.__hexwardensTest
+            const rect = document.querySelector('canvas').getBoundingClientRect()
+            const onCanvas = (c, r) => {
+                const v = H.hexXY(c, r)
+                if (!v) return false
+                const el = document.elementFromPoint(rect.left + (v.x * rect.width) / 480, rect.top + (v.y * rect.height) / 344)
+                return !!el && el.tagName === 'CANVAS'
+            }
+            const pu = H.units()
+            const mine = pu.filter((u) => u.side === 0 && u.alive && !u.acted)
+            const foes = pu.filter((u) => u.side === 1 && u.alive)
+            for (const m of mine) for (const f of foes) {
+                if (H.hexDist(m.c, m.r, f.c, f.r) !== 1) continue
+                if (!onCanvas(m.c, m.r) || !onCanvas(f.c, f.r)) continue
+                return { m: { id: m.id, c: m.c, r: m.r }, f: { id: f.id, c: f.c, r: f.r } }
+            }
+            return null
+        })
+        if (!fpair) {
+            await tpage.evaluate(() => window.__hexwardensTest.endTurn())
+            await tpage.evaluate(async () => { await window.__hexwardensTest.simSleep(5) })
+        }
+    }
+    ok('foresee: a seed-7 adjacency sits on the canvas', !!fpair,
+        fpair ? `w#${fpair.m.id} beside f#${fpair.f.id}` : 'none within 3 more turns')
+    if (fpair) {
+        const ptOf = (h) => tpage.evaluate((hh) => {
+            const rect = document.querySelector('canvas').getBoundingClientRect()
+            const v = window.__hexwardensTest.hexXY(hh.c, hh.r)
+            return { x: rect.left + (v.x * rect.width) / 480, y: rect.top + (v.y * rect.height) / 344 }
+        }, h)
+        const mp = await ptOf(fpair.m)
+        await tpage.touchscreen.tap(mp.x, mp.y)
+        await wait(250)
+        ok('foresee: a real tap selects the warden', (await sel(tpage))?.id === fpair.m.id, `sel=${JSON.stringify(await sel(tpage))}`)
+        const hpOf = async () => (await units(tpage)).find((u) => u.id === fpair.f.id)
+        const f0 = await hpOf()
+        const fp = await ptOf(fpair.f)
+        await tpage.touchscreen.tap(fp.x, fp.y)
+        await wait(300)
+        const f1 = await hpOf()
+        const cur1 = await tpage.evaluate(() => window.__hexwardensTest.cursor())
+        ok('foresee: the first tap on an in-range enemy does not strike',
+            !!f1 && f1.hp === f0.hp && f1.alive, `hp ${f0.hp}->${f1 ? f1.hp : 'gone'}`)
+        ok('foresee: the first tap rides the cursor to the enemy (the plate reads)',
+            !!cur1 && cur1.c === fpair.f.c && cur1.r === fpair.f.r,
+            `cursor=${cur1 ? cur1.c + ',' + cur1.r : '-'}`)
+        await tpage.touchscreen.tap(fp.x, fp.y)
+        await wait(500)
+        const f2 = await hpOf()
+        ok('foresee: the second tap on the same hex commits the strike',
+            !f2 || !f2.alive || f2.hp < f0.hp,
+            `hp ${f0.hp}->${f2 ? (f2.alive ? f2.hp : 'fell') : 'gone'}`)
+    } else {
+        ok('foresee: the first tap on an in-range enemy does not strike', false, 'no pair')
+        ok('foresee: the first tap rides the cursor to the enemy (the plate reads)', false, 'no pair')
+        ok('foresee: the second tap on the same hex commits the strike', false, 'no pair')
+    }
     ok('touch page boots clean', terr.length === 0, terr.join(';'))
 
     // #12292 scout leg — the phone-portrait board band. On a 390x844 page the
