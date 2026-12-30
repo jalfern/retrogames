@@ -562,6 +562,7 @@
     "gcstall": "node scripts/gcstall.mjs",
     "gcsaddle": "node scripts/gcsaddle.mjs",
     "grindcheck": "node scripts/grindcheck.mjs",
+    "grinddeathloop": "node scripts/grinddeathloop.mjs",
     "scorecheck": "node scripts/scorecheck.mjs",
     "edgecheck": "node scripts/edgecheck.mjs",
     "railmanualcheck": "node scripts/railmanualcheck.mjs",

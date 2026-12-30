@@ -2064,7 +2064,40 @@ export function step(s, input, dt = 1 / 60) {
         s.bailT -= dt
         if (s.bailT <= 0) {
             s.phase = 'play'
-            const h = groundHeightAt(s.x, s.z)
+            // #12689 — STAND UP BESIDE THE WALL, NOT IN IT: the stand-up spot is
+            // where the crash left you, and when that is a wall body — the field
+            // at or above the line and the wall IS the ground here, the same
+            // question both wall rules ask (#9011) — the grounded law re-bails the
+            // tick you stand: same place, ~1.9 s apart, keys or no keys, forever.
+            // The death loop. Step out instead: walk opposite the crash-time
+            // heading (the face you came in on) first, then the two flanks,
+            // quarter-metre at a time, until the spot is open ground, and turn to
+            // face the way out. The step-out is the rider's feet — nobody rides
+            // over or through the wall (#9011 stands), and the sill's floor route
+            // never enters here (peak field 0.5, under the body line — byte-exact,
+            // as always). Open ground stands exactly as before: the search runs
+            // only when the spot is a wall body, so every other stand-up is
+            // byte-identical.
+            let sx = s.x; let sz = s.z
+            const wallBody = (x, z) => {
+                const wf = wallFieldHeight(x, z)
+                return wf >= WALL_BODY_H && groundHeightAt(x, z) === wf
+            }
+            if (wallBody(sx, sz)) {
+                const fx = Math.cos(s.heading); const fz = Math.sin(s.heading)
+                const dirs = [[-fx, -fz], [-fz, fx], [fz, -fx]]   // the way you came, then the flanks
+                let out = null
+                for (const [dx, dz] of dirs) {
+                    for (let i = 1; i <= 12 && !out; i++) {   // 3 m at a time — the band plus its fades is 3.2 m wide
+                        const nx = sx + dx * 0.25 * i; const nz = sz + dz * 0.25 * i
+                        if (!wallBody(nx, nz)) out = { x: nx, z: nz, heading: Math.atan2(dz, dx) }
+                    }
+                    if (out) break
+                }
+                if (out) { sx = out.x; sz = out.z; s.heading = out.heading }
+            }
+            const h = groundHeightAt(sx, sz)
+            s.x = sx; s.z = sz
             s.y = h; s.speed = 1.6; s.vy = 0; s.grind = null; s.stall = null; s.manual = null
             s.tell = 0   // #3941 slice 149 — standing back up clears the warning: the crash already committed its number; the next one must start silent
             s.balOut = 0   // #3941 slice 218 — standing back up clears the hold too: the crash ate the line, the balance with it
