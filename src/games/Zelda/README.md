@@ -75,7 +75,8 @@ files, each doing one job:
 - Walks a BFS route per macro-phase **on the real grid**: start `'1,1'` →
   sword cave → rupee-earning screens → SHOP (buy bombs) → bomb the crack wall
   → `CAVE_BOMBS` → dungeon `D0` → `D1` (push-block onto the switch) → `D2`
-  (Aquamentus, then the top row) → Triforce.
+  (Aquamentus — the sword duel the win gate demands — then the pedestal) →
+  Triforce.
 - `plan(opts)` returns the winnability-proof driver: `done()` (failure string
   or empty), `dbg()` (phase, path, stuck/wiggle state), `decide(s)` → input.
 - One driver, three consumers: the zeldacheck win proof, WATCH mode (#1637 —
@@ -180,10 +181,12 @@ player-visible gaps; the top one was **built the same session**.
   authored 5-rupee pile). Optional content: `isWall('L')` still walls the
   planner's BFS, so the proven route never enters — zeldacheck §12 proves the
   whole loop headless (hold, drop, pickup, turn, annex, permanence).
-- **Aquamentus is optional.** The Triforce pedestal (F at (4,2)) sits in
-  the boss room and the win check reads the tile only — never
-  `flags.bossDead`. You can walk in, sidestep the dragon, and win without
-  a swing.
+- **Aquamentus is no longer optional.** — **CLOSED (#11245):** the pedestal's
+  win check now requires `flags.bossDead` — the original's law is that the
+  dragon guards the room, the Triforce Piece sits behind the boss, not beside
+  it. The autopilot duels it with the route's tier-3 sword from column 12,
+  the contact-safe band east of its rail (two swings for the 6 hp) —
+  zeldacheck §19 pins the gate, the duel, and the win.
 - ~~SHOP YARD's north exit skips WEST FOREST.~~ — **CLOSED (#11289):**
   `0,2` `up` pointed at `0,0` (LAKE SHORE) while `0,1` `down` pointed at the
   yard — walking north out of the shop yard silently skipped the forest you

@@ -602,8 +602,11 @@ export function step(s, inp) {
     }
 
     // ---- triforce / doors / edges ----------------------------------------
+    // #11245: the dragon guards the room — the pedestal only counts once
+    // Aquamentus is down (flags.bossDead, set in killEnemy). The original's
+    // law: the Triforce Piece sits behind the boss, not beside it.
     const cc = Math.floor((s.px + 8) / TILE); const cr = Math.floor((s.py + 10) / TILE)
-    if (scr.kind === 'dungeon' && at(scr, cc, cr) === 'F' && !s.flags.triforce) {
+    if (scr.kind === 'dungeon' && at(scr, cc, cr) === 'F' && !s.flags.triforce && s.flags.bossDead) {
         s.flags.triforce = true; s.end = 'win'; s.events.push({ e: 'triforce' })
         return drain(s)
     }
