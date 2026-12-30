@@ -305,6 +305,9 @@ const MetroidGame = () => {
                 else if (e.type === 'crack') { audioController.playNoise(0.12, 0.07); shake = Math.max(shake, 2) }
                 else if (e.type === 'bulk') { audioController.playNoise(0.25, 0.11); audioController.playSweep(300, 60, 0.3, 'square', 0.07); shake = Math.max(shake, 3); audioController.duckMusic(0.35, 0.5) }
                 else if (e.type === 'item') { audioController.playSweep(660, 1760, 0.25, 'square', 0.08); say(e.label + ' ACQUIRED') }
+                // #12531: the tank is the run's survivability upgrade — a bigger,
+                // brighter fanfare than a door item, and the toast names the growth.
+                else if (e.type === 'tank') { audioController.playSweep(523, 2093, 0.32, 'square', 0.09); audioController.playTone(1046, 0.22, 'square', 0.05); say('ENERGY TANK — MAX ENERGY UP') }
                 else if (e.type === 'save') { audioController.playTone(880, 0.12, 'sine', 0.06); audioController.playTone(1320, 0.18, 'sine', 0.05); say('BEACON SYNCED') }
                 else if (e.type === 'hit') { audioController.playNoise(0.15, 0.09); audioController.playSweep(240, 70, 0.25, 'sawtooth', 0.07); shake = Math.max(shake, 3); flash = Math.max(flash, 0.5); audioController.duckMusic(0.4, 0.35) } // #9620: a hit ducks the bed under the impact
                 else if (e.type === 'die') {
@@ -724,6 +727,33 @@ const MetroidGame = () => {
                 if (it.id === 'beam') ctx.fillRect(px - 4, py - 1, 8, 2)
                 else if (it.id === 'bomb') { ctx.fillRect(px - 1, py - 6, 2, 4) } else { ctx.fillRect(px - 3, py - 3, 6, 2); ctx.fillRect(px - 3, py + 1, 6, 2) }
             }
+            // energy tank: a green canister with a health cross — the cave's
+            // survivability upgrade (#12531). Stacked axis-aligned runs, the
+            // same hard-edge language as the rest of the plane; green keeps it
+            // a fourth colour apart from the beam/bomb/jump discs.
+            for (const tk of gs.world.tanks) {
+                if (tk.taken) continue
+                const px = Math.round(tk.x * TS + 8 - c.x)
+                const py = Math.round(tk.y * TS + 8 - c.y + Math.sin(gs.tick / 14) * 2)
+                ctx.fillStyle = 'rgba(0,0,0,0.35)'
+                ctx.fillRect(px - 8, py - 8, 16, 16)
+                // capsule: rounded top and bottom via stacked runs
+                ctx.fillStyle = '#25e07c'
+                ctx.fillRect(px - 3, py - 8, 6, 2)
+                ctx.fillRect(px - 5, py - 6, 10, 12)
+                ctx.fillRect(px - 3, py + 6, 6, 2)
+                // cap band + base band
+                ctx.fillStyle = '#0e7a44'
+                ctx.fillRect(px - 3, py - 8, 6, 2)
+                ctx.fillRect(px - 5, py + 4, 10, 2)
+                // lit left edge
+                ctx.fillStyle = '#8affc4'
+                ctx.fillRect(px - 4, py - 5, 2, 8)
+                // health cross
+                ctx.fillStyle = '#eafff3'
+                ctx.fillRect(px - 1, py - 3, 2, 6)
+                ctx.fillRect(px - 3, py - 1, 6, 2)
+            }
             // relic: a pulsing gold shard
             {
                 const r = gs.world.relic
@@ -950,7 +980,7 @@ const MetroidGame = () => {
             const now = performance.now()
             if (now - lastHud < 90) return
             lastHud = now
-            if (hud.energy) hud.energy.textContent = '\u25AE'.repeat(Math.max(0, gs.energy)) + '\u25AD'.repeat(Math.max(0, PLAYER.energy - gs.energy))
+            if (hud.energy) hud.energy.textContent = '\u25AE'.repeat(Math.max(0, gs.energy)) + '\u25AD'.repeat(Math.max(0, gs.maxEnergy - gs.energy))
             if (hud.beam) hud.beam.style.opacity = gs.abil.beam ? '1' : '0.25'
             if (hud.bomb) hud.bomb.style.opacity = gs.abil.bomb ? '1' : '0.25'
             if (hud.sj) hud.sj.style.opacity = gs.abil.sjump ? '1' : '0.25'
@@ -1081,10 +1111,11 @@ const MetroidGame = () => {
                     screen: screenRef.current, tick: gs.tick, t: gs.tick / 60,
                     player: { x: Math.round(gs.p.x), y: Math.round(gs.p.y), dbl: gs.p.dbl, foot: footCell(gs.p) },
                     cam: cam(),
-                    energy: gs.energy, deaths: gs.deaths, dead: gs.dead, score: gs.score,
+                    energy: gs.energy, maxEnergy: gs.maxEnergy, deaths: gs.deaths, dead: gs.dead, score: gs.score,
                     abil: { ...gs.abil },
                     items: gs.world.items.map(i => ({ id: i.id, taken: i.taken })),
                     taken: gs.world.items.filter(i => i.taken).length,
+                    tanks: gs.world.tanks.filter(t => t.taken).length,
                     save: { ...gs.save },
                     cracks: gs.cracks, bulks: gs.bulks,
                     end: gs.end, win: gs.win, hash: stateHash(gs),
@@ -1152,9 +1183,10 @@ const MetroidGame = () => {
                 },
                 state: () => ({
                     tick: gs.tick, score: gs.score, done: !!gs.end,
-                    seed: contractSeed, energy: gs.energy, deaths: gs.deaths,
+                    seed: contractSeed, energy: gs.energy, maxEnergy: gs.maxEnergy, deaths: gs.deaths,
                     x: Math.round(gs.p.x), y: Math.round(gs.p.y), vy: Math.round(gs.p.vy * 100),
                     taken: gs.world.items.filter(i => i.taken).length,
+                    tanks: gs.world.tanks.filter(t => t.taken).length,
                     hash: stateHash(gs),
                 }),
                 canvas: () => canvas,
