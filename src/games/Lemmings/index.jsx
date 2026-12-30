@@ -1812,8 +1812,12 @@ const LemGame = () => {
         return () => { mq.removeEventListener('change', on); window.removeEventListener('orientationchange', on) }
     }, [])
     const baseDock = shortVp ? LAYOUT.dockShort : { panelTop: 80, hudTop: 146, reserve: LAYOUT.panelReserve }
+    // #12512: the wrapped panel's second row pushes the HUD row down (hudTop)
+    // and the stage down (reserve). #12516: the portrait HUD row is itself two
+    // rows tall, so the stage yields that too — hudTop stays put (the row
+    // grows downward from the same y), reserve grows by LAYOUT.hudNarrowExtra.
     const dock = narrowVp
-        ? { ...baseDock, hudTop: baseDock.hudTop + LAYOUT.panelWrapExtra, reserve: baseDock.reserve + LAYOUT.panelWrapExtra }
+        ? { ...baseDock, hudTop: baseDock.hudTop + LAYOUT.panelWrapExtra, reserve: baseDock.reserve + LAYOUT.panelWrapExtra + LAYOUT.hudNarrowExtra }
         : baseDock
 
     // #3947 — dock the WATCH pill just above the pad. The static `bottom: 12rem` literal stays
@@ -1868,17 +1872,29 @@ const LemGame = () => {
             )}
 
             <div className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
-                <div className="absolute left-3 right-3 flex items-center gap-2 sm:gap-3 text-amber-50 font-mono text-xs flex-nowrap overflow-hidden"
+                {/* #12516 (scout round 3 gap, #12503): one row crowded at 390px —
+                    the level name (the row's only min-w-0 item) truncated to
+                    `1. …` under max-w-[38vw] while the score jammed against the
+                    counts. Below 480px the row splits into two: level + clock
+                    bar above, counts + score below. The two wrappers are
+                    display:contents off-narrow, so desktop/landscape keep the
+                    exact single row; on narrow they are w-full flex rows and
+                    the dock's reserve yields the second row (#12512's shape). */}
+                <div className={`absolute left-3 right-3 flex items-center text-amber-50 font-mono text-xs overflow-hidden ${narrowVp ? 'flex-col gap-y-0.5' : 'flex-nowrap gap-2 sm:gap-3'}`}
                     style={{ top: `calc(${dock.hudTop}px + env(safe-area-inset-top))` }}>
-                    <span id="lem-lvl" ref={setHud('lvl')} className="font-bold tracking-widest text-sm whitespace-nowrap overflow-hidden text-ellipsis min-w-0 max-w-[38vw]" />
-                    <div className="w-16 sm:w-28 h-2.5 bg-black/50 rounded overflow-hidden border border-black/50 shrink-0">
-                        <div ref={setHud('time')} className="h-full" style={{ background: 'linear-gradient(90deg,#ffd83d,#e23b3b)', width: '100%' }} />
+                    <div className={narrowVp ? 'flex w-full items-center gap-2' : 'contents'}>
+                        <span id="lem-lvl" ref={setHud('lvl')} className={`font-bold tracking-widest text-sm whitespace-nowrap overflow-hidden text-ellipsis min-w-0 ${narrowVp ? 'flex-1' : 'max-w-[38vw]'}`} />
+                        <div className="w-16 sm:w-28 h-2.5 bg-black/50 rounded overflow-hidden border border-black/50 shrink-0">
+                            <div ref={setHud('time')} className="h-full" style={{ background: 'linear-gradient(90deg,#ffd83d,#e23b3b)', width: '100%' }} />
+                        </div>
                     </div>
-                    <span className="whitespace-nowrap shrink-0">OUT <span ref={setHud('out')} className="font-bold text-green-300" /></span>
-                    <span className="opacity-80 whitespace-nowrap shrink-0" ref={setHud('left')} />
-                    <span className="ml-auto text-xl font-bold" style={{ textShadow: '0 2px 5px #000' }}>
-                        <span ref={setHud('score')}>00000</span>
-                    </span>
+                    <div className={narrowVp ? 'flex w-full items-center gap-2' : 'contents'}>
+                        <span className="whitespace-nowrap shrink-0">OUT <span ref={setHud('out')} className="font-bold text-green-300" /></span>
+                        <span className="opacity-80 whitespace-nowrap shrink-0" ref={setHud('left')} />
+                        <span className="ml-auto text-xl font-bold" style={{ textShadow: '0 2px 5px #000' }}>
+                            <span ref={setHud('score')}>00000</span>
+                        </span>
+                    </div>
                 </div>
             </div>
 

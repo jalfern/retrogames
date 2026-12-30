@@ -204,16 +204,25 @@ mutation.
   original's water is static; draining ponds are a Lemmings 2 mechanic.
   What the original DID have, ponds everywhere, shipped in #3859; flowing
   water is out of scope by fidelity, not an open gap.
-- **GAP (scout round 3, #12503)**: the portrait HUD row crowds at 390px —
-  the level name truncates to `1. …` under its `max-w-[38vw]`, and the score
-  sits jammed against `LOST 0` on the right. Readable, but the three numbers
-  a player tracks (level, clock, saved) should never fight for the same row.
 - **GAP (scout round 3, #12503)**: the SURVIVOR LEDGER dates are stamped in
   UTC (`toISOString` slice), so west of Greenwich the ledger shows TOMORROW's
   date for a run played today. Cosmetic, but a ledger is a player's record —
   it should read in the player's day.
 
 ## Closed
+
+- #12516 (scout round 3, #12503) — **PORTRAIT PHONE: the HUD row fought
+  itself**. One flex row carried the level name, the clock bar, the
+  OUT/IN PLAY/LOST counts and the score; at 390px the name — the row's only
+  `min-w-0` item — truncated to `1. …` under its `max-w-[38vw]` while the
+  score jammed against the counts. Below 480px the row splits into two
+  (level + clock above, counts + score below) and the dock's reserve yields
+  the second row (`LAYOUT.hudNarrowExtra` 22, measured). Off-narrow the two
+  row wrappers are `display:contents`, so desktop and landscape keep the
+  exact single row. Pinned by lemplay: the portrait leg (name whole, counts
+  + score on their own row below it, score clear of the counts, the taller
+  row still clearing the stage) and a new desktop leg (wrappers stay
+  `contents`, one row, nothing truncated).
 
 - #12512 (scout round 3 gap 0) — **PORTRAIT PHONE: the skill panel ran off
   the screen**. The panel's 466px of controls — NUKE + six skill chips + the

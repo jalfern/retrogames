@@ -994,14 +994,74 @@ console.log('\n\x1b[1mNUKE ALL (#4001): the red face arms the swarm with real ke
             maxRight: Math.max(...kids.map(r => r.right)),
             panelBottom: pr.bottom,
             hudTop: hud ? hud.parentElement.getBoundingClientRect().top : null,
+            // #12516: the portrait HUD row is TWO rows (name + clock above,
+            // counts + score below). Pin what the split bought: the name whole,
+            // the counts/score off the name's row, the score clear of the
+            // counts, and the taller row still clearing the stage.
+            hud2: hud ? (() => {
+                const w1 = hud.parentElement
+                const w2 = w1.nextElementSibling
+                const row = w1.parentElement
+                const stage = document.querySelector('.fixed.inset-0 > div.inset-0.flex')
+                const rr = row.getBoundingClientRect()
+                const wr1 = w1.getBoundingClientRect()
+                const score = w2.lastElementChild.getBoundingClientRect()
+                const left = w2.children[1].getBoundingClientRect()
+                return {
+                    trunc: hud.scrollWidth > hud.clientWidth,
+                    row1Bottom: wr1.bottom,
+                    scoreTop: score.top, scoreLeft: score.left, leftRight: left.right,
+                    rowBottom: rr.bottom, rowScrollW: row.scrollWidth, rowClientW: row.clientWidth,
+                    stageTop: stage ? stage.getBoundingClientRect().top : null,
+                }
+            })() : null,
             vw: innerWidth,
         }
     })
     r.check('#12512: portrait 390x844 — the skill panel wraps to two rows', !!fit && fit.wrap === 'wrap', fit && fit.wrap)
     r.check('#12512: portrait — every control inside the viewport, no hidden scroll', !!fit && fit.maxRight <= fit.vw && fit.scrollW <= fit.clientW, fit && `maxRight=${fit.maxRight} vw=${fit.vw} scrollW=${fit.scrollW}/${fit.clientW}`)
     r.check('#12512: portrait — the wrapped panel clears the HUD row', !!fit && fit.hudTop !== null && fit.panelBottom < fit.hudTop, fit && `panelBottom=${fit.panelBottom} hudTop=${fit.hudTop}`)
+    r.check('#12516: portrait — the level name shows in full, never `1. …`', !!fit && fit.hud2 && !fit.hud2.trunc, fit && fit.hud2 && `trunc=${fit.hud2.trunc}`)
+    r.check('#12516: portrait — counts + score sit on their own row below the name', !!fit && fit.hud2 && fit.hud2.scoreTop >= fit.hud2.row1Bottom - 1, fit && fit.hud2 && `scoreTop=${fit.hud2.scoreTop} row1Bottom=${fit.hud2.row1Bottom}`)
+    r.check('#12516: portrait — score clears the counts and the row never scrolls sideways', !!fit && fit.hud2 && fit.hud2.scoreLeft > fit.hud2.leftRight && fit.hud2.rowScrollW <= fit.hud2.rowClientW, fit && fit.hud2 && `scoreLeft=${fit.hud2.scoreLeft} leftRight=${fit.hud2.leftRight} scrollW=${fit.hud2.rowScrollW}/${fit.hud2.rowClientW}`)
+    r.check('#12516: portrait — the two-row HUD never covers the stage', !!fit && fit.hud2 && fit.hud2.stageTop !== null && fit.hud2.rowBottom <= fit.hud2.stageTop, fit && fit.hud2 && `rowBottom=${fit.hud2.rowBottom} stageTop=${fit.hud2.stageTop}`)
     r.check('#12512: zero page errors on the portrait leg', perr.length === 0, perr.slice(0, 3).join(' | '))
     await ppage.close()
+}
+
+// ---- #12516: desktop keeps the ONE-row HUD ---------------------------------
+//
+// The portrait split is conditional on width <= 480px. Off-narrow the two row
+// wrappers must stay display:contents, so the five HUD items share the single
+// row exactly as they did before the split (gap-2 sm:gap-3, score ml-auto).
+{
+    const dpage = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 })
+    const derr = []
+    dpage.on('pageerror', e => derr.push(e.message))
+    await dpage.goto(URL, { waitUntil: 'load' })
+    await dpage.waitForFunction(() => !!window.__lemTest, null, { timeout: 20000 })
+    await dpage.waitForTimeout(800)
+    await dpage.keyboard.press('Space')
+    await dpage.waitForTimeout(600)
+    const d = await dpage.evaluate(() => {
+        const lvl = document.getElementById('lem-lvl')
+        if (!lvl) return null
+        const w1 = lvl.parentElement
+        const w2 = w1.nextElementSibling
+        const row = w1.parentElement
+        const lr = lvl.getBoundingClientRect()
+        const sr = w2.lastElementChild.getBoundingClientRect()
+        return {
+            w1: getComputedStyle(w1).display, w2: getComputedStyle(w2).display,
+            sameRow: Math.abs(lr.top - sr.top) < 12,
+            trunc: lvl.scrollWidth > lvl.clientWidth,
+            scrollW: row.scrollWidth, clientW: row.clientWidth,
+        }
+    })
+    r.check('#12516: desktop — the HUD row wrappers stay display:contents (one row)', !!d && d.w1 === 'contents' && d.w2 === 'contents', d && `${d.w1}/${d.w2}`)
+    r.check('#12516: desktop — name and score share the row, nothing truncated or scrolled', !!d && d.sameRow && !d.trunc && d.scrollW <= d.clientW, d && JSON.stringify(d))
+    r.check('#12516: zero page errors on the desktop leg', derr.length === 0, derr.slice(0, 3).join(' | '))
+    await dpage.close()
 }
 
 r.exit(browser)
