@@ -18472,3 +18472,45 @@ is hash-identical twice (#381), a rejected pack reports `restored:false`,
 leaves the sim untouched and does not land the sidecar; zero page errors.
 Prove-red: `const ok = true` in spec.restore reddens three rows (the
 teleport, the restored flag, the sidecar gate).
+
+## THE WORD NEEDS THE BOARD OVER SOMETHING — #12654 (lane c, the honesty axis)
+
+**What was broken:** the flat-ground ollie shouted. A pumped ollie on the
+plaza's flat concrete (measured in play, scout round 23: launch 0.14, land 0,
+rise 1.41) cashed BIG AIR and stacked seven `BIG AIR!` shouts on the viaduct's
+south band — "amplitude over flat ground is not air over anything". Jon's C
+answer on #12656 settled the shape: **the PAY is the terrain's, the WORD is
+the board's** — do not gate the points; the settled momentum economy (#3941
+slice 1) keeps every pinned byte.
+
+**The fix — one law (`airWordHolds` in sim.js), two surfaces:** a tier landing
+shouts only where the board was over something other than the same flat
+ground. Three contexts hold the word: the proved gap crossed as today
+(#10960's `gapThis`), a wall plant (the amplitude PERFORMED, bought with the
+climb — #10960's own performed-context precedent; the v7/v8/v9 attract voice,
+measured landing 1.6 m ABOVE the launch stamp, so the level test reads `|Δ|`
+in either direction), or the ground under the board changing level by at
+least `AIR_WORD_DROP` (0.25 — the plaza's micro-relief rides ≤0.18–0.25, the
+lie measured 0.14, every real feature ≥0.99). Flat-to-flat: the pay stands
+(`addTrick`, `lastAir`, the `bigair`/`megair` events, the chain, the meter —
+byte-identical), the shout dies. The sim gates the toast and rings one new
+wire, `airword`, on held landings; the cabinet gates the corner stack's
+Big Air/Mega Air entries on the same frame's batch. Recap tape, audio,
+witnesses, hashState, RUN_V: untouched (events are not hashed; `foldRecap`
+ignores unknown wires). The banked-chain ledger line still names the paid
+trick — it recites the pay, it is not the shout.
+
+**Proof:** `scorecheck` owns the law (7 new rows, prove-red BOTH ways —
+always-true reddens the lie row, always-false reddens the four context rows:
+flat pays-and-silent, drop, rise-onto, plant, gap, plus the wiring read off
+the sources). `grindcheck` ALL GREEN byte-identical (1674 rows — the pins
+read the tape/wires, which do not move; the pump pin's `trick:Big Air:` +
+`bigair` + `lastAir` all hold on the flat ollie). Browser: the flat corridor
+ollie pays on the page (`lastAir` Big Air 172, score 364) and shouts NOTHING
+across the whole air+landing window, while the x=12 gap-lane ollie (Δ=0 —
+only the gap branch can carry it) keeps its word; `grindmegashout` 3/3 (the
+v9 MEGA AIR! solo shout, plant + |Δ| 1.59, unchanged). Note: `grindbigshout`
+asserts BIG AIR! on the v10 loop, which has been tier-less in the sim since
+#9575 — that leg was already stale before this change (manual-only, not
+CI-wired); noted, not touched.
+
