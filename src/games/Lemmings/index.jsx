@@ -1780,6 +1780,24 @@ const LemGame = () => {
 
     const play = screen === 'play'
 
+    // Scout #12503: the tall dock (panel 80 / HUD 146 / reserve 178) is sized
+    // for portrait and desktop. On a LANDSCAPE phone (~<=500px tall) it ate 46%
+    // of the screen and the fit's integer backing scale then halved the board
+    // to 192x108 CSS while both sides stood empty. Short viewports get the
+    // compact dock (LAYOUT.dockShort): panel 64 / HUD 112 / reserve 144, so
+    // the stage keeps >= 216px and the board holds full scale, 384x216 CSS.
+    // The landscape pad is a bottom bar with its actzone on the RIGHT edge —
+    // the centered board clears it horizontally, so nothing fights the dock.
+    const [shortVp, setShortVp] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-height: 500px)').matches)
+    useEffect(() => {
+        const mq = window.matchMedia('(max-height: 500px)')
+        const on = () => setShortVp(mq.matches)
+        mq.addEventListener('change', on)
+        window.addEventListener('orientationchange', on)
+        return () => { mq.removeEventListener('change', on); window.removeEventListener('orientationchange', on) }
+    }, [])
+    const dock = shortVp ? LAYOUT.dockShort : { panelTop: 80, hudTop: 146, reserve: LAYOUT.panelReserve }
+
     // #3947 — dock the WATCH pill just above the pad. The static `bottom: 12rem` literal stays
     // in the source as the law-pinned fallback (watchphonecheck) and as the pre-measure resting
     // position; the pad's real top edge is measured (ResizeObserver + viewport resize keep it
@@ -1819,7 +1837,7 @@ const LemGame = () => {
                 zone (SSX #894 law), so the stage reserves its height up top and
                 the bar never fights the pad for the same pixels. */}
             <div ref={stageRef} className="absolute inset-0 flex items-center justify-center"
-                style={{ top: play ? `calc(${LAYOUT.panelReserve}px + env(safe-area-inset-top))` : 0 }} />
+                style={{ top: play ? `calc(${dock.reserve}px + env(safe-area-inset-top))` : 0 }} />
 
             {/* #1637 WATCH — Y seats sim.js's solver; any input takes over.
                 #3947: the pill docks just ABOVE the pad (measured lift, see the
@@ -1833,7 +1851,7 @@ const LemGame = () => {
 
             <div className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
                 <div className="absolute left-3 right-3 flex items-center gap-2 sm:gap-3 text-amber-50 font-mono text-xs flex-nowrap overflow-hidden"
-                    style={{ top: 'calc(146px + env(safe-area-inset-top))' }}>
+                    style={{ top: `calc(${dock.hudTop}px + env(safe-area-inset-top))` }}>
                     <span id="lem-lvl" ref={setHud('lvl')} className="font-bold tracking-widest text-sm whitespace-nowrap overflow-hidden text-ellipsis min-w-0 max-w-[38vw]" />
                     <div className="w-16 sm:w-28 h-2.5 bg-black/50 rounded overflow-hidden border border-black/50 shrink-0">
                         <div ref={setHud('time')} className="h-full" style={{ background: 'linear-gradient(90deg,#ffd83d,#e23b3b)', width: '100%' }} />
@@ -1949,7 +1967,7 @@ const LemGame = () => {
                 <div
                     data-lem-panel
                     className="absolute left-0 right-0 z-50 flex items-start justify-start sm:justify-center flex-nowrap gap-0.5 px-1.5 py-1 overflow-x-auto pointer-events-auto font-mono bg-black/85 backdrop-blur-[2px] border-b border-amber-200/25 shadow-[0_2px_12px_rgba(0,0,0,0.6)]"
-                    style={{ top: 'calc(80px + env(safe-area-inset-top))' }}
+                    style={{ top: `calc(${dock.panelTop}px + env(safe-area-inset-top))` }}
                 >
                     {/* #4001 NUKE ALL — the original's red face, set apart at the
                         panel's leading edge: press it and every living lemming is a

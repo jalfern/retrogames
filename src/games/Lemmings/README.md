@@ -204,8 +204,35 @@ mutation.
   original's water is static; draining ponds are a Lemmings 2 mechanic.
   What the original DID have, ponds everywhere, shipped in #3859; flowing
   water is out of scope by fidelity, not an open gap.
+- **GAP (scout round 3, #12503)**: on a phone in PORTRAIT the skill panel is
+  wider than the screen — NUKE … BUILDER fit, then the SPEED DIAL, PAUSE and
+  FF run off the right edge behind an `overflow-x-auto` scroll. Playable
+  (the bar scrolls, taps land) but the two buttons a lost run needs most
+  (PAUSE, FF) are invisible until you discover the swipe. A width-aware
+  panel (wrap to two rows, or shrink the chips below ~430px) would put all
+  eleven controls on screen at once.
+- **GAP (scout round 3, #12503)**: the portrait HUD row crowds at 390px —
+  the level name truncates to `1. …` under its `max-w-[38vw]`, and the score
+  sits jammed against `LOST 0` on the right. Readable, but the three numbers
+  a player tracks (level, clock, saved) should never fight for the same row.
+- **GAP (scout round 3, #12503)**: the SURVIVOR LEDGER dates are stamped in
+  UTC (`toISOString` slice), so west of Greenwich the ledger shows TOMORROW's
+  date for a run played today. Cosmetic, but a ledger is a player's record —
+  it should read in the player's day.
 
 ## Closed
+
+- #12503 (scout round 3) — **LANDSCAPE PHONE: the board was a postage
+  stamp**. Measured on an 844×390 screen: the tall dock (panel 80 / HUD 146 /
+  stage reserve 178) ate 46% of the height, the fit's integer backing scale
+  then dropped the board to 192×108 CSS — a quarter of the portrait board —
+  with both sides standing empty black. The orientation a phone player holds
+  for a game like this got the smallest board in the game. `LAYOUT.dockShort`
+  (panel 64 / HUD 112 / reserve 144) now serves viewports ≤500px tall: the
+  stage keeps ≥216px, the board holds FULL scale 384×216 CSS (4× the pixels),
+  and the landscape pad's actzone — right edge, x 646+ — clears the centered
+  board horizontally, so nothing fights the dock. Portrait and desktop docks
+  are untouched; `lemcheck`'s `panelReserve` gates still hold.
 
 - #9424 (scout round 2) — **NEXT LEDGE: a cleared ledge advances — the 1991
   rule**. The win card promised a series ("LEVEL CLEARED", the numbered HUD,
