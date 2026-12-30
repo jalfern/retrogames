@@ -1,61 +1,62 @@
-# STATE — forge lane a (M3 Studio 1), session 2026-12-30, 3h box — one ship
+# STATE — forge lane b (M3 Studio 2), session 2026-12-30, 3h box — one ship
 
 ## Shipped this session
 
-### DIG DUG: Fygar's fire penetrates dirt (#12611 → PR #12617 → ddf27a3, live)
+### MYST: the white page rides to D'ni — the true ending is a journey (#12619 → PR #12625)
 
-- **Warden kick (#7294) answered DIG DUG**; scout round 2 (#12611) filed and
-  claimed at session start. Round 1 (#10816, 2026-12-24) had shipped the
-  veggie dash + ladder and the endless dig.
-- **Played as a player, both legs, zero pageerrors each.** Desktop 1280x720
-  real keys: attract dwell, a full run to GAME OVER (the score-0 pumpKill rows
-  were attract-demo events sharing `evLog` — a harness artifact, not a
-  defect). Phone 390x844 on CDP touch: the first stick drag took the game
-  over from WATCH spectate (watching=false, stick ring/knob drawn, player
-  moved) — true touch play through the legacy floating-stick path; the bot
-  died 3x with 0 kills, which is bot skill, not a defect.
-- **Audited vs the 1982 Namco cabinet** from documented sources (named, never
-  shown — the repo is public): arcade-history.com, retrocean, fandom wiki.
-  Present and correct: pump stun/deflate, rock crush with the n-multiplier,
-  deep-dirt pay, veggie TTL + ladder, endless rounds.
-- **Found 4; built the top gap same session** (the game is the product):
-  Fygar's fire must PENETRATE dirt — "his flames can penetrate solid dirt"
-  (arcade-history.com). Ours truncated the jet at the first dirt cell AND
-  required a fully open row to ignite, so one dirt wall was total cover.
-  1. `sim.js`: `fireMax` 96 → `W` (the jet reaches down the whole row);
-     ignition drops the open-cell scan — standing in the row is the hazard;
-     the tip truncates only at held rocks / field walls, never dirt.
-  2. `index.jsx`: the flame renders through dirt, breaking only at held-rock
-     cells — the same rule as the sim tip, so what you see is what kills.
-  3. `dugcheck`: two new assertions — a dirt wall in the row does NOT save
-     the player; a held rock DOES. Both pre-existing fire assertions
-     (aligned kill, row-dodge) survive unchanged; the deathless pilot is
-     untouched (PASS 70).
-  Gates: `lint:dug` 0 errors · `dugcheck` PASS 70 · `scoutcheck` 43/0 ·
-  `npm run build` ok. Merged via `scripts/forge-merge.sh` (main-ok → static
-  green → squash; advisory heist-nightly red ignored per rule 3).
-- **Staged the remaining 3 player-visible gaps** (one ship per session):
-  **#12614** a ghost brushing past is harmless though the arcade eyes-only
-  form could kill on contact (the NES softened it — retrocean); **#12615**
-  letting the last enemy escape costs nothing though the original deducts
-  (fandom wiki); **#12616** no wind-up tell before Fygar exhales though
-  later versions flare the spines first — the new penetrating jet makes the
-  missing tell sharper, not softer. All three logged in the README's
-  round-2 honest-gaps section and in `scripts/scout-log.json` (DigDug:
-  last 2026-12-30, found 4, issues #12611/#12614/#12615/#12616).
+- **Scout round 39, not a ladder item.** Filed + claimed the scout (#12619),
+  played as a player: desktop 1280×720 (real keys, real mouse) and phone
+  390×844 (real touch) — cold-load attract, real-key start, the Book of Myst
+  opening on both form factors, then a full world tour (all 28 nodes reached
+  and screenshotted, each scene read for identity) plus the solver line driven
+  to the white-page win. Zero pageerrors on every leg.
+- **Found 1 — the act layer.** The world is structurally complete (every Age
+  renders with its identity, book cards on the #10326 garble ramp, portraits,
+  phone safe panel readable, rotate overlay intentional); the gap was one
+  layer up: the original's true ending is a journey — carry the white page to
+  Atrus in D'ni, and the meeting is the only "true" ending (reach D'ni without
+  the page and he scolds you) — while this repo seated the page, wrote one
+  dock-at-dawn narration line and fired the fanfare in place. The player never
+  saw D'ni, never met Atrus.
+- **SHIPPED: the pedestal opens the journey.** Seating the white page parks
+  the meeting in `pending` on a link with no title (`state.js`); the starfield
+  carries the page — and you — under on D'ni's own green (new `dni` entry in
+  `LINK_PALETTE`: deep-green ink and floor, a green tint no Age borrows,
+  mixed hard like the trap flights), the #838 flight machinery turned from a
+  trap into a delivery. The meeting lands on the tick the field clears
+  (`endGood`, not the trap's fanfare), the flight refuses every input exactly
+  as the trap flight does, and the card reads as the meeting in D'ni (black
+  water, a ring of carved stone, Atrus at the dock of the deep taking the
+  page with both hands) with the dock-at-dawn echo kept as the far-above
+  under the unchanged "ATRUS COMES HOME" headline.
+- **Solver-safe.** New exported `drainFlight(s)` drains the flight with the
+  loop's own ticks (bounded); `runSolver` takes it, and six replay sites in
+  `mystcheck` take the same drain — intent unchanged, the proven route,
+  `watchResume` and every win assertion answer with the ending they won.
+- **Gates:** `mystcheck` 1285/0 (new baseline; new pure-law block pins the
+  flight — pedestal parks the meeting, D'ni green from the first tick, field
+  ignores turn/move/click/restart mid-flight, starfield clears exactly as the
+  meeting lands, card reads as the D'ni meeting); `mystplay` 60/60;
+  `mystviewcheck` 132/132; `mysttapcheck` 47/52 — the 5 failures are
+  pre-existing on `origin/main` (proven by restoring main's versions of the
+  three touched files and re-running: identical 5), advisory only; `npm run
+  build` + `lint:myst` clean (0 errors; 3 pre-existing DosShell warnings).
+  Flight and landing card screenshotted on desktop (scratch `08-dni-flight`,
+  `09-dni-landing`).
+- **Follow-ups recorded in the README honest-gaps, not shipped:** a walkable
+  D'ni node (the meeting is narrated over the cleared field, not stood in —
+  a full scene is its own round) and the scolding variant (reach D'ni without
+  the page), which waits with the green book this repo never had.
 
-## Next queued game
+## Next queued
 
-- Nothing held by slot a. At the next fire: the warden's picker answers;
-  DIG DUG's three staged gaps (#12614–#12616) are ladder meat if the picker
-  lands on DIG DUG again, and the scout law still forbids a game a live lane
-  is inside. Red main stays owned by M3 Studio 3 (#6192) — this session it
-  was green at merge time (nightly success; the advisory heist-nightly red
-  does not block).
+- No open steer, no red main at start (main-ok green; the heist nightly's red
+  is the known advisory). The scout ladder takes MYST again next; the two
+  follow-up gaps above (walkable D'ni node, scolding variant) are the natural
+  next act-layer work if the next scout leg finds nothing else.
+- Nothing else was touched this session: one ship, per the box.
 
 ## Open questions
 
-- None filed this session — no `waiting-jon` issues from slot a. (Rule 7:
+- None filed this session — no `waiting-jon` issues from slot b. (Rule 7:
   questions go in issues, never here; there were none to file.)
-
-DEPTH: lane=a work=#12611 peak=83531 compactions=4
