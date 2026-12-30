@@ -401,6 +401,12 @@ export default function RogueGame() {
   const containerRef = useRef(null)
   const [isMobile, setIsMobile] = useState(false)
   const [mapScale, setMapScale] = useState(1)
+  // #12596 scout: the phone map was 80 columns squeezed into ~4.9px each —
+  // unreadable. The grid now keeps a legible character cell and the view
+  // carries a hero-centred camera over the overflow (view layer only; the
+  // sim, its grid contract and every hash are untouched). `stage` is the
+  // map box as laid out, measured after each scale change.
+  const [stage, setStage] = useState({ w: 0, h: 0 })
   // ART.md rule 6 / shell law: attract first. The sim is already seated
   // (turn 0, ?seed / ?dlvl pins honored at create) and a turn-based dungeon
   // cannot move itself — the attract screen only masks it until the first
@@ -456,7 +462,16 @@ export default function RogueGame() {
   }, [state])
 
   useEffect(() => {
+    // #12596: the map box as laid out — the camera pans over whatever the
+    // grid exceeds. Measured post-paint (double rAF) so the rect is the
+    // committed layout, never the pre-update one.
+    const measure = () => {
+      const r = mapRef.current?.getBoundingClientRect()
+      if (r) setStage((p) => (Math.abs(p.w - r.width) < 2 && Math.abs(p.h - r.height) < 2 ? p : { w: r.width, h: r.height }))
+    }
+    const later = () => requestAnimationFrame(() => requestAnimationFrame(measure))
     const check = () => {
+      later()
       const mobile = window.innerWidth < 768
       setIsMobile(mobile)
       // Scale the map to the viewport: the grid is 80 chars × 9.6px = 768px wide
@@ -464,7 +479,9 @@ export default function RogueGame() {
       // fills the area between the message line and the status bar, capped so the
       // grid never balloons past a readable terminal.
       if (mobile) {
-        setMapScale(Math.min(1, window.innerWidth / 768))
+        // Legibility floor: 80 columns at <0.85 scale is a smudge, not a
+        // dungeon (#12596). Over-wide grids pan with the camera instead.
+        setMapScale(Math.min(1, Math.max(0.85, window.innerWidth / 768)))
         return
       }
       // #5272: the rails are fixed overlays — the stage is the window minus
@@ -481,6 +498,16 @@ export default function RogueGame() {
     window.addEventListener('resize', check)
     return () => window.removeEventListener('resize', check)
   }, [])
+
+  // #12596: the map mounts when attract unmasks and re-flows when the scale
+  // or form factor changes — remeasure the box after each (post-paint).
+  useEffect(() => {
+    const measure = () => {
+      const r = mapRef.current?.getBoundingClientRect()
+      if (r) setStage((p) => (Math.abs(p.w - r.width) < 2 && Math.abs(p.h - r.height) < 2 ? p : { w: r.width, h: r.height }))
+    }
+    requestAnimationFrame(() => requestAnimationFrame(measure))
+  }, [attract, mapScale, isMobile])
 
   useEffect(() => {
     containerRef.current?.focus()
@@ -1023,29 +1050,32 @@ export default function RogueGame() {
     return (
       <div ref={containerRef} style={base} tabIndex={0} className="rogue-crt"
            onPointerDown={closeMenu}>
-        <div style={{ padding: '16px', overflowY: 'auto', flex: 1, display: 'flex', gap: '40px', flexWrap: 'wrap' }}>
-          <div>
+        {/* #12596: the arcade boards are opaque fixed overlays (--rail-w); the
+            main view insets for them, the help page did not — key labels hid
+            under the left board and descriptions under the right one. */}
+        <div style={{ padding: '16px calc(16px + var(--rail-w, 0px))', overflowY: 'auto', flex: 1, display: 'flex', gap: '40px', flexWrap: 'wrap' }}>
+          <div style={{ minWidth: 0, maxWidth: '100%', flex: '1 1 420px' }}>
             <div style={{ color: '#ffff55', fontSize: '16px', marginBottom: '12px' }}>Commands</div>
             {keys.map(([k, d], i) => (
-              <div key={i} style={{ display: 'flex', gap: '12px', marginBottom: '3px' }}>
+              <div key={i} style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', marginBottom: '3px' }}>
                 <span style={{ color: '#ffcc44', minWidth: '100px', fontSize: '13px' }}>{k}</span>
-                <span style={{ color: '#bbb', fontSize: '13px' }}>{d}</span>
+                <span style={{ color: '#bbb', fontSize: '13px', flex: '1 1 240px', minWidth: 0, overflowWrap: 'break-word' }}>{d}</span>
               </div>
             ))}
           </div>
-          <div>
+          <div style={{ minWidth: 0, maxWidth: '100%', flex: '1 1 420px' }}>
             <div style={{ color: '#ffff55', fontSize: '16px', marginBottom: '12px' }}>Symbols</div>
             {syms.map(([sym, col, name], i) => (
-              <div key={i} style={{ display: 'flex', gap: '12px', marginBottom: '3px' }}>
+              <div key={i} style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', marginBottom: '3px' }}>
                 <span style={{ color: col, minWidth: '30px', fontWeight: 'bold', fontSize: '14px' }}>{sym}</span>
-                <span style={{ color: '#bbb', fontSize: '13px' }}>{name}</span>
+                <span style={{ color: '#bbb', fontSize: '13px', flex: '1 1 240px', minWidth: 0, overflowWrap: 'break-word' }}>{name}</span>
               </div>
             ))}
             <div style={{ color: '#ffff55', fontSize: '16px', margin: '16px 0 12px' }}>Mobility</div>
             {mobility.map(([k, d], i) => (
-              <div key={i} style={{ display: 'flex', gap: '12px', marginBottom: '3px' }}>
+              <div key={i} style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', marginBottom: '3px' }}>
                 <span style={{ color: '#88ddaa', minWidth: '90px', fontSize: '13px' }}>{k}</span>
-                <span style={{ color: '#bbb', fontSize: '13px' }}>{d}</span>
+                <span style={{ color: '#bbb', fontSize: '13px', flex: '1 1 240px', minWidth: 0, overflowWrap: 'break-word' }}>{d}</span>
               </div>
             ))}
             <div style={{ marginTop: '16px', color: '#444', fontSize: '12px' }}>Press ?, SPACE, or ESC to close</div>
@@ -1066,6 +1096,15 @@ export default function RogueGame() {
   const charW = 9.6 * mapScale
   const charH = 19 * mapScale
   const fontSize = 15 * mapScale
+  // #12596 scout: hero-centred camera. The grid keeps its legible character
+  // cell on every form factor; when the map is wider or taller than its box
+  // the view pans so the hero stays centred, clamped to the map edges.
+  // View layer only — buildGrid, the sim and every replay hash untouched.
+  const mapW = 80 * charW + (isMobile ? 0 : 80)
+  const mapH = 22 * charH
+  const camOn = stage.w > 40 && stage.h > 40 && (mapW > stage.w || mapH > stage.h)
+  const camX = camOn ? Math.max(0, Math.min(mapW - stage.w, player.x * charW + charW / 2 - stage.w / 2)) : 0
+  const camY = camOn ? Math.max(0, Math.min(mapH - stage.h, player.y * charH + charH / 2 - stage.h / 2)) : 0
 
   // #3514: the flee-break tint — a creature that broke under the hero's eye
   // this turn burns amber for exactly one turn (the port's accent, cf. the
@@ -1110,9 +1149,10 @@ export default function RogueGame() {
       {/* Map — full-screen terminal: the grid is scaled to the viewport and
           centred in the void between the message line and the status bar. */}
       <div ref={mapRef} style={{
-        flex: isMobile ? '0 0 auto' : 1, overflow: 'hidden',
-        display: 'flex', flexDirection: 'column', alignItems: 'center',
-        justifyContent: isMobile ? 'flex-start' : 'center',
+        flex: 1, overflow: 'hidden',
+        display: 'flex', flexDirection: 'column',
+        alignItems: camOn ? 'flex-start' : 'center',
+        justifyContent: camOn ? 'flex-start' : 'center',
         // #5272: centre the grid in the stage, not the window — the rails
         // overlay the outer --rail-w strips of a full-bleed root.
         paddingLeft: 'var(--rail-w, 0px)', paddingRight: 'var(--rail-w, 0px)',
@@ -1128,11 +1168,12 @@ export default function RogueGame() {
           fontSize, lineHeight: `${charH}px`,
           letterSpacing: isMobile ? 0 : '1px',
           transformOrigin: 'top left',
-          width: '100%',
+          transform: camOn ? `translate(${-camX}px, ${-camY}px)` : undefined,
+          width: camOn ? mapW : '100%',
           display: 'flex', flexDirection: 'column',
         }}>
           {grid.map((row, y) => (
-            <div key={y} style={{ height: charH, display: 'flex', justifyContent: 'center' }}>
+            <div key={y} style={{ height: charH, display: 'flex', justifyContent: camOn ? 'flex-start' : 'center' }}>
               {row.map((cell, x) => {
                 const isHero = cell.char === '@'
                 // #5925: explored-but-not-visible = phosphor memory (read the sim's

@@ -30,6 +30,13 @@ Dungeons of Doom keep whatever you bring them.
 - `buildGrid` lives in sim.js so the harness fingerprints the drawn grid
   against logical state (@ placement, explored `%` draws as `%`, visible
   monster letters, blindness greying the @).
+- **The view never shrinks the dungeon below a legible character cell
+  (#12596).** Phones used to get all 80 columns squeezed into ~4.9px each —
+  a smudge, not a dungeon. The grid keeps its cell (mobile scale floor 0.85)
+  and a hero-centred camera pans the overflow, clamped to the map edges; the
+  sim, `buildGrid` and every replay hash are untouched (view layer only).
+  Full-page overlays inset for the opaque arcade boards (`--rail-w`) like the
+  HUD does, and their columns wrap instead of running under the rails.
 
 ## Verify
 
@@ -202,6 +209,18 @@ dungeon — attract never re-dispatches `NEW_GAME`, so `?seed` / `?dlvl` pins
 survive the start. `sim.js` and its `{char,color}` contract untouched.
 
 ## Honest gaps (vs the 1980 original)
+
+- **CLOSED by #12596 (scout round 2): the port's own legibility.** Two
+  player-visible readability faults, found by playing on a phone and at
+  desktop: the phone map drew all 80 columns at ~4.9px a character — the
+  original's dungeon is legible on its terminal, this port made it a smudge;
+  and the help page ran under the opaque arcade boards, hiding every key
+  label on the left and clipping descriptions on the right. The map now keeps
+  a legible character cell with a hero-centred camera over the overflow, and
+  full-page overlays inset for `--rail-w` and wrap their columns (view layer
+  only — sim, `buildGrid`, replay hashes untouched). Round 2 found no new
+  cart gaps: the open bullets below (identify targeting, `r_guess`, SEEINVIS,
+  dart-trap STR drain, STEALTH) re-confirmed verbatim.
 
 - **CLOSED by #3579:** the trap floor. Every level is mined — 2..(4+⌊dlvl/2⌋)
   hidden traps on floor and corridor cells, never the start ring, stairs, or
