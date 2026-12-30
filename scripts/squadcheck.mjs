@@ -241,7 +241,18 @@ writeFileSync(stub, `#!/bin/bash
 # ones (gh's labels= is AND-comma, so building and building-qa fetch
 # separately). Dispatch on the labels= parameter; unset rows default to empty,
 # so every pre-#10894 case keeps its verdict.
+# #12639: two more endpoints — the windowed comment page and the open-PR list
+# (neither paginates). One JSON object per line, as the gate's jq emits;
+# unset defaults to empty so every pre-#12639 case keeps its verdict.
 if [[ "\${GH_STUB_FAIL:-0}" == 1 ]]; then exit 1; fi
+if [[ "$*" == *issues/comments* ]]; then
+  printf '%s' "\${GH_STUB_COMMENTS:-}"
+  exit 0
+fi
+if [[ "$*" == *pulls?* ]]; then
+  printf '%s' "\${GH_STUB_PULLS:-}"
+  exit 0
+fi
 if [[ "$*" == *--paginate* ]]; then
   case "$*" in
     *labels=building-qa\\&*) printf '%s' "\${GH_STUB_BUILD_QA_ROWS:-}" ;;
@@ -259,7 +270,17 @@ chmodSync(stub, 0o755);
 // so the fixture faces the real filter. Shared by the shelf and the two
 // occupancy queries (#10894).
 const tsv = (rows) => rows.map((row) => [row.number, (row.labels || []).join('|'), row.title].join('\t')).join('\n');
-const gate = (lane, issueObj, { shelfRows = null, buildRows = [], buildQaRows = [], fail = false, squads = squadsDir, store = null,
+// #12639: comment/pull fixtures — one JSON object per line, the shape the
+// gate's jq emits. `issue` is the issue number (the gate groups by it, parsed
+// off issue_url); `at` is minutes ago (number) or a raw created_at string.
+const commentLine = ({ issue, body, at }) => JSON.stringify({
+    issue_url: `https://api.github.com/repos/jalfern/retrogames/issues/${issue}`,
+    body,
+    created_at: typeof at === 'number' ? new Date(Date.now() + at * 60000).toISOString() : at,
+});
+const pullLine = ({ number, body }) => JSON.stringify({ number, body });
+const gate = (lane, issueObj, { shelfRows = null, buildRows = [], buildQaRows = [], comments = [], pulls = [],
+    fail = false, squads = squadsDir, store = null,
     scout = false, createdAt = new Date().toISOString(), omitCreated = false, windowMs = null } = {}) => {
     const r = spawnSync(process.execPath,
         [join(ROOT, 'scripts', 'squadgate.mjs'), String(issueObj.number), lane, '--squads', squads],
@@ -283,6 +304,11 @@ const gate = (lane, issueObj, { shelfRows = null, buildRows = [], buildQaRows = 
                 // default so every pre-#10894 case keeps its verdict.
                 GH_STUB_BUILD_ROWS: tsv(buildRows),
                 GH_STUB_BUILD_QA_ROWS: tsv(buildQaRows),
+                // #12639: the hold pass — comment page + open PRs, one JSON
+                // object per line, empty by default (NONE verdicts: nothing
+                // held, pre-#12639 cases keep their verdicts).
+                GH_STUB_COMMENTS: comments.map(commentLine).join('\n'),
+                GH_STUB_PULLS: pulls.map(pullLine).join('\n'),
                 GH_STUB_FAIL: fail ? '1' : '0',
                 // #8464: pin BOTH scout vars — an exported FORGE_SCOUT on the
                 // host would otherwise flip the wet-shelf REFUSE cases above.
@@ -327,6 +353,32 @@ ok(gate('c', plainFb, { shelfRows: WET, buildRows: [{ number: 906, title: 'GRIND
     '#10894: the title carrier maps a building issue to its squad game');
 ok(gate('c', plainFb, { shelfRows: WET, buildRows: [{ number: 907, title: 'WHIP & CANDLE: another game entirely', labels: ['building', 'squad:whip-candle'] }] }).startsWith('REFUSE'),
     '#10894: a building hold on a DIFFERENT game does not open the shelf');
+
+// #12639: wet ≠ unworkable. The claim lock is the COMMENT record, not the
+// derived `building` label (forge-claim.sh:120's POST fails silently) — a
+// slice with a live claim comment or an open PR body reference is held, so
+// the shelf counts it off and the lane falls back instead of being stranded
+// behind work a live holder already owns. One rule with the warden's kick
+// read: anyLaneLive (same namespace, 90-min window, three releases).
+const CLAIM = (lane, minsAgo = 5) => ({ issue: 900, body: `FORGE (${lane}): checkpoint 1`, at: -minsAgo });
+ok(gate('c', plainFb, { shelfRows: WET, comments: [CLAIM('b')] }) === 'ALLOW',
+    '#12639: a wet slice under a live claim comment is held — the lane falls back');
+ok(gate('c', plainFb, { shelfRows: WET, comments: [{ issue: 900, body: 'QA (gpu3090): checkpoint 1', at: -5 }] }) === 'ALLOW',
+    '#12639: the QA namespace holds the slice too');
+ok(gate('c', plainFb, { shelfRows: WET, comments: [CLAIM('b', 120)] }).startsWith('REFUSE'),
+    '#12639: a claim older than the 90-min window frees the slice — the record says dead');
+ok(gate('c', plainFb, { shelfRows: WET, comments: [{ issue: 900, body: 'FORGE (b): yielding — pass complete', at: -5 }] }).startsWith('REFUSE'),
+    '#12639: a release comment (yielding) does not hold the slice');
+ok(gate('c', plainFb, { shelfRows: WET, comments: [{ issue: 900, body: 'FORGE (b): wip', at: 'not-a-date' }] }) === 'ALLOW',
+    '#12639: an unreadable comment record counts as held — never strands');
+ok(gate('c', plainFb, { shelfRows: WET, pulls: [{ number: 12636, body: 'Closes #900.' }] }) === 'ALLOW',
+    '#12639: an open PR referencing the slice holds it');
+ok(gate('c', plainFb, { shelfRows: WET, pulls: [{ number: 1, body: 'Closes #9001.' }] }).startsWith('REFUSE'),
+    '#12639: the PR match is word-boundary — #9001 is not #900');
+ok(gate('c', plainFb, { shelfRows: [...WET, { number: 901, title: 'another free one', labels: ['squad:grind-city'] }], comments: [CLAIM('b')] }).startsWith('REFUSE'),
+    '#12639: one held slice beside an unheld one keeps the shelf wet');
+ok(gate('c', plainFb, { shelfRows: WET, comments: [CLAIM('b')], buildRows: [HELD] }) === 'ALLOW',
+    '#12639: the hold pass runs before the #10894 building check — both roads fall back');
 
 // #8295: the fallback wait — a laneless squad lane whose shelf just ran low
 // WAITS one warden pass before falling back to the default queue. The wait is
