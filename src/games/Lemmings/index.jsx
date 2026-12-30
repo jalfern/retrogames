@@ -1796,7 +1796,25 @@ const LemGame = () => {
         window.addEventListener('orientationchange', on)
         return () => { mq.removeEventListener('change', on); window.removeEventListener('orientationchange', on) }
     }, [])
-    const dock = shortVp ? LAYOUT.dockShort : { panelTop: 80, hudTop: 146, reserve: LAYOUT.panelReserve }
+    // #12512 (scout round 3 gap, #12503): the panel's content measures 466px —
+    // on a phone PORTRAIT the tail (SPEED DIAL, PAUSE, FF) runs off the right
+    // edge behind an `overflow-x-auto` scroll, and the two buttons a lost run
+    // needs most are invisible until the swipe is discovered. Below 480px the
+    // panel wraps to two rows and the dock yields the second row's height
+    // (LAYOUT.panelWrapExtra) so the HUD row and the stage clear it. Rotation
+    // switches both ways live, same listener shape as shortVp.
+    const [narrowVp, setNarrowVp] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 480px)').matches)
+    useEffect(() => {
+        const mq = window.matchMedia('(max-width: 480px)')
+        const on = () => setNarrowVp(mq.matches)
+        mq.addEventListener('change', on)
+        window.addEventListener('orientationchange', on)
+        return () => { mq.removeEventListener('change', on); window.removeEventListener('orientationchange', on) }
+    }, [])
+    const baseDock = shortVp ? LAYOUT.dockShort : { panelTop: 80, hudTop: 146, reserve: LAYOUT.panelReserve }
+    const dock = narrowVp
+        ? { ...baseDock, hudTop: baseDock.hudTop + LAYOUT.panelWrapExtra, reserve: baseDock.reserve + LAYOUT.panelWrapExtra }
+        : baseDock
 
     // #3947 — dock the WATCH pill just above the pad. The static `bottom: 12rem` literal stays
     // in the source as the law-pinned fallback (watchphonecheck) and as the pre-measure resting
@@ -1962,11 +1980,15 @@ const LemGame = () => {
                 zone, and `full` (#3118 grant) would bury every skill button under
                 the clusters. Static markup: the effect delegates the taps (the
                 handlers live in the loop's closure) and paints the selection
-                highlight on the button. */}
+                highlight on the button. #12512 (scout round 3 gap, #12503):
+                below 480px the row wraps — the 466px of controls would run off
+                a portrait phone and hide PAUSE/FF behind a scroll; the wrap puts
+                all eleven controls on screen at once and the dock (above) yields
+                the second row's height. */}
             {play && !paused && (
                 <div
                     data-lem-panel
-                    className="absolute left-0 right-0 z-50 flex items-start justify-start sm:justify-center flex-nowrap gap-0.5 px-1.5 py-1 overflow-x-auto pointer-events-auto font-mono bg-black/85 backdrop-blur-[2px] border-b border-amber-200/25 shadow-[0_2px_12px_rgba(0,0,0,0.6)]"
+                    className={`absolute left-0 right-0 z-50 flex items-start justify-start sm:justify-center ${narrowVp ? 'flex-wrap' : 'flex-nowrap'} gap-0.5 px-1.5 py-1 overflow-x-auto pointer-events-auto font-mono bg-black/85 backdrop-blur-[2px] border-b border-amber-200/25 shadow-[0_2px_12px_rgba(0,0,0,0.6)]`}
                     style={{ top: `calc(${dock.panelTop}px + env(safe-area-inset-top))` }}
                 >
                     {/* #4001 NUKE ALL — the original's red face, set apart at the

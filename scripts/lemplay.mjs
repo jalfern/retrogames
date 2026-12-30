@@ -964,4 +964,44 @@ console.log('\n\x1b[1mNUKE ALL (#4001): the red face arms the swarm with real ke
     r.check('nuke: zero page errors through the panic lifecycle', errors.length === 0, errors.slice(0, 3).join(' | '))
 }
 
+// ---- #12512: the portrait phone — the skill panel fits on ONE screen --------
+//
+// Scout round 3 (#12503) measured the panel's content at 466px wide: on a
+// portrait phone the tail (SPEED DIAL, PAUSE, FF) ran off the right edge
+// behind an `overflow-x-auto` scroll, and the two buttons a lost run needs
+// most were invisible until the swipe was discovered. #12512 wraps the panel
+// below 480px and the dock yields the second row's height. This leg pins it:
+// the wrap is on, every control sits inside the viewport with no hidden
+// scroll, and the wrapped panel clears the HUD row.
+{
+    const ppage = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true })
+    const perr = []
+    ppage.on('pageerror', e => perr.push(e.message))
+    await ppage.goto(URL, { waitUntil: 'load' })
+    await ppage.waitForFunction(() => !!window.__lemTest, null, { timeout: 20000 })
+    await ppage.waitForTimeout(1000)
+    await ppage.touchscreen.tap(195, 600)
+    await ppage.waitForTimeout(700)
+    const fit = await ppage.evaluate(() => {
+        const p = document.querySelector('[data-lem-panel]')
+        if (!p) return null
+        const pr = p.getBoundingClientRect()
+        const kids = [...p.children].map(c => c.getBoundingClientRect())
+        const hud = document.getElementById('lem-lvl')
+        return {
+            wrap: getComputedStyle(p).flexWrap,
+            scrollW: p.scrollWidth, clientW: p.clientWidth,
+            maxRight: Math.max(...kids.map(r => r.right)),
+            panelBottom: pr.bottom,
+            hudTop: hud ? hud.parentElement.getBoundingClientRect().top : null,
+            vw: innerWidth,
+        }
+    })
+    r.check('#12512: portrait 390x844 — the skill panel wraps to two rows', !!fit && fit.wrap === 'wrap', fit && fit.wrap)
+    r.check('#12512: portrait — every control inside the viewport, no hidden scroll', !!fit && fit.maxRight <= fit.vw && fit.scrollW <= fit.clientW, fit && `maxRight=${fit.maxRight} vw=${fit.vw} scrollW=${fit.scrollW}/${fit.clientW}`)
+    r.check('#12512: portrait — the wrapped panel clears the HUD row', !!fit && fit.hudTop !== null && fit.panelBottom < fit.hudTop, fit && `panelBottom=${fit.panelBottom} hudTop=${fit.hudTop}`)
+    r.check('#12512: zero page errors on the portrait leg', perr.length === 0, perr.slice(0, 3).join(' | '))
+    await ppage.close()
+}
+
 r.exit(browser)
