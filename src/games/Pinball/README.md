@@ -449,6 +449,20 @@ npm run dev -- --port 5173 --strictPort      # then /retrogames/pinball
   in): permanent chrome across the playfield's middle. The chip's home is the
   shell component (`VirtualControls` `typecycle`), so dodging it off the table
   is a shelf-level decision, not a table one.
+- **CLOSED by #12504 (mid-band round 2):** the pocket either side of the
+  chevron cluster and the strip over the drain mouth were still wide empty
+  indigo at a glance after #11851's insert row — the era's cabinets keep those
+  dense with lamps, guides and a landmark. `paintField` now paints three
+  tb-anchored elements there: bonus-style lamp columns (three round lacquer-cut
+  inserts per side at `bankCx ± 88`, y 330/358/386 — clear of the chevrons,
+  the jet-lane bed and the firelane bed), feed guides sweeping each sling's
+  outer tip up to the bank's outer end (halo-under-core struck paint, the
+  flipper path a real table paints), and a cool-light crest diamond with tick
+  rays at `(bankCx, 434)` so the band's centre carries one bright mark of its
+  own. All coordinates ride `tb` data, so CABINET TWO's exact mirror and any
+  smithed bank follow it; palette keys only, so every kit dresses itself.
+  Visual only — no rule, control or difficulty reads from it. Proof: before /
+  after captures at 1280x720 (CABINET ONE) and the mirrored CABINET TWO leg.
 - **CLOSED by #12504 (pill anchor dodge):** landscape printed the TILT NUDGE
   pill on the playfield's top row — at 844x390 the canvas fills the stage
   top-to-bottom, so the old top-centre perch (stage x≈362-482) sat on the
