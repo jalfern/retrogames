@@ -512,15 +512,18 @@ const SimCityMinGame = () => {
                 ctx.fillStyle = base; ctx.fillRect(px + 3, py + 3, TILE - 6, TILE - 6)
                 // #10444 the look page's care sentence promised seeded masonry
                 // grain on the grown lot and the base was still the flat four-
-                // tone fill: three dark and two light speckles in the same rgba
-                // register as the roof lip and flank, so the lot's wall reads as
-                // laid masonry at play scale (docs/ART.md #3 — texture, not
-                // flat fill). Seeded via tileRand like every grain on the map.
-                ctx.fillStyle = 'rgba(0,0,0,0.22)'
+                // tone fill. #12703: the grain and the lip/flank were faint
+                // alphas (22%/7%/12%/30%) on the dark bases — a fraction of one
+                // luminance step at play scale, so every lot read as a flat
+                // chip. Solid era-palette registers now (docs/ART.md #3 —
+                // texture, not flat fill): a speckle darker than the darkest
+                // base tone, one lighter than the lightest, flat rects only.
+                // Seeded via tileRand like every grain on the map.
+                ctx.fillStyle = '#142834'
                 ctx.fillRect(px + 4 + (tileRand(x, y, 80) % 19), py + 5 + (tileRand(x, y, 81) % 17), 2, 1)
                 ctx.fillRect(px + 6 + (tileRand(x, y, 82) % 15), py + 12 + (tileRand(x, y, 83) % 10), 2, 1)
                 ctx.fillRect(px + 22 + (tileRand(x, y, 84) % 3), py + 8 + (tileRand(x, y, 85) % 13), 1, 2)
-                ctx.fillStyle = 'rgba(255,255,255,0.07)'
+                ctx.fillStyle = '#5f8496'
                 ctx.fillRect(px + 5 + (tileRand(x, y, 86) % 17), py + 9 + (tileRand(x, y, 87) % 12), 2, 1)
                 ctx.fillRect(px + 16 + (tileRand(x, y, 88) % 8), py + 20 + (tileRand(x, y, 89) % 4), 2, 1)
                 // #4741 facades, not flat slabs (docs/ART.md #3): light falls from
@@ -528,15 +531,21 @@ const SimCityMinGame = () => {
                 // tower — and seeded lit windows, so a district reads as a lit
                 // city, not a colour field. 1–2 px cells, era palette, zero
                 // motion, deterministic via tileRand like the grass grain (#3887).
-                ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(px + 3, py + 3, TILE - 6, 2)
+                // #12703: the lip was a 12% white alpha — invisible at play
+                // scale. A solid light masonry slate reads as the lit top edge
+                // of the wall on every base tone, flat rect, era palette.
+                ctx.fillStyle = '#8fa9b8'; ctx.fillRect(px + 3, py + 3, TILE - 6, 2)
                 const col = c.t === T.RES ? '#57c95e' : c.t === T.COM ? '#4aa3ff' : '#d07a3a'
                 const h = 4 + c.lvl * 4, h2 = Math.max(3, h - 3)
                 const t1 = py + TILE - 4 - h, t2 = py + TILE - 4 - h2
                 ctx.fillStyle = col
                 ctx.fillRect(px + 5, t1, 7, h)
                 ctx.fillRect(px + 15, t2, 7, h2)
-                ctx.fillStyle = 'rgba(0,0,0,0.30)'
-                ctx.fillRect(px + 11, t1, 1, h); ctx.fillRect(px + 21, t2, 1, h2)
+                // #12703: the right flank was a 30% black 1px — one subpixel
+                // step at phone scale. Solid near-black, two px wide: the
+                // light-from-the-left read survives at every canvas scale.
+                ctx.fillStyle = '#101d27'
+                ctx.fillRect(px + 11, t1, 2, h); ctx.fillRect(px + 21, t2, 2, h2)
                 // floors every 4 px + seeded lit cells — no two blocks twin.
                 // #7743: the lights ride the grid — an unpowered lot keeps its
                 // windows dark, so a dead district stops reading as a lit one.
@@ -571,11 +580,16 @@ const SimCityMinGame = () => {
                     ctx.fillStyle = '#5e4028'; ctx.fillRect(sx, stop, 3, 1)
                     const breath = Math.floor(tk / 24) % 2
                     const drift = (Math.floor(tk / 24) + x + y) % 4
-                    ctx.fillStyle = 'rgba(214,214,222,0.50)'
+                    // #12703: the puffs were 0.50/0.34/0.22 alphas — at play
+                    // scale the stack read as a brick with no breath. Same
+                    // three puffs, same 24-tick breath, lifted to registers
+                    // that survive a 0.55x phone canvas; still soft, still
+                    // translucent, still the page's one motion channel.
+                    ctx.fillStyle = 'rgba(214,214,222,0.72)'
                     ctx.fillRect(sx + 1 + ((drift + breath) % 2), stop - 3, 3, 2)
-                    ctx.fillStyle = 'rgba(180,180,192,0.34)'
+                    ctx.fillStyle = 'rgba(180,180,192,0.55)'
                     ctx.fillRect(sx + ((drift + breath + 1) % 3), stop - 6, 2, 2)
-                    ctx.fillStyle = 'rgba(150,150,164,0.22)'
+                    ctx.fillStyle = 'rgba(150,150,164,0.38)'
                     ctx.fillRect(sx + ((drift + breath) % 2), stop - 8, 2, 2)
                 }
             }
