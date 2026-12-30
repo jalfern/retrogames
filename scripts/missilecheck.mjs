@@ -8,9 +8,10 @@
 // Sections: script audit (every warhead is legal and coverable) · frozen
 // Math.random · engine pins (exact intercept, chain, spans, rebuild, banner)
 // · the planner's proven run · bomber hunt (#2306 — altitude is real, the
-// doctrine shoots loaded bombers when the reserve allows) · the SLACK RULE
-// (every wave re-solved with ONE FEWER interceptor in EVERY battery) ·
-// determinism.
+// doctrine shoots loaded bombers when the reserve allows) · killer satellite
+// (#12565 — altitude law extended, 100-point prize, cities-only delivery) ·
+// the SLACK RULE (every wave re-solved with ONE FEWER interceptor in EVERY
+// battery) · determinism.
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -57,19 +58,39 @@ ok(froze, 'a full three-wave plan runs with Math.random THROWN at the call site'
 section('WAVE SCRIPT AUDIT')
 {
     const auditWave = (w, wi) => {
-        let launches = 0, splits = 0, drops = 0, warheads = 0
+        let launches = 0, splits = 0, drops = 0, satDrops = 0, warheads = 0
         let prevT = -1
         for (const en of w.entries) {
             launches++
             ok(en.t > prevT, `${wi}: entry t=${en.t} not after ${prevT}`)
             prevT = en.t
             ok(en.t >= 0 && en.t < 3000, `${wi}: entry t=${en.t} outside window`)
-            if (en.kind === 'bomber') {
-                ok(Number.isFinite(en.vx) && en.vx !== 0, `${wi}: bomber needs vx`)
-                ok(en.y > 10 && en.y < 120, `${wi}: bomber altitude ${en.y}`)
+            if (en.kind === 'bomber' || en.kind === 'sat') {
+                ok(Number.isFinite(en.vx) && en.vx !== 0, `${wi}: ${en.kind} needs vx`)
+                ok(en.y > 10 && en.y < 120, `${wi}: ${en.kind} altitude ${en.y}`)
+                if (en.kind === 'sat') {
+                    // #12565 the satellite's laws, so the new silhouette cannot
+                    // ship a lie the bomber audit exists to catch:
+                    //  · MID-BAND altitude — above the bomber deck (scripts top
+                    //    out at 56), below the MIRV split band (76+). A sat at
+                    //    bomber altitude reads as a second bomber; at split
+                    //    altitude it hides among the fragments.
+                    //  · 2–3 attack missiles — the arcade's satellite fires two
+                    //    or three per crossing; more is a bullet sponge, fewer
+                    //    is not worth the 100.
+                    //  · CITIES only — batteries defend themselves with their
+                    //    own warheads; a satellite that farms bases is a
+                    //    different animal than the one the arcade shipped.
+                    ok(en.y >= 60 && en.y <= 74, `${wi}: satellite altitude ${en.y} outside the mid-band (bomber deck tops at 56, splits start at 76)`)
+                    ok(en.drops.length >= 2 && en.drops.length <= 3, `${wi}: satellite carries ${en.drops.length} rounds — the arcade's satellite fires 2–3`)
+                }
                 for (const d of en.drops) {
                     drops++
                     ok(TARGETS[d.ti] !== undefined && d.t > 0, `${wi}: bad drop ${JSON.stringify(d)}`)
+                    if (en.kind === 'sat') {
+                        satDrops++
+                        ok(d.ti < CITIES.length, `${wi}: satellite drop targets ti=${d.ti} — satellites fire at cities only`)
+                    }
                     warheads++
                 }
             } else {
@@ -88,15 +109,20 @@ section('WAVE SCRIPT AUDIT')
                 }
             }
         }
-        return { launches, splits, drops, warheads }
+        return { launches, splits, drops, satDrops, warheads }
     }
-    const sum = (a, b) => ({ launches: a.launches + b.launches, splits: a.splits + b.splits, drops: a.drops + b.drops, warheads: a.warheads + b.warheads })
+    const sum = (a, b) => ({ launches: a.launches + b.launches, splits: a.splits + b.splits, drops: a.drops + b.drops, satDrops: a.satDrops + b.satDrops, warheads: a.warheads + b.warheads })
     const perWave = WAVES.map((w, wi) => auditWave(w, `w${wi}`))
-    const total = perWave.reduce(sum, { launches: 0, splits: 0, drops: 0, warheads: 0 })
+    const total = perWave.reduce(sum, { launches: 0, splits: 0, drops: 0, satDrops: 0, warheads: 0 })
     ok(total.launches >= 40, `only ${total.launches} scripted launches across three barrages`)
     ok(total.splits >= 10, `only ${total.splits} MIRV splits — this is not a saturation game`)
     ok(total.drops >= 8, `only ${total.drops} bomber drops`)
-    console.log(`  ..    ${total.launches} launches, ${total.warheads} warheads, ${total.splits} splitters, ${total.drops} bomber drops`)
+    // #12565 — the menagerie is complete: the satellite appears from wave 2 on
+    // (the arcade's first appearance) and crosses ONE window per wave — 2
+    // attack missiles in SATURATION, 3 in the GRAND finale (5 per set).
+    ok(perWave[0].satDrops === 0, `a satellite flew in wave 1 — the arcade's first appearance is wave 2`)
+    ok(total.satDrops >= 4, `only ${total.satDrops} satellite attack missiles across three barrages`)
+    console.log(`  ..    ${total.launches} launches, ${total.warheads} warheads, ${total.splits} splitters, ${total.drops} cruiser drops (${total.satDrops} satellite)`)
 
     // every city column must be coverable by some battery even if two die
     for (const t of TARGETS) {
@@ -114,11 +140,14 @@ section('WAVE SCRIPT AUDIT')
             'the duo set must interleave TWO scripts per barrage (parity even), not stack the trio under three new waves')
         const twins = WAVES_DUO.filter((w) => !WAVES.includes(w))
         const tTotals = twins.map((w, ti) => auditWave(w, `t${ti}`))
-        const tsum = tTotals.reduce(sum, { launches: 0, splits: 0, drops: 0, warheads: 0 })
-        console.log(`  ..    twins: ${tsum.launches} launches, ${tsum.warheads} warheads, ${tsum.splits} splitters, ${tsum.drops} bomber drops`)
+        const tsum = tTotals.reduce(sum, { launches: 0, splits: 0, drops: 0, satDrops: 0, warheads: 0 })
+        console.log(`  ..    twins: ${tsum.launches} launches, ${tsum.warheads} warheads, ${tsum.splits} splitters, ${tsum.drops} cruiser drops (${tsum.satDrops} satellite)`)
         ok(tsum.launches >= 40, `only ${tsum.launches} scripted launches across the twin scripts`)
         ok(tsum.splits >= 10, `only ${tsum.splits} MIRV splits in the twins — seat 2 gets a lighter game`)
-        ok(tsum.drops >= 8, `only ${tsum.drops} bomber drops in the twins — seat 2 gets a lighter game`)
+        ok(tsum.drops >= 8, `only ${tsum.drops} cruiser drops in the twins — seat 2 gets a lighter game`)
+        // #12565 — the twins carry the same satellite load, mirrored: seat 2
+        // gets the same menagerie, flying the other way.
+        ok(tsum.satDrops >= 4, `only ${tsum.satDrops} satellite missiles in the twins — seat 2's sky is lighter`)
         // class-for-class warhead budget within ±2 — the parity the fix exists for
         for (const [wi, ti] of [[0, 0], [1, 1], [2, 2]]) {
             const diff = Math.abs(perWave[wi].warheads - tTotals[ti].warheads)
@@ -311,11 +340,85 @@ section('BOMBER HUNT (#2306) — deny the delivery, not just the fall')
                 if (ev.type === 'cityHit') lost++
             }
         }
-        const scriptedDrops = WAVES.reduce((n, w) => n + w.entries.filter((e) => e.kind === 'bomber').reduce((m, e) => m + e.drops.length, 0), 0)
+        const scriptedDrops = WAVES.reduce((n, w) => n + w.entries.filter((e) => e.kind === 'bomber' || e.kind === 'sat').reduce((m, e) => m + e.drops.length, 0), 0)
         ok(g.end === 'win' && lost === 0, `bombing doctrine made the game unwinnable or messy (end=${g.end}, lost=${lost})`)
         ok(bk >= 2, `only ${bk} bombers bagged across three barrages — the autopilot still avoids them on purpose`)
         ok(scriptedDrops - drops >= 4, `${drops}/${scriptedDrops} scripted drops happened — hunting denies barely any deliveries`)
         console.log(`  ..    ${bk} bombers bagged, ${scriptedDrops - drops}/${scriptedDrops} scripted drops denied before delivery`)
+    }
+}
+
+// -------------------------------------------------------- killer satellite ----
+section('KILLER SATELLITE (#12565) — the last seat of the menagerie, at altitude, worth 100')
+{
+    // the enemy shape spawnEnemy gives a sat, built by hand so the scenario
+    // controls the sky exactly (same idiom as the JINK section's mkSmart)
+    const mkSat = (g, drops = []) => {
+        const e = { id: g.nextId++, kind: 'sat', x: 10, px: 10, y: 66, vx: 0.5, vy: 0, ti: -1, t: 0,
+            alive: true, split: null, amp: 0, drops: drops.map((d) => ({ ...d, done: false })),
+            spawnAt: g.playT, score: CFG.score.sat }
+        g.enemies.push(e)
+        return e
+    }
+    const quietSky = () => {
+        const g = toPlay(makeGame(0))
+        g.queue.length = 0; g.enemies.length = 0; g.blasts.length = 0; g.intc.length = 0
+        return g
+    }
+
+    ok(CFG.score.sat === 100, `the satellite scores ${CFG.score.sat} — the arcade prices it at 100`)
+
+    // 1. THE ESCAPE + THE ALTITUDE LAW (#2306 extended): an untouched satellite
+    //    crosses the whole sky at its declared altitude — zero descent, band
+    //    intact — and leaves through the edge as kind 'sat' on the ledger.
+    {
+        const g = quietSky()
+        const e = mkSat(g)
+        let escaped = false, descended = false, offBand = false
+        for (let t = 0; t < 700 && !escaped; t++) {
+            step(g, {})
+            if (e.alive && (e.y !== 66 || e.y < 60 || e.y > 74)) { descended = true; offBand = true }
+            for (const ev of g.events) if (ev.type === 'escape' && ev.kind === 'sat') escaped = true
+        }
+        ok(escaped, 'an untouched satellite never left the sky — the escape ledger cannot see the threat go')
+        ok(!descended, `the satellite dropped off its declared altitude mid-crossing — #2306's hittability law does not extend to it`)
+        ok(!offBand, `the satellite flew outside the 60–74 cruise band — the menagerie's altitude ceiling is a lie`)
+    }
+
+    // 2. THE PRIZE: a satellite is shootable, and the kill pays the arcade's
+    //    100 points on the kill event — the ledger names the kind too.
+    {
+        const g = quietSky()
+        const e = mkSat(g, [{ t: 400, ti: 4 }]) // its clock is long past the intercept
+        const tau = 64
+        const tx = e.px + e.vx * tau             // pure straight-line lead — no jink to guess
+        g.intc.push({ id: g.nextId++, x: 128, y: 200, tx, ty: e.y, vx: (tx - 128) / tau, vy: (e.y - 200) / tau, eta: tau, t: 0, bat: 1 })
+        let kill = null
+        for (let t = 0; t < 110 && !kill; t++) {
+            step(g, {})
+            for (const ev of g.events) if (ev.type === 'kill' && ev.kind === 'sat') kill = ev
+        }
+        ok(kill, 'an interceptor aimed at the satellite\'s exact position missed — the new silhouette is not hittable')
+        ok(kill && kill.pts === 100, `the satellite kill paid ${kill ? kill.pts : '?'} — the arcade's 100 points are the contract`)
+    }
+
+    // 3. THE DELIVERY: the satellite fires its attack missiles on the script
+    //    clock, the warheads are ordinary interceptable icbms, and they aim at
+    //    CITIES ONLY — a base keeps its own warheads (the sim's resolveTarget
+    //    law, pinned here at the scenario level).
+    {
+        const g = quietSky()
+        mkSat(g, [{ t: 60, ti: 2 }, { t: 120, ti: 4 }])
+        let dropEvents = 0
+        const warheads = []
+        for (let t = 0; t < 150; t++) {
+            step(g, {})
+            for (const ev of g.events) if (ev.type === 'drop') dropEvents++
+            for (const en of g.enemies) if (en.alive && en.kind === 'icbm' && en.drops === null && !warheads.includes(en)) warheads.push(en)
+        }
+        ok(dropEvents === 2, `the satellite delivered ${dropEvents}/2 attack missiles — the script clock does not fire`)
+        ok(warheads.length === 2, `only ${warheads.length}/2 satellite warheads are interceptable icbms in the sky`)
+        ok(warheads.every((w) => w.ti >= 0 && w.ti < CITIES.length), 'a satellite warhead aimed at a BASE — cities only, the bases keep their own warheads')
     }
 }
 

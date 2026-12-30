@@ -297,7 +297,7 @@ const MissileBattleGame = () => {
                 else if (e.type === 'kill') {
                     audioController.playTone(e.chain ? 980 : 520, 0.05, 'square', 0.04)
                     // the kill spark carries its MATERIAL (#2379, ART.md variety)
-                    const kcol = e.chain ? '#ffe27a' : e.kind === 'smart' ? '#ffd23e' : e.kind === 'bomber' ? '#7df6ff' : '#ffb37a'
+                    const kcol = e.chain ? '#ffe27a' : e.kind === 'smart' ? '#ffd23e' : e.kind === 'bomber' ? '#7df6ff' : e.kind === 'sat' ? '#cdd8ff' : '#ffb37a'
                     burst(e.x, e.y, e.chain ? 10 : 6, kcol)
                     shake = Math.max(shake, e.chain ? 3 : 2)
                 }
@@ -311,7 +311,11 @@ const MissileBattleGame = () => {
                     audioController.playTone(180, 0.05, 'triangle', 0.03)
                     bayFlashes.push({ x: e.x, y: e.y, t: 7 })
                 }
-                else if (e.type === 'launch') audioController.playTone(e.kind === 'bomber' ? 140 : 240, 0.04, 'triangle', 0.02)
+                else if (e.type === 'launch') {
+                    // a satellite's entry is an orbital whine, not a tube's thump (#12565)
+                    if (e.kind === 'sat') audioController.playSweep(560, 170, 0.14, 'sine', 0.025)
+                    else audioController.playTone(e.kind === 'bomber' ? 140 : 240, 0.04, 'triangle', 0.02)
+                }
                 else if (e.type === 'cityHit') { say('CITY LOST'); audioController.playSweep(220, 40, 0.5, 'sawtooth', 0.09); burst(e.x, CFG.groundY - 4, 16, '#ff5d5d'); shake = 7 }
                 else if (e.type === 'baseHit') { say('BATTERY KNOCKED OUT'); audioController.playSweep(180, 50, 0.4, 'square', 0.08); shake = 6 }
                 else if (e.type === 'denySeat') {
@@ -774,7 +778,7 @@ const MissileBattleGame = () => {
                 // a smart whose escapes are spent goes pale (#2379): the tell
                 // that the streak WILL NOT come this time
                 const spentVis = e.kind === 'smart' && e.dodgeLeft === 0
-                const col = e.kind === 'bomber' ? '#59f2ff' : e.kind === 'smart' ? (spentVis ? '#b8bdc9' : '#ffd23e') : '#ff5d6c'
+                const col = e.kind === 'bomber' ? '#59f2ff' : e.kind === 'sat' ? '#e9edff' : e.kind === 'smart' ? (spentVis ? '#b8bdc9' : '#ffd23e') : '#ff5d6c'
                 // the falling threat reads at a glance — the whole enemy used
                 // to be a 3px dash with a 1px faint trail, the one thing in
                 // the frame you could not track before it was too late. The
@@ -820,7 +824,7 @@ const MissileBattleGame = () => {
                 // read as a smudge on the lens; the falloff is the light and
                 // the core below stays the bright dot. Integer placement so
                 // the sprite draws 1:1, never resampled.
-                const haloR = e.kind === 'bomber' ? 8 : e.kind === 'smart' ? 5.5 : 6
+                const haloR = e.kind === 'bomber' ? 8 : e.kind === 'sat' ? 6.5 : e.kind === 'smart' ? 5.5 : 6
                 const glow = glowSprite(col, haloR)
                 ctx.globalAlpha = spentVis ? 0.45 : 1
                 ctx.drawImage(glow, Math.round(e.x - glow.width / 2), Math.round(e.y - glow.height / 2))
@@ -852,6 +856,45 @@ const MissileBattleGame = () => {
                         let pipX = e.x - (load * 3 - 1) / 2
                         for (let i = 0; i < load; i++) {
                             ctx.fillRect(pipX + i * 3, e.y + 3, 2, 2)
+                        }
+                    }
+                }
+                else if (e.kind === 'sat') {
+                    // #12565 — the KILLER SATELLITE: a body between two solar
+                    // wings with a blinking beacon, cruising mid-sky. The
+                    // loaded-vs-emptied tell is the bomber's own law (#3989):
+                    // pips under the hull for each round it still carries;
+                    // wings go dark and the body grays when the magazine is
+                    // empty — a spent satellite is a free 100, and it should
+                    // LOOK free.
+                    const load = e.drops ? e.drops.filter(d => !d.done).length : 0
+                    const empty = e.drops && load === 0
+                    ctx.fillStyle = empty ? '#182a55' : '#2b57c9'   // solar wings
+                    ctx.fillRect(e.x - 9, e.y - 1, 6, 3)
+                    ctx.fillRect(e.x + 4, e.y - 1, 6, 3)
+                    if (!empty) {                                    // cell lines: texture at this size
+                        ctx.fillStyle = '#5d84e8'
+                        ctx.fillRect(e.x - 8, e.y - 1, 1, 3)
+                        ctx.fillRect(e.x - 6, e.y - 1, 1, 3)
+                        ctx.fillRect(e.x + 5, e.y - 1, 1, 3)
+                        ctx.fillRect(e.x + 7, e.y - 1, 1, 3)
+                    }
+                    ctx.fillStyle = '#9fb4e8'                        // struts
+                    ctx.fillRect(e.x - 3, e.y, 1, 1)
+                    ctx.fillRect(e.x + 3, e.y, 1, 1)
+                    ctx.fillStyle = empty ? '#8d96b8' : '#e9edff'    // body
+                    ctx.fillRect(e.x - 2, e.y - 2, 5, 4)
+                    ctx.fillStyle = empty ? '#5a6284' : '#aab6dd'
+                    ctx.fillRect(e.x - 2, e.y + 1, 5, 1)             // shaded belly
+                    if (Math.floor(gs.tick / 18) % 2 === 0) {        // the beacon: a red heartbeat
+                        ctx.fillStyle = '#ff4d5e'
+                        ctx.fillRect(e.x, e.y - 4, 2, 2)
+                    }
+                    if (load > 0) {                                  // pips: one per round it still carries
+                        ctx.fillStyle = '#8fa8ff'
+                        const pipX = e.x - (load * 3 - 1) / 2
+                        for (let i = 0; i < load; i++) {
+                            ctx.fillRect(pipX + i * 3, e.y + 4, 2, 2)
                         }
                     }
                 }

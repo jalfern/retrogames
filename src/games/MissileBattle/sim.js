@@ -28,7 +28,10 @@ export const CFG = {
     killLine: 150,
     maxVY: 0.95,
     maxBlasts: 26,
-    score: { icbm: 25, smart: 60, bomber: 45, chain: 40 },
+    // sat rides the arcade's value (100 — the richest target in the game):
+    // rare, high-threat (it fires 2-3 attack missiles per crossing), and the
+    // point is the reward for prioritising it over the warhead stream (#12565)
+    score: { icbm: 25, smart: 60, bomber: 45, sat: 100, chain: 40 },
     // #2473: a duo defender mans TWO tubes against the same named barrage the
     // solo three tubes answer — the sector budget adds this offset per tube so
     // the mirrored wave stays holdable. One knob: the harness slack loop
@@ -190,10 +193,10 @@ const retarget = (entry, seat) => {
     const x0 = entry.x0 ?? 0
     if (x0 > 128 && seat === 1) {
         out.x0 = W - x0
-        if (entry.kind === 'bomber') out.vx = -entry.vx
+        if (entry.kind === 'bomber' || entry.kind === 'sat') out.vx = -entry.vx
     } else if (x0 < 128 && seat === 2) {
         out.x0 = W - x0
-        if (entry.kind === 'bomber') out.vx = -entry.vx
+        if (entry.kind === 'bomber' || entry.kind === 'sat') out.vx = -entry.vx
     }
     if (entry.drops) out.drops = entry.drops.map((d) => ({ ...d, ti: d.ti >= 0 ? SECTOR_TI[seat][d.ti] : -1 }))
     if (entry.split) out.split = { ...entry.split }
@@ -220,19 +223,24 @@ function pushEnemy(g, e) {
 
 function spawnEnemy(g, spec) {
     const tx = resolveTarget(g, spec.ti)
-    const vy = spec.kind === 'bomber' ? 0 : (CFG.groundY + 4) / spec.spd
-    const vx = spec.kind === 'bomber' ? spec.vx : (tx - spec.x0) / spec.spd
+    // bombers AND killer satellites CRUISE (#12565): horizontal at a scripted
+    // altitude, firing on a script clock — the arcade's satellite crosses
+    // mid-sky and drops attack missiles, the same law the bomber already rides
+    const cruise = spec.kind === 'bomber' || spec.kind === 'sat'
+    const vy = cruise ? 0 : (CFG.groundY + 4) / spec.spd
+    const vx = cruise ? spec.vx : (tx - spec.x0) / spec.spd
     if (!(vy <= CFG.maxVY) || !Number.isFinite(vy) || !Number.isFinite(vx) || !Number.isFinite(spec.x0) ||
-        (spec.kind === 'bomber' && !(spec.y > 0 && spec.y < CFG.killLine))) {
+        (cruise && !(spec.y > 0 && spec.y < CFG.killLine))) {
         throw new Error(`wave script unusable: kind ${spec.kind} spd ${spec.spd} x0 ${spec.x0} y ${spec.y}`)
     }
     const e = pushEnemy(g, {
         kind: spec.kind, x: spec.x0, px: spec.x0,
-        // a bomber cruises at its SCRIPTED altitude — the arcade's bomber is a
-        // visible, hittable target (#2306: y:-4 for all kinds made bombers
+        // a cruiser flies at its SCRIPTED altitude — the arcade's bombers are
+        // visible, hittable targets (#2306: y:-4 for all kinds made bombers
         // invisible and effectively invulnerable, and the audit read spec.y
-        // blindly so the lie survived the gate)
-        y: spec.kind === 'bomber' ? spec.y : -4,
+        // blindly so the lie survived the gate); #12565 extends the law to the
+        // satellite so the new silhouette cannot ship the same lie
+        y: cruise ? spec.y : -4,
         vx, vy,
         ti: spec.ti ?? -1,
         split: spec.split ? { ...spec.split, done: false } : null,
@@ -487,7 +495,11 @@ export function step(g, input = {}) {
         e.y += e.vy
         e.x = e.px + (e.amp ? Math.sin(e.t * 0.07) * e.amp : 0)
 
-        if (e.kind === 'bomber') {
+        if (e.kind === 'bomber' || e.kind === 'sat') {
+            // cruise-and-fire: the script clock drops (bomber) or fires
+            // (satellite — #12565, the arcade's satellite shoots attack
+            // missiles the same way the bomber delivers its load); the
+            // warheads are ordinary icbms, interceptable like any stream
             for (const d of e.drops) {
                 if (!d.done && g.playT - e.spawnAt >= d.t) {
                     d.done = true
@@ -502,7 +514,7 @@ export function step(g, input = {}) {
                     g.events.push({ type: 'drop', x: Math.round(e.x), y: Math.round(e.y), tick: g.tick })
                 }
             }
-            if (e.x < -30 || e.x > W + 30) { e.alive = false; g.events.push({ type: 'escape', kind: 'bomber', tick: g.tick }) }
+            if (e.x < -30 || e.x > W + 30) { e.alive = false; g.events.push({ type: 'escape', kind: e.kind, tick: g.tick }) }
             continue
         }
 
