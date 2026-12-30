@@ -1540,8 +1540,9 @@ export default function SkyhookSalvageGame() {
                     simTick(autopilotPad(gs))
                 } else {
                     simTick({
-                        up: !!(pad.up || pad.y > 0.25),
-                        down: !!(pad.down || pad.y < -0.25),
+                        // the same sign law the sim reads (#12710): negative y = up
+                        up: !!(pad.up || pad.y < -0.25),
+                        down: !!(pad.down || pad.y > 0.25),
                         left: !!(pad.left || pad.x < -0.25),
                         right: !!(pad.right || pad.x > 0.25),
                         a: !!pad.a, // the winch motor — held lowers/hauls, released holds
