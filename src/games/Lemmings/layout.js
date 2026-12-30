@@ -23,6 +23,15 @@ export const LAYOUT = {
     // HUD row and the stage never fight the wrap. 38 = one 36px row + the 2px
     // row gap (measured, panel-probe #12512).
     panelWrapExtra: 38,
+    // #12516 (scout round 3 gap, #12503): the HUD row is ONE flex row — level
+    // name, clock bar, OUT/IN PLAY/LOST counts, score — and at 390px the name
+    // (the row's only min-w-0 item) truncated to `1. …` under max-w-[38vw]
+    // while the score jammed against the counts. Below 480px the row splits
+    // into two (name + clock above, counts + score below) and the dock's
+    // reserve yields the second row's height so the stage still clears it.
+    // 22 = the two-row stack (20px name row + 2px gap + 28px score row) minus
+    // the single row it replaces (measured, hud-probe #12516).
+    hudNarrowExtra: 22,
     badge: { climber: '#ffd83d', digger: '#9ad6ff' },
     hud: { pre: 'IN PLAY ', mid: ' · LOST ' },
 }
