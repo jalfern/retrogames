@@ -636,3 +636,11 @@ red.
   only a part way" in, a torch-radius around the dot, the original's most
   dangerous terrain. The port's rooms are all fully lit: the limited-visibility
   room, the Kingdom's signature hazard, is missing.
+- **OPEN (scout round, #12494): the phone A face reads FIRE — a verb
+  ADVENTURE does not have.** The registry entry declares no `pad`, so
+  faceLayout's FIRE default rides over the game's own verb: the A face
+  dispatches Space ("Drop Item / Release Bat"), yet the face wears the flame
+  and the word FIRE (shot: the portrait play leg). The #11970/#11974/#12060
+  family (the HOP, JUMP and THRUST precedents): the registry pad should
+  declare `aLabel: 'DROP'` beside the RISE chip's seat. Not built this
+  session — one ship per session, and the guard law was the top gap.
