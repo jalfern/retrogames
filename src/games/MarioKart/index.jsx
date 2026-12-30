@@ -403,6 +403,9 @@ export default function MarioKart() {
                 // #7087 — the release pop: a short upward blip as the kart
                 // leaves the ground, a soft thud as it lands
                 if (ev.e === 'hop' && ev.who === 'PLAYER') audioController.playSweep(300, 900, 0.09, 'square', 0.06)
+                // the ramp's launch (#11411 stage 3): a rising sweep under the
+                // lip — the landing reuses the pop's own 'land' noise.
+                if (ev.e === 'launch' && ev.who === 'PLAYER') audioController.playSweep(220, 980, 0.16, 'square', 0.09)
                 if (ev.e === 'land' && ev.who === 'PLAYER') audioController.playNoise(0.05, 0.07)
                 // the feather's landing (#11165 item 1): the pop's soft
                 // thud, a shade heavier — the leap lands, not the hop.
@@ -621,11 +624,15 @@ export default function MarioKart() {
                 // featherT, so a replayed demo leaps identically. The shadow
                 // reads the higher of the two arcs.
                 const fa = it.o && it.o.featherT > 0 ? Math.sin(Math.PI * (1 - it.o.featherT / CFG.featherDur)) : 0
-                const airAll = Math.max(air, fa)
+                // the ramp's arc (#11411 stage 3): the hop family's sine law
+                // at the wedge's own height — a pure function of airT, so a
+                // replayed demo launches identically.
+                const ra = it.o && it.o.airT > 0 ? Math.sin(Math.PI * (1 - it.o.airT / CFG.rampDur)) : 0
+                const airAll = Math.max(air, fa, ra)
                 // the Thwomp's hover (#11411 stage 2): the block's own lift,
                 // in world pixels like the hop's — the shadow law below shrinks
                 // it with the drop, the pop's own read (air, not a slide).
-                const lift = air * CFG.hopH * s + fa * CFG.featherH * s + (it.liftPx || 0) * s
+                const lift = air * CFG.hopH * s + fa * CFG.featherH * s + ra * CFG.rampH * s + (it.liftPx || 0) * s
                 if (sx + w < 0 || sx - w > W) continue
                 const ga = it.ghost ? 0.45 : 1
                 const twF = it.liftPx ? 1 - (it.liftPx / 130) * 0.5 : 1
@@ -700,8 +707,11 @@ export default function MarioKart() {
             // arc law at the player's 1.6 scale; the shadow reads the higher
             // of the two arcs.
             const fa = P.featherT > 0 ? Math.sin(Math.PI * (1 - P.featherT / CFG.featherDur)) : 0
-            const airAll = Math.max(air, fa)
-            const lift = air * CFG.hopH * 1.6 + fa * CFG.featherH * 1.6
+            // the ramp's arc on the player too (#11411 stage 3): the wedge's
+            // own sine law at the player's 1.6 scale.
+            const ra = P.airT > 0 ? Math.sin(Math.PI * (1 - P.airT / CFG.rampDur)) : 0
+            const airAll = Math.max(air, fa, ra)
+            const lift = air * CFG.hopH * 1.6 + fa * CFG.featherH * 1.6 + ra * CFG.rampH * 1.6
             ctx.save()
             ctx.translate(W / 2, PLAY_H - 30 + bounce)
             ctx.rotate(tilt)

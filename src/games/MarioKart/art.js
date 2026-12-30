@@ -236,6 +236,30 @@ export function buildGround(trk = MARIO) {
         x.restore()
     }
 
+    // ramp (#11411 stage 3): the castle's launch wedge — a stone ramp
+    // spanning the road with its bright lip pointing forward along the arc,
+    // the face a kart leaves over. Render-only: the sim's rampZones() owns
+    // the law (launch, arc, landing), the texture only shows it.
+    for (const r of T.RAMPS) {
+        x.save(); x.translate(r.x, r.y); x.rotate(r.a)
+        const hw = ROAD_R - 10
+        const hl = r.half || 70
+        x.fillStyle = pal.barrier
+        x.beginPath()
+        x.moveTo(-hl, -hw); x.lineTo(hl, -hw + 26); x.lineTo(hl, hw - 26); x.lineTo(-hl, hw)
+        x.closePath(); x.fill()
+        x.fillStyle = pal.barrierTop
+        x.beginPath()
+        x.moveTo(hl - 18, -hw + 24); x.lineTo(hl, -hw + 26); x.lineTo(hl, hw - 26); x.lineTo(hl - 18, hw - 24)
+        x.closePath(); x.fill()
+        x.strokeStyle = 'rgba(0, 0, 0, 0.25)'; x.lineWidth = 3
+        for (let k = 0; k < 3; k++) {
+            const cx = -hl + 26 + k * 30
+            x.beginPath(); x.moveTo(cx, -hw + 22 + k * 5); x.lineTo(cx, hw - 22 - k * 5); x.stroke()
+        }
+        x.restore()
+    }
+
     // oil slicks (#11165 item 6): dark stains the road keeps — a glossy pair
     // of ellipses with a wet sheen, oriented along the track like the dash
     // panels. Render-only: the sim's slicks() owns the law, the texture only

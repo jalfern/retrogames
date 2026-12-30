@@ -939,6 +939,78 @@ console.log('— the castle mechanics (#11411 stage 2): zippers + Thwomps —')
     check('DONUT PLAINS ships no zippers or Thwomps', DONUT.ZIPPS.length === 0 && DONUT.THWOMPS.length === 0)
     check('GHOST VALLEY ships no zippers or Thwomps', GHOST.ZIPPS.length === 0 && GHOST.THWOMPS.length === 0)
 
+    // The ramp (#11411 stage 3): the castle's launch wedge and its air law.
+    // The audit is the zippers' own — asphalt, launch zone clean, grid clear,
+    // and clear of every hazard the arc is supposed to pass over (the wedge
+    // rides the road's middle, so the clearance is measured against each
+    // feature's own footprint). Prove-red: CFG.rampLaunchV to 99 → the launch
+    // law below fails, restore → green.
+    check('BOWSER CASTLE carries the ramp (stage 3 of #11411)', BOWSER.RAMPS.length === 1)
+    check('the ramp rides the road', st2OffRoad(BOWSER.RAMPS) === 0)
+    check('no ramp before the first corner’s exit (the launch zone stays clean)', BOWSER.RAMPS.every((r) => r.s > BOWSER.len * 0.2))
+    check('no ramp inside the grid footprint (rows 60-480 behind the line)', BOWSER.RAMPS.every((r) => r.s < BOWSER.len - 520))
+    check('the wedge fits inside the road', BOWSER.RAMPS.every((r) => Math.abs(r.lat) + CFG.rampHalf <= BOWSER.ROAD_R),
+        `ROAD_R ${BOWSER.ROAD_R}`)
+    const arcD = (a, b) => { const d = Math.abs(a.s - b.s); return Math.min(d, BOWSER.len - d) }
+    // the spin hazards are the clearance law: the arc passes over slicks and
+    // Thwomps by design, so the wedge's window (arc ± half) must stay clear
+    // of both. Boxes and dash panels are pickups/boosts — the feather's own
+    // law lets a leaping kart take one, so they ride the zone freely.
+    check('the ramp is clear of every slick and Thwomp (the spin hazards the arc passes over)',
+        BOWSER.RAMPS.every((r) => [...BOWSER.SLICKS, ...BOWSER.THWOMPS].every((o) =>
+            arcD(r, o) > r.half + (o.r || CFG.thwompR) + 20)),
+        `len ${BOWSER.len.toFixed(0)}`)
+    check('MARIO / DONUT / GHOST ship no ramps (the castle’s signature)',
+        TRACK.RAMPS.length === 0 && DONUT.RAMPS.length === 0 && GHOST.RAMPS.length === 0)
+
+    // The air law, seat-style like the slicks and the Thwomp: seat a rolling
+    // kart at the wedge's mouth at launch speed and roll over it. The launch
+    // is the gate's law (v >= rampLaunchV over the window); the arc is the
+    // hop family's (airT counts down from rampDur); the landing announces
+    // itself with the pop's own event (#7087); and the zone is clean, so the
+    // whole pass takes no spin. A slow kart is untouched — the wedge launches
+    // a racer, not a parked one.
+    {
+        const g2 = makeGame(1, BOWSER, 0)
+        g2.phase = 'race'
+        const k = g2.karts[0]
+        for (let i = 0; i < 40; i++) step(g2, {})
+        const r = BOWSER.RAMPS[0]
+        k.x = r.x - Math.cos(r.a) * 40; k.y = r.y - Math.sin(r.a) * 40
+        k.hint = r.i; k.idx = r.i; k.a = r.a; k.v = 8
+        let launched = false; let airMid = 0; let landed = false; let spunAir = false
+        for (let i = 0; i < 70; i++) {
+            step(g2, { u: true })
+            if (g2.events.some((e) => e.e === 'launch' && e.who === k.name)) launched = true
+            if (k.airT > airMid) airMid = k.airT
+            if (k.airT > 0 && g2.events.some((e) => e.e === 'spin' && e.who === k.name)) spunAir = true
+            if (launched && g2.events.some((e) => e.e === 'land' && e.who === k.name)) landed = true
+        }
+        check('the wedge launched a rolling kart at launch speed', launched, `airT peak ${airMid}`)
+        check('the launch rode the hop family’s sine arc from rampDur', airMid === CFG.rampDur, `airT peak ${airMid} of ${CFG.rampDur}`)
+        check('the arc landed with the pop’s own land event (#7087)', landed)
+        check('the airborne pass took no spin inside the clean zone', !spunAir)
+        check('a slow kart over the wedge does not launch (the gate’s law)', (() => {
+            const g3 = makeGame(1, BOWSER, 0)
+            g3.phase = 'race'
+            const k3 = g3.karts[0]
+            for (let i = 0; i < 40; i++) step(g3, {})
+            k3.x = r.x - Math.cos(r.a) * 40; k3.y = r.y - Math.sin(r.a) * 40
+            k3.hint = r.i; k3.idx = r.i; k3.a = r.a; k3.v = 2
+            for (let i = 0; i < 70; i++) step(g3, { u: true })
+            return !g3.events.some((e) => e.e === 'launch' && e.who === k3.name)
+        })())
+        check('the arc is additive state — stateHash never mixes it (the pins stand)', (() => {
+            const g4 = makeGame(1, BOWSER, 0)
+            g4.phase = 'race'
+            const k4 = g4.karts[0]
+            for (let i = 0; i < 40; i++) step(g4, {})
+            const h0 = stateHash(g4)
+            k4.airT = CFG.rampDur; k4.rampCd = CFG.rampCd
+            return stateHash(g4) === h0
+        })())
+    }
+
     // The crush law, seat-style like the slicks: seat the player under a
     // Thwomp one tick before it lands and roll. The clock is set the honest
     // way — g.tick is the sim's only time, so the proof sets it and steps.

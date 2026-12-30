@@ -46,6 +46,15 @@ export const CFG = {
     // — the WIN gate's race measures the threading), so the pins stand.
     zipBoost: 75, zipHalf: 25,
     thwompR: 40, thwompDown: 50, thwompSlam: 14,
+    // the castle's stage 3 (#11411): the ramp and its air law. A ROLLING
+    // kart at launch speed or faster, over the wedge's arc window +
+    // lateral half-width, leaves the ground on the hop family's sine arc
+    // at ramp height; while the arc lives the kart is AIRBORNE and slicks,
+    // burrows, shells and peels pass underneath (the feather's law, #11165)
+    // — rival karts still collide (the jump is short and low, documented
+    // below). Pure Z + hazard skip: no motion code reads airT and
+    // stateHash does not mix it, so the pinned streams stand byte-identical.
+    rampDur: 28, rampH: 16, rampLaunchV: 5, rampHalf: 90, rampCd: 90,
     // the eight-racer grid (#11384 stage 2): rows CFG.gridSp apart by arc
     // length, alternating columns at lat ±85 — the cart's compact 2-wide
     // stagger, eight deep. The footprint (rows 60-480 px behind the line)
@@ -176,7 +185,7 @@ function mkKart(def, row, trk, battle = false) {
         x: p.x + Math.cos(p.a + Math.PI / 2) * lat,
         y: p.y + Math.sin(p.a + Math.PI / 2) * lat,
         a: p.a, v: 0, idx: i, hint: i,
-        item: null, boxes: 0, boostT: 0, spinT: 0, slickCd: 0, driftT: 0, hopT: 0, starT: 0, smallT: 0, featherT: 0, triCharges: 0, steerVis: 0,
+        item: null, boxes: 0, boostT: 0, spinT: 0, slickCd: 0, driftT: 0, hopT: 0, starT: 0, smallT: 0, featherT: 0, airT: 0, rampCd: 0, triCharges: 0, steerVis: 0,
         cp: 0, lap: 0, crossed: false, lapStart: 0, lapTimes: [], place: row + 1,
         finished: false, finishT: 0, bananas: 0,
         offroad: false, bumpCd: 0, anim: 0,
@@ -512,6 +521,15 @@ function drive(g, k, inp) {
     // peel can touch a leaping kart, so there is no spin-cancels law to
     // write (the immunity IS the law).
     if (k.featherT > 0) { k.featherT--; if (k.featherT === 0) g.events.push({ e: 'featherland', who: k.name }) }
+    // the ramp's air law (#11411 stage 3): counts down like the feather's;
+    // the landing announces itself the way the pop's does (#7087). rampCd
+    // was set at launch and outlasts the arc, so a slow landing inside the
+    // window is not re-launched (the slickCd's own law). Nothing cuts the
+    // arc short — no ordnance, bump or peel can touch an airborne kart, so
+    // there is no spin-cancels law to write (the immunity IS the law, the
+    // leap's own words).
+    if (k.airT > 0) { k.airT--; if (k.airT === 0) g.events.push({ e: 'land', who: k.name }) }
+    if (k.rampCd > 0) k.rampCd--
     k.v = Math.max(0, k.v)
     k.x += Math.cos(k.a) * k.v
     k.y += Math.sin(k.a) * k.v
@@ -594,7 +612,7 @@ function boxes(g, k) {
 // spin bled the speed out (the spin-lock law).
 function slicks(g, k) {
     if (k.finished || k.v <= 1) return
-    if (k.spinT > 0 || k.starT > 0 || k.featherT > 0) return
+    if (k.spinT > 0 || k.starT > 0 || k.featherT > 0 || k.airT > 0) return
     if (k.slickCd > 0) return
     for (const s of g.trk.SLICKS) {
         if (Math.hypot(k.x - s.x, k.y - s.y) < s.r) {
@@ -615,6 +633,38 @@ function slicks(g, k) {
 // stage 3. Placement rides OFF the certified line's envelope (track.js — the
 // WIN gate measures the threading), so the pinned streams stand: the human
 // line rides the rim, the proven paces never touch one.
+// The ramp (#11411 stage 3): the castle's launch wedge — the cart's ramps
+// the stage-2 comment deferred ("the ramp's air law waits with stage 3").
+// The law is the feather's family: a ROLLING kart at launch speed or faster
+// over the wedge's arc window + lateral half-width leaves the ground on a
+// deterministic sine arc (the renderer reads airT the way it reads hopT and
+// featherT); while the arc lives the kart is AIRBORNE — slicks, burrows,
+// shells and peels pass underneath — and rival karts still collide (the
+// jump is short and low: a leap over the traffic is the feather's gift, the
+// wedge's is the air; documented interpretation). Launch sets rampCd so a
+// slow landing inside the window is not re-launched (the slickCd's own
+// law); a popping kart does not launch (hopT gate) and a spinning one
+// cannot. Placement rides the road (track.js rampDefs); the zone is audited
+// clear of slicks, burrows, boxes, dash panels, zippers, Thwomps and the
+// grid footprint by kartcheck, and the arc changes no motion, so the pinned
+// streams stand byte-identical with the wedge ON the racing line.
+function rampZones(g, k) {
+    if (k.finished || k.out || k.v < CFG.rampLaunchV) return
+    if (k.spinT > 0 || k.hopT > 0 || k.airT > 0 || k.rampCd > 0) return
+    const R = g.trk.RAMPS
+    if (!R || !R.length) return
+    const s = g.trk.pts[k.idx].s
+    const n = g.trk.nearest(k.x, k.y, k.idx)
+    for (const r of R) {
+        if (s > r.s0 && s < r.s1 && Math.abs(n.lat - r.lat) < CFG.rampHalf) {
+            k.airT = CFG.rampDur
+            k.rampCd = CFG.rampCd
+            g.events.push({ e: 'launch', who: k.name })
+            return
+        }
+    }
+}
+
 function zippers(g, k) {
     if (k.finished || k.v < 1) return
     const Z = g.trk.ZIPPS
@@ -659,7 +709,7 @@ function thwompsStep(g) {
         if (!cyc.justLanded) continue
         g.events.push({ e: 'thwompland', who: tw.id })
         for (const k of g.karts) {
-            if (k.out || k.finished || k.v <= 1 || k.spinT > 0 || k.starT > 0 || k.featherT > 0) continue
+            if (k.out || k.finished || k.v <= 1 || k.spinT > 0 || k.starT > 0 || k.featherT > 0 || k.airT > 0) continue
             if (Math.hypot(k.x - tw.x, k.y - tw.y) < CFG.thwompR) spin(k, g, 'thwomp', null)
         }
     }
@@ -696,7 +746,7 @@ function gophersStep(g, inp, K = g.karts[0]) {
     for (const gp of g.gophers) {
         if (gp.cd > 0) { gp.cd--; continue }
         if (gp.state === 'lurk') {
-            if (P.finished || P.v <= 1 || P.spinT > 0 || P.starT > 0 || P.featherT > 0) continue
+            if (P.finished || P.v <= 1 || P.spinT > 0 || P.starT > 0 || P.featherT > 0 || P.airT > 0) continue
             if (Math.hypot(P.x - gp.x, P.y - gp.y) < CFG.gopherGrabR) {
                 gp.state = 'ride'; gp.rider = P.name
                 P.gopherOn = true; P.gopherShakes = 0; P.gopherSteer = 0
@@ -706,7 +756,7 @@ function gophersStep(g, inp, K = g.karts[0]) {
             if (gp.rider !== P.name) continue
             // the swirl and the leap throw the rider — a gopher cannot hold on
             // in a spin or ride the pop's arc (the immunity family's own escape)
-            if (P.spinT > 0 || P.finished || P.featherT > 0) { throwGopher(g, gp, P); continue }
+            if (P.spinT > 0 || P.finished || P.featherT > 0 || P.airT > 0) { throwGopher(g, gp, P); continue }
             const steer = typeof inp.steer === 'number' ? inp.steer : ((inp.l ? -1 : 0) + (inp.r ? 1 : 0))
             const sgn = Math.sign(steer)
             if (sgn !== 0) {
@@ -814,14 +864,14 @@ function shellsStep(g) {
             // the peel stays for the next kart. Invincible, not absorbing.
             // The feather's leap (#11165 item 1) reads the same: the shell
             // passes UNDERNEATH a leaping kart, it does not absorb.
-            if (k.name === s.from || k.finished || k.out || k.spinT > 0 || k.starT > 0 || k.featherT > 0) continue
+            if (k.name === s.from || k.finished || k.out || k.spinT > 0 || k.starT > 0 || k.featherT > 0 || k.airT > 0) continue
             if (Math.hypot(k.x - s.x, k.y - s.y) < CFG.hitR) { s.life = 0; spin(k, g, s.red ? 'redshell' : 'shell', s.from) }
         }
     }
     g.shells = g.shells.filter((s) => s.life > 0)
     for (const b of g.bananas) {
         for (const k of g.karts) {
-            if (k.finished || k.out || k.spinT > 0 || k.starT > 0 || k.featherT > 0) continue   // the star aura (#11179); the leap passes over the peel (#11165 item 1)
+            if (k.finished || k.out || k.spinT > 0 || k.starT > 0 || k.featherT > 0 || k.airT > 0) continue   // the star aura (#11179); the leap passes over the peel (#11165 item 1); the ramp's arc the same (#11411 stage 3)
             if (Math.hypot(k.x - b.x, k.y - b.y) < CFG.bananaR && k.v > 1.5) {
                 b.gone = true
                 const own = g.karts.find((o) => o.name === b.from)
@@ -955,6 +1005,7 @@ export function step(g, inp, inp2) {
         boxes(g, k)
         slicks(g, k)
         zippers(g, k)
+        rampZones(g, k)
     }
     // the burrows read the player's live input for the shake law (#11411) —
     // pd is the normalized player pin, the same figure drive() just rode.

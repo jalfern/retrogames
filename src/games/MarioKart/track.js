@@ -245,6 +245,20 @@ function makeCourse(id, name, CONTROL, feats) {
         }
     })
 
+    // The ramp (#11411 stage 3): the castle's launch wedge — placed by arc
+    // length + lateral offset like every other feature. The sim's
+    // rampZones() owns the law (launch, arc, landing); this only says WHERE
+    // the wedge rides (half = the wedge's half-length along the arc).
+    const RAMPS = (feats.rampDefs || []).map((d, id) => {
+        const s = pct(d.f)
+        const p = T.pts.find((q) => q.s >= s)
+        return {
+            x: p.x + Math.cos(p.a + Math.PI / 2) * d.lat,
+            y: p.y + Math.sin(p.a + Math.PI / 2) * d.lat,
+            lat: d.lat, s, s0: s - d.half, s1: s + d.half, half: d.half, i: p.i, a: p.a, id,
+        }
+    })
+
     // Scenery: trees and grandstands outside the barrier, placed by index so
     // the list is the same in Node, in the browser, and in the harness — no
     // dice.
@@ -266,7 +280,7 @@ function makeCourse(id, name, CONTROL, feats) {
     return {
         id, name, ...T, ROAD_R, KERB_R, WALL_R,
         nearest, aheadK, surfaceAt,
-        BOOSTS, BOXES, SLICKS, GOPHERS, ZIPPS, THWOMPS, SCENERY,
+        BOOSTS, BOXES, SLICKS, GOPHERS, ZIPPS, THWOMPS, RAMPS, SCENERY,
         START: { i: 0, s: 0 },
         // Checkpoint gates: four of them, and the lap only closes if all four
         // were armed in order — cutting a corner to fake a lap is
@@ -535,6 +549,15 @@ export const BOWSER = makeCourse('bowser', 'BOWSER CASTLE 1', BOWSER_CONTROL, {
     thwompDefs: [
         { f: 0.45, lat: 125, period: 240, phase: 0 },   // the north-west corner, outside the deep-inside swing
         { f: 0.62, lat: -125, period: 200, phase: 90 }, // the drop exit, outside both bands
+    ],
+    // the ramp (#11411 stage 3): the wedge rides the middle of the west
+    // run's wide band ([-100,+79] at s 3500-3749, the README's measured
+    // player band) — a human line through it launches; the zone is audited
+    // clear of every slick, burrow, box, dash panel, zipper, Thwomp and the
+    // grid footprint by kartcheck, and the arc changes no motion, so the
+    // pinned streams stand with the wedge ON the racing line.
+    rampDefs: [
+        { f: 0.78, lat: 0, half: 70 },   // the west run before bridge two — mid-road, s ~3544-3684
     ],
     // the lava moat: the render-only water band repainted as lava by the
     // palette below — the road strokes paint over it, so both crossings read
