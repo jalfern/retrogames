@@ -648,6 +648,7 @@ export function tickMc(gs, cmd = null) {
     const smartWrecks = []
 
     gs.warheads.forEach((m) => {
+        if (m.forkFx > 0) m.forkFx-- // #12464 slice 2 — the fork flash wears off
         if (m.smart) { stepSmartBomb(gs, m); return } // #3630 — it reads the sky, not just its target
         // #12464 gap 1 — the fork: an armed mother crosses SPLIT_Y and
         // releases her sibling ONCE (m.split). The mother keeps her town; the
@@ -672,7 +673,12 @@ export function tickMc(gs, cmd = null) {
                     speed: m.speed,
                     color: '#ff0000',
                     coverUntil: 0,
+                    forkFx: 10, // #12464 slice 2 — the fork's tell: the sibling
+                    // wears a short-lived flash at the fork point so the eye
+                    // learns the moment one trail becomes two (pure render
+                    // data; the sim never reads it).
                 })
+                gs.events.push('split')
             }
         }
         const dx = m.targetX - m.x
@@ -953,7 +959,31 @@ export function attractSmart(gs) {
 // A/B sweep can prove the bonus never costs a city.
 export function gunnerStep(gs, opts = {}) {
     if (gs.state !== 'playing') return null
-    const live = gs.warheads.filter((m) => !m.dead && !m.smart).sort((a, b) => b.y - a.y)
+    // #12464 slice 2 — split-ETA urgency, the #2379 port (MISSILE BATTLE
+    // planner.js): a warhead still carrying an unspent split is a CLOCK, not
+    // just a fall — after its split tick it becomes two threats where it was
+    // one. The arcade answers mothers BEFORE the split (one round denies the
+    // second tube of work), so urgency is the sooner of ground-ETA and
+    // split-ETA. The key engages only while an armed mother is still above
+    // the fork line; an unarmed sky holds no mothers, so the sort reduces to
+    // the untouched lowest-first order and every legacy trace replays
+    // byte-identical (the slice-1 seam holds).
+    const etaOf = (m) => {
+        const dx = m.targetX - m.x
+        const dy = m.targetY - m.y
+        const dist = Math.sqrt(dx * dx + dy * dy)
+        const gEta = m.speed > 0 ? dist / m.speed : 0
+        if (gs.splitHail && m.mother && !m.split && m.y < SPLIT_Y) {
+            const vy = dist > 0 ? (dy / dist) * m.speed : 0
+            if (vy > 0) return Math.min(gEta, (SPLIT_Y - m.y) / vy)
+        }
+        return gEta
+    }
+    const hasClock = gs.splitHail &&
+        gs.warheads.some((m) => !m.dead && !m.smart && m.mother && !m.split && m.y < SPLIT_Y)
+    const live = gs.warheads
+        .filter((m) => !m.dead && !m.smart)
+        .sort(hasClock ? (a, b) => etaOf(a) - etaOf(b) || b.y - a.y : (a, b) => b.y - a.y)
     // #3711 deep-wave doctrine, engaged only when the magazine cannot pay 1:1
     // (clusterMode is the measured deficit — the mirror of #3638's reserve
     // rule). Where it can, this loop is the untouched earliest-intercept

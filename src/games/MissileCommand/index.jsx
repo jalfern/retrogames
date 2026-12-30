@@ -762,6 +762,15 @@ const MissileCommandGame = () => {
                     audioController.playTone(740, 0.1, 'square', 0.12)
                     audioController.playTone(1180, 0.08, 'square', 0.09, 0.09)
                 }
+                // #12464 slice 2 — the fork's voice: a dry double crack, two
+                // quick high ticks a fourth apart — the sound of one trail
+                // becoming two. Nothing else cracks this tight and high: the
+                // smart warble DESCENDS on saw, the kill crunches ride noise
+                // under a boom, and the payout climbs ride triangle.
+                else if (ev === 'split') {
+                    audioController.playTone(1560, 0.035, 'square', 0.09)
+                    audioController.playTone(2080, 0.04, 'square', 0.08, 0.05)
+                }
                 // #3707 crowd kill — one ring sweeping several warheads must
                 // sound like the windfall it is: a bright stacked chirp per
                 // co-kill, each one higher than the last, riding under the
@@ -1114,6 +1123,20 @@ const MissileCommandGame = () => {
 
                 ctx.fillStyle = m.cruise ? '#ffd23d' : '#ffffff'
                 ctx.fillRect(m.x - 1, m.y - 1, 2, 2)
+
+                // #12464 slice 2 — the fork's tell: for a few ticks the
+                // sibling flashes an expanding white ring at the fork point
+                // where its trail begins, so the moment one trail becomes two
+                // reads even in a saturated sky (the #3638 lesson: 1-2 px
+                // survives device scale 1 on the phone board). Pure render —
+                // the sim never reads forkFx.
+                if (m.forkFx > 0) {
+                    ctx.strokeStyle = m.forkFx > 5 ? '#ffffff' : 'rgba(255,255,255,0.55)'
+                    ctx.lineWidth = 1
+                    ctx.beginPath()
+                    ctx.arc(m.startX, m.startY, 11 - m.forkFx, 0, Math.PI * 2)
+                    ctx.stroke()
+                }
             })
 
             // #3630 smart bombs — the arcade said you'd know one by the bend:

@@ -200,6 +200,98 @@ console.log('the gunner: waves 1..5 clean across the seeded sweep (the WATCH rou
     ok(minCities === 6 && minSilos === 3, 'no sweep seed lost so much as a silo', `worst ${minCities}/6 cities, ${minSilos}/3 silos`)
 }
 
+// ------------------------------------------- the armed sweep (#12464 slice 2) ----
+console.log('the armed hail: waves 1..5 clean across the seeded sweep WITH splitters in the sky')
+{
+    const SEEDS = 24
+    let clean = 0, denied = 0, splitForks = 0, shotsPer = 0
+    const lost = []
+    for (let s = 1; s <= SEEDS; s++) {
+        const seed = s * 7919 + 3
+        const gs = makeRun(seed, { splitHail: true })
+        let shots = 0, guard = 0
+        const seen = new Map() // mother id -> live object (fates read off it)
+        while (gs.wave <= PROVEN_WAVES && !gs.over && guard++ < 60000) {
+            const cmd = gunnerStep(gs)
+            for (const m of gs.warheads) if (m.mother) seen.set(m.id, m)
+            tickMc(gs, cmd)
+            shots += gs.events.filter((e) => e === 'pew').length
+            splitForks += gs.events.filter((e) => e === 'split').length
+            for (const [id, m] of seen) {
+                if (gs.warheads.some((x) => x.id === id && !x.dead)) continue
+                // the mother is gone: killed (or landed) — the fork law is
+                // whether she crossed SPLIT_Y before that (a splitter is
+                // already counted by its 'split' event)
+                if (m.split !== true) denied++
+                seen.delete(id)
+            }
+        }
+        const c = citiesAlive(gs), si = gs.silos.filter((x) => x.alive).length
+        if (!gs.over && gs.wave > PROVEN_WAVES && c === 6 && si === 3) clean++
+        else lost.push(`${seed}@w${gs.wave}c${c}s${si}`)
+        shotsPer += shots
+    }
+    ok(clean === SEEDS, `every armed seed clears waves 1..${PROVEN_WAVES} with 6 cities AND 3 silos`,
+        clean === SEEDS ? '' : `lost: ${lost.join(' ')}`)
+    // The receipt at sweep scale: the armed sky carries mothers (the slice-1
+    // pins prove the fork law itself), and the gunner's sky never lets one
+    // reach the fork line — denied before the split, one round per mother
+    // denies the second tube. (The ETA SORT itself is pinned by the synthetic
+    // sky below — waves 1..5 alone are denied by the intercept-HIGH doctrine
+    // with or without it; the port is the saturated-sky law, #2379.)
+    ok(denied > 0, `the armed sky's mothers die before the fork line — ${denied} answered before splitting across ${SEEDS} seeds`,
+        'mothers that fork here would mean the sky outgrew the doctrine')
+    ok(splitForks === 0, `the expert gunner denies every fork (${splitForks} splits over ${SEEDS} armed seeds)`,
+        'a fork under the gunner means the hail outgrew the intercept doctrine')
+    // Economy under the extra bodies: the gunner still pays roughly one round
+    // per threat (mothers die BEFORE the split — one round denies the second
+    // tube), so the armed sky costs at most the base hail plus its forks.
+    const warheads = Array.from({ length: PROVEN_WAVES }, (_, i) => 10 + (i + 1) * 2).reduce((a, b) => a + b, 0)
+    const avg = shotsPer / SEEDS
+    ok(avg <= (warheads + splitForks / SEEDS) * 1.2, `armed economy holds: ${avg.toFixed(1)} shots avg vs ${warheads}+forks`,
+        'spray is a rule break')
+}
+
+// ------------------------------------------------- split-ETA urgency (#2379 port) --
+console.log('the gunner answers mothers BEFORE the split — urgency is the sooner of ground-ETA and split-ETA')
+{
+    // Two identical skies, one difference: the armament. A mother six ticks
+    // above the fork line (split-ETA ~3 ticks at speed 2) and an ordinary
+    // warhead 170 px lower (ground-ETA ~55). The armed sky must answer the
+    // mother first — one round denies the second tube of work; the unarmed
+    // sky keeps the untouched lowest-first doctrine.
+    const mk = (armed) => {
+        const gs = makeRun(99, armed ? { splitHail: true } : {})
+        gs.warheads.length = 0
+        gs.warheads.push({
+            id: 1, x: 400, y: SPLIT_Y - 6, startX: 400, startY: 0,
+            targetX: 400, targetY: 530, speed: 2, color: '#ff0000', coverUntil: 0,
+            ...(armed ? { mother: true } : {}),
+        })
+        gs.warheads.push({
+            id: 2, x: 760, y: 420, startX: 760, startY: 0,
+            targetX: 760, targetY: 530, speed: 2, color: '#ff0000', coverUntil: 0,
+        })
+        return gs
+    }
+    const armed = gunnerStep(mk(true))
+    ok(armed != null && armed.aimY < SPLIT_Y + 40,
+        'the armed gunner meets the mother at the fork line, not the lower warhead',
+        armed ? `aimY=${armed.aimY}` : 'no shot')
+    const bare = gunnerStep(mk(false))
+    ok(bare != null && bare.aimY > SPLIT_Y + 60,
+        'the unarmed gunner keeps lowest-first — the port never touches an unarmed sky',
+        bare ? `aimY=${bare.aimY}` : 'no shot')
+    // And the clock runs out: once every mother has split, the sky is back to
+    // the untouched lowest-first order (the siblings are ordinary warheads).
+    const gs = mk(true)
+    gs.warheads[0].split = true
+    const after = gunnerStep(gs)
+    ok(after != null && after.aimY > SPLIT_Y + 60,
+        'a spent clock releases the sort — the lowest warhead is answered next',
+        after ? `aimY=${after.aimY}` : 'no shot')
+}
+
 // ------------------------------------------------------------ doctrine ---------
 console.log('doctrine pins: intercept HIGH, urgent first, cover-then-retry')
 {
