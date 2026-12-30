@@ -303,6 +303,25 @@ coins sit in the walking band rather than the 2–3-row-over trail convention. F
 (`docs/ART.md` bar): a full-hold jump at run speed rises ≈127px ≈ 8 tiles, so every shelf
 is inside one jump of the ground and of its neighboring island.
 
+**The platform-aware spawn lift (#12577).** 1-3 fields its pit-chain enemies *on* the
+chain's columns — goombas 33/50/66/105/124/152 and koopas 39/56/99 — but the ground
+line under those columns *is* the pit, and a ground-level spawn fell through the void
+the moment the camera woke it: the player watched an enemy appear at the screen edge
+and drop into a hole it never touched (the col-39 koopa was gone within ~1.2s). The
+lift stands a *walking ground* enemy (not bowser, not a sky rider, not a bullet bill)
+whose spawn column has no surface at the ground line on the chain's lowest deck
+instead: the first `solidAt` row scanning r=12..3, and `solidAt` refuses SEMI/HIDDEN
+(#6134 discipline), so a deck the enemy physics cannot see is never a lift target.
+Ground-solid columns spawn exactly as before — the certified routes never see the
+lift. The enemies' *walking laws* are the original's and are unchanged by this:
+goombas, green koopas and buzzy beetles all walk off ledges (only the red koopa turns
+at an edge, and this clone fields no red koopa), so the lift is a spawn surface, not a
+cage — the lifted goomba on [31,33,9] stands up on its deck, then walks off the edge
+and the pit takes it. `mariocheck`'s `[spawnlift 1-3]` pins prove both beats (the
+koopa spawns on its deck; the goomba stands, then walks off), fail-proven in both
+directions: disabling the lift turns the first pin red, and a goomba trapped on its
+deck would turn the second.
+
 **1-4 (castle)** adds two hazards the rest of the game does not have:
 
 - **Lava** — pits whose floor is drawn molten. There is deliberately no second collision
@@ -527,6 +546,24 @@ a wall), bump+collect (jump → `cell` 7→5, `powerups()` shows `oneup`, chase 
   route is deterministic at any `?seed=` (measured identical traces across three seeds).
   Remaining: 1-4's col-31 firebar kills the autopilot at col 33 (measured, fresh-entry runs
   too) — a phase/timing gate is the next lever toward whole-game certification.
+- **The autopilot's 1-3 leg is red again — the spawn lift put an enemy on the route
+  (#12582, measured 2026-12-30).** #12577's platform-aware spawn lift stands the col-66
+  goomba *on* deck [65,67,9] (it used to fall through pit [64,70] at spawn); the
+  terrain-only autopilot's `simJump`/`trapAt` cannot see the deck — its hop/burn windows
+  are |feetΔ| < 20/26px and the deck sits 64px above the ground line — so its landing
+  prediction at cols 65–67 says "solid" and Mario lands on the goomba: gameover at col
+  64, 3/7 pits witnessed. `autopilotcheck` is 13/16 (the 1-1 legs are byte-identical;
+  this supersedes the 16/16 note above, measured before the lift existed). Advisory
+  only — MANUAL_CHECK, not CI — and #12582 owns the fix (a deck-aware landing-threat
+  rule shaped like #2111's air brake). The route is still hand-crossable: the goomba
+  walks off the deck's left edge in ~0.5s and the pit takes it.
+- **The col-20 koopa still falls into pit 1 (known quirk, #12577 left it alone).** Col
+  20 is the one-column gap between chain decks [17,19,9] and [21,23,8] — no surface
+  under it, so the spawn lift has nothing to grab, and the koopa drops into the void
+  when the camera wakes it (probe-verified: y=184 at spawn, gone after activation).
+  Moving or lifting it would be a *route* change, not a spawn fix: it sits on the
+  certified pit-1 line (#2111's route analysis references a col-20 koopa bounce), so
+  the honest move is to document it, not to tune the level around it.
 - **Starman shipped** (#9927). 1-1's one star brick (col 94, row 9 — TMK: the original's
   Starman hides in *bricks only*) pays out on a head bump and empties like a ? block, never
   breaking. The item slides faster than a mushroom (IGN: "bounces around quickly when

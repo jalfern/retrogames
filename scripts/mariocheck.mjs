@@ -1254,6 +1254,62 @@ r.check('gamepad hidden on attract', onAttract === 0, `found=${onAttract}`)
     }
 }
 
+// ---- #12577: the platform-aware spawn lift ----
+// 1-3 fields its pit-chain enemies ON the chain's columns (goomba 33, koopa
+// 39/56/99), but the ground line under those columns is the pit — so a
+// ground-level spawn fell through the void the moment the camera woke it (the
+// col-39 koopa was gone within ~1.2s, before the player could read it). The
+// spawn lift stands a walking ground enemy whose spawn column has no surface at
+// the ground line on the chain's lowest deck instead. The enemies' walking laws
+// are the original's and are unchanged by this: goombas, green koopas and buzzy
+// beetles all walk off ledges (only the red koopa turns at an edge, and this
+// clone fields no red koopa), so the lift is a spawn surface, not a cage.
+// These pins prove the lift on two decks: the lifted koopa on [38,40,9] spawns
+// on its deck, and the lifted goomba on [31,33,9] walks off its edge and the
+// pit takes it (the unchanged walk-off law).
+{
+    const toChain = async () => {
+        await fresh()
+        await page.evaluate(() => window.__marioTest.start())
+        await page.waitForFunction(() => window.__marioTest.getState().state === 'play', null, { timeout: 8000 })
+        await page.evaluate(() => window.__marioTest.gotoLevel(1))
+        await page.waitForTimeout(200)
+        // Wake the chain from the EAST strip (col 42, clear of pit [30,40]): the
+        // camera activates both deck enemies, and the goomba's fall drops AWAY
+        // from the watcher — standing west of the pit, the falling goomba lands
+        // on the observer's head and reloads the room mid-pin (#12577 probe).
+        await page.evaluate(() => window.__marioTest.teleport(42, 13))
+        await page.waitForTimeout(300)
+    }
+
+    // Pin 1 — the lift: the col-39 koopa spawns ON its deck ([38,40,9], row 9 —
+    // y = 9*16 - 24 = 120), not at ground level over the pit (y = 184), and it
+    // is still alive a moment later: before the lift it fell through the pit on
+    // its activation frame and was gone before the player could read it.
+    await toChain()
+    let lifted = false
+    try { await page.waitForFunction(() => { const k = window.__marioTest.enemies().find((e) => e.type === 'koopa' && e.col >= 37 && e.col <= 41); return !!k && k.y < 150 }, null, { timeout: 6000 }); lifted = true } catch { /* never woke, or fell */ }
+    r.check('[spawnlift 1-3] the col-39 koopa spawns on its chain deck, not through the pit', lifted, `lifted=${lifted}`)
+
+    // Pin 2 — the lift on the goomba's deck, and the walk-off law it must not
+    // break: the col-33 goomba stands up ON [31,33,9] (row 9 — y = 9*16 - 16 =
+    // 128, not the ground-line 192 over the pit), then walks off the deck's left
+    // edge and the pit takes it. Goombas walk off ledges in the original (so do
+    // green koopas and buzzy beetles — only the red koopa turns at an edge, and
+    // this clone fields none), so the lift is a spawn surface, not a cage: a
+    // goomba trapped on the deck fails the second wait, and a lift that never
+    // fired fails the first.
+    await toChain()
+    let stood = false, walkedOff = false
+    try {
+        await page.waitForFunction(() => window.__marioTest.enemies().some((e) => e.type === 'goomba' && e.col >= 30 && e.col <= 35 && e.y < 150), null, { timeout: 6000 })
+        stood = true
+        await page.waitForFunction(() => !window.__marioTest.enemies().some((e) => e.type === 'goomba' && e.col >= 30 && e.col <= 35), null, { timeout: 12000 })
+        walkedOff = true
+    } catch { /* never stood on the deck, or never left it */ }
+    r.check('[spawnlift 1-3] the lifted goomba stands on its deck, then walks off into the pit (law unchanged)', stood && walkedOff, `stood=${stood} walkedOff=${walkedOff}`)
+}
+
 // ---- #9943 platforms bullet (moving half): the 1-3 lift ferry ----
 // Pit [30,40]'s mid-chain segment is a ferry: a 3-tile BRICK deck at row 7 whose
 // left column ping-pongs cols 34..36 (covering 34..38) at 0.5 px/tick. Laws the
@@ -1310,10 +1366,22 @@ r.check('gamepad hidden on attract', onAttract === 0, `found=${onAttract}`)
     // overlaps his column for the whole rise; his feet must get clearly above the
     // deck top (112). A solid deck would bump his head at its underside and the
     // apex could never clear 112 — the pass-through is the law's proof.
+    // Staging note (#12577): the ledge now has an occupant — the lifted col-39
+    // koopa stands on [38,40,9] instead of falling through the pit, one tile
+    // from where this pin lands. Put it down with a point-blank fireball on the
+    // FIRST frame after the teleport: a settle before the throw lets the koopa
+    // reach Mario first, and hurt() strips fire to small — the flame never
+    // fires, the koopa stays alive, and it kills the staging Mario once the
+    // invuln blink ends (measured, #12577 probe). A flipped koopa is
+    // collisionless, so the ledge is clear and the one-way law below is what
+    // stays under test.
     await toAthletic()
-    try { await page.waitForFunction(() => window.__marioTest.lifts()[0].col >= 35.7, null, { timeout: 6000 }) } catch { /* patrol never reached the end: the pin reports it */ }
+    await page.evaluate(() => window.__marioTest.setPower('fire'))
     await page.evaluate(() => window.__marioTest.teleport(38, 9))
+    await page.evaluate(() => window.__marioTest.throwFire())
+    try { await page.waitForFunction(() => window.__marioTest.enemies().every((e) => e.type !== 'koopa' || e.col < 37 || e.col > 41 || e.flip), null, { timeout: 4000 }) } catch { /* the fire never reached: the pin reports it */ }
     await page.waitForTimeout(200)   // settle: the jump latch needs a grounded frame
+    try { await page.waitForFunction(() => window.__marioTest.lifts()[0].col >= 35.7, null, { timeout: 6000 }) } catch { /* patrol never reached the end: the pin reports it */ }
     await page.keyboard.press('Space')
     let apex = 9999
     for (let i = 0; i < 30; i++) { const s = await st(); apex = Math.min(apex, s.y + s.h); await page.waitForTimeout(30) }
