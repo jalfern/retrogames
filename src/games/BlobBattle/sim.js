@@ -196,7 +196,9 @@ function lockPair(w, seat, ev) {
     w.board[idx(cells[1][0], cells[1][1])] = w.cur.c2
     w.cur = null
     w.locks++
-    ev.push({ t: 'lock', seat })
+    // #12486 — the cells ride the event so the renderer can flash the landing
+    // (presentation payload only; the sim never reads them back)
+    ev.push({ t: 'lock', seat, cells: [[cells[0][0], cells[0][1]], [cells[1][0], cells[1][1]]] })
     const groups = findGroups(w.board)
     if (groups.length) popStage(w, seat, groups, ev)
     else finishCascade(w, seat, false, ev)

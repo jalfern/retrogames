@@ -62,6 +62,10 @@ const MESSAGES = [
 // long line wrapped mid-phrase across the wells on a 440px viewport (#3843).
 const CHAIN_SCALE = [0, 4, 7, 12, 16, 19, 24, 28, 31, 36]
 const GO_FRAMES = 180 // 3 s of 3-2-1: both online boxes see the countdown before the board moves
+// #12486 — the lock rim flash. Shorter than every beat that can move the
+// board (pop 24, land 30, drop 6 -> stationary fall), so the two rimmed
+// cells can never shift out from under the flash.
+const LOCK_FRAMES = 6
 
 // #4979 — the rung picker's juice + memory. The cycle tick climbs with the rung
 // (G4/C5/E5 as you walk EASY->NORMAL->HARD); the pick persists across reloads so
@@ -152,6 +156,9 @@ const BlobBattleGame = () => {
         // a visual moment now, not just two notes and a pip nudge
         let roundFx = null
         const chainFx = [0, 0]
+        // #12486 — per-seat lock rim flash ({ cells, t }), set by the lock
+        // event and faded inside paintWell like chainFx
+        const lockFx = [null, null]
         const say = (m, col) => { toastMsg = m; toastCol = col || PALETTE.gold; toast = 110 }
 
         // ------------------------------------------------------------ online ----
@@ -230,14 +237,25 @@ const BlobBattleGame = () => {
             demo = newGame(0xa11ce, 2)
             demo._cpu1 = makeCpu(0xa11ce)
             demo._cpu2 = makeCpu(0x51d3)
+            lockFx[0] = lockFx[1] = null // a fresh demo never inherits the last rim
         }
 
         const handleEvents = (s, audible) => {
             while (s.events.length) {
                 const e = s.events.shift()
+                if (e.t === 'lock') {
+                    // #12486 — the lock used to be audio-only: every other
+                    // impact has a face (pop ring, slam + shake, top-out flash)
+                    // but a pair settling into the stack was heard, never seen.
+                    // The rim flash is the landing's face. Recorded even when
+                    // silent, so the attract demo shows it too (ART.md rule 6:
+                    // the attract shows the game off) — the tone stays gated.
+                    lockFx[e.seat] = { cells: e.cells, t: LOCK_FRAMES }
+                    if (audible) audioController.playTone(150, 0.03, 'square', 0.05)
+                    continue
+                }
                 if (!audible) continue
                 if (e.t === 'rot') audioController.playTone(560, 0.03, 'square', 0.04)
-                else if (e.t === 'lock') audioController.playTone(150, 0.03, 'square', 0.05)
                 else if (e.t === 'harddrop') audioController.playNoise(0.05, 0.12)
                 else if (e.t === 'pop') {
                     // the original walks the pitch UP per chain step: one rising
@@ -311,6 +329,7 @@ const BlobBattleGame = () => {
             setPaused(false)
             countdown = m === 'online' ? GO_FRAMES : 0
             roundFx = null // #4965 — a fresh match never inherits the last banner
+            lockFx[0] = lockFx[1] = null // #12486 — nor the last lock rim
             watchingRef.current = false; setWatching(false) // #1637 a new match starts in your hands
             keys1.left = keys1.right = keys1.down = keys1.rot = keys1.drop = false
             keys2.left = keys2.right = keys2.down = keys2.rot = keys2.drop = false
@@ -481,6 +500,23 @@ const BlobBattleGame = () => {
                 const cells = pairCells(w.cur.x, w.cur.y, w.cur.rot)
                 ctx.drawImage(orbs[w.cur.c1], x + cells[0][1] * CELL, y + cells[0][0] * CELL, CELL, CELL)
                 ctx.drawImage(orbs[w.cur.c2], x + cells[1][1] * CELL, y + cells[1][0] * CELL, CELL, CELL)
+            }
+            if (lockFx[seat] && lockFx[seat].t > 0) {
+                // #12486 — lock rim: a tight static white arc on each settled
+                // orb, fading over LOCK_FRAMES. The expanding ring is the pop's
+                // language; the lock's is a strike-and-fade rim in the same 2px
+                // stroke — landing reads as landing, not as a chain.
+                const a = lockFx[seat].t / LOCK_FRAMES
+                ctx.strokeStyle = `rgba(255,255,255,${(0.85 * a).toFixed(3)})`
+                ctx.lineWidth = 2
+                for (const [r, c] of lockFx[seat].cells) {
+                    if (r < 0 || r >= ROWS) continue
+                    ctx.beginPath()
+                    ctx.arc(x + c * CELL + CELL / 2, y + r * CELL + CELL / 2, CELL / 2 - 1.5, 0, Math.PI * 2)
+                    ctx.stroke()
+                }
+                ctx.lineWidth = 1
+                lockFx[seat].t--
             }
             if (chainFx[seat] > 0) {
                 if (w.chain >= 2) {
