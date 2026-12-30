@@ -455,12 +455,18 @@ export function createEngine({ level, world, camera, audio = null, onEvent = nul
     // A door that hides nothing is not a level feature, it is a bug. Fail loudly here
     // rather than shipping a lock nobody needed to pick.
     if (doorKeys.size && !behindDoor.length) console.warn('[heist] vault seals nothing reachable-only-with-it')
+    // The chew branch reads the LIVE locked-door set, not `doorKeys`. Chewing a lock
+    // removes its cell from `closedV` and the rescue at the bottom of `act()` calls
+    // this same refresh — so a ladder that counted the map's doors would keep
+    // ordering a chew on a door that is already standing open, for the whole vault
+    // phase, while `focus()` correctly offers nothing (the scout frame on #12536:
+    // "LOCK CHEWED. In we go." over a chip still saying CHEW THE VAULT LOCK).
     function refreshObjective() {
         if (st.gateOpen) st.objective = 'GET TO THE GATE'
         else if (crew.some(c => c.caged)) st.objective = `FREE ${crew.find(c => c.caged).def.name}`
         else if (actor().held) st.objective = 'CARRY IT TO THE CART'
         else if (outsidePiles() > 0) st.objective = 'LOAD THE CART'
-        else if (doorKeys.size && remaining() > 0) st.objective = 'CHEW THE VAULT LOCK'
+        else if (closedV.size && remaining() > 0) st.objective = 'CHEW THE VAULT LOCK'
         else st.objective = 'LOAD THE CART'
     }
     refreshObjective()
