@@ -32,6 +32,20 @@ const EYE = 0.5           // eye height in tiles
 const R = 0.28            // player collision radius
 const FIXED_DT = 1000 / 60
 
+// #12492: the automap's close hint must name the verb the device actually has.
+// On a coarse pointer there is no M key and no Tab — the pad's MAP face is the
+// only way to close the map — so the header reads MAP: CLOSE there and
+// M / TAB: CLOSE on fine pointers. Evaluated per draw (live): a device that
+// grows a keyboard mid-run gets the honest line the moment it grows one.
+function touchDevice() {
+    return window.matchMedia?.('(pointer: coarse)')?.matches === true
+        || 'ontouchstart' in window
+        || (navigator.maxTouchPoints || 0) > 0
+}
+function mapCloseHint() {
+    return touchDevice() ? 'MAP: CLOSE' : 'M / TAB: CLOSE'
+}
+
 // Attract rotation (ART.md bar 6: one informational message at a time). The
 // hall-skip rule rides the rotation instead of a permanent sixth row.
 const ATTRACT_MSGS = [
@@ -1413,7 +1427,7 @@ const IronKeepGame = () => {
             ctx.moveTo(6, 0); ctx.lineTo(-4, -4); ctx.lineTo(-4, 4); ctx.closePath()
             ctx.fill()
             ctx.restore()
-            const close = 'M / TAB: CLOSE'
+            const close = mapCloseHint()
             drawText(ctx, LEVELS[li].name, 6, 6, { scale: 1, color: CSS.dim })
             drawText(ctx, close, RW - 6 - textWidth(close, 1), 6, { scale: 1, color: CSS.dim })
         }
@@ -1631,6 +1645,9 @@ const IronKeepGame = () => {
                     wallAhead: at((px + Math.cos(pang) * 0.6) | 0, (py + Math.sin(pang) * 0.6) | 0),
                     // #12456: the automap's own bookkeeping, for the §map pins
                     mapOpen, cries, explored: exploredCounts().t, exploredWalls: exploredCounts().w,
+                    // #12492: the close line the header draws right now — the
+                    // phone pin reads it to prove the hint names the pad's verb
+                    mapHint: mapCloseHint(),
                     frameMs: +frameMs.toFixed(2), frameMax: +frameMax.toFixed(2),
                     msg, msgT: +msgT.toFixed(2), fog: LEVELS[li].fog,
                     music: audioController._musicState?.() ?? null,

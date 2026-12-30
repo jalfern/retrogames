@@ -400,10 +400,15 @@ player-visible findings:
   pad band (~10.5rem) under a 540px-tall landscape shell and dodges the shell
   header there — 292x218 at 844x390, portrait and desktop unchanged.
   `fpscheck` pins both halves.
-- **The phone automap's close hint is keyboard-only.** The map header reads
+- ~~**The phone automap's close hint is keyboard-only.** The map header reads
   "M / TAB: CLOSE" on a touch device that has no M and no Tab; the MAP face on
-  the pad is the only verb that closes it, and the hint never names it. Open:
-  the hint should read the pad's verb on coarse pointers.
+  the pad is the only verb that closes it, and the hint never names it.~~
+  CLOSED by #12492, built the session it was claimed: the header reads the
+  device's own verb — MAP: CLOSE on coarse pointers (matchMedia pointer:coarse,
+  ontouchstart, maxTouchPoints; live per draw, so a device that grows a keyboard
+  mid-run gets the honest line), M / TAB: CLOSE on fine ones. `fpscheck` pins
+  both halves on real pages: the desktop M-open keeps the keyboard hint, and the
+  390x844 touch page opens the map by its MAP face and reads MAP: CLOSE.
 - **The automap panel is a small centred inset on desktop.** Wolf3D's map owns
   the frame; this one draws at ~40% of the width with the playfield dimmed
   behind. Readable, but a player recalling a three-hall maze wants the whole
