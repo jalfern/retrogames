@@ -241,6 +241,24 @@ const PauseOverlay = ({ game, badge, ledger, map, mute, onResume, actions = null
         const cqIdx = bs.findIndex((b) => b.key === 'cq')
         const together = chIdx >= 0 && cqIdx > chIdx ? [{ from: chIdx, to: cqIdx }] : []
         const g = packPages(heights, avail, 8, together)
+        // #12541: anti-widow — on a short viewport the description never fits
+        // under the title, so greedy packing left page 1 holding ONLY the
+        // title: the "empty/broken" help screen a player landed on (scout
+        // round 4, GALAGA and LEMMINGS-LITE at 844x390; desktop 1280x720 packs
+        // fine). Join the next PLAIN block — the description — to a title-only
+        // first page. The joined page overflows and SCROLLS per #9529 instead
+        // of clipping, so #1099's never-overflow still holds. We never pull a
+        // block that belongs to a together range, so #4964.5's whole-CONTROLS
+        // rule is untouched. Desktop pages never reach this branch: their page
+        // 1 already carries content.
+        if (g.length > 1 && g[0].length === 1 && g[0][0] === 0 && g[1].length) {
+            const next = g[1][0]
+            const inRange = together.some((r) => next >= r.from && next <= r.to)
+            if (!inRange) {
+                g[0].push(g[1].shift())
+                if (!g[1].length) g.splice(1, 1)
+            }
+        }
         // #9529: mark the pages whose packed height exceeds the body — those
         // pages scroll (see the body's class below) instead of clipping. Same
         // gap rule as the packer: 8px between blocks sharing a page.
