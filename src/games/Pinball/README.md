@@ -443,6 +443,26 @@ npm run dev -- --port 5173 --strictPort      # then /retrogames/pinball
 
 ## Honest gaps
 
+- **OPEN — phone portrait: the pad-type chip parks on the table.** The
+  "PAD · D-PAD" toggle sits at stage y≈633 at 390x844 — over the slingshot /
+  chevron band — and stays there for the whole run (opacity 1 measured 20 s
+  in): permanent chrome across the playfield's middle. The chip's home is the
+  shell component (`VirtualControls` `typecycle`), so dodging it off the table
+  is a shelf-level decision, not a table one.
+- **OPEN — landscape: the TILT NUDGE pill prints on the playfield's top row.**
+  At 844x390 the enable pill rides stage y≈14-56 while the canvas starts at
+  y0 — it lands on the score marquee row. The game draws it (`index.jsx`), so
+  a landscape anchor dodge is table work for the next pass.
+- **CLOSED by #12495 (scout round 2):** phone portrait wore the pad's glass on
+  the table's bottom band — the left flipper, the left outlane and the drain
+  mouth sat behind the moulded cross, so a ball draining left vanished behind
+  the control glass at the moment a player most wants to watch it. The stage
+  now reserves the band any pad CONTROL overlaps the stage column (the table
+  scales above the glass instead of under it); landscape and desktop keep
+  their pad in the side margins, overlap the column not at all, and reserve
+  nothing — their canvases stay byte-identical. Proof: pinballplay's #12495
+  leg (portrait: no pad control overlaps the canvas rect + a real reserve;
+  landscape/desktop: reserve 0).
 - **CLOSED by #3217:** no ball-ball collision. The pack now resolves pairwise
   every substep (`packCollide`, `BALL_E = 0.8`); a magnet-pinned ball is a
   post. Steel-clack sound + chrome sparks, no scoring — the lamp-set pack
