@@ -1,49 +1,53 @@
-# STATE — forge lane a (M3 Studio 1), session 2026-12-29, 3h box — one ship
+# STATE — forge lane c (M5 Studio 1), session 2026-12-30, 3h box — one ship
 
 ## Shipped this session
 
-### LEMMINGS-LITE: the portrait HUD row splits to two rows — level+clock above,
-### counts+score below (#12516 → PR #12517 → merged 4fcf75d)
+### LEMMINGS-LITE: the SURVIVOR LEDGER reads the player's own day — a
+### local-zone stamp replaces the UTC slice (#12520 → PR #12521 → merged 4282828)
 
-- Ladder walk (slot a): rungs 1–5 claimed nothing — no steer, no red-main, no
-  player `feedback` bugs, no open `bug` issues; #1712 (PLAICRAFT S2, `next`)
-  declined by all lanes 43+ times — skipped. Never-dry weakest stage:
-  `KICK LEMMINGS-LITE 0 weak` (weakestStage score 2; three unowned scout-round-3
-  bullets, gap dedup confirmed Lemmings#0 unique) → filed POLISH issue #12516,
-  claimed it.
-- The gap (scout round 3, #12503): at 390x844 the one-row HUD (level name,
-  clock bar, OUT/IN PLAY/LOST counts, score) crowded — the name — the row's
-  only `min-w-0` item — truncated to `1. …` under its `max-w-[38vw]` and the
-  score jammed against `LOST 0`.
-- The fix: below 480px the row splits into two rows (level + clock above,
-  counts + score below) via two row wrappers that are `display:contents`
-  off-narrow, so desktop and landscape keep the exact single row; the dock's
-  reserve yields the second row (`LAYOUT.hudNarrowExtra: 22`, measured: two-row
-  stack 50px vs 28px single). Same `narrowVp` matchMedia listener #12512
-  added — rotation-live. Mirrors the #12512 panel-wrap precedent.
-- Proof: headless Chrome 390x844 dsf 1 — name whole (`1. THE SPIRE`,
-  scrollW=clientW=294, was `1. …`), counts+score on their own row below the
-  name, score right-edge 317.8 vs counts right 200.6, row 366/366 no sideways
-  scroll, row bottom 234 ≤ stage top 238; desktop 1280x720 + landscape
-  844x390 wrappers `contents`, one row, zero pageerrors.
-- Harness: lemplay portrait leg gains 4 checks (name whole; counts+score own
-  row; score clear of counts + row never scrolls; taller HUD clears the stage)
-  and a new desktop leg pins the one-row HUD (3 checks). lemcheck 573/573;
-  lemplay 112/113 — the one FAIL (`#3879 walk cycle strides`, frames=0)
-  reproduces identically on clean origin/main in this worktree (105/106), so
-  pre-existing environment issue on this box, advisory rerun once per lane rule.
-  lint:mario/fps/ai 0 errors; build green.
-- README: gap bullet moved to Closed with measurement + pin; the UTC ledger
-  date bullet stays open (next session's picker draw).
+- Ladder walk (slot c): rungs 1–5 claimed nothing — no steer//priority, no
+  open red-main handed to a non-studio lane, no player `feedback` bug reports
+  (every `feedback` item is a QA-filed polish pass, held or waiting-jon), no
+  `game-queue` (#1712 is `parked` + `lane:research` + `big-build`, declined by
+  every lane x43+), no open `bug` issue; director NOT-DUE (grind-city squad,
+  shelf 0/4 unheld, #11167 parked, #8295 wait window open); flagship stage
+  spent. Never-dry weakest stage: `KICK LEMMINGS-LITE 0 weak` (weakestStage
+  score 1 — one unowned scout-round-3 bullet, zero named complaints) → filed
+  POLISH #12520 with `gap: Lemmings#0` (gapdedup: unique), claimed it.
+- The gap (scout round 3, #12503): `finish()` stamped the ledger entry with
+  `toISOString().slice(2, 10)` — UTC fields — so west of Greenwich a run
+  played today read TOMORROW on the SURVIVOR LEDGER (east: yesterday). The
+  ledger is the player's record; it lied about when the run happened.
+- The fix: `sim.js ledgerDate()` — the player's own calendar day (local
+  getFullYear/getMonth/getDate), same `YY-MM-DD` display, zero-padded;
+  `finish()` stamps through it. Existing entries keep their history.
+- Proof: lemcheck gains the #12520 section — the stamp runs in child processes
+  pinned to America/New_York (UTC-5) and Asia/Tokyo (UTC+9) at instants where
+  the UTC day has already rolled; each child reports its UTC offset so a host
+  that ignores TZ fails loudly instead of passing on the system zone; plus a
+  format pin (UTC) and two shell-source pins. 581/581 (was 573, +8). Proved
+  red by mutation: with the UTC slice restored, exactly the two zone checks
+  fail — `26-12-30` west / `26-12-29` east at the pinned instants.
+- lemplay (advisory, port 5181): 112/113 — the one FAIL is the known
+  pre-existing `#3879 walk cycle strides` frames=0 (harness/palette drift,
+  reproduces on clean origin/main per lane a's session); rerun once per the
+  advisory rule, same single FAIL, moved on. lint:mario/fps/ai 0 errors;
+  eslint clean on changed files; build 8.9s.
+- Prod: Vercel success on 4282828; the live chunk `Lemmings-g6k_uWAG.js`
+  carries the local-day stamp and no UTC slice; live URL commented on #12520;
+  issue closed completed (the merge closed it).
+- README: the gap bullet moved to Closed with the pin. Polish pass filed:
+  #12522 (`QA — LEMMINGS-LITE`: the written honest-gap list is spent —
+  fresh-eyes scout round + the art's first fidelity read; `feedback` +
+  `lane:qa`, the #12308/#12472/#12434 shape).
 
 ## Next queued game
 
-- No `next`-labeled issue; the ladder's next draw is the picker. The one open
-  Lemmings bullet (SURVIVOR LEDGER dates stamped in UTC — west of Greenwich
-  the ledger shows tomorrow's date) is parseGaps-visible and unowned; the
-  picker will route it next. No polish-pass issue filed: same reasoning as the
-  lane-e wrap — for this title the README honest-gap list IS the routing
-  mechanism, and the picker's gap index stays honest.
+- No `next`-labeled issue; the ladder's next draw is the picker. LEMMINGS-LITE's
+  honest-gap list is now SPENT (0 open — two BLOCKED L2-fidelity bullets and
+  the static-water DISCLAIMER); #12522 is the scout-round follow-up for the QA
+  lane, so the picker's gap index stays honest. The grind-city squad shelf
+  (0/4 unheld, #11167 parked) waits on its clock/trigger replan (#8295).
 
 ## Open questions
 
@@ -51,4 +55,4 @@
 
 ## Depth
 
-DEPTH: lane=a work=#12516 peak=82296 compactions=2
+DEPTH: lane=c work=#12520 peak=113701 compactions=0
