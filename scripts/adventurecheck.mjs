@@ -1153,6 +1153,8 @@ console.log('#1572 guidance tab: registry guide content + shared renderer gate (
         'the guide names the three castles and their matching key colors')
     ok(/drop/i.test(guideBlock) && /key/i.test(guideBlock) && /gate/i.test(guideBlock),
         'the guide teaches the drop-the-key rite (the 0/200 first-timer failure)')
+    ok(/guard/i.test(guideBlock),
+        'the guide teaches the guard law (the manual\'s BAD MAGIC, as a player reads it)')
     ok(/bridge/i.test(guideBlock) && /wall/i.test(guideBlock),
         'the guide states the bridge-over-walls law')
     ok(/magnet/i.test(guideBlock),
@@ -1336,6 +1338,12 @@ console.log('#1588 juice: the renderer draws each effect only on its signal (sta
     ok(chewReads > 0 && chewReads === chewGates,
         'the maw chews ONLY on the chew signal — every renderer site is gated (renderer gate — a hunt alternates the jaws)',
         `reads=${chewReads} gates=${chewGates}`)
+    // And the MAIN jaw block is keyed to the signal by its own anchor: the
+    // count above is vacuous against the frozen-jaw mutant (replacing the
+    // gated read drops a read AND a gate together), so pin the bite-frame
+    // block itself — the #1588 comment through the gate to the bite frame.
+    ok(/#1588: while the dragon hunts[\s\S]{0,400}if \(sim\.chew\) \{[\s\S]{0,200}Wide open — the bite frame/.test(src),
+        'the hunting maw\'s bite frame rides the chew signal (the #1588 anchor — a frozen jaw is the pre-port bug)')
     ok(/if \(sim\.sparkle\) \{/.test(src), 'the chalice glint draws ONLY while it is carried (renderer gate)')
     ok(/if \(sim\.wipe && !isAttractMode\) \{/.test(src), 'the room-change wipe draws only on a fresh transition, never in attract (renderer gate)')
     ok(/const phase = \(sim\.tick - sim\.wipeAt\) \/ ROOM_WIPE_TICKS/.test(src),
