@@ -2092,7 +2092,13 @@ const LemGame = () => {
                 the only hint. The card states the win condition over the board
                 for the first breath of the level, then fades away on the WORLD
                 clock (never a setTimeout — FF and pause carry it honestly). */}
-            {play && intro && (
+            {/* #12522 (scout round 4): the card is z-[60], the shared PauseOverlay
+                is z-50 — pausing inside the card's first breath (exactly when a
+                new player presses '?' to read the controls) drew the card ON TOP
+                of the help screen's CONTROLS block. The card is scene furniture;
+                the pause screen replaces the scene, so it hides with it. The world
+                clock still carries the fade, honest across FF and pause. */}
+            {play && !paused && intro && (
                 <div className="absolute inset-x-0 z-[60] flex justify-center pointer-events-none" style={{ top: '44%' }}>
                     <div className="bg-black/75 border-2 border-green-400/60 rounded-lg px-5 py-3 text-center font-mono shadow-[0_4px_18px_rgba(0,0,0,0.7)]">
                         <div className="text-[10px] tracking-[0.3em] text-amber-200/80">{intro.name}</div>

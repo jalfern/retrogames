@@ -387,12 +387,13 @@
     ]
   },
   "Lemmings": {
-    "last": "2026-12-29T17:33:00Z",
-    "found": 4,
+    "last": "2026-12-30T04:59:03Z",
+    "found": 2,
     "issues": [
-      "#12503"
+      "#12522",
+      "#12541"
     ],
-    "note": "scout (SCOUT LEMMINGS round 3, #12503, slot b): played as a player — desktop 1280x720 cold attract (demo tick advances, PRESS / WATCH / static dial), a full hint-driven run on board 1 to the win card (4/4 saved, SURVIVOR LEDGER, NEXT LEDGE -> THE MASSIF need 5), an FF-cranked loss card (THE COUNT WASN'T MET, 10 WASHED AWAY, ledger persists), the pause overlay, and both phone legs 390x844 + 844x390 on CDP touch (tap-to-start, FLOAT chip tap + press-hold preview ring + release commit to the nearest lemming, live rotation and a fresh landscape reload both reach play); zero pageerrors on every leg. Found 4 player-visible gaps, shipped the top one same session (#12503): the landscape phone board was a postage stamp — measured 192x108 CSS on an 844x390 screen (the 178px tall dock ate 46% of the height and the fit's integer backing scale then halved the board) -> LAYOUT.dockShort (panel 64 / HUD 112 / reserve 144) on viewports <=500px tall now holds the board at FULL scale 384x216 CSS (4x the pixels); the landscape pad's actzone (right edge, x 646+) clears the centered board horizontally, portrait and desktop docks untouched, lemcheck panelReserve gates hold. Proof: CDP rects before/after + shots 17/18, 0 pageerrors. OPEN: the portrait skill panel overflows the screen (PAUSE/FF sit behind an overflow-x-auto scroll), the portrait HUD row crowds at 390px (level name truncates to \"1. ...\", score jams against LOST 0), and ledger dates stamp UTC so west of Greenwich the ledger reads tomorrow. Two suspects cleared as NOT player gaps: the #3879 walk-stride lemplay FAIL is the probe's pants-color window against the current palette (the stride pose exists in the draw code — harness/palette drift, not the game), and the in-play WATCH pill is the #1637 seat control by design."
+    "note": "scout (SCOUT LEMMINGS round 4, #12522, gpu3090/pc3090-1): played as a player — desktop 1280x720 cold attract (title, TAP/PRESS ANY KEY, Y-watch pill, SPEED DIAL 5), in-play HUD + skill row with lemmings spawning, a DIGGER pick at 0 supply (correctly refused, ring stays a cursor), a CLIMBER assignment pose, and the pause overlay; both phone legs 390x844 + 844x390 attract and in-play (layout consistent, dock and pad readable); zero pageerrors. Found 2 player-visible gaps, shipped the top one same session: the level-intro card (DOM z-[60]) drew ON TOP of the shared PauseOverlay (z-50) whenever a player paused inside the card's first ~2.5 world-seconds — exactly when a newcomer presses '?' to read the controls — the card sat across the CONTROLS block on desktop and filled the middle of the landscape-phone help screen; the card is scene furniture and now hides with the scene while paused (world clock still carries its fade). Second gap filed, not built: at viewports <=500px tall the shared help overlay's first page shows only the title (description and CONTROLS sit behind a swipe; pager 1/7 on Lemmings, 1/5 on Galaga — shared packer, #1099/#9529/#4964 history, needs an owner lane) -> #12541."
   },
   "BoulderDash": {
     "last": "2026-12-28T22:45:00Z",
