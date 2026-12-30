@@ -44,6 +44,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { parseSquadsDir, squadSlug, titleSquadSlug } from './lib/squads.mjs'
 import { shelfOpen, gameHeldByBuilding } from './lib/lanes.mjs'
+import { anyLaneLive, WINDOW_MIN } from './lib/lanelive.mjs'
 import { directorOf, norm, readSquadJson, storeRoot } from './lib/squadplan.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -131,13 +132,17 @@ if (scout) {
 
 // Item 6 fallback: allowed only while the squad's shelf is dry. The shelf is
 // the open `squad:<game>` issues a lane can actually CLAIM: not a PR (#7991),
-// not being built, and not parked (#8257 — the planner's parked() labels and
+// not being built, not parked (#8257 — the planner's parked() labels and
 // the STALLED: title prefix keep that work off EVERY lane's ladder; counting
 // it wet stranded a squad lane on a game whose squad work was all held or
-// parked while the plain queue waited — the #8220 lane-b deadlock). The
-// predicate is SHARED with the planner (lib/lanes.mjs — `shelfOpen`), never
-// copied: gate and ladder must not disagree about what is claimable. A broken
-// count fails open (ALLOW) rather than stranding the lane.
+// parked while the plain queue waited — the #8220 lane-b deadlock), and not
+// held by a LIVE claim (#12639 — the claim lock is the comment record, not
+// the derived `building` label whose POST can silently fail (forge-claim.
+// sh:120); a slice with a live claim comment or an open PR is unworkable,
+// exactly like #10894's building-label hold). The predicate is SHARED with
+// the planner (lib/lanes.mjs — `shelfOpen`), never copied: gate and ladder
+// must not disagree about what is claimable. A broken count fails open
+// (ALLOW) rather than stranding the lane.
 try {
     // Rows, not counts: gh's built-in jq emits one TSV line per issue —
     // number, labels, title, title LAST so a tab inside it cannot shift the
@@ -146,14 +151,61 @@ try {
     const rows = gh(['api', '--paginate',
         `repos/${flag('repo', 'jalfern/retrogames')}/issues?state=open&labels=squad%3A${encodeURIComponent(sq.game)}&per_page=100`,
         '--jq', '.[] | select(.pull_request == null) | [(.number | tostring), ([.labels[].name] | join("|")), .title] | join("\t")'])
-    let shelf = 0
+    const wet = []
     for (const row of rows.split('\n')) {
         if (!row.trim()) continue
         const [num, labelField, ...titleParts] = row.split('\t')
         if (!num) continue
         const labels = labelField ? labelField.split('|') : []
         if (!shelfOpen({ title: titleParts.join('\t'), labels })) continue
-        shelf += 1
+        wet.push(num)
+    }
+    // #12639: wet ≠ unworkable. Before counting, drop the slices SOMEONE's
+    // live claim holds: the repo-wide windowed comment page (the warden's own
+    // liveness feed — anyLaneLive is its per-slice verdict: one namespace,
+    // one 90-min window, the same three releases as forge-claim.sh
+    // holder()) grouped by issue, then the open-PR bodies for the rest.
+    // INCONCLUSIVE/FAIL count as held: the gate must never strand a lane
+    // behind a claim it cannot see. STALE frees the slice (the record's own
+    // window expired — the claim is dead, same as the warden's read).
+    const nowMs = Date.now()
+    let shelf = wet.length
+    if (wet.length) {
+        const byIssue = new Map()
+        const since = encodeURIComponent(new Date(nowMs - WINDOW_MIN * 60000).toISOString())
+        const page = gh(['api',
+            `repos/${flag('repo', 'jalfern/retrogames')}/issues/comments?per_page=100&sort=created&direction=desc&since=${since}`,
+            '--jq', '.[] | {issue_url, body, created_at}'])
+        for (const line of page.split('\n')) {
+            if (!line.trim()) continue
+            const c = JSON.parse(line)
+            const num = Number(String(c.issue_url || '').split('/').pop())
+            if (!Number.isFinite(num)) continue
+            const arr = byIssue.get(num) || []
+            arr.push(c)
+            byIssue.set(num, arr)
+        }
+        const held = new Set()
+        const rest = []
+        for (const num of wet) {
+            const v = anyLaneLive(byIssue.get(Number(num)) || [], nowMs).verdict
+            if (v === 'LIVE' || v === 'INCONCLUSIVE' || v === 'FAIL') held.add(num)
+            else rest.push(num)
+        }
+        if (rest.length) {
+            const pulls = gh(['api',
+                `repos/${flag('repo', 'jalfern/retrogames')}/pulls?state=open&per_page=100`,
+                '--jq', '.[] | {number, body}'])
+            const bodies = []
+            for (const line of pulls.split('\n')) {
+                if (!line.trim()) continue
+                bodies.push(String(JSON.parse(line).body || ''))
+            }
+            for (const num of rest) {
+                if (bodies.some((b) => new RegExp(`#${num}\\b`).test(b))) held.add(num)
+            }
+        }
+        shelf -= held.size
     }
     // #10894: workability — a wet slice fences a lane only while a squad lane
     // can WORK it. An open `building`/`building-qa` issue on this squad's game

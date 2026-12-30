@@ -45,12 +45,11 @@ import { readFileSync } from 'node:fs';
 export const WINDOW_MIN = 90   // #1234/#3072: the factory's liveness window, verbatim
 export const PAGE_FULL = 100   // gh api per_page ceiling — a full page may be truncated
 
-// comments: array of {body, created_at}, newest first (the endpoint's order).
-// lane: the lane id (a|b|c|d|studio|mini|mini2|gpu3090|builder — [a-z0-9-]+).
-export function laneLive(comments, lane, nowMs = Date.now()) {
-    if (!Array.isArray(comments)) return { verdict: 'FAIL', why: 'stdin is not a JSON array' }
-    if (!/^[a-z0-9-]+$/.test(lane)) return { verdict: 'FAIL', why: `bad lane id "${lane}"` }
-    const ns = new RegExp(`^(QA|FORGE) \\(${lane}\\): (?!yielding|claim dead|waiting on Jon)`)
+// The shared scan: on a newest-first page, the FIRST namespace comment decides
+// the verdict; a full page that hides it is INCONCLUSIVE (fail CLOSED for a
+// kick, #3836), an empty-but-partial page is NONE (conclusive: the lane was
+// quiet for the whole window).
+function scan(comments, ns, nowMs) {
     for (const c of comments) {
         if (!c || typeof c.body !== 'string' || !ns.test(c.body)) continue
         const t = Date.parse(c.created_at)
@@ -60,6 +59,25 @@ export function laneLive(comments, lane, nowMs = Date.now()) {
     }
     if (comments.length >= PAGE_FULL) return { verdict: 'INCONCLUSIVE' }
     return { verdict: 'NONE' }
+}
+
+// comments: array of {body, created_at}, newest first (the endpoint's order).
+// lane: the lane id (a|b|c|d|studio|mini|mini2|gpu3090|builder — [a-z0-9-]+).
+export function laneLive(comments, lane, nowMs = Date.now()) {
+    if (!Array.isArray(comments)) return { verdict: 'FAIL', why: 'stdin is not a JSON array' }
+    if (!/^[a-z0-9-]+$/.test(lane)) return { verdict: 'FAIL', why: `bad lane id "${lane}"` }
+    return scan(comments, new RegExp(`^(QA|FORGE) \\(${lane}\\): (?!yielding|claim dead|waiting on Jon)`), nowMs)
+}
+
+// #12639: the ANY-lane variant — the same namespace, window and three
+// releases, but ANY lane's comment counts, not one named lane's. The claim
+// scripts' lock is the comment record, not the derived `building` label
+// (forge-claim.sh:120's POST can silently fail), so the claim gate asks
+// "is this slice held by SOMEONE's live claim" — one rule, one answer, so
+// the gate and the warden's kick decision can never disagree.
+export function anyLaneLive(comments, nowMs = Date.now()) {
+    if (!Array.isArray(comments)) return { verdict: 'FAIL', why: 'comments is not a JSON array' }
+    return scan(comments, /^(QA|FORGE) \([a-z0-9-]+\): (?!yielding|claim dead|waiting on Jon)/, nowMs)
 }
 
 // --- CLI (the warden pipes the windowed gh page in) -------------------------
