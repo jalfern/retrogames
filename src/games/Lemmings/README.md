@@ -204,13 +204,6 @@ mutation.
   original's water is static; draining ponds are a Lemmings 2 mechanic.
   What the original DID have, ponds everywhere, shipped in #3859; flowing
   water is out of scope by fidelity, not an open gap.
-- **GAP (scout round 3, #12503)**: on a phone in PORTRAIT the skill panel is
-  wider than the screen — NUKE … BUILDER fit, then the SPEED DIAL, PAUSE and
-  FF run off the right edge behind an `overflow-x-auto` scroll. Playable
-  (the bar scrolls, taps land) but the two buttons a lost run needs most
-  (PAUSE, FF) are invisible until you discover the swipe. A width-aware
-  panel (wrap to two rows, or shrink the chips below ~430px) would put all
-  eleven controls on screen at once.
 - **GAP (scout round 3, #12503)**: the portrait HUD row crowds at 390px —
   the level name truncates to `1. …` under its `max-w-[38vw]`, and the score
   sits jammed against `LOST 0` on the right. Readable, but the three numbers
@@ -221,6 +214,18 @@ mutation.
   it should read in the player's day.
 
 ## Closed
+
+- #12512 (scout round 3 gap 0) — **PORTRAIT PHONE: the skill panel ran off
+  the screen**. The panel's 466px of controls — NUKE + six skill chips + the
+  SPEED DIAL group + PAUSE + FF — sat on one `flex-nowrap` row behind an
+  `overflow-x-auto` scroll: PAUSE and FF, the two buttons a lost run needs
+  most, were invisible until the swipe was discovered. Below 480px the panel
+  wraps to two rows (skills above, dial/PAUSE/FF below) and the dock yields
+  the second row's height (`LAYOUT.panelWrapExtra` 38), so all eleven controls
+  sit on screen at once and the HUD row + stage clear the wrap; landscape
+  `dockShort` and the tall desktop dock are untouched. Pinned by lemplay's
+  portrait leg (390x844: wrap on, every control inside the viewport, no
+  hidden scroll, panel clears the HUD row).
 
 - #12503 (scout round 3) — **LANDSCAPE PHONE: the board was a postage
   stamp**. Measured on an 844×390 screen: the tall dock (panel 80 / HUD 146 /
