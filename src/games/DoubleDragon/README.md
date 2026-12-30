@@ -903,6 +903,26 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **Round 45 (2026-12-30, scout #12682, slot a, played as a player) — two
+  gaps, one big and one small. The small one is built here: the cabinet's
+  go-cue was missing — the 1987 arcade flashes a pointing hand at the screen
+  edge while a wave is down and the next waits (TheAlmightyGuru "Go cue";
+  StrategyWiki: the thumbs-up "appears when every enemy is knocked out"),
+  and this street asked the player to guess "walk right" in the wave-gap
+  window with the #8994 clock running. The hand now blinks at the street's
+  right edge at fighter height on the sim's own window (mode play, wave
+  down, next wave in the table) — **STRUCK — built this session (#12682)**.
+  The big one is recorded open below. Found: 1.**
+- **OPEN — stage 1's billboard fight is single-plane. The 1987 cabinet gives
+  Stage 1 vertical space: a billboard sign with a climbable ladder and a
+  two-level fight, where the bat-wielding Williams climbs after the player
+  (GameFAQs arcade guide). This game has no ladder, no climb, no platform
+  state anywhere in sim or art — a player who knows the arcade looks for the
+  two-level fight and finds one flat street. The build is engine-level
+  (layer state, climb input, AI that answers the climb, depth sort across
+  levels), so round 45 recorded it instead of half-building it (#10816
+  allows the split); #12691 owns the build.**
+
 - **Round 44 (2026-12-27, slot c, played as a player, MECHANICS/FELT
   lens) — no new player-visible delta; the kick's gap is a phantom. Found: 0.**
   Desktop 1280×720 on real keys and the contract hook: stage-1 waves 0→5

@@ -15,7 +15,7 @@ import { slotPad, slotActive, connectedSlots } from '../../utils/onePad'
 import { rumble, rumbleSlot } from '../../components/gamepadMap'
 import { p2Merge, p2Seat, isReSeat } from './p2pad.js'
 import { W, H, makeGame, step, autopilot, stateHash, CFG, PROPS_DEPTH, enterStage2, enterStage3, enterStage4, INTRO, endIntro, TIP, TIP_TOUCH, continueRun, WAVES_S3, wavesFor, bedFor, ENDING, skipEnding, endingPages } from './sim.js'
-import { drawBackground, drawBilly, drawJimmy, drawGrabPrompt, drawEnemy, drawPickup, drawProp, drawBarrel, drawProjectile, drawMarian, drawIntroMarian, PROPS, PROPS_YARD, PROPS_SITE, PROPS_FACTORY, drawHud, drawBanner, drawContinue, drawScores, drawAttract, setLampLight, DRIP_T, drawJoinFx, JOIN_T, drawSeatCpu, CPU_T } from './art.js'
+import { drawBackground, drawBilly, drawJimmy, drawGrabPrompt, drawEnemy, drawPickup, drawProp, drawBarrel, drawProjectile, drawMarian, drawIntroMarian, PROPS, PROPS_YARD, PROPS_SITE, PROPS_FACTORY, drawHud, drawGoCue, drawBanner, drawContinue, drawScores, drawAttract, setLampLight, DRIP_T, drawJoinFx, JOIN_T, drawSeatCpu, CPU_T } from './art.js'
 
 const SIM_MS = 1000 / 60
 const HS_KEY = 'double-dragon:hiscore'
@@ -775,6 +775,10 @@ export default function DoubleDragon() {
             for (const p of (gs.stage === 2 ? PROPS_SITE : gs.stage === 3 ? PROPS_FACTORY : gs.stage === 4 ? PROPS_YARD : PROPS)) drawProp(ctx, p, gs.camX, gs.tick)
             ctx.restore()
             drawHud(ctx, gs, screen === 'play', connectedSlots() >= 2) // #2874: the key strip belongs to the street, not the demo; #2863: slot 2 awake = greet it
+            // #12682 round 45: the cabinet's go-cue over the street — the
+            // arcade's flashing hand while the wave is down and the next
+            // waits ahead (the cue's own window law lives in drawGoCue).
+            if (screen === 'play') drawGoCue(ctx, gs)
             if (screen === 'attract') drawAttract(ctx, Math.floor(gs.tick / 150), gs.tick)
             else if (screen !== 'continue' && screen !== 'scores') drawBanner(ctx, gs) // #7364: the veil owns the screen — GAME OVER waits behind it; #10324: the table beat owns its own veil
             // #2863: the drop-in shout, over the street and under nothing else

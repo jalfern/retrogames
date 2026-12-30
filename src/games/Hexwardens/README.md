@@ -45,7 +45,7 @@ Zero pageerrors on every leg. Held against the GBA-tactics bar in `docs/ART.md`.
   footprint hex six out past move reach, fog-honest, side 0 never paints, the dead
   are not a threat, pure) — mutation-proved 3/3: the fog gate, the side gate and
   the footprint loop each redden their named pin; 252/252 on restore.
-- **CLOSED by this PR — the phone-portrait read.** Three things a phone player
+- **CLOSED (#12296) — the phone-portrait read.** Three things a phone player
   hit at once: the objective line was `hidden sm:inline`, so a phone player
   never saw which mission they were on or what won it (measured: zero-height
   rect at 390×844); LEDGER / END TURN were pinned to the container top
@@ -65,7 +65,7 @@ Zero pageerrors on every leg. Held against the GBA-tactics bar in `docs/ART.md`.
   green. NOTE: the two #6608 pad-bar-gap pins fail identically on pristine
   `origin/main` on this box — a pre-existing advisory geometry edge, not this
   PR's (drive 45/47 here vs 37/39 on main, same two lines).
-- **CLOSED by this PR — the field is silent between sounds.** No music bed:
+- **CLOSED (#12305) — the field is silent between sounds.** No music bed:
   only event SFX (select, step, strike, fell). A turn-based tactics game hands
   the player long thinking silences, and every cabinet in the genre hums under
   the field; on this shelf 28 titles carried a bed. The fix: an original
