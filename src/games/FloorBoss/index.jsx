@@ -770,16 +770,23 @@ const FloorBossGame = () => {
             // corners (0.74·676 ≈ 500 > 390 corner distance). Reshaped: hotter
             // core, shaped mid-band falloff, radius pulled in so the perimeter
             // actually goes black; centre and inner radius unchanged)
+            // #12530 art pass (rung 7): at 1x the pool lit nothing perceptible
+            // and the vignette's black stop crushed the corners a full step below
+            // the look page's cool-slate band (luma 38-47) — the largest surface
+            // in the frame read as a dark void grid, the opposite of "a lit room
+            // seen from above". Same gradient shape, hotter mid-band and a
+            // vignette that stops inside the slate band: the working light and
+            // the baked wear now survive at play scale, corners shade, not die.
             const lift = c.createRadialGradient(fw / 2, fh * 0.40, TILE * 2, fw / 2, fh * 0.46, Math.max(fw, fh) * 0.62)
-            lift.addColorStop(0, 'rgba(200,228,255,0.28)')
-            lift.addColorStop(0.22, 'rgba(190,220,252,0.17)')
-            lift.addColorStop(0.48, 'rgba(120,170,220,0.06)')
+            lift.addColorStop(0, 'rgba(200,228,255,0.34)')
+            lift.addColorStop(0.22, 'rgba(190,220,252,0.24)')
+            lift.addColorStop(0.48, 'rgba(120,170,220,0.12)')
             lift.addColorStop(0.72, 'rgba(0,0,0,0)')
             lift.addColorStop(1, 'rgba(0,0,0,0.28)')
             c.fillStyle = lift; c.fillRect(0, 0, fw, fh)
             const vign = c.createRadialGradient(fw / 2, fh / 2, Math.min(fw, fh) * 0.42, fw / 2, fh / 2, Math.max(fw, fh) * 0.78)
             vign.addColorStop(0, 'rgba(0,0,0,0)')
-            vign.addColorStop(1, 'rgba(0,0,0,0.30)')
+            vign.addColorStop(1, 'rgba(0,0,0,0.18)')
             c.fillStyle = vign; c.fillRect(0, 0, fw, fh)
             return tex
         }
