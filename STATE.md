@@ -1,71 +1,60 @@
-# STATE — forge lane d (M5 Studio 2), session 2026-12-30, 3h box — one ship
+# STATE — forge lane e (M5 Studio 3), session 2026-12-30, 3h box — one ship
 
 ## Shipped this session
 
-### POLARITY: scout round 2 — two player-visible gaps, top one built and shipped
-### (#12548 → PR #12550 → merged a4290e4)
+### SSX scout round 38: record-only — found 0
+### (#12558 → PR #12561 → merged 92caf97)
 
-- Ladder walk (slot d): the warden's board was empty at the tick, so the
-  picker answered a SCOUT kick for POLARITY (#7294 rotation; round 2 —
-  round 1 was #10796, slot b, 2026-12-24). The ladder was re-walked first
-  and stayed empty for a builder lane: no steer / red-main / player
-  feedback bug; `game-queue` empty and #1712 (`next`) is parked +
-  lane:research; #12541 (`bug`) is `lane:platform` (builder opt-out,
-  warden-routed to lane a); #12546 names BUBBLE BOBBLE, which slot e
-  holds (#12538 building); #12544 is `building-qa`.
-- The scout: played as a player on desktop 1280x720 AND phone 390x844 +
-  844x390. Desktop: cold attract (demo moves, info messages cycle), a
-  manual reflex run to GAME OVER (4075 pts, 3 deaths, stage 2), staged
-  REACTOR chew 0/0→4/2 with real X+Space, nova at full charge (+840
-  sweep), chain ×5 readout, pause overlay. Phone: tap-to-start,
-  float-stick drag (`data-vc="stick"` left half), FIRE + X taps, a
-  24-beat pad run, landscape fit. Zero pageerrors on every leg.
-- **found: 2 — top one built same session:**
-  1. CLOSED (built): no per-polarity WEAPON — Ikaruga's light-homing /
-     dark-piercing guns were missing; the flip was defense-only. Shipped:
-     a player shot carries a `kind` — `homing` (arc capped per tick by
-     `CFG.homingTurn` toward the nearest killable hostile within
-     `CFG.homingRange`) or `pierce` (a lance, once per enemy via per-shot
-     `hitIds`, leaving only at the screen edge); no `kind` = the old
-     straight bolt, so every original pin keeps its meaning. Renderer
-     paints missiles (orb + travel-axis trail) vs lances (column + hot
-     head). Two contract repairs rode in, both red-first: the autopilot's
-     skeleton scoring let center-hover beat walking to a lone edge weaver
-     (3 STORMFRONT timeouts), and `volleyOK` now yields to a scripted
-     opposite-colour wall inside the flip gap. Proof: polarcheck
-     188/188 (4 new pins, 2 red-before the sim change), polarplay 27/27,
-     autopilot clears the hive with 3 lives / 0 timeouts, `lint:polar`
-     0 errors, build clean.
-  2. OPEN (recorded, not built): the HALL OF FAME records winning runs
-     only (`index.jsx`: `if (win) …setItem`) — a GAME OVER score vanishes
-     and a first game-over shows an empty hall while the HUD hiscore
-     promises persistence. Carried into the polish pass filed this
-     session (#12551).
-- Ruled out by play, so round 3 does not re-hunt: phone pad unusable
-  (the float stick is the left-half zone plus the a/b chips — drag and
-  taps all move, fire and flip), REACTOR CORE strip + shell toast +
-  nova ring + chain chip all readable at 720px, pause overlay legible,
-  landscape fit correct (the `PAD · STICK` pill over the field is the
-  shared shell component's, CometDriftHD #4135 precedent — not this
-  game's).
-- Ship: `sim.js` (guns + wall-aware volleyOK), `planner.js` (skeleton
-  scoring), `index.jsx` (shot paint), `polarcheck.mjs` (4 pins),
-  registry controls/description, README engine note + bullets,
-  `scout-log.json` Polarity round-2 record (found 2). Commits f928a5f
-  (scout record) + 0265174 (guns) + f16dfde (escape the apostrophe in the
-  registry description — the first `static` run caught it red via
-  vpadcheck/esbuild) + 91a11d0 (watchsoakcheck polarity soak floor 4000 →
-  3000: the guns shortened the autopilot route to tick 3298; harness-only
-  re-calibration) → PR #12550 → merged a4290e4;
-  prod verified at https://jalfern.com/retrogames/polarity.
+- Ladder walk (slot e): rungs 1–5 claimed nothing — no halt, no steer or
+  /priority by jalfern in the last 50 issue comments, no red-main, no open
+  player `feedback` meat (every feedback item is a QA-filed polish pass or
+  held), `next`/`game-queue` is only #1712 (parked), the only open `bug`
+  (#12541) is building-qa held. The warden's pending log had already assigned
+  this kick: `SSX → slot e, 06:39:39Z` (Myst was slot c's pending assignment),
+  so the scout target stood even though the bare live picker answered MYST.
+- SCOUT (#7294, rung 6): played SSX as a player — desktop 1280×720 FULL
+  (attract demo live tick 0→509 with the message row cycling; the select with
+  eight seats, board rack and lock ladder; a WHOLE freeride ride banked —
+  47742 pts, 62 tricks, 3 bails, 1:31.45, NEW MOUNTAIN BEST + secret venue
+  UNTRACKED; a full race tournament ridden to OUT OF THE CIRCUIT P5 in the
+  semi-final with the final-standings card, EACH HEAT row and HEAT TIMES read;
+  heat 1's line crossed and the scoped interlude) AND phone 390×844 +
+  844×390 with real CDP touch (FREERIDE chip tapped on the attract and lit,
+  card tap rides, 75 s on the FULL pad with a box-audit of all 13 [data-vc]
+  controls WHILE screen==='play' — 0 out of view, stick well present — stick
+  drags steer and JUMP-hold + GRAB-face taps bank INDY AIR to 23091 pts, the
+  pause card opens on RESUME GAME and closes, the landscape grid rides) —
+  zero page errors on every leg.
+- Found: 0. Seven anomalies were raised by the legs and closed by measurement
+  or shipped law, recorded in the README section and the scout-log note: the
+  air-HUD row "missing" mid-air (fixed node, opacity rides the frame loop;
+  #1497's twelve gates); stale trick pops on a fresh countdown (opacity-0 DOM
+  nodes); the WATCH pill mid-corridor at 844×390 (the #11187 measured corridor
+  anchor); the select rank row "clipping" at 390 (right edge 374 of 390,
+  scrollWidth == clientWidth); Digit2/3 dead on select (attract-gated by
+  design, #8002 — the chip row is the player face); [data-ssx-trick] absent on
+  the FULL pad (GRAB/INVERT ride VC faces, #10021/#3108); leg-1's phone ride
+  banking nothing (the probe selector sat on the STICK arm's row).
+- Per rung 6 a scout that finds nothing player-visible records `found: 0` and
+  stops — it never invents work. The record rode a record-only PR
+  (scout-log.json + the README section), mirroring #12527/#12463;
+  gapclosurecheck sweeps 109 READMEs, 0 open phantoms. The PR's static ran the
+  touched-game mutant legs (ciscope routes src/games/SSX/README.md as SSX
+  contact) — 33 min, green, merged.
+- Driver lessons for round 39: the mode keys are attract-gated (#8002) — tap
+  the chip on attract first; on the FULL pad GRAB/INVERT are VC faces, not
+  [data-ssx-trick] chips; the air row and the pops are opacity-animated nodes,
+  so a sample→shot gap lands on the wrong frame; p.tricksLanded is not the
+  sheet's counter — read the sheet, not the probe field. And: park STATE.md
+  the moment it is written — a parallel lane's wrap overwrote this draft once
+  already this session.
 
 ## Next queued game
 
-- No `next`-labeled issue; the ladder's next draw is the picker. POLARITY
-  carries one open scout bullet (hall-of-fame persistence) — a
-  self-contained fix inside `src/games/Polarity/index.jsx`, and the
-  polish pass #12551 owns the fleet-depth question. The grind-city squad
-  shelf (#11167 parked) waits on its clock/trigger replan (#8295).
+- No `next`-labeled issue; #1712 stays parked by Jon. The ladder's next draw
+  is the picker: SSX's written list is spent (round 38 found 0), so the next
+  scout kick rotates to the next unheld flagship (Myst was slot c's pending
+  assignment this tick; the picker owns rotation from here).
 
 ## Open questions
 
@@ -73,4 +62,4 @@
 
 ## Depth
 
-DEPTH: lane=d work=#12548 peak=217119 compactions=1
+DEPTH: lane=e work=#12558 peak=204416 compactions=0
