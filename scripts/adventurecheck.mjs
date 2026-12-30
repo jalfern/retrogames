@@ -1325,7 +1325,17 @@ console.log('#1588 juice: maw chew, carried-chalice sparkle, room-change wipe (s
 console.log('#1588 juice: the renderer draws each effect only on its signal (static)')
 {
     const src = readFileSync(IDX, 'utf8')
-    ok(/if \(sim\.chew\) \{/.test(src), 'the maw chews ONLY on the chew signal (renderer gate — a hunt alternates the jaws)')
+    // Every chew read in the renderer sits behind its gate — the #10807 art
+    // pass added a second maw site (the fang glint), and a "one site exists"
+    // regex let the chew mutant survive: plant() replaces only the FIRST
+    // occurrence, so the second ungated read would have kept chewing. Count
+    // equality (line comments stripped) pins the law for every future site.
+    const code = src.split('\n').map((l) => l.replace(/\/\/.*$/, '')).join('\n')
+    const chewReads = (code.match(/sim\.chew\b/g) || []).length
+    const chewGates = (code.match(/if \(sim\.chew\) \{/g) || []).length
+    ok(chewReads > 0 && chewReads === chewGates,
+        'the maw chews ONLY on the chew signal — every renderer site is gated (renderer gate — a hunt alternates the jaws)',
+        `reads=${chewReads} gates=${chewGates}`)
     ok(/if \(sim\.sparkle\) \{/.test(src), 'the chalice glint draws ONLY while it is carried (renderer gate)')
     ok(/if \(sim\.wipe && !isAttractMode\) \{/.test(src), 'the room-change wipe draws only on a fresh transition, never in attract (renderer gate)')
     ok(/const phase = \(sim\.tick - sim\.wipeAt\) \/ ROOM_WIPE_TICKS/.test(src),
