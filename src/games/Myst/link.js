@@ -58,6 +58,10 @@ export const LINK_PALETTE = {
   // colour all the way to the fate screen.
   trapRed: { ink: '#1c0408', floor: '#100103', tint: [255, 62, 54], mix: 0.42 },
   trapBlue: { ink: '#050a20', floor: '#020413', tint: [70, 106, 255], mix: 0.42 },
+  // #12619 — D'ni, the city under the ring: the true ending's destination is
+  // not an Age with borrowed edges but a country of its own. The green light
+  // mixes hard like the trap flights — this leap has somewhere to arrive.
+  dni: { ink: '#04140c', floor: '#020a06', tint: [90, 240, 140], mix: 0.42 },
 }
 
 // The two trap flights, keyed by the brother's colour as the state names it.

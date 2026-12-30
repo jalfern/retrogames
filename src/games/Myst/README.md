@@ -91,7 +91,8 @@ and turn with the arrow keys. No inventory UI, no hints — take notes, as in 19
   five). Pages red/blue x four Ages; returning pages to
   a book clears its brother's corrupted message line by line; eight pages make
   the WHITE page appear. Freeing a brother requires the white page to exist —
-  and then it traps you. Seating the white page brings Atrus home (`atrus`).
+  and then it traps you. Seating the white page carries it to D'ni and meets
+  Atrus there (`atrus`, #12619).
   `solveScript(codes)` is the canonical winning route — the attract tour and the
   harness share it; it reads the save's codes, so it solves any seeded island.
   The ROCKET (#1010): the metal seam in the cave opens only after you read the
@@ -390,6 +391,64 @@ drifting past the fog, or floating 60 units up like a boulder, and a scene that 
 mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
+
+Scout notes (SCOUT MYST rotation #39, #12619, slot b, 2026-12-30): found: 1
+
+Played as a player on desktop (1280×720, real keys, real mouse) and phone
+(390×844, real touch): cold-load attract, real-key start, the Book of Myst
+opening act on both form factors, then a full world tour — all 28 nodes
+reached and screenshotted, each scene read for identity — plus the solver
+line driven to the white-page win. Zero pageerrors on every page. The tour's
+finding is that the world is structurally complete: every Age renders with
+its own identity, the book cards draw on the #10326 garble ramp, the
+portraits draw, the phone safe panel is readable with its touch hints, and
+the ROTATE-YOUR-PHONE overlay is an intentional prior-round choice. The gap
+is one layer up, in the act: the true ending.
+
+1. **The true ending was a narration line, not a journey.** In the 1993 Cyan
+   original the white page does not simply seat: it is carried to Atrus in
+   D'ni, and that meeting is the game's only "true" ending — reach D'ni
+   without the page and Atrus scolds you instead (the scolding variant is a
+   separate act this repo never had). This repo short-circuited the whole
+   journey: seating the page wrote one line ("The air folds — ATRUS steps
+   onto the dock of Myst at dawn") and fired the good fanfare in place, so
+   the player never saw D'ni, never met Atrus, and the ending the original
+   treats as its payoff was a caption over a darkened room. **SHIPPED
+   (#12619, scout round 39, slot b)**: the pedestal now opens the journey —
+   seating the white page parks the meeting in `pending` on a link with no
+   title, and the starfield carries the page (and you) under on D'ni's own
+   green: a new `dni` entry in `LINK_PALETTE` (deep-green ink and floor, a
+   green tint no Age borrows, mixed hard like the trap flights — this leap
+   has somewhere to arrive), and the #838 flight machinery turned from a trap
+   into a delivery. The meeting lands on the tick the field clears, and the
+   card reads as the meeting itself — black water, a ring of carved stone,
+   Atrus at the dock of the deep taking the page with both hands — with the
+   dock-at-dawn image kept as the far-above echo under the unchanged "ATRUS
+   COMES HOME" headline. The flight refuses every input exactly as the trap
+   flight does (the page is already under), lands on `endGood` and not the
+   trap's fanfare, and `runSolver` drains it with the loop's own ticks, so
+   the proven route, `watchResume` and every win assertion answer with the
+   ending they won. Verified: `mystcheck` 1285/0 with a new pure-law block
+   (the pedestal parks the meeting, the flight wears D'ni's green from the
+   first tick, the field ignores turn/move/click/restart mid-flight, the
+   starfield clears exactly as the meeting lands, the card reads as the D'ni
+   meeting); `mystplay` 60/60; flight and landing card screenshotted on
+   desktop; build and lint clean.
+
+Follow-ups this round did not ship: a walkable D'ni node (the meeting is
+narrated over the cleared field, not stood in — a full D'ni scene is its own
+round), and the scolding variant (reach D'ni without the page), which waits
+with the green book this repo never had.
+
+Ruled out on this leg, not gaps: every scene of the 28-node tour renders with
+its identity; the book cards' garble (#10326, sanctioned); the phone safe
+panel (readable dials and touch hints); the ROTATE-YOUR-PHONE overlay
+(intentional); the repo's "notebook" (#7193) is the save/resume system, not a
+journal UI, so no readable-world-text gap files against it; the tower hint
+mechanism and the mechanical rotation simulator are absent, but their 1993
+ground truth is uncertain and the codes are per-save seeded (mulberry32,
+`?seed=N` pin), so a fixed-hint design would need seed-aware work and is not
+filed on guesswork.
 
 Scout notes (SCOUT MYST rotation #38, #11978, slot b, 2026-12-27): found: 1
 

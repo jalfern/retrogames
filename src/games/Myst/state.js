@@ -343,8 +343,10 @@ export function dispatch(st, a) {
         s.pending = null
         s.message = s.ending === 'sirrus'
           ? 'You speak the words of freeing. SIRRUS steps out of the leaf into the light — and your hand is already closing on the cover from the inside.'
-          : 'ACHENAR smiles as the book closes around you. Both Brothers are free — and you have a page to stay.'
-        ev.push('endBad')
+          : s.ending === 'achenar'
+            ? 'ACHENAR smiles as the book closes around you. Both Brothers are free — and you have a page to stay.'
+            : 'The field clears on black water and a ring of carved stone — D\'ni, deep under the earth. Atrus waits at the dock of the deep, older than his books, and takes the white page with both hands. Far above, at dawn, a boat touches the island — and Myst finally exhales.'
+        ev.push(s.ending === 'atrus' ? 'endGood' : 'endBad')
       }
       break
     }
@@ -425,7 +427,19 @@ function act(s, spot, ev) {
       break
     }
     case 'pedestal': {
-      if (has(s, 'whitePage')) { s.ending = 'atrus'; s.message = 'The white page seats itself. The air folds — ATRUS steps onto the dock of Myst at dawn, and the island finally exhales.'; ev.push('endGood') }
+      if (has(s, 'whitePage')) {
+        // #12619 — in the 1993 original the true ending is a journey: the white
+        // page does not simply seat, it is carried to Atrus in D'ni. The slot
+        // opens as a link with no title, the page rides the starfield under, and
+        // the meeting lands on the tick the field clears — the #838 machinery,
+        // turned from a trap into the good ending's own flight.
+        s.pending = 'atrus'
+        s.link = 'dni'
+        s.linkT = LINK_TICKS
+        s.linkCaption = null // the meeting is written by the landing tick, not held
+        s.message = 'The white page seats itself — and the slot is no empty slot. Green light opens across the stone, a link with no title, and the page is drawn down into the starfield toward D\'ni. You follow it under.'
+        ev.push('link:dni')
+      }
       else { s.message = 'An empty slot on the pedestal, sized for a single white page.'; ev.push('look') }
       break
     }
@@ -833,13 +847,24 @@ export function solveScript(codes) {
   ]
 }
 
+// #12619 — the good ending flies: the pedestal parks the meeting in `pending`
+// and the starfield carries it. Drain a flight the way the loop's own tick
+// would — bounded, so a flight that never lands fails the next assertion
+// instead of spinning forever (the #838 corpse law, applied to the good end).
+export function drainFlight(s) {
+  for (let i = 0; i < LINK_TICKS + 4 && (s.pending || s.link); i++) {
+    s = dispatch(s, { t: 'tick' }).state
+  }
+  return s
+}
+
 export function runSolver(start = freshState()) {
   let s = start
   for (const a of solveScript(s.codes)) {
     const r = dispatch(s, a)
     s = r.state
   }
-  return s
+  return drainFlight(s)
 }
 
 // #1624 WATCH — resume the proven route from wherever the player stands.
