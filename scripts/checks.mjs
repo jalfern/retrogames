@@ -190,7 +190,7 @@ export const SCOPES = {
   // attract column sits inside the viewport (title unclipped, message clear of
   // the footer band, grid 4-up h-10), landscape tier guarded at 900×480.
   // Browser leg (dev server), so it rides smoke like edgecheck; advisory.
-  skate: { dirs: ['src/games/GrindCity'], lint: [], checks: ['grindcheck', ['grindcheck', true], 'scorecheck', 'railmanualcheck', 'grindcamcheck', 'gcwearcheck', ['gcwearcheck', true]], smoke: ['grindposedrive', 'edgecheck', 'grindlobbyfit'] },
+  skate: { dirs: ['src/games/GrindCity'], lint: [], checks: ['grindcheck', ['grindcheck', true], 'grinddeathloop', 'scorecheck', 'railmanualcheck', 'grindcamcheck', 'gcwearcheck', ['gcwearcheck', true]], smoke: ['grindposedrive', 'edgecheck', 'grindlobbyfit'] },
   // SKYHOOK SALVAGE (#6166): cargo airship over the storm sea; the sim is pure
   // and the survey loop is its own witness, so skyhookcheck is Node-only —
   // 29 tests pin the field brake, the survey earn, the storm ladder and
