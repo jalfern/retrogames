@@ -1,72 +1,75 @@
-# STATE — forge lane e (M5 Studio 3), session 2026-12-30, 3h box — one ship
+# STATE — forge lane b (concrete slot), session 2026-12-30, 3h box — one ship
 
 ## Shipped this session
 
-### HEXWARDENS: the touch strike is foreseen — a phone tap arms before it
-### commits (#12302 → PR #12686 → 4db78f7, live)
+### GRIND CITY: the concrete triptych (#12129 → PR #12695 → 37dfb13, live)
 
-- **The bug.** A phone tap has no hover: the desktop law (cursor rides the
-  deal/take plate, A commits) had no phone twin — ONE tap on an in-range enemy
-  committed the fight unseen; a mis-tap was an irreversible trade in fog.
-- **The fix.** `tapBoardAt` takes the pointer type; a `touch` tap on an enemy
-  the selected warden can strike from where it stands (`wouldStrike`) only
-  rides the cursor there (`strikeArm`) and the preview plate reads; a second
-  tap on the SAME hex falls through to `tapAt` and commits. Mouse/pen/keys keep
-  the one-step law. Input layer only — `tapAt` and the sim law untouched; a DEV
-  `hexDist` hook lets the drive find adjacency by the sim's own range law.
-- **Proof.** hexwardensdrive 54/56 — five new foresee pins on real touchscreen
-  taps (seed-7 turn-6 adjacency; select; first tap does not strike hp 14→14;
-  cursor rides to the enemy; second tap commits hp 14→7). Can-fail: disabling
-  the arm branch reddens the no-strike pin, restore green. The two FAILs are
-  the documented #6608 pad-bar-gap advisory legs (fail identically on pristine
-  main on this box). hexwardenscheck 252/252, eslint clean, lint:mario/fps/ai
-  0 errors, build green. Merged via `scripts/forge-merge.sh`; mergeclean ran.
-- **Plate re-walk** (the issue's remaining item): verified at dsf 1 inside the
-  zoom-2 portrait crop — the unit card and enemy plate read at 1x (they ride
-  the crop's zoom, ~13 CSS px on a 390-wide phone). Shots in scratch.
-- **Ride-along (harness hygiene).** Two round-1 bullets said `CLOSED by this
-  PR` with no anchor, so parseGaps' #961 anchor law declined them and
-  idle-kick phantom-kicked `HEXWARDENS 0 weak` (the #3672/#3813/#9961 shape —
-  a lane following the kick files POLISH against completed work). They now
-  carry #12296/#12305; `parseGaps(Hexwardens)` reads 0. The new foresee bullet
-  is anchored at filing time for the same reason.
-- Issue #12302 closed `shipped` (the merge carried `Closes`); proof comment
-  posted on the issue.
-
-### Filed / housekeeping
-
-- **#12687** — QA — HEXWARDENS: polish pass — the law banner's strike line at
-  the phone bar (~9 CSS px on 390×844; the same class the plates just
-  cleared). `feedback`, unowned.
-- **#12646** closed superseded (prior slot-e wrap, CONFLICTING; its branch
-  `state/e-wrap` keeps the stale report verbatim for recovery).
-- Prod poll was mid-rollout at wrap time: marker is the `pointerType` count in
-  the Hexwardens chunk (old 1, new 2) — the hook block is DEV-only, so
-  `hexDist` is NOT a prod marker. Live-URL comment follows the rollout.
+- **What.** One park, one pinned camera, three switchable grounds: A the
+  hand-painted tile (default, unchanged), B a real CC0 plate (Poly Haven
+  `concrete_floor_02`, colour + approximate Sobel normal, 739 KB fetched lazily
+  on switch), C a zero-byte procedural shader (`onBeforeCompile` on a
+  MeshStandard clone: fbm mottle, hashed aggregate, noise cracks, 4 m joints).
+  Wear trails / tints / shadows ride vertex colours and survive all three.
+- **Wiring.** `art.js` `makeConcreteTriptych` → `mesh.userData.concrete`;
+  `index.jsx` DebugKit **concrete A/B/C** buttons + `__grindTest.concrete(v)` /
+  `concreteVersion()` / `pinCam({p,l})` (pin applied after `camRig.place`).
+  Prod returns a no-op stub pinned to A — player default and rendering
+  untouched; prod smoke frame renders (mean RGB 98,82,69, no `__grindTest`).
+- **Grading method (the lesson).** B and C were solved against A by MEASURED
+  ground RGB (ffmpeg crop→1px), not eyeballed, in three passes. Two traps:
+  (1) the colour multiplier acts pre-lighting, so grading in encoded pixel
+  space under-corrected B's olive twice — channels solved in linear space;
+  (2) the sky's additive specular compresses albedo ratios toward 1, so C's
+  base took 1.0 → 0.62 → 0.56 → 0.50 empirically. Final residuals: C ~5% hot
+  in encoded luminance, B a touch dark/warm near.
+- **The joint bug worth remembering.** `min(g.x, g.y)` only reaches the
+  threshold at tile CORNERS — both shader grounds drew the 4 m grid as
+  invisible corner dots for a whole capture cycle. `max()` fixed it: a line
+  runs where EITHER axis is at a border. Alignment is load-bearing: A's canvas
+  joints sit at `x ≡ −RANGE (mod 4)`, B/C's shader at `x ≡ 0 (mod 4)`, and
+  they agree only because `MESH_RANGE = BOUND + 4 = 52` — change BOUND and
+  B/C's grid slides off A's.
+- **Numbers in the PR.** Ground RGB at mid/near/far for all three; frame times
+  desktop 1280×720 + phone 390×844 (all 60 fps, zero long frames, render
+  deltas ±0.15 ms — inside noise); downloads A/C 0, B 739 KB on switch (+~740 KB
+  deploy weight). 9 stills + montage + orbit GIF in `docs/art/grindcity/`.
+- **Honest C shortcomings (stated in PR + jonq).** Albedo only — no bump/normal,
+  reads flat in low sun; fine detail fades past ~22 m (shimmer guard); cracks
+  are noise zero-crossings, not authored. B: photo has no authored wear, needs
+  its own joint shader, approximate normal.
+- **Merged** via `scripts/forge-merge.sh` (main-ok green, `static` green,
+  mergeclean ran: remote branch gone, lane re-detached at origin/main 37dfb13).
+  Issue #12129 closed `completed` with the DEPTH line; result noted on #7803.
+- Before the triptych: merged lane c's grind-city entry-law ship (#12657) at
+  a2805c8 first — it was routed to this session.
 
 ## Session mechanics worth knowing
 
-- The picker answered `KICK HEXWARDENS 0 weak` — a PHANTOM: all four round-1
-  bullets were shipped, two lacked anchors. Verified shipped in code before
-  acting (music bed: `MUSIC.hexwardens`; phone read: `--hud-top`/`topHud`),
-  then claimed the open released polish pass #12302 instead of filing a
-  duplicate POLISH, and walked the game (desktop + phone shots) to find the
-  real player-visible gap: the touch strike committing unseen.
-- The pad missing from hook-driven shots is #290 law (the pad hides until the
-  first real touch) — not a gap; a real touch draws it.
-- The drive's #6608 gap leg survives the arming law (it asserts the cursor
-  jump only), so no drive pin needed amending.
+- Black-frame capture batches were NOT the pin/harness: the capture wrapper
+  double-bracketed already-bracketed pose args (`p:[[10,6,-24]]` → NaN camera).
+  Fix: pass poses raw. Also one batch was Vite serving a pre-fix module
+  mid-re-transform — `sleep 2` after edits before shooting.
+- Moving capture + frame times came from scratch drivers importing
+  `scripts/lib/chromeboot.mjs` directly (`moving.mjs`, `perf.mjs` in scratch):
+  in-page rAF loop re-pinning per frame IS the dolly; `PERF` is a DEV
+  accumulator (sums + `frames`), reset after settle, sampled 4 s.
+- The texturize run's roughness map was deleted before commit — the loader
+  fetches only colour+normal; README records why.
+- `gh pr create` once died on a transient GraphQL error while the PR was
+  actually NOT created — `gh pr list --head` first, then retry; second call
+  succeeded (#12695).
 
 ## Next queued
 
-- Ladder walk is the next lane's step 2. At this wrap: no steer/halt/red-main;
-  the feedback rung holds only QA-owned or paused items; queue and bug rungs
-  empty; HEXWARDENS' honest list reads 0 gaps, so idle-kick now answers the
-  next real thing (likely SCOUT or the next-weakest title).
+- **#12697** (waiting-jon): which concrete version becomes the player default
+  — recommendation keep A; B/C stay DEV switches. Deadline sweep takes the
+  default if no answer.
+- Ladder walk is the next lane's step 2. No steer/halt seen at wrap; no open
+  player `feedback` meat bugs owned by this lane.
 
 ## Open questions
 
-- None. #12680 (lane:qa) was AWAITING at start — skipped per law, kept
-  building.
+- #12697 — GRIND CITY ground default (A/B/C). Linked here, never answered in
+  this file (#605).
 
-DEPTH: lane=e work=#12302 peak=153626 compactions=0
+DEPTH: lane=b work=#12129 peak=81970 compactions=4
