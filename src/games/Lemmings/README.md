@@ -107,7 +107,12 @@ supplies fails the build.
   whatever the row-first scan paints there next. Sprites are the original's
   little brown figures: hair cap with a flick that flutters mid-stride, a
   4-frame walk (stride reaches a column past the body, recovery pulls in,
-  body bobs), per-skill poses (digger crouches with a pumping shovel,
+  body bobs) with arms swinging opposite the feet along the body-side
+  columns (#12679 — lead arm lifts to the shoulder row on the stride, trail
+  arm drops to the hip on the recovery, tucked on the even frames; a faller
+  throws both arms out at the sides, hugging the torso columns so they never
+  read as floating pixels), per-skill poses (digger crouches with a pumping
+  shovel,
   bomber a fuse spark, faller dangled legs, climber alternating arms), and
   landings squash for a beat (`squash`, keyed by id, decayed on the WORLD
   clock like splashes). Wood breaks loudly: a blast that clears PLANK cells
