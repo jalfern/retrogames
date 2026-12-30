@@ -900,8 +900,17 @@ const BeeGame = () => {
             // #12306: the entry carries the banked pollen beside the nectar —
             // #81's board asked for "a leader board for nectar and pollen", and
             // pollen only ever rode inside the score before this.
+            // #12308: the board never TOLD you when a row set a record — rows
+            // piled up by score and finding the best was the player's homework.
+            // Compute the record flags here, from the stored rows BEFORE this
+            // one lands: strict improvement, so a tie is not a record, and a
+            // first-ever flight beats nothing and IS the record.
+            const prev = board()
+            const prevBest = prev.length ? Math.max(...prev.map(r => r.score)) : -Infinity
+            const inGarden = prev.filter(r => r.garden === gs.world.name)
+            const gardenPrev = inGarden.length ? Math.max(...inGarden.map(r => r.score)) : -Infinity
             const entry = { score: gs.score, nectar: gs.delivered, pollen: gs.pollenDelivered, garden: gs.world.name, date: new Date().toISOString().slice(2, 10) }
-            const b = [...board(), entry].sort((x, y) => y.score - x.score).slice(0, 8)
+            const b = [...prev, entry].sort((x, y) => y.score - x.score).slice(0, 8)
             localStorage.setItem('beezee.board', JSON.stringify(b))
             // #12055: the over card used to read `end.nectar`, which finishRun never
             // set — the headline rendered "148 pts ·  banked" with the count
@@ -911,6 +920,9 @@ const BeeGame = () => {
             setEnd({
                 score: gs.score, delivered: gs.delivered, nectar: gs.delivered,
                 pollen: gs.pollenDelivered, // #12306: the headline's ✿ column
+                garden: gs.world.name, // #12308: whose best the banner names
+                isBest: entry.score > prevBest,         // #12308: beats every stored row
+                isGardenBest: entry.score > gardenPrev, // #12308: beats this meadow's rows
                 cause: gs.end === 'sun' ? 'THE SUN SET' : 'STUNG DOWN',
                 cleared: gs.end === 'delivered',
                 next: GARDENS[flightNo % GARDENS.length].name,
@@ -1392,6 +1404,16 @@ const BeeGame = () => {
                             other half (#81's board asked for nectar AND pollen). */}
                         {end.score} pts · {end.nectar}🌼 · {end.pollen}✿ banked{end.cleared ? ' · MEADOW CLEARED' : ''}
                     </p>
+                    {/* #12308: the record tell — a new best is announced, not left
+                        for the player to spot in the rows below. Personal best
+                        swallows the garden best (beating every row beats this
+                        meadow's rows); the flags live on `end`, a session object,
+                        so old stored rows need no migration. */}
+                    {end.isBest ? (
+                        <p className="text-sm font-bold tracking-widest text-amber-300 mb-1">★ NEW PERSONAL BEST</p>
+                    ) : end.isGardenBest ? (
+                        <p className="text-sm font-bold tracking-widest text-amber-300/90 mb-1">★ NEW {end.garden} BEST</p>
+                    ) : null}
                     {/* #12055: the flight you just finished names the meadow the
                         next one flies — the progression the attract demo always
                         cycled but the player path never reached. */}
@@ -1400,17 +1422,37 @@ const BeeGame = () => {
                     </p>
                     <div className="bg-black/50 border border-amber-500/40 rounded-lg p-4 w-80 max-w-full text-sm">
                         <div className="text-amber-300 font-bold mb-1 tracking-widest">NECTAR LEDGER</div>
-                        {board().map((r, i) => (
-                            <div key={i} className="flex justify-between gap-2">
-                                <span>{i + 1}. {r.garden}</span>
-                                {/* #12306: rows recorded before the column existed carry
-                                    no pollen field — their pollen was never counted, so
-                                    none is claimed (honesty about history); new rows
-                                    always do, and the ✿ is the HUD's own glyph. */}
-                                <span>{r.nectar}🌼 {typeof r.pollen === 'number' ? `${r.pollen}✿ ` : ''}{r.score}</span>
-                                <span className="opacity-60">{r.date}</span>
-                            </div>
-                        ))}
+                        {/* #12308: the record tell on the rows themselves — rows are
+                            stored score-desc, so the first row of each garden is
+                            that garden's best, and row 1 is the personal best.
+                            Both marks are computed from the rows as stored: rows
+                            recorded before this tell existed light up too, no
+                            migration, no new row fields (beeplay's `OLD MEADOW
+                            7🌼 999` substring stays intact — ★ precedes the name). */}
+                        {(() => {
+                            const seen = new Set()
+                            return board().map((r, i) => {
+                                const gardenBest = !seen.has(r.garden)
+                                seen.add(r.garden)
+                                const top = i === 0
+                                return (
+                                    <div key={i} className={`flex justify-between gap-2${top ? ' text-amber-300 font-bold' : ''}`}>
+                                        <span>{i + 1}. {gardenBest ? '★ ' : ''}{r.garden}</span>
+                                        {/* #12306: rows recorded before the column existed carry
+                                            no pollen field — their pollen was never counted, so
+                                            none is claimed (honesty about history); new rows
+                                            always do, and the ✿ is the HUD's own glyph. */}
+                                        {/* nowrap: the ★ widens the name cell, and a
+                                            shrinking flex row was wrapping the date
+                                            mid-token (`29-12-` / `29`); the name is
+                                            the only cell allowed to wrap. */}
+                                        <span className="whitespace-nowrap">{r.nectar}🌼 {typeof r.pollen === 'number' ? `${r.pollen}✿ ` : ''}{r.score}</span>
+                                        <span className="opacity-60 whitespace-nowrap">{r.date}</span>
+                                    </div>
+                                )
+                            })
+                        })()}
+                        <div className="mt-1 text-[10px] opacity-70">★ best of its garden · amber row = personal best</div>
                     </div>
                     <p className="mt-6 animate-pulse font-bold">TAP / PRESS ANY KEY</p>
                 </div>
