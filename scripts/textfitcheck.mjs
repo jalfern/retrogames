@@ -39,11 +39,16 @@ await import('playwright-core').catch(() => {
 
 const PORT = process.env.DEV_PORT || '5173'
 const BASE = process.env.TEXTFIT_URL || `http://localhost:${PORT}/retrogames`
-// TEXTFIT_ONLY=path[,path…] runs a subset (game routes by path w/o leading /,
-// demos by name) so a single-title fix can be verified in seconds instead of
-// replaying all ~74 games x 3 viewports. The coverage + WIN gates are about
-// the whole sweep, so they are skipped while filtered.
+// TEXTFIT_ONLY=path[,path…] runs a subset (game routes by path w/o leading /
+// OR by registry dir name, case-insensitive; demos by name) so a single-title
+// fix can be verified in seconds instead of replaying all ~74 games x 3 viewports.
+// The coverage + WIN gates are about the whole sweep, so they are skipped while
+// filtered. #12563: the filter used to be a case-sensitive exact path match —
+// TEXTFIT_ONLY=GrindCity matched NOTHING (the route is /grind-city) and the
+// "green" run was 33 static gates over an empty sweep, a false pass that hid a
+// deterministic clip for a whole QA cycle. An empty match set now exits 1 loud.
 const ONLY = (process.env.TEXTFIT_ONLY || '').split(',').map((s) => s.trim().replace(/^\//, '')).filter(Boolean)
+const onlyLower = ONLY.map((s) => s.toLowerCase())
 
 const VIEWPORTS = [
     { name: 'phone-portrait', width: 390, height: 844 },
@@ -54,7 +59,7 @@ const VIEWPORTS = [
 const DEMOS = readdirSync(resolve(ROOT, 'public/demos'))
     .filter((f) => f.endsWith('.html') && f !== 'index.html')
     .map((f) => f.replace(/\.html$/, ''))
-    .filter((d) => !ONLY.length || ONLY.includes(d))
+    .filter((d) => !ONLY.length || onlyLower.includes(d.toLowerCase()))
 
 const results = []
 const ok = (name, pass, detail) => {
@@ -190,7 +195,15 @@ for (let i = 0; i < cuts.length - 1; i++) {
 }
 const games = entries
     .filter((g) => !emuDirs.has(g.dir))
-    .filter((g) => !ONLY.length || ONLY.includes(g.path.replace(/^\//, '')))
+    .filter((g) => !ONLY.length || onlyLower.includes(g.path.replace(/^\//, '').toLowerCase()) || onlyLower.includes(String(g.dir).toLowerCase()))
+
+// #12563 — a filter that matches nothing must die loud, never read as a pass.
+if (ONLY.length && !games.length && !DEMOS.length) {
+    console.error(`TEXTFIT_ONLY="${process.env.TEXTFIT_ONLY}" matched no game route, registry dir or demo — ` +
+        `the sweep would be empty and an empty sweep once read as green (#12563). ` +
+        `Match the registry path (e.g. grind-city) or the games/ dir name (e.g. GrindCity), case-insensitive.`)
+    process.exit(1)
+}
 
 // The gate is exact now, not a floor: every registry path is either swept or
 // a declared emulator arm. A proximity-style parse that drops titles fails
@@ -383,7 +396,7 @@ const INPLAY_LAWS = () => {
 }
 
 async function inPlayLeg(browser) {
-    if (ONLY.length && !ONLY.some((s) => s.includes('bards-tale'))) return
+    if (ONLY.length && !onlyLower.some((s) => s.includes('bards-tale'))) return
     for (const vp of VIEWPORTS) {
         const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, hasTouch: true, isMobile: vp.name !== 'desktop' })
         const page = await ctx.newPage()
