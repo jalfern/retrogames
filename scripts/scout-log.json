@@ -201,9 +201,9 @@
   "issues": []
  },
  "SSX": {
-  "last": "2026-12-30T07:04:20Z",
+  "last": "2026-12-30T22:10:43Z",
   "found": 0,
-  "note": "scout (SCOUT SSX round 38, #12558, slot e): played as a player - desktop 1280x720 FULL (attract demo live tick 0->509 with the message row cycling; select with eight seats, board rack and lock ladder; a WHOLE freeride ride banked 47742 pts / 62 tricks / 3 bails / 1:31.45 with NEW MOUNTAIN BEST + secret venue UNTRACKED; a full race tournament ridden to OUT OF THE CIRCUIT P5 in the SEMI-FINAL with the final-standings card, EACH HEAT row and HEAT TIMES read; heat 1's line crossed and the scoped interlude) AND phone 390x844 + 844x390 real CDP touch (FREERIDE chip tapped on the attract and lit, card tap rides, 75 s on the FULL pad with a box-audit of all 13 [data-vc] controls WHILE screen==='play' - 0 out of view, stick well present - stick drags steer and JUMP-hold + GRAB-face taps bank INDY AIR to 23091 pts, pause card opens on RESUME GAME and closes, landscape grid rides); zero pageerrors on every leg. found: 0 - the written list is spent and every surface reads and answers at play distance. Ruled out by measurement or shipped law: the air-HUD row 'missing' mid-air (fixed node, opacity rides the frame loop; #1497's twelve gates); stale trick pops on a fresh countdown (opacity-0 DOM nodes, nothing painted); the WATCH pill mid-corridor at 844x390 (the #11187 measured corridor anchor); the select rank row 'clipping' at 390 (right edge 374 of 390, scrollWidth == clientWidth); Digit2/3 dead on select (attract-gated by design, #8002 - the chip row is the player face); [data-ssx-trick] absent on the FULL pad (GRAB/INVERT ride VC faces, #10021/#3108); leg-1 phone ride banking nothing (probe selector sat on the STICK arm's row). Round 39 rotates.",
+  "note": "scout (SCOUT SSX round 39, #12685, slot d): played as a player - desktop 1280x720 FULL (attract demo live tick 156->526 with the message row cycling; the select eight seats, board rack and lock ladder; a WHOLE freeride ride banked 11461.5 pts / 14 tricks / 4 bails / 1:15.46 with NEW MOUNTAIN BEST + secret venue UNTRACKED; a full race tournament on real keys - warmup chained, heats P2/P3/P1 with PIPE AIR +2132 on BIG AIR BASIN, the scoped interlude live, lost 22/25 to a competitive field; showoff cleared 37177 vs the house 8000 earning SIG + PIPE DREAM; venue row, board rack, couch 2P, WATCH seat with real-key takeover) AND phone 390x844 real CDP touch (FREERIDE chip lit, tap-anywhere + card ride, 13/13 [data-vc] in view while playing, pause card, landscape live; the FULL pad faces measured ON THEIR OWN DISCS by data-key - GRAB face 70 ms TAP and 250 ms hold each latch INDY at 61 fps (#10597 pulse law live on the default pad), B-FLIP/F-FLIP shoulders drive the flip ledger to 112/234 deg, INVERT face rolls a latched grab on the full first flight (42 deg x3 attempts); all three steer surfaces ramp the press while held - canvas 0.94 / fixed stick 0.8 / STICK-arm stick 1.0; PADS pill cycles mid-run and the STICK arm chips bank); zero pageerrors on every leg. found: 0 - the written list is spent. Ruled out by measurement or shipped law: fixed stick not steering + GRAB face dead + INVERT face dead (probe artifacts - steer checks read the tilt axis; face taps matched the facediamond CONTAINER, innerText slices to 14 chars, centre = the empty grid cell; the INVERT window was eaten by the ollie one-tick touchdown + crest/lip re-launch resetting the ledger - standard mountain law #791/#9829 - and the desktop trusted-key combo rolls 105-140 deg 3/3); flip faces 0->0 (single after-read straddles the landing); venue row missing on RACE (#9023 by design; tappable data-venue button on the modes that have one); showoff clock at 0 (live countdown ceil(showoffLeft), the end moment); locked-seat confirm refusal (the lock is the tease); MANUAL unreachable on phone (d-pad down / stick back-tilt are the scrub #3901 reads); PUNCH face dead (whiff unobservable solo - punchPass needs a rival in range; the face shares GRAB exBind->pulse mechanism); leg C stick well absent (fresh-phone pad is FULL by registry declaration #3108). Round 40 rotates.",
   "issues": [
    "#10689",
    "#10774",
@@ -218,7 +218,8 @@
    "#11793",
    "#11976",
    "#12528",
-   "#12558"
+   "#12558",
+   "#12685"
   ]
  },
  "Myst": {
