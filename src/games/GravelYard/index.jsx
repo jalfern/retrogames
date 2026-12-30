@@ -147,6 +147,71 @@ function groundOverlay() {
             }
         }
     }
+    // #12094 art pass: the haul lane is the look page's one cared-for element,
+    // but at play scale it read as two thin rails on flat tan — the grooves
+    // carry depth (#11647) while the packed band beneath them was baked at
+    // alpha 0.06, invisible. The lane now carries its own trackbed: a broad
+    // worn band of packed earth, nicked edges so it never reads stamped, a
+    // sunlit shoulder along each border and a soft shade cast outside the
+    // lower one, thrown clasts sized to survive the upscale. Surface only:
+    // same seeded stream, same earth palette, no gameplay/control/difficulty
+    // touch.
+    const laneBand = (x0, y0, len, horiz) => {
+        const T = 24 // trackbed thickness: ~2/3 of a cell, centered on the ruts
+        const bx = horiz ? P(x0) : P(x0) + 2
+        const by = horiz ? P(y0) + 2 : P(y0)
+        const bw = horiz ? len : T
+        const bh = horiz ? T : len
+        // packed earth: darker and warmer than the field, so the lane reads as
+        // a trackbed before any groove detail lands. #12094 second read: at
+        // 0.28 the bed still washed out under the lane's light pool — the
+        // alphas carry now, the pool rakes instead of flooding.
+        g.fillStyle = 'rgba(110,72,42,0.42)'
+        g.fillRect(bx, by, bw, bh)
+        // worn center: where the wheels polish, the band dips a touch darker
+        g.fillStyle = 'rgba(88,56,32,0.22)'
+        if (horiz) g.fillRect(bx, by + 5, bw, bh - 10)
+        else g.fillRect(bx + 5, by, bw - 10, bh)
+        // nicked borders: small clearRect bites so the band never reads stamped
+        for (let i = 0; i < 26; i++) {
+            const d = Math.floor(rnd() * len)
+            const top = rnd() < 0.5
+            if (horiz) g.clearRect(bx + d, top ? by : by + bh - 2, 2 + Math.floor(rnd() * 3), 2)
+            else g.clearRect(top ? bx : bx + bw - 2, by + d, 2, 2 + Math.floor(rnd() * 3))
+        }
+        // sunlit shoulders on both borders; the lower edge also takes a soft
+        // shade cast just outside it, seating the band in the ground
+        if (horiz) {
+            g.fillStyle = 'rgba(236,209,152,0.30)'
+            g.fillRect(bx, by - 2, bw, 2)
+            g.fillStyle = 'rgba(236,209,152,0.22)'
+            g.fillRect(bx, by + bh, bw, 2)
+            g.fillStyle = 'rgba(40,26,14,0.18)'
+            g.fillRect(bx, by + bh + 2, bw, 2)
+        } else {
+            g.fillStyle = 'rgba(236,209,152,0.30)'
+            g.fillRect(bx - 2, by, 2, bh)
+            g.fillStyle = 'rgba(236,209,152,0.22)'
+            g.fillRect(bx + bw, by, 2, bh)
+            g.fillStyle = 'rgba(40,26,14,0.18)'
+            g.fillRect(bx + bw + 2, by, 2, bh)
+        }
+        // stones thrown from the band edges: 3px crown/foot clasts, denser
+        // than the groove specks so they survive the 2.5x upscale
+        for (let d = 3; d < len; d += 4 + Math.floor(rnd() * 6)) {
+            const t = rnd() < 0.5 ? -6 : T + 5
+            g.fillStyle = rnd() < 0.5 ? '#d8a878' : '#ecd198'
+            if (horiz) {
+                g.fillRect(bx + d, by + t, 3, 2)
+                g.fillStyle = '#6e4a28'
+                g.fillRect(bx + d, by + t + 2, 3, 1)
+            } else {
+                g.fillRect(bx + t, by + d, 2, 3)
+                g.fillStyle = '#6e4a28'
+                g.fillRect(bx + t + 2, by + d, 1, 3)
+            }
+        }
+    }
     // loose drift: rough bright spill where nothing has packed it down
     const drift = (x0, y0, x1, y1) => {
         for (let i = 0; i < 26; i++) {
@@ -201,6 +266,9 @@ function groundOverlay() {
     pad(5, 3, 6, 4, 0.08)  // turn apron where the haul lane leaves the pile
     pad(1, 4, 14, 6, 0.06) // the row-5 lane, packed by every haul
     pad(12, 3, 14, 7, 0.06) // the column-13 lane down to the dock
+    // #12094: the trackbed first, so the grooves sit in packed earth
+    laneBand(1, 5, 14 * TILE, true)
+    laneBand(13, 3, 5 * TILE, false)
     // the same lanes, now with depth
     ruts(1, 5, 14 * TILE, true)
     ruts(13, 3, 5 * TILE, false)
@@ -227,7 +295,9 @@ function groundOverlay() {
     lightPool(P(2.5), P(6.5), 44, 20, 0.62, 700)   // west of the haul lane, by the pile face
     lightPool(P(10), P(3) + 16, 34, 20, 0.52, 500) // east of the plant, around its stands
     lightPool(P(14), P(2), 24, 24, 0.55, 450)      // the undisturbed east corner
-    lightPool(P(8), P(5) + 16, 60, 13, 0.72, 1400) // the haul lane, raked bright
+    // #12094: rakes the trackbed's centre line now that the bed carries its own
+    // value — at 0.72 across the full bed it flooded the sunken read away
+    lightPool(P(8), P(5) + 16, 60, 10, 0.45, 1400) // the haul lane, raked bright
     g.fillStyle = 'rgba(52,36,22,0.15)'
     g.fillRect(P(7), P(4), 2 * TILE, TILE)
     for (let i = 0; i < 4; i++) {
