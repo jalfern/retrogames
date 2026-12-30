@@ -45,7 +45,7 @@ import {
     key, inBounds, hexDist, neighbors, heightBonus, terrDef,
     makeGame, computeVision, visibleTo, hiddenFrom, reachable, canAttack,
     damageOf, attack, moveUnit, step, confirmAt, tapAt, endPlayerTurn, cpuStep, cpuActUnit, cpuStrike, autoStep,
-    previewOf,
+    previewOf, dangerZone,
     stateHash, strikeThreat, unitAt, healAtTurnStart,
     ownFreight, freightIntruder, screensFreight, bloodZones, grudgeWeight, grudgeHunt, grudgeGhost, grudgeWindow,
     lastStand, cornered, bleeds, LAST_STAND_N, BLEED_N, burnAtk, BURN_ATK,
@@ -3111,6 +3111,39 @@ const strikeReach = (gs, u, c, rr) => {
     const g1 = scene([{ side: 0, cls: 'warden', c: 7, r: 6 }], { mission: MISSIONS[0] })
     const g2 = scene([{ side: 0, cls: 'warden', c: 7, r: 6 }], { mission: MISSIONS[1] })
     r.check('hash: the mission id rides the state hash', stateHash(g1) !== stateHash(g2))
+}
+
+// ------------------------------------------- #12663 — the enemy danger zone --
+{
+    // fog-honest: only wardens side 0 can see paint the zone; a ghost far in
+    // the fog contributes nothing even though it lives on the board.
+    const gs = scene([
+        { side: 0, cls: 'vigil', c: 2, r: 5 },          // sight 6
+        { side: 1, cls: 'lancer', c: 4, r: 5 },         // dist 2 -> seen, mov 5
+        { side: 1, cls: 'fighter', c: 14, r: 0 },       // far -> unseen
+    ])
+    const dz = dangerZone(gs)
+    r.check('danger: the seen warden\'s own tile and move reach are in the zone',
+        dz.has(key(4, 5)) && dz.has(key(6, 5)))
+    // (10,5) is six hexes out — beyond the lancer's mov-5 reach, so it can
+    // only enter the zone as a SWING from a landing tile (the footprint loop).
+    // Drop the loop and this hex vanishes while the move-reach pins stay green.
+    r.check('danger: the swing footprint reaches past move reach',
+        dz.has(key(5, 5)) && dz.has(key(10, 5)))
+    r.check('danger: fog-honest — an unseen warden paints nothing',
+        !dz.has(key(14, 0)) && !dz.has(key(13, 0)) && !dz.has(key(14, 1)))
+    // side 0 never contributes: a squad-only field has no danger zone
+    const solo = scene([{ side: 0, cls: 'warden', c: 7, r: 6 }])
+    r.check('danger: side 0 never paints the zone', dangerZone(solo).size === 0)
+    // the dead are not a threat
+    const dead = scene([{ side: 0, cls: 'vigil', c: 2, r: 5 }, { side: 1, cls: 'fighter', c: 4, r: 5 }])
+    at(dead, 1).alive = false
+    r.check('danger: a dead warden is not a threat', dangerZone(dead).size === 0)
+    // pure + deterministic: same board, same set, board untouched
+    const a = dangerZone(gs), b = dangerZone(gs)
+    const h0 = stateHash(gs)
+    r.check('danger: pure — repeated reads agree and leave the board alone',
+        a.size === b.size && [...a].every((k) => b.has(k)) && stateHash(gs) === h0)
 }
 
 r.exit()

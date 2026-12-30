@@ -6,7 +6,7 @@
 import {
     COLS, ROWS, HEX, LIFT, TILES, key, hexX, hexY, inBounds,
     visibleTo, reachable, targetsFrom, grudgeWeight, grudgeHunt, grudgeGhost,
-    CLASSES, previewOf, unitAt,
+    CLASSES, previewOf, unitAt, dangerZone,
 } from './sim.js'
 
 export const VIEW_W = 480
@@ -787,6 +787,28 @@ export function paint(ctx, gs, fx, now, view) {
         ctx.beginPath(); ctx.arc(ex, ey, 3 + pulse, 0, Math.PI * 2)
         ctx.fillStyle = `rgba(255,210,62,${0.3 + 0.18 * pulse})`
         ctx.fill()
+    }
+
+    // #12663 — the enemy danger zone: a faint crimson wash on the hexes a
+    // visible warband warden can act on (its move reach plus the swing from
+    // each of those tiles). Ground-level and static so it reads as terrain
+    // risk, not as an order: the gold move range and the pulsing red strike
+    // rings draw over it, and a hex that is BOTH tinted and gold-ringed is a
+    // move that walks into enemy reach. Fog-honest — dangerZone only counts
+    // wardens side 0 can see.
+    if (gs.phase === 'player' && !gs.end) {
+        const danger = dangerZone(gs)
+        if (danger.size) {
+            // fill only — a per-hex stroke meshes the whole zone into red line
+            // work and competes with the gold move range; the wash reads as
+            // ground risk without the noise
+            ctx.fillStyle = 'rgba(229,72,77,0.13)'
+            for (const k of danger) {
+                const c = k % COLS, r = (k / COLS) | 0
+                hexPath(ctx, OX + hexX(c, r), OY + hexY(r) - gs.tiles[k].elev * LIFT)
+                ctx.fill()
+            }
+        }
     }
 
     // tactical overlays: move range + strike targets (player phase only)

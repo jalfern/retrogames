@@ -33,6 +33,18 @@ move → strike chain, ledger, CPU phase, probe-driven finish to the over
 card), phone 390×844 and 844×390 with real touch (tap-to-start, tap-select).
 Zero pageerrors on every leg. Held against the GBA-tactics bar in `docs/ART.md`.
 
+- **CLOSED (#12663) — the enemy danger zone.** The player phase painted the
+  selected warden's move range (gold) and its own strike targets (pulsing red
+  rings), but never where a VISIBLE warband warden can act: no hex was marked as
+  enemy reach, so stepping into a counterattack or a brute's swing was blind —
+  every cabinet in the genre paints enemy threat. The fix: `dangerZone(gs)`
+  (sim.js, pure, fog-honest — only wardens side 0 can see contribute) unions each
+  seen warden's move reach plus the swing footprint from every landing tile, and
+  art.js washes those hexes a faint crimson under the tactical overlays during the
+  player phase. Proof: six `hexwardenscheck` danger pins (own tile + move reach, a
+  footprint hex six out past move reach, fog-honest, side 0 never paints, the dead
+  are not a threat, pure) — mutation-proved 3/3: the fog gate, the side gate and
+  the footprint loop each redden their named pin; 252/252 on restore.
 - **CLOSED by this PR — the phone-portrait read.** Three things a phone player
   hit at once: the objective line was `hidden sm:inline`, so a phone player
   never saw which mission they were on or what won it (measured: zero-height
