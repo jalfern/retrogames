@@ -208,6 +208,14 @@ const SpaceInvadersGame = () => {
         let attractTick = 0
         const keys = { ArrowLeft: false, ArrowRight: false, Space: false }
 
+        // #12594 — HIGH SCORE: the cabinet keeps the machine's best across
+        // runs; ours mirrored the live score, so the header's HI column carried
+        // no information at all. House pattern `arcade.<slug>.top` (Asteroids
+        // #9496, ArmorOptional, …): load once at mount, draw-side only — never
+        // a sim field, never the dice stream. Attract never writes.
+        let topScore = 0
+        try { topScore = Number(localStorage.getItem('arcade.spaceinvaders.top') || 0) || 0 } catch { /* private mode */ }
+
         const startFromAttract = () => {
             if (!isAttractMode) return
             isAttractMode = false
@@ -386,6 +394,14 @@ const SpaceInvadersGame = () => {
                 audioController.playSweep(400, 80, 0.5)
                 // #10677 — the run ending lands the last kick of the family
                 kick(world.tick, 10, 2)
+                // #12594 — the terminal banks the high score (house pattern).
+                // The compare is the guard: once banked, score > topScore is
+                // false. Attract never writes — the demo's score is not the
+                // player's best.
+                if (!isAttractMode && world.score > topScore) {
+                    topScore = world.score
+                    try { localStorage.setItem('arcade.spaceinvaders.top', String(topScore)) } catch { /* private mode */ }
+                }
                 // #1637 WATCH: the end of the run is the end of the route —
                 // the seat releases silently, like the racer's finish flag.
                 if (watchingRef.current) { watchingRef.current = false; setWatching(false) }
@@ -516,7 +532,11 @@ const SpaceInvadersGame = () => {
                 // #6549 — the header stamps from the 5x7 glyph ROM: the HUD and
                 // the fleet speak one pixel language (old: 8px monospace).
                 drawPixelText(ctx, `SCORE ${String(world.score).padStart(4, '0')}`, 40, 10, '#ff3b30')
-                drawPixelText(ctx, `HI ${String(Math.max(world.score, 0)).padStart(4, '0')}`, 160, 10, '#ff3b30')
+                // #12594 — HI is the machine's best, not a mirror of the live
+                // score: it rides the player up only once the run passes it,
+                // and it survives the run (banked at the over card, house
+                // pattern `arcade.<slug>.top`).
+                drawPixelText(ctx, `HI ${String(Math.max(topScore, world.score, 0)).padStart(4, '0')}`, 160, 10, '#ff3b30')
             }
 
             // invaders, marching 2-frame animation; overlay zone colors.

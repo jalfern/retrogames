@@ -308,3 +308,20 @@ decay granularity rewires the proven route and needs its own session.
   squiggle is readable today (#5262) and never mistaken for a shot, but a
   side-by-side player sees one bomb language where the machine had three.
   Same boundary: the row-to-family mapping is UNVERIFIED in-repo.
+- **CLOSED by #12594 (scout round 2):** ~~the header's HI column mirrored the
+  live score — `HI` always read `SCORE`, so the cabinet's high-score memory was
+  absent: a new run reset the display to 0000 and a reload forgot everything~~
+  — the machine's best now lives in `arcade.spaceinvaders.top` (house pattern,
+  Asteroids #9496): loaded at mount, drawn as `max(best, live score)` so the
+  display rides the player up only once a run passes the mark, banked once at
+  the over card (attract never writes). Draw-side only — sim untouched, dice
+  stream untouched, no pin moved.
+- **BLOCKED** (scout #12594): shooter eligibility — any living invader may
+  fire (`act[rand]` over the whole formation); the 1978 cabinet fires only
+  from the frontmost invader of each column, so bombs leave the front rank
+  only and the dodge geometry reads differently as a result. The eligibility
+  law is secondary-source knowledge, UNVERIFIED in-repo (no period ROM or
+  timing sheet here — the network boundary says don't guess), and any
+  fire-source change rewires bomb entropy and the proven WATCH route (the
+  #9021 brick pin recounts on any fire-change). Needs a lane with period
+  material or Jon's word, in its own session with the watch pins re-run.
