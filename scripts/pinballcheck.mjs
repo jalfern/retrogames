@@ -518,18 +518,27 @@ const setBall = (gs, x, y, vx, vy) => { gs.bx = x; gs.by = y; gs.vx = vx; gs.vy 
 // under-glow band (lw 3.6) under a sweep-graded core (1.9 mid-sweep, 1.6 at
 // rest) replaces the old 1.1 px hairline — the pin demands the new idiom, so
 // a revert to the ghost hairline or to a flat capsule still dies here.
+// #12629: cd096da (#12518) tapered the blade into the era's paddle wedge —
+// the five capsule-width literals (the "tube body" marker, the halfW*2+2 dark
+// edge, the halfW*0.9 core stroke, the halfW*0.55 shade line, the halfW*0.9
+// near-light trace) are gone with the capsule, but the named idiom rides on:
+// dark edge over a chrome FILL, a far-shade/near-light cross-blade gradient,
+// the lit near edge, the untouched cord, the ringed pivot. The pin re-anchors
+// to the wedge's own literals — every one of them wedge-only (the capsule
+// painted chrome with a strokeStyle, had no gradient), so a revert to the
+// single-stroke capsule still dies here.
 {
     const sh = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src/games/Pinball/index.jsx'), 'utf8')
-    r.check('#5307 flippers wear the tube body + lit-rubber cord — dark edge over core, far shade, near light, under-glow band + sweep core, ringed pivot',
-        /#5307: the blade wears the sling's tube body/.test(sh) &&
-        /ctx\.lineWidth = f\.halfW \* 2 \+ 2/.test(sh) &&
-        /ctx\.lineWidth = f\.halfW \* 0\.9/.test(sh) &&
-        /ctx\.lineWidth = 1\.6/.test(sh) && /f\.halfW \* 0\.55/.test(sh) &&
+    r.check('#5307 flippers wear the wedge body + lit-rubber cord — dark edge over chrome fill, far-shade/near-light gradient, lit near edge, under-glow band + sweep core, ringed pivot',
+        /#5307: the blade wears the sling's material language/.test(sh) &&
+        /ctx\.strokeStyle = 'rgba\(0,0,0,0\.35\)'; ctx\.lineWidth = 1\.4/.test(sh) &&
+        /ctx\.fillStyle = gs\.tilt \? '#5a6478' : pal\.chrome/.test(sh) &&
+        /ctx\.lineWidth = 1\.6/.test(sh) && /bg\.addColorStop\(1, 'rgba\(0,0,0,0\.40\)'\)/.test(sh) &&
         /ctx\.globalAlpha = gs\.tilt \? 0\.14 : \(sweep \? 0\.38 : 0\.2\); ctx\.lineWidth = 3\.6/.test(sh) &&
-        /f\.halfW \* 0\.9, f\.pivotY \+ uy \* f\.halfW \* 0\.9/.test(sh) &&
+        /ctx\.strokeStyle = gs\.tilt \? 'rgba\(255,255,255,0\.25\)' : 'rgba\(255,255,255,0\.7\)'; ctx\.lineWidth = 1\.6/.test(sh) &&
         /ctx\.lineWidth = sweep \? 1\.9 : 1\.6/.test(sh) &&
         /ctx\.strokeStyle = 'rgba\(0,0,0,0\.4\)'; ctx\.lineWidth = 1\.2; ctx\.stroke\(\)/.test(sh),
-        'blade = dark edge + core + far shade + near light + lit-rubber cord (under-glow 3.6 + sweep core) + ringed pivot')
+        'blade = dark edge over chrome fill + far-shade/near-light gradient + lit near edge + lit-rubber cord (under-glow 3.6 + sweep core) + ringed pivot')
 }
 
 // -------------------------------------------------------- flippers ----
