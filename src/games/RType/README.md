@@ -792,6 +792,41 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #44, #12590, slot a, 2026-12-30): played
+as a player on both form factors and held every surface against the cabinet
+and ART.md. Desktop (1280x720, real keys): attract dwell, a ~100 s organic
+run (the seat taken from the autopilot, #7982 teach-curve deaths x3 in the
+opening pocket, the arm cycling VULCAN->LASER->VULCAN on live caps, LEG 1->2
+at 43 s, final 24,700 over 1,506 sim iterations, zero pageerrors), then the
+verb sheet on a living hull: POD deployed to the nose mount and recalled,
+WEAR turned the shell tail-ward, BOMB spent 3->2 with the burst on screen,
+the PHASE-1 gate filled the right screen at station (six stand-off samples
+read closed:7 — the gape window is short against a half-second sampling; the
+cycle law stays owned by round 43's gate certification and rtypecheck's
+pins, not re-hunted), and the '?' ops card on a hardware-shaped Question
+keydown — the card reads (verbs, sound, route line) and '?' resumes.
+Phone (390x844 + 844x390, trusted CDP touch): the pad carries ten chips
+live in play — the 100x100 d-pad plus FIRE/POD/THROW/WEAR/BOMB — and every
+one answered on a guaranteed-live hull: a d-pad touch flew the hull
+(y 120->55), POD deployed and recalled by tap, THROW hurled the pinned pair
+(docked 2 -> fly 2), WEAR turned the shell, BOMB spent 3->2 with the burst,
+and landscape 844x390 kept all ten chips with the run live. OPTIONS settle
+with the right field: the throw moves opts/optsDocked/optsFly (2 docked ->
+2 flying on both form factors) — msls is the missile lane and reads 0 on a
+cleared field, which is why a first pass misread the throw as a no-op.
+Four anomalies, all driver artifacts, each closed with a confirming probe:
+the first fixture tour no-opped every verb because it ran against a stale
+seat (setup() returns false off-play once the hull died between samples —
+the re-seated tour answered all of them); the first phone leg dumped its
+chip list at attract, where the pad is hidden by design (zero chips, hence
+"dpad MISSING", hence no movement touches in its run) and tapped its verbs
+on a dying hull (lives=0, where verbs are ignored — the live-hull leg
+answered all five); the throw was read through msls on both legs (the field
+mix-up above); and the first phone driver died on page.setViewport, which
+this puppeteer does not have (the repo's drivers use setViewportSize).
+found 0: nothing player-visible is missing against the cabinet — record-only
+PR per the round-43 precedent (#12463), exactly two files.
+
 Scout notes (SCOUT R-TYPE rotation #43, #12457, slot a, 2026-12-29): played
 as a player on both form factors and the whole campaign, then held every
 surface against the cabinet and ART.md. Desktop (1280x720, real keys): attract

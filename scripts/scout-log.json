@@ -58,9 +58,9 @@
     ]
   },
   "RType": {
-    "last": "2026-12-29T20:11:31Z",
+    "last": "2026-12-30T10:24:03Z",
     "found": 0,
-    "note": "scout round 43 (#12457, slot a): played as a player — desktop 1280x720 real keys (attract, ~90 s organic run: #7982 teach-curve deaths x3, PHASE-1 closed 12, LEG 1->2 at 51.6 s, PHASE-2 cores 8/8, continue x2, the 20 k 1UP, final 29,000) + a live-sheet tour (every boss/verb/fx answered on a living hull) + phone 390x844/844x390 (both fits certified #9183/#9238; pad chips dumped live — BOMB 3->2->1, POD deploy/recall, THROW) + four new legs: the campaign arc end to end on one fixture seat (toBellmite+dobkDie: ending at fin 32, the card at fin 126, the ride home, attract at fin 991 — the FINALE 180+360+360+90 constants hold), the duelist's full ritual on a coopOff seat (hunt at the 110 stand-off firing aimed darts every ~110 ticks -> windup at e.t 260 -> dash -> off-screen cull; zero rng, exactly as written), the '?' ops card (a hardware-shaped Question keydown freezes the sim, the card reads, Enter does not resume by design — it closes on '?' or Resume), and a real-keys Dobkeratops fight with no inv (vulcan taps bring the walker 26->0 in ~5 s, the snake tenant emerging; zero deaths, zero pageerrors on every leg). found 0: every surface walked answered — nothing player-visible missing vs the cabinet. Three anomalies chased to ground and closed as probe artifacts, each with a confirming probe: the duelist 'vanishing' mid-hunt at ~2 s (the CPU wingman shot it — setup without coopOff leaves the demo seat's wing on duty, ten vulcan rounds in flight with no keys, score +300 = DUEL.score measured at the vanish, DUEL.hp 2 'two vulcan pays'; the coopOff seat runs the whole ritual), the ship drifting right at scroll speed with no keys (the left-edge clamp camX+2 catches it — measured screen 15->5->2 pinned, world x then tracks camX exactly; the crush law at crushX 4 would kill a real player parked there, the fixture's inv is what blocks it), and '?' not freezing (driver artifact — press('?') is a Shift+Slash keydown without e.shiftKey; the Question code dispatch freezes correctly). Ruled out by play, not re-hunted: stick feel (constant-velocity — round 42), HUD no-fusion (round 29), phone fits (#9183/#9238), banner backing + juice/sound audit (#12073 owns), teach-curve deaths (#7982), dark seat/carry/1UP (#2980), continue window (#7717), HI row (round 40), the gate-banner tail (round 42, shipped).",
+    "note": "scout round 44 (#12590, slot a): played as a player — desktop 1280x720 real keys (attract, ~100 s organic run: #7982 teach-curve deaths x3, arm cycle VULCAN->LASER->VULCAN on live caps, LEG 1->2 at 43 s, final 24,700, zero pageerrors) + verb sheet on a living hull (POD deploy/recall, WEAR tail, BOMB 3->2 + burst, PHASE-1 gate at station, '?' ops card and resume) + phone 390x844/844x390 trusted CDP touch (ten chips live in play: 100x100 d-pad + FIRE/POD/THROW/WEAR/BOMB; d-pad touch flew the hull y 120->55; POD deploy/recall, THROW docked 2->fly 2, WEAR, BOMB 3->2 all answered on a guaranteed-live hull; landscape kept all ten chips). found 0: every surface answered on both form factors vs the cabinet. Four driver artifacts closed with confirming probes: a stale-seat fixture tour (setup() returns false off-play), phone chips dumped at attract where the pad is hidden by design plus verbs tapped on a dying hull (lives=0 ignores verbs), the throw misread through msls (the missile lane — the throw lives in opts/optsDocked/optsFly), and page.setViewport absent in this puppeteer (the repo's drivers use setViewportSize).",
     "issues": [
       "#9996",
       "#10002",
@@ -92,7 +92,8 @@
       "#11993",
       "#12269",
       "#12329",
-      "#12457"
+      "#12457",
+      "#12590"
     ]
   },
   "Arkanoid": {
