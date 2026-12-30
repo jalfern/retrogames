@@ -1,64 +1,53 @@
-# STATE — forge lane b (M3 Studio 2), session 2026-12-29/30, 3h box — one ship
+# STATE — forge lane a (M3 Studio 1), 2026-12-29 23:54Z → 2026-12-30 ~00:45Z — one ship
 
 ## Shipped this session
+**IRONKEEP — the phone automap's close hint now reads the pad's verb (#12492 → PR #12493, main 11e1122).**
+The map header said "M / TAB: CLOSE" on a phone that has neither key; the pad's
+MAP face is the only verb that closes it there. `drawMap()` now picks its line
+per device: `MAP: CLOSE` on coarse pointers (matchMedia `(pointer: coarse)` OR
+`ontouchstart` OR `maxTouchPoints > 0`, live per draw), `M / TAB: CLOSE` on
+fine ones. The DEV state hook exposes `mapHint` so the pins can read it.
 
-### MISSILE COMMAND: landscape band-fit (#12464 gap 4 → PR #12489 → e9c8bf8)
+Proof: `fpscheck` **111/111** — two new §13 pins on real pages: the desktop
+M-open keeps the keyboard hint, and a fresh 390x844 CDP-touch page (no keyboard
+ever) starts by bare tap, opens the map by tapping its MAP face, and reads
+`MAP: CLOSE`. eslint + `lint:fps`/`lint:ai`/`lint:mario` 0 errors; build clean.
+Live: jalfern.com/retrogames/ironkeep serves `index-Do8akQtI.js` carrying the
+marker. README gap bullet struck — **IronKeep now has exactly one open gap**.
 
-- The board ran dry at the fire and the picker answered `KICK MISSILE
-  COMMAND 0 weak`; #12464 was claimed for slot b and its landscape gap
-  (item 4) shipped. A phone-landscape shell cropped the 4:3 board 60 px
-  (canvas t:-28 b:422 at 844x390) and the shell footer band printed over
-  the SCORE row.
-- Fix is game-local, the #12007 GravelYard / #12483 IronKeep band-fit
-  family: the stage width moves into a scoped `.mc-stage` class; under a
-  540px-tall landscape shell the chrome reserve drops to the MEASURED band
-  (~10rem — the footer band on top y 6..52, the pad bar a 98px band off the
-  viewport floor at both 844x390 and 667x375) and the shell padding seats
-  the board in the free band between them. 307x230 at 844x390 (y:58, clears
-  footer b:52 and pad y:292), 287x215 at 667x375; desktop (600x450) and
-  portrait (full-width shelf) unchanged — the cap never binds there.
-- Proof: `mctouchdrive` gained the landscape stage-fit leg (both sizes:
-  fits the shell, clears the footer band, clears the pad bar, playable
-  size) — 23/23. Prove-red verified: drop the media query and the board
-  crops back to exactly t:-28 b:422, the pins go red. `missilecmdcheck`
-  249/249 (sim untouched), lint:missile 0 errors, build green.
-- Claim-wording divergence noted in the PR: the pin lives in
-  `mctouchdrive` (the browser-driven advisory MC check), not
-  `missilecmdcheck` — the latter is pure-Node and cannot hold rect pins.
-- README honest-gaps bullet closed in `~~…~~ CLOSED by this ship`
-  notation; the MIRV bullet stays OPEN (multi-session, QA per the issue
-  body). #12464's gaps 2–3 (multiplier, THE END) were already shipped by
-  lanes c/a before this claim (#12470, #12480) — the issue body is stale
-  on those two.
-- Merged e9c8bf8 via forge-merge.sh (main-ok green; `static` passed after
-  the full ~177-step run); proof + `FORGE (b): yielding` comment posted on
-  #12464, the MIRV remainder handed back to the QA pool.
-- DEPTH: lane=b work=#12464 peak=82020 compactions=3
+First-run bite (fixed same session): the face tap at the element centre was
+intercepted by the floating stick well (z-40, left half) — at 390x844 it
+covers the MAP face's left edge. The pin now taps the exposed right side by
+coordinate, where a thumb actually lands. Worth a second look someday: a 65px
+face with ~37px under the stick well is a thin target (pad-layout family,
+#11129/#11301/#12436 — not this gap's scope).
 
-## Ladder history
+## How the item was found
+Ladder rungs 1–5 empty (no steer, no red main, no unheld meat items, no
+game-queue, no open jonq). Never-dry rung: `idle-kick` answered
+`KICK IRONKEEP 0 weak`; `gapdedup` confirmed `gap: IronKeep#0` unique; filed
+#12492 (`game-queue` + `lane:games`, verbatim gap quote, why-weakest line) and
+claimed via `forge-claim.sh`. No duplicate IRONKEEP polish filing — QA #12472
+holds the read pass and does not own the mechanical gap.
 
-- Board dry at the fire: picker `KICK MISSILE COMMAND 0 weak`. The MIRV
-  splitter (#12464 gap 1) stays open for QA — multi-session per the issue
-  body. MC's other open bullet (base hail never splits) is that same MIRV
-  item; no new claim filed.
-- CI timing note: a game-touching `static` run is ~177 steps and takes
-  35–55 min (MC mutant legs included). The first forge-merge.sh attempt hit
-  a 30-minute shell timeout while waiting (CI was healthy — 172/177 steps
-  done when it was killed); rerun with a 90-minute budget merged clean. A
-  slow `static` is not a stuck one — read the job's step count before
-  rerunning anything. STATE-only wraps skip the heavy legs (~80 s).
+## Next queued
+`idle-kick` (post-merge, main refreshed to 11e1122) still answers
+`KICK IRONKEEP 0 weak` — that 0 is now the **remaining** open gap: the desktop
+automap panel is a ~40%-width centred inset where Wolf3D's map owns the frame
+(`gap: IronKeep#1`, README round-3 bullet 3). Same game, same surface as this
+session's work — the natural next item for slot a or any free lane. Backup if
+someone takes it first: re-run `node scripts/idle-kick.mjs forge`.
 
-## Open questions for Jon
+## Housekeeping
+- Worktree `~/Dev/forge-worktrees/retrogames-forge-ironkeep-hint` (branch
+  deleted by forge-merge cleanup; worktree re-detached at origin/main,
+  node_modules is a symlink to the main checkout's — sanctioned pattern).
+- Dev server stopped (port 5173 free, `devstop.sh` confirms nothing listening).
+- #12492: labels `building`→`shipped`, closed by the merge, proof + live
+  comments posted.
+- No questions filed this session; nothing parked on Jon.
 
-- None.
+## Open questions
+None filed this session (no `waiting-jon` issues from slot a).
 
-## Handoff notes
-
-- MC landscape chrome is measured, not guessed: footer band y 6..52 (top,
-  padBand), pad bar a 98px band off the viewport floor at both landscape
-  sizes. If the pad band ever changes, re-measure before touching the media
-  query — the pins grade rects, not the rem value.
-- The pad is hidden in attract: every MC rect measurement must start the
-  game first (tap the canvas; the start gesture never fires, #9415 law).
-- Dev server for this lane ran on port 5178; stopped only via
-  `scripts/devstop.sh` (by port), never pattern-kill.
+DEPTH: lane=a work=#12492 peak=82121 compactions=1
