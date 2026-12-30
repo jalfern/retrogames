@@ -17,6 +17,7 @@ import {
     compileTable, sanitizeDef, validateSmith, SMITH_REFS, SMITH_LIMITS, bumperZoneOk, zoneGuidePath, tiltImpulse, soloBed, SOLO_CAP,
 } from './sim.js'
 import { tiltVec } from '../../components/padTypes.js'
+import { chipLaneReserve } from '../../components/padFit.js'
 import { PAL, PAL_EMBER, SCORE_X, SCORE_Y, SCORE_DIGITS, drawSevenSeg, paintField, PRESS, MESSAGES, MESSAGES_EMBER, drawDMD, dmdIdle, skinAt, skinsFor, parseStyle, styleIndex, kitIndex, styleWarn, KIT_STORE, ATTRACT_DMD, textFit, marqueeFit, paintHighGlass, paintGameOverCard, LAMP_UNLIT, LAMP_SINGLE, LAMP_SET, jackpotNow, lampClass, lampLook, lampFill } from './art.js'
 
 const FIXED_DT = 1000 / 60
@@ -561,6 +562,17 @@ const PinballGame = () => {
                 reserve = Math.max(reserve, pr.bottom - r.top + 8)
             }
             reserve = Math.min(reserve, pr.height * 0.35)
+            // #12648 — the chip's lane is chrome the table yields: the scan
+            // above dodges the pad's GLASS, but on a portrait phone the type
+            // chip rides fixed above that glass and the scan never sees it —
+            // the table's bottom edge (the drain mouth) sat under the chip.
+            // The shelf publishes the band with the chip's top inside it
+            // (--vcpad-h, #8920/#4323); reserve THAT on portrait phones so
+            // the chip's band is cleared chrome. Landscape and desktop keep
+            // the scan byte-for-byte (the law gates on portrait + coarse).
+            const band = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vcpad-h')) || 0
+            reserve = chipLaneReserve(reserve, band, window.innerHeight > window.innerWidth,
+                window.matchMedia('(pointer: coarse)').matches, pr.height)
             par.style.paddingBottom = `${Math.round(reserve)}px`
             const aw = par.clientWidth
             const ah = pr.height - reserve
@@ -572,7 +584,17 @@ const PinballGame = () => {
             anchorTiltPill()
         }
         fit()
-        window.addEventListener('resize', fit)
+        // #12648 — --vcpad-h is republished on resize AND one rAF later
+        // (#8920), so a rotation's fit can run against the previous
+        // orientation's band; fit again on the settle frame once the new
+        // band has landed. Tracked so unmount cancels it like fitRaf.
+        let settleRaf = 0
+        const onResize = () => {
+            fit()
+            cancelAnimationFrame(settleRaf)
+            settleRaf = requestAnimationFrame(fit)
+        }
+        window.addEventListener('resize', onResize)
         // the pad mounts with the screen it serves; a late mount changes the
         // overlap without a window resize, so re-fit once the first frame has
         // laid the pad out.
@@ -2437,7 +2459,8 @@ const PinballGame = () => {
         return () => {
             cancelAnimationFrame(raf)
             cancelAnimationFrame(fitRaf)
-            window.removeEventListener('resize', fit)
+            cancelAnimationFrame(settleRaf)
+            window.removeEventListener('resize', onResize)
             window.removeEventListener('keydown', onKeyDown)
             window.removeEventListener('keyup', onKeyUp)
             cvs.removeEventListener('pointerdown', onPointer)

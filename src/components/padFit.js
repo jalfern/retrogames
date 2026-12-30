@@ -110,6 +110,29 @@ export function chipHome(barH, viewH, viewW, canvas, barTop, sal = 0, sar = 0) {
     return (useLeft ? left : right) >= CHIP_SIDE_MIN_PX ? (useLeft ? 'left' : 'right') : 'top'
 }
 
+// #12648 — the chip-lane reserve law. The #7019 'bar' anchor keeps the chip
+// in the bottom band of the SCREEN — but a table scaled to sit right above
+// the pad glass (#12495 reserve) puts the chip's 22px box on the canvas's
+// bottom edge: PINBALL at 390x844 measured the chip at y 633..654 over a
+// canvas bottom of 651 — the drain mouth between the flippers, where a tap
+// meant for the table cycles the controls mid-run. There is no chrome home
+// to fall back to there: canvas.y = 1 (the top band is the table arch) and
+// the canvas is full-width (no side letterbox). The shelf already publishes
+// the lane: --vcpad-h (#8920) rides the type chip's top edge (#4323), so
+// the published band IS "canvas bottom to chrome". The law: on a portrait
+// PHONE the table reserves the published band instead of the control scan
+// alone — the scan dodges the pad's GLASS, the band dodges the glass AND
+// the chip's lane. Landscape and fine-pointer windows keep the scan
+// byte-for-byte. The band is a function of the bar/chip layout and never of
+// the canvas, so applying it cannot feed back into an oscillation; the lift
+// is capped so the table never yields more than this fraction of the column
+// even on a short phone where the scan's own cap bit first.
+export const CHIP_LANE_MAX = 0.45
+export const chipLaneReserve = (scan, band, portrait, coarse, columnH) => {
+    if (!portrait || coarse !== true || !(band > 0) || !(columnH > 0)) return scan
+    return Math.min(Math.max(scan, band), columnH * CHIP_LANE_MAX)
+}
+
 // #885 + #11499 — the pad-band law in one string, the single source of truth
 // the shell (App.jsx Layout) and its mirrors (Excitebike's splash) read. The
 // touch pad owns the bottom band on PORTRAIT phones (≤480px + coarse) and —
