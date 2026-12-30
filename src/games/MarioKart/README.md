@@ -345,7 +345,7 @@ strip (arc window + a 25 px lateral half-width) fires `CFG.zipBoost` (75) —
 stronger than the panel's 55, the panel's own gate (a big boost is never
 overwritten), a parked kart untouched. An interpretation, documented: the
 strip's pull IS its boost — the original's wall-magnetism is the forward
-fire, our own; the ramp's air law waits with stage 3. **THWOMPS** — the
+fire, our own; the ramp's air law shipped with stage 3, below. **THWOMPS** — the
 keep's hammering stone: a block that hangs over the track on its own clock
 (`thwompCycle`, a PURE function of `g.tick + phase` — the renderer reads the
 same export, so a replayed attract demo slams identically) and slams: hover,
@@ -360,8 +360,41 @@ Placement rides OFF the certified line's envelope — the burrows' own recipe
 (the WIN gate's race measures both proven paces threading every one at
 radius + margin: the zippers at 92 px, the Thwomps at 76 px), so the pinned
 streams stand byte-identical (`38fc8e28` unmoved): the human line rides the
-rim, the proven paces never touch one. The ramp's launch-and-gap law is
-stage 3 — the issue stays open until it lands.
+rim, the proven paces never touch one. The ramp's launch-and-gap law shipped
+with stage 3, below.
+
+## The castle's stage 3 (#11411): the ramp and its air law
+
+Bowser Castle 1's launch wedge, the stage-2 comment's deferred half. **THE
+LAW** (sim's `rampZones`, beside the zippers' call): a ROLLING kart at
+`CFG.rampLaunchV` (5) or faster, over the wedge's arc window (`s0`-`s1`) +
+lateral half-width (`CFG.rampHalf` 90), leaves the ground on the hop
+family's sine arc — `airT` counts down from `CFG.rampDur` (28) at
+`CFG.rampH` (16), the renderer's own Z law. While the arc lives the kart
+is AIRBORNE: slicks, burrows, shells and peels pass underneath (the
+feather's law, #11165) while rival karts still collide — the jump is short
+and low, a documented interpretation, not the feather's gift. `rampCd`
+(90) is set at launch and outlasts the arc, so a slow landing inside the
+window is not re-launched (the slickCd's own law); the landing announces
+itself with the pop's own `'land'` event (#7087), the launch with a rising
+sweep under the lip. Nothing cuts the arc short — no ordnance, bump or peel
+can touch an airborne kart, so there is no spin-cancels law to write.
+**THE WEDGE** (track's `rampDefs`, one entry: `f` 0.78, `lat` 0, `half` 70
+— the west run's wide band, s 3543-3683): mid-road, so a human line
+through it launches; kartcheck audits it asphalt, clear of the launch zone
+and the grid footprint, inside the road, and clear of every slick and
+Thwomp by ARC distance (the spin hazards the arc passes over; boxes and
+dash panels ride the zone freely — the feather's law lets a leaping kart
+take one). **THE PINS STAND**: `airT`/`rampCd` are additive — no motion
+code reads `airT` and `stateHash` does not mix it — so `38fc8e28` stands
+byte-identical with the wedge ON the racing line, audited per scenario:
+launch at speed, arc from `rampDur`, land event, no spin airborne, slow
+kart untouched, hash unmoved by a planted arc. Prove-red: `rampLaunchV` to
+99 turns the launch laws red, restore turns them green. One projection
+law worth knowing while watching it: the ground fan cuts off ~143 px ahead
+of the kart, so the wedge reads on the approach and slides under the
+cutoff at the launch gate — the same way every road feature leaves the
+frame; the arc, the sweep and the landing dust carry the moment past it.
 
 ## The cloud banks (#12566)
 
@@ -444,7 +477,7 @@ stays byte-identical.
   CASTLE 1 stage 1 (#11411: the track rides — a hand-carved centerline under
   a night-castle palette and fire-glow sky, the lava moat crossed on two
   bridges, a colonnade of stone pillars on the banks, an E-Phrygian bed;
-  its zippers and Thwomps shipped with stage 2, the ramp's air law remains a later stage) — behind a
+  its zippers and Thwomps shipped with stage 2, the ramp and its air law with stage 3) — behind a
   course-select screen (arrows/1/2/3/4, or a phone tap on a card; the cards
   shrink to fit the 256px portrait cabinet, and the four-card plate wraps
   "BOWSER CASTLE 1" to two lines by measure). The same autopilot wins all
@@ -473,8 +506,8 @@ stays byte-identical.
   the same recipe: its four slicks sit against the freshly measured player
   and CPU lat bands (the first draft's on-line slicks trapped the
   autopilot — proven paces must thread every stain). What still waits: the
-  cup ladder's remaining courses (Bowser Castle 1's zippers and Thwomps
-  shipped with stage 2 of #11411; the ramp's air law remains), Ghost Valley's fog and Boo
+  cup ladder's remaining courses (Bowser Castle 1 is complete: its zippers and Thwomps
+  shipped with stage 2 of #11411, the ramp and its air law with stage 3), Ghost Valley's fog and Boo
   sprites,
   ~~per-course sky and tunes~~ **CLOSED by #11411** (the sky palettes and
   each course's own bed — see "No course music" below), and Rainbow Road.
