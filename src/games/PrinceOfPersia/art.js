@@ -1063,7 +1063,7 @@ function dungeonWall(ctx, c0, torchPx = []) {
         ctx.rect(ax, spring, aw, sill - spring)
         ctx.fill()
         // #12524 gap 1: the recess was a dark fill under a 1px outline and the
-        // "voussoirs" were 3px ticks — the arch read as a drawn shape, not
+        // "voussoirs" were 3px marks — the arch read as a drawn shape, not
         // masonry. Now the recess carries an inner shadow (depth) and a real
         // voussoired ring: wedge stones from the recess edge to a projecting
         // ring face, dark joints between, a lit crown keystone, imposts where
