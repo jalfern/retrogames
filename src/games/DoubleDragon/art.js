@@ -1902,7 +1902,7 @@ function fighter(ctx, sx, sy, face, pose, t, pal, s = 1, lean = 0) {
         ctx.fillStyle = shade(pal.body, 30)
         ctx.fillRect(sx + u(rx(-5, 10 + 2 * bulk)), sy + u(-20), u(10 + 2 * bulk), 1)
         if (pal.band) R(-5, -15, 10 + 2 * bulk, 2, pal.trim)                  // the band rides the hold
-        R(-7, -10, 3, 9, SKIN); R(4, -10, 3, 9, SKIN)                         // arms hang loose
+        L(-7, -10, 3, 9, SKIN); L(4, -10, 3, 9, SKIN)                         // arms hang loose
         R(-4, -8, 8 + 2 * bulk, 8, pal.head)                                  // head, down
         ctx.fillStyle = shade(pal.head, 34)
         ctx.fillRect(sx + u(rx(-4, 8 + 2 * bulk)), sy + u(-8), u(8 + 2 * bulk), 1)
@@ -2024,96 +2024,100 @@ function fighter(ctx, sx, sy, face, pose, t, pal, s = 1, lean = 0) {
         R(-3 + hx, -24 + bob, 6, 2, '#8a8a86')
     }
     R(2 + hx, -27 + bob, 1, 1, '#1a1208') // eye toward the fight
-    // arms
+    // arms — #12268 gap 3: the strike and emote poses' chips ride the same
+    // shade table as the guard stance (#7365): a lit crown, a lit front edge
+    // and a shadowed back edge, so the limbs carry volume at 1x instead of
+    // reading as pasted tan blocks. The SKIN_D fists keep their solid tone —
+    // the house fist language — and the sim never sees a pixel of this.
     if (pose === 'throwwind') {
         // #7188 item 4: the cock — arm raised high behind the crown, the
         // blade (painted by drawFighter) rides the hand; the lead arm
         // points the lane the steel will fly down.
-        R(-6, -27 + bob, 4, 9, SKIN)
+        L(-6, -27 + bob, 4, 9, SKIN)
         R(-7, -29 + bob, 4, 3, SKIN_D)
-        R(3, -19 + bob, 3, 7, SKIN)
+        L(3, -19 + bob, 3, 7, SKIN)
     } else if (pose === 'throw') {
         // #7188 item 4: the heavy overhand — arm driven down-forward, the
         // follow-through across the body, the back arm trails the swing.
-        R(3, -18 + bob, 12, 3, SKIN)
+        L(3, -18 + bob, 12, 3, SKIN)
         R(14, -17 + bob, 3, 4, SKIN_D)
-        R(-7, -17 + bob, 3, 6, SKIN)
+        L(-7, -17 + bob, 3, 6, SKIN)
     } else if (pose === 'throwb') {
         // #7188 item 4: the technician's flick — arm snaps out flat at
         // shoulder height, wrist turned over; the spark rides drawFighter.
-        R(3, -21 + bob, 11, 3, SKIN)
+        L(3, -21 + bob, 11, 3, SKIN)
         R(13, -22 + bob, 3, 4, SKIN_D)
-        R(-6, -19 + bob, 3, 7, SKIN)
+        L(-6, -19 + bob, 3, 7, SKIN)
     } else if (pose === 'punch') {
-        R(3, -20 + bob, 11, 3, SKIN)                 // jab out
+        L(3, -20 + bob, 11, 3, SKIN)                 // jab out
         R(13, -21 + bob, 3, 4, SKIN_D)
-        R(-6, -19 + bob, 3, 7, SKIN)                 // back arm guard
+        L(-6, -19 + bob, 3, 7, SKIN)                 // back arm guard
     } else if (pose === 'uppercut') {
         // #8288: the finisher — the lead arm drives UP past the crown, the
         // fist above the headband; the back arm stays home by the chin. The
         // rise is the whole read: the chain's third blow ends the man on his
         // back, and the pose says the fist went with him.
-        R(4, -31 + bob, 3, 12, SKIN)
+        L(4, -31 + bob, 3, 12, SKIN)
         R(4, -36 + bob, 3, 4, SKIN_D)
-        R(-6, -19 + bob, 3, 7, SKIN)
+        L(-6, -19 + bob, 3, 7, SKIN)
     } else if (pose === 'windup') {
-        R(-8, -21 + bob, 4, 8, SKIN)                 // cocked back
-        R(-4, -19 + bob, 3, 6, SKIN)
+        L(-8, -21 + bob, 4, 8, SKIN)                 // cocked back
+        L(-4, -19 + bob, 3, 6, SKIN)
     } else if (pose === 'attack') {
-        R(3, -19 + bob, 13, 4, SKIN)
+        L(3, -19 + bob, 13, 4, SKIN)
         R(15, -20 + bob, 4, 5, SKIN_D)
     } else if (pose === 'spin') {
         const f = Math.floor(t / 4) % 4
-        if (f === 0 || f === 2) { R(2, -20 + bob, 12, 3, SKIN); R(-14, -20 + bob, 12, 3, SKIN) }
-        else if (f === 1) { R(2, -24 + bob, 12, 3, SKIN); R(-6, -12 + bob, 12, 3, SKIN) }
-        else { R(-6, -24 + bob, 12, 3, SKIN); R(2, -12 + bob, 12, 3, SKIN) }
+        if (f === 0 || f === 2) { L(2, -20 + bob, 12, 3, SKIN); L(-14, -20 + bob, 12, 3, SKIN) }
+        else if (f === 1) { L(2, -24 + bob, 12, 3, SKIN); L(-6, -12 + bob, 12, 3, SKIN) }
+        else { L(-6, -24 + bob, 12, 3, SKIN); L(2, -12 + bob, 12, 3, SKIN) }
     } else if (pose === 'grab' || pose === 'grabbed') {
-        R(3, -21 + bob, 8, 3, SKIN)                  // reaching/clutched arms
+        L(3, -21 + bob, 8, 3, SKIN)                  // reaching/clutched arms
         R(9, -22 + bob, 3, 4, SKIN_D)
     } else if (pose === 'suplex') {
         // #9355: the lift — both arms drive up overhead, fists meeting where
         // the man's belt is; the whole body loads the weight.
-        R(2, -37 + bob, 3, 16, SKIN)
-        R(-5, -37 + bob, 3, 16, SKIN)
+        L(2, -37 + bob, 3, 16, SKIN)
+        L(-5, -37 + bob, 3, 16, SKIN)
         R(2, -40 + bob, 3, 3, SKIN_D)
         R(-5, -40 + bob, 3, 3, SKIN_D)
     } else if (pose === 'suplexhold') {
         // #9355: the hang — the arms hold the line overhead while the torso
         // arches back under the weight (the lean carries the arch).
-        R(2, -38 + bob, 3, 17, SKIN)
-        R(-5, -38 + bob, 3, 17, SKIN)
+        L(2, -38 + bob, 3, 17, SKIN)
+        L(-5, -38 + bob, 3, 17, SKIN)
         R(2, -41 + bob, 3, 3, SKIN_D)
         R(-5, -41 + bob, 3, 3, SKIN_D)
     } else if (pose === 'suplexslam') {
         // #9355: the slam's follow-through — arms swept down and back the
         // way the man flew; the body leans with the release.
-        R(-9, -19 + bob, 5, 4, SKIN)
+        L(-9, -19 + bob, 5, 4, SKIN)
         R(-12, -16 + bob, 4, 3, SKIN_D)
-        R(3, -17 + bob, 3, 6, SKIN)
+        L(3, -17 + bob, 3, 6, SKIN)
     } else if (pose === 'relief') {
         // #2857: freed from a grip — arms thrown up, fists clear of the crown.
-        R(4, -32 + bob, 3, 11, SKIN); R(-7, -31 + bob, 3, 10, SKIN)
+        L(4, -32 + bob, 3, 11, SKIN); L(-7, -31 + bob, 3, 10, SKIN)
         R(4, -34 + bob, 3, 2, SKIN_D); R(-7, -33 + bob, 3, 2, SKIN_D)
     } else if (pose === 'flourish') {
         // #2857: the KO strut, two beats — t counts down from the CFG's
         // flourishTicks. First half: a flick of the wrist off the shoulder;
         // second half: a cocked shoulder check back toward the fallen man.
         if (t > 10) {
-            R(3, -20 + bob, 9, 3, SKIN)               // arm flicked out
+            L(3, -20 + bob, 9, 3, SKIN)               // arm flicked out
             R(12, -24 + bob, 3, 5, SKIN_D)            // hand snapped up
             R(15, -26 + bob, 2, 2, '#ffffff')         // the flick's spark
         } else {
-            R(2, -18 + bob, 6, 4, SKIN)               // arm cocked across the chest
-            R(-6, -19 + bob, 3, 7, SKIN)
+            L(2, -18 + bob, 6, 4, SKIN)               // arm cocked across the chest
+            L(-6, -19 + bob, 3, 7, SKIN)
         }
     } else if (pose === 'kick') {
         // #7365 item 3: the kick balances — the rear arm swept up and back,
         // the lead arm tucked by the chin; the body reads as one committed
         // strike instead of a guard stance with a leg raised.
         L(-9, -23 + bob, 4, 7, SKIN)
-        R(5, -17 + bob, 3, 5, SKIN)
+        L(5, -17 + bob, 3, 5, SKIN)
     } else if (pose === 'hurt') {
-        R(-7, -20 + bob, 3, 8, SKIN); R(4, -18 + bob, 3, 6, SKIN)
+        L(-7, -20 + bob, 3, 8, SKIN); L(4, -18 + bob, 3, 6, SKIN)
     } else {
         // guard stance — on the walk the arms counter-swing against the legs
         // (#7365 item 3): two pixels of travel opposite the stride, so the
