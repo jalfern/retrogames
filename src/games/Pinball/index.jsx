@@ -393,6 +393,47 @@ const PinballGame = () => {
         }
     }
     const recenterTiltNudge = () => { tiltBaseRef.current = { ...tiltSeenRef.current }; tiltLatchRef.current = false }
+    // #12504: the affordance parks in the canvas's letterbox, not on the stage
+    // top — in landscape the table fills the stage top-to-bottom and a
+    // top-anchored pill lands on the score marquee row. Measure the dead space
+    // and dodge into it: above the canvas when there is headroom, else the
+    // nearer side margin, else the old top-centre spot (portrait's cramped
+    // case keeps its former perch rather than clipping off-stage).
+    const tiltPillRef = useRef(null)
+    const anchorTiltPill = useCallback(() => {
+        const pill = tiltPillRef.current
+        const cvs = canvasRef.current
+        if (!pill || !cvs || !cvs.parentElement) return
+        const pr = cvs.parentElement.getBoundingClientRect()
+        const cr = cvs.getBoundingClientRect()
+        const pw = pill.offsetWidth, ph = pill.offsetHeight
+        if (!pw || !ph || !cr.width || !cr.height) return
+        const cl = cr.left - pr.left, ct = cr.top - pr.top
+        let x, y
+        if (ct >= ph + 12) {                                  // headroom above: centre on the canvas
+            x = cl + cr.width / 2 - pw / 2
+            y = ct - ph - 6
+        } else if (cl >= pw + 14) {                           // landscape: the left margin is dead space
+            x = cl - pw - 8
+            y = 10
+        } else if (pr.width - (cl + cr.width) >= pw + 14) {   // else the right margin
+            x = cl + cr.width + 8
+            y = 10
+        } else {                                              // no dodge fits: keep the old spot
+            x = pr.width / 2 - pw / 2
+            y = 8
+        }
+        x = Math.max(6, Math.min(x, pr.width - pw - 6))
+        y = Math.max(6, Math.min(y, pr.height - ph - 6))
+        pill.style.left = `${Math.round(x)}px`
+        pill.style.top = `${Math.round(y)}px`
+        // Tailwind v4's -translate-x-1/2 lands on the independent `translate`
+        // property, not `transform` — cancel both or the dodge doubles back.
+        pill.style.transform = 'none'
+        pill.style.translate = 'none'
+    }, [])
+    // re-anchor when the pill mounts or its content (and width) changes
+    useEffect(() => { anchorTiltPill() }, [tiltOn, screen, paused, anchorTiltPill])
     useEffect(() => {
         if (!tiltOn) return undefined
         const onOri = (e) => {
@@ -526,6 +567,9 @@ const PinballGame = () => {
             const s = Math.min(aw / W, ah / H)
             cvs.style.width = `${Math.floor(W * s)}px`
             cvs.style.height = `${Math.floor(H * s)}px`
+            // #12504: the tilt pill's dodge depends on the canvas's letterbox,
+            // which just changed — re-anchor in the same pass (no resize flash).
+            anchorTiltPill()
         }
         fit()
         window.addEventListener('resize', fit)
@@ -2416,7 +2460,7 @@ const PinballGame = () => {
             {/* #3237 tilt-to-nudge affordance: one honest tap grants the lean,
                 RE-CENTER pins the pose in hand. z-30 — under the pad (z-50). */}
             {tiltCapable && screen === 'play' && !paused && (
-                <div className="absolute left-1/2 top-2 z-30 flex -translate-x-1/2 items-center gap-2">
+                <div ref={tiltPillRef} className="absolute left-1/2 top-2 z-30 flex -translate-x-1/2 items-center gap-2">
                     {tiltOn ? (
                         <>
                             <span className="font-mono text-[8px] font-bold tracking-[0.2em] text-cyan-200/70" style={{ textShadow: '0 0 8px rgba(49,225,255,0.5)' }}>LEAN = NUDGE</span>

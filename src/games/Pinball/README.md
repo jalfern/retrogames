@@ -449,10 +449,16 @@ npm run dev -- --port 5173 --strictPort      # then /retrogames/pinball
   in): permanent chrome across the playfield's middle. The chip's home is the
   shell component (`VirtualControls` `typecycle`), so dodging it off the table
   is a shelf-level decision, not a table one.
-- **OPEN — landscape: the TILT NUDGE pill prints on the playfield's top row.**
-  At 844x390 the enable pill rides stage y≈14-56 while the canvas starts at
-  y0 — it lands on the score marquee row. The game draws it (`index.jsx`), so
-  a landscape anchor dodge is table work for the next pass.
+- **CLOSED by #12504 (pill anchor dodge):** landscape printed the TILT NUDGE
+  pill on the playfield's top row — at 844x390 the canvas fills the stage
+  top-to-bottom, so the old top-centre perch (stage x≈362-482) sat on the
+  score marquee. The pill now measures the canvas letterbox when it mounts and
+  inside `fit()`: it parks above the canvas when there is headroom, else in the
+  nearer side margin, else keeps the old perch (portrait's cramped case) — and
+  cancels Tailwind v4's independent `translate` property alongside `transform`
+  or the dodge doubles back. Proof: 844x390 touch capture puts the pill at
+  x≈176-297 in the left dead margin with the canvas (x≈305-539) clear; 390x844
+  keeps its former perch byte-for-byte.
 - **CLOSED by #12495 (scout round 2):** phone portrait wore the pad's glass on
   the table's bottom band — the left flipper, the left outlane and the drain
   mouth sat behind the moulded cross, so a ball draining left vanished behind
