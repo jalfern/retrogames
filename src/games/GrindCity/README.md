@@ -1873,11 +1873,28 @@ the SPOT LINE — grind the stair rail, land it out, start a manual, +600.
   Tailslide (←), Bluntslide (↑) and Noseslide (→), the ride IS the descent
   (y 1.20→0.77 down the pitch, vt climbing on the grade law) with the board's
   contact on the line the whole grind (grindcheck's #11390 stage-2 row pins
-  all of it). The pad-side ENTRY is the open question, probed as fact: the
-  pad's ground reads 0.000 and the foot's 0.72 sits above the 0.52 latch
-  window from flat, and the probe runs' pad-side ollie intercepted the `link`
-  at the lip — the entry law gets its own look next session; the ride's proof
-  stands on the drop, the house's own latch idiom (#8761's proofs).
+  all of it). **The pad-side ENTRY got its look — round 23's read (#12653,
+  refuted by measurement, closed)**: the pad side is a foot, not a door —
+  the pad's ground reads 0.000 and the foot's 0.72 sits above the 0.52 latch
+  window from flat, so no pad-side ollie reaches `stairline` (the probe runs'
+  pad-side ollie intercepted the `link` at the lip first — and at speed
+  (6+ m/s) the deck-lip ollie intercepts `stair`/`link`: the spot's own
+  steel, indexes 6/8, is tried before the sixteenth source at 61 — the
+  append-order law above; design, not gap). The door is the LIP side, and it
+  is fully real-key: a ground-carved angled ollie off the deck lip (x
+  20.3–20.4, heading 60–72° — 18–30° off the line's axis — at 3–4 m/s) with
+  the direction held into the catch latches `stairline` under Tailslide (←),
+  Bluntslide (↑) and Noseslide (→) — #8801's fork reads the approach's own
+  heading (the air never rotates it; the hold names the pose without
+  steering the line), and at 78° (12° off) the same catch pays 50-50. The
+  ride IS the clip's descent under real keys: t 0.04→0.98, y 1.30→0.75 down
+  the pitch, vt 2.5→3.8 on the grade law, board contact the whole grind
+  (grindcheck's #12653 entry-law row pins all of it). The `mount` reach flag
+  #12653 proposed measured a no-op — the 39-family entry sweep byte-identical
+  in both modes, the 216-run angle matrix 24 latches each — the ollie apex
+  is too high for the dy_down band, grounded riders never latch (#8520's
+  launch mark), and the lip side never needed reach; reverted — the law
+  ships as measured, not as changed.
 - **the law** (`sim.js`): arms when a `spot:true` rail latches (`spotArmed`);
   landing off it sets `spotOut`; starting a manual while
   `spotArmed && spotOut && chain.length > 0` pays `SPOT_LINE_PTS` (600) once

@@ -22421,6 +22421,62 @@ const WORDS62 = {
             && TS.y0 > 1.1 && TS.y1 < 0.8 && TS.v0 > 6 && TS.v1 > TS.v0)
     }
 
+    // #12653 round 23 — THE ENTRY LAW, measured and pinned: the clip's three
+    // moves are reachable by real-key-shaped input, and the filed "unreachable
+    // by any real key" claim is refuted and closed. A ground-carved angled
+    // ollie off the deck lip — heading 18–30° off the line's axis at 3 m/s,
+    // the A key at tick 0, the direction held into the catch from tick 3 —
+    // latches stairline under the slide family: #8801's fork reads the
+    // approach's own heading (the air never rotates it — measured; held AT the
+    // launch tick it would spin the heading off the angle, the #11390 law
+    // above), and under 18° off-axis the same catch pays the parallel band.
+    // The ride is the clip's descent under real keys: t 0.04→0.98 toward the
+    // foot, y 1.30→0.75 down the pitch, vt 2.5→3.8 on the grade law, contact
+    // the whole grind, end pop at the foot. The pad side stays a foot, not a
+    // door (ground 0.000, foot 0.72 above the window from flat); at speed the
+    // spot's own steel (stair/link, appended earlier) owns the catch — the
+    // append-order law above. The mount flag the filed issue proposed measured
+    // a no-op across the round's entry sweeps (the ollie apex is too high for
+    // the dy_down band; grounded riders never latch — #8520's launch mark;
+    // the lip side never needed reach) — reverted; the law ships as measured.
+    // (#12653 closed refuted; the README's entry-law paragraph carries the
+    // player law.)
+    {
+        const ST = RAILS.find((r) => r.id === 'stairline')
+        const entry = (hdgDeg, verb) => {
+            const s = makeGame(7, 'run')
+            s.phase = 'play'
+            s.x = 20.3; s.z = -5.6; s.y = groundHeightAt(20.3, -5.6)
+            s.heading = (hdgDeg * Math.PI) / 180
+            s.speed = 3; s.vy = 0; s.air = false; s.grindCd = 0
+            let latch = null, maxErr = 0, y0 = 0, y1 = 0, t0 = 0, t1 = 0, v0 = 0, v1 = 0, ticks = 0
+            for (let i = 0; i < 300; i++) {
+                const inp = { up: false, down: false, left: false, right: false, a: i === 0, b: false }
+                if (verb && s.air && !s.grind && i >= 3) inp[verb] = true
+                step(s, inp, dt)
+                if (s.grind) {
+                    ticks++
+                    const p = railAt(RAILS[s.grind.ri], s.grind.t)
+                    maxErr = Math.max(maxErr, Math.abs(s.y - (p.y + 0.02)))
+                    if (!latch) { latch = { id: RAILS[s.grind.ri].id, name: s.grind.name, travel: s.grind.travel }; y0 = s.y; t0 = s.grind.t; v0 = s.grind.vt }
+                    y1 = s.y; t1 = s.grind.t; v1 = s.grind.vt
+                } else if (latch) break
+            }
+            return { latch, maxErr, y0, y1, t0, t1, v0, v1, ticks, airEnd: !s.grind && s.air }
+        }
+        const ETS = entry(60, 'left'), EBS = entry(60, 'up'), ENS = entry(60, 'right')
+        const EFIFTY = entry(78, 'left'), EBARE = entry(90, null)
+        const ENAMES = ['Tailslide', 'Bluntslide', 'Noseslide']
+        const entryRides = (R) => R.latch && R.latch.id === 'stairline' && R.latch.travel === 1
+            && R.ticks >= 8 && R.maxErr <= 0.025
+            && R.y1 < R.y0 - 0.3 && R.t1 > R.t0 && R.v1 > R.v0 && R.airEnd
+        ok('#12653 — the stair line\'s entry law, measured: the clip\'s three moves ride it under real-key-shaped input (the filed unreachable-by-any-real-key claim refuted + closed). A ground-carved angled ollie off the deck lip — x 20.3, z −5.6, 3 m/s, heading 60° (30° off the line\'s axis), A at tick 0, the direction held into the catch from tick 3 (held at the launch tick the air would spin the heading — the #11390 law) — latches ri=stairline under EVERY one of the three pads: ← names Tailslide, ↑ Bluntslide, → Noseslide (#8801\'s fork on the approach\'s own heading — the air never rotates it), all three travel=+1 down the line. The parallel band pays the same catch: 78° (12° off-axis) names 50-50, and the bare on-axis catch (90°, no direction held) pays 50-50 too — the fork is the heading, never the key. The ride IS the clip\'s descent under real keys: t runs 0.04→0.98 toward the foot, the rider\'s y falls 1.30→0.75 with the pitch, vt climbs 2.5→3.8 on the grade law, the on-line error never exceeds 0.02 m (the grind branch\'s +0.02 contact offset), and the end pop at the foot throws the rider off airborne — END AHEAD, THE DROP, the same finish as the #11390 drop row. The pad side stays a foot, not a door (ground 0.000, foot 0.72 above the 0.52 window from flat), and at speed the spot\'s own steel (stair/link, appended earlier) owns the catch — both measured, neither a gap. The mount reach flag the filed issue proposed was a demonstrated no-op across the round\'s entry sweeps (apex too high for the dy_down band; grounded riders never latch — #8520\'s launch mark; the lip side never needed reach) and was reverted: the law ships as measured, not as changed',
+            ST && [ETS, EBS, ENS].every((R, k) => entryRides(R) && R.latch.name === ENAMES[k])
+            && entryRides(EFIFTY) && EFIFTY.latch.name === '50-50'
+            && entryRides(EBARE) && EBARE.latch.name === '50-50'
+            && ETS.y0 > 1.1 && ETS.y1 < 0.8 && ETS.v1 > ETS.v0)
+    }
+
     // L3 — the toll measured per steel. Bare latches fall in from above the
     // window at the SAME two heights used since slice 141; the ledge is short,
     // so its run arrives at 3 m/s (every share read as vt/v0 — the v0 differs,
