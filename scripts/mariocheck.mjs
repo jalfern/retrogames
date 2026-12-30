@@ -1042,6 +1042,84 @@ r.check('gamepad hidden on attract', onAttract === 0, `found=${onAttract}`)
     r.check('[bill 1-4] a fireball kills the bill (not fire-immune)', flipped, `flipped=${flipped}`)
 }
 
+// ---- #12605: the podoo — the castle's jumping lava flame (scout round 2) ----
+// The original's castle jumps lava flames out of its pools (NES 1985): the pool
+// rests, the flame launches ~4.5 tiles up, gravity arcs it back under, the pool
+// rests on a staggered cadence. The flame is fire: contact kills outright (the
+// cabinet's flame law, die() not hurt()), the star passes through, and nothing
+// Mario throws can touch it — it is not an enemy. These pins prove the roster
+// (one per non-bridge pool, centered), the jump-and-return arc, the fire
+// immunity and the contact law on 1-4 (LEVELS[2]).
+{
+    const toCastle = async () => {
+        await fresh()
+        await page.evaluate(() => window.__marioTest.start())
+        await page.waitForFunction(() => window.__marioTest.getState().state === 'play', null, { timeout: 8000 })
+        await page.evaluate(() => window.__marioTest.gotoLevel(2))
+        await page.waitForTimeout(200)
+    }
+    const podoos = () => page.evaluate(() => window.__marioTest.podoos())
+    const LAVA_TOP = 13 * 16
+    // the level's declared leap columns (pool center where the water is open,
+    // west lip where a climb deck covers the middle): x = col*TILE + TILE/2
+    const CENTERS = [22, 42, 68, 92, 114, 136].map((c) => c * 16 + 8)
+
+    // Pin 1 — the roster: six flames, one per pool but the bridge's (the axe
+    // span is Bowser's floor; the original's bridge lava is inert), each
+    // centered on its pool.
+    await toCastle()
+    const roster = await podoos()
+    r.check('[podoo 1-4] the castle fields six podoo, one per non-bridge pool',
+        roster.length === 6, `count=${roster.length}`)
+    r.check('[podoo 1-4] each podoo stands on its declared leap column and none on the bridge',
+        CENTERS.every((c, i) => roster[i] && roster[i].x === c) && !roster.some((p) => p.x >= 141 * 16 && p.x <= 154 * 16),
+        `xs=${roster.map((p) => p.x).join(',')}`)
+
+    // Pin 2 — the jump arc and the rest: the flame leaves the lava surface,
+    // climbs at least three tiles, and falls back under it (then the pool
+    // rests before the next launch). Star on so the col-16 goomba cannot
+    // spoil the wait; the arc itself is the star-gated collision's own path.
+    await toCastle()
+    await page.evaluate(() => { window.__marioTest.setStar(900); window.__marioTest.teleport(20, 13) })
+    let climbed = false, returned = false
+    try {
+        await page.waitForFunction(() => window.__marioTest.podoos()[0].y < 208 - 3 * 16, null, { timeout: 8000 })
+        climbed = true
+        await page.waitForFunction(() => { const p = window.__marioTest.podoos()[0]; return !p.up && p.y >= 208 }, null, { timeout: 8000 })
+        returned = true
+    } catch { /* the pool never completed its cycle */ }
+    r.check('[podoo 1-4] a podoo jumps three tiles out of its lava and returns under it',
+        climbed && returned, `climbed=${climbed} returned=${returned}`)
+
+    // Pin 3 — the fire law: Mario throws down the pool's lane while the flame
+    // cycles; the flame is not an enemy, so the fire passes through and the
+    // roster survives a full airborne cycle untouched.
+    await toCastle()
+    await page.evaluate(() => { window.__marioTest.setPower('fire'); window.__marioTest.setStar(900); window.__marioTest.teleport(21, 13) })
+    let sawUp = false, cycleDone = false
+    const t3 = Date.now()
+    while ((Date.now() - t3) / 1000 < 4) {
+        const p = (await podoos())[0]
+        if (p && p.up && p.y > 140 && p.y < 200) await page.evaluate(() => window.__marioTest.throwFire())
+        if (p && p.up) sawUp = true
+        if (p && sawUp && !p.up) { cycleDone = true; break }
+        await page.waitForTimeout(90)
+    }
+    const after = await podoos()
+    r.check('[podoo 1-4] fire passes through a podoo (the flame is not an enemy)',
+        after.length === 6 && cycleDone, `count=${after.length} cycleDone=${cycleDone}`)
+
+    // Pin 4 — the contact law: Mario dropped over the pool's leap column meets
+    // launched flame in the air and dies outright (the cabinet's flame law —
+    // no power-up saves you from the fire). The lava is ~29 ticks below the
+    // drop and the flame meets him in ~12, so the death is the flame's.
+    await toCastle()
+    await page.evaluate(() => { window.__marioTest.teleport(22, 10); window.__marioTest.podooLaunch(0) })
+    let contact = false
+    try { await page.waitForFunction(() => window.__marioTest.getState().state === 'dying', null, { timeout: 1500 }); contact = true } catch { /* he fell clean */ }
+    r.check('[podoo 1-4] a podoo kills Mario on contact (the cabinet\'s flame law)', contact, `contact=${contact}`)
+}
+
 // ---- #10001: the hammer bro — the overworld helmeted koopa (roster bullet of #9943) ----
 // The original fields hammer bros in pairs near the end of an overworld level
 // (debut World 3-1): they pace their post, hop, and throw hammers in an arc at

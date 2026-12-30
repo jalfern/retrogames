@@ -25,11 +25,12 @@
   ]
  },
  "SuperMario": {
-  "last": "2026-12-22T06:00:00Z",
-  "found": 9,
-  "note": "scout (SCOUT SUPER MARIO BROS round 1, #9893, slot d): played as a player - attract on real keys, organic desktop run (died to the col-19 goomba like a player), stomp/mushroom/hurt/death/flagpole beats on real keys + DEV hooks, bonus room + underground looks, phone 390x844 (tap-to-start, stick drag, jump tap) and 844x390 landscape, zero pageerrors. Found 9, four BUILT same session: phone pad faces inverted (jump face read FIRE via faceLayout's default aLabel, fireball face read the letter F) -> aLabel JUMP + B FIRE; flat 100 stomp -> airborne chain table 100..8000 with a 1UP at the 10th; flagpole grab paid no height points (slide teleported to a fixed high grab) -> points by grab height 100..5000 and the slide starts at the real touch; no hurry-up (setMusicStep seam unused) -> tempo x0.55 under TIME 100. Five remaining logged in the README Honest gaps: no Starman; three-enemy roster (no buzzy/hammer bro/spiny/lakitu/bullet bill); no moving or half-solid platforms; no Bowser/axe/bridge in 1-4; fireball kills off-chain.",
+  "last": "2026-12-30T04:45:00Z",
+  "found": 1,
+  "note": "scout (SCOUT SUPER MARIO BROS round 2, #12605, slot d): played as a player - attract dwell on desktop 1280x720 (demo tick advances, card cycles, zero pageerrors), an organic real-keys desktop run (died to the col-16 goomba like a player, lives 3->2, clean respawn), the hook tour of every surface (1-3, 1-4, the bowser approach - contact death is his law - fire, star, bonus, under, vault, the flagpole finish and its score tally), and phone 390x844 + 844x390 on CDP touch (tap-to-start, stick drag col 3->15, JUMP and FIRE chips, landscape); zero pageerrors on every leg. Found 1: the castle's lava pools were inert - the original's castle jumps lava flames out of its pools (rest, launch ~4.5 tiles, gravity arcs it back under, staggered cadence) and 1-4 fielded no flame at all -> BUILT same session: six podoo, one per pool but the bridge's, each at a declared leap column (pool center where the water is open, west lip where a climb deck covers the middle so the leap never crosses masonry the player climbs); the flame is fire on the cabinet's law - contact kills outright, star passes through, fireballs/shells/stomps never meet it (own array, not the enemy list), off-camera pools freeze. Proof: mariocheck 98/98 with five [podoo 1-4] pins, fail-proven by disabling the launch (96/98, two red). Ruled out by play, not filed: the bowser-approach teleport death (his contact law), the desktop pad chips after a key gesture (shell VirtualControls chrome, every title, #7239 idle-ghost family), the attract card's 'WORLD 1-1 & 1-2' copy (wording), the phone portrait chrome gutter (#4646, already a documented candidate). Second SuperMario round.",
   "issues": [
-   "#9893"
+   "#9893",
+   "#12605"
   ]
  },
  "IceClimber": {
