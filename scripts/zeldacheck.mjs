@@ -101,8 +101,9 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
     // two identical failures just as well as for a victory — the suite ran the
     // whole quest and never once asked where it ended. The quest is the
     // product: result must be 'win' (the sim sets s.end='win' only when Link's
-    // center tile is the pedestal F in a dungeon screen), and the replay is
-    // what makes that assertion proof rather than a lucky single run.
+    // center tile is the pedestal F in a dungeon screen and Aquamentus is
+    // down — #11245), and the replay is what makes that assertion proof
+    // rather than a lucky single run.
     ok(a.result === 'win' && a.state.end === 'win',
         `the autopilot wins the quest (result '${a.result}', ${a.ticks} ticks, ${a.state.hearts} hearts left)`)
 }
@@ -1338,6 +1339,41 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
         const simSrc = readFileSync(join(HERE, '..', 'src', 'games', 'Zelda', 'sim.js'), 'utf8')
         ok(simSrc.includes('LADDER_PLACE'), 'the ladder has a fixed placement export')
     }
+}
+
+// ---- 19. the boss gate: Aquamentus must fall before the Triforce (#11245) ----
+{
+    const goto = (s, id, c, r) => { s.trans = { t: 0, kind: 'wipe', to: id, c, r, dir: 'up' }; for (let i = 0; i < 40; i++) step(s, {}) }
+
+    // (a) the pedestal with the dragon alive is not a win: the original's law
+    //     is that the Triforce Piece sits behind the boss, not beside it.
+    const s1 = makeGame()
+    goto(s1, 'D2', 13, 4)
+    ok(s1.scr === 'D2' && s1.enemies.some((e) => e.type === 'aquamentus'), 'D2 spawns with Aquamentus alive')
+    s1.inv = 9999 // survive the aimed volleys while the probe reads the flag
+    s1.px = 64; s1.py = 32 // center tile (4,2) — the pedestal F
+    step(s1, {})
+    ok(!s1.flags.triforce && s1.end !== 'win', 'the pedestal with the dragon alive is not a win')
+
+    // (b) the same tile with bossDead is the win — mirroring killEnemy's
+    //     effect (flag set, boss spliced from the cast).
+    const s2 = makeGame()
+    goto(s2, 'D2', 13, 4)
+    s2.flags.bossDead = true
+    s2.enemies = s2.enemies.filter((e) => e.type !== 'aquamentus')
+    s2.px = 64; s2.py = 32
+    step(s2, {})
+    ok(s2.flags.triforce && s2.end === 'win', 'bossDead + the pedestal is the win')
+
+    // (c) end-to-end: the autopilot's route duels the boss — the win it books
+    //     is behind a corpse, landed with exactly two tier-3 sword swings
+    //     (4 dmg each against the 6 hp), not a dash past the rail.
+    const r = plan()
+    ok(r.result === 'win', `the gated quest still ends in a win (${r.ticks} ticks)`)
+    ok(r.state.flags.bossDead && (r.state.ledger.kills.aquamentus || 0) === 1,
+        'the autopilot kills Aquamentus before the pedestal')
+    ok(r.state.ledger.bossHits === 2,
+        `the duel lands exactly two sword swings (bossHits ${r.state.ledger.bossHits})`)
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

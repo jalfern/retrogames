@@ -16,8 +16,9 @@ const DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
 // air, and the rocks chip the hearts down (phase 8 SHOP YARD bled h=6 to 0
 // against two octoroks; the death respawn broke the route). A player sidesteps
 // the rocks — the dodge branch below owns that — and walks past; so does the
-// planner. Aquamentus owns the boss room's middle band: the ph.boss branch
-// runs it, and duelling it is suicide.
+// planner. Aquamentus is the exception — the win gate (#11245) requires its
+// death, and the ph.boss branch duels it from column 12, the contact-safe
+// band east of its rail.
 const SHOOTERS = new Set(['octorok', 'blueoc', 'aquamentus'])
 const isShooter = (t) => SHOOTERS.has(t) || t.startsWith('mob')
 
@@ -122,11 +123,10 @@ export function makePlanner(_opts = {}) {
         { at: 'D1', to: [6, 6] },
         { at: 'D1', push: true },
         { at: 'D1', to: [15, 4] },
-        // #11283: `to` is the afterlife of the dash — the boss branch owns the
-        // room while the aquamentus lives (wait for the head, run the top row),
-        // but the fight branch can kill it first, and a phase with no target
-        // leaves the bot standing in the boss room while the triforce sits at
-        // (4,2). Once the boss is down the walk branch inherits the pedestal.
+        // #11245: `to` is the afterlife of the duel — the boss branch owns the
+        // room while the aquamentus lives (the column-12 sword duel), and the
+        // win gate requires its death. Once the boss is down the walk branch
+        // inherits the pedestal at (4,2).
         { at: 'D2', boss: true, to: [4, 2] },
     ]
 
@@ -451,34 +451,37 @@ export function makePlanner(_opts = {}) {
                 }
             }
 
-            // Aquamentus (#11283): the bot enters D2 through D1's east door,
-            // which spawns it at (13,4) — TWO TILES EAST of the boss's fixed
-            // rail (x=176, hitP needs |ecx−pcx|<13 with ecx=184). The pedestal
-            // F sits at (4,2), west of the rail. The run is a COMMITTED dash,
-            // every time, at any head height: up column 13 (contact impossible
-            // east of the rail), west along row 1, down column 4 onto the F.
-            // Row 1 is contact-safe at every head height: pcy ≤ 32 and
-            // ecy = e.y+8 ≥ 44, so the hit test |ecy−pcy|<14 needs the head
-            // exactly at its apex (e.y ∈ [36,38)) with the bot at row 1's
-            // bottom lip — and the crossing lands ~80+ ticks into the dash,
-            // where the sine's worst phase still leaves ≥ 24 px of clearance.
-            // The route never reverses, so the head's oscillation cannot flip
-            // it mid-crossing. The old branch re-read the head's y every tick
-            // and the sine flipped it: the y≤88 wait-post threshold collapsed
-            // mid-dash and walked the bot DOWN the rail onto the rising head
-            // (h 2→0, wakeAtHome, phase failed on '1,1'). No wait post, no
-            // low-head window — the predictive dodge (above this branch) owns
-            // the aimed volleys and the route self-corrects any knockback.
-            // A dead boss falls through to the walk branch's (4,2) target.
+            // Aquamentus (#11245, win gate): the sim now requires flags.bossDead
+            // before the pedestal F ends the run — the original's law is that the
+            // dragon guards the room, so the old dash-and-grab route is dead and
+            // the autopilot must fight. The duel column is 12, EAST of the rail:
+            // px ∈ [189,207] is contact-safe at every head height (hitP needs
+            // |ecx−pcx|<13; the boss core is ecx=184, so pcx ≥ 197 → px ≥ 189)
+            // and the left-facing sword box [px−19, px−1] overlaps the boss core
+            // [180,188] for px ≥ 182. dir only flips with movement input, so the
+            // duel needs its last step leftward: facing wrong, run east past 200
+            // then walk back west. Press A when the head sweeps into the sword's
+            // vertical band (e.y ∈ (py−12, py+15) — the sim's own inBox band);
+            // the magical sword (4 dmg) needs two swings for the 6 hp. Every
+            // duel tick resets the NET window: standing still to time a swing
+            // is not being stuck. The predictive dodge (above) still owns aimed
+            // volleys; a knockback that drifts the bot west gets re-approached
+            // from the east. A dead boss falls through to the walk branch's
+            // (4,2) target.
             if (ph.boss) {
                 const b = s.enemies.find((e) => e.type === 'aquamentus')
                 if (b) {
-                    const c = Math.floor((s.px + 8) / TILE); const r = Math.floor((s.py + 10) / TILE)
-                    if (r !== 1) { inp.u = true; return inp }
-                    if (c !== 4) { if (c > 4) inp.l = true; else inp.r = true; return inp }
-                    if (r < 2) { inp.d = true; return inp }
-                    if (r > 2) { inp.u = true; return inp }
-                    // r === 2 && c === 4: the F tile — the sim ends the run.
+                    if (s.dir !== 'left') {
+                        if (s.px <= 200) inp.r = true; else inp.l = true
+                    } else if (s.px > 207) {
+                        inp.l = true
+                    } else if (s.px < 189) {
+                        inp.r = true // drifted west: re-approach from the east
+                    } else if (b.y - s.py > -12 && b.y - s.py < 15 && s.tick - duelPress >= 13) {
+                        inp.a = true; duelPress = s.tick
+                    }
+                    winT = s.tick; winPx = s.px; winPy = s.py
+                    return inp
                 }
             }
             if (ph.push) {
