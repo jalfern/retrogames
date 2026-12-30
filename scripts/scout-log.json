@@ -42,11 +42,11 @@
     ]
   },
   "BubbleBobble": {
-    "last": "2026-12-22T05:55:00Z",
-    "found": 1,
-    "note": "scout (#9484 round 2, QA mini): attract over the live demo (247 ticks/4s), desktop run on real keys (blow/trap tried, GAME OVER + restart read clean), phone 390x720 tap-to-start leg; zero page errors everywhere. found: 1 player-visible bullet - solo life pips wore the second seat blue (pip row from the first commit, no blue dragon on screen in solo; HUD read as a two-seat cabinet). Ruled out by play, not filed: the shop leg (the scout blind keys died the run before the door; shop exists per #7378), the phone stick (floating anchor by design), GAME OVER flow (clean), attract cycling (live demo, no text over HUD). Top gap built same session: solo pips all green, two-seat keeps the echo.",
+    "last": "2026-12-30T06:40:00Z",
+    "found": 4,
+    "note": "scout (round 3, #12538, slot e): played as a player — attract over the live demo; a real-keys run; closed-loop fast-forward over the shop, Blubba warn+arrival, boss cave 20, water cave 31 and the end card (zero page errors on every leg); phone 390x844 + 844x390 on CDP touch (stick-zone tap-to-start, stick-drag takeover from WATCH, BUB/FIRE chips, pause pill, landscape). found 4: the HUD/banner printed theme-block numbers against the absolute cave (cave 20 read CAVE 10) — BUILT, the HUD now reads <theme> <absolute> and the banner LEVEL n — <theme>; the level-clear toast lands inside the ITEM SHOP card; reserve life pips sit on the floor row inside the play field; the roster lacks the original's phasing/turret/secret families (flagged for Jon, homage law). Ruled out by play: the ring pile in deep shots is a fast-forward artifact (rings age on rAF), the chips gate on the one-bubble rule by design, and the end card restarts on both a desktop key and a phone tap.",
     "issues": [
-      "#9484"
+      "#12538"
     ]
   },
   "SkyhookSalvage": {
