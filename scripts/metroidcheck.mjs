@@ -73,9 +73,11 @@ if (MAP) {
             const t = s.tileAt(g.world.grid, x, y)
             const p = s.footCell(g.p)
             const it = g.world.items.find(i => i.x === x && i.y === y)
+            const tk = g.world.tanks.find(t => t.x === x && t.y === y)
             line += x === p.x && y === p.y ? '@'
                 : it ? (it.taken ? 'i' : 'I')
-                    : x === g.world.relic.x && y === g.world.relic.y ? 'R'
+                    : tk ? (tk.taken ? 't' : 'T')
+                        : x === g.world.relic.x && y === g.world.relic.y ? 'R'
                         : g.world.beacons.some(b => b.x === x && b.y === y) ? 'B'
                             : t === ROCK ? '#' : t === SPIKE ? '^' : t === CRACK ? 'C' : t === BULK ? 'D' : '.'
         }
@@ -92,6 +94,9 @@ section('WORLD (everything stands on something)')
     const standOK = (x, y) => !s.solid(w.grid, x, y) && s.solid(w.grid, x, y + 1)
     ok(standOK(w.spawn.x, w.spawn.y), 'spawn does not stand on a floor')
     for (const it of w.items) ok(standOK(it.x, it.y + 1) || s.solid(w.grid, it.x, it.y + 1), `item ${it.id} floats / falls`)
+    // #12531: the tank is a world object too — it must stand on the shelf like
+    // everything else, or the reward hangs in the air.
+    for (const tk of w.tanks) ok(standOK(tk.x, tk.y + 1) || s.solid(w.grid, tk.x, tk.y + 1), `energy tank (${tk.x},${tk.y}) floats / falls`)
     for (const b of w.beacons) ok(s.solid(w.grid, b.x, b.y + 1), `beacon (${b.x},${b.y}) has no floor`)
     ok(standOK(w.relic.x, w.relic.y), 'the relic does not stand on a floor')
     ok(s.tileAt(w.grid, 40, 35) === CRACK, 'the cracked gate is not where the audit thinks it is')
@@ -250,6 +255,41 @@ section('HAZARD (the cave bites; the beacon remembers)')
     ok(f.x === g3.save.x && f.y === g3.save.y, `respawned at (${f.x},${f.y}) — save said (${g3.save.x},${g3.save.y}): death forgot the beacon`)
 }
 
+// ----------------------------------------------------------------- tank ----
+// #12531 scout round 2: the cave had no survivability upgrade — energy was a
+// flat 4 forever, recharged to 4 at every beacon. The ENERGY TANK lifts the
+// CEILING: maxEnergy grows, the refill rides it, and every later
+// beacon/respawn recharges to the new max. And it must NOT be a door: the
+// gate chain's items stay untouched by it — a reward, not a gate.
+section('TANK (the survivability upgrade lifts the ceiling, not just the bar)')
+{
+    const g = s.makeGame()
+    ok(g.maxEnergy === PLAYER.energy, `the run started at maxEnergy ${g.maxEnergy} — expected the flat ${PLAYER.energy}`)
+    place(g, { x: 53, y: 32 })                    // the tank's shelf cell
+    let tkEvt = null
+    for (let t = 0; t < 10 && !tkEvt; t++) tkEvt = s.step(g, {}).events.find(e => e.type === 'tank')
+    ok(tkEvt && tkEvt.label === 'ENERGY TANK', 'walking onto the tank cell emitted no ENERGY TANK event')
+    ok(g.world.tanks[0].taken, 'the tank was not marked taken')
+    ok(g.maxEnergy === PLAYER.energy + 2 && g.energy === g.maxEnergy,
+        `the tank grew maxEnergy to ${g.maxEnergy} and refilled to ${g.energy} — expected ${PLAYER.energy + 2}/${PLAYER.energy + 2}`)
+    ok(g.world.items.every(i => !i.taken), 'the tank pickup touched a gate item — the reward became a door')
+    ok(g.score >= 150, 'the tank paid no score')
+
+    // the beacon now recharges to the NEW ceiling, not the old flat 4
+    g.energy = 1
+    place(g, { x: 47, y: 32 })                    // the C-shelf beacon
+    s.step(g, {})
+    ok(g.energy === g.maxEnergy && g.maxEnergy === PLAYER.energy + 2,
+        `the beacon recharged to ${g.energy} — the tank did not raise the ceiling the save rides`)
+
+    // and death returns you to the new ceiling too
+    g.energy = 1
+    place(g, { x: 30, y: 37 })                    // the pit teeth
+    let died = false
+    for (let t = 0; t < 120 && !died; t++) died = s.step(g, {}).events.some(e => e.type === 'respawn')
+    ok(died && g.energy === g.maxEnergy, `respawn recharged to ${g.energy} — death still rides the flat ${PLAYER.energy}`)
+}
+
 // ----------------------------------------------------------------- chain ----
 section('CHAIN (the proven route, replayed, graded)')
 {
@@ -282,6 +322,10 @@ section('CHAIN (the proven route, replayed, graded)')
     })
     ok(g.end === 'win' && g.win, `the recorded script no longer wins (${g.end})`)
     ok(g.deaths === 0 && g.energy >= 3, `the proven route is no longer ZERO-HIT (deaths ${g.deaths})`)
+    // #12531: the tank rides the climb the demo already walks — if the route
+    // stops taking it, the attract demo stops showing the upgrade.
+    ok(g.world.tanks.every(t => t.taken) && g.maxEnergy === PLAYER.energy + 2,
+        `the proven route did not take the tank (maxEnergy ${g.maxEnergy}) — the demo never shows the upgrade`)
     ok(g.cracks === 1 && g.bulks === 2, `doors broken: ${g.cracks}/${g.bulks} — expected exactly 1 crack + 2 bulks`)
     ok(crackNoShot.length === 0, `${crackNoShot.length} crack(s) vanished with no beam in flight — the grid cleared itself`)
     ok(bulkNoBomb.length === 0, `${bulkNoBomb.length} bulkhead(s) vanished with no bomb present`)

@@ -167,6 +167,17 @@ export function makeWorld() {
         { id: 'bomb', label: 'BOMBS', x: 81, y: 25, taken: false, pts: 250 },       // far D floor
         { id: 'sj', label: 'SPACE JUMP', x: 93, y: 22, taken: false, pts: 300 },    // E ledge stand row
     ]
+    // #12531 scout round 2: the cave had no survivability upgrade — energy was
+    // a flat 4 pips forever, recharged to 4 at every beacon, so a player who
+    // learned the route never got tougher for the teeth and the shaft ahead.
+    // The ENERGY TANK is Metroid's core max-energy growth: it lifts the ceiling
+    // (and refills to it), so the late cave costs breath instead of the run.
+    // It sits on the room-C shelf the climb already walks (stand row 32, east of
+    // crawler 1's under-shelf patrol), separate from `items` so the gate chain's
+    // "every upgrade collected" promise is untouched — this is a reward, not a door.
+    const tanks = [
+        { x: 53, y: 32, taken: false, pts: 150, grow: 2 },  // room C shelf, on the climb
+    ]
     const beacons = [
         { x: 6, y: 35 },      // room A
         { x: 47, y: 32 },     // room C shelf
@@ -188,7 +199,7 @@ export function makeWorld() {
         { x: 70 * TS, y: 26 * TS - 10, w: 14, h: 10, vx: 0, vy: 0, dir: -1, alive: true, onGround: false, dbl: true, min: 67, max: 74 },
         { x: 122 * TS, y: 5 * TS - 10, w: 14, h: 10, vx: 0, vy: 0, dir: -1, alive: true, onGround: false, dbl: true, min: 121, max: 124 },
     ]
-    return { grid: g, spawn, items, beacons, relic, crawlers: crawlers.map(c => ({ ...c })) }
+    return { grid: g, spawn, items, tanks, beacons, relic, crawlers: crawlers.map(c => ({ ...c })) }
 }
 
 export const idx = (x, y) => y * MW + x
@@ -408,7 +419,7 @@ export function makeGame(opts = {}) {
     return {
         world: w,
         p: { ...bodyAt(w.spawn), w: PLAYER.w, h: PLAYER.h, vx: 0, vy: 0, onGround: false, dbl: false, face: 1, groundFrames: GROUND_GRACE },
-        energy: PLAYER.energy, invuln: 0, dead: 0,
+        energy: PLAYER.energy, maxEnergy: PLAYER.energy, invuln: 0, dead: 0,
         save: { ...w.spawn },
         abil: { beam: false, bomb: false, sjump: false, ...(opts.abil || {}) },
         score: 0, deaths: 0, tick: 0, end: null, win: false,
@@ -481,7 +492,7 @@ export function step(g, inp = {}) {
             const s = CFG.beaconSaves ? g.save : g.world.spawn
             const b = bodyAt(s)
             g.p.x = b.x; g.p.y = b.y; g.p.vx = 0; g.p.vy = 0
-            g.energy = PLAYER.energy
+            g.energy = g.maxEnergy
             g.invuln = PLAYER.invuln * 2
             g.events.push({ type: 'respawn', save: { ...s }, beacon: CFG.beaconSaves })
         }
@@ -553,11 +564,24 @@ export function step(g, inp = {}) {
             g.events.push({ type: 'item', id: it.id, label: it.label })
         }
     }
+    // #12531: the energy tank lifts the CEILING, not just the current bar —
+    // maxEnergy grows and the refill rides it, so the upgrade is permanent for
+    // the run and every later beacon/respawn recharges to the new max.
+    for (const tk of g.world.tanks) {
+        if (tk.taken) continue
+        if (overlap(g.p, { x: tk.x * TS + 2, y: tk.y * TS + 2, w: 12, h: 12 })) {
+            tk.taken = true
+            g.maxEnergy += tk.grow
+            g.energy = g.maxEnergy
+            g.score += tk.pts
+            g.events.push({ type: 'tank', label: 'ENERGY TANK', grow: tk.grow })
+        }
+    }
     for (const bc of g.world.beacons) {
         if (Math.hypot(g.p.x + 5 - (bc.x * TS + 8), g.p.y + 10 - (bc.y * TS + 8)) < 26) {
-            if (g.save.x !== bc.x || g.save.y !== bc.y || g.energy < PLAYER.energy) {
+            if (g.save.x !== bc.x || g.save.y !== bc.y || g.energy < g.maxEnergy) {
                 g.save = { x: bc.x, y: bc.y }
-                g.energy = PLAYER.energy
+                g.energy = g.maxEnergy
                 g.events.push({ type: 'save', at: { ...g.save } })
             }
         }
@@ -573,7 +597,7 @@ export function step(g, inp = {}) {
 
 // ---------------------------------------------------------------- hash ----
 export function stateHash(g) {
-    let s = `${g.tick}|${g.p.x.toFixed(2)},${g.p.y.toFixed(2)}|${g.energy}|${g.deaths}|${g.score}|${g.save.x},${g.save.y}|${g.end}`
+    let s = `${g.tick}|${g.p.x.toFixed(2)},${g.p.y.toFixed(2)}|${g.energy}/${g.maxEnergy}|${g.deaths}|${g.score}|${g.save.x},${g.save.y}|${g.end}`
     s += `|${g.abil.beam ? 1 : 0}${g.abil.bomb ? 1 : 0}${g.abil.sjump ? 1 : 0}|${g.cracks}${g.bulks}`
     for (const c of g.world.crawlers) s += c.alive ? 'C' : 'x'
     let h = 0x811c9dc5
