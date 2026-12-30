@@ -144,9 +144,9 @@
   ]
  },
  "DoubleDragon": {
-  "last": "2026-12-27T23:58:00Z",
-  "found": 0,
-  "note": "scout (SCOUT DOUBLE DRAGON round 44, slot c, MECHANICS/FELT lens): played as a player - desktop 1280x720 real keys (stage-1 waves 0-5 cleared at 6100, whip pickup, stage 2 ~192s world time) and phone 390x844 trusted CDP touch (held walk, wave triggers, jump arc, depth step); zero pageerrors. Ruled out by play+source: stage timer (#8994 law), chicken walk-over eat (#9168), spin surround heel (live probe fired it), grab-mash escape, uppercut chain. The kick's DOUBLE DRAGON 0 gap is a phantom: parseGaps reads the round-43 record's own \"Found: 1.\" sentence as a gap bullet; that fix shipped as #12032/377a106, the picker phantom filed as #12139. Found: 0 - rotated; this session shipped TALK ME DOWN #12100 gap 1 (the death moment moves).",
+  "last": "2026-12-30T21:49:01Z",
+  "found": 1,
+  "note": "scout (SCOUT DOUBLE DRAGON round 45, slot a, #12682): played as a player - desktop 1280x720 real keys (attract, movie, stage-1 waves 0-5, stage 2, stage 3 start; score 10000, 2 lives) and phone 390x844 trusted CDP touch (tap seats+raises pad, held right-arm dpad walk x 24->206, two-finger walk+punch -> billyState=punch); zero pageerrors on every leg. Two gaps vs the 1987 arcade, one big one small. BIG - stage 1's billboard fight is single-plane: the arcade's climbable ladder / two-level fight (bat Williams climbs after you) has no counterpart; recorded OPEN in the Honest-gaps bullets, build owned by #12691 (engine-level: layer state, climb input, AI that answers the climb - split per #10816, not half-built this session). SMALL - the cabinet's go-cue (flashing pointing hand at the screen edge while a wave is down and the next waits) was missing; built this session: drawGoCue in art.js blinks at the street's right edge at fighter height on the sim's own wave window; pixel-proven (blink brightness delta 78.4, no cue at waveIdx 0, zero pageerrors); ddragoncheck 658/658, build green, eslint clean. STRUCK - built this session (#12682).",
   "issues": [
    "#12139",
    "#11922",

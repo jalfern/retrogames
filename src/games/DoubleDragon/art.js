@@ -2865,6 +2865,44 @@ export const WEAPON_INK = {
 export const FOOD_LABEL = { chicken: 'CHICKEN' }
 export const FOOD_INK = { chicken: '#e8a33c' }
 
+// #12682 round 45: the cabinet's go-cue — the arcade's flashing hand. When
+// the street's wave falls and the next one waits ahead, the 1987 cabinet
+// flashes a pointing hand at the right edge until the player walks on
+// (TheAlmightyGuru "Go cue": "Double Dragon flashes a pointing thumb …
+// placed on the edge of the screen toward where the player is expected to
+// travel … displayed flashing"; StrategyWiki: "you will be prevented from
+// moving on until you see a thumbs-up, which appears when every enemy is
+// knocked out"). This street had no such word: the wave-gap window — the one
+// #9168's food drop lives in — asked the player to guess "walk right" while
+// the #8994 clock ran, and a first-timer could stand in the quiet and lose a
+// life to not knowing. The window is the sim's own: mode play, a wave DOWN
+// (waveIdx past the first — the cue answers a cleared street, never the
+// stage's opening walk), the next wave still ahead in the table. The blink
+// is the arcade's: a quarter-second on, a quarter-second off, until the road
+// opens. The hand sits at the right edge at fighter height, the glove's dark
+// backing keeping it legible over any wall of the street.
+export function drawGoCue(ctx, gs) {
+    if (gs.mode !== 'play' || gs.waveActive) return
+    if (gs.waveIdx < 1 || gs.waveIdx >= wavesFor(gs).length) return
+    if (Math.floor(gs.tick / 15) % 2 === 1) return   // the arcade blinks it
+    const x0 = W - 17
+    const y0 = 138
+    // the glove's dark backing — one pixel past the glove on every side
+    ctx.fillStyle = '#241c14'
+    ctx.fillRect(x0 - 1, y0 + 2, 10, 9)    // fist backing
+    ctx.fillRect(x0 + 7, y0 + 3, 9, 5)     // finger backing
+    ctx.fillRect(x0 + 1, y0 + 1, 5, 2)     // thumb backing
+    // the glove itself: fist, index finger pointing right, thumb up
+    ctx.fillStyle = '#f4f1e4'
+    ctx.fillRect(x0, y0 + 3, 8, 7)
+    ctx.fillRect(x0 + 8, y0 + 4, 7, 3)
+    ctx.fillRect(x0 + 2, y0 + 2, 3, 1)
+    // knuckle seams — the glove's own lines, so it reads as a hand at a glance
+    ctx.fillStyle = '#b9b4a2'
+    ctx.fillRect(x0 + 3, y0 + 4, 1, 5)
+    ctx.fillRect(x0 + 5, y0 + 4, 1, 5)
+}
+
 export function drawHud(ctx, gs, playing = true, p2wake = false) {
     ctx.fillStyle = 'rgba(4,6,14,0.72)'
     ctx.fillRect(0, 0, W, 17)
