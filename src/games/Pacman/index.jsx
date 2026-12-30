@@ -1130,6 +1130,19 @@ const PacmanGame = () => {
 
             drawWalls(ctx, phase === 'freeze' && Math.floor(phaseT / 15) % 2 === 0 ? '#e8ecff' : null)
 
+            // #12667: the stage-lift tell (#3667 item 3's residual) also frames
+            // the maze edge — the second place the eye actually is while the
+            // speed ladder climbs. A thin tell-yellow trace inside the outer
+            // wall, decaying across the 30-tick flash (alpha 0.85→0), so the
+            // frame reads as lighting up rather than snapping on/off. Never
+            // rides the attract demo (#4190: the demo's climb is not the
+            // player's). Draw-side only; the sim never sees a byte.
+            if (stageFlash > 0 && !isAttractMode) {
+                ctx.strokeStyle = `rgba(255, 225, 74, ${(0.85 * stageFlash) / 30})`
+                ctx.lineWidth = 2
+                ctx.strokeRect(1, 1, mapWidth - 2, mapHeight - 2)
+            }
+
             // Dots — period peach (#ffb8ae family), not cold UI white (#4194
             // critique 3): food against blue walls, still original code art.
             ctx.fillStyle = '#ffb8ae'
@@ -1351,12 +1364,18 @@ const PacmanGame = () => {
             // (the invaders precedent #4186: no phantom SCORE rides the attract).
             if (!isAttractMode) {
                 const hudY = (viewHeight - mapHeight * scale) / 2
-                ctx.fillStyle = '#ffffff'
+                // #12667: the stage-lift tell rides the SCORE row too — the eye
+                // is on the score and the maze while the ladder climbs, not on
+                // the bottom ROUND/fruit row (#3667 item 3's residual). The
+                // player's own number takes the tell yellow and pops 2 px for
+                // the flash window; the font stays 14 px so the #10072 gutter
+                // measurement (width-only) never moves. Draw-side only.
+                ctx.fillStyle = stageFlash > 0 ? '#ffe14a' : '#ffffff'
                 ctx.font = '14px monospace'
                 ctx.textAlign = 'left'
                 const hudLeft0 = (viewWidth - mapWidth * scale) / 2
                 const scoreStr = `SCORE: ${gs.score}`
-                ctx.fillText(scoreStr, hudLeft0, hudY - 6)
+                ctx.fillText(scoreStr, hudLeft0, hudY - 6 - (stageFlash > 0 ? 2 : 0))
                 // #9546: the chase rides the HUD too — the house record, top
                 // centre, the arcade's own placement (never the demo's score).
                 // #10072 (art pass, HUD clarity): the centred record and the
