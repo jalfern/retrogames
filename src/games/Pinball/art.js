@@ -499,6 +499,90 @@ export function paintField(ctx, W, H, pal = PAL, tb = null) {
         }
         ctx.restore();
     }
+    // #12504 mid-band round 2: the #11851 insert row lit the band UNDER the
+    // bank, but the pockets either side of the chevron cluster and the strip
+    // over the drain mouth were still wide empty indigo at a glance — the
+    // era's cabinets keep those dense with lamps, guides and a landmark.
+    // Three painted elements, all tb-anchored so CABINET TWO's exact mirror
+    // and any smithed bank follow the data: bonus-style lamp columns flanking
+    // the cluster, feed guides sweeping each sling's outer tip up to the
+    // bank's outer end (the flipper path a real table paints), and a crest
+    // landmark over the drain mouth. Visual only — no rule, control or
+    // difficulty reads from it; palette keys only, so every kit dresses itself.
+    {
+        const bcx2 = tb.view ? tb.view.bankCx : 187;
+        // --- bonus lamp columns: three round inserts per side, clear of the
+        // chevrons (bankCx ± 67), the jet-lane bed and the firelane bed.
+        // Same lacquer-cut lamp idiom as the insert row: dark bezel, chrome
+        // lip, dim lane body under glass, lit core.
+        for (const cx of [bcx2 - 88, bcx2 + 88]) {
+            for (let i = 0; i < 3; i++) {
+                const cy = 330 + i * 28;
+                pool(cx, cy, 13, pal.laneRgb, 0.07);
+                ctx.save();
+                ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(0,0,0,0.5)';
+                ctx.beginPath(); ctx.arc(cx, cy, 6.5, 0, 7); ctx.fill();
+                ctx.globalAlpha = 0.4; ctx.strokeStyle = pal.chrome; ctx.lineWidth = 0.8;
+                ctx.beginPath(); ctx.arc(cx, cy, 6.5, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+                ctx.globalAlpha = 0.16; ctx.fillStyle = pal.lane;
+                ctx.beginPath(); ctx.arc(cx, cy, 5, 0, 7); ctx.fill();
+                ctx.globalAlpha = 0.55; ctx.fillStyle = pal.lane;
+                ctx.beginPath(); ctx.arc(cx, cy, 2.2, 0, 7); ctx.fill();
+                ctx.globalAlpha = 0.9; ctx.fillStyle = pal.score;
+                ctx.beginPath(); ctx.arc(cx, cy, 0.9, 0, 7); ctx.fill();
+                ctx.restore();
+            }
+        }
+        // --- feed guides: halo under a bright core (the struck-paint idiom),
+        // from each sling's outer tip to the bank's outer end.
+        const sl = tb.slings || [];
+        if (sl.length >= 2 && tb.targets && tb.targets.length) {
+            let tx0 = 1e9, tx1 = -1e9;
+            for (const t of tb.targets) { tx0 = Math.min(tx0, t.x1); tx1 = Math.max(tx1, t.x2); }
+            for (let side = 0; side < 2; side++) {
+                const s = sl[side];
+                const a = Math.abs(s.x1 - bcx2) > Math.abs(s.x2 - bcx2) ? [s.x1, s.y1] : [s.x2, s.y2];
+                const bx = side === 0 ? tx0 - 2 : tx1 + 2;
+                const bow = side === 0 ? -10 : 10;
+                const guide = () => {
+                    ctx.beginPath();
+                    ctx.moveTo(a[0], a[1] - 4);
+                    ctx.quadraticCurveTo(a[0] + bow, (a[1] + tb.targetY) / 2, bx, tb.targetY + 10);
+                    ctx.stroke();
+                };
+                ctx.save();
+                ctx.lineCap = 'round';
+                ctx.globalAlpha = 0.08; ctx.strokeStyle = pal.lane; ctx.lineWidth = 7; guide();
+                ctx.globalAlpha = 0.4; ctx.lineWidth = 2; guide();
+                ctx.restore();
+            }
+        }
+        // --- crest landmark over the drain mouth: a diamond with tick rays in
+        // the cool lacquer light, so the band's centre carries one bright mark
+        // of its own (not the lane amber, not the magnet violet).
+        const cy2 = 434;
+        pool(bcx2, cy2, 20, pal.trailRgb, 0.09);
+        const diamond = () => {
+            ctx.beginPath();
+            ctx.moveTo(bcx2, cy2 - 9); ctx.lineTo(bcx2 + 7, cy2);
+            ctx.lineTo(bcx2, cy2 + 9); ctx.lineTo(bcx2 - 7, cy2);
+            ctx.closePath(); ctx.stroke();
+        };
+        ctx.save();
+        ctx.strokeStyle = `rgba(${pal.trailRgb},1)`;
+        ctx.globalAlpha = 0.1; ctx.lineWidth = 5; diamond();
+        ctx.globalAlpha = 0.5; ctx.lineWidth = 1.4; diamond();
+        ctx.globalAlpha = 0.85; ctx.fillStyle = pal.score;
+        ctx.beginPath(); ctx.arc(bcx2, cy2, 1.3, 0, 7); ctx.fill();
+        ctx.globalAlpha = 0.4; ctx.lineWidth = 1.2;
+        for (const [dx, dy] of [[0, -12], [0, 12], [-11, 0], [11, 0]]) {
+            ctx.beginPath();
+            ctx.moveTo(bcx2 + dx * 0.55, cy2 + dy * 0.55);
+            ctx.lineTo(bcx2 + dx, cy2 + dy);
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
     if (tb.kicker) {
         const kx = tb.kicker.side > 0 ? 24 : W - 24;
         pool(kx, tb.kicker.yAt, 20, pal.kickerRgb, 0.15);
