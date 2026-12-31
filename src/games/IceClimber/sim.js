@@ -576,6 +576,13 @@ export function step(g, inputs = { a: {}, b: {} }) {
         g.events.push({ type: 'over', cause: 'time' })
         return g
     }
+    // #12842: the pass closing is declared by the SIM, not only drawn — the
+    // moment the clock crosses into the blizzard window the shell answers
+    // with a wind howl, the screen text and a shove, so the last quarter is
+    // felt before the streaks ever land. The clock counts down through
+    // blizzardAt exactly once per mountain (nextMountain resets it), so
+    // this fires once per stage.
+    if (CFG.time && g.timeLeft === CFG.blizzardAt) g.events.push({ type: 'blizzard' })
 
     for (const b of g.birds) {
         b.x += b.dir * b.spd
