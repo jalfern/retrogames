@@ -24,6 +24,11 @@
 // still sitting in the directory (a young opencode/vite process, or a
 // `node … --mutate` sweep child, with its cwd inside) also keeps it (#6224):
 // the sweep must never pull a workspace out from under a live session.
+// So does a tree that is the recorded directory of a session the opencode
+// store says is ALIVE — including sessions MOVED into the worktree, whose
+// process cwd stays at the launch directory and the witness above cannot
+// see (#12788: the warden purge ate slot b's paperboy worktree 26 s after
+// its merge, while the session was still mid-wrap).
 //
 // Removal is `git worktree remove` WITHOUT --force, so git itself has
 // the last word on dirt; ignored cruft (node_modules, .vite) does not
@@ -31,20 +36,25 @@
 // never wipe the factory. Default is dry; the warden passes --run.
 //
 // usage: node scripts/worktreepurge.mjs [--repo <dir>] [--run] [--max N]
-//        [--nogh] [--nofetch]
+//        [--nogh] [--nofetch] [--db <path>]
 //   --nogh  skip GitHub PR lookups (ancestor/CLOSED-branch rules only —
 //           for hermetic runs; unmerged branches then keep conservatively)
+//   --db    the opencode store to read session homes from (#12788; default
+//           ~/.local/share/opencode/opencode.db — a missing store answers
+//           no-witness, exactly the pre-fix behavior)
 //
 // Output: `PURGE <path> <why>` / `KEEP <path> <why>` lines, then a
 // summary `DONE purged=N kept=M cap=N dry=0|1`. Exit 0 always (hygiene
 // must never fail a tick); usage errors exit 2.
 
 import { execFileSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 
 // --- pure core ---------------------------------------------------------------
 // Facts per worktree (all injected, all deterministic):
-// { isMain, mutant, dirty, driven, ancestor, branch, prState, pushed }
+// { isMain, mutant, dirty, driven, sessionHomed, ancestor, branch, prState, pushed }
 // prState: 'MERGED' | 'OPEN' | 'CLOSED' | null (null = GitHub never heard
 // of it, or lookups skipped). Returns { action: 'purge'|'keep', why }.
 export function purgeVerdict(wt) {
@@ -52,6 +62,7 @@ export function purgeVerdict(wt) {
     if (wt.mutant) return { action: 'keep', why: 'mutant run live (#2047)' }
     if (wt.dirty) return { action: 'keep', why: 'uncommitted work' }
     if (wt.driven) return { action: 'keep', why: 'lane process inside' }
+    if (wt.sessionHomed) return { action: 'keep', why: 'live session home (#12788)' }
     if (wt.branch && wt.prState === 'OPEN') return { action: 'keep', why: 'PR open' }
     // Ancestry proves landing only for a DETACHED worktree (#2293): a fresh
     // `add -b <slug> origin/main` lane worktree is clean, at the tip, and has
@@ -115,6 +126,105 @@ export function liveCwds() {
     return out.filter((w) => w.age <= DRIVEN_CAP_SEC)
 }
 
+// #12788 — the SESSION-HOME witness: the harness's own registry of where
+// every session lives. The opencode store (~/.local/share/opencode/opencode.db,
+// session_v2.directory) records each session's working directory — including
+// sessions MOVED into a worktree (session.move does not change the process
+// cwd, so liveCwds()'s pgrep/lsof witness cannot see them: the 2026-12-30
+// incident purged slot b's paperboy worktree 26 s after its merge, mid-wrap,
+// because the detached-at-origin/main rest state IS the purge's cleanest
+// landed proof and the only witness between it and a live session was blind
+// to moved sessions). Caps mirror the witnesses they join: the 5.5 h outer
+// age bound is DRIVEN_CAP_SEC's, the 20-min activity patience is
+// sessionlive's DEFAULT_ACTIVITY_CAP_MIN (#12105/#7903/#8724).
+const SESSION_CAP_MIN = DRIVEN_CAP_SEC / 60  // 330 — a session older is dead for keeping
+const SESSION_ACT_CAP_MIN = 20               // recent-activity patience (#12105's shape)
+
+// Pure decision — the same facts sessionVerdict (#12105) reads, kept INLINE
+// because the warden extracts THIS file alone ($LOG_DIR/worktreepurge.mjs,
+// the keysync shape): a lib/ import would break the tick's extraction.
+// Archived, stale, or idle-past-patience rows are NOT a home; mid-turn,
+// pending-job and recent-activity rows are.
+// sig: { archived, busy, pendingJobs, activityAgeMin, ageMin }
+export function sessionHomeVerdict(sig) {
+    if (!sig) return false
+    if (sig.archived) return false
+    if (sig.ageMin != null && sig.ageMin > SESSION_CAP_MIN) return false
+    if (sig.busy) return true
+    if ((sig.pendingJobs ?? 0) > 0) return true
+    const a = sig.activityAgeMin
+    if (a == null || a < 0) return false // unreadable (fail-open) or clock-skew garbage
+    return a <= SESSION_ACT_CAP_MIN
+}
+
+// The collector: rows the store says are ALIVE homes, [{ id, directory }].
+// Read-only sqlite3 — depth.mjs/sessionlive.mjs's pattern (ro URI first,
+// plain path as fallback). ANY failure (no CLI, no store, malformed rows)
+// answers []: a probe that cannot see adds no keeps, and deletion still
+// requires the positive landed proof from the git/gh facts. db/query
+// injectable for the check (sessionLive's shape).
+export function sessionHomes({ db, query, nowMs = Date.now() } = {}) {
+    const dbPath = db || join(homedir(), '.local/share/opencode/opencode.db')
+    const loMs = Math.trunc(nowMs - SESSION_CAP_MIN * 60000)
+    const sql = `SELECT s.id, s.directory, s.time_created, s.time_updated, s.time_archived,
+        (s.time_idle IS NULL) AS busy,
+        (SELECT count(*) FROM job j WHERE j.session_id = s.id AND j.status = 'running') AS pending
+      FROM session_v2 s
+      WHERE s.directory IS NOT NULL AND s.directory != ''
+        AND (s.time_idle IS NULL OR s.time_updated >= ${loMs})`
+    let rows
+    try {
+        if (query) {
+            rows = query({ loMs })
+        } else {
+            if (!existsSync(dbPath)) return []
+            rows = null
+            for (const target of [`file:${dbPath}?mode=ro`, dbPath]) {
+                try {
+                    const out = execFileSync('sqlite3', ['-json', target, sql],
+                        { encoding: 'utf8', timeout: 15000, stdio: ['ignore', 'pipe', 'ignore'] })
+                    rows = JSON.parse(out || '[]')
+                    break
+                } catch { /* next spelling / no store: no witness */ }
+            }
+            if (rows == null) return []
+        }
+    } catch { return [] }
+    if (!Array.isArray(rows)) return []
+    // APFS skew, the slotlive/sessionlive shape: a write this instant can age
+    // negative (clamped); skew beyond a minute is garbage the verdict rejects.
+    const clampNeg = (ms) => {
+        if (!Number.isFinite(ms)) return null
+        const min = (nowMs - ms) / 60000
+        return min < 0 && min >= -1 ? 0 : min
+    }
+    return rows
+        .filter((r) => r && typeof r.directory === 'string' && r.directory !== '')
+        .filter((r) => sessionHomeVerdict({
+            archived: r.time_archived != null,
+            busy: r.busy === true || r.busy === 1,
+            pendingJobs: Number(r.pending) || 0,
+            activityAgeMin: clampNeg(r.time_updated),
+            ageMin: clampNeg(r.time_created),
+        }))
+        .map((r) => ({ id: r.id, directory: r.directory }))
+}
+
+// Pure geometry: is any home inside the worktree — the path itself or a
+// subdirectory (a session moved to src/ still lives IN the tree)? Both forms
+// of each side are compared (raw and realpath): the store records the
+// directory as moved, git prints the worktree as added — either may carry
+// the symlinked spelling (/tmp vs /private/tmp). realWt: the worktree's
+// realpath when readable.
+export function isHomed(homes, wPath, realWt = null) {
+    const inside = (d, p) => d === p || d.startsWith(p + '/')
+    return homes.some((h) => {
+        const dirs = [h.directory]
+        if (h.real != null && h.real !== h.directory) dirs.push(h.real)
+        return dirs.some((d) => inside(d, wPath) || (realWt != null && realWt !== wPath && inside(d, realWt)))
+    })
+}
+
 // recent PRs: Map<headRef, 'MERGED'|'OPEN'|'CLOSED'>, ours only.
 function prStates(repoSlug) {
     const m = new Map()
@@ -131,7 +241,7 @@ function prStates(repoSlug) {
 }
 
 export function collectWorktrees(opts) {
-    const { repo, nogh, nofetch } = opts
+    const { repo, nogh, nofetch, db } = opts
     const mainPath = git(repo, 'rev-parse', '--show-toplevel')
     if (!mainPath) throw new Error(`not a git repo: ${repo}`)
     git(repo, 'worktree', 'prune')
@@ -140,6 +250,14 @@ export function collectWorktrees(opts) {
     const porcelain = git(repo, 'worktree', 'list', '--porcelain') || ''
     const prs = nogh ? new Map() : prStates(repoSlugOf(repo))
     const cwds = liveCwds()
+    // #12788: the session-home witness. Homes carry both path spellings
+    // (realpath best-effort — a session moved through a symlinked path keeps
+    // its workspace when git prints the other spelling).
+    const homes = sessionHomes({ db }).map((h) => {
+        let real = null
+        try { real = realpathSync(h.directory) } catch { /* best effort */ }
+        return { ...h, real }
+    })
     const wts = []
     let cur = null
     for (const line of porcelain.split('\n')) {
@@ -159,6 +277,8 @@ export function collectWorktrees(opts) {
         const pushed = w.branch
             ? git(repo, 'rev-parse', `origin/${w.branch}`) === w.head
             : false
+        let realWt = null
+        try { realWt = realpathSync(w.path) } catch { /* unreadable: raw match only */ }
         return {
             ...w,
             isMain: w.path === mainPath,
@@ -168,6 +288,7 @@ export function collectWorktrees(opts) {
             // tree as dirty (caught by the first live dry run, #2279).
             dirty: (() => { const st = git(w.path, 'status', '--porcelain'); return st === null || st !== '' })(),
             driven: cwds.some((c) => c.cwd === w.path || c.cwd.startsWith(w.path + '/')),
+            sessionHomed: isHomed(homes, w.path, realWt),
             ancestor,
             pushed,
             prState: w.branch ? prs.get(w.branch) ?? null : null,
@@ -193,9 +314,10 @@ export function run(argv = []) {
     const repo = val('--repo', process.cwd())
     const dry = !has('--run')
     const max = Math.max(0, Number(val('--max', 6)) || 0)
+    const db = val('--db', undefined)
     let wts
     try {
-        wts = collectWorktrees({ repo, nogh: has('--nogh'), nofetch: has('--nofetch') })
+        wts = collectWorktrees({ repo, nogh: has('--nogh'), nofetch: has('--nofetch'), db })
     } catch (e) {
         console.log(`ABORT ${e.message}`)
         return { purged: 0, kept: 0, aborted: true }
@@ -238,7 +360,7 @@ export function run(argv = []) {
 if (process.argv[1] && process.argv[1].endsWith('worktreepurge.mjs')) {
     const a = process.argv.slice(2)
     if (a.includes('--help')) {
-        console.log('usage: node scripts/worktreepurge.mjs [--repo <dir>] [--run] [--max N] [--nogh] [--nofetch]')
+        console.log('usage: node scripts/worktreepurge.mjs [--repo <dir>] [--run] [--max N] [--nogh] [--nofetch] [--db <path>]')
         process.exit(0)
     }
     run(a)

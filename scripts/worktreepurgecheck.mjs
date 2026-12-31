@@ -22,13 +22,26 @@
 //   E. #6224 regression — a live `node … --mutate` sweep child (cwd inside
 //      a directory) must be witnessed by liveCwds(), and grindcheck's bare
 //      sweep must self-stamp `.mutant-running` for the run's whole life.
+//   F. #12788 session-home witness — the incident's shape replayed
+//      hermetically: a landed (detached-at-origin/main) worktree that is
+//      the recorded directory of a LIVE session (mid-turn; session.move
+//      does not change the process cwd, so liveCwds cannot see it) must
+//      KEEP against a fake opencode store, while a STALE busy session
+//      (created past the 5.5 h bound) must NOT keep its tree — the
+//      witness expires. Needs the sqlite3 CLI (skip-green without it,
+//      the watchrespawncheck precedent).
+//   G. #12788 regression mutant — the session-home keep rule regexed out
+//      of a copy: the live session's home purges (the incident reproduced,
+//      load-bearing by loss).
+// Plus the offline half of F: sessionHomeVerdict's table, sessionHomes
+// against injected store rows (fail-open), isHomed's geometry.
 
 import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { purgeVerdict, liveCwds } from './worktreepurge.mjs'
+import { purgeVerdict, liveCwds, sessionHomeVerdict, sessionHomes, isHomed } from './worktreepurge.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const RUNNER = resolve(HERE, 'worktreepurge.mjs')
@@ -42,7 +55,7 @@ const ok = (cond, name, extra = '') => {
 
 // ---- A. unit table ----------------------------------------------------------
 const base = {
-    isMain: false, mutant: false, dirty: false, driven: false,
+    isMain: false, mutant: false, dirty: false, driven: false, sessionHomed: false,
     ancestor: false, branch: null, prState: null, pushed: false,
 }
 const U = [
@@ -50,6 +63,12 @@ const U = [
     ['mutant marker freezes (#2047)', { ...base, mutant: true, ancestor: true }, 'keep', 'mutant run live'],
     ['dirty is never removed', { ...base, dirty: true, ancestor: true }, 'keep', 'uncommitted work'],
     ['live lane keeps it', { ...base, driven: true, ancestor: true }, 'keep', 'lane process inside'],
+    // #12788 — the incident's shape: clean, landed (detached at origin/main —
+    // the after-merge rest state the purge reads as its cleanest proof), and
+    // the recorded directory of a LIVE session (moved in: its process cwd is
+    // elsewhere, so the driven witness cannot see it).
+    ['live session home keeps the landed tree (#12788)', { ...base, ancestor: true, sessionHomed: true }, 'keep', 'live session home'],
+    ['session home outranks the PR-merged proof (#12788)', { ...base, branch: 'forge/y', pushed: true, prState: 'MERGED', sessionHomed: true }, 'keep', 'live session home'],
     ['open PR keeps it', { ...base, branch: 'forge/x', pushed: true, prState: 'OPEN' }, 'keep', 'PR open'],
     ['detached at main lands', { ...base, ancestor: true }, 'purge', 'HEAD on origin/main'],
     ['squash-merged branch lands (PR MERGED, rewritten)', { ...base, branch: 'forge/y', pushed: true, prState: 'MERGED' }, 'purge', 'PR merged'],
@@ -68,6 +87,56 @@ const U = [
 for (const [name, facts, action, why] of U) {
     const v = purgeVerdict(facts)
     ok(v.action === action && v.why.includes(why), `unit: ${name}`, `got ${v.action} "${v.why}"`)
+}
+
+// ---- A2. #12788 offline: the session-home verdict + collector + geometry -----
+// sessionHomeVerdict mirrors sessionlive's decision shape (#12105) — the
+// warden extracts worktreepurge.mjs alone, so the verdict is inlined there
+// and pinned here instead of importing the lib.
+{
+    const MIN = 60000
+    const now = Date.now()
+    const SV = [
+        ['mid-turn is a home', { archived: false, busy: true, pendingJobs: 0, activityAgeMin: 90, ageMin: 30 }, true],
+        ['a pending job is a home (#12105 shape)', { archived: false, busy: false, pendingJobs: 1, activityAgeMin: 90, ageMin: 30 }, true],
+        ['recent activity is a home', { archived: false, busy: false, pendingJobs: 0, activityAgeMin: 5, ageMin: 30 }, true],
+        ['activity past patience is not', { archived: false, busy: false, pendingJobs: 0, activityAgeMin: 21, ageMin: 30 }, false],
+        ['archived is never a home, even mid-turn', { archived: true, busy: true, pendingJobs: 1, activityAgeMin: 0, ageMin: 30 }, false],
+        ['stale is never a home, even busy', { archived: false, busy: true, pendingJobs: 1, activityAgeMin: 0, ageMin: 331 }, false],
+        ['the stale boundary is inclusive (5.5 h = DRIVEN_CAP_SEC)', { archived: false, busy: true, pendingJobs: 0, activityAgeMin: 0, ageMin: 330 }, true],
+        ['idle past patience, no jobs, is not', { archived: false, busy: false, pendingJobs: 0, activityAgeMin: 90, ageMin: 30 }, false],
+        ['unreadable activity is not (fail-open)', { archived: false, busy: false, pendingJobs: 0, activityAgeMin: null, ageMin: 30 }, false],
+        ['no signal is not', null, false],
+    ]
+    for (const [name, sig, want] of SV) {
+        ok(sessionHomeVerdict(sig) === want, `verdict: ${name}`, `got ${sessionHomeVerdict(sig)}`)
+    }
+    // The collector against injected rows (the SQL shape: busy is 1/0 from
+    // `(time_idle IS NULL)`, pending from the job subquery).
+    const row = (over = {}) => ({
+        id: 'ses_test', directory: '/tmp/wt/homed', time_created: now - 30 * MIN,
+        time_updated: now - 1 * MIN, time_archived: null, busy: 1, pending: 0, ...over,
+    })
+    const homesOf = (rows) => sessionHomes({ query: () => rows })
+    ok(homesOf([row()]).length === 1, 'collector: a mid-turn home is returned')
+    ok(homesOf([row({ busy: 0, pending: 1, time_updated: now - 5 * MIN })]).length === 1,
+        'collector: a pending-job home is returned')
+    ok(homesOf([row({ time_archived: now })]).length === 0, 'collector: an archived home is not')
+    ok(homesOf([row({ time_created: now - 600 * MIN, time_updated: now - 595 * MIN })]).length === 0,
+        'collector: a stale busy home (past the 5.5 h bound) is not — the verdict, not the SQL filter')
+    ok(homesOf([row({ busy: 0, time_updated: now - 90 * MIN })]).length === 0,
+        'collector: an idle-past-patience home is not')
+    ok(sessionHomes({ query: () => { throw new Error('no sqlite3') } }).length === 0,
+        'collector: a broken store answers no homes (fail-open)')
+    ok(sessionHomes({ query: () => 'not-an-array' }).length === 0, 'collector: malformed rows answer no homes')
+    // Geometry: exact, containment, subdirectory, realpath spelling, no match.
+    const h = [{ id: 'a', directory: '/wt/tree', real: '/real/tree' }, { id: 'b', directory: '/wt/other', real: null }]
+    ok(isHomed(h, '/wt/tree') === true, 'geometry: exact home matches')
+    ok(isHomed(h, '/wt') === true, 'geometry: a home inside the worktree keeps it (containment, the driven shape)')
+    ok(isHomed([{ id: 'd', directory: '/elsewhere' }], '/wt/tree') === false, 'geometry: a home outside the tree does not match')
+    ok(isHomed([{ id: 'c', directory: '/wt/tree/src/games' }], '/wt/tree') === true, 'geometry: a subdirectory home matches the tree')
+    ok(isHomed(h, '/link/tree', '/real/tree') === true, 'geometry: the realpath spelling matches the symlinked worktree path')
+    ok(isHomed(h, '/wt/nowhere') === false, 'geometry: an unhomeed tree does not match')
 }
 
 // ---- B + C. sandbox ----------------------------------------------------------
@@ -184,6 +253,67 @@ try {
             { encoding: 'utf8', timeout: 60000 })
         ok(out3.includes('PURGE') && out3.includes(join(root, 'fresh')), 'mutant: pre-fix rule eats the fresh worktree (#2293 reproduced)', out3)
         ok(!existsSync(join(root, 'fresh')), 'mutant: fresh worktree really gone under the mutant')
+
+        // ---- F. #12788 sandbox: the session-home witness -------------------
+        // The incident's shape, replayed hermetically: a worktree detached at
+        // origin/main (the after-merge rest state the purge reads as its
+        // cleanest landed proof) that is the recorded directory of a LIVE
+        // session (mid-turn — session.move does not change the process cwd,
+        // so liveCwds cannot see it). The fake store carries two rows: the
+        // live home, and a STALE busy session (created 10 h ago — past the
+        // 5.5 h bound; busy so the SQL's OR branch returns it and the
+        // VERDICT is what declines it). The live tree must KEEP; the stale
+        // tree must still PURGE — the witness expires, the #2279 sweep keeps
+        // working. Needs the sqlite3 CLI (skip-green without it, the
+        // watchrespawncheck precedent).
+        let haveSqlite = false
+        try { execFileSync('sqlite3', ['--version'], { stdio: 'ignore', timeout: 5000 }); haveSqlite = true } catch { /* skip */ }
+        if (!haveSqlite) {
+            console.log('SKIP sandbox: #12788 session-home layers (F/G) need the sqlite3 CLI')
+        } else {
+            const dbPath = join(root, 'fake-opencode.db')
+            const nowMs = Date.now()
+            const m = (min) => Math.trunc(nowMs - min * 60000)
+            const sql = [
+                'CREATE TABLE session_v2 (id TEXT, directory TEXT, time_created INT, time_updated INT, time_archived INT, time_idle INT)',
+                'CREATE TABLE job (session_id TEXT, status TEXT)',
+                `INSERT INTO session_v2 VALUES ('ses_live', '${join(root, 'homed')}', ${m(30)}, ${m(1)}, NULL, NULL)`,
+                `INSERT INTO session_v2 VALUES ('ses_stale', '${join(root, 'stalehome')}', ${m(600)}, ${m(595)}, NULL, NULL)`,
+            ].map((s) => s + ';').join('\n') // the sqlite3 CLI parses each `;`-terminated statement
+            execFileSync('sqlite3', [dbPath], { input: sql, stdio: ['pipe', 'ignore', 'ignore'], timeout: 15000 })
+            sh(main, ['worktree', 'add', '--detach', '-q', join(root, 'homed'), 'origin/main'])
+            sh(main, ['worktree', 'add', '--detach', '-q', join(root, 'stalehome'), 'origin/main'])
+            // git prints worktree paths RESOLVED (/private/var/… under a
+            // symlinked $TMPDIR) — assert on the real spelling, the shape the
+            // tool's own output carries.
+            const homedPath = realpathSync(join(root, 'homed'))
+            const stalePath = realpathSync(join(root, 'stalehome'))
+            const outF = execFileSync('node', [RUNNER, '--repo', main, '--nogh', '--nofetch', '--db', dbPath, '--run'],
+                { encoding: 'utf8', timeout: 60000 })
+            ok(outF.includes(`KEEP ${homedPath} live session home`),
+                'sandbox: a live session\'s home keeps the landed tree (#12788)', outF)
+            ok(outF.includes(`PURGE ${stalePath}`),
+                'sandbox: a stale session does not keep its tree — the witness expires', outF)
+            ok(existsSync(join(root, 'homed')), 'sandbox: homed dir still on disk')
+            ok(!existsSync(join(root, 'stalehome')), 'sandbox: stale-home dir gone from disk')
+
+            // ---- G. #12788 regression mutant: the keep rule regexed out -----
+            // With the session-home keep rule removed (the pre-fix tool), the
+            // live session's home purges: the incident reproduced. Here git
+            // does NOT refuse (the tree is genuinely clean), so this mutant
+            // proves the rule load-bearing by loss.
+            const mut3 = src.replace(
+                /if \(wt\.sessionHomed\) return \{ action: 'keep', why: 'live session home \(#12788\)' \}\n/, '')
+            ok(mut3 !== src, 'mutant: #12788 session-home keep rule was findable')
+            const mut3Runner = join(root, 'mut3', 'worktreepurge.mjs') // endsWith guard must fire
+            mkdirSync(join(root, 'mut3'), { recursive: true })
+            writeFileSync(mut3Runner, mut3)
+            const out4 = execFileSync('node', [mut3Runner, '--repo', main, '--nogh', '--nofetch', '--db', dbPath, '--run'],
+                { encoding: 'utf8', timeout: 60000 })
+            ok(out4.includes(`PURGE ${homedPath}`),
+                'mutant: pre-fix rule eats the live session\'s home (#12788 reproduced)', out4)
+            ok(!existsSync(join(root, 'homed')), 'mutant: homed worktree really gone under the mutant')
+        }
     } finally {
         rmSync(root, { recursive: true, force: true })
     }
