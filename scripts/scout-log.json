@@ -354,9 +354,9 @@
     ]
   },
   "SimCityMin": {
-    "last": "2026-12-20T23:20:00Z",
-    "found": 3,
-    "note": "scout (SCOUT SIMCITY-MIN round, #9472, slot e): played as a player - desktop leg on real keys (hand-built city on the keyboard path: road corridor, plant on the wire, RES/IND/FIRE/floodplain RES, then years 8-18 live: smolder watch, scripted fire doused by the station, quake foreshock + collapses, tax steering, watch-decline on a self-built city, pause overlay, flood drown + drain), the planner win leg replayed in-browser (charter y16 pop 432), and phone legs 390x844 + 844x390 on trusted touch (tap-to-start, tap-to-place, pad). Zero page errors. Gaps: (1) the attract named no map and the pointer door opened only RIVERBEND - SMOKESTACK/EMBERFALL keyboard-only, unreachable on touch (shipped this PR: map chips fire the same Digit keydown); (2) tool prices invisible - TOOLTIPS dead code, legend names without costs; (3) win card never reads back simcitymin.best though it is written. Screenshots + report in the lane scratch."
+    "last": "2026-12-31T10:50:00Z",
+    "found": 2,
+    "note": "scout (SCOUT SIMCITY-MIN round 2, #12812, slot a): played as a player - desktop leg on real keys (attract dwell, RIVERBEND full planner replay win y16 pop 432 funds 521 - receipts match to the cent, pause/tax/disaster beats on a stub city, EMBERFALL start), phone legs 390x844 + 844x390 on trusted touch (chip door, tap-to-place both orientations, TOOL/FIRE pad buttons present - the first leg's 'no tool switch' was a bad selector, not a gap). Zero page errors. Gaps: (1) smog invisible - IND poisons RES growth and lot income within 3 tiles and nothing on screen said so (shipped this PR: smog haze, derived smogSet, cellAt().smog); (2) taps carry no tool - queued placements build with the tool at drain time, wrong build on fast tap+switch (open: inbox shape is snapshot-contract territory). The first run's BANKRUPT was a harness race (no settle before cellAt), not a game defect - the settle replay proves the real-key path wins."
   },
   "Pinball": {
     "last": "2026-12-30T00:39:19.959Z",
