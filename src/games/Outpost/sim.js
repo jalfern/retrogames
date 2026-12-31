@@ -8,10 +8,11 @@
 // the game (gs.nextId), never to the module.
 //
 // The job queue is the contract: every job is pending -> claimed -> resolved
-// exactly once; a death RETURNS its claim; nothing is double-claimed, and
-// the ledger (depot + carried + eaten + rotten == start + harvested)
-// balances to every unit every tick. Ore mirrors it (mined == depot +
-// carried-alive + spent-on-anvils, #12786).
+// exactly once; a death RETURNS its claim; a CANCEL (#12770 bullet 3) takes
+// it back — pending or claimed, and a cancel frees the claimant — exactly
+// once; nothing is double-claimed, and the ledger (depot + carried + eaten +
+// rotten == start + harvested) balances to every unit every tick. Ore
+// mirrors it (mined == depot + carried-alive + spent-on-anvils, #12786).
 
 import { W, H, ROCK, FLOOR, STAIRS, gen, mulberry32 } from './cave.js'
 
@@ -126,7 +127,39 @@ function desigValid(gs, tool, x, y) {
     return null
 }
 
+function cancelJob(gs, job) {
+    // #12770 bullet 3: the foreman takes the designation back. A claimed
+    // job frees its dwarf — the work stops where it stands (the claim was
+    // never the dwarf's private property, returnJob's law) — and the job
+    // leaves the queue exactly once, like every other exit (resolve /
+    // unreach / the death's returned claim).
+    if (job.claim !== null) {
+        const d = gs.dwarves.find((q) => q.id === job.claim)
+        if (d) { d.jobId = null; d.act = 'idle'; d.workKind = null; d.path = null; d.dwell = 0; d.moveIn = 0 }
+    }
+    gs.jobs = gs.jobs.filter((j) => j.id !== job.id)
+    gs.events.push({ type: 'undesignate', kind: job.kind, x: job.x, y: job.y })
+    return true
+}
+
 function designate(gs, tool, x, y) {
+    // #12770 bullet 3 — build AND un-build: re-tapping a tile its own tool
+    // already marked takes the designation back, pending or claimed, and
+    // RALLY re-taps the beacon stairs to call the order off. The 1994
+    // original's foreman could remove a designation; here the first tap used
+    // to be the last word. World-posted pick jobs are the colony's foraging,
+    // not the foreman's orders — the pick tool is not in the player's
+    // vocabulary, and they stay.
+    if (tool === 'rally') {
+        if (gs.rally && inB(x, y) && gs.cave.t[idx(x, y)] === STAIRS) {
+            gs.rally = false
+            gs.events.push({ type: 'unrally', x, y })
+            return true
+        }
+    } else if (tool === 'dig' || tool === 'farm' || tool === 'forge') {
+        const j = jobAt(gs, tool, x, y)
+        if (j) return cancelJob(gs, j)
+    }
     const bad = desigValid(gs, tool, x, y)
     if (bad) { gs.events.push({ type: 'deny', why: bad, x, y }); return false }
     if (tool === 'rally') { gs.rally = true; gs.events.push({ type: 'rally', x, y }); return true }
