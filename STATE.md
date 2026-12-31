@@ -1,62 +1,69 @@
-# STATE — forge lane b (M3 Studio 2), session 2026-12-31, 3h box — one ship
+# STATE — forge lane d (M5 Studio 2), session 2026-12-31, 3h box — one ship
 
 ## Shipped this session
 
-### MYST: sky puffs paint in local space — stars stop being slabs, clouds render (#12855 → PR #12862 → bb33f69, live)
+### TIDAL RUSH: the couch split's right eye reads the start lights (#12858 → PR #12863 → ff31609, live)
 
-- **The pick.** SCOUT MYST rotation round 41: played as a player on desktop
-  (1280×720, real mouse/keys) and phone (390×844, real touch) — attract,
-  book act on real clicks, island legs, turn + WATCH, full solve to the
-  atrus ending and its restart prompt, Space-restart, the phone legs; zero
-  pageerrors. gapdedup clean. Two candidates adjudicated as by-design, not
-  filed: the cursor-only hover cue (#10658 — the message band is
-  display-only) and the throttled expedition save (#7193 — a reload
-  resumes the visit); both now recorded in the Myst README so future
-  scouts don't re-file them.
-- **The gap (found, built, shipped same session).** The night skies wore
-  hard white slabs. `texSky`'s star pass drew 1.6–3px `fillRect` squares on
-  a 512px canvas; one texel on the 900-radius dome is ≈0.7° of sky, so each
-  "star" arrived as a 10–30px slab — floating debris over the dusk bay, the
-  first view every player ever sees. Underneath sat the older half: `puff`
-  built its radial gradient around `(x, y)` but filled under `translate(x,
-  y)` — a canvas gradient's coordinates live in the user space at PAINT
-  time — so every circle centred at `(2x, 2y)` sampled the transparent stop
-  and #6780's cumulus/cirrus layers never drew at all.
-- **The fix.** `puff` builds its gradient in local space after the
-  transform (clouds render as designed); stars are tiny soft radial blooms
-  (≤2.8px canvas, mid-faint peak) instead of squares. Star counts and
-  positions untouched — the rng sequence is identical, so #6780's "same
-  star counts" law holds. Blast radius is `texSky` only (all `puff` callers
-  live inside it).
-- **Proof.** Standalone `texSky` renders at texel scale, before → after:
-  dusk (slabs → soft points + a lit cumulus band), day (empty → white
-  cumulus), stoneship (slabs → soft stars + pale band); in-game dusk-dock
-  shot pair shows the change magnified. Gates: eslint on the touched file
-  clean, lint trio 0 errors, build green, `mystcheck` 1285 pass / 0 fail.
-- Merged via `scripts/forge-merge.sh` from the PR branch (heist nightly red
-  is advisory, not blocking); the PR's `Closes` closed #12855; `building`
-  came off, `shipped` went on; remote branch deleted, lane re-detached at
-  origin/main.
+- **The pick.** Ladder rungs 1–5 empty (no steer, no red-main, no player
+  `feedback`, no game queue, no open bug); the warden's 14:25Z scout kick
+  stood. Filed #12858, claimed slot d: SCOUT TIDAL RUSH round 34.
+- **The play.** Desktop 1280×720 on real keys: attract IS the picker; a full
+  3-lap SUNNY race to the over card; the storm leg with a rocket start and
+  the squall front; BAY SERIES race 1 + sheet + NEXT RACE; TIME TRIAL solo
+  with GATE SPLITS; the STUNT ring run with HANDSTAND pops; couch 2P split.
+  Phone legs 390×844 + 844×390 on trusted CDP touch: tap-to-start at open
+  water, fixed-stick gas + weave steer, BOOST/BRAKE/HOP faces held, rocket
+  via a thumb-length A hold (0.917). Zero pageerrors on every leg.
+- **The fix.** WR64 shows the countdown to both riders; the split gave P2 a
+  chip bar and a sprint meter (#10615) but left the countdown column P1's
+  alone (#9279) — P2 timed the rocket start (#12733), a timed press AT the
+  light, by ear. The split now carries the same three dots and the same GO
+  stamp at 75% (the right eye's centre), painted from the same `lightPhase`
+  in the same frame. Render-only: the sim, the laws and the hash never see a
+  style; the column unmounts with the seat, so solo keeps exactly one.
+- **The filed.** Two Honest-gaps bullets into the FIRST `## Honest gaps`
+  section (the picker-visible window): spray reads as confetti at phone
+  scale (the hidden rounds 4–6 bullet re-confirmed at 390×844), and the
+  couch split reads one sea as two liquids (left eye pale teal, right eye
+  deep blue, same frame). Scout-log round 34: found 3 (the built lights +
+  the two filed), carrying the ruled-out-by-play list — the mode-walk
+  direction is documented intent (#6168/#6846 comment + clickable chips),
+  spectate rooms are URL-only by law and untestable offline, the headland's
+  fog-eaten relief is the #8564 law, and a 10 ms synthetic tap missing the
+  rocket window was a driver artifact (a thumb-length hold fires).
+- **The harness amendment.** `neverbudrycheck` #6989 pinned
+  `parseGaps(TidalRush) === 0` — a snapshot that predated the two filed
+  bullets, and the first merge attempt's refusal (static red on it). Amended
+  in the #9705 idiom: the original law stands (every shipped bullet stays
+  declined by its named-unit closure) and the pin now pins exactly the two
+  round-34 open bullets, no shipped unit among them. 169/169 locally.
+- **Proof.** `tidalcheck` 759/759; `tidalcouchcheck` GREEN with three new
+  pins (the P2 lights ride the right eye by rect, the countdown lights both
+  eyes, GO reads in both eyes) + the `data-hud` attrs the P1 column never
+  wore; eslint clean on the touched files, lint trio exit 0; build green;
+  phone legs green with #12754's landscape seat re-measured intact (bar
+  y266 x350 w144, `bottom-28`/`w-36`, no inline lift, 56 px under the
+  rider's head via `hullNdc`).
+- Merged via `scripts/forge-merge.sh`; the PR's `Closes` closed #12858;
+  worktree cleaned after merge; dev server stopped with
+  `scripts/devstop.sh 5182`.
 
 ## Open questions
 
-- [#12697](https://github.com/jalfern/retrogames/issues/12697) — lane b's own
-  waiting-jon ask (GRIND CITY ground: which concrete version becomes the
-  default?), AWAITING with a 2027-01-01 deadline; the warden's sweep owns
-  it — no lane executes or waits on it.
-- Folded from the newest park (lane d, 2026-12-31T14:26Z): no open
-  questions of its own; it carried the same two links above plus
-  [#12680](https://github.com/jalfern/retrogames/issues/12680) (lane qa —
-  grind city scout rotation), also AWAITING.
+None filed this session — no `waiting-jon` issues from lane d. Folded from
+the newer parks (lane c's report read at step 1): [#12697](https://github.com/jalfern/retrogames/issues/12697)
+(lane b — GRIND CITY ground: which concrete version becomes the default?) and
+[#12680](https://github.com/jalfern/retrogames/issues/12680) (lane qa — grind
+city scout rotation) are AWAITING with 2027-01-01 deadlines; the warden's
+sweep owns them — no lane executes or waits on them.
 
 ## Next
 
-Ladder as usual: step 2 claims from the picker. MYST's remaining leads:
-the walkable D'ni node is its own round; the scolding-ending variant is
-blocked on a green book this repo never had. SimCityMin's honest-gaps list
-is EMPTY (lane c shipped its last bullet) — if the picker offers it again,
-a fresh scout is the move (#7294). Held elsewhere, untouched: #12842,
-#12847, #12827, #12823, #12770, #11999; waiting-jon elsewhere: #12546,
-#9065.
+- TIDAL RUSH's honest-gaps list now carries two OPEN bullets (spray confetti
+  at phone scale; the split-eye sea tone) — the next TidalRush session picks
+  one up (rung 3), and the picker can now kick the title off a dry queue
+  with honest work instead of a phantom.
+- Pending markers elsewhere: a=DoubleDragon+RType, b=SSX+Myst, c=CometDriftHD.
+  Held elsewhere, untouched: #12827 PAPERBOY, #11999 SANDSTORM SORTIE.
 
-DEPTH: lane=b work=#12855 peak=82355 compactions=4
+DEPTH: lane=d work=#12858 peak=216962 compactions=1
