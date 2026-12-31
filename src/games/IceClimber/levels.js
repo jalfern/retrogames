@@ -42,6 +42,18 @@
 // The hammer (#9556): every mountain stocks one at the trailhead post, col 1
 // row 31 — one cell above the floor, west of the beast band's whole reach
 // (min fence 3.7 - 0.75 = 2.95), so grabbing it is a detour, never a gamble.
+//
+// Falling icicles (#12901, the deep-gap bundle's first item): the original
+// shakes icicles loose from the ceiling over the climb — the corridor under
+// the massif IS that ceiling (row 29's underside). FIRST FROST stays the
+// no-hazard teach mountain; CONDOR PASS and THE STACK each hang two spikes,
+// cols 6 and 9 — flanking the taught bore column 8, so the proven route
+// walks clean and an off-column punch is the gamble. The geometry is the
+// planner's own arithmetic: the trigger column is 1.2 wide (icicleTrig 0.6),
+// a walking body crosses it in ~19 ticks and the shake runs 40 — the route
+// to 8.5 is 2.5 cells past the release point of col 6, and col 9's zone
+// (8.9-10.1) is never entered on the floor at all (the shelf walks happen
+// 24 cells above the ceiling line, where the trigger law cannot reach).
 
 import { W, H, EMPTY, ICE, ROCK, PLAT } from './sim.js'
 
@@ -98,6 +110,7 @@ export const LEVELS = [
         spawn: { x: 2.5, y: 32 }, carrot: [10, 5], hammer: [1, 31], veg: 'CORN',
         birds: [{ x: 12.6, y: 4.5, min: 8.9, max: 13.2, spd: 0.04, dir: -1 }],
         beasts: [{ x: 4.8, min: 3.7, max: 4.8, spd: 0.025, dir: -1, kind: 'bear' }],
+        icicles: [{ col: 6 }, { col: 9 }],   // #12901: cols 6+9 flank the taught bore column 8
         proves: ['dig', 'dodge'],
         build: () => mountain({ spur: true }),
     },
@@ -111,6 +124,7 @@ export const LEVELS = [
         name: 'THE STACK',
         spawn: { x: 2.5, y: 32 }, carrot: [10, 1], hammer: [1, 31], veg: 'EGGPLANT',
         beasts: [{ x: 4.8, min: 3.7, max: 4.8, spd: 0.025, dir: -1, kind: 'bear' }],
+        icicles: [{ col: 6 }, { col: 9 }],   // #12901: the stack lives on the shelf, 24 cells above the trigger law
         proves: ['dig', 'shoulder'],
         build: () => mountain({ high: true, stack: true }),
     },
