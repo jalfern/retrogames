@@ -297,6 +297,21 @@ const IceGame = () => {
                 else if (e.type === 'crouch') { audioController.playTone(196, 0.06, 'triangle', 0.045); burst((e.x + 0.5) * CELL, (e.y + 0.85) * CELL, 3, '#c8d8ee') }
                 else if (e.type === 'drop') { audioController.playSweep(420, 150, 0.14, 'square', 0.05); burst((e.x + 0.5) * CELL, (e.y + 0.5) * CELL, 3, '#c8d8ee') }
                 else if (e.type === 'dive') audioController.playSweep(620, 220, 0.16, 'sawtooth', 0.045)
+                // #12842 the summit blizzard announces itself before it lands:
+                // a rising howl under a wind shove, the screen text, and the
+                // gust itself crossing the frame the way the streaks lean —
+                // the red chip alone was too quiet for the mountain's most
+                // dangerous minute.
+                else if (e.type === 'blizzard') {
+                    audioController.playSweep(150, 620, 0.8, 'sawtooth', 0.08)
+                    audioController.playNoise(1.1, 0.10)
+                    audioController.playTone(82, 0.6, 'triangle', 0.07, 0.15)
+                    shake = 8
+                    say('SUMMIT BLIZZARD INBOUND!')
+                    for (let i = 0; i < 24; i++) {
+                        parts.push({ x: -10 - Math.random() * 30, y: Math.random() * H, vx: 5 + Math.random() * 7, vy: (Math.random() - 0.5) * 1.2, t: 0, col: '#eaf6ff' })
+                    }
+                }
             }
         }
 
@@ -1169,33 +1184,49 @@ const IceGame = () => {
             audioController.playSweep(330, 660, 0.2, 'square', 0.07)
         }
 
+        // #1637 WATCH seat: Y re-plans the route from where the climbers
+        // actually stand — honest decline ("no guide yet") if the solver
+        // can't finish from here. Any driving key takes the dwarves back.
+        // #12842: extracted so the attract screen can seat too — the hint
+        // "Y — WATCH THE PROVEN ROUTE" now means the same key everywhere.
+        const seatWatch = () => {
+            if (planningRef.current) return
+            // #1650: plan() off the keypress frame — the clone+solve costs tens
+            // of ms and the pill answers with a "planning…" frame instead of a dropped one.
+            planningRef.current = true; setPlanning(true)
+            requestAnimationFrame(() => {
+                planningRef.current = false; setPlanning(false)
+                if (screenRef.current !== 'play' || pausedRef.current) return
+                try {
+                    const r = plan(cloneGame(gs))
+                    if (r.ok && r.script.length) { watchRunRef.current = r; watchAtRef.current = 0; watchingRef.current = true; setWatching(true); playWatchStart() } // #1654 the blip is honest — it fires when the route is proven
+                    else say(NO_GUIDE)
+                } catch { say(NO_GUIDE) }
+            })
+        }
+
         const onDown = (e) => {
             const code = e.shiftKey && e.code === 'Slash' ? 'Question' : e.code
             if (code === 'Question') { pausedRef.current = !pausedRef.current; setPaused(pausedRef.current); return }
             if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault()
             const sc = screenRef.current
-            if (sc === 'attract') { startPlay(); return }
+            if (sc === 'attract') {
+                // #12842: the attract hint promises "Y — WATCH THE PROVEN
+                // ROUTE", and the any-key start used to swallow Y before the
+                // watch check ever ran — a dead key on desktop. Y now starts
+                // a fresh climb AND seats the watcher (plan from tick 0 —
+                // the same seat the ▶ WATCH pill fires 180 ms after Space).
+                startPlay()
+                if (isWatchKey(e)) seatWatch()
+                return
+            }
             if (sc === 'over') { if (performance.now() - overAtRef.current > 900) setMode('attract'); return }
             if (pausedRef.current || e.repeat) return
-            // #1637 WATCH: Y re-plans the route from where the climbers actually
-            // stand — honest decline ("no guide yet") if the solver can't finish
-            // from here. Any driving key takes the dwarves back.
+            // #1637 WATCH: Y toggles the watcher — see seatWatch() above for
+            // the seat itself (same path the attract screen uses, #12842).
             if (isWatchKey(e)) {
                 if (watchingRef.current) { watchingRef.current = false; setWatching(false); playWatchStop() } // #1654
-                else if (!planningRef.current) {
-                    // #1650: plan() off the keypress frame — the clone+solve costs tens
-                    // of ms and the pill answers with a "planning…" frame instead of a dropped one.
-                    planningRef.current = true; setPlanning(true)
-                    requestAnimationFrame(() => {
-                        planningRef.current = false; setPlanning(false)
-                        if (screenRef.current !== 'play' || pausedRef.current) return
-                        try {
-                            const r = plan(cloneGame(gs))
-                            if (r.ok && r.script.length) { watchRunRef.current = r; watchAtRef.current = 0; watchingRef.current = true; setWatching(true); playWatchStart() } // #1654 the blip is honest — it fires when the route is proven
-                            else say(NO_GUIDE)
-                        } catch { say(NO_GUIDE) }
-                    })
-                }
+                else seatWatch()
                 return
             }
             if (watchingRef.current && isTakeoverKey(e)) { watchingRef.current = false; setWatching(false); playWatchStop() }

@@ -209,11 +209,14 @@ portrait, 844×390 landscape). Player-visible gaps against the NES original
 - **SHIPPED (#9940)** The stage clock. The original's per-stage timer forces
   the climb; here every mountain runs a 75 s clock (`CFG.stageTime`) and
   hitting zero ends the run — `cause:'time'`, "the blizzard closed the pass".
-  In the last 15 s the summit blizzard starts howling (wind streaks + a
-  pulsing red clock — draw-only, the countdown is the law). Idle is not a
-  strategy on any mountain; the proven solver route finishes each stage with
-  ~2.6× the clock to spare. `icecheck` pins the idle death, the cause and the
-  `time=false` mutation.
+  In the last 15 s the summit blizzard starts howling: the SIM declares the
+  crossing (`{type:'blizzard'}` the moment the clock hits `CFG.blizzardAt`)
+  and the shell answers with a rising howl, the "SUMMIT BLIZZARD INBOUND!"
+  screen text, a shake and a gust crossing the frame — on top of the wind
+  streaks and pulsing red clock. Idle is not a strategy on any mountain; the
+  proven solver route finishes each stage with ~2.6× the clock to spare.
+  `icecheck` pins the idle death, the cause, the once-per-mountain announce
+  and the `time=false` mutation.
 
 Feel notes (what already reads well): the UP-only bore answers while it
 works (chip every 3 ticks); down → partner-touch revive is legible at a
@@ -369,13 +372,22 @@ plus phone portrait 390×844 and landscape 844×390 with trusted CDP touch
   320×568 portrait (canvas bottom == P2 cluster top, one-line HUD) with
   844×390 landscape and desktop unchanged; `icecheck`, `iceplay`,
   `padfitcheck`, eslint and build green.
-- **OPEN.** The blizzard's last quarter announces itself with a red chip and
-  faint snow streaks only — the most dangerous minute of a mountain is the
-  quietest-looking (shot 26).
-- **OPEN.** The attract hint "Y — WATCH THE PROVEN ROUTE" is a dead key on
-  desktop: any key on attract starts play BEFORE the watch check, so only
-  the touch ▶ WATCH button (Space→Y) ever watches. The hint promises a
-  control that does nothing.
+- **SHIPPED (#12842)** The blizzard's last quarter announces itself: the sim
+  pushes `{type:'blizzard'}` the moment the clock crosses `CFG.blizzardAt`
+  (exactly once per mountain — `nextMountain` resets the clock), and the
+  shell answers with a rising sawtooth howl + wind noise + low tone,
+  `shake = 8`, the "SUMMIT BLIZZARD INBOUND!" screen text and 24 gust
+  particles crossing the frame the way the streaks lean. Before this it was
+  a red chip and faint streaks only (shot 26). `icecheck` pins the
+  once-per-stage announce; the shot proves the text lands.
+- **SHIPPED (#12842)** The attract hint "Y — WATCH THE PROVEN ROUTE" is no
+  longer a dead key: the any-key attract start used to swallow Y before the
+  watch check ran, so only the touch ▶ WATCH pill (Space→Y) ever watched.
+  The seat logic moved into `seatWatch()` and the attract branch is now
+  `startPlay(); if (isWatchKey(e)) seatWatch()` — Y starts a fresh climb AND
+  seats the watcher, the same seat the pill fires 180 ms after Space.
+  `watchcheck` proves Y-on-attract seats (and the bore / takeover / re-seat
+  / release checks still pass). Tap-to-start is untouched (phone safe).
 - **OPEN (deep, unscheduled).** The original's falling icicles, swooping
   Nitpickers, screen-pushing bear, floor variety and the bonus stage all
   remain unbuilt; the three-mountain bar keeps them at rung 7+, not this

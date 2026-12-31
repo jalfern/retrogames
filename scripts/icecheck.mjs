@@ -560,12 +560,18 @@ section('THE THIEF & THE CLOCK (#9940: the carrot is cargo, the clock is the law
     clocked.beasts = []
     clocked.birds = []
     let cause = null
+    let blizzards = 0
     for (let t = 0; t < sim.CFG.stageTime + 60 && !clocked.end; t++) {
         sim.step(clocked, {})
         const e = clocked.events.find(ev => ev.type === 'over')
         if (e) cause = e.cause
+        blizzards += clocked.events.filter(ev => ev.type === 'blizzard').length
     }
     ok(clocked.end === 'dead' && cause === 'time', `the stage clock ended the idle run (end=${clocked.end}, cause=${cause})`)
+    // #12842: the announce is the SIM's — the shell answers the crossing with
+    // sound, text and a shove. Exactly once per mountain: the clock counts
+    // down through blizzardAt a single time (nextMountain resets it).
+    ok(blizzards === 1, `the blizzard crossing announced exactly once (saw ${blizzards})`)
 }
 
 section('DETERMINISM (the attract demo IS a replay of this solve)')

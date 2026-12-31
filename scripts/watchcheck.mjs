@@ -1167,11 +1167,14 @@ const PILOTS = [
             const H = '__iceTest'
             const watching = () => page.evaluate((h) => window[h].watching(), H)
             const probe = () => page.evaluate((h) => window[h].probe(), H)
-            await key(page, 'Space')
-            await page.waitForTimeout(600)
+            // #12842: the attract hint promises "Y — WATCH THE PROVEN ROUTE",
+            // so on attract Y must start a fresh climb AND seat the watcher.
+            // (The any-key attract start used to swallow Y before the watch
+            // check ever ran — a dead key on desktop, where only the ▶ WATCH
+            // pill ever watched.)
             await key(page, 'KeyY')
-            await seatPoll(page, H)                       // #1722: the plan is computed from the live state — slow CI seats late, watch.js confirms
-            rep.check('ice-climber: Y starts the solver (plans from the live state)', await watching())
+            await seatPoll(page, H)                       // #1722: the seat is async — slow CI seats late, watch.js confirms
+            rep.check('ice-climber: Y on attract starts a fresh climb and seats the watcher', await watching())
             const a = await probe()
             await page.waitForTimeout(6000)
             const b = await probe()
