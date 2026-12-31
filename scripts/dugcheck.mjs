@@ -7,7 +7,8 @@
 //              -> fall -> crush pays 300*(layer+1)*n, veggies only
 //              after TWO rocks, Fygar fire penetrates dirt down the row (a
 //              held rock is the only cover), kills on-row and misses after a
-//              row dodge, the last survivor re-inflates and flees upward
+//              row dodge, the last survivor re-inflates and flees upward, and
+//              its escape docks the kill's potential points (#12615, floored 0)
 //   ledger   : final score == sum of every scored event, pilot run included
 //   pilot    : every spawn rotation (seeds 0-8) clears all three rounds with
 //              zero deaths — the dodge is a forward rollout of the real sim,
@@ -33,7 +34,7 @@ const ok = (cond, name, detail = '') => {
     else { fails++; console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`) }
 }
 
-const { ROUNDS, roundAt, COLS, DIRT_TOP, DIRT_BOT, AIR_TOP, layerOf, FIELD_Y0, VEG_TABLE, VEG_WINDOW } = await import('../src/games/DigDug/levels.js')
+const { ROUNDS, roundAt, COLS, DIRT_TOP, DIRT_BOT, AIR_TOP, layerOf, FIELD_Y0, VEG_TABLE, VEG_WINDOW, PUMP_POINTS } = await import('../src/games/DigDug/levels.js')
 
 async function fresh() {
     const sim = await import(`../src/games/DigDug/sim.js?c=${Date.now()}`)
@@ -382,6 +383,45 @@ function rig(p, o, row, pcol, ocol) {
         gs.events.length = 0
     }
     ok(fled && e.y < y0, 'the last survivor flees toward the top', `y ${y0.toFixed(0)} -> ${e.y.toFixed(0)}`)
+}
+{
+    // #12615 — the escape docks the points the kill would have paid: the air
+    // row pays half of layer 0, floored at the current score (never negative).
+    const gs = makeGame(0)
+    gs.enemies = [gs.enemies[0]]
+    gs.queue = []
+    const e = gs.enemies[0]
+    e.x = cx(9); e.y = cy(5); e.ghost = false
+    gs.score = 5000
+    const want = Math.floor(PUMP_POINTS[e.kind][0] / 2)
+    let esc = null
+    for (let i = 0; i < 900 && !esc; i++) {
+        step(gs, {})
+        const pen = gs.events.find((ev) => ev.type === 'score' && ev.kind === 'escapePenalty')
+        esc = gs.events.find((ev) => ev.type === 'escaped') || null
+        if (esc) ok(gs.score === 5000 - want && pen && pen.pts === -want && esc.pts === want,
+            'the escape docks the kill potential (#12615)', `score ${gs.score}, want ${5000 - want}, pen ${pen && pen.pts}`)
+        gs.events.length = 0
+    }
+    ok(!!esc, 'the lone survivor reaches the corner and escapes', esc ? '' : 'no escaped event in 900 ticks')
+    // re-entry still works after the 90-tick lap
+    let back = false
+    for (let i = 0; i < 300 && !back; i++) { step(gs, {}); back = e.state !== 'gone'; gs.events.length = 0 }
+    ok(back, 'the escaped enemy re-enters after the lap', `state ${e.state}`)
+    // the floor: a score of 0 forfeits nothing and stays 0
+    const g0 = makeGame(0)
+    g0.enemies = [g0.enemies[0]]
+    g0.queue = []
+    const e0 = g0.enemies[0]
+    e0.x = cx(9); e0.y = cy(5); e0.ghost = false
+    g0.score = 0
+    let esc0 = null
+    for (let i = 0; i < 900 && !esc0; i++) {
+        step(g0, {})
+        esc0 = g0.events.find((ev) => ev.type === 'escaped') || null
+        g0.events.length = 0
+    }
+    ok(esc0 && g0.score === 0 && esc0.pts === 0, 'a zero score forfeits nothing and stays 0 (#12615 floor)', `score ${g0.score}, pts ${esc0 && esc0.pts}`)
 }
 {
     const gs = makeGame(0)

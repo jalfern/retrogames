@@ -124,9 +124,12 @@ and the held-rock cover). Still open, player-visible, filed as follow-ups:
   this), and so does this one — `dugcheck` pins both the contact kill and the
   far-away harmless case, and the pilot treats ghosts as lethal. Ghosts stay
   un-harpoonable and cannot breathe flame, as in the arcade.
-- **Escaping the last enemy costs nothing.** The original deducts points when
-  you let the last enemy escape the stage; here it re-enters after 90 ticks
-  with no penalty (#12615).
+- ~~**Escaping the last enemy costs nothing.**~~ **Fixed in #12615**: the
+  escape now docks the points the kill would have paid — the forfeited
+  potential (`PUMP_POINTS[kind]` at the air row, half of layer 0: 100 pooka,
+  150 fygar), floored at 0, with a red delta and down-sweep at the exit
+  corner. No source documents a flat deduction, so the forfeited potential
+  **is** the rule; `dugcheck` pins the drop, the floor and the re-entry.
 - ~~**Fygar gives no wind-up before breathing.**~~ **Fixed in #12616**: the
   dragon now flares its crest spines (`#ffd23f`/`#ff5d2f`, alternating every
   4 ticks) with a pulsing mouth glow for the last `CFG.tell` = 24 ticks before
