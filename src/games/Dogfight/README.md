@@ -11,7 +11,7 @@ coin, and the sky keeps books.
   undersides.
 - **Technique:** full 3D on three.js at screen resolution; every texture
   code-generated, no assets.
-- **Palette and light:** dawn, ~15° sun. Amber key `#ffb46a` from the left
+- **Palette and light:** dawn, ~23° sun. Amber key `#ffb46a` from the left
   horizon, gold horizon fog `#f5c88f` melting the fields into the sky, deep
   blue zenith `#24406e`; cool blue ambient so shadows stay blue. Fields are
   olive-green but read gold-warm under the low light.
@@ -167,7 +167,7 @@ untouched: a tell, never a rule.
   stream begins. Draw-only: `sim.js` untouched.
 - **CLOSED (#10051, QA studio 2026-12-22 — art & fidelity pass): the airframe
   now wears the dawn.** The fields are painted BY the dawn palette (#7994);
-  the airframe was the last lit object left, and the 15° key gives a lit
+  the airframe was the last lit object left, and the 23° key gives a lit
   surface ~26% N·L — at chase distance the scout read as a black blob. The
   wing/fuselage/tail/strut materials now carry an emissive dawn floor (the
   ground's `#ffc890` multiplier, wired as `emissiveMap` on the textured
