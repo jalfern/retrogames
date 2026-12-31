@@ -389,6 +389,54 @@ section('CAPTURE / RESCUE CHAIN (the bonus, end to end)')
         `the captor boss shot mid-dive paid ${escortKill ? escortKill.pts : 'nothing'} — expected the escort ladder's 1,600`)
 }
 
+// ---------------------------------------------------------------- the pair ----
+section('THE PAIR (the double is TWO fighters — Namco 1981, #12909)')
+{
+    const g = makeGame(1)
+    for (let t = 0; t < 200 && g.phase !== 'play'; t++) step(g, {})
+    g.nextDiveAt = 1e9 // freeze the roster: the probe is about the pair, not the tree
+    g.double = true
+    g.player.x = CFG.pStartX
+    g.player.cool = 0
+    g.shots = []
+    step(g, { f: 1 })
+    ok(g.shots.length === 2 && g.shots[0].y === g.shots[1].y,
+        `the pair's volley left ${g.shots.length} shot(s) — expected two, one per hull`)
+    ok(g.shots[0].x === CFG.pStartX - CFG.pairOff && g.shots[1].x === CFG.pStartX + CFG.pairOff,
+        `the volley ran at x ${g.shots.map((s) => s.x).join('/')} — expected the hull centres side by side, never one stacked column`)
+    // the single fighter still fires one shot from its own nose — the dock is earned
+    const s1 = makeGame(1)
+    for (let t = 0; t < 200 && s1.phase !== 'play'; t++) step(s1, {})
+    s1.nextDiveAt = 1e9
+    s1.player.cool = 0
+    s1.shots = []
+    step(s1, { f: 1 })
+    ok(s1.shots.length === 1 && s1.shots[0].x === CFG.pStartX && !s1.double,
+        'the single fighter fired a pair volley — the dock is earned, never free')
+    // the cap is exact: 3 in flight + a pair would be 5, past the 4 — no fire
+    g.shots = [{ x: 10, y: 10 }, { x: 20, y: 10 }, { x: 30, y: 10 }]
+    g.player.cool = 0
+    step(g, { f: 1 })
+    ok(g.shots.length === 3, `the pair fired past the cap of ${CFG.doubleShots} — ${g.shots.length} in flight`)
+    // TWO HITBOXES: a shot down the middle misses both hulls — the width is the trade
+    g.player.invuln = 0
+    g.enemyShots = [{ x: CFG.pStartX, y: g.player.y - 2, vx: 0, vy: 2 }]
+    const lives0 = g.lives
+    step(g, {})
+    ok(g.lives === lives0 && g.player.state === 'alive' && g.double,
+        'a shot between the hulls hit one — the pair has two hitboxes, and the gap between them is cover')
+    // THE PAIR'S LAW: a hit costs ONE SHIP, not a life
+    g.enemyShots = [{ x: CFG.pStartX - CFG.pairOff, y: g.player.y - 2, vx: 0, vy: 2 }]
+    step(g, {})
+    ok(g.lives === lives0, `a hit on the pair cost a life (${g.lives}) — the rescued hull was never a reserve`)
+    ok(!g.double && g.player.state === 'alive', 'the struck hull did not leave a surviving single fighter carrying on')
+    ok(g.player.x === CFG.pStartX + CFG.pairOff,
+        `the survivor resumed at x=${g.player.x} — expected its own hull's x (${CFG.pStartX + CFG.pairOff})`)
+    ok(g.events.some((e) => e.type === 'pairlost'), 'the pair lost a hull without a pairlost event — the blow was silent')
+    ok(g.enemyShots.length === 0, 'the sky did not clear after the hull was lost')
+    ok(g.player.invuln >= 40, `the survivor got ${g.player.invuln} ticks of grace — a breath, so one dive cannot eat both hulls`)
+}
+
 // ------------------------------------------------------------- score table ----
 // The arcade's ladder reads true (Namco 1981, #10768 item 3): the Butterfly
 // (Ulysses) tier pays 80/160; the mid-tier boss pays 150 in hold, 400 in its

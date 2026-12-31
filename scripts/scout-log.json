@@ -455,11 +455,12 @@
     ]
   },
   "Galaga": {
-    "last": "2026-12-24T12:05:00Z",
-    "found": 7,
-    "note": "scout (SCOUT GALAGA round 1, #10716, slot d): played as a player - attract on real keys, desktop run on arrows+Space (died like a player at 700 pts into an EMPTY Hall of Fame - the board only recorded wins), boss round under WATCH (flag+boss+bee formation, tractor beam at pt 726), dead run to the game-over screen, phone 390x844 (tap-to-start, FIRE tap fires: 4 fire events) and 844x390 landscape, zero pageerrors on every leg. Held against Namco 1981: found 7, one BUILT same session - the run ended at stage 3 with a win screen while the original's convoy loop never ends; now the stage scripts cycle and the stage counter climbs forever, death is the only ending and the board records every run (galactcheck 87/87 incl. the loop-turn pin). Remaining: no Challenging Stage (the original's stage 3/7/11 bonus mode - 40 ships, 10k perfect; the banner used to misname every stage after it), the hive never grows (max 2 divers forever vs the original's rising attacker count), no bonus ships at 20k+, rescue inverts the original (shoot your captive, not the boss that took it), no transforms past stage 3, roster/score table ours (no Butterfly tier).",
+    "last": "2026-12-31T20:15:19Z",
+    "found": 2,
+    "note": "scout (SCOUT GALAGA round 2, #12909, slot e): played as a player - attract dwell, full real-keys run to the game-over card (died like a player at 950), Challenging Stage leg (five groups of eight on sine dances), DOUBLE leg (DebugKit grant, volley in flight, body-slam probe of the pair economy), armored-enemy leg (a flag took a hit event at tick 214 and showed nothing), phone 390x844 (tap-to-start, stick drag 112->169) and 844x390 landscape, zero pageerrors on every leg. Held against Namco 1981: found 2, one BUILT same session - the double was not the arcade pair (one hull with blinking wing pods, volley stacked in one column, one narrow hitbox, and a hit cost a LIFE; body-slam probe: double+hit = lives 5->4, dead) while the arcade docks two full fighters side by side, one shot per hull, two hitboxes and 'a hit on a dual fighter costs one ship, not a life'; now two full hulls with exhaust, side-by-side volley (cap exact at 4), both hull centres checked (a shot down the middle is cover), pairlost = struck hull blows + survivor carries on at its own x with a breath of grace, beam takes the hull in it and breaks the pair (galactcheck 149/149 incl. the new PAIR section). Remaining: armored enemies take their hits in silence - the sim's hit event has no paint answer, no sound, no damage state (filed #12911).",
     "issues": [
-      "#10716"
+      "#12909",
+      "#12911"
     ]
   },
   "MarbleRush": {
