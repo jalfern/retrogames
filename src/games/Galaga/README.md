@@ -173,6 +173,44 @@ and the bar in docs/ART.md — what a player would notice is missing or wrong:
    80/160, boss 150/400. The Flagship rung stays ours (400/800) until a
    scout supplies the arcade's number.
 
+## Honest gaps (scout round 2 — #12909, 2026-12-31, slot e)
+
+Played as a player: attract dwell, a full run on real keys to the game-over
+card (died like a player at 950), the Challenging Stage leg (five groups of
+eight on sine dances), the DOUBLE leg (DebugKit grant, the volley in flight,
+and a body-slam probe of the pair's economy), an armored-enemy leg (a flag
+took a `hit` event and showed nothing), and the phone legs (390×844
+tap-to-start, a stick drag that moved the fighter 112→169; 844×390
+landscape). Zero page errors on every leg. Held against Namco's GALAGA (1981):
+
+1. **The double was not the arcade's pair — BUILT (#12909).** This README's
+   capture-chain section claims "two fighters, two shot pairs", but the
+   shipped double was one fighter with blinking wing pods, a volley stacked
+   in a single column, one narrow hitbox — and a hit cost a LIFE (the scout's
+   body-slam probe: double, hit, lives 5→4, dead). The arcade docks the
+   rescued fighter one hull beside the live one: the pair is twice as wide
+   (the risk), one shot leaves each hull, and "a hit on a dual fighter costs
+   one ship, not a life". Now: two full hulls on the same cadence, both
+   trailing exhaust; the volley leaves one shot per hull, side by side (cap
+   exact at four); enemy shots, dives and fallers check BOTH hull centres, so
+   a shot down the middle is cover — the width is the trade; a hit blows the
+   struck hull (burst + sweep + shake) and the survivor carries on at its own
+   x with the sky cleared and a breath of grace, no life lost; the beam takes
+   whichever hull stands in it and breaks the pair. `galactcheck`'s PAIR
+   section pins the volley, the exact cap, the two hitboxes and the one-ship
+   law.
+2. **Armored enemies take their hits in silence.** The Boss (hp 2), the
+   Flagship (hp 4) and the armored galaxian (hp 2) each survive the first
+   shot — the sim raises a `hit` event (verified in play: a flag took one at
+   tick 214 and the sprite never changed) — but nothing answers it: no sound,
+   no flash, no color state. A player who shoots a boss twice sees the
+   identical sprite both times and has no way to know it is wounded; the
+   arcade's manual counts command ships among those "needing two hits", and
+   ours hides the rule entirely. The fix is ours to invent — the boss tier is
+   blue-family by design, not the arcade's green→blue: a damage flash or tint
+   on the struck hull plus the `hit` event's sound hook, so the first hit
+   reads as progress toward the kill.
+
 ## Verify
 
 ```bash

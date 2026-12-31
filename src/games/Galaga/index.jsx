@@ -125,6 +125,7 @@ const GalagaGame = () => {
                 else if (e.type === 'fighterloose') audioController.playSweep(700, 300, 0.3, 'triangle', 0.06)
                 else if (e.type === 'lostfighter') { say('FIGHTER LOST!'); audioController.playDeath() }
                 else if (e.type === 'death') { audioController.playDeath(); shake = 8 }
+                else if (e.type === 'pairlost') { burst(e.x, e.y, 10, '#f4f4ff'); audioController.playSweep(520, 140, 0.3, 'square', 0.07); shake = 4 }
                 else if (e.type === 'stage') say(e.challenge ? `CHALLENGING STAGE ${gs.stage}` : `STAGE ${gs.stage}`)
                 else if (e.type === 'bonus') { say(`GROUP BONUS +${e.pts}`); audioController.playSweep(520, 1040, 0.4, 'square', 0.06) }
                 else if (e.type === 'perfect') { say('PERFECT! +10000'); audioController.playSweep(660, 1760, 0.8, 'square', 0.09); shake = 4 }
@@ -479,10 +480,6 @@ const GalagaGame = () => {
             ctx.fillStyle = burn ? '#59f7ff' : '#2a90a8'                   // thruster, two frames
             ctx.fillRect(x - 1, y + 5, 2, burn ? 3 : 2)
             if (burn) { ctx.fillStyle = '#f4f4ff'; ctx.fillRect(x - 1, y + 5, 2, 1) }
-            if (gs.double && f % 24 < 14) {
-                ctx.fillStyle = 'rgba(200,210,255,0.85)'
-                ctx.fillRect(x - 10, y - 3, 3, 6); ctx.fillRect(x + 7, y - 3, 3, 6)   // wing pods
-            }
         }
 
         // #8417 (ART.md rule 2 — the hero must trail/settle; "exhaust" is the named
@@ -694,8 +691,19 @@ const GalagaGame = () => {
                 const dy = prevPY === null ? 0 : p.y - prevPY
                 prevPX = p.x; prevPY = p.y
                 if (!(p.invuln > 0 && tk % 8 < 3)) {
-                    drawExhaust(p.x, p.y, tk, Math.abs(dx) > 8 ? 0 : dx, Math.abs(dy) > 8 ? 0 : dy)
-                    drawPlayer(p.x, p.y, tk)
+                    // THE PAIR (Namco 1981): the rescued fighter is a second
+                    // full hull docked beside the live one — both breathe on
+                    // the same cadence and both trail exhaust. The X2 chip,
+                    // the side-by-side volley and the wider pair say the same.
+                    const off = gs.double ? CFG.pairOff : 0
+                    const leanX = Math.abs(dx) > 8 ? 0 : dx
+                    const leanY = Math.abs(dy) > 8 ? 0 : dy
+                    drawExhaust(p.x - off, p.y, tk, leanX, leanY)
+                    drawPlayer(p.x - off, p.y, tk)
+                    if (gs.double) {
+                        drawExhaust(p.x + off, p.y, tk, leanX, leanY)
+                        drawPlayer(p.x + off, p.y, tk)
+                    }
                 }
             } else { prevPX = null; prevPY = null }
             ctx.restore()

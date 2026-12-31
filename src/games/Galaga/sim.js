@@ -28,6 +28,11 @@ export const CFG = {
     fireCool: 6,
     maxShots: 2,
     doubleShots: 4,
+    // THE PAIR (Namco 1981): the rescued fighter docks one hull beside the
+    // live one — the pair is twice as wide (the arcade's risk/reward), its
+    // volley leaves one shot per hull side by side, and a hit on it costs
+    // ONE SHIP, not a life: the rescued hull was never a reserve.
+    pairOff: 9,
     invuln: 100,
     deadT: 90,
     swayAmp: 6,
@@ -323,13 +328,30 @@ function awardShips(gs) {
     }
 }
 
-function hurtPlayer(gs, cause) {
+// The player's hull centres: one when single, two when the pair is docked.
+const playerHulls = (gs) => (gs.double ? [gs.player.x - CFG.pairOff, gs.player.x + CFG.pairOff] : [gs.player.x])
+
+function hurtPlayer(gs, cause, hullX = null) {
     const p = gs.player
     if (p.state !== 'alive' || p.invuln > 0) return
+    // THE PAIR'S LAW (Namco 1981): a hit on the dual fighter costs ONE SHIP,
+    // not a life — the rescued hull was never a reserve. The struck hull
+    // blows; the other carries on as the single fighter from where it stands,
+    // and the sky's shots clear with the same mercy a death gets.
+    if (gs.double) {
+        const lost = hullX === null ? p.x - CFG.pairOff : hullX
+        p.x = lost === p.x - CFG.pairOff ? p.x + CFG.pairOff : p.x - CFG.pairOff
+        p.x = Math.max(10, Math.min(W - 10, p.x))       // the single fighter's clamp
+        p.invuln = Math.max(p.invuln, 40)               // a breath of grace: one
+                                                        // dive must not eat both hulls
+        gs.double = false
+        gs.enemyShots = []
+        gs.events.push({ type: 'pairlost', cause, x: lost, y: p.y })
+        return
+    }
     p.state = 'dead'
     p.deadT = CFG.deadT
     gs.lives--
-    gs.double = false
     gs.enemyShots = []
     gs.events.push({ type: 'death', cause, x: p.x, y: p.y })
 }
@@ -389,12 +411,18 @@ export function step(gs, input = {}) {
         if (input.r) p.x += s
         if (input.u) p.y -= s
         if (input.d) p.y += s
-        p.x = Math.max(10, Math.min(W - 10, p.x))
+        // the pair's outer hulls stay on screen: the clamp widens with the
+        // dock (a hull is 7 px half-wide at the wing band)
+        const edge = gs.double ? CFG.pairOff + 7 : 10
+        p.x = Math.max(edge, Math.min(W - edge, p.x))
         p.y = Math.max(CFG.pTop, Math.min(CFG.pBottom, p.y))
         const max = gs.double ? CFG.doubleShots : CFG.maxShots
-        if (input.f && p.cool <= 0 && gs.shots.length < max) {
-            gs.shots.push({ x: p.x, y: p.y - 10 })
-            if (gs.double) gs.shots.push({ x: p.x, y: p.y - 4 })
+        const want = gs.double ? 2 : 1
+        if (input.f && p.cool <= 0 && gs.shots.length + want <= max) {
+            // TWO SHOTS SIDE BY SIDE (Namco 1981): one per hull, never stacked
+            // in one column — the pair doubles the formation's hits, visibly
+            gs.shots.push({ x: p.x - (gs.double ? CFG.pairOff : 0), y: p.y - 10 })
+            if (gs.double) gs.shots.push({ x: p.x + CFG.pairOff, y: p.y - 10 })
             p.cool = CFG.fireCool
             gs.events.push({ type: 'fire', x: p.x, y: p.y })
         }
@@ -457,11 +485,17 @@ export function step(gs, input = {}) {
             // the band is a trapezoid: narrow at the hull, wide at the skirt
             const depth = (p.y - q[1] - 8) / 46
             const half = 6 + 11 * Math.max(0, Math.min(1, depth))
-            if (p.state === 'alive' && p.y >= q[1] + 8 && p.y <= q[1] + 54 && Math.abs(p.x - q[0]) < half) {
+            // the beam takes whichever hull stands in it (Namco 1981: a beam
+            // aimed at the middle of the pair takes one ship) — and the
+            // capture breaks the pair
+            const hull = p.state === 'alive' && p.y >= q[1] + 8 && p.y <= q[1] + 54
+                ? playerHulls(gs).find((hx) => Math.abs(hx - q[0]) < half) : undefined
+            if (hull !== undefined) {
                 p.state = 'carried'; p.carryX = q[0]
                 gs.lives--
+                gs.double = false
                 gs.cap = { id: e.id, t: 0 }
-                gs.events.push({ type: 'captured', x: p.x, y: p.y })
+                gs.events.push({ type: 'captured', x: hull, y: p.y })
             }
         }
         if (p.state === 'carried') { if (p.carryX) p.x = p.carryX; p.y -= 2.4 }
@@ -543,7 +577,7 @@ export function step(gs, input = {}) {
     // ---- fighter falling after its escort died ----
     for (const f of gs.fallers) {
         f.y += f.vy
-        if (p.state === 'alive' && Math.hypot(p.x - f.x, p.y - f.y) < CFG.r.player + 7) {
+        if (p.state === 'alive' && playerHulls(gs).some((hx) => Math.hypot(hx - f.x, p.y - f.y) < CFG.r.player + 7)) {
             f.got = true
             gs.score += CFG.score.rescue
             gs.lives = Math.min(5, gs.lives + 1)
@@ -583,7 +617,10 @@ export function step(gs, input = {}) {
     // ---- player: enemy bodies and shots ----
     if (p.state === 'alive' && p.invuln <= 0) {
         for (const b of gs.enemyShots) {
-            if (Math.hypot(p.x - b.x, p.y - b.y) < CFG.r.player + 2) { b.hit = true; hurtPlayer(gs, 'shot'); break }
+            // the pair has TWO hitboxes (Namco 1981): a shot between the
+            // hulls can miss both — the width is the trade, not a tax
+            const hull = playerHulls(gs).find((hx) => Math.hypot(hx - b.x, p.y - b.y) < CFG.r.player + 2)
+            if (hull !== undefined) { b.hit = true; hurtPlayer(gs, 'shot', hull); break }
         }
         gs.enemyShots = gs.enemyShots.filter((b) => !b.hit)
         if (p.state === 'alive') {
@@ -591,7 +628,8 @@ export function step(gs, input = {}) {
                 // the bonus round never collides — its bees are targets, not
                 // threats (Namco's framing: a stage made purely for scoring)
                 if (gs.challenge || !alive(e) || e.state === 'wait' || e.state === 'hold' || e.state === 'carry') continue
-                if (Math.hypot(p.x - e.x, p.y - e.y) < CFG.r.player + CFG.r[e.kind]) { hurtPlayer(gs, e.kind); break }
+                const hull = playerHulls(gs).find((hx) => Math.hypot(hx - e.x, p.y - e.y) < CFG.r.player + CFG.r[e.kind])
+                if (hull !== undefined) { hurtPlayer(gs, e.kind, hull); break }
             }
         }
     }
