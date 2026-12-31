@@ -210,25 +210,43 @@ const DigDugGame = () => {
             // speckle grain: two shades of the stratum hue, deterministic.
             // #7095: sparse 1px speckles read as flat wallpaper — deeper
             // layers get more grain so the mass reads as dug earth.
+            // #12782: every third speckle is a 2x2 clump with a lit crown
+            // (dark chip) or shadowed base (light chip), so the grain
+            // crumbles like earth instead of sprinkling like pepper.
             const speckles = 8 + layerOf(r) * 2
             for (let i = 0; i < speckles; i++) {
                 const hh = hash2(c * 16 + i * 3, r + 11)
-                ctx.fillStyle = hh & 1 ? shade(base, 0.66) : shade(base, 1.26)
+                const dark = hh & 1
+                ctx.fillStyle = dark ? shade(base, 0.66) : shade(base, 1.26)
                 // >>> not >>: hash2 returns a uint32, and the signed
                 // shift went negative for hh >= 2^31 — the speckle then
                 // landed up to 14px above its cell, floating in the air
                 // band (#5852).
-                ctx.fillRect(x + (hh % (CELL - 1)), y + ((hh >>> 4) % (CELL - 1)), 1, 1)
+                const px = x + (hh % (CELL - 2)), py = y + ((hh >>> 4) % (CELL - 2))
+                if (i % 3 === 2) {
+                    ctx.fillRect(px, py, 2, 2)
+                    ctx.fillStyle = dark ? shade(base, 1.26) : shade(base, 0.66)
+                    ctx.fillRect(px, dark ? py : py + 1, 2, 1)
+                } else {
+                    ctx.fillRect(px, py, 1, 1)
+                }
             }
             // embedded pebbles: a dark 2x2 chip and a light 2x1 chip per
             // cell, per-cell deterministic — the ground carries texture,
-            // not just fills (docs/ART.md rule 3)
+            // not just fills (docs/ART.md rule 3). #12782: each chip
+            // carries a 1px shadow side so it sits IN the earth, not on it.
             const ph = hash2(c * 4 + 7, r * 3 + 1)
+            const bx = x + (ph % (CELL - 3)), by = y + ((ph >>> 5) % (CELL - 3))
             ctx.fillStyle = shade(base, 0.55)
-            ctx.fillRect(x + (ph % (CELL - 3)), y + ((ph >>> 5) % (CELL - 3)), 2, 2)
+            ctx.fillRect(bx, by, 2, 2)
+            ctx.fillStyle = shade(base, 0.42)
+            ctx.fillRect(bx, by + 2, 2, 1)
             const pl = hash2(c * 4 + 13, r * 3 + 2)
+            const lx = x + (pl % (CELL - 2)), ly = y + ((pl >>> 5) % (CELL - 2))
             ctx.fillStyle = shade(base, 1.34)
-            ctx.fillRect(x + (pl % (CELL - 2)), y + ((pl >>> 5) % (CELL - 2)), 2, 1)
+            ctx.fillRect(lx, ly, 2, 1)
+            ctx.fillStyle = shade(base, 0.66)
+            ctx.fillRect(lx, ly + 1, 2, 1)
             // grass surface cap on the farm's topsoil row (#5848):
             // the dirt must read as dug earth under a grass horizon,
             // and a dug hole takes its grass with it
@@ -238,11 +256,7 @@ const DigDugGame = () => {
                 ctx.fillStyle = '#6cc457'
                 ctx.fillRect(x, y, CELL, 1)
             }
-            // strata seam: one crisp dark line at each layer change
-            if (r > DIRT_TOP && layerOf(r) !== layerOf(r - 1)) {
-                ctx.fillStyle = 'rgba(0,0,0,0.40)'
-                ctx.fillRect(x, y, CELL, 1)
-            }
+
         }
         const drawDirt = () => {
             // Flat sediment bands (#5510): the mass must read as one dug-able
@@ -254,6 +268,24 @@ const DigDugGame = () => {
                 for (let c = 0; c < COLS; c++) {
                     if (!gs.dirt[r][c]) continue
                     paintDirtCell(r, c)
+                }
+            }
+            // strata seam: one crisp dark line at each layer change,
+            // wandering ±1px per column off a per-column hash — a ruled
+            // line reads as a tile edge, a wandering one reads as geology
+            // (#12782). Pixel-level offset (not cell-row snapping, which
+            // dashed the line): the boundary steps one pixel per column.
+            // Still #5510's flat bands: no gradients, no column shading.
+            // The wobble stays inside the dirt rows (boundaries 5/7/9 ± 1),
+            // so the grass cap never takes a notch, and a dug cell skips
+            // its share so shafts stay open notches.
+            ctx.fillStyle = 'rgba(0,0,0,0.40)'
+            for (let c = 0; c < COLS; c++) {
+                for (let b = DIRT_TOP + 1; b <= DIRT_BOT; b++) {
+                    if (layerOf(b) === layerOf(b - 1)) continue
+                    const row = b + ((hash2(c * 7 + 31, b * 3 + 5) % 3) - 1)
+                    if (!gs.dirt[row][c]) continue
+                    ctx.fillRect(c * CELL, FIELD_Y0 + b * CELL + (row - b), CELL, 1)
                 }
             }
             ctx.fillStyle = '#0b0b1c'
