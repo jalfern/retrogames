@@ -254,10 +254,17 @@ r.check('terrain is pixel art: warm mortar brick distinct from cool concrete (hu
 // 3c — the vault background: vault 1 row 1 is the air row, so cell (5,1) is
 // pure background fill. The original's is a DARK NAVY — blue-dominant but
 // still dark; the old near-black failed on the hue, a bright blue would
-// fail on the sum.
+// fail on the sum. #12880 — the hue margin is +10, not +15: #12597 (7af4cf3)
+// dressed the wall in a course ramp (faces sums 60→22, joints 12–16), and
+// the dark faces dilute the cell average's margin from the flat-navy 26 down
+// to a measured 14.1 (b≈2.8×r — still plainly navy). The +15 was calibrated
+// for the flat fill and failed a wall that honours the ramp law; +10 keeps
+// both original failure modes dead — near-black greys sit at margin 0–5, and
+// a bright blue still dies on the sum window below. The art is deterministic,
+// so the 14.1 reads identically on CI and local.
 const bgPx = await avgPx(5, 1)
 r.check('the background is the original dark navy (not the old near-black)',
-    bgPx && bgPx.b > bgPx.r + 15
+    bgPx && bgPx.b > bgPx.r + 10
     && bgPx.r + bgPx.g + bgPx.b < 150 && bgPx.r + bgPx.g + bgPx.b > 25,
     JSON.stringify(bgPx))
 
