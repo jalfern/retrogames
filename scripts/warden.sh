@@ -301,6 +301,14 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
         [[ "$SLOT_LIVE_SEES" == LIVE* ]]
     }
 
+    # lane_last_wt <logfile> — the LAST worktree path a session log mentions
+    # (#12794): tail 64 KB, ERE twin of slotlive.mjs's WT_RE (the three
+    # sites — slotlive, this twin, lanecheck's G12 pin — move together).
+    # Empty answer = nothing named in the tail.
+    lane_last_wt() {
+        tail -c 65536 "$1" 2>/dev/null | grep -oE $'/[^[:space:]"\'`)]*retrogames-(forge|qa)-[A-Za-z0-9][A-Za-z0-9_-]*' | tail -1
+    }
+
     # ---- 1e. ORPHAN WITNESS (#6163) -----------------------------------------
     # BUSY is not always ALIVE: a session that ended leaves its dev server
     # listening, and the serve host that spawned it holds it in its ancestor
@@ -1712,7 +1720,33 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
         git -C "$REPO" show origin/main:scripts/worktreepurge.mjs > "$WPJ" 2>/dev/null \
             || cp "$REPO/scripts/worktreepurge.mjs" "$WPJ" 2>/dev/null || true
         if [[ -s "$WPJ" ]]; then
-            WPOUT=$(node "$WPJ" --repo "$REPO" --run --max 6 2>>"$LOG")
+            # #12794: name every ALIVE slot's worktree. A session that never
+            # called session.move keeps directory=$REPO in the store, so after
+            # its merge the tree carries NO store witness at all and the next
+            # tick could purge it mid-wrap. Each slot's own session log names
+            # the tree it works — gated on the same slot_live witness the kick
+            # path uses; a dead slot names nothing, so its tree stays
+            # purgeable (#2279's pileup fix is not widened).
+            local LA_ARGS=() LA_LID LA_NODE LA_LOG LA_WT
+            for LA_LID in ${=LANE_IDS}; do
+                LA_LOG="$LOG_DIR/$(lane_get "$LA_LID" LOG)"
+                [[ -s "$LA_LOG" ]] || continue
+                if slot_live "$(lane_get "$LA_LID" PAT)" "$LA_LOG" "$LOG_DIR/$(lane_get "$LA_LID" STREAM)"; then
+                    LA_WT=$(lane_last_wt "$LA_LOG")
+                    [[ -n "$LA_WT" ]] && LA_ARGS+=(--lane-home "$LA_WT")
+                fi
+            done
+            for LA_NODE in mini mini2 studio gpu3090 builder; do
+                LA_LOG="$LOG_DIR/last-qa${LA_NODE:+-${LA_NODE}}.log"
+                [[ "$LA_NODE" == mini ]] && LA_LOG="$LOG_DIR/last-qa.log"
+                [[ -s "$LA_LOG" ]] || continue
+                if slot_live "opencode run.*QA MASTER on node $LA_NODE\\." "$LA_LOG"; then
+                    LA_WT=$(lane_last_wt "$LA_LOG")
+                    [[ -n "$LA_WT" ]] && LA_ARGS+=(--lane-home "$LA_WT")
+                fi
+            done
+            [[ ${#LA_ARGS[@]} -gt 0 ]] && log "worktreepurge lane homes: ${(j: :)LA_ARGS}"
+            WPOUT=$(node "$WPJ" --repo "$REPO" --run --max 6 "${LA_ARGS[@]}" 2>>"$LOG")
             WPDONE=$(print -r -- "$WPOUT" | grep '^DONE' | tail -1)
             log "worktreepurge: ${WPDONE:-no summary}"
             WPN=$(print -r -- "$WPDONE" | sed -n 's/.*purged=\([0-9]*\).*/\1/p')

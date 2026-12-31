@@ -29,6 +29,14 @@
 // process cwd stays at the launch directory and the witness above cannot
 // see (#12788: the warden purge ate slot b's paperboy worktree 26 s after
 // its merge, while the session was still mid-wrap).
+// And one layer up (#12794): a session that NEVER calls session.move keeps
+// directory=$REPO in the store, so after its merge the tree carries NO
+// witness at all — the store row points at the main checkout, not the tree.
+// The warden now names, per ALIVE slot, the last worktree its session log
+// mentions (--lane-home, repeatable) and those trees keep like session
+// homes: the log is the witness of the session working the tree RIGHT NOW.
+// The caller liveness-gates the list — a dead slot names nothing, so its
+// log-named tree stays purgeable (the #2279 pileup fix is not widened).
 //
 // Removal is `git worktree remove` WITHOUT --force, so git itself has
 // the last word on dirt; ignored cruft (node_modules, .vite) does not
@@ -36,12 +44,15 @@
 // never wipe the factory. Default is dry; the warden passes --run.
 //
 // usage: node scripts/worktreepurge.mjs [--repo <dir>] [--run] [--max N]
-//        [--nogh] [--nofetch] [--db <path>]
+//        [--nogh] [--nofetch] [--db <path>] [--lane-home <path>…]
 //   --nogh  skip GitHub PR lookups (ancestor/CLOSED-branch rules only —
 //           for hermetic runs; unmerged branches then keep conservatively)
 //   --db    the opencode store to read session homes from (#12788; default
 //           ~/.local/share/opencode/opencode.db — a missing store answers
 //           no-witness, exactly the pre-fix behavior)
+//   --lane-home  a worktree path named in an ALIVE slot's log (#12794;
+//           repeatable, one per slot). The named tree keeps like a session
+//           home. The CALLER liveness-gates the list — this tool trusts it.
 //
 // Output: `PURGE <path> <why>` / `KEEP <path> <why>` lines, then a
 // summary `DONE purged=N kept=M cap=N dry=0|1`. Exit 0 always (hygiene
@@ -54,7 +65,7 @@ import { join } from 'node:path'
 
 // --- pure core ---------------------------------------------------------------
 // Facts per worktree (all injected, all deterministic):
-// { isMain, mutant, dirty, driven, sessionHomed, ancestor, branch, prState, pushed }
+// { isMain, mutant, dirty, driven, sessionHomed, laneHomed, ancestor, branch, prState, pushed }
 // prState: 'MERGED' | 'OPEN' | 'CLOSED' | null (null = GitHub never heard
 // of it, or lookups skipped). Returns { action: 'purge'|'keep', why }.
 export function purgeVerdict(wt) {
@@ -63,6 +74,7 @@ export function purgeVerdict(wt) {
     if (wt.dirty) return { action: 'keep', why: 'uncommitted work' }
     if (wt.driven) return { action: 'keep', why: 'lane process inside' }
     if (wt.sessionHomed) return { action: 'keep', why: 'live session home (#12788)' }
+    if (wt.laneHomed) return { action: 'keep', why: 'lane home named in live slot log (#12794)' }
     if (wt.branch && wt.prState === 'OPEN') return { action: 'keep', why: 'PR open' }
     // Ancestry proves landing only for a DETACHED worktree (#2293): a fresh
     // `add -b <slug> origin/main` lane worktree is clean, at the tip, and has
@@ -241,7 +253,7 @@ function prStates(repoSlug) {
 }
 
 export function collectWorktrees(opts) {
-    const { repo, nogh, nofetch, db } = opts
+    const { repo, nogh, nofetch, db, laneHomes = [] } = opts
     const mainPath = git(repo, 'rev-parse', '--show-toplevel')
     if (!mainPath) throw new Error(`not a git repo: ${repo}`)
     git(repo, 'worktree', 'prune')
@@ -257,6 +269,16 @@ export function collectWorktrees(opts) {
         let real = null
         try { real = realpathSync(h.directory) } catch { /* best effort */ }
         return { ...h, real }
+    })
+    // #12794: lane homes — worktree paths the warden lifted from the logs of
+    // ALIVE slots (repeatable --lane-home). Same isHomed geometry as session
+    // homes: the log may name the tree or any path inside it, in either path
+    // spelling. Empty list (old warden, dead slot) = no witness, pre-fix
+    // behavior.
+    const laneH = laneHomes.map((p) => {
+        let real = null
+        try { real = realpathSync(p) } catch { /* best effort */ }
+        return { directory: p, real }
     })
     const wts = []
     let cur = null
@@ -289,6 +311,7 @@ export function collectWorktrees(opts) {
             dirty: (() => { const st = git(w.path, 'status', '--porcelain'); return st === null || st !== '' })(),
             driven: cwds.some((c) => c.cwd === w.path || c.cwd.startsWith(w.path + '/')),
             sessionHomed: isHomed(homes, w.path, realWt),
+            laneHomed: isHomed(laneH, w.path, realWt),
             ancestor,
             pushed,
             prState: w.branch ? prs.get(w.branch) ?? null : null,
@@ -315,9 +338,14 @@ export function run(argv = []) {
     const dry = !has('--run')
     const max = Math.max(0, Number(val('--max', 6)) || 0)
     const db = val('--db', undefined)
+    // #12794: repeatable — one --lane-home per ALIVE slot's last log-named tree.
+    const laneHomes = []
+    for (let i = 0; i < argv.length; i++) {
+        if (argv[i] === '--lane-home' && argv[i + 1]) laneHomes.push(argv[i + 1])
+    }
     let wts
     try {
-        wts = collectWorktrees({ repo, nogh: has('--nogh'), nofetch: has('--nofetch'), db })
+        wts = collectWorktrees({ repo, nogh: has('--nogh'), nofetch: has('--nofetch'), db, laneHomes })
     } catch (e) {
         console.log(`ABORT ${e.message}`)
         return { purged: 0, kept: 0, aborted: true }
@@ -360,7 +388,7 @@ export function run(argv = []) {
 if (process.argv[1] && process.argv[1].endsWith('worktreepurge.mjs')) {
     const a = process.argv.slice(2)
     if (a.includes('--help')) {
-        console.log('usage: node scripts/worktreepurge.mjs [--repo <dir>] [--run] [--max N] [--nogh] [--nofetch] [--db <path>]')
+        console.log('usage: node scripts/worktreepurge.mjs [--repo <dir>] [--run] [--max N] [--nogh] [--nofetch] [--db <path>] [--lane-home <path>…]')
         process.exit(0)
     }
     run(a)
