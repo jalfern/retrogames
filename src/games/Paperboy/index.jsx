@@ -1407,7 +1407,7 @@ const PaperboyGame = () => {
             if (h.streak) h.streak.textContent = gs.streak > 1 ? `x${gs.streak}` : ''
             if (h.doorsLabel) h.doorsLabel.textContent = cg ? 'TARGETS' : 'SERVED'
             if (h.doors) h.doors.textContent = cg ? `${cg.delivered}/${COURSE.targets.length}` : `${gs.delivered}/${STAGES[gs.si].wantCount}`
-            if (h.broken) h.broken.textContent = String(gs.broken)
+            if (h.broken) h.broken.textContent = String(cg ? 0 : gs.broken) // #12724: the course has no breakage layer — and gs.broken is undefined there
             if (h.time) {
                 if (cg) {
                     h.time.textContent = String(Math.ceil(cg.timeLeft / 60))
@@ -1565,7 +1565,7 @@ const PaperboyGame = () => {
                     course: cg ? { y: cg.y, vy: cg.vy, timeLeft: cg.timeLeft, delivered: cg.delivered, end: cg.end } : null,
                     pedal: gs.pedal, lives: gs.lives, score: gs.score, streak: gs.streak, papers: gs.papers,
                     delivered: gs.delivered, end: gs.end, keys: { ...keys }, lastDir,
-                    subs: gs.subs, tips: gs.tips, broken: gs.broken, breakage: gs.breakage,
+                    subs: gs.subs, tips: gs.tips, broken: cg ? 0 : gs.broken, breakage: cg ? 0 : gs.breakage, // #12724: the course keeps no breakage ledger
                     houses: gs.houses.map((h) => ({ s: h.s, side: h.side, done: h.done, want: h.want, sub: h.sub, broken: h.broken })),
                     bills: gs.bills.map((b) => ({ s: b.s, x: b.x, amt: b.amt, t0: b.t0, tick: gs.tick })),
                     flights: gs.flights.map((f) => ({ x: +f.x.toFixed(1), s: +f.s.toFixed(1), fwd: !!f.fwd })),
