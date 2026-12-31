@@ -33,6 +33,15 @@
 //   G. #12788 regression mutant — the session-home keep rule regexed out
 //      of a copy: the live session's home purges (the incident reproduced,
 //      load-bearing by loss).
+//   H. #12794 lane-home witness — the never-moved shape replayed
+//      hermetically: a session that never calls session.move keeps
+//      directory=$REPO in the store, so its merged tree carries NO witness;
+//      the warden names it from the ALIVE slot's log (--lane-home). The
+//      named tree must KEEP against the landed proof (passed in the
+//      symlinked spelling — git prints the resolved one, so the realpath
+//      fallback is proven too), while an unnamed twin still purges; the
+//      regression mutant regexes the keep rule out and reproduces the
+//      incident (the named tree purges anyway).
 // Plus the offline half of F: sessionHomeVerdict's table, sessionHomes
 // against injected store rows (fail-open), isHomed's geometry.
 
@@ -55,7 +64,7 @@ const ok = (cond, name, extra = '') => {
 
 // ---- A. unit table ----------------------------------------------------------
 const base = {
-    isMain: false, mutant: false, dirty: false, driven: false, sessionHomed: false,
+    isMain: false, mutant: false, dirty: false, driven: false, sessionHomed: false, laneHomed: false,
     ancestor: false, branch: null, prState: null, pushed: false,
 }
 const U = [
@@ -69,6 +78,11 @@ const U = [
     // elsewhere, so the driven witness cannot see it).
     ['live session home keeps the landed tree (#12788)', { ...base, ancestor: true, sessionHomed: true }, 'keep', 'live session home'],
     ['session home outranks the PR-merged proof (#12788)', { ...base, branch: 'forge/y', pushed: true, prState: 'MERGED', sessionHomed: true }, 'keep', 'live session home'],
+    // #12794 — the never-moved shape: the store row points at $REPO, the
+    // tree carries no witness at all; the warden names it from the ALIVE
+    // slot's session log (--lane-home).
+    ['lane-home-named tree keeps the landed tree (#12794)', { ...base, ancestor: true, laneHomed: true }, 'keep', 'lane home named in live slot log'],
+    ['lane home outranks the PR-merged proof (#12794)', { ...base, branch: 'forge/y', pushed: true, prState: 'MERGED', laneHomed: true }, 'keep', 'lane home named'],
     ['open PR keeps it', { ...base, branch: 'forge/x', pushed: true, prState: 'OPEN' }, 'keep', 'PR open'],
     ['detached at main lands', { ...base, ancestor: true }, 'purge', 'HEAD on origin/main'],
     ['squash-merged branch lands (PR MERGED, rewritten)', { ...base, branch: 'forge/y', pushed: true, prState: 'MERGED' }, 'purge', 'PR merged'],
@@ -253,6 +267,48 @@ try {
             { encoding: 'utf8', timeout: 60000 })
         ok(out3.includes('PURGE') && out3.includes(join(root, 'fresh')), 'mutant: pre-fix rule eats the fresh worktree (#2293 reproduced)', out3)
         ok(!existsSync(join(root, 'fresh')), 'mutant: fresh worktree really gone under the mutant')
+
+        // ---- H. #12794 sandbox: the lane-home witness -----------------------
+        // The never-moved shape: a session that never called session.move
+        // keeps directory=$REPO in the store — its merged tree carries no
+        // witness at all. The warden names each ALIVE slot's last log-
+        // mentioned worktree via --lane-home. Two landed trees here: one
+        // named (in the SYMLINKED spelling — git prints the resolved one, so
+        // this also proves the realpath fallback), one not. The named tree
+        // KEEP against the cleanest landed proof; the unnamed twin still
+        // purges — the witness is selective, and a dead slot (no arg)
+        // widens nothing (#2279's sweep keeps working).
+        sh(main, ['worktree', 'add', '--detach', '-q', join(root, 'laned'), 'origin/main'])
+        sh(main, ['worktree', 'add', '--detach', '-q', join(root, 'laned-un'), 'origin/main'])
+        // git prints worktree paths RESOLVED — capture both real spellings
+        // BEFORE the run purges the unnamed twin (the layer F precedent).
+        const lanedPath = realpathSync(join(root, 'laned'))
+        const lanedUnPath = realpathSync(join(root, 'laned-un'))
+        const outH = runTool(main, ['--run', '--lane-home', join(root, 'laned')])
+        ok(outH.includes(`KEEP ${lanedPath} lane home named in live slot log`),
+            'sandbox: a lane-home-named tree keeps despite the landed proof (#12794)', outH)
+        ok(outH.includes(`PURGE ${lanedUnPath}`),
+            'sandbox: the unnamed twin still purges — the witness is selective', outH)
+        ok(existsSync(join(root, 'laned')) && !existsSync(join(root, 'laned-un')),
+            'sandbox: named kept on disk, unnamed gone')
+
+        // ---- H2. #12794 regression mutant: the lane-home keep rule regexed out
+        // With the rule removed (the pre-fix tool), the named tree purges
+        // despite the warden naming it: the incident reproduced. Here git
+        // does NOT refuse (the tree is genuinely clean), so the mutant
+        // proves the rule load-bearing by loss.
+        const mut4 = src.replace(
+            /if \(wt\.laneHomed\) return \{ action: 'keep', why: 'lane home named in live slot log \(#12794\)' \}\n/, '')
+        ok(mut4 !== src, 'mutant: #12794 lane-home keep rule was findable')
+        const mut4Runner = join(root, 'mut4', 'worktreepurge.mjs') // endsWith guard must fire
+        mkdirSync(join(root, 'mut4'), { recursive: true })
+        writeFileSync(mut4Runner, mut4)
+        const outH2 = execFileSync('node', [mut4Runner, '--repo', main, '--nogh', '--nofetch', '--run',
+            '--lane-home', join(root, 'laned')],
+            { encoding: 'utf8', timeout: 60000 })
+        ok(outH2.includes(`PURGE ${lanedPath}`),
+            'mutant: pre-fix rule eats the named tree anyway (#12794 reproduced)', outH2)
+        ok(!existsSync(join(root, 'laned')), 'mutant: named worktree really gone under the mutant')
 
         // ---- F. #12788 sandbox: the session-home witness -------------------
         // The incident's shape, replayed hermetically: a worktree detached at

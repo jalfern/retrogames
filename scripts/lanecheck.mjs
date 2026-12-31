@@ -1498,6 +1498,16 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
                 'G22g stream inside grace but past a 1 s cap ⇒ rc 1 (caller proceeds; #2797 is the backstop)')
         } finally { rmSync(tmp, { recursive: true, force: true }) }
     }
+    // G23 — #12794: the sweep site's lane_last_wt is an ERE twin of
+    // slotlive's WT_RE — a THIRD site (slotlive, the warden twin, this pin)
+    // that must move together, the G12 discipline. Both patterns pinned
+    // verbatim plus the wiring: a leaf-name shape change on one side
+    // without the other turns this red, and the purge would keep a tree no
+    // live session named (or name nothing at all).
+    ok(slv.includes("const WT_RE = /(\\/[^\\s\"'`)]*retrogames-(?:forge|qa)-[A-Za-z0-9][A-Za-z0-9_-]*)/g")
+        && warden.includes("grep -oE $'/[^[:space:]\"\\'`)]*retrogames-(forge|qa)-[A-Za-z0-9][A-Za-z0-9_-]*' | tail -1")
+        && warden.includes('LA_ARGS+=(--lane-home "$LA_WT")'),
+        'G23 the warden lane_last_wt ERE is pinned equal to slotlive WT_RE and the sweep feeds --lane-home (#12794)')
 }
 
 // ---- H. ORPHAN WITNESS (#6163) ----------------------------------------------
