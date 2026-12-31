@@ -474,11 +474,11 @@
   ]
  },
  "Tidebell": {
-  "last": "2026-12-24T12:18:00Z",
-  "found": 2,
-  "note": "scout (SCOUT TIDEBELL slot-a rotation round 1, #10732): played as a player - desktop 1280x720 real keys, phone 390x780 real touch (CDP held taps; instant touchscreen taps fall between sim steps and the edge sampler misses them); spawn/walk/control basis, Marrow dialog + bell grant, jaw combat wind-up/leap/splash telegraphs, all three tongue dungeons + bosses, great bell (hold B with three tongues drains the sea to GREAT, bellCd 200), belfry at GREAT + Hush room, Tansy shop menu, phone dialog and shop rects measured above the 212px pad band, death overlay code path, zero pageerrors in every phase. Found 2, both BUILT same session: the finale defeat condition was taught nowhere (The Hush only hears the bell - a sign now stands at the belfry entrance and objective()+compass point at the Hush inside the tower) and the objective went stale inside the belfry (HUD said 'Go down to the Drowned Belfry' while standing in it). Ruled out as non-gaps: phone pad occlusion (bottom panels offset by --vcpad-h), great-bell gating, tide re-flooding mid-fight (enemy hymn mechanic), boss bar/toast/first-hint placement.",
+  "last": "2026-12-31T00:36:32Z",
+  "found": 1,
+  "note": "scout (SCOUT TIDEBELL slot-c rotation round 2, #12715): full player run on desktop (real held keys - 0ms presses fall between 60fps key-sampling ticks) and phone 390x844 (mouse-hold taps on stick + every face, dialog vs 212px pad band, landscape), bot tour of all 5 maps + 4 bosses + win, tide EBB/FLOOD legibility in dungeons at both tides, per-map songs, heart HUD, all 5 charms reachable. Found 1, BUILT same session: every dungeon spawned one tile in front of its own exit door (g.spawn = [x, y-1] in world.js dungeon()) so a south-facing foe knockback ejected the player back outside the room they just entered (seen live in Barnacle Keep); dungeon() now spawns two steps clear (three when blocked) and tidebellcheck pins spawn-to-door >= 2 (red-proved). Ruled out as non-gaps: dark dungeons (0.55s entry fade c*=uFade - screenshot timing), striker dmg:0 (bonus slot, base 2), Lamprey Tooth (lamp errand), 4th HUD heart (bell dial), flop fx spam (beached jaws, 2.2x dmg - mechanic), guarded first road (by design, bot crosses unharmed).",
   "issues": [
-   "#10732"
+   "#12715"
   ]
  },
  "MomentumRunner": {

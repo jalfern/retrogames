@@ -70,6 +70,35 @@ tongues drains the sea to GREAT — verified live), boss bar / toast / first-hin
 placement, and the tide re-flooding mid-fight (an enemy `hymn` mechanic, not a
 bug).
 
+Scout round 2 (2026-12-30, slot c, #12715) played it start-to-finale again on
+desktop and phone with real held keys/touch (a 0ms `keyboard.press` fits between
+two 60fps key-sampling ticks and never fires — hold ~70ms), plus a bot full-run
+tour of all five maps and four bosses, and the phone pad with real mouse-hold
+taps on every face. One gap, built same session:
+
+- **CLOSED (#12715) — every dungeon spawned you one step in front of your own
+  exit door.** The dungeon legend set the arrival tile directly north of the
+  exit warp (`g.spawn = [x, y - 1]`), so in all four dungeons Wren stood one
+  tile from the door that throws her back out to sea. Foe knockback moves the
+  hero (verified with no input at all: crabs shoved her 2.3 tiles in 12s), and
+  a south-facing hit dropped her onto the exit tile — seen live in Barnacle
+  Keep: walk in, get clipped by a crab from the north, land outside on the tide
+  road you just crossed, with the keep door now behind you. Fixed: `dungeon()`
+  in `world.js` now picks the arrival tile two steps clear of the door (three
+  when the second is blocked), and `tidebellcheck` pins spawn-to-door distance
+  ≥ 2 on all four maps — red-proved by disabling the fix (4 fails at distance
+  1).
+
+Ruled out as non-gaps in the same pass: "the dungeons are black" (a screenshot
+artifact — the tour beats fired 0.2–0.4s into the 0.55s entry fade, `c *= uFade`
+in `render.js`; rooms are readable at both tides once the fade lands), the
+starter striker's `dmg: 0` (it is a bonus slot; `strikeDmg = 2 + might +
+bonus`), the Lamprey Tooth charm (Old Hob's lamp errand grants it — all five
+are reachable), the fourth HUD heart (the bell dial, drawn only once the bell
+is held), `flop` fx spam (beached Lanternjaws flapping, and taking 2.2× damage
+while beached — the tide mechanic working), and the guarded first road (eight
+foes by design; the combat bot crosses it unharmed).
+
 ## Checks
 
 `npm run tidebellcheck` (Node, no browser): the maps make sense, the tide rules hold, a run replays

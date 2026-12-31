@@ -306,6 +306,15 @@ function dungeon(id, rows, legend, o = {}) {
             g.H[k] = h; g.M[k] = m
         }
     })
+    // Spawn a couple of steps clear of your own exit door: the first foe's
+    // knockback must never drop the hero on the tile that throws them back
+    // out of the room they just entered (#12715 scout — all four dungeons
+    // spawned one tile from the door, and a south-facing knockback ejected).
+    const door = g.ents.find((e) => e.type === 'warp' && e.id === 'out')
+    if (door) for (const d of [2, 3]) {
+        const sy = door.y - d
+        if (g.at(door.x, sy) < WALL && !g.ents.some((e) => e.x === door.x && e.y === sy)) { g.spawn = [door.x, sy]; break }
+    }
     // once the room's owner is gone, the way home opens at the back of it
     const boss = g.ents.find((e) => e.type === 'boss')
     if (boss) { let y = boss.y; while (g.at(boss.x, y - 1) !== WALL) y--; g.ents.push({ ...g.ents.find((e) => e.id === 'out'), id: 'out2', x: boss.x, y, after: boss.id }) }
