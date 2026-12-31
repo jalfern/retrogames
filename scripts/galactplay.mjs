@@ -127,14 +127,25 @@ await wait(300)
     const red2 = await maxRed()
     r.check('the fighter is PAINTED at the pixel the physics reports, before and after a real move',
         red1 >= 2 && red2 >= 2 && s2.x > 60 + 15, `red ${red1}/${red2} at x 60->${s2.x.toFixed(0)} (${s2.st})`)
-    const fleet = await page.evaluate(() => {
-        const g = document.querySelector('canvas[data-galaga-stage]').getContext('2d')
-        const d = g.getImageData(0, 20, 224, 180).data
-        let yellow = 0
-        for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 150 && d[i + 2] < 110) yellow++
-        return yellow
-    })
-    r.check('the fleet is drawn (yellow bee pixels on the board)', fleet > 60, `${fleet} px`)
+    // #12937: bees flap on a 21-frame (~350 ms) three-beat cycle, so a single-frame
+    // sample lands on whichever beat the moment falls in — tucked beats read 47-64 px
+    // against the >60 threshold and flipped red run-to-run with no code change. Take
+    // the max across a window covering one full beat cycle (8 x 60 ms = 480 ms): every
+    // beat is seen, and a fleet with no bees drawn still never clears it.
+    let fleetMin = Infinity, fleetMax = 0
+    for (let i = 0; i < 8; i++) {
+        const fleet = await page.evaluate(() => {
+            const g = document.querySelector('canvas[data-galaga-stage]').getContext('2d')
+            const d = g.getImageData(0, 20, 224, 180).data
+            let yellow = 0
+            for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 150 && d[i + 2] < 110) yellow++
+            return yellow
+        })
+        fleetMin = Math.min(fleetMin, fleet)
+        fleetMax = Math.max(fleetMax, fleet)
+        await wait(60)
+    }
+    r.check('the fleet is drawn (yellow bee pixels on the board)', fleetMax > 60, `max ${fleetMax} px across the beat cycle (min ${fleetMin})`)
 }
 
 // ---- THE CAPTURE CHAIN, end to end, real keys only ----
