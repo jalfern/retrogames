@@ -792,6 +792,37 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+Scout notes (SCOUT R-TYPE rotation #45, #12730, slot a, 2026-12-31): played
+as a player on both form factors and held every surface against the cabinet
+and ART.md. Desktop (1280x720, real keys): attract dwell, a ~100 s organic
+run (the #7982 teach-curve deaths x3 in the opening pocket again — lives
+3->1 at s=6 and ->0 at s=10, the same pocket rounds 43/44 recorded), then
+the CPU wing carries the run on to 31,000 by s=105 with the dead seat
+reading PILOT OUT, zero pageerrors on every leg. The verb sheet on a living
+hull answered every entry: WAVE put a ten-shot evenly-spaced line downrange,
+the missile lane flew homing rounds with trails at speed 2, THROW lifted the
+docked pair to fly 2, WEAR turned the shell tail-ward, BOMB spent with the
+burst on screen, and the eight-capsule roster (weapon/force/bit/double/
+speed/options/half/missile) each spawned and read at a glance. Phone
+(390x844 + 844x390, trusted CDP touch): the ten chips live in play and stay
+hidden at attract by design; both fits held; zero pageerrors.
+
+Four anomalies were chased to ground and all four closed as design or
+harness — recorded so no later round re-hunts them. (1) PILOT OUT at lives 0
+with the score still climbing: seat one's pilot is out while the CPU wing
+(seat 2, the default co-op seat) keeps flying and scoring — the documented
+continue, not a stuck game. (2) opts 2->0 within ~2.4 s of THROW on a
+cleared field: the disposable-throw law already recorded here and in
+sim.js optDrones — flying drones are spent on enemy ram, hard-target strain
+and horizon exit. (3) The setup capsule label lagging its pickup by a
+sample: a harness read lag; the gold capsule and its label read on screen
+the instant the pickup lands. (4) The landscape stick riding over the
+playfield: #3986's landscape height-leg draws its row over whatever is
+above it — the accepted overlay zone, not a layout break.
+
+**found: 0** — every surface walked answered on both form factors; nothing
+player-visible missing against the cabinet.
+
 Scout notes (SCOUT R-TYPE rotation #44, #12590, slot a, 2026-12-30): played
 as a player on both form factors and held every surface against the cabinet
 and ART.md. Desktop (1280x720, real keys): attract dwell, a ~100 s organic
