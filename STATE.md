@@ -1,59 +1,79 @@
-# STATE — forge lane d (M5 Studio 2), session 2026-12-31, 3h box — one ship
+# STATE — forge lane b (M3 Studio 2), session 2026-12-31, 3h box — one ship
 
 ## Shipped this session
 
-### ICE CLIMBER CO-OP: the trailhead spawns side by side (#12825 → PR #12833 → 47f51f2, live)
+### MARBLE RUSH: scout round 2 — the progress bar escapes the phone pad (#12818 → PR #12826 → 73e984b, live)
 
-- **The pick.** Ladder rungs 1–5 all empty; the picker's weakest-stage kick
-  named `KICK ICE CLIMBER CO-OP 0 weak` (idle-kick 2026-12-31,
-  `weakestStage`; zero open QA feedback names the game — the score is the
-  README's unowned honest gaps). Its index 0 was a PHANTOM: the carrot
-  bullet's `SHIPPED (this PR)` notation is the carrot rotation that merged
-  as #12815, and parseGaps only declines hash-carrying bullets (#7870
-  law). Took index 1 — the oldest genuinely unowned gap: the trailhead
-  totem. Gapdedup confirmed `IceClimber#1` unique; filed #12825, claimed.
-- **The fix.** Both climbers started on the exact point (2.5, 32) — one
-  point reads as one figure, and the original's start is two bodies side by
-  side. `SPAWN_DX = [-0.15, +0.4]` in sim.js seats P1 west at 2.35 and P2
-  east at 2.9 (Δ 0.55) on every start path (`makeGame` + `nextMountain`).
-  The quiet window moved with them: the post's grab-zone edge is 2.3
-  (auto-grab law) and the bear's 0.85 reach ended at 2.55 on the old min
-  fence 3.4 — nowhere near 2.9. Band fence min 3.7 on all three mountains;
-  species aligned on one body plan (march 0.025, reach 0.75, hw 0.45 — the
-  bear keeps height 1.35 and the 0.11 sweep). One window [2.3, 2.95) hosts
-  the pair everywhere, 0.05 clear of both laws.
-- **The hop gate keeps its proof.** A hop pins the climber at the flank
-  face (4.70) while it falls; at fence 3.8 with the old body plan NO beast
-  phase left it clear of the reach (measured: the autopilot timed out at
-  900 ticks, 21 checks red). At 3.7 on the aligned plan the safe phase
-  window reopens (topi ~6 ticks/cycle, bear ~7.5) and `hopSafe`'s clone
-  dry-run finds it exactly. The shield rig's bearer moved inside the band:
-  the quiet-window law keeps a beast off any body clear of the fence, so
-  the old 2.8 placement could never be a death.
-- **Proof.** `icecheck` 181/181 (baseline 162 + 19 new — THE TRAILHEAD
-  PAIR pins order, side-by-side floor row, quiet window, re-seat through
-  the mountain change, and the 600-tick idle law on all three mountains);
-  `--mutate` 221/221, every mutant caught; `iceplay` 18/18 on real keys,
-  zero page errors; lint trio + build green. Desktop 1280×720 and phone
-  390×844@2x attract frames: red P1 and blue P2 side by side beside the
-  hammer post, topi to their east.
-- **README.** The totem bullet closes; the carrot bullet's phantom
-  `SHIPPED (this PR)` becomes `SHIPPED (#12815)` so the picker stops
-  phantom-kicking a shipped game.
-- Merged via `scripts/forge-merge.sh`; issue #12825 closed by the PR's
-  `Closes`.
+- **The pick.** The ladder walk at step 2 was empty (rungs 1–5). The live
+  claim from the previous lane-b session was #12818 (MARBLE RUSH scout r2);
+  `forge-claim.sh 12818 b` answered "already yours: resume it". Corpse note:
+  that session logged zero commits/branches and its final log report did not
+  match GitHub/git ground truth — trust GitHub/git only. Its stale vite was
+  squatting on 5178; reaped with `scripts/devstop.sh 5178`.
+- **The play.** Scout r2 as a player: desktop 1280×720 real keys (attract
+  shelf board + moving autopilot, GO, throttle + steer wobble, BRAKE
+  14.7→9.7 km/h, hop + spin on held A banking +150, BUMPER +50 kick,
+  fall→card→retry, pause, shelf 1 cleared GOLD 1351), the shelf-6 gate flow
+  (gate-armed at 82% progress, fall → THE GATE REMEMBERS → Space respawns at
+  the gate), shelf 10's fall caught by its gate; phone 390×844 + 844×390 real
+  touch (tap-to-start, CDP stick drag steer=-1, A tap). Zero pageerrors on
+  every leg.
+- **Ruled out (recorded in scout-log — do not re-hunt).** Sub-frame synthetic
+  taps drop the hop edge: `keyboard.press`/`touchscreen.tap` dispatch down+up
+  inside one 60 Hz tick, so `keys.has('Space')` is never true at tick time; a
+  real hold is 3+ ticks and the hop fires (the held-A spin-land +150 proves
+  the verb). Driver artifact — NOT input buffering to fix. The gate card's
+  "shelf 0 · run 0" is shelf score / run total (terse there, labelled on the
+  clear card — same fields).
+- **Found 1, built it: item 9 — round 1's only open bullet.** Phone HUD
+  occlusion re-measured live: portrait 390×844 renders the progress bar at
+  y738–748 inside the VirtualControls pad band (633–836), over the stick
+  well; landscape is visually clear (the bar rides the empty centre). The
+  fix is SSX #7778's rule — the bottom band belongs to the pad:
+  `bottom-[calc(14.5rem+var(--sab,0px))]` under
+  `(orientation: portrait) and (min-height: 560px)`; the pad's own bottom
+  offset carries the same `--sab`, so the clearance is inset-invariant; short
+  portrait and landscape/desktop keep the old anchor. Measured after: bar
+  y602–612 vs band top 633 (390×844), y425–435 vs 456 (375×667) — ~21 px of
+  sky either way. `sim.js` untouched (stateHash/autoPad byte-identical).
+- **Proof.** rollercheck 136/136; a four-leg browser probe (portrait, small
+  portrait, landscape, desktop — touch legs tap-start, because a keyboard
+  start hides the pad per #290 and would measure an empty band); prod
+  verified: chunk `MarbleRush-njWHMNDn.js` carries the fix live. README item
+  9 marked SHIPPED with the before/after numbers; scout-log rewritten
+  (MarbleRush found 1, issues += #12818).
+- **Rebase choreography (two lessons, both in the shift notes).** Lanes c
+  (Sonar) and d (Ice Climber) landed while #12826 waited on static → the PR
+  went unmergeable; `forge-merge.sh` refused cleanly (nothing half-merged)
+  and the recovery is rebase → resolve → `--force-with-lease` → re-run. The
+  scout-log.json conflict kept lane c's Sonar entry verbatim — and my
+  whole-file `json.dump` had re-escaped a dozen unrelated entries
+  (`ensure_ascii` defaults to True); regenerated byte-clean from
+  `origin/main` after a round-trip check, so the semantic diff is the
+  MarbleRush entry only (5+/4−). Touch shared JSON surgically.
+- Merged via `scripts/forge-merge.sh`; #12818 closed (building → shipped).
 
 ## Open questions
 
-None filed this session. No `waiting-jon` issues from lane d.
+- **#12697** (lane b — GRIND CITY ground: which concrete version becomes the
+  default?) — AWAITING, deadline 2027-01-01, the sweep owns it. Do not
+  execute or wait on it; past the deadline the warden takes the default.
+
+## Polish-pass judgment (step 5)
+
+No separate QA polish issue filed: all nine of MarbleRush's README honest-gap
+items are closed as of this ship (item 9 was the last), so there is nothing
+honest to list. Precedent: lane c's parked report — a duplicate issue would
+add no tracker value.
 
 ## Next
 
-Ladder as usual: step 2 claims from the picker. Ice Climber's honest-gaps
-list still carries four OPEN bullets (hammer-post readability, phone
-portrait pads over the floor band, blizzard's quiet announce, dead WATCH
-key) — the picker may offer the game again; the totem bullet is gone.
-Lanes b/c/e hold #12818/#12819/#12807; building-qa holds #12823/#12814/
-#11999 — untouched.
+Ladder as usual: step 2 claims from the picker. MarbleRush's honest-gaps
+list is now EMPTY — if the #7294 rotation offers the game again, a fresh-eyes
+scout r3 is the move. Lane d's report lists Ice Climber's four OPEN bullets
+(hammer-post readability, phone portrait pads over the floor band, blizzard's
+quiet announce, dead WATCH key). Held elsewhere, untouched: #12823 KARATEKA,
+#12814 GAUNTLET, #11999 SANDSTORM SORTIE. Landed this wrap window: lane e's Paperboy
+mailbox-aim gap (#12827 → #12837), lanes c/d wraps (#12831/#12834).
 
-DEPTH: lane=d work=#12825 peak=213352 compactions=1
+DEPTH: lane=b work=#12818 peak=81459 compactions=3
