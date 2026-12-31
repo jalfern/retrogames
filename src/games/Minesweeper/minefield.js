@@ -430,6 +430,19 @@ function adjOf(w, h) {
 // The referee. Works on a clone the caller hands in (open=1 open, mine=1
 // mine). `opts.chord:false` is the SLACK world — no shortcut allowed. Every
 // dig it cannot DERIVE is a guess, and fairness is exactly `guesses === 0`.
+// The completion's scopes (#12756): the pocket DFS is exponential in the
+// worst case, so it runs behind hard caps and FAILS OPEN — an aborted or
+// out-of-scope completion derives nothing and the old rule set's behavior is
+// byte-for-byte unchanged. COVER_CAP bounds the whole covered set (a stall
+// past this is not a pocket the completion was built for — the scout's whole
+// stall class sat at 11..34 covered); COMP_CAP bounds ONE component — masks
+// are int32 and 1 << pos wraps past 30; NODE_CAP bounds the DFS; ASSIGN_CAP
+// bounds the valid-assignment list.
+const COVER_CAP = 40
+const COMP_CAP = 30
+const NODE_CAP = 60000
+const ASSIGN_CAP = 20000
+
 function solveOn(s, opts = {}) {
     const useSubset = opts.subset !== false
     const useChord = opts.chord !== false
@@ -566,6 +579,183 @@ function solveOn(s, opts = {}) {
                 if (restLen && flagged === s.clue[i]) {
                     for (const c of cov) if (!s.flag[c] && !isMine(c) && !isSafe(c)) { safeStamp[c] = token; ruleOf[c] = 'chord'; safeSet.push(c) }
                     acted = true
+                }
+            }
+        }
+        // COMPLETION (#12756, scout round 2): single-square + subset can run
+        // out while the covered set is still DETERMINED. The browser scout
+        // proved it the hard way: a board the gate certified closes under its
+        // own certified plan 12/12, yet the step-by-step re-solve path (the
+        // one nextDigs, the WATCH seat and the attract demo all ride) stalled
+        // on HALF of them — with cells left that are safe in every consistent
+        // world. The game's own PROGNOSIS said it aloud: "NEEDS A GUESS from
+        // here (the gate would have rejected this board — file it)". So at the
+        // fixed point — no rule derived a safe cell, nothing opened, the next
+        // pass would be identical — enumerate the worlds the visible clues
+        // allow (the sweepcheck oracle's technique, turned inward) and derive
+        // what every world agrees on: a cell safe in every world is safe, a
+        // mine in every world is a mine. Logical consequence is monotone in
+        // information — more opened cells only ever remove worlds — so a board
+        // certified under THIS closure stays closable under any order of safe
+        // play: the marquee's promise stops being one plan's promise.
+        //
+        // The enumeration splits the covered set into CONSTRAINT COMPONENTS
+        // (cells linked by an opened clue that covers both). Each component
+        // is DFS'd on its own: cells take 0/1, partial clue sums prune
+        // (sum > need, or need still out of reach with the cells left), so a
+        // leaf is exactly a locally-valid assignment. Interior covered cells
+        // (no opened clue touches them) are free variables — one pseudo-
+        // component whose per-cell verdicts are {mine:1}/{safe:0}. A mine-
+        // budget DP stitches the components: a cell is forced when NO
+        // combination of the other components' achievable mine counts plus
+        // the forced cell reaches the board's total. Every stage is capped
+        // (COVER_CAP/NODE_CAP/ASSIGN_CAP) and any abort FAILS OPEN: the
+        // completion derives nothing, acted stands, and the old rule set's
+        // behavior is unchanged. Pocket-safe opens cells (acted); pocket-mine
+        // only feeds the ledger — mines never open, so they cannot unstick a
+        // pass and must not hold acted true or the loop spins to the cap.
+        if (safeSet.length === 0 && openCount < cells - s.totalMines) {
+            const covered = []
+            for (let i = 0; i < cells; i++) if (!open[i]) covered.push(i)
+            if (covered.length >= 2 && covered.length <= COVER_CAP) {
+                // frontier: covered cells an opened clue still covers
+                const byCell = new Map()
+                const F = new Set()
+                for (const i of clues) {
+                    for (const c of covC(i)) {
+                        F.add(c)
+                        let l = byCell.get(c)
+                        if (!l) byCell.set(c, l = [])
+                        l.push(i)
+                    }
+                }
+                // components by BFS over clue incidence
+                const comps = []
+                const compOf = new Map()
+                for (const start of F) {
+                    if (compOf.has(start)) continue
+                    const id = comps.length
+                    const cellsL = [], clueSet = new Set(), queue = [start]
+                    compOf.set(start, id)
+                    while (queue.length) {
+                        const c = queue.pop()
+                        cellsL.push(c)
+                        for (const i of byCell.get(c)) {
+                            if (clueSet.has(i)) continue
+                            clueSet.add(i)
+                            for (const d of covC(i)) if (!compOf.has(d)) { compOf.set(d, id); queue.push(d) }
+                        }
+                    }
+                    comps.push({ cells: cellsL, clues: [...clueSet] })
+                }
+                // interior pseudo-component: free variables, one each
+                const interior = covered.filter((c) => !F.has(c))
+                if (interior.length) comps.push({ cells: interior, clues: [], free: true })
+                const k = s.totalMines
+                // per component: the set of achievable mine counts, and per
+                // cell the counts achievable with that cell forced mine/safe
+                const compCounts = []
+                const fMine = [], fSafe = []
+                let aborted = false
+                for (const comp of comps) {
+                    const n = comp.cells.length
+                    if (!comp.free && n > COMP_CAP) { aborted = true; break }
+                    if (comp.free) {
+                        const all = new Uint8Array(k + 1)
+                        for (let c = 0; c <= Math.min(k, n); c++) all[c] = 1
+                        compCounts.push(all)
+                        // forcing ONE interior cell still leaves the other
+                        // interior cells free: the forced component's
+                        // achievable counts are {1..n} (mine) / {0..n-1} (safe)
+                        fMine.push(comp.cells.map(() => { const a = new Uint8Array(k + 1); for (let c = 1; c <= Math.min(k, n); c++) a[c] = 1; return a }))
+                        fSafe.push(comp.cells.map(() => { const a = new Uint8Array(k + 1); for (let c = 0; c <= Math.min(k, n - 1); c++) a[c] = 1; return a }))
+                        continue
+                    }
+                    const loc = new Map()
+                    comp.cells.forEach((c, q) => loc.set(c, q))
+                    const localClues = comp.clues.map((i) => ({ need: s.clue[i], cells: covC(i).map((c) => loc.get(c)) }))
+                    const ofCell = Array.from({ length: n }, () => [])
+                    localClues.forEach((lc, l) => { for (const q of lc.cells) ofCell[q].push(l) })
+                    const need = Int32Array.from(localClues, (lc) => lc.need)
+                    const L = localClues.length
+                    const sum = new Int32Array(L), left = new Int32Array(L)
+                    localClues.forEach((lc, l) => { left[l] = lc.cells.length })
+                    const out = []
+                    const dfs = (pos, mask, count) => {
+                        if (++nodes > NODE_CAP) { aborted = true; return }
+                        if (pos === n) { out.push({ mask, count }); if (out.length > ASSIGN_CAP) aborted = true; return }
+                        for (let v = 1; v >= 0; v--) {
+                            // a component can never contribute more mines than
+                            // the whole board has — prune the mine branch over budget
+                            if (v === 1 && count + 1 > k) continue
+                            let ok = true, applied = 0
+                            for (const l of ofCell[pos]) {
+                                sum[l] += v; left[l]--; applied++
+                                if (sum[l] > need[l] || sum[l] + left[l] < need[l]) { ok = false; break }
+                            }
+                            if (ok) dfs(pos + 1, mask | (v << pos), count + v)
+                            for (let t = 0; t < applied; t++) { const l = ofCell[pos][t]; sum[l] -= v; left[l]++ }
+                            if (aborted) return
+                        }
+                    }
+                    let nodes = 0
+                    dfs(0, 0, 0)
+                    if (aborted) break
+                    // count sets: component-wide, and per-cell forced
+                    const cc = new Uint8Array(k + 1)
+                    const fm = comp.cells.map(() => new Uint8Array(k + 1))
+                    const fs = comp.cells.map(() => new Uint8Array(k + 1))
+                    for (const a of out) {
+                        if (a.count <= k) cc[a.count] = 1
+                        for (let q = 0; q < n; q++) {
+                            if (a.count > k) continue
+                            if (a.mask & (1 << q)) fm[q][a.count] = 1
+                            else fs[q][a.count] = 1
+                        }
+                    }
+                    compCounts.push(cc)
+                    fMine.push(fm)
+                    fSafe.push(fs)
+                }
+                if (!aborted) {
+                    // sat(forced): does ANY consistent world put `forced` the
+                    // way it says and total exactly k mines? The true board is
+                    // one such world, so a false here is a modeling bug — fail
+                    // open rather than derive on a broken premise.
+                    const sat = (forced) => {
+                        let acc = new Uint8Array(k + 1)
+                        acc[0] = 1
+                        for (let j = 0; j < comps.length; j++) {
+                            const sets = forced && forced.j === j
+                                ? (forced.v ? fMine[j][forced.q] : fSafe[j][forced.q])
+                                : compCounts[j]
+                            const next = new Uint8Array(k + 1)
+                            let any = 0
+                            for (let a = 0; a <= k; a++) {
+                                if (!acc[a]) continue
+                                for (let b = 0; b <= k - a; b++) if (sets[b]) { next[a + b] = 1; any = 1 }
+                            }
+                            if (!any) return false
+                            acc = next
+                        }
+                        return acc[k] === 1
+                    }
+                    if (sat(null)) {
+                        let derivedSafe = 0
+                        for (let j = 0; j < comps.length; j++) {
+                            for (let q = 0; q < comps[j].cells.length; q++) {
+                                const c = comps[j].cells[q]
+                                if (isMine(c) || isSafe(c)) continue
+                                if (!sat({ j, q, v: 1 })) { safeStamp[c] = token; ruleOf[c] = 'pocket-safe'; safeSet.push(c); acted = true; derivedSafe++ }
+                                else if (!sat({ j, q, v: 0 })) { mineStamp[c] = token; ruleOf[c] = 'pocket-mine'; mineSet.push(c) }
+                            }
+                        }
+                        // Closure exhausted with nothing derivable: the state
+                        // is a true fixed point (the subset-mines re-derivations
+                        // that held acted true change no state — mines never
+                        // open, the solver never flags). Say so: one guess.
+                        if (!derivedSafe) acted = false
+                    }
                 }
             }
         }

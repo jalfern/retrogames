@@ -75,8 +75,17 @@ it.
   `chord`/`step`), the zero-guess solver (`solve`), the attract autopilot
   (`nextDigs`), and `stateHash` for the determinism check.
 - **Every derived cell carries a witness.** `plan` entries are `{x, y, rule}` —
-  `single-mines` / `single-safe` / `subset-mines` / `subset-safe` / `chord`. A
-  dig with no rule is a bug the witness audit catches.
+  `single-mines` / `single-safe` / `subset-mines` / `subset-safe` / `chord` /
+  `pocket-safe` / `pocket-mine`. A dig with no rule is a bug the witness audit
+  catches.
+- **The rule set is closed under worlds (#12756).** Single-square + subset can
+  run out while the covered pocket is still DETERMINED — the scout's stall left
+  cells safe in EVERY consistent world that the pair rules could not crack. At
+  the fixed point (no safe cell derived, nothing opened, the next pass
+  identical) `solveOn` enumerates the worlds the visible clues allow —
+  constraint components, capped DFS, a mine-budget DP — and derives what every
+  world agrees on. Every stage is capped; any abort FAILS OPEN to the old rule
+  set. Story: "The board that said 'file it'" below.
 - **The solver throws when it derives a lie** (a mine proven safe, or a safe
   cell proven mine). An earlier version certified boards the autopilot then
   lost on, because the fairness gate and the generator ran the *same* unsound
@@ -101,8 +110,8 @@ reset is on the same line as the loop header.
 
 ## The harness can fail — and one that can't is a lie
 
-`sweepcheck` (Node, in the CI `static` gate) has eight anchored mutants, each a
-previously-fixed bug put back or a fresh ceiling stripped. All eight die, and
+`sweepcheck` (Node, in the CI `static` gate) has nine anchored mutants, each a
+previously-fixed bug put back or a fresh ceiling stripped. All nine die, and
 **two are caught by an independent oracle, not the solver's own assertion:**
 
 The oracle enumerates every mine assignment the *visible clues* allow for a
@@ -253,6 +262,58 @@ dim-`?` ink pixels in the cell instead of a centre-pixel diff — the exact
 centre of a "?" lands in the curve/stem gap at some font sizes, which made the
 old check a seed/antialias lottery (red once, green once, same code).
 
+## The board that said 'file it' (#12756)
+
+Scout round 2 played MINESWEEPER as a player and followed the game's OWN hint
+order — `nextDigs`, the step-by-step re-solve the WATCH seat, the attract demo
+and every prognose ride — and the board died at 69/71 opened. Two cells left,
+both safe in EVERY consistent world (the scout's brute force: exactly one
+world fits the visible clues), and the game's own DebugKit answered the
+question a player would ask: `NEEDS A GUESS from here: guesses=0 stuck=2 (the
+gate would have rejected this board — file it)`. The marquee says EVERY BOARD
+IS PROVEN GUESS-FREE; the game's own prover said guess. In Node the split was
+stark: the gate's one-shot certified plan won 36/36 boards, the step-by-step
+walk stalled on HALF of them (13/36) — diverging from the certified order at
+step 4 and losing derivability the one-shot order never lost.
+
+The root cause is order, not luck: **derivability under single-square + subset
+is not monotone along safe play.** The gate certified one order; the hint path
+walks another; a certified board can hand the walker a pocket the pair rules
+cannot crack even though logic has already decided it. One plan's promise is
+not the marquee's promise.
+
+The fix makes the rule set closed under worlds: when a pass derives no safe
+cell — a true fixed point, nothing opened, the next pass identical — `solveOn`
+enumerates what the visible clues allow and derives the agreement. The covered
+set splits into constraint components (cells linked by an opened clue); each
+component is DFS'd on its own — cells take 0/1, partial clue sums prune — and
+a mine-budget DP stitches the components: a cell is forced when NO combination
+of the others' achievable mine counts plus the forced cell reaches the board's
+total. A cell safe in every world is dug as `pocket-safe`; a mine in every
+world is ledgered as `pocket-mine` (mines never open, so they never hold
+`acted` true). Logical consequence is monotone in INFORMATION — opened cells
+only ever remove worlds — so a board certified under this closure stays
+closable under any order of safe play.
+
+The enumeration is exponential in the worst case, so every stage is capped
+(COVER_CAP 40 covered, COMP_CAP 30 per component — int32 masks — NODE_CAP 60k
+nodes, ASSIGN_CAP 20k assignments) and any abort FAILS OPEN: the completion
+derives nothing and the old rule set's behavior is byte-for-byte unchanged. A
+fixed point the completion cannot crack now exits as ONE GUESS instead of
+spinning the 324-pass ceiling with `acted` held true by subset-mines
+re-derivations — which is why planting got FASTER, not slower (71ms/board vs
+291 in the scout's battery: the gate repairs toward solvable boards more
+often, and each stuck candidate dies in one pass).
+
+Proof: sweepcheck's HINT-PATH CLOSURE section walks the scout's stall class
+(3 difficulties, edge/corner clicks, offset seeds) and requires every board
+to close with witnessed digs; the `pocket-blind` mutant (world check stripped
+— the completion becomes a guess in a prover's coat) dies on the throw-guards;
+the guess-dig probe pins the ambiguous end (3 consistent worlds → `guesses=1`,
+empty plan — the completion made the other legs inert against the poisoned
+path, so this synthetic board is the only leg it can still fire on); the Node
+battery ran 101/101 hint-path wins, customs included.
+
 ## Conventions / gotchas
 
 - The solver is fast but not free: GENERAL can plant in ~0.7 s on a slow box
@@ -272,8 +333,9 @@ Verify: `npm run sweepcheck` (and `-- --mutate`) for the engine,
 **MINESWEEPER** (`/minesweeper`) is the arcade's logic-only title: three
 difficulties (COLT/SAPPER/GENERAL), every board **guess-free by construction** —
 the generator ships a board only after a solver playing *just the rules the
-player learns* (single-square + subset-pair, chord as a strippable shortcut)
-proves it closes with zero forced guesses, then re-proves it with chord
+player learns* (single-square + subset-pair, a world-enumeration completion
+when the pair rules run out, chord as a strippable shortcut) proves it closes
+with zero forced guesses, then re-proves it with chord
 **forbidden** (the slack gate). Cursor + tap play, attract autopilot.
 
 The one contract that keeps it honest: **the solver is the gate, so the solver
@@ -284,7 +346,7 @@ planting was unreachable in the app, while `plantAt` called directly passed ever
 Node check). Full notes — the stale-scratch bug, the oracle that had to stop
 trusting the solver's ledger to become able to fail, and the two green-tested-nothing
 oracle versions — are in **[`src/games/Minesweeper/README.md`](src/games/Minesweeper/README.md)**.
-Verify with `npm run sweepcheck` (`-- --mutate` = 8/8 mutants die, incl.
+Verify with `npm run sweepcheck` (`-- --mutate` = 9/9 mutants die, incl.
 `flag-devour` — the #3009 chord bug put back — and `timer-cap` — the #3026
 VFD ceiling stripped; in the `static` gate) and
 `npm run sweepplay` (Chrome, real keys only; in `verify`).
@@ -351,3 +413,27 @@ proven by `sweepplay`'s own touch section). Held against Windows Minesweeper
   over screen. `sweepplay`'s
   FLAG MODE section proves the arm/disarm, the rerouted verb, the cycle and
   the cursor hue on real pixels.
+
+Scout round 2 (#12756, slot c, 2026-12-31) — played as a player: attract on
+desktop 1280x720 (tagline cycles, zero pageerrors), a careful real-keys run
+through the solver's own order (the stall above — 69/71 on a board the
+marquee calls guess-free; the game's own prognose said "file it"), the death
+reveal + juice, chord-short deficit pips, F2 flag mode, pause, the WATCH seat
++ takeover, SAPPER/GENERAL plant timing, cursor clamps at the board edge;
+then phone 390x844 on trusted CDP touch (tap-to-start, tap-dig, long-press
+flag on a COVERED cell, the pad's FLAG/DIG faces, the CUSTOM chip by tap) and
+the 844x390 landscape reseat. Found 2: the hint-path stall (BUILT same
+session — #12756, essay above) and the landscape reseat below (not built —
+one ship per session). Ruled out by play, not filed: the attract copy's
+mouse/keyboard verbs and the over-card grammar (wording), the pad faces (FLAG
+and DIG both land by tap), portrait readability (382px canvas, 17.4px cells —
+fine).
+
+- **OPEN — landscape phones collapse the board to a stamp.** At 844x390 the
+  canvas reseats to 165x97.5px (measured): GENERAL's 22x13 field lands at
+  ~7.5px cells — clues illegible — while the D-pad and the FLAG/DIG faces own
+  the corners and the middle band sits empty. Portrait is fine (382px canvas,
+  17.4px cells, tap-dig and long-press both verified). The reseat should hand
+  the board the landscape's width and dock or shrink the pad; canvas scaling
+  is shell territory (docs/GAME-SHELL.md), so this is a filing, not a guess.
+  (#12756, scout shot p06-general-landscape.png.)
