@@ -1518,6 +1518,16 @@ const SuperMarioGame = () => {
             ctx.fillRect(bx + 28, by - 12, 8, 10)
         }
 
+        // #12759 (ART.md Rule 2 — the house bar for characters): the hero
+        // trails, sways or settles after the motion ends. Two sprite-local
+        // additions inside drawMario only — no gameplay, controls or
+        // difficulty change: (a) a slow two-frame idle breath (the cap and
+        // the overall strap buttons settle 1px, alternating on a slow tick)
+        // so the stand pose is not a frozen frame, and (b) a run-stop
+        // settle — cap + strap carry the run's momentum 1px past the halt
+        // and ease home over the next ticks.
+        let mcStopLag = 0
+        let mcWasRun = false
         const drawMario = () => {
             if (mario.invuln > 0 && Math.floor(tick / 3) % 2 === 0) return
             const { x, y, w, big, facing } = mario
@@ -1530,6 +1540,19 @@ const SuperMarioGame = () => {
             const rising = !mario.onGround && mario.vy <= 0 && !dying
             const falling = !mario.onGround && mario.vy > 0 && !dying
             const flail = Math.floor(tick / 4) % 2
+            // #12759 Rule-2 settle + idle breath (sprite-local, see above).
+            // The lag counter starts the frame the run ends and steps the cap
+            // + strap 1px in the facing direction for its first four ticks,
+            // then eases home; the breath alternates on a slow tick only
+            // while standing still on the ground.
+            if (!dying) {
+                if (run) { mcStopLag = 0; mcWasRun = true }
+                else if (mcWasRun) { mcStopLag = 9; mcWasRun = false }
+                else if (mcStopLag > 0) mcStopLag--
+            }
+            const lagX = mcStopLag > 3 ? 1 : 0
+            const breath = !run && mario.onGround && !dying && !rising && !falling
+                && Math.floor(tick / 26) % 2 === 1 ? 1 : 0
             ctx.save()
             ctx.translate(px(x + w / 2), px(y))
             ctx.scale(facing, 1)
@@ -1550,8 +1573,8 @@ const SuperMarioGame = () => {
             const odark = fire ? C.marioRedDark : C.marioBlueDark
             if (big) {
                 // hat — crown, brim, and the brim's underside shadow on the brow
-                ctx.fillStyle = red; ctx.fillRect(2, 0, 11, 4); ctx.fillRect(0, 3, 13, 2)
-                ctx.fillStyle = dark; ctx.fillRect(0, 4, 13, 1)
+                ctx.fillStyle = red; ctx.fillRect(2 + lagX, breath, 11, 4); ctx.fillRect(0 + lagX, 3 + breath, 13, 2)
+                ctx.fillStyle = dark; ctx.fillRect(0 + lagX, 4 + breath, 13, 1)
                 // face — skin, shade column at the back, eye, sideburn, moustache
                 ctx.fillStyle = skin; ctx.fillRect(2, 5, 9, 5)
                 ctx.fillStyle = C.marioSkinShade; ctx.fillRect(2, 6, 2, 3)
@@ -1564,7 +1587,7 @@ const SuperMarioGame = () => {
                 // overalls — blue, hem shadow, strap buttons
                 ctx.fillStyle = blue; ctx.fillRect(3, 14, 8, 8); ctx.fillRect(2, 12, 3, 4); ctx.fillRect(9, 12, 3, 4)
                 ctx.fillStyle = odark; ctx.fillRect(3, 20, 8, 2)
-                ctx.fillStyle = C.coin; ctx.fillRect(3, 12, 1, 1); ctx.fillRect(10, 12, 1, 1)
+                ctx.fillStyle = C.coin; ctx.fillRect(3 + lagX, 12 + breath, 1, 1); ctx.fillRect(10 + lagX, 12 + breath, 1, 1)
                 // arms — skin with cuff shade; lifted for the fall stride, up
                 // for the death pop, alternating through the tumble
                 ctx.fillStyle = skin
@@ -1602,8 +1625,8 @@ const SuperMarioGame = () => {
                 else { ctx.fillRect(2, 25, 5, 3); ctx.fillRect(7, 25, 5, 3) }
             } else {
                 // small mario — same shading + face language as the big sprite
-                ctx.fillStyle = red; ctx.fillRect(2, 0, 8, 3); ctx.fillRect(0, 2, 11, 2) // hat
-                ctx.fillStyle = C.marioRedDark; ctx.fillRect(0, 3, 11, 1) // brim shadow
+                ctx.fillStyle = red; ctx.fillRect(2 + lagX, breath, 8, 3); ctx.fillRect(0 + lagX, 2 + breath, 11, 2) // hat
+                ctx.fillStyle = C.marioRedDark; ctx.fillRect(0 + lagX, 3 + breath, 11, 1) // brim shadow
                 ctx.fillStyle = skin; ctx.fillRect(2, 4, 7, 4) // face
                 ctx.fillStyle = C.marioSkinShade; ctx.fillRect(2, 5, 1, 3)
                 ctx.fillStyle = C.black; ctx.fillRect(6, 5, 1, 1) // eye
