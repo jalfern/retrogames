@@ -383,12 +383,16 @@ export function drawEnemies(ctx, g, tick) {
             ctx.lineWidth = 3 * k
             const h0 = posAt(g, edge, Math.max(0.02, e.t - 0.065))
             const h1 = posAt(g, edge, Math.min(1, e.t + 0.065))
-            ctx.beginPath(); ctx.moveTo(h0.x - p.x, h0.y - p.y); ctx.lineTo(h1.x - p.x, h1.y - p.y)
-            let ap = null
-            if (band > 0) {
-                ap = posAt(g, edge + side * 0.62 * open, e.t)
-                ctx.lineTo(ap.x - p.x, ap.y - p.y); ctx.lineTo(h1.x - p.x, h1.y - p.y)
-            }
+            // #12720 bullet 3 — the fold language begins at depth. The deep band
+            // kinks the same single stroke toward the face (55% of the fold apex)
+            // so the silhouette reads "hinged flap" at t < 0.45 instead of a dash
+            // lying on the edge line; the full fold + white-hot core still arrive
+            // at band 1, the midrib at band 2 (stroke counts 1/2/3 unchanged, so
+            // the #298 depth-variant gates hold).
+            const foldK = band > 0 ? 1 : 0.55
+            ctx.beginPath(); ctx.moveTo(h0.x - p.x, h0.y - p.y)
+            const ap = posAt(g, edge + side * 0.62 * open * foldK, e.t)
+            ctx.lineTo(ap.x - p.x, ap.y - p.y); ctx.lineTo(h1.x - p.x, h1.y - p.y)
             ctx.stroke()
             if (band > 0) {
                 ctx.shadowBlur = 0; ctx.strokeStyle = '#ffe2e2'; ctx.lineWidth = 1.4 * k
