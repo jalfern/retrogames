@@ -34,6 +34,10 @@ const HUD_H = 32 // px reserved for the mine-count/timer bar riding above the bo
 // (#10073) releases the pad band and the board fills its budget, the slack
 // would push the last clue row under the pad's bottom edge.
 const HUD_STACK = HUD_H + 6
+// #12780: input-device detection for the copy verbs — capability-based (the
+// SSX convention), never event-based: a coarse pointer or touch support means
+// the player's hand has no right button, so mouse verbs would be lies.
+const TOUCH = typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)')?.matches === true || 'ontouchstart' in window)
 const CUR = {
     l: ['ArrowLeft', 'KeyA'], r: ['ArrowRight', 'KeyD'],
     u: ['ArrowUp', 'KeyW'], d: ['ArrowDown', 'KeyS'],
@@ -198,6 +202,59 @@ const LS = {
     set: (k, v) => localStorage.setItem(k, v),
 }
 
+// #12780 reseat helpers — both measure live DOM rects at call time (resize,
+// the per-frame syncHud, the attract-entry rAF), never at render time, and
+// both write their style only when the target changes so a per-frame caller
+// never thrashes layout.
+const rectsIntersect = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+
+// Bullet 1: at 844x390 the toast's 26% top lands it 13px inside the HUD bar.
+// When the two rects intersect, drop the toast just below the bar; otherwise
+// restore the house 26% explicitly — an empty string would clear React's
+// inline style and the wrapper would fall to its static position.
+const reseatToast = () => {
+    const tw = document.querySelector('[data-sweep-toast="1"]')
+    const hud = document.querySelector('[data-sweep-hud="1"]')
+    if (!tw || !hud) return
+    const hit = rectsIntersect(tw.getBoundingClientRect(), hud.getBoundingClientRect())
+    const want = hit ? `${Math.round(hud.getBoundingClientRect().bottom) + 6}px` : '26%'
+    if (tw.style.top !== want) tw.style.top = want
+}
+
+// Bullet 2: the attract copy stack is one measurable block. In landscape the
+// bottom-anchored stack sits on the demo canvas, so when a copy line's rect
+// intersects the canvas rect the whole stack scales into the wider side band
+// (no pad clusters mount during attract — VirtualControls is play/custom
+// only — so both bands are clear chrome). Portrait keeps the stack as-is:
+// ruled out of #12780. pb-24's 96px bottom lift rides the transform so the
+// stack stays bottom-anchored at any scale.
+const reseatAttract = () => {
+    const stack = document.querySelector('[data-sweep-attract-stack="1"]')
+    const cv = document.querySelector('canvas[data-sweep-stage="1"]')
+    if (!stack || !cv) return
+    stack.style.transform = ''
+    const W = window.innerWidth
+    const H = window.innerHeight
+    if (W <= H) return
+    const cr = cv.getBoundingClientRect()
+    let contentW = 0
+    let hit = false
+    for (const kid of stack.children) {
+        const kr = kid.getBoundingClientRect()
+        if (!kr.width || !kr.height) continue
+        contentW = Math.max(contentW, kr.width)
+        if (rectsIntersect(kr, cr)) hit = true
+    }
+    if (!hit || !contentW) return
+    const band = cr.left >= W - cr.right ? { l: 0, w: cr.left } : { l: cr.right, w: W - cr.right }
+    const s = Math.min((band.w * 0.92) / contentW, 1)
+    if (s < 0.55) return // the band cannot hold readable copy — leave it alone
+    const tx = (band.l + band.w / 2) - (W / 2) * s
+    const ty = (H - 96) * (1 - s)
+    stack.style.transformOrigin = '0 0'
+    stack.style.transform = `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) scale(${s.toFixed(3)})`
+}
+
 const MinesweeperGame = () => {
     const stageRef = useRef(null)
     const groundRef = useRef(null)
@@ -284,6 +341,15 @@ const MinesweeperGame = () => {
             'radial-gradient(140% 115% at 50% 50%, rgba(0,0,0,0) 52%, rgba(0,0,0,0.58) 100%)',
         ].join(', ')
     }, [])
+
+    // #12780: entering attract mounts the copy stack, but nothing resizes then —
+    // toAttract does not fire a window resize and syncHud is dormant (gs is
+    // null). One rAF past the mount, re-scale the stack against the canvas.
+    useEffect(() => {
+        if (screen !== 'attract') return undefined
+        const id = requestAnimationFrame(reseatAttract)
+        return () => cancelAnimationFrame(id)
+    }, [screen])
 
     useEffect(() => {
         const wrap = stageRef.current
@@ -578,8 +644,11 @@ const MinesweeperGame = () => {
                 handleEvents(gs)
                 finish(gs)
                 // #1353: the plant timing was dev text a first-time player
-                // could not parse; the honest line teaches the mouse verbs.
-                say('CLICK TO DIG · RIGHT-CLICK TO FLAG')
+                // could not parse; the honest line teaches the verbs.
+                // #12780: the verbs follow the hand — a finger has no right
+                // button, so the touch page says TAP / HOLD; the desktop line
+                // is byte-identical to the one sweepplay pins.
+                say(TOUCH ? 'TAP A TILE TO DIG · HOLD TO FLAG' : 'CLICK TO DIG · RIGHT-CLICK TO FLAG')
             }, 30)
         }
 
@@ -923,6 +992,10 @@ const MinesweeperGame = () => {
             const ph = pe ? Math.round(pe.getBoundingClientRect().height) : 0
             const pb = pe ? publishedBand() : -1
             if (pe !== lastPadEl || ph !== lastPadH || pb !== lastPadBand) { lastPadEl = pe; lastPadH = ph; lastPadBand = pb; resize() }
+            // #12780: the toast's 26% top can land inside the HUD bar in short
+            // landscape; re-measure every frame while the toast is up (the
+            // helper writes only on change, so a quiet frame costs two rects).
+            if (toast > 0) reseatToast()
         }
 
         const frame = (ts) => {
@@ -1254,6 +1327,12 @@ const MinesweeperGame = () => {
             canvas.style.height = `${Math.max(1, Math.floor(canvas.height * s))}px`
             const bar = hudRef.current.bar
             if (bar) bar.style.width = canvas.style.width
+            // #12780: a rotation (or the pad's band landing) moves both rects —
+            // re-drop the toast and re-scale the attract stack against the new
+            // geometry. resize() early-returns on a zero-size wrap, so the
+            // attract reseat only ever runs against a real canvas.
+            reseatToast()
+            reseatAttract()
         }
         window.addEventListener('resize', resize)
 
@@ -1439,12 +1518,17 @@ const MinesweeperGame = () => {
             {/* #4287: the toast lives in the play area (the house style — ArenaArchery
                 top-1/4, BardsTale top-[28%]), not the top chrome band, so it never
                 draws over the ARCADE/FEEDBACK/PAUSE/PADS buttons. */}
-            <div className={`absolute inset-x-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`} style={{ top: '26%' }}>
+            <div data-sweep-toast="1" className={`absolute inset-x-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`} style={{ top: '26%' }}>
                 <div ref={setHud('toast')} className="text-center text-amber-100 font-mono font-bold text-lg transition-opacity duration-500 px-4" style={{ opacity: 0, textShadow: '0 0 12px #f60, 0 2px 6px #000' }} />
             </div>
 
             {screen === 'attract' && (
-                <div className="absolute inset-0 bg-gradient-to-b from-black/25 via-black/10 to-black/50 flex flex-col items-center justify-end pb-24 text-center px-6 pointer-events-none">
+                <div className="absolute inset-0 bg-gradient-to-b from-black/25 via-black/10 to-black/50 pointer-events-none">
+                    {/* #12780: the overlay keeps the dim gradient (the attractcheck
+                        dimFrom pin); the copy stack becomes its own measured child —
+                        reseatAttract scales THIS block into the clear side band in
+                        landscape, so every line measures clear of the demo canvas. */}
+                    <div data-sweep-attract-stack="1" className="flex h-full flex-col items-center justify-end pb-24 text-center px-6">
                     <h1 className="text-4xl font-black mb-3" style={{ color: '#ffd23e', textShadow: '3px 0 0 #b06a3f, -3px 0 0 #4ad7ff, 0 10px 24px #000' }}>MINESWEEPER</h1>
                     <AttractMessage className="mb-2 text-amber-100/80" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-white">{PRESS}</p>
@@ -1482,6 +1566,7 @@ const MinesweeperGame = () => {
                         edge. No % float, no overlapping z-layers. */}
                     {screen === 'attract' && <AttractWatchButton className="mt-3" />}
                     <p className="font-mono text-[11px] font-bold tracking-widest text-emerald-200/70 mt-2">{WATCH_ATTRACT_HINT}</p>
+                    </div>
                 </div>
             )}
 
