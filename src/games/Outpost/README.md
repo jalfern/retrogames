@@ -176,13 +176,19 @@ npm run outpostplay               # Chrome, real keys, pixels vs state
   from 70, keeps the peak red, and flickers alarm-red while the starve
   countdown runs — render-side only, the sim's clock is untouched; the
   legend gained a `warming` entry.
-- **A FARM designation leaves no mark on the map — CLOSED (#12770, FARM
-  bullet 2); RALLY still toast-only.** DIG posts an `x` on the rock while it
-  waits in the queue; FARM posted nothing on the soil until a dwarf plants
-  it — a thin `"` at 53% alpha vanished at play scale, and the JOBS count
-  chip was the only evidence a farm plot exists. **Built in this PR:** a
-  designated plot now paints a tilled-soil wash (the seedling green at 40%)
-  under a full-alpha `"` on the paint layer, so the plot square reads before
-  a dwarf plants it, and the legend gained a `" farm` entry. Render-side
-  only, the sim untouched. RALLY still posts nothing but a toast — that
-  half of the bullet stays open.
+- **Designations left no mark on the map — CLOSED (#12770 bullet 2, both
+  halves).** DIG posts an `x` on the rock while it waits in the queue; FARM
+  posted nothing on the soil until a dwarf plants it — a thin `"` at 53%
+  alpha vanished at play scale, and the JOBS count chip was the only
+  evidence a farm plot exists. **Built:** a designated plot now paints a
+  tilled-soil wash (the seedling green at 40%) under a full-alpha `"` on
+  the paint layer, so the plot square reads before a dwarf plants it.
+  RALLY was toast-only — one line, then gone while the order stood and
+  the colony walked. **Built:** while the order is up the beacon stairs
+  breathe gold (the beacon's own hue, a tile-local wash on the anvil-ember
+  law — the glow never leaves its cell) under a full-alpha `!` drawn small
+  above the `>`, so the assembly call reads on the map for exactly as long
+  as it stands, and the re-tap that calls it off removes it with the toast.
+  The legend gained a `! rally` entry. Render-side only, the sim untouched —
+  the proven runs stay byte-identical, and the autopilot's own rally pass
+  means the attract demo shows the marker too.

@@ -446,6 +446,24 @@ const OutpostGame = () => {
                 }
                 else if (j.kind === 'forge') { ctx.fillStyle = '#b8c6ff88'; ctx.fillText('+', j.x * CW + CW / 2, j.y * CH + CH - 7) }
             }
+            // #12770 bullet 2 (RALLY half): the call was toast-only — one
+            // line, then gone, while the order stood and the colony walked.
+            // The beacon's own hue carries the call now: the stairs tile
+            // breathes gold under a `!` drawn small above the `>`, so both
+            // read in one cell. Pure function of tick, same law as the anvil
+            // ember — same cave, same paint. Render-side only; the sim's
+            // rally state is untouched.
+            if (gs.rally) {
+                const sx = gs.cave.stairs[0], sy = gs.cave.stairs[1]
+                const px = sx * CW, py = sy * CH
+                const a = (0.22 + 0.14 * Math.sin(gs.tick * 0.15)).toFixed(3)
+                ctx.fillStyle = `rgba(255,210,62,${a})`
+                ctx.fillRect(px + 1, py + 1, CW - 2, CH - 2)
+                ctx.font = `bold 11px monospace`
+                ctx.fillStyle = '#ffe9a3'
+                ctx.fillText('!', px + CW / 2, py + 11)
+                ctx.font = `bold ${CH - 6}px monospace`
+            }
             // The forge breathes (#12786): one ember pulse per anvil, a pure
             // function of tick and cell — no RNG, same cave, same fire.
             if (gs.forgeN > 0) {
@@ -799,7 +817,7 @@ const OutpostGame = () => {
                     the free middle band; portrait (above the pad) and desktop
                     (no pad) are untouched. */}
                 <div data-op-legend="1" className="absolute inset-x-0 bottom-2 portrait:[bottom:calc(0.5rem+var(--vcpad-h,0px))] max-lg:landscape:mx-auto max-lg:landscape:max-w-[25rem] text-center font-mono text-[11px] leading-4 text-white/70" style={{ textShadow: '0 1px 0 #000, 0 0 6px #000' }}>
-                    <span style={{ color: '#f2f5ff' }}>@</span> dwarf · <span style={{ color: '#ffd23e' }}>@</span> haul · <span style={{ color: '#ff9e4a' }}>@</span> warming · <span style={{ color: '#ff5d5d' }}>@</span> hungry · <span style={{ color: '#7ddc5d' }}>o</span> crop · <span style={{ color: '#ffd23e' }}>&gt;</span> beacon · <span style={{ color: '#2f9e44' }}>*</span> bush · <span style={{ color: '#d8b23e' }}>%</span> ore · <span style={{ color: '#b8c6ff' }}>H</span> anvil · <span style={{ color: '#4ad7ff' }}>&amp;</span> depot · <span style={{ color: '#ff7d5d' }}>x</span> dig · <span style={{ color: '#7ddc5d' }}>&quot;</span> farm
+                    <span style={{ color: '#f2f5ff' }}>@</span> dwarf · <span style={{ color: '#ffd23e' }}>@</span> haul · <span style={{ color: '#ff9e4a' }}>@</span> warming · <span style={{ color: '#ff5d5d' }}>@</span> hungry · <span style={{ color: '#7ddc5d' }}>o</span> crop · <span style={{ color: '#ffd23e' }}>&gt;</span> beacon · <span style={{ color: '#2f9e44' }}>*</span> bush · <span style={{ color: '#d8b23e' }}>%</span> ore · <span style={{ color: '#b8c6ff' }}>H</span> anvil · <span style={{ color: '#4ad7ff' }}>&amp;</span> depot · <span style={{ color: '#ff7d5d' }}>x</span> dig · <span style={{ color: '#7ddc5d' }}>&quot;</span> farm · <span style={{ color: '#ffe9a3' }}>!</span> rally
                 </div>
             </div>
 
