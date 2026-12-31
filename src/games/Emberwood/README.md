@@ -248,6 +248,16 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
 
 ## Honest gaps (QA polish pass will own these)
 
+- **(scout 2026-12-31, #12939 round 49) THE WOOD's heart-container chest answered
+  A on one side and swung steel at the other.** The chest at (12,1) sits ON a
+  tree tile, so the game's own chest-seat law — chests are solid, approach from
+  the tile below and face up — has no seat here: (12,2) is `T`. A clean A press
+  from the west seat (11,1) faced east opened nothing on real keys and on
+  deterministic sim-step pads (no say bubble, no heart up, no chest fx — the
+  press fell through to a sword swing at the trunk), while the chest did yield
+  when approached from the east. A reward that ignores A from half its seats
+  reads as broken.
+
 - **(scout 2026-12-30, #12623 round 46) The crack chars in ASHFELL ASCENT and
   HOLLOW SPIRE II sat one tile off their meta cracks — SHIPPED (#12632).** The
   bombable crack box drew on a walkable floor tile and the hero walked straight
