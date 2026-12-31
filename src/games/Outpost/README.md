@@ -137,8 +137,13 @@ npm run outpostplay               # Chrome, real keys, pixels vs state
   from 70, keeps the peak red, and flickers alarm-red while the starve
   countdown runs — render-side only, the sim's clock is untouched; the
   legend gained a `warming` entry.
-- **A FARM designation leaves no mark on the map.** DIG posts an `x` on the
-  rock while it waits in the queue; FARM posts nothing on the soil until a
-  dwarf plants it, and RALLY posts nothing but a toast — the JOBS count chip
-  is the only evidence a farm plot exists. The queue is this game's
-  interface and two of its three verbs are invisible on the field.
+- **A FARM designation leaves no mark on the map — CLOSED for FARM (#12770
+  bullet 2); RALLY still toast-only.** DIG posts an `x` on the rock while it
+  waits in the queue; FARM posted nothing on the soil until a dwarf plants
+  it — a thin `"` at 53% alpha vanished at play scale, and the JOBS count
+  chip was the only evidence a farm plot exists. **Built in this PR:** a
+  designated plot now paints a tilled-soil wash (the seedling green at 40%)
+  under a full-alpha `"` on the paint layer, so the plot square reads before
+  a dwarf plants it, and the legend gained a `" farm` entry. Render-side
+  only, the sim untouched. RALLY still posts nothing but a toast — that
+  half of the bullet stays open.
