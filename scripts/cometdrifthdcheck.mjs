@@ -4708,8 +4708,8 @@ if (!SKIP_BROWSER) {
     // #7894: the bump thud must really shake the screen. The kart is placed
     // just past the escape law's wall at point 40; the live loop's own surface
     // resolver clamps it and fires the bump — the gate listened for 'PLAYER',
-    // so every scrape was silent. waitForFunction polls per animation frame,
-    // so it catches the shake peak before the 0.86/frame decay drops it.
+    // so every scrape was silent. (#12920: the sample grades the peak-hold —
+    // the live decay outruns the poll at low fps; see the note at the gate.)
     await new Promise((r) => setTimeout(r, 1500))
     const b8 = await launch()
     try {
@@ -4726,9 +4726,20 @@ if (!SKIP_BROWSER) {
             P.x = x; P.y = y; P.a = a; P.idx = 40; P.hint = 40; P.v = 6; P.bumpCd = 0
             P.spinT = 0; P.driftT = 0; P.charge = -1; P.boostT = 0; P.offroad = false
         }, { x: p8.x + Math.cos(p8.a + Math.PI / 2) * off8, y: p8.y + Math.sin(p8.a + Math.PI / 2) * off8, a: p8.a + Math.PI / 2 })
-        const shook = await page8.waitForFunction(() => window.__cometHDTest.fx().shake >= 5, null, { timeout: 15000 }).then(() => true, () => false)
-        const shakeNow = await page8.evaluate(() => window.__cometHDTest.fx().shake)
-        ok(shook, `scraping the cliff wall shakes the screen (live shake ${shakeNow}; pre-#7894 the bump gate never fired — scrapes were silent)`)
+        // #12920: grade the #12885 peak-hold (fx().shakePeak), not the live
+        // decay. At 6.5 fps one rAF frame advances ~9 catch-up ticks and the
+        // 0.86/tick decay drops the bump's 7 to ~1.8 INSIDE the frame that
+        // fired it — the per-frame poll never catches a peak it cannot outrun
+        // (measured across three runs on one M5: live reads 5.2 / 6 / 0 — the
+        // 0 is the catch-up batch, not a silent scrape). The hold belongs to
+        // THIS scrape: every camera-shake source >= 5 is player-only (COMET
+        // boost <= 8, link <= 12, spin 16, bump 7 — rival events are distant
+        // audio), and the player sits idle on the grid until this gate's own
+        // placement, so no attract leftover can raise the peak. The threshold
+        // is untouched (>= 5): a scrape that never fires holds 0 and reddens.
+        const shook = await page8.waitForFunction(() => window.__cometHDTest.fx().shakePeak >= 5, null, { timeout: 15000 }).then(() => true, () => false)
+        const shakeNow = await page8.evaluate(() => window.__cometHDTest.fx().shakePeak)
+        ok(shook, `scraping the cliff wall shakes the screen (held peak ${shakeNow}; pre-#7894 the bump gate never fired — scrapes were silent)`)
     } finally {
         await b8.close()
     }
