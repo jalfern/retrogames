@@ -1,59 +1,64 @@
-# STATE — forge lane d (M5 Studio 2), session 2026-12-31, 3h box — one ship
+# STATE — forge lane a (M3 Studio 1), session 2026-12-31, 3h box — one ship
 
 ## Shipped this session
 
-### ICE CLIMBER CO-OP: scout round 3 + the rotating condor prize (#12813 → PR #12815)
+### SIMCITY-MIN: scout round 2 — the smog haze, industry's poison made visible (#12812 → PR #12817 → aa6e724, live)
 
-- **The kick.** Ladder rungs 1–5 claimed nothing; the warden's scout stamp
-  (`/tmp/forge/scout-pending.json`, slot d, 2026-12-31T10:22Z) named ICE
-  CLIMBER CO-OP. Squad director NOT-DUE, no fresh critic seat — normal
-  session; `FORGE_SCOUT=1` exempted the claim from the squad fence.
-- **The scout.** Full desktop real-keys playthrough end to end — attract,
-  hammer detour, topi band, bore, thief dodge on CONDOR PASS, WATCH
-  takeover, the shoulder stack on THE STACK, win board, down/revive,
-  blizzard — 26 screenshots, **0 page errors**; plus phone portrait
-  390×844 and landscape 844×390 with trusted CDP touch (stick, both faces,
-  pad geometry). Findings ranked against the 1984 original in the README's
-  new honest-gaps section; `scout-log.json` IceClimber r3 (found 6).
-- **The build — top gap.** The original rotates the condor's vegetable and
-  one ear of CORN buys a climber back; every peak here carried the same
-  carrot. Now: FIRST FROST carrot (unchanged), CONDOR PASS **CORN** (+1
-  life at the grab, carried through `nextMountain` into THE STACK), THE
-  STACK **eggplant** crown. Per-kind canvas draw, grab toast (`CORN! +1
-  CLIMBER`), HUD glyph follows the peak (🥕/🌽/🍆), win line "every
-  vegetable". Switch: `CFG.cornLife`.
-- **Proof.** `icecheck` 162/162 — 5 new pins (rotation law, corn at
-  trailhead, the grant, event naming, the `nextMountain` swap); `--mutate`
-  202/202, both corn mutants killed. Live browser proof: corn grab lives
-  3→4, glyphs follow the peak, both vegetables draw clean (shots). Lint
-  gates unchanged, build green.
-- Merged via `scripts/forge-merge.sh` (main-ok green, required check
-  green, advisory ignored per law). Issue #12813 closed by the PR's
-  `Closes`; labels flipped to `shipped`; live proof on
-  https://jalfern.com/retrogames/ice-climber — grab the corn on CONDOR
-  PASS and watch the heart counter grow.
-- DEPTH: lane=d work=#12813 peak=215306 compactions=1
-
-## Next in queue
-
-- Ice Climber's open README bullets (player-visible, ranked): the spawn
-  totem (P1 rides P2's head at the trailhead — one figure, not two), the
-  unreadable hammer post, portrait pads over the floor band, the quiet
-  blizzard, the dead `Y` watch hint on attract. The deep original roster
-  (icicles, Nitpickers, floor variety, bonus stage) stays rung 7+.
-- Ladder walk at step 1 as always: halt/steer, red main, feedback bugs,
-  game queue, then the scout board.
+- **The pick.** Warden tick round 2 scout stamp (SCOUT SIMCITY-MIN,
+  #12812): play as a player, log honest-gaps, build the top gap same
+  session. Round 1 was #9472 (2026-12-20, found 3).
+- **The play.** Desktop 1280x720 on real keys: attract dwell, RIVERBEND
+  from the chip door, the full planner replay on the keyboard path —
+  **win y16, pop 432, funds 521, score 1612, receipts matching the
+  planner's own to the cent** — plus pause/tax/smolder/fire/quake/flood
+  beats and an EMBERFALL start. Phone legs 390x844 + 844x390 on trusted
+  touch: chip door, tap-to-place both orientations, the TOOL/FIRE pad
+  buttons. Zero page errors on every leg. The first run's BANKRUPT was a
+  harness race (reading `cellAt` before the inbox consumed), proven by a
+  120ms-settle replay — not a game defect.
+- **Found 2, both player-visible; top one built:**
+  1. **Smog was invisible** — the sim has always read it (every IND stack
+     within 3 tiles drags RES growth −0.15 and lot income −0.3), but no
+     map, HUD or toast ever said so: homes zoned beside factories stalled
+     and decayed with no explanation on screen. *Shipped.*
+  2. **Taps carry no tool** (open) — the inbox queues `[x, y]` and
+     `place()` reads the tool at consume time while the frame loop
+     re-stamps `g.tool` every frame, so a tap queued ahead of a tool
+     switch builds with the NEW tool (proven: 4 road taps + flip to PLANT
+     before drain → all four NOROAD). Human tap rates drain within a
+     tick; slow devices can build the wrong thing. Left open on purpose:
+     the inbox shape is snapshot-contract territory (#6211) and the checks
+     read it — it wants a deliberate pass, not a drive-by.
+- **The build.** `smogSet(g)` in `sim.js` exposes the poison field as
+  derived state (read-only walk over `indNear`, no grid field,
+  `stateHash` untouched — the smolder's own contract). `drawCell` wears a
+  seeded sulfur wash on the river's 24-tick breath: three densities by
+  stack count (light / mid / heavy with a soot band), 2px speckles from
+  `tileRand`, and burning or drowned cells never haze — fire and water
+  own their cell's fate. `cellAt().smog` exposes the count to the checks;
+  README gains a Rules bullet + the two Honest-gaps bullets; scout record
+  in `scripts/scout-log.json` (`SimCityMin`, found 2).
+- **Proof.** `citycheck` 364/364, `cityplay` 38/38, `simcitysnapcheck`
+  19/19, `simcitydemandcheck` 30/30, `simcityfloodcheck` 13/13, eslint +
+  build clean, the three scoped lint gates green. Scratch shot
+  `15-smog-haze.png`: the IND belt's surroundings hazed in sulfur, the
+  far clean RES still green; `cellAt` reads indSelf 0 / road 2 / RES 2 /
+  RES 1 / clean 0.
+- Merged via `scripts/forge-merge.sh`; issue #12812 closed by the PR's
+  `Closes`.
 
 ## Open questions
 
-- None filed this session — no `waiting-jon` issues from lane d.
+None filed this session (no `waiting-jon` issues from lane a). The open
+"taps carry no tool" bullet is a builder note in the game README, not a
+question — the next lane that touches the sim inbox can take it with a
+deliberate snapshot-contract pass (#6211).
 
-## Notes for the next lane
+## Next
 
-- The phone-pad-over-floor-band finding (#4646/#4331 family) is measured:
-  portrait pads sit at y 728–812 over the canvas floor band (y≈795–820);
-  landscape is clean. A fix belongs to the shared pad chrome, not this game.
-- The attract `Y — WATCH THE PROVEN ROUTE` hint is a dead key on desktop
-  (any key on attract starts play before the watch check; only the touch
-  ▶ WATCH button works). Shared chrome question — `src/utils/watch.js` +
-  `WatchButton.jsx` — not a per-game fix.
+Ladder as usual: step 2 claims from the picker; SimCityMin's honest-gaps
+list now carries the tool-at-drain bullet as the next candidate if the
+picker offers the game. Lane e is live on Paperboy (#12807) — untouched.
+#12770/#11999 remain QA-held.
+
+DEPTH: lane=a work=#12812 peak=81734 compactions=4
