@@ -114,6 +114,24 @@ function indNear(g, x, y) {
     return n
 }
 
+// #12812 the smog field, made readable: the SAME poison the year economy
+// reads (the −0.15·smog growth term and the −0.3·smog income term) exposed
+// as derived state for the renderer — a read-only walk, no grid field,
+// `stateHash` untouched (the smolder's contract). Maps cell index → IND
+// stack count for every non-industrial cell with industry within 3 tiles;
+// IND itself is the source, never the victim, so it stays out of the map.
+export function smogSet(g) {
+    const m = new Map()
+    for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+            if (g.grid[idx(x, y)].t === T.IND) continue
+            const n = indNear(g, x, y)
+            if (n > 0) m.set(idx(x, y), n)
+        }
+    }
+    return m
+}
+
 // developed residents within reach — the workforce industry consumes. An
 // industry tile bootstraps at level 1 (the jobs that residents follow), but it
 // only rises PAST level 1 while homes stand nearby; a bare stack of factories

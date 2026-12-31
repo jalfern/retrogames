@@ -31,6 +31,14 @@ with a fixed tax rate, starting funds, population target and deadline.
 - **Tools**: ROAD, PLANT, RES, COM, IND, PARK, FIRE, LEVEE, DOZE. A road must exist
   before any non-road tool can place on that cell — the corridor law.
 - **Power**: plants light their radius; unlit zones never grow (`lit` set).
+- **Smog** (#12812): industry poisons the land around it — every IND stack
+  within 3 tiles drags a resident lot's growth value (−0.15 a stack) and
+  every lot's tax income (−0.3 a stack). The map shows it: poisoned land
+  wears a seeded sulfur haze, three densities by stack count, on the
+  river's 24-tick breath. Derived state like the smolder (`smogSet(g)` —
+  a read-only walk, no grid field, `stateHash` untouched), and
+  `cellAt().smog` exposes the count. Parks read as the cleanser they are
+  (+0.15 growth value and +0.5 income an adjacent park pays back).
 - **Growth is block-by-block**: a lot rises a level only when RCI demand says
   up and its per-cell phase cooldown `(x*7 + y*13 + lvl*2) % 3` has elapsed.
   Demand is the original's jobs-vs-people balance: `jobF = J>P+6 ? 1.4 :
@@ -250,3 +258,27 @@ FIELD) — the honest decline is wired for every other key.
   record reads `new personal best on this map`, an older one reads
   `personal best on this map: year N`. `restore()` shows the same line from
   storage without rewriting it (a replay is not a new charter).
+- ~~Smog is invisible: industry quietly poisons the land around it — every
+  IND stack within 3 tiles drags a resident lot's growth value (−0.15 a
+  stack) and every lot's tax income (−0.3 a stack) — and nothing on the map,
+  the HUD or a toast ever said so. A player who zoned homes beside factories
+  watched blocks stall and decay with no explanation on screen; the pollution
+  pressure the 1989 original's zones live under was a thing you could see and
+  plan around, and here it was a footnote in the income formula.~~
+  #12812: shipped — the smog haze: every non-industrial cell with IND within
+  3 tiles wears a seeded sulfur wash on the river's 24-tick breath, three
+  densities by stack count, under fire and water (they own a cell's fate —
+  the smolder's rule). Derived state like the smolder (`smogSet(g)` — a
+  read-only walk, no grid field, `stateHash` untouched), and `cellAt().smog`
+  exposes the count to the checks. Parks read as the cleanser they are.
+- **Taps carry no tool**: the inbox queues `[x, y]` and `place()` reads the
+  tool at CONSUME time while the frame loop re-stamps `g.tool` every frame —
+  so a tap queued ahead of a tool switch builds with the NEW tool. At human
+  tap rates the queue drains within a tick and this never shows; on a slow
+  device, or a fast double-tap into T, the wrong thing gets built or the tap
+  dies on a deny (proven in the scout's scratch: four road taps queued, tool
+  flipped to PLANT before drain → all four NOROAD-denied, nothing built; with
+  a settle each becomes a road). The fix is to stamp the tool onto the tap at
+  input time — but the inbox shape is snapshot-contract territory (#6211
+  round-trips the inbox) and the checks read it, so it wants a deliberate
+  pass, not a drive-by.

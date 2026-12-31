@@ -17,7 +17,7 @@ import { PRESS, MESSAGES } from './attract.js'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
-import { CFG, T, newCity, step, stateHash, litSet, moveCursor, tapInbox, smolderingSeeds, fireForecasts, quakeWatch } from './sim.js'
+import { CFG, T, newCity, step, stateHash, litSet, smogSet, moveCursor, tapInbox, smolderingSeeds, fireForecasts, quakeWatch } from './sim.js'
 import { W, H, SCEN } from './scen.js'
 import { plan } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, NO_GUIDE } from '../../utils/watch'
@@ -263,7 +263,7 @@ const SimCityMinGame = () => {
             const t = gs.grid[y * W + x].t
             return t === T.ROAD || t === T.PLANT
         }
-        const drawCell = (x, y, c, tk, lit, smolder) => {
+        const drawCell = (x, y, c, tk, lit, smolder, smogN) => {
             const px = x * TILE, py = y * TILE
             if (c.t === T.WATER) {
                 // #6046 banks: water touching land gets a shallow tone and a
@@ -662,6 +662,31 @@ const SimCityMinGame = () => {
                     ctx.fillRect(px + 11 + (tileRand(x, y, 72) % 5), py + 10 + (tileRand(x, y, 73) % 6), 1, 1)
                 }
             }
+            // #12812 the smog haze: poisoned land wears the industry's own
+            // breath — a seeded sulfur wash on the river's 24-tick clock,
+            // three densities by stack count (the sim's −0.15·smog growth
+            // and −0.3·smog income terms, made visible). Burning or drowned
+            // cells never haze — fire and water own their cell's fate, the
+            // smolder's rule. Positions are seeded (tileRand), so no two
+            // hazes are twins.
+            if (smogN > 0 && !c.burn && !c.flood) {
+                const tier = smogN >= 5 ? 2 : smogN >= 3 ? 1 : 0
+                const ph = Math.floor(tk / 24) % 2
+                ctx.fillStyle = ['rgba(138,130,86,0.16)', 'rgba(138,130,86,0.26)', 'rgba(126,118,78,0.34)'][tier]
+                ctx.fillRect(px + 2, py + 2, TILE - 4, TILE - 4)
+                const specks = 3 + tier * 3
+                for (let k = 0; k < specks; k++) {
+                    const qx = px + 3 + (tileRand(x, y, 80 + k) % (TILE - 8)) + (ph && k % 3 === 0 ? 1 : 0)
+                    const qy = py + 3 + (tileRand(x, y, 90 + k) % (TILE - 8))
+                    ctx.fillStyle = k % 2 ? '#8a8256' : '#6e684e'
+                    ctx.fillRect(qx, qy, 2, 2)
+                }
+                if (tier === 2) {
+                    // the thick belt: a soot band along the tile's top edge
+                    ctx.fillStyle = 'rgba(70,66,52,0.30)'
+                    ctx.fillRect(px + 2, py + 2, TILE - 4, 4)
+                }
+            }
             // seam only on built cells — bare turf stays seamless (#8719)
             if (c.t !== T.GRASS) edge(px, py)
         }
@@ -669,6 +694,10 @@ const SimCityMinGame = () => {
         const paint = () => {
             const tk = gs.tick
             const lit = litSet(gs)
+            // #12812 the smog field, read fresh every frame like the lit set —
+            // derived state, never a grid field, so the haze can never disagree
+            // with the poison the economy actually reads.
+            const smog = smogSet(gs)
             // #6099/#6110: the smolder set and the fire forecast — BOTH derived
             // from the fire script every frame in ONE walk (a handful of seeds;
             // the walk is the export's whole job), never a grid field, so the
@@ -689,7 +718,7 @@ const SimCityMinGame = () => {
             }
             ctx.fillStyle = '#0c1410'
             ctx.fillRect(-4, -4, PXW + 8, PXH + 8)
-            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) drawCell(x, y, gs.grid[y * W + x], tk, lit.has(y * W + x), smolderSet.has(y * W + x))
+            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) drawCell(x, y, gs.grid[y * W + x], tk, lit.has(y * W + x), smolderSet.has(y * W + x), smog.get(y * W + x) || 0)
             // #6278 the fire plan made visible: while the FIRE tool is in hand,
             // the douse law stops being a footnote. Every cell a standing station
             // covers — Chebyshev CFG.fireRadius, the SAME reach the lifecycle's
@@ -1059,7 +1088,7 @@ const SimCityMinGame = () => {
                     // strikeY] per smoldering seed; a -1,-1 strike is the dud
                     // year (nothing developed anywhere for the law to strike).
                     forecast: fireForecasts(gs).map((f) => [f.x, f.y, f.strike ? f.strike[0] : -1, f.strike ? f.strike[1] : -1]),
-                    cellAt: (x, y) => { const c = gs.grid[y * W + x]; return c ? { t: c.t, lvl: c.lvl, burn: c.burn, scar: c.scar, flood: c.flood } : null },
+                    cellAt: (x, y) => { const c = gs.grid[y * W + x]; return c ? { t: c.t, lvl: c.lvl, burn: c.burn, scar: c.scar, flood: c.flood, smog: smogSet(gs).get(y * W + x) || 0 } : null },
                     evLog: evLog.slice(-120),
                 }),
                 start: startPlay,
