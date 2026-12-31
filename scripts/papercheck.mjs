@@ -7,12 +7,13 @@
 //
 // Sections: no-random · route audit (a window the geometry would steal is a
 // build failure) · engine pins (the door window edge, the lean gate, the cart
-// sweep, the dog lunge, the crash ledger, the F-throw, stage clear) ·
-// the proven run (all three stages, at MID) · THE SLACK RULE (every stage
-// re-solved at FULL THROTTLE and at a CRAWL with the door windows 2px tighter
-// per side AND with zero spare papers) · the coach pins (#10841: door 1's
-// window is unchanged with the coach on, and the miss event names an honest
-// cause) · determinism.
+// sweep, the dog lunge, the crash ledger, the F-throw, stage clear) · the
+// breakage layer (#12718: non-want doors are targets — smash, pay, never
+// rebuild the streak) · the proven run (all three stages, at MID) · THE SLACK
+// RULE (every stage re-solved at FULL THROTTLE and at a CRAWL with the door
+// windows 2px tighter per side AND with zero spare papers) · the coach pins
+// (#10841: door 1's window is unchanged with the coach on, and the miss event
+// names an honest cause) · determinism.
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -257,6 +258,40 @@ function driveCollect(g, sTick, input) {
     return ev
 }
 
+// ------------------------------------------------------- the breakage layer ----
+section('BREAKAGE (#12718) — non-want doors are targets, not deliveries')
+{
+    // slot 2 of MAPLE STREET is '.' — a house that never ordered the paper
+    const nw = houseList(STAGES[0]).find((h) => !h.want)
+    ok(!!nw, 'MAPLE STREET has at least one non-want house to smash')
+    const g = makeGame(0)
+    drive(g, nw.s - 8, {})
+    g.x = nw.side * 20                       // lean toward the target's kerb
+    g.streak = 2
+    const ev = run(g, { throw: nw.side })
+    for (let i = 0; i < 30 && g.flights.length; i++) ev.push(...run(g, {}))
+    ok(ev.some((e) => e.type === 'break'), 'a centre throw at a non-want house did not smash')
+    ok(g.broken === 1 && g.breakage === CFG.breakPts, `breakage ledger: broken=${g.broken} points=${g.breakage}`)
+    ok(g.delivered === 0 && g.streak === 2, `a smash is not a delivery: delivered=${g.delivered} streak=${g.streak} (breakage never builds the streak)`)
+    ok(g.score >= CFG.breakPts, `the smash paid: score=${g.score}`)
+    // a second paper at the same window misses SMASHED and pays nothing more
+    const score2 = g.score
+    const ev2 = run(g, { throw: nw.side })
+    for (let i = 0; i < 30 && g.flights.length; i++) ev2.push(...run(g, {}))
+    ok(ev2.some((e) => e.type === 'miss' && e.cause === 'smashed'), `a second throw at the broken window must miss SMASHED: ${JSON.stringify(ev2.map((e) => e.type + (e.cause ? ':' + e.cause : '')))}`)
+    ok(g.broken === 1 && g.score === score2, `the broken window paid twice: broken=${g.broken} score+=${g.score - score2}`)
+    // the hash must SEE a broken house
+    const h1 = makeGame(0)
+    const h2 = makeGame(0)
+    h2.houses[h2.houses.findIndex((h) => !h.want)].broken = true
+    ok(stateHash(h1) !== stateHash(h2), 'stateHash ignores smashed windows')
+    // every stage plants both economies: wants to serve AND doors to smash
+    for (let i = 0; i < STAGES.length; i++) {
+        ok(STAGES[i].wantCount > 0 && STAGES[i].wantCount < houseList(STAGES[i]).length,
+            `stage ${i}: ${STAGES[i].wantCount} wants of ${houseList(STAGES[i]).length} doors — both economies must exist on the route`)
+    }
+}
+
 // ------------------------------------------------------------------- the proven run ----
 section('THE PROVEN RUN (the attract demo replays exactly this)')
 let proven = null
@@ -264,9 +299,11 @@ let proven = null
     const t0 = Date.now()
     proven = solveGame({})
     ok(proven.ok, `the autopilot did NOT win the series: ${proven.why}`)
-    ok(proven.delivered === proven.total, `the proven run dropped ${proven.total - proven.delivered} papers at the doors`)
+    ok(proven.delivered === proven.wantTotal, `the proven run delivered ${proven.delivered}/${proven.wantTotal} subscriptions`)
+    ok(proven.broken === proven.total - proven.wantTotal, `the proven run smashed ${proven.broken} windows (want ${proven.total - proven.wantTotal} — the solver throws at every door, so every non-want door is a smash)`)
+    ok(proven.breakage === proven.broken * CFG.breakPts, `breakage ledger: ${proven.breakage} pts != ${proven.broken} x ${CFG.breakPts}`)
     ok(proven.crashes === 0, `the proven run crashed ${proven.crashes} times — the demo must be perfect`)
-    console.log(`  ..    ${proven.script.length} ticks, ${proven.delivered}/${proven.total} doors, score ${proven.score}, ${Date.now() - t0} ms`)
+    console.log(`  ..    ${proven.script.length} ticks, ${proven.delivered}/${proven.wantTotal} subs, ${proven.broken} smashed, score ${proven.score}, ${Date.now() - t0} ms`)
 }
 
 // ------------------------------------------------------------------- the slack rule ----
@@ -274,11 +311,11 @@ section('SLACK RULE — tighter windows, full throttle, a crawl, zero spare pape
 {
     const wTight = CFG.wwin - 4            // -2px PER SIDE: one tick less per edge at MID
     const hi = solveGame({ v: PEDAL[2], wwin: wTight })
-    ok(hi.ok && hi.delivered === hi.total && hi.crashes === 0, `FULL THROTTLE with windows ${wTight}: ${hi.ok ? 'won' : hi.why}`)
-    console.log(`  ..    hi (v=${PEDAL[2]}, w=${wTight}): ${hi.ok ? 'WINS ' + hi.delivered + '/' + hi.total : 'loses'}`)
+    ok(hi.ok && hi.delivered === hi.wantTotal && hi.crashes === 0, `FULL THROTTLE with windows ${wTight}: ${hi.ok ? 'won' : hi.why}`)
+    console.log(`  ..    hi (v=${PEDAL[2]}, w=${wTight}): ${hi.ok ? 'WINS ' + hi.delivered + '/' + hi.wantTotal : 'loses'}`)
     const lo = solveGame({ v: PEDAL[0], wwin: wTight })
-    ok(lo.ok && lo.delivered === lo.total && lo.crashes === 0, `CRAWL with windows ${wTight}: ${lo.ok ? 'won' : lo.why}`)
-    console.log(`  ..    lo (v=${PEDAL[0]}, w=${wTight}): ${lo.ok ? 'WINS ' + lo.delivered + '/' + lo.total : 'loses'}`)
+    ok(lo.ok && lo.delivered === lo.wantTotal && lo.crashes === 0, `CRAWL with windows ${wTight}: ${lo.ok ? 'won' : lo.why}`)
+    console.log(`  ..    lo (v=${PEDAL[0]}, w=${wTight}): ${lo.ok ? 'WINS ' + lo.delivered + '/' + lo.wantTotal : 'loses'}`)
     const mid = solveGame({ wwin: wTight })
     ok(mid.ok, `MID with windows ${wTight}: ${mid.ok ? 'won' : mid.why}`)
 
@@ -295,9 +332,9 @@ section('SLACK RULE — tighter windows, full throttle, a crawl, zero spare pape
         t++
     }
     CFG.sparePapers = saveSpare
-    ok(g.end === 'win' && g.delivered === proven.total && crashed === 0 && g.papers === 0,
-        `zero-spare replay: end=${g.end} delivered=${g.delivered}/${proven.total} papersLeft=${g.papers} crashes=${crashed} — the route must fit its own paper count with NONE spare`)
-    console.log(`  ..    zero-spare: ${g.delivered} doors on exactly ${g.delivered} papers, ${g.papers} left`)
+    ok(g.end === 'win' && g.delivered === proven.wantTotal && crashed === 0 && g.papers === 0,
+        `zero-spare replay: end=${g.end} delivered=${g.delivered}/${proven.wantTotal} papersLeft=${g.papers} crashes=${crashed} — the route must fit its own paper count with NONE spare`)
+    console.log(`  ..    zero-spare: ${g.delivered} subs + ${g.broken} smashed on exactly ${proven.total} papers, ${g.papers} left`)
 }
 
 // ------------------------------------------------------------------ determinism ----
@@ -465,7 +502,7 @@ if (MUT) {
     //    slack, not a bug; this mutant breaks DP-vs-sim agreement instead.)
     mut('steer 2.4 -> 0.3 (DP/witness agreement)', { steer: 0.3 }, () => {
         const r = solveGame({})
-        return r.ok && r.delivered === r.total && r.crashes === 0
+        return r.ok && r.delivered === r.wantTotal && r.crashes === 0
     })
 
     // 6. door windows slashed to 4px — slack must STOP being slack
@@ -484,6 +521,17 @@ if (MUT) {
         g.x = h0.side * 20
         run(g, { throw: h0.side }, 12)
         return g.subs === 1 && g.bills.length === 1 && g.score === 150
+    })
+
+    // 8. the breakage layer pays nothing — smashing a non-subscriber's window
+    //    becomes pure waste again (the #12718 scout find, re-broken on purpose)
+    mut('breakPts=0 (the smash is scenery)', { breakPts: 0 }, () => {
+        const g = makeGame(0)
+        const nw = houseList(STAGES[0]).find((h) => !h.want)
+        drive(g, nw.s - 8, {})
+        g.x = nw.side * 20
+        run(g, { throw: nw.side }, 12)
+        return g.broken === 1 && g.breakage === 75 && g.score === 75
     })
 }
 

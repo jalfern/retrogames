@@ -82,6 +82,19 @@ to believe a DP the sim doesn't honour.
   return lap; these routes are one-pass, so the throw happens the moment the
   boy rides past after signing the house up. `subEcon=false` is the mutant
   that dies when the economy stops paying.
+- **The breakage layer pays for anger (#12718).** A house that never ordered
+  the paper is not a delivery — it is a target. A leaned paper that lands in
+  a non-want door's window smashes it: a flat `breakPts` (75), no streak, and
+  the window stays broken for the rest of the route — a second paper misses
+  SMASHED, the way a delivered door misses DONE. The original's Breakage
+  Bonus scored exactly this rage at non-subscribers' windows, lamps and
+  statues (arcade-history.com; MobyGames lists "damaged non-subscriber
+  property" among the scored actions). Both economies drink from one paper
+  stack — every door takes a paper either way — so the slack rule's zero-spare
+  ladder still fits, the proven run reads 43 subscriptions + 34 smashed of 77
+  doors, and a route's PERFECT is now all its subscriptions served (the
+  non-want doors were never deliveries to begin with). `breakPts=0` is the
+  mutant that dies when the smash stops paying.
 
 ## The route's bed (#10840)
 
@@ -134,6 +147,68 @@ holds on pause), drawn last in `paint()` so it rides over everything,
 including the attract demo. The final stageclear is the win's close above —
 it gets no banner.
 
+## Honest gaps
+
+Scout round 2 (#12718, slot d, 2026-12-30): played as a player — attract dwell
+on desktop 1280x720, a naive first-timer run on real keys (mash + sloppy
+steer: 13 lean flails, 21 misses, 13 `empty` events, died on stage 2), a
+skilled probe-driven full-series run (17 deliveries, 11 tips, died on stage 2
+to the dog/cart roster), and phone 390x844 + 844x390 on CDP touch (tap-to-
+start, stick drag, A/B taps, landscape); zero pageerrors on every leg. Held
+against the 1989 Accolade/Atari original (Wikipedia's Paperboy article,
+MobyGames, the GameFAQs Amiga manual, arcade-history.com). Ranked by what a
+player would miss in the first two minutes:
+
+- ~~The breakage layer: a paper thrown at a house that never ordered is pure
+  waste~~ SHIPPED (#12718) — the original pays a Breakage Bonus for smashing
+  non-subscribers' windows, lamps and statues (arcade-history.com; MobyGames
+  scores "damaged non-subscriber property"). Built same session: a non-want
+  door takes a smash (+75 flat, no streak), the window stays broken for the
+  route, a second paper misses SMASHED; the HUD trades the redundant SUBS chip
+  for SMASHED, the end card counts the wreckage, the attract copy teaches the
+  smash, and papercheck's BREAKAGE section pins smash/pay/never-rebuild with
+  the `breakPts=0` mutant dying for it.
+- The end-of-day training course is missing — the original ends every delivery
+  route with a BMX bonus course: ramps, barriers and paper targets worth
+  250 each plus a time bonus, on its own music, with no life at stake
+  (Wikipedia; the arcade-museum entry; Giant Bomb). Ours rolls straight from
+  the last doorstep into the next street — the stage-clear banner is the whole
+  ceremony. The biggest remaining gap: it needs a course segment type in the
+  sim, a target-throw objective in the planner and ramp art in the render — a
+  sibling-stage slice, handed over as a staged plan, not a patch on the route
+  machine (#10816 dir 3).
+- No paper resupply on the route — the original's stack runs dry mid-route and
+  bundle pickups reset it to full (MobyGames: "must collect additional bundles
+  during play"; Edgepedia's history). Ours deals `houseCount + 6` per stage and
+  answers `empty` when the stack is out — the naive scout run hit 13 `empty`
+  events before it learned. Partially mitigated (a stage's supply now exactly
+  fits its doors, so a clean run never runs dry), but a messy run still ends
+  its route in silence where the cabinet had bundles on the grass.
+- No week structure, no difficulty choice, no route map — the original is a
+  Monday-to-Sunday week across three streets with score multipliers (Easy
+  Street 1x, Middle Road 2x, Hard Way 3x) and a daily street-overview map
+  between deliveries (Wikipedia; the GameFAQs Amiga manual). Ours is three
+  themed stages at one speed: the progression reads as levels, not a week on
+  a paper round, and the player never chooses their street.
+- The hazard roster is thin — the original fields cars, dogs, skateboarders,
+  breakdancers, construction workers, rolling tires, lawnmowers, drunkards and
+  a tornado (Wikipedia; MobyGames). Ours has three families — dogs, crossing
+  carts, crates — and the scout's skilled run died to exactly those three.
+- One target per house — the original accepts a paper at the mailbox OR the
+  doorstep, the mailbox worth more (MobyGames: "delivering to a mailbox is
+  worth more than landing a paper on a porch"). Ours has a single door-window
+  target, so the aim decision the original teaches never happens.
+
+Ruled out by play, not filed: the attract (live demo on the proven route,
+cycling copy, the WATCH seat), the phone pad at both sizes (tap-to-start,
+stick drag x 0→64, A throws, B present, landscape reseats), the pause overlay,
+the stage-clear banner, the win close and its fanfare. Polish notes for a
+later pass — not gaps per #10816: the registry pad declares no aLabel, so the
+phone A face reads the default FIRE instead of the game's throw verb (#11970
+family), and the desktop HUD pill clips against the app-chrome rail at
+1280x720 (app-level chrome; logged in the scout's issue, ArenaArchery
+precedent).
+
 ## Files
 
 - `sim.js` — the pure tick machine. s-forward + lateral x, bang-bang
@@ -152,8 +227,9 @@ it gets no banner.
   where the physics put him. Also the bed director (#10840): screen/stage/
   pause → theme, level and tempo, shell state only.
 - `scripts/papercheck.mjs` — route audit (a window a crate/crossing would
-  steal is a build failure), engine pins, the proven run, the slack ladder,
-  determinism, seven mutants. `scripts/paperplay.mjs` — Chrome, real keys only:
+  steal is a build failure), engine pins, the breakage layer (#12718: smash,
+  pay, never rebuild the streak), the proven run, the slack ladder,
+  determinism, eight mutants. `scripts/paperplay.mjs` — Chrome, real keys only:
   timed throws, lean gate, crash ledger, death, restart, pixels vs physics, the route's bed (#10840) —
    and the look of 1989, graded in pixels (#186): a column of fully-opaque
    road/grass pixels must stay flat — 3+ luminance edges (Δ≥5) or a 10th–90th
@@ -167,7 +243,8 @@ it gets no banner.
 
 `CFG`: `wwin` (16), `steer` (2.4), `PEDAL` [1.2, 2.0, 2.8], `dogR` (30),
 `carAhead` (26), `carSpd` (3), `stun` (45), `iframes` (120), `subEcon` (true),
-`subBonus` (100), `tipR` (16), `billDelay` (10), `billFly` (16). Grid `G`=0.8
+`subBonus` (100), `breakPts` (75), `tipR` (16), `billDelay` (10), `billFly`
+(16). Grid `G`=0.8
 is 3 slots per steer tick; DP slots and sim positions coincide exactly at
 2.4 px/t so DP x-positions ARE sim positions.
 
