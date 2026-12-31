@@ -70,3 +70,10 @@ DEPTH: lane=c work=#12866 peak=217224 compactions=1
 - Main checkout `~/Dev/retrogames`: detached at `origin/main`; this lane's
   worktree detached at `origin/main` after forge-merge cleanup; wrap on
   `state/c-wrap`.
+- **Wrap PR #12882 is OPEN and HELD by the red-main freeze**: nightly
+  run 52980932935 (created 14:22Z on `39f418c`, BEFORE this session's
+  merge) failed `full-smoke`; warden filed RED MAIN #12880 at 16:55Z,
+  studio owns it (#6192 — this lane did not touch it). forge-merge
+  refuses docs-only merges while the freeze is up, as the law says.
+  Next lane: once a nightly on main is green, `scripts/forge-merge.sh`
+  from `state/c-wrap` lands the wrap; nothing else about it is owed.
