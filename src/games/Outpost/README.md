@@ -14,7 +14,9 @@ colonists claim work off a priority queue and A-star to it.
 - **Palette and light:** night underground, one light source — the colony's own
   dig halo. Cool slate rock (blue > red) banded by Chebyshev rings from open
   ground: dig faces lit, deep field the darkest slates. Warm brown floor is
-  the only warm hue; gold carries workers, ore and the beacon.
+  the base warm hue; gold carries workers, ore and the beacon, and a hungry
+  `@` is the colony's one readable famine signal — it warms amber → orange →
+  red as hunger climbs and flickers inside the starve countdown (#12770).
 - **The one thing that gets real care:** the carved edge. Every dug tile that
   touches rock carries a warm lit rim sliver, so the colony reads as one
   carved mass instead of scattered pockets.
@@ -126,12 +128,15 @@ npm run outpostplay               # Chrome, real keys, pixels vs state
   sit in the free middle band between the pad clusters; portrait (legend
   above the pad) and desktop (no pad) are untouched. outpostplay's landscape
   leg pins it clear of the d-pad, T and A.
-- **Hunger has no readable ramp.** The legend sells a red `@` ("hungry"), but
-  the tint fires only at hunger 100 — the exact tick a dwarf either eats or
-  starts its 40-tick (~0.7 s) starvation countdown. For the whole 800-tick
-  climb the dwarf is white `@`: a player cannot see famine coming, only the
-  cliff at the end of it. A warning tint below the peak (or a hunger pip on
-  the chip row) is the missing signal.
+- **CLOSED (#12770 bullet 1): hunger had no readable ramp.** The legend sold
+  a red `@` ("hungry"), but the tint fired only at hunger 100 — the exact
+  tick a dwarf either eats or starts its 40-tick (~0.7 s) starvation
+  countdown. For the whole 800-tick climb the dwarf was white `@`: a player
+  could not see famine coming, only the cliff at the end of it.
+  **Built in this PR:** the `@` warms amber from hunger 40 and hot orange
+  from 70, keeps the peak red, and flickers alarm-red while the starve
+  countdown runs — render-side only, the sim's clock is untouched; the
+  legend gained a `warming` entry.
 - **A FARM designation leaves no mark on the map.** DIG posts an `x` on the
   rock while it waits in the queue; FARM posts nothing on the soil until a
   dwarf plants it, and RALLY posts nothing but a toast — the JOBS count chip
