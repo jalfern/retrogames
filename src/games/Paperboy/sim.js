@@ -28,7 +28,7 @@
 //   that door to count). F hurls one down the lane — the only answer to a dog
 //   that has already lunged into your path.
 
-import { STAGES, COURSE } from './levels.js'
+import { STAGES, COURSE, WEEK } from './levels.js'
 
 export const W = 256
 export const H = 224
@@ -51,6 +51,15 @@ export const CFG = {
     carW: 14, carBand: 12, carSpd: 3, carAhead: 26,   // the sweeper
     crateW: 12, crateS: 11,
     stun: 45, iframes: 120, lives: 3, sparePapers: 6,
+    // The week (#12798): the original's seven levels, Monday through Sunday.
+    // CFG.weekDays is the law the sim, the planner and the JSX all read — the
+    // six-day-week mutant turns a probe red through this key. levels.js's WEEK
+    // carries the schedule; papercheck pins WEEK.length === CFG.weekDays.
+    weekDays: 7,
+    // Sunday's heavier papers (the original's Sunday rule, Wikipedia): the
+    // door-throw flies at half PAPERSPD — feel only. The hit law is the
+    // throw's s0 window judged at the crossing, and it does not move.
+    paperSpdSun: 3,
     // The breakage layer (#12718 scout, round 2): the 1989 original pays a
     // Breakage Bonus for papers thrown at NON-subscriber houses — windows,
     // lamps, statues (arcade-history.com; dinogame.gg history). A want-house
@@ -114,7 +123,7 @@ const hash = (str) => {
 // harness pin rides the default ×1, which is bit-identical to the pre-street
 // build (mult 1 is the identity on every payment site).
 export function stateHash(g) {
-    let s = `${g.tick}|${g.si}|${g.s}|${g.x}|${g.pedal}|${g.lives}|${g.score}|${g.streak}|${g.papers}|${g.delivered}|${g.missed}|${g.leaned}|${g.scared}|${g.stun}|${g.inv}|${g.end}|${g.broken}|${g.breakage}|${g.type}|${g.y}|${g.vy}|${g.timeLeft}`
+    let s = `${g.tick}|${g.si}|${g.day}|${g.s}|${g.x}|${g.pedal}|${g.lives}|${g.score}|${g.streak}|${g.papers}|${g.delivered}|${g.missed}|${g.leaned}|${g.scared}|${g.stun}|${g.inv}|${g.end}|${g.broken}|${g.breakage}|${g.type}|${g.y}|${g.vy}|${g.timeLeft}`
     for (const d of g.dogs) s += `|d${d.s0},${d.side},${d.tL ?? -1},${d.x.toFixed(2)},${d.gone ? 1 : 0},${d.vx}`
     for (const f of g.flights) s += `|f${f.x.toFixed(2)},${f.s.toFixed(2)},${f.side},${f.fwd ? 1 : 0},${f.s0.toFixed(2)}`
     for (const b of g.bills) s += `|b${b.x.toFixed(2)},${b.s.toFixed(2)},${b.t0},${b.amt}`
@@ -143,10 +152,11 @@ function loadStage(g, i) {
     g.bills = []
 }
 
-export function makeGame(stageIdx = 0, mult = 1) {
+export function makeGame(stageIdx = 0, mult = 1, day = stageIdx) {
     const g = {
         tick: 0,
         si: -1,
+        day,                               // #12798: the week's day, 0=MON..6=SUN — defaults to the stage index, which IS the day across the week's first cycle (WEEK[d] = d % 3); a later-cycle jump passes it explicitly
         s: 0, x: 0, pedal: 1,
         lives: CFG.lives,
         score: 0, streak: 0, best: 0,
@@ -286,7 +296,12 @@ export function step(g, inp = {}) {
             if (g.flights[i] && f.s > g.s + 170) g.flights.splice(i, 1)
             continue
         }
-        f.x += f.side * PAPERSPD
+        // Sunday's heavier papers (#12798, the original's Sunday rule): the
+        // door-throw flies at half speed on the week's last day — feel only,
+        // the hit law (the throw's s0 window, judged at the crossing) does
+        // not move, so the planner and the slack rule never see it. The
+        // course keeps the normal flight: it is practice, not the round.
+        f.x += f.side * (g.day === CFG.weekDays - 1 ? CFG.paperSpdSun : PAPERSPD)
         const crossed = f.side < 0 ? f.x <= -60 : f.x >= 60
         if (!crossed) continue
         g.flights.splice(i, 1)
@@ -424,9 +439,14 @@ export function step(g, inp = {}) {
         const perfect = g.delivered === wantN
         const bonus = pay(g, g.papers * 25 + g.lives * 100 + (perfect ? 1000 : 0)) // #12774: the clear bonus rides the street
         g.score += bonus
-        push(g, { type: 'stageclear', si: g.si, bonus, perfect, subs: g.subs, tips: g.tips })
-        if (g.si + 1 < STAGES.length) {
-            loadStage(g, g.si + 1)
+        push(g, { type: 'stageclear', si: g.si, day: g.day, bonus, perfect, subs: g.subs, tips: g.tips })
+        // #12798: the week turns — the clear advances MON→SUN and loads that
+        // day's street (WEEK[d] = d % 3); Sunday's clear wins the week. The
+        // original: "seven levels, each corresponding to a different day from
+        // Monday through Sunday", and the game ends on the Sunday close.
+        if (g.day + 1 < CFG.weekDays) {
+            g.day++
+            loadStage(g, WEEK[g.day])
         } else {
             g.end = 'win'; g.win = true
             push(g, { type: 'win' })
@@ -454,6 +474,7 @@ export function makeCourse(mult = 1) {
     const g = {
         tick: 0,
         si: -1,
+        day: 0,                             // #12798: inert on the course (practice is not the round) — the field exists so the hash stays uniform
         s: 0, x: 0, pedal: 1,
         type: 'course',
         lives: CFG.lives,

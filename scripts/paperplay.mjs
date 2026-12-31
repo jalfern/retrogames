@@ -370,18 +370,20 @@ await wait(900)
 
 // ---- #10856 gap 2: the win is a close, not a sweep ----
 {
-    // walk to the last stage's end: a clean makeGame (its 150-tick grace makes
-    // the short roll-in crash-proof), then a roll into the finish line
+    // walk to the final day's end (#12798: the week wins on SUNDAY — a clean
+    // makeGame at day 6, its 150-tick grace makes the short roll-in
+    // crash-proof), then a roll into the finish line
     const st = await probe()
-    await ensureSetup({ si: st.stages - 1 })
+    await ensureSetup({ day: st.weekDays - 1 })
     const p1 = await probe()
     await ensureSetup({ s: p1.stageLen - 24 })
     const win = await waitEv((e) => e.type === 'win', 200)
-    r.check('the last stage delivers into a win', !!win, win ? 'win event seen' : 'no win event')
-    // #12724: the final stageclear hands the boy to the training course — the
-    // win's close belongs to the course's clear now (winClose fires there).
+    r.check('the final day delivers into a win', !!win, win ? 'win event seen' : 'no win event')
+    // #12724 + #12798: Sunday's stageclear hands the boy to the training
+    // course — the win's close belongs to the course's clear now (winClose
+    // fires there).
     const mid = await probe()
-    r.check('the final stageclear hands the route to the course', !!mid.course,
+    r.check('the Sunday stageclear hands the route to the course', !!mid.course,
         mid.course ? `course riding, timeLeft ${mid.course.timeLeft}` : 'no course')
     // seat the fresh course (start line, inside grace) and ride the witness
     // line to its clear — tick 1600, ~27 s of world time

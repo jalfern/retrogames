@@ -226,8 +226,34 @@ player would miss in the first two minutes:
   card name it, and the default stays ×1 so every witness and pin is
   byte-identical. papercheck's STREET CHOICE section replays the proven run at
   ×1 and ×3 — identical event sequence, every priced event tripled — and the
-  `payMult=false` mutant dies for it. Still open: the week frame (Mon–Sun) and
-  the daily route map.
+  `payMult=false` mutant dies for it. Still open: the daily route map.
+- ~~No week structure~~ — the week frame SHIPPED (#12798, slice 2): the run
+  IS the original's week — seven days MON→SUN (`WEEK = [0,1,2,0,1,2,0]` in
+  levels.js, the three streets cycling day % 3), one paper round a day, the
+  training course after every day including Sunday, and the week ends on the
+  Sunday close: the win card is WEEK COMPLETE, keeping the lives×100 bonus
+  (Wikipedia: "seven levels, each corresponding to a different day from
+  Monday through Sunday"; the GameFAQs Amiga manual: the week ends on the
+  Sunday course with a bonus for remaining lives). `g.day` joins the sim
+  state and `stateHash`; stageclear advances the day and loads that day's
+  street; the HUD chip and the banners name the day ("TUE · RADISH
+  DOWNTOWN"); the attract copy teaches the week and the original's Sunday
+  rule — heavier papers that fly slower (`CFG.paperSpdSun`, feel only: the
+  hit law is the throw's window judged at the crossing, so the planner never
+  sees it). The solver's receipts are keyed by DAY (si cycles — MAPLE rides
+  three of its days; the day never repeats), and the week exposed a real
+  build bug: `solveStage`'s day length is now counted the way the sim counts
+  it (accumulated pedal additions) — `ceil(len/v)` ceil()s one tick past the
+  accumulated truth at an exact multiple (RADISH's 5600 at MASH's 2.8) and
+  slides the cart phase off the chained game. MID, exact in binary, never
+  changes, so the witness script stays byte-identical. papercheck's WEEK
+  section pins the law, the MON→SUN walk, the day-aware hash, the slower
+  Sunday flight with the hit law unmoved, the day-keyed receipts tiling the
+  run, and the timeline itself; the `weekDays=6` and `paperSpdSun=PAPERSPD`
+  mutants die for it (and the `wwin` mutant's old catcher was the phase bug,
+  not the window law — its probe now pins the window's VALUE through the
+  slack rule's own 12px boundary). Still open: the daily street-overview map
+  between deliveries.
 - The hazard roster is thin — the original fields cars, dogs, skateboarders,
   breakdancers, construction workers, rolling tires, lawnmowers, drunkards and
   a tornado (Wikipedia; MobyGames). Ours has three families — dogs, crossing
@@ -256,7 +282,10 @@ precedent).
   routes through it, `makeGame(stage, mult)` / `makeCourse(mult)` carry the
   street, and `stateHash` still hashes score (the ×1 default is byte-identical
   to the pre-street build; a ×3 run legitimately diverges the moment a point
-  is paid).
+  is paid). `makeGame(stage, mult, day)` carries the week's day (#12798):
+  stageclear advances MON→SUN and loads that day's street, Sunday's heavier
+  papers (`CFG.paperSpdSun`) fly slower while the hit law stays put, and
+  `stateHash` sees the day.
 - `levels.js` — three scripted routes: houses (one char per slot, L/R),
   `wants` (index-aligned with houses, 'w' = ordered the paper), crates, dogs
   (`s0` keyed), crossings `{s, P, ph, from}` (cart grid
@@ -264,15 +293,21 @@ precedent).
   for day/dusk/night. Plus `COURSE` (#12724): the training course's geometry —
   four ramps, six barriers, fifteen targets — validated at import. And
   `STREETS` (#12774): Easy Street ×1 / Middle Road ×2 / Hard Way ×3, the
-  1989 manual's opening rule.
+  1989 manual's opening rule. And `DAYS`/`WEEK` (#12798): the seven-day
+  frame — MON..SUN, the streets cycling day % 3, Sunday the morning paper
+  round back on MAPLE.
 - `witness.js` — the course witness line (#12724): `COURSE_PLAN` (15 throws,
   in RELEASE order), `COURSE_LANES` and `makeCoursePolicy()` — the
   deterministic MID-pedal policy that clears the course 15/15. Slice 4: one
   source of truth for both riders — the demo handoff makes a policy at tick 0,
   a WATCH seat makes a fresh one.
 - `planner.js` — `solveStage` (grid DP + lean-constrained throw ticks +
-  candidate backtracking) and `solveGame` (three chained stages, absolute
-  cart phase threading, one continuous witnessed run to the win).
+  candidate backtracking) and `solveGame` (the whole week chained — seven
+  days, receipts keyed by day — absolute cart phase threading, one
+  continuous witnessed run to the Sunday win). The day length is counted the
+  way the sim counts it: accumulated pedal additions, because `ceil(len/v)`
+  lies by a tick at an exact multiple and slides the cart phase off the
+  chained game (#12798's build lesson).
 - `index.jsx` — projection: `proj(x, dy)` (quads far→near, sprites scaled by
   the same `k`). paperplay samples THIS function to prove the drawn boy sits
   where the physics put him. Also the bed director (#10840): screen/stage/

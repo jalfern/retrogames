@@ -17,7 +17,7 @@ import { audioController, MUSIC } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop } from '../../utils/gameContract'
 import { W, H, CFG, PEDAL, G, makeGame, makeCourse, step, stateHash, houseList } from './sim.js'
-import { STAGES, COURSE, PALETTES, STREETS } from './levels.js'
+import { STAGES, COURSE, PALETTES, STREETS, DAYS, WEEK } from './levels.js'
 import { solveGame } from './planner.js'
 import { makeCoursePolicy, COURSE_PLAN } from './witness.js'
 import { isWatchKey, isTakeoverKey, NO_GUIDE, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
@@ -284,16 +284,19 @@ const PaperboyGame = () => {
             }
         }
 
-        // #12724 the handoff, in one place: a route clear at stage `si` hands
+        // #12724 the handoff, in one place: a route clear on day `day` hands
         // the boy to the training course. gs becomes the course; routeG keeps
-        // the route (already advanced to the next street by loadStage); the
-        // course banner takes the reveal and bannerNext holds the next street's
-        // until the course ends. The DEV hook calls this too, so QA can reach
-        // the course without walking three streets.
-        const enterCourse = (si, foot, demo = false) => {
+        // the route (mid-week it is already advanced to the next day's street
+        // by loadStage; on Sunday it holds the pending week win); the course
+        // banner takes the reveal and bannerNext holds the next day's until the
+        // course ends. The DEV hook calls this too, so QA can reach the course
+        // without walking the week.
+        const enterCourse = (si, day, foot, demo = false) => {
             routeG = gs
             cg = makeCourse(routeG.mult) // #12774: the course pays at the street the route chose
-            courseThen = demo ? 'demo' : si + 1 >= STAGES.length ? 'win' : 'resume'
+            // #12798: the week's law — the clear on the final day (SUNDAY) owes
+            // the route the win close; any earlier day owes the next day's street.
+            courseThen = demo ? 'demo' : day + 1 >= CFG.weekDays ? 'win' : 'resume'
             gs = cg
             // #12724 slice 4: the riders reset with the course. The demo handoff
             // rides the witness line from tick 0; a play handoff waits for Y —
@@ -304,7 +307,9 @@ const PaperboyGame = () => {
             bannerName = `${Math.round(COURSE.time / 60)} SECONDS · ${COURSE.targets.length} TARGETS`
             bannerFoot = foot
             banner = BANNER_LIFE
-            bannerNext = si + 1 < STAGES.length ? { name: STAGES[si + 1].name, foot: `BACK ON THE ROUTE · ${STAGES[si].name} COMPLETE` } : null
+            // #12798: the reveal after the course is the NEXT DAY's street — the
+            // week turns MON→SUN (WEEK[d] = d % 3), so the banner names the day.
+            bannerNext = day + 1 < CFG.weekDays ? { name: `${DAYS[day + 1]} · ${STAGES[WEEK[day + 1]].name}`, foot: 'BACK ON THE ROUTE' } : null
         }
 
         const handleEvents = (evts) => {
@@ -434,31 +439,31 @@ const PaperboyGame = () => {
                 }
                 else if (e.type === 'stageclear') {
                     audioController.playSweep(400, 1300, 0.5, 'square', 0.07)
-                    // #12724 handoff: a route clear hands the boy to the
-                    // training course — play mode only, the attract demo never
-                    // sees it. The course banner takes the reveal; the next
-                    // street's banner waits in bannerNext until the course
-                    // ends. The final stage's clear owes no street banner —
-                    // the win close is next, and the course owns it.
+                    // #12724 handoff + #12798 the week: a route clear on any day
+                    // hands the boy to the training course — play mode only, the
+                    // attract demo never sees it except on SUNDAY. The course
+                    // banner takes the reveal; the next day's banner waits in
+                    // bannerNext until the course ends. Sunday's clear owes no
+                    // street banner — the win close is next, and the course owns it.
                     if (screenRef.current === 'play' && !cg) {
-                        enterCourse(e.si, `${STAGES[e.si].name} COMPLETE · +${e.bonus}${e.perfect ? ' · PERFECT ROUTE' : ''}`)
-                    } else if (screenRef.current === 'attract' && e.si === STAGES.length - 1 && !cg) {
-                        // #12724 slice 4: the demo RIDES the course — the
-                        // end-of-day showpiece, once per loop, on the FINAL
-                        // stageclear only (mid-stage clears keep the banner-only
-                        // behaviour below; three rides would add ~80 s to a
-                        // ~140 s cycle). The course banner takes the reveal and
-                        // the witness line drives from tick 0 — the same line
+                        enterCourse(e.si, e.day, `${DAYS[e.day]} · ${STAGES[e.si].name} COMPLETE · +${e.bonus}${e.perfect ? ' · PERFECT ROUTE' : ''}`)
+                    } else if (screenRef.current === 'attract' && e.day === CFG.weekDays - 1 && !cg) {
+                        // #12724 slice 4 + #12798: the demo RIDES the course — the
+                        // end-of-week showpiece, once per loop, on the SUNDAY
+                        // stageclear only (mid-week clears keep the banner-only
+                        // behaviour below; seven rides would add minutes to the
+                        // loop). The course banner takes the reveal and the
+                        // witness line drives from tick 0 — the same line
                         // papercheck pins and the WATCH seat rides.
-                        enterCourse(e.si, 'DEMO RIDE · THE TRAINING COURSE', true)
-                    } else if (e.si + 1 < STAGES.length) {
-                        // #10856 gap 4: the headline banner rides the palette swap
-                        // instead of the toast — the retired street's name and the
-                        // bonus become the banner's foot lines, the new street's
-                        // name is the announcement. The final stageclear is the
-                        // win's close (#10856 gap 2) — it gets no banner.
-                        bannerName = STAGES[e.si + 1].name
-                        bannerFoot = `${STAGES[e.si].name} COMPLETE · +${e.bonus}${e.perfect ? ' · PERFECT ROUTE' : ''}`
+                        enterCourse(e.si, e.day, 'DEMO RIDE · THE TRAINING COURSE', true)
+                    } else if (e.day + 1 < CFG.weekDays) {
+                        // #10856 gap 4 + #12798: the headline banner rides the
+                        // palette swap instead of the toast — the retired day's
+                        // name and the bonus become the banner's foot lines, the
+                        // NEXT DAY's street is the announcement. Sunday's
+                        // stageclear is the win's close (#10856 gap 2) — it gets no banner.
+                        bannerName = `${DAYS[e.day + 1]} · ${STAGES[WEEK[e.day + 1]].name}`
+                        bannerFoot = `${DAYS[e.day]} · ${STAGES[e.si].name} COMPLETE · +${e.bonus}${e.perfect ? ' · PERFECT ROUTE' : ''}`
                         banner = BANNER_LIFE
                     }
                 } else if (e.type === 'win') {
@@ -536,7 +541,7 @@ const PaperboyGame = () => {
                     return
                 }
                 const run = provenRun()
-                const r = run.receipts[gs.si]
+                const r = run.receipts[gs.day] // #12798: receipts are keyed by DAY — si cycles across the week (MAPLE rides three days), the day never repeats
                 const idx = r ? r.tStart + (gs.tick - stageStartRef.current) : Infinity
                 if (r && stageStartRef.current === r.tStart && idx < run.script.length) doSim(run.script[idx])
                 else { watchingRef.current = false; setWatching(false) }
@@ -548,7 +553,7 @@ const PaperboyGame = () => {
             // seatable while the witness line is intact: within grace AND before
             // the first release point (a late seat would fire event 0 from behind
             // its target — or past ramp 1, into the wall), and undriven.
-            const rr = provenRun().receipts[gs.si]
+            const rr = provenRun().receipts[gs.day] // #12798: receipts are day-keyed — si cycles across the week
             const okSeat = cg
                 ? cg.tick <= SEAT_GRACE && cg.s < COURSE_PLAN[0].throwS && !courseDrove
                 : !!rr && stageStartRef.current === rr.tStart && gs.tick - rr.tStart <= SEAT_GRACE && !droveRef.current // #1637 batch 7: mirror the honest junction on the pill
@@ -897,13 +902,15 @@ const PaperboyGame = () => {
             props.sort((a, b) => b.dy - a.dy)
             for (const p of props) drawProp(p, P)
 
-            // #10841 coach beat — stage 1 door 1 only, render + event text:
+            // #10841 coach beat — day-one door 1 only (#12798: the week's first
+            // morning — MAPLE rides again Thu and Sun, but the coach teaches the
+            // first door of the first day), render + event text:
             // the sim's geometry never moved for it. While the door is ahead,
             // a kerb-side chevron and the one rule that opens the game ride
             // the scroll on the door's own projection; the first throw that
             // resolves AT that door (landed, or missed near it) retires it for
             // the rest of the route — a panic throw from far back does not.
-            if (screenRef.current === 'play' && gs.si === 0 && !coachDone) {
+            if (screenRef.current === 'play' && gs.day === 0 && gs.si === 0 && !coachDone) {
                 const cdy = coachDoor.s - gs.s
                 if (cdy > 0 && cdy <= LOOK) {
                     // road side of the kerb, not the house's own face: at door
@@ -1438,7 +1445,7 @@ const PaperboyGame = () => {
             // #12724: during the course the HUD re-labels — the stage pill
             // says the course, DOORS becomes TARGETS, PAPERS is endless, the
             // progress bar measures the course and a TIME chip appears.
-            if (h.stage) h.stage.textContent = cg ? COURSE.name : STAGES[gs.si].name
+            if (h.stage) h.stage.textContent = cg ? COURSE.name : `${DAYS[gs.day]} · ${STAGES[gs.si].name}` // #12798: the day chip — the week's name rides the street
             if (h.route) { const st = STREETS.find((s) => s.mult === gs.mult); h.route.textContent = st ? `${st.short} ×${st.mult}` : '' } // #12774: the street chip — the run's pay multiplier, rides the course too
             if (h.score) h.score.textContent = String(gs.score).padStart(6, '0')
             if (h.hiscore) h.hiscore.textContent = String(Math.max(gs.score, ...board().map((b) => b.score), 0)).padStart(6, '0')
@@ -1495,7 +1502,7 @@ const PaperboyGame = () => {
             watchingRef.current = false; setWatching(false); stageStartRef.current = 0; lastSiRef.current = 0; droveRef.current = false // #1637 a new route starts with the bars in your hands
             canSeatRef.current = true; setCanSeat(true) // #1650 fresh route = seat available at the line
             setMode('play')
-            say(STAGES[0].name.toUpperCase())
+            say(`${DAYS[0]} · ${STAGES[0].name.toUpperCase()}`) // #12798: the week starts — MON on MAPLE STREET
             audioController.playSweep(330, 660, 0.2, 'square', 0.07)
         }
 
@@ -1565,7 +1572,7 @@ const PaperboyGame = () => {
                     let fresh
                     if (cg) fresh = cg.tick <= SEAT_GRACE && cg.s < COURSE_PLAN[0].throwS && !courseDrove
                     else {
-                        const r = provenRun().receipts[gs.si]
+                        const r = provenRun().receipts[gs.day] // #12798: day-keyed receipts — si cycles
                         fresh = r && stageStartRef.current === r.tStart && gs.tick - r.tStart <= SEAT_GRACE && !droveRef.current
                     }
                     if (fresh) {
@@ -1632,16 +1639,17 @@ const PaperboyGame = () => {
                 // the training course without walking three streets. Returns
                 // whether it fired (play mode, no course already riding).
                 forceCourse: () => {
-                    // never before the final stage: there the course owes the
-                    // route a win that hasn't been earned yet (routeG.end is
-                    // null off a real stageclear) — the hook would dangle.
-                    if (screenRef.current !== 'play' || cg || gs.si >= STAGES.length - 1) return false
-                    enterCourse(gs.si, 'DEV: COURSE FORCED')
+                    // never on the final day: there the course owes the route a
+                    // week win that hasn't been earned yet (routeG.end is null
+                    // off a real stageclear) — the hook would dangle.
+                    if (screenRef.current !== 'play' || cg || gs.day >= CFG.weekDays - 1) return false
+                    enterCourse(gs.si, gs.day, 'DEV: COURSE FORCED')
                     return true
                 },
                 probe: () => ({
                     screen: screenRef.current, tick: gs.tick, si: gs.si, s: +gs.s.toFixed(2), x: +gs.x.toFixed(2),
                     stageLen: cg ? COURSE.len : STAGES[gs.si].len, stages: STAGES.length, // #10856 gap 2: the harness can walk to the last stage's end
+                    day: gs.day, weekDays: CFG.weekDays, // #12798: the week — the harness can jump to the final day
                     // #12724: the course's own vitals, null on the route
                     course: cg ? { y: cg.y, vy: cg.vy, timeLeft: cg.timeLeft, delivered: cg.delivered, end: cg.end } : null,
                     // #12774: the street's pay multiplier — the course carries it too (cg.mult)
@@ -1671,7 +1679,11 @@ const PaperboyGame = () => {
                     // out with a swapped index. evLog clears with the stage.
                     // #12774: the jump keeps the run's street — a ×3 route must
                     // not pay ×1 after a DEV stage hop.
-                    if (opts.si !== undefined && opts.si !== gs.si) { gs = makeGame(opts.si, gs.mult); evLog.length = 0 }
+                    // #12798: the week jumps by DAY — the win gate needs the
+                    // final day's geometry (SUNDAY, back on MAPLE), and the day
+                    // picks the street (WEEK[day]), so a day jump is complete.
+                    if (opts.day !== undefined && opts.day !== gs.day) { gs = makeGame(WEEK[opts.day], gs.mult, opts.day); evLog.length = 0 }
+                    else if (opts.si !== undefined && opts.si !== gs.si) { gs = makeGame(opts.si, gs.mult); evLog.length = 0 }
                     if (opts.s !== undefined) gs.s = opts.s
                     if (opts.x !== undefined) gs.x = opts.x
                     if (opts.lives !== undefined) gs.lives = opts.lives
@@ -1689,7 +1701,7 @@ const PaperboyGame = () => {
                 getState: () => [
                     // #12724: gs.si is -1 on the course — the STAGES read must not run
                     cg ? `TRAINING COURSE  s=${gs.s.toFixed(0)}/${COURSE.len}  targets ${cg.delivered}/${COURSE.targets.length}  time ${Math.ceil(cg.timeLeft / 60)}`
-                        : `${STAGES[gs.si].name}  s=${gs.s.toFixed(0)}/${STAGES[gs.si].len}  served ${gs.delivered}/${STAGES[gs.si].wantCount}  smashed ${gs.broken}  papers ${gs.papers}`,
+                        : `${DAYS[gs.day]} · ${STAGES[gs.si].name}  s=${gs.s.toFixed(0)}/${STAGES[gs.si].len}  served ${gs.delivered}/${STAGES[gs.si].wantCount}  smashed ${gs.broken}  papers ${gs.papers}`,
                     `score ${gs.score}  streak x${gs.streak}  lives ${gs.lives}  pedal ${['crawl', 'cruise', 'mash'][gs.pedal]}  x ${gs.x.toFixed(1)}`,
                     `flights ${gs.flights.length}  dogs ${gs.dogs.map((d) => (d.gone ? 'x' : Math.round(d.x))).join(',')}  carts ${gs.crossings.flatMap((c) => c.launched.filter((t0) => t0 <= gs.tick).length)}`,
                     `screen ${screenRef.current}  paused ${pausedRef.current}  end ${gs.end}  G=${G}`,
@@ -1702,9 +1714,10 @@ const PaperboyGame = () => {
                             if (!run.ok) return `the planner itself is broken: ${run.why}`
                             const clone = JSON.parse(JSON.stringify(gs))
                             clone.events = []
-                            // anchor to this stage's segment of the proven script;
+                            // anchor to this day's segment of the proven script
+                            // (#12798: receipts are day-keyed — si cycles);
                             // mid-route state (stuns/cheats) shifts s, so map by s
-                            const rec = (run.receipts || []).find((x) => x.si === gs.si)
+                            const rec = (run.receipts || [])[gs.day]
                             const from = rec ? rec.tStart + Math.round(gs.s / PEDAL[1]) : 0
                             let t = from, crashes = 0
                             while (!clone.end && t < run.script.length) {
@@ -1834,8 +1847,8 @@ const PaperboyGame = () => {
 
             {screen === 'over' && end && (
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-amber-50 font-mono px-6">
-                    <h2 className={`text-4xl font-black mb-1 ${end.win ? 'text-yellow-300' : 'text-red-400'}`}>{end.win ? 'ROUTES COMPLETE' : 'OUT OF LIVES'}</h2>
-                    <p className="text-lg mb-4">{end.score} pts{end.win ? ' — every subscription in town' : ''}</p>
+                    <h2 className={`text-4xl font-black mb-1 ${end.win ? 'text-yellow-300' : 'text-red-400'}`}>{end.win ? 'WEEK COMPLETE' : 'OUT OF LIVES'}</h2>
+                    <p className="text-lg mb-4">{end.score} pts{end.win ? ' — seven days, every subscription in town' : ''}</p>
                     {end.mult > 1 && (
                         <p className="text-sm -mt-3 mb-3 text-amber-300/90">{(STREETS.find((s) => s.mult === end.mult) || {}).name} — every point paid at ×{end.mult}</p>
                     )}
