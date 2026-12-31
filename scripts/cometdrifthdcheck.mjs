@@ -4206,53 +4206,66 @@ if (!SKIP_BROWSER) {
             // drawImage/getImageData (the 3645 law) — on ANY backend the only
             // pixel-readable surface is the compositor. Capture through CDP and
             // decode the PNG in a throwaway page (the phonecheck pattern: a
-            // compositor capture always decodes to 2D). The threshold (+40 over
-            // both off samples) is untouched: with the post chain dead
-            // (--mutate-bloom) the on sample still reads at the off level and
-            // this gate still reddens.
+            // compositor capture always decodes to 2D).
             // #12920: freeze the world for the pixel witness. The loop latch
             // skips sim AND camera (updateCamera rides the sim branch), so the
             // scene turns pixel-static and the ONLY thing moving between
-            // samples is the bloom gain. The attract orbit swings the glow-sum
-            // by ±1500 across one cycle at 1-7 fps (probe: off 2292 -> 3875),
-            // which no +40 threshold can survive; frozen, the bloom delta is
-            // deterministic (probe: +764.7 over off samples agreeing to 0.67).
-            // The deaf event keeps its ears: --mutate-bloom (chain never
-            // builds) leaves setBloom reading nothing, on at the off level.
+            // samples is the bloom gain (probe: frozen off samples agree to
+            // 0.0-0.7 across cycles, settled 3 == settled 8 pixel-for-pixel;
+            // unfrozen the attract orbit swings the frame by ±1500). The deaf
+            // event keeps its ears: --mutate-bloom (chain never builds) leaves
+            // setBloom reading nothing and the on-frame pixel-identical to the
+            // off frames.
+            // #12920: the witness metric is FRAME BRIGHTENING, not the
+            // thresholded glow-sum. The glow-sum counts only pixels that
+            // CROSS luma 150, and in a dark orbit phase most bloom glow lands
+            // BELOW it — measured: the glow-sum delta swings ~50x with the
+            // attract orbit's phase (+9 dark vs +765 bright, same frozen law),
+            // so no absolute threshold survives every phase. Brightening
+            // counts EVERY lifted pixel (sum of max(0, on-off) per pixel):
+            // deaf (two bloom-0 captures) reads ~16 of twinkle noise, alive at
+            // the shipped 1.4 gain reads ~225 on this box, and bloom only ever
+            // ADDS light — a darkening "bloom" reads at the noise floor too.
+            // Floor 80 = 5x the measured deaf noise, 2.8x under the measured
+            // alive signal; the old glow-sum numbers stay in the message.
             await page2.evaluate(() => window.__game.step({ up: false }, 1))
-            const bright = async () => {
+            const grab = async () => {
                 const cdp = await page2.context().newCDPSession(page2)
                 const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' })
                 await cdp.detach().catch(() => {})
                 const p = await b2.newPage()
                 await p.goto('about:blank')
-                const s = await p.evaluate(async (u) => {
+                const lum = await p.evaluate(async (u) => {
                     const img = new Image()
                     await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = u })
                     const c = document.createElement('canvas'); c.width = 160; c.height = 90
                     const x = c.getContext('2d'); x.drawImage(img, 0, 0, 160, 90)
                     const d = x.getImageData(0, 0, 160, 90).data
-                    let sum = 0
-                    for (let i = 0; i < d.length; i += 4) sum += Math.max(0, (d[i] + d[i + 1] + d[i + 2]) / 3 - 150)
-                    return sum
+                    const out = []
+                    for (let i = 0; i < d.length; i += 4) out.push((d[i] + d[i + 1] + d[i + 2]) / 3)
+                    return out
                 }, `data:image/png;base64,${data}`)
                 await p.close()
-                return s
+                return lum
             }
+            const brighten = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.max(0, b[i] - a[i]); return s }
+            const glow = (a) => a.reduce((s, v) => s + Math.max(0, v - 150), 0)
             // #12920: frame-anchored settle — 3 composited frames per state,
             // not a blind 120 ms. On a machine that cannot keep up the blind
             // wait lands before the new bloom state renders and the sample
             // reads the previous frame (the window-sampling disease).
             await page2.evaluate(() => window.__cometHDTest.setBloom(0))
             await settleFrames(page2)
-            const offA = await bright()
+            const offA = await grab()
             await page2.evaluate(() => window.__cometHDTest.setBloom(1.4))
             await settleFrames(page2)
-            const onS = await bright()
+            const onS = await grab()
             await page2.evaluate(() => window.__cometHDTest.setBloom(0))
             await settleFrames(page2)
-            const offB = await bright()
-            ok(onS > Math.max(offA, offB) + 40, `bloom demonstrably adds glow to the frame (glow-sum off ${offA.toFixed(0)}/${offB.toFixed(0)} -> on ${onS.toFixed(0)})`)
+            const offB = await grab()
+            const bA = brighten(offA, onS)
+            const bB = brighten(offB, onS)
+            ok(bA >= 80 && bB >= 80, `bloom demonstrably adds glow to the frame (frame brightening ${bA.toFixed(0)}/${bB.toFixed(0)} >= 80; glow-sum off ${glow(offA).toFixed(0)}/${glow(offB).toFixed(0)} -> on ${glow(onS).toFixed(0)})`)
             await page2.evaluate(() => window.__cometHDTest.setBloom(0.5))
         }
     } finally {
