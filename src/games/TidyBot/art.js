@@ -470,23 +470,30 @@ const makeClassic = () => {
                 const rimR = 112 > bcx ? 1 : -1 // +1: bulb sits right of the body
                 ctx.fillStyle = edge; ctx.fillRect(c.x, c.y, c.w, c.h)
                 ctx.fillStyle = body; ctx.fillRect(c.x + 2, c.y + 2, c.w - 4, c.h - 4)
+                // #12899: the #10508 response was real but under the perceptual
+                // floor at play scale — over the grey bodies the 0.20-0.26 alphas
+                // vanished and the appliances read as cold steel cards pasted on
+                // the warm room. Same gradients, same pixel language, lifted:
+                // stronger warm top / cool bottom, deeper cool flank, warmer
+                // bulb-side flank, and the washer's rim turns warm with the
+                // bulb story instead of staying cool white.
                 const vg = ctx.createLinearGradient(c.x, c.y, c.x, c.y + c.h)
-                vg.addColorStop(0, 'rgba(255,248,228,0.20)')
+                vg.addColorStop(0, 'rgba(255,248,228,0.34)')
                 vg.addColorStop(0.55, 'rgba(255,248,228,0)')
-                vg.addColorStop(1, 'rgba(24,30,38,0.24)')
+                vg.addColorStop(1, 'rgba(24,30,38,0.32)')
                 ctx.fillStyle = vg; ctx.fillRect(c.x + 2, c.y + 2, c.w - 4, c.h - 4)
                 const hg = ctx.createLinearGradient(c.x, 0, c.x + c.w, 0)
                 if (rimR > 0) {
-                    hg.addColorStop(0, 'rgba(24,30,38,0.20)')
+                    hg.addColorStop(0, 'rgba(24,30,38,0.30)')
                     hg.addColorStop(0.75, 'rgba(24,30,38,0)')
-                    hg.addColorStop(1, 'rgba(255,240,205,0.26)')
+                    hg.addColorStop(1, 'rgba(255,240,205,0.40)')
                 } else {
-                    hg.addColorStop(0, 'rgba(255,240,205,0.26)')
+                    hg.addColorStop(0, 'rgba(255,240,205,0.40)')
                     hg.addColorStop(0.25, 'rgba(255,240,205,0)')
-                    hg.addColorStop(1, 'rgba(24,30,38,0.20)')
+                    hg.addColorStop(1, 'rgba(24,30,38,0.30)')
                 }
                 ctx.fillStyle = hg; ctx.fillRect(c.x + 2, c.y + 2, c.w - 4, c.h - 4)
-                ctx.fillStyle = c.id === 'dw' ? 'rgba(226,240,250,0.50)' : 'rgba(255,246,222,0.50)'
+                ctx.fillStyle = 'rgba(255,240,205,0.60)'
                 ctx.fillRect(rimR > 0 ? c.x + c.w - 3 : c.x + 2, c.y + 2, 1, c.h - 4)
                 ctx.fillStyle = 'rgba(255,255,255,0.30)'; ctx.fillRect(c.x + 2, c.y + 2, c.w - 4, 1)
                 ctx.fillStyle = 'rgba(20,26,30,0.28)'; ctx.fillRect(c.x + 2, c.y + c.h - 3, c.w - 4, 1)
