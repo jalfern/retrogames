@@ -4222,12 +4222,19 @@ if (!SKIP_BROWSER) {
             // BELOW it — measured: the glow-sum delta swings ~50x with the
             // attract orbit's phase (+9 dark vs +765 bright, same frozen law),
             // so no absolute threshold survives every phase. Brightening
-            // counts EVERY lifted pixel (sum of max(0, on-off) per pixel):
-            // deaf (two bloom-0 captures) reads ~16 of twinkle noise, alive at
-            // the shipped 1.4 gain reads ~225 on this box, and bloom only ever
-            // ADDS light — a darkening "bloom" reads at the noise floor too.
-            // Floor 80 = 5x the measured deaf noise, 2.8x under the measured
-            // alive signal; the old glow-sum numbers stay in the message.
+            // counts EVERY lifted pixel (sum of max(0, on-off) per pixel), and
+            // bloom only ever ADDS light — a darkening "bloom" reads at the
+            // noise floor too. The two readings are two independent bloom-0
+            // captures against one bloom-1.4 capture; BOTH must clear.
+            // Observed separation (frozen scenes, this box): deaf pairs read
+            // 16-101 — capture residue is scene-phase dependent, and the
+            // #12920 proof run's deaf pair was 101/59, where 101 alone would
+            // clear a floor of 80 (the gate reddened on the weaker sample
+            // only). Alive pairs read 225 (probe) to 492 (gate scenes, dark
+            // phase). Floor 150 = the geometric center of the observed band
+            // (sqrt(101*225)): 1.5x above the deaf ceiling, 1.5x under the
+            // alive floor. The old glow-sum numbers stay in the message.
+            const BRIGHT_FLOOR = 150
             await page2.evaluate(() => window.__game.step({ up: false }, 1))
             const grab = async () => {
                 const cdp = await page2.context().newCDPSession(page2)
@@ -4265,7 +4272,7 @@ if (!SKIP_BROWSER) {
             const offB = await grab()
             const bA = brighten(offA, onS)
             const bB = brighten(offB, onS)
-            ok(bA >= 80 && bB >= 80, `bloom demonstrably adds glow to the frame (frame brightening ${bA.toFixed(0)}/${bB.toFixed(0)} >= 80; glow-sum off ${glow(offA).toFixed(0)}/${glow(offB).toFixed(0)} -> on ${glow(onS).toFixed(0)})`)
+            ok(bA >= BRIGHT_FLOOR && bB >= BRIGHT_FLOOR, `bloom demonstrably adds glow to the frame (frame brightening ${bA.toFixed(0)}/${bB.toFixed(0)} >= ${BRIGHT_FLOOR}; glow-sum off ${glow(offA).toFixed(0)}/${glow(offB).toFixed(0)} -> on ${glow(onS).toFixed(0)})`)
             await page2.evaluate(() => window.__cometHDTest.setBloom(0.5))
         }
     } finally {
@@ -4984,7 +4991,7 @@ if (!SKIP_BROWSER) {
         const tPrev = iC2 > 0 ? runF.out[iC2 - 1].t : runF.cross2
         const atC2 = iC2 >= 0 ? runF.out[iC2].at : -99
         ok(open.length > 0 && atC2 >= tPrev && atC2 <= runF.cross2,
-            `the clock arms on the crossing tick itself (armed at ${atC2}, inside the poller's own bracket [${tPrev}, ${runF.cross2}] — one tick wide at 60 fps)`)
+            `the clock arms on the crossing tick itself (armed at ${atC2}, inside the poller's own bracket [${tPrev}, ${runF.cross2}] — one tick wide at 60 fps; ${open.length} frames painted — a deaf event reddens HERE even when the bracket clause passes)`)
         const tailF = runF.out.filter((s) => runF.cross2 !== null && s.t >= runF.cross2 + 120)
         ok(tailF.length >= winFloor(40, tailF.length) && tailF.every((s) => !s.d), `the window closes on its law (${tailF.length} frames past 120 ticks vs floor ${winFloor(40, tailF.length)}, ${tailF.filter((s) => s.d).length} drawn)`)
     } finally {
