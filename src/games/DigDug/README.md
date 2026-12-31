@@ -16,9 +16,11 @@
   knees with the dome tipped off, and shards settling before the flash ring
   closes the beat (ART.md rule 2's hurt pose; the old single ring read as a
   stray blob in the sky band).
-- **One thing that gets real care:** the dirt itself — hash-grained speckles,
-  strata seams and filleted tunnel walls so every dug cell continues the
-  earth's grain instead of tiling a wallpaper.
+- **One thing that gets real care:** the dirt itself — hash-grained speckles
+  (every third one a 2x2 clump with a lit crown or shadowed base), strata
+  seams that wander ±1px per column like geology, and filleted tunnel walls so
+  every dug cell continues the earth's grain instead of tiling a wallpaper
+  (QA #12782).
 - **Not this:** BOULDER DASH's uniform brown pit and LODE RUNNER's brick
   vaults — both are single-material mazes; DIG DUG's identity is the layered
   strata and the night above them.
