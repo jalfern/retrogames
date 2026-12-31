@@ -246,6 +246,7 @@ export function nextMountain(g) {
     g.hammerT = 0
     g.swingT = 0
     g.steal = null                 // #9940: the window is per-mountain; the tally is the run's
+    g.veg = meta.veg || 'CARROT'   // #7294 scout r3: the condor's prize rotates with the peak
     g.timeLeft = CFG.stageTime     // #9940: every mountain gets its own clock
     g.climbers.forEach(c => Object.assign(c, {
         x: meta.spawn.x, y: meta.spawn.y, vy: 0, grounded: false, climbing: false,
