@@ -180,10 +180,16 @@ player would miss in the first two minutes:
   (the route win stays pending). The sim side is `COURSE` in levels.js plus
   `makeCourse`/`stepCourse`/`endCourse`, pinned by papercheck's COURSE section
   (11 pins, 2 mutants), and the shipped witness line (`witness.js` COURSE_PLAN)
-  clears 15/15 at MID pedal on tick 1600 with the ending hash pinned. Honest
-  gaps: the attract demo never rides — the handoff is play-mode only — and
-  WATCH has no course policy yet, so the Y key honestly declines on the course
-  (`NO_GUIDE`); whether the demo should ride is slice 4's question.
+  clears 15/15 at MID pedal on tick 1600 with the ending hash pinned. Slice 4
+  SHIPPED — the two honest gaps closed: the demo RIDES (the attract loop's
+  final stageclear hands the course to the witness line, once per loop — a
+  ~30 s finale; the course end resets the loop, so the demo never ends and
+  the win sweep yields to the course bed), and WATCH has its course policy —
+  the junction is the start line (fresh within grace, before the first
+  release point, undriven), a fresh policy rides to the end and steps off,
+  and the pill mirrors the rule. papercheck's slice-4 section pins the
+  JSX-resident handoff/seat rules (source regexes) and adds the witness-line
+  mutant (gravity up: the line cannot ride — caught).
 - No paper resupply on the route — the original's stack runs dry mid-route and
   bundle pickups reset it to full (MobyGames: "must collect additional bundles
   during play"; Edgepedia's history). Ours deals `houseCount + 6` per stage and
@@ -229,7 +235,9 @@ precedent).
   four ramps, six barriers, fifteen targets — validated at import.
 - `witness.js` — the course witness line (#12724): `COURSE_PLAN` (15 throws,
   in RELEASE order), `COURSE_LANES` and `makeCoursePolicy()` — the
-  deterministic MID-pedal policy that clears the course 15/15.
+  deterministic MID-pedal policy that clears the course 15/15. Slice 4: one
+  source of truth for both riders — the demo handoff makes a policy at tick 0,
+  a WATCH seat makes a fresh one.
 - `planner.js` — `solveStage` (grid DP + lean-constrained throw ticks +
   candidate backtracking) and `solveGame` (three chained stages, absolute
   cart phase threading, one continuous witnessed run to the win).
@@ -240,8 +248,9 @@ precedent).
 - `scripts/papercheck.mjs` — route audit (a window a crate/crossing would
   steal is a build failure), engine pins, the breakage layer (#12718: smash,
   pay, never rebuild the streak), the course (#12724: COURSE pins, the
-  witness hash, 2 course mutants), the proven run, the slack ladder,
-  determinism, eight mutants. `scripts/paperplay.mjs` — Chrome, real keys only:
+  witness hash) and the demo ride (slice 4: source pins for the handoff and
+  the seat, the witness-line mutant), the proven run, the slack ladder,
+  determinism, eleven mutants. `scripts/paperplay.mjs` — Chrome, real keys only:
   timed throws, lean gate, crash ledger, death, restart, pixels vs physics, the route's bed (#10840) —
    and the look of 1989, graded in pixels (#186): a column of fully-opaque
    road/grass pixels must stay flat — 3+ luminance edges (Δ≥5) or a 10th–90th

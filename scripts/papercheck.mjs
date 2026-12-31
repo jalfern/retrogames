@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { CFG, XMAX, PEDAL, makeGame, makeCourse, step, stateHash, cartAt, sweepBlock, houseList } from '../src/games/Paperboy/sim.js'
 import { STAGES, COURSE } from '../src/games/Paperboy/levels.js'
-import { makeCoursePolicy } from '../src/games/Paperboy/witness.js'
+import { makeCoursePolicy, COURSE_PLAN } from '../src/games/Paperboy/witness.js'
 import { solveGame } from '../src/games/Paperboy/planner.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -594,6 +594,66 @@ section('THE TRAINING COURSE (#12724)')
     }
 }
 
+// ------------------------------------------------ the demo rides (slice 4) ----
+section('THE DEMO RIDES THE COURSE (#12724 slice 4)')
+{
+    // The attract demo's finale is the course ride — the same witness line
+    // pinned above and the WATCH seat rides. The handoff lives in index.jsx
+    // (JSX-resident logic — the source-regex idiom), so these pins check the
+    // rules the sim cannot see; the ride itself IS the witness pin above.
+    const src = readFileSync(join(HERE, '../src/games/Paperboy/index.jsx'), 'utf8')
+
+    // 1. the handoff: attract + FINAL stageclear + no course already riding,
+    //    and exactly one demo handoff site — three rides would add ~80 s to a
+    //    ~140 s cycle, and a mid-stage handoff owes no win (routeG.end null)
+    ok(/screenRef\.current === 'attract' && e\.si === STAGES\.length - 1 && !cg/.test(src),
+        'the demo handoff is gated on attract + the final stageclear + no course already riding')
+    ok((src.match(/enterCourse\(e\.si, 'DEMO RIDE · THE TRAINING COURSE', true\)/g) || []).length === 1,
+        'there is exactly one demo handoff site — the loop rides the course once')
+
+    // 2. tickDemo's cg guard MUST precede the loop reset: demoAt sits at the
+    //    script's end when the handoff fires, and the reset would destroy the
+    //    ride on the very next tick
+    const tick = src.indexOf('const tickDemo')
+    const guard = src.indexOf('if (cg) { doSim(coursePolicy(cg)); return }', tick)
+    const reset = src.indexOf('demoAt >= run.script.length', tick)
+    ok(tick >= 0 && guard > tick && reset > guard,
+        'tickDemo guards cg BEFORE the demo-loop reset — the ride cannot be destroyed by the tick that handed it the course')
+
+    // 3. the demo's course end hands the loop back inside the end handler:
+    //    gs is a fresh route BEFORE doSim's end check runs — no finish(), no
+    //    over screen, the demo never ends
+    const demoEnd = src.indexOf("if (courseThen === 'demo')")
+    const demoReset = src.indexOf('gs = makeGame(0); demoAt = 0', demoEnd)
+    ok(demoEnd >= 0 && demoReset > demoEnd && demoReset - demoEnd < 1500,
+        "the demo's course end resets the loop (gs = makeGame(0), demoAt = 0) inside the end handler")
+
+    // 4. the attract win sweep yields to the course ride — the stageclear
+    //    above already swapped gs, so the demo's ending is the course, not
+    //    the over screen
+    ok(/else if \(!cg\) audioController\.playSweep\(500, 1800/.test(src),
+        'the attract win sweep yields to the course ride')
+
+    // 5. the bed swaps with the ride — and music() must not read STAGES[gs.si]
+    //    (si is -1 on the course) while it plays
+    ok(/sc === 'attract'\) want = cg \? 'paperboyCourse' : BEDS/.test(src),
+        "the demo's course ride swaps the bed to paperboyCourse")
+
+    // 6. the WATCH course seat: fresh = within grace AND before the first
+    //    release point AND undriven — the same rule on the pill (the Y gate
+    //    and the mirror, two sites, one truth)
+    ok((src.match(/cg\.tick <= SEAT_GRACE && cg\.s < COURSE_PLAN\[0\]\.throwS && !courseDrove/g) || []).length === 2,
+        'the course seat rule (grace, witness line intact, undriven) appears exactly twice — the Y gate and the pill mirror')
+    ok(/if \(cg\) coursePolicy = makeCoursePolicy\(\)/.test(src),
+        'the seat makes a fresh witness line')
+
+    // 7. the seat's honesty: the first release point sits inside the grace
+    //    window at MID pedal — a seat can never outlive the plan's first door
+    //    (at mash pedal it is well past ramp 1, where the wall waits)
+    ok(COURSE_PLAN[0].throwS / PEDAL[1] < 180,
+        'the first release point sits inside the seat grace at MID — the s condition is the honest bound')
+}
+
 // ------------------------------------------------------------------ mutations ----
 if (MUT) {
     section('MUTATIONS — each MUST turn an honest probe red')
@@ -708,6 +768,16 @@ if (MUT) {
         drive(g, 492, { pedal: 1 })
         run(g, { pedal: 1 }, 40)
         return g.end === null && g.s > 530
+    })
+
+    // 11. the same gravity under the WITNESS LINE — the demo ride and the
+    //     WATCH seat ride this exact line (#12724 slice 4): if the line
+    //     cannot ride, the showpiece cannot ship
+    mut('grav 0.5 -> 2.0 (the witness line cannot ride the course)', { grav: 2.0 }, () => {
+        const g = makeCourse()
+        const policy = makeCoursePolicy()
+        for (let i = 0; i < 3000 && !g.end; i++) step(g, policy(g))
+        return g.end === 'course-clear' && g.score === 5550
     })
 }
 

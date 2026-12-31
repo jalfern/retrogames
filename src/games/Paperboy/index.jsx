@@ -19,6 +19,7 @@ import { exposeGame, unexposeGame, contractHoldsLoop } from '../../utils/gameCon
 import { W, H, CFG, PEDAL, G, makeGame, makeCourse, step, stateHash, houseList } from './sim.js'
 import { STAGES, COURSE, PALETTES } from './levels.js'
 import { solveGame } from './planner.js'
+import { makeCoursePolicy, COURSE_PLAN } from './witness.js'
 import { isWatchKey, isTakeoverKey, NO_GUIDE, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { PRESS, MESSAGES } from './attract.js'
@@ -132,6 +133,11 @@ const PaperboyGame = () => {
         // Shell state only, never enters gs (#2863); all three reset with
         // every fresh route (startPlay / the contract reset).
         let cg = null, routeG = null, courseThen = null
+        // #12724 slice 4: the course's two riders. coursePolicy is the witness
+        // line (witness.js) — non-null exactly when cg rides under it: the demo
+        // handoff makes one at tick 0, a WATCH seat makes a fresh one. Both live
+        // and die with cg: enterCourse sets them, every course exit clears them.
+        let coursePolicy = null, courseDrove = false
         let raf = 0, last = 0, acc = 0
         let demoAt = 0, toast = 0, toastMsg = '', shake = 0
         const keys = { l: false, r: false, u: false, d: false }
@@ -159,7 +165,7 @@ const PaperboyGame = () => {
             const sc = screenRef.current
             let want = null
             if (sc === 'play') want = cg ? 'paperboyCourse' : BEDS[STAGES[gs.si].theme] // #12724: the course rides its own bed — and gs.si is -1 there, so the STAGES read must not run
-            else if (sc === 'attract') want = BEDS[STAGES[0].theme] // the demo rides stage 0
+            else if (sc === 'attract') want = cg ? 'paperboyCourse' : BEDS[STAGES[0].theme] // the demo rides stage 0 — or the course, on its own bed (#12724 slice 4)
             if (want !== bedNow) {
                 bedNow = want
                 bedPedal = -1 // a new bed re-stages its own tempo below
@@ -277,11 +283,16 @@ const PaperboyGame = () => {
         // course banner takes the reveal and bannerNext holds the next street's
         // until the course ends. The DEV hook calls this too, so QA can reach
         // the course without walking three streets.
-        const enterCourse = (si, foot) => {
+        const enterCourse = (si, foot, demo = false) => {
             routeG = gs
             cg = makeCourse()
-            courseThen = si + 1 >= STAGES.length ? 'win' : 'resume'
+            courseThen = demo ? 'demo' : si + 1 >= STAGES.length ? 'win' : 'resume'
             gs = cg
+            // #12724 slice 4: the riders reset with the course. The demo handoff
+            // rides the witness line from tick 0; a play handoff waits for Y —
+            // the seat makes its own fresh policy.
+            coursePolicy = demo ? makeCoursePolicy() : null
+            courseDrove = false
             bannerHead = 'THE TRAINING COURSE'
             bannerName = `${Math.round(COURSE.time / 60)} SECONDS · ${COURSE.targets.length} TARGETS`
             bannerFoot = foot
@@ -368,8 +379,24 @@ const PaperboyGame = () => {
                     // fire finish() off a crash).
                     if (cg) {
                         const cleared = e.end === 'course-clear'
-                        if (courseThen === 'win' && !cleared) {
+                        if (courseThen === 'demo') {
+                            // #12724 slice 4: the demo's course ride IS the loop's
+                            // finale. The route already won (routeG.end = 'win',
+                            // parked — its score never showed and the demo keeps no
+                            // leaderboard), so the loop simply starts again at stage
+                            // 0. gs is a fresh route BEFORE doSim's end check runs:
+                            // no finish(), no over screen, the demo never ends. The
+                            // crash/time-up branches are invariant guards — the
+                            // witness line is proven crash-free, but a demo must
+                            // never hang on a course that cannot end.
+                            if (cleared) audioController.playSweep(500, 1600, 0.4, 'square', 0.07)
+                            else if (e.why === 'crash') { audioController.playNoise(0.25, 0.1); shake = 7 }
+                            else audioController.playSweep(300, 80, 0.5, 'sawtooth', 0.07)
+                            gs = makeGame(0); demoAt = 0
+                            cg = null; courseThen = null; routeG = null; coursePolicy = null; courseDrove = false
+                        } else if (courseThen === 'win' && !cleared) {
                             cg = makeCourse(); gs = cg
+                            coursePolicy = null; courseDrove = false // #12724 slice 4: ONE MORE RUN — a fresh course, a fresh ledger
                             bannerHead = 'THE TRAINING COURSE'
                             bannerName = `${Math.round(COURSE.time / 60)} SECONDS · ${COURSE.targets.length} TARGETS`
                             bannerFoot = 'ONE MORE RUN'
@@ -386,7 +413,7 @@ const PaperboyGame = () => {
                             if (courseThen === 'win' && cleared) winClose = 33
                             gs = routeG || gs
                             if (bannerNext) { bannerHead = ''; bannerName = bannerNext.name; bannerFoot = bannerNext.foot; banner = BANNER_LIFE; bannerNext = null }
-                            cg = null; courseThen = null; routeG = null
+                            cg = null; courseThen = null; routeG = null; coursePolicy = null; courseDrove = false // #12724 slice 4: the riders leave with the course
                         }
                     }
                 }
@@ -400,6 +427,15 @@ const PaperboyGame = () => {
                     // the win close is next, and the course owns it.
                     if (screenRef.current === 'play' && !cg) {
                         enterCourse(e.si, `${STAGES[e.si].name} COMPLETE · +${e.bonus}${e.perfect ? ' · PERFECT ROUTE' : ''}`)
+                    } else if (screenRef.current === 'attract' && e.si === STAGES.length - 1 && !cg) {
+                        // #12724 slice 4: the demo RIDES the course — the
+                        // end-of-day showpiece, once per loop, on the FINAL
+                        // stageclear only (mid-stage clears keep the banner-only
+                        // behaviour below; three rides would add ~80 s to a
+                        // ~140 s cycle). The course banner takes the reveal and
+                        // the witness line drives from tick 0 — the same line
+                        // papercheck pins and the WATCH seat rides.
+                        enterCourse(e.si, 'DEMO RIDE · THE TRAINING COURSE', true)
                     } else if (e.si + 1 < STAGES.length) {
                         // #10856 gap 4: the headline banner rides the palette swap
                         // instead of the toast — the retired street's name and the
@@ -419,7 +455,11 @@ const PaperboyGame = () => {
                     // close beat — winClose fires on the course's own clear,
                     // not here; the route's win waits for it.
                     if (screenRef.current === 'play') { if (!cg) winClose = 33 }
-                    else audioController.playSweep(500, 1800, 0.9, 'square', 0.08)
+                    // #12724 slice 4: the demo's win hands to the course — the
+                    // stageclear above already swapped gs, so cg is riding and
+                    // the course bed owns the beat. No sweep: the demo's ending
+                    // is no longer the over screen.
+                    else if (!cg) audioController.playSweep(500, 1800, 0.9, 'square', 0.08)
                 }
                 else if (e.type === 'dead') audioController.playSweep(300, 50, 1.1, 'sawtooth', 0.1)
             }
@@ -449,6 +489,13 @@ const PaperboyGame = () => {
         }
 
         const tickDemo = () => {
+            // #12724 slice 4: the demo rides the course — the witness line drives
+            // it from the start line (the handoff made the policy), and the
+            // course's end event hands the loop back in handleEvents. This guard
+            // MUST precede the reset below: demoAt sits at the script's end when
+            // the handoff fires, and the reset would destroy the ride on the
+            // very next tick.
+            if (cg) { doSim(coursePolicy(cg)); return }
             const run = provenRun()
             if (gs.end || demoAt >= run.script.length) { gs = makeGame(0); demoAt = 0 }
             doSim(run.script[demoAt++])
@@ -463,6 +510,16 @@ const PaperboyGame = () => {
             // a SCRIPT-INDEX JUNCTION. Valid only while the road scroll still matches
             // the witness (pedal mid, no crash); off the line, Y says no guide.
             if (watchingRef.current) {
+                // #12724 slice 4: the course seat — the witness line rides the
+                // course to its end, then steps off (one seat, one ride: a
+                // clear hands back the route, ONE MORE RUN swaps cg, and either
+                // way the bars are the player's again).
+                if (cg) {
+                    const ridden = cg
+                    doSim(coursePolicy(cg))
+                    if (cg !== ridden || !cg) { watchingRef.current = false; setWatching(false); playWatchStop() } // #1654
+                    return
+                }
                 const run = provenRun()
                 const r = run.receipts[gs.si]
                 const idx = r ? r.tStart + (gs.tick - stageStartRef.current) : Infinity
@@ -472,8 +529,14 @@ const PaperboyGame = () => {
             }
             // #1650: mirror the seat rule on the pill — grey it while Y would only
             // answer NO_GUIDE (off a witness-synced stage junction).
+            // #12724 slice 4: on the course the junction is the start line —
+            // seatable while the witness line is intact: within grace AND before
+            // the first release point (a late seat would fire event 0 from behind
+            // its target — or past ramp 1, into the wall), and undriven.
             const rr = provenRun().receipts[gs.si]
-            const okSeat = !!rr && stageStartRef.current === rr.tStart && gs.tick - rr.tStart <= SEAT_GRACE && !droveRef.current // #1637 batch 7: mirror the honest junction on the pill
+            const okSeat = cg
+                ? cg.tick <= SEAT_GRACE && cg.s < COURSE_PLAN[0].throwS && !courseDrove
+                : !!rr && stageStartRef.current === rr.tStart && gs.tick - rr.tStart <= SEAT_GRACE && !droveRef.current // #1637 batch 7: mirror the honest junction on the pill
             if (okSeat !== canSeatRef.current) { canSeatRef.current = okSeat; setCanSeat(okSeat) }
             const steer = keys.r ? 1 : keys.l ? -1 : 0
             if (steer) lastDir = steer
@@ -1344,7 +1407,7 @@ const PaperboyGame = () => {
             if (h.streak) h.streak.textContent = gs.streak > 1 ? `x${gs.streak}` : ''
             if (h.doorsLabel) h.doorsLabel.textContent = cg ? 'TARGETS' : 'SERVED'
             if (h.doors) h.doors.textContent = cg ? `${cg.delivered}/${COURSE.targets.length}` : `${gs.delivered}/${STAGES[gs.si].wantCount}`
-            if (h.broken) h.broken.textContent = String(gs.broken)
+            if (h.broken) h.broken.textContent = String(cg ? 0 : gs.broken) // #12724: the course has no breakage layer — and gs.broken is undefined there
             if (h.time) {
                 if (cg) {
                     h.time.textContent = String(Math.ceil(cg.timeLeft / 60))
@@ -1384,7 +1447,7 @@ const PaperboyGame = () => {
 
         const startPlay = () => {
             gs = makeGame(0)
-            cg = null; routeG = null; courseThen = null // #12724: a fresh route starts off the course
+            cg = null; routeG = null; courseThen = null; coursePolicy = null; courseDrove = false // #12724: a fresh route starts off the course (slice 4: its riders too)
             bannerHead = ''; bannerNext = null
             evLog.length = 0; part.length = 0
             keys.l = keys.r = keys.u = keys.d = false
@@ -1414,15 +1477,26 @@ const PaperboyGame = () => {
             if (isWatchKey(e)) {
                 if (watchingRef.current) { watchingRef.current = false; setWatching(false); playWatchStop() } // #1654
                 else {
-                    const r = provenRun().receipts[gs.si]
-                    const fresh = r && stageStartRef.current === r.tStart && gs.tick - r.tStart <= SEAT_GRACE && !droveRef.current
-                    if (fresh) { watchingRef.current = true; setWatching(true); playWatchStart() } // #1654
-                    else say(NO_GUIDE)
+                    // #12724 slice 4: on the course the junction is the start
+                    // line — fresh (within grace AND before the first release
+                    // point, so the witness line is still intact) and undriven.
+                    // Off the line, Y says NO_GUIDE like everywhere else.
+                    let fresh
+                    if (cg) fresh = cg.tick <= SEAT_GRACE && cg.s < COURSE_PLAN[0].throwS && !courseDrove
+                    else {
+                        const r = provenRun().receipts[gs.si]
+                        fresh = r && stageStartRef.current === r.tStart && gs.tick - r.tStart <= SEAT_GRACE && !droveRef.current
+                    }
+                    if (fresh) {
+                        watchingRef.current = true; setWatching(true); playWatchStart() // #1654
+                        if (cg) coursePolicy = makeCoursePolicy() // a fresh witness line for the seat
+                    } else say(NO_GUIDE)
                 }
                 return
             }
             if (watchingRef.current && isTakeoverKey(e)) { watchingRef.current = false; setWatching(false); playWatchStop() }
             droveRef.current = true // #1637 batch 7: from here the road is yours, not the witness's
+            if (cg) courseDrove = true // #12724 slice 4: the course seat is fresh-only — driven means yours
             if (!steeredRef.current && e.code.startsWith('Arrow')) { steeredRef.current = true; setSteered(true) } // #10842: the first steer retires the drag hint
             if (e.code === 'ArrowLeft') { keys.l = true; lastDir = -1 }
             if (e.code === 'ArrowRight') { keys.r = true; lastDir = 1 }
@@ -1491,7 +1565,7 @@ const PaperboyGame = () => {
                     course: cg ? { y: cg.y, vy: cg.vy, timeLeft: cg.timeLeft, delivered: cg.delivered, end: cg.end } : null,
                     pedal: gs.pedal, lives: gs.lives, score: gs.score, streak: gs.streak, papers: gs.papers,
                     delivered: gs.delivered, end: gs.end, keys: { ...keys }, lastDir,
-                    subs: gs.subs, tips: gs.tips, broken: gs.broken, breakage: gs.breakage,
+                    subs: gs.subs, tips: gs.tips, broken: cg ? 0 : gs.broken, breakage: cg ? 0 : gs.breakage, // #12724: the course keeps no breakage ledger
                     houses: gs.houses.map((h) => ({ s: h.s, side: h.side, done: h.done, want: h.want, sub: h.sub, broken: h.broken })),
                     bills: gs.bills.map((b) => ({ s: b.s, x: b.x, amt: b.amt, t0: b.t0, tick: gs.tick })),
                     flights: gs.flights.map((f) => ({ x: +f.x.toFixed(1), s: +f.s.toFixed(1), fwd: !!f.fwd })),
@@ -1576,7 +1650,7 @@ const PaperboyGame = () => {
                 reset: (seed) => {
                     contractSeed = seed >>> 0
                     gs = makeGame(0)
-                    cg = null; routeG = null; courseThen = null; bannerHead = ''; bannerNext = null // #12724: the contract drives the route, never the course
+                    cg = null; routeG = null; courseThen = null; coursePolicy = null; courseDrove = false; bannerHead = ''; bannerNext = null // #12724: the contract drives the route, never the course (slice 4: the riders too)
                     evLog.length = 0; part.length = 0
                     keys.l = keys.r = keys.u = keys.d = false
                     throwQ = null; lastDir = -1; coachDone = false // #10841
