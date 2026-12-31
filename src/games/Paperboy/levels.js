@@ -118,6 +118,17 @@ for (const st of STAGES) {
     st.wantCount = st.wants.split('').filter((c) => c === 'w').length
 }
 
+// THE WEEK (#12798) — the original's frame: "The game consists of seven
+// levels, each corresponding to a different day from Monday through Sunday"
+// (Wikipedia, Paperboy 1985/1989). The run IS the week: seven days, one paper
+// round per day, the three streets cycling across it (day % 3 — the week runs
+// across three streets). The paper round is a morning job, so the week ends
+// where it began: Sunday back on MAPLE STREET in the morning sun — carrying
+// the original's Sunday rule, heavier papers that fly slower (sim's
+// CFG.paperSpdSun). The daily street-overview map stays open (later slice).
+export const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
+export const WEEK = [0, 1, 2, 0, 1, 2, 0]
+
 // THE TRAINING COURSE — the original's end-of-day BMX bonus round, and the
 // top open gap in the README. Not one of the 77 doors: its own stage shape,
 // its own state in sim.js (makeCourse/stepCourse), its own endings. The

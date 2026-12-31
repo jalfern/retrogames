@@ -13,7 +13,7 @@
 // lies about geometry cannot survive that witness.
 
 import { CFG, G, XMAX, PEDAL, cartAt, sweepBlock, houseList, makeGame, step } from './sim.js'
-import { STAGES } from './levels.js'
+import { STAGES, WEEK } from './levels.js'
 
 const N = Math.round((2 * XMAX) / G) + 1     // 161 slots, -64..64 step 0.8
 const SLOT0 = (N - 1) / 2                     // slot of x=0
@@ -217,20 +217,24 @@ export function replay(si, solved, { wwin = CFG.wwin, g = null, expectDelivered 
     }
 }
 
-// Solve the WHOLE game (three chained stages) at one pedal, and prove it by
-// replaying the stitched script through one continuous makeGame(0). This is
-// the attract demo's witness AND papercheck's proven run.
+// Solve the WHOLE WEEK (seven chained days, the streets cycling day % 3 —
+// #12798) at one pedal, and prove it by replaying the stitched script through
+// one continuous makeGame(0). This is the attract demo's witness AND
+// papercheck's proven run. Receipts are keyed by DAY — si cycles across the
+// week (MAPLE rides three of its days), the day never repeats.
 export function solveGame({ v = PEDAL[1], wwin = CFG.wwin } = {}) {
     const scripts = []
     let t0 = 0
-    for (let si = 0; si < STAGES.length; si++) {
+    const days = Math.min(CFG.weekDays, WEEK.length)
+    for (let d = 0; d < days; d++) {
+        const si = WEEK[d]
         const s = solveStage(si, { v, t0, wwin })
-        if (!s.ok) return { ok: false, why: `stage ${si}: ${s.why}` }
-        scripts.push({ si, t0, script: s.script, tEnd: s.tEnd })
+        if (!s.ok) return { ok: false, why: `day ${d} ${STAGES[si].name}: ${s.why}` }
+        scripts.push({ si, day: d, t0, script: s.script, tEnd: s.tEnd })
         t0 += s.tEnd
     }
-    // one continuous run to the win — THE witness. (Per-stage receipts come
-    // from snapshots of this run: a stage script solved with a t0 phase can
+    // one continuous run to the win — THE witness. (Per-day receipts come
+    // from snapshots of this run: a day script solved with a t0 phase can
     // only be replayed inside the chained game, never in a fresh tick-0 one.)
     const g = makeGame(0)
     const saveW = CFG.wwin
@@ -238,22 +242,22 @@ export function solveGame({ v = PEDAL[1], wwin = CFG.wwin } = {}) {
     const flat = []
     for (const part of scripts) for (const inp of part.script) flat.push(inp)
     let t = 0, crashes = 0
-    const receipts = scripts.map((part) => ({ si: part.si, delivered: 0, score: 0 }))
-    let lastSi = 0, seen = 0, tPrev = 0
+    const receipts = scripts.map((part) => ({ si: part.si, day: part.day, delivered: 0, crashes: 0, tStart: 0, tEnd: 0 }))
+    let lastDay = 0, seen = 0, tPrev = 0
     while (!g.end && t < flat.length + 400) {
         step(g, flat[t] || {})
         for (const e of g.events) if (e.type === 'crash') crashes++
         g.events.length = 0
-        if (g.si !== lastSi) {
-            receipts[lastSi] = { si: lastSi, delivered: g.delivered - seen, crashes: 0, tStart: tPrev, tEnd: t }
-            seen = g.delivered; tPrev = t; lastSi = g.si
+        if (g.day !== lastDay) {
+            receipts[lastDay] = { si: WEEK[lastDay], day: lastDay, delivered: g.delivered - seen, crashes: 0, tStart: tPrev, tEnd: t }
+            seen = g.delivered; tPrev = t; lastDay = g.day
         }
         t++
     }
-    receipts[lastSi] = { si: lastSi, delivered: g.delivered - seen, crashes: 0, tStart: tPrev, tEnd: t }
+    receipts[lastDay] = { si: WEEK[lastDay], day: lastDay, delivered: g.delivered - seen, crashes: 0, tStart: tPrev, tEnd: t }
     CFG.wwin = saveW
-    const total = STAGES.reduce((n, st) => n + st.houseCount, 0)
-    const wantTotal = STAGES.reduce((n, st) => n + st.wantCount, 0)
+    const total = scripts.reduce((n, p) => n + STAGES[p.si].houseCount, 0)
+    const wantTotal = scripts.reduce((n, p) => n + STAGES[p.si].wantCount, 0)
     const ok = g.end === 'win' && g.delivered === wantTotal && crashes === 0
     return { ok, g, script: flat, crashes, delivered: g.delivered, total, wantTotal, broken: g.broken, breakage: g.breakage, score: g.score, receipts }
 }
