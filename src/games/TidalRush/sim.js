@@ -342,6 +342,23 @@ const PENALTY_CAP = 0.35
 // hooks disarm gs.jumpArm for their steps.
 export const JUMP_TH = 0.5    // raw pad throttle past this during the reds = a jump
 export const JUMP_T = 1.1     // seconds of choked throttle paid at GO
+// Rung 49 (#12733): THE ROCKET START — the REWARDED half of the lights. The
+// WR64 manual (Nintendo, 1996): "Press the A button at the timing when the
+// start signal light turns green. If timed correctly, the engine's power
+// level rises (Level Up) up to Max Power." The bay shipped only the punishing
+// half (#6788: gas held through the reds = JUMPED THE GUN). This is the other
+// half: a raw A EDGE inside the ROCKET_W window after GO on a hull that did
+// not jump levels the engine — LAUNCH_T seconds of LAUNCH_MUL thrust. The
+// press is consumed (aWas stamped) so the same press cannot also hop; an A
+// HELD through the reds is not an edge at GO (aRawWas tracks the raw stream
+// through the reds), so the hold keeps its old law — the GO hop. A jumper is
+// never levelled: the choke stands alone. Reads the synced pad bits only —
+// zero rng draws, lockstep-safe. Autopilots are never levelled: the box reads
+// seat pads only, same arm law as the jump.
+export const GO_T = 1.4       // the GO tick: lightPhase saturates here (the reds' length)
+export const ROCKET_W = 0.45  // seconds after GO in which an A edge levels the engine
+export const LAUNCH_T = 1.2   // seconds of levelled thrust a rocket start pays
+export const LAUNCH_MUL = 1.75 // thrust multiplier while levelled
 // Rain is gameplay (#3191): inside the squall band the hull drags and drifts.
 export const RAIN_DRAG = 0.005 // extra quadratic drag × rain — v_term 19 → ~16.9 m/s
 export const RAIN_PUSH = 1.55 // m/s crosswind drift at full rain, along the new swell
@@ -603,6 +620,13 @@ function makeCraft(id, name, color, startArc, skill, top = 1) {
         // the wire; a snapshot made before this rung reads them undefined —
         // every read carries a `|| 0` / `!` guard (the (c.sink || 0) precedent).
         hopAir: false, hopCd: 0, aWas: false, hopBuf: 0,
+        // #12733: the rocket start's state. rocket is the levelled-thrust
+        // clock (seconds left); aRawWas is the raw A memory through the reds
+        // (an A held through the reds is not an edge at GO). Like the hop
+        // fields: not hashed, never ride the wire; a snapshot made before
+        // this rung reads them undefined — every read carries a `|| 0` / `!`
+        // guard.
+        rocket: 0, aRawWas: false,
     }
 }
 
@@ -1122,7 +1146,9 @@ function stepCraft(gs, c, pad) {
     // Rung 43 (#6886): sprint opens the throttle. V_THRUST = V_BOOST² lifts the
     // boosted terminal above the 22.44 cap the law claims, so the multiplier is
     // real; the cruise leg (no boost) keeps the measured v_term ≈ 19 exactly.
-    const thrust = THRUST * (c.boosting ? V_THRUST : 1)
+    // #12733: a rocket start multiplies on top — the WR64 "power level rises
+    // up to Max Power", a start-only thrust window, never a cruise change.
+    const thrust = THRUST * (c.boosting ? V_THRUST : 1) * ((c.rocket || 0) > 0 ? LAUNCH_MUL : 1)
     c.speed += (thrust * c.throttle - (DRAG + RAIN_DRAG * rain) * c.speed * c.speed - brake) * DT
     if (c.speed > vCap) c.speed = Math.max(vCap, c.speed - 8 * DT) // ease off, don't clip
     if (c.speed < 0) c.speed = 0
@@ -1840,7 +1866,7 @@ export function step(gs, padIn, seatPads) {
     // false-start lights: 1.4 s of reds, then GO. The reds hold the boats —
     // and since rung 36 (#6788) they are a LAW: a seat's throttle held
     // through them is marked and pays the choke at GO. No more theater.
-    gs.lightPhase = gs.t < 1.4 ? gs.t / 1.4 : 1
+    gs.lightPhase = gs.t < GO_T ? gs.t / GO_T : 1
     const gatesOpen = gs.lightPhase >= 1
 
     // Rung 3: no more whole-bay blend. A live squall front advances at
@@ -1907,6 +1933,27 @@ export function step(gs, padIn, seatPads) {
             const raw = c.id === 0 ? padIn : (c.human && seatPads ? seatPads[c.id] : null)
             if (raw && raw.throttle > JUMP_TH) c.jumped = true
         }
+        // #12733: the rocket start — the rewarded half of the lights. A raw A
+        // edge inside the window after GO on a hull that did not jump levels
+        // the engine; the press is consumed so it cannot also hop. The raw A
+        // memory tracks through the reds so a HOLD is not an edge at GO (its
+        // old law — the GO hop — stands). Synced bits only: zero rng draws,
+        // lockstep-safe. Autopilots read no pre-GO pad and are never levelled.
+        // Runs BEFORE the jump pay box: the pay clears c.jumped on the GO
+        // tick, and a jumper must never be levelled — the guard reads the
+        // mark while the mark still lives.
+        if (gs.jumpArm) {
+            const raw = c.id === 0 ? padIn : (c.human && seatPads ? seatPads[c.id] : null)
+            const rawA = !!(raw && raw.a)
+            const aEdge = rawA && !c.aRawWas
+            c.aRawWas = rawA
+            if (aEdge && gatesOpen && !c.jumped && (c.rocket || 0) <= 0 && gs.t <= GO_T + ROCKET_W) {
+                c.rocket = LAUNCH_T
+                c.aWas = true // consumed: the hop edge stays disarmed this press
+                gs.events.push({ t: gs.tick, type: 'rocket', id: c.id })
+            }
+        }
+        if ((c.rocket || 0) > 0) c.rocket = Math.max(0, c.rocket - DT)
         if (c.jumped && gatesOpen) {
             c.jumped = false
             c.penalty = Math.max(c.penalty, JUMP_T)

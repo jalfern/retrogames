@@ -2087,6 +2087,58 @@ cabinet, so a rival's jump is invisible until the standings say so; the
 transition-trap (holding the start key into the race) buys the choke —
 CLOSED by rung 52 (#7070): the seat press is a start, not an input.
 
+### Rung 49 — the rocket start ("ROCKET START — MAX POWER") (#12733)
+
+`GO_T = 1.4`, `ROCKET_W = 0.45`, `LAUNCH_T = 1.2`, `LAUNCH_MUL = 1.75`
+(sim.js, exported): the REWARDED half of the same lights. The WR64 manual
+(Nintendo, 1996): "Press the A button at the timing when the start signal
+light turns green. If timed correctly, the engine's power level rises
+(Level Up) up to Max Power." The bay had only the punishing half (#6788).
+A raw A **edge** (`rawA && !c.aRawWas` — the raw memory tracks through the
+reds, so an A HELD through them is not an edge at GO) inside `ROCKET_W`
+after GO on a hull that did not jump sets `c.rocket = LAUNCH_T`; the press
+is consumed (`c.aWas` stamped — the same press cannot also hop); `c.rocket`
+decays by DT every tick and multiplies THRUST while positive
+(`stepCraft`'s thrust line), so a rocket is a start-only thrust window —
+never a cruise change. The box runs BEFORE the jump pay: the pay clears
+`c.jumped` on the GO tick and a jumper must never be levelled — the guard
+reads the mark while the mark still lives. Seat pads only (id 0 → `padIn`;
+human seat → `seatPads[c.id]`), zero rng draws, lockstep-safe; the
+autopilots read no pre-GO pad and are never levelled. Shell: a 330→990 Hz
+square climb over the GO sting's family + "ROCKET START — MAX POWER" pop on
+the rider's own cabinet; the legend teaches the press ("PRESS A AT GREEN =
+ROCKET START · MAX POWER") once per start like every verb.
+
+### The proof (`scripts/tidalcheck.mjs` rung-49 section, 12 pins)
+
+Constants are the manual shape; an A edge at GO levels (bit-exact: the clock
+reads `LAUNCH_T` minus the 46 decay ticks 84..129) and pays the event; the
+press is consumed (no hop in ticks 84..88); the levelled hull is faster off
+the line than the clean one (>1.0 m/s at tick 130); an A edge past the
+window never levels — late is a hop, not a rocket; an A HELD through the
+reds is not an edge — the GO hop stands, no rocket; a jumper is never
+levelled — the choke stands alone (penalty 0.83 at tick 100); an unarmed gs
+never levels; the field is untouched; a wire seat's own stamped bytes read
+the same law; 240 armed ticks stay byte-identical under `stateHash`; the
+pop and the legend string pin the shell voice. Organic leg on real keys:
+the clock reads 0.617 at GO+0.5 s, 6.42 m/s vs 3.67 clean, P1 at 2 s, the
+toast on the pop row, zero pageerrors.
+
+### Proven it can fail
+
+`--mutate=rocketflat` (the levelled thrust never bites), `--mutate=rocketany`
+(the window dies — an A edge at any tick levels), `--mutate=rockethold` (the
+edge law dies — a hold through the reds levels): each turns its own pin RED,
+the rest stay green, exit 1; mutateguard restores the tree clean.
+
+Honest gaps: `ROCKET_W` 0.45 / `LAUNCH_T` 1.2 / `LAUNCH_MUL` 1.75 are
+analytic picks sized against the start straight (the levelled hull leads the
+field off the line and the lead decays with the drag) — not measured against
+WR64 footage of the boost's length, and a masher who taps A anywhere in the
+window levels too (the window IS the timing law; WR64's own cheese is
+similar). The landscape sprint meter still rides the pad lift onto the hero
+hull — filed OPEN in the first Honest gaps section below.
+
 ## Rung 37 — the jam cull: rival hulls dissolve inside the chase cam (#6790)
 
 ### Measurement first (`/tmp/forge/probe-tidal-cam.mjs`, `probe-tidal-jamradius.mjs`)
@@ -3550,6 +3602,29 @@ drag-right → −0.663, hop-air leg (edge-triggered Space held past a tick;
 sign. Regression pin: `tidaldrive`'s #6168 leg drives real ArrowUp+ArrowRight
 and demands `steer === −1` AND `Δheading < −0.2` — mapping and screen turn in
 one leg; the #6513 re-press leg's sign moved with the flip.
+
+- ~~**The start lights punish but never reward**~~ **SHIPPED by scout round
+  32 (#12733, rung 49)** — the WR64 manual's rocket start ("press the A
+  button at the timing when the start signal light turns green… the engine's
+  power level rises (Level Up) up to Max Power") was missing whole: the bay
+  had only #6788's choke, so the most-rehearsed moment of every race carried
+  a bill and no reward. A raw A edge inside `ROCKET_W` 0.45 s after GO on a
+  hull that did not jump levels the engine — `LAUNCH_T` 1.2 s of `LAUNCH_MUL`
+  1.75 thrust, consumed press (no hop on the same press); an A held through
+  the reds is not an edge (its GO hop stands); a jumper is never levelled.
+  Seat pads only, zero rng, lockstep-safe. Pinned by 12 tidalcheck pins +
+  three mutants (`rocketflat`/`rocketany`/`rockethold`) proven red; organic
+  leg 6.42 m/s vs 3.67 clean at GO+0.5 s, P1 at 2 s, "ROCKET START — MAX
+  POWER" on the pop row. Engine note above.
+- **On a landscape phone the sprint meter rides the pad lift onto the hero**
+  — on a 390 px-tall viewport the stack's `padLift` (#9141) lifts the bottom
+  band into mid-frame and the boost bar lands on the hull and rider it
+  describes: the round-32 scout frame shows the cyan bar crossing the rider's
+  head at cruise, exactly the seconds a player reads the bar to decide a
+  sprint. #9141 yielded the LEGEND plate on short viewports; the bar rode the
+  stack up with it. OPEN — the fix wants the bar to yield to a place that is
+  not the read surface (a top-band seat, or fade-with-the-bar's-own-charges),
+  not another lift.
 
 ## Honest gaps
 
@@ -5918,3 +5993,69 @@ Ruled out this round so round 32 does not re-hunt them:
 - The phone pad, HUD and the landscape reseat: clean at 390x844 and
   844x390; the stick zone, faces and toasts all read.
 - The attract menu and its bay/mode/rider chips: complete and live.
+
+## Honest gaps — scout round 32, slot d (#12733, 2026-12-30)
+
+Played as a player, every leg with zero pageerrors: desktop 1280x720 on real
+keys (attract live, a clean-start 3-lap SUNNY race ridden to the over card —
+BAY CHAMPION, mean 17.7 m/s at the tuned cruise law, P1 by gate 6, the pop
+feed's full vocabulary RAMMED/SHOVED/CLEAN/TRICK/BARREL ROLL/MISS), the phone
+legs 390x844 and 844x390 on trusted CDP touch (tap-to-start on raw touch,
+fixed-stick gas + steer throws, HOP/SPIN and BOOST faces, a mid-race
+landscape reseat that kept running), and a rocket-start leg on real keys at
+the GO tick.
+
+- **SHIPPED (#12733, rung 49) — the rocket start, the rewarded half of the
+  lights.** The WR64 manual (Nintendo, 1996, primary source): "Press the A
+  button at the timing when the start signal light turns green. If timed
+  correctly, the engine's power level rises (Level Up) up to Max Power." The
+  bay shipped only #6788's punishing half, so a timed press — the original's
+  skill moment at the start of every race — bought nothing here. Built as a
+  pure law: a raw A edge inside `ROCKET_W` 0.45 s after GO on a hull that did
+  not jump levels the engine (`LAUNCH_T` 1.2 s of `LAUNCH_MUL` 1.75 thrust,
+  a start-only window, never a cruise change); the press is consumed so it
+  cannot also hop; an A HELD through the reds is not an edge (the raw memory
+  tracks through the reds, so the hold keeps its old GO-hop law); a jumper is
+  never levelled (the rocket box reads the mark BEFORE the jump pay clears
+  it — the first pin run caught the pay-first order and the guard never saw
+  the mark). Seat pads only, zero rng, lockstep-safe; the autopilots are
+  never levelled. Shell: the 330→990 Hz square climb + "ROCKET START — MAX
+  POWER" pop + the legend teach line. Proof: 12 tidalcheck pins (the clock
+  bit-exact at `LAUNCH_T` minus 46 decay ticks, the consumption, the window,
+  the hold, the jumper, the wire seat, the hash-identity, the voice), three
+  mutants proven red by their own pins, 759/759 green; organic leg: clock
+  0.617 at GO+0.5 s, 6.42 m/s vs 3.67 clean, P1 at 2 s, toast on the pop
+  row. Engine note in the rung-36 section above.
+- **OPEN — the landscape sprint meter on the hero.** On a 390 px-tall
+  viewport the stack's `padLift` lifts the bottom band into mid-frame and the
+  boost bar crosses the rider's head at cruise (round-32 frame,
+  `phone-landscape-play.png`): the meter a player watches to decide a sprint
+  sits on the hull it describes. #9141 yielded the legend plate on short
+  viewports; the bar rode the stack up with it. Filed in the first Honest
+  gaps section for the picker; not built this round (the rocket was the
+  measured top gap — a missing original mechanic beats a HUD seat move).
+
+Ruled out this round so round 33 does not re-hunt them:
+
+- **The ~6 m/s crawl of the first scout ride was the DRIVER, not the game.**
+  The probe's steer was inverted against the #6168 handflip law (a positive
+  sim steer swings the nose toward +X = screen-left; the driver pressed
+  ArrowRight for a screen-left target), so the hull spiraled, ground the bank
+  and pinned at 6 m/s in equilibrium. With the sign fixed the same driver
+  reads mean 17.7 m/s, P1, a finished race. Round 30 ruled the phone crawl
+  out the same way; this is the desktop twin. Not a game fault.
+- **Tap-to-start on trusted touch works.** Raw CDP `touchStart`/`touchEnd` at
+  frame centre seats from attract (a seat-test probe: raw CDP tap,
+  `touchscreen.tap` and the `press('Space')` hook all seat). The first phone
+  probe's miss was its own tap coordinates, not the game.
+- **The phone cruise reads ~13.6 m/s against desktop's ~17.7** — the probe
+  driver's 90 ms steer deadband and ±46 px throw clamp scrub the corners; the
+  stick's throttle law is the same sim (round 30 measured a straight throw at
+  1.0). Driver coarseness, not the pad.
+- **The way-home markers near the SCORE chip column in one landscape
+  frame** (round-32 shot): unnamed and unmeasured — #11156's guideLeg
+  samples every awake frame; a single composed frame does not file. Left for
+  a named repro.
+- **The pop vocabulary, the over card, the attract demo, the gate-cue chip
+  and the landscape reseat**: all healthy at both phone sizes and desktop
+  (27 pop writes on the phone leg, 0 pageerrors everywhere).

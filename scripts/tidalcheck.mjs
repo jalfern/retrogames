@@ -432,6 +432,14 @@ if (MUT) {
         // #6788 rung 36 — the false-start law never pays: the reds
         // go back to theater and a held throttle at GO is free again.
         jumpgun: { from: 'if (c.jumped && gatesOpen) {', to: 'if (false && c.jumped && gatesOpen) {', note: 'the false-start law never pays (#6788)' },
+        // #12733 rung 49 — the rocket start dies three ways. rocketflat: the
+        // levelled thrust never bites, the manual's reward is fiction.
+        // rocketany: the window dies — an A edge at ANY tick levels the engine.
+        // rockethold: the edge law dies — an A HELD through the reds levels
+        // too, and the WR64 "press at the timing" becomes a hold.
+        rocketflat: { from: 'const thrust = THRUST * (c.boosting ? V_THRUST : 1) * ((c.rocket || 0) > 0 ? LAUNCH_MUL : 1)', to: 'const thrust = THRUST * (c.boosting ? V_THRUST : 1)', note: 'the levelled thrust never bites (#12733)' },
+        rocketany: { from: 'if (aEdge && gatesOpen && !c.jumped && (c.rocket || 0) <= 0 && gs.t <= GO_T + ROCKET_W) {', to: 'if (aEdge && gatesOpen && !c.jumped && (c.rocket || 0) <= 0) {', note: 'the rocket window dies — an A edge at any tick levels (#12733)' },
+        rockethold: { from: 'const aEdge = rawA && !c.aRawWas', to: 'const aEdge = rawA', note: 'the edge law dies — an A held through the reds levels too (#12733)' },
         // #6847 rung 39 — the seed stops laying the course: the jitter
         // flattens and every seed races the same ellipse again — the GP's
         // "four distinct races" claim dies. The §1b pins must go red.
@@ -523,6 +531,7 @@ const { makeGame, step, autoPad, attractPad, stateOf, stateHash, fieldRows, rank
     WALL_GRIND, BANK_FLOOR, SKIM_RATE, SQ_EASE_R, SQ_EASE_V, SQ_EASE_F,
     STAGE_R0, STAGE_R1, STAGE_UP, STAGE_X,
     DRIFT_W, DRIFT_R, DRIFT_K, DRIFT_B, CONV_R0, CONV_R1, CONV_K, CONV_B, JUMP_TH, JUMP_T, TT_COURSES,
+    GO_T, ROCKET_W, LAUNCH_T, LAUNCH_MUL,
     V_MAX, V_BOOST, V_THRUST, TOW_R, TOW_LAT, TOW_K, TOW_CAP, PAD_PAY, PAD_CD,
     HOP_VY, HOP_CD, readTrough, HOP_SEE, HOP_SEE_V, HOP_FAR, HOP_DIP, HOP_RISE, SERIES_TIERS } = await import('../src/games/TidalRush/sim.js')
 const { GP_RACES, GP_POINTS, SETTLE_CAP_S, CUT_RACE, seriesSeeds, seriesBays, createSeries, settleOrder, awardRace, recordRows, standingsTable, theCut, champion, seriesDone } = await import('../src/games/TidalRush/series.js')
@@ -2046,6 +2055,85 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
             (jsx36.match(/gs\.jumpArm = true/g) || []).length === 1)
         ok('rung 36: the autopilot hooks disarm the law for their steps',
             (jsx36.match(/gs\.jumpArm = false/g) || []).length === 2 && jsx36.includes('snap.jumpArm = false'))
+    }
+    // --- #12733 rung 49: the rocket start — the rewarded half of the lights ---
+    // The WR64 manual's other half: "Press the A button at the timing when the
+    // start signal light turns green. If timed correctly, the engine's power
+    // level rises (Level Up) up to Max Power." The bay shipped only the
+    // punishing half (#6788). A raw A EDGE inside ROCKET_W after GO on a hull
+    // that did not jump levels the engine for LAUNCH_T at LAUNCH_MUL thrust;
+    // the press is consumed (no hop on the same press); an A HELD through the
+    // reds is not an edge (its GO hop stands); a jumper is never levelled.
+    // Seat pads only, zero rng — the lockstep stream never moves here.
+    ok('rung 49: the law constants are the manual shape (GO_T 1.4, ROCKET_W 0.45, LAUNCH_T 1.2, LAUNCH_MUL 1.75)',
+        GO_T === 1.4 && ROCKET_W === 0.45 && LAUNCH_T === 1.2 && LAUNCH_MUL === 1.75)
+    const rocketRun = (padAt, ticks = 130, arm = true) => {
+        const g = makeGame(0x5eed36)
+        g.jumpArm = arm
+        const seen = []
+        let airSeen = false
+        let hopEarly = false
+        for (let k = 0; k < ticks; k++) {
+            step(g, padAt(k), {}); seen.push(...g.events)
+            if (g.crafts[0].airborne) { airSeen = true; if (k >= 84 && k <= 88) hopEarly = true }
+        }
+        return { g, seen, airSeen, hopEarly }
+    }
+    const HOLD_A = { throttle: 0, steer: 0, brake: false, a: true, b: false }
+    const GAS_A = { throttle: 1, steer: 0, brake: false, a: true, b: false }
+    const rr = rocketRun((k) => (k < 84 ? NONE : k === 84 ? GAS_A : FULL))
+    ok('rung 49: an A edge at GO levels the engine and pays the event',
+        Math.abs(rr.g.crafts[0].rocket - (LAUNCH_T - 46 * DT)) < 1e-9
+        && rr.seen.some((e) => e.type === 'rocket' && e.id === 0),
+        `rocket=${rr.g.crafts[0].rocket.toFixed(4)} (bit-exact: LAUNCH_T minus the 46 decay ticks 84..129)`)
+    ok('rung 49: the press is consumed — the rocket tick does not also hop',
+        !rr.hopEarly)
+    const rc = rocketRun((k) => (k < 84 ? NONE : FULL))
+    ok('rung 49: the levelled hull is faster off the line than the clean one',
+        rr.g.crafts[0].speed > rc.g.crafts[0].speed + 1.0,
+        `rocket=${rr.g.crafts[0].speed.toFixed(2)} clean=${rc.g.crafts[0].speed.toFixed(2)}`)
+    const rl = rocketRun((k) => (k < 84 ? NONE : k === 124 ? GAS_A : FULL))
+    ok('rung 49: an A edge past the window never levels — late is a hop, not a rocket',
+        rl.g.crafts[0].rocket === 0 && !rl.seen.some((e) => e.type === 'rocket') && rl.airSeen)
+    const rh = rocketRun((k) => (k < 84 ? HOLD_A : k < 100 ? GAS_A : FULL))
+    ok('rung 49: an A HELD through the reds is not an edge — the GO hop stands, no rocket',
+        rh.g.crafts[0].rocket === 0 && !rh.seen.some((e) => e.type === 'rocket') && rh.airSeen)
+    const rj = rocketRun((k) => (k < 84 ? FULL : k === 84 ? GAS_A : FULL), 100)
+    ok('rung 49: a jumper is never levelled — the choke stands alone',
+        rj.g.crafts[0].rocket === 0 && !rj.seen.some((e) => e.type === 'rocket') && rj.g.crafts[0].penalty > 0.7,
+        `penalty=${rj.g.crafts[0].penalty.toFixed(2)}`)
+    const rd = rocketRun((k) => (k < 84 ? NONE : k === 84 ? GAS_A : FULL), 130, false)
+    ok('rung 49: an unarmed gs never levels — the attract demo is not a seat',
+        rd.g.crafts[0].rocket === 0 && !rd.seen.some((e) => e.type === 'rocket'))
+    ok('rung 49: the field is untouched — only seat pads are read, never the autopilots',
+        rr.g.crafts.slice(1).every((c) => (c.rocket || 0) === 0) && !rr.seen.some((e) => e.type === 'rocket' && e.id !== 0))
+    {
+        // a wire seat's own stamped bytes read the same law (id ≠ 0, human)
+        const wg = makeGame(0x5eed36)
+        wg.jumpArm = true
+        wg.crafts[1].human = true
+        const wseen = []
+        for (let k = 0; k < 130; k++) { step(wg, NONE, k === 84 ? { 1: GAS_A } : undefined); wseen.push(...wg.events) }
+        ok('rung 49: a wire seat\'s own stamped bytes read the same law',
+            Math.abs(wg.crafts[1].rocket - (LAUNCH_T - 46 * DT)) < 1e-9
+            && wseen.some((e) => e.type === 'rocket' && e.id === 1),
+            `rocket=${wg.crafts[1].rocket.toFixed(4)}`)
+    }
+    {
+        // determinism: the law adds nothing to the stream the referee hashes
+        const rd1 = rocketRun((k) => (k < 84 ? NONE : k === 84 ? GAS_A : FULL), 240)
+        const rd2 = rocketRun((k) => (k < 84 ? NONE : k === 84 ? GAS_A : FULL), 240)
+        ok('rung 49: identical armed runs stay byte-identical — the law never moves the lockstep stream',
+            stateHash(rd1.g) === stateHash(rd2.g))
+    }
+    {
+        // the shell voice: the pop names the manual's reward and the legend
+        // teaches the timed press — a mechanic nobody can find is not a reward
+        const jsx49 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/index.jsx'), 'utf8')
+        ok('rung 49: the pop names the reward and the legend teaches the press',
+            jsx49.includes("popSay('ROCKET START — MAX POWER')")
+            && jsx49.includes('PRESS A AT GREEN = ROCKET START · MAX POWER')
+            && jsx49.includes('rocket: () =>'))
     }
     {
         // #7070 the seat press is a start, not an input: the shell swallows
