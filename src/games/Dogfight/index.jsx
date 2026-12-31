@@ -224,7 +224,7 @@ const groundTex = () => texFrom(1024, 1024, (x, w) => {
     x.scale(w / 512, w / 512)
     const u = 512
     // Base — loam that reads as fields from the air, not a flat fill.
-    // Albedo carries the dawn: the 15° key only grazes an up-facing plane
+    // Albedo carries the dawn: the 23° key only grazes an up-facing plane
     // (~26% N·L), so ambient does the lighting — the palette is lifted and
     // value-widened here or the fields render as one dark olive carpet.
     const base = x.createLinearGradient(0, 0, 0, u)
@@ -481,13 +481,35 @@ const skyTex = () => texFrom(4, 256, (x, w, h) => {
     x.fillStyle = g; x.fillRect(0, 0, w, h)
 })
 
-// Soft warm sun halo — additive sprite, brighter core, haze falloff.
+// Soft warm sun halo — additive bloom, hollow centre, haze falloff. The
+// centre used to be white-hot, which saturated the frame where the sun
+// BODY sits (#12924 gap 1): disc and bloom fused into one featureless
+// blob with no limb. A warm, weaker centre lets the crisp disc read as a
+// body against its own bloom; the haze falloff is unchanged.
 const sunHaloTex = () => texFrom(128, 128, (x, w) => {
     const g = x.createRadialGradient(w / 2, w / 2, 2, w / 2, w / 2, w / 2)
-    g.addColorStop(0.00, 'rgba(255,246,220,1)')
-    g.addColorStop(0.18, 'rgba(255,214,150,0.95)')
-    g.addColorStop(0.55, 'rgba(255,170,90,0.45)')
+    g.addColorStop(0.00, 'rgba(255,236,200,0.55)')
+    g.addColorStop(0.18, 'rgba(255,206,140,0.45)')
+    g.addColorStop(0.55, 'rgba(255,170,90,0.30)')
     g.addColorStop(1.00, 'rgba(255,140,60,0)')
+    x.fillStyle = g; x.fillRect(0, 0, w, w)
+})
+
+// The sun's BODY (#12924 gap 1): the halo alone is a diffuse glow — the
+// dawn key had no visible source at 15° elevation, its bright centre
+// washing into the gold horizon band. A crisp white-hot disc with a warm
+// limb (steep falloff, so the edge reads as a body against the halo's
+// bloom), original code-generated art; the halo sprite around it is the
+// bloom. ~3.4° of arc at the halo's distance: readable at 720p, still a
+// stylised dawn sun, not a scale model.
+const sunCoreTex = () => texFrom(128, 128, (x, w) => {
+    const g = x.createRadialGradient(w / 2, w / 2, 1, w / 2, w / 2, w / 2)
+    g.addColorStop(0.00, 'rgba(255,253,246,1)')
+    g.addColorStop(0.30, 'rgba(255,248,228,1)')
+    g.addColorStop(0.40, 'rgba(255,230,180,0.95)')
+    g.addColorStop(0.46, 'rgba(255,204,140,0.60)')
+    g.addColorStop(0.62, 'rgba(255,176,100,0.22)')
+    g.addColorStop(1.00, 'rgba(255,150,70,0)')
     x.fillStyle = g; x.fillRect(0, 0, w, w)
 })
 
@@ -609,7 +631,7 @@ function buildBiplane(faction, keep) {
     const wingCol = faction === 0 ? 0x9c8a54 : 0x5c6250
     // Phong, not Lambert: the airframe must take the key light's specular the
     // way sky and ground do (docs/ART.md MODERN).
-    // Dawn floor (#7994's law, applied to the airframe): the 15° key gives a
+    // Dawn floor (#7994's law, applied to the airframe): the 23° key gives a
     // lit surface ~26% N·L, so fabric cannot carry the look on the key alone —
     // the fields are PAINTED by the dawn palette, not lit by it, and the
     // airframe was the last lit object left, so it read as a black blob at
@@ -796,20 +818,25 @@ const DogfightGame = () => {
         scene.fog = new THREE.FogExp2(0xf5c88f, 0.00072)
         const camera = new THREE.PerspectiveCamera(72, 1, 0.5, 2600)
         scene.add(camera)
-        // Dawn patrol: a 15° amber key from the left horizon (the look page's
+        // Dawn patrol: a 23° amber key from the left horizon (the look page's
         // light), against a cool sky-ambient so shadows stay blue, not mud.
         const sun = new THREE.DirectionalLight(0xffb46a, 2.9)
         // The look page's "amber sun low off the left wing" has to be IN the
         // frame: the scout spawns yaw 0 (fwd = +z) and the chase cam looks
         // down its tail, so screen-left is +x and the visible horizon band is
-        // ~±52° of azimuth (72° vfov at 16:9). Front-left at 34° azimuth /
-        // 15° elevation keeps the halo on screen in both views and rakes the
-        // cam-facing left side of the airframe. The old (-240, 70, +100) sat
+        // ~±52° of azimuth (72° vfov at 16:9). The old (-240, 70, +100) sat
         // 67° to screen-right — outside the fov — so the promised sun never
         // appeared and the aircraft read flat against its own dawn sky.
-        sun.position.set(220, 104, 320)
+        // #12924 gap 1: at 34° azimuth / 15° elevation the sun body (and its
+        // halo) landed BEHIND the left instrument column — the dawn key had a
+        // source off screen of the HUD, unreadable at the default chase view.
+        // 30° azimuth / 23° elevation puts the disc in the open sky wedge
+        // above the panel tops, left of the DAWN PATROL chip: still low off
+        // the left wing, still raking the cam-facing left flank, now with a
+        // readable body (sunCoreTex) instead of a bleed between gauges.
+        sun.position.set(185, 157, 320)
         // Horizon bounce (#12874 gap 2): the key rakes the front-left, but the
-        // chase cam sees the plane's REAR and left flank — faces the 15° key
+        // chase cam sees the plane's REAR and left flank — faces the 23° key
         // gives ~0 N·L — so the airframe that should carry the dawn read as a
         // grey-brown mass. The look page's gold horizon fog is a light source
         // too: a weak gold bounce off the left-rear horizon puts dawn on every
@@ -837,7 +864,20 @@ const DogfightGame = () => {
         }))
         const sunDir = sun.position.clone().normalize().multiplyScalar(2300)
         halo.position.copy(sunDir); halo.scale.set(620, 620, 1)
+        halo.renderOrder = 1
         scene.add(halo)
+        // The sun's body on top of the bloom (#12924 gap 1): same
+        // azimuth/elevation as the key light, a crisp disc so the dawn
+        // has a visible source and not only a glow. Additive over the
+        // halo's centre; renderOrder keeps it above the bloom's falloff.
+        const sunCore = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: keep(sunCoreTex()), transparent: true, depthWrite: false,
+            blending: THREE.AdditiveBlending, opacity: 1, fog: false,
+        }))
+        sunCore.position.copy(sunDir)
+        sunCore.scale.set(300, 300, 1)
+        sunCore.renderOrder = 2
+        scene.add(sunCore)
 
         const gTex = keep(groundTex())
         gTex.wrapS = gTex.wrapT = THREE.RepeatWrapping
@@ -848,7 +888,7 @@ const DogfightGame = () => {
         // anisotropy keeps the patchwork legible out to the horizon (as Beezee).
         gTex.anisotropy = renderer.capabilities.getMaxAnisotropy()
         // Unlit ground: the plane is flat, so a lit material applies ONE
-        // uniform factor everywhere — with the 15° key at ~26% N·L that factor
+        // uniform factor everywhere — with the 23° key at ~26% N·L that factor
         // is ambient-only, and it crushed the painted patchwork into a dark
         // olive carpet (#7994). The fields are painted BY the dawn palette
         // instead of lit by it; fog still bands the horizon, sky still keys.
@@ -1238,6 +1278,10 @@ const DogfightGame = () => {
             // Sky follows the camera so its surface is never inside the far clip.
             skyDome.position.copy(camera.position)
             halo.position.copy(camera.position).addScaledVector(sunDir, 0.8)
+            // The body rides with the bloom (#12924 gap 1): world-fixed it
+            // parallaxed off its own halo within seconds of flight, leaving
+            // the dawn key sourceless again at the default chase view.
+            sunCore.position.copy(camera.position).addScaledVector(sunDir, 0.8)
 
             placePlane(scout, p)
             if (!p.alive) scout.visible = false
