@@ -180,6 +180,30 @@ export function paintFortress(ctx, W, t) {
     ctx.fillRect(keepX + 54, 37, 12, 2)
 }
 
+export function paintNearRidge(ctx, W) {
+    // The near ridge (#12823 gap 2): ridgeLine() always computed it — its own
+    // comment promises "near ridge (taller, darker)" — but only .far reached
+    // the canvas, so the mid-ground read as one flat layer. Now a second
+    // silhouette in front of the far ridge: base at the gorge rim (the fall's
+    // opaque gradient trims it at 118), body the darker PAL.ridge, and a 1px
+    // dusk-warm crest rim strongest under the sun's column — the same lit-lip
+    // language the gorge shelves wear. Same fixed sines, never Math.random.
+    const RIM = 120
+    ctx.fillStyle = PAL.ridge
+    ctx.beginPath()
+    ctx.moveTo(0, RIM)
+    for (let x = 0; x <= W; x += 4) ctx.lineTo(x, ridgeLine(x).near)
+    ctx.lineTo(W, RIM)
+    ctx.closePath()
+    ctx.fill()
+    const sunX = W * 0.68
+    for (let x = 0; x <= W; x += 4) {
+        const sun = Math.max(0, 1 - Math.abs(x - sunX) / (W * 0.42))
+        ctx.fillStyle = 'rgba(255,150,70,' + (0.10 + 0.22 * sun).toFixed(3) + ')'
+        ctx.fillRect(x, ridgeLine(x).near, 4, 1)
+    }
+}
+
 export function paintGorge(ctx, W, H, t) {
     const top = 118
     // the fall — dark gradient with drifting dust streaks
@@ -603,6 +627,7 @@ function drawEnemy(ctx, e, t) {
 export function paintWorld(ctx, gs, t) {
     paintSky(ctx, 320, 180, t)
     paintFortress(ctx, 320, t)
+    paintNearRidge(ctx, 320)
     paintGorge(ctx, 320, 180, t)
     paintBridge(ctx, 320, gs.gapX)
     drawEnemy(ctx, gs.enemy, t)
