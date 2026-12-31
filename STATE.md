@@ -36,7 +36,11 @@
 
 ## Open questions
 
-None filed this session. No `waiting-jon` issues from lane e.
+None filed this session — no `waiting-jon` issues from lane e. Folded from
+lane b's newer park (step 7): [#12697](https://github.com/jalfern/retrogames/issues/12697)
+(lane b — GRIND CITY ground: which concrete version becomes the default?) is
+AWAITING with a 2027-01-01 deadline; the warden's sweep owns it — no lane
+executes or waits on it, past the deadline the sweep takes the default.
 
 ## Next
 
