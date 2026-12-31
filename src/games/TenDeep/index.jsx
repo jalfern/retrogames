@@ -822,6 +822,15 @@ const TenDeepGame = () => {
                 const d = Math.hypot(kx + 0.5 - gs.x, ky + 0.5 - gs.y)
                 if (d < 6) { R.light(kx + 0.5, ky + 0.5, 0, 0.62, 0.46, 0.12, 2.0, 90); bc++ }
             }
+            // #12866 — the piles glitter the same way, a shade warmer and
+            // dimmer per pile: coin-light on the tile where they lie, findable
+            // from the next hall over. Pocketed, the glitter is gone: gs.piles,
+            // the FLOOR set, owns the list (the key pattern, multiplied).
+            for (const t of gs.piles) {
+                const px = t % SIZE, py = (t - px) / SIZE
+                const d = Math.hypot(px + 0.5 - gs.x, py + 0.5 - gs.y)
+                if (d < 6) { R.light(px + 0.5, py + 0.5, 0, 0.70, 0.52, 0.14, 1.6, 80); bc++ }
+            }
             lastBeacons = bc
             // roaming monsters: every ambush the party can honestly see (LOS +
             // forward + torch range) stands as a billboard on its tile. Bigger
@@ -988,6 +997,9 @@ const TenDeepGame = () => {
                 // #11050 — the key rings out of the dark; the lock turns with a
                 // clunk of falling bolts; a locked door answers with a knock.
                 else if (e.type === 'key') { audioController.playSweep(660, 1320, 0.25, 'triangle', 0.06); say('A KEY — BRASS, COLD, AND YOURS') }
+                // #12866 — the pile coins on the step: a bright two-note chime
+                // over a coin rattle, and the company's own word for it.
+                else if (e.type === 'gold') { audioController.playSweep(660, 990, 0.16, 'triangle', 0.05); audioController.playNoise(0.07, 0.04); say(`GOLD — ${e.amount} COINS IN ${e.who || 'THE PURSE'}. THE DEEP PAYS AT LAST`) }
                 else if (e.type === 'doorOpen') { audioController.playNoise(0.09, 0.06); audioController.playSweep(160, 90, 0.3, 'square', 0.07); say('THE LOCK TURNS — THE DOOR STANDS OPEN') }
                 else if (e.type === 'doorLocked') { audioController.playTone(80, 0.09, 'square', 0.06); shake = 3; say('LOCKED — THE KEY IS SOMEWHERE IN THESE DEEPES') }
                 else if (e.type === 'descend') { audioController.playSweep(600, 120, 0.6, 'triangle', 0.08); sprungPlates.clear() }
@@ -1185,6 +1197,25 @@ const TenDeepGame = () => {
                     ctx.fillRect(fx - 10 / i, fy - 2 / i, 20 / i, 3 / i + 1)
                     ctx.fillStyle = '#7fc4ff'
                     ctx.fillRect(fx - 5 / i + (Math.sin(bob / 9 + i) * 3) / i, fy - 3 / i, 4 / i, 1)
+                }
+                // #12866 — the pile lies ON the floor: a small mound of coins,
+                // three discs with a glint riding the same bob as the spring
+                // water and the key's brass. Pocketed, the mound is gone.
+                if (gs.piles.has(t)) {
+                    const [fx, fy] = inRing(0.24)
+                    const glint = Math.sin(bob / 9 + i) * 1.2 / i
+                    ctx.fillStyle = '#8a6a1c'
+                    ctx.beginPath()
+                    ctx.arc(fx + glint * 0.5, fy - 1 / i, 5 / i, Math.PI, 0)
+                    ctx.fill()
+                    ctx.fillStyle = '#c9a227'
+                    ctx.beginPath()
+                    ctx.arc(fx - 2.4 / i + glint, fy - 2 / i, 1.7 / i, 0, Math.PI * 2)
+                    ctx.arc(fx + 1.6 / i + glint, fy - 2.6 / i, 1.7 / i, 0, Math.PI * 2)
+                    ctx.arc(fx + 0.4 / i + glint, fy - 0.8 / i, 1.7 / i, 0, Math.PI * 2)
+                    ctx.fill()
+                    ctx.fillStyle = '#ffe9a8'
+                    ctx.fillRect(fx - 3 / i + glint, fy - 2.8 / i, 1 / i, 1 / i)
                 }
                 if (gs.map.stairs && gs.map.stairs.y === cell.y && gs.map.stairs.x === cell.x) {
                     const [fx, fy] = inRing(0.2)
@@ -1857,6 +1888,9 @@ const TenDeepGame = () => {
                     keyCells: gs.map ? gs.map.keyCells.map((k) => [k.x, k.y]) : [],
                     lockedDoors: [...gs.doorsLocked].map((t) => [t % SIZE, (t - (t % SIZE)) / SIZE]),
                     keysOnFloor: [...gs.keys].map((t) => [t % SIZE, (t - (t % SIZE)) / SIZE]),
+                    // #12866 — the piles still glittering on this floor: the
+                    // harness walks a real key onto one and watches the purse.
+                    pileCells: [...gs.piles].map((t) => [t % SIZE, (t - (t % SIZE)) / SIZE]),
                     holdsKey: !!gs.holdsKey,
                     seenDoors: [...gs.seenDoors].map((t) => [t % SIZE, (t - (t % SIZE)) / SIZE]),
                     throneNear: !!(gs.map && gs.map.throne && Math.hypot(gs.map.throne.x + 0.5 - gs.x, gs.map.throne.y + 0.5 - gs.y) < 7),

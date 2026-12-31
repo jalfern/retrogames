@@ -471,12 +471,29 @@ for (let fi = 0; fi < FLOORS.length; fi++) {
         used.add(kt)
         ok(!onPath.has(kt), `floor ${fi}: key at (${kc.x},${kc.y}) sits on the solver's proven path — the witness would pocket it`)
     }
+    // #12866 — THE PILES: floor treasure on open cells, unstacked, three paces
+    // in, and OFF the goal-seeded proven line — the witness must never pocket
+    // one, so every shipped ledger total rides. The worth is the tile's own
+    // seeded band (15..50), never rolled, never time.
+    const pileWant = 2 + Math.floor(fi / 3)
+    ok(d.pileCells.length === pileWant, `floor ${fi}: pile count drifted (${d.pileCells.length} placed, ${pileWant} authored)`)
+    for (const pc of d.pileCells) {
+        const pt = pc.y * SIZE + pc.x
+        ok(d.grid[pt] === 0, `floor ${fi}: pile at (${pc.x},${pc.y}) planted inside a wall`)
+        ok(seen.has(pt), `floor ${fi}: pile at (${pc.x},${pc.y}) is unreachable`)
+        ok(!used.has(pt), `floor ${fi}: pile stacked on another special tile`)
+        used.add(pt)
+        ok(d.dist[pt] >= 3, `floor ${fi}: pile at (${pc.x},${pc.y}) sits ${d.dist[pt]} paces from the entrance — the 3-pace law puts it past the first bend`)
+        ok(!onPath.has(pt), `floor ${fi}: pile at (${pc.x},${pc.y}) sits on the solver's proven path — the witness would pocket it`)
+        ok(Number.isInteger(pc.gold) && pc.gold >= 15 && pc.gold <= 50, `floor ${fi}: pile worth ${pc.gold} outside the 15..50 band`)
+    }
     const again = genFloor(fi)
     ok(Buffer.compare(Buffer.from(d.grid), Buffer.from(again.grid)) === 0, `floor ${fi}: the seed does not regenerate identically`)
     ok(JSON.stringify(d.trapCells) === JSON.stringify(again.trapCells), `floor ${fi}: the plates do not regenerate identically`)
     ok(JSON.stringify(d.doorCells) === JSON.stringify(again.doorCells), `floor ${fi}: the doors do not regenerate identically`)
     ok(JSON.stringify(d.keyCells) === JSON.stringify(again.keyCells), `floor ${fi}: the keys do not regenerate identically`)
-    console.log(`  ..    floor ${fi}: ${openN} open cells, reach ${seen.size}, goal at (${goal.x},${goal.y}), ${d.pots.length} potions, ${d.springs.length} springs, ${d.ambushes.length} ambushes, ${d.trapCells.length} plates, ${d.doorCells.length} door(s) + ${d.keyCells.length} key(s)`)
+    ok(JSON.stringify(d.pileCells) === JSON.stringify(again.pileCells), `floor ${fi}: the piles do not regenerate identically`)
+    console.log(`  ..    floor ${fi}: ${openN} open cells, reach ${seen.size}, goal at (${goal.x},${goal.y}), ${d.pots.length} potions, ${d.springs.length} springs, ${d.ambushes.length} ambushes, ${d.trapCells.length} plates, ${d.doorCells.length} door(s) + ${d.keyCells.length} key(s), ${d.pileCells.length} pile(s)`)
 }
 
 // ------------------------------------------------------------------ engine pins ----
@@ -867,6 +884,60 @@ section('ENGINE PINS')
         ok(standOn(g7, door7), 'the ink probe lost the door flank')
         run(g7, 'left')
         ok(g7.seenDoors.has(dk7), 'the torch met the door and seenDoors did not ink it')
+    }
+    // 13. #12866 — THE PILES: the floor-treasure law, whole. enterFloor arms
+    //     the glittering tiles; a real step onto a pile coins the purse ONCE —
+    //     the tile's own worth booked to ledger.goldIn and to the foremost
+    //     living hero's gold (slay's law); stepping back and on again is quiet
+    //     and books nothing; cloneState carries the piles and shares nothing;
+    //     stateHash tells the coinied from the still-glittering. The piles sit
+    //     off the proven path (FLOOR AUDIT pins it), so the witness's ledger
+    //     totals ride untouched.
+    {
+        const g = makeRun()
+        step(g, 'down')
+        ok(g.piles.size === g.map.pileCells.length, `enterFloor armed ${g.piles.size} of ${g.map.pileCells.length} piles`)
+        const pile = g.map.pileCells[0]
+        const pt = pile.y * SIZE + pile.x
+        ok(g.piles.has(pt), 'enterFloor did not arm the first pile')
+        // stand on an open neighbour of the tile, facing it
+        let stood = false
+        for (let d = 0; d < 4; d++) {
+            const nx = pile.x - DXC[d], ny = pile.y - DYC[d]
+            if (!g.map.wall(nx, ny)) { g.x = nx; g.y = ny; g.dir = d; stood = true; break }
+        }
+        ok(stood, `pile (${pile.x},${pile.y}) has no open neighbour — a placement failure`)
+        const front = g.party.find((h) => h.alive)
+        const frontBefore = front.gold
+        const goldBefore = purse(g)
+        const inBefore = g.ledger.goldIn
+        const evG = run(g, 'fwd')
+        ok(g.x === pile.x && g.y === pile.y, `the step landed at (${g.x},${g.y}), not on the pile (${pile.x},${pile.y})`)
+        const goldEv = evG.find((e) => e.type === 'gold')
+        ok(goldEv && goldEv.amount === pile.gold, `the step did not coin the tile's worth: ${JSON.stringify(evG.filter((e) => e.type === 'gold'))}`)
+        ok(!g.piles.has(pt), 'the pile still glitters after coining')
+        ok(purse(g) === goldBefore + pile.gold, `the purse moved by ${purse(g) - goldBefore}, want ${pile.gold}`)
+        ok(g.ledger.goldIn === inBefore + pile.gold, `the ledger booked ${g.ledger.goldIn - inBefore}, want ${pile.gold}`)
+        ok(front && front.gold === frontBefore + pile.gold && goldEv.who === front.name, `the coin rode to ${goldEv && goldEv.who}, not to the foremost living hero (${front && front.name})`)
+        // stepping back and on again: quiet, nothing books
+        const goldMid = purse(g)
+        run(g, 'back')
+        const evB = run(g, 'fwd')
+        ok(!evB.some((e) => e.type === 'gold'), 'the re-step coined the pile again — treasure is one-shot')
+        ok(purse(g) === goldMid, 'the re-step moved the purse')
+        // cloneState carries the piles and shares nothing
+        const c = cloneState(g)
+        ok(c.piles.size === g.piles.size && [...c.piles].every((t) => g.piles.has(t)), 'cloneState lost the piles')
+        c.piles.delete([...c.piles][0])
+        ok(g.piles.size !== c.piles.size, 'cloneState shares the pile set with the original')
+        // stateHash tells the coinied pile from the still-glittering one
+        const h1 = makeRun(); step(h1, 'down')
+        const h2 = makeRun(); step(h2, 'down')
+        h2.piles.delete([...h2.piles][0])
+        ok(stateHash(h1) !== stateHash(h2), 'stateHash ignores a pile left on the floor')
+        // the worth regenerates identically — the tile's own, never rolled
+        const again = genFloor(0)
+        ok(JSON.stringify(again.pileCells) === JSON.stringify(g.map.pileCells), 'the piles do not regenerate identically')
     }
 }
 
@@ -2054,9 +2125,15 @@ if (MUT) {
                 '        st.holdsKey = true', '        void 0'],
             ['cloneState forgets to re-wrap the doors (the clone walks stone)',
                 'bindDoors(c.map, c.doorsLocked)', 'bindDoors(c.map, new Set())'],
+            // re-pinned for #12866: the piles loop now rides between the locks
+            // and the satchel — the mutant strips door AND pile state together.
             ['stateHash ignores the door state (keys, locks, satchel)',
                 `    for (const k of [...st.keys].sort((a, b) => a - b)) mix(k)
     for (const k of [...st.doorsLocked].sort((a, b) => a - b)) mix(k)
+    // #12866 — live piles are sim truth: a coinied pile and one still
+    // glittering must not hash alike even if the purse happens to match.
+    // Sorted keys keep it order-free.
+    for (const k of [...st.piles].sort((a, b) => a - b)) mix(k)
     mix(st.holdsKey ? 7 : 3)`,
                 '    // mutant: the door state does not ride the hash'],
             ['the torch never inks the door (seenDoors stays empty)',

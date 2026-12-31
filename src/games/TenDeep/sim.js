@@ -116,6 +116,9 @@ export function makeRun(opts = {}) {
         skipSprings: new Set(opts.skipSprings || []),
         // per-floor mutable state, filled by enterFloor
         pots: new Set(), springs: new Set(), ambushes: new Set(), traps: new Set(),
+        // #12866 — piles = the floor-treasure tiles STILL GLITTERING (the step
+        // that lands on one coins the purse; the set only ever shrinks)
+        piles: new Set(),
         // #11050 — doorsLocked = the locks still standing (a locked door is
         // stone); keys = the key tiles STILL ON THE FLOOR (the satchel is
         // holdsKey — stepping on a key tile pockets it, walking into a lock
@@ -187,6 +190,9 @@ function enterFloor(st, fi) {
     st.keys = new Set(st.map.keyCells.map(k => k.y * SIZE + k.x))
     st.holdsKey = false
     st.seenDoors = new Set()
+    // #12866 — this floor's piles: live treasure tiles, one coin each when the
+    // column lands on them (settleTile); off the proven path like the plates.
+    st.piles = new Set(st.map.pileCells.map(p => p.y * SIZE + p.x))
     bindDoors(st.map, st.doorsLocked)
     // #2321 — roaming packs: live tile per pack, keyed by spawn tile. An
     // entry exists only once a pack has left home; sprung packs freeze.
@@ -196,7 +202,7 @@ function enterFloor(st, fi) {
 }
 
 export function cloneState(st) {
-    const c = JSON.parse(JSON.stringify({ ...st, map: null, explored: [...st.explored], pots: [...st.pots], springs: [...st.springs], ambushes: [...st.ambushes], traps: [...st.traps], doorsLocked: [...st.doorsLocked], keys: [...st.keys], seenDoors: [...st.seenDoors], skipPots: [...st.skipPots], skipSprings: [...st.skipSprings], events: [] }))
+    const c = JSON.parse(JSON.stringify({ ...st, map: null, explored: [...st.explored], pots: [...st.pots], springs: [...st.springs], ambushes: [...st.ambushes], traps: [...st.traps], doorsLocked: [...st.doorsLocked], keys: [...st.keys], piles: [...st.piles], seenDoors: [...st.seenDoors], skipPots: [...st.skipPots], skipSprings: [...st.skipSprings], events: [] }))
     c.map = genFloor(st.floor)   // seeded — identical grid, and the wall() fn survives
     c.explored = new Set(st.explored)
     c.pots = new Set(st.pots)
@@ -205,6 +211,7 @@ export function cloneState(st) {
     c.traps = new Set(st.traps)
     c.doorsLocked = new Set(st.doorsLocked)
     c.keys = new Set(st.keys)
+    c.piles = new Set(st.piles)
     c.seenDoors = new Set(st.seenDoors)
     c.skipPots = new Set(st.skipPots)
     c.skipSprings = new Set(st.skipSprings)
@@ -832,6 +839,21 @@ function settleTile(st) {
         st.ledger.keysFound++
         st.events.push({ type: 'key', x: st.x, y: st.y })
     }
+    // #12866 — THE PILE COINS ON THE STEP. The haul goes into the purse of the
+    // foremost living hero (slay's law: one holder, and the ledger books it),
+    // one shot — the tile leaves st.piles and stepping back is quiet. Piles sit
+    // off the solver's proven path (dungeon.js), so the witness never pockets
+    // one and every shipped ledger total rides. Wizardry's corridors glittered
+    // with floor treasure; the purse grew from the dead AND the floor.
+    if (st.piles.has(t)) {
+        st.piles.delete(t)
+        const pile = st.map.pileCells.find(q => q.y * SIZE + q.x === t)
+        const amt = pile ? pile.gold : 0
+        const holder = st.party.find(h => h.alive)
+        if (holder) holder.gold += amt
+        st.ledger.goldIn += amt
+        st.events.push({ type: 'gold', amount: amt, who: holder ? holder.name : null, x: st.x, y: st.y })
+    }
     if (st.springs.has(t)) st.events.push({ type: 'seeSpring' })
     // #11034 — THE PLATE FIRES. One-shot: the tile leaves st.traps (disarmed —
     // stepping back on it is quiet). The bite is the tile's own seeded damage
@@ -981,6 +1003,10 @@ export function stateHash(st) {
     // Sorted keys keep it order-free; holdsKey rides the satchel.
     for (const k of [...st.keys].sort((a, b) => a - b)) mix(k)
     for (const k of [...st.doorsLocked].sort((a, b) => a - b)) mix(k)
+    // #12866 — live piles are sim truth: a coinied pile and one still
+    // glittering must not hash alike even if the purse happens to match.
+    // Sorted keys keep it order-free.
+    for (const k of [...st.piles].sort((a, b) => a - b)) mix(k)
     mix(st.holdsKey ? 7 : 3)
     mix(st.ledger.dealt * 131 + st.ledger.taken)
     mix(st.ledger.doorsOpened * 131 + st.ledger.keysFound)

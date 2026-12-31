@@ -363,3 +363,48 @@ npm run dev && npm run tendeepplay   # headless Chrome, real key events,
   ENTER at the door, USE off it and in the corridor (111/111). Break-proof:
   aLabel back to FIRE, the padA street branch, the publish removed — each
   turned one leg red, restored byte-identical.
+- ~~The deeps carry no floor treasure~~ **GOLD PILES CLOSED by #12866 (scout
+  round 2)**: Wizardry (Apple II, 1981) scattered gold piles through every
+  corridor — the purse grew from the floor as well as from the dead — and a
+  player walking OUR deeps found plates, locks and springs and never once a
+  glitter of coin: the corridors read empty beside the original (round 1's own
+  word). Now 2–4 seeded piles a floor, ramping with the deeps, each on an open
+  cell nothing else claimed, three paces in, and NEVER on the solver's proven
+  path — the off-path law the plates and the key ride, so the witness never
+  pockets one and every shipped ledger total rides (tendeepcheck FLOOR AUDIT
+  pins placement, reach, unstacked, off-path, the 15..50 worth band and
+  regeneration on all ten floors). The step that lands on a pile coins the
+  purse ONCE: the tile's own seeded worth (`pileGold`, never rolled) into the
+  foremost living hero's gold and `ledger.goldIn` (slay's law), a coin chime
+  and the toast `GOLD — N COINS IN <HERO>. THE DEEP PAYS AT LAST`, a warm
+  coin-light glint in the GL within torch range and a three-disc coin mound on
+  the wireframe's floor; pocketed, both are gone (`st.piles` only ever
+  shrinks, and `stateHash` tells the coinied from the still-glittering). The
+  automap keeps its paper honesty — Wizardry never mapped treasure, neither do
+  we. Break-proof: the settleTile coin branch stubbed by hand, the
+  purse/ledger/holder pins went red (10348 -> three FAILs), restored.
+  Behaviour pins: one shot, no re-step coin, clone carries and shares nothing,
+  hash rides, worth regenerates identically (10348/10348).
+- **THE SPRING'S REFUSALS ARE SILENT** (scout round 2, #12866 — logged, not
+  built): a player standing on a visible spring with a full-MP party and
+  pressing USE (`springFull`), or merely WALKING onto one (`seeSpring`), or
+  pressing USE on bare floor (`nothing`) gets no toast and no sound — the
+  shimmering pool reads as a dead button exactly when the game means "the
+  spring keeps its charge for the thirsty". Every other refusal in the deeps
+  has a voice (`doorLocked`, `broke`, `noBreathers`, `spellDry`); these three
+  event types have no handler in the shell's event switch. A player-visible
+  readability gap: one `say` + a dull tone on `springFull`, a whisper on
+  `seeSpring`, and the run is honest about its own water.
+- **AT PHONE LANDSCAPE THE STAGE COLLAPSES TO A STAMP** (scout round 2,
+  #12866 — logged, not built; shell-adjacent): at 844x390 the letterbox
+  reserves the pad band and the stage letterboxes to a ~235x170 strip — the
+  HUD strip wraps one word per line (`DEEP 1 / — RAT / CELLAR / ARROWS /
+  walk ·`), the party cards are an unreadable sliver, and the attract marquee
+  paints huge over the black beside it. The WATCHING banner's promise ("ANY
+  INPUT TAKES OVER") does not honour a tap in the open band — measured: two
+  open-band taps left `watching` true and the solver demo running inside the
+  play screen; only the TAKE button takes over. Portrait (390x844) is clean:
+  tap-to-start, one-tile D-pad walk, A=USE / B=DESCEND chips all land. The
+  fix is the shell's viewport law (vpadSize / stage scaling), not this game's
+  code — filed here because a player rotating the phone meets it first on this
+  title.
