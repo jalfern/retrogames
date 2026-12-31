@@ -159,16 +159,20 @@ curve, and ten clean planner crossings at depths 5-6 (prove-red: floor 4
 instead of 3 reddens the escalation pin).
 
 ## Honest gaps
-- **OPEN (scout round 2, slot c, #12819):** the bite is invisible — a hit rings
-  its sound and a phone buzz and nothing else: no flash, no screen shake, no
-  invulnerability blink, and the diver keeps swimming the exact same sprite in
-  place while the eel that ate him is still on top of him. On a muted device
-  losing a life is only a heart glyph changing; ART.md bar 5 asks for flashes,
-  shake on impact and a death animation.
-- **OPEN (scout round 2, slot c, #12819):** the run ends on a hard cut — `die`
-  rings its sound and the over card is up on the same frame, so the death has no
-  beat at all (no sinking diver, no rising bubbles, no dim); the last thing a
-  player sees before TAKEN IN THE DARK is the frame they died on.
+- **CLOSED by #12822 (scout round 2, slot c):** the bite was invisible — a hit
+  rang its sound and a phone buzz and nothing else: no flash, no shake, no
+  invulnerability cue, and the diver kept swimming the exact same sprite in place
+  while the eel that ate him was still on top of him. A hit now throws a warm
+  flash disc over the diver's own cell (the touched cell is knowledge the contact
+  blip already gave the player), shakes the board for 320 ms and pulses a warm
+  hurt ring around his cell for the grace window — light added at the player
+  cell, never darkness taken from a sampled one.
+- **CLOSED by #12822 (scout round 2, slot c):** the run ended on a hard cut —
+  `die` rang its sound and the over card was up on the same frame, so the death
+  had no beat at all. It now gets 700 ms: the frozen tableau holds while the lamp
+  pool fades with the sinking sprite (the read that works on a dark board, where
+  a dim plate over black water is invisible), a burst of regulator bubbles rises
+  and the water dims under the card.
 - **CLOSED by #10708 (scout round 1, slot e):** the descent wrapped at
   DEPTH 4 — a carried run returned to depth 1's two slow eels while the HUD
   counted BACKWARDS and the score rode on; the "next, darker depth" promise
