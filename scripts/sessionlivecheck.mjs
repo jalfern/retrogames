@@ -85,6 +85,14 @@ section('A. sessionVerdict verdicts');
     ok(sessionVerdict({ found: true, markerMatch: true, archived: false, busy: false, pendingJobs: 0, activityAgeMin: null, ageMin: 30 }).live === false
         && sessionVerdict({ found: true, markerMatch: true, archived: false, busy: false, pendingJobs: 0, activityAgeMin: null, ageMin: 30 }).why === 'unreadable',
         'A8 an unreadable activity timestamp is QUIET — no trustworthy witness, no block');
+    // A9 — a clean finish: time_updated IS the turn's ending, no job waiting.
+    const done = { found: true, markerMatch: true, archived: false, busy: false, pendingJobs: 0, ageMin: 30 };
+    const fin = sessionVerdict({ ...done, idleAgeMin: 3, activityAgeMin: 3 });
+    ok(fin.live === false && fin.why === 'finished', `A9 a finished session does not hold its lane for the patience window (got "${fin.why}")`);
+    ok(sessionVerdict({ ...done, idleAgeMin: 0.5, activityAgeMin: 0.5 }).why === 'just-ended', 'A9b the first minute after a turn ends still holds (a job result may be resuming it)');
+    ok(sessionVerdict({ ...done, idleAgeMin: 3, activityAgeMin: 3, pendingJobs: 1 }).why === 'pending-job', 'A9c a waiting background job outranks the finish — #12105 stays closed');
+    ok(sessionVerdict({ ...done, busy: true, idleAgeMin: null, activityAgeMin: 3 }).why === 'mid-turn', 'A9d a resumed session (time_idle cleared) is LIVE');
+    ok(sessionVerdict({ ...done, idleAgeMin: 10, activityAgeMin: 2 }).why === 'recent-activity', 'A9e a row written after its turn ended keeps the patience window');
 }
 
 // ---- B. the collector against injected rows ---------------------------------
@@ -126,6 +134,8 @@ section('B. sessionLive end-to-end (injected store rows)');
     ok(sessionLive({ marker, epochSec: epoch, query: collector([row({ time_archived: now })]) }).why === 'archived', 'B6a an archived session reads QUIET archived');
     ok(sessionLive({ marker, epochSec: epoch, query: collector([row({ time_idle: now - 25 * MIN, time_updated: now - 25 * MIN })]) }).why === 'idle',
         'B6b an idle, jobless session (past patience) reads QUIET idle');
+    const v6c = sessionLive({ marker, epochSec: epoch, query: collector([row({ time_idle: now - 3 * MIN, time_updated: now - 3 * MIN })]) });
+    ok(v6c.live === false && v6c.why === 'finished', `B6c a session that finished 3 min ago frees its lane (got "${v6c.why}")`);
     // B7 — fail-open: a throwing query (no store) reads QUIET, never blocks.
     const v7 = sessionLive({ marker, epochSec: epoch, query: () => { throw new Error('no sqlite3'); } });
     ok(v7.live === false && v7.why === 'no-store', `B7 a broken store reads QUIET no-store (got "${v7.why}")`);
@@ -154,6 +164,15 @@ section('C. wiring');
         ok(iLock >= 0 && iLock < iGate && iGate < iFire, `C4 ${name} consults the session witness after the fire lock and before any fire`);
         ok(src.includes(marker) && src.includes(`--marker "${marker}"`), `C5 ${name} gates with this lane's own marker`);
         ok(src.includes('skipping (#12105)'), `C6 ${name} names the issue on the skip line`);
+    }
+    // C10 — a refused fire must not repoint the newest-log link: its stub would
+    // hide the finished session's exit line from the warden (slot_exited).
+    for (const [name, src] of [['forge.sh', foresh], ['forge-qa.sh', forgeqa]]) {
+        const links = src.match(/^\s*ln -sf .*$/gm) || [];
+        const iLink = src.indexOf('ln -sf "$LOG" "$LAST_LINK"');
+        const lastSkip = src.lastIndexOf('    exit 0\n');
+        ok(links.length === 1 && iLink > lastSkip && iLink < src.indexOf('opencode run "${MODEL_ARGS'),
+            `C10 ${name} links the newest log once, after every skip gate and before the fire`);
     }
     // C7 — the lib is fail-open by construction: the gate only skips on LIVE*.
     ok(foresh.includes('== LIVE*') && forgeqa.includes('== LIVE*'), 'C7 both gates skip only on LIVE — any QUIET (broken lib, no store, dead session) proceeds exactly as before');

@@ -117,7 +117,7 @@ LOG_DIR="/tmp/forge"
 mkdir -p "$LOG_DIR"
 STAMP=$(date +%Y%m%d-%H%M%S)
 LOG="$LOG_DIR/qa-$TAG$STAMP.log"
-ln -sf "$LOG" "$LOG_DIR/last-qa${TAG:+-${TAG%-}}.log"
+LAST_LINK="$LOG_DIR/last-qa${TAG:+-${TAG%-}}.log"
 # Prune up-front, not at the tail: the early exits below (halt, unreachable,
 # #4821 gpu3090 gate) never reach the tail, and the 3090 lane self-ticks every
 # 15 min while training holds the GPU — a tail prune would let dead logs pile up
@@ -371,6 +371,13 @@ save_checkpoint() {
         break
     done
 }
+# The newest-log link moves only when a session really starts. The warden reads
+# the linked log's `session exit=` tail as proof the lane's last session is done
+# (slot_exited, #7575). Linked at the top of this script, every refused fire
+# swapped that proof for a one-line stub, and the lane's own wrap comments then
+# read as a live session for up to 90 min (2026-12-28..31).
+ln -sf "$LOG" "$LAST_LINK"
+
 if (( FG )); then
     echo "$(date): FOREGROUND $NODE session pid=$$ log=$LOG cap=${CAP_MIN}m" >> "$LOG"
     /opt/homebrew/bin/opencode run "${MODEL_ARGS[@]}" --auto "$PROMPT" >> "$LOG" 2>&1 &

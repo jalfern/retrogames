@@ -20,6 +20,15 @@
 // A session archived, older than the cap, or idle past its patience is dead
 // for firing purposes. Dormant-resumable inside those bounds is NOT dead.
 //
+// FINISHED is not recent activity (2026-12-31). Ending a turn stamps
+// time_updated together with time_idle, so every session that had just
+// finished cleanly read `recent-activity` for 20 min and its lane's next fire
+// was refused: 133+ of 213 refusals in the first four days, merges down from
+// ~210 a day to ~135. A resume clears time_idle (mid-turn) and a waiting
+// background shell has its job row (pending-job), so an ended turn with no
+// job and nothing written since is done after FINISHED_GRACE_MIN. The
+// patience window still covers a row written AFTER its turn ended.
+//
 // Session identity WITHOUT a session-id capture (the CLI prints no ses_ id —
 // verified against the fire logs): the lane's PROMPT MARKER (the same marker
 // the fire lock's pid check uses, #11742 C7) inside the session's first user
@@ -37,10 +46,13 @@
 
 export const DEFAULT_ACTIVITY_CAP_MIN = 20   // slotlive's stream patience (#7903/#8724)
 export const DEFAULT_SESSION_CAP_MIN = 240  // 4 h — the fire lock's own cap (#11742)
+export const FINISHED_GRACE_MIN = 1         // under quiesce's 90 s hold: a clean finish never costs a fire
+const SAME_WRITE_MIN = 5 / 60               // time_updated this close to time_idle is the turn's own ending
 export const DEFAULT_EARLY_SEC = 300        // a session may precede the lock write by seconds
 
 // sig: { found: bool, markerMatch: bool, archived: bool, busy: bool,
-//        pendingJobs: number, activityAgeMin: number|null, ageMin: number|null }
+//        pendingJobs: number, activityAgeMin: number|null, ageMin: number|null,
+//        idleAgeMin?: number|null }   (minutes since the turn ended)
 // busy = time_idle IS NULL (mid-turn). activityAgeMin null = the store could
 // not be read for that row — no trustworthy witness, answers not-live (the
 // gate then behaves exactly as before #12105: fail-open).
@@ -55,6 +67,12 @@ export function sessionVerdict(sig, caps = {}) {
     if ((sig.pendingJobs ?? 0) > 0) return { live: true, why: 'pending-job' }
     const a = sig.activityAgeMin
     if (a == null) return { live: false, why: 'unreadable' }
+    const idle = sig.idleAgeMin
+    if (a <= actCap && idle != null && idle - a <= SAME_WRITE_MIN) {
+        return idle >= 0 && idle <= FINISHED_GRACE_MIN
+            ? { live: true, why: 'just-ended' }
+            : { live: false, why: 'finished' }
+    }
     if (a >= 0 && a <= actCap) return { live: true, why: 'recent-activity' }
     return { live: false, why: 'idle' }
 }
@@ -119,6 +137,7 @@ export function sessionLive({ marker, epochSec, capSec, activityCapMin, db, quer
             busy: r.time_idle == null,
             pendingJobs: Number(r.pending) || 0,
             activityAgeMin: Number.isFinite(r.time_updated) ? clampNeg((now - r.time_updated) / 60000) : null,
+            idleAgeMin: Number.isFinite(r.time_idle) ? clampNeg((now - r.time_idle) / 60000) : null,
             ageMin,
         }, { activityCapMin, capMin })
         if (v.live) {
