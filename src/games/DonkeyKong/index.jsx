@@ -352,11 +352,15 @@ const DonkeyKongGame = () => {
         // code — nothing borrowed from any cabinet's artwork). #11671 round 2:
         // the five top-band stars lift one step (#1a2030 -> #1f2739) so they
         // still read against the brighter zenith the raised grade opens.
+        // #12792 art pass: the zenith opens two notches (#151d31 -> #1b2745),
+        // so the whole top band lifts one step with it (#1f2739 -> #2a3654,
+        // #232a3d -> #2f3b5a, #2a3147 -> #364266) — the round-2 law again: a
+        // star that does not out-read its own sky is a hole, not a light.
         const BACKDROP_STARS = [
-            [12, 18, '#232a3d'], [34, 42, '#1f2739'], [58, 10, '#2a3147'],
-            [86, 64, '#1f2739'], [104, 28, '#232a3d'], [132, 86, '#1f2739'],
-            [150, 16, '#2a3147'], [176, 52, '#1f2739'], [198, 24, '#232a3d'],
-            [214, 70, '#1f2739'], [24, 96, '#1a2030'], [70, 110, '#161c2a'],
+            [12, 18, '#2f3b5a'], [34, 42, '#2a3654'], [58, 10, '#364266'],
+            [86, 64, '#2a3654'], [104, 28, '#2f3b5a'], [132, 86, '#2a3654'],
+            [150, 16, '#364266'], [176, 52, '#2a3654'], [198, 24, '#2f3b5a'],
+            [214, 70, '#2a3654'], [24, 96, '#1a2030'], [70, 110, '#161c2a'],
             [120, 120, '#161c2a'], [168, 104, '#161c2a'], [206, 130, '#161c2a'],
             [44, 140, '#141926'], [96, 150, '#141926'], [186, 160, '#141926'],
         ]
@@ -395,9 +399,21 @@ const DonkeyKongGame = () => {
             // zenith opens a step brighter, so the steep part of the grade now
             // crosses mid-screen; the horizon deepens a hair to hand the frame
             // to the pool. Draw-only — the sim never reads these tones.
+            // #12792 art pass (the round-9 lesson): the raised grade still read
+            // as one navy field above the mid girders at play scale — the
+            // zenith-to-mid delta was ~0.007 relative luminance, under the
+            // upscale's flattening. The step's contrast gets one more notch:
+            // the zenith opens two notches (#151d31 -> #1b2745) and the mid
+            // stop deepens one (#0b101d -> #090e1a), so the steep part of the
+            // grade is a visible band instead of a whisper. The hottest sky
+            // tone still sits under the sodium pool's own floor heat (#402a0e),
+            // and the girder red (#d03030) and ladder cyan (#00ffff) keep
+            // several times their contrast (docs/ART.md bar 3). The five
+            // top-band stars lift with the brighter zenith (#11671 round 2's
+            // law, one step further) or they would drown in it.
             const grad = ctx.createLinearGradient(0, 0, 0, GH)
-            grad.addColorStop(0, '#151d31')
-            grad.addColorStop(0.42, '#0b101d')
+            grad.addColorStop(0, '#1b2745')
+            grad.addColorStop(0.42, '#090e1a')
             grad.addColorStop(1, '#060910')
             ctx.fillStyle = grad
             ctx.fillRect(0, 0, GW, GH)

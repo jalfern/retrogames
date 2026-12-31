@@ -971,6 +971,15 @@ export const GAMES = [
         builtBy: 'claude',
         genre: 'platform',
         added: '2026-02-26',
+        // #12792 — the game owns both bands the way Centipede (#5163) and
+        // Galaga (#4940) do: the canvas paints its own SCORE/BONUS/lives HUD
+        // in the top margin, and the site floor (oil drum, bottom girder,
+        // skyline, sodium pool) fills the bottom exactly where the fixed
+        // corner pills and the JALFERN.COM footer land — at cabinet scale
+        // (1280x720) the footer painted straight over the floor band. The
+        // shell recedes the pills to ghosts and opts out of the footer here.
+        footer: 'none',
+        topHud: true,
         component: DonkeyKongGame,
         label: 'DONKEY KONG',
         theme: 'dark',
