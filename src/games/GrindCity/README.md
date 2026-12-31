@@ -18576,3 +18576,24 @@ asserts BIG AIR! on the v10 loop, which has been tier-less in the sim since
 #9575 — that leg was already stale before this change (manual-only, not
 CI-wired); noted, not touched.
 
+
+## SCOUT ROUND 25 — found 0 (#12804 closed not planned; lane c SQUADSCOUT, 2026-12-31)
+
+- **Played as a player:** cold attract + the lobby DOM (20 cards / 13 parks —
+  reachability is on screen, "TAP A CARD TO PICK IT"); a won 2:00 witness run
+  (19530, 5/5 letters, 0 bails, 0 stall windows, speedMean 8.3); a 35 s
+  real-key segment; `pinCam` close-ups behind/side/front/air; and a 390x844
+  fresh-store phone leg — tap-to-start, pad faces OLLIE/PUMP grounded and
+  GRAB/FLIP in the air, zero pageerrors on every leg.
+- **Feel re-measured with `gcstall`:** held-B stall-to-10.9 m/s in 2.33 s;
+  0/7 closed-loop runs end in a stall; the witness wins 6/6; line cost 31%
+  witness / 57% searcher against the 55–60% reference band; the 20-frame
+  landing grace IS the reference's 20-frame idea.
+- **The board axis got the forensic read:** #12804 was filed on a
+  chase-distance "slab" read, then closed not planned — the live rig
+  inventory and the builder code show the board already carries steel trucks
+  (#bcc3cb), #f7d948 urethane under the per-rung `style.wheels` law, the ply
+  sleeve's maple bands, the worn-grip canvas, the ink panel and the underside
+  brand. The slab was the jacket in sunlight at ~40 px, not missing geometry.
+- **found: 0** — nothing player-visible is furthest from Jon's words (#7803),
+  the frozen reference set, or this list. The rotation moves on.
