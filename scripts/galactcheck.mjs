@@ -219,8 +219,8 @@ section('BEHAVIOR TREE (rule order is the law)')
     // a captive exists => nobody else dives; the captive takes the sky
     const g2 = makeGame(1)
     for (let t = 0; t < 400 && g2.phase !== 'play'; t++) step(g2, {})
-    g2.enemies.push({ id: 'x-cap', kind: 'captive', col: 3, row: 3, aboard: true, hp: 1, state: 'hold', x: 91, y: 146, uT: 0, path: resolvePath('entryBeeL', { x: 91, y: 146, dir: 1 }), fired: false })
-    g2.enemies.push({ id: 'x-bee', kind: 'bee', col: 1, row: 2, hp: 1, state: 'hold', x: 47, y: 116, uT: 0, path: resolvePath('entryBeeL', { x: 47, y: 116, dir: 1 }), fired: false })
+    g2.enemies.push({ id: 'x-cap', kind: 'captive', col: 3, row: 3, aboard: true, hp: 1, state: 'hold', x: 103, y: 134, uT: 0, path: resolvePath('entryBeeL', { x: 103, y: 134, dir: 1 }), fired: false })
+    g2.enemies.push({ id: 'x-bee', kind: 'bee', col: 1, row: 2, hp: 1, state: 'hold', x: 67, y: 108, uT: 0, path: resolvePath('entryBeeL', { x: 67, y: 108, dir: 1 }), fired: false })
     const captiveDive = (() => {
         for (let k = 1; k <= CFG.escortPeriod * 2; k++) {
             const act = decide(g2, g2.enemies[g2.enemies.length - 2])
@@ -354,10 +354,10 @@ section('CAPTURE / RESCUE CHAIN (the bonus, end to end)')
     const shootCaptive = (diving) => {
         const g = makeGame(1)
         for (let t = 0; t < 200 && g.phase !== 'play'; t++) step(g, {})
-        const cap = { id: 'x-loss', kind: 'captive', col: 3, row: 3, aboard: true, hp: 1, state: diving ? 'dive' : 'hold', x: 91, y: 146, uT: 0, path: resolvePath(diving ? 'zig' : 'entryBeeL', { x: 91, y: 146, px: 112, py: 258, dir: 1 }), fired: true }
+        const cap = { id: 'x-loss', kind: 'captive', col: 3, row: 3, aboard: true, hp: 1, state: diving ? 'dive' : 'hold', x: colX(3), y: rowY(3), uT: 0, path: resolvePath(diving ? 'zig' : 'entryBeeL', { x: colX(3), y: rowY(3), px: 112, py: 258, dir: 1 }), fired: true }
         g.enemies.push(cap)
         g.score = 0
-        g.shots.push({ x: 91, y: 160 })
+        g.shots.push({ x: colX(3), y: rowY(3) + 14 })
         for (let t = 0; t < 40 && cap.state !== 'dead'; t++) step(g, {})
         return { state: cap.state, score: g.score, loose: g.events.some((e) => e.type === 'fighterloose'), fallers: g.fallers.length }
     }
@@ -625,9 +625,13 @@ section('DETERMINISM (the attract replay is not theatre)')
     ok(stateHash(b) === h1, `replay diverged: ${stateHash(b)} vs ${h1}`)
     const j = pa.script.findIndex((i) => i.f)
     ok(j > 0, 'winning script contains no fire — tamper probe cannot run')
+    // Drop EVERY fire, not just one: on the tightened grid an early fire can
+    // legitimately miss and the sim converge, so a single-drop tamper proves
+    // nothing — but zero fire leaves the hive standing, and the hash must
+    // notice (kills, score, wave and phase all move).
     const c = makeGame(0)
-    pa.script.forEach((i, k) => step(c, k === j ? { ...i, f: 0 } : i))
-    ok(stateHash(c) !== h1, 'dropping one fire changed nothing — the hash ignores bullets')
+    pa.script.forEach((i) => step(c, { ...i, f: 0 }))
+    ok(stateHash(c) !== h1, "dropping every fire changed nothing — the replay's bullets are theatre")
 }
 
 // ------------------------------------------------------------- the HUD font ----
