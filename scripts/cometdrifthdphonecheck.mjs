@@ -12,6 +12,14 @@
 // sample. On a real WebGPU canvas even that is null by spec: there the proof
 // is a computed compositor capture (stats + motion), not an eyeball.
 //
+// Disposition law (#8624, Jon 2026-12-30): a headless black/buried frame is
+// a TEST problem unless a real device shows it — Jon raced the game on his
+// phone and said "seems fine on chrome at least". Never change the renderer
+// to chase a headless readback; the gates below keep the spec behavior
+// honest (the canvas answers black to drawImage) and prove the frame by
+// compositor capture instead. The evidence chain lives in the game README's
+// Honest-gaps bullet (CLOSED #8624).
+//
 //   npm run cometdrifthdphonecheck            # gates
 //   npm run cometdrifthdphonecheck -- --mutate-classify  # the fallback gates MUST go red
 import { readFileSync, writeFileSync } from 'node:fs'

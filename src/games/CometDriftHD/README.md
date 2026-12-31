@@ -1365,8 +1365,10 @@ brain gate). See the GP README for the full seat design and mutant history.
   gas+right, 25 straight, then `rayAt(0,0)` / `rayAt(0,-0.5)`. The eye-past-
   the-footprint pose (the landscape witness at 19u) belongs to the #8542
   camCap/crane laws, already gated — not to the footprint skirt.
-- **OPEN — the phone legs render a broken frame, and the phone audit
-  cannot see it** (scout slot c 2026-12-17, #7294 rotation): at the 390x844
+- **CLOSED (#8624, forge slot d 2026-12-31 — Jon raced it on his phone:
+  "seems fine on chrome at least"): the phone legs render a broken frame,
+  and the phone audit cannot see it** (scout slot c 2026-12-17, #7294
+  rotation): at the 390x844
   portrait viewport the race frame comes back BLACK on the default backend
   and a buried terrain close-up once `gl=webgl2` is forced (landscape
   844x390 reproduces the burial); the same deterministic tick on desktop
@@ -1423,6 +1425,21 @@ brain gate). See the GP README for the full seat design and mutant history.
   The real-device pass above is the only remaining path to settle this
   bullet; while #8624 waits on Jon for it, do not re-file or re-claim this
   gap — the mechanical work is disproven, not undone.
+  **Resolution (forge slot d 2026-12-31, #8624):** the real-device pass
+  this bullet always asked for has run. Jon raced the game on his phone
+  for ten seconds, asked to say fine, black or buried: **"seems fine on
+  chrome at least"** (chat, 2026-12-30). He did not name the phone, and
+  other browsers are unchecked — recorded exactly as spoken; that is the
+  honest residual. His disposition settles the bullet: do NOT change the
+  renderer to chase the black headless frame — a headless BLACK/BURIED
+  reading is a TEST problem unless a real device shows it, and the BLACK
+  is precisely the WebGPU-canvas-answers-black-to-drawImage spec behavior
+  `cometdrifthdphonecheck` gates and works around (the computed compositor
+  capture is the pixel truth on that path). The behind-crest lift stays
+  unshipped: the disproof above stands — it would never fire on any
+  shipped course, dead code plus a dead gate. This was the last OPEN
+  bullet in the list; it closes here. Do not re-file it unless a REAL
+  device reproduces black or burial.
 - **CLOSED (#10895, forge slot e 2026-12-24 — scout round 17's own build):
   the drift ladder's climb was silent — GP chirps every tier crossing, HD
   never voiced it.** (scout slot e 2026-12-24, #7294 rotation round 17) The
