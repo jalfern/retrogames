@@ -135,6 +135,17 @@ function trapDmg(seed, x, y) {
     return 4 + (h % 9)
 }
 
+// #12866 — the pile's own worth: deterministic from (seed, cell), the plate's
+// law turned into a gift. 15..50 coins: a real haul the ledger books, never a
+// rolled windfall. Different multipliers than trapDmg so a pile and a plate on
+// neighbouring cells never read alike.
+function pileGold(seed, x, y) {
+    let h = seed >>> 0
+    h = Math.imul(h ^ (x * 52711), 2654435761) >>> 0
+    h = Math.imul(h ^ (y * 2654435761), 1597334677) >>> 0
+    return 15 + (h % 36)
+}
+
 export function genFloor(fi) {
     const def = FLOORS[fi]
     const rnd = mulberry32(def.seed)
@@ -303,12 +314,31 @@ export function genFloor(fi) {
         }
     }
 
+    // #12866 — THE PILES. Dice are consumed LAST, after the plates and the
+    // locks: every shipped layout (maze, supplies, ambushes, traps, doors,
+    // keys) keeps its rnd() stream untouched, so no proof moves. A pile sits
+    // on an open cell nothing else claimed, three paces from the entrance, and
+    // NEVER on the solver's proven path — the off-path law the plates and the
+    // key ride, so the witness never pockets one and every shipped ledger
+    // total rides. One-shot and booked to the ledger (sim.js): the step that
+    // lands on it coins the purse. Wizardry's corridors glittered with floor
+    // treasure; ours walked empty without these (scout round 2).
+    const pileCells = []
+    const pileWant = 2 + Math.floor(fi / 3)
+    const pcand = cells.filter(([x, y]) => dist[idx(x, y)] >= 3 && !used.has(idx(x, y)) && !onPath.has(idx(x, y)))
+    for (let i = 0; i < pileWant && pcand.length; i++) {
+        const c = pcand[Math.floor(rnd() * pcand.length)]
+        pcand.splice(pcand.indexOf(c), 1)
+        used.add(idx(c[0], c[1]))
+        pileCells.push({ x: c[0], y: c[1], gold: pileGold(def.seed, c[0], c[1]) })
+    }
+
     return {
         fi, name: def.name, grid, dist, maxD,
         entrance: { x: 1, y: 1, dir: 0 },
         stairs: throne ? null : { x: end[0], y: end[1] },
         throne: throne ? { x: end[0], y: end[1] } : null,
-        pots, springs, ambushes, trapCells, doorCells, keyCells,
+        pots, springs, ambushes, trapCells, doorCells, keyCells, pileCells,
         wall: (x, y) => x < 0 || y < 0 || x >= SIZE || y >= SIZE || grid[idx(x, y)] === 1,
     }
 }
