@@ -19,7 +19,7 @@ The arcade's scripted-swarm shooter (route `/galaga`). 224×288, fixed 60 Hz,
   band). Carriers: hull white `#f4f4ff`, bee gold/orange, thruster cyan
   `#59f7ff`. The bonus set (stage 4+ pulse) adds three bands the winged cast
   does not own: crimson scorpion, violet stingray, magenta galaxian with a
-  white-hot core. Light source is the ships themselves (thrusters, canopy glass);
+  white-hot core. The far-star hue tiers (ice-blue, ice-white, gold, rose) are saturated at the source and their twinkle floors measured, so a 1px dot at the trough keeps its chroma on the mid-void — colored starlight, never slate dust at the phone's ~1.7x (#12702 residual 3, after #9422). Light source is the ships themselves (thrusters, canopy glass);
   there is no ground and no sun.
 - **The one thing that gets real care:** the hero's exhaust (#8417) — a tiered
   plume that runs longer on the bright thruster frame, leans against travel,
