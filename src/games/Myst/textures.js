@@ -128,13 +128,21 @@ const CLOUD_TINT = {
 
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`
 
+// The gradient is built in the LOCAL space, after the translate: a canvas
+// gradient's coordinates live in the user space at PAINT time, so the old
+// code's gradient — created around (x, y) but filled under translate(x, y) —
+// centred its circles at (2x, 2y) and every arc sampled the transparent outer
+// stop. That is why #6780's cumulus and cirrus never drew (only puffs near the
+// canvas origin survived), and why round 41's soft star puffs came out empty
+// while the old fillRect squares (no transform) wore the sky as slabs.
 function puff(ctx, x, y, r, col, a, squash) {
-  const g = ctx.createRadialGradient(x, y, r * 0.12, x, y, r)
+  ctx.save(); ctx.translate(x, y); ctx.scale(1, squash)
+  const g = ctx.createRadialGradient(0, 0, r * 0.12, 0, 0, r)
   g.addColorStop(0, rgba(col, a))
   g.addColorStop(0.72, rgba(col, a * 0.55))
   g.addColorStop(1, rgba(col, 0))
   ctx.fillStyle = g
-  ctx.save(); ctx.translate(x, y); ctx.scale(1, squash); ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.restore()
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.restore()
 }
 
 export function texSky(name) {
@@ -154,10 +162,15 @@ export function texSky(name) {
   if (stars) {
     const r = rng(name.length * 7919 + name.charCodeAt(0) * 131)
     for (let i = 0; i < stars; i++) {
-      const x = r() * S, y = r() * S * 0.5, a = 0.25 + r() * 0.75, s = r() < 0.12 ? 3 : 1.6
-      if (s > 2) puff(ctx, x, y, 5, [255, 250, 240], a * 0.5, 1)
-      ctx.fillStyle = `rgba(255,250,240,${a.toFixed(2)})`
-      ctx.fillRect(x, y, s, s)
+      const x = r() * S, y = r() * S * 0.5, a = 0.25 + r() * 0.75, big = r() < 0.12
+      // Scout round 41: one canvas texel here is ≈0.7° of sky (512px wrapped
+      // on a 900-radius dome), so the old hard fillRect squares stretched into
+      // 10–30px white slabs — the dusk bay's first view wore floating debris.
+      // A star at this resolution must be a soft point, never an edge: a small
+      // radial bloom (≈2–3° on screen, peak alpha mid-faint), the brightest
+      // 12% a touch larger. Same counts, same positions — the rng sequence is
+      // untouched, so #6780's "same star counts" law still holds.
+      puff(ctx, x, y, big ? 2.8 : 2.0, [255, 250, 240], (big ? 0.7 : 0.55) * (0.55 + a * 0.45), 1)
     }
   }
   const clouds = { day: 14, stoneship: 16, dusk: 10 }[name] || 0
