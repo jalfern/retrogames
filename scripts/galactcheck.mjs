@@ -20,6 +20,7 @@ import { REGISTRY, resolvePath, MAX_STEP, W, H } from '../src/games/Galaga/paths
 import { plan } from '../src/games/Galaga/planner.js'
 import { WAVES, colX, rowY } from '../src/games/Galaga/waves.js'
 import { FONT, GLYPH_W, GLYPH_H, GAP, glyphFor, textWidth, drawText } from '../src/games/Galaga/font.js'
+import { drawDamage, HIT_FLASH, woundStage } from '../src/games/Galaga/damage.js'
 
 const MUT = process.argv.includes('--mutate')
 let pass = 0
@@ -714,6 +715,69 @@ section('HUD FONT (the banner reads are code, not DOM — #5912)')
     ok(escaped.length === 0, `${escaped.length} fillRect(s) escaped the drawText box (10,3 ${boxW}x${GLYPH_H})`)
 }
 
+// -------------------------------------------------- armor damage feedback ----
+// #12911: the arcade's "armored ships need two hits" rule was hidden — the sim
+// raised `hit` and nothing answered it. Two pins: the SIM side (a non-lethal
+// hit raises the event and leaves the hull alive one hit poorer — the probe
+// is built at the LIVE CFG.hp, so an hp mutant flattens the rule with it) and
+// the PAINT side (the wound state answers with pixels: integer fillRects in
+// colors the family already owns — palette law: the boss tier stays
+// blue-family, no green→blue, no bee-gold, no butterfly-jade).
+const bossHitProbe = () => {
+    const g = makeGame(1)
+    for (let t = 0; t < 200 && g.phase !== 'play'; t++) step(g, {})
+    const e = { id: 'x-hitprobe', kind: 'boss', col: 7, row: 1, hp: CFG.hp.boss, state: 'hold', x: colX(7), y: rowY(1), uT: 0, fired: true }
+    e.path = resolvePath('entryBeeL', { x: e.x, y: e.y, px: 112, py: 258, dir: 1 })
+    g.enemies.push(e)
+    g.pt = 30 // outside every timer the frozen roster could trip
+    g.nextDiveAt = 1e9 // freeze the roster: the probe is about the hit rule
+    g.score = 0
+    for (let t = 0; t < 60; t++) {
+        g.player.invuln = 30
+        if (g.shots.length < 2) g.shots.push({ x: e.x, y: e.y + 12 })
+        step(g, {})
+        // stop at the FIRST answer — the probe is about the hit rule, not the
+        // kill (shootSpec's until-dead loop would shoot straight past it)
+        if (g.events.some((ev) => ev.type === 'hit' && ev.id === 'x-hitprobe')) break
+        if (e.state === 'dead') break
+    }
+    const hit = g.events.find((ev) => ev.type === 'hit' && ev.id === 'x-hitprobe')
+    return !!hit && e.hp === CFG.hp.boss - 1 && e.state !== 'dead'
+}
+{
+    ok(bossHitProbe(), 'a non-lethal hit on the boss raised no hit event (or the boss died to it) — the armor rule is hidden from the sim')
+    ok(woundStage('boss', 1) === 1 && woundStage('flag', 1) === 3 && woundStage('galaxian', 1) === 1 && woundStage('flag', 4) === 0 && woundStage('bee', 1) === 0,
+        `woundStage miscounts hits taken (boss hp1 ${woundStage('boss', 1)}, flag hp1 ${woundStage('flag', 1)}, galaxian hp1 ${woundStage('galaxian', 1)}, flag hp4 ${woundStage('flag', 4)}, bee hp1 ${woundStage('bee', 1)})`)
+    const rects = []
+    const stub = { fillStyle: '', fillRect: (x, y, w, h) => rects.push({ col: stub.fillStyle, x, y, w, h }) }
+    const paint = (kind, dmg, flash, f = 0) => { rects.length = 0; drawDamage(stub, 100, 100, kind, dmg, flash, f); return rects.slice() }
+    ok(paint('boss', 0, 0).length === 0, 'drawDamage painted an untouched hull — the wound state must be silent until struck')
+    ok(paint('bee', 1, 0).length === 0, 'an unarmored rung carries wounds — an hp-1 tier dies to one hit; no wound state exists for it')
+    ok(paint('boss', 1, 0).length > 0, 'a wounded boss paints nothing — the first hit must read as progress toward the kill')
+    ok(paint('galaxian', 1, 0).length > 0, 'a wounded galaxian paints nothing')
+    ok(paint('flag', 1, 0).length < paint('flag', 2, 0).length && paint('flag', 2, 0).length < paint('flag', 3, 0).length,
+        'flagship wound stages do not accumulate — damage must read as progress, not a switch')
+    ok(paint('boss', 1, HIT_FLASH).some((r) => r.col === '#ffffff'), 'the strike flash carries no white-hot pixel — the hit does not read')
+    ok(paint('boss', 0, HIT_FLASH).length > 0, 'a flash-only window paints nothing')
+    const ALLOWED = {
+        boss: ['#0e1747', '#ff5d5d', '#9ecbff', '#ffffff'],
+        flag: ['#0e1747', '#ff5d5d', '#9ecbff', '#ffffff'],
+        galaxian: ['#4a0d3d', '#ff5d5d', '#ffb8ee', '#ffffff'],
+    }
+    const FORBIDDEN = ['#1f9e5a', '#8fffc2', '#0c3a24', '#062818', '#ffd23f', '#ffb347', '#ff8f1f', '#ff9d7a', '#e0452e', '#38090e']
+    let offPalette = null, offGrid = null
+    for (const kind of Object.keys(ALLOWED)) {
+        for (const dmg of [0, 1, 2, 3]) for (const flash of [0, HIT_FLASH]) for (const f of [0, 5, 13]) {
+            for (const r of paint(kind, dmg, flash, f)) {
+                if (!offPalette && (!ALLOWED[kind].includes(r.col) || FORBIDDEN.includes(r.col))) offPalette = `${kind} painted ${r.col}`
+                if (!offGrid && ![r.x, r.y, r.w, r.h].every(Number.isInteger)) offGrid = `${kind} painted ${r.x},${r.y},${r.w},${r.h}`
+            }
+        }
+    }
+    ok(!offPalette, `damage paint left the family palette (${offPalette}) — palette law: the boss tier stays blue-family, no green→blue damage gradient`)
+    ok(!offGrid, `damage paint left the integer grid (${offGrid}) — fractional fillRect coords antialias in the 224x288 store (#5515)`)
+}
+
 // ------------------------------------------------------------------ mutations ----
 if (MUT) {
     section('MUTATIONS — each MUST turn an honest check red')
@@ -780,6 +844,9 @@ if (MUT) {
     tryMut('escortPeriod=inf (captive never dives)', { escortPeriod: 1e9 }, captiveDives)
     tryMut('diveBase=inf (no dive cadence ever)', { diveMin: 1e9, diveBase: 1e9 }, divesRun)
     tryMut('rescueDouble=false (rescue grants no double)', { rescueDouble: false }, rescued)
+    // --- ARMOR ANSWERS (#12911): a boss that dies to its first hit hides the
+    // two-hit rule from the sim — the hit event must never fire under it
+    tryMut('hp.boss=1 (the boss dies to one hit — the armor rule hides itself)', { hp: { ...CFG.hp, boss: 1 } }, bossHitProbe)
     tryMut('bonusFirst=inf (the 20,000 threshold never comes)', { bonusFirst: 1e9 }, () => bonusChain().awards >= 2)
     tryMut('bonusEvery=inf (no second threshold after the first)', { bonusEvery: 1e9 }, () => bonusChain().awards >= 2)
     tryMut('scoreEscort=150 (the escort hold rung collapses to the plain 150)', { scoreEscort: { boss: 150 } },

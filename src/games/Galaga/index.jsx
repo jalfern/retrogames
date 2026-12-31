@@ -27,6 +27,7 @@ import { W, H, CFG, makeGame, step, stateHash } from './sim.js'
 import { plan, policy } from './planner.js' // policy = #1637 WATCH: the greedy closed-loop brain, live
 import { WAVES } from './waves.js'
 import { drawText, textWidth } from './font.js'
+import { drawDamage, HIT_FLASH, woundStage } from './damage.js' // #12911: armor answers — wound paint, render-only
 
 const SIM_MS = 1000 / 60
 
@@ -74,6 +75,10 @@ const GalagaGame = () => {
         const keys = { l: false, r: false, u: false, d: false, f: false, fEdge: false }
         const evLog = []
         const parts = []
+        // #12911: enemy id → tick of its last non-lethal hit. The struck hull
+        // stays white-hot for HIT_FLASH ticks; the wound itself is derived
+        // from e.hp at draw time. Paint-side only — the sim never sees this.
+        const hitFx = new Map()
         // Sky: two parallax star layers (distant 1px slow-drift, near 2px fast) — original,
         // era palette. The arcade sky is COLORED star dots (white/blue/gold/red), not one
         // blue-white family: far stars roll a hue tier (#6652), near stars stay ice-white
@@ -113,6 +118,18 @@ const GalagaGame = () => {
             if (evLog.length > 220) evLog.splice(0, evLog.length - 220)
             for (const e of evts) {
                 if (e.type === 'kill') { audioController.playNoise(0.06, 0.05); burst(e.x, e.y, 8, e.kind === 'flag' ? '#ff5d5d' : e.kind === 'butterfly' ? '#8fffc2' : '#ffd23f'); shake = 3 }
+                else if (e.type === 'hit') {
+                    // #12911: ARMOR ANSWERS — a non-lethal hit on the boss, the
+                    // flagship or the galaxian rung rings the hull (a metal
+                    // clank over an impact tick), throws cold-blue sparks at the
+                    // impact point, and the struck hull goes white-hot for
+                    // HIT_FLASH ticks; the wound persists in drawDamage. The
+                    // arcade's "needs two hits" rule finally reads at a glance.
+                    audioController.playSweep(523, 196, 0.09, 'square', 0.05)
+                    audioController.playNoise(0.025, 0.03)
+                    burst(e.x, e.y, 4, '#c9dbff')
+                    hitFx.set(e.id, gs.tick)
+                }
                 else if (e.type === 'fire') audioController.playTone(880, 0.04, 'square', 0.03)
                 else if (e.type === 'dive') audioController.playSweep(660, 220, 0.35, 'sawtooth', 0.05)
                 else if (e.type === 'beam') { say('TRACTOR BEAM!'); audioController.playSweep(180, 520, 0.6, 'sine', 0.07) }
@@ -661,12 +678,28 @@ const GalagaGame = () => {
                 ctx.lineTo(e.bandX + 17, e.y + 56); ctx.lineTo(e.bandX - 17, e.y + 56)
                 ctx.closePath(); ctx.fill()
             }
+            // #12911: the wound overlay — armored hulls (CFG.hp > 1: boss,
+            // flagship, galaxian rung) carry their damage paint: persistent
+            // cracks + embers per hit taken, white-hot for HIT_FLASH ticks
+            // after each strike. Render-only; the sim and its hitboxes never
+            // see this, and the flap cadence never swims a crack off a hull
+            // (damage.js pins cracks to static pixels).
+            const damageOver = (e) => {
+                const max = CFG.hp[e.kind]
+                if (!max || max <= 1) return
+                const dmg = woundStage(e.kind, e.hp)
+                const t = hitFx.get(e.id)
+                const dt = t === undefined ? -1 : gs.tick - t
+                const flash = dt >= 0 && dt < HIT_FLASH ? HIT_FLASH - dt : 0
+                if (dmg > 0 || flash > 0) drawDamage(ctx, e.x, e.y, e.kind, dmg, flash, gs.tick)
+            }
             for (const e of gs.enemies) {
                 if (e.state === 'dead' || e.state === 'wait' || e.state === 'gone') continue
-                if (e.state === 'beam') { drawFlag(e.x, e.y, tk); continue }
+                if (e.state === 'beam') { drawFlag(e.x, e.y, tk); damageOver(e); continue }
                 if (e.state === 'carry') {
                     drawFlag(e.x, e.y, tk)
                     drawCaptive(e.x, e.y + 18, tk)
+                    damageOver(e)
                     continue
                 }
                 if (e.kind === 'bee') drawBee(e.x, e.y, tk)
@@ -677,6 +710,7 @@ const GalagaGame = () => {
                 else if (e.kind === 'stingray') drawStingray(e.x, e.y, tk)
                 else if (e.kind === 'galaxian') drawGalaxian(e.x, e.y, tk)
                 else drawCaptive(e.x, e.y, tk)
+                damageOver(e)
             }
             ctx.fillStyle = '#fff7c9'
             for (const b of gs.shots) ctx.fillRect(b.x - 1, b.y - 4, 2, 6)

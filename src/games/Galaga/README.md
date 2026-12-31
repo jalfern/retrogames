@@ -199,17 +199,22 @@ landscape). Zero page errors on every leg. Held against Namco's GALAGA (1981):
    whichever hull stands in it and breaks the pair. `galactcheck`'s PAIR
    section pins the volley, the exact cap, the two hitboxes and the one-ship
    law.
-2. **Armored enemies take their hits in silence.** The Boss (hp 2), the
-   Flagship (hp 4) and the armored galaxian (hp 2) each survive the first
-   shot — the sim raises a `hit` event (verified in play: a flag took one at
-   tick 214 and the sprite never changed) — but nothing answers it: no sound,
-   no flash, no color state. A player who shoots a boss twice sees the
-   identical sprite both times and has no way to know it is wounded; the
-   arcade's manual counts command ships among those "needing two hits", and
-   ours hides the rule entirely. The fix is ours to invent — the boss tier is
-   blue-family by design, not the arcade's green→blue: a damage flash or tint
-   on the struck hull plus the `hit` event's sound hook, so the first hit
-   reads as progress toward the kill.
+2. **Armored enemies took their hits in silence — BUILT (#12911).** The Boss
+   (hp 2), the Flagship (hp 4) and the armored galaxian (hp 2) each survive
+   the first shot — the sim raises a `hit` event (verified in play: a flag
+   took one at tick 214 and the sprite never changed) — but nothing answered
+   it: no sound, no flash, no color state, and a player who shoots a boss
+   twice saw the identical sprite both times. Now the armor answers, in the
+   fleet's own stroke language: a metal clank over an impact tick, cold-blue
+   sparks at the impact point, the struck hull white-hot for `HIT_FLASH`
+   ticks — and the wound persists, cracks in the family's dark rim plus
+   embers in the family's danger red accumulating per hit taken (one stage on
+   the boss and the galaxian rung, three on the flagship), pinned to static
+   hull pixels so the flap cadence never swims them off the hull. The boss
+   tier stays blue-family by design — no green→blue gradient, no bee-gold, no
+   butterfly-jade; `galactcheck`'s ARMOR section pins the event, the wound
+   stages, the flash and the palette law, with an `hp.boss=1` mutant proving
+   the pin can go red.
 
 ## Verify
 
