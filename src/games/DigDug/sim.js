@@ -37,6 +37,7 @@ export const CFG = {
     pumpStages: 4, deflateTicks: 90, shove: 0.7,
     killR: 9,
     fireSpeed: 3, fireMax: W, fireTail: 22, // the jet reaches down the whole row: it penetrates dirt
+    tell: 24, // #12616: wind-up — spines flare this many ticks before the jet; it eats INTO the cooldown
     rockWarn: 40, rockAccel: 0.12, rockMaxV: 3.2,
     respawn: 240, cornerExit: 30,
     deathFreeze: 90, roundPause: 120,
@@ -144,7 +145,7 @@ function spawnEnemy(gs, col) {
         id: gs._nextId++, kind, x: cx(c), y: cy(AIR_TOP),
         stage: 0, defl: CFG.deflateTicks, attached: false,
         ghost: false, path: [], repathT: 0, state: 'walk', breathT: R.breathCd,
-        flee: false, fireLen: 0, fireDir: 0, fireT: 0,
+        flee: false, fireLen: 0, fireDir: 0, fireT: 0, tellT: 0,
     })
     return true
 }
@@ -382,6 +383,17 @@ function updateEnemies(gs) {
                 if (e.fireT === 0) e.breathT = R.breathCd
             } else {
                 e.breathT--
+                // #12616 wind-up: Fygar's spines flare for the last CFG.tell
+                // ticks before the jet — the later cabinets' "spines flare
+                // before the exhale" tell. It eats INTO the breath cooldown:
+                // the jet still starts on the authored per-round cadence
+                // (breathT <= 0), so the rhythm is unchanged and the hazard
+                // becomes readable.
+                if (e.tellT > 0) e.tellT--
+                if (e.breathT > 0 && e.breathT <= CFG.tell && e.tellT <= 0) {
+                    e.tellT = CFG.tell
+                    gs.events.push({ type: 'tell', id: e.id, row: er })
+                }
                 const sameRow = rowOf(p.y) === er
                 const dir = Math.sign(p.x - e.x)
                 // dirt no longer gates the breath: standing in the row is the

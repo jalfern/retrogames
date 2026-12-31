@@ -272,6 +272,66 @@ function rig(p, o, row, pcol, ocol) {
     ok(!died2 && rowOf(g2.player.y) > 2, 'digging out of the row dodges the fire', `row=${rowOf(g2.player.y)}`)
 }
 {
+    // #12616: the wind-up tell — the jet leads by exactly CFG.tell ticks
+    // (asserted above), and a player who reacts by digging clears the row
+    // before the jet tip arrives. The tell eats INTO the breath cooldown:
+    // the cadence is untouched, the hazard just becomes readable.
+    const gs = makeGame(0)
+    const f = gs.enemies.find((x) => x.kind === 'fygar')
+    rig(gs, f, 2, 9, 4)
+    for (const e of gs.enemies) if (e !== f) { e.x = cx(1); e.y = cy(AIR_TOP); e.path = [] }
+    f.breathT = S.CFG.tell + 2
+    let tellAt = -1, fireAt = -1
+    for (let i = 0; i < 60; i++) {
+        f.x = gs.player.x - 80; f.y = cy(2)
+        for (const e of gs.enemies) if (e !== f) { e.x = cx(1); e.y = cy(AIR_TOP) }
+        step(gs, {})
+        for (const ev of gs.events) {
+            if (ev.type === 'tell' && tellAt < 0) tellAt = i
+            if (ev.type === 'fire' && fireAt < 0) fireAt = i
+        }
+        gs.events.length = 0
+        if (fireAt >= 0) break
+    }
+    ok(tellAt >= 0 && fireAt - tellAt === S.CFG.tell,
+        'the tell always precedes the jet by exactly the wind-up (#12616)',
+        `tell=${tellAt} fire=${fireAt}`)
+    ok(fireAt > 0 && f.tellT <= 0, 'the wind-up expires as the jet starts (#12616)', `tellT=${f.tellT}`)
+    // Cadence stays as authored: when the jet ends, breathT resets to the
+    // round's full cooldown — the tell ate INTO it, it didn't add to it.
+    let jetEnded = false
+    for (let i = 0; i < 120 && !jetEnded; i++) {
+        f.x = gs.player.x - 80; f.y = cy(2)
+        for (const e of gs.enemies) if (e !== f) { e.x = cx(1); e.y = cy(AIR_TOP) }
+        step(gs, { down: true })
+        gs.events.length = 0
+        if (f.fireT === 0) jetEnded = true
+    }
+    ok(jetEnded && f.breathT === ROUNDS[gs.round].breathCd,
+        'the tell eats into the cooldown — cadence unchanged (#12616)',
+        `breathT=${f.breathT} cd=${ROUNDS[gs.round].breathCd}`)
+    const g2 = makeGame(0)
+    const f2 = g2.enemies.find((x) => x.kind === 'fygar')
+    rig(g2, f2, 2, 9, 4)
+    for (const e of g2.enemies) if (e !== f2) { e.x = cx(1); e.y = cy(AIR_TOP); e.path = [] }
+    f2.breathT = S.CFG.tell + 2
+    let told = false, died = false
+    for (let i = 0; i < 90; i++) {
+        f2.x = g2.player.x - 80; f2.y = cy(2)
+        for (const e of g2.enemies) if (e !== f2) { e.x = cx(1); e.y = cy(AIR_TOP) }
+        step(g2, told ? { down: true } : {})
+        for (const ev of g2.events) {
+            if (ev.type === 'tell') told = true
+            if (ev.type === 'death') died = true
+        }
+        g2.events.length = 0
+        if (died) break
+    }
+    ok(told && !died && rowOf(g2.player.y) > 2,
+        'digging on the tell gets clear of the jet (#12616)',
+        `told=${told} died=${died} row=${rowOf(g2.player.y)}`)
+}
+{
     // #12611: the jet PENETRATES dirt — a player hidden behind a dirt wall in
     // the same row still dies; a held rock in the row is the only cover.
     const wall = (gs, f) => {

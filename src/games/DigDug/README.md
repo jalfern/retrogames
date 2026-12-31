@@ -127,9 +127,14 @@ and the held-rock cover). Still open, player-visible, filed as follow-ups:
 - **Escaping the last enemy costs nothing.** The original deducts points when
   you let the last enemy escape the stage; here it re-enters after 90 ticks
   with no penalty (#12615).
-- **Fygar gives no wind-up before breathing.** Later versions have the
-  dragon flare its spines before exhaling; here the jet starts with no tell,
-  so the dodge is reaction-only (#12616).
+- ~~**Fygar gives no wind-up before breathing.**~~ **Fixed in #12616**: the
+  dragon now flares its crest spines (`#ffd23f`/`#ff5d2f`, alternating every
+  4 ticks) with a pulsing mouth glow for the last `CFG.tell` = 24 ticks before
+  the jet, plus a rising sawtooth charge sweep. The tell **eats into** the
+  breath cooldown — `breathT` still hits 0 on the authored per-round cadence
+  (320/220/190), so the rhythm is unchanged and the hazard just becomes
+  readable. `dugcheck` pins the lead time, the cooldown eat-in and that
+  digging on the tell clears the jet.
 
 ## Attract band (art pass, #4207)
 
