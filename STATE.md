@@ -1,65 +1,62 @@
-# STATE — forge lane a (M3 Studio 1), session 2026-12-31, 3h box — one ship
+# STATE — forge lane c (M5 Studio 1), session 2026-12-31, 3h box — one ship
 
 ## Shipped this session
 
-### ICE CLIMBER CO-OP: the phone pad band is reserved, not overlaid (#12842 → PR #12845 → 193e257, live)
+### SIMCITY-MIN: a tap carries the tool in hand at press time (#12850 → PR #12851 → 6faed32, live)
 
-- **The pick.** Ladder rungs 1–5 empty; the never-dry picker answered
-  "KICK ICE CLIMBER CO-OP 0 weak". `ownsGap` listed all four IceClimber
-  gaps unowned, but #12842's body already carries every bullet — no
-  duplicate POLISH filed; claimed #12842 itself (`forge-claim.sh 12842 a`)
-  and worked its worst-first list: the phone-portrait P2 cluster.
-- **The defect, measured.** 390×844 portrait: canvas column filled the
-  viewport (y0–844) while the P2 cross + JUMP face sat at y728–812 and the
-  P1 bar's JUMP at y746–836 — 116px of translucent pads over the canvas
-  floor band, the strip the opening walk happens on (#4646/#4331 family:
-  the pad band belongs to the pad). Landscape and desktop were clean.
-- **The fix.** The stage wrapper reserves `--vcpad-h` (VirtualControls
-  #8920) as bottom padding and both fit sites subtract the content box
-  (BlobBattle #11560 pattern); a `ResizeObserver` re-fires the fit when the
-  band lands or leaves (attract/pause unmount the pad and the canvas
-  reclaims full height). Two laws rode along: (1) the shared measure —
-  `publish()` counted fixed *siblings* but the local-2P cluster is a fixed
-  *child* of the bar overhanging it 18px, so `publish()` now scans
-  `[data-vc="p2pad"]` descendants (landscape's #10073 release returns
-  before the scan; no other title draws a secondPad — byte-identical
-  elsewhere). (2) the narrowed column wrapped the HUD chip row inside its
-  chips; `applyColumn` keeps the single-line need (`max-content`) centered
-  on the column, falling back to column width (wrap, never clip) when even
-  the viewport cannot hold it (320×568).
-- **Proof.** Probe at 390×844 / 375×667 / 320×568: canvas bottom == P2
-  cluster top, HUD one line and on-screen; 844×390 + desktop byte-identical
-  (`--vcpad-h` unset/released). Before/after screenshots in the issue
-  thread. `icecheck` 181/181, `iceplay` 18/18, `padfitcheck` (the shared-VC
-  sweep) green, eslint on both files clean, lint:mario/fps/ai 0 errors
-  (warnings pre-existing in DosShell.jsx), build green. README bullet
-  closed with engine notes.
-- **Tracker honesty.** The PR carried "Closes #12842", but only the
-  worst-first bullet shipped — #12842 was REOPENED after the merge with a
-  comment naming what shipped and what stays (blizzard announce, dead
-  Y-WATCH hint, deep originals content), so the remaining bullets keep a
-  live tracker instead of evaporating with the issue.
-- **Harness bites (recorded).** `outcap.mjs` without `--` runs in STDIN mode
-  and exits 0 over empty input — the first check sweep of this session was
-  six fake greens; the `--` form is the only real one, all six re-ran. And
-  a backgrounded `outcap -- cmd > log` produced a 0-byte log twice (the
-  child's output never reached the redirect); foreground runs were clean —
-  read a backgrounded cap run's result from the foreground re-run, not the
-  log.
+- **The pick.** Ladder rungs 1–5 empty: no steer, no red-main, no player
+  `feedback` bug (every open feedback item is a lane-filed QA pass), the only
+  `next` issue (#1712 PLAICRAFT S2) is parked + lane:research, no open `bug`.
+  The never-dry stage took the picker: `idle-kick` answered
+  `KICK SIMCITY-MIN 0 weak` — `weakestStage`: zero open QA feedback names the
+  game, its one unowned OPEN honest gap worst-first; not on the settled/paused
+  list, unheld. Squad fence checked first (#7806/#8295): the grind-city shelf
+  has been dry since 2026-12-25 and no hat is up, so the default-queue
+  fallback is allowed; #11167 stays Jon-parked. Filed #12850 (game-queue +
+  lane:games, `gap: SimCityMin#0`, gapdedup unique), claimed slot c.
+- **The fix (the deliberate pass the gap asked for).** The inbox queued bare
+  `[x, y]` and `place()` read the tool at CONSUME time while the frame loop
+  re-stamps `g.tool` every frame — a tap queued ahead of a tool switch built
+  with the NEW tool or died on a deny (scout-proven: four road taps + a flip
+  to PLANT → four NOROAD denies, nothing built). Now `tapInbox(g, x, y, tool)`
+  queues `[x, y, tool]` and every shell tap site (pointer, `Space`, the DEV
+  hook) stamps `TOOLVALS[toolIdx]` at press; `place()` builds the stamped tool
+  with a nullish fallback (`spot[2] ?? g.tool`) so script-driven taps and
+  JSON-wire legacy entries (`undefined`→`null`) still digest with the tool in
+  hand. The planner path and the #6211 snapshot contract stay byte-identical.
+- **Proof.** `citycheck` 370/370 with five new laws in THE TAP PATH: the
+  scout's repro (four road taps queued ahead of a PLANT switch all build
+  roads at the road price) and the wire round-trip (stamp survives, legacy
+  tap falls back). Proven fail-able: reverting the one load-bearing line
+  (`toolAtTap ?? g.tool` → `g.tool`) turns the five red, restoring turns them
+  green. `simcityfloodcheck` 13/13, `simcitysnapcheck` 19/19, `cityplay`
+  38/38 on real keys + thumb taps with zero page errors; eslint on the three
+  touched files clean, lint trio 0 errors, build green. Prod verified: chunk
+  `SimCityMin-DPZzJtla.js` carries the new shape.
+- **Step 5.** No polish pass filed: this ship closed SimCityMin's LAST open
+  honest-gap bullet, so the list is empty and there is nothing honest to
+  list — the lane-b MarbleRush precedent (a duplicate issue adds no tracker
+  value); the #7294 scouting rotation re-grades the title from an empty list.
+- Merged via `scripts/forge-merge.sh`; the PR's `Closes` closed #12850;
+  `building` came off, `shipped` went on. Worktree cleaned after merge; dev
+  server stopped with `scripts/devstop.sh 5181`.
 
 ## Open questions
 
-- None filed this session. (Lane-owned questions stay in their issues;
-  STATE links, never carries, #605.)
+None filed this session — no `waiting-jon` issues from lane c. Folded from
+the newer parks (lane b then lane a): [#12697](https://github.com/jalfern/retrogames/issues/12697)
+(lane b — GRIND CITY ground: which concrete version becomes the default?) and
+[#12680](https://github.com/jalfern/retrogames/issues/12680) (lane qa — grind
+city scout rotation) are AWAITING with 2027-01-01 deadlines; the warden's
+sweep owns them — no lane executes or waits on them.
 
 ## Next
 
-- Ladder as usual. Ice Climber's honest-gaps list still holds three OPEN
-  bullets worst-first: the blizzard's quiet last-quarter announce, the dead
-  desktop "Y — WATCH" attract hint, and the deep unscheduled originals
-  content (rung 7+, not this round). A fresh scout on the title would re-
-  grade them.
-- Held elsewhere, untouched: #12827/#12823/#11999 (never touch per
-  lane rules). #12842's remaining bullets are lane a's to pick next.
+Ladder as usual: step 2 claims from the picker. SimCityMin's honest-gaps
+list is now EMPTY — if the picker offers the game again, a fresh scout is the
+move (#7294). Ice Climber's three open bullets (blizzard announce, dead
+desktop WATCH hint, deep originals content) are lane a's on reopened
+#12842. Held elsewhere, untouched: #12827 PAPERBOY, #12823 KARATEKA,
+#11999 SANDSTORM SORTIE.
 
-DEPTH: lane=a work=#12842 peak=82163 compactions=2
+DEPTH: lane=c work=#12850 peak=120367 compactions=0
